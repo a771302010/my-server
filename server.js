@@ -7,7 +7,7 @@ const { WebSocketServer } = require('ws');
 // ============================================================================
 // 1. الإعدادات والثوابت العامة للمنظومة (تشغيل متواصل 24/7 + ألوان مريحة للعين)
 // ============================================================================
-const APP_VERSION = '13.1.0';
+const APP_VERSION = '13.2.0';
 const PORT = process.env.PORT || 3000;
 const ICON_BG_HEX = '#134e5e';
 const SYSTEM_SCIENTIFIC_NAME = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
@@ -38,7 +38,10 @@ const SANAD_EXTRA_TRACKS = [
 const MEDIA_MIME_TYPES = {
     '.mp3': 'audio/mpeg',
     '.m4a': 'audio/mp4',
-    '.mp4': 'video/mp4'
+    '.mp4': 'video/mp4',
+    '.ogg': 'audio/ogg',
+    '.wav': 'audio/wav',
+    '.webm': 'audio/webm'
 };
 
 let getIconAssetForRoute = () => ({
@@ -108,14 +111,15 @@ function readJsonBody(req, maxBytes = MAX_REQUEST_BODY_BYTES) {
 
         req.on('data', chunk => {
             if (settled) return;
-            totalBytes += Buffer.byteLength(chunk);
+            const bufChunk = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+            totalBytes += bufChunk.length;
             if (totalBytes > maxBytes) {
                 settled = true;
                 req.destroy();
                 reject(new Error('PAYLOAD_TOO_LARGE'));
                 return;
             }
-            raw += chunk.toString('utf8');
+            raw += bufChunk.toString('utf8');
         });
 
         req.on('end', () => {
@@ -216,6 +220,10 @@ function persistServerStateToDisk() {
             requesterQuotas: quotaObj,
             codeAuditLog: codeAuditLog.slice(-500)
         };
+        const dirName = path.dirname(STATE_FILE_PATH);
+        if (!fs.existsSync(dirName)) {
+            fs.mkdirSync(dirName, { recursive: true });
+        }
         const tmpPath = `${STATE_FILE_PATH}.tmp`;
         fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), 'utf8');
         fs.renameSync(tmpPath, STATE_FILE_PATH);
@@ -430,7 +438,6 @@ function manualCodeGeneratorReserved(customCode) {
 // ============================================================================
 // 4. خدمات التحديد الجغرافي والـ OTP والذكاء الاصطناعي والترجمة
 // ============================================================================
-// يُستخدم مفتاح البلد فقط عند التفعيل الصريح لرقم جوال عبر SMS/إيميل، ولا يُربط بالرقم الخاص أبداً
 async function detectCountryDialCode(req) {
     const ip = getClientIp(req);
     const cleanIp = ip.replace(/^::ffff:/, '');
@@ -860,7 +867,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
-  if (req.headers.get('range') || /\.(mp3|m4a|mp4)$/i.test(url.pathname)) return;
+  if (req.headers.get('range') || /\.(mp3|m4a|mp4|ogg|wav|webm)$/i.test(url.pathname)) return;
 
   if (
     req.mode === 'navigate' ||
@@ -1067,7 +1074,7 @@ const htmlContent = `<!DOCTYPE html>
             var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
             document.documentElement.setAttribute('lang', dict.lang);
             document.documentElement.setAttribute('dir', dict.dir);
-            try { localStorage.setItem('sanad1310_lang', sanadUiLang); } catch (e) {}
+            try { localStorage.setItem('sanad1320_lang', sanadUiLang); } catch (e) {}
 
             Object.keys(dict.tabs).forEach(function(k) {
                 SANAD_TAB_LABELS[k] = dict.tabs[k];
@@ -2907,7 +2914,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function loadSavedState() {
             try {
-                var savedLang = localStorage.getItem('sanad1310_lang');
+                var savedLang = localStorage.getItem('sanad1320_lang') || localStorage.getItem('sanad1310_lang');
                 if (savedLang === 'en') {
                     sanadUiLang = 'en';
                     var dict = SANAD_I18N.en;
@@ -2918,11 +2925,11 @@ const htmlContent = `<!DOCTYPE html>
                     if (langBtn) langBtn.textContent = 'عربي';
                 }
 
-                var rawVault = localStorage.getItem('sanad_persistent_vault_v1');
+                var rawVault = localStorage.getItem('sanad_persistent_vault_v1') || localStorage.getItem('sanad_persistent_vault_mirror');
                 var vault = rawVault ? JSON.parse(rawVault) : null;
 
                 var pickKey = function(suffix) {
-                    var prefixes = ['sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_', 'sanad1270_', 'sanad1269_', 'sanad1268_', 'sanad1267_', 'sanad1266_', 'sanad1265_', 'sanad1264_'];
+                    var prefixes = ['sanad1320_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_', 'sanad1270_', 'sanad1269_', 'sanad1268_', 'sanad1267_', 'sanad1266_', 'sanad1265_', 'sanad1264_'];
                     for (var i = 0; i < prefixes.length; i++) {
                         var v = localStorage.getItem(prefixes[i] + suffix);
                         if (v !== null && v !== undefined && v !== '') return v;
@@ -2981,15 +2988,15 @@ const htmlContent = `<!DOCTYPE html>
                     cursor: lastSyncCursor
                 };
                 var serialized = JSON.stringify(snapshotObj);
-                localStorage.setItem('sanad1310_active', activeAcct);
-                localStorage.setItem('sanad1310_accts', JSON.stringify(myAccts));
-                localStorage.setItem('sanad1310_verified', JSON.stringify(verifiedPhonesMap));
-                localStorage.setItem('sanad1310_contacts', JSON.stringify(contacts));
-                localStorage.setItem('sanad1310_blocked', JSON.stringify(blockedArr));
-                localStorage.setItem('sanad1310_threads', JSON.stringify(acctThreads));
-                localStorage.setItem('sanad1310_groups', JSON.stringify(sanadGroups));
-                localStorage.setItem('sanad1310_backups', JSON.stringify(backupRecordsHistory));
-                localStorage.setItem('sanad1310_cursor', String(lastSyncCursor));
+                localStorage.setItem('sanad1320_active', activeAcct);
+                localStorage.setItem('sanad1320_accts', JSON.stringify(myAccts));
+                localStorage.setItem('sanad1320_verified', JSON.stringify(verifiedPhonesMap));
+                localStorage.setItem('sanad1320_contacts', JSON.stringify(contacts));
+                localStorage.setItem('sanad1320_blocked', JSON.stringify(blockedArr));
+                localStorage.setItem('sanad1320_threads', JSON.stringify(acctThreads));
+                localStorage.setItem('sanad1320_groups', JSON.stringify(sanadGroups));
+                localStorage.setItem('sanad1320_backups', JSON.stringify(backupRecordsHistory));
+                localStorage.setItem('sanad1320_cursor', String(lastSyncCursor));
                 localStorage.setItem('sanad_persistent_vault_v1', serialized);
                 localStorage.setItem('sanad_persistent_vault_mirror', serialized);
             } catch (e) {}
@@ -4386,6 +4393,24 @@ process.on('unhandledRejection', reason => {
     console.error('Sanad unhandledRejection:', reason);
 });
 
-server.listen(PORT, () => {
-    console.log(`${SYSTEM_SCIENTIFIC_NAME} v${APP_VERSION} running on http://localhost:${PORT}`);
+function gracefulShutdown(signal) {
+    console.log(`Sanad received ${signal}, persisting state cleanly...`);
+    clearTimeout(saveStateTimer);
+    persistServerStateToDisk();
+    try {
+        wss.clients.forEach(client => {
+            try { client.close(1001, 'Server restarting'); } catch (e) {}
+        });
+    } catch (e) {}
+    server.close(() => {
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 2500).unref();
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+server.listen(PORT, '0.0.0.0', () => {
+    console.log(`${SYSTEM_SCIENTIFIC_NAME} v${APP_VERSION} running on http://0.0.0.0:${PORT}`);
 });

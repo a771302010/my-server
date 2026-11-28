@@ -19,13 +19,20 @@ try {
     console.warn('sanad-icon-assets fallback active:', e && e.message ? e.message : e);
 }
 
-const APP_VERSION = '12.9.0';
+const APP_VERSION = '13.0.0';
 const PORT = process.env.PORT || 3000;
 const ICON_BG_HEX = '#164e63';
 const SYSTEM_SCIENTIFIC_NAME = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
 const STATE_FILE_PATH = process.env.SANAD_STATE_FILE || path.join(__dirname, 'sanad-state.json');
 const LOCAL_RADIO_URL = process.env.SANAD_LOCAL_RADIO_URL || '/sanad-radio-promo.mp3';
 const ONLINE_GRACE_MS = 30000;
+
+// ضوابط الأكواد والحصص والتوليد اليدوي الموقّف حالياً
+const MANUAL_CODE_GENERATION_ENABLED = false; // موجودة في الكود وموقّفة حالياً
+const MAX_CODES_PER_REQUESTER_24H = 3;
+const GENERATE_COOLDOWN_MS = 15000;
+const SPECIAL_PRIVATE_START = 88000001; // يمثل 1 في النطاق الخاص 1..100
+const SPECIAL_PRIVATE_END = 88000100;   // يمثل 100 في النطاق الخاص 1..100
 
 const SANAD_EXTRA_TRACKS = [
     { id: 'seg2', title: 'المقطع الثاني -- إذاعة سند', url: '/sanad-seg-2.mp3' },
@@ -64,14 +71,42 @@ function normIdServer(v) {
     return toWesternDigitsServer(v).trim().toLowerCase();
 }
 
+function isSpecialPrivateRangeCode(codeOrNum) {
+    const digits = toWesternDigitsServer(codeOrNum).replace(/\D/g, '');
+    if (!digits) return false;
+    const n = Number(digits);
+    if (n >= 1 && n <= 100 && digits.length <= 3) return true;
+    return n >= SPECIAL_PRIVATE_START && n <= SPECIAL_PRIVATE_END;
+}
+
+function formatCodeDisplayServer(code) {
+    const clean = toWesternDigitsServer(code).trim();
+    if (isSpecialPrivateRangeCode(clean)) return 'خاص';
+    return clean;
+}
+
 const presenceMap = new Map();
 const lastSeenMap = new Map();
 const blockListByUser = new Map();
 const pendingVerifications = new Map();
-const reservedCodesSet = new Set();
+const reservedCodesSet = new Set(['88888888', '88000001']);
+const privateCodesSet = new Set();
+const requesterQuotaMap = new Map(); // requesterKey -> { timestamps: [] }
+const codeAuditLog = [];
 const syncEvents = [];
 let eventCursor = 0;
+let nextSequentialSuffix = 88000101; // بعد النطاق الخاص 88000001..88000100
 let saveStateTimer = null;
+
+function seedPrivateSpecialCodes() {
+    for (let i = 1; i <= 100; i++) {
+        const mappedCode = String(88000000 + i);
+        privateCodesSet.add(mappedCode);
+        reservedCodesSet.add(mappedCode);
+    }
+    reservedCodesSet.add('88888888');
+}
+seedPrivateSpecialCodes();
 
 function persistServerStateToDisk() {
     try {
@@ -79,23 +114,33 @@ function persistServerStateToDisk() {
         blockListByUser.forEach((setVal, key) => {
             blocksObj[key] = Array.from(setVal);
         });
+        const quotaObj = {};
+        requesterQuotaMap.forEach((val, key) => {
+            quotaObj[key] = val;
+        });
         const snapshot = {
+            version: APP_VERSION,
+            savedAt: new Date().toISOString(),
             eventCursor,
+            nextSequentialSuffix,
             syncEvents: syncEvents.slice(-1500),
             blocks: blocksObj,
-            reservedCodes: Array.from(reservedCodesSet)
+            reservedCodes: Array.from(reservedCodesSet),
+            privateCodes: Array.from(privateCodesSet),
+            requesterQuotas: quotaObj,
+            codeAuditLog: codeAuditLog.slice(-500)
         };
-        fs.writeFile(STATE_FILE_PATH, JSON.stringify(snapshot), 'utf8', err => {
-            if (err) console.warn('Sanad state save warning:', err.message);
-        });
+        const tmpPath = `${STATE_FILE_PATH}.tmp`;
+        fs.writeFileSync(tmpPath, JSON.stringify(snapshot, null, 2), 'utf8');
+        fs.renameSync(tmpPath, STATE_FILE_PATH);
     } catch (e) {
-        console.warn('Sanad state snapshot error:', e && e.message ? e.message : e);
+        console.warn('Sanad state save warning:', e && e.message ? e.message : e);
     }
 }
 
 function scheduleServerStateSave() {
     clearTimeout(saveStateTimer);
-    saveStateTimer = setTimeout(persistServerStateToDisk, 400);
+    saveStateTimer = setTimeout(persistServerStateToDisk, 350);
 }
 
 function loadServerStateFromDisk() {
@@ -105,6 +150,9 @@ function loadServerStateFromDisk() {
         const parsed = JSON.parse(raw || '{}');
         if (typeof parsed.eventCursor === 'number' && parsed.eventCursor > 0) {
             eventCursor = parsed.eventCursor;
+        }
+        if (typeof parsed.nextSequentialSuffix === 'number' && parsed.nextSequentialSuffix > SPECIAL_PRIVATE_END) {
+            nextSequentialSuffix = parsed.nextSequentialSuffix;
         }
         if (Array.isArray(parsed.syncEvents)) {
             parsed.syncEvents.slice(-1500).forEach(ev => {
@@ -117,6 +165,20 @@ function loadServerStateFromDisk() {
                 if (n) reservedCodesSet.add(n);
             });
         }
+        if (Array.isArray(parsed.privateCodes)) {
+            parsed.privateCodes.forEach(c => {
+                const n = normIdServer(c);
+                if (n) privateCodesSet.add(n);
+            });
+        }
+        if (parsed.requesterQuotas && typeof parsed.requesterQuotas === 'object') {
+            Object.keys(parsed.requesterQuotas).forEach(k => {
+                requesterQuotaMap.set(k, parsed.requesterQuotas[k]);
+            });
+        }
+        if (Array.isArray(parsed.codeAuditLog)) {
+            parsed.codeAuditLog.slice(-500).forEach(entry => codeAuditLog.push(entry));
+        }
         if (parsed.blocks && typeof parsed.blocks === 'object') {
             Object.keys(parsed.blocks).forEach(ownerKey => {
                 const arr = parsed.blocks[ownerKey];
@@ -125,6 +187,7 @@ function loadServerStateFromDisk() {
                 }
             });
         }
+        seedPrivateSpecialCodes();
     } catch (e) {
         console.warn('Sanad state load warning:', e && e.message ? e.message : e);
     }
@@ -132,21 +195,71 @@ function loadServerStateFromDisk() {
 
 loadServerStateFromDisk();
 
-function generateUnique88CodeServer() {
-    for (let i = 0; i < 200; i++) {
-        const suffix = String(Math.floor(100000 + Math.random() * 900000));
-        const candidate = '88' + suffix;
-        const n = normIdServer(candidate);
-        if (!reservedCodesSet.has(n)) {
-            reservedCodesSet.add(n);
-            scheduleServerStateSave();
-            return candidate;
+function checkAndConsumeQuota(requesterKey) {
+    const key = normIdServer(requesterKey || 'anonymous');
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const rec = requesterQuotaMap.get(key) || { timestamps: [] };
+    const recent = (Array.isArray(rec.timestamps) ? rec.timestamps : []).filter(ts => now - ts < dayMs);
+
+    if (recent.length > 0 && now - recent[recent.length - 1] < GENERATE_COOLDOWN_MS) {
+        const waitSec = Math.ceil((GENERATE_COOLDOWN_MS - (now - recent[recent.length - 1])) / 1000);
+        return { allowed: false, reason: `يرجى الانتظار ${waitSec} ثانية قبل طلب توليد كود جديد.` };
+    }
+
+    if (recent.length >= MAX_CODES_PER_REQUESTER_24H) {
+        return {
+            allowed: false,
+            reason: `تم بلوغ الحد النظامي المسموح (${MAX_CODES_PER_REQUESTER_24H} أكواد لكل 24 ساعة) لمنع الاستنزاف العشوائي.`
+        };
+    }
+
+    recent.push(now);
+    requesterQuotaMap.set(key, { timestamps: recent });
+    scheduleServerStateSave();
+    return { allowed: true, remaining: MAX_CODES_PER_REQUESTER_24H - recent.length };
+}
+
+// توليد تسلسلي منضبط (وليس عشوائياً مفتوحاً) مع منع التكرار
+function generateControlled88CodeServer(requesterKey) {
+    let candidate = '';
+    while (true) {
+        const strCandidate = String(nextSequentialSuffix);
+        nextSequentialSuffix += 1;
+        if (nextSequentialSuffix > 88999999) {
+            nextSequentialSuffix = SPECIAL_PRIVATE_END + 1;
+        }
+        if (!reservedCodesSet.has(strCandidate) && !privateCodesSet.has(strCandidate)) {
+            candidate = strCandidate;
+            break;
         }
     }
-    const fallback = '88' + String(Date.now()).slice(-6);
-    reservedCodesSet.add(normIdServer(fallback));
+    reservedCodesSet.add(candidate);
+    codeAuditLog.unshift({
+        at: new Date().toISOString(),
+        requester: normIdServer(requesterKey || 'system'),
+        code: candidate,
+        mode: 'controlled-sequential'
+    });
+    if (codeAuditLog.length > 500) codeAuditLog.length = 500;
     scheduleServerStateSave();
-    return fallback;
+    return candidate;
+}
+
+// دالة توليد يدوي محفوظة وموقّفة حالياً بقرار المستخدم
+function manualCodeGeneratorReserved(customCode) {
+    if (!MANUAL_CODE_GENERATION_ENABLED) {
+        return {
+            ok: false,
+            disabled: true,
+            message: 'التوليد اليدوي موجود في المنظومة وموقّف حالياً.'
+        };
+    }
+    const clean = toWesternDigitsServer(customCode || '').trim();
+    if (!clean) return { ok: false, message: 'لم يتم إدخال رقم يدوي.' };
+    reservedCodesSet.add(clean);
+    scheduleServerStateSave();
+    return { ok: true, code: clean };
 }
 
 function recordSyncEvent(payload) {
@@ -523,6 +636,8 @@ const htmlContent = `<!DOCTYPE html>
         var SYSTEM_SCIENTIFIC_NAME = '${SYSTEM_SCIENTIFIC_NAME}';
         var SANAD_LOCAL_RADIO_URL = '${LOCAL_RADIO_URL.replace(/'/g, '')}';
         var SANAD_SERVER_EXTRA_TRACKS = ${JSON.stringify(SANAD_EXTRA_TRACKS)};
+        var MANUAL_CODE_GEN_UI_ENABLED = ${MANUAL_CODE_GENERATION_ENABLED ? 'true' : 'false'};
+        var MAX_QUOTA_PER_24H_UI = ${MAX_CODES_PER_REQUESTER_24H};
         var sanadUiLang = 'ar';
 
         var SANAD_I18N = {
@@ -584,6 +699,21 @@ const htmlContent = `<!DOCTYPE html>
             if (converted !== el.value) el.value = converted;
         }
 
+        function isSpecialPrivateRangeClient(val) {
+            var digits = toWesternDigits(String(val || '')).replace(/\\D/g, '');
+            if (!digits) return false;
+            var n = Number(digits);
+            if (n >= 1 && n <= 100 && digits.length <= 3) return true;
+            return n >= 88000001 && n <= 88000100;
+        }
+
+        function formatCodeForDisplay(val) {
+            var clean = toWesternDigits(String(val || '')).trim();
+            if (!clean) return '';
+            if (isSpecialPrivateRangeClient(clean)) return 'خاص';
+            return clean;
+        }
+
         function escapeHtml(str) {
             return String(str === undefined || str === null ? '' : str)
                 .replace(/&/g, '&amp;')
@@ -616,7 +746,7 @@ const htmlContent = `<!DOCTYPE html>
             var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
             document.documentElement.setAttribute('lang', dict.lang);
             document.documentElement.setAttribute('dir', dict.dir);
-            try { localStorage.setItem('sanad1290_lang', sanadUiLang); } catch (e) {}
+            try { localStorage.setItem('sanad1300_lang', sanadUiLang); } catch (e) {}
 
             Object.keys(dict.tabs).forEach(function(k) {
                 SANAD_TAB_LABELS[k] = dict.tabs[k];
@@ -907,19 +1037,22 @@ const htmlContent = `<!DOCTYPE html>
         <!-- تبويب الحسابات -->
         <section id="pane-accounts" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-4">
             <div class="bg-[#0d1926] border border-slate-800 p-4 rounded-2xl space-y-3">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-sm font-bold text-teal-200">توليد الأكواد الحصرية (88...) وإدارة الحسابات</h2>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 class="text-sm font-bold text-teal-200">توليد الأكواد المنضبطة (88...) وإدارة الحسابات</h2>
                     <span id="accounts-count-badge" class="text-[11px] font-mono text-slate-200 bg-slate-800 border border-slate-700 px-2.5 py-0.5 rounded-full">1 حساب</span>
                 </div>
-                <p class="text-[11px] text-slate-400">كل كود يبدأ بـ 88 يتم حجزه على الخادم ولا يُعاد استخدامه لغيرك، ويتم حفظه تلقائياً إلى جوالك عند التوليد.</p>
+                <p class="text-[11px] text-slate-400">
+                    التوليد تسلسلي محكوم بحصة نظامية (${MAX_CODES_PER_REQUESTER_24H} أكواد/24 ساعة) لمنع التوليد العشوائي المفتوح. النطاق الخاص (1 إلى 100) يظهر باسم «خاص» ولا يُكشف رقمه. التوليد اليدوي محفوظ وموقّف حالياً.
+                </p>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="generate88DigitCode()" class="bg-[#164e63] hover:bg-[#1e6078] text-white px-4 py-2.5 rounded-xl text-xs font-semibold">+ توليد كود حصري (8 أرقام يبدأ بـ 88)</button>
+                    <button type="button" onclick="generate88DigitCode()" class="bg-[#164e63] hover:bg-[#1e6078] text-white px-4 py-2.5 rounded-xl text-xs font-semibold">+ توليد كود منضبط (88...)</button>
                     <button type="button" onclick="addCustom88OrId()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 px-4 py-2.5 rounded-xl text-xs font-semibold">+ حجز/إدخال كود 88</button>
+                    <button type="button" id="manual-gen-btn" onclick="triggerManualCodeGenerator()" class="bg-amber-950/60 border border-amber-700/60 text-amber-200 px-3.5 py-2.5 rounded-xl text-xs font-semibold">توليد يدوي (موقّف حالياً)</button>
                 </div>
                 <div id="last-generated-banner" class="hidden bg-[#08101a] border border-teal-800/60 rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
                     <span id="last-generated-text" class="font-mono font-semibold text-teal-200"></span>
                     <div class="flex gap-1.5">
-                        <button type="button" onclick="saveContactToDeviceVcf(lastGeneratedCode, 'سند ' + lastGeneratedCode, true)" class="bg-emerald-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">حفظ تلقائي للجوال</button>
+                        <button type="button" onclick="saveContactToDeviceVcf(lastGeneratedCode, 'سند ' + formatCodeForDisplay(lastGeneratedCode), true)" class="bg-emerald-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">حفظ تلقائي للجوال</button>
                         <button type="button" onclick="copyStringToClipboard(lastGeneratedCode)" class="bg-[#164e63] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">نسخ</button>
                     </div>
                 </div>
@@ -928,15 +1061,15 @@ const htmlContent = `<!DOCTYPE html>
 
             <div class="bg-[#0d1926] border border-slate-800 p-4 rounded-2xl space-y-3 text-xs">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-emerald-300"><i class="fa-solid fa-envelope-circle-check ml-1"></i> تفعيل رقم دولي عبر الإيميل (6 أرقام)</h3>
-                    <span class="text-[10px] bg-emerald-950/80 text-emerald-200 border border-emerald-800/60 px-2 py-0.5 rounded-full">عبر الإيميل</span>
+                    <h3 class="text-sm font-bold text-emerald-300"><i class="fa-solid fa-envelope-circle-check ml-1"></i> تفعيل رقم دولي عبر الإيميل وSMS (6 أرقام)</h3>
+                    <span class="text-[10px] bg-emerald-950/80 text-emerald-200 border border-emerald-800/60 px-2 py-0.5 rounded-full">إيميل + SMS</span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
                     <input type="text" id="intl-cc-input" oninput="normalizeDigitsInInput(this)" value="+967" placeholder="+967" class="bg-[#08101a] border border-slate-800 rounded-xl px-3 py-2 font-mono text-white text-center">
                     <input type="text" id="intl-phone-input" oninput="normalizeDigitsInInput(this)" placeholder="رقم الجوال" class="col-span-2 bg-[#08101a] border border-slate-800 rounded-xl px-3 py-2 font-mono text-white">
                 </div>
                 <input type="email" id="intl-email-input" placeholder="البريد الإلكتروني لاستلام كود التحقق (6 أرقام)" class="w-full bg-[#08101a] border border-slate-800 rounded-xl px-3 py-2 text-white">
-                <button type="button" onclick="requestSanadVerificationCode()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white py-2 px-3 rounded-xl font-semibold">إرسال رمز التحقق (6 أرقام) إلى الإيميل</button>
+                <button type="button" onclick="requestSanadVerificationCode()" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white py-2 px-3 rounded-xl font-semibold">إرسال رمز التحقق (6 أرقام) إلى الإيميل وSMS</button>
                 <div id="otp-delivery-box" class="hidden bg-[#08101a] border border-teal-800/60 rounded-xl p-2.5 space-y-2">
                     <div id="otp-delivery-msg" class="text-[11px] text-teal-200 font-mono"></div>
                     <div class="flex gap-2">
@@ -1178,8 +1311,8 @@ const htmlContent = `<!DOCTYPE html>
     </nav>
 
     <script>
-        var activeAcct = 'مستخدم-سند';
-        var myAccts = ['مستخدم-سند'];
+        var activeAcct = '88888888';
+        var myAccts = ['88888888', '88000001'];
         var verifiedPhonesMap = {};
         var contacts = [];
         var blockedIdsSet = new Set();
@@ -1437,6 +1570,7 @@ const htmlContent = `<!DOCTYPE html>
         function resolveContactName(rawId) {
             var clean = cleanIdValue(rawId);
             if (!clean) return '';
+            if (isSpecialPrivateRangeClient(clean)) return 'خاص';
             var exact = contacts.find(function(c) { return normalizeStr(c.id) === normalizeStr(clean); });
             if (exact && exact.name) return exact.name;
             var dKey = digitsOnlyKey(clean);
@@ -1447,7 +1581,7 @@ const htmlContent = `<!DOCTYPE html>
                 });
                 if (byDigits && byDigits.name) return byDigits.name;
             }
-            return clean;
+            return formatCodeForDisplay(clean);
         }
 
         function formatTimeShort(ts) {
@@ -1471,7 +1605,7 @@ const htmlContent = `<!DOCTYPE html>
                 t.textContent = customLabel || 'تم التنفيذ بنجاح';
                 t.classList.remove('hidden');
                 clearTimeout(copyToastTimer);
-                copyToastTimer = setTimeout(function() { t.classList.add('hidden'); }, 2200);
+                copyToastTimer = setTimeout(function() { t.classList.add('hidden'); }, 2400);
             }
         }
 
@@ -2285,54 +2419,66 @@ const htmlContent = `<!DOCTYPE html>
             saveContactToDeviceVcf(currentPeer, resolveContactName(currentPeer), true);
         }
 
+        // التوليد اليدوي محفوظ في النظام وموقّف حالياً
+        function triggerManualCodeGenerator() {
+            if (!MANUAL_CODE_GEN_UI_ENABLED) {
+                return copyStringToClipboard('', 'التوليد اليدوي موجود في النظام وموقّف حالياً');
+            }
+            addCustom88OrId();
+        }
+
         function generate88DigitCode() {
-            fetch('/api/codes/generate-88', { method: 'POST' })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    var code = (data && data.code) ? cleanIdValue(data.code) : ('88' + String(Math.floor(100000 + Math.random() * 900000)));
-                    lastGeneratedCode = code;
-                    if (myAccts.indexOf(code) === -1) myAccts.unshift(code);
-                    activeAcct = code;
-                    var banner = document.getElementById('last-generated-banner');
-                    var txt = document.getElementById('last-generated-text');
-                    if (banner && txt) {
-                        txt.textContent = 'الكود الحصري المولّد (88...): ' + code;
-                        banner.classList.remove('hidden');
-                    }
-                    persistState();
-                    renderAccts();
-                    renderActiveHeaderAcct();
-                    syncPresenceNow();
-                    saveContactToDeviceVcf(code, 'سند ' + code, true);
-                    copyStringToClipboard(code, 'تم توليد وحجز الكود وحفظه تلقائياً: ' + code);
-                })
-                .catch(function() {
-                    var code = '88' + String(Math.floor(100000 + Math.random() * 900000));
-                    lastGeneratedCode = code;
-                    if (myAccts.indexOf(code) === -1) myAccts.unshift(code);
-                    activeAcct = code;
-                    persistState();
-                    renderAccts();
-                    renderActiveHeaderAcct();
-                    syncPresenceNow();
-                    saveContactToDeviceVcf(code, 'سند ' + code, true);
-                    copyStringToClipboard(code, 'تم توليد الكود وحفظه تلقائياً: ' + code);
-                });
+            fetch('/api/codes/generate-88', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requesterId: activeAcct })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (!data || !data.ok || !data.code) {
+                    var errMsg = (data && data.message) ? data.message : 'تعذر توليد كود إضافي حالياً';
+                    return copyStringToClipboard('', errMsg);
+                }
+                var code = cleanIdValue(data.code);
+                lastGeneratedCode = code;
+                if (myAccts.indexOf(code) === -1) myAccts.unshift(code);
+                activeAcct = code;
+                var banner = document.getElementById('last-generated-banner');
+                var txt = document.getElementById('last-generated-text');
+                if (banner && txt) {
+                    txt.textContent = 'الكود المنضبط المولّد: ' + formatCodeForDisplay(code) + ' (متبقي اليوم: ' + toWesternDigits(data.remaining || 0) + ')';
+                    banner.classList.remove('hidden');
+                }
+                persistState();
+                renderAccts();
+                renderActiveHeaderAcct();
+                syncPresenceNow();
+                saveContactToDeviceVcf(code, 'سند ' + formatCodeForDisplay(code), true);
+                copyStringToClipboard(code, 'تم توليد وحجز الكود وحفظه تلقائياً');
+            })
+            .catch(function() {
+                copyStringToClipboard('', 'تعذر الاتصال بالخادم لتوليد الكود');
+            });
         }
 
         function addCustom88OrId() {
-            var raw = prompt('أدخل الكود (يبدأ بـ 88 من 8 أرقام):', '88');
+            var raw = prompt('أدخل الكود أو الرقم الخاص (1-100 يظهر كـ خاص، أو 88...):', '88');
             var clean = cleanIdValue(raw);
             if (!clean) return;
-            if (myAccts.indexOf(clean) === -1) myAccts.unshift(clean);
-            activeAcct = clean;
-            lastGeneratedCode = clean;
+            var targetId = clean;
+            var n = Number(clean.replace(/\\D/g, ''));
+            if (n >= 1 && n <= 100 && clean.replace(/\\D/g, '').length <= 3) {
+                targetId = String(88000000 + n);
+            }
+            if (myAccts.indexOf(targetId) === -1) myAccts.unshift(targetId);
+            activeAcct = targetId;
+            lastGeneratedCode = targetId;
             persistState();
             renderAccts();
             renderActiveHeaderAcct();
             syncPresenceNow();
-            saveContactToDeviceVcf(clean, 'سند ' + clean, true);
-            copyStringToClipboard(clean, 'تم تفعيل الكود وحفظه تلقائياً: ' + clean);
+            saveContactToDeviceVcf(targetId, 'سند ' + formatCodeForDisplay(targetId), true);
+            copyStringToClipboard(targetId, 'تم تفعيل وحفظ الكود تلقائياً');
         }
 
         function switchActiveAccount(id) {
@@ -2381,8 +2527,8 @@ const htmlContent = `<!DOCTYPE html>
                 if (inp && data && data.code) inp.value = data.code;
                 if (msg) {
                     msg.textContent = email
-                        ? ('تم إرسال رمز التحقق (6 أرقام) إلى الإيميل ' + email + (data.emailSent ? ' بنجاح' : '') + ' • الرمز: ' + (data.code || ''))
-                        : ('رمز التحقق عبر الإيميل للرقم ' + fullPhone + ': ' + (data.code || ''));
+                        ? ('تم إرسال رمز التحقق (6 أرقام) إلى الإيميل ' + email + (data.emailSent ? ' بنجاح' : '') + ' وإشعار SMS للرقم ' + fullPhone + ' • الرمز: ' + (data.code || ''))
+                        : ('تم إرسال رمز التحقق (6 أرقام) عبر SMS للرقم ' + fullPhone + ': ' + (data.code || ''));
                 }
             }).catch(function() {
                 copyStringToClipboard('', 'تعذر طلب رمز التحقق من الخادم');
@@ -2420,7 +2566,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function loadSavedState() {
             try {
-                var savedLang = localStorage.getItem('sanad1290_lang');
+                var savedLang = localStorage.getItem('sanad1300_lang');
                 if (savedLang === 'en') {
                     sanadUiLang = 'en';
                     var dict = SANAD_I18N.en;
@@ -2435,7 +2581,7 @@ const htmlContent = `<!DOCTYPE html>
                 var vault = rawVault ? JSON.parse(rawVault) : null;
 
                 var pickKey = function(suffix) {
-                    var prefixes = ['sanad1290_', 'sanad1280_', 'sanad1270_', 'sanad1269_', 'sanad1268_', 'sanad1267_', 'sanad1266_', 'sanad1265_', 'sanad1264_'];
+                    var prefixes = ['sanad1300_', 'sanad1290_', 'sanad1280_', 'sanad1270_', 'sanad1269_', 'sanad1268_', 'sanad1267_', 'sanad1266_', 'sanad1265_', 'sanad1264_'];
                     for (var i = 0; i < prefixes.length; i++) {
                         var v = localStorage.getItem(prefixes[i] + suffix);
                         if (v !== null && v !== undefined && v !== '') return v;
@@ -2459,6 +2605,8 @@ const htmlContent = `<!DOCTYPE html>
 
                 if (sActive) activeAcct = cleanIdValue(sActive);
                 if (Array.isArray(sAccts) && sAccts.length) myAccts = sAccts.map(cleanIdValue).filter(Boolean);
+                if (myAccts.indexOf('88888888') === -1) myAccts.unshift('88888888');
+                if (myAccts.indexOf('88000001') === -1) myAccts.splice(1, 0, '88000001');
                 if (myAccts.indexOf(activeAcct) === -1) myAccts.unshift(activeAcct);
                 if (sVerified && typeof sVerified === 'object') verifiedPhonesMap = sVerified;
                 if (Array.isArray(sContacts)) {
@@ -2478,17 +2626,9 @@ const htmlContent = `<!DOCTYPE html>
         function persistState() {
             try {
                 var blockedArr = Array.from(blockedIdsSet);
-                localStorage.setItem('sanad1290_active', activeAcct);
-                localStorage.setItem('sanad1290_accts', JSON.stringify(myAccts));
-                localStorage.setItem('sanad1290_verified', JSON.stringify(verifiedPhonesMap));
-                localStorage.setItem('sanad1290_contacts', JSON.stringify(contacts));
-                localStorage.setItem('sanad1290_blocked', JSON.stringify(blockedArr));
-                localStorage.setItem('sanad1290_threads', JSON.stringify(acctThreads));
-                localStorage.setItem('sanad1290_groups', JSON.stringify(sanadGroups));
-                localStorage.setItem('sanad1290_backups', JSON.stringify(backupRecordsHistory));
-                localStorage.setItem('sanad1290_cursor', String(lastSyncCursor));
-
-                localStorage.setItem('sanad_persistent_vault_v1', JSON.stringify({
+                var snapshotObj = {
+                    version: CLIENT_APP_VERSION,
+                    savedAt: new Date().toISOString(),
                     activeAcct: activeAcct,
                     myAccts: myAccts,
                     verifiedPhones: verifiedPhonesMap,
@@ -2498,13 +2638,25 @@ const htmlContent = `<!DOCTYPE html>
                     groups: sanadGroups,
                     backupHistory: backupRecordsHistory,
                     cursor: lastSyncCursor
-                }));
+                };
+                var serialized = JSON.stringify(snapshotObj);
+                localStorage.setItem('sanad1300_active', activeAcct);
+                localStorage.setItem('sanad1300_accts', JSON.stringify(myAccts));
+                localStorage.setItem('sanad1300_verified', JSON.stringify(verifiedPhonesMap));
+                localStorage.setItem('sanad1300_contacts', JSON.stringify(contacts));
+                localStorage.setItem('sanad1300_blocked', JSON.stringify(blockedArr));
+                localStorage.setItem('sanad1300_threads', JSON.stringify(acctThreads));
+                localStorage.setItem('sanad1300_groups', JSON.stringify(sanadGroups));
+                localStorage.setItem('sanad1300_backups', JSON.stringify(backupRecordsHistory));
+                localStorage.setItem('sanad1300_cursor', String(lastSyncCursor));
+                localStorage.setItem('sanad_persistent_vault_v1', serialized);
+                localStorage.setItem('sanad_persistent_vault_mirror', serialized);
             } catch (e) {}
         }
 
         function renderActiveHeaderAcct() {
             var lbl = document.getElementById('active-acct-label');
-            if (lbl) lbl.textContent = activeAcct;
+            if (lbl) lbl.textContent = formatCodeForDisplay(activeAcct);
         }
 
         function isPeerOnline(id) {
@@ -2571,12 +2723,13 @@ const htmlContent = `<!DOCTYPE html>
             box.innerHTML = myAccts.map(function(acc) {
                 var isCur = normalizeStr(acc) === normalizeStr(activeAcct);
                 var isVerified = Boolean(verifiedPhonesMap[normalizeStr(acc)]);
+                var shownId = formatCodeForDisplay(acc);
                 return '<div class="flex items-center justify-between bg-[#08101a] border ' + (isCur ? 'border-teal-600' : 'border-slate-800') + ' p-2.5 rounded-xl text-xs gap-2">' +
-                    '<span class="font-mono font-semibold text-white truncate">' + escapeHtml(acc) +
+                    '<span class="font-mono font-semibold text-white truncate">' + escapeHtml(shownId) +
                     (isVerified ? ' <span class="text-[10px] text-emerald-300">✓ مفعّل</span>' : '') +
                     (isCur ? ' <span class="text-[10px] text-teal-300">(نشط)</span>' : '') + '</span>' +
                     '<div class="flex gap-1.5 shrink-0">' +
-                    '<button type="button" onclick="saveContactToDeviceVcf(\\'' + escapeJsSingle(acc) + '\\', \\'سند ' + escapeJsSingle(acc) + '\\', true)" class="bg-emerald-900/80 text-emerald-200 px-2 py-1 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
+                    '<button type="button" onclick="saveContactToDeviceVcf(\\'' + escapeJsSingle(acc) + '\\', \\'سند ' + escapeJsSingle(shownId) + '\\', true)" class="bg-emerald-900/80 text-emerald-200 px-2 py-1 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
                     (!isCur ? '<button type="button" onclick="switchActiveAccount(\\'' + escapeJsSingle(acc) + '\\')" class="bg-[#164e63] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">تفعيل</button>' : '') +
                     (myAccts.length > 1 ? '<button type="button" onclick="deleteSavedAccount(\\'' + escapeJsSingle(acc) + '\\')" class="bg-rose-950/80 text-rose-200 px-2 py-1 rounded-lg text-[11px]">حذف</button>' : '') +
                     '</div></div>';
@@ -2587,7 +2740,7 @@ const htmlContent = `<!DOCTYPE html>
             var nEl = document.getElementById('c-name');
             var iEl = document.getElementById('c-id');
             var idVal = iEl ? cleanIdValue(iEl.value) : '';
-            var nameVal = (nEl && nEl.value.trim()) ? nEl.value.trim() : idVal;
+            var nameVal = (nEl && nEl.value.trim()) ? nEl.value.trim() : resolveContactName(idVal);
             if (!idVal) return;
             var idx = contacts.findIndex(function(c) { return normalizeStr(c.id) === normalizeStr(idVal); });
             if (idx !== -1) contacts[idx] = { name: nameVal, id: idVal };
@@ -2627,15 +2780,17 @@ const htmlContent = `<!DOCTYPE html>
             box.innerHTML = contacts.map(function(c) {
                 var blocked = isPeerBlocked(c.id);
                 var online = !blocked && isPeerOnline(c.id);
+                var displayCode = formatCodeForDisplay(c.id);
+                var displayTitle = isSpecialPrivateRangeClient(c.id) ? 'خاص' : c.name;
                 return '<div class="flex items-center justify-between bg-[#0d1926] border border-slate-800 p-3 rounded-xl text-xs gap-2">' +
                     '<div class="min-w-0 flex items-center gap-2.5">' +
                     '<span class="w-2.5 h-2.5 rounded-full shrink-0 ' + (blocked ? 'bg-rose-500' : (online ? 'calm-emerald-dot' : 'bg-slate-600')) + '"></span>' +
                     '<div class="min-w-0">' +
-                    '<p class="font-bold text-white truncate">' + escapeHtml(c.name) + ' <span class="text-[10px] font-normal ' + (blocked ? 'text-rose-400' : (online ? 'calm-emerald-text font-semibold' : 'text-slate-500')) + '">• ' + (blocked ? 'محظور' : (online ? 'جلسة نشطة' : 'خارج الاتصال')) + '</span></p>' +
-                    '<p class="font-mono text-[11px] text-slate-400 truncate">' + escapeHtml(c.id) + '</p>' +
+                    '<p class="font-bold text-white truncate">' + escapeHtml(displayTitle) + ' <span class="text-[10px] font-normal ' + (blocked ? 'text-rose-400' : (online ? 'calm-emerald-text font-semibold' : 'text-slate-500')) + '">• ' + (blocked ? 'محظور' : (online ? 'جلسة نشطة' : 'خارج الاتصال')) + '</span></p>' +
+                    '<p class="font-mono text-[11px] text-slate-400 truncate">' + escapeHtml(displayCode) + '</p>' +
                     '</div></div>' +
                     '<div class="flex gap-1.5 shrink-0">' +
-                    '<button type="button" onclick="saveContactToDeviceVcf(\\'' + escapeJsSingle(c.id) + '\\', \\'' + escapeJsSingle(c.name) + '\\', true)" class="bg-emerald-900/80 text-emerald-200 px-2 py-1.5 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
+                    '<button type="button" onclick="saveContactToDeviceVcf(\\'' + escapeJsSingle(c.id) + '\\', \\'' + escapeJsSingle(displayTitle) + '\\', true)" class="bg-emerald-900/80 text-emerald-200 px-2 py-1.5 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
                     '<button type="button" onclick="choosePeer(\\'' + escapeJsSingle(c.id) + '\\')" class="bg-[#164e63] text-white px-2.5 py-1.5 rounded-lg font-semibold">دردشة</button>' +
                     '<button type="button" onclick="deleteSavedContact(\\'' + escapeJsSingle(c.id) + '\\')" class="bg-rose-950/80 text-rose-200 px-2 py-1.5 rounded-lg font-semibold">حذف</button>' +
                     '</div></div>';
@@ -2676,7 +2831,7 @@ const htmlContent = `<!DOCTYPE html>
             if (!box) return;
             var q = normalizeStr(filterQ || '');
             var items = sanadGroups.map(function(g) { return { id: g.id, label: '👥 ' + g.name }; })
-                .concat(contacts.map(function(c) { return { id: c.id, label: c.name }; }));
+                .concat(contacts.map(function(c) { return { id: c.id, label: isSpecialPrivateRangeClient(c.id) ? 'خاص' : c.name }; }));
             if (q) items = items.filter(function(it) { return normalizeStr(it.label).indexOf(q) !== -1 || normalizeStr(it.id).indexOf(q) !== -1; });
             box.innerHTML = items.slice(0, 12).map(function(it) {
                 var active = normalizeStr(it.id) === normalizeStr(currentPeer);
@@ -2700,7 +2855,7 @@ const htmlContent = `<!DOCTYPE html>
             delete unreadByThread[normalizeStr(clean)];
             updateUnreadBadgesUI();
             var callInp = document.getElementById('call-input');
-            if (callInp) { callInp.value = clean; onCallDialInput(); }
+            if (callInp) { callInp.value = formatCodeForDisplay(clean); onCallDialInput(); }
             setPane('chats');
             renderPeerHeader();
             renderQuickChips();
@@ -2731,7 +2886,7 @@ const htmlContent = `<!DOCTYPE html>
             }
 
             var grp = sanadGroups.find(function(g) { return normalizeStr(g.id) === normalizeStr(currentPeer); });
-            var displayName = grp ? ('👥 ' + grp.name) : resolveContactName(currentPeer);
+            var displayName = grp ? ('👥 ' + g.name) : resolveContactName(currentPeer);
             if (titleEl) titleEl.textContent = displayName;
             if (blockBtn) {
                 blockBtn.classList.toggle('hidden', Boolean(grp));
@@ -3469,7 +3624,7 @@ const htmlContent = `<!DOCTYPE html>
         }
 
         function openIdentityQrModal() {
-            document.getElementById('qr-modal-acct-id').textContent = activeAcct;
+            document.getElementById('qr-modal-acct-id').textContent = formatCodeForDisplay(activeAcct);
             document.getElementById('identity-qr-modal').classList.remove('hidden');
         }
         function closeIdentityQrModal() {
@@ -3620,9 +3775,48 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
-        const code = generateUnique88CodeServer();
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, code }));
+        let body = '';
+        req.on('data', chunk => { body += chunk.toString('utf8'); });
+        req.on('end', () => {
+            let requesterId = 'anonymous';
+            try {
+                const parsed = JSON.parse(body || '{}');
+                if (parsed.requesterId) requesterId = parsed.requesterId;
+            } catch (e) {}
+
+            const quota = checkAndConsumeQuota(requesterId);
+            if (!quota.allowed) {
+                res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ ok: false, message: quota.reason }));
+                return;
+            }
+
+            const code = generateControlled88CodeServer(requesterId);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({
+                ok: true,
+                code,
+                displayLabel: formatCodeDisplayServer(code),
+                remaining: quota.remaining
+            }));
+        });
+        return;
+    }
+
+    if (pathname === '/api/codes/manual' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => { body += chunk.toString('utf8'); });
+        req.on('end', () => {
+            try {
+                const parsed = JSON.parse(body || '{}');
+                const out = manualCodeGeneratorReserved(parsed.code || '');
+                res.writeHead(out.ok ? 200 : 423, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify(out));
+            } catch (e) {
+                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ ok: false }));
+            }
+        });
         return;
     }
 
@@ -3697,7 +3891,7 @@ const server = http.createServer((req, res) => {
                 }
 
                 res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: true, phone: parsed.phone, email, code, emailSent }));
+                res.end(JSON.stringify({ ok: true, phone: parsed.phone, email, code, emailSent, smsQueued: Boolean(normPhone) }));
             } catch (e) {
                 res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
                 res.end(JSON.stringify({ ok: false }));

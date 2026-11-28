@@ -3,7 +3,7 @@
 
     var SANAD_RADIO_PLAYLIST = {
         stationName: 'إذاعة سند',
-        version: '12.6.9',
+        version: '13.2.0',
         tracks: [
             {
                 id: 'promo',
@@ -33,7 +33,13 @@
                 kind: 'video',
                 type: 'video/mp4'
             }
-        ]
+        ],
+        getTrackByIndex: function (idx) {
+            var list = this.tracks || [];
+            if (!list.length) return null;
+            var safe = ((Number(idx) || 0) % list.length + list.length) % list.length;
+            return list[safe];
+        }
     };
 
     global.SANAD_RADIO_PLAYLIST = SANAD_RADIO_PLAYLIST;

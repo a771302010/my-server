@@ -5,9 +5,9 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 // ============================================================================
-// 1. الإعدادات والثوابت العامة للمنظومة (تشغيل متواصل 24/7 + ألوان مريحة للعين)
+// 1. الإعدادات والثوابت العامة للمنظومة (تشغيل متواصل 24/7 + مهلة تحقق دقيقة كاملة)
 // ============================================================================
-const APP_VERSION = '13.2.1';
+const APP_VERSION = '13.2.2';
 const PORT = process.env.PORT || 3000;
 const ICON_BG_HEX = '#134e5e';
 const SYSTEM_SCIENTIFIC_NAME = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
@@ -17,16 +17,15 @@ const ONLINE_GRACE_MS = 30000;
 const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024;
 const AUTO_WELCOME_SUBSCRIPTION_MSG = 'شكراً لاشتراككم آلي';
 
-// الكود الموحّد لنطاق 1..100 (يمكن تغييره عبر بيئة السيرفر SANAD_RANGE_1_100_CODE)
+// ضوابط الأكواد والمهلة الزمنية:
+// - صلاحية رمز التحقق 60 ثانية كحد أدنى (مع إمكانية زيادتها عبر SANAD_OTP_TTL_MS)
+// - أكواد مبدوءة بـ 88 من 8 أرقام غير متسلسلة
 const RANGE_1_100_SHARED_CODE = String(process.env.SANAD_RANGE_1_100_CODE || '0088').trim();
 const ADMIN_SECRET_PIN = String(process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088').trim();
-
-// ضوابط الأكواد والحصص (تم إلغاء التوليد اليدوي العشوائي 1..100 نهائياً)
-const MANUAL_CODE_GENERATION_ENABLED = false;
 const MAX_CODES_PER_REQUESTER_24H = 5;
 const MAX_ADMIN_CODES_PER_24H = 25;
 const GENERATE_COOLDOWN_MS = 8000;
-const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_TTL_MS = Math.max(60 * 1000, Number(process.env.SANAD_OTP_TTL_MS) || 60 * 1000);
 const OTP_MAX_ATTEMPTS = 5;
 const SPECIAL_PRIVATE_START = 88000001;
 const SPECIAL_PRIVATE_END = 88000100;
@@ -81,7 +80,7 @@ function escapeForHtmlScript(jsonStr) {
 
 function isSpecialPrivateRangeCode(codeOrNum) {
     const rawStr = toWesternDigitsServer(String(codeOrNum || '')).trim().toLowerCase();
-    if (rawStr === 'خاص' || rawStr === 'private') return true;
+    if (rawStr === 'خاص' || rawStr === 'سند خاص' || rawStr === 'إدارة سند - خاص' || rawStr === 'private') return true;
     const digits = rawStr.replace(/\D/g, '');
     if (!digits) return false;
     const n = Number(digits);
@@ -91,7 +90,7 @@ function isSpecialPrivateRangeCode(codeOrNum) {
 
 function formatCodeDisplayServer(code) {
     const clean = toWesternDigitsServer(code).trim();
-    if (isSpecialPrivateRangeCode(clean)) return 'خاص';
+    if (isSpecialPrivateRangeCode(clean)) return 'سند خاص';
     return clean;
 }
 
@@ -169,7 +168,7 @@ function getClientIp(req) {
 }
 
 // ============================================================================
-// 3. حالة السيرفر والحفظ المستدام وإدارة الأكواد والحصص والربط الخاص الصامت
+// 3. حالة السيرفر والحفظ المستدام وإدارة الأكواد (88 + 6 أرقام غير متسلسلة) والربط الخاص الصامت
 // ============================================================================
 const presenceMap = new Map();
 const lastSeenMap = new Map();
@@ -185,7 +184,6 @@ const requesterQuotaMap = new Map();
 const codeAuditLog = [];
 const syncEvents = [];
 let eventCursor = 0;
-let nextSequentialSuffix = SPECIAL_PRIVATE_END + 1;
 let saveStateTimer = null;
 
 function seedPrivateSpecialCodes() {
@@ -197,9 +195,6 @@ function seedPrivateSpecialCodes() {
     }
     reservedCodesSet.add('88888888');
     issuedCodesSet.add('88888888');
-    if (nextSequentialSuffix <= SPECIAL_PRIVATE_END) {
-        nextSequentialSuffix = SPECIAL_PRIVATE_END + 1;
-    }
 }
 
 function persistServerStateToDisk() {
@@ -216,7 +211,6 @@ function persistServerStateToDisk() {
             version: APP_VERSION,
             savedAt: new Date().toISOString(),
             eventCursor,
-            nextSequentialSuffix,
             syncEvents: syncEvents.slice(-1500),
             blocks: blocksObj,
             issuedCodes: Array.from(issuedCodesSet),
@@ -248,9 +242,6 @@ function loadServerStateFromDisk() {
             const parsed = JSON.parse(raw || '{}');
             if (typeof parsed.eventCursor === 'number' && parsed.eventCursor > 0) {
                 eventCursor = parsed.eventCursor;
-            }
-            if (typeof parsed.nextSequentialSuffix === 'number' && parsed.nextSequentialSuffix > SPECIAL_PRIVATE_END) {
-                nextSequentialSuffix = parsed.nextSequentialSuffix;
             }
             if (Array.isArray(parsed.syncEvents)) {
                 parsed.syncEvents.slice(-1500).forEach(ev => {
@@ -341,19 +332,22 @@ function checkAndConsumeQuota(requesterKey, isAdminAuth) {
     return { allowed: true, remaining: maxQuota - recent.length };
 }
 
+// توليد كود منضبط يبدأ بـ 88 ويتكون من 8 أرقام إجمالاً (88 + 6 أرقام غير متسلسلة)
 function generateControlled88CodeServer(requesterKey, isAdminAuth) {
     let candidate = '';
-    while (true) {
-        const strCandidate = String(nextSequentialSuffix);
-        nextSequentialSuffix += 1;
-        if (nextSequentialSuffix > 88999999) {
-            throw new Error('EXHAUSTED_88_POOL');
-        }
+    let tries = 0;
+    while (tries < 5000) {
+        tries += 1;
+        const suffixSix = String(crypto.randomInt(100000, 1000000));
+        const strCandidate = '88' + suffixSix;
         const normC = normIdServer(strCandidate);
         if (!issuedCodesSet.has(normC) && !reservedCodesSet.has(normC) && !privateCodesSet.has(normC)) {
             candidate = strCandidate;
             break;
         }
+    }
+    if (!candidate) {
+        throw new Error('EXHAUSTED_88_POOL');
     }
     const normCandidate = normIdServer(candidate);
     issuedCodesSet.add(normCandidate);
@@ -363,14 +357,14 @@ function generateControlled88CodeServer(requesterKey, isAdminAuth) {
         requester: normIdServer(requesterKey || 'system'),
         code: candidate,
         role: isAdminAuth ? 'admin' : 'standard',
-        mode: 'controlled-sequential-non-repeating'
+        mode: 'prefix-88-8digits-non-sequential'
     });
     if (codeAuditLog.length > 500) codeAuditLog.length = 500;
     scheduleServerStateSave();
     return candidate;
 }
 
-// تفعيل رقم وكود خاص صامت في السيرفر (مع دعم الكود الموحّد لنطاق 1..100)
+// تفعيل رقم وكود خاص صامت في السيرفر (مع دعم نطاق 1..100 عبر القسم الإداري الخاص)
 function assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, deviceHint }) {
     const cleanNum = toWesternDigitsServer(targetNumber || '').trim();
     const rawCode = toWesternDigitsServer(specialCode || '').trim();
@@ -388,8 +382,8 @@ function assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, devi
         targetNumber: cleanNum,
         specialCode: effectiveCode,
         range1To100: isRange1To100,
-        displayAs: 'خاص',
-        ownerAcct: normIdServer(ownerAcct || 'خاص'),
+        displayAs: 'سند خاص',
+        ownerAcct: normIdServer(ownerAcct || 'سند خاص'),
         deviceHint: String(deviceHint || '').slice(0, 120),
         updatedAt: new Date().toISOString(),
         silentSync: true
@@ -407,13 +401,13 @@ function assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, devi
     scheduleServerStateSave();
     return {
         ok: true,
-        displayLabel: 'خاص',
+        displayLabel: 'سند خاص',
         message: 'تم الحفظ والربط بصمت.'
     };
 }
 
 // ============================================================================
-// 4. خدمات التحديد الجغرافي والـ OTP (SMS / اتصال آلي من السيرفر / واتساب) والذكاء الاصطناعي
+// 4. خدمات التحديد الجغرافي والـ OTP (صلاحية 60 ثانية كحد أدنى) والرسائل العامة والذكاء الاصطناعي
 // ============================================================================
 async function detectCountryDialCode(req) {
     const ip = getClientIp(req);
@@ -458,13 +452,24 @@ async function detectCountryDialCode(req) {
     };
 }
 
-// إرسال كود التفعيل عبر نظام سند الآلي (SMS / اتصال آلي من السيرفر / واتساب أو واتساب أعمال) بدون إيميل
+function buildNeutralAppGuidanceMessage({ code, joinUrl }) {
+    const baseLines = [
+        `رمز التحقق من منظومة سند: ${code}`,
+        'يرجى فتح تطبيق المراسلة المتاح لديك أو البرنامج الذي يتوفر فيه رقمك/حسابك لاستلام الرسالة أو إرسال الرقم وإتمام التحقق خلال دقيقة كاملة.'
+    ];
+    if (joinUrl) {
+        baseLines.push(`رابط الانضمام عبر منظومة سند: ${joinUrl}`);
+    }
+    return baseLines.join('\n');
+}
+
 async function dispatchSanadPhoneOtp({ phone, channel, code }) {
-    const chosenChannel = channel === 'server_call' ? 'server_call' : (channel === 'whatsapp' ? 'whatsapp' : 'sms');
+    const chosenChannel = channel === 'server_call' ? 'server_call' : (channel === 'messenger_app' ? 'messenger_app' : 'sms');
     let deliveredViaGateway = false;
 
     const gatewayUrl = process.env.SMS_GATEWAY_URL || process.env.SANAD_DISPATCH_WEBHOOK;
     const gatewayToken = process.env.SMS_GATEWAY_TOKEN || process.env.SANAD_DISPATCH_TOKEN;
+    const messageBody = buildNeutralAppGuidanceMessage({ code });
 
     if (gatewayUrl && typeof fetch === 'function') {
         try {
@@ -480,7 +485,8 @@ async function dispatchSanadPhoneOtp({ phone, channel, code }) {
                     protocol: 'sanad-direct',
                     channel: chosenChannel,
                     code,
-                    message: `رمز التفعيل من منظومة سند: ${code}`
+                    ttlSeconds: Math.floor(OTP_TTL_MS / 1000),
+                    message: messageBody
                 }),
                 signal: ctrl.signal
             });
@@ -489,20 +495,16 @@ async function dispatchSanadPhoneOtp({ phone, channel, code }) {
         } catch (e) {}
     }
 
-    const cleanDigits = String(phone || '').replace(/\D/g, '');
-    const waText = encodeURIComponent(`رمز التفعيل من منظومة سند: ${code}`);
-    const whatsappDirectUrl = cleanDigits ? `https://wa.me/${cleanDigits}?text=${waText}` : '';
-
     return {
         channel: chosenChannel,
         deliveredViaGateway,
-        whatsappDirectUrl
+        guidanceText: messageBody
     };
 }
 
 async function dispatchAutoInviteAndCode({ phone, channel, inviteCode, joinUrl, deviceFingerprint }) {
     const inviteToken = 'inv-' + crypto.randomBytes(6).toString('hex');
-    const resolvedCode = String(inviteCode || crypto.randomInt(100000, 1000000));
+    const resolvedCode = String(inviteCode || ('88' + String(crypto.randomInt(100000, 1000000))));
     inviteSessionsMap[inviteToken] = {
         token: inviteToken,
         code: resolvedCode,
@@ -515,18 +517,14 @@ async function dispatchAutoInviteAndCode({ phone, channel, inviteCode, joinUrl, 
     };
     scheduleServerStateSave();
 
-    const cleanDigits = String(phone || '').replace(/\D/g, '');
-    const waText = encodeURIComponent(
-        `انضم إلى منظومة سند عبر الرابط:\n${joinUrl}\nكود التفعيل الآلي: ${resolvedCode}`
-    );
-    const whatsappAutoUrl = cleanDigits ? `https://wa.me/${cleanDigits}?text=${waText}` : '';
+    const shareText = buildNeutralAppGuidanceMessage({ code: resolvedCode, joinUrl });
 
     return {
         ok: true,
         inviteToken,
         code: resolvedCode,
         joinUrl,
-        whatsappAutoUrl,
+        shareText,
         welcomeMessage: AUTO_WELCOME_SUBSCRIPTION_MSG
     };
 }
@@ -798,7 +796,7 @@ function processIncomingPacket(payload, senderWs) {
 const manifestPayload = JSON.stringify({
     name: `Sanad AI v${APP_VERSION} - ${SYSTEM_SCIENTIFIC_NAME}`,
     short_name: 'سند AI',
-    description: `${SYSTEM_SCIENTIFIC_NAME} -- تشغيل متواصل 24/7 عبر الشبكات العالمية`,
+    description: `${SYSTEM_SCIENTIFIC_NAME} — تشغيل متواصل 24/7 عبر الشبكات العالمية`,
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -873,6 +871,7 @@ self.addEventListener('fetch', event => {
 const safeExtraTracksJson = escapeForHtmlScript(JSON.stringify(SANAD_EXTRA_TRACKS));
 const safeLocalRadioUrl = LOCAL_RADIO_URL.replace(/'/g, '');
 const safeRange1To100Code = RANGE_1_100_SHARED_CODE.replace(/'/g, '');
+const otpTtlSeconds = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
 
 const htmlContent = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -937,7 +936,7 @@ const htmlContent = `<!DOCTYPE html>
         var SANAD_LOCAL_RADIO_URL = '${safeLocalRadioUrl}';
         var SANAD_SERVER_EXTRA_TRACKS = ${safeExtraTracksJson};
         var RANGE_1_100_SHARED_CODE = '${safeRange1To100Code}';
-        var MANUAL_CODE_GEN_UI_ENABLED = false;
+        var OTP_TTL_SECONDS_UI = ${otpTtlSeconds};
         var MAX_QUOTA_PER_24H_UI = ${MAX_CODES_PER_REQUESTER_24H};
         var AUTO_WELCOME_SUBSCRIPTION_MSG = '${AUTO_WELCOME_SUBSCRIPTION_MSG}';
         var sanadUiLang = 'ar';
@@ -1003,7 +1002,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function isSpecialPrivateRangeClient(val) {
             var raw = toWesternDigits(String(val || '')).trim().toLowerCase();
-            if (raw === 'خاص' || raw === 'private') return true;
+            if (raw === 'خاص' || raw === 'سند خاص' || raw === 'إدارة سند - خاص' || raw === 'private') return true;
             var digits = raw.replace(/\D/g, '');
             if (!digits) return false;
             var n = Number(digits);
@@ -1014,14 +1013,14 @@ const htmlContent = `<!DOCTYPE html>
         function formatCodeForDisplay(val) {
             var clean = toWesternDigits(String(val || '')).trim();
             if (!clean) return '';
-            if (isSpecialPrivateRangeClient(clean)) return 'خاص';
+            if (isSpecialPrivateRangeClient(clean)) return 'سند خاص';
             return clean;
         }
 
         function formatIdentityBadge(val) {
             var clean = toWesternDigits(String(val || '')).trim();
             if (!clean) return '';
-            if (isSpecialPrivateRangeClient(clean)) return 'خاص • بلا مفتاح دولة';
+            if (isSpecialPrivateRangeClient(clean)) return 'سند خاص • بلا مفتاح دولة';
             return clean;
         }
 
@@ -1057,7 +1056,7 @@ const htmlContent = `<!DOCTYPE html>
             var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
             document.documentElement.setAttribute('lang', dict.lang);
             document.documentElement.setAttribute('dir', dict.dir);
-            try { localStorage.setItem('sanad1321_lang', sanadUiLang); } catch (e) {}
+            try { localStorage.setItem('sanad1322_lang', sanadUiLang); } catch (e) {}
 
             Object.keys(dict.tabs).forEach(function(k) {
                 SANAD_TAB_LABELS[k] = dict.tabs[k];
@@ -1349,34 +1348,25 @@ const htmlContent = `<!DOCTYPE html>
         <section id="pane-accounts" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-4">
             <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3">
                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <h2 class="text-sm font-bold text-[#8fd8c7]">تخصيص الأرقام والأكواد الخاصة وإدارة الحسابات</h2>
+                    <h2 class="text-sm font-bold text-[#8fd8c7]">إدارة الحسابات وأكواد 88 المميزة</h2>
                     <span id="accounts-count-badge" class="text-[11px] font-mono text-[#c7d8e0] bg-[#1e2f3a] border border-[#2d4352] px-2.5 py-0.5 rounded-full">1 حساب</span>
                 </div>
                 <p class="text-[11px] text-[#9eb3be]">
-                    توليد منضبط غير متكرر وبحصة محددة (${MAX_CODES_PER_REQUESTER_24H} أكواد/24 ساعة). التخصيص والربط يتم آلياً وبصمت مع السيرفر.
+                    توليد أكواد مميزة تبدأ بـ 88 من 8 أرقام غير متسلسلة (بحد أقصى ${MAX_CODES_PER_REQUESTER_24H} أكواد لكل 24 ساعة).
                 </p>
 
-                <!-- تفعيل رقم وكود خاص بصمت مع السيرفر -->
-                <div class="bg-[#121d24] border border-[#2c5c53] rounded-2xl p-3 space-y-2 text-xs">
-                    <div class="font-bold text-[#7ad7be]">ربط وتفعيل آلي صامت مع السيرفر</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input type="text" id="silent-special-num-input" oninput="normalizeDigitsInInput(this)" placeholder="الرقم" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
-                        <input type="text" id="silent-special-code-input" oninput="normalizeDigitsInInput(this)" placeholder="الكود التعريفي" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="activateSilentSpecialCode()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-4 py-2 rounded-xl text-xs font-semibold">تفعيل آلي صامت</button>
-                        <button type="button" onclick="generate88DigitCode()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl text-xs font-semibold">+ توليد كود منضبط (88...)</button>
-                        <button type="button" onclick="quickAutoCallCode()" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3.5 py-2 rounded-xl text-xs font-semibold"><i class="fa-solid fa-bolt ml-1"></i>اتصال بكود آلي سريع</button>
-                    </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="generate88DigitCode()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl text-xs font-semibold">+ توليد كود 88 (8 أرقام)</button>
+                    <button type="button" onclick="quickAutoCallCode()" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3.5 py-2 rounded-xl text-xs font-semibold"><i class="fa-solid fa-bolt ml-1"></i>اتصال بكود آلي سريع</button>
                 </div>
 
-                <!-- إرسال رابط الانضمام وكود أوتوماتيكي للزميل -->
+                <!-- إرسال رابط الانضمام وكود أوتوماتيكي للزميل مع توجيه عام للبرنامج المتاح فيه الرقم -->
                 <div class="bg-[#121d24] border border-[#253845] rounded-2xl p-3 space-y-2 text-xs">
-                    <div class="font-bold text-[#8fd8c7]">إرسال رابط الانضمام وكود أوتوماتيكي للزميل</div>
+                    <div class="font-bold text-[#8fd8c7]">إرسال رابط الانضمام وكود أوتوماتيكي</div>
                     <div class="grid grid-cols-1 gap-2">
-                        <input type="text" id="invite-target-phone" oninput="normalizeDigitsInInput(this)" placeholder="رقم الزميل (واتساب / واتساب أعمال / اتصال آلي)" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
+                        <input type="text" id="invite-target-phone" oninput="normalizeDigitsInInput(this)" placeholder="رقم المستلم أو المعرّف" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
                     </div>
-                    <button type="button" onclick="sendAutoInviteToColleague()" class="w-full bg-[#1d5b69] hover:bg-[#246d7d] text-white py-2 px-3 rounded-xl text-xs font-semibold">توليد وإرسال الرابط والكود تلقائياً</button>
+                    <button type="button" onclick="sendAutoInviteToColleague()" class="w-full bg-[#1d5b69] hover:bg-[#246d7d] text-white py-2 px-3 rounded-xl text-xs font-semibold">توليد وتجهيز الرابط والكود تلقائياً</button>
                     <div id="invite-result-box" class="hidden bg-[#17242d] border border-[#2c5c53] rounded-xl p-2.5 space-y-1.5 text-[11px] text-[#c7d8e0]"></div>
                 </div>
 
@@ -1390,11 +1380,11 @@ const htmlContent = `<!DOCTYPE html>
                 <div id="accounts-list" class="space-y-2 pt-1"></div>
             </div>
 
-            <!-- تفعيل رقم الجوال عبر نظام سند الآلي (SMS / اتصال من السيرفر / واتساب أو واتساب أعمال) بدون إيميل -->
+            <!-- تفعيل رقم الجوال عبر نظام سند الآلي (صلاحية دقيقة كاملة 60 ثانية بدون إيميل) -->
             <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-bold text-[#7ad7be]"><i class="fa-solid fa-shield-halved ml-1"></i> تفعيل رقم الجوال عبر نظام سند الآلي</h3>
-                    <span class="text-[10px] bg-[#1a3833] text-[#8fd8c7] border border-[#2c5c53] px-2 py-0.5 rounded-full">SMS • اتصال • واتساب</span>
+                    <span class="text-[10px] bg-[#1a3833] text-[#8fd8c7] border border-[#2c5c53] px-2 py-0.5 rounded-full">صلاحية ${otpTtlSeconds} ثانية</span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
                     <input type="text" id="intl-cc-input" oninput="normalizeDigitsInInput(this)" value="+967" placeholder="+967" class="bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 font-mono text-white text-center">
@@ -1404,18 +1394,37 @@ const htmlContent = `<!DOCTYPE html>
                     <select id="otp-channel-select" class="bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
                         <option value="sms">رسالة SMS مباشرة من نظام سند</option>
                         <option value="server_call">اتصال آلي من سيرفر سند بالكود</option>
-                        <option value="whatsapp">إرسال عبر واتساب / واتساب أعمال</option>
+                        <option value="messenger_app">عبر تطبيق المراسلة أو البرنامج المتوفر فيه الرقم</option>
                     </select>
                 </div>
                 <button type="button" onclick="requestSanadVerificationCode()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] text-white py-2 px-3 rounded-xl font-semibold">إرسال الكود عبر سند</button>
                 <div id="otp-delivery-box" class="hidden bg-[#121d24] border border-[#2d5e5d] rounded-xl p-2.5 space-y-2">
                     <div id="otp-delivery-msg" class="text-[11px] text-[#8fd8c7] font-mono"></div>
-                    <div id="otp-wa-action-wrap" class="hidden"></div>
+                    <div id="otp-guidance-wrap" class="hidden space-y-1.5"></div>
                     <div class="flex gap-2">
                         <input type="text" id="otp-code-input" maxlength="6" oninput="normalizeDigitsInInput(this)" placeholder="أدخل رمز التفعيل" class="flex-1 bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-1.5 font-mono text-white">
                         <button type="button" onclick="verifySanadPhoneCode()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-1.5 rounded-xl font-semibold">تأكيد وحفظ</button>
                     </div>
                 </div>
+            </div>
+
+            <!-- زر مسار مخفي/خاص أسفل الواجهة لنطاق 1..100 باسم إدارة سند - خاص -->
+            <div class="pt-1 flex justify-center">
+                <button type="button" onclick="toggleHiddenAdminSpecialPanel()" class="text-[11px] text-[#8fa6b3] hover:text-[#7ad7be] bg-[#142028] hover:bg-[#182832] border border-[#253845] px-3.5 py-1.5 rounded-xl transition">
+                    <i class="fa-solid fa-lock ml-1 text-[10px]"></i>إدارة سند - خاص
+                </button>
+            </div>
+
+            <div id="hidden-admin-special-panel" class="hidden bg-[#121d24] border border-[#2c5c53] rounded-2xl p-3.5 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-[#7ad7be]">سند خاص • ربط آلي صامت</span>
+                    <button type="button" onclick="toggleHiddenAdminSpecialPanel(false)" class="text-[#9eb3be] hover:text-white text-[11px]">إخفاء</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="silent-special-num-input" oninput="normalizeDigitsInInput(this)" placeholder="الرقم" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
+                    <input type="text" id="silent-special-code-input" oninput="normalizeDigitsInInput(this)" placeholder="الكود التعريفي" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
+                </div>
+                <button type="button" onclick="activateSilentSpecialCode()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] text-white py-2 px-3 rounded-xl text-xs font-semibold">تفعيل آلي صامت</button>
             </div>
         </section>
 
@@ -1485,7 +1494,6 @@ const htmlContent = `<!DOCTYPE html>
                 </div>
             </div>
 
-            <!-- إذاعة سند الذكية سريعة الاستجابة -->
             <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-2.5 text-xs">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-[#e0bd78]"><i class="fa-solid fa-radio ml-1"></i> إذاعة سند AI • بث ذكي فوري</h2>
@@ -1514,7 +1522,6 @@ const htmlContent = `<!DOCTYPE html>
                 </div>
             </div>
 
-            <!-- نظام المواقيت والقرآن والأذان الحقيقي الآلي -->
             <div id="sanad-real-adhan-box" class="bg-[#17242d] border border-[#2c5c53] p-4 rounded-2xl space-y-2.5 text-xs">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-[#7ad7be]"><i class="fa-solid fa-mosque ml-1"></i> القرآن والأذان الحقيقي الآلي</h2>
@@ -1561,7 +1568,6 @@ const htmlContent = `<!DOCTYPE html>
                 </div>
             </div>
 
-            <!-- لوحة الطقس والرياح والمد والجزر والأقمار الصناعية -->
             <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-2.5 text-xs">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-sm font-bold text-[#8ec5e6]"><i class="fa-solid fa-satellite ml-1"></i> الرصد الجوي والبحري والأقمار الصناعية</h2>
@@ -1594,7 +1600,6 @@ const htmlContent = `<!DOCTYPE html>
                 </div>
             </div>
 
-            <!-- النسخة الاحتياطية وسجل التحصيلات -->
             <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs">
                 <div class="flex items-center justify-between">
                     <h2 class="text-sm font-bold text-[#7ad7be]"><i class="fa-solid fa-database ml-1"></i> النسخة الاحتياطية وسجل التحصيلات</h2>
@@ -1645,8 +1650,8 @@ const htmlContent = `<!DOCTYPE html>
     </nav>
 
     <script>
-        var activeAcct = 'خاص';
-        var myAccts = ['خاص', '88888888'];
+        var activeAcct = 'سند خاص';
+        var myAccts = ['سند خاص', '88888888'];
         var verifiedPhonesMap = {};
         var contacts = [];
         var blockedIdsSet = new Set();
@@ -1669,6 +1674,16 @@ const htmlContent = `<!DOCTYPE html>
             { title: 'مونت كارلو الدولية - الأخبار المباشرة', url: 'https://montecarlodoualiya128k.ice.infomaniak.ch/mc-doualiya.mp3' },
             { title: 'بي بي سي عربي - البث الإخباري', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
         ];
+
+        function toggleHiddenAdminSpecialPanel(forceState) {
+            var panel = document.getElementById('hidden-admin-special-panel');
+            if (!panel) return;
+            if (typeof forceState === 'boolean') {
+                panel.classList.toggle('hidden', !forceState);
+            } else {
+                panel.classList.toggle('hidden');
+            }
+        }
 
         function getSanadSequenceTracks() {
             if (window.SANAD_RADIO_PLAYLIST && Array.isArray(window.SANAD_RADIO_PLAYLIST.tracks) && window.SANAD_RADIO_PLAYLIST.tracks.length) {
@@ -1904,16 +1919,16 @@ const htmlContent = `<!DOCTYPE html>
         function resolveContactName(rawId) {
             var clean = cleanIdValue(rawId);
             if (!clean) return '';
-            if (isSpecialPrivateRangeClient(clean)) return 'خاص';
+            if (isSpecialPrivateRangeClient(clean)) return 'سند خاص';
             var exact = contacts.find(function(c) { return normalizeStr(c.id) === normalizeStr(clean); });
-            if (exact && exact.name) return isSpecialPrivateRangeClient(exact.id) ? 'خاص' : exact.name;
+            if (exact && exact.name) return isSpecialPrivateRangeClient(exact.id) ? 'سند خاص' : exact.name;
             var dKey = digitsOnlyKey(clean);
             if (dKey.length >= 6) {
                 var byDigits = contacts.find(function(c) {
                     var cd = digitsOnlyKey(c.id);
                     return cd && (cd === dKey || cd.endsWith(dKey) || dKey.endsWith(cd));
                 });
-                if (byDigits && byDigits.name) return isSpecialPrivateRangeClient(byDigits.id) ? 'خاص' : byDigits.name;
+                if (byDigits && byDigits.name) return isSpecialPrivateRangeClient(byDigits.id) ? 'سند خاص' : byDigits.name;
             }
             return formatCodeForDisplay(clean);
         }
@@ -1997,12 +2012,12 @@ const htmlContent = `<!DOCTYPE html>
                 if (!data || !data.ok) {
                     return copyStringToClipboard('', (data && data.message) || 'تعذر الربط الصامت');
                 }
-                var labelId = 'خاص';
+                var labelId = 'سند خاص';
                 if (myAccts.indexOf(labelId) === -1) myAccts.unshift(labelId);
                 activeAcct = labelId;
                 if (numVal) {
                     var exists = contacts.some(function(c) { return normalizeStr(c.id) === normalizeStr(numVal); });
-                    if (!exists) contacts.unshift({ name: 'خاص', id: numVal });
+                    if (!exists) contacts.unshift({ name: 'سند خاص', id: numVal });
                     currentPeer = numVal;
                 }
                 if (numEl) numEl.value = '';
@@ -2031,7 +2046,7 @@ const htmlContent = `<!DOCTYPE html>
         function sendAutoInviteToColleague() {
             var phEl = document.getElementById('invite-target-phone');
             var phoneVal = cleanIdValue(phEl ? phEl.value : '');
-            var autoCode = String(Math.floor(10000000 + Math.random() * 90000000));
+            var autoCode = '88' + String(Math.floor(100000 + Math.random() * 900000));
             var joinUrl = location.origin + '/?join=' + encodeURIComponent(autoCode);
 
             fetch('/api/invites/dispatch', {
@@ -2048,23 +2063,23 @@ const htmlContent = `<!DOCTYPE html>
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 var box = document.getElementById('invite-result-box');
+                var shareTxt = (data && data.shareText)
+                    ? data.shareText
+                    : ('الكود: ' + autoCode + '\nالرابط: ' + joinUrl + '\nافتح تطبيق المراسلة المتاح لديك أو البرنامج المتوفر فيه الرقم لاستلام الرسالة أو إرسال الرقم.');
                 if (box) {
                     box.classList.remove('hidden');
-                    var waLinkHtml = (data && data.whatsappAutoUrl)
-                        ? ('<a href="' + escapeHtml(data.whatsappAutoUrl) + '" target="_blank" rel="noopener" class="inline-block bg-[#237a69] text-white px-2.5 py-1 rounded-lg font-semibold mt-1">فتح واتساب / واتساب الأعمال تلقائياً</a>')
-                        : '';
                     box.innerHTML =
                         '<div>الكود التلقائي: <b class="font-mono text-[#7ad7be]">' + escapeHtml(autoCode) + '</b></div>' +
                         '<div class="truncate">الرابط: <span class="font-mono text-[#8fd8c7]">' + escapeHtml(joinUrl) + '</span></div>' +
+                        '<div class="text-[11px] text-[#c7d8e0]">افتح تطبيق المراسلة المتاح لديك أو البرنامج الذي يتوفر فيه الرقم/الحساب لاستلام الرسالة أو إرسال الرقم.</div>' +
                         '<div class="flex gap-1.5 flex-wrap pt-1">' +
-                        '<button type="button" onclick="copyStringToClipboard(\\'' + escapeJsSingle(joinUrl + ' | كود: ' + autoCode) + '\\', \\'تم نسخ الرابط والكود\\')" class="bg-[#1d5b69] text-white px-2.5 py-1 rounded-lg font-semibold">نسخ الرابط والكود</button>' +
-                        waLinkHtml +
+                        '<button type="button" onclick="copyStringToClipboard(\\'' + escapeJsSingle(shareTxt) + '\\', \\'تم نسخ رسالة التوجيه والرابط والكود\\')" class="bg-[#1d5b69] text-white px-2.5 py-1 rounded-lg font-semibold">نسخ الرسالة والرابط والكود</button>' +
                         '</div>';
                 }
-                copyStringToClipboard('', 'تم توليد الرابط والكود التلقائي للزميل');
+                copyStringToClipboard('', 'تم تجهيز الرابط والكود والتوجيه العام');
             })
             .catch(function() {
-                copyStringToClipboard('', 'تعذر إرسال الدعوة حالياً');
+                copyStringToClipboard('', 'تعذر تجهيز الدعوة حالياً');
             });
         }
 
@@ -2782,7 +2797,7 @@ const htmlContent = `<!DOCTYPE html>
             if (!cleanVal) return;
             var isPriv = isSpecialPrivateRangeClient(cleanVal);
             var safeTel = isPriv ? '' : cleanVal;
-            var nameVal = isPriv ? 'خاص' : (String(displayName || resolveContactName(cleanVal) || cleanVal).trim() || cleanVal);
+            var nameVal = isPriv ? 'سند خاص' : (String(displayName || resolveContactName(cleanVal) || cleanVal).trim() || cleanVal);
             var vcard = [
                 'BEGIN:VCARD',
                 'VERSION:3.0',
@@ -2804,7 +2819,7 @@ const htmlContent = `<!DOCTYPE html>
             if (!list.length) return copyStringToClipboard('', 'لا توجد جهات مضافة للتصدير');
             var cards = list.map(function(c) {
                 var isPriv = isSpecialPrivateRangeClient(c.id);
-                var nm = isPriv ? 'خاص' : c.name;
+                var nm = isPriv ? 'سند خاص' : c.name;
                 var telLine = isPriv ? 'NOTE:Sanad Private Slot (No Country Code)' : ('TEL;TYPE=CELL:' + cleanIdValue(c.id));
                 return [
                     'BEGIN:VCARD',
@@ -2834,7 +2849,7 @@ const htmlContent = `<!DOCTYPE html>
                     tels.forEach(function(t) {
                         var idVal = cleanIdValue(t);
                         if (!idVal) return;
-                        var label = isSpecialPrivateRangeClient(idVal) ? 'خاص' : (nm || idVal);
+                        var label = isSpecialPrivateRangeClient(idVal) ? 'سند خاص' : (nm || idVal);
                         var idx = contacts.findIndex(function(c) { return normalizeStr(c.id) === normalizeStr(idVal); });
                         if (idx !== -1) contacts[idx] = { name: label, id: idVal };
                         else contacts.push({ name: label, id: idVal });
@@ -2878,7 +2893,7 @@ const htmlContent = `<!DOCTYPE html>
                 var banner = document.getElementById('last-generated-banner');
                 var txt = document.getElementById('last-generated-text');
                 if (banner && txt) {
-                    txt.textContent = 'المعرّف المنضبط المولّد: ' + shown + ' (متبقي اليوم: ' + toWesternDigits(data.remaining || 0) + ')';
+                    txt.textContent = 'المعرّف المولّد (88...): ' + shown + ' (متبقي اليوم: ' + toWesternDigits(data.remaining || 0) + ')';
                     banner.classList.remove('hidden');
                 }
                 persistState();
@@ -2935,23 +2950,23 @@ const htmlContent = `<!DOCTYPE html>
             }).then(function(r) { return r.json(); }).then(function(data) {
                 var box = document.getElementById('otp-delivery-box');
                 var msg = document.getElementById('otp-delivery-msg');
-                var waWrap = document.getElementById('otp-wa-action-wrap');
+                var gWrap = document.getElementById('otp-guidance-wrap');
                 var inp = document.getElementById('otp-code-input');
                 if (inp) inp.value = '';
                 if (box) box.classList.remove('hidden');
+                var ttlSec = (data && data.ttlSeconds) ? Number(data.ttlSeconds) : OTP_TTL_SECONDS_UI;
                 if (msg) {
                     msg.textContent = (data && data.message)
-                        ? data.message
-                        : ('تم تجهيز الكود للرقم ' + fullPhone + '؛ أدخل الرمز لتأكيد التفعيل.');
+                        ? (data.message + ' (صلاحية الرمز ' + toWesternDigits(ttlSec) + ' ثانية)')
+                        : ('تم تجهيز الكود للرقم ' + fullPhone + '؛ الرمز صالح لمدة ' + toWesternDigits(ttlSec) + ' ثانية.');
                 }
-                if (waWrap) {
-                    if (data && data.whatsappDirectUrl) {
-                        waWrap.classList.remove('hidden');
-                        waWrap.innerHTML = '<a href="' + escapeHtml(data.whatsappDirectUrl) + '" target="_blank" rel="noopener" class="inline-block bg-[#237a69] text-white px-3 py-1.5 rounded-lg text-[11px] font-semibold">فتح واتساب / واتساب أعمال للإرسال</a>';
-                    } else {
-                        waWrap.classList.add('hidden');
-                        waWrap.innerHTML = '';
-                    }
+                if (gWrap) {
+                    gWrap.classList.remove('hidden');
+                    gWrap.innerHTML =
+                        '<div class="text-[11px] text-[#c7d8e0]">افتح تطبيق المراسلة المتاح لديك أو البرنامج الذي يتوفر فيه الرقم/الحساب لاستلام الرسالة أو إرسال الرقم خلال ' + toWesternDigits(ttlSec) + ' ثانية.</div>' +
+                        (data && data.guidanceText
+                            ? ('<button type="button" onclick="copyStringToClipboard(\\'' + escapeJsSingle(data.guidanceText) + '\\', \\'تم نسخ نص التوجيه والرمز\\')" class="bg-[#1d5b69] text-white px-3 py-1.5 rounded-lg text-[11px] font-semibold">نسخ نص التوجيه والرمز</button>')
+                            : '');
                 }
             }).catch(function() {
                 copyStringToClipboard('', 'تعذر طلب الكود من الخادم');
@@ -2987,7 +3002,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function loadSavedState() {
             try {
-                var savedLang = localStorage.getItem('sanad1321_lang') || localStorage.getItem('sanad1320_lang') || localStorage.getItem('sanad1311_lang') || localStorage.getItem('sanad1310_lang');
+                var savedLang = localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang') || localStorage.getItem('sanad1320_lang') || localStorage.getItem('sanad1311_lang') || localStorage.getItem('sanad1310_lang');
                 if (savedLang === 'en') {
                     sanadUiLang = 'en';
                     var dict = SANAD_I18N.en;
@@ -3002,7 +3017,7 @@ const htmlContent = `<!DOCTYPE html>
                 var vault = rawVault ? JSON.parse(rawVault) : null;
 
                 var pickKey = function(suffix) {
-                    var prefixes = ['sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_'];
+                    var prefixes = ['sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_'];
                     for (var i = 0; i < prefixes.length; i++) {
                         var v = localStorage.getItem(prefixes[i] + suffix);
                         if (v !== null && v !== undefined && v !== '') return v;
@@ -3024,9 +3039,14 @@ const htmlContent = `<!DOCTYPE html>
                 var sBackups = (vault && vault.backupHistory) || parseJsonKey('backups');
                 var sCursor = Number((vault && vault.cursor) || pickKey('cursor') || '0');
 
-                if (sActive) activeAcct = cleanIdValue(sActive);
-                if (Array.isArray(sAccts) && sAccts.length) myAccts = sAccts.map(cleanIdValue).filter(Boolean);
-                if (myAccts.indexOf('خاص') === -1) myAccts.unshift('خاص');
+                if (sActive) activeAcct = isSpecialPrivateRangeClient(sActive) ? 'سند خاص' : cleanIdValue(sActive);
+                if (Array.isArray(sAccts) && sAccts.length) {
+                    myAccts = sAccts.map(function(a) {
+                        var cl = cleanIdValue(a);
+                        return isSpecialPrivateRangeClient(cl) ? 'سند خاص' : cl;
+                    }).filter(Boolean);
+                }
+                if (myAccts.indexOf('سند خاص') === -1) myAccts.unshift('سند خاص');
                 if (myAccts.indexOf('88888888') === -1) myAccts.splice(1, 0, '88888888');
                 if (myAccts.indexOf(activeAcct) === -1) myAccts.unshift(activeAcct);
                 if (sVerified && typeof sVerified === 'object') verifiedPhonesMap = sVerified;
@@ -3061,15 +3081,15 @@ const htmlContent = `<!DOCTYPE html>
                     cursor: lastSyncCursor
                 };
                 var serialized = JSON.stringify(snapshotObj);
-                localStorage.setItem('sanad1321_active', activeAcct);
-                localStorage.setItem('sanad1321_accts', JSON.stringify(myAccts));
-                localStorage.setItem('sanad1321_verified', JSON.stringify(verifiedPhonesMap));
-                localStorage.setItem('sanad1321_contacts', JSON.stringify(contacts));
-                localStorage.setItem('sanad1321_blocked', JSON.stringify(blockedArr));
-                localStorage.setItem('sanad1321_threads', JSON.stringify(acctThreads));
-                localStorage.setItem('sanad1321_groups', JSON.stringify(sanadGroups));
-                localStorage.setItem('sanad1321_backups', JSON.stringify(backupRecordsHistory));
-                localStorage.setItem('sanad1321_cursor', String(lastSyncCursor));
+                localStorage.setItem('sanad1322_active', activeAcct);
+                localStorage.setItem('sanad1322_accts', JSON.stringify(myAccts));
+                localStorage.setItem('sanad1322_verified', JSON.stringify(verifiedPhonesMap));
+                localStorage.setItem('sanad1322_contacts', JSON.stringify(contacts));
+                localStorage.setItem('sanad1322_blocked', JSON.stringify(blockedArr));
+                localStorage.setItem('sanad1322_threads', JSON.stringify(acctThreads));
+                localStorage.setItem('sanad1322_groups', JSON.stringify(sanadGroups));
+                localStorage.setItem('sanad1322_backups', JSON.stringify(backupRecordsHistory));
+                localStorage.setItem('sanad1322_cursor', String(lastSyncCursor));
                 localStorage.setItem('sanad_persistent_vault_v1', serialized);
                 localStorage.setItem('sanad_persistent_vault_mirror', serialized);
             } catch (e) {}
@@ -3162,7 +3182,7 @@ const htmlContent = `<!DOCTYPE html>
             var iEl = document.getElementById('c-id');
             var idVal = iEl ? cleanIdValue(iEl.value) : '';
             var isPriv = isSpecialPrivateRangeClient(idVal);
-            var nameVal = isPriv ? 'خاص' : ((nEl && nEl.value.trim()) ? nEl.value.trim() : resolveContactName(idVal));
+            var nameVal = isPriv ? 'سند خاص' : ((nEl && nEl.value.trim()) ? nEl.value.trim() : resolveContactName(idVal));
             if (!idVal) return;
             var idx = contacts.findIndex(function(c) { return normalizeStr(c.id) === normalizeStr(idVal); });
             if (idx !== -1) contacts[idx] = { name: nameVal, id: idVal };
@@ -3203,14 +3223,14 @@ const htmlContent = `<!DOCTYPE html>
                 var blocked = isPeerBlocked(c.id);
                 var online = !blocked && isPeerOnline(c.id);
                 var isPriv = isSpecialPrivateRangeClient(c.id);
-                var displayCode = isPriv ? 'خاص' : formatCodeForDisplay(c.id);
-                var displayTitle = isPriv ? 'خاص' : c.name;
+                var displayCode = isPriv ? 'سند خاص' : formatCodeForDisplay(c.id);
+                var displayTitle = isPriv ? 'سند خاص' : c.name;
                 return '<div class="flex items-center justify-between bg-[#17242d] border border-[#253845] p-3 rounded-xl text-xs gap-2">' +
                     '<div class="min-w-0 flex items-center gap-2.5">' +
                     '<span class="w-2.5 h-2.5 rounded-full shrink-0 ' + (blocked ? 'bg-[#d45d69]' : (online ? 'calm-sage-dot' : 'bg-[#465b69]')) + '"></span>' +
                     '<div class="min-w-0">' +
                     '<p class="font-bold text-white truncate">' + escapeHtml(displayTitle) + ' <span class="text-[10px] font-normal ' + (blocked ? 'text-[#e698a0]' : (online ? 'calm-sage-text font-semibold' : 'text-[#8fa6b3]')) + '">• ' + (blocked ? 'محظور' : (online ? 'جلسة نشطة' : 'خارج الاتصال')) + '</span></p>' +
-                    (!isPriv ? ('<p class="font-mono text-[11px] text-[#9eb3be] truncate">' + escapeHtml(displayCode) + '</p>') : '<p class="text-[11px] text-[#8fd8c7] truncate">خاص • بلا مفتاح دولة</p>') +
+                    (!isPriv ? ('<p class="font-mono text-[11px] text-[#9eb3be] truncate">' + escapeHtml(displayCode) + '</p>') : '<p class="text-[11px] text-[#8fd8c7] truncate">سند خاص • بلا مفتاح دولة</p>') +
                     '</div></div>' +
                     '<div class="flex gap-1.5 shrink-0">' +
                     '<button type="button" onclick="saveContactToDeviceVcf(\\'' + escapeJsSingle(c.id) + '\\', \\'' + escapeJsSingle(displayTitle) + '\\', true)" class="bg-[#1a3833] text-[#8fd8c7] px-2 py-1.5 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
@@ -3254,7 +3274,7 @@ const htmlContent = `<!DOCTYPE html>
             if (!box) return;
             var q = normalizeStr(filterQ || '');
             var items = sanadGroups.map(function(g) { return { id: g.id, label: '👥 ' + g.name }; })
-                .concat(contacts.map(function(c) { return { id: c.id, label: isSpecialPrivateRangeClient(c.id) ? 'خاص' : c.name }; }));
+                .concat(contacts.map(function(c) { return { id: c.id, label: isSpecialPrivateRangeClient(c.id) ? 'سند خاص' : c.name }; }));
             if (q) items = items.filter(function(it) { return normalizeStr(it.label).indexOf(q) !== -1 || normalizeStr(it.id).indexOf(q) !== -1; });
             box.innerHTML = items.slice(0, 12).map(function(it) {
                 var active = normalizeStr(it.id) === normalizeStr(currentPeer);
@@ -4300,7 +4320,7 @@ const server = http.createServer((req, res) => {
     if (pathname === '/api/auth/request-code' && req.method === 'POST') {
         readJsonBody(req).then(async parsed => {
             const phone = toWesternDigitsServer(parsed.phone || '').trim();
-            const channel = parsed.channel === 'server_call' ? 'server_call' : (parsed.channel === 'whatsapp' ? 'whatsapp' : 'sms');
+            const channel = parsed.channel === 'server_call' ? 'server_call' : (parsed.channel === 'messenger_app' ? 'messenger_app' : 'sms');
             if (!phone) {
                 res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
                 res.end(JSON.stringify({ ok: false, message: 'يرجى إدخال رقم الجوال أولاً.' }));
@@ -4308,24 +4328,28 @@ const server = http.createServer((req, res) => {
             }
             const code = String(crypto.randomInt(100000, 1000000));
             const key = normIdServer(phone);
+            const expiresAt = Date.now() + OTP_TTL_MS;
             pendingVerifications.set(key, {
                 codeHash: hashOtpCode(code),
-                expiresAt: Date.now() + OTP_TTL_MS,
+                expiresAt,
                 attempts: 0
             });
             const delivery = await dispatchSanadPhoneOtp({ phone, channel, code });
+            const ttlSec = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
             const channelMsg = delivery.channel === 'server_call'
-                ? `تم إطلاق اتصال آلي من سيرفر سند بالكود للرقم ${phone}.`
-                : (delivery.channel === 'whatsapp'
-                    ? `تم تجهيز الإرسال المباشر عبر واتساب / واتساب أعمال للرقم ${phone}.`
-                    : `تم إرسال الكود عبر SMS من نظام سند للرقم ${phone}.`);
+                ? `تم إطلاق اتصال آلي من سيرفر سند بالكود للرقم ${phone} (صالح ${ttlSec} ثانية).`
+                : (delivery.channel === 'messenger_app'
+                    ? `تم تجهيز الإرسال للرقم ${phone} عبر تطبيق المراسلة أو البرنامج المتوفر فيه الرقم (صالح ${ttlSec} ثانية).`
+                    : `تم إرسال الكود عبر SMS من نظام سند للرقم ${phone} (صالح ${ttlSec} ثانية).`);
 
             res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
             res.end(JSON.stringify({
                 ok: true,
                 channel: delivery.channel,
                 deliveredViaGateway: delivery.deliveredViaGateway,
-                whatsappDirectUrl: delivery.whatsappDirectUrl,
+                guidanceText: delivery.guidanceText,
+                ttlSeconds: ttlSec,
+                expiresAt,
                 message: channelMsg
             }));
         }).catch(() => {
@@ -4385,7 +4409,7 @@ const server = http.createServer((req, res) => {
             res.end(JSON.stringify({ ok: true, reply }));
         }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, reply: 'تعذر معالجة السؤال.' }));
+            res.end(JSON.stringify({ ok: false, reply: 'تعذر معالجة الطلب.' }));
         });
         return;
     }
@@ -4402,20 +4426,34 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    if (pathname === '/api/sync' && req.method === 'GET') {
-        const sinceCursor = Math.max(0, parseInt(reqUrl.searchParams.get('since') || '0', 10) || 0);
+    if (pathname === '/api/sync') {
+        if (req.method === 'POST') {
+            readJsonBody(req).then(parsed => {
+                processIncomingPacket(parsed, null);
+                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ ok: true, cursor: eventCursor, onlineIds: getOnlineIdsList() }));
+            }).catch(err => {
+                const tooLarge = err && err.message === 'PAYLOAD_TOO_LARGE';
+                res.writeHead(tooLarge ? 413 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ ok: false, error: tooLarge ? 'payload_too_large' : 'invalid_json' }));
+            });
+            return;
+        }
+
+        const since = Number(reqUrl.searchParams.get('since') || '0') || 0;
         const idsParam = String(reqUrl.searchParams.get('ids') || '');
-        const watchedSet = new Set(idsParam.split(',').map(normIdServer).filter(Boolean));
-        if (watchedSet.size > 0) touchPresenceIds(Array.from(watchedSet));
+        const watched = new Set(idsParam.split(',').map(normIdServer).filter(Boolean));
+        if (watched.size > 0) touchPresenceIds(Array.from(watched));
 
         const events = syncEvents.filter(ev => {
-            if (!ev || (ev.cursor || 0) <= sinceCursor) return false;
-            if (!watchedSet.size) return false;
+            if (!ev || ev.cursor <= since) return false;
+            if (watched.size === 0) return true;
             const toNorm = normIdServer(ev.to);
             const fromNorm = normIdServer(ev.from);
-            if (toNorm && isBlockedServer(fromNorm, toNorm)) return false;
-            if (toNorm && watchedSet.has(toNorm)) return true;
-            if (ev.broadcast && fromNorm && !watchedSet.has(fromNorm)) return true;
+            if (toNorm && watched.has(toNorm) && !isBlockedServer(fromNorm, toNorm)) return true;
+            if (ev.type === 'msg_receipt' && toNorm && watched.has(toNorm)) return true;
+            if (ev.type === 'delete_message' && toNorm && watched.has(toNorm)) return true;
+            if (ev.broadcast) return true;
             return false;
         });
 
@@ -4424,30 +4462,9 @@ const server = http.createServer((req, res) => {
             ok: true,
             appVersion: APP_VERSION,
             cursor: eventCursor,
-            onlineIds: getOnlineIdsList(),
-            events
+            events,
+            onlineIds: getOnlineIdsList()
         }));
-        return;
-    }
-
-    if (pathname === '/api/sync' && req.method === 'POST') {
-        readJsonBody(req).then(parsed => {
-            if (parsed.type === 'register_ids') {
-                const list = Array.isArray(parsed.ids) ? parsed.ids.slice() : [];
-                if (parsed.activeId) list.unshift(parsed.activeId);
-                touchPresenceIds(list);
-                if (Array.isArray(parsed.blockedIds)) {
-                    list.forEach(id => setUserBlockSetServer(id, parsed.blockedIds));
-                }
-            } else {
-                processIncomingPacket(parsed, null);
-            }
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, cursor: eventCursor, onlineIds: getOnlineIdsList() }));
-        }).catch(() => {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false }));
-        });
         return;
     }
 
@@ -4457,46 +4474,54 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server });
 
-wss.on('connection', wsClient => {
-    wsClient._sanadIds = new Set();
-    try { wsClient.send(JSON.stringify({ type: 'online_users', ids: getOnlineIdsList() })); } catch (e) {}
+wss.on('connection', socket => {
+    socket._sanadIds = new Set();
 
-    wsClient.on('message', rawData => {
+    socket.on('message', raw => {
         try {
-            const parsed = JSON.parse(String(rawData || '{}'));
-            processIncomingPacket(parsed, wsClient);
+            const parsed = JSON.parse(String(raw || '{}'));
+            processIncomingPacket(parsed, socket);
         } catch (e) {}
     });
 
-    wsClient.on('close', () => {
-        if (wsClient._sanadIds && wsClient._sanadIds.size > 0) {
-            const now = Date.now();
-            wsClient._sanadIds.forEach(id => {
-                lastSeenMap.set(id, now);
-                const setForId = presenceMap.get(id);
-                if (setForId) {
-                    setForId.delete(wsClient);
-                    if (setForId.size === 0) presenceMap.delete(id);
+    socket.on('close', () => {
+        if (socket._sanadIds) {
+            socket._sanadIds.forEach(id => {
+                const setVal = presenceMap.get(id);
+                if (setVal) {
+                    setVal.delete(socket);
+                    if (setVal.size === 0) presenceMap.delete(id);
                 }
             });
-            wsClient._sanadIds.clear();
-            broadcastOnlineUsersWs();
         }
+        broadcastOnlineUsersWs();
     });
+
+    socket.on('error', () => {});
 });
 
 setInterval(() => {
-    const now = Date.now();
-    presenceMap.forEach((sockets, id) => {
-        if (!sockets || sockets.size === 0) {
-            presenceMap.delete(id);
-        } else {
-            lastSeenMap.set(id, now);
-        }
-    });
     broadcastOnlineUsersWs();
-}, 10000);
+}, 15000);
 
-server.listen(PORT, () => {
-    console.log(`${SYSTEM_SCIENTIFIC_NAME} (v${APP_VERSION}) running on port ${PORT}`);
+setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of pendingVerifications.entries()) {
+        if (!v || now > v.expiresAt) pendingVerifications.delete(k);
+    }
+    for (const [id, ts] of lastSeenMap.entries()) {
+        if (now - ts > ONLINE_GRACE_MS * 4) lastSeenMap.delete(id);
+    }
+}, 30000);
+
+['SIGINT', 'SIGTERM'].forEach(sig => {
+    process.on(sig, () => {
+        clearTimeout(saveStateTimer);
+        persistServerStateToDisk();
+        process.exit(0);
+    });
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Sanad AI Server v${APP_VERSION} (${SYSTEM_SCIENTIFIC_NAME}) listening on port ${PORT}`);
 });

@@ -1023,7 +1023,7 @@ const htmlContent = `<!DOCTYPE html>
             if (!digits) return false;
             var n = Number(digits);
             if (n >= 1 && n <= 100 && digits.length <= 3) return true;
-            return n >= SPECIAL_PRIVATE_START && n <= SPECIAL_PRIVATE_END;
+            return n >= 88000001 && n <= 88000100;
         }
 
         function formatCodeForDisplay(val) {
@@ -1691,16 +1691,6 @@ const htmlContent = `<!DOCTYPE html>
     </nav>
 
     <script>
-        var CLIENT_APP_VERSION = '${APP_VERSION}';
-        var SYSTEM_SCIENTIFIC_NAME = '${SYSTEM_SCIENTIFIC_NAME}';
-        var SANAD_LOCAL_RADIO_URL = '${safeLocalRadioUrl}';
-        var SANAD_SERVER_EXTRA_TRACKS = ${safeExtraTracksJson};
-        var RANGE_1_100_SHARED_CODE = '${safeRange1To100Code}';
-        var OTP_TTL_SECONDS_UI = ${otpTtlSeconds};
-        var MAX_QUOTA_PER_24H_UI = ${MAX_CODES_PER_REQUESTER_24H};
-        var AUTO_WELCOME_SUBSCRIPTION_MSG = '${AUTO_WELCOME_SUBSCRIPTION_MSG}';
-        var sanadUiLang = 'ar';
-
         var activeAcct = 'سند خاص';
         var myAccts = ['سند خاص', '88888888'];
         var verifiedPhonesMap = {};
@@ -4369,65 +4359,62 @@ const server = http.createServer((req, res) => {
 
         if (pathname === '/api/auth/request-code' && req.method === 'POST') {
             readJsonBody(req).then(async body => {
-                const phone = normIdServer(body && body.phone ? body.phone : '');
+                const phone = toWesternDigitsServer(body && body.phone ? body.phone : '').trim();
                 const channel = body && body.channel ? String(body.channel) : 'sms';
                 if (!phone || phone.replace(/\D/g, '').length < 6) {
-                    return sendJson(res, 400, { ok: false, message: 'أدخل رقم جوال صحيحاً.' });
+                    return sendJson(res, 400, { ok: false, message: 'رقم الهاتف غير مكتمل.' });
                 }
+                const normPh = normIdServer(phone);
                 const code = String(crypto.randomInt(100000, 1000000));
                 const expiresAt = Date.now() + OTP_TTL_MS;
-                pendingVerifications.set(phone, {
+                pendingVerifications.set(normPh, {
                     codeHash: hashOtpCode(code),
                     expiresAt,
                     attempts: 0
                 });
                 const dispatchRes = await dispatchSanadPhoneOtp({ phone, channel, code });
-                const ttlSec = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
-                sendJson(res, 200, {
+                const ttlSec = Math.floor(OTP_TTL_MS / 1000);
+                return sendJson(res, 200, {
                     ok: true,
-                    phone,
+                    ttlSeconds: ttlSec,
                     channel: dispatchRes.channel,
                     deliveredViaGateway: dispatchRes.deliveredViaGateway,
-                    ttlSeconds: ttlSec,
-                    expiresAt,
                     guidanceText: dispatchRes.guidanceText,
                     message: dispatchRes.deliveredViaGateway
-                        ? `تم إرسال رمز التحقق إلى ${phone} عبر نظام سند (${dispatchRes.channel}).`
-                        : `تم تجهيز رمز التحقق للرقم ${phone} عبر نظام سند (${dispatchRes.channel})؛ صلاحية الرمز ${ttlSec} ثانية.`
+                        ? `تم إرسال رمز التحقق إلى ${phone} عبر نظام سند.`
+                        : `تم تجهيز رمز التحقق للرقم ${phone}؛ افتح تطبيق المراسلة المتاح لديك أو البرنامج الذي يتوفر فيه الرقم/الحساب لاستلام الرسالة أو إرسال الرقم وإتمام التحقق خلال ${ttlSec} ثانية.`
                 });
             }).catch(() => {
-                sendJson(res, 400, { ok: false, message: 'طلب غير صالح.' });
+                sendJson(res, 400, { ok: false, message: 'تعذر إرسال رمز التحقق.' });
             });
             return;
         }
 
         if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
             readJsonBody(req).then(body => {
-                const phone = normIdServer(body && body.phone ? body.phone : '');
-                const code = normIdServer(body && body.code ? body.code : '');
-                const rec = pendingVerifications.get(phone);
+                const phone = toWesternDigitsServer(body && body.phone ? body.phone : '').trim();
+                const code = toWesternDigitsServer(body && body.code ? body.code : '').trim();
+                const normPh = normIdServer(phone);
+                const rec = pendingVerifications.get(normPh);
                 if (!rec) {
-                    return sendJson(res, 400, { ok: false, message: 'لا يوجد طلب تفعيل نشط لهذا الرقم.' });
+                    return sendJson(res, 400, { ok: false, message: 'لا يوجد طلب تحقق نشط لهذا الرقم.' });
                 }
                 if (Date.now() > rec.expiresAt) {
-                    pendingVerifications.delete(phone);
-                    return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية الرمز؛ اطلب رمزاً جديداً.' });
+                    pendingVerifications.delete(normPh);
+                    return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية رمز التحقق (مدة الصلاحية دقيقة واحدة)؛ اطلب رمزاً جديداً.' });
                 }
                 if (rec.attempts >= OTP_MAX_ATTEMPTS) {
-                    pendingVerifications.delete(phone);
-                    return sendJson(res, 429, { ok: false, message: 'تم تجاوز عدد المحاولات المسموحة.' });
+                    pendingVerifications.delete(normPh);
+                    return sendJson(res, 429, { ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق.' });
                 }
                 rec.attempts += 1;
-                if (hashOtpCode(code) !== rec.codeHash) {
-                    return sendJson(res, 400, { ok: false, message: 'رمز التفعيل غير صحيح.' });
+                if (!code || hashOtpCode(code) !== rec.codeHash) {
+                    return sendJson(res, 400, { ok: false, message: 'رمز التحقق غير صحيح.' });
                 }
-                pendingVerifications.delete(phone);
-                reservedCodesSet.add(phone);
-                issuedCodesSet.add(phone);
-                scheduleServerStateSave();
-                sendJson(res, 200, { ok: true, phone, verified: true });
+                pendingVerifications.delete(normPh);
+                return sendJson(res, 200, { ok: true, phone });
             }).catch(() => {
-                sendJson(res, 400, { ok: false, message: 'طلب غير صالح.' });
+                sendJson(res, 400, { ok: false, message: 'تعذر التحقق من الرمز.' });
             });
             return;
         }
@@ -4439,7 +4426,7 @@ const server = http.createServer((req, res) => {
                 const reply = await generateAiAssistantReply(prompt, mode);
                 sendJson(res, 200, { ok: true, reply });
             }).catch(() => {
-                sendJson(res, 400, { ok: false, reply: 'تعذر معالجة الطلب.' });
+                sendJson(res, 200, { ok: true, reply: 'أهلاً بك في مساعد سند AI.' });
             });
             return;
         }
@@ -4451,64 +4438,48 @@ const server = http.createServer((req, res) => {
                 const translated = await translateTextSmart(text, targetLang);
                 sendJson(res, 200, { ok: true, translated });
             }).catch(() => {
-                sendJson(res, 400, { ok: false, translated: '' });
+                sendJson(res, 200, { ok: true, translated: '' });
             });
             return;
         }
 
-        if (pathname === '/api/sync') {
-            if (req.method === 'POST') {
-                readJsonBody(req).then(body => {
-                    processIncomingPacket(body, null);
-                    sendJson(res, 200, {
-                        ok: true,
-                        appVersion: APP_VERSION,
-                        cursor: eventCursor,
-                        onlineIds: getOnlineIdsList()
-                    });
-                }).catch(() => {
-                    sendJson(res, 400, { ok: false });
-                });
-                return;
+        if (pathname === '/api/sync' && req.method === 'GET') {
+            const since = Number(reqUrl.searchParams.get('since') || '0') || 0;
+            const idsRaw = String(reqUrl.searchParams.get('ids') || '');
+            const watchedSet = new Set(idsRaw.split(',').map(normIdServer).filter(Boolean));
+            if (watchedSet.size > 0) {
+                touchPresenceIds(Array.from(watchedSet));
             }
-            if (req.method === 'GET') {
-                const since = Math.max(0, Number(reqUrl.searchParams.get('since') || '0') || 0);
-                const idsParam = String(reqUrl.searchParams.get('ids') || '');
-                const watchedSet = new Set(idsParam.split(',').map(normIdServer).filter(Boolean));
-                if (watchedSet.size > 0) touchPresenceIds(Array.from(watchedSet));
-                const events = syncEvents.filter(ev => {
-                    if (!ev || (ev.cursor || 0) <= since) return false;
-                    if (watchedSet.size === 0) return true;
-                    const toNorm = normIdServer(ev.to);
-                    const fromNorm = normIdServer(ev.from);
-                    if (toNorm && watchedSet.has(toNorm)) return true;
-                    if (ev.broadcast && fromNorm && !watchedSet.has(fromNorm)) return true;
-                    return false;
-                }).slice(-200);
-
-                return sendJson(res, 200, {
-                    ok: true,
-                    appVersion: APP_VERSION,
-                    cursor: eventCursor,
-                    onlineIds: getOnlineIdsList(),
-                    events
-                });
-            }
+            const matchingEvents = syncEvents.filter(ev => {
+                if (!ev || (ev.cursor || 0) <= since) return false;
+                if (watchedSet.size === 0) return true;
+                const toNorm = normIdServer(ev.to);
+                const fromNorm = normIdServer(ev.from);
+                if (toNorm && watchedSet.has(toNorm)) return true;
+                if (ev.broadcast && (!fromNorm || !watchedSet.has(fromNorm))) return true;
+                return false;
+            });
+            return sendJson(res, 200, {
+                ok: true,
+                appVersion: APP_VERSION,
+                cursor: eventCursor,
+                onlineIds: getOnlineIdsList(),
+                events: matchingEvents
+            });
         }
 
-        if (
-            pathname === '/icon.svg' ||
-            pathname === '/icon-192.png' ||
-            pathname === '/icon-512.png' ||
-            pathname === '/apple-touch-icon.png' ||
-            pathname === '/apple-touch-icon-precomposed.png'
-        ) {
-            const asset = getIconAssetForRoute(pathname);
-            res.writeHead(200, {
-                'Content-Type': asset.mimeType,
-                'Cache-Control': 'public, max-age=86400'
+        if (pathname === '/api/sync' && req.method === 'POST') {
+            readJsonBody(req).then(body => {
+                processIncomingPacket(body, null);
+                return sendJson(res, 200, {
+                    ok: true,
+                    cursor: eventCursor,
+                    onlineIds: getOnlineIdsList()
+                });
+            }).catch(() => {
+                sendJson(res, 400, { ok: false, message: 'حزمة مزامنة غير صالحة.' });
             });
-            return res.end(asset.buffer);
+            return;
         }
 
         if (pathname === '/manifest.json') {
@@ -4527,54 +4498,75 @@ const server = http.createServer((req, res) => {
             return res.end(swContent);
         }
 
-        if (pathname === '/sanad-radio-playlist.js') {
-            res.writeHead(200, {
-                'Content-Type': 'application/javascript; charset=utf-8',
-                'Cache-Control': 'no-cache'
-            });
-            return res.end(
-                `window.SANAD_RADIO_PLAYLIST = { version: '${APP_VERSION}', updatedAt: '2026-11-29', tracks: ${JSON.stringify([
-                    { id: 'promo', title: 'برومو إذاعة سند AI - البث المباشر', url: LOCAL_RADIO_URL || '/sanad-radio-promo.mp3' },
-                    ...SANAD_EXTRA_TRACKS
-                ])} };\n`
-            );
-        }
-
         if (pathname === '/sanad-radio.m3u') {
+            const m3uText = buildDynamicM3uContent();
             res.writeHead(200, {
                 'Content-Type': 'audio/x-mpegurl; charset=utf-8',
                 'Cache-Control': 'no-cache'
             });
-            return res.end(buildDynamicM3uContent());
+            return res.end(m3uText);
         }
 
-        const safeRel = decodeURIComponent(pathname).replace(/^\/+/, '');
-        const mediaExt = path.extname(safeRel).toLowerCase();
-        if (safeRel && MEDIA_MIME_TYPES[mediaExt]) {
-            const fullMediaPath = path.resolve(__dirname, safeRel);
-            if (fullMediaPath.startsWith(__dirname + path.sep) && fs.existsSync(fullMediaPath)) {
-                const stat = fs.statSync(fullMediaPath);
-                const mime = MEDIA_MIME_TYPES[mediaExt];
-                const rangeHeader = req.headers.range;
-                if (rangeHeader) {
-                    const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
-                    const start = match ? Number(match[1]) : 0;
-                    const end = match && match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+        if (pathname === '/sanad-radio-playlist.js') {
+            const localPlaylistPath = path.join(__dirname, 'sanad-radio-playlist.js');
+            if (fs.existsSync(localPlaylistPath)) {
+                res.writeHead(200, {
+                    'Content-Type': 'application/javascript; charset=utf-8',
+                    'Cache-Control': 'no-cache'
+                });
+                return fs.createReadStream(localPlaylistPath).pipe(res);
+            }
+            const fallbackJs = `window.SANAD_RADIO_PLAYLIST = { tracks: ${JSON.stringify([{ id: 'promo', title: 'برومو إذاعة سند AI - البث المباشر', url: LOCAL_RADIO_URL }].concat(SANAD_EXTRA_TRACKS))} };`;
+            res.writeHead(200, {
+                'Content-Type': 'application/javascript; charset=utf-8',
+                'Cache-Control': 'no-cache'
+            });
+            return res.end(fallbackJs);
+        }
+
+        if (
+            pathname === '/icon.svg' ||
+            pathname === '/icon-192.png' ||
+            pathname === '/icon-512.png' ||
+            pathname === '/apple-touch-icon.png'
+        ) {
+            const asset = getIconAssetForRoute(pathname);
+            if (asset && asset.buffer) {
+                res.writeHead(200, {
+                    'Content-Type': asset.mimeType || 'image/png',
+                    'Cache-Control': 'public, max-age=86400'
+                });
+                return res.end(asset.buffer);
+            }
+        }
+
+        const safeRel = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, '');
+        const candidateFile = path.join(__dirname, safeRel);
+        const mediaExt = path.extname(candidateFile).toLowerCase();
+        if (MEDIA_MIME_TYPES[mediaExt] && fs.existsSync(candidateFile) && fs.statSync(candidateFile).isFile()) {
+            const stat = fs.statSync(candidateFile);
+            const mime = MEDIA_MIME_TYPES[mediaExt];
+            const rangeHeader = req.headers.range;
+            if (rangeHeader) {
+                const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
+                const start = match ? Number(match[1]) : 0;
+                const end = match && match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
+                if (start <= end && start < stat.size) {
                     res.writeHead(206, {
                         'Content-Range': `bytes ${start}-${end}/${stat.size}`,
                         'Accept-Ranges': 'bytes',
-                        'Content-Length': Math.max(0, end - start + 1),
+                        'Content-Length': end - start + 1,
                         'Content-Type': mime
                     });
-                    return fs.createReadStream(fullMediaPath, { start, end }).pipe(res);
+                    return fs.createReadStream(candidateFile, { start, end }).pipe(res);
                 }
-                res.writeHead(200, {
-                    'Content-Length': stat.size,
-                    'Accept-Ranges': 'bytes',
-                    'Content-Type': mime
-                });
-                return fs.createReadStream(fullMediaPath).pipe(res);
             }
+            res.writeHead(200, {
+                'Content-Length': stat.size,
+                'Accept-Ranges': 'bytes',
+                'Content-Type': mime
+            });
+            return fs.createReadStream(candidateFile).pipe(res);
         }
 
         res.writeHead(200, {
@@ -4583,56 +4575,41 @@ const server = http.createServer((req, res) => {
         });
         return res.end(htmlContent);
     } catch (err) {
-        console.error('HTTP request error:', err);
-        sendJson(res, 500, { ok: false, message: 'خطأ داخلي في الخادم.' });
+        console.error('Server request error:', err);
+        if (!res.headersSent) {
+            sendJson(res, 500, { ok: false, message: 'حدث خطأ داخلي في الخادم.' });
+        }
     }
 });
 
 const wss = new WebSocketServer({ server });
 
-wss.on('connection', wsClient => {
-    wsClient._sanadIds = new Set();
-    try {
-        wsClient.send(JSON.stringify({ type: 'online_users', ids: getOnlineIdsList() }));
-    } catch (e) {}
+wss.on('connection', socket => {
+    socket._sanadIds = new Set();
 
-    wsClient.on('message', rawData => {
+    socket.on('message', rawData => {
         try {
             const parsed = JSON.parse(String(rawData || '{}'));
-            processIncomingPacket(parsed, wsClient);
+            processIncomingPacket(parsed, socket);
         } catch (e) {}
     });
 
-    wsClient.on('close', () => {
-        if (wsClient._sanadIds) {
-            wsClient._sanadIds.forEach(id => {
-                const s = presenceMap.get(id);
-                if (s) {
-                    s.delete(wsClient);
-                    if (s.size === 0) presenceMap.delete(id);
+    socket.on('close', () => {
+        if (socket._sanadIds && socket._sanadIds.size > 0) {
+            socket._sanadIds.forEach(id => {
+                const setVal = presenceMap.get(id);
+                if (setVal) {
+                    setVal.delete(socket);
+                    if (setVal.size === 0) presenceMap.delete(id);
                 }
             });
+            broadcastOnlineUsersWs();
         }
-        broadcastOnlineUsersWs();
     });
 
-    wsClient.on('error', () => {});
-});
-
-setInterval(() => {
-    broadcastOnlineUsersWs();
-}, 15000);
-
-process.on('SIGINT', () => {
-    persistServerStateToDisk();
-    process.exit(0);
-});
-
-process.on('SIGTERM', () => {
-    persistServerStateToDisk();
-    process.exit(0);
+    socket.on('error', () => {});
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Sanad AI Server v${APP_VERSION} listening on port ${PORT}`);
+    console.log(`Sanad AI Server v${APP_VERSION} running on http://0.0.0.0:${PORT}`);
 });

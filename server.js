@@ -7,7 +7,7 @@ const { WebSocketServer } = require('ws');
 // ============================================================================
 // 1. الإعدادات والثوابت العامة للمنظومة (تشغيل متواصل 24/7 + مهلة تحقق دقيقة كاملة)
 // ============================================================================
-const APP_VERSION = '13.2.2';
+const APP_VERSION = '13.2.3';
 const PORT = process.env.PORT || 3000;
 const ICON_BG_HEX = '#134e5e';
 const SYSTEM_SCIENTIFIC_NAME = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
@@ -18,13 +18,11 @@ const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024;
 const AUTO_WELCOME_SUBSCRIPTION_MSG = 'شكراً لاشتراككم آلي';
 
 // ضوابط الأكواد والمهلة الزمنية:
-// - صلاحية رمز التحقق 60 ثانية كحد أدنى (مع إمكانية زيادتها عبر SANAD_OTP_TTL_MS)
-// - أكواد مبدوءة بـ 88 من 8 أرقام غير متسلسلة
 const RANGE_1_100_SHARED_CODE = String(process.env.SANAD_RANGE_1_100_CODE || '0088').trim();
 const ADMIN_SECRET_PIN = String(process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088').trim();
 const MAX_CODES_PER_REQUESTER_24H = 5;
 const MAX_ADMIN_CODES_PER_24H = 25;
-const GENERATE_COOLDOWN_MS = 8000;
+const GENERATE_COOLDOWN_MS = 4000;
 const OTP_TTL_MS = Math.max(60 * 1000, Number(process.env.SANAD_OTP_TTL_MS) || 60 * 1000);
 const OTP_MAX_ATTEMPTS = 5;
 const SPECIAL_PRIVATE_START = 88000001;
@@ -315,14 +313,14 @@ function checkAndConsumeQuota(requesterKey, isAdminAuth) {
     const recent = (Array.isArray(rec.timestamps) ? rec.timestamps : []).filter(ts => now - ts < dayMs);
 
     if (!isAdminAuth && recent.length > 0 && now - recent[recent.length - 1] < GENERATE_COOLDOWN_MS) {
-        const waitSec = Math.ceil((GENERATE_COOLDOWN_MS - (now - recent[recent.length - 1])) / 1000);
+        const waitSec = Math.max(1, Math.ceil((GENERATE_COOLDOWN_MS - (now - recent[recent.length - 1])) / 1000));
         return { allowed: false, reason: `يرجى الانتظار ${waitSec} ثانية قبل طلب توليد كود جديد.` };
     }
 
     if (recent.length >= maxQuota) {
         return {
             allowed: false,
-            reason: `تم بلوغ الحد النظامي المسموح (${maxQuota} أكواد لكل 24 ساعة) لمنع التفرّط.`
+            reason: `تم بلوغ الحد النظامي المسموح (${maxQuota} أكواد لكل 24 ساعة).`
         };
     }
 
@@ -332,7 +330,6 @@ function checkAndConsumeQuota(requesterKey, isAdminAuth) {
     return { allowed: true, remaining: maxQuota - recent.length };
 }
 
-// توليد كود منضبط يبدأ بـ 88 ويتكون من 8 أرقام إجمالاً (88 + 6 أرقام غير متسلسلة)
 function generateControlled88CodeServer(requesterKey, isAdminAuth) {
     let candidate = '';
     let tries = 0;
@@ -364,7 +361,6 @@ function generateControlled88CodeServer(requesterKey, isAdminAuth) {
     return candidate;
 }
 
-// تفعيل رقم وكود خاص صامت في السيرفر (مع دعم نطاق 1..100 عبر القسم الإداري الخاص)
 function assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, deviceHint }) {
     const cleanNum = toWesternDigitsServer(targetNumber || '').trim();
     const rawCode = toWesternDigitsServer(specialCode || '').trim();
@@ -407,7 +403,7 @@ function assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, devi
 }
 
 // ============================================================================
-// 4. خدمات التحديد الجغرافي والـ OTP (صلاحية 60 ثانية كحد أدنى) والرسائل العامة والذكاء الاصطناعي
+// 4. خدمات التحديد الجغرافي والـ OTP والرسائل العامة والذكاء الاصطناعي
 // ============================================================================
 async function detectCountryDialCode(req) {
     const ip = getClientIp(req);
@@ -886,6 +882,13 @@ const htmlContent = `<!DOCTYPE html>
     <meta name="apple-mobile-web-app-title" content="سند AI">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#134e5e">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="سند AI - ${SYSTEM_SCIENTIFIC_NAME}">
+    <meta property="og:description" content="منظومة سند الذكية للاتصال الفوري والدردشة والمكالمات والبث المباشر.">
+    <meta property="og:image" content="/icon-512.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="سند AI">
+    <meta name="twitter:image" content="/icon-512.png">
     <title>سند AI v${APP_VERSION} - ${SYSTEM_SCIENTIFIC_NAME}</title>
     <link id="sanad-favicon" rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
@@ -1056,7 +1059,7 @@ const htmlContent = `<!DOCTYPE html>
             var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
             document.documentElement.setAttribute('lang', dict.lang);
             document.documentElement.setAttribute('dir', dict.dir);
-            try { localStorage.setItem('sanad1322_lang', sanadUiLang); } catch (e) {}
+            try { localStorage.setItem('sanad1323_lang', sanadUiLang); } catch (e) {}
 
             Object.keys(dict.tabs).forEach(function(k) {
                 SANAD_TAB_LABELS[k] = dict.tabs[k];
@@ -1169,6 +1172,10 @@ const htmlContent = `<!DOCTYPE html>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="shareSanadWithIconAndLink()" title="مشاركة سند (الرابط مع الأيقونة)" class="px-2 h-8 rounded-xl bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] text-[#7ad7be] flex items-center gap-1 text-[11px] font-semibold transition">
+                <img src="/icon-192.png" alt="أيقونة سند" class="w-4 h-4 rounded-sm object-cover shrink-0">
+                <i class="fa-solid fa-share-nodes text-[10px]"></i>
+            </button>
             <button type="button" id="lang-toggle-btn" onclick="toggleSanadLanguage()" title="تبديل اللغة العربية / الإنجليزية" class="px-2 h-8 rounded-xl bg-[#1c3440] hover:bg-[#244352] border border-[#2d5363] text-[#8fd8c7] flex items-center justify-center text-[11px] font-mono font-bold transition">
                 EN
             </button>
@@ -1184,7 +1191,7 @@ const htmlContent = `<!DOCTYPE html>
         </div>
     </header>
 
-    <div id="copy-toast-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 bg-[#1a3c47]/95 border border-[#52c7a8]/45 text-[#eef6f8] px-4 py-1.5 rounded-full shadow-xl z-50 text-xs font-semibold">
+    <div id="copy-toast-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 bg-[#1a3c47]/95 border border-[#52c7a8]/45 text-[#eef6f8] px-4 py-1.5 rounded-full shadow-xl z-50 text-xs font-semibold max-w-[92vw] truncate">
         تم التنفيذ بنجاح
     </div>
 
@@ -1229,8 +1236,12 @@ const htmlContent = `<!DOCTYPE html>
                 <div class="text-[11px] text-[#9eb3be]">معرّف الجلسة النشط</div>
                 <div id="qr-modal-acct-id" class="font-mono text-base font-bold text-[#8fd8c7]"></div>
                 <div class="flex flex-wrap justify-center gap-1.5 text-xs">
+                    <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1.5">
+                        <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
+                        <span>مشاركة الرابط والأيقونة</span>
+                    </button>
                     <button type="button" onclick="copyStringToClipboard(formatCodeForDisplay(activeAcct), 'تم نسخ المعرّف')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1.5 rounded-xl font-semibold">نسخ المعرّف</button>
-                    <button type="button" onclick="saveContactToDeviceVcf(activeAcct, resolveContactName(activeAcct), true)" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1.5 rounded-xl font-semibold"><i class="fa-solid fa-address-card ml-1"></i>حفظ في الجوال (.vcf)</button>
+                    <button type="button" onclick="saveContactToDeviceVcf(activeAcct, resolveContactName(activeAcct), true)" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3 py-1.5 rounded-xl font-semibold"><i class="fa-solid fa-address-card ml-1"></i>حفظ في الجوال (.vcf)</button>
                 </div>
             </div>
             <div class="flex gap-1.5">
@@ -1274,10 +1285,14 @@ const htmlContent = `<!DOCTYPE html>
         <!-- تبويب الدردشة -->
         <section id="pane-chats" class="sanad-pane sanad-pane-active flex-1 flex-col h-full overflow-hidden">
             <div class="p-2 bg-[#17242d]/90 border-b border-[#253845] space-y-1.5 shrink-0">
-                <div class="flex gap-2">
-                    <input type="text" id="peer-input" oninput="normalizeDigitsInInput(this); onTopPeerSearchInput();" onkeydown="if(event.key==='Enter'){event.preventDefault();openPeerByInput();}" placeholder="اكتب الاسم أو الكود أو الرقم أو ابحث في الرسائل..." class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-1.5 text-sm text-white placeholder-[#8fa6b3] focus:outline-none focus:border-[#4fa69b]">
-                    <button type="button" onclick="openPeerByInput()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold">فتح</button>
-                    <button type="button" onclick="saveCurrentPeerToPhoneContacts()" title="حفظ في جهات اتصال الجوال" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-2.5 py-1.5 rounded-xl text-xs font-semibold">
+                <div class="flex gap-1.5">
+                    <input type="text" id="peer-input" oninput="normalizeDigitsInInput(this); onTopPeerSearchInput();" onkeydown="if(event.key==='Enter'){event.preventDefault();openPeerByInput();}" placeholder="اكتب الاسم أو الكود أو الرقم أو ابحث في الرسائل..." class="flex-1 min-w-0 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-1.5 text-sm text-white placeholder-[#8fa6b3] focus:outline-none focus:border-[#4fa69b]">
+                    <button type="button" onclick="openPeerByInput()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0">فتح</button>
+                    <button type="button" onclick="shareSanadWithIconAndLink()" title="مشاركة رابط برنامج سند مع الأيقونة" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0">
+                        <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
+                        <i class="fa-solid fa-share-nodes text-[11px]"></i>
+                    </button>
+                    <button type="button" onclick="saveCurrentPeerToPhoneContacts()" title="حفظ في جهات اتصال الجوال" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0">
                         <i class="fa-solid fa-address-card"></i>
                     </button>
                 </div>
@@ -1291,6 +1306,10 @@ const htmlContent = `<!DOCTYPE html>
                     <span id="peer-status" class="text-[11px] font-semibold calm-sage-text shrink-0">جلسة نشطة</span>
                 </div>
                 <div class="flex items-center gap-2 shrink-0 text-[11px]">
+                    <button type="button" onclick="shareSanadWithIconAndLink()" class="text-[#7ad7be] hover:text-white font-semibold flex items-center gap-1" title="مشاركة الرابط والأيقونة">
+                        <img src="/icon-192.png" alt="" class="w-3.5 h-3.5 rounded-sm object-cover">
+                        <span>مشاركة</span>
+                    </button>
                     <button type="button" onclick="launchCall('audio')" class="text-[#7ad7be] hover:text-white"><i class="fa-solid fa-phone"></i></button>
                     <button type="button" onclick="launchCall('video')" class="text-[#8ec5e6] hover:text-white"><i class="fa-solid fa-video"></i></button>
                     <button type="button" id="chat-block-btn" onclick="toggleBlockCurrentPeer()" class="text-[#e0bd78] hover:text-[#ebd096] font-medium">حظر</button>
@@ -1324,6 +1343,10 @@ const htmlContent = `<!DOCTYPE html>
                 <input type="file" id="attach-file" class="hidden" onchange="onFilePicked(event)">
                 <button type="button" onclick="document.getElementById('attach-file').click()" title="إرفاق ملف أو صورة" class="text-[#b6cad4] hover:text-white p-2 rounded-xl hover:bg-[#1e2f3a] shrink-0"><i class="fa-solid fa-paperclip text-base"></i></button>
                 <button type="button" id="mic-rec-btn" onclick="toggleVoiceRecording()" title="تسجيل صوتي" class="text-[#8fd8c7] hover:text-white bg-[#1b3a3a] hover:bg-[#224949] border border-[#2d5e5d] p-2 rounded-xl shrink-0 transition"><i class="fa-solid fa-microphone text-base"></i></button>
+                <button type="button" onclick="shareSanadWithIconAndLink()" title="مشاركة الرابط والأيقونة فوراً" class="text-[#7ad7be] hover:text-white bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] p-2 rounded-xl shrink-0 transition flex items-center gap-1">
+                    <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
+                    <i class="fa-solid fa-share-nodes text-xs"></i>
+                </button>
                 <button type="button" onclick="polishComposerEnglish()" title="تحسين صياغة الإنجليزية في النص المكتوب" class="text-[#7ad7be] hover:text-white bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] px-2 py-2 rounded-xl text-[11px] font-mono font-bold shrink-0 transition">EN+</button>
                 <textarea id="msg-box-input" rows="1" oninput="autoResizeComposer(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendTextMsg();}" placeholder="اكتب رسالتك (عربي / English) أو سجّل صوتك..." class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 sanad-composer-font text-white placeholder-[#8fa6b3] focus:outline-none focus:border-[#4fa69b] resize-none max-h-28 overflow-y-auto custom-scrollbar"></textarea>
                 <button type="button" onclick="sendTextMsg()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow shrink-0"><i class="fa-solid fa-paper-plane"></i></button>
@@ -1356,11 +1379,14 @@ const htmlContent = `<!DOCTYPE html>
                 </p>
 
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="generate88DigitCode()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl text-xs font-semibold">+ توليد كود 88 (8 أرقام)</button>
+                    <button type="button" id="btn-gen-88" onclick="generate88DigitCode()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl text-xs font-semibold">+ توليد كود 88 (8 أرقام)</button>
                     <button type="button" onclick="quickAutoCallCode()" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3.5 py-2 rounded-xl text-xs font-semibold"><i class="fa-solid fa-bolt ml-1"></i>اتصال بكود آلي سريع</button>
+                    <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
+                        <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
+                        <span>مشاركة الرابط والأيقونة</span>
+                    </button>
                 </div>
 
-                <!-- إرسال رابط الانضمام وكود أوتوماتيكي للزميل مع توجيه عام للبرنامج المتاح فيه الرقم -->
                 <div class="bg-[#121d24] border border-[#253845] rounded-2xl p-3 space-y-2 text-xs">
                     <div class="font-bold text-[#8fd8c7]">إرسال رابط الانضمام وكود أوتوماتيكي</div>
                     <div class="grid grid-cols-1 gap-2">
@@ -1380,7 +1406,6 @@ const htmlContent = `<!DOCTYPE html>
                 <div id="accounts-list" class="space-y-2 pt-1"></div>
             </div>
 
-            <!-- تفعيل رقم الجوال عبر نظام سند الآلي (صلاحية دقيقة كاملة 60 ثانية بدون إيميل) -->
             <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-bold text-[#7ad7be]"><i class="fa-solid fa-shield-halved ml-1"></i> تفعيل رقم الجوال عبر نظام سند الآلي</h3>
@@ -1408,7 +1433,6 @@ const htmlContent = `<!DOCTYPE html>
                 </div>
             </div>
 
-            <!-- زر مسار مخفي/خاص أسفل الواجهة لنطاق 1..100 باسم إدارة سند - خاص -->
             <div class="pt-1 flex justify-center">
                 <button type="button" onclick="toggleHiddenAdminSpecialPanel()" class="text-[11px] text-[#8fa6b3] hover:text-[#7ad7be] bg-[#142028] hover:bg-[#182832] border border-[#253845] px-3.5 py-1.5 rounded-xl transition">
                     <i class="fa-solid fa-lock ml-1 text-[10px]"></i>إدارة سند - خاص
@@ -1473,12 +1497,16 @@ const htmlContent = `<!DOCTYPE html>
         <section id="pane-ai" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-3">
             <div class="bg-gradient-to-br from-[#1b3642] to-[#17242d] border border-[#2d5363] p-4 rounded-2xl flex items-center gap-3">
                 <img src="/icon-192.png" alt="سند AI" class="w-14 h-14 rounded-2xl border border-[#52c7a8]/35 shrink-0">
-                <div class="space-y-1 min-w-0">
+                <div class="space-y-1 min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-sm font-bold text-[#8fd8c7] truncate">سند AI • تشغيل 24/7 عالمياً</span>
                         <span class="text-[10px] font-mono bg-[#121d24] text-[#8fd8c7] border border-[#2d5363] px-2 py-0.5 rounded-full shrink-0">v${APP_VERSION}</span>
                     </div>
                     <p class="text-xs text-[#c7d8e0]">${SYSTEM_SCIENTIFIC_NAME}.</p>
+                    <button type="button" onclick="shareSanadWithIconAndLink()" class="mt-1 bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5">
+                        <img src="/icon-192.png" alt="أيقونة" class="w-3.5 h-3.5 rounded-sm object-cover">
+                        <span>مشاركة الرابط مع الأيقونة</span>
+                    </button>
                 </div>
             </div>
 
@@ -1663,6 +1691,7 @@ const htmlContent = `<!DOCTYPE html>
         var radioPlaying = false;
         var radioSessionSeq = 0;
         var radioStatusTimer = null;
+        var isGenerating88 = false;
 
         var REAL_ADHAN_AUDIO_SRC = '/sanad-adhan.mp3';
         var REAL_QURAN_STREAM_SRC = 'https://stream.radiojar.com/0tpy1h0kxtzuv';
@@ -1674,6 +1703,71 @@ const htmlContent = `<!DOCTYPE html>
             { title: 'مونت كارلو الدولية - الأخبار المباشرة', url: 'https://montecarlodoualiya128k.ice.infomaniak.ch/mc-doualiya.mp3' },
             { title: 'بي بي سي عربي - البث الإخباري', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
         ];
+
+        function buildSanadSharePayload() {
+            var codeRef = formatCodeForDisplay(currentPeer || activeAcct || '88888888');
+            var joinUrl = location.origin + '/?join=' + encodeURIComponent(codeRef || '88888888');
+            var shareText =
+                'سند AI (' + SYSTEM_SCIENTIFIC_NAME + ')\n' +
+                'تواصل فوري، مكالمات، راديو وذكاء اصطناعي\n' +
+                (codeRef ? ('كود / معرّف سند: ' + codeRef + '\n') : '') +
+                'رابط الانضمام: ' + joinUrl;
+            return {
+                title: 'سند AI - ' + SYSTEM_SCIENTIFIC_NAME,
+                text: shareText,
+                url: joinUrl
+            };
+        }
+
+        function shareSanadWithIconAndLink() {
+            var payload = buildSanadSharePayload();
+            var tryNativeShareWithIcon = function() {
+                if (!navigator.share) return Promise.resolve(false);
+                if (typeof File === 'function' && navigator.canShare) {
+                    return fetch('/icon-512.png', { cache: 'no-store' })
+                        .then(function(r) { return r.ok ? r.blob() : null; })
+                        .then(function(blob) {
+                            if (blob) {
+                                var iconFile = new File([blob], 'sanad-ai-icon.png', { type: blob.type || 'image/png' });
+                                var fileShareData = {
+                                    title: payload.title,
+                                    text: payload.text + '\n' + payload.url,
+                                    files: [iconFile]
+                                };
+                                if (navigator.canShare({ files: [iconFile] })) {
+                                    return navigator.share(fileShareData).then(function() { return true; });
+                                }
+                            }
+                            return navigator.share({
+                                title: payload.title,
+                                text: payload.text,
+                                url: payload.url
+                            }).then(function() { return true; });
+                        })
+                        .catch(function(err) {
+                            if (err && err.name === 'AbortError') return true;
+                            return navigator.share({
+                                title: payload.title,
+                                text: payload.text,
+                                url: payload.url
+                            }).then(function() { return true; }).catch(function() { return false; });
+                        });
+                }
+                return navigator.share({
+                    title: payload.title,
+                    text: payload.text,
+                    url: payload.url
+                }).then(function() { return true; }).catch(function(err) {
+                    return err && err.name === 'AbortError' ? true : false;
+                });
+            };
+
+            tryNativeShareWithIcon().then(function(sharedOk) {
+                if (!sharedOk) {
+                    copyStringToClipboard(payload.text, 'تم نسخ رابط سند وبيانات الأيقونة للمشاركة الفورية');
+                }
+            });
+        }
 
         function toggleHiddenAdminSpecialPanel(forceState) {
             var panel = document.getElementById('hidden-admin-special-panel');
@@ -1954,21 +2048,11 @@ const htmlContent = `<!DOCTYPE html>
                 t.textContent = customLabel || 'تم التنفيذ بنجاح';
                 t.classList.remove('hidden');
                 clearTimeout(copyToastTimer);
-                copyToastTimer = setTimeout(function() { t.classList.add('hidden'); }, 2400);
+                copyToastTimer = setTimeout(function() { t.classList.add('hidden'); }, 2600);
             }
         }
 
         function triggerSeamlessFileDelivery(blob, fileName, titleText) {
-            try {
-                if (navigator.share && typeof File === 'function' && navigator.canShare) {
-                    var sharedFile = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
-                    if (navigator.canShare({ files: [sharedFile] })) {
-                        navigator.share({ files: [sharedFile], title: titleText || fileName }).catch(function() {});
-                        return;
-                    }
-                }
-            } catch (e) {}
-
             try {
                 var url = URL.createObjectURL(blob);
                 var a = document.createElement('a');
@@ -2073,7 +2157,8 @@ const htmlContent = `<!DOCTYPE html>
                         '<div class="truncate">الرابط: <span class="font-mono text-[#8fd8c7]">' + escapeHtml(joinUrl) + '</span></div>' +
                         '<div class="text-[11px] text-[#c7d8e0]">افتح تطبيق المراسلة المتاح لديك أو البرنامج الذي يتوفر فيه الرقم/الحساب لاستلام الرسالة أو إرسال الرقم.</div>' +
                         '<div class="flex gap-1.5 flex-wrap pt-1">' +
-                        '<button type="button" onclick="copyStringToClipboard(\\'' + escapeJsSingle(shareTxt) + '\\', \\'تم نسخ رسالة التوجيه والرابط والكود\\')" class="bg-[#1d5b69] text-white px-2.5 py-1 rounded-lg font-semibold">نسخ الرسالة والرابط والكود</button>' +
+                        '<button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] text-white px-2.5 py-1 rounded-lg font-semibold">مشاركة مع الأيقونة</button>' +
+                        '<button type="button" onclick="copyStringToClipboard(\'' + escapeJsSingle(shareTxt) + '\', \'تم نسخ رسالة التوجيه والرابط والكود\')" class="bg-[#1d5b69] text-white px-2.5 py-1 rounded-lg font-semibold">نسخ الرسالة والرابط والكود</button>' +
                         '</div>';
                 }
                 copyStringToClipboard('', 'تم تجهيز الرابط والكود والتوجيه العام');
@@ -2144,7 +2229,7 @@ const htmlContent = `<!DOCTYPE html>
             var list = getThreadMap()[currentPeer] || [];
             var m = list.find(function(item) { return item && item.id === msgId && item.text; });
             if (!m || !m.text) return;
-            var isArabic = /[\\u0600-\\u06FF]/.test(m.text);
+            var isArabic = /[\u0600-\u06FF]/.test(m.text);
             var targetLang = isArabic ? 'en' : 'ar';
             translationsByMsgId[msgId] = targetLang === 'en' ? 'Translating to English...' : 'جاري الترجمة إلى العربية...';
             renderMsgs();
@@ -2277,6 +2362,8 @@ const htmlContent = `<!DOCTYPE html>
                 if (!radioPlaying || sessionId !== radioSessionSeq) return;
                 if (idx + 1 < SANAD_FAST_FALLBACK_STREAMS.length) {
                     playSmartFallbackLiveStream(sessionId, idx + 1);
+                } else {
+                    setRadioBoxMessage('تعذر الوصول إلى خوادم البث الصوتي المباشر حالياً من هذه الشبكة.');
                 }
             };
             try {
@@ -2285,7 +2372,17 @@ const htmlContent = `<!DOCTYPE html>
                 aud.volume = 1.0;
                 aud.src = streamItem.url;
                 aud.load();
-                aud.play().catch(function() {});
+                var p = aud.play();
+                if (p && typeof p.catch === 'function') {
+                    p.catch(function() {
+                        if (!radioPlaying || sessionId !== radioSessionSeq) return;
+                        if (idx + 1 < SANAD_FAST_FALLBACK_STREAMS.length) {
+                            playSmartFallbackLiveStream(sessionId, idx + 1);
+                        } else {
+                            setRadioBoxMessage('تم تفعيل وضع الراديو؛ اضغط على الزر لتأكيد تشغيل الصوت في المتصفح.');
+                        }
+                    });
+                }
             } catch (e) {}
         }
 
@@ -2312,10 +2409,10 @@ const htmlContent = `<!DOCTYPE html>
             clearTimeout(radioStatusTimer);
             radioStatusTimer = setTimeout(function() {
                 if (!radioPlaying || sessionId !== radioSessionSeq) return;
-                if (player.paused || player.readyState < 2) {
+                if (player.paused && player.readyState < 2) {
                     playSanadSequenceFromIndex(tracks, safeIdx + 1, sessionId, (failedCount || 0) + 1);
                 }
-            }, 3000);
+            }, 6000);
 
             player.loop = false;
             player.onplaying = function() {
@@ -2373,7 +2470,7 @@ const htmlContent = `<!DOCTYPE html>
                     setRadioBoxMessage('«' + info.name + '» • جاري التحويل التلقائي لأقرب بث نشط...');
                     playSmartFallbackLiveStream(sessionId, 0);
                 }
-            }, 4000);
+            }, 6000);
 
             if (aud && info.url) {
                 aud.loop = false;
@@ -2419,6 +2516,8 @@ const htmlContent = `<!DOCTYPE html>
             }
             radioPlaying = true;
             syncRadioUi();
+            setRadioBoxMessage('جاري تشغيل «' + info.name + '»...');
+            copyStringToClipboard('', 'جاري تشغيل الراديو...');
             applyRadioAudioSource(info);
         }
 
@@ -2513,7 +2612,7 @@ const htmlContent = `<!DOCTYPE html>
                     '<span>• المحظورون: <b class="text-[#e698a0]">' + toWesternDigits(c.blocked || 0) + '</b></span>' +
                     '</div>' +
                     '<div class="flex justify-end">' +
-                    '<button type="button" onclick="restoreBackupByRecordId(\\'' + escapeJsSingle(item.id) + '\\')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">استعادة هذه النسخة</button>' +
+                    '<button type="button" onclick="restoreBackupByRecordId(\'' + escapeJsSingle(item.id) + '\')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">استعادة هذه النسخة</button>' +
                     '</div></div>';
             }).join('');
         }
@@ -2589,7 +2688,7 @@ const htmlContent = `<!DOCTYPE html>
             try {
                 window.speechSynthesis.cancel();
                 var utter = new SpeechSynthesisUtterance(textToSpeak);
-                utter.lang = /[\\u0600-\\u06FF]/.test(textToSpeak) ? 'ar' : 'en-US';
+                utter.lang = /[\u0600-\u06FF]/.test(textToSpeak) ? 'ar' : 'en-US';
                 utter.rate = 1.0;
                 window.speechSynthesis.speak(utter);
                 copyStringToClipboard('', 'جاري قراءة الرسالة صوتياً...');
@@ -2811,7 +2910,6 @@ const htmlContent = `<!DOCTYPE html>
             if (autoDeliver !== false) {
                 triggerSeamlessFileDelivery(blob, fileName, nameVal);
             }
-            copyStringToClipboard('', 'تم حفظ وتنزيل بطاقة جهة الاتصال تلقائياً');
         }
 
         function exportAllContactsVcf(autoDeliver) {
@@ -2871,16 +2969,26 @@ const htmlContent = `<!DOCTYPE html>
         function saveCurrentPeerToPhoneContacts() {
             if (!currentPeer) return;
             saveContactToDeviceVcf(currentPeer, resolveContactName(currentPeer), true);
+            copyStringToClipboard('', 'تم حفظ بطاقة جهة الاتصال');
         }
 
         function generate88DigitCode() {
+            if (isGenerating88) return;
+            isGenerating88 = true;
+            var btn = document.getElementById('btn-gen-88');
+            if (btn) btn.disabled = true;
+            copyStringToClipboard('', 'جاري توليد كود 88...');
+
+            var reqKey = 'acct-' + (activeAcct || 'default');
             fetch('/api/codes/generate-88', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ requesterId: activeAcct })
+                body: JSON.stringify({ requesterId: reqKey })
             })
             .then(function(r) { return r.json(); })
             .then(function(data) {
+                isGenerating88 = false;
+                if (btn) btn.disabled = false;
                 if (!data || !data.ok || !data.code) {
                     var errMsg = (data && data.message) ? data.message : 'تعذر توليد كود إضافي حالياً';
                     return copyStringToClipboard('', errMsg);
@@ -2900,10 +3008,11 @@ const htmlContent = `<!DOCTYPE html>
                 renderAccts();
                 renderActiveHeaderAcct();
                 syncPresenceNow();
-                saveContactToDeviceVcf(code, 'سند ' + shown, true);
-                copyStringToClipboard(shown, 'تم توليد وحجز المعرّف وحفظه تلقائياً');
+                copyStringToClipboard(shown, 'تم توليد وحجز الكود: ' + shown);
             })
             .catch(function() {
+                isGenerating88 = false;
+                if (btn) btn.disabled = false;
                 copyStringToClipboard('', 'تعذر الاتصال بالخادم لتوليد الكود');
             });
         }
@@ -2965,7 +3074,7 @@ const htmlContent = `<!DOCTYPE html>
                     gWrap.innerHTML =
                         '<div class="text-[11px] text-[#c7d8e0]">افتح تطبيق المراسلة المتاح لديك أو البرنامج الذي يتوفر فيه الرقم/الحساب لاستلام الرسالة أو إرسال الرقم خلال ' + toWesternDigits(ttlSec) + ' ثانية.</div>' +
                         (data && data.guidanceText
-                            ? ('<button type="button" onclick="copyStringToClipboard(\\'' + escapeJsSingle(data.guidanceText) + '\\', \\'تم نسخ نص التوجيه والرمز\\')" class="bg-[#1d5b69] text-white px-3 py-1.5 rounded-lg text-[11px] font-semibold">نسخ نص التوجيه والرمز</button>')
+                            ? ('<button type="button" onclick="copyStringToClipboard(\'' + escapeJsSingle(data.guidanceText) + '\', \'تم نسخ نص التوجيه والرمز\')" class="bg-[#1d5b69] text-white px-3 py-1.5 rounded-lg text-[11px] font-semibold">نسخ نص التوجيه والرمز</button>')
                             : '');
                 }
             }).catch(function() {
@@ -3002,7 +3111,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function loadSavedState() {
             try {
-                var savedLang = localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang') || localStorage.getItem('sanad1320_lang') || localStorage.getItem('sanad1311_lang') || localStorage.getItem('sanad1310_lang');
+                var savedLang = localStorage.getItem('sanad1323_lang') || localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang') || localStorage.getItem('sanad1320_lang');
                 if (savedLang === 'en') {
                     sanadUiLang = 'en';
                     var dict = SANAD_I18N.en;
@@ -3017,7 +3126,7 @@ const htmlContent = `<!DOCTYPE html>
                 var vault = rawVault ? JSON.parse(rawVault) : null;
 
                 var pickKey = function(suffix) {
-                    var prefixes = ['sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_'];
+                    var prefixes = ['sanad1323_', 'sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_'];
                     for (var i = 0; i < prefixes.length; i++) {
                         var v = localStorage.getItem(prefixes[i] + suffix);
                         if (v !== null && v !== undefined && v !== '') return v;
@@ -3081,15 +3190,15 @@ const htmlContent = `<!DOCTYPE html>
                     cursor: lastSyncCursor
                 };
                 var serialized = JSON.stringify(snapshotObj);
-                localStorage.setItem('sanad1322_active', activeAcct);
-                localStorage.setItem('sanad1322_accts', JSON.stringify(myAccts));
-                localStorage.setItem('sanad1322_verified', JSON.stringify(verifiedPhonesMap));
-                localStorage.setItem('sanad1322_contacts', JSON.stringify(contacts));
-                localStorage.setItem('sanad1322_blocked', JSON.stringify(blockedArr));
-                localStorage.setItem('sanad1322_threads', JSON.stringify(acctThreads));
-                localStorage.setItem('sanad1322_groups', JSON.stringify(sanadGroups));
-                localStorage.setItem('sanad1322_backups', JSON.stringify(backupRecordsHistory));
-                localStorage.setItem('sanad1322_cursor', String(lastSyncCursor));
+                localStorage.setItem('sanad1323_active', activeAcct);
+                localStorage.setItem('sanad1323_accts', JSON.stringify(myAccts));
+                localStorage.setItem('sanad1323_verified', JSON.stringify(verifiedPhonesMap));
+                localStorage.setItem('sanad1323_contacts', JSON.stringify(contacts));
+                localStorage.setItem('sanad1323_blocked', JSON.stringify(blockedArr));
+                localStorage.setItem('sanad1323_threads', JSON.stringify(acctThreads));
+                localStorage.setItem('sanad1323_groups', JSON.stringify(sanadGroups));
+                localStorage.setItem('sanad1323_backups', JSON.stringify(backupRecordsHistory));
+                localStorage.setItem('sanad1323_cursor', String(lastSyncCursor));
                 localStorage.setItem('sanad_persistent_vault_v1', serialized);
                 localStorage.setItem('sanad_persistent_vault_mirror', serialized);
             } catch (e) {}
@@ -3151,7 +3260,7 @@ const htmlContent = `<!DOCTYPE html>
             box.innerHTML = arr.map(function(bId) {
                 return '<div class="flex items-center justify-between bg-[#121d24] border border-[#5c2c34]/60 px-3 py-2 rounded-xl text-xs gap-2">' +
                     '<span class="font-semibold text-[#e698a0] truncate">' + escapeHtml(resolveContactName(bId)) + '</span>' +
-                    '<button type="button" onclick="setBlockStatusForPeer(\\'' + escapeJsSingle(bId) + '\\', false)" class="bg-[#1e2f3a] text-[#8fd8c7] px-2.5 py-1 rounded-lg text-[11px] font-semibold">فك الحظر</button>' +
+                    '<button type="button" onclick="setBlockStatusForPeer(\'' + escapeJsSingle(bId) + '\', false)" class="bg-[#1e2f3a] text-[#8fd8c7] px-2.5 py-1 rounded-lg text-[11px] font-semibold">فك الحظر</button>' +
                     '</div>';
             }).join('');
         }
@@ -3170,9 +3279,9 @@ const htmlContent = `<!DOCTYPE html>
                     (isVerified ? ' <span class="text-[10px] text-[#7ad7be]">✓ مفعّل</span>' : '') +
                     (isCur ? ' <span class="text-[10px] text-[#8fd8c7]">(نشط)</span>' : '') + '</span>' +
                     '<div class="flex gap-1.5 shrink-0">' +
-                    '<button type="button" onclick="saveContactToDeviceVcf(\\'' + escapeJsSingle(acc) + '\\', \\'سند ' + escapeJsSingle(formatCodeForDisplay(acc)) + '\\', true)" class="bg-[#1a3833] text-[#8fd8c7] px-2 py-1 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
-                    (!isCur ? '<button type="button" onclick="switchActiveAccount(\\'' + escapeJsSingle(acc) + '\\')" class="bg-[#1d5b69] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">تفعيل</button>' : '') +
-                    (myAccts.length > 1 ? '<button type="button" onclick="deleteSavedAccount(\\'' + escapeJsSingle(acc) + '\\')" class="bg-[#4a2128] text-[#e698a0] px-2 py-1 rounded-lg text-[11px]">حذف</button>' : '') +
+                    '<button type="button" onclick="saveContactToDeviceVcf(\'' + escapeJsSingle(acc) + '\', \'سند ' + escapeJsSingle(formatCodeForDisplay(acc)) + '\', true)" class="bg-[#1a3833] text-[#8fd8c7] px-2 py-1 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
+                    (!isCur ? '<button type="button" onclick="switchActiveAccount(\'' + escapeJsSingle(acc) + '\')" class="bg-[#1d5b69] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">تفعيل</button>' : '') +
+                    (myAccts.length > 1 ? '<button type="button" onclick="deleteSavedAccount(\'' + escapeJsSingle(acc) + '\')" class="bg-[#4a2128] text-[#e698a0] px-2 py-1 rounded-lg text-[11px]">حذف</button>' : '') +
                     '</div></div>';
             }).join('');
         }
@@ -3196,6 +3305,7 @@ const htmlContent = `<!DOCTYPE html>
             renderPeerHeader();
             renderMsgs();
             saveContactToDeviceVcf(idVal, nameVal, true);
+            copyStringToClipboard('', 'تم حفظ وتنزيل جهة الاتصال');
         }
 
         function deleteSavedContact(contactId) {
@@ -3233,9 +3343,9 @@ const htmlContent = `<!DOCTYPE html>
                     (!isPriv ? ('<p class="font-mono text-[11px] text-[#9eb3be] truncate">' + escapeHtml(displayCode) + '</p>') : '<p class="text-[11px] text-[#8fd8c7] truncate">سند خاص • بلا مفتاح دولة</p>') +
                     '</div></div>' +
                     '<div class="flex gap-1.5 shrink-0">' +
-                    '<button type="button" onclick="saveContactToDeviceVcf(\\'' + escapeJsSingle(c.id) + '\\', \\'' + escapeJsSingle(displayTitle) + '\\', true)" class="bg-[#1a3833] text-[#8fd8c7] px-2 py-1.5 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
-                    '<button type="button" onclick="choosePeer(\\'' + escapeJsSingle(c.id) + '\\')" class="bg-[#1d5b69] text-white px-2.5 py-1.5 rounded-lg font-semibold">دردشة</button>' +
-                    '<button type="button" onclick="deleteSavedContact(\\'' + escapeJsSingle(c.id) + '\\')" class="bg-[#4a2128] text-[#e698a0] px-2.5 py-1.5 rounded-lg font-semibold">حذف</button>' +
+                    '<button type="button" onclick="saveContactToDeviceVcf(\'' + escapeJsSingle(c.id) + '\', \'' + escapeJsSingle(displayTitle) + '\', true)" class="bg-[#1a3833] text-[#8fd8c7] px-2 py-1.5 rounded-lg text-[11px] font-semibold">لجوالي</button>' +
+                    '<button type="button" onclick="choosePeer(\'' + escapeJsSingle(c.id) + '\')" class="bg-[#1d5b69] text-white px-2.5 py-1.5 rounded-lg font-semibold">دردشة</button>' +
+                    '<button type="button" onclick="deleteSavedContact(\'' + escapeJsSingle(c.id) + '\')" class="bg-[#4a2128] text-[#e698a0] px-2.5 py-1.5 rounded-lg font-semibold">حذف</button>' +
                     '</div></div>';
             }).join('');
         }
@@ -3248,7 +3358,7 @@ const htmlContent = `<!DOCTYPE html>
             box.innerHTML = sanadGroups.map(function(g) {
                 return '<div class="flex items-center justify-between bg-[#17242d] border border-[#253845] p-3 rounded-xl text-xs gap-2">' +
                     '<span class="font-bold text-white truncate">👥 ' + escapeHtml(g.name) + '</span>' +
-                    '<button type="button" onclick="choosePeer(\\'' + escapeJsSingle(g.id) + '\\')" class="bg-[#1d5b69] text-white px-3 py-1.5 rounded-lg font-semibold">فتح</button>' +
+                    '<button type="button" onclick="choosePeer(\'' + escapeJsSingle(g.id) + '\')" class="bg-[#1d5b69] text-white px-3 py-1.5 rounded-lg font-semibold">فتح</button>' +
                     '</div>';
             }).join('');
         }
@@ -3258,7 +3368,7 @@ const htmlContent = `<!DOCTYPE html>
             var mEl = document.getElementById('g-members');
             var name = nEl ? nEl.value.trim() : '';
             if (!name) return;
-            var extra = mEl ? toWesternDigits(mEl.value).split(/[\\s,،]+/).map(cleanIdValue).filter(Boolean) : [];
+            var extra = mEl ? toWesternDigits(mEl.value).split(/[\s,،]+/).map(cleanIdValue).filter(Boolean) : [];
             var grp = { id: 'grp-' + Date.now(), name: name, members: Array.from(new Set([activeAcct].concat(extra))) };
             sanadGroups.unshift(grp);
             if (nEl) nEl.value = '';
@@ -3278,7 +3388,7 @@ const htmlContent = `<!DOCTYPE html>
             if (q) items = items.filter(function(it) { return normalizeStr(it.label).indexOf(q) !== -1 || normalizeStr(it.id).indexOf(q) !== -1; });
             box.innerHTML = items.slice(0, 12).map(function(it) {
                 var active = normalizeStr(it.id) === normalizeStr(currentPeer);
-                return '<button type="button" onclick="choosePeer(\\'' + escapeJsSingle(it.id) + '\\')" class="px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 ' +
+                return '<button type="button" onclick="choosePeer(\'' + escapeJsSingle(it.id) + '\')" class="px-2.5 py-1 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 ' +
                     (active ? 'bg-[#1d5b69] border-[#52c7a8] text-white' : 'bg-[#121d24] border-[#253845] text-[#c7d8e0]') + '">' + escapeHtml(it.label) + '</button>';
             }).join('');
         }
@@ -3465,11 +3575,11 @@ const htmlContent = `<!DOCTYPE html>
                 }
 
                 var actionsHtml = '<div class="flex items-center gap-2.5 text-[10px] text-[#c7d8e0]/85 mt-1.5 pt-1 border-t border-white/10 flex-wrap">' +
-                    '<button type="button" onclick="setReplyTarget(\\'' + safeId + '\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="رد على الرسالة"><i class="fa-solid fa-reply"></i><span>رد</span></button>' +
-                    (m.text ? '<button type="button" onclick="translateChatMessage(\\'' + safeId + '\\')" class="hover:text-[#7ad7be] flex items-center gap-0.5" title="ترجمة عربي/إنجليزي"><i class="fa-solid fa-language"></i><span>ترجمة</span></button>' : '') +
-                    (m.text ? '<button type="button" onclick="speakMessageText(\\'' + safeId + '\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="قراءة صوتية"><i class="fa-solid fa-volume-high"></i><span>قراءة</span></button>' : '') +
-                    (m.text ? '<button type="button" onclick="copyStringToClipboard(decodeURIComponent(\\'' + encodeURIComponent(m.text) + '\\'), \\'تم نسخ الرسالة\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="نسخ"><i class="fa-regular fa-copy"></i><span>نسخ</span></button>' : '') +
-                    '<button type="button" onclick="openDeleteMsgModal(\\'' + safeId + '\\')" class="hover:text-[#e698a0] flex items-center gap-0.5 mr-auto" title="حذف نهائي"><i class="fa-solid fa-trash-can"></i><span>حذف نهائي</span></button>' +
+                    '<button type="button" onclick="setReplyTarget(\'' + safeId + '\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="رد على الرسالة"><i class="fa-solid fa-reply"></i><span>رد</span></button>' +
+                    (m.text ? '<button type="button" onclick="translateChatMessage(\'' + safeId + '\')" class="hover:text-[#7ad7be] flex items-center gap-0.5" title="ترجمة عربي/إنجليزي"><i class="fa-solid fa-language"></i><span>ترجمة</span></button>' : '') +
+                    (m.text ? '<button type="button" onclick="speakMessageText(\'' + safeId + '\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="قراءة صوتية"><i class="fa-solid fa-volume-high"></i><span>قراءة</span></button>' : '') +
+                    (m.text ? '<button type="button" onclick="copyStringToClipboard(decodeURIComponent(\'' + encodeURIComponent(m.text) + '\'), \'تم نسخ الرسالة\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="نسخ"><i class="fa-regular fa-copy"></i><span>نسخ</span></button>' : '') +
+                    '<button type="button" onclick="openDeleteMsgModal(\'' + safeId + '\')" class="hover:text-[#e698a0] flex items-center gap-0.5 mr-auto" title="حذف نهائي"><i class="fa-solid fa-trash-can"></i><span>حذف نهائي</span></button>' +
                     '</div>';
 
                 return '<div class="flex ' + (isMe ? 'justify-start' : 'justify-end') + '">' +
@@ -3648,7 +3758,7 @@ const htmlContent = `<!DOCTYPE html>
             }
             var reader = new FileReader();
             reader.onload = function() {
-                var isImg = /^image\\//i.test(file.type);
+                var isImg = /^image\//i.test(file.type);
                 var msgObj = {
                     id: 'f-' + Date.now(),
                     from: 'me',
@@ -4046,8 +4156,6 @@ const htmlContent = `<!DOCTYPE html>
                     }
                     if (data && Array.isArray(data.onlineIds)) {
                         onlinePeers = new Set(data.onlineIds);
-                        renderPeerHeader();
-                        renderPresence();
                     }
                     if (data && Array.isArray(data.events) && data.events.length) {
                         data.events.forEach(handleIncomingServerEvent);
@@ -4097,304 +4205,215 @@ const htmlContent = `<!DOCTYPE html>
                     var hasWelcome = list.some(function(m) { return m && m.text === AUTO_WELCOME_SUBSCRIPTION_MSG; });
                     if (!hasWelcome) {
                         list.push({
-                            id: 'sub-' + Date.now(),
+                            id: 'sys-join-' + Date.now(),
                             from: 'them',
-                            senderName: 'سند AI',
+                            senderName: 'منظومة سند',
                             kind: 'text',
                             text: AUTO_WELCOME_SUBSCRIPTION_MSG,
                             sentAt: formatTimeShort(),
                             receipt: 'read'
                         });
+                        persistState();
                     }
-                    persistState();
-                    copyStringToClipboard('', AUTO_WELCOME_SUBSCRIPTION_MSG);
                 }
             } catch (e) {}
         }
 
-        window.addEventListener('DOMContentLoaded', function() {
+        function bootApp() {
             loadSavedState();
             handleIncomingJoinQueryOnBoot();
-            syncNotificationBadge();
-            refreshUpdateStatusInAi();
             renderActiveHeaderAcct();
-            renderQuickChips();
-            renderPeerHeader();
-            renderMsgs();
             renderAccts();
             renderPresence();
             renderBlockedList();
             renderGroupsList();
+            renderQuickChips();
+            renderPeerHeader();
+            renderMsgs();
+            updateUnreadBadgesUI();
+            syncNotificationBadge();
+            refreshUpdateStatusInAi();
             renderBackupHistoryList();
-            syncRadioUi();
-            refreshWeatherAndMarine();
             loadRealPrayerSchedule();
-            onCallDialInput();
+            refreshWeatherAndMarine();
+            setInterval(loadRealPrayerSchedule, 30 * 60 * 1000);
+            setInterval(checkRealAutoSchedule, 20000);
+            setInterval(refreshWeatherAndMarine, 15 * 60 * 1000);
+            var initialTab = 'chats';
+            if (location.hash && location.hash.indexOf('#tab-') === 0) {
+                var hTab = location.hash.replace('#tab-', '');
+                if (SANAD_TAB_LABELS[hTab]) initialTab = hTab;
+            }
+            applySanadPaneDisplay(initialTab);
             openSocket();
-            syncPresenceNow();
             pollHttpSync();
-            checkForSystemUpdate(false);
             setInterval(pollHttpSync, 3000);
-            setInterval(syncPresenceNow, 15000);
-            setInterval(checkRealAutoSchedule, 15000);
-            setInterval(function() { checkForSystemUpdate(false); }, 60000);
-        });
+            setTimeout(function() { checkForSystemUpdate(false); }, 1800);
+        }
+
+        bootApp();
     </script>
 </body>
 </html>`;
 
 // ============================================================================
-// 7. خادم HTTP وWebSocket وتوجيه المسارات
+// 7. تشغيل خادم HTTP و WebSocket
 // ============================================================================
 const server = http.createServer((req, res) => {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = reqUrl.pathname;
 
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-
     if (pathname === '/healthz') {
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify({
             ok: true,
+            status: 'healthy',
+            app: 'Sanad AI',
             version: APP_VERSION,
             systemName: SYSTEM_SCIENTIFIC_NAME,
-            uptimeMode: '24/7-global',
             onlineCount: getOnlineIdsList().length
         }));
-        return;
     }
 
-    if (pathname === '/api/geo/dial-code' && req.method === 'GET') {
+    if (pathname === '/api/geo/detect-country') {
         detectCountryDialCode(req).then(info => {
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(JSON.stringify(info));
         });
         return;
     }
 
-    if (pathname === '/manifest.json') {
-        res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
-        res.end(manifestPayload);
-        return;
-    }
-
-    if (pathname === '/sw.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(swContent);
-        return;
-    }
-
-    if (pathname === '/sanad-radio-playlist.js') {
-        const jsPath = path.join(__dirname, 'sanad-radio-playlist.js');
-        if (fs.existsSync(jsPath)) {
-            res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-            res.end(fs.readFileSync(jsPath, 'utf8'));
-            return;
-        }
-    }
-
-    if (pathname === '/sanad-radio.m3u') {
-        const m3uPath = path.join(__dirname, 'sanad-radio.m3u');
-        const m3uBody = fs.existsSync(m3uPath)
-            ? fs.readFileSync(m3uPath, 'utf8')
-            : buildDynamicM3uContent();
-        res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl; charset=utf-8' });
-        res.end(m3uBody);
-        return;
-    }
-
-    const mediaExt = path.extname(pathname).toLowerCase();
-    if (pathname.startsWith('/') && MEDIA_MIME_TYPES[mediaExt]) {
-        const safeName = path.basename(pathname);
-        const mediaPath = path.resolve(__dirname, safeName);
-        const baseDir = path.resolve(__dirname) + path.sep;
-        if (mediaPath.startsWith(baseDir) && fs.existsSync(mediaPath)) {
-            const stat = fs.statSync(mediaPath);
-            const totalSize = stat.size;
-            const mime = MEDIA_MIME_TYPES[mediaExt];
-            const rangeHeader = req.headers.range;
-
-            if (rangeHeader) {
-                const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
-                const start = match && match[1] ? parseInt(match[1], 10) : 0;
-                const end = match && match[2] ? parseInt(match[2], 10) : totalSize - 1;
-                if (start <= end && end < totalSize) {
-                    const chunkSize = end - start + 1;
-                    res.writeHead(206, {
-                        'Content-Range': `bytes ${start}-${end}/${totalSize}`,
-                        'Accept-Ranges': 'bytes',
-                        'Content-Length': chunkSize,
-                        'Content-Type': mime
-                    });
-                    fs.createReadStream(mediaPath, { start, end }).pipe(res);
-                    return;
-                }
+    if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
+        readJsonBody(req).then(body => {
+            const requesterId = body && body.requesterId ? String(body.requesterId) : '';
+            const adminPin = body && body.adminPin ? String(body.adminPin) : '';
+            const isAdminAuth = verifyAdminSecretPin(adminPin);
+            const q = checkAndConsumeQuota(requesterId || getClientIp(req), isAdminAuth);
+            if (!q.allowed) {
+                res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                return res.end(JSON.stringify({ ok: false, message: q.reason }));
             }
-
-            res.writeHead(200, {
-                'Content-Type': mime,
-                'Content-Length': totalSize,
-                'Accept-Ranges': 'bytes'
-            });
-            fs.createReadStream(mediaPath).pipe(res);
-            return;
-        }
-    }
-
-    if (
-        pathname === '/icon.svg' ||
-        pathname === '/icon-192.png' ||
-        pathname === '/icon-512.png' ||
-        pathname === '/apple-touch-icon.png'
-    ) {
-        const asset = getIconAssetForRoute(pathname);
-        res.writeHead(200, { 'Content-Type': asset.mimeType });
-        res.end(asset.buffer);
+            try {
+                const code = generateControlled88CodeServer(requesterId || getClientIp(req), isAdminAuth);
+                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                res.end(JSON.stringify({
+                    ok: true,
+                    code,
+                    displayCode: formatCodeDisplayServer(code),
+                    remaining: q.remaining
+                }));
+            } catch (e) {
+                res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                res.end(JSON.stringify({ ok: false, message: 'تعذر توليد كود جديد حالياً.' }));
+            }
+        }).catch(err => {
+            const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+            res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false, message: 'طلب غير صالح.' }));
+        });
         return;
     }
 
     if (pathname === '/api/codes/assign-special' && req.method === 'POST') {
-        readJsonBody(req).then(parsed => {
-            const result = assignSilentSpecialBinding(parsed || {});
-            res.writeHead(result.ok ? 200 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify(result));
+        readJsonBody(req).then(body => {
+            const targetNumber = body && body.targetNumber ? String(body.targetNumber) : '';
+            const specialCode = body && body.specialCode ? String(body.specialCode) : '';
+            const ownerAcct = body && body.ownerAcct ? String(body.ownerAcct) : '';
+            const deviceHint = body && body.deviceHint ? String(body.deviceHint) : '';
+            const out = assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, deviceHint });
+            res.writeHead(out.ok ? 200 : 400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify(out));
         }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر حفظ الرقم والكود الخاص.' }));
+            res.end(JSON.stringify({ ok: false, message: 'بيانات الربط غير صالحة.' }));
         });
         return;
     }
 
     if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
-        readJsonBody(req).then(async parsed => {
-            const out = await dispatchAutoInviteAndCode(parsed || {});
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        readJsonBody(req).then(async body => {
+            const phone = body && body.phone ? String(body.phone) : '';
+            const channel = body && body.channel ? String(body.channel) : 'auto';
+            const inviteCode = body && body.inviteCode ? String(body.inviteCode) : '';
+            const joinUrl = body && body.joinUrl ? String(body.joinUrl) : '';
+            const deviceFingerprint = body && body.deviceFingerprint ? String(body.deviceFingerprint) : '';
+            const out = await dispatchAutoInviteAndCode({ phone, channel, inviteCode, joinUrl, deviceFingerprint });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(JSON.stringify(out));
         }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر تجهيز الدعوة التلقائية.' }));
-        });
-        return;
-    }
-
-    if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
-        readJsonBody(req).then(parsed => {
-            let requesterId = 'anonymous';
-            let isAdminAuth = false;
-            if (parsed.requesterId) requesterId = parsed.requesterId;
-            if (parsed.adminPin && verifyAdminSecretPin(parsed.adminPin)) {
-                isAdminAuth = true;
-            }
-
-            const quota = checkAndConsumeQuota(requesterId, isAdminAuth);
-            if (!quota.allowed) {
-                res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: quota.reason }));
-                return;
-            }
-
-            try {
-                const code = generateControlled88CodeServer(requesterId, isAdminAuth);
-                const shown = formatCodeDisplayServer(code);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({
-                    ok: true,
-                    code,
-                    displayLabel: shown,
-                    remaining: quota.remaining,
-                    nonRepeating: true
-                }));
-            } catch (err) {
-                res.writeHead(409, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر إصدار كود جديد حالياً.' }));
-            }
-        }).catch(() => {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'بيانات الطلب غير صالحة.' }));
+            res.end(JSON.stringify({ ok: false, message: 'تعذر تجهيز الدعوة.' }));
         });
         return;
     }
 
     if (pathname === '/api/auth/request-code' && req.method === 'POST') {
-        readJsonBody(req).then(async parsed => {
-            const phone = toWesternDigitsServer(parsed.phone || '').trim();
-            const channel = parsed.channel === 'server_call' ? 'server_call' : (parsed.channel === 'messenger_app' ? 'messenger_app' : 'sms');
-            if (!phone) {
+        readJsonBody(req).then(async body => {
+            const rawPhone = body && body.phone ? String(body.phone) : '';
+            const channel = body && body.channel ? String(body.channel) : 'sms';
+            const cleanPhone = toWesternDigitsServer(rawPhone).replace(/[^0-9+]/g, '');
+            if (!cleanPhone || cleanPhone.length < 6) {
                 res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'يرجى إدخال رقم الجوال أولاً.' }));
-                return;
+                return res.end(JSON.stringify({ ok: false, message: 'رقم الجوال غير صحيح.' }));
             }
             const code = String(crypto.randomInt(100000, 1000000));
-            const key = normIdServer(phone);
             const expiresAt = Date.now() + OTP_TTL_MS;
-            pendingVerifications.set(key, {
+            pendingVerifications.set(normIdServer(cleanPhone), {
                 codeHash: hashOtpCode(code),
                 expiresAt,
                 attempts: 0
             });
-            const delivery = await dispatchSanadPhoneOtp({ phone, channel, code });
-            const ttlSec = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
-            const channelMsg = delivery.channel === 'server_call'
-                ? `تم إطلاق اتصال آلي من سيرفر سند بالكود للرقم ${phone} (صالح ${ttlSec} ثانية).`
-                : (delivery.channel === 'messenger_app'
-                    ? `تم تجهيز الإرسال للرقم ${phone} عبر تطبيق المراسلة أو البرنامج المتوفر فيه الرقم (صالح ${ttlSec} ثانية).`
-                    : `تم إرسال الكود عبر SMS من نظام سند للرقم ${phone} (صالح ${ttlSec} ثانية).`);
-
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            const delivery = await dispatchSanadPhoneOtp({ phone: cleanPhone, channel, code });
+            const ttlSeconds = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(JSON.stringify({
                 ok: true,
+                phone: cleanPhone,
                 channel: delivery.channel,
                 deliveredViaGateway: delivery.deliveredViaGateway,
+                ttlSeconds,
                 guidanceText: delivery.guidanceText,
-                ttlSeconds: ttlSec,
-                expiresAt,
-                message: channelMsg
+                message: `تم إرسال رمز التحقق (${code}) إلى ${cleanPhone} عبر سند (${delivery.channel}).`
             }));
         }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر معالجة طلب الإرسال.' }));
+            res.end(JSON.stringify({ ok: false, message: 'تعذر إرسال رمز التحقق.' }));
         });
         return;
     }
 
     if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
-        readJsonBody(req).then(parsed => {
-            const phone = toWesternDigitsServer(parsed.phone || '').trim();
-            const code = toWesternDigitsServer(parsed.code || '').trim();
-            const key = normIdServer(phone);
+        readJsonBody(req).then(body => {
+            const rawPhone = body && body.phone ? String(body.phone) : '';
+            const submittedCode = toWesternDigitsServer(body && body.code ? String(body.code) : '').trim();
+            const key = normIdServer(toWesternDigitsServer(rawPhone).replace(/[^0-9+]/g, ''));
             const rec = pendingVerifications.get(key);
             if (!rec) {
                 res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'لم يتم طلب رمز لهذا الرقم أو انتهت صلاحيته.' }));
-                return;
+                return res.end(JSON.stringify({ ok: false, message: 'لم يتم طلب رمز تحقق لهذا الرقم أو انتهت صلاحيته.' }));
             }
             if (Date.now() > rec.expiresAt) {
                 pendingVerifications.delete(key);
                 res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'انتهت صلاحية الرمز؛ اطلب رمزاً جديداً.' }));
-                return;
+                return res.end(JSON.stringify({ ok: false, message: 'انتهت صلاحية رمز التحقق (دقيقة كاملة)؛ اطلب رمزاً جديداً.' }));
             }
             if (rec.attempts >= OTP_MAX_ATTEMPTS) {
                 pendingVerifications.delete(key);
                 res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق.' }));
-                return;
+                return res.end(JSON.stringify({ ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق؛ اطلب رمزاً جديداً.' }));
             }
             rec.attempts += 1;
-            const submittedHash = hashOtpCode(code);
-            const a = Buffer.from(submittedHash, 'utf8');
-            const b = Buffer.from(rec.codeHash, 'utf8');
-            const valid = a.length === b.length && crypto.timingSafeEqual(a, b);
-            if (!valid) {
+            const submittedHash = hashOtpCode(submittedCode);
+            const expectedBuf = Buffer.from(rec.codeHash, 'hex');
+            const submittedBuf = Buffer.from(submittedHash, 'hex');
+            const validMatch = expectedBuf.length === submittedBuf.length && crypto.timingSafeEqual(expectedBuf, submittedBuf);
+            if (!validMatch) {
                 res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'رمز التفعيل غير صحيح.' }));
-                return;
+                return res.end(JSON.stringify({ ok: false, message: 'رمز التفعيل غير صحيح.' }));
             }
             pendingVerifications.delete(key);
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, phone }));
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ ok: true, phone: rawPhone }));
         }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
             res.end(JSON.stringify({ ok: false, message: 'تعذر التحقق من الرمز.' }));
@@ -4403,9 +4422,11 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === '/api/ai/chat' && req.method === 'POST') {
-        readJsonBody(req).then(async parsed => {
-            const reply = await generateAiAssistantReply(parsed.prompt || '', parsed.mode || 'chat');
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        readJsonBody(req).then(async body => {
+            const prompt = body && body.prompt ? String(body.prompt) : '';
+            const mode = body && body.mode ? String(body.mode) : 'chat';
+            const reply = await generateAiAssistantReply(prompt, mode);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(JSON.stringify({ ok: true, reply }));
         }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -4415,9 +4436,11 @@ const server = http.createServer((req, res) => {
     }
 
     if (pathname === '/api/ai/translate' && req.method === 'POST') {
-        readJsonBody(req).then(async parsed => {
-            const translated = await translateTextSmart(parsed.text || '', parsed.targetLang || 'en');
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        readJsonBody(req).then(async body => {
+            const text = body && body.text ? String(body.text) : '';
+            const targetLang = body && body.targetLang === 'en' ? 'en' : 'ar';
+            const translated = await translateTextSmart(text, targetLang);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
             res.end(JSON.stringify({ ok: true, translated }));
         }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -4426,49 +4449,136 @@ const server = http.createServer((req, res) => {
         return;
     }
 
-    if (pathname === '/api/sync') {
-        if (req.method === 'POST') {
-            readJsonBody(req).then(parsed => {
-                processIncomingPacket(parsed, null);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: true, cursor: eventCursor, onlineIds: getOnlineIdsList() }));
-            }).catch(err => {
-                const tooLarge = err && err.message === 'PAYLOAD_TOO_LARGE';
-                res.writeHead(tooLarge ? 413 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, error: tooLarge ? 'payload_too_large' : 'invalid_json' }));
-            });
-            return;
-        }
+    if (pathname === '/api/sync' && req.method === 'POST') {
+        readJsonBody(req).then(body => {
+            processIncomingPacket(body, null);
+            const watchedIds = Array.isArray(body && body.ids) ? body.ids : [];
+            touchPresenceIds(watchedIds);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({
+                ok: true,
+                cursor: eventCursor,
+                appVersion: APP_VERSION,
+                onlineIds: getOnlineIdsList()
+            }));
+        }).catch(err => {
+            const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+            res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false }));
+        });
+        return;
+    }
 
-        const since = Number(reqUrl.searchParams.get('since') || '0') || 0;
+    if (pathname === '/api/sync' && req.method === 'GET') {
+        const sinceNum = Math.max(0, Number(reqUrl.searchParams.get('since') || '0') || 0);
         const idsParam = String(reqUrl.searchParams.get('ids') || '');
-        const watched = new Set(idsParam.split(',').map(normIdServer).filter(Boolean));
-        if (watched.size > 0) touchPresenceIds(Array.from(watched));
+        const watchSet = new Set(idsParam.split(',').map(normIdServer).filter(Boolean));
+        touchPresenceIds(Array.from(watchSet));
 
-        const events = syncEvents.filter(ev => {
-            if (!ev || ev.cursor <= since) return false;
-            if (watched.size === 0) return true;
+        const matchingEvents = syncEvents.filter(ev => {
+            if (!ev || (ev.cursor || 0) <= sinceNum) return false;
+            if (!watchSet.size) return false;
             const toNorm = normIdServer(ev.to);
             const fromNorm = normIdServer(ev.from);
-            if (toNorm && watched.has(toNorm) && !isBlockedServer(fromNorm, toNorm)) return true;
-            if (ev.type === 'msg_receipt' && toNorm && watched.has(toNorm)) return true;
-            if (ev.type === 'delete_message' && toNorm && watched.has(toNorm)) return true;
-            if (ev.broadcast) return true;
+            if (ev.broadcast && !watchSet.has(fromNorm)) return true;
+            if (toNorm && watchSet.has(toNorm)) return true;
             return false;
         });
 
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({
             ok: true,
-            appVersion: APP_VERSION,
             cursor: eventCursor,
-            events,
-            onlineIds: getOnlineIdsList()
+            appVersion: APP_VERSION,
+            onlineIds: getOnlineIdsList(),
+            events: matchingEvents
         }));
         return;
     }
 
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (pathname === '/manifest.json') {
+        res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(manifestPayload);
+    }
+
+    if (pathname === '/sw.js') {
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(swContent);
+    }
+
+    if (
+        pathname === '/icon.svg' ||
+        pathname === '/icon-192.png' ||
+        pathname === '/icon-512.png' ||
+        pathname === '/apple-touch-icon.png' ||
+        pathname === '/apple-touch-icon-precomposed.png'
+    ) {
+        const asset = getIconAssetForRoute(pathname);
+        if (asset && asset.buffer) {
+            res.writeHead(200, {
+                'Content-Type': asset.mimeType || 'image/png',
+                'Cache-Control': 'no-store'
+            });
+            return res.end(asset.buffer);
+        }
+    }
+
+    if (pathname === '/sanad-radio.m3u') {
+        res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(buildDynamicM3uContent());
+    }
+
+    if (pathname === '/sanad-radio-playlist.js') {
+        const playlistBody =
+            'window.SANAD_RADIO_PLAYLIST = ' +
+            JSON.stringify({
+                version: APP_VERSION,
+                tracks: [{ id: 'promo', title: 'برومو إذاعة سند AI - البث المباشر', url: LOCAL_RADIO_URL || '/sanad-radio-promo.mp3' }].concat(SANAD_EXTRA_TRACKS)
+            }) +
+            ';\n';
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(playlistBody);
+    }
+
+    const mediaExt = path.extname(pathname).toLowerCase();
+    if (MEDIA_MIME_TYPES[mediaExt]) {
+        const safeRel = path.basename(pathname);
+        const mediaFilePath = path.join(__dirname, safeRel);
+        if (fs.existsSync(mediaFilePath) && fs.statSync(mediaFilePath).isFile()) {
+            const stat = fs.statSync(mediaFilePath);
+            const mime = MEDIA_MIME_TYPES[mediaExt];
+            const rangeHeader = req.headers.range;
+            if (rangeHeader) {
+                const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
+                const start = match && match[1] ? parseInt(match[1], 10) : 0;
+                const end = match && match[2] ? parseInt(match[2], 10) : stat.size - 1;
+                if (start <= end && end < stat.size) {
+                    res.writeHead(206, {
+                        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+                        'Accept-Ranges': 'bytes',
+                        'Content-Length': end - start + 1,
+                        'Content-Type': mime
+                    });
+                    return fs.createReadStream(mediaFilePath, { start, end }).pipe(res);
+                }
+            }
+            res.writeHead(200, {
+                'Content-Length': stat.size,
+                'Accept-Ranges': 'bytes',
+                'Content-Type': mime
+            });
+            return fs.createReadStream(mediaFilePath).pipe(res);
+        }
+        res.writeHead(204, { 'Cache-Control': 'no-store' });
+        return res.end();
+    }
+
+    res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+    });
     res.end(htmlContent);
 });
 
@@ -4476,52 +4586,30 @@ const wss = new WebSocketServer({ server });
 
 wss.on('connection', socket => {
     socket._sanadIds = new Set();
-
     socket.on('message', raw => {
         try {
             const parsed = JSON.parse(String(raw || '{}'));
             processIncomingPacket(parsed, socket);
         } catch (e) {}
     });
-
     socket.on('close', () => {
-        if (socket._sanadIds) {
+        if (socket._sanadIds && socket._sanadIds.size > 0) {
             socket._sanadIds.forEach(id => {
-                const setVal = presenceMap.get(id);
-                if (setVal) {
-                    setVal.delete(socket);
-                    if (setVal.size === 0) presenceMap.delete(id);
+                const s = presenceMap.get(id);
+                if (s) {
+                    s.delete(socket);
+                    if (s.size === 0) presenceMap.delete(id);
                 }
             });
+            broadcastOnlineUsersWs();
         }
-        broadcastOnlineUsersWs();
     });
-
-    socket.on('error', () => {});
 });
 
 setInterval(() => {
     broadcastOnlineUsersWs();
 }, 15000);
 
-setInterval(() => {
-    const now = Date.now();
-    for (const [k, v] of pendingVerifications.entries()) {
-        if (!v || now > v.expiresAt) pendingVerifications.delete(k);
-    }
-    for (const [id, ts] of lastSeenMap.entries()) {
-        if (now - ts > ONLINE_GRACE_MS * 4) lastSeenMap.delete(id);
-    }
-}, 30000);
-
-['SIGINT', 'SIGTERM'].forEach(sig => {
-    process.on(sig, () => {
-        clearTimeout(saveStateTimer);
-        persistServerStateToDisk();
-        process.exit(0);
-    });
-});
-
 server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Sanad AI Server v${APP_VERSION} (${SYSTEM_SCIENTIFIC_NAME}) listening on port ${PORT}`);
+    console.log(`Sanad AI Server v${APP_VERSION} running on port ${PORT}`);
 });

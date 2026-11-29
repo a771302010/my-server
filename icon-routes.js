@@ -20,58 +20,100 @@ try {
 }
 
 const MANIFEST_CACHE_TTL_MS = 10 * 1000;
-let cachedManifestContent = null;
-let cachedManifestPath = '';
-let cachedManifestExpiresAt = 0;
+const manifestCache = new Map();
 
 function readManifestCached(manifestPath) {
     const now = Date.now();
-    if (
-        cachedManifestContent !== null &&
-        cachedManifestPath === manifestPath &&
-        now < cachedManifestExpiresAt
-    ) {
-        return cachedManifestContent;
+    const cached = manifestCache.get(manifestPath);
+    if (cached && now < cached.expiresAt) {
+        return cached.content;
     }
 
+    let content = null;
     if (fs.existsSync(manifestPath) && fs.statSync(manifestPath).isFile()) {
-        cachedManifestContent = fs.readFileSync(manifestPath, 'utf8');
-        cachedManifestPath = manifestPath;
-        cachedManifestExpiresAt = now + MANIFEST_CACHE_TTL_MS;
-        return cachedManifestContent;
+        content = fs.readFileSync(manifestPath, 'utf8');
     }
 
-    cachedManifestContent = null;
-    cachedManifestPath = manifestPath;
-    cachedManifestExpiresAt = now + MANIFEST_CACHE_TTL_MS;
+    manifestCache.set(manifestPath, {
+        content,
+        expiresAt: now + MANIFEST_CACHE_TTL_MS
+    });
+    return content;
+}
+
+function guessMimeType(filePath) {
+    const ext = path.extname(filePath || '').toLowerCase();
+    if (ext === '.svg') return 'image/svg+xml; charset=utf-8';
+    if (ext === '.png') return 'image/png';
+    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+    if (ext === '.webp') return 'image/webp';
+    if (ext === '.ico') return 'image/x-icon';
+    return 'application/octet-stream';
+}
+
+function tryReadLocalIconFile(rootDir, cleanPath) {
+    const rel = cleanPath.replace(/^\/+/, '');
+    const candidates = [
+        path.join(rootDir, rel),
+        path.join(rootDir, 'icons', path.basename(rel))
+    ];
+
+    for (const candidate of candidates) {
+        const resolved = path.resolve(candidate);
+        if (!resolved.startsWith(path.resolve(rootDir))) continue;
+        if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+            return {
+                buffer: fs.readFileSync(resolved),
+                mimeType: guessMimeType(resolved)
+            };
+        }
+    }
     return null;
 }
 
 function registerIconRoutes(app, options = {}) {
     if (!app || typeof app.get !== 'function') return;
 
-    const manifestPath = options.manifestPath || path.join(__dirname, 'manifest.webmanifest');
-    const iconRoutes = ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.ico'];
+    const rootDir = options.rootDir || __dirname;
+    const manifestPath = options.manifestPath || path.join(rootDir, 'manifest.webmanifest');
+    const fallbackManifestPath = path.join(rootDir, 'manifest.json');
+
+    const iconRoutes = [
+        '/icon.svg',
+        '/icon-32.png',
+        '/icon-192.png',
+        '/icon-512.png',
+        '/apple-touch-icon.png',
+        '/favicon.ico',
+        '/icons/sanad-icon.svg',
+        '/icons/icon-32.png',
+        '/icons/icon-192.png',
+        '/icons/icon-512.png'
+    ];
 
     app.get(iconRoutes, (req, res) => {
         try {
-            if (typeof getIconAssetForRoute !== 'function') {
-                return res.status(404).json({ error: 'Icon asset resolver not available' });
-            }
-
             const cleanPath = req.path || ((req.url || '').split('?')[0]);
-            const routeKey = (cleanPath === '/apple-touch-icon.png' || cleanPath === '/favicon.ico')
-                ? '/icon-192.png'
-                : cleanPath;
-
-            const asset = getIconAssetForRoute(routeKey);
-            if (!asset || !asset.buffer) {
-                return res.status(404).json({ error: 'Icon asset not found' });
+            const localFile = tryReadLocalIconFile(rootDir, cleanPath);
+            if (localFile && localFile.buffer) {
+                res.setHeader('Content-Type', localFile.mimeType);
+                res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+                return res.status(200).send(localFile.buffer);
             }
 
-            res.setHeader('Content-Type', asset.mimeType || 'image/png');
-            res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
-            return res.status(200).send(asset.buffer);
+            if (typeof getIconAssetForRoute === 'function') {
+                const routeKey = (cleanPath === '/apple-touch-icon.png' || cleanPath === '/favicon.ico')
+                    ? '/icon-192.png'
+                    : cleanPath.replace(/^\/icons/, '');
+                const asset = getIconAssetForRoute(routeKey) || getIconAssetForRoute(cleanPath);
+                if (asset && asset.buffer) {
+                    res.setHeader('Content-Type', asset.mimeType || guessMimeType(cleanPath));
+                    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+                    return res.status(200).send(asset.buffer);
+                }
+            }
+
+            return res.status(404).json({ error: 'Icon asset not found', path: cleanPath });
         } catch (err) {
             return res.status(500).json({ error: 'Failed to load icon asset' });
         }
@@ -79,10 +121,10 @@ function registerIconRoutes(app, options = {}) {
 
     app.get(['/manifest.webmanifest', '/manifest.json'], (req, res) => {
         try {
-            const content = readManifestCached(manifestPath);
+            const content = readManifestCached(manifestPath) || readManifestCached(fallbackManifestPath);
             if (content !== null) {
                 res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
-                res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
+                res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
                 return res.status(200).send(content);
             }
             return res.status(404).json({ error: 'Manifest not found' });

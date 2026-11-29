@@ -838,7 +838,7 @@ async function generateSmartRepliesSmart(lastIncomingText, contextText) {
     );
     if (aiOut) {
         const lines = aiOut
-            .split(/\\r?\\n/)
+            .split(/\r?\n/)
             .map(l => l.replace(/^[\-\*\d\.\)\s]+/, '').trim())
             .filter(Boolean)
             .slice(0, 3);
@@ -1039,12 +1039,12 @@ function processIncomingPacket(payload, senderWs) {
 }
 
 // ============================================================================
-// 6. ملفات الـ PWA والواجهة الكاملة للعميل
+// 6. ملفات الـ PWA والواجهة الكاملة للعميل (بدون تكرار للـ DOM)
 // ============================================================================
 const manifestPayload = JSON.stringify({
     name: `Sanad AI v${APP_VERSION} - ${SYSTEM_SCIENTIFIC_NAME}`,
     short_name: 'سند AI',
-    description: `${SYSTEM_SCIENTIFIC_NAME} — تشغيل متواصل عبر الشبكات العالمية`,
+    description: `${SYSTEM_SCIENTIFIC_NAME} -- تشغيل متواصل عبر الشبكات العالمية`,
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -1185,6 +1185,8 @@ const htmlContent = `<!DOCTYPE html>
         var OTP_TTL_SECONDS_UI = ${otpTtlSeconds};
         var MAX_QUOTA_PER_24H_UI = ${MAX_CODES_PER_REQUESTER_24H};
         var AUTO_WELCOME_SUBSCRIPTION_MSG = '${AUTO_WELCOME_SUBSCRIPTION_MSG}';
+        var SPECIAL_PRIVATE_START = ${SPECIAL_PRIVATE_START};
+        var SPECIAL_PRIVATE_END = ${SPECIAL_PRIVATE_END};
         var sanadUiLang = 'ar';
 
         var SANAD_I18N = {
@@ -1281,10 +1283,10 @@ const htmlContent = `<!DOCTYPE html>
 
         function escapeJsSingle(str) {
             return String(str === undefined || str === null ? '' : str)
-                .split('\\\\').join('\\\\\\\\')
-                .split("'").join("\\\\'")
-                .split('\\r').join(' ')
-                .split('\\n').join(' ');
+                .replace(/\\\\/g, '\\\\\\\\')
+                .replace(/'/g, "\\\\'")
+                .replace(/\\r/g, ' ')
+                .replace(/\\n/g, ' ');
         }
 
         var SANAD_TAB_LABELS = {
@@ -1381,568 +1383,6 @@ const htmlContent = `<!DOCTYPE html>
             }
         }
     </script>
-
-    <audio id="remote-audio-el" autoplay playsinline class="hidden"></audio>
-    <audio id="radio-audio-el" preload="none" playsinline class="hidden"></audio>
-    <video id="radio-mp4-el" preload="none" playsinline class="hidden"></video>
-    <audio id="devotional-audio-el" preload="none" playsinline class="hidden"></audio>
-
-    <div id="auto-update-banner" class="hidden bg-gradient-to-r from-[#173b47] via-[#1c4b59] to-[#173b47] border-b border-[#52c7a8]/45 text-[#eef6f8] px-3.5 py-2 flex items-center justify-between gap-2 text-xs z-30 shrink-0">
-        <span id="auto-update-banner-text" class="font-semibold truncate">يتوفر تحديث جديد للمنظومة - اضغط للتحديث الآن.</span>
-        <button type="button" onclick="applySystemUpdateNow()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white font-bold px-3 py-1 rounded-lg text-[11px] shrink-0">تحديث الآن</button>
-    </div>
-
-    <header class="bg-[#17242d]/95 border-b border-[#253845] px-3 py-2 flex justify-between items-center gap-2 z-20 shrink-0">
-        <div class="flex items-center gap-2 min-w-0 flex-1">
-            <button type="button" onclick="openIdentityQrModal()" title="هوية منظومة سند وكود التعريف" class="relative w-9 h-9 rounded-2xl bg-[#1e2f3a] border border-[#52c7a8]/35 flex items-center justify-center shrink-0 shadow overflow-hidden">
-                <img src="/icon-192.png" alt="سند AI" class="w-full h-full object-cover">
-                <span id="header-unread-dot" class="hidden absolute -top-1 -left-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#b84a56] text-white text-[9px] font-mono font-bold flex items-center justify-center shadow">0</span>
-            </button>
-            <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <h1 class="font-bold text-sm text-[#eef6f8] leading-none shrink-0">سند AI</h1>
-                    <span class="text-[10px] bg-[#1c3440] text-[#8fd8c7] border border-[#2d5363] px-1.5 py-0.5 rounded-full font-semibold shrink-0">v${APP_VERSION}</span>
-                    <span id="current-tab-badge" class="text-[10px] bg-[#1e2f3a] text-[#c7d8e0] border border-[#2d4352] px-1.5 py-0.5 rounded-full font-semibold truncate">الدردشة</span>
-                </div>
-                <div class="flex items-center gap-1 text-[11px] mt-1 min-w-0">
-                    <span id="ws-dot" class="w-2 h-2 rounded-full calm-sage-dot shrink-0"></span>
-                    <span id="ws-label" class="calm-sage-text font-semibold truncate">منظومة سند نشطة</span>
-                    <button type="button" onclick="reconnectNow()" title="تحديث الربط" class="text-[#b6cad4] hover:text-white px-0.5 shrink-0">
-                        <i class="fa-solid fa-rotate-right text-[10px]"></i>
-                    </button>
-                    <span class="text-[#455e6e] shrink-0">•</span>
-                    <button type="button" onclick="openIdentityQrModal()" class="font-mono font-semibold text-[#8fd8c7] hover:underline truncate" id="active-acct-label"></button>
-                </div>
-            </div>
-        </div>
-
-        <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="shareSanadWithIconAndLink()" title="مشاركة سند (الرابط مع الأيقونة)" class="px-2 h-8 rounded-xl bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] text-[#7ad7be] flex items-center gap-1 text-[11px] font-semibold transition">
-                <img src="/icon-192.png" alt="أيقونة سند" class="w-4 h-4 rounded-sm object-cover shrink-0">
-                <i class="fa-solid fa-share-nodes text-[10px]"></i>
-            </button>
-            <button type="button" id="lang-toggle-btn" onclick="toggleSanadLanguage()" title="تبديل اللغة العربية / الإنجليزية" class="px-2 h-8 rounded-xl bg-[#1c3440] hover:bg-[#244352] border border-[#2d5363] text-[#8fd8c7] flex items-center justify-center text-[11px] font-mono font-bold transition">
-                EN
-            </button>
-            <button type="button" onclick="requestSystemNotifications()" title="حالة وتفعيل الإشعارات" class="px-2 h-8 rounded-xl bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#e0bd78] flex items-center gap-1 text-[11px] font-semibold transition">
-                <i class="fa-solid fa-bell text-[11px]"></i><span id="notif-status-txt">إشعار</span>
-            </button>
-            <button type="button" onclick="launchCall('audio')" title="مكالمة صوتية" class="w-8 h-8 rounded-xl bg-[#1b3a3a] hover:bg-[#224949] border border-[#2d5e5d] text-[#8fd8c7] flex items-center justify-center transition">
-                <i class="fa-solid fa-phone text-[11px]"></i>
-            </button>
-            <button type="button" onclick="launchCall('video')" title="مكالمة فيديو" class="w-8 h-8 rounded-xl bg-[#1b3545] hover:bg-[#224357] border border-[#2d536b] text-[#8ec5e6] flex items-center justify-center transition">
-                <i class="fa-solid fa-video text-[11px]"></i>
-            </button>
-        </div>
-    </header>
-
-    <div id="copy-toast-banner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 bg-[#1a3c47]/95 border border-[#52c7a8]/45 text-[#eef6f8] px-4 py-1.5 rounded-full shadow-xl z-50 text-xs font-semibold max-w-[92vw] truncate">
-        تم التنفيذ بنجاح
-    </div>
-
-    <div id="live-toast" onclick="jumpToToastChat()" class="hidden fixed top-16 left-3 right-3 max-w-md mx-auto bg-[#17242d]/95 border border-[#2d5e5d] text-[#e6eff2] px-3.5 py-2.5 rounded-2xl shadow-2xl z-40 flex items-center justify-between gap-2 cursor-pointer text-xs">
-        <div class="min-w-0">
-            <p id="toast-sender" class="font-bold calm-sage-text truncate">رسالة جديدة</p>
-            <p id="toast-body" class="text-[#c7d8e0] truncate">...</p>
-        </div>
-        <span class="bg-[#1c3440] text-[#8fd8c7] border border-[#2d5363] px-2 py-1 rounded-lg text-[10px] font-semibold shrink-0">فتح</span>
-    </div>
-
-    <div id="delete-msg-modal" onclick="if(event.target===this)closeDeleteMsgModal()" class="hidden fixed inset-0 bg-[#0d151b]/88 z-50 flex items-center justify-center p-4">
-        <div class="bg-[#17242d] border border-[#2b404e] rounded-2xl w-full max-w-xs p-4 space-y-3 shadow-2xl text-xs">
-            <div class="flex items-center justify-between border-b border-[#253845] pb-2">
-                <h3 class="font-bold text-[#e698a0]"><i class="fa-solid fa-trash-can ml-1"></i> حذف نهائي للرسالة</h3>
-                <button type="button" onclick="closeDeleteMsgModal()" class="text-[#9eb3be] hover:text-white"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <p class="text-[#c7d8e0] leading-relaxed">يرجى اختيار نطاق الحذف النهائي المطلوب:</p>
-            <div class="space-y-2">
-                <button type="button" onclick="confirmDeleteMessage('self')" class="w-full bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-white py-2.5 px-3 rounded-xl font-semibold text-right">
-                    حذف نهائي لي فقط
-                </button>
-                <button type="button" onclick="confirmDeleteMessage('everyone')" class="w-full bg-[#7c353e] hover:bg-[#8e3d47] border border-[#9e4752] text-white py-2.5 px-3 rounded-xl font-semibold text-right">
-                    حذف نهائي للجميع
-                </button>
-                <button type="button" onclick="closeDeleteMsgModal()" class="w-full bg-transparent hover:bg-[#1e2f3a]/60 text-[#9eb3be] py-1.5 rounded-xl font-medium">
-                    إلغاء
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <div id="identity-qr-modal" onclick="if(event.target===this)closeIdentityQrModal()" class="hidden fixed inset-0 bg-[#0d151b]/88 z-50 flex items-center justify-center p-3.5 overflow-y-auto">
-        <div class="bg-[#17242d] border border-[#2d5363] rounded-3xl w-full max-w-md p-4 space-y-3 shadow-2xl my-auto">
-            <div class="flex items-center justify-between border-b border-[#253845] pb-2.5">
-                <h3 class="text-sm font-bold text-[#8fd8c7]"><i class="fa-solid fa-satellite-dish ml-1"></i> ${SYSTEM_SCIENTIFIC_NAME}</h3>
-                <button type="button" onclick="closeIdentityQrModal()" class="text-[#9eb3be] hover:text-white text-sm"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <img src="/icon-512.png" alt="شعار سند AI" class="w-24 h-24 rounded-2xl mx-auto border border-[#52c7a8]/30 shadow-lg">
-            <p class="text-[11px] text-[#c7d8e0] leading-relaxed text-center">منظومة برمجية موزّعة تعمل في مختلف المناطق عبر الشبكات السحابية والذكاء الاصطناعي.</p>
-            <div class="bg-[#121d24] border border-[#253845] rounded-2xl p-3 flex flex-col items-center gap-2">
-                <div class="text-[11px] text-[#9eb3be]">معرّف الجلسة النشط</div>
-                <div id="qr-modal-acct-id" class="font-mono text-base font-bold text-[#8fd8c7]"></div>
-                <div class="flex flex-wrap justify-center gap-1.5 text-xs">
-                    <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1.5 rounded-xl font-semibold flex items-center gap-1.5">
-                        <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
-                        <span>مشاركة الرابط والأيقونة</span>
-                    </button>
-                    <button type="button" onclick="copyStringToClipboard(formatCodeForDisplay(activeAcct), 'تم نسخ المعرّف')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1.5 rounded-xl font-semibold">نسخ المعرّف</button>
-                    <button type="button" onclick="saveContactToDeviceVcf(activeAcct, resolveContactName(activeAcct), true)" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3 py-1.5 rounded-xl font-semibold"><i class="fa-solid fa-address-card ml-1"></i>حفظ في الجوال (.vcf)</button>
-                </div>
-            </div>
-            <div class="flex gap-1.5">
-                <input type="text" id="qr-manual-code-input" oninput="normalizeDigitsInInput(this)" placeholder="أدخل كود 88 أو رقم دولي لفتح الدردشة..." class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-1.5 text-xs text-white font-mono">
-                <button type="button" onclick="connectFromQrOrCodeInput()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1.5 rounded-xl text-xs font-semibold">فتح</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="call-modal" class="hidden fixed inset-0 bg-[#0e161c]/95 z-50 flex flex-col items-center justify-between p-4">
-        <div class="text-center mt-1">
-            <p class="text-xs text-[#8fd8c7] font-semibold">سند AI • قناة اتصال فورية</p>
-            <h2 id="call-peer-title" class="text-lg font-bold text-white mt-0.5">...</h2>
-            <p id="call-timer-el" class="text-xs font-mono font-semibold text-[#b6cad4] mt-0.5">00:00</p>
-            <p id="call-status-msg" class="text-xs calm-sage-text mt-0.5 font-medium">جاري الربط...</p>
-        </div>
-        <div class="relative w-full max-w-sm flex-1 my-2.5 max-h-[60vh] aspect-[9/16] bg-[#17242d] rounded-3xl border border-[#253845] overflow-hidden flex items-center justify-center shadow-2xl">
-            <video id="remote-video-el" autoplay playsinline class="w-full h-full object-cover hidden"></video>
-            <video id="local-video-el" autoplay playsinline muted class="w-24 h-36 object-cover rounded-2xl border-2 border-[#52c7a8]/70 shadow-lg absolute bottom-3 left-3 hidden"></video>
-            <div id="voice-call-card" class="flex flex-col items-center gap-2.5 px-4 text-center">
-                <div class="w-20 h-20 rounded-full bg-[#1b3a3a] border border-[#2d5e5d] flex items-center justify-center text-3xl text-[#8fd8c7] animate-pulse">
-                    <i class="fa-solid fa-microphone-lines"></i>
-                </div>
-                <span id="call-mode-label" class="text-xs text-[#c7d8e0] font-medium">اتصال مباشر عبر منظومة سند</span>
-            </div>
-        </div>
-        <div class="flex items-center gap-2 mb-2 flex-wrap justify-center">
-            <button type="button" id="accept-btn" onclick="answerCall()" class="hidden bg-[#237a69] hover:bg-[#2a8f7b] text-white px-4 py-3 rounded-2xl font-semibold text-xs animate-bounce">
-                <i class="fa-solid fa-phone ml-1"></i> رد الآن
-            </button>
-            <button type="button" id="mute-btn" onclick="toggleMuteTrack()" class="w-11 h-11 rounded-2xl bg-[#1e2f3a] border border-[#2d4352] text-white flex items-center justify-center">
-                <i id="mute-icon" class="fa-solid fa-microphone"></i>
-            </button>
-            <button type="button" onclick="endActiveCall()" class="bg-[#8b3a44] hover:bg-[#9e434e] text-white px-4 py-3 rounded-2xl font-semibold text-xs">
-                <i class="fa-solid fa-phone-slash ml-1"></i> إنهاء
-            </button>
-        </div>
-    </div>
-
-    <main class="flex-1 flex flex-col overflow-hidden">
-        <!-- تبويب الدردشة -->
-        <section id="pane-chats" class="sanad-pane sanad-pane-active flex-1 flex-col h-full overflow-hidden">
-            <div class="p-2 bg-[#17242d]/90 border-b border-[#253845] space-y-1.5 shrink-0">
-                <div class="flex gap-1.5">
-                    <input type="text" id="peer-input" oninput="normalizeDigitsInInput(this); onTopPeerSearchInput();" onkeydown="if(event.key==='Enter'){event.preventDefault();openPeerByInput();}" placeholder="اكتب الاسم أو الكود أو الرقم أو ابحث في الرسائل..." class="flex-1 min-w-0 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-1.5 text-sm text-white placeholder-[#8fa6b3] focus:outline-none focus:border-[#4fa69b]">
-                    <button type="button" onclick="openPeerByInput()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0">فتح</button>
-                    <button type="button" onclick="shareSanadWithIconAndLink()" title="مشاركة رابط برنامج سند مع الأيقونة" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 shrink-0">
-                        <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
-                        <i class="fa-solid fa-share-nodes text-[11px]"></i>
-                    </button>
-                    <button type="button" onclick="saveCurrentPeerToPhoneContacts()" title="حفظ في جهات اتصال الجوال" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0">
-                        <i class="fa-solid fa-address-card"></i>
-                    </button>
-                </div>
-                <div id="quick-chips" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs"></div>
-            </div>
-
-            <div class="px-3.5 py-1.5 bg-[#142028] border-b border-[#253845] flex justify-between items-center gap-2 text-xs shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span id="peer-dot" class="w-2.5 h-2.5 rounded-full calm-sage-dot shrink-0"></span>
-                    <span id="peer-title" class="font-bold text-[#eef6f8] truncate"></span>
-                    <span id="peer-status" class="text-[11px] font-semibold calm-sage-text shrink-0">جلسة نشطة</span>
-                </div>
-                <div class="flex items-center gap-2 shrink-0 text-[11px]">
-                    <button type="button" onclick="summarizeCurrentThreadAi()" class="text-[#8fd8c7] hover:text-white font-semibold flex items-center gap-1" title="تلخيص المحادثة بالذكاء الاصطناعي">
-                        <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i><span>تلخيص</span>
-                    </button>
-                    <button type="button" onclick="shareSanadWithIconAndLink()" class="text-[#7ad7be] hover:text-white font-semibold flex items-center gap-1" title="مشاركة الرابط والأيقونة">
-                        <img src="/icon-192.png" alt="" class="w-3.5 h-3.5 rounded-sm object-cover">
-                        <span>مشاركة</span>
-                    </button>
-                    <button type="button" onclick="launchCall('audio')" class="text-[#7ad7be] hover:text-white"><i class="fa-solid fa-phone"></i></button>
-                    <button type="button" onclick="launchCall('video')" class="text-[#8ec5e6] hover:text-white"><i class="fa-solid fa-video"></i></button>
-                    <button type="button" id="chat-block-btn" onclick="toggleBlockCurrentPeer()" class="text-[#e0bd78] hover:text-[#ebd096] font-medium">حظر</button>
-                    <button type="button" onclick="clearThreadMsgs()" class="text-[#e698a0] hover:text-[#f0b3b9] font-medium">مسح</button>
-                </div>
-            </div>
-
-            <div id="smart-replies-bar" class="hidden px-3 py-1.5 bg-[#132028] border-b border-[#253845] flex items-center gap-1.5 overflow-x-auto text-[11px] shrink-0">
-                <span class="text-[#8fd8c7] font-bold shrink-0"><i class="fa-solid fa-sparkles ml-1"></i>ردود ذكية:</span>
-                <div id="smart-replies-chips" class="flex items-center gap-1.5"></div>
-            </div>
-
-            <div id="msgs-box" class="flex-1 overflow-y-auto p-3.5 space-y-3 custom-scrollbar"></div>
-
-            <div id="reply-preview-bar" class="hidden px-3.5 py-2 bg-[#1a333e] border-t border-[#3b7278] flex items-center justify-between gap-2 text-xs shrink-0">
-                <div class="min-w-0 border-r-2 border-[#52c7a8] pr-2">
-                    <div id="reply-preview-author" class="font-bold text-[#8fd8c7] truncate">رد على رسالة</div>
-                    <div id="reply-preview-text" class="text-[#c7d8e0] truncate">...</div>
-                </div>
-                <button type="button" onclick="clearReplyTarget()" class="text-[#9eb3be] hover:text-white px-1.5"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-
-            <div id="voice-rec-bar" class="hidden px-3.5 py-2 bg-[#1a353e] border-t border-[#3b7278] flex items-center justify-between gap-2 text-xs shrink-0">
-                <div class="flex items-center gap-2 text-[#8fd8c7] font-semibold">
-                    <span class="w-2.5 h-2.5 rounded-full bg-[#d45d69] animate-ping"></span>
-                    <span>جاري التسجيل الصوتي...</span>
-                    <span id="voice-rec-timer" class="font-mono text-white">00:00</span>
-                </div>
-                <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="cancelVoiceRecording()" class="bg-[#1e2f3a] hover:bg-[#263b49] text-[#c7d8e0] px-2.5 py-1 rounded-lg font-semibold">إلغاء</button>
-                    <button type="button" onclick="finishVoiceRecordingAndSend()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1 rounded-lg font-semibold"><i class="fa-solid fa-paper-plane ml-1"></i>إرسال</button>
-                </div>
-            </div>
-
-            <div class="p-2.5 bg-[#17242d] border-t border-[#253845] flex items-end gap-1.5 shrink-0">
-                <input type="file" id="attach-file" class="hidden" onchange="onFilePicked(event)">
-                <button type="button" onclick="document.getElementById('attach-file').click()" title="إرفاق ملف أو صورة" class="text-[#b6cad4] hover:text-white p-2 rounded-xl hover:bg-[#1e2f3a] shrink-0"><i class="fa-solid fa-paperclip text-base"></i></button>
-                <button type="button" id="mic-rec-btn" onclick="toggleVoiceRecording()" title="تسجيل صوتي" class="text-[#8fd8c7] hover:text-white bg-[#1b3a3a] hover:bg-[#224949] border border-[#2d5e5d] p-2 rounded-xl shrink-0 transition"><i class="fa-solid fa-microphone text-base"></i></button>
-                <button type="button" onclick="shareSanadWithIconAndLink()" title="مشاركة الرابط والأيقونة فوراً" class="text-[#7ad7be] hover:text-white bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] p-2 rounded-xl shrink-0 transition flex items-center gap-1">
-                    <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
-                    <i class="fa-solid fa-share-nodes text-xs"></i>
-                </button>
-                <button type="button" onclick="polishComposerEnglish()" title="تحسين صياغة الإنجليزية في النص المكتوب" class="text-[#7ad7be] hover:text-white bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] px-2 py-2 rounded-xl text-[11px] font-mono font-bold shrink-0 transition">EN+</button>
-                <button type="button" onclick="requestSmartRepliesForThread()" title="اقتراح ردود ذكية" class="text-[#8fd8c7] hover:text-white bg-[#1c3440] hover:bg-[#244352] border border-[#2d5363] px-2 py-2 rounded-xl text-[11px] font-bold shrink-0 transition"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
-                <textarea id="msg-box-input" rows="1" oninput="autoResizeComposer(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendTextMsg();}" placeholder="اكتب رسالتك (عربي / English) أو سجّل صوتك..." class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 sanad-composer-font text-white placeholder-[#8fa6b3] focus:outline-none focus:border-[#4fa69b] resize-none max-h-28 overflow-y-auto custom-scrollbar"></textarea>
-                <button type="button" onclick="sendTextMsg()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow shrink-0"><i class="fa-solid fa-paper-plane"></i></button>
-            </div>
-        </section>
-
-        <!-- تبويب المجموعات -->
-        <section id="pane-groups" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-3">
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-sm font-bold text-[#8fd8c7]"><i class="fa-solid fa-users ml-1"></i> مجموعات التواصل</h2>
-                    <span id="groups-count-badge" class="text-[11px] font-mono text-[#c7d8e0] bg-[#1e2f3a] border border-[#2d4352] px-2.5 py-0.5 rounded-full">0 مجموعة</span>
-                </div>
-                <input type="text" id="g-name" placeholder="اسم المجموعة" class="w-full bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-                <input type="text" id="g-members" oninput="normalizeDigitsInInput(this)" placeholder="أعضاء إضافيون (أرقام أو أكواد 88... مفصولة بفاصلة)" class="w-full bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
-                <button type="button" onclick="createSanadGroup()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl text-xs font-semibold">+ إنشاء مجموعة</button>
-            </div>
-            <div id="groups-list" class="space-y-2"></div>
-        </section>
-
-        <!-- تبويب الحسابات -->
-        <section id="pane-accounts" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-4">
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <h2 class="text-sm font-bold text-[#8fd8c7]">إدارة الحسابات وأكواد 88 المميزة</h2>
-                    <span id="accounts-count-badge" class="text-[11px] font-mono text-[#c7d8e0] bg-[#1e2f3a] border border-[#2d4352] px-2.5 py-0.5 rounded-full">1 حساب</span>
-                </div>
-                <p class="text-[11px] text-[#9eb3be]">
-                    توليد أكواد مميزة تبدأ بـ 88 من 8 أرقام غير متسلسلة (بحد أقصى ${MAX_CODES_PER_REQUESTER_24H} أكواد لكل 24 ساعة).
-                </p>
-
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" id="btn-gen-88" onclick="generate88DigitCode()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl text-xs font-semibold">+ توليد كود 88 (8 أرقام)</button>
-                    <button type="button" onclick="quickAutoCallCode()" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3.5 py-2 rounded-xl text-xs font-semibold"><i class="fa-solid fa-bolt ml-1"></i>اتصال بكود آلي سريع</button>
-                    <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5">
-                        <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
-                        <span>مشاركة الرابط والأيقونة</span>
-                    </button>
-                </div>
-
-                <div class="bg-[#121d24] border border-[#253845] rounded-2xl p-3 space-y-2 text-xs">
-                    <div class="font-bold text-[#8fd8c7]">إرسال رابط الانضمام وكود أوتوماتيكي</div>
-                    <div class="grid grid-cols-1 gap-2">
-                        <input type="text" id="invite-target-phone" oninput="normalizeDigitsInInput(this)" placeholder="رقم المستلم أو المعرّف" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
-                    </div>
-                    <button type="button" onclick="sendAutoInviteToColleague()" class="w-full bg-[#1d5b69] hover:bg-[#246d7d] text-white py-2 px-3 rounded-xl text-xs font-semibold">توليد وتجهيز الرابط والكود تلقائياً</button>
-                    <div id="invite-result-box" class="hidden bg-[#17242d] border border-[#2c5c53] rounded-xl p-2.5 space-y-1.5 text-[11px] text-[#c7d8e0]"></div>
-                </div>
-
-                <div id="last-generated-banner" class="hidden bg-[#121d24] border border-[#2d5e5d] rounded-xl p-2.5 flex items-center justify-between gap-2 text-xs">
-                    <span id="last-generated-text" class="font-mono font-semibold text-[#8fd8c7]"></span>
-                    <div class="flex gap-1.5">
-                        <button type="button" onclick="saveContactToDeviceVcf(lastGeneratedCode, 'سند ' + formatCodeForDisplay(lastGeneratedCode), true)" class="bg-[#237a69] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">حفظ تلقائي للجوال</button>
-                        <button type="button" onclick="copyStringToClipboard(formatCodeForDisplay(lastGeneratedCode), 'تم نسخ المعرّف')" class="bg-[#1d5b69] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">نسخ</button>
-                    </div>
-                </div>
-                <div id="accounts-list" class="space-y-2 pt-1"></div>
-            </div>
-
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-[#7ad7be]"><i class="fa-solid fa-shield-halved ml-1"></i> تفعيل رقم الجوال عبر نظام سند الآلي</h3>
-                    <span class="text-[10px] bg-[#1a3833] text-[#8fd8c7] border border-[#2c5c53] px-2 py-0.5 rounded-full">صلاحية ${otpTtlSeconds} ثانية</span>
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                    <input type="text" id="intl-cc-input" oninput="normalizeDigitsInInput(this)" value="+967" placeholder="+967" class="bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 font-mono text-white text-center">
-                    <input type="text" id="intl-phone-input" oninput="normalizeDigitsInInput(this)" placeholder="رقم الجوال" class="col-span-2 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 font-mono text-white">
-                </div>
-                <div class="grid grid-cols-1 gap-2">
-                    <select id="otp-channel-select" class="bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-                        <option value="sms">رسالة SMS مباشرة من نظام سند</option>
-                        <option value="server_call">اتصال آلي من سيرفر سند بالكود</option>
-                        <option value="messenger_app">عبر تطبيق المراسلة أو البرنامج المتوفر فيه الرقم</option>
-                    </select>
-                </div>
-                <button type="button" onclick="requestSanadVerificationCode()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] text-white py-2 px-3 rounded-xl font-semibold">إرسال الكود عبر سند</button>
-                <div id="otp-delivery-box" class="hidden bg-[#121d24] border border-[#2d5e5d] rounded-xl p-2.5 space-y-2">
-                    <div id="otp-delivery-msg" class="text-[11px] text-[#8fd8c7] font-mono"></div>
-                    <div id="otp-guidance-wrap" class="hidden space-y-1.5"></div>
-                    <div class="flex gap-2">
-                        <input type="text" id="otp-code-input" maxlength="6" oninput="normalizeDigitsInInput(this)" placeholder="أدخل رمز التفعيل" class="flex-1 bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-1.5 font-mono text-white">
-                        <button type="button" onclick="verifySanadPhoneCode()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-1.5 rounded-xl font-semibold">تأكيد وحفظ</button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="pt-1 flex justify-center">
-                <button type="button" onclick="toggleHiddenAdminSpecialPanel()" class="text-[11px] text-[#8fa6b3] hover:text-[#7ad7be] bg-[#142028] hover:bg-[#182832] border border-[#253845] px-3.5 py-1.5 rounded-xl transition">
-                    <i class="fa-solid fa-lock ml-1 text-[10px]"></i>إدارة سند - خاص
-                </button>
-            </div>
-
-            <div id="hidden-admin-special-panel" class="hidden bg-[#121d24] border border-[#2c5c53] rounded-2xl p-3.5 space-y-2.5 text-xs">
-                <div class="flex items-center justify-between">
-                    <span class="font-bold text-[#7ad7be]">سند خاص • ربط آلي صامت</span>
-                    <button type="button" onclick="toggleHiddenAdminSpecialPanel(false)" class="text-[#9eb3be] hover:text-white text-[11px]">إخفاء</button>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input type="text" id="silent-special-num-input" oninput="normalizeDigitsInInput(this)" placeholder="الرقم" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
-                    <input type="text" id="silent-special-code-input" oninput="normalizeDigitsInInput(this)" placeholder="الكود التعريفي" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
-                </div>
-                <button type="button" onclick="activateSilentSpecialCode()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] text-white py-2 px-3 rounded-xl text-xs font-semibold">تفعيل آلي صامت</button>
-            </div>
-        </section>
-
-        <!-- تبويب الجهات -->
-        <section id="pane-contacts" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-3">
-            <div class="bg-[#17242d] border border-[#253845] p-3.5 rounded-2xl space-y-2.5">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <h2 class="text-sm font-bold text-[#8fd8c7]">الجهات والأسماء المحفوظة</h2>
-                    <div class="flex gap-1.5 flex-wrap">
-                        <button type="button" onclick="importFromDeviceContactsPicker()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold"><i class="fa-solid fa-mobile-screen-button ml-1"></i>جلب من الجوال</button>
-                        <button type="button" onclick="exportAllContactsVcf(true)" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold"><i class="fa-solid fa-address-book ml-1"></i>حفظ الكل (.vcf)</button>
-                    </div>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="text" id="c-name" placeholder="اسم الشخص" class="bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-                    <input type="text" id="c-id" oninput="normalizeDigitsInInput(this)" placeholder="كود 88... أو رقم الجوال" class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
-                    <button type="button" onclick="addContactAndSaveToPhone()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl text-xs font-semibold">حفظ وتنزيل للجوال</button>
-                </div>
-            </div>
-            <div id="contacts-list" class="space-y-2"></div>
-
-            <div class="bg-[#17242d] border border-[#5c2c34] p-3.5 rounded-2xl space-y-2">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-bold text-[#e698a0]"><i class="fa-solid fa-ban ml-1"></i> قائمة المحظورين</h3>
-                    <span id="blocked-count-badge" class="text-[10px] font-mono text-[#e698a0] bg-[#361d22] border border-[#5c2c34] px-2 py-0.5 rounded-full">0 محظور</span>
-                </div>
-                <div id="blocked-list" class="space-y-1.5"></div>
-            </div>
-        </section>
-
-        <!-- تبويب المكالمات -->
-        <section id="pane-calls" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-4">
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-center">
-                <h2 class="text-base font-bold text-white">المكالمات الصوتية والمرئية</h2>
-                <p class="text-xs text-[#8fd8c7]">${SYSTEM_SCIENTIFIC_NAME}</p>
-                <input type="text" id="call-input" oninput="normalizeDigitsInInput(this); onCallDialInput();" onkeydown="if(event.key==='Enter'){event.preventDefault();startDialedCall('audio');}" placeholder="اكتب الكود أو الرقم أو الاسم..." class="w-full max-w-md mx-auto bg-[#121d24] border border-[#2b404e] rounded-xl px-3.5 py-2.5 text-xs text-center font-mono text-white">
-                <div id="call-resolved-preview" class="text-[11px] text-[#8fd8c7] font-semibold min-h-[18px]"></div>
-                <div class="flex gap-3 justify-center pt-1 flex-wrap">
-                    <button type="button" onclick="startDialedCall('audio')" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-phone"></i> مكالمة صوتية</button>
-                    <button type="button" onclick="startDialedCall('video')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-video"></i> مكالمة فيديو</button>
-                </div>
-            </div>
-        </section>
-
-        <!-- تبويب الذكاء -->
-        <section id="pane-ai" class="sanad-pane hidden flex-1 flex-col p-4 overflow-y-auto custom-scrollbar space-y-3">
-            <div class="bg-gradient-to-br from-[#1b3642] to-[#17242d] border border-[#2d5363] p-4 rounded-2xl flex items-center gap-3">
-                <img src="/icon-192.png" alt="سند AI" class="w-14 h-14 rounded-2xl border border-[#52c7a8]/35 shrink-0">
-                <div class="space-y-1 min-w-0 flex-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-bold text-[#8fd8c7] truncate">سند AI • شبكة عالمية</span>
-                        <span class="text-[10px] font-mono bg-[#121d24] text-[#8fd8c7] border border-[#2d5363] px-2 py-0.5 rounded-full shrink-0">v${APP_VERSION}</span>
-                    </div>
-                    <p class="text-xs text-[#c7d8e0]">${SYSTEM_SCIENTIFIC_NAME}.</p>
-                    <div class="flex flex-wrap gap-1.5 pt-1">
-                        <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5">
-                            <img src="/icon-192.png" alt="أيقونة" class="w-3.5 h-3.5 rounded-sm object-cover">
-                            <span>مشاركة الرابط مع الأيقونة</span>
-                        </button>
-                        <button type="button" onclick="summarizeCurrentThreadAi()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i>
-                            <span>تلخيص الدردشة</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-[#17242d] border border-[#2d5363] p-4 rounded-2xl space-y-2.5 text-xs">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-sm font-bold text-[#8fd8c7]"><i class="fa-solid fa-cloud-arrow-down ml-1"></i> تحديثات النظام</h2>
-                    <span id="update-ver-badge" class="text-[10px] font-mono bg-[#121d24] text-[#8fd8c7] border border-[#2d5363] px-2.5 py-0.5 rounded-full">v${APP_VERSION}</span>
-                </div>
-                <p id="update-status-text" class="text-[11px] text-[#c7d8e0]">النسخة المثبتة حالياً: v${APP_VERSION} - يتم فحص التحديثات تلقائياً مع ظهور تنبيه أعلى الشاشة.</p>
-                <div class="flex gap-2 flex-wrap">
-                    <button type="button" onclick="checkForSystemUpdate(true)" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3 py-2 rounded-xl font-semibold">فحص التحديث</button>
-                    <button type="button" onclick="applySystemUpdateNow()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2 rounded-xl font-semibold"><i class="fa-solid fa-rotate ml-1"></i>تحديث النظام الآن</button>
-                </div>
-            </div>
-
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-2.5 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="text-sm font-bold text-[#e0bd78]"><i class="fa-solid fa-radio ml-1"></i> إذاعة سند AI • بث ذكي فوري</h2>
-                    <span id="radio-state-badge" class="text-[10px] font-mono bg-[#1e2f3a] text-[#c7d8e0] border border-[#2d4352] px-2.5 py-0.5 rounded-full">متوقف</span>
-                </div>
-                <div class="flex gap-2 flex-wrap">
-                    <select id="radio-station-select" onchange="onRadioStationChanged()" class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-                        <optgroup label="إذاعة سند الذكية">
-                            <option value="sanad_main|إذاعة سند AI المباشرة|LOCAL_SANAD|sanad">إذاعة سند AI المباشرة</option>
-                        </optgroup>
-                        <optgroup label="القرآن الكريم (بث مباشر)">
-                            <option value="quran_sa|القرآن الكريم - مكة المكرمة|https://stream.radiojar.com/0tpy1h0kxtzuv|quran">القرآن الكريم - مكة المكرمة</option>
-                            <option value="quran_cairo|القرآن الكريم - القاهرة|https://stream.radiojar.com/8s5u5tpdtwzuv|quran">القرآن الكريم - القاهرة</option>
-                            <option value="quran_tarateel|تلاوات خاشعة متواصلة|https://qurango.net/radio/tarateel|quran">تلاوات خاشعة متواصلة</option>
-                        </optgroup>
-                        <optgroup label="القنوات الإخبارية">
-                            <option value="news_mcd|مونت كارلو الدولية (أخبار)|https://montecarlodoualiya128k.ice.infomaniak.ch/mc-doualiya.mp3|news">مونت كارلو الدولية (أخبار)</option>
-                            <option value="news_bbc|بي بي سي عربي (BBC Arabic)|https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio|news">بي بي سي عربي (BBC Arabic)</option>
-                            <option value="news_sky_ar|سكاي نيوز عربية (مباشر)|https://radio.skynewsarabia.com/stream/radio.mp3|news">سكاي نيوز عربية (مباشر)</option>
-                        </optgroup>
-                    </select>
-                    <button type="button" id="radio-toggle-btn" onclick="toggleSanadRadioFm()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-4 py-2 rounded-xl font-semibold"><i class="fa-solid fa-play ml-1"></i>تشغيل الراديو</button>
-                </div>
-                <div id="radio-ai-host-box" class="bg-[#121d24] border border-[#253845] rounded-xl p-2.5 text-[11px] text-[#8fd8c7]">
-                    الراديو في وضع الاستعداد الفوري - اضغط «تشغيل الراديو» لبدء البث الذكي مباشرة.
-                </div>
-            </div>
-
-            <div id="sanad-real-adhan-box" class="bg-[#17242d] border border-[#2c5c53] p-4 rounded-2xl space-y-2.5 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="text-sm font-bold text-[#7ad7be]"><i class="fa-solid fa-mosque ml-1"></i> القرآن والأذان الحقيقي الآلي</h2>
-                    <span id="real-adhan-city-badge" class="text-[10px] font-mono bg-[#1a3833] text-[#8fd8c7] border border-[#2c5c53] px-2.5 py-0.5 rounded-full">عدن • مرتبط بمكة</span>
-                </div>
-                <div class="flex gap-2 flex-wrap items-center">
-                    <select id="real-adhan-city-select" onchange="loadRealPrayerSchedule()" class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-                        <optgroup label="اليمن (مرتبط بتوقيت ومواقيت مكة المكرمة)">
-                            <option value="12.7855,45.0187|4|عدن • مرتبط بمكة">عدن • اليمن (مرتبط بمكة)</option>
-                            <option value="15.3694,44.1910|4|صنعاء • مرتبط بمكة">صنعاء • اليمن (مرتبط بمكة)</option>
-                            <option value="14.5426,49.1242|4|المكلا • مرتبط بمكة">المكلا • اليمن (مرتبط بمكة)</option>
-                            <option value="14.7978,42.9545|4|الحديدة • مرتبط بمكة">الحديدة • اليمن (مرتبط بمكة)</option>
-                        </optgroup>
-                        <optgroup label="الحرمين الشريفين">
-                            <option value="21.4225,39.8262|4|مكة المكرمة">مكة المكرمة (أم القرى)</option>
-                            <option value="24.4672,39.6111|4|المدينة المنورة">المدينة المنورة</option>
-                        </optgroup>
-                        <optgroup label="مصر">
-                            <option value="30.0444,31.2357|5|القاهرة • مصر">القاهرة • مصر</option>
-                        </optgroup>
-                    </select>
-
-                    <label class="flex items-center gap-1.5 bg-[#121d24] border border-[#2b404e] px-3 py-2 rounded-xl text-[11px] text-[#c7d8e0] cursor-pointer">
-                        <input type="checkbox" id="real-adhan-auto-switch" onchange="syncRealAdhanAutoStatus()">
-                        <span>تقليب آلي</span>
-                    </label>
-                </div>
-
-                <div class="flex gap-2 flex-wrap">
-                    <button type="button" onclick="triggerRealQuranNow('تشغيل بث القرآن الكريم الحقيقي')" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1.5 rounded-xl text-[11px] font-semibold">
-                        <i class="fa-solid fa-book-open ml-1"></i>قرآن حقيقي الآن
-                    </button>
-                    <button type="button" onclick="triggerRealAdhanNow('اختبار الأذان الحقيقي')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1.5 rounded-xl text-[11px] font-semibold">
-                        <i class="fa-solid fa-volume-high ml-1"></i>أذان حقيقي الآن
-                    </button>
-                </div>
-
-                <div id="real-prayer-times-box" class="bg-[#121d24] border border-[#253845] rounded-xl p-2.5 text-[11px] text-[#c7d8e0] grid grid-cols-2 gap-1.5">
-                    <div>جاري جلب مواقيت الصلاة...</div>
-                </div>
-
-                <div id="real-adhan-live-status" class="bg-[#121d24] border border-[#2c5c53] rounded-xl p-2.5 text-[11px] text-[#7ad7be] font-semibold">
-                    النظام جاهز للتشغيل اليدوي أو التلقائي عند دخول أوقات الصلاة.
-                </div>
-            </div>
-
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-2.5 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                    <h2 class="text-sm font-bold text-[#8ec5e6]"><i class="fa-solid fa-satellite ml-1"></i> الرصد الجوي والبحري والأقمار الصناعية</h2>
-                    <span id="marine-city-badge" class="text-[10px] font-mono bg-[#1a3342] text-[#8ec5e6] border border-[#2d536b] px-2.5 py-0.5 rounded-full">مضيق باب المندب</span>
-                </div>
-                <div class="flex gap-2">
-                    <select id="marine-spot-select" onchange="refreshWeatherAndMarine()" class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-                        <optgroup label="باب المندب والمخاء واليمن">
-                            <option value="12.5833,43.3333|مضيق باب المندب">مضيق باب المندب</option>
-                            <option value="13.3178,43.2431|المخاء • البحر الأحمر">المخاء • البحر الأحمر</option>
-                            <option value="12.7855,45.0187|عدن • خليج عدن">عدن • خليج عدن</option>
-                            <option value="14.7978,42.9545|الحديدة • البحر الأحمر">الحديدة • البحر الأحمر</option>
-                        </optgroup>
-                        <optgroup label="سواحل ومدن عربية">
-                            <option value="21.4858,39.1925|جدة • البحر الأحمر">جدة • البحر الأحمر</option>
-                            <option value="25.2048,55.2708|دبي • الخليج العربي">دبي • الخليج العربي</option>
-                            <option value="31.2001,29.9187|الإسكندرية • المتوسط">الإسكندرية • المتوسط</option>
-                            <option value="33.8938,35.5018|بيروت • شرق المتوسط">بيروت • شرق المتوسط</option>
-                        </optgroup>
-                        <optgroup label="مراكز عالمية مختارة">
-                            <option value="51.5072,-0.1276|لندن • الأطلسي والتايمز">لندن • الأطلسي والتايمز</option>
-                            <option value="40.7128,-74.0060|نيويورك • الساحل الأطلسي">نيويورك • الساحل الأطلسي</option>
-                            <option value="35.6762,139.6503|طوكيو • خليج طوكيو">طوكيو • خليج طوكيو</option>
-                        </optgroup>
-                    </select>
-                    <button type="button" onclick="refreshWeatherAndMarine()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3.5 py-2 rounded-xl font-semibold">تحديث</button>
-                </div>
-                <div id="marine-summary-box" class="bg-[#121d24] border border-[#253845] rounded-xl p-3 text-[11px] text-[#c7d8e0] space-y-1">
-                    <div>جاري تحديث قراءة الأقمار الصناعية والطقس والرياح والمد والجزر...</div>
-                </div>
-            </div>
-
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs">
-                <div class="flex items-center justify-between">
-                    <h2 class="text-sm font-bold text-[#7ad7be]"><i class="fa-solid fa-database ml-1"></i> النسخة الاحتياطية وسجل التحصيلات</h2>
-                    <span id="backup-history-badge" class="text-[10px] font-mono text-[#c7d8e0] bg-[#1e2f3a] border border-[#2d4352] px-2 py-0.5 rounded-full">0 نسخة</span>
-                </div>
-                <div class="flex gap-2 flex-wrap">
-                    <button type="button" onclick="exportFullBackupJson(true)" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3.5 py-2 rounded-xl font-semibold"><i class="fa-solid fa-file-export ml-1"></i>تصدير نسخة احتياطية</button>
-                    <input type="file" id="import-backup-file" accept=".json,application/json" class="hidden" onchange="importFullBackupJson(event)">
-                    <button type="button" onclick="document.getElementById('import-backup-file').click()" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3.5 py-2 rounded-xl font-semibold"><i class="fa-solid fa-file-import ml-1"></i>استيراد نسخة احتياطية</button>
-                </div>
-                <div id="backup-history-list" class="space-y-2 pt-1"></div>
-            </div>
-
-            <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-2.5 text-xs">
-                <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <h3 class="text-sm font-bold text-[#8fd8c7]"><i class="fa-solid fa-brain ml-1"></i> مساعد سند AI (عربي / English)</h3>
-                    <div class="flex gap-1.5">
-                        <button type="button" onclick="summarizeCurrentThreadAi()" class="bg-[#1c3440] hover:bg-[#244352] border border-[#2d5363] text-[#8fd8c7] px-2.5 py-1 rounded-lg text-[11px] font-semibold">تلخيص المحادثة</button>
-                        <button type="button" onclick="requestSmartRepliesForThread()" class="bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] text-[#7ad7be] px-2.5 py-1 rounded-lg text-[11px] font-semibold">ردود ذكية</button>
-                    </div>
-                </div>
-                <div id="ai-log" class="bg-[#121d24] border border-[#253845] rounded-xl p-3 h-44 overflow-y-auto space-y-2 custom-scrollbar whitespace-pre-line">
-                    <div class="text-[#9eb3be]">مرحباً بك في مساعد سند AI (v${APP_VERSION}). اسألني بالعربية أو الإنجليزية، أو اطلب تلخيص المحادثة أو تحسين الصياغة أو ترجمة النصوص.</div>
-                </div>
-                <div class="flex gap-2 flex-wrap">
-                    <input type="text" id="ai-q" onkeydown="if(event.key==='Enter')askSanadAI('chat')" placeholder="اسأل أو اكتب نصاً لتحسينه أو ترجمته..." class="flex-1 min-w-[180px] bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-                    <button type="button" onclick="askSanadAI('chat')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3.5 py-2 rounded-xl text-xs font-semibold">إرسال</button>
-                    <button type="button" onclick="askSanadAI('polish_ar')" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3 py-2 rounded-xl text-xs font-semibold">تحسين عربي</button>
-                    <button type="button" onclick="askSanadAI('polish_en')" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-2 rounded-xl text-xs font-mono font-semibold">تحسين EN</button>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <nav class="bg-[#17242d]/95 border-t border-[#253845] px-0.5 py-2 flex justify-around items-center z-20 shrink-0">
-        <a href="#tab-chats" onclick="setPane('chats'); return false;" id="btn-chats" class="relative flex flex-col items-center gap-0.5 text-[#7ad7be] font-bold text-[11px] px-1 py-1 whitespace-nowrap shrink-0 cursor-pointer">
-            <span id="nav-chats-badge" class="hidden absolute -top-0.5 -left-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#b84a56] text-white text-[9px] font-mono font-bold flex items-center justify-center">0</span>
-            <i class="fa-solid fa-comments text-sm"></i><span>الدردشة</span>
-        </a>
-        <a href="#tab-groups" onclick="setPane('groups'); return false;" id="btn-groups" class="relative flex flex-col items-center gap-0.5 text-[#9eb3be] font-medium text-[11px] px-1 py-1 whitespace-nowrap shrink-0 cursor-pointer">
-            <i class="fa-solid fa-users text-sm"></i><span>المجموعات</span>
-        </a>
-        <a href="#tab-accounts" onclick="setPane('accounts'); return false;" id="btn-accounts" class="relative flex flex-col items-center gap-0.5 text-[#9eb3be] font-medium text-[11px] px-1 py-1 whitespace-nowrap shrink-0 cursor-pointer">
-            <i class="fa-solid fa-id-card text-sm"></i><span>الحسابات</span>
-        </a>
-        <a href="#tab-contacts" onclick="setPane('contacts'); return false;" id="btn-contacts" class="relative flex flex-col items-center gap-0.5 text-[#9eb3be] font-medium text-[11px] px-1 py-1 whitespace-nowrap shrink-0 cursor-pointer">
-            <i class="fa-solid fa-address-book text-sm"></i><span>الجهات</span>
-        </a>
-        <a href="#tab-calls" onclick="setPane('calls'); return false;" id="btn-calls" class="relative flex flex-col items-center gap-0.5 text-[#9eb3be] font-medium text-[11px] px-1 py-1 whitespace-nowrap shrink-0 cursor-pointer">
-            <i class="fa-solid fa-phone-volume text-sm"></i><span>المكالمات</span>
-        </a>
-        <a href="#tab-ai" onclick="setPane('ai'); return false;" id="btn-ai" class="relative flex flex-col items-center gap-0.5 text-[#9eb3be] font-medium text-[11px] px-1 py-1 whitespace-nowrap shrink-0 cursor-pointer">
-            <i class="fa-solid fa-brain text-sm"></i><span>الذكاء</span>
-        </a>
-    </nav>
 
     <audio id="remote-audio-el" autoplay playsinline class="hidden"></audio>
     <audio id="radio-audio-el" preload="none" playsinline class="hidden"></audio>
@@ -3729,7 +3169,7 @@ const htmlContent = `<!DOCTYPE html>
                 lines.push('NOTE:Sanad AI ID ' + displayCode);
             }
             lines.push('END:VCARD');
-            return lines.join('\r\n');
+            return lines.join('\\r\\n');
         }
 
         function saveContactToDeviceVcf(idVal, nameVal, silentToast) {
@@ -3750,7 +3190,7 @@ const htmlContent = `<!DOCTYPE html>
             }
             var bundle = contacts.map(function(c) {
                 return buildVCardString(c.id, c.name);
-            }).join('\r\n');
+            }).join('\\r\\n');
             var blob = new Blob([bundle], { type: 'text/vcard;charset=utf-8' });
             triggerSeamlessFileDelivery(blob, 'sanad-contacts-all.vcf', 'جميع جهات اتصال سند AI');
             recordBackupEntry('تصدير جهات الاتصال', 'تم تجهيز ' + contacts.length + ' جهة بصيغة VCF', null);
@@ -4875,16 +4315,12 @@ const htmlContent = `<!DOCTYPE html>
             var target = cleanIdValue(explicitTarget || currentPeer);
             if (!target) return copyStringToClipboard('', 'اختر أو أدخل معرّفاً للاتصال');
             if (isPeerBlocked(target)) return copyStringToClipboard('', 'هذا الحساب محظور');
-            stopAllRadioPlayback();
-            radioPlaying = false;
-            syncRadioUi();
-
-            showCallModal(target, mode, false);
-            var constraints = { audio: true, video: mode === 'video' };
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                sendWsPacket({ type: 'call_offer', from: activeAcct, to: target, mode: mode });
-                return;
+                return copyStringToClipboard('', 'الوسائط غير مدعومة في هذا المتصفح');
             }
+
+            showCallModal(target, mode || 'audio', false);
+            var constraints = mode === 'video' ? { audio: true, video: true } : { audio: true, video: false };
 
             navigator.mediaDevices.getUserMedia(constraints)
                 .then(function(stream) {
@@ -4898,92 +4334,86 @@ const htmlContent = `<!DOCTYPE html>
                     return conn.createOffer().then(function(offer) {
                         return conn.setLocalDescription(offer).then(function() {
                             sendWsPacket({
-                                type: 'call_offer',
+                                type: 'webrtc_offer',
                                 from: activeAcct,
                                 to: target,
-                                mode: mode,
-                                sdp: offer
+                                mode: mode || 'audio',
+                                offer: offer
                             });
+                            var stEl = document.getElementById('call-status-msg');
+                            if (stEl) stEl.textContent = 'جاري الرنين على الطرف الآخر...';
                         });
                     });
                 })
                 .catch(function() {
-                    sendWsPacket({ type: 'call_offer', from: activeAcct, to: target, mode: mode });
+                    hideCallModal();
+                    copyStringToClipboard('', 'يرجى السماح بالوصول إلى الميكروفون/الكاميرا');
                 });
-        }
-
-        function handleIncomingCallOffer(pkt) {
-            if (!pkt || !pkt.from || isPeerBlocked(pkt.from)) return;
-            pendingOfferData = pkt;
-            pendingIceCandidates = [];
-            showCallModal(pkt.from, pkt.mode || 'audio', true);
         }
 
         function answerCall() {
-            if (!pendingOfferData) return;
-            var offerPkt = pendingOfferData;
-            var peerId = cleanIdValue(offerPkt.from);
-            var mode = offerPkt.mode || 'audio';
+            if (!pendingOfferData || !pendingOfferData.from) return;
+            var caller = cleanIdValue(pendingOfferData.from);
+            var mode = pendingOfferData.mode || 'audio';
+            var offer = pendingOfferData.offer;
+            pendingOfferData = null;
+
             var acceptBtn = document.getElementById('accept-btn');
-            var stEl = document.getElementById('call-status-msg');
             if (acceptBtn) acceptBtn.classList.add('hidden');
+            var stEl = document.getElementById('call-status-msg');
             if (stEl) stEl.textContent = 'جاري فتح القناة...';
 
-            var finishAnswer = function() {
-                var conn = ensurePeerConnection(peerId, mode);
-                var step = offerPkt.sdp
-                    ? conn.setRemoteDescription(new RTCSessionDescription(offerPkt.sdp))
-                    : Promise.resolve();
-                return step.then(function() {
-                    pendingIceCandidates.forEach(function(c) {
-                        conn.addIceCandidate(new RTCIceCandidate(c)).catch(function() {});
-                    });
-                    pendingIceCandidates = [];
-                    return conn.createAnswer();
-                }).then(function(ans) {
-                    return conn.setLocalDescription(ans).then(function() {
-                        sendWsPacket({
-                            type: 'call_answer',
-                            from: activeAcct,
-                            to: peerId,
-                            sdp: ans
+            var constraints = mode === 'video' ? { audio: true, video: true } : { audio: true, video: false };
+            navigator.mediaDevices.getUserMedia(constraints)
+                .then(function(stream) {
+                    localStream = stream;
+                    if (mode === 'video') {
+                        var locV = document.getElementById('local-video-el');
+                        if (locV) { locV.srcObject = stream; locV.classList.remove('hidden'); }
+                    }
+                    var conn = ensurePeerConnection(caller, mode);
+                    stream.getTracks().forEach(function(tr) { conn.addTrack(tr, stream); });
+                    return conn.setRemoteDescription(new RTCSessionDescription(offer))
+                        .then(function() {
+                            pendingIceCandidates.forEach(function(c) {
+                                conn.addIceCandidate(new RTCIceCandidate(c)).catch(function() {});
+                            });
+                            pendingIceCandidates = [];
+                            return conn.createAnswer();
+                        })
+                        .then(function(ans) {
+                            return conn.setLocalDescription(ans).then(function() {
+                                sendWsPacket({
+                                    type: 'webrtc_answer',
+                                    from: activeAcct,
+                                    to: caller,
+                                    answer: ans
+                                });
+                                startCallTimer();
+                                if (stEl) stEl.textContent = 'متصل الآن';
+                            });
                         });
-                        if (stEl) stEl.textContent = 'متصل الآن';
-                        startCallTimer();
-                    });
+                })
+                .catch(function() {
+                    endActiveCall();
                 });
-            };
-
-            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' })
-                    .then(function(stream) {
-                        localStream = stream;
-                        if (mode === 'video') {
-                            var locV = document.getElementById('local-video-el');
-                            if (locV) { locV.srcObject = stream; locV.classList.remove('hidden'); }
-                        }
-                        var conn = ensurePeerConnection(peerId, mode);
-                        stream.getTracks().forEach(function(tr) { conn.addTrack(tr, stream); });
-                        return finishAnswer();
-                    })
-                    .catch(finishAnswer);
-            } else {
-                finishAnswer();
-            }
         }
 
         function toggleMuteTrack() {
+            if (!localStream) return;
             micMuted = !micMuted;
-            if (localStream) {
-                localStream.getAudioTracks().forEach(function(t) { t.enabled = !micMuted; });
-            }
+            localStream.getAudioTracks().forEach(function(t) { t.enabled = !micMuted; });
             var icon = document.getElementById('mute-icon');
             if (icon) icon.className = micMuted ? 'fa-solid fa-microphone-slash text-[#e698a0]' : 'fa-solid fa-microphone';
         }
 
-        function endActiveCall(remoteInitiated) {
-            if (!remoteInitiated && activeCallPeerId) {
-                sendWsPacket({ type: 'call_end', from: activeAcct, to: activeCallPeerId });
+        function endActiveCall() {
+            if (activeCallPeerId) {
+                sendWsPacket({
+                    type: 'webrtc_hangup',
+                    from: activeAcct,
+                    to: activeCallPeerId
+                });
             }
             stopCallTimer();
             if (localStream) {
@@ -4998,41 +4428,153 @@ const htmlContent = `<!DOCTYPE html>
             pendingIceCandidates = [];
             activeCallPeerId = null;
             micMuted = false;
+            var icon = document.getElementById('mute-icon');
+            if (icon) icon.className = 'fa-solid fa-microphone';
             hideCallModal();
         }
 
-        function setWsStatusUi(isConnected) {
-            var dot = document.getElementById('ws-dot');
-            var lbl = document.getElementById('ws-label');
-            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
-            if (dot) dot.className = 'w-2 h-2 rounded-full ' + (isConnected ? 'calm-sage-dot' : 'bg-[#d9a452]') + ' shrink-0';
-            if (lbl) {
-                lbl.textContent = isConnected ? dict.wsOnline : dict.wsReconnecting;
-                lbl.className = (isConnected ? 'calm-sage-text' : 'text-[#e0bd78]') + ' font-semibold truncate';
+        function handleIncomingPacket(ev) {
+            if (!ev || typeof ev !== 'object') return;
+            if (ev.eventId) {
+                if (seenEventIds.has(ev.eventId)) return;
+                seenEventIds.add(ev.eventId);
+                if (seenEventIds.size > 4000) {
+                    var arr = Array.from(seenEventIds).slice(-2000);
+                    seenEventIds = new Set(arr);
+                }
+            }
+            if (typeof ev.cursor === 'number' && ev.cursor > lastSyncCursor) {
+                lastSyncCursor = ev.cursor;
+                persistState();
+            }
+
+            if (ev.type === 'online_users' && Array.isArray(ev.ids)) {
+                onlinePeers = new Set(ev.ids.map(normalizeStr).filter(Boolean));
+                renderPresence();
+                renderPeerHeader();
+                return;
+            }
+
+            if (ev.from && isPeerBlocked(ev.from)) return;
+
+            if (ev.type === 'chat_msg' && ev.msg) {
+                var threadKey = ev.groupId ? cleanIdValue(ev.groupId) : cleanIdValue(ev.from);
+                if (ev.groupId && ev.groupName && !sanadGroups.some(function(g) { return g.id === ev.groupId; })) {
+                    sanadGroups.unshift({
+                        id: ev.groupId,
+                        name: ev.groupName,
+                        members: [activeAcct, ev.from]
+                    });
+                    persistState();
+                    renderGroupsList();
+                }
+                var incomingMsg = Object.assign({}, ev.msg, {
+                    from: 'them',
+                    senderId: cleanIdValue(ev.from)
+                });
+                appendMsgToThread(threadKey, incomingMsg);
+                return;
+            }
+
+            if (ev.type === 'delete_msg' && ev.msgId) {
+                var peerKey = cleanIdValue(ev.from);
+                var tMap = getThreadMap();
+                var list = tMap[peerKey] || [];
+                var target = list.find(function(m) { return m && m.id === ev.msgId; });
+                if (target) {
+                    target.deleted = true;
+                    target.text = '';
+                    target.fileData = '';
+                    persistState();
+                    if (normalizeStr(currentPeer) === normalizeStr(peerKey)) renderMsgs();
+                }
+                return;
+            }
+
+            if (ev.type === 'webrtc_offer' && ev.offer) {
+                pendingOfferData = ev;
+                pendingIceCandidates = [];
+                showCallModal(ev.from, ev.mode || 'audio', true);
+                return;
+            }
+
+            if (ev.type === 'webrtc_answer' && ev.answer && pc) {
+                pc.setRemoteDescription(new RTCSessionDescription(ev.answer)).then(function() {
+                    pendingIceCandidates.forEach(function(c) {
+                        pc.addIceCandidate(new RTCIceCandidate(c)).catch(function() {});
+                    });
+                    pendingIceCandidates = [];
+                }).catch(function() {});
+                return;
+            }
+
+            if (ev.type === 'webrtc_ice' && ev.candidate) {
+                if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+                    pc.addIceCandidate(new RTCIceCandidate(ev.candidate)).catch(function() {});
+                } else {
+                    pendingIceCandidates.push(ev.candidate);
+                }
+                return;
+            }
+
+            if (ev.type === 'webrtc_hangup') {
+                stopCallTimer();
+                if (localStream) {
+                    localStream.getTracks().forEach(function(t) { t.stop(); });
+                    localStream = null;
+                }
+                if (pc) {
+                    try { pc.close(); } catch (e) {}
+                    pc = null;
+                }
+                pendingOfferData = null;
+                pendingIceCandidates = [];
+                activeCallPeerId = null;
+                hideCallModal();
+                copyStringToClipboard('', 'تم إنهاء المكالمة');
             }
         }
 
-        function sendWsPacket(payload) {
-            if (!payload || typeof payload !== 'object') return;
-            var packet = Object.assign({}, payload, {
-                eventId: payload.eventId || ('cli-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))
-            });
+        function setWsBadge(connected, customText) {
+            var dot = document.getElementById('ws-dot');
+            var lbl = document.getElementById('ws-label');
+            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
+            if (dot) {
+                dot.className = connected
+                    ? 'w-2 h-2 rounded-full calm-sage-dot shrink-0'
+                    : 'w-2 h-2 rounded-full bg-[#d4a359] shrink-0';
+            }
+            if (lbl) {
+                lbl.textContent = customText || (connected ? dict.wsOnline : dict.wsReconnecting);
+                lbl.className = connected ? 'calm-sage-text font-semibold truncate' : 'text-[#e0bd78] font-semibold truncate';
+            }
+        }
+
+        function sendWsPacket(packet) {
+            if (!packet || typeof packet !== 'object') return;
+            var payload = Object.assign({}, packet);
+            if (!payload.eventId) {
+                payload.eventId = 'cli-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+            }
             if (ws && ws.readyState === 1) {
-                try { ws.send(JSON.stringify(packet)); return; } catch (e) {}
+                try {
+                    ws.send(JSON.stringify(payload));
+                    return;
+                } catch (e) {}
             }
             fetchClientWithTimeout('/api/sync/push', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(packet)
+                body: JSON.stringify(payload)
             }, 2500).catch(function() {});
         }
 
         function syncPresenceNow() {
-            var ids = Array.from(new Set(myAccts.concat([activeAcct]).map(cleanIdValue).filter(Boolean)));
+            var allIds = Array.from(new Set([activeAcct].concat(myAccts).map(cleanIdValue).filter(Boolean)));
             sendWsPacket({
                 type: 'register_ids',
                 activeId: activeAcct,
-                ids: ids,
+                ids: allIds,
                 blockedIds: Array.from(blockedIdsSet)
             });
             fetchClientWithTimeout('/api/presence/heartbeat', {
@@ -5040,14 +4582,14 @@ const htmlContent = `<!DOCTYPE html>
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     activeId: activeAcct,
-                    ids: ids,
+                    ids: allIds,
                     blockedIds: Array.from(blockedIdsSet)
                 })
             }, 2500)
             .then(function(r) { return r.json(); })
-            .then(function(data) {
-                if (data && Array.isArray(data.onlineIds)) {
-                    onlinePeers = new Set(data.onlineIds.map(normalizeStr).filter(Boolean));
+            .then(function(d) {
+                if (d && Array.isArray(d.onlineIds)) {
+                    onlinePeers = new Set(d.onlineIds.map(normalizeStr).filter(Boolean));
                     renderPresence();
                     renderPeerHeader();
                 }
@@ -5055,591 +4597,494 @@ const htmlContent = `<!DOCTYPE html>
             .catch(function() {});
         }
 
-        function handleIncomingServerEvent(pkt) {
-            if (!pkt || typeof pkt !== 'object' || !pkt.type) return;
-            if (typeof pkt.cursor === 'number' && pkt.cursor > lastSyncCursor) {
-                lastSyncCursor = pkt.cursor;
-            }
-            if (pkt.eventId) {
-                if (seenEventIds.has(pkt.eventId)) return;
-                seenEventIds.add(pkt.eventId);
-                if (seenEventIds.size > 3000) seenEventIds.clear();
-            }
-
-            if (pkt.type === 'online_users' && Array.isArray(pkt.ids)) {
-                onlinePeers = new Set(pkt.ids.map(normalizeStr).filter(Boolean));
-                renderPresence();
-                renderPeerHeader();
-                return;
-            }
-
-            if (pkt.type === 'chat_msg' && pkt.msg) {
-                var senderId = cleanIdValue(pkt.from);
-                if (!senderId || isPeerBlocked(senderId)) return;
-                var threadKey = pkt.groupId ? cleanIdValue(pkt.groupId) : senderId;
-                var incomingMsg = Object.assign({}, pkt.msg, {
-                    from: 'them',
-                    senderId: senderId,
-                    senderName: pkt.senderName || resolveContactName(senderId)
-                });
-                appendMsgToThread(threadKey, incomingMsg);
-                return;
-            }
-
-            if (pkt.type === 'delete_msg' && pkt.msgId) {
-                var tMap = getThreadMap();
-                Object.keys(tMap).forEach(function(k) {
-                    (tMap[k] || []).forEach(function(item) {
-                        if (item && item.id === pkt.msgId) {
-                            item.deleted = true;
-                            item.text = '';
-                            item.fileData = '';
-                        }
-                    });
-                });
-                persistState();
-                renderMsgs();
-                return;
-            }
-
-            if (pkt.type === 'call_offer') {
-                handleIncomingCallOffer(pkt);
-                return;
-            }
-            if (pkt.type === 'call_answer' && pc && pkt.sdp) {
-                pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp)).catch(function() {});
-                var stEl = document.getElementById('call-status-msg');
-                if (stEl) stEl.textContent = 'متصل الآن';
-                startCallTimer();
-                return;
-            }
-            if (pkt.type === 'webrtc_ice' && pkt.candidate) {
-                if (pc && pc.remoteDescription) {
-                    pc.addIceCandidate(new RTCIceCandidate(pkt.candidate)).catch(function() {});
-                } else {
-                    pendingIceCandidates.push(pkt.candidate);
-                }
-                return;
-            }
-            if (pkt.type === 'call_end') {
-                endActiveCall(true);
-            }
-        }
-
-        function pollServerEventsOnce() {
+        function pollSyncOnce() {
             if (pollInFlight) return;
             pollInFlight = true;
-            var idsParam = encodeURIComponent(Array.from(new Set(myAccts.concat([activeAcct]).map(normalizeStr).filter(Boolean))).join(','));
-            fetchClientWithTimeout('/api/sync/poll?since=' + lastSyncCursor + '&ids=' + idsParam, { cache: 'no-store' }, 2500)
+            var allIds = Array.from(new Set([activeAcct].concat(myAccts).map(normalizeStr).filter(Boolean)));
+            var q = '/api/sync/poll?since=' + encodeURIComponent(String(lastSyncCursor)) +
+                    '&ids=' + encodeURIComponent(allIds.join(','));
+            fetchClientWithTimeout(q, { cache: 'no-store' }, 2500)
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    if (data && typeof data.cursor === 'number' && data.cursor > lastSyncCursor) {
-                        lastSyncCursor = data.cursor;
+                    if (data && Array.isArray(data.onlineIds)) {
+                        onlinePeers = new Set(data.onlineIds.map(normalizeStr).filter(Boolean));
+                        renderPresence();
+                        renderPeerHeader();
                     }
                     if (data && Array.isArray(data.events)) {
-                        data.events.forEach(handleIncomingServerEvent);
+                        data.events.forEach(function(ev) { handleIncomingPacket(ev); });
                     }
+                    if (data && typeof data.cursor === 'number' && data.cursor > lastSyncCursor) {
+                        lastSyncCursor = data.cursor;
+                        persistState();
+                    }
+                    setWsBadge(true);
                 })
                 .catch(function() {})
                 .finally(function() { pollInFlight = false; });
         }
 
-        function connectWs() {
+        function connectWebSocket() {
             clearTimeout(reconnectTimer);
-            var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
             try {
+                var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
                 ws = new WebSocket(proto + '//' + location.host);
+                ws.onopen = function() {
+                    setWsBadge(true);
+                    syncPresenceNow();
+                    pollSyncOnce();
+                };
+                ws.onmessage = function(evt) {
+                    try {
+                        var parsed = JSON.parse(evt.data);
+                        handleIncomingPacket(parsed);
+                    } catch (e) {}
+                };
+                ws.onclose = function() {
+                    setWsBadge(false);
+                    reconnectTimer = setTimeout(connectWebSocket, 1800);
+                };
+                ws.onerror = function() {
+                    setWsBadge(false);
+                };
             } catch (e) {
-                setWsStatusUi(false);
-                reconnectTimer = setTimeout(connectWs, 2500);
-                return;
+                setWsBadge(false);
+                reconnectTimer = setTimeout(connectWebSocket, 2200);
             }
-            ws.onopen = function() {
-                setWsStatusUi(true);
-                syncPresenceNow();
-                pollServerEventsOnce();
-            };
-            ws.onmessage = function(ev) {
-                try {
-                    handleIncomingServerEvent(JSON.parse(ev.data));
-                } catch (e) {}
-            };
-            ws.onclose = function() {
-                setWsStatusUi(false);
-                reconnectTimer = setTimeout(connectWs, 2500);
-            };
-            ws.onerror = function() {
-                setWsStatusUi(false);
-            };
         }
 
         function reconnectNow() {
+            setWsBadge(false, 'جاري تحديث الربط...');
             try { if (ws) ws.close(); } catch (e) {}
-            connectWs();
+            connectWebSocket();
             syncPresenceNow();
-            pollServerEventsOnce();
-            copyStringToClipboard('', 'تم تحديث الربط بالمنظومة');
+            pollSyncOnce();
         }
 
-        window.addEventListener('DOMContentLoaded', function() {
-            loadState();
-
-            try {
-                var params = new URLSearchParams(location.search || '');
-                var joinCode = cleanIdValue(params.get('join') || '');
-                if (joinCode && !isSpecialPrivateRangeClient(joinCode)) {
-                    currentPeer = joinCode;
-                }
-            } catch (e) {}
-
-            if (!currentPeer) {
-                currentPeer = contacts.length ? cleanIdValue(contacts[0].id) : '88888888';
+        function applyInitialHashTab() {
+            var h = String(location.hash || '').replace(/^#tab-/, '');
+            if (SANAD_TAB_LABELS[h]) {
+                applySanadPaneDisplay(h);
+            } else {
+                applySanadPaneDisplay('chats');
             }
+        }
 
-            var initialTab = 'chats';
-            try {
-                var h = String(location.hash || '').replace(/^#tab-/, '');
-                if (SANAD_TAB_LABELS[h]) initialTab = h;
-            } catch (e) {}
+        window.addEventListener('hashchange', applyInitialHashTab);
 
-            applySanadPaneDisplay(initialTab);
-            renderActiveHeaderAcct();
-            renderAccts();
-            renderPresence();
-            renderBlockedList();
-            renderGroupsList();
-            renderQuickChips();
-            renderPeerHeader();
-            renderMsgs();
-            renderBackupHistoryList();
-            syncNotificationBadge();
-            syncRadioUi();
-            autoDetectCountryDialCode();
-            loadRealPrayerSchedule();
-            refreshWeatherAndMarine();
-            checkForSystemUpdate(false);
-            connectWs();
+        loadState();
+        applyInitialHashTab();
+        renderAccts();
+        renderActiveHeaderAcct();
+        renderGroupsList();
+        renderPresence();
+        renderBlockedList();
+        renderQuickChips();
+        renderPeerHeader();
+        renderMsgs();
+        syncNotificationBadge();
+        renderBackupHistoryList();
+        loadRealPrayerSchedule();
+        refreshWeatherAndMarine();
+        autoDetectCountryDialCode();
+        connectWebSocket();
+        checkForSystemUpdate(false);
+
+        setInterval(function() {
             syncPresenceNow();
-
-            setInterval(syncPresenceNow, 12000);
-            setInterval(pollServerEventsOnce, 4000);
-            setInterval(checkRealAutoSchedule, 30000);
-            setInterval(function() { checkForSystemUpdate(false); }, 120000);
-        });
+            pollSyncOnce();
+        }, 4000);
+        setInterval(checkRealAutoSchedule, 20000);
+        setInterval(function() { checkForSystemUpdate(false); }, 60000);
     </script>
 </body>
 </html>`;
 
 // ============================================================================
-// 7. خادم HTTP و WebSocket وتوجيه المسارات والملفات الثابتة والوسائط
+// 7. نقاط النهاية (REST API) وخدمة الملفات الثابتة و WebSocket
 // ============================================================================
-const server = http.createServer(async (req, res) => {
-    const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    const pathname = reqUrl.pathname;
-    const method = (req.method || 'GET').toUpperCase();
+function sendJson(res, statusCode, obj) {
+    const body = JSON.stringify(obj);
+    res.writeHead(statusCode, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
+    });
+    res.end(body);
+}
 
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-
-    if (pathname === '/health' || pathname === '/healthz') {
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: true, service: 'sanad-ai', version: APP_VERSION, uptime: process.uptime() }));
-        return;
-    }
-
-    if (pathname === '/api/system-version' && method === 'GET') {
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ ok: true, version: APP_VERSION, name: SYSTEM_SCIENTIFIC_NAME }));
-        return;
-    }
-
-    if (pathname === '/api/detect-country' && method === 'GET') {
-        const info = await detectCountryDialCode(req);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify(info));
-        return;
-    }
-
-    if (pathname === '/api/prayer-times' && method === 'GET') {
-        const lat = reqUrl.searchParams.get('lat') || '12.7855';
-        const lon = reqUrl.searchParams.get('lon') || '45.0187';
-        const mth = reqUrl.searchParams.get('method') || '4';
-        const schedule = await fetchPrayerScheduleSmart(lat, lon, mth);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify(schedule));
-        return;
-    }
-
-    if (pathname === '/api/weather-marine' && method === 'GET') {
-        const lat = reqUrl.searchParams.get('lat') || '12.5833';
-        const lon = reqUrl.searchParams.get('lon') || '43.3333';
-        const data = await fetchWeatherAndMarineData(lat, lon);
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify(data));
-        return;
-    }
-
-    if (pathname === '/api/presence/heartbeat' && method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const ids = Array.isArray(body.ids) ? body.ids : [];
-            if (body.activeId) ids.unshift(body.activeId);
-            touchPresenceIds(ids);
-            if (Array.isArray(body.blockedIds)) {
-                ids.forEach(id => setUserBlockSetServer(id, body.blockedIds));
+function serveMediaFileWithRange(req, res, filePath, mimeType) {
+    fs.stat(filePath, (err, stat) => {
+        if (err || !stat || !stat.isFile()) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Media not found');
+            return;
+        }
+        const total = stat.size;
+        const rangeHeader = req.headers.range;
+        if (rangeHeader) {
+            const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
+            const start = match && match[1] ? parseInt(match[1], 10) : 0;
+            const end = match && match[2] ? parseInt(match[2], 10) : total - 1;
+            if (isNaN(start) || isNaN(end) || start > end || end >= total) {
+                res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+                res.end();
+                return;
             }
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, onlineIds: getOnlineIdsList() }));
-        } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'طلب غير صالح' }));
+            res.writeHead(206, {
+                'Content-Range': `bytes ${start}-${end}/${total}`,
+                'Accept-Ranges': 'bytes',
+                'Content-Length': end - start + 1,
+                'Content-Type': mimeType
+            });
+            fs.createReadStream(filePath, { start, end }).pipe(res);
+        } else {
+            res.writeHead(200, {
+                'Content-Length': total,
+                'Accept-Ranges': 'bytes',
+                'Content-Type': mimeType
+            });
+            fs.createReadStream(filePath).pipe(res);
         }
-        return;
-    }
+    });
+}
 
-    if (pathname === '/api/blocklist' && method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const owners = Array.isArray(body.ownerIds) && body.ownerIds.length ? body.ownerIds : [body.from];
-            owners.forEach(o => setUserBlockSetServer(o, body.blockedIds));
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true }));
-        } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false }));
-        }
-        return;
-    }
+const server = http.createServer(async (req, res) => {
+    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    const pathname = parsedUrl.pathname;
 
-    if (pathname === '/api/sync/push' && method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            processIncomingPacket(body, null);
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, cursor: eventCursor }));
-        } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false }));
-        }
-        return;
-    }
-
-    if (pathname === '/api/sync/poll' && method === 'GET') {
-        const since = Math.max(0, Number(reqUrl.searchParams.get('since') || '0') || 0);
-        const idsRaw = String(reqUrl.searchParams.get('ids') || '');
-        const myIdsSet = new Set(idsRaw.split(',').map(normIdServer).filter(Boolean));
-        if (myIdsSet.size > 0) touchPresenceIds(Array.from(myIdsSet));
-
-        const matched = syncEvents.filter(ev => {
-            if (!ev || typeof ev.cursor !== 'number' || ev.cursor <= since) return false;
-            if (ev.from && ev.to && isBlockedServer(ev.from, ev.to)) return false;
-            if (!myIdsSet.size) return true;
-            if (ev.to && myIdsSet.has(normIdServer(ev.to))) return true;
-            if (ev.from && myIdsSet.has(normIdServer(ev.from))) return true;
-            if (ev.broadcast) return true;
-            return false;
+    if (req.method === 'GET' && (pathname === '/health' || pathname === '/healthz')) {
+        return sendJson(res, 200, {
+            ok: true,
+            app: 'Sanad AI',
+            version: APP_VERSION,
+            systemName: SYSTEM_SCIENTIFIC_NAME,
+            onlineCount: getOnlineIdsList().length,
+            eventCursor
         });
-
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ ok: true, cursor: eventCursor, events: matched.slice(-120) }));
-        return;
     }
 
-    if (pathname === '/api/codes/generate' && method === 'POST') {
+    if (req.method === 'GET' && pathname === '/api/system-version') {
+        return sendJson(res, 200, {
+            ok: true,
+            version: APP_VERSION,
+            systemName: SYSTEM_SCIENTIFIC_NAME
+        });
+    }
+
+    if (req.method === 'GET' && pathname === '/api/detect-country') {
+        const info = await detectCountryDialCode(req);
+        return sendJson(res, 200, info);
+    }
+
+    if (req.method === 'GET' && pathname === '/api/prayer-times') {
+        const lat = parsedUrl.searchParams.get('lat');
+        const lon = parsedUrl.searchParams.get('lon');
+        const method = parsedUrl.searchParams.get('method') || '4';
+        const data = await fetchPrayerScheduleSmart(lat, lon, method);
+        return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'GET' && pathname === '/api/weather-marine') {
+        const lat = parsedUrl.searchParams.get('lat');
+        const lon = parsedUrl.searchParams.get('lon');
+        const data = await fetchWeatherAndMarineData(lat, lon);
+        return sendJson(res, 200, data);
+    }
+
+    if (req.method === 'POST' && pathname === '/api/codes/generate') {
         try {
             const body = await readJsonBody(req);
             const requester = normIdServer(body.requester || getClientIp(req) || 'guest');
-            const isAdmin = verifyAdminSecretPin(body.adminPin);
-            const quota = checkAndConsumeQuota(requester, isAdmin);
+            const isAdminAuth = verifyAdminSecretPin(body.adminPin || req.headers['x-sanad-admin-pin']);
+            const quota = checkAndConsumeQuota(requester, isAdminAuth);
             if (!quota.allowed) {
-                res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: quota.reason }));
-                return;
+                return sendJson(res, 429, { ok: false, message: quota.reason });
             }
-            const code = generateControlled88CodeServer(requester, isAdmin);
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, code, remaining: quota.remaining }));
+            const code = generateControlled88CodeServer(requester, isAdminAuth);
+            return sendJson(res, 200, {
+                ok: true,
+                code,
+                remaining24h: quota.remaining
+            });
         } catch (err) {
-            res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر توليد الكود حالياً' }));
+            const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+            return sendJson(res, status, { ok: false, message: 'تعذر معالجة طلب توليد الكود.' });
         }
-        return;
     }
 
-    if (pathname === '/api/codes/assign-special' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/codes/assign-special') {
         try {
             const body = await readJsonBody(req);
-            const result = assignSilentSpecialBinding({
+            const out = assignSilentSpecialBinding({
                 targetNumber: body.targetNumber,
                 specialCode: body.specialCode,
                 ownerAcct: body.ownerAcct,
                 deviceHint: body.deviceHint
             });
-            res.writeHead(result.ok ? 200 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify(result));
+            return sendJson(res, out.ok ? 200 : 400, out);
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر إتمام الربط الخاص' }));
+            return sendJson(res, 400, { ok: false, message: 'بيانات الربط غير صالحة.' });
         }
-        return;
     }
 
-    if (pathname === '/api/invites/dispatch' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/invites/dispatch') {
         try {
             const body = await readJsonBody(req);
-            const out = await dispatchAutoInviteAndCode(body || {});
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify(out));
+            const result = await dispatchAutoInviteAndCode({
+                phone: body.phone,
+                channel: body.channel,
+                inviteCode: body.inviteCode,
+                joinUrl: body.joinUrl,
+                deviceFingerprint: body.deviceFingerprint
+            });
+            return sendJson(res, 200, result);
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر تجهيز الدعوة' }));
+            return sendJson(res, 400, { ok: false, message: 'تعذر تجهيز الدعوة.' });
         }
-        return;
     }
 
-    if (pathname === '/api/auth/request-code' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/auth/request-code') {
         try {
             const body = await readJsonBody(req);
-            const phone = toWesternDigitsServer(body.phone || '').trim();
-            if (!phone || phone.replace(/\\D/g, '').length < 6) {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'رقم الجوال غير صالح' }));
-                return;
+            const phoneNorm = normIdServer(body.phone || '');
+            if (!phoneNorm || phoneNorm.replace(/\D/g, '').length < 6) {
+                return sendJson(res, 400, { ok: false, message: 'رقم الجوال غير صحيح.' });
             }
             const otpCode = String(crypto.randomInt(100000, 1000000));
-            const key = normIdServer(phone);
-            pendingVerifications.set(key, {
+            const expiresAt = Date.now() + OTP_TTL_MS;
+            pendingVerifications.set(phoneNorm, {
                 codeHash: hashOtpCode(otpCode),
-                expiresAt: Date.now() + OTP_TTL_MS,
+                expiresAt,
                 attempts: 0
             });
             const dispatchInfo = await dispatchSanadPhoneOtp({
-                phone,
+                phone: body.phone,
                 channel: body.channel,
                 code: otpCode
             });
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({
+            return sendJson(res, 200, {
                 ok: true,
                 ttlSeconds: Math.floor(OTP_TTL_MS / 1000),
-                deliveredViaGateway: dispatchInfo.deliveredViaGateway
-            }));
+                deliveredViaGateway: dispatchInfo.deliveredViaGateway,
+                demoCode: dispatchInfo.deliveredViaGateway ? undefined : otpCode
+            });
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر إرسال رمز التحقق' }));
+            return sendJson(res, 400, { ok: false, message: 'تعذر إرسال رمز التحقق.' });
         }
-        return;
     }
 
-    if (pathname === '/api/auth/verify-code' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/auth/verify-code') {
         try {
             const body = await readJsonBody(req);
-            const key = normIdServer(body.phone || '');
-            const code = toWesternDigitsServer(body.code || '').trim();
-            const rec = pendingVerifications.get(key);
+            const phoneNorm = normIdServer(body.phone || '');
+            const submittedCode = String(body.code || '').trim();
+            const rec = pendingVerifications.get(phoneNorm);
             if (!rec) {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'لم يتم طلب رمز تحقق لهذا الرقم أو انتهت صلاحيته' }));
-                return;
+                return sendJson(res, 400, { ok: false, message: 'لا يوجد طلب تحقق نشط لهذا الرقم.' });
             }
             if (Date.now() > rec.expiresAt) {
-                pendingVerifications.delete(key);
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'انتهت صلاحية رمز التحقق، اطلب رمزاً جديداً' }));
-                return;
+                pendingVerifications.delete(phoneNorm);
+                return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية رمز التحقق (مهلة دقيقة واحدة).' });
+            }
+            if (rec.attempts >= OTP_MAX_ATTEMPTS) {
+                pendingVerifications.delete(phoneNorm);
+                return sendJson(res, 429, { ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق.' });
             }
             rec.attempts += 1;
-            if (rec.attempts > OTP_MAX_ATTEMPTS) {
-                pendingVerifications.delete(key);
-                res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق' }));
-                return;
+            const valid = hashOtpCode(submittedCode) === rec.codeHash;
+            if (!valid) {
+                return sendJson(res, 400, { ok: false, message: 'رمز التحقق غير صحيح.' });
             }
-            if (hashOtpCode(code) !== rec.codeHash) {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'رمز التحقق غير صحيح' }));
-                return;
-            }
-            pendingVerifications.delete(key);
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, verified: true }));
+            pendingVerifications.delete(phoneNorm);
+            return sendJson(res, 200, { ok: true, verified: true });
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, message: 'تعذر التحقق من الرمز' }));
+            return sendJson(res, 400, { ok: false, message: 'تعذر التحقق من الرمز.' });
         }
-        return;
     }
 
-    if (pathname === '/api/ai/chat' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/blocklist') {
+        try {
+            const body = await readJsonBody(req);
+            const owners = Array.isArray(body.ownerIds) && body.ownerIds.length ? body.ownerIds : [body.from];
+            owners.forEach(oid => setUserBlockSetServer(oid, body.blockedIds));
+            return sendJson(res, 200, { ok: true });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false });
+        }
+    }
+
+    if (req.method === 'POST' && pathname === '/api/presence/heartbeat') {
+        try {
+            const body = await readJsonBody(req);
+            const ids = Array.isArray(body.ids) ? body.ids.slice() : [];
+            if (body.activeId) ids.unshift(body.activeId);
+            const cleanIds = ids.map(normIdServer).filter(Boolean);
+            touchPresenceIds(cleanIds);
+            if (Array.isArray(body.blockedIds)) {
+                cleanIds.forEach(id => setUserBlockSetServer(id, body.blockedIds));
+            }
+            return sendJson(res, 200, { ok: true, onlineIds: getOnlineIdsList() });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false });
+        }
+    }
+
+    if (req.method === 'POST' && pathname === '/api/sync/push') {
+        try {
+            const body = await readJsonBody(req);
+            processIncomingPacket(body, null);
+            return sendJson(res, 200, { ok: true, cursor: eventCursor });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false });
+        }
+    }
+
+    if (req.method === 'GET' && pathname === '/api/sync/poll') {
+        const since = Number(parsedUrl.searchParams.get('since') || 0);
+        const idsParam = String(parsedUrl.searchParams.get('ids') || '');
+        const myIdsSet = new Set(idsParam.split(',').map(normIdServer).filter(Boolean));
+        touchPresenceIds(Array.from(myIdsSet));
+
+        const matchingEvents = syncEvents.filter(ev => {
+            if (!ev || typeof ev.cursor !== 'number' || ev.cursor <= since) return false;
+            if (ev.from && myIdsSet.has(normIdServer(ev.from))) return false;
+            if (ev.from && isBlockedServer(ev.from, Array.from(myIdsSet)[0] || '')) return false;
+            if (ev.to) return myIdsSet.has(normIdServer(ev.to));
+            return Boolean(ev.broadcast);
+        });
+
+        return sendJson(res, 200, {
+            ok: true,
+            cursor: eventCursor,
+            onlineIds: getOnlineIdsList(),
+            events: matchingEvents.slice(-200)
+        });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ai/chat') {
         try {
             const body = await readJsonBody(req);
             const reply = await generateAiAssistantReply(body.prompt || '', body.mode || 'chat');
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, reply }));
+            return sendJson(res, 200, { ok: true, reply });
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, reply: 'تعذر معالجة الطلب' }));
+            return sendJson(res, 400, { ok: false, reply: 'تعذر معالجة الطلب.' });
         }
-        return;
     }
 
-    if (pathname === '/api/ai/summarize' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/ai/summarize') {
         try {
             const body = await readJsonBody(req);
             const summary = await summarizeConversationSmart(body.messages || [], body.peerLabel || '');
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, summary }));
+            return sendJson(res, 200, { ok: true, summary });
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, summary: 'تعذر التلخيص' }));
+            return sendJson(res, 400, { ok: false, summary: 'تعذر تلخيص المحادثة.' });
         }
-        return;
     }
 
-    if (pathname === '/api/ai/smart-replies' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/ai/smart-replies') {
         try {
             const body = await readJsonBody(req);
             const replies = await generateSmartRepliesSmart(body.lastMessage || '', body.context || '');
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, replies }));
+            return sendJson(res, 200, { ok: true, replies });
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, replies: [] }));
+            return sendJson(res, 200, { ok: true, replies: ['تم الاستلام.', 'حسناً، سأتابع.', 'شكراً لك.'] });
         }
-        return;
     }
 
-    if (pathname === '/api/ai/translate' && method === 'POST') {
+    if (req.method === 'POST' && pathname === '/api/ai/translate') {
         try {
             const body = await readJsonBody(req);
-            const translated = await translateTextSmart(body.text || '', body.targetLang || 'en');
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: true, translated }));
+            const translated = await translateTextSmart(body.text || '', body.targetLang || 'ar');
+            return sendJson(res, 200, { ok: true, translated });
         } catch (err) {
-            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ ok: false, translated: '' }));
+            return sendJson(res, 400, { ok: false, translated: '' });
         }
-        return;
     }
 
-    if (
-        pathname === '/icon.svg' ||
-        pathname === '/icon-192.png' ||
-        pathname === '/icon-512.png' ||
-        pathname === '/apple-touch-icon.png'
-    ) {
-        const asset = getIconAssetForRoute(pathname);
+    if (req.method === 'GET' && pathname === '/manifest.json') {
         res.writeHead(200, {
-            'Content-Type': asset.mimeType || 'image/png',
-            'Cache-Control': 'public, max-age=86400'
+            'Content-Type': 'application/manifest+json; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
         });
-        res.end(asset.buffer);
-        return;
+        return res.end(manifestPayload);
     }
 
-    if (pathname === '/manifest.json') {
-        res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
-        res.end(manifestPayload);
-        return;
-    }
-
-    if (pathname === '/sw.js') {
+    if (req.method === 'GET' && pathname === '/sw.js') {
         res.writeHead(200, {
             'Content-Type': 'application/javascript; charset=utf-8',
             'Cache-Control': 'no-cache, no-store, must-revalidate'
         });
-        res.end(swContent);
-        return;
+        return res.end(swContent);
     }
 
-    if (pathname === '/sanad-radio.m3u') {
-        res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl; charset=utf-8' });
-        res.end(buildDynamicM3uContent());
-        return;
+    if (req.method === 'GET' && pathname === '/sanad-radio.m3u') {
+        res.writeHead(200, {
+            'Content-Type': 'audio/x-mpegurl; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
+        });
+        return res.end(buildDynamicM3uContent());
     }
 
-    const mediaExt = path.extname(pathname).toLowerCase();
-    if (MEDIA_MIME_TYPES[mediaExt]) {
+    if (
+        req.method === 'GET' &&
+        (pathname === '/icon.svg' ||
+            pathname === '/icon-192.png' ||
+            pathname === '/icon-512.png' ||
+            pathname === '/apple-touch-icon.png')
+    ) {
+        const asset = getIconAssetForRoute(pathname);
+        res.writeHead(200, {
+            'Content-Type': asset.mimeType || 'image/png',
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
+        });
+        return res.end(asset.buffer);
+    }
+
+    const ext = path.extname(pathname).toLowerCase();
+    if (req.method === 'GET' && MEDIA_MIME_TYPES[ext]) {
         const safeRel = path.basename(pathname);
-        const mediaCandidates = [
-            path.join(__dirname, 'public', safeRel),
-            path.join(__dirname, 'media', safeRel),
-            path.join(__dirname, safeRel)
-        ];
-        const foundMedia = mediaCandidates.find(p => fs.existsSync(p) && fs.statSync(p).isFile());
-        if (foundMedia) {
-            const stat = fs.statSync(foundMedia);
-            const mime = MEDIA_MIME_TYPES[mediaExt];
-            const rangeHdr = req.headers.range;
-            if (rangeHdr) {
-                const match = /bytes=(\d+)-(\d*)/.exec(rangeHdr);
-                const start = match ? Number(match[1]) : 0;
-                const end = match && match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
-                if (start <= end && start < stat.size) {
-                    res.writeHead(206, {
-                        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
-                        'Accept-Ranges': 'bytes',
-                        'Content-Length': end - start + 1,
-                        'Content-Type': mime
-                    });
-                    fs.createReadStream(foundMedia, { start, end }).pipe(res);
-                    return;
-                }
-            }
-            res.writeHead(200, {
-                'Content-Length': stat.size,
-                'Accept-Ranges': 'bytes',
-                'Content-Type': mime
-            });
-            fs.createReadStream(foundMedia).pipe(res);
-            return;
+        const mediaPath = path.join(__dirname, safeRel);
+        if (mediaPath.startsWith(__dirname + path.sep)) {
+            return serveMediaFileWithRange(req, res, mediaPath, MEDIA_MIME_TYPES[ext]);
         }
-        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, message: 'Media file not found on server' }));
-        return;
     }
 
-    res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-cache, no-store, must-revalidate'
-    });
-    res.end(htmlContent);
+    if (req.method === 'GET' || req.method === 'HEAD') {
+        res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
+        });
+        return res.end(req.method === 'HEAD' ? undefined : htmlContent);
+    }
+
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Method Not Allowed');
 });
 
 const wss = new WebSocketServer({ server });
 
-wss.on('connection', wsClient => {
-    wsClient._sanadIds = new Set();
-    wsClient.send(JSON.stringify({ type: 'online_users', ids: getOnlineIdsList() }));
-
-    wsClient.on('message', rawData => {
+wss.on('connection', socket => {
+    socket._sanadIds = new Set();
+    socket.on('message', rawData => {
         try {
-            const str = typeof rawData === 'string' ? rawData : rawData.toString('utf8');
-            const parsed = JSON.parse(str);
-            processIncomingPacket(parsed, wsClient);
+            const parsed = JSON.parse(String(rawData || '{}'));
+            processIncomingPacket(parsed, socket);
         } catch (e) {}
     });
-
-    wsClient.on('close', () => {
-        if (wsClient._sanadIds) {
-            wsClient._sanadIds.forEach(id => {
-                const setVal = presenceMap.get(id);
-                if (setVal) {
-                    setVal.delete(wsClient);
-                    if (setVal.size === 0) {
-                        presenceMap.delete(id);
-                        lastSeenMap.set(id, Date.now());
-                    }
+    socket.on('close', () => {
+        if (socket._sanadIds && socket._sanadIds.size) {
+            socket._sanadIds.forEach(id => {
+                const s = presenceMap.get(id);
+                if (s) {
+                    s.delete(socket);
+                    if (s.size === 0) presenceMap.delete(id);
                 }
             });
+            broadcastOnlineUsersWs();
         }
-        broadcastOnlineUsersWs();
     });
 });
 
-server.on('error', err => {
-    console.error('Sanad server error:', err && err.message ? err.message : err);
-});
-
-server.listen(PORT, '0.0.0.0', () => {
-    console.log(`${SYSTEM_SCIENTIFIC_NAME} v${APP_VERSION} listening on port ${PORT}`);
+server.listen(PORT, () => {
+    console.log(`${SYSTEM_SCIENTIFIC_NAME} v${APP_VERSION} running on port ${PORT}`);
 });

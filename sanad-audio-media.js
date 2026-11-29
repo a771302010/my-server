@@ -8,7 +8,7 @@
     alert: './sounds/alert.mp3',
   };
 
-  let lastPlayedMap = new Map();
+  const lastPlayedMap = new Map();
   let audioCtx = null;
 
   function getAudioContext() {
@@ -96,14 +96,21 @@
     return { ok: true, durationSeconds: seconds, maxSeconds: MAX_VIDEO_SECONDS };
   }
 
+  function startCall(targetId, mode = 'audio') {
+    playNotificationSound('call');
+    return { ok: true, targetId, mode };
+  }
+
   const SanadAudioMedia = {
     MAX_VIDEO_SECONDS,
     SOUND_MAP,
     playNotificationSound,
     checkVideoDurationSeconds,
+    startCall,
   };
 
   global.SanadAudioMedia = SanadAudioMedia;
+  global.sanadAudioMedia = SanadAudioMedia;
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = SanadAudioMedia;

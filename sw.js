@@ -8,14 +8,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './sanad-radio-playlist.js',
   './sanad-sync.js',
-  './sanad-audio-media.js',
-  './state.js',
-  './navigation.js',
-  './chats.js',
-  './groups.js',
-  './contacts.js',
-  './calls.js',
-  './ai-client.js'
+  './sanad-audio-media.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -57,7 +50,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
-  if (req.headers.get('range') || url.pathname.endsWith('.mp3')) return;
+  if (
+    req.headers.get('range') ||
+    /\.(mp3|m4a|mp4|aac|ogg|wav)$/i.test(url.pathname)
+  ) {
+    return;
+  }
 
   event.respondWith(
     fetch(req)
@@ -91,6 +89,19 @@ self.addEventListener('push', (event) => {
       badge: './icons/icon-192.png',
       dir: 'rtl',
       lang: 'ar'
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
+      return null;
     })
   );
 });

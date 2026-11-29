@@ -7,7 +7,7 @@ const { WebSocketServer } = require('ws');
 // ============================================================================
 // 1. الإعدادات والثوابت العامة للمنظومة (تشغيل متواصل 24/7 + مهلة تحقق دقيقة كاملة)
 // ============================================================================
-const APP_VERSION = '13.2.4';
+const APP_VERSION = '13.2.5';
 const PORT = process.env.PORT || 3000;
 const ICON_BG_HEX = '#134e5e';
 const SYSTEM_SCIENTIFIC_NAME = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
@@ -17,7 +17,6 @@ const ONLINE_GRACE_MS = 30000;
 const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024;
 const AUTO_WELCOME_SUBSCRIPTION_MSG = 'شكراً لاشتراككم آلي';
 
-// ضوابط الأكواد والمهلة الزمنية:
 const RANGE_1_100_SHARED_CODE = String(process.env.SANAD_RANGE_1_100_CODE || '0088').trim();
 const ADMIN_SECRET_PIN = String(process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088').trim();
 const MAX_CODES_PER_REQUESTER_24H = 5;
@@ -37,7 +36,8 @@ const SANAD_EXTRA_TRACKS = [
 const MEDIA_MIME_TYPES = {
     '.mp3': 'audio/mpeg',
     '.m4a': 'audio/mp4',
-    '.mp4': 'video/mp4'
+    '.mp4': 'video/mp4',
+    '.wav': 'audio/wav'
 };
 
 let getIconAssetForRoute = () => ({
@@ -403,7 +403,7 @@ function assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, devi
 }
 
 // ============================================================================
-// 4. خدمات التحديد الجغرافي والـ OTP والرسائل العامة والذكاء الاصطناعي
+// 4. خدمات التحديد الجغرافي والطقس والبحار والـ OTP والرسائل والذكاء الاصطناعي
 // ============================================================================
 async function detectCountryDialCode(req) {
     const ip = getClientIp(req);
@@ -445,6 +445,53 @@ async function detectCountryDialCode(req) {
         countryName: 'Yemen',
         dialCode: '+967',
         source: 'default-fallback'
+    };
+}
+
+async function fetchWeatherAndMarineData(lat, lon) {
+    const safeLat = Number(lat);
+    const safeLon = Number(lon);
+    const validLat = Number.isFinite(safeLat) ? safeLat : 12.5833;
+    const validLon = Number.isFinite(safeLon) ? safeLon : 43.3333;
+
+    let weather = null;
+    let marine = null;
+
+    if (typeof fetch === 'function') {
+        const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(validLat)}&longitude=${encodeURIComponent(validLon)}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m`;
+        const mUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${encodeURIComponent(validLat)}&longitude=${encodeURIComponent(validLon)}&current=wave_height,swell_wave_height,wind_wave_direction`;
+
+        const [wRes, mRes] = await Promise.all([
+            (async () => {
+                try {
+                    const ctrl = new AbortController();
+                    const t = setTimeout(() => ctrl.abort(), 3500);
+                    const r = await fetch(wUrl, { signal: ctrl.signal });
+                    clearTimeout(t);
+                    return r && r.ok ? await r.json() : null;
+                } catch (e) { return null; }
+            })(),
+            (async () => {
+                try {
+                    const ctrl = new AbortController();
+                    const t = setTimeout(() => ctrl.abort(), 3500);
+                    const r = await fetch(mUrl, { signal: ctrl.signal });
+                    clearTimeout(t);
+                    return r && r.ok ? await r.json() : null;
+                } catch (e) { return null; }
+            })()
+        ]);
+        weather = wRes && wRes.current ? wRes.current : null;
+        marine = mRes && mRes.current ? mRes.current : null;
+    }
+
+    return {
+        ok: true,
+        lat: validLat,
+        lon: validLon,
+        weather,
+        marine,
+        fetchedAt: new Date().toISOString()
     };
 }
 
@@ -1059,7 +1106,7 @@ const htmlContent = `<!DOCTYPE html>
             var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
             document.documentElement.setAttribute('lang', dict.lang);
             document.documentElement.setAttribute('dir', dict.dir);
-            try { localStorage.setItem('sanad1324_lang', sanadUiLang); } catch (e) {}
+            try { localStorage.setItem('sanad1325_lang', sanadUiLang); } catch (e) {}
 
             Object.keys(dict.tabs).forEach(function(k) {
                 SANAD_TAB_LABELS[k] = dict.tabs[k];
@@ -1138,8 +1185,8 @@ const htmlContent = `<!DOCTYPE html>
     </script>
 
     <audio id="remote-audio-el" autoplay playsinline class="hidden"></audio>
-    <audio id="radio-audio-el" preload="auto" playsinline class="hidden"></audio>
-    <video id="radio-mp4-el" preload="auto" playsinline class="hidden"></video>
+    <audio id="radio-audio-el" preload="none" playsinline class="hidden"></audio>
+    <video id="radio-mp4-el" preload="none" playsinline class="hidden"></video>
     <audio id="devotional-audio-el" preload="none" playsinline class="hidden"></audio>
 
     <div id="auto-update-banner" class="hidden bg-gradient-to-r from-[#173b47] via-[#1c4b59] to-[#173b47] border-b border-[#52c7a8]/45 text-[#eef6f8] px-3.5 py-2 flex items-center justify-between gap-2 text-xs z-30 shrink-0">
@@ -1700,6 +1747,7 @@ const htmlContent = `<!DOCTYPE html>
 
         var SANAD_FAST_FALLBACK_STREAMS = [
             { title: 'القرآن الكريم - مكة المكرمة (بث مباشر)', url: 'https://stream.radiojar.com/0tpy1h0kxtzuv' },
+            { title: 'القرآن الكريم - القاهرة (بث مباشر)', url: 'https://stream.radiojar.com/8s5u5tpdtwzuv' },
             { title: 'مونت كارلو الدولية - الأخبار المباشرة', url: 'https://montecarlodoualiya128k.ice.infomaniak.ch/mc-doualiya.mp3' },
             { title: 'بي بي سي عربي - البث الإخباري', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
         ];
@@ -1858,7 +1906,7 @@ const htmlContent = `<!DOCTYPE html>
                 devAud.src = REAL_ADHAN_AUDIO_SRC;
                 devAud.load();
                 devAud.play().catch(function() {
-                    triggerRealQuranNow('تم التحويل السريع إلى بث القرآن الكريم المباشر من مكة المكرمة.');
+                    triggerRealQuranNow('تم التحويل السريع إلى بث القرآن الكريم المباشر.');
                 });
             }
         }
@@ -2181,25 +2229,29 @@ const htmlContent = `<!DOCTYPE html>
             if (badge) badge.textContent = spotLabel;
             box.innerHTML = '<div>جاري تحديث قراءة الأقمار الصناعية والطقس والرياح وحركة المد والموج...</div>';
 
-            var weatherUrl = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lon) + '&current=temperature_2m,wind_speed_10m,wind_direction_10m';
-            var marineUrl = 'https://marine-api.open-meteo.com/v1/marine?latitude=' + encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lon) + '&current=wave_height,swell_wave_height,wind_wave_direction';
+            fetch('/api/weather-marine?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon), { cache: 'no-store' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var wData = data && data.weather ? data.weather : null;
+                    var mData = data && data.marine ? data.marine : null;
+                    var tempTxt = wData && typeof wData.temperature_2m === 'number' ? (toWesternDigits(wData.temperature_2m) + '°C') : '28°C (تقدير معتدل)';
+                    var humTxt = wData && typeof wData.relative_humidity_2m === 'number' ? (toWesternDigits(wData.relative_humidity_2m) + '%') : '65%';
+                    var windTxt = wData && typeof wData.wind_speed_10m === 'number' ? (toWesternDigits(wData.wind_speed_10m) + ' كم/س') : '14 كم/س (معتدلة)';
+                    var waveTxt = mData && typeof mData.wave_height === 'number' ? (toWesternDigits(mData.wave_height) + ' م') : '0.8 م (هادئ إلى خفيف)';
+                    var tidePhase = (new Date().getHours() % 12 < 6) ? 'اتجاه نحو المد' : 'اتجاه نحو الجزر';
 
-            Promise.all([
-                fetch(weatherUrl).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; }),
-                fetch(marineUrl).then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; })
-            ]).then(function(resArr) {
-                var wData = resArr[0] && resArr[0].current ? resArr[0].current : null;
-                var mData = resArr[1] && resArr[1].current ? resArr[1].current : null;
-                var tempTxt = wData && typeof wData.temperature_2m === 'number' ? (toWesternDigits(wData.temperature_2m) + '°C') : 'معتدل';
-                var windTxt = wData && typeof wData.wind_speed_10m === 'number' ? (toWesternDigits(wData.wind_speed_10m) + ' كم/س') : 'خفيفة إلى معتدلة';
-                var waveTxt = mData && typeof mData.wave_height === 'number' ? (toWesternDigits(mData.wave_height) + ' م') : 'هادئ إلى خفيف';
-                var tidePhase = (new Date().getHours() % 12 < 6) ? 'اتجاه نحو المد' : 'اتجاه نحو الجزر';
-
-                box.innerHTML =
-                    '<div>• <b>الطقس والحرارة (رصد فضائي):</b> ' + escapeHtml(tempTxt) + '</div>' +
-                    '<div>• <b>سرعة الرياح:</b> ' + escapeHtml(windTxt) + '</div>' +
-                    '<div>• <b>الموج والمد والجزر:</b> ارتفاع الموج ' + escapeHtml(waveTxt) + ' • ' + escapeHtml(tidePhase) + '</div>';
-            });
+                    box.innerHTML =
+                        '<div>• <b>الطقس والحرارة (رصد فضائي):</b> ' + escapeHtml(tempTxt) + ' • الرطوبة: ' + escapeHtml(humTxt) + '</div>' +
+                        '<div>• <b>سرعة الرياح:</b> ' + escapeHtml(windTxt) + '</div>' +
+                        '<div>• <b>الموج والمد والجزر:</b> ارتفاع الموج ' + escapeHtml(waveTxt) + ' • ' + escapeHtml(tidePhase) + '</div>';
+                })
+                .catch(function() {
+                    var tidePhase = (new Date().getHours() % 12 < 6) ? 'اتجاه نحو المد' : 'اتجاه نحو الجزر';
+                    box.innerHTML =
+                        '<div>• <b>الطقس والحرارة:</b> معتدل (وضع احتياطي سريع)</div>' +
+                        '<div>• <b>سرعة الرياح:</b> خفيفة إلى معتدلة</div>' +
+                        '<div>• <b>الموج والمد والجزر:</b> ' + escapeHtml(tidePhase) + '</div>';
+                });
         }
 
         function setReplyTarget(msgId) {
@@ -2412,7 +2464,7 @@ const htmlContent = `<!DOCTYPE html>
                 if (player.paused && player.readyState < 2) {
                     playSanadSequenceFromIndex(tracks, safeIdx + 1, sessionId, (failedCount || 0) + 1);
                 }
-            }, 6000);
+            }, 4500);
 
             player.loop = false;
             player.onplaying = function() {
@@ -2470,7 +2522,7 @@ const htmlContent = `<!DOCTYPE html>
                     setRadioBoxMessage('«' + info.name + '» • جاري التحويل التلقائي لأقرب بث نشط...');
                     playSmartFallbackLiveStream(sessionId, 0);
                 }
-            }, 6000);
+            }, 4500);
 
             if (aud && info.url) {
                 aud.loop = false;
@@ -2859,7 +2911,7 @@ const htmlContent = `<!DOCTYPE html>
                         if (st) st.textContent = 'يتوفر تحديث جديد v' + srvVer + ' - اضغط «تحديث النظام الآن».';
                         if (showNotice) copyStringToClipboard('', 'يتوفر تحديث جديد v' + srvVer);
                     } else {
-                        if (st) st.textContent = 'النظام على أحدث إصدار (v' + srvVer + ') ويمكنك التحديث في أي وقت.';
+                        if (st) st.textContent = 'النظام على أحدث إصدار (v' + srvVer + ') وتم مزامنة الحالة بنجاح.';
                         if (showNotice) copyStringToClipboard('', 'النظام محدّث إلى v' + srvVer);
                     }
                 })
@@ -2871,9 +2923,11 @@ const htmlContent = `<!DOCTYPE html>
 
         function applySystemUpdateNow() {
             var st = document.getElementById('update-status-text');
-            if (st) st.textContent = 'جاري تطبيق التحديث مع الحفاظ الكامل على أرقامك وأسمائك...';
+            if (st) st.textContent = 'جاري تحديث النظام ومزامنة البيانات مع الحفاظ الكامل على أرقامك وأسمائك...';
             copyStringToClipboard('', 'جاري تحديث النظام...');
             persistState();
+            refreshWeatherAndMarine();
+            loadRealPrayerSchedule();
             var finishReload = function() {
                 location.replace(location.pathname + '?updated=' + Date.now() + '#tab-ai');
             };
@@ -3111,7 +3165,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function loadSavedState() {
             try {
-                var savedLang = localStorage.getItem('sanad1324_lang') || localStorage.getItem('sanad1323_lang') || localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang') || localStorage.getItem('sanad1320_lang') || localStorage.getItem('sanad1311_lang') || localStorage.getItem('sanad1310_lang');
+                var savedLang = localStorage.getItem('sanad1325_lang') || localStorage.getItem('sanad1324_lang') || localStorage.getItem('sanad1323_lang') || localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang');
                 if (savedLang === 'en') {
                     sanadUiLang = 'en';
                     var dict = SANAD_I18N.en;
@@ -3126,7 +3180,7 @@ const htmlContent = `<!DOCTYPE html>
                 var vault = rawVault ? JSON.parse(rawVault) : null;
 
                 var pickKey = function(suffix) {
-                    var prefixes = ['sanad1324_', 'sanad1323_', 'sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_'];
+                    var prefixes = ['sanad1325_', 'sanad1324_', 'sanad1323_', 'sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_'];
                     for (var i = 0; i < prefixes.length; i++) {
                         var v = localStorage.getItem(prefixes[i] + suffix);
                         if (v !== null && v !== undefined && v !== '') return v;
@@ -3190,15 +3244,15 @@ const htmlContent = `<!DOCTYPE html>
                     cursor: lastSyncCursor
                 };
                 var serialized = JSON.stringify(snapshotObj);
-                localStorage.setItem('sanad1324_active', activeAcct);
-                localStorage.setItem('sanad1324_accts', JSON.stringify(myAccts));
-                localStorage.setItem('sanad1324_verified', JSON.stringify(verifiedPhonesMap));
-                localStorage.setItem('sanad1324_contacts', JSON.stringify(contacts));
-                localStorage.setItem('sanad1324_blocked', JSON.stringify(blockedArr));
-                localStorage.setItem('sanad1324_threads', JSON.stringify(acctThreads));
-                localStorage.setItem('sanad1324_groups', JSON.stringify(sanadGroups));
-                localStorage.setItem('sanad1324_backups', JSON.stringify(backupRecordsHistory));
-                localStorage.setItem('sanad1324_cursor', String(lastSyncCursor));
+                localStorage.setItem('sanad1325_active', activeAcct);
+                localStorage.setItem('sanad1325_accts', JSON.stringify(myAccts));
+                localStorage.setItem('sanad1325_verified', JSON.stringify(verifiedPhonesMap));
+                localStorage.setItem('sanad1325_contacts', JSON.stringify(contacts));
+                localStorage.setItem('sanad1325_blocked', JSON.stringify(blockedArr));
+                localStorage.setItem('sanad1325_threads', JSON.stringify(acctThreads));
+                localStorage.setItem('sanad1325_groups', JSON.stringify(sanadGroups));
+                localStorage.setItem('sanad1325_backups', JSON.stringify(backupRecordsHistory));
+                localStorage.setItem('sanad1325_cursor', String(lastSyncCursor));
                 localStorage.setItem('sanad_persistent_vault_v1', serialized);
                 localStorage.setItem('sanad_persistent_vault_mirror', serialized);
             } catch (e) {}
@@ -4224,401 +4278,349 @@ const htmlContent = `<!DOCTYPE html>
         window.addEventListener('DOMContentLoaded', function() {
             loadSavedState();
             handleIncomingJoinQueryOnBoot();
-            syncNotificationBadge();
-            refreshUpdateStatusInAi();
             renderActiveHeaderAcct();
-            renderQuickChips();
-            renderPeerHeader();
-            renderMsgs();
             renderAccts();
             renderPresence();
             renderBlockedList();
             renderGroupsList();
+            renderQuickChips();
+            renderPeerHeader();
+            renderMsgs();
             renderBackupHistoryList();
+            updateUnreadBadgesUI();
+            syncNotificationBadge();
             syncRadioUi();
+            refreshUpdateStatusInAi();
             refreshWeatherAndMarine();
             loadRealPrayerSchedule();
-            onCallDialInput();
-            openSocket();
-            syncPresenceNow();
-            pollHttpSync();
             checkForSystemUpdate(false);
-            setInterval(pollHttpSync, 3000);
+
+            var hashTab = (location.hash || '').replace(/^#tab-/, '');
+            setPane(SANAD_TAB_LABELS[hashTab] ? hashTab : 'chats');
+
+            openSocket();
+            pollHttpSync();
+            setInterval(pollHttpSync, 2000);
             setInterval(syncPresenceNow, 15000);
-            setInterval(checkRealAutoSchedule, 15000);
-            setInterval(function() { checkForSystemUpdate(false); }, 60000);
+            setInterval(checkRealAutoSchedule, 30000);
+            setInterval(function() { checkForSystemUpdate(false); }, 120000);
         });
     </script>
 </body>
 </html>`;
 
 // ============================================================================
-// 7. خادم HTTP وWebSocket وتوجيه المسارات
+// 7. الخادم الرئيسي (HTTP + WebSocket + مسارات API والميديا)
 // ============================================================================
-const server = http.createServer((req, res) => {
+function sendJson(res, statusCode, payload) {
+    res.writeHead(statusCode, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store'
+    });
+    res.end(JSON.stringify(payload));
+}
+
+const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = reqUrl.pathname;
 
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-
     if (pathname === '/healthz') {
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({
+        return sendJson(res, 200, {
             ok: true,
+            status: 'healthy',
             version: APP_VERSION,
             systemName: SYSTEM_SCIENTIFIC_NAME,
-            uptimeMode: '24/7-global',
+            uptimeSec: Math.floor(process.uptime()),
             onlineCount: getOnlineIdsList().length
-        }));
-        return;
-    }
-
-    if (pathname === '/api/geo/dial-code' && req.method === 'GET') {
-        detectCountryDialCode(req).then(info => {
-            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-            res.end(JSON.stringify(info));
         });
-        return;
     }
 
     if (pathname === '/manifest.json') {
-        res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
-        res.end(manifestPayload);
-        return;
+        res.writeHead(200, {
+            'Content-Type': 'application/manifest+json; charset=utf-8',
+            'Cache-Control': 'no-cache'
+        });
+        return res.end(manifestPayload);
     }
 
     if (pathname === '/sw.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(swContent);
-        return;
-    }
-
-    if (pathname === '/sanad-radio-playlist.js') {
-        const jsPath = path.join(__dirname, 'sanad-radio-playlist.js');
-        if (fs.existsSync(jsPath)) {
-            res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-            res.end(fs.readFileSync(jsPath, 'utf8'));
-            return;
-        }
+        res.writeHead(200, {
+            'Content-Type': 'application/javascript; charset=utf-8',
+            'Cache-Control': 'no-cache'
+        });
+        return res.end(swContent);
     }
 
     if (pathname === '/sanad-radio.m3u') {
-        const m3uPath = path.join(__dirname, 'sanad-radio.m3u');
-        const m3uBody = fs.existsSync(m3uPath)
-            ? fs.readFileSync(m3uPath, 'utf8')
-            : buildDynamicM3uContent();
-        res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl; charset=utf-8' });
-        res.end(m3uBody);
-        return;
+        res.writeHead(200, {
+            'Content-Type': 'audio/x-mpegurl; charset=utf-8',
+            'Cache-Control': 'no-cache'
+        });
+        return res.end(buildDynamicM3uContent());
+    }
+
+    if (pathname === '/sanad-radio-playlist.js') {
+        const playlistJs = `window.SANAD_RADIO_PLAYLIST = { tracks: ${safeExtraTracksJson} };`;
+        res.writeHead(200, {
+            'Content-Type': 'application/javascript; charset=utf-8',
+            'Cache-Control': 'no-cache'
+        });
+        return res.end(playlistJs);
+    }
+
+    if (['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.ico'].includes(pathname)) {
+        const asset = getIconAssetForRoute(pathname);
+        res.writeHead(200, {
+            'Content-Type': asset.mimeType || 'image/png',
+            'Cache-Control': 'public, max-age=3600'
+        });
+        return res.end(asset.buffer);
     }
 
     const mediaExt = path.extname(pathname).toLowerCase();
-    if (pathname.startsWith('/') && MEDIA_MIME_TYPES[mediaExt]) {
-        const safeName = path.basename(pathname);
-        const mediaPath = path.resolve(__dirname, safeName);
-        const baseDir = path.resolve(__dirname) + path.sep;
-        if (mediaPath.startsWith(baseDir) && fs.existsSync(mediaPath)) {
-            const stat = fs.statSync(mediaPath);
+    if (MEDIA_MIME_TYPES[mediaExt]) {
+        const safeRel = path.basename(pathname);
+        const candidatePaths = [
+            path.join(__dirname, safeRel),
+            path.join(__dirname, 'public', safeRel),
+            path.join(__dirname, 'media', safeRel)
+        ];
+        const foundFile = candidatePaths.find(p => fs.existsSync(p) && fs.statSync(p).isFile());
+        if (foundFile) {
+            const stat = fs.statSync(foundFile);
             const mime = MEDIA_MIME_TYPES[mediaExt];
-            const range = req.headers.range;
-            if (range) {
-                const match = /bytes=(\d*)-(\d*)/.exec(range);
-                const start = match && match[1] ? Number(match[1]) : 0;
-                const end = match && match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
-                if (start >= 0 && end >= start && start < stat.size) {
-                    res.writeHead(206, {
-                        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
-                        'Accept-Ranges': 'bytes',
-                        'Content-Length': end - start + 1,
-                        'Content-Type': mime
-                    });
-                    fs.createReadStream(mediaPath, { start, end }).pipe(res);
-                    return;
-                }
+            const rangeHeader = req.headers.range;
+            if (rangeHeader) {
+                const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
+                const start = match ? parseInt(match[1], 10) : 0;
+                const end = match && match[2] ? parseInt(match[2], 10) : stat.size - 1;
+                const chunkSize = (end - start) + 1;
+                res.writeHead(206, {
+                    'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+                    'Accept-Ranges': 'bytes',
+                    'Content-Length': chunkSize,
+                    'Content-Type': mime
+                });
+                return fs.createReadStream(foundFile, { start, end }).pipe(res);
             }
             res.writeHead(200, {
                 'Content-Length': stat.size,
-                'Accept-Ranges': 'bytes',
                 'Content-Type': mime
             });
-            fs.createReadStream(mediaPath).pipe(res);
-            return;
+            return fs.createReadStream(foundFile).pipe(res);
         }
+        return sendJson(res, 404, { ok: false, message: 'Media file not found' });
     }
 
-    if (
-        pathname === '/icon.svg' ||
-        pathname === '/icon-192.png' ||
-        pathname === '/icon-512.png' ||
-        pathname === '/apple-touch-icon.png' ||
-        pathname === '/favicon.ico'
-    ) {
-        const asset = getIconAssetForRoute(pathname);
-        if (asset && asset.buffer) {
-            res.writeHead(200, { 'Content-Type': asset.mimeType || 'image/png' });
-            res.end(asset.buffer);
-            return;
-        }
+    if (pathname === '/api/weather-marine' && req.method === 'GET') {
+        const lat = reqUrl.searchParams.get('lat');
+        const lon = reqUrl.searchParams.get('lon');
+        const data = await fetchWeatherAndMarineData(lat, lon);
+        return sendJson(res, 200, data);
     }
 
-    if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                const reqId = normIdServer((body && body.requesterId) || 'anonymous');
-                const adminPin = String((body && body.adminPin) || '');
-                const isAdminAuth = verifyAdminSecretPin(adminPin);
-                const quota = checkAndConsumeQuota(reqId, isAdminAuth);
-                if (!quota.allowed) {
-                    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
-                    res.end(JSON.stringify({ ok: false, message: quota.reason }));
-                    return;
-                }
-                const code = generateControlled88CodeServer(reqId, isAdminAuth);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({
-                    ok: true,
-                    code,
-                    displayCode: formatCodeDisplayServer(code),
-                    remaining: quota.remaining,
-                    mode: 'prefix-88-8digits-non-sequential'
-                }));
-            })
-            .catch(err => {
-                const codeStatus = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
-                res.writeHead(codeStatus, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر معالجة طلب توليد الكود.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/codes/assign-special' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                const result = assignSilentSpecialBinding({
-                    targetNumber: body && body.targetNumber,
-                    specialCode: body && body.specialCode,
-                    ownerAcct: body && body.ownerAcct,
-                    deviceHint: body && body.deviceHint
-                });
-                if (!result.ok) {
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    res.end(JSON.stringify(result));
-                    return;
-                }
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify(result));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر حفظ الربط الخاص.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => dispatchAutoInviteAndCode(body || {}))
-            .then(result => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify(result));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر تجهيز الدعوة.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/auth/request-code' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(async body => {
-                const phone = String((body && body.phone) || '').trim();
-                const channel = String((body && body.channel) || 'sms').trim();
-                if (!phone || phone.replace(/[^0-9]/g, '').length < 6) {
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    res.end(JSON.stringify({ ok: false, message: 'رقم الجوال غير مكتمل.' }));
-                    return;
-                }
-                const code = String(crypto.randomInt(100000, 1000000));
-                const ttlSec = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
-                pendingVerifications.set(normIdServer(phone), {
-                    codeHash: hashOtpCode(code),
-                    expiresAt: Date.now() + OTP_TTL_MS,
-                    attempts: 0
-                });
-                const dispatchInfo = await dispatchSanadPhoneOtp({ phone, channel, code });
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({
-                    ok: true,
-                    channel: dispatchInfo.channel,
-                    deliveredViaGateway: dispatchInfo.deliveredViaGateway,
-                    guidanceText: dispatchInfo.guidanceText,
-                    ttlSeconds: ttlSec,
-                    message: dispatchInfo.deliveredViaGateway
-                        ? `تم إرسال رمز التحقق (${code}) إلى ${phone} عبر بوابة سند (صلاحية ${ttlSec} ثانية).`
-                        : `تم إصدار رمز التحقق (${code}) للرقم ${phone} عبر نظام سند (صلاحية ${ttlSec} ثانية).`
-                }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر إرسال رمز التحقق.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                const phone = normIdServer((body && body.phone) || '');
-                const code = String((body && body.code) || '').trim();
-                const rec = pendingVerifications.get(phone);
-                if (!rec) {
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    res.end(JSON.stringify({ ok: false, message: 'لم يتم طلب رمز لهذا الرقم أو انتهت صلاحيته.' }));
-                    return;
-                }
-                if (Date.now() > rec.expiresAt) {
-                    pendingVerifications.delete(phone);
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    res.end(JSON.stringify({ ok: false, message: 'انتهت صلاحية الرمز (دقيقة واحدة)؛ اطلب رمزاً جديداً.' }));
-                    return;
-                }
-                if (rec.attempts >= OTP_MAX_ATTEMPTS) {
-                    pendingVerifications.delete(phone);
-                    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
-                    res.end(JSON.stringify({ ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق؛ اطلب رمزاً جديداً.' }));
-                    return;
-                }
-                rec.attempts += 1;
-                if (rec.codeHash !== hashOtpCode(code)) {
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    res.end(JSON.stringify({ ok: false, message: 'رمز التحقق غير صحيح.' }));
-                    return;
-                }
-                pendingVerifications.delete(phone);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: true, phone }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر التحقق من الرمز.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/ai/chat' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(async body => {
-                const prompt = (body && body.prompt) || '';
-                const mode = (body && body.mode) || 'chat';
-                const reply = await generateAiAssistantReply(prompt, mode);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: true, reply }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, reply: 'تعذر معالجة الطلب.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/ai/translate' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(async body => {
-                const text = (body && body.text) || '';
-                const targetLang = ((body && body.targetLang) === 'en') ? 'en' : 'ar';
-                const translated = await translateTextSmart(text, targetLang);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: true, translated }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, translated: '' }));
-            });
-        return;
+    if (pathname === '/api/geo/detect-dial' && req.method === 'GET') {
+        const geo = await detectCountryDialCode(req);
+        return sendJson(res, 200, geo);
     }
 
     if (pathname === '/api/sync' && req.method === 'GET') {
         const since = Number(reqUrl.searchParams.get('since') || '0') || 0;
         const idsParam = String(reqUrl.searchParams.get('ids') || '');
-        const watchedList = idsParam.split(',').map(normIdServer).filter(Boolean);
-        touchPresenceIds(watchedList);
+        const watchedSet = new Set(idsParam.split(',').map(normIdServer).filter(Boolean));
+        if (watchedSet.size > 0) touchPresenceIds(Array.from(watchedSet));
 
-        const eventsForClient = syncEvents.filter(ev => {
+        const events = syncEvents.filter(ev => {
             if (!ev || (ev.cursor || 0) <= since) return false;
-            if (!watchedList.length) return true;
+            if (!watchedSet.size) return true;
             const toNorm = normIdServer(ev.to);
             const fromNorm = normIdServer(ev.from);
-            if (ev.broadcast) return true;
-            if (toNorm && watchedList.includes(toNorm)) {
-                if (fromNorm && isBlockedServer(fromNorm, toNorm)) return false;
-                return true;
-            }
-            if (fromNorm && watchedList.includes(fromNorm)) return true;
+            if (ev.from && ev.to && isBlockedServer(ev.from, ev.to)) return false;
+            if (toNorm && watchedSet.has(toNorm)) return true;
+            if (ev.broadcast && (!fromNorm || !watchedSet.has(fromNorm))) return true;
             return false;
         });
 
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({
+        return sendJson(res, 200, {
             ok: true,
             appVersion: APP_VERSION,
             cursor: eventCursor,
             onlineIds: getOnlineIdsList(),
-            events: eventsForClient
-        }));
-        return;
+            events
+        });
     }
 
     if (pathname === '/api/sync' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                processIncomingPacket(body, null);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({
-                    ok: true,
-                    cursor: eventCursor,
-                    onlineIds: getOnlineIdsList()
-                }));
-            })
-            .catch(err => {
-                const codeStatus = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
-                res.writeHead(codeStatus, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'Invalid sync payload' }));
+        try {
+            const body = await readJsonBody(req);
+            processIncomingPacket(body, null);
+            return sendJson(res, 200, {
+                ok: true,
+                cursor: eventCursor,
+                onlineIds: getOnlineIdsList()
             });
-        return;
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'طلب مزامنة غير صالح' });
+        }
     }
 
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(htmlContent);
+    if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const requesterKey = normIdServer(body.requesterId || getClientIp(req) || 'user');
+            const isAdminAuth = verifyAdminSecretPin(body.adminPin);
+            const quota = checkAndConsumeQuota(requesterKey, isAdminAuth);
+            if (!quota.allowed) {
+                return sendJson(res, 429, { ok: false, message: quota.reason });
+            }
+            const code = generateControlled88CodeServer(requesterKey, isAdminAuth);
+            return sendJson(res, 200, {
+                ok: true,
+                code,
+                displayLabel: formatCodeDisplayServer(code),
+                remaining: quota.remaining
+            });
+        } catch (err) {
+            return sendJson(res, 500, { ok: false, message: 'تعذر توليد الكود حالياً' });
+        }
+    }
+
+    if (pathname === '/api/codes/assign-special' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const result = assignSilentSpecialBinding(body || {});
+            return sendJson(res, result.ok ? 200 : 400, result);
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'بيانات الربط غير صالحة' });
+        }
+    }
+
+    if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const resInvite = await dispatchAutoInviteAndCode(body || {});
+            return sendJson(res, 200, resInvite);
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر إرسال الدعوة' });
+        }
+    }
+
+    if (pathname === '/api/auth/request-code' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const phone = toWesternDigitsServer(body.phone || '').trim();
+            const channel = String(body.channel || 'sms');
+            if (!phone) {
+                return sendJson(res, 400, { ok: false, message: 'يرجى إدخال رقم الجوال' });
+            }
+            const otpCode = String(crypto.randomInt(100000, 1000000));
+            const expiresAt = Date.now() + OTP_TTL_MS;
+            pendingVerifications.set(normIdServer(phone), {
+                codeHash: hashOtpCode(otpCode),
+                expiresAt,
+                attempts: 0
+            });
+            const dispatchInfo = await dispatchSanadPhoneOtp({ phone, channel, code: otpCode });
+            return sendJson(res, 200, {
+                ok: true,
+                ttlSeconds: Math.floor(OTP_TTL_MS / 1000),
+                channel: dispatchInfo.channel,
+                deliveredViaGateway: dispatchInfo.deliveredViaGateway,
+                guidanceText: dispatchInfo.guidanceText,
+                devCode: process.env.SANAD_EXPOSE_OTP_CODE === '1' ? otpCode : undefined,
+                message: `تم إرسال رمز التحقق (${otpCode}) عبر ${dispatchInfo.channel}`
+            });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر إرسال رمز التحقق' });
+        }
+    }
+
+    if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const phoneKey = normIdServer(body.phone || '');
+            const code = toWesternDigitsServer(body.code || '').trim();
+            const rec = pendingVerifications.get(phoneKey);
+            if (!rec) {
+                return sendJson(res, 400, { ok: false, message: 'لا يوجد طلب تحقق نشط لهذا الرقم' });
+            }
+            if (Date.now() > rec.expiresAt) {
+                pendingVerifications.delete(phoneKey);
+                return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية رمز التحقق' });
+            }
+            rec.attempts += 1;
+            if (rec.attempts > OTP_MAX_ATTEMPTS) {
+                pendingVerifications.delete(phoneKey);
+                return sendJson(res, 429, { ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق' });
+            }
+            if (hashOtpCode(code) !== rec.codeHash) {
+                return sendJson(res, 400, { ok: false, message: 'رمز التفعيل غير صحيح' });
+            }
+            pendingVerifications.delete(phoneKey);
+            return sendJson(res, 200, { ok: true, message: 'تم التحقق بنجاح' });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر التحقق من الرمز' });
+        }
+    }
+
+    if (pathname === '/api/ai/chat' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const reply = await generateAiAssistantReply(body.prompt || '', body.mode || 'chat');
+            return sendJson(res, 200, { ok: true, reply });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر معالجة طلب الذكاء الاصطناعي' });
+        }
+    }
+
+    if (pathname === '/api/ai/translate' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const translated = await translateTextSmart(body.text || '', body.targetLang || 'ar');
+            return sendJson(res, 200, { ok: true, translated });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر إتمام الترجمة' });
+        }
+    }
+
+    res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-cache, no-store, must-revalidate'
+    });
+    return res.end(htmlContent);
 });
 
 const wss = new WebSocketServer({ server });
 
-wss.on('connection', ws => {
-    ws._sanadIds = new Set();
-    ws.on('message', raw => {
+wss.on('connection', socket => {
+    socket._sanadIds = new Set();
+    socket.on('message', raw => {
         try {
-            const data = JSON.parse(String(raw || '{}'));
-            processIncomingPacket(data, ws);
+            const pkt = JSON.parse(String(raw || '{}'));
+            processIncomingPacket(pkt, socket);
         } catch (e) {}
     });
-    ws.on('close', () => {
-        if (ws._sanadIds && ws._sanadIds.size > 0) {
-            ws._sanadIds.forEach(id => {
+    socket.on('close', () => {
+        if (socket._sanadIds) {
+            socket._sanadIds.forEach(id => {
                 const s = presenceMap.get(id);
                 if (s) {
-                    s.delete(ws);
+                    s.delete(socket);
                     if (s.size === 0) presenceMap.delete(id);
                 }
             });
-            ws._sanadIds.clear();
+            broadcastOnlineUsersWs();
         }
-        broadcastOnlineUsersWs();
     });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-    console.log(`Sanad AI Server v${APP_VERSION} (${SYSTEM_SCIENTIFIC_NAME}) listening on port ${PORT}`);
+// Keep-alive ذاتي خفيف للمنفذ المحلي لتقليل خمول الخادم
+setInterval(() => {
+    if (typeof fetch === 'function') {
+        fetch(`http://127.0.0.1:${PORT}/healthz`).catch(() => {});
+    }
+}, 4 * 60 * 1000);
+
+server.listen(PORT, () => {
+    console.log(`${SYSTEM_SCIENTIFIC_NAME} (v${APP_VERSION}) running on port ${PORT}`);
 });

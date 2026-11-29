@@ -1,25 +1,91 @@
 (() => {
+  function escapeHtml(str = '') {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeAttr(str = '') {
+    return escapeHtml(str);
+  }
+
+  function cleanPeerId(val) {
+    if (window.SanadState && typeof window.SanadState.cleanId === 'function') {
+      return window.SanadState.cleanId(val || '');
+    }
+    return String(val || '').trim().toLowerCase();
+  }
+
+  function getStateSafe() {
+    if (!window.SanadState || typeof window.SanadState.getState !== 'function') {
+      return { activeAccountId: '', selectedGroupId: '', groups: [], messages: [] };
+    }
+    return window.SanadState.getState() || { activeAccountId: '', selectedGroupId: '', groups: [], messages: [] };
+  }
+
+  function formatTime(ts) {
+    if (!ts) return '';
+    const n = Number(ts);
+    if (!Number.isFinite(n)) return '';
+    return new Date(n).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function statusMark(status) {
+    if (status === 'pending') return '🕒';
+    if (status === 'sent') return '✓';
+    if (status === 'delivered' || status === 'read') return '✓✓';
+    return '✓';
+  }
+
+  function notifyGroupMessage(msg, focusEl) {
+    const infoEl = document.getElementById('group-members-info');
+    if (infoEl) {
+      infoEl.textContent = msg;
+    } else {
+      alert(msg);
+    }
+    if (focusEl && typeof focusEl.focus === 'function') {
+      focusEl.focus();
+    }
+  }
+
   function getActiveGroup() {
-    const st = window.SanadState.getState();
-    return st.groups.find((g) => g.id === st.selectedGroupId) || st.groups[0] || null;
+    const st = getStateSafe();
+    const groups = Array.isArray(st.groups) ? st.groups : [];
+    if (!groups.length) return null;
+    return groups.find((g) => g && g.id === st.selectedGroupId) || groups[0] || null;
   }
 
   function renderGroups() {
     const select = document.getElementById('group-select');
     const membersEl = document.getElementById('group-members-info');
     const msgsEl = document.getElementById('group-messages-list');
-    const st = window.SanadState.getState();
-    const myId = window.SanadState.cleanId(st.activeAccountId);
+    const st = getStateSafe();
+    const myId = cleanPeerId(st.activeAccountId);
+    const groups = Array.isArray(st.groups) ? st.groups : [];
+    const messages = Array.isArray(st.messages) ? st.messages : [];
     const activeGrp = getActiveGroup();
 
     if (select) {
-      select.innerHTML = st.groups
-        .map((g) => `<option value="${g.id}" ${activeGrp && g.id === activeGrp.id ? 'selected' : ''}>${g.name} (${(g.members || []).length} أعضاء)</option>`)
+      select.innerHTML = groups
+        .filter(Boolean)
+        .map((g) => {
+          const membersCount = Array.isArray(g.members) ? g.members.length : 0;
+          const selected = activeGrp && g.id === activeGrp.id ? 'selected' : '';
+          return `<option value="${escapeAttr(g.id)}" ${selected}>${escapeHtml(g.name || g.id)} (${membersCount} أعضاء)</option>`;
+        })
         .join('');
     }
 
     if (membersEl && activeGrp) {
-      membersEl.textContent = `الأعضاء: ${(activeGrp.members || []).join(' ، ') || 'لا يوجد'} — ${activeGrp.description || ''}`;
+      const membersList = Array.isArray(activeGrp.members) && activeGrp.members.length
+        ? activeGrp.members.map((m) => escapeHtml(m)).join(' ، ')
+        : 'لا يوجد';
+      const descText = activeGrp.description ? ` -- ${escapeHtml(activeGrp.description)}` : '';
+      membersEl.innerHTML = `الأعضاء: ${membersList}${descText}`;
     }
 
     if (!msgsEl) return;
@@ -28,21 +94,27 @@
       return;
     }
 
-    const gMsgs = st.messages.filter((m) => m.groupId === activeGrp.id);
+    const gMsgs = messages.filter((m) => m && m.groupId === activeGrp.id);
     if (!gMsgs.length) {
       msgsEl.innerHTML = '<div class="empty-hint">لا توجد رسائل في هذه المجموعة بعد.</div>';
       return;
     }
 
     msgsEl.innerHTML = gMsgs.map((m) => {
-      const mine = window.SanadState.cleanId(m.from) === myId;
-      const timeStr = new Date(Number(m.timestamp || Date.now())).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      const mine = Boolean(myId && cleanPeerId(m.from) === myId);
+      const timeStr = formatTime(m.timestamp || Date.now());
+      const bodyText = m.deletedForAll
+        ? '<span class="msg-deleted">تم حذف هذه الرسالة</span>'
+        : escapeHtml(m.text || '');
       return `
         <div class="msg-row ${mine ? 'msg-mine' : 'msg-theirs'}">
           <div class="msg-bubble">
-            <div class="msg-sender">${m.fromName || m.from}</div>
-            <div class="msg-text">${m.deletedForAll ? 'تم حذف هذه الرسالة' : (m.text || '')}</div>
-            <div class="msg-footer"><span>${timeStr}</span></div>
+            <div class="msg-sender">${escapeHtml(m.fromName || m.from || '')}</div>
+            <div class="msg-text">${bodyText}</div>
+            <div class="msg-footer">
+              <span>${timeStr}</span>
+              ${mine && !m.deletedForAll ? `<span class="msg-status">${statusMark(m.status)}</span>` : ''}
+            </div>
           </div>
         </div>`;
     }).join('');
@@ -53,32 +125,36 @@
     const nameInput = document.getElementById('new-group-name');
     const membersInput = document.getElementById('new-group-members');
     const descInput = document.getElementById('new-group-desc');
-    const name = nameInput?.value.trim();
+    const name = (nameInput?.value || '').trim();
     if (!name) {
-      alert('يرجى إدخال اسم المجموعة.');
+      notifyGroupMessage('يرجى إدخال اسم المجموعة.', nameInput);
       return;
     }
 
-    const st = window.SanadState.getState();
-    const myId = window.SanadState.cleanId(st.activeAccountId);
+    const st = getStateSafe();
+    const myId = cleanPeerId(st.activeAccountId);
     const extraMembers = (membersInput?.value || '')
       .split(/[,،\s]+/)
-      .map((x) => window.SanadState.cleanId(x))
+      .map((x) => cleanPeerId(x))
       .filter(Boolean);
 
     const groupObj = {
       id: `grp-${Date.now()}`,
       name,
-      description: descInput?.value.trim() || 'مجموعة عمل وتواصل في سند AI',
+      description: (descInput?.value || '').trim() || 'مجموعة عمل وتواصل في سند AI',
       members: Array.from(new Set([myId, ...extraMembers].filter(Boolean))),
-      admins: [myId]
+      admins: myId ? [myId] : []
     };
 
-    window.SanadState.setState((prev) => ({
-      ...prev,
-      groups: [...prev.groups, groupObj],
-      selectedGroupId: groupObj.id
-    }), 'create-group');
+    window.SanadState?.setState?.((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? prev : {};
+      const prevGroups = Array.isArray(safePrev.groups) ? safePrev.groups : [];
+      return {
+        ...safePrev,
+        groups: [...prevGroups, groupObj],
+        selectedGroupId: groupObj.id
+      };
+    }, 'create-group');
 
     window.SanadRealtime?.sendGroupSync?.(groupObj);
     if (nameInput) nameInput.value = '';
@@ -89,19 +165,23 @@
 
   function addMemberToCurrentGroup() {
     const input = document.getElementById('group-add-member-input');
-    const memberId = window.SanadState.cleanId(input?.value || '');
+    const memberId = cleanPeerId(input?.value || '');
     const grp = getActiveGroup();
     if (!memberId || !grp) return;
 
     const updated = {
       ...grp,
-      members: Array.from(new Set([...(grp.members || []), memberId]))
+      members: Array.from(new Set([...(Array.isArray(grp.members) ? grp.members : []), memberId]))
     };
 
-    window.SanadState.setState((prev) => ({
-      ...prev,
-      groups: prev.groups.map((g) => (g.id === updated.id ? updated : g))
-    }), 'group-member-add');
+    window.SanadState?.setState?.((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? prev : {};
+      const prevGroups = Array.isArray(safePrev.groups) ? safePrev.groups : [];
+      return {
+        ...safePrev,
+        groups: prevGroups.map((g) => (g && g.id === updated.id ? updated : g))
+      };
+    }, 'group-member-add');
 
     window.SanadRealtime?.sendGroupSync?.(updated);
     if (input) input.value = '';
@@ -111,16 +191,21 @@
   function sendGroupMessage() {
     const input = document.getElementById('group-message-input');
     const grp = getActiveGroup();
-    const text = input?.value.trim();
+    const text = (input?.value || '').trim();
     if (!grp || !text) return;
 
-    const acc = window.SanadState.getActiveAccount();
+    const st = getStateSafe();
+    const acc = (window.SanadState && typeof window.SanadState.getActiveAccount === 'function')
+      ? window.SanadState.getActiveAccount()
+      : { id: st.activeAccountId, name: st.activeAccountId };
+    const from = cleanPeerId(acc?.id);
     const msgId = `gmsg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
     window.SanadRealtime?.enqueueAndSendMessage?.({
       id: msgId,
       clientMsgId: msgId,
-      from: window.SanadState.cleanId(acc.id),
-      fromName: acc.name || acc.id,
+      from,
+      fromName: acc?.name || from,
       to: '',
       groupId: grp.id,
       channel: 'group',
@@ -135,7 +220,7 @@
 
   function bindGroups() {
     document.getElementById('group-select')?.addEventListener('change', (e) => {
-      window.SanadState.setState({ selectedGroupId: e.target.value }, 'group-select');
+      window.SanadState?.setState?.({ selectedGroupId: e.target.value }, 'group-select');
       renderGroups();
     });
     document.getElementById('create-group-btn')?.addEventListener('click', createGroup);
@@ -149,7 +234,9 @@
     });
 
     renderGroups();
-    window.SanadState.subscribe(() => renderGroups());
+    if (window.SanadState && typeof window.SanadState.subscribe === 'function') {
+      window.SanadState.subscribe(() => renderGroups());
+    }
   }
 
   window.SanadGroups = { bindGroups, renderGroups };

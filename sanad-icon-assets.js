@@ -5,8 +5,17 @@ const zlib = require('zlib');
 const ICON_BG_HEX = '#164e63';
 const ICON_ACCENT_HEX = '#f0fdfa';
 const ICON_SUB_HEX = '#0f3646';
+const CACHE_TTL_MS = 10 * 1000;
+
+let cachedOfficialIcon = null;
+let cachedOfficialExpiresAt = 0;
 
 function resolveOfficialIconSource() {
+    const now = Date.now();
+    if (cachedOfficialIcon && now < cachedOfficialExpiresAt) {
+        return cachedOfficialIcon;
+    }
+
     const candidates = [
         process.env.SANAD_ICON_FILE,
         path.join(__dirname, 'sanad-icon.png'),
@@ -26,10 +35,15 @@ function resolveOfficialIconSource() {
                     (ext === '.jpg' || ext === '.jpeg') ? 'image/jpeg' :
                     ext === '.webp' ? 'image/webp' :
                     'image/png';
-                return { buffer: buf, mimeType, filePath };
+                cachedOfficialIcon = { buffer: buf, mimeType, filePath };
+                cachedOfficialExpiresAt = now + CACHE_TTL_MS;
+                return cachedOfficialIcon;
             }
         } catch (e) {}
     }
+
+    cachedOfficialIcon = null;
+    cachedOfficialExpiresAt = now + CACHE_TTL_MS;
     return null;
 }
 
@@ -128,7 +142,7 @@ function buildFallbackShieldPng(size) {
     ihdr.writeUInt32BE(h, 4);
     ihdr[8] = 8;
     ihdr[9] = 6;
-    const idat = zlib.deflateSync(raw, { level: 6 });
+    const idat = zlib.deflateSync(raw, { level: 3 });
     return Buffer.concat([
         Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
         pngChunk('IHDR', ihdr),

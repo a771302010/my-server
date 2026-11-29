@@ -11,25 +11,77 @@
   let remotePeerId = '';
   let callMode = 'audio'; // audio | video
   let pendingOffer = null;
+  let pendingIceCandidates = [];
+  let isIncomingRinging = false;
 
   function setCallStatus(txt) {
     const el = document.getElementById('call-status-text');
     if (el) el.textContent = txt;
   }
 
+  function cleanPeerId(val) {
+    if (window.SanadState && typeof window.SanadState.cleanId === 'function') {
+      return window.SanadState.cleanId(val || '');
+    }
+    return String(val || '').trim().toLowerCase();
+  }
+
+  function getSelectedPeerId() {
+    const input = document.getElementById('call-target-input');
+    const st = (window.SanadState && typeof window.SanadState.getState === 'function')
+      ? (window.SanadState.getState() || {})
+      : {};
+    return cleanPeerId(input?.value || st.selectedPeerId || '');
+  }
+
   async function ensureLocalMedia(mode = 'audio') {
-    if (localStream) return localStream;
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function'
+    ) {
+      throw new Error('المتصفح لا يدعم الوصول للكاميرا أو الميكروفون في هذا السياق.');
+    }
+
+    const wantVideo = mode === 'video';
+    if (localStream) {
+      const hasVideo = localStream.getVideoTracks().length > 0;
+      if (!wantVideo || hasVideo) {
+        const localVideo = document.getElementById('call-local-video');
+        if (localVideo && wantVideo) {
+          localVideo.srcObject = localStream;
+          localVideo.style.display = 'block';
+        }
+        return localStream;
+      }
+      localStream.getTracks().forEach((t) => {
+        try { t.stop(); } catch (_) {}
+      });
+      localStream = null;
+    }
+
     const constraints = {
       audio: true,
-      video: mode === 'video' ? { facingMode: 'user' } : false
+      video: wantVideo ? { facingMode: 'user' } : false
     };
     localStream = await navigator.mediaDevices.getUserMedia(constraints);
     const localVideo = document.getElementById('call-local-video');
-    if (localVideo && mode === 'video') {
+    if (localVideo && wantVideo) {
       localVideo.srcObject = localStream;
       localVideo.style.display = 'block';
     }
     return localStream;
+  }
+
+  async function flushPendingIce(conn) {
+    if (!conn || !conn.remoteDescription || !pendingIceCandidates.length) return;
+    const queue = pendingIceCandidates.slice();
+    pendingIceCandidates = [];
+    for (const cand of queue) {
+      try {
+        await conn.addIceCandidate(new RTCIceCandidate(cand));
+      } catch (_) {}
+    }
   }
 
   function createPeerConnection(targetId) {
@@ -67,8 +119,12 @@
       }
     };
     conn.onconnectionstatechange = () => {
-      if (conn.connectionState === 'disconnected' || conn.connectionState === 'failed' || conn.connectionState === 'closed') {
-        endCall(false);
+      if (
+        conn.connectionState === 'disconnected' ||
+        conn.connectionState === 'failed' ||
+        conn.connectionState === 'closed'
+      ) {
+        endCall(false, 'call_end');
       }
     };
     pc = conn;
@@ -76,39 +132,44 @@
   }
 
   async function startCall(mode = 'audio') {
-    const input = document.getElementById('call-target-input');
-    const targetId = window.SanadState.cleanId(input?.value || window.SanadState.getState().selectedPeerId || '');
+    const targetId = getSelectedPeerId();
     if (!targetId) {
-      alert('يرجى إدخال رقم أو معرّف الطرف المطلوب للاتصال.');
+      setCallStatus('يرجى إدخال رقم أو معرّف الطرف المطلوب للاتصال.');
+      document.getElementById('call-target-input')?.focus();
       return;
     }
-    callMode = mode;
+    callMode = mode === 'video' ? 'video' : 'audio';
     remotePeerId = targetId;
+    pendingIceCandidates = [];
+    isIncomingRinging = false;
+
     try {
-      setCallStatus(`جاري تجهيز ${mode === 'video' ? 'مكالمة مرئية' : 'مكالمة صوتية'} مع ${targetId}...`);
-      await ensureLocalMedia(mode);
+      setCallStatus(`جاري تجهيز ${callMode === 'video' ? 'مكالمة مرئية' : 'مكالمة صوتية'} مع ${targetId}...`);
+      await ensureLocalMedia(callMode);
       const conn = createPeerConnection(targetId);
       const offer = await conn.createOffer();
       await conn.setLocalDescription(offer);
       window.SanadRealtime?.sendSignal?.({
         type: 'call_invite',
         to: targetId,
-        mode,
+        mode: callMode,
         sdp: offer
       });
       setCallStatus(`جاري الاتصال بـ ${targetId}...`);
     } catch (err) {
-      setCallStatus('تعذر بدء المكالمة');
-      alert(`خطأ في تشغيل الكاميرا أو الميكروفون: ${err.message}`);
+      setCallStatus(`تعذر بدء المكالمة: ${err?.message || 'خطأ في الوسائط'}`);
+      cleanupResourcesOnly();
     }
   }
 
   async function acceptIncomingCall() {
     if (!pendingOffer || !remotePeerId) return;
+    isIncomingRinging = false;
     try {
       await ensureLocalMedia(callMode);
       const conn = createPeerConnection(remotePeerId);
       await conn.setRemoteDescription(new RTCSessionDescription(pendingOffer));
+      await flushPendingIce(conn);
       const answer = await conn.createAnswer();
       await conn.setLocalDescription(answer);
       window.SanadRealtime?.sendSignal?.({
@@ -117,46 +178,61 @@
         sdp: answer
       });
       pendingOffer = null;
-      document.getElementById('incoming-call-box').style.display = 'none';
+      const box = document.getElementById('incoming-call-box');
+      if (box) box.style.display = 'none';
       setCallStatus(`جاري الاتصال مع ${remotePeerId}...`);
     } catch (err) {
-      alert(`تعذر الرد على المكالمة: ${err.message}`);
+      setCallStatus(`تعذر الرد على المكالمة: ${err?.message || 'خطأ غير معروف'}`);
+      endCall(true, 'call_reject');
     }
   }
 
-  function endCall(notifyPeer = true) {
-    if (notifyPeer && remotePeerId) {
-      window.SanadRealtime?.sendSignal?.({
-        type: 'call_end',
-        to: remotePeerId
-      });
-    }
+  function cleanupResourcesOnly() {
     if (pc) {
       try { pc.close(); } catch (_) {}
       pc = null;
     }
     if (localStream) {
-      localStream.getTracks().forEach((t) => t.stop());
+      localStream.getTracks().forEach((t) => {
+        try { t.stop(); } catch (_) {}
+      });
       localStream = null;
     }
     const lv = document.getElementById('call-local-video');
     const rv = document.getElementById('call-remote-video');
+    const ra = document.getElementById('call-remote-audio');
     if (lv) { lv.srcObject = null; lv.style.display = 'none'; }
     if (rv) { rv.srcObject = null; rv.style.display = 'none'; }
-    document.getElementById('incoming-call-box').style.display = 'none';
+    if (ra) { ra.srcObject = null; }
+    const box = document.getElementById('incoming-call-box');
+    if (box) box.style.display = 'none';
     remotePeerId = '';
     pendingOffer = null;
+    pendingIceCandidates = [];
+    isIncomingRinging = false;
+  }
+
+  function endCall(notifyPeer = true, signalType = 'call_end') {
+    if (notifyPeer && remotePeerId) {
+      window.SanadRealtime?.sendSignal?.({
+        type: signalType,
+        to: remotePeerId
+      });
+    }
+    cleanupResourcesOnly();
     setCallStatus('جاهز لإجراء مكالمة صوتية أو مرئية');
   }
 
   async function handleSignalMessage(msg) {
     if (!msg || !msg.type) return;
-    const fromId = window.SanadState.cleanId(msg.from);
+    const fromId = cleanPeerId(msg.from);
 
     if (msg.type === 'call_invite') {
       remotePeerId = fromId;
       callMode = msg.mode === 'video' ? 'video' : 'audio';
       pendingOffer = msg.sdp;
+      pendingIceCandidates = [];
+      isIncomingRinging = true;
       const box = document.getElementById('incoming-call-box');
       const label = document.getElementById('incoming-call-label');
       if (box && label) {
@@ -169,17 +245,22 @@
 
     if (msg.type === 'call_answer' && pc && msg.sdp) {
       await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp)).catch(() => {});
-      setCallStatus(`متصل مع ${fromId}`);
+      await flushPendingIce(pc);
+      setCallStatus(`متصل مع ${fromId || remotePeerId}`);
       return;
     }
 
-    if (msg.type === 'call_ice' && pc && msg.candidate) {
-      await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(() => {});
+    if (msg.type === 'call_ice' && msg.candidate) {
+      if (pc && pc.remoteDescription) {
+        await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(() => {});
+      } else {
+        pendingIceCandidates.push(msg.candidate);
+      }
       return;
     }
 
     if (msg.type === 'call_end' || msg.type === 'call_reject') {
-      endCall(false);
+      endCall(false, msg.type);
     }
   }
 
@@ -187,9 +268,11 @@
     document.getElementById('start-audio-call-btn')?.addEventListener('click', () => startCall('audio'));
     document.getElementById('start-video-call-btn')?.addEventListener('click', () => startCall('video'));
     document.getElementById('accept-call-btn')?.addEventListener('click', acceptIncomingCall);
-    document.getElementById('reject-call-btn')?.addEventListener('click', () => endCall(true));
-    document.getElementById('hangup-call-btn')?.addEventListener('click', () => endCall(true));
+    document.getElementById('reject-call-btn')?.addEventListener('click', () => {
+      endCall(true, isIncomingRinging ? 'call_reject' : 'call_end');
+    });
+    document.getElementById('hangup-call-btn')?.addEventListener('click', () => endCall(true, 'call_end'));
   }
 
-  window.SanadCalls = { bindCalls, handleSignalMessage };
+  window.SanadCalls = { bindCalls, handleSignalMessage, startCall, endCall };
 })();

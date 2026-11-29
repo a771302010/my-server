@@ -1,21 +1,67 @@
 (() => {
+  function escapeHtml(str = '') {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeAttr(str = '') {
+    return escapeHtml(str);
+  }
+
+  function cleanPeerId(val) {
+    if (window.SanadState && typeof window.SanadState.cleanId === 'function') {
+      return window.SanadState.cleanId(val || '');
+    }
+    return String(val || '').trim().toLowerCase();
+  }
+
+  function getStateSafe() {
+    if (!window.SanadState || typeof window.SanadState.getState !== 'function') {
+      return { activeAccountId: '', selectedPeerId: '', accounts: [], contacts: [] };
+    }
+    return window.SanadState.getState() || { activeAccountId: '', selectedPeerId: '', accounts: [], contacts: [] };
+  }
+
+  function notifyValidation(msg, focusEl) {
+    const statusEl = document.getElementById('contacts-status-msg');
+    if (statusEl) {
+      statusEl.textContent = msg;
+      statusEl.style.display = 'block';
+    } else {
+      alert(msg);
+    }
+    if (focusEl && typeof focusEl.focus === 'function') {
+      focusEl.focus();
+    }
+  }
+
   function renderAccountsAndContacts() {
-    const st = window.SanadState.getState();
-    const activeId = window.SanadState.cleanId(st.activeAccountId);
+    const st = getStateSafe();
+    const activeId = cleanPeerId(st.activeAccountId);
+    const accounts = Array.isArray(st.accounts) ? st.accounts : [];
+    const contacts = Array.isArray(st.contacts) ? st.contacts : [];
 
     const accListEl = document.getElementById('accounts-list');
     if (accListEl) {
-      accListEl.innerHTML = st.accounts.map((acc) => {
-        const aid = window.SanadState.cleanId(acc.id);
+      accListEl.innerHTML = accounts.map((acc) => {
+        if (!acc) return '';
+        const aid = cleanPeerId(acc.id);
         const isCurrent = aid === activeId;
+        const displayName = escapeHtml(acc.name || aid);
+        const displayRole = escapeHtml(acc.role || 'مستخدم');
+        const verifiedBadge = acc.verified ? ' • مفعّل ✓' : '';
         return `
           <div class="list-card ${isCurrent ? 'card-active' : ''}">
             <div>
-              <strong>${acc.name || aid}</strong>
-              <div class="muted">${aid} • ${acc.role || 'مستخدم'} ${acc.verified ? '• مفعّل ✓' : ''}</div>
+              <strong>${displayName}</strong>
+              <div class="muted">${escapeHtml(aid)} • ${displayRole}${verifiedBadge}</div>
             </div>
             <div class="card-actions">
-              <button type="button" class="btn-secondary" data-switch-account="${aid}">${isCurrent ? 'الحساب النشط' : 'تفعيل الحساب'}</button>
+              <button type="button" class="btn-secondary" data-switch-account="${escapeAttr(aid)}">${isCurrent ? 'الحساب النشط' : 'تفعيل الحساب'}</button>
             </div>
           </div>`;
       }).join('');
@@ -23,18 +69,22 @@
 
     const contactsEl = document.getElementById('contacts-list');
     if (contactsEl) {
-      contactsEl.innerHTML = st.contacts.map((c) => {
-        const cid = window.SanadState.cleanId(c.id);
-        const pres = window.SanadState.getPresenceStatus(cid);
+      contactsEl.innerHTML = contacts.map((c) => {
+        if (!c) return '';
+        const cid = cleanPeerId(c.id);
+        const pres = (window.SanadState && typeof window.SanadState.getPresenceStatus === 'function')
+          ? window.SanadState.getPresenceStatus(cid)
+          : { online: false, label: 'غير متصل' };
+        const dotClass = pres?.online ? 'online-dot' : 'offline-dot';
         return `
           <div class="list-card">
             <div>
-              <strong>${c.name || cid}</strong>
-              <div class="muted">${cid} • ${c.role || 'جهة اتصال'} • <span class="${pres.online ? 'online-dot' : 'offline-dot'}">${pres.label}</span></div>
+              <strong>${escapeHtml(c.name || cid)}</strong>
+              <div class="muted">${escapeHtml(cid)} • ${escapeHtml(c.role || 'جهة اتصال')} • <span class="${dotClass}">${escapeHtml(pres?.label || '')}</span></div>
             </div>
             <div class="card-actions">
-              <button type="button" class="btn-primary btn-sm" data-chat-contact="${cid}">مراسلة</button>
-              <button type="button" class="btn-secondary btn-sm" data-call-contact="${cid}">اتصال</button>
+              <button type="button" class="btn-primary btn-sm" data-chat-contact="${escapeAttr(cid)}">مراسلة</button>
+              <button type="button" class="btn-secondary btn-sm" data-call-contact="${escapeAttr(cid)}">اتصال</button>
             </div>
           </div>`;
       }).join('');
@@ -46,25 +96,30 @@
     const nameInput = document.getElementById('new-account-name');
     const roleInput = document.getElementById('new-account-role');
 
-    const cleanId = window.SanadState.cleanId(idInput?.value || '');
-    if (!cleanId) {
-      alert('يرجى إدخال رقم هاتف أو معرّف صحيح للحساب.');
+    const parsedId = cleanPeerId(idInput?.value || '');
+    if (!parsedId) {
+      notifyValidation('يرجى إدخال رقم هاتف أو معرّف صحيح للحساب.', idInput);
       return;
     }
 
-    const name = nameInput?.value.trim() || `حساب ${cleanId}`;
-    const role = roleInput?.value.trim() || 'مستخدم سند';
+    const name = (nameInput?.value || '').trim() || `حساب ${parsedId}`;
+    const role = (roleInput?.value || '').trim() || 'مستخدم سند';
 
-    window.SanadState.setState((prev) => {
-      const exists = prev.accounts.some((a) => window.SanadState.cleanId(a.id) === cleanId);
+    window.SanadState?.setState?.((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? prev : {};
+      const prevAccounts = Array.isArray(safePrev.accounts) ? safePrev.accounts : [];
+      const exists = prevAccounts.some((a) => a && cleanPeerId(a.id) === parsedId);
       const nextAccounts = exists
-        ? prev.accounts.map((a) => (window.SanadState.cleanId(a.id) === cleanId ? { ...a, name, role, verified: true } : a))
-        : [...prev.accounts, { id: cleanId, name, role, verified: true }];
+        ? prevAccounts.map((a) => (a && cleanPeerId(a.id) === parsedId ? { ...a, name, role, verified: true } : a))
+        : [...prevAccounts, { id: parsedId, name, role, verified: true }];
+
+      const nextSelected = cleanPeerId(safePrev.selectedPeerId) === parsedId ? '' : safePrev.selectedPeerId;
 
       return {
-        ...prev,
+        ...safePrev,
         accounts: nextAccounts,
-        activeAccountId: cleanId
+        activeAccountId: parsedId,
+        selectedPeerId: nextSelected
       };
     }, 'add-account');
 
@@ -79,21 +134,23 @@
     const nameInput = document.getElementById('new-contact-name');
     const roleInput = document.getElementById('new-contact-role');
 
-    const cleanId = window.SanadState.cleanId(idInput?.value || '');
-    if (!cleanId) {
-      alert('يرجى إدخال رقم أو معرّف صحيح لجهة الاتصال.');
+    const parsedId = cleanPeerId(idInput?.value || '');
+    if (!parsedId) {
+      notifyValidation('يرجى إدخال رقم أو معرّف صحيح لجهة الاتصال.', idInput);
       return;
     }
 
-    const name = nameInput?.value.trim() || cleanId;
-    const role = roleInput?.value.trim() || 'عميل / زميل';
+    const name = (nameInput?.value || '').trim() || parsedId;
+    const role = (roleInput?.value || '').trim() || 'عميل / زميل';
 
-    window.SanadState.setState((prev) => {
-      const filtered = prev.contacts.filter((c) => window.SanadState.cleanId(c.id) !== cleanId);
+    window.SanadState?.setState?.((prev) => {
+      const safePrev = prev && typeof prev === 'object' ? prev : {};
+      const prevContacts = Array.isArray(safePrev.contacts) ? safePrev.contacts : [];
+      const filtered = prevContacts.filter((c) => c && cleanPeerId(c.id) !== parsedId);
       return {
-        ...prev,
-        contacts: [{ id: cleanId, name, role, blocked: false, favorite: false }, ...filtered],
-        selectedPeerId: cleanId
+        ...safePrev,
+        contacts: [{ id: parsedId, name, role, blocked: false, favorite: false }, ...filtered],
+        selectedPeerId: parsedId
       };
     }, 'add-contact');
 
@@ -109,9 +166,13 @@
     document.getElementById('accounts-list')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-switch-account]');
       if (!btn) return;
-      const aid = window.SanadState.cleanId(btn.getAttribute('data-switch-account'));
+      const aid = cleanPeerId(btn.getAttribute('data-switch-account'));
       if (!aid) return;
-      window.SanadState.setState({ activeAccountId: aid }, 'switch-account');
+      window.SanadState?.setState?.((prev) => {
+        const safePrev = prev && typeof prev === 'object' ? prev : {};
+        const nextSelected = cleanPeerId(safePrev.selectedPeerId) === aid ? '' : safePrev.selectedPeerId;
+        return { ...safePrev, activeAccountId: aid, selectedPeerId: nextSelected };
+      }, 'switch-account');
       window.SanadRealtime?.registerCurrentPeer?.();
       renderAccountsAndContacts();
     });
@@ -119,22 +180,27 @@
     document.getElementById('contacts-list')?.addEventListener('click', (e) => {
       const chatBtn = e.target.closest('[data-chat-contact]');
       if (chatBtn) {
-        const cid = window.SanadState.cleanId(chatBtn.getAttribute('data-chat-contact'));
-        window.SanadState.setState({ selectedPeerId: cid }, 'chat-contact');
+        const cid = cleanPeerId(chatBtn.getAttribute('data-chat-contact'));
+        if (!cid) return;
+        window.SanadState?.setState?.({ selectedPeerId: cid }, 'chat-contact');
         window.SanadNav?.setPane?.('chats');
         return;
       }
       const callBtn = e.target.closest('[data-call-contact]');
       if (callBtn) {
-        const cid = window.SanadState.cleanId(callBtn.getAttribute('data-call-contact'));
+        const cid = cleanPeerId(callBtn.getAttribute('data-call-contact'));
+        if (!cid) return;
         const targetInput = document.getElementById('call-target-input');
         if (targetInput) targetInput.value = cid;
+        window.SanadState?.setState?.({ selectedPeerId: cid }, 'call-contact');
         window.SanadNav?.setPane?.('calls');
       }
     });
 
     renderAccountsAndContacts();
-    window.SanadState.subscribe(() => renderAccountsAndContacts());
+    if (window.SanadState && typeof window.SanadState.subscribe === 'function') {
+      window.SanadState.subscribe(() => renderAccountsAndContacts());
+    }
   }
 
   window.SanadContacts = { bindContacts, renderAccountsAndContacts };

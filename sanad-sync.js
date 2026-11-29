@@ -6,21 +6,41 @@
   let currentId = null;
   let currentName = null;
   let reconnectTimer = null;
+  let manualClose = false;
+  const pendingQueue = [];
 
   function normalizeId(raw) {
     return String(raw || '').replace(/[^\d+]/g, '').trim();
   }
 
-  function sendRaw(payload) {
+  function flushQueue() {
+    while (socket && socket.readyState === WebSocket.OPEN && pendingQueue.length > 0) {
+      const item = pendingQueue.shift();
+      try {
+        socket.send(JSON.stringify(item));
+      } catch {
+        pendingQueue.unshift(item);
+        break;
+      }
+    }
+  }
+
+  function sendRaw(payload, queueIfOffline = false) {
     if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(payload));
-      return true;
+      try {
+        socket.send(JSON.stringify(payload));
+        return true;
+      } catch {}
+    }
+    if (queueIfOffline) {
+      pendingQueue.push(payload);
     }
     return false;
   }
 
   function connect() {
     if (!currentId) return;
+    clearTimeout(reconnectTimer);
     try {
       socket = new WebSocket(WS_URL);
     } catch {
@@ -30,7 +50,8 @@
 
     socket.addEventListener('open', () => {
       sendRaw({ type: 'auth', userId: currentId, name: currentName || currentId });
-      sendRaw({ type: 'presence', fromId: currentId, online: true });
+      sendRaw({ type: 'presence', fromId: currentId, userId: currentId, online: true });
+      flushQueue();
     });
 
     socket.addEventListener('message', (event) => {
@@ -43,8 +64,10 @@
       if (!data || !data.type) return;
 
       if (data.type === 'presence') {
+        const peerId = normalizeId(data.userId || data.fromId);
+        if (!peerId) return;
         window.dispatchEvent(new CustomEvent('sanad:presence', {
-          detail: { peerId: normalizeId(data.userId), online: Boolean(data.online) }
+          detail: { peerId, online: Boolean(data.online) }
         }));
       } else if (data.type === 'message') {
         const senderId = normalizeId(data.fromId || data.threadId);
@@ -58,7 +81,7 @@
             toId: senderId,
             messageId: data.message.id,
             status: 'delivered'
-          });
+          }, true);
         }
       } else if (data.type === 'receipt') {
         window.dispatchEvent(new CustomEvent('sanad:receipt', {
@@ -75,20 +98,29 @@
       }
     });
 
-    socket.addEventListener('close', () => scheduleReconnect());
+    socket.addEventListener('close', () => {
+      socket = null;
+      if (manualClose) {
+        manualClose = false;
+        return;
+      }
+      scheduleReconnect();
+    });
+
     socket.addEventListener('error', () => {
       try { socket.close(); } catch {}
     });
   }
 
   function scheduleReconnect() {
+    if (!currentId) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connect, 2500);
   }
 
   setInterval(() => {
     if (currentId && document.visibilityState === 'visible') {
-      sendRaw({ type: 'presence', fromId: currentId, online: true });
+      sendRaw({ type: 'presence', fromId: currentId, userId: currentId, online: true });
     }
   }, 12000);
 
@@ -98,9 +130,13 @@
       if (!clean) return;
       currentId = clean;
       currentName = String(name || clean).trim();
+      clearTimeout(reconnectTimer);
       if (socket) {
+        manualClose = true;
         try { socket.close(); } catch {}
+        socket = null;
       }
+      manualClose = false;
       connect();
     },
     sendMessage(toId, message) {
@@ -111,7 +147,7 @@
         fromId: currentId,
         toId: target,
         message
-      });
+      }, true);
     },
     markRead(peerId) {
       const target = normalizeId(peerId);
@@ -120,7 +156,17 @@
         type: 'read-thread',
         fromId: currentId,
         toId: target
-      });
+      }, true);
+    },
+    deleteMessageForBoth(toId, messageId) {
+      const target = normalizeId(toId);
+      if (!currentId || !target || !messageId) return false;
+      return sendRaw({
+        type: 'delete-message',
+        fromId: currentId,
+        toId: target,
+        messageId
+      }, true);
     },
     sendCallSignal(toId, signalData) {
       const target = normalizeId(toId);
@@ -130,7 +176,7 @@
         fromId: currentId,
         toId: target,
         signal: signalData
-      });
+      }, true);
     }
   };
 })();

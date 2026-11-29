@@ -7,14 +7,16 @@ const { WebSocketServer } = require('ws');
 // ============================================================================
 // 1. الإعدادات والثوابت العامة للمنظومة (تشغيل متواصل 24/7 + مهلة تحقق دقيقة كاملة)
 // ============================================================================
-const APP_VERSION = '13.2.5';
+const APP_VERSION = '13.2.6';
 const PORT = Number(process.env.PORT) || 3000;
 const ICON_BG_HEX = '#134e5e';
 const SYSTEM_SCIENTIFIC_NAME = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
 const STATE_FILE_PATH = process.env.SANAD_STATE_FILE || path.join(__dirname, 'sanad-state.json');
+const UPLOADS_DIR = process.env.SANAD_UPLOADS_DIR || path.join(__dirname, 'sanad-uploads');
 const LOCAL_RADIO_URL = process.env.SANAD_LOCAL_RADIO_URL || '/sanad-radio-promo.mp3';
 const ONLINE_GRACE_MS = 30000;
-const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024;
+const MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024;
 const AUTO_WELCOME_SUBSCRIPTION_MSG = 'شكراً لاشتراككم آلي';
 
 // ضوابط الأكواد والمهلة الزمنية:
@@ -39,6 +41,40 @@ const MEDIA_MIME_TYPES = {
     '.m4a': 'audio/mp4',
     '.mp4': 'video/mp4'
 };
+
+const SAFE_UPLOAD_MIME_BY_EXT = {
+    '.pdf': 'application/pdf',
+    '.txt': 'text/plain; charset=utf-8',
+    '.csv': 'text/csv; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.md': 'text/markdown; charset=utf-8',
+    '.log': 'text/plain; charset=utf-8',
+    '.doc': 'application/msword',
+    '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    '.xls': 'application/vnd.ms-excel',
+    '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    '.ppt': 'application/vnd.ms-powerpoint',
+    '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+    '.mp3': 'audio/mpeg',
+    '.m4a': 'audio/mp4',
+    '.wav': 'audio/wav',
+    '.ogg': 'audio/ogg',
+    '.webm': 'audio/webm',
+    '.zip': 'application/zip'
+};
+
+try {
+    if (!fs.existsSync(UPLOADS_DIR)) {
+        fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    }
+} catch (e) {
+    console.warn('Uploads directory warning:', e && e.message ? e.message : e);
+}
 
 let getIconAssetForRoute = () => ({
     mimeType: 'image/svg+xml; charset=utf-8',
@@ -74,6 +110,14 @@ function escapeForHtmlScript(jsonStr) {
         .replace(/</g, '\\u003c')
         .replace(/>/g, '\\u003e')
         .replace(/&/g, '\\u0026');
+}
+
+function sanitizeAttachmentFileName(rawName) {
+    const cleaned = path.basename(String(rawName || 'document.pdf'))
+        .replace(/[\r\n"\\]/g, '_')
+        .replace(/[^\w.\-\u0600-\u06FF ()]/g, '_')
+        .trim();
+    return cleaned.slice(0, 120) || 'document.pdf';
 }
 
 function isSpecialPrivateRangeCode(codeOrNum) {
@@ -184,6 +228,54 @@ function resolveSafeMediaFilePath(pathname) {
         return null;
     }
     return resolvedTarget;
+}
+
+function storeUploadedAttachmentOnServer({ fileName, mimeType, base64Data }) {
+    const cleanName = sanitizeAttachmentFileName(fileName);
+    const rawExt = path.extname(cleanName).toLowerCase();
+    const ext = SAFE_UPLOAD_MIME_BY_EXT[rawExt] ? rawExt : '.bin';
+    const resolvedMime = SAFE_UPLOAD_MIME_BY_EXT[ext] || String(mimeType || 'application/octet-stream');
+
+    const cleanedBase64 = String(base64Data || '')
+        .replace(/^data:[^;]+;base64,/i, '')
+        .replace(/\s+/g, '');
+    if (!cleanedBase64 || cleanedBase64.length > Math.ceil(MAX_SINGLE_FILE_BYTES * 1.45)) {
+        return { ok: false, message: 'حجم الملف يتجاوز الحد المسموح أو البيانات غير صالحة.' };
+    }
+
+    const buffer = Buffer.from(cleanedBase64, 'base64');
+    if (!buffer.length || buffer.length > MAX_SINGLE_FILE_BYTES) {
+        return { ok: false, message: 'الملف فارغ أو يتجاوز 10 ميجابايت.' };
+    }
+
+    const digest = crypto.createHash('sha256').update(buffer).digest('hex');
+    const fileId = `${Date.now()}-${crypto.randomBytes(5).toString('hex')}`;
+    const diskFileName = `${fileId}${ext}`;
+    const diskPath = path.join(UPLOADS_DIR, diskFileName);
+
+    fs.writeFileSync(diskPath, buffer);
+
+    let textPreview = '';
+    const isTextLike =
+        resolvedMime.startsWith('text/') ||
+        resolvedMime === 'application/json' ||
+        ['.txt', '.csv', '.json', '.md', '.log'].includes(ext);
+    if (isTextLike) {
+        textPreview = buffer.toString('utf8').slice(0, 1200);
+    }
+
+    return {
+        ok: true,
+        fileId,
+        fileName: cleanName,
+        mimeType: resolvedMime,
+        size: buffer.length,
+        sha256: digest,
+        digestShort: digest.slice(0, 12).toUpperCase(),
+        url: `/api/files/${encodeURIComponent(fileId)}`,
+        downloadUrl: `/api/files/${encodeURIComponent(fileId)}?download=1`,
+        textPreview
+    };
 }
 
 // ============================================================================
@@ -813,12 +905,12 @@ function processIncomingPacket(payload, senderWs) {
 }
 
 // ============================================================================
-// 6. ملفات الـ PWA والواجهة الكاملة للعميل (تحليل وتدقيق وإرسال كامل داخل الصفحة)
+// 6. ملفات الـ PWA والواجهة الكاملة للعميل (إرسال سريع للملفات داخل المحادثة)
 // ============================================================================
 const manifestPayload = JSON.stringify({
     name: `Sanad AI v${APP_VERSION} - ${SYSTEM_SCIENTIFIC_NAME}`,
     short_name: 'سند AI',
-    description: `${SYSTEM_SCIENTIFIC_NAME} -- تشغيل متواصل 24/7 عبر الشبكات العالمية`,
+    description: `${SYSTEM_SCIENTIFIC_NAME} — تشغيل متواصل 24/7 عبر الشبكات العالمية`,
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -1085,7 +1177,7 @@ const htmlContent = `<!DOCTYPE html>
             var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
             document.documentElement.setAttribute('lang', dict.lang);
             document.documentElement.setAttribute('dir', dict.dir);
-            try { localStorage.setItem('sanad1325_lang', sanadUiLang); } catch (e) {}
+            try { localStorage.setItem('sanad1326_lang', sanadUiLang); } catch (e) {}
 
             Object.keys(dict.tabs).forEach(function(k) {
                 SANAD_TAB_LABELS[k] = dict.tabs[k];
@@ -1345,34 +1437,16 @@ const htmlContent = `<!DOCTYPE html>
 
             <div id="msgs-box" class="flex-1 overflow-y-auto p-3.5 space-y-3 custom-scrollbar"></div>
 
-            <!-- بطاقة تحليل وتدقيق وإرسال الملف كاملة داخل الصفحة (بدون أي صندوق أسود معتم) -->
-            <div id="onpage-file-inspector" class="hidden mx-2.5 mb-1.5 bg-[#162731] border border-[#326470] rounded-2xl p-2.5 text-xs shrink-0 shadow-sm">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <div id="insp-file-thumb-wrap" class="w-9 h-9 rounded-xl bg-[#111d24] border border-[#294c59] flex items-center justify-center shrink-0 overflow-hidden text-[#8fd8c7]">
-                            <i id="insp-file-icon" class="fa-solid fa-file-shield text-sm"></i>
-                            <img id="insp-file-thumb" alt="معاينة" class="hidden w-full h-full object-cover">
-                        </div>
-                        <div class="min-w-0">
-                            <div id="insp-file-name" class="font-bold text-[#eef6f8] truncate">اسم الملف</div>
-                            <div id="insp-file-meta" class="text-[11px] text-[#8fd8c7] font-mono truncate">جاري التحليل والتدقيق...</div>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <button type="button" id="insp-send-btn" onclick="sendInspectedFileNow()" class="bg-[#237a69] hover:bg-[#2a8f7b] disabled:opacity-45 text-white px-3 py-1.5 rounded-xl font-semibold">
-                            <i class="fa-solid fa-paper-plane ml-1"></i>إرسال
-                        </button>
-                        <button type="button" onclick="clearInspectedFile()" class="bg-[#1e2f3a] hover:bg-[#263b49] text-[#c7d8e0] px-2.5 py-1.5 rounded-xl">
-                            إلغاء
-                        </button>
-                    </div>
+            <!-- شريط مرفق سريع داخل المحادثة (بلا صندوق مظلل ولا تأخير) -->
+            <div id="onpage-file-inspector" class="hidden mx-2.5 mb-1 bg-[#15252e] border border-[#2e5e68] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] shrink-0">
+                <div class="flex items-center gap-2 min-w-0">
+                    <i id="insp-file-icon" class="fa-solid fa-file-pdf text-[#8fd8c7] shrink-0"></i>
+                    <span id="insp-file-name" class="font-bold text-[#eef6f8] truncate">ملف</span>
+                    <span id="insp-file-meta" class="text-[#8fd8c7] font-mono shrink-0"></span>
                 </div>
-                <div class="mt-1.5 pt-1.5 border-t border-[#233c4a] flex items-center justify-between gap-2 text-[11px]">
-                    <div id="insp-file-audit" class="text-[#c7d8e0] truncate">فحص فوري للصيغة والحجم والبصمة...</div>
-                    <label class="flex items-center gap-1 text-[#8fd8c7] cursor-pointer shrink-0 select-none">
-                        <input type="checkbox" id="insp-auto-send-toggle" onchange="onAutoSendToggleChanged()" class="rounded border-[#326470]">
-                        <span>إرسال تلقائي بعد التدقيق</span>
-                    </label>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="insp-send-btn" onclick="sendInspectedFileNow()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-2.5 py-1 rounded-lg font-semibold">إرسال فوري</button>
+                    <button type="button" onclick="clearInspectedFile()" class="text-[#9eb3be] hover:text-white px-1.5 py-1"><i class="fa-solid fa-xmark"></i></button>
                 </div>
             </div>
 
@@ -1397,8 +1471,8 @@ const htmlContent = `<!DOCTYPE html>
             </div>
 
             <div class="p-2.5 bg-[#17242d] border-t border-[#253845] flex items-end gap-1.5 shrink-0">
-                <input type="file" id="attach-file" class="hidden" onchange="onFilePicked(event)">
-                <button type="button" onclick="document.getElementById('attach-file').click()" title="تحليل وتدقيق وإرسال ملف كامل" class="text-[#b6cad4] hover:text-white p-2 rounded-xl hover:bg-[#1e2f3a] shrink-0"><i class="fa-solid fa-paperclip text-base"></i></button>
+                <input type="file" id="attach-file" accept=".pdf,.txt,.csv,.json,.md,.log,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.mp3,.m4a,.wav,.zip,application/pdf,text/*,image/*,audio/*" class="hidden" onchange="onFilePicked(event)">
+                <button type="button" onclick="document.getElementById('attach-file').click()" title="إرسال ملف سريع داخل المحادثة (PDF / نصوص / صور / صوت)" class="text-[#b6cad4] hover:text-white p-2 rounded-xl hover:bg-[#1e2f3a] shrink-0"><i class="fa-solid fa-paperclip text-base"></i></button>
                 <button type="button" id="mic-rec-btn" onclick="toggleVoiceRecording()" title="تسجيل صوتي" class="text-[#8fd8c7] hover:text-white bg-[#1b3a3a] hover:bg-[#224949] border border-[#2d5e5d] p-2 rounded-xl shrink-0 transition"><i class="fa-solid fa-microphone text-base"></i></button>
                 <button type="button" onclick="shareSanadWithIconAndLink()" title="مشاركة الرابط والأيقونة فوراً" class="text-[#7ad7be] hover:text-white bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] p-2 rounded-xl shrink-0 transition flex items-center gap-1">
                     <img src="/icon-192.png" alt="أيقونة" class="w-4 h-4 rounded-sm object-cover">
@@ -1746,7 +1820,6 @@ const htmlContent = `<!DOCTYPE html>
         var translationsByMsgId = {};
         var activeReplyTarget = null;
         var inspectedFilePayload = null;
-        var autoSendInspectedFile = false;
         var radioPlaying = false;
         var radioSessionSeq = 0;
         var radioStatusTimer = null;
@@ -2128,7 +2201,7 @@ const htmlContent = `<!DOCTYPE html>
         }
 
         // ====================================================================
-        // تحليل وتدقيق وإرسال الملف كاملاً داخل الصفحة (بدون صندوق أسود معتم)
+        // إرسال سريع للملفات داخل المحادثة عبر سيرفر سند (PDF / نصوص / صور / صوت)
         // ====================================================================
         function formatBytesFast(bytes) {
             var b = Number(bytes) || 0;
@@ -2137,144 +2210,92 @@ const htmlContent = `<!DOCTYPE html>
             return toWesternDigits((b / (1024 * 1024)).toFixed(2)) + ' MB';
         }
 
-        function computeFastDigestHex(arrayBuffer) {
-            try {
-                if (crypto && crypto.subtle && typeof crypto.subtle.digest === 'function') {
-                    return crypto.subtle.digest('SHA-256', arrayBuffer).then(function(buf) {
-                        var bytes = new Uint8Array(buf);
-                        var hex = '';
-                        for (var i = 0; i < Math.min(bytes.length, 6); i++) {
-                            hex += bytes[i].toString(16).padStart(2, '0');
-                        }
-                        return hex.toUpperCase();
-                    }).catch(function() {
-                        return computeFallbackHashHex(arrayBuffer);
-                    });
-                }
-            } catch (e) {}
-            return Promise.resolve(computeFallbackHashHex(arrayBuffer));
-        }
-
-        function computeFallbackHashHex(arrayBuffer) {
-            var u8 = new Uint8Array(arrayBuffer || new ArrayBuffer(0));
-            var h = 2166136261 >>> 0;
-            var step = Math.max(1, Math.floor(u8.length / 4096));
-            for (var i = 0; i < u8.length; i += step) {
-                h ^= u8[i];
-                h = Math.imul(h, 16777619) >>> 0;
-            }
-            return (h ^ u8.length).toString(16).padStart(8, '0').toUpperCase().slice(0, 12);
-        }
-
-        function onAutoSendToggleChanged() {
-            var chk = document.getElementById('insp-auto-send-toggle');
-            autoSendInspectedFile = Boolean(chk && chk.checked);
-            try { localStorage.setItem('sanad1325_auto_send_file', autoSendInspectedFile ? '1' : '0'); } catch (e) {}
-            if (autoSendInspectedFile && inspectedFilePayload) {
-                sendInspectedFileNow();
-            }
-        }
-
         function clearInspectedFile() {
             inspectedFilePayload = null;
             var box = document.getElementById('onpage-file-inspector');
             var inp = document.getElementById('attach-file');
-            var thumb = document.getElementById('insp-file-thumb');
-            var ico = document.getElementById('insp-file-icon');
             if (box) box.classList.add('hidden');
             if (inp) inp.value = '';
-            if (thumb) { thumb.src = ''; thumb.classList.add('hidden'); }
-            if (ico) ico.classList.remove('hidden');
+        }
+
+        function uploadAndDeliverChatFile(file) {
+            if (!file) return;
+            if (!currentPeer) {
+                clearInspectedFile();
+                return copyStringToClipboard('', 'اختر أو أدخل كوداً أو رقماً في الأعلى أولاً');
+            }
+            if (isPeerBlocked(currentPeer)) {
+                clearInspectedFile();
+                return copyStringToClipboard('', 'هذا الطرف محظور');
+            }
+            var maxBytes = 10 * 1024 * 1024;
+            if (!file.size || file.size > maxBytes) {
+                clearInspectedFile();
+                return copyStringToClipboard('', 'حجم الملف يتجاوز الحد المسموح (10 ميجابايت)');
+            }
+
+            var box = document.getElementById('onpage-file-inspector');
+            var nameEl = document.getElementById('insp-file-name');
+            var metaEl = document.getElementById('insp-file-meta');
+            var sendBtn = document.getElementById('insp-send-btn');
+
+            if (box) box.classList.remove('hidden');
+            if (nameEl) nameEl.textContent = file.name || 'ملف';
+            if (metaEl) metaEl.textContent = formatBytesFast(file.size) + ' • جاري الرفع...';
+            if (sendBtn) sendBtn.disabled = true;
+
+            var reader = new FileReader();
+            reader.onload = function() {
+                var base64Payload = String(reader.result || '');
+                fetch('/api/files/upload', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        fileName: file.name,
+                        mimeType: file.type || 'application/octet-stream',
+                        base64Data: base64Payload
+                    })
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(upRes) {
+                    if (!upRes || !upRes.ok || !upRes.url) {
+                        clearInspectedFile();
+                        return copyStringToClipboard('', (upRes && upRes.message) || 'تعذر رفع الملف إلى السيرفر');
+                    }
+                    var isImg = /^image\\//i.test(upRes.mimeType || file.type || '');
+                    var isAud = /^audio\\//i.test(upRes.mimeType || file.type || '');
+                    inspectedFilePayload = {
+                        kind: isImg ? 'image' : (isAud ? 'audio' : 'file'),
+                        fileName: upRes.fileName || file.name,
+                        mimeType: upRes.mimeType || file.type || 'application/octet-stream',
+                        size: upRes.size || file.size,
+                        sha256: upRes.sha256 || '',
+                        digestShort: upRes.digestShort || '',
+                        url: upRes.url,
+                        downloadUrl: upRes.downloadUrl || (upRes.url + '?download=1'),
+                        textPreview: upRes.textPreview || '',
+                        inlineDataUrl: isImg ? base64Payload : ''
+                    };
+                    if (metaEl) metaEl.textContent = formatBytesFast(inspectedFilePayload.size) + ' • جاهز';
+                    if (sendBtn) sendBtn.disabled = false;
+                    sendInspectedFileNow();
+                })
+                .catch(function() {
+                    clearInspectedFile();
+                    copyStringToClipboard('', 'تعذر الاتصال بالسيرفر لرفع الملف');
+                });
+            };
+            reader.onerror = function() {
+                clearInspectedFile();
+                copyStringToClipboard('', 'تعذر قراءة الملف');
+            };
+            reader.readAsDataURL(file);
         }
 
         function onFilePicked(ev) {
             var file = ev && ev.target && ev.target.files && ev.target.files[0];
             if (!file) return;
-
-            var box = document.getElementById('onpage-file-inspector');
-            var nameEl = document.getElementById('insp-file-name');
-            var metaEl = document.getElementById('insp-file-meta');
-            var auditEl = document.getElementById('insp-file-audit');
-            var sendBtn = document.getElementById('insp-send-btn');
-            var thumb = document.getElementById('insp-file-thumb');
-            var ico = document.getElementById('insp-file-icon');
-
-            if (box) box.classList.remove('hidden');
-            if (nameEl) nameEl.textContent = file.name || 'ملف مرفق';
-            if (metaEl) metaEl.textContent = (file.type || 'ملف كامل') + ' • ' + formatBytesFast(file.size);
-            if (thumb) { thumb.src = ''; thumb.classList.add('hidden'); }
-            if (ico) ico.classList.remove('hidden');
-
-            var maxFullFileBytes = 6 * 1024 * 1024;
-            if (!currentPeer) {
-                inspectedFilePayload = null;
-                if (sendBtn) sendBtn.disabled = true;
-                if (auditEl) auditEl.textContent = 'تنبيه: اختر أو أدخل كوداً أو رقماً في الأعلى أولاً قبل الإرسال.';
-                return;
-            }
-            if (isPeerBlocked(currentPeer)) {
-                inspectedFilePayload = null;
-                if (sendBtn) sendBtn.disabled = true;
-                if (auditEl) auditEl.textContent = 'تنبيه: هذا الطرف محظور ولا يمكن إرسال الملف إليه.';
-                return;
-            }
-            if (!file.size || file.size > maxFullFileBytes) {
-                inspectedFilePayload = null;
-                if (sendBtn) sendBtn.disabled = true;
-                if (auditEl) auditEl.textContent = 'فشل التدقيق: حجم الملف غير صالح أو يتجاوز الحد المسموح (6 ميجابايت).';
-                return;
-            }
-
-            if (sendBtn) sendBtn.disabled = true;
-            if (auditEl) auditEl.textContent = 'جاري التدقيق السريع للملف كاملاً وفحص البصمة...';
-
-            var t0 = performance.now ? performance.now() : Date.now();
-            Promise.all([
-                file.arrayBuffer(),
-                new Promise(function(resolve, reject) {
-                    var r = new FileReader();
-                    r.onload = function() { resolve(String(r.result || '')); };
-                    r.onerror = function() { reject(new Error('READ_FAIL')); };
-                    r.readAsDataURL(file);
-                })
-            ]).then(function(pair) {
-                var arrBuf = pair[0];
-                var dataUrl = pair[1];
-                return computeFastDigestHex(arrBuf).then(function(digestShort) {
-                    var elapsedMs = Math.max(1, Math.round((performance.now ? performance.now() : Date.now()) - t0));
-                    var isImg = /^image\\//i.test(file.type || '');
-                    var isAud = /^audio\\//i.test(file.type || '');
-                    var kind = isImg ? 'image' : (isAud ? 'audio' : 'file');
-
-                    if (isImg && thumb && ico && dataUrl) {
-                        thumb.src = dataUrl;
-                        thumb.classList.remove('hidden');
-                        ico.classList.add('hidden');
-                    }
-
-                    inspectedFilePayload = {
-                        kind: kind,
-                        fileName: file.name,
-                        fileType: file.type || 'application/octet-stream',
-                        size: file.size,
-                        digest: digestShort,
-                        mediaUrl: dataUrl
-                    };
-
-                    if (sendBtn) sendBtn.disabled = false;
-                    if (auditEl) {
-                        auditEl.textContent = 'مدقق كامل (' + toWesternDigits(elapsedMs) + 'ms) • بصمة #' + toWesternDigits(digestShort) + ' • جاهز للإرسال';
-                    }
-
-                    if (autoSendInspectedFile) {
-                        sendInspectedFileNow();
-                    }
-                });
-            }).catch(function() {
-                inspectedFilePayload = null;
-                if (sendBtn) sendBtn.disabled = true;
-                if (auditEl) auditEl.textContent = 'تعذر قراءة أو تدقيق الملف الكامل.';
-            });
+            uploadAndDeliverChatFile(file);
         }
 
         function sendInspectedFileNow() {
@@ -2291,10 +2312,13 @@ const htmlContent = `<!DOCTYPE html>
                 senderName: activeAcct,
                 kind: p.kind,
                 fileName: p.fileName,
+                mimeType: p.mimeType,
                 fileSize: p.size,
-                fileDigest: p.digest,
-                text: p.kind === 'image' ? '' : p.fileName,
-                mediaUrl: p.mediaUrl,
+                fileDigest: p.digestShort,
+                text: p.textPreview || (p.kind === 'image' ? '' : p.fileName),
+                mediaUrl: p.url,
+                downloadUrl: p.downloadUrl,
+                inlineDataUrl: p.inlineDataUrl || '',
                 replyTo: replySnapshot,
                 sentAt: formatTimeShort(),
                 receipt: isPeerOnline(currentPeer) ? 'delivered' : 'sent'
@@ -2315,11 +2339,26 @@ const htmlContent = `<!DOCTYPE html>
                     senderName: activeAcct,
                     to: cleanIdValue(t),
                     groupId: grp ? grp.id : null,
-                    msg: msgObj
+                    msg: {
+                        id: msgObj.id,
+                        from: 'me',
+                        senderName: msgObj.senderName,
+                        kind: msgObj.kind,
+                        fileName: msgObj.fileName,
+                        mimeType: msgObj.mimeType,
+                        fileSize: msgObj.fileSize,
+                        fileDigest: msgObj.fileDigest,
+                        text: msgObj.text,
+                        mediaUrl: msgObj.mediaUrl,
+                        downloadUrl: msgObj.downloadUrl,
+                        replyTo: msgObj.replyTo,
+                        sentAt: msgObj.sentAt,
+                        receipt: 'delivered'
+                    }
                 });
             });
 
-            copyStringToClipboard('', 'تم إرسال الملف الكامل المدقق بنجاح');
+            copyStringToClipboard('', 'تم إرسال الملف في المحادثة فوراً');
         }
 
         function activateSilentSpecialCode() {
@@ -3367,7 +3406,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function loadSavedState() {
             try {
-                var savedLang = localStorage.getItem('sanad1325_lang') || localStorage.getItem('sanad1324_lang') || localStorage.getItem('sanad1323_lang') || localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang') || localStorage.getItem('sanad1320_lang');
+                var savedLang = localStorage.getItem('sanad1326_lang') || localStorage.getItem('sanad1325_lang') || localStorage.getItem('sanad1324_lang') || localStorage.getItem('sanad1323_lang') || localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang') || localStorage.getItem('sanad1320_lang');
                 if (savedLang === 'en') {
                     sanadUiLang = 'en';
                     var dict = SANAD_I18N.en;
@@ -3378,18 +3417,11 @@ const htmlContent = `<!DOCTYPE html>
                     if (langBtn) langBtn.textContent = 'عربي';
                 }
 
-                var savedAutoSend = localStorage.getItem('sanad1325_auto_send_file');
-                if (savedAutoSend === '1') {
-                    autoSendInspectedFile = true;
-                    var chkAuto = document.getElementById('insp-auto-send-toggle');
-                    if (chkAuto) chkAuto.checked = true;
-                }
-
                 var rawVault = localStorage.getItem('sanad_persistent_vault_v1');
                 var vault = rawVault ? JSON.parse(rawVault) : null;
 
                 var pickKey = function(suffix) {
-                    var prefixes = ['sanad1325_', 'sanad1324_', 'sanad1323_', 'sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_'];
+                    var prefixes = ['sanad1326_', 'sanad1325_', 'sanad1324_', 'sanad1323_', 'sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_'];
                     for (var i = 0; i < prefixes.length; i++) {
                         var v = localStorage.getItem(prefixes[i] + suffix);
                         if (v !== null && v !== undefined && v !== '') return v;
@@ -3453,15 +3485,15 @@ const htmlContent = `<!DOCTYPE html>
                     cursor: lastSyncCursor
                 };
                 var serialized = JSON.stringify(snapshotObj);
-                localStorage.setItem('sanad1325_active', activeAcct);
-                localStorage.setItem('sanad1325_accts', JSON.stringify(myAccts));
-                localStorage.setItem('sanad1325_verified', JSON.stringify(verifiedPhonesMap));
-                localStorage.setItem('sanad1325_contacts', JSON.stringify(contacts));
-                localStorage.setItem('sanad1325_blocked', JSON.stringify(blockedArr));
-                localStorage.setItem('sanad1325_threads', JSON.stringify(acctThreads));
-                localStorage.setItem('sanad1325_groups', JSON.stringify(sanadGroups));
-                localStorage.setItem('sanad1325_backups', JSON.stringify(backupRecordsHistory));
-                localStorage.setItem('sanad1325_cursor', String(lastSyncCursor));
+                localStorage.setItem('sanad1326_active', activeAcct);
+                localStorage.setItem('sanad1326_accts', JSON.stringify(myAccts));
+                localStorage.setItem('sanad1326_verified', JSON.stringify(verifiedPhonesMap));
+                localStorage.setItem('sanad1326_contacts', JSON.stringify(contacts));
+                localStorage.setItem('sanad1326_blocked', JSON.stringify(blockedArr));
+                localStorage.setItem('sanad1326_threads', JSON.stringify(acctThreads));
+                localStorage.setItem('sanad1326_groups', JSON.stringify(sanadGroups));
+                localStorage.setItem('sanad1326_backups', JSON.stringify(backupRecordsHistory));
+                localStorage.setItem('sanad1326_cursor', String(lastSyncCursor));
                 localStorage.setItem('sanad_persistent_vault_v1', serialized);
                 localStorage.setItem('sanad_persistent_vault_mirror', serialized);
             } catch (e) {}
@@ -3812,16 +3844,31 @@ const htmlContent = `<!DOCTYPE html>
             box.innerHTML = list.map(function(m) {
                 var isMe = m.from === 'me';
                 var media = '';
-                var fileMetaBadge = m.fileSize ? (' <span class="text-[10px] font-mono opacity-80">(' + escapeHtml(formatBytesFast(m.fileSize)) + ')</span>') : '';
+                var fileSizeTxt = m.fileSize ? (' • ' + formatBytesFast(m.fileSize)) : '';
                 if (m.kind === 'audio' && m.mediaUrl) {
-                    media = '<div class="mt-1"><audio controls preload="metadata" src="' + m.mediaUrl + '" class="w-56 max-w-full h-9"></audio></div>';
-                } else if (m.kind === 'image' && m.mediaUrl) {
-                    media = '<img src="' + m.mediaUrl + '" class="max-w-[210px] rounded-xl mt-1">';
-                } else if (m.kind === 'file' && m.mediaUrl) {
-                    media = '<a href="' + m.mediaUrl + '" download="' + escapeHtml(m.fileName || 'file') + '" class="underline text-xs text-[#8fd8c7] inline-flex items-center gap-1 mt-1"><i class="fa-solid fa-file-arrow-down"></i><span>' + escapeHtml(m.fileName || 'ملف') + '</span>' + fileMetaBadge + '</a>';
+                    media = '<div class="mt-1"><audio controls preload="metadata" src="' + escapeHtml(m.mediaUrl) + '" class="w-56 max-w-full h-9"></audio></div>';
+                } else if (m.kind === 'image' && (m.inlineDataUrl || m.mediaUrl)) {
+                    var imgSrc = m.inlineDataUrl || m.mediaUrl;
+                    media = '<img src="' + escapeHtml(imgSrc) + '" class="max-w-[210px] rounded-xl mt-1">';
+                } else if (m.kind === 'file' && (m.mediaUrl || m.downloadUrl)) {
+                    var openHref = m.mediaUrl || m.downloadUrl;
+                    var dlHref = m.downloadUrl || m.mediaUrl;
+                    var isPdf = /\\.pdf$/i.test(m.fileName || '') || m.mimeType === 'application/pdf';
+                    media = '<div class="mt-1.5 bg-[#121d24]/90 border border-[#2c5c53] rounded-xl px-2.5 py-2 flex items-center justify-between gap-2 text-xs">' +
+                        '<div class="flex items-center gap-2 min-w-0">' +
+                        '<i class="fa-solid ' + (isPdf ? 'fa-file-pdf text-[#e698a0]' : 'fa-file-lines text-[#8fd8c7]') + ' text-base shrink-0"></i>' +
+                        '<div class="min-w-0">' +
+                        '<div class="font-bold text-[#eef6f8] truncate">' + escapeHtml(m.fileName || 'ملف') + '</div>' +
+                        '<div class="text-[10px] font-mono text-[#8fd8c7]">' + escapeHtml((isPdf ? 'PDF' : 'ملف') + fileSizeTxt) + '</div>' +
+                        '</div></div>' +
+                        '<div class="flex items-center gap-1.5 shrink-0">' +
+                        '<a href="' + escapeHtml(openHref) + '" target="_blank" rel="noopener" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-2 py-1 rounded-lg text-[10px] font-semibold">فتح</a>' +
+                        '<a href="' + escapeHtml(dlHref) + '" download="' + escapeHtml(m.fileName || 'file') + '" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-2 py-1 rounded-lg text-[10px] font-semibold">تنزيل</a>' +
+                        '</div></div>';
                 }
                 var receiptHtml = isMe ? renderReceiptTick(m.receipt || 'sent') : '';
                 var safeId = escapeJsSingle(m.id || '');
+                var copyableText = m.text || m.fileName || '';
 
                 var replyQuoteHtml = '';
                 if (m.replyTo && (m.replyTo.snippet || m.replyTo.author)) {
@@ -3838,11 +3885,12 @@ const htmlContent = `<!DOCTYPE html>
                         '</div>';
                 }
 
+                var showTextBody = (m.kind !== 'file') && m.text;
                 var actionsHtml = '<div class="flex items-center gap-2.5 text-[10px] text-[#c7d8e0]/85 mt-1.5 pt-1 border-t border-white/10 flex-wrap">' +
                     '<button type="button" onclick="setReplyTarget(\\'' + safeId + '\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="رد على الرسالة"><i class="fa-solid fa-reply"></i><span>رد</span></button>' +
-                    (m.text ? '<button type="button" onclick="translateChatMessage(\\'' + safeId + '\\')" class="hover:text-[#7ad7be] flex items-center gap-0.5" title="ترجمة عربي/إنجليزي"><i class="fa-solid fa-language"></i><span>ترجمة</span></button>' : '') +
-                    (m.text ? '<button type="button" onclick="speakMessageText(\\'' + safeId + '\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="قراءة صوتية"><i class="fa-solid fa-volume-high"></i><span>قراءة</span></button>' : '') +
-                    (m.text ? '<button type="button" onclick="copyStringToClipboard(decodeURIComponent(\\'' + encodeURIComponent(m.text) + '\\'), \\'تم نسخ الرسالة\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="نسخ"><i class="fa-regular fa-copy"></i><span>نسخ</span></button>' : '') +
+                    (showTextBody ? '<button type="button" onclick="translateChatMessage(\\'' + safeId + '\\')" class="hover:text-[#7ad7be] flex items-center gap-0.5" title="ترجمة عربي/إنجليزي"><i class="fa-solid fa-language"></i><span>ترجمة</span></button>' : '') +
+                    (showTextBody ? '<button type="button" onclick="speakMessageText(\\'' + safeId + '\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="قراءة صوتية"><i class="fa-solid fa-volume-high"></i><span>قراءة</span></button>' : '') +
+                    (copyableText ? '<button type="button" onclick="copyStringToClipboard(decodeURIComponent(\\'' + encodeURIComponent(copyableText) + '\\'), \\'تم النسخ\\')" class="hover:text-[#8fd8c7] flex items-center gap-0.5" title="نسخ"><i class="fa-regular fa-copy"></i><span>نسخ</span></button>' : '') +
                     '<button type="button" onclick="openDeleteMsgModal(\\'' + safeId + '\\')" class="hover:text-[#e698a0] flex items-center gap-0.5 mr-auto" title="حذف نهائي"><i class="fa-solid fa-trash-can"></i><span>حذف نهائي</span></button>' +
                     '</div>';
 
@@ -3850,7 +3898,7 @@ const htmlContent = `<!DOCTYPE html>
                     '<div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow ' +
                     (isMe ? 'bg-[#1d5b69] text-white rounded-br-sm' : 'bg-[#17242d] border border-[#253845] text-[#e6eff2] rounded-bl-sm') + '">' +
                     replyQuoteHtml +
-                    (m.text ? '<div class="sanad-msg-text whitespace-pre-wrap break-words">' + escapeHtml(m.text) + '</div>' : '') +
+                    (showTextBody ? '<div class="sanad-msg-text whitespace-pre-wrap break-words">' + escapeHtml(m.text) + '</div>' : '') +
                     media +
                     translatedHtml +
                     actionsHtml +
@@ -4230,404 +4278,476 @@ const htmlContent = `<!DOCTYPE html>
         }
 
         function getWatchedIds() {
-            var groupIds = sanadGroups.map(function(g) { return g && g.id; }).filter(Boolean);
-            return Array.from(new Set([activeAcct].concat(myAccts).concat(groupIds).map(cleanIdValue).filter(Boolean)));
+            var groupIds = sanadGroups.map(function(g) { return g.id; });
+            return Array.from(new Set([activeAcct].concat(myAccts).concat(contacts.map(function(c) { return c.id; })).concat(groupIds).filter(Boolean)));
+        }
+
+        function handleServerPacket(pkt) {
+            if (!pkt || typeof pkt !== 'object') return;
+            if (pkt.type === 'online_users') {
+                onlinePeers = new Set(Array.isArray(pkt.ids) ? pkt.ids : []);
+                renderPresence();
+                renderPeerHeader();
+                return;
+            }
+            if (pkt.eventId && seenEventIds.has(pkt.eventId)) return;
+            if (pkt.eventId) seenEventIds.add(pkt.eventId);
+            if (typeof pkt.cursor === 'number' && pkt.cursor > lastSyncCursor) lastSyncCursor = pkt.cursor;
+
+            var fromId = cleanIdValue(pkt.from);
+            if (fromId && isPeerBlocked(fromId)) return;
+
+            if (pkt.type === 'call_signal') {
+                handleIncomingCallSignal(pkt);
+                return;
+            }
+            if (pkt.type === 'delete_message' && pkt.msgId) {
+                var threadPeerKey = pkt.groupId || fromId;
+                var listDel = ensureThreadEntry(activeAcct, threadPeerKey);
+                var idxDel = listDel.findIndex(function(item) { return item && item.id === pkt.msgId; });
+                if (idxDel !== -1) {
+                    listDel.splice(idxDel, 1);
+                    persistState();
+                    renderMsgs();
+                }
+                return;
+            }
+            if (pkt.type === 'msg_receipt') {
+                var rList = ensureThreadEntry(activeAcct, fromId);
+                rList.forEach(function(item) {
+                    if (item && item.from === 'me') item.receipt = 'read';
+                });
+                persistState();
+                renderMsgs();
+                return;
+            }
+            if (pkt.type === 'chat_message' && pkt.msg) {
+                var threadKey = pkt.groupId || fromId;
+                if (!threadKey) return;
+                if (!contacts.some(function(c) { return normalizeStr(c.id) === normalizeStr(fromId); }) && !pkt.groupId) {
+                    contacts.push({ name: resolveContactName(fromId), id: fromId });
+                    if (!currentPeer) currentPeer = fromId;
+                    renderPresence();
+                    renderQuickChips();
+                }
+                var mObj = Object.assign({}, pkt.msg, { from: 'them', senderName: fromId });
+                var list = ensureThreadEntry(activeAcct, threadKey);
+                if (!list.some(function(x) { return x && x.id === mObj.id; })) list.push(mObj);
+
+                var isViewingThisThread = (window.__sanadCurrentTab === 'chats' && normalizeStr(currentPeer) === normalizeStr(threadKey));
+                if (isViewingThisThread) {
+                    markCurrentThreadRead();
+                } else {
+                    var uKey = normalizeStr(threadKey);
+                    unreadByThread[uKey] = Number(unreadByThread[uKey] || 0) + 1;
+                    updateUnreadBadgesUI();
+                }
+
+                persistState();
+                renderMsgs();
+                showLiveToast(fromId, mObj.text || (mObj.kind === 'audio' ? 'رسالة صوتية' : (mObj.fileName || 'مرفق')), threadKey);
+            }
+        }
+
+        function sendPacketWithFallback(payload) {
+            if (ws && ws.readyState === 1) {
+                try { ws.send(JSON.stringify(payload)); return; } catch (e) {}
+            }
+            fetch('/api/sync/push', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).catch(function() {});
+        }
+
+        function setWsStatus(online) {
+            var dot = document.getElementById('ws-dot');
+            var lbl = document.getElementById('ws-label');
+            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
+            if (dot) dot.className = 'w-2 h-2 rounded-full shrink-0 calm-sage-dot';
+            if (lbl) {
+                lbl.textContent = online ? dict.wsOnline : dict.wsReconnecting;
+                lbl.className = online ? 'calm-sage-text font-semibold truncate' : 'text-[#e0bd78] font-medium truncate';
+            }
         }
 
         function syncPresenceNow() {
-            var pkt = { type: 'register_ids', activeId: activeAcct, ids: getWatchedIds(), blockedIds: Array.from(blockedIdsSet) };
-            if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(pkt)); } catch (e) {} }
-            fetch('/api/sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(pkt)
-            }).then(function(r) { return r.json(); }).then(function(data) {
-                if (data && Array.isArray(data.onlineIds)) {
-                    onlinePeers = new Set(data.onlineIds);
-                    renderPeerHeader();
-                    renderPresence();
-                }
-            }).catch(function() {});
+            var ids = getWatchedIds();
+            sendPacketWithFallback({
+                type: 'register_ids',
+                activeId: activeAcct,
+                ids: ids,
+                blockedIds: Array.from(blockedIdsSet)
+            });
+            pollServerSync();
         }
 
-        function sendPacketWithFallback(pkt) {
-            if (!pkt) return;
-            if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(pkt)); } catch (e) {} }
-            fetch('/api/sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(pkt)
-            }).catch(function() {});
-        }
-
-        function handleIncomingServerEvent(ev) {
-            if (!ev || typeof ev !== 'object') return;
-            if (ev.type === 'online_users' && Array.isArray(ev.ids)) {
-                onlinePeers = new Set(ev.ids);
-                renderPeerHeader();
-                renderPresence();
-                return;
-            }
-            if (typeof ev.cursor === 'number' && ev.cursor > lastSyncCursor) {
-                lastSyncCursor = ev.cursor;
-                persistState();
-            }
-            if (ev.eventId) {
-                if (seenEventIds.has(ev.eventId)) return;
-                seenEventIds.add(ev.eventId);
-                if (seenEventIds.size > 4000) seenEventIds = new Set(Array.from(seenEventIds).slice(-2000));
-            }
-            var mySet = new Set(getWatchedIds().map(normalizeStr));
-            var fromNorm = normalizeStr(ev.from);
-            var toNorm = normalizeStr(ev.to);
-            if (!fromNorm || mySet.has(fromNorm)) return;
-            if (toNorm && !mySet.has(toNorm)) return;
-            if (isPeerBlocked(ev.from)) return;
-
-            if (ev.type === 'call_signal') {
-                handleIncomingCallSignal(ev);
-                return;
-            }
-
-            if (ev.type === 'delete_message' && ev.msgId) {
-                var threadKey = ev.groupId || ev.from;
-                var dList = ensureThreadEntry(activeAcct, threadKey);
-                var dIdx = dList.findIndex(function(m) { return m && m.id === ev.msgId; });
-                if (dIdx !== -1) {
-                    dList.splice(dIdx, 1);
-                    persistState();
-                    if (normalizeStr(threadKey) === normalizeStr(currentPeer)) renderMsgs();
-                }
-                return;
-            }
-
-            if (ev.type === 'msg_receipt') {
-                var rList = ensureThreadEntry(activeAcct, ev.from);
-                var rChanged = false;
-                rList.forEach(function(m) {
-                    if (m && m.from === 'me' && m.receipt !== 'read') {
-                        m.receipt = ev.status === 'read' ? 'read' : 'delivered';
-                        rChanged = true;
-                    }
-                });
-                if (rChanged) {
-                    persistState();
-                    if (normalizeStr(ev.from) === normalizeStr(currentPeer)) renderMsgs();
-                }
-                return;
-            }
-
-            if (ev.type === 'chat_message' && ev.msg) {
-                var storeKey = ev.groupId || ev.from;
-                var list = ensureThreadEntry(activeAcct, storeKey);
-                if (list.some(function(item) { return item && item.id === ev.msg.id; })) return;
-                var incomingMsg = Object.assign({}, ev.msg, { from: 'them', senderName: ev.senderName || ev.from, sentAt: ev.msg.sentAt || formatTimeShort() });
-                list.push(incomingMsg);
-                persistState();
-
-                sendPacketWithFallback({
-                    type: 'msg_receipt',
-                    eventId: 'dlv-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                    from: activeAcct,
-                    to: ev.from,
-                    status: 'delivered'
-                });
-
-                if (normalizeStr(storeKey) === normalizeStr(currentPeer) && window.__sanadCurrentTab === 'chats') {
-                    renderMsgs();
-                    markCurrentThreadRead();
-                } else {
-                    var uKey = normalizeStr(storeKey);
-                    unreadByThread[uKey] = (unreadByThread[uKey] || 0) + 1;
-                    updateUnreadBadgesUI();
-                    showLiveToast(ev.senderName || ev.from, incomingMsg.text || (incomingMsg.kind === 'audio' ? 'رسالة صوتية' : (incomingMsg.fileName || 'مرفق')), storeKey);
-                }
-            }
-        }
-
-        function pollSyncEventsOnce() {
+        function pollServerSync() {
             if (pollInFlight) return;
             pollInFlight = true;
             var idsParam = encodeURIComponent(getWatchedIds().join(','));
-            fetch('/api/sync?since=' + lastSyncCursor + '&ids=' + idsParam, { cache: 'no-store' })
+            fetch('/api/sync/poll?since=' + encodeURIComponent(String(lastSyncCursor)) + '&ids=' + idsParam)
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                     pollInFlight = false;
                     if (!data) return;
-                    if (Array.isArray(data.onlineIds)) { onlinePeers = new Set(data.onlineIds); renderPeerHeader(); renderPresence(); }
-                    if (Array.isArray(data.events)) data.events.forEach(handleIncomingServerEvent);
-                    if (typeof data.cursor === 'number' && data.cursor > lastSyncCursor) { lastSyncCursor = data.cursor; persistState(); }
+                    if (Array.isArray(data.onlineIds)) {
+                        onlinePeers = new Set(data.onlineIds);
+                        renderPresence();
+                        renderPeerHeader();
+                    }
+                    if (Array.isArray(data.events)) {
+                        data.events.forEach(handleServerPacket);
+                        persistState();
+                    }
                 })
                 .catch(function() { pollInFlight = false; });
         }
 
-        function setWsUi(isOnline) {
-            var dot = document.getElementById('ws-dot');
-            var lbl = document.getElementById('ws-label');
-            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
-            if (dot) dot.className = isOnline ? 'w-2 h-2 rounded-full calm-sage-dot shrink-0' : 'w-2 h-2 rounded-full bg-[#d45d69] shrink-0';
-            if (lbl) { lbl.textContent = isOnline ? dict.wsOnline : dict.wsReconnecting; lbl.className = isOnline ? 'calm-sage-text font-semibold truncate' : 'text-[#e698a0] font-semibold truncate'; }
-        }
-
         function connectWs() {
             clearTimeout(reconnectTimer);
-            try {
-                var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-                ws = new WebSocket(proto + '//' + location.host);
-                ws.onopen = function() { setWsUi(true); syncPresenceNow(); pollSyncEventsOnce(); };
-                ws.onmessage = function(ev) { try { handleIncomingServerEvent(JSON.parse(ev.data)); } catch (e) {} };
-                ws.onclose = function() { setWsUi(false); reconnectTimer = setTimeout(connectWs, 2500); };
-                ws.onerror = function() { setWsUi(false); };
-            } catch (e) { setWsUi(false); reconnectTimer = setTimeout(connectWs, 3000); }
+            var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            try { ws = new WebSocket(proto + '//' + location.host); } catch (e) { setWsStatus(false); return; }
+            ws.onopen = function() { setWsStatus(true); syncPresenceNow(); };
+            ws.onmessage = function(ev) {
+                try { handleServerPacket(JSON.parse(ev.data)); persistState(); } catch (e) {}
+            };
+            ws.onclose = function() {
+                setWsStatus(false);
+                reconnectTimer = setTimeout(connectWs, 1200);
+            };
+            ws.onerror = function() { setWsStatus(false); };
         }
 
-        function reconnectNow() { setWsUi(false); if (ws) { try { ws.close(); } catch (e) {} } connectWs(); pollSyncEventsOnce(); }
-        function openIdentityQrModal() { document.getElementById('qr-modal-acct-id').textContent = formatIdentityBadge(activeAcct); document.getElementById('identity-qr-modal').classList.remove('hidden'); }
-        function closeIdentityQrModal() { document.getElementById('identity-qr-modal').classList.add('hidden'); }
-        function connectFromQrOrCodeInput() { var v = cleanIdValue(document.getElementById('qr-manual-code-input').value); if (!v) return; closeIdentityQrModal(); choosePeer(v); }
-        function clearThreadMsgs() { if (!currentPeer) return; acctThreads[activeAcct][currentPeer] = []; persistState(); renderMsgs(); }
+        function reconnectNow() { setWsStatus(false); connectWs(); syncPresenceNow(); }
+        function clearThreadMsgs() {
+            if (!currentPeer) return;
+            ensureThreadEntry(activeAcct, currentPeer).length = 0;
+            persistState();
+            renderMsgs();
+        }
 
-        loadSavedState();
-        renderActiveHeaderAcct();
-        renderAccts();
-        renderPresence();
-        renderBlockedList();
-        renderGroupsList();
-        renderQuickChips();
-        renderPeerHeader();
-        renderMsgs();
-        updateUnreadBadgesUI();
-        syncNotificationBadge();
-        refreshUpdateStatusInAi();
-        renderBackupHistoryList();
-        syncRadioUi();
-        loadRealPrayerSchedule();
-        refreshWeatherAndMarine();
-        connectWs();
-        checkForSystemUpdate(false);
+        function openIdentityQrModal() {
+            var lbl = document.getElementById('qr-modal-acct-id');
+            if (lbl) lbl.textContent = formatIdentityBadge(activeAcct);
+            var modal = document.getElementById('identity-qr-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+        function closeIdentityQrModal() {
+            var modal = document.getElementById('identity-qr-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+        function connectFromQrOrCodeInput() {
+            var inp = document.getElementById('qr-manual-code-input');
+            var val = cleanIdValue(inp ? inp.value : '');
+            if (!val) return;
+            closeIdentityQrModal();
+            choosePeer(val);
+            if (inp) inp.value = '';
+        }
 
-        setInterval(pollSyncEventsOnce, 2200);
-        setInterval(syncPresenceNow, 12000);
-        setInterval(checkRealAutoSchedule, 15000);
-        setInterval(function() { checkForSystemUpdate(false); }, 60000);
-        window.addEventListener('beforeunload', persistState);
+        function detectInitialTabFromUrl() {
+            try {
+                var h = String(location.hash || '').replace(/^#/, '');
+                if (h.indexOf('tab-') === 0) {
+                    var t = h.slice(4);
+                    if (SANAD_TAB_LABELS[t]) return t;
+                }
+            } catch (e) {}
+            return 'chats';
+        }
+
+        window.addEventListener('hashchange', function() {
+            applySanadPaneDisplay(detectInitialTabFromUrl());
+        });
+
+        window.addEventListener('beforeunload', function() {
+            persistState();
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadSavedState();
+            applySanadPaneDisplay(detectInitialTabFromUrl());
+            renderActiveHeaderAcct();
+            renderAccts();
+            renderPresence();
+            renderBlockedList();
+            renderGroupsList();
+            renderQuickChips();
+            renderPeerHeader();
+            renderMsgs();
+            renderBackupHistoryList();
+            syncNotificationBadge();
+            syncRadioUi();
+            connectWs();
+            loadRealPrayerSchedule();
+            refreshWeatherAndMarine();
+            setTimeout(function() { checkForSystemUpdate(false); }, 1800);
+            setInterval(pollServerSync, 1500);
+            setInterval(syncPresenceNow, 12000);
+            setInterval(checkRealAutoSchedule, 20000);
+            setInterval(loadRealPrayerSchedule, 3600000);
+            setInterval(function() { checkForSystemUpdate(false); }, 300000);
+        });
     </script>
 </body>
-</html>
-`;
+</html>`;
 
 // ============================================================================
-// 7. خادم HTTP و WebSocket الموحد على منفذ واحد (منع التجسس وحماية المسارات)
+// 7. الخادم الموحد HTTP + WebSocket + رفع وتنزيل الملفات الفوري (24/7)
 // ============================================================================
-const server = http.createServer(async (req, res) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    res.setHeader('Permissions-Policy', 'microphone=(self), camera=(self), geolocation=()');
-
-    const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+const server = http.createServer((req, res) => {
+    const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = reqUrl.pathname;
 
-    if (pathname === '/healthz' && req.method === 'GET') {
+    if (pathname === '/healthz') {
         return sendJson(res, 200, {
             ok: true,
+            status: 'running',
             version: APP_VERSION,
             systemName: SYSTEM_SCIENTIFIC_NAME,
-            onlineCount: getOnlineIdsList().length,
-            cursor: eventCursor,
-            otpTtlSeconds: Math.floor(OTP_TTL_MS / 1000),
-            maxQuotaPer24h: MAX_CODES_PER_REQUESTER_24H
+            uptimeSec: Math.floor(process.uptime()),
+            timestamp: new Date().toISOString()
         });
     }
 
-    if (pathname === '/api/geo/detect' && req.method === 'GET') {
-        const geo = await detectCountryDialCode(req);
-        return sendJson(res, 200, geo);
+    if (pathname === '/api/health') {
+        return sendJson(res, 200, {
+            ok: true,
+            version: APP_VERSION,
+            systemName: SYSTEM_SCIENTIFIC_NAME
+        });
+    }
+
+    if (pathname === '/api/client-ip-dial') {
+        detectCountryDialCode(req).then(info => sendJson(res, 200, info)).catch(() => {
+            sendJson(res, 200, { ok: true, dialCode: '+967', countryCode: 'YE', source: 'fallback' });
+        });
+        return;
+    }
+
+    if (pathname === '/api/files/upload' && req.method === 'POST') {
+        readJsonBody(req, MAX_REQUEST_BODY_BYTES).then(body => {
+            const stored = storeUploadedAttachmentOnServer(body || {});
+            if (!stored.ok) {
+                return sendJson(res, 400, stored);
+            }
+            return sendJson(res, 200, stored);
+        }).catch(err => {
+            if (err && err.message === 'PAYLOAD_TOO_LARGE') {
+                return sendJson(res, 413, { ok: false, message: 'حجم الملف يتجاوز الحد المسموح (10 ميجابايت).' });
+            }
+            return sendJson(res, 400, { ok: false, message: 'تعذر معالجة بيانات الملف المرفوع.' });
+        });
+        return;
+    }
+
+    if (pathname.startsWith('/api/files/') && req.method === 'GET') {
+        const rawId = decodeURIComponent(pathname.slice('/api/files/'.length)).replace(/[^a-zA-Z0-9._-]/g, '');
+        if (!rawId) return sendJson(res, 400, { ok: false, message: 'معرّف الملف غير صالح.' });
+        let matchedFile = '';
+        try {
+            const entries = fs.readdirSync(UPLOADS_DIR);
+            matchedFile = entries.find(fn => fn === rawId || fn.startsWith(rawId + '.')) || '';
+        } catch (e) {}
+
+        if (!matchedFile) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('File not found');
+            return;
+        }
+
+        const safeFullPath = path.join(UPLOADS_DIR, matchedFile);
+        const ext = path.extname(matchedFile).toLowerCase();
+        const mime = SAFE_UPLOAD_MIME_BY_EXT[ext] || 'application/octet-stream';
+        const forceDownload = reqUrl.searchParams.get('download') === '1';
+
+        fs.stat(safeFullPath, (stErr, st) => {
+            if (stErr || !st || !st.isFile()) {
+                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('File not found');
+                return;
+            }
+            const headers = {
+                'Content-Type': mime,
+                'Content-Length': st.size,
+                'Cache-Control': 'private, max-age=3600'
+            };
+            if (forceDownload) {
+                headers['Content-Disposition'] = `attachment; filename="${sanitizeAttachmentFileName(matchedFile)}"`;
+            }
+            res.writeHead(200, headers);
+            fs.createReadStream(safeFullPath).pipe(res);
+        });
+        return;
     }
 
     if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const requesterId = body.requesterId || getClientIp(req);
-            const isAdminAuth = verifyAdminSecretPin(body.adminPin);
+        readJsonBody(req).then(body => {
+            const requesterId = body && body.requesterId ? String(body.requesterId) : getClientIp(req);
+            const isAdminAuth = verifyAdminSecretPin(body && body.adminPin);
             const quota = checkAndConsumeQuota(requesterId, isAdminAuth);
             if (!quota.allowed) {
                 return sendJson(res, 429, { ok: false, message: quota.reason });
             }
-            const generatedCode = generateControlled88CodeServer(requesterId, isAdminAuth);
-            return sendJson(res, 200, {
-                ok: true,
-                code: generatedCode,
-                displayLabel: formatCodeDisplayServer(generatedCode),
-                remaining: quota.remaining,
-                mode: 'prefix-88-8digits-non-sequential'
-            });
-        } catch (err) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر توليد الكود حالياً.' });
-        }
+            try {
+                const code = generateControlled88CodeServer(requesterId, isAdminAuth);
+                return sendJson(res, 200, {
+                    ok: true,
+                    code,
+                    displayCode: formatCodeDisplayServer(code),
+                    remaining: quota.remaining,
+                    role: isAdminAuth ? 'admin' : 'standard'
+                });
+            } catch (e) {
+                return sendJson(res, 503, { ok: false, message: 'مخزون الأكواد المميزة ممتلئ حالياً.' });
+            }
+        }).catch(() => sendJson(res, 400, { ok: false, message: 'تعذر قراءة الطلب.' }));
+        return;
     }
 
     if (pathname === '/api/codes/assign-special' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
+        readJsonBody(req).then(body => {
             const result = assignSilentSpecialBinding({
-                targetNumber: body.targetNumber,
-                specialCode: body.specialCode,
-                ownerAcct: body.ownerAcct,
-                deviceHint: body.deviceHint
+                targetNumber: body && body.targetNumber,
+                specialCode: body && body.specialCode,
+                ownerAcct: body && body.ownerAcct,
+                deviceHint: body && body.deviceHint
             });
             if (!result.ok) {
                 return sendJson(res, 400, result);
             }
             return sendJson(res, 200, result);
-        } catch (err) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر حفظ الربط الصامت.' });
-        }
-    }
-
-    if (pathname === '/api/auth/request-code' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const rawPhone = toWesternDigitsServer(body.phone || '').trim();
-            const digitsOnly = rawPhone.replace(/[^0-9]/g, '');
-            if (digitsOnly.length < 6) {
-                return sendJson(res, 400, { ok: false, message: 'رقم الجوال غير مكتمل.' });
-            }
-            const normalizedPhone = rawPhone.startsWith('+') ? rawPhone : `+${digitsOnly}`;
-            const code = String(crypto.randomInt(100000, 1000000));
-            const expiresAt = Date.now() + OTP_TTL_MS;
-            pendingVerifications.set(normIdServer(normalizedPhone), {
-                codeHash: hashOtpCode(code),
-                expiresAt,
-                attemptsLeft: OTP_MAX_ATTEMPTS
-            });
-            const dispatchInfo = await dispatchSanadPhoneOtp({
-                phone: normalizedPhone,
-                channel: body.channel,
-                code
-            });
-            return sendJson(res, 200, {
-                ok: true,
-                phone: normalizedPhone,
-                channel: dispatchInfo.channel,
-                deliveredViaGateway: dispatchInfo.deliveredViaGateway,
-                ttlSeconds: Math.floor(OTP_TTL_MS / 1000),
-                guidanceText: dispatchInfo.guidanceText,
-                message: `تم إرسال رمز التحقق عبر منظومة سند إلى ${normalizedPhone}؛ صلاحية الرمز ${Math.floor(OTP_TTL_MS / 1000)} ثانية.`
-            });
-        } catch (err) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر معالجة طلب التفعيل.' });
-        }
-    }
-
-    if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const rawPhone = toWesternDigitsServer(body.phone || '').trim();
-            const digitsOnly = rawPhone.replace(/[^0-9]/g, '');
-            const normalizedPhone = rawPhone.startsWith('+') ? rawPhone : `+${digitsOnly}`;
-            const code = toWesternDigitsServer(body.code || '').trim();
-            const key = normIdServer(normalizedPhone);
-            const entry = pendingVerifications.get(key);
-
-            if (!entry) {
-                return sendJson(res, 400, { ok: false, message: 'لا يوجد طلب تفعيل نشط لهذا الرقم؛ أعد طلب الرمز.' });
-            }
-            if (Date.now() > entry.expiresAt) {
-                pendingVerifications.delete(key);
-                return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية رمز التفعيل (دقيقة واحدة)؛ أعد طلب رمز جديد.' });
-            }
-            if (entry.attemptsLeft <= 0) {
-                pendingVerifications.delete(key);
-                return sendJson(res, 429, { ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق؛ أعد طلب رمز جديد.' });
-            }
-
-            const submittedHash = hashOtpCode(code);
-            const a = Buffer.from(entry.codeHash, 'hex');
-            const b = Buffer.from(submittedHash, 'hex');
-            const isMatch = a.length === b.length && crypto.timingSafeEqual(a, b);
-
-            if (!isMatch) {
-                entry.attemptsLeft -= 1;
-                return sendJson(res, 400, {
-                    ok: false,
-                    message: `رمز التفعيل غير صحيح (المحاولات المتبقية: ${entry.attemptsLeft}).`
-                });
-            }
-
-            pendingVerifications.delete(key);
-            return sendJson(res, 200, { ok: true, phone: normalizedPhone });
-        } catch (err) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر التحقق من الرمز.' });
-        }
+        }).catch(() => sendJson(res, 400, { ok: false, message: 'تعذر تنفيذ الربط الصامت.' }));
+        return;
     }
 
     if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const dispatched = await dispatchAutoInviteAndCode({
-                phone: body.phone,
-                channel: body.channel,
-                inviteCode: body.inviteCode,
-                joinUrl: body.joinUrl,
-                deviceFingerprint: body.deviceFingerprint
+        readJsonBody(req).then(body => {
+            dispatchAutoInviteAndCode(body || {}).then(info => sendJson(res, 200, info)).catch(() => {
+                sendJson(res, 500, { ok: false, message: 'تعذر تجهيز الدعوة.' });
             });
-            return sendJson(res, 200, dispatched);
-        } catch (err) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر تجهيز الدعوة.' });
-        }
+        }).catch(() => sendJson(res, 400, { ok: false, message: 'طلب غير صالح.' }));
+        return;
+    }
+
+    if (pathname === '/api/auth/request-code' && req.method === 'POST') {
+        readJsonBody(req).then(body => {
+            const phone = String((body && body.phone) || '').trim();
+            const channel = String((body && body.channel) || 'sms').trim();
+            if (!phone) {
+                return sendJson(res, 400, { ok: false, message: 'أدخل رقم الجوال أولاً.' });
+            }
+            const code = String(crypto.randomInt(100000, 1000000));
+            const key = normIdServer(phone);
+            const expiresAt = Date.now() + OTP_TTL_MS;
+            pendingVerifications.set(key, {
+                codeHash: hashOtpCode(code),
+                expiresAt,
+                attempts: 0
+            });
+            const ttlSeconds = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
+            dispatchSanadPhoneOtp({ phone, channel, code }).then(delivery => {
+                return sendJson(res, 200, {
+                    ok: true,
+                    phone,
+                    channel: delivery.channel,
+                    deliveredViaGateway: delivery.deliveredViaGateway,
+                    ttlSeconds,
+                    guidanceText: delivery.guidanceText,
+                    message: delivery.deliveredViaGateway
+                        ? `تم إرسال رمز التحقق عبر منظومة سند للرقم ${phone}.`
+                        : `تم تجهيز رمز التحقق للرقم ${phone}؛ افتح تطبيق المراسلة المتاح لديك أو البرنامج المتوفر فيه الرقم لاستلام الرسالة خلال ${ttlSeconds} ثانية.`
+                });
+            }).catch(() => {
+                return sendJson(res, 200, {
+                    ok: true,
+                    phone,
+                    channel,
+                    ttlSeconds,
+                    message: `تم تجهيز رمز التحقق للرقم ${phone} لمدة ${ttlSeconds} ثانية.`
+                });
+            });
+        }).catch(() => sendJson(res, 400, { ok: false, message: 'تعذر إرسال الرمز.' }));
+        return;
+    }
+
+    if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
+        readJsonBody(req).then(body => {
+            const phone = String((body && body.phone) || '').trim();
+            const submittedCode = String((body && body.code) || '').trim();
+            const key = normIdServer(phone);
+            const rec = pendingVerifications.get(key);
+            if (!rec) {
+                return sendJson(res, 400, { ok: false, message: 'لا يوجد طلب تحقق نشط لهذا الرقم، اطلب رمزاً جديداً.' });
+            }
+            if (Date.now() > rec.expiresAt) {
+                pendingVerifications.delete(key);
+                return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية الرمز (دقيقة واحدة)، اطلب رمزاً جديداً.' });
+            }
+            if (rec.attempts >= OTP_MAX_ATTEMPTS) {
+                pendingVerifications.delete(key);
+                return sendJson(res, 429, { ok: false, message: 'تم تجاوز الحد المسموح للمحاولات.' });
+            }
+            rec.attempts += 1;
+            const submittedHash = hashOtpCode(toWesternDigitsServer(submittedCode));
+            const a = Buffer.from(rec.codeHash, 'utf8');
+            const b = Buffer.from(submittedHash, 'utf8');
+            const isMatch = a.length === b.length && crypto.timingSafeEqual(a, b);
+            if (!isMatch) {
+                return sendJson(res, 400, { ok: false, message: 'رمز التفعيل غير صحيح.' });
+            }
+            pendingVerifications.delete(key);
+            return sendJson(res, 200, { ok: true, phone });
+        }).catch(() => sendJson(res, 400, { ok: false, message: 'تعذر التحقق من الرمز.' }));
+        return;
     }
 
     if (pathname === '/api/ai/chat' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const reply = await generateAiAssistantReply(body.prompt || '', body.mode || 'chat');
-            return sendJson(res, 200, { ok: true, reply });
-        } catch (err) {
-            return sendJson(res, 400, { ok: false, reply: 'تعذر معالجة الطلب حالياً.' });
-        }
+        readJsonBody(req).then(body => {
+            const prompt = String((body && body.prompt) || '').trim();
+            const mode = String((body && body.mode) || 'chat').trim();
+            generateAiAssistantReply(prompt, mode).then(reply => sendJson(res, 200, { ok: true, reply })).catch(() => {
+                sendJson(res, 200, { ok: true, reply: 'مساعد سند AI جاهز للرد.' });
+            });
+        }).catch(() => sendJson(res, 400, { ok: false, message: 'طلب غير صالح.' }));
+        return;
     }
 
     if (pathname === '/api/ai/translate' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const targetLang = body.targetLang === 'en' ? 'en' : 'ar';
-            const translated = await translateTextSmart(body.text || '', targetLang);
-            return sendJson(res, 200, { ok: true, translated, targetLang });
-        } catch (err) {
-            return sendJson(res, 400, { ok: false, translated: '' });
-        }
-    }
-
-    if (pathname === '/api/sync' && req.method === 'POST') {
-        try {
-            const payload = await readJsonBody(req);
-            processIncomingPacket(payload, null);
-            return sendJson(res, 200, {
-                ok: true,
-                cursor: eventCursor,
-                onlineIds: getOnlineIdsList()
+        readJsonBody(req).then(body => {
+            const text = String((body && body.text) || '').trim();
+            const targetLang = (body && body.targetLang === 'en') ? 'en' : 'ar';
+            translateTextSmart(text, targetLang).then(translated => sendJson(res, 200, { ok: true, translated })).catch(() => {
+                sendJson(res, 200, { ok: true, translated: text });
             });
-        } catch (err) {
-            const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
-            return sendJson(res, status, { ok: false });
-        }
+        }).catch(() => sendJson(res, 400, { ok: false, message: 'تعذر الترجمة.' }));
+        return;
     }
 
-    if (pathname === '/api/sync' && req.method === 'GET') {
-        const since = Math.max(0, Number(reqUrl.searchParams.get('since') || 0));
+    if (pathname === '/api/sync/push' && req.method === 'POST') {
+        readJsonBody(req).then(body => {
+            processIncomingPacket(body, null);
+            sendJson(res, 200, { ok: true, cursor: eventCursor });
+        }).catch(() => sendJson(res, 400, { ok: false }));
+        return;
+    }
+
+    if (pathname === '/api/sync/poll' && req.method === 'GET') {
+        const since = Math.max(0, Number(reqUrl.searchParams.get('since') || '0') || 0);
         const rawIds = String(reqUrl.searchParams.get('ids') || '');
-        const watchedList = rawIds.split(',').map(normIdServer).filter(Boolean);
-        touchPresenceIds(watchedList);
-        const watchedSet = new Set(watchedList);
+        const watched = new Set(rawIds.split(',').map(normIdServer).filter(Boolean));
+        touchPresenceIds(Array.from(watched));
 
         const events = syncEvents.filter(ev => {
             if (!ev || typeof ev.cursor !== 'number' || ev.cursor <= since) return false;
-            if (!watchedSet.size) return true;
-            const f = normIdServer(ev.from);
-            const t = normIdServer(ev.to);
-            if (f && isBlockedServer(f, watchedList[0] || '')) return false;
-            return (t && watchedSet.has(t)) || (f && watchedSet.has(f));
+            const toNorm = normIdServer(ev.to);
+            const fromNorm = normIdServer(ev.from);
+            if (toNorm && fromNorm && isBlockedServer(fromNorm, toNorm)) return false;
+            if (!watched.size) return true;
+            if (toNorm && watched.has(toNorm)) return true;
+            if (fromNorm && watched.has(fromNorm)) return true;
+            return false;
         });
 
         return sendJson(res, 200, {
@@ -4639,39 +4759,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/manifest.json') {
-        res.writeHead(200, {
-            'Content-Type': 'application/manifest+json; charset=utf-8',
-            'Cache-Control': 'no-cache'
-        });
-        return res.end(manifestPayload);
+        res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(manifestPayload);
+        return;
     }
 
     if (pathname === '/sw.js') {
-        res.writeHead(200, {
-            'Content-Type': 'application/javascript; charset=utf-8',
-            'Cache-Control': 'no-cache'
-        });
-        return res.end(swContent);
+        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(swContent);
+        return;
     }
 
     if (pathname === '/sanad-radio.m3u') {
-        res.writeHead(200, {
-            'Content-Type': 'audio/x-mpegurl; charset=utf-8',
-            'Cache-Control': 'no-cache'
-        });
-        return res.end(buildDynamicM3uContent());
-    }
-
-    if (pathname === '/sanad-radio-playlist.js') {
-        const playlistJs = `window.SANAD_RADIO_PLAYLIST = {
-            version: '${APP_VERSION}',
-            tracks: ${JSON.stringify([{ id: 'promo', title: 'برومو إذاعة سند AI - البث المباشر', url: LOCAL_RADIO_URL || '/sanad-radio-promo.mp3' }].concat(SANAD_EXTRA_TRACKS))}
-        };`;
-        res.writeHead(200, {
-            'Content-Type': 'application/javascript; charset=utf-8',
-            'Cache-Control': 'no-cache'
-        });
-        return res.end(playlistJs);
+        res.writeHead(200, { 'Content-Type': 'audio/x-mpegurl; charset=utf-8', 'Cache-Control': 'no-cache' });
+        res.end(buildDynamicM3uContent());
+        return;
     }
 
     if (
@@ -4683,51 +4785,68 @@ const server = http.createServer(async (req, res) => {
     ) {
         const asset = getIconAssetForRoute(pathname);
         res.writeHead(200, {
-            'Content-Type': asset.mimeType || 'image/png',
-            'Cache-Control': 'public, max-age=3600'
+            'Content-Type': asset.mimeType,
+            'Cache-Control': 'public, max-age=86400'
         });
-        return res.end(asset.buffer);
+        res.end(asset.buffer);
+        return;
     }
 
-    const mediaExt = path.extname(pathname).toLowerCase();
-    if (MEDIA_MIME_TYPES[mediaExt]) {
-        const safeMediaPath = resolveSafeMediaFilePath(pathname);
-        if (!safeMediaPath || !fs.existsSync(safeMediaPath)) {
-            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-            return res.end('Media file not found');
+    if (/\.(mp3|m4a|mp4)$/i.test(pathname)) {
+        const safeFilePath = resolveSafeMediaFilePath(pathname);
+        if (!safeFilePath) {
+            res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Forbidden');
+            return;
         }
-        const stat = fs.statSync(safeMediaPath);
-        const mimeType = MEDIA_MIME_TYPES[mediaExt];
-        const rangeHeader = req.headers.range;
-
-        if (rangeHeader) {
-            const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
-            const start = match && match[1] ? Number(match[1]) : 0;
-            const end = match && match[2] ? Math.min(Number(match[2]), stat.size - 1) : stat.size - 1;
-            if (start >= stat.size || isNaN(start) || isNaN(end) || start > end) {
-                res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` });
-                return res.end();
+        fs.stat(safeFilePath, (err, stats) => {
+            if (err || !stats || !stats.isFile()) {
+                res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+                res.end('Media file not found');
+                return;
             }
-            res.writeHead(206, {
-                'Content-Range': `bytes ${start}-${end}/${stat.size}`,
-                'Accept-Ranges': 'bytes',
-                'Content-Length': end - start + 1,
-                'Content-Type': mimeType
-            });
-            return fs.createReadStream(safeMediaPath, { start, end }).pipe(res);
-        }
+            const ext = path.extname(safeFilePath).toLowerCase();
+            const mimeType = MEDIA_MIME_TYPES[ext] || 'application/octet-stream';
+            const totalSize = stats.size;
+            const rangeHeader = req.headers.range;
 
-        res.writeHead(200, {
-            'Accept-Ranges': 'bytes',
-            'Content-Length': stat.size,
-            'Content-Type': mimeType
+            if (rangeHeader) {
+                const match = /bytes=(\d*)-(\d*)/.exec(String(rangeHeader));
+                const start = match && match[1] ? Number(match[1]) : 0;
+                const end = match && match[2] ? Math.min(Number(match[2]), totalSize - 1) : totalSize - 1;
+                if (isNaN(start) || isNaN(end) || start > end || start >= totalSize) {
+                    res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+                    res.end();
+                    return;
+                }
+                const chunkSize = end - start + 1;
+                res.writeHead(206, {
+                    'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+                    'Accept-Ranges': 'bytes',
+                    'Content-Length': chunkSize,
+                    'Content-Type': mimeType,
+                    'Cache-Control': 'public, max-age=3600'
+                });
+                fs.createReadStream(safeFilePath, { start, end }).pipe(res);
+                return;
+            }
+
+            res.writeHead(200, {
+                'Content-Length': totalSize,
+                'Accept-Ranges': 'bytes',
+                'Content-Type': mimeType,
+                'Cache-Control': 'public, max-age=3600'
+            });
+            fs.createReadStream(safeFilePath).pipe(res);
         });
-        return fs.createReadStream(safeMediaPath).pipe(res);
+        return;
     }
 
     res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-cache, no-store, must-revalidate'
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
     });
     res.end(htmlContent);
 });
@@ -4738,10 +4857,10 @@ wss.on('connection', socket => {
     socket._sanadIds = new Set();
     socket.send(JSON.stringify({ type: 'online_users', ids: getOnlineIdsList() }));
 
-    socket.on('message', rawData => {
+    socket.on('message', rawMsg => {
         try {
-            const parsed = JSON.parse(String(rawData || '{}'));
-            processIncomingPacket(parsed, socket);
+            const pkt = JSON.parse(String(rawMsg || '{}'));
+            processIncomingPacket(pkt, socket);
         } catch (e) {}
     });
 
@@ -4753,12 +4872,25 @@ wss.on('connection', socket => {
                     setVal.delete(socket);
                     if (setVal.size === 0) presenceMap.delete(id);
                 }
+                lastSeenMap.set(id, Date.now());
             });
         }
         broadcastOnlineUsersWs();
     });
 });
 
+server.on('error', err => {
+    console.error('Sanad server error:', err && err.message ? err.message : err);
+});
+
+process.on('uncaughtException', err => {
+    console.error('Sanad uncaughtException (kept alive):', err && err.message ? err.message : err);
+});
+
+process.on('unhandledRejection', reason => {
+    console.error('Sanad unhandledRejection (kept alive):', reason);
+});
+
 server.listen(PORT, '0.0.0.0', () => {
-    console.log(`${SYSTEM_SCIENTIFIC_NAME} v${APP_VERSION} running on port ${PORT}`);
+    console.log(`${SYSTEM_SCIENTIFIC_NAME} v${APP_VERSION} running on port ${PORT} (24/7 mode)`);
 });

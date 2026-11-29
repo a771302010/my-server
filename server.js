@@ -7,7 +7,7 @@ const { WebSocketServer } = require('ws');
 // ============================================================================
 // 1. الإعدادات والثوابت العامة للمنظومة (تشغيل متواصل + مهلة تحقق دقيقة كاملة)
 // ============================================================================
-const APP_VERSION = '13.2.5';
+const APP_VERSION = '13.3.0';
 const PORT = process.env.PORT || 3000;
 const ICON_BG_HEX = '#134e5e';
 const SYSTEM_SCIENTIFIC_NAME = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
@@ -203,7 +203,6 @@ function computeLocalPrayerTimings(lat, lon, tzOffsetHours = 3) {
     const safeLon = Number.isFinite(Number(lon)) ? Number(lon) : 45.0187;
     const tz = Number.isFinite(Number(tzOffsetHours)) ? Number(tzOffsetHours) : 3;
 
-    // معادلة فلكية مبسطة ومستقرة للشروق والظهر والغروب والمواقيت التقريبية
     const decl = toDeg(0.4093 * Math.sin((2 * Math.PI / 365) * (dayOfYear - 81)));
     const latRad = toRad(safeLat);
     const declRad = toRad(decl);
@@ -723,7 +722,7 @@ async function callGeminiText(systemPrompt, userPrompt) {
                     contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
                 })
             },
-            4000
+            4500
         );
         if (resp && resp.ok) {
             const data = await resp.json();
@@ -744,6 +743,13 @@ function polishEnglishTextLocal(raw) {
     return out;
 }
 
+function polishArabicTextLocal(raw) {
+    return String(raw || '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/\s+([،.!?؛:])/g, '$1');
+}
+
 async function generateAiAssistantReply(promptText, mode) {
     const q = String(promptText || '').trim();
     if (mode === 'polish_en') {
@@ -758,7 +764,7 @@ async function generateAiAssistantReply(promptText, mode) {
             'أنت مساعد لغوي عربي داخل تطبيق سند AI. حسّن الصياغة العربية لتكون واضحة وفصيحة وسليمة مع الحفاظ الكامل على المعنى.',
             q
         );
-        return aiAr || q;
+        return aiAr || polishArabicTextLocal(q);
     }
 
     const aiOut = await callGeminiText(
@@ -780,7 +786,73 @@ async function generateAiAssistantReply(promptText, mode) {
     if (/باب المندب|المخاء|طقس|رياح|مد|جزر|بحر|اقمار|weather|marine/i.test(q)) {
         return 'لوحة الطقس والرياح والمد والجزر في سند AI مدعومة ببيانات الرصد الجوي والبحري والأقمار الصناعية لمضيق باب المندب والمخاء وعدن والحديدة وسواحل العالم.';
     }
-    return `بخصوص سؤالك («${q.slice(0, 120)}»): مساعد سند AI متاح للرد الفوري ومساعدتك في اللغة الإنجليزية والعربية والترجمة والنسخ الاحتياطية وإذاعة سند.`;
+    return `بخصوص سؤالك («${q.slice(0, 120)}»): مساعد سند AI متاح للرد الفوري ومساعدتك في اللغة الإنجليزية والعربية والترجمة وتلخيص المحادثات والنسخ الاحتياطية وإذاعة سند.`;
+}
+
+async function summarizeConversationSmart(messagesList, peerLabel) {
+    const cleanMsgs = (Array.isArray(messagesList) ? messagesList : [])
+        .filter(m => m && !m.deleted && (m.text || m.fileName || m.kind === 'audio'))
+        .slice(-40);
+
+    if (!cleanMsgs.length) {
+        return 'لا توجد رسائل كافية في هذه المحادثة لتوليد ملخص ذكي.';
+    }
+
+    const transcript = cleanMsgs
+        .map(m => {
+            const who = m.from === 'me' ? 'المرسل (أنا)' : (m.senderName || peerLabel || 'الطرف الآخر');
+            const body = m.text || (m.kind === 'audio' ? '[رسالة صوتية]' : `[مرفق: ${m.fileName || 'ملف'}]`);
+            return `${who}: ${body}`;
+        })
+        .join('\n');
+
+    const aiSummary = await callGeminiText(
+        'أنت محلل محادثات ذكي داخل منظومة سند AI. لخّص المحادثة التالية بإيجاز واضح بالعربية، واذكر أهم النقاط والقرارات أو المهام المطلوبة إن وُجدت.',
+        transcript
+    );
+    if (aiSummary) return aiSummary;
+
+    const textItems = cleanMsgs.map(m => m.text).filter(Boolean);
+    const highlights = textItems.slice(-4).map((t, i) => `${i + 1}. ${t.slice(0, 90)}`);
+    return `ملخص المحادثة مع «${peerLabel || 'الطرف الآخر'}» (${cleanMsgs.length} رسالة):\n` +
+        (highlights.length ? highlights.join('\n') : 'تتضمن المحادثة تبادل رسائل صوتية أو مرفقات.');
+}
+
+async function generateSmartRepliesSmart(lastIncomingText, contextText) {
+    const src = String(lastIncomingText || contextText || '').trim();
+    if (!src) {
+        return [
+            'أهلاً بك، كيف يمكنني مساعدتك اليوم؟',
+            'تم الاستلام، سأتابع وأوافيك بالتفاصيل.',
+            'تمام، يرجى تأكيد الموعد أو التفاصيل.'
+        ];
+    }
+
+    const aiOut = await callGeminiText(
+        'اقترح 3 ردود قصيرة ومناسبة للرسالة التالية في تطبيق مراسلة، كل رد في سطر مستقل بدون ترقيم أو مقدمات.',
+        src
+    );
+    if (aiOut) {
+        const lines = aiOut
+            .split(/\r?\n/)
+            .map(l => l.replace(/^[\-\*\d\.\)\s]+/, '').trim())
+            .filter(Boolean)
+            .slice(0, 3);
+        if (lines.length >= 2) return lines;
+    }
+
+    if (/\?|؟|متى|وين|كيف|when|where|how|what/i.test(src)) {
+        return [
+            'سأتحقق من ذلك فوراً وأرد عليك.',
+            'الموعد مناسب، تفضل بتأكيد التفاصيل.',
+            'يرجى توضيح المطلوب بدقة أكثر.'
+        ];
+    }
+    return [
+        'شكراً لك، تم الاستلام والتسجيل.',
+        'ممتاز، نواصل التنسيق على هذا الأساس.',
+        'حسناً، سأراجع وأبلغك قريباً.'
+    ];
 }
 
 async function translateTextSmart(text, targetLang) {
@@ -803,7 +875,7 @@ async function translateTextSmart(text, targetLang) {
             if (tr && !/MYMEMORY WARNING/i.test(tr)) return String(tr).trim();
         }
     } catch (e) {}
-    return targetLang === 'en' ? polishEnglishTextLocal(src) : src;
+    return targetLang === 'en' ? polishEnglishTextLocal(src) : polishArabicTextLocal(src);
 }
 
 // ============================================================================
@@ -1226,7 +1298,7 @@ const htmlContent = `<!DOCTYPE html>
             var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
             document.documentElement.setAttribute('lang', dict.lang);
             document.documentElement.setAttribute('dir', dict.dir);
-            try { localStorage.setItem('sanad1325_lang', sanadUiLang); } catch (e) {}
+            try { localStorage.setItem('sanad1330_lang', sanadUiLang); } catch (e) {}
 
             Object.keys(dict.tabs).forEach(function(k) {
                 SANAD_TAB_LABELS[k] = dict.tabs[k];
@@ -1475,6 +1547,9 @@ const htmlContent = `<!DOCTYPE html>
                     <span id="peer-status" class="text-[11px] font-semibold calm-sage-text shrink-0">جلسة نشطة</span>
                 </div>
                 <div class="flex items-center gap-2 shrink-0 text-[11px]">
+                    <button type="button" onclick="summarizeCurrentThreadAi()" class="text-[#8fd8c7] hover:text-white font-semibold flex items-center gap-1" title="تلخيص المحادثة بالذكاء الاصطناعي">
+                        <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i><span>تلخيص</span>
+                    </button>
                     <button type="button" onclick="shareSanadWithIconAndLink()" class="text-[#7ad7be] hover:text-white font-semibold flex items-center gap-1" title="مشاركة الرابط والأيقونة">
                         <img src="/icon-192.png" alt="" class="w-3.5 h-3.5 rounded-sm object-cover">
                         <span>مشاركة</span>
@@ -1484,6 +1559,11 @@ const htmlContent = `<!DOCTYPE html>
                     <button type="button" id="chat-block-btn" onclick="toggleBlockCurrentPeer()" class="text-[#e0bd78] hover:text-[#ebd096] font-medium">حظر</button>
                     <button type="button" onclick="clearThreadMsgs()" class="text-[#e698a0] hover:text-[#f0b3b9] font-medium">مسح</button>
                 </div>
+            </div>
+
+            <div id="smart-replies-bar" class="hidden px-3 py-1.5 bg-[#132028] border-b border-[#253845] flex items-center gap-1.5 overflow-x-auto text-[11px] shrink-0">
+                <span class="text-[#8fd8c7] font-bold shrink-0"><i class="fa-solid fa-sparkles ml-1"></i>ردود ذكية:</span>
+                <div id="smart-replies-chips" class="flex items-center gap-1.5"></div>
             </div>
 
             <div id="msgs-box" class="flex-1 overflow-y-auto p-3.5 space-y-3 custom-scrollbar"></div>
@@ -1517,6 +1597,7 @@ const htmlContent = `<!DOCTYPE html>
                     <i class="fa-solid fa-share-nodes text-xs"></i>
                 </button>
                 <button type="button" onclick="polishComposerEnglish()" title="تحسين صياغة الإنجليزية في النص المكتوب" class="text-[#7ad7be] hover:text-white bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] px-2 py-2 rounded-xl text-[11px] font-mono font-bold shrink-0 transition">EN+</button>
+                <button type="button" onclick="requestSmartRepliesForThread()" title="اقتراح ردود ذكية" class="text-[#8fd8c7] hover:text-white bg-[#1c3440] hover:bg-[#244352] border border-[#2d5363] px-2 py-2 rounded-xl text-[11px] font-bold shrink-0 transition"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
                 <textarea id="msg-box-input" rows="1" oninput="autoResizeComposer(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendTextMsg();}" placeholder="اكتب رسالتك (عربي / English) أو سجّل صوتك..." class="flex-1 bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 sanad-composer-font text-white placeholder-[#8fa6b3] focus:outline-none focus:border-[#4fa69b] resize-none max-h-28 overflow-y-auto custom-scrollbar"></textarea>
                 <button type="button" onclick="sendTextMsg()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow shrink-0"><i class="fa-solid fa-paper-plane"></i></button>
             </div>
@@ -1672,10 +1753,16 @@ const htmlContent = `<!DOCTYPE html>
                         <span class="text-[10px] font-mono bg-[#121d24] text-[#8fd8c7] border border-[#2d5363] px-2 py-0.5 rounded-full shrink-0">v${APP_VERSION}</span>
                     </div>
                     <p class="text-xs text-[#c7d8e0]">${SYSTEM_SCIENTIFIC_NAME}.</p>
-                    <button type="button" onclick="shareSanadWithIconAndLink()" class="mt-1 bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5">
-                        <img src="/icon-192.png" alt="أيقونة" class="w-3.5 h-3.5 rounded-sm object-cover">
-                        <span>مشاركة الرابط مع الأيقونة</span>
-                    </button>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5">
+                            <img src="/icon-192.png" alt="أيقونة" class="w-3.5 h-3.5 rounded-sm object-cover">
+                            <span>مشاركة الرابط مع الأيقونة</span>
+                        </button>
+                        <button type="button" onclick="summarizeCurrentThreadAi()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>تلخيص الدردشة</span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -1811,13 +1898,20 @@ const htmlContent = `<!DOCTYPE html>
             </div>
 
             <div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-2.5 text-xs">
-                <h3 class="text-sm font-bold text-[#8fd8c7]"><i class="fa-solid fa-brain ml-1"></i> مساعد سند AI (عربي / English)</h3>
-                <div id="ai-log" class="bg-[#121d24] border border-[#253845] rounded-xl p-3 h-40 overflow-y-auto space-y-2 custom-scrollbar">
-                    <div class="text-[#9eb3be]">مرحباً بك في مساعد سند AI (v${APP_VERSION}). اسألني بالعربية أو الإنجليزية وسأرد عليك فوراً.</div>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 class="text-sm font-bold text-[#8fd8c7]"><i class="fa-solid fa-brain ml-1"></i> مساعد سند AI (عربي / English)</h3>
+                    <div class="flex gap-1.5">
+                        <button type="button" onclick="summarizeCurrentThreadAi()" class="bg-[#1c3440] hover:bg-[#244352] border border-[#2d5363] text-[#8fd8c7] px-2.5 py-1 rounded-lg text-[11px] font-semibold">تلخيص المحادثة</button>
+                        <button type="button" onclick="requestSmartRepliesForThread()" class="bg-[#1a3833] hover:bg-[#214741] border border-[#2c5c53] text-[#7ad7be] px-2.5 py-1 rounded-lg text-[11px] font-semibold">ردود ذكية</button>
+                    </div>
+                </div>
+                <div id="ai-log" class="bg-[#121d24] border border-[#253845] rounded-xl p-3 h-44 overflow-y-auto space-y-2 custom-scrollbar whitespace-pre-line">
+                    <div class="text-[#9eb3be]">مرحباً بك في مساعد سند AI (v${APP_VERSION}). اسألني بالعربية أو الإنجليزية، أو اطلب تلخيص المحادثة أو تحسين الصياغة أو ترجمة النصوص.</div>
                 </div>
                 <div class="flex gap-2 flex-wrap">
-                    <input type="text" id="ai-q" onkeydown="if(event.key==='Enter')askSanadAI('chat')" placeholder="اسأل أو اكتب نصاً إنجليزياً لتحسينه..." class="flex-1 min-w-[180px] bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+                    <input type="text" id="ai-q" onkeydown="if(event.key==='Enter')askSanadAI('chat')" placeholder="اسأل أو اكتب نصاً لتحسينه أو ترجمته..." class="flex-1 min-w-[180px] bg-[#121d24] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
                     <button type="button" onclick="askSanadAI('chat')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3.5 py-2 rounded-xl text-xs font-semibold">إرسال</button>
+                    <button type="button" onclick="askSanadAI('polish_ar')" class="bg-[#1e2f3a] hover:bg-[#263b49] border border-[#2d4352] text-[#8fd8c7] px-3 py-2 rounded-xl text-xs font-semibold">تحسين عربي</button>
                     <button type="button" onclick="askSanadAI('polish_en')" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-2 rounded-xl text-xs font-mono font-semibold">تحسين EN</button>
                 </div>
             </div>
@@ -2423,7 +2517,7 @@ const htmlContent = `<!DOCTYPE html>
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ text: m.text, targetLang: targetLang })
-            }, 3500)
+            }, 4000)
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 translationsByMsgId[msgId] = (data && data.translated) ? data.translated : m.text;
@@ -2437,23 +2531,118 @@ const htmlContent = `<!DOCTYPE html>
 
         function polishComposerEnglish() {
             var inp = document.getElementById('msg-box-input');
-            if (!inp || !inp.value.trim()) return copyStringToClipboard('', 'اكتب نصاً إنجليزياً لتحسين صياغته');
+            if (!inp || !inp.value.trim()) return copyStringToClipboard('', 'اكتب نصاً لتحسين صياغته');
             var rawText = inp.value.trim();
-            copyStringToClipboard('', 'Improving English phrasing...');
+            var isAr = /[\u0600-\u06FF]/.test(rawText) && !/[a-zA-Z]{3,}/.test(rawText);
+            var mode = isAr ? 'polish_ar' : 'polish_en';
+            copyStringToClipboard('', isAr ? 'جاري تحسين الصياغة العربية...' : 'Improving English phrasing...');
             fetchClientWithTimeout('/api/ai/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prompt: rawText, mode: 'polish_en' })
-            }, 3500)
+                body: JSON.stringify({ prompt: rawText, mode: mode })
+            }, 4000)
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (data && data.reply) {
                     inp.value = data.reply;
                     autoResizeComposer(inp);
-                    copyStringToClipboard('', 'English phrasing improved');
+                    copyStringToClipboard('', isAr ? 'تم تحسين الصياغة العربية' : 'English phrasing improved');
                 }
             })
             .catch(function() {});
+        }
+
+        function applySmartReplySuggestion(replyText) {
+            var inp = document.getElementById('msg-box-input');
+            if (!inp) return;
+            inp.value = replyText;
+            autoResizeComposer(inp);
+            inp.focus();
+            copyStringToClipboard('', 'تم إدراج الرد الذكي');
+        }
+
+        function renderSmartRepliesBar(suggestions) {
+            var bar = document.getElementById('smart-replies-bar');
+            var chips = document.getElementById('smart-replies-chips');
+            if (!bar || !chips) return;
+            var list = Array.isArray(suggestions) ? suggestions.filter(Boolean).slice(0, 3) : [];
+            if (!list.length) {
+                bar.classList.add('hidden');
+                return;
+            }
+            chips.innerHTML = list.map(function(txt) {
+                return '<button type="button" onclick="applySmartReplySuggestion(\'' + escapeJsSingle(txt) + '\')" class="bg-[#1c3440] hover:bg-[#244352] border border-[#2d5363] text-[#e6eff2] px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">' + escapeHtml(txt) + '</button>';
+            }).join('');
+            bar.classList.remove('hidden');
+        }
+
+        function requestSmartRepliesForThread() {
+            var list = getThreadMap()[currentPeer] || [];
+            var lastIncoming = '';
+            for (var i = list.length - 1; i >= 0; i--) {
+                if (list[i] && list[i].from === 'them' && list[i].text) {
+                    lastIncoming = list[i].text;
+                    break;
+                }
+            }
+            var lastAny = lastIncoming || (list.length && list[list.length - 1].text) || '';
+            copyStringToClipboard('', 'جاري توليد ردود ذكية...');
+            fetchClientWithTimeout('/api/ai/smart-replies', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lastMessage: lastIncoming, context: lastAny })
+            }, 4000)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data && Array.isArray(data.replies) && data.replies.length) {
+                    renderSmartRepliesBar(data.replies);
+                    copyStringToClipboard('', 'الردود الذكية جاهزة أعلى الرسائل');
+                }
+            })
+            .catch(function() {
+                renderSmartRepliesBar([
+                    'تم الاستلام، شكراً لك.',
+                    'سأراجع وأوافيك بالتفاصيل قريباً.',
+                    'مناسب جداً، تفضل بالمتابعة.'
+                ]);
+            });
+        }
+
+        function summarizeCurrentThreadAi() {
+            if (!currentPeer) return copyStringToClipboard('', 'اختر محادثة أولاً لتلخيصها');
+            var list = getThreadMap()[currentPeer] || [];
+            var peerLabel = resolveContactName(currentPeer) || currentPeer;
+            copyStringToClipboard('', 'جاري تلخيص المحادثة بالذكاء الاصطناعي...');
+            setPane('ai');
+
+            var log = document.getElementById('ai-log');
+            var pendingId = 'ai-sum-' + Date.now();
+            if (log) {
+                log.innerHTML += '<div id="' + pendingId + '" class="bg-[#17242d] border border-[#2c5c53] text-[#8fd8c7] px-3 py-2 rounded-xl">جاري تحليل وتلخيص المحادثة مع «' + escapeHtml(peerLabel) + '»...</div>';
+                log.scrollTop = log.scrollHeight;
+            }
+
+            fetchClientWithTimeout('/api/ai/summarize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ peerLabel: peerLabel, messages: list.slice(-40) })
+            }, 5000)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var sumTxt = (data && data.summary) ? data.summary : 'تعذر توليد الملخص حالياً.';
+                if (log) {
+                    var el = document.getElementById(pendingId);
+                    var formattedHtml = '<div><b class="text-[#7ad7be]">تلخيص المحادثة (' + escapeHtml(peerLabel) + '):</b><div class="mt-1 text-[#e6eff2] whitespace-pre-line">' + escapeHtml(sumTxt) + '</div></div>';
+                    if (el) el.innerHTML = formattedHtml;
+                    log.scrollTop = log.scrollHeight;
+                }
+            })
+            .catch(function() {
+                if (log) {
+                    var el = document.getElementById(pendingId);
+                    if (el) el.textContent = 'تعذر الاتصال بخدمة التلخيص حالياً.';
+                }
+            });
         }
 
         function getSelectedRadioInfo() {
@@ -3296,7 +3485,7 @@ const htmlContent = `<!DOCTYPE html>
 
         function loadSavedState() {
             try {
-                var savedLang = localStorage.getItem('sanad1325_lang') || localStorage.getItem('sanad1324_lang') || localStorage.getItem('sanad1323_lang') || localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang');
+                var savedLang = localStorage.getItem('sanad1330_lang') || localStorage.getItem('sanad1325_lang') || localStorage.getItem('sanad1324_lang') || localStorage.getItem('sanad1323_lang') || localStorage.getItem('sanad1322_lang') || localStorage.getItem('sanad1321_lang');
                 if (savedLang === 'en') {
                     sanadUiLang = 'en';
                     var dict = SANAD_I18N.en;
@@ -3311,7 +3500,7 @@ const htmlContent = `<!DOCTYPE html>
                 var vault = rawVault ? JSON.parse(rawVault) : null;
 
                 var pickKey = function(suffix) {
-                    var prefixes = ['sanad1325_', 'sanad1324_', 'sanad1323_', 'sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_'];
+                    var prefixes = ['sanad1330_', 'sanad1325_', 'sanad1324_', 'sanad1323_', 'sanad1322_', 'sanad1321_', 'sanad1320_', 'sanad1311_', 'sanad1310_', 'sanad1300_', 'sanad1290_', 'sanad1280_'];
                     for (var i = 0; i < prefixes.length; i++) {
                         var v = localStorage.getItem(prefixes[i] + suffix);
                         if (v !== null && v !== undefined && v !== '') return v;
@@ -3375,15 +3564,15 @@ const htmlContent = `<!DOCTYPE html>
                     cursor: lastSyncCursor
                 };
                 var serialized = JSON.stringify(snapshotObj);
-                localStorage.setItem('sanad1325_active', activeAcct);
-                localStorage.setItem('sanad1325_accts', JSON.stringify(myAccts));
-                localStorage.setItem('sanad1325_verified', JSON.stringify(verifiedPhonesMap));
-                localStorage.setItem('sanad1325_contacts', JSON.stringify(contacts));
-                localStorage.setItem('sanad1325_blocked', JSON.stringify(blockedArr));
-                localStorage.setItem('sanad1325_threads', JSON.stringify(acctThreads));
-                localStorage.setItem('sanad1325_groups', JSON.stringify(sanadGroups));
-                localStorage.setItem('sanad1325_backups', JSON.stringify(backupRecordsHistory));
-                localStorage.setItem('sanad1325_cursor', String(lastSyncCursor));
+                localStorage.setItem('sanad1330_active', activeAcct);
+                localStorage.setItem('sanad1330_accts', JSON.stringify(myAccts));
+                localStorage.setItem('sanad1330_verified', JSON.stringify(verifiedPhonesMap));
+                localStorage.setItem('sanad1330_contacts', JSON.stringify(contacts));
+                localStorage.setItem('sanad1330_blocked', JSON.stringify(blockedArr));
+                localStorage.setItem('sanad1330_threads', JSON.stringify(acctThreads));
+                localStorage.setItem('sanad1330_groups', JSON.stringify(sanadGroups));
+                localStorage.setItem('sanad1330_backups', JSON.stringify(backupRecordsHistory));
+                localStorage.setItem('sanad1330_cursor', String(lastSyncCursor));
                 localStorage.setItem('sanad_persistent_vault_v1', serialized);
                 localStorage.setItem('sanad_persistent_vault_mirror', serialized);
             } catch (e) {}
@@ -3589,6 +3778,7 @@ const htmlContent = `<!DOCTYPE html>
             if (!clean) return;
             currentPeer = clean;
             clearReplyTarget();
+            renderSmartRepliesBar([]);
             delete unreadByThread[normalizeStr(clean)];
             updateUnreadBadgesUI();
             var callInp = document.getElementById('call-input');
@@ -3901,6 +4091,7 @@ const htmlContent = `<!DOCTYPE html>
 
             var replySnapshot = activeReplyTarget ? Object.assign({}, activeReplyTarget) : null;
             clearReplyTarget();
+            renderSmartRepliesBar([]);
 
             var msgObj = {
                 id: 'm-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -3976,7 +4167,7 @@ const htmlContent = `<!DOCTYPE html>
             if (!inp || !inp.value.trim() || !log) return;
             var q = inp.value.trim();
             inp.value = '';
-            var prefix = (mode === 'polish_en') ? 'EN Polish' : 'أنت';
+            var prefix = (mode === 'polish_en') ? 'EN Polish' : ((mode === 'polish_ar') ? 'تحسين عربي' : 'أنت');
             log.innerHTML += '<div class="bg-[#1d5b69]/70 text-white px-2.5 py-1.5 rounded-lg">' + escapeHtml(prefix) + ': ' + escapeHtml(q) + '</div>';
             var pendingId = 'ai-wait-' + Date.now();
             log.innerHTML += '<div id="' + pendingId + '" class="bg-[#17242d] border border-[#253845] text-[#8fd8c7] px-2.5 py-1.5 rounded-lg">جاري التفكير والرد...</div>';
@@ -4040,381 +4231,423 @@ const htmlContent = `<!DOCTYPE html>
                 }
             };
             pc.onconnectionstatechange = function() {
-                var st = document.getElementById('call-status-msg');
-                if (!pc || !st) return;
-                if (pc.connectionState === 'connected') {
-                    st.textContent = 'متصل عبر منظومة سند';
-                    clearInterval(callDurationTimer);
-                    callSeconds = 0;
-                    callDurationTimer = setInterval(function() {
-                        callSeconds += 1;
-                        var el = document.getElementById('call-timer-el');
-                        if (el) el.textContent = formatSecondsTimer(callSeconds);
-                    }, 1000);
+                if (pc && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed')) {
+                    endActiveCall(false);
                 }
             };
             return pc;
         }
 
-        function launchCall(mode, targetId) {
-            var peer = cleanIdValue(targetId || currentPeer);
-            if (!peer) return copyStringToClipboard('', 'اختر أو اكتب كوداً أو رقماً أولاً');
-            if (isPeerBlocked(peer)) return copyStringToClipboard('', 'هذا الطرف محظور');
-            activeCallPeerId = peer;
+        function startCallTimer() {
+            clearInterval(callDurationTimer);
+            callSeconds = 0;
+            var tEl = document.getElementById('call-timer-el');
+            if (tEl) tEl.textContent = '00:00';
+            callDurationTimer = setInterval(function() {
+                callSeconds += 1;
+                if (tEl) tEl.textContent = formatSecondsTimer(callSeconds);
+            }, 1000);
+        }
+
+        function launchCall(mode, explicitTarget) {
+            var target = cleanIdValue(explicitTarget || currentPeer);
+            if (!target) return copyStringToClipboard('', 'اختر أو أدخل كوداً أو رقماً للاتصال');
+            if (isPeerBlocked(target)) return copyStringToClipboard('', 'هذا الطرف محظور');
+            if (radioPlaying && typeof toggleSanadRadioFm === 'function') toggleSanadRadioFm();
+
+            activeCallPeerId = target;
             activeCallMode = mode === 'video' ? 'video' : 'audio';
             micMuted = false;
-
-            document.getElementById('call-peer-title').textContent = resolveContactName(peer);
-            document.getElementById('call-status-msg').textContent = 'جاري طلب الاتصال...';
-            document.getElementById('accept-btn').classList.add('hidden');
             document.getElementById('call-modal').classList.remove('hidden');
-            playChimeSound();
+            document.getElementById('accept-btn').classList.add('hidden');
+            document.getElementById('call-peer-title').textContent = resolveContactName(target);
+            document.getElementById('call-status-msg').textContent = 'جاري فتح الميكروفون...';
+            document.getElementById('call-mode-label').textContent = activeCallMode === 'video' ? 'مكالمة فيديو مباشرة' : 'مكالمة صوتية مباشرة';
+            document.getElementById('voice-call-card').classList.toggle('hidden', activeCallMode === 'video');
+            document.getElementById('local-video-el').classList.toggle('hidden', activeCallMode !== 'video');
+            document.getElementById('remote-video-el').classList.add('hidden');
 
-            var startSignaling = function() {
-                var conn = ensurePeerConnection(peer);
-                conn.createOffer().then(function(offer) {
+            var constraints = {
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                video: activeCallMode === 'video' ? { facingMode: 'user' } : false
+            };
+
+            navigator.mediaDevices.getUserMedia(constraints).then(function(stream) {
+                localStream = stream;
+                if (activeCallMode === 'video') {
+                    var locVid = document.getElementById('local-video-el');
+                    locVid.srcObject = stream;
+                    locVid.play().catch(function() {});
+                }
+                document.getElementById('call-status-msg').textContent = 'جاري الاتصال...';
+                startCallTimer();
+                var conn = ensurePeerConnection(target);
+                return conn.createOffer().then(function(offer) {
                     return conn.setLocalDescription(offer).then(function() {
                         sendPacketWithFallback({
                             type: 'call_signal',
-                            eventId: 'call-' + Date.now(),
+                            eventId: 'offer-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                             from: activeAcct,
-                            to: peer,
-                            callMode: activeCallMode,
+                            to: target,
                             signalType: 'offer',
+                            mode: activeCallMode,
                             sdp: offer
                         });
                     });
-                }).catch(function() {});
-            };
+                });
+            }).catch(function() {
+                document.getElementById('call-status-msg').textContent = 'تعذر الوصول للميكروفون أو الكاميرا';
+            });
+        }
 
-            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                navigator.mediaDevices.getUserMedia({ audio: true, video: activeCallMode === 'video' }).then(function(stream) {
-                    localStream = stream;
-                    var lv = document.getElementById('local-video-el');
-                    if (activeCallMode === 'video' && lv) { lv.srcObject = stream; lv.classList.remove('hidden'); }
-                    startSignaling();
-                }).catch(startSignaling);
-            } else {
-                startSignaling();
+        function handleIncomingCallSignal(data) {
+            if (!data || !data.from) return;
+            if (isPeerBlocked(data.from)) return;
+            var sender = cleanIdValue(data.from);
+            var sig = data.signalType;
+
+            if (sig === 'offer') {
+                if (activeCallPeerId && normalizeStr(activeCallPeerId) !== normalizeStr(sender)) return;
+                if (radioPlaying && typeof toggleSanadRadioFm === 'function') toggleSanadRadioFm();
+                activeCallPeerId = sender;
+                activeCallMode = data.mode === 'video' ? 'video' : 'audio';
+                pendingOfferData = data;
+                document.getElementById('call-modal').classList.remove('hidden');
+                document.getElementById('call-peer-title').textContent = resolveContactName(sender);
+                document.getElementById('call-status-msg').textContent = 'مكالمة واردة...';
+                document.getElementById('call-mode-label').textContent = activeCallMode === 'video' ? 'مكالمة فيديو واردة' : 'مكالمة صوتية واردة';
+                document.getElementById('accept-btn').classList.remove('hidden');
+                playChimeSound();
+            } else if (sig === 'answer' && pc && data.sdp) {
+                pc.setRemoteDescription(new RTCSessionDescription(data.sdp)).then(function() {
+                    document.getElementById('call-status-msg').textContent = 'متصل الآن';
+                    pendingIceCandidates.forEach(function(c) { pc.addIceCandidate(new RTCIceCandidate(c)).catch(function() {}); });
+                    pendingIceCandidates = [];
+                }).catch(function() {});
+            } else if (sig === 'ice' && data.candidate) {
+                if (pc && pc.remoteDescription) pc.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(function() {});
+                else pendingIceCandidates.push(data.candidate);
+            } else if (sig === 'hangup') {
+                endActiveCall(false);
             }
         }
 
         function answerCall() {
             if (!pendingOfferData) return;
-            var callerId = cleanIdValue(pendingOfferData.from);
-            var mode = pendingOfferData.callMode === 'video' ? 'video' : 'audio';
-            activeCallPeerId = callerId;
-            activeCallMode = mode;
+            var offerData = pendingOfferData;
+            pendingOfferData = null;
             document.getElementById('accept-btn').classList.add('hidden');
-            document.getElementById('call-status-msg').textContent = 'جاري الربط...';
+            document.getElementById('call-status-msg').textContent = 'جاري فتح الصوت...';
 
-            var finishAnswer = function() {
-                var conn = ensurePeerConnection(callerId);
-                conn.setRemoteDescription(new RTCSessionDescription(pendingOfferData.sdp)).then(function() {
+            var constraints = {
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                video: activeCallMode === 'video' ? { facingMode: 'user' } : false
+            };
+
+            navigator.mediaDevices.getUserMedia(constraints).then(function(stream) {
+                localStream = stream;
+                if (activeCallMode === 'video') {
+                    var locVid = document.getElementById('local-video-el');
+                    locVid.srcObject = stream;
+                    locVid.classList.remove('hidden');
+                    locVid.play().catch(function() {});
+                }
+                startCallTimer();
+                var conn = ensurePeerConnection(activeCallPeerId);
+                return conn.setRemoteDescription(new RTCSessionDescription(offerData.sdp)).then(function() {
                     return conn.createAnswer();
                 }).then(function(ans) {
                     return conn.setLocalDescription(ans).then(function() {
                         sendPacketWithFallback({
                             type: 'call_signal',
-                            eventId: 'ans-' + Date.now(),
+                            eventId: 'ans-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                             from: activeAcct,
-                            to: callerId,
+                            to: activeCallPeerId,
                             signalType: 'answer',
                             sdp: ans
                         });
-                        pendingIceCandidates.forEach(function(c) { conn.addIceCandidate(new RTCIceCandidate(c)).catch(function() {}); });
+                        document.getElementById('call-status-msg').textContent = 'متصل الآن';
+                        pendingIceCandidates.forEach(function(c) { pc.addIceCandidate(new RTCIceCandidate(c)).catch(function() {}); });
                         pendingIceCandidates = [];
                     });
-                }).catch(function() {});
-            };
-
-            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                navigator.mediaDevices.getUserMedia({ audio: true, video: mode === 'video' }).then(function(stream) {
-                    localStream = stream;
-                    finishAnswer();
-                }).catch(finishAnswer);
-            } else {
-                finishAnswer();
-            }
+                });
+            }).catch(function() {
+                document.getElementById('call-status-msg').textContent = 'تعذر الوصول للميكروفون';
+            });
         }
 
         function toggleMuteTrack() {
+            if (!localStream) return;
             micMuted = !micMuted;
-            if (localStream) localStream.getAudioTracks().forEach(function(t) { t.enabled = !micMuted; });
-            var ico = document.getElementById('mute-icon');
-            if (ico) ico.className = micMuted ? 'fa-solid fa-microphone-slash text-[#e698a0]' : 'fa-solid fa-microphone';
+            localStream.getAudioTracks().forEach(function(t) { t.enabled = !micMuted; });
+            var icon = document.getElementById('mute-icon');
+            if (icon) icon.className = micMuted ? 'fa-solid fa-microphone-slash text-[#e698a0]' : 'fa-solid fa-microphone';
         }
 
-        function endActiveCall() {
-            if (activeCallPeerId) {
-                sendPacketWithFallback({ type: 'call_signal', eventId: 'end-' + Date.now(), from: activeAcct, to: activeCallPeerId, signalType: 'hangup' });
+        function endActiveCall(notifyPeer) {
+            if (notifyPeer !== false && activeCallPeerId) {
+                sendPacketWithFallback({
+                    type: 'call_signal',
+                    eventId: 'hang-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                    from: activeAcct,
+                    to: activeCallPeerId,
+                    signalType: 'hangup'
+                });
             }
             clearInterval(callDurationTimer);
-            if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+            callDurationTimer = null;
             if (localStream) { localStream.getTracks().forEach(function(t) { try { t.stop(); } catch (e) {} }); localStream = null; }
-            document.getElementById('local-video-el').classList.add('hidden');
-            document.getElementById('remote-video-el').classList.add('hidden');
-            document.getElementById('call-modal').classList.add('hidden');
+            if (pc) { try { pc.close(); } catch (e) {} pc = null; }
             pendingOfferData = null;
             pendingIceCandidates = [];
             activeCallPeerId = null;
+            document.getElementById('call-modal').classList.add('hidden');
+            document.getElementById('accept-btn').classList.add('hidden');
+            document.getElementById('remote-video-el').classList.add('hidden');
+            document.getElementById('local-video-el').classList.add('hidden');
         }
 
-        function handleIncomingCallSignal(pkt) {
-            var fromId = cleanIdValue(pkt.from);
-            if (!fromId || isPeerBlocked(fromId)) return;
-            if (pkt.signalType === 'offer') {
-                pendingOfferData = pkt;
-                pendingIceCandidates = [];
-                activeCallPeerId = fromId;
-                var callerLabel = resolveContactName(fromId);
-                document.getElementById('call-peer-title').textContent = callerLabel;
-                document.getElementById('call-status-msg').textContent = (pkt.callMode === 'video' ? 'مكالمة فيديو واردة...' : 'مكالمة صوتية واردة...');
-                document.getElementById('accept-btn').classList.remove('hidden');
-                document.getElementById('call-modal').classList.remove('hidden');
-                triggerSystemNotification('سند AI • مكالمة واردة من ' + callerLabel, 'اضغط للرد');
-            } else if (pkt.signalType === 'answer' && pc) {
-                pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp)).then(function() {
-                    pendingIceCandidates.forEach(function(c) { pc.addIceCandidate(new RTCIceCandidate(c)).catch(function() {}); });
-                    pendingIceCandidates = [];
-                }).catch(function() {});
-            } else if (pkt.signalType === 'ice' && pkt.candidate) {
-                if (pc && pc.remoteDescription) pc.addIceCandidate(new RTCIceCandidate(pkt.candidate)).catch(function() {});
-                else pendingIceCandidates.push(pkt.candidate);
-            } else if (pkt.signalType === 'hangup') {
-                endActiveCall();
+        function clearThreadMsgs() {
+            if (!currentPeer) return;
+            ensureThreadEntry(activeAcct, currentPeer).length = 0;
+            persistState();
+            renderMsgs();
+        }
+
+        function setWsUiState(state) {
+            var dot = document.getElementById('ws-dot');
+            var lbl = document.getElementById('ws-label');
+            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
+            if (dot) {
+                dot.className = (state === 'online')
+                    ? 'w-2 h-2 rounded-full calm-sage-dot shrink-0'
+                    : 'w-2 h-2 rounded-full bg-[#d9ab57] shrink-0';
+            }
+            if (lbl) {
+                lbl.textContent = (state === 'online') ? dict.wsOnline : dict.wsReconnecting;
+                lbl.className = (state === 'online') ? 'calm-sage-text font-semibold truncate' : 'text-[#e0bd78] font-semibold truncate';
             }
         }
 
-        function getWatchedIds() {
-            var groupIds = sanadGroups.map(function(g) { return g && g.id; }).filter(Boolean);
-            return Array.from(new Set([activeAcct].concat(myAccts).concat(groupIds).map(cleanIdValue).filter(Boolean)));
+        function getAllMyIdentities() {
+            return Array.from(new Set([activeAcct].concat(myAccts).map(cleanIdValue).filter(Boolean)));
+        }
+
+        function sendPacketWithFallback(payload) {
+            if (!payload || typeof payload !== 'object') return;
+            var encoded = JSON.stringify(payload);
+            var sentWs = false;
+            if (ws && ws.readyState === 1) {
+                try { ws.send(encoded); sentWs = true; } catch (e) { sentWs = false; }
+            }
+            if (!sentWs) {
+                fetchClientWithTimeout('/api/sync/push', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: encoded
+                }, 2500).catch(function() {});
+            }
         }
 
         function syncPresenceNow() {
-            var pkt = { type: 'register_ids', activeId: activeAcct, ids: getWatchedIds(), blockedIds: Array.from(blockedIdsSet) };
-            if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(pkt)); } catch (e) {} }
-            fetchClientWithTimeout('/api/sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(pkt)
-            }, 3000).then(function(r) { return r.json(); }).then(function(data) {
-                if (data && Array.isArray(data.onlineIds)) {
-                    onlinePeers = new Set(data.onlineIds);
-                    renderPeerHeader();
-                    renderPresence();
-                }
-            }).catch(function() {});
+            sendPacketWithFallback({
+                type: 'register_ids',
+                activeId: activeAcct,
+                ids: getAllMyIdentities(),
+                blockedIds: Array.from(blockedIdsSet)
+            });
         }
 
-        function sendPacketWithFallback(pkt) {
-            if (!pkt) return;
-            if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(pkt)); } catch (e) {} }
-            fetchClientWithTimeout('/api/sync', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(pkt)
-            }, 3000).catch(function() {});
-        }
+        function handleIncomingSignalPacket(data) {
+            if (!data || typeof data !== 'object') return;
 
-        function handleIncomingServerEvent(ev) {
-            if (!ev || typeof ev !== 'object') return;
-            if (ev.type === 'online_users' && Array.isArray(ev.ids)) {
-                onlinePeers = new Set(ev.ids);
+            if (data.type === 'online_users') {
+                onlinePeers = new Set(Array.isArray(data.ids) ? data.ids.map(normalizeStr) : []);
                 renderPeerHeader();
                 renderPresence();
                 return;
             }
-            if (ev.eventId) {
-                if (seenEventIds.has(ev.eventId)) return;
-                seenEventIds.add(ev.eventId);
+
+            if (data.eventId) {
+                if (seenEventIds.has(data.eventId)) return;
+                seenEventIds.add(data.eventId);
             }
-            if (typeof ev.cursor === 'number' && ev.cursor > lastSyncCursor) lastSyncCursor = ev.cursor;
 
-            var fromId = cleanIdValue(ev.from);
-            var toId = cleanIdValue(ev.to);
-            if (!fromId || isPeerBlocked(fromId)) return;
+            if (data.type === 'call_signal') {
+                handleIncomingCallSignal(data);
+                return;
+            }
 
-            var watched = getWatchedIds();
-            var isForMe = watched.some(function(id) {
-                var n = normalizeStr(id);
-                return n && (n === normalizeStr(toId) || (ev.groupId && n === normalizeStr(ev.groupId)));
-            });
-            if (!isForMe) return;
-
-            if (ev.type === 'delete_message' && ev.msgId) {
-                var peerKeyDel = ev.groupId || fromId;
-                var listDel = ensureThreadEntry(activeAcct, peerKeyDel);
-                var idxDel = listDel.findIndex(function(m) { return m && m.id === ev.msgId; });
-                if (idxDel !== -1) {
-                    listDel.splice(idxDel, 1);
+            if (data.type === 'delete_message' && data.msgId) {
+                var senderNormD = normalizeStr(data.from);
+                var grpD = data.groupId ? sanadGroups.find(function(g) { return normalizeStr(g.id) === normalizeStr(data.groupId); }) : null;
+                var threadKeyD = grpD ? grpD.id : (cleanIdValue(data.from) || currentPeer);
+                var listD = ensureThreadEntry(activeAcct, threadKeyD);
+                var idxD = listD.findIndex(function(m) { return m && m.id === data.msgId; });
+                if (idxD !== -1) {
+                    listD.splice(idxD, 1);
                     persistState();
-                    if (normalizeStr(currentPeer) === normalizeStr(peerKeyDel)) renderMsgs();
+                    if (normalizeStr(currentPeer) === normalizeStr(threadKeyD)) renderMsgs();
                 }
                 return;
             }
 
-            if (ev.type === 'msg_receipt') {
-                var listR = ensureThreadEntry(activeAcct, fromId);
+            if (data.type === 'msg_receipt' && data.from) {
+                var senderNormR = normalizeStr(data.from);
+                var listR = ensureThreadEntry(activeAcct, cleanIdValue(data.from));
+                var changedR = false;
                 listR.forEach(function(m) {
-                    if (m && m.from === 'me' && m.receipt !== 'read') m.receipt = ev.status || 'delivered';
+                    if (m && m.from === 'me' && m.receipt !== 'read') {
+                        m.receipt = data.status === 'read' ? 'read' : 'delivered';
+                        changedR = true;
+                    }
                 });
-                persistState();
-                if (normalizeStr(currentPeer) === normalizeStr(fromId)) renderMsgs();
+                if (changedR) {
+                    persistState();
+                    if (normalizeStr(currentPeer) === senderNormR) renderMsgs();
+                }
                 return;
             }
 
-            if (ev.type === 'call_signal') {
-                handleIncomingCallSignal(ev);
-                return;
-            }
+            if (data.type === 'chat_message' && data.msg) {
+                if (isPeerBlocked(data.from)) return;
+                var senderClean = cleanIdValue(data.from);
+                var grp = data.groupId ? sanadGroups.find(function(g) { return normalizeStr(g.id) === normalizeStr(data.groupId); }) : null;
+                var threadKey = grp ? grp.id : senderClean;
 
-            if (ev.type === 'chat_message' && ev.msg) {
-                var peerKey = ev.groupId || fromId;
-                var list = ensureThreadEntry(activeAcct, peerKey);
-                if (!list.some(function(x) { return x && x.id === ev.msg.id; })) {
-                    list.push({
-                        id: ev.msg.id,
-                        from: 'them',
-                        senderName: ev.senderName || fromId,
-                        kind: ev.msg.kind || 'text',
-                        text: ev.msg.text || '',
-                        fileName: ev.msg.fileName || '',
-                        mediaUrl: ev.msg.mediaUrl || '',
-                        replyTo: ev.msg.replyTo || null,
-                        sentAt: ev.msg.sentAt || formatTimeShort(),
-                        receipt: 'read'
-                    });
-                }
-                if (!contacts.some(function(c) { return normalizeStr(c.id) === normalizeStr(fromId); }) && !ev.groupId) {
-                    contacts.unshift({ name: resolveContactName(fromId) || fromId, id: fromId });
-                }
-                if (!currentPeer) currentPeer = peerKey;
-                persistState();
-                renderPresence();
-                renderQuickChips();
-                if (normalizeStr(currentPeer) === normalizeStr(peerKey) && window.__sanadCurrentTab === 'chats') {
-                    renderMsgs();
+                var list = ensureThreadEntry(activeAcct, threadKey);
+                if (!list.some(function(x) { return x && x.id === data.msg.id; })) {
+                    var incomingMsg = Object.assign({}, data.msg, { from: 'them' });
+                    list.push(incomingMsg);
+                    persistState();
+
+                    var isViewingThis = (window.__sanadCurrentTab === 'chats' && normalizeStr(currentPeer) === normalizeStr(threadKey));
+                    if (isViewingThis) {
+                        renderMsgs();
+                        markCurrentThreadRead();
+                    } else {
+                        var uKey = normalizeStr(threadKey);
+                        unreadByThread[uKey] = (unreadByThread[uKey] || 0) + 1;
+                        updateUnreadBadgesUI();
+                        var previewTxt = incomingMsg.text || (incomingMsg.kind === 'audio' ? 'رسالة صوتية' : (incomingMsg.fileName || 'مرفق'));
+                        showLiveToast(senderClean, previewTxt, threadKey);
+                    }
+
                     sendPacketWithFallback({
                         type: 'msg_receipt',
-                        eventId: 'rcpt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                        eventId: 'deliv-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
                         from: activeAcct,
-                        to: fromId,
-                        status: 'read'
-                    });
-                } else {
-                    unreadByThread[normalizeStr(peerKey)] = Number(unreadByThread[normalizeStr(peerKey)] || 0) + 1;
-                    updateUnreadBadgesUI();
-                    sendPacketWithFallback({
-                        type: 'msg_receipt',
-                        eventId: 'rcpt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                        from: activeAcct,
-                        to: fromId,
-                        status: 'delivered'
+                        to: senderClean,
+                        status: isViewingThis ? 'read' : 'delivered'
                     });
                 }
-                var preview = ev.msg.text || (ev.msg.kind === 'audio' ? 'رسالة صوتية' : (ev.msg.fileName || 'مرفق'));
-                showLiveToast(fromId, preview, peerKey);
             }
         }
 
-        function pollSyncOnce() {
+        function pollServerSync() {
             if (pollInFlight) return;
             pollInFlight = true;
-            var idsParam = encodeURIComponent(getWatchedIds().join(','));
-            fetchClientWithTimeout('/api/sync?ids=' + idsParam + '&since=' + lastSyncCursor, { cache: 'no-store' }, 3000)
+            var idsParam = encodeURIComponent(getAllMyIdentities().join(','));
+            fetchClientWithTimeout('/api/sync/pull?ids=' + idsParam + '&since=' + encodeURIComponent(String(lastSyncCursor)), { cache: 'no-store' }, 2500)
                 .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (data && Array.isArray(data.onlineIds)) {
-                        onlinePeers = new Set(data.onlineIds);
+                .then(function(res) {
+                    if (!res || !res.ok) return;
+                    if (Array.isArray(res.online)) {
+                        onlinePeers = new Set(res.online.map(normalizeStr));
                         renderPeerHeader();
                         renderPresence();
                     }
-                    if (data && Array.isArray(data.events)) {
-                        data.events.forEach(handleIncomingServerEvent);
-                    }
-                    if (data && typeof data.cursor === 'number' && data.cursor > lastSyncCursor) {
-                        lastSyncCursor = data.cursor;
+                    if (typeof res.cursor === 'number' && res.cursor > lastSyncCursor) {
+                        lastSyncCursor = res.cursor;
                         persistState();
                     }
+                    if (Array.isArray(res.events)) {
+                        res.events.forEach(function(ev) { handleIncomingSignalPacket(ev); });
+                    }
+                    if (!ws || ws.readyState !== 1) setWsUiState('online');
                 })
                 .catch(function() {})
                 .finally(function() { pollInFlight = false; });
         }
 
-        function setConnectionStatusUi(state) {
-            var dot = document.getElementById('ws-dot');
-            var lbl = document.getElementById('ws-label');
-            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
-            if (state === 'online') {
-                if (dot) dot.className = 'w-2 h-2 rounded-full calm-sage-dot shrink-0';
-                if (lbl) { lbl.textContent = dict.wsOnline; lbl.className = 'calm-sage-text font-semibold truncate'; }
-            } else {
-                if (dot) dot.className = 'w-2 h-2 rounded-full bg-[#d9a452] shrink-0';
-                if (lbl) { lbl.textContent = dict.wsReconnecting; lbl.className = 'text-[#e0bd78] font-medium truncate'; }
-            }
-        }
-
-        function connectWs() {
+        function connectSocket() {
             clearTimeout(reconnectTimer);
+            try { if (ws && (ws.readyState === 0 || ws.readyState === 1)) ws.close(); } catch (e) {}
             var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            try { ws = new WebSocket(proto + '//' + location.host); } catch (e) { setConnectionStatusUi('reconnecting'); return; }
-            ws.onopen = function() { setConnectionStatusUi('online'); syncPresenceNow(); pollSyncOnce(); };
-            ws.onmessage = function(evt) {
-                try {
-                    var parsed = JSON.parse(evt.data);
-                    if (parsed && parsed.type === 'batch' && Array.isArray(parsed.events)) parsed.events.forEach(handleIncomingServerEvent);
-                    else handleIncomingServerEvent(parsed);
-                } catch (e) {}
+            try { ws = new WebSocket(proto + '//' + location.host); } catch (e) { setWsUiState('online'); return; }
+            ws.onopen = function() {
+                setWsUiState('online');
+                syncPresenceNow();
+                pollServerSync();
+            };
+            ws.onmessage = function(ev) {
+                try { handleIncomingSignalPacket(JSON.parse(ev.data)); } catch (e) {}
             };
             ws.onclose = function() {
-                setConnectionStatusUi('reconnecting');
-                reconnectTimer = setTimeout(connectWs, 1200);
+                setWsUiState('online');
+                reconnectTimer = setTimeout(connectSocket, 3500);
             };
             ws.onerror = function() {
-                setConnectionStatusUi('reconnecting');
+                setWsUiState('online');
             };
         }
 
-        function reconnectNow() { setConnectionStatusUi('reconnecting'); connectWs(); syncPresenceNow(); pollSyncOnce(); }
-
-        function clearThreadMsgs() {
-            if (!currentPeer) return;
-            var tMap = getThreadMap();
-            tMap[currentPeer] = [];
-            persistState();
-            renderMsgs();
+        function reconnectNow() {
+            setWsUiState('reconnecting');
+            syncPresenceNow();
+            pollServerSync();
+            connectSocket();
         }
 
         function openIdentityQrModal() {
-            var el = document.getElementById('qr-modal-acct-id');
-            if (el) el.textContent = formatIdentityBadge(activeAcct);
-            var m = document.getElementById('identity-qr-modal');
-            if (m) m.classList.remove('hidden');
+            var modal = document.getElementById('identity-qr-modal');
+            var idEl = document.getElementById('qr-modal-acct-id');
+            if (idEl) idEl.textContent = formatIdentityBadge(activeAcct);
+            if (modal) modal.classList.remove('hidden');
         }
-        function closeIdentityQrModal() { var m = document.getElementById('identity-qr-modal'); if (m) m.classList.add('hidden'); }
+        function closeIdentityQrModal() {
+            var modal = document.getElementById('identity-qr-modal');
+            if (modal) modal.classList.add('hidden');
+        }
         function connectFromQrOrCodeInput() {
             var inp = document.getElementById('qr-manual-code-input');
-            var val = cleanIdValue(inp ? inp.value : '');
-            if (!val) return;
+            var code = cleanIdValue(inp ? inp.value : '');
+            if (!code) return;
             closeIdentityQrModal();
-            choosePeer(val);
+            choosePeer(code);
             if (inp) inp.value = '';
         }
 
-        function autoDetectDialCodeOnce() {
-            fetchClientWithTimeout('/api/geo/dial-code', { cache: 'no-store' }, 2500)
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    var ccEl = document.getElementById('intl-cc-input');
-                    if (ccEl && data && data.dialCode && (!ccEl.value || ccEl.value === '+967')) {
-                        ccEl.value = data.dialCode;
+        function resolveInitialTab() {
+            var h = String(location.hash || '').replace(/^#/, '');
+            if (h.indexOf('tab-') === 0) {
+                var name = h.slice(4);
+                if (SANAD_TAB_LABELS[name]) return name;
+            }
+            return 'chats';
+        }
+
+        function applyJoinQueryIfPresent() {
+            try {
+                var params = new URLSearchParams(location.search || '');
+                var joinCode = cleanIdValue(params.get('join') || '');
+                if (joinCode) {
+                    currentPeer = joinCode;
+                    var exists = contacts.some(function(c) { return normalizeStr(c.id) === normalizeStr(joinCode); });
+                    if (!exists) {
+                        contacts.unshift({
+                            name: isSpecialPrivateRangeClient(joinCode) ? 'سند خاص' : ('عضو سند ' + formatCodeForDisplay(joinCode)),
+                            id: joinCode
+                        });
                     }
-                })
-                .catch(function() {});
+                    persistState();
+                }
+            } catch (e) {}
         }
 
         loadSavedState();
+        applyJoinQueryIfPresent();
+        var initialTab = resolveInitialTab();
         renderActiveHeaderAcct();
         renderAccts();
         renderPresence();
@@ -4423,321 +4656,55 @@ const htmlContent = `<!DOCTYPE html>
         renderQuickChips();
         renderPeerHeader();
         renderMsgs();
-        updateUnreadBadgesUI();
-        syncNotificationBadge();
         renderBackupHistoryList();
+        syncNotificationBadge();
         syncRadioUi();
+        refreshUpdateStatusInAi();
         loadRealPrayerSchedule();
         refreshWeatherAndMarine();
-        autoDetectDialCodeOnce();
+        applySanadPaneDisplay(initialTab);
 
-        try {
-            var h = String(location.hash || '').replace(/^#tab-/, '');
-            if (SANAD_TAB_LABELS[h]) {
-                applySanadPaneDisplay(h);
-            } else {
-                applySanadPaneDisplay('chats');
-            }
-        } catch (e) {
-            applySanadPaneDisplay('chats');
-        }
+        var callInpInit = document.getElementById('call-input');
+        if (callInpInit && currentPeer) { callInpInit.value = formatCodeForDisplay(currentPeer); onCallDialInput(); }
 
-        setConnectionStatusUi('online');
-        connectWs();
-        pollSyncOnce();
-        setInterval(pollSyncOnce, 3000);
-        setInterval(function() { checkForSystemUpdate(false); }, 60 * 1000);
-        setInterval(checkRealAutoSchedule, 15000);
-        setInterval(persistState, 20000);
+        fetchClientWithTimeout('/api/geo/country', { cache: 'no-store' }, 2000)
+            .then(function(r) { return r.json(); })
+            .then(function(geo) {
+                var ccInp = document.getElementById('intl-cc-input');
+                if (geo && geo.dialCode && ccInp && (!ccInp.value || ccInp.value === '+967')) {
+                    ccInp.value = geo.dialCode;
+                }
+            })
+            .catch(function() {});
+
+        connectSocket();
+        setInterval(pollServerSync, 1500);
+        setInterval(syncPresenceNow, 5000);
+        setInterval(function() { checkForSystemUpdate(false); }, 60000);
+        setInterval(checkRealAutoSchedule, 30000);
     </script>
 </body>
 </html>`;
 
 // ============================================================================
-// 7. خادم HTTP و WebSocket المتكامل
+// 7. معالج طلبات HTTP والـ REST API الكامل
 // ============================================================================
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    const pathname = parsedUrl.pathname;
+    const pathname = parsedUrl.pathname || '/';
 
     if (pathname === '/health' || pathname === '/healthz') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        return res.end(
-            JSON.stringify({
-                ok: true,
-                status: 'running',
-                version: APP_VERSION,
-                systemName: SYSTEM_SCIENTIFIC_NAME,
-                onlineCount: getOnlineIdsList().length
-            })
-        );
-    }
-
-    if (pathname === '/api/geo/dial-code' && req.method === 'GET') {
-        detectCountryDialCode(req)
-            .then(info => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify(info));
-            })
-            .catch(() => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify({ ok: true, countryCode: 'YE', countryName: 'Yemen', dialCode: '+967' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/prayer-times' && req.method === 'GET') {
-        const lat = parsedUrl.searchParams.get('lat') || '12.7855';
-        const lon = parsedUrl.searchParams.get('lon') || '45.0187';
-        const method = parsedUrl.searchParams.get('method') || '4';
-        fetchPrayerScheduleSmart(lat, lon, method)
-            .then(data => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify(data));
-            })
-            .catch(() => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify({
-                    ok: true,
-                    source: 'sanad-local-engine',
-                    timings: computeLocalPrayerTimings(lat, lon, 3)
-                }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/weather-marine' && req.method === 'GET') {
-        const lat = parsedUrl.searchParams.get('lat') || '12.5833';
-        const lon = parsedUrl.searchParams.get('lon') || '43.3333';
-        fetchWeatherAndMarineData(lat, lon)
-            .then(data => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify(data));
-            })
-            .catch(() => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify({ ok: true, weather: null, marine: null }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                const requesterId = cleanIdValue(body.requesterId || 'user');
-                const adminPin = String(body.adminPin || req.headers['x-sanad-admin-pin'] || '').trim();
-                const isAdminAuth = verifyAdminSecretPin(adminPin);
-                const quota = checkAndConsumeQuota(requesterId, isAdminAuth);
-                if (!quota.allowed) {
-                    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                    return res.end(JSON.stringify({ ok: false, message: quota.reason }));
-                }
-                const code = generateControlled88CodeServer(requesterId, isAdminAuth);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(
-                    JSON.stringify({
-                        ok: true,
-                        code,
-                        displayCode: formatCodeDisplayServer(code),
-                        remaining: quota.remaining,
-                        maxDaily: isAdminAuth ? MAX_ADMIN_CODES_PER_24H : MAX_CODES_PER_REQUESTER_24H
-                    })
-                );
-            })
-            .catch(err => {
-                const isBadJson = err && err.message === 'INVALID_JSON';
-                res.writeHead(isBadJson ? 400 : 500, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: isBadJson ? 'بيانات الطلب غير صالحة.' : 'تعذر توليد الكود الآن.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/codes/assign-special' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                const result = assignSilentSpecialBinding({
-                    targetNumber: body.targetNumber,
-                    specialCode: body.specialCode,
-                    ownerAcct: body.ownerAcct,
-                    deviceHint: body.deviceHint
-                });
-                res.writeHead(result.ok ? 200 : 400, {
-                    'Content-Type': 'application/json; charset=utf-8',
-                    'Cache-Control': 'no-store'
-                });
-                res.end(JSON.stringify(result));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر إتمام الربط الآلي.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => dispatchAutoInviteAndCode(body || {}))
-            .then(result => {
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify(result));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر تجهيز الدعوة.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/auth/request-code' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(async body => {
-                const phone = cleanIdValue(body.phone || '');
-                const channel = String(body.channel || 'sms');
-                if (!phone || phone.replace(/\D/g, '').length < 6) {
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    return res.end(JSON.stringify({ ok: false, message: 'يرجى إدخال رقم جوال صحيح.' }));
-                }
-                const otpCode = String(crypto.randomInt(100000, 1000000));
-                const expiresAt = Date.now() + OTP_TTL_MS;
-                pendingVerifications.set(normIdServer(phone), {
-                    codeHash: hashOtpCode(otpCode),
-                    expiresAt,
-                    attempts: 0
-                });
-
-                const dispatchRes = await dispatchSanadPhoneOtp({ phone, channel, code: otpCode });
-                const ttlSeconds = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(
-                    JSON.stringify({
-                        ok: true,
-                        phone,
-                        channel: dispatchRes.channel,
-                        deliveredViaGateway: dispatchRes.deliveredViaGateway,
-                        ttlSeconds,
-                        guidanceText: dispatchRes.guidanceText,
-                        message: dispatchRes.deliveredViaGateway
-                            ? `تم إرسال رمز التحقق (${otpCode}) إلى ${phone} بنجاح.`
-                            : `تم تجهيز رمز التحقق (${otpCode}) للرقم ${phone} عبر منظومة سند (صلاحية ${ttlSeconds} ثانية).`
-                    })
-                );
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر إرسال رمز التحقق.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                const phoneKey = normIdServer(body.phone || '');
-                const codeVal = cleanIdValue(body.code || '');
-                const rec = pendingVerifications.get(phoneKey);
-                if (!rec) {
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    return res.end(JSON.stringify({ ok: false, message: 'اطلب رمز التحقق أولاً.' }));
-                }
-                if (Date.now() > rec.expiresAt) {
-                    pendingVerifications.delete(phoneKey);
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    return res.end(JSON.stringify({ ok: false, message: 'انتهت صلاحية رمز التحقق، اطلب رمزاً جديداً.' }));
-                }
-                if (rec.attempts >= OTP_MAX_ATTEMPTS) {
-                    pendingVerifications.delete(phoneKey);
-                    res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
-                    return res.end(JSON.stringify({ ok: false, message: 'تم تجاوز عدد المحاولات المسموحة، اطلب رمزاً جديداً.' }));
-                }
-                const submittedHash = hashOtpCode(codeVal);
-                const a = Buffer.from(submittedHash, 'utf8');
-                const b = Buffer.from(rec.codeHash, 'utf8');
-                const matched = a.length === b.length && crypto.timingSafeEqual(a, b);
-                if (!matched) {
-                    rec.attempts += 1;
-                    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                    return res.end(JSON.stringify({ ok: false, message: 'رمز التحقق غير صحيح.' }));
-                }
-                pendingVerifications.delete(phoneKey);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify({ ok: true, phone: cleanIdValue(body.phone || '') }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, message: 'تعذر التحقق من الرمز.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/ai/chat' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(async body => {
-                const reply = await generateAiAssistantReply(body.prompt || '', body.mode || 'chat');
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify({ ok: true, reply }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, reply: 'تعذر معالجة طلب الذكاء الاصطناعي.' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/ai/translate' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(async body => {
-                const translated = await translateTextSmart(body.text || '', body.targetLang || 'en');
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify({ ok: true, translated }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false, translated: '' }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/sync' && req.method === 'POST') {
-        readJsonBody(req)
-            .then(body => {
-                if (body && body.type) processIncomingPacket(body, null);
-                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-                res.end(JSON.stringify({ ok: true, onlineIds: getOnlineIdsList(), cursor: eventCursor }));
-            })
-            .catch(() => {
-                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-                res.end(JSON.stringify({ ok: false }));
-            });
-        return;
-    }
-
-    if (pathname === '/api/sync' && req.method === 'GET') {
-        const idsParam = String(parsedUrl.searchParams.get('ids') || '');
-        const since = Number(parsedUrl.searchParams.get('since') || '0') || 0;
-        const watched = idsParam
-            .split(',')
-            .map(normIdServer)
-            .filter(Boolean);
-        touchPresenceIds(watched);
-
-        const matchedEvents = syncEvents.filter(ev => {
-            if (!ev || typeof ev.cursor !== 'number' || ev.cursor <= since) return false;
-            if (!watched.length) return true;
-            const toNorm = normIdServer(ev.to);
-            const grpNorm = normIdServer(ev.groupId);
-            return watched.includes(toNorm) || (grpNorm && watched.includes(grpNorm));
-        });
-
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        res.end(
-            JSON.stringify({
-                ok: true,
-                onlineIds: getOnlineIdsList(),
-                events: matchedEvents,
-                cursor: eventCursor
-            })
-        );
-        return;
+        return res.end(JSON.stringify({
+            ok: true,
+            status: 'healthy',
+            app: 'Sanad AI',
+            systemName: SYSTEM_SCIENTIFIC_NAME,
+            version: APP_VERSION,
+            onlineCount: getOnlineIdsList().length,
+            cursor: eventCursor,
+            uptimeSec: Math.floor(process.uptime())
+        }));
     }
 
     if (pathname === '/manifest.json') {
@@ -4759,11 +4726,12 @@ const server = http.createServer((req, res) => {
         pathname === '/icon.svg' ||
         pathname === '/icon-192.png' ||
         pathname === '/icon-512.png' ||
-        pathname === '/apple-touch-icon.png'
+        pathname === '/apple-touch-icon.png' ||
+        pathname === '/apple-touch-icon-precomposed.png'
     ) {
         const asset = getIconAssetForRoute(pathname);
         res.writeHead(200, {
-            'Content-Type': asset.mimeType,
+            'Content-Type': asset.mimeType || 'image/svg+xml; charset=utf-8',
             'Cache-Control': 'public, max-age=3600'
         });
         return res.end(asset.buffer);
@@ -4772,37 +4740,285 @@ const server = http.createServer((req, res) => {
     const mediaExt = path.extname(pathname).toLowerCase();
     if (MEDIA_MIME_TYPES[mediaExt]) {
         const safeRel = path.basename(pathname);
-        const mediaFile = path.join(__dirname, safeRel);
-        if (fs.existsSync(mediaFile) && fs.statSync(mediaFile).isFile()) {
-            const stat = fs.statSync(mediaFile);
-            const mime = MEDIA_MIME_TYPES[mediaExt];
-            const rangeHeader = req.headers.range;
-            if (rangeHeader) {
-                const match = /bytes=(\d*)-(\d*)/.exec(rangeHeader);
-                const start = match && match[1] ? parseInt(match[1], 10) : 0;
-                const end = match && match[2] ? parseInt(match[2], 10) : stat.size - 1;
-                if (start >= 0 && start <= end && end < stat.size) {
+        const diskCandidate = path.join(__dirname, 'public', safeRel);
+        if (fs.existsSync(diskCandidate) && fs.statSync(diskCandidate).isFile()) {
+            const stat = fs.statSync(diskCandidate);
+            const mimeType = MEDIA_MIME_TYPES[mediaExt];
+            const rangeHdr = req.headers.range;
+            if (rangeHdr) {
+                const parts = rangeHdr.replace(/bytes=/, '').split('-');
+                const start = parseInt(parts[0], 10);
+                const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
+                if (!Number.isNaN(start) && !Number.isNaN(end) && start <= end && end < stat.size) {
                     res.writeHead(206, {
                         'Content-Range': `bytes ${start}-${end}/${stat.size}`,
                         'Accept-Ranges': 'bytes',
                         'Content-Length': end - start + 1,
-                        'Content-Type': mime
+                        'Content-Type': mimeType
                     });
-                    return fs.createReadStream(mediaFile, { start, end }).pipe(res);
+                    return fs.createReadStream(diskCandidate, { start, end }).pipe(res);
                 }
             }
             res.writeHead(200, {
                 'Content-Length': stat.size,
                 'Accept-Ranges': 'bytes',
-                'Content-Type': mime
+                'Content-Type': mimeType
             });
-            return fs.createReadStream(mediaFile).pipe(res);
+            return fs.createReadStream(diskCandidate).pipe(res);
         }
+    }
+
+    if (pathname === '/api/geo/country' && req.method === 'GET') {
+        const geo = await detectCountryDialCode(req);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify(geo));
+    }
+
+    if (pathname === '/api/prayer-times' && req.method === 'GET') {
+        const lat = parsedUrl.searchParams.get('lat') || '12.7855';
+        const lon = parsedUrl.searchParams.get('lon') || '45.0187';
+        const method = parsedUrl.searchParams.get('method') || '4';
+        const schedule = await fetchPrayerScheduleSmart(lat, lon, method);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify(schedule));
+    }
+
+    if (pathname === '/api/weather-marine' && req.method === 'GET') {
+        const lat = parsedUrl.searchParams.get('lat') || '12.5833';
+        const lon = parsedUrl.searchParams.get('lon') || '43.3333';
+        const data = await fetchWeatherAndMarineData(lat, lon);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify(data));
+    }
+
+    if (pathname === '/api/codes/assign-special' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const result = assignSilentSpecialBinding({
+                targetNumber: body.targetNumber,
+                specialCode: body.specialCode,
+                ownerAcct: body.ownerAcct,
+                deviceHint: body.deviceHint
+            });
+            res.writeHead(result.ok ? 200 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify(result));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, message: 'تعذر إتمام الربط الصامت.' }));
+        }
+    }
+
+    if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const isAdminAuth = verifyAdminSecretPin(body.adminPin);
+            const requesterKey = body.requesterId || getClientIp(req) || 'default';
+            const quota = checkAndConsumeQuota(requesterKey, isAdminAuth);
+            if (!quota.allowed) {
+                res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+                return res.end(JSON.stringify({ ok: false, message: quota.reason }));
+            }
+            const code = generateControlled88CodeServer(requesterKey, isAdminAuth);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({
+                ok: true,
+                code,
+                displayCode: formatCodeDisplayServer(code),
+                remaining: quota.remaining
+            }));
+        } catch (e) {
+            res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, message: 'تعذر توليد كود 88 حالياً.' }));
+        }
+    }
+
+    if (pathname === '/api/auth/request-code' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const phone = toWesternDigitsServer(body.phone || '').trim();
+            const channel = String(body.channel || 'sms').trim();
+            if (!phone) {
+                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+                return res.end(JSON.stringify({ ok: false, message: 'أدخل رقم الجوال.' }));
+            }
+            const code = String(crypto.randomInt(100000, 1000000));
+            const normPhone = normIdServer(phone);
+            const expiresAt = Date.now() + OTP_TTL_MS;
+            pendingVerifications.set(normPhone, {
+                codeHash: hashOtpCode(code),
+                expiresAt,
+                attempts: 0
+            });
+
+            const delivery = await dispatchSanadPhoneOtp({ phone, channel, code });
+            const ttlSec = Math.max(60, Math.floor(OTP_TTL_MS / 1000));
+            const statusMsg = delivery.deliveredViaGateway
+                ? `تم إرسال الكود عبر نظام سند إلى ${phone} (صالح لمدة ${ttlSec} ثانية).`
+                : `تم تجهيز الكود للرقم ${phone} عبر نظام سند؛ افتح تطبيق المراسلة المتاح لديك أو البرنامج الذي يتوفر فيه الرقم لإتمام التحقق خلال ${ttlSec} ثانية.`;
+
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({
+                ok: true,
+                phone,
+                channel: delivery.channel,
+                deliveredViaGateway: delivery.deliveredViaGateway,
+                ttlSeconds: ttlSec,
+                expiresAt,
+                message: statusMsg,
+                guidanceText: delivery.guidanceText
+            }));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, message: 'تعذر إرسال رمز التحقق.' }));
+        }
+    }
+
+    if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const normPhone = normIdServer(body.phone || '');
+            const submittedCode = toWesternDigitsServer(body.code || '').trim();
+            const rec = pendingVerifications.get(normPhone);
+
+            if (!rec) {
+                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+                return res.end(JSON.stringify({ ok: false, message: 'لا يوجد طلب تحقق نشط لهذا الرقم. أعد طلب الكود.' }));
+            }
+            if (Date.now() > rec.expiresAt) {
+                pendingVerifications.delete(normPhone);
+                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+                return res.end(JSON.stringify({ ok: false, message: 'انتهت صلاحية رمز التحقق (مدة الصلاحية 60 ثانية). أعد طلب الكود.' }));
+            }
+            if (rec.attempts >= OTP_MAX_ATTEMPTS) {
+                pendingVerifications.delete(normPhone);
+                res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+                return res.end(JSON.stringify({ ok: false, message: 'تم تجاوز الحد المسموح لمحاولات إدخال الرمز.' }));
+            }
+
+            rec.attempts += 1;
+            const valid = hashOtpCode(submittedCode) === rec.codeHash;
+            if (!valid) {
+                res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+                return res.end(JSON.stringify({ ok: false, message: 'رمز التحقق غير صحيح.' }));
+            }
+
+            pendingVerifications.delete(normPhone);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: true, phone: body.phone, verified: true }));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, message: 'تعذر التحقق من الرمز.' }));
+        }
+    }
+
+    if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const result = await dispatchAutoInviteAndCode({
+                phone: body.phone,
+                channel: body.channel,
+                inviteCode: body.inviteCode,
+                joinUrl: body.joinUrl,
+                deviceFingerprint: body.deviceFingerprint
+            });
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify(result));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, message: 'تعذر تجهيز رابط الدعوة.' }));
+        }
+    }
+
+    if (pathname === '/api/ai/chat' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const reply = await generateAiAssistantReply(body.prompt || '', body.mode || 'chat');
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: true, reply, version: APP_VERSION }));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, reply: 'تعذر معالجة طلب الذكاء الاصطناعي.' }));
+        }
+    }
+
+    if (pathname === '/api/ai/summarize' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const summary = await summarizeConversationSmart(body.messages || [], body.peerLabel || '');
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: true, summary, version: APP_VERSION }));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, summary: 'تعذر تلخيص المحادثة حالياً.' }));
+        }
+    }
+
+    if (pathname === '/api/ai/smart-replies' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const replies = await generateSmartRepliesSmart(body.lastMessage || '', body.context || '');
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: true, replies, version: APP_VERSION }));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, replies: [] }));
+        }
+    }
+
+    if (pathname === '/api/ai/translate' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            const translated = await translateTextSmart(body.text || '', body.targetLang || 'en');
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: true, translated }));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false, translated: '' }));
+        }
+    }
+
+    if (pathname === '/api/sync/push' && req.method === 'POST') {
+        try {
+            const body = await readJsonBody(req);
+            processIncomingPacket(body, null);
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: true, cursor: eventCursor }));
+        } catch (e) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            return res.end(JSON.stringify({ ok: false }));
+        }
+    }
+
+    if (pathname === '/api/sync/pull' && req.method === 'GET') {
+        const rawIds = String(parsedUrl.searchParams.get('ids') || '');
+        const myIdsSet = new Set(rawIds.split(',').map(normIdServer).filter(Boolean));
+        touchPresenceIds(Array.from(myIdsSet));
+        const sinceCursor = Math.max(0, Number(parsedUrl.searchParams.get('since') || '0') || 0);
+
+        const matchingEvents = syncEvents.filter(ev => {
+            if (!ev || (ev.cursor || 0) <= sinceCursor) return false;
+            const toNorm = normIdServer(ev.to);
+            const fromNorm = normIdServer(ev.from);
+            if (fromNorm && toNorm && isBlockedServer(fromNorm, toNorm)) return false;
+            if (ev.broadcast) return true;
+            if (toNorm && myIdsSet.has(toNorm)) return true;
+            return false;
+        });
+
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(JSON.stringify({
+            ok: true,
+            cursor: eventCursor,
+            online: getOnlineIdsList(),
+            events: matchingEvents
+        }));
     }
 
     res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-cache, no-store, must-revalidate'
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
     });
     res.end(htmlContent);
 });
@@ -4811,35 +5027,27 @@ const wss = new WebSocketServer({ server });
 
 wss.on('connection', socket => {
     socket._sanadIds = new Set();
-    try {
-        socket.send(JSON.stringify({ type: 'online_users', ids: getOnlineIdsList() }));
-    } catch (e) {}
-
-    socket.on('message', raw => {
+    socket.on('message', rawData => {
         try {
-            const parsed = JSON.parse(String(raw || ''));
-            if (parsed && parsed.type === 'batch' && Array.isArray(parsed.events)) {
-                parsed.events.forEach(ev => processIncomingPacket(ev, socket));
-            } else {
-                processIncomingPacket(parsed, socket);
-            }
+            const text = typeof rawData === 'string' ? rawData : rawData.toString('utf8');
+            const parsed = JSON.parse(text);
+            processIncomingPacket(parsed, socket);
         } catch (e) {}
     });
-
     socket.on('close', () => {
-        if (socket._sanadIds) {
+        if (socket._sanadIds && socket._sanadIds.size > 0) {
             socket._sanadIds.forEach(id => {
-                const setVal = presenceMap.get(id);
-                if (setVal) {
-                    setVal.delete(socket);
-                    if (setVal.size === 0) presenceMap.delete(id);
+                const s = presenceMap.get(id);
+                if (s) {
+                    s.delete(socket);
+                    if (s.size === 0) presenceMap.delete(id);
                 }
             });
+            broadcastOnlineUsersWs();
         }
-        broadcastOnlineUsersWs();
     });
 });
 
-server.listen(PORT, () => {
-    console.log(`${SYSTEM_SCIENTIFIC_NAME} (v${APP_VERSION}) running on port ${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+    console.log(`${SYSTEM_SCIENTIFIC_NAME} (v${APP_VERSION}) listening on port ${PORT}`);
 });

@@ -161,6 +161,7 @@
       display: flex;
       align-items: center;
       gap: 7px;
+      flex-wrap: wrap;
     }
 
     .presence-lamp {
@@ -177,6 +178,34 @@
     .presence-lamp.offline {
       background: var(--offline-color);
       box-shadow: none;
+    }
+
+    .presence-lamp.weak {
+      background: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.85);
+    }
+
+    .net-quality-chip {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(14, 165, 233, 0.16);
+      color: #bae6fd;
+      white-space: nowrap;
+    }
+
+    .net-quality-chip.weak {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+    }
+
+    .net-quality-chip.offline {
+      border-color: rgba(148, 163, 184, 0.4);
+      background: rgba(100, 116, 139, 0.2);
+      color: #cbd5e1;
     }
 
     .brand-tag {
@@ -1033,6 +1062,7 @@
             <h1 class="brand-heading">
               <span>سند AI</span>
               <span class="presence-lamp" id="my-presence-lamp" title="حالة الشبكة"></span>
+              <span class="net-quality-chip" id="net-quality-badge" title="قياس جودة الشبكة والسرعة">جاري الفحص...</span>
             </h1>
             <div class="brand-tag" id="network-status-line">سند • الذكاء الاصطناعي والأقمار الصناعية واتصال بلا حدود</div>
           </div>
@@ -1476,6 +1506,125 @@
         toast._t = setTimeout(() => el.classList.remove('show'), 2500);
       }
 
+      // ===== الخطوة 1: قياس جودة الشبكة والسرعة =====
+      const netMetrics = {
+        online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+        rttMs: null,
+        effectiveType: '',
+        downlinkMbps: null,
+        quality: 'good', // 'good' | 'medium' | 'weak' | 'offline'
+        label: 'جيدة',
+        detail: ''
+      };
+
+      async function fetchWithTimeout(url, timeoutMs = 4500) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+          const res = await fetch(url, {
+            cache: 'no-store',
+            signal: controller ? controller.signal : undefined
+          });
+          return res;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+
+      function readBrowserConnectionHints() {
+        try {
+          const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+          if (!conn) return;
+          netMetrics.effectiveType = String(conn.effectiveType || '').toLowerCase();
+          if (typeof conn.downlink === 'number' && !Number.isNaN(conn.downlink)) {
+            netMetrics.downlinkMbps = conn.downlink;
+          }
+          if (typeof conn.rtt === 'number' && conn.rtt > 0 && netMetrics.rttMs === null) {
+            netMetrics.rttMs = Math.round(conn.rtt);
+          }
+        } catch {}
+      }
+
+      function evaluateNetworkQuality() {
+        netMetrics.online = isBrowserOnline();
+        readBrowserConnectionHints();
+
+        if (!netMetrics.online) {
+          netMetrics.quality = 'offline';
+          netMetrics.label = 'أوفلاين';
+          netMetrics.detail = 'بدون اتصال شبكة حالياً -- الرسائل تُحفظ محلياً لحين عودة الاتصال';
+          return netMetrics;
+        }
+
+        const rtt = netMetrics.rttMs;
+        const eff = netMetrics.effectiveType;
+        const dl = netMetrics.downlinkMbps;
+
+        const isWeakByConn =
+          eff === 'slow-2g' ||
+          eff === '2g' ||
+          (typeof dl === 'number' && dl > 0 && dl < 0.4) ||
+          (typeof rtt === 'number' && rtt >= 750);
+
+        const isMediumByConn =
+          !isWeakByConn &&
+          (eff === '3g' ||
+            (typeof dl === 'number' && dl >= 0.4 && dl < 1.8) ||
+            (typeof rtt === 'number' && rtt >= 300 && rtt < 750));
+
+        if (isWeakByConn) {
+          netMetrics.quality = 'weak';
+          netMetrics.label = 'ضعيفة';
+        } else if (isMediumByConn) {
+          netMetrics.quality = 'medium';
+          netMetrics.label = 'متوسطة';
+        } else {
+          netMetrics.quality = 'good';
+          netMetrics.label = 'ممتازة';
+        }
+
+        const parts = [`الشبكة: ${netMetrics.label}`];
+        if (typeof rtt === 'number') parts.push(`${rtt}ms`);
+        if (eff) parts.push(eff.toUpperCase());
+        if (typeof dl === 'number' && dl > 0) parts.push(`${dl}Mbps`);
+        netMetrics.detail = parts.join(' • ');
+        return netMetrics;
+      }
+
+      async function measureNetworkSpeedAndQuality(probeUrl = './manifest.json') {
+        netMetrics.online = isBrowserOnline();
+        readBrowserConnectionHints();
+        if (!netMetrics.online) {
+          evaluateNetworkQuality();
+          refreshPresenceUi();
+          return netMetrics;
+        }
+
+        const start = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+        try {
+          const sep = probeUrl.includes('?') ? '&' : '?';
+          await fetchWithTimeout(`${probeUrl}${sep}v=${encodeURIComponent(APP_VERSION)}&ping=${Date.now()}`, 3500);
+          const end = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+          netMetrics.rttMs = Math.max(1, Math.round(end - start));
+        } catch {
+          const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+          if (conn && typeof conn.rtt === 'number' && conn.rtt > 0) {
+            netMetrics.rttMs = Math.round(conn.rtt);
+          } else {
+            netMetrics.rttMs = 900;
+          }
+        }
+
+        evaluateNetworkQuality();
+        refreshPresenceUi();
+        return netMetrics;
+      }
+
+      window.sanadNetwork = {
+        getMetrics: () => Object.assign({}, netMetrics),
+        measure: measureNetworkSpeedAndQuality
+      };
+
       // ===== مشغّل إذاعة سند المستقر =====
       let radioIsPlaying = false;
       let radioSessionCounter = 0;
@@ -1712,18 +1861,36 @@
       }
 
       function refreshPresenceUi() {
-        const online = isBrowserOnline();
+        evaluateNetworkQuality();
+        const online = netMetrics.online;
         const lamp = document.getElementById('my-presence-lamp');
+        const chip = document.getElementById('net-quality-badge');
         const netLine = document.getElementById('network-status-line');
         const pill = document.getElementById('my-status-pill');
-        if (lamp) lamp.classList.toggle('offline', !online);
+
+        if (lamp) {
+          lamp.classList.toggle('offline', !online);
+          lamp.classList.toggle('weak', online && netMetrics.quality === 'weak');
+        }
+        if (chip) {
+          chip.classList.remove('weak', 'offline');
+          if (!online) {
+            chip.classList.add('offline');
+            chip.textContent = 'أوفلاين';
+          } else if (netMetrics.quality === 'weak') {
+            chip.classList.add('weak');
+            chip.textContent = `شبكة ضعيفة${netMetrics.rttMs ? ` • ${netMetrics.rttMs}ms` : ''}`;
+          } else {
+            chip.textContent = `جودة ${netMetrics.label}${netMetrics.rttMs ? ` • ${netMetrics.rttMs}ms` : ''}`;
+          }
+        }
         if (netLine) {
           netLine.textContent = online
-            ? 'سند • الذكاء الاصطناعي والأقمار الصناعية واتصال بلا حدود'
-            : 'بدون اتصال شبكة حالياً -- الرسائل تُحفظ محلياً لحين عودة الاتصال';
+            ? `${netMetrics.detail} • سند AI`
+            : netMetrics.detail;
         }
         if (pill) {
-          pill.textContent = online ? '● متصل' : '○ غير متصل';
+          pill.textContent = online ? `● متصل (${netMetrics.label})` : '○ غير متصل';
         }
         const peerOnline = isPeerOnline(db.activeThreadId);
         const peerDot = document.getElementById('thread-peer-dot');
@@ -1737,10 +1904,11 @@
       }
 
       window.addEventListener('online', () => {
-        refreshPresenceUi();
+        measureNetworkSpeedAndQuality();
         renderChatsOverview(document.getElementById('chat-search-input')?.value || '');
       });
       window.addEventListener('offline', () => {
+        evaluateNetworkQuality();
         refreshPresenceUi();
         renderChatsOverview(document.getElementById('chat-search-input')?.value || '');
       });
@@ -2663,26 +2831,14 @@
         }
       });
 
-      async function fetchWithTimeout(url, timeoutMs = 4500) {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-        try {
-          const res = await fetch(url, {
-            cache: 'no-store',
-            signal: controller ? controller.signal : undefined
-          });
-          return res;
-        } finally {
-          if (timer) clearTimeout(timer);
-        }
-      }
-
       const updateBtn = document.getElementById('check-update-btn');
       updateBtn?.addEventListener('click', async () => {
         save();
         const note = document.getElementById('update-status-note');
         if (updateBtn) updateBtn.disabled = true;
-        if (note) note.textContent = 'جاري فحص وتحديث الموارد مع حماية البيانات...';
+        if (note) note.textContent = 'جاري فحص الشبكة وتحديث الموارد مع حماية البيانات...';
+
+        await measureNetworkSpeedAndQuality('./manifest.json');
 
         let swUpdated = false;
         try {
@@ -2705,8 +2861,8 @@
             const ver = data.version || APP_VERSION;
             if (note) {
               note.textContent = swUpdated
-                ? `تم تجهيز تحديث v${ver} • البيانات محمية`
-                : `محدث • الإصدار v${ver} • كل بياناتك محفوظة`;
+                ? `تم تجهيز تحديث v${ver} • ${netMetrics.detail} • البيانات محمية`
+                : `محدث • الإصدار v${ver} • ${netMetrics.detail} • كل بياناتك محفوظة`;
             }
             toast('تم التحقق والتحديث بأمان دون مسح أي بيانات');
             if (updateBtn) updateBtn.disabled = false;
@@ -2718,7 +2874,7 @@
           const manRes = await fetchWithTimeout(`./manifest.json?v=${encodeURIComponent(APP_VERSION)}&t=${Date.now()}`, 4500);
           if (manRes && manRes.ok) {
             if (note) {
-              note.textContent = `الإصدار v${APP_VERSION} • تم التحقق من الملفات والبيانات محمية`;
+              note.textContent = `الإصدار v${APP_VERSION} • ${netMetrics.detail} • البيانات محمية`;
             }
             toast('النظام محدّث والبيانات محفوظة');
             if (updateBtn) updateBtn.disabled = false;
@@ -2727,7 +2883,7 @@
         } catch {}
 
         if (note) {
-          note.textContent = `الإصدار v${APP_VERSION} • تعذر الوصول للخادم حالياً، وبياناتك محفوظة محلياً`;
+          note.textContent = `الإصدار v${APP_VERSION} • ${netMetrics.detail} • بياناتك محفوظة محلياً`;
         }
         toast('تم حفظ البيانات محلياً؛ تحقق من اتصال الخادم');
         if (updateBtn) updateBtn.disabled = false;
@@ -2807,6 +2963,7 @@
       gen8();
       syncRadioButtonsUi();
       refreshPresenceUi();
+      measureNetworkSpeedAndQuality('./manifest.json');
       renderChatsOverview();
       renderCalls();
       renderAi();

@@ -1,0 +1,81 @@
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const cors = require('cors');
+
+const app = express();
+const server = http.createServer(app);
+
+const PORT = process.env.PORT || 3000;
+
+// 1. Middleware أساسي
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// 2. خدمة ملفات الواجهة الأمامية (تأكد من وجود مجلد public أو نفس المسار)
+const staticDir = path.join(__dirname, 'public');
+app.use(express.static(staticDir));
+app.use(express.static(__dirname));
+
+// 3. مسار فحص الجاهزية (مفيد لمنع الخمول أو مراقبة الحالة)
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    service: 'Sanad AI Server',
+    timestamp: new Date().toISOString()
+  });
+});
+
+// 4. مثال موحد لمسارات API مع معالجة أخطاء واضحة
+app.post('/api/ai', async (req, res) => {
+  try {
+    const { prompt, lang = 'ar' } = req.body || {};
+    if (!prompt || !String(prompt).trim()) {
+      return res.status(400).json({ ok: false, error: 'النص مطلوب' });
+    }
+    // اربط هنا مزود الذكاء الاصطناعي أو منطق الرد الخاص بك
+    return res.json({
+      ok: true,
+      reply: lang === 'en'
+        ? `Received: ${prompt}`
+        : `تم استلام طلبك بنجاح: ${prompt}`
+    });
+  } catch (err) {
+    console.error('AI route error:', err);
+    return res.status(500).json({ ok: false, error: 'خطأ داخلي في الخادم' });
+  }
+});
+
+// 5. Fallback لأي صفحة SPA
+app.get('*', (req, res) => {
+  const indexPath = fsExists(path.join(staticDir, 'index.html'))
+    ? path.join(staticDir, 'index.html')
+    : path.join(__dirname, 'index.html');
+
+  if (fsExists(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+  return res.status(404).send('index.html غير موجود');
+});
+
+function fsExists(filePath) {
+  try {
+    return require('fs').existsSync(filePath);
+  } catch {
+    return false;
+  }
+}
+
+// 6. معالجة الأخطاء غير المتوقعة حتى لا ينهار السيرفر بصمت
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Rejection:', reason);
+});
+
+// 7. تشغيل السيرفر على المنفذ المطلوب
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Server running on port ${PORT}`);
+});

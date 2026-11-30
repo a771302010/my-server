@@ -1049,7 +1049,7 @@ function processIncomingPacket(payload, senderWs) {
 const manifestPayload = JSON.stringify({
     name: `Sanad AI v${APP_VERSION} - ${SYSTEM_SCIENTIFIC_NAME}`,
     short_name: 'سند AI',
-    description: `${SYSTEM_SCIENTIFIC_NAME} -- تشغيل متواصل 24/7 عبر الشبكات العالمية`,
+    description: `${SYSTEM_SCIENTIFIC_NAME} — تشغيل متواصل 24/7 عبر الشبكات العالمية`,
     start_url: '/',
     scope: '/',
     display: 'standalone',

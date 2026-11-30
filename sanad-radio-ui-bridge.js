@@ -1,23 +1,23 @@
 /**
  * sanad-radio-ui-bridge.js
  * ربط خدمة راديو سند والأذان الآلي (SanadRadioService) بالواجهة والمدن والأزرار
- * يعتمد على تحديد الموقع الفعلي (GPS / المدينة / المنطقة الزمنية) والمواقيت الحقيقية دون ذكاء اصطناعي
+ * يعتمد على تحديد الموقع الفعلي (GPS / المدينة / المنطقة الزمنية) والمواقيت الحقيقية
  */
 
-const SANAD_PRESET_CITIES = [
-    { id: 'mukalla', label: 'المكلا • اليمن', lat: 14.5425, lon: 49.1242, method: 4 },
-    { id: 'sanaa', label: 'صنعاء • اليمن', lat: 15.3694, lon: 44.1910, method: 4 },
-    { id: 'aden', label: 'عدن • اليمن', lat: 12.7855, lon: 45.0187, method: 4 },
-    { id: 'hodeidah', label: 'الحديدة • اليمن', lat: 14.7978, lon: 42.9545, method: 4 },
-    { id: 'mokha', label: 'المخا • اليمن', lat: 13.3167, lon: 43.2500, method: 4 },
-    { id: 'makkah', label: 'مكة المكرمة • السعودية', lat: 21.3891, lon: 39.8579, method: 4 },
-    { id: 'madinah', label: 'المدينة المنورة • السعودية', lat: 24.5247, lon: 39.5692, method: 4 },
-    { id: 'riyadh', label: 'الرياض • السعودية', lat: 24.7136, lon: 46.6753, method: 4 },
-    { id: 'cairo', label: 'القاهرة • مصر', lat: 30.0444, lon: 31.2357, method: 5 },
-    { id: 'dubai', label: 'دبي • الإمارات', lat: 25.2048, lon: 55.2708, method: 4 },
-    { id: 'istanbul', label: 'إسطنبول • تركيا', lat: 41.0082, lon: 28.9784, method: 13 },
-    { id: 'new_york', label: 'نيويورك • أمريكا', lat: 40.7128, lon: -74.0060, method: 2 }
-];
+const SANAD_PRESET_CITIES = Object.freeze([
+    Object.freeze({ id: 'mukalla', label: 'المكلا • اليمن', lat: 14.5425, lon: 49.1242, method: 4 }),
+    Object.freeze({ id: 'sanaa', label: 'صنعاء • اليمن', lat: 15.3694, lon: 44.1910, method: 4 }),
+    Object.freeze({ id: 'aden', label: 'عدن • اليمن', lat: 12.7855, lon: 45.0187, method: 4 }),
+    Object.freeze({ id: 'hodeidah', label: 'الحديدة • اليمن', lat: 14.7978, lon: 42.9545, method: 4 }),
+    Object.freeze({ id: 'mokha', label: 'المخا • اليمن', lat: 13.3167, lon: 43.2500, method: 4 }),
+    Object.freeze({ id: 'makkah', label: 'مكة المكرمة • السعودية', lat: 21.3891, lon: 39.8579, method: 4 }),
+    Object.freeze({ id: 'madinah', label: 'المدينة المنورة • السعودية', lat: 24.5247, lon: 39.5692, method: 4 }),
+    Object.freeze({ id: 'riyadh', label: 'الرياض • السعودية', lat: 24.7136, lon: 46.6753, method: 4 }),
+    Object.freeze({ id: 'cairo', label: 'القاهرة • مصر', lat: 30.0444, lon: 31.2357, method: 5 }),
+    Object.freeze({ id: 'dubai', label: 'دبي • الإمارات', lat: 25.2048, lon: 55.2708, method: 4 }),
+    Object.freeze({ id: 'istanbul', label: 'إسطنبول • تركيا', lat: 41.0082, lon: 28.9784, method: 13 }),
+    Object.freeze({ id: 'new_york', label: 'نيويورك • أمريكا', lat: 40.7128, lon: -74.0060, method: 2 })
+]);
 
 function resolveAudioElement(customAudioEl) {
     if (customAudioEl) return customAudioEl;
@@ -43,16 +43,42 @@ function createSanadRadioController(elements = {}) {
 
     const audioEl = resolveAudioElement(elements.audioEl);
     let busyPromise = null;
+    let actionToken = 0;
+
+    const setStatusText = (msg) => {
+        const text = String(msg || '');
+        if (elements.statusEl) {
+            elements.statusEl.textContent = text;
+        }
+        if (typeof elements.onStatusMessage === 'function') {
+            elements.onStatusMessage(text);
+        }
+    };
 
     const runGuarded = async (fn) => {
+        const currentToken = ++actionToken;
         if (busyPromise) {
-            try { await busyPromise; } catch {}
+            try { await busyPromise; } catch (_) {}
         }
-        busyPromise = (async () => fn())();
+        if (currentToken !== actionToken) return undefined;
+
+        busyPromise = (async () => {
+            try {
+                return await fn(currentToken);
+            } catch (err) {
+                if (currentToken === actionToken) {
+                    setStatusText('حدث خطأ أثناء تنفيذ العملية الصوتية أو تحديث الموقع.');
+                }
+                return undefined;
+            }
+        })();
+
         try {
             return await busyPromise;
         } finally {
-            busyPromise = null;
+            if (busyPromise) {
+                busyPromise = null;
+            }
         }
     };
 
@@ -83,13 +109,7 @@ function createSanadRadioController(elements = {}) {
             }
         },
         onStatusMessage: (msg) => {
-            const text = String(msg || '');
-            if (elements.statusEl) {
-                elements.statusEl.textContent = text;
-            }
-            if (typeof elements.onStatusMessage === 'function') {
-                elements.onStatusMessage(text);
-            }
+            setStatusText(msg);
         }
     });
 
@@ -98,17 +118,23 @@ function createSanadRadioController(elements = {}) {
         cities: SANAD_PRESET_CITIES,
         start: () => runGuarded(() => (typeof service.init === 'function' ? service.init() : undefined)),
         refreshGps: () =>
-            runGuarded(() =>
-                typeof service.detectUserLocationAndSchedule === 'function'
-                    ? service.detectUserLocationAndSchedule()
-                    : undefined
-            ),
+            runGuarded(async (token) => {
+                if (token !== actionToken) return undefined;
+                setStatusText('جاري تحديث الموقع عبر GPS...');
+                return typeof service.detectUserLocationAndSchedule === 'function'
+                    ? await service.detectUserLocationAndSchedule()
+                    : undefined;
+            }),
         selectCityById: (cityId) => {
             const found = SANAD_PRESET_CITIES.find((c) => c.id === cityId);
             if (!found || typeof service.setManualCity !== 'function') {
                 return Promise.resolve();
             }
-            return runGuarded(() => service.setManualCity(found.lat, found.lon, found.label, found.method));
+            return runGuarded(async (token) => {
+                if (token !== actionToken) return undefined;
+                setStatusText(`جاري ضبط المواقيت على: ${found.label}...`);
+                return await service.setManualCity(found.lat, found.lon, found.label, found.method);
+            });
         },
         playRadio: (stationId, stationName, streamUrl) => {
             if (typeof service.playRadioStation !== 'function') return Promise.resolve();
@@ -123,9 +149,20 @@ function createSanadRadioController(elements = {}) {
             return runGuarded(() => service.playRealQuran(msg));
         },
         stop: () => {
+            actionToken += 1;
             busyPromise = null;
             if (typeof service.stopAll === 'function') {
                 return service.stopAll();
+            }
+            return undefined;
+        },
+        destroy: () => {
+            actionToken += 1;
+            busyPromise = null;
+            if (typeof service.destroy === 'function') {
+                service.destroy();
+            } else if (typeof service.stopAll === 'function') {
+                service.stopAll();
             }
         }
     };

@@ -1,7 +1,7 @@
 /**
  * sanad-radio-service.js
  * وحدة راديو سند والأذان الآلي المستقلة والمرتبطة بالسيرفر
- * تعتمد على GPS / المدينة / المنطقة الزمنية ومواقيت حقيقية وبث صوتي حقيقي دون ذكاء اصطناعي
+ * تعتمد على GPS / المدينة / المنطقة الزمنية ومواقيت حقيقية وبث صوتي حقيقي
  */
 
 class SanadRadioService {
@@ -39,12 +39,13 @@ class SanadRadioService {
             adhanAudioUrl: options.adhanAudioUrl || '/sanad-adhan.mp3',
             quranStreamUrl: options.quranStreamUrl || 'https://stream.radiojar.com/0tpy1h0kxtzuv',
             tracks: Array.isArray(options.tracks) && options.tracks.length
-                ? options.tracks
+                ? options.tracks.slice()
                 : [{ id: 'promo', title: 'برومو إذاعة سند', url: '/sanad-radio-promo.mp3' }]
         };
 
         this._watchTimer = null;
         this._syncTimer = null;
+        this._sessionToken = 0;
     }
 
     _emitStatus(msg) {
@@ -67,8 +68,14 @@ class SanadRadioService {
         if (parts.length < 2) return -1;
         const h = Number(parts[0]);
         const m = Number(parts[1]);
-        if (Number.isNaN(h) || Number.isNaN(m)) return -1;
+        if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+            return -1;
+        }
         return h * 60 + m;
+    }
+
+    _normalizeDayMinutes(mins) {
+        return ((mins % 1440) + 1440) % 1440;
     }
 
     async _fetchTimeout(url, opts = {}, timeoutMs = 4500) {
@@ -91,16 +98,33 @@ class SanadRadioService {
         this.startBackgroundLoops();
     }
 
+    destroy() {
+        this._sessionToken += 1;
+        if (this._watchTimer) {
+            clearInterval(this._watchTimer);
+            this._watchTimer = null;
+        }
+        if (this._syncTimer) {
+            clearInterval(this._syncTimer);
+            this._syncTimer = null;
+        }
+        this.stopAudio();
+    }
+
     async syncServerConfig() {
         try {
             const res = await this._fetchTimeout(`${this.apiBase}/config`, { cache: 'no-store' }, 3500);
             if (!res.ok) return;
             const data = await res.json();
             if (data && data.config) {
-                if (data.config.adhanAudioUrl) this.config.adhanAudioUrl = data.config.adhanAudioUrl;
-                if (data.config.quranStreamUrl) this.config.quranStreamUrl = data.config.quranStreamUrl;
+                if (typeof data.config.adhanAudioUrl === 'string' && data.config.adhanAudioUrl.trim()) {
+                    this.config.adhanAudioUrl = data.config.adhanAudioUrl.trim();
+                }
+                if (typeof data.config.quranStreamUrl === 'string' && data.config.quranStreamUrl.trim()) {
+                    this.config.quranStreamUrl = data.config.quranStreamUrl.trim();
+                }
                 if (Array.isArray(data.config.tracks) && data.config.tracks.length) {
-                    this.config.tracks = data.config.tracks;
+                    this.config.tracks = data.config.tracks.slice();
                 }
             }
         } catch (_) {}
@@ -174,14 +198,14 @@ class SanadRadioService {
             this.state.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || this.state.timezone || 'UTC';
         }
 
-        let lat = explicitCoords ? explicitCoords.lat : null;
-        let lon = explicitCoords ? explicitCoords.lon : null;
+        let lat = explicitCoords ? Number(explicitCoords.lat) : null;
+        let lon = explicitCoords ? Number(explicitCoords.lon) : null;
         let label = explicitLabel || '';
 
-        if (lat === null || lon === null) {
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
             this._emitStatus('جاري تحديد موقعك الجغرافي (GPS) والمنطقة الزمنية...');
             const gps = await this.requestGpsLocation();
-            if (gps && typeof gps.lat === 'number' && typeof gps.lon === 'number') {
+            if (gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lon)) {
                 lat = gps.lat;
                 lon = gps.lon;
                 this.state.locationSource = 'gps';
@@ -189,18 +213,20 @@ class SanadRadioService {
                 label = geoName || `موقع GPS (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
             } else {
                 this.state.locationSource = 'timezone';
-                lat = 12.7855;
-                lon = 45.0187;
-                label = `المنطقة الزمنية: ${this.state.timezone}`;
+                lat = 21.3891;
+                lon = 39.8579;
+                label = `المنطقة الزمنية: ${this.state.timezone} (مرجع توقيت مكة)`;
             }
         } else {
             this.state.locationSource = 'city';
         }
 
-        this.state.latitude = Number(lat);
-        this.state.longitude = Number(lon);
+        this.state.latitude = lat;
+        this.state.longitude = lon;
         this.state.cityLabel = label;
-        if (methodOverride !== null) this.state.method = Number(methodOverride);
+        if (methodOverride !== null && Number.isFinite(Number(methodOverride))) {
+            this.state.method = Number(methodOverride);
+        }
 
         await this.fetchPrayerScheduleForCurrentLocation();
         this._emitState();
@@ -216,7 +242,7 @@ class SanadRadioService {
     }
 
     async fetchPrayerScheduleForCurrentLocation() {
-        if (this.state.latitude === null || this.state.longitude === null) return;
+        if (!Number.isFinite(this.state.latitude) || !Number.isFinite(this.state.longitude)) return;
         const tz = encodeURIComponent(this.state.timezone || 'UTC');
         const url = `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(this.state.latitude)}&longitude=${encodeURIComponent(this.state.longitude)}&method=${encodeURIComponent(this.state.method)}&timezonestring=${tz}`;
 
@@ -260,6 +286,7 @@ class SanadRadioService {
     }
 
     stopAudio() {
+        this._sessionToken += 1;
         if (!this.audioEl) return;
         try {
             this.audioEl.pause();
@@ -272,6 +299,7 @@ class SanadRadioService {
 
     playRealAdhan(label = 'وقت الصلاة') {
         this.stopAudio();
+        const token = this._sessionToken;
         this.state.playing = true;
         this.state.mode = 'adhan';
         this._emitState();
@@ -283,13 +311,18 @@ class SanadRadioService {
         this.audioEl.volume = 1.0;
         this.audioEl.src = this.config.adhanAudioUrl;
         this.audioEl.load();
-        this.audioEl.play().catch(() => {
-            this.playRealQuran('تعذر تشغيل ملف الأذان؛ تم التحويل إلى بث القرآن الحقيقي.');
-        });
+        const playPromise = this.audioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+                if (token !== this._sessionToken) return;
+                this.playRealQuran('تعذر تشغيل ملف الأذان؛ تم التحويل إلى بث القرآن الحقيقي.');
+            });
+        }
     }
 
     playRealQuran(statusText = 'تلاوة قرآنية حقيقية حسب وقت موقعك') {
         this.stopAudio();
+        const token = this._sessionToken;
         this.state.playing = true;
         this.state.mode = 'quran';
         this._emitState();
@@ -301,13 +334,18 @@ class SanadRadioService {
         this.audioEl.volume = 1.0;
         this.audioEl.src = this.config.quranStreamUrl;
         this.audioEl.load();
-        this.audioEl.play().catch(() => {
-            this._emitStatus('اضغط مرة أخرى لتأكيد تشغيل الصوت في المتصفح.');
-        });
+        const playPromise = this.audioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+                if (token !== this._sessionToken) return;
+                this._emitStatus('اضغط مرة أخرى لتأكيد تشغيل الصوت في المتصفح.');
+            });
+        }
     }
 
     playRadioStation(stationId, stationName, streamUrl) {
         this.stopAudio();
+        const token = this._sessionToken;
         this.state.playing = true;
         this.state.mode = 'radio';
         this.state.stationId = stationId || 'sanad_main';
@@ -316,26 +354,38 @@ class SanadRadioService {
         this.reportStateToServer('radio_started');
 
         if (this.state.stationId === 'sanad_main') {
-            this._playSequence(0, 0);
+            this._playSequence(0, 0, token);
             return;
         }
 
         if (!this.audioEl || !streamUrl) return;
         this._emitStatus(`جاري تشغيل «${this.state.stationName}»...`);
         this.audioEl.onplaying = () => {
-            this._emitStatus(`على الهواء الآن: «${this.state.stationName}»`);
+            if (token === this._sessionToken) {
+                this._emitStatus(`على الهواء الآن: «${this.state.stationName}»`);
+            }
         };
         this.audioEl.onerror = () => {
-            this._emitStatus(`تعذر تشغيل «${this.state.stationName}» من المصدر الخارجي.`);
+            if (token === this._sessionToken) {
+                this._emitStatus(`تعذر تشغيل «${this.state.stationName}» من المصدر الخارجي.`);
+            }
         };
         this.audioEl.muted = false;
         this.audioEl.volume = 1.0;
         this.audioEl.src = streamUrl;
         this.audioEl.load();
-        this.audioEl.play().catch(() => {});
+        const playPromise = this.audioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+                if (token === this._sessionToken) {
+                    this._emitStatus('اضغط مرة أخرى لتأكيد تشغيل البث.');
+                }
+            });
+        }
     }
 
-    _playSequence(index, attempts = 0) {
+    _playSequence(index, attempts = 0, expectedToken = this._sessionToken) {
+        if (expectedToken !== this._sessionToken) return;
         if (!this.state.playing || this.state.mode !== 'radio') return;
         const tracks = this.config.tracks || [];
         if (!tracks.length || !this.audioEl) return;
@@ -352,20 +402,23 @@ class SanadRadioService {
 
         this.audioEl.loop = false;
         this.audioEl.onended = () => {
-            if (this.state.playing && this.state.mode === 'radio') {
-                this._playSequence(safeIdx + 1, 0);
+            if (expectedToken === this._sessionToken && this.state.playing && this.state.mode === 'radio') {
+                this._playSequence(safeIdx + 1, 0, expectedToken);
             }
         };
         this.audioEl.onerror = () => {
-            if (this.state.playing && this.state.mode === 'radio' && tracks.length > 1) {
-                this._playSequence(safeIdx + 1, attempts + 1);
+            if (expectedToken === this._sessionToken && this.state.playing && this.state.mode === 'radio' && tracks.length > 1) {
+                this._playSequence(safeIdx + 1, attempts + 1, expectedToken);
             }
         };
         this.audioEl.muted = false;
         this.audioEl.volume = 1.0;
         this.audioEl.src = track.url;
         this.audioEl.load();
-        this.audioEl.play().catch(() => {});
+        const playPromise = this.audioEl.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {});
+        }
     }
 
     stopAll() {
@@ -404,7 +457,8 @@ class SanadRadioService {
                 return;
             }
 
-            if (nowMins === p.mins - 5) {
+            const preAdhanMins = this._normalizeDayMinutes(p.mins - 5);
+            if (nowMins === preAdhanMins) {
                 const preSlot = `${dayKey}-pre-${p.key}`;
                 if (this.state.lastEventKey !== preSlot) {
                     this.state.lastEventKey = preSlot;

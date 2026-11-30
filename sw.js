@@ -19,22 +19,23 @@ self.addEventListener('install', (event) => {
           cache.add(asset).catch(() => null)
         )
       );
+      await self.skipWaiting();
     })
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('message', (event) => {
@@ -62,7 +63,9 @@ self.addEventListener('fetch', (event) => {
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          caches.open(CACHE_NAME)
+            .then((cache) => cache.put(req, clone))
+            .catch(() => null);
         }
         return res;
       })
@@ -75,7 +78,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'سند AI', body: 'وصلك تحديث جديد في سند AI' };
+  let data = { title: 'سند AI', body: 'وصلك تحديث جديد في سند AI', url: './' };
   try {
     if (event.data) {
       data = Object.assign({}, data, event.data.json());
@@ -83,24 +86,36 @@ self.addEventListener('push', (event) => {
   } catch (_) {}
 
   event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
+    self.registration.showNotification(data.title || 'سند AI', {
+      body: data.body || 'وصلك تحديث جديد في سند AI',
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       dir: 'rtl',
-      lang: 'ar'
+      lang: 'ar',
+      data: { url: data.url || './' }
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const rawUrl = (event.notification && event.notification.data && event.notification.data.url) || './';
+  const safeUrl = (typeof rawUrl === 'string' && (rawUrl.startsWith('./') || rawUrl.startsWith('/')))
+    ? rawUrl
+    : './';
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if ('focus' in client) return client.focus();
+        if ('focus' in client) {
+          client.focus();
+          if (safeUrl !== './' && 'navigate' in client && typeof client.navigate === 'function') {
+            return client.navigate(safeUrl).catch(() => client);
+          }
+          return client;
+        }
       }
-      if (self.clients.openWindow) return self.clients.openWindow('./');
+      if (self.clients.openWindow) return self.clients.openWindow(safeUrl);
       return null;
     })
   );

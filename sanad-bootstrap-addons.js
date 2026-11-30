@@ -1,22 +1,43 @@
 (function () {
+    const ADDON_SCRIPTS = Object.freeze([
+        '/groups-market-ticker.js',
+        '/sanad-lang-full.js'
+    ]);
+
     function loadScriptOnce(src) {
-        if (!src) return;
-        const existing = document.querySelector('script[src="' + src + '"]');
+        if (!src || typeof document === 'undefined') return;
+        const safeSrc = String(src).trim();
+        if (!safeSrc) return;
+
+        const existing = document.querySelector(`script[src="${safeSrc}"]`);
         if (existing) return;
-        const s = document.createElement('script');
-        s.src = src;
-        s.defer = true;
-        document.body.appendChild(s);
+
+        const targetParent = document.body || document.head || document.documentElement;
+        if (!targetParent) return;
+
+        const scriptEl = document.createElement('script');
+        scriptEl.src = safeSrc;
+        scriptEl.async = false;
+        scriptEl.defer = true;
+        targetParent.appendChild(scriptEl);
     }
 
     function bootAddons() {
-        loadScriptOnce('/groups-market-ticker.js');
-        loadScriptOnce('/sanad-lang-full.js');
+        ADDON_SCRIPTS.forEach(loadScriptOnce);
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bootAddons);
-    } else {
-        bootAddons();
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootAddons, { once: true });
+        } else {
+            bootAddons();
+        }
+    }
+
+    if (typeof window !== 'undefined') {
+        window.SanadBootstrapAddons = {
+            boot: bootAddons,
+            loadScriptOnce
+        };
     }
 })();

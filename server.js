@@ -18,11 +18,16 @@ const LOCAL_RADIO_URL = process.env.SANAD_LOCAL_RADIO_URL || '/sanad-radio-promo
 const ONLINE_GRACE_MS = 30000;
 const MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024;
 const MAX_SINGLE_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_WS_MESSAGE_BYTES = 2 * 1024 * 1024;
 const AUTO_WELCOME_SUBSCRIPTION_MSG = 'شكراً لاشتراككم آلي';
 
 // ضوابط خطة أكواد اليوم للحسابات والمهلة الزمنية وإدارة المالك:
 const RANGE_1_100_SHARED_CODE = String(process.env.SANAD_RANGE_1_100_CODE || '0088').trim();
 const ADMIN_SECRET_PIN = String(process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088').trim();
+const ADMIN_SESSION_SECRET = String(
+    process.env.SANAD_ADMIN_SESSION_SECRET ||
+    crypto.createHash('sha256').update(`${ADMIN_SECRET_PIN}|${__dirname}`).digest('hex')
+);
 const MAX_CODES_PER_REQUESTER_24H = Math.max(1, Number(process.env.SANAD_MAX_CODES_24H) || 5);
 const MAX_ADMIN_CODES_PER_24H = Math.max(MAX_CODES_PER_REQUESTER_24H, Number(process.env.SANAD_MAX_ADMIN_CODES_24H) || 25);
 const GENERATE_COOLDOWN_MS = Math.max(1000, Number(process.env.SANAD_GENERATE_COOLDOWN_MS) || 4000);
@@ -165,6 +170,23 @@ function verifyAdminSecretPin(pin) {
     return crypto.timingSafeEqual(a, b);
 }
 
+function createAdminSessionToken() {
+    return crypto
+        .createHmac('sha256', ADMIN_SESSION_SECRET)
+        .update('sanad-admin-authenticated-v1')
+        .digest('hex');
+}
+
+function verifyAdminSessionToken(token) {
+    const submitted = String(token || '').trim();
+    const expected = createAdminSessionToken();
+    if (!submitted || !expected) return false;
+    const a = Buffer.from(submitted, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+}
+
 function parseCookiesServer(req) {
     const header = req.headers.cookie || '';
     return Object.fromEntries(
@@ -188,7 +210,7 @@ function isAdminAuthenticatedServer(req, bodyPin) {
     const cookies = parseCookiesServer(req);
     const headerPin = req.headers['x-admin-pin'];
     return (
-        verifyAdminSecretPin(cookies.sanad_admin_pin) ||
+        verifyAdminSessionToken(cookies.sanad_admin_session) ||
         verifyAdminSecretPin(headerPin) ||
         verifyAdminSecretPin(bodyPin)
     );
@@ -357,7 +379,7 @@ const reservedCodesSet = new Set(['88888888', '88000001', normIdServer(RANGE_1_1
 const privateCodesSet = new Set();
 const dailyCodesLedger = {};
 const adminAssignedCodes = {};
-const clientExclusiveLines = {}; // يربط كل عميل برقمه الواحد المفعّل فقط
+const clientExclusiveLines = {};
 const silentSpecialBindings = {};
 const inviteSessionsMap = {};
 const requesterQuotaMap = new Map();
@@ -542,8 +564,15 @@ loadServerStateFromDisk();
 
 function generateTieredLineNumber(prefix, customNumber) {
     const pfx = prefix === '888' ? '888' : '88';
-    const rawCustom = toWesternDigitsServer(customNumber || '').trim();
+    const rawCustom = toWesternDigitsServer(customNumber || '').replace(/\D/g, '').trim();
     if (rawCustom) {
+        if (!/^\d{4,15}$/.test(rawCustom)) {
+            throw new Error('INVALID_CUSTOM_NUMBER');
+        }
+        const nCustom = normIdServer(rawCustom);
+        if (privateCodesSet.has(nCustom) || isSpecialPrivateRangeCode(rawCustom)) {
+            throw new Error('RESERVED_PRIVATE_NUMBER');
+        }
         return rawCustom;
     }
     let tries = 0;
@@ -564,10 +593,11 @@ function generateTieredLineNumber(prefix, customNumber) {
 
 function issueExclusiveClientLineByAdmin({ clientKey, holderName, tierKey, customNumber, activationCode }) {
     const tier = SANAD_LINE_TIERS[tierKey] || SANAD_LINE_TIERS['GOLD-888'];
-    const cleanHolder = String(holderName || '').trim() || 'مشترك سند';
+    const cleanHolder = String(holderName || '').trim().slice(0, 80) || 'مشترك سند';
     const assignedNumber = generateTieredLineNumber(tier.prefix, customNumber);
-    const cleanCode = toWesternDigitsServer(activationCode || '').trim() || `SND-${tier.prefix}-${crypto.randomInt(1000, 9999)}`;
-    const clientNorm = normIdServer(clientKey || cleanCode || assignedNumber);
+    const cleanCode = toWesternDigitsServer(activationCode || '').replace(/[^\w-]/g, '').trim().slice(0, 40) ||
+        `SND-${tier.prefix}-${crypto.randomInt(1000, 9999)}`;
+    const clientNorm = normIdServer(clientKey || cleanCode || assignedNumber).slice(0, 64);
 
     const existingRecord = clientExclusiveLines[clientNorm];
     if (existingRecord && existingRecord.number) {
@@ -804,7 +834,7 @@ function assignSilentSpecialBinding({ targetNumber, specialCode, ownerAcct, devi
 }
 
 // ============================================================================
-// 4. واجهة الإدارة المستقلة (/admin) وواجهة العملاء المستقلة (/)
+// 4. واجهة الإدارة المستقلة (/admin)
 // ============================================================================
 function renderAdminDashboardHtml(authenticated) {
     return `<!DOCTYPE html>
@@ -822,7 +852,7 @@ function renderAdminDashboardHtml(authenticated) {
     <div class="max-w-4xl mx-auto space-y-4">
         <div class="bg-[#152129] border border-[#273d4b] rounded-2xl p-4 flex items-center justify-between gap-2 flex-wrap">
             <div>
-                <h1 class="text-base font-bold text-[#7ad7be]">بوابة الإدارة المستقلة (/admin) — سند AI</h1>
+                <h1 class="text-base font-bold text-[#7ad7be]">بوابة الإدارة المستقلة (/admin) -- سند AI</h1>
                 <p class="text-xs text-[#9eb3be] mt-0.5">رابط الإدارة مستقل تماماً عن رابط العملاء (/) لتخصيص خط وحيد لكل عميل وتوليد روابط العملاء الخاصة.</p>
             </div>
             <div class="flex items-center gap-2">
@@ -903,15 +933,17 @@ function renderAdminDashboardHtml(authenticated) {
                 </div>
 
                 <script>
+                    var adminCopiedLinks = [];
                     function escAdmin(s) {
                         return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
                     }
-                    function copyAdminText(txt, label) {
+                    function copyAdminLinkByIndex(idx) {
+                        var txt = adminCopiedLinks[idx] || '';
                         if (txt && navigator.clipboard && navigator.clipboard.writeText) {
                             navigator.clipboard.writeText(txt).catch(function() {});
                         }
                         var st = document.getElementById('adm-issue-status');
-                        if (st) st.textContent = label || 'تم النسخ';
+                        if (st) st.textContent = 'تم نسخ رابط العميل الحصري';
                     }
                     function logoutAdmin() {
                         fetch('/api/admin/logout', { method: 'POST' }).then(function() { location.reload(); });
@@ -942,18 +974,20 @@ function renderAdminDashboardHtml(authenticated) {
                             var tbody = document.getElementById('adm-lines-tbody');
                             if (!tbody) return;
                             var rows = (d && Array.isArray(d.lines)) ? d.lines : [];
+                            adminCopiedLinks = [];
                             if (!rows.length) {
                                 tbody.innerHTML = '<tr><td colspan="5" class="py-3 px-2 text-[#9eb3be]">لا توجد أرقام مخصصة للعملاء بعد.</td></tr>';
                                 return;
                             }
-                            tbody.innerHTML = rows.map(function(item) {
+                            tbody.innerHTML = rows.map(function(item, idx) {
                                 var clientLink = location.origin + '/?client=' + encodeURIComponent(item.clientKey || item.number || '');
+                                adminCopiedLinks.push(clientLink);
                                 return '<tr class="border-b border-[#1d2c36]">' +
                                     '<td class="py-2 px-2 font-mono text-[#8fd8c7]">' + escAdmin(item.clientKey || '-') + '</td>' +
                                     '<td class="py-2 px-2">' + escAdmin(item.holderName || '-') + '</td>' +
                                     '<td class="py-2 px-2 font-mono font-bold text-white">' + escAdmin(item.number || '-') + '</td>' +
                                     '<td class="py-2 px-2">' + escAdmin(item.tierLabel || '') + ' (' + escAdmin(item.badge || '') + ')</td>' +
-                                    '<td class="py-2 px-2"><button type="button" onclick="copyAdminText(\'' + escAdmin(clientLink) + '\', \'تم نسخ رابط العميل الحصري\')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">نسخ الرابط</button></td>' +
+                                    '<td class="py-2 px-2"><button type="button" onclick="copyAdminLinkByIndex(' + idx + ')" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold">نسخ الرابط</button></td>' +
                                     '</tr>';
                             }).join('');
                         });
@@ -1292,12 +1326,13 @@ function deliverToPeerWs(targetId, payload) {
 }
 
 function processIncomingPacket(payload, senderWs) {
-    if (!payload || typeof payload !== 'object' || !payload.type) return;
+    if (!payload || typeof payload !== 'object' || typeof payload.type !== 'string') return;
+    if (!/^[a-z0-9_]{1,40}$/i.test(payload.type)) return;
 
     if (payload.from) touchPresenceIds([payload.from]);
 
     if (payload.type === 'register_ids') {
-        const ids = Array.isArray(payload.ids) ? payload.ids.slice() : [];
+        const ids = Array.isArray(payload.ids) ? payload.ids.slice(0, 50) : [];
         if (payload.activeId) ids.unshift(payload.activeId);
         const cleanSet = new Set(ids.map(normIdServer).filter(Boolean));
         cleanSet.forEach(id => {
@@ -1326,7 +1361,7 @@ function processIncomingPacket(payload, senderWs) {
             senderWs._sanadIds = cleanSet;
         }
         if (Array.isArray(payload.blockedIds)) {
-            cleanSet.forEach(id => setUserBlockSetServer(id, payload.blockedIds));
+            cleanSet.forEach(id => setUserBlockSetServer(id, payload.blockedIds.slice(0, 500)));
         }
         broadcastOnlineUsersWs();
         return;
@@ -1334,9 +1369,10 @@ function processIncomingPacket(payload, senderWs) {
 
     if (payload.type === 'sync_blocklist') {
         const ownerIds = Array.isArray(payload.ownerIds) && payload.ownerIds.length
-            ? payload.ownerIds
+            ? payload.ownerIds.slice(0, 20)
             : [payload.from];
-        ownerIds.forEach(oid => setUserBlockSetServer(oid, payload.blockedIds));
+        const safeBlocked = Array.isArray(payload.blockedIds) ? payload.blockedIds.slice(0, 500) : [];
+        ownerIds.forEach(oid => setUserBlockSetServer(oid, safeBlocked));
         return;
     }
 
@@ -1363,7 +1399,7 @@ function processIncomingPacket(payload, senderWs) {
 const manifestPayload = JSON.stringify({
     name: `Sanad AI v${APP_VERSION} - ${SYSTEM_SCIENTIFIC_NAME}`,
     short_name: 'سند AI',
-    description: `${SYSTEM_SCIENTIFIC_NAME} — تشغيل متواصل 24/7 عبر الشبكات العالمية`,
+    description: `${SYSTEM_SCIENTIFIC_NAME} -- تشغيل متواصل 24/7 عبر الشبكات العالمية`,
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -1410,7 +1446,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz' || url.pathname === '/admin') return;
-  if (req.headers.get('range') || /\.(mp3|m4a|mp4)$/i.test(url.pathname)) return;
+  if (req.headers.get('range') || /\\.(mp3|m4a|mp4)$/i.test(url.pathname)) return;
 
   if (
     req.mode === 'navigate' ||
@@ -2595,9 +2631,9 @@ function buildClientHtml(lockedLineObj) {
         }
 
         function triggerRealQuranNow(statusMsg) {
-            if (radioPlaying && typeof stopRadioOnly === 'function') {
+            if (radioPlaying && typeof stopAllRadioPlayback === 'function') {
                 radioPlaying = false;
-                stopRadioOnly();
+                stopAllRadioPlayback();
                 syncRadioUi();
                 setRadioBoxMessage('تم إيقاف البث الإذاعي مؤقتاً لتشغيل القرآن الكريم.');
             }
@@ -2617,9 +2653,9 @@ function buildClientHtml(lockedLineObj) {
         }
 
         function triggerRealAdhanNow(prayerLabel) {
-            if (radioPlaying && typeof stopRadioOnly === 'function') {
+            if (radioPlaying && typeof stopAllRadioPlayback === 'function') {
                 radioPlaying = false;
-                stopRadioOnly();
+                stopAllRadioPlayback();
                 syncRadioUi();
                 setRadioBoxMessage('تم إيقاف البث الإذاعي مؤقتاً لرفع الأذان.');
             }
@@ -3808,7 +3844,6 @@ function buildClientHtml(lockedLineObj) {
                 }
             } catch (e) {}
 
-            // حصر واجهة العميل برقمه الواحد المفعّل فقط عند فتح رابط عميل حصري (?client=...)
             if (SANAD_EXCLUSIVE_CLIENT_LINE && SANAD_EXCLUSIVE_CLIENT_LINE.number) {
                 var lockedNum = cleanIdValue(SANAD_EXCLUSIVE_CLIENT_LINE.number);
                 activeAcct = lockedNum;
@@ -4229,15 +4264,23 @@ function buildClientHtml(lockedLineObj) {
             sanadGroups.forEach(function(g) { chips.push({ label: 'مجموعة: ' + g.name, id: g.id }); });
             contacts.forEach(function(c) {
                 if (c && c.id && !isPeerBlocked(c.id)) {
-                    var lbl = isSpecialPrivateRangeClient(c.id) ? 'سند خاص' : (c.name || formatCodeForDisplay(c.id));
-                    chips.push({ label: lbl, id: c.id });
+                    var nm = isSpecialPrivateRangeClient(c.id) ? 'سند خاص' : (c.name || formatCodeForDisplay(c.id));
+                    chips.push({ label: nm, id: c.id });
                 }
             });
-            box.innerHTML = chips.slice(0, 10).map(function(ch) {
-                var active = normalizeStr(ch.id) === normalizeStr(currentPeer);
-                return '<button type="button" onclick="choosePeer(\'' + escapeJsSingle(ch.id) + '\')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 border ' +
-                    (active ? 'bg-[#1d5b69] text-white border-[#4fa69b]' : 'bg-[#121d24] text-[#c7d8e0] border-[#253845] hover:border-[#4fa69b]') + '">' + escapeHtml(ch.label) + '</button>';
+            box.innerHTML = chips.map(function(ch) {
+                var active = currentPeer && normalizeStr(ch.id) === normalizeStr(currentPeer);
+                var uCount = Number(unreadByThread[normalizeStr(ch.id)] || 0);
+                return '<button type="button" onclick="choosePeer(\'' + escapeJsSingle(ch.id) + '\')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 flex items-center gap-1 ' +
+                    (active ? 'bg-[#237a69] text-white' : 'bg-[#1e2f3a] text-[#c7d8e0] border border-[#2d4352]') + '">' +
+                    '<span>' + escapeHtml(ch.label) + '</span>' +
+                    (uCount > 0 ? '<span class="bg-[#b84a56] text-white text-[9px] font-mono px-1.5 py-0.2 rounded-full">' + toWesternDigits(uCount) + '</span>' : '') +
+                    '</button>';
             }).join('');
+        }
+
+        function onTopPeerSearchInput() {
+            renderMsgs();
         }
 
         function choosePeer(id) {
@@ -4245,64 +4288,56 @@ function buildClientHtml(lockedLineObj) {
             if (!clean) return;
             currentPeer = clean;
             var inp = document.getElementById('peer-input');
-            if (inp) inp.value = formatCodeForDisplay(clean);
-            markCurrentThreadRead();
+            if (inp) inp.value = isSpecialPrivateRangeClient(clean) ? 'سند خاص' : formatCodeForDisplay(clean);
+            delete unreadByThread[normalizeStr(clean)];
+            persistState();
+            refreshUnreadBadges();
             renderQuickChips();
             renderPeerHeader();
-            renderMsgs();
-        }
-
-        function onTopPeerSearchInput() {
-            var q = normalizeStr((document.getElementById('peer-input') && document.getElementById('peer-input').value) || '');
-            if (!q) {
-                renderMsgs();
-                return;
-            }
-            var matchedContact = contacts.find(function(c) {
-                return c && c.id && !isPeerBlocked(c.id) &&
-                    (normalizeStr(c.name).indexOf(q) !== -1 || normalizeStr(c.id).indexOf(q) !== -1);
-            });
-            if (matchedContact && normalizeStr(matchedContact.id) !== normalizeStr(currentPeer)) {
-                currentPeer = matchedContact.id;
-                markCurrentThreadRead();
-                renderQuickChips();
-                renderPeerHeader();
-            }
             renderMsgs();
         }
 
         function openPeerByInput() {
             var inp = document.getElementById('peer-input');
             var raw = cleanIdValue(inp ? inp.value : '');
-            if (!raw) return copyStringToClipboard('', 'أدخل الاسم أو الكود أو الرقم');
-            var found = contacts.find(function(c) {
-                return normalizeStr(c.name) === normalizeStr(raw) || normalizeStr(c.id) === normalizeStr(raw);
+            if (!raw) return copyStringToClipboard('', 'اكتب الاسم أو الكود أو الرقم');
+            var matched = contacts.find(function(c) {
+                return normalizeStr(c.id) === normalizeStr(raw) || normalizeStr(c.name) === normalizeStr(raw);
             });
-            var targetId = found ? found.id : raw;
-            if (!found && !isSpecialPrivateRangeClient(targetId)) {
-                contacts.push({ name: 'سند ' + formatCodeForDisplay(targetId), id: targetId });
+            if (matched) {
+                choosePeer(matched.id);
+                return;
+            }
+            var targetId = isSpecialPrivateRangeClient(raw) ? '88000001' : raw;
+            var dispName = isSpecialPrivateRangeClient(raw) ? 'سند خاص' : formatCodeForDisplay(raw);
+            if (!contacts.some(function(c) { return normalizeStr(c.id) === normalizeStr(targetId); })) {
+                contacts.push({ name: dispName, id: targetId });
                 persistState();
+                renderPresence();
             }
             choosePeer(targetId);
         }
 
         function renderPeerHeader() {
-            var dot = document.getElementById('peer-dot');
             var title = document.getElementById('peer-title');
             var status = document.getElementById('peer-status');
-            var blkBtn = document.getElementById('chat-block-btn');
+            var dot = document.getElementById('peer-dot');
+            var blockBtn = document.getElementById('chat-block-btn');
 
             if (!currentPeer) {
                 if (title) title.textContent = 'اختر أو أدخل كوداً أو رقماً';
-                if (status) { status.textContent = 'جاهز للتواصل'; status.className = 'text-[11px] font-semibold calm-sage-text shrink-0'; }
+                if (status) { status.textContent = 'جاهز للاتصال'; status.className = 'text-[11px] font-semibold calm-sage-text shrink-0'; }
                 if (dot) dot.className = 'w-2.5 h-2.5 rounded-full calm-sage-dot shrink-0';
-                if (blkBtn) blkBtn.textContent = 'حظر';
+                if (blockBtn) blockBtn.textContent = 'حظر';
                 return;
             }
 
             var grp = sanadGroups.find(function(g) { return normalizeStr(g.id) === normalizeStr(currentPeer); });
             var blocked = isPeerBlocked(currentPeer);
-            if (blkBtn) blkBtn.textContent = blocked ? 'فك الحظر' : 'حظر';
+            if (blockBtn) {
+                blockBtn.textContent = blocked ? 'فك الحظر' : 'حظر';
+                blockBtn.className = blocked ? 'text-[#7ad7be] hover:text-white font-semibold' : 'text-[#e0bd78] hover:text-[#ebd096] font-medium';
+            }
 
             if (grp) {
                 if (title) title.textContent = grp.name;
@@ -4311,111 +4346,15 @@ function buildClientHtml(lockedLineObj) {
                 return;
             }
 
-            if (title) title.textContent = resolveContactName(currentPeer) || formatCodeForDisplay(currentPeer);
-            if (blocked) {
-                if (status) { status.textContent = 'محظور'; status.className = 'text-[11px] font-semibold text-[#e698a0] shrink-0'; }
-                if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-[#c95b67] shrink-0';
-                return;
-            }
-
             var on = isPeerOnline(currentPeer);
+            var nm = resolveContactName(currentPeer);
+            var shownCode = formatCodeForDisplay(currentPeer);
+            if (title) title.textContent = (nm && nm !== shownCode) ? (nm + ' • ' + shownCode) : shownCode;
             if (status) {
-                status.textContent = on ? 'متصل الآن' : 'جلسة نشطة';
-                status.className = 'text-[11px] font-semibold calm-sage-text shrink-0';
+                status.textContent = blocked ? 'محظور' : (on ? 'متصل الآن' : 'جلسة نشطة');
+                status.className = blocked ? 'text-[11px] font-semibold text-[#e698a0] shrink-0' : 'text-[11px] font-semibold calm-sage-text shrink-0';
             }
-            if (dot) dot.className = on ? 'w-2.5 h-2.5 rounded-full calm-sage-dot shrink-0' : 'w-2.5 h-2.5 rounded-full bg-[#6b808c] shrink-0';
-        }
-
-        function renderMsgs() {
-            var box = document.getElementById('msgs-box');
-            if (!box) return;
-            if (!currentPeer) {
-                box.innerHTML = '<div class="text-center text-xs text-[#9eb3be] py-8">أدخل كود 88 أو رقماً أو اسماً في الأعلى لبدء المحادثة الفورية.</div>';
-                return;
-            }
-            if (isPeerBlocked(currentPeer)) {
-                box.innerHTML = '<div class="text-center text-xs text-[#e698a0] bg-[#2a171b] border border-[#5c2c34] rounded-2xl p-4">هذا الطرف محظور حالياً. قم بفك الحظر لإرسال أو استقبال الرسائل والمكالمات.</div>';
-                return;
-            }
-
-            var q = normalizeStr((document.getElementById('peer-input') && document.getElementById('peer-input').value) || '');
-            var rawList = (getThreadMap()[normalizeStr(currentPeer)] || []).filter(function(m) { return m && !m.deleted; });
-            var list = q ? rawList.filter(function(m) {
-                return normalizeStr(m.text || '').indexOf(q) !== -1 ||
-                    normalizeStr(m.fileName || '').indexOf(q) !== -1 ||
-                    normalizeStr(m.senderName || '').indexOf(q) !== -1;
-            }) : rawList;
-
-            if (!list.length) {
-                box.innerHTML = '<div class="text-center text-xs text-[#9eb3be] py-6">' + (q ? 'لا توجد رسائل مطابقة للبحث.' : 'لا توجد رسائل بعد في هذه المحادثة.') + '</div>';
-                return;
-            }
-
-            box.innerHTML = list.map(function(m) {
-                var isMe = m.from === 'me';
-                var bubbleClass = isMe
-                    ? 'bg-[#1b4652] border border-[#2d6978] text-[#eef6f8] mr-auto rounded-2xl rounded-bl-sm'
-                    : 'bg-[#1b2933] border border-[#2c3f4d] text-[#e6eff2] ml-auto rounded-2xl rounded-br-sm';
-
-                var senderLabel = isMe
-                    ? (formatCodeForDisplay(activeAcct) || 'أنت')
-                    : (resolveContactName(m.senderName || currentPeer) || formatCodeForDisplay(m.senderName || currentPeer));
-
-                var replyHtml = '';
-                if (m.replyTo && m.replyTo.snippet) {
-                    replyHtml = '<div class="mb-1.5 px-2.5 py-1.5 rounded-xl bg-[#101a21]/80 border-r-2 border-[#52c7a8] text-[11px] text-[#c7d8e0]">' +
-                        '<div class="font-bold text-[#8fd8c7]">' + escapeHtml(m.replyTo.author || 'رد') + '</div>' +
-                        '<div class="truncate">' + escapeHtml(m.replyTo.snippet) + '</div></div>';
-                }
-
-                var mediaHtml = '';
-                var effectiveMediaSrc = m.inlineDataUrl || m.mediaUrl || '';
-                if (m.kind === 'audio' && effectiveMediaSrc) {
-                    mediaHtml = '<div class="mt-1"><audio controls preload="metadata" src="' + escapeHtml(effectiveMediaSrc) + '" class="w-full max-w-[240px] h-9"></audio></div>';
-                } else if (m.kind === 'image' && effectiveMediaSrc) {
-                    mediaHtml = '<div class="mt-1"><img src="' + escapeHtml(effectiveMediaSrc) + '" alt="صورة" class="max-w-[220px] max-h-52 rounded-xl object-cover border border-[#2d4352]"></div>';
-                } else if (m.kind === 'file' && (m.mediaUrl || m.downloadUrl)) {
-                    var dlHref = m.downloadUrl || m.mediaUrl;
-                    var sizeBadge = m.fileSize ? (' • ' + formatBytesFast(m.fileSize)) : '';
-                    mediaHtml = '<div class="mt-1.5 flex items-center justify-between gap-2 bg-[#121d24] border border-[#2d4352] rounded-xl px-2.5 py-2 text-[11px]">' +
-                        '<div class="min-w-0"><div class="font-bold text-[#8fd8c7] truncate"><i class="fa-solid fa-file-lines ml-1"></i>' + escapeHtml(m.fileName || 'ملف') + '</div>' +
-                        '<div class="text-[10px] text-[#9eb3be] font-mono">' + escapeHtml((m.mimeType || 'ملف') + sizeBadge) + '</div></div>' +
-                        '<a href="' + escapeHtml(dlHref) + '" download="' + escapeHtml(m.fileName || 'file') + '" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-2.5 py-1 rounded-lg text-[10px] font-semibold shrink-0">تنزيل</a></div>';
-                }
-
-                var textHtml = m.text ? '<div class="sanad-msg-text whitespace-pre-wrap break-words">' + escapeHtml(m.text) + '</div>' : '';
-                var trHtml = translationsByMsgId[m.id]
-                    ? '<div class="mt-1.5 pt-1.5 border-t border-[#2f4959] text-xs text-[#8fd8c7] whitespace-pre-wrap">' + escapeHtml(translationsByMsgId[m.id]) + '</div>'
-                    : '';
-
-                var actionsHtml =
-                    '<div class="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[#9eb3be]">' +
-                    '<div class="flex items-center gap-2">' +
-                    '<span>' + escapeHtml(m.sentAt || '') + '</span>' +
-                    (isMe ? '<span class="text-[#7ad7be]">' + (m.receipt === 'delivered' ? '✓✓' : '✓') + '</span>' : '') +
-                    '</div>' +
-                    '<div class="flex items-center gap-2">' +
-                    '<button type="button" onclick="setReplyTarget(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#8fd8c7]" title="رد"><i class="fa-solid fa-reply"></i></button>' +
-                    (m.text ? '<button type="button" onclick="speakMessageText(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#8fd8c7]" title="استماع"><i class="fa-solid fa-volume-high"></i></button>' : '') +
-                    (m.text ? '<button type="button" onclick="translateChatMessage(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#8fd8c7] font-semibold" title="ترجمة">ترجمة</button>' : '') +
-                    '<button type="button" onclick="openDeleteMsgModal(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#e698a0]" title="حذف"><i class="fa-solid fa-trash-can"></i></button>' +
-                    '</div></div>';
-
-                return '<div class="max-w-[84%] px-3.5 py-2 ' + bubbleClass + '">' +
-                    '<div class="text-[10px] font-bold text-[#8fd8c7] mb-0.5">' + escapeHtml(senderLabel) + '</div>' +
-                    replyHtml + textHtml + mediaHtml + trHtml + actionsHtml + '</div>';
-            }).join('');
-
-            box.scrollTop = box.scrollHeight;
-        }
-
-        function clearThreadMsgs() {
-            if (!currentPeer) return;
-            var tMap = getThreadMap();
-            tMap[normalizeStr(currentPeer)] = [];
-            persistState();
-            renderMsgs();
-            copyStringToClipboard('', 'تم مسح سجل المحادثة الحالية');
+            if (dot) dot.className = blocked ? 'w-2.5 h-2.5 rounded-full bg-[#c96b75] shrink-0' : 'w-2.5 h-2.5 rounded-full calm-sage-dot shrink-0';
         }
 
         function autoResizeComposer(el) {
@@ -4424,10 +4363,96 @@ function buildClientHtml(lockedLineObj) {
             el.style.height = Math.min(el.scrollHeight, 112) + 'px';
         }
 
+        function renderMsgs() {
+            var box = document.getElementById('msgs-box');
+            if (!box) return;
+            if (!currentPeer) {
+                box.innerHTML = '<div class="text-center text-xs text-[#9eb3be] py-8">اكتب الاسم أو الكود أو الرقم في الأعلى ثم اضغط «فتح» للبدء.</div>';
+                return;
+            }
+            if (isPeerBlocked(currentPeer)) {
+                box.innerHTML = '<div class="text-center text-xs text-[#e698a0] bg-[#17242d] border border-[#5c2c34] rounded-2xl p-4 my-4">هذا الطرف محظور. يمكنك فك الحظر من الشريط العلوي أو من تبويب الجهات.</div>';
+                return;
+            }
+
+            var searchInp = document.getElementById('peer-input');
+            var q = searchInp ? normalizeStr(searchInp.value) : '';
+            var isKnownPeerOrGroup =
+                contacts.some(function(c) { return normalizeStr(c.id) === normalizeStr(currentPeer) || normalizeStr(c.name) === q; }) ||
+                sanadGroups.some(function(g) { return normalizeStr(g.id) === normalizeStr(currentPeer) || normalizeStr(g.name) === q; });
+
+            var rawList = getThreadMap()[normalizeStr(currentPeer)] || [];
+            var list = rawList.filter(function(m) { return m && !m.deleted; });
+            if (q && !isKnownPeerOrGroup) {
+                list = list.filter(function(m) {
+                    return normalizeStr(m.text).indexOf(q) !== -1 || normalizeStr(m.fileName).indexOf(q) !== -1;
+                });
+            }
+
+            if (!list.length) {
+                box.innerHTML = '<div class="text-center text-xs text-[#9eb3be] py-8">لا توجد رسائل مطابقة بعد. ابدأ المحادثة الآن.</div>';
+                return;
+            }
+
+            box.innerHTML = list.map(function(m) {
+                var isMe = m.from === 'me';
+                var senderLabel = isMe ? 'أنت' : (resolveContactName(m.senderName || currentPeer) || formatCodeForDisplay(m.senderName || currentPeer));
+                var replyHtml = '';
+                if (m.replyTo && m.replyTo.snippet) {
+                    replyHtml = '<div class="mb-1.5 px-2.5 py-1 rounded-lg bg-[#0f1920]/70 border-r-2 border-[#52c7a8] text-[11px] text-[#b6cad4]">' +
+                        '<div class="font-bold text-[#8fd8c7]">' + escapeHtml(m.replyTo.author || 'رد') + '</div>' +
+                        '<div class="truncate">' + escapeHtml(m.replyTo.snippet) + '</div></div>';
+                }
+
+                var bodyHtml = '';
+                if (m.kind === 'image' && (m.mediaUrl || m.inlineDataUrl)) {
+                    var imgSrc = m.inlineDataUrl || m.mediaUrl;
+                    bodyHtml += '<img src="' + escapeHtml(imgSrc) + '" alt="' + escapeHtml(m.fileName || 'صورة') + '" class="max-w-full max-h-60 rounded-xl mb-1.5 border border-[#2d4352]">';
+                } else if (m.kind === 'audio' && m.mediaUrl) {
+                    bodyHtml += '<audio controls src="' + escapeHtml(m.mediaUrl) + '" class="w-full max-w-[250px] mb-1.5"></audio>';
+                } else if (m.kind === 'file' && m.mediaUrl) {
+                    var dlHref = m.downloadUrl || (m.mediaUrl + (m.mediaUrl.indexOf('?') === -1 ? '?download=1' : '&download=1'));
+                    bodyHtml += '<div class="bg-[#0f1920]/80 border border-[#2d4352] rounded-xl p-2 mb-1.5 flex items-center justify-between gap-2 text-xs">' +
+                        '<div class="min-w-0"><div class="font-bold text-[#8fd8c7] truncate"><i class="fa-solid fa-file ml-1"></i>' + escapeHtml(m.fileName || 'ملف مرفق') + '</div>' +
+                        '<div class="text-[10px] text-[#9eb3be] font-mono">' + escapeHtml(formatBytesFast(m.fileSize || 0)) + (m.fileDigest ? (' • #' + escapeHtml(m.fileDigest)) : '') + '</div></div>' +
+                        '<a href="' + escapeHtml(dlHref) + '" download class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0">تنزيل</a></div>';
+                }
+
+                if (m.text && m.kind !== 'file') {
+                    bodyHtml += '<div class="sanad-msg-text whitespace-pre-wrap break-words">' + escapeHtml(m.text) + '</div>';
+                }
+
+                if (translationsByMsgId[m.id]) {
+                    bodyHtml += '<div class="mt-1.5 pt-1.5 border-t border-[#2d4352]/70 text-xs text-[#8fd8c7] whitespace-pre-wrap">' + escapeHtml(translationsByMsgId[m.id]) + '</div>';
+                }
+
+                var receiptIcon = '';
+                if (isMe) {
+                    receiptIcon = m.receipt === 'read'
+                        ? '<i class="fa-solid fa-check-double text-[#7ad7be] mr-1"></i>'
+                        : '<i class="fa-solid fa-check text-[#9eb3be] mr-1"></i>';
+                }
+
+                return '<div class="flex ' + (isMe ? 'justify-start' : 'justify-end') + '">' +
+                    '<div class="max-w-[84%] rounded-2xl px-3.5 py-2.5 ' + (isMe ? 'bg-[#1b3b47] border border-[#2c5d6e] text-[#eef6f8]' : 'bg-[#17242d] border border-[#253845] text-[#e6eff2]') + ' shadow">' +
+                    '<div class="flex items-center justify-between gap-3 text-[10px] text-[#9eb3be] mb-1">' +
+                    '<span class="font-bold text-[#8fd8c7]">' + escapeHtml(senderLabel) + '</span>' +
+                    '<span class="font-mono">' + escapeHtml(m.sentAt || '') + receiptIcon + '</span></div>' +
+                    replyHtml + bodyHtml +
+                    '<div class="flex items-center gap-2.5 mt-1.5 pt-1 border-t border-white/5 text-[10px] text-[#9eb3be]">' +
+                    '<button type="button" onclick="setReplyTarget(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#8fd8c7]">رد</button>' +
+                    (m.text ? '<button type="button" onclick="translateChatMessage(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#8fd8c7]">ترجمة</button>' : '') +
+                    (m.text ? '<button type="button" onclick="speakMessageText(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#8fd8c7]">استماع</button>' : '') +
+                    '<button type="button" onclick="openDeleteMsgModal(\'' + escapeJsSingle(m.id) + '\')" class="hover:text-[#e698a0]">حذف</button>' +
+                    '</div></div></div>';
+            }).join('');
+            box.scrollTop = box.scrollHeight;
+        }
+
         function sendTextMsg() {
             var inp = document.getElementById('msg-box-input');
-            var text = String((inp && inp.value) || '').trim();
-            if (!text) return;
+            var txt = String((inp && inp.value) || '').trim();
+            if (!txt) return;
             if (!currentPeer) return copyStringToClipboard('', 'اختر أو أدخل كوداً أو رقماً في الأعلى أولاً');
             if (isPeerBlocked(currentPeer)) return copyStringToClipboard('', 'هذا الطرف محظور');
 
@@ -4439,7 +4464,7 @@ function buildClientHtml(lockedLineObj) {
                 from: 'me',
                 senderName: activeAcct,
                 kind: 'text',
-                text: text,
+                text: txt,
                 replyTo: replySnapshot,
                 sentAt: formatTimeShort(),
                 receipt: isPeerOnline(currentPeer) ? 'delivered' : 'sent'
@@ -4467,7 +4492,7 @@ function buildClientHtml(lockedLineObj) {
                         id: msgObj.id,
                         from: 'me',
                         senderName: msgObj.senderName,
-                        kind: msgObj.kind,
+                        kind: 'text',
                         text: msgObj.text,
                         replyTo: msgObj.replyTo,
                         sentAt: msgObj.sentAt,
@@ -4477,25 +4502,13 @@ function buildClientHtml(lockedLineObj) {
             });
         }
 
-        function updateVoiceTimerUi() {
-            var el = document.getElementById('voice-rec-timer');
-            if (el) el.textContent = formatSecondsTimer(voiceRecSeconds);
-        }
-
-        function resetVoiceUi() {
-            clearInterval(voiceRecInterval);
-            voiceRecInterval = null;
-            voiceRecSeconds = 0;
-            mediaRecorderInstance = null;
-            audioRecordChunks = [];
-            if (audioRecordStream) {
-                audioRecordStream.getTracks().forEach(function(t) { t.stop(); });
-                audioRecordStream = null;
-            }
-            var bar = document.getElementById('voice-rec-bar');
-            var btn = document.getElementById('mic-rec-btn');
-            if (bar) bar.classList.add('hidden');
-            if (btn) btn.className = 'text-[#8fd8c7] hover:text-white bg-[#1b3a3a] hover:bg-[#224949] border border-[#2d5e5d] p-2 rounded-xl shrink-0 transition';
+        function clearThreadMsgs() {
+            if (!currentPeer) return;
+            var tMap = getThreadMap();
+            delete tMap[normalizeStr(currentPeer)];
+            persistState();
+            renderMsgs();
+            copyStringToClipboard('', 'تم مسح سجل هذه المحادثة');
         }
 
         function toggleVoiceRecording() {
@@ -4506,75 +4519,44 @@ function buildClientHtml(lockedLineObj) {
             if (!currentPeer) return copyStringToClipboard('', 'اختر أو أدخل كوداً أو رقماً في الأعلى أولاً');
             if (isPeerBlocked(currentPeer)) return copyStringToClipboard('', 'هذا الطرف محظور');
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
-                return copyStringToClipboard('', 'التسجيل الصوتي غير مدعوم على هذا الجهاز');
+                return copyStringToClipboard('', 'التسجيل الصوتي غير مدعوم في هذا المتصفح');
             }
 
             voiceRecordCancelled = false;
             navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
                 audioRecordStream = stream;
                 audioRecordChunks = [];
-                var rec = new MediaRecorder(stream);
-                mediaRecorderInstance = rec;
-
-                rec.ondataavailable = function(ev) {
-                    if (ev.data && ev.data.size > 0) audioRecordChunks.push(ev.data);
+                var recorder = new MediaRecorder(stream);
+                mediaRecorderInstance = recorder;
+                recorder.ondataavailable = function(ev) {
+                    if (ev && ev.data && ev.data.size > 0) audioRecordChunks.push(ev.data);
                 };
-
-                rec.onstop = function() {
-                    var wasCancelled = voiceRecordCancelled;
-                    var mimeType = rec.mimeType || 'audio/webm';
-                    var blob = new Blob(audioRecordChunks, { type: mimeType });
-                    resetVoiceUi();
-                    if (wasCancelled || !blob.size) return;
-
-                    var reader = new FileReader();
-                    reader.onload = function() {
-                        var dataUrl = String(reader.result || '');
-                        var msgObj = {
-                            id: 'aud-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                            from: 'me',
-                            senderName: activeAcct,
-                            kind: 'audio',
-                            text: '',
-                            mediaUrl: dataUrl,
-                            sentAt: formatTimeShort(),
-                            receipt: isPeerOnline(currentPeer) ? 'delivered' : 'sent'
-                        };
-                        ensureThreadEntry(activeAcct, currentPeer).push(msgObj);
-                        persistState();
-                        renderMsgs();
-
-                        var grp = sanadGroups.find(function(g) { return normalizeStr(g.id) === normalizeStr(currentPeer); });
-                        var targets = grp ? grp.members.filter(function(x) { return normalizeStr(x) !== normalizeStr(activeAcct); }) : [currentPeer];
-                        targets.forEach(function(t) {
-                            sendPacketWithFallback({
-                                type: 'chat_message',
-                                eventId: 'aud-evt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                                from: activeAcct,
-                                senderName: activeAcct,
-                                to: cleanIdValue(t),
-                                groupId: grp ? grp.id : null,
-                                msg: msgObj
-                            });
-                        });
-                        copyStringToClipboard('', 'تم إرسال الرسالة الصوتية');
-                    };
-                    reader.readAsDataURL(blob);
+                recorder.onstop = function() {
+                    clearInterval(voiceRecInterval);
+                    voiceRecInterval = null;
+                    var bar = document.getElementById('voice-rec-bar');
+                    if (bar) bar.classList.add('hidden');
+                    if (audioRecordStream) {
+                        audioRecordStream.getTracks().forEach(function(tr) { tr.stop(); });
+                        audioRecordStream = null;
+                    }
+                    if (voiceRecordCancelled || !audioRecordChunks.length) return;
+                    var blob = new Blob(audioRecordChunks, { type: recorder.mimeType || 'audio/webm' });
+                    var ext = (blob.type && blob.type.indexOf('mp4') !== -1) ? 'm4a' : 'webm';
+                    var file = new File([blob], 'voice-' + Date.now() + '.' + ext, { type: blob.type || 'audio/webm' });
+                    uploadAndDeliverChatFile(file);
                 };
-
-                rec.start();
+                recorder.start();
                 voiceRecSeconds = 0;
-                updateVoiceTimerUi();
+                var timerEl = document.getElementById('voice-rec-timer');
+                if (timerEl) timerEl.textContent = '00:00';
                 var bar = document.getElementById('voice-rec-bar');
-                var btn = document.getElementById('mic-rec-btn');
                 if (bar) bar.classList.remove('hidden');
-                if (btn) btn.className = 'text-white bg-[#8b3a44] hover:bg-[#9e434e] border border-[#b0525d] p-2 rounded-xl shrink-0 transition';
                 voiceRecInterval = setInterval(function() {
                     voiceRecSeconds += 1;
-                    updateVoiceTimerUi();
+                    if (timerEl) timerEl.textContent = formatSecondsTimer(voiceRecSeconds);
                 }, 1000);
             }).catch(function() {
-                resetVoiceUi();
                 copyStringToClipboard('', 'تعذر الوصول إلى الميكروفون');
             });
         }
@@ -4582,448 +4564,15 @@ function buildClientHtml(lockedLineObj) {
         function cancelVoiceRecording() {
             voiceRecordCancelled = true;
             if (mediaRecorderInstance && mediaRecorderInstance.state === 'recording') {
-                try { mediaRecorderInstance.stop(); } catch (e) { resetVoiceUi(); }
-            } else {
-                resetVoiceUi();
+                try { mediaRecorderInstance.stop(); } catch (e) {}
             }
         }
 
         function finishVoiceRecordingAndSend() {
             voiceRecordCancelled = false;
             if (mediaRecorderInstance && mediaRecorderInstance.state === 'recording') {
-                try { mediaRecorderInstance.stop(); } catch (e) { resetVoiceUi(); }
-            } else {
-                resetVoiceUi();
+                try { mediaRecorderInstance.stop(); } catch (e) {}
             }
-        }
-
-        function handleIncomingPacket(data) {
-            if (!data || typeof data !== 'object') return;
-            if (typeof data.cursor === 'number' && data.cursor > lastSyncCursor) {
-                lastSyncCursor = data.cursor;
-                persistState();
-            }
-            if (data.eventId) {
-                if (seenEventIds.has(data.eventId)) return;
-                seenEventIds.add(data.eventId);
-            }
-
-            if (data.type === 'online_users' && Array.isArray(data.ids)) {
-                onlinePeers = new Set(data.ids.map(normalizeStr).filter(Boolean));
-                renderPresence();
-                renderPeerHeader();
-                return;
-            }
-
-            var senderRaw = cleanIdValue(data.from);
-            var senderNorm = normalizeStr(senderRaw);
-            if (!senderNorm) return;
-            if (isPeerBlocked(senderNorm)) return;
-
-            var myIdSet = new Set(myAccts.map(normalizeStr).concat([normalizeStr(activeAcct)]));
-            var isForMe = !data.to || myIdSet.has(normalizeStr(data.to));
-            if (!isForMe && !data.groupId) return;
-
-            if (data.type === 'delete_message' && data.msgId) {
-                var threadKey = data.groupId ? normalizeStr(data.groupId) : senderNorm;
-                var list = ensureThreadEntry(activeAcct, threadKey);
-                var idx = list.findIndex(function(item) { return item && item.id === data.msgId; });
-                if (idx !== -1) {
-                    list.splice(idx, 1);
-                    persistState();
-                    if (normalizeStr(currentPeer) === threadKey) renderMsgs();
-                }
-                return;
-            }
-
-            if (data.type === 'chat_message' && data.msg) {
-                var targetThreadKey = data.groupId ? normalizeStr(data.groupId) : senderNorm;
-                var threadArr = ensureThreadEntry(activeAcct, targetThreadKey);
-                var exists = threadArr.some(function(item) { return item && item.id === data.msg.id; });
-                if (!exists) {
-                    var incomingMsg = Object.assign({}, data.msg, { from: 'peer', senderName: data.senderName || senderRaw });
-                    threadArr.push(incomingMsg);
-                    persistState();
-
-                    var isCurrentOpenChat = (activePane === 'chats' && normalizeStr(currentPeer) === targetThreadKey && document.visibilityState === 'visible');
-                    if (!isCurrentOpenChat) {
-                        unreadByThread[targetThreadKey] = (Number(unreadByThread[targetThreadKey] || 0)) + 1;
-                        persistState();
-                        refreshUnreadBadges();
-                    }
-
-                    if (normalizeStr(currentPeer) === targetThreadKey) renderMsgs();
-                    var sLabel = resolveContactName(senderRaw) || formatCodeForDisplay(senderRaw);
-                    var previewTxt = incomingMsg.text || (incomingMsg.kind === 'audio' ? 'رسالة صوتية' : (incomingMsg.fileName || 'مرفق'));
-                    showLiveToast(sLabel, previewTxt, targetThreadKey);
-                    triggerSystemNotification(sLabel, previewTxt);
-                }
-                return;
-            }
-
-            if (data.type === 'call_offer') {
-                if (isPeerBlocked(senderNorm)) return;
-                pendingOfferData = data;
-                activeCallPeerId = senderRaw;
-                activeCallMode = data.mode === 'video' ? 'video' : 'audio';
-                showCallUi(resolveContactName(senderRaw) || formatCodeForDisplay(senderRaw), 'مكالمة واردة...', true, activeCallMode);
-                triggerSystemNotification('مكالمة واردة عبر سند AI', resolveContactName(senderRaw) || formatCodeForDisplay(senderRaw));
-                return;
-            }
-
-            if (data.type === 'call_answer' && data.sdp && pc) {
-                pc.setRemoteDescription(new RTCSessionDescription(data.sdp)).then(function() {
-                    flushPendingIceCandidates();
-                    setCallStatus('متصل الآن');
-                    startCallDurationCounter();
-                }).catch(function() {});
-                return;
-            }
-
-            if (data.type === 'ice_candidate' && data.candidate) {
-                if (pc && pc.remoteDescription) {
-                    pc.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(function() {});
-                } else {
-                    pendingIceCandidates.push(data.candidate);
-                }
-                return;
-            }
-
-            if (data.type === 'call_hangup') {
-                cleanupCallResources(false);
-            }
-        }
-
-        function sendPacketWithFallback(packet) {
-            var payload = Object.assign({ from: activeAcct }, packet);
-            if (ws && ws.readyState === 1) {
-                try { ws.send(JSON.stringify(payload)); return; } catch (e) {}
-            }
-            fetch('/api/sync/push', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            }).catch(function() {});
-        }
-
-        function pollSyncEventsNow() {
-            if (pollInFlight) return;
-            pollInFlight = true;
-            var idsParam = encodeURIComponent(Array.from(new Set(myAccts.concat([activeAcct]))).join(','));
-            fetch('/api/sync/pull?since=' + lastSyncCursor + '&ids=' + idsParam)
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (!data) return;
-                    if (Array.isArray(data.onlineIds)) {
-                        onlinePeers = new Set(data.onlineIds.map(normalizeStr).filter(Boolean));
-                        renderPresence();
-                        renderPeerHeader();
-                    }
-                    if (Array.isArray(data.events)) {
-                        data.events.forEach(handleIncomingPacket);
-                    }
-                    if (typeof data.cursor === 'number' && data.cursor > lastSyncCursor) {
-                        lastSyncCursor = data.cursor;
-                        persistState();
-                    }
-                })
-                .catch(function() {})
-                .finally(function() { pollInFlight = false; });
-        }
-
-        function syncPresenceNow() {
-            var ids = Array.from(new Set(myAccts.concat([activeAcct]).map(cleanIdValue).filter(Boolean)));
-            sendPacketWithFallback({
-                type: 'register_ids',
-                activeId: activeAcct,
-                ids: ids,
-                blockedIds: Array.from(blockedIdsSet)
-            });
-            pollSyncEventsNow();
-        }
-
-        function setWsUiState(connected) {
-            var dot = document.getElementById('ws-dot');
-            var lbl = document.getElementById('ws-label');
-            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
-            if (dot) dot.className = 'w-2 h-2 rounded-full calm-sage-dot shrink-0';
-            if (lbl) {
-                lbl.textContent = connected ? dict.wsOnline : dict.wsReconnecting;
-                lbl.className = connected ? 'calm-sage-text font-semibold truncate' : 'text-[#e0bd78] font-semibold truncate';
-            }
-        }
-
-        function connectWs() {
-            clearTimeout(reconnectTimer);
-            var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-            try {
-                ws = new WebSocket(proto + '//' + location.host);
-                ws.onopen = function() {
-                    setWsUiState(true);
-                    syncPresenceNow();
-                };
-                ws.onmessage = function(ev) {
-                    try { handleIncomingPacket(JSON.parse(ev.data)); } catch (e) {}
-                };
-                ws.onclose = function() {
-                    setWsUiState(false);
-                    reconnectTimer = setTimeout(connectWs, 2500);
-                };
-                ws.onerror = function() {
-                    setWsUiState(false);
-                };
-            } catch (e) {
-                setWsUiState(false);
-                reconnectTimer = setTimeout(connectWs, 3000);
-            }
-        }
-
-        function reconnectNow() {
-            setWsUiState(false);
-            try { if (ws) ws.close(); } catch (e) {}
-            connectWs();
-            syncPresenceNow();
-            refreshDailyCodesPlan(false);
-            copyStringToClipboard('', 'جاري تحديث الاتصال والمزامنة...');
-        }
-
-        function setCallStatus(txt) {
-            var el = document.getElementById('call-status-msg');
-            if (el) el.textContent = txt || '';
-        }
-
-        function startCallDurationCounter() {
-            clearInterval(callDurationTimer);
-            callSeconds = 0;
-            var tEl = document.getElementById('call-timer-el');
-            if (tEl) tEl.textContent = '00:00';
-            callDurationTimer = setInterval(function() {
-                callSeconds += 1;
-                if (tEl) tEl.textContent = formatSecondsTimer(callSeconds);
-            }, 1000);
-        }
-
-        function showCallUi(peerLabel, statusText, isIncoming, mode) {
-            var modal = document.getElementById('call-modal');
-            var title = document.getElementById('call-peer-title');
-            var accBtn = document.getElementById('accept-btn');
-            var vCard = document.getElementById('voice-call-card');
-            var remVid = document.getElementById('remote-video-el');
-            var locVid = document.getElementById('local-video-el');
-            var modeLbl = document.getElementById('call-mode-label');
-            if (title) title.textContent = peerLabel || 'مكالمة';
-            setCallStatus(statusText || '');
-            if (accBtn) {
-                if (isIncoming) accBtn.classList.remove('hidden');
-                else accBtn.classList.add('hidden');
-            }
-            var isVid = mode === 'video';
-            if (vCard) {
-                if (isVid) vCard.classList.add('hidden');
-                else vCard.classList.remove('hidden');
-            }
-            if (remVid) {
-                if (isVid) remVid.classList.remove('hidden');
-                else remVid.classList.add('hidden');
-            }
-            if (locVid) {
-                if (isVid) locVid.classList.remove('hidden');
-                else locVid.classList.add('hidden');
-            }
-            if (modeLbl) modeLbl.textContent = isVid ? 'مكالمة مرئية مباشرة عبر سند AI' : 'مكالمة صوتية مباشرة عبر سند AI';
-            if (modal) modal.classList.remove('hidden');
-        }
-
-        function createPeerConnection(targetId, mode) {
-            pendingIceCandidates = [];
-            var conn = new RTCPeerConnection(ICE_SERVERS);
-            conn.onicecandidate = function(ev) {
-                if (ev.candidate) {
-                    sendPacketWithFallback({
-                        type: 'ice_candidate',
-                        eventId: 'ice-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                        from: activeAcct,
-                        to: cleanIdValue(targetId),
-                        candidate: ev.candidate
-                    });
-                }
-            };
-            conn.ontrack = function(ev) {
-                var stream = (ev.streams && ev.streams[0]) || null;
-                if (mode === 'video') {
-                    var rv = document.getElementById('remote-video-el');
-                    if (rv && stream) rv.srcObject = stream;
-                } else {
-                    var ra = document.getElementById('remote-audio-el');
-                    if (ra && stream) {
-                        ra.srcObject = stream;
-                        ra.play().catch(function() {});
-                    }
-                }
-            };
-            conn.onconnectionstatechange = function() {
-                if (conn.connectionState === 'connected') {
-                    setCallStatus('متصل الآن');
-                    startCallDurationCounter();
-                } else if (conn.connectionState === 'disconnected' || conn.connectionState === 'failed') {
-                    cleanupCallResources(false);
-                }
-            };
-            return conn;
-        }
-
-        function flushPendingIceCandidates() {
-            if (!pc || !pc.remoteDescription) return;
-            while (pendingIceCandidates.length > 0) {
-                var c = pendingIceCandidates.shift();
-                pc.addIceCandidate(new RTCIceCandidate(c)).catch(function() {});
-            }
-        }
-
-        function launchCall(mode, explicitTarget) {
-            var target = cleanIdValue(explicitTarget || currentPeer || '');
-            if (!target) {
-                setPane('calls');
-                return copyStringToClipboard('', 'أدخل الرقم أو الكود ثم اضغط اتصال');
-            }
-            if (isPeerBlocked(target)) return copyStringToClipboard('', 'هذا الطرف محظور ولا يمكن الاتصال به');
-
-            activeCallPeerId = target;
-            activeCallMode = mode === 'video' ? 'video' : 'audio';
-            micMuted = false;
-            var mIcon = document.getElementById('mute-icon');
-            if (mIcon) mIcon.className = 'fa-solid fa-microphone';
-
-            showCallUi(resolveContactName(target) || formatCodeForDisplay(target), 'جاري طلب الاتصال...', false, activeCallMode);
-
-            var mediaConstraints = activeCallMode === 'video'
-                ? { audio: true, video: { facingMode: 'user' } }
-                : { audio: true, video: false };
-
-            navigator.mediaDevices.getUserMedia(mediaConstraints).then(function(stream) {
-                localStream = stream;
-                if (activeCallMode === 'video') {
-                    var lv = document.getElementById('local-video-el');
-                    if (lv) lv.srcObject = stream;
-                }
-                pc = createPeerConnection(target, activeCallMode);
-                stream.getTracks().forEach(function(trk) { pc.addTrack(trk, stream); });
-                return pc.createOffer().then(function(offer) {
-                    return pc.setLocalDescription(offer).then(function() {
-                        sendPacketWithFallback({
-                            type: 'call_offer',
-                            eventId: 'offer-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                            from: activeAcct,
-                            to: target,
-                            mode: activeCallMode,
-                            sdp: pc.localDescription
-                        });
-                    });
-                });
-            }).catch(function() {
-                setCallStatus('تعذر الوصول إلى الميكروفون أو الكاميرا');
-            });
-        }
-
-        function answerCall() {
-            if (!pendingOfferData || !pendingOfferData.sdp) return;
-            var offerMsg = pendingOfferData;
-            var callerId = cleanIdValue(offerMsg.from);
-            var mode = offerMsg.mode === 'video' ? 'video' : 'audio';
-            activeCallPeerId = callerId;
-            activeCallMode = mode;
-
-            var accBtn = document.getElementById('accept-btn');
-            if (accBtn) accBtn.classList.add('hidden');
-            setCallStatus('جاري فتح الاتصال...');
-
-            var mediaConstraints = mode === 'video'
-                ? { audio: true, video: { facingMode: 'user' } }
-                : { audio: true, video: false };
-
-            navigator.mediaDevices.getUserMedia(mediaConstraints).then(function(stream) {
-                localStream = stream;
-                if (mode === 'video') {
-                    var lv = document.getElementById('local-video-el');
-                    if (lv) lv.srcObject = stream;
-                }
-                pc = createPeerConnection(callerId, mode);
-                stream.getTracks().forEach(function(trk) { pc.addTrack(trk, stream); });
-                return pc.setRemoteDescription(new RTCSessionDescription(offerMsg.sdp)).then(function() {
-                    flushPendingIceCandidates();
-                    return pc.createAnswer();
-                }).then(function(ans) {
-                    return pc.setLocalDescription(ans).then(function() {
-                        sendPacketWithFallback({
-                            type: 'call_answer',
-                            eventId: 'ans-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                            from: activeAcct,
-                            to: callerId,
-                            sdp: pc.localDescription
-                        });
-                        setCallStatus('متصل الآن');
-                        startCallDurationCounter();
-                    });
-                });
-            }).catch(function() {
-                cleanupCallResources(true);
-            });
-        }
-
-        function toggleMuteTrack() {
-            if (!localStream) return;
-            micMuted = !micMuted;
-            localStream.getAudioTracks().forEach(function(t) { t.enabled = !micMuted; });
-            var icon = document.getElementById('mute-icon');
-            if (icon) icon.className = micMuted ? 'fa-solid fa-microphone-slash text-[#e698a0]' : 'fa-solid fa-microphone';
-        }
-
-        function cleanupCallResources(notifyPeer) {
-            clearInterval(callDurationTimer);
-            callDurationTimer = null;
-            callSeconds = 0;
-            if (notifyPeer && activeCallPeerId) {
-                sendPacketWithFallback({
-                    type: 'call_hangup',
-                    eventId: 'bye-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                    from: activeAcct,
-                    to: activeCallPeerId
-                });
-            }
-            if (pc) {
-                try { pc.close(); } catch (e) {}
-                pc = null;
-            }
-            if (localStream) {
-                localStream.getTracks().forEach(function(t) { t.stop(); });
-                localStream = null;
-            }
-            pendingOfferData = null;
-            pendingIceCandidates = [];
-            activeCallPeerId = null;
-            var modal = document.getElementById('call-modal');
-            if (modal) modal.classList.add('hidden');
-        }
-
-        function endActiveCall() { cleanupCallResources(true); }
-
-        function onCallDialInput() {
-            var inp = document.getElementById('call-input');
-            var prev = document.getElementById('call-resolved-preview');
-            var raw = cleanIdValue(inp ? inp.value : '');
-            if (!prev) return;
-            if (!raw) { prev.textContent = ''; return; }
-            prev.textContent = 'الهدف: ' + (resolveContactName(raw) || formatCodeForDisplay(raw));
-        }
-
-        function startDialedCall(mode) {
-            var inp = document.getElementById('call-input');
-            var raw = cleanIdValue((inp && inp.value) || currentPeer || '');
-            if (!raw) return copyStringToClipboard('', 'أدخل الكود أو الرقم أو الاسم أولاً');
-            var found = contacts.find(function(c) {
-                return normalizeStr(c.name) === normalizeStr(raw) || normalizeStr(c.id) === normalizeStr(raw);
-            });
-            launchCall(mode, found ? found.id : raw);
         }
 
         function askSanadAI(mode) {
@@ -5033,13 +4582,9 @@ function buildClientHtml(lockedLineObj) {
             if (!q) return;
             if (inp) inp.value = '';
             if (log) {
-                var uDiv = document.createElement('div');
-                uDiv.className = 'text-white font-semibold';
-                uDiv.textContent = (mode === 'polish_en' ? 'تحسين EN: ' : 'أنت: ') + q;
-                log.appendChild(uDiv);
+                log.innerHTML += '<div class="text-[#eef6f8] font-semibold">أنت: ' + escapeHtml(q) + '</div>';
                 log.scrollTop = log.scrollHeight;
             }
-
             fetch('/api/ai/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -5047,101 +4592,519 @@ function buildClientHtml(lockedLineObj) {
             })
             .then(function(r) { return r.json(); })
             .then(function(data) {
-                var replyText = (data && data.reply) ? data.reply : 'تم استلام طلبك.';
+                var reply = (data && data.reply) ? data.reply : 'تم استلام طلبك.';
                 if (log) {
-                    var aDiv = document.createElement('div');
-                    aDiv.className = 'text-[#8fd8c7] whitespace-pre-wrap';
-                    aDiv.textContent = 'سند AI: ' + replyText;
-                    log.appendChild(aDiv);
+                    log.innerHTML += '<div class="text-[#8fd8c7] whitespace-pre-wrap">سند AI: ' + escapeHtml(reply) + '</div>';
                     log.scrollTop = log.scrollHeight;
                 }
             })
-            .catch(function() {});
+            .catch(function() {
+                if (log) {
+                    log.innerHTML += '<div class="text-[#e698a0]">تعذر الاتصال بمساعد سند AI حالياً.</div>';
+                    log.scrollTop = log.scrollHeight;
+                }
+            });
+        }
+
+        function onCallDialInput() {
+            var inp = document.getElementById('call-input');
+            var prev = document.getElementById('call-resolved-preview');
+            if (!inp || !prev) return;
+            var raw = cleanIdValue(inp.value);
+            if (!raw) { prev.textContent = ''; return; }
+            var nm = resolveContactName(raw);
+            prev.textContent = (nm && nm !== formatCodeForDisplay(raw)) ? ('الجهة: ' + nm + ' • ' + formatCodeForDisplay(raw)) : ('المعرّف: ' + formatCodeForDisplay(raw));
+        }
+
+        function startDialedCall(mode) {
+            var inp = document.getElementById('call-input');
+            var raw = cleanIdValue((inp && inp.value) || currentPeer);
+            if (!raw) return copyStringToClipboard('', 'أدخل الكود أو الرقم أو الاسم للاتصال');
+            launchCall(mode, raw);
+        }
+
+        function setCallStatusText(txt) {
+            var el = document.getElementById('call-status-msg');
+            if (el) el.textContent = txt;
+        }
+
+        function startCallTimer() {
+            clearInterval(callDurationTimer);
+            callSeconds = 0;
+            var el = document.getElementById('call-timer-el');
+            if (el) el.textContent = '00:00';
+            callDurationTimer = setInterval(function() {
+                callSeconds += 1;
+                if (el) el.textContent = formatSecondsTimer(callSeconds);
+            }, 1000);
+        }
+
+        function stopCallTimer() {
+            clearInterval(callDurationTimer);
+            callDurationTimer = null;
+        }
+
+        function createPeerConnection(peerId) {
+            if (pc) {
+                try { pc.close(); } catch (e) {}
+                pc = null;
+            }
+            var conn = new RTCPeerConnection(ICE_SERVERS);
+            conn.onicecandidate = function(ev) {
+                if (ev && ev.candidate) {
+                    sendPacketWithFallback({
+                        type: 'webrtc_ice',
+                        from: activeAcct,
+                        to: peerId,
+                        candidate: ev.candidate
+                    });
+                }
+            };
+            conn.ontrack = function(ev) {
+                if (ev && ev.streams && ev.streams[0]) {
+                    var remAud = document.getElementById('remote-audio-el');
+                    var remVid = document.getElementById('remote-video-el');
+                    if (remAud) remAud.srcObject = ev.streams[0];
+                    if (activeCallMode === 'video' && remVid) {
+                        remVid.srcObject = ev.streams[0];
+                        remVid.classList.remove('hidden');
+                    }
+                    setCallStatusText('متصل الآن');
+                    startCallTimer();
+                }
+            };
+            conn.onconnectionstatechange = function() {
+                if (conn.connectionState === 'failed' || conn.connectionState === 'disconnected') {
+                    setCallStatusText('انقطع الاتصال المباشر');
+                }
+            };
+            pc = conn;
+            return conn;
+        }
+
+        function launchCall(mode, explicitTarget) {
+            var target = cleanIdValue(explicitTarget || currentPeer);
+            if (!target) return copyStringToClipboard('', 'اختر أو أدخل كوداً أو رقماً للاتصال');
+            if (isPeerBlocked(target)) return copyStringToClipboard('', 'هذا الطرف محظور');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                return copyStringToClipboard('', 'المكالمات المباشرة غير مدعومة في هذا المتصفح');
+            }
+
+            activeCallPeerId = target;
+            activeCallMode = mode === 'video' ? 'video' : 'audio';
+            micMuted = false;
+
+            var modal = document.getElementById('call-modal');
+            var titleEl = document.getElementById('call-peer-title');
+            var accBtn = document.getElementById('accept-btn');
+            var locVid = document.getElementById('local-video-el');
+            var voiceCard = document.getElementById('voice-call-card');
+            var modeLbl = document.getElementById('call-mode-label');
+
+            if (titleEl) titleEl.textContent = resolveContactName(target) || formatCodeForDisplay(target);
+            if (accBtn) accBtn.classList.add('hidden');
+            if (modeLbl) modeLbl.textContent = activeCallMode === 'video' ? 'مكالمة فيديو مباشرة عبر سند AI' : 'مكالمة صوتية مباشرة عبر سند AI';
+            if (voiceCard) voiceCard.classList.toggle('hidden', activeCallMode === 'video');
+            if (locVid) locVid.classList.toggle('hidden', activeCallMode !== 'video');
+            if (modal) modal.classList.remove('hidden');
+            setCallStatusText('جاري طلب الاتصال...');
+
+            navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: activeCallMode === 'video' ? { facingMode: 'user' } : false
+            }).then(function(stream) {
+                localStream = stream;
+                if (activeCallMode === 'video' && locVid) locVid.srcObject = stream;
+                var conn = createPeerConnection(target);
+                stream.getTracks().forEach(function(tr) { conn.addTrack(tr, stream); });
+                return conn.createOffer().then(function(offer) {
+                    return conn.setLocalDescription(offer).then(function() {
+                        sendPacketWithFallback({
+                            type: 'call_offer',
+                            from: activeAcct,
+                            to: target,
+                            mode: activeCallMode,
+                            offer: offer
+                        });
+                    });
+                });
+            }).catch(function() {
+                setCallStatusText('تعذر الوصول إلى الميكروفون أو الكاميرا');
+            });
+        }
+
+        function handleIncomingCallOffer(packet) {
+            if (!packet || !packet.from || isPeerBlocked(packet.from)) return;
+            pendingOfferData = packet;
+            activeCallPeerId = cleanIdValue(packet.from);
+            activeCallMode = packet.mode === 'video' ? 'video' : 'audio';
+
+            var modal = document.getElementById('call-modal');
+            var titleEl = document.getElementById('call-peer-title');
+            var accBtn = document.getElementById('accept-btn');
+            var voiceCard = document.getElementById('voice-call-card');
+            var modeLbl = document.getElementById('call-mode-label');
+
+            if (titleEl) titleEl.textContent = resolveContactName(activeCallPeerId) || formatCodeForDisplay(activeCallPeerId);
+            if (modeLbl) modeLbl.textContent = activeCallMode === 'video' ? 'مكالمة فيديو واردة...' : 'مكالمة صوتية واردة...';
+            if (voiceCard) voiceCard.classList.remove('hidden');
+            if (accBtn) accBtn.classList.remove('hidden');
+            if (modal) modal.classList.remove('hidden');
+            setCallStatusText('مكالمة واردة من ' + (resolveContactName(activeCallPeerId) || formatCodeForDisplay(activeCallPeerId)));
+            triggerSystemNotification('مكالمة واردة • سند AI', 'اتصال من ' + (resolveContactName(activeCallPeerId) || formatCodeForDisplay(activeCallPeerId)));
+        }
+
+        function answerCall() {
+            if (!pendingOfferData || !activeCallPeerId) return;
+            var incoming = pendingOfferData;
+            pendingOfferData = null;
+            var accBtn = document.getElementById('accept-btn');
+            var locVid = document.getElementById('local-video-el');
+            var voiceCard = document.getElementById('voice-call-card');
+            if (accBtn) accBtn.classList.add('hidden');
+            if (voiceCard) voiceCard.classList.toggle('hidden', activeCallMode === 'video');
+            if (locVid) locVid.classList.toggle('hidden', activeCallMode !== 'video');
+            setCallStatusText('جاري فتح القناة الصوتية...');
+
+            navigator.mediaDevices.getUserMedia({
+                audio: true,
+                video: activeCallMode === 'video' ? { facingMode: 'user' } : false
+            }).then(function(stream) {
+                localStream = stream;
+                if (activeCallMode === 'video' && locVid) locVid.srcObject = stream;
+                var conn = createPeerConnection(activeCallPeerId);
+                stream.getTracks().forEach(function(tr) { conn.addTrack(tr, stream); });
+                return conn.setRemoteDescription(new RTCSessionDescription(incoming.offer)).then(function() {
+                    pendingIceCandidates.forEach(function(cand) {
+                        conn.addIceCandidate(new RTCIceCandidate(cand)).catch(function() {});
+                    });
+                    pendingIceCandidates = [];
+                    return conn.createAnswer().then(function(ans) {
+                        return conn.setLocalDescription(ans).then(function() {
+                            sendPacketWithFallback({
+                                type: 'call_answer',
+                                from: activeAcct,
+                                to: activeCallPeerId,
+                                answer: ans
+                            });
+                        });
+                    });
+                });
+            }).catch(function() {
+                setCallStatusText('تعذر فتح الميكروفون للرد');
+            });
+        }
+
+        function toggleMuteTrack() {
+            micMuted = !micMuted;
+            if (localStream) {
+                localStream.getAudioTracks().forEach(function(tr) { tr.enabled = !micMuted; });
+            }
+            var ico = document.getElementById('mute-icon');
+            if (ico) ico.className = micMuted ? 'fa-solid fa-microphone-slash text-[#e698a0]' : 'fa-solid fa-microphone';
+        }
+
+        function endActiveCall(remoteInitiated) {
+            if (!remoteInitiated && activeCallPeerId) {
+                sendPacketWithFallback({
+                    type: 'call_hangup',
+                    from: activeAcct,
+                    to: activeCallPeerId
+                });
+            }
+            stopCallTimer();
+            pendingOfferData = null;
+            pendingIceCandidates = [];
+            activeCallPeerId = null;
+            if (localStream) {
+                localStream.getTracks().forEach(function(tr) { tr.stop(); });
+                localStream = null;
+            }
+            if (pc) {
+                try { pc.close(); } catch (e) {}
+                pc = null;
+            }
+            var remVid = document.getElementById('remote-video-el');
+            var locVid = document.getElementById('local-video-el');
+            var modal = document.getElementById('call-modal');
+            if (remVid) { remVid.srcObject = null; remVid.classList.add('hidden'); }
+            if (locVid) { locVid.srcObject = null; locVid.classList.add('hidden'); }
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function setWsBadgeState(online) {
+            var dot = document.getElementById('ws-dot');
+            var lbl = document.getElementById('ws-label');
+            var dict = SANAD_I18N[sanadUiLang] || SANAD_I18N.ar;
+            if (dot) dot.className = online ? 'w-2 h-2 rounded-full calm-sage-dot shrink-0' : 'w-2 h-2 rounded-full bg-[#d4a359] shrink-0';
+            if (lbl) {
+                lbl.textContent = online ? dict.wsOnline : dict.wsReconnecting;
+                lbl.className = online ? 'calm-sage-text font-semibold truncate' : 'text-[#e0bd78] font-semibold truncate';
+            }
+        }
+
+        function getMyRegisteredIds() {
+            var list = myAccts.map(cleanIdValue).filter(Boolean);
+            if (activeAcct) list.unshift(cleanIdValue(activeAcct));
+            return Array.from(new Set(list));
+        }
+
+        function sendPacketWithFallback(payload) {
+            if (!payload || typeof payload !== 'object') return;
+            if (ws && ws.readyState === 1) {
+                try {
+                    ws.send(JSON.stringify(payload));
+                    return;
+                } catch (e) {}
+            }
+            fetch('/api/sync/push', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).catch(function() {});
+        }
+
+        function syncPresenceNow() {
+            var ids = getMyRegisteredIds();
+            if (!ids.length) return;
+            sendPacketWithFallback({
+                type: 'register_ids',
+                activeId: activeAcct,
+                ids: ids,
+                blockedIds: Array.from(blockedIdsSet)
+            });
+        }
+
+        function handleIncomingPacket(packet) {
+            if (!packet || typeof packet !== 'object') return;
+            if (packet.cursor && Number(packet.cursor) > lastSyncCursor) {
+                lastSyncCursor = Number(packet.cursor);
+            }
+            if (packet.eventId) {
+                if (seenEventIds.has(packet.eventId)) return;
+                seenEventIds.add(packet.eventId);
+                if (seenEventIds.size > 4000) {
+                    var arr = Array.from(seenEventIds).slice(-2000);
+                    seenEventIds = new Set(arr);
+                }
+            }
+
+            if (packet.type === 'online_users' && Array.isArray(packet.ids)) {
+                onlinePeers = new Set(packet.ids.map(normalizeStr).filter(Boolean));
+                renderPresence();
+                renderPeerHeader();
+                return;
+            }
+
+            if (packet.from && isPeerBlocked(packet.from)) return;
+
+            if (packet.type === 'call_offer') {
+                handleIncomingCallOffer(packet);
+                return;
+            }
+            if (packet.type === 'call_answer' && pc && packet.answer) {
+                pc.setRemoteDescription(new RTCSessionDescription(packet.answer)).catch(function() {});
+                setCallStatusText('جاري إتمام الربط...');
+                return;
+            }
+            if (packet.type === 'webrtc_ice' && packet.candidate) {
+                if (pc && pc.remoteDescription) {
+                    pc.addIceCandidate(new RTCIceCandidate(packet.candidate)).catch(function() {});
+                } else {
+                    pendingIceCandidates.push(packet.candidate);
+                }
+                return;
+            }
+            if (packet.type === 'call_hangup') {
+                endActiveCall(true);
+                copyStringToClipboard('', 'تم إنهاء المكالمة من الطرف الآخر');
+                return;
+            }
+
+            if (packet.type === 'delete_message' && packet.msgId) {
+                var threadKey = normalizeStr(packet.groupId || packet.from);
+                var list = ensureThreadEntry(activeAcct, threadKey);
+                var idx = list.findIndex(function(m) { return m && m.id === packet.msgId; });
+                if (idx !== -1) {
+                    list.splice(idx, 1);
+                    persistState();
+                    if (currentPeer && normalizeStr(currentPeer) === threadKey) renderMsgs();
+                }
+                return;
+            }
+
+            if (packet.type === 'chat_message' && packet.msg) {
+                var senderId = cleanIdValue(packet.from);
+                var peerThreadId = packet.groupId ? cleanIdValue(packet.groupId) : senderId;
+                var incomingMsg = Object.assign({}, packet.msg, { from: 'them' });
+                ensureThreadEntry(activeAcct, peerThreadId).push(incomingMsg);
+
+                var isViewingThisThread =
+                    (window.__sanadCurrentTab === 'chats' || activePane === 'chats') &&
+                    currentPeer &&
+                    normalizeStr(currentPeer) === normalizeStr(peerThreadId) &&
+                    document.visibilityState === 'visible';
+
+                if (!isViewingThisThread) {
+                    var uk = normalizeStr(peerThreadId);
+                    unreadByThread[uk] = Number(unreadByThread[uk] || 0) + 1;
+                    refreshUnreadBadges();
+                }
+
+                persistState();
+                if (currentPeer && normalizeStr(currentPeer) === normalizeStr(peerThreadId)) {
+                    renderMsgs();
+                }
+                renderQuickChips();
+
+                var sName = resolveContactName(senderId) || formatCodeForDisplay(senderId);
+                var previewTxt = incomingMsg.text || (incomingMsg.kind === 'audio' ? 'رسالة صوتية' : (incomingMsg.fileName || 'مرفق'));
+                if (!isViewingThisThread) {
+                    showLiveToast(sName, previewTxt, peerThreadId);
+                }
+                triggerSystemNotification('رسالة جديدة من ' + sName, previewTxt);
+            }
+        }
+
+        function pollServerEvents() {
+            if (pollInFlight) return;
+            pollInFlight = true;
+            var idsParam = encodeURIComponent(getMyRegisteredIds().join(','));
+            fetch('/api/sync/pull?since=' + encodeURIComponent(String(lastSyncCursor)) + '&ids=' + idsParam, { cache: 'no-store' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (!data || !data.ok) return;
+                    if (Array.isArray(data.onlineIds)) {
+                        onlinePeers = new Set(data.onlineIds.map(normalizeStr).filter(Boolean));
+                        renderPresence();
+                        renderPeerHeader();
+                    }
+                    if (Array.isArray(data.events)) {
+                        data.events.forEach(function(ev) { handleIncomingPacket(ev); });
+                    }
+                })
+                .catch(function() {})
+                .finally(function() { pollInFlight = false; });
+        }
+
+        function connectRealtime() {
+            clearTimeout(reconnectTimer);
+            var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            try {
+                ws = new WebSocket(proto + '//' + location.host);
+            } catch (e) {
+                setWsBadgeState(false);
+                reconnectTimer = setTimeout(connectRealtime, 2500);
+                return;
+            }
+            ws.onopen = function() {
+                setWsBadgeState(true);
+                syncPresenceNow();
+                pollServerEvents();
+            };
+            ws.onmessage = function(ev) {
+                try {
+                    handleIncomingPacket(JSON.parse(ev.data));
+                } catch (e) {}
+            };
+            ws.onclose = function() {
+                setWsBadgeState(false);
+                reconnectTimer = setTimeout(connectRealtime, 2500);
+            };
+            ws.onerror = function() {
+                setWsBadgeState(false);
+            };
+        }
+
+        function reconnectNow() {
+            setWsBadgeState(false);
+            syncPresenceNow();
+            pollServerEvents();
+            try { if (ws) ws.close(); } catch (e) {}
+            connectRealtime();
+        }
+
+        function detectInitialTabFromUrl() {
+            try {
+                var h = String(location.hash || '').replace(/^#/, '');
+                if (h.indexOf('tab-') === 0) {
+                    var candidate = h.slice(4);
+                    if (SANAD_TAB_LABELS[candidate]) return candidate;
+                }
+            } catch (e) {}
+            return 'chats';
         }
 
         window.addEventListener('hashchange', function() {
-            var h = String(location.hash || '').replace(/^#tab-/, '');
-            if (SANAD_TAB_LABELS[h]) applySanadPaneDisplay(h);
+            applySanadPaneDisplay(detectInitialTabFromUrl());
         });
 
-        window.addEventListener('DOMContentLoaded', function() {
-            loadInitialState();
+        loadInitialState();
+        renderActiveHeaderAcct();
+        renderAccts();
+        renderPresence();
+        renderBlockedList();
+        renderGroupsList();
+        renderQuickChips();
+        if (currentPeer) {
+            var pInp = document.getElementById('peer-input');
+            if (pInp) pInp.value = isSpecialPrivateRangeClient(currentPeer) ? 'سند خاص' : formatCodeForDisplay(currentPeer);
+        }
+        renderPeerHeader();
+        renderMsgs();
+        refreshUnreadBadges();
+        syncNotificationBadge();
+        renderBackupHistoryList();
+        refreshDailyCodesPlan(false);
+        loadRealPrayerSchedule();
+        refreshWeatherAndMarine();
+        applySanadPaneDisplay(detectInitialTabFromUrl());
 
-            var params = null;
-            try { params = new URLSearchParams(location.search || ''); } catch (e) {}
-            var joinCode = params ? cleanIdValue(params.get('join') || '') : '';
-            if (joinCode && !(SANAD_EXCLUSIVE_CLIENT_LINE && SANAD_EXCLUSIVE_CLIENT_LINE.number)) {
-                if (!myAccts.some(function(x) { return normalizeStr(x) === normalizeStr(joinCode); })) {
-                    myAccts.unshift(joinCode);
-                }
-                activeAcct = joinCode;
-                currentPeer = joinCode;
-                persistState();
-            }
+        if (typeof fetch === 'function') {
+            fetch('/api/geo/dial-code', { cache: 'no-store' })
+                .then(function(r) { return r.json(); })
+                .then(function(g) {
+                    var ccInp = document.getElementById('intl-cc-input');
+                    if (ccInp && g && g.dialCode && (!ccInp.value || ccInp.value === '+967')) {
+                        ccInp.value = g.dialCode;
+                    }
+                })
+                .catch(function() {});
+        }
 
-            renderActiveHeaderAcct();
-            renderAccts();
-            renderPresence();
-            renderBlockedList();
-            renderGroupsList();
-            renderQuickChips();
-            renderPeerHeader();
-            renderMsgs();
-            refreshUnreadBadges();
-            syncNotificationBadge();
-            renderBackupHistoryList();
-            refreshDailyCodesPlan(false);
-
-            var initialHash = String(location.hash || '').replace(/^#tab-/, '');
-            applySanadPaneDisplay(SANAD_TAB_LABELS[initialHash] ? initialHash : 'chats');
-
-            if (currentPeer) {
-                var pInp = document.getElementById('peer-input');
-                if (pInp) pInp.value = formatCodeForDisplay(currentPeer);
-            }
-
-            connectWs();
-            setInterval(pollSyncEventsNow, 1500);
-            setInterval(syncPresenceNow, 12000);
-            setInterval(function() { checkForSystemUpdate(false); }, 60000);
-            setTimeout(function() { checkForSystemUpdate(false); }, 1500);
-
-            loadRealPrayerSchedule();
-            setInterval(checkRealAutoSchedule, 20000);
-            setInterval(loadRealPrayerSchedule, 3600000);
-
-            refreshWeatherAndMarine();
-            setInterval(refreshWeatherAndMarine, 900000);
-
-            fetch('/api/geo/dial-code').then(function(r) { return r.json(); }).then(function(geo) {
-                var ccEl = document.getElementById('intl-cc-input');
-                if (ccEl && geo && geo.dialCode && (!ccEl.value || ccEl.value === '+967')) {
-                    ccEl.value = geo.dialCode;
-                }
-            }).catch(function() {});
-        });
+        connectRealtime();
+        setInterval(pollServerEvents, 3000);
+        setInterval(syncPresenceNow, 15000);
+        setInterval(checkRealAutoSchedule, 20000);
+        setInterval(loadRealPrayerSchedule, 3600000);
+        setInterval(function() { checkForSystemUpdate(false); }, 180000);
+        setTimeout(function() { checkForSystemUpdate(false); }, 4000);
     </script>
 </body>
 </html>`;
 }
 
 // ============================================================================
-// 8. خادم HTTP و WebSocket الموحد (مع استجابات فورية وتوجيه متكامل)
+// 8. معالجة طلبات HTTP وWebSocket وتوجيه نقاط النهاية
 // ============================================================================
-function sendMediaFile(req, res, filePath, explicitMime) {
+function serveMediaFileWithRange(req, res, filePath, explicitMime) {
     try {
-        if (!fs.existsSync(filePath)) {
+        if (!filePath || !fs.existsSync(filePath)) {
             res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
             return res.end('Media not found');
         }
         const stat = fs.statSync(filePath);
-        const ext = path.extname(filePath).toLowerCase();
-        const mime = explicitMime || MEDIA_MIME_TYPES[ext] || 'application/octet-stream';
+        if (!stat.isFile()) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            return res.end('Not a file');
+        }
         const total = stat.size;
-        const range = req.headers.range;
+        const ext = path.extname(filePath).toLowerCase();
+        const mime = explicitMime || MEDIA_MIME_TYPES[ext] || SAFE_UPLOAD_MIME_BY_EXT[ext] || 'application/octet-stream';
+        const rangeHeader = req.headers.range;
 
-        if (range) {
-            const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+        if (rangeHeader) {
+            const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
             if (!match) {
                 res.writeHead(416, { 'Content-Range': `bytes */${total}` });
                 return res.end();
@@ -5215,7 +5178,7 @@ const server = http.createServer(async (req, res) => {
     const pathname = reqUrl.pathname;
 
     if (pathname === '/healthz') {
-        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
         return res.end('ok');
     }
 
@@ -5235,7 +5198,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/manifest.json') {
         res.writeHead(200, {
             'Content-Type': 'application/manifest+json; charset=utf-8',
-            'Cache-Control': 'no-cache, no-store, must-revalidate'
+            'Cache-Control': 'no-cache'
         });
         return res.end(manifestPayload);
     }
@@ -5243,7 +5206,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/sw.js') {
         res.writeHead(200, {
             'Content-Type': 'application/javascript; charset=utf-8',
-            'Cache-Control': 'no-cache, no-store, must-revalidate'
+            'Service-Worker-Allowed': '/',
+            'Cache-Control': 'no-cache'
         });
         return res.end(swContent);
     }
@@ -5257,24 +5221,21 @@ const server = http.createServer(async (req, res) => {
     ) {
         const asset = getIconAssetForRoute(pathname);
         res.writeHead(200, {
-            'Content-Type': asset.mimeType || 'image/png',
-            'Cache-Control': 'no-cache, no-store, must-revalidate'
+            'Content-Type': asset.mimeType,
+            'Cache-Control': 'public, max-age=3600'
         });
         return res.end(asset.buffer);
     }
 
     if (pathname === '/sanad-radio-playlist.js') {
-        const playlistJs = `window.SANAD_RADIO_PLAYLIST = {
-            tracks: [
-                { id: 'promo', title: 'برومو إذاعة سند AI - البث المباشر', url: ${JSON.stringify(LOCAL_RADIO_URL)} },
-                ...(${JSON.stringify(SANAD_EXTRA_TRACKS)})
-            ]
-        };`;
+        const body = `window.SANAD_RADIO_PLAYLIST = { tracks: ${JSON.stringify(
+            [{ id: 'promo', title: 'برومو إذاعة سند AI - البث المباشر', url: LOCAL_RADIO_URL || '/sanad-radio-promo.mp3' }].concat(SANAD_EXTRA_TRACKS)
+        )} };`;
         res.writeHead(200, {
             'Content-Type': 'application/javascript; charset=utf-8',
             'Cache-Control': 'no-cache'
         });
-        return res.end(playlistJs);
+        return res.end(body);
     }
 
     if (pathname === '/sanad-radio.m3u') {
@@ -5285,70 +5246,59 @@ const server = http.createServer(async (req, res) => {
         return res.end(buildDynamicM3uContent());
     }
 
-    if (/\.(mp3|m4a|mp4)$/i.test(pathname)) {
-        const safeFile = resolveSafeMediaFilePath(pathname);
-        if (safeFile && fs.existsSync(safeFile)) {
-            return sendMediaFile(req, res, safeFile);
-        }
-        const fallbackLocal = path.join(__dirname, 'sanad-radio-promo.mp3');
-        if (fs.existsSync(fallbackLocal)) {
-            return sendMediaFile(req, res, fallbackLocal, 'audio/mpeg');
-        }
-        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-        return res.end('Media file not found');
-    }
-
-    if (pathname.startsWith('/api/files/') && req.method === 'GET') {
-        const fileIdPart = pathname.slice('/api/files/'.length);
-        const forceDl = reqUrl.searchParams.get('download') === '1';
-        return serveStoredAttachmentById(req, res, fileIdPart, forceDl);
+    if (pathname.startsWith('/api/files/')) {
+        const fileIdParam = pathname.slice('/api/files/'.length);
+        const forceDownload = reqUrl.searchParams.get('download') === '1';
+        return serveStoredAttachmentById(req, res, fileIdParam, forceDownload);
     }
 
     if (pathname === '/api/files/upload' && req.method === 'POST') {
         try {
             const body = await readJsonBody(req);
             const stored = storeUploadedAttachmentOnServer(body || {});
-            if (!stored.ok) return sendJson(res, 400, stored);
-            return sendJson(res, 200, stored);
-        } catch (e) {
-            if (e && e.message === 'PAYLOAD_TOO_LARGE') {
-                return sendJson(res, 413, { ok: false, message: 'حجم البيانات المرسلة يتجاوز الحد المسموح.' });
+            if (!stored.ok) {
+                return sendJson(res, 400, stored);
             }
-            return sendJson(res, 400, { ok: false, message: 'تعذر معالجة الملف المرفوع.' });
+            return sendJson(res, 200, stored);
+        } catch (err) {
+            if (err && err.message === 'PAYLOAD_TOO_LARGE') {
+                return sendJson(res, 413, { ok: false, message: 'حجم البيانات المرفوعة يتجاوز الحد المسموح.' });
+            }
+            return sendJson(res, 400, { ok: false, message: 'تعذر قراءة بيانات الملف المرفوع.' });
         }
     }
 
     if (pathname === '/admin') {
-        const authed = isAdminAuthenticatedServer(req);
+        const isAuth = isAdminAuthenticatedServer(req);
         res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-cache, no-store, must-revalidate'
+            'Cache-Control': 'no-store'
         });
-        return res.end(renderAdminDashboardHtml(authed));
+        return res.end(renderAdminDashboardHtml(isAuth));
     }
 
     if (pathname === '/api/admin/login' && req.method === 'POST') {
         try {
             const body = await readJsonBody(req);
-            const pin = String((body && body.pin) || '').trim();
-            if (!verifyAdminSecretPin(pin)) {
-                return sendJson(res, 401, { ok: false, message: 'رمز إدارة المالك غير صحيح.' });
+            if (!verifyAdminSecretPin(body && body.pin)) {
+                return sendJson(res, 401, { ok: false, message: 'رمز دخول الإدارة غير صحيح.' });
             }
+            const token = createAdminSessionToken();
             res.writeHead(200, {
                 'Content-Type': 'application/json; charset=utf-8',
-                'Set-Cookie': `sanad_admin_pin=${encodeURIComponent(pin)}; HttpOnly; SameSite=Lax; Path=/`,
+                'Set-Cookie': `sanad_admin_session=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200`,
                 'Cache-Control': 'no-store'
             });
-            return res.end(JSON.stringify({ ok: true, message: 'تم تسجيل الدخول إلى بوابة الإدارة.' }));
-        } catch (e) {
-            return sendJson(res, 400, { ok: false, message: 'طلب غير صالح.' });
+            return res.end(JSON.stringify({ ok: true }));
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'طلب تسجيل الدخول غير صالح.' });
         }
     }
 
     if (pathname === '/api/admin/logout' && req.method === 'POST') {
         res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
-            'Set-Cookie': 'sanad_admin_pin=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0',
+            'Set-Cookie': 'sanad_admin_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0',
             'Cache-Control': 'no-store'
         });
         return res.end(JSON.stringify({ ok: true }));
@@ -5356,41 +5306,47 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/admin/lines' && req.method === 'GET') {
         if (!isAdminAuthenticatedServer(req)) {
-            return sendJson(res, 401, { ok: false, message: 'يتطلب صلاحية إدارة المالك.' });
+            return sendJson(res, 401, { ok: false, message: 'يتطلب صلاحية إدارة.' });
         }
         return sendJson(res, 200, {
             ok: true,
-            lines: Object.values(clientExclusiveLines).filter(x => x && x.status === 'active')
+            lines: Object.values(clientExclusiveLines)
         });
     }
 
     if (pathname === '/api/admin/lines' && req.method === 'POST') {
+        if (!isAdminAuthenticatedServer(req)) {
+            return sendJson(res, 401, { ok: false, message: 'يتطلب صلاحية إدارة.' });
+        }
         try {
             const body = await readJsonBody(req);
-            if (!isAdminAuthenticatedServer(req, body && body.adminPin)) {
-                return sendJson(res, 401, { ok: false, message: 'يتطلب رمز إدارة المالك لتخصيص رقم العميل.' });
+            const line = issueExclusiveClientLineByAdmin(body || {});
+            return sendJson(res, 200, { ok: true, line });
+        } catch (err) {
+            if (err && err.message === 'INVALID_CUSTOM_NUMBER') {
+                return sendJson(res, 400, { ok: false, message: 'الرقم المخصص يجب أن يحتوي على 4 إلى 15 رقماً.' });
             }
-            const issued = issueExclusiveClientLineByAdmin(body || {});
-            return sendJson(res, 200, { ok: true, line: issued });
-        } catch (e) {
+            if (err && err.message === 'RESERVED_PRIVATE_NUMBER') {
+                return sendJson(res, 400, { ok: false, message: 'هذا الرقم محجوز ضمن النطاق الخاص ولا يمكن تخصيصه يدوياً.' });
+            }
             return sendJson(res, 400, { ok: false, message: 'تعذر تخصيص رقم العميل.' });
         }
     }
 
     if (pathname === '/api/codes/daily-plan' && req.method === 'GET') {
-        const dayKey = reqUrl.searchParams.get('day') || '';
-        const reqKey = normIdServer(reqUrl.searchParams.get('requesterId') || 'anonymous');
+        const reqKey = reqUrl.searchParams.get('requesterId') || 'anonymous';
+        const dayKey = reqUrl.searchParams.get('dayKey') || '';
+        const summary = getDailyCodesSummary(dayKey);
+        const qKey = normIdServer(reqKey) + ':std';
         const now = Date.now();
         const dayMs = 24 * 60 * 60 * 1000;
-        const quotaRec = requesterQuotaMap.get(reqKey + ':std') || { timestamps: [] };
-        const usedRecent = (Array.isArray(quotaRec.timestamps) ? quotaRec.timestamps : []).filter(ts => now - ts < dayMs).length;
-        const summary = getDailyCodesSummary(dayKey);
+        const rec = requesterQuotaMap.get(qKey) || { timestamps: [] };
+        const recentCount = (Array.isArray(rec.timestamps) ? rec.timestamps : []).filter(ts => now - ts < dayMs).length;
         return sendJson(res, 200, {
             ok: true,
             plan: Object.assign({}, summary, {
-                maxQuota: MAX_CODES_PER_REQUESTER_24H,
-                usedIn24h: usedRecent,
-                remaining: Math.max(0, MAX_CODES_PER_REQUESTER_24H - usedRecent)
+                remaining: Math.max(0, MAX_CODES_PER_REQUESTER_24H - recentCount),
+                maxQuota: MAX_CODES_PER_REQUESTER_24H
             })
         });
     }
@@ -5398,22 +5354,21 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/codes/generate-88' && req.method === 'POST') {
         try {
             const body = await readJsonBody(req);
-            const requesterKey = normIdServer((body && body.requesterId) || 'anonymous');
             const isAdminAuth = isAdminAuthenticatedServer(req, body && body.adminPin);
-            const quota = checkAndConsumeQuota(requesterKey, isAdminAuth);
+            const reqKey = (body && body.requesterId) || getClientIp(req) || 'anonymous';
+            const quota = checkAndConsumeQuota(reqKey, isAdminAuth);
             if (!quota.allowed) {
                 return sendJson(res, 429, { ok: false, message: quota.reason });
             }
-            const code = generateControlled88CodeServer(requesterKey, isAdminAuth);
-            const maxQuota = isAdminAuth ? MAX_ADMIN_CODES_PER_24H : MAX_CODES_PER_REQUESTER_24H;
+            const code = generateControlled88CodeServer(reqKey, isAdminAuth);
             return sendJson(res, 200, {
                 ok: true,
                 code,
                 remaining: quota.remaining,
-                maxQuota,
+                maxQuota: isAdminAuth ? MAX_ADMIN_CODES_PER_24H : MAX_CODES_PER_REQUESTER_24H,
                 dailySummary: getDailyCodesSummary()
             });
-        } catch (e) {
+        } catch (err) {
             return sendJson(res, 500, { ok: false, message: 'تعذر توليد كود 88 حالياً.' });
         }
     }
@@ -5421,9 +5376,9 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/codes/special-binding' && req.method === 'POST') {
         try {
             const body = await readJsonBody(req);
-            const resObj = assignSilentSpecialBinding(body || {});
-            return sendJson(res, resObj.ok ? 200 : 400, resObj);
-        } catch (e) {
+            const result = assignSilentSpecialBinding(body || {});
+            return sendJson(res, result.ok ? 200 : 400, result);
+        } catch (err) {
             return sendJson(res, 400, { ok: false, message: 'تعذر حفظ الربط الخاص.' });
         }
     }
@@ -5433,31 +5388,28 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             const phone = String((body && body.phone) || '').trim();
             const channel = String((body && body.channel) || 'sms').trim();
-            if (!phone) return sendJson(res, 400, { ok: false, message: 'أدخل رقم الجوال.' });
-
+            const digits = phone.replace(/\D/g, '');
+            if (digits.length < 6) {
+                return sendJson(res, 400, { ok: false, message: 'رقم الجوال غير صحيح.' });
+            }
             const code = String(crypto.randomInt(100000, 1000000));
-            const expiresAt = Date.now() + OTP_TTL_MS;
-            pendingVerifications.set(normIdServer(phone), {
+            const normPhone = normIdServer(phone);
+            pendingVerifications.set(normPhone, {
                 codeHash: hashOtpCode(code),
-                expiresAt,
+                expiresAt: Date.now() + OTP_TTL_MS,
                 attempts: 0
             });
-
             const dispatchInfo = await dispatchSanadPhoneOtp({ phone, channel, code });
-            const ttlSec = Math.floor(OTP_TTL_MS / 1000);
-            const statusMsg = dispatchInfo.deliveredViaGateway
-                ? `تم إرسال رمز التحقق بنجاح (صلاحية ${ttlSec} ثانية).`
-                : `تم إصدار رمز التحقق وتسجيل التوجيه العام (صلاحية ${ttlSec} ثانية).`;
-
             return sendJson(res, 200, {
                 ok: true,
-                message: statusMsg,
                 channel: dispatchInfo.channel,
+                deliveredViaGateway: dispatchInfo.deliveredViaGateway,
                 guidanceText: dispatchInfo.guidanceText,
-                expiresInSeconds: ttlSec
+                ttlSeconds: Math.floor(OTP_TTL_MS / 1000),
+                message: `تم إصدار رمز التحقق (${code}) وصلاحيته ${Math.floor(OTP_TTL_MS / 1000)} ثانية.`
             });
-        } catch (e) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر إرسال رمز التحقق.' });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر إصدار رمز التحقق.' });
         }
     }
 
@@ -5466,23 +5418,26 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             const phone = String((body && body.phone) || '').trim();
             const code = String((body && body.code) || '').trim();
-            const rec = pendingVerifications.get(normIdServer(phone));
-            if (!rec) return sendJson(res, 400, { ok: false, message: 'لم يتم طلب رمز لهذا الرقم أو انتهت صلاحيته.' });
-            if (Date.now() > rec.expiresAt) {
-                pendingVerifications.delete(normIdServer(phone));
-                return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية رمز التحقق (مدة الصلاحية دقيقة واحدة).' });
+            const normPhone = normIdServer(phone);
+            const entry = pendingVerifications.get(normPhone);
+            if (!entry) {
+                return sendJson(res, 400, { ok: false, message: 'لا يوجد طلب تحقق نشط لهذا الرقم.' });
             }
-            if ((rec.attempts || 0) >= OTP_MAX_ATTEMPTS) {
-                pendingVerifications.delete(normIdServer(phone));
+            if (Date.now() > entry.expiresAt) {
+                pendingVerifications.delete(normPhone);
+                return sendJson(res, 400, { ok: false, message: 'انتهت صلاحية رمز التحقق.' });
+            }
+            if (entry.attempts >= OTP_MAX_ATTEMPTS) {
+                pendingVerifications.delete(normPhone);
                 return sendJson(res, 429, { ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق.' });
             }
-            rec.attempts = (rec.attempts || 0) + 1;
-            if (hashOtpCode(code) !== rec.codeHash) {
+            entry.attempts += 1;
+            if (hashOtpCode(code) !== entry.codeHash) {
                 return sendJson(res, 400, { ok: false, message: 'رمز التحقق غير صحيح.' });
             }
-            pendingVerifications.delete(normIdServer(phone));
-            return sendJson(res, 200, { ok: true, phone, message: 'تم التحقق بنجاح.' });
-        } catch (e) {
+            pendingVerifications.delete(normPhone);
+            return sendJson(res, 200, { ok: true, phone });
+        } catch (err) {
             return sendJson(res, 400, { ok: false, message: 'تعذر التحقق من الرمز.' });
         }
     }
@@ -5490,10 +5445,10 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
         try {
             const body = await readJsonBody(req);
-            const invRes = await dispatchAutoInviteAndCode(body || {});
-            return sendJson(res, 200, invRes);
-        } catch (e) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر إنشاء الدعوة.' });
+            const result = await dispatchAutoInviteAndCode(body || {});
+            return sendJson(res, 200, result);
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر تجهيز الدعوة.' });
         }
     }
 
@@ -5502,8 +5457,8 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             const reply = await generateAiAssistantReply((body && body.prompt) || '', (body && body.mode) || 'chat');
             return sendJson(res, 200, { ok: true, reply });
-        } catch (e) {
-            return sendJson(res, 400, { ok: false, reply: 'تعذر معالجة طلب الذكاء الاصطناعي.' });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر معالجة طلب المساعد الذكي.' });
         }
     }
 
@@ -5512,8 +5467,8 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             const translated = await translateTextSmart((body && body.text) || '', (body && body.targetLang) || 'en');
             return sendJson(res, 200, { ok: true, translated });
-        } catch (e) {
-            return sendJson(res, 400, { ok: false, translated: '' });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'تعذر إتمام الترجمة.' });
         }
     }
 
@@ -5522,30 +5477,44 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             processIncomingPacket(body, null);
             return sendJson(res, 200, { ok: true, cursor: eventCursor });
-        } catch (e) {
-            return sendJson(res, 400, { ok: false, message: 'تعذر دفع حزمة المزامنة.' });
+        } catch (err) {
+            return sendJson(res, 400, { ok: false, message: 'حزمة المزامنة غير صالحة.' });
         }
     }
 
     if (pathname === '/api/sync/pull' && req.method === 'GET') {
-        const sinceCursor = Number(reqUrl.searchParams.get('since') || 0) || 0;
-        const rawIds = String(reqUrl.searchParams.get('ids') || '');
-        const myIdsSet = new Set(rawIds.split(',').map(normIdServer).filter(Boolean));
-        touchPresenceIds(Array.from(myIdsSet));
+        const since = Math.max(0, Number(reqUrl.searchParams.get('since') || 0) || 0);
+        const idsRaw = String(reqUrl.searchParams.get('ids') || '');
+        const myIds = new Set(idsRaw.split(',').map(normIdServer).filter(Boolean));
+        if (myIds.size > 0) {
+            touchPresenceIds(Array.from(myIds));
+        }
 
-        const matchedEvents = syncEvents.filter(ev => {
-            if (!ev || typeof ev.cursor !== 'number' || ev.cursor <= sinceCursor) return false;
-            if (ev.from && ev.to && isBlockedServer(ev.from, ev.to)) return false;
-            if (!ev.to || ev.broadcast) return true;
-            return myIdsSet.has(normIdServer(ev.to));
+        const events = syncEvents.filter(ev => {
+            if (!ev || Number(ev.cursor || 0) <= since) return false;
+            const toNorm = normIdServer(ev.to);
+            const fromNorm = normIdServer(ev.from);
+            if (fromNorm && toNorm && isBlockedServer(fromNorm, toNorm)) return false;
+            if (ev.broadcast) return true;
+            if (toNorm && myIds.has(toNorm)) return true;
+            return false;
         });
 
         return sendJson(res, 200, {
             ok: true,
             cursor: eventCursor,
             onlineIds: getOnlineIdsList(),
-            events: matchedEvents
+            events
         });
+    }
+
+    if (MEDIA_MIME_TYPES[path.extname(pathname).toLowerCase()]) {
+        const safeMediaPath = resolveSafeMediaFilePath(pathname);
+        if (!safeMediaPath) {
+            res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+            return res.end('Forbidden');
+        }
+        return serveMediaFileWithRange(req, res, safeMediaPath, MEDIA_MIME_TYPES[path.extname(pathname).toLowerCase()]);
     }
 
     if (pathname === '/') {
@@ -5553,59 +5522,65 @@ const server = http.createServer(async (req, res) => {
         const lockedLine = clientParam ? findExclusiveLineForClient(clientParam) : null;
         res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            'Pragma': 'no-cache',
-            'Expires': '0'
+            'Cache-Control': 'no-cache, no-store, must-revalidate'
         });
         return res.end(buildClientHtml(lockedLine));
     }
 
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Not Found');
+    res.end('Not found');
 });
 
-wss = new WebSocketServer({ server });
+wss = new WebSocketServer({ server, maxPayload: MAX_WS_MESSAGE_BYTES });
 
 wss.on('connection', socket => {
     socket._sanadIds = new Set();
-    try {
-        socket.send(JSON.stringify({ type: 'online_users', ids: getOnlineIdsList() }));
-    } catch (e) {}
 
-    socket.on('message', raw => {
+    socket.on('message', rawData => {
         try {
-            const parsed = JSON.parse(String(raw || ''));
+            const text = Buffer.isBuffer(rawData) ? rawData.toString('utf8') : String(rawData || '');
+            if (text.length > MAX_WS_MESSAGE_BYTES) return;
+            const parsed = JSON.parse(text);
             processIncomingPacket(parsed, socket);
         } catch (e) {}
     });
 
+    socket.on('error', () => {});
+
     socket.on('close', () => {
         if (socket._sanadIds && socket._sanadIds.size > 0) {
-            const now = Date.now();
             socket._sanadIds.forEach(id => {
-                lastSeenMap.set(id, now);
                 const s = presenceMap.get(id);
                 if (s) {
                     s.delete(socket);
                     if (s.size === 0) presenceMap.delete(id);
                 }
             });
+            socket._sanadIds.clear();
             broadcastOnlineUsersWs();
         }
     });
 });
 
-setInterval(broadcastOnlineUsersWs, 10000);
-
-process.on('SIGTERM', () => {
-    persistServerStateToDisk();
-    process.exit(0);
-});
-process.on('SIGINT', () => {
-    persistServerStateToDisk();
-    process.exit(0);
+server.on('error', err => {
+    console.error('Sanad server error:', err && err.message ? err.message : err);
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-    console.log(`${SYSTEM_SCIENTIFIC_NAME} (v${APP_VERSION}) running on port ${PORT}`);
+function gracefulShutdown(signalName) {
+    console.log(`Received ${signalName}, flushing Sanad state...`);
+    clearTimeout(saveStateTimer);
+    persistServerStateToDisk();
+    try {
+        if (wss) wss.close();
+    } catch (e) {}
+    server.close(() => {
+        process.exit(0);
+    });
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+server.listen(PORT, () => {
+    console.log(`${SYSTEM_SCIENTIFIC_NAME} v${APP_VERSION} listening on port ${PORT}`);
 });

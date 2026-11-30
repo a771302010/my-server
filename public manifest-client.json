@@ -1,0 +1,22 @@
+{
+  "id": "/?pwa=client",
+  "name": "سند - منظومة الاتصال الفوري",
+  "short_name": "سند",
+  "description": "منظومة اتصال فوري ومراسلة ومكالمات وبث مباشر للعملاء",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111b22",
+  "theme_color": "#134e5e",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/icons/sanad-client-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

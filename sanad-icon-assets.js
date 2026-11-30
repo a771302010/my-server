@@ -10,6 +10,15 @@ const CACHE_TTL_MS = 10 * 1000;
 let cachedOfficialIcon = null;
 let cachedOfficialExpiresAt = 0;
 
+function getMimeTypeByExt(filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === '.png') return 'image/png';
+    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+    if (ext === '.webp') return 'image/webp';
+    if (ext === '.svg') return 'image/svg+xml; charset=utf-8';
+    return 'application/octet-stream';
+}
+
 function resolveOfficialIconSource() {
     const now = Date.now();
     if (cachedOfficialIcon && now < cachedOfficialExpiresAt) {
@@ -21,6 +30,7 @@ function resolveOfficialIconSource() {
         path.join(__dirname, 'sanad-icon.png'),
         path.join(__dirname, 'sanad-icon.jpg'),
         path.join(__dirname, 'sanad-icon.jpeg'),
+        path.join(__dirname, 'sanad-icon.webp'),
         path.join(__dirname, 'IMG_5961_2.jpeg'),
         path.join(__dirname, 'IMG_5961.jpeg')
     ].filter(Boolean);
@@ -29,17 +39,16 @@ function resolveOfficialIconSource() {
         try {
             if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
                 const buf = fs.readFileSync(filePath);
-                const ext = path.extname(filePath).toLowerCase();
-                const mimeType =
-                    ext === '.png' ? 'image/png' :
-                    (ext === '.jpg' || ext === '.jpeg') ? 'image/jpeg' :
-                    ext === '.webp' ? 'image/webp' :
-                    'image/png';
-                cachedOfficialIcon = { buffer: buf, mimeType, filePath };
-                cachedOfficialExpiresAt = now + CACHE_TTL_MS;
-                return cachedOfficialIcon;
+                if (buf && buf.length > 0) {
+                    const mimeType = getMimeTypeByExt(filePath);
+                    cachedOfficialIcon = { buffer: buf, mimeType, filePath };
+                    cachedOfficialExpiresAt = now + CACHE_TTL_MS;
+                    return cachedOfficialIcon;
+                }
             }
-        } catch (e) {}
+        } catch (e) {
+            console.warn('[sanad-icon-assets] Failed reading candidate:', filePath, e.message);
+        }
     }
 
     cachedOfficialIcon = null;

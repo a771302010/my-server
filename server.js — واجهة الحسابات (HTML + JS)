@@ -1,0 +1,160 @@
+<div class="bg-[#121d24] border border-[#253845] rounded-2xl p-3 space-y-2.5 text-xs">
+    <div class="font-bold text-[#7ad7be]">استمارة طلب شريحة سند الرسمية</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input type="text" id="sim-applicant-name" placeholder="الاسم الكامل أو اسم الشركة / البنك *" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+        <select id="sim-role-type" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <option value="individual">فرد</option>
+            <option value="company">شركة / مؤسسة</option>
+            <option value="bank">بنك / جهة مالية</option>
+            <option value="entity">جهة رسمية</option>
+        </select>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <select id="sim-tier-select" onchange="onSimTierChange()" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <option value="gift_year1">شريحة هدية مجانية (رقم واحد -- السنة الأولى)</option>
+            <option value="silver">شريحة سند الفضية (مدفوعة)</option>
+            <option value="gold">شريحة سند الذهبية (شركات / بنوك / جهات)</option>
+            <option value="enterprise_888">شريحة سند المؤسسية 888 (VIP)</option>
+        </select>
+        <select id="sim-channel-select" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <option value="auto">توجيه ذكي (واتساب / واتساب أعمال / فايبر أو حسب الرقم)</option>
+            <option value="sanad_sms">رسالة نصية عبر منظومة سند</option>
+            <option value="sanad_call">اتصال / إشعار عبر منظومة سند</option>
+            <option value="whatsapp">واتساب (WhatsApp)</option>
+            <option value="whatsapp_business">واتساب أعمال (WhatsApp Business)</option>
+            <option value="viber">فايبر (Viber)</option>
+        </select>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input type="text" id="sim-contact-phone" oninput="normalizeDigitsInInput(this)" placeholder="رقم الجوال أو معرّف التواصل" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
+        <input type="text" id="sim-purpose" placeholder="الغرض من الشريحة (شخصي / عمل / خدمة عملاء)" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+    </div>
+
+    <div id="sim-payment-ref-wrap" class="hidden">
+        <input type="text" id="sim-payment-ref" placeholder="رقم الحوالة أو مرجع السداد (للشرائح الفضية / الذهبية / 888)" class="w-full bg-[#17242d] border border-[#2c5c53] rounded-xl px-3 py-2 text-xs text-white font-mono">
+    </div>
+
+    <label class="flex items-center gap-2 text-[11px] text-[#c7d8e0] cursor-pointer">
+        <input type="checkbox" id="sim-accept-terms" checked>
+        <span>أُقر بصحة البيانات وألتزم بضوابط منظومة سند وعدم السحب العشوائي.</span>
+    </label>
+
+    <button type="button" id="btn-issue-sim" onclick="submitOfficialSimRequest()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] text-white py-2 px-3 rounded-xl text-xs font-semibold">
+        <i class="fa-solid fa-id-badge ml-1"></i>إصدار الشريحة والبطاقة الرسمية
+    </button>
+</div>
+
+<div id="sim-issued-card-box" class="hidden bg-gradient-to-br from-[#16313c] to-[#121d24] border border-[#3b7278] rounded-2xl p-3.5 space-y-2 text-xs">
+    <div class="flex items-center justify-between border-b border-[#253845] pb-1.5">
+        <span class="font-bold text-[#7ad7be]">بطاقة شريحة سند الرسمية</span>
+        <span id="sim-card-status-badge" class="text-[10px] font-mono bg-[#1a3833] text-[#8fd8c7] border border-[#2c5c53] px-2 py-0.5 rounded-full">نشطة</span>
+    </div>
+    <div id="sim-card-details" class="space-y-1 text-[11px] text-[#e6eff2]"></div>
+    <div id="sim-card-guidance" class="bg-[#111b22] border border-[#253845] rounded-xl p-2.5 text-[11px] text-[#c7d8e0] whitespace-pre-line"></div>
+    <div class="flex gap-1.5 flex-wrap pt-1">
+        <button type="button" onclick="copyIssuedSimCardText()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1 rounded-lg text-[11px] font-semibold">نسخ البطاقة والتوجيه</button>
+        <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1 rounded-lg text-[11px] font-semibold">مشاركة الرابط والأيقونة</button>
+    </div>
+</div>
+
+<script>
+var lastIssuedSimCardText = '';
+
+function onSimTierChange() {
+    var sel = document.getElementById('sim-tier-select');
+    var payWrap = document.getElementById('sim-payment-ref-wrap');
+    if (!sel || !payWrap) return;
+    var isPaid = sel.value !== 'gift_year1';
+    payWrap.classList.toggle('hidden', !isPaid);
+}
+
+function submitOfficialSimRequest() {
+    var nameEl = document.getElementById('sim-applicant-name');
+    var roleEl = document.getElementById('sim-role-type');
+    var tierEl = document.getElementById('sim-tier-select');
+    var chanEl = document.getElementById('sim-channel-select');
+    var phoneEl = document.getElementById('sim-contact-phone');
+    var purposeEl = document.getElementById('sim-purpose');
+    var payRefEl = document.getElementById('sim-payment-ref');
+    var termsEl = document.getElementById('sim-accept-terms');
+
+    var applicantName = nameEl ? nameEl.value.trim() : '';
+    if (!applicantName) {
+        return copyStringToClipboard('', 'يرجى إدخال الاسم الكامل أو اسم الجهة');
+    }
+
+    var tierId = tierEl ? tierEl.value : 'gift_year1';
+    var joinUrl = location.origin + '/?join=' + encodeURIComponent(applicantName);
+
+    fetchClientWithTimeout('/api/sim/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            applicantName: applicantName,
+            roleType: roleEl ? roleEl.value : 'individual',
+            tierId: tierId,
+            channel: chanEl ? chanEl.value : 'auto',
+            contactPhone: phoneEl ? cleanIdValue(phoneEl.value) : '',
+            purpose: purposeEl ? purposeEl.value.trim() : '',
+            paymentRef: payRefEl ? payRefEl.value.trim() : '',
+            joinUrl: joinUrl,
+            acceptedTerms: termsEl ? Boolean(termsEl.checked) : true,
+            requesterKey: activeAcct
+        })
+    }, 3500)
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (!data || !data.ok || !data.simCard) {
+            return copyStringToClipboard('', (data && data.message) || 'تعذر إصدار الشريحة');
+        }
+        var card = data.simCard;
+        var box = document.getElementById('sim-issued-card-box');
+        var detailsEl = document.getElementById('sim-card-details');
+        var guidanceEl = document.getElementById('sim-card-guidance');
+        var badgeEl = document.getElementById('sim-card-status-badge');
+
+        if (card.status === 'active' && card.simNumber) {
+            if (myAccts.indexOf(card.simNumber) === -1) myAccts.unshift(card.simNumber);
+            activeAcct = card.simNumber;
+            persistState();
+            renderAccts();
+            renderActiveHeaderAcct();
+            syncPresenceNow();
+            saveContactToDeviceVcf(card.simNumber, card.holderName, true);
+        }
+
+        if (badgeEl) {
+            badgeEl.textContent = card.status === 'active' ? 'مُفعّلة' : 'بانتظار السداد';
+        }
+        if (detailsEl) {
+            detailsEl.innerHTML =
+                '<div>الاسم / الجهة: <b>' + escapeHtml(card.holderName) + '</b></div>' +
+                '<div>رقم الشريحة: <b class="font-mono text-[#7ad7be]">' + escapeHtml(card.simNumber) + '</b></div>' +
+                '<div>الفئة: <b>' + escapeHtml(card.tierLabel) + '</b></div>';
+        }
+        if (guidanceEl) {
+            guidanceEl.textContent = data.guidanceMessage || '';
+        }
+        if (box) box.classList.remove('hidden');
+
+        lastIssuedSimCardText =
+            'بطاقة شريحة سند الرسمية\n' +
+            'الاسم / الجهة: ' + card.holderName + '\n' +
+            'رقم الشريحة: ' + card.simNumber + '\n' +
+            'الفئة: ' + card.tierLabel + '\n\n' +
+            (data.guidanceMessage || '');
+
+        copyStringToClipboard(card.simNumber, data.alreadyClaimed ? 'تم عرض شريحة الهدية المسجّلة مسبقاً' : ('تم إصدار الشريحة ' + card.simNumber));
+    })
+    .catch(function() {
+        copyStringToClipboard('', 'تعذر الاتصال بالخادم لإصدار الشريحة');
+    });
+}
+
+function copyIssuedSimCardText() {
+    if (!lastIssuedSimCardText) return;
+    copyStringToClipboard(lastIssuedSimCardText, 'تم نسخ بطاقة الشريحة ورسالة التوجيه');
+}
+</script>

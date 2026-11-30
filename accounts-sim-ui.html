@@ -1,0 +1,74 @@
+<!-- Sanad SIM & Identity Protocol (SSIP) Accounts UI -- Arabic / English -->
+<div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+            <h2 class="text-sm font-bold text-[#8fd8c7]">بروتوكول شرائح سند الرسمي • Sanad SIM Protocol (SSIP)</h2>
+            <p class="text-[10px] text-[#8fa6b3] font-mono">Deterministic Numbering • Gift (Y1) / Silver / Gold / 888 Enterprise</p>
+        </div>
+        <span id="accounts-count-badge" class="text-[11px] font-mono text-[#c7d8e0] bg-[#1e2f3a] border border-[#2d4352] px-2.5 py-0.5 rounded-full">1 حساب</span>
+    </div>
+
+    <div class="bg-[#121d24] border border-[#253845] rounded-2xl p-3 space-y-2.5">
+        <div class="font-bold text-[#7ad7be]">استمارة إصدار شريحة سند • Official SIM Issuance Form</div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="sim-applicant-name" placeholder="الاسم الكامل أو اسم الشركة / البنك * | Full / Entity Name" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <select id="sim-role-type" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+                <option value="individual">فرد | Individual</option>
+                <option value="company">شركة / مؤسسة | Company</option>
+                <option value="bank">بنك / جهة مالية | Bank / Financial</option>
+                <option value="entity">جهة رسمية | Official Entity</option>
+            </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="sim-tier-select" onchange="onSimTierChange()" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+                <option value="gift_year1">هدية مجانية (رقم واحد -- السنة الأولى) | Free Gift (1st Year)</option>
+                <option value="silver">شريحة سند الفضية (مدفوعة) | Silver SIM (Paid)</option>
+                <option value="gold">شريحة سند الذهبية (شركات / بنوك) | Gold SIM (Corporate)</option>
+                <option value="enterprise_888">شريحة سند المؤسسية 888 (VIP) | 888 Enterprise SIM</option>
+            </select>
+            <select id="sim-channel-select" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+                <option value="auto">توجيه تلقائي (واتساب / واتساب أعمال / فايبر / حسب الرقم)</option>
+                <option value="sanad_sms">رسالة عبر منظومة سند | Sanad Message</option>
+                <option value="sanad_call">اتصال عبر منظومة سند | Sanad Call</option>
+                <option value="whatsapp">واتساب | WhatsApp</option>
+                <option value="whatsapp_business">واتساب أعمال | WhatsApp Business</option>
+                <option value="viber">فايبر | Viber</option>
+            </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" id="sim-contact-phone" oninput="normalizeDigitsInInput(this)" placeholder="رقم الجوال أو معرّف التواصل | Phone / ID" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
+            <input type="text" id="sim-purpose" placeholder="الغرض من الشريحة | Usage Purpose" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+        </div>
+
+        <div id="sim-payment-ref-wrap" class="hidden">
+            <input type="text" id="sim-payment-ref" placeholder="رقم الحوالة أو مرجع السداد | Payment Reference (Silver/Gold/888)" class="w-full bg-[#17242d] border border-[#2c5c53] rounded-xl px-3 py-2 text-xs text-white font-mono">
+        </div>
+
+        <label class="flex items-center gap-2 text-[11px] text-[#c7d8e0] cursor-pointer">
+            <input type="checkbox" id="sim-accept-terms" checked>
+            <span>أُقر بصحة البيانات وألتزم ببروتوكول سند | I confirm accuracy &amp; accept SSIP rules.</span>
+        </label>
+
+        <button type="button" id="btn-issue-sim" onclick="submitOfficialSimRequest()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] text-white py-2 px-3 rounded-xl text-xs font-semibold">
+            <i class="fa-solid fa-id-badge ml-1"></i>إصدار الشريحة والبطاقة الرسمية | Issue Official SIM Card
+        </button>
+    </div>
+
+    <div id="sim-issued-card-box" class="hidden bg-gradient-to-br from-[#16313c] to-[#121d24] border border-[#3b7278] rounded-2xl p-3.5 space-y-2 text-xs">
+        <div class="flex items-center justify-between border-b border-[#253845] pb-1.5">
+            <span class="font-bold text-[#7ad7be]">بطاقة شريحة سند الرسمية • Official Sanad SIM Card</span>
+            <span id="sim-card-status-badge" class="text-[10px] font-mono bg-[#1a3833] text-[#8fd8c7] border border-[#2c5c53] px-2 py-0.5 rounded-full">ACTIVE</span>
+        </div>
+        <div id="sim-card-details" class="space-y-1 text-[11px] text-[#e6eff2]"></div>
+        <div id="sim-card-guidance" class="bg-[#111b22] border border-[#253845] rounded-xl p-2.5 text-[11px] text-[#c7d8e0] whitespace-pre-line"></div>
+        <div class="flex gap-1.5 flex-wrap pt-1">
+            <button type="button" onclick="copyIssuedSimCardText()" class="bg-[#1d5b69] hover:bg-[#246d7d] text-white px-3 py-1 rounded-lg text-[11px] font-semibold">نسخ البطاقة | Copy Card</button>
+            <button type="button" onclick="shareSanadWithIconAndLink()" class="bg-[#237a69] hover:bg-[#2a8f7b] text-white px-3 py-1 rounded-lg text-[11px] font-semibold">مشاركة الرابط والأيقونة | Share</button>
+        </div>
+    </div>
+
+    <div id="accounts-list" class="space-y-2 pt-1"></div>
+</div>

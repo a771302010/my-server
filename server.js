@@ -90,12 +90,6 @@ function isSpecialPrivateRangeCode(codeOrNum) {
     return Number.isSafeInteger(n) && n >= SPECIAL_PRIVATE_START && n <= SPECIAL_PRIVATE_END;
 }
 
-function formatCodeDisplayServer(code) {
-    const clean = toWesternDigitsServer(code).trim();
-    if (isSpecialPrivateRangeCode(clean)) return 'سند خاص';
-    return clean;
-}
-
 function verifyAdminSecretPin(pin) {
     const submitted = String(pin || '').trim();
     if (!submitted || !ADMIN_SECRET_PIN) return false;
@@ -1547,11 +1541,6 @@ const htmlContent = `<!DOCTYPE html>
         var REAL_QURAN_STREAM_SRC = 'https://stream.radiojar.com/0tpy1h0kxtzuv';
         var realPrayerData = null;
         var realLastSlotTriggered = '';
-        var SANAD_FAST_FALLBACK_STREAMS = [
-            { title: 'مقطع إذاعة سند المباشر (محلي)', url: SANAD_LOCAL_RADIO_URL || '/sanad-radio-promo.mp3' },
-            { title: 'المقطع الثاني - إذاعة سند', url: '/sanad-seg-2.mp3' },
-            { title: 'القرآن الكريم - مكة المكرمة', url: 'https://stream.radiojar.com/0tpy1h0kxtzuv' }
-        ];
 
         function cleanIdValue(val) { return toWesternDigits(String(val === undefined || val === null ? '' : val)).trim(); }
         function normalizeStr(v) { return toWesternDigits(v).trim().toLowerCase(); }
@@ -1783,7 +1772,7 @@ const htmlContent = `<!DOCTYPE html>
                 devAud.play().catch(() => triggerRealQuranNow('تلاوة قرآنية بديلة'));
             }
         }
-        function renderPrayerTimingsToBox(t, isFriday, isRamadan, src) {
+        function renderPrayerTimingsToBox(t, isFriday) {
             const box = document.getElementById('real-prayer-times-box');
             if (!box || !t) return;
             box.innerHTML =
@@ -1806,7 +1795,7 @@ const htmlContent = `<!DOCTYPE html>
                 .then(res => {
                     if (res && res.timings) {
                         realPrayerData = Object.assign({ isFriday: Boolean(res.isFriday), isRamadan: Boolean(res.isRamadan) }, res.timings);
-                        renderPrayerTimingsToBox(realPrayerData, realPrayerData.isFriday, realPrayerData.isRamadan, res.source);
+                        renderPrayerTimingsToBox(realPrayerData, realPrayerData.isFriday);
                     }
                 })
                 .catch(() => {});
@@ -2811,8 +2800,8 @@ function resolveLocalMediaFile(pathname) {
     if (!rel || rel.includes('..')) return null;
     const ext = path.extname(rel).toLowerCase();
     if (!MEDIA_MIME_TYPES[ext]) return null;
-    const fullPath = path.resolve(__dirname, rel);
     const rootDir = path.resolve(__dirname);
+    const fullPath = path.resolve(rootDir, rel);
     if (!fullPath.startsWith(rootDir + path.sep)) return null;
     if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) return null;
     return { fullPath, mimeType: MEDIA_MIME_TYPES[ext] };
@@ -2843,14 +2832,18 @@ const server = http.createServer(async (req, res) => {
             const body = await readJsonBody(req);
             (Array.isArray(body.ownerIds) && body.ownerIds.length ? body.ownerIds : [body.from]).forEach(oid => setUserBlockSetServer(oid, body.blockedIds));
             return sendJsonResponse(res, 200, { ok: true });
-        } catch (err) { return sendJsonResponse(res, 400, { ok: false }); }
+        } catch (err) {
+            return sendJsonResponse(res, err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false });
+        }
     }
 
     if (pathname === '/api/sync/push' && req.method === 'POST') {
         try {
             processIncomingPacket(await readJsonBody(req), null);
             return sendJsonResponse(res, 200, { ok: true, cursor: eventCursor });
-        } catch (err) { return sendJsonResponse(res, 400, { ok: false }); }
+        } catch (err) {
+            return sendJsonResponse(res, err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false });
+        }
     }
 
     if (pathname === '/api/sync/poll') {
@@ -2868,15 +2861,25 @@ const server = http.createServer(async (req, res) => {
             const quotaRes = checkAndConsumeQuota(normIdServer(body.requester || getClientIp(req) || 'guest'), verifyAdminSecretPin(body.adminPin));
             if (!quotaRes.allowed) return sendJsonResponse(res, 429, { ok: false, message: quotaRes.reason });
             return sendJsonResponse(res, 200, { ok: true, code: generateControlled88CodeServer(normIdServer(body.requester || 'guest'), false), remaining24h: quotaRes.remaining });
-        } catch (err) { return sendJsonResponse(res, 500, { ok: false, message: 'تعذر توليد الكود.' }); }
+        } catch (err) {
+            return sendJsonResponse(res, err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 500, { ok: false, message: 'تعذر توليد الكود.' });
+        }
     }
 
     if (pathname === '/api/codes/assign-special' && req.method === 'POST') {
-        try { return sendJsonResponse(res, 200, assignSilentSpecialBinding(await readJsonBody(req))); } catch (err) { return sendJsonResponse(res, 400, { ok: false }); }
+        try {
+            return sendJsonResponse(res, 200, assignSilentSpecialBinding(await readJsonBody(req)));
+        } catch (err) {
+            return sendJsonResponse(res, err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false });
+        }
     }
 
     if (pathname === '/api/invites/dispatch' && req.method === 'POST') {
-        try { return sendJsonResponse(res, 200, await dispatchAutoInviteAndCode(await readJsonBody(req))); } catch (err) { return sendJsonResponse(res, 400, { ok: false }); }
+        try {
+            return sendJsonResponse(res, 200, await dispatchAutoInviteAndCode(await readJsonBody(req)));
+        } catch (err) {
+            return sendJsonResponse(res, err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false });
+        }
     }
 
     if (pathname === '/api/auth/request-code' && req.method === 'POST') {
@@ -2888,7 +2891,9 @@ const server = http.createServer(async (req, res) => {
             pendingVerifications.set(normIdServer(phone), { codeHash: hashOtpCode(code), expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
             const info = await dispatchSanadPhoneOtp({ phone, channel: body.channel || 'sms', code, joinUrl: body.joinUrl || '' });
             return sendJsonResponse(res, 200, { ok: true, ttlSeconds: Math.max(60, Math.floor(OTP_TTL_MS / 1000)), channel: info.channel, deliveredViaGateway: info.deliveredViaGateway, guidanceText: info.guidanceText });
-        } catch (err) { return sendJsonResponse(res, 400, { ok: false, message: 'تعذر إرسال الرمز.' }); }
+        } catch (err) {
+            return sendJsonResponse(res, err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false, message: 'تعذر إرسال الرمز.' });
+        }
     }
 
     if (pathname === '/api/auth/verify-code' && req.method === 'POST') {
@@ -2899,12 +2904,24 @@ const server = http.createServer(async (req, res) => {
             const key = normIdServer(phone);
             const rec = pendingVerifications.get(key);
             if (!rec) return sendJsonResponse(res, 400, { ok: false, message: 'لا يوجد طلب تحقق نشط.' });
-            if (Date.now() > rec.expiresAt) { pendingVerifications.delete(key); return sendJsonResponse(res, 400, { ok: false, message: 'انتهت صلاحية الرمز.' }); }
+            if (Date.now() > rec.expiresAt) {
+                pendingVerifications.delete(key);
+                return sendJsonResponse(res, 400, { ok: false, message: 'انتهت صلاحية الرمز.' });
+            }
+            if (rec.attempts >= OTP_MAX_ATTEMPTS) {
+                pendingVerifications.delete(key);
+                return sendJsonResponse(res, 429, { ok: false, message: 'تم تجاوز الحد الأقصى لمحاولات التحقق.' });
+            }
             rec.attempts += 1;
-            if (hashOtpCode(submittedCode) !== rec.codeHash) return sendJsonResponse(res, 400, { ok: false, message: 'الرمز غير صحيح.' });
+            if (hashOtpCode(submittedCode) !== rec.codeHash) {
+                if (rec.attempts >= OTP_MAX_ATTEMPTS) pendingVerifications.delete(key);
+                return sendJsonResponse(res, 400, { ok: false, message: 'الرمز غير صحيح.' });
+            }
             pendingVerifications.delete(key);
             return sendJsonResponse(res, 200, { ok: true, phone });
-        } catch (err) { return sendJsonResponse(res, 400, { ok: false, message: 'تعذر التحقق.' }); }
+        } catch (err) {
+            return sendJsonResponse(res, err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { ok: false, message: 'تعذر التحقق.' });
+        }
     }
 
     if (pathname === '/api/ai/chat' && req.method === 'POST') {

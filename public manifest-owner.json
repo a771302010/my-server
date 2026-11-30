@@ -1,0 +1,22 @@
+{
+  "id": "/owner?pwa=owner",
+  "name": "إدارة سند - لوحة المالك",
+  "short_name": "إدارة سند",
+  "description": "لوحة تحكم المالك المحمية لإدارة الأرقام والعملاء وحالة النظام",
+  "start_url": "/owner",
+  "scope": "/owner",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c1318",
+  "theme_color": "#113542",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/icons/sanad-owner-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

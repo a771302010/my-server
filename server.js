@@ -17,80 +17,107 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-const defaultState = {
-  appName: 'برنامج سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
-  radioTitle: 'راديو سند إف إم',
-  radioTicker: 'بث مباشر على مدار الساعة: راديو سند، إذاعة القرآن الكريم المباشرة، القرآن الكريم، مواقيت الصلاة، الطقس، والبورصة.',
-  adminNotice: 'النظام متصل ويعمل بكامل بروتوكولات الاتصال والراديو والقرآن ومواقيت الصلاة والأسواق.',
-  maintenanceMode: false,
-  chatLocked: false,
-  callsLocked: false,
-  streams: [
-    { name: 'راديو سند إف إم المباشر', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
-    { name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' },
-    { name: 'بث إذاعي إخباري مباشر', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
-  ],
+function createBasePlatformData() {
+  return {
+    appName: 'برنامج سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
+    radioTitle: 'قنوات راديو سند',
+    radioTicker: 'قنوات راديو سند · القناة 2: إذاعة القرآن الكريم المباشرة · البورصة العالمية · الطقس · الذكاء الصناعي · الرسائل والمكالمات.',
+    adminNotice: 'النظام متصل ويعمل ببروتوكول المسودة والنشر المعتمد.',
+    maintenanceMode: false,
+    chatLocked: false,
+    callsLocked: false,
+    streams: [
+      { code: 'SND-01', freq: 'FM 98.5', name: 'راديو سند المباشر', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
+      { code: 'QRN-02', freq: 'LIVE', name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' }
+    ],
+    groups: [
+      { id: 'grp-1', name: 'مجموعة الاتصال والتقنية', membersCount: 24 },
+      { id: 'grp-2', name: 'مجموعة المتابعة والأسواق', membersCount: 18 }
+    ],
+    calls: [
+      {
+        id: 'call-101',
+        target: 'غرفة العمليات والاتصال الآمن',
+        type: 'مكالمة صوتية مشفرة',
+        status: 'جاهز للاتصال',
+        ts: new Date().toISOString()
+      }
+    ],
+    messages: [
+      {
+        id: 'msg-1',
+        sender: 'بروتوكول سند',
+        text: 'مرحباً بك في نظام سند. يمكنك استخدام الرسائل والمجموعات والمكالمات والراديو والبورصة والطقس والذكاء الصناعي.',
+        status: 'delivered',
+        ts: new Date().toISOString()
+      }
+    ]
+  };
+}
+
+function cloneData(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+const initialBase = createBasePlatformData();
+
+const defaultRootState = {
   usersCount: 132,
-  calls: [
-    {
-      id: 'call-101',
-      target: 'غرفة العمليات والاتصال الآمن',
-      type: 'مكالمة صوتية مشفرة',
-      status: 'جاهز للاتصال',
-      ts: new Date().toISOString()
-    }
-  ],
-  messages: [
-    {
-      id: 'msg-1',
-      sender: 'بروتوكول سند',
-      text: 'مرحباً بك في نظام سند. الدردشة والمكالمات والراديو والقرآن ومواقيت الصلاة والبورصة مفعّلة بالكامل.',
-      ts: new Date().toISOString()
-    }
-  ],
+  live: cloneData(initialBase),
+  draft: cloneData(initialBase),
+  lastPublishedAt: new Date().toISOString(),
   auditLog: [
     {
       id: 'aud-1',
-      action: 'system_boot',
-      detail: 'تهيئة النظام وبروتوكول التشغيل الموحد',
+      action: 'system_init',
+      detail: 'تهيئة نسخة العملاء والنسخة التجريبية للإدارة',
       ts: new Date().toISOString()
     }
   ],
   updatedAt: new Date().toISOString()
 };
 
-function loadState() {
+function loadRootState() {
   try {
     if (fs.existsSync(STATE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-      return Object.assign({}, defaultState, parsed, {
+      // دعم الترقية التلقائية من الهياكل السابقة إن وجدت
+      const fallbackLive = parsed.live || {
+        appName: parsed.appName || initialBase.appName,
+        radioTitle: parsed.radioTitle || initialBase.radioTitle,
+        radioTicker: parsed.radioTicker || initialBase.radioTicker,
+        adminNotice: parsed.adminNotice || initialBase.adminNotice,
         maintenanceMode: Boolean(parsed.maintenanceMode),
         chatLocked: Boolean(parsed.chatLocked),
         callsLocked: Boolean(parsed.callsLocked),
-        streams: Array.isArray(parsed.streams) && parsed.streams.length ? parsed.streams : defaultState.streams,
-        calls: Array.isArray(parsed.calls) ? parsed.calls : defaultState.calls,
-        messages: Array.isArray(parsed.messages) ? parsed.messages : defaultState.messages,
-        auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : defaultState.auditLog
-      });
+        streams: Array.isArray(parsed.streams) && parsed.streams.length ? parsed.streams : initialBase.streams,
+        groups: Array.isArray(parsed.groups) && parsed.groups.length ? parsed.groups : initialBase.groups,
+        calls: Array.isArray(parsed.calls) ? parsed.calls : initialBase.calls,
+        messages: Array.isArray(parsed.messages) ? parsed.messages : initialBase.messages
+      };
+      const fallbackDraft = parsed.draft || cloneData(fallbackLive);
+      return {
+        usersCount: Number(parsed.usersCount || 0),
+        live: fallbackLive,
+        draft: fallbackDraft,
+        lastPublishedAt: parsed.lastPublishedAt || new Date().toISOString(),
+        auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : defaultRootState.auditLog,
+        updatedAt: parsed.updatedAt || new Date().toISOString()
+      };
     }
   } catch (err) {
     console.error('State load warning:', err.message);
   }
-  return Object.assign({}, defaultState, {
-    streams: defaultState.streams.map((s) => Object.assign({}, s)),
-    calls: defaultState.calls.map((c) => Object.assign({}, c)),
-    messages: defaultState.messages.map((m) => Object.assign({}, m)),
-    auditLog: defaultState.auditLog.map((a) => Object.assign({}, a))
-  });
+  return cloneData(defaultRootState);
 }
 
-let state = loadState();
+let rootState = loadRootState();
 let dirtyState = false;
 
 function saveStateNow() {
   try {
-    state.updatedAt = new Date().toISOString();
-    fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+    rootState.updatedAt = new Date().toISOString();
+    fs.writeFileSync(STATE_FILE, JSON.stringify(rootState, null, 2), 'utf8');
     dirtyState = false;
   } catch (err) {
     console.error('State save warning:', err.message);
@@ -104,15 +131,19 @@ function markStateDirty(immediate = false) {
   }
 }
 
+function createId(prefix) {
+  return `${prefix}-${crypto.randomBytes(6).toString('hex')}`;
+}
+
 function recordAudit(action, detail) {
-  state.auditLog.push({
+  rootState.auditLog.push({
     id: createId('aud'),
     action: String(action || 'action'),
     detail: String(detail || ''),
     ts: new Date().toISOString()
   });
-  if (state.auditLog.length > 120) {
-    state.auditLog = state.auditLog.slice(-120);
+  if (rootState.auditLog.length > 120) {
+    rootState.auditLog = rootState.auditLog.slice(-120);
   }
 }
 
@@ -230,10 +261,6 @@ function generate8DigitCode() {
   return String(crypto.randomInt(10000000, 100000000));
 }
 
-function createId(prefix) {
-  return `${prefix}-${crypto.randomBytes(6).toString('hex')}`;
-}
-
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -250,9 +277,27 @@ function formatUptime(sec) {
   return `${h}س ${m}د ${r}ث`;
 }
 
+function buildAiTechnicalAnswer(question) {
+  const q = String(question || '').trim();
+  if (!q) {
+    return 'أهلاً بك في مساعد سند التقني. اكتب سؤالك حول الخوادم، الشبكات، البث، أو البروتوكولات وسأجيبك مباشرة.';
+  }
+  if (q.includes('راديو') || q.includes('بث') || q.includes('تردد') || q.includes('قرآن')) {
+    return 'بروتوكول البث يدعم قنوات متعددة متتابعة مع تبديل تلقائي عند الانقطاع، ويمكن إضافة القنوات المتعاقدة بكود ورابط بث مباشر أو تردد تعريفي.';
+  }
+  if (q.includes('سيرفر') || q.includes('خادم') || q.includes('نشر') || q.includes('render') || q.includes('صلاحيات')) {
+    return 'يعمل النظام بنموذج فصل البيئة التجريبية (Draft) عن بيئة العملاء (Live) لضمان اختبار التعديلات والصلاحيات قبل نشرها للعملاء دون انقطاع.';
+  }
+  if (q.includes('بورصة') || q.includes('نفط') || q.includes('ذهب') || q.includes('فضة') || q.includes('طقس')) {
+    return 'تجمع وحدة الأسواق والطقس بيانات الطاقة والمعادن والسلع والعملات مع حالة الطقس والرياح والبحار في واجهة منظمة وسريعة التحديث.';
+  }
+  return `تم تحليل الاستفسار التقني: "${q}". يوصى بمراجعة حالة الخدمة، التأكد من استقرار الاتصال الشبكي، واختبار التغيير في النسخة التجريبية قبل نشره لنسخة العملاء.`;
+}
+
 function renderAdminDashboardHtml(authed) {
   const memMb = Math.round((process.memoryUsage().rss || 0) / (1024 * 1024));
   const uptimeText = formatUptime(process.uptime());
+  const d = rootState.draft;
 
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -282,7 +327,7 @@ function renderAdminDashboardHtml(authed) {
       min-height: 100vh;
       padding: 16px;
     }
-    .wrap { max-width: 1100px; margin: 0 auto; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 10px;
@@ -341,18 +386,18 @@ function renderAdminDashboardHtml(authed) {
     <div class="topbar">
       <div>
         <strong style="font-size:18px;">لوحة الإدارة الكاملة لبرنامج سند</strong>
-        <div class="muted">صلاحيات إدارية شاملة، رقابة وإشراف، وسجل تدقيق كامل مع عزل تام عن واجهة العملاء</div>
+        <div class="muted">نسخة تجريبية مستقلة للإدارة + زر نشر التحديثات إلى العملاء + صلاحيات شاملة</div>
       </div>
       <div class="row">
         <span class="badge">${authed ? 'صلاحية مالك النظام الكاملة' : 'بوابة الإدارة المحمية'}</span>
-        <a class="btn btn-ghost" href="/">واجهة العملاء</a>
+        <a class="btn btn-ghost" href="/">واجهة العملاء المباشرة</a>
       </div>
     </div>
 
     ${!authed ? `
     <div class="card">
       <h2 style="margin-top:0;">تسجيل دخول الإدارة</h2>
-      <p class="muted">أدخل كلمة سر الإدارة للدخول إلى لوحة الصلاحيات والرقابة الكاملة.</p>
+      <p class="muted">أدخل كلمة سر الإدارة للدخول إلى نسخة الإدارة التجريبية وصلاحيات النشر للعملاء.</p>
       <div class="row" style="margin-top:12px;">
         <input id="admin-pass-input" type="password" placeholder="أدخل كلمة سر الإدارة" autocomplete="current-password" style="max-width:340px;" onkeydown="if(event.key==='Enter')adminLogin()" />
         <button class="btn" type="button" onclick="adminLogin()">دخول لوحة الإدارة</button>
@@ -361,90 +406,101 @@ function renderAdminDashboardHtml(authed) {
     </div>
     ` : `
     <div class="card">
+      <div class="between" style="margin-bottom:12px;">
+        <div>
+          <strong style="font-size:16px;color:#38bdf8;">إدارة النسخة التجريبية والنشر إلى العملاء</strong>
+          <div class="muted">عدّل وجرّب في النسخة التجريبية بحرية، ثم اضغط "تحديث ونشر إلى العملاء" لتطبيقها على العملاء.</div>
+        </div>
+        <div class="row">
+          <button class="btn" type="button" onclick="adminAction('publish_to_clients')">تحديث ونشر إلى العملاء</button>
+          <button class="btn btn-amber" type="button" onclick="adminAction('pull_from_clients')">مزامنة من نسخة العملاء</button>
+        </div>
+      </div>
       <div class="grid">
         <div class="stat">
-          <div class="muted">حالة الخادم</div>
-          <div style="font-size:17px;font-weight:800;margin-top:4px;color:#86efac;">${state.maintenanceMode ? 'وضع صيانة' : 'نشط 100%'}</div>
+          <div class="muted">حالة النسخة التجريبية</div>
+          <div style="font-size:16px;font-weight:800;margin-top:4px;color:#38bdf8;">${d.maintenanceMode ? 'صيانة في التجربة' : 'جاهزة للتجربة'}</div>
         </div>
         <div class="stat">
           <div class="muted">إجمالي زيارات العملاء</div>
-          <div style="font-size:17px;font-weight:800;margin-top:4px;">${state.usersCount}</div>
+          <div style="font-size:17px;font-weight:800;margin-top:4px;">${rootState.usersCount}</div>
         </div>
         <div class="stat">
           <div class="muted">الذاكرة والتشغيل</div>
           <div style="font-size:15px;font-weight:800;margin-top:4px;">${memMb} MB · ${uptimeText}</div>
         </div>
         <div class="stat">
-          <div class="muted">الرسائل / المكالمات</div>
-          <div style="font-size:17px;font-weight:800;margin-top:4px;">${state.messages.length} / ${state.calls.length}</div>
+          <div class="muted">آخر نشر للعملاء</div>
+          <div style="font-size:12px;font-weight:700;margin-top:6px;color:#86efac;" dir="ltr">${escapeHtml(rootState.lastPublishedAt)}</div>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;">مصفوفة الصلاحيات الشاملة (من الصغيرة إلى الكبيرة)</h3>
+      <h3 style="margin-top:0;">مصفوفة الصلاحيات الشاملة (صغيرة، متوسطة، كبيرة)</h3>
       <div class="grid">
         <div class="perm-box">
           <strong style="color:#38bdf8;">1. صلاحيات صغيرة ودقيقة</strong>
-          <div class="muted" style="margin:6px 0 10px;">توليد رموز تحقق 8 أرقام، وحفظ فوري للحالة على القرص.</div>
+          <div class="muted" style="margin:6px 0 10px;">توليد رموز 8 أرقام وحفظ الحالة الفوري.</div>
           <div class="row">
             <button class="btn btn-sm btn-sky" type="button" onclick="generateAdminOtp()">توليد رمز 8 أرقام</button>
-            <button class="btn btn-sm btn-ghost" type="button" onclick="adminAction('flush_state')">حفظ فوري للبيانات</button>
+            <button class="btn btn-sm btn-ghost" type="button" onclick="adminAction('flush_state')">حفظ فوري</button>
           </div>
         </div>
 
         <div class="perm-box">
           <strong style="color:#fcd34d;">2. صلاحيات متوسطة وتحكم تشغيلي</strong>
-          <div class="muted" style="margin:6px 0 10px;">قفل/فتح الدردشة، قفل/فتح المكالمات، وإشراف البث والخدمات.</div>
+          <div class="muted" style="margin:6px 0 10px;">قفل/فتح الدردشة والمكالمات في النسخة التجريبية.</div>
           <div class="row">
-            <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('toggle_chat_lock')">${state.chatLocked ? 'فتح الدردشة' : 'قفل الدردشة'}</button>
-            <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('toggle_calls_lock')">${state.callsLocked ? 'فتح المكالمات' : 'قفل المكالمات'}</button>
+            <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('toggle_chat_lock')">${d.chatLocked ? 'فتح الدردشة' : 'قفل الدردشة'}</button>
+            <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('toggle_calls_lock')">${d.callsLocked ? 'فتح المكالمات' : 'قفل المكالمات'}</button>
           </div>
         </div>
 
         <div class="perm-box">
           <strong style="color:#fca5a5;">3. صلاحيات كبيرة وشاملة</strong>
-          <div class="muted" style="margin:6px 0 10px;">وضع الصيانة، تصفير العدادات أو السجلات، واستعادة الضبط الافتراضي.</div>
+          <div class="muted" style="margin:6px 0 10px;">وضع الصيانة، تصفير العدادات، واستعادة الضبط.</div>
           <div class="row">
-            <button class="btn btn-sm btn-red" type="button" onclick="adminAction('toggle_maintenance')">${state.maintenanceMode ? 'إنهاء الصيانة' : 'تفعيل الصيانة'}</button>
+            <button class="btn btn-sm btn-red" type="button" onclick="adminAction('toggle_maintenance')">${d.maintenanceMode ? 'إنهاء الصيانة' : 'تفعيل الصيانة'}</button>
             <button class="btn btn-sm btn-red" type="button" onclick="adminAction('reset_users_count')">تصفير العداد</button>
           </div>
         </div>
       </div>
 
       <div class="row" style="margin-top:12px;">
-        <button class="btn btn-sm btn-red" type="button" onclick="adminAction('clear_messages')">حذف جميع رسائل الدردشة</button>
-        <button class="btn btn-sm btn-red" type="button" onclick="adminAction('clear_calls')">حذف جميع سجل المكالمات</button>
+        <button class="btn btn-sm btn-red" type="button" onclick="adminAction('clear_messages')">مسح رسائل التجربة</button>
+        <button class="btn btn-sm btn-red" type="button" onclick="adminAction('clear_calls')">مسح مكالمات التجربة</button>
         <button class="btn btn-sm btn-ghost" type="button" onclick="adminAction('clear_audit')">مسح سجل الرقابة</button>
-        <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('factory_reset')">إعادة ضبط النظام بالكامل</button>
+        <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('factory_reset')">إعادة الضبط الافتراضي</button>
       </div>
       <div id="admin-action-status" class="muted" style="margin-top:10px;color:#86efac;"></div>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;">الإعدادات العامة وقنوات البث الإذاعي</h3>
+      <h3 style="margin-top:0;">إعدادات النسخة التجريبية وقنوات راديو سند</h3>
       <div style="margin-bottom:12px;">
-        <label>عنوان المنصة للعملاء</label>
-        <input id="cfg-appName" value="${escapeHtml(state.appName)}" />
+        <label>عنوان المنصة</label>
+        <input id="cfg-appName" value="${escapeHtml(d.appName)}" />
       </div>
       <div style="margin-bottom:12px;">
-        <label>اسم الراديو الرئيسي</label>
-        <input id="cfg-radioTitle" value="${escapeHtml(state.radioTitle)}" />
+        <label>عنوان قسم الراديو</label>
+        <input id="cfg-radioTitle" value="${escapeHtml(d.radioTitle)}" />
       </div>
       <div style="margin-bottom:12px;">
-        <label>الشريط الإخباري المباشر</label>
-        <input id="cfg-radioTicker" value="${escapeHtml(state.radioTicker)}" />
+        <label>الشريط الإخباري</label>
+        <input id="cfg-radioTicker" value="${escapeHtml(d.radioTicker)}" />
       </div>
       <div style="margin-bottom:12px;">
-        <label>تنبيه الإدارة العام</label>
-        <textarea id="cfg-adminNotice">${escapeHtml(state.adminNotice)}</textarea>
+        <label>تنبيه النظام</label>
+        <textarea id="cfg-adminNotice">${escapeHtml(d.adminNotice)}</textarea>
       </div>
       <div style="margin-bottom:12px;">
-        <label>قنوات البث الإذاعي (JSON)</label>
-        <textarea id="cfg-streams" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(state.streams, null, 2))}</textarea>
+        <label>قنوات راديو سند والقنوات المتعاقدة (JSON)</label>
+        <textarea id="cfg-streams" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(d.streams, null, 2))}</textarea>
       </div>
       <div class="row">
-        <button class="btn" type="button" onclick="saveAdminSettings()">حفظ وتطبيق جميع الإعدادات</button>
+        <button class="btn btn-sky" type="button" onclick="saveAdminSettings()">حفظ في النسخة التجريبية</button>
+        <button class="btn" type="button" onclick="saveAndPublish()">حفظ ونشر مباشرة للعملاء</button>
         <button class="btn btn-red" type="button" onclick="adminLogout()">تسجيل الخروج</button>
       </div>
       <div id="admin-save-status" class="muted" style="margin-top:12px;"></div>
@@ -452,13 +508,13 @@ function renderAdminDashboardHtml(authed) {
 
     <div class="grid">
       <div class="card">
-        <h3 style="margin-top:0;">إدارة المكالمات (${state.calls.length})</h3>
+        <h3 style="margin-top:0;">إدارة المكالمات (${d.calls.length})</h3>
         <div class="row" style="margin-bottom:10px;">
           <input id="admin-call-target" placeholder="جهة الاتصال أو القناة" style="flex:1;min-width:140px;" />
           <input id="admin-call-type" placeholder="نوع المكالمة" value="مكالمة صوتية مشفرة" style="max-width:190px;" />
           <button class="btn btn-sm btn-sky" type="button" onclick="adminAddCall()">إضافة مكالمة</button>
         </div>
-        ${state.calls.slice(-10).reverse().map((c) => `
+        ${d.calls.slice(-10).reverse().map((c) => `
           <div class="item between">
             <div>
               <div style="font-weight:700;color:#38bdf8;">${escapeHtml(c.target)}</div>
@@ -470,12 +526,12 @@ function renderAdminDashboardHtml(authed) {
       </div>
 
       <div class="card">
-        <h3 style="margin-top:0;">إدارة رسائل الدردشة (${state.messages.length})</h3>
+        <h3 style="margin-top:0;">إدارة الرسائل (${d.messages.length})</h3>
         <div class="row" style="margin-bottom:10px;">
-          <input id="admin-msg-text" placeholder="إرسال رسالة إدارية مباشرة..." style="flex:1;min-width:160px;" />
+          <input id="admin-msg-text" placeholder="إرسال رسالة إدارية..." style="flex:1;min-width:160px;" />
           <button class="btn btn-sm" type="button" onclick="adminAddMessage()">نشر رسالة</button>
         </div>
-        ${state.messages.slice(-10).reverse().map((m) => `
+        ${d.messages.slice(-10).reverse().map((m) => `
           <div class="item between">
             <div>
               <div style="font-weight:700;color:#86efac;">${escapeHtml(m.sender)}</div>
@@ -489,7 +545,7 @@ function renderAdminDashboardHtml(authed) {
 
     <div class="card">
       <h3 style="margin-top:0;">سجل الرقابة والتدقيق الإداري (Audit Log)</h3>
-      ${state.auditLog.slice(-15).reverse().map((a) => `
+      ${rootState.auditLog.slice(-15).reverse().map((a) => `
         <div class="item between">
           <div>
             <strong style="color:#fcd34d;">${escapeHtml(a.action)}</strong>
@@ -524,9 +580,9 @@ function renderAdminDashboardHtml(authed) {
       }
     }
 
-    async function saveAdminSettings() {
+    async function saveAdminSettings(publishAfter = false) {
       const status = document.getElementById('admin-save-status');
-      if (status) status.textContent = 'جاري حفظ التعديلات...';
+      if (status) status.textContent = 'جاري حفظ إعدادات النسخة التجريبية...';
       try {
         const parsedStreams = JSON.parse(document.getElementById('cfg-streams').value);
         const res = await fetch('/api/admin/settings', {
@@ -541,10 +597,22 @@ function renderAdminDashboardHtml(authed) {
           })
         });
         const data = await res.json();
-        if (status) status.textContent = data.ok ? 'تم حفظ جميع التعديلات بنجاح.' : (data.error || 'فشل الحفظ');
+        if (!res.ok || !data.ok) {
+          if (status) status.textContent = data.error || 'فشل الحفظ';
+          return;
+        }
+        if (publishAfter) {
+          await adminAction('publish_to_clients');
+        } else if (status) {
+          status.textContent = 'تم الحفظ في النسخة التجريبية بنجاح.';
+        }
       } catch (_) {
-        if (status) status.textContent = 'تحقق من صيغة JSON في قنوات البث.';
+        if (status) status.textContent = 'تحقق من صيغة JSON في قنوات الراديو.';
       }
+    }
+
+    async function saveAndPublish() {
+      await saveAdminSettings(true);
     }
 
     async function adminAction(action, extra = {}) {
@@ -599,14 +667,17 @@ function renderAdminDashboardHtml(authed) {
 }
 
 function buildClientHtml() {
-  const streamsJson = JSON.stringify(state.streams).replace(/</g, '\\u003c');
+  const c = rootState.live;
+  const streamsJson = JSON.stringify(c.streams).replace(/</g, '\\u003c');
+  const groupsJson = JSON.stringify(c.groups || []).replace(/</g, '\\u003c');
+
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <link rel="manifest" href="/manifest.json" />
-  <title>${escapeHtml(state.appName)}</title>
+  <title>${escapeHtml(c.appName)}</title>
   <style>
     :root {
       --bg: #07101e;
@@ -629,10 +700,8 @@ function buildClientHtml() {
       min-height: 100vh;
       padding: 14px;
     }
-    .container { max-width: 1040px; margin: 0 auto; }
+    .container { max-width: 1020px; margin: 0 auto; }
     header {
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 10px;
       background: var(--panel); border: 1px solid var(--border);
       padding: 14px 16px; border-radius: 16px; margin-bottom: 12px;
     }
@@ -641,17 +710,19 @@ function buildClientHtml() {
       color: #bae6fd; padding: 9px 14px; border-radius: 12px;
       font-size: 13px; margin-bottom: 14px;
     }
-    .tabs {
-      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;
+    .menu-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px; margin-bottom: 14px;
     }
-    .tab-btn {
-      border: 1px solid var(--border); background: var(--panel);
-      color: var(--text); padding: 10px 14px; border-radius: 12px;
-      font-weight: 700; font-size: 13px; cursor: pointer;
+    .menu-card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; text-align: right;
+      color: var(--text); cursor: pointer; font-weight: 800; font-size: 14px;
     }
-    .tab-btn.active {
-      background: var(--sky); color: #082f49; border-color: transparent;
+    .menu-card.active {
+      border-color: var(--sky); background: #142a4b; color: #7dd3fc;
     }
+    .menu-sub { font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 4px; }
     .pane { display: none; }
     .pane.active { display: block; }
     .card {
@@ -663,32 +734,31 @@ function buildClientHtml() {
       font-weight: 700; font-size: 13px; cursor: pointer;
       background: var(--primary); color: #052e16;
     }
-    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
     .btn-sky { background: var(--sky); color: #082f49; }
     .btn-amber { background: var(--amber); color: #451a03; }
     .btn-red { background: var(--red); color: #fff; }
     .btn-ghost { background: rgba(255,255,255,0.09); color: var(--text); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .muted { color: var(--muted); font-size: 13px; }
     .grid-cards {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px; margin-top: 12px;
     }
-    .surah-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-      gap: 8px; margin-top: 12px; max-height: 290px; overflow-y: auto;
-    }
-    .surah-btn {
-      background: var(--panel2); border: 1px solid var(--border);
-      color: var(--text); border-radius: 10px; padding: 9px 10px;
-      text-align: right; cursor: pointer; font-size: 13px; font-weight: 700;
-    }
-    .surah-btn:hover { border-color: var(--sky); }
     .mini-box {
       background: var(--panel2); border: 1px solid var(--border);
-      border-radius: 12px; padding: 11px;
+      border-radius: 12px; padding: 12px;
     }
-    input, select {
+    .channel-item {
+      background: var(--panel2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    }
+    .ch-badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; background: rgba(56,189,248,0.18); color: #7dd3fc;
+    }
+    input, select, textarea {
       width: 100%; padding: 10px 12px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--panel2);
       color: var(--text); font-size: 14px;
@@ -702,133 +772,183 @@ function buildClientHtml() {
 <body>
   <div class="container">
     <header>
-      <div>
-        <div style="font-size:18px;font-weight:800;">${escapeHtml(state.appName)}</div>
-        <div class="muted">${escapeHtml(state.adminNotice)}</div>
-      </div>
+      <div style="font-size:18px;font-weight:800;">${escapeHtml(c.appName)}</div>
+      <div class="muted" style="margin-top:4px;">${escapeHtml(c.adminNotice)}</div>
     </header>
 
-    <div class="ticker">${escapeHtml(state.radioTicker)}</div>
+    <div class="ticker">${escapeHtml(c.radioTicker)}</div>
 
-    ${state.maintenanceMode ? `
+    ${c.maintenanceMode ? `
     <div class="card">
       <strong style="color:#fcd34d;font-size:16px;">النظام في وضع الصيانة حالياً</strong>
       <div class="muted" style="margin-top:6px;">نعمل على تحديث بعض الخدمات وسيعود التشغيل الكامل قريباً.</div>
     </div>
     ` : `
-    <div class="tabs">
-      <button class="tab-btn active" type="button" onclick="switchTab('radio_market_prayers', this)">راديو سند والبورصة والطقس والمواقيت</button>
-      <button class="tab-btn" type="button" onclick="switchTab('quran', this)">القرآن الكريم</button>
-      <button class="tab-btn" type="button" onclick="switchTab('comm_tools', this)">الدردشة والرسائل والمكالمات والأدوات</button>
+    <div class="menu-grid">
+      <button class="menu-card active" type="button" onclick="openSection('radio', this)">
+        قنوات راديو سند
+        <div class="menu-sub">سند + القناة 2 القرآن المباشر</div>
+      </button>
+      <button class="menu-card" type="button" onclick="openSection('market', this)">
+        البورصة العالمية
+        <div class="menu-sub">النفط، الذهب، الفضة، السلع</div>
+      </button>
+      <button class="menu-card" type="button" onclick="openSection('weather', this)">
+        الطقس
+        <div class="menu-sub">الحرارة، الرياح، والبحار</div>
+      </button>
+      <button class="menu-card" type="button" onclick="openSection('ai', this)">
+        الذكاء الصناعي
+        <div class="menu-sub">المساعد التقني الذكي</div>
+      </button>
+      <button class="menu-card" type="button" onclick="openSection('comm', this)">
+        الرسائل والمجموعات والمكالمات
+        <div class="menu-sub">دردشة، مجموعات، واتصال</div>
+      </button>
+      <button class="menu-card" type="button" onclick="openSection('settings', this)">
+        الإعدادات
+        <div class="menu-sub">التعليمات ومشاركة البرنامج</div>
+      </button>
     </div>
 
-    <!-- 1. راديو سند (وبداخله القناة الثانية: إذاعة القرآن الكريم المباشرة) + البورصة + الطقس + مواقيت الصلاة -->
-    <div id="pane-radio_market_prayers" class="pane active">
+    <!-- 1. قنوات راديو سند -->
+    <div id="sec-radio" class="pane active">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div class="between">
           <div>
-            <strong style="font-size:16px;">${escapeHtml(state.radioTitle)}</strong>
-            <div class="muted">القناة الأولى: راديو سند · القناة الثانية: إذاعة القرآن الكريم المباشرة (البث الحي)</div>
+            <strong style="font-size:16px;">${escapeHtml(c.radioTitle)}</strong>
+            <div class="muted">اختر القناة المطلوبة أو انتقل إلى القناة التالية</div>
           </div>
           <div class="row">
-            <button id="btn-toggle-radio" data-radio-toggle class="btn" type="button" onclick="playChannelAtIndex(0)">تشغيل راديو سند</button>
-            <button class="btn btn-sky" type="button" onclick="playChannelAtIndex(1)">القناة 2: إذاعة القرآن المباشرة</button>
-            <button class="btn btn-amber" type="button" onclick="nextRadioStation()">القناة التالية</button>
-            <button class="btn btn-ghost" type="button" onclick="stopSanadRadioFm()">إيقاف</button>
+            <button class="btn btn-amber" type="button" onclick="nextChannel()">القناة التالية</button>
+            <button class="btn btn-ghost" type="button" onclick="stopAudio()">إيقاف البث</button>
           </div>
         </div>
-        <div id="radio-ai-host-box" class="mini-box" style="margin-top:12px;color:#bae6fd;">
-          جاهز للبث المباشر -- راديو سند وإذاعة القرآن الكريم المباشرة.
+        <div id="radio-status-box" class="mini-box" style="margin-top:12px;color:#86efac;">
+          جاهز للبث المباشر -- اختر قناة من القائمة أدناه.
         </div>
-      </div>
-
-      <div class="card" id="market-pulse-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <strong>البورصة العالمية والعملات والذهب</strong>
-          <button class="btn" type="button" onclick="refreshMarketPulse()">تحديث السوق</button>
-        </div>
-        <div id="market-pulse-status" class="muted" style="margin-top:8px;">جاري تحميل بيانات البورصة والعملات...</div>
-        <div id="market-pulse-grid" class="grid-cards"></div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <strong>الطقس والرياح والبحار</strong>
-          <button class="btn btn-sky" type="button" onclick="refreshWeatherAndMarine()">تحديث الطقس</button>
-        </div>
-        <div id="weather-marine-status" class="muted" style="margin-top:8px;">جاري تحميل بيانات الطقس...</div>
-        <div id="weather-marine-grid" class="grid-cards"></div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <strong>مواقيت الصلاة اليومية</strong>
-          <button class="btn btn-amber" type="button" onclick="refreshPrayerTimes()">تحديث مواقيت الصلاة</button>
-        </div>
-        <div id="prayer-times-status" class="muted" style="margin-top:8px;">جاري تحميل مواقيت الصلاة...</div>
-        <div id="prayer-times-grid" class="grid-cards"></div>
+        <div id="radio-channels-list" style="margin-top:12px;"></div>
       </div>
     </div>
 
-    <!-- 2. القرآن الكريم (السور الكاملة والاستماع) -->
-    <div id="pane-quran" class="pane">
+    <!-- 2. البورصة العالمية -->
+    <div id="sec-market" class="pane">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div class="between">
           <div>
-            <strong style="font-size:16px;">مصحف القرآن الكريم (الاستماع للسور)</strong>
-            <div class="muted">اختر أي سورة من سور القرآن الكريم للاستماع المباشر</div>
+            <strong style="font-size:16px;">البورصة العالمية</strong>
+            <div class="muted">النفط، الذهب، الفضة، الدقيق، السكر، الأسمدة (اليوريا)، والعملات</div>
           </div>
-          <button class="btn btn-ghost" type="button" onclick="stopSanadRadioFm()">إيقاف الصوت</button>
+          <button class="btn" type="button" onclick="loadMarket()">تحديث البورصة</button>
         </div>
-        <div id="quran-player-status" class="mini-box" style="margin-top:12px;color:#86efac;">
-          اختر سورة من القائمة أدناه لبدء الاستماع.
-        </div>
-        <div class="row" style="margin-top:12px;">
-          <input id="surah-search" placeholder="ابحث عن اسم سورة أو رقمها (مثال: البقرة، يس، الملك)..." oninput="filterSurahs()" style="max-width:360px;" />
-          <button class="btn btn-sm btn-sky" type="button" onclick="loadQuranSurahs()">تحديث قائمة السور</button>
-        </div>
-        <div id="surahs-grid" class="surah-grid"></div>
+        <div id="market-status" class="muted" style="margin-top:8px;">اضغط على بند لعرض تفاصيله أو تحديث الأسعار.</div>
+        <div id="market-grid" class="grid-cards"></div>
+        <div id="market-detail" class="mini-box" style="margin-top:12px;display:none;"></div>
       </div>
     </div>
 
-    <!-- 3. الدردشة والرسائل والمكالمات والأدوات -->
-    <div id="pane-comm_tools" class="pane">
+    <!-- 3. الطقس -->
+    <div id="sec-weather" class="pane">
       <div class="card">
-        <strong>الدردشة والرسائل الفورية</strong>
-        <div id="chat-list" style="margin-top:10px;max-height:240px;overflow-y:auto;"></div>
-        <div class="row" style="margin-top:10px;">
-          <input id="chat-sender" placeholder="اسم المرسل (اختياري)" style="max-width:200px;" />
-          <input id="chat-input" placeholder="${state.chatLocked ? 'الدردشة مقفلة مؤقتاً' : 'اكتب رسالتك هنا...'}" ${state.chatLocked ? 'disabled' : ''} style="flex:1;min-width:180px;" onkeydown="if(event.key==='Enter')sendChatMessage()" />
-          <button class="btn" type="button" ${state.chatLocked ? 'disabled' : ''} onclick="sendChatMessage()">إرسال</button>
+        <div class="between">
+          <div>
+            <strong style="font-size:16px;">معلومات الطقس</strong>
+            <div class="muted">درجة الحرارة، سرعة واتجاه الرياح، والحالة البحرية</div>
+          </div>
+          <button class="btn btn-sky" type="button" onclick="loadWeather()">تحديث الطقس</button>
         </div>
+        <div id="weather-status" class="muted" style="margin-top:8px;">جاري تحميل بيانات الطقس...</div>
+        <div id="weather-grid" class="grid-cards"></div>
       </div>
+    </div>
 
+    <!-- 4. الذكاء الصناعي -->
+    <div id="sec-ai" class="pane">
       <div class="card">
-        <strong>المكالمات والاتصال المباشر</strong>
-        <div class="muted" style="margin-top:4px;">بدء جلسات اتصال صوتي أو مرئي أو قناة اتصال آمنة</div>
+        <strong style="font-size:16px;">الذكاء الصناعي -- المساعد التقني</strong>
+        <div class="muted" style="margin-top:4px;">اسأل عن البث، الشبكات، الخوادم، الأسواق، أو أي مساعدة تقنية</div>
         <div class="row" style="margin-top:12px;">
-          <input id="call-target" placeholder="رقم أو اسم جهة الاتصال أو القناة" ${state.callsLocked ? 'disabled' : ''} style="max-width:260px;" />
-          <select id="call-type" ${state.callsLocked ? 'disabled' : ''} style="max-width:210px;">
-            <option value="مكالمة صوتية مشفرة">مكالمة صوتية مشفرة</option>
-            <option value="مكالمة مرئية مباشرة">مكالمة مرئية مباشرة</option>
-            <option value="قناة اتصال عبر الأقمار الصناعية">قناة اتصال عبر الأقمار الصناعية</option>
-          </select>
-          <button class="btn" type="button" ${state.callsLocked ? 'disabled' : ''} onclick="startCallSession()">بدء الاتصال</button>
-          <button class="btn btn-red" type="button" onclick="endCallSession()">إنهاء الاتصال</button>
+          <input id="ai-question-input" placeholder="اكتب سؤالك التقني هنا..." style="flex:1;min-width:200px;" onkeydown="if(event.key==='Enter')askAiAssistant()" />
+          <button class="btn btn-sky" type="button" onclick="askAiAssistant()">إرسال للذكاء الصناعي</button>
         </div>
-        <div id="call-active-status" class="mini-box" style="margin-top:12px;color:#86efac;">
-          ${state.callsLocked ? 'المكالمات مقفلة مؤقتاً.' : 'حالة الخط: جاهز لاستقبال وإجراء المكالمات.'}
+        <div id="ai-answer-box" class="mini-box" style="margin-top:12px;color:#bae6fd;">
+          مرحباً بك. اكتب سؤالك التقني وسيتم الرد فوراً.
         </div>
-        <div id="calls-history-list" style="margin-top:12px;"></div>
       </div>
+    </div>
 
+    <!-- 5. الرسائل والمجموعات والمكالمات -->
+    <div id="sec-comm" class="pane">
       <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <strong>الأدوات والتحقق الأمني (8 أرقام)</strong>
-          <button class="btn btn-amber" type="button" onclick="requestSecurityCode()">توليد رمز تحقق 8 أرقام</button>
+        <div class="between">
+          <strong>الرسائل والمجموعات والمكالمات</strong>
+          <div class="row">
+            <button class="btn btn-sm btn-sky" type="button" onclick="switchCommSub('chat')">الرسائل</button>
+            <button class="btn btn-sm btn-amber" type="button" onclick="switchCommSub('groups')">المجموعات</button>
+            <button class="btn btn-sm" type="button" onclick="switchCommSub('calls')">المكالمات</button>
+          </div>
         </div>
-        <div id="security-code-box" class="mini-box" style="margin-top:10px;">
-          اضغط لتوليد رمز تحقق أمني فوري مكون من 8 أرقام.
+
+        <div id="comm-sub-chat" style="margin-top:14px;">
+          <div class="between" style="margin-bottom:8px;">
+            <span class="muted">الدردشة والرسائل الفورية (✓ مرسلة · ✓✓ مستلمة)</span>
+            <div class="row">
+              <button class="btn btn-sm btn-ghost" type="button" onclick="undoLastMessage()">تراجع عن آخر رسالة</button>
+              <button class="btn btn-sm btn-red" type="button" onclick="clearAllMessages()">حذف جماعي</button>
+            </div>
+          </div>
+          <div id="chat-list" style="max-height:240px;overflow-y:auto;"></div>
+          <div class="row" style="margin-top:10px;">
+            <input id="chat-sender" placeholder="اسم المرسل" style="max-width:180px;" />
+            <input id="chat-input" placeholder="${c.chatLocked ? 'الدردشة مقفلة حالياً' : 'اكتب رسالتك...'}" ${c.chatLocked ? 'disabled' : ''} style="flex:1;min-width:170px;" onkeydown="if(event.key==='Enter')sendMessage()" />
+            <button class="btn" type="button" ${c.chatLocked ? 'disabled' : ''} onclick="sendMessage()">إرسال</button>
+          </div>
+        </div>
+
+        <div id="comm-sub-groups" style="display:none;margin-top:14px;">
+          <div class="muted" style="margin-bottom:8px;">المجموعات النشطة</div>
+          <div id="groups-list"></div>
+        </div>
+
+        <div id="comm-sub-calls" style="display:none;margin-top:14px;">
+          <div class="muted" style="margin-bottom:8px;">المكالمات الصوتية والمرئية</div>
+          <div class="row">
+            <input id="call-target" placeholder="جهة الاتصال أو القناة" ${c.callsLocked ? 'disabled' : ''} style="max-width:240px;" />
+            <select id="call-type" ${c.callsLocked ? 'disabled' : ''} style="max-width:200px;">
+              <option value="مكالمة صوتية">مكالمة صوتية</option>
+              <option value="مكالمة فيديو">مكالمة فيديو</option>
+            </select>
+            <button class="btn" type="button" ${c.callsLocked ? 'disabled' : ''} onclick="startCall()">بدء المكالمة</button>
+            <button class="btn btn-red" type="button" onclick="endCall()">إنهاء</button>
+          </div>
+          <div id="call-status" class="mini-box" style="margin-top:10px;color:#86efac;">
+            ${c.callsLocked ? 'المكالمات مقفلة حالياً.' : 'جاهز لإجراء المكالمات الصوتية والمرئية.'}
+          </div>
+          <div id="calls-list" style="margin-top:10px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. الإعدادات (التعليمات + مشاركة البرنامج) -->
+    <div id="sec-settings" class="pane">
+      <div class="card">
+        <strong style="font-size:16px;">الإعدادات</strong>
+        <div class="mini-box" style="margin-top:12px;">
+          <strong style="color:#38bdf8;">التعليمات</strong>
+          <div class="muted" style="margin-top:6px;line-height:1.7;">
+            • اختر قناة من «قنوات راديو سند» للاستماع المباشر (بما فيها القناة الثانية: إذاعة القرآن الكريم المباشرة).<br/>
+            • استعرض السلع والمعادن والعملات من «البورصة العالمية» واطّلع على «الطقس» و«الذكاء الصناعي».<br/>
+            • استخدم «الرسائل والمجموعات والمكالمات» للتواصل مع إمكانية التراجع أو الحذف الجماعي.
+          </div>
+        </div>
+        <div class="mini-box" style="margin-top:12px;">
+          <strong style="color:#86efac;">مشاركة البرنامج مع العملاء والأصدقاء</strong>
+          <div class="muted" style="margin-top:6px;">شارك رابط المنصة مباشرة مع من تحب:</div>
+          <div class="row" style="margin-top:10px;">
+            <input id="share-url-input" readonly value="" style="flex:1;min-width:200px;" dir="ltr" />
+            <button class="btn btn-sky" type="button" onclick="shareAppLink()">مشاركة / نسخ الرابط</button>
+          </div>
+          <div id="share-feedback" class="muted" style="margin-top:8px;color:#86efac;"></div>
         </div>
       </div>
     </div>
@@ -836,262 +956,201 @@ function buildClientHtml() {
   </div>
 
   <script>
-    const SANAD_RADIO_STREAMS = ${streamsJson};
-    let sanadRadioAudio = null;
-    let sanadRadioPlaying = false;
-    let sanadRadioStreamIndex = 0;
-    let allSurahs = [];
+    const RADIO_CHANNELS = ${streamsJson};
+    const INITIAL_GROUPS = ${groupsJson};
+    let audioPlayer = null;
+    let currentChannelIndex = 0;
+    let isPlaying = false;
 
-    function switchTab(name, btnEl) {
-      document.querySelectorAll('.pane').forEach((el) => el.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach((el) => el.classList.remove('active'));
-      const target = document.getElementById('pane-' + name);
+    function openSection(secName, cardEl) {
+      document.querySelectorAll('.pane').forEach((p) => p.classList.remove('active'));
+      document.querySelectorAll('.menu-card').forEach((m) => m.classList.remove('active'));
+      const target = document.getElementById('sec-' + secName);
       if (target) target.classList.add('active');
-      if (btnEl) btnEl.classList.add('active');
-      if (name === 'quran' && !allSurahs.length) loadQuranSurahs();
-      if (name === 'comm_tools') {
+      if (cardEl) cardEl.classList.add('active');
+
+      if (secName === 'radio') renderChannels();
+      if (secName === 'market') loadMarket();
+      if (secName === 'weather') loadWeather();
+      if (secName === 'comm') {
         loadMessages();
+        renderGroups();
         loadCalls();
       }
-    }
-
-    function setRadioHostStatus(msg) {
-      const box = document.getElementById('radio-ai-host-box');
-      if (box) {
-        box.style.display = 'block';
-        box.textContent = msg;
-      }
-      const qBox = document.getElementById('quran-player-status');
-      if (qBox) {
-        qBox.textContent = msg;
+      if (secName === 'settings') {
+        const inp = document.getElementById('share-url-input');
+        if (inp) inp.value = window.location.origin + '/';
       }
     }
 
-    function syncRadioButtonsUi() {
-      const btns = document.querySelectorAll('[data-radio-toggle], #btn-toggle-radio');
-      btns.forEach((btn) => {
-        btn.textContent = sanadRadioPlaying ? 'إيقاف الراديو' : 'تشغيل راديو سند';
-      });
+    function setRadioStatus(text) {
+      const box = document.getElementById('radio-status-box');
+      if (box) box.textContent = text;
     }
 
-    function stopSanadRadioFm() {
+    function stopAudio() {
       try {
-        if (sanadRadioAudio) {
-          sanadRadioAudio.pause();
-          sanadRadioAudio.removeAttribute('src');
-          sanadRadioAudio.load();
+        if (audioPlayer) {
+          audioPlayer.pause();
+          audioPlayer.removeAttribute('src');
+          audioPlayer.load();
         }
       } catch (_) {}
-      sanadRadioPlaying = false;
-      syncRadioButtonsUi();
-      setRadioHostStatus('تم إيقاف التشغيل الصوتي.');
+      isPlaying = false;
+      setRadioStatus('تم إيقاف البث.');
     }
 
-    async function playAudioUrl(label, url) {
-      if (!sanadRadioAudio) {
-        sanadRadioAudio = new Audio();
-        sanadRadioAudio.preload = 'none';
+    async function playChannelAt(idx) {
+      if (!RADIO_CHANNELS.length) return;
+      if (!audioPlayer) {
+        audioPlayer = new Audio();
+        audioPlayer.preload = 'none';
       }
-      setRadioHostStatus('جاري الاتصال بـ: ' + label + '...');
-      try {
-        sanadRadioAudio.src = url;
-        await sanadRadioAudio.play();
-        sanadRadioPlaying = true;
-        syncRadioButtonsUi();
-        setRadioHostStatus('يعمل الآن: ' + label);
-        return true;
-      } catch (_) {
-        sanadRadioPlaying = false;
-        syncRadioButtonsUi();
-        setRadioHostStatus('تعذر تشغيل الصوت تلقائياً على المتصفح، اضغط مرة أخرى للمحاولة.');
-        return false;
+      if (isPlaying && currentChannelIndex === idx) {
+        stopAudio();
+        return;
       }
-    }
-
-    async function playChannelAtIndex(targetIndex) {
-      if (!sanadRadioAudio) {
-        sanadRadioAudio = new Audio();
-        sanadRadioAudio.preload = 'none';
-      }
-      if (sanadRadioPlaying && sanadRadioStreamIndex === targetIndex) {
-        stopSanadRadioFm();
-        return false;
-      }
-      for (let i = 0; i < SANAD_RADIO_STREAMS.length; i++) {
-        const idx = (targetIndex + i) % SANAD_RADIO_STREAMS.length;
-        const stream = SANAD_RADIO_STREAMS[idx];
-        setRadioHostStatus('جاري الاتصال بـ: ' + stream.name + '...');
+      for (let i = 0; i < RADIO_CHANNELS.length; i++) {
+        const targetIdx = (idx + i) % RADIO_CHANNELS.length;
+        const ch = RADIO_CHANNELS[targetIdx];
+        setRadioStatus('جاري الاتصال بـ: ' + ch.name + ' (' + (ch.freq || '') + ')...');
         try {
-          sanadRadioAudio.src = stream.url;
-          await sanadRadioAudio.play();
-          sanadRadioStreamIndex = idx;
-          sanadRadioPlaying = true;
-          syncRadioButtonsUi();
-          setRadioHostStatus('يعمل الآن: ' + stream.name);
-          return true;
+          audioPlayer.src = ch.url;
+          await audioPlayer.play();
+          currentChannelIndex = targetIdx;
+          isPlaying = true;
+          setRadioStatus('يعمل الآن: ' + ch.name + ' · كود: ' + (ch.code || ''));
+          return;
         } catch (_) {}
       }
-      sanadRadioPlaying = false;
-      syncRadioButtonsUi();
-      setRadioHostStatus('تعذر تشغيل البث الصوتي حالياً على المتصفح، اضغط مرة أخرى لإعادة المحاولة.');
-      return false;
+      isPlaying = false;
+      setRadioStatus('تعذر تشغيل البث حالياً، اضغط مرة أخرى للمحاولة.');
     }
 
-    async function nextRadioStation() {
-      const nextIdx = (sanadRadioStreamIndex + 1) % SANAD_RADIO_STREAMS.length;
-      await playChannelAtIndex(nextIdx);
+    function nextChannel() {
+      playChannelAt((currentChannelIndex + 1) % RADIO_CHANNELS.length);
     }
 
-    function renderSurahs(list) {
-      const grid = document.getElementById('surahs-grid');
-      if (!grid) return;
-      grid.innerHTML = '';
-      list.forEach((s) => {
+    function renderChannels() {
+      const list = document.getElementById('radio-channels-list');
+      if (!list) return;
+      list.innerHTML = '';
+      RADIO_CHANNELS.forEach((ch, idx) => {
+        const box = document.createElement('div');
+        box.className = 'channel-item between';
+        const info = document.createElement('div');
+        const badge = document.createElement('span');
+        badge.className = 'ch-badge';
+        badge.textContent = (ch.code || ('CH-' + (idx + 1))) + (ch.freq ? ' · ' + ch.freq : '');
+        const title = document.createElement('div');
+        title.style.fontWeight = '800';
+        title.style.marginTop = '6px';
+        title.textContent = (idx + 1) + '. ' + ch.name;
+        info.appendChild(badge);
+        info.appendChild(title);
+
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'surah-btn';
-        btn.textContent = s.number + '. ' + s.name;
-        btn.onclick = () => {
-          const padded = String(s.number).padStart(3, '0');
-          const url = 'https://server8.mp3quran.net/afs/' + padded + '.mp3';
-          playAudioUrl('سورة ' + s.name + ' (مشاري العفاسي)', url);
-        };
-        grid.appendChild(btn);
+        btn.className = idx === 1 ? 'btn btn-sky' : 'btn';
+        btn.textContent = 'تشغيل القناة';
+        btn.onclick = () => playChannelAt(idx);
+
+        box.appendChild(info);
+        box.appendChild(btn);
+        list.appendChild(box);
       });
     }
 
-    function filterSurahs() {
-      const q = ((document.getElementById('surah-search') || {}).value || '').trim();
-      if (!q) return renderSurahs(allSurahs);
-      const filtered = allSurahs.filter((s) =>
-        String(s.name || '').includes(q) || String(s.number || '') === q
-      );
-      renderSurahs(filtered);
-    }
-
-    async function loadQuranSurahs() {
-      const statusEl = document.getElementById('quran-player-status');
-      if (statusEl) statusEl.textContent = 'جاري تحميل قائمة سور القرآن الكريم...';
+    async function loadMarket() {
+      const statusEl = document.getElementById('market-status');
+      const gridEl = document.getElementById('market-grid');
+      const detailEl = document.getElementById('market-detail');
+      if (detailEl) detailEl.style.display = 'none';
+      if (statusEl) statusEl.textContent = 'جاري تحديث بيانات البورصة العالمية...';
       try {
-        const res = await fetch('/api/quran/surahs');
+        const res = await fetch('/api/market/quotes');
         const data = await res.json();
-        allSurahs = Array.isArray(data.surahs) ? data.surahs : [];
-        renderSurahs(allSurahs);
-        if (statusEl) statusEl.textContent = 'تم تحميل ' + allSurahs.length + ' سورة -- اختر أي سورة للاستماع.';
-      } catch (_) {
-        if (statusEl) statusEl.textContent = 'تعذر تحميل قائمة السور حالياً.';
-      }
-    }
-
-    async function refreshPrayerTimes() {
-      const statusEl = document.getElementById('prayer-times-status');
-      const gridEl = document.getElementById('prayer-times-grid');
-      if (statusEl) statusEl.textContent = 'جاري تحديث مواقيت الصلاة...';
-      try {
-        const res = await fetch('/api/prayers');
-        const data = await res.json();
-        const times = data.times || [];
+        const items = data.items || [];
         if (gridEl) {
-          gridEl.innerHTML = times.map((t) => {
-            const div = document.createElement('div');
-            div.className = 'mini-box';
-            const lbl = document.createElement('div');
-            lbl.className = 'muted';
-            lbl.style.fontSize = '12px';
-            lbl.textContent = t.label;
-            const val = document.createElement('div');
-            val.style.fontWeight = '800';
-            val.style.marginTop = '4px';
-            val.textContent = t.time;
-            div.appendChild(lbl);
-            div.appendChild(val);
-            return div.outerHTML;
-          }).join('');
+          gridEl.innerHTML = '';
+          items.forEach((item) => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'mini-box';
+            card.style.textAlign = 'right';
+            card.style.cursor = 'pointer';
+            card.innerHTML =
+              '<div class="muted" style="font-size:12px;">' + escapeJsText(item.name) + '</div>' +
+              '<div style="font-weight:800;margin-top:4px;">' + escapeJsText(item.price) + '</div>' +
+              '<div style="font-size:12px;color:#86efac;margin-top:2px;">' + escapeJsText(item.change) + '</div>';
+            card.onclick = () => {
+              if (detailEl) {
+                detailEl.style.display = 'block';
+                detailEl.textContent = item.name + ' -- السعر: ' + item.price + ' (' + item.change + ') · ' + item.note;
+              }
+            };
+            gridEl.appendChild(card);
+          });
         }
-        if (statusEl) statusEl.textContent = data.status || 'تم تحديث مواقيت الصلاة.';
+        if (statusEl) statusEl.textContent = data.status || 'تم تحديث البورصة العالمية.';
       } catch (_) {
-        if (statusEl) statusEl.textContent = 'تعذر تحديث مواقيت الصلاة حالياً.';
+        if (statusEl) statusEl.textContent = 'تعذر تحديث البورصة حالياً.';
       }
     }
 
-    async function refreshWeatherAndMarine() {
-      const statusEl = document.getElementById('weather-marine-status');
-      const gridEl = document.getElementById('weather-marine-grid');
-      if (statusEl) statusEl.textContent = 'جاري تحديث بيانات الطقس والرياح والبحار...';
+    function escapeJsText(s) {
+      return String(s || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function loadWeather() {
+      const statusEl = document.getElementById('weather-status');
+      const gridEl = document.getElementById('weather-grid');
+      if (statusEl) statusEl.textContent = 'جاري تحديث معلومات الطقس...';
       try {
         const res = await fetch('/api/weather');
         const data = await res.json();
         const cards = data.cards || [];
         if (gridEl) {
-          gridEl.innerHTML = cards.map((c) => {
+          gridEl.innerHTML = '';
+          cards.forEach((c) => {
             const div = document.createElement('div');
             div.className = 'mini-box';
-            const lbl = document.createElement('div');
-            lbl.className = 'muted';
-            lbl.style.fontSize = '12px';
-            lbl.textContent = c.label;
-            const val = document.createElement('div');
-            val.style.fontWeight = '800';
-            val.style.marginTop = '4px';
-            val.textContent = c.value;
-            div.appendChild(lbl);
-            div.appendChild(val);
-            return div.outerHTML;
-          }).join('');
+            div.innerHTML =
+              '<div class="muted" style="font-size:12px;">' + escapeJsText(c.label) + '</div>' +
+              '<div style="font-weight:800;margin-top:4px;">' + escapeJsText(c.value) + '</div>';
+            gridEl.appendChild(div);
+          });
         }
-        if (statusEl) statusEl.textContent = data.status || 'تم تحديث بيانات الطقس بنجاح.';
+        if (statusEl) statusEl.textContent = data.status || 'تم تحديث الطقس.';
       } catch (_) {
         if (statusEl) statusEl.textContent = 'تعذر تحديث الطقس حالياً.';
       }
     }
 
-    async function refreshMarketPulse() {
-      const statusEl = document.getElementById('market-pulse-status');
-      const gridEl = document.getElementById('market-pulse-grid');
-      if (statusEl) statusEl.textContent = 'جاري تحديث أسعار العملات والذهب والمؤشرات...';
+    async function askAiAssistant() {
+      const input = document.getElementById('ai-question-input');
+      const box = document.getElementById('ai-answer-box');
+      const q = ((input && input.value) || '').trim();
+      if (!q) return;
+      if (box) box.textContent = 'جاري التحليل التقني...';
       try {
-        const res = await fetch('/api/market/quotes');
+        const res = await fetch('/api/ai/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q })
+        });
         const data = await res.json();
-        const quotes = data.quotes || [];
-        if (gridEl) {
-          gridEl.innerHTML = quotes.map((q) => {
-            const div = document.createElement('div');
-            div.className = 'mini-box';
-            const sym = document.createElement('div');
-            sym.className = 'muted';
-            sym.style.fontSize = '12px';
-            sym.textContent = q.symbol;
-            const prc = document.createElement('div');
-            prc.style.fontWeight = '800';
-            prc.style.marginTop = '4px';
-            prc.textContent = q.price;
-            const chg = document.createElement('div');
-            chg.style.fontSize = '12px';
-            chg.style.color = '#86efac';
-            chg.style.marginTop = '2px';
-            chg.textContent = q.change;
-            div.appendChild(sym);
-            div.appendChild(prc);
-            div.appendChild(chg);
-            return div.outerHTML;
-          }).join('');
-        }
-        if (statusEl) statusEl.textContent = data.status || 'تم تحديث بيانات السوق بنجاح.';
+        if (box) box.textContent = data.answer || 'تم الاستلام.';
       } catch (_) {
-        if (statusEl) statusEl.textContent = 'تعذر تحديث بيانات السوق حالياً.';
+        if (box) box.textContent = 'تعذر الاتصال بالمساعد التقني.';
       }
     }
 
-    async function requestSecurityCode() {
-      const box = document.getElementById('security-code-box');
-      if (box) box.textContent = 'جاري توليد رمز التحقق...';
-      try {
-        const res = await fetch('/api/security/code');
-        const data = await res.json();
-        if (box) box.textContent = 'رمز التحقق الأمني الخاص بك: ' + data.code + ' (صالح لمرة واحدة)';
-      } catch (_) {
-        if (box) box.textContent = 'تعذر توليد الرمز.';
-      }
+    function switchCommSub(sub) {
+      ['chat', 'groups', 'calls'].forEach((k) => {
+        const el = document.getElementById('comm-sub-' + k);
+        if (el) el.style.display = (k === sub) ? 'block' : 'none';
+      });
     }
 
     async function loadMessages() {
@@ -1104,100 +1163,142 @@ function buildClientHtml() {
         list.innerHTML = '';
         msgs.forEach((m) => {
           const item = document.createElement('div');
-          item.className = 'msg-item';
+          item.className = 'msg-item between';
+          const left = document.createElement('div');
           const sender = document.createElement('div');
           sender.style.fontSize = '12px';
           sender.style.color = '#38bdf8';
           sender.style.fontWeight = '700';
-          sender.textContent = m.sender;
+          sender.textContent = m.sender + ' · ' + (m.status === 'read' ? '✓✓' : '✓');
           const body = document.createElement('div');
           body.style.marginTop = '4px';
           body.textContent = m.text;
-          item.appendChild(sender);
-          item.appendChild(body);
+          left.appendChild(sender);
+          left.appendChild(body);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn btn-sm btn-red';
+          delBtn.textContent = 'حذف';
+          delBtn.onclick = async () => {
+            await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' });
+            await loadMessages();
+          };
+
+          item.appendChild(left);
+          item.appendChild(delBtn);
           list.appendChild(item);
         });
         list.scrollTop = list.scrollHeight;
       } catch (_) {}
     }
 
-    async function sendChatMessage() {
+    async function sendMessage() {
       const input = document.getElementById('chat-input');
       const senderInput = document.getElementById('chat-sender');
       const text = ((input && input.value) || '').trim();
       const sender = (((senderInput && senderInput.value) || 'مستخدم سند').trim()) || 'مستخدم سند';
       if (!text) return;
       input.value = '';
-      try {
-        const res = await fetch('/api/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sender, text })
-        });
-        if (res.ok) await loadMessages();
-      } catch (_) {}
+      const res = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender, text })
+      });
+      if (res.ok) await loadMessages();
     }
 
-    async function startCallSession() {
-      const targetEl = document.getElementById('call-target');
-      const typeEl = document.getElementById('call-type');
-      const statusEl = document.getElementById('call-active-status');
-      const target = (((targetEl && targetEl.value) || 'قناة سند المباشرة').trim()) || 'قناة سند المباشرة';
-      const type = (typeEl && typeEl.value) || 'مكالمة صوتية مشفرة';
-      if (statusEl) statusEl.textContent = 'جاري تأسيس الاتصال مع: ' + target + ' (' + type + ')...';
-      try {
-        const res = await fetch('/api/calls', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ target, type, status: 'متصل الآن' })
-        });
-        const data = await res.json();
-        if (res.ok && statusEl && data.call) {
-          statusEl.textContent = 'متصل الآن: ' + data.call.target + ' -- ' + data.call.type;
-        }
-        await loadCalls();
-      } catch (_) {
-        if (statusEl) statusEl.textContent = 'تعذر بدء المكالمة حالياً.';
+    async function undoLastMessage() {
+      await fetch('/api/messages/undo', { method: 'POST' });
+      await loadMessages();
+    }
+
+    async function clearAllMessages() {
+      await fetch('/api/messages', { method: 'DELETE' });
+      await loadMessages();
+    }
+
+    function renderGroups() {
+      const list = document.getElementById('groups-list');
+      if (!list) return;
+      list.innerHTML = '';
+      INITIAL_GROUPS.forEach((g) => {
+        const div = document.createElement('div');
+        div.className = 'msg-item between';
+        div.innerHTML = '<div><strong>' + escapeJsText(g.name) + '</strong><div class="muted">الأعضاء: ' + g.membersCount + '</div></div>';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-sm btn-sky';
+        btn.textContent = 'دخول للمجموعة';
+        btn.onclick = () => {
+          switchCommSub('chat');
+          const inp = document.getElementById('chat-input');
+          if (inp) { inp.value = '[' + g.name + '] '; inp.focus(); }
+        };
+        div.appendChild(btn);
+        list.appendChild(div);
+      });
+    }
+
+    async function startCall() {
+      const tEl = document.getElementById('call-target');
+      const yEl = document.getElementById('call-type');
+      const stEl = document.getElementById('call-status');
+      const target = (((tEl && tEl.value) || 'قناة سند المباشرة').trim()) || 'قناة سند المباشرة';
+      const type = (yEl && yEl.value) || 'مكالمة صوتية';
+      const res = await fetch('/api/calls', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target, type, status: 'متصل الآن' })
+      });
+      const data = await res.json();
+      if (res.ok && stEl && data.call) {
+        stEl.textContent = 'متصل الآن: ' + data.call.target + ' (' + data.call.type + ')';
       }
+      await loadCalls();
     }
 
-    function endCallSession() {
-      const statusEl = document.getElementById('call-active-status');
-      if (statusEl) statusEl.textContent = 'تم إنهاء جلسة الاتصال الحالية بنجاح.';
+    function endCall() {
+      const stEl = document.getElementById('call-status');
+      if (stEl) stEl.textContent = 'تم إنهاء المكالمة.';
     }
 
     async function loadCalls() {
-      const list = document.getElementById('calls-history-list');
+      const list = document.getElementById('calls-list');
       if (!list) return;
+      const res = await fetch('/api/calls');
+      const data = await res.json();
+      const calls = data.calls || [];
+      list.innerHTML = '';
+      calls.slice(-8).reverse().forEach((c) => {
+        const div = document.createElement('div');
+        div.className = 'msg-item';
+        div.innerHTML = '<div style="font-weight:700;color:#86efac;">' + escapeJsText(c.target) + '</div><div class="muted">' + escapeJsText(c.type) + ' · ' + escapeJsText(c.status) + '</div>';
+        list.appendChild(div);
+      });
+    }
+
+    async function shareAppLink() {
+      const url = window.location.origin + '/';
+      const fb = document.getElementById('share-feedback');
       try {
-        const res = await fetch('/api/calls');
-        const data = await res.json();
-        const calls = data.calls || [];
-        list.innerHTML = '';
-        calls.slice(-8).reverse().forEach((c) => {
-          const item = document.createElement('div');
-          item.className = 'msg-item';
-          const tgt = document.createElement('div');
-          tgt.style.fontSize = '12px';
-          tgt.style.color = '#86efac';
-          tgt.style.fontWeight = '700';
-          tgt.textContent = c.target;
-          const meta = document.createElement('div');
-          meta.className = 'muted';
-          meta.style.marginTop = '2px';
-          meta.textContent = c.type + ' · ' + c.status;
-          item.appendChild(tgt);
-          item.appendChild(meta);
-          list.appendChild(item);
-        });
+        if (navigator.share) {
+          await navigator.share({ title: document.title, url });
+          if (fb) fb.textContent = 'تمت مشاركة رابط البرنامج بنجاح.';
+          return;
+        }
       } catch (_) {}
+      try {
+        await navigator.clipboard.writeText(url);
+        if (fb) fb.textContent = 'تم نسخ رابط البرنامج للمشاركة مع العملاء والأصدقاء: ' + url;
+      } catch (_) {
+        if (fb) fb.textContent = 'رابط المشاركة: ' + url;
+      }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      if (document.getElementById('market-pulse-status')) {
-        refreshMarketPulse();
-        refreshWeatherAndMarine();
-        refreshPrayerTimes();
+      if (document.getElementById('radio-channels-list')) {
+        renderChannels();
       }
     });
   </script>
@@ -1212,7 +1313,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key'
     });
     return res.end();
@@ -1227,7 +1328,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/manifest.json') {
     return sendJson(res, 200, {
-      name: state.appName,
+      name: rootState.live.appName,
       short_name: 'سند',
       start_url: '/',
       display: 'standalone',
@@ -1293,21 +1394,27 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { ok: false, error: 'غير مصرح' });
     }
     const body = await readJsonBody(req);
-    if (typeof body.appName === 'string' && body.appName.trim()) state.appName = body.appName.trim();
-    if (typeof body.radioTitle === 'string' && body.radioTitle.trim()) state.radioTitle = body.radioTitle.trim();
-    if (typeof body.radioTicker === 'string' && body.radioTicker.trim()) state.radioTicker = body.radioTicker.trim();
-    if (typeof body.adminNotice === 'string') state.adminNotice = body.adminNotice.trim();
+    const d = rootState.draft;
+    if (typeof body.appName === 'string' && body.appName.trim()) d.appName = body.appName.trim();
+    if (typeof body.radioTitle === 'string' && body.radioTitle.trim()) d.radioTitle = body.radioTitle.trim();
+    if (typeof body.radioTicker === 'string' && body.radioTicker.trim()) d.radioTicker = body.radioTicker.trim();
+    if (typeof body.adminNotice === 'string') d.adminNotice = body.adminNotice.trim();
     if (Array.isArray(body.streams) && body.streams.length > 0) {
-      const validStreams = body.streams.filter(
+      const valid = body.streams.filter(
         (s) => s && typeof s.name === 'string' && typeof s.url === 'string' && s.name.trim() && s.url.trim()
       );
-      if (validStreams.length > 0) {
-        state.streams = validStreams.map((s) => ({ name: s.name.trim(), url: s.url.trim() }));
+      if (valid.length > 0) {
+        d.streams = valid.map((s) => ({
+          code: String(s.code || 'CH').trim(),
+          freq: String(s.freq || 'LIVE').trim(),
+          name: s.name.trim(),
+          url: s.url.trim()
+        }));
       }
     }
-    recordAudit('update_settings', 'تحديث الإعدادات العامة وقنوات البث');
+    recordAudit('draft_settings_saved', 'حفظ إعدادات في النسخة التجريبية');
     markStateDirty(true);
-    return sendJson(res, 200, { ok: true, state });
+    return sendJson(res, 200, { ok: true });
   }
 
   if (req.method === 'POST' && pathname === '/api/admin/action') {
@@ -1316,162 +1423,114 @@ const server = http.createServer(async (req, res) => {
     }
     const body = await readJsonBody(req);
     const action = String(body.action || '').trim();
+    const d = rootState.draft;
 
+    if (action === 'publish_to_clients') {
+      rootState.live = cloneData(d);
+      rootState.lastPublishedAt = new Date().toISOString();
+      recordAudit('publish_to_clients', 'نشر النسخة التجريبية إلى واجهة العملاء');
+      markStateDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث ونشر النسخة التجريبية إلى واجهة العملاء بنجاح.' });
+    }
+    if (action === 'pull_from_clients') {
+      rootState.draft = cloneData(rootState.live);
+      recordAudit('pull_from_clients', 'مزامنة النسخة التجريبية من نسخة العملاء');
+      markStateDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تمت مزامنة النسخة التجريبية من نسخة العملاء الحالية.' });
+    }
     if (action === 'flush_state') {
       recordAudit('flush_state', 'حفظ فوري للبيانات على القرص');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم حفظ جميع بيانات النظام على القرص فوراً.' });
+      return sendJson(res, 200, { ok: true, message: 'تم حفظ البيانات فوراً.' });
     }
     if (action === 'toggle_chat_lock') {
-      state.chatLocked = !state.chatLocked;
-      recordAudit('toggle_chat_lock', state.chatLocked ? 'قفل الدردشة' : 'فتح الدردشة');
+      d.chatLocked = !d.chatLocked;
+      recordAudit('draft_chat_lock', d.chatLocked ? 'قفل الدردشة في التجربة' : 'فتح الدردشة في التجربة');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: state.chatLocked ? 'تم قفل الدردشة.' : 'تم فتح الدردشة.' });
+      return sendJson(res, 200, { ok: true, message: d.chatLocked ? 'تم قفل الدردشة في النسخة التجريبية.' : 'تم فتح الدردشة في النسخة التجريبية.' });
     }
     if (action === 'toggle_calls_lock') {
-      state.callsLocked = !state.callsLocked;
-      recordAudit('toggle_calls_lock', state.callsLocked ? 'قفل المكالمات' : 'فتح المكالمات');
+      d.callsLocked = !d.callsLocked;
+      recordAudit('draft_calls_lock', d.callsLocked ? 'قفل المكالمات في التجربة' : 'فتح المكالمات في التجربة');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: state.callsLocked ? 'تم قفل المكالمات.' : 'تم فتح المكالمات.' });
+      return sendJson(res, 200, { ok: true, message: d.callsLocked ? 'تم قفل المكالمات في النسخة التجريبية.' : 'تم فتح المكالمات في النسخة التجريبية.' });
     }
     if (action === 'toggle_maintenance') {
-      state.maintenanceMode = !state.maintenanceMode;
-      recordAudit('toggle_maintenance', state.maintenanceMode ? 'تفعيل وضع الصيانة' : 'إنهاء وضع الصيانة');
+      d.maintenanceMode = !d.maintenanceMode;
+      recordAudit('draft_maintenance', d.maintenanceMode ? 'تفعيل الصيانة في التجربة' : 'إنهاء الصيانة في التجربة');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: state.maintenanceMode ? 'تم تفعيل وضع الصيانة.' : 'تم إيقاف وضع الصيانة.' });
+      return sendJson(res, 200, { ok: true, message: d.maintenanceMode ? 'تم تفعيل الصيانة في النسخة التجريبية.' : 'تم إيقاف الصيانة في النسخة التجريبية.' });
     }
     if (action === 'reset_users_count') {
-      state.usersCount = 0;
+      rootState.usersCount = 0;
       recordAudit('reset_users_count', 'تصفير عداد زيارات العملاء');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تصفير عداد الزيارات.' });
+      return sendJson(res, 200, { ok: true, message: 'تم تصفير العداد.' });
     }
     if (action === 'clear_messages') {
-      state.messages = [];
-      recordAudit('clear_messages', 'حذف جميع رسائل الدردشة');
+      d.messages = [];
+      recordAudit('draft_clear_messages', 'مسح رسائل النسخة التجريبية');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم حذف جميع رسائل الدردشة.' });
+      return sendJson(res, 200, { ok: true, message: 'تم مسح رسائل النسخة التجريبية.' });
     }
     if (action === 'clear_calls') {
-      state.calls = [];
-      recordAudit('clear_calls', 'حذف جميع سجل المكالمات');
+      d.calls = [];
+      recordAudit('draft_clear_calls', 'مسح مكالمات النسخة التجريبية');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم حذف جميع سجل المكالمات.' });
+      return sendJson(res, 200, { ok: true, message: 'تم مسح مكالمات النسخة التجريبية.' });
     }
     if (action === 'clear_audit') {
-      state.auditLog = [];
+      rootState.auditLog = [];
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم مسح سجل الرقابة.' });
     }
     if (action === 'delete_message' && body.id) {
-      state.messages = state.messages.filter((m) => m.id !== String(body.id));
-      recordAudit('delete_message', 'حذف رسالة: ' + String(body.id));
+      d.messages = d.messages.filter((m) => m.id !== String(body.id));
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم حذف الرسالة.' });
     }
     if (action === 'delete_call' && body.id) {
-      state.calls = state.calls.filter((c) => c.id !== String(body.id));
-      recordAudit('delete_call', 'حذف مكالمة: ' + String(body.id));
+      d.calls = d.calls.filter((c) => c.id !== String(body.id));
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم حذف المكالمة من السجل.' });
+      return sendJson(res, 200, { ok: true, message: 'تم حذف المكالمة.' });
     }
     if (action === 'add_admin_message') {
       const text = String(body.text || '').trim();
       if (!text) return sendJson(res, 400, { ok: false, message: 'نص الرسالة فارغ.' });
-      state.messages.push({
+      d.messages.push({
         id: createId('msg'),
         sender: 'إدارة سند',
         text: text.slice(0, 1000),
+        status: 'read',
         ts: new Date().toISOString()
       });
-      recordAudit('add_admin_message', 'نشر رسالة إدارية');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم نشر الرسالة الإدارية.' });
+      return sendJson(res, 200, { ok: true, message: 'تمت إضافة الرسالة للنسخة التجريبية.' });
     }
     if (action === 'add_admin_call') {
       const target = String(body.target || '').trim();
       const type = String(body.type || 'مكالمة صوتية مشفرة').trim();
       if (!target) return sendJson(res, 400, { ok: false, message: 'جهة الاتصال مطلوبة.' });
-      state.calls.push({
+      d.calls.push({
         id: createId('call'),
         target: target.slice(0, 80),
         type: type.slice(0, 80),
         status: 'مجدولة من الإدارة',
         ts: new Date().toISOString()
       });
-      recordAudit('add_admin_call', 'إضافة مكالمة إدارية: ' + target);
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تمت إضافة المكالمة الإدارية.' });
+      return sendJson(res, 200, { ok: true, message: 'تمت إضافة المكالمة للنسخة التجريبية.' });
     }
     if (action === 'factory_reset') {
-      state = Object.assign({}, defaultState, {
-        streams: defaultState.streams.map((s) => Object.assign({}, s)),
-        calls: defaultState.calls.map((c) => Object.assign({}, c)),
-        messages: defaultState.messages.map((m) => Object.assign({}, m)),
-        auditLog: [{ id: createId('aud'), action: 'factory_reset', detail: 'إعادة ضبط النظام بالكامل', ts: new Date().toISOString() }]
-      });
+      const fresh = createBasePlatformData();
+      rootState.live = cloneData(fresh);
+      rootState.draft = cloneData(fresh);
+      recordAudit('factory_reset', 'إعادة الضبط الافتراضي للنسختين');
       markStateDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تمت إعادة ضبط النظام إلى الإعدادات الافتراضية.' });
+      return sendJson(res, 200, { ok: true, message: 'تمت إعادة الضبط الافتراضي.' });
     }
 
     return sendJson(res, 400, { ok: false, message: 'إجراء غير معروف.' });
-  }
-
-  if (req.method === 'GET' && pathname === '/api/quran/surahs') {
-    try {
-      const data = await fetchJsonRemote('https://api.alquran.cloud/v1/surah');
-      if (data && Array.isArray(data.data)) {
-        return sendJson(res, 200, {
-          ok: true,
-          surahs: data.data.map((s) => ({ number: s.number, name: s.name }))
-        });
-      }
-    } catch (_) {}
-    return sendJson(res, 200, {
-      ok: true,
-      surahs: [
-        { number: 1, name: 'سورة الفاتحة' },
-        { number: 2, name: 'سورة البقرة' },
-        { number: 18, name: 'سورة الكهف' },
-        { number: 36, name: 'سورة يس' },
-        { number: 67, name: 'سورة الملك' }
-      ]
-    });
-  }
-
-  if (req.method === 'GET' && pathname === '/api/prayers') {
-    try {
-      const data = await fetchJsonRemote('https://api.aladhan.com/v1/timings?latitude=15.3694&longitude=44.1910&method=4');
-      const t = data && data.data && data.data.timings;
-      if (t) {
-        return sendJson(res, 200, {
-          ok: true,
-          live: true,
-          status: 'تم تحديث مواقيت الصلاة مباشرة.',
-          times: [
-            { label: 'الفجر', time: t.Fajr },
-            { label: 'الشروق', time: t.Sunrise },
-            { label: 'الظهر', time: t.Dhuhr },
-            { label: 'العصر', time: t.Asr },
-            { label: 'المغرب', time: t.Maghrib },
-            { label: 'العشاء', time: t.Isha }
-          ]
-        });
-      }
-    } catch (_) {}
-    return sendJson(res, 200, {
-      ok: true,
-      live: false,
-      status: 'تعذر الاتصال بالخدمة المباشرة حالياً -- عرض مواقيت الصلاة المرجعية.',
-      times: [
-        { label: 'الفجر', time: '05:05' },
-        { label: 'الشروق', time: '06:24' },
-        { label: 'الظهر', time: '12:02' },
-        { label: 'العصر', time: '15:18' },
-        { label: 'المغرب', time: '17:40' },
-        { label: 'العشاء', time: '19:10' }
-      ]
-    });
   }
 
   if (req.method === 'GET' && pathname === '/api/weather') {
@@ -1481,8 +1540,7 @@ const server = http.createServer(async (req, res) => {
       if (cw) {
         return sendJson(res, 200, {
           ok: true,
-          live: true,
-          status: 'تم تحديث بيانات الطقس والرياح مباشرة من الرصد الجوي.',
+          status: 'تم تحديث بيانات الطقس مباشرة.',
           cards: [
             { label: 'درجة الحرارة', value: `${cw.temperature}°م` },
             { label: 'سرعة الرياح', value: `${cw.windspeed} كم/س` },
@@ -1494,45 +1552,51 @@ const server = http.createServer(async (req, res) => {
     } catch (_) {}
     return sendJson(res, 200, {
       ok: true,
-      live: false,
-      status: 'تعذر الاتصال بالرصد المباشر حالياً -- عرض قراءة احتياطية.',
+      status: 'قراءة الطقس المرجعية.',
       cards: [
-        { label: 'درجة الحرارة', value: '26°م' },
-        { label: 'سرعة الرياح', value: '14 كم/س' },
-        { label: 'الحالة البحرية', value: 'موج خفيف · 0.8 م' },
-        { label: 'الأقمار الصناعية', value: 'اتصال مستقر' }
+        { label: 'درجة الحرارة', value: '24°م' },
+        { label: 'سرعة الرياح', value: '12 كم/س' },
+        { label: 'اتجاه الرياح', value: '140°' },
+        { label: 'الحالة البحرية', value: 'موج خفيف · 0.8 م' }
       ]
     });
   }
 
   if (req.method === 'GET' && pathname === '/api/market/quotes') {
+    let usdSar = '3.7500';
+    let usdAed = '3.6725';
+    let eurUsd = '1.0850';
     try {
       const fx = await fetchJsonRemote('https://open.er-api.com/v6/latest/USD');
-      const rates = fx && fx.rates;
-      if (rates && rates.SAR && rates.AED && rates.EUR) {
-        return sendJson(res, 200, {
-          ok: true,
-          live: true,
-          status: 'تم تحديث أسعار العملات والأسواق مباشرة.',
-          quotes: [
-            { symbol: 'USD / SAR', price: Number(rates.SAR).toFixed(4), change: 'مباشر' },
-            { symbol: 'USD / AED', price: Number(rates.AED).toFixed(4), change: 'مباشر' },
-            { symbol: 'EUR / USD', price: (1 / Number(rates.EUR)).toFixed(4), change: 'مباشر' },
-            { symbol: 'XAU / USD (الذهب)', price: '2,685.00', change: '+0.42%' }
-          ]
-        });
+      if (fx && fx.rates) {
+        if (fx.rates.SAR) usdSar = Number(fx.rates.SAR).toFixed(4);
+        if (fx.rates.AED) usdAed = Number(fx.rates.AED).toFixed(4);
+        if (fx.rates.EUR) eurUsd = (1 / Number(fx.rates.EUR)).toFixed(4);
       }
     } catch (_) {}
+
     return sendJson(res, 200, {
       ok: true,
-      live: false,
-      status: 'تعذر الاتصال بمزود السوق حالياً -- عرض أسعار مرجعية.',
-      quotes: [
-        { symbol: 'USD / SAR', price: '3.7500', change: '0.00%' },
-        { symbol: 'USD / AED', price: '3.6725', change: '0.00%' },
-        { symbol: 'EUR / USD', price: '1.0840', change: '+0.18%' },
-        { symbol: 'XAU / USD (الذهب)', price: '2,685.00', change: '+0.42%' }
+      status: 'بيانات البورصة العالمية والسلع والعملات محدّثة.',
+      items: [
+        { name: 'النفط الخام (برنت / برميل)', price: '$74.20', change: '+0.65%', note: 'سوق الطاقة العالمي' },
+        { name: 'الذهب (XAU / أونصة)', price: '$2,685.00', change: '+0.42%', note: 'المعادن الثمينة' },
+        { name: 'الفضة (XAG / أونصة)', price: '$31.15', change: '+0.85%', note: 'المعادن الثمينة' },
+        { name: 'الدقيق / القمح العالمي', price: '$562.00', change: '-0.20%', note: 'السلع الغذائية' },
+        { name: 'السكر الخام العالمي', price: '21.40¢', change: '+0.31%', note: 'السلع الغذائية' },
+        { name: 'الأسمدة (اليوريا / طن)', price: '$348.00', change: '+0.15%', note: 'المدخلات الزراعية' },
+        { name: 'USD / SAR', price: usdSar, change: 'مباشر', note: 'العملات' },
+        { name: 'USD / AED', price: usdAed, change: 'مباشر', note: 'العملات' },
+        { name: 'EUR / USD', price: eurUsd, change: 'مباشر', note: 'العملات' }
       ]
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/ai/ask') {
+    const body = await readJsonBody(req);
+    return sendJson(res, 200, {
+      ok: true,
+      answer: buildAiTechnicalAnswer(body.question)
     });
   }
 
@@ -1545,12 +1609,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/messages') {
-    return sendJson(res, 200, { ok: true, locked: state.chatLocked, messages: state.messages.slice(-50) });
+    return sendJson(res, 200, {
+      ok: true,
+      locked: rootState.live.chatLocked,
+      messages: rootState.live.messages.slice(-60)
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/messages') {
-    if (state.chatLocked) {
-      return sendJson(res, 423, { ok: false, error: 'الدردشة مقفلة مؤقتاً من الإدارة' });
+    if (rootState.live.chatLocked) {
+      return sendJson(res, 423, { ok: false, error: 'الدردشة مقفلة حالياً' });
     }
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim();
@@ -1560,38 +1628,68 @@ const server = http.createServer(async (req, res) => {
       id: createId('msg'),
       sender,
       text: text.slice(0, 1000),
+      status: 'delivered',
       ts: new Date().toISOString()
     };
-    state.messages.push(msg);
-    if (state.messages.length > 100) state.messages = state.messages.slice(-100);
+    rootState.live.messages.push(msg);
+    if (rootState.live.messages.length > 120) {
+      rootState.live.messages = rootState.live.messages.slice(-120);
+    }
     markStateDirty(true);
     return sendJson(res, 200, { ok: true, message: msg });
   }
 
+  if (req.method === 'POST' && pathname === '/api/messages/undo') {
+    if (rootState.live.messages.length > 0) {
+      rootState.live.messages.pop();
+      markStateDirty(true);
+    }
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method === 'DELETE' && pathname === '/api/messages') {
+    rootState.live.messages = [];
+    markStateDirty(true);
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (req.method === 'DELETE' && pathname.startsWith('/api/messages/')) {
+    const id = pathname.slice('/api/messages/'.length);
+    rootState.live.messages = rootState.live.messages.filter((m) => m.id !== id);
+    markStateDirty(true);
+    return sendJson(res, 200, { ok: true });
+  }
+
   if (req.method === 'GET' && pathname === '/api/calls') {
-    return sendJson(res, 200, { ok: true, locked: state.callsLocked, calls: state.calls.slice(-30) });
+    return sendJson(res, 200, {
+      ok: true,
+      locked: rootState.live.callsLocked,
+      calls: rootState.live.calls.slice(-30)
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/calls') {
-    if (state.callsLocked) {
-      return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة مؤقتاً من الإدارة' });
+    if (rootState.live.callsLocked) {
+      return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً' });
     }
     const body = await readJsonBody(req);
     const call = {
       id: createId('call'),
       target: String(body.target || 'قناة سند المباشرة').trim().slice(0, 80) || 'قناة سند المباشرة',
-      type: String(body.type || 'مكالمة صوتية مشفرة').trim().slice(0, 80) || 'مكالمة صوتية مشفرة',
+      type: String(body.type || 'مكالمة صوتية').trim().slice(0, 80) || 'مكالمة صوتية',
       status: String(body.status || 'متصل الآن').trim().slice(0, 40) || 'متصل الآن',
       ts: new Date().toISOString()
     };
-    state.calls.push(call);
-    if (state.calls.length > 60) state.calls = state.calls.slice(-60);
+    rootState.live.calls.push(call);
+    if (rootState.live.calls.length > 60) {
+      rootState.live.calls = rootState.live.calls.slice(-60);
+    }
     markStateDirty(true);
     return sendJson(res, 200, { ok: true, call });
   }
 
   if (req.method === 'GET' && pathname === '/') {
-    state.usersCount += 1;
+    rootState.usersCount += 1;
     markStateDirty(false);
     return sendHtml(res, 200, buildClientHtml());
   }

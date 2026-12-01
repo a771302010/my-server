@@ -1029,6 +1029,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         <div class="row">
           <button id="btn-toggle-card-drawer" class="btn btn-sm btn-sky" type="button" data-action="toggleCardDrawer">عرض / إخفاء البطاقة</button>
           <button id="btn-open-manage-account" class="btn btn-sm btn-ghost" type="button" data-action="reopenOnboardingDrawer">إدارة البطاقة</button>
+          <button id="btn-clear-local-session" class="btn btn-sm btn-red" type="button" data-action="clearLocalSession">مسح بيانات الجلسة</button>
         </div>
       </div>
       <div id="active-card-drawer" class="sanad-pass-card" style="display:none;"></div>
@@ -1045,6 +1046,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           <span id="code-countdown-pill" class="countdown-pill">⏳ مهلة الكود: 05:00</span>
           <button id="btn-scan-code" class="btn btn-sm btn-sky" type="button" data-action="scanCardOrImage">مسح كود / صورة</button>
           <button id="btn-recover-card" class="btn btn-sm btn-ghost" type="button" data-action="recoverMyCard">استعادة بطاقتي</button>
+          <button id="btn-clear-onb-session" class="btn btn-sm btn-red" type="button" data-action="clearLocalSession">مسح الحقول</button>
         </div>
       </div>
       <input id="scan-image-file" type="file" accept="image/*" style="display:none;" />
@@ -1052,17 +1054,17 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       <div class="grid-cards" style="margin-top:12px;">
         <div>
           <label id="lbl-onb-name">الاسم الكامل</label>
-          <input id="onb-name" placeholder="أدخل اسمك الكامل" />
+          <input id="onb-name" placeholder="أدخل الاسم الكامل" autocomplete="off" />
           <div id="err-onb-name" class="field-error-box"></div>
         </div>
         <div>
           <label id="lbl-onb-phone">رقم الهاتف أو المعرّف</label>
-          <input id="onb-phone" placeholder="770000000" dir="ltr" />
+          <input id="onb-phone" placeholder="770000000" dir="ltr" autocomplete="off" />
           <div id="err-onb-phone" class="field-error-box"></div>
         </div>
         <div>
           <label id="lbl-onb-email">البريد الإلكتروني (نسخة الكود والبطاقة)</label>
-          <input id="onb-email" type="email" placeholder="user@example.com" dir="ltr" />
+          <input id="onb-email" type="email" placeholder="user@example.com" dir="ltr" autocomplete="off" />
           <div id="err-onb-email" class="field-error-box"></div>
         </div>
         <div>
@@ -1083,12 +1085,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       <div class="grid-cards" style="margin-top:12px;max-width:520px;">
         <div>
           <label id="lbl-onb-number">رقم الشريحة (88XXXXXX)</label>
-          <input id="onb-number" placeholder="88XXXXXX" dir="ltr" />
+          <input id="onb-number" placeholder="88XXXXXX" dir="ltr" autocomplete="off" />
           <div id="err-onb-number" class="field-error-box"></div>
         </div>
         <div>
           <label id="lbl-onb-code">كود التفعيل (8 أرقام · صلاحية 5 دقائق)</label>
-          <input id="onb-code" placeholder="أدخل الكود المكون من 8 أرقام" dir="ltr" />
+          <input id="onb-code" placeholder="أدخل الكود المكون من 8 أرقام" dir="ltr" autocomplete="off" />
           <div id="err-onb-code" class="field-error-box"></div>
         </div>
       </div>
@@ -1169,7 +1171,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               </div>
               <div id="msgs-list" style="max-height:300px;overflow-y:auto;"></div>
               <div class="row" style="margin-top:10px;">
-                <input id="msg-sender-inp" placeholder="اسم المرسل" style="max-width:260px;" />
+                <input id="msg-sender-inp" placeholder="اسم المرسل" style="max-width:260px;" autocomplete="off" />
                 <button id="btn-admin-badge-toggle" class="btn btn-sm btn-gold" type="button" data-action="toggleAdminMessageBadge">
                   🛡️ علامة الإدارة للعملاء: إيقاف
                 </button>
@@ -1192,7 +1194,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <div id="comm-panel-calls" style="display:none;margin-top:14px;">
               <div id="calls-hint" class="muted" style="margin-bottom:8px;">معالجة الصوت في سند ترفع وضوح الخطاب وتقلل التقطيع حتى في الشبكات الضعيفة.</div>
               <div class="row">
-                <input id="call-target-inp" placeholder="جهة الاتصال أو القناة" ${model.callsLocked ? 'disabled' : ''} style="max-width:240px;" />
+                <input id="call-target-inp" placeholder="جهة الاتصال أو القناة" ${model.callsLocked ? 'disabled' : ''} style="max-width:240px;" autocomplete="off" />
                 <select id="call-type-inp" ${model.callsLocked ? 'disabled' : ''} style="max-width:220px;">
                   <option value="مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)">مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)</option>
                   <option value="مكالمة صوتية عالية الوضوح HD">مكالمة صوتية عالية الوضوح HD</option>
@@ -1269,7 +1271,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <strong style="font-size:16px;">مساعد سند الذكي</strong>
             <div class="muted" style="margin-top:4px;">مساعد للخدمات، شرائح (88XXXXXX)، معالجة الصوت، والربط الفضائي والاتصال العابر للحدود</div>
             <div class="row" style="margin-top:12px;">
-              <input id="ai-input" placeholder="اسأل مساعد سند الذكي عن الشرائح أو الصوت أو الربط الشبكي..." style="flex:1;min-width:200px;" />
+              <input id="ai-input" placeholder="اسأل مساعد سند الذكي عن الشرائح أو الصوت أو الربط الشبكي..." style="flex:1;min-width:200px;" autocomplete="off" />
               <button class="btn btn-sky" type="button" data-action="askAi">إرسال</button>
             </div>
             <div id="ai-box" class="box" style="margin-top:12px;color:#bae6fd;">
@@ -1549,6 +1551,41 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
         .replace(/\s+/g, '')
         .trim();
+    }
+
+    function clearLocalSession() {
+      [
+        'sanad_user_name',
+        'sanad_user_phone',
+        'sanad_user_email',
+        'sanad_user_region',
+        'sanad_active_number',
+        'sanad_activated_code',
+        'sanad_service_activated',
+        'sanad_last_card',
+        'sanad_code_expires_at',
+        'sanad_email_sent'
+      ].forEach((k) => localStorage.removeItem(k));
+
+      ['onb-name', 'onb-phone', 'onb-email', 'onb-number', 'onb-code', 'msg-sender-inp', 'call-target-inp'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+
+      const prevBox = document.getElementById('onboarding-card-preview');
+      const unlockedBox = document.getElementById('unlocked-card-box');
+      const activeDrawer = document.getElementById('active-card-drawer');
+      const banner = document.getElementById('activation-success-banner');
+      if (prevBox) { prevBox.innerHTML = ''; prevBox.style.display = 'none'; }
+      if (unlockedBox) { unlockedBox.innerHTML = ''; unlockedBox.style.display = 'none'; }
+      if (activeDrawer) { activeDrawer.innerHTML = ''; activeDrawer.style.display = 'none'; }
+      if (banner) { banner.textContent = ''; banner.style.display = 'none'; }
+
+      forceShowOnboarding = true;
+      clearAllFieldErrors();
+      updatePlatformAccessState();
+      const fb = document.getElementById('onboarding-feedback');
+      if (fb) fb.textContent = 'تم مسح بيانات الجلسة والحقول بالكامل.';
     }
 
     function setFieldError(inputId, errId, msg) {
@@ -1862,7 +1899,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       clearAllFieldErrors();
       const emailEl = document.getElementById('onb-email');
       const fb = document.getElementById('onboarding-feedback');
-      const email = (((emailEl && emailEl.value) || localStorage.getItem('sanad_user_email') || '')).trim();
+      const email = (((emailEl && emailEl.value) || '')).trim();
       let card = null;
       try { card = JSON.parse(localStorage.getItem('sanad_last_card') || 'null'); } catch (_) {}
 
@@ -1877,7 +1914,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         return;
       }
 
-      localStorage.setItem('sanad_user_email', email);
       localStorage.setItem('sanad_email_sent', '1');
       if (fb) fb.textContent = 'جاري إرسال نسخة الكود والبطاقة إلى ' + email + '...';
 
@@ -1887,8 +1923,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             email,
-            number: (card && card.number) || normalizeDigits((document.getElementById('onb-number') || {}).value) || localStorage.getItem('sanad_active_number') || '',
-            activationCode: (card && card.activationCode) || normalizeDigits((document.getElementById('onb-code') || {}).value) || localStorage.getItem('sanad_activated_code') || '',
+            number: (card && card.number) || normalizeDigits((document.getElementById('onb-number') || {}).value) || '',
+            activationCode: (card && card.activationCode) || normalizeDigits((document.getElementById('onb-code') || {}).value) || '',
             refId: (card && card.refId) || '',
             simCode: (card && card.simCode) || 'SIM-ESS'
           })
@@ -2001,33 +2037,10 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const unlockedBox = document.getElementById('unlocked-card-box');
 
       const activated = isClientCodeActivated();
-      const savedUser = localStorage.getItem('sanad_user_name');
-      const savedNumber = localStorage.getItem('sanad_active_number');
-      const savedCode = localStorage.getItem('sanad_activated_code');
-      const savedEmail = localStorage.getItem('sanad_user_email');
-      const savedPhone = localStorage.getItem('sanad_user_phone');
+      const savedUser = localStorage.getItem('sanad_user_name') || '';
+      const savedNumber = localStorage.getItem('sanad_active_number') || '';
+      const savedCode = localStorage.getItem('sanad_activated_code') || '';
       const savedExp = Number(localStorage.getItem('sanad_code_expires_at') || 0);
-
-      if (savedUser && !(document.getElementById('onb-name') || {}).value) {
-        const el = document.getElementById('onb-name');
-        if (el) el.value = savedUser;
-      }
-      if (savedPhone && !(document.getElementById('onb-phone') || {}).value) {
-        const el = document.getElementById('onb-phone');
-        if (el) el.value = savedPhone;
-      }
-      if (savedEmail && !(document.getElementById('onb-email') || {}).value) {
-        const el = document.getElementById('onb-email');
-        if (el) el.value = savedEmail;
-      }
-      if (savedNumber && !(document.getElementById('onb-number') || {}).value) {
-        const el = document.getElementById('onb-number');
-        if (el) el.value = savedNumber;
-      }
-      if (savedCode && !(document.getElementById('onb-code') || {}).value) {
-        const el = document.getElementById('onb-code');
-        if (el) el.value = savedCode;
-      }
 
       if (onbBox) {
         onbBox.style.display = (!activated || forceShowOnboarding) ? 'block' : 'none';
@@ -2039,7 +2052,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         sessionSummary.textContent = (savedUser ? savedUser + ' · ' : '') + (savedNumber ? 'الرقم ' + savedNumber : '') + (savedCode ? ' · كود ' + savedCode : '');
       }
 
-      // إظهار الأولويات فقط بعد التفعيل (أو في النسخة التجريبية للإدارة)
       if (navGrid) navGrid.style.display = activated ? 'grid' : 'none';
       if (contentWrap) contentWrap.style.display = activated ? 'block' : 'none';
 
@@ -2118,10 +2130,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         return;
       }
 
-      localStorage.setItem('sanad_user_name', name);
-      localStorage.setItem('sanad_user_phone', phone);
-      localStorage.setItem('sanad_user_email', email);
-      localStorage.setItem('sanad_user_region', region);
       if (fb) fb.textContent = 'جاري إصدار الشريحة والرقم وكود التفعيل (مهلة 5 دقائق)...';
 
       const res = await fetch('/api/cards/issue', {
@@ -2152,7 +2160,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     async function recoverMyCard() {
       clearAllFieldErrors();
-      const phone = normalizeDigits((document.getElementById('onb-phone') || {}).value || localStorage.getItem('sanad_user_phone') || '');
+      const phone = normalizeDigits((document.getElementById('onb-phone') || {}).value || '');
       const refOrCode = normalizeDigits((document.getElementById('onb-code') || {}).value || '');
       const fb = document.getElementById('onboarding-feedback');
       const prevBox = document.getElementById('onboarding-card-preview');
@@ -2188,15 +2196,15 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     async function issueTierCard(tier) {
-      const savedName = localStorage.getItem('sanad_user_name') || 'مستخدم سند';
-      const savedPhone = localStorage.getItem('sanad_user_phone') || 'client-default';
-      const savedEmail = localStorage.getItem('sanad_user_email') || '';
-      const savedRegion = localStorage.getItem('sanad_user_region') || 'YE';
+      const name = ((document.getElementById('onb-name') || {}).value || '').trim() || 'مستخدم سند';
+      const phone = normalizeDigits((document.getElementById('onb-phone') || {}).value || '') || 'client-session';
+      const email = ((document.getElementById('onb-email') || {}).value || '').trim();
+      const region = ((document.getElementById('onb-region') || {}).value || 'YE').trim();
       const box = document.getElementById('unlocked-card-box');
       const res = await fetch('/api/cards/issue', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: savedName, phone: savedPhone, email: savedEmail, region: savedRegion, tier })
+        body: JSON.stringify({ name, phone, email, region, tier })
       });
       const data = await res.json();
       if (!res.ok || !data.ok || !data.card) {
@@ -2221,11 +2229,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const numEl = document.getElementById('onb-number');
       const codeEl = document.getElementById('onb-code');
       const emailEl = document.getElementById('onb-email');
+      const nameEl = document.getElementById('onb-name');
       const fb = document.getElementById('onboarding-feedback');
 
-      const numVal = normalizeDigits((numEl && numEl.value) || localStorage.getItem('sanad_active_number') || '');
+      const numVal = normalizeDigits((numEl && numEl.value) || '');
       const codeVal = normalizeDigits((codeEl && codeEl.value) || '');
-      const emailVal = ((emailEl && emailEl.value) || localStorage.getItem('sanad_user_email') || '').trim();
+      const emailVal = ((emailEl && emailEl.value) || '').trim();
+      const nameVal = ((nameEl && nameEl.value) || '').trim();
 
       let hasErr = false;
       if (emailVal && !isValidEmail(emailVal)) {
@@ -2247,7 +2257,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         return;
       }
 
-      if (emailVal) localStorage.setItem('sanad_user_email', emailVal);
+      if (nameVal) localStorage.setItem('sanad_user_name', nameVal);
       completeActivationSession(numVal, codeVal);
     }
 
@@ -2414,7 +2424,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         }
         if (st) st.textContent = currentLang === 'en' ? 'Prayer times updated.' : (data.status || 'تم تحديث مواقيت الصلاة.');
       } catch (_) {
-        if (st) st.textContent = 'تعذر تحديث مواقيت الصلاة حالياً.';
+        if (st) st.textContent = 'تعذر تحديث المواقيت حالياً.';
       }
     }
 
@@ -2497,8 +2507,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     async function sendMsg() {
       const inp = document.getElementById('msg-text-inp');
       const snd = document.getElementById('msg-sender-inp');
-      const savedUser = localStorage.getItem('sanad_user_name');
-      const savedNum = localStorage.getItem('sanad_active_number');
+      const savedUser = localStorage.getItem('sanad_user_name') || '';
+      const savedNum = localStorage.getItem('sanad_active_number') || '';
       const text = ((inp && inp.value) || '').trim();
       const defaultName = savedUser ? (savedNum ? savedUser + ' (' + savedNum + ')' : savedUser) : (savedNum || (currentLang === 'en' ? 'Sanad User' : 'مستخدم سند'));
       const rawSender = (((snd && snd.value) || defaultName).trim()) || (currentLang === 'en' ? 'Sanad User' : 'مستخدم سند');
@@ -2855,6 +2865,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         toggleLanguage,
         scanCardOrImage,
         recoverMyCard,
+        clearLocalSession,
         issueUnifiedCard: () => issueUnifiedCard('essential'),
         sendUnifiedEmailCopy,
         activateUnifiedService,

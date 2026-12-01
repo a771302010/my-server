@@ -20,14 +20,14 @@ if (!fs.existsSync(DATA_DIR)) {
 const defaultState = {
   appName: 'برنامج سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
   radioTitle: 'راديو سند إف إم المباشر',
-  radioTicker: 'بث مباشر على مدار الساعة: تقنية، ذكاء اصطناعي، أقمار صناعية، اتصالات، أخبار، وبرامج معرفية.',
-  adminNotice: 'النظام متصل ويعمل بكامل بروتوكولات الاتصال والراديو والأسواق.',
+  radioTicker: 'بث مباشر على مدار الساعة: إذاعة القرآن الكريم، القرآن الكريم، مواقيت الصلاة، راديو سند إف إم، تقنية، ذكاء اصطناعي، وأقمار صناعية.',
+  adminNotice: 'النظام متصل ويعمل بكامل بروتوكولات الاتصال والراديو والقرآن ومواقيت الصلاة والأسواق.',
   maintenanceMode: false,
   chatLocked: false,
   callsLocked: false,
   streams: [
-    { name: 'بث سند إف إم المباشر', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
     { name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' },
+    { name: 'بث سند إف إم المباشر', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
     { name: 'بث إذاعي إخباري احتياطي', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
   ],
   usersCount: 132,
@@ -44,7 +44,15 @@ const defaultState = {
     {
       id: 'msg-1',
       sender: 'بروتوكول سند',
-      text: 'مرحباً بك في نظام سند. الدردشة والمكالمات والراديو والطقس والبورصة مفعّلة بالكامل.',
+      text: 'مرحباً بك في نظام سند. القرآن الكريم، مواقيت الصلاة، الراديو، الدردشة، والمكالمات مفعّلة بالكامل.',
+      ts: new Date().toISOString()
+    }
+  ],
+  auditLog: [
+    {
+      id: 'aud-1',
+      action: 'system_boot',
+      detail: 'تهيئة النظام وبروتوكول التشغيل الموحد',
       ts: new Date().toISOString()
     }
   ],
@@ -61,7 +69,8 @@ function loadState() {
         callsLocked: Boolean(parsed.callsLocked),
         streams: Array.isArray(parsed.streams) && parsed.streams.length ? parsed.streams : defaultState.streams,
         calls: Array.isArray(parsed.calls) ? parsed.calls : defaultState.calls,
-        messages: Array.isArray(parsed.messages) ? parsed.messages : defaultState.messages
+        messages: Array.isArray(parsed.messages) ? parsed.messages : defaultState.messages,
+        auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : defaultState.auditLog
       });
     }
   } catch (err) {
@@ -70,7 +79,8 @@ function loadState() {
   return Object.assign({}, defaultState, {
     streams: defaultState.streams.map((s) => Object.assign({}, s)),
     calls: defaultState.calls.map((c) => Object.assign({}, c)),
-    messages: defaultState.messages.map((m) => Object.assign({}, m))
+    messages: defaultState.messages.map((m) => Object.assign({}, m)),
+    auditLog: defaultState.auditLog.map((a) => Object.assign({}, a))
   });
 }
 
@@ -91,6 +101,18 @@ function markStateDirty(immediate = false) {
   dirtyState = true;
   if (immediate) {
     saveStateNow();
+  }
+}
+
+function recordAudit(action, detail) {
+  state.auditLog.push({
+    id: createId('aud'),
+    action: String(action || 'action'),
+    detail: String(detail || ''),
+    ts: new Date().toISOString()
+  });
+  if (state.auditLog.length > 120) {
+    state.auditLog = state.auditLog.slice(-120);
   }
 }
 
@@ -178,7 +200,7 @@ function readJsonBody(req) {
   });
 }
 
-function fetchJsonRemote(urlStr, timeoutMs = 4500) {
+function fetchJsonRemote(urlStr, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     const client = urlStr.startsWith('https') ? https : http;
     const req = client.get(urlStr, { timeout: timeoutMs }, (resp) => {
@@ -260,7 +282,7 @@ function renderAdminDashboardHtml(authed) {
       min-height: 100vh;
       padding: 16px;
     }
-    .wrap { max-width: 1080px; margin: 0 auto; }
+    .wrap { max-width: 1100px; margin: 0 auto; }
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 10px;
@@ -272,7 +294,7 @@ function renderAdminDashboardHtml(authed) {
       border-radius: 16px; padding: 18px; margin-bottom: 16px;
     }
     .grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;
     }
     .stat {
       background: var(--card2); border: 1px solid var(--border);
@@ -303,9 +325,6 @@ function renderAdminDashboardHtml(authed) {
       font-size: 12px; font-weight: 700;
       background: rgba(34,197,94,0.18); color: #86efac;
     }
-    .badge-warn {
-      background: rgba(245,158,11,0.2); color: #fcd34d;
-    }
     .item {
       background: var(--card2); border: 1px solid var(--border);
       border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
@@ -322,7 +341,7 @@ function renderAdminDashboardHtml(authed) {
     <div class="topbar">
       <div>
         <strong style="font-size:18px;">لوحة الإدارة الكاملة لبرنامج سند</strong>
-        <div class="muted">صلاحيات إدارية شاملة (صغيرة، متوسطة، وكبيرة) مع عزل كامل لصفحات وصلاحيات الإدارة عن واجهة العملاء</div>
+        <div class="muted">صلاحيات إدارية شاملة، رقابة وإشراف، وسجل تدقيق كامل مع عزل تام عن واجهة العملاء</div>
       </div>
       <div class="row">
         <span class="badge">${authed ? 'صلاحية مالك النظام الكاملة' : 'بوابة الإدارة المحمية'}</span>
@@ -333,7 +352,7 @@ function renderAdminDashboardHtml(authed) {
     ${!authed ? `
     <div class="card">
       <h2 style="margin-top:0;">تسجيل دخول الإدارة</h2>
-      <p class="muted">أدخل كلمة سر الإدارة للدخول إلى لوحة الصلاحيات الكاملة.</p>
+      <p class="muted">أدخل كلمة سر الإدارة للدخول إلى لوحة الصلاحيات والرقابة الكاملة.</p>
       <div class="row" style="margin-top:12px;">
         <input id="admin-pass-input" type="password" placeholder="أدخل كلمة سر الإدارة" autocomplete="current-password" style="max-width:340px;" onkeydown="if(event.key==='Enter')adminLogin()" />
         <button class="btn" type="button" onclick="adminLogin()">دخول لوحة الإدارة</button>
@@ -362,13 +381,12 @@ function renderAdminDashboardHtml(authed) {
       </div>
     </div>
 
-    <!-- مصفوفة الصلاحيات الكاملة: صغيرة، متوسطة، كبيرة -->
     <div class="card">
       <h3 style="margin-top:0;">مصفوفة الصلاحيات الشاملة (من الصغيرة إلى الكبيرة)</h3>
       <div class="grid">
         <div class="perm-box">
           <strong style="color:#38bdf8;">1. صلاحيات صغيرة ودقيقة</strong>
-          <div class="muted" style="margin:6px 0 10px;">تعديل الهوية، الشريط الإخباري، التنبيهات، وتوليد رموز الأمان.</div>
+          <div class="muted" style="margin:6px 0 10px;">توليد رموز تحقق 8 أرقام، وحفظ فوري للحالة على القرص.</div>
           <div class="row">
             <button class="btn btn-sm btn-sky" type="button" onclick="generateAdminOtp()">توليد رمز 8 أرقام</button>
             <button class="btn btn-sm btn-ghost" type="button" onclick="adminAction('flush_state')">حفظ فوري للبيانات</button>
@@ -377,7 +395,7 @@ function renderAdminDashboardHtml(authed) {
 
         <div class="perm-box">
           <strong style="color:#fcd34d;">2. صلاحيات متوسطة وتحكم تشغيلي</strong>
-          <div class="muted" style="margin:6px 0 10px;">قفل/فتح الدردشة، قفل/فتح المكالمات، وإرسال بث إداري مباشر.</div>
+          <div class="muted" style="margin:6px 0 10px;">قفل/فتح الدردشة، قفل/فتح المكالمات، وإشراف البث والخدمات.</div>
           <div class="row">
             <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('toggle_chat_lock')">${state.chatLocked ? 'فتح الدردشة' : 'قفل الدردشة'}</button>
             <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('toggle_calls_lock')">${state.callsLocked ? 'فتح المكالمات' : 'قفل المكالمات'}</button>
@@ -386,7 +404,7 @@ function renderAdminDashboardHtml(authed) {
 
         <div class="perm-box">
           <strong style="color:#fca5a5;">3. صلاحيات كبيرة وشاملة</strong>
-          <div class="muted" style="margin:6px 0 10px;">وضع الصيانة، تصفير السجلات أو العداد، واستعادة الضبط الافتراضي.</div>
+          <div class="muted" style="margin:6px 0 10px;">وضع الصيانة، تصفير العدادات أو السجلات، واستعادة الضبط الافتراضي.</div>
           <div class="row">
             <button class="btn btn-sm btn-red" type="button" onclick="adminAction('toggle_maintenance')">${state.maintenanceMode ? 'إنهاء الصيانة' : 'تفعيل الصيانة'}</button>
             <button class="btn btn-sm btn-red" type="button" onclick="adminAction('reset_users_count')">تصفير العداد</button>
@@ -397,12 +415,12 @@ function renderAdminDashboardHtml(authed) {
       <div class="row" style="margin-top:12px;">
         <button class="btn btn-sm btn-red" type="button" onclick="adminAction('clear_messages')">حذف جميع رسائل الدردشة</button>
         <button class="btn btn-sm btn-red" type="button" onclick="adminAction('clear_calls')">حذف جميع سجل المكالمات</button>
+        <button class="btn btn-sm btn-ghost" type="button" onclick="adminAction('clear_audit')">مسح سجل الرقابة</button>
         <button class="btn btn-sm btn-amber" type="button" onclick="adminAction('factory_reset')">إعادة ضبط النظام بالكامل</button>
       </div>
       <div id="admin-action-status" class="muted" style="margin-top:10px;color:#86efac;"></div>
     </div>
 
-    <!-- الإعدادات العامة والبث الإذاعي -->
     <div class="card">
       <h3 style="margin-top:0;">الإعدادات العامة وقنوات البث الإذاعي</h3>
       <div style="margin-bottom:12px;">
@@ -432,7 +450,6 @@ function renderAdminDashboardHtml(authed) {
       <div id="admin-save-status" class="muted" style="margin-top:12px;"></div>
     </div>
 
-    <!-- إضافة وإدارة الرسائل والمكالمات -->
     <div class="grid">
       <div class="card">
         <h3 style="margin-top:0;">إدارة المكالمات (${state.calls.length})</h3>
@@ -441,7 +458,7 @@ function renderAdminDashboardHtml(authed) {
           <input id="admin-call-type" placeholder="نوع المكالمة" value="مكالمة صوتية مشفرة" style="max-width:190px;" />
           <button class="btn btn-sm btn-sky" type="button" onclick="adminAddCall()">إضافة مكالمة</button>
         </div>
-        ${state.calls.slice(-12).reverse().map((c) => `
+        ${state.calls.slice(-10).reverse().map((c) => `
           <div class="item between">
             <div>
               <div style="font-weight:700;color:#38bdf8;">${escapeHtml(c.target)}</div>
@@ -458,7 +475,7 @@ function renderAdminDashboardHtml(authed) {
           <input id="admin-msg-text" placeholder="إرسال رسالة إدارية مباشرة..." style="flex:1;min-width:160px;" />
           <button class="btn btn-sm" type="button" onclick="adminAddMessage()">نشر رسالة</button>
         </div>
-        ${state.messages.slice(-12).reverse().map((m) => `
+        ${state.messages.slice(-10).reverse().map((m) => `
           <div class="item between">
             <div>
               <div style="font-weight:700;color:#86efac;">${escapeHtml(m.sender)}</div>
@@ -468,6 +485,19 @@ function renderAdminDashboardHtml(authed) {
           </div>
         `).join('') || '<div class="muted">لا توجد رسائل.</div>'}
       </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0;">سجل الرقابة والتدقيق الإداري (Audit Log)</h3>
+      ${state.auditLog.slice(-15).reverse().map((a) => `
+        <div class="item between">
+          <div>
+            <strong style="color:#fcd34d;">${escapeHtml(a.action)}</strong>
+            <div class="muted">${escapeHtml(a.detail)}</div>
+          </div>
+          <div class="muted" dir="ltr">${escapeHtml(a.ts)}</div>
+        </div>
+      `).join('') || '<div class="muted">لا توجد سجلات رقابة بعد.</div>'}
     </div>
     `}
   </div>
@@ -529,7 +559,7 @@ function renderAdminDashboardHtml(authed) {
         const data = await res.json();
         if (status) status.textContent = data.message || (data.ok ? 'تم التنفيذ.' : 'تعذر التنفيذ.');
         if (data.ok) {
-          setTimeout(() => window.location.reload(), 350);
+          setTimeout(() => window.location.reload(), 300);
         }
       } catch (_) {
         if (status) status.textContent = 'تعذر الاتصال بالخادم.';
@@ -599,7 +629,7 @@ function buildClientHtml() {
       min-height: 100vh;
       padding: 14px;
     }
-    .container { max-width: 1020px; margin: 0 auto; }
+    .container { max-width: 1040px; margin: 0 auto; }
     header {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 10px;
@@ -633,6 +663,7 @@ function buildClientHtml() {
       font-weight: 700; font-size: 13px; cursor: pointer;
       background: var(--primary); color: #052e16;
     }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
     .btn-sky { background: var(--sky); color: #082f49; }
     .btn-amber { background: var(--amber); color: #451a03; }
     .btn-red { background: var(--red); color: #fff; }
@@ -643,6 +674,16 @@ function buildClientHtml() {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 10px; margin-top: 12px;
     }
+    .surah-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 8px; margin-top: 12px; max-height: 310px; overflow-y: auto;
+    }
+    .surah-btn {
+      background: var(--panel2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px; padding: 9px 10px;
+      text-align: right; cursor: pointer; font-size: 13px; font-weight: 700;
+    }
+    .surah-btn:hover { border-color: var(--sky); }
     .mini-box {
       background: var(--panel2); border: 1px solid var(--border);
       border-radius: 12px; padding: 11px;
@@ -676,18 +717,60 @@ function buildClientHtml() {
     </div>
     ` : `
     <div class="tabs">
-      <button class="tab-btn active" type="button" onclick="switchTab('radio', this)">الراديو والقرآن</button>
+      <button class="tab-btn active" type="button" onclick="switchTab('quran', this)">القرآن الكريم وإذاعة القرآن</button>
+      <button class="tab-btn" type="button" onclick="switchTab('prayers', this)">مواقيت الصلاة</button>
+      <button class="tab-btn" type="button" onclick="switchTab('radio', this)">راديو سند والاتصال</button>
       <button class="tab-btn" type="button" onclick="switchTab('chat', this)">الدردشة والرسائل</button>
-      <button class="tab-btn" type="button" onclick="switchTab('calls', this)">المكالمات والاتصال</button>
-      <button class="tab-btn" type="button" onclick="switchTab('ai', this)">الطقس والبورصة والأدوات</button>
+      <button class="tab-btn" type="button" onclick="switchTab('calls', this)">المكالمات</button>
+      <button class="tab-btn" type="button" onclick="switchTab('tools', this)">الطقس والبورصة والأدوات</button>
     </div>
 
-    <div id="pane-radio" class="pane active">
+    <!-- 1. القرآن الكريم وإذاعة القرآن -->
+    <div id="pane-quran" class="pane active">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <strong style="font-size:16px;">إذاعة القرآن الكريم المباشرة والقرآن الكريم</strong>
+            <div class="muted">استمع إلى إذاعة القرآن المباشرة أو اختر أي سورة من سور القرآن الكريم</div>
+          </div>
+          <div class="row">
+            <button class="btn" type="button" onclick="triggerRealQuranNow()">إذاعة القرآن المباشرة</button>
+            <button class="btn btn-ghost" type="button" onclick="stopSanadRadioFm()">إيقاف الصوت</button>
+          </div>
+        </div>
+        <div id="quran-player-status" class="mini-box" style="margin-top:12px;color:#86efac;">
+          جاهز للاستماع إلى إذاعة القرآن الكريم أو اختيار أي سورة من القائمة أدناه.
+        </div>
+        <div class="row" style="margin-top:12px;">
+          <input id="surah-search" placeholder="ابحث عن اسم سورة أو رقمها (مثال: البقرة، يس، الملك)..." oninput="filterSurahs()" style="max-width:360px;" />
+          <button class="btn btn-sm btn-sky" type="button" onclick="loadQuranSurahs()">تحديث قائمة السور</button>
+        </div>
+        <div id="surahs-grid" class="surah-grid"></div>
+      </div>
+    </div>
+
+    <!-- 2. مواقيت الصلاة -->
+    <div id="pane-prayers" class="pane">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <strong style="font-size:16px;">مواقيت الصلاة اليومية</strong>
+            <div class="muted">مواقيت الفجر، الشروق، الظهر، العصر، المغرب، والعشاء</div>
+          </div>
+          <button class="btn btn-sky" type="button" onclick="refreshPrayerTimes()">تحديث مواقيت الصلاة</button>
+        </div>
+        <div id="prayer-times-status" class="muted" style="margin-top:8px;">جاري تحميل مواقيت الصلاة...</div>
+        <div id="prayer-times-grid" class="grid-cards"></div>
+      </div>
+    </div>
+
+    <!-- 3. راديو سند -->
+    <div id="pane-radio" class="pane">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
             <strong style="font-size:16px;">${escapeHtml(state.radioTitle)}</strong>
-            <div class="muted">بث مباشر متعدد القنوات مع تبديل تلقائي عند الانقطاع</div>
+            <div class="muted">بث إذاعي مباشر متعدد القنوات مع تبديل تلقائي عند الانقطاع</div>
           </div>
           <div class="row">
             <button id="btn-toggle-radio" data-radio-toggle class="btn" type="button" onclick="toggleSanadRadioFm()">تشغيل راديو سند إف إم</button>
@@ -702,6 +785,7 @@ function buildClientHtml() {
       </div>
     </div>
 
+    <!-- 4. الدردشة والرسائل -->
     <div id="pane-chat" class="pane">
       <div class="card">
         <strong>ساحة الدردشة والرسائل الفورية</strong>
@@ -714,6 +798,7 @@ function buildClientHtml() {
       </div>
     </div>
 
+    <!-- 5. المكالمات -->
     <div id="pane-calls" class="pane">
       <div class="card">
         <strong>مركز المكالمات والاتصال المباشر</strong>
@@ -735,15 +820,14 @@ function buildClientHtml() {
       </div>
     </div>
 
-    <div id="pane-ai" class="pane">
+    <!-- 6. الطقس والبورصة والأدوات -->
+    <div id="pane-tools" class="pane">
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <strong>الرصد الجوي والبحري والأقمار الصناعية</strong>
           <button class="btn btn-sky" type="button" onclick="refreshWeatherAndMarine()">تحديث الطقس</button>
         </div>
-        <div id="weather-marine-status" class="muted" style="margin-top:8px;">
-          جاهز لجلب بيانات الطقس والرياح والبحار...
-        </div>
+        <div id="weather-marine-status" class="muted" style="margin-top:8px;">جاهز لجلب بيانات الطقس...</div>
         <div id="weather-marine-grid" class="grid-cards"></div>
       </div>
 
@@ -752,9 +836,7 @@ function buildClientHtml() {
           <strong>البورصة والأسواق المالية والعملات والذهب</strong>
           <button class="btn" type="button" onclick="refreshMarketPulse()">تحديث السوق</button>
         </div>
-        <div id="market-pulse-status" class="muted" style="margin-top:8px;">
-          جاهز لجلب بيانات العملات والذهب والمؤشرات...
-        </div>
+        <div id="market-pulse-status" class="muted" style="margin-top:8px;">جاهز لجلب بيانات السوق...</div>
         <div id="market-pulse-grid" class="grid-cards"></div>
       </div>
 
@@ -776,6 +858,7 @@ function buildClientHtml() {
     let sanadRadioAudio = null;
     let sanadRadioPlaying = false;
     let sanadRadioStreamIndex = 0;
+    let allSurahs = [];
 
     function switchTab(name, btnEl) {
       document.querySelectorAll('.pane').forEach((el) => el.classList.remove('active'));
@@ -783,9 +866,11 @@ function buildClientHtml() {
       const target = document.getElementById('pane-' + name);
       if (target) target.classList.add('active');
       if (btnEl) btnEl.classList.add('active');
+      if (name === 'quran' && !allSurahs.length) loadQuranSurahs();
+      if (name === 'prayers') refreshPrayerTimes();
       if (name === 'chat') loadMessages();
       if (name === 'calls') loadCalls();
-      if (name === 'ai') {
+      if (name === 'tools') {
         refreshWeatherAndMarine();
         refreshMarketPulse();
       }
@@ -796,6 +881,10 @@ function buildClientHtml() {
       if (box) {
         box.style.display = 'block';
         box.textContent = msg;
+      }
+      const qBox = document.getElementById('quran-player-status');
+      if (qBox) {
+        qBox.textContent = msg;
       }
     }
 
@@ -816,7 +905,28 @@ function buildClientHtml() {
       } catch (_) {}
       sanadRadioPlaying = false;
       syncRadioButtonsUi();
-      setRadioHostStatus('تم إيقاف بث راديو سند إف إم.');
+      setRadioHostStatus('تم إيقاف التشغيل الصوتي.');
+    }
+
+    async function playAudioUrl(label, url) {
+      if (!sanadRadioAudio) {
+        sanadRadioAudio = new Audio();
+        sanadRadioAudio.preload = 'none';
+      }
+      setRadioHostStatus('جاري الاتصال بـ: ' + label + '...');
+      try {
+        sanadRadioAudio.src = url;
+        await sanadRadioAudio.play();
+        sanadRadioPlaying = true;
+        syncRadioButtonsUi();
+        setRadioHostStatus('يعمل الآن: ' + label);
+        return true;
+      } catch (_) {
+        sanadRadioPlaying = false;
+        syncRadioButtonsUi();
+        setRadioHostStatus('تعذر تشغيل الصوت تلقائياً على المتصفح، اضغط مرة أخرى للمحاولة.');
+        return false;
+      }
     }
 
     async function playStreamAtIndex(startIndex) {
@@ -849,23 +959,89 @@ function buildClientHtml() {
         stopSanadRadioFm();
         return;
       }
-      sanadRadioPlaying = true;
-      syncRadioButtonsUi();
       await playStreamAtIndex(sanadRadioStreamIndex);
     }
 
     async function triggerRealQuranNow() {
       const qIdx = SANAD_RADIO_STREAMS.findIndex((s) => (s.name || '').includes('القرآن'));
-      sanadRadioPlaying = true;
-      syncRadioButtonsUi();
       await playStreamAtIndex(qIdx >= 0 ? qIdx : 0);
     }
 
     async function nextRadioStation() {
       const nextIdx = (sanadRadioStreamIndex + 1) % SANAD_RADIO_STREAMS.length;
-      sanadRadioPlaying = true;
-      syncRadioButtonsUi();
       await playStreamAtIndex(nextIdx);
+    }
+
+    function renderSurahs(list) {
+      const grid = document.getElementById('surahs-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      list.forEach((s) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'surah-btn';
+        btn.textContent = s.number + '. ' + s.name;
+        btn.onclick = () => {
+          const padded = String(s.number).padStart(3, '0');
+          const url = 'https://server8.mp3quran.net/afs/' + padded + '.mp3';
+          playAudioUrl('سورة ' + s.name + ' (مشاري العفاسي)', url);
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function filterSurahs() {
+      const q = ((document.getElementById('surah-search') || {}).value || '').trim();
+      if (!q) return renderSurahs(allSurahs);
+      const filtered = allSurahs.filter((s) =>
+        String(s.name || '').includes(q) || String(s.number || '') === q
+      );
+      renderSurahs(filtered);
+    }
+
+    async function loadQuranSurahs() {
+      const statusEl = document.getElementById('quran-player-status');
+      if (statusEl) statusEl.textContent = 'جاري تحميل قائمة سور القرآن الكريم...';
+      try {
+        const res = await fetch('/api/quran/surahs');
+        const data = await res.json();
+        allSurahs = Array.isArray(data.surahs) ? data.surahs : [];
+        renderSurahs(allSurahs);
+        if (statusEl) statusEl.textContent = 'تم تحميل ' + allSurahs.length + ' سورة -- اختر أي سورة للاستماع.';
+      } catch (_) {
+        if (statusEl) statusEl.textContent = 'تعذر تحميل قائمة السور حالياً.';
+      }
+    }
+
+    async function refreshPrayerTimes() {
+      const statusEl = document.getElementById('prayer-times-status');
+      const gridEl = document.getElementById('prayer-times-grid');
+      if (statusEl) statusEl.textContent = 'جاري تحديث مواقيت الصلاة...';
+      try {
+        const res = await fetch('/api/prayers');
+        const data = await res.json();
+        const times = data.times || [];
+        if (gridEl) {
+          gridEl.innerHTML = times.map((t) => {
+            const div = document.createElement('div');
+            div.className = 'mini-box';
+            const lbl = document.createElement('div');
+            lbl.className = 'muted';
+            lbl.style.fontSize = '12px';
+            lbl.textContent = t.label;
+            const val = document.createElement('div');
+            val.style.fontWeight = '800';
+            val.style.marginTop = '4px';
+            val.textContent = t.time;
+            div.appendChild(lbl);
+            div.appendChild(val);
+            return div.outerHTML;
+          }).join('');
+        }
+        if (statusEl) statusEl.textContent = data.status || 'تم تحديث مواقيت الصلاة.';
+      } catch (_) {
+        if (statusEl) statusEl.textContent = 'تعذر تحديث مواقيت الصلاة حالياً.';
+      }
     }
 
     async function refreshWeatherAndMarine() {
@@ -1048,11 +1224,9 @@ function buildClientHtml() {
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      if (document.getElementById('weather-marine-status')) {
-        refreshWeatherAndMarine();
-        refreshMarketPulse();
-        loadMessages();
-        loadCalls();
+      if (document.getElementById('surahs-grid')) {
+        loadQuranSurahs();
+        refreshPrayerTimes();
       }
     });
   </script>
@@ -1108,6 +1282,8 @@ const server = http.createServer(async (req, res) => {
     if (safeEqualString(qKey, ADMIN_PASSCODE)) {
       const token = crypto.randomBytes(24).toString('hex');
       adminSessions.add(token);
+      recordAudit('admin_login_query', 'دخول إداري عبر رمز الرابط');
+      markStateDirty(false);
       return sendHtml(res, 200, renderAdminDashboardHtml(true), {
         'Set-Cookie': `sanad_admin=${token}; Path=/; HttpOnly; SameSite=Lax`
       });
@@ -1122,6 +1298,8 @@ const server = http.createServer(async (req, res) => {
     if (safeEqualString(pass, ADMIN_PASSCODE)) {
       const token = crypto.randomBytes(24).toString('hex');
       adminSessions.add(token);
+      recordAudit('admin_login', 'تسجيل دخول ناجح إلى لوحة الإدارة');
+      markStateDirty(false);
       return sendJson(res, 200, { ok: true }, {
         'Set-Cookie': `sanad_admin=${token}; Path=/; HttpOnly; SameSite=Lax`
       });
@@ -1132,6 +1310,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname === '/api/admin/logout') {
     const cookies = parseCookies(req);
     if (cookies.sanad_admin) adminSessions.delete(cookies.sanad_admin);
+    recordAudit('admin_logout', 'تسجيل خروج من لوحة الإدارة');
+    markStateDirty(false);
     return sendJson(res, 200, { ok: true }, {
       'Set-Cookie': 'sanad_admin=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'
     });
@@ -1154,6 +1334,7 @@ const server = http.createServer(async (req, res) => {
         state.streams = validStreams.map((s) => ({ name: s.name.trim(), url: s.url.trim() }));
       }
     }
+    recordAudit('update_settings', 'تحديث الإعدادات العامة وقنوات البث');
     markStateDirty(true);
     return sendJson(res, 200, { ok: true, state });
   }
@@ -1166,46 +1347,60 @@ const server = http.createServer(async (req, res) => {
     const action = String(body.action || '').trim();
 
     if (action === 'flush_state') {
+      recordAudit('flush_state', 'حفظ فوري للبيانات على القرص');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم حفظ جميع بيانات النظام على القرص فوراً.' });
     }
     if (action === 'toggle_chat_lock') {
       state.chatLocked = !state.chatLocked;
+      recordAudit('toggle_chat_lock', state.chatLocked ? 'قفل الدردشة' : 'فتح الدردشة');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: state.chatLocked ? 'تم قفل الدردشة.' : 'تم فتح الدردشة.' });
     }
     if (action === 'toggle_calls_lock') {
       state.callsLocked = !state.callsLocked;
+      recordAudit('toggle_calls_lock', state.callsLocked ? 'قفل المكالمات' : 'فتح المكالمات');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: state.callsLocked ? 'تم قفل المكالمات.' : 'تم فتح المكالمات.' });
     }
     if (action === 'toggle_maintenance') {
       state.maintenanceMode = !state.maintenanceMode;
+      recordAudit('toggle_maintenance', state.maintenanceMode ? 'تفعيل وضع الصيانة' : 'إنهاء وضع الصيانة');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: state.maintenanceMode ? 'تم تفعيل وضع الصيانة.' : 'تم إيقاف وضع الصيانة.' });
     }
     if (action === 'reset_users_count') {
       state.usersCount = 0;
+      recordAudit('reset_users_count', 'تصفير عداد زيارات العملاء');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم تصفير عداد الزيارات.' });
     }
     if (action === 'clear_messages') {
       state.messages = [];
+      recordAudit('clear_messages', 'حذف جميع رسائل الدردشة');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم حذف جميع رسائل الدردشة.' });
     }
     if (action === 'clear_calls') {
       state.calls = [];
+      recordAudit('clear_calls', 'حذف جميع سجل المكالمات');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم حذف جميع سجل المكالمات.' });
     }
+    if (action === 'clear_audit') {
+      state.auditLog = [];
+      markStateDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم مسح سجل الرقابة.' });
+    }
     if (action === 'delete_message' && body.id) {
       state.messages = state.messages.filter((m) => m.id !== String(body.id));
+      recordAudit('delete_message', 'حذف رسالة: ' + String(body.id));
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم حذف الرسالة.' });
     }
     if (action === 'delete_call' && body.id) {
       state.calls = state.calls.filter((c) => c.id !== String(body.id));
+      recordAudit('delete_call', 'حذف مكالمة: ' + String(body.id));
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم حذف المكالمة من السجل.' });
     }
@@ -1218,6 +1413,7 @@ const server = http.createServer(async (req, res) => {
         text: text.slice(0, 1000),
         ts: new Date().toISOString()
       });
+      recordAudit('add_admin_message', 'نشر رسالة إدارية');
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم نشر الرسالة الإدارية.' });
     }
@@ -1232,6 +1428,7 @@ const server = http.createServer(async (req, res) => {
         status: 'مجدولة من الإدارة',
         ts: new Date().toISOString()
       });
+      recordAudit('add_admin_call', 'إضافة مكالمة إدارية: ' + target);
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تمت إضافة المكالمة الإدارية.' });
     }
@@ -1239,13 +1436,69 @@ const server = http.createServer(async (req, res) => {
       state = Object.assign({}, defaultState, {
         streams: defaultState.streams.map((s) => Object.assign({}, s)),
         calls: defaultState.calls.map((c) => Object.assign({}, c)),
-        messages: defaultState.messages.map((m) => Object.assign({}, m))
+        messages: defaultState.messages.map((m) => Object.assign({}, m)),
+        auditLog: [{ id: createId('aud'), action: 'factory_reset', detail: 'إعادة ضبط النظام بالكامل', ts: new Date().toISOString() }]
       });
       markStateDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تمت إعادة ضبط النظام إلى الإعدادات الافتراضية.' });
     }
 
     return sendJson(res, 400, { ok: false, message: 'إجراء غير معروف.' });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/quran/surahs') {
+    try {
+      const data = await fetchJsonRemote('https://api.alquran.cloud/v1/surah');
+      if (data && Array.isArray(data.data)) {
+        return sendJson(res, 200, {
+          ok: true,
+          surahs: data.data.map((s) => ({ number: s.number, name: s.name }))
+        });
+      }
+    } catch (_) {}
+    return sendJson(res, 200, {
+      ok: true,
+      surahs: [
+        { number: 1, name: 'سورة الفاتحة' },
+        { number: 2, name: 'سورة البقرة' },
+        { number: 18, name: 'سورة الكهف' },
+        { number: 36, name: 'سورة يس' },
+        { number: 67, name: 'سورة الملك' }
+      ]
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/prayers') {
+    try {
+      const data = await fetchJsonRemote('https://api.aladhan.com/v1/timings?latitude=15.3694&longitude=44.1910&method=4');
+      const t = data && data.data && data.data.timings;
+      if (t) {
+        return sendJson(res, 200, {
+          ok: true,
+          status: 'تم تحديث مواقيت الصلاة مباشرة.',
+          times: [
+            { label: 'الفجر', time: t.Fajr },
+            { label: 'الشروق', time: t.Sunrise },
+            { label: 'الظهر', time: t.Dhuhr },
+            { label: 'العصر', time: t.Asr },
+            { label: 'المغرب', time: t.Maghrib },
+            { label: 'العشاء', time: t.Isha }
+          ]
+        });
+      }
+    } catch (_) {}
+    return sendJson(res, 200, {
+      ok: true,
+      status: 'تم عرض مواقيت الصلاة المرجعية.',
+      times: [
+        { label: 'الفجر', time: '05:05' },
+        { label: 'الشروق', time: '06:24' },
+        { label: 'الظهر', time: '12:02' },
+        { label: 'العصر', time: '15:18' },
+        { label: 'المغرب', time: '17:40' },
+        { label: 'العشاء', time: '19:10' }
+      ]
+    });
   }
 
   if (req.method === 'GET' && pathname === '/api/weather') {

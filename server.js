@@ -1057,12 +1057,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
         <div>
           <label id="lbl-onb-phone">رقم الهاتف أو المعرّف</label>
-          <input id="onb-phone" placeholder="مثال: 770000000" dir="ltr" />
+          <input id="onb-phone" placeholder="770000000" dir="ltr" />
           <div id="err-onb-phone" class="field-error-box"></div>
         </div>
         <div>
           <label id="lbl-onb-email">البريد الإلكتروني (نسخة الكود والبطاقة)</label>
-          <input id="onb-email" type="email" placeholder="name@example.com" dir="ltr" />
+          <input id="onb-email" type="email" placeholder="user@example.com" dir="ltr" />
           <div id="err-onb-email" class="field-error-box"></div>
         </div>
         <div>

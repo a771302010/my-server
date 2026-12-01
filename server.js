@@ -13,6 +13,7 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || '88888888';
 const CODE_SECRET = process.env.SANAD_CODE_SECRET || 'sanad-88-protocol-secret-key';
+const CODE_TTL_MS = 5 * 60 * 1000; // 5 دقائق صلاحية للكود
 const DATA_DIR = path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
 
@@ -36,8 +37,8 @@ function createBasePlatformModel() {
     radioTitle: 'راديو سند -- القناة الأولى',
     radioTicker: 'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
     adminNotice: 'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
-    serverReleaseNote: 'تحديث نظامي: تفعيل فوري برسالة نجاح واضحة، تنبيه أحمر للخانات الناقصة، دخول مباشر بعد التفعيل، ودعم إرسال نسخة السنترال عبر SMTP.',
-    subscriptionGuideText: 'خطوات الاشتراك السريعة: 1) أدخل الاسم والهاتف والبريد الإلكتروني. 2) اضغط «إصدار البطاقة والكود» أو أدخل الكود واضغط «تفعيل». 3) ستُفعّل الخدمة مباشرة وتدخل إلى المحادثات والخدمات في كل مرة تلقائياً.',
+    serverReleaseNote: 'تحديث نظامي: توحيد خانة الإيميل، عدّاد 5 دقائق للكود، تفعيل فوري بدون تكرار، ودخول مباشر للأولويات.',
+    subscriptionGuideText: 'خطوات التفعيل: 1) أدخل البيانات والبريد الإلكتروني. 2) أصدر الكود وأرسل النسخة إلى الإيميل خلال 5 دقائق. 3) فعّل الكود للدخول المباشر في كل مرة.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
     basePriceUsd: 1,
@@ -362,7 +363,7 @@ function sendRealSmtpEmail({ to, subject, textBody }) {
       const code = line.slice(0, 3);
       if (step === 0 && code === '220') {
         step = 1;
-        socket.write(`EHLO sanad.local\r\n`);
+        socket.write('EHLO sanad.local\r\n');
       } else if (step === 1 && code === '250') {
         step = 2;
         socket.write('AUTH LOGIN\r\n');
@@ -506,12 +507,12 @@ function buildAiAnswer(prompt, lang = 'ar') {
     return 'أهلاً بك في مساعد سند للتقنية والاتصالات والأنظمة الذكية. اسأل عن شرائح (88XXXXXX)، أو معالجة الصوت في الشبكات الضعيفة، أو الربط الفضائي والاتصال العابر للحدود، أو نسخ السنترال عبر البريد الإلكتروني.';
   }
   if (q.includes('كود') || q.includes('بطاقة') || q.includes('رقم') || q.includes('88') || q.includes('شريحة') || q.includes('ايميل') || q.includes('إيميل') || q.includes('بريد')) {
-    return 'تصدر بطاقات سند بصيغة (88XXXXXX) مع رمز شريحة واضح (SIM-ESS / SIM-SLV / SIM-GLD / SIM-DMD) وكود تفعيل من 8 أرقام وكود QR، مع إمكانية إرسال نسخة من السنترال إلى البريد الإلكتروني المسجّل.';
+    return 'تصدر بطاقات سند بصيغة (88XXXXXX) مع رمز شريحة واضح (SIM-ESS / SIM-SLV / SIM-GLD / SIM-DMD) وكود تفعيل من 8 أرقام خلال مهلة 5 دقائق، مع إرسال نسخة إلى البريد الإلكتروني.';
   }
   if (q.includes('صوت') || q.includes('نت') || q.includes('ضعيف') || q.includes('قمر') || q.includes('حدود') || q.includes('ذكاء') || q.includes('شركة')) {
     return 'تعمل سند للتقنية والاتصالات والأنظمة الذكية على معالجة الصوت للوضوح في الشبكات الضعيفة، وتوجيه الخدمات الذكية، وأطر الربط الفضائي والاتصال العابر للحدود وفق الضوابط المعتمدة.';
   }
-  return `تحليل مساعد سند لـ "${q}": نوفر بنية اتصال ومعالجة صوتية ذكية، وشرائح رقمية 88XXXXXX، ونسخاً للسنترال عبر البريد الإلكتروني.`;
+  return `تحليل مساعد سند لـ "${q}": نوفر بنية اتصال ومعالجة صوتية ذكية، وشرائح رقمية 88XXXXXX، ونسخاً عبر البريد الإلكتروني.`;
 }
 
 function renderAdminLoginGate({ model }) {
@@ -714,21 +715,38 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       margin-bottom: 12px;
       font-size: 13px;
     }
-    .code-protocol-banner {
-      background: linear-gradient(135deg, rgba(16,185,129,0.16), rgba(56,189,248,0.16));
+    .onboarding-box {
+      background: var(--panel);
       border: 1px solid rgba(56,189,248,0.45);
       border-radius: 16px;
-      padding: 14px 16px;
+      padding: 16px;
       margin-bottom: 12px;
+    }
+    .countdown-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: rgba(245,158,11,0.2);
+      color: #fde68a;
+      border: 1px solid rgba(245,158,11,0.45);
+    }
+    .countdown-pill.expired {
+      background: rgba(239,68,68,0.22);
+      color: #fca5a5;
+      border-color: rgba(239,68,68,0.55);
     }
     .activation-success-banner {
       display: none;
-      background: linear-gradient(135deg, rgba(34,197,94,0.22), rgba(16,185,129,0.14));
+      background: linear-gradient(135deg, rgba(34,197,94,0.24), rgba(16,185,129,0.14));
       border: 1px solid rgba(34,197,94,0.65);
       color: #dcfce7;
       border-radius: 14px;
       padding: 12px 14px;
-      margin-top: 10px;
+      margin-bottom: 12px;
       font-weight: 800;
       font-size: 14px;
     }
@@ -998,7 +1016,10 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       </div>
     </header>
 
-    <!-- شريط الحالة المفعّلة للعميل بعد التفعيل (بدون إزعاج أو تكرار لتوليد الكود) -->
+    <!-- رسالة التفعيل الفورية الواضحة -->
+    <div id="activation-success-banner" class="activation-success-banner"></div>
+
+    <!-- شريط الحالة المفعّلة بعد التفعيل (بدون إزعاج أو تكرار) -->
     <div id="active-session-bar" class="active-session-bar">
       <div class="between">
         <div class="row">
@@ -1007,54 +1028,79 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
         <div class="row">
           <button id="btn-toggle-card-drawer" class="btn btn-sm btn-sky" type="button" data-action="toggleCardDrawer">عرض / إخفاء البطاقة</button>
-          <button id="btn-open-manage-account" class="btn btn-sm btn-ghost" type="button" data-action="reopenOnboardingDrawer">تغيير الرقم / بطاقة جديدة</button>
+          <button id="btn-open-manage-account" class="btn btn-sm btn-ghost" type="button" data-action="reopenOnboardingDrawer">إدارة البطاقة</button>
         </div>
       </div>
       <div id="active-card-drawer" class="sanad-pass-card" style="display:none;"></div>
     </div>
 
-    <!-- رسالة التفعيل الفورية الواضحة -->
-    <div id="activation-success-banner" class="activation-success-banner"></div>
-
-    <!-- بروتوكول الرقم والكود والمسح والنسخة البريدية (يظهر قبل التفعيل أو عند طلب إدارة الحساب) -->
-    <div id="client-code-protocol-bar" class="code-protocol-banner">
+    <!-- نموذج موحد وواضح لإصدار الكود والبطاقة وإرسال النسخة للإيميل والتفعيل خلال 5 دقائق -->
+    <div id="unified-onboarding-box" class="onboarding-box">
       <div class="between">
         <div>
-          <span id="proto-badge" class="badge" style="background:rgba(34,197,94,0.22);color:#86efac;">بروتوكول الرقم والكود والمسح · 88XXXXXX</span>
-          <div style="font-weight:800;margin-top:6px;font-size:15px;">
-            <span id="proto-status-label">رقمك وكود التفعيل:</span> <span id="protocol-status-pill" class="badge">بانتظار الكود أو الإصدار</span>
-          </div>
+          <span id="onb-badge" class="badge">تفعيل الخدمة والبطاقة · 88XXXXXX</span>
+          <div id="onb-title" style="font-size:16px;font-weight:800;margin-top:6px;">إصدار البطاقة والكود، إرسال نسخة الإيميل، وتفعيل الخدمة</div>
         </div>
         <div class="row">
-          <button id="btn-quick-get-code" class="btn btn-sm" type="button" data-action="quickIssueCodeCard">الحصول على كود وبطاقة</button>
-          <button id="btn-quick-scan-code" class="btn btn-sm btn-sky" type="button" data-action="scanCardOrImage">مسح الكود / صورة</button>
-          <button id="btn-quick-send-email" class="btn btn-sm btn-amber" type="button" data-action="sendCentralCopyToEmail">إرسال نسخة للإيميل</button>
-          <button id="btn-quick-open-comm" class="btn btn-sm btn-ghost" type="button" data-action="jumpToTalk">الدخول للمحادثات</button>
+          <span id="code-countdown-pill" class="countdown-pill">⏳ مهلة الكود: 05:00</span>
+          <button id="btn-scan-code" class="btn btn-sm btn-sky" type="button" data-action="scanCardOrImage">مسح كود / صورة</button>
+          <button id="btn-recover-card" class="btn btn-sm btn-ghost" type="button" data-action="recoverMyCard">استعادة بطاقتي</button>
         </div>
       </div>
       <input id="scan-image-file" type="file" accept="image/*" style="display:none;" />
-      <div class="grid-cards" style="margin-top:10px;">
+
+      <div class="grid-cards" style="margin-top:12px;">
         <div>
-          <input id="quick-number-input" placeholder="الرقم (مثال: 88123456)" dir="ltr" />
-          <div id="err-quick-number" class="field-error-box"></div>
+          <label id="lbl-onb-name">الاسم الكامل</label>
+          <input id="onb-name" placeholder="أدخل اسمك الكامل" />
+          <div id="err-onb-name" class="field-error-box"></div>
         </div>
         <div>
-          <input id="quick-code-input" placeholder="كود التفعيل (8 أرقام)" dir="ltr" />
-          <div id="err-quick-code" class="field-error-box"></div>
+          <label id="lbl-onb-phone">رقم الهاتف أو المعرّف</label>
+          <input id="onb-phone" placeholder="مثال: 770000000" dir="ltr" />
+          <div id="err-onb-phone" class="field-error-box"></div>
         </div>
         <div>
-          <input id="quick-email-input" type="email" placeholder="البريد الإلكتروني لنسخة السنترال" dir="ltr" />
-          <div id="err-quick-email" class="field-error-box"></div>
+          <label id="lbl-onb-email">البريد الإلكتروني (نسخة الكود والبطاقة)</label>
+          <input id="onb-email" type="email" placeholder="name@example.com" dir="ltr" />
+          <div id="err-onb-email" class="field-error-box"></div>
+        </div>
+        <div>
+          <label id="lbl-onb-region">النطاق / السياق</label>
+          <select id="onb-region">
+            <option value="YE">اليمن -- باقة محلية ميسّرة</option>
+            <option value="INTL">خارج اليمن / دولي -- التسعير القياسي</option>
+          </select>
+          <div class="field-error-box"></div>
         </div>
       </div>
+
+      <div class="row" style="margin-top:10px;">
+        <button id="btn-issue-unified" class="btn btn-sky" type="button" data-action="issueUnifiedCard">1. إصدار البطاقة والكود</button>
+        <button id="btn-send-email-unified" class="btn btn-amber" type="button" data-action="sendUnifiedEmailCopy">2. إرسال نسخة إلى الإيميل</button>
+      </div>
+
+      <div class="grid-cards" style="margin-top:12px;max-width:520px;">
+        <div>
+          <label id="lbl-onb-number">رقم الشريحة (88XXXXXX)</label>
+          <input id="onb-number" placeholder="88XXXXXX" dir="ltr" />
+          <div id="err-onb-number" class="field-error-box"></div>
+        </div>
+        <div>
+          <label id="lbl-onb-code">كود التفعيل (8 أرقام · صلاحية 5 دقائق)</label>
+          <input id="onb-code" placeholder="أدخل الكود المكون من 8 أرقام" dir="ltr" />
+          <div id="err-onb-code" class="field-error-box"></div>
+        </div>
+      </div>
+
       <div class="row" style="margin-top:6px;">
-        <button id="btn-quick-activate" class="btn btn-sm btn-gold" type="button" data-action="quickActivateCode">تفعيل الكود الآن</button>
-        <button id="btn-quick-recover" class="btn btn-sm btn-ghost" type="button" data-action="recoverMyCard">استعادة بطاقتي</button>
+        <button id="btn-activate-unified" class="btn" type="button" data-action="activateUnifiedService">3. تفعيل الخدمة والدخول</button>
       </div>
-      <div id="protocol-feedback" class="muted" style="margin-top:8px;color:#bae6fd;">
-        أدخل رقمك وكودك (8 أرقام) للتفعيل الفوري، أو اضغط «الحصول على كود وبطاقة»، أو أدخل بريدك لإرسال نسخة السنترال.
+
+      <div id="onboarding-feedback" class="muted" style="margin-top:10px;color:#bae6fd;">
+        أدخل بياناتك، أصدر الكود وأرسل النسخة إلى بريدك الإلكتروني، ثم فعّل الكود خلال 5 دقائق للدخول مباشرة.
       </div>
-      <div id="protocol-card-display" class="sanad-pass-card" style="display:none;"></div>
+      <div id="onboarding-card-preview" class="sanad-pass-card" style="display:none;"></div>
     </div>
 
     <div class="ivr-card">
@@ -1085,8 +1131,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         <div class="muted" style="margin-top:6px;">نعمل على تطوير الخدمات وستعود للعمل الكامل قريباً.</div>
       </div>
     ` : `
-      <!-- أولوية الكلام والمحادثات والمكالمات -->
-      <div class="nav-grid">
+      <!-- أولوية الكلام والمحادثات والمكالمات (تظهر بعد التفعيل أو في المعاينة) -->
+      <div id="priorities-nav-grid" class="nav-grid" style="display:none;">
         <button id="nav-comm" class="nav-tile priority-tile active" type="button" data-tab="comm">💬 الكلام والمحادثات والرسائل</button>
         <button id="nav-radio" class="nav-tile" type="button" data-tab="radio">🎙️ راديو سند · القناة الأولى</button>
         <button id="nav-ai" class="nav-tile" type="button" data-tab="ai">🤖 مساعد سند الذكي</button>
@@ -1096,278 +1142,227 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         <button id="nav-settings" class="nav-tile" type="button" data-tab="settings">⚙️ المزايا والبطاقات</button>
       </div>
 
-      <!-- 1. أولوية الكلام: المراسلة والمكالمات والمحادثات والبطاقات -->
-      <div id="tab-comm" class="pane active">
-        <div id="code-activation-gate" class="card" style="display:none;">
-          <div class="between">
-            <div>
-              <span id="gate-badge" class="badge">بطاقة شريحة سند · صيغة 88XXXXXX</span>
-              <div id="gate-title" style="font-size:16px;font-weight:800;color:#fcd34d;margin-top:6px;">إصدار وتفعيل بطاقة الشريحة والرقم وكود الدخول</div>
-            </div>
-            <div class="row">
-              <button id="gate-scan-btn" class="btn btn-sm btn-sky" type="button" data-action="scanCardOrImage">مسح الكود / صورة</button>
-              <button id="gate-guide-btn" class="btn btn-sm btn-ghost" type="button" data-action="toggleReadingGuide">قراءة التعليمات</button>
-            </div>
-          </div>
-          <div id="gate-guide-text" class="muted" style="margin-top:6px;line-height:1.65;">
-            ${escapeHtml(model.subscriptionGuideText)}
-          </div>
-          <div class="grid-cards" style="margin-top:12px;">
-            <div>
-              <label id="lbl-reg-name">الاسم الكامل</label>
-              <input id="reg-name" placeholder="أدخل اسمك الكامل" />
-              <div id="err-reg-name" class="field-error-box"></div>
-            </div>
-            <div>
-              <label id="lbl-reg-phone">رقم الهاتف أو المعرّف</label>
-              <input id="reg-phone" placeholder="مثال: 770000000" dir="ltr" />
-              <div id="err-reg-phone" class="field-error-box"></div>
-            </div>
-            <div>
-              <label id="lbl-reg-email">البريد الإلكتروني (نسخة السنترال)</label>
-              <input id="reg-email" type="email" placeholder="name@example.com" dir="ltr" />
-              <div id="err-reg-email" class="field-error-box"></div>
-            </div>
-            <div>
-              <label id="lbl-reg-region">النطاق / السياق</label>
-              <select id="reg-region">
-                <option value="YE">اليمن -- باقة محلية ميسّرة</option>
-                <option value="INTL">خارج اليمن / دولي -- التسعير القياسي</option>
-              </select>
-              <div class="field-error-box"></div>
-            </div>
-          </div>
-          <div class="row" style="margin-top:10px;">
-            <button id="btn-issue-card" class="btn btn-sky" type="button" data-action="issueEssentialCard">إصدار البطاقة والكود</button>
-            <button id="btn-send-copy-gate" class="btn btn-amber" type="button" data-action="sendCentralCopyToEmail">إرسال نسخة للإيميل</button>
-            <button id="btn-recover-gate" class="btn btn-ghost" type="button" data-action="recoverMyCard">استعادة بطاقتي المحفوظة</button>
-          </div>
-          <div style="margin-top:10px;max-width:340px;">
-            <input id="reg-code-input" placeholder="كود التفعيل (8 أرقام)" dir="ltr" />
-            <div id="err-reg-code" class="field-error-box"></div>
-          </div>
-          <button id="btn-verify-gate" class="btn" type="button" data-action="verifyAndActivateCode">تفعيل والدخول</button>
-          <div id="reg-code-feedback" style="margin-top:10px;font-size:13px;color:#86efac;"></div>
-          <div id="issued-card-preview" class="sanad-pass-card" style="display:none;"></div>
-        </div>
-
-        <div id="comm-unlocked-panel" class="card">
-          <div class="between">
-            <div>
-              <strong id="comm-panel-title">💬 مساحة الكلام والمحادثات والرسائل والمكالمات</strong>
-              <span id="active-user-badge" class="badge" style="margin-right:8px;display:none;"></span>
-            </div>
-            <div class="row">
-              <button id="subbtn-messages" class="btn btn-sm btn-sky" type="button" data-subpanel="messages">الرسائل</button>
-              <button id="subbtn-groups" class="btn btn-sm btn-amber" type="button" data-subpanel="groups">المجموعات</button>
-              <button id="subbtn-calls" class="btn btn-sm" type="button" data-subpanel="calls">المكالمات الصوتية</button>
-              <button id="subbtn-tiers" class="btn btn-sm btn-gold" type="button" data-subpanel="tiers">شرائح 88XXXXXX والبطاقات</button>
-            </div>
-          </div>
-
-          <div id="comm-panel-messages" style="margin-top:14px;">
-            <div class="between" style="margin-bottom:8px;">
-              <span id="msg-subtitle" class="muted">الرسائل والمحادثات المباشرة (✓ مرسلة · ✓✓ مستلمة)</span>
+      <div id="priorities-content-wrap" style="display:none;">
+        <!-- 1. أولوية الكلام: المراسلة والمكالمات والمحادثات والبطاقات -->
+        <div id="tab-comm" class="pane active">
+          <div id="comm-unlocked-panel" class="card">
+            <div class="between">
+              <div>
+                <strong id="comm-panel-title">💬 مساحة الكلام والمحادثات والرسائل والمكالمات</strong>
+                <span id="active-user-badge" class="badge" style="margin-right:8px;display:none;"></span>
+              </div>
               <div class="row">
-                <button id="btn-undo-msg" class="btn btn-sm btn-ghost" type="button" data-action="undoMsg">تراجع</button>
-                <button id="btn-clear-msgs" class="btn btn-sm btn-red" type="button" data-action="clearMsgs">حذف جماعي</button>
+                <button id="subbtn-messages" class="btn btn-sm btn-sky" type="button" data-subpanel="messages">الرسائل</button>
+                <button id="subbtn-groups" class="btn btn-sm btn-amber" type="button" data-subpanel="groups">المجموعات</button>
+                <button id="subbtn-calls" class="btn btn-sm" type="button" data-subpanel="calls">المكالمات الصوتية</button>
+                <button id="subbtn-tiers" class="btn btn-sm btn-gold" type="button" data-subpanel="tiers">شرائح 88XXXXXX والبطاقات</button>
               </div>
             </div>
-            <div id="msgs-list" style="max-height:300px;overflow-y:auto;"></div>
-            <div class="row" style="margin-top:10px;">
-              <input id="msg-sender-inp" placeholder="اسم المرسل" style="max-width:260px;" />
-              <button id="btn-admin-badge-toggle" class="btn btn-sm btn-gold" type="button" data-action="toggleAdminMessageBadge">
-                🛡️ علامة الإدارة للعملاء: إيقاف
-              </button>
-            </div>
-            <div class="composer-box">
-              <textarea
-                id="msg-text-inp"
-                class="composer-textarea"
-                placeholder="${model.chatLocked ? 'الرسائل مقفلة حالياً' : 'اكتب كلامك أو رسالتك هنا...'}"
-                ${model.chatLocked ? 'disabled' : ''}
-              ></textarea>
-              <button id="btn-send-msg" class="btn" type="button" style="height:46px;padding:0 18px;" ${model.chatLocked ? 'disabled' : ''} data-action="sendMsg">إرسال</button>
-            </div>
-          </div>
 
-          <div id="comm-panel-groups" style="display:none;margin-top:14px;">
-            <div id="groups-list"></div>
-          </div>
-
-          <div id="comm-panel-calls" style="display:none;margin-top:14px;">
-            <div id="calls-hint" class="muted" style="margin-bottom:8px;">معالجة الصوت في سند ترفع وضوح الخطاب وتقلل التقطيع حتى في الشبكات الضعيفة.</div>
-            <div class="row">
-              <input id="call-target-inp" placeholder="جهة الاتصال أو القناة" ${model.callsLocked ? 'disabled' : ''} style="max-width:240px;" />
-              <select id="call-type-inp" ${model.callsLocked ? 'disabled' : ''} style="max-width:220px;">
-                <option value="مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)">مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)</option>
-                <option value="مكالمة صوتية عالية الوضوح HD">مكالمة صوتية عالية الوضوح HD</option>
-                <option value="مكالمة فيديو ذكية">مكالمة فيديو ذكية</option>
-              </select>
-              <button id="btn-make-call" class="btn" type="button" ${model.callsLocked ? 'disabled' : ''} data-action="makeCall">اتصال</button>
-              <button id="btn-hangup-call" class="btn btn-red" type="button" data-action="hangupCall">إنهاء</button>
-            </div>
-            <div id="call-status-box" class="box" style="margin-top:10px;color:#86efac;">
-              ${model.callsLocked ? 'المكالمات مقفلة حالياً.' : 'جاهز للاتصال الصوتي والمرئي مع معالجة ذكية للصوت.'}
-            </div>
-            <div id="calls-list" style="margin-top:10px;"></div>
-          </div>
-
-          <div id="comm-panel-tiers" style="display:none;margin-top:14px;">
-            <div id="tiers-intro" class="muted">
-              تأتي شرائح سند بصيغة <strong>88XXXXXX</strong> مع رمز شريحة واضح لكل فئة (حتى ${maxNumbersPerUser} أرقام لكل حساب، والحد الأدنى للبطاقة الأساسية <strong>$${basePriceUsd}</strong>).
-            </div>
-            <div class="tier-grid">
-              <div class="tier-box">
-                <span class="badge">SIM-ESS · 1x</span>
-                <div style="font-weight:800;margin-top:6px;">الشريحة الأساسية (88XXXXXX)</div>
-                <div class="muted" style="margin:6px 0;">السعر الأساسي: $${basePriceUsd} (باقة محلية ميسّرة)</div>
-                <button class="btn btn-sm" type="button" data-tier="essential">إصدار بطاقة أساسية</button>
+            <div id="comm-panel-messages" style="margin-top:14px;">
+              <div class="between" style="margin-bottom:8px;">
+                <span id="msg-subtitle" class="muted">الرسائل والمحادثات المباشرة (✓ مرسلة · ✓✓ مستلمة)</span>
+                <div class="row">
+                  <button id="btn-undo-msg" class="btn btn-sm btn-ghost" type="button" data-action="undoMsg">تراجع</button>
+                  <button id="btn-clear-msgs" class="btn btn-sm btn-red" type="button" data-action="clearMsgs">حذف جماعي</button>
+                </div>
               </div>
-              <div class="tier-box tier-silver">
-                <span class="badge">SIM-SLV · 2.5x</span>
-                <div style="font-weight:800;margin-top:6px;">الشريحة الفضية (88XXXXXX)</div>
-                <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 2.5).toFixed(2)}</div>
-                <button class="btn btn-sm btn-sky" type="button" data-tier="silver">إصدار بطاقة فضية</button>
+              <div id="msgs-list" style="max-height:300px;overflow-y:auto;"></div>
+              <div class="row" style="margin-top:10px;">
+                <input id="msg-sender-inp" placeholder="اسم المرسل" style="max-width:260px;" />
+                <button id="btn-admin-badge-toggle" class="btn btn-sm btn-gold" type="button" data-action="toggleAdminMessageBadge">
+                  🛡️ علامة الإدارة للعملاء: إيقاف
+                </button>
               </div>
-              <div class="tier-box tier-gold">
-                <span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">SIM-GLD · 5x</span>
-                <div style="font-weight:800;margin-top:6px;">الشريحة الذهبية (888XXXXX)</div>
-                <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 5).toFixed(2)}</div>
-                <button class="btn btn-sm btn-gold" type="button" data-tier="gold">إصدار بطاقة ذهبية</button>
-              </div>
-              <div class="tier-box tier-diamond">
-                <span class="badge" style="background:rgba(168,85,247,0.25);color:#e9d5ff;">SIM-DMD · 10x</span>
-                <div style="font-weight:800;margin-top:6px;">الشريحة الماسية (8888XXXX)</div>
-                <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 10).toFixed(2)}</div>
-                <button class="btn btn-sm btn-diamond" type="button" data-tier="diamond">إصدار بطاقة ماسية</button>
+              <div class="composer-box">
+                <textarea
+                  id="msg-text-inp"
+                  class="composer-textarea"
+                  placeholder="${model.chatLocked ? 'الرسائل مقفلة حالياً' : 'اكتب كلامك أو رسالتك هنا...'}"
+                  ${model.chatLocked ? 'disabled' : ''}
+                ></textarea>
+                <button id="btn-send-msg" class="btn" type="button" style="height:46px;padding:0 18px;" ${model.chatLocked ? 'disabled' : ''} data-action="sendMsg">إرسال</button>
               </div>
             </div>
-            <div id="unlocked-card-box" class="sanad-pass-card" style="display:none;"></div>
+
+            <div id="comm-panel-groups" style="display:none;margin-top:14px;">
+              <div id="groups-list"></div>
+            </div>
+
+            <div id="comm-panel-calls" style="display:none;margin-top:14px;">
+              <div id="calls-hint" class="muted" style="margin-bottom:8px;">معالجة الصوت في سند ترفع وضوح الخطاب وتقلل التقطيع حتى في الشبكات الضعيفة.</div>
+              <div class="row">
+                <input id="call-target-inp" placeholder="جهة الاتصال أو القناة" ${model.callsLocked ? 'disabled' : ''} style="max-width:240px;" />
+                <select id="call-type-inp" ${model.callsLocked ? 'disabled' : ''} style="max-width:220px;">
+                  <option value="مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)">مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)</option>
+                  <option value="مكالمة صوتية عالية الوضوح HD">مكالمة صوتية عالية الوضوح HD</option>
+                  <option value="مكالمة فيديو ذكية">مكالمة فيديو ذكية</option>
+                </select>
+                <button id="btn-make-call" class="btn" type="button" ${model.callsLocked ? 'disabled' : ''} data-action="makeCall">اتصال</button>
+                <button id="btn-hangup-call" class="btn btn-red" type="button" data-action="hangupCall">إنهاء</button>
+              </div>
+              <div id="call-status-box" class="box" style="margin-top:10px;color:#86efac;">
+                ${model.callsLocked ? 'المكالمات مقفلة حالياً.' : 'جاهز للاتصال الصوتي والمرئي مع معالجة ذكية للصوت.'}
+              </div>
+              <div id="calls-list" style="margin-top:10px;"></div>
+            </div>
+
+            <div id="comm-panel-tiers" style="display:none;margin-top:14px;">
+              <div id="tiers-intro" class="muted">
+                تأتي شرائح سند بصيغة <strong>88XXXXXX</strong> مع رمز شريحة واضح لكل فئة (حتى ${maxNumbersPerUser} أرقام لكل حساب، والحد الأدنى للبطاقة الأساسية <strong>$${basePriceUsd}</strong>).
+              </div>
+              <div class="tier-grid">
+                <div class="tier-box">
+                  <span class="badge">SIM-ESS · 1x</span>
+                  <div style="font-weight:800;margin-top:6px;">الشريحة الأساسية (88XXXXXX)</div>
+                  <div class="muted" style="margin:6px 0;">السعر الأساسي: $${basePriceUsd} (باقة محلية ميسّرة)</div>
+                  <button class="btn btn-sm" type="button" data-tier="essential">إصدار بطاقة أساسية</button>
+                </div>
+                <div class="tier-box tier-silver">
+                  <span class="badge">SIM-SLV · 2.5x</span>
+                  <div style="font-weight:800;margin-top:6px;">الشريحة الفضية (88XXXXXX)</div>
+                  <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 2.5).toFixed(2)}</div>
+                  <button class="btn btn-sm btn-sky" type="button" data-tier="silver">إصدار بطاقة فضية</button>
+                </div>
+                <div class="tier-box tier-gold">
+                  <span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">SIM-GLD · 5x</span>
+                  <div style="font-weight:800;margin-top:6px;">الشريحة الذهبية (888XXXXX)</div>
+                  <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 5).toFixed(2)}</div>
+                  <button class="btn btn-sm btn-gold" type="button" data-tier="gold">إصدار بطاقة ذهبية</button>
+                </div>
+                <div class="tier-box tier-diamond">
+                  <span class="badge" style="background:rgba(168,85,247,0.25);color:#e9d5ff;">SIM-DMD · 10x</span>
+                  <div style="font-weight:800;margin-top:6px;">الشريحة الماسية (8888XXXX)</div>
+                  <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 10).toFixed(2)}</div>
+                  <button class="btn btn-sm btn-diamond" type="button" data-tier="diamond">إصدار بطاقة ماسية</button>
+                </div>
+              </div>
+              <div id="unlocked-card-box" class="sanad-pass-card" style="display:none;"></div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 2. راديو سند -->
-      <div id="tab-radio" class="pane">
-        <div class="card">
-          <div class="between">
-            <div>
-              <strong style="font-size:16px;">${escapeHtml(model.radioTitle)}</strong>
-              <div class="muted">القناة الأولى هي الرئيسية للبث المباشر، ويمكنك الانتقال للقناة التالية أو إيقاف البث</div>
+        <!-- 2. راديو سند -->
+        <div id="tab-radio" class="pane">
+          <div class="card">
+            <div class="between">
+              <div>
+                <strong style="font-size:16px;">${escapeHtml(model.radioTitle)}</strong>
+                <div class="muted">القناة الأولى هي الرئيسية للبث المباشر، ويمكنك الانتقال للقناة التالية أو إيقاف البث</div>
+              </div>
+              <div class="row">
+                <button class="btn" type="button" data-action="playCh0">تشغيل القناة الأولى</button>
+                <button class="btn btn-amber" type="button" data-action="nextRadioChannel">القناة التالية</button>
+                <button class="btn btn-ghost" type="button" data-action="stopRadioChannel">إيقاف</button>
+              </div>
             </div>
-            <div class="row">
-              <button class="btn" type="button" data-action="playCh0">تشغيل القناة الأولى</button>
-              <button class="btn btn-amber" type="button" data-action="nextRadioChannel">القناة التالية</button>
-              <button class="btn btn-ghost" type="button" data-action="stopRadioChannel">إيقاف</button>
+            <div id="radio-status" class="box" style="margin-top:12px;color:#86efac;">
+              القناة الأولى جاهزة للتشغيل الفوري، أو اختر قناة من القائمة أدناه.
             </div>
-          </div>
-          <div id="radio-status" class="box" style="margin-top:12px;color:#86efac;">
-            القناة الأولى جاهزة للتشغيل الفوري، أو اختر قناة من القائمة أدناه.
-          </div>
-          <div id="radio-list" style="margin-top:12px;"></div>
-        </div>
-      </div>
-
-      <!-- 3. مساعد سند الذكي -->
-      <div id="tab-ai" class="pane">
-        <div class="card">
-          <strong style="font-size:16px;">مساعد سند الذكي</strong>
-          <div class="muted" style="margin-top:4px;">مساعد للخدمات، شرائح (88XXXXXX)، معالجة الصوت، والربط الفضائي والاتصال العابر للحدود</div>
-          <div class="row" style="margin-top:12px;">
-            <input id="ai-input" placeholder="اسأل مساعد سند الذكي عن الشرائح أو الصوت أو الربط الشبكي..." style="flex:1;min-width:200px;" />
-            <button class="btn btn-sky" type="button" data-action="askAi">إرسال</button>
-          </div>
-          <div id="ai-box" class="box" style="margin-top:12px;color:#bae6fd;">
-            جاهز للإجابة على استفساراتك فوراً.
+            <div id="radio-list" style="margin-top:12px;"></div>
           </div>
         </div>
-      </div>
 
-      <!-- 4. البورصة العالمية -->
-      <div id="tab-market" class="pane">
-        <div class="card">
-          <div class="between">
-            <div>
-              <strong style="font-size:16px;">البورصة العالمية</strong>
-              <div class="muted">النفط، الذهب، الفضة، الدقيق، السكر، الأسمدة (اليوريا)، والعملات</div>
+        <!-- 3. مساعد سند الذكي -->
+        <div id="tab-ai" class="pane">
+          <div class="card">
+            <strong style="font-size:16px;">مساعد سند الذكي</strong>
+            <div class="muted" style="margin-top:4px;">مساعد للخدمات، شرائح (88XXXXXX)، معالجة الصوت، والربط الفضائي والاتصال العابر للحدود</div>
+            <div class="row" style="margin-top:12px;">
+              <input id="ai-input" placeholder="اسأل مساعد سند الذكي عن الشرائح أو الصوت أو الربط الشبكي..." style="flex:1;min-width:200px;" />
+              <button class="btn btn-sky" type="button" data-action="askAi">إرسال</button>
             </div>
-            <button class="btn" type="button" data-action="loadMarketData">تحديث البورصة</button>
+            <div id="ai-box" class="box" style="margin-top:12px;color:#bae6fd;">
+              جاهز للإجابة على استفساراتك فوراً.
+            </div>
           </div>
-          <div id="market-status" class="muted" style="margin-top:8px;">اضغط «تحديث البورصة» أو افتح التبويب لجلب أحدث الأسعار.</div>
-          <div id="market-grid" class="grid-cards"></div>
-          <div id="market-detail" class="box" style="margin-top:12px;display:none;"></div>
         </div>
-      </div>
 
-      <!-- 5. الطقس -->
-      <div id="tab-weather" class="pane">
-        <div class="card">
-          <div class="between">
-            <div>
-              <strong style="font-size:16px;">الطقس</strong>
-              <div class="muted">درجة الحرارة، الرياح، والحالة البحرية</div>
+        <!-- 4. البورصة العالمية -->
+        <div id="tab-market" class="pane">
+          <div class="card">
+            <div class="between">
+              <div>
+                <strong style="font-size:16px;">البورصة العالمية</strong>
+                <div class="muted">النفط، الذهب، الفضة، الدقيق، السكر، الأسمدة (اليوريا)، والعملات</div>
+              </div>
+              <button class="btn" type="button" data-action="loadMarketData">تحديث البورصة</button>
             </div>
-            <button class="btn btn-sky" type="button" data-action="loadWeatherData">تحديث الطقس</button>
+            <div id="market-status" class="muted" style="margin-top:8px;">اضغط «تحديث البورصة» أو افتح التبويب لجلب أحدث الأسعار.</div>
+            <div id="market-grid" class="grid-cards"></div>
+            <div id="market-detail" class="box" style="margin-top:12px;display:none;"></div>
           </div>
-          <div id="weather-status" class="muted" style="margin-top:8px;">اضغط «تحديث الطقس» لعرض الحالة الحالية.</div>
-          <div id="weather-grid" class="grid-cards"></div>
         </div>
-      </div>
 
-      <!-- 6. مواقيت الصلاة -->
-      <div id="tab-prayers" class="pane">
-        <div class="card">
-          <div class="between">
-            <div>
-              <strong style="font-size:16px;">مواقيت الصلاة</strong>
-              <div class="muted">مواقيت الصلوات اليومية</div>
+        <!-- 5. الطقس -->
+        <div id="tab-weather" class="pane">
+          <div class="card">
+            <div class="between">
+              <div>
+                <strong style="font-size:16px;">الطقس</strong>
+                <div class="muted">درجة الحرارة، الرياح، والحالة البحرية</div>
+              </div>
+              <button class="btn btn-sky" type="button" data-action="loadWeatherData">تحديث الطقس</button>
             </div>
-            <button class="btn btn-amber" type="button" data-action="loadPrayersData">تحديث المواقيت</button>
+            <div id="weather-status" class="muted" style="margin-top:8px;">اضغط «تحديث الطقس» لعرض الحالة الحالية.</div>
+            <div id="weather-grid" class="grid-cards"></div>
           </div>
-          <div id="prayers-status" class="muted" style="margin-top:8px;">اضغط «تحديث المواقيت» لعرض الأوقات اليومية.</div>
-          <div id="prayers-grid" class="grid-cards"></div>
         </div>
-      </div>
 
-      <!-- 7. المزايا والإعدادات -->
-      <div id="tab-settings" class="pane">
-        <div class="card">
-          <strong style="font-size:16px;">بنية سند للتقنية والاتصالات والأنظمة الذكية</strong>
-          <div class="grid-cards" style="margin-top:12px;">
-            <div class="box">
-              <strong style="color:#86efac;">الخطاب والمحادثات الفورية</strong>
-              <div class="muted" style="margin-top:6px;">منظومة محادثات ورسائل ومكالمات تضع التواصل المباشر في صدارة التجربة.</div>
+        <!-- 6. مواقيت الصلاة -->
+        <div id="tab-prayers" class="pane">
+          <div class="card">
+            <div class="between">
+              <div>
+                <strong style="font-size:16px;">مواقيت الصلاة</strong>
+                <div class="muted">مواقيت الصلوات اليومية</div>
+              </div>
+              <button class="btn btn-amber" type="button" data-action="loadPrayersData">تحديث المواقيت</button>
             </div>
-            <div class="box">
-              <strong style="color:#38bdf8;">الأنظمة والتوجيه الذكي</strong>
-              <div class="muted" style="margin-top:6px;">مساعد ذكي للخدمات، إدارة الأكواد، وتنسيق الطلبات بكفاءة عالية.</div>
-            </div>
-            <div class="box">
-              <strong style="color:#fde047;">معالجة الصوت والربط الشبكي</strong>
-              <div class="muted" style="margin-top:6px;">وضوح صوتي للشبكات الضعيفة وأطر عمل للربط الفضائي والاتصال العابر للحدود.</div>
-            </div>
-            <div class="box">
-              <strong style="color:#e9d5ff;">شرائح 88XXXXXX ونسخ الإيميل</strong>
-              <div class="muted" style="margin-top:6px;">بطاقة شريحة رقمية بكود QR ونسخة من السنترال ترسل إلى البريد الإلكتروني المسجّل.</div>
-            </div>
+            <div id="prayers-status" class="muted" style="margin-top:8px;">اضغط «تحديث المواقيت» لعرض الأوقات اليومية.</div>
+            <div id="prayers-grid" class="grid-cards"></div>
           </div>
+        </div>
 
-          <div class="box" style="margin-top:12px;">
-            <strong style="color:#fde047;">دليل القراءة وبداية الاشتراك</strong>
-            <div class="muted" style="margin-top:6px;line-height:1.75;">
-              ${escapeHtml(model.subscriptionGuideText)}
+        <!-- 7. المزايا والإعدادات -->
+        <div id="tab-settings" class="pane">
+          <div class="card">
+            <strong style="font-size:16px;">بنية سند للتقنية والاتصالات والأنظمة الذكية</strong>
+            <div class="grid-cards" style="margin-top:12px;">
+              <div class="box">
+                <strong style="color:#86efac;">الخطاب والمحادثات الفورية</strong>
+                <div class="muted" style="margin-top:6px;">منظومة محادثات ورسائل ومكالمات تضع التواصل المباشر في صدارة التجربة.</div>
+              </div>
+              <div class="box">
+                <strong style="color:#38bdf8;">الأنظمة والتوجيه الذكي</strong>
+                <div class="muted" style="margin-top:6px;">مساعد ذكي للخدمات، إدارة الأكواد، وتنسيق الطلبات بكفاءة عالية.</div>
+              </div>
+              <div class="box">
+                <strong style="color:#fde047;">معالجة الصوت والربط الشبكي</strong>
+                <div class="muted" style="margin-top:6px;">وضوح صوتي للشبكات الضعيفة وأطر عمل للربط الفضائي والاتصال العابر للحدود.</div>
+              </div>
+              <div class="box">
+                <strong style="color:#e9d5ff;">شرائح 88XXXXXX ونسخ الإيميل</strong>
+                <div class="muted" style="margin-top:6px;">بطاقة شريحة رقمية بكود QR ونسخة من السنترال ترسل إلى البريد الإلكتروني المسجّل.</div>
+              </div>
             </div>
-          </div>
 
-          <div class="box" style="margin-top:12px;">
-            <strong style="color:#86efac;">مشاركة المنصة</strong>
-            <div class="muted" style="margin-top:6px;">شارك رابط سند مع أصدقائك وعملائك:</div>
-            <div class="row" style="margin-top:10px;">
-              <input id="share-url-field" readonly value="" style="flex:1;min-width:200px;" dir="ltr" />
-              <button class="btn btn-sky" type="button" data-action="shareLink">مشاركة المنصة</button>
+            <div class="box" style="margin-top:12px;">
+              <strong style="color:#fde047;">دليل القراءة وبداية الاشتراك</strong>
+              <div class="muted" style="margin-top:6px;line-height:1.75;">
+                ${escapeHtml(model.subscriptionGuideText)}
+              </div>
             </div>
-            <div id="share-result-msg" style="margin-top:8px;font-size:13px;color:#86efac;"></div>
+
+            <div class="box" style="margin-top:12px;">
+              <strong style="color:#86efac;">مشاركة المنصة</strong>
+              <div class="muted" style="margin-top:6px;">شارك رابط سند مع أصدقائك وعملائك:</div>
+              <div class="row" style="margin-top:10px;">
+                <input id="share-url-field" readonly value="" style="flex:1;min-width:200px;" dir="ltr" />
+                <button class="btn btn-sky" type="button" data-action="shareLink">مشاركة المنصة</button>
+              </div>
+              <div id="share-result-msg" style="margin-top:8px;font-size:13px;color:#86efac;"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1496,6 +1491,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     const BASE_PRICE_USD = ${basePriceUsd};
     const MAX_NUMBERS_PER_USER = ${maxNumbersPerUser};
     const IVR_AUDIO_URL = ${ivrUrlJson};
+    const CODE_TTL_SECONDS = 300; // 5 دقائق
 
     const SECTION_LABELS = {
       identity: 'فقرة 1: الهوية التقنية وتعليمات القراءة',
@@ -1508,24 +1504,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         lang: 'ar',
         dir: 'rtl',
         toggleBtn: 'English / عربي',
-        protoBadge: 'بروتوكول الرقم والكود والمسح · 88XXXXXX',
-        protoStatusLabel: 'رقمك وكود التفعيل:',
-        btnGetCode: 'الحصول على كود وبطاقة',
-        btnScan: 'مسح الكود / صورة',
-        btnSendEmail: 'إرسال نسخة للإيميل',
-        btnOpenComm: 'الدخول للمحادثات',
-        phNum: 'الرقم (مثال: 88123456)',
-        phCode: 'كود التفعيل (8 أرقام)',
-        phEmail: 'البريد الإلكتروني لنسخة السنترال',
-        btnActivate: 'تفعيل الكود الآن',
-        btnRecover: 'استعادة بطاقتي',
-        protoHint: 'أدخل رقمك وكودك (8 أرقام) للتفعيل الفوري، أو اضغط «الحصول على كود وبطاقة»، أو أدخل بريدك لإرسال نسخة السنترال.',
-        ivrBadge: 'السنترال الصوتي والقراءة · دليل الترحيب والاشتراك',
-        ivrTitle: 'استمع لصوت السنترال أو اقرأ تعليمات الاشتراك وإصدار البطاقة (88XXXXXX)',
-        ivrPlay: 'تشغيل صوت السنترال',
-        ivrStop: 'إيقاف الصوت',
-        guideBtn: 'قراءة التعليمات',
-        ivrHint: 'جاهز: اضغط «تشغيل صوت السنترال» للاستماع أو «قراءة التعليمات» لقراءة بداية الاشتراك.',
         tabs: {
           comm: '💬 الكلام والمحادثات والرسائل',
           radio: '🎙️ راديو سند · القناة الأولى',
@@ -1540,24 +1518,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         lang: 'en',
         dir: 'ltr',
         toggleBtn: 'عربي / English',
-        protoBadge: 'NUMBER, ACTIVATION CODE & SCAN PROTOCOL · 88XXXXXX',
-        protoStatusLabel: 'Number & Activation Code:',
-        btnGetCode: 'Get Code & SIM Card',
-        btnScan: 'Scan Code / Image',
-        btnSendEmail: 'Send Copy to Email',
-        btnOpenComm: 'Open Chats',
-        phNum: 'Number (e.g. 88123456)',
-        phCode: 'Activation Code (8 digits)',
-        phEmail: 'Email for Exchange Copy',
-        btnActivate: 'Activate Code',
-        btnRecover: 'Recover Card',
-        protoHint: 'Enter your 8-digit activation code to unlock, or tap "Get Code & SIM Card", or enter your email for an exchange copy.',
-        ivrBadge: 'Voice Exchange & Reading Guide',
-        ivrTitle: 'Listen to the exchange greeting or read subscription instructions (88XXXXXX)',
-        ivrPlay: 'Play Exchange Audio',
-        ivrStop: 'Stop Audio',
-        guideBtn: 'Read Instructions',
-        ivrHint: 'Ready: Tap "Play Exchange Audio" to listen or "Read Instructions" to read subscription steps.',
         tabs: {
           comm: '💬 Voice, Chats & Messages',
           radio: '🎙️ Sanad Radio · Ch. 1',
@@ -1577,9 +1537,18 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     let curIdx = 0;
     let isPlaying = false;
     let forceShowOnboarding = false;
+    let countdownInterval = null;
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function normalizeDigits(raw) {
+      return String(raw || '')
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+        .replace(/\s+/g, '')
+        .trim();
     }
 
     function setFieldError(inputId, errId, msg) {
@@ -1596,18 +1565,47 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     function clearAllFieldErrors() {
       [
-        ['quick-number-input', 'err-quick-number'],
-        ['quick-code-input', 'err-quick-code'],
-        ['quick-email-input', 'err-quick-email'],
-        ['reg-name', 'err-reg-name'],
-        ['reg-phone', 'err-reg-phone'],
-        ['reg-email', 'err-reg-email'],
-        ['reg-code-input', 'err-reg-code']
+        ['onb-name', 'err-onb-name'],
+        ['onb-phone', 'err-onb-phone'],
+        ['onb-email', 'err-onb-email'],
+        ['onb-number', 'err-onb-number'],
+        ['onb-code', 'err-onb-code']
       ].forEach(([i, e]) => setFieldError(i, e, ''));
     }
 
     function isValidEmail(val) {
       return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(val || '').trim());
+    }
+
+    function startCodeCountdown(expiresAtMs) {
+      const targetMs = Number(expiresAtMs) || (Date.now() + CODE_TTL_SECONDS * 1000);
+      localStorage.setItem('sanad_code_expires_at', String(targetMs));
+      if (countdownInterval) clearInterval(countdownInterval);
+
+      const tick = () => {
+        const pill = document.getElementById('code-countdown-pill');
+        if (!pill) return;
+        const remSec = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const ss = String(remSec % 60).padStart(2, '0');
+        if (remSec > 0) {
+          pill.classList.remove('expired');
+          pill.textContent = (currentLang === 'en' ? '⏳ Code TTL: ' : '⏳ مهلة الكود: ') + mm + ':' + ss;
+        } else {
+          pill.classList.add('expired');
+          pill.textContent = currentLang === 'en' ? '⌛ Expired -- Request again' : '⌛ انتهت المهلة -- أعد الإرسال';
+          clearInterval(countdownInterval);
+        }
+      };
+
+      tick();
+      countdownInterval = setInterval(tick, 1000);
+    }
+
+    function isCodeExpired() {
+      const exp = Number(localStorage.getItem('sanad_code_expires_at') || 0);
+      if (!exp) return false;
+      return Date.now() > exp;
     }
 
     function showActivationSuccessBanner(num, code) {
@@ -1723,32 +1721,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         const el = document.getElementById(id);
         if (el) el.textContent = txt;
       };
-      const setPh = (id, ph) => {
-        const el = document.getElementById(id);
-        if (el) el.placeholder = ph;
-      };
-
       setTxt('lang-toggle-btn', pack.toggleBtn);
-      setTxt('proto-badge', pack.protoBadge);
-      setTxt('proto-status-label', pack.protoStatusLabel);
-      setTxt('btn-quick-get-code', pack.btnGetCode);
-      setTxt('btn-quick-scan-code', pack.btnScan);
-      setTxt('btn-quick-send-email', pack.btnSendEmail);
-      setTxt('btn-quick-open-comm', pack.btnOpenComm);
-      setPh('quick-number-input', pack.phNum);
-      setPh('quick-code-input', pack.phCode);
-      setPh('quick-email-input', pack.phEmail);
-      setTxt('btn-quick-activate', pack.btnActivate);
-      setTxt('btn-quick-recover', pack.btnRecover);
-      setTxt('protocol-feedback', pack.protoHint);
-
-      setTxt('ivr-badge', pack.ivrBadge);
-      setTxt('ivr-title', pack.ivrTitle);
-      setTxt('ivr-play-btn', pack.ivrPlay);
-      setTxt('ivr-stop-btn', pack.ivrStop);
-      setTxt('guide-toggle-btn', pack.guideBtn);
-      setTxt('ivr-status', pack.ivrHint);
-
       setTxt('nav-comm', pack.tabs.comm);
       setTxt('nav-radio', pack.tabs.radio);
       setTxt('nav-ai', pack.tabs.ai);
@@ -1756,37 +1729,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       setTxt('nav-weather', pack.tabs.weather);
       setTxt('nav-prayers', pack.tabs.prayers);
       setTxt('nav-settings', pack.tabs.settings);
-
-      if (currentLang === 'en') {
-        setTxt('hdr-app-name', 'SANAD Technologies, Communications & Intelligent Systems');
-        setTxt('hdr-notice', '88XXXXXX Digital SIM Cards · Voice Clarity · Satellite & Cross-Border Connectivity · Email Exchange Copy.');
-        setTxt('gate-badge', 'SANAD DIGITAL SIM CARD · 88XXXXXX');
-        setTxt('gate-title', 'Issue & Activate Your SIM Number and 8-Digit Access Code');
-        setTxt('gate-scan-btn', 'Scan Code / Image');
-        setTxt('gate-guide-btn', 'Read Guide');
-        setTxt('lbl-reg-name', 'Full Name');
-        setTxt('lbl-reg-phone', 'Phone or Identifier');
-        setTxt('lbl-reg-email', 'Email (Exchange Copy)');
-        setTxt('lbl-reg-region', 'Region / Context');
-        setTxt('btn-issue-card', 'Issue SIM Card & Code');
-        setTxt('btn-send-copy-gate', 'Send Copy to Email');
-        setTxt('btn-recover-gate', 'Recover Saved Card');
-        setTxt('btn-verify-gate', 'Activate & Enter');
-        setTxt('comm-panel-title', 'Voice, Chats, Messages & Calls');
-        setTxt('subbtn-messages', 'Messages');
-        setTxt('subbtn-groups', 'Groups');
-        setTxt('subbtn-calls', 'Voice Calls');
-        setTxt('subbtn-tiers', '88XXXXXX SIM Tiers');
-        setTxt('msg-subtitle', 'Direct Messages & Chats (✓ Sent · ✓✓ Delivered)');
-        setTxt('btn-undo-msg', 'Undo');
-        setTxt('btn-clear-msgs', 'Clear All');
-        setTxt('btn-send-msg', 'Send');
-        setTxt('btn-make-call', 'Call');
-        setTxt('btn-hangup-call', 'End');
-        setPh('msg-text-inp', 'Type your message here...');
-        setPh('msg-sender-inp', 'Sender Name');
-        setPh('ai-input', 'Ask Sanad AI about SIM tiers, voice processing, or connectivity...');
-      }
     }
 
     function toggleLanguage() {
@@ -1794,7 +1736,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       let parsedCard = null;
       try { parsedCard = JSON.parse(localStorage.getItem('sanad_last_card') || 'null'); } catch (_) {}
       if (parsedCard && parsedCard.number) {
-        const pDisp = document.getElementById('protocol-card-display');
+        const pDisp = document.getElementById('onboarding-card-preview');
         const uBox = document.getElementById('unlocked-card-box');
         const aDrawer = document.getElementById('active-card-drawer');
         if (pDisp && pDisp.style.display !== 'none') pDisp.innerHTML = renderPassCardHtml(parsedCard);
@@ -1840,7 +1782,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         }
       } catch (_) {}
       const st = document.getElementById('ivr-status');
-      if (st) st.textContent = currentLang === 'en' ? 'Exchange audio stopped.' : 'تم إيقاف صوت السنترال.';
+      if (st) st.textContent = 'تم إيقاف صوت السنترال.';
     }
 
     async function playRealIvrGreeting() {
@@ -1848,9 +1790,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const targetUrl = (IVR_AUDIO_URL || '').trim();
       playGentleExchangeTone();
       if (!targetUrl) {
-        if (st) {
-          st.textContent = currentLang === 'en' ? 'Sanad exchange tone played.' : 'تم تشغيل صوت السنترال بنجاح.';
-        }
+        if (st) st.textContent = 'تم تشغيل صوت السنترال بنجاح.';
         return;
       }
       try {
@@ -1860,13 +1800,9 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         }
         ivrPlayer.src = targetUrl;
         await ivrPlayer.play();
-        if (st) {
-          st.textContent = currentLang === 'en' ? 'Playing recorded exchange greeting...' : 'جاري تشغيل التسجيل الصوتي للسنترال...';
-        }
+        if (st) st.textContent = 'جاري تشغيل التسجيل الصوتي للسنترال...';
       } catch (_) {
-        if (st) {
-          st.textContent = currentLang === 'en' ? 'Sanad exchange tone played.' : 'تم تشغيل صوت السنترال.';
-        }
+        if (st) st.textContent = 'تم تشغيل صوت السنترال.';
       }
     }
 
@@ -1877,9 +1813,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         ? ('Reference Value: $' + Number(card.priceUsd || 1).toFixed(2))
         : (card.pricingNoteAr || ('السعر المرجعي: $' + Number(card.priceUsd || 1).toFixed(2)));
       const qrPayload = 'SANAD|NUM:' + (card.number || '') + '|CODE:' + card.activationCode + '|SIM:' + simCode + '|REF:' + (card.refId || '');
-      const emailLine = card.email
-        ? (currentLang === 'en' ? ('Email: ' + card.email) : ('البريد الإلكتروني: ' + card.email))
-        : '';
+      const emailLine = card.email ? ('البريد الإلكتروني: ' + card.email) : '';
 
       return (
         '<div class="between">' +
@@ -1889,14 +1823,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         '<div class="between" style="margin-top:10px;align-items:flex-start;">' +
           '<div style="flex:1;min-width:220px;">' +
             '<div style="font-size:15px;font-weight:800;">' +
-              (currentLang === 'en' ? 'SIM Number: ' : 'رقم الشريحة: ') +
-              '<span dir="ltr" style="color:#38bdf8;">' + esc(card.number) + '</span> · ' +
-              (currentLang === 'en' ? 'Code: ' : 'كود التفعيل: ') +
-              '<span dir="ltr" style="color:#86efac;">' + esc(card.activationCode) + '</span>' +
+              'رقم الشريحة: <span dir="ltr" style="color:#38bdf8;">' + esc(card.number) + '</span> · ' +
+              'كود التفعيل: <span dir="ltr" style="color:#86efac;">' + esc(card.activationCode) + '</span>' +
             '</div>' +
             '<div class="muted" style="margin-top:6px;">' +
-              (currentLang === 'en' ? 'Holder: ' : 'المشترك: ') + esc(card.holderName) +
-              ' · <span dir="ltr">' + esc(card.phone) + '</span>' +
+              'المشترك: ' + esc(card.holderName) + ' · <span dir="ltr">' + esc(card.phone) + '</span>' +
             '</div>' +
             (emailLine ? '<div class="muted" style="margin-top:4px;color:#93c5fd;" dir="ltr">' + esc(emailLine) + '</div>' : '') +
             '<div class="muted" style="margin-top:4px;">' + esc(tierLabel) + ' · ' + esc(priceLabel) + '</div>' +
@@ -1908,9 +1839,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           '</div>' +
         '</div>' +
         '<div class="row" style="margin-top:10px;">' +
-          '<button class="btn btn-sm btn-sky" type="button" data-action="copyStoredCard">' + (currentLang === 'en' ? 'Copy Card' : 'نسخ بيانات البطاقة') + '</button>' +
-          '<button class="btn btn-sm btn-amber" type="button" data-action="sendCentralCopyToEmail">' + (currentLang === 'en' ? 'Send to Email' : 'إرسال نسخة للإيميل') + '</button>' +
-          '<button class="btn btn-sm btn-ghost" type="button" data-action="printPage">' + (currentLang === 'en' ? 'Print / Save' : 'طباعة / حفظ') + '</button>' +
+          '<button class="btn btn-sm btn-sky" type="button" data-action="copyStoredCard">نسخ بيانات البطاقة</button>' +
+          '<button class="btn btn-sm btn-ghost" type="button" data-action="printPage">طباعة / حفظ</button>' +
         '</div>'
       );
     }
@@ -1923,41 +1853,33 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).catch(() => {});
         }
-        const pfb = document.getElementById('protocol-feedback');
-        if (pfb) {
-          pfb.textContent = currentLang === 'en'
-            ? 'SIM card and QR payload copied to clipboard.'
-            : 'تم نسخ بيانات الشريحة وكود QR إلى الحافظة.';
-        }
+        const fb = document.getElementById('onboarding-feedback');
+        if (fb) fb.textContent = 'تم نسخ بيانات الشريحة وكود QR إلى الحافظة.';
       } catch (_) {}
     }
 
-    async function sendCentralCopyToEmail() {
+    async function sendUnifiedEmailCopy() {
       clearAllFieldErrors();
-      const qEmail = document.getElementById('quick-email-input');
-      const rEmail = document.getElementById('reg-email');
-      const pfb = document.getElementById('protocol-feedback') || document.getElementById('reg-code-feedback');
-      const email = (((qEmail && qEmail.value) || (rEmail && rEmail.value) || localStorage.getItem('sanad_user_email') || '')).trim();
+      const emailEl = document.getElementById('onb-email');
+      const fb = document.getElementById('onboarding-feedback');
+      const email = (((emailEl && emailEl.value) || localStorage.getItem('sanad_user_email') || '')).trim();
       let card = null;
       try { card = JSON.parse(localStorage.getItem('sanad_last_card') || 'null'); } catch (_) {}
 
       if (!email) {
-        setFieldError('quick-email-input', 'err-quick-email', 'أدخل البريد الإلكتروني هنا لإرسال نسخة السنترال');
-        setFieldError('reg-email', 'err-reg-email', 'البريد الإلكتروني مطلوب لإرسال نسخة السنترال');
-        if (pfb) pfb.textContent = 'يرجى تعبئة خانة البريد الإلكتروني (المؤشّر عليها بالأحمر) أولاً.';
+        setFieldError('onb-email', 'err-onb-email', 'أدخل البريد الإلكتروني هنا لإرسال نسخة الكود والبطاقة');
+        if (fb) fb.textContent = 'يرجى تعبئة خانة البريد الإلكتروني أولاً.';
         return;
       }
       if (!isValidEmail(email)) {
-        setFieldError('quick-email-input', 'err-quick-email', 'صيغة البريد الإلكتروني غير صحيحة (مثال: name@domain.com)');
-        setFieldError('reg-email', 'err-reg-email', 'صيغة البريد الإلكتروني غير صحيحة');
-        if (pfb) pfb.textContent = 'البريد الإلكتروني غير صحيح، يرجى تصحيحه.';
+        setFieldError('onb-email', 'err-onb-email', 'صيغة البريد الإلكتروني غير صحيحة');
+        if (fb) fb.textContent = 'البريد الإلكتروني غير صحيح، يرجى تصحيحه.';
         return;
       }
 
       localStorage.setItem('sanad_user_email', email);
-      if (qEmail) qEmail.value = email;
-      if (rEmail) rEmail.value = email;
-      if (pfb) pfb.textContent = 'جاري معالجة وإرسال نسخة السنترال إلى ' + email + '...';
+      localStorage.setItem('sanad_email_sent', '1');
+      if (fb) fb.textContent = 'جاري إرسال نسخة الكود والبطاقة إلى ' + email + '...';
 
       try {
         const res = await fetch('/api/cards/email-copy', {
@@ -1965,49 +1887,43 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             email,
-            number: (card && card.number) || localStorage.getItem('sanad_active_number') || '',
-            activationCode: (card && card.activationCode) || localStorage.getItem('sanad_activated_code') || '',
+            number: (card && card.number) || normalizeDigits((document.getElementById('onb-number') || {}).value) || localStorage.getItem('sanad_active_number') || '',
+            activationCode: (card && card.activationCode) || normalizeDigits((document.getElementById('onb-code') || {}).value) || localStorage.getItem('sanad_activated_code') || '',
             refId: (card && card.refId) || '',
             simCode: (card && card.simCode) || 'SIM-ESS'
           })
         });
         const data = await res.json();
-        if (pfb) {
-          pfb.textContent = data.message || ('تم معالجة نسخة السنترال للبريد ' + email);
-        }
+        if (fb) fb.textContent = data.message || ('تم تسجيل النسخة للبريد ' + email);
       } catch (_) {
-        if (pfb) {
-          pfb.textContent = 'تم حفظ نسخة السنترال للبريد ' + email;
-        }
+        if (fb) fb.textContent = 'تم حفظ النسخة للبريد ' + email;
       }
     }
 
     function applyScannedCodePayload(rawText) {
       clearAllFieldErrors();
-      const pfb = document.getElementById('protocol-feedback') || document.getElementById('reg-code-feedback');
-      const qNum = document.getElementById('quick-number-input');
-      const qCode = document.getElementById('quick-code-input');
-      const rCode = document.getElementById('reg-code-input');
-      const txt = String(rawText || '').trim();
-      const numMatch = txt.match(/\b(88\d{6})\b/);
-      const codeMatch = txt.match(/CODE[:=_-]?(\d{8})/i) || txt.match(/\b(\d{8})\b/);
+      const fb = document.getElementById('onboarding-feedback');
+      const numEl = document.getElementById('onb-number');
+      const codeEl = document.getElementById('onb-code');
+      const norm = normalizeDigits(rawText);
+      const numMatch = norm.match(/\b(88\d{6})\b/);
+      const codeMatch = norm.match(/CODE[:=_-]?(\d{8})/i) || norm.match(/(\d{8})/);
       const foundNum = numMatch ? numMatch[1] : '';
       const foundCode = codeMatch ? codeMatch[1] : '';
 
-      if (foundNum && qNum) qNum.value = foundNum;
+      if (foundNum && numEl) numEl.value = foundNum;
       if (foundCode) {
-        if (qCode) qCode.value = foundCode;
-        if (rCode) rCode.value = foundCode;
+        if (codeEl) codeEl.value = foundCode;
         completeActivationSession(foundNum, foundCode);
         return true;
       }
-      setFieldError('quick-code-input', 'err-quick-code', 'لم يُعثر على كود من 8 أرقام في النص الممسوح');
-      if (pfb) pfb.textContent = 'لم يتم العثور على كود من 8 أرقام في النص الممسوح؛ أدخله يدوياً أو أصدر كوداً جديداً.';
+      setFieldError('onb-code', 'err-onb-code', 'لم يُعثر على كود من 8 أرقام في النص الممسوح');
+      if (fb) fb.textContent = 'لم يتم العثور على كود من 8 أرقام؛ أدخله يدوياً أو أصدر كوداً جديداً.';
       return false;
     }
 
     async function scanCardOrImage() {
-      const pfb = document.getElementById('protocol-feedback');
+      const fb = document.getElementById('onboarding-feedback');
       if (typeof window.BarcodeDetector === 'function' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
           const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'data_matrix'] });
@@ -2016,7 +1932,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           video.srcObject = stream;
           video.setAttribute('playsinline', 'true');
           await video.play();
-          if (pfb) pfb.textContent = 'جاري مسح الكود عبر الكاميرا لمدة 4 ثوانٍ...';
+          if (fb) fb.textContent = 'جاري مسح الكود عبر الكاميرا لمدة 4 ثوانٍ...';
           const deadline = Date.now() + 4000;
           let matched = '';
           while (Date.now() < deadline && !matched) {
@@ -2036,12 +1952,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
 
       const fileInp = document.getElementById('scan-image-file');
-      if (fileInp) {
-        fileInp.click();
-      } else {
-        const manual = window.prompt('الصق نص الكود الممسوح أو أدخل كود التفعيل (8 أرقام):');
-        if (manual) applyScannedCodePayload(manual);
-      }
+      if (fileInp) fileInp.click();
     }
 
     function isClientCodeActivated() {
@@ -2050,13 +1961,15 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     function completeActivationSession(numVal, codeVal) {
-      if (numVal) localStorage.setItem('sanad_active_number', numVal);
-      localStorage.setItem('sanad_activated_code', codeVal);
+      const cleanNum = normalizeDigits(numVal);
+      const cleanCode = normalizeDigits(codeVal);
+      if (cleanNum) localStorage.setItem('sanad_active_number', cleanNum);
+      localStorage.setItem('sanad_activated_code', cleanCode);
       localStorage.setItem('sanad_service_activated', '1');
       forceShowOnboarding = false;
       clearAllFieldErrors();
-      showActivationSuccessBanner(numVal, codeVal);
-      updateCommGateVisibility();
+      showActivationSuccessBanner(cleanNum, cleanCode);
+      updatePlatformAccessState();
       openTab('comm');
       switchCommPanel('messages');
     }
@@ -2075,61 +1988,49 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     function reopenOnboardingDrawer() {
       forceShowOnboarding = true;
-      updateCommGateVisibility();
+      updatePlatformAccessState();
     }
 
-    function syncProtocolBanner(cardObj) {
-      const pill = document.getElementById('protocol-status-pill');
-      const qNum = document.getElementById('quick-number-input');
-      const qCode = document.getElementById('quick-code-input');
-      const qEmail = document.getElementById('quick-email-input');
-      const pDisp = document.getElementById('protocol-card-display');
-      const activated = isClientCodeActivated();
-      const savedNum = (cardObj && cardObj.number) || localStorage.getItem('sanad_active_number') || '';
-      const savedCode = (cardObj && cardObj.activationCode) || localStorage.getItem('sanad_activated_code') || '';
-      const savedEmail = (cardObj && cardObj.email) || localStorage.getItem('sanad_user_email') || '';
-
-      if (qNum && savedNum) qNum.value = savedNum;
-      if (qCode && savedCode) qCode.value = savedCode;
-      if (qEmail && savedEmail && !qEmail.value) qEmail.value = savedEmail;
-
-      if (pill) {
-        if (activated) {
-          pill.style.background = 'rgba(34,197,94,0.24)';
-          pill.style.color = '#86efac';
-          pill.textContent = (currentLang === 'en' ? 'ACTIVE · ' : 'مفعّل · ') + (savedNum || '88XXXXXX') + (savedCode ? ' · ' + savedCode : '');
-        } else {
-          pill.style.background = 'rgba(245,158,11,0.22)';
-          pill.style.color = '#fde68a';
-          pill.textContent = currentLang === 'en' ? 'PENDING CODE' : 'بانتظار إدخال الكود أو الحصول على كود';
-        }
-      }
-
-      if (pDisp && cardObj && cardObj.number && (!activated || forceShowOnboarding)) {
-        pDisp.style.display = 'block';
-        pDisp.innerHTML = renderPassCardHtml(cardObj);
-        drawCardQrOnCanvases(cardObj);
-      } else if (pDisp && activated && !forceShowOnboarding) {
-        pDisp.style.display = 'none';
-      }
-    }
-
-    function updateCommGateVisibility() {
-      const gate = document.getElementById('code-activation-gate');
-      const panel = document.getElementById('comm-unlocked-panel');
-      const badge = document.getElementById('active-user-badge');
-      const unlockedBox = document.getElementById('unlocked-card-box');
-      const protoBar = document.getElementById('client-code-protocol-bar');
+    function updatePlatformAccessState() {
+      const onbBox = document.getElementById('unified-onboarding-box');
       const sessionBar = document.getElementById('active-session-bar');
       const sessionSummary = document.getElementById('active-session-summary');
+      const navGrid = document.getElementById('priorities-nav-grid');
+      const contentWrap = document.getElementById('priorities-content-wrap');
+      const badge = document.getElementById('active-user-badge');
+      const unlockedBox = document.getElementById('unlocked-card-box');
 
       const activated = isClientCodeActivated();
       const savedUser = localStorage.getItem('sanad_user_name');
       const savedNumber = localStorage.getItem('sanad_active_number');
       const savedCode = localStorage.getItem('sanad_activated_code');
+      const savedEmail = localStorage.getItem('sanad_user_email');
+      const savedPhone = localStorage.getItem('sanad_user_phone');
+      const savedExp = Number(localStorage.getItem('sanad_code_expires_at') || 0);
 
-      if (protoBar) {
-        protoBar.style.display = (!activated || forceShowOnboarding) ? 'block' : 'none';
+      if (savedUser && !(document.getElementById('onb-name') || {}).value) {
+        const el = document.getElementById('onb-name');
+        if (el) el.value = savedUser;
+      }
+      if (savedPhone && !(document.getElementById('onb-phone') || {}).value) {
+        const el = document.getElementById('onb-phone');
+        if (el) el.value = savedPhone;
+      }
+      if (savedEmail && !(document.getElementById('onb-email') || {}).value) {
+        const el = document.getElementById('onb-email');
+        if (el) el.value = savedEmail;
+      }
+      if (savedNumber && !(document.getElementById('onb-number') || {}).value) {
+        const el = document.getElementById('onb-number');
+        if (el) el.value = savedNumber;
+      }
+      if (savedCode && !(document.getElementById('onb-code') || {}).value) {
+        const el = document.getElementById('onb-code');
+        if (el) el.value = savedCode;
+      }
+
+      if (onbBox) {
+        onbBox.style.display = (!activated || forceShowOnboarding) ? 'block' : 'none';
       }
       if (sessionBar) {
         sessionBar.style.display = (activated && !IS_SANDBOX_VIEW) ? 'block' : 'none';
@@ -2138,14 +2039,21 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         sessionSummary.textContent = (savedUser ? savedUser + ' · ' : '') + (savedNumber ? 'الرقم ' + savedNumber : '') + (savedCode ? ' · كود ' + savedCode : '');
       }
 
-      if (gate) gate.style.display = (!activated || forceShowOnboarding) ? 'block' : 'none';
-      if (panel) panel.style.display = activated ? 'block' : 'none';
+      // إظهار الأولويات فقط بعد التفعيل (أو في النسخة التجريبية للإدارة)
+      if (navGrid) navGrid.style.display = activated ? 'grid' : 'none';
+      if (contentWrap) contentWrap.style.display = activated ? 'block' : 'none';
 
       if (badge && activated && (savedCode || IS_SANDBOX_VIEW)) {
         badge.style.display = 'inline-block';
         badge.textContent = IS_SANDBOX_VIEW
           ? 'SANDBOX PREVIEW'
           : ((savedUser ? savedUser + ' · ' : '') + (savedNumber ? savedNumber + ' · ' : '') + savedCode);
+      }
+
+      if (savedExp > 0) {
+        startCodeCountdown(savedExp);
+      } else {
+        startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
       }
 
       let parsedCard = null;
@@ -2157,10 +2065,14 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             unlockedBox.style.display = 'block';
             unlockedBox.innerHTML = renderPassCardHtml(parsedCard);
           }
+          const prevBox = document.getElementById('onboarding-card-preview');
+          if (prevBox && parsedCard && parsedCard.number && (!activated || forceShowOnboarding)) {
+            prevBox.style.display = 'block';
+            prevBox.innerHTML = renderPassCardHtml(parsedCard);
+          }
         }
       } catch (_) {}
 
-      syncProtocolBanner(parsedCard);
       if (parsedCard && parsedCard.number) drawCardQrOnCanvases(parsedCard);
       if (activated) {
         loadMsgs();
@@ -2169,104 +2081,36 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
     }
 
-    async function quickIssueCodeCard() {
+    async function issueUnifiedCard(tier) {
       clearAllFieldErrors();
-      const pfb = document.getElementById('protocol-feedback');
-      const qNum = document.getElementById('quick-number-input');
-      const qCode = document.getElementById('quick-code-input');
-      const qEmail = document.getElementById('quick-email-input');
-      const name = localStorage.getItem('sanad_user_name') || (currentLang === 'en' ? 'Sanad Subscriber' : 'مشترك سند');
-      const phone = (qNum && qNum.value.trim()) || localStorage.getItem('sanad_user_phone') || ('client-' + Date.now().toString().slice(-6));
-      const email = ((qEmail && qEmail.value.trim()) || localStorage.getItem('sanad_user_email') || '').trim();
+      const nameEl = document.getElementById('onb-name');
+      const phoneEl = document.getElementById('onb-phone');
+      const emailEl = document.getElementById('onb-email');
+      const regionEl = document.getElementById('onb-region');
+      const numEl = document.getElementById('onb-number');
+      const codeEl = document.getElementById('onb-code');
+      const fb = document.getElementById('onboarding-feedback');
+      const prevBox = document.getElementById('onboarding-card-preview');
 
-      if (email && !isValidEmail(email)) {
-        setFieldError('quick-email-input', 'err-quick-email', 'صيغة البريد الإلكتروني غير صحيحة');
-        if (pfb) pfb.textContent = 'يرجى تصحيح البريد الإلكتروني المؤشّر بالأحمر أو تركه فارغاً.';
-        return;
-      }
-
-      if (pfb) pfb.textContent = currentLang === 'en' ? 'Issuing 88XXXXXX SIM card & QR...' : 'جاري إصدار الشريحة والرقم وكود QR...';
-      try {
-        const res = await fetch('/api/cards/issue', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, phone, email, region: 'YE', tier: 'essential' })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok || !data.card) {
-          if (pfb) pfb.textContent = data.error || 'تعذر إصدار الكود حالياً.';
-          return;
-        }
-        const card = data.card;
-        localStorage.setItem('sanad_last_card', JSON.stringify(card));
-        localStorage.setItem('sanad_active_number', card.number);
-        localStorage.setItem('sanad_user_phone', phone);
-        if (email) localStorage.setItem('sanad_user_email', email);
-        if (qNum) qNum.value = card.number;
-        if (qCode) qCode.value = card.activationCode;
-        syncProtocolBanner(card);
-        if (pfb) {
-          pfb.textContent = currentLang === 'en'
-            ? ('Issued SIM ' + card.number + ' (' + card.simCode + ') & Code ' + card.activationCode)
-            : ('تم إصدار الشريحة ' + card.number + ' (' + card.simCode + ') وكود التفعيل ' + card.activationCode);
-        }
-      } catch (_) {
-        if (pfb) pfb.textContent = 'تعذر الاتصال لإصدار الكود.';
-      }
-    }
-
-    function quickActivateCode() {
-      clearAllFieldErrors();
-      const qNum = document.getElementById('quick-number-input');
-      const qCode = document.getElementById('quick-code-input');
-      const qEmail = document.getElementById('quick-email-input');
-      const pfb = document.getElementById('protocol-feedback');
-      const numVal = ((qNum && qNum.value) || '').trim();
-      const codeVal = ((qCode && qCode.value) || '').trim();
-      const emailVal = ((qEmail && qEmail.value) || '').trim();
-
-      let hasErr = false;
-      if (!/^\d{8}$/.test(codeVal)) {
-        setFieldError('quick-code-input', 'err-quick-code', 'كود التفعيل يجب أن يتكون من 8 أرقام بالضبط');
-        hasErr = true;
-      }
-      if (emailVal && !isValidEmail(emailVal)) {
-        setFieldError('quick-email-input', 'err-quick-email', 'البريد الإلكتروني غير صحيح');
-        hasErr = true;
-      }
-      if (hasErr) {
-        if (pfb) pfb.textContent = 'يوجد خطأ أو نقص في الخانات المؤشّر عليها بالأحمر.';
-        return;
-      }
-
-      if (emailVal) localStorage.setItem('sanad_user_email', emailVal);
-      completeActivationSession(numVal, codeVal);
-    }
-
-    async function requestActivationCard(tier) {
-      clearAllFieldErrors();
-      const nameEl = document.getElementById('reg-name');
-      const phoneEl = document.getElementById('reg-phone');
-      const emailEl = document.getElementById('reg-email');
-      const regionEl = document.getElementById('reg-region');
       const name = ((nameEl && nameEl.value) || '').trim();
-      const phone = ((phoneEl && phoneEl.value) || '').trim();
+      const phone = normalizeDigits((phoneEl && phoneEl.value) || '');
       const email = ((emailEl && emailEl.value) || '').trim();
       const region = ((regionEl && regionEl.value) || 'YE').trim();
-      const fb = document.getElementById('reg-code-feedback');
-      const preview = document.getElementById('issued-card-preview');
 
       let hasErr = false;
       if (!name) {
-        setFieldError('reg-name', 'err-reg-name', 'الاسم الكامل مطلوب');
+        setFieldError('onb-name', 'err-onb-name', 'الاسم الكامل مطلوب');
         hasErr = true;
       }
       if (!phone) {
-        setFieldError('reg-phone', 'err-reg-phone', 'رقم الهاتف أو المعرّف مطلوب');
+        setFieldError('onb-phone', 'err-onb-phone', 'رقم الهاتف أو المعرّف مطلوب');
         hasErr = true;
       }
-      if (email && !isValidEmail(email)) {
-        setFieldError('reg-email', 'err-reg-email', 'صيغة البريد الإلكتروني غير صحيحة');
+      if (!email) {
+        setFieldError('onb-email', 'err-onb-email', 'البريد الإلكتروني مطلوب لإرسال نسخة الكود والبطاقة');
+        hasErr = true;
+      } else if (!isValidEmail(email)) {
+        setFieldError('onb-email', 'err-onb-email', 'صيغة البريد الإلكتروني غير صحيحة');
         hasErr = true;
       }
       if (hasErr) {
@@ -2276,8 +2120,9 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
       localStorage.setItem('sanad_user_name', name);
       localStorage.setItem('sanad_user_phone', phone);
-      if (email) localStorage.setItem('sanad_user_email', email);
+      localStorage.setItem('sanad_user_email', email);
       localStorage.setItem('sanad_user_region', region);
+      if (fb) fb.textContent = 'جاري إصدار الشريحة والرقم وكود التفعيل (مهلة 5 دقائق)...';
 
       const res = await fetch('/api/cards/issue', {
         method: 'POST',
@@ -2289,59 +2134,57 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         if (fb) fb.textContent = data.error || 'تعذر إصدار البطاقة.';
         return;
       }
+
       const card = data.card;
       localStorage.setItem('sanad_last_card', JSON.stringify(card));
       localStorage.setItem('sanad_active_number', card.number);
-      const codeInp = document.getElementById('reg-code-input');
-      if (codeInp) codeInp.value = card.activationCode;
-      if (preview) {
-        preview.style.display = 'block';
-        preview.innerHTML = renderPassCardHtml(card);
+      startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
+
+      if (numEl) numEl.value = card.number;
+      if (codeEl) codeEl.value = card.activationCode;
+      if (prevBox) {
+        prevBox.style.display = 'block';
+        prevBox.innerHTML = renderPassCardHtml(card);
       }
-      syncProtocolBanner(card);
       drawCardQrOnCanvases(card);
-      if (fb) {
-        fb.textContent = currentLang === 'en'
-          ? 'SIM card issued with QR code. Tap "Activate & Enter" to unlock.'
-          : 'تم إصدار البطاقة والشريحة مع كود QR. اضغط «تفعيل والدخول».';
-      }
+      if (fb) fb.textContent = 'تم إصدار الرقم ' + card.number + ' والكود ' + card.activationCode + ' (صالح لـ 5 دقائق). أرسل النسخة للإيميل ثم اضغط تفعيل.';
     }
 
     async function recoverMyCard() {
       clearAllFieldErrors();
-      const phoneInp = document.getElementById('reg-phone');
-      const qNumInp = document.getElementById('quick-number-input');
-      const codeInp = document.getElementById('reg-code-input');
-      const qCodeInp = document.getElementById('quick-code-input');
-      const phone = (((phoneInp && phoneInp.value) || (qNumInp && qNumInp.value) || localStorage.getItem('sanad_user_phone') || '')).trim();
-      const refOrCode = (((codeInp && codeInp.value) || (qCodeInp && qCodeInp.value) || '')).trim();
-      const fb = document.getElementById('reg-code-feedback') || document.getElementById('protocol-feedback');
-      const preview = document.getElementById('issued-card-preview');
+      const phone = normalizeDigits((document.getElementById('onb-phone') || {}).value || localStorage.getItem('sanad_user_phone') || '');
+      const refOrCode = normalizeDigits((document.getElementById('onb-code') || {}).value || '');
+      const fb = document.getElementById('onboarding-feedback');
+      const prevBox = document.getElementById('onboarding-card-preview');
 
       if (!phone && !refOrCode) {
-        setFieldError('quick-code-input', 'err-quick-code', 'أدخل الرقم أو كود التفعيل (8 أرقام) لاستعادة البطاقة');
-        if (fb) fb.textContent = 'أدخل الرقم أو كود التفعيل أو معرّف المرجعة لاستعادة بطاقتك.';
+        setFieldError('onb-code', 'err-onb-code', 'أدخل الكود (8 أرقام) أو الهاتف لاستعادة البطاقة');
+        if (fb) fb.textContent = 'أدخل كود التفعيل أو الهاتف لاستعادة بطاقتك.';
         return;
       }
+
       const res = await fetch('/api/cards/lookup?phone=' + encodeURIComponent(phone) + '&q=' + encodeURIComponent(refOrCode));
       const data = await res.json();
       if (!res.ok || !data.ok || !data.card) {
-        if (fb) fb.textContent = data.error || 'لم يتم العثور على بطاقة مطابقة، يمكنك إصدار بطاقة جديدة.';
+        if (fb) fb.textContent = data.error || 'لم يتم العثور على بطاقة مطابقة.';
         return;
       }
+
       const card = data.card;
       localStorage.setItem('sanad_last_card', JSON.stringify(card));
       localStorage.setItem('sanad_active_number', card.number);
-      if (codeInp) codeInp.value = card.activationCode;
-      if (qCodeInp) qCodeInp.value = card.activationCode;
-      if (qNumInp) qNumInp.value = card.number;
-      if (preview) {
-        preview.style.display = 'block';
-        preview.innerHTML = renderPassCardHtml(card);
+      startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
+
+      const numEl = document.getElementById('onb-number');
+      const codeEl = document.getElementById('onb-code');
+      if (numEl) numEl.value = card.number;
+      if (codeEl) codeEl.value = card.activationCode;
+      if (prevBox) {
+        prevBox.style.display = 'block';
+        prevBox.innerHTML = renderPassCardHtml(card);
       }
-      syncProtocolBanner(card);
       drawCardQrOnCanvases(card);
-      if (fb) fb.textContent = 'تمت استعادة بطاقتك وكود التفعيل وكود QR بنجاح.';
+      if (fb) fb.textContent = 'تمت استعادة بطاقتك؛ المهلة الزمنية للكود 5 دقائق.';
     }
 
     async function issueTierCard(tier) {
@@ -2365,28 +2208,47 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
       localStorage.setItem('sanad_last_card', JSON.stringify(data.card));
       localStorage.setItem('sanad_active_number', data.card.number);
+      startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
       if (box) {
         box.style.display = 'block';
         box.innerHTML = renderPassCardHtml(data.card);
       }
-      syncProtocolBanner(data.card);
       drawCardQrOnCanvases(data.card);
     }
 
-    function verifyAndActivateCode() {
+    function activateUnifiedService() {
       clearAllFieldErrors();
-      const codeInp = document.getElementById('reg-code-input');
-      const numInp = document.getElementById('reg-phone');
-      const fb = document.getElementById('reg-code-feedback');
-      const val = (((codeInp && codeInp.value) || '')).trim();
-      const numVal = (((numInp && numInp.value) || localStorage.getItem('sanad_active_number') || '')).trim();
+      const numEl = document.getElementById('onb-number');
+      const codeEl = document.getElementById('onb-code');
+      const emailEl = document.getElementById('onb-email');
+      const fb = document.getElementById('onboarding-feedback');
 
-      if (!/^\d{8}$/.test(val)) {
-        setFieldError('reg-code-input', 'err-reg-code', 'كود التفعيل يجب أن يتكون من 8 أرقام');
-        if (fb) fb.textContent = 'يرجى إصدار أو استعادة كود تفعيل صحيح مكوّن من 8 أرقام.';
+      const numVal = normalizeDigits((numEl && numEl.value) || localStorage.getItem('sanad_active_number') || '');
+      const codeVal = normalizeDigits((codeEl && codeEl.value) || '');
+      const emailVal = ((emailEl && emailEl.value) || localStorage.getItem('sanad_user_email') || '').trim();
+
+      let hasErr = false;
+      if (emailVal && !isValidEmail(emailVal)) {
+        setFieldError('onb-email', 'err-onb-email', 'صيغة البريد الإلكتروني غير صحيحة');
+        hasErr = true;
+      }
+      if (!/^\d{8}$/.test(codeVal)) {
+        setFieldError('onb-code', 'err-onb-code', 'كود التفعيل يجب أن يتكون من 8 أرقام');
+        hasErr = true;
+      }
+      if (hasErr) {
+        if (fb) fb.textContent = 'يرجى التحقق من الخانات المؤشّر عليها بالأحمر.';
         return;
       }
-      completeActivationSession(numVal, val);
+
+      if (isCodeExpired()) {
+        setFieldError('onb-code', 'err-onb-code', 'انتهت مهلة الـ 5 دقائق للكود؛ أعد إصدار أو إرسال الكود');
+        if (fb) fb.textContent = 'انتهت مدة الـ 5 دقائق المحددة للكود، اضغط «إصدار البطاقة والكود» للحصول على مهلة جديدة.';
+        return;
+      }
+
+      if (emailVal) localStorage.setItem('sanad_user_email', emailVal);
+      completeActivationSession(numVal, codeVal);
     }
 
     function openTab(tabName) {
@@ -2401,7 +2263,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       if (tabName === 'market') loadMarketData();
       if (tabName === 'weather') loadWeatherData();
       if (tabName === 'prayers') loadPrayersData();
-      if (tabName === 'comm') updateCommGateVisibility();
+      if (tabName === 'comm') updatePlatformAccessState();
       if (tabName === 'settings') {
         const f = document.getElementById('share-url-field');
         if (f) f.value = window.location.origin + '/';
@@ -2991,19 +2853,16 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
       const actionMap = {
         toggleLanguage,
-        quickIssueCodeCard,
         scanCardOrImage,
-        sendCentralCopyToEmail,
-        jumpToTalk: () => openTab('comm'),
-        quickActivateCode,
         recoverMyCard,
+        issueUnifiedCard: () => issueUnifiedCard('essential'),
+        sendUnifiedEmailCopy,
+        activateUnifiedService,
         toggleCardDrawer,
         reopenOnboardingDrawer,
         playRealIvrGreeting,
         stopRealIvrGreeting,
         toggleReadingGuide,
-        issueEssentialCard: () => requestActivationCard('essential'),
-        verifyAndActivateCode,
         toggleAdminMessageBadge,
         sendMsg,
         undoMsg,
@@ -3050,7 +2909,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               }
             } catch (_) {}
           }
-          const manual = window.prompt('لم يتم التعرف تلقائياً على الكود من الصورة؛ أدخل كود التفعيل (8 أرقام) أو الصق نص البطاقة:');
+          const manual = window.prompt('أدخل كود التفعيل (8 أرقام) أو الصق نص البطاقة:');
           if (manual) applyScannedCodePayload(manual);
         });
       }
@@ -3072,10 +2931,10 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         });
       }
 
-      const qCodeInp = document.getElementById('quick-code-input');
-      if (qCodeInp) {
-        qCodeInp.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') quickActivateCode();
+      const codeInp = document.getElementById('onb-code');
+      if (codeInp) {
+        codeInp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') activateUnifiedService();
         });
       }
     }
@@ -3086,7 +2945,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       renderRadioList();
       renderStagedSectionsList();
       renderSnapshotsList();
-      updateCommGateVisibility();
+      updatePlatformAccessState();
     });
   </script>
 </body>
@@ -3487,11 +3346,11 @@ const server = http.createServer(async (req, res) => {
 
     const smtpResult = await sendRealSmtpEmail({
       to: email,
-      subject: `نسخة السنترال -- بطاقة سند (${num || '88XXXXXX'})`,
+      subject: `نسخة التفعيل والبطاقة -- سند (${num || '88XXXXXX'})`,
       textBody: [
-        'سند للتقنية والاتصالات والأنظمة الذكية -- نسخة السنترال',
+        'سند للتقنية والاتصالات والأنظمة الذكية',
         `رقم الشريحة: ${num || 'غير محدد'}`,
-        `كود التفعيل: ${code || 'غير محدد'}`,
+        `كود التفعيل (صالح لـ 5 دقائق): ${code || 'غير محدد'}`,
         `فئة الشريحة: ${simCode}`,
         `رقم المرجع: ${refId || 'غير محدد'}`
       ].join('\n')
@@ -3510,7 +3369,7 @@ const server = http.createServer(async (req, res) => {
     };
     store.emailDispatches.push(dispatchRecord);
     if (store.emailDispatches.length > 200) store.emailDispatches = store.emailDispatches.slice(-200);
-    logAudit('central_email_copy', `نسخة السنترال إلى ${email} (${smtpResult.sent ? 'تم الإرسال عبر SMTP' : 'مسجلة في السيرفر'})`);
+    logAudit('central_email_copy', `نسخة إلى ${email} (${smtpResult.sent ? 'تم الإرسال عبر SMTP' : 'مسجلة'})`);
     markDirty(true);
 
     if (smtpResult.sent) {
@@ -3518,7 +3377,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         delivered: true,
         dispatchId: dispatchRecord.id,
-        message: `تم إرسال نسخة السنترال فعلياً إلى البريد الإلكتروني: ${email}`
+        message: `تم إرسال نسخة الكود والبطاقة فعلياً إلى البريد الإلكتروني: ${email}`
       });
     }
 
@@ -3526,7 +3385,7 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       delivered: false,
       dispatchId: dispatchRecord.id,
-      message: `تم تسجيل نسخة السنترال للبريد ${email} على السيرفر، ولم يصل بريد خارجي لأن إعدادات SMTP غير مضافة في متغيرات السيرفر بعد (SMTP_HOST / SMTP_USER / SMTP_PASS).`
+      message: `تم تسجيل النسخة للبريد ${email} على السيرفر، ولإرسال بريد خارجي فعلي أضف (SMTP_HOST / SMTP_USER / SMTP_PASS) في متغيرات السيرفر.`
     });
   }
 
@@ -3555,6 +3414,7 @@ const server = http.createServer(async (req, res) => {
         ? `الباقة الميسّرة لليمن (السعر القياسي المرجعي $${priceUsd})`
         : `التسعير القياسي الدولي: $${priceUsd}`;
 
+    const nowMs = Date.now();
     const card = {
       refId: generated.refId,
       holderName,
@@ -3569,7 +3429,8 @@ const server = http.createServer(async (req, res) => {
       activationCode: generated.activationCode,
       priceUsd,
       pricingNoteAr,
-      issuedAt: new Date().toISOString()
+      issuedAt: new Date(nowMs).toISOString(),
+      expiresAt: new Date(nowMs + CODE_TTL_MS).toISOString()
     };
 
     existingList.push(card);
@@ -3591,6 +3452,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       ok: true,
       card,
+      ttlSeconds: 300,
       totalCards: existingList.length,
       maxCards: maxCap
     });

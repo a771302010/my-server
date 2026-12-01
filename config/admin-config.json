@@ -1,0 +1,34 @@
+{
+  "releaseVersion": "v1.0.0-OFFICIAL",
+  "releaseCode": "SND-VER-100",
+  "brandName": "سند للتقنية والاتصالات والأنظمة الذكية",
+  "slogan": "خدمة المجتمع",
+  "routes": {
+    "client": "/",
+    "owner": "/owner"
+  },
+  "isolation": {
+    "adminOnlyOwnerRoute": true,
+    "hideAdminToolsFromClient": true,
+    "requireAdminAuthForOwner": true
+  },
+  "giftAccess": {
+    "enabled": true,
+    "route": "/gift",
+    "chatEnabledAsAddon": true,
+    "chatIsOptionalAddon": true
+  },
+  "radio": {
+    "mode": "five_segments_continuous",
+    "continuousLoop": true,
+    "segmentsCount": 5,
+    "liveStreamFallbackEnabled": true
+  },
+  "cardTiers": [
+    "SIM-ESS",
+    "SIM-SLV",
+    "SIM-GLD",
+    "SIM-DMD",
+    "SIM-SPC"
+  ]
+}

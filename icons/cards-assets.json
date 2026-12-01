@@ -1,0 +1,57 @@
+{
+  "defaultOwnerIcon": "/icons/sanad-owner-icon.svg",
+  "defaultClientIcon": "/sanad-icon.png",
+  "tiers": {
+    "SIM-GLD": {
+      "label": "الذهبية",
+      "code": "SIM-GLD",
+      "image": "/api/cards/image/SIM-GLD",
+      "fallbacks": [
+        "/icons/card-gld.jpg",
+        "/IMG_7159.jpeg",
+        "/sanad-icon.png"
+      ]
+    },
+    "SIM-DMD": {
+      "label": "الماسية VIP",
+      "code": "SIM-DMD",
+      "image": "/api/cards/image/SIM-DMD",
+      "fallbacks": [
+        "/icons/card-dmd.jpg",
+        "/IMG_7160.jpeg",
+        "/sanad-icon.png"
+      ]
+    },
+    "SIM-SLV": {
+      "label": "الفضية",
+      "code": "SIM-SLV",
+      "image": "/api/cards/image/SIM-SLV",
+      "fallbacks": [
+        "/icons/card-slv.jpg",
+        "/IMG_7158.jpeg",
+        "/sanad-icon.png"
+      ]
+    },
+    "SIM-ESS": {
+      "label": "الأساسية",
+      "code": "SIM-ESS",
+      "image": "/api/cards/image/SIM-ESS",
+      "fallbacks": [
+        "/icons/card-ess.jpg",
+        "/IMG_7157.jpeg",
+        "/sanad-icon.png"
+      ]
+    },
+    "LOGO-MAIN": {
+      "label": "سند -- منصة التواصل الذكية",
+      "code": "LOGO-MAIN",
+      "image": "/api/cards/image/LOGO-MAIN",
+      "fallbacks": [
+        "/icons/IMG_5961_5.jpeg",
+        "/IMG_5961_4.jpeg",
+        "/sanad-icon.png",
+        "/sanad-icon.svg"
+      ]
+    }
+  }
+}

@@ -2,6 +2,8 @@
 
 const http = require('http');
 const https = require('https');
+const net = require('net');
+const tls = require('tls');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -34,8 +36,8 @@ function createBasePlatformModel() {
     radioTitle: 'راديو سند -- القناة الأولى',
     radioTicker: 'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
     adminNotice: 'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
-    serverReleaseNote: 'تحديث نظامي شامل: ترجمة إنجليزية كاملة دون خلط، بطاقة شريحة اتصالات مع فئة الشريحة وكود QR، خانة الإيميل ونسخة السنترال، وبروتوكول تسمية وهوية تقنية.',
-    subscriptionGuideText: 'بروتوكول الاشتراك في سند: 1) أدخل الاسم والهاتف والبريد الإلكتروني، ثم اضغط «إصدار البطاقة والكود» للحصول على رقم (88XXXXXX) وكود تفعيل من 8 أرقام ونسخة السنترال. 2) فعّل الكود أو امسح كود QR لفتح المحادثات والمكالمات. 3) احتفظ بالبطاقة أو رقم المرجعة أو البريد الإلكتروني لاستعادتها في أي وقت.',
+    serverReleaseNote: 'تحديث نظامي: تفعيل فوري برسالة نجاح واضحة، تنبيه أحمر للخانات الناقصة، دخول مباشر بعد التفعيل، ودعم إرسال نسخة السنترال عبر SMTP.',
+    subscriptionGuideText: 'خطوات الاشتراك السريعة: 1) أدخل الاسم والهاتف والبريد الإلكتروني. 2) اضغط «إصدار البطاقة والكود» أو أدخل الكود واضغط «تفعيل». 3) ستُفعّل الخدمة مباشرة وتدخل إلى المحادثات والخدمات في كل مرة تلقائياً.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
     basePriceUsd: 1,
@@ -308,6 +310,93 @@ function fetchJsonRemote(urlStr, timeoutMs = 4500) {
   });
 }
 
+function sendRealSmtpEmail({ to, subject, textBody }) {
+  return new Promise((resolve) => {
+    const smtpHost = (process.env.SMTP_HOST || '').trim();
+    const smtpPort = Number(process.env.SMTP_PORT || 465);
+    const smtpUser = (process.env.SMTP_USER || '').trim();
+    const smtpPass = (process.env.SMTP_PASS || '').trim();
+    const smtpFrom = (process.env.SMTP_FROM || smtpUser || '').trim();
+
+    if (!smtpHost || !smtpUser || !smtpPass || !smtpFrom) {
+      return resolve({ sent: false, reason: 'smtp_not_configured' });
+    }
+
+    const encodedSubject = `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
+    const encodedBody = Buffer.from(textBody, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
+    const message = [
+      `From: ${smtpFrom}`,
+      `To: ${to}`,
+      `Subject: ${encodedSubject}`,
+      'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      encodedBody,
+      '.'
+    ].join('\r\n');
+
+    let step = 0;
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    const socket = (smtpPort === 465)
+      ? tls.connect({ host: smtpHost, port: smtpPort, servername: smtpHost })
+      : net.connect({ host: smtpHost, port: smtpPort });
+
+    socket.setTimeout(8000);
+    socket.on('timeout', () => {
+      socket.destroy();
+      finish({ sent: false, reason: 'smtp_timeout' });
+    });
+    socket.on('error', (err) => {
+      finish({ sent: false, reason: err.message || 'smtp_error' });
+    });
+
+    socket.on('data', (chunk) => {
+      const line = chunk.toString('utf8');
+      const code = line.slice(0, 3);
+      if (step === 0 && code === '220') {
+        step = 1;
+        socket.write(`EHLO sanad.local\r\n`);
+      } else if (step === 1 && code === '250') {
+        step = 2;
+        socket.write('AUTH LOGIN\r\n');
+      } else if (step === 2 && code === '334') {
+        step = 3;
+        socket.write(`${Buffer.from(smtpUser).toString('base64')}\r\n`);
+      } else if (step === 3 && code === '334') {
+        step = 4;
+        socket.write(`${Buffer.from(smtpPass).toString('base64')}\r\n`);
+      } else if (step === 4 && code === '235') {
+        step = 5;
+        socket.write(`MAIL FROM:<${smtpFrom}>\r\n`);
+      } else if (step === 5 && code === '250') {
+        step = 6;
+        socket.write(`RCPT TO:<${to}>\r\n`);
+      } else if (step === 6 && code === '250') {
+        step = 7;
+        socket.write('DATA\r\n');
+      } else if (step === 7 && code === '354') {
+        step = 8;
+        socket.write(`${message}\r\n`);
+      } else if (step === 8 && code === '250') {
+        step = 9;
+        socket.write('QUIT\r\n');
+        socket.end();
+        finish({ sent: true, reason: 'smtp_delivered' });
+      } else if (code.startsWith('4') || code.startsWith('5')) {
+        socket.destroy();
+        finish({ sent: false, reason: `smtp_code_${code}` });
+      }
+    });
+  });
+}
+
 function getTierSpec(tierKey) {
   switch (tierKey) {
     case 'diamond':
@@ -440,7 +529,6 @@ function renderAdminLoginGate({ model }) {
       --text: #f8fafc;
       --muted: #94a3b8;
       --green: #22c55e;
-      --sky: #38bdf8;
       --border: rgba(255,255,255,0.12);
     }
     * { box-sizing: border-box; }
@@ -590,6 +678,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       min-height: 100vh;
       padding: 14px;
     }
+    button, .btn, .nav-tile, .sim-chip, .badge {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
     .container { max-width: 1080px; margin: 0 auto; }
     .sandbox-bar {
       background: rgba(245,158,11,0.14);
@@ -627,6 +720,36 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       border-radius: 16px;
       padding: 14px 16px;
       margin-bottom: 12px;
+    }
+    .activation-success-banner {
+      display: none;
+      background: linear-gradient(135deg, rgba(34,197,94,0.22), rgba(16,185,129,0.14));
+      border: 1px solid rgba(34,197,94,0.65);
+      color: #dcfce7;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-top: 10px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .active-session-bar {
+      display: none;
+      background: rgba(34,197,94,0.12);
+      border: 1px solid rgba(34,197,94,0.45);
+      border-radius: 14px;
+      padding: 11px 14px;
+      margin-bottom: 12px;
+    }
+    .field-error-box {
+      margin-top: 4px;
+      font-size: 12px;
+      color: #fca5a5;
+      font-weight: 700;
+      min-height: 16px;
+    }
+    .input-invalid {
+      border-color: var(--red) !important;
+      box-shadow: 0 0 0 2px rgba(239,68,68,0.25);
     }
     .ivr-card {
       background: linear-gradient(135deg, rgba(34,197,94,0.12), rgba(56,189,248,0.12));
@@ -875,7 +998,25 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       </div>
     </header>
 
-    <!-- بروتوكول الرقم والكود والمسح والنسخة البريدية (88XXXXXX وكود التفعيل) -->
+    <!-- شريط الحالة المفعّلة للعميل بعد التفعيل (بدون إزعاج أو تكرار لتوليد الكود) -->
+    <div id="active-session-bar" class="active-session-bar">
+      <div class="between">
+        <div class="row">
+          <span class="badge" style="background:rgba(34,197,94,0.24);color:#86efac;">✅ الخدمة مفعّلة</span>
+          <strong id="active-session-summary" style="font-size:14px;color:#dcfce7;"></strong>
+        </div>
+        <div class="row">
+          <button id="btn-toggle-card-drawer" class="btn btn-sm btn-sky" type="button" data-action="toggleCardDrawer">عرض / إخفاء البطاقة</button>
+          <button id="btn-open-manage-account" class="btn btn-sm btn-ghost" type="button" data-action="reopenOnboardingDrawer">تغيير الرقم / بطاقة جديدة</button>
+        </div>
+      </div>
+      <div id="active-card-drawer" class="sanad-pass-card" style="display:none;"></div>
+    </div>
+
+    <!-- رسالة التفعيل الفورية الواضحة -->
+    <div id="activation-success-banner" class="activation-success-banner"></div>
+
+    <!-- بروتوكول الرقم والكود والمسح والنسخة البريدية (يظهر قبل التفعيل أو عند طلب إدارة الحساب) -->
     <div id="client-code-protocol-bar" class="code-protocol-banner">
       <div class="between">
         <div>
@@ -892,10 +1033,21 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
       </div>
       <input id="scan-image-file" type="file" accept="image/*" style="display:none;" />
-      <div class="row" style="margin-top:10px;">
-        <input id="quick-number-input" placeholder="الرقم (مثال: 88123456)" style="max-width:190px;" dir="ltr" />
-        <input id="quick-code-input" placeholder="كود التفعيل (8 أرقام)" style="max-width:190px;" dir="ltr" />
-        <input id="quick-email-input" type="email" placeholder="البريد الإلكتروني لنسخة السنترال" style="max-width:240px;" dir="ltr" />
+      <div class="grid-cards" style="margin-top:10px;">
+        <div>
+          <input id="quick-number-input" placeholder="الرقم (مثال: 88123456)" dir="ltr" />
+          <div id="err-quick-number" class="field-error-box"></div>
+        </div>
+        <div>
+          <input id="quick-code-input" placeholder="كود التفعيل (8 أرقام)" dir="ltr" />
+          <div id="err-quick-code" class="field-error-box"></div>
+        </div>
+        <div>
+          <input id="quick-email-input" type="email" placeholder="البريد الإلكتروني لنسخة السنترال" dir="ltr" />
+          <div id="err-quick-email" class="field-error-box"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:6px;">
         <button id="btn-quick-activate" class="btn btn-sm btn-gold" type="button" data-action="quickActivateCode">تفعيل الكود الآن</button>
         <button id="btn-quick-recover" class="btn btn-sm btn-ghost" type="button" data-action="recoverMyCard">استعادة بطاقتي</button>
       </div>
@@ -964,14 +1116,17 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <div>
               <label id="lbl-reg-name">الاسم الكامل</label>
               <input id="reg-name" placeholder="أدخل اسمك الكامل" />
+              <div id="err-reg-name" class="field-error-box"></div>
             </div>
             <div>
               <label id="lbl-reg-phone">رقم الهاتف أو المعرّف</label>
               <input id="reg-phone" placeholder="مثال: 770000000" dir="ltr" />
+              <div id="err-reg-phone" class="field-error-box"></div>
             </div>
             <div>
               <label id="lbl-reg-email">البريد الإلكتروني (نسخة السنترال)</label>
               <input id="reg-email" type="email" placeholder="name@example.com" dir="ltr" />
+              <div id="err-reg-email" class="field-error-box"></div>
             </div>
             <div>
               <label id="lbl-reg-region">النطاق / السياق</label>
@@ -979,15 +1134,19 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
                 <option value="YE">اليمن -- باقة محلية ميسّرة</option>
                 <option value="INTL">خارج اليمن / دولي -- التسعير القياسي</option>
               </select>
+              <div class="field-error-box"></div>
             </div>
           </div>
-          <div class="row" style="margin-top:12px;">
+          <div class="row" style="margin-top:10px;">
             <button id="btn-issue-card" class="btn btn-sky" type="button" data-action="issueEssentialCard">إصدار البطاقة والكود</button>
             <button id="btn-send-copy-gate" class="btn btn-amber" type="button" data-action="sendCentralCopyToEmail">إرسال نسخة للإيميل</button>
             <button id="btn-recover-gate" class="btn btn-ghost" type="button" data-action="recoverMyCard">استعادة بطاقتي المحفوظة</button>
-            <input id="reg-code-input" placeholder="كود التفعيل (8 أرقام)" style="max-width:205px;" dir="ltr" />
-            <button id="btn-verify-gate" class="btn" type="button" data-action="verifyAndActivateCode">تفعيل والدخول</button>
           </div>
+          <div style="margin-top:10px;max-width:340px;">
+            <input id="reg-code-input" placeholder="كود التفعيل (8 أرقام)" dir="ltr" />
+            <div id="err-reg-code" class="field-error-box"></div>
+          </div>
+          <button id="btn-verify-gate" class="btn" type="button" data-action="verifyAndActivateCode">تفعيل والدخول</button>
           <div id="reg-code-feedback" style="margin-top:10px;font-size:13px;color:#86efac;"></div>
           <div id="issued-card-preview" class="sanad-pass-card" style="display:none;"></div>
         </div>
@@ -1417,9 +1576,49 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     let ivrPlayer = null;
     let curIdx = 0;
     let isPlaying = false;
+    let forceShowOnboarding = false;
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function setFieldError(inputId, errId, msg) {
+      const inp = document.getElementById(inputId);
+      const err = document.getElementById(errId);
+      if (inp) {
+        if (msg) inp.classList.add('input-invalid');
+        else inp.classList.remove('input-invalid');
+      }
+      if (err) {
+        err.textContent = msg || '';
+      }
+    }
+
+    function clearAllFieldErrors() {
+      [
+        ['quick-number-input', 'err-quick-number'],
+        ['quick-code-input', 'err-quick-code'],
+        ['quick-email-input', 'err-quick-email'],
+        ['reg-name', 'err-reg-name'],
+        ['reg-phone', 'err-reg-phone'],
+        ['reg-email', 'err-reg-email'],
+        ['reg-code-input', 'err-reg-code']
+      ].forEach(([i, e]) => setFieldError(i, e, ''));
+    }
+
+    function isValidEmail(val) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(val || '').trim());
+    }
+
+    function showActivationSuccessBanner(num, code) {
+      const banner = document.getElementById('activation-success-banner');
+      if (!banner) return;
+      if (currentLang === 'en') {
+        banner.textContent = '🎉 Congratulations! Your service has been activated successfully. Activating immediately now...' + (num ? ' [' + num + ']' : '');
+      } else {
+        banner.textContent = '🎉 مبروك! لقد تم تفعيل الخدمة بنجاح. سوف يتم تفعيل الخدمة مباشرة الآن' + (num ? ' (الرقم: ' + num + (code ? ' · الكود: ' + code : '') + ')' : '');
+      }
+      banner.style.display = 'block';
     }
 
     function setAdminFeedback(text, isErr) {
@@ -1597,8 +1796,10 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       if (parsedCard && parsedCard.number) {
         const pDisp = document.getElementById('protocol-card-display');
         const uBox = document.getElementById('unlocked-card-box');
+        const aDrawer = document.getElementById('active-card-drawer');
         if (pDisp && pDisp.style.display !== 'none') pDisp.innerHTML = renderPassCardHtml(parsedCard);
         if (uBox && uBox.style.display !== 'none') uBox.innerHTML = renderPassCardHtml(parsedCard);
+        if (aDrawer && aDrawer.style.display !== 'none') aDrawer.innerHTML = renderPassCardHtml(parsedCard);
         drawCardQrOnCanvases(parsedCard);
       }
     }
@@ -1675,7 +1876,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const priceLabel = currentLang === 'en'
         ? ('Reference Value: $' + Number(card.priceUsd || 1).toFixed(2))
         : (card.pricingNoteAr || ('السعر المرجعي: $' + Number(card.priceUsd || 1).toFixed(2)));
-      const qrPayload = 'SANAD|NUM:' + (card.number || '') + '|CODE:' + (card.activationCode || '') + '|SIM:' + simCode + '|REF:' + (card.refId || '');
+      const qrPayload = 'SANAD|NUM:' + (card.number || '') + '|CODE:' + card.activationCode + '|SIM:' + simCode + '|REF:' + (card.refId || '');
       const emailLine = card.email
         ? (currentLang === 'en' ? ('Email: ' + card.email) : ('البريد الإلكتروني: ' + card.email))
         : '';
@@ -1732,6 +1933,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     async function sendCentralCopyToEmail() {
+      clearAllFieldErrors();
       const qEmail = document.getElementById('quick-email-input');
       const rEmail = document.getElementById('reg-email');
       const pfb = document.getElementById('protocol-feedback') || document.getElementById('reg-code-feedback');
@@ -1739,17 +1941,23 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       let card = null;
       try { card = JSON.parse(localStorage.getItem('sanad_last_card') || 'null'); } catch (_) {}
 
-      if (!email || !email.includes('@')) {
-        if (pfb) {
-          pfb.textContent = currentLang === 'en'
-            ? 'Enter a valid email address first to receive the exchange copy.'
-            : 'أدخل بريداً إلكترونياً صحيحاً أولاً لاستلام نسخة السنترال.';
-        }
+      if (!email) {
+        setFieldError('quick-email-input', 'err-quick-email', 'أدخل البريد الإلكتروني هنا لإرسال نسخة السنترال');
+        setFieldError('reg-email', 'err-reg-email', 'البريد الإلكتروني مطلوب لإرسال نسخة السنترال');
+        if (pfb) pfb.textContent = 'يرجى تعبئة خانة البريد الإلكتروني (المؤشّر عليها بالأحمر) أولاً.';
         return;
       }
+      if (!isValidEmail(email)) {
+        setFieldError('quick-email-input', 'err-quick-email', 'صيغة البريد الإلكتروني غير صحيحة (مثال: name@domain.com)');
+        setFieldError('reg-email', 'err-reg-email', 'صيغة البريد الإلكتروني غير صحيحة');
+        if (pfb) pfb.textContent = 'البريد الإلكتروني غير صحيح، يرجى تصحيحه.';
+        return;
+      }
+
       localStorage.setItem('sanad_user_email', email);
       if (qEmail) qEmail.value = email;
       if (rEmail) rEmail.value = email;
+      if (pfb) pfb.textContent = 'جاري معالجة وإرسال نسخة السنترال إلى ' + email + '...';
 
       try {
         const res = await fetch('/api/cards/email-copy', {
@@ -1765,20 +1973,17 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         });
         const data = await res.json();
         if (pfb) {
-          pfb.textContent = data.message || (currentLang === 'en'
-            ? ('Exchange copy prepared & logged for ' + email)
-            : ('تم إعداد وتسجيل نسخة السنترال للبريد ' + email));
+          pfb.textContent = data.message || ('تم معالجة نسخة السنترال للبريد ' + email);
         }
       } catch (_) {
         if (pfb) {
-          pfb.textContent = currentLang === 'en'
-            ? ('Exchange copy saved for ' + email)
-            : ('تم حفظ نسخة السنترال للبريد ' + email);
+          pfb.textContent = 'تم حفظ نسخة السنترال للبريد ' + email;
         }
       }
     }
 
     function applyScannedCodePayload(rawText) {
+      clearAllFieldErrors();
       const pfb = document.getElementById('protocol-feedback') || document.getElementById('reg-code-feedback');
       const qNum = document.getElementById('quick-number-input');
       const qCode = document.getElementById('quick-code-input');
@@ -1793,14 +1998,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       if (foundCode) {
         if (qCode) qCode.value = foundCode;
         if (rCode) rCode.value = foundCode;
-        if (foundNum) localStorage.setItem('sanad_active_number', foundNum);
-        localStorage.setItem('sanad_activated_code', foundCode);
-        updateCommGateVisibility();
-        openTab('comm');
-        if (pfb) pfb.textContent = 'تم مسح الكود ' + foundCode + (foundNum ? ' والرقم ' + foundNum : '') + ' وتفعيله بنجاح!';
+        completeActivationSession(foundNum, foundCode);
         return true;
       }
-      if (pfb) pfb.textContent = 'لم يتم العثور على كود من 8 أرقام في النص الممسوح؛ يمكنك إدخاله يدوياً أو إصدار كود جديد.';
+      setFieldError('quick-code-input', 'err-quick-code', 'لم يُعثر على كود من 8 أرقام في النص الممسوح');
+      if (pfb) pfb.textContent = 'لم يتم العثور على كود من 8 أرقام في النص الممسوح؛ أدخله يدوياً أو أصدر كوداً جديداً.';
       return false;
     }
 
@@ -1844,7 +2046,36 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     function isClientCodeActivated() {
       if (IS_SANDBOX_VIEW || !REQUIRE_CODE_FOR_MSG) return true;
-      return Boolean(localStorage.getItem('sanad_activated_code'));
+      return localStorage.getItem('sanad_service_activated') === '1' && Boolean(localStorage.getItem('sanad_activated_code'));
+    }
+
+    function completeActivationSession(numVal, codeVal) {
+      if (numVal) localStorage.setItem('sanad_active_number', numVal);
+      localStorage.setItem('sanad_activated_code', codeVal);
+      localStorage.setItem('sanad_service_activated', '1');
+      forceShowOnboarding = false;
+      clearAllFieldErrors();
+      showActivationSuccessBanner(numVal, codeVal);
+      updateCommGateVisibility();
+      openTab('comm');
+      switchCommPanel('messages');
+    }
+
+    function toggleCardDrawer() {
+      const drawer = document.getElementById('active-card-drawer');
+      if (!drawer) return;
+      let parsedCard = null;
+      try { parsedCard = JSON.parse(localStorage.getItem('sanad_last_card') || 'null'); } catch (_) {}
+      if (parsedCard && parsedCard.number) {
+        drawer.innerHTML = renderPassCardHtml(parsedCard);
+        drawCardQrOnCanvases(parsedCard);
+      }
+      drawer.style.display = (drawer.style.display === 'none' || !drawer.style.display) ? 'block' : 'none';
+    }
+
+    function reopenOnboardingDrawer() {
+      forceShowOnboarding = true;
+      updateCommGateVisibility();
     }
 
     function syncProtocolBanner(cardObj) {
@@ -1874,10 +2105,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         }
       }
 
-      if (pDisp && cardObj && cardObj.number) {
+      if (pDisp && cardObj && cardObj.number && (!activated || forceShowOnboarding)) {
         pDisp.style.display = 'block';
         pDisp.innerHTML = renderPassCardHtml(cardObj);
         drawCardQrOnCanvases(cardObj);
+      } else if (pDisp && activated && !forceShowOnboarding) {
+        pDisp.style.display = 'none';
       }
     }
 
@@ -1886,18 +2119,35 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const panel = document.getElementById('comm-unlocked-panel');
       const badge = document.getElementById('active-user-badge');
       const unlockedBox = document.getElementById('unlocked-card-box');
+      const protoBar = document.getElementById('client-code-protocol-bar');
+      const sessionBar = document.getElementById('active-session-bar');
+      const sessionSummary = document.getElementById('active-session-summary');
+
       const activated = isClientCodeActivated();
-      if (gate) gate.style.display = activated ? 'none' : 'block';
-      if (panel) panel.style.display = activated ? 'block' : 'none';
       const savedUser = localStorage.getItem('sanad_user_name');
       const savedNumber = localStorage.getItem('sanad_active_number');
       const savedCode = localStorage.getItem('sanad_activated_code');
+
+      if (protoBar) {
+        protoBar.style.display = (!activated || forceShowOnboarding) ? 'block' : 'none';
+      }
+      if (sessionBar) {
+        sessionBar.style.display = (activated && !IS_SANDBOX_VIEW) ? 'block' : 'none';
+      }
+      if (sessionSummary) {
+        sessionSummary.textContent = (savedUser ? savedUser + ' · ' : '') + (savedNumber ? 'الرقم ' + savedNumber : '') + (savedCode ? ' · كود ' + savedCode : '');
+      }
+
+      if (gate) gate.style.display = (!activated || forceShowOnboarding) ? 'block' : 'none';
+      if (panel) panel.style.display = activated ? 'block' : 'none';
+
       if (badge && activated && (savedCode || IS_SANDBOX_VIEW)) {
         badge.style.display = 'inline-block';
         badge.textContent = IS_SANDBOX_VIEW
           ? 'SANDBOX PREVIEW'
           : ((savedUser ? savedUser + ' · ' : '') + (savedNumber ? savedNumber + ' · ' : '') + savedCode);
       }
+
       let parsedCard = null;
       try {
         const rawCard = localStorage.getItem('sanad_last_card');
@@ -1909,6 +2159,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           }
         }
       } catch (_) {}
+
       syncProtocolBanner(parsedCard);
       if (parsedCard && parsedCard.number) drawCardQrOnCanvases(parsedCard);
       if (activated) {
@@ -1919,6 +2170,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     async function quickIssueCodeCard() {
+      clearAllFieldErrors();
       const pfb = document.getElementById('protocol-feedback');
       const qNum = document.getElementById('quick-number-input');
       const qCode = document.getElementById('quick-code-input');
@@ -1926,6 +2178,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const name = localStorage.getItem('sanad_user_name') || (currentLang === 'en' ? 'Sanad Subscriber' : 'مشترك سند');
       const phone = (qNum && qNum.value.trim()) || localStorage.getItem('sanad_user_phone') || ('client-' + Date.now().toString().slice(-6));
       const email = ((qEmail && qEmail.value.trim()) || localStorage.getItem('sanad_user_email') || '').trim();
+
+      if (email && !isValidEmail(email)) {
+        setFieldError('quick-email-input', 'err-quick-email', 'صيغة البريد الإلكتروني غير صحيحة');
+        if (pfb) pfb.textContent = 'يرجى تصحيح البريد الإلكتروني المؤشّر بالأحمر أو تركه فارغاً.';
+        return;
+      }
+
       if (pfb) pfb.textContent = currentLang === 'en' ? 'Issuing 88XXXXXX SIM card & QR...' : 'جاري إصدار الشريحة والرقم وكود QR...';
       try {
         const res = await fetch('/api/cards/issue', {
@@ -1957,6 +2216,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     function quickActivateCode() {
+      clearAllFieldErrors();
       const qNum = document.getElementById('quick-number-input');
       const qCode = document.getElementById('quick-code-input');
       const qEmail = document.getElementById('quick-email-input');
@@ -1964,23 +2224,27 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const numVal = ((qNum && qNum.value) || '').trim();
       const codeVal = ((qCode && qCode.value) || '').trim();
       const emailVal = ((qEmail && qEmail.value) || '').trim();
+
+      let hasErr = false;
       if (!/^\d{8}$/.test(codeVal)) {
-        if (pfb) pfb.textContent = currentLang === 'en' ? 'Enter an 8-digit activation code or issue one.' : 'أدخل كود التفعيل المكوّن من 8 أرقام، أو اضغط «الحصول على كود وبطاقة».';
+        setFieldError('quick-code-input', 'err-quick-code', 'كود التفعيل يجب أن يتكون من 8 أرقام بالضبط');
+        hasErr = true;
+      }
+      if (emailVal && !isValidEmail(emailVal)) {
+        setFieldError('quick-email-input', 'err-quick-email', 'البريد الإلكتروني غير صحيح');
+        hasErr = true;
+      }
+      if (hasErr) {
+        if (pfb) pfb.textContent = 'يوجد خطأ أو نقص في الخانات المؤشّر عليها بالأحمر.';
         return;
       }
-      if (numVal) localStorage.setItem('sanad_active_number', numVal);
+
       if (emailVal) localStorage.setItem('sanad_user_email', emailVal);
-      localStorage.setItem('sanad_activated_code', codeVal);
-      updateCommGateVisibility();
-      openTab('comm');
-      if (pfb) {
-        pfb.textContent = currentLang === 'en'
-          ? ('Activated code ' + codeVal + ' successfully.')
-          : ('تم تفعيل الكود ' + codeVal + ' بنجاح!');
-      }
+      completeActivationSession(numVal, codeVal);
     }
 
     async function requestActivationCard(tier) {
+      clearAllFieldErrors();
       const nameEl = document.getElementById('reg-name');
       const phoneEl = document.getElementById('reg-phone');
       const emailEl = document.getElementById('reg-email');
@@ -1991,10 +2255,25 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const region = ((regionEl && regionEl.value) || 'YE').trim();
       const fb = document.getElementById('reg-code-feedback');
       const preview = document.getElementById('issued-card-preview');
-      if (!name || !phone) {
-        if (fb) fb.textContent = currentLang === 'en' ? 'Enter your full name and phone/ID first.' : 'يرجى إدخال الاسم الكامل ورقم الهاتف أو المعرّف أولاً.';
+
+      let hasErr = false;
+      if (!name) {
+        setFieldError('reg-name', 'err-reg-name', 'الاسم الكامل مطلوب');
+        hasErr = true;
+      }
+      if (!phone) {
+        setFieldError('reg-phone', 'err-reg-phone', 'رقم الهاتف أو المعرّف مطلوب');
+        hasErr = true;
+      }
+      if (email && !isValidEmail(email)) {
+        setFieldError('reg-email', 'err-reg-email', 'صيغة البريد الإلكتروني غير صحيحة');
+        hasErr = true;
+      }
+      if (hasErr) {
+        if (fb) fb.textContent = 'يرجى استكمال الخانات المؤشّر عليها بالأحمر أولاً.';
         return;
       }
+
       localStorage.setItem('sanad_user_name', name);
       localStorage.setItem('sanad_user_phone', phone);
       if (email) localStorage.setItem('sanad_user_email', email);
@@ -2029,6 +2308,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     async function recoverMyCard() {
+      clearAllFieldErrors();
       const phoneInp = document.getElementById('reg-phone');
       const qNumInp = document.getElementById('quick-number-input');
       const codeInp = document.getElementById('reg-code-input');
@@ -2037,7 +2317,9 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const refOrCode = (((codeInp && codeInp.value) || (qCodeInp && qCodeInp.value) || '')).trim();
       const fb = document.getElementById('reg-code-feedback') || document.getElementById('protocol-feedback');
       const preview = document.getElementById('issued-card-preview');
+
       if (!phone && !refOrCode) {
+        setFieldError('quick-code-input', 'err-quick-code', 'أدخل الرقم أو كود التفعيل (8 أرقام) لاستعادة البطاقة');
         if (fb) fb.textContent = 'أدخل الرقم أو كود التفعيل أو معرّف المرجعة لاستعادة بطاقتك.';
         return;
       }
@@ -2092,15 +2374,19 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     function verifyAndActivateCode() {
+      clearAllFieldErrors();
       const codeInp = document.getElementById('reg-code-input');
+      const numInp = document.getElementById('reg-phone');
       const fb = document.getElementById('reg-code-feedback');
       const val = (((codeInp && codeInp.value) || '')).trim();
+      const numVal = (((numInp && numInp.value) || localStorage.getItem('sanad_active_number') || '')).trim();
+
       if (!/^\d{8}$/.test(val)) {
+        setFieldError('reg-code-input', 'err-reg-code', 'كود التفعيل يجب أن يتكون من 8 أرقام');
         if (fb) fb.textContent = 'يرجى إصدار أو استعادة كود تفعيل صحيح مكوّن من 8 أرقام.';
         return;
       }
-      localStorage.setItem('sanad_activated_code', val);
-      updateCommGateVisibility();
+      completeActivationSession(numVal, val);
     }
 
     function openTab(tabName) {
@@ -2711,6 +2997,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         jumpToTalk: () => openTab('comm'),
         quickActivateCode,
         recoverMyCard,
+        toggleCardDrawer,
+        reopenOnboardingDrawer,
         playRealIvrGreeting,
         stopRealIvrGreeting,
         toggleReadingGuide,
@@ -3189,26 +3477,56 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname === '/api/cards/email-copy') {
     const body = await readJsonBody(req);
     const email = String(body.email || '').trim().slice(0, 120);
-    if (!email || !email.includes('@')) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       return sendJson(res, 400, { ok: false, message: 'البريد الإلكتروني غير صالح.' });
     }
+    const num = String(body.number || '').trim();
+    const code = String(body.activationCode || '').trim();
+    const refId = String(body.refId || '').trim();
+    const simCode = String(body.simCode || 'SIM-ESS').trim();
+
+    const smtpResult = await sendRealSmtpEmail({
+      to: email,
+      subject: `نسخة السنترال -- بطاقة سند (${num || '88XXXXXX'})`,
+      textBody: [
+        'سند للتقنية والاتصالات والأنظمة الذكية -- نسخة السنترال',
+        `رقم الشريحة: ${num || 'غير محدد'}`,
+        `كود التفعيل: ${code || 'غير محدد'}`,
+        `فئة الشريحة: ${simCode}`,
+        `رقم المرجع: ${refId || 'غير محدد'}`
+      ].join('\n')
+    });
+
     const dispatchRecord = {
       id: createId('eml'),
       email,
-      number: String(body.number || '').trim(),
-      activationCode: String(body.activationCode || '').trim(),
-      refId: String(body.refId || '').trim(),
-      simCode: String(body.simCode || 'SIM-ESS').trim(),
+      number: num,
+      activationCode: code,
+      refId,
+      simCode,
+      smtpDelivered: smtpResult.sent,
+      smtpStatus: smtpResult.reason,
       createdAt: new Date().toISOString()
     };
     store.emailDispatches.push(dispatchRecord);
     if (store.emailDispatches.length > 200) store.emailDispatches = store.emailDispatches.slice(-200);
-    logAudit('central_email_copy', `نسخة السنترال إلى ${email} (${dispatchRecord.number || 'بدون رقم'})`);
+    logAudit('central_email_copy', `نسخة السنترال إلى ${email} (${smtpResult.sent ? 'تم الإرسال عبر SMTP' : 'مسجلة في السيرفر'})`);
     markDirty(true);
+
+    if (smtpResult.sent) {
+      return sendJson(res, 200, {
+        ok: true,
+        delivered: true,
+        dispatchId: dispatchRecord.id,
+        message: `تم إرسال نسخة السنترال فعلياً إلى البريد الإلكتروني: ${email}`
+      });
+    }
+
     return sendJson(res, 200, {
       ok: true,
+      delivered: false,
       dispatchId: dispatchRecord.id,
-      message: `تم تسجيل وإرسال نسخة السنترال إلى البريد الإلكتروني: ${email}`
+      message: `تم تسجيل نسخة السنترال للبريد ${email} على السيرفر، ولم يصل بريد خارجي لأن إعدادات SMTP غير مضافة في متغيرات السيرفر بعد (SMTP_HOST / SMTP_USER / SMTP_PASS).`
     });
   }
 
@@ -3256,7 +3574,7 @@ const server = http.createServer(async (req, res) => {
 
     existingList.push(card);
     store.cardsRegistry[phone] = existingList;
-    if (email && email.includes('@')) {
+    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       store.emailDispatches.push({
         id: createId('eml'),
         email,

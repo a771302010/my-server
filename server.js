@@ -14,6 +14,7 @@ const HOST = '0.0.0.0';
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || '88888888';
 const CODE_SECRET = process.env.SANAD_CODE_SECRET || 'sanad-88-protocol-secret-key';
 const CODE_TTL_MS = 5 * 60 * 1000;
+const REPORT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const DATA_DIR = path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
 
@@ -37,7 +38,7 @@ function createBasePlatformModel() {
     radioTitle: 'راديو سند -- القناة الأولى',
     radioTicker: 'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
     adminNotice: 'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
-    serverReleaseNote: 'تحديث نظامي: ترتيب البطاقة للإصدار والرقم والكود فقط، إضافة قائمة البلدان والعالم، وترجمة متكاملة للغتين.',
+    serverReleaseNote: 'تحديث نظامي: إزالة البيانات المثبتة من البطاقة، ربط عدّاد الـ 5 دقائق بلحظة الإصدار، إضافة إدارة الصلاحيات والمشتركين، وتقرير آلي كل 24 ساعة عبر البريد.',
     subscriptionGuideText: 'خطوات التفعيل: 1) أدخل الاسم والبريد الإلكتروني (ورقم الجوال اختياري). 2) أصدر الكود وأرسل النسخة إلى الإيميل؛ يبدأ عدّاد الـ 5 دقائق من لحظة إصدار الكود. 3) فعّل الكود للدخول المباشر.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
@@ -97,6 +98,8 @@ const defaultStore = {
   ],
   cardsRegistry: {},
   emailDispatches: [],
+  dailyReportsHistory: [],
+  lastDailyReportAt: '',
   specialAdminPool: SPECIAL_ADMIN_NUMBERS,
   lastSandboxStagedAt: new Date().toISOString(),
   lastPublishedAt: new Date().toISOString(),
@@ -152,6 +155,8 @@ function loadStore() {
           : [{ id: 'snap-init', label: 'لقطة مرجعية', createdAt: new Date().toISOString(), data: cloneData(liveNorm) }],
         cardsRegistry: parsed.cardsRegistry && typeof parsed.cardsRegistry === 'object' ? parsed.cardsRegistry : {},
         emailDispatches: Array.isArray(parsed.emailDispatches) ? parsed.emailDispatches : [],
+        dailyReportsHistory: Array.isArray(parsed.dailyReportsHistory) ? parsed.dailyReportsHistory : [],
+        lastDailyReportAt: parsed.lastDailyReportAt || '',
         specialAdminPool: SPECIAL_ADMIN_NUMBERS,
         lastSandboxStagedAt: parsed.lastSandboxStagedAt || new Date().toISOString(),
         lastPublishedAt: parsed.lastPublishedAt || new Date().toISOString(),
@@ -398,6 +403,82 @@ function sendRealSmtpEmail({ to, subject, textBody }) {
   });
 }
 
+function getAllIssuedCards() {
+  const out = [];
+  Object.values(store.cardsRegistry || {}).forEach((list) => {
+    if (Array.isArray(list)) {
+      list.forEach((c) => out.push(c));
+    }
+  });
+  return out;
+}
+
+function buildSubscribersReportSummary() {
+  const allCards = getAllIssuedCards();
+  const uniqueAccounts = Object.keys(store.cardsRegistry || {}).length;
+  return {
+    generatedAt: new Date().toISOString(),
+    usersCount: store.usersCount,
+    uniqueAccounts,
+    totalSubscribersCards: allCards.length,
+    messagesCount: (store.live.messages || []).length,
+    callsCount: (store.live.calls || []).length,
+    emailDispatchesCount: (store.emailDispatches || []).length
+  };
+}
+
+async function runDailySubscribersReport({ targetEmail, trigger = 'auto_24h' } = {}) {
+  const summary = buildSubscribersReportSummary();
+  const recipient = String(
+    targetEmail ||
+    process.env.REPORT_EMAIL ||
+    process.env.SMTP_USER ||
+    process.env.SMTP_FROM ||
+    ''
+  ).trim();
+
+  let smtpResult = { sent: false, reason: 'no_recipient_or_smtp' };
+  if (recipient && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(recipient)) {
+    smtpResult = await sendRealSmtpEmail({
+      to: recipient,
+      subject: `تقرير المشتركين الدوري (24 ساعة) -- ${store.live.appName}`,
+      textBody: [
+        `تقرير آلي من سيرفر: ${store.live.appName}`,
+        `الوقت: ${summary.generatedAt}`,
+        `إجمالي البطاقات / المشتركين الصادرة: ${summary.totalSubscribersCards}`,
+        `عدد الحسابات المسجلة: ${summary.uniqueAccounts}`,
+        `إجمالي زيارات العملاء: ${summary.usersCount}`,
+        `عدد الرسائل الحالية: ${summary.messagesCount}`,
+        `عدد المكالمات المسجلة: ${summary.callsCount}`,
+        `عدد نسخ البريد الصادرة: ${summary.emailDispatchesCount}`
+      ].join('\n')
+    });
+  }
+
+  const record = {
+    id: createId('rpt'),
+    trigger,
+    recipient: recipient || 'غير محدد',
+    smtpDelivered: Boolean(smtpResult.sent),
+    smtpReason: smtpResult.reason || '',
+    summary,
+    createdAt: summary.generatedAt
+  };
+
+  store.dailyReportsHistory.push(record);
+  if (store.dailyReportsHistory.length > 60) {
+    store.dailyReportsHistory = store.dailyReportsHistory.slice(-60);
+  }
+  store.lastDailyReportAt = summary.generatedAt;
+  logAudit('daily_subscribers_report', `تقرير (${trigger}) · المشتركون: ${summary.totalSubscribersCards} · البريد: ${record.recipient}`);
+  markDirty(true);
+  return record;
+}
+
+setInterval(() => {
+  runDailySubscribersReport({ trigger: 'auto_24h' }).catch(() => {});
+}, REPORT_INTERVAL_MS).unref();
+
 function getTierSpec(tierKey) {
   switch (tierKey) {
     case 'diamond':
@@ -590,10 +671,10 @@ function renderAdminLoginGate({ model }) {
 <body>
   <div class="gate-card">
     <span class="badge">🛡️ النسخة التجريبية والإدارة -- سند</span>
-    <h2 style="margin:0 0 6px;">دخول النسخة التجريبية</h2>
-    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النسخة التجريبية وأدوات الترحيل والاعتماد والاسترجاع.</div>
+    <h2 style="margin:0 0 6px;">دخول النسخة التجريبية والإدارة</h2>
+    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النسخة التجريبية، الصلاحيات، المشتركين، وتقارير الـ 24 ساعة.</div>
     <input id="admin-pass-field" type="password" placeholder="أدخل كلمة سر الإدارة" onkeydown="if(event.key==='Enter')doAdminLogin()" />
-    <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">دخول النسخة التجريبية</button>
+    <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">دخول الإدارة والتجريبي</button>
     <div id="admin-login-err" class="muted" style="margin-top:10px;color:#fca5a5;"></div>
   </div>
   <script>
@@ -614,11 +695,11 @@ function renderAdminLoginGate({ model }) {
           if (err) { err.style.color = '#6ee7b7'; err.textContent = 'تم الدخول بنجاح...'; }
           window.location.reload();
         } else {
-          if (btn) { btn.disabled = false; btn.textContent = 'دخول النسخة التجريبية'; }
+          if (btn) { btn.disabled = false; btn.textContent = 'دخول الإدارة والتجريبي'; }
           if (err) { err.style.color = '#fca5a5'; err.textContent = data.error || 'كلمة السر غير صحيحة.'; }
         }
       } catch (_) {
-        if (btn) { btn.disabled = false; btn.textContent = 'دخول النسخة التجريبية'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'دخول الإدارة والتجريبي'; }
         if (err) { err.style.color = '#fca5a5'; err.textContent = 'تعذر الاتصال بالسيرفر.'; }
       }
     }
@@ -634,6 +715,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
   const memMb = Math.round((process.memoryUsage().rss || 0) / (1024 * 1024));
   const uptimeText = formatUptime(process.uptime());
+  const allIssuedCards = getAllIssuedCards();
+  const subscribersCount = allIssuedCards.length;
   const snapshotsMeta = (store.snapshots || []).map((sp) => ({
     id: sp.id,
     label: sp.label,
@@ -644,6 +727,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
   const snapshotsJson = safeJsonScript(snapshotsMeta);
   const stagedSectionsJson = safeJsonScript(store.stagedSections || {});
   const specialPoolJson = safeJsonScript(SPECIAL_ADMIN_NUMBERS);
+  const issuedCardsJson = safeJsonScript(allIssuedCards.slice(-40));
+  const reportsHistoryJson = safeJsonScript((store.dailyReportsHistory || []).slice(-15));
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
   const ivrUrlJson = safeJsonScript(model.ivrAudioUrl || '');
@@ -686,6 +771,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       -webkit-touch-callout: none;
     }
     .container { max-width: 1080px; margin: 0 auto; }
+    .client-admin-return-bar {
+      background: rgba(56,189,248,0.12);
+      border: 1px solid rgba(56,189,248,0.38);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
     .sandbox-bar {
       background: rgba(245,158,11,0.14);
       border: 1px solid rgba(245,158,11,0.45);
@@ -998,6 +1090,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 </head>
 <body>
   <div class="container">
+    ${!isAdminMode ? `
+      <div class="client-admin-return-bar between">
+        <span class="muted" style="color:#bae6fd;">مسار العملاء النشط · للتنقل إلى الإدارة والنسخة التجريبية:</span>
+        <a class="btn btn-sm btn-sky" href="/admin" style="text-decoration:none;">🛡️ العودة إلى الإدارة والتجريبي</a>
+      </div>
+    ` : ''}
+
     ${isAdminMode && authed ? `
       <div class="sandbox-bar">
         <div class="between">
@@ -1381,8 +1480,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     ${isAdminMode && authed ? `
       <div class="card">
-        <h3 style="margin-top:0;">إدارة النسخة التجريبية -- ترحيل فقرة بفقرة، اعتماد ما يعجبك، واسترجاع من السيرفر</h3>
+        <h3 style="margin-top:0;">الإدارة العامة والصلاحيات وتقرير المشتركين (24 ساعة)</h3>
         <div class="grid-cards" style="margin-bottom:14px;">
+          <div class="box">
+            <div class="muted">إجمالي المشتركين / البطاقات</div>
+            <div style="font-size:18px;font-weight:800;margin-top:4px;color:#6ee7b7;">${subscribersCount}</div>
+          </div>
           <div class="box">
             <div class="muted">زيارات العملاء</div>
             <div style="font-size:17px;font-weight:800;margin-top:4px;">${store.usersCount}</div>
@@ -1395,10 +1498,22 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <div class="muted">الذاكرة والتشغيل</div>
             <div style="font-size:14px;font-weight:800;margin-top:4px;">${memMb} MB · ${uptimeText}</div>
           </div>
-          <div class="box">
-            <div class="muted">آخر ترحيل للعملاء</div>
-            <div style="font-size:12px;font-weight:700;margin-top:6px;color:#6ee7b7;" dir="ltr">${escapeHtml(store.lastPublishedAt)}</div>
+        </div>
+
+        <div class="box" style="margin-bottom:14px;">
+          <div class="between">
+            <div>
+              <strong style="color:#38bdf8;">التقرير الآلي للمشتركين كل 24 ساعة عبر البريد الإلكتروني</strong>
+              <div class="muted" style="margin-top:4px;">يُرسل تلقائياً كل 24 ساعة من السيرفر بعدد المشتركين والنشاط، ويمكن إرساله فوراً الآن.</div>
+              <div class="muted" style="margin-top:4px;" dir="ltr">آخر تقرير: ${escapeHtml(store.lastDailyReportAt || 'لم يُرسل بعد')}</div>
+            </div>
+            <div class="row">
+              <input id="adm-report-email" type="email" placeholder="بريد استلام التقرير (اختياري)" dir="ltr" style="max-width:240px;" />
+              <button class="btn btn-sm btn-sky" type="button" data-action="sendReportNow">إرسال تقرير الآن</button>
+            </div>
           </div>
+          <div id="subscribers-list-box" style="margin-top:12px;"></div>
+          <div id="reports-history-box" style="margin-top:12px;"></div>
         </div>
 
         <div class="box" style="margin-bottom:14px;">
@@ -1496,6 +1611,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     const SNAPSHOTS = ${snapshotsJson};
     const STAGED_SECTIONS = ${stagedSectionsJson};
     const SPECIAL_ADMIN_POOL = ${specialPoolJson};
+    const ISSUED_CARDS = ${issuedCardsJson};
+    const REPORTS_HISTORY = ${reportsHistoryJson};
     const IS_SANDBOX_VIEW = ${isSandboxView ? 'true' : 'false'};
     const IS_ADMIN_AUTHED = ${authed ? 'true' : 'false'};
     const REQUIRE_CODE_FOR_MSG = ${model.requireCodeForMessaging ? 'true' : 'false'};
@@ -2048,7 +2165,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
     }
 
-    // البطاقة تعرض الإصدار والرقم والكود ورمز QR فقط بدون الاسم أو الجوال أو الإيميل
     function renderPassCardHtml(card) {
       const pack = I18N[currentLang];
       const simCode = card.simCode || 'SIM-ESS';
@@ -2815,6 +2931,47 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
     }
 
+    function renderSubscribersAndReports() {
+      const subBox = document.getElementById('subscribers-list-box');
+      const repBox = document.getElementById('reports-history-box');
+      if (subBox) {
+        if (!ISSUED_CARDS.length) {
+          subBox.innerHTML = '<div class="muted">لا توجد بطاقات مشتركة مسجلة بعد.</div>';
+        } else {
+          subBox.innerHTML = '<div style="font-weight:700;margin-bottom:6px;color:#6ee7b7;">سجل المشتركين / البطاقات الصادرة (' + ISSUED_CARDS.length + '):</div>' +
+            ISSUED_CARDS.slice().reverse().slice(0, 10).map((c) =>
+              '<div class="ch-card between" style="padding:8px 10px;margin-bottom:6px;">' +
+                '<div><strong>' + esc(c.holderName || '') + '</strong> · <span dir="ltr">' + esc(c.number || '') + '</span> <span class="badge">' + esc(c.simCode || '') + '</span></div>' +
+                '<div class="muted" dir="ltr">' + esc(c.email || c.region || '') + '</div>' +
+              '</div>'
+            ).join('');
+        }
+      }
+      if (repBox && REPORTS_HISTORY.length) {
+        repBox.innerHTML = '<div style="font-weight:700;margin-bottom:6px;color:#fde047;">سجل التقارير الدورية:</div>' +
+          REPORTS_HISTORY.slice().reverse().slice(0, 5).map((r) =>
+            '<div class="ch-card" style="padding:8px 10px;margin-bottom:6px;">' +
+              '<div style="font-size:12px;font-weight:700;">المشتركون: ' + esc((r.summary && r.summary.totalSubscribersCards) || 0) + ' · إلى: <span dir="ltr">' + esc(r.recipient || '') + '</span></div>' +
+              '<div class="muted" dir="ltr">' + esc(r.createdAt || '') + '</div>' +
+            '</div>'
+          ).join('');
+      }
+    }
+
+    async function sendReportNow() {
+      const repInp = document.getElementById('adm-report-email');
+      const targetEmail = (((repInp && repInp.value) || '')).trim();
+      setAdminFeedback('جاري إعداد وإرسال تقرير المشتركين...');
+      const res = await fetch('/api/admin/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_subscribers_report_now', targetEmail })
+      });
+      const data = await res.json();
+      setAdminFeedback(data.message || 'تم إعداد التقرير.', !res.ok || !data.ok);
+      if (data.ok) setTimeout(() => window.location.reload(), 250);
+    }
+
     function renderStagedSectionsList() {
       const wrap = document.getElementById('staged-sections-list');
       if (!wrap) return;
@@ -3092,6 +3249,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         shareLink,
         copyStoredCard,
         printPage: () => window.print(),
+        sendReportNow,
         stageAllToSandbox,
         publishApprovedToClients,
         syncFromClients,
@@ -3163,6 +3321,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       applyLanguage(currentLang);
       bindAllEvents();
       renderRadioList();
+      renderSubscribersAndReports();
       renderStagedSectionsList();
       renderSnapshotsList();
       updatePlatformAccessState();
@@ -3347,6 +3506,18 @@ const server = http.createServer(async (req, res) => {
     const body = await readJsonBody(req);
     const action = String(body.action || '').trim();
     const s = store.sandbox;
+
+    if (action === 'send_subscribers_report_now') {
+      const rep = await runDailySubscribersReport({
+        targetEmail: String(body.targetEmail || '').trim(),
+        trigger: 'manual_admin'
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        report: rep,
+        message: `تم إنشاء التقرير (المشتركون: ${rep.summary.totalSubscribersCards}) إلى ${rep.recipient}${rep.smtpDelivered ? ' وتم إرساله عبر SMTP.' : ' (مسجل على السيرفر؛ أضف SMTP_HOST/SMTP_USER/SMTP_PASS لإرسال البريد الخارجي).'}`
+      });
+    }
 
     if (action === 'decide_section') {
       const secKey = String(body.sectionKey || '').trim();

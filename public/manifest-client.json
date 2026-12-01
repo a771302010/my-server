@@ -1,22 +1,18 @@
 {
-  "id": "/?pwa=client",
-  "name": "سند - المنصة الذكية للاتصال",
+  "name": "سند -- منصة العملاء",
   "short_name": "سند",
-  "description": "منصة سند للاتصال والتواصل الفوري",
+  "lang": "ar",
+  "dir": "rtl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0d151c",
-  "theme_color": "#134e5e",
-  "dir": "rtl",
-  "lang": "ar",
+  "background_color": "#0B192C",
+  "theme_color": "#0B192C",
   "icons": [
     {
       "src": "/icons/sanad-client-icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "type": "image/svg+xml"
     }
   ]
 }

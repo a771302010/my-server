@@ -10,6 +10,7 @@ const { URL } = require('url');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || '88888888';
+const CODE_SECRET = process.env.SANAD_CODE_SECRET || 'sanad-88-protocol-secret-key';
 const DATA_DIR = path.join(__dirname, 'data');
 const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
 
@@ -22,9 +23,11 @@ function createBasePlatformModel() {
     appName: 'شركة سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
     radioTitle: 'قنوات راديو سند',
     radioTicker: 'قنوات راديو سند · القناة 2: إذاعة القرآن الكريم المباشرة · البورصة العالمية · الطقس · مواقيت الصلاة · الذكاء الصناعي',
-    adminNotice: 'النظام متصل ويعمل ببروتوكول شركة سند لتفعيل الكود والنسخة التجريبية المستقلة مع الاسترجاع الفوري.',
-    serverReleaseNote: 'تحديث السيرفر: تطوير صندوق كتابة الرسائل ليحاكي تطبيقات المراسلة على الجوال، وترقية استمارة تفعيل الكود ببروتوكول شركة سند وربطها بالدليل الصوتي.',
+    adminNotice: 'النظام متصل ويعمل ببروتوكول شركة سند (88) مع بطاقات الرقم والكود والنسخة التجريبية المستقلة.',
+    serverReleaseNote: 'تحديث السيرفر: تسعير تصاعدي حسب سهولة الرقم، بطاقة رقم وكود قابلة للتصوير والمراجعة والاسترجاع، ودعم العربية والإنجليزية وصياغة تجارية لائقة لليمن والأسواق الدولية.',
     requireCodeForMessaging: true,
+    basePriceUsd: 1,
+    maxNumbersPerUser: 10,
     maintenanceMode: false,
     chatLocked: false,
     callsLocked: false,
@@ -49,7 +52,7 @@ function createBasePlatformModel() {
       {
         id: 'msg-1',
         sender: 'بروتوكول شركة سند',
-        text: 'مرحباً بك في برنامج سند. تم تفعيل حسابك وفق بروتوكول شركة سند بنجاح.',
+        text: 'مرحباً بك في شركة سند. بطاقة رقمك وكود التفعيل محفوظة ويمكن مراجعتها في أي وقت.',
         status: 'delivered',
         ts: new Date().toISOString()
       }
@@ -75,12 +78,13 @@ const defaultStore = {
       data: cloneData(baseModel)
     }
   ],
+  cardsRegistry: {},
   lastPublishedAt: new Date().toISOString(),
   auditLog: [
     {
       id: 'aud-1',
       action: 'system_init',
-      detail: 'تشغيل النسخة التجريبية المستقلة وبروتوكول تفعيل الكود ولقطات الاسترجاع',
+      detail: 'تشغيل نظام البطاقات والأرقام 88 واللغة العربية/الإنجليزية',
       ts: new Date().toISOString()
     }
   ],
@@ -96,6 +100,8 @@ function normalizeModel(src) {
     adminNotice: s.adminNotice || baseModel.adminNotice,
     serverReleaseNote: s.serverReleaseNote || baseModel.serverReleaseNote,
     requireCodeForMessaging: typeof s.requireCodeForMessaging === 'boolean' ? s.requireCodeForMessaging : true,
+    basePriceUsd: Number(s.basePriceUsd) > 0 ? Number(s.basePriceUsd) : 1,
+    maxNumbersPerUser: Number(s.maxNumbersPerUser) >= 1 ? Math.min(20, Number(s.maxNumbersPerUser)) : 10,
     maintenanceMode: Boolean(s.maintenanceMode),
     chatLocked: Boolean(s.chatLocked),
     callsLocked: Boolean(s.callsLocked),
@@ -121,6 +127,7 @@ function loadStore() {
         snapshots: Array.isArray(parsed.snapshots) && parsed.snapshots.length
           ? parsed.snapshots
           : [{ id: 'snap-init', label: 'لقطة مرجعية', createdAt: new Date().toISOString(), data: cloneData(liveNorm) }],
+        cardsRegistry: parsed.cardsRegistry && typeof parsed.cardsRegistry === 'object' ? parsed.cardsRegistry : {},
         lastPublishedAt: parsed.lastPublishedAt || new Date().toISOString(),
         auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : defaultStore.auditLog,
         updatedAt: parsed.updatedAt || new Date().toISOString()
@@ -278,8 +285,76 @@ function fetchJsonRemote(urlStr, timeoutMs = 5000) {
   });
 }
 
-function generate8DigitCode() {
-  return String(crypto.randomInt(10000000, 100000000));
+function getTierSpec(tierKey) {
+  switch (tierKey) {
+    case 'diamond':
+      return {
+        tier: 'diamond',
+        nameAr: 'الشريحة الماسية (أرقام نادرة متماثلة)',
+        nameEn: 'Diamond Tier (Rare Symmetrical)',
+        multiplier: 10
+      };
+    case 'gold':
+      return {
+        tier: 'gold',
+        nameAr: 'الشريحة الذهبية (أرقام متناسقة سهلة الحفظ)',
+        nameEn: 'Golden Tier (Easy & Balanced)',
+        multiplier: 5
+      };
+    case 'silver':
+      return {
+        tier: 'silver',
+        nameAr: 'الشريحة الفضية (أرقام سهلة التداول)',
+        nameEn: 'Silver Tier (Easy Recall)',
+        multiplier: 2.5
+      };
+    default:
+      return {
+        tier: 'standard',
+        nameAr: 'الشريحة القياسية (الأساسية)',
+        nameEn: 'Standard Tier (Base)',
+        multiplier: 1
+      };
+  }
+}
+
+function generateCardNumberAndCode(seedInput, tierKey) {
+  const usedNumbers = new Set(
+    Object.values(store.cardsRegistry || {}).flat().map((c) => c.number)
+  );
+  for (let i = 0; i < 300; i++) {
+    const hmac = crypto
+      .createHmac('sha256', CODE_SECRET)
+      .update(`${seedInput}:${tierKey}:${i}:${crypto.randomBytes(4).toString('hex')}`)
+      .digest('hex');
+    let num8 = '';
+    if (tierKey === 'diamond') {
+      const d = String(crypto.randomInt(1, 9));
+      num8 = '8888' + d.repeat(4);
+    } else if (tierKey === 'gold') {
+      const d = String(crypto.randomInt(1, 9));
+      const mid = String(parseInt(hmac.slice(0, 4), 16) % 100).padStart(2, '0');
+      num8 = '888' + d + d + mid;
+    } else if (tierKey === 'silver') {
+      const p1 = String(parseInt(hmac.slice(0, 4), 16) % 1000).padStart(3, '0');
+      num8 = '88' + p1 + p1.slice(-3);
+    } else {
+      const suffix6 = String(parseInt(hmac.slice(0, 8), 16) % 1000000).padStart(6, '0');
+      num8 = '88' + suffix6;
+    }
+
+    if (!usedNumbers.has(num8)) {
+      const actCode = String(crypto.randomInt(10000000, 100000000));
+      const refId = 'SND-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+      return { number: num8, activationCode: actCode, refId };
+    }
+  }
+  const fallbackNum = '88' + String(crypto.randomInt(100000, 999999));
+  return {
+    number: fallbackNum,
+    activationCode: String(crypto.randomInt(10000000, 100000000)),
+    refId: 'SND-' + crypto.randomBytes(3).toString('hex').toUpperCase()
+  };
 }
 
 function escapeHtml(str) {
@@ -298,24 +373,19 @@ function formatUptime(sec) {
   return `${h}س ${m}د ${r}ث`;
 }
 
-function buildAiAnswer(prompt) {
+function buildAiAnswer(prompt, lang = 'ar') {
   const q = String(prompt || '').trim();
+  if (lang === 'en') {
+    if (!q) return 'Welcome to Sanad AI. Ask about our 88-prefixed numbers, pricing tiers, or card recovery.';
+    return `Analyzed query: "${q}". Sanad numbers start with 88 with tiered pricing by memorability, issued on a recoverable card with an activation code.`;
+  }
   if (!q) {
-    return 'أهلاً بك في الذكاء الصناعي لشركة سند. اكتب سؤالك التقني أو التشغيلي وسأجيبك مباشرة.';
+    return 'أهلاً بك في الذكاء الصناعي لشركة سند. اسأل عن فئات الأرقام (88)، أو التسعير، أو استعادة بطاقة الكود والرقم.';
   }
-  if (q.includes('كود') || q.includes('تفعيل') || q.includes('استمارة') || q.includes('مراسلة')) {
-    return 'وفق بروتوكول شركة سند، يعبّئ العميل استمارة البيانات ويضغط زر طلب الكود ثم يفعّله لفتح صلاحية المراسلة والمجموعات والمكالمات.';
+  if (q.includes('كود') || q.includes('بطاقة') || q.includes('رقم') || q.includes('سعر') || q.includes('ذهبي')) {
+    return 'تبدأ أرقام سند بالبادئة 88 وتُصنّف حسب السهولة والندرة (قياسي، فضي، ذهبي، ماسي)، وتُصدر مع كود تفعيل في بطاقة رسمية قابلة للتصوير والمراجعة والاسترجاع بالاسم ورقم الهاتف أو معرّف المرجعة.';
   }
-  if (q.includes('استرجاع') || q.includes('ترحيل') || q.includes('تجريبي')) {
-    return 'عند الترحيل للعملاء تُحفظ لقطة استرجاع تلقائية، ويمكنك استرجاع أي لقطة سابقة بنقرة واحدة دون إيقاف النظام.';
-  }
-  if (q.includes('راديو') || q.includes('قناة') || q.includes('تردد') || q.includes('قرآن')) {
-    return 'يعرض قسم قنوات راديو سند القنوات المتاحة بالاسم والكود والتردد، بما فيها القناة الثانية: إذاعة القرآن الكريم المباشرة.';
-  }
-  if (q.includes('بورصة') || q.includes('نفط') || q.includes('ذهب') || q.includes('فضة') || q.includes('يوريا') || q.includes('دقيق') || q.includes('سكر')) {
-    return 'تضم البورصة العالمية النفط الخام، الذهب، الفضة، الدقيق، السكر، الأسمدة (اليوريا)، والعملات في قسم مستقل واضح.';
-  }
-  return `تم تحليل الاستفسار: "${q}". يمكنك اختبار التعديلات في النسخة التجريبية ثم ترحيلها أو استرجاع اللقطات السابقة عند الحاجة.`;
+  return `تم تحليل الاستفسار: "${q}". يمكنك تجربة التعديلات في النسخة التجريبية ثم ترحيلها أو استرجاع اللقطات السابقة عند الحاجة.`;
 }
 
 function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
@@ -324,15 +394,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
   const channelsJson = JSON.stringify(model.channels || []).replace(/</g, '\\u003c');
   const groupsJson = JSON.stringify(model.groups || []).replace(/</g, '\\u003c');
   const snapshotsJson = JSON.stringify(store.snapshots || []).replace(/</g, '\\u003c');
-  const welcomeGuideScript =
-    'أهلاً بكَ في شَرِكَةِ سَنَد؛ المِنَصَّةِ الشّامِلَةِ لِلاتِّصالِ وَالإِعلامِ وَالخَدَماتِ الذَّكِيَّةِ. لِبَدءِ التَّفعِيلِ وَالمُراسَلَةِ؛ أَدخِلِ اسمَكَ الكامِلَ وَرَقَمَ هاتِفِكَ في استِمارَةِ شَرِكَةِ سَنَد، ثُمَّ اضغَط زِرَّ طَلبِ الكُودِ وَفَعِّلهُ. وَسَتَجِدُ في سَنَد: قَنَواتِ راديو سَنَد، وَالبُورصَةَ العالَمِيَّة، وَالطَّقس، وَمَواقِيتَ الصَّلاة، وَالذَّكاءَ الصِّناعِي، وَالرَّسائِلَ وَالمَجمُوعاتِ وَالمُكالَماتِ بِكُلِّ سُهُولَةٍ.';
-  const formGuideScript =
-    'إرشادُ استِمارَةِ شَرِكَةِ سَنَد: أَوَّلاً؛ اكتبِ اسمَكَ الكامِلَ وَرَقَمَ هاتِفِكَ. ثانِياً؛ اضغَط زِرَّ طَلبِ كُودِ التَّفعِيلِ لِيَظهَرَ لَكَ رَمزٌ مِن ثَمانِيَةِ أَرقامٍ. ثالثاً؛ اضغَط زِرَّ تَفعِيلِ الكُودِ وَالدُّخُولِ لِيُفتَحَ لَكَ قِسمُ الرَّسائِلِ وَالمَجمُوعاتِ وَالمُكالَماتِ بِشَكلٍ رَسمِيٍّ وَآمِنٍ.';
-  const welcomeGuideJson = JSON.stringify(welcomeGuideScript).replace(/</g, '\\u003c');
-  const formGuideJson = JSON.stringify(formGuideScript).replace(/</g, '\\u003c');
+  const basePriceUsd = Number(model.basePriceUsd || 1);
+  const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
 
   return `<!doctype html>
-<html lang="ar" dir="rtl">
+<html id="html-root" lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -348,6 +414,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       --green: #22c55e;
       --sky: #38bdf8;
       --amber: #f59e0b;
+      --gold: #eab308;
+      --diamond: #a855f7;
       --red: #ef4444;
       --border: rgba(255,255,255,0.1);
     }
@@ -385,6 +453,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       padding: 14px 16px;
       margin-bottom: 12px;
     }
+    .sanad-pass-card {
+      background: linear-gradient(135deg, rgba(20,38,66,0.96), rgba(13,27,48,0.98));
+      border: 1px solid rgba(234,179,8,0.45);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-top: 12px;
+    }
     header {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -413,7 +488,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       color: var(--text);
       border-radius: 14px;
       padding: 13px;
-      text-align: right;
+      text-align: start;
       font-weight: 800;
       font-size: 14px;
       cursor: pointer;
@@ -432,6 +507,21 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       padding: 16px;
       margin-bottom: 14px;
     }
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .tier-box {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .tier-silver { border-color: rgba(148,163,184,0.5); }
+    .tier-gold { border-color: rgba(234,179,8,0.6); }
+    .tier-diamond { border-color: rgba(168,85,247,0.65); }
     .btn {
       border: 0; border-radius: 10px; padding: 10px 14px;
       font-weight: 700; font-size: 13px; cursor: pointer;
@@ -440,6 +530,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
     .btn-sky { background: var(--sky); color: #082f49; }
     .btn-amber { background: var(--amber); color: #451a03; }
+    .btn-gold { background: var(--gold); color: #291d00; }
+    .btn-diamond { background: var(--diamond); color: #fff; }
     .btn-red { background: var(--red); color: #fff; }
     .btn-ghost { background: rgba(255,255,255,0.09); color: var(--text); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -515,7 +607,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       <div class="sandbox-bar">
         <div class="between">
           <div>
-            <strong>وضع الإدارة -- النسخة التجريبية المستقلة (مطابقة لنظام العملاء)</strong>
+            <strong id="lbl-sandbox-title">وضع الإدارة -- النسخة التجريبية المستقلة (مطابقة لنظام العملاء)</strong>
             <div class="muted" style="color:#fef3c7;">جرّب وعدّل في النسخة التجريبية أولاً، ثم رحّل للعملاء أو استرجع أي لقطة سابقة دون إيقاف النظام.</div>
           </div>
           <div class="row">
@@ -535,19 +627,26 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     ` : ''}
 
     <header>
-      <div style="font-size:18px;font-weight:800;">${escapeHtml(model.appName)}</div>
-      <div class="muted" style="margin-top:4px;">${escapeHtml(model.adminNotice)}</div>
+      <div class="between">
+        <div>
+          <div id="hdr-app-name" style="font-size:18px;font-weight:800;">${escapeHtml(model.appName)}</div>
+          <div id="hdr-notice" class="muted" style="margin-top:4px;">${escapeHtml(model.adminNotice)}</div>
+        </div>
+        <div class="row">
+          <button id="lang-toggle-btn" class="btn btn-sky" type="button" onclick="toggleLanguage()">English / عربي</button>
+        </div>
+      </div>
     </header>
 
     <div class="voice-guide-card">
       <div class="between">
         <div>
-          <span class="badge">المرشد الصوتي · دليل البدء والتفعيل</span>
-          <div style="font-weight:800;margin-top:6px;">استمع إلى الترحيب وإرشادات طلب الكود واستخدام سند</div>
+          <span id="vg-badge" class="badge">المرشد الصوتي · دليل البدء والتفعيل</span>
+          <div id="vg-title" style="font-weight:800;margin-top:6px;">استمع إلى الترحيب وإرشادات طلب الكود واستخدام سند</div>
         </div>
         <div class="row">
-          <button class="btn" type="button" onclick="speakGuideText(WELCOME_GUIDE_SCRIPT, 'voice-guide-status')">تشغيل المرشد الصوتي</button>
-          <button class="btn btn-ghost" type="button" onclick="stopGuideSpeech('voice-guide-status')">إيقاف الصوت</button>
+          <button id="vg-play-btn" class="btn" type="button" onclick="playWelcomeGuide()">تشغيل المرشد الصوتي</button>
+          <button id="vg-stop-btn" class="btn btn-ghost" type="button" onclick="stopGuideSpeech('voice-guide-status')">إيقاف الصوت</button>
         </div>
       </div>
       <div id="voice-guide-status" class="muted" style="margin-top:8px;color:#bae6fd;">
@@ -555,7 +654,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       </div>
     </div>
 
-    <div class="ticker">${escapeHtml(model.radioTicker)}</div>
+    <div id="ticker-bar" class="ticker">${escapeHtml(model.radioTicker)}</div>
 
     ${model.maintenanceMode ? `
       <div class="card">
@@ -564,13 +663,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       </div>
     ` : `
       <div class="nav-grid">
-        <button class="nav-tile active" type="button" onclick="openTab('radio', this)">قنوات راديو سند</button>
-        <button class="nav-tile" type="button" onclick="openTab('market', this)">البورصة العالمية</button>
-        <button class="nav-tile" type="button" onclick="openTab('weather', this)">الطقس</button>
-        <button class="nav-tile" type="button" onclick="openTab('prayers', this)">مواقيت الصلاة</button>
-        <button class="nav-tile" type="button" onclick="openTab('ai', this)">الذكاء الصناعي</button>
-        <button class="nav-tile" type="button" onclick="openTab('comm', this)">الرسائل والمجموعات والمكالمات</button>
-        <button class="nav-tile" type="button" onclick="openTab('settings', this)">الإعدادات</button>
+        <button id="nav-radio" class="nav-tile active" type="button" onclick="openTab('radio', this)">قنوات راديو سند</button>
+        <button id="nav-market" class="nav-tile" type="button" onclick="openTab('market', this)">البورصة العالمية</button>
+        <button id="nav-weather" class="nav-tile" type="button" onclick="openTab('weather', this)">الطقس</button>
+        <button id="nav-prayers" class="nav-tile" type="button" onclick="openTab('prayers', this)">مواقيت الصلاة</button>
+        <button id="nav-ai" class="nav-tile" type="button" onclick="openTab('ai', this)">الذكاء الصناعي</button>
+        <button id="nav-comm" class="nav-tile" type="button" onclick="openTab('comm', this)">الرسائل والمجموعات والمكالمات</button>
+        <button id="nav-settings" class="nav-tile" type="button" onclick="openTab('settings', this)">الإعدادات</button>
       </div>
 
       <!-- 1. قنوات راديو سند -->
@@ -654,18 +753,18 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
       </div>
 
-      <!-- 6. الرسائل والمجموعات والمكالمات (بروتوكول شركة سند + مساحة كتابة واسعة) -->
+      <!-- 6. الرسائل والمجموعات والمكالمات + استمارة البطاقة والكود -->
       <div id="tab-comm" class="pane">
         <div id="code-activation-gate" class="card" style="display:none;">
           <div class="between">
             <div>
-              <span class="badge">بروتوكول شركة سند الرسمي</span>
-              <div style="font-size:16px;font-weight:800;color:#fcd34d;margin-top:6px;">استمارة طلب وتفعيل كود الاشتراك</div>
+              <span class="badge">بروتوكول شركة سند · بطاقة الرقم والكود</span>
+              <div style="font-size:16px;font-weight:800;color:#fcd34d;margin-top:6px;">استمارة إصدار وتفعيل بطاقة الاشتراك</div>
             </div>
-            <button class="btn btn-sm btn-sky" type="button" onclick="speakGuideText(FORM_GUIDE_SCRIPT, 'reg-code-feedback')">شرح الاستمارة بالصوت</button>
+            <button class="btn btn-sm btn-sky" type="button" onclick="playFormGuide()">شرح الاستمارة بالصوت</button>
           </div>
           <div class="muted" style="margin-top:6px;">
-            للدخول إلى مراسلة مستخدمي «سند» والمجموعات والمكالمات، أكمل بياناتك واضغط «طلب وإصدار الكود» ثم «تفعيل الكود والدخول».
+            أدخل اسمك ورقم هاتفك لإصدار بطاقة «سند» المتضمنة <strong>الرقم</strong> و<strong>كود التفعيل</strong> مع إمكانية تصوير البطاقة وحفظها والرجوع إليها في أي وقت.
           </div>
           <div class="grid-cards" style="margin-top:12px;">
             <div>
@@ -676,13 +775,22 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               <label>رقم الهاتف أو المعرّف</label>
               <input id="reg-phone" placeholder="مثال: 770000000" />
             </div>
+            <div>
+              <label>السياق / المنطقة</label>
+              <select id="reg-region">
+                <option value="YE">اليمن (باقة ميسّرة / مدعومة)</option>
+                <option value="INTL">خارج اليمن / دولي (التسعير القياسي)</option>
+              </select>
+            </div>
           </div>
           <div class="row" style="margin-top:12px;">
-            <button class="btn btn-sky" type="button" onclick="requestActivationCode()">طلب وإصدار الكود</button>
-            <input id="reg-code-input" placeholder="كود التفعيل (8 أرقام)" style="max-width:220px;" dir="ltr" />
-            <button class="btn" type="button" onclick="verifyAndActivateCode()">تفعيل الكود والدخول</button>
+            <button class="btn btn-sky" type="button" onclick="requestActivationCard('standard')">إصدار البطاقة والكود</button>
+            <button class="btn btn-ghost" type="button" onclick="recoverMyCard()">استعادة بطاقتي المحفوظة</button>
+            <input id="reg-code-input" placeholder="كود التفعيل (8 أرقام)" style="max-width:210px;" dir="ltr" />
+            <button class="btn" type="button" onclick="verifyAndActivateCode()">تفعيل والدخول</button>
           </div>
           <div id="reg-code-feedback" style="margin-top:10px;font-size:13px;color:#86efac;"></div>
+          <div id="issued-card-preview" class="sanad-pass-card" style="display:none;"></div>
         </div>
 
         <div id="comm-unlocked-panel" class="card">
@@ -695,6 +803,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               <button class="btn btn-sm btn-sky" type="button" onclick="switchCommPanel('messages')">الرسائل</button>
               <button class="btn btn-sm btn-amber" type="button" onclick="switchCommPanel('groups')">المجموعات</button>
               <button class="btn btn-sm" type="button" onclick="switchCommPanel('calls')">المكالمات</button>
+              <button class="btn btn-sm btn-gold" type="button" onclick="switchCommPanel('tiers')">فئات الأرقام والبطاقة</button>
             </div>
           </div>
 
@@ -741,6 +850,39 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             </div>
             <div id="calls-list" style="margin-top:10px;"></div>
           </div>
+
+          <div id="comm-panel-tiers" style="display:none;margin-top:14px;">
+            <div class="muted">
+              تبدأ أرقام سند بالبادئة <strong>88</strong>، وكلما كان الرقم أسهل أو أكثر تميزاً زادت فئته وقيمته (حتى ${maxNumbersPerUser} أرقام لكل حساب، والحد الأدنى للبطاقة القياسية <strong>$${basePriceUsd}</strong>).
+            </div>
+            <div class="tier-grid">
+              <div class="tier-box">
+                <span class="badge">الأساسية · 1x</span>
+                <div style="font-weight:800;margin-top:6px;">الشريحة القياسية (88XXXXXX)</div>
+                <div class="muted" style="margin:6px 0;">السعر القياسي: $${basePriceUsd} (باقة ميسّرة محلياً في اليمن)</div>
+                <button class="btn btn-sm" type="button" onclick="issueTierCard('standard')">إصدار بطاقة قياسية</button>
+              </div>
+              <div class="tier-box tier-silver">
+                <span class="badge">الفضية · 2.5x</span>
+                <div style="font-weight:800;margin-top:6px;">الشريحة الفضية (سهل التداول)</div>
+                <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 2.5).toFixed(2)}</div>
+                <button class="btn btn-sm btn-sky" type="button" onclick="issueTierCard('silver')">إصدار بطاقة فضية</button>
+              </div>
+              <div class="tier-box tier-gold">
+                <span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">الذهبية · 5x</span>
+                <div style="font-weight:800;margin-top:6px;">الشريحة الذهبية (888XXXXX)</div>
+                <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 5).toFixed(2)}</div>
+                <button class="btn btn-sm btn-gold" type="button" onclick="issueTierCard('gold')">إصدار بطاقة ذهبية</button>
+              </div>
+              <div class="tier-box tier-diamond">
+                <span class="badge" style="background:rgba(168,85,247,0.25);color:#e9d5ff;">الماسية · 10x</span>
+                <div style="font-weight:800;margin-top:6px;">الشريحة الماسية (8888XXXX)</div>
+                <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 10).toFixed(2)}</div>
+                <button class="btn btn-sm btn-diamond" type="button" onclick="issueTierCard('diamond')">إصدار بطاقة ماسية</button>
+              </div>
+            </div>
+            <div id="unlocked-card-box" class="sanad-pass-card" style="display:none;"></div>
+          </div>
         </div>
       </div>
 
@@ -749,11 +891,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         <div class="card">
           <strong style="font-size:16px;">الإعدادات</strong>
           <div class="box" style="margin-top:12px;">
-            <strong style="color:#38bdf8;">التعليمات</strong>
+            <strong style="color:#38bdf8;">آلية البطاقة والكود والمرجعة</strong>
             <div class="muted" style="margin-top:6px;line-height:1.7;">
-              • اختر القناة المطلوبة من «قنوات راديو سند» للاستماع المباشر (بما فيها القناة الثانية: إذاعة القرآن الكريم المباشرة).<br/>
-              • انتقل بين «البورصة العالمية»، «الطقس»، «مواقيت الصلاة»، و«الذكاء الصناعي» كل قسم لحاله.<br/>
-              • في «الرسائل والمجموعات والمكالمات» يتم تفعيل الكود أولاً للعملاء الجدد قبل المراسلة.
+              • يحصل العميل على بطاقة رقم وكود رسمية واضحة يسهل تصويرها وحفظها في هاتفه.<br/>
+              • في حال نسيان الكود أو مراجعة «سند»، يمكن استعادة البطاقة عبر رقم الهاتف أو معرّف المرجعة (Ref ID).<br/>
+              • تتدرج أسعار البطاقات حسب سهولة الرقم وتميزه، مع باقات ميسّرة محلياً في اليمن وتسعير قياسي موحد في بقية الأسواق.
             </div>
           </div>
           <div class="box" style="margin-top:12px;">
@@ -803,6 +945,16 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <div id="snapshots-list"></div>
           </div>
 
+          <div class="grid-cards" style="margin-bottom:10px;">
+            <div>
+              <label>السعر الأساسي للبطاقة ($)</label>
+              <input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" />
+            </div>
+            <div>
+              <label>الحد الأقصى للأرقام لكل مستخدم</label>
+              <input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" />
+            </div>
+          </div>
           <div style="margin-bottom:10px;">
             <label>عنوان المنصة</label>
             <input id="adm-appName" value="${escapeHtml(model.appName)}" />
@@ -846,17 +998,97 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     const CHANNELS = ${channelsJson};
     const GROUPS = ${groupsJson};
     const SNAPSHOTS = ${snapshotsJson};
-    const WELCOME_GUIDE_SCRIPT = ${welcomeGuideJson};
-    const FORM_GUIDE_SCRIPT = ${formGuideJson};
     const IS_SANDBOX_VIEW = ${isSandboxView ? 'true' : 'false'};
     const REQUIRE_CODE_FOR_MSG = ${model.requireCodeForMessaging ? 'true' : 'false'};
-    let issuedCode = '';
+    const BASE_PRICE_USD = ${basePriceUsd};
+    const MAX_NUMBERS_PER_USER = ${maxNumbersPerUser};
+
+    const I18N = {
+      ar: {
+        lang: 'ar',
+        dir: 'rtl',
+        speechLang: 'ar-SA',
+        toggleBtn: 'English / عربي',
+        vgBadge: 'المرشد الصوتي · دليل البدء والتفعيل',
+        vgTitle: 'استمع إلى الترحيب وإرشادات طلب الكود واستخدام سند',
+        vgPlay: 'تشغيل المرشد الصوتي',
+        vgStop: 'إيقاف الصوت',
+        vgHint: 'اضغط «تشغيل المرشد الصوتي» لسماع الترحيب وكيفية إصدار البطاقة وتفعيل الكود والتعرف على أقسام البرنامج.',
+        welcomeSpeech: 'أهلاً بكَ في شَرِكَةِ سَنَد؛ المِنَصَّةِ الشّامِلَةِ لِلاتِّصالِ وَالإِعلامِ وَالخَدَماتِ الذَّكِيَّةِ. تُصدَرُ أَرقامُ سَنَد بِالبادِئَةِ ثَمانِيَةٍ وَثَمانِينَ مَعَ كُودِ تَفعِيلٍ في بِطاقَةٍ رَسمِيَّةٍ يُمكِنُ تَصوِيرُها وَحِفظُها وَاستِعادَتُها في أَيِّ وَقتٍ، مَعَ تَدَرُّجِ الفِئاتِ حَسَبَ السُّهُولَةِ وَالتَّمَيُّزِ.',
+        formSpeech: 'إرشادُ بِطاقَةِ شَرِكَةِ سَنَد: أَدخِلِ اسمَكَ الكامِلَ وَرَقَمَ هاتِفِكَ لِإِصدارِ بِطاقَةِ الرَّقمِ وَالكُودِ، صَوِّرِ البِطاقَةَ أَوِ احتَفِظ بِرَقمِ المَرجِعَةِ، ثُمَّ فَعِّلِ الكُودَ لِفَتحِ الرَّسائِلِ وَالمَجمُوعاتِ وَالمُكالَماتِ.',
+        tabs: {
+          radio: 'قنوات راديو سند',
+          market: 'البورصة العالمية',
+          weather: 'الطقس',
+          prayers: 'مواقيت الصلاة',
+          ai: 'الذكاء الصناعي',
+          comm: 'الرسائل والمجموعات والمكالمات',
+          settings: 'الإعدادات'
+        }
+      },
+      en: {
+        lang: 'en',
+        dir: 'ltr',
+        speechLang: 'en-US',
+        toggleBtn: 'عربي / English',
+        vgBadge: 'Voice Guide · Onboarding & Activation',
+        vgTitle: 'Listen to the welcome message, card & code protocol, and Sanad guide',
+        vgPlay: 'Play Voice Guide',
+        vgStop: 'Stop Audio',
+        vgHint: 'Press Play Voice Guide to hear how to get your Sanad card, activate your code, and navigate all sections.',
+        welcomeSpeech: 'Welcome to Sanad Company, the unified platform for communications, media, and smart services. Sanad numbers start with 88 and include an activation code on a recoverable card that you can screenshot and look up anytime, with tiered pricing by memorability.',
+        formSpeech: 'Sanad card guide: enter your full name and phone number to issue your number and activation code card, save or screenshot the card, then activate the code to unlock messages, groups, and calls.',
+        tabs: {
+          radio: 'Sanad Radio',
+          market: 'Global Markets',
+          weather: 'Weather',
+          prayers: 'Prayer Times',
+          ai: 'AI Assistant',
+          comm: 'Messages, Groups & Calls',
+          settings: 'Settings'
+        }
+      }
+    };
+
+    let currentLang = localStorage.getItem('sanad_lang') === 'en' ? 'en' : 'ar';
     let player = null;
     let curIdx = 0;
     let isPlaying = false;
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang === 'en' ? 'en' : 'ar';
+      localStorage.setItem('sanad_lang', currentLang);
+      const pack = I18N[currentLang];
+      const root = document.getElementById('html-root');
+      if (root) {
+        root.lang = pack.lang;
+        root.dir = pack.dir;
+      }
+      const setTxt = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+      setTxt('lang-toggle-btn', pack.toggleBtn);
+      setTxt('vg-badge', pack.vgBadge);
+      setTxt('vg-title', pack.vgTitle);
+      setTxt('vg-play-btn', pack.vgPlay);
+      setTxt('vg-stop-btn', pack.vgStop);
+      setTxt('voice-guide-status', pack.vgHint);
+      setTxt('nav-radio', pack.tabs.radio);
+      setTxt('nav-market', pack.tabs.market);
+      setTxt('nav-weather', pack.tabs.weather);
+      setTxt('nav-prayers', pack.tabs.prayers);
+      setTxt('nav-ai', pack.tabs.ai);
+      setTxt('nav-comm', pack.tabs.comm);
+      setTxt('nav-settings', pack.tabs.settings);
+    }
+
+    function toggleLanguage() {
+      applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
     }
 
     function stopGuideSpeech(statusId) {
@@ -866,10 +1098,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         }
       } catch (_) {}
       const el = document.getElementById(statusId || 'voice-guide-status');
-      if (el) el.textContent = 'تم إيقاف الدليل الصوتي.';
+      if (el) el.textContent = currentLang === 'en' ? 'Voice guide stopped.' : 'تم إيقاف الدليل الصوتي.';
     }
 
     function speakGuideText(scriptText, statusId) {
+      const pack = I18N[currentLang];
       const el = document.getElementById(statusId || 'voice-guide-status');
       if (!('speechSynthesis' in window)) {
         if (el) el.textContent = scriptText;
@@ -878,12 +1111,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(scriptText);
-        utter.lang = 'ar-SA';
+        utter.lang = pack.speechLang;
         utter.rate = 0.96;
         utter.pitch = 1.0;
         const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-        const arVoice = voices.find((v) => v && /^ar/i.test(v.lang || ''));
-        if (arVoice) utter.voice = arVoice;
+        const prefix = currentLang === 'en' ? /^en/i : /^ar/i;
+        const matched = voices.find((v) => v && prefix.test(v.lang || ''));
+        if (matched) utter.voice = matched;
         if (el) el.textContent = scriptText;
         utter.onerror = () => {
           if (el) el.textContent = scriptText;
@@ -892,6 +1126,27 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       } catch (_) {
         if (el) el.textContent = scriptText;
       }
+    }
+
+    function playWelcomeGuide() {
+      speakGuideText(I18N[currentLang].welcomeSpeech, 'voice-guide-status');
+    }
+
+    function playFormGuide() {
+      speakGuideText(I18N[currentLang].formSpeech, 'reg-code-feedback');
+    }
+
+    function renderPassCardHtml(card) {
+      return (
+        '<div class="between">' +
+          '<span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">بطاقة اشتراك سند الرسمية</span>' +
+          '<span class="muted" dir="ltr">' + esc(card.refId) + '</span>' +
+        '</div>' +
+        '<div style="margin-top:8px;font-size:15px;font-weight:800;">الرقم: <span dir="ltr" style="color:#38bdf8;">' + esc(card.number) + '</span> · كود التفعيل: <span dir="ltr" style="color:#86efac;">' + esc(card.activationCode) + '</span></div>' +
+        '<div class="muted" style="margin-top:6px;">المشترك: ' + esc(card.holderName) + ' · الهاتف: <span dir="ltr">' + esc(card.phone) + '</span></div>' +
+        '<div class="muted" style="margin-top:4px;">الفئة: ' + esc(card.tierNameAr) + ' · ' + esc(card.pricingNoteAr) + '</div>' +
+        '<div class="muted" style="margin-top:6px;color:#fde68a;">صوّر هذه البطاقة أو احفظ رقم المرجعة للرجوع إليها عند الحاجة.</div>'
+      );
     }
 
     function isClientCodeActivated() {
@@ -903,15 +1158,24 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const gate = document.getElementById('code-activation-gate');
       const panel = document.getElementById('comm-unlocked-panel');
       const badge = document.getElementById('active-user-badge');
+      const unlockedBox = document.getElementById('unlocked-card-box');
       const activated = isClientCodeActivated();
       if (gate) gate.style.display = activated ? 'none' : 'block';
       if (panel) panel.style.display = activated ? 'block' : 'none';
       const savedUser = localStorage.getItem('sanad_user_name');
+      const savedNumber = localStorage.getItem('sanad_active_number');
       const savedCode = localStorage.getItem('sanad_activated_code');
       if (badge && activated && savedCode) {
         badge.style.display = 'inline-block';
-        badge.textContent = (savedUser ? savedUser + ' · ' : '') + 'كود مفعل: ' + savedCode;
+        badge.textContent = (savedUser ? savedUser + ' · ' : '') + (savedNumber ? savedNumber + ' · ' : '') + savedCode;
       }
+      try {
+        const rawCard = localStorage.getItem('sanad_last_card');
+        if (unlockedBox && rawCard) {
+          unlockedBox.style.display = 'block';
+          unlockedBox.innerHTML = renderPassCardHtml(JSON.parse(rawCard));
+        }
+      } catch (_) {}
       if (activated) {
         loadMsgs();
         renderGroups();
@@ -919,21 +1183,95 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
     }
 
-    async function requestActivationCode() {
+    async function requestActivationCard(tier = 'standard') {
       const name = (((document.getElementById('reg-name') || {}).value) || '').trim();
       const phone = (((document.getElementById('reg-phone') || {}).value) || '').trim();
+      const region = (((document.getElementById('reg-region') || {}).value) || 'YE').trim();
       const fb = document.getElementById('reg-code-feedback');
+      const preview = document.getElementById('issued-card-preview');
       if (!name || !phone) {
         if (fb) fb.textContent = 'يرجى إدخال الاسم الكامل ورقم الهاتف أو المعرّف أولاً.';
         return;
       }
       localStorage.setItem('sanad_user_name', name);
-      const res = await fetch('/api/security/code');
+      localStorage.setItem('sanad_user_phone', phone);
+      localStorage.setItem('sanad_user_region', region);
+
+      const res = await fetch('/api/cards/issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phone, region, tier })
+      });
       const data = await res.json();
-      issuedCode = data.code || '';
+      if (!res.ok || !data.ok || !data.card) {
+        if (fb) fb.textContent = data.error || 'تعذر إصدار البطاقة.';
+        return;
+      }
+      const card = data.card;
+      localStorage.setItem('sanad_last_card', JSON.stringify(card));
+      localStorage.setItem('sanad_active_number', card.number);
       const codeInp = document.getElementById('reg-code-input');
-      if (codeInp) codeInp.value = issuedCode;
-      if (fb) fb.textContent = 'تم إصدار كود التفعيل الرسمي من شركة سند: ' + issuedCode + ' -- اضغط «تفعيل الكود والدخول».';
+      if (codeInp) codeInp.value = card.activationCode;
+      if (preview) {
+        preview.style.display = 'block';
+        preview.innerHTML = renderPassCardHtml(card);
+      }
+      if (fb) {
+        fb.textContent = 'تم إصدار بطاقتك بنجاح. راجع أو صوّر البطاقة ثم اضغط «تفعيل والدخول».';
+      }
+    }
+
+    async function recoverMyCard() {
+      const phone = (((document.getElementById('reg-phone') || {}).value) || localStorage.getItem('sanad_user_phone') || '').trim();
+      const refOrCode = (((document.getElementById('reg-code-input') || {}).value) || '').trim();
+      const fb = document.getElementById('reg-code-feedback');
+      const preview = document.getElementById('issued-card-preview');
+      if (!phone && !refOrCode) {
+        if (fb) fb.textContent = 'أدخل رقم الهاتف أو معرّف المرجعة لاستعادة بطاقتك.';
+        return;
+      }
+      const res = await fetch('/api/cards/lookup?phone=' + encodeURIComponent(phone) + '&q=' + encodeURIComponent(refOrCode));
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.card) {
+        if (fb) fb.textContent = data.error || 'لم يتم العثور على بطاقة مطابقة، يمكنك إصدار بطاقة جديدة.';
+        return;
+      }
+      const card = data.card;
+      localStorage.setItem('sanad_last_card', JSON.stringify(card));
+      localStorage.setItem('sanad_active_number', card.number);
+      const codeInp = document.getElementById('reg-code-input');
+      if (codeInp) codeInp.value = card.activationCode;
+      if (preview) {
+        preview.style.display = 'block';
+        preview.innerHTML = renderPassCardHtml(card);
+      }
+      if (fb) fb.textContent = 'تمت استعادة بطاقتك وكود التفعيل بنجاح.';
+    }
+
+    async function issueTierCard(tier) {
+      const savedName = localStorage.getItem('sanad_user_name') || 'مستخدم سند';
+      const savedPhone = localStorage.getItem('sanad_user_phone') || 'client-default';
+      const savedRegion = localStorage.getItem('sanad_user_region') || 'YE';
+      const box = document.getElementById('unlocked-card-box');
+      const res = await fetch('/api/cards/issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: savedName, phone: savedPhone, region: savedRegion, tier })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.card) {
+        if (box) {
+          box.style.display = 'block';
+          box.textContent = data.error || 'تعذر إصدار البطاقة.';
+        }
+        return;
+      }
+      localStorage.setItem('sanad_last_card', JSON.stringify(data.card));
+      localStorage.setItem('sanad_active_number', data.card.number);
+      if (box) {
+        box.style.display = 'block';
+        box.innerHTML = renderPassCardHtml(data.card);
+      }
     }
 
     function verifyAndActivateCode() {
@@ -941,7 +1279,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const fb = document.getElementById('reg-code-feedback');
       const val = (((codeInp && codeInp.value) || '')).trim();
       if (!/^\d{8}$/.test(val)) {
-        if (fb) fb.textContent = 'يرجى طلب أو إدخال كود صحيح مكوّن من 8 أرقام.';
+        if (fb) fb.textContent = 'يرجى إصدار أو استعادة كود تفعيل صحيح مكوّن من 8 أرقام.';
         return;
       }
       localStorage.setItem('sanad_activated_code', val);
@@ -1052,7 +1390,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'box';
-            b.style.textAlign = 'right';
+            b.style.textAlign = 'start';
             b.style.cursor = 'pointer';
             b.innerHTML =
               '<div class="muted" style="font-size:12px;">' + esc(item.name) + '</div>' +
@@ -1116,12 +1454,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const box = document.getElementById('ai-box');
       const q = ((inp && inp.value) || '').trim();
       if (!q) return;
-      if (box) box.textContent = 'جاري التحليل...';
+      if (box) box.textContent = currentLang === 'en' ? 'Analyzing...' : 'جاري التحليل...';
       try {
         const res = await fetch('/api/ai/ask', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: q })
+          body: JSON.stringify({ question: q, lang: currentLang })
         });
         const data = await res.json();
         if (box) box.textContent = data.answer || 'تم الاستلام.';
@@ -1131,7 +1469,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     function switchCommPanel(sub) {
-      ['messages', 'groups', 'calls'].forEach((k) => {
+      ['messages', 'groups', 'calls', 'tiers'].forEach((k) => {
         const el = document.getElementById('comm-panel-' + k);
         if (el) el.style.display = (k === sub) ? 'block' : 'none';
       });
@@ -1156,7 +1494,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'btn btn-sm btn-red';
-        del.textContent = 'حذف';
+        del.textContent = currentLang === 'en' ? 'Delete' : 'حذف';
         del.onclick = async () => {
           await fetch('/api/messages/' + encodeURIComponent(m.id) + scopeSuffix, { method: 'DELETE' });
           await loadMsgs();
@@ -1346,6 +1684,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            basePriceUsd: Number(document.getElementById('adm-basePriceUsd').value || 1),
+            maxNumbersPerUser: Number(document.getElementById('adm-maxNumbersPerUser').value || 10),
             appName: document.getElementById('adm-appName').value,
             serverReleaseNote: document.getElementById('adm-serverReleaseNote').value,
             radioTitle: document.getElementById('adm-radioTitle').value,
@@ -1415,6 +1755,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      applyLanguage(currentLang);
       renderRadioList();
       renderSnapshotsList();
       updateCommGateVisibility();
@@ -1514,6 +1855,12 @@ const server = http.createServer(async (req, res) => {
     }
     const body = await readJsonBody(req);
     const s = store.sandbox;
+    if (body.basePriceUsd !== undefined && Number(body.basePriceUsd) > 0) {
+      s.basePriceUsd = Number(body.basePriceUsd);
+    }
+    if (body.maxNumbersPerUser !== undefined && Number(body.maxNumbersPerUser) >= 1) {
+      s.maxNumbersPerUser = Math.min(20, Math.floor(Number(body.maxNumbersPerUser)));
+    }
     if (typeof body.appName === 'string' && body.appName.trim()) s.appName = body.appName.trim();
     if (typeof body.serverReleaseNote === 'string') s.serverReleaseNote = body.serverReleaseNote.trim();
     if (typeof body.radioTitle === 'string' && body.radioTitle.trim()) s.radioTitle = body.radioTitle.trim();
@@ -1532,7 +1879,7 @@ const server = http.createServer(async (req, res) => {
         }));
       }
     }
-    logAudit('sandbox_settings_saved', 'حفظ إعدادات في النسخة التجريبية');
+    logAudit('sandbox_settings_saved', 'حفظ إعدادات التسعير والبطاقات في النسخة التجريبية');
     markDirty(true);
     return sendJson(res, 200, { ok: true });
   }
@@ -1694,11 +2041,81 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && pathname === '/api/ai/ask') {
     const body = await readJsonBody(req);
-    return sendJson(res, 200, { ok: true, answer: buildAiAnswer(body.question) });
+    return sendJson(res, 200, { ok: true, answer: buildAiAnswer(body.question, body.lang) });
   }
 
-  if (req.method === 'GET' && pathname === '/api/security/code') {
-    return sendJson(res, 200, { ok: true, code: generate8DigitCode(), expiresInSeconds: 300 });
+  if (req.method === 'POST' && pathname === '/api/cards/issue') {
+    const body = await readJsonBody(req);
+    const holderName = String(body.name || 'مستخدم سند').trim().slice(0, 80) || 'مستخدم سند';
+    const phone = String(body.phone || 'default-client').trim().slice(0, 40) || 'default-client';
+    const region = body.region === 'INTL' ? 'INTL' : 'YE';
+    const tierSpec = getTierSpec(body.tier);
+    const maxCap = Number(store.live.maxNumbersPerUser || 10);
+    const existingList = Array.isArray(store.cardsRegistry[phone]) ? store.cardsRegistry[phone] : [];
+
+    if (existingList.length >= maxCap) {
+      return sendJson(res, 409, {
+        ok: false,
+        error: `تم بلوغ الحد الأقصى المسموح وهو ${maxCap} بطاقات/أرقام لهذا الحساب.`
+      });
+    }
+
+    const baseUsd = Number(store.live.basePriceUsd || 1);
+    const priceUsd = Number((baseUsd * tierSpec.multiplier).toFixed(2));
+    const generated = generateCardNumberAndCode(`${phone}:${holderName}`, tierSpec.tier);
+    const pricingNoteAr =
+      region === 'YE'
+        ? `الباقة الميسّرة لليمن (السعر القياسي المرجعي $${priceUsd})`
+        : `التسعير القياسي الدولي: $${priceUsd}`;
+
+    const card = {
+      refId: generated.refId,
+      holderName,
+      phone,
+      region,
+      tier: tierSpec.tier,
+      tierNameAr: tierSpec.nameAr,
+      tierNameEn: tierSpec.nameEn,
+      number: generated.number,
+      activationCode: generated.activationCode,
+      priceUsd,
+      pricingNoteAr,
+      issuedAt: new Date().toISOString()
+    };
+
+    existingList.push(card);
+    store.cardsRegistry[phone] = existingList;
+    logAudit('card_issued', `إصدار بطاقة ${card.refId} برقم ${card.number} (${tierSpec.tier})`);
+    markDirty(true);
+
+    return sendJson(res, 200, {
+      ok: true,
+      card,
+      totalCards: existingList.length,
+      maxCards: maxCap
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/cards/lookup') {
+    const phoneQuery = String(parsedUrl.searchParams.get('phone') || '').trim();
+    const q = String(parsedUrl.searchParams.get('q') || '').trim().toUpperCase();
+
+    if (phoneQuery && Array.isArray(store.cardsRegistry[phoneQuery]) && store.cardsRegistry[phoneQuery].length) {
+      const list = store.cardsRegistry[phoneQuery];
+      const matched = q ? (list.find((c) => c.refId === q || c.activationCode === q || c.number === q) || list[list.length - 1]) : list[list.length - 1];
+      return sendJson(res, 200, { ok: true, card: matched });
+    }
+
+    if (q) {
+      for (const list of Object.values(store.cardsRegistry || {})) {
+        if (Array.isArray(list)) {
+          const found = list.find((c) => c.refId === q || c.activationCode === q || c.number === q);
+          if (found) return sendJson(res, 200, { ok: true, card: found });
+        }
+      }
+    }
+
+    return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مطابقة.' });
   }
 
   const getScopedModel = (reqUrl) => {

@@ -28,12 +28,12 @@ function isSpecialAdminNumber(numOrSender) {
 
 function createBasePlatformModel() {
   return {
-    appName: 'شركة سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
-    radioTitle: 'قنوات راديو سند',
-    radioTicker: 'قنوات راديو سند · القناة الأولى: راديو سند · البورصة العالمية · الطقس · مواقيت الصلاة · الذكاء الصناعي',
-    adminNotice: 'بروتوكول شركة سند (88) -- ترحيل واضح للتجريبي ثم للعملاء مع اختيار ما يعجبك واسترجاع آمن من السيرفر.',
-    serverReleaseNote: 'تحديث السيرفر: ترحيل مرحلي واضح للنسخة التجريبية ثم للعملاء، دعم القراءة والاستماع للعميل، جعل القناة الأولى هي الأساسية، واسترجاع آمن من السيرفر.',
-    subscriptionGuideText: 'بداية الاشتراك في شركة سند: 1) أدخل اسمك ورقم هاتفك لإصدار بطاقة الرقم وكود التفعيل. 2) انسخ البطاقة أو اطبعها أو صوّرها واحفظ رقم المرجعة للرجوع إليه عند الحاجة. 3) فعّل الكود للدخول إلى الرسائل والمجموعات والمكالمات واستعراض فئات الأرقام.',
+    appName: 'سند -- منصة الاتصال الذكي والإعلام والخدمات الرقمية',
+    radioTitle: 'راديو سند -- القناة الأولى',
+    radioTicker: 'راديو سند · القناة الأولى مباشرة · اتصال ذكي مدعوم بالذكاء الاصطناعي والأقمار الصناعية · الأسواق العالمية · الطقس · مواقيت الصلاة',
+    adminNotice: 'منصة سند للاتصال والإعلام والخدمات الذكية -- أرقام 88XXXXXX · ذكاء اصطناعي · نقاء صوتي حتى في الشبكات الضعيفة · ربط فضائي وعابر للحدود وفق الأطر المعتمدة.',
+    serverReleaseNote: 'تحديث النسخة: تحسين استجابة الأزرار والصوت، إبراز القناة الأولى في راديو سند، وتقديم تجربة عملاء إعلامية متكاملة.',
+    subscriptionGuideText: 'ابدأ اشتراكك في منصة سند بخطوات بسيطة: 1) أدخل اسمك ورقم هاتفك لإصدار بطاقة رقمك وكود التفعيل (88XXXXXX). 2) انسخ البطاقة أو صوّرها واحفظ رقم المرجعة للرجوع إليه في أي وقت. 3) فعّل الكود لفتح الرسائل والمجموعات والمكالمات الذكية واستعراض فئات الأرقام المميزة.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
     basePriceUsd: 1,
@@ -42,18 +42,18 @@ function createBasePlatformModel() {
     chatLocked: false,
     callsLocked: false,
     channels: [
-      { code: 'SND-01', freq: 'القناة الأولى · FM 98.5', name: 'راديو سند', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
+      { code: 'SND-01', freq: 'القناة الأولى · مباشر', name: 'راديو سند', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
       { code: 'QRN-02', freq: 'القناة الثانية · مباشر', name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' }
     ],
     groups: [
-      { id: 'grp-1', name: 'مجموعة الاتصال والمتابعة', membersCount: 24 },
-      { id: 'grp-2', name: 'مجموعة الأسواق والخدمات', membersCount: 16 }
+      { id: 'grp-1', name: 'مجتمع سند للاتصال والخدمات', membersCount: 24 },
+      { id: 'grp-2', name: 'نشرة الأسواق والتقنية والذكاء الاصطناعي', membersCount: 16 }
     ],
     calls: [
       {
         id: 'call-101',
-        target: 'غرفة العمليات والاتصال الآمن',
-        type: 'مكالمة صوتية',
+        target: 'مركز الاتصال الصوتي والمرئي الذكي (HD / Low-Data)',
+        type: 'مكالمة صوتية منقّاة',
         status: 'جاهز للاتصال',
         ts: new Date().toISOString()
       }
@@ -63,7 +63,7 @@ function createBasePlatformModel() {
         id: 'msg-1',
         sender: 'خاص',
         isPrivateAdmin: true,
-        text: 'مرحباً بك في شركة سند. تم تفعيل مسار الاتصال والبطاقات وفق البروتوكول المعتمد.',
+        text: 'أهلاً بك في سند -- الجيل الجديد من الاتصال الذكي والإعلام والخدمات المدعومة بالذكاء الاصطناعي وتقنيات الربط عبر الأقمار الصناعية.',
         status: 'delivered',
         ts: new Date().toISOString()
       }
@@ -98,7 +98,7 @@ const defaultStore = {
     {
       id: 'aud-1',
       action: 'system_init',
-      detail: 'تشغيل بروتوكول الترحيل التجريبي والعملاء والاسترجاع وأرقام الإدارة الخاصة (1-200)',
+      detail: 'تهيئة منصة سند للعملاء والنسخة التجريبية',
       ts: new Date().toISOString()
     }
   ],
@@ -309,29 +309,29 @@ function getTierSpec(tierKey) {
     case 'diamond':
       return {
         tier: 'diamond',
-        nameAr: 'الشريحة الماسية (أرقام نادرة متماثلة)',
-        nameEn: 'Diamond Tier (Rare Symmetrical)',
+        nameAr: 'الشريحة الماسية (8888XXXX · نادرة متماثلة)',
+        nameEn: 'Diamond Tier (8888XXXX · Rare Symmetrical)',
         multiplier: 10
       };
     case 'gold':
       return {
         tier: 'gold',
-        nameAr: 'الشريحة الذهبية (أرقام متناسقة سهلة الحفظ)',
-        nameEn: 'Golden Tier (Easy & Balanced)',
+        nameAr: 'الشريحة الذهبية (888XXXXX · مميزة سهلة الحفظ)',
+        nameEn: 'Golden Tier (888XXXXX · Easy & Balanced)',
         multiplier: 5
       };
     case 'silver':
       return {
         tier: 'silver',
-        nameAr: 'الشريحة الفضية (أرقام سهلة التداول)',
-        nameEn: 'Silver Tier (Easy Recall)',
+        nameAr: 'الشريحة الفضية (88XXXXXX · متناسقة سهلة التداول)',
+        nameEn: 'Silver Tier (88XXXXXX · Easy Recall)',
         multiplier: 2.5
       };
     default:
       return {
         tier: 'essential',
-        nameAr: 'الشريحة الأساسية',
-        nameEn: 'Essential Tier',
+        nameAr: 'الشريحة الأساسية (88XXXXXX)',
+        nameEn: 'Essential Tier (88XXXXXX)',
         multiplier: 1
       };
   }
@@ -395,16 +395,19 @@ function formatUptime(sec) {
 function buildAiAnswer(prompt, lang = 'ar') {
   const q = String(prompt || '').trim();
   if (lang === 'en') {
-    if (!q) return 'Welcome to Sanad AI. Ask about our 88-prefixed numbers, Essential/Silver/Gold/Diamond tiers, or card recovery.';
-    return `Analyzed query: "${q}". Sanad uses an 88-prefixed numbering protocol with Essential, Silver, Gold, and Diamond cards plus recoverable activation codes.`;
+    if (!q) return 'Welcome to Sanad AI. Ask about our 88XXXXXX numbers, Essential/Silver/Gold/Diamond tiers, low-data voice clarity, or card recovery.';
+    return `Sanad AI analysis for "${q}": Powered by smart routing, low-bandwidth voice clarity, satellite & cross-border connectivity frameworks, and 88XXXXXX digital cards.`;
   }
   if (!q) {
-    return 'أهلاً بك في الذكاء الصناعي لشركة سند. اسأل عن فئات الأرقام (الأساسي، الفضي، الذهبي، الماسي)، أو السنترال الصوتي، أو استعادة البطاقة.';
+    return 'أهلاً بك في مساعد سند الذكي. اسأل عن أرقام (88XXXXXX) وفئاتها، أو تنقية الصوت في الشبكات الضعيفة، أو الاتصال الذكي، أو استعادة البطاقة.';
   }
-  if (q.includes('كود') || q.includes('بطاقة') || q.includes('رقم') || q.includes('أساسي') || q.includes('ذهبي') || q.includes('خاص')) {
-    return 'تبدأ أرقام سند بالبادئة 88 بفئات الأساسي والفضي والذهبي والماسي وتُصدر في بطاقة قابلة للنسخ والطباعة والمراجعة، بينما خُصصت الأرقام من 1 إلى 200 للإدارة وتظهر في المحادثة باسم «خاص».';
+  if (q.includes('كود') || q.includes('بطاقة') || q.includes('رقم') || q.includes('88') || q.includes('ذهبي') || q.includes('ماسي')) {
+    return 'تأتي أرقام سند بصيغة ثمانية مميزة (88XXXXXX) بمختلف الفئات (الأساسية، الفضية، الذهبية، الماسية) في بطاقة رسمية سهلة النسخ والحفظ والاستعادة عبر رقم المرجعة.';
   }
-  return `تم تحليل الاستفسار: "${q}". يمكنك ترحيل ما يعجبك فقرة بفقرة إلى النسخة التجريبية لمعاينته ثم اعتماد ما يعجبك للعملاء أو استرجاع أي لقطة سابقة.`;
+  if (q.includes('صوت') || q.includes('نت') || q.includes('ضعيف') || q.includes('قمر') || q.includes('حدود') || q.includes('ذكاء')) {
+    return 'تتميز سند بمعالجة ذكية للصوت والمكالمات للحفاظ على الوضوح حتى عند ضعف الإنترنت، مع ربط تقني متطور يدعم الربط الفضائي والاتصال العابر للحدود وفق الأطر المسموحة.';
+  }
+  return `تحليل مساعد سند الذكي لـ "${q}": نوفر لك تجربة اتصال وإعلام متكاملة بنقاء صوتي عالٍ، وخدمات فورية، وبطاقة اشتراك سهلة الإدارة والمرجعة.`;
 }
 
 function renderAdminLoginGate({ model }) {
@@ -413,7 +416,7 @@ function renderAdminLoginGate({ model }) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>بوابة الدخول الإداري -- ${escapeHtml(model.appName)}</title>
+  <title>دخول الإدارة والنسخة التجريبية -- ${escapeHtml(model.appName)}</title>
   <style>
     :root {
       --bg: #060f1c;
@@ -482,11 +485,11 @@ function renderAdminLoginGate({ model }) {
 </head>
 <body>
   <div class="gate-card">
-    <span class="badge">بروتوكول الأمان الإداري -- شركة سند</span>
-    <h2 style="margin:0 0 6px;">تحقق هوية الإدارة</h2>
-    <div class="muted">النسخة التجريبية وأدوات الترحيل والاسترجاع محمية ولا تظهر إلا بعد إدخال كلمة السر الإدارية المعتمدة.</div>
+    <span class="badge">النسخة التجريبية والإدارة -- سند</span>
+    <h2 style="margin:0 0 6px;">دخول النسخة التجريبية</h2>
+    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النسخة التجريبية وأدوات الترحيل والاعتماد والاسترجاع.</div>
     <input id="admin-pass-field" type="password" placeholder="أدخل كلمة سر الإدارة" onkeydown="if(event.key==='Enter')doAdminLogin()" />
-    <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">تأكيد الكود والدخول</button>
+    <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">دخول النسخة التجريبية</button>
     <div id="admin-login-err" class="muted" style="margin-top:10px;color:#fca5a5;"></div>
   </div>
   <script>
@@ -494,7 +497,7 @@ function renderAdminLoginGate({ model }) {
       const err = document.getElementById('admin-login-err');
       const btn = document.getElementById('admin-login-btn');
       const pass = (((document.getElementById('admin-pass-field') || {}).value) || '');
-      if (btn) { btn.disabled = true; btn.textContent = 'جاري التحقق...'; }
+      if (btn) { btn.disabled = true; btn.textContent = 'جاري الدخول...'; }
       if (err) err.textContent = '';
       try {
         const res = await fetch('/api/admin/login', {
@@ -504,15 +507,15 @@ function renderAdminLoginGate({ model }) {
         });
         const data = await res.json();
         if (res.ok && data.ok) {
-          if (err) { err.style.color = '#86efac'; err.textContent = 'تم التحقق، جاري الدخول...'; }
+          if (err) { err.style.color = '#86efac'; err.textContent = 'تم الدخول بنجاح...'; }
           window.location.reload();
         } else {
-          if (btn) { btn.disabled = false; btn.textContent = 'تأكيد الكود والدخول'; }
+          if (btn) { btn.disabled = false; btn.textContent = 'دخول النسخة التجريبية'; }
           if (err) { err.style.color = '#fca5a5'; err.textContent = data.error || 'كلمة السر غير صحيحة.'; }
         }
       } catch (_) {
-        if (btn) { btn.disabled = false; btn.textContent = 'تأكيد الكود والدخول'; }
-        if (err) { err.style.color = '#fca5a5'; err.textContent = 'تعذر الاتصال بالسيرفر، أعد المحاولة.'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'دخول النسخة التجريبية'; }
+        if (err) { err.style.color = '#fca5a5'; err.textContent = 'تعذر الاتصال بالسيرفر.'; }
       }
     }
   </script>
@@ -534,7 +537,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
   const specialPoolJson = JSON.stringify(SPECIAL_ADMIN_NUMBERS).replace(/</g, '\\u003c');
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
-  const ivrUrlJson = JSON.stringify(model.ivrAudioUrl || '/api/ivr/audio').replace(/</g, '\\u003c');
+  const ivrUrlJson = JSON.stringify(model.ivrAudioUrl || '').replace(/</g, '\\u003c');
 
   return `<!doctype html>
 <html id="html-root" lang="ar" dir="rtl">
@@ -760,8 +763,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       <div class="sandbox-bar">
         <div class="between">
           <div>
-            <strong id="lbl-sandbox-title">النسخة التجريبية المعتمدة -- مطابقة لنظام العملاء</strong>
-            <div class="muted" style="color:#fef3c7;">رحّل كل فقرة أو إعداد إلى النسخة التجريبية لتعاينه، ثم اعتمد ما يعجبك للعملاء واستبعد ما لم يعجبك أو استرجعه من السيرفر.</div>
+            <strong id="lbl-sandbox-title">النسخة التجريبية -- معاينة وترحيل فقرة بفقرة واسترجاع من السيرفر</strong>
+            <div class="muted" style="color:#fef3c7;">رحّل كل فقرة إلى النسخة التجريبية لمعاينتها، واعتمد ما يعجبك للعملاء، واستبعد ما لم يعجبك أو استرجعه من السيرفر.</div>
           </div>
           <div class="row">
             <button id="btn-stage-all" class="btn btn-sky" type="button" onclick="stageAllToSandbox()">ترحيل الكل للتجريبي</button>
@@ -772,15 +775,15 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           </div>
         </div>
         <div class="pipeline-strip">
-          <div class="pipeline-step"><strong>1. التجريبي:</strong> ترحيل فقرة بفقرة أو الكل لمعاينتها.</div>
-          <div class="pipeline-step"><strong>2. اعتماد ما يعجبك:</strong> نرحّل للعملاء ما اعتمدته فقط أو ندمجه مع نسخة العملاء.</div>
-          <div class="pipeline-step"><strong>3. ما لم يعجبك / استرجاع:</strong> استبعاده من الترحيل أو استرجاع لقطة من السيرفر.</div>
+          <div class="pipeline-step"><strong>1. النسخة التجريبية:</strong> معاينة التعديلات فقرة بفقرة أو بالكامل.</div>
+          <div class="pipeline-step"><strong>2. اعتماد للعملاء:</strong> ترحيل ما اعتمدته فقط إلى نسخة العملاء.</div>
+          <div class="pipeline-step"><strong>3. الاستبعاد والاسترجاع:</strong> استبعاد ما لم يعجبك أو استرجاع لقطة محفوظة.</div>
         </div>
         <div id="sandbox-status-msg" style="margin-top:8px;font-size:13px;color:#86efac;"></div>
       </div>
 
       <div class="release-note">
-        <strong>رسالة التحديثات من السيرفر للمعاينة والتدارس:</strong>
+        <strong>ملاحظة التحديث للمعاينة:</strong>
         <div style="margin-top:4px;">${escapeHtml(model.serverReleaseNote)}</div>
       </div>
     ` : ''}
@@ -801,7 +804,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       <div class="between">
         <div>
           <span id="ivr-badge" class="badge">السنترال الصوتي والقراءة · دليل الترحيب والاشتراك</span>
-          <div id="ivr-title" style="font-weight:800;margin-top:6px;">اختر الاستماع لصوت السنترال أو قراءة تعليمات الاشتراك والبطاقة</div>
+          <div id="ivr-title" style="font-weight:800;margin-top:6px;">استمع لصوت السنترال أو اقرأ تعليمات الاشتراك وإصدار البطاقة (88XXXXXX)</div>
         </div>
         <div class="row">
           <button id="ivr-play-btn" class="btn" type="button" onclick="playRealIvrGreeting()">تشغيل صوت السنترال</button>
@@ -810,7 +813,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
       </div>
       <div id="ivr-status" class="muted" style="margin-top:8px;color:#bae6fd;">
-        يمكنك الاستماع لصوت السنترال أو الضغط على «قراءة التعليمات» لقراءة بداية الاشتراك وإصدار البطاقة.
+        جاهز: اضغط «تشغيل صوت السنترال» للاستماع أو «قراءة التعليمات» لقراءة بداية الاشتراك.
       </div>
       <div id="reading-guide-box" class="box" style="margin-top:10px;display:none;line-height:1.75;color:#f8fafc;">
         ${escapeHtml(model.subscriptionGuideText)}
@@ -822,29 +825,29 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     ${model.maintenanceMode ? `
       <div class="card">
         <strong style="color:#fcd34d;font-size:16px;">النظام في وضع الصيانة حالياً</strong>
-        <div class="muted" style="margin-top:6px;">نعمل على تحديث الخدمات وستعود للعمل الكامل قريباً.</div>
+        <div class="muted" style="margin-top:6px;">نعمل على تطوير الخدمات وستعود للعمل الكامل قريباً.</div>
       </div>
     ` : `
       <div class="nav-grid">
-        <button id="nav-radio" class="nav-tile active" type="button" onclick="openTab('radio', this)">قنوات راديو سند</button>
+        <button id="nav-radio" class="nav-tile active" type="button" onclick="openTab('radio', this)">راديو سند · القناة الأولى</button>
         <button id="nav-market" class="nav-tile" type="button" onclick="openTab('market', this)">البورصة العالمية</button>
         <button id="nav-weather" class="nav-tile" type="button" onclick="openTab('weather', this)">الطقس</button>
         <button id="nav-prayers" class="nav-tile" type="button" onclick="openTab('prayers', this)">مواقيت الصلاة</button>
-        <button id="nav-ai" class="nav-tile" type="button" onclick="openTab('ai', this)">الذكاء الصناعي</button>
-        <button id="nav-comm" class="nav-tile" type="button" onclick="openTab('comm', this)">الرسائل والمجموعات والمكالمات</button>
-        <button id="nav-settings" class="nav-tile" type="button" onclick="openTab('settings', this)">الإعدادات والقراءة</button>
+        <button id="nav-ai" class="nav-tile" type="button" onclick="openTab('ai', this)">مساعد سند الذكي</button>
+        <button id="nav-comm" class="nav-tile" type="button" onclick="openTab('comm', this)">المراسلة والمكالمات والبطاقات</button>
+        <button id="nav-settings" class="nav-tile" type="button" onclick="openTab('settings', this)">المزايا والإعدادات</button>
       </div>
 
-      <!-- 1. قنوات راديو سند (القناة الأولى هي الأساسية) -->
+      <!-- 1. راديو سند (القناة الأولى هي الأساسية) -->
       <div id="tab-radio" class="pane active">
         <div class="card">
           <div class="between">
             <div>
               <strong style="font-size:16px;">${escapeHtml(model.radioTitle)}</strong>
-              <div class="muted">القناة الأولى هي الرئيسية، ويمكنك الانتقال للقناة التالية أو إيقاف البث</div>
+              <div class="muted">القناة الأولى هي الرئيسية للبث المباشر، ويمكنك الانتقال للقناة التالية أو إيقاف البث</div>
             </div>
             <div class="row">
-              <button class="btn" type="button" onclick="playRadioAt(0)">القناة الأولى</button>
+              <button class="btn" type="button" onclick="playRadioAt(0)">تشغيل القناة الأولى</button>
               <button class="btn btn-amber" type="button" onclick="nextRadioChannel()">القناة التالية</button>
               <button class="btn btn-ghost" type="button" onclick="stopRadioChannel()">إيقاف</button>
             </div>
@@ -866,7 +869,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             </div>
             <button class="btn" type="button" onclick="loadMarketData()">تحديث البورصة</button>
           </div>
-          <div id="market-status" class="muted" style="margin-top:8px;">جاري تحميل بيانات البورصة العالمية...</div>
+          <div id="market-status" class="muted" style="margin-top:8px;">اضغط «تحديث البورصة» أو افتح التبويب لجلب أحدث الأسعار.</div>
           <div id="market-grid" class="grid-cards"></div>
           <div id="market-detail" class="box" style="margin-top:12px;display:none;"></div>
         </div>
@@ -882,7 +885,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             </div>
             <button class="btn btn-sky" type="button" onclick="loadWeatherData()">تحديث الطقس</button>
           </div>
-          <div id="weather-status" class="muted" style="margin-top:8px;">جاري تحميل بيانات الطقس...</div>
+          <div id="weather-status" class="muted" style="margin-top:8px;">اضغط «تحديث الطقس» لعرض الحالة الحالية.</div>
           <div id="weather-grid" class="grid-cards"></div>
         </div>
       </div>
@@ -897,33 +900,33 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             </div>
             <button class="btn btn-amber" type="button" onclick="loadPrayersData()">تحديث المواقيت</button>
           </div>
-          <div id="prayers-status" class="muted" style="margin-top:8px;">جاري تحميل مواقيت الصلاة...</div>
+          <div id="prayers-status" class="muted" style="margin-top:8px;">اضغط «تحديث المواقيت» لعرض الأوقات اليومية.</div>
           <div id="prayers-grid" class="grid-cards"></div>
         </div>
       </div>
 
-      <!-- 5. الذكاء الصناعي -->
+      <!-- 5. مساعد سند الذكي -->
       <div id="tab-ai" class="pane">
         <div class="card">
-          <strong style="font-size:16px;">الذكاء الصناعي</strong>
-          <div class="muted" style="margin-top:4px;">مساعد تقني للإجابة على استفساراتك</div>
+          <strong style="font-size:16px;">مساعد سند الذكي</strong>
+          <div class="muted" style="margin-top:4px;">مساعد ذكي للخدمات، فئات أرقام (88XXXXXX)، وضوح الصوت، والاتصال المتطور</div>
           <div class="row" style="margin-top:12px;">
-            <input id="ai-input" placeholder="اكتب سؤالك هنا..." style="flex:1;min-width:200px;" onkeydown="if(event.key==='Enter')askAi()" />
+            <input id="ai-input" placeholder="اسأل مساعد سند الذكي عن الأرقام أو الصوت أو الاتصال..." style="flex:1;min-width:200px;" onkeydown="if(event.key==='Enter')askAi()" />
             <button class="btn btn-sky" type="button" onclick="askAi()">إرسال</button>
           </div>
           <div id="ai-box" class="box" style="margin-top:12px;color:#bae6fd;">
-            جاهز لاستقبال سؤالك.
+            جاهز للإجابة على استفساراتك فوراً.
           </div>
         </div>
       </div>
 
-      <!-- 6. الرسائل والمجموعات والمكالمات + استمارة البطاقة والكود -->
+      <!-- 6. المراسلة والمكالمات والبطاقات -->
       <div id="tab-comm" class="pane">
         <div id="code-activation-gate" class="card" style="display:none;">
           <div class="between">
             <div>
-              <span class="badge">بروتوكول شركة سند · بطاقة الرقم والكود</span>
-              <div style="font-size:16px;font-weight:800;color:#fcd34d;margin-top:6px;">استمارة إصدار وتفعيل بطاقة الاشتراك</div>
+              <span class="badge">بطاقة اشتراك سند · صيغة 88XXXXXX</span>
+              <div style="font-size:16px;font-weight:800;color:#fcd34d;margin-top:6px;">إصدار وتفعيل بطاقة الرقم وكود الدخول</div>
             </div>
             <div class="row">
               <button class="btn btn-sm btn-sky" type="button" onclick="playRealIvrGreeting()">الاستماع للصوت</button>
@@ -943,7 +946,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               <input id="reg-phone" placeholder="مثال: 770000000" />
             </div>
             <div>
-              <label>السياق / المنطقة</label>
+              <label>المنطقة / السياق</label>
               <select id="reg-region">
                 <option value="YE">اليمن (باقة ميسّرة / مدعومة)</option>
                 <option value="INTL">خارج اليمن / دولي (التسعير القياسي)</option>
@@ -963,14 +966,14 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         <div id="comm-unlocked-panel" class="card">
           <div class="between">
             <div>
-              <strong>الرسائل والمجموعات والمكالمات</strong>
+              <strong>الرسائل والمجموعات والمكالمات الذكية</strong>
               <span id="active-user-badge" class="badge" style="margin-right:8px;display:none;"></span>
             </div>
             <div class="row">
               <button class="btn btn-sm btn-sky" type="button" onclick="switchCommPanel('messages')">الرسائل</button>
               <button class="btn btn-sm btn-amber" type="button" onclick="switchCommPanel('groups')">المجموعات</button>
               <button class="btn btn-sm" type="button" onclick="switchCommPanel('calls')">المكالمات</button>
-              <button class="btn btn-sm btn-gold" type="button" onclick="switchCommPanel('tiers')">فئات الأرقام والبطاقة</button>
+              <button class="btn btn-sm btn-gold" type="button" onclick="switchCommPanel('tiers')">أرقام 88XXXXXX والبطاقات</button>
             </div>
           </div>
 
@@ -984,16 +987,16 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             </div>
             <div id="msgs-list" style="max-height:260px;overflow-y:auto;"></div>
             <div class="row" style="margin-top:10px;">
-              <input id="msg-sender-inp" placeholder="اسم المرسل أو رقم خاص (1-200)" style="max-width:260px;" />
+              <input id="msg-sender-inp" placeholder="اسم المرسل" style="max-width:260px;" />
               ${isAdminMode && authed ? `
-                <button class="btn btn-sm btn-amber" type="button" onclick="setSpecialPrivateSender()">إرسال كـ «خاص» (إدارة 1-200)</button>
+                <button class="btn btn-sm btn-amber" type="button" onclick="setSpecialPrivateSender()">إرسال كـ «خاص»</button>
               ` : ''}
             </div>
             <div class="composer-box">
               <textarea
                 id="msg-text-inp"
                 class="composer-textarea"
-                placeholder="${model.chatLocked ? 'الرسائل مقفلة حالياً' : 'اكتب رسالتك هنا كما في تطبيقات المراسلة...'}"
+                placeholder="${model.chatLocked ? 'الرسائل مقفلة حالياً' : 'اكتب رسالتك هنا...'}"
                 ${model.chatLocked ? 'disabled' : ''}
                 onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendMsg();}"
               ></textarea>
@@ -1006,24 +1009,26 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           </div>
 
           <div id="comm-panel-calls" style="display:none;margin-top:14px;">
+            <div class="muted" style="margin-bottom:8px;">ميزة سند لتنقية الصوت والمكالمات ترفع وضوح الحديث وتقلل التقطيع حتى في الشبكات الضعيفة.</div>
             <div class="row">
               <input id="call-target-inp" placeholder="جهة الاتصال أو القناة" ${model.callsLocked ? 'disabled' : ''} style="max-width:240px;" />
-              <select id="call-type-inp" ${model.callsLocked ? 'disabled' : ''} style="max-width:190px;">
-                <option value="مكالمة صوتية">مكالمة صوتية</option>
-                <option value="مكالمة فيديو">مكالمة فيديو</option>
+              <select id="call-type-inp" ${model.callsLocked ? 'disabled' : ''} style="max-width:220px;">
+                <option value="مكالمة صوتية منقّاة (شبكة ضعيفة)">مكالمة صوتية منقّاة (شبكة ضعيفة)</option>
+                <option value="مكالمة صوتية عالية الوضوح HD">مكالمة صوتية عالية الوضوح HD</option>
+                <option value="مكالمة فيديو ذكية">مكالمة فيديو ذكية</option>
               </select>
               <button class="btn" type="button" ${model.callsLocked ? 'disabled' : ''} onclick="makeCall()">اتصال</button>
               <button class="btn btn-red" type="button" onclick="hangupCall()">إنهاء</button>
             </div>
             <div id="call-status-box" class="box" style="margin-top:10px;color:#86efac;">
-              ${model.callsLocked ? 'المكالمات مقفلة حالياً.' : 'جاهز للاتصال الصوتي والمرئي.'}
+              ${model.callsLocked ? 'المكالمات مقفلة حالياً.' : 'جاهز للاتصال الصوتي والمرئي مع تنقية ذكية للصوت.'}
             </div>
             <div id="calls-list" style="margin-top:10px;"></div>
           </div>
 
           <div id="comm-panel-tiers" style="display:none;margin-top:14px;">
             <div class="muted">
-              تبدأ أرقام سند بالبادئة <strong>88</strong>، وكلما كان الرقم أسهل أو أكثر تميزاً زادت فئته وقيمته (حتى ${maxNumbersPerUser} أرقام لكل حساب، والحد الأدنى للبطاقة الأساسية <strong>$${basePriceUsd}</strong>).
+              تأتي أرقام سند بصيغة <strong>88XXXXXX</strong>، وكلما كان الرقم أسهل أو أكثر تميزاً زادت فئته وقيمته (حتى ${maxNumbersPerUser} أرقام لكل حساب، والحد الأدنى للبطاقة الأساسية <strong>$${basePriceUsd}</strong>).
             </div>
             <div class="tier-grid">
               <div class="tier-box">
@@ -1034,7 +1039,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               </div>
               <div class="tier-box tier-silver">
                 <span class="badge">الفضية · 2.5x</span>
-                <div style="font-weight:800;margin-top:6px;">الشريحة الفضية (سهل التداول)</div>
+                <div style="font-weight:800;margin-top:6px;">الشريحة الفضية (88XXXXXX)</div>
                 <div class="muted" style="margin:6px 0;">قيمة البطاقة: $${(basePriceUsd * 2.5).toFixed(2)}</div>
                 <button class="btn btn-sm btn-sky" type="button" onclick="issueTierCard('silver')">إصدار بطاقة فضية</button>
               </div>
@@ -1056,30 +1061,42 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
       </div>
 
-      <!-- 7. الإعدادات والقراءة -->
+      <!-- 7. المزايا والإعدادات -->
       <div id="tab-settings" class="pane">
         <div class="card">
-          <strong style="font-size:16px;">الإعدادات والقراءة</strong>
+          <strong style="font-size:16px;">ما الذي يميّز سند؟</strong>
+          <div class="grid-cards" style="margin-top:12px;">
+            <div class="box">
+              <strong style="color:#38bdf8;">ذكاء اصطناعي متطور</strong>
+              <div class="muted" style="margin-top:6px;">مساعد ذكي للخدمات، تلخيص المعلومات، وفهم الاستفسارات بسرعة عالية.</div>
+            </div>
+            <div class="box">
+              <strong style="color:#86efac;">تنقية الصوت في الشبكات الضعيفة</strong>
+              <div class="muted" style="margin-top:6px;">تحسين وضوح الصوت والمكالمات الصوتية والمرئية وتقليل الضجيج حتى عند ضعف الإنترنت.</div>
+            </div>
+            <div class="box">
+              <strong style="color:#fde047;">أقمار صناعية واتصال عابر للحدود</strong>
+              <div class="muted" style="margin-top:6px;">تغطية وربط تقني متطور يدعم الأقمار الصناعية والاتصال العابر للحدود ضمن الأطر النظامية المعتمدة.</div>
+            </div>
+            <div class="box">
+              <strong style="color:#e9d5ff;">بطاقات وأرقام 88XXXXXX</strong>
+              <div class="muted" style="margin-top:6px;">بطاقة رقم وكود رسمية قابلة للنسخ والطباعة والحفظ والاستعادة في أي وقت.</div>
+            </div>
+          </div>
+
           <div class="box" style="margin-top:12px;">
-            <strong style="color:#fde047;">تعليمات القراءة وبداية الاشتراك</strong>
+            <strong style="color:#fde047;">دليل القراءة وبداية الاشتراك</strong>
             <div class="muted" style="margin-top:6px;line-height:1.75;">
               ${escapeHtml(model.subscriptionGuideText)}
             </div>
           </div>
+
           <div class="box" style="margin-top:12px;">
-            <strong style="color:#38bdf8;">آلية البطاقة والكود والمرجعة</strong>
-            <div class="muted" style="margin-top:6px;line-height:1.7;">
-              • يحصل العميل على بطاقة رقم وكود رسمية واضحة يسهل نسخها أو طباعتها أو تصويرها وحفظها في هاتفه.<br/>
-              • في حال نسيان الكود أو مراجعة «سند»، يمكن استعادة البطاقة عبر رقم الهاتف أو معرّف المرجعة (Ref ID).<br/>
-              • تتدرج أسعار البطاقات حسب سهولة الرقم وتميزه (الأساسية، الفضية، الذهبية، الماسية)، مع باقات ميسّرة محلياً في اليمن وتسعير قياسي موحد في بقية الأسواق.
-            </div>
-          </div>
-          <div class="box" style="margin-top:12px;">
-            <strong style="color:#86efac;">مشاركة البرنامج</strong>
-            <div class="muted" style="margin-top:6px;">شارك رابط البرنامج مع العملاء أو الأصدقاء:</div>
+            <strong style="color:#86efac;">مشاركة المنصة</strong>
+            <div class="muted" style="margin-top:6px;">شارك رابط سند مع أصدقائك وعملائك:</div>
             <div class="row" style="margin-top:10px;">
               <input id="share-url-field" readonly value="" style="flex:1;min-width:200px;" dir="ltr" />
-              <button class="btn btn-sky" type="button" onclick="shareLink()">مشاركة البرنامج</button>
+              <button class="btn btn-sky" type="button" onclick="shareLink()">مشاركة المنصة</button>
             </div>
             <div id="share-result-msg" style="margin-top:8px;font-size:13px;color:#86efac;"></div>
           </div>
@@ -1089,14 +1106,14 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     ${isAdminMode && authed ? `
       <div class="card">
-        <h3 style="margin-top:0;">ترحيل فقرة بفقرة إلى التجريبي، اعتماد ما يعجبك للعملاء، واسترجاع من السيرفر</h3>
+        <h3 style="margin-top:0;">إدارة النسخة التجريبية -- ترحيل فقرة بفقرة، اعتماد ما يعجبك، واسترجاع من السيرفر</h3>
         <div class="grid-cards" style="margin-bottom:14px;">
           <div class="box">
             <div class="muted">زيارات العملاء</div>
             <div style="font-size:17px;font-weight:800;margin-top:4px;">${store.usersCount}</div>
           </div>
           <div class="box">
-            <div class="muted">نطاق أرقام الإدارة الخاصة</div>
+            <div class="muted">الأرقام الخاصة للإدارة</div>
             <div style="font-size:15px;font-weight:800;margin-top:4px;color:#38bdf8;">1 -- 200 (يظهر «خاص»)</div>
           </div>
           <div class="box">
@@ -1110,21 +1127,20 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
 
         <div class="box" style="margin-bottom:14px;">
-          <strong style="color:#38bdf8;">العناصر المرحّلة إلى النسخة التجريبية (اختر ما يعجبك للعملاء أو استبعد ما لم يعجبك)</strong>
-          <div class="muted" style="margin:4px 0 10px;">كل فقرة تُرحّل إلى التجريبي تظهر هنا بحالتها: يمكنك «اعتماد للعملاء» لما أعجبك أو «استبعاد» لما لم يعجبك.</div>
+          <strong style="color:#38bdf8;">العناصر المرحّلة إلى النسخة التجريبية</strong>
+          <div class="muted" style="margin:4px 0 10px;">اعتمد ما أعجبك للعملاء أو استبعد ما لم يعجبك أو أرجعه من السيرفر.</div>
           <div id="staged-sections-list"></div>
         </div>
 
         <div class="box" style="margin-bottom:14px;">
           <strong style="color:#fde047;">لقطات الاسترجاع المحفوظة على السيرفر (${store.snapshots.length})</strong>
-          <div class="muted" style="margin:4px 0 10px;">استرجع أي لقطة إلى النسخة التجريبية لمعاينتها أو استرجاعها مباشرة للعملاء.</div>
+          <div class="muted" style="margin:4px 0 10px;">استرجع أي لقطة إلى النسخة التجريبية أو للعملاء مباشرة.</div>
           <div id="snapshots-list"></div>
         </div>
 
-        <!-- فقرة 1: العنوان والرسائل ونص القراءة -->
         <div class="ch-card">
           <div class="between" style="margin-bottom:8px;">
-            <strong>فقرة 1: عنوان المنصة ورسالة التحديثات وتعليمات القراءة</strong>
+            <strong>فقرة 1: الهوية الإعلامية وتعليمات القراءة</strong>
             <button class="btn btn-sm btn-sky" type="button" onclick="stageSection('identity')">ترحيل هذه الفقرة للتجريبي</button>
           </div>
           <div style="margin-bottom:10px;">
@@ -1132,7 +1148,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <input id="adm-appName" value="${escapeHtml(model.appName)}" />
           </div>
           <div style="margin-bottom:10px;">
-            <label>رسالة التحديثات من السيرفر</label>
+            <label>ملاحظة التحديث للمعاينة</label>
             <textarea id="adm-serverReleaseNote">${escapeHtml(model.serverReleaseNote)}</textarea>
           </div>
           <div style="margin-bottom:10px;">
@@ -1140,19 +1156,18 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <textarea id="adm-subscriptionGuideText">${escapeHtml(model.subscriptionGuideText)}</textarea>
           </div>
           <div>
-            <label>تنبيه النظام</label>
+            <label>التعريف الإعلامي أسفل العنوان</label>
             <textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea>
           </div>
         </div>
 
-        <!-- فقرة 2: الراديو والقنوات (القناة الأولى هي الأساسية) -->
         <div class="ch-card">
           <div class="between" style="margin-bottom:8px;">
-            <strong>فقرة 2: الراديو والقنوات (القناة الأولى هي الأساسية)</strong>
+            <strong>فقرة 2: راديو سند والقنوات (القناة الأولى هي الأساسية)</strong>
             <button class="btn btn-sm btn-sky" type="button" onclick="stageSection('radio')">ترحيل هذه الفقرة للتجريبي</button>
           </div>
           <div style="margin-bottom:10px;">
-            <label>عنوان قنوات الراديو</label>
+            <label>عنوان الراديو</label>
             <input id="adm-radioTitle" value="${escapeHtml(model.radioTitle)}" />
           </div>
           <div style="margin-bottom:10px;">
@@ -1160,12 +1175,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             <input id="adm-radioTicker" value="${escapeHtml(model.radioTicker)}" />
           </div>
           <div>
-            <label>قنوات راديو سند والقنوات المتعاقدة (JSON -- الأولى هي الأساسية)</label>
+            <label>قنوات الراديو (JSON -- الأولى هي الأساسية)</label>
             <textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea>
           </div>
         </div>
 
-        <!-- فقرة 3: البطاقات والتسعير وصوت السنترال -->
         <div class="ch-card">
           <div class="between" style="margin-bottom:8px;">
             <strong>فقرة 3: البطاقات والتسعير وصوت السنترال</strong>
@@ -1177,11 +1191,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               <input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" />
             </div>
             <div>
-              <label>الحد الأقصى للأرقام لكل مستخدم</label>
+              <label>الحد الأقصى للأرقام لكل حساب</label>
               <input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" />
             </div>
             <div>
-              <label>رابط الصوت الحقيقي للسنترال (MP3/OGG/Stream)</label>
+              <label>رابط صوت السنترال (اختياري)</label>
               <input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" placeholder="https://.../greeting.mp3" dir="ltr" />
             </div>
           </div>
@@ -1215,8 +1229,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     const IVR_AUDIO_URL = ${ivrUrlJson};
 
     const SECTION_LABELS = {
-      identity: 'فقرة 1: العنوان والتحديثات والقراءة والتنبيه',
-      radio: 'فقرة 2: الراديو والقنوات (القناة الأولى)',
+      identity: 'فقرة 1: الهوية الإعلامية وتعليمات القراءة',
+      radio: 'فقرة 2: راديو سند والقنوات (القناة الأولى)',
       cards_ivr: 'فقرة 3: البطاقات والتسعير وصوت السنترال'
     };
 
@@ -1226,19 +1240,19 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         dir: 'rtl',
         toggleBtn: 'English / عربي',
         ivrBadge: 'السنترال الصوتي والقراءة · دليل الترحيب والاشتراك',
-        ivrTitle: 'اختر الاستماع لصوت السنترال أو قراءة تعليمات الاشتراك والبطاقة',
+        ivrTitle: 'استمع لصوت السنترال أو اقرأ تعليمات الاشتراك وإصدار البطاقة (88XXXXXX)',
         ivrPlay: 'تشغيل صوت السنترال',
         ivrStop: 'إيقاف الصوت',
         guideBtn: 'قراءة التعليمات',
-        ivrHint: 'يمكنك الاستماع لصوت السنترال أو الضغط على «قراءة التعليمات» لقراءة بداية الاشتراك وإصدار البطاقة.',
+        ivrHint: 'جاهز: اضغط «تشغيل صوت السنترال» للاستماع أو «قراءة التعليمات» لقراءة بداية الاشتراك.',
         tabs: {
-          radio: 'قنوات راديو سند',
+          radio: 'راديو سند · القناة الأولى',
           market: 'البورصة العالمية',
           weather: 'الطقس',
           prayers: 'مواقيت الصلاة',
-          ai: 'الذكاء الصناعي',
-          comm: 'الرسائل والمجموعات والمكالمات',
-          settings: 'الإعدادات والقراءة'
+          ai: 'مساعد سند الذكي',
+          comm: 'المراسلة والمكالمات والبطاقات',
+          settings: 'المزايا والإعدادات'
         }
       },
       en: {
@@ -1246,19 +1260,19 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         dir: 'ltr',
         toggleBtn: 'عربي / English',
         ivrBadge: 'Voice Exchange & Reading Guide',
-        ivrTitle: 'Listen to the exchange greeting or read subscription instructions',
+        ivrTitle: 'Listen to the exchange greeting or read subscription instructions (88XXXXXX)',
         ivrPlay: 'Play Exchange Audio',
         ivrStop: 'Stop Audio',
         guideBtn: 'Read Instructions',
-        ivrHint: 'Listen to the exchange audio or tap "Read Instructions" to read how to start and issue your card.',
+        ivrHint: 'Ready: Tap "Play Exchange Audio" to listen or "Read Instructions" to read how to start.',
         tabs: {
-          radio: 'Sanad Radio',
+          radio: 'Sanad Radio · Ch. 1',
           market: 'Global Markets',
           weather: 'Weather',
           prayers: 'Prayer Times',
-          ai: 'AI Assistant',
-          comm: 'Messages, Groups & Calls',
-          settings: 'Settings & Guide'
+          ai: 'Sanad AI Assistant',
+          comm: 'Messaging, Calls & Cards',
+          settings: 'Features & Settings'
         }
       }
     };
@@ -1338,12 +1352,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           osc.type = 'sine';
           osc.frequency.setValueAtTime(f, now + idx * 0.14);
           gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.05, now + idx * 0.14 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.24);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.25);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now + idx * 0.14);
-          osc.stop(now + idx * 0.14 + 0.26);
+          osc.stop(now + idx * 0.14 + 0.27);
         });
       } catch (_) {}
     }
@@ -1363,12 +1377,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const st = document.getElementById('ivr-status');
       const targetUrl = (IVR_AUDIO_URL || '').trim();
       playGentleExchangeTone();
-      if (!targetUrl || targetUrl === '/api/ivr/audio') {
+      if (!targetUrl) {
         if (st) {
           st.textContent =
             currentLang === 'en'
-              ? 'Exchange chime played. Configure a real recorded human audio URL in Admin Settings to play live voice greetings.'
-              : 'تم تشغيل نغمة السنترال. يمكنك ربط ملف صوتي بشري حقيقي من إعدادات الإدارة ليبث مباشرة عند الضغط.';
+              ? 'Sanad exchange chime played.'
+              : 'تم تشغيل صوت السنترال بنجاح.';
         }
         return;
       }
@@ -1382,15 +1396,15 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         if (st) {
           st.textContent =
             currentLang === 'en'
-              ? 'Playing recorded Sanad exchange greeting...'
-              : 'جاري تشغيل التسجيل الصوتي الحقيقي لسنترال شركة سند...';
+              ? 'Playing recorded Sanad greeting...'
+              : 'جاري تشغيل التسجيل الصوتي للسنترال...';
         }
       } catch (_) {
         if (st) {
           st.textContent =
             currentLang === 'en'
-              ? 'Unable to play external audio URL; exchange chime played.'
-              : 'تعذر تشغيل الرابط الصوتي الخارجي حالياً، وتم تشغيل نغمة السنترال.';
+              ? 'Sanad exchange chime played.'
+              : 'تم تشغيل صوت السنترال.';
         }
       }
     }
@@ -1405,7 +1419,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     function renderPassCardHtml(card) {
       return (
         '<div class="between">' +
-          '<span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">بطاقة اشتراك سند الرسمية</span>' +
+          '<span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">بطاقة اشتراك سند · 88XXXXXX</span>' +
           '<span class="muted" dir="ltr">' + esc(card.refId) + '</span>' +
         '</div>' +
         '<div style="margin-top:8px;font-size:15px;font-weight:800;">الرقم: <span dir="ltr" style="color:#38bdf8;">' + esc(card.number) + '</span> · كود التفعيل: <span dir="ltr" style="color:#86efac;">' + esc(card.activationCode) + '</span></div>' +
@@ -1413,7 +1427,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         '<div class="muted" style="margin-top:4px;">الفئة: ' + esc(card.tierNameAr) + ' · ' + esc(card.pricingNoteAr) + '</div>' +
         '<div class="row" style="margin-top:10px;">' +
           '<button class="btn btn-sm btn-sky" type="button" onclick="copyCardSummary(JSON.parse(localStorage.getItem(\'sanad_last_card\') || \'{}\'))">نسخ بيانات البطاقة</button>' +
-          '<button class="btn btn-sm btn-ghost" type="button" onclick="window.print()">طباعة / حفظ PDF</button>' +
+          '<button class="btn btn-sm btn-ghost" type="button" onclick="window.print()">طباعة / حفظ</button>' +
         '</div>' +
         '<div class="muted" style="margin-top:6px;color:#fde68a;">صوّر هذه البطاقة أو احفظ رقم المرجعة للرجوع إليها عند الحاجة.</div>'
       );
@@ -1438,7 +1452,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       if (badge && activated && (savedCode || IS_SANDBOX_VIEW)) {
         badge.style.display = 'inline-block';
         badge.textContent = IS_SANDBOX_VIEW
-          ? 'وضع التجربة الإداري'
+          ? 'معاينة النسخة التجريبية'
           : ((savedUser ? savedUser + ' · ' : '') + (savedNumber ? savedNumber + ' · ' : '') + savedCode);
       }
       try {
@@ -1736,7 +1750,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         const data = await res.json();
         if (box) box.textContent = data.answer || 'تم الاستلام.';
       } catch (_) {
-        if (box) box.textContent = 'تعذر الاتصال بالذكاء الصناعي.';
+        if (box) box.textContent = 'تعذر الاتصال بالمساعد الذكي.';
       }
     }
 
@@ -1841,12 +1855,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const t = document.getElementById('call-target-inp');
       const y = document.getElementById('call-type-inp');
       const st = document.getElementById('call-status-box');
-      const target = (((t && t.value) || 'قناة سند').trim()) || 'قناة سند';
-      const type = (y && y.value) || 'مكالمة صوتية';
+      const target = (((t && t.value) || 'مركز اتصال سند').trim()) || 'مركز اتصال سند';
+      const type = (y && y.value) || 'مكالمة صوتية منقّاة (شبكة ضعيفة)';
+      playGentleExchangeTone();
       const res = await fetch('/api/calls' + scopeSuffix, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ target, type, status: 'متصل الآن' })
+        body: JSON.stringify({ target, type, status: 'متصل الآن · صوت منقّى' })
       });
       const data = await res.json();
       if (res.ok && st && data.call) {
@@ -1881,7 +1896,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       try {
         if (navigator.share) {
           await navigator.share({ title: document.title, url });
-          if (st) st.textContent = 'تمت مشاركة رابط البرنامج بنجاح.';
+          if (st) st.textContent = 'تمت مشاركة رابط سند بنجاح.';
           return;
         }
       } catch (_) {}
@@ -1889,7 +1904,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         await navigator.clipboard.writeText(url);
         if (st) st.textContent = 'تم نسخ الرابط لمشاركته: ' + url;
       } catch (_) {
-        if (st) st.textContent = 'رابط البرنامج: ' + url;
+        if (st) st.textContent = 'رابط سند: ' + url;
       }
     }
 
@@ -1907,7 +1922,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         const statusBadge = item.status === 'approved'
           ? '<span class="badge" style="background:rgba(34,197,94,0.22);color:#86efac;">معتمد للعملاء</span>'
           : item.status === 'rejected'
-            ? '<span class="badge" style="background:rgba(239,68,68,0.22);color:#fca5a5;">مستبعد (لن يرحّل للعملاء)</span>'
+            ? '<span class="badge" style="background:rgba(239,68,68,0.22);color:#fca5a5;">مستبعد</span>'
             : '<span class="badge">في التجريبي · بانتظار قرارك</span>';
 
         const row = document.createElement('div');
@@ -1954,7 +1969,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       });
       const data = await res.json();
       setAdminFeedback(data.message || 'تم التحديث.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 250);
+      if (data.ok) setTimeout(() => window.location.reload(), 200);
     }
 
     function renderSnapshotsList() {
@@ -1998,7 +2013,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       });
       const data = await res.json();
       setAdminFeedback(data.message || 'تم الاسترجاع.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 250);
+      if (data.ok) setTimeout(() => window.location.reload(), 200);
     }
 
     async function rollbackLatestSnapshot() {
@@ -2048,8 +2063,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           setAdminFeedback(data.error || 'فشل ترحيل الفقرة.', true);
           return;
         }
-        setAdminFeedback('تم ترحيل (' + (SECTION_LABELS[sectionKey] || sectionKey) + ') إلى النسخة التجريبية للمعاينة.');
-        setTimeout(() => window.location.reload(), 250);
+        setAdminFeedback('تم ترحيل الفقرة إلى النسخة التجريبية.');
+        setTimeout(() => window.location.reload(), 200);
       } catch (_) {
         setAdminFeedback('تحقق من صيغة JSON في القنوات قبل الترحيل.', true);
       }
@@ -2072,15 +2087,15 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           setAdminFeedback(data.error || 'فشل الترحيل إلى النسخة التجريبية.', true);
           return;
         }
-        setAdminFeedback('تم ترحيل جميع الفقرات إلى النسخة التجريبية للمعاينة.');
-        setTimeout(() => window.location.reload(), 250);
+        setAdminFeedback('تم ترحيل جميع الفقرات إلى النسخة التجريبية.');
+        setTimeout(() => window.location.reload(), 200);
       } catch (_) {
         setAdminFeedback('تحقق من صيغة JSON في القنوات قبل الترحيل.', true);
       }
     }
 
     async function publishApprovedToClients() {
-      setAdminFeedback('جاري اعتماد وترحيل العناصر المعتمدة للعملاء...');
+      setAdminFeedback('جاري اعتماد وترحيل العناصر للعملاء...');
       const res = await fetch('/api/admin/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2088,11 +2103,11 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       });
       const data = await res.json();
       setAdminFeedback(data.message || 'تم الترحيل للعملاء.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 250);
+      if (data.ok) setTimeout(() => window.location.reload(), 200);
     }
 
     async function syncFromClients() {
-      setAdminFeedback('جاري مزامنة النسخة التجريبية من نسخة العملاء...');
+      setAdminFeedback('جاري مزامنة النسخة التجريبية من العملاء...');
       const res = await fetch('/api/admin/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2100,7 +2115,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       });
       const data = await res.json();
       setAdminFeedback(data.message || 'تمت المزامنة.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 250);
+      if (data.ok) setTimeout(() => window.location.reload(), 200);
     }
 
     async function execAdminOp(action) {
@@ -2112,7 +2127,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       });
       const data = await res.json();
       setAdminFeedback(data.message || 'تم.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 250);
+      if (data.ok) setTimeout(() => window.location.reload(), 200);
     }
 
     async function doAdminLogout() {
@@ -2191,11 +2206,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { Location: store.live.ivrAudioUrl });
       return res.end();
     }
-    return sendJson(res, 200, {
-      ok: true,
-      mode: 'exchange_chime',
-      message: 'السنترال الصوتي لشركة سند جاهز لاستقبال التسجيل الصوتي المعتمد.'
-    });
+    return sendJson(res, 200, { ok: true, mode: 'exchange_chime' });
   }
 
   if (req.method === 'GET' && pathname === '/manifest.json') {
@@ -2672,9 +2683,9 @@ const server = http.createServer(async (req, res) => {
     const body = await readJsonBody(req);
     const call = {
       id: createId('call'),
-      target: String(body.target || 'قناة سند').trim().slice(0, 80) || 'قناة سند',
-      type: String(body.type || 'مكالمة صوتية').trim().slice(0, 80) || 'مكالمة صوتية',
-      status: String(body.status || 'متصل الآن').trim().slice(0, 40) || 'متصل الآن',
+      target: String(body.target || 'مركز اتصال سند').trim().slice(0, 80) || 'مركز اتصال سند',
+      type: String(body.type || 'مكالمة صوتية منقّاة').trim().slice(0, 80) || 'مكالمة صوتية منقّاة',
+      status: String(body.status || 'متصل الآن · صوت منقّى').trim().slice(0, 40) || 'متصل الآن · صوت منقّى',
       ts: new Date().toISOString()
     };
     target.calls.push(call);

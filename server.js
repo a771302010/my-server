@@ -30,9 +30,10 @@ function createBasePlatformModel() {
   return {
     appName: 'شركة سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
     radioTitle: 'قنوات راديو سند',
-    radioTicker: 'قنوات راديو سند · القناة 2: إذاعة القرآن الكريم المباشرة · البورصة العالمية · الطقس · مواقيت الصلاة · الذكاء الصناعي',
-    adminNotice: 'بروتوكول شركة سند (88) -- نظام اتصال وإعلام متكامل مع مسار ترحيل واضح واسترجاع آمن من السيرفر.',
-    serverReleaseNote: 'تحديث السيرفر: مسار واضح للترحيل إلى النسخة التجريبية ثم للعملاء مع استرجاع فوري من السيرفر، بطاقة اشتراك بنسخ سريع وطباعة، وأرقام الإدارة الخاصة (1-200) باسم «خاص».',
+    radioTicker: 'قنوات راديو سند · القناة الأولى: راديو سند · البورصة العالمية · الطقس · مواقيت الصلاة · الذكاء الصناعي',
+    adminNotice: 'بروتوكول شركة سند (88) -- ترحيل واضح للتجريبي ثم للعملاء مع اختيار ما يعجبك واسترجاع آمن من السيرفر.',
+    serverReleaseNote: 'تحديث السيرفر: ترحيل مرحلي واضح للنسخة التجريبية ثم للعملاء، دعم القراءة والاستماع للعميل، جعل القناة الأولى هي الأساسية، واسترجاع آمن من السيرفر.',
+    subscriptionGuideText: 'بداية الاشتراك في شركة سند: 1) أدخل اسمك ورقم هاتفك لإصدار بطاقة الرقم وكود التفعيل. 2) انسخ البطاقة أو اطبعها أو صوّرها واحفظ رقم المرجعة للرجوع إليه عند الحاجة. 3) فعّل الكود للدخول إلى الرسائل والمجموعات والمكالمات واستعراض فئات الأرقام.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
     basePriceUsd: 1,
@@ -41,8 +42,8 @@ function createBasePlatformModel() {
     chatLocked: false,
     callsLocked: false,
     channels: [
-      { code: 'SND-01', freq: 'FM 98.5', name: 'راديو سند', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
-      { code: 'QRN-02', freq: 'مباشر', name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' }
+      { code: 'SND-01', freq: 'القناة الأولى · FM 98.5', name: 'راديو سند', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
+      { code: 'QRN-02', freq: 'القناة الثانية · مباشر', name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' }
     ],
     groups: [
       { id: 'grp-1', name: 'مجموعة الاتصال والمتابعة', membersCount: 24 },
@@ -80,6 +81,7 @@ const defaultStore = {
   usersCount: 0,
   live: cloneData(baseModel),
   sandbox: cloneData(baseModel),
+  stagedSections: {},
   snapshots: [
     {
       id: 'snap-init',
@@ -111,6 +113,7 @@ function normalizeModel(src) {
     radioTicker: s.radioTicker || baseModel.radioTicker,
     adminNotice: s.adminNotice || baseModel.adminNotice,
     serverReleaseNote: s.serverReleaseNote || baseModel.serverReleaseNote,
+    subscriptionGuideText: s.subscriptionGuideText || baseModel.subscriptionGuideText,
     ivrAudioUrl: typeof s.ivrAudioUrl === 'string' ? s.ivrAudioUrl.trim() : '',
     requireCodeForMessaging: typeof s.requireCodeForMessaging === 'boolean' ? s.requireCodeForMessaging : true,
     basePriceUsd: Number(s.basePriceUsd) > 0 ? Number(s.basePriceUsd) : 1,
@@ -137,6 +140,7 @@ function loadStore() {
         usersCount: Number(parsed.usersCount || 0),
         live: liveNorm,
         sandbox: sandboxNorm,
+        stagedSections: parsed.stagedSections && typeof parsed.stagedSections === 'object' ? parsed.stagedSections : {},
         snapshots: Array.isArray(parsed.snapshots) && parsed.snapshots.length
           ? parsed.snapshots
           : [{ id: 'snap-init', label: 'لقطة مرجعية', createdAt: new Date().toISOString(), data: cloneData(liveNorm) }],
@@ -400,7 +404,7 @@ function buildAiAnswer(prompt, lang = 'ar') {
   if (q.includes('كود') || q.includes('بطاقة') || q.includes('رقم') || q.includes('أساسي') || q.includes('ذهبي') || q.includes('خاص')) {
     return 'تبدأ أرقام سند بالبادئة 88 بفئات الأساسي والفضي والذهبي والماسي وتُصدر في بطاقة قابلة للنسخ والطباعة والمراجعة، بينما خُصصت الأرقام من 1 إلى 200 للإدارة وتظهر في المحادثة باسم «خاص».';
   }
-  return `تم تحليل الاستفسار: "${q}". يمكنك ترحيل ما يعجبك إلى النسخة التجريبية لمعاينته أولاً ثم ترحيله للعملاء أو استرجاع أي لقطة سابقة.`;
+  return `تم تحليل الاستفسار: "${q}". يمكنك ترحيل ما يعجبك فقرة بفقرة إلى النسخة التجريبية لمعاينته ثم اعتماد ما يعجبك للعملاء أو استرجاع أي لقطة سابقة.`;
 }
 
 function renderAdminLoginGate({ model }) {
@@ -482,23 +486,33 @@ function renderAdminLoginGate({ model }) {
     <h2 style="margin:0 0 6px;">تحقق هوية الإدارة</h2>
     <div class="muted">النسخة التجريبية وأدوات الترحيل والاسترجاع محمية ولا تظهر إلا بعد إدخال كلمة السر الإدارية المعتمدة.</div>
     <input id="admin-pass-field" type="password" placeholder="أدخل كلمة سر الإدارة" onkeydown="if(event.key==='Enter')doAdminLogin()" />
-    <button class="btn" type="button" onclick="doAdminLogin()">تأكيد الكود والدخول</button>
+    <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">تأكيد الكود والدخول</button>
     <div id="admin-login-err" class="muted" style="margin-top:10px;color:#fca5a5;"></div>
   </div>
   <script>
     async function doAdminLogin() {
       const err = document.getElementById('admin-login-err');
+      const btn = document.getElementById('admin-login-btn');
       const pass = (((document.getElementById('admin-pass-field') || {}).value) || '');
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: pass })
-      });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        window.location.reload();
-      } else if (err) {
-        err.textContent = data.error || 'كلمة السر غير صحيحة.';
+      if (btn) { btn.disabled = true; btn.textContent = 'جاري التحقق...'; }
+      if (err) err.textContent = '';
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ passcode: pass })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          if (err) { err.style.color = '#86efac'; err.textContent = 'تم التحقق، جاري الدخول...'; }
+          window.location.reload();
+        } else {
+          if (btn) { btn.disabled = false; btn.textContent = 'تأكيد الكود والدخول'; }
+          if (err) { err.style.color = '#fca5a5'; err.textContent = data.error || 'كلمة السر غير صحيحة.'; }
+        }
+      } catch (_) {
+        if (btn) { btn.disabled = false; btn.textContent = 'تأكيد الكود والدخول'; }
+        if (err) { err.style.color = '#fca5a5'; err.textContent = 'تعذر الاتصال بالسيرفر، أعد المحاولة.'; }
       }
     }
   </script>
@@ -516,6 +530,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
   const channelsJson = JSON.stringify(model.channels || []).replace(/</g, '\\u003c');
   const groupsJson = JSON.stringify(model.groups || []).replace(/</g, '\\u003c');
   const snapshotsJson = JSON.stringify(store.snapshots || []).replace(/</g, '\\u003c');
+  const stagedSectionsJson = JSON.stringify(store.stagedSections || {}).replace(/</g, '\\u003c');
   const specialPoolJson = JSON.stringify(SPECIAL_ADMIN_NUMBERS).replace(/</g, '\\u003c');
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
@@ -664,6 +679,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       font-weight: 700; font-size: 13px; cursor: pointer;
       background: var(--green); color: #052e16;
     }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
     .btn-sky { background: var(--sky); color: #082f49; }
     .btn-amber { background: var(--amber); color: #451a03; }
@@ -745,20 +761,20 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         <div class="between">
           <div>
             <strong id="lbl-sandbox-title">النسخة التجريبية المعتمدة -- مطابقة لنظام العملاء</strong>
-            <div class="muted" style="color:#fef3c7;">أي تغيير يعجبك رحّله أولاً إلى النسخة التجريبية لتعاينه، ثم رحّله للعملاء أو استرجعه من السيرفر عند الحاجة.</div>
+            <div class="muted" style="color:#fef3c7;">رحّل كل فقرة أو إعداد إلى النسخة التجريبية لتعاينه، ثم اعتمد ما يعجبك للعملاء واستبعد ما لم يعجبك أو استرجعه من السيرفر.</div>
           </div>
           <div class="row">
-            <button class="btn btn-sky" type="button" onclick="stageToSandbox()">ترحيل إلى النسخة التجريبية</button>
-            <button class="btn" type="button" onclick="publishToClients()">ترحيل للعملاء</button>
-            <button class="btn btn-amber" type="button" onclick="syncFromClients()">مزامنة من العملاء</button>
-            <button class="btn btn-red" type="button" onclick="rollbackLatestSnapshot()">استرجاع من السيرفر</button>
+            <button id="btn-stage-all" class="btn btn-sky" type="button" onclick="stageAllToSandbox()">ترحيل الكل للتجريبي</button>
+            <button id="btn-publish-approved" class="btn" type="button" onclick="publishApprovedToClients()">ترحيل المعتمد للعملاء</button>
+            <button id="btn-sync-live" class="btn btn-amber" type="button" onclick="syncFromClients()">مزامنة من العملاء</button>
+            <button id="btn-rollback-latest" class="btn btn-red" type="button" onclick="rollbackLatestSnapshot()">استرجاع من السيرفر</button>
             <a class="btn btn-ghost" href="/" style="text-decoration:none;">واجهة العملاء المباشرة</a>
           </div>
         </div>
         <div class="pipeline-strip">
-          <div class="pipeline-step"><strong>1. النسخة التجريبية:</strong> معاينة التغييرات بنفس تجربة العملاء.</div>
-          <div class="pipeline-step"><strong>2. ترحيل للعملاء:</strong> اعتماد النسخة ونشرها مباشرة للعملاء.</div>
-          <div class="pipeline-step"><strong>3. استرجاع من السيرفر:</strong> العودة إلى آخر لقطة محفوظة في أي وقت.</div>
+          <div class="pipeline-step"><strong>1. التجريبي:</strong> ترحيل فقرة بفقرة أو الكل لمعاينتها.</div>
+          <div class="pipeline-step"><strong>2. اعتماد ما يعجبك:</strong> نرحّل للعملاء ما اعتمدته فقط أو ندمجه مع نسخة العملاء.</div>
+          <div class="pipeline-step"><strong>3. ما لم يعجبك / استرجاع:</strong> استبعاده من الترحيل أو استرجاع لقطة من السيرفر.</div>
         </div>
         <div id="sandbox-status-msg" style="margin-top:8px;font-size:13px;color:#86efac;"></div>
       </div>
@@ -784,16 +800,20 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     <div class="ivr-card">
       <div class="between">
         <div>
-          <span id="ivr-badge" class="badge">السنترال الصوتي · دليل الترحيب والتفعيل</span>
-          <div id="ivr-title" style="font-weight:800;margin-top:6px;">استمع إلى رسالة الترحيب وإرشادات البطاقة والتفعيل</div>
+          <span id="ivr-badge" class="badge">السنترال الصوتي والقراءة · دليل الترحيب والاشتراك</span>
+          <div id="ivr-title" style="font-weight:800;margin-top:6px;">اختر الاستماع لصوت السنترال أو قراءة تعليمات الاشتراك والبطاقة</div>
         </div>
         <div class="row">
           <button id="ivr-play-btn" class="btn" type="button" onclick="playRealIvrGreeting()">تشغيل صوت السنترال</button>
           <button id="ivr-stop-btn" class="btn btn-ghost" type="button" onclick="stopRealIvrGreeting()">إيقاف الصوت</button>
+          <button id="guide-toggle-btn" class="btn btn-sky" type="button" onclick="toggleReadingGuide()">قراءة التعليمات</button>
         </div>
       </div>
       <div id="ivr-status" class="muted" style="margin-top:8px;color:#bae6fd;">
-        اضغط «تشغيل صوت السنترال» للاستماع إلى الترحيب وإرشادات استخراج البطاقة وتفعيل الكود.
+        يمكنك الاستماع لصوت السنترال أو الضغط على «قراءة التعليمات» لقراءة بداية الاشتراك وإصدار البطاقة.
+      </div>
+      <div id="reading-guide-box" class="box" style="margin-top:10px;display:none;line-height:1.75;color:#f8fafc;">
+        ${escapeHtml(model.subscriptionGuideText)}
       </div>
     </div>
 
@@ -812,24 +832,25 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         <button id="nav-prayers" class="nav-tile" type="button" onclick="openTab('prayers', this)">مواقيت الصلاة</button>
         <button id="nav-ai" class="nav-tile" type="button" onclick="openTab('ai', this)">الذكاء الصناعي</button>
         <button id="nav-comm" class="nav-tile" type="button" onclick="openTab('comm', this)">الرسائل والمجموعات والمكالمات</button>
-        <button id="nav-settings" class="nav-tile" type="button" onclick="openTab('settings', this)">الإعدادات</button>
+        <button id="nav-settings" class="nav-tile" type="button" onclick="openTab('settings', this)">الإعدادات والقراءة</button>
       </div>
 
-      <!-- 1. قنوات راديو سند -->
+      <!-- 1. قنوات راديو سند (القناة الأولى هي الأساسية) -->
       <div id="tab-radio" class="pane active">
         <div class="card">
           <div class="between">
             <div>
               <strong style="font-size:16px;">${escapeHtml(model.radioTitle)}</strong>
-              <div class="muted">اختر القناة المطلوبة بالاسم أو انتقل إلى القناة التالية</div>
+              <div class="muted">القناة الأولى هي الرئيسية، ويمكنك الانتقال للقناة التالية أو إيقاف البث</div>
             </div>
             <div class="row">
+              <button class="btn" type="button" onclick="playRadioAt(0)">القناة الأولى</button>
               <button class="btn btn-amber" type="button" onclick="nextRadioChannel()">القناة التالية</button>
               <button class="btn btn-ghost" type="button" onclick="stopRadioChannel()">إيقاف</button>
             </div>
           </div>
           <div id="radio-status" class="box" style="margin-top:12px;color:#86efac;">
-            اختر قناة من القائمة أدناه لبدء البث المباشر.
+            القناة الأولى جاهزة للتشغيل الفوري، أو اختر قناة من القائمة أدناه.
           </div>
           <div id="radio-list" style="margin-top:12px;"></div>
         </div>
@@ -904,10 +925,13 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               <span class="badge">بروتوكول شركة سند · بطاقة الرقم والكود</span>
               <div style="font-size:16px;font-weight:800;color:#fcd34d;margin-top:6px;">استمارة إصدار وتفعيل بطاقة الاشتراك</div>
             </div>
-            <button class="btn btn-sm btn-sky" type="button" onclick="playRealIvrGreeting()">دليل السنترال الصوتي</button>
+            <div class="row">
+              <button class="btn btn-sm btn-sky" type="button" onclick="playRealIvrGreeting()">الاستماع للصوت</button>
+              <button class="btn btn-sm btn-ghost" type="button" onclick="toggleReadingGuide()">قراءة التعليمات</button>
+            </div>
           </div>
-          <div class="muted" style="margin-top:6px;">
-            أدخل اسمك ورقم هاتفك لإصدار بطاقة «سند» المتضمنة <strong>الرقم</strong> و<strong>كود التفعيل</strong> مع إمكانية نسخ بياناتها أو طباعتها أو تصويرها والرجوع إليها في أي وقت.
+          <div class="muted" style="margin-top:6px;line-height:1.65;">
+            ${escapeHtml(model.subscriptionGuideText)}
           </div>
           <div class="grid-cards" style="margin-top:12px;">
             <div>
@@ -1032,10 +1056,16 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
       </div>
 
-      <!-- 7. الإعدادات -->
+      <!-- 7. الإعدادات والقراءة -->
       <div id="tab-settings" class="pane">
         <div class="card">
-          <strong style="font-size:16px;">الإعدادات</strong>
+          <strong style="font-size:16px;">الإعدادات والقراءة</strong>
+          <div class="box" style="margin-top:12px;">
+            <strong style="color:#fde047;">تعليمات القراءة وبداية الاشتراك</strong>
+            <div class="muted" style="margin-top:6px;line-height:1.75;">
+              ${escapeHtml(model.subscriptionGuideText)}
+            </div>
+          </div>
           <div class="box" style="margin-top:12px;">
             <strong style="color:#38bdf8;">آلية البطاقة والكود والمرجعة</strong>
             <div class="muted" style="margin-top:6px;line-height:1.7;">
@@ -1059,7 +1089,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     ${isAdminMode && authed ? `
       <div class="card">
-        <h3 style="margin-top:0;">تحكم النسخة التجريبية، السنترال الصوتي، الأرقام الخاصة (1-200)، الترحيل، والاسترجاع</h3>
+        <h3 style="margin-top:0;">ترحيل فقرة بفقرة إلى التجريبي، اعتماد ما يعجبك للعملاء، واسترجاع من السيرفر</h3>
         <div class="grid-cards" style="margin-bottom:14px;">
           <div class="box">
             <div class="muted">زيارات العملاء</div>
@@ -1080,52 +1110,86 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         </div>
 
         <div class="box" style="margin-bottom:14px;">
-          <strong style="color:#38bdf8;">لقطات الاسترجاع المحفوظة على السيرفر (${store.snapshots.length})</strong>
-          <div class="muted" style="margin:4px 0 10px;">يمكنك استرجاع أي لقطة إلى النسخة التجريبية لمعاينتها أو استرجاعها مباشرة للعملاء.</div>
+          <strong style="color:#38bdf8;">العناصر المرحّلة إلى النسخة التجريبية (اختر ما يعجبك للعملاء أو استبعد ما لم يعجبك)</strong>
+          <div class="muted" style="margin:4px 0 10px;">كل فقرة تُرحّل إلى التجريبي تظهر هنا بحالتها: يمكنك «اعتماد للعملاء» لما أعجبك أو «استبعاد» لما لم يعجبك.</div>
+          <div id="staged-sections-list"></div>
+        </div>
+
+        <div class="box" style="margin-bottom:14px;">
+          <strong style="color:#fde047;">لقطات الاسترجاع المحفوظة على السيرفر (${store.snapshots.length})</strong>
+          <div class="muted" style="margin:4px 0 10px;">استرجع أي لقطة إلى النسخة التجريبية لمعاينتها أو استرجاعها مباشرة للعملاء.</div>
           <div id="snapshots-list"></div>
         </div>
 
-        <div class="grid-cards" style="margin-bottom:10px;">
-          <div>
-            <label>السعر الأساسي للبطاقة ($)</label>
-            <input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" />
+        <!-- فقرة 1: العنوان والرسائل ونص القراءة -->
+        <div class="ch-card">
+          <div class="between" style="margin-bottom:8px;">
+            <strong>فقرة 1: عنوان المنصة ورسالة التحديثات وتعليمات القراءة</strong>
+            <button class="btn btn-sm btn-sky" type="button" onclick="stageSection('identity')">ترحيل هذه الفقرة للتجريبي</button>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label>عنوان المنصة</label>
+            <input id="adm-appName" value="${escapeHtml(model.appName)}" />
+          </div>
+          <div style="margin-bottom:10px;">
+            <label>رسالة التحديثات من السيرفر</label>
+            <textarea id="adm-serverReleaseNote">${escapeHtml(model.serverReleaseNote)}</textarea>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label>نص القراءة وبداية الاشتراك للعميل</label>
+            <textarea id="adm-subscriptionGuideText">${escapeHtml(model.subscriptionGuideText)}</textarea>
           </div>
           <div>
-            <label>الحد الأقصى للأرقام لكل مستخدم</label>
-            <input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" />
+            <label>تنبيه النظام</label>
+            <textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea>
+          </div>
+        </div>
+
+        <!-- فقرة 2: الراديو والقنوات (القناة الأولى هي الأساسية) -->
+        <div class="ch-card">
+          <div class="between" style="margin-bottom:8px;">
+            <strong>فقرة 2: الراديو والقنوات (القناة الأولى هي الأساسية)</strong>
+            <button class="btn btn-sm btn-sky" type="button" onclick="stageSection('radio')">ترحيل هذه الفقرة للتجريبي</button>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label>عنوان قنوات الراديو</label>
+            <input id="adm-radioTitle" value="${escapeHtml(model.radioTitle)}" />
+          </div>
+          <div style="margin-bottom:10px;">
+            <label>الشريط الإخباري</label>
+            <input id="adm-radioTicker" value="${escapeHtml(model.radioTicker)}" />
           </div>
           <div>
-            <label>رابط الصوت الحقيقي للسنترال (MP3/OGG/Stream)</label>
-            <input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" placeholder="https://.../greeting.mp3" dir="ltr" />
+            <label>قنوات راديو سند والقنوات المتعاقدة (JSON -- الأولى هي الأساسية)</label>
+            <textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea>
           </div>
         </div>
-        <div style="margin-bottom:10px;">
-          <label>عنوان المنصة</label>
-          <input id="adm-appName" value="${escapeHtml(model.appName)}" />
+
+        <!-- فقرة 3: البطاقات والتسعير وصوت السنترال -->
+        <div class="ch-card">
+          <div class="between" style="margin-bottom:8px;">
+            <strong>فقرة 3: البطاقات والتسعير وصوت السنترال</strong>
+            <button class="btn btn-sm btn-sky" type="button" onclick="stageSection('cards_ivr')">ترحيل هذه الفقرة للتجريبي</button>
+          </div>
+          <div class="grid-cards">
+            <div>
+              <label>السعر الأساسي للبطاقة ($)</label>
+              <input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" />
+            </div>
+            <div>
+              <label>الحد الأقصى للأرقام لكل مستخدم</label>
+              <input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" />
+            </div>
+            <div>
+              <label>رابط الصوت الحقيقي للسنترال (MP3/OGG/Stream)</label>
+              <input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" placeholder="https://.../greeting.mp3" dir="ltr" />
+            </div>
+          </div>
         </div>
-        <div style="margin-bottom:10px;">
-          <label>رسالة التحديثات من السيرفر</label>
-          <textarea id="adm-serverReleaseNote">${escapeHtml(model.serverReleaseNote)}</textarea>
-        </div>
-        <div style="margin-bottom:10px;">
-          <label>عنوان قنوات الراديو</label>
-          <input id="adm-radioTitle" value="${escapeHtml(model.radioTitle)}" />
-        </div>
-        <div style="margin-bottom:10px;">
-          <label>الشريط الإخباري</label>
-          <input id="adm-radioTicker" value="${escapeHtml(model.radioTicker)}" />
-        </div>
-        <div style="margin-bottom:10px;">
-          <label>تنبيه النظام</label>
-          <textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea>
-        </div>
-        <div style="margin-bottom:12px;">
-          <label>قنوات راديو سند والقنوات المتعاقدة (JSON)</label>
-          <textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea>
-        </div>
+
         <div class="row">
-          <button class="btn btn-sky" type="button" onclick="stageToSandbox()">ترحيل إلى النسخة التجريبية</button>
-          <button class="btn" type="button" onclick="saveAndPublish()">ترحيل للعملاء</button>
+          <button id="btn-stage-all-bottom" class="btn btn-sky" type="button" onclick="stageAllToSandbox()">ترحيل الكل للتجريبي</button>
+          <button id="btn-publish-approved-bottom" class="btn" type="button" onclick="publishApprovedToClients()">ترحيل المعتمد للعملاء</button>
           <button class="btn btn-amber" type="button" onclick="execAdminOp('toggle_require_code')">${model.requireCodeForMessaging ? 'إلغاء اشتراط الكود مؤقتاً' : 'تفعيل اشتراط الكود للعملاء'}</button>
           <button class="btn btn-amber" type="button" onclick="execAdminOp('toggle_chat_lock')">${model.chatLocked ? 'فتح الرسائل' : 'قفل الرسائل'}</button>
           <button class="btn btn-amber" type="button" onclick="execAdminOp('toggle_calls_lock')">${model.callsLocked ? 'فتح المكالمات' : 'قفل المكالمات'}</button>
@@ -1141,6 +1205,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     const CHANNELS = ${channelsJson};
     const GROUPS = ${groupsJson};
     const SNAPSHOTS = ${snapshotsJson};
+    const STAGED_SECTIONS = ${stagedSectionsJson};
     const SPECIAL_ADMIN_POOL = ${specialPoolJson};
     const IS_SANDBOX_VIEW = ${isSandboxView ? 'true' : 'false'};
     const IS_ADMIN_AUTHED = ${authed ? 'true' : 'false'};
@@ -1149,16 +1214,23 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     const MAX_NUMBERS_PER_USER = ${maxNumbersPerUser};
     const IVR_AUDIO_URL = ${ivrUrlJson};
 
+    const SECTION_LABELS = {
+      identity: 'فقرة 1: العنوان والتحديثات والقراءة والتنبيه',
+      radio: 'فقرة 2: الراديو والقنوات (القناة الأولى)',
+      cards_ivr: 'فقرة 3: البطاقات والتسعير وصوت السنترال'
+    };
+
     const I18N = {
       ar: {
         lang: 'ar',
         dir: 'rtl',
         toggleBtn: 'English / عربي',
-        ivrBadge: 'السنترال الصوتي · دليل الترحيب والتفعيل',
-        ivrTitle: 'استمع إلى رسالة الترحيب وإرشادات البطاقة والتفعيل',
+        ivrBadge: 'السنترال الصوتي والقراءة · دليل الترحيب والاشتراك',
+        ivrTitle: 'اختر الاستماع لصوت السنترال أو قراءة تعليمات الاشتراك والبطاقة',
         ivrPlay: 'تشغيل صوت السنترال',
         ivrStop: 'إيقاف الصوت',
-        ivrHint: 'مرحباً بك في شركة سند؛ أدخل بياناتك لاستخراج بطاقة الرقم وكود التفعيل، ونسخها أو طباعتها أو تصويرها، ثم تفعيل الكود للدخول.',
+        guideBtn: 'قراءة التعليمات',
+        ivrHint: 'يمكنك الاستماع لصوت السنترال أو الضغط على «قراءة التعليمات» لقراءة بداية الاشتراك وإصدار البطاقة.',
         tabs: {
           radio: 'قنوات راديو سند',
           market: 'البورصة العالمية',
@@ -1166,18 +1238,19 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           prayers: 'مواقيت الصلاة',
           ai: 'الذكاء الصناعي',
           comm: 'الرسائل والمجموعات والمكالمات',
-          settings: 'الإعدادات'
+          settings: 'الإعدادات والقراءة'
         }
       },
       en: {
         lang: 'en',
         dir: 'ltr',
         toggleBtn: 'عربي / English',
-        ivrBadge: 'Voice Exchange · Greeting & Activation',
-        ivrTitle: 'Listen to the Sanad greeting and card activation guide',
+        ivrBadge: 'Voice Exchange & Reading Guide',
+        ivrTitle: 'Listen to the exchange greeting or read subscription instructions',
         ivrPlay: 'Play Exchange Audio',
         ivrStop: 'Stop Audio',
-        ivrHint: 'Welcome to Sanad Company. Enter your details to issue your number and activation card, copy or print or screenshot it, and activate to enter.',
+        guideBtn: 'Read Instructions',
+        ivrHint: 'Listen to the exchange audio or tap "Read Instructions" to read how to start and issue your card.',
         tabs: {
           radio: 'Sanad Radio',
           market: 'Global Markets',
@@ -1185,7 +1258,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           prayers: 'Prayer Times',
           ai: 'AI Assistant',
           comm: 'Messages, Groups & Calls',
-          settings: 'Settings'
+          settings: 'Settings & Guide'
         }
       }
     };
@@ -1198,6 +1271,19 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function setAdminFeedback(text, isErr = false) {
+      const msg = document.getElementById('sandbox-status-msg');
+      const st = document.getElementById('adm-op-msg');
+      if (msg) {
+        msg.style.color = isErr ? '#fca5a5' : '#86efac';
+        msg.textContent = text;
+      }
+      if (st) {
+        st.style.color = isErr ? '#fca5a5' : '#86efac';
+        st.textContent = text;
+      }
     }
 
     function applyLanguage(lang) {
@@ -1218,6 +1304,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       setTxt('ivr-title', pack.ivrTitle);
       setTxt('ivr-play-btn', pack.ivrPlay);
       setTxt('ivr-stop-btn', pack.ivrStop);
+      setTxt('guide-toggle-btn', pack.guideBtn);
       setTxt('ivr-status', pack.ivrHint);
       setTxt('nav-radio', pack.tabs.radio);
       setTxt('nav-market', pack.tabs.market);
@@ -1230,6 +1317,12 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 
     function toggleLanguage() {
       applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
+    }
+
+    function toggleReadingGuide() {
+      const box = document.getElementById('reading-guide-box');
+      if (!box) return;
+      box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
     }
 
     function playGentleExchangeTone() {
@@ -1544,8 +1637,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           '<div style="font-weight:800;margin-top:6px;">' + esc(ch.name) + '</div>';
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = idx === 1 ? 'btn btn-sky' : 'btn';
-        btn.textContent = 'تشغيل';
+        btn.className = idx === 0 ? 'btn' : 'btn btn-sky';
+        btn.textContent = idx === 0 ? 'تشغيل القناة الأولى' : 'تشغيل';
         btn.onclick = () => playRadioAt(idx);
         row.appendChild(left);
         row.appendChild(btn);
@@ -1800,6 +1893,70 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
     }
 
+    function renderStagedSectionsList() {
+      const wrap = document.getElementById('staged-sections-list');
+      if (!wrap) return;
+      const keys = Object.keys(STAGED_SECTIONS || {});
+      if (!keys.length) {
+        wrap.innerHTML = '<div class="muted">لا توجد فقرات مرحّلة للتجريبي بانتظار قرارك حالياً.</div>';
+        return;
+      }
+      wrap.innerHTML = '';
+      keys.forEach((secKey) => {
+        const item = STAGED_SECTIONS[secKey];
+        const statusBadge = item.status === 'approved'
+          ? '<span class="badge" style="background:rgba(34,197,94,0.22);color:#86efac;">معتمد للعملاء</span>'
+          : item.status === 'rejected'
+            ? '<span class="badge" style="background:rgba(239,68,68,0.22);color:#fca5a5;">مستبعد (لن يرحّل للعملاء)</span>'
+            : '<span class="badge">في التجريبي · بانتظار قرارك</span>';
+
+        const row = document.createElement('div');
+        row.className = 'ch-card between';
+        row.innerHTML =
+          '<div><strong>' + esc(SECTION_LABELS[secKey] || secKey) + '</strong> ' + statusBadge +
+          '<div class="muted" dir="ltr">أُضيف للتجريبي: ' + esc(item.stagedAt || '') + '</div></div>';
+
+        const btns = document.createElement('div');
+        btns.className = 'row';
+
+        const bApprove = document.createElement('button');
+        bApprove.type = 'button';
+        bApprove.className = 'btn btn-sm';
+        bApprove.textContent = 'أعجبني · اعتماد للعملاء';
+        bApprove.onclick = () => decideStagedSection(secKey, 'approved');
+
+        const bReject = document.createElement('button');
+        bReject.type = 'button';
+        bReject.className = 'btn btn-sm btn-red';
+        bReject.textContent = 'لم يعجبني · استبعاد';
+        bReject.onclick = () => decideStagedSection(secKey, 'rejected');
+
+        const bRevert = document.createElement('button');
+        bRevert.type = 'button';
+        bRevert.className = 'btn btn-sm btn-ghost';
+        bRevert.textContent = 'إرجاع من السيرفر';
+        bRevert.onclick = () => decideStagedSection(secKey, 'revert_live');
+
+        btns.appendChild(bApprove);
+        btns.appendChild(bReject);
+        btns.appendChild(bRevert);
+        row.appendChild(btns);
+        wrap.appendChild(row);
+      });
+    }
+
+    async function decideStagedSection(sectionKey, decision) {
+      setAdminFeedback('جاري تنفيذ القرار للفقرة...');
+      const res = await fetch('/api/admin/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'decide_section', sectionKey, decision })
+      });
+      const data = await res.json();
+      setAdminFeedback(data.message || 'تم التحديث.', !res.ok || !data.ok);
+      if (data.ok) setTimeout(() => window.location.reload(), 250);
+    }
+
     function renderSnapshotsList() {
       const wrap = document.getElementById('snapshots-list');
       if (!wrap) return;
@@ -1833,15 +1990,15 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     async function restoreSnapshot(snapshotId, targetMode) {
-      const msg = document.getElementById('sandbox-status-msg');
+      setAdminFeedback('جاري الاسترجاع من السيرفر...');
       const res = await fetch('/api/admin/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'restore_snapshot', snapshotId, targetMode })
       });
       const data = await res.json();
-      if (msg) msg.textContent = data.message || 'تم الاسترجاع.';
-      if (data.ok) setTimeout(() => window.location.reload(), 300);
+      setAdminFeedback(data.message || 'تم الاسترجاع.', !res.ok || !data.ok);
+      if (data.ok) setTimeout(() => window.location.reload(), 250);
     }
 
     async function rollbackLatestSnapshot() {
@@ -1850,78 +2007,112 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       await restoreSnapshot(latest.id, 'both');
     }
 
-    async function stageToSandbox() {
-      const st = document.getElementById('adm-op-msg');
-      const barMsg = document.getElementById('sandbox-status-msg');
-      try {
+    function collectSectionPayload(sectionKey) {
+      if (sectionKey === 'identity') {
+        return {
+          section: 'identity',
+          appName: document.getElementById('adm-appName').value,
+          serverReleaseNote: document.getElementById('adm-serverReleaseNote').value,
+          subscriptionGuideText: document.getElementById('adm-subscriptionGuideText').value,
+          adminNotice: document.getElementById('adm-adminNotice').value
+        };
+      }
+      if (sectionKey === 'radio') {
         const parsedCh = JSON.parse(document.getElementById('adm-channels').value);
+        return {
+          section: 'radio',
+          radioTitle: document.getElementById('adm-radioTitle').value,
+          radioTicker: document.getElementById('adm-radioTicker').value,
+          channels: parsedCh
+        };
+      }
+      return {
+        section: 'cards_ivr',
+        basePriceUsd: Number(document.getElementById('adm-basePriceUsd').value || 1),
+        maxNumbersPerUser: Number(document.getElementById('adm-maxNumbersPerUser').value || 10),
+        ivrAudioUrl: document.getElementById('adm-ivrAudioUrl').value
+      };
+    }
+
+    async function stageSection(sectionKey) {
+      setAdminFeedback('جاري ترحيل الفقرة إلى النسخة التجريبية...');
+      try {
+        const payload = collectSectionPayload(sectionKey);
         const res = await fetch('/api/admin/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            basePriceUsd: Number(document.getElementById('adm-basePriceUsd').value || 1),
-            maxNumbersPerUser: Number(document.getElementById('adm-maxNumbersPerUser').value || 10),
-            ivrAudioUrl: document.getElementById('adm-ivrAudioUrl').value,
-            appName: document.getElementById('adm-appName').value,
-            serverReleaseNote: document.getElementById('adm-serverReleaseNote').value,
-            radioTitle: document.getElementById('adm-radioTitle').value,
-            radioTicker: document.getElementById('adm-radioTicker').value,
-            adminNotice: document.getElementById('adm-adminNotice').value,
-            channels: parsedCh
-          })
+          body: JSON.stringify(payload)
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          if (st) st.textContent = data.error || 'فشل الترحيل إلى النسخة التجريبية.';
+          setAdminFeedback(data.error || 'فشل ترحيل الفقرة.', true);
           return;
         }
-        const msg = 'تم الترحيل إلى النسخة التجريبية للمعاينة قبل النشر للعملاء.';
-        if (st) st.textContent = msg;
-        if (barMsg) barMsg.textContent = msg;
+        setAdminFeedback('تم ترحيل (' + (SECTION_LABELS[sectionKey] || sectionKey) + ') إلى النسخة التجريبية للمعاينة.');
+        setTimeout(() => window.location.reload(), 250);
       } catch (_) {
-        if (st) st.textContent = 'تحقق من صيغة JSON في القنوات.';
+        setAdminFeedback('تحقق من صيغة JSON في القنوات قبل الترحيل.', true);
       }
     }
 
-    async function saveAndPublish() {
-      await stageToSandbox();
-      await publishToClients();
+    async function stageAllToSandbox() {
+      setAdminFeedback('جاري ترحيل جميع الفقرات إلى النسخة التجريبية...');
+      try {
+        const p1 = collectSectionPayload('identity');
+        const p2 = collectSectionPayload('radio');
+        const p3 = collectSectionPayload('cards_ivr');
+        const merged = Object.assign({ section: 'all' }, p1, p2, p3);
+        const res = await fetch('/api/admin/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(merged)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setAdminFeedback(data.error || 'فشل الترحيل إلى النسخة التجريبية.', true);
+          return;
+        }
+        setAdminFeedback('تم ترحيل جميع الفقرات إلى النسخة التجريبية للمعاينة.');
+        setTimeout(() => window.location.reload(), 250);
+      } catch (_) {
+        setAdminFeedback('تحقق من صيغة JSON في القنوات قبل الترحيل.', true);
+      }
     }
 
-    async function publishToClients() {
-      const msg = document.getElementById('sandbox-status-msg');
+    async function publishApprovedToClients() {
+      setAdminFeedback('جاري اعتماد وترحيل العناصر المعتمدة للعملاء...');
       const res = await fetch('/api/admin/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'publish_sandbox_to_live' })
       });
       const data = await res.json();
-      if (msg) msg.textContent = data.message || 'تم الترحيل للعملاء.';
-      if (data.ok) setTimeout(() => window.location.reload(), 300);
+      setAdminFeedback(data.message || 'تم الترحيل للعملاء.', !res.ok || !data.ok);
+      if (data.ok) setTimeout(() => window.location.reload(), 250);
     }
 
     async function syncFromClients() {
-      const msg = document.getElementById('sandbox-status-msg');
+      setAdminFeedback('جاري مزامنة النسخة التجريبية من نسخة العملاء...');
       const res = await fetch('/api/admin/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'sync_sandbox_from_live' })
       });
       const data = await res.json();
-      if (msg) msg.textContent = data.message || 'تمت المزامنة.';
-      if (data.ok) setTimeout(() => window.location.reload(), 300);
+      setAdminFeedback(data.message || 'تمت المزامنة.', !res.ok || !data.ok);
+      if (data.ok) setTimeout(() => window.location.reload(), 250);
     }
 
     async function execAdminOp(action) {
-      const st = document.getElementById('adm-op-msg');
+      setAdminFeedback('جاري تنفيذ العملية...');
       const res = await fetch('/api/admin/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action })
       });
       const data = await res.json();
-      if (st) st.textContent = data.message || 'تم.';
-      if (data.ok) setTimeout(() => window.location.reload(), 300);
+      setAdminFeedback(data.message || 'تم.', !res.ok || !data.ok);
+      if (data.ok) setTimeout(() => window.location.reload(), 250);
     }
 
     async function doAdminLogout() {
@@ -1932,12 +2123,50 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     document.addEventListener('DOMContentLoaded', () => {
       applyLanguage(currentLang);
       renderRadioList();
+      renderStagedSectionsList();
       renderSnapshotsList();
       updateCommGateVisibility();
     });
   </script>
 </body>
 </html>`;
+}
+
+function applySectionToModel(targetModel, secKey, dataObj) {
+  if (secKey === 'identity') {
+    if (typeof dataObj.appName === 'string' && dataObj.appName.trim()) targetModel.appName = dataObj.appName.trim();
+    if (typeof dataObj.serverReleaseNote === 'string') targetModel.serverReleaseNote = dataObj.serverReleaseNote.trim();
+    if (typeof dataObj.subscriptionGuideText === 'string' && dataObj.subscriptionGuideText.trim()) {
+      targetModel.subscriptionGuideText = dataObj.subscriptionGuideText.trim();
+    }
+    if (typeof dataObj.adminNotice === 'string') targetModel.adminNotice = dataObj.adminNotice.trim();
+  } else if (secKey === 'radio') {
+    if (typeof dataObj.radioTitle === 'string' && dataObj.radioTitle.trim()) targetModel.radioTitle = dataObj.radioTitle.trim();
+    if (typeof dataObj.radioTicker === 'string' && dataObj.radioTicker.trim()) targetModel.radioTicker = dataObj.radioTicker.trim();
+    if (Array.isArray(dataObj.channels) && dataObj.channels.length > 0) {
+      const valid = dataObj.channels.filter(
+        (c) => c && typeof c.name === 'string' && typeof c.url === 'string' && c.name.trim() && c.url.trim()
+      );
+      if (valid.length > 0) {
+        targetModel.channels = valid.map((c) => ({
+          code: String(c.code || 'CH').trim(),
+          freq: String(c.freq || 'مباشر').trim(),
+          name: c.name.trim(),
+          url: c.url.trim()
+        }));
+      }
+    }
+  } else if (secKey === 'cards_ivr') {
+    if (dataObj.basePriceUsd !== undefined && Number(dataObj.basePriceUsd) > 0) {
+      targetModel.basePriceUsd = Number(dataObj.basePriceUsd);
+    }
+    if (dataObj.maxNumbersPerUser !== undefined && Number(dataObj.maxNumbersPerUser) >= 1) {
+      targetModel.maxNumbersPerUser = Math.min(20, Math.floor(Number(dataObj.maxNumbersPerUser)));
+    }
+    if (typeof dataObj.ivrAudioUrl === 'string') {
+      targetModel.ivrAudioUrl = dataObj.ivrAudioUrl.trim();
+    }
+  }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -2042,35 +2271,35 @@ const server = http.createServer(async (req, res) => {
     }
     const body = await readJsonBody(req);
     const s = store.sandbox;
-    if (body.basePriceUsd !== undefined && Number(body.basePriceUsd) > 0) {
-      s.basePriceUsd = Number(body.basePriceUsd);
-    }
-    if (body.maxNumbersPerUser !== undefined && Number(body.maxNumbersPerUser) >= 1) {
-      s.maxNumbersPerUser = Math.min(20, Math.floor(Number(body.maxNumbersPerUser)));
-    }
-    if (typeof body.ivrAudioUrl === 'string') {
-      s.ivrAudioUrl = body.ivrAudioUrl.trim();
-    }
-    if (typeof body.appName === 'string' && body.appName.trim()) s.appName = body.appName.trim();
-    if (typeof body.serverReleaseNote === 'string') s.serverReleaseNote = body.serverReleaseNote.trim();
-    if (typeof body.radioTitle === 'string' && body.radioTitle.trim()) s.radioTitle = body.radioTitle.trim();
-    if (typeof body.radioTicker === 'string' && body.radioTicker.trim()) s.radioTicker = body.radioTicker.trim();
-    if (typeof body.adminNotice === 'string') s.adminNotice = body.adminNotice.trim();
-    if (Array.isArray(body.channels) && body.channels.length > 0) {
-      const valid = body.channels.filter(
-        (c) => c && typeof c.name === 'string' && typeof c.url === 'string' && c.name.trim() && c.url.trim()
-      );
-      if (valid.length > 0) {
-        s.channels = valid.map((c) => ({
-          code: String(c.code || 'CH').trim(),
-          freq: String(c.freq || 'مباشر').trim(),
-          name: c.name.trim(),
-          url: c.url.trim()
-        }));
+    const secMode = String(body.section || 'all').trim();
+    const targetSections = secMode === 'all' ? ['identity', 'radio', 'cards_ivr'] : [secMode];
+
+    targetSections.forEach((secKey) => {
+      applySectionToModel(s, secKey, body);
+      const snapshotSlice = {};
+      if (secKey === 'identity') {
+        snapshotSlice.appName = s.appName;
+        snapshotSlice.serverReleaseNote = s.serverReleaseNote;
+        snapshotSlice.subscriptionGuideText = s.subscriptionGuideText;
+        snapshotSlice.adminNotice = s.adminNotice;
+      } else if (secKey === 'radio') {
+        snapshotSlice.radioTitle = s.radioTitle;
+        snapshotSlice.radioTicker = s.radioTicker;
+        snapshotSlice.channels = cloneData(s.channels);
+      } else if (secKey === 'cards_ivr') {
+        snapshotSlice.basePriceUsd = s.basePriceUsd;
+        snapshotSlice.maxNumbersPerUser = s.maxNumbersPerUser;
+        snapshotSlice.ivrAudioUrl = s.ivrAudioUrl;
       }
-    }
+      store.stagedSections[secKey] = {
+        status: 'staged',
+        stagedAt: new Date().toISOString(),
+        data: snapshotSlice
+      };
+    });
+
     store.lastSandboxStagedAt = new Date().toISOString();
-    logAudit('sandbox_staged', 'ترحيل الإعدادات إلى النسخة التجريبية للمعاينة');
+    logAudit('sandbox_staged', `ترحيل (${secMode}) إلى النسخة التجريبية للمعاينة`);
     markDirty(true);
     return sendJson(res, 200, { ok: true, stagedAt: store.lastSandboxStagedAt });
   }
@@ -2083,20 +2312,71 @@ const server = http.createServer(async (req, res) => {
     const action = String(body.action || '').trim();
     const s = store.sandbox;
 
+    if (action === 'decide_section') {
+      const secKey = String(body.sectionKey || '').trim();
+      const decision = String(body.decision || '').trim();
+      const staged = store.stagedSections[secKey];
+      if (!staged) {
+        return sendJson(res, 404, { ok: false, message: 'الفقرة غير موجودة في قائمة التجريبي.' });
+      }
+      if (decision === 'approved') {
+        staged.status = 'approved';
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, message: 'تم اعتماد الفقرة للترحيل إلى العملاء.' });
+      }
+      if (decision === 'rejected') {
+        staged.status = 'rejected';
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, message: 'تم استبعاد الفقرة ولن تُرحّل إلى العملاء.' });
+      }
+      if (decision === 'revert_live') {
+        applySectionToModel(s, secKey, store.live);
+        delete store.stagedSections[secKey];
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, message: 'تم إرجاع الفقرة إلى القيمة المعتمدة من السيرفر.' });
+      }
+      return sendJson(res, 400, { ok: false, message: 'قرار غير معروف.' });
+    }
+
     if (action === 'publish_sandbox_to_live') {
       pushSnapshot('لقطة تلقائية قبل الترحيل للعملاء', store.live);
+      const keys = Object.keys(store.stagedSections || {});
+      const approvedKeys = keys.filter((k) => store.stagedSections[k] && store.stagedSections[k].status === 'approved');
+      const hasAnyDecision = keys.some((k) => store.stagedSections[k] && (store.stagedSections[k].status === 'approved' || store.stagedSections[k].status === 'rejected'));
+
+      if (hasAnyDecision) {
+        approvedKeys.forEach((k) => {
+          applySectionToModel(store.live, k, store.stagedSections[k].data);
+          delete store.stagedSections[k];
+        });
+        keys.forEach((k) => {
+          if (store.stagedSections[k] && store.stagedSections[k].status === 'rejected') {
+            applySectionToModel(s, k, store.live);
+            delete store.stagedSections[k];
+          }
+        });
+        store.lastPublishedAt = new Date().toISOString();
+        logAudit('publish_approved', `ترحيل الفقرات المعتمدة (${approvedKeys.join(', ') || 'لا يوجد'}) للعملاء`);
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, message: 'تم ترحيل الفقرات المعتمدة للعملاء وحفظ لقطة استرجاع.' });
+      }
+
       store.live = cloneData(s);
+      store.stagedSections = {};
       store.lastPublishedAt = new Date().toISOString();
       logAudit('publish_sandbox_to_live', 'ترحيل النسخة التجريبية للعملاء وحفظ لقطة استرجاع');
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم الترحيل للعملاء وحفظ لقطة استرجاع تلقائية.' });
     }
+
     if (action === 'sync_sandbox_from_live') {
       store.sandbox = cloneData(store.live);
+      store.stagedSections = {};
       logAudit('sync_sandbox_from_live', 'مزامنة النسخة التجريبية من العملاء');
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تمت مزامنة النسخة التجريبية من نسخة العملاء.' });
     }
+
     if (action === 'restore_snapshot') {
       const snapId = String(body.snapshotId || '').trim();
       const targetMode = String(body.targetMode || 'sandbox').trim();
@@ -2105,6 +2385,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 404, { ok: false, message: 'اللقطة غير موجودة.' });
       }
       store.sandbox = cloneData(found.data);
+      store.stagedSections = {};
       if (targetMode === 'both') {
         pushSnapshot('لقطة قبل الاسترجاع على العملاء', store.live);
         store.live = cloneData(found.data);
@@ -2114,6 +2395,7 @@ const server = http.createServer(async (req, res) => {
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم استرجاع اللقطة بنجاح.' });
     }
+
     if (action === 'toggle_require_code') {
       s.requireCodeForMessaging = !s.requireCodeForMessaging;
       markDirty(true);

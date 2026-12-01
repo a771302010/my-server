@@ -11,6 +11,7 @@ const { URL } = require('url');
 
 const RELEASE_VERSION = 'v1.0.0-OFFICIAL';
 const RELEASE_CODE = 'SND-VER-100';
+const DEFAULT_REPORT_EMAIL = 'sanad.app.yemen@gmail.com';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
@@ -25,10 +26,35 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+let externalReportsConfig = null;
+try {
+  const { getReportsConfig } = require(path.join(__dirname, 'config', 'reports-config.js'));
+  if (typeof getReportsConfig === 'function') {
+    externalReportsConfig = getReportsConfig(process.env);
+  }
+} catch (_) {}
+
+let externalCardsAssets = null;
+try {
+  const cardsAssetsPath = path.join(__dirname, 'icons', 'cards-assets.json');
+  if (fs.existsSync(cardsAssetsPath)) {
+    externalCardsAssets = JSON.parse(fs.readFileSync(cardsAssetsPath, 'utf8'));
+  }
+} catch (_) {}
+
+let externalRadioPlaylist = null;
+try {
+  const playlistMod = require(path.join(__dirname, 'sanad-radio-playlist.js'));
+  externalRadioPlaylist = Array.isArray(playlistMod)
+    ? playlistMod
+    : (playlistMod && Array.isArray(playlistMod.tracks) ? playlistMod.tracks : null);
+} catch (_) {}
+
 function resolveBrandIconPath() {
   const candidates = [
     path.join(__dirname, 'IMG_5961_4.jpeg'),
     path.join(DATA_DIR, 'IMG_5961_4.jpeg'),
+    path.join(__dirname, 'icons', 'sanad-client-icon.svg'),
     path.join(__dirname, 'brand-icon.png'),
     path.join(DATA_DIR, 'brand-icon.png')
   ];
@@ -44,20 +70,56 @@ const SPECIAL_ADMIN_NUMBERS = Array.from({ length: 200 }, (_, i) => String(i + 1
 
 function isSpecialAdminNumber(numOrSender) {
   const clean = String(numOrSender || '').trim();
-  if (clean === 'خاص' || clean.toLowerCase() === 'private' || clean === 'الإدارة' || clean.toLowerCase() === 'sanad admin') {
+  if (
+    clean === 'خاص' ||
+    clean.toLowerCase() === 'private' ||
+    clean === 'الإدارة' ||
+    clean.toLowerCase() === 'sanad admin'
+  ) {
     return true;
   }
   return SPECIAL_ADMIN_NUMBERS.includes(clean);
 }
 
 function createBasePlatformModel() {
+  const channels = [
+    {
+      code: 'SND-01',
+      freq: 'القناة الأولى · مباشر',
+      name: 'راديو سند',
+      url: 'https://stream.zeno.fm/0r0xa792kwzuv'
+    },
+    {
+      code: 'QRN-02',
+      freq: 'القناة الثانية · مباشر',
+      name: 'إذاعة القرآن الكريم المباشرة',
+      url: 'https://n01.radiojar.com/8s5u5tpdtwzuv'
+    }
+  ];
+
+  if (Array.isArray(externalRadioPlaylist) && externalRadioPlaylist.length) {
+    externalRadioPlaylist.forEach((item, idx) => {
+      if (item && item.url && item.title) {
+        channels.push({
+          code: item.code || `SND-TRK-${idx + 1}`,
+          freq: item.category || 'مقطع إذاعي · راديو سند',
+          name: String(item.title),
+          url: String(item.url)
+        });
+      }
+    });
+  }
+
   return {
     appName: 'سند للتقنية والاتصالات والأنظمة الذكية',
     radioTitle: 'راديو سند -- القناة الأولى',
-    radioTicker: 'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
-    adminNotice: 'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
+    radioTicker:
+      'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
+    adminNotice:
+      'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
     serverReleaseNote: `الإصدار الرسمي المعتمد ${RELEASE_VERSION} (${RELEASE_CODE}) -- بروتوكول موحد ومنظم.`,
-    subscriptionGuideText: 'البروتوكول الرسمي للتفعيل: (1) إدخال الاسم والبريد الإلكتروني والمنطقة. (2) إصدار شريحة 88XXXXXX وكود 8 أرقام وبدء مهلة 5 دقائق. (3) إرسال نسخة الإيميل اختيارياً. (4) تأكيد الكود وتفعيل الخدمة.',
+    subscriptionGuideText:
+      'البروتوكول الرسمي للتفعيل: (1) إدخال الاسم والبريد الإلكتروني والمنطقة. (2) إصدار شريحة 88XXXXXX وكود 8 أرقام وبدء مهلة 5 دقائق. (3) إرسال نسخة الإيميل اختيارياً. (4) تأكيد الكود وتفعيل الخدمة.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
     basePriceUsd: 1,
@@ -65,10 +127,7 @@ function createBasePlatformModel() {
     maintenanceMode: false,
     chatLocked: false,
     callsLocked: false,
-    channels: [
-      { code: 'SND-01', freq: 'القناة الأولى · مباشر', name: 'راديو سند', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
-      { code: 'QRN-02', freq: 'القناة الثانية · مباشر', name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' }
-    ],
+    channels,
     groups: [
       { id: 'grp-1', name: 'مجتمع سند للاتصالات والمحادثات', membersCount: 24 },
       { id: 'grp-2', name: 'غرفة التقنية والذكاء الاصطناعي والربط الشبكي', membersCount: 16 }
@@ -147,15 +206,20 @@ function normalizeModel(src) {
     serverReleaseNote: s.serverReleaseNote || baseModel.serverReleaseNote,
     subscriptionGuideText: s.subscriptionGuideText || baseModel.subscriptionGuideText,
     ivrAudioUrl: typeof s.ivrAudioUrl === 'string' ? s.ivrAudioUrl.trim() : '',
-    requireCodeForMessaging: typeof s.requireCodeForMessaging === 'boolean' ? s.requireCodeForMessaging : true,
+    requireCodeForMessaging:
+      typeof s.requireCodeForMessaging === 'boolean' ? s.requireCodeForMessaging : true,
     basePriceUsd: Number(s.basePriceUsd) > 0 ? Number(s.basePriceUsd) : 1,
-    maxNumbersPerUser: Number(s.maxNumbersPerUser) >= 1 ? Math.min(20, Number(s.maxNumbersPerUser)) : 10,
+    maxNumbersPerUser:
+      Number(s.maxNumbersPerUser) >= 1 ? Math.min(20, Number(s.maxNumbersPerUser)) : 10,
     maintenanceMode: Boolean(s.maintenanceMode),
     chatLocked: Boolean(s.chatLocked),
     callsLocked: Boolean(s.callsLocked),
-    channels: Array.isArray(s.channels) && s.channels.length
-      ? s.channels
-      : (Array.isArray(s.streams) && s.streams.length ? s.streams : baseModel.channels),
+    channels:
+      Array.isArray(s.channels) && s.channels.length
+        ? s.channels
+        : Array.isArray(s.streams) && s.streams.length
+          ? s.streams
+          : baseModel.channels,
     groups: Array.isArray(s.groups) && s.groups.length ? s.groups : baseModel.groups,
     calls: Array.isArray(s.calls) ? s.calls : baseModel.calls,
     messages: Array.isArray(s.messages) ? s.messages : baseModel.messages
@@ -177,13 +241,29 @@ function loadStore() {
         errorLogs: Array.isArray(parsed.errorLogs) ? parsed.errorLogs : [],
         live: liveNorm,
         sandbox: sandboxNorm,
-        stagedSections: parsed.stagedSections && typeof parsed.stagedSections === 'object' ? parsed.stagedSections : {},
-        snapshots: Array.isArray(parsed.snapshots) && parsed.snapshots.length
-          ? parsed.snapshots
-          : [{ id: 'snap-init', label: `لقطة مرجعية (${RELEASE_VERSION})`, createdAt: new Date().toISOString(), data: cloneData(liveNorm) }],
-        cardsRegistry: parsed.cardsRegistry && typeof parsed.cardsRegistry === 'object' ? parsed.cardsRegistry : {},
+        stagedSections:
+          parsed.stagedSections && typeof parsed.stagedSections === 'object'
+            ? parsed.stagedSections
+            : {},
+        snapshots:
+          Array.isArray(parsed.snapshots) && parsed.snapshots.length
+            ? parsed.snapshots
+            : [
+                {
+                  id: 'snap-init',
+                  label: `لقطة مرجعية (${RELEASE_VERSION})`,
+                  createdAt: new Date().toISOString(),
+                  data: cloneData(liveNorm)
+                }
+              ],
+        cardsRegistry:
+          parsed.cardsRegistry && typeof parsed.cardsRegistry === 'object'
+            ? parsed.cardsRegistry
+            : {},
         emailDispatches: Array.isArray(parsed.emailDispatches) ? parsed.emailDispatches : [],
-        dailyReportsHistory: Array.isArray(parsed.dailyReportsHistory) ? parsed.dailyReportsHistory : [],
+        dailyReportsHistory: Array.isArray(parsed.dailyReportsHistory)
+          ? parsed.dailyReportsHistory
+          : [],
         lastDailyReportAt: parsed.lastDailyReportAt || '',
         specialAdminPool: SPECIAL_ADMIN_NUMBERS,
         lastSandboxStagedAt: parsed.lastSandboxStagedAt || new Date().toISOString(),
@@ -294,19 +374,31 @@ function isAdminAuth(req, parsedUrl) {
 }
 
 function sendJson(res, statusCode, payload, extraHeaders = {}) {
-  res.writeHead(statusCode, Object.assign({
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*'
-  }, extraHeaders));
+  res.writeHead(
+    statusCode,
+    Object.assign(
+      {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Access-Control-Allow-Origin': '*'
+      },
+      extraHeaders
+    )
+  );
   res.end(JSON.stringify(payload));
 }
 
 function sendHtml(res, statusCode, html, extraHeaders = {}) {
-  res.writeHead(statusCode, Object.assign({
-    'Content-Type': 'text/html; charset=utf-8',
-    'Cache-Control': 'no-store'
-  }, extraHeaders));
+  res.writeHead(
+    statusCode,
+    Object.assign(
+      {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store'
+      },
+      extraHeaders
+    )
+  );
   res.end(html);
 }
 
@@ -343,7 +435,9 @@ function fetchJsonRemote(urlStr, timeoutMs = 4500) {
         return reject(new Error('HTTP ' + resp.statusCode));
       }
       let data = '';
-      resp.on('data', (c) => { data += c; });
+      resp.on('data', (c) => {
+        data += c;
+      });
       resp.on('end', () => {
         try {
           resolve(JSON.parse(data));
@@ -373,7 +467,9 @@ function sendRealSmtpEmail({ to, subject, textBody }) {
     }
 
     const encodedSubject = `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
-    const encodedBody = Buffer.from(textBody, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n');
+    const encodedBody = Buffer.from(textBody, 'utf8')
+      .toString('base64')
+      .replace(/(.{76})/g, '$1\r\n');
     const message = [
       `From: ${smtpFrom}`,
       `To: ${to}`,
@@ -394,9 +490,10 @@ function sendRealSmtpEmail({ to, subject, textBody }) {
       resolve(result);
     };
 
-    const socket = (smtpPort === 465)
-      ? tls.connect({ host: smtpHost, port: smtpPort, servername: smtpHost })
-      : net.connect({ host: smtpHost, port: smtpPort });
+    const socket =
+      smtpPort === 465
+        ? tls.connect({ host: smtpHost, port: smtpPort, servername: smtpHost })
+        : net.connect({ host: smtpHost, port: smtpPort });
 
     socket.setTimeout(8000);
     socket.on('timeout', () => {
@@ -492,10 +589,9 @@ async function runDailySubscribersReport({ targetEmail, trigger = 'auto_24h' } =
   const summary = buildSubscribersReportSummary();
   const recipient = String(
     targetEmail ||
-    process.env.REPORT_EMAIL ||
-    process.env.SMTP_USER ||
-    process.env.SMTP_FROM ||
-    ''
+      process.env.REPORT_EMAIL ||
+      (externalReportsConfig && externalReportsConfig.recipient) ||
+      DEFAULT_REPORT_EMAIL
   ).trim();
 
   let smtpResult = { sent: false, reason: 'no_recipient_or_smtp' };
@@ -518,7 +614,7 @@ async function runDailySubscribersReport({ targetEmail, trigger = 'auto_24h' } =
   const record = {
     id: createId('rpt'),
     trigger,
-    recipient: recipient || 'غير محدد',
+    recipient: recipient || DEFAULT_REPORT_EMAIL,
     smtpDelivered: Boolean(smtpResult.sent),
     smtpReason: smtpResult.reason || '',
     summary,
@@ -530,7 +626,10 @@ async function runDailySubscribersReport({ targetEmail, trigger = 'auto_24h' } =
     store.dailyReportsHistory = store.dailyReportsHistory.slice(-60);
   }
   store.lastDailyReportAt = summary.generatedAt;
-  logAudit('daily_subscribers_report', `تقرير (${trigger}) · المشتركون: ${summary.totalSubscribersCards} · الأخطاء: ${summary.failedAttemptsCount}`);
+  logAudit(
+    'daily_subscribers_report',
+    `تقرير (${trigger}) · المشتركون: ${summary.totalSubscribersCards} · الأخطاء: ${summary.failedAttemptsCount}`
+  );
   markDirty(true);
   return record;
 }
@@ -540,13 +639,18 @@ setInterval(() => {
 }, REPORT_INTERVAL_MS).unref();
 
 function getTierSpec(tierKey) {
+  const fromAssets =
+    externalCardsAssets && externalCardsAssets.tiers && externalCardsAssets.tiers[tierKey]
+      ? externalCardsAssets.tiers[tierKey]
+      : null;
+
   switch (tierKey) {
     case 'special':
       return {
         tier: 'special',
-        simCode: 'SIM-SPC',
-        nameAr: 'الشريحة الخاصة (8800XXXX)',
-        nameEn: 'Special SIM (8800XXXX)',
+        simCode: (fromAssets && fromAssets.simCode) || 'SIM-SPC',
+        nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الخاصة (8800XXXX)',
+        nameEn: (fromAssets && fromAssets.nameEn) || 'Special SIM (8800XXXX)',
         multiplier: 15,
         themeGradient: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)',
         borderColor: 'rgba(192, 132, 252, 0.8)',
@@ -557,9 +661,9 @@ function getTierSpec(tierKey) {
     case 'diamond':
       return {
         tier: 'diamond',
-        simCode: 'SIM-DMD',
-        nameAr: 'الشريحة الماسية (8888XXXX)',
-        nameEn: 'Diamond SIM (8888XXXX)',
+        simCode: (fromAssets && fromAssets.simCode) || 'SIM-DMD',
+        nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الماسية (8888XXXX)',
+        nameEn: (fromAssets && fromAssets.nameEn) || 'Diamond SIM (8888XXXX)',
         multiplier: 10,
         themeGradient: 'linear-gradient(135deg, #101d3b 0%, #243b7a 52%, #091124 100%)',
         borderColor: 'rgba(129, 140, 248, 0.8)',
@@ -570,9 +674,9 @@ function getTierSpec(tierKey) {
     case 'gold':
       return {
         tier: 'gold',
-        simCode: 'SIM-GLD',
-        nameAr: 'الشريحة الذهبية (888XXXXX)',
-        nameEn: 'Gold SIM (888XXXXX)',
+        simCode: (fromAssets && fromAssets.simCode) || 'SIM-GLD',
+        nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الذهبية (888XXXXX)',
+        nameEn: (fromAssets && fromAssets.nameEn) || 'Gold SIM (888XXXXX)',
         multiplier: 5,
         themeGradient: 'linear-gradient(135deg, #241907 0%, #593c0b 52%, #120d04 100%)',
         borderColor: 'rgba(250, 204, 21, 0.85)',
@@ -583,9 +687,9 @@ function getTierSpec(tierKey) {
     case 'silver':
       return {
         tier: 'silver',
-        simCode: 'SIM-SLV',
-        nameAr: 'الشريحة الفضية (88XXXXXX)',
-        nameEn: 'Silver SIM (88XXXXXX)',
+        simCode: (fromAssets && fromAssets.simCode) || 'SIM-SLV',
+        nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الفضية (88XXXXXX)',
+        nameEn: (fromAssets && fromAssets.nameEn) || 'Silver SIM (88XXXXXX)',
         multiplier: 2.5,
         themeGradient: 'linear-gradient(135deg, #192433 0%, #334863 52%, #0d141f 100%)',
         borderColor: 'rgba(203, 213, 225, 0.78)',
@@ -596,9 +700,9 @@ function getTierSpec(tierKey) {
     default:
       return {
         tier: 'essential',
-        simCode: 'SIM-ESS',
-        nameAr: 'الشريحة الأساسية (88XXXXXX)',
-        nameEn: 'Essential SIM (88XXXXXX)',
+        simCode: (fromAssets && fromAssets.simCode) || 'SIM-ESS',
+        nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الأساسية (88XXXXXX)',
+        nameEn: (fromAssets && fromAssets.nameEn) || 'Essential SIM (88XXXXXX)',
         multiplier: 1,
         themeGradient: 'linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)',
         borderColor: 'rgba(56, 189, 248, 0.72)',
@@ -611,7 +715,9 @@ function getTierSpec(tierKey) {
 
 function generateCardNumberAndCode(seedInput, tierKey, customNumber) {
   const usedNumbers = new Set(
-    Object.values(store.cardsRegistry || {}).flat().map((c) => c.number)
+    Object.values(store.cardsRegistry || {})
+      .flat()
+      .map((c) => c.number)
   );
   const cleanCustom = String(customNumber || '').replace(/\D/g, '').trim();
   if (cleanCustom && !usedNumbers.has(cleanCustom)) {
@@ -686,16 +792,35 @@ function formatUptime(sec) {
 function buildAiAnswer(prompt, lang = 'ar') {
   const q = String(prompt || '').trim();
   if (lang === 'en') {
-    if (!q) return 'Welcome to Sanad Intelligent Systems. Ask about 88XXXXXX SIM cards, Essential/Silver/Gold/Diamond/Special tiers, low-bandwidth voice clarity, satellite & cross-border connectivity, or email dispatch.';
+    if (!q) {
+      return 'Welcome to Sanad Intelligent Systems. Ask about 88XXXXXX SIM cards, Essential/Silver/Gold/Diamond/Special tiers, low-bandwidth voice clarity, satellite & cross-border connectivity, or email dispatch.';
+    }
     return `Sanad AI analysis for "${q}": Built on intelligent service routing, low-bandwidth voice clarity, satellite and cross-border connectivity frameworks, and 88XXXXXX digital SIM cards.`;
   }
   if (!q) {
     return 'أهلاً بك في مساعد سند للتقنية والاتصالات والأنظمة الذكية. اسأل عن شرائح (88XXXXXX)، أو معالجة الصوت في الشبكات الضعيفة، أو الربط الفضائي والاتصال العابر للحدود، أو نسخ السنترال عبر البريد الإلكتروني.';
   }
-  if (q.includes('كود') || q.includes('بطاقة') || q.includes('رقم') || q.includes('88') || q.includes('شريحة') || q.includes('ايميل') || q.includes('إيميل') || q.includes('بريد')) {
+  if (
+    q.includes('كود') ||
+    q.includes('بطاقة') ||
+    q.includes('رقم') ||
+    q.includes('88') ||
+    q.includes('شريحة') ||
+    q.includes('ايميل') ||
+    q.includes('إيميل') ||
+    q.includes('بريد')
+  ) {
     return 'تصدر بطاقات سند بصيغة (88XXXXXX) مع رمز شريحة واضح (SIM-ESS / SIM-SLV / SIM-GLD / SIM-DMD / SIM-SPC) وكود تفعيل من 8 أرقام خلال مهلة 5 دقائق من لحظة إصدار الكود، مع إرسال نسخة إلى البريد الإلكتروني.';
   }
-  if (q.includes('صوت') || q.includes('نت') || q.includes('ضعيف') || q.includes('قمر') || q.includes('حدود') || q.includes('ذكاء') || q.includes('شركة')) {
+  if (
+    q.includes('صوت') ||
+    q.includes('نت') ||
+    q.includes('ضعيف') ||
+    q.includes('قمر') ||
+    q.includes('حدود') ||
+    q.includes('ذكاء') ||
+    q.includes('شركة')
+  ) {
     return 'تعمل سند للتقنية والاتصالات والأنظمة الذكية على معالجة الصوت للوضوح في الشبكات الضعيفة، وتوجيه الخدمات الذكية، وأطر الربط الفضائي والاتصال العابر للحدود وفق الضوابط المعتمدة.';
   }
   return `تحليل مساعد سند لـ "${q}": نوفر بنية اتصال ومعالجة صوتية ذكية، وشرائح رقمية 88XXXXXX، ونسخاً عبر البريد الإلكتروني.`;
@@ -707,6 +832,7 @@ function renderAdminLoginGate({ model }) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="manifest" href="/public/manifest-owner.json" />
   <link rel="icon" type="image/jpeg" href="/brand-icon.png" />
   <link rel="apple-touch-icon" href="/brand-icon.png" />
   <title>دخول الإدارة -- ${escapeHtml(model.appName)}</title>
@@ -845,7 +971,6 @@ function renderAdminConsoleView({ model, authed }) {
     createdAt: sp.createdAt
   }));
   const channelsJson = safeJsonScript(model.channels || []);
-  const groupsJson = safeJsonScript(model.groups || []);
   const snapshotsJson = safeJsonScript(snapshotsMeta);
   const stagedSectionsJson = safeJsonScript(store.stagedSections || {});
   const issuedCardsJson = safeJsonScript(allIssuedCards.slice(-80));
@@ -860,6 +985,7 @@ function renderAdminConsoleView({ model, authed }) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="manifest" href="/public/manifest-owner.json" />
   <link rel="icon" type="image/jpeg" href="/brand-icon.png" />
   <link rel="apple-touch-icon" href="/brand-icon.png" />
   <title>إدارة سند (${escapeHtml(RELEASE_VERSION)}) -- ${escapeHtml(model.appName)}</title>
@@ -1117,7 +1243,6 @@ function renderAdminConsoleView({ model, authed }) {
       </nav>
 
       <main>
-        <!-- 1. النظام الحي داخل الإدارة -->
         <section id="admin-pane-system" class="admin-pane active">
           <div class="card">
             <div class="between">
@@ -1198,7 +1323,6 @@ function renderAdminConsoleView({ model, authed }) {
           </div>
         </section>
 
-        <!-- 2. الراديو والقنوات -->
         <section id="admin-pane-radio" class="admin-pane">
           <div class="card">
             <div class="between">
@@ -1217,7 +1341,6 @@ function renderAdminConsoleView({ model, authed }) {
           </div>
         </section>
 
-        <!-- 3. البطاقات والمعاينة -->
         <section id="admin-pane-cards" class="admin-pane">
           <div class="card">
             <div class="between">
@@ -1275,7 +1398,6 @@ function renderAdminConsoleView({ model, authed }) {
           </div>
         </section>
 
-        <!-- 4. المشتركون والأكواد -->
         <section id="admin-pane-subscribers" class="admin-pane">
           <div class="card">
             <div class="between">
@@ -1297,7 +1419,6 @@ function renderAdminConsoleView({ model, authed }) {
           </div>
         </section>
 
-        <!-- 5. التقارير والأخطاء وسجل التدقيق الإداري -->
         <section id="admin-pane-reports" class="admin-pane">
           <div class="card">
             <div class="between">
@@ -1306,7 +1427,7 @@ function renderAdminConsoleView({ model, authed }) {
                 <h3 style="margin:6px 0 2px;">سجل الأخطاء والتقارير الدورية وسجل القرارات الإدارية</h3>
               </div>
               <div class="row">
-                <input id="adm-report-email" type="email" placeholder="بريد التقرير (اختياري)" dir="ltr" style="max-width:200px;" />
+                <input id="adm-report-email" type="email" value="${escapeHtml(DEFAULT_REPORT_EMAIL)}" placeholder="${escapeHtml(DEFAULT_REPORT_EMAIL)}" dir="ltr" style="max-width:230px;" />
                 <button class="btn btn-sm btn-sky" type="button" data-action="sendReportNow">إرسال تقرير الآن</button>
               </div>
             </div>
@@ -1333,7 +1454,6 @@ function renderAdminConsoleView({ model, authed }) {
           </div>
         </section>
 
-        <!-- 6. الصلاحيات والتحكم -->
         <section id="admin-pane-permissions" class="admin-pane">
           <div class="card">
             <span class="badge">⚙️ الصلاحيات والتحكم</span>
@@ -1380,7 +1500,6 @@ function renderAdminConsoleView({ model, authed }) {
           </div>
         </section>
 
-        <!-- 7. التجريبي واللقطات -->
         <section id="admin-pane-sandbox" class="admin-pane">
           <div class="card">
             <div class="between">
@@ -2582,11 +2701,14 @@ function renderClientView({ model }) {
 
     <div id="ticker-bar" class="ticker">${escapeHtml(model.radioTicker)}</div>
 
-    ${model.maintenanceMode ? `
+    ${
+      model.maintenanceMode
+        ? `
       <div class="card">
         <strong style="color:#fcd34d;font-size:16px;">النظام في وضع الصيانة حالياً</strong>
       </div>
-    ` : `
+    `
+        : `
       <div id="priorities-nav-grid" class="nav-grid" style="display:none;">
         <button id="nav-comm" class="nav-tile active" type="button" data-tab="comm"></button>
         <button id="nav-radio" class="nav-tile" type="button" data-tab="radio"></button>
@@ -2763,7 +2885,8 @@ function renderClientView({ model }) {
           </div>
         </div>
       </div>
-    `}
+    `
+    }
   </div>
 
   <script>
@@ -3547,24 +3670,50 @@ function renderClientView({ model }) {
 
 function applySectionToModel(targetModel, secKey, dataObj) {
   if (secKey === 'identity') {
-    if (typeof dataObj.appName === 'string' && dataObj.appName.trim()) targetModel.appName = dataObj.appName.trim();
+    if (typeof dataObj.appName === 'string' && dataObj.appName.trim()) {
+      targetModel.appName = dataObj.appName.trim();
+    }
     if (typeof dataObj.subscriptionGuideText === 'string' && dataObj.subscriptionGuideText.trim()) {
       targetModel.subscriptionGuideText = dataObj.subscriptionGuideText.trim();
     }
-    if (typeof dataObj.adminNotice === 'string') targetModel.adminNotice = dataObj.adminNotice.trim();
+    if (typeof dataObj.adminNotice === 'string') {
+      targetModel.adminNotice = dataObj.adminNotice.trim();
+    }
   } else if (secKey === 'radio') {
-    if (typeof dataObj.radioTitle === 'string' && dataObj.radioTitle.trim()) targetModel.radioTitle = dataObj.radioTitle.trim();
-    if (typeof dataObj.radioTicker === 'string' && dataObj.radioTicker.trim()) targetModel.radioTicker = dataObj.radioTicker.trim();
+    if (typeof dataObj.radioTitle === 'string' && dataObj.radioTitle.trim()) {
+      targetModel.radioTitle = dataObj.radioTitle.trim();
+    }
+    if (typeof dataObj.radioTicker === 'string' && dataObj.radioTicker.trim()) {
+      targetModel.radioTicker = dataObj.radioTicker.trim();
+    }
     if (Array.isArray(dataObj.channels) && dataObj.channels.length > 0) {
-      const valid = dataObj.channels.filter((c) => c && typeof c.name === 'string' && typeof c.url === 'string' && c.name.trim() && c.url.trim());
+      const valid = dataObj.channels.filter(
+        (c) =>
+          c &&
+          typeof c.name === 'string' &&
+          typeof c.url === 'string' &&
+          c.name.trim() &&
+          c.url.trim()
+      );
       if (valid.length > 0) {
-        targetModel.channels = valid.map((c) => ({ code: String(c.code || 'CH').trim(), freq: String(c.freq || 'مباشر').trim(), name: c.name.trim(), url: c.url.trim() }));
+        targetModel.channels = valid.map((c) => ({
+          code: String(c.code || 'CH').trim(),
+          freq: String(c.freq || 'مباشر').trim(),
+          name: c.name.trim(),
+          url: c.url.trim()
+        }));
       }
     }
   } else if (secKey === 'cards_ivr') {
-    if (dataObj.basePriceUsd !== undefined && Number(dataObj.basePriceUsd) > 0) targetModel.basePriceUsd = Number(dataObj.basePriceUsd);
-    if (dataObj.maxNumbersPerUser !== undefined && Number(dataObj.maxNumbersPerUser) >= 1) targetModel.maxNumbersPerUser = Math.min(20, Math.floor(Number(dataObj.maxNumbersPerUser)));
-    if (typeof dataObj.ivrAudioUrl === 'string') targetModel.ivrAudioUrl = dataObj.ivrAudioUrl.trim();
+    if (dataObj.basePriceUsd !== undefined && Number(dataObj.basePriceUsd) > 0) {
+      targetModel.basePriceUsd = Number(dataObj.basePriceUsd);
+    }
+    if (dataObj.maxNumbersPerUser !== undefined && Number(dataObj.maxNumbersPerUser) >= 1) {
+      targetModel.maxNumbersPerUser = Math.min(20, Math.floor(Number(dataObj.maxNumbersPerUser)));
+    }
+    if (typeof dataObj.ivrAudioUrl === 'string') {
+      targetModel.ivrAudioUrl = dataObj.ivrAudioUrl.trim();
+    }
   }
 }
 
@@ -3581,8 +3730,17 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  if (req.method === 'GET' && (pathname === '/health' || pathname === '/healthz' || pathname === '/api/health')) {
-    return sendJson(res, 200, { ok: true, status: 'healthy', releaseVersion: RELEASE_VERSION, releaseCode: RELEASE_CODE, time: new Date().toISOString() });
+  if (
+    req.method === 'GET' &&
+    (pathname === '/health' || pathname === '/healthz' || pathname === '/api/health')
+  ) {
+    return sendJson(res, 200, {
+      ok: true,
+      status: 'healthy',
+      releaseVersion: RELEASE_VERSION,
+      releaseCode: RELEASE_CODE,
+      time: new Date().toISOString()
+    });
   }
 
   if (pathname === '/sw.js' || pathname === '/_') {
@@ -3590,12 +3748,47 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+  if (req.method === 'GET' && (pathname === '/icons/cards-assets.json' || pathname === '/api/cards/assets')) {
+    return sendJson(res, 200, externalCardsAssets || { ok: true, tiers: {} });
+  }
+
+  if (req.method === 'GET' && (pathname.startsWith('/icons/') || pathname.startsWith('/public/'))) {
+    const safeRel = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
+    const fullDiskPath = path.join(__dirname, safeRel);
+    if (
+      fullDiskPath.startsWith(__dirname) &&
+      fs.existsSync(fullDiskPath) &&
+      fs.statSync(fullDiskPath).isFile()
+    ) {
+      const ext = path.extname(fullDiskPath).toLowerCase();
+      const mimeMap = {
+        '.svg': 'image/svg+xml; charset=utf-8',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.json': 'application/json; charset=utf-8',
+        '.mp3': 'audio/mpeg',
+        '.m3u': 'audio/x-mpegurl; charset=utf-8'
+      };
+      res.writeHead(200, {
+        'Content-Type': mimeMap[ext] || 'application/octet-stream',
+        'Cache-Control': 'public, max-age=3600'
+      });
+      return res.end(fs.readFileSync(fullDiskPath));
+    }
+  }
+
   if (req.method === 'GET' && (pathname === '/brand-icon.png' || pathname === '/favicon.ico')) {
     const iconFile = resolveBrandIconPath();
     if (iconFile) {
       try {
         const ext = path.extname(iconFile).toLowerCase();
-        const mime = ext === '.png' ? 'image/png' : 'image/jpeg';
+        const mime =
+          ext === '.svg'
+            ? 'image/svg+xml; charset=utf-8'
+            : ext === '.png'
+              ? 'image/png'
+              : 'image/jpeg';
         const buf = fs.readFileSync(iconFile);
         res.writeHead(200, {
           'Content-Type': mime,
@@ -3615,6 +3808,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/manifest.json') {
+    const clientManifestPath = path.join(__dirname, 'public', 'manifest-client.json');
+    if (fs.existsSync(clientManifestPath)) {
+      try {
+        const parsedManifest = JSON.parse(fs.readFileSync(clientManifestPath, 'utf8'));
+        parsedManifest.name = store.live.appName || parsedManifest.name;
+        return sendJson(res, 200, parsedManifest);
+      } catch (_) {}
+    }
     return sendJson(res, 200, {
       name: store.live.appName,
       short_name: 'سند',
@@ -3651,7 +3852,11 @@ const server = http.createServer(async (req, res) => {
 
   if (
     req.method === 'GET' &&
-    (pathname === '/admin' || pathname === '/admin/login' || pathname === '/admin/dashboard' || pathname === '/owner' || pathname === '/dashboard')
+    (pathname === '/admin' ||
+      pathname === '/admin/login' ||
+      pathname === '/admin/dashboard' ||
+      pathname === '/owner' ||
+      pathname === '/dashboard')
   ) {
     const qKey = parsedUrl.searchParams.get('key') || parsedUrl.searchParams.get('passcode');
     if (safeEqual(qKey, ADMIN_PASSCODE)) {
@@ -3675,9 +3880,14 @@ const server = http.createServer(async (req, res) => {
       adminSessions.add(token);
       logAudit('admin_login', 'دخول ناجح للإدارة');
       markDirty(false);
-      return sendJson(res, 200, { ok: true }, {
-        'Set-Cookie': `sanad_admin=${token}; Path=/; HttpOnly; SameSite=Lax`
-      });
+      return sendJson(
+        res,
+        200,
+        { ok: true },
+        {
+          'Set-Cookie': `sanad_admin=${token}; Path=/; HttpOnly; SameSite=Lax`
+        }
+      );
     }
     logErrorAttempt('admin_login', 'محاولة دخول إدارة بكلمة سر غير صحيحة');
     return sendJson(res, 401, { ok: false, error: 'كلمة سر الإدارة غير صحيحة' });
@@ -3686,9 +3896,14 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname === '/api/admin/logout') {
     const cookies = parseCookies(req);
     if (cookies.sanad_admin) adminSessions.delete(cookies.sanad_admin);
-    return sendJson(res, 200, { ok: true }, {
-      'Set-Cookie': 'sanad_admin=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'
-    });
+    return sendJson(
+      res,
+      200,
+      { ok: true },
+      {
+        'Set-Cookie': 'sanad_admin=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax'
+      }
+    );
   }
 
   if (req.method === 'POST' && pathname === '/api/admin/settings') {
@@ -3714,7 +3929,11 @@ const server = http.createServer(async (req, res) => {
         snapshotSlice.maxNumbersPerUser = s.maxNumbersPerUser;
         snapshotSlice.ivrAudioUrl = s.ivrAudioUrl;
       }
-      store.stagedSections[secKey] = { status: 'staged', stagedAt: new Date().toISOString(), data: snapshotSlice };
+      store.stagedSections[secKey] = {
+        status: 'staged',
+        stagedAt: new Date().toISOString(),
+        data: snapshotSlice
+      };
     });
 
     store.lastSandboxStagedAt = new Date().toISOString();
@@ -3729,7 +3948,11 @@ const server = http.createServer(async (req, res) => {
     const action = String(body.action || '').trim();
     const s = store.sandbox;
 
-    if (action === 'revoke_card' || action === 'unrevoke_card' || action === 'regenerate_card_code') {
+    if (
+      action === 'revoke_card' ||
+      action === 'unrevoke_card' ||
+      action === 'regenerate_card_code'
+    ) {
       const targetNum = String(body.cardNumber || '').trim();
       let updatedCard = null;
       Object.values(store.cardsRegistry || {}).forEach((list) => {
@@ -3751,16 +3974,20 @@ const server = http.createServer(async (req, res) => {
       if (!updatedCard) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة.' });
       logAudit(action, `إجراء إداري (${action}) على البطاقة ${targetNum}`);
       markDirty(true);
-      const msg = action === 'revoke_card'
-        ? `تم إيقاف الشريحة ${targetNum}.`
-        : action === 'unrevoke_card'
-          ? `تم إعادة تفعيل الشريحة ${targetNum}.`
-          : `تم إصدار كود جديد للشريحة ${targetNum}: ${updatedCard.activationCode}`;
+      const msg =
+        action === 'revoke_card'
+          ? `تم إيقاف الشريحة ${targetNum}.`
+          : action === 'unrevoke_card'
+            ? `تم إعادة تفعيل الشريحة ${targetNum}.`
+            : `تم إصدار كود جديد للشريحة ${targetNum}: ${updatedCard.activationCode}`;
       return sendJson(res, 200, { ok: true, message: msg });
     }
 
     if (action === 'send_subscribers_report_now') {
-      const rep = await runDailySubscribersReport({ targetEmail: String(body.targetEmail || '').trim(), trigger: 'manual_admin' });
+      const rep = await runDailySubscribersReport({
+        targetEmail: String(body.targetEmail || '').trim(),
+        trigger: 'manual_admin'
+      });
       return sendJson(res, 200, {
         ok: true,
         report: rep,
@@ -3784,12 +4011,27 @@ const server = http.createServer(async (req, res) => {
     if (action === 'publish_sandbox_to_live') {
       pushSnapshot('لقطة تلقائية قبل الترحيل للعملاء', store.live);
       const keys = Object.keys(store.stagedSections || {});
-      const approvedKeys = keys.filter((k) => store.stagedSections[k] && store.stagedSections[k].status === 'approved');
-      const hasAnyDecision = keys.some((k) => store.stagedSections[k] && (store.stagedSections[k].status === 'approved' || store.stagedSections[k].status === 'rejected'));
+      const approvedKeys = keys.filter(
+        (k) => store.stagedSections[k] && store.stagedSections[k].status === 'approved'
+      );
+      const hasAnyDecision = keys.some(
+        (k) =>
+          store.stagedSections[k] &&
+          (store.stagedSections[k].status === 'approved' ||
+            store.stagedSections[k].status === 'rejected')
+      );
 
       if (hasAnyDecision) {
-        approvedKeys.forEach((k) => { applySectionToModel(store.live, k, store.stagedSections[k].data); delete store.stagedSections[k]; });
-        keys.forEach((k) => { if (store.stagedSections[k] && store.stagedSections[k].status === 'rejected') { applySectionToModel(s, k, store.live); delete store.stagedSections[k]; } });
+        approvedKeys.forEach((k) => {
+          applySectionToModel(store.live, k, store.stagedSections[k].data);
+          delete store.stagedSections[k];
+        });
+        keys.forEach((k) => {
+          if (store.stagedSections[k] && store.stagedSections[k].status === 'rejected') {
+            applySectionToModel(s, k, store.live);
+            delete store.stagedSections[k];
+          }
+        });
       } else {
         store.live = cloneData(s);
         store.stagedSections = {};
@@ -3824,16 +4066,42 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, message: 'تم استرجاع اللقطة بنجاح.' });
     }
 
-    if (action === 'toggle_require_code') { s.requireCodeForMessaging = !s.requireCodeForMessaging; store.live.requireCodeForMessaging = s.requireCodeForMessaging; logAudit('toggle_require_code', `اشتراط الكود: ${s.requireCodeForMessaging}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث صلاحية الكود.' }); }
-    if (action === 'toggle_chat_lock') { s.chatLocked = !s.chatLocked; store.live.chatLocked = s.chatLocked; logAudit('toggle_chat_lock', `قفل الرسائل: ${s.chatLocked}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل الرسائل.' }); }
-    if (action === 'toggle_calls_lock') { s.callsLocked = !s.callsLocked; store.live.callsLocked = s.callsLocked; logAudit('toggle_calls_lock', `قفل المكالمات: ${s.callsLocked}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل المكالمات.' }); }
-    if (action === 'toggle_maintenance') { s.maintenanceMode = !s.maintenanceMode; store.live.maintenanceMode = s.maintenanceMode; logAudit('toggle_maintenance', `وضع الصيانة: ${s.maintenanceMode}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' }); }
+    if (action === 'toggle_require_code') {
+      s.requireCodeForMessaging = !s.requireCodeForMessaging;
+      store.live.requireCodeForMessaging = s.requireCodeForMessaging;
+      logAudit('toggle_require_code', `اشتراط الكود: ${s.requireCodeForMessaging}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث صلاحية الكود.' });
+    }
+    if (action === 'toggle_chat_lock') {
+      s.chatLocked = !s.chatLocked;
+      store.live.chatLocked = s.chatLocked;
+      logAudit('toggle_chat_lock', `قفل الرسائل: ${s.chatLocked}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل الرسائل.' });
+    }
+    if (action === 'toggle_calls_lock') {
+      s.callsLocked = !s.callsLocked;
+      store.live.callsLocked = s.callsLocked;
+      logAudit('toggle_calls_lock', `قفل المكالمات: ${s.callsLocked}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل المكالمات.' });
+    }
+    if (action === 'toggle_maintenance') {
+      s.maintenanceMode = !s.maintenanceMode;
+      store.live.maintenanceMode = s.maintenanceMode;
+      logAudit('toggle_maintenance', `وضع الصيانة: ${s.maintenanceMode}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' });
+    }
 
     return sendJson(res, 400, { ok: false, message: 'إجراء غير معروف' });
   }
 
   if (req.method === 'GET' && pathname === '/api/market/quotes') {
-    let usdSar = '3.7500', usdAed = '3.6725', eurUsd = '1.0850';
+    let usdSar = '3.7500',
+      usdAed = '3.6725',
+      eurUsd = '1.0850';
     try {
       const fx = await fetchJsonRemote('https://open.er-api.com/v6/latest/USD');
       if (fx && fx.rates) {
@@ -3861,7 +4129,9 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/weather') {
     try {
-      const w = await fetchJsonRemote('https://api.open-meteo.com/v1/forecast?latitude=15.3694&longitude=44.1910&current_weather=true');
+      const w = await fetchJsonRemote(
+        'https://api.open-meteo.com/v1/forecast?latitude=15.3694&longitude=44.1910&current_weather=true'
+      );
       const cw = w && w.current_weather;
       if (cw) {
         return sendJson(res, 200, {
@@ -3890,7 +4160,9 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/prayers') {
     try {
-      const data = await fetchJsonRemote('https://api.aladhan.com/v1/timings?latitude=15.3694&longitude=44.1910&method=4');
+      const data = await fetchJsonRemote(
+        'https://api.aladhan.com/v1/timings?latitude=15.3694&longitude=44.1910&method=4'
+      );
       const t = data && data.data && data.data.timings;
       if (t) {
         return sendJson(res, 200, {
@@ -3940,15 +4212,33 @@ const server = http.createServer(async (req, res) => {
     const smtpResult = await sendRealSmtpEmail({
       to: email,
       subject: `نسخة التفعيل والبطاقة -- سند (${num || '88XXXXXX'})`,
-      textBody: [`رقم الشريحة: ${num || 'غير محدد'}`, `كود التفعيل (5 دقائق): ${code || 'غير محدد'}`, `الفئة: ${simCode}`, `المرجع: ${refId || 'غير محدد'}`].join('\n')
+      textBody: [
+        `رقم الشريحة: ${num || 'غير محدد'}`,
+        `كود التفعيل (5 دقائق): ${code || 'غير محدد'}`,
+        `الفئة: ${simCode}`,
+        `المرجع: ${refId || 'غير محدد'}`
+      ].join('\n')
     });
-    store.emailDispatches.push({ id: createId('eml'), email, number: num, activationCode: code, refId, simCode, smtpDelivered: smtpResult.sent, createdAt: new Date().toISOString() });
-    if (store.emailDispatches.length > 200) store.emailDispatches = store.emailDispatches.slice(-200);
+    store.emailDispatches.push({
+      id: createId('eml'),
+      email,
+      number: num,
+      activationCode: code,
+      refId,
+      simCode,
+      smtpDelivered: smtpResult.sent,
+      createdAt: new Date().toISOString()
+    });
+    if (store.emailDispatches.length > 200) {
+      store.emailDispatches = store.emailDispatches.slice(-200);
+    }
     markDirty(true);
     return sendJson(res, 200, {
       ok: true,
       delivered: smtpResult.sent,
-      message: smtpResult.sent ? `تم إرسال النسخة إلى: ${email}` : `تم تسجيل النسخة للبريد ${email} على السيرفر.`
+      message: smtpResult.sent
+        ? `تم إرسال النسخة إلى: ${email}`
+        : `تم تسجيل النسخة للبريد ${email} على السيرفر.`
     });
   }
 
@@ -3969,7 +4259,11 @@ const server = http.createServer(async (req, res) => {
 
     const baseUsd = Number(store.live.basePriceUsd || 1);
     const priceUsd = Number((baseUsd * tierSpec.multiplier).toFixed(2));
-    const generated = generateCardNumberAndCode(`${phone}:${holderName}`, tierSpec.tier, body.customNumber);
+    const generated = generateCardNumberAndCode(
+      `${phone}:${holderName}`,
+      tierSpec.tier,
+      body.customNumber
+    );
     const nowMs = Date.now();
     const card = {
       refId: generated.refId,
@@ -4026,9 +4320,16 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/api/cards/lookup') {
     const phoneQuery = String(parsedUrl.searchParams.get('phone') || '').trim();
     const q = String(parsedUrl.searchParams.get('q') || '').trim().toUpperCase();
-    if (phoneQuery && Array.isArray(store.cardsRegistry[phoneQuery]) && store.cardsRegistry[phoneQuery].length) {
+    if (
+      phoneQuery &&
+      Array.isArray(store.cardsRegistry[phoneQuery]) &&
+      store.cardsRegistry[phoneQuery].length
+    ) {
       const list = store.cardsRegistry[phoneQuery];
-      const matched = q ? (list.find((c) => c.refId === q || c.activationCode === q || c.number === q) || list[list.length - 1]) : list[list.length - 1];
+      const matched = q
+        ? list.find((c) => c.refId === q || c.activationCode === q || c.number === q) ||
+          list[list.length - 1]
+        : list[list.length - 1];
       return sendJson(res, 200, { ok: true, card: matched });
     }
     if (q) {
@@ -4046,7 +4347,14 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && pathname === '/api/messages') {
     const sanitized = store.live.messages.slice(-60).map((m) => {
       const isPriv = Boolean(m.isPrivateAdmin || isSpecialAdminNumber(m.sender));
-      return { id: m.id, sender: isPriv ? 'خاص' : m.sender, isPrivateAdmin: isPriv, text: m.text, status: m.status, ts: m.ts };
+      return {
+        id: m.id,
+        sender: isPriv ? 'خاص' : m.sender,
+        isPrivateAdmin: isPriv,
+        text: m.text,
+        status: m.status,
+        ts: m.ts
+      };
     });
     return sendJson(res, 200, { ok: true, locked: store.live.chatLocked, messages: sanitized });
   }
@@ -4058,7 +4366,14 @@ const server = http.createServer(async (req, res) => {
     const rawSender = String(body.sender || 'مستخدم سند').trim().slice(0, 40) || 'مستخدم سند';
     const isPriv = Boolean(body.isPrivateAdmin) || isSpecialAdminNumber(rawSender);
     if (!text) return sendJson(res, 400, { ok: false, error: 'الرسالة فارغة' });
-    const msg = { id: createId('msg'), sender: isPriv ? 'خاص' : rawSender, isPrivateAdmin: isPriv, text: text.slice(0, 1000), status: 'delivered', ts: new Date().toISOString() };
+    const msg = {
+      id: createId('msg'),
+      sender: isPriv ? 'خاص' : rawSender,
+      isPrivateAdmin: isPriv,
+      text: text.slice(0, 1000),
+      status: 'delivered',
+      ts: new Date().toISOString()
+    };
     store.live.messages.push(msg);
     if (store.live.messages.length > 120) store.live.messages = store.live.messages.slice(-120);
     markDirty(true);
@@ -4066,7 +4381,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/messages/undo') {
-    if (store.live.messages.length > 0) { store.live.messages.pop(); markDirty(true); }
+    if (store.live.messages.length > 0) {
+      store.live.messages.pop();
+      markDirty(true);
+    }
     return sendJson(res, 200, { ok: true });
   }
 
@@ -4084,7 +4402,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/calls') {
-    return sendJson(res, 200, { ok: true, locked: store.live.callsLocked, calls: store.live.calls.slice(-30) });
+    return sendJson(res, 200, {
+      ok: true,
+      locked: store.live.callsLocked,
+      calls: store.live.calls.slice(-30)
+    });
   }
 
   if (req.method === 'POST' && pathname === '/api/calls') {
@@ -4093,7 +4415,9 @@ const server = http.createServer(async (req, res) => {
     const call = {
       id: createId('call'),
       target: String(body.target || 'عقدة الصوت الذكي').trim().slice(0, 80) || 'عقدة الصوت الذكي',
-      type: String(body.type || 'مكالمة صوتية بمعالجة ذكية').trim().slice(0, 80) || 'مكالمة صوتية بمعالجة ذكية',
+      type:
+        String(body.type || 'مكالمة صوتية بمعالجة ذكية').trim().slice(0, 80) ||
+        'مكالمة صوتية بمعالجة ذكية',
       status: String(body.status || 'متصل الآن').trim().slice(0, 40) || 'متصل الآن',
       ts: new Date().toISOString()
     };
@@ -4113,8 +4437,14 @@ const server = http.createServer(async (req, res) => {
   return sendJson(res, 404, { ok: false, error: 'Not Found', path: pathname });
 });
 
-process.on('SIGTERM', () => { saveStoreNow(); process.exit(0); });
-process.on('SIGINT', () => { saveStoreNow(); process.exit(0); });
+process.on('SIGTERM', () => {
+  saveStoreNow();
+  process.exit(0);
+});
+process.on('SIGINT', () => {
+  saveStoreNow();
+  process.exit(0);
+});
 
 server.listen(PORT, HOST, () => {
   console.log(`Sanad server ${RELEASE_VERSION} (${RELEASE_CODE}) listening on http://${HOST}:${PORT}`);

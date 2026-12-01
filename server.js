@@ -721,8 +721,8 @@ function renderAdminLoginGate({ model }) {
 <body>
   <div class="gate-card">
     <span class="badge">🛡️ الإدارة · ${escapeHtml(RELEASE_VERSION)}</span>
-    <h2 style="margin:0 0 6px;">دخول رئيس مجلس الإدارة والرقابة</h2>
-    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النظام المتكامل داخل الإدارة، المشتركين والأكواد، إصدار البطاقات المعتمدة، التقارير والأخطاء، والصلاحيات.</div>
+    <h2 style="margin:0 0 6px;">دخول رئيس مجلس الإدارة</h2>
+    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النظام المتكامل والراديو والقنوات والمراسلة والبطاقات والصلاحيات والتقارير.</div>
     <input id="admin-pass-field" type="password" placeholder="أدخل كلمة سر الإدارة" onkeydown="if(event.key==='Enter')doAdminLogin()" />
     <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">دخول الإدارة</button>
     <div id="admin-login-err" class="muted" style="margin-top:10px;color:#fca5a5;"></div>
@@ -776,9 +776,10 @@ function renderAdminConsoleView({ model, authed }) {
   const groupsJson = safeJsonScript(model.groups || []);
   const snapshotsJson = safeJsonScript(snapshotsMeta);
   const stagedSectionsJson = safeJsonScript(store.stagedSections || {});
-  const issuedCardsJson = safeJsonScript(allIssuedCards.slice(-50));
+  const issuedCardsJson = safeJsonScript(allIssuedCards.slice(-80));
   const reportsHistoryJson = safeJsonScript((store.dailyReportsHistory || []).slice(-15));
   const errorLogsJson = safeJsonScript((store.errorLogs || []).slice(-40));
+  const auditLogJson = safeJsonScript((store.auditLog || []).slice(-40));
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
 
@@ -811,15 +812,15 @@ function renderAdminConsoleView({ model, authed }) {
       background: radial-gradient(circle at top right, #122a4d, var(--bg) 65%);
       color: var(--text);
       min-height: 100vh;
-      padding: 14px;
+      padding: 10px;
     }
-    .container { max-width: 1160px; margin: 0 auto; }
+    .container { max-width: 1140px; margin: 0 auto; }
     header {
       background: var(--panel);
       border: 1px solid var(--border);
-      padding: 15px 16px;
+      padding: 12px 14px;
       border-radius: 16px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .ticker {
       background: rgba(45,212,191,0.09);
@@ -828,44 +829,50 @@ function renderAdminConsoleView({ model, authed }) {
       padding: 8px 12px;
       border-radius: 12px;
       font-size: 12px;
-      margin: 10px 0 12px;
+      margin: 8px 0 10px;
     }
-    .admin-layout {
-      display: grid;
-      grid-template-columns: 245px 1fr;
-      gap: 14px;
-      align-items: start;
-    }
-    @media (max-width: 820px) {
-      .admin-layout { grid-template-columns: 1fr; }
-    }
-    .admin-sidebar {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 10px;
+    .admin-nav-bar {
       display: flex;
-      flex-direction: column;
       gap: 8px;
-      position: sticky;
-      top: 14px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    @media (min-width: 900px) {
+      .admin-layout {
+        display: grid;
+        grid-template-columns: 235px 1fr;
+        gap: 14px;
+        align-items: start;
+      }
+      .admin-nav-bar {
+        flex-direction: column;
+        overflow-x: visible;
+        padding-bottom: 0;
+        margin-bottom: 0;
+        position: sticky;
+        top: 12px;
+      }
     }
     .side-icon-btn {
-      width: 100%;
-      text-align: start;
+      flex: 0 0 auto;
       background: var(--panel2);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 11px 12px;
+      padding: 10px 12px;
       border-radius: 12px;
       font-weight: 800;
       font-size: 13px;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    @media (min-width: 900px) {
+      .side-icon-btn { width: 100%; }
     }
     .side-icon-btn.active {
       border-color: var(--sky);
@@ -874,16 +881,16 @@ function renderAdminConsoleView({ model, authed }) {
     }
     .side-icon-btn.glow-alert {
       border-color: rgba(45, 212, 191, 0.85);
-      box-shadow: 0 0 16px rgba(45, 212, 191, 0.45), 0 0 6px rgba(52, 211, 153, 0.35);
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.45);
       color: #ccfbf1;
     }
     .glow-dot {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 22px;
-      height: 22px;
-      padding: 0 6px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 900;
@@ -896,8 +903,8 @@ function renderAdminConsoleView({ model, authed }) {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
     }
     .box {
       background: var(--panel2);
@@ -914,7 +921,7 @@ function renderAdminConsoleView({ model, authed }) {
     }
     .grid-cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
       gap: 10px;
       margin-top: 10px;
     }
@@ -936,7 +943,7 @@ function renderAdminConsoleView({ model, authed }) {
       background: linear-gradient(135deg, #2dd4bf, #34d399);
       color: #042f2e;
     }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 9px; }
     .btn-sky { background: var(--sky); color: #082f49; }
     .btn-amber { background: var(--amber); color: #451a03; }
     .btn-gold { background: var(--gold); color: #291d00; }
@@ -958,7 +965,7 @@ function renderAdminConsoleView({ model, authed }) {
       background: linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%);
       border: 1.5px solid rgba(250,204,21,0.65);
       border-radius: 18px;
-      padding: 16px 18px;
+      padding: 16px;
       margin-top: 12px;
     }
     .sim-chip {
@@ -981,156 +988,154 @@ function renderAdminConsoleView({ model, authed }) {
     <header>
       <div class="between">
         <div>
-          <span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">الإصدار الرسمي ${escapeHtml(RELEASE_VERSION)} · ${escapeHtml(RELEASE_CODE)}</span>
-          <div style="font-size:18px;font-weight:800;margin-top:6px;">لوحة إدارة ${escapeHtml(model.appName)}</div>
-          <div class="muted" style="margin-top:2px;">بيئة رئيس مجلس الإدارة المتكاملة -- تواصل ومحادثات واتصال وراديو وأخبار وطقس وبورصة ومواقيت صلاة وإدارة معتمدة.</div>
+          <span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">${escapeHtml(RELEASE_VERSION)} · ${escapeHtml(RELEASE_CODE)} · صلاحيات رئيس المجلس والإدارة العامة</span>
+          <div style="font-size:17px;font-weight:800;margin-top:5px;">لوحة إدارة ${escapeHtml(model.appName)}</div>
         </div>
         <div class="row">
-          <span id="adm-active-line-badge" class="badge" style="background:rgba(45,212,191,0.18);color:#99f6e4;">الخط الفعّال: الإدارة (خاص)</span>
+          <span id="adm-active-line-badge" class="badge" style="background:rgba(45,212,191,0.18);color:#99f6e4;">الخط: خاص</span>
           <button class="btn btn-sm btn-ghost" type="button" data-action="doAdminLogout">خروج</button>
         </div>
       </div>
-      <div id="adm-global-msg" style="margin-top:8px;font-size:13px;color:#6ee7b7;"></div>
+      <div id="adm-global-msg" style="margin-top:6px;font-size:13px;color:#6ee7b7;"></div>
     </header>
 
     <div class="admin-layout">
-      <aside class="admin-sidebar">
+      <nav class="admin-nav-bar">
         <button class="side-icon-btn active" type="button" data-admin-tab="system">
-          <span>🌐 النظام المتكامل</span>
-          <span class="badge" style="background:rgba(45,212,191,0.2);color:#99f6e4;">حي</span>
+          <span>🌐 النظام الحي</span>
         </button>
-        <button class="side-icon-btn" type="button" data-admin-tab="preview">
-          <span>🖥️ شاشة المعاينة</span>
-        </button>
-        <button id="side-btn-subscribers" class="side-icon-btn" type="button" data-admin-tab="subscribers">
-          <span>👥 المشتركون والأكواد</span>
-          <span id="side-sub-badge" class="glow-dot">${subscribersCount}</span>
+        <button class="side-icon-btn" type="button" data-admin-tab="radio">
+          <span>🎙️ الراديو والقنوات</span>
         </button>
         <button class="side-icon-btn" type="button" data-admin-tab="cards">
-          <span>💳 إصدار البطاقات الخاصة</span>
+          <span>💳 البطاقات والمعاينة</span>
+        </button>
+        <button id="side-btn-subscribers" class="side-icon-btn" type="button" data-admin-tab="subscribers">
+          <span>👥 المشتركون</span>
+          <span id="side-sub-badge" class="glow-dot">${subscribersCount}</span>
         </button>
         <button id="side-btn-reports" class="side-icon-btn" type="button" data-admin-tab="reports">
           <span>📊 التقارير والأخطاء</span>
           <span id="side-err-badge" class="glow-dot" style="background:#fca5a5;color:#450a0a;">${Number(store.failedAttemptsCount || 0)}</span>
         </button>
         <button class="side-icon-btn" type="button" data-admin-tab="permissions">
-          <span>⚙️ الصلاحيات والتحكم</span>
+          <span>⚙️ الصلاحيات</span>
         </button>
         <button class="side-icon-btn" type="button" data-admin-tab="sandbox">
           <span>🧪 التجريبي واللقطات</span>
         </button>
-      </aside>
+      </nav>
 
       <main>
-        <!-- 0. النظام المتكامل داخل الإدارة -->
+        <!-- 1. النظام الحي داخل الإدارة -->
         <section id="admin-pane-system" class="admin-pane active">
           <div class="card">
             <div class="between">
               <div>
-                <span class="badge" style="background:rgba(45,212,191,0.18);color:#99f6e4;">🌐 النظام المتكامل داخل الإدارة</span>
-                <h3 style="margin:6px 0 2px;">تواصل ومحادثات، اتصال صوتي، راديو وقنوات، أخبار، طقس، بورصة، ومواقيت الصلاة</h3>
-                <div class="muted">مارس استخدام النظام كاملاً من مكانك في الإدارة أو بدّل إلى أي رقم/بطاقة مُصدرة ومفعّلة رسمياً.</div>
+                <h3 style="margin:0 0 4px;">النظام المتكامل داخل الإدارة</h3>
+                <div class="muted">إرسال بصلاحية الإدارة أو بأي خط شريحة، والرقابة على الرسائل والمجموعات والمكالمات والخدمات.</div>
               </div>
-              <div class="row" style="min-width:240px;">
-                <select id="adm-active-line-select" style="max-width:250px;">
-                  <option value="خاص">المسار الإداري الرسمي (خاص)</option>
-                </select>
-              </div>
+              <select id="adm-active-line-select" style="max-width:240px;">
+                <option value="خاص">المسار الإداري (خاص)</option>
+              </select>
             </div>
 
             <div class="ticker">${escapeHtml(model.radioTicker)}</div>
 
             <div class="row">
-              <button class="btn btn-sm btn-sky" type="button" data-sys-tab="comm">💬 المراسلة والمجموعات</button>
-              <button class="btn btn-sm" type="button" data-sys-tab="calls">📞 المكالمات الصوتية</button>
-              <button class="btn btn-sm btn-amber" type="button" data-sys-tab="radio">🎙️ الراديو والقنوات</button>
+              <button class="btn btn-sm btn-sky" type="button" data-sys-tab="comm">💬 المراسلة</button>
+              <button class="btn btn-sm" type="button" data-sys-tab="calls">📞 الاتصال</button>
+              <button class="btn btn-sm btn-amber" type="button" data-action="quickJumpRadio">🎙️ الراديو</button>
               <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="news">📰 الأخبار</button>
               <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="weather">🌤️ الطقس</button>
               <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="market">📈 البورصة</button>
-              <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="prayers">🕌 مواقيت الصلاة</button>
+              <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="prayers">🕌 الصلاة</button>
             </div>
 
-            <!-- المراسلة والمجموعات -->
             <div id="adm-sys-comm" class="sys-subpane active">
+              <div class="between" style="margin-bottom:8px;">
+                <span class="muted">سجل الرسائل المباشر (صلاحية حذف وتنويه فوري):</span>
+                <div class="row">
+                  <button class="btn btn-sm btn-amber" type="button" data-action="admUndoMessage">تراجع</button>
+                  <button class="btn btn-sm btn-red" type="button" data-action="admClearAllMessages">مسح الكل</button>
+                </div>
+              </div>
               <div id="adm-sys-msgs-list" style="max-height:260px;overflow-y:auto;margin-bottom:10px;"></div>
               <div class="row">
-                <input id="adm-sys-msg-inp" placeholder="اكتب رسالتك أو تواصلك هنا..." style="flex:1;min-width:220px;" onkeydown="if(event.key==='Enter')admSendSysMessage()" />
+                <input id="adm-sys-msg-inp" placeholder="اكتب رسالة أو تعميماً إدارياً هنا..." style="flex:1;min-width:190px;" onkeydown="if(event.key==='Enter')admSendSysMessage()" />
                 <button class="btn" type="button" data-action="admSendSysMessage">إرسال</button>
               </div>
-              <div class="grid-cards" style="margin-top:12px;">
-                ${(model.groups || []).map((g) => `<div class="box between"><div><strong>${escapeHtml(g.name)}</strong><div class="muted">${g.membersCount} عضو</div></div><button class="btn btn-sm btn-sky" type="button" data-group-msg="${escapeHtml(g.name)}">مراسلة المجموعة</button></div>`).join('')}
+              <div class="grid-cards">
+                ${(model.groups || []).map((g) => `<div class="box between"><div><strong>${escapeHtml(g.name)}</strong><div class="muted">${g.membersCount} عضو</div></div><button class="btn btn-sm btn-sky" type="button" data-group-msg="${escapeHtml(g.name)}">مراسلة</button></div>`).join('')}
               </div>
             </div>
 
-            <!-- المكالمات الصوتية -->
             <div id="adm-sys-calls" class="sys-subpane">
               <div class="row">
-                <input id="adm-sys-call-target" placeholder="رقم أو جهة الاتصال (مثلاً: الأهل أو عقدة الصوت)" style="max-width:260px;" />
-                <select id="adm-sys-call-type" style="max-width:230px;">
-                  <option value="مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)">مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)</option>
-                  <option value="مكالمة صوتية عالية الوضوح HD">مكالمة صوتية عالية الوضوح HD</option>
+                <input id="adm-sys-call-target" placeholder="الرقم أو جهة الاتصال" style="max-width:220px;" />
+                <select id="adm-sys-call-type" style="max-width:220px;">
+                  <option value="مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)">صوت ذكي (شبكة ضعيفة)</option>
+                  <option value="مكالمة صوتية عالية الوضوح HD">صوت عالي الوضوح HD</option>
                 </select>
-                <button class="btn" type="button" data-action="admMakeSysCall">بدء الاتصال</button>
+                <button class="btn" type="button" data-action="admMakeSysCall">اتصال</button>
               </div>
-              <div id="adm-sys-call-status" class="box" style="margin-top:10px;color:#6ee7b7;">جاهز للاتصال من الإدارة.</div>
+              <div id="adm-sys-call-status" class="box" style="margin-top:10px;color:#6ee7b7;">جاهز للاتصال.</div>
               <div id="adm-sys-calls-list" style="margin-top:10px;"></div>
             </div>
 
-            <!-- الراديو والقنوات -->
-            <div id="adm-sys-radio" class="sys-subpane">
-              <div class="between" style="margin-bottom:8px;">
-                <strong>${escapeHtml(model.radioTitle)}</strong>
-                <div class="row">
-                  <button class="btn btn-sm" type="button" data-action="admPlayRadio0">تشغيل القناة الأولى</button>
-                  <button class="btn btn-sm btn-amber" type="button" data-action="admNextRadio">القناة التالية</button>
-                  <button class="btn btn-sm btn-red" type="button" data-action="admStopRadio">إيقاف</button>
-                </div>
-              </div>
-              <div id="adm-sys-radio-status" class="box" style="margin-bottom:10px;color:#6ee7b7;">اختر قناة للاستماع أو التقليب.</div>
-              <div id="adm-sys-radio-channels"></div>
-            </div>
-
-            <!-- الأخبار -->
             <div id="adm-sys-news" class="sys-subpane">
               <div class="box">
-                <strong>النشرة والشريط الإخباري المعتمد:</strong>
+                <strong>الأخبار والشريط المعتمد:</strong>
                 <div style="margin-top:8px;line-height:1.7;">${escapeHtml(model.radioTicker)}</div>
                 <div class="muted" style="margin-top:8px;">${escapeHtml(model.adminNotice)}</div>
               </div>
             </div>
 
-            <!-- الطقس -->
             <div id="adm-sys-weather" class="sys-subpane">
-              <div class="between"><strong id="adm-weather-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm btn-sky" type="button" data-action="admLoadWeather">تحديث الطقس</button></div>
+              <div class="between"><strong id="adm-weather-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm btn-sky" type="button" data-action="admLoadWeather">تحديث</button></div>
               <div id="adm-weather-grid" class="grid-cards"></div>
             </div>
 
-            <!-- البورصة -->
             <div id="adm-sys-market" class="sys-subpane">
-              <div class="between"><strong id="adm-market-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm" type="button" data-action="admLoadMarket">تحديث البورصة</button></div>
+              <div class="between"><strong id="adm-market-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm" type="button" data-action="admLoadMarket">تحديث</button></div>
               <div id="adm-market-grid" class="grid-cards"></div>
             </div>
 
-            <!-- مواقيت الصلاة -->
             <div id="adm-sys-prayers" class="sys-subpane">
-              <div class="between"><strong id="adm-prayers-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm btn-amber" type="button" data-action="admLoadPrayers">تحديث المواقيت</button></div>
+              <div class="between"><strong id="adm-prayers-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm btn-amber" type="button" data-action="admLoadPrayers">تحديث</button></div>
               <div id="adm-prayers-grid" class="grid-cards"></div>
             </div>
           </div>
         </section>
 
-        <!-- 1. أيقونة الشاشة التقريبية / المعاينة -->
-        <section id="admin-pane-preview" class="admin-pane">
+        <!-- 2. الراديو والقنوات -->
+        <section id="admin-pane-radio" class="admin-pane">
           <div class="card">
             <div class="between">
               <div>
-                <span class="badge">🖥️ أيقونة الشاشة التقريبية</span>
-                <h3 style="margin:6px 0 2px;">معاينة شريحة سند والبطاقة داخل الإدارة</h3>
-                <div class="muted">افتح أو أخفِ بطاقة المعاينة والبيانات الحية داخل نفس الصفحة دون مغادرة الإدارة.</div>
+                <span class="badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">🎙️ الراديو والقنوات</span>
+                <h3 style="margin:6px 0 2px;">${escapeHtml(model.radioTitle)}</h3>
               </div>
               <div class="row">
-                <button class="btn btn-sm btn-sky" type="button" data-action="togglePreviewCardBox">فتح / إخفاء الشاشة</button>
+                <button class="btn btn-sm" type="button" data-action="admPlayRadio0">تشغيل القناة الأولى</button>
+                <button class="btn btn-sm btn-amber" type="button" data-action="admNextRadio">القناة التالية</button>
+                <button class="btn btn-sm btn-red" type="button" data-action="admStopRadio">إيقاف</button>
               </div>
+            </div>
+            <div id="adm-sys-radio-status" class="box" style="margin-top:10px;color:#6ee7b7;">اختر قناة للاستماع أو التقليب.</div>
+            <div id="adm-sys-radio-channels" style="margin-top:10px;"></div>
+          </div>
+        </section>
+
+        <!-- 3. البطاقات والمعاينة -->
+        <section id="admin-pane-cards" class="admin-pane">
+          <div class="card">
+            <div class="between">
+              <div>
+                <span class="badge">💳 البطاقات والمعاينة</span>
+                <h3 style="margin:6px 0 2px;">إصدار بطاقات رسمية ومعاينة الشريحة</h3>
+              </div>
+              <button class="btn btn-sm btn-ghost" type="button" data-action="togglePreviewCardBox">إخفاء / إظهار المعاينة</button>
             </div>
 
             <div id="admin-preview-card-box" class="sanad-sim-card">
@@ -1138,174 +1143,127 @@ function renderAdminConsoleView({ model, authed }) {
                 <span class="sim-chip">📡 SIM-SPC · 88XXXXXX</span>
                 <span class="badge">${escapeHtml(RELEASE_CODE)}</span>
               </div>
-              <div style="margin-top:12px;">
-                <div style="font-size:15px;font-weight:800;">نموذج شريحة سند الرقمية -- <span dir="ltr" style="color:#38bdf8;">88000001</span></div>
-                <div class="muted" style="margin-top:4px;">حالة الشبكة: متصلة · تشفير وربط ذكي · صلاحية الكود 5 دقائق من الإصدار.</div>
-              </div>
+              <div style="margin-top:10px;font-size:14px;font-weight:800;">نموذج شريحة سند -- <span dir="ltr" style="color:#38bdf8;">88000001</span></div>
+              <div class="muted" style="margin-top:4px;">حالة الشبكة: متصلة · تشفير ذكي · صلاحية الكود 5 دقائق.</div>
             </div>
-
-            <div class="grid-cards">
-              <div class="box">
-                <div class="muted">الإصدار المعتمد</div>
-                <div style="font-size:16px;font-weight:800;margin-top:4px;color:#6ee7b7;" dir="ltr">${escapeHtml(RELEASE_VERSION)}</div>
-              </div>
-              <div class="box">
-                <div class="muted">الذاكرة والتشغيل</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;">${memMb} MB · ${uptimeText}</div>
-              </div>
-              <div class="box">
-                <div class="muted">الأرقام الخاصة للإدارة</div>
-                <div style="font-size:15px;font-weight:800;margin-top:4px;color:#38bdf8;">1 -- 200 (خاص)</div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 2. أيقونة المشتركون والأكواد المضيئة -->
-        <section id="admin-pane-subscribers" class="admin-pane">
-          <div class="card">
-            <div class="between">
-              <div>
-                <span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">👥 المشتركون والأكواد (تحديث تلقائي كل 5 ثوانٍ)</span>
-                <h3 style="margin:6px 0 2px;">عداد المشتركين وإصدارات الأكواد</h3>
-                <div class="muted">تضيء الأيقونة وتُحدّث الأرقام تلقائياً عند زيادة أو نقصان المشتركين أو إصدار أكواد جديدة.</div>
-              </div>
-              <button class="btn btn-sm btn-ghost" type="button" data-action="refreshAdminLiveStats">تحديث الآن</button>
-            </div>
-
-            <div class="grid-cards">
-              <div class="box">
-                <div class="muted">عدد المشتركين الحالي</div>
-                <div id="adm-sub-count" style="font-size:24px;font-weight:900;margin-top:4px;color:#6ee7b7;">${subscribersCount}</div>
-                <div id="adm-sub-delta" style="font-size:12px;margin-top:4px;color:#94a3b8;">مستقر</div>
-              </div>
-              <div class="box">
-                <div class="muted">إجمالي الأكواد الصادرة</div>
-                <div id="adm-codes-issued" style="font-size:24px;font-weight:900;margin-top:4px;color:#fde047;">${Number(store.issuedCodesTotal || 0)}</div>
-              </div>
-              <div class="box">
-                <div class="muted">زيارات العملاء</div>
-                <div id="adm-visits-count" style="font-size:20px;font-weight:800;margin-top:6px;">${store.usersCount}</div>
-              </div>
-              <div class="box">
-                <div class="muted">نسخ الإيميل الصادرة</div>
-                <div id="adm-emails-count" style="font-size:20px;font-weight:800;margin-top:6px;color:#38bdf8;">${(store.emailDispatches || []).length}</div>
-              </div>
-            </div>
-
-            <div id="adm-subscribers-list" style="margin-top:14px;"></div>
-          </div>
-        </section>
-
-        <!-- 3. أيقونة إصدار البطاقات والأرقام الخاصة والذهبية والفضية -->
-        <section id="admin-pane-cards" class="admin-pane">
-          <div class="card">
-            <span class="badge" style="background:rgba(234,179,8,0.2);color:#fde047;">💳 إصدار رسمي معتمد من الإدارة</span>
-            <h3 style="margin:6px 0 4px;">إصدار بطاقات وأرقام خاصة / ذهبية / فضية / ماسية / أساسية</h3>
-            <div class="muted">كل بطاقة تصدر هنا تُسجّل رسمياً في النظام ويمكن اعتمادها وتفعيلها للدخول والتشغيل الفعلي.</div>
 
             <div class="grid-cards" style="margin-top:12px;">
               <div>
-                <label>اسم المستفيد / الجهة</label>
-                <input id="adm-card-holder" placeholder="مثال: حساب خاص أو عميل معتمد" />
+                <label>اسم المستفيد</label>
+                <input id="adm-card-holder" placeholder="مثال: حساب خاص أو عميل" />
               </div>
               <div>
-                <label>البريد الإلكتروني أو الجوال (اختياري)</label>
+                <label>إيميل أو جوال (اختياري)</label>
                 <input id="adm-card-contact" placeholder="email@domain.com أو رقم" dir="ltr" />
               </div>
               <div>
                 <label>فئة الشريحة</label>
                 <select id="adm-card-tier">
-                  <option value="special">شريحة خاصة (SIM-SPC · 8800XXXX)</option>
-                  <option value="diamond">شريحة ماسية (SIM-DMD · 8888XXXX)</option>
-                  <option value="gold">شريحة ذهبية (SIM-GLD · 888XXXXX)</option>
-                  <option value="silver">شريحة فضية (SIM-SLV · 88XXXXXX)</option>
-                  <option value="essential">شريحة أساسية (SIM-ESS · 88XXXXXX)</option>
+                  <option value="special">خاصة (SIM-SPC · 8800XXXX)</option>
+                  <option value="diamond">ماسية (SIM-DMD · 8888XXXX)</option>
+                  <option value="gold">ذهبية (SIM-GLD · 888XXXXX)</option>
+                  <option value="silver">فضية (SIM-SLV · 88XXXXXX)</option>
+                  <option value="essential">أساسية (SIM-ESS · 88XXXXXX)</option>
                 </select>
               </div>
               <div>
-                <label>رقم شريحة مخصص (اختياري)</label>
-                <input id="adm-card-custom-num" placeholder="مثال: 88000010 أو اتركه تلقائياً" dir="ltr" />
+                <label>رقم مخصص (اختياري)</label>
+                <input id="adm-card-custom-num" placeholder="مثال: 88000010" dir="ltr" />
               </div>
             </div>
 
             <div class="row" style="margin-top:12px;">
-              <button class="btn btn-gold" type="button" data-action="adminIssueCustomCard">إصدار البطاقة والكود الآن</button>
+              <button class="btn btn-gold" type="button" data-action="adminIssueCustomCard">إصدار البطاقة والكود</button>
             </div>
-
             <div id="adm-issued-card-result" class="sanad-sim-card" style="display:none;"></div>
+
+            <div class="grid-cards">
+              <div class="box"><div class="muted">الإصدار</div><div style="font-weight:800;margin-top:4px;color:#6ee7b7;" dir="ltr">${escapeHtml(RELEASE_VERSION)}</div></div>
+              <div class="box"><div class="muted">الذاكرة والتشغيل</div><div style="font-weight:800;margin-top:4px;">${memMb} MB · ${uptimeText}</div></div>
+              <div class="box"><div class="muted">الأرقام الخاصة</div><div style="font-weight:800;margin-top:4px;color:#38bdf8;">1 -- 200 (خاص)</div></div>
+            </div>
           </div>
         </section>
 
-        <!-- 4. أيقونة التقارير وسجل الأخطاء والمحاولات -->
+        <!-- 4. المشتركون والأكواد -->
+        <section id="admin-pane-subscribers" class="admin-pane">
+          <div class="card">
+            <div class="between">
+              <div>
+                <span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">👥 المشتركون والأكواد</span>
+                <h3 style="margin:6px 0 2px;">المشتركون والبطاقات الصادرة وإدارة صلاحياتها</h3>
+              </div>
+              <button class="btn btn-sm btn-ghost" type="button" data-action="refreshAdminLiveStats">تحديث</button>
+            </div>
+
+            <div class="grid-cards">
+              <div class="box"><div class="muted">المشتركون</div><div id="adm-sub-count" style="font-size:22px;font-weight:900;color:#6ee7b7;">${subscribersCount}</div><div id="adm-sub-delta" style="font-size:12px;color:#94a3b8;">مستقر</div></div>
+              <div class="box"><div class="muted">الأكواد الصادرة</div><div id="adm-codes-issued" style="font-size:22px;font-weight:900;color:#fde047;">${Number(store.issuedCodesTotal || 0)}</div></div>
+              <div class="box"><div class="muted">الزيارات</div><div id="adm-visits-count" style="font-size:20px;font-weight:800;">${store.usersCount}</div></div>
+              <div class="box"><div class="muted">نسخ الإيميل</div><div id="adm-emails-count" style="font-size:20px;font-weight:800;color:#38bdf8;">${(store.emailDispatches || []).length}</div></div>
+            </div>
+
+            <div id="adm-subscribers-list" style="margin-top:12px;"></div>
+          </div>
+        </section>
+
+        <!-- 5. التقارير والأخطاء وسجل التدقيق الإداري -->
         <section id="admin-pane-reports" class="admin-pane">
           <div class="card">
             <div class="between">
               <div>
-                <span class="badge" style="background:rgba(239,68,68,0.2);color:#fca5a5;">📊 التقارير والأخطاء</span>
-                <h3 style="margin:6px 0 2px;">تقرير المشتركين، الأكواد، وسجل الأخطاء والمحاولات</h3>
-                <div class="muted">متابعة الأخطاء ومحاولات الدخول الفاشلة بكل تفاصيلها، مع إرسال التقرير كل 24 ساعة أو فوراً.</div>
+                <span class="badge" style="background:rgba(239,68,68,0.2);color:#fca5a5;">📊 التقارير والأخطاء والتدقيق</span>
+                <h3 style="margin:6px 0 2px;">سجل الأخطاء والتقارير الدورية وسجل القرارات الإدارية</h3>
               </div>
               <div class="row">
-                <input id="adm-report-email" type="email" placeholder="بريد استلام التقرير (اختياري)" dir="ltr" style="max-width:230px;" />
+                <input id="adm-report-email" type="email" placeholder="بريد التقرير (اختياري)" dir="ltr" style="max-width:200px;" />
                 <button class="btn btn-sm btn-sky" type="button" data-action="sendReportNow">إرسال تقرير الآن</button>
               </div>
             </div>
 
             <div class="grid-cards">
-              <div class="box">
-                <div class="muted">إجمالي الأخطاء والمحاولات الفاشلة</div>
-                <div id="adm-errors-total" style="font-size:22px;font-weight:900;margin-top:4px;color:#fca5a5;">${Number(store.failedAttemptsCount || 0)}</div>
-              </div>
-              <div class="box">
-                <div class="muted">آخر تقرير دوري</div>
-                <div style="font-size:13px;font-weight:700;margin-top:6px;" dir="ltr">${escapeHtml(store.lastDailyReportAt || 'لم يُرسل بعد')}</div>
-              </div>
+              <div class="box"><div class="muted">الأخطاء والمحاولات الفاشلة</div><div id="adm-errors-total" style="font-size:22px;font-weight:900;color:#fca5a5;">${Number(store.failedAttemptsCount || 0)}</div></div>
+              <div class="box"><div class="muted">آخر تقرير</div><div style="font-size:12px;font-weight:700;margin-top:4px;" dir="ltr">${escapeHtml(store.lastDailyReportAt || 'لم يُرسل بعد')}</div></div>
             </div>
 
-            <div style="margin-top:14px;">
-              <strong style="color:#fca5a5;">سجل الأخطاء والمحاولات الفاشلة:</strong>
+            <div style="margin-top:12px;">
+              <strong style="color:#6ee7b7;">سجل القرارات والإجراءات الإدارية:</strong>
+              <div id="adm-audit-list" style="margin-top:8px;"></div>
+            </div>
+
+            <div style="margin-top:12px;">
+              <strong style="color:#fca5a5;">سجل الأخطاء:</strong>
               <div id="adm-errors-list" style="margin-top:8px;"></div>
             </div>
 
-            <div style="margin-top:14px;">
-              <strong style="color:#fde047;">سجل التقارير الدورية:</strong>
+            <div style="margin-top:12px;">
+              <strong style="color:#fde047;">سجل التقارير:</strong>
               <div id="adm-reports-history-box" style="margin-top:8px;"></div>
             </div>
           </div>
         </section>
 
-        <!-- 5. أيقونة الصلاحيات والتحكم الآلي الكامل -->
+        <!-- 6. الصلاحيات والتحكم -->
         <section id="admin-pane-permissions" class="admin-pane">
           <div class="card">
-            <span class="badge">⚙️ أيقونة الصلاحيات والتحكم</span>
-            <h3 style="margin:6px 0 4px;">صلاحيات النظام والهوية والقنوات والتسعير</h3>
-            <div class="muted">تحكم فوري في الصلاحيات، قفل/فتح الخدمات، إعدادات السنترال والتسعير، وترحيل التحديثات للعملاء.</div>
+            <span class="badge">⚙️ الصلاحيات والتحكم</span>
+            <h3 style="margin:6px 0 4px;">صلاحيات رئيس مجلس الإدارة والإدارة العامة</h3>
 
-            <div class="row" style="margin:12px 0;">
-              <button class="btn btn-amber" type="button" data-admin-op="toggle_require_code">${model.requireCodeForMessaging ? 'إلغاء اشتراط الكود مؤقتاً' : 'تفعيل اشتراط الكود للعملاء'}</button>
-              <button class="btn btn-amber" type="button" data-admin-op="toggle_chat_lock">${model.chatLocked ? 'فتح الرسائل' : 'قفل الرسائل'}</button>
-              <button class="btn btn-amber" type="button" data-admin-op="toggle_calls_lock">${model.callsLocked ? 'فتح المكالمات' : 'قفل المكالمات'}</button>
-              <button class="btn btn-red" type="button" data-admin-op="toggle_maintenance">${model.maintenanceMode ? 'إنهاء الصيانة' : 'تفعيل الصيانة'}</button>
+            <div class="row" style="margin:10px 0;">
+              <button class="btn btn-sm btn-amber" type="button" data-admin-op="toggle_require_code">${model.requireCodeForMessaging ? 'إلغاء اشتراط الكود مؤقتاً' : 'تفعيل اشتراط الكود'}</button>
+              <button class="btn btn-sm btn-amber" type="button" data-admin-op="toggle_chat_lock">${model.chatLocked ? 'فتح الرسائل' : 'قفل الرسائل'}</button>
+              <button class="btn btn-sm btn-amber" type="button" data-admin-op="toggle_calls_lock">${model.callsLocked ? 'فتح المكالمات' : 'قفل المكالمات'}</button>
+              <button class="btn btn-sm btn-red" type="button" data-admin-op="toggle_maintenance">${model.maintenanceMode ? 'إنهاء الصيانة' : 'وضع الصيانة'}</button>
             </div>
 
             <div class="ch-card">
               <div class="between" style="margin-bottom:8px;">
-                <strong>الهوية وتعليمات القراءة</strong>
+                <strong>الهوية والتعليمات</strong>
                 <button class="btn btn-sm btn-sky" type="button" data-stage="identity">ترحيل للتجريبي</button>
               </div>
-              <div style="margin-bottom:8px;">
-                <label>عنوان المنصة</label>
-                <input id="adm-appName" value="${escapeHtml(model.appName)}" />
-              </div>
-              <div style="margin-bottom:8px;">
-                <label>نص تعليمات القراءة وبداية الاشتراك</label>
-                <textarea id="adm-subscriptionGuideText">${escapeHtml(model.subscriptionGuideText)}</textarea>
-              </div>
-              <div>
-                <label>التعريف التعريفي أسفل العنوان</label>
-                <textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea>
-              </div>
+              <div style="margin-bottom:8px;"><label>عنوان المنصة</label><input id="adm-appName" value="${escapeHtml(model.appName)}" /></div>
+              <div style="margin-bottom:8px;"><label>تعليمات الاشتراك</label><textarea id="adm-subscriptionGuideText">${escapeHtml(model.subscriptionGuideText)}</textarea></div>
+              <div><label>التعريف التعريفي</label><textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea></div>
             </div>
 
             <div class="ch-card">
@@ -1313,18 +1271,9 @@ function renderAdminConsoleView({ model, authed }) {
                 <strong>الراديو والقنوات</strong>
                 <button class="btn btn-sm btn-sky" type="button" data-stage="radio">ترحيل للتجريبي</button>
               </div>
-              <div style="margin-bottom:8px;">
-                <label>عنوان الراديو</label>
-                <input id="adm-radioTitle" value="${escapeHtml(model.radioTitle)}" />
-              </div>
-              <div style="margin-bottom:8px;">
-                <label>الشريط الإخباري</label>
-                <input id="adm-radioTicker" value="${escapeHtml(model.radioTicker)}" />
-              </div>
-              <div>
-                <label>قنوات الراديو (JSON)</label>
-                <textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea>
-              </div>
+              <div style="margin-bottom:8px;"><label>عنوان الراديو</label><input id="adm-radioTitle" value="${escapeHtml(model.radioTitle)}" /></div>
+              <div style="margin-bottom:8px;"><label>الشريط الإخباري</label><input id="adm-radioTicker" value="${escapeHtml(model.radioTicker)}" /></div>
+              <div><label>القنوات (JSON)</label><textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea></div>
             </div>
 
             <div class="ch-card">
@@ -1333,39 +1282,29 @@ function renderAdminConsoleView({ model, authed }) {
                 <button class="btn btn-sm btn-sky" type="button" data-stage="cards_ivr">ترحيل للتجريبي</button>
               </div>
               <div class="grid-cards">
-                <div>
-                  <label>السعر الأساسي ($)</label>
-                  <input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" />
-                </div>
-                <div>
-                  <label>الحد الأقصى للأرقام لكل حساب</label>
-                  <input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" />
-                </div>
-                <div>
-                  <label>رابط صوت السنترال (اختياري)</label>
-                  <input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" dir="ltr" />
-                </div>
+                <div><label>السعر الأساسي ($)</label><input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" /></div>
+                <div><label>الحد الأقصى للأرقام</label><input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" /></div>
+                <div><label>رابط صوت السنترال</label><input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" dir="ltr" /></div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- 6. أيقونة التجريبي واللقطات -->
+        <!-- 7. التجريبي واللقطات -->
         <section id="admin-pane-sandbox" class="admin-pane">
           <div class="card">
             <div class="between">
               <div>
                 <span class="badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">🧪 التجريبي واللقطات</span>
-                <h3 style="margin:6px 0 2px;">ترحيل المعاينة للعملاء أو الاسترجاع من السيرفر</h3>
+                <h3 style="margin:6px 0 2px;">ترحيل التحديثات للعملاء أو الاسترجاع</h3>
               </div>
               <div class="row">
                 <button class="btn btn-sm btn-sky" type="button" data-action="stageAllToSandbox">ترحيل الكل للتجريبي</button>
-                <button class="btn btn-sm" type="button" data-action="publishApprovedToClients">ترحيل المعتمد للعملاء</button>
+                <button class="btn btn-sm" type="button" data-action="publishApprovedToClients">اعتماد للعملاء</button>
                 <button class="btn btn-sm btn-amber" type="button" data-action="syncFromClients">مزامنة من العملاء</button>
-                <button class="btn btn-sm btn-red" type="button" data-action="rollbackLatestSnapshot">استرجاع من السيرفر</button>
+                <button class="btn btn-sm btn-red" type="button" data-action="rollbackLatestSnapshot">استرجاع</button>
               </div>
             </div>
-
             <div id="staged-sections-list" style="margin-top:12px;"></div>
             <div id="snapshots-list" style="margin-top:12px;"></div>
           </div>
@@ -1380,14 +1319,14 @@ function renderAdminConsoleView({ model, authed }) {
     const ISSUED_CARDS = ${issuedCardsJson};
     const REPORTS_HISTORY = ${reportsHistoryJson};
     const ERROR_LOGS = ${errorLogsJson};
+    const AUDIT_LOG = ${auditLogJson};
     const SYS_CHANNELS = ${channelsJson};
-    const SYS_GROUPS = ${groupsJson};
     let prevSubCount = ${subscribersCount};
     let admPlayer = null;
     let admRadioIdx = 0;
 
     const SECTION_LABELS = {
-      identity: 'الهوية وتعليمات القراءة',
+      identity: 'الهوية والتعليمات',
       radio: 'الراديو والقنوات',
       cards_ivr: 'التسعير والحد الأقصى وصوت السنترال'
     };
@@ -1412,16 +1351,16 @@ function renderAdminConsoleView({ model, authed }) {
     function syncActiveLineBadge() {
       const val = getActiveSenderLine();
       const b = document.getElementById('adm-active-line-badge');
-      if (b) b.textContent = 'الخط الفعّال: ' + (val === 'خاص' ? 'الإدارة (خاص)' : val);
+      if (b) b.textContent = 'الخط: ' + (val === 'خاص' ? 'خاص' : val);
     }
 
     function populateLineSelect(cards) {
       const sel = document.getElementById('adm-active-line-select');
       if (!sel) return;
       const cur = sel.value || 'خاص';
-      sel.innerHTML = '<option value="خاص">المسار الإداري الرسمي (خاص)</option>';
+      sel.innerHTML = '<option value="خاص">المسار الإداري (خاص)</option>';
       (cards || []).forEach((c) => {
-        if (!c || !c.number) return;
+        if (!c || !c.number || c.revoked) return;
         const opt = document.createElement('option');
         opt.value = c.number;
         opt.textContent = c.number + ' (' + (c.holderName || 'معتمد') + ')';
@@ -1445,18 +1384,19 @@ function renderAdminConsoleView({ model, authed }) {
       if (tabKey === 'system') {
         admLoadMessages();
         admLoadCalls();
+      }
+      if (tabKey === 'radio') {
         admRenderRadioList();
       }
     }
 
     function openSysSubTab(subKey) {
-      ['comm', 'calls', 'radio', 'news', 'weather', 'market', 'prayers'].forEach((k) => {
+      ['comm', 'calls', 'news', 'weather', 'market', 'prayers'].forEach((k) => {
         const el = document.getElementById('adm-sys-' + k);
         if (el) el.classList.toggle('active', k === subKey);
       });
       if (subKey === 'comm') admLoadMessages();
       if (subKey === 'calls') admLoadCalls();
-      if (subKey === 'radio') admRenderRadioList();
       if (subKey === 'weather') admLoadWeather();
       if (subKey === 'market') admLoadMarket();
       if (subKey === 'prayers') admLoadPrayers();
@@ -1468,12 +1408,24 @@ function renderAdminConsoleView({ model, authed }) {
       const res = await fetch('/api/messages');
       const data = await res.json();
       const msgs = data.messages || [];
-      wrap.innerHTML = msgs.map((m) =>
-        '<div class="ch-card">' +
-          '<div style="font-size:12px;font-weight:800;color:#38bdf8;">' + esc(m.sender) + '</div>' +
-          '<div style="margin-top:4px;white-space:pre-wrap;">' + esc(m.text) + '</div>' +
-        '</div>'
-      ).join('');
+      wrap.innerHTML = '';
+      msgs.forEach((m) => {
+        const div = document.createElement('div');
+        div.className = 'ch-card between';
+        const left = document.createElement('div');
+        left.innerHTML = '<div style="font-size:12px;font-weight:800;color:#38bdf8;">' + esc(m.sender) + '</div><div style="margin-top:4px;white-space:pre-wrap;">' + esc(m.text) + '</div>';
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-sm btn-red';
+        del.textContent = 'حذف';
+        del.addEventListener('click', async () => {
+          await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' });
+          await admLoadMessages();
+        });
+        div.appendChild(left);
+        div.appendChild(del);
+        wrap.appendChild(div);
+      });
       wrap.scrollTop = wrap.scrollHeight;
     }
 
@@ -1488,6 +1440,16 @@ function renderAdminConsoleView({ model, authed }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sender, text, isPrivateAdmin: sender === 'خاص' })
       });
+      await admLoadMessages();
+    }
+
+    async function admUndoMessage() {
+      await fetch('/api/messages/undo', { method: 'POST' });
+      await admLoadMessages();
+    }
+
+    async function admClearAllMessages() {
+      await fetch('/api/messages', { method: 'DELETE' });
       await admLoadMessages();
     }
 
@@ -1583,6 +1545,17 @@ function renderAdminConsoleView({ model, authed }) {
       box.style.display = (box.style.display === 'none') ? 'block' : 'none';
     }
 
+    async function manageCardAction(cardNumber, subAction) {
+      const res = await fetch('/api/admin/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: subAction, cardNumber })
+      });
+      const data = await res.json();
+      setAdminMsg(data.message || 'تم.', !res.ok || !data.ok);
+      await refreshAdminLiveStats();
+    }
+
     function renderSubscribersList(cards) {
       const wrap = document.getElementById('adm-subscribers-list');
       if (!wrap) return;
@@ -1591,34 +1564,67 @@ function renderAdminConsoleView({ model, authed }) {
         return;
       }
       wrap.innerHTML = '';
-      cards.slice().reverse().slice(0, 20).forEach((c) => {
+      cards.slice().reverse().slice(0, 30).forEach((c) => {
         const div = document.createElement('div');
         div.className = 'ch-card between';
         div.style.padding = '9px 12px';
+        const statusTag = c.revoked
+          ? '<span class="badge" style="background:rgba(239,68,68,0.22);color:#fca5a5;">موقوفة</span>'
+          : '<span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">نشطة</span>';
         div.innerHTML =
-          '<div><strong>' + esc(c.holderName || '') + '</strong> · <span dir="ltr" style="color:#38bdf8;">' + esc(c.number || '') + '</span> <span class="badge">' + esc(c.simCode || '') + '</span><div class="muted" dir="ltr">CODE: ' + esc(c.activationCode || '') + (c.email ? ' · ' + esc(c.email) : '') + '</div></div>';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-sm btn-sky';
-        btn.textContent = 'تفعيل وتشغيل بالرقم';
-        btn.addEventListener('click', () => {
+          '<div><strong>' + esc(c.holderName || '') + '</strong> · <span dir="ltr" style="color:#38bdf8;">' + esc(c.number || '') + '</span> <span class="badge">' + esc(c.simCode || '') + '</span> ' + statusTag +
+          '<div class="muted" dir="ltr">CODE: ' + esc(c.activationCode || '') + (c.email ? ' · ' + esc(c.email) : '') + '</div></div>';
+        const btns = document.createElement('div');
+        btns.className = 'row';
+
+        const bUse = document.createElement('button');
+        bUse.type = 'button'; bUse.className = 'btn btn-sm btn-sky'; bUse.textContent = 'تشغيل الخط';
+        bUse.addEventListener('click', () => {
           const sel = document.getElementById('adm-active-line-select');
           if (sel) sel.value = c.number;
           syncActiveLineBadge();
           openAdminTab('system');
           openSysSubTab('comm');
-          setAdminMsg('تم اعتماد وتفعيل الرقم ' + c.number + ' في جلسة التشغيل بالإدارة.');
+          setAdminMsg('تم تفعيل الرقم ' + c.number + ' للتشغيل في الإدارة.');
         });
-        div.appendChild(btn);
+
+        const bCode = document.createElement('button');
+        bCode.type = 'button'; bCode.className = 'btn btn-sm btn-amber'; bCode.textContent = 'كود جديد';
+        bCode.addEventListener('click', () => manageCardAction(c.number, 'regenerate_card_code'));
+
+        const bRev = document.createElement('button');
+        bRev.type = 'button';
+        bRev.className = c.revoked ? 'btn btn-sm' : 'btn btn-sm btn-red';
+        bRev.textContent = c.revoked ? 'تفعيل' : 'إيقاف';
+        bRev.addEventListener('click', () => manageCardAction(c.number, c.revoked ? 'unrevoke_card' : 'revoke_card'));
+
+        btns.appendChild(bUse);
+        btns.appendChild(bCode);
+        btns.appendChild(bRev);
+        div.appendChild(btns);
         wrap.appendChild(div);
       });
     }
 
     function renderErrorsAndReports() {
+      const audWrap = document.getElementById('adm-audit-list');
+      if (audWrap) {
+        if (!AUDIT_LOG || !AUDIT_LOG.length) {
+          audWrap.innerHTML = '<div class="muted">لا توجد إجراءات مسجلة بعد.</div>';
+        } else {
+          audWrap.innerHTML = AUDIT_LOG.slice().reverse().slice(0, 15).map((a) =>
+            '<div class="ch-card" style="padding:8px 12px;border-color:rgba(52,211,153,0.3);">' +
+              '<div style="font-size:12px;font-weight:800;color:#6ee7b7;">' + esc(a.detail) + '</div>' +
+              '<div class="muted" dir="ltr">' + esc(a.ts) + '</div>' +
+            '</div>'
+          ).join('');
+        }
+      }
+
       const errWrap = document.getElementById('adm-errors-list');
       if (errWrap) {
         if (!ERROR_LOGS || !ERROR_LOGS.length) {
-          errWrap.innerHTML = '<div class="muted">لا توجد أخطاء أو محاولات فاشلة مسجلة حالياً.</div>';
+          errWrap.innerHTML = '<div class="muted">لا توجد أخطاء مسجلة حالياً.</div>';
         } else {
           errWrap.innerHTML = ERROR_LOGS.slice().reverse().slice(0, 20).map((e) =>
             '<div class="ch-card" style="padding:9px 12px;border-color:rgba(239,68,68,0.35);">' +
@@ -1632,7 +1638,7 @@ function renderAdminConsoleView({ model, authed }) {
       const repWrap = document.getElementById('adm-reports-history-box');
       if (repWrap) {
         if (!REPORTS_HISTORY || !REPORTS_HISTORY.length) {
-          repWrap.innerHTML = '<div class="muted">لا توجد تقارير دورية محفوظة بعد.</div>';
+          repWrap.innerHTML = '<div class="muted">لا توجد تقارير محفوظة بعد.</div>';
         } else {
           repWrap.innerHTML = REPORTS_HISTORY.slice().reverse().slice(0, 8).map((r) =>
             '<div class="ch-card" style="padding:9px 12px;">' +
@@ -1723,13 +1729,13 @@ function renderAdminConsoleView({ model, authed }) {
           '<div style="margin-top:6px;font-size:15px;font-weight:800;">كود التفعيل: <span dir="ltr" style="color:#6ee7b7;">' + esc(c.activationCode) + '</span></div>' +
           '<div class="muted" style="margin-top:6px;">المستفيد: ' + esc(c.holderName) + ' · ' + esc(c.tierNameAr) + '</div>';
       }
-      setAdminMsg('تم إصدار واعتماد البطاقة الرسمية برقم ' + c.number + ' وكود ' + c.activationCode);
+      setAdminMsg('تم إصدار البطاقة برقم ' + c.number + ' وكود ' + c.activationCode);
       await refreshAdminLiveStats();
     }
 
     async function sendReportNow() {
       const targetEmail = (((document.getElementById('adm-report-email') || {}).value) || '').trim();
-      setAdminMsg('جاري إعداد وإرسال التقرير...');
+      setAdminMsg('جاري إعداد التقرير...');
       const res = await fetch('/api/admin/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1757,19 +1763,12 @@ function renderAdminConsoleView({ model, authed }) {
         const btns = document.createElement('div');
         btns.className = 'row';
         const b1 = document.createElement('button');
-        b1.type = 'button';
-        b1.className = 'btn btn-sm';
-        b1.textContent = 'اعتماد للعملاء';
+        b1.type = 'button'; b1.className = 'btn btn-sm'; b1.textContent = 'اعتماد للعملاء';
         b1.addEventListener('click', () => decideStagedSection(secKey, 'approved'));
         const b2 = document.createElement('button');
-        b2.type = 'button';
-        b2.className = 'btn btn-sm btn-red';
-        b2.textContent = 'استبعاد';
+        b2.type = 'button'; b2.className = 'btn btn-sm btn-red'; b2.textContent = 'استبعاد';
         b2.addEventListener('click', () => decideStagedSection(secKey, 'rejected'));
-        btns.appendChild(b1);
-        btns.appendChild(b2);
-        row.appendChild(btns);
-        wrap.appendChild(row);
+        btns.appendChild(b1); btns.appendChild(b2); row.appendChild(btns); wrap.appendChild(row);
       });
     }
 
@@ -1786,20 +1785,16 @@ function renderAdminConsoleView({ model, authed }) {
 
     function renderSnapshotsList() {
       const wrap = document.getElementById('snapshots-list');
-      if (!wrap) return;
-      if (!SNAPSHOTS.length) return;
+      if (!wrap || !SNAPSHOTS.length) return;
       wrap.innerHTML = '';
       SNAPSHOTS.slice().reverse().forEach((snap) => {
         const row = document.createElement('div');
         row.className = 'ch-card between';
         row.innerHTML = '<div><strong>' + esc(snap.label) + '</strong><div class="muted" dir="ltr">' + esc(snap.createdAt) + '</div></div>';
         const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-sm btn-amber';
-        btn.textContent = 'استرجاع للعملاء';
+        btn.type = 'button'; btn.className = 'btn btn-sm btn-amber'; btn.textContent = 'استرجاع';
         btn.addEventListener('click', () => restoreSnapshot(snap.id, 'both'));
-        row.appendChild(btn);
-        wrap.appendChild(row);
+        row.appendChild(btn); wrap.appendChild(row);
       });
     }
 
@@ -1917,7 +1912,10 @@ function renderAdminConsoleView({ model, authed }) {
 
       const ops = {
         admSendSysMessage,
+        admUndoMessage,
+        admClearAllMessages,
         admMakeSysCall,
+        quickJumpRadio: () => openAdminTab('radio'),
         admPlayRadio0: () => admPlayRadioAt(0),
         admNextRadio: () => admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length),
         admStopRadio: () => { try { if (admPlayer) admPlayer.pause(); } catch (_) {} },
@@ -3330,6 +3328,11 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, status: 'healthy', releaseVersion: RELEASE_VERSION, releaseCode: RELEASE_CODE, time: new Date().toISOString() });
   }
 
+  if (pathname === '/sw.js' || pathname === '/_') {
+    res.writeHead(204);
+    return res.end();
+  }
+
   if (req.method === 'POST' && pathname === '/api/client/error-log') {
     const body = await readJsonBody(req);
     logErrorAttempt(body.source || 'client', body.detail || 'خطأ في واجهة العميل');
@@ -3367,7 +3370,7 @@ const server = http.createServer(async (req, res) => {
       uniqueAccounts: Object.keys(store.cardsRegistry || {}).length,
       usersCount: store.usersCount,
       emailDispatchesCount: (store.emailDispatches || []).length,
-      cards: cards.slice(-50),
+      cards: cards.slice(-80),
       updatedAt: new Date().toISOString()
     });
   }
@@ -3452,6 +3455,36 @@ const server = http.createServer(async (req, res) => {
     const action = String(body.action || '').trim();
     const s = store.sandbox;
 
+    if (action === 'revoke_card' || action === 'unrevoke_card' || action === 'regenerate_card_code') {
+      const targetNum = String(body.cardNumber || '').trim();
+      let updatedCard = null;
+      Object.values(store.cardsRegistry || {}).forEach((list) => {
+        if (Array.isArray(list)) {
+          list.forEach((c) => {
+            if (c.number === targetNum) {
+              if (action === 'revoke_card') c.revoked = true;
+              if (action === 'unrevoke_card') c.revoked = false;
+              if (action === 'regenerate_card_code') {
+                c.activationCode = String(crypto.randomInt(10000000, 100000000));
+                c.expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
+                store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
+              }
+              updatedCard = c;
+            }
+          });
+        }
+      });
+      if (!updatedCard) return sendJson(res, 404, { ok: false, message: 'البطاقة غير موجودة.' });
+      logAudit(action, `إجراء إداري (${action}) على البطاقة ${targetNum}`);
+      markDirty(true);
+      const msg = action === 'revoke_card'
+        ? `تم إيقاف الشريحة ${targetNum}.`
+        : action === 'unrevoke_card'
+          ? `تم إعادة تفعيل الشريحة ${targetNum}.`
+          : `تم إصدار كود جديد للشريحة ${targetNum}: ${updatedCard.activationCode}`;
+      return sendJson(res, 200, { ok: true, message: msg });
+    }
+
     if (action === 'send_subscribers_report_now') {
       const rep = await runDailySubscribersReport({ targetEmail: String(body.targetEmail || '').trim(), trigger: 'manual_admin' });
       return sendJson(res, 200, {
@@ -3512,14 +3545,15 @@ const server = http.createServer(async (req, res) => {
         store.live = cloneData(found.data);
         store.lastPublishedAt = new Date().toISOString();
       }
+      logAudit('restore_snapshot', `استرجاع اللقطة ${snapId}`);
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم استرجاع اللقطة بنجاح.' });
     }
 
-    if (action === 'toggle_require_code') { s.requireCodeForMessaging = !s.requireCodeForMessaging; markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث صلاحية الكود.' }); }
-    if (action === 'toggle_chat_lock') { s.chatLocked = !s.chatLocked; markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل الرسائل.' }); }
-    if (action === 'toggle_calls_lock') { s.callsLocked = !s.callsLocked; markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل المكالمات.' }); }
-    if (action === 'toggle_maintenance') { s.maintenanceMode = !s.maintenanceMode; markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' }); }
+    if (action === 'toggle_require_code') { s.requireCodeForMessaging = !s.requireCodeForMessaging; store.live.requireCodeForMessaging = s.requireCodeForMessaging; logAudit('toggle_require_code', `اشتراط الكود: ${s.requireCodeForMessaging}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث صلاحية الكود.' }); }
+    if (action === 'toggle_chat_lock') { s.chatLocked = !s.chatLocked; store.live.chatLocked = s.chatLocked; logAudit('toggle_chat_lock', `قفل الرسائل: ${s.chatLocked}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل الرسائل.' }); }
+    if (action === 'toggle_calls_lock') { s.callsLocked = !s.callsLocked; store.live.callsLocked = s.callsLocked; logAudit('toggle_calls_lock', `قفل المكالمات: ${s.callsLocked}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث قفل المكالمات.' }); }
+    if (action === 'toggle_maintenance') { s.maintenanceMode = !s.maintenanceMode; store.live.maintenanceMode = s.maintenanceMode; logAudit('toggle_maintenance', `وضع الصيانة: ${s.maintenanceMode}`); markDirty(true); return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' }); }
 
     return sendJson(res, 400, { ok: false, message: 'إجراء غير معروف' });
   }
@@ -3676,6 +3710,7 @@ const server = http.createServer(async (req, res) => {
       number: generated.number,
       activationCode: generated.activationCode,
       priceUsd,
+      revoked: false,
       issuedAt: new Date(nowMs).toISOString(),
       expiresAt: new Date(nowMs + CODE_TTL_MS).toISOString()
     };

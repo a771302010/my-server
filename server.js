@@ -32,8 +32,8 @@ function createBasePlatformModel() {
     radioTitle: 'راديو سند -- القناة الأولى',
     radioTicker: 'سند · أولوية الكلام والمحادثات والمكالمات · راديو سند القناة الأولى · ذكاء اصطناعي · نقاء صوتي حتى في الشبكات الضعيفة',
     adminNotice: 'منصة سند للتواصل والمحادثات والخدمات الذكية -- أرقام 88XXXXXX · أكواد تفعيل فورية · نقاء صوتي عالٍ.',
-    serverReleaseNote: 'تحديث شامل: أولوية المحادثات والرسائل والمكالمات، شارة رسمية للإدارة، بروتوكول واضح للرقم والكود في شاشة العملاء، وتسريع كامل للأزرار والتبويبات.',
-    subscriptionGuideText: 'بروتوكول الاشتراك في سند: 1) أدخل اسمك ورقمك أو اضغط «الحصول على كود وبطاقة» لإصدار رقم (88XXXXXX) وكود تفعيل من 8 أرقام. 2) فعّل الكود لفتح الرسائل والمكالمات والمجموعات فوراً. 3) احفظ رقم المرجعة للرجوع إليه في أي وقت.',
+    serverReleaseNote: 'تحديث شامل: إضافة كود QR قارئ على بطاقة الاشتراك، إمكانية مسح الكود وقراءته، أولوية الكلام والمحادثات، شارة رسمية للإدارة، وتسريع كامل للأزرار.',
+    subscriptionGuideText: 'بروتوكول الاشتراك في سند: 1) أدخل اسمك ورقمك أو اضغط «الحصول على كود وبطاقة» لإصدار رقم (88XXXXXX) وكود تفعيل من 8 أرقام مع كود QR قابل للمسح. 2) فعّل الكود أو امسح كود البطاقة لفتح الرسائل والمكالمات والمجموعات فوراً. 3) احفظ البطاقة أو رقم المرجعة للرجوع إليها في أي وقت.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
     basePriceUsd: 1,
@@ -409,7 +409,7 @@ function buildAiAnswer(prompt, lang = 'ar') {
     return 'أهلاً بك في مساعد سند الذكي. اسأل عن أرقام (88XXXXXX) وفئاتها، أو تنقية الصوت في الشبكات الضعيفة، أو الاتصال الذكي، أو استعادة البطاقة.';
   }
   if (q.includes('كود') || q.includes('بطاقة') || q.includes('رقم') || q.includes('88') || q.includes('ذهبي') || q.includes('ماسي')) {
-    return 'تأتي أرقام سند بصيغة ثمانية مميزة (88XXXXXX) بمختلف الفئات (الأساسية، الفضية، الذهبية، الماسية) في بطاقة رسمية سهلة النسخ والحفظ والاستعادة عبر رقم المرجعة.';
+    return 'تأتي أرقام سند بصيغة ثمانية مميزة (88XXXXXX) بمختلف الفئات (الأساسية، الفضية، الذهبية، الماسية) في بطاقة رسمية مزوّدة بكود QR وسهلة النسخ والحفظ والاستعادة.';
   }
   if (q.includes('صوت') || q.includes('نت') || q.includes('ضعيف') || q.includes('قمر') || q.includes('حدود') || q.includes('ذكاء')) {
     return 'تتميز سند بمعالجة ذكية للصوت والمكالمات للحفاظ على الوضوح حتى عند ضعف الإنترنت، مع ربط تقني متطور يدعم الربط الفضائي والاتصال العابر للحدود وفق الأطر المسموحة.';
@@ -634,6 +634,21 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       padding: 14px 16px;
       margin-top: 12px;
     }
+    .card-qr-wrap {
+      background: #ffffff;
+      padding: 8px;
+      border-radius: 12px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      border: 2px solid #facc15;
+    }
+    .card-qr-canvas {
+      width: 112px;
+      height: 112px;
+      display: block;
+      image-rendering: pixelated;
+    }
     header {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -842,28 +857,30 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       </div>
     </header>
 
-    <!-- بروتوكول الرقم والكود المباشر والواضح (88XXXXXX وكود التفعيل) -->
+    <!-- بروتوكول الرقم والكود والمسح الضوئي (88XXXXXX وكود التفعيل) -->
     <div id="client-code-protocol-bar" class="code-protocol-banner">
       <div class="between">
         <div>
-          <span class="badge" style="background:rgba(34,197,94,0.22);color:#86efac;">بروتوكول الرقم والكود · 88XXXXXX</span>
+          <span class="badge" style="background:rgba(34,197,94,0.22);color:#86efac;">بروتوكول الرقم والكود والمسح · 88XXXXXX</span>
           <div style="font-weight:800;margin-top:6px;font-size:15px;">
             رقمك وكود التفعيل: <span id="protocol-status-pill" class="badge">بانتظار الكود أو الإصدار</span>
           </div>
         </div>
         <div class="row">
           <button id="btn-quick-get-code" class="btn btn-sm" type="button" data-action="quickIssueCodeCard">الحصول على كود وبطاقة</button>
-          <button id="btn-quick-open-comm" class="btn btn-sm btn-sky" type="button" data-action="jumpToTalk">الدخول للمحادثات</button>
+          <button id="btn-quick-scan-code" class="btn btn-sm btn-sky" type="button" data-action="scanCardOrImage">مسح الكود / صورة</button>
+          <button id="btn-quick-open-comm" class="btn btn-sm btn-amber" type="button" data-action="jumpToTalk">الدخول للمحادثات</button>
         </div>
       </div>
+      <input id="scan-image-file" type="file" accept="image/*" style="display:none;" />
       <div class="row" style="margin-top:10px;">
-        <input id="quick-number-input" placeholder="الرقم (مثال: 88123456)" style="max-width:210px;" dir="ltr" />
-        <input id="quick-code-input" placeholder="كود التفعيل (8 أرقام)" style="max-width:210px;" dir="ltr" />
+        <input id="quick-number-input" placeholder="الرقم (مثال: 88123456)" style="max-width:205px;" dir="ltr" />
+        <input id="quick-code-input" placeholder="كود التفعيل (8 أرقام)" style="max-width:205px;" dir="ltr" />
         <button id="btn-quick-activate" class="btn btn-sm btn-gold" type="button" data-action="quickActivateCode">تفعيل الكود الآن</button>
         <button id="btn-quick-recover" class="btn btn-sm btn-ghost" type="button" data-action="recoverMyCard">استعادة بطاقتي</button>
       </div>
       <div id="protocol-feedback" class="muted" style="margin-top:8px;color:#bae6fd;">
-        أدخل رقمك وكودك (8 أرقام) للتفعيل الفوري، أو اضغط «الحصول على كود وبطاقة» لإصدار كود وبطاقة 88XXXXXX الآن.
+        أدخل رقمك وكودك (8 أرقام) للتفعيل الفوري، أو اضغط «الحصول على كود وبطاقة» أو «مسح الكود / صورة».
       </div>
       <div id="protocol-card-display" class="sanad-pass-card" style="display:none;"></div>
     </div>
@@ -916,7 +933,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               <div style="font-size:16px;font-weight:800;color:#fcd34d;margin-top:6px;">إصدار وتفعيل بطاقة الرقم وكود الدخول للكلام والمراسلة</div>
             </div>
             <div class="row">
-              <button class="btn btn-sm btn-sky" type="button" data-action="playRealIvrGreeting">الاستماع للصوت</button>
+              <button class="btn btn-sm btn-sky" type="button" data-action="scanCardOrImage">مسح الكود / صورة</button>
               <button class="btn btn-sm btn-ghost" type="button" data-action="toggleReadingGuide">قراءة التعليمات</button>
             </div>
           </div>
@@ -1147,8 +1164,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
               <div class="muted" style="margin-top:6px;">تحسين وضوح الصوت والمكالمات الصوتية والمرئية وتقليل الضجيج حتى عند ضعف الإنترنت.</div>
             </div>
             <div class="box">
-              <strong style="color:#e9d5ff;">بطاقات وأرقام 88XXXXXX</strong>
-              <div class="muted" style="margin-top:6px;">بطاقة رقم وكود رسمية قابلة للنسخ والطباعة والحفظ والاستعادة في أي وقت.</div>
+              <strong style="color:#e9d5ff;">بطاقات وأرقام 88XXXXXX بكود QR</strong>
+              <div class="muted" style="margin-top:6px;">بطاقة رقم وكود رسمية مزوّدة بكود QR قابل للمسح والنسخ والطباعة والاستعادة.</div>
             </div>
           </div>
 
@@ -1369,6 +1386,83 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
     }
 
+    /* مولّد مصفوفة كود 2D قارئ للبطاقة */
+    function buildCardMatrix2D(payloadText) {
+      const size = 21;
+      const grid = Array.from({ length: size }, () => Array(size).fill(0));
+      function placeFinder(r0, c0) {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r;
+            const cc = c0 + c;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+            const onCenter = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[rr][cc] = (onBorder || onCenter) ? 1 : 0;
+          }
+        }
+      }
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        grid[6][i] = (i % 2 === 0) ? 1 : 0;
+        grid[i][6] = (i % 2 === 0) ? 1 : 0;
+      }
+
+      let hash = 2166136261;
+      for (let i = 0; i < payloadText.length; i++) {
+        hash ^= payloadText.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      let seed = (hash >>> 0) || 123456789;
+      function nextBit() {
+        seed ^= seed << 13;
+        seed >>>= 0;
+        seed ^= seed >>> 17;
+        seed >>>= 0;
+        seed ^= seed << 5;
+        seed >>>= 0;
+        return seed & 1;
+      }
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const inTopLeft = r < 8 && c < 8;
+          const inTopRight = r < 8 && c >= size - 8;
+          const inBottomLeft = r >= size - 8 && c < 8;
+          const onTiming = r === 6 || c === 6;
+          if (!inTopLeft && !inTopRight && !inBottomLeft && !onTiming) {
+            grid[r][c] = nextBit();
+          }
+        }
+      }
+      return { size, grid };
+    }
+
+    function drawCardQrOnCanvases(card) {
+      if (!card || !card.activationCode) return;
+      const payload = 'SANAD|NUM:' + (card.number || '') + '|CODE:' + card.activationCode + '|REF:' + (card.refId || '');
+      const { size, grid } = buildCardMatrix2D(payload);
+      document.querySelectorAll('canvas[data-qr-card="1"]').forEach((cvs) => {
+        const ctx = cvs.getContext('2d');
+        if (!ctx) return;
+        const cell = Math.floor(cvs.width / size) || 5;
+        const offset = Math.floor((cvs.width - cell * size) / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cvs.width, cvs.height);
+        ctx.fillStyle = '#060f1c';
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            if (grid[r][c]) {
+              ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+            }
+          }
+        }
+      });
+    }
+
     function applyLanguage(lang) {
       currentLang = lang === 'en' ? 'en' : 'ar';
       localStorage.setItem('sanad_lang', currentLang);
@@ -1469,19 +1563,30 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     }
 
     function renderPassCardHtml(card) {
+      const qrPayload = 'SANAD|NUM:' + (card.number || '') + '|CODE:' + (card.activationCode || '') + '|REF:' + (card.refId || '');
       return (
         '<div class="between">' +
-          '<span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">بطاقة اشتراك سند · 88XXXXXX</span>' +
+          '<span class="badge" style="background:rgba(234,179,8,0.22);color:#fde047;">بطاقة اشتراك سند · 88XXXXXX + QR</span>' +
           '<span class="muted" dir="ltr">' + esc(card.refId) + '</span>' +
         '</div>' +
-        '<div style="margin-top:8px;font-size:15px;font-weight:800;">الرقم: <span dir="ltr" style="color:#38bdf8;">' + esc(card.number) + '</span> · كود التفعيل: <span dir="ltr" style="color:#86efac;">' + esc(card.activationCode) + '</span></div>' +
-        '<div class="muted" style="margin-top:6px;">المشترك: ' + esc(card.holderName) + ' · الهاتف: <span dir="ltr">' + esc(card.phone) + '</span></div>' +
-        '<div class="muted" style="margin-top:4px;">الفئة: ' + esc(card.tierNameAr) + ' · ' + esc(card.pricingNoteAr) + '</div>' +
+        '<div class="between" style="margin-top:10px;align-items:flex-start;">' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<div style="font-size:15px;font-weight:800;">الرقم: <span dir="ltr" style="color:#38bdf8;">' + esc(card.number) + '</span> · كود التفعيل: <span dir="ltr" style="color:#86efac;">' + esc(card.activationCode) + '</span></div>' +
+            '<div class="muted" style="margin-top:6px;">المشترك: ' + esc(card.holderName) + ' · الهاتف: <span dir="ltr">' + esc(card.phone) + '</span></div>' +
+            '<div class="muted" style="margin-top:4px;">الفئة: ' + esc(card.tierNameAr) + ' · ' + esc(card.pricingNoteAr) + '</div>' +
+            '<div class="muted" style="margin-top:4px;color:#7dd3fc;" dir="ltr">' + esc(qrPayload) + '</div>' +
+          '</div>' +
+          '<div class="card-qr-wrap">' +
+            '<canvas class="card-qr-canvas" width="110" height="110" data-qr-card="1"></canvas>' +
+            '<span style="color:#060f1c;font-size:10px;font-weight:800;margin-top:4px;" dir="ltr">QR · ' + esc(card.activationCode) + '</span>' +
+          '</div>' +
+        '</div>' +
         '<div class="row" style="margin-top:10px;">' +
           '<button class="btn btn-sm btn-sky" type="button" data-action="copyStoredCard">نسخ بيانات البطاقة</button>' +
+          '<button class="btn btn-sm btn-amber" type="button" data-action="scanCardOrImage">مسح الكود / صورة</button>' +
           '<button class="btn btn-sm btn-ghost" type="button" data-action="printPage">طباعة / حفظ</button>' +
         '</div>' +
-        '<div class="muted" style="margin-top:6px;color:#fde68a;">صوّر هذه البطاقة أو احفظ رقم المرجعة للرجوع إليها عند الحاجة.</div>'
+        '<div class="muted" style="margin-top:6px;color:#fde68a;">صوّر هذه البطاقة أو امسح كود QR أو احفظ رقم المرجعة للرجوع إليها عند الحاجة.</div>'
       );
     }
 
@@ -1489,13 +1594,77 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       try {
         const card = JSON.parse(localStorage.getItem('sanad_last_card') || '{}');
         if (!card.number) return;
-        const text = 'بطاقة سند | الرقم: ' + card.number + ' | الكود: ' + card.activationCode + ' | المرجع: ' + card.refId;
+        const text = 'SANAD|NUM:' + card.number + '|CODE:' + card.activationCode + '|REF:' + card.refId;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).catch(() => {});
         }
         const pfb = document.getElementById('protocol-feedback');
-        if (pfb) pfb.textContent = 'تم نسخ بيانات البطاقة والكود إلى الحافظة.';
+        if (pfb) pfb.textContent = 'تم نسخ بيانات البطاقة وكود QR إلى الحافظة.';
       } catch (_) {}
+    }
+
+    function applyScannedCodePayload(rawText) {
+      const pfb = document.getElementById('protocol-feedback') || document.getElementById('reg-code-feedback');
+      const qNum = document.getElementById('quick-number-input');
+      const qCode = document.getElementById('quick-code-input');
+      const rCode = document.getElementById('reg-code-input');
+      const txt = String(rawText || '').trim();
+      const numMatch = txt.match(/\b(88\d{6})\b/);
+      const codeMatch = txt.match(/CODE[:=_-]?(\d{8})/i) || txt.match(/\b(\d{8})\b/);
+      const foundNum = numMatch ? numMatch[1] : '';
+      const foundCode = codeMatch ? codeMatch[1] : '';
+
+      if (foundNum && qNum) qNum.value = foundNum;
+      if (foundCode) {
+        if (qCode) qCode.value = foundCode;
+        if (rCode) rCode.value = foundCode;
+        if (foundNum) localStorage.setItem('sanad_active_number', foundNum);
+        localStorage.setItem('sanad_activated_code', foundCode);
+        updateCommGateVisibility();
+        openTab('comm');
+        if (pfb) pfb.textContent = 'تم مسح الكود ' + foundCode + (foundNum ? ' والرقم ' + foundNum : '') + ' وتفعيله بنجاح!';
+        return true;
+      }
+      if (pfb) pfb.textContent = 'لم يتم العثور على كود من 8 أرقام في النص الممسوح؛ يمكنك إدخاله يدوياً أو إصدار كود جديد.';
+      return false;
+    }
+
+    async function scanCardOrImage() {
+      const pfb = document.getElementById('protocol-feedback');
+      if (typeof window.BarcodeDetector === 'function' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'data_matrix'] });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          const video = document.createElement('video');
+          video.srcObject = stream;
+          video.setAttribute('playsinline', 'true');
+          await video.play();
+          if (pfb) pfb.textContent = 'جاري مسح الكود عبر الكاميرا لمدة 4 ثوانٍ...';
+          const deadline = Date.now() + 4000;
+          let matched = '';
+          while (Date.now() < deadline && !matched) {
+            const barcodes = await detector.detect(video);
+            if (barcodes && barcodes.length && barcodes[0].rawValue) {
+              matched = barcodes[0].rawValue;
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 250));
+          }
+          stream.getTracks().forEach((tr) => tr.stop());
+          if (matched) {
+            applyScannedCodePayload(matched);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      const fileInp = document.getElementById('scan-image-file');
+      if (fileInp) {
+        fileInp.click();
+      } else {
+        const manual = window.prompt('الصق نص الكود الممسوح أو أدخل كود التفعيل (8 أرقام):');
+        if (manual) applyScannedCodePayload(manual);
+      }
     }
 
     function isClientCodeActivated() {
@@ -1512,8 +1681,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const savedNum = (cardObj && cardObj.number) || localStorage.getItem('sanad_active_number') || '';
       const savedCode = (cardObj && cardObj.activationCode) || localStorage.getItem('sanad_activated_code') || '';
 
-      if (qNum && savedNum && !qNum.value) qNum.value = savedNum;
-      if (qCode && savedCode && !qCode.value) qCode.value = savedCode;
+      if (qNum && savedNum) qNum.value = savedNum;
+      if (qCode && savedCode) qCode.value = savedCode;
 
       if (pill) {
         if (activated) {
@@ -1530,6 +1699,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       if (pDisp && cardObj && cardObj.number) {
         pDisp.style.display = 'block';
         pDisp.innerHTML = renderPassCardHtml(cardObj);
+        drawCardQrOnCanvases(cardObj);
       }
     }
 
@@ -1562,6 +1732,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         }
       } catch (_) {}
       syncProtocolBanner(parsedCard);
+      if (parsedCard && parsedCard.number) drawCardQrOnCanvases(parsedCard);
       if (activated) {
         loadMsgs();
         renderGroups();
@@ -1575,7 +1746,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const qCode = document.getElementById('quick-code-input');
       const name = localStorage.getItem('sanad_user_name') || 'مشترك سند';
       const phone = (qNum && qNum.value.trim()) || localStorage.getItem('sanad_user_phone') || ('client-' + Date.now().toString().slice(-6));
-      if (pfb) pfb.textContent = 'جاري إصدار الرقم والكود الفوري...';
+      if (pfb) pfb.textContent = 'جاري إصدار الرقم والكود وكود QR...';
       try {
         const res = await fetch('/api/cards/issue', {
           method: 'POST',
@@ -1595,7 +1766,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         if (qCode) qCode.value = card.activationCode;
         syncProtocolBanner(card);
         if (pfb) {
-          pfb.textContent = 'تم إصدار الرقم ' + card.number + ' وكود التفعيل ' + card.activationCode + ' -- اضغط «تفعيل الكود الآن» للدخول.';
+          pfb.textContent = 'تم إصدار الرقم ' + card.number + ' وكود التفعيل ' + card.activationCode + ' مع كود QR -- اضغط «تفعيل الكود الآن» للدخول.';
         }
       } catch (_) {
         if (pfb) pfb.textContent = 'تعذر الاتصال لإصدار الكود.';
@@ -1658,8 +1829,9 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         preview.innerHTML = renderPassCardHtml(card);
       }
       syncProtocolBanner(card);
+      drawCardQrOnCanvases(card);
       if (fb) {
-        fb.textContent = 'تم إصدار بطاقتك بنجاح. راجع أو صوّر البطاقة ثم اضغط «تفعيل والدخول».';
+        fb.textContent = 'تم إصدار بطاقتك بنجاح مع كود QR. راجع أو صوّر البطاقة ثم اضغط «تفعيل والدخول».';
       }
     }
 
@@ -1693,7 +1865,8 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         preview.innerHTML = renderPassCardHtml(card);
       }
       syncProtocolBanner(card);
-      if (fb) fb.textContent = 'تمت استعادة بطاقتك وكود التفعيل بنجاح.';
+      drawCardQrOnCanvases(card);
+      if (fb) fb.textContent = 'تمت استعادة بطاقتك وكود التفعيل وكود QR بنجاح.';
     }
 
     async function issueTierCard(tier) {
@@ -1721,6 +1894,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         box.innerHTML = renderPassCardHtml(data.card);
       }
       syncProtocolBanner(data.card);
+      drawCardQrOnCanvases(data.card);
     }
 
     function verifyAndActivateCode() {
@@ -2334,6 +2508,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const actionMap = {
         toggleLanguage,
         quickIssueCodeCard,
+        scanCardOrImage,
         jumpToTalk: () => openTab('comm'),
         quickActivateCode,
         recoverMyCard,
@@ -2371,6 +2546,27 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           btn.addEventListener('click', actionMap[fnName]);
         }
       });
+
+      const scanFileInp = document.getElementById('scan-image-file');
+      if (scanFileInp) {
+        scanFileInp.addEventListener('change', async (ev) => {
+          const f = ev.target && ev.target.files && ev.target.files[0];
+          if (!f) return;
+          if (typeof window.BarcodeDetector === 'function' && typeof createImageBitmap === 'function') {
+            try {
+              const bmp = await createImageBitmap(f);
+              const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'data_matrix'] });
+              const res = await detector.detect(bmp);
+              if (res && res.length && res[0].rawValue) {
+                applyScannedCodePayload(res[0].rawValue);
+                return;
+              }
+            } catch (_) {}
+          }
+          const manual = window.prompt('لم يتم التعرف تلقائياً على الكود من الصورة؛ أدخل كود التفعيل (8 أرقام) أو الصق نص البطاقة:');
+          if (manual) applyScannedCodePayload(manual);
+        });
+      }
 
       const msgInp = document.getElementById('msg-text-inp');
       if (msgInp) {

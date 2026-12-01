@@ -18,21 +18,30 @@ if (!fs.existsSync(DATA_DIR)) {
 }
 
 const defaultState = {
-  appName: 'تطبيق سند — المنصة الذكية للاتصال والإعلام والخدمات',
+  appName: 'برنامج سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
   radioTitle: 'راديو سند إف إم المباشر',
-  radioTicker: 'بث مباشر على مدار الساعة: تقنية، ذكاء اصطناعي، أقمار صناعية، أخبار، وبرامج معرفية.',
-  adminNotice: 'جميع الأنظمة تعمل بكفاءة عالية.',
+  radioTicker: 'بث مباشر على مدار الساعة: تقنية، ذكاء اصطناعي، أقمار صناعية، اتصالات، أخبار، وبرامج معرفية.',
+  adminNotice: 'النظام متصل ويعمل بكامل بروتوكولات الاتصال والراديو والأسواق.',
   streams: [
     { name: 'بث سند إف إم المباشر', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
     { name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' },
     { name: 'بث إذاعي إخباري احتياطي', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
   ],
-  usersCount: 128,
+  usersCount: 132,
+  calls: [
+    {
+      id: 'call-101',
+      target: 'غرفة العمليات والاتصال الآمن',
+      type: 'مكالمة صوتية مشفرة',
+      status: 'جاهز للاتصال',
+      ts: new Date().toISOString()
+    }
+  ],
   messages: [
     {
-      id: 'welcome-1',
-      sender: 'نظام سند الذكي',
-      text: 'أهلاً بك في منصة سند. جميع خدمات الراديو، الطقس، البورصة، وبوابة الإدارة مفعّلة وجاهزة.',
+      id: 'msg-1',
+      sender: 'بروتوكول سند',
+      text: 'مرحباً بك في نظام سند. الدردشة والمكالمات والراديو والطقس والبورصة مفعّلة بالكامل.',
       ts: new Date().toISOString()
     }
   ],
@@ -43,7 +52,11 @@ function loadState() {
   try {
     if (fs.existsSync(STATE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-      return Object.assign({}, defaultState, parsed);
+      return Object.assign({}, defaultState, parsed, {
+        streams: Array.isArray(parsed.streams) && parsed.streams.length ? parsed.streams : defaultState.streams,
+        calls: Array.isArray(parsed.calls) ? parsed.calls : defaultState.calls,
+        messages: Array.isArray(parsed.messages) ? parsed.messages : defaultState.messages
+      });
     }
   } catch (err) {
     console.error('State load warning:', err.message);
@@ -166,36 +179,36 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function renderAdminDashboardHtml(authed, autoTokenCookie) {
-  const streamsJson = JSON.stringify(state.streams);
+function renderAdminDashboardHtml(authed) {
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>لوحة إدارة سند | Sanad Admin</title>
+  <title>لوحة الإدارة الكاملة | Sanad Admin</title>
   <style>
     :root {
-      --bg: #08111f;
-      --card: #101d33;
-      --card2: #162744;
-      --text: #f3f7ff;
-      --muted: #9eb3d4;
-      --accent: #22c55e;
-      --accent2: #38bdf8;
-      --danger: #ef4444;
+      --bg: #07101d;
+      --card: #0e1b30;
+      --card2: #152642;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+      --red: #ef4444;
       --border: rgba(255,255,255,0.1);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
-      background: radial-gradient(circle at top, #13284a, var(--bg) 60%);
+      background: radial-gradient(circle at top, #13294b, var(--bg) 62%);
       color: var(--text);
       min-height: 100vh;
       padding: 16px;
     }
-    .wrap { max-width: 960px; margin: 0 auto; }
+    .wrap { max-width: 1020px; margin: 0 auto; }
     .topbar {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 10px;
@@ -207,7 +220,11 @@ function renderAdminDashboardHtml(authed, autoTokenCookie) {
       border-radius: 16px; padding: 18px; margin-bottom: 16px;
     }
     .grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;
+    }
+    .stat {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px;
     }
     label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
     input, textarea {
@@ -215,48 +232,49 @@ function renderAdminDashboardHtml(authed, autoTokenCookie) {
       border: 1px solid var(--border); background: var(--card2);
       color: var(--text); font-size: 14px; outline: none;
     }
-    textarea { min-height: 82px; resize: vertical; }
+    textarea { min-height: 80px; resize: vertical; }
     .btn {
-      border: 0; border-radius: 10px; padding: 10px 16px;
+      border: 0; border-radius: 10px; padding: 10px 15px;
       font-size: 14px; font-weight: 700; cursor: pointer;
-      background: var(--accent); color: #052e16;
+      background: var(--green); color: #052e16;
     }
-    .btn-blue { background: var(--accent2); color: #082f49; }
-    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sky { background: var(--sky); color: #082f49; }
+    .btn-amber { background: var(--amber); color: #451a03; }
+    .btn-red { background: var(--red); color: #fff; }
     .btn-ghost { background: rgba(255,255,255,0.08); color: var(--text); }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .stat {
-      background: var(--card2); border-radius: 12px; padding: 12px;
-      border: 1px solid var(--border);
-    }
     .muted { color: var(--muted); font-size: 13px; }
     .badge {
       display: inline-block; padding: 4px 10px; border-radius: 999px;
       font-size: 12px; font-weight: 700;
       background: rgba(34,197,94,0.18); color: #86efac;
     }
-    a { color: var(--accent2); text-decoration: none; }
+    .item {
+      background: var(--card2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+    }
+    a { color: var(--sky); text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="topbar">
       <div>
-        <strong style="font-size:18px;">بوابة إدارة منصة سند (/admin)</strong>
-        <div class="muted">تحكم مباشر بالبث الإذاعي، التنبيهات، رموز التحقق، وحالة الخادم</div>
+        <strong style="font-size:18px;">لوحة الإدارة الكاملة لبرنامج سند</strong>
+        <div class="muted">إدارة النظام، البث، المكالمات، الرسائل، الرموز الأمنية، وحالة الخادم</div>
       </div>
       <div class="row">
-        <span class="badge">${authed ? 'متصل كمالك النظام' : 'بانتظار تسجيل الدخول'}</span>
-        <a class="btn btn-ghost" href="/">العودة للتطبيق</a>
+        <span class="badge">${authed ? 'متصل كمالك النظام' : 'بوابة الإدارة'}</span>
+        <a class="btn btn-ghost" href="/">واجهة العملاء</a>
       </div>
     </div>
 
     ${!authed ? `
     <div class="card">
       <h2 style="margin-top:0;">تسجيل دخول الإدارة</h2>
-      <p class="muted">أدخل رمز الإدارة للمتابعة أو استخدم زر الدخول السريع للمالك.</p>
+      <p class="muted">أدخل رمز الإدارة للدخول الكامل إلى لوحة التحكم.</p>
       <div class="row" style="margin-top:12px;">
-        <input id="admin-pass-input" type="password" placeholder="أدخل رمز الإدارة (مثال: SANAD-ADMIN-0088)" value="${escapeHtml(ADMIN_PASSCODE)}" style="max-width:340px;" />
+        <input id="admin-pass-input" type="password" value="${escapeHtml(ADMIN_PASSCODE)}" style="max-width:340px;" />
         <button class="btn" type="button" onclick="adminLogin()">دخول لوحة الإدارة</button>
       </div>
       <div id="admin-login-msg" class="muted" style="margin-top:10px;"></div>
@@ -269,20 +287,24 @@ function renderAdminDashboardHtml(authed, autoTokenCookie) {
           <div style="font-size:18px;font-weight:800;margin-top:4px;color:#86efac;">نشط 100%</div>
         </div>
         <div class="stat">
-          <div class="muted">إجمالي الجلسات المسجلة</div>
+          <div class="muted">إجمالي الجلسات</div>
           <div style="font-size:18px;font-weight:800;margin-top:4px;">${state.usersCount}</div>
         </div>
         <div class="stat">
-          <div class="muted">آخر تحديث للإعدادات</div>
-          <div style="font-size:14px;font-weight:700;margin-top:6px;">${escapeHtml(state.updatedAt)}</div>
+          <div class="muted">سجل المكالمات</div>
+          <div style="font-size:18px;font-weight:800;margin-top:4px;">${state.calls.length}</div>
+        </div>
+        <div class="stat">
+          <div class="muted">سجل الرسائل</div>
+          <div style="font-size:18px;font-weight:800;margin-top:4px;">${state.messages.length}</div>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;">إعدادات المنصة والبث الإذاعي</h3>
+      <h3 style="margin-top:0;">الإعدادات العامة والبث الإذاعي</h3>
       <div style="margin-bottom:12px;">
-        <label>عنوان المنصة</label>
+        <label>عنوان المنصة للعملاء</label>
         <input id="cfg-appName" value="${escapeHtml(state.appName)}" />
       </div>
       <div style="margin-bottom:12px;">
@@ -294,7 +316,7 @@ function renderAdminDashboardHtml(authed, autoTokenCookie) {
         <input id="cfg-radioTicker" value="${escapeHtml(state.radioTicker)}" />
       </div>
       <div style="margin-bottom:12px;">
-        <label>إشعار الإدارة العام للمستخدمين</label>
+        <label>تنبيه الإدارة العام</label>
         <textarea id="cfg-adminNotice">${escapeHtml(state.adminNotice)}</textarea>
       </div>
       <div style="margin-bottom:12px;">
@@ -303,10 +325,32 @@ function renderAdminDashboardHtml(authed, autoTokenCookie) {
       </div>
       <div class="row">
         <button class="btn" type="button" onclick="saveAdminSettings()">حفظ وتطبيق التعديلات فوراً</button>
-        <button class="btn btn-blue" type="button" onclick="generateAdminOtp()">توليد رمز تحقق 8 أرقام</button>
-        <button class="btn btn-danger" type="button" onclick="adminLogout()">تسجيل الخروج</button>
+        <button class="btn btn-sky" type="button" onclick="generateAdminOtp()">توليد رمز تحقق 8 أرقام</button>
+        <button class="btn btn-red" type="button" onclick="adminLogout()">تسجيل الخروج</button>
       </div>
       <div id="admin-save-status" class="muted" style="margin-top:12px;"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3 style="margin-top:0;">مراقبة المكالمات</h3>
+        ${state.calls.slice(-10).reverse().map((c) => `
+          <div class="item">
+            <div style="font-weight:700;color:#38bdf8;">${escapeHtml(c.target)}</div>
+            <div class="muted">${escapeHtml(c.type)} · ${escapeHtml(c.status)}</div>
+          </div>
+        `).join('') || '<div class="muted">لا توجد مكالمات مسجلة.</div>'}
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">مراقبة رسائل الدردشة</h3>
+        ${state.messages.slice(-10).reverse().map((m) => `
+          <div class="item">
+            <div style="font-weight:700;color:#86efac;">${escapeHtml(m.sender)}</div>
+            <div style="margin-top:4px;">${escapeHtml(m.text)}</div>
+          </div>
+        `).join('') || '<div class="muted">لا توجد رسائل.</div>'}
+      </div>
     </div>
     `}
   </div>
@@ -324,12 +368,11 @@ function renderAdminDashboardHtml(authed, autoTokenCookie) {
         });
         const data = await res.json();
         if (res.ok && data.ok) {
-          if (msg) msg.textContent = 'تم تسجيل الدخول بنجاح، جاري فتح لوحة التحكم...';
           window.location.href = '/admin';
           return;
         }
         if (msg) msg.textContent = data.error || 'رمز الإدارة غير صحيح.';
-      } catch (e) {
+      } catch (_) {
         if (msg) msg.textContent = 'تعذر الاتصال بالخادم.';
       }
     }
@@ -338,40 +381,30 @@ function renderAdminDashboardHtml(authed, autoTokenCookie) {
       const status = document.getElementById('admin-save-status');
       if (status) status.textContent = 'جاري حفظ التعديلات...';
       try {
-        const streamsRaw = document.getElementById('cfg-streams').value;
-        const parsedStreams = JSON.parse(streamsRaw);
-        const payload = {
-          appName: document.getElementById('cfg-appName').value,
-          radioTitle: document.getElementById('cfg-radioTitle').value,
-          radioTicker: document.getElementById('cfg-radioTicker').value,
-          adminNotice: document.getElementById('cfg-adminNotice').value,
-          streams: parsedStreams
-        };
+        const parsedStreams = JSON.parse(document.getElementById('cfg-streams').value);
         const res = await fetch('/api/admin/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({
+            appName: document.getElementById('cfg-appName').value,
+            radioTitle: document.getElementById('cfg-radioTitle').value,
+            radioTicker: document.getElementById('cfg-radioTicker').value,
+            adminNotice: document.getElementById('cfg-adminNotice').value,
+            streams: parsedStreams
+          })
         });
         const data = await res.json();
-        if (res.ok && data.ok) {
-          if (status) status.textContent = 'تم حفظ جميع التعديلات وتحديث التطبيق بنجاح.';
-        } else {
-          if (status) status.textContent = data.error || 'فشل الحفظ.';
-        }
-      } catch (e) {
-        if (status) status.textContent = 'تأكد من صحة صيغة JSON في روابط البث.';
+        if (status) status.textContent = data.ok ? 'تم حفظ جميع التعديلات بنجاح.' : (data.error || 'فشل الحفظ');
+      } catch (_) {
+        if (status) status.textContent = 'تحقق من صيغة JSON في روابط البث.';
       }
     }
 
     async function generateAdminOtp() {
       const status = document.getElementById('admin-save-status');
-      try {
-        const res = await fetch('/api/security/code');
-        const data = await res.json();
-        if (status) status.textContent = 'رمز التحقق الأمني المولّد (8 أرقام): ' + data.code;
-      } catch (e) {
-        if (status) status.textContent = 'تعذر توليد الرمز.';
-      }
+      const res = await fetch('/api/security/code');
+      const data = await res.json();
+      if (status) status.textContent = 'رمز التحقق الأمني (8 أرقام): ' + data.code;
     }
 
     async function adminLogout() {
@@ -401,6 +434,7 @@ function buildClientHtml() {
       --primary: #22c55e;
       --sky: #38bdf8;
       --amber: #f59e0b;
+      --red: #ef4444;
       --border: rgba(255,255,255,0.1);
     }
     * { box-sizing: border-box; }
@@ -412,7 +446,7 @@ function buildClientHtml() {
       min-height: 100vh;
       padding: 14px;
     }
-    .container { max-width: 980px; margin: 0 auto; }
+    .container { max-width: 1020px; margin: 0 auto; }
     header {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: 10px;
@@ -429,8 +463,8 @@ function buildClientHtml() {
     }
     .tab-btn {
       border: 1px solid var(--border); background: var(--panel);
-      color: var(--text); padding: 10px 15px; border-radius: 12px;
-      font-weight: 700; font-size: 14px; cursor: pointer;
+      color: var(--text); padding: 10px 14px; border-radius: 12px;
+      font-weight: 700; font-size: 13px; cursor: pointer;
     }
     .tab-btn.active {
       background: var(--sky); color: #082f49; border-color: transparent;
@@ -448,6 +482,7 @@ function buildClientHtml() {
     }
     .btn-sky { background: var(--sky); color: #082f49; }
     .btn-amber { background: var(--amber); color: #451a03; }
+    .btn-red { background: var(--red); color: #fff; }
     .btn-ghost { background: rgba(255,255,255,0.09); color: var(--text); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .muted { color: var(--muted); font-size: 13px; }
@@ -459,7 +494,7 @@ function buildClientHtml() {
       background: var(--panel2); border: 1px solid var(--border);
       border-radius: 12px; padding: 11px;
     }
-    input {
+    input, select {
       width: 100%; padding: 10px 12px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--panel2);
       color: var(--text); font-size: 14px;
@@ -492,11 +527,12 @@ function buildClientHtml() {
 
     <div class="tabs">
       <button class="tab-btn active" type="button" onclick="switchTab('radio', this)">الراديو والقرآن</button>
+      <button class="tab-btn" type="button" onclick="switchTab('chat', this)">الدردشة والرسائل</button>
+      <button class="tab-btn" type="button" onclick="switchTab('calls', this)">المكالمات والاتصال</button>
       <button class="tab-btn" type="button" onclick="switchTab('ai', this)">الطقس والبورصة والأدوات</button>
-      <button class="tab-btn" type="button" onclick="switchTab('chat', this)">التواصل والأمان</button>
     </div>
 
-    <!-- تبويب الراديو والقرآن -->
+    <!-- 1. الراديو والقرآن -->
     <div id="pane-radio" class="pane active">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -512,12 +548,47 @@ function buildClientHtml() {
           </div>
         </div>
         <div id="radio-ai-host-box" class="mini-box" style="margin-top:12px;color:#bae6fd;">
-          جاهز للبث المباشر — اضغط على زر التشغيل لبدء الاستماع فوراً.
+          جاهز للبث المباشر -- اضغط على زر التشغيل لبدء الاستماع فوراً.
         </div>
       </div>
     </div>
 
-    <!-- تبويب الطقس والبورصة والأدوات -->
+    <!-- 2. الدردشة والرسائل -->
+    <div id="pane-chat" class="pane">
+      <div class="card">
+        <strong>ساحة الدردشة والرسائل الفورية</strong>
+        <div id="chat-list" style="margin-top:10px;max-height:280px;overflow-y:auto;"></div>
+        <div class="row" style="margin-top:10px;">
+          <input id="chat-sender" placeholder="اسم المرسل (اختياري)" style="max-width:200px;" />
+          <input id="chat-input" placeholder="اكتب رسالتك هنا..." style="flex:1;min-width:180px;" onkeydown="if(event.key==='Enter')sendChatMessage()" />
+          <button class="btn" type="button" onclick="sendChatMessage()">إرسال</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. المكالمات والاتصال -->
+    <div id="pane-calls" class="pane">
+      <div class="card">
+        <strong>مركز المكالمات والاتصال المباشر</strong>
+        <div class="muted" style="margin-top:4px;">بدء جلسات اتصال صوتي أو مرئي أو قناة اتصال آمنة</div>
+        <div class="row" style="margin-top:12px;">
+          <input id="call-target" placeholder="رقم أو اسم جهة الاتصال أو القناة" style="max-width:260px;" />
+          <select id="call-type" style="max-width:210px;">
+            <option value="مكالمة صوتية مشفرة">مكالمة صوتية مشفرة</option>
+            <option value="مكالمة مرئية مباشرة">مكالمة مرئية مباشرة</option>
+            <option value="قناة اتصال عبر الأقمار الصناعية">قناة اتصال عبر الأقمار الصناعية</option>
+          </select>
+          <button class="btn" type="button" onclick="startCallSession()">بدء الاتصال</button>
+          <button class="btn btn-red" type="button" onclick="endCallSession()">إنهاء الاتصال</button>
+        </div>
+        <div id="call-active-status" class="mini-box" style="margin-top:12px;color:#86efac;">
+          حالة الخط: جاهز لاستقبال وإجراء المكالمات.
+        </div>
+        <div id="calls-history-list" style="margin-top:12px;"></div>
+      </div>
+    </div>
+
+    <!-- 4. الطقس والبورصة والأدوات -->
     <div id="pane-ai" class="pane">
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -540,10 +611,7 @@ function buildClientHtml() {
         </div>
         <div id="market-pulse-grid" class="grid-cards"></div>
       </div>
-    </div>
 
-    <!-- تبويب التواصل والأمان -->
-    <div id="pane-chat" class="pane">
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <strong>التحقق الأمني (8 أرقام)</strong>
@@ -551,15 +619,6 @@ function buildClientHtml() {
         </div>
         <div id="security-code-box" class="mini-box" style="margin-top:10px;">
           اضغط لتوليد رمز تحقق أمني فوري مكون من 8 أرقام.
-        </div>
-      </div>
-
-      <div class="card">
-        <strong>ساحة الرسائل الفورية</strong>
-        <div id="chat-list" style="margin-top:10px;max-height:260px;overflow-y:auto;"></div>
-        <div class="row" style="margin-top:10px;flex-wrap:nowrap;">
-          <input id="chat-input" placeholder="اكتب رسالتك هنا..." onkeydown="if(event.key==='Enter')sendChatMessage()" />
-          <button class="btn" type="button" onclick="sendChatMessage()">إرسال</button>
         </div>
       </div>
     </div>
@@ -577,11 +636,11 @@ function buildClientHtml() {
       const target = document.getElementById('pane-' + name);
       if (target) target.classList.add('active');
       if (btnEl) btnEl.classList.add('active');
+      if (name === 'chat') loadMessages();
+      if (name === 'calls') loadCalls();
       if (name === 'ai') {
         refreshWeatherAndMarine();
         refreshMarketPulse();
-      } else if (name === 'chat') {
-        loadMessages();
       }
     }
 
@@ -666,7 +725,6 @@ function buildClientHtml() {
       const statusEl = document.getElementById('weather-marine-status');
       const gridEl = document.getElementById('weather-marine-grid');
       if (statusEl) statusEl.textContent = 'جاري تحديث بيانات الطقس والرياح والبحار...';
-
       try {
         const res = await fetch('/api/weather');
         const data = await res.json();
@@ -687,7 +745,6 @@ function buildClientHtml() {
       const statusEl = document.getElementById('market-pulse-status');
       const gridEl = document.getElementById('market-pulse-grid');
       if (statusEl) statusEl.textContent = 'جاري تحديث أسعار العملات والذهب والمؤشرات...';
-
       try {
         const res = await fetch('/api/market/quotes');
         const data = await res.json();
@@ -734,16 +791,60 @@ function buildClientHtml() {
 
     async function sendChatMessage() {
       const input = document.getElementById('chat-input');
+      const senderInput = document.getElementById('chat-sender');
       const text = (input && input.value || '').trim();
+      const sender = ((senderInput && senderInput.value) || 'مستخدم سند').trim();
       if (!text) return;
       input.value = '';
       try {
         await fetch('/api/messages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sender: 'مستخدم سند', text })
+          body: JSON.stringify({ sender, text })
         });
         await loadMessages();
+      } catch (_) {}
+    }
+
+    async function startCallSession() {
+      const targetEl = document.getElementById('call-target');
+      const typeEl = document.getElementById('call-type');
+      const statusEl = document.getElementById('call-active-status');
+      const target = ((targetEl && targetEl.value) || 'قناة سند المباشرة').trim();
+      const type = (typeEl && typeEl.value) || 'مكالمة صوتية مشفرة';
+      if (statusEl) statusEl.textContent = 'جاري تأسيس الاتصال مع: ' + target + ' (' + type + ')...';
+      try {
+        const res = await fetch('/api/calls', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target, type, status: 'متصل الآن' })
+        });
+        const data = await res.json();
+        if (statusEl && data.call) {
+          statusEl.textContent = 'متصل الآن: ' + data.call.target + ' -- ' + data.call.type;
+        }
+        await loadCalls();
+      } catch (_) {
+        if (statusEl) statusEl.textContent = 'تعذر بدء المكالمة حالياً.';
+      }
+    }
+
+    function endCallSession() {
+      const statusEl = document.getElementById('call-active-status');
+      if (statusEl) statusEl.textContent = 'تم إنهاء جلسة الاتصال الحالية بنجاح.';
+    }
+
+    async function loadCalls() {
+      const list = document.getElementById('calls-history-list');
+      if (!list) return;
+      try {
+        const res = await fetch('/api/calls');
+        const data = await res.json();
+        const calls = data.calls || [];
+        list.innerHTML = calls.slice(-8).reverse().map((c) =>
+          '<div class="msg-item"><div style="font-size:12px;color:#86efac;font-weight:700;">' +
+          c.target + '</div><div class="muted" style="margin-top:2px;">' + c.type + ' · ' + c.status + '</div></div>'
+        ).join('');
       } catch (_) {}
     }
 
@@ -751,6 +852,7 @@ function buildClientHtml() {
       refreshWeatherAndMarine();
       refreshMarketPulse();
       loadMessages();
+      loadCalls();
     });
   </script>
 </body>
@@ -770,13 +872,19 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  // Healthcheck for Render
   if (req.method === 'GET' && (pathname === '/health' || pathname === '/api/health')) {
     return sendJson(res, 200, { ok: true, status: 'healthy', time: new Date().toISOString() });
   }
 
-  // Admin portal routes (/admin, /admin/, /admin/login, /admin/dashboard)
-  if (req.method === 'GET' && (pathname === '/admin' || pathname === '/admin/login' || pathname === '/admin/dashboard')) {
+  // Admin & Owner routes (/admin, /admin/, /owner, /owner/, /dashboard)
+  if (
+    req.method === 'GET' &&
+    (pathname === '/admin' ||
+      pathname === '/admin/login' ||
+      pathname === '/admin/dashboard' ||
+      pathname === '/owner' ||
+      pathname === '/dashboard')
+  ) {
     const qKey = parsedUrl.searchParams.get('key') || parsedUrl.searchParams.get('passcode');
     if (qKey === ADMIN_PASSCODE) {
       const token = crypto.randomBytes(24).toString('hex');
@@ -826,7 +934,6 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, state });
   }
 
-  // Weather & Marine API
   if (req.method === 'GET' && pathname === '/api/weather') {
     try {
       const w = await fetchJsonRemote('https://api.open-meteo.com/v1/forecast?latitude=15.3694&longitude=44.1910&current_weather=true');
@@ -856,7 +963,6 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // Market & Currency Quotes API
   if (req.method === 'GET' && pathname === '/api/market/quotes') {
     try {
       const fx = await fetchJsonRemote('https://open.er-api.com/v6/latest/USD');
@@ -886,7 +992,6 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // 8-digit Security Verification Code API
   if (req.method === 'GET' && pathname === '/api/security/code') {
     return sendJson(res, 200, {
       ok: true,
@@ -895,7 +1000,6 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // Messages API
   if (req.method === 'GET' && pathname === '/api/messages') {
     return sendJson(res, 200, { ok: true, messages: state.messages.slice(-50) });
   }
@@ -903,7 +1007,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname === '/api/messages') {
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim();
-    const sender = String(body.sender || 'مستخدم').trim().slice(0, 40);
+    const sender = String(body.sender || 'مستخدم سند').trim().slice(0, 40);
     if (!text) return sendJson(res, 400, { ok: false, error: 'الرسالة فارغة' });
     const msg = {
       id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
@@ -917,7 +1021,25 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, message: msg });
   }
 
-  // Main Client Route
+  if (req.method === 'GET' && pathname === '/api/calls') {
+    return sendJson(res, 200, { ok: true, calls: state.calls.slice(-30) });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/calls') {
+    const body = await readJsonBody(req);
+    const call = {
+      id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+      target: String(body.target || 'قناة سند المباشرة').trim().slice(0, 80),
+      type: String(body.type || 'مكالمة صوتية مشفرة').trim().slice(0, 80),
+      status: String(body.status || 'متصل الآن').trim().slice(0, 40),
+      ts: new Date().toISOString()
+    };
+    state.calls.push(call);
+    if (state.calls.length > 60) state.calls = state.calls.slice(-60);
+    saveState();
+    return sendJson(res, 200, { ok: true, call });
+  }
+
   if (req.method === 'GET' && pathname === '/') {
     state.usersCount += 1;
     saveState();

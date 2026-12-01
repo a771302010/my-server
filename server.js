@@ -38,7 +38,7 @@ function createBasePlatformModel() {
     radioTitle: 'راديو سند -- القناة الأولى',
     radioTicker: 'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
     adminNotice: 'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
-    serverReleaseNote: 'تحديث نظامي: إزالة أي رابط عودة للإدارة من واجهة العملاء، إضافة عدّاد حي لزيادة ونقصان المشتركين في الإدارة، وإبقاء البطاقة واضحة للعملاء.',
+    serverReleaseNote: 'تحديث نظامي: إزالة البيانات المثبتة من البطاقة، ربط عدّاد الـ 5 دقائق بلحظة الإصدار، إضافة إدارة الصلاحيات والمشتركين، وتقرير آلي كل 24 ساعة عبر البريد.',
     subscriptionGuideText: 'خطوات التفعيل: 1) أدخل الاسم والبريد الإلكتروني (ورقم الجوال اختياري). 2) أصدر الكود وأرسل النسخة إلى الإيميل؛ يبدأ عدّاد الـ 5 دقائق من لحظة إصدار الكود. 3) فعّل الكود للدخول المباشر.',
     ivrAudioUrl: '',
     requireCodeForMessaging: true,
@@ -107,7 +107,7 @@ const defaultStore = {
     {
       id: 'aud-1',
       action: 'system_init',
-      detail: 'تهيئة منصة سند للعملاء والإدارة والنسخة التجريبية',
+      detail: 'تهيئة منصة سند للعملاء والنسخة التجريبية',
       ts: new Date().toISOString()
     }
   ],
@@ -405,9 +405,9 @@ function sendRealSmtpEmail({ to, subject, textBody }) {
 
 function getAllIssuedCards() {
   const out = [];
-  Object.entries(store.cardsRegistry || {}).forEach(([accKey, list]) => {
+  Object.values(store.cardsRegistry || {}).forEach((list) => {
     if (Array.isArray(list)) {
-      list.forEach((c) => out.push(Object.assign({ accountKey: accKey }, c)));
+      list.forEach((c) => out.push(c));
     }
   });
   return out;
@@ -602,7 +602,7 @@ function renderAdminLoginGate({ model }) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>دخول الإدارة -- ${escapeHtml(model.appName)}</title>
+  <title>دخول الإدارة والنسخة التجريبية -- ${escapeHtml(model.appName)}</title>
   <style>
     :root {
       --bg: #060f1c;
@@ -670,11 +670,11 @@ function renderAdminLoginGate({ model }) {
 </head>
 <body>
   <div class="gate-card">
-    <span class="badge">🛡️ الإدارة -- سند</span>
-    <h2 style="margin:0 0 6px;">دخول الإدارة والرقابة والمشتركين</h2>
-    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى شاشة المشتركين، الصلاحيات، التقارير، والنسخة التجريبية.</div>
+    <span class="badge">🛡️ النسخة التجريبية والإدارة -- سند</span>
+    <h2 style="margin:0 0 6px;">دخول النسخة التجريبية والإدارة</h2>
+    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النسخة التجريبية، الصلاحيات، المشتركين، وتقارير الـ 24 ساعة.</div>
     <input id="admin-pass-field" type="password" placeholder="أدخل كلمة سر الإدارة" onkeydown="if(event.key==='Enter')doAdminLogin()" />
-    <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">دخول الإدارة</button>
+    <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">دخول الإدارة والتجريبي</button>
     <div id="admin-login-err" class="muted" style="margin-top:10px;color:#fca5a5;"></div>
   </div>
   <script>
@@ -695,11 +695,11 @@ function renderAdminLoginGate({ model }) {
           if (err) { err.style.color = '#6ee7b7'; err.textContent = 'تم الدخول بنجاح...'; }
           window.location.reload();
         } else {
-          if (btn) { btn.disabled = false; btn.textContent = 'دخول الإدارة'; }
+          if (btn) { btn.disabled = false; btn.textContent = 'دخول الإدارة والتجريبي'; }
           if (err) { err.style.color = '#fca5a5'; err.textContent = data.error || 'كلمة السر غير صحيحة.'; }
         }
       } catch (_) {
-        if (btn) { btn.disabled = false; btn.textContent = 'دخول الإدارة'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'دخول الإدارة والتجريبي'; }
         if (err) { err.style.color = '#fca5a5'; err.textContent = 'تعذر الاتصال بالسيرفر.'; }
       }
     }
@@ -727,7 +727,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
   const snapshotsJson = safeJsonScript(snapshotsMeta);
   const stagedSectionsJson = safeJsonScript(store.stagedSections || {});
   const specialPoolJson = safeJsonScript(SPECIAL_ADMIN_NUMBERS);
-  const issuedCardsJson = safeJsonScript(allIssuedCards.slice(-50));
+  const issuedCardsJson = safeJsonScript(allIssuedCards.slice(-40));
   const reportsHistoryJson = safeJsonScript((store.dailyReportsHistory || []).slice(-15));
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
@@ -771,13 +771,20 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       -webkit-touch-callout: none;
     }
     .container { max-width: 1080px; margin: 0 auto; }
-    .sandbox-side-card {
-      background: rgba(245,158,11,0.1);
-      border: 1px solid rgba(245,158,11,0.42);
+    .client-admin-return-bar {
+      background: rgba(56,189,248,0.12);
+      border: 1px solid rgba(56,189,248,0.38);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .sandbox-bar {
+      background: rgba(245,158,11,0.14);
+      border: 1px solid rgba(245,158,11,0.45);
       color: #fde68a;
       padding: 14px;
       border-radius: 16px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .pipeline-strip {
       display: grid;
@@ -1083,52 +1090,26 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
 </head>
 <body>
   <div class="container">
-    ${isAdminMode && authed ? `
-      <div class="card" style="border-color:rgba(52,211,153,0.45);">
-        <div class="between">
-          <div>
-            <span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">👥 شاشة المشتركين الحية</span>
-            <h3 style="margin:6px 0 2px;">عداد المشتركين (زيادة ونقصان لحظي)</h3>
-            <div class="muted">يُحدّث تلقائياً كل 5 ثوانٍ لعرض زيادة أو نقصان عدد المشتركين والبطاقات المسجلة.</div>
-          </div>
-          <div class="row">
-            <a class="btn btn-sky" href="/" target="_blank" rel="noopener" style="text-decoration:none;">فتح صفحة العملاء (تبويب مستقل)</a>
-            <button class="btn btn-sm btn-ghost" type="button" data-action="refreshLiveSubscribersScreen">تحديث الآن</button>
-          </div>
-        </div>
-        <div class="grid-cards" style="margin-top:12px;">
-          <div class="box">
-            <div class="muted">عدد المشتركين الحالي</div>
-            <div id="live-sub-count" style="font-size:24px;font-weight:900;margin-top:4px;color:#6ee7b7;">${subscribersCount}</div>
-            <div id="live-sub-delta" style="font-size:12px;margin-top:4px;color:#94a3b8;">مستقر</div>
-          </div>
-          <div class="box">
-            <div class="muted">الحسابات المسجلة</div>
-            <div id="live-sub-accounts" style="font-size:20px;font-weight:800;margin-top:6px;color:#38bdf8;">${Object.keys(store.cardsRegistry || {}).length}</div>
-          </div>
-          <div class="box">
-            <div class="muted">زيارات العملاء</div>
-            <div id="live-sub-visits" style="font-size:20px;font-weight:800;margin-top:6px;">${store.usersCount}</div>
-          </div>
-          <div class="box">
-            <div class="muted">نسخ الإيميل الصادرة</div>
-            <div id="live-sub-emails" style="font-size:20px;font-weight:800;margin-top:6px;color:#fde047;">${(store.emailDispatches || []).length}</div>
-          </div>
-        </div>
-        <div id="live-subscribers-feed" style="margin-top:12px;"></div>
+    ${!isAdminMode ? `
+      <div class="client-admin-return-bar between">
+        <span class="muted" style="color:#bae6fd;">مسار العملاء النشط · للتنقل إلى الإدارة والنسخة التجريبية:</span>
+        <a class="btn btn-sm btn-sky" href="/admin" style="text-decoration:none;">🛡️ العودة إلى الإدارة والتجريبي</a>
       </div>
+    ` : ''}
 
-      <div class="sandbox-side-card">
+    ${isAdminMode && authed ? `
+      <div class="sandbox-bar">
         <div class="between">
           <div>
             <strong id="lbl-sandbox-title">النسخة التجريبية -- معاينة وترحيل فقرة بفقرة واسترجاع من السيرفر</strong>
-            <div class="muted" style="color:#fef3c7;">مسار معاينة مستقل للإدارة؛ رحّل ما يعجبك إلى العملاء أو استبعده أو استرجعه من السيرفر.</div>
+            <div class="muted" style="color:#fef3c7;">رحّل كل فقرة إلى النسخة التجريبية لمعاينتها، واعتمد ما يعجبك للعملاء، واستبعد ما لم يعجبك أو استرجعه من السيرفر.</div>
           </div>
           <div class="row">
             <button id="btn-stage-all" class="btn btn-sky" type="button" data-action="stageAllToSandbox">ترحيل الكل للتجريبي</button>
             <button id="btn-publish-approved" class="btn" type="button" data-action="publishApprovedToClients">ترحيل المعتمد للعملاء</button>
             <button id="btn-sync-live" class="btn btn-amber" type="button" data-action="syncFromClients">مزامنة من العملاء</button>
             <button id="btn-rollback-latest" class="btn btn-red" type="button" data-action="rollbackLatestSnapshot">استرجاع من السيرفر</button>
+            <a class="btn btn-ghost" href="/" style="text-decoration:none;">واجهة العملاء المباشرة</a>
           </div>
         </div>
         <div class="pipeline-strip">
@@ -1171,7 +1152,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
           <button id="btn-clear-local-session" class="btn btn-sm btn-red" type="button" data-action="clearLocalSession">مسح بيانات الجلسة</button>
         </div>
       </div>
-      <div id="active-card-drawer" class="sanad-pass-card" style="display:block;"></div>
+      <div id="active-card-drawer" class="sanad-pass-card" style="display:none;"></div>
     </div>
 
     <div id="unified-onboarding-box" class="onboarding-box">
@@ -1372,7 +1353,7 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
                   <button class="btn btn-sm btn-diamond" type="button" data-tier="diamond">إصدار بطاقة ماسية</button>
                 </div>
               </div>
-              <div id="unlocked-card-box" class="sanad-pass-card" style="display:block;"></div>
+              <div id="unlocked-card-box" class="sanad-pass-card" style="display:none;"></div>
             </div>
           </div>
         </div>
@@ -1784,7 +1765,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
     let isPlaying = false;
     let forceShowOnboarding = false;
     let countdownInterval = null;
-    let prevSubscribersCount = ${subscribersCount};
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2371,7 +2351,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       const contentWrap = document.getElementById('priorities-content-wrap');
       const badge = document.getElementById('active-user-badge');
       const unlockedBox = document.getElementById('unlocked-card-box');
-      const activeDrawer = document.getElementById('active-card-drawer');
 
       const activated = isClientCodeActivated();
       const savedNumber = localStorage.getItem('sanad_active_number') || '';
@@ -2407,20 +2386,14 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         const rawCard = localStorage.getItem('sanad_last_card');
         if (rawCard) {
           parsedCard = JSON.parse(rawCard);
-          if (parsedCard && parsedCard.number) {
-            if (unlockedBox) {
-              unlockedBox.style.display = 'block';
-              unlockedBox.innerHTML = renderPassCardHtml(parsedCard);
-            }
-            if (activeDrawer && activated && !IS_SANDBOX_VIEW) {
-              activeDrawer.style.display = 'block';
-              activeDrawer.innerHTML = renderPassCardHtml(parsedCard);
-            }
-            const prevBox = document.getElementById('onboarding-card-preview');
-            if (prevBox && (!activated || forceShowOnboarding)) {
-              prevBox.style.display = 'block';
-              prevBox.innerHTML = renderPassCardHtml(parsedCard);
-            }
+          if (unlockedBox && parsedCard && parsedCard.number) {
+            unlockedBox.style.display = 'block';
+            unlockedBox.innerHTML = renderPassCardHtml(parsedCard);
+          }
+          const prevBox = document.getElementById('onboarding-card-preview');
+          if (prevBox && parsedCard && parsedCard.number && (!activated || forceShowOnboarding)) {
+            prevBox.style.display = 'block';
+            prevBox.innerHTML = renderPassCardHtml(parsedCard);
           }
         }
       } catch (_) {}
@@ -2958,57 +2931,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       }
     }
 
-    function renderLiveSubscribersFeed(cards) {
-      const feed = document.getElementById('live-subscribers-feed');
-      if (!feed) return;
-      if (!cards || !cards.length) {
-        feed.innerHTML = '<div class="muted">لا توجد بطاقات مشتركة حالياً.</div>';
-        return;
-      }
-      feed.innerHTML = cards.slice().reverse().slice(0, 12).map((c) =>
-        '<div class="ch-card between" style="padding:8px 10px;margin-bottom:6px;">' +
-          '<div><strong>' + esc(c.holderName || '') + '</strong> · <span dir="ltr">' + esc(c.number || '') + '</span> <span class="badge">' + esc(c.simCode || '') + '</span></div>' +
-          '<div class="muted" dir="ltr">' + esc(c.email || c.region || '') + '</div>' +
-        '</div>'
-      ).join('');
-    }
-
-    async function refreshLiveSubscribersScreen() {
-      if (!IS_ADMIN_MODE || !IS_ADMIN_AUTHED) return;
-      try {
-        const res = await fetch('/api/admin/subscribers-stats');
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data.ok) return;
-        const curCount = Number(data.subscribersCount || 0);
-        const diff = curCount - prevSubscribersCount;
-        const countEl = document.getElementById('live-sub-count');
-        const deltaEl = document.getElementById('live-sub-delta');
-        const accEl = document.getElementById('live-sub-accounts');
-        const visEl = document.getElementById('live-sub-visits');
-        const emlEl = document.getElementById('live-sub-emails');
-
-        if (countEl) countEl.textContent = String(curCount);
-        if (deltaEl) {
-          if (diff > 0) {
-            deltaEl.style.color = '#6ee7b7';
-            deltaEl.textContent = '▲ زيادة +' + diff + ' مشترك';
-          } else if (diff < 0) {
-            deltaEl.style.color = '#fca5a5';
-            deltaEl.textContent = '▼ نقصان ' + diff + ' مشترك';
-          } else {
-            deltaEl.style.color = '#94a3b8';
-            deltaEl.textContent = 'مستقر (بدون تغيير)';
-          }
-        }
-        prevSubscribersCount = curCount;
-        if (accEl) accEl.textContent = String(data.uniqueAccounts || 0);
-        if (visEl) visEl.textContent = String(data.usersCount || 0);
-        if (emlEl) emlEl.textContent = String(data.emailDispatchesCount || 0);
-        renderLiveSubscribersFeed(data.cards || []);
-      } catch (_) {}
-    }
-
     function renderSubscribersAndReports() {
       const subBox = document.getElementById('subscribers-list-box');
       const repBox = document.getElementById('reports-history-box');
@@ -3034,7 +2956,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
             '</div>'
           ).join('');
       }
-      renderLiveSubscribersFeed(ISSUED_CARDS);
     }
 
     async function sendReportNow() {
@@ -3278,8 +3199,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       window.location.reload();
     }
 
-    const IS_ADMIN_MODE = ${isAdminMode ? 'true' : 'false'};
-
     function bindAllEvents() {
       document.querySelectorAll('[data-tab]').forEach((btn) => {
         btn.addEventListener('click', () => openTab(btn.getAttribute('data-tab')));
@@ -3331,7 +3250,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
         copyStoredCard,
         printPage: () => window.print(),
         sendReportNow,
-        refreshLiveSubscribersScreen,
         stageAllToSandbox,
         publishApprovedToClients,
         syncFromClients,
@@ -3407,10 +3325,6 @@ function renderPlatformView({ model, isSandboxView, isAdminMode, authed }) {
       renderStagedSectionsList();
       renderSnapshotsList();
       updatePlatformAccessState();
-      if (IS_ADMIN_MODE && IS_ADMIN_AUTHED) {
-        refreshLiveSubscribersScreen();
-        setInterval(refreshLiveSubscribersScreen, 5000);
-      }
     });
   </script>
 </body>
@@ -3495,22 +3409,6 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  if (req.method === 'GET' && pathname === '/api/admin/subscribers-stats') {
-    if (!isAdminAuth(req, parsedUrl)) {
-      return sendJson(res, 403, { ok: false, error: 'غير مصرح' });
-    }
-    const cards = getAllIssuedCards();
-    return sendJson(res, 200, {
-      ok: true,
-      subscribersCount: cards.length,
-      uniqueAccounts: Object.keys(store.cardsRegistry || {}).length,
-      usersCount: store.usersCount,
-      emailDispatchesCount: (store.emailDispatches || []).length,
-      cards: cards.slice(-50),
-      updatedAt: new Date().toISOString()
-    });
-  }
-
   if (
     req.method === 'GET' &&
     (pathname === '/admin' || pathname === '/admin/login' || pathname === '/admin/dashboard' || pathname === '/owner' || pathname === '/dashboard')
@@ -3519,7 +3417,7 @@ const server = http.createServer(async (req, res) => {
     if (safeEqual(qKey, ADMIN_PASSCODE)) {
       const token = crypto.randomBytes(24).toString('hex');
       adminSessions.add(token);
-      logAudit('admin_login_key', 'دخول إداري');
+      logAudit('admin_login_key', 'دخول إداري للنسخة التجريبية');
       markDirty(false);
       return sendHtml(res, 200, renderPlatformView({
         model: store.sandbox,
@@ -3545,7 +3443,7 @@ const server = http.createServer(async (req, res) => {
     if (safeEqual(pass, ADMIN_PASSCODE)) {
       const token = crypto.randomBytes(24).toString('hex');
       adminSessions.add(token);
-      logAudit('admin_login', 'دخول ناجح للإدارة');
+      logAudit('admin_login', 'دخول ناجح للنسخة التجريبية');
       markDirty(false);
       return sendJson(res, 200, { ok: true }, {
         'Set-Cookie': `sanad_admin=${token}; Path=/; HttpOnly; SameSite=Lax`

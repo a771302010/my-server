@@ -25,6 +25,21 @@ if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+function resolveBrandIconPath() {
+  const candidates = [
+    path.join(__dirname, 'IMG_5961_4.jpeg'),
+    path.join(DATA_DIR, 'IMG_5961_4.jpeg'),
+    path.join(__dirname, 'brand-icon.png'),
+    path.join(DATA_DIR, 'brand-icon.png')
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p) && fs.statSync(p).isFile()) return p;
+    } catch (_) {}
+  }
+  return null;
+}
+
 const SPECIAL_ADMIN_NUMBERS = Array.from({ length: 200 }, (_, i) => String(i + 1));
 
 function isSpecialAdminNumber(numOrSender) {
@@ -189,7 +204,9 @@ let dirtyStore = false;
 function saveStoreNow() {
   try {
     store.updatedAt = new Date().toISOString();
-    fs.writeFileSync(STATE_FILE, JSON.stringify(store, null, 2), 'utf8');
+    const tmpFile = `${STATE_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(tmpFile, STATE_FILE);
     dirtyStore = false;
   } catch (err) {
     console.error('Store save warning:', err.message);
@@ -440,6 +457,19 @@ function getAllIssuedCards() {
   return out;
 }
 
+function findCardByNumberOrCode(numberVal, codeVal) {
+  const cleanNum = String(numberVal || '').trim();
+  const cleanCode = String(codeVal || '').trim();
+  for (const list of Object.values(store.cardsRegistry || {})) {
+    if (!Array.isArray(list)) continue;
+    for (const card of list) {
+      if (cleanNum && card.number === cleanNum) return card;
+      if (!cleanNum && cleanCode && card.activationCode === cleanCode) return card;
+    }
+  }
+  return null;
+}
+
 function buildSubscribersReportSummary() {
   const allCards = getAllIssuedCards();
   const uniqueAccounts = Object.keys(store.cardsRegistry || {}).length;
@@ -517,7 +547,12 @@ function getTierSpec(tierKey) {
         simCode: 'SIM-SPC',
         nameAr: 'الشريحة الخاصة (8800XXXX)',
         nameEn: 'Special SIM (8800XXXX)',
-        multiplier: 15
+        multiplier: 15,
+        themeGradient: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)',
+        borderColor: 'rgba(192, 132, 252, 0.8)',
+        chipGradient: 'linear-gradient(135deg, #e879f9, #9333ea)',
+        chipTextColor: '#1b0633',
+        accentColor: '#e879f9'
       };
     case 'diamond':
       return {
@@ -525,7 +560,12 @@ function getTierSpec(tierKey) {
         simCode: 'SIM-DMD',
         nameAr: 'الشريحة الماسية (8888XXXX)',
         nameEn: 'Diamond SIM (8888XXXX)',
-        multiplier: 10
+        multiplier: 10,
+        themeGradient: 'linear-gradient(135deg, #101d3b 0%, #243b7a 52%, #091124 100%)',
+        borderColor: 'rgba(129, 140, 248, 0.8)',
+        chipGradient: 'linear-gradient(135deg, #c4b5fd, #6366f1)',
+        chipTextColor: '#111842',
+        accentColor: '#a5b4fc'
       };
     case 'gold':
       return {
@@ -533,7 +573,12 @@ function getTierSpec(tierKey) {
         simCode: 'SIM-GLD',
         nameAr: 'الشريحة الذهبية (888XXXXX)',
         nameEn: 'Gold SIM (888XXXXX)',
-        multiplier: 5
+        multiplier: 5,
+        themeGradient: 'linear-gradient(135deg, #241907 0%, #593c0b 52%, #120d04 100%)',
+        borderColor: 'rgba(250, 204, 21, 0.85)',
+        chipGradient: 'linear-gradient(135deg, #fde047, #ca8a04)',
+        chipTextColor: '#291d00',
+        accentColor: '#facc15'
       };
     case 'silver':
       return {
@@ -541,7 +586,12 @@ function getTierSpec(tierKey) {
         simCode: 'SIM-SLV',
         nameAr: 'الشريحة الفضية (88XXXXXX)',
         nameEn: 'Silver SIM (88XXXXXX)',
-        multiplier: 2.5
+        multiplier: 2.5,
+        themeGradient: 'linear-gradient(135deg, #192433 0%, #334863 52%, #0d141f 100%)',
+        borderColor: 'rgba(203, 213, 225, 0.78)',
+        chipGradient: 'linear-gradient(135deg, #f1f5f9, #94a3b8)',
+        chipTextColor: '#0f172a',
+        accentColor: '#e2e8f0'
       };
     default:
       return {
@@ -549,7 +599,12 @@ function getTierSpec(tierKey) {
         simCode: 'SIM-ESS',
         nameAr: 'الشريحة الأساسية (88XXXXXX)',
         nameEn: 'Essential SIM (88XXXXXX)',
-        multiplier: 1
+        multiplier: 1,
+        themeGradient: 'linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)',
+        borderColor: 'rgba(56, 189, 248, 0.72)',
+        chipGradient: 'linear-gradient(135deg, #7dd3fc, #0284c7)',
+        chipTextColor: '#062438',
+        accentColor: '#38bdf8'
       };
   }
 }
@@ -652,6 +707,8 @@ function renderAdminLoginGate({ model }) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" type="image/jpeg" href="/brand-icon.png" />
+  <link rel="apple-touch-icon" href="/brand-icon.png" />
   <title>دخول الإدارة -- ${escapeHtml(model.appName)}</title>
   <style>
     :root {
@@ -682,6 +739,19 @@ function renderAdminLoginGate({ model }) {
       border-radius: 18px;
       padding: 22px;
     }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .brand-icon-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid rgba(56,189,248,0.45);
+    }
     .badge {
       display: inline-block;
       padding: 4px 10px;
@@ -690,7 +760,6 @@ function renderAdminLoginGate({ model }) {
       font-weight: 800;
       background: rgba(56,189,248,0.18);
       color: #7dd3fc;
-      margin-bottom: 10px;
     }
     input {
       width: 100%;
@@ -720,7 +789,10 @@ function renderAdminLoginGate({ model }) {
 </head>
 <body>
   <div class="gate-card">
-    <span class="badge">🛡️ الإدارة · ${escapeHtml(RELEASE_VERSION)}</span>
+    <div class="brand-row">
+      <img src="/brand-icon.png" alt="Sanad" class="brand-icon-img" />
+      <span class="badge">🛡️ الإدارة · ${escapeHtml(RELEASE_VERSION)}</span>
+    </div>
     <h2 style="margin:0 0 6px;">دخول رئيس مجلس الإدارة</h2>
     <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النظام المتكامل والراديو والقنوات والمراسلة والبطاقات والصلاحيات والتقارير.</div>
     <input id="admin-pass-field" type="password" placeholder="أدخل كلمة سر الإدارة" onkeydown="if(event.key==='Enter')doAdminLogin()" />
@@ -788,6 +860,8 @@ function renderAdminConsoleView({ model, authed }) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" type="image/jpeg" href="/brand-icon.png" />
+  <link rel="apple-touch-icon" href="/brand-icon.png" />
   <title>إدارة سند (${escapeHtml(RELEASE_VERSION)}) -- ${escapeHtml(model.appName)}</title>
   <style>
     :root {
@@ -821,6 +895,18 @@ function renderAdminConsoleView({ model, authed }) {
       padding: 12px 14px;
       border-radius: 16px;
       margin-bottom: 10px;
+    }
+    .brand-header-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon-img {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid rgba(56,189,248,0.45);
     }
     .ticker {
       background: rgba(45,212,191,0.09);
@@ -962,18 +1048,19 @@ function renderAdminConsoleView({ model, authed }) {
     textarea { min-height: 76px; resize: vertical; }
     label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
     .sanad-sim-card {
-      background: linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%);
-      border: 1.5px solid rgba(250,204,21,0.65);
+      background: var(--card-bg, linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%));
+      border: 1.5px solid var(--card-border, rgba(192,132,252,0.8));
       border-radius: 18px;
       padding: 16px;
       margin-top: 12px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.42);
     }
     .sim-chip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: linear-gradient(135deg, #facc15, #ca8a04);
-      color: #1e1502;
+      background: var(--chip-bg, linear-gradient(135deg, #e879f9, #9333ea));
+      color: var(--chip-color, #1b0633);
       font-weight: 900;
       font-size: 11px;
       padding: 5px 11px;
@@ -987,9 +1074,12 @@ function renderAdminConsoleView({ model, authed }) {
   <div class="container">
     <header>
       <div class="between">
-        <div>
-          <span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">${escapeHtml(RELEASE_VERSION)} · ${escapeHtml(RELEASE_CODE)} · صلاحيات رئيس المجلس والإدارة العامة</span>
-          <div style="font-size:17px;font-weight:800;margin-top:5px;">لوحة إدارة ${escapeHtml(model.appName)}</div>
+        <div class="brand-header-wrap">
+          <img src="/brand-icon.png" alt="Sanad" class="brand-icon-img" />
+          <div>
+            <span class="badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">${escapeHtml(RELEASE_VERSION)} · ${escapeHtml(RELEASE_CODE)} · صلاحيات رئيس المجلس والإدارة العامة</span>
+            <div style="font-size:17px;font-weight:800;margin-top:4px;">لوحة إدارة ${escapeHtml(model.appName)}</div>
+          </div>
         </div>
         <div class="row">
           <span id="adm-active-line-badge" class="badge" style="background:rgba(45,212,191,0.18);color:#99f6e4;">الخط: خاص</span>
@@ -1133,18 +1223,18 @@ function renderAdminConsoleView({ model, authed }) {
             <div class="between">
               <div>
                 <span class="badge">💳 البطاقات والمعاينة</span>
-                <h3 style="margin:6px 0 2px;">إصدار بطاقات رسمية ومعاينة الشريحة</h3>
+                <h3 style="margin:6px 0 2px;">إصدار بطاقات رسمية ومعاينة الشريحة حسب الفئة</h3>
               </div>
               <button class="btn btn-sm btn-ghost" type="button" data-action="togglePreviewCardBox">إخفاء / إظهار المعاينة</button>
             </div>
 
             <div id="admin-preview-card-box" class="sanad-sim-card">
               <div class="between">
-                <span class="sim-chip">📡 SIM-SPC · 88XXXXXX</span>
+                <span id="adm-preview-chip" class="sim-chip">📡 SIM-SPC · 8800XXXX</span>
                 <span class="badge">${escapeHtml(RELEASE_CODE)}</span>
               </div>
-              <div style="margin-top:10px;font-size:14px;font-weight:800;">نموذج شريحة سند -- <span dir="ltr" style="color:#38bdf8;">88000001</span></div>
-              <div class="muted" style="margin-top:4px;">حالة الشبكة: متصلة · تشفير ذكي · صلاحية الكود 5 دقائق.</div>
+              <div id="adm-preview-title" style="margin-top:10px;font-size:14px;font-weight:800;">شريحة سند الخاصة -- <span dir="ltr" style="color:#e879f9;">88000001</span></div>
+              <div id="adm-preview-desc" class="muted" style="margin-top:4px;">لون مميز للفئة الخاصة · تشفير ذكي · صلاحية الكود 5 دقائق.</div>
             </div>
 
             <div class="grid-cards" style="margin-top:12px;">
@@ -1325,6 +1415,59 @@ function renderAdminConsoleView({ model, authed }) {
     let admPlayer = null;
     let admRadioIdx = 0;
 
+    const TIER_THEMES = {
+      special: {
+        simCode: 'SIM-SPC',
+        label: 'الشريحة الخاصة (8800XXXX)',
+        sampleNum: '88000001',
+        cardBg: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)',
+        border: 'rgba(192,132,252,0.8)',
+        chipBg: 'linear-gradient(135deg, #e879f9, #9333ea)',
+        chipColor: '#1b0633',
+        accent: '#e879f9'
+      },
+      diamond: {
+        simCode: 'SIM-DMD',
+        label: 'الشريحة الماسية (8888XXXX)',
+        sampleNum: '88887777',
+        cardBg: 'linear-gradient(135deg, #101d3b 0%, #243b7a 52%, #091124 100%)',
+        border: 'rgba(129,140,248,0.8)',
+        chipBg: 'linear-gradient(135deg, #c4b5fd, #6366f1)',
+        chipColor: '#111842',
+        accent: '#a5b4fc'
+      },
+      gold: {
+        simCode: 'SIM-GLD',
+        label: 'الشريحة الذهبية (888XXXXX)',
+        sampleNum: '88855120',
+        cardBg: 'linear-gradient(135deg, #241907 0%, #593c0b 52%, #120d04 100%)',
+        border: 'rgba(250,204,21,0.85)',
+        chipBg: 'linear-gradient(135deg, #fde047, #ca8a04)',
+        chipColor: '#291d00',
+        accent: '#facc15'
+      },
+      silver: {
+        simCode: 'SIM-SLV',
+        label: 'الشريحة الفضية (88XXXXXX)',
+        sampleNum: '88412412',
+        cardBg: 'linear-gradient(135deg, #192433 0%, #334863 52%, #0d141f 100%)',
+        border: 'rgba(203,213,225,0.78)',
+        chipBg: 'linear-gradient(135deg, #f1f5f9, #94a3b8)',
+        chipColor: '#0f172a',
+        accent: '#e2e8f0'
+      },
+      essential: {
+        simCode: 'SIM-ESS',
+        label: 'الشريحة الأساسية (88XXXXXX)',
+        sampleNum: '88294018',
+        cardBg: 'linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)',
+        border: 'rgba(56,189,248,0.72)',
+        chipBg: 'linear-gradient(135deg, #7dd3fc, #0284c7)',
+        chipColor: '#062438',
+        accent: '#38bdf8'
+      }
+    };
+
     const SECTION_LABELS = {
       identity: 'الهوية والتعليمات',
       radio: 'الراديو والقنوات',
@@ -1333,6 +1476,30 @@ function renderAdminConsoleView({ model, authed }) {
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function applyCardThemeToEl(el, tierKey, numText) {
+      if (!el) return;
+      const th = TIER_THEMES[tierKey] || TIER_THEMES.essential;
+      el.style.setProperty('--card-bg', th.cardBg);
+      el.style.setProperty('--card-border', th.border);
+      el.style.setProperty('--chip-bg', th.chipBg);
+      el.style.setProperty('--chip-color', th.chipColor);
+      const chip = el.querySelector('.sim-chip');
+      if (chip) chip.textContent = '📡 ' + th.simCode + ' · ' + (numText || th.sampleNum);
+    }
+
+    function updateAdminPreviewByTier() {
+      const tier = ((document.getElementById('adm-card-tier') || {}).value) || 'special';
+      const custom = (((document.getElementById('adm-card-custom-num') || {}).value) || '').replace(/\\D/g, '').trim();
+      const th = TIER_THEMES[tier] || TIER_THEMES.special;
+      const box = document.getElementById('admin-preview-card-box');
+      const title = document.getElementById('adm-preview-title');
+      const desc = document.getElementById('adm-preview-desc');
+      const shownNum = custom || th.sampleNum;
+      applyCardThemeToEl(box, tier, shownNum);
+      if (title) title.innerHTML = esc(th.label) + ' -- <span dir="ltr" style="color:' + th.accent + ';">' + esc(shownNum) + '</span>';
+      if (desc) desc.textContent = 'تصميم مخصص لفئة ' + th.simCode + ' حسب نوعية الأرقام · تشفير ذكي · صلاحية الكود 5 دقائق.';
     }
 
     function setAdminMsg(txt, isErr) {
@@ -1702,6 +1869,7 @@ function renderAdminConsoleView({ model, authed }) {
       const tier = ((document.getElementById('adm-card-tier') || {}).value) || 'special';
       const customNumber = (((document.getElementById('adm-card-custom-num') || {}).value) || '').trim();
       const box = document.getElementById('adm-issued-card-result');
+      const th = TIER_THEMES[tier] || TIER_THEMES.special;
 
       const res = await fetch('/api/cards/issue', {
         method: 'POST',
@@ -1723,9 +1891,10 @@ function renderAdminConsoleView({ model, authed }) {
       const c = data.card;
       if (box) {
         box.style.display = 'block';
+        applyCardThemeToEl(box, c.tier || tier, c.number);
         box.innerHTML =
-          '<div class="between"><span class="sim-chip">📡 ' + esc(c.simCode) + ' · معتمد</span><span class="muted" dir="ltr">' + esc(c.refId) + '</span></div>' +
-          '<div style="margin-top:10px;font-size:15px;font-weight:800;">رقم الشريحة: <span dir="ltr" style="color:#38bdf8;">' + esc(c.number) + '</span></div>' +
+          '<div class="between"><span class="sim-chip">📡 ' + esc(c.simCode) + ' · ' + esc(c.number) + '</span><span class="muted" dir="ltr">' + esc(c.refId) + '</span></div>' +
+          '<div style="margin-top:10px;font-size:15px;font-weight:800;">رقم الشريحة: <span dir="ltr" style="color:' + th.accent + ';">' + esc(c.number) + '</span></div>' +
           '<div style="margin-top:6px;font-size:15px;font-weight:800;">كود التفعيل: <span dir="ltr" style="color:#6ee7b7;">' + esc(c.activationCode) + '</span></div>' +
           '<div class="muted" style="margin-top:6px;">المستفيد: ' + esc(c.holderName) + ' · ' + esc(c.tierNameAr) + '</div>';
       }
@@ -1909,6 +2078,10 @@ function renderAdminConsoleView({ model, authed }) {
 
       const lineSel = document.getElementById('adm-active-line-select');
       if (lineSel) lineSel.addEventListener('change', syncActiveLineBadge);
+      const tierSel = document.getElementById('adm-card-tier');
+      if (tierSel) tierSel.addEventListener('change', updateAdminPreviewByTier);
+      const customNumInp = document.getElementById('adm-card-custom-num');
+      if (customNumInp) customNumInp.addEventListener('input', updateAdminPreviewByTier);
 
       const ops = {
         admSendSysMessage,
@@ -1937,6 +2110,7 @@ function renderAdminConsoleView({ model, authed }) {
         if (fn) btn.addEventListener('click', fn);
       });
 
+      updateAdminPreviewByTier();
       populateLineSelect(ISSUED_CARDS);
       renderSubscribersList(ISSUED_CARDS);
       renderErrorsAndReports();
@@ -1966,6 +2140,10 @@ function renderClientView({ model }) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/jpeg" href="/brand-icon.png" />
+  <link rel="apple-touch-icon" href="/brand-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>${escapeHtml(model.appName)}</title>
   <style>
     :root {
@@ -1999,6 +2177,18 @@ function renderClientView({ model }) {
       padding: 15px 16px;
       border-radius: 16px;
       margin-bottom: 12px;
+    }
+    .client-brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .client-brand-img {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 1px solid rgba(56,189,248,0.45);
     }
     .ticker {
       background: rgba(45,212,191,0.09);
@@ -2077,8 +2267,8 @@ function renderClientView({ model }) {
     }
     .sanad-sim-card {
       position: relative;
-      background: linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%);
-      border: 1.5px solid rgba(250,204,21,0.65);
+      background: var(--card-bg, linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%));
+      border: 1.5px solid var(--card-border, rgba(56,189,248,0.72));
       border-radius: 18px;
       padding: 16px 18px;
       margin-top: 12px;
@@ -2089,29 +2279,23 @@ function renderClientView({ model }) {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(6,15,28,0.72);
-      border: 1px solid rgba(56,189,248,0.45);
+      background: rgba(6,15,28,0.75);
+      border: 1px solid rgba(255,255,255,0.22);
       border-radius: 12px;
       padding: 5px 11px;
     }
-    .sanad-emblem-mark {
+    .sanad-emblem-img {
       width: 24px;
       height: 24px;
       border-radius: 7px;
-      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
-      color: #042f2e;
-      font-weight: 900;
-      font-size: 13px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      object-fit: cover;
     }
     .sim-chip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: linear-gradient(135deg, #facc15, #ca8a04);
-      color: #1e1502;
+      background: var(--chip-bg, linear-gradient(135deg, #7dd3fc, #0284c7));
+      color: var(--chip-color, #062438);
       font-weight: 900;
       font-size: 11px;
       padding: 5px 11px;
@@ -2124,7 +2308,7 @@ function renderClientView({ model }) {
       display: inline-flex;
       flex-direction: column;
       align-items: center;
-      border: 2px solid #facc15;
+      border: 2px solid var(--card-border, #38bdf8);
     }
     .card-qr-canvas {
       width: 108px;
@@ -2284,9 +2468,12 @@ function renderClientView({ model }) {
   <div class="container">
     <header>
       <div class="between">
-        <div>
-          <div id="hdr-app-name" style="font-size:18px;font-weight:800;">${escapeHtml(model.appName)}</div>
-          <div id="hdr-notice" class="muted" style="margin-top:4px;">${escapeHtml(model.adminNotice)}</div>
+        <div class="client-brand-wrap">
+          <img src="/brand-icon.png" alt="Sanad" class="client-brand-img" />
+          <div>
+            <div id="hdr-app-name" style="font-size:18px;font-weight:800;">${escapeHtml(model.appName)}</div>
+            <div id="hdr-notice" class="muted" style="margin-top:4px;">${escapeHtml(model.adminNotice)}</div>
+          </div>
         </div>
         <div class="row">
           <button id="lang-toggle-btn" class="btn btn-sky" type="button" data-action="toggleLanguage">English / عربي</button>
@@ -2586,6 +2773,44 @@ function renderClientView({ model }) {
     const IVR_AUDIO_URL = ${ivrUrlJson};
     const CODE_TTL_SECONDS = 300;
 
+    const TIER_STYLES = {
+      special: {
+        cardBg: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)',
+        border: 'rgba(192,132,252,0.8)',
+        chipBg: 'linear-gradient(135deg, #e879f9, #9333ea)',
+        chipColor: '#1b0633',
+        accent: '#e879f9'
+      },
+      diamond: {
+        cardBg: 'linear-gradient(135deg, #101d3b 0%, #243b7a 52%, #091124 100%)',
+        border: 'rgba(129,140,248,0.8)',
+        chipBg: 'linear-gradient(135deg, #c4b5fd, #6366f1)',
+        chipColor: '#111842',
+        accent: '#a5b4fc'
+      },
+      gold: {
+        cardBg: 'linear-gradient(135deg, #241907 0%, #593c0b 52%, #120d04 100%)',
+        border: 'rgba(250,204,21,0.85)',
+        chipBg: 'linear-gradient(135deg, #fde047, #ca8a04)',
+        chipColor: '#291d00',
+        accent: '#facc15'
+      },
+      silver: {
+        cardBg: 'linear-gradient(135deg, #192433 0%, #334863 52%, #0d141f 100%)',
+        border: 'rgba(203,213,225,0.78)',
+        chipBg: 'linear-gradient(135deg, #f1f5f9, #94a3b8)',
+        chipColor: '#0f172a',
+        accent: '#e2e8f0'
+      },
+      essential: {
+        cardBg: 'linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)',
+        border: 'rgba(56,189,248,0.72)',
+        chipBg: 'linear-gradient(135deg, #7dd3fc, #0284c7)',
+        chipColor: '#062438',
+        accent: '#38bdf8'
+      }
+    };
+
     const COUNTRIES_LIST = [
       { code: 'GLOBAL', ar: 'العالم / نطاق دولي عام', en: 'Global / Worldwide' },
       { code: 'YE', ar: 'اليمن', en: 'Yemen' },
@@ -2698,12 +2923,12 @@ function renderClientView({ model }) {
       return String(raw || '')
         .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
         .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
-        .replace(/\s+/g, '')
+        .replace(/\\s+/g, '')
         .trim();
     }
 
     function isValidEmail(val) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(val || '').trim());
+      return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(String(val || '').trim());
     }
 
     function populateCountriesSelect() {
@@ -2838,21 +3063,35 @@ function renderClientView({ model }) {
       });
     }
 
+    function applyTierStyleToContainers(card) {
+      const st = TIER_STYLES[(card && card.tier) || 'essential'] || TIER_STYLES.essential;
+      ['onboarding-card-preview', 'unlocked-card-box', 'active-card-drawer'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.style.setProperty('--card-bg', st.cardBg);
+          el.style.setProperty('--card-border', st.border);
+          el.style.setProperty('--chip-bg', st.chipBg);
+          el.style.setProperty('--chip-color', st.chipColor);
+        }
+      });
+    }
+
     function renderPassCardHtml(card) {
       const pack = I18N[currentLang];
       const simCode = card.simCode || 'SIM-ESS';
+      const st = TIER_STYLES[card.tier || 'essential'] || TIER_STYLES.essential;
       const tierLabel = currentLang === 'en' ? (card.tierNameEn || simCode) : (card.tierNameAr || simCode);
       const brandName = currentLang === 'en' ? 'SANAD SIM' : 'شريحة سند';
       const qrPayload = 'SANAD|NUM:' + (card.number || '') + '|CODE:' + card.activationCode + '|SIM:' + simCode;
       return (
         '<div class="between">' +
-          '<div class="sanad-brand-emblem"><span class="sanad-emblem-mark">س</span><span style="font-weight:900;font-size:12px;color:#e0f2fe;">' + esc(brandName) + '</span></div>' +
-          '<span class="sim-chip">📡 ' + esc(simCode) + ' · 88XXXXXX</span>' +
+          '<div class="sanad-brand-emblem"><img src="/brand-icon.png" alt="Sanad" class="sanad-emblem-img" /><span style="font-weight:900;font-size:12px;color:#e0f2fe;">' + esc(brandName) + '</span></div>' +
+          '<span class="sim-chip">📡 ' + esc(simCode) + ' · ' + esc(card.number || '') + '</span>' +
           '<span class="muted" dir="ltr">' + esc(card.refId) + '</span>' +
         '</div>' +
         '<div class="between" style="margin-top:12px;align-items:center;">' +
           '<div style="flex:1;min-width:210px;">' +
-            '<div style="font-size:15px;font-weight:800;">' + esc(pack.cardNumberLbl) + ': <span dir="ltr" style="color:#38bdf8;">' + esc(card.number) + '</span></div>' +
+            '<div style="font-size:15px;font-weight:800;">' + esc(pack.cardNumberLbl) + ': <span dir="ltr" style="color:' + st.accent + ';">' + esc(card.number) + '</span></div>' +
             '<div style="font-size:15px;font-weight:800;margin-top:6px;">' + esc(pack.cardCodeLbl) + ': <span dir="ltr" style="color:#6ee7b7;">' + esc(card.activationCode) + '</span></div>' +
             '<div class="muted" style="margin-top:6px;">' + esc(tierLabel) + (card.holderName ? ' · ' + esc(card.holderName) : '') + '</div>' +
           '</div>' +
@@ -2908,6 +3147,7 @@ function renderClientView({ model }) {
     function toggleLanguage() {
       applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
       if (sessionCard && sessionCard.number) {
+        applyTierStyleToContainers(sessionCard);
         ['onboarding-card-preview', 'unlocked-card-box', 'active-card-drawer'].forEach((id) => {
           const el = document.getElementById(id);
           if (el && el.style.display !== 'none') el.innerHTML = renderPassCardHtml(sessionCard);
@@ -2987,6 +3227,7 @@ function renderClientView({ model }) {
       if (!res.ok || !data.ok || !data.card) { if (fb) fb.textContent = data.error || 'Error'; return; }
       sessionCard = data.card;
       sessionNumber = data.card.number;
+      applyTierStyleToContainers(data.card);
       startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
       const numEl = document.getElementById('onb-number');
       const codeEl = document.getElementById('onb-code');
@@ -3030,6 +3271,7 @@ function renderClientView({ model }) {
       if (!res.ok || !data.ok || !data.card) { if (fb) fb.textContent = data.error || 'Not found'; return; }
       sessionCard = data.card;
       sessionNumber = data.card.number;
+      applyTierStyleToContainers(data.card);
       startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
       const numEl = document.getElementById('onb-number');
       const codeEl = document.getElementById('onb-code');
@@ -3054,6 +3296,7 @@ function renderClientView({ model }) {
       const data = await res.json();
       if (res.ok && data.ok && data.card) {
         sessionCard = data.card;
+        applyTierStyleToContainers(data.card);
         const box = document.getElementById('unlocked-card-box');
         if (box) { box.style.display = 'block'; box.innerHTML = renderPassCardHtml(data.card); }
         drawCardQrOnCanvases(data.card);
@@ -3078,10 +3321,24 @@ function renderClientView({ model }) {
         setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Expired' : 'انتهت المهلة');
         return;
       }
-      sessionNumber = numVal;
+
+      const verifyRes = await fetch('/api/cards/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ number: numVal, activationCode: codeVal })
+      });
+      const verifyData = await verifyRes.json();
+      if (!verifyRes.ok || !verifyData.ok) {
+        setFieldError('onb-code', 'err-onb-code', verifyData.error || (currentLang === 'en' ? 'Invalid code' : 'كود التفعيل غير صحيح أو منتهي'));
+        return;
+      }
+
+      sessionCard = verifyData.card || sessionCard;
+      sessionNumber = (verifyData.card && verifyData.card.number) || numVal;
       sessionCode = codeVal;
       sessionActivated = true;
       forceShowOnboarding = false;
+      if (sessionCard) applyTierStyleToContainers(sessionCard);
       const banner = document.getElementById('activation-success-banner');
       if (banner) { banner.textContent = currentLang === 'en' ? '🎉 Service activated.' : '🎉 تم تفعيل الخدمة بنجاح.'; banner.style.display = 'block'; }
       updatePlatformAccessState();
@@ -3254,7 +3511,7 @@ function renderClientView({ model }) {
         sendUnifiedEmailCopy, activateUnifiedService,
         toggleCardDrawer: () => {
           const d = document.getElementById('active-card-drawer');
-          if (d) { if (sessionCard) { d.innerHTML = renderPassCardHtml(sessionCard); drawCardQrOnCanvases(sessionCard); } d.style.display = d.style.display === 'none' ? 'block' : 'none'; }
+          if (d) { if (sessionCard) { applyTierStyleToContainers(sessionCard); d.innerHTML = renderPassCardHtml(sessionCard); drawCardQrOnCanvases(sessionCard); } d.style.display = d.style.display === 'none' ? 'block' : 'none'; }
         },
         reopenOnboardingDrawer: () => { forceShowOnboarding = true; updatePlatformAccessState(); },
         playRealIvrGreeting, stopRealIvrGreeting, toggleReadingGuide,
@@ -3333,6 +3590,24 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+  if (req.method === 'GET' && (pathname === '/brand-icon.png' || pathname === '/favicon.ico')) {
+    const iconFile = resolveBrandIconPath();
+    if (iconFile) {
+      try {
+        const ext = path.extname(iconFile).toLowerCase();
+        const mime = ext === '.png' ? 'image/png' : 'image/jpeg';
+        const buf = fs.readFileSync(iconFile);
+        res.writeHead(200, {
+          'Content-Type': mime,
+          'Cache-Control': 'public, max-age=86400'
+        });
+        return res.end(buf);
+      } catch (_) {}
+    }
+    res.writeHead(204);
+    return res.end();
+  }
+
   if (req.method === 'POST' && pathname === '/api/client/error-log') {
     const body = await readJsonBody(req);
     logErrorAttempt(body.source || 'client', body.detail || 'خطأ في واجهة العميل');
@@ -3346,13 +3621,12 @@ const server = http.createServer(async (req, res) => {
       start_url: '/',
       display: 'standalone',
       background_color: '#060f1c',
-      theme_color: '#0d1b30'
+      theme_color: '#0d1b30',
+      icons: [
+        { src: '/brand-icon.png', sizes: '192x192', type: 'image/jpeg', purpose: 'any' },
+        { src: '/brand-icon.png', sizes: '512x512', type: 'image/jpeg', purpose: 'any maskable' }
+      ]
     });
-  }
-
-  if (req.method === 'GET' && pathname === '/favicon.ico') {
-    res.writeHead(204);
-    return res.end();
   }
 
   if (req.method === 'GET' && pathname === '/api/admin/subscribers-stats') {
@@ -3722,6 +3996,31 @@ const server = http.createServer(async (req, res) => {
     markDirty(true);
 
     return sendJson(res, 200, { ok: true, card, ttlSeconds: 300 });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/cards/verify') {
+    const body = await readJsonBody(req);
+    const numVal = String(body.number || '').replace(/\D/g, '').trim();
+    const codeVal = String(body.activationCode || '').replace(/\D/g, '').trim();
+    if (!/^\d{8}$/.test(codeVal)) {
+      logErrorAttempt('card_verify', 'محاولة تحقق بكود غير مكون من 8 أرقام');
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يتكون من 8 أرقام.' });
+    }
+    const card = findCardByNumberOrCode(numVal, codeVal);
+    if (!card || !safeEqual(card.activationCode, codeVal)) {
+      logErrorAttempt('card_verify', `فشل تحقق الكود للرقم ${numVal || codeVal}`);
+      return sendJson(res, 401, { ok: false, error: 'رقم الشريحة أو كود التفعيل غير صحيح.' });
+    }
+    if (card.revoked) {
+      logErrorAttempt('card_verify', `محاولة تفعيل شريحة موقوفة ${card.number}`);
+      return sendJson(res, 403, { ok: false, error: 'هذه الشريحة موقوفة من الإدارة.' });
+    }
+    const expMs = Date.parse(card.expiresAt || '');
+    if (Number.isFinite(expMs) && Date.now() > expMs) {
+      logErrorAttempt('card_verify', `انتهاء صلاحية كود الشريحة ${card.number}`);
+      return sendJson(res, 410, { ok: false, error: 'انتهت مهلة صلاحية كود التفعيل (5 دقائق).' });
+    }
+    return sendJson(res, 200, { ok: true, card });
   }
 
   if (req.method === 'GET' && pathname === '/api/cards/lookup') {

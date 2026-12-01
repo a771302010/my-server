@@ -19,16 +19,16 @@ if (!fs.existsSync(DATA_DIR)) {
 
 const defaultState = {
   appName: 'برنامج سند -- المنصة الشاملة للاتصال والإعلام والخدمات الذكية',
-  radioTitle: 'راديو سند إف إم المباشر',
-  radioTicker: 'بث مباشر على مدار الساعة: إذاعة القرآن الكريم، القرآن الكريم، مواقيت الصلاة، راديو سند إف إم، تقنية، ذكاء اصطناعي، وأقمار صناعية.',
+  radioTitle: 'راديو سند إف إم',
+  radioTicker: 'بث مباشر على مدار الساعة: راديو سند، إذاعة القرآن الكريم المباشرة، القرآن الكريم، مواقيت الصلاة، الطقس، والبورصة.',
   adminNotice: 'النظام متصل ويعمل بكامل بروتوكولات الاتصال والراديو والقرآن ومواقيت الصلاة والأسواق.',
   maintenanceMode: false,
   chatLocked: false,
   callsLocked: false,
   streams: [
+    { name: 'راديو سند إف إم المباشر', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
     { name: 'إذاعة القرآن الكريم المباشرة', url: 'https://n01.radiojar.com/8s5u5tpdtwzuv' },
-    { name: 'بث سند إف إم المباشر', url: 'https://stream.zeno.fm/0r0xa792kwzuv' },
-    { name: 'بث إذاعي إخباري احتياطي', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
+    { name: 'بث إذاعي إخباري مباشر', url: 'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio' }
   ],
   usersCount: 132,
   calls: [
@@ -44,7 +44,7 @@ const defaultState = {
     {
       id: 'msg-1',
       sender: 'بروتوكول سند',
-      text: 'مرحباً بك في نظام سند. القرآن الكريم، مواقيت الصلاة، الراديو، الدردشة، والمكالمات مفعّلة بالكامل.',
+      text: 'مرحباً بك في نظام سند. الدردشة والمكالمات والراديو والقرآن ومواقيت الصلاة والبورصة مفعّلة بالكامل.',
       ts: new Date().toISOString()
     }
   ],
@@ -428,7 +428,7 @@ function renderAdminDashboardHtml(authed) {
         <input id="cfg-appName" value="${escapeHtml(state.appName)}" />
       </div>
       <div style="margin-bottom:12px;">
-        <label>اسم محطة الراديو</label>
+        <label>اسم الراديو الرئيسي</label>
         <input id="cfg-radioTitle" value="${escapeHtml(state.radioTitle)}" />
       </div>
       <div style="margin-bottom:12px;">
@@ -676,7 +676,7 @@ function buildClientHtml() {
     }
     .surah-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-      gap: 8px; margin-top: 12px; max-height: 310px; overflow-y: auto;
+      gap: 8px; margin-top: 12px; max-height: 290px; overflow-y: auto;
     }
     .surah-btn {
       background: var(--panel2); border: 1px solid var(--border);
@@ -717,29 +717,71 @@ function buildClientHtml() {
     </div>
     ` : `
     <div class="tabs">
-      <button class="tab-btn active" type="button" onclick="switchTab('quran', this)">القرآن الكريم وإذاعة القرآن</button>
-      <button class="tab-btn" type="button" onclick="switchTab('prayers', this)">مواقيت الصلاة</button>
-      <button class="tab-btn" type="button" onclick="switchTab('radio', this)">راديو سند والاتصال</button>
-      <button class="tab-btn" type="button" onclick="switchTab('chat', this)">الدردشة والرسائل</button>
-      <button class="tab-btn" type="button" onclick="switchTab('calls', this)">المكالمات</button>
-      <button class="tab-btn" type="button" onclick="switchTab('tools', this)">الطقس والبورصة والأدوات</button>
+      <button class="tab-btn active" type="button" onclick="switchTab('radio_market_prayers', this)">راديو سند والبورصة والطقس والمواقيت</button>
+      <button class="tab-btn" type="button" onclick="switchTab('quran', this)">القرآن الكريم</button>
+      <button class="tab-btn" type="button" onclick="switchTab('comm_tools', this)">الدردشة والرسائل والمكالمات والأدوات</button>
     </div>
 
-    <!-- 1. القرآن الكريم وإذاعة القرآن -->
-    <div id="pane-quran" class="pane active">
+    <!-- 1. راديو سند (وبداخله القناة الثانية: إذاعة القرآن الكريم المباشرة) + البورصة + الطقس + مواقيت الصلاة -->
+    <div id="pane-radio_market_prayers" class="pane active">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div>
-            <strong style="font-size:16px;">إذاعة القرآن الكريم المباشرة والقرآن الكريم</strong>
-            <div class="muted">استمع إلى إذاعة القرآن المباشرة أو اختر أي سورة من سور القرآن الكريم</div>
+            <strong style="font-size:16px;">${escapeHtml(state.radioTitle)}</strong>
+            <div class="muted">القناة الأولى: راديو سند · القناة الثانية: إذاعة القرآن الكريم المباشرة (البث الحي)</div>
           </div>
           <div class="row">
-            <button class="btn" type="button" onclick="triggerRealQuranNow()">إذاعة القرآن المباشرة</button>
-            <button class="btn btn-ghost" type="button" onclick="stopSanadRadioFm()">إيقاف الصوت</button>
+            <button id="btn-toggle-radio" data-radio-toggle class="btn" type="button" onclick="playChannelAtIndex(0)">تشغيل راديو سند</button>
+            <button class="btn btn-sky" type="button" onclick="playChannelAtIndex(1)">القناة 2: إذاعة القرآن المباشرة</button>
+            <button class="btn btn-amber" type="button" onclick="nextRadioStation()">القناة التالية</button>
+            <button class="btn btn-ghost" type="button" onclick="stopSanadRadioFm()">إيقاف</button>
           </div>
         </div>
+        <div id="radio-ai-host-box" class="mini-box" style="margin-top:12px;color:#bae6fd;">
+          جاهز للبث المباشر -- راديو سند وإذاعة القرآن الكريم المباشرة.
+        </div>
+      </div>
+
+      <div class="card" id="market-pulse-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <strong>البورصة العالمية والعملات والذهب</strong>
+          <button class="btn" type="button" onclick="refreshMarketPulse()">تحديث السوق</button>
+        </div>
+        <div id="market-pulse-status" class="muted" style="margin-top:8px;">جاري تحميل بيانات البورصة والعملات...</div>
+        <div id="market-pulse-grid" class="grid-cards"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <strong>الطقس والرياح والبحار</strong>
+          <button class="btn btn-sky" type="button" onclick="refreshWeatherAndMarine()">تحديث الطقس</button>
+        </div>
+        <div id="weather-marine-status" class="muted" style="margin-top:8px;">جاري تحميل بيانات الطقس...</div>
+        <div id="weather-marine-grid" class="grid-cards"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <strong>مواقيت الصلاة اليومية</strong>
+          <button class="btn btn-amber" type="button" onclick="refreshPrayerTimes()">تحديث مواقيت الصلاة</button>
+        </div>
+        <div id="prayer-times-status" class="muted" style="margin-top:8px;">جاري تحميل مواقيت الصلاة...</div>
+        <div id="prayer-times-grid" class="grid-cards"></div>
+      </div>
+    </div>
+
+    <!-- 2. القرآن الكريم (السور الكاملة والاستماع) -->
+    <div id="pane-quran" class="pane">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <strong style="font-size:16px;">مصحف القرآن الكريم (الاستماع للسور)</strong>
+            <div class="muted">اختر أي سورة من سور القرآن الكريم للاستماع المباشر</div>
+          </div>
+          <button class="btn btn-ghost" type="button" onclick="stopSanadRadioFm()">إيقاف الصوت</button>
+        </div>
         <div id="quran-player-status" class="mini-box" style="margin-top:12px;color:#86efac;">
-          جاهز للاستماع إلى إذاعة القرآن الكريم أو اختيار أي سورة من القائمة أدناه.
+          اختر سورة من القائمة أدناه لبدء الاستماع.
         </div>
         <div class="row" style="margin-top:12px;">
           <input id="surah-search" placeholder="ابحث عن اسم سورة أو رقمها (مثال: البقرة، يس، الملك)..." oninput="filterSurahs()" style="max-width:360px;" />
@@ -749,59 +791,20 @@ function buildClientHtml() {
       </div>
     </div>
 
-    <!-- 2. مواقيت الصلاة -->
-    <div id="pane-prayers" class="pane">
+    <!-- 3. الدردشة والرسائل والمكالمات والأدوات -->
+    <div id="pane-comm_tools" class="pane">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div>
-            <strong style="font-size:16px;">مواقيت الصلاة اليومية</strong>
-            <div class="muted">مواقيت الفجر، الشروق، الظهر، العصر، المغرب، والعشاء</div>
-          </div>
-          <button class="btn btn-sky" type="button" onclick="refreshPrayerTimes()">تحديث مواقيت الصلاة</button>
-        </div>
-        <div id="prayer-times-status" class="muted" style="margin-top:8px;">جاري تحميل مواقيت الصلاة...</div>
-        <div id="prayer-times-grid" class="grid-cards"></div>
-      </div>
-    </div>
-
-    <!-- 3. راديو سند -->
-    <div id="pane-radio" class="pane">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <div>
-            <strong style="font-size:16px;">${escapeHtml(state.radioTitle)}</strong>
-            <div class="muted">بث إذاعي مباشر متعدد القنوات مع تبديل تلقائي عند الانقطاع</div>
-          </div>
-          <div class="row">
-            <button id="btn-toggle-radio" data-radio-toggle class="btn" type="button" onclick="toggleSanadRadioFm()">تشغيل راديو سند إف إم</button>
-            <button class="btn btn-sky" type="button" onclick="triggerRealQuranNow()">إذاعة القرآن الآن</button>
-            <button class="btn btn-amber" type="button" onclick="nextRadioStation()">المحطة التالية</button>
-            <button class="btn btn-ghost" type="button" onclick="stopSanadRadioFm()">إيقاف</button>
-          </div>
-        </div>
-        <div id="radio-ai-host-box" class="mini-box" style="margin-top:12px;color:#bae6fd;">
-          جاهز للبث المباشر -- اضغط على زر التشغيل لبدء الاستماع فوراً.
-        </div>
-      </div>
-    </div>
-
-    <!-- 4. الدردشة والرسائل -->
-    <div id="pane-chat" class="pane">
-      <div class="card">
-        <strong>ساحة الدردشة والرسائل الفورية</strong>
-        <div id="chat-list" style="margin-top:10px;max-height:280px;overflow-y:auto;"></div>
+        <strong>الدردشة والرسائل الفورية</strong>
+        <div id="chat-list" style="margin-top:10px;max-height:240px;overflow-y:auto;"></div>
         <div class="row" style="margin-top:10px;">
           <input id="chat-sender" placeholder="اسم المرسل (اختياري)" style="max-width:200px;" />
           <input id="chat-input" placeholder="${state.chatLocked ? 'الدردشة مقفلة مؤقتاً' : 'اكتب رسالتك هنا...'}" ${state.chatLocked ? 'disabled' : ''} style="flex:1;min-width:180px;" onkeydown="if(event.key==='Enter')sendChatMessage()" />
           <button class="btn" type="button" ${state.chatLocked ? 'disabled' : ''} onclick="sendChatMessage()">إرسال</button>
         </div>
       </div>
-    </div>
 
-    <!-- 5. المكالمات -->
-    <div id="pane-calls" class="pane">
       <div class="card">
-        <strong>مركز المكالمات والاتصال المباشر</strong>
+        <strong>المكالمات والاتصال المباشر</strong>
         <div class="muted" style="margin-top:4px;">بدء جلسات اتصال صوتي أو مرئي أو قناة اتصال آمنة</div>
         <div class="row" style="margin-top:12px;">
           <input id="call-target" placeholder="رقم أو اسم جهة الاتصال أو القناة" ${state.callsLocked ? 'disabled' : ''} style="max-width:260px;" />
@@ -818,31 +821,10 @@ function buildClientHtml() {
         </div>
         <div id="calls-history-list" style="margin-top:12px;"></div>
       </div>
-    </div>
-
-    <!-- 6. الطقس والبورصة والأدوات -->
-    <div id="pane-tools" class="pane">
-      <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <strong>الرصد الجوي والبحري والأقمار الصناعية</strong>
-          <button class="btn btn-sky" type="button" onclick="refreshWeatherAndMarine()">تحديث الطقس</button>
-        </div>
-        <div id="weather-marine-status" class="muted" style="margin-top:8px;">جاهز لجلب بيانات الطقس...</div>
-        <div id="weather-marine-grid" class="grid-cards"></div>
-      </div>
-
-      <div class="card" id="market-pulse-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <strong>البورصة والأسواق المالية والعملات والذهب</strong>
-          <button class="btn" type="button" onclick="refreshMarketPulse()">تحديث السوق</button>
-        </div>
-        <div id="market-pulse-status" class="muted" style="margin-top:8px;">جاهز لجلب بيانات السوق...</div>
-        <div id="market-pulse-grid" class="grid-cards"></div>
-      </div>
 
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <strong>التحقق الأمني (8 أرقام)</strong>
+          <strong>الأدوات والتحقق الأمني (8 أرقام)</strong>
           <button class="btn btn-amber" type="button" onclick="requestSecurityCode()">توليد رمز تحقق 8 أرقام</button>
         </div>
         <div id="security-code-box" class="mini-box" style="margin-top:10px;">
@@ -867,12 +849,9 @@ function buildClientHtml() {
       if (target) target.classList.add('active');
       if (btnEl) btnEl.classList.add('active');
       if (name === 'quran' && !allSurahs.length) loadQuranSurahs();
-      if (name === 'prayers') refreshPrayerTimes();
-      if (name === 'chat') loadMessages();
-      if (name === 'calls') loadCalls();
-      if (name === 'tools') {
-        refreshWeatherAndMarine();
-        refreshMarketPulse();
+      if (name === 'comm_tools') {
+        loadMessages();
+        loadCalls();
       }
     }
 
@@ -891,7 +870,7 @@ function buildClientHtml() {
     function syncRadioButtonsUi() {
       const btns = document.querySelectorAll('[data-radio-toggle], #btn-toggle-radio');
       btns.forEach((btn) => {
-        btn.textContent = sanadRadioPlaying ? 'إيقاف الراديو' : 'تشغيل راديو سند إف إم';
+        btn.textContent = sanadRadioPlaying ? 'إيقاف الراديو' : 'تشغيل راديو سند';
       });
     }
 
@@ -929,13 +908,17 @@ function buildClientHtml() {
       }
     }
 
-    async function playStreamAtIndex(startIndex) {
+    async function playChannelAtIndex(targetIndex) {
       if (!sanadRadioAudio) {
         sanadRadioAudio = new Audio();
         sanadRadioAudio.preload = 'none';
       }
+      if (sanadRadioPlaying && sanadRadioStreamIndex === targetIndex) {
+        stopSanadRadioFm();
+        return false;
+      }
       for (let i = 0; i < SANAD_RADIO_STREAMS.length; i++) {
-        const idx = (startIndex + i) % SANAD_RADIO_STREAMS.length;
+        const idx = (targetIndex + i) % SANAD_RADIO_STREAMS.length;
         const stream = SANAD_RADIO_STREAMS[idx];
         setRadioHostStatus('جاري الاتصال بـ: ' + stream.name + '...');
         try {
@@ -954,22 +937,9 @@ function buildClientHtml() {
       return false;
     }
 
-    async function toggleSanadRadioFm() {
-      if (sanadRadioPlaying) {
-        stopSanadRadioFm();
-        return;
-      }
-      await playStreamAtIndex(sanadRadioStreamIndex);
-    }
-
-    async function triggerRealQuranNow() {
-      const qIdx = SANAD_RADIO_STREAMS.findIndex((s) => (s.name || '').includes('القرآن'));
-      await playStreamAtIndex(qIdx >= 0 ? qIdx : 0);
-    }
-
     async function nextRadioStation() {
       const nextIdx = (sanadRadioStreamIndex + 1) % SANAD_RADIO_STREAMS.length;
-      await playStreamAtIndex(nextIdx);
+      await playChannelAtIndex(nextIdx);
     }
 
     function renderSurahs(list) {
@@ -1224,8 +1194,9 @@ function buildClientHtml() {
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      if (document.getElementById('surahs-grid')) {
-        loadQuranSurahs();
+      if (document.getElementById('market-pulse-status')) {
+        refreshMarketPulse();
+        refreshWeatherAndMarine();
         refreshPrayerTimes();
       }
     });
@@ -1475,6 +1446,7 @@ const server = http.createServer(async (req, res) => {
       if (t) {
         return sendJson(res, 200, {
           ok: true,
+          live: true,
           status: 'تم تحديث مواقيت الصلاة مباشرة.',
           times: [
             { label: 'الفجر', time: t.Fajr },
@@ -1489,7 +1461,8 @@ const server = http.createServer(async (req, res) => {
     } catch (_) {}
     return sendJson(res, 200, {
       ok: true,
-      status: 'تم عرض مواقيت الصلاة المرجعية.',
+      live: false,
+      status: 'تعذر الاتصال بالخدمة المباشرة حالياً -- عرض مواقيت الصلاة المرجعية.',
       times: [
         { label: 'الفجر', time: '05:05' },
         { label: 'الشروق', time: '06:24' },

@@ -14,11 +14,11 @@
   "channels": [
     {
       "code": "SND-AI-01",
-      "freq": "SANAD AI · البث الذكي المتواصل",
+      "freq": "SANAD AI · البث الذكي والمقاطع الصوتية",
       "frequency": "SANAD AI LIVE",
       "country": "GLOBAL",
       "partnerType": "sanad_ai",
-      "name": "SANAD AI · راديو سند الذكي",
+      "name": "SANAD AI · راديو سند الذكي العالمي",
       "url": "/public/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,
@@ -27,7 +27,7 @@
     },
     {
       "code": "QRN-02",
-      "freq": "القناة الثانية · القرآن الكريم",
+      "freq": "القناة الثانية · القرآن الكريم (بث مباشر)",
       "frequency": "LIVE STREAM",
       "country": "GLOBAL",
       "partnerType": "live_stream",
@@ -45,6 +45,19 @@
       "country": "INTL",
       "partnerType": "partner_fm",
       "name": "قناة الشركاء والترددات · سند",
+      "url": "/public/radio/track-01.mp3",
+      "autoQueue": true,
+      "loopSingle": true,
+      "enabled": true,
+      "kind": "anthems_live"
+    },
+    {
+      "code": "NSH-03",
+      "freq": "القناة الثالثة · أناشيد ومقاطع مختارة",
+      "frequency": "AUDIO STREAM",
+      "country": "GLOBAL",
+      "partnerType": "sanad_ai",
+      "name": "مقاطع وأناشيد · SANAD AI",
       "url": "/public/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,

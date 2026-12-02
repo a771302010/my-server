@@ -1,167 +1,118 @@
 const crypto = require('crypto');
-const { state, saveState } = require('../core/store');
-const { validateContactRule } = require('../core/validators');
-const { sendAutoPbxWelcome } = require('../services/pbxService');
-const {
-  createPermanentSession,
-  resolvePermanentSession,
-  toClientSafeSession
-} = require('../services/sessionService');
+const { ADMIN_SECRET } = require('../config/settings');
+const { state, saveState, TIER_CATALOG } = require('../core/store');
 
-async function handleClientApi({ pathname, method, query, body, sendJson }) {
-  // تفعيل دائم للعميل
-  if (pathname === '/api/session/activate' && method === 'POST') {
-    const cleanCard = String(body.cardNumber || '').trim();
-    const cleanCode = String(body.code || '').trim();
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
-    if (!cleanCard || !cleanCode) {
-      return sendJson(400, {
-        ok: false,
-        code: 'MISSING_CARD_OR_CODE',
-        message: 'يرجى إدخال رقم البطاقة ورمز التفعيل.'
-      });
+function isAuthorized(req, body) {
+  const headerSecret = String(req.headers['x-admin-secret'] || '').trim();
+  const bodySecret = body && body.adminSecret ? String(body.adminSecret).trim() : '';
+  return safeEqual(headerSecret, ADMIN_SECRET) || safeEqual(bodySecret, ADMIN_SECRET);
+}
+
+function generateUniqueCardNumber(cardsObj) {
+  for (let i = 0; i < 50; i += 1) {
+    const suffix = String(crypto.randomInt(100000, 1000000));
+    const cardNumber = `88${suffix}`;
+    if (!cardsObj || !cardsObj[cardNumber]) {
+      return cardNumber;
     }
+  }
+  return `88${String(Date.now()).slice(-6)}`;
+}
 
-    const card = state.cards[cleanCard];
-    if (!card || String(card.code || '').trim() !== cleanCode) {
-      return sendJson(401, {
-        ok: false,
-        code: 'INVALID_CARD_OR_CODE',
-        message: 'رقم البطاقة أو رمز التفعيل غير صحيح.'
-      });
-    }
+function generateFourDigitCode() {
+  return String(crypto.randomInt(1000, 10000));
+}
 
-    const contactCheck = validateContactRule({ email: body.email, phone: body.phone });
-    if (!contactCheck.ok) {
-      return sendJson(400, {
-        ok: false,
-        code: contactCheck.code,
-        message: contactCheck.message
-      });
-    }
+function normalizeTier(rawTier) {
+  const t = String(rawTier || 'ESS').trim().toUpperCase();
+  return TIER_CATALOG[t] ? t : 'ESS';
+}
 
-    const resolvedName = String(body.subscriberName || card.subscriberName || '').trim();
-    card.activated = true;
-    card.permanent = true;
-    card.activatedAt = card.activatedAt || new Date().toISOString();
-    card.subscriberName = resolvedName;
-    card.email = contactCheck.email;
-    card.phone = contactCheck.phone;
-    card.primaryChannel = contactCheck.primaryChannel;
-    card.targetAddress = contactCheck.targetAddress;
+async function handleAdminApi({ req, pathname, method, body, sendJson }) {
+  if (!pathname.startsWith('/api/admin/')) return false;
 
-    const welcomeDispatch = await sendAutoPbxWelcome({
-      cardNumber: cleanCard,
-      subscriberName: resolvedName,
-      email: contactCheck.email,
-      phone: contactCheck.phone,
-      primaryChannel: contactCheck.primaryChannel,
-      targetAddress: contactCheck.targetAddress
-    });
-
-    const session = createPermanentSession({
-      cardNumber: cleanCard,
-      code: cleanCode,
-      contactCheck,
-      subscriberName: resolvedName
-    });
-
-    return sendJson(200, {
-      ok: true,
-      activated: true,
-      permanent: true,
-      hideOnboarding: true,
-      message: 'مبروك، تم تفعيل الخدمة بنجاح وتثبيتها بشكل دائم.',
-      welcomeChannel: welcomeDispatch.channel,
-      welcomeTarget: welcomeDispatch.target,
-      session: toClientSafeSession(session)
+  if (!isAuthorized(req, body)) {
+    return sendJson(403, {
+      ok: false,
+      message: 'غير مصرح بالدخول إلى صلاحيات الإدارة.'
     });
   }
 
-  // فحص حالة البقاء مفعّلاً دائماً
-  if (pathname === '/api/session/status' && method === 'GET') {
-    const session = resolvePermanentSession({
-      token: query.get('token'),
-      cardNumber: query.get('cardNumber')
-    });
+  if (pathname === '/api/admin/cards/issue' && method === 'POST') {
+    state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+    const tier = normalizeTier(body && body.tier);
+    const tierInfo = TIER_CATALOG[tier];
+    const cardNumber = generateUniqueCardNumber(state.cards);
+    const code = generateFourDigitCode();
 
-    if (!session) {
-      return sendJson(200, {
-        ok: true,
-        activated: false,
-        hideOnboarding: false,
-        session: null
-      });
-    }
+    state.cards[cardNumber] = {
+      cardNumber,
+      code,
+      tier,
+      tierLabel: tierInfo.label,
+      priceUsd: tierInfo.priceUsd,
+      subscriberName: body && body.subscriberName ? String(body.subscriberName).trim() : '',
+      activated: false,
+      permanent: true,
+      createdAt: new Date().toISOString()
+    };
 
+    saveState();
     return sendJson(200, {
       ok: true,
-      activated: true,
-      permanent: true,
-      hideOnboarding: true,
-      session: toClientSafeSession(session)
+      card: state.cards[cardNumber]
     });
   }
 
-  // قراءة ملخص الخدمات المفعلة للعميل (الرسائل، الراديو، الطقس والأسواق)
-  if (pathname === '/api/client/workspace' && method === 'GET') {
-    const session = resolvePermanentSession({
-      token: query.get('token'),
-      cardNumber: query.get('cardNumber')
-    });
-    if (!session) {
-      return sendJson(401, {
-        ok: false,
-        code: 'ACTIVATION_REQUIRED',
-        message: 'يرجى تفعيل الحساب أولاً للوصول إلى مساحة المشترك.'
-      });
-    }
+  if (pathname === '/api/admin/broadcast-update' && method === 'POST') {
+    state.radio = state.radio && typeof state.radio === 'object' ? state.radio : {};
+    state.marketAndWeather =
+      state.marketAndWeather && typeof state.marketAndWeather === 'object'
+        ? state.marketAndWeather
+        : {};
 
+    if (body && typeof body.streamTitle === 'string' && body.streamTitle.trim()) {
+      state.radio.streamTitle = body.streamTitle.trim();
+    }
+    if (body && typeof body.weather === 'string' && body.weather.trim()) {
+      state.marketAndWeather.weather = body.weather.trim();
+    }
+    if (body && typeof body.marketNote === 'string' && body.marketNote.trim()) {
+      state.marketAndWeather.marketNote = body.marketNote.trim();
+    }
+    state.marketAndWeather.updatedAt = new Date().toISOString();
+
+    saveState();
     return sendJson(200, {
       ok: true,
-      session: toClientSafeSession(session),
-      messages: state.messages.slice(-40),
       radio: state.radio,
       marketAndWeather: state.marketAndWeather
     });
   }
 
-  // إرسال رسالة داخل مساحة المشترك المفعّل
-  if (pathname === '/api/client/messages' && method === 'POST') {
-    const session = resolvePermanentSession({
-      token: body.token,
-      cardNumber: body.cardNumber
+  if (pathname === '/api/admin/overview' && (method === 'POST' || method === 'GET')) {
+    const cardsList = Object.values(state.cards || {});
+    const logsList = Array.isArray(state.dispatchLogs) ? state.dispatchLogs.slice(0, 50) : [];
+
+    return sendJson(200, {
+      ok: true,
+      cardsCount: cardsList.length,
+      cards: cardsList,
+      dispatchLogs: logsList,
+      paidOrdersCount: Array.isArray(state.paidOrders) ? state.paidOrders.length : 0
     });
-    if (!session) {
-      return sendJson(401, {
-        ok: false,
-        code: 'ACTIVATION_REQUIRED',
-        message: 'الحساب غير مفعّل.'
-      });
-    }
-
-    const text = String(body.text || '').trim();
-    if (!text) {
-      return sendJson(400, { ok: false, message: 'نص الرسالة مطلوب.' });
-    }
-
-    const msg = {
-      id: 'MSG-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
-      sender: session.subscriberName || `بطاقة ${session.cardNumber}`,
-      text,
-      createdAt: new Date().toISOString()
-    };
-
-    state.messages.push(msg);
-    if (state.messages.length > 200) {
-      state.messages = state.messages.slice(-200);
-    }
-    saveState();
-
-    return sendJson(200, { ok: true, messageItem: msg });
   }
 
-  return false;
+  return sendJson(404, { ok: false, message: 'مسار الإدارة غير موجود.' });
 }
 
-module.exports = { handleClientApi };
+module.exports = { handleAdminApi };

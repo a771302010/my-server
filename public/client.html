@@ -10,12 +10,14 @@
     h1 { margin: 0 0 10px; font-size: 20px; color: #38bdf8; }
     .muted { color: #cbd5e1; font-size: 13px; line-height: 1.7; }
     label { display: block; margin-top: 12px; font-size: 13px; color: #e2e8f0; }
-    input, textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-family: inherit; }
-    button { margin-top: 14px; padding: 11px 16px; border: 0; border-radius: 8px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; }
+    input, select, textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-family: inherit; }
+    button { margin-top: 12px; padding: 11px 16px; border: 0; border-radius: 8px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; }
+    button.secondary { background: #334155; border: 1px solid #64748b; }
     button.full { width: 100%; }
     .msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
     .err { background: #450a0a; color: #fecaca; border: 1px solid #dc2626; }
     .ok { background: #052e16; color: #bbf7d0; border: 1px solid #16a34a; }
+    .warn { background: #422006; color: #fde68a; border: 1px solid #d97706; }
     .hidden { display: none !important; }
     .badge-bar { background: #0f172a; border: 1px solid #22c55e; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px; }
     .card-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-top: 12px; }
@@ -30,18 +32,34 @@
 
     <div id="onboarding-box">
       <p class="muted">
-        فعّل حسابك مرة واحدة ليبقى مفعّلاً بشكل دائم. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري لتصلك رسالة الترحيب من السنترال التلقائي.
+        رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
-      <label>رقم البطاقة</label>
-      <input id="cardNumber" placeholder="مثال: 88100001" />
-      <label>رمز التفعيل (4 أرقام)</label>
-      <input id="code" placeholder="مثال: 1234" />
+
+      <label>فئة الرقم</label>
+      <select id="tier">
+        <option value="ESS">القياسية الأساسية (ESS) -- رقم واحد مجاني</option>
+        <option value="SLV">الفضية (SLV) -- $2.5</option>
+        <option value="GLD">الذهبية (GLD) -- $5</option>
+        <option value="DMD">الماسية والخاصة VIP (DMD) -- $10</option>
+      </select>
+
       <label>الاسم (اختياري)</label>
       <input id="subscriberName" placeholder="الاسم الكامل" />
+
       <label>البريد الإلكتروني (اختياري إذا وُجد جوال)</label>
       <input id="email" type="email" placeholder="name@example.com" />
-      <label>رقم الجوال (ضروري إذا لم يوجد بريد إلكتروني)</label>
+
+      <label>رقم الجوال بصيغة دولية (ضروري إذا لم يوجد بريد إلكتروني)</label>
       <input id="phone" placeholder="+9677xxxxxxxx" />
+
+      <button id="requestNumBtn" class="secondary full" type="button">استخراج رقم وكود (4 أرقام)</button>
+
+      <label>رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
+      <input id="cardNumber" placeholder="مثال: 88100001" />
+
+      <label>رمز التفعيل (4 أرقام)</label>
+      <input id="code" placeholder="مثال: 1234" />
+
       <button id="activateBtn" class="full" type="button">تفعيل الخدمة بشكل دائم</button>
       <div id="feedback" class="msg hidden"></div>
     </div>
@@ -74,13 +92,23 @@
 
   <script>
     const STORAGE_KEY = 'sanad_permanent_session_v3';
+    const DEVICE_KEY = 'sanad_device_id_v1';
     const onboardingBox = document.getElementById('onboarding-box');
     const workspaceBox = document.getElementById('workspace-box');
     const feedback = document.getElementById('feedback');
 
-    function showFeedback(text, isErr) {
+    function getDeviceId() {
+      let id = localStorage.getItem(DEVICE_KEY);
+      if (!id) {
+        id = 'DEV-' + Math.random().toString(36).slice(2, 12) + '-' + Date.now().toString(36);
+        localStorage.setItem(DEVICE_KEY, id);
+      }
+      return id;
+    }
+
+    function showFeedback(text, type) {
       feedback.textContent = text;
-      feedback.className = 'msg ' + (isErr ? 'err' : 'ok');
+      feedback.className = 'msg ' + (type === 'err' ? 'err' : type === 'warn' ? 'warn' : 'ok');
     }
 
     function getSavedSession() {
@@ -137,6 +165,43 @@
       } catch (_) {}
     }
 
+    document.getElementById('requestNumBtn').addEventListener('click', async () => {
+      const payload = {
+        tier: document.getElementById('tier').value,
+        subscriberName: document.getElementById('subscriberName').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        deviceId: getDeviceId()
+      };
+
+      try {
+        const res = await fetch('/api/client/request-number', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (res.status === 402 || data.requiresPayment) {
+          showFeedback(data.message || 'هذه الفئة أو الرقم الإضافي يتطلب دفعاً مالياً.', 'warn');
+          return;
+        }
+        if (!res.ok || !data.ok || !data.card) {
+          showFeedback(data.message || 'تعذر استخراج الرقم.', 'err');
+          return;
+        }
+
+        document.getElementById('cardNumber').value = data.card.cardNumber;
+        document.getElementById('code').value = data.card.code;
+        showFeedback(
+          `${data.message} | الرقم: ${data.card.cardNumber} | الكود: ${data.card.code}`,
+          'ok'
+        );
+      } catch (_) {
+        showFeedback('تعذر الاتصال بالسيرفر.', 'err');
+      }
+    });
+
     document.getElementById('activateBtn').addEventListener('click', async () => {
       const payload = {
         cardNumber: document.getElementById('cardNumber').value.trim(),
@@ -154,14 +219,14 @@
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          showFeedback(data.message || 'تعذر إتمام التفعيل.', true);
+          showFeedback(data.message || 'تعذر إتمام التفعيل.', 'err');
           return;
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.session));
-        showFeedback(data.message, false);
+        showFeedback(data.message, 'ok');
         await loadWorkspace(data.session);
       } catch (_) {
-        showFeedback('تعذر الاتصال بالسيرفر.', true);
+        showFeedback('تعذر الاتصال بالسيرفر.', 'err');
       }
     });
 

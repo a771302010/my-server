@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { ADMIN_SECRET } = require('../config/settings');
-const { state, saveState } = require('../core/store');
+const { state, saveState, TIER_CATALOG } = require('../core/store');
 
 function safeEqual(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
@@ -32,6 +32,11 @@ function generateFourDigitCode() {
   return String(crypto.randomInt(1000, 10000));
 }
 
+function normalizeTier(rawTier) {
+  const t = String(rawTier || 'ESS').trim().toUpperCase();
+  return TIER_CATALOG[t] ? t : 'ESS';
+}
+
 async function handleAdminApi({ req, pathname, method, body, sendJson }) {
   if (!pathname.startsWith('/api/admin/')) return false;
 
@@ -42,15 +47,19 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     });
   }
 
-  // إصدار بطاقة جديدة (رقم من 8 أرقام يبدأ بـ 88 + كود تفعيل من 4 أرقام)
   if (pathname === '/api/admin/cards/issue' && method === 'POST') {
     state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+    const tier = normalizeTier(body && body.tier);
+    const tierInfo = TIER_CATALOG[tier];
     const cardNumber = generateUniqueCardNumber(state.cards);
     const code = generateFourDigitCode();
 
     state.cards[cardNumber] = {
       cardNumber,
       code,
+      tier,
+      tierLabel: tierInfo.label,
+      priceUsd: tierInfo.priceUsd,
       subscriberName: body && body.subscriberName ? String(body.subscriberName).trim() : '',
       activated: false,
       permanent: true,
@@ -64,7 +73,6 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     });
   }
 
-  // تحديث بيانات الراديو والطقس والأسواق
   if (pathname === '/api/admin/broadcast-update' && method === 'POST') {
     state.radio = state.radio && typeof state.radio === 'object' ? state.radio : {};
     state.marketAndWeather =
@@ -91,7 +99,6 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     });
   }
 
-  // عرض ملخص البطاقات وسجل السنترال التلقائي
   if (pathname === '/api/admin/overview' && (method === 'POST' || method === 'GET')) {
     const cardsList = Object.values(state.cards || {});
     const logsList = Array.isArray(state.dispatchLogs) ? state.dispatchLogs.slice(0, 50) : [];
@@ -100,7 +107,8 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       ok: true,
       cardsCount: cardsList.length,
       cards: cardsList,
-      dispatchLogs: logsList
+      dispatchLogs: logsList,
+      paidOrdersCount: Array.isArray(state.paidOrders) ? state.paidOrders.length : 0
     });
   }
 

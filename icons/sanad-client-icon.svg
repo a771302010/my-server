@@ -1,5 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0B192C" stroke="#22C55E" stroke-width="2.5"/>
-  <path d="M32 14L46 20V31C46 40.5 40.1 48.3 32 51C23.9 48.3 18 40.5 18 31V20L32 14Z" fill="#13294B" stroke="#4ADE80" stroke-width="2"/>
-  <circle cx="32" cy="31" r="6" fill="#22C55E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="clientBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <linearGradient id="clientAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#clientBg)" />
+  <circle cx="256" cy="225" r="132" fill="#0f172a" fill-opacity="0.45" stroke="url(#clientAccent)" stroke-width="8" />
+  <text x="256" y="262" text-anchor="middle" fill="#ffffff" font-family="Arial, Tahoma, sans-serif" font-size="168" font-weight="bold">S</text>
+  <text x="256" y="425" text-anchor="middle" fill="#f8fafc" font-family="Tahoma, Arial, sans-serif" font-size="78" font-weight="bold">سند</text>
 </svg>

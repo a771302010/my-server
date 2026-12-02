@@ -1,6 +1,14 @@
 const crypto = require('crypto');
-const { ADMIN_SECRET } = require('../config/settings');
 const { state, saveState, TIER_CATALOG } = require('../core/store');
+
+const ADMIN_PASSCODE = '1100';
+
+const FALLBACK_CATALOG = {
+  ESS: { code: 'ESS', label: 'القياسية الأساسية', priceUsd: 0 },
+  SLV: { code: 'SLV', label: 'الفضية', priceUsd: 2.5 },
+  GLD: { code: 'GLD', label: 'الذهبية', priceUsd: 5 },
+  DMD: { code: 'DMD', label: 'الماسية والخاصة VIP', priceUsd: 10 }
+};
 
 function safeEqual(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
@@ -12,9 +20,9 @@ function safeEqual(a, b) {
 }
 
 function isAuthorized(req, body) {
-  const headerSecret = String(req.headers['x-admin-secret'] || '').trim();
+  const headerSecret = String((req && req.headers && req.headers['x-admin-secret']) || '').trim();
   const bodySecret = body && body.adminSecret ? String(body.adminSecret).trim() : '';
-  return safeEqual(headerSecret, ADMIN_SECRET) || safeEqual(bodySecret, ADMIN_SECRET);
+  return safeEqual(headerSecret, ADMIN_PASSCODE) || safeEqual(bodySecret, ADMIN_PASSCODE);
 }
 
 function generateUniqueCardNumber(cardsObj) {
@@ -32,13 +40,20 @@ function generateFourDigitCode() {
   return String(crypto.randomInt(1000, 10000));
 }
 
-function normalizeTier(rawTier) {
-  const t = String(rawTier || 'ESS').trim().toUpperCase();
-  return TIER_CATALOG[t] ? t : 'ESS';
+function getTierInfo(rawTier) {
+  const catalog = TIER_CATALOG && typeof TIER_CATALOG === 'object' ? TIER_CATALOG : FALLBACK_CATALOG;
+  const code = String(rawTier || 'ESS').trim().toUpperCase();
+  const tier = catalog[code] ? code : 'ESS';
+  const info = catalog[tier] || FALLBACK_CATALOG[tier] || FALLBACK_CATALOG.ESS;
+  return {
+    tier,
+    label: info.label || FALLBACK_CATALOG.ESS.label,
+    priceUsd: typeof info.priceUsd === 'number' ? info.priceUsd : 0
+  };
 }
 
 async function handleAdminApi({ req, pathname, method, body, sendJson }) {
-  if (!pathname.startsWith('/api/admin/')) return false;
+  if (!pathname || !pathname.startsWith('/api/admin/')) return false;
 
   if (!isAuthorized(req, body)) {
     return sendJson(403, {
@@ -49,15 +64,14 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
 
   if (pathname === '/api/admin/cards/issue' && method === 'POST') {
     state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
-    const tier = normalizeTier(body && body.tier);
-    const tierInfo = TIER_CATALOG[tier];
+    const tierInfo = getTierInfo(body && body.tier);
     const cardNumber = generateUniqueCardNumber(state.cards);
     const code = generateFourDigitCode();
 
     state.cards[cardNumber] = {
       cardNumber,
       code,
-      tier,
+      tier: tierInfo.tier,
       tierLabel: tierInfo.label,
       priceUsd: tierInfo.priceUsd,
       subscriberName: body && body.subscriberName ? String(body.subscriberName).trim() : '',

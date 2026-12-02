@@ -1,6 +1,6 @@
 {
-  "codeGuideAudioUrl": "/public/radio/guide-code.mp3",
-  "codeGuideAudioUrlEn": "/public/radio/guide-code-en.mp3",
+  "codeGuideAudioUrl": "/radio/guide-code.mp3",
+  "codeGuideAudioUrlEn": "/radio/guide-code-en.mp3",
   "autoPlayFolderTracks": true,
   "sequentialNoMix": true,
   "scanAllMediaTypes": true,
@@ -16,14 +16,16 @@
     ".webm",
     ".m3u8"
   ],
-  "folderTracks": [],
+  "folderTracks": [
+    "/radio/track-01.mp3"
+  ],
   "anthemTracks": [],
   "channels": [
     {
       "code": "SND-01",
       "freq": "بث مباشر من سند · تزامن حي",
       "name": "بث مباشر من سند",
-      "url": "",
+      "url": "/radio/track-01.mp3",
       "autoQueue": true,
       "kind": "sanad_live"
     },

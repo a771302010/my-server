@@ -30,6 +30,10 @@ const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(RADIO_DIR, { recursive: true });
 
+function generateFourDigitCode() {
+  return String(crypto.randomInt(1000, 10000));
+}
+
 function discoverFolderTracksFromDisk() {
   try {
     if (!fs.existsSync(RADIO_DIR)) return [];
@@ -73,6 +77,7 @@ function getDefaultRadioConfig() {
 
   return {
     codeGuideAudioUrl: '/public/radio/guide-code.mp3',
+    codeGuideAudioUrlEn: '/public/radio/guide-code-en.mp3',
     autoPlayFolderTracks: true,
     folderTracks,
     channels
@@ -94,6 +99,10 @@ function readRadioConfig() {
         typeof parsed.codeGuideAudioUrl === 'string' && parsed.codeGuideAudioUrl.trim()
           ? parsed.codeGuideAudioUrl.trim()
           : '/public/radio/guide-code.mp3';
+      const guideUrlEn =
+        typeof parsed.codeGuideAudioUrlEn === 'string' && parsed.codeGuideAudioUrlEn.trim()
+          ? parsed.codeGuideAudioUrlEn.trim()
+          : '/public/radio/guide-code-en.mp3';
 
       const listedTracks = Array.isArray(parsed.folderTracks)
         ? parsed.folderTracks.map((u) => String(u || '').trim()).filter(Boolean)
@@ -125,6 +134,7 @@ function readRadioConfig() {
 
       return {
         codeGuideAudioUrl: guideUrl,
+        codeGuideAudioUrlEn: guideUrlEn,
         autoPlayFolderTracks:
           parsed.autoPlayFolderTracks !== undefined ? Boolean(parsed.autoPlayFolderTracks) : true,
         folderTracks,
@@ -194,14 +204,16 @@ function createBasePlatformModel() {
     radioTicker:
       'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
     adminNotice:
-      'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
+      'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل (4 أرقام) · نسخ إيميل من السنترال.',
     serverReleaseNote: `الإصدار الرسمي المعتمد ${RELEASE_VERSION} (${RELEASE_CODE}) -- بروتوكول موحد ومنظم.`,
     subscriptionGuideText:
-      'أهلاً ومرحباً بكم في منظومة سند للتقنية والاتصال والأنظمة الذكية. يسعدنا انضمامكم إلينا، وندعوكم لإتمام خطوات التفعيل بكل يسر: أولاً: أدخل الاسم الكامل والبريد الإلكتروني، واختر البلد أو النطاق الدولي. ثانياً: اضغط على خيار إصدار البطاقة والكود للحصول على رقم الشريحة بالصيغة (88XXXXXX)، وكود التفعيل المكون من 8 أرقام، علماً بأن صلاحية الكود 5 دقائق من لحظة الإصدار. ثالثاً: يمكنك إرسال نسخة من البطاقة والكود إلى بريدك الإلكتروني، ثم إدخال رقم الشريحة وكود التفعيل والضغط على تفعيل الخدمة للدخول المباشر إلى المحادثات والراديو والخدمات الذكية. نحن معكم على مدار الساعة لتجربة اتصال موثوقة وواضحة. أهلاً بكم.',
+      'أهلاً ومرحباً بكم في منظومة سند للتقنية والاتصال والأنظمة الذكية. يسعدنا انضمامكم إلينا، وندعوكم لإتمام خطوات التفعيل بكل يسر: أولاً: أدخل الاسم الكامل والبريد الإلكتروني، واختر البلد أو النطاق الدولي. ثانياً: اضغط على خيار إصدار البطاقة والكود للحصول على رقم الشريحة بالصيغة (88XXXXXX)، وكود التفعيل المكون من 4 أرقام، علماً بأن صلاحية الكود 5 دقائق من لحظة الإصدار. ثالثاً: يمكنك إرسال نسخة من البطاقة والكود إلى بريدك الإلكتروني، ثم إدخال رقم الشريحة وكود التفعيل والضغط على تفعيل الخدمة للدخول المباشر إلى المحادثات والراديو والخدمات الذكية. نحن معكم على مدار الساعة لتجربة اتصال موثوقة وواضحة. أهلاً بكم.',
     subscriptionGuideTextEn:
-      'Welcome to Sanad for Technology, Communications, and Smart Systems. We are glad to have you with us, and we invite you to complete the activation steps with ease: First: Enter your full name and email address, and choose your country or international scope. Second: Tap "Issue Card & Code" to get your line number in the format (88XXXXXX) and an 8-digit activation code, noting that the code is valid for 5 minutes from the moment of issuance. Third: You can send a copy of your card and code to your email, then enter your line number and activation code and tap "Activate Service" for direct access to chats, radio, and smart services. We are with you around the clock for a reliable and clear communication experience. Welcome.',
+      'Welcome to Sanad for Technology, Communications, and Smart Systems. We are glad to have you with us, and we invite you to complete the activation steps with ease: First: Enter your full name and email address, and choose your country or international scope. Second: Tap "Issue Card & Code" to get your line number in the format (88XXXXXX) and a 4-digit activation code, noting that the code is valid for 5 minutes from the moment of issuance. Third: You can send a copy of your card and code to your email, then enter your line number and activation code and tap "Activate Service" for direct access to chats, radio, and smart services. We are with you around the clock for a reliable and clear communication experience. Welcome.',
     ivrAudioUrl: radioCfg.codeGuideAudioUrl,
+    ivrAudioUrlEn: radioCfg.codeGuideAudioUrlEn,
     codeGuideAudioUrl: radioCfg.codeGuideAudioUrl,
+    codeGuideAudioUrlEn: radioCfg.codeGuideAudioUrlEn,
     folderTracks: radioCfg.folderTracks,
     requireCodeForMessaging: true,
     basePriceUsd: 1,
@@ -303,6 +315,13 @@ function normalizeModel(src) {
         ? s.ivrAudioUrl.trim()
         : radioCfg.codeGuideAudioUrl;
 
+  const guideUrlEn =
+    typeof s.codeGuideAudioUrlEn === 'string' && s.codeGuideAudioUrlEn.trim()
+      ? s.codeGuideAudioUrlEn.trim()
+      : typeof s.ivrAudioUrlEn === 'string' && s.ivrAudioUrlEn.trim()
+        ? s.ivrAudioUrlEn.trim()
+        : radioCfg.codeGuideAudioUrlEn;
+
   return {
     appName: s.appName || baseModel.appName,
     brandNameEn: s.brandNameEn || baseModel.brandNameEn,
@@ -316,7 +335,9 @@ function normalizeModel(src) {
     subscriptionGuideText: s.subscriptionGuideText || baseModel.subscriptionGuideText,
     subscriptionGuideTextEn: s.subscriptionGuideTextEn || baseModel.subscriptionGuideTextEn,
     ivrAudioUrl: guideUrl,
+    ivrAudioUrlEn: guideUrlEn,
     codeGuideAudioUrl: guideUrl,
+    codeGuideAudioUrlEn: guideUrlEn,
     folderTracks,
     requireCodeForMessaging:
       typeof s.requireCodeForMessaging === 'boolean' ? s.requireCodeForMessaging : true,
@@ -818,7 +839,7 @@ function generateCardNumberAndCode(seedInput, tierKey, customNumber) {
     }
     return {
       number: cleanCustom,
-      activationCode: String(crypto.randomInt(10000000, 100000000)),
+      activationCode: generateFourDigitCode(),
       refId: 'SND-' + crypto.randomBytes(3).toString('hex').toUpperCase()
     };
   }
@@ -848,7 +869,7 @@ function generateCardNumberAndCode(seedInput, tierKey, customNumber) {
     }
 
     if (!usedNumbers.has(num8)) {
-      const actCode = String(crypto.randomInt(10000000, 100000000));
+      const actCode = generateFourDigitCode();
       const refId = 'SND-' + crypto.randomBytes(3).toString('hex').toUpperCase();
       return { number: num8, activationCode: actCode, refId };
     }
@@ -856,7 +877,7 @@ function generateCardNumberAndCode(seedInput, tierKey, customNumber) {
   const fallbackNum = '88' + String(crypto.randomInt(100000, 999999));
   return {
     number: fallbackNum,
-    activationCode: String(crypto.randomInt(10000000, 100000000)),
+    activationCode: generateFourDigitCode(),
     refId: 'SND-' + crypto.randomBytes(3).toString('hex').toUpperCase()
   };
 }
@@ -905,7 +926,7 @@ function buildAiAnswer(prompt, lang = 'ar') {
     q.includes('إيميل') ||
     q.includes('بريد')
   ) {
-    return 'تصدر بطاقات سند بصيغة (88XXXXXX) مع رمز شريحة واضح (SIM-ESS / SIM-SLV / SIM-GLD / SIM-DMD / SIM-SPC) وكود تفعيل من 8 أرقام خلال مهلة 5 دقائق من لحظة إصدار الكود، مع إرسال نسخة إلى البريد الإلكتروني.';
+    return 'تصدر بطاقات سند بصيغة (88XXXXXX) مع رمز شريحة واضح (SIM-ESS / SIM-SLV / SIM-GLD / SIM-DMD / SIM-SPC) وكود تفعيل من 4 أرقام خلال مهلة 5 دقائق من لحظة إصدار الكود، مع إرسال نسخة إلى البريد الإلكتروني.';
   }
   if (
     q.includes('صوت') ||
@@ -991,10 +1012,15 @@ function applySectionToModel(targetModel, secKey, dataObj) {
       targetModel.ivrAudioUrl = cleanUrl;
       targetModel.codeGuideAudioUrl = cleanUrl;
     }
+    if (typeof dataObj.ivrAudioUrlEn === 'string' || typeof dataObj.codeGuideAudioUrlEn === 'string') {
+      const cleanUrlEn = String(dataObj.codeGuideAudioUrlEn || dataObj.ivrAudioUrlEn || '').trim();
+      targetModel.ivrAudioUrlEn = cleanUrlEn;
+      targetModel.codeGuideAudioUrlEn = cleanUrlEn;
+    }
   }
 }
 
-/* الواجهات (renderAdminLoginGate / renderAdminConsoleView / renderClientView) تبقى بنفس البنية والهوية */
+/* الواجهات (renderAdminLoginGate / renderAdminConsoleView / renderClientView) */
 function renderAdminLoginGate({ model }) {
   return `<!doctype html>
 <html id="html-root" lang="ar" dir="rtl">
@@ -1347,9 +1373,10 @@ function renderAdminConsoleView({ model, authed }) {
               <button class="btn btn-sm btn-red" type="button" data-admin-op="toggle_maintenance">${model.maintenanceMode ? 'إنهاء الصيانة' : 'وضع الصيانة'}</button>
             </div>
             <div class="ch-card">
-              <div class="between" style="margin-bottom:8px;"><strong>الهوية والتعليمات</strong><button class="btn btn-sm btn-sky" type="button" data-stage="identity">ترحيل للتجريبي</button></div>
+              <div class="between" style="margin-bottom:8px;"><strong>الهوية والتعليمات (عربي / إنجليزي)</strong><button class="btn btn-sm btn-sky" type="button" data-stage="identity">ترحيل للتجريبي</button></div>
               <div style="margin-bottom:8px;"><label>عنوان المنصة</label><input id="adm-appName" value="${escapeHtml(model.appName)}" /></div>
-              <div style="margin-bottom:8px;"><label>تعليمات الاشتراك</label><textarea id="adm-subscriptionGuideText">${escapeHtml(model.subscriptionGuideText)}</textarea></div>
+              <div style="margin-bottom:8px;"><label>تعليمات الاشتراك (العربية)</label><textarea id="adm-subscriptionGuideText">${escapeHtml(model.subscriptionGuideText)}</textarea></div>
+              <div style="margin-bottom:8px;"><label>تعليمات الاشتراك (الإنجليزية)</label><textarea id="adm-subscriptionGuideTextEn" dir="ltr">${escapeHtml(model.subscriptionGuideTextEn)}</textarea></div>
               <div><label>التعريف التعريفي</label><textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea></div>
             </div>
             <div class="ch-card">
@@ -1359,11 +1386,12 @@ function renderAdminConsoleView({ model, authed }) {
               <div><label>القنوات والترددات (JSON)</label><textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea></div>
             </div>
             <div class="ch-card">
-              <div class="between" style="margin-bottom:8px;"><strong>التسعير والحد الأقصى وصوت تعليمات الكود</strong><button class="btn btn-sm btn-sky" type="button" data-stage="cards_ivr">ترحيل للتجريبي</button></div>
+              <div class="between" style="margin-bottom:8px;"><strong>التسعير والحد الأقصى وصوت تعليمات الكود (عربي / إنجليزي)</strong><button class="btn btn-sm btn-sky" type="button" data-stage="cards_ivr">ترحيل للتجريبي</button></div>
               <div class="grid-cards">
                 <div><label>السعر الأساسي ($)</label><input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" /></div>
                 <div><label>الحد الأقصى للأرقام</label><input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" /></div>
-                <div><label>مسار صوت تعليمات الكود (MP3)</label><input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" dir="ltr" /></div>
+                <div><label>صوت تعليمات الكود - عربي (MP3)</label><input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" dir="ltr" /></div>
+                <div><label>صوت تعليمات الكود - إنجليزي (MP3)</label><input id="adm-ivrAudioUrlEn" value="${escapeHtml(model.ivrAudioUrlEn)}" dir="ltr" /></div>
               </div>
             </div>
           </div>
@@ -1746,7 +1774,7 @@ function renderAdminConsoleView({ model, authed }) {
       const c = data.card;
       if (box) {
         box.style.display = 'block'; applyCardThemeToEl(box, c.tier || tier, c.number);
-        box.innerHTML = '<div class="between"><span class="sim-chip">📡 ' + esc(c.simCode) + ' · ' + esc(c.number) + '</span><span class="muted" dir="ltr">' + esc(c.refId) + '</span></div><div style="margin-top:10px;font-size:15px;font-weight:800;">رقم الشريحة: <span dir="ltr" style="color:' + th.accent + ';">' + esc(c.number) + '</span></div><div style="margin-top:6px;font-size:15px;font-weight:800;">كود التفعيل: <span dir="ltr" style="color:#6ee7b7;">' + esc(c.activationCode) + '</span></div>';
+        box.innerHTML = '<div class="between"><span class="sim-chip">📡 ' + esc(c.simCode) + ' · ' + esc(c.number) + '</span><span class="muted" dir="ltr">' + esc(c.refId) + '</span></div><div style="margin-top:10px;font-size:15px;font-weight:800;">رقم الشريحة: <span dir="ltr" style="color:' + th.accent + ';">' + esc(c.number) + '</span></div><div style="margin-top:6px;font-size:15px;font-weight:800;">كود التفعيل (4 أرقام): <span dir="ltr" style="color:#6ee7b7;">' + esc(c.activationCode) + '</span></div>';
       }
       setAdminMsg('تم إصدار البطاقة برقم ' + c.number + ' وكود ' + c.activationCode);
       await refreshAdminLiveStats();
@@ -1806,12 +1834,30 @@ function renderAdminConsoleView({ model, authed }) {
 
     function collectSectionPayload(sectionKey) {
       if (sectionKey === 'identity') {
-        return { section: 'identity', appName: document.getElementById('adm-appName').value, subscriptionGuideText: document.getElementById('adm-subscriptionGuideText').value, adminNotice: document.getElementById('adm-adminNotice').value };
+        return {
+          section: 'identity',
+          appName: document.getElementById('adm-appName').value,
+          subscriptionGuideText: document.getElementById('adm-subscriptionGuideText').value,
+          subscriptionGuideTextEn: document.getElementById('adm-subscriptionGuideTextEn').value,
+          adminNotice: document.getElementById('adm-adminNotice').value
+        };
       }
       if (sectionKey === 'radio') {
-        return { section: 'radio', radioTitle: document.getElementById('adm-radioTitle').value, radioTicker: document.getElementById('adm-radioTicker').value, channels: JSON.parse(document.getElementById('adm-channels').value) };
+        return {
+          section: 'radio',
+          radioTitle: document.getElementById('adm-radioTitle').value,
+          radioTicker: document.getElementById('adm-radioTicker').value,
+          channels: JSON.parse(document.getElementById('adm-channels').value)
+        };
       }
-      return { section: 'cards_ivr', basePriceUsd: Number(document.getElementById('adm-basePriceUsd').value || 1), maxNumbersPerUser: Number(document.getElementById('adm-maxNumbersPerUser').value || 10), ivrAudioUrl: document.getElementById('adm-ivrAudioUrl').value };
+      return {
+        section: 'cards_ivr',
+        basePriceUsd: Number(document.getElementById('adm-basePriceUsd').value || 1),
+        maxNumbersPerUser: Number(document.getElementById('adm-maxNumbersPerUser').value || 10),
+        ivrAudioUrl: document.getElementById('adm-ivrAudioUrl').value,
+        ivrAudioUrlEn: document.getElementById('adm-ivrAudioUrlEn').value,
+        codeGuideAudioUrlEn: document.getElementById('adm-ivrAudioUrlEn').value
+      };
     }
 
     async function stageSection(sectionKey) {
@@ -1900,7 +1946,10 @@ function renderClientView({ model }) {
   const groupsJson = safeJsonScript(model.groups || []);
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
-  const ivrUrlJson = safeJsonScript(model.codeGuideAudioUrl || model.ivrAudioUrl || '/public/radio/guide-code.mp3');
+  const ivrUrlArJson = safeJsonScript(model.codeGuideAudioUrl || model.ivrAudioUrl || '/public/radio/guide-code.mp3');
+  const ivrUrlEnJson = safeJsonScript(model.codeGuideAudioUrlEn || model.ivrAudioUrlEn || '/public/radio/guide-code-en.mp3');
+  const guideArJson = safeJsonScript(model.subscriptionGuideText || '');
+  const guideEnJson = safeJsonScript(model.subscriptionGuideTextEn || '');
 
   return `<!doctype html>
 <html id="html-root" lang="ar" dir="rtl">
@@ -2033,7 +2082,7 @@ function renderClientView({ model }) {
 
       <div class="grid-cards" style="margin-top:12px;max-width:520px;">
         <div><label id="lbl-onb-number">رقم الشريحة (88XXXXXX)</label><input id="onb-number" data-next-field="onb-code" placeholder="رقم الشريحة (88XXXXXX)" dir="ltr" autocomplete="off" /><div id="err-onb-number" class="field-error-box"></div></div>
-        <div><label id="lbl-onb-code">كود التفعيل (8 أرقام · مهلة 5 دقائق من الإصدار)</label><input id="onb-code" placeholder="كود التفعيل (8 أرقام)" dir="ltr" autocomplete="off" /><div id="err-onb-code" class="field-error-box"></div></div>
+        <div><label id="lbl-onb-code">كود التفعيل (4 أرقام · مهلة 5 دقائق من الإصدار)</label><input id="onb-code" placeholder="كود التفعيل (4 أرقام)" dir="ltr" autocomplete="off" /><div id="err-onb-code" class="field-error-box"></div></div>
       </div>
 
       <div class="row" style="margin-top:6px;">
@@ -2206,7 +2255,10 @@ function renderClientView({ model }) {
     const FOLDER_TRACKS = ${folderTracksJson};
     const GROUPS = ${groupsJson};
     const REQUIRE_CODE_FOR_MSG = ${model.requireCodeForMessaging ? 'true' : 'false'};
-    const CODE_GUIDE_AUDIO_URL = ${ivrUrlJson};
+    const CODE_GUIDE_AUDIO_AR = ${ivrUrlArJson};
+    const CODE_GUIDE_AUDIO_EN = ${ivrUrlEnJson};
+    const GUIDE_TEXT_AR = ${guideArJson};
+    const GUIDE_TEXT_EN = ${guideEnJson};
     const CODE_TTL_SECONDS = ${Number(model.codeValidityMinutes || 5) * 60};
 
     const TIER_STYLES = {
@@ -2239,7 +2291,7 @@ function renderClientView({ model }) {
       ar: {
         lang: 'ar', dir: 'rtl', toggleBtn: 'English / عربي',
         appName: 'سند للتقنية والاتصالات والأنظمة الذكية',
-        adminNotice: 'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
+        adminNotice: 'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل (4 أرقام) · نسخ إيميل من السنترال.',
         onbBadge: 'بروتوكول التفعيل الرسمي · شرائح سند 88XXXXXX',
         onbTitle: 'إصدار البطاقة والكود، إرسال نسخة الإيميل، وتفعيل الخدمة',
         scanBtn: 'مسح كود / صورة', recoverBtn: 'استعادة بطاقتي', clearFieldsBtn: 'مسح الحقول',
@@ -2249,7 +2301,7 @@ function renderClientView({ model }) {
         lblRegion: 'البلد / النطاق العالمي',
         issueBtn: '1. إصدار البطاقة والكود', sendEmailBtn: '2. إرسال نسخة إلى الإيميل',
         lblNumber: 'رقم الشريحة (88XXXXXX)', phNumber: 'رقم الشريحة (88XXXXXX)',
-        lblCode: 'كود التفعيل (8 أرقام · مهلة 5 دقائق من الإصدار)', phCode: 'كود التفعيل (8 أرقام)',
+        lblCode: 'كود التفعيل (4 أرقام · مهلة 5 دقائق من الإصدار)', phCode: 'كود التفعيل (4 أرقام)',
         activateBtn: '3. تفعيل الخدمة والدخول',
         onbHint: 'اكتب الاسم الرباعي والبريد الإلكتروني، ثم أصدر الكود وأرسل النسخة للإيميل؛ يبدأ عدّاد الـ 5 دقائق عند الإصدار.',
         ivrTitle: 'السنترال الصوتي وتعليمات الكود', ivrPlay: 'تشغيل التعليمات', ivrStop: 'إيقاف الصوت', guideBtn: 'التعليمات', ivrReady: 'جاهز.',
@@ -2261,7 +2313,7 @@ function renderClientView({ model }) {
       en: {
         lang: 'en', dir: 'ltr', toggleBtn: 'عربي / English',
         appName: 'Sanad for Technology, Communications & Smart Systems',
-        adminNotice: 'Sanad Intelligent Systems -- 88XXXXXX Numbers · Digital SIMs · Activation Codes · Central Email Copy.',
+        adminNotice: 'Sanad Intelligent Systems -- 88XXXXXX Numbers · Digital SIMs · 4-Digit Activation Codes · Central Email Copy.',
         onbBadge: 'Official Activation Protocol · Sanad SIMs 88XXXXXX',
         onbTitle: 'Issue Card & Code, Send Email Copy, and Activate Service',
         scanBtn: 'Scan Code / Image', recoverBtn: 'Recover Card', clearFieldsBtn: 'Clear Fields',
@@ -2271,10 +2323,10 @@ function renderClientView({ model }) {
         lblRegion: 'Country / Global Scope',
         issueBtn: '1. Issue Card & Code', sendEmailBtn: '2. Send Copy to Email',
         lblNumber: 'SIM Number (88XXXXXX)', phNumber: 'SIM number (88XXXXXX)',
-        lblCode: 'Activation Code (8 Digits · 5 Min TTL from Issue)', phCode: 'Activation code (8 digits)',
+        lblCode: 'Activation Code (4 Digits · 5 Min TTL from Issue)', phCode: 'Activation code (4 digits)',
         activateBtn: '3. Activate Service & Enter',
         onbHint: 'Enter your full name and email, issue the code and send the copy to email; the 5-minute timer starts on issue.',
-        ivrTitle: 'Voice IVR & Code Instructions', ivrPlay: 'Play Guide', ivrStop: 'Stop Voice', guideBtn: 'Guide', ivrReady: 'Ready.',
+        ivrTitle: 'Dedicated English Voice IVR & Code Guide', ivrPlay: 'Play English Guide', ivrStop: 'Stop Voice', guideBtn: 'English Guide', ivrReady: 'Ready (English Voice).',
         sessionActiveBadge: '✅ Service Active', toggleDrawerBtn: 'Show / Hide Card', manageCardBtn: 'Manage Card', clearSessionBtn: 'Clear Session',
         cardNumberLbl: 'SIM Number', cardCodeLbl: 'Activation Code', copyCardBtn: 'Copy', printCardBtn: 'Print',
         msgSubtitle: 'Direct Messages & Chats',
@@ -2299,6 +2351,16 @@ function renderClientView({ model }) {
     let codeGuideTriggeredOnce = false;
 
     function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    function getGuideAudioForLang(lang) {
+      return lang === 'en'
+        ? (CODE_GUIDE_AUDIO_EN || '/public/radio/guide-code-en.mp3')
+        : (CODE_GUIDE_AUDIO_AR || '/public/radio/guide-code.mp3');
+    }
+
+    function getGuideTextForLang(lang) {
+      return lang === 'en' ? GUIDE_TEXT_EN : GUIDE_TEXT_AR;
+    }
 
     function ensureRadioPlayer() {
       if (!player) {
@@ -2341,7 +2403,7 @@ function renderClientView({ model }) {
       const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
       const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
       const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
-      btn.classList.toggle('ready-glow', Boolean(nameVal) && isValidEmail(emailVal) && /^\\d{8}$/.test(codeVal));
+      btn.classList.toggle('ready-glow', Boolean(nameVal) && isValidEmail(emailVal) && /^\\d{4}$/.test(codeVal));
     }
 
     function setFieldError(inputId, errId, msg) {
@@ -2470,6 +2532,8 @@ function renderClientView({ model }) {
       setTxt('lbl-onb-code', pack.lblCode); setPh('onb-code', pack.phCode);
       setTxt('btn-activate-unified', pack.activateBtn); setTxt('onboarding-feedback', pack.onbHint);
       setTxt('ivr-title', pack.ivrTitle); setTxt('ivr-play-btn', pack.ivrPlay); setTxt('ivr-stop-btn', pack.ivrStop); setTxt('guide-toggle-btn', pack.guideBtn); setTxt('ivr-status', pack.ivrReady);
+      const guideBox = document.getElementById('reading-guide-box');
+      if (guideBox) { guideBox.textContent = getGuideTextForLang(currentLang); guideBox.dir = currentLang === 'en' ? 'ltr' : 'rtl'; }
       setTxt('session-active-badge', pack.sessionActiveBadge); setTxt('btn-toggle-card-drawer', pack.toggleDrawerBtn); setTxt('btn-open-manage-account', pack.manageCardBtn); setTxt('btn-clear-local-session', pack.clearSessionBtn);
       setTxt('msg-subtitle', pack.msgSubtitle);
       Object.entries(pack.tabs).forEach(([k, v]) => setTxt('nav-' + k, v));
@@ -2477,6 +2541,7 @@ function renderClientView({ model }) {
     }
 
     function toggleLanguage() {
+      stopRealIvrGreeting();
       applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
       if (sessionCard && sessionCard.number) {
         applyTierStyleToContainers(sessionCard);
@@ -2488,26 +2553,45 @@ function renderClientView({ model }) {
 
     function toggleReadingGuide() {
       const box = document.getElementById('reading-guide-box');
-      if (box) box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+      if (box) {
+        box.textContent = getGuideTextForLang(currentLang);
+        box.dir = currentLang === 'en' ? 'ltr' : 'rtl';
+        box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+      }
       playRealIvrGreeting();
     }
 
     function stopRealIvrGreeting() {
       try { if (ivrPlayer) { ivrPlayer.pause(); ivrPlayer.currentTime = 0; } } catch (_) {}
-      const st = document.getElementById('ivr-status'); if (st) st.textContent = currentLang === 'en' ? 'Stopped.' : 'تم الإيقاف.';
+      try { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (_) {}
+      const st = document.getElementById('ivr-status'); if (st) st.textContent = currentLang === 'en' ? 'Stopped (English Voice).' : 'تم الإيقاف.';
     }
 
     async function playRealIvrGreeting() {
-      const st = document.getElementById('ivr-status'); const guideEl = document.getElementById('reading-guide-box');
-      const guideTxt = (guideEl && guideEl.textContent) ? guideEl.textContent.trim() : '';
+      stopRealIvrGreeting();
+      const st = document.getElementById('ivr-status');
+      const guideTxt = getGuideTextForLang(currentLang) || '';
+      const audioSrc = getGuideAudioForLang(currentLang);
       if (!ivrPlayer) { ivrPlayer = new Audio(); ivrPlayer.preload = 'auto'; }
-      if (CODE_GUIDE_AUDIO_URL) {
-        try { ivrPlayer.src = CODE_GUIDE_AUDIO_URL; await ivrPlayer.play(); if (st) st.textContent = currentLang === 'en' ? 'Playing guide audio...' : 'جاري تشغيل الصوت التعليمي...'; return; } catch (_) {}
+      if (audioSrc) {
+        try {
+          ivrPlayer.src = audioSrc;
+          await ivrPlayer.play();
+          if (st) st.textContent = currentLang === 'en' ? 'Playing dedicated English guide audio...' : 'جاري تشغيل الصوت التعليمي العربي...';
+          return;
+        } catch (_) {}
       }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window && guideTxt) {
-        try { window.speechSynthesis.cancel(); const utter = new SpeechSynthesisUtterance(guideTxt); utter.lang = currentLang === 'en' ? 'en-US' : 'ar-SA'; utter.rate = 0.92; window.speechSynthesis.speak(utter); if (st) st.textContent = currentLang === 'en' ? 'Reading instructions...' : 'جاري قراءة تعليمات الكود...'; return; } catch (_) {}
+        try {
+          const utter = new SpeechSynthesisUtterance(guideTxt);
+          utter.lang = currentLang === 'en' ? 'en-US' : 'ar-SA';
+          utter.rate = 0.92;
+          window.speechSynthesis.speak(utter);
+          if (st) st.textContent = currentLang === 'en' ? 'Reading English guide...' : 'جاري قراءة تعليمات الكود...';
+          return;
+        } catch (_) {}
       }
-      if (st) st.textContent = currentLang === 'en' ? 'Ready.' : 'جاهز.';
+      if (st) st.textContent = currentLang === 'en' ? 'Ready (English Voice).' : 'جاهز.';
     }
 
     function isClientCodeActivated() { return !REQUIRE_CODE_FOR_MSG || (sessionActivated && Boolean(sessionCode)); }
@@ -2604,7 +2688,7 @@ function renderClientView({ model }) {
       let err = false;
       if (!nameVal) { setFieldError('onb-name', 'err-onb-name', currentLang === 'en' ? 'Required' : 'مطلوب'); err = true; }
       if (!emailVal || !isValidEmail(emailVal)) { setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Valid email required' : 'بريد إلكتروني صحيح مطلوب'); err = true; }
-      if (!/^\\d{8}$/.test(codeVal)) { setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? '8 digits required' : '8 أرقام مطلوبة'); err = true; }
+      if (!/^\\d{4}$/.test(codeVal)) { setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? '4 digits required' : '4 أرقام مطلوبة'); err = true; }
       if (err) { fetch('/api/client/error-log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source: 'client_activation', detail: 'محاولة تفعيل ببيانات غير مكتملة' }) }).catch(() => {}); return; }
       if (isCodeExpired()) { setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Expired' : 'انتهت المهلة'); return; }
 
@@ -2927,7 +3011,7 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  /* مسارات إعدادات المنصة والراديو (المندمجة من الجزء الإضافي بشكل آمن وموحد) */
+  /* مسارات إعدادات المنصة والراديو */
   if (req.method === 'GET' && pathname === '/api/platform-config') {
     return sendJson(res, 200, {
       ok: true,
@@ -2937,7 +3021,9 @@ const server = http.createServer(async (req, res) => {
         linePrefix: store.live.linePrefix,
         codeValidityMinutes: store.live.codeValidityMinutes,
         codeGuideAudioUrl: store.live.codeGuideAudioUrl,
+        codeGuideAudioUrlEn: store.live.codeGuideAudioUrlEn,
         ivrAudioUrl: store.live.ivrAudioUrl,
+        ivrAudioUrlEn: store.live.ivrAudioUrlEn,
         subscriptionGuideText: store.live.subscriptionGuideText,
         subscriptionGuideTextEn: store.live.subscriptionGuideTextEn
       }
@@ -2950,6 +3036,7 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       playlist: {
         codeGuideAudioUrl: store.live.codeGuideAudioUrl || cfg.codeGuideAudioUrl,
+        codeGuideAudioUrlEn: store.live.codeGuideAudioUrlEn || cfg.codeGuideAudioUrlEn,
         autoPlayFolderTracks: cfg.autoPlayFolderTracks,
         folderTracks: cfg.folderTracks,
         tracks: cfg.folderTracks,
@@ -2967,6 +3054,7 @@ const server = http.createServer(async (req, res) => {
       subscriptionGuideText,
       subscriptionGuideTextEn,
       codeGuideAudioUrl,
+      codeGuideAudioUrlEn,
       codeValidityMinutes
     } = body || {};
 
@@ -2982,12 +3070,17 @@ const server = http.createServer(async (req, res) => {
         m.codeGuideAudioUrl = cleanUrl;
         m.ivrAudioUrl = cleanUrl;
       }
+      if (typeof codeGuideAudioUrlEn === 'string' && codeGuideAudioUrlEn.trim()) {
+        const cleanUrlEn = codeGuideAudioUrlEn.trim();
+        m.codeGuideAudioUrlEn = cleanUrlEn;
+        m.ivrAudioUrlEn = cleanUrlEn;
+      }
       if (typeof codeValidityMinutes === 'number' && codeValidityMinutes > 0) {
         m.codeValidityMinutes = codeValidityMinutes;
       }
     });
 
-    logAudit('update_guide_config', 'تحديث نص التعليمات أو مسار الصوت');
+    logAudit('update_guide_config', 'تحديث نص التعليمات أو مسار الصوت (عربي / إنجليزي)');
     markDirty(true);
     return sendJson(res, 200, {
       ok: true,
@@ -2997,7 +3090,9 @@ const server = http.createServer(async (req, res) => {
         linePrefix: store.live.linePrefix,
         codeValidityMinutes: store.live.codeValidityMinutes,
         codeGuideAudioUrl: store.live.codeGuideAudioUrl,
+        codeGuideAudioUrlEn: store.live.codeGuideAudioUrlEn,
         ivrAudioUrl: store.live.ivrAudioUrl,
+        ivrAudioUrlEn: store.live.ivrAudioUrlEn,
         subscriptionGuideText: store.live.subscriptionGuideText,
         subscriptionGuideTextEn: store.live.subscriptionGuideTextEn
       }
@@ -3121,7 +3216,9 @@ const server = http.createServer(async (req, res) => {
         snapshotSlice.maxNumbersPerUser = s.maxNumbersPerUser;
         snapshotSlice.codeValidityMinutes = s.codeValidityMinutes;
         snapshotSlice.ivrAudioUrl = s.ivrAudioUrl;
+        snapshotSlice.ivrAudioUrlEn = s.ivrAudioUrlEn;
         snapshotSlice.codeGuideAudioUrl = s.codeGuideAudioUrl;
+        snapshotSlice.codeGuideAudioUrlEn = s.codeGuideAudioUrlEn;
       }
       store.stagedSections[secKey] = {
         status: 'staged',
@@ -3152,7 +3249,7 @@ const server = http.createServer(async (req, res) => {
               if (action === 'revoke_card') c.revoked = true;
               if (action === 'unrevoke_card') c.revoked = false;
               if (action === 'regenerate_card_code') {
-                c.activationCode = String(crypto.randomInt(10000000, 100000000));
+                c.activationCode = generateFourDigitCode();
                 c.expiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
                 store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
               }
@@ -3402,7 +3499,7 @@ const server = http.createServer(async (req, res) => {
       subject: `نسخة التفعيل والبطاقة -- سند (${num || '88XXXXXX'})`,
       textBody: [
         `رقم الشريحة: ${num || 'غير محدد'}`,
-        `كود التفعيل (5 دقائق): ${code || 'غير محدد'}`,
+        `كود التفعيل (4 أرقام · 5 دقائق): ${code || 'غير محدد'}`,
         `الفئة: ${simCode}`,
         `المرجع: ${refId || 'غير محدد'}`
       ].join('\n')
@@ -3482,9 +3579,9 @@ const server = http.createServer(async (req, res) => {
     const body = await readJsonBody(req);
     const numVal = String(body.number || '').replace(/\D/g, '').trim();
     const codeVal = String(body.activationCode || '').replace(/\D/g, '').trim();
-    if (!/^\d{8}$/.test(codeVal)) {
-      logErrorAttempt('card_verify', 'محاولة تحقق بكود غير مكون من 8 أرقام');
-      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يتكون من 8 أرقام.' });
+    if (!/^\d{4}$/.test(codeVal)) {
+      logErrorAttempt('card_verify', 'محاولة تحقق بكود غير مكون من 4 أرقام');
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يتكون من 4 أرقام.' });
     }
     const card = findCardByNumberOrCode(numVal, codeVal);
     if (!card || !safeEqual(card.activationCode, codeVal)) {

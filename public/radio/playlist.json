@@ -1,15 +1,17 @@
 {
   "codeGuideAudioUrl": "/public/radio/guide-code.mp3",
+  "codeGuideAudioUrlEn": "/public/radio/guide-code-en.mp3",
   "autoPlayFolderTracks": true,
+  "introTrack": "/public/radio/track-01.mp3",
+  "interludeTrack": "/public/radio/interlude.mp3",
   "folderTracks": [
-    "/public/radio/track-01.mp3",
     "/public/radio/track-02.mp3",
     "/public/radio/track-03.mp3"
   ],
   "channels": [
     {
       "code": "SND-01",
-      "freq": "بث راديو سند · تلقائي متواصل",
+      "freq": "بث راديو سند · مقدمة وفاصل متواصل",
       "name": "راديو سند (تشغيل تلقائي متواصل)",
       "url": "/public/radio/track-01.mp3",
       "autoQueue": true

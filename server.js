@@ -9,8 +9,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const RELEASE_VERSION = 'v1.0.1-OFFICIAL';
-const RELEASE_CODE = 'SND-VER-101';
+const RELEASE_VERSION = 'v1.0.2-LIVE-SYNC';
+const RELEASE_CODE = 'SND-VER-102';
 const DEFAULT_REPORT_EMAIL = 'sanad.app.yemen@gmail.com';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -24,54 +24,85 @@ const ROOT_DIR = __dirname;
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const RADIO_DIR = path.join(PUBLIC_DIR, 'radio');
+const ANTHEMS_DIR = path.join(RADIO_DIR, 'anthems');
 const RADIO_PLAYLIST_FILE = path.join(RADIO_DIR, 'playlist.json');
 const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(RADIO_DIR, { recursive: true });
+fs.mkdirSync(ANTHEMS_DIR, { recursive: true });
+
+const MEDIA_EXT_REGEX = /\.(mp3|mp4|m4b|m4a|aac|ogg|wav|webm|m3u8)$/i;
 
 function generateFourDigitCode() {
   return String(crypto.randomInt(1000, 10000));
 }
 
-function discoverFolderTracksFromDisk() {
+function scanMediaRecursively(dirPath, urlPrefix) {
+  const results = [];
   try {
-    if (!fs.existsSync(RADIO_DIR)) return [];
-    return fs
-      .readdirSync(RADIO_DIR)
-      .filter((f) => /\.(mp3|m4a|aac|ogg|wav)$/i.test(f))
-      .filter((f) => !/^guide[-_]/i.test(f) && !/^interlude/i.test(f))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-      .map((f) => `/public/radio/${f}`);
-  } catch (_) {
-    return [];
-  }
+    if (!fs.existsSync(dirPath)) return results;
+    const entries = fs.readdirSync(dirPath, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+    );
+    for (const entry of entries) {
+      const full = path.join(dirPath, entry.name);
+      const relUrl = `${urlPrefix}/${encodeURIComponent(entry.name)}`.replace(/%2F/g, '/');
+      if (entry.isDirectory()) {
+        results.push(...scanMediaRecursively(full, relUrl));
+      } else if (entry.isFile() && MEDIA_EXT_REGEX.test(entry.name)) {
+        if (!/^guide[-_]/i.test(entry.name)) {
+          results.push(relUrl);
+        }
+      }
+    }
+  } catch (_) {}
+  return results;
+}
+
+function discoverFolderTracksFromDisk() {
+  const mainTracks = scanMediaRecursively(RADIO_DIR, '/public/radio').filter(
+    (u) => !u.startsWith('/public/radio/anthems/')
+  );
+  return mainTracks;
+}
+
+function discoverAnthemsFromDisk() {
+  return scanMediaRecursively(ANTHEMS_DIR, '/public/radio/anthems');
 }
 
 function getDefaultRadioConfig() {
   const diskTracks = discoverFolderTracksFromDisk();
   const folderTracks = diskTracks.length
     ? diskTracks
-    : [
-        '/public/radio/track-01.mp3',
-        '/public/radio/track-02.mp3',
-        '/public/radio/track-03.mp3'
-      ];
+    : ['/public/radio/track-01.mp3', '/public/radio/track-02.mp3'];
+
+  const anthemTracks = discoverAnthemsFromDisk();
 
   const channels = [
     {
       code: 'SND-01',
-      freq: 'بث راديو سند · تلقائي متواصل',
-      name: 'راديو سند (بث حي متواصل)',
+      freq: 'بث مباشر من سند · تزامن حي',
+      name: 'بث مباشر من سند',
       url: folderTracks[0] || '/public/radio/track-01.mp3',
-      autoQueue: true
+      autoQueue: true,
+      kind: 'sanad_live'
     },
     {
       code: 'QRN-02',
       freq: 'القناة الثانية · القرآن الكريم',
       name: 'إذاعة القرآن الكريم المباشرة',
       url: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
-      autoQueue: false
+      autoQueue: false,
+      kind: 'quran_live'
+    },
+    {
+      code: 'NSH-03',
+      freq: 'القناة الثالثة · أناشيد وطنية',
+      name: 'أناشيد وطنية · سند',
+      url: anthemTracks[0] || folderTracks[0] || '/public/radio/track-01.mp3',
+      autoQueue: true,
+      kind: 'anthems_live'
     }
   ];
 
@@ -79,9 +110,10 @@ function getDefaultRadioConfig() {
     codeGuideAudioUrl: '/public/radio/guide-code.mp3',
     codeGuideAudioUrlEn: '/public/radio/guide-code-en.mp3',
     autoPlayFolderTracks: true,
-    introTrack: '/public/radio/track-01.mp3',
-    interludeTrack: '/public/radio/interlude.mp3',
+    sequentialNoMix: true,
+    liveEpochMs: Date.now(),
     folderTracks,
+    anthemTracks,
     channels
   };
 }
@@ -106,15 +138,6 @@ function readRadioConfig() {
           ? parsed.codeGuideAudioUrlEn.trim()
           : '/public/radio/guide-code-en.mp3';
 
-      const introTrack =
-        typeof parsed.introTrack === 'string' && parsed.introTrack.trim()
-          ? parsed.introTrack.trim()
-          : fallback.introTrack;
-      const interludeTrack =
-        typeof parsed.interludeTrack === 'string' && parsed.interludeTrack.trim()
-          ? parsed.interludeTrack.trim()
-          : fallback.interludeTrack;
-
       const listedTracks = Array.isArray(parsed.folderTracks)
         ? parsed.folderTracks.map((u) => String(u || '').trim()).filter(Boolean)
         : [];
@@ -125,38 +148,76 @@ function readRadioConfig() {
           ? diskTracks
           : fallback.folderTracks;
 
+      const listedAnthems = Array.isArray(parsed.anthemTracks)
+        ? parsed.anthemTracks.map((u) => String(u || '').trim()).filter(Boolean)
+        : [];
+      const diskAnthems = discoverAnthemsFromDisk();
+      const anthemTracks = listedAnthems.length
+        ? listedAnthems
+        : diskAnthems.length
+          ? diskAnthems
+          : fallback.anthemTracks;
+
       const channels =
         Array.isArray(parsed.channels) && parsed.channels.length
           ? parsed.channels.filter((c) => c && c.name && c.url)
           : fallback.channels.slice();
 
-      const hasQuran = channels.some(
-        (c) =>
-          String(c.code || '').toUpperCase() === 'QRN-02' ||
-          String(c.name || '').includes('القرآن')
-      );
-      if (!hasQuran) {
+      if (!channels.some((c) => String(c.code || '').toUpperCase() === 'QRN-02' || String(c.name || '').includes('القرآن'))) {
         channels.splice(1, 0, fallback.channels[1]);
       }
+      if (!channels.some((c) => String(c.code || '').toUpperCase() === 'NSH-03' || String(c.name || '').includes('أناشيد'))) {
+        channels.push(fallback.channels[2]);
+      }
 
-      if (folderTracks.length && channels[0] && channels[0].autoQueue) {
-        channels[0].url = introTrack || folderTracks[0];
+      if (channels[0]) {
+        channels[0].name = 'بث مباشر من سند';
+        channels[0].autoQueue = true;
+        if (folderTracks.length) channels[0].url = folderTracks[0];
       }
 
       return {
         codeGuideAudioUrl: guideUrl,
         codeGuideAudioUrlEn: guideUrlEn,
-        autoPlayFolderTracks:
-          parsed.autoPlayFolderTracks !== undefined ? Boolean(parsed.autoPlayFolderTracks) : true,
-        introTrack,
-        interludeTrack,
+        autoPlayFolderTracks: true,
+        sequentialNoMix: true,
+        liveEpochMs: Number(parsed.liveEpochMs) > 0 ? Number(parsed.liveEpochMs) : Date.now(),
         folderTracks,
+        anthemTracks,
         channels
       };
     }
   } catch (_) {}
 
   return fallback;
+}
+
+function computeLiveBroadcastPosition(radioCfg, channelCode = 'SND-01', estimatedItemSeconds = 180) {
+  const isAnthem = String(channelCode || '').toUpperCase() === 'NSH-03';
+  const queue = isAnthem
+    ? (radioCfg.anthemTracks && radioCfg.anthemTracks.length ? radioCfg.anthemTracks : radioCfg.folderTracks)
+    : (radioCfg.folderTracks || []);
+
+  if (!queue.length) {
+    return { index: 0, offsetSeconds: 0, trackUrl: '', queueLength: 0, serverTimeMs: Date.now() };
+  }
+
+  const nowMs = Date.now();
+  const epochMs = Number(radioCfg.liveEpochMs) || nowMs;
+  const elapsedSec = Math.max(0, Math.floor((nowMs - epochMs) / 1000));
+  const safeDur = Math.max(30, Number(estimatedItemSeconds) || 180);
+  const totalCycleSec = queue.length * safeDur;
+  const posInCycle = elapsedSec % totalCycleSec;
+  const index = Math.floor(posInCycle / safeDur) % queue.length;
+  const offsetSeconds = posInCycle % safeDur;
+
+  return {
+    index,
+    offsetSeconds,
+    trackUrl: queue[index],
+    queueLength: queue.length,
+    serverTimeMs: nowMs
+  };
 }
 
 let externalReportsConfig = null;
@@ -213,23 +274,22 @@ function createBasePlatformModel() {
     brandNameEn: 'Sanad for Technology, Communications, and Smart Systems',
     linePrefix: '88XXXXXX',
     codeValidityMinutes: 5,
-    radioTitle: 'راديو سند -- البث الحي المتواصل والقنوات',
+    radioTitle: 'بث مباشر من سند',
     radioTicker:
-      'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
+      'بث مباشر من سند · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
     adminNotice:
       'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل (4 أرقام) · نسخ إيميل من السنترال.',
-    serverReleaseNote: `الإصدار الرسمي المعتمد ${RELEASE_VERSION} (${RELEASE_CODE}) -- بروتوكول موحد ومنظم.`,
+    serverReleaseNote: `الإصدار الرسمي المعتمد ${RELEASE_VERSION} (${RELEASE_CODE}) -- بث مباشر متزامن.`,
     subscriptionGuideText:
-      'أهلاً ومرحباً بكم في منظومة سند للتقنية والاتصال والأنظمة الذكية. يسعدنا انضمامكم إلينا، وندعوكم لإتمام خطوات التفعيل بكل يسر: أولاً: أدخل الاسم الكامل والبريد الإلكتروني، واختر البلد أو النطاق الدولي. ثانياً: اضغط على خيار إصدار البطاقة والكود للحصول على رقم الشريحة بالصيغة (88XXXXXX)، وكود التفعيل المكون من 4 أرقام، علماً بأن صلاحية الكود 5 دقائق من لحظة الإصدار. ثالثاً: يمكنك إرسال نسخة من البطاقة والكود إلى بريدك الإلكتروني، ثم إدخال رقم الشريحة وكود التفعيل والضغط على تفعيل الخدمة للدخول المباشر إلى المحادثات والراديو والخدمات الذكية. نحن معكم على مدار الساعة لتجربة اتصال موثوقة وواضحة. أهلاً بكم.',
+      'أهلاً ومرحباً بكم في منظومة سند للتقنية والاتصال والأنظمة الذكية. أولاً: أدخل الاسم الكامل والبريد الإلكتروني واختر البلد أو النطاق الدولي. ثانياً: اضغط على إصدار البطاقة والكود للحصول على رقم الشريحة (88XXXXXX) وكود التفعيل المكون من 4 أرقام وصلاحيته 5 دقائق. ثالثاً: أرسل نسخة للبطاقة والكود إلى بريدك الإلكتروني ثم فعّل الخدمة للدخول المباشر إلى المحادثات والبث المباشر من سند والخدمات الذكية.',
     subscriptionGuideTextEn:
-      'Welcome to Sanad for Technology, Communications, and Smart Systems. We are glad to have you with us, and we invite you to complete the activation steps with ease: First: Enter your full name and email address, and choose your country or international scope. Second: Tap "Issue Card & Code" to get your line number in the format (88XXXXXX) and a 4-digit activation code, noting that the code is valid for 5 minutes from the moment of issuance. Third: You can send a copy of your card and code to your email, then enter your line number and activation code and tap "Activate Service" for direct access to chats, radio, and smart services. We are with you around the clock for a reliable and clear communication experience. Welcome.',
+      'Welcome to Sanad for Technology, Communications, and Smart Systems. First: Enter your full name and email address, and choose your country or international scope. Second: Tap Issue Card & Code to get your line number (88XXXXXX) and a 4-digit activation code valid for 5 minutes. Third: Send a copy to your email, then activate your service to enter chats, Sanad Live Broadcast, and smart services.',
     ivrAudioUrl: radioCfg.codeGuideAudioUrl,
     ivrAudioUrlEn: radioCfg.codeGuideAudioUrlEn,
     codeGuideAudioUrl: radioCfg.codeGuideAudioUrl,
     codeGuideAudioUrlEn: radioCfg.codeGuideAudioUrlEn,
-    introTrack: radioCfg.introTrack,
-    interludeTrack: radioCfg.interludeTrack,
     folderTracks: radioCfg.folderTracks,
+    anthemTracks: radioCfg.anthemTracks,
     requireCodeForMessaging: true,
     basePriceUsd: 1,
     maxNumbersPerUser: 10,
@@ -310,18 +370,22 @@ function normalizeModel(src) {
   const radioCfg = readRadioConfig();
   const channels =
     Array.isArray(s.channels) && s.channels.length ? s.channels : radioCfg.channels.slice();
-  const hasQuran = channels.some(
-    (c) =>
-      String(c.code || '').toUpperCase() === 'QRN-02' ||
-      String(c.name || '').includes('القرآن')
-  );
-  if (!hasQuran) {
+
+  if (!channels.some((c) => String(c.code || '').toUpperCase() === 'QRN-02' || String(c.name || '').includes('القرآن'))) {
     channels.splice(1, 0, radioCfg.channels[1]);
   }
+  if (!channels.some((c) => String(c.code || '').toUpperCase() === 'NSH-03' || String(c.name || '').includes('أناشيد'))) {
+    channels.push(radioCfg.channels[2]);
+  }
+  if (channels[0]) {
+    channels[0].name = 'بث مباشر من سند';
+    channels[0].autoQueue = true;
+  }
+
   const folderTracks =
-    Array.isArray(s.folderTracks) && s.folderTracks.length
-      ? s.folderTracks
-      : radioCfg.folderTracks;
+    Array.isArray(s.folderTracks) && s.folderTracks.length ? s.folderTracks : radioCfg.folderTracks;
+  const anthemTracks =
+    Array.isArray(s.anthemTracks) && s.anthemTracks.length ? s.anthemTracks : radioCfg.anthemTracks;
 
   const guideUrl =
     typeof s.codeGuideAudioUrl === 'string' && s.codeGuideAudioUrl.trim()
@@ -343,7 +407,7 @@ function normalizeModel(src) {
     linePrefix: s.linePrefix || baseModel.linePrefix,
     codeValidityMinutes:
       Number(s.codeValidityMinutes) > 0 ? Number(s.codeValidityMinutes) : baseModel.codeValidityMinutes,
-    radioTitle: s.radioTitle || baseModel.radioTitle,
+    radioTitle: 'بث مباشر من سند',
     radioTicker: s.radioTicker || baseModel.radioTicker,
     adminNotice: s.adminNotice || baseModel.adminNotice,
     serverReleaseNote: s.serverReleaseNote || baseModel.serverReleaseNote,
@@ -353,12 +417,8 @@ function normalizeModel(src) {
     ivrAudioUrlEn: guideUrlEn,
     codeGuideAudioUrl: guideUrl,
     codeGuideAudioUrlEn: guideUrlEn,
-    introTrack: typeof s.introTrack === 'string' && s.introTrack.trim() ? s.introTrack.trim() : radioCfg.introTrack,
-    interludeTrack:
-      typeof s.interludeTrack === 'string' && s.interludeTrack.trim()
-        ? s.interludeTrack.trim()
-        : radioCfg.interludeTrack,
     folderTracks,
+    anthemTracks,
     requireCodeForMessaging:
       typeof s.requireCodeForMessaging === 'boolean' ? s.requireCodeForMessaging : true,
     basePriceUsd: Number(s.basePriceUsd) > 0 ? Number(s.basePriceUsd) : 1,
@@ -977,9 +1037,7 @@ function applySectionToModel(targetModel, secKey, dataObj) {
       targetModel.adminNotice = dataObj.adminNotice.trim();
     }
   } else if (secKey === 'radio') {
-    if (typeof dataObj.radioTitle === 'string' && dataObj.radioTitle.trim()) {
-      targetModel.radioTitle = dataObj.radioTitle.trim();
-    }
+    targetModel.radioTitle = 'بث مباشر من سند';
     if (typeof dataObj.radioTicker === 'string' && dataObj.radioTicker.trim()) {
       targetModel.radioTicker = dataObj.radioTicker.trim();
     }
@@ -995,23 +1053,31 @@ function applySectionToModel(targetModel, secKey, dataObj) {
       if (valid.length > 0) {
         const nextCh = valid.map((c) => ({
           code: String(c.code || 'CH').trim(),
-          freq: String(c.freq || 'مباشر').trim(),
+          freq: String(c.freq || 'بث مباشر').trim(),
           name: c.name.trim(),
           url: c.url.trim(),
           autoQueue: Boolean(c.autoQueue)
         }));
-        const hasQuran = nextCh.some(
-          (c) =>
-            String(c.code || '').toUpperCase() === 'QRN-02' ||
-            String(c.name || '').includes('القرآن')
-        );
-        if (!hasQuran) {
+        if (nextCh[0]) {
+          nextCh[0].name = 'بث مباشر من سند';
+          nextCh[0].autoQueue = true;
+        }
+        if (!nextCh.some((c) => String(c.code || '').toUpperCase() === 'QRN-02' || String(c.name || '').includes('القرآن'))) {
           nextCh.splice(1, 0, {
             code: 'QRN-02',
             freq: 'القناة الثانية · القرآن الكريم',
             name: 'إذاعة القرآن الكريم المباشرة',
             url: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
             autoQueue: false
+          });
+        }
+        if (!nextCh.some((c) => String(c.code || '').toUpperCase() === 'NSH-03' || String(c.name || '').includes('أناشيد'))) {
+          nextCh.push({
+            code: 'NSH-03',
+            freq: 'القناة الثالثة · أناشيد وطنية',
+            name: 'أناشيد وطنية · سند',
+            url: (targetModel.anthemTracks && targetModel.anthemTracks[0]) || '/public/radio/track-01.mp3',
+            autoQueue: true
           });
         }
         targetModel.channels = nextCh;
@@ -1040,7 +1106,6 @@ function applySectionToModel(targetModel, secKey, dataObj) {
   }
 }
 
-/* الواجهات (renderAdminLoginGate / renderAdminConsoleView / renderClientView) */
 function renderAdminLoginGate({ model }) {
   return `<!doctype html>
 <html id="html-root" lang="ar" dir="rtl">
@@ -1071,7 +1136,7 @@ function renderAdminLoginGate({ model }) {
       <span class="badge">🛡️ الإدارة · ${escapeHtml(RELEASE_VERSION)}</span>
     </div>
     <h2 style="margin:0 0 6px;">دخول رئيس مجلس الإدارة</h2>
-    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النظام المتكامل والراديو والقنوات والمراسلة والبطاقات والصلاحيات والتقارير.</div>
+    <div class="muted">أدخل كلمة سر الإدارة للوصول إلى النظام المتكامل والبث المباشر من سند والقنوات والبطاقات والصلاحيات والتقارير.</div>
     <input id="admin-pass-field" type="password" placeholder="أدخل كلمة سر الإدارة" onkeydown="if(event.key==='Enter')doAdminLogin()" />
     <button id="admin-login-btn" class="btn" type="button" onclick="doAdminLogin()">دخول الإدارة</button>
     <div id="admin-login-err" class="muted" style="margin-top:10px;color:#fca5a5;"></div>
@@ -1121,8 +1186,7 @@ function renderAdminConsoleView({ model, authed }) {
   }));
   const channelsJson = safeJsonScript(model.channels || []);
   const folderTracksJson = safeJsonScript(model.folderTracks || []);
-  const introTrackJson = safeJsonScript(model.introTrack || '/public/radio/track-01.mp3');
-  const interludeTrackJson = safeJsonScript(model.interludeTrack || '/public/radio/interlude.mp3');
+  const anthemTracksJson = safeJsonScript(model.anthemTracks || []);
   const snapshotsJson = safeJsonScript(snapshotsMeta);
   const stagedSectionsJson = safeJsonScript(store.stagedSections || {});
   const issuedCardsJson = safeJsonScript(allIssuedCards.slice(-80));
@@ -1210,7 +1274,7 @@ function renderAdminConsoleView({ model, authed }) {
     <div class="admin-layout">
       <nav class="admin-nav-bar">
         <button class="side-icon-btn active" type="button" data-admin-tab="system"><span>🌐 النظام الحي</span></button>
-        <button class="side-icon-btn" type="button" data-admin-tab="radio"><span>🎙️ الراديو والقنوات</span></button>
+        <button class="side-icon-btn" type="button" data-admin-tab="radio"><span>🎙️ بث مباشر من سند</span></button>
         <button class="side-icon-btn" type="button" data-admin-tab="cards"><span>💳 البطاقات والمعاينة</span></button>
         <button id="side-btn-subscribers" class="side-icon-btn" type="button" data-admin-tab="subscribers"><span>👥 المشتركون</span><span id="side-sub-badge" class="glow-dot">${subscribersCount}</span></button>
         <button id="side-btn-reports" class="side-icon-btn" type="button" data-admin-tab="reports"><span>📊 التقارير والأخطاء</span><span id="side-err-badge" class="glow-dot" style="background:#fca5a5;color:#450a0a;">${Number(store.failedAttemptsCount || 0)}</span></button>
@@ -1232,7 +1296,7 @@ function renderAdminConsoleView({ model, authed }) {
             <div class="row">
               <button class="btn btn-sm btn-sky" type="button" data-sys-tab="comm">💬 المراسلة</button>
               <button class="btn btn-sm" type="button" data-sys-tab="calls">📞 الاتصال</button>
-              <button class="btn btn-sm btn-amber" type="button" data-action="quickJumpRadio">🎙️ الراديو</button>
+              <button class="btn btn-sm btn-amber" type="button" data-action="quickJumpRadio">🎙️ بث مباشر من سند</button>
               <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="news">📰 الأخبار</button>
               <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="weather">🌤️ الطقس</button>
               <button class="btn btn-sm btn-ghost" type="button" data-sys-tab="market">📈 البورصة</button>
@@ -1300,19 +1364,19 @@ function renderAdminConsoleView({ model, authed }) {
             <div class="between">
               <div>
                 <div class="row">
-                  <span class="live-pill">● بث حي متواصل</span>
-                  <span class="badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">🎙️ الراديو والقنوات</span>
+                  <span class="live-pill">● بث مباشر من سند</span>
+                  <span class="badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">🎙️ تزامن حي متواصل</span>
                 </div>
-                <h3 style="margin:6px 0 2px;">${escapeHtml(model.radioTitle)}</h3>
-                <div class="muted">مقدمة مرة واحدة $\rightarrow$ مقطع أول $\rightarrow$ فاصل متواصل $\rightarrow$ مقطع ثاني بدون سكون.</div>
+                <h3 style="margin:6px 0 2px;">بث مباشر من سند</h3>
+                <div class="muted">انتقال متسلسل من ملف إلى آخر دون دمج، وبث متزامن يلتقط موضع المستمعين الحاليين.</div>
               </div>
               <div class="row">
-                <button class="btn btn-sm" type="button" data-action="admPlayRadio0">بدء البث الحي المتواصل</button>
-                <button class="btn btn-sm btn-amber" type="button" data-action="admNextRadio">المرحلة / المقطع التالي</button>
+                <button class="btn btn-sm" type="button" data-action="admPlayRadio0">تشغيل البث المباشر</button>
+                <button class="btn btn-sm btn-amber" type="button" data-action="admNextRadio">التالي</button>
                 <button class="btn btn-sm btn-red" type="button" data-action="admStopRadio">إيقاف</button>
               </div>
             </div>
-            <div id="adm-sys-radio-status" class="box" style="margin-top:10px;color:#6ee7b7;">جاهز للبث الحي المتواصل مع الفاصل التلقائي.</div>
+            <div id="adm-sys-radio-status" class="box" style="margin-top:10px;color:#6ee7b7;">بث مباشر من سند · جاهز للمزامنة.</div>
             <div id="adm-sys-radio-channels" style="margin-top:10px;"></div>
           </div>
         </section>
@@ -1406,10 +1470,10 @@ function renderAdminConsoleView({ model, authed }) {
               <div><label>التعريف التعريفي</label><textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea></div>
             </div>
             <div class="ch-card">
-              <div class="between" style="margin-bottom:8px;"><strong>الراديو والقنوات</strong><button class="btn btn-sm btn-sky" type="button" data-stage="radio">ترحيل للتجريبي</button></div>
-              <div style="margin-bottom:8px;"><label>عنوان الراديو</label><input id="adm-radioTitle" value="${escapeHtml(model.radioTitle)}" /></div>
+              <div class="between" style="margin-bottom:8px;"><strong>البث المباشر والقنوات</strong><button class="btn btn-sm btn-sky" type="button" data-stage="radio">ترحيل للتجريبي</button></div>
+              <div style="margin-bottom:8px;"><label>عنوان البث</label><input id="adm-radioTitle" value="بث مباشر من سند" /></div>
               <div style="margin-bottom:8px;"><label>الشريط الإخباري</label><input id="adm-radioTicker" value="${escapeHtml(model.radioTicker)}" /></div>
-              <div><label>القنوات والترددات (JSON)</label><textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea></div>
+              <div><label>القنوات والقنوات الحية (JSON)</label><textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea></div>
             </div>
             <div class="ch-card">
               <div class="between" style="margin-bottom:8px;"><strong>التسعير والحد الأقصى وصوت تعليمات الكود (عربي / إنجليزي)</strong><button class="btn btn-sm btn-sky" type="button" data-stage="cards_ivr">ترحيل للتجريبي</button></div>
@@ -1451,18 +1515,13 @@ function renderAdminConsoleView({ model, authed }) {
     let AUDIT_LOG = ${auditLogJson};
     let SYS_CHANNELS = ${channelsJson};
     let FOLDER_TRACKS = ${folderTracksJson};
-    const INTRO_TRACK = ${introTrackJson};
-    const INTERLUDE_TRACK = ${interludeTrackJson};
+    let ANTHEM_TRACKS = ${anthemTracksJson};
     let prevSubCount = ${subscribersCount};
     let admPlayer = null;
     let admRadioIdx = 0;
+    let admSeqIdx = 0;
     let admContinuous = true;
     let admSkipTimer = null;
-    let admPlayStage = 'intro'; // 'intro' | 'track' | 'interlude'
-    let admContentIdx = 0;
-    let admAfterInterludeIdx = 0;
-    let admCurrentStageLabel = 'مقدمة البث';
-    let admCurrentTrackName = '';
 
     const TIER_THEMES = {
       special: { simCode: 'SIM-SPC', label: 'الشريحة الخاصة (8800XXXX)', sampleNum: '88000001', cardBg: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)', border: 'rgba(192,132,252,0.8)', chipBg: 'linear-gradient(135deg, #e879f9, #9333ea)', chipColor: '#1b0633', accent: '#e879f9' },
@@ -1474,65 +1533,21 @@ function renderAdminConsoleView({ model, authed }) {
 
     const SECTION_LABELS = {
       identity: 'الهوية والتعليمات',
-      radio: 'الراديو والقنوات',
+      radio: 'البث المباشر والقنوات',
       cards_ivr: 'التسعير والحد الأقصى وصوت تعليمات الكود'
     };
 
     function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-    function extractTrackLabel(urlStr) {
-      const clean = String(urlStr || '').split('?')[0];
-      const base = clean.split('/').pop() || 'بث مباشر';
-      if (base === 'track-01.mp3') return 'المقدمة الرسمية لراديو سند';
-      if (base === 'interlude.mp3') return 'الفاصل الإذاعي المتواصل';
-      if (base === 'track-02.mp3') return 'المقطع الإذاعي الأول (بث حي)';
-      if (base === 'track-03.mp3') return 'المقطع الإذاعي الثاني (بث حي)';
-      return base;
-    }
-
-    function getContentTracksList() {
-      const filtered = (Array.isArray(FOLDER_TRACKS) ? FOLDER_TRACKS : []).filter(
-        (u) => !String(u).endsWith('/track-01.mp3') && !String(u).endsWith('/interlude.mp3')
-      );
-      if (filtered.length) return filtered;
+    function getAdmQueueForChannel(ch) {
+      if (!ch) return [];
+      if (String(ch.code || '').toUpperCase() === 'NSH-03') {
+        if (Array.isArray(ANTHEM_TRACKS) && ANTHEM_TRACKS.length) return ANTHEM_TRACKS;
+        if (Array.isArray(FOLDER_TRACKS) && FOLDER_TRACKS.length) return FOLDER_TRACKS;
+        return [ch.url];
+      }
       if (Array.isArray(FOLDER_TRACKS) && FOLDER_TRACKS.length) return FOLDER_TRACKS;
-      return ['/public/radio/track-02.mp3', '/public/radio/track-03.mp3'];
-    }
-
-    function resetAdmSequenceToStart() {
-      admPlayStage = 'intro';
-      admContentIdx = 0;
-      admAfterInterludeIdx = 0;
-    }
-
-    function pickNextAdmTrackUrl() {
-      const list = getContentTracksList();
-      if (!list.length) return '';
-
-      if (admPlayStage === 'intro') {
-        admPlayStage = 'track';
-        admContentIdx = 0;
-        admCurrentStageLabel = 'المقدمة الافتتاحية';
-        return INTRO_TRACK || list[0];
-      }
-
-      if (admPlayStage === 'interlude') {
-        admPlayStage = 'track';
-        admContentIdx = admAfterInterludeIdx % list.length;
-        admCurrentStageLabel = 'بث حي مسجل (مقطع رقم ' + (admContentIdx + 1) + ')';
-        return list[admContentIdx];
-      }
-
-      admAfterInterludeIdx = (admContentIdx + 1) % list.length;
-      if (INTERLUDE_TRACK) {
-        admPlayStage = 'interlude';
-        admCurrentStageLabel = 'فاصل إذاعي متواصل';
-        return INTERLUDE_TRACK;
-      }
-
-      admContentIdx = admAfterInterludeIdx;
-      admCurrentStageLabel = 'بث حي مسجل (مقطع رقم ' + (admContentIdx + 1) + ')';
-      return list[admContentIdx];
+      return [ch.url];
     }
 
     function ensureAdmPlayer() {
@@ -1543,9 +1558,10 @@ function renderAdminConsoleView({ model, authed }) {
           if (!admContinuous) return;
           const curCh = SYS_CHANNELS[admRadioIdx];
           if (curCh && curCh.autoQueue) {
-            admPlayRadioAt(admRadioIdx, 0, true);
+            admSeqIdx += 1;
+            admPlayRadioAt(admRadioIdx, 0, true, false);
           } else if (SYS_CHANNELS.length > 1) {
-            admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length, 0, true);
+            admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length, 0, false, true);
           }
         });
         const handleAdmStallOrError = () => {
@@ -1553,12 +1569,13 @@ function renderAdminConsoleView({ model, authed }) {
           const curCh = SYS_CHANNELS[admRadioIdx];
           const st = document.getElementById('adm-sys-radio-status');
           if (curCh && curCh.autoQueue && !admSkipTimer) {
-            if (st) st.textContent = 'استمرار البث الحي تلقائياً إلى المرحلة التالية دون سكون...';
-            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(admRadioIdx, 0, true); }, 550);
+            admSeqIdx += 1;
+            if (st) st.textContent = 'متابعة البث المباشر من سند...';
+            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(admRadioIdx, 0, true, false); }, 450);
           } else if (SYS_CHANNELS.length > 1 && !admSkipTimer) {
             const nextI = (admRadioIdx + 1) % SYS_CHANNELS.length;
-            if (st) st.textContent = 'تعذر البث الحالي -- الربط تلقائياً بالقناة البديلة...';
-            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(nextI, 0, true); }, 700);
+            if (st) st.textContent = 'الانتقال للقناة المباشرة التالية...';
+            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(nextI, 0, false, true); }, 650);
           }
         };
         admPlayer.addEventListener('error', handleAdmStallOrError);
@@ -1694,7 +1711,7 @@ function renderAdminConsoleView({ model, authed }) {
       } catch (_) {}
     }
 
-    async function admPlayRadioAt(idx, attempt = 0, continueSeq = false) {
+    async function admPlayRadioAt(idx, attempt = 0, advanceSeq = false, syncLive = true) {
       if (!SYS_CHANNELS.length) return;
       if (admSkipTimer) { clearTimeout(admSkipTimer); admSkipTimer = null; }
       admContinuous = true;
@@ -1702,40 +1719,52 @@ function renderAdminConsoleView({ model, authed }) {
       const targetIdx = ((idx % SYS_CHANNELS.length) + SYS_CHANNELS.length) % SYS_CHANNELS.length;
       const ch = SYS_CHANNELS[targetIdx];
       const st = document.getElementById('adm-sys-radio-status');
-      if (admRadioIdx !== targetIdx && !continueSeq) {
-        resetAdmSequenceToStart();
-      }
       admRadioIdx = targetIdx;
 
       let srcUrl = ch.url;
-      let broadcastLine = 'بث حي عبر ' + ch.name;
+      let startOffsetSec = 0;
+
       if (ch.autoQueue) {
-        if (!continueSeq && attempt === 0) {
-          resetAdmSequenceToStart();
+        const queue = getAdmQueueForChannel(ch);
+        if (syncLive && !advanceSeq) {
+          try {
+            const sRes = await fetch('/api/radio/live-state?channel=' + encodeURIComponent(ch.code || 'SND-01'));
+            const sData = await sRes.json();
+            if (sData && sData.ok && sData.live) {
+              admSeqIdx = Number(sData.live.index || 0) % Math.max(1, queue.length);
+              startOffsetSec = Number(sData.live.offsetSeconds || 0);
+              if (sData.live.trackUrl) srcUrl = sData.live.trackUrl;
+            }
+          } catch (_) {}
         }
-        srcUrl = pickNextAdmTrackUrl() || ch.url;
-        admCurrentTrackName = extractTrackLabel(srcUrl);
-        broadcastLine = 'بث حي · ' + ch.name + ' | ' + admCurrentStageLabel + ' (' + admCurrentTrackName + ')';
+        if (queue.length) {
+          admSeqIdx = ((admSeqIdx % queue.length) + queue.length) % queue.length;
+          srcUrl = queue[admSeqIdx];
+        }
       }
 
       try {
         p.src = srcUrl;
         await p.play();
-        if (st) st.textContent = broadcastLine;
+        if (startOffsetSec > 0 && p.duration && isFinite(p.duration)) {
+          p.currentTime = startOffsetSec % Math.max(1, Math.floor(p.duration));
+        }
+        if (st) st.textContent = 'بث مباشر من سند · ' + ch.name + (ch.autoQueue ? ' (المسار ' + (admSeqIdx + 1) + ')' : '');
       } catch (_) {
-        if (attempt < 10) {
+        if (attempt < 8) {
           if (ch.autoQueue) {
-            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(targetIdx, attempt + 1, true); }, 550);
+            admSeqIdx += 1;
+            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(targetIdx, attempt + 1, true, false); }, 450);
             return;
           }
           if (SYS_CHANNELS.length > 1) {
             const nextI = (targetIdx + 1) % SYS_CHANNELS.length;
-            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(nextI, attempt + 1, true); }, 700);
+            admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(nextI, attempt + 1, false, true); }, 650);
             return;
           }
         }
-        if (st) st.textContent = 'جاري إعادة محاولة البث الحي تلقائياً...';
-        admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(targetIdx, 0, true); }, 1500);
+        if (st) st.textContent = 'جاري إعادة ربط البث المباشر من سند...';
+        admSkipTimer = setTimeout(() => { admSkipTimer = null; admPlayRadioAt(targetIdx, 0, false, true); }, 1400);
       }
     }
 
@@ -1744,10 +1773,9 @@ function renderAdminConsoleView({ model, authed }) {
       wrap.innerHTML = '';
       SYS_CHANNELS.forEach((ch, idx) => {
         const div = document.createElement('div'); div.className = 'ch-card between';
-        const extra = ch.autoQueue ? ' · مقدمة ثم مقاطع متواصلة يتخللها الفاصل تلقائياً' : '';
-        div.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span> <strong style="margin-right:6px;">' + esc(ch.name) + '</strong><div class="muted">' + esc((ch.freq || '') + extra) + '</div></div>';
+        div.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span> <strong style="margin-right:6px;">' + esc(ch.name) + '</strong><div class="muted">' + esc(ch.freq || '') + '</div></div>';
         const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = 'بث القناة';
-        btn.addEventListener('click', () => { resetAdmSequenceToStart(); admPlayRadioAt(idx, 0, false); });
+        btn.addEventListener('click', () => admPlayRadioAt(idx, 0, false, true));
         div.appendChild(btn); wrap.appendChild(div);
       });
     }
@@ -1938,7 +1966,7 @@ function renderAdminConsoleView({ model, authed }) {
       if (sectionKey === 'radio') {
         return {
           section: 'radio',
-          radioTitle: document.getElementById('adm-radioTitle').value,
+          radioTitle: 'بث مباشر من سند',
           radioTicker: document.getElementById('adm-radioTicker').value,
           channels: JSON.parse(document.getElementById('adm-channels').value)
         };
@@ -1998,20 +2026,21 @@ function renderAdminConsoleView({ model, authed }) {
       const ops = {
         admSendSysMessage, admUndoMessage, admClearAllMessages, admMakeSysCall,
         quickJumpRadio: () => openAdminTab('radio'),
-        admPlayRadio0: () => { resetAdmSequenceToStart(); admPlayRadioAt(0, 0, false); },
+        admPlayRadio0: () => admPlayRadioAt(0, 0, false, true),
         admNextRadio: () => {
           const curCh = SYS_CHANNELS[admRadioIdx];
           if (curCh && curCh.autoQueue) {
-            admPlayRadioAt(admRadioIdx, 0, true);
+            admSeqIdx += 1;
+            admPlayRadioAt(admRadioIdx, 0, true, false);
           } else {
-            admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length, 0, true);
+            admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length, 0, false, true);
           }
         },
         admStopRadio: () => {
           admContinuous = false;
           if (admSkipTimer) { clearTimeout(admSkipTimer); admSkipTimer = null; }
           try { if (admPlayer) admPlayer.pause(); } catch (_) {}
-          const st = document.getElementById('adm-sys-radio-status'); if (st) st.textContent = 'تم إيقاف البث الحي.';
+          const st = document.getElementById('adm-sys-radio-status'); if (st) st.textContent = 'تم إيقاف البث المباشر من سند.';
         },
         admLoadWeather, admLoadMarket, admLoadPrayers, togglePreviewCardBox, refreshAdminLiveStats,
         adminIssueCustomCard, sendReportNow, stageAllToSandbox,
@@ -2035,8 +2064,7 @@ function renderAdminConsoleView({ model, authed }) {
 function renderClientView({ model }) {
   const channelsJson = safeJsonScript(model.channels || []);
   const folderTracksJson = safeJsonScript(model.folderTracks || []);
-  const introTrackJson = safeJsonScript(model.introTrack || '/public/radio/track-01.mp3');
-  const interludeTrackJson = safeJsonScript(model.interludeTrack || '/public/radio/interlude.mp3');
+  const anthemTracksJson = safeJsonScript(model.anthemTracks || []);
   const groupsJson = safeJsonScript(model.groups || []);
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
@@ -2284,12 +2312,12 @@ function renderClientView({ model }) {
             <div class="between">
               <div>
                 <div class="row">
-                  <span id="radio-live-pill" class="live-badge">● بث حي</span>
-                  <strong style="font-size:16px;">${escapeHtml(model.radioTitle)}</strong>
+                  <span id="radio-live-pill" class="live-badge">● بث مباشر من سند</span>
+                  <strong id="radio-main-title" style="font-size:16px;">بث مباشر من سند</strong>
                 </div>
               </div>
               <div class="row">
-                <button class="btn" type="button" data-action="playCh0">بدء البث الحي المتواصل</button>
+                <button class="btn" type="button" data-action="playCh0">بدء البث المباشر</button>
                 <button class="btn btn-amber" type="button" data-action="nextRadioChannel">التالي</button>
                 <button class="btn btn-ghost" type="button" data-action="stopRadioChannel">إيقاف</button>
               </div>
@@ -2353,8 +2381,7 @@ function renderClientView({ model }) {
   <script>
     const CHANNELS = ${channelsJson};
     const FOLDER_TRACKS = ${folderTracksJson};
-    const INTRO_TRACK = ${introTrackJson};
-    const INTERLUDE_TRACK = ${interludeTrackJson};
+    const ANTHEM_TRACKS = ${anthemTracksJson};
     const GROUPS = ${groupsJson};
     const REQUIRE_CODE_FOR_MSG = ${model.requireCodeForMessaging ? 'true' : 'false'};
     const CODE_GUIDE_AUDIO_AR = ${ivrUrlArJson};
@@ -2410,7 +2437,7 @@ function renderClientView({ model }) {
         sessionActiveBadge: '✅ الخدمة مفعّلة', toggleDrawerBtn: 'عرض / إخفاء البطاقة', manageCardBtn: 'إدارة البطاقة', clearSessionBtn: 'مسح بيانات الجلسة',
         cardNumberLbl: 'رقم الشريحة', cardCodeLbl: 'كود التفعيل', copyCardBtn: 'نسخ', printCardBtn: 'طباعة',
         msgSubtitle: 'الرسائل والمحادثات المباشرة',
-        tabs: { comm: '💬 المحادثات والرسائل', radio: '🎙️ راديو سند', ai: '🤖 مساعد سند', market: '📈 البورصة', weather: '🌤️ الطقس', prayers: '🕌 مواقيت الصلاة', settings: '⚙️ المشاركة' }
+        tabs: { comm: '💬 المحادثات والرسائل', radio: '🎙️ بث مباشر من سند', ai: '🤖 مساعد سند', market: '📈 البورصة', weather: '🌤️ الطقس', prayers: '🕌 مواقيت الصلاة', settings: '⚙️ المشاركة' }
       },
       en: {
         lang: 'en', dir: 'ltr', toggleBtn: 'عربي / English',
@@ -2432,7 +2459,7 @@ function renderClientView({ model }) {
         sessionActiveBadge: '✅ Service Active', toggleDrawerBtn: 'Show / Hide Card', manageCardBtn: 'Manage Card', clearSessionBtn: 'Clear Session',
         cardNumberLbl: 'SIM Number', cardCodeLbl: 'Activation Code', copyCardBtn: 'Copy', printCardBtn: 'Print',
         msgSubtitle: 'Direct Messages & Chats',
-        tabs: { comm: '💬 Chats & Messages', radio: '🎙️ Sanad Radio', ai: '🤖 Sanad AI', market: '📈 Markets', weather: '🌤️ Weather', prayers: '🕌 Prayer Times', settings: '⚙️ Share' }
+        tabs: { comm: '💬 Chats & Messages', radio: '🎙️ Sanad Live Broadcast', ai: '🤖 Sanad AI', market: '📈 Markets', weather: '🌤️ Weather', prayers: '🕌 Prayer Times', settings: '⚙️ Share' }
       }
     };
 
@@ -2440,13 +2467,9 @@ function renderClientView({ model }) {
     let player = null;
     let ivrPlayer = null;
     let curIdx = 0;
+    let curSeqIdx = 0;
     let continuousRadio = true;
     let radioSkipTimer = null;
-    let playStage = 'intro'; // 'intro' | 'track' | 'interlude'
-    let curContentIdx = 0;
-    let playAfterInterludeIdx = 0;
-    let currentStageTitle = '';
-    let currentTrackLabel = '';
     let forceShowOnboarding = false;
     let countdownInterval = null;
     let sessionCard = null;
@@ -2458,68 +2481,15 @@ function renderClientView({ model }) {
 
     function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-    function formatBroadcastTrackName(urlStr, contentIndex) {
-      const clean = String(urlStr || '').split('?')[0];
-      const base = clean.split('/').pop() || 'بث مباشر';
-      if (currentLang === 'en') {
-        if (base === 'track-01.mp3') return 'Sanad Radio Opening Theme';
-        if (base === 'interlude.mp3') return 'Continuous Radio Interlude';
-        return 'Live Broadcast Segment #' + (contentIndex + 1);
+    function getQueueForChannel(ch) {
+      if (!ch) return [];
+      if (String(ch.code || '').toUpperCase() === 'NSH-03') {
+        if (Array.isArray(ANTHEM_TRACKS) && ANTHEM_TRACKS.length) return ANTHEM_TRACKS;
+        if (Array.isArray(FOLDER_TRACKS) && FOLDER_TRACKS.length) return FOLDER_TRACKS;
+        return [ch.url];
       }
-      if (base === 'track-01.mp3') return 'شارة افتتاح راديو سند';
-      if (base === 'interlude.mp3') return 'فاصل راديو سند المتواصل';
-      if (base === 'track-02.mp3') return 'بث مباشر · المقطع الأول';
-      if (base === 'track-03.mp3') return 'بث مباشر · المقطع الثاني';
-      return 'بث مباشر · المقطع ' + (contentIndex + 1);
-    }
-
-    function getContentTracks() {
-      const filtered = (Array.isArray(FOLDER_TRACKS) ? FOLDER_TRACKS : []).filter(
-        (u) => !String(u).endsWith('/track-01.mp3') && !String(u).endsWith('/interlude.mp3')
-      );
-      if (filtered.length) return filtered;
       if (Array.isArray(FOLDER_TRACKS) && FOLDER_TRACKS.length) return FOLDER_TRACKS;
-      return ['/public/radio/track-02.mp3', '/public/radio/track-03.mp3'];
-    }
-
-    function resetRadioSequence() {
-      playStage = 'intro';
-      curContentIdx = 0;
-      playAfterInterludeIdx = 0;
-    }
-
-    function pickNextRadioTrackUrl() {
-      const list = getContentTracks();
-      if (!list.length) return '';
-
-      if (playStage === 'intro') {
-        playStage = 'track';
-        curContentIdx = 0;
-        currentStageTitle = currentLang === 'en' ? 'Opening Intro' : 'المقدمة';
-        currentTrackLabel = formatBroadcastTrackName(INTRO_TRACK || list[0], 0);
-        return INTRO_TRACK || list[0];
-      }
-
-      if (playStage === 'interlude') {
-        playStage = 'track';
-        curContentIdx = playAfterInterludeIdx % list.length;
-        currentStageTitle = currentLang === 'en' ? 'Live Segment' : 'بث مباشر';
-        currentTrackLabel = formatBroadcastTrackName(list[curContentIdx], curContentIdx);
-        return list[curContentIdx];
-      }
-
-      playAfterInterludeIdx = (curContentIdx + 1) % list.length;
-      if (INTERLUDE_TRACK) {
-        playStage = 'interlude';
-        currentStageTitle = currentLang === 'en' ? 'Continuous Interlude' : 'فاصل متواصل';
-        currentTrackLabel = formatBroadcastTrackName(INTERLUDE_TRACK, playAfterInterludeIdx);
-        return INTERLUDE_TRACK;
-      }
-
-      curContentIdx = playAfterInterludeIdx;
-      currentStageTitle = currentLang === 'en' ? 'Live Segment' : 'بث مباشر';
-      currentTrackLabel = formatBroadcastTrackName(list[curContentIdx], curContentIdx);
-      return list[curContentIdx];
+      return [ch.url];
     }
 
     function getGuideAudioForLang(lang) {
@@ -2539,21 +2509,23 @@ function renderClientView({ model }) {
           if (!continuousRadio) return;
           const ch = CHANNELS[curIdx];
           if (ch && ch.autoQueue) {
-            playRadioAt(curIdx, 0, true);
+            curSeqIdx += 1;
+            playRadioAt(curIdx, 0, true, false);
           } else if (CHANNELS.length > 1) {
-            playRadioAt((curIdx + 1) % CHANNELS.length, 0, true);
+            playRadioAt((curIdx + 1) % CHANNELS.length, 0, false, true);
           }
         });
         const handleStallOrError = () => {
           if (!continuousRadio) return;
           const ch = CHANNELS[curIdx]; const st = document.getElementById('radio-status');
           if (ch && ch.autoQueue && !radioSkipTimer) {
-            if (st) st.textContent = currentLang === 'en' ? 'Continuing live broadcast automatically...' : 'استمرار البث الحي تلقائياً إلى المرحلة التالية بدون سكون...';
-            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(curIdx, 0, true); }, 550);
+            curSeqIdx += 1;
+            if (st) st.textContent = currentLang === 'en' ? 'Continuing live broadcast from Sanad...' : 'متابعة البث المباشر من سند...';
+            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(curIdx, 0, true, false); }, 450);
           } else if (CHANNELS.length > 1 && !radioSkipTimer) {
             const nextI = (curIdx + 1) % CHANNELS.length;
-            if (st) st.textContent = currentLang === 'en' ? 'Switching to backup channel...' : 'تعذر البث -- جاري الربط تلقائياً بالقناة البديلة...';
-            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(nextI, 0, true); }, 700);
+            if (st) st.textContent = currentLang === 'en' ? 'Switching to live channel...' : 'الانتقال للقناة المباشرة التالية...';
+            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(nextI, 0, false, true); }, 650);
           }
         };
         player.addEventListener('error', handleStallOrError);
@@ -2710,6 +2682,8 @@ function renderClientView({ model }) {
       if (guideBox) { guideBox.textContent = getGuideTextForLang(currentLang); guideBox.dir = currentLang === 'en' ? 'ltr' : 'rtl'; }
       setTxt('session-active-badge', pack.sessionActiveBadge); setTxt('btn-toggle-card-drawer', pack.toggleDrawerBtn); setTxt('btn-open-manage-account', pack.manageCardBtn); setTxt('btn-clear-local-session', pack.clearSessionBtn);
       setTxt('msg-subtitle', pack.msgSubtitle);
+      setTxt('radio-live-pill', currentLang === 'en' ? '● Sanad Live Broadcast' : '● بث مباشر من سند');
+      setTxt('radio-main-title', currentLang === 'en' ? 'Sanad Live Broadcast' : 'بث مباشر من سند');
       Object.entries(pack.tabs).forEach(([k, v]) => setTxt('nav-' + k, v));
       populateCountriesSelect();
     }
@@ -2951,7 +2925,7 @@ function renderClientView({ model }) {
       } catch (_) {}
     }
 
-    async function playRadioAt(idx, attempt = 0, continueSeq = false) {
+    async function playRadioAt(idx, attempt = 0, advanceSeq = false, syncLive = true) {
       if (!CHANNELS.length) return;
       if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
       continuousRadio = true;
@@ -2959,44 +2933,55 @@ function renderClientView({ model }) {
       const targetIdx = ((idx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
       const ch = CHANNELS[targetIdx];
       const st = document.getElementById('radio-status');
-      if (curIdx !== targetIdx && !continueSeq) {
-        resetRadioSequence();
-      }
       curIdx = targetIdx;
 
       let srcUrl = ch.url;
-      let statusMsg = (currentLang === 'en' ? 'Live On Air · ' : 'بث حي مباشر · ') + ch.name;
+      let startOffsetSec = 0;
+      const channelLabel = targetIdx === 0
+        ? (currentLang === 'en' ? 'Sanad Live Broadcast' : 'بث مباشر من سند')
+        : ch.name;
+
       if (ch.autoQueue) {
-        if (!continueSeq && attempt === 0) {
-          resetRadioSequence();
+        const queue = getQueueForChannel(ch);
+        if (syncLive && !advanceSeq) {
+          try {
+            const sRes = await fetch('/api/radio/live-state?channel=' + encodeURIComponent(ch.code || 'SND-01'));
+            const sData = await sRes.json();
+            if (sData && sData.ok && sData.live) {
+              curSeqIdx = Number(sData.live.index || 0) % Math.max(1, queue.length);
+              startOffsetSec = Number(sData.live.offsetSeconds || 0);
+              if (sData.live.trackUrl) srcUrl = sData.live.trackUrl;
+            }
+          } catch (_) {}
         }
-        srcUrl = pickNextRadioTrackUrl() || ch.url;
-        statusMsg =
-          (currentLang === 'en' ? '🔴 LIVE ON AIR · ' : '🔴 بث حي مباشر · ') +
-          ch.name +
-          ' | ' +
-          currentStageTitle +
-          ': ' +
-          currentTrackLabel;
+        if (queue.length) {
+          curSeqIdx = ((curSeqIdx % queue.length) + queue.length) % queue.length;
+          srcUrl = queue[curSeqIdx];
+        }
       }
 
       try {
-        p.src = srcUrl; await p.play();
-        if (st) st.textContent = statusMsg;
+        p.src = srcUrl;
+        await p.play();
+        if (startOffsetSec > 0 && p.duration && isFinite(p.duration)) {
+          p.currentTime = startOffsetSec % Math.max(1, Math.floor(p.duration));
+        }
+        if (st) st.textContent = (currentLang === 'en' ? '🔴 LIVE · ' : '🔴 بث مباشر من سند · ') + channelLabel;
       } catch (_) {
-        if (attempt < 10) {
+        if (attempt < 8) {
           if (ch.autoQueue) {
-            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, attempt + 1, true); }, 550);
+            curSeqIdx += 1;
+            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, attempt + 1, true, false); }, 450);
             return;
           }
           if (CHANNELS.length > 1) {
             const nextI = (targetIdx + 1) % CHANNELS.length;
-            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(nextI, attempt + 1, true); }, 700);
+            radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(nextI, attempt + 1, false, true); }, 650);
             return;
           }
         }
-        if (st) st.textContent = currentLang === 'en' ? 'Reconnecting live broadcast...' : 'جاري إعادة ربط البث الحي تلقائياً...';
-        radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, 0, true); }, 1500);
+        if (st) st.textContent = currentLang === 'en' ? 'Reconnecting live broadcast...' : 'جاري إعادة ربط البث المباشر من سند...';
+        radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, 0, false, true); }, 1400);
       }
     }
 
@@ -3004,11 +2989,13 @@ function renderClientView({ model }) {
       const wrap = document.getElementById('radio-list'); if (!wrap) return;
       wrap.innerHTML = '';
       CHANNELS.forEach((ch, idx) => {
+        const displayName = idx === 0
+          ? (currentLang === 'en' ? 'Sanad Live Broadcast' : 'بث مباشر من سند')
+          : ch.name;
         const row = document.createElement('div'); row.className = 'ch-card between';
-        const extraFreq = ch.autoQueue ? (currentLang === 'en' ? ' · Live Intro + Continuous Interlude' : ' · مقدمة وبث متواصل يتخلله الفاصل تلقائياً') : '';
-        row.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span><div style="font-weight:800;margin-top:6px;">' + esc(ch.name) + '</div><div class="muted">' + esc((ch.freq || '') + extraFreq) + '</div></div>';
+        row.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span><div style="font-weight:800;margin-top:6px;">' + esc(displayName) + '</div><div class="muted">' + esc(ch.freq || '') + '</div></div>';
         const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = currentLang === 'en' ? 'Listen Live' : 'استماع مباشر';
-        btn.addEventListener('click', () => { resetRadioSequence(); playRadioAt(idx, 0, false); });
+        btn.addEventListener('click', () => playRadioAt(idx, 0, false, true));
         row.appendChild(btn); wrap.appendChild(row);
       });
     }
@@ -3083,13 +3070,14 @@ function renderClientView({ model }) {
         clearMsgs: async () => { await fetch('/api/messages', { method: 'DELETE' }); await loadMsgs(); },
         makeCall,
         hangupCall: () => { const st = document.getElementById('call-status-box'); if (st) st.textContent = currentLang === 'en' ? 'Ended.' : 'تم الإنهاء.'; },
-        playCh0: () => { resetRadioSequence(); playRadioAt(0, 0, false); },
+        playCh0: () => playRadioAt(0, 0, false, true),
         nextRadioChannel: () => {
           const ch = CHANNELS[curIdx];
           if (ch && ch.autoQueue) {
-            playRadioAt(curIdx, 0, true);
+            curSeqIdx += 1;
+            playRadioAt(curIdx, 0, true, false);
           } else {
-            playRadioAt((curIdx + 1) % CHANNELS.length, 0, true);
+            playRadioAt((curIdx + 1) % CHANNELS.length, 0, false, true);
           }
         },
         stopRadioChannel: () => {
@@ -3147,7 +3135,10 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, externalCardsAssets || { ok: true, tiers: {} });
   }
 
-  if (req.method === 'GET' && (pathname.startsWith('/icons/') || pathname.startsWith('/public/') || pathname.startsWith('/radio/'))) {
+  if (
+    req.method === 'GET' &&
+    (pathname.startsWith('/icons/') || pathname.startsWith('/public/') || pathname.startsWith('/radio/'))
+  ) {
     const normalizedPath = pathname.startsWith('/radio/') ? `/public${pathname}` : pathname;
     const safeRel = path.normalize(normalizedPath).replace(/^(\.\.[/\\])+/, '');
     const fullDiskPath = path.join(ROOT_DIR, safeRel);
@@ -3164,10 +3155,13 @@ const server = http.createServer(async (req, res) => {
         '.jpeg': 'image/jpeg',
         '.json': 'application/json; charset=utf-8',
         '.mp3': 'audio/mpeg',
+        '.mp4': 'video/mp4',
+        '.m4b': 'audio/mp4',
         '.m4a': 'audio/mp4',
+        '.aac': 'audio/aac',
         '.wav': 'audio/wav',
         '.ogg': 'audio/ogg',
-        '.mp4': 'video/mp4',
+        '.webm': 'video/webm',
         '.m3u': 'audio/x-mpegurl; charset=utf-8'
       };
       res.writeHead(200, {
@@ -3201,7 +3195,6 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  /* مسارات إعدادات المنصة والراديو */
   if (req.method === 'GET' && pathname === '/api/platform-config') {
     return sendJson(res, 200, {
       ok: true,
@@ -3227,13 +3220,25 @@ const server = http.createServer(async (req, res) => {
       playlist: {
         codeGuideAudioUrl: store.live.codeGuideAudioUrl || cfg.codeGuideAudioUrl,
         codeGuideAudioUrlEn: store.live.codeGuideAudioUrlEn || cfg.codeGuideAudioUrlEn,
-        autoPlayFolderTracks: cfg.autoPlayFolderTracks,
-        introTrack: store.live.introTrack || cfg.introTrack,
-        interludeTrack: store.live.interludeTrack || cfg.interludeTrack,
+        autoPlayFolderTracks: true,
+        sequentialNoMix: true,
+        liveEpochMs: cfg.liveEpochMs,
         folderTracks: cfg.folderTracks,
+        anthemTracks: cfg.anthemTracks,
         tracks: cfg.folderTracks,
         channels: cfg.channels
       }
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/radio/live-state') {
+    const cfg = readRadioConfig();
+    const channelCode = String(parsedUrl.searchParams.get('channel') || 'SND-01').trim();
+    const live = computeLiveBroadcastPosition(cfg, channelCode);
+    return sendJson(res, 200, {
+      ok: true,
+      channel: channelCode,
+      live
     });
   }
 
@@ -3400,7 +3405,7 @@ const server = http.createServer(async (req, res) => {
         snapshotSlice.subscriptionGuideTextEn = s.subscriptionGuideTextEn;
         snapshotSlice.adminNotice = s.adminNotice;
       } else if (secKey === 'radio') {
-        snapshotSlice.radioTitle = s.radioTitle;
+        snapshotSlice.radioTitle = 'بث مباشر من سند';
         snapshotSlice.radioTicker = s.radioTicker;
         snapshotSlice.channels = cloneData(s.channels);
       } else if (secKey === 'cards_ivr') {
@@ -3777,40 +3782,59 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يكون 4 أرقام.' });
     }
 
-    const matched = findCardByNumberOrCode(numVal, codeVal);
-    if (!matched) {
-      logErrorAttempt('card_verify', `محاولة تفعيل بكود أو رقم غير مسجل (${numVal || codeVal})`);
-      return sendJson(res, 404, { ok: false, error: 'رقم الشريحة أو كود التفعيل غير مسجل.' });
+    const foundCard = findCardByNumberOrCode(numVal, codeVal);
+    if (!foundCard) {
+      logErrorAttempt('card_verify', `فشل التحقق من الكود ${codeVal} للرقم ${numVal || 'غير محدد'}`);
+      return sendJson(res, 404, { ok: false, error: 'رقم الشريحة أو كود التفعيل غير صحيح.' });
     }
-    if (matched.revoked) {
-      logErrorAttempt('card_verify', `محاولة تفعيل بطاقة موقوفة ${matched.number}`);
-      return sendJson(res, 403, { ok: false, error: 'هذه الشريحة موقوفة من الإدارة.' });
+    if (foundCard.revoked) {
+      logErrorAttempt('card_verify', `محاولة استخدام بطاقة موقوفة ${foundCard.number}`);
+      return sendJson(res, 403, { ok: false, error: 'هذه البطاقة موقوفة من الإدارة.' });
     }
-    if (matched.activationCode !== codeVal) {
-      logErrorAttempt('card_verify', `كود تفعيل غير صحيح للشريحة ${matched.number}`);
-      return sendJson(res, 401, { ok: false, error: 'كود التفعيل غير صحيح.' });
+    if (foundCard.activationCode !== codeVal) {
+      logErrorAttempt('card_verify', `تطابق فاشل للكود على الشريحة ${foundCard.number}`);
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل غير متطابق.' });
+    }
+    if (foundCard.expiresAt && Date.now() > Date.parse(foundCard.expiresAt)) {
+      logErrorAttempt('card_verify', `انتهاء صلاحية الكود للشريحة ${foundCard.number}`);
+      return sendJson(res, 410, { ok: false, error: 'انتهت مهلة صلاحية الكود (5 دقائق).' });
     }
 
-    return sendJson(res, 200, { ok: true, card: matched });
+    return sendJson(res, 200, { ok: true, card: foundCard });
   }
 
   if (req.method === 'GET' && pathname === '/api/cards/lookup') {
     const phone = String(parsedUrl.searchParams.get('phone') || '').trim();
     const q = String(parsedUrl.searchParams.get('q') || '').trim().toUpperCase();
-    let list = Array.isArray(store.cardsRegistry[phone]) ? store.cardsRegistry[phone] : [];
-    if (!list.length && q) {
+    const list = Array.isArray(store.cardsRegistry[phone]) ? store.cardsRegistry[phone] : [];
+    let match = null;
+    if (q) {
+      match =
+        list.find(
+          (c) =>
+            String(c.refId || '').toUpperCase() === q ||
+            String(c.activationCode || '').toUpperCase() === q ||
+            String(c.number || '').toUpperCase() === q
+        ) || null;
+    }
+    if (!match && list.length > 0) match = list[list.length - 1];
+    if (!match) {
       for (const arr of Object.values(store.cardsRegistry || {})) {
         if (!Array.isArray(arr)) continue;
-        const hit = arr.find((c) => c.refId === q || c.activationCode === q || c.number === q);
-        if (hit) {
-          list = arr;
+        const found = arr.find(
+          (c) =>
+            String(c.activationCode || '').toUpperCase() === q ||
+            String(c.refId || '').toUpperCase() === q ||
+            String(c.number || '').toUpperCase() === q
+        );
+        if (found) {
+          match = found;
           break;
         }
       }
     }
-    if (!list.length) return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مسجلة.' });
-    const latest = list[list.length - 1];
-    return sendJson(res, 200, { ok: true, card: latest, cards: list });
+    if (!match) return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مطابقة.' });
+    return sendJson(res, 200, { ok: true, card: match });
   }
 
   if (req.method === 'GET' && pathname === '/api/messages') {
@@ -3818,48 +3842,48 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/messages') {
-    if (store.live.chatLocked) return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً' });
+    if (store.live.chatLocked) return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً.' });
     const body = await readJsonBody(req);
-    const text = String(body.text || '').trim().slice(0, 600);
-    if (!text) return sendJson(res, 400, { ok: false, error: 'الرسالة فارغة' });
-    const rawSender = String(body.sender || 'مستخدم سند').trim().slice(0, 50) || 'مستخدم سند';
-    const isSpecial = isSpecialAdminNumber(rawSender);
-    const isPrivateAdmin = Boolean(body.isPrivateAdmin) || isSpecial;
+    const text = String(body.text || '').trim().slice(0, 1200);
+    if (!text) return sendJson(res, 400, { ok: false, error: 'النص مطلوب.' });
+    const rawSender = String(body.sender || 'مستخدم سند').trim().slice(0, 60) || 'مستخدم سند';
+    const isAdminSession = isAdminAuth(req, parsedUrl);
+    const isPrivateAdmin = Boolean(isAdminSession && (body.isPrivateAdmin || isSpecialAdminNumber(rawSender)));
+    const sender = isPrivateAdmin ? 'خاص' : rawSender;
     const msg = {
       id: createId('msg'),
-      sender: rawSender,
+      sender,
       isPrivateAdmin,
       text,
       status: 'delivered',
       ts: new Date().toISOString()
     };
     store.live.messages.push(msg);
-    store.sandbox.messages = cloneData(store.live.messages);
+    if (store.live.messages.length > 300) {
+      store.live.messages = store.live.messages.slice(-300);
+    }
     markDirty(true);
-    return sendJson(res, 201, { ok: true, message: msg });
+    return sendJson(res, 200, { ok: true, message: msg });
   }
 
   if (req.method === 'POST' && pathname === '/api/messages/undo') {
     const removed = (store.live.messages || []).pop() || null;
-    store.sandbox.messages = cloneData(store.live.messages);
     markDirty(true);
     return sendJson(res, 200, { ok: true, removed });
   }
 
   if (req.method === 'DELETE' && pathname === '/api/messages') {
     store.live.messages = [];
-    store.sandbox.messages = [];
     markDirty(true);
     return sendJson(res, 200, { ok: true });
   }
 
-  const msgDelMatch = pathname.match(/^\/api\/messages\/([^/]+)$/);
-  if (req.method === 'DELETE' && msgDelMatch) {
-    const id = decodeURIComponent(msgDelMatch[1]);
-    store.live.messages = (store.live.messages || []).filter((m) => m.id !== id);
-    store.sandbox.messages = cloneData(store.live.messages);
+  if (req.method === 'DELETE' && pathname.startsWith('/api/messages/')) {
+    const msgId = pathname.slice('/api/messages/'.length);
+    const before = (store.live.messages || []).length;
+    store.live.messages = (store.live.messages || []).filter((m) => m.id !== msgId);
     markDirty(true);
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, deleted: before - store.live.messages.length });
   }
 
   if (req.method === 'GET' && pathname === '/api/calls') {
@@ -3867,30 +3891,32 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/calls') {
-    if (store.live.callsLocked) return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً' });
+    if (store.live.callsLocked) return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً.' });
     const body = await readJsonBody(req);
     const call = {
       id: createId('call'),
-      target: String(body.target || 'عقدة الصوت الذكي').trim().slice(0, 80) || 'عقدة الصوت الذكي',
+      target: String(body.target || 'عقدة الصوت الذكي').trim().slice(0, 80),
       type: String(body.type || 'مكالمة صوتية بمعالجة ذكية').trim().slice(0, 80),
       status: String(body.status || 'متصل الآن').trim().slice(0, 40),
       ts: new Date().toISOString()
     };
     store.live.calls.push(call);
-    store.sandbox.calls = cloneData(store.live.calls);
+    if (store.live.calls.length > 200) {
+      store.live.calls = store.live.calls.slice(-200);
+    }
     markDirty(true);
-    return sendJson(res, 201, { ok: true, call });
+    return sendJson(res, 200, { ok: true, call });
   }
 
   if (req.method === 'GET' && pathname === '/') {
-    store.usersCount += 1;
+    store.usersCount = Number(store.usersCount || 0) + 1;
     markDirty(false);
     return sendHtml(res, 200, renderClientView({ model: store.live }));
   }
 
-  return sendJson(res, 404, { ok: false, error: 'المسار غير موجود' });
+  return sendJson(res, 404, { ok: false, error: 'غير موجود' });
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Sanad Platform (${RELEASE_VERSION} / ${RELEASE_CODE}) listening on http://${HOST}:${PORT}`);
+  console.log(`Sanad Server (${RELEASE_VERSION} · ${RELEASE_CODE}) listening on http://${HOST}:${PORT}`);
 });

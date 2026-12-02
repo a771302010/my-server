@@ -31,18 +31,21 @@ fs.mkdirSync(RADIO_DIR, { recursive: true });
 if (!fs.existsSync(RADIO_PLAYLIST_FILE)) {
   const initialPlaylist = {
     codeGuideAudioUrl: '/public/radio/guide-code.mp3',
+    autoRetryIntervalSec: 15,
     tracks: [
       {
         code: 'TRK-01',
         freq: 'قائمة الراديو · المقطع 1',
         name: 'المقطع الأول -- راديو سند',
-        url: '/public/radio/track-01.mp3'
+        url: '/public/radio/track-01.mp3',
+        localFallback: true
       },
       {
         code: 'TRK-02',
         freq: 'قائمة الراديو · المقطع 2',
         name: 'المقطع الثاني -- راديو سند',
-        url: '/public/radio/track-02.mp3'
+        url: '/public/radio/track-02.mp3',
+        localFallback: true
       }
     ]
   };
@@ -117,33 +120,38 @@ function isSpecialAdminNumber(numOrSender) {
 
 function createBasePlatformModel() {
   const radioCfg = readRadioPlaylistConfig();
-  const channels = [
-    {
-      code: 'SND-01',
-      freq: 'القناة الأولى · مباشر',
-      name: 'راديو سند',
-      url: 'https://stream.zeno.fm/0r0xa792kwzuv'
-    },
-    {
-      code: 'QRN-02',
-      freq: 'القناة الثانية · مباشر',
-      name: 'إذاعة القرآن الكريم المباشرة',
-      url: 'https://n01.radiojar.com/8s5u5tpdtwzuv'
-    }
-  ];
+  const channels = [];
 
   radioCfg.tracks.forEach((item, idx) => {
     channels.push({
-      code: item.code || `SND-TRK-${idx + 1}`,
+      code: item.code || `TRK-${String(idx + 1).padStart(2, '0')}`,
       freq: item.freq || item.category || 'مقطع راديو سند',
       name: String(item.name),
-      url: String(item.url)
+      url: String(item.url),
+      localFallback: Boolean(item.localFallback || String(item.url).startsWith('/public/radio/'))
     });
   });
 
+  channels.push(
+    {
+      code: 'SND-01',
+      freq: 'بث مباشر خارجي · القناة الأولى',
+      name: 'راديو سند -- بث مباشر',
+      url: 'https://stream.zeno.fm/0r0xa792kwzuv',
+      localFallback: false
+    },
+    {
+      code: 'QRN-02',
+      freq: 'بث مباشر خارجي · القناة الثانية',
+      name: 'إذاعة القرآن الكريم المباشرة',
+      url: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
+      localFallback: false
+    }
+  );
+
   return {
     appName: 'سند للتقنية والاتصالات والأنظمة الذكية',
-    radioTitle: 'راديو سند -- القناة الأولى',
+    radioTitle: 'راديو سند -- القائمة والتشغيل المتواصل',
     radioTicker:
       'سند للتقنية والاتصالات · أنظمة اتصال ذكية · معالجة صوت للشبكات الضعيفة · ربط فضائي وعابر للحدود · أرقام 88XXXXXX',
     adminNotice:
@@ -1565,6 +1573,7 @@ function renderAdminConsoleView({ model, authed }) {
     let admPlayer = null;
     let admRadioIdx = 0;
     let admContinuous = true;
+    let admSkipTimer = null;
 
     const TIER_THEMES = {
       special: {
@@ -1629,13 +1638,31 @@ function renderAdminConsoleView({ model, authed }) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function findFallbackTrackIndex(excludeIdx) {
+      const localIdx = SYS_CHANNELS.findIndex((c, i) => i !== excludeIdx && (c.localFallback || String(c.url || '').startsWith('/public/radio/')));
+      if (localIdx >= 0) return localIdx;
+      return SYS_CHANNELS.length > 1 ? ((excludeIdx + 1) % SYS_CHANNELS.length) : -1;
+    }
+
     function ensureAdmPlayer() {
       if (!admPlayer) {
         admPlayer = new Audio();
         admPlayer.preload = 'auto';
         admPlayer.addEventListener('ended', () => {
           if (admContinuous && SYS_CHANNELS.length > 1) {
-            admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length);
+            admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length, 0);
+          }
+        });
+        admPlayer.addEventListener('error', () => {
+          if (!admContinuous || !SYS_CHANNELS.length) return;
+          const nextI = findFallbackTrackIndex(admRadioIdx);
+          const st = document.getElementById('adm-sys-radio-status');
+          if (nextI >= 0 && !admSkipTimer) {
+            if (st) st.textContent = 'تعذر البث الحالي (أو لا توجد شبكة) -- جاري الربط التلقائي بالبديل...';
+            admSkipTimer = setTimeout(() => {
+              admSkipTimer = null;
+              admPlayRadioAt(nextI, 0);
+            }, 900);
           }
         });
       }
@@ -1814,19 +1841,44 @@ function renderAdminConsoleView({ model, authed }) {
       } catch (_) {}
     }
 
-    async function admPlayRadioAt(idx) {
+    async function admPlayRadioAt(idx, attempt = 0) {
       if (!SYS_CHANNELS.length) return;
+      if (admSkipTimer) { clearTimeout(admSkipTimer); admSkipTimer = null; }
       admContinuous = true;
       const p = ensureAdmPlayer();
-      const ch = SYS_CHANNELS[idx % SYS_CHANNELS.length];
+      const targetIdx = ((idx % SYS_CHANNELS.length) + SYS_CHANNELS.length) % SYS_CHANNELS.length;
+      const ch = SYS_CHANNELS[targetIdx];
       const st = document.getElementById('adm-sys-radio-status');
-      admRadioIdx = idx % SYS_CHANNELS.length;
+      admRadioIdx = targetIdx;
+      const offlineMode = (typeof navigator !== 'undefined' && navigator.onLine === false);
+      const isLocal = Boolean(ch.localFallback || String(ch.url || '').startsWith('/public/radio/'));
+
+      if (offlineMode && !isLocal) {
+        const fbIdx = findFallbackTrackIndex(targetIdx);
+        if (fbIdx >= 0 && fbIdx !== targetIdx) {
+          return admPlayRadioAt(fbIdx, attempt + 1);
+        }
+      }
+
       try {
         p.src = ch.url;
         await p.play();
-        if (st) st.textContent = 'تشغيل متواصل: ' + ch.name + ' (' + ch.code + ') -- ينتقل تلقائياً للتالي عند الانتهاء.';
+        if (st) {
+          st.textContent = 'تشغيل متواصل: ' + ch.name + ' (' + ch.code + ')' + (offlineMode ? ' · وضع محلي بدون شبكة' : '');
+        }
       } catch (_) {
-        if (st) st.textContent = 'القناة المحددة: ' + ch.name + ' (' + ch.code + ')';
+        if (attempt < SYS_CHANNELS.length) {
+          const nextI = findFallbackTrackIndex(targetIdx);
+          if (nextI >= 0) {
+            if (st) st.textContent = 'تعذر البث (' + ch.name + ') -- الانتقال تلقائياً إلى البديل...';
+            admSkipTimer = setTimeout(() => {
+              admSkipTimer = null;
+              admPlayRadioAt(nextI, attempt + 1);
+            }, 800);
+            return;
+          }
+        }
+        if (st) st.textContent = 'لا توجد شبكة متاحة حالياً -- بانتظار عودة الاتصال أو توفر ملف محلي في /public/radio/.';
       }
     }
 
@@ -1842,7 +1894,7 @@ function renderAdminConsoleView({ model, authed }) {
         btn.type = 'button';
         btn.className = 'btn btn-sm btn-sky';
         btn.textContent = 'تشغيل متواصل من هنا';
-        btn.addEventListener('click', () => admPlayRadioAt(idx));
+        btn.addEventListener('click', () => admPlayRadioAt(idx, 0));
         div.appendChild(btn);
         wrap.appendChild(div);
       });
@@ -2285,10 +2337,11 @@ function renderAdminConsoleView({ model, authed }) {
         admClearAllMessages,
         admMakeSysCall,
         quickJumpRadio: () => openAdminTab('radio'),
-        admPlayRadio0: () => admPlayRadioAt(0),
-        admNextRadio: () => admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length),
+        admPlayRadio0: () => admPlayRadioAt(0, 0),
+        admNextRadio: () => admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length, 0),
         admStopRadio: () => {
           admContinuous = false;
+          if (admSkipTimer) { clearTimeout(admSkipTimer); admSkipTimer = null; }
           try { if (admPlayer) admPlayer.pause(); } catch (_) {}
           const st = document.getElementById('adm-sys-radio-status');
           if (st) st.textContent = 'تم إيقاف التشغيل.';
@@ -3112,6 +3165,7 @@ function renderClientView({ model }) {
     let ivrPlayer = null;
     let curIdx = 0;
     let continuousRadio = true;
+    let radioSkipTimer = null;
     let forceShowOnboarding = false;
     let countdownInterval = null;
     let sessionCard = null;
@@ -3125,13 +3179,31 @@ function renderClientView({ model }) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function findFallbackTrackIndexClient(excludeIdx) {
+      const localIdx = CHANNELS.findIndex((c, i) => i !== excludeIdx && (c.localFallback || String(c.url || '').startsWith('/public/radio/')));
+      if (localIdx >= 0) return localIdx;
+      return CHANNELS.length > 1 ? ((excludeIdx + 1) % CHANNELS.length) : -1;
+    }
+
     function ensureRadioPlayer() {
       if (!player) {
         player = new Audio();
         player.preload = 'auto';
         player.addEventListener('ended', () => {
           if (continuousRadio && CHANNELS.length > 1) {
-            playRadioAt((curIdx + 1) % CHANNELS.length);
+            playRadioAt((curIdx + 1) % CHANNELS.length, 0);
+          }
+        });
+        player.addEventListener('error', () => {
+          if (!continuousRadio || !CHANNELS.length) return;
+          const nextI = findFallbackTrackIndexClient(curIdx);
+          const st = document.getElementById('radio-status');
+          if (nextI >= 0 && !radioSkipTimer) {
+            if (st) st.textContent = currentLang === 'en' ? 'Stream unavailable -- switching to fallback...' : 'تعذر البث الحالي -- جاري الربط التلقائي بالبديل...';
+            radioSkipTimer = setTimeout(() => {
+              radioSkipTimer = null;
+              playRadioAt(nextI, 0);
+            }, 900);
           }
         });
       }
@@ -3672,17 +3744,44 @@ function renderClientView({ model }) {
       } catch (_) {}
     }
 
-    async function playRadioAt(idx) {
+    async function playRadioAt(idx, attempt = 0) {
       if (!CHANNELS.length) return;
+      if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
       continuousRadio = true;
       const p = ensureRadioPlayer();
-      const ch = CHANNELS[idx % CHANNELS.length];
+      const targetIdx = ((idx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
+      const ch = CHANNELS[targetIdx];
       const st = document.getElementById('radio-status');
-      curIdx = idx % CHANNELS.length;
+      curIdx = targetIdx;
+      const offlineMode = (typeof navigator !== 'undefined' && navigator.onLine === false);
+      const isLocal = Boolean(ch.localFallback || String(ch.url || '').startsWith('/public/radio/'));
+
+      if (offlineMode && !isLocal) {
+        const fbIdx = findFallbackTrackIndexClient(targetIdx);
+        if (fbIdx >= 0 && fbIdx !== targetIdx) {
+          return playRadioAt(fbIdx, attempt + 1);
+        }
+      }
+
       try {
         p.src = ch.url; await p.play();
-        if (st) st.textContent = (currentLang === 'en' ? 'Continuous play: ' : 'تشغيل متواصل: ') + ch.name;
-      } catch (_) { if (st) st.textContent = ch.name; }
+        if (st) {
+          st.textContent = (currentLang === 'en' ? 'Continuous play: ' : 'تشغيل متواصل: ') + ch.name + (offlineMode ? (currentLang === 'en' ? ' · Offline mode' : ' · وضع محلي بدون شبكة') : '');
+        }
+      } catch (_) {
+        if (attempt < CHANNELS.length) {
+          const nextI = findFallbackTrackIndexClient(targetIdx);
+          if (nextI >= 0) {
+            if (st) st.textContent = currentLang === 'en' ? 'Switching to fallback track...' : 'تعذر البث -- جاري الربط التلقائي بالبديل...';
+            radioSkipTimer = setTimeout(() => {
+              radioSkipTimer = null;
+              playRadioAt(nextI, attempt + 1);
+            }, 800);
+            return;
+          }
+        }
+        if (st) st.textContent = currentLang === 'en' ? 'No network available.' : 'لا توجد شبكة متاحة حالياً -- بانتظار عودة الاتصال أو توفر مقطع محلي.';
+      }
     }
 
     function renderRadioList() {
@@ -3695,7 +3794,7 @@ function renderClientView({ model }) {
         row.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span><div style="font-weight:800;margin-top:6px;">' + esc(ch.name) + '</div><div class="muted">' + esc(ch.freq || '') + '</div></div>';
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = currentLang === 'en' ? 'Play' : 'تشغيل متواصل';
-        btn.addEventListener('click', () => playRadioAt(idx));
+        btn.addEventListener('click', () => playRadioAt(idx, 0));
         row.appendChild(btn); wrap.appendChild(row);
       });
     }
@@ -3781,10 +3880,11 @@ function renderClientView({ model }) {
         clearMsgs: async () => { await fetch('/api/messages', { method: 'DELETE' }); await loadMsgs(); },
         makeCall,
         hangupCall: () => { const st = document.getElementById('call-status-box'); if (st) st.textContent = currentLang === 'en' ? 'Ended.' : 'تم الإنهاء.'; },
-        playCh0: () => playRadioAt(0),
-        nextRadioChannel: () => playRadioAt((curIdx + 1) % CHANNELS.length),
+        playCh0: () => playRadioAt(0, 0),
+        nextRadioChannel: () => playRadioAt((curIdx + 1) % CHANNELS.length, 0),
         stopRadioChannel: () => {
           continuousRadio = false;
+          if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
           try { if (player) player.pause(); } catch (_) {}
           const st = document.getElementById('radio-status');
           if (st) st.textContent = currentLang === 'en' ? 'Stopped.' : 'تم الإيقاف.';
@@ -3802,6 +3902,15 @@ function renderClientView({ model }) {
       ['onb-name', 'onb-email'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('input', refreshActivateButtonState);
+      });
+
+      window.addEventListener('offline', () => {
+        if (continuousRadio && CHANNELS.length) {
+          const fbIdx = findFallbackTrackIndexClient(curIdx);
+          if (fbIdx >= 0 && fbIdx !== curIdx) {
+            playRadioAt(fbIdx, 0);
+          }
+        }
       });
 
       updatePlatformAccessState();
@@ -3843,7 +3952,8 @@ function applySectionToModel(targetModel, secKey, dataObj) {
           code: String(c.code || 'CH').trim(),
           freq: String(c.freq || 'مباشر').trim(),
           name: c.name.trim(),
-          url: c.url.trim()
+          url: c.url.trim(),
+          localFallback: Boolean(c.localFallback || c.url.trim().startsWith('/public/radio/'))
         }));
       }
     }
@@ -4603,5 +4713,5 @@ process.on('SIGINT', () => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Sanad server ${RELEASE_VERSION} (${RELEASE_CODE}) listening on http://${HOST}:${PORT}`);
+  console.log(`Sanad Platform (${RELEASE_VERSION} · ${RELEASE_CODE}) listening on http://${HOST}:${PORT}`);
 });

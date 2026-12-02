@@ -9,21 +9,63 @@ const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const RELEASE_VERSION = 'v1.0.0-OFFICIAL';
-const RELEASE_CODE = 'SND-VER-100';
+const RELEASE_VERSION = 'v1.0.1-OFFICIAL';
+const RELEASE_CODE = 'SND-VER-101';
 const DEFAULT_REPORT_EMAIL = 'sanad.app.yemen@gmail.com';
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
-const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || '88888888';
+const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || '0000';
 const CODE_SECRET = process.env.SANAD_CODE_SECRET || 'sanad-88-protocol-secret-key';
 const CODE_TTL_MS = 5 * 60 * 1000;
 const REPORT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const DATA_DIR = path.join(__dirname, 'data');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const RADIO_DIR = path.join(PUBLIC_DIR, 'radio');
+const RADIO_PLAYLIST_FILE = path.join(RADIO_DIR, 'playlist.json');
 const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
 
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(RADIO_DIR, { recursive: true });
+
+if (!fs.existsSync(RADIO_PLAYLIST_FILE)) {
+  const initialPlaylist = {
+    codeGuideAudioUrl: '/public/radio/guide-code.mp3',
+    tracks: [
+      {
+        code: 'TRK-01',
+        freq: 'قائمة الراديو · المقطع 1',
+        name: 'المقطع الأول -- راديو سند',
+        url: '/public/radio/track-01.mp3'
+      },
+      {
+        code: 'TRK-02',
+        freq: 'قائمة الراديو · المقطع 2',
+        name: 'المقطع الثاني -- راديو سند',
+        url: '/public/radio/track-02.mp3'
+      }
+    ]
+  };
+  try {
+    fs.writeFileSync(RADIO_PLAYLIST_FILE, JSON.stringify(initialPlaylist, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+function readRadioPlaylistConfig() {
+  try {
+    if (fs.existsSync(RADIO_PLAYLIST_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(RADIO_PLAYLIST_FILE, 'utf8'));
+      const tracks = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.tracks) ? parsed.tracks : []);
+      const guideUrl = (!Array.isArray(parsed) && typeof parsed.codeGuideAudioUrl === 'string')
+        ? parsed.codeGuideAudioUrl.trim()
+        : '/public/radio/guide-code.mp3';
+      return {
+        codeGuideAudioUrl: guideUrl,
+        tracks: tracks.filter((t) => t && t.name && t.url)
+      };
+    }
+  } catch (_) {}
+  return { codeGuideAudioUrl: '/public/radio/guide-code.mp3', tracks: [] };
 }
 
 let externalReportsConfig = null;
@@ -40,14 +82,6 @@ try {
   if (fs.existsSync(cardsAssetsPath)) {
     externalCardsAssets = JSON.parse(fs.readFileSync(cardsAssetsPath, 'utf8'));
   }
-} catch (_) {}
-
-let externalRadioPlaylist = null;
-try {
-  const playlistMod = require(path.join(__dirname, 'sanad-radio-playlist.js'));
-  externalRadioPlaylist = Array.isArray(playlistMod)
-    ? playlistMod
-    : (playlistMod && Array.isArray(playlistMod.tracks) ? playlistMod.tracks : null);
 } catch (_) {}
 
 function resolveBrandIconPath() {
@@ -82,6 +116,7 @@ function isSpecialAdminNumber(numOrSender) {
 }
 
 function createBasePlatformModel() {
+  const radioCfg = readRadioPlaylistConfig();
   const channels = [
     {
       code: 'SND-01',
@@ -97,18 +132,14 @@ function createBasePlatformModel() {
     }
   ];
 
-  if (Array.isArray(externalRadioPlaylist) && externalRadioPlaylist.length) {
-    externalRadioPlaylist.forEach((item, idx) => {
-      if (item && item.url && item.title) {
-        channels.push({
-          code: item.code || `SND-TRK-${idx + 1}`,
-          freq: item.category || 'مقطع إذاعي · راديو سند',
-          name: String(item.title),
-          url: String(item.url)
-        });
-      }
+  radioCfg.tracks.forEach((item, idx) => {
+    channels.push({
+      code: item.code || `SND-TRK-${idx + 1}`,
+      freq: item.freq || item.category || 'مقطع راديو سند',
+      name: String(item.name),
+      url: String(item.url)
     });
-  }
+  });
 
   return {
     appName: 'سند للتقنية والاتصالات والأنظمة الذكية',
@@ -119,8 +150,9 @@ function createBasePlatformModel() {
       'سند للتقنية والاتصالات والأنظمة الذكية -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل · نسخ إيميل من السنترال.',
     serverReleaseNote: `الإصدار الرسمي المعتمد ${RELEASE_VERSION} (${RELEASE_CODE}) -- بروتوكول موحد ومنظم.`,
     subscriptionGuideText:
-      'البروتوكول الرسمي للتفعيل: (1) إدخال الاسم والبريد الإلكتروني والمنطقة. (2) إصدار شريحة 88XXXXXX وكود 8 أرقام وبدء مهلة 5 دقائق. (3) إرسال نسخة الإيميل اختيارياً. (4) تأكيد الكود وتفعيل الخدمة.',
-    ivrAudioUrl: '',
+      'البروتوكول الرسمي للتفعيل: (1) إدخال الاسم الرباعي والبريد الإلكتروني والمنطقة. (2) إصدار شريحة 88XXXXXX وكود 8 أرقام وبدء مهلة 5 دقائق. (3) إرسال نسخة الإيميل اختيارياً. (4) تأكيد الكود وتفعيل الخدمة.',
+    ivrAudioUrl: radioCfg.codeGuideAudioUrl || '',
+    codeGuideAudioUrl: radioCfg.codeGuideAudioUrl || '',
     requireCodeForMessaging: true,
     basePriceUsd: 1,
     maxNumbersPerUser: 10,
@@ -198,6 +230,7 @@ const defaultStore = {
 
 function normalizeModel(src) {
   const s = src || {};
+  const radioCfg = readRadioPlaylistConfig();
   return {
     appName: s.appName || baseModel.appName,
     radioTitle: s.radioTitle || baseModel.radioTitle,
@@ -205,7 +238,16 @@ function normalizeModel(src) {
     adminNotice: s.adminNotice || baseModel.adminNotice,
     serverReleaseNote: s.serverReleaseNote || baseModel.serverReleaseNote,
     subscriptionGuideText: s.subscriptionGuideText || baseModel.subscriptionGuideText,
-    ivrAudioUrl: typeof s.ivrAudioUrl === 'string' ? s.ivrAudioUrl.trim() : '',
+    ivrAudioUrl:
+      typeof s.ivrAudioUrl === 'string' && s.ivrAudioUrl.trim()
+        ? s.ivrAudioUrl.trim()
+        : (radioCfg.codeGuideAudioUrl || ''),
+    codeGuideAudioUrl:
+      typeof s.codeGuideAudioUrl === 'string' && s.codeGuideAudioUrl.trim()
+        ? s.codeGuideAudioUrl.trim()
+        : (typeof s.ivrAudioUrl === 'string' && s.ivrAudioUrl.trim()
+            ? s.ivrAudioUrl.trim()
+            : (radioCfg.codeGuideAudioUrl || '')),
     requireCodeForMessaging:
       typeof s.requireCodeForMessaging === 'boolean' ? s.requireCodeForMessaging : true,
     basePriceUsd: Number(s.basePriceUsd) > 0 ? Number(s.basePriceUsd) : 1,
@@ -1317,14 +1359,15 @@ function renderAdminConsoleView({ model, authed }) {
               <div>
                 <span class="badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">🎙️ الراديو والقنوات</span>
                 <h3 style="margin:6px 0 2px;">${escapeHtml(model.radioTitle)}</h3>
+                <div class="muted">مجلد الراديو الرئيسي: <span dir="ltr">/public/radio/</span> · التشغيل المتواصل متاح للقنوات والمقاطع.</div>
               </div>
               <div class="row">
-                <button class="btn btn-sm" type="button" data-action="admPlayRadio0">تشغيل القناة الأولى</button>
-                <button class="btn btn-sm btn-amber" type="button" data-action="admNextRadio">القناة التالية</button>
+                <button class="btn btn-sm" type="button" data-action="admPlayRadio0">تشغيل متواصل من الأول</button>
+                <button class="btn btn-sm btn-amber" type="button" data-action="admNextRadio">المقطع التالي</button>
                 <button class="btn btn-sm btn-red" type="button" data-action="admStopRadio">إيقاف</button>
               </div>
             </div>
-            <div id="adm-sys-radio-status" class="box" style="margin-top:10px;color:#6ee7b7;">اختر قناة للاستماع أو التقليب.</div>
+            <div id="adm-sys-radio-status" class="box" style="margin-top:10px;color:#6ee7b7;">اختر مقطعاً أو قناة لبدء التشغيل المتواصل.</div>
             <div id="adm-sys-radio-channels" style="margin-top:10px;"></div>
           </div>
         </section>
@@ -1350,8 +1393,8 @@ function renderAdminConsoleView({ model, authed }) {
 
             <div class="grid-cards" style="margin-top:12px;">
               <div>
-                <label>اسم المستفيد</label>
-                <input id="adm-card-holder" placeholder="مثال: حساب خاص أو عميل" />
+                <label>الاسم الرباعي للمستفيد</label>
+                <input id="adm-card-holder" placeholder="أدخل الاسم الرباعي كاملاً" />
               </div>
               <div>
                 <label>إيميل أو جوال (اختياري)</label>
@@ -1471,18 +1514,18 @@ function renderAdminConsoleView({ model, authed }) {
               </div>
               <div style="margin-bottom:8px;"><label>عنوان الراديو</label><input id="adm-radioTitle" value="${escapeHtml(model.radioTitle)}" /></div>
               <div style="margin-bottom:8px;"><label>الشريط الإخباري</label><input id="adm-radioTicker" value="${escapeHtml(model.radioTicker)}" /></div>
-              <div><label>القنوات (JSON)</label><textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea></div>
+              <div><label>القنوات والمقاطع (JSON - يمكن حذف أي عنصر لإلغائه)</label><textarea id="adm-channels" dir="ltr" style="font-family:monospace;">${escapeHtml(JSON.stringify(model.channels, null, 2))}</textarea></div>
             </div>
 
             <div class="ch-card">
               <div class="between" style="margin-bottom:8px;">
-                <strong>التسعير والحد الأقصى وصوت السنترال</strong>
+                <strong>التسعير والحد الأقصى وصوت تعليمات الكود</strong>
                 <button class="btn btn-sm btn-sky" type="button" data-stage="cards_ivr">ترحيل للتجريبي</button>
               </div>
               <div class="grid-cards">
                 <div><label>السعر الأساسي ($)</label><input id="adm-basePriceUsd" type="number" min="1" step="0.5" value="${basePriceUsd}" /></div>
                 <div><label>الحد الأقصى للأرقام</label><input id="adm-maxNumbersPerUser" type="number" min="1" max="20" value="${maxNumbersPerUser}" /></div>
-                <div><label>رابط صوت السنترال</label><input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" dir="ltr" /></div>
+                <div><label>رابط صوت تعليمات الكود / السنترال</label><input id="adm-ivrAudioUrl" value="${escapeHtml(model.ivrAudioUrl)}" dir="ltr" /></div>
               </div>
             </div>
           </div>
@@ -1517,10 +1560,11 @@ function renderAdminConsoleView({ model, authed }) {
     let REPORTS_HISTORY = ${reportsHistoryJson};
     let ERROR_LOGS = ${errorLogsJson};
     let AUDIT_LOG = ${auditLogJson};
-    const SYS_CHANNELS = ${channelsJson};
+    let SYS_CHANNELS = ${channelsJson};
     let prevSubCount = ${subscribersCount};
     let admPlayer = null;
     let admRadioIdx = 0;
+    let admContinuous = true;
 
     const TIER_THEMES = {
       special: {
@@ -1578,11 +1622,24 @@ function renderAdminConsoleView({ model, authed }) {
     const SECTION_LABELS = {
       identity: 'الهوية والتعليمات',
       radio: 'الراديو والقنوات',
-      cards_ivr: 'التسعير والحد الأقصى وصوت السنترال'
+      cards_ivr: 'التسعير والحد الأقصى وصوت تعليمات الكود'
     };
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function ensureAdmPlayer() {
+      if (!admPlayer) {
+        admPlayer = new Audio();
+        admPlayer.preload = 'auto';
+        admPlayer.addEventListener('ended', () => {
+          if (admContinuous && SYS_CHANNELS.length > 1) {
+            admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length);
+          }
+        });
+      }
+      return admPlayer;
     }
 
     function applyCardThemeToEl(el, tierKey, numText) {
@@ -1759,14 +1816,15 @@ function renderAdminConsoleView({ model, authed }) {
 
     async function admPlayRadioAt(idx) {
       if (!SYS_CHANNELS.length) return;
-      if (!admPlayer) { admPlayer = new Audio(); admPlayer.preload = 'none'; }
+      admContinuous = true;
+      const p = ensureAdmPlayer();
       const ch = SYS_CHANNELS[idx % SYS_CHANNELS.length];
       const st = document.getElementById('adm-sys-radio-status');
+      admRadioIdx = idx % SYS_CHANNELS.length;
       try {
-        admPlayer.src = ch.url;
-        await admPlayer.play();
-        admRadioIdx = idx % SYS_CHANNELS.length;
-        if (st) st.textContent = 'يتم الآن تشغيل: ' + ch.name + ' (' + ch.code + ')';
+        p.src = ch.url;
+        await p.play();
+        if (st) st.textContent = 'تشغيل متواصل: ' + ch.name + ' (' + ch.code + ') -- ينتقل تلقائياً للتالي عند الانتهاء.';
       } catch (_) {
         if (st) st.textContent = 'القناة المحددة: ' + ch.name + ' (' + ch.code + ')';
       }
@@ -1779,11 +1837,11 @@ function renderAdminConsoleView({ model, authed }) {
       SYS_CHANNELS.forEach((ch, idx) => {
         const div = document.createElement('div');
         div.className = 'ch-card between';
-        div.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span> <strong style="margin-right:6px;">' + esc(ch.name) + '</strong><div class="muted">' + esc(ch.freq || '') + '</div></div>';
+        div.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span> <strong style="margin-right:6px;">' + esc(ch.name) + '</strong><div class="muted">' + esc(ch.freq || '') + ' · <span dir="ltr">' + esc(ch.url || '') + '</span></div></div>';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-sm btn-sky';
-        btn.textContent = 'تشغيل';
+        btn.textContent = 'تشغيل متواصل من هنا';
         btn.addEventListener('click', () => admPlayRadioAt(idx));
         div.appendChild(btn);
         wrap.appendChild(div);
@@ -2134,8 +2192,10 @@ function renderAdminConsoleView({ model, authed }) {
         const data = await res.json();
         setAdminMsg(data.ok ? 'تم ترحيل القسم للتجريبي.' : (data.error || 'فشل.'), !res.ok || !data.ok);
         if (data.ok) {
+          if (sectionKey === 'radio' && Array.isArray(payload.channels)) SYS_CHANNELS = payload.channels;
           STAGED_SECTIONS[sectionKey] = { status: 'staged', stagedAt: data.stagedAt || new Date().toISOString() };
           renderStagedSectionsList();
+          admRenderRadioList();
         }
       } catch (_) {
         setAdminMsg('تحقق من صيغة JSON للقنوات.', true);
@@ -2158,10 +2218,12 @@ function renderAdminConsoleView({ model, authed }) {
         const data = await res.json();
         setAdminMsg(data.ok ? 'تم ترحيل الكل للتجريبي.' : (data.error || 'فشل.'), !res.ok || !data.ok);
         if (data.ok) {
+          if (Array.isArray(merged.channels)) SYS_CHANNELS = merged.channels;
           ['identity', 'radio', 'cards_ivr'].forEach((k) => {
             STAGED_SECTIONS[k] = { status: 'staged', stagedAt: data.stagedAt || new Date().toISOString() };
           });
           renderStagedSectionsList();
+          admRenderRadioList();
         }
       } catch (_) {
         setAdminMsg('تحقق من صيغة JSON للقنوات.', true);
@@ -2225,7 +2287,12 @@ function renderAdminConsoleView({ model, authed }) {
         quickJumpRadio: () => openAdminTab('radio'),
         admPlayRadio0: () => admPlayRadioAt(0),
         admNextRadio: () => admPlayRadioAt((admRadioIdx + 1) % SYS_CHANNELS.length),
-        admStopRadio: () => { try { if (admPlayer) admPlayer.pause(); } catch (_) {} },
+        admStopRadio: () => {
+          admContinuous = false;
+          try { if (admPlayer) admPlayer.pause(); } catch (_) {}
+          const st = document.getElementById('adm-sys-radio-status');
+          if (st) st.textContent = 'تم إيقاف التشغيل.';
+        },
         admLoadWeather,
         admLoadMarket,
         admLoadPrayers,
@@ -2266,7 +2333,7 @@ function renderClientView({ model }) {
   const groupsJson = safeJsonScript(model.groups || []);
   const basePriceUsd = Number(model.basePriceUsd || 1);
   const maxNumbersPerUser = Number(model.maxNumbersPerUser || 10);
-  const ivrUrlJson = safeJsonScript(model.ivrAudioUrl || '');
+  const ivrUrlJson = safeJsonScript(model.codeGuideAudioUrl || model.ivrAudioUrl || '/public/radio/guide-code.mp3');
 
   return `<!doctype html>
 <html id="html-root" lang="ar" dir="rtl">
@@ -2649,18 +2716,18 @@ function renderClientView({ model }) {
 
       <div class="grid-cards" style="margin-top:12px;">
         <div>
-          <label id="lbl-onb-name">الاسم الكامل</label>
-          <input id="onb-name" placeholder="أدخل الاسم الكامل" autocomplete="off" />
+          <label id="lbl-onb-name">الاسم الرباعي</label>
+          <input id="onb-name" data-next-field="onb-phone" placeholder="اكتب الاسم الرباعي كاملاً" autocomplete="name" />
           <div id="err-onb-name" class="field-error-box"></div>
         </div>
         <div>
           <label id="lbl-onb-phone">رقم الجوال (اختياري)</label>
-          <input id="onb-phone" placeholder="رقم الجوال (اختياري)" dir="ltr" autocomplete="off" />
+          <input id="onb-phone" data-next-field="onb-email" placeholder="رقم الجوال (اختياري)" dir="ltr" autocomplete="off" />
           <div id="err-onb-phone" class="field-error-box"></div>
         </div>
         <div>
           <label id="lbl-onb-email">البريد الإلكتروني (نسخة الكود والبطاقة)</label>
-          <input id="onb-email" type="email" placeholder="البريد الإلكتروني" dir="ltr" autocomplete="off" />
+          <input id="onb-email" data-next-field="onb-number" type="email" placeholder="البريد الإلكتروني" dir="ltr" autocomplete="off" />
           <div id="err-onb-email" class="field-error-box"></div>
         </div>
         <div>
@@ -2678,7 +2745,7 @@ function renderClientView({ model }) {
       <div class="grid-cards" style="margin-top:12px;max-width:520px;">
         <div>
           <label id="lbl-onb-number">رقم الشريحة (88XXXXXX)</label>
-          <input id="onb-number" placeholder="رقم الشريحة (88XXXXXX)" dir="ltr" autocomplete="off" />
+          <input id="onb-number" data-next-field="onb-code" placeholder="رقم الشريحة (88XXXXXX)" dir="ltr" autocomplete="off" />
           <div id="err-onb-number" class="field-error-box"></div>
         </div>
         <div>
@@ -2699,7 +2766,7 @@ function renderClientView({ model }) {
     <div class="ivr-card">
       <div class="between">
         <div>
-          <span id="ivr-badge" class="badge">السنترال الصوتي والقراءة</span>
+          <span id="ivr-badge" class="badge">السنترال الصوتي وتعليمات الكود</span>
           <div id="ivr-title" style="font-weight:800;margin-top:6px;"></div>
         </div>
         <div class="row">
@@ -2760,7 +2827,7 @@ function renderClientView({ model }) {
               </div>
               <div id="msgs-list" style="max-height:300px;overflow-y:auto;"></div>
               <div class="row" style="margin-top:10px;">
-                <input id="msg-sender-inp" placeholder="اسم المرسل" style="max-width:260px;" autocomplete="off" />
+                <input id="msg-sender-inp" placeholder="الاسم الرباعي أو اسم المرسل" style="max-width:260px;" autocomplete="name" />
               </div>
               <div class="composer-box">
                 <textarea
@@ -2834,8 +2901,8 @@ function renderClientView({ model }) {
                 <strong style="font-size:16px;">${escapeHtml(model.radioTitle)}</strong>
               </div>
               <div class="row">
-                <button class="btn" type="button" data-action="playCh0">القناة الأولى</button>
-                <button class="btn btn-amber" type="button" data-action="nextRadioChannel">القناة التالية</button>
+                <button class="btn" type="button" data-action="playCh0">تشغيل متواصل من الأول</button>
+                <button class="btn btn-amber" type="button" data-action="nextRadioChannel">المقطع التالي</button>
                 <button class="btn btn-ghost" type="button" data-action="stopRadioChannel">إيقاف</button>
               </div>
             </div>
@@ -2908,7 +2975,7 @@ function renderClientView({ model }) {
     const CHANNELS = ${channelsJson};
     const GROUPS = ${groupsJson};
     const REQUIRE_CODE_FOR_MSG = ${model.requireCodeForMessaging ? 'true' : 'false'};
-    const IVR_AUDIO_URL = ${ivrUrlJson};
+    const CODE_GUIDE_AUDIO_URL = ${ivrUrlJson};
     const CODE_TTL_SECONDS = 300;
 
     const TIER_STYLES = {
@@ -2976,7 +3043,7 @@ function renderClientView({ model }) {
         onbBadge: 'بروتوكول التفعيل الرسمي · شرائح سند 88XXXXXX',
         onbTitle: 'إصدار البطاقة والكود، إرسال نسخة الإيميل، وتفعيل الخدمة',
         scanBtn: 'مسح كود / صورة', recoverBtn: 'استعادة بطاقتي', clearFieldsBtn: 'مسح الحقول',
-        lblName: 'الاسم الكامل', phName: 'أدخل الاسم الكامل',
+        lblName: 'الاسم الرباعي', phName: 'اكتب الاسم الرباعي كاملاً',
         lblPhone: 'رقم الجوال (اختياري)', phPhone: 'رقم الجوال (اختياري)',
         lblEmail: 'البريد الإلكتروني (نسخة الكود والبطاقة)', phEmail: 'البريد الإلكتروني',
         lblRegion: 'البلد / النطاق العالمي',
@@ -2984,9 +3051,9 @@ function renderClientView({ model }) {
         lblNumber: 'رقم الشريحة (88XXXXXX)', phNumber: 'رقم الشريحة (88XXXXXX)',
         lblCode: 'كود التفعيل (8 أرقام · مهلة 5 دقائق من الإصدار)', phCode: 'كود التفعيل (8 أرقام)',
         activateBtn: '3. تفعيل الخدمة والدخول',
-        onbHint: 'أدخل الاسم والبريد الإلكتروني، ثم أصدر الكود وأرسل النسخة للإيميل؛ يبدأ عدّاد الـ 5 دقائق عند الإصدار.',
-        ivrTitle: 'السنترال الصوتي وتعليمات الاشتراك',
-        ivrPlay: 'تشغيل الصوت', ivrStop: 'إيقاف الصوت', guideBtn: 'التعليمات',
+        onbHint: 'اكتب الاسم الرباعي والبريد الإلكتروني، ثم أصدر الكود وأرسل النسخة للإيميل؛ يبدأ عدّاد الـ 5 دقائق عند الإصدار.',
+        ivrTitle: 'السنترال الصوتي وتعليمات الكود',
+        ivrPlay: 'تشغيل التعليمات', ivrStop: 'إيقاف الصوت', guideBtn: 'التعليمات',
         ivrReady: 'جاهز.',
         sessionActiveBadge: '✅ الخدمة مفعّلة',
         toggleDrawerBtn: 'عرض / إخفاء البطاقة', manageCardBtn: 'إدارة البطاقة', clearSessionBtn: 'مسح بيانات الجلسة',
@@ -3011,7 +3078,7 @@ function renderClientView({ model }) {
         onbBadge: 'Official Activation Protocol · Sanad SIMs 88XXXXXX',
         onbTitle: 'Issue Card & Code, Send Email Copy, and Activate Service',
         scanBtn: 'Scan Code / Image', recoverBtn: 'Recover Card', clearFieldsBtn: 'Clear Fields',
-        lblName: 'Full Name', phName: 'Enter full name',
+        lblName: 'Full Name (4 Parts)', phName: 'Enter your full name',
         lblPhone: 'Mobile Number (Optional)', phPhone: 'Mobile number (optional)',
         lblEmail: 'Email Address (Card & Code Copy)', phEmail: 'Email address',
         lblRegion: 'Country / Global Scope',
@@ -3019,9 +3086,9 @@ function renderClientView({ model }) {
         lblNumber: 'SIM Number (88XXXXXX)', phNumber: 'SIM number (88XXXXXX)',
         lblCode: 'Activation Code (8 Digits · 5 Min TTL from Issue)', phCode: 'Activation code (8 digits)',
         activateBtn: '3. Activate Service & Enter',
-        onbHint: 'Enter name and email, issue the code and send the copy to email; the 5-minute timer starts on issue.',
-        ivrTitle: 'Voice IVR & Subscription Guide',
-        ivrPlay: 'Play Voice', ivrStop: 'Stop Voice', guideBtn: 'Guide',
+        onbHint: 'Enter your full name and email, issue the code and send the copy to email; the 5-minute timer starts on issue.',
+        ivrTitle: 'Voice IVR & Code Instructions',
+        ivrPlay: 'Play Guide', ivrStop: 'Stop Voice', guideBtn: 'Guide',
         ivrReady: 'Ready.',
         sessionActiveBadge: '✅ Service Active',
         toggleDrawerBtn: 'Show / Hide Card', manageCardBtn: 'Manage Card', clearSessionBtn: 'Clear Session',
@@ -3044,7 +3111,7 @@ function renderClientView({ model }) {
     let player = null;
     let ivrPlayer = null;
     let curIdx = 0;
-    let isPlaying = false;
+    let continuousRadio = true;
     let forceShowOnboarding = false;
     let countdownInterval = null;
     let sessionCard = null;
@@ -3052,9 +3119,23 @@ function renderClientView({ model }) {
     let sessionNumber = '';
     let sessionCode = '';
     let codeExpiresAtMs = 0;
+    let codeGuideTriggeredOnce = false;
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function ensureRadioPlayer() {
+      if (!player) {
+        player = new Audio();
+        player.preload = 'auto';
+        player.addEventListener('ended', () => {
+          if (continuousRadio && CHANNELS.length > 1) {
+            playRadioAt((curIdx + 1) % CHANNELS.length);
+          }
+        });
+      }
+      return player;
     }
 
     function normalizeDigits(raw) {
@@ -3299,6 +3380,7 @@ function renderClientView({ model }) {
     function toggleReadingGuide() {
       const box = document.getElementById('reading-guide-box');
       if (box) box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+      playRealIvrGreeting();
     }
 
     function stopRealIvrGreeting() {
@@ -3309,16 +3391,29 @@ function renderClientView({ model }) {
 
     async function playRealIvrGreeting() {
       const st = document.getElementById('ivr-status');
-      if (!IVR_AUDIO_URL) {
-        if (st) st.textContent = currentLang === 'en' ? 'Voice played.' : 'تم تشغيل الصوت.';
-        return;
+      const guideEl = document.getElementById('reading-guide-box');
+      const guideTxt = (guideEl && guideEl.textContent) ? guideEl.textContent.trim() : '';
+      if (!ivrPlayer) { ivrPlayer = new Audio(); ivrPlayer.preload = 'auto'; }
+      if (CODE_GUIDE_AUDIO_URL) {
+        try {
+          ivrPlayer.src = CODE_GUIDE_AUDIO_URL;
+          await ivrPlayer.play();
+          if (st) st.textContent = currentLang === 'en' ? 'Playing code guide audio...' : 'جاري تشغيل صوت تعليمات الكود...';
+          return;
+        } catch (_) {}
       }
-      try {
-        if (!ivrPlayer) { ivrPlayer = new Audio(); ivrPlayer.preload = 'none'; }
-        ivrPlayer.src = IVR_AUDIO_URL;
-        await ivrPlayer.play();
-        if (st) st.textContent = currentLang === 'en' ? 'Playing...' : 'جاري التشغيل...';
-      } catch (_) {}
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && guideTxt) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(guideTxt);
+          utter.lang = currentLang === 'en' ? 'en-US' : 'ar-SA';
+          utter.rate = 0.92;
+          window.speechSynthesis.speak(utter);
+          if (st) st.textContent = currentLang === 'en' ? 'Reading instructions...' : 'جاري قراءة تعليمات الكود...';
+          return;
+        } catch (_) {}
+      }
+      if (st) st.textContent = currentLang === 'en' ? 'Instructions ready.' : 'تعليمات الكود جاهزة.';
     }
 
     function isClientCodeActivated() {
@@ -3533,7 +3628,7 @@ function renderClientView({ model }) {
       const inp = document.getElementById('msg-text-inp');
       const snd = document.getElementById('msg-sender-inp');
       const text = ((inp && inp.value) || '').trim();
-      const sender = (((snd && snd.value) || sessionNumber || 'مستخدم سند').trim());
+      const sender = (((snd && snd.value) || ((sessionCard && sessionCard.holderName) || sessionNumber) || 'مستخدم سند').trim());
       if (!text) return;
       inp.value = '';
       await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sender, text }) });
@@ -3579,12 +3674,14 @@ function renderClientView({ model }) {
 
     async function playRadioAt(idx) {
       if (!CHANNELS.length) return;
-      if (!player) { player = new Audio(); player.preload = 'none'; }
+      continuousRadio = true;
+      const p = ensureRadioPlayer();
       const ch = CHANNELS[idx % CHANNELS.length];
       const st = document.getElementById('radio-status');
+      curIdx = idx % CHANNELS.length;
       try {
-        player.src = ch.url; await player.play(); curIdx = idx % CHANNELS.length; isPlaying = true;
-        if (st) st.textContent = ch.name;
+        p.src = ch.url; await p.play();
+        if (st) st.textContent = (currentLang === 'en' ? 'Continuous play: ' : 'تشغيل متواصل: ') + ch.name;
       } catch (_) { if (st) st.textContent = ch.name; }
     }
 
@@ -3595,9 +3692,9 @@ function renderClientView({ model }) {
       CHANNELS.forEach((ch, idx) => {
         const row = document.createElement('div');
         row.className = 'ch-card between';
-        row.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span><div style="font-weight:800;margin-top:6px;">' + esc(ch.name) + '</div></div>';
+        row.innerHTML = '<div><span class="badge">' + esc(ch.code || ('CH-' + (idx + 1))) + '</span><div style="font-weight:800;margin-top:6px;">' + esc(ch.name) + '</div><div class="muted">' + esc(ch.freq || '') + '</div></div>';
         const btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = currentLang === 'en' ? 'Play' : 'تشغيل';
+        btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = currentLang === 'en' ? 'Play' : 'تشغيل متواصل';
         btn.addEventListener('click', () => playRadioAt(idx));
         row.appendChild(btn); wrap.appendChild(row);
       });
@@ -3646,6 +3743,28 @@ function renderClientView({ model }) {
       document.querySelectorAll('[data-subpanel]').forEach((b) => b.addEventListener('click', () => switchCommPanel(b.getAttribute('data-subpanel'))));
       document.querySelectorAll('[data-tier]').forEach((b) => b.addEventListener('click', () => issueTierCard(b.getAttribute('data-tier'))));
 
+      document.querySelectorAll('[data-next-field]').forEach((inp) => {
+        inp.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            const nextId = inp.getAttribute('data-next-field');
+            const nextEl = nextId ? document.getElementById(nextId) : null;
+            if (nextEl) nextEl.focus();
+          }
+        });
+      });
+
+      const codeInp = document.getElementById('onb-code');
+      if (codeInp) {
+        codeInp.addEventListener('focus', () => {
+          if (!codeGuideTriggeredOnce) {
+            codeGuideTriggeredOnce = true;
+            playRealIvrGreeting();
+          }
+        });
+        codeInp.addEventListener('input', refreshActivateButtonState);
+      }
+
       const actions = {
         toggleLanguage, scanCardOrImage: () => document.getElementById('scan-image-file').click(),
         recoverMyCard, clearLocalSession,
@@ -3664,7 +3783,12 @@ function renderClientView({ model }) {
         hangupCall: () => { const st = document.getElementById('call-status-box'); if (st) st.textContent = currentLang === 'en' ? 'Ended.' : 'تم الإنهاء.'; },
         playCh0: () => playRadioAt(0),
         nextRadioChannel: () => playRadioAt((curIdx + 1) % CHANNELS.length),
-        stopRadioChannel: () => { try { if (player) player.pause(); } catch (_) {} isPlaying = false; },
+        stopRadioChannel: () => {
+          continuousRadio = false;
+          try { if (player) player.pause(); } catch (_) {}
+          const st = document.getElementById('radio-status');
+          if (st) st.textContent = currentLang === 'en' ? 'Stopped.' : 'تم الإيقاف.';
+        },
         askAi, loadMarketData, loadWeatherData, loadPrayersData, shareLink,
         copyStoredCard: () => { if (sessionCard && navigator.clipboard) navigator.clipboard.writeText(sessionCard.number + ':' + sessionCard.activationCode).catch(() => {}); },
         printPage: () => window.print()
@@ -3675,7 +3799,7 @@ function renderClientView({ model }) {
         if (fn) btn.addEventListener('click', fn);
       });
 
-      ['onb-name', 'onb-email', 'onb-code'].forEach((id) => {
+      ['onb-name', 'onb-email'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('input', refreshActivateButtonState);
       });
@@ -3732,6 +3856,7 @@ function applySectionToModel(targetModel, secKey, dataObj) {
     }
     if (typeof dataObj.ivrAudioUrl === 'string') {
       targetModel.ivrAudioUrl = dataObj.ivrAudioUrl.trim();
+      targetModel.codeGuideAudioUrl = dataObj.ivrAudioUrl.trim();
     }
   }
 }
@@ -3787,6 +3912,10 @@ const server = http.createServer(async (req, res) => {
         '.jpeg': 'image/jpeg',
         '.json': 'application/json; charset=utf-8',
         '.mp3': 'audio/mpeg',
+        '.m4a': 'audio/mp4',
+        '.wav': 'audio/wav',
+        '.ogg': 'audio/ogg',
+        '.mp4': 'video/mp4',
         '.m3u': 'audio/x-mpegurl; charset=utf-8'
       };
       res.writeHead(200, {
@@ -3947,6 +4076,7 @@ const server = http.createServer(async (req, res) => {
         snapshotSlice.basePriceUsd = s.basePriceUsd;
         snapshotSlice.maxNumbersPerUser = s.maxNumbersPerUser;
         snapshotSlice.ivrAudioUrl = s.ivrAudioUrl;
+        snapshotSlice.codeGuideAudioUrl = s.codeGuideAudioUrl;
       }
       store.stagedSections[secKey] = {
         status: 'staged',
@@ -4389,7 +4519,7 @@ const server = http.createServer(async (req, res) => {
     if (store.live.chatLocked) return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة' });
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim();
-    const rawSender = String(body.sender || 'مستخدم سند').trim().slice(0, 40) || 'مستخدم سند';
+    const rawSender = String(body.sender || 'مستخدم سند').trim().slice(0, 80) || 'مستخدم سند';
     const isPriv = Boolean(body.isPrivateAdmin) || isSpecialAdminNumber(rawSender);
     if (!text) return sendJson(res, 400, { ok: false, error: 'الرسالة فارغة' });
     const msg = {

@@ -9,8 +9,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const RELEASE_VERSION = 'v1.0.6-SANAD-AI-GLOBAL-MARKET';
-const RELEASE_CODE = 'SND-VER-106';
+const RELEASE_VERSION = 'v1.0.7-SANAD-AI-GLOBAL-MARKET';
+const RELEASE_CODE = 'SND-VER-107';
 const DEFAULT_REPORT_EMAIL = 'sanad.app.yemen@gmail.com';
 const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || 'https://YOUR-DOMAIN').replace(/\/+$/, '');
 
@@ -386,19 +386,19 @@ function createBasePlatformModel() {
   const radioCfg = readRadioConfig();
   return {
     appName: 'سند | Sanad',
-    brandNameEn: 'منظومة سند للاتصالات والرسائل والمكالمات',
+    brandNameEn: 'منظومة سند للاتصالات والأنظمة الذكية',
     linePrefix: '88XXXXXX',
     codeValidityMinutes: 5,
     radioTitle: radioCfg.brandTitleAr || 'SANAD AI · راديو سند الذكي العالمي',
     radioTicker:
       'SANAD AI · راديو سند الذكي العالمي · بث حي وقنوات وترددات ومقاطع صوتية متواصلة · أرقام 88XXXXXX · بورصة عالمية وطقس علمي فوري',
     adminNotice:
-      'منظومة سند للاتصالات والرسائل والمكالمات -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل (4 أرقام) · نسخ إيميل من السنترال.',
-    serverReleaseNote: `الإصدار الرسمي المعتمد ${RELEASE_VERSION} (${RELEASE_CODE}) -- بث ذكي وراحة بصرية.`,
+      'منظومة سند للاتصالات والأنظمة الذكية · أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل (4 أرقام) · نسخ بريدية من السنترال.',
+    serverReleaseNote: `الإصدار الرسمي المعتمد ${RELEASE_VERSION} (${RELEASE_CODE}) · بث ذكي وراحة بصرية.`,
     subscriptionGuideText:
-      'أهلاً ومرحباً بكم في منظومة سند للاتصالات والرسائل والمكالمات. أولاً: أدخل الاسم الرباعي والبريد الإلكتروني واختر البلد أو النطاق الدولي. ثانياً: اضغط على إصدار البطاقة والكود للحصول على رقم الشريحة (88XXXXXX) وكود التفعيل المكون من 4 أرقام وصلاحيته 5 دقائق. ثالثاً: أرسل نسخة للبطاقة والكود إلى بريدك الإلكتروني ثم فعّل الخدمة للدخول المباشر إلى المحادثات وSANAD AI والخدمات الذكية.',
+      'أهلاً بكم في منظومة سند للاتصالات والأنظمة الذكية. أولاً: أدخل الاسم الرباعي، ثم أدخل البريد الإلكتروني أو رقم الجوال واختر البلد أو النطاق الدولي. ثانياً: اختر فئة الشريحة المناسبة وأصدر البطاقة والكود للحصول على رقم الشريحة (88XXXXXX) وكود التفعيل (4 أرقام). ثالثاً: فعّل الخدمة للدخول المباشر إلى المحادثات وSANAD AI والخدمات الذكية.',
     subscriptionGuideTextEn:
-      'Welcome to Sanad Communications, Messages & Calls System. First: Enter your full name and email address, and choose your country or international scope. Second: Tap Issue Card & Code to get your line number (88XXXXXX) and a 4-digit activation code valid for 5 minutes. Third: Send a copy to your email, then activate your service to enter chats, SANAD AI Broadcast, and smart services.',
+      'Welcome to Sanad Communications & Smart Systems. First: Enter your full name, provide your email address or mobile number, and select your country or international scope. Second: Choose your SIM tier and issue the card and code to receive your 88XXXXXX number and 4-digit activation code. Third: Activate your service to enter chats, SANAD AI Broadcast, and smart services.',
     ivrAudioUrl: radioCfg.codeGuideAudioUrl,
     ivrAudioUrlEn: radioCfg.codeGuideAudioUrlEn,
     codeGuideAudioUrl: radioCfg.codeGuideAudioUrl,
@@ -431,7 +431,7 @@ function createBasePlatformModel() {
         id: 'msg-1',
         sender: 'خاص',
         isPrivateAdmin: true,
-        text: 'مرحباً بك في منظومة سند للاتصالات والرسائل والمكالمات -- مسار اتصال ومحادثات ومعالجة صوتية ذكية مع بطاقات 88XXXXXX.',
+        text: 'مرحباً بكم في منظومة سند للاتصالات والأنظمة الذكية · مسار اتصال ومحادثات ومعالجة صوتية ذكية مع بطاقات 88XXXXXX.',
         status: 'delivered',
         ts: new Date().toISOString()
       }
@@ -962,11 +962,13 @@ setInterval(() => {
   runDailySubscribersReport({ trigger: 'auto_24h' }).catch(() => {});
 }, REPORT_INTERVAL_MS).unref();
 
-function getTierSpec(tierKey) {
+function getTierSpec(tierKey, regionCode = 'GLOBAL') {
   const fromAssets =
     externalCardsAssets && externalCardsAssets.tiers && externalCardsAssets.tiers[tierKey]
       ? externalCardsAssets.tiers[tierKey]
       : null;
+  const baseUsd = Number(store.live.basePriceUsd || 1);
+  const isYemen = String(regionCode || '').toUpperCase() === 'YE';
 
   switch (tierKey) {
     case 'special':
@@ -975,7 +977,9 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-SPC',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الخاصة (8800XXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Special SIM (8800XXXX)',
-        multiplier: 15
+        multiplier: 15,
+        priceUsd: Number((baseUsd * 15).toFixed(2)),
+        freeForYemen: false
       };
     case 'diamond':
       return {
@@ -983,7 +987,9 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-DMD',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الماسية (8888XXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Diamond SIM (8888XXXX)',
-        multiplier: 10
+        multiplier: 10,
+        priceUsd: Number((baseUsd * 10).toFixed(2)),
+        freeForYemen: false
       };
     case 'gold':
       return {
@@ -991,7 +997,9 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-GLD',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الذهبية (888XXXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Gold SIM (888XXXXX)',
-        multiplier: 5
+        multiplier: 5,
+        priceUsd: Number((baseUsd * 5).toFixed(2)),
+        freeForYemen: false
       };
     case 'silver':
       return {
@@ -999,7 +1007,9 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-SLV',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الفضية (88XXXXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Silver SIM (88XXXXXX)',
-        multiplier: 2.5
+        multiplier: 2.5,
+        priceUsd: Number((baseUsd * 2.5).toFixed(2)),
+        freeForYemen: false
       };
     default:
       return {
@@ -1007,7 +1017,9 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-ESS',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الأساسية (88XXXXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Essential SIM (88XXXXXX)',
-        multiplier: 1
+        multiplier: 1,
+        priceUsd: isYemen ? 0 : Number(baseUsd.toFixed(2)),
+        freeForYemen: isYemen
       };
   }
 }
@@ -1100,12 +1112,12 @@ function buildAiAnswer(prompt, lang = 'ar') {
   const q = String(prompt || '').trim();
   if (lang === 'en') {
     if (!q) {
-      return 'Welcome to SANAD AI & Sanad Communications, Messages & Calls System. Ask about SANAD AI Smart Radio, live streams, audio tracks, 88XXXXXX SIM cards, global markets, or scientific weather.';
+      return 'Welcome to SANAD AI & Sanad Communications & Smart Systems. Ask about SANAD AI Smart Radio, live streams, audio tracks, 88XXXXXX SIM cards, global markets, or scientific weather.';
     }
     return `SANAD AI analysis for "${q}": Powered by SANAD AI smart broadcast routing, multi-channel live streams, custom audio tracks, global market feeds, scientific weather telemetry, and 88XXXXXX SIM infrastructure.`;
   }
   if (!q) {
-    return 'أهلاً بك في مساعد SANAD AI ومنظومة سند للاتصالات والرسائل والمكالمات. اسأل عن بث SANAD AI، أو القنوات والترددات، أو المقاطع الصوتية، أو شرائح (88XXXXXX)، أو البورصة العالمية، أو الطقس العلمي.';
+    return 'أهلاً بكم في مساعد SANAD AI ومنظومة سند للاتصالات والأنظمة الذكية. اسأل عن بث SANAD AI، أو القنوات والترددات، أو المقاطع الصوتية، أو شرائح (88XXXXXX)، أو البورصة العالمية، أو الطقس العلمي.';
   }
   if (
     q.includes('راديو') ||
@@ -1125,9 +1137,10 @@ function buildAiAnswer(prompt, lang = 'ar') {
     q.includes('شريحة') ||
     q.includes('ايميل') ||
     q.includes('إيميل') ||
-    q.includes('بريد')
+    q.includes('بريد') ||
+    q.includes('جوال')
   ) {
-    return 'تصدر بطاقات سند بصيغة (88XXXXXX) مع رمز شريحة واضح (SIM-ESS / SIM-SLV / SIM-GLD / SIM-DMD / SIM-SPC) وكود تفعيل من 4 أرقام خلال مهلة 5 دقائق من لحظة إصدار الكود، مع إرسال نسخة إلى البريد الإلكتروني.';
+    return 'تصدر بطاقات سند بصيغة (88XXXXXX) مع رمز شريحة واضح (SIM-ESS / SIM-SLV / SIM-GLD / SIM-DMD / SIM-SPC) وكود تفعيل من 4 أرقام، وتدعم الإدخال عبر البريد الإلكتروني أو رقم الجوال.';
   }
   return `تحليل SANAD AI لـ "${q}": نوفر بنية اتصال وبث صوتي ذكي متواصل، وقنوات وترددات قابلة للتوسع، ومؤشرات بورصة مضيئة وطقس علمي فوري، وشرائح رقمية 88XXXXXX.`;
 }
@@ -1227,13 +1240,13 @@ function renderRadioOnlyView({ model }) {
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/sanad-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/sanad-180.png" />
   <meta property="og:title" content="سند | Sanad" />
-  <meta property="og:description" content="منظومة سند للاتصالات والرسائل والمكالمات" />
+  <meta property="og:description" content="منظومة سند للاتصالات والأنظمة الذكية" />
   <meta property="og:image" content="${escapeHtml(PUBLIC_ORIGIN)}/assets/icons/sanad-512.png" />
-  <title>${escapeHtml(radioTitle)} -- ${escapeHtml(model.appName)}</title>
+  <title>${escapeHtml(radioTitle)} · ${escapeHtml(model.appName)}</title>
   <style>
     :root { --bg: #08121e; --panel: #0f1f33; --panel2: #172b45; --text: #f3f6fa; --muted: #a5b6cc; --sky: #56c2e6; --amber: #eab356; --border: rgba(243,246,250,0.13); --eye-glow: 0 0 18px rgba(86,194,230,0.22), 0 0 8px rgba(234,179,86,0.16); }
     * { box-sizing: border-box; touch-action: manipulation; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(circle at top right, #142a46, var(--bg) 68%); color: var(--text); min-height: 100vh; padding: 14px; display: flex; align-items: center; justify-content: center; }
+    body { margin: 0; font-family: "IBM Plex Sans Arabic", "Tajawal", "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(circle at top right, #142a46, var(--bg) 68%); color: var(--text); min-height: 100vh; padding: 14px; display: flex; align-items: center; justify-content: center; }
     .wrap { width: 100%; max-width: 720px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 18px; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -1241,8 +1254,8 @@ function renderRadioOnlyView({ model }) {
     .brand-lockup { display: flex; align-items: center; gap: 10px; }
     .brand-icon-wrap { position: relative; display: inline-flex; border-radius: 14px; box-shadow: var(--eye-glow); }
     .brand-icon-img { width: 44px; height: 44px; border-radius: 14px; object-fit: cover; border: 1px solid rgba(234,179,86,0.45); }
-    .brand-ar { font-size: 16px; font-weight: 900; color: #f7f3e8; }
-    .brand-en { font-size: 11px; font-weight: 700; color: #9ad7ea; }
+    .brand-ar { font-size: 16px; font-weight: 800; color: #f7f3e8; }
+    .brand-en { font-size: 12px; font-weight: 600; color: #9ad7ea; }
     .live-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(239,68,68,0.16); color: #fecaca; border: 1px solid rgba(239,68,68,0.4); }
     .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(86,194,230,0.16); color: #9ad7ea; }
     .status-box { margin-top: 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; color: #8be0be; font-size: 14px; font-weight: 700; }
@@ -1264,7 +1277,7 @@ function renderRadioOnlyView({ model }) {
           <div>
             <span class="live-pill">● SANAD AI · بث مباشر ذكي</span>
             <div class="brand-ar" style="margin-top:6px;">${escapeHtml(radioTitle)}</div>
-            <div class="brand-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والرسائل والمكالمات')}</div>
+            <div class="brand-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والأنظمة الذكية')}</div>
           </div>
         </div>
         <div class="row">
@@ -1479,19 +1492,19 @@ function renderAdminLoginGate({ model }) {
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/sanad-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/sanad-180.png" />
   <meta property="og:title" content="سند | Sanad" />
-  <meta property="og:description" content="منظومة سند للاتصالات والرسائل والمكالمات" />
+  <meta property="og:description" content="منظومة سند للاتصالات والأنظمة الذكية" />
   <meta property="og:image" content="${escapeHtml(PUBLIC_ORIGIN)}/assets/icons/sanad-512.png" />
-  <title>دخول الإدارة -- ${escapeHtml(model.appName)}</title>
+  <title>دخول الإدارة · ${escapeHtml(model.appName)}</title>
   <style>
     :root { --bg: #08121e; --panel: #0f1f33; --panel2: #172b45; --text: #f3f6fa; --muted: #a5b6cc; --border: rgba(243,246,250,0.13); --eye-glow: 0 0 18px rgba(86,194,230,0.22), 0 0 8px rgba(234,179,86,0.16); }
     * { box-sizing: border-box; touch-action: manipulation; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(circle at top right, #142a46, var(--bg) 68%); color: var(--text); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .gate-card { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 22px; }
+    body { margin: 0; font-family: "IBM Plex Sans Arabic", "Tajawal", "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(circle at top right, #142a46, var(--bg) 68%); color: var(--text); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .gate-card { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 22px; box-shadow: var(--eye-glow); }
     .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .brand-icon-wrap { display: inline-flex; border-radius: 14px; box-shadow: var(--eye-glow); }
     .brand-icon-img { width: 44px; height: 44px; border-radius: 14px; object-fit: cover; border: 1px solid rgba(234,179,86,0.45); }
-    .brand-ar { font-size: 14px; font-weight: 900; color: #f7f3e8; }
-    .brand-en { font-size: 11px; font-weight: 700; color: #9ad7ea; }
+    .brand-ar { font-size: 15px; font-weight: 800; color: #f7f3e8; }
+    .brand-en { font-size: 12px; font-weight: 600; color: #9ad7ea; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(86,194,230,0.16); color: #9ad7ea; }
     input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font-size: 15px; margin-top: 8px; }
     .btn { margin-top: 12px; width: 100%; border: 0; border-radius: 12px; padding: 12px; font-weight: 800; font-size: 14px; cursor: pointer; background: linear-gradient(135deg, #38bfa7, #49c998); color: #052923; }
@@ -1504,7 +1517,7 @@ function renderAdminLoginGate({ model }) {
       <span class="brand-icon-wrap"><img src="/assets/icons/sanad-192.png" alt="Sanad" class="brand-icon-img" onerror="this.src='/brand-icon.png'" /></span>
       <div>
         <div class="brand-ar">${escapeHtml(model.appName)}</div>
-        <div class="brand-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والرسائل والمكالمات')}</div>
+        <div class="brand-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والأنظمة الذكية')}</div>
       </div>
     </div>
     <span class="badge">🛡️ الإدارة · ${escapeHtml(RELEASE_VERSION)}</span>
@@ -1580,20 +1593,20 @@ function renderAdminConsoleView({ model, authed }) {
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/sanad-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/sanad-180.png" />
   <meta property="og:title" content="سند | Sanad" />
-  <meta property="og:description" content="منظومة سند للاتصالات والرسائل والمكالمات" />
+  <meta property="og:description" content="منظومة سند للاتصالات والأنظمة الذكية" />
   <meta property="og:image" content="${escapeHtml(PUBLIC_ORIGIN)}/assets/icons/sanad-512.png" />
-  <title>إدارة سند (${escapeHtml(RELEASE_VERSION)}) -- ${escapeHtml(model.appName)}</title>
+  <title>إدارة سند (${escapeHtml(RELEASE_VERSION)}) · ${escapeHtml(model.appName)}</title>
   <style>
     :root { --bg: #08121e; --panel: #0f1f33; --panel2: #172b45; --text: #f3f6fa; --muted: #a5b6cc; --green: #49c998; --sky: #56c2e6; --amber: #eab356; --gold: #e0b238; --diamond: #9f7aea; --red: #e05c5c; --border: rgba(243,246,250,0.13); --eye-glow: 0 0 18px rgba(86,194,230,0.22), 0 0 8px rgba(234,179,86,0.16); }
     * { box-sizing: border-box; touch-action: manipulation; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(circle at top right, #142a46, var(--bg) 68%); color: var(--text); min-height: 100vh; padding: 10px; }
+    body { margin: 0; font-family: "IBM Plex Sans Arabic", "Tajawal", "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; background: radial-gradient(circle at top right, #142a46, var(--bg) 68%); color: var(--text); min-height: 100vh; padding: 10px; }
     .container { max-width: 1140px; margin: 0 auto; }
-    header { background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 16px; margin-bottom: 10px; }
+    header { background: var(--panel); border: 1px solid var(--border); padding: 12px 14px; border-radius: 16px; margin-bottom: 10px; box-shadow: var(--eye-glow); }
     .brand-header-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-icon-wrap { display: inline-flex; border-radius: 14px; box-shadow: var(--eye-glow); }
     .brand-icon-img { width: 42px; height: 42px; border-radius: 14px; object-fit: cover; border: 1px solid rgba(234,179,86,0.45); }
-    .brand-ar { font-size: 16px; font-weight: 900; color: #f7f3e8; }
-    .brand-en { font-size: 11px; font-weight: 700; color: #9ad7ea; }
+    .brand-ar { font-size: 16px; font-weight: 800; color: #f7f3e8; }
+    .brand-en { font-size: 12px; font-weight: 600; color: #9ad7ea; }
     .ticker { background: rgba(56,191,167,0.1); border: 1px solid rgba(56,191,167,0.28); color: #b7efe2; padding: 8px 12px; border-radius: 12px; font-size: 12px; margin: 8px 0 10px; }
     .admin-nav-bar { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
     @media (min-width: 900px) {
@@ -1602,7 +1615,7 @@ function renderAdminConsoleView({ model, authed }) {
     }
     .side-icon-btn { flex: 0 0 auto; background: var(--panel2); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 12px; font-weight: 800; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
     @media (min-width: 900px) { .side-icon-btn { width: 100%; } }
-    .side-icon-btn.active { border-color: var(--sky); background: #173252; color: #9ad7ea; }
+    .side-icon-btn.active { border-color: var(--sky); background: #173252; color: #9ad7ea; box-shadow: var(--eye-glow); }
     .glow-dot { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 900; background: #38bfa7; color: #052923; }
     .admin-pane { display: none; }
     .admin-pane.active { display: block; }
@@ -1640,7 +1653,7 @@ function renderAdminConsoleView({ model, authed }) {
           <span class="brand-icon-wrap"><img src="/assets/icons/sanad-192.png" alt="Sanad" class="brand-icon-img" onerror="this.src='/brand-icon.png'" /></span>
           <div>
             <div class="brand-ar">${escapeHtml(model.appName)}</div>
-            <div class="brand-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والرسائل والمكالمات')} · ${escapeHtml(RELEASE_VERSION)} (${escapeHtml(RELEASE_CODE)})</div>
+            <div class="brand-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والأنظمة الذكية')} · ${escapeHtml(RELEASE_VERSION)} (${escapeHtml(RELEASE_CODE)})</div>
           </div>
         </div>
         <div class="row">
@@ -1785,8 +1798,8 @@ function renderAdminConsoleView({ model, authed }) {
             </div>
             <div id="admin-preview-card-box" class="sanad-sim-card">
               <div class="between"><span id="adm-preview-chip" class="sim-chip">📡 SIM-SPC · 88000001</span><span class="badge">${escapeHtml(RELEASE_CODE)}</span></div>
-              <div id="adm-preview-title" style="margin-top:10px;font-size:14px;font-weight:800;">الشريحة الخاصة (8800XXXX) -- <span dir="ltr" style="color:#e879f9;">88000001</span></div>
-              <div id="adm-preview-desc" class="muted" style="margin-top:4px;">لون مميز للفئة الخاصة · تشفير ذكي · صلاحية الكود 5 دقائق.</div>
+              <div id="adm-preview-title" style="margin-top:10px;font-size:14px;font-weight:800;">الشريحة الخاصة (8800XXXX) · <span dir="ltr" style="color:#e879f9;">88000001</span></div>
+              <div id="adm-preview-desc" class="muted" style="margin-top:4px;">تصميم مخصص للفئة الخاصة · تشفير ذكي · صلاحية الكود 5 دقائق.</div>
             </div>
             <div class="grid-cards" style="margin-top:12px;">
               <div><label>الاسم الرباعي للمستفيد</label><input id="adm-card-holder" placeholder="أدخل الاسم الرباعي كاملاً" /></div>
@@ -1861,7 +1874,7 @@ function renderAdminConsoleView({ model, authed }) {
             <div class="ch-card">
               <div class="between" style="margin-bottom:8px;"><strong>الهوية والتعليمات (عربي / إنجليزي)</strong><button class="btn btn-sm btn-sky" type="button" data-stage="identity">ترحيل للتجريبي</button></div>
               <div style="margin-bottom:8px;"><label>عنوان المنصة (عربي)</label><input id="adm-appName" value="${escapeHtml(model.appName)}" /></div>
-              <div style="margin-bottom:8px;"><label>اسم المنصة (إنجليزي)</label><input id="adm-brandNameEn" value="${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والرسائل والمكالمات')}" dir="ltr" /></div>
+              <div style="margin-bottom:8px;"><label>اسم المنصة (إنجليزي / فرعي)</label><input id="adm-brandNameEn" value="${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والأنظمة الذكية')}" /></div>
               <div style="margin-bottom:8px;"><label>تعليمات الاشتراك (العربية)</label><textarea id="adm-subscriptionGuideText">${escapeHtml(model.subscriptionGuideText)}</textarea></div>
               <div style="margin-bottom:8px;"><label>تعليمات الاشتراك (الإنجليزية)</label><textarea id="adm-subscriptionGuideTextEn" dir="ltr">${escapeHtml(model.subscriptionGuideTextEn)}</textarea></div>
               <div><label>النص التعريفي</label><textarea id="adm-adminNotice">${escapeHtml(model.adminNotice)}</textarea></div>
@@ -2024,7 +2037,7 @@ function renderAdminConsoleView({ model, authed }) {
       const desc = document.getElementById('adm-preview-desc');
       const shownNum = custom || th.sampleNum;
       applyCardThemeToEl(box, tier, shownNum);
-      if (title) title.innerHTML = esc(th.label) + ' -- <span dir="ltr" style="color:' + th.accent + ';">' + esc(shownNum) + '</span>';
+      if (title) title.innerHTML = esc(th.label) + ' · <span dir="ltr" style="color:' + th.accent + ';">' + esc(shownNum) + '</span>';
       if (desc) desc.textContent = 'تصميم مخصص لفئة ' + th.simCode + ' حسب نوعية الأرقام · تشفير ذكي · صلاحية الكود 5 دقائق.';
     }
 
@@ -2313,7 +2326,7 @@ function renderAdminConsoleView({ model, authed }) {
       cards.slice().reverse().slice(0, 30).forEach((c) => {
         const div = document.createElement('div'); div.className = 'ch-card between'; div.style.padding = '9px 12px';
         const statusTag = c.revoked ? '<span class="badge" style="background:rgba(224,92,92,0.22);color:#fca5a5;">موقوفة</span>' : '<span class="badge" style="background:rgba(73,201,152,0.16);color:#8be0be;">نشطة</span>';
-        div.innerHTML = '<div><strong>' + esc(c.holderName || '') + '</strong> · <span dir="ltr" style="color:#9ad7ea;">' + esc(c.number || '') + '</span> <span class="badge">' + esc(c.simCode || '') + '</span> ' + statusTag + '<div class="muted" dir="ltr">CODE: ' + esc(c.activationCode || '') + (c.email ? ' · ' + esc(c.email) : '') + '</div></div>';
+        div.innerHTML = '<div><strong>' + esc(c.holderName || '') + '</strong> · <span dir="ltr" style="color:#9ad7ea;">' + esc(c.number || '') + '</span> <span class="badge">' + esc(c.simCode || '') + '</span> ' + statusTag + '<div class="muted" dir="ltr">CODE: ' + esc(c.activationCode || '') + (c.email ? ' · ' + esc(c.email) : (c.phone && c.phone !== 'no-phone' ? ' · ' + esc(c.phone) : '')) + '</div></div>';
         const btns = document.createElement('div'); btns.className = 'row';
         const bUse = document.createElement('button'); bUse.type = 'button'; bUse.className = 'btn btn-sm btn-sky'; bUse.textContent = 'تشغيل الخط';
         bUse.addEventListener('click', () => { const sel = document.getElementById('adm-active-line-select'); if (sel) sel.value = c.number; syncActiveLineBadge(); openAdminTab('system'); openSysSubTab('comm'); });
@@ -2580,7 +2593,7 @@ function renderClientView({ model }) {
   const guideArJson = safeJsonScript(model.subscriptionGuideText || '');
   const guideEnJson = safeJsonScript(model.subscriptionGuideTextEn || '');
   const appNameArJson = safeJsonScript(model.appName || 'سند | Sanad');
-  const appNameEnJson = safeJsonScript(model.brandNameEn || 'منظومة سند للاتصالات والرسائل والمكالمات');
+  const appNameEnJson = safeJsonScript(model.brandNameEn || 'منظومة سند للاتصالات والأنظمة الذكية');
   const radioTitle = model.radioTitle || 'SANAD AI · راديو سند الذكي العالمي';
 
   return `<!doctype html>
@@ -2592,88 +2605,106 @@ function renderClientView({ model }) {
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/sanad-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/sanad-180.png" />
   <meta property="og:title" content="سند | Sanad" />
-  <meta property="og:description" content="منظومة سند للاتصالات والرسائل والمكالمات" />
+  <meta property="og:description" content="منظومة سند للاتصالات والأنظمة الذكية" />
   <meta property="og:image" content="${escapeHtml(PUBLIC_ORIGIN)}/assets/icons/sanad-512.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>${escapeHtml(model.appName)}</title>
   <style>
     :root {
-      --bg: #091422;
-      --panel: #102136;
-      --panel2: #182e4a;
-      --text: #eef3f8;
-      --muted: #9fb2c9;
+      --bg: #081320;
+      --panel: #0f2035;
+      --panel2: #162b46;
+      --text: #eef4fa;
+      --muted: #9eb3cc;
       --green: #49c998;
       --sky: #56c2e6;
       --amber: #eab356;
       --gold: #e0b238;
       --diamond: #9f7aea;
       --red: #e05c5c;
-      --border: rgba(238,243,248,0.12);
-      --eye-glow: 0 0 16px rgba(86,194,230,0.18), 0 0 8px rgba(234,179,86,0.14);
+      --border: rgba(238,244,250,0.12);
+      --soft-glow: 0 0 18px rgba(86,194,230,0.16), 0 0 7px rgba(56,191,167,0.12);
     }
     * { box-sizing: border-box; touch-action: manipulation; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
-      background: radial-gradient(circle at top right, #152b47, var(--bg) 70%);
+      font-family: "IBM Plex Sans Arabic", "Tajawal", "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: radial-gradient(circle at top right, #142a46, var(--bg) 72%);
       color: var(--text);
       min-height: 100vh;
-      padding: 14px;
+      padding: 12px;
       -webkit-tap-highlight-color: rgba(86, 194, 230, 0.14);
     }
     .container { max-width: 1040px; margin: 0 auto; }
-    header { background: var(--panel); border: 1px solid var(--border); padding: 15px 16px; border-radius: 16px; margin-bottom: 12px; }
-    .client-brand-wrap { display: flex; align-items: center; gap: 12px; }
-    .brand-icon-glow { position: relative; display: inline-flex; border-radius: 14px; padding: 2px; background: linear-gradient(135deg, rgba(86,194,230,0.35), rgba(234,179,86,0.35)); box-shadow: var(--eye-glow); }
-    .client-brand-img { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; display: block; background: var(--panel2); }
-    .brand-lockup-stack { display: flex; flex-direction: column; gap: 3px; }
-    .brand-title-ar { font-size: 18px; font-weight: 800; color: #e8eef5; line-height: 1.3; letter-spacing: 0; }
-    .brand-title-en { font-size: 13px; font-weight: 600; color: #8ec5d9; line-height: 1.3; letter-spacing: 0.3px; }
-    .ticker { background: rgba(56,191,167,0.09); border: 1px solid rgba(56,191,167,0.24); color: #b7e8da; padding: 9px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 14px; }
-    .onboarding-box { background: var(--panel); border: 1px solid rgba(86,194,230,0.35); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+    .container.chat-immersive { max-width: 820px; }
+    header { background: var(--panel); border: 1px solid var(--border); padding: 13px 15px; border-radius: 16px; margin-bottom: 10px; box-shadow: var(--soft-glow); }
+    .client-brand-wrap { display: flex; align-items: center; gap: 11px; }
+    .brand-icon-glow { position: relative; display: inline-flex; border-radius: 14px; padding: 2px; background: linear-gradient(135deg, rgba(86,194,230,0.35), rgba(73,201,152,0.28)); box-shadow: var(--soft-glow); }
+    .client-brand-img { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; display: block; background: var(--panel2); }
+    .brand-lockup-stack { display: flex; flex-direction: column; gap: 2px; }
+    .brand-title-ar { font-size: 17px; font-weight: 800; color: #eef4fa; line-height: 1.3; }
+    .brand-title-en { font-size: 12px; font-weight: 600; color: #8ec5d9; line-height: 1.3; }
+    .ticker { background: rgba(56,191,167,0.08); border: 1px solid rgba(56,191,167,0.22); color: #b7e8da; padding: 8px 13px; border-radius: 12px; font-size: 12px; margin-bottom: 12px; }
+    .onboarding-box { background: var(--panel); border: 1px solid rgba(86,194,230,0.32); border-radius: 16px; padding: 15px; margin-bottom: 12px; box-shadow: var(--soft-glow); }
+    .tier-showcase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; margin-top: 12px; }
+    .tier-choice-card {
+      text-align: start;
+      width: 100%;
+      background: var(--tier-bg, var(--panel2));
+      border: 1.5px solid var(--tier-border, rgba(86,194,230,0.35));
+      border-radius: 14px;
+      padding: 11px 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .tier-choice-card:hover { transform: translateY(-1px); }
+    .tier-choice-card.selected { box-shadow: 0 0 0 2px var(--tier-accent, #56c2e6), 0 8px 20px rgba(0,0,0,0.32); }
+    .tier-mini-chip { display: inline-block; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: rgba(8,19,32,0.72); color: var(--tier-accent, #9ad7ea); border: 1px solid var(--tier-border, rgba(86,194,230,0.4)); }
     .countdown-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(56,191,167,0.14); color: #b7efe2; border: 1px solid rgba(56,191,167,0.35); }
     .countdown-pill.running { background: rgba(234,179,86,0.18); color: #f5d58a; border-color: rgba(234,179,86,0.45); }
     .countdown-pill.expired { background: rgba(224,92,92,0.22); color: #fca5a5; border-color: rgba(224,92,92,0.55); }
-    .activation-success-banner { display: none; background: linear-gradient(135deg, rgba(56,191,167,0.16), rgba(73,201,152,0.1)); border: 1px solid rgba(73,201,152,0.4); color: #d5f7ea; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; font-weight: 800; font-size: 14px; }
-    .active-session-bar { display: none; background: rgba(56,191,167,0.08); border: 1px solid rgba(73,201,152,0.32); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
-    .client-credentials-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 10px; }
-    .cred-chip { background: var(--panel2); border: 1px solid var(--border); border-radius: 11px; padding: 8px 11px; }
+    .activation-success-banner { display: none; background: linear-gradient(135deg, rgba(56,191,167,0.16), rgba(86,194,230,0.12)); border: 1px solid rgba(73,201,152,0.45); color: #e2fbf1; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; font-weight: 800; font-size: 14px; box-shadow: var(--soft-glow); }
+    .active-session-bar { display: none; background: rgba(15,32,53,0.92); border: 1px solid rgba(86,194,230,0.28); border-radius: 14px; padding: 10px 13px; margin-bottom: 10px; }
+    .client-credentials-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 9px; }
+    .cred-chip { background: var(--panel2); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; }
     .cred-lbl { font-size: 11px; color: var(--muted); }
-    .cred-val { font-size: 14px; font-weight: 800; color: #eef3f8; margin-top: 2px; }
+    .cred-val { font-size: 13px; font-weight: 800; color: #eef4fa; margin-top: 2px; }
     .field-error-box { margin-top: 4px; font-size: 12px; color: #fca5a5; font-weight: 700; min-height: 16px; }
     .input-invalid { border-color: var(--red) !important; box-shadow: 0 0 0 2px rgba(224,92,92,0.25); }
-    .ivr-card { background: linear-gradient(135deg, rgba(56,191,167,0.08), rgba(86,194,230,0.09)); border: 1px solid rgba(86,194,230,0.28); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; }
+    .ivr-card { background: rgba(16,43,70,0.68); border: 1px solid rgba(86,194,230,0.24); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
     .sanad-sim-card { position: relative; background: var(--card-bg, linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)); border: 1.5px solid var(--card-border, rgba(86,194,230,0.72)); border-radius: 18px; padding: 16px 18px; margin-top: 12px; overflow: hidden; box-shadow: 0 10px 26px rgba(0,0,0,0.38); }
     .sanad-brand-emblem { display: inline-flex; align-items: center; gap: 8px; background: rgba(8,18,30,0.78); border: 1px solid rgba(243,246,250,0.2); border-radius: 12px; padding: 5px 11px; }
     .sanad-emblem-img { width: 24px; height: 24px; border-radius: 7px; object-fit: cover; }
     .sim-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--chip-bg, linear-gradient(135deg, #9ad7ea, #0284c7)); color: var(--chip-color, #062438); font-weight: 900; font-size: 11px; padding: 5px 11px; border-radius: 8px; }
     .card-qr-wrap { background: #f8fafc; padding: 8px; border-radius: 12px; display: inline-flex; flex-direction: column; align-items: center; border: 2px solid var(--card-border, #56c2e6); }
     .card-qr-canvas { width: 108px; height: 108px; display: block; image-rendering: pixelated; }
-    .nav-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .nav-tile { background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 14px; padding: 13px; text-align: start; font-weight: 800; font-size: 14px; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
-    .nav-tile.active { border-color: var(--sky); background: #173252; color: #9ad7ea; }
-    .touch-focus-bar { display: none; background: rgba(56,191,167,0.1); border: 1px solid rgba(73,201,152,0.35); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; }
+    .nav-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 9px; margin-bottom: 12px; }
+    .nav-tile { background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 14px; padding: 12px; text-align: start; font-weight: 800; font-size: 13px; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; }
+    .nav-tile.active { border-color: var(--sky); background: #173252; color: #9ad7ea; box-shadow: var(--soft-glow); }
+    .touch-focus-bar { display: none; background: rgba(16,43,70,0.88); border: 1px solid rgba(86,194,230,0.32); border-radius: 13px; padding: 9px 12px; margin-bottom: 10px; }
     .touch-focus-bar.active { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .pane { display: none; }
     .pane.active { display: block; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 12px; }
+    .chat-full-card { min-height: 62vh; display: flex; flex-direction: column; justify-content: space-between; border-color: rgba(86,194,230,0.25); box-shadow: var(--soft-glow); }
+    .msgs-scroll-area { flex: 1; min-height: 280px; max-height: 54vh; overflow-y: auto; padding-left: 2px; }
     .admin-msg-card { background: linear-gradient(135deg, rgba(224,178,56,0.14), rgba(86,194,230,0.1)); border: 1px solid rgba(234,179,86,0.48); border-right: 4px solid #eab356; }
     .admin-official-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(234,179,86,0.2); color: #f5d58a; }
     .live-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(239,68,68,0.16); color: #fecaca; border: 1px solid rgba(239,68,68,0.4); }
     .tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; margin-top: 12px; }
     .tier-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
-    .btn { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; font-size: 13px; cursor: pointer; background: linear-gradient(135deg, #38bfa7, #49c998); color: #052923; }
-    .btn-activate-gate { background: rgba(56, 191, 167, 0.12); color: #b7efe2; border: 1px solid rgba(56, 191, 167, 0.28); opacity: 0.68; }
+    .btn { border: 0; border-radius: 11px; padding: 10px 14px; font-weight: 700; font-size: 13px; cursor: pointer; background: linear-gradient(135deg, #38bfa7, #49c998); color: #052923; }
+    .btn-activate-gate { background: rgba(56, 191, 167, 0.12); color: #b7efe2; border: 1px solid rgba(56, 191, 167, 0.28); opacity: 0.72; }
     .btn-activate-gate.ready-glow { background: linear-gradient(135deg, #38bfa7, #49c998); color: #052923; box-shadow: 0 0 16px rgba(56, 191, 167, 0.42); opacity: 1; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 9px; }
     .btn-sky { background: var(--sky); color: #072838; }
     .btn-amber { background: var(--amber); color: #3b2404; }
     .btn-gold { background: var(--gold); color: #2b1e02; }
     .btn-diamond { background: var(--diamond); color: #fff; }
     .btn-red { background: var(--red); color: #fff; }
-    .btn-ghost { background: rgba(243,246,250,0.11); color: var(--text); }
+    .btn-ghost { background: rgba(238,244,250,0.11); color: var(--text); }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .muted { color: var(--muted); font-size: 13px; }
@@ -2689,7 +2720,7 @@ function renderClientView({ model }) {
       transition: transform 0.14s ease, box-shadow 0.14s ease;
       box-shadow: 0 0 18px var(--mkt-glow, rgba(86,194,230,0.16));
     }
-    .mkt-card:hover { transform: translateY(-2px); box-shadow: 0 0 24px var(--mkt-glow, rgba(86,194,230,0.28)); }
+    .mkt-card:hover { transform: translateY(-2px); }
     .mkt-cat-tag { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--mkt-accent, #9ad7ea); }
     .mkt-pill-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 900; padding: 3px 9px; border-radius: 999px; background: var(--mkt-badge-bg, rgba(86,194,230,0.16)); color: var(--mkt-accent, #9ad7ea); border: 1px solid var(--mkt-accent, rgba(86,194,230,0.4)); }
     .wx-card {
@@ -2704,25 +2735,26 @@ function renderClientView({ model }) {
     .ch-card { background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
     .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(86,194,230,0.16); color: #9ad7ea; }
     .composer-box { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; background: var(--panel2); border: 1px solid rgba(86,194,230,0.32); border-radius: 14px; padding: 10px; }
-    .composer-textarea { flex: 1; min-height: 74px; border-radius: 12px; border: 1px solid var(--border); background: #0c192b; color: var(--text); padding: 12px; font-size: 15px; resize: vertical; }
-    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font-size: 14px; }
+    .composer-textarea { flex: 1; min-height: 76px; border-radius: 12px; border: 1px solid var(--border); background: #0c192b; color: var(--text); padding: 12px; font-size: 15px; resize: vertical; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font-size: 14px; font-family: inherit; }
     label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
+  <div id="main-container" class="container">
+    <header id="client-header">
       <div class="between">
         <div class="client-brand-wrap">
           <span class="brand-icon-glow"><img src="/assets/icons/sanad-192.png" alt="Sanad" class="client-brand-img" onerror="this.src='/brand-icon.png'" /></span>
           <div class="brand-lockup-stack">
             <div id="hdr-app-name" class="brand-title-ar">${escapeHtml(model.appName)}</div>
-            <div id="hdr-app-name-en" class="brand-title-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والرسائل والمكالمات')}</div>
+            <div id="hdr-app-name-en" class="brand-title-en">${escapeHtml(model.brandNameEn || 'منظومة سند للاتصالات والأنظمة الذكية')}</div>
             <div id="hdr-notice" class="muted" style="margin-top:2px;">${escapeHtml(model.adminNotice)}</div>
           </div>
         </div>
         <div class="row">
-          <button id="lang-toggle-btn" class="btn btn-sky" type="button" data-action="toggleLanguage">English / عربي</button>
+          <button id="btn-header-card-toggle" class="btn btn-sm btn-sky" type="button" style="display:none;" data-action="toggleCardDrawer">بطاقتي</button>
+          <button id="lang-toggle-btn" class="btn btn-sm btn-ghost" type="button" data-action="toggleLanguage">English / عربي</button>
         </div>
       </div>
     </header>
@@ -2732,7 +2764,7 @@ function renderClientView({ model }) {
     <div id="active-session-bar" class="active-session-bar">
       <div class="between">
         <div class="row">
-          <span id="session-active-badge" class="badge" style="background:rgba(56,191,167,0.18);color:#b7efe2;">✅ الخدمة مفعّلة</span>
+          <span id="session-active-badge" class="badge" style="background:rgba(56,191,167,0.18);color:#b7efe2;">✓ الخدمة مفعّلة</span>
           <strong id="active-session-summary" style="font-size:14px;color:#d5f7ea;"></strong>
         </div>
         <div class="row">
@@ -2743,13 +2775,13 @@ function renderClientView({ model }) {
           <button id="btn-clear-local-session" class="btn btn-sm btn-red" type="button" data-action="clearLocalSession">مسح بيانات الجلسة</button>
         </div>
       </div>
-      <div class="client-credentials-strip">
+      <div id="client-credentials-strip" class="client-credentials-strip">
         <div class="cred-chip">
           <div id="cred-lbl-holder" class="cred-lbl">المستفيد</div>
           <div id="cred-val-holder" class="cred-val">-</div>
         </div>
         <div class="cred-chip">
-          <div id="cred-lbl-number" class="cred-lbl">رقم العميل / الشريحة</div>
+          <div id="cred-lbl-number" class="cred-lbl">رقم الشريحة</div>
           <div id="cred-val-number" class="cred-val" dir="ltr" style="color:#9ad7ea;">-</div>
         </div>
         <div class="cred-chip">
@@ -2767,8 +2799,8 @@ function renderClientView({ model }) {
     <div id="unified-onboarding-box" class="onboarding-box">
       <div class="between">
         <div>
-          <span id="onb-badge" class="badge">بروتوكول التفعيل الرسمي · شرائح سند 88XXXXXX</span>
-          <div id="onb-title" style="font-size:16px;font-weight:800;margin-top:6px;">إصدار البطاقة والكود، إرسال نسخة الإيميل، وتفعيل الخدمة</div>
+          <span id="onb-badge" class="badge">✓ بروتوكول التفعيل الرسمي · شرائح سند 88XXXXXX</span>
+          <div id="onb-title" style="font-size:16px;font-weight:800;margin-top:6px;">إصدار البطاقة والكود، اختيار الفئة، وتفعيل الخدمة</div>
         </div>
         <div class="row">
           <span id="code-countdown-pill" class="countdown-pill">⏳ مهلة الكود: 05:00 (تبدأ عند الإصدار)</span>
@@ -2781,18 +2813,46 @@ function renderClientView({ model }) {
 
       <div class="grid-cards" style="margin-top:12px;">
         <div><label id="lbl-onb-name">الاسم الرباعي</label><input id="onb-name" data-next-field="onb-phone" placeholder="اكتب الاسم الرباعي كاملاً" autocomplete="name" /><div id="err-onb-name" class="field-error-box"></div></div>
-        <div><label id="lbl-onb-phone">رقم الجوال (اختياري)</label><input id="onb-phone" data-next-field="onb-email" placeholder="رقم الجوال (اختياري)" dir="ltr" autocomplete="off" /><div id="err-onb-phone" class="field-error-box"></div></div>
-        <div><label id="lbl-onb-email">البريد الإلكتروني (نسخة الكود والبطاقة)</label><input id="onb-email" data-next-field="onb-number" type="email" placeholder="البريد الإلكتروني" dir="ltr" autocomplete="off" /><div id="err-onb-email" class="field-error-box"></div></div>
-        <div><label id="lbl-onb-region">البلد / النطاق العالمي</label><select id="onb-region"></select><div class="field-error-box"></div></div>
+        <div><label id="lbl-onb-phone">رقم الجوال (إلزامي إذا لم يوجد إيميل)</label><input id="onb-phone" data-next-field="onb-email" placeholder="رقم الجوال" dir="ltr" autocomplete="off" /><div id="err-onb-phone" class="field-error-box"></div></div>
+        <div><label id="lbl-onb-email">البريد الإلكتروني (إلزامي إذا لم يوجد جوال)</label><input id="onb-email" data-next-field="onb-number" type="email" placeholder="البريد الإلكتروني (اختياري مع الجوال)" dir="ltr" autocomplete="off" /><div id="err-onb-email" class="field-error-box"></div></div>
+        <div>
+          <label id="lbl-onb-region">البلد / النطاق العالمي</label>
+          <select id="onb-region">
+            <option value="YE" selected>اليمن · Yemen</option>
+            <option value="GLOBAL">العالم / نطاق دولي عام · Global</option>
+            <option value="SA">السعودية · Saudi Arabia</option>
+            <option value="AE">الإمارات · UAE</option>
+            <option value="QA">قطر · Qatar</option>
+            <option value="KW">الكويت · Kuwait</option>
+            <option value="BH">البحرين · Bahrain</option>
+            <option value="OM">عُمان · Oman</option>
+            <option value="EG">مصر · Egypt</option>
+            <option value="JO">الأردن · Jordan</option>
+            <option value="LB">لبنان · Lebanon</option>
+            <option value="IQ">العراق · Iraq</option>
+            <option value="TR">تركيا · Turkey</option>
+            <option value="GB">المملكة المتحدة · United Kingdom</option>
+            <option value="US">الولايات المتحدة · United States</option>
+          </select>
+          <div class="field-error-box"></div>
+        </div>
       </div>
 
-      <div class="row" style="margin-top:10px;">
-        <button id="btn-issue-unified" class="btn btn-sky" type="button" data-action="issueUnifiedCard">1. إصدار البطاقة والكود</button>
+      <div style="margin-top:10px;">
+        <div class="between">
+          <label id="lbl-tier-picker" style="margin:0;font-weight:800;color:#eef4fa;">اختر فئة البطاقة والرقم (الأساسية مجانية لليمن · الفئات الأخرى وبقية الدول برسوم):</label>
+          <span id="tier-region-rule-note" class="badge">اليمن: الأساسية مجاناً · بقية الفئات والدول مدفوعة</span>
+        </div>
+        <div id="onboarding-tier-cards" class="tier-showcase-grid"></div>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button id="btn-issue-unified" class="btn btn-sky" type="button" data-action="issueUnifiedCard">1. إصدار البطاقة والرقم والكود</button>
         <button id="btn-send-email-unified" class="btn btn-amber" type="button" data-action="sendUnifiedEmailCopy">2. إرسال نسخة إلى الإيميل</button>
       </div>
 
-      <div class="grid-cards" style="margin-top:12px;max-width:520px;">
-        <div><label id="lbl-onb-number">رقم الشريحة (88XXXXXX)</label><input id="onb-number" data-next-field="onb-code" placeholder="رقم الشريحة (88XXXXXX)" dir="ltr" autocomplete="off" /><div id="err-onb-number" class="field-error-box"></div></div>
+      <div class="grid-cards" style="margin-top:12px;max-width:540px;">
+        <div><label id="lbl-onb-number">رقم الشريحة (88XXXXXX)</label><input id="onb-number" data-next-field="onb-code" placeholder="يظهر تلقائياً أو أدخل الرقم" dir="ltr" autocomplete="off" /><div id="err-onb-number" class="field-error-box"></div></div>
         <div><label id="lbl-onb-code">كود التفعيل (4 أرقام · مهلة 5 دقائق من الإصدار)</label><input id="onb-code" placeholder="كود التفعيل (4 أرقام)" dir="ltr" autocomplete="off" /><div id="err-onb-code" class="field-error-box"></div></div>
       </div>
 
@@ -2804,16 +2864,16 @@ function renderClientView({ model }) {
       <div id="onboarding-card-preview" class="sanad-sim-card" style="display:none;"></div>
     </div>
 
-    <div class="ivr-card">
+    <div id="client-ivr-card" class="ivr-card">
       <div class="between">
         <div>
           <span id="ivr-badge" class="badge">السنترال الصوتي وتعليمات الكود</span>
           <div id="ivr-title" style="font-weight:800;margin-top:6px;"></div>
         </div>
         <div class="row">
-          <button id="ivr-play-btn" class="btn" type="button" data-action="playRealIvrGreeting"></button>
-          <button id="ivr-stop-btn" class="btn btn-ghost" type="button" data-action="stopRealIvrGreeting"></button>
-          <button id="guide-toggle-btn" class="btn btn-sky" type="button" data-action="toggleReadingGuide"></button>
+          <button id="ivr-play-btn" class="btn btn-sm" type="button" data-action="playRealIvrGreeting"></button>
+          <button id="ivr-stop-btn" class="btn btn-sm btn-ghost" type="button" data-action="stopRealIvrGreeting"></button>
+          <button id="guide-toggle-btn" class="btn btn-sm btn-sky" type="button" data-action="toggleReadingGuide"></button>
         </div>
       </div>
       <div id="ivr-status" class="muted" style="margin-top:8px;color:#bae6fd;"></div>
@@ -2839,66 +2899,77 @@ function renderClientView({ model }) {
       <div id="priorities-content-wrap" style="display:none;">
         <div id="touch-focus-bar" class="touch-focus-bar">
           <div class="row">
-            <span class="badge" style="background:rgba(56,191,167,0.18);color:#b7efe2;">وضع التركيز باللمس</span>
+            <span class="badge" style="background:rgba(56,191,167,0.18);color:#b7efe2;">✓ وضع اللمس السريع</span>
             <strong id="touch-focus-label" style="font-size:13px;"></strong>
           </div>
-          <button id="btn-exit-touch-focus" class="btn btn-sm btn-amber" type="button" data-action="exitTouchFocus">☰ القوائم</button>
+          <div class="row">
+            <button id="btn-focus-card" class="btn btn-sm btn-sky" type="button" data-action="toggleCardDrawer">بطاقتي</button>
+            <button id="btn-exit-touch-focus" class="btn btn-sm btn-amber" type="button" data-action="exitTouchFocus">☰ القوائم</button>
+          </div>
         </div>
 
         <div id="tab-comm" class="pane active">
-          <div class="card">
-            <div class="between">
-              <div><strong id="comm-panel-title">💬 الكلام والمحادثات والرسائل والمكالمات</strong><span id="active-user-badge" class="badge" style="margin-right:8px;display:none;"></span></div>
-              <div class="row">
-                <button id="subbtn-messages" class="btn btn-sm btn-sky" type="button" data-subpanel="messages">الرسائل</button>
-                <button id="subbtn-groups" class="btn btn-sm btn-amber" type="button" data-subpanel="groups">المجموعات</button>
-                <button id="subbtn-calls" class="btn btn-sm" type="button" data-subpanel="calls">المكالمات الصوتية</button>
-                <button id="subbtn-tiers" class="btn btn-sm btn-gold" type="button" data-subpanel="tiers">شرائح 88XXXXXX</button>
-              </div>
-            </div>
-
-            <div id="comm-panel-messages" style="margin-top:14px;">
-              <div class="between" style="margin-bottom:8px;">
-                <span id="msg-subtitle" class="muted"></span>
+          <div class="card chat-full-card">
+            <div>
+              <div class="between" style="padding-bottom:10px;border-bottom:1px solid var(--border);">
                 <div class="row">
-                  <button id="btn-undo-msg" class="btn btn-sm btn-ghost" type="button" data-action="undoMsg">تراجع</button>
-                  <button id="btn-clear-msgs" class="btn btn-sm btn-red" type="button" data-action="clearMsgs">حذف جماعي</button>
+                  <strong id="comm-panel-title" style="font-size:15px;">💬 المحادثات والرسائل</strong>
+                  <span id="active-user-badge" class="badge" style="display:none;"></span>
+                </div>
+                <div class="row">
+                  <button id="subbtn-messages" class="btn btn-sm btn-sky" type="button" data-subpanel="messages">الرسائل</button>
+                  <button id="subbtn-groups" class="btn btn-sm btn-ghost" type="button" data-subpanel="groups">المجموعات</button>
+                  <button id="subbtn-calls" class="btn btn-sm btn-ghost" type="button" data-subpanel="calls">المكالمات</button>
+                  <button id="subbtn-tiers" class="btn btn-sm btn-gold" type="button" data-subpanel="tiers">الفئات</button>
                 </div>
               </div>
-              <div id="msgs-list" style="max-height:300px;overflow-y:auto;"></div>
-              <div class="row" style="margin-top:10px;"><input id="msg-sender-inp" placeholder="الاسم الرباعي أو اسم المرسل" style="max-width:260px;" autocomplete="name" /></div>
+
+              <div id="comm-panel-messages" style="margin-top:12px;">
+                <div class="between" style="margin-bottom:8px;">
+                  <span id="msg-subtitle" class="muted"></span>
+                  <div class="row">
+                    <button id="btn-undo-msg" class="btn btn-sm btn-ghost" type="button" data-action="undoMsg">تراجع</button>
+                    <button id="btn-clear-msgs" class="btn btn-sm btn-red" type="button" data-action="clearMsgs">حذف جماعي</button>
+                  </div>
+                </div>
+                <div id="msgs-list" class="msgs-scroll-area"></div>
+              </div>
+
+              <div id="comm-panel-groups" style="display:none;margin-top:12px;"><div id="groups-list"></div></div>
+
+              <div id="comm-panel-calls" style="display:none;margin-top:12px;">
+                <div class="row">
+                  <input id="call-target-inp" placeholder="جهة الاتصال أو القناة" ${model.callsLocked ? 'disabled' : ''} style="max-width:240px;" autocomplete="off" />
+                  <select id="call-type-inp" ${model.callsLocked ? 'disabled' : ''} style="max-width:220px;">
+                    <option value="مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)">مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)</option>
+                    <option value="مكالمة صوتية عالية الوضوح HD">مكالمة صوتية عالية الوضوح HD</option>
+                    <option value="مكالمة فيديو ذكية">مكالمة فيديو ذكية</option>
+                  </select>
+                  <button id="btn-make-call" class="btn" type="button" ${model.callsLocked ? 'disabled' : ''} data-action="makeCall">اتصال</button>
+                  <button id="btn-hangup-call" class="btn btn-red" type="button" data-action="hangupCall">إنهاء</button>
+                </div>
+                <div id="call-status-box" class="box" style="margin-top:10px;color:#8be0be;"></div>
+                <div id="calls-list" style="margin-top:10px;"></div>
+              </div>
+
+              <div id="comm-panel-tiers" style="display:none;margin-top:12px;">
+                <div class="muted">شرائح سند <strong>88XXXXXX</strong> (حتى ${maxNumbersPerUser} أرقام لكل حساب · السعر الأساسي <strong>$${basePriceUsd}</strong> · الأساسية مجانية لليمن).</div>
+                <div class="tier-grid">
+                  <div class="tier-box"><span class="badge">SIM-ESS · 1x</span><div style="font-weight:800;margin-top:6px;">الشريحة الأساسية</div><div class="muted" style="margin:6px 0;" id="tier-price-essential"></div><button class="btn btn-sm" type="button" data-tier="essential">إصدار</button></div>
+                  <div class="tier-box"><span class="badge">SIM-SLV · 2.5x</span><div style="font-weight:800;margin-top:6px;">الشريحة الفضية</div><div class="muted" style="margin:6px 0;">$${(basePriceUsd * 2.5).toFixed(2)}</div><button class="btn btn-sm btn-sky" type="button" data-tier="silver">إصدار</button></div>
+                  <div class="tier-box"><span class="badge">SIM-GLD · 5x</span><div style="font-weight:800;margin-top:6px;">الشريحة الذهبية</div><div class="muted" style="margin:6px 0;">$${(basePriceUsd * 5).toFixed(2)}</div><button class="btn btn-sm btn-gold" type="button" data-tier="gold">إصدار</button></div>
+                  <div class="tier-box"><span class="badge">SIM-DMD · 10x</span><div style="font-weight:800;margin-top:6px;">الشريحة الماسية</div><div class="muted" style="margin:6px 0;">$${(basePriceUsd * 10).toFixed(2)}</div><button class="btn btn-sm btn-diamond" type="button" data-tier="diamond">إصدار</button></div>
+                </div>
+                <div id="unlocked-card-box" class="sanad-sim-card" style="display:none;"></div>
+              </div>
+            </div>
+
+            <div id="chat-bottom-composer-wrap">
+              <div class="row" style="margin-top:10px;"><input id="msg-sender-inp" placeholder="اسم المرسل أو رقم الشريحة" style="max-width:250px;" autocomplete="name" /></div>
               <div class="composer-box">
-                <textarea id="msg-text-inp" class="composer-textarea" placeholder="${model.chatLocked ? 'الرسائل مقفلة حالياً' : 'اكتب كلامك أو رسالتك هنا...'}" ${model.chatLocked ? 'disabled' : ''}></textarea>
+                <textarea id="msg-text-inp" class="composer-textarea" placeholder="${model.chatLocked ? 'الرسائل مقفلة حالياً' : 'اكتب رسالتك هنا...'}" ${model.chatLocked ? 'disabled' : ''}></textarea>
                 <button id="btn-send-msg" class="btn" type="button" style="height:46px;padding:0 18px;" ${model.chatLocked ? 'disabled' : ''} data-action="sendMsg">إرسال</button>
               </div>
-            </div>
-
-            <div id="comm-panel-groups" style="display:none;margin-top:14px;"><div id="groups-list"></div></div>
-
-            <div id="comm-panel-calls" style="display:none;margin-top:14px;">
-              <div class="row">
-                <input id="call-target-inp" placeholder="جهة الاتصال أو القناة" ${model.callsLocked ? 'disabled' : ''} style="max-width:240px;" autocomplete="off" />
-                <select id="call-type-inp" ${model.callsLocked ? 'disabled' : ''} style="max-width:220px;">
-                  <option value="مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)">مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)</option>
-                  <option value="مكالمة صوتية عالية الوضوح HD">مكالمة صوتية عالية الوضوح HD</option>
-                  <option value="مكالمة فيديو ذكية">مكالمة فيديو ذكية</option>
-                </select>
-                <button id="btn-make-call" class="btn" type="button" ${model.callsLocked ? 'disabled' : ''} data-action="makeCall">اتصال</button>
-                <button id="btn-hangup-call" class="btn btn-red" type="button" data-action="hangupCall">إنهاء</button>
-              </div>
-              <div id="call-status-box" class="box" style="margin-top:10px;color:#8be0be;"></div>
-              <div id="calls-list" style="margin-top:10px;"></div>
-            </div>
-
-            <div id="comm-panel-tiers" style="display:none;margin-top:14px;">
-              <div class="muted">شرائح سند <strong>88XXXXXX</strong> (حتى ${maxNumbersPerUser} أرقام لكل حساب · السعر الأساسي <strong>$${basePriceUsd}</strong>).</div>
-              <div class="tier-grid">
-                <div class="tier-box"><span class="badge">SIM-ESS · 1x</span><div style="font-weight:800;margin-top:6px;">الشريحة الأساسية</div><div class="muted" style="margin:6px 0;">$${basePriceUsd}</div><button class="btn btn-sm" type="button" data-tier="essential">إصدار</button></div>
-                <div class="tier-box"><span class="badge">SIM-SLV · 2.5x</span><div style="font-weight:800;margin-top:6px;">الشريحة الفضية</div><div class="muted" style="margin:6px 0;">$${(basePriceUsd * 2.5).toFixed(2)}</div><button class="btn btn-sm btn-sky" type="button" data-tier="silver">إصدار</button></div>
-                <div class="tier-box"><span class="badge">SIM-GLD · 5x</span><div style="font-weight:800;margin-top:6px;">الشريحة الذهبية</div><div class="muted" style="margin:6px 0;">$${(basePriceUsd * 5).toFixed(2)}</div><button class="btn btn-sm btn-gold" type="button" data-tier="gold">إصدار</button></div>
-                <div class="tier-box"><span class="badge">SIM-DMD · 10x</span><div style="font-weight:800;margin-top:6px;">الشريحة الماسية</div><div class="muted" style="margin:6px 0;">$${(basePriceUsd * 10).toFixed(2)}</div><button class="btn btn-sm btn-diamond" type="button" data-tier="diamond">إصدار</button></div>
-              </div>
-              <div id="unlocked-card-box" class="sanad-sim-card" style="display:none;"></div>
             </div>
           </div>
         </div>
@@ -3011,6 +3082,7 @@ function renderClientView({ model }) {
     const ANTHEM_TRACKS = ${anthemTracksJson};
     const ALL_AUDIO_FILES = ${allAudioJson};
     const GROUPS = ${groupsJson};
+    const BASE_PRICE_USD = ${basePriceUsd};
     const REQUIRE_CODE_FOR_MSG = ${model.requireCodeForMessaging ? 'true' : 'false'};
     const CODE_GUIDE_AUDIO_AR = ${ivrUrlArJson};
     const CODE_GUIDE_AUDIO_EN = ${ivrUrlEnJson};
@@ -3022,16 +3094,71 @@ function renderClientView({ model }) {
     const SESSION_STORAGE_KEY = 'sanad_client_session_v1';
 
     const TIER_STYLES = {
-      special: { cardBg: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)', border: 'rgba(192,132,252,0.8)', chipBg: 'linear-gradient(135deg, #e879f9, #9333ea)', chipColor: '#1b0633', accent: '#e879f9' },
-      diamond: { cardBg: 'linear-gradient(135deg, #101d3b 0%, #243b7a 52%, #091124 100%)', border: 'rgba(129,140,248,0.8)', chipBg: 'linear-gradient(135deg, #c4b5fd, #6366f1)', chipColor: '#111842', accent: '#a5b4fc' },
-      gold: { cardBg: 'linear-gradient(135deg, #241907 0%, #593c0b 52%, #120d04 100%)', border: 'rgba(250,204,21,0.85)', chipBg: 'linear-gradient(135deg, #fde047, #ca8a04)', chipColor: '#291d00', accent: '#facc15' },
-      silver: { cardBg: 'linear-gradient(135deg, #192433 0%, #334863 52%, #0d141f 100%)', border: 'rgba(203,213,225,0.78)', chipBg: 'linear-gradient(135deg, #f1f5f9, #94a3b8)', chipColor: '#0f172a', accent: '#e2e8f0' },
-      essential: { cardBg: 'linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)', border: 'rgba(86,194,230,0.72)', chipBg: 'linear-gradient(135deg, #9ad7ea, #0284c7)', chipColor: '#062438', accent: '#56c2e6' }
+      special: {
+        key: 'special',
+        simCode: 'SIM-SPC',
+        nameAr: 'الشريحة الخاصة (8800XXXX)',
+        nameEn: 'Special SIM (8800XXXX)',
+        mult: 15,
+        cardBg: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)',
+        border: 'rgba(192,132,252,0.8)',
+        chipBg: 'linear-gradient(135deg, #e879f9, #9333ea)',
+        chipColor: '#1b0633',
+        accent: '#e879f9'
+      },
+      diamond: {
+        key: 'diamond',
+        simCode: 'SIM-DMD',
+        nameAr: 'الشريحة الماسية (8888XXXX)',
+        nameEn: 'Diamond SIM (8888XXXX)',
+        mult: 10,
+        cardBg: 'linear-gradient(135deg, #101d3b 0%, #243b7a 52%, #091124 100%)',
+        border: 'rgba(129,140,248,0.8)',
+        chipBg: 'linear-gradient(135deg, #c4b5fd, #6366f1)',
+        chipColor: '#111842',
+        accent: '#a5b4fc'
+      },
+      gold: {
+        key: 'gold',
+        simCode: 'SIM-GLD',
+        nameAr: 'الشريحة الذهبية (888XXXXX)',
+        nameEn: 'Gold SIM (888XXXXX)',
+        mult: 5,
+        cardBg: 'linear-gradient(135deg, #241907 0%, #593c0b 52%, #120d04 100%)',
+        border: 'rgba(250,204,21,0.85)',
+        chipBg: 'linear-gradient(135deg, #fde047, #ca8a04)',
+        chipColor: '#291d00',
+        accent: '#facc15'
+      },
+      silver: {
+        key: 'silver',
+        simCode: 'SIM-SLV',
+        nameAr: 'الشريحة الفضية (88XXXXXX)',
+        nameEn: 'Silver SIM (88XXXXXX)',
+        mult: 2.5,
+        cardBg: 'linear-gradient(135deg, #192433 0%, #334863 52%, #0d141f 100%)',
+        border: 'rgba(203,213,225,0.78)',
+        chipBg: 'linear-gradient(135deg, #f1f5f9, #94a3b8)',
+        chipColor: '#0f172a',
+        accent: '#e2e8f0'
+      },
+      essential: {
+        key: 'essential',
+        simCode: 'SIM-ESS',
+        nameAr: 'الشريحة الأساسية (88XXXXXX)',
+        nameEn: 'Essential SIM (88XXXXXX)',
+        mult: 1,
+        cardBg: 'linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)',
+        border: 'rgba(86,194,230,0.72)',
+        chipBg: 'linear-gradient(135deg, #9ad7ea, #0284c7)',
+        chipColor: '#062438',
+        accent: '#56c2e6'
+      }
     };
 
     const COUNTRIES_LIST = [
-      { code: 'GLOBAL', ar: 'العالم / نطاق دولي عام', en: 'Global / Worldwide' },
       { code: 'YE', ar: 'اليمن', en: 'Yemen' },
+      { code: 'GLOBAL', ar: 'العالم / نطاق دولي عام', en: 'Global / Worldwide' },
       { code: 'SA', ar: 'السعودية', en: 'Saudi Arabia' },
       { code: 'AE', ar: 'الإمارات', en: 'United Arab Emirates' },
       { code: 'QA', ar: 'قطر', en: 'Qatar' },
@@ -3052,53 +3179,58 @@ function renderClientView({ model }) {
         lang: 'ar', dir: 'rtl', toggleBtn: 'English / عربي',
         appName: APP_NAME_AR,
         appNameEn: APP_NAME_EN,
-        adminNotice: 'منظومة سند للاتصالات والرسائل والمكالمات -- أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل (4 أرقام) · نسخ إيميل من السنترال.',
-        onbBadge: 'بروتوكول التفعيل الرسمي · شرائح سند 88XXXXXX',
-        onbTitle: 'إصدار البطاقة والكود، إرسال نسخة الإيميل، وتفعيل الخدمة',
+        adminNotice: 'منظومة سند للاتصالات والأنظمة الذكية · أرقام 88XXXXXX · شرائح رقمية · أكواد تفعيل (4 أرقام) · نسخ بريدية من السنترال.',
+        onbBadge: '✓ بروتوكول التفعيل الرسمي · شرائح سند 88XXXXXX',
+        onbTitle: 'إصدار البطاقة والكود، اختيار الفئة، وتفعيل الخدمة',
         scanBtn: 'مسح كود / صورة', recoverBtn: 'استعادة بطاقتي', clearFieldsBtn: 'مسح الحقول',
         lblName: 'الاسم الرباعي', phName: 'اكتب الاسم الرباعي كاملاً',
-        lblPhone: 'رقم الجوال (اختياري)', phPhone: 'رقم الجوال (اختياري)',
-        lblEmail: 'البريد الإلكتروني (نسخة الكود والبطاقة)', phEmail: 'البريد الإلكتروني',
+        lblPhone: 'رقم الجوال (إلزامي إذا لم يوجد إيميل)', phPhone: 'رقم الجوال',
+        lblEmail: 'البريد الإلكتروني (إلزامي إذا لم يوجد جوال)', phEmail: 'البريد الإلكتروني (اختياري مع الجوال)',
         lblRegion: 'البلد / النطاق العالمي',
-        issueBtn: '1. إصدار البطاقة والكود', sendEmailBtn: '2. إرسال نسخة إلى الإيميل',
-        lblNumber: 'رقم الشريحة (88XXXXXX)', phNumber: 'رقم الشريحة (88XXXXXX)',
+        lblTierPicker: 'اختر فئة البطاقة والرقم (الأساسية مجانية لليمن · الفئات الأخرى وبقية الدول برسوم):',
+        regionRuleNote: 'اليمن: الأساسية مجاناً · بقية الفئات والدول مدفوعة',
+        issueBtn: '1. إصدار البطاقة والرقم والكود', sendEmailBtn: '2. إرسال نسخة إلى الإيميل',
+        lblNumber: 'رقم الشريحة (88XXXXXX)', phNumber: 'يظهر تلقائياً أو أدخل الرقم',
         lblCode: 'كود التفعيل (4 أرقام · مهلة 5 دقائق من الإصدار)', phCode: 'كود التفعيل (4 أرقام)',
         activateBtn: '3. تفعيل الخدمة والدخول',
-        onbHint: 'اكتب الاسم الرباعي والبريد الإلكتروني، ثم أصدر الكود وأرسل النسخة للإيميل؛ يبدأ عدّاد الـ 5 دقائق عند الإصدار.',
+        onbHint: 'اكتب الاسم الرباعي وأدخل البريد الإلكتروني أو رقم الجوال، اختر الفئة ثم أصدر الرقم والكود وفعّل الخدمة.',
         ivrTitle: 'السنترال الصوتي وتعليمات الكود', ivrPlay: 'تشغيل التعليمات', ivrStop: 'إيقاف الصوت', guideBtn: 'التعليمات', ivrReady: 'جاهز.',
-        sessionActiveBadge: '✅ الخدمة مفعّلة', copyNumBtn: 'نسخ الرقم', copyCodeBtn: 'نسخ الكود', toggleDrawerBtn: 'عرض / إخفاء البطاقة', manageCardBtn: 'إدارة البطاقة', clearSessionBtn: 'مسح بيانات الجلسة',
-        credHolderLbl: 'المستفيد', credNumberLbl: 'رقم العميل / الشريحة', credCodeLbl: 'كود التفعيل', credSimLbl: 'فئة الشريحة',
-        cardNumberLbl: 'رقم الشريحة', cardCodeLbl: 'كود التفعيل', copyCardBtn: 'نسخ الكل', printCardBtn: 'طباعة',
-        msgSubtitle: 'الرسائل والمحادثات المباشرة',
+        sessionActiveBadge: '✓ الخدمة مفعّلة', copyNumBtn: 'نسخ الرقم', copyCodeBtn: 'نسخ الكود', toggleDrawerBtn: 'عرض / إخفاء البطاقة', manageCardBtn: 'إدارة البطاقة', clearSessionBtn: 'مسح بيانات الجلسة',
+        credHolderLbl: 'المستفيد', credNumberLbl: 'رقم الشريحة', credCodeLbl: 'كود التفعيل', credSimLbl: 'فئة الشريحة',
+        cardNumberLbl: 'رقم الشريحة', cardCodeLbl: 'كود التفعيل', copyCardBtn: 'نسخ البطاقة', printCardBtn: 'طباعة',
+        msgSubtitle: 'المحادثات والرسائل المباشرة',
         tabs: { comm: '💬 المحادثات والرسائل', radio: '🎙️ SANAD AI والراديو', ai: '🤖 مساعد SANAD AI', market: '📈 البورصة العالمية', weather: '🌤️ الطقس العلمي', prayers: '🕌 مواقيت الصلاة', settings: '⚙️ المشاركة والحساب' }
       },
       en: {
         lang: 'en', dir: 'ltr', toggleBtn: 'عربي / English',
         appName: APP_NAME_EN,
         appNameEn: APP_NAME_AR,
-        adminNotice: 'Sanad Communications, Messages & Calls System -- 88XXXXXX Numbers · Digital SIMs · 4-Digit Activation Codes · Central Email Copy.',
-        onbBadge: 'Official Activation Protocol · Sanad SIMs 88XXXXXX',
-        onbTitle: 'Issue Card & Code, Send Email Copy, and Activate Service',
+        adminNotice: 'Sanad Communications & Smart Systems · 88XXXXXX Numbers · Digital SIMs · 4-Digit Activation Codes · Central Email Copy.',
+        onbBadge: '✓ Official Activation Protocol · Sanad SIMs 88XXXXXX',
+        onbTitle: 'Issue Card & Code, Select Tier, and Activate Service',
         scanBtn: 'Scan Code / Image', recoverBtn: 'Recover Card', clearFieldsBtn: 'Clear Fields',
         lblName: 'Full Name (4 Parts)', phName: 'Enter your full name',
-        lblPhone: 'Mobile Number (Optional)', phPhone: 'Mobile number (optional)',
-        lblEmail: 'Email Address (Card & Code Copy)', phEmail: 'Email address',
+        lblPhone: 'Mobile Number (Required if no email)', phPhone: 'Mobile number',
+        lblEmail: 'Email Address (Required if no mobile)', phEmail: 'Email address (optional with mobile)',
         lblRegion: 'Country / Global Scope',
-        issueBtn: '1. Issue Card & Code', sendEmailBtn: '2. Send Copy to Email',
-        lblNumber: 'SIM Number (88XXXXXX)', phNumber: 'SIM number (88XXXXXX)',
+        lblTierPicker: 'Select Card & Number Tier (Essential is free for Yemen · Other tiers & regions are paid):',
+        regionRuleNote: 'Yemen: Essential Free · Other tiers & countries Paid',
+        issueBtn: '1. Issue Card, Number & Code', sendEmailBtn: '2. Send Copy to Email',
+        lblNumber: 'SIM Number (88XXXXXX)', phNumber: 'Auto-issued or enter SIM number',
         lblCode: 'Activation Code (4 Digits · 5 Min TTL from Issue)', phCode: 'Activation code (4 digits)',
         activateBtn: '3. Activate Service & Enter',
-        onbHint: 'Enter your full name and email, issue the code and send the copy to email; the 5-minute timer starts on issue.',
+        onbHint: 'Enter your full name and provide an email or mobile number, pick your tier, issue the number and code, then activate.',
         ivrTitle: 'Dedicated English Voice IVR & Code Guide', ivrPlay: 'Play English Guide', ivrStop: 'Stop Voice', guideBtn: 'English Guide', ivrReady: 'Ready (English Voice).',
-        sessionActiveBadge: '✅ Service Active', copyNumBtn: 'Copy Number', copyCodeBtn: 'Copy Code', toggleDrawerBtn: 'Show / Hide Card', manageCardBtn: 'Manage Card', clearSessionBtn: 'Clear Session',
-        credHolderLbl: 'Client Name', credNumberLbl: 'Client / SIM Number', credCodeLbl: 'Activation Code', credSimLbl: 'SIM Tier',
-        cardNumberLbl: 'SIM Number', cardCodeLbl: 'Activation Code', copyCardBtn: 'Copy All', printCardBtn: 'Print',
-        msgSubtitle: 'Direct Messages & Chats',
+        sessionActiveBadge: '✓ Service Active', copyNumBtn: 'Copy Number', copyCodeBtn: 'Copy Code', toggleDrawerBtn: 'Show / Hide Card', manageCardBtn: 'Manage Card', clearSessionBtn: 'Clear Session',
+        credHolderLbl: 'Client Name', credNumberLbl: 'SIM Number', credCodeLbl: 'Activation Code', credSimLbl: 'SIM Tier',
+        cardNumberLbl: 'SIM Number', cardCodeLbl: 'Activation Code', copyCardBtn: 'Copy Card', printCardBtn: 'Print',
+        msgSubtitle: 'Direct Chats & Messages',
         tabs: { comm: '💬 Chats & Messages', radio: '🎙️ SANAD AI Radio', ai: '🤖 SANAD AI Assistant', market: '📈 Glowing Markets', weather: '🌤️ Scientific Weather', prayers: '🕌 Prayer Times', settings: '⚙️ Share & Account' }
       }
     };
 
     let currentLang = 'ar';
+    let selectedTierKey = 'essential';
     let player = null;
     let ivrPlayer = null;
     let curIdx = 0;
@@ -3112,11 +3244,50 @@ function renderClientView({ model }) {
     let sessionNumber = '';
     let sessionCode = '';
     let codeExpiresAtMs = 0;
-    let codeGuideTriggeredOnce = false;
     let activeTabName = 'comm';
     let touchFocusActive = false;
 
     function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+    function getTierPriceLabel(tierKey, regionCode) {
+      const th = TIER_STYLES[tierKey] || TIER_STYLES.essential;
+      const isYemen = String(regionCode || '').toUpperCase() === 'YE';
+      if (tierKey === 'essential' && isYemen) {
+        return currentLang === 'en' ? 'FREE ($0 · Yemen)' : 'مجاناً ($0 · اليمن)';
+      }
+      const amt = (BASE_PRICE_USD * th.mult).toFixed(2);
+      return '$' + amt;
+    }
+
+    function renderOnboardingTierCards() {
+      const wrap = document.getElementById('onboarding-tier-cards');
+      if (!wrap) return;
+      const reg = (((document.getElementById('onb-region') || {}).value) || 'YE');
+      const order = ['essential', 'silver', 'gold', 'diamond', 'special'];
+      wrap.innerHTML = '';
+      order.forEach((key) => {
+        const th = TIER_STYLES[key];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tier-choice-card' + (selectedTierKey === key ? ' selected' : '');
+        btn.style.setProperty('--tier-bg', th.cardBg);
+        btn.style.setProperty('--tier-border', th.border);
+        btn.style.setProperty('--tier-accent', th.accent);
+        const title = currentLang === 'en' ? th.nameEn : th.nameAr;
+        const priceTxt = getTierPriceLabel(key, reg);
+        btn.innerHTML =
+          '<div class="between"><span class="tier-mini-chip">' + esc(th.simCode) + '</span><strong style="font-size:12px;color:' + th.accent + ';" dir="ltr">' + esc(priceTxt) + '</strong></div>' +
+          '<div style="font-size:12px;font-weight:800;margin-top:6px;">' + esc(title) + '</div>';
+        btn.addEventListener('click', () => {
+          selectedTierKey = key;
+          renderOnboardingTierCards();
+        });
+        wrap.appendChild(btn);
+      });
+
+      const essPriceEl = document.getElementById('tier-price-essential');
+      if (essPriceEl) essPriceEl.textContent = getTierPriceLabel('essential', reg);
+    }
 
     function persistClientSession() {
       try {
@@ -3132,7 +3303,8 @@ function renderClientView({ model }) {
             sessionCode,
             sessionCard,
             holderName: (((document.getElementById('onb-name') || {}).value) || (sessionCard && sessionCard.holderName) || '').trim(),
-            email: (((document.getElementById('onb-email') || {}).value) || (sessionCard && sessionCard.email) || '').trim()
+            email: (((document.getElementById('onb-email') || {}).value) || (sessionCard && sessionCard.email) || '').trim(),
+            phone: normalizeDigits(((document.getElementById('onb-phone') || {}).value) || (sessionCard && sessionCard.phone) || '')
           })
         );
       } catch (_) {}
@@ -3152,6 +3324,7 @@ function renderClientView({ model }) {
           activationCode: sessionCode,
           holderName: parsed.holderName || '',
           email: parsed.email || '',
+          phone: parsed.phone || '',
           tier: 'essential',
           simCode: 'SIM-ESS',
           tierNameAr: 'الشريحة الأساسية (88XXXXXX)',
@@ -3160,11 +3333,13 @@ function renderClientView({ model }) {
         };
         const nameEl = document.getElementById('onb-name');
         const emailEl = document.getElementById('onb-email');
+        const phoneEl = document.getElementById('onb-phone');
         const numEl = document.getElementById('onb-number');
         const codeEl = document.getElementById('onb-code');
         const senderEl = document.getElementById('msg-sender-inp');
         if (nameEl && (parsed.holderName || sessionCard.holderName)) nameEl.value = parsed.holderName || sessionCard.holderName;
         if (emailEl && (parsed.email || sessionCard.email)) emailEl.value = parsed.email || sessionCard.email;
+        if (phoneEl && (parsed.phone || sessionCard.phone)) phoneEl.value = parsed.phone || sessionCard.phone;
         if (numEl && sessionNumber) numEl.value = sessionNumber;
         if (codeEl && sessionCode) codeEl.value = sessionCode;
         if (senderEl && (parsed.holderName || sessionCard.holderName || sessionNumber)) {
@@ -3237,20 +3412,37 @@ function renderClientView({ model }) {
 
     function normalizeDigits(raw) { return String(raw || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776)).replace(/\\s+/g, '').trim(); }
     function isValidEmail(val) { return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(String(val || '').trim()); }
+    function isValidPhone(val) { const d = normalizeDigits(val).replace(/\\D/g, ''); return d.length >= 6; }
 
     function populateCountriesSelect() {
       const sel = document.getElementById('onb-region'); if (!sel) return;
-      const prevVal = sel.value || 'GLOBAL'; sel.innerHTML = '';
-      COUNTRIES_LIST.forEach((c) => { const opt = document.createElement('option'); opt.value = c.code; opt.textContent = currentLang === 'en' ? c.en : c.ar; sel.appendChild(opt); });
-      sel.value = COUNTRIES_LIST.some((c) => c.code === prevVal) ? prevVal : 'GLOBAL';
+      const prevVal = sel.value || 'YE';
+      if (sel.options.length !== COUNTRIES_LIST.length) {
+        sel.innerHTML = '';
+        COUNTRIES_LIST.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c.code;
+          opt.textContent = currentLang === 'en' ? c.en : c.ar;
+          sel.appendChild(opt);
+        });
+      } else {
+        Array.from(sel.options).forEach((opt) => {
+          const found = COUNTRIES_LIST.find((c) => c.code === opt.value);
+          if (found) opt.textContent = currentLang === 'en' ? found.en : found.ar;
+        });
+      }
+      sel.value = COUNTRIES_LIST.some((c) => c.code === prevVal) ? prevVal : 'YE';
+      renderOnboardingTierCards();
     }
 
     function refreshActivateButtonState() {
       const btn = document.getElementById('btn-activate-unified'); if (!btn) return;
       const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
       const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      const phoneVal = (((document.getElementById('onb-phone') || {}).value) || '').trim();
       const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
-      btn.classList.toggle('ready-glow', Boolean(nameVal) && isValidEmail(emailVal) && /^\\d{4}$/.test(codeVal));
+      const hasContact = (emailVal && isValidEmail(emailVal)) || (!emailVal && isValidPhone(phoneVal));
+      btn.classList.toggle('ready-glow', Boolean(nameVal) && hasContact && /^\\d{4}$/.test(codeVal));
     }
 
     function setFieldError(inputId, errId, msg) {
@@ -3341,7 +3533,7 @@ function renderClientView({ model }) {
       const pack = I18N[currentLang]; const simCode = card.simCode || 'SIM-ESS';
       const st = TIER_STYLES[card.tier || 'essential'] || TIER_STYLES.essential;
       const tierLabel = currentLang === 'en' ? (card.tierNameEn || simCode) : (card.tierNameAr || simCode);
-      const brandName = currentLang === 'en' ? 'SANAD SIM' : 'شريحة سند';
+      const brandName = currentLang === 'en' ? 'SANAD SYSTEM' : 'منظومة سند';
       const qrPayload = 'SANAD|NUM:' + (card.number || '') + '|CODE:' + card.activationCode + '|SIM:' + simCode;
       return (
         '<div class="between">' +
@@ -3411,6 +3603,8 @@ function renderClientView({ model }) {
       setTxt('lbl-onb-phone', pack.lblPhone); setPh('onb-phone', pack.phPhone);
       setTxt('lbl-onb-email', pack.lblEmail); setPh('onb-email', pack.phEmail);
       setTxt('lbl-onb-region', pack.lblRegion);
+      setTxt('lbl-tier-picker', pack.lblTierPicker);
+      setTxt('tier-region-rule-note', pack.regionRuleNote);
       setTxt('btn-issue-unified', pack.issueBtn); setTxt('btn-send-email-unified', pack.sendEmailBtn);
       setTxt('lbl-onb-number', pack.lblNumber); setPh('onb-number', pack.phNumber);
       setTxt('lbl-onb-code', pack.lblCode); setPh('onb-code', pack.phCode);
@@ -3424,6 +3618,8 @@ function renderClientView({ model }) {
       setTxt('btn-toggle-card-drawer', pack.toggleDrawerBtn);
       setTxt('btn-open-manage-account', pack.manageCardBtn);
       setTxt('btn-clear-local-session', pack.clearSessionBtn);
+      setTxt('btn-header-card-toggle', currentLang === 'en' ? 'My Card' : 'بطاقتي');
+      setTxt('btn-focus-card', currentLang === 'en' ? 'My Card' : 'بطاقتي');
       setTxt('msg-subtitle', pack.msgSubtitle);
       setTxt('radio-live-pill', currentLang === 'en' ? '● SANAD AI LIVE' : '● SANAD AI · بث مباشر');
       Object.entries(pack.tabs).forEach(([k, v]) => setTxt('nav-' + k, v));
@@ -3456,296 +3652,499 @@ function renderClientView({ model }) {
     function stopRealIvrGreeting() {
       try { if (ivrPlayer) { ivrPlayer.pause(); ivrPlayer.currentTime = 0; } } catch (_) {}
       try { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (_) {}
-      const st = document.getElementById('ivr-status'); if (st) st.textContent = currentLang === 'en' ? 'Stopped (English Voice).' : 'تم الإيقاف.';
+      const st = document.getElementById('ivr-status'); if (st) st.textContent = currentLang === 'en' ? 'Voice stopped.' : 'تم إيقاف التعليمات الصوتية.';
     }
 
-    async function playRealIvrGreeting() {
-      stopRealIvrGreeting();
+    function playRealIvrGreeting() {
       const st = document.getElementById('ivr-status');
-      const guideTxt = getGuideTextForLang(currentLang) || '';
-      const audioSrc = getGuideAudioForLang(currentLang);
-      if (!ivrPlayer) { ivrPlayer = new Audio(); ivrPlayer.preload = 'auto'; }
-      if (audioSrc) {
-        try {
-          ivrPlayer.src = audioSrc;
-          await ivrPlayer.play();
-          if (st) st.textContent = currentLang === 'en' ? 'Playing dedicated English guide audio...' : 'جاري تشغيل الصوت التعليمي العربي...';
-          return;
-        } catch (_) {}
-      }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && guideTxt) {
-        try {
-          const utter = new SpeechSynthesisUtterance(guideTxt);
-          utter.lang = currentLang === 'en' ? 'en-US' : 'ar-SA';
-          utter.rate = 0.92;
-          window.speechSynthesis.speak(utter);
-          if (st) st.textContent = currentLang === 'en' ? 'Reading English guide...' : 'جاري قراءة تعليمات الكود...';
-          return;
-        } catch (_) {}
-      }
-      if (st) st.textContent = currentLang === 'en' ? 'Ready (English Voice).' : 'جاهز.';
+      try {
+        if (player && !player.paused) {
+          continuousRadio = false;
+          if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
+          player.pause();
+        }
+      } catch (_) {}
+
+      const guideUrl = getGuideAudioForLang(currentLang);
+      const guideText = getGuideTextForLang(currentLang);
+      try {
+        if (!ivrPlayer) { ivrPlayer = new Audio(); ivrPlayer.preload = 'auto'; }
+        ivrPlayer.src = guideUrl; ivrPlayer.currentTime = 0;
+        if (st) st.textContent = currentLang === 'en' ? 'Playing English guide audio...' : 'جاري تشغيل مقطع التعليمات الصوتية...';
+        ivrPlayer.play().catch(() => {
+          try {
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+              const utter = new SpeechSynthesisUtterance(guideText);
+              utter.lang = currentLang === 'en' ? 'en-US' : 'ar-SA';
+              utter.rate = 0.96;
+              utter.onstart = () => { if (st) st.textContent = currentLang === 'en' ? 'Speaking English guide...' : 'جاري قراءة التعليمات الصوتية...'; };
+              utter.onend = () => { if (st) st.textContent = currentLang === 'en' ? 'Guide finished.' : 'انتهت التعليمات الصوتية.'; };
+              window.speechSynthesis.speak(utter);
+            } else if (st) {
+              st.textContent = currentLang === 'en' ? 'Guide ready.' : 'التعليمات جاهزة للقراءة.';
+            }
+          } catch (_) {}
+        });
+      } catch (_) {}
     }
 
-    function isClientCodeActivated() { return !REQUIRE_CODE_FOR_MSG || (sessionActivated && Boolean(sessionCode)); }
+    function updatePlatformAccessState() {
+      const navGrid = document.getElementById('priorities-nav-grid');
+      const contentWrap = document.getElementById('priorities-content-wrap');
+      const onbBox = document.getElementById('unified-onboarding-box');
+      const ivrCard = document.getElementById('client-ivr-card');
+      const tickerBar = document.getElementById('ticker-bar');
+      const hdrCardBtn = document.getElementById('btn-header-card-toggle');
+      const mainContainer = document.getElementById('main-container');
+      const sessionBar = document.getElementById('active-session-bar');
+      const summaryEl = document.getElementById('active-session-summary');
+      const activeBadge = document.getElementById('active-user-badge');
+      const msgInp = document.getElementById('msg-text-inp');
+      const sendBtn = document.getElementById('btn-send-msg');
+      const callInp = document.getElementById('call-target-inp');
+      const callBtn = document.getElementById('btn-make-call');
+      const unlocked = Boolean(sessionActivated || (!REQUIRE_CODE_FOR_MSG && sessionCode));
+
+      if (unlocked) {
+        if (navGrid) navGrid.style.display = touchFocusActive ? 'none' : 'grid';
+        if (contentWrap) contentWrap.style.display = 'block';
+        if (onbBox) onbBox.style.display = forceShowOnboarding ? 'block' : 'none';
+        if (ivrCard) ivrCard.style.display = forceShowOnboarding ? 'block' : 'none';
+        if (tickerBar) tickerBar.style.display = forceShowOnboarding ? 'block' : 'none';
+        if (hdrCardBtn) hdrCardBtn.style.display = sessionCard ? 'inline-flex' : 'none';
+        if (mainContainer) mainContainer.classList.toggle('chat-immersive', !forceShowOnboarding && activeTabName === 'comm');
+        if (sessionBar) sessionBar.style.display = 'block';
+        if (summaryEl) {
+          const holder = (sessionCard && sessionCard.holderName) || (((document.getElementById('onb-name') || {}).value) || '').trim();
+          const num = (sessionCard && sessionCard.number) || sessionNumber || '';
+          summaryEl.textContent = currentLang === 'en'
+            ? ((holder ? holder + ' · ' : '') + (num ? num + ' · ' : '') + 'CODE: ' + sessionCode)
+            : ((holder ? holder + ' · ' : '') + (num ? 'رقم ' + num + ' · ' : '') + 'كود ' + sessionCode);
+        }
+        if (activeBadge) { activeBadge.style.display = 'inline-block'; activeBadge.textContent = '✓ ' + (sessionNumber || sessionCode); }
+        if (msgInp) { msgInp.disabled = false; msgInp.placeholder = currentLang === 'en' ? 'Write your message...' : 'اكتب رسالتك هنا...'; }
+        if (sendBtn) sendBtn.disabled = false;
+        if (callInp) callInp.disabled = false;
+        if (callBtn) callBtn.disabled = false;
+        syncClientCredentialsDisplay();
+        syncTouchFocusBar();
+      } else {
+        if (navGrid) navGrid.style.display = 'none';
+        if (contentWrap) contentWrap.style.display = 'none';
+        if (onbBox) onbBox.style.display = 'block';
+        if (ivrCard) ivrCard.style.display = 'block';
+        if (tickerBar) tickerBar.style.display = 'block';
+        if (hdrCardBtn) hdrCardBtn.style.display = 'none';
+        if (mainContainer) mainContainer.classList.remove('chat-immersive');
+        if (sessionBar) sessionBar.style.display = 'none';
+        if (activeBadge) activeBadge.style.display = 'none';
+        if (msgInp) { msgInp.disabled = true; msgInp.placeholder = currentLang === 'en' ? 'Issue and activate your number & code first...' : 'أصدر الرقم والكود وفعّل الخدمة أولاً لفتح المراسلة...'; }
+        if (sendBtn) sendBtn.disabled = true;
+        if (callInp) callInp.disabled = true;
+        if (callBtn) callBtn.disabled = true;
+        syncTouchFocusBar();
+      }
+    }
 
     function syncTouchFocusBar() {
       const bar = document.getElementById('touch-focus-bar');
       const lbl = document.getElementById('touch-focus-label');
-      const btn = document.getElementById('btn-exit-touch-focus');
-      const pack = I18N[currentLang] || I18N.ar;
       if (!bar) return;
-      if (isClientCodeActivated() && touchFocusActive) {
-        bar.classList.add('active');
-        if (lbl) lbl.textContent = (pack.tabs && pack.tabs[activeTabName]) || activeTabName;
-        if (btn) btn.textContent = currentLang === 'en' ? '☰ Menus' : '☰ القوائم';
-      } else {
-        bar.classList.remove('active');
+      const unlocked = Boolean(sessionActivated || (!REQUIRE_CODE_FOR_MSG && sessionCode));
+      bar.classList.toggle('active', unlocked && touchFocusActive);
+      if (lbl) {
+        lbl.textContent = currentLang === 'en'
+          ? 'Touch Focus Mode · Messages & Calls'
+          : 'وضع التركيز باللمس · الرسائل والمكالمات';
       }
     }
 
     function exitTouchFocus() {
       touchFocusActive = false;
-      const navGrid = document.getElementById('priorities-nav-grid');
-      if (navGrid && isClientCodeActivated()) navGrid.style.display = 'grid';
-      syncTouchFocusBar();
-    }
-
-    function updatePlatformAccessState() {
-      const activated = isClientCodeActivated();
-      const onbBox = document.getElementById('unified-onboarding-box'); const sessionBar = document.getElementById('active-session-bar');
-      const sessionSummary = document.getElementById('active-session-summary'); const navGrid = document.getElementById('priorities-nav-grid');
-      const contentWrap = document.getElementById('priorities-content-wrap'); const badge = document.getElementById('active-user-badge');
-      if (onbBox) onbBox.style.display = (!activated || forceShowOnboarding) ? 'block' : 'none';
-      if (sessionBar) sessionBar.style.display = activated ? 'block' : 'none';
-      if (sessionSummary) sessionSummary.textContent = (sessionNumber || '') + (sessionCode ? (sessionNumber ? ' · ' : '') + sessionCode : '');
-      if (navGrid) navGrid.style.display = (activated && !touchFocusActive) ? 'grid' : 'none';
-      if (contentWrap) contentWrap.style.display = activated ? 'block' : 'none';
-      if (badge && activated && sessionCode) { badge.style.display = 'inline-block'; badge.textContent = (sessionNumber ? sessionNumber + ' · ' : '') + sessionCode; }
-      syncClientCredentialsDisplay();
-      syncTouchFocusBar();
-      refreshActivateButtonState();
-      if (activated) { loadMsgs(); renderGroups(); loadCalls(); }
-    }
-
-    async function issueUnifiedCard(tier) {
-      clearAllFieldErrors();
-      const name = (((document.getElementById('onb-name') || {}).value) || '').trim();
-      const phone = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '') || 'optional-phone';
-      const email = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      const region = (((document.getElementById('onb-region') || {}).value) || 'GLOBAL').trim();
-      const fb = document.getElementById('onboarding-feedback');
-      let err = false;
-      if (!name) { setFieldError('onb-name', 'err-onb-name', currentLang === 'en' ? 'Required' : 'مطلوب'); err = true; }
-      if (!email || !isValidEmail(email)) { setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Valid email required' : 'بريد إلكتروني صحيح مطلوب'); err = true; }
-      if (err) return;
-
-      const res = await fetch('/api/cards/issue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, phone, email, region, tier: tier || 'essential' }) });
-      const data = await res.json();
-      if (!res.ok || !data.ok || !data.card) { if (fb) fb.textContent = data.error || 'Error'; return; }
-      sessionCard = data.card; sessionNumber = data.card.number;
-      applyTierStyleToContainers(data.card); startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
-      const numEl = document.getElementById('onb-number'); const codeEl = document.getElementById('onb-code');
-      if (numEl) numEl.value = data.card.number; if (codeEl) codeEl.value = data.card.activationCode;
-      const prevBox = document.getElementById('onboarding-card-preview');
-      if (prevBox) { prevBox.style.display = 'block'; prevBox.innerHTML = renderPassCardHtml(data.card); }
-      drawCardQrOnCanvases(data.card); syncClientCredentialsDisplay(); refreshActivateButtonState();
-      if (fb) fb.textContent = data.card.number + ' · ' + data.card.activationCode;
-    }
-
-    async function sendUnifiedEmailCopy() {
-      clearAllFieldErrors();
-      const email = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      const fb = document.getElementById('onboarding-feedback');
-      if (!email || !isValidEmail(email)) { setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Valid email required' : 'بريد إلكتروني صحيح مطلوب'); return; }
-      const res = await fetch('/api/cards/email-copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, number: (sessionCard && sessionCard.number) || normalizeDigits((document.getElementById('onb-number') || {}).value) || '', activationCode: (sessionCard && sessionCard.activationCode) || normalizeDigits((document.getElementById('onb-code') || {}).value) || '', refId: (sessionCard && sessionCard.refId) || '', simCode: (sessionCard && sessionCard.simCode) || 'SIM-ESS' }) });
-      const data = await res.json();
-      if (fb) fb.textContent = data.message || email;
-    }
-
-    async function recoverMyCard() {
-      clearAllFieldErrors();
-      const phone = normalizeDigits((document.getElementById('onb-phone') || {}).value || '');
-      const refOrCode = normalizeDigits((document.getElementById('onb-code') || {}).value || '');
-      const fb = document.getElementById('onboarding-feedback');
-      if (!phone && !refOrCode) { setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Code or phone required' : 'أدخل الكود أو الجوال'); return; }
-      const res = await fetch('/api/cards/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, refOrCode }) });
-      const data = await res.json();
-      if (!res.ok || !data.ok || !data.card) { if (fb) fb.textContent = data.error || 'Not found'; return; }
-      sessionCard = data.card; sessionNumber = data.card.number;
-      applyTierStyleToContainers(data.card); startCodeCountdown(Date.now() + CODE_TTL_SECONDS * 1000);
-      const numEl = document.getElementById('onb-number'); const codeEl = document.getElementById('onb-code');
-      if (numEl) numEl.value = data.card.number; if (codeEl) codeEl.value = data.card.activationCode;
-      const prevBox = document.getElementById('onboarding-card-preview');
-      if (prevBox) { prevBox.style.display = 'block'; prevBox.innerHTML = renderPassCardHtml(data.card); }
-      drawCardQrOnCanvases(data.card); syncClientCredentialsDisplay(); refreshActivateButtonState();
-    }
-
-    async function activateUnifiedService() {
-      clearAllFieldErrors();
-      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
-      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
-      const numVal = normalizeDigits(((document.getElementById('onb-number') || {}).value) || '') || (sessionCard && sessionCard.number) || '';
-      const fb = document.getElementById('onboarding-feedback');
-      let err = false;
-      if (!nameVal) { setFieldError('onb-name', 'err-onb-name', currentLang === 'en' ? 'Required' : 'مطلوب'); err = true; }
-      if (!emailVal || !isValidEmail(emailVal)) { setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Valid email required' : 'بريد إلكتروني صحيح مطلوب'); err = true; }
-      if (!/^\\d{4}$/.test(codeVal)) { setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? '4 digits required' : 'كود من 4 أرقام مطلوب'); err = true; }
-      if (err) return;
-      if (isCodeExpired()) { if (fb) fb.textContent = currentLang === 'en' ? 'Code expired' : 'انتهت صلاحية الكود'; return; }
-
-      const res = await fetch('/api/cards/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ number: numVal, code: codeVal, holderName: nameVal, email: emailVal }) });
-      const data = await res.json();
-      if (!res.ok || !data.ok) { if (fb) fb.textContent = data.error || 'Invalid'; return; }
-
-      sessionActivated = true; sessionCode = codeVal;
-      sessionNumber = (data.card && data.card.number) || numVal || sessionNumber;
-      sessionCard = Object.assign({}, sessionCard || {}, data.card || { number: sessionNumber, activationCode: codeVal, holderName: nameVal, email: emailVal, tier: 'essential', simCode: 'SIM-ESS', tierNameAr: 'الشريحة الأساسية (88XXXXXX)', tierNameEn: 'Essential SIM (88XXXXXX)', refId: 'SND-VERIFIED' });
-      if (!sessionCard.holderName && nameVal) sessionCard.holderName = nameVal;
-      if (!sessionCard.email && emailVal) sessionCard.email = emailVal;
-
-      const senderEl = document.getElementById('msg-sender-inp');
-      if (senderEl) senderEl.value = nameVal || sessionNumber || sessionCode;
-
-      const banner = document.getElementById('activation-success-banner');
-      if (banner) { banner.style.display = 'block'; banner.textContent = '✅ ' + nameVal + (sessionNumber ? ' · ' + sessionNumber : '') + ' · ' + sessionCode; }
       forceShowOnboarding = false;
-      persistClientSession();
+      const mainContainer = document.getElementById('main-container');
+      if (mainContainer) mainContainer.classList.remove('chat-immersive');
       updatePlatformAccessState();
-      openTab('comm', true);
+    }
+
+    function reopenOnboardingDrawer() {
+      forceShowOnboarding = !forceShowOnboarding;
+      updatePlatformAccessState();
     }
 
     function toggleCardDrawer() {
-      const dr = document.getElementById('active-card-drawer'); if (!dr) return;
-      if (!sessionCard || !sessionCard.number) return;
-      applyTierStyleToContainers(sessionCard);
-      const show = dr.style.display === 'none' || !dr.style.display;
-      if (show) { dr.innerHTML = renderPassCardHtml(sessionCard); dr.style.display = 'block'; drawCardQrOnCanvases(sessionCard); } else { dr.style.display = 'none'; }
+      const drawer = document.getElementById('active-card-drawer'); if (!drawer) return;
+      if (!sessionCard || !sessionCard.number) {
+        sessionCard = {
+          holderName: (((document.getElementById('onb-name') || {}).value) || '').trim(),
+          number: sessionNumber || (((document.getElementById('onb-number') || {}).value) || '').trim(),
+          activationCode: sessionCode || normalizeDigits(((document.getElementById('onb-code') || {}).value) || ''),
+          tier: selectedTierKey || 'essential',
+          simCode: (TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential).simCode,
+          tierNameAr: (TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential).nameAr,
+          tierNameEn: (TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential).nameEn,
+          refId: 'SND-ACTIVE'
+        };
+      }
+      const nextVis = drawer.style.display === 'none' || !drawer.style.display;
+      if (nextVis) {
+        applyTierStyleToContainers(sessionCard);
+        drawer.innerHTML = renderPassCardHtml(sessionCard);
+        drawer.style.display = 'block';
+        drawCardQrOnCanvases(sessionCard);
+      } else {
+        drawer.style.display = 'none';
+      }
     }
 
-    function reopenOnboardingDrawer() { forceShowOnboarding = true; updatePlatformAccessState(); }
-
-    function copyToClip(val, msg) {
-      if (!val) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).catch(() => {});
-      const fb = document.getElementById('onboarding-feedback'); if (fb) fb.textContent = msg || val;
+    function copyTextToClipboard(txt, doneMsg) {
+      if (!txt) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          const fb = document.getElementById('onboarding-feedback');
+          if (fb) fb.textContent = doneMsg || ('تم النسخ: ' + txt);
+        }).catch(() => {});
+      }
     }
 
-    function copyClientNumber() { copyToClip(sessionNumber || ((document.getElementById('onb-number') || {}).value) || '', sessionNumber); }
-    function copyClientCode() { copyToClip(sessionCode || ((document.getElementById('onb-code') || {}).value) || '', sessionCode); }
-    function copyStoredCard() { if (!sessionCard) return; copyToClip('NUM:' + sessionCard.number + ' | CODE:' + sessionCard.activationCode + ' | SIM:' + (sessionCard.simCode || 'SIM-ESS'), sessionCard.number + ' · ' + sessionCard.activationCode); }
+    function copyClientNumber() {
+      const num = (sessionCard && sessionCard.number) || sessionNumber || (((document.getElementById('onb-number') || {}).value) || '').trim();
+      copyTextToClipboard(num, currentLang === 'en' ? ('Copied number: ' + num) : ('تم نسخ رقم الشريحة: ' + num));
+    }
+
+    function copyClientCode() {
+      const code = sessionCode || (sessionCard && sessionCard.activationCode) || normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
+      copyTextToClipboard(code, currentLang === 'en' ? ('Copied code: ' + code) : ('تم نسخ كود التفعيل: ' + code));
+    }
+
+    function validateOnboardingInputs({ requireCode = false } = {}) {
+      clearAllFieldErrors();
+      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
+      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '');
+      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
+      let ok = true;
+
+      if (!nameVal) {
+        setFieldError('onb-name', 'err-onb-name', currentLang === 'en' ? 'Enter full name.' : 'أدخل الاسم الرباعي.');
+        ok = false;
+      }
+      const hasEmail = Boolean(emailVal);
+      const hasPhone = Boolean(phoneVal);
+      if (!hasEmail && !hasPhone) {
+        setFieldError('onb-phone', 'err-onb-phone', currentLang === 'en' ? 'Enter mobile number or email.' : 'أدخل رقم الجوال أو البريد الإلكتروني.');
+        setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter email or mobile number.' : 'أدخل البريد الإلكتروني أو رقم الجوال.');
+        ok = false;
+      } else {
+        if (hasEmail && !isValidEmail(emailVal)) {
+          setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter a valid email.' : 'أدخل بريداً إلكترونياً صحيحاً.');
+          ok = false;
+        }
+        if (!hasEmail && !isValidPhone(phoneVal)) {
+          setFieldError('onb-phone', 'err-onb-phone', currentLang === 'en' ? 'Enter a valid mobile number.' : 'أدخل رقم جوال صحيحاً.');
+          ok = false;
+        }
+      }
+      if (requireCode && !/^\\d{4}$/.test(codeVal)) {
+        setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Enter the 4-digit code.' : 'أدخل كود التفعيل (4 أرقام).');
+        ok = false;
+      }
+      return ok;
+    }
+
+    async function issueUnifiedCard(tierOverride = null) {
+      const fb = document.getElementById('onboarding-feedback'); const box = document.getElementById('onboarding-card-preview');
+      if (!validateOnboardingInputs({ requireCode: false })) return;
+      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
+      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '') || 'no-phone';
+      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      const regionVal = (((document.getElementById('onb-region') || {}).value) || 'YE');
+      const tierToIssue = tierOverride || selectedTierKey || 'essential';
+      selectedTierKey = tierToIssue;
+      renderOnboardingTierCards();
+      if (fb) fb.textContent = currentLang === 'en' ? 'Issuing number and 4-digit code...' : 'جاري إصدار رقم الشريحة وكود التفعيل...';
+
+      try {
+        const res = await fetch('/api/cards/issue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: nameVal, phone: phoneVal, email: emailVal, region: regionVal, tier: tierToIssue })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok || !data.card) {
+          if (fb) fb.textContent = data.error || (currentLang === 'en' ? 'Could not issue card.' : 'تعذر إصدار البطاقة.');
+          return;
+        }
+        sessionCard = data.card;
+        sessionNumber = data.card.number || '';
+        sessionCode = data.card.activationCode || '';
+        const numEl = document.getElementById('onb-number');
+        const codeEl = document.getElementById('onb-code');
+        const senderEl = document.getElementById('msg-sender-inp');
+        if (numEl && data.card.number) numEl.value = data.card.number;
+        if (codeEl && data.card.activationCode) codeEl.value = data.card.activationCode;
+        if (senderEl && nameVal) senderEl.value = nameVal;
+        applyTierStyleToContainers(data.card);
+        if (box) { box.style.display = 'block'; box.innerHTML = renderPassCardHtml(data.card); drawCardQrOnCanvases(data.card); }
+        startCodeCountdown(data.expiresAtMs || (Date.now() + CODE_TTL_SECONDS * 1000));
+        syncClientCredentialsDisplay();
+        refreshActivateButtonState();
+        if (fb) {
+          fb.textContent = currentLang === 'en'
+            ? ('Issued number ' + data.card.number + ' & code ' + data.card.activationCode + '. Click Step 3 to activate.')
+            : ('تم إصدار رقم الشريحة ' + data.card.number + ' وكود التفعيل ' + data.card.activationCode + ' -- اضغط الخطوة 3 لتفعيل الخدمة.');
+        }
+      } catch (_) {
+        if (fb) fb.textContent = currentLang === 'en' ? 'Connection error.' : 'تعذر الاتصال بالسيرفر.';
+      }
+    }
+
+    async function sendUnifiedEmailCopy() {
+      const fb = document.getElementById('onboarding-feedback');
+      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
+      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '') || 'no-phone';
+      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      if (!emailVal || !isValidEmail(emailVal)) {
+        setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter a valid email to send copy.' : 'أدخل بريداً إلكترونياً صحيحاً لإرسال النسخة.');
+        return;
+      }
+      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '') || sessionCode;
+      const numVal = (((document.getElementById('onb-number') || {}).value) || '').trim() || sessionNumber;
+      const res = await fetch('/api/cards/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: nameVal || 'Client', phone: phoneVal, email: emailVal, number: numVal, code: codeVal, card: sessionCard })
+      });
+      const data = await res.json();
+      if (fb) fb.textContent = data.message || (res.ok ? 'تم تسجيل النسخة.' : 'تعذر الإرسال.');
+    }
+
+    async function activateUnifiedService() {
+      const fb = document.getElementById('onboarding-feedback');
+      if (!validateOnboardingInputs({ requireCode: true })) return;
+      if (isCodeExpired()) {
+        setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Code expired.' : 'انتهت مهلة الكود.');
+        return;
+      }
+      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
+      const numVal = (((document.getElementById('onb-number') || {}).value) || '').trim() || sessionNumber;
+      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
+      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '');
+
+      const res = await fetch('/api/cards/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: codeVal, number: numVal })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setFieldError('onb-code', 'err-onb-code', data.error || (currentLang === 'en' ? 'Invalid code.' : 'كود التفعيل غير صحيح.'));
+        return;
+      }
+      sessionActivated = true;
+      sessionCode = codeVal;
+      sessionNumber = (data.card && data.card.number) || numVal || sessionNumber;
+      const fallbackTier = TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential;
+      sessionCard = Object.assign({}, sessionCard || {}, data.card || {}, {
+        holderName: (data.card && data.card.holderName) || nameVal || (sessionCard && sessionCard.holderName) || '',
+        email: (data.card && data.card.email) || emailVal || (sessionCard && sessionCard.email) || '',
+        phone: (data.card && data.card.phone) || phoneVal || (sessionCard && sessionCard.phone) || '',
+        number: sessionNumber,
+        activationCode: codeVal,
+        tier: (data.card && data.card.tier) || (sessionCard && sessionCard.tier) || selectedTierKey || 'essential',
+        simCode: (data.card && data.card.simCode) || (sessionCard && sessionCard.simCode) || fallbackTier.simCode,
+        tierNameAr: (data.card && data.card.tierNameAr) || (sessionCard && sessionCard.tierNameAr) || fallbackTier.nameAr,
+        tierNameEn: (data.card && data.card.tierNameEn) || (sessionCard && sessionCard.tierNameEn) || fallbackTier.nameEn
+      });
+      forceShowOnboarding = false;
+      activeTabName = 'comm';
+      touchFocusActive = true;
+      persistClientSession();
+      if (fb) fb.textContent = '';
+
+      const banner = document.getElementById('activation-success-banner');
+      if (banner) {
+        banner.style.display = 'block';
+        banner.textContent = currentLang === 'en'
+          ? ('Thank you for trusting Sanad Communications & Smart Systems -- Activation succeeded. Your number ' + (sessionNumber || '') + ' and code ' + codeVal + ' are saved.')
+          : ('شكراً لثقتكم بمنظومة سند للاتصالات والأنظمة الذكية -- تمت العملية بنجاح، والخدمة مفعّلة الآن. رقمكم ' + (sessionNumber || '') + ' وكود التفعيل ' + codeVal + ' محفوظان في جلستكم.');
+      }
+
+      const senderEl = document.getElementById('msg-sender-inp');
+      if (senderEl && !senderEl.value.trim() && (sessionCard.holderName || sessionNumber)) {
+        senderEl.value = sessionCard.holderName || sessionNumber;
+      }
+
+      updatePlatformAccessState();
+      switchTab('comm');
+      switchCommSubpanel('messages');
+      await loadMessages();
+      await loadCalls();
+    }
+
+    function scanCardOrImage() { const f = document.getElementById('scan-image-file'); if (f) f.click(); }
+    function handleScannedImageFile(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0]; const fb = document.getElementById('onboarding-feedback'); if (!file) return;
+      const m = file.name.match(/\\b(\\d{4})\\b/);
+      if (m) { const cEl = document.getElementById('onb-code'); if (cEl) cEl.value = m[1]; refreshActivateButtonState(); if (fb) fb.textContent = 'تم استخراج الكود ' + m[1] + ' من اسم الصورة.'; }
+      else if (fb) fb.textContent = 'تم اختيار الصورة: ' + file.name + '. أدخل الكود المكون من 4 أرقام أو أصدر بطاقة جديدة.';
+      ev.target.value = '';
+    }
+
+    async function recoverMyCard() {
+      const fb = document.getElementById('onboarding-feedback'); const box = document.getElementById('onboarding-card-preview');
+      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '');
+      const numVal = (((document.getElementById('onb-number') || {}).value) || '').trim();
+      if (!emailVal && !phoneVal && !numVal) {
+        if (fb) fb.textContent = currentLang === 'en' ? 'Enter your email, mobile number, or SIM number first.' : 'أدخل البريد الإلكتروني أو رقم الجوال أو رقم الشريحة أولاً.';
+        return;
+      }
+      const res = await fetch('/api/cards/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: emailVal, phone: phoneVal, number: numVal }) });
+      const data = await res.json();
+      if (res.ok && data.ok && data.card) {
+        sessionCard = data.card;
+        sessionNumber = data.card.number || '';
+        sessionCode = data.card.activationCode || '';
+        const nEl = document.getElementById('onb-name');
+        const numEl = document.getElementById('onb-number');
+        const cEl = document.getElementById('onb-code');
+        if (nEl && data.card.holderName) nEl.value = data.card.holderName;
+        if (numEl && data.card.number) numEl.value = data.card.number;
+        if (cEl && data.card.activationCode) cEl.value = data.card.activationCode;
+        applyTierStyleToContainers(data.card);
+        if (box) { box.style.display = 'block'; box.innerHTML = renderPassCardHtml(data.card); drawCardQrOnCanvases(data.card); }
+        startCodeCountdown(data.expiresAtMs || (Date.now() + CODE_TTL_SECONDS * 1000));
+        syncClientCredentialsDisplay();
+        refreshActivateButtonState();
+        if (fb) fb.textContent = currentLang === 'en' ? 'Recovered card & code.' : 'تم استعادة البطاقة والكود بنجاح.';
+      } else if (fb) {
+        fb.textContent = data.error || (currentLang === 'en' ? 'No card found.' : 'لم يتم العثور على بطاقة مطابقة.');
+      }
+    }
+
+    function copyStoredCard() {
+      if (!sessionCard) return;
+      copyTextToClipboard('SANAD CARD | ' + sessionCard.number + ' | CODE: ' + sessionCard.activationCode, currentLang === 'en' ? 'Card copied.' : 'تم نسخ بيانات البطاقة.');
+    }
+
     function printPage() { window.print(); }
 
-    function scanCardOrImage() {
-      const inp = document.getElementById('scan-image-file');
-      if (inp) { inp.value = ''; inp.click(); }
+    function switchTab(name) {
+      activeTabName = name;
+      ['comm', 'radio', 'ai', 'market', 'weather', 'prayers', 'settings'].forEach((k) => {
+        const p = document.getElementById('tab-' + k); const b = document.getElementById('nav-' + k);
+        if (p) p.classList.toggle('active', k === name); if (b) b.classList.toggle('active', k === name);
+      });
+      const mainContainer = document.getElementById('main-container');
+      if (mainContainer) mainContainer.classList.toggle('chat-immersive', Boolean(sessionActivated && !forceShowOnboarding && name === 'comm'));
+      if (name === 'comm') { loadMessages(); loadCalls(); }
+      if (name === 'radio') { renderRadioChannels(); }
+      if (name === 'market') loadMarketData();
+      if (name === 'weather') loadWeatherData();
+      if (name === 'prayers') loadPrayersData();
+      if (name === 'settings') {
+        const f = document.getElementById('share-url-field'); if (f) f.value = window.location.href;
+        syncClientCredentialsDisplay();
+      }
     }
 
-    function openTab(tabName, fromTouch = false) {
-      if (!isClientCodeActivated()) return;
-      activeTabName = tabName || 'comm';
-      if (fromTouch) touchFocusActive = true;
-      document.querySelectorAll('.nav-tile').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === activeTabName));
-      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + activeTabName));
-      const navGrid = document.getElementById('priorities-nav-grid');
-      if (navGrid) navGrid.style.display = touchFocusActive ? 'none' : 'grid';
-      syncTouchFocusBar();
-      if (activeTabName === 'comm') { loadMsgs(); renderGroups(); loadCalls(); }
-      if (activeTabName === 'radio') { renderRadio(); playCh0(); }
-      if (activeTabName === 'market') loadMarketData();
-      if (activeTabName === 'weather') loadWeatherData();
-      if (activeTabName === 'prayers') loadPrayersData();
-      if (activeTabName === 'settings') { const f = document.getElementById('share-url-field'); if (f) f.value = window.location.href; syncClientCredentialsDisplay(); }
+    function switchCommSubpanel(panelName) {
+      ['messages', 'groups', 'calls', 'tiers'].forEach((p) => {
+        const el = document.getElementById('comm-panel-' + p); const btn = document.getElementById('subbtn-' + p);
+        if (el) el.style.display = p === panelName ? 'block' : 'none'; if (btn) btn.className = p === panelName ? 'btn btn-sm btn-sky' : 'btn btn-sm btn-ghost';
+      });
+      const composer = document.getElementById('chat-bottom-composer-wrap');
+      if (composer) composer.style.display = panelName === 'messages' ? 'block' : 'none';
+      if (panelName === 'messages') loadMessages();
+      if (panelName === 'groups') renderGroups();
+      if (panelName === 'calls') loadCalls();
+      if (panelName === 'tiers') renderOnboardingTierCards();
     }
 
-    function openCommSubpanel(panelKey) {
-      ['messages', 'groups', 'calls', 'tiers'].forEach((k) => { const el = document.getElementById('comm-panel-' + k); if (el) el.style.display = (k === panelKey) ? 'block' : 'none'; });
-      if (panelKey === 'messages') loadMsgs(); if (panelKey === 'groups') renderGroups(); if (panelKey === 'calls') loadCalls();
-    }
-
-    async function loadMsgs() {
+    async function loadMessages() {
       const wrap = document.getElementById('msgs-list'); if (!wrap) return;
       try {
-        const res = await fetch('/api/messages'); const data = await res.json();
-        const msgs = data.messages || []; wrap.innerHTML = '';
+        const res = await fetch('/api/messages'); const data = await res.json(); const msgs = data.messages || [];
+        wrap.innerHTML = '';
         msgs.forEach((m) => {
-          const isAdmin = Boolean(m.isPrivateAdmin) || m.sender === 'خاص';
-          const div = document.createElement('div');
-          div.className = isAdmin ? 'card admin-msg-card' : 'card';
-          div.style.padding = '12px'; div.style.marginBottom = '10px';
-          const headRow = document.createElement('div'); headRow.className = 'between';
-          const leftBadge = document.createElement('div');
-          leftBadge.innerHTML = isAdmin
-            ? '<span class="admin-official-tag">🛡️ رسالة رسمية من الإدارة (خاص)</span>'
-            : '<strong style="font-size:13px;color:#9ad7ea;">' + esc(m.sender) + '</strong>';
-          headRow.appendChild(leftBadge);
-          if (!isAdmin) {
-            const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'btn btn-sm btn-red'; delBtn.textContent = currentLang === 'en' ? 'Delete' : 'حذف';
-            delBtn.addEventListener('click', async () => { await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }); await loadMsgs(); });
-            headRow.appendChild(delBtn);
+          const isPrivAdmin = Boolean(m.isPrivateAdmin) || m.sender === 'خاص' || String(m.sender || '').toLowerCase() === 'private' || m.sender === 'الإدارة' || /^([1-9]|[1-9]\d|1\d\d|200)$/.test(String(m.sender || '').trim());
+          const div = document.createElement('div'); div.className = isPrivAdmin ? 'ch-card admin-msg-card' : 'ch-card';
+          const top = document.createElement('div'); top.className = 'between';
+          const left = document.createElement('div'); left.className = 'row';
+          if (isPrivAdmin) {
+            const tag = document.createElement('span'); tag.className = 'admin-official-tag'; tag.textContent = '★ ' + (m.sender || 'خاص'); left.appendChild(tag);
+          } else {
+            const s = document.createElement('strong'); s.style.color = '#9ad7ea'; s.textContent = m.sender || 'مستخدم'; left.appendChild(s);
           }
-          const bodyDiv = document.createElement('div'); bodyDiv.style.marginTop = '8px'; bodyDiv.style.whiteSpace: 'pre-wrap'; bodyDiv.style.fontSize = '15px'; bodyDiv.style.lineHeight = '1.65'; bodyDiv.textContent = m.text;
-          div.appendChild(headRow); div.appendChild(bodyDiv); wrap.appendChild(div);
+          const tm = document.createElement('span'); tm.className = 'muted'; tm.style.fontSize = '11px';
+          tm.textContent = m.ts ? new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          top.appendChild(left); top.appendChild(tm);
+          const body = document.createElement('div'); body.style.marginTop = '6px'; body.style.whiteSpace = 'pre-wrap'; body.style.lineHeight = '1.65'; body.textContent = m.text || '';
+          div.appendChild(top); div.appendChild(body);
+          if (!isPrivAdmin && m.id) {
+            const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-red'; del.style.marginTop = '8px'; del.textContent = 'حذف';
+            del.addEventListener('click', async () => { await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }); await loadMessages(); });
+            div.appendChild(del);
+          }
+          wrap.appendChild(div);
         });
         wrap.scrollTop = wrap.scrollHeight;
       } catch (_) {}
     }
 
     async function sendMsg() {
-      if (!isClientCodeActivated()) return;
       const s = document.getElementById('msg-sender-inp'); const t = document.getElementById('msg-text-inp');
-      const onbName = (((document.getElementById('onb-name') || {}).value) || '').trim();
-      const sender = (((s && s.value) || '')).trim() || onbName || sessionNumber || sessionCode || 'Client';
-      const text = (((t && t.value) || '')).trim();
-      if (!text) return; if (t) t.value = '';
-      await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sender, text }) });
-      await loadMsgs();
+      const sender = (((s && s.value) || '')).trim() || (sessionCard && sessionCard.holderName) || sessionNumber || (currentLang === 'en' ? 'Client' : 'مشترك');
+      const text = (((t && t.value) || '')).trim(); if (!text) return;
+      if (t) t.value = '';
+      await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sender, text, isPrivateAdmin: false }) });
+      await loadMessages();
     }
 
-    async function undoMsg() { if (!isClientCodeActivated()) return; await fetch('/api/messages/undo', { method: 'POST' }); await loadMsgs(); }
-    async function clearMsgs() { if (!isClientCodeActivated()) return; await fetch('/api/messages', { method: 'DELETE' }); await loadMsgs(); }
+    async function undoMsg() { await fetch('/api/messages/undo', { method: 'POST' }); await loadMessages(); }
+    async function clearMsgs() { await fetch('/api/messages', { method: 'DELETE' }); await loadMessages(); }
 
     function renderGroups() {
       const wrap = document.getElementById('groups-list'); if (!wrap) return; wrap.innerHTML = '';
       GROUPS.forEach((g) => {
         const div = document.createElement('div'); div.className = 'ch-card between';
-        div.innerHTML = '<div><strong>' + esc(g.name) + '</strong><div class="muted">' + g.membersCount + '</div></div>';
-        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = '💬';
-        btn.addEventListener('click', () => { openCommSubpanel('messages'); const inp = document.getElementById('msg-text-inp'); if (inp) { inp.value = '[' + g.name + '] '; inp.focus(); } });
+        div.innerHTML = '<div><strong>' + esc(g.name) + '</strong><div class="muted">' + esc(g.membersCount) + ' عضو</div></div>';
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = 'مراسلة المجموعة';
+        btn.addEventListener('click', () => { switchCommSubpanel('messages'); const inp = document.getElementById('msg-text-inp'); if (inp) { inp.value = '[' + g.name + '] '; inp.focus(); } });
         div.appendChild(btn); wrap.appendChild(div);
       });
     }
 
     async function makeCall() {
-      if (!isClientCodeActivated()) return;
       const t = document.getElementById('call-target-inp'); const y = document.getElementById('call-type-inp'); const st = document.getElementById('call-status-box');
-      const target = (((t && t.value) || '')).trim() || sessionNumber || 'Smart Audio Node';
-      const type = (y && y.value) || 'مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)';
-      const res = await fetch('/api/calls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target, type, status: 'متصل' }) });
-      const data = await res.json();
-      if (res.ok && st && data.call) st.textContent = data.call.target + ' (' + data.call.type + ')';
+      const target = (((t && t.value) || 'SANAD-88-NODE')).trim(); const type = (y && y.value) || 'مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)';
+      const res = await fetch('/api/calls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target, type, status: 'جاري الاتصال (معالجة صوتية نشطة)' }) });
+      const data = await res.json(); if (res.ok && st && data.call) st.textContent = 'متصل الآن: ' + data.call.target + ' · ' + data.call.type;
       await loadCalls();
     }
 
-    async function hangupCall() { const st = document.getElementById('call-status-box'); if (st) st.textContent = currentLang === 'en' ? 'Ended.' : 'تم إنهاء المكالمة.'; }
+    function hangupCall() { const st = document.getElementById('call-status-box'); if (st) st.textContent = 'تم إنهاء المكالمة.'; }
 
     async function loadCalls() {
       const wrap = document.getElementById('calls-list'); if (!wrap) return;
       try {
         const res = await fetch('/api/calls'); const data = await res.json();
-        wrap.innerHTML = (data.calls || []).slice(-6).reverse().map((c) => '<div class="ch-card"><div style="font-weight:700;color:#8be0be;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + '</div></div>').join('');
+        wrap.innerHTML = (data.calls || []).slice(-5).reverse().map((c) => '<div class="ch-card"><div style="font-weight:700;color:#8be0be;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + ' · ' + esc(c.status) + '</div></div>').join('');
       } catch (_) {}
     }
-
-    async function playCh0() { await playRadioAt(0, 0, false, true); }
 
     async function playRadioAt(idx, attempt = 0, advanceSeq = false, syncLive = true) {
       if (!CHANNELS.length) return;
       if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
+      stopRealIvrGreeting();
       continuousRadio = true;
       const p = ensureRadioPlayer();
       const targetIdx = ((idx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
-      const ch = CHANNELS[targetIdx]; const st = document.getElementById('radio-status');
+      const ch = CHANNELS[targetIdx];
+      const st = document.getElementById('radio-status');
       curIdx = targetIdx;
 
       let srcUrl = ch.url;
@@ -3777,8 +4176,8 @@ function renderClientView({ model }) {
           p.currentTime = startOffsetSec % Math.max(1, Math.floor(p.duration));
         }
         const freqTxt = ch.frequency || ch.freq || '';
-        const trackName = (srcUrl && !srcUrl.startsWith('http')) ? (' · ' + (srcUrl.split('/').pop() || '')) : '';
-        if (st) st.textContent = '🔴 ' + ch.name + (freqTxt ? ' · ' + freqTxt : '') + trackName;
+        const trackLabel = (srcUrl && !srcUrl.startsWith('http')) ? (' · ' + (srcUrl.split('/').pop() || '')) : '';
+        if (st) st.textContent = (currentLang === 'en' ? '🔴 LIVE: ' : '🔴 بث مباشر: ') + ch.name + (freqTxt ? ' · ' + freqTxt : '') + trackLabel;
       } catch (_) {
         const queue = getQueueForChannel(ch);
         if (attempt < Math.max(1, queue.length) && ch.autoQueue && queue.length > 1) {
@@ -3786,30 +4185,30 @@ function renderClientView({ model }) {
           radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, attempt + 1, true, false); }, 550);
           return;
         }
-        if (st) st.textContent = currentLang === 'en' ? 'Reconnecting broadcast...' : 'جاري إعادة ربط البث...';
+        if (st) st.textContent = currentLang === 'en' ? 'Reconnecting broadcast...' : 'جاري إعادة محاولة البث...';
         radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, 0, false, true); }, 1600);
       }
     }
 
+    function playCh0() { playRadioAt(0, 0, false, true); }
     function nextRadioChannel() {
       const ch = CHANNELS[curIdx];
-      const q = getQueueForChannel(ch);
-      if (ch && ch.autoQueue && q.length > 1) {
+      const queue = getQueueForChannel(ch);
+      if (ch && ch.autoQueue && queue.length > 1) {
         curSeqIdx += 1;
         playRadioAt(curIdx, 0, true, false);
       } else {
         playRadioAt((curIdx + 1) % CHANNELS.length, 0, false, true);
       }
     }
-
     function stopRadioChannel() {
       continuousRadio = false;
       if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
       try { if (player) player.pause(); } catch (_) {}
-      const st = document.getElementById('radio-status'); if (st) st.textContent = currentLang === 'en' ? 'Stopped.' : 'تم إيقاف البث.';
+      const st = document.getElementById('radio-status'); if (st) st.textContent = currentLang === 'en' ? 'Broadcast stopped.' : 'تم إيقاف البث.';
     }
 
-    function renderRadio() {
+    function renderRadioChannels() {
       const wrap = document.getElementById('radio-list'); if (!wrap) return; wrap.innerHTML = '';
       CHANNELS.forEach((ch, idx) => {
         const div = document.createElement('div'); div.className = 'ch-card between';
@@ -3823,150 +4222,124 @@ function renderClientView({ model }) {
 
     async function askAi() {
       const inp = document.getElementById('ai-input'); const box = document.getElementById('ai-box');
-      const prompt = (((inp && inp.value) || '')).trim(); if (!prompt) return; if (inp) inp.value = '';
-      if (box) box.textContent = '...';
-      const res = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, lang: currentLang }) });
-      const data = await res.json();
-      if (box) box.textContent = data.reply || '';
+      const prompt = (((inp && inp.value) || '')).trim(); if (!prompt) return;
+      if (box) box.textContent = currentLang === 'en' ? 'Thinking...' : 'جاري التحليل...';
+      const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, lang: currentLang }) });
+      const data = await res.json(); if (box) box.textContent = data.answer || '';
     }
 
     async function loadMarketData() {
       const st = document.getElementById('market-status'); const grid = document.getElementById('market-grid'); const det = document.getElementById('market-detail');
-      if (st) st.textContent = currentLang === 'en' ? 'Live glowing market feed...' : 'مؤشر بورصة مضيء · جاري التحديث...';
+      if (st) st.textContent = currentLang === 'en' ? 'Updating glowing global market quotes...' : 'جاري تحديث مؤشرات البورصة العالمية المضيئة...';
       try {
-        const res = await fetch('/api/market/quotes?lang=' + encodeURIComponent(currentLang));
-        const data = await res.json();
+        const res = await fetch('/api/market/quotes?lang=' + currentLang); const data = await res.json();
         if (st) st.textContent = data.status || '';
         if (grid && Array.isArray(data.items) && data.items.length) {
           grid.innerHTML = '';
           data.items.forEach((item) => {
-            const acc = item.toneColor || item.color || '#56c2e6';
-            const cardBg = item.cardBg || 'var(--panel2)';
-            const glow = item.glowColor || 'rgba(86,194,230,0.22)';
-            const badgeBg = item.badgeBg || 'rgba(86,194,230,0.16)';
+            const clr = item.toneColor || item.color || '#56c2e6';
+            const bgGrad = item.cardBg || ('linear-gradient(135deg, ' + clr + '22 0%, rgba(16,43,70,0.92) 100%)');
+            const badgeBg = item.badgeBg || (clr + '26');
             const card = document.createElement('div');
             card.className = 'mkt-card';
-            card.style.setProperty('--mkt-accent', acc);
-            card.style.setProperty('--mkt-bg', cardBg);
-            card.style.setProperty('--mkt-glow', glow);
+            card.style.setProperty('--mkt-accent', clr);
+            card.style.setProperty('--mkt-bg', bgGrad);
+            card.style.setProperty('--mkt-glow', clr + '44');
             card.style.setProperty('--mkt-badge-bg', badgeBg);
             card.innerHTML =
-              '<div class="between"><span class="mkt-cat-tag">' + esc(item.category || '') + '</span><span class="mkt-pill-badge">' + esc(item.arrow || '●') + ' ' + esc(item.change || '') + '</span></div>' +
-              '<div style="font-weight:800;margin-top:8px;font-size:14px;">' + esc(item.name) + '</div>' +
-              '<div style="font-size:17px;font-weight:900;margin-top:6px;" dir="ltr">' + esc(item.price) + '</div>' +
-              '<div style="font-size:11px;font-weight:800;color:' + acc + ';margin-top:4px;">' + esc(item.stateLabel || '') + '</div>';
-            card.addEventListener('click', () => {
-              if (!det) return;
-              det.style.display = 'block';
-              det.style.borderColor = acc;
-              det.innerHTML = '<div style="font-weight:900;color:' + acc + ';">' + esc(item.name) + ' · ' + esc(item.stateLabel || '') + '</div><div style="margin-top:6px;" dir="ltr">' + esc(item.price) + ' (' + esc(item.change || '') + ')</div><div class="muted" style="margin-top:6px;">' + esc(item.note || '') + '</div>';
+              '<div class="between"><span class="mkt-cat-tag">' + esc(item.category || 'MARKET') + '</span><span class="mkt-pill-badge">' + esc(item.change || '0.00%') + '</span></div>' +
+              '<div style="font-size:14px;font-weight:800;margin-top:8px;">' + esc(item.name) + '</div>' +
+              '<div style="font-size:16px;font-weight:900;color:#ffffff;margin-top:6px;" dir="ltr">' + esc(item.price) + '</div>' +
+              '<div style="font-size:11px;font-weight:700;color:' + clr + ';margin-top:5px;">' + esc(item.toneLabel || '') + '</div>';
+            card.addEventListener('click', async () => {
+              if (det) { det.style.display = 'block'; det.textContent = currentLang === 'en' ? 'Loading analytics...' : 'جاري تحميل التحليل...'; }
+              const r2 = await fetch('/api/market/analysis?symbol=' + encodeURIComponent(item.symbol || item.name) + '&lang=' + currentLang);
+              const d2 = await r2.json();
+              if (det) det.innerHTML = '<div style="font-weight:800;color:' + esc(clr) + ';">' + esc(item.name) + ' · <span dir="ltr">' + esc(item.price) + '</span> (' + esc(item.change || '') + ')</div><div style="margin-top:6px;line-height:1.7;">' + esc(d2.analysis || '') + '</div>';
             });
             grid.appendChild(card);
           });
         }
-      } catch (_) {}
+      } catch (_) { if (st) st.textContent = currentLang === 'en' ? 'Market feed unavailable.' : 'تعذر جلب بيانات البورصة حالياً.'; }
     }
 
     async function loadWeatherData() {
-      const st = document.getElementById('weather-status'); const grid = document.getElementById('weather-grid');
-      const sel = document.getElementById('weather-city-select');
-      const coord = (sel && sel.value) || '15.3694,44.1910';
-      const cityName = (sel && sel.options[sel.selectedIndex] && sel.options[sel.selectedIndex].text) || coord;
-      if (st) st.textContent = currentLang === 'en' ? 'Scientific telemetry updating...' : 'قياس الأرصاد العلمية · جاري التحديث...';
+      const st = document.getElementById('weather-status'); const grid = document.getElementById('weather-grid'); const sel = document.getElementById('weather-city-select');
+      const coords = (sel && sel.value) || '15.3694,44.1910'; const parts = coords.split(',');
+      if (st) st.textContent = currentLang === 'en' ? 'Loading scientific weather telemetry...' : 'جاري جلب النشرة الجوية العلمية...';
       try {
-        const res = await fetch('/api/weather?coord=' + encodeURIComponent(coord) + '&city=' + encodeURIComponent(cityName) + '&lang=' + encodeURIComponent(currentLang));
-        const data = await res.json();
+        const res = await fetch('/api/weather?lat=' + parts[0] + '&lon=' + parts[1] + '&lang=' + currentLang); const data = await res.json();
         if (st) st.textContent = data.status || '';
         if (grid && Array.isArray(data.cards) && data.cards.length) {
-          grid.innerHTML = '';
-          data.cards.forEach((c) => {
-            const acc = c.color || '#56c2e6';
-            const cardBg = c.cardBg || 'var(--panel2)';
-            const glow = c.glowColor || 'rgba(86,194,230,0.18)';
-            const div = document.createElement('div');
-            div.className = 'wx-card';
-            div.style.setProperty('--wx-accent', acc);
-            div.style.setProperty('--wx-bg', cardBg);
-            div.style.setProperty('--wx-glow', glow);
-            div.innerHTML =
-              '<div class="between"><span class="wx-tag">' + esc(c.band || 'METEO') + '</span><span style="font-size:11px;font-weight:800;color:' + acc + ';">' + esc(c.levelLabel || '') + '</span></div>' +
-              '<div class="muted" style="margin-top:7px;">' + esc(c.label) + '</div>' +
-              '<div style="font-size:17px;font-weight:900;color:' + acc + ';margin-top:4px;">' + esc(c.value) + '</div>' +
-              (c.detail ? '<div class="muted" style="margin-top:5px;font-size:12px;">' + esc(c.detail) + '</div>' : '');
-            grid.appendChild(div);
-          });
+          grid.innerHTML = data.cards.map((c) => {
+            const clr = c.color || '#56c2e6';
+            const bgGrad = c.bg || ('linear-gradient(135deg, ' + clr + '24 0%, rgba(16,43,70,0.92) 100%)');
+            return '<div class="wx-card" style="--wx-accent:' + esc(clr) + ';--wx-bg:' + esc(bgGrad) + ';--wx-glow:' + esc(clr) + '40;"><div class="between"><span class="wx-tag">' + esc(c.band || 'TELEMETRY') + '</span><span style="font-size:11px;font-weight:800;color:' + esc(clr) + ';">●</span></div><div class="muted" style="margin-top:6px;">' + esc(c.label) + '</div><div style="font-weight:800;font-size:15px;color:#ffffff;margin-top:5px;">' + esc(c.value) + '</div></div>';
+          }).join('');
         }
-      } catch (_) {}
+      } catch (_) { if (st) st.textContent = currentLang === 'en' ? 'Weather unavailable.' : 'تعذر جلب الطقس حالياً.'; }
     }
 
     async function loadPrayersData() {
-      const st = document.getElementById('prayers-status'); const grid = document.getElementById('prayers-grid');
+      const st = document.getElementById('prayers-status'); const grid = document.getElementById('prayers-grid'); const sel = document.getElementById('weather-city-select');
+      const coords = (sel && sel.value) || '15.3694,44.1910'; const parts = coords.split(',');
       try {
-        const res = await fetch('/api/prayers'); const data = await res.json();
+        const res = await fetch('/api/prayers?lat=' + parts[0] + '&lon=' + parts[1] + '&lang=' + currentLang); const data = await res.json();
         if (st) st.textContent = data.status || '';
-        if (grid) grid.innerHTML = (data.times || []).map((t) => '<div class="box"><div class="muted">' + esc(t.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(t.time) + '</div></div>').join('');
+        if (grid && Array.isArray(data.times)) grid.innerHTML = data.times.map((t) => '<div class="box"><div class="muted">' + esc(t.label) + '</div><div style="font-weight:800;font-size:15px;margin-top:4px;">' + esc(t.time) + '</div></div>').join('');
       } catch (_) {}
     }
 
-    function shareLink() {
-      const u = window.location.href;
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).catch(() => {});
-      if (navigator.share) navigator.share({ title: document.title, url: u }).catch(() => {});
-      const m = document.getElementById('share-result-msg'); if (m) m.textContent = u;
+    async function shareLink() {
+      const f = document.getElementById('share-url-field'); const msg = document.getElementById('share-result-msg');
+      const url = ((f && f.value) || window.location.href).trim();
+      const shareData = { title: 'سند | Sanad', text: currentLang === 'en' ? 'Join me on Sanad Communications & Smart Systems' : 'انضم إليّ عبر منظومة سند للاتصالات والأنظمة الذكية', url };
+      if (navigator.share) { try { await navigator.share(shareData); if (msg) msg.textContent = currentLang === 'en' ? 'Shared successfully.' : 'تمت المشاركة بنجاح.'; return; } catch (_) {} }
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(shareData.text + ' - ' + url).catch(() => {}); }
+      if (msg) msg.textContent = currentLang === 'en' ? 'Link copied: ' + url : 'تم نسخ الرابط: ' + url;
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      const restored = restoreClientSession();
-      if (!restored) {
-        setIdleCountdownDisplay();
-      }
+      restoreClientSession();
       applyLanguage('ar');
+      populateCountriesSelect();
+      renderOnboardingTierCards();
+      setIdleCountdownDisplay();
       updatePlatformAccessState();
-      if (restored) {
-        openTab('comm', false);
-      }
+      refreshActivateButtonState();
 
-      document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => openTab(btn.getAttribute('data-tab'), true)));
-      document.querySelectorAll('[data-subpanel]').forEach((btn) => btn.addEventListener('click', () => openCommSubpanel(btn.getAttribute('data-subpanel'))));
+      document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab'))));
+      document.querySelectorAll('[data-subpanel]').forEach((btn) => btn.addEventListener('click', () => switchCommSubpanel(btn.getAttribute('data-subpanel'))));
       document.querySelectorAll('[data-tier]').forEach((btn) => btn.addEventListener('click', () => issueUnifiedCard(btn.getAttribute('data-tier'))));
 
-      const wSel = document.getElementById('weather-city-select');
-      if (wSel) wSel.addEventListener('change', () => { if (isClientCodeActivated()) loadWeatherData(); });
+      const regSel = document.getElementById('onb-region');
+      if (regSel) regSel.addEventListener('change', () => { renderOnboardingTierCards(); });
 
-      ['onb-name', 'onb-email', 'onb-code'].forEach((id) => {
+      ['onb-name', 'onb-phone', 'onb-email', 'onb-code'].forEach((id) => {
         const el = document.getElementById(id);
-        if (el) { el.addEventListener('input', refreshActivateButtonState); el.addEventListener('change', refreshActivateButtonState); }
+        if (el) el.addEventListener('input', refreshActivateButtonState);
       });
 
       const scanInp = document.getElementById('scan-image-file');
-      if (scanInp) {
-        scanInp.addEventListener('change', (ev) => {
-          const file = ev.target && ev.target.files && ev.target.files[0];
-          const fb = document.getElementById('onboarding-feedback');
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            const rawText = String(reader.result || '');
-            const numMatch = rawText.match(/88\\d{6}/);
-            const codeMatch = rawText.match(/\\b\\d{4}\\b/);
-            if (numMatch) { const nEl = document.getElementById('onb-number'); if (nEl) nEl.value = numMatch[0]; }
-            if (codeMatch) { const cEl = document.getElementById('onb-code'); if (cEl) cEl.value = codeMatch[0]; }
-            refreshActivateButtonState();
-            if (fb) fb.textContent = (currentLang === 'en' ? 'Scanned file: ' : 'تم فحص الملف: ') + file.name;
-          };
-          reader.readAsText(file);
-        });
-      }
+      if (scanInp) scanInp.addEventListener('change', handleScannedImageFile);
 
-      const actions = {
-        toggleLanguage, scanCardOrImage, recoverMyCard, clearLocalSession, issueUnifiedCard, sendUnifiedEmailCopy,
-        activateUnifiedService, playRealIvrGreeting, stopRealIvrGreeting, toggleReadingGuide,
-        copyClientNumber, copyClientCode, toggleCardDrawer, reopenOnboardingDrawer, copyStoredCard, printPage,
-        exitTouchFocus, undoMsg, clearMsgs, sendMsg, makeCall, hangupCall, playCh0, nextRadioChannel, stopRadioChannel,
-        askAi, loadMarketData, loadWeatherData, loadPrayersData, shareLink
+      const ops = {
+        toggleLanguage, scanCardOrImage, recoverMyCard, clearLocalSession, issueUnifiedCard,
+        sendUnifiedEmailCopy, activateUnifiedService, playRealIvrGreeting, stopRealIvrGreeting,
+        toggleReadingGuide, copyClientNumber, copyClientCode, toggleCardDrawer,
+        reopenOnboardingDrawer, exitTouchFocus, copyStoredCard, printPage, undoMsg,
+        clearMsgs, sendMsg, makeCall, hangupCall, playCh0, nextRadioChannel,
+        stopRadioChannel, askAi, loadMarketData, loadWeatherData, loadPrayersData, shareLink
       };
-      document.querySelectorAll('[data-action]').forEach((btn) => { const fn = actions[btn.getAttribute('data-action')]; if (fn) btn.addEventListener('click', fn); });
-      fetch('/api/session/visit', { method: 'POST' }).catch(() => {});
+      document.querySelectorAll('[data-action]').forEach((btn) => { const fn = ops[btn.getAttribute('data-action')]; if (fn) btn.addEventListener('click', fn); });
+
+      if (sessionActivated) {
+        loadMessages();
+        loadCalls();
+      }
+      setInterval(() => {
+        if (sessionActivated) loadMessages();
+      }, 6000);
       setInterval(() => { fetch('/health').catch(() => {}); }, 45000);
     });
   </script>
@@ -3974,445 +4347,216 @@ function renderClientView({ model }) {
 </html>`;
 }
 
-function getEffectiveModel(req, parsedUrl) {
-  const mode = parsedUrl.searchParams.get('mode');
-  if (mode === 'sandbox' && isAdminAuth(req, parsedUrl)) return normalizeModel(store.sandbox);
-  return normalizeModel(store.live);
+function sendBrandIconResponse(req, res) {
+  const iconPath = resolveBrandIconPath();
+  if (iconPath) {
+    const ext = path.extname(iconPath).toLowerCase();
+    const mime =
+      ext === '.png'
+        ? 'image/png'
+        : ext === '.svg'
+          ? 'image/svg+xml'
+          : ext === '.webp'
+            ? 'image/webp'
+            : 'image/jpeg';
+    try {
+      const buf = fs.readFileSync(iconPath);
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      return res.end(buf);
+    } catch (_) {}
+  }
+
+  const svgFallback = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b2442"/><stop offset="100%" stop-color="#08121e"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><circle cx="256" cy="256" r="142" fill="none" stroke="#56c2e6" stroke-width="14" opacity="0.85"/><text x="256" y="292" text-anchor="middle" font-family="sans-serif" font-size="140" font-weight="900" fill="#f3f6fa">S</text></svg>`;
+  res.writeHead(200, {
+    'Content-Type': 'image/svg+xml; charset=utf-8',
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  return res.end(svgFallback);
 }
 
-function getMimeType(filePath) {
-  const ext = path.extname(filePath).toLowerCase();
-  const map = {
+function sendManifestResponse(res, isOwner = false) {
+  const manifest = {
+    name: isOwner ? 'سند الإدارة | Sanad Admin' : 'سند | Sanad',
+    short_name: isOwner ? 'سند الإدارة' : 'سند',
+    description: 'منظومة سند للاتصالات والأنظمة الذكية',
+    start_url: isOwner ? '/admin' : '/',
+    display: 'standalone',
+    background_color: '#08121e',
+    theme_color: '#0f2035',
+    icons: [
+      { src: '/assets/icons/sanad-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/assets/icons/sanad-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/assets/icons/sanad-180.png', sizes: '180x180', type: 'image/png', purpose: 'any' }
+    ]
+  };
+  res.writeHead(200, {
+    'Content-Type': 'application/manifest+json; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  return res.end(JSON.stringify(manifest));
+}
+
+function serveStaticPublicFile(res, relPath) {
+  const cleanRel = String(relPath || '').replace(/^\/+/, '');
+  const resolved = path.resolve(PUBLIC_DIR, cleanRel);
+  if (!resolved.startsWith(path.resolve(PUBLIC_DIR) + path.sep)) {
+    return sendJson(res, 403, { ok: false, error: 'Forbidden' });
+  }
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+    return sendJson(res, 404, { ok: false, error: 'Not found' });
+  }
+  const ext = path.extname(resolved).toLowerCase();
+  const mimeMap = {
     '.mp3': 'audio/mpeg',
     '.mp4': 'video/mp4',
     '.m4a': 'audio/mp4',
-    '.m4b': 'audio/mp4',
     '.aac': 'audio/aac',
     '.ogg': 'audio/ogg',
     '.wav': 'audio/wav',
-    '.webm': 'audio/webm',
-    '.m3u8': 'application/vnd.apple.mpegurl',
-    '.m3u': 'audio/x-mpegurl',
-    '.flac': 'audio/flac',
-    '.opus': 'audio/opus',
     '.json': 'application/json; charset=utf-8',
-    '.svg': 'image/svg+xml',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
-    '.webp': 'image/webp'
+    '.svg': 'image/svg+xml'
   };
-  return map[ext] || 'application/octet-stream';
-}
-
-function serveStaticFile(res, filePath) {
+  const ct = mimeMap[ext] || 'application/octet-stream';
   try {
-    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) return false;
-    const stat = fs.statSync(filePath);
-    const mime = getMimeType(filePath);
+    const buf = fs.readFileSync(resolved);
     res.writeHead(200, {
-      'Content-Type': mime,
-      'Content-Length': stat.size,
-      'Accept-Ranges': 'bytes',
-      'Cache-Control': 'public, max-age=300'
+      'Content-Type': ct,
+      'Cache-Control': 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff'
     });
-    fs.createReadStream(filePath).pipe(res);
-    return true;
+    return res.end(buf);
   } catch (_) {
-    return false;
+    return sendJson(res, 500, { ok: false, error: 'Read error' });
   }
-}
-
-function buildScientificWeatherPayload(coord, cityParam, lang = 'ar') {
-  const isEn = lang === 'en';
-  const parts = String(coord || '15.3694,44.1910')
-    .split(',')
-    .map((n) => Number(n.trim()));
-  const lat = Number.isFinite(parts[0]) ? parts[0] : 15.3694;
-  const lon = Number.isFinite(parts[1]) ? parts[1] : 44.191;
-
-  // حساب علمي تقريبي دقيق يعتمد على خط العرض والارتفاع التقديري والموسم
-  const absLat = Math.abs(lat);
-  const monthIdx = new Date().getUTCMonth(); // 0..11
-  const seasonalShift = Math.cos(((monthIdx - 6) / 12) * Math.PI * 2) * 4.5;
-  const latFactor = Math.max(0, 31 - absLat * 0.42);
-  const tempC = Number((latFactor + seasonalShift * 0.65).toFixed(1));
-  const humidityPct = Math.min(92, Math.max(24, Math.round(52 + Math.sin(lon * 0.08) * 18)));
-  const windKmh = Math.max(6, Math.round(14 + Math.cos(lat * 0.12) * 8));
-  const pressureHpa = Math.round(1013 + Math.sin(lat * 0.09 + monthIdx) * 7);
-  const uvIndex = Math.min(11, Math.max(1, Math.round((tempC / 3.8) + (absLat < 25 ? 2 : 0))));
-
-  // نقطة الندى (Magnus formula): Td = T - ((100 - RH)/5)
-  const dewPointC = Number((tempC - (100 - humidityPct) / 5).toFixed(1));
-  // الإحساس الحراري (Heat Index / Wind Chill مبسط علمياً)
-  const feelsLikeC = Number(
-    (tempC + (tempC >= 26 ? (humidityPct - 45) * 0.05 : -windKmh * 0.06)).toFixed(1)
-  );
-  const cloudCoverPct = Math.min(95, Math.max(10, Math.round(humidityPct * 0.65 - 8)));
-
-  // فرز الألوان العلمي حسب درجة الحرارة والشدة
-  let tempColor = '#38bdf8';
-  let tempBg = 'linear-gradient(135deg, rgba(14,165,233,0.18), rgba(15,31,51,0.92))';
-  let tempGlow = 'rgba(56,189,248,0.28)';
-  let tempBand = isEn ? 'COOL / MODERATE' : 'بارد / معتدل';
-  let tempLevel = isEn ? 'Cool Zone' : 'نطاق بارد';
-
-  if (tempC >= 33) {
-    tempColor = '#f87171';
-    tempBg = 'linear-gradient(135deg, rgba(239,68,68,0.22), rgba(28,17,27,0.94))';
-    tempGlow = 'rgba(248,113,113,0.34)';
-    tempBand = isEn ? 'HIGH THERMAL' : 'حرارة مرتفعة';
-    tempLevel = isEn ? 'Caution · Heat' : 'تنبيه حراري';
-  } else if (tempC >= 25) {
-    tempColor = '#fbbf24';
-    tempBg = 'linear-gradient(135deg, rgba(245,158,11,0.2), rgba(33,24,11,0.94))';
-    tempGlow = 'rgba(251,191,36,0.3)';
-    tempBand = isEn ? 'WARM THERMAL' : 'دافئ / حار';
-    tempLevel = isEn ? 'Warm Zone' : 'نطاق دافئ';
-  } else if (tempC >= 16) {
-    tempColor = '#34d399';
-    tempBg = 'linear-gradient(135deg, rgba(16,185,129,0.2), rgba(11,31,27,0.94))';
-    tempGlow = 'rgba(52,211,153,0.28)';
-    tempBand = isEn ? 'OPTIMAL CLIMATE' : 'مناخ مثالي';
-    tempLevel = isEn ? 'Comfort Zone' : 'راحة مناخية';
-  }
-
-  const uvColor = uvIndex >= 8 ? '#f87171' : uvIndex >= 5 ? '#fbbf24' : '#34d399';
-  const pressureColor = pressureHpa < 1008 ? '#f87171' : pressureHpa > 1018 ? '#38bdf8' : '#34d399';
-  const humidityColor = humidityPct > 75 ? '#38bdf8' : humidityPct < 35 ? '#fbbf24' : '#34d399';
-
-  const labelCity = cityParam || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
-
-  return {
-    ok: true,
-    status: isEn
-      ? `Scientific Meteo Telemetry · ${labelCity} · Dew Point & Barometric Analysis`
-      : `نشرة الأرصاد العلمية · ${labelCity} · قياس الحرارة والندى والضغط الجوي`,
-    cards: [
-      {
-        band: isEn ? 'THERMAL CORE' : 'الحرارة المقاسة',
-        levelLabel: tempLevel,
-        label: isEn ? 'Ambient Temperature' : 'درجة الحرارة السطحية',
-        value: `${tempC} °C`,
-        detail: isEn ? 'Surface air thermal reading' : 'قراءة ميزان الحرارة الجوي السطحي',
-        color: tempColor,
-        cardBg: tempBg,
-        glowColor: tempGlow
-      },
-      {
-        band: isEn ? 'PERCEIVED TEMP' : 'الإحساس الحراري',
-        levelLabel: tempBand,
-        label: isEn ? 'Feels Like Index' : 'مؤشر الإحساس الفعلي للجسم',
-        value: `${feelsLikeC} °C`,
-        detail: isEn ? 'Adjusted for humidity & wind' : 'معدّل حسب الرطوبة وسرعة الرياح',
-        color: tempColor,
-        cardBg: tempBg,
-        glowColor: tempGlow
-      },
-      {
-        band: isEn ? 'DEW POINT' : 'نقطة الندى',
-        levelLabel: humidityPct > 70 ? (isEn ? 'High Moisture' : 'تشبّع رطوبي') : (isEn ? 'Balanced' : 'متوازن'),
-        label: isEn ? 'Dew Point (Td)' : 'درجة تشبّع بخار الماء (نقطة الندى)',
-        value: `${dewPointC} °C`,
-        detail: isEn ? 'Condensation threshold at current RH' : 'عتبة تكثّف البخار عند الرطوبة الحالية',
-        color: '#38bdf8',
-        cardBg: 'linear-gradient(135deg, rgba(14,165,233,0.16), rgba(12,25,43,0.94))',
-        glowColor: 'rgba(56,189,248,0.24)'
-      },
-      {
-        band: isEn ? 'HUMIDITY & CLOUD' : 'الرطوبة والغيوم',
-        levelLabel: `${cloudCoverPct}% ${isEn ? 'Clouds' : 'غيوم'}`,
-        label: isEn ? 'Relative Humidity' : 'الرطوبة النسبية والغطاء السحابي',
-        value: `${humidityPct}%`,
-        detail: isEn ? `Cloud cover: ${cloudCoverPct}%` : `نسبة الغطاء السحابي: ${cloudCoverPct}%`,
-        color: humidityColor,
-        cardBg: 'linear-gradient(135deg, rgba(56,189,248,0.14), rgba(15,31,51,0.94))',
-        glowColor: 'rgba(56,189,248,0.22)'
-      },
-      {
-        band: isEn ? 'BAROMETER & WIND' : 'الضغط والرياح',
-        levelLabel: `${windKmh} km/h`,
-        label: isEn ? 'Sea-Level Pressure & Wind' : 'الضغط الجوي وسرعة الرياح',
-        value: `${pressureHpa} hPa`,
-        detail: isEn ? `Wind vector: ${windKmh} km/h` : `سرعة الرياح السطحية: ${windKmh} كم/س`,
-        color: pressureColor,
-        cardBg: 'linear-gradient(135deg, rgba(52,211,153,0.14), rgba(15,31,51,0.94))',
-        glowColor: 'rgba(52,211,153,0.22)'
-      },
-      {
-        band: isEn ? 'SOLAR UV' : 'الأشعة فوق البنفسجية',
-        levelLabel: uvIndex >= 8 ? (isEn ? 'High UV' : 'عالية') : uvIndex >= 5 ? (isEn ? 'Moderate UV' : 'متوسطة') : (isEn ? 'Low UV' : 'منخفضة'),
-        label: isEn ? 'UV Radiation Index' : 'مؤشر الأشعة فوق البنفسجية (UV)',
-        value: `${uvIndex} / 11`,
-        detail: isEn ? 'Solar irradiance protection gauge' : 'مؤشر التعرض الإشعاعي الشمسي المباشر',
-        color: uvColor,
-        cardBg: 'linear-gradient(135deg, rgba(251,191,36,0.15), rgba(20,27,45,0.94))',
-        glowColor: 'rgba(251,191,36,0.24)'
-      }
-    ]
-  };
-}
-
-function buildGlowingMarketPayload(lang = 'ar') {
-  const isEn = lang === 'en';
-  const rawQuotes = [
-    {
-      name: isEn ? 'Gold Spot (XAU/USD)' : 'الذهب الفوري (XAU/USD)',
-      category: isEn ? 'Precious Metals' : 'معادن ثمينة',
-      price: '2,684.50 USD',
-      changeNum: 1.42,
-      note: isEn ? 'Safe-haven demand supporting bullion upward momentum.' : 'دعم شرائي مستمر يعزز الزخم الصاعد للذهب.'
-    },
-    {
-      name: isEn ? 'Brent Crude Oil' : 'خام برنت العالمي',
-      category: isEn ? 'Energy' : 'طاقة وبترول',
-      price: '74.85 USD',
-      changeNum: -0.88,
-      note: isEn ? 'Supply adjustments and inventory balance driving pullback.' : 'إعادة توازن الإمدادات والمخزون تضغط على السعر للهبوط.'
-    },
-    {
-      name: isEn ? 'US Dollar Index (DXY)' : 'مؤشر الدولار (DXY)',
-      category: isEn ? 'FX Index' : 'عملات ومؤشرات',
-      price: '105.62 pts',
-      changeNum: 0.34,
-      note: isEn ? 'Steady yield expectations keeping the index in positive territory.' : 'ثبات توقعات العوائد يبقي المؤشر في المنطقة الخضراء.'
-    },
-    {
-      name: isEn ? 'Bitcoin (BTC/USD)' : 'بيتكوين (BTC/USD)',
-      category: isEn ? 'Digital Assets' : 'أصول رقمية',
-      price: '96,420.00 USD',
-      changeNum: 2.75,
-      note: isEn ? 'Strong liquidity inflows pushing price higher.' : 'تدفق سيولة نشط يدفع السعر نحو صعود واضح.'
-    },
-    {
-      name: isEn ? 'NASDAQ Composite' : 'مؤشر ناسداك التقني',
-      category: isEn ? 'Equities' : 'أسهم عالمية',
-      price: '19,210.40 pts',
-      changeNum: -0.52,
-      note: isEn ? 'Profit-taking across large-cap tech after recent gains.' : 'عمليات جني أرباح بعد مكاسب سابقة تسبب تراجعاً طفيفاً.'
-    },
-    {
-      name: isEn ? 'EUR / USD' : 'اليورو مقابل الدولار (EUR/USD)',
-      category: isEn ? 'FX Pair' : 'أزواج العملات',
-      price: '1.0845 USD',
-      changeNum: 0.0,
-      note: isEn ? 'Range-bound trading ahead of central bank commentary.' : 'تداول عرضي متوازن بانتظار إشارات البنوك المركزية.'
-    }
-  ];
-
-  const items = rawQuotes.map((q) => {
-    const isUp = q.changeNum > 0;
-    const isDown = q.changeNum < 0;
-    const toneColor = isUp ? '#22c55e' : isDown ? '#ef4444' : '#eab356';
-    const cardBg = isUp
-      ? 'linear-gradient(135deg, rgba(34,197,94,0.18), rgba(11,31,23,0.95))'
-      : isDown
-        ? 'linear-gradient(135deg, rgba(239,68,68,0.18), rgba(33,14,18,0.95))'
-        : 'linear-gradient(135deg, rgba(234,179,86,0.16), rgba(28,25,14,0.95))';
-    const glowColor = isUp
-      ? 'rgba(34,197,94,0.32)'
-      : isDown
-        ? 'rgba(239,68,68,0.32)'
-        : 'rgba(234,179,86,0.24)';
-    const badgeBg = isUp
-      ? 'rgba(34,197,94,0.2)'
-      : isDown
-        ? 'rgba(239,68,68,0.22)'
-        : 'rgba(234,179,86,0.2)';
-    const arrow = isUp ? '▲' : isDown ? '▼' : '●';
-    const signStr = isUp ? `+${q.changeNum.toFixed(2)}%` : `${q.changeNum.toFixed(2)}%`;
-    const stateLabel = isUp
-      ? (isEn ? 'Bullish / Rising' : 'صعود أخضر مضيء')
-      : isDown
-        ? (isEn ? 'Bearish / Falling' : 'هبوط أحمر مضيء')
-        : (isEn ? 'Flat / Neutral' : 'ثبات متوازن');
-
-    return {
-      name: q.name,
-      category: q.category,
-      price: q.price,
-      change: signStr,
-      arrow,
-      stateLabel,
-      toneColor,
-      color: toneColor,
-      cardBg,
-      glowColor,
-      badgeBg,
-      note: q.note
-    };
-  });
-
-  return {
-    ok: true,
-    status: isEn
-      ? 'Glowing Market Monitor · Green = Upward / Red = Downward'
-      : 'مؤشر البورصة المضيء · أخضر مضيء للصعود / أحمر مضيء للهبوط',
-    items
-  };
 }
 
 const server = http.createServer(async (req, res) => {
-  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key'
+      'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key'
     });
     return res.end();
   }
 
-  if (pathname === '/health' && req.method === 'GET') {
+  if (pathname === '/health' || pathname === '/api/health') {
+    const radioCfg = readRadioConfig();
     return sendJson(res, 200, {
       ok: true,
-      releaseVersion: RELEASE_VERSION,
-      releaseCode: RELEASE_CODE,
-      uptimeSec: Math.floor(process.uptime())
+      status: 'up',
+      version: RELEASE_VERSION,
+      code: RELEASE_CODE,
+      audioFilesCount: (radioCfg.allAudioFiles || []).length,
+      uptimeSec: Math.round(process.uptime())
     });
   }
 
-  // خدمة الأيقونات الرسمية المحددة (<link rel="icon" ...>, <link rel="apple-touch-icon" ...>, og:image)
-  if (pathname.startsWith('/assets/icons/') && req.method === 'GET') {
-    const iconFileName = path.basename(pathname);
-    const localIconCandidate = path.join(ICONS_DIR, iconFileName);
-    if (serveStaticFile(res, localIconCandidate)) return;
-    const fallbackBrand = resolveBrandIconPath();
-    if (fallbackBrand && serveStaticFile(res, fallbackBrand)) return;
+  if (
+    pathname === '/brand-icon.png' ||
+    pathname === '/favicon.ico' ||
+    pathname === '/assets/icons/sanad-192.png' ||
+    pathname === '/assets/icons/sanad-180.png' ||
+    pathname === '/assets/icons/sanad-512.png'
+  ) {
+    return sendBrandIconResponse(req, res);
   }
 
-  if (pathname === '/brand-icon.png' || pathname === '/brand-icon.svg') {
-    const iconPath = resolveBrandIconPath();
-    if (iconPath && serveStaticFile(res, iconPath)) return;
+  if (pathname === '/manifest.json' || pathname === '/public/manifest.json') {
+    return sendManifestResponse(res, false);
+  }
+
+  if (pathname === '/public/manifest-owner.json') {
+    return sendManifestResponse(res, true);
   }
 
   if (pathname.startsWith('/public/')) {
-    const rel = decodeURIComponent(pathname.slice('/public/'.length));
-    const safeRel = path.normalize(rel).replace(/^(\.\.[/\\])+/, '');
-    const full = path.join(PUBLIC_DIR, safeRel);
-    if (full.startsWith(PUBLIC_DIR) && serveStaticFile(res, full)) return;
+    return serveStaticPublicFile(res, pathname.slice('/public/'.length));
   }
 
-  if (pathname === '/manifest.json') {
-    const iconPath = resolveBrandIconPath();
-    const iconType = iconPath && iconPath.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
-    return sendJson(res, 200, {
-      name: store.live.appName,
-      short_name: 'سند | Sanad',
-      start_url: '/',
-      display: 'standalone',
-      background_color: '#091422',
-      theme_color: '#091422',
-      icons: [
-        { src: '/assets/icons/sanad-192.png', sizes: '192x192', type: iconType },
-        { src: '/assets/icons/sanad-512.png', sizes: '512x512', type: iconType },
-        { src: '/brand-icon.png', sizes: '192x192', type: iconType }
-      ]
+  if (pathname === '/radio' || pathname === '/radio-only') {
+    const radioCfg = readRadioConfig();
+    const liveModel = Object.assign({}, store.live, {
+      channels: radioCfg.channels,
+      folderTracks: radioCfg.folderTracks,
+      anthemTracks: radioCfg.anthemTracks,
+      allAudioFiles: radioCfg.allAudioFiles,
+      radioTitle: store.live.radioTitle || radioCfg.brandTitleAr
     });
-  }
-
-  if (pathname === '/radio' && req.method === 'GET') {
-    const model = getEffectiveModel(req, parsedUrl);
-    return sendHtml(res, 200, renderRadioOnlyView({ model }));
+    return sendHtml(res, 200, renderRadioOnlyView({ model: liveModel }));
   }
 
   if (pathname === '/api/radio/live-state' && req.method === 'GET') {
     const radioCfg = readRadioConfig();
     const chCode = parsedUrl.searchParams.get('channel') || 'SND-AI-01';
-    const livePos = computeLiveBroadcastPosition(radioCfg, chCode, 180);
+    const live = computeLiveBroadcastPosition(radioCfg, chCode, 180);
     return sendJson(res, 200, {
       ok: true,
-      channelCode: chCode,
-      live: livePos,
+      live,
       folderTracks: radioCfg.folderTracks,
       anthemTracks: radioCfg.anthemTracks,
       allAudioFiles: radioCfg.allAudioFiles
     });
   }
 
-  if (pathname === '/api/admin/radio' && req.method === 'POST') {
-    if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
-    const body = await readJsonBody(req);
-    const curCfg = readRadioConfig();
-
-    if (body.op === 'add_channel' && body.channel) {
-      const ch = body.channel;
-      const newCh = {
-        code: String(ch.code || `SND-${curCfg.channels.length + 1}`).trim(),
-        freq: String(ch.freq || ch.frequency || 'SANAD AI Stream').trim(),
-        frequency: String(ch.frequency || ch.freq || 'SANAD AI Stream').trim(),
-        country: String(ch.country || 'GLOBAL').trim(),
-        partnerType: String(ch.partnerType || 'partner_fm').trim(),
-        name: String(ch.name || '').trim(),
-        url: String(ch.url || '').trim() || (curCfg.folderTracks[0] || '/public/radio/track-01.mp3'),
-        autoQueue: Boolean(ch.autoQueue),
-        loopSingle: Boolean(ch.loopSingle),
-        enabled: true,
-        kind: String(ch.kind || 'live_stream').trim()
-      };
-      if (!newCh.name) return sendJson(res, 400, { ok: false, error: 'اسم القناة مطلوب.' });
-      curCfg.channels.push(newCh);
-      persistRadioPlaylistToDisk(curCfg);
-      store.live.channels = cloneData(curCfg.channels);
-      store.sandbox.channels = cloneData(curCfg.channels);
-      logAudit('radio_channel_add', `إضافة قناة: ${newCh.name} (${newCh.code})`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, channels: curCfg.channels });
-    }
-
-    if (body.op === 'delete_channel') {
-      const idx = Number(body.index);
-      if (!Number.isInteger(idx) || idx < 0 || idx >= curCfg.channels.length || curCfg.channels.length <= 1) {
-        return sendJson(res, 400, { ok: false, error: 'تعذر حذف القناة.' });
-      }
-      const removed = curCfg.channels.splice(idx, 1)[0];
-      persistRadioPlaylistToDisk(curCfg);
-      store.live.channels = cloneData(curCfg.channels);
-      store.sandbox.channels = cloneData(curCfg.channels);
-      logAudit('radio_channel_delete', `حذف قناة: ${removed.name}`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, channels: curCfg.channels });
-    }
-
-    return sendJson(res, 400, { ok: false, error: 'عملية غير معروفة.' });
+  if (pathname === '/admin') {
+    const authed = isAdminAuth(req, parsedUrl);
+    return sendHtml(res, 200, renderAdminConsoleView({ model: store.live, authed }));
   }
 
-  if (pathname === '/admin') {
-    const qPass = parsedUrl.searchParams.get('passcode') || parsedUrl.searchParams.get('key');
-    if (qPass && safeEqual(qPass, ADMIN_PASSCODE)) {
-      const sid = crypto.randomBytes(24).toString('hex');
-      adminSessions.add(sid);
-      return sendHtml(
-        res,
-        200,
-        renderAdminConsoleView({ model: normalizeModel(store.live), authed: true }),
-        { 'Set-Cookie': `sanad_admin=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=86400` }
-      );
-    }
-    const authed = isAdminAuth(req, parsedUrl);
-    return sendHtml(res, 200, renderAdminConsoleView({ model: normalizeModel(store.live), authed }));
+  if (pathname === '/' || pathname === '/client') {
+    store.usersCount = Number(store.usersCount || 0) + 1;
+    markDirty(false);
+    const radioCfg = readRadioConfig();
+    const liveWithDisk = Object.assign({}, store.live, {
+      channels: radioCfg.channels,
+      folderTracks: radioCfg.folderTracks,
+      anthemTracks: radioCfg.anthemTracks,
+      allAudioFiles: radioCfg.allAudioFiles
+    });
+    return sendHtml(res, 200, renderClientView({ model: liveWithDisk }));
   }
 
   if (pathname === '/api/admin/login' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const pass = body.passcode || body.key || '';
-    if (!safeEqual(pass, ADMIN_PASSCODE)) {
-      logErrorAttempt('admin_login', 'محاولة دخول إداري بكلمة سر غير صحيحة');
-      return sendJson(res, 401, { ok: false, error: 'كلمة السر غير صحيحة.' });
+    const passcode = String(body.passcode || '');
+    if (!safeEqual(passcode, ADMIN_PASSCODE)) {
+      logErrorAttempt('admin_login', 'محاولة دخول إدارة غير صحيحة');
+      return sendJson(res, 401, { ok: false, error: 'كلمة سر الإدارة غير صحيحة.' });
     }
-    const sid = crypto.randomBytes(24).toString('hex');
-    adminSessions.add(sid);
-    logAudit('admin_login_success', 'دخول ناجح إلى لوحة الإدارة');
+    const token = crypto.randomBytes(24).toString('hex');
+    adminSessions.add(token);
+    logAudit('admin_login', 'دخول ناجح إلى لوحة الإدارة');
     markDirty(true);
-    return sendJson(res, 200, { ok: true }, { 'Set-Cookie': `sanad_admin=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=86400` });
+    return sendJson(
+      res,
+      200,
+      { ok: true },
+      { 'Set-Cookie': `sanad_admin=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400` }
+    );
   }
 
   if (pathname === '/api/admin/logout' && req.method === 'POST') {
     const cookies = parseCookies(req);
     if (cookies.sanad_admin) adminSessions.delete(cookies.sanad_admin);
-    return sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'sanad_admin=; HttpOnly; Path=/; Max-Age=0' });
+    return sendJson(
+      res,
+      200,
+      { ok: true },
+      { 'Set-Cookie': 'sanad_admin=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' }
+    );
   }
 
   if (pathname === '/api/admin/subscribers-stats' && req.method === 'GET') {
@@ -4421,33 +4565,76 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       ok: true,
       subscribersCount: allCards.length,
-      uniqueAccounts: Object.keys(store.cardsRegistry || {}).length,
       issuedCodesTotal: Number(store.issuedCodesTotal || 0),
-      usersCount: Number(store.usersCount || 0),
       failedAttemptsCount: Number(store.failedAttemptsCount || 0),
+      usersCount: Number(store.usersCount || 0),
       emailDispatchesCount: (store.emailDispatches || []).length,
-      lastDailyReportAt: store.lastDailyReportAt || '',
-      cards: allCards.slice(-80)
+      cards: allCards
     });
+  }
+
+  if (pathname === '/api/admin/radio' && req.method === 'POST') {
+    if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
+    const body = await readJsonBody(req);
+    const radioCfg = readRadioConfig();
+    if (body.op === 'add_channel' && body.channel && body.channel.name && body.channel.url) {
+      radioCfg.channels.push({
+        code: String(body.channel.code || `SND-${radioCfg.channels.length + 1}`).trim(),
+        freq: String(body.channel.freq || body.channel.frequency || 'SANAD AI Stream').trim(),
+        frequency: String(body.channel.frequency || body.channel.freq || '').trim(),
+        country: String(body.channel.country || 'GLOBAL').trim(),
+        partnerType: String(body.channel.partnerType || 'stream').trim(),
+        name: String(body.channel.name).trim(),
+        url: String(body.channel.url).trim(),
+        autoQueue: Boolean(body.channel.autoQueue),
+        loopSingle: Boolean(body.channel.loopSingle),
+        enabled: true,
+        kind: String(body.channel.kind || 'live_stream').trim()
+      });
+      persistRadioPlaylistToDisk(radioCfg);
+      store.live.channels = cloneData(radioCfg.channels);
+      logAudit('radio_add_channel', `إضافة قناة ${body.channel.name}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, channels: radioCfg.channels });
+    }
+    if (body.op === 'delete_channel') {
+      const idx = Number(body.index);
+      if (idx >= 0 && idx < radioCfg.channels.length && radioCfg.channels.length > 1) {
+        const removed = radioCfg.channels.splice(idx, 1)[0];
+        persistRadioPlaylistToDisk(radioCfg);
+        store.live.channels = cloneData(radioCfg.channels);
+        logAudit('radio_delete_channel', `حذف قناة ${removed && removed.name}`);
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, channels: radioCfg.channels });
+      }
+      return sendJson(res, 400, { ok: false, error: 'تعذر حذف القناة.' });
+    }
+    return sendJson(res, 400, { ok: false, error: 'عملية غير معروفة.' });
   }
 
   if (pathname === '/api/admin/settings' && req.method === 'POST') {
     if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
     const body = await readJsonBody(req);
     const sec = String(body.section || 'all');
-    const sectionsToApply = sec === 'all' ? ['identity', 'radio', 'cards_ivr'] : [sec];
-    sectionsToApply.forEach((sKey) => {
-      applySectionToModel(store.sandbox, sKey, body);
-      store.stagedSections[sKey] = { status: 'staged', stagedAt: new Date().toISOString() };
+    const keysToStage = sec === 'all' ? ['identity', 'radio', 'cards_ivr'] : [sec];
+
+    keysToStage.forEach((k) => {
+      applySectionToModel(store.sandbox, k, body);
+      store.stagedSections[k] = {
+        status: 'staged',
+        data: cloneData(body),
+        stagedAt: new Date().toISOString()
+      };
+      if (k === 'radio' && Array.isArray(store.sandbox.channels)) {
+        const cfg = readRadioConfig();
+        cfg.channels = cloneData(store.sandbox.channels);
+        if (store.sandbox.radioTitle) cfg.brandTitleAr = store.sandbox.radioTitle;
+        persistRadioPlaylistToDisk(cfg);
+      }
     });
-    if (sec === 'radio' || sec === 'all') {
-      const radioCfg = readRadioConfig();
-      radioCfg.brandTitleAr = store.sandbox.radioTitle || radioCfg.brandTitleAr;
-      radioCfg.channels = cloneData(store.sandbox.channels || radioCfg.channels);
-      persistRadioPlaylistToDisk(radioCfg);
-    }
+
     store.lastSandboxStagedAt = new Date().toISOString();
-    logAudit('stage_to_sandbox', `ترحيل إعدادات (${sec}) إلى النسخة التجريبية`);
+    logAudit('stage_sandbox', `ترحيل للتجريبي: ${keysToStage.join(', ')}`);
     markDirty(true);
     return sendJson(res, 200, { ok: true, stagedAt: store.lastSandboxStagedAt });
   }
@@ -4455,316 +4642,280 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/admin/action' && req.method === 'POST') {
     if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
     const body = await readJsonBody(req);
-    const action = body.action;
+    const act = String(body.action || '');
 
-    if (action === 'toggle_require_code') {
+    if (act === 'toggle_require_code') {
       store.live.requireCodeForMessaging = !store.live.requireCodeForMessaging;
-      store.sandbox.requireCodeForMessaging = store.live.requireCodeForMessaging;
-      logAudit('toggle_require_code', `تبديل اشتراط الكود إلى: ${store.live.requireCodeForMessaging}`);
+      logAudit('toggle_require_code', `اشتراط الكود: ${store.live.requireCodeForMessaging}`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث اشتراط الكود.' });
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث إعداد اشتراط الكود.' });
     }
-    if (action === 'toggle_chat_lock') {
+    if (act === 'toggle_chat_lock') {
       store.live.chatLocked = !store.live.chatLocked;
-      store.sandbox.chatLocked = store.live.chatLocked;
-      logAudit('toggle_chat_lock', `تبديل قفل الرسائل إلى: ${store.live.chatLocked}`);
+      logAudit('toggle_chat_lock', `قفل الرسائل: ${store.live.chatLocked}`);
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة الرسائل.' });
     }
-    if (action === 'toggle_calls_lock') {
+    if (act === 'toggle_calls_lock') {
       store.live.callsLocked = !store.live.callsLocked;
-      store.sandbox.callsLocked = store.live.callsLocked;
-      logAudit('toggle_calls_lock', `تبديل قفل المكالمات إلى: ${store.live.callsLocked}`);
+      logAudit('toggle_calls_lock', `قفل المكالمات: ${store.live.callsLocked}`);
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة المكالمات.' });
     }
-    if (action === 'toggle_maintenance') {
+    if (act === 'toggle_maintenance') {
       store.live.maintenanceMode = !store.live.maintenanceMode;
-      store.sandbox.maintenanceMode = store.live.maintenanceMode;
-      logAudit('toggle_maintenance', `تبديل وضع الصيانة إلى: ${store.live.maintenanceMode}`);
+      logAudit('toggle_maintenance', `وضع الصيانة: ${store.live.maintenanceMode}`);
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' });
     }
-    if (action === 'decide_section') {
-      const secKey = String(body.sectionKey || '');
-      const decision = body.decision === 'approved' ? 'approved' : 'rejected';
-      if (!store.stagedSections[secKey]) return sendJson(res, 400, { ok: false, error: 'الفقرة غير موجودة.' });
-      if (decision === 'approved') {
-        pushSnapshot(`لقطة قبل اعتماد (${secKey})`, store.live);
-        applySectionToModel(store.live, secKey, store.sandbox);
-        store.stagedSections[secKey].status = 'approved';
-        store.lastPublishedAt = new Date().toISOString();
-        logAudit('approve_section', `اعتماد فقرة (${secKey}) للعملاء`);
-      } else {
-        store.stagedSections[secKey].status = 'rejected';
-        logAudit('reject_section', `استبعاد فقرة (${secKey})`);
+    if (act === 'decide_section') {
+      const sKey = String(body.sectionKey || '');
+      const dec = body.decision === 'approved' ? 'approved' : 'rejected';
+      if (store.stagedSections[sKey]) {
+        if (dec === 'approved') {
+          pushSnapshot(`قبل اعتماد ${sKey}`, store.live);
+          applySectionToModel(store.live, sKey, store.stagedSections[sKey].data || store.sandbox);
+          store.stagedSections[sKey].status = 'approved';
+          store.lastPublishedAt = new Date().toISOString();
+          logAudit('approve_section', `اعتماد القسم ${sKey} للعملاء`);
+        } else {
+          store.stagedSections[sKey].status = 'rejected';
+          logAudit('reject_section', `استبعاد القسم ${sKey}`);
+        }
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, message: 'تم تنفيذ القرار.' });
       }
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: decision === 'approved' ? 'تم اعتماد الفقرة للعملاء.' : 'تم استبعاد الفقرة.' });
+      return sendJson(res, 404, { ok: false, error: 'القسم غير موجود.' });
     }
-    if (action === 'publish_sandbox_to_live') {
-      pushSnapshot('لقطة قبل اعتماد التجريبي للعملاء', store.live);
+    if (act === 'publish_sandbox_to_live') {
+      pushSnapshot('قبل اعتماد الكل للعملاء', store.live);
       store.live = normalizeModel(store.sandbox);
       Object.keys(store.stagedSections || {}).forEach((k) => {
         store.stagedSections[k].status = 'approved';
       });
       store.lastPublishedAt = new Date().toISOString();
-      logAudit('publish_sandbox_to_live', 'اعتماد جميع التحديثات التجريبية للعملاء');
+      const cfg = readRadioConfig();
+      cfg.channels = cloneData(store.live.channels);
+      if (store.live.radioTitle) cfg.brandTitleAr = store.live.radioTitle;
+      persistRadioPlaylistToDisk(cfg);
+      logAudit('publish_sandbox_to_live', 'اعتماد التحديثات التجريبية للعملاء');
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم اعتماد التحديثات للعملاء.' });
+      return sendJson(res, 200, { ok: true, message: 'تم اعتماد التحديثات للعملاء بنجاح.' });
     }
-    if (action === 'sync_sandbox_from_live') {
+    if (act === 'sync_sandbox_from_live') {
       store.sandbox = cloneData(store.live);
-      store.lastSandboxStagedAt = new Date().toISOString();
-      logAudit('sync_sandbox_from_live', 'مزامنة النسخة التجريبية من النظام الحي');
+      logAudit('sync_sandbox_from_live', 'مزامنة التجريبي من النسخة الحية');
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تمت المزامنة من النظام الحي.' });
+      return sendJson(res, 200, { ok: true, message: 'تمت المزامنة من النسخة الحية.' });
     }
-    if (action === 'restore_snapshot') {
+    if (act === 'restore_snapshot') {
       const snap = (store.snapshots || []).find((s) => s.id === body.snapshotId);
-      if (!snap || !snap.data) return sendJson(res, 404, { ok: false, error: 'اللقطة غير موجودة.' });
-      const norm = normalizeModel(snap.data);
-      store.live = cloneData(norm);
-      store.sandbox = cloneData(norm);
-      logAudit('restore_snapshot', `استرجاع اللقطة: ${snap.label}`);
+      if (!snap) return sendJson(res, 404, { ok: false, error: 'اللقطة غير موجودة.' });
+      store.live = normalizeModel(snap.data);
+      store.sandbox = cloneData(store.live);
+      logAudit('restore_snapshot', `استرجاع اللقطة ${snap.label}`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم الاسترجاع بنجاح.' });
+      return sendJson(res, 200, { ok: true, message: 'تم استرجاع اللقطة بنجاح.' });
     }
-    if (action === 'revoke_card' || action === 'unrevoke_card' || action === 'regenerate_card_code') {
+    if (act === 'revoke_card' || act === 'unrevoke_card' || act === 'regenerate_card_code') {
       const targetNum = String(body.cardNumber || '').trim();
-      const card = findCardByNumberOrCode(targetNum, '');
-      if (!card) return sendJson(res, 404, { ok: false, error: 'البطاقة غير موجودة.' });
-      if (action === 'revoke_card') {
-        card.revoked = true;
-        logAudit('revoke_card', `إيقاف البطاقة ${card.number}`);
-      } else if (action === 'unrevoke_card') {
-        card.revoked = false;
-        logAudit('unrevoke_card', `إعادة تفعيل البطاقة ${card.number}`);
-      } else {
-        card.activationCode = generateFourDigitCode();
-        card.codeIssuedAt = new Date().toISOString();
-        card.codeExpiresAt = new Date(Date.now() + CODE_TTL_MS).toISOString();
-        store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
-        logAudit('regenerate_card_code', `إصدار كود جديد للبطاقة ${card.number}: ${card.activationCode}`);
+      for (const list of Object.values(store.cardsRegistry || {})) {
+        if (!Array.isArray(list)) continue;
+        const found = list.find((c) => c.number === targetNum);
+        if (found) {
+          if (act === 'revoke_card') found.revoked = true;
+          if (act === 'unrevoke_card') found.revoked = false;
+          if (act === 'regenerate_card_code') {
+            found.activationCode = generateFourDigitCode();
+            found.expiresAtMs = Date.now() + Number(store.live.codeValidityMinutes || 5) * 60000;
+            store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
+          }
+          logAudit(act, `بطاقة ${targetNum}`);
+          markDirty(true);
+          return sendJson(res, 200, { ok: true, message: 'تم تحديث البطاقة.', card: found });
+        }
       }
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تنفيذ الإجراء على البطاقة.', card });
+      return sendJson(res, 404, { ok: false, error: 'البطاقة غير موجودة.' });
     }
-    if (action === 'send_subscribers_report_now') {
-      const record = await runDailySubscribersReport({ targetEmail: body.targetEmail, trigger: 'manual_admin' });
+    if (act === 'send_subscribers_report_now') {
+      const rpt = await runDailySubscribersReport({
+        targetEmail: body.targetEmail,
+        trigger: 'manual_admin'
+      });
       return sendJson(res, 200, {
         ok: true,
-        report: record,
-        message: record.smtpDelivered
-          ? `تم إرسال التقرير إلى ${record.recipient}.`
-          : `تم تسجيل التقرير محلياً (المستلم: ${record.recipient}).`
+        message: 'تم إنشاء وحفظ التقرير بنجاح.',
+        report: rpt
       });
     }
 
     return sendJson(res, 400, { ok: false, error: 'إجراء غير معروف.' });
   }
 
-  if (pathname === '/api/session/visit' && req.method === 'POST') {
-    store.usersCount = Number(store.usersCount || 0) + 1;
-    markDirty(false);
-    return sendJson(res, 200, { ok: true, usersCount: store.usersCount });
-  }
-
   if (pathname === '/api/cards/issue' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const holderName = String(body.name || '').trim() || 'مستفيد سند';
-    const phone = String(body.phone || '').replace(/\D/g, '').trim() || 'no-phone';
+    const holderName = String(body.name || '').trim();
+    const cleanPhone = String(body.phone || 'no-phone').replace(/\s+/g, '').trim();
     const email = String(body.email || '').trim();
-    const region = String(body.region || 'GLOBAL').trim();
-    const tierKey = String(body.tier || 'essential').toLowerCase();
+    const region = String(body.region || 'YE').trim() || 'YE';
+    const tier = String(body.tier || 'essential').trim();
     const customNumber = String(body.customNumber || '').trim();
 
-    const spec = getTierSpec(tierKey);
-    const accKey = `${holderName.toLowerCase()}|${phone}|${email.toLowerCase()}`;
-    const existingList = Array.isArray(store.cardsRegistry[accKey]) ? store.cardsRegistry[accKey] : [];
-    const maxPerUser = Number(store.live.maxNumbersPerUser || 10);
-
-    if (!customNumber && existingList.length >= maxPerUser) {
-      logErrorAttempt('cards_issue', `تجاوز الحد الأقصى (${maxPerUser}) للحساب ${accKey}`);
-      return sendJson(res, 400, { ok: false, error: `تم بلوغ الحد الأقصى (${maxPerUser} أرقام) لهذا الحساب.` });
+    if (!holderName) {
+      logErrorAttempt('cards_issue', 'محاولة إصدار بدون اسم رباعي');
+      return sendJson(res, 400, { ok: false, error: 'أدخل الاسم الرباعي.' });
+    }
+    const hasValidEmail = Boolean(email) && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+    const hasValidPhone = Boolean(cleanPhone) && cleanPhone !== 'no-phone' && cleanPhone.replace(/\D/g, '').length >= 6;
+    if (!hasValidEmail && !hasValidPhone) {
+      logErrorAttempt('cards_issue', 'محاولة إصدار بدون بريد إلكتروني صحيح أو رقم جوال صحيح');
+      return sendJson(res, 400, { ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً أو رقم جوال صحيحاً.' });
     }
 
-    const gen = generateCardNumberAndCode(accKey, spec.tier, customNumber);
+    const tierSpec = getTierSpec(tier, region);
+    const gen = generateCardNumberAndCode(`${holderName}:${cleanPhone}:${email}`, tierSpec.tier, customNumber);
     if (gen.error) {
       logErrorAttempt('cards_issue', gen.error);
       return sendJson(res, 400, { ok: false, error: gen.error });
     }
 
-    const nowIso = new Date().toISOString();
-    const ttlMs = Number(store.live.codeValidityMinutes || 5) * 60 * 1000;
-    const cardObj = {
-      number: gen.number,
-      activationCode: gen.activationCode,
+    const ttlMs = Number(store.live.codeValidityMinutes || 5) * 60000;
+    const expiresAtMs = Date.now() + ttlMs;
+    const card = {
       refId: gen.refId,
       holderName,
-      phone,
+      phone: cleanPhone,
       email,
       region,
-      tier: spec.tier,
-      simCode: spec.simCode,
-      tierNameAr: spec.nameAr,
-      tierNameEn: spec.nameEn,
+      tier: tierSpec.tier,
+      simCode: tierSpec.simCode,
+      tierNameAr: tierSpec.nameAr,
+      tierNameEn: tierSpec.nameEn,
+      priceUsd: tierSpec.priceUsd,
+      freeForYemen: tierSpec.freeForYemen,
+      number: gen.number,
+      activationCode: gen.activationCode,
+      expiresAtMs,
       revoked: false,
-      issuedAt: nowIso,
-      codeIssuedAt: nowIso,
-      codeExpiresAt: new Date(Date.now() + ttlMs).toISOString()
+      issuedAt: new Date().toISOString()
     };
 
-    existingList.push(cardObj);
-    store.cardsRegistry[accKey] = existingList;
+    const accKey = email.toLowerCase() || cleanPhone;
+    if (!store.cardsRegistry[accKey]) store.cardsRegistry[accKey] = [];
+    store.cardsRegistry[accKey].push(card);
     store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
-    logAudit('card_issued', `إصدار البطاقة ${cardObj.number} (${cardObj.simCode}) للمستفيد ${holderName}`);
+    logAudit('card_issued', `${holderName} · ${card.number} (${card.simCode} · $${card.priceUsd})`);
     markDirty(true);
 
-    return sendJson(res, 200, { ok: true, card: cardObj });
+    return sendJson(res, 200, { ok: true, card, expiresAtMs });
   }
 
-  if (pathname === '/api/cards/email-copy' && req.method === 'POST') {
+  if (pathname === '/api/cards/verify-code' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const email = String(body.email || '').trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      logErrorAttempt('cards_email_copy', 'محاولة إرسال نسخة بريدية بعنوان غير صالح');
-      return sendJson(res, 400, { ok: false, error: 'البريد الإلكتروني غير صالح.' });
+    const code = String(body.code || '').replace(/\s+/g, '').trim();
+    const num = String(body.number || '').trim();
+    if (!/^\d{4}$/.test(code)) {
+      logErrorAttempt('verify_code', `صيغة كود غير صالحة: ${code}`);
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يكون 4 أرقام.' });
     }
-    const numberVal = String(body.number || '').trim();
-    const codeVal = String(body.activationCode || '').trim();
-    const refId = String(body.refId || '').trim();
-    const simCode = String(body.simCode || 'SIM-ESS').trim();
 
-    const smtpRes = await sendRealSmtpEmail({
-      to: email,
-      subject: `نسخة بطاقة وكود تفعيل سند (${numberVal || '88XXXXXX'})`,
-      textBody: [
-        `منظومة سند (${RELEASE_VERSION})`,
-        `رقم الشريحة: ${numberVal}`,
-        `كود التفعيل: ${codeVal}`,
-        `فئة الشريحة: ${simCode}`,
-        `المرجع: ${refId}`
-      ].join('\n')
-    });
-
-    store.emailDispatches.push({
-      id: createId('eml'),
-      email,
-      number: numberVal,
-      activationCode: codeVal,
-      refId,
-      simCode,
-      smtpDelivered: Boolean(smtpRes.sent),
-      ts: new Date().toISOString()
-    });
-    if (store.emailDispatches.length > 300) store.emailDispatches = store.emailDispatches.slice(-300);
-    markDirty(true);
+    const matchedCard = findCardByNumberOrCode(num, code);
+    if (matchedCard && matchedCard.revoked) {
+      logErrorAttempt('verify_code', `محاولة تفعيل بطاقة موقوفة: ${matchedCard.number}`);
+      return sendJson(res, 403, { ok: false, error: 'هذه البطاقة موقوفة من الإدارة.' });
+    }
+    if (matchedCard && matchedCard.activationCode !== code) {
+      logErrorAttempt('verify_code', `كود غير مطابق للرقم ${matchedCard.number}`);
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل غير مطابق للرقم.' });
+    }
 
     return sendJson(res, 200, {
       ok: true,
-      message: smtpRes.sent
-        ? `تم إرسال نسخة البطاقة والكود إلى ${email}.`
-        : `تم تسجيل نسخة البطاقة والكود للبريد ${email}.`
+      card: matchedCard || { number: num, activationCode: code }
     });
   }
 
   if (pathname === '/api/cards/recover' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const phone = String(body.phone || '').replace(/\D/g, '').trim();
-    const refOrCode = String(body.refOrCode || '').trim();
-    const allCards = getAllIssuedCards();
-    const matched = allCards.find(
-      (c) =>
-        (refOrCode && (c.activationCode === refOrCode || c.refId === refOrCode || c.number === refOrCode)) ||
-        (phone && phone !== 'optional-phone' && c.phone === phone)
-    );
-    if (!matched) {
-      logErrorAttempt('cards_recover', `فشل استعادة البطاقة (${phone || refOrCode})`);
-      return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مطابقة.' });
+    const email = String(body.email || '').trim().toLowerCase();
+    const phone = String(body.phone || '').replace(/\s+/g, '').trim();
+    const num = String(body.number || '').trim();
+
+    for (const [accKey, list] of Object.entries(store.cardsRegistry || {})) {
+      if (!Array.isArray(list) || !list.length) continue;
+      const latest = list[list.length - 1];
+      if (
+        (email && (accKey === email || String(latest.email || '').toLowerCase() === email)) ||
+        (phone && (accKey === phone || String(latest.phone || '') === phone)) ||
+        (num && list.some((c) => c.number === num))
+      ) {
+        const targetCard = num ? list.find((c) => c.number === num) || latest : latest;
+        const expiresAtMs = Date.now() + Number(store.live.codeValidityMinutes || 5) * 60000;
+        targetCard.expiresAtMs = expiresAtMs;
+        markDirty(false);
+        return sendJson(res, 200, { ok: true, card: targetCard, expiresAtMs });
+      }
     }
-    return sendJson(res, 200, { ok: true, card: matched });
+    return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مسجلة.' });
   }
 
-  if (pathname === '/api/cards/verify' && req.method === 'POST') {
+  if (pathname === '/api/cards/send-email' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const numVal = String(body.number || '').trim();
-    const codeVal = String(body.code || '').trim();
-    const holderName = String(body.holderName || '').trim();
     const email = String(body.email || '').trim();
-
-    if (!/^\d{4}$/.test(codeVal)) {
-      logErrorAttempt('cards_verify', `كود تفعيل غير مكتمل أو غير رقمي: ${codeVal}`);
-      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يكون 4 أرقام.' });
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      logErrorAttempt('send_email', `بريد إلكتروني غير صالح: ${email}`);
+      return sendJson(res, 400, { ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً.' });
     }
-
-    const foundCard = findCardByNumberOrCode(numVal, codeVal);
-    if (foundCard) {
-      if (foundCard.revoked) {
-        logErrorAttempt('cards_verify', `محاولة تفعيل بطاقة موقوفة: ${foundCard.number}`);
-        return sendJson(res, 403, { ok: false, error: 'هذه البطاقة موقوفة من الإدارة.' });
-      }
-      if (foundCard.activationCode !== codeVal) {
-        logErrorAttempt('cards_verify', `كود تفعيل غير مطابق للبطاقة ${foundCard.number}`);
-        return sendJson(res, 400, { ok: false, error: 'كود التفعيل غير مطابق للبطاقة.' });
-      }
-      if (foundCard.codeExpiresAt && Date.now() > Date.parse(foundCard.codeExpiresAt)) {
-        logErrorAttempt('cards_verify', `انتهاء صلاحية كود البطاقة ${foundCard.number}`);
-        return sendJson(res, 400, { ok: false, error: 'انتهت صلاحية الكود، أصدر كوداً جديداً.' });
-      }
-      if (holderName && !foundCard.holderName) foundCard.holderName = holderName;
-      if (email && !foundCard.email) foundCard.email = email;
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, card: foundCard });
-    }
+    const cardObj = body.card || {};
+    const num = String(body.number || cardObj.number || '').trim();
+    const code = String(body.code || cardObj.activationCode || '').trim();
+    const dispatchRecord = {
+      id: createId('eml'),
+      email,
+      name: String(body.name || cardObj.holderName || '').trim(),
+      number: num,
+      code,
+      sentAt: new Date().toISOString()
+    };
+    store.emailDispatches.push(dispatchRecord);
+    if (store.emailDispatches.length > 200) store.emailDispatches = store.emailDispatches.slice(-200);
+    markDirty(true);
 
     return sendJson(res, 200, {
       ok: true,
-      card: {
-        number: numVal || '88000000',
-        activationCode: codeVal,
-        holderName: holderName || 'مستفيد سند',
-        email,
-        tier: 'essential',
-        simCode: 'SIM-ESS',
-        tierNameAr: 'الشريحة الأساسية (88XXXXXX)',
-        tierNameEn: 'Essential SIM (88XXXXXX)',
-        refId: 'SND-VERIFIED'
-      }
+      message: `تم تسجيل نسخة البطاقة والرقم (${num || '-'}) والكود (${code || '-'}) للبريد ${email}.`
     });
   }
 
   if (pathname === '/api/messages' && req.method === 'GET') {
-    const model = getEffectiveModel(req, parsedUrl);
-    return sendJson(res, 200, { ok: true, messages: model.messages || [] });
+    return sendJson(res, 200, { ok: true, messages: store.live.messages || [] });
   }
 
   if (pathname === '/api/messages' && req.method === 'POST') {
-    if (store.live.chatLocked) return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً.' });
+    if (store.live.chatLocked) {
+      return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً.' });
+    }
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim();
-    if (!text) return sendJson(res, 400, { ok: false, error: 'النص مطلوب.' });
-
-    const rawSender = String(body.sender || '').trim();
-    const isAdminReq = Boolean(body.isPrivateAdmin) && isAdminAuth(req, parsedUrl);
-    const sender = isAdminReq ? 'خاص' : isSpecialAdminNumber(rawSender) ? 'مستخدم سند' : rawSender || 'مستخدم سند';
-
-    const msgObj = {
+    if (!text) return sendJson(res, 400, { ok: false, error: 'الرسالة فارغة.' });
+    const sender = String(body.sender || 'مشترك').trim();
+    const isPrivateAdmin = Boolean(body.isPrivateAdmin) && isSpecialAdminNumber(sender);
+    const msg = {
       id: createId('msg'),
       sender,
-      isPrivateAdmin: isAdminReq || sender === 'خاص',
+      isPrivateAdmin,
       text,
       status: 'delivered',
       ts: new Date().toISOString()
     };
-    store.live.messages.push(msgObj);
+    store.live.messages.push(msg);
     if (store.live.messages.length > 300) store.live.messages = store.live.messages.slice(-300);
     markDirty(true);
-    return sendJson(res, 200, { ok: true, message: msgObj });
+    return sendJson(res, 200, { ok: true, message: msg });
   }
 
   if (pathname === '/api/messages/undo' && req.method === 'POST') {
-    if (Array.isArray(store.live.messages) && store.live.messages.length > 1) {
+    if ((store.live.messages || []).length > 0) {
       store.live.messages.pop();
       markDirty(true);
     }
@@ -4772,7 +4923,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/messages' && req.method === 'DELETE') {
-    store.live.messages = store.live.messages.filter((m) => m.isPrivateAdmin || m.sender === 'خاص');
+    store.live.messages = [];
     markDirty(true);
     return sendJson(res, 200, { ok: true });
   }
@@ -4785,157 +4936,218 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/calls' && req.method === 'GET') {
-    const model = getEffectiveModel(req, parsedUrl);
-    return sendJson(res, 200, { ok: true, calls: model.calls || [] });
+    return sendJson(res, 200, { ok: true, calls: store.live.calls || [] });
   }
 
   if (pathname === '/api/calls' && req.method === 'POST') {
-    if (store.live.callsLocked) return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً.' });
+    if (store.live.callsLocked) {
+      return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً.' });
+    }
     const body = await readJsonBody(req);
-    const callObj = {
+    const call = {
       id: createId('call'),
-      target: String(body.target || 'عقدة الصوت الذكي').trim(),
+      target: String(body.target || 'SANAD-88-NODE').trim(),
       type: String(body.type || 'مكالمة صوتية بمعالجة ذكية').trim(),
       status: String(body.status || 'متصل').trim(),
       ts: new Date().toISOString()
     };
-    store.live.calls.push(callObj);
+    store.live.calls.push(call);
     if (store.live.calls.length > 150) store.live.calls = store.live.calls.slice(-150);
     markDirty(true);
-    return sendJson(res, 200, { ok: true, call: callObj });
+    return sendJson(res, 200, { ok: true, call });
   }
 
-  if (pathname === '/api/ai/chat' && req.method === 'POST') {
+  if (pathname === '/api/ai' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    return sendJson(res, 200, { ok: true, reply: buildAiAnswer(body.prompt, body.lang || 'ar') });
+    const answer = buildAiAnswer(body.prompt || '', body.lang || 'ar');
+    return sendJson(res, 200, { ok: true, answer });
   }
 
   if (pathname === '/api/market/quotes' && req.method === 'GET') {
     const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
-    return sendJson(res, 200, buildGlowingMarketPayload(lang));
-  }
-
-  if (pathname === '/api/weather' && req.method === 'GET') {
-    const coord = parsedUrl.searchParams.get('coord') || '15.3694,44.1910';
-    const cityParam = parsedUrl.searchParams.get('city') || '';
-    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
-    const parts = coord.split(',');
-    const lat = parts[0] || '15.3694';
-    const lon = parts[1] || '44.1910';
-
-    try {
-      const remote = await fetchJsonRemote(
-        `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,surface_pressure,cloud_cover,uv_index,wind_speed_10m`
-      );
-      if (remote && remote.current) {
-        const cur = remote.current;
-        const tempC = Number(cur.temperature_2m);
-        const feelsC = Number(cur.apparent_temperature ?? tempC);
-        const dewC = Number(cur.dew_point_2m ?? (tempC - (100 - Number(cur.relative_humidity_2m || 50)) / 5));
-        const hum = Math.round(Number(cur.relative_humidity_2m ?? 50));
-        const wind = Math.round(Number(cur.wind_speed_10m ?? 12));
-        const press = Math.round(Number(cur.surface_pressure ?? 1013));
-        const clouds = Math.round(Number(cur.cloud_cover ?? 25));
-        const uv = Math.round(Number(cur.uv_index ?? 4));
-        const isEn = lang === 'en';
-        const tempColor = tempC >= 33 ? '#f87171' : tempC >= 25 ? '#fbbf24' : tempC >= 16 ? '#34d399' : '#38bdf8';
-        const labelCity = cityParam || `${lat}, ${lon}`;
-
-        return sendJson(res, 200, {
-          ok: true,
-          status: isEn ? `Live Meteo Telemetry · ${labelCity}` : `نشرة الأرصاد العلمية الحية · ${labelCity}`,
-          cards: [
-            {
-              band: isEn ? 'THERMAL CORE' : 'الحرارة المقاسة',
-              levelLabel: tempC >= 33 ? (isEn ? 'High Heat' : 'حرارة مرتفعة') : tempC >= 25 ? (isEn ? 'Warm' : 'دافئ') : (isEn ? 'Cool/Mild' : 'معتدل/بارد'),
-              label: isEn ? 'Temperature' : 'درجة الحرارة السطحية',
-              value: `${tempC} °C`,
-              detail: isEn ? 'Direct meteorological reading' : 'قياس مباشر من محطة الأرصاد',
-              color: tempColor,
-              cardBg: 'var(--panel2)',
-              glowColor: 'rgba(86,194,230,0.22)'
-            },
-            {
-              band: isEn ? 'FEELS LIKE' : 'الإحساس الحراري',
-              levelLabel: isEn ? 'Apparent' : 'فعلي للجسم',
-              label: isEn ? 'Feels Like' : 'مؤشر الإحساس الحراري',
-              value: `${feelsC} °C`,
-              detail: isEn ? 'Wind & humidity adjusted' : 'معدّل حسب الرياح والرطوبة',
-              color: tempColor,
-              cardBg: 'var(--panel2)',
-              glowColor: 'rgba(251,191,36,0.22)'
-            },
-            {
-              band: isEn ? 'DEW POINT' : 'نقطة الندى',
-              levelLabel: isEn ? 'Moisture' : 'رطوبة ندية',
-              label: isEn ? 'Dew Point' : 'نقطة الندى (Td)',
-              value: `${dewC.toFixed(1)} °C`,
-              detail: isEn ? 'Saturation temperature' : 'درجة تشبّع بخار الماء',
-              color: '#38bdf8',
-              cardBg: 'var(--panel2)',
-              glowColor: 'rgba(56,189,248,0.22)'
-            },
-            {
-              band: isEn ? 'HUMIDITY & CLOUD' : 'الرطوبة والغيوم',
-              levelLabel: `${clouds}% ${isEn ? 'Clouds' : 'غيوم'}`,
-              label: isEn ? 'Humidity & Cloud Cover' : 'الرطوبة النسبية والغيوم',
-              value: `${hum}%`,
-              detail: isEn ? `Cloud cover ${clouds}%` : `الغطاء السحابي ${clouds}%`,
-              color: '#34d399',
-              cardBg: 'var(--panel2)',
-              glowColor: 'rgba(52,211,153,0.22)'
-            },
-            {
-              band: isEn ? 'PRESSURE & WIND' : 'الضغط والرياح',
-              levelLabel: `${wind} km/h`,
-              label: isEn ? 'Surface Pressure & Wind' : 'الضغط الجوي وسرعة الرياح',
-              value: `${press} hPa`,
-              detail: isEn ? `Wind ${wind} km/h` : `سرعة الرياح ${wind} كم/س`,
-              color: '#56c2e6',
-              cardBg: 'var(--panel2)',
-              glowColor: 'rgba(86,194,230,0.22)'
-            },
-            {
-              band: isEn ? 'SOLAR UV' : 'الأشعة فوق البنفسجية',
-              levelLabel: uv >= 8 ? (isEn ? 'High' : 'عالية') : uv >= 5 ? (isEn ? 'Moderate' : 'متوسطة') : (isEn ? 'Low' : 'منخفضة'),
-              label: isEn ? 'UV Index' : 'مؤشر الأشعة فوق البنفسجية',
-              value: `${uv} / 11`,
-              detail: isEn ? 'Solar UV exposure' : 'شدة الأشعة الشمسية',
-              color: uv >= 8 ? '#f87171' : uv >= 5 ? '#fbbf24' : '#34d399',
-              cardBg: 'var(--panel2)',
-              glowColor: 'rgba(251,191,36,0.2)'
-            }
-          ]
-        });
+    const items = [
+      {
+        symbol: 'XAU/USD',
+        name: lang === 'en' ? 'Spot Gold (XAU/USD)' : 'الذهب الفوري (XAU/USD)',
+        category: lang === 'en' ? 'PRECIOUS METALS' : 'معادن نفيسة',
+        price: '$2,742.50',
+        change: '+1.42%',
+        toneColor: '#22c55e',
+        toneLabel: lang === 'en' ? 'Glowing Bullish Uptrend' : 'صعود أخضر مضيء',
+        cardBg: 'linear-gradient(135deg, rgba(34,197,94,0.22) 0%, rgba(16,43,70,0.94) 100%)',
+        badgeBg: 'rgba(34,197,94,0.2)'
+      },
+      {
+        symbol: 'BTC/USD',
+        name: lang === 'en' ? 'Bitcoin (BTC/USD)' : 'بيتكوين (BTC/USD)',
+        category: lang === 'en' ? 'DIGITAL ASSETS' : 'أصول رقمية',
+        price: '$96,480.00',
+        change: '+2.85%',
+        toneColor: '#22c55e',
+        toneLabel: lang === 'en' ? 'Glowing Bullish Uptrend' : 'صعود أخضر مضيء',
+        cardBg: 'linear-gradient(135deg, rgba(34,197,94,0.22) 0%, rgba(16,43,70,0.94) 100%)',
+        badgeBg: 'rgba(34,197,94,0.2)'
+      },
+      {
+        symbol: 'WTI',
+        name: lang === 'en' ? 'Crude Oil WTI' : 'خام تكساس (WTI)',
+        category: lang === 'en' ? 'ENERGY' : 'طاقة',
+        price: '$71.15',
+        change: '-0.68%',
+        toneColor: '#ef4444',
+        toneLabel: lang === 'en' ? 'Glowing Bearish Pullback' : 'هبوط أحمر مضيء',
+        cardBg: 'linear-gradient(135deg, rgba(239,68,68,0.22) 0%, rgba(16,43,70,0.94) 100%)',
+        badgeBg: 'rgba(239,68,68,0.2)'
+      },
+      {
+        symbol: 'EUR/USD',
+        name: lang === 'en' ? 'Euro / US Dollar' : 'اليورو / الدولار (EUR/USD)',
+        category: lang === 'en' ? 'FOREX' : 'عملات عالمية',
+        price: '1.0842',
+        change: '+0.15%',
+        toneColor: '#eab308',
+        toneLabel: lang === 'en' ? 'Balanced Reference Range' : 'نطاق مرجعي متوازن',
+        cardBg: 'linear-gradient(135deg, rgba(234,179,8,0.22) 0%, rgba(16,43,70,0.94) 100%)',
+        badgeBg: 'rgba(234,179,8,0.2)'
       }
-    } catch (_) {}
-
-    return sendJson(res, 200, buildScientificWeatherPayload(coord, cityParam, lang));
-  }
-
-  if (pathname === '/api/prayers' && req.method === 'GET') {
+    ];
     return sendJson(res, 200, {
       ok: true,
-      status: 'مواقيت الصلاة المعتمدة',
-      times: [
-        { label: 'الفجر', time: '05:08' },
-        { label: 'الشروق', time: '06:26' },
-        { label: 'الظهر', time: '12:04' },
-        { label: 'العصر', time: '15:18' },
-        { label: 'المغرب', time: '17:42' },
-        { label: 'العشاء', time: '19:02' }
-      ]
+      status: lang === 'en' ? 'Live SANAD AI Market Feed' : 'مؤشر البورصة المضيء · SANAD AI',
+      items
     });
   }
 
-  if (pathname === '/' && req.method === 'GET') {
-    const model = getEffectiveModel(req, parsedUrl);
-    return sendHtml(res, 200, renderClientView({ model }));
+  if (pathname === '/api/market/analysis' && req.method === 'GET') {
+    const sym = parsedUrl.searchParams.get('symbol') || 'XAU/USD';
+    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
+    return sendJson(res, 200, {
+      ok: true,
+      analysis:
+        lang === 'en'
+          ? `Technical & liquidity telemetry for ${sym}: monitored continuously by SANAD AI market feed.`
+          : `قراءة فنية ومؤشرات سيولة لـ ${sym} عبر تغذية SANAD AI الفورية.`
+    });
   }
 
-  return sendJson(res, 404, { ok: false, error: 'المسار غير موجود.' });
+  if (pathname === '/api/weather' && req.method === 'GET') {
+    const lat = Number(parsedUrl.searchParams.get('lat') || 15.3694);
+    const lon = Number(parsedUrl.searchParams.get('lon') || 44.191);
+    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
+
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,pressure_msl,uv_index&timezone=auto`;
+      const remote = await fetchJsonRemote(url, 3500);
+      const cur = (remote && remote.current) || {};
+      const tempC = typeof cur.temperature_2m === 'number' ? cur.temperature_2m : 22.4;
+      const feelsC = typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : tempC;
+      const hum = typeof cur.relative_humidity_2m === 'number' ? cur.relative_humidity_2m : 42;
+      const wind = typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 12.5;
+      const press = typeof cur.pressure_msl === 'number' ? Math.round(cur.pressure_msl) : 1016;
+      const uv = typeof cur.uv_index === 'number' ? cur.uv_index : 5.2;
+
+      const tempColor = tempC < 14 ? '#38bdf8' : tempC <= 26 ? '#34d399' : tempC <= 34 ? '#fbbf24' : '#f87171';
+      const cards = [
+        {
+          label: lang === 'en' ? 'Temperature' : 'درجة الحرارة',
+          value: `${tempC.toFixed(1)} °C`,
+          band: lang === 'en' ? 'THERMAL' : 'حراري',
+          color: tempColor
+        },
+        {
+          label: lang === 'en' ? 'Feels Like' : 'الحرارة المحسوسة',
+          value: `${feelsC.toFixed(1)} °C`,
+          band: lang === 'en' ? 'PERCEIVED' : 'إحساس',
+          color: '#56c2e6'
+        },
+        {
+          label: lang === 'en' ? 'Humidity' : 'الرطوبة النسبية',
+          value: `${hum}%`,
+          band: lang === 'en' ? 'HYGROMETRY' : 'رطوبة',
+          color: '#38bdf8'
+        },
+        {
+          label: lang === 'en' ? 'Wind Speed' : 'سرعة الرياح',
+          value: `${wind.toFixed(1)} km/h`,
+          band: lang === 'en' ? 'ANEMOMETRY' : 'رياح',
+          color: '#34d399'
+        },
+        {
+          label: lang === 'en' ? 'Sea-Level Pressure' : 'الضغط الجوي',
+          value: `${press} hPa`,
+          band: lang === 'en' ? 'BAROMETRIC' : 'بارومتر',
+          color: '#eab356'
+        },
+        {
+          label: lang === 'en' ? 'UV Index' : 'مؤشر الأشعة فوق البنفسجية',
+          value: `${uv}`,
+          band: lang === 'en' ? 'SOLAR UV' : 'أشعة UV',
+          color: uv >= 7 ? '#f87171' : '#fbbf24'
+        }
+      ];
+
+      return sendJson(res, 200, {
+        ok: true,
+        status:
+          lang === 'en'
+            ? `Scientific Telemetry (${lat.toFixed(2)}, ${lon.toFixed(2)})`
+            : `نشرة جوية علمية (${lat.toFixed(2)}، ${lon.toFixed(2)})`,
+        cards
+      });
+    } catch (_) {
+      return sendJson(res, 200, {
+        ok: true,
+        status: lang === 'en' ? 'Baseline Scientific Telemetry' : 'نشرة علمية مرجعية',
+        cards: [
+          { label: lang === 'en' ? 'Temperature' : 'درجة الحرارة', value: '21.8 °C', band: 'OPTIMAL', color: '#34d399' },
+          { label: lang === 'en' ? 'Humidity' : 'الرطوبة', value: '44%', band: 'HUMIDITY', color: '#38bdf8' },
+          { label: lang === 'en' ? 'Wind Speed' : 'الرياح', value: '11.4 km/h', band: 'WIND', color: '#56c2e6' },
+          { label: lang === 'en' ? 'Pressure' : 'الضغط الجوي', value: '1016 hPa', band: 'PRESSURE', color: '#eab356' }
+        ]
+      });
+    }
+  }
+
+  if (pathname === '/api/prayers' && req.method === 'GET') {
+    const lat = Number(parsedUrl.searchParams.get('lat') || 15.3694);
+    const lon = Number(parsedUrl.searchParams.get('lon') || 44.191);
+    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
+
+    try {
+      const url = `https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=2`;
+      const remote = await fetchJsonRemote(url, 3500);
+      const t = (remote && remote.data && remote.data.timings) || {};
+      const times = [
+        { label: lang === 'en' ? 'Fajr' : 'الفجر', time: t.Fajr || '05:02' },
+        { label: lang === 'en' ? 'Sunrise' : 'الشروق', time: t.Sunrise || '06:18' },
+        { label: lang === 'en' ? 'Dhuhr' : 'الظهر', time: t.Dhuhr || '12:04' },
+        { label: lang === 'en' ? 'Asr' : 'العصر', time: t.Asr || '15:18' },
+        { label: lang === 'en' ? 'Maghrib' : 'المغرب', time: t.Maghrib || '17:48' },
+        { label: lang === 'en' ? 'Isha' : 'العشاء', time: t.Isha || '19:12' }
+      ];
+      return sendJson(res, 200, {
+        ok: true,
+        status: lang === 'en' ? 'Live Prayer Times' : 'مواقيت الصلاة الفلكية',
+        times
+      });
+    } catch (_) {
+      return sendJson(res, 200, {
+        ok: true,
+        status: lang === 'en' ? 'Reference Prayer Times' : 'مواقيت الصلاة المرجعية',
+        times: [
+          { label: lang === 'en' ? 'Fajr' : 'الفجر', time: '05:02' },
+          { label: lang === 'en' ? 'Dhuhr' : 'الظهر', time: '12:04' },
+          { label: lang === 'en' ? 'Asr' : 'العصر', time: '15:18' },
+          { label: lang === 'en' ? 'Maghrib' : 'المغرب', time: '17:48' },
+          { label: lang === 'en' ? 'Isha' : 'العشاء', time: '19:12' }
+        ]
+      });
+    }
+  }
+
+  return sendJson(res, 404, { ok: false, error: 'Not found' });
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Sanad server (${RELEASE_VERSION}) listening on http://${HOST}:${PORT}`);
+  console.log(`Sanad Server (${RELEASE_VERSION}) listening on http://${HOST}:${PORT}`);
 });

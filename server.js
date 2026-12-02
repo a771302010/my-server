@@ -379,6 +379,7 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
     Object.assign(
       {
         'Content-Type': 'application/json; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'no-store',
         'Access-Control-Allow-Origin': '*'
       },
@@ -394,6 +395,7 @@ function sendHtml(res, statusCode, html, extraHeaders = {}) {
     Object.assign(
       {
         'Content-Type': 'text/html; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'no-store'
       },
       extraHeaders
@@ -492,7 +494,12 @@ function sendRealSmtpEmail({ to, subject, textBody }) {
 
     const socket =
       smtpPort === 465
-        ? tls.connect({ host: smtpHost, port: smtpPort, servername: smtpHost })
+        ? tls.connect({
+            host: smtpHost,
+            port: smtpPort,
+            servername: smtpHost,
+            rejectUnauthorized: process.env.SMTP_ALLOW_INSECURE !== '1'
+          })
         : net.connect({ host: smtpHost, port: smtpPort });
 
     socket.setTimeout(8000);
@@ -651,12 +658,7 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-SPC',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الخاصة (8800XXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Special SIM (8800XXXX)',
-        multiplier: 15,
-        themeGradient: 'linear-gradient(135deg, #171236 0%, #3b1966 52%, #0c1329 100%)',
-        borderColor: 'rgba(192, 132, 252, 0.8)',
-        chipGradient: 'linear-gradient(135deg, #e879f9, #9333ea)',
-        chipTextColor: '#1b0633',
-        accentColor: '#e879f9'
+        multiplier: 15
       };
     case 'diamond':
       return {
@@ -664,12 +666,7 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-DMD',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الماسية (8888XXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Diamond SIM (8888XXXX)',
-        multiplier: 10,
-        themeGradient: 'linear-gradient(135deg, #101d3b 0%, #243b7a 52%, #091124 100%)',
-        borderColor: 'rgba(129, 140, 248, 0.8)',
-        chipGradient: 'linear-gradient(135deg, #c4b5fd, #6366f1)',
-        chipTextColor: '#111842',
-        accentColor: '#a5b4fc'
+        multiplier: 10
       };
     case 'gold':
       return {
@@ -677,12 +674,7 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-GLD',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الذهبية (888XXXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Gold SIM (888XXXXX)',
-        multiplier: 5,
-        themeGradient: 'linear-gradient(135deg, #241907 0%, #593c0b 52%, #120d04 100%)',
-        borderColor: 'rgba(250, 204, 21, 0.85)',
-        chipGradient: 'linear-gradient(135deg, #fde047, #ca8a04)',
-        chipTextColor: '#291d00',
-        accentColor: '#facc15'
+        multiplier: 5
       };
     case 'silver':
       return {
@@ -690,12 +682,7 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-SLV',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الفضية (88XXXXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Silver SIM (88XXXXXX)',
-        multiplier: 2.5,
-        themeGradient: 'linear-gradient(135deg, #192433 0%, #334863 52%, #0d141f 100%)',
-        borderColor: 'rgba(203, 213, 225, 0.78)',
-        chipGradient: 'linear-gradient(135deg, #f1f5f9, #94a3b8)',
-        chipTextColor: '#0f172a',
-        accentColor: '#e2e8f0'
+        multiplier: 2.5
       };
     default:
       return {
@@ -703,12 +690,7 @@ function getTierSpec(tierKey) {
         simCode: (fromAssets && fromAssets.simCode) || 'SIM-ESS',
         nameAr: (fromAssets && fromAssets.nameAr) || 'الشريحة الأساسية (88XXXXXX)',
         nameEn: (fromAssets && fromAssets.nameEn) || 'Essential SIM (88XXXXXX)',
-        multiplier: 1,
-        themeGradient: 'linear-gradient(135deg, #0b2442 0%, #12355b 52%, #09182c 100%)',
-        borderColor: 'rgba(56, 189, 248, 0.72)',
-        chipGradient: 'linear-gradient(135deg, #7dd3fc, #0284c7)',
-        chipTextColor: '#062438',
-        accentColor: '#38bdf8'
+        multiplier: 1
       };
   }
 }
@@ -720,7 +702,13 @@ function generateCardNumberAndCode(seedInput, tierKey, customNumber) {
       .map((c) => c.number)
   );
   const cleanCustom = String(customNumber || '').replace(/\D/g, '').trim();
-  if (cleanCustom && !usedNumbers.has(cleanCustom)) {
+  if (cleanCustom) {
+    if (!/^88\d{6}$/.test(cleanCustom)) {
+      return { error: 'الرقم المخصص يجب أن يتكون من 8 أرقام ويبدأ بـ 88.' };
+    }
+    if (usedNumbers.has(cleanCustom)) {
+      return { error: 'الرقم المخصص مستخدم مسبقاً.' };
+    }
     return {
       number: cleanCustom,
       activationCode: String(crypto.randomInt(10000000, 100000000)),
@@ -1353,10 +1341,10 @@ function renderAdminConsoleView({ model, authed }) {
 
             <div id="admin-preview-card-box" class="sanad-sim-card">
               <div class="between">
-                <span id="adm-preview-chip" class="sim-chip">📡 SIM-SPC · 8800XXXX</span>
+                <span id="adm-preview-chip" class="sim-chip">📡 SIM-SPC · 88000001</span>
                 <span class="badge">${escapeHtml(RELEASE_CODE)}</span>
               </div>
-              <div id="adm-preview-title" style="margin-top:10px;font-size:14px;font-weight:800;">شريحة سند الخاصة -- <span dir="ltr" style="color:#e879f9;">88000001</span></div>
+              <div id="adm-preview-title" style="margin-top:10px;font-size:14px;font-weight:800;">الشريحة الخاصة (8800XXXX) -- <span dir="ltr" style="color:#e879f9;">88000001</span></div>
               <div id="adm-preview-desc" class="muted" style="margin-top:4px;">لون مميز للفئة الخاصة · تشفير ذكي · صلاحية الكود 5 دقائق.</div>
             </div>
 
@@ -1380,7 +1368,7 @@ function renderAdminConsoleView({ model, authed }) {
                 </select>
               </div>
               <div>
-                <label>رقم مخصص (اختياري)</label>
+                <label>رقم مخصص (8 أرقام يبدأ بـ 88 - اختياري)</label>
                 <input id="adm-card-custom-num" placeholder="مثال: 88000010" dir="ltr" />
               </div>
             </div>
@@ -1434,7 +1422,7 @@ function renderAdminConsoleView({ model, authed }) {
 
             <div class="grid-cards">
               <div class="box"><div class="muted">الأخطاء والمحاولات الفاشلة</div><div id="adm-errors-total" style="font-size:22px;font-weight:900;color:#fca5a5;">${Number(store.failedAttemptsCount || 0)}</div></div>
-              <div class="box"><div class="muted">آخر تقرير</div><div style="font-size:12px;font-weight:700;margin-top:4px;" dir="ltr">${escapeHtml(store.lastDailyReportAt || 'لم يُرسل بعد')}</div></div>
+              <div class="box"><div class="muted">آخر تقرير</div><div id="adm-last-report-at" style="font-size:12px;font-weight:700;margin-top:4px;" dir="ltr">${escapeHtml(store.lastDailyReportAt || 'لم يُرسل بعد')}</div></div>
             </div>
 
             <div style="margin-top:12px;">
@@ -1523,12 +1511,12 @@ function renderAdminConsoleView({ model, authed }) {
   </div>
 
   <script>
-    const SNAPSHOTS = ${snapshotsJson};
-    const STAGED_SECTIONS = ${stagedSectionsJson};
-    const ISSUED_CARDS = ${issuedCardsJson};
-    const REPORTS_HISTORY = ${reportsHistoryJson};
-    const ERROR_LOGS = ${errorLogsJson};
-    const AUDIT_LOG = ${auditLogJson};
+    let SNAPSHOTS = ${snapshotsJson};
+    let STAGED_SECTIONS = ${stagedSectionsJson};
+    let ISSUED_CARDS = ${issuedCardsJson};
+    let REPORTS_HISTORY = ${reportsHistoryJson};
+    let ERROR_LOGS = ${errorLogsJson};
+    let AUDIT_LOG = ${auditLogJson};
     const SYS_CHANNELS = ${channelsJson};
     let prevSubCount = ${subscribersCount};
     let admPlayer = null;
@@ -1691,28 +1679,30 @@ function renderAdminConsoleView({ model, authed }) {
     async function admLoadMessages() {
       const wrap = document.getElementById('adm-sys-msgs-list');
       if (!wrap) return;
-      const res = await fetch('/api/messages');
-      const data = await res.json();
-      const msgs = data.messages || [];
-      wrap.innerHTML = '';
-      msgs.forEach((m) => {
-        const div = document.createElement('div');
-        div.className = 'ch-card between';
-        const left = document.createElement('div');
-        left.innerHTML = '<div style="font-size:12px;font-weight:800;color:#38bdf8;">' + esc(m.sender) + '</div><div style="margin-top:4px;white-space:pre-wrap;">' + esc(m.text) + '</div>';
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'btn btn-sm btn-red';
-        del.textContent = 'حذف';
-        del.addEventListener('click', async () => {
-          await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' });
-          await admLoadMessages();
+      try {
+        const res = await fetch('/api/messages');
+        const data = await res.json();
+        const msgs = data.messages || [];
+        wrap.innerHTML = '';
+        msgs.forEach((m) => {
+          const div = document.createElement('div');
+          div.className = 'ch-card between';
+          const left = document.createElement('div');
+          left.innerHTML = '<div style="font-size:12px;font-weight:800;color:#38bdf8;">' + esc(m.sender) + '</div><div style="margin-top:4px;white-space:pre-wrap;">' + esc(m.text) + '</div>';
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'btn btn-sm btn-red';
+          del.textContent = 'حذف';
+          del.addEventListener('click', async () => {
+            await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' });
+            await admLoadMessages();
+          });
+          div.appendChild(left);
+          div.appendChild(del);
+          wrap.appendChild(div);
         });
-        div.appendChild(left);
-        div.appendChild(del);
-        wrap.appendChild(div);
-      });
-      wrap.scrollTop = wrap.scrollHeight;
+        wrap.scrollTop = wrap.scrollHeight;
+      } catch (_) {}
     }
 
     async function admSendSysMessage() {
@@ -1758,11 +1748,13 @@ function renderAdminConsoleView({ model, authed }) {
     async function admLoadCalls() {
       const wrap = document.getElementById('adm-sys-calls-list');
       if (!wrap) return;
-      const res = await fetch('/api/calls');
-      const data = await res.json();
-      wrap.innerHTML = (data.calls || []).slice(-6).reverse().map((c) =>
-        '<div class="ch-card"><div style="font-weight:700;color:#6ee7b7;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + '</div></div>'
-      ).join('');
+      try {
+        const res = await fetch('/api/calls');
+        const data = await res.json();
+        wrap.innerHTML = (data.calls || []).slice(-6).reverse().map((c) =>
+          '<div class="ch-card"><div style="font-weight:700;color:#6ee7b7;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + '</div></div>'
+        ).join('');
+      } catch (_) {}
     }
 
     async function admPlayRadioAt(idx) {
@@ -1977,8 +1969,9 @@ function renderAdminConsoleView({ model, authed }) {
         if (emlEl) emlEl.textContent = String(data.emailDispatchesCount || 0);
         if (errTotEl) errTotEl.textContent = String(data.failedAttemptsCount || 0);
         if (errSideBadge) errSideBadge.textContent = String(data.failedAttemptsCount || 0);
-        populateLineSelect(data.cards || []);
-        renderSubscribersList(data.cards || []);
+        ISSUED_CARDS = data.cards || [];
+        populateLineSelect(ISSUED_CARDS);
+        renderSubscribersList(ISSUED_CARDS);
       } catch (_) {}
     }
 
@@ -2031,7 +2024,12 @@ function renderAdminConsoleView({ model, authed }) {
       });
       const data = await res.json();
       setAdminMsg(data.message || 'تم.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 250);
+      if (data.ok && data.report) {
+        REPORTS_HISTORY.push(data.report);
+        const lastEl = document.getElementById('adm-last-report-at');
+        if (lastEl) lastEl.textContent = data.report.createdAt || '';
+        renderErrorsAndReports();
+      }
     }
 
     function renderStagedSectionsList() {
@@ -2068,7 +2066,10 @@ function renderAdminConsoleView({ model, authed }) {
       });
       const data = await res.json();
       setAdminMsg(data.message || 'تم.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 180);
+      if (data.ok && STAGED_SECTIONS[sectionKey]) {
+        STAGED_SECTIONS[sectionKey].status = decision;
+        renderStagedSectionsList();
+      }
     }
 
     function renderSnapshotsList() {
@@ -2094,7 +2095,7 @@ function renderAdminConsoleView({ model, authed }) {
       });
       const data = await res.json();
       setAdminMsg(data.message || 'تم الاسترجاع.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 180);
+      if (data.ok) setTimeout(() => window.location.reload(), 250);
     }
 
     function collectSectionPayload(sectionKey) {
@@ -2132,7 +2133,10 @@ function renderAdminConsoleView({ model, authed }) {
         });
         const data = await res.json();
         setAdminMsg(data.ok ? 'تم ترحيل القسم للتجريبي.' : (data.error || 'فشل.'), !res.ok || !data.ok);
-        if (data.ok) setTimeout(() => window.location.reload(), 180);
+        if (data.ok) {
+          STAGED_SECTIONS[sectionKey] = { status: 'staged', stagedAt: data.stagedAt || new Date().toISOString() };
+          renderStagedSectionsList();
+        }
       } catch (_) {
         setAdminMsg('تحقق من صيغة JSON للقنوات.', true);
       }
@@ -2153,7 +2157,12 @@ function renderAdminConsoleView({ model, authed }) {
         });
         const data = await res.json();
         setAdminMsg(data.ok ? 'تم ترحيل الكل للتجريبي.' : (data.error || 'فشل.'), !res.ok || !data.ok);
-        if (data.ok) setTimeout(() => window.location.reload(), 180);
+        if (data.ok) {
+          ['identity', 'radio', 'cards_ivr'].forEach((k) => {
+            STAGED_SECTIONS[k] = { status: 'staged', stagedAt: data.stagedAt || new Date().toISOString() };
+          });
+          renderStagedSectionsList();
+        }
       } catch (_) {
         setAdminMsg('تحقق من صيغة JSON للقنوات.', true);
       }
@@ -2167,7 +2176,13 @@ function renderAdminConsoleView({ model, authed }) {
       });
       const data = await res.json();
       setAdminMsg(data.message || 'تم.', !res.ok || !data.ok);
-      if (data.ok) setTimeout(() => window.location.reload(), 180);
+      if (data.ok) {
+        if (action === 'publish_sandbox_to_live') {
+          STAGED_SECTIONS = {};
+          renderStagedSectionsList();
+        }
+        setTimeout(() => window.location.reload(), 250);
+      }
     }
 
     async function doAdminLogout() {
@@ -3491,25 +3506,27 @@ function renderClientView({ model }) {
     async function loadMsgs() {
       const list = document.getElementById('msgs-list');
       if (!list) return;
-      const res = await fetch('/api/messages');
-      const data = await res.json();
-      const msgs = data.messages || [];
-      list.innerHTML = '';
-      msgs.forEach((m) => {
-        const isOfficial = Boolean(m.isPrivateAdmin);
-        const item = document.createElement('div');
-        item.className = isOfficial ? 'ch-card between admin-msg-card' : 'ch-card between';
-        const displaySender = isOfficial ? (currentLang === 'en' ? 'Sanad Official' : 'خاص') : m.sender;
-        const left = document.createElement('div');
-        left.innerHTML = isOfficial
-          ? ('<div class="row"><span class="admin-official-tag">🛡️ ' + esc(displaySender) + '</span></div><div style="margin-top:6px;white-space:pre-wrap;font-weight:600;color:#fef9c3;">' + esc(m.text) + '</div>')
-          : ('<div style="font-size:12px;color:#38bdf8;font-weight:700;">' + esc(displaySender) + '</div><div style="margin-top:4px;white-space:pre-wrap;">' + esc(m.text) + '</div>');
-        const del = document.createElement('button');
-        del.type = 'button'; del.className = 'btn btn-sm btn-red'; del.textContent = currentLang === 'en' ? 'Delete' : 'حذف';
-        del.addEventListener('click', async () => { await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }); await loadMsgs(); });
-        item.appendChild(left); item.appendChild(del); list.appendChild(item);
-      });
-      list.scrollTop = list.scrollHeight;
+      try {
+        const res = await fetch('/api/messages');
+        const data = await res.json();
+        const msgs = data.messages || [];
+        list.innerHTML = '';
+        msgs.forEach((m) => {
+          const isOfficial = Boolean(m.isPrivateAdmin);
+          const item = document.createElement('div');
+          item.className = isOfficial ? 'ch-card between admin-msg-card' : 'ch-card between';
+          const displaySender = isOfficial ? (currentLang === 'en' ? 'Sanad Official' : 'خاص') : m.sender;
+          const left = document.createElement('div');
+          left.innerHTML = isOfficial
+            ? ('<div class="row"><span class="admin-official-tag">🛡️ ' + esc(displaySender) + '</span></div><div style="margin-top:6px;white-space:pre-wrap;font-weight:600;color:#fef9c3;">' + esc(m.text) + '</div>')
+            : ('<div style="font-size:12px;color:#38bdf8;font-weight:700;">' + esc(displaySender) + '</div><div style="margin-top:4px;white-space:pre-wrap;">' + esc(m.text) + '</div>');
+          const del = document.createElement('button');
+          del.type = 'button'; del.className = 'btn btn-sm btn-red'; del.textContent = currentLang === 'en' ? 'Delete' : 'حذف';
+          del.addEventListener('click', async () => { await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }); await loadMsgs(); });
+          item.appendChild(left); item.appendChild(del); list.appendChild(item);
+        });
+        list.scrollTop = list.scrollHeight;
+      } catch (_) {}
     }
 
     async function sendMsg() {
@@ -3553,9 +3570,11 @@ function renderClientView({ model }) {
     async function loadCalls() {
       const list = document.getElementById('calls-list');
       if (!list) return;
-      const res = await fetch('/api/calls');
-      const data = await res.json();
-      list.innerHTML = (data.calls || []).slice(-6).reverse().map((c) => '<div class="ch-card"><div style="font-weight:700;color:#6ee7b7;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + '</div></div>').join('');
+      try {
+        const res = await fetch('/api/calls');
+        const data = await res.json();
+        list.innerHTML = (data.calls || []).slice(-6).reverse().map((c) => '<div class="ch-card"><div style="font-weight:700;color:#6ee7b7;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + '</div></div>').join('');
+      } catch (_) {}
     }
 
     async function playRadioAt(idx) {
@@ -4264,6 +4283,9 @@ const server = http.createServer(async (req, res) => {
       tierSpec.tier,
       body.customNumber
     );
+    if (generated.error) {
+      return sendJson(res, 400, { ok: false, error: generated.error });
+    }
     const nowMs = Date.now();
     const card = {
       refId: generated.refId,
@@ -4304,6 +4326,10 @@ const server = http.createServer(async (req, res) => {
     if (!card || !safeEqual(card.activationCode, codeVal)) {
       logErrorAttempt('card_verify', `فشل تحقق الكود للرقم ${numVal || codeVal}`);
       return sendJson(res, 401, { ok: false, error: 'رقم الشريحة أو كود التفعيل غير صحيح.' });
+    }
+    if (numVal && card.number !== numVal) {
+      logErrorAttempt('card_verify', `عدم تطابق رقم الشريحة ${numVal} مع الكود`);
+      return sendJson(res, 401, { ok: false, error: 'رقم الشريحة لا يطابق كود التفعيل.' });
     }
     if (card.revoked) {
       logErrorAttempt('card_verify', `محاولة تفعيل شريحة موقوفة ${card.number}`);

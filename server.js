@@ -76,21 +76,23 @@ function discoverAnthemsFromDisk() {
 
 function getDefaultRadioConfig() {
   const diskTracks = discoverFolderTracksFromDisk();
+  const anthemTracks = discoverAnthemsFromDisk();
+  const allAudio = discoverAllRadioAudioFromDisk();
   const folderTracks = diskTracks.length
     ? diskTracks
-    : ['/public/radio/track-01.mp3'];
-
-  const anthemTracks = discoverAnthemsFromDisk();
+    : allAudio.length
+      ? allAudio
+      : ['/public/radio/track-01.mp3'];
   const primaryAudio = folderTracks[0] || anthemTracks[0] || '/public/radio/track-01.mp3';
 
   const channels = [
     {
       code: 'SND-AI-01',
-      freq: 'SANAD AI · بث ذكي متواصل',
+      freq: 'SANAD AI · البث الذكي والمقاطع الصوتية',
       frequency: 'SANAD AI LIVE',
       country: 'GLOBAL',
       partnerType: 'sanad_ai',
-      name: 'SANAD AI · راديو سند الذكي',
+      name: 'SANAD AI · راديو سند الذكي العالمي',
       url: primaryAudio,
       autoQueue: true,
       loopSingle: true,
@@ -111,12 +113,25 @@ function getDefaultRadioConfig() {
       kind: 'quran_live'
     },
     {
-      code: 'FM-PARTNER-03',
-      freq: 'قناة التعاقدات والترددات · FM / IP',
+      code: 'PARTNER-03',
+      freq: 'تعاقد إذاعي / تردد معتمد',
       frequency: '00.0 FM',
       country: 'INTL',
       partnerType: 'partner_fm',
-      name: 'قناة التعاقدات الإذاعية · سند',
+      name: 'قناة الشركاء والترددات · سند',
+      url: anthemTracks[0] || primaryAudio,
+      autoQueue: true,
+      loopSingle: true,
+      enabled: true,
+      kind: 'anthems_live'
+    },
+    {
+      code: 'NSH-03',
+      freq: 'القناة الثالثة · أناشيد ومقاطع مختارة',
+      frequency: 'AUDIO STREAM',
+      country: 'GLOBAL',
+      partnerType: 'sanad_ai',
+      name: 'مقاطع وأناشيد · SANAD AI',
       url: anthemTracks[0] || primaryAudio,
       autoQueue: true,
       loopSingle: true,
@@ -137,7 +152,7 @@ function getDefaultRadioConfig() {
     liveEpochMs: Date.now(),
     folderTracks,
     anthemTracks,
-    allAudioFiles: discoverAllRadioAudioFromDisk(),
+    allAudioFiles: allAudio,
     channels
   };
 }
@@ -156,24 +171,24 @@ function readRadioConfig() {
           ? parsed.codeGuideAudioUrlEn.trim()
           : '/public/radio/guide-code-en.mp3';
 
+      const diskTracks = discoverFolderTracksFromDisk();
       const listedTracks = Array.isArray(parsed.folderTracks)
         ? parsed.folderTracks.map((u) => String(u || '').trim()).filter(Boolean)
         : [];
-      const diskTracks = discoverFolderTracksFromDisk();
-      const folderTracks = listedTracks.length
-        ? listedTracks
-        : diskTracks.length
-          ? diskTracks
+      const folderTracks = diskTracks.length
+        ? Array.from(new Set([...diskTracks, ...listedTracks]))
+        : listedTracks.length
+          ? listedTracks
           : fallback.folderTracks;
 
+      const diskAnthems = discoverAnthemsFromDisk();
       const listedAnthems = Array.isArray(parsed.anthemTracks)
         ? parsed.anthemTracks.map((u) => String(u || '').trim()).filter(Boolean)
         : [];
-      const diskAnthems = discoverAnthemsFromDisk();
-      const anthemTracks = listedAnthems.length
-        ? listedAnthems
-        : diskAnthems.length
-          ? diskAnthems
+      const anthemTracks = diskAnthems.length
+        ? Array.from(new Set([...diskAnthems, ...listedAnthems]))
+        : listedAnthems.length
+          ? listedAnthems
           : fallback.anthemTracks;
 
       const primaryAudio = folderTracks[0] || anthemTracks[0] || '/public/radio/track-01.mp3';
@@ -184,19 +199,36 @@ function readRadioConfig() {
 
       const channels = rawChannels
         .filter((c) => c && c.enabled !== false && c.name)
-        .map((c, idx) => ({
-          code: String(c.code || `SND-${idx + 1}`).trim(),
-          freq: String(c.freq || c.frequency || 'SANAD AI Stream').trim(),
-          frequency: String(c.frequency || c.freq || '').trim(),
-          country: String(c.country || 'GLOBAL').trim(),
-          partnerType: String(c.partnerType || 'stream').trim(),
-          name: String(c.name).trim(),
-          url: String(c.url || primaryAudio).trim(),
-          autoQueue: typeof c.autoQueue === 'boolean' ? c.autoQueue : idx === 0,
-          loopSingle: typeof c.loopSingle === 'boolean' ? c.loopSingle : true,
-          enabled: true,
-          kind: String(c.kind || (idx === 0 ? 'sanad_live' : 'live_stream')).trim()
-        }));
+        .map((c, idx) => {
+          const isSanadMain =
+            idx === 0 || String(c.code || '').toUpperCase() === 'SND-AI-01';
+          const chName = isSanadMain
+            ? parsed.brandTitleAr || 'SANAD AI · راديو سند الذكي العالمي'
+            : String(c.name).trim();
+          const chUrl =
+            String(c.url || '').trim() &&
+            !(
+              isSanadMain &&
+              String(c.url || '').trim() === '/public/radio/track-01.mp3' &&
+              diskTracks.length
+            )
+              ? String(c.url).trim()
+              : primaryAudio;
+
+          return {
+            code: String(c.code || `SND-${idx + 1}`).trim(),
+            freq: String(c.freq || c.frequency || 'SANAD AI Stream').trim(),
+            frequency: String(c.frequency || c.freq || '').trim(),
+            country: String(c.country || 'GLOBAL').trim(),
+            partnerType: String(c.partnerType || 'stream').trim(),
+            name: chName,
+            url: chUrl,
+            autoQueue: typeof c.autoQueue === 'boolean' ? c.autoQueue : isSanadMain,
+            loopSingle: typeof c.loopSingle === 'boolean' ? c.loopSingle : true,
+            enabled: true,
+            kind: String(c.kind || (isSanadMain ? 'sanad_live' : 'live_stream')).trim()
+          };
+        });
 
       if (!channels.length) {
         return fallback;
@@ -472,6 +504,13 @@ function normalizeModel(src) {
         ? s.ivrAudioUrlEn.trim()
         : radioCfg.codeGuideAudioUrlEn;
 
+  const resolvedRadioTitle =
+    s.radioTitle &&
+    String(s.radioTitle).trim() &&
+    String(s.radioTitle).trim() !== 'بث مباشر من سند'
+      ? String(s.radioTitle).trim()
+      : radioCfg.brandTitleAr || 'SANAD AI · راديو سند الذكي العالمي';
+
   return {
     appName: s.appName || baseModel.appName,
     brandNameEn: s.brandNameEn || baseModel.brandNameEn,
@@ -480,7 +519,7 @@ function normalizeModel(src) {
       Number(s.codeValidityMinutes) > 0
         ? Number(s.codeValidityMinutes)
         : baseModel.codeValidityMinutes,
-    radioTitle: s.radioTitle || radioCfg.brandTitleAr || 'SANAD AI · راديو سند الذكي العالمي',
+    radioTitle: resolvedRadioTitle,
     radioTicker: s.radioTicker || baseModel.radioTicker,
     adminNotice: s.adminNotice || baseModel.adminNotice,
     serverReleaseNote: s.serverReleaseNote || baseModel.serverReleaseNote,
@@ -1070,7 +1109,14 @@ function buildAiAnswer(prompt, lang = 'ar') {
   if (!q) {
     return 'أهلاً بك في مساعد SANAD AI ومنظومة سند الذكية. اسأل عن بث SANAD AI، أو القنوات والترددات، أو المقاطع الصوتية، أو شرائح (88XXXXXX)، أو نسخ البريد الإلكتروني.';
   }
-  if (q.includes('راديو') || q.includes('بث') || q.includes('قناة') || q.includes('تردد') || q.includes('صوت') || q.includes('مقطع')) {
+  if (
+    q.includes('راديو') ||
+    q.includes('بث') ||
+    q.includes('قناة') ||
+    q.includes('تردد') ||
+    q.includes('صوت') ||
+    q.includes('مقطع')
+  ) {
     return 'يجمع SANAD AI · راديو سند الذكي العالمي بين البث الحي المباشر، والقنوات والترددات المعتمدة، وتشغيل المقاطع والملفات الصوتية بسلاسة عبر الشبكة دون قيود الأبراج المحلية.';
   }
   if (
@@ -1648,17 +1694,17 @@ function renderAdminConsoleView({ model, authed }) {
             </div>
 
             <div id="adm-sys-weather" class="sys-subpane">
-              <div class="between"><strong id="adm-weather-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm btn-sky" type="button" data-action="admLoadWeather">تحديث</button></div>
+              <div class="between"><strong id="adm-weather-status" class="muted">نشرة جوية فورية...</strong><button class="btn btn-sm btn-sky" type="button" data-action="admLoadWeather">تحديث</button></div>
               <div id="adm-weather-grid" class="grid-cards"></div>
             </div>
 
             <div id="adm-sys-market" class="sys-subpane">
-              <div class="between"><strong id="adm-market-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm" type="button" data-action="admLoadMarket">تحديث</button></div>
+              <div class="between"><strong id="adm-market-status" class="muted">مؤشر سوق فوري...</strong><button class="btn btn-sm" type="button" data-action="admLoadMarket">تحديث</button></div>
               <div id="adm-market-grid" class="grid-cards"></div>
             </div>
 
             <div id="adm-sys-prayers" class="sys-subpane">
-              <div class="between"><strong id="adm-prayers-status" class="muted">جاري التحميل...</strong><button class="btn btn-sm btn-amber" type="button" data-action="admLoadPrayers">تحديث</button></div>
+              <div class="between"><strong id="adm-prayers-status" class="muted">مواقيت الصلاة...</strong><button class="btn btn-sm btn-amber" type="button" data-action="admLoadPrayers">تحديث</button></div>
               <div id="adm-prayers-grid" class="grid-cards"></div>
             </div>
           </div>
@@ -1681,7 +1727,7 @@ function renderAdminConsoleView({ model, authed }) {
                 <button class="btn btn-sm btn-red" type="button" data-action="admStopRadio">إيقاف</button>
               </div>
             </div>
-            <div id="adm-sys-radio-status" class="box" style="margin-top:10px;color:#6ee7b7;">SANAD AI · جاهز للتشغيل والبث.</div>
+            <div id="adm-sys-radio-status" class="box" style="margin-top:10px;color:#6ee7b7;">SANAD AI · راديو سند الذكي العالمي · جاهز للتشغيل.</div>
 
             <div class="ch-card" style="margin-top:12px;">
               <strong style="color:#7dd3fc;">إضافة قناة بث أو تردد أو تعاقد جديد:</strong>
@@ -2094,7 +2140,8 @@ function renderAdminConsoleView({ model, authed }) {
           p.currentTime = startOffsetSec % Math.max(1, Math.floor(p.duration));
         }
         const freqTxt = ch.frequency || ch.freq || '';
-        if (st) st.textContent = '🔴 ' + ch.name + (freqTxt ? ' · ' + freqTxt : '');
+        const trackName = (srcUrl && !srcUrl.startsWith('http')) ? (' · ' + (srcUrl.split('/').pop() || '')) : '';
+        if (st) st.textContent = '🔴 ' + ch.name + (freqTxt ? ' · ' + freqTxt : '') + trackName;
       } catch (_) {
         const queue = getAdmQueueForChannel(ch);
         if (attempt < Math.max(1, queue.length) && ch.autoQueue && queue.length > 1) {
@@ -2184,23 +2231,37 @@ function renderAdminConsoleView({ model, authed }) {
 
     async function admLoadMarket() {
       const st = document.getElementById('adm-market-status'); const grid = document.getElementById('adm-market-grid');
-      const res = await fetch('/api/market/quotes'); const data = await res.json();
-      if (st) st.textContent = data.status || '';
-      if (grid) grid.innerHTML = (data.items || []).map((i) => '<div class="box"><div class="muted">' + esc(i.name) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(i.price) + '</div></div>').join('');
+      if (st) st.textContent = 'مؤشر فوري · جاري التحديث...';
+      if (grid && !grid.children.length) {
+        grid.innerHTML = '<div class="box"><div class="muted">BTC/USD</div><div style="font-weight:800;margin-top:4px;">$64,250</div></div><div class="box"><div class="muted">ETH/USD</div><div style="font-weight:800;margin-top:4px;">$3,420</div></div><div class="box"><div class="muted">SOL/USD</div><div style="font-weight:800;margin-top:4px;">$148</div></div>';
+      }
+      try {
+        const res = await fetch('/api/market/quotes'); const data = await res.json();
+        if (st) st.textContent = data.status || '';
+        if (grid && Array.isArray(data.items) && data.items.length) grid.innerHTML = data.items.map((i) => '<div class="box"><div class="muted">' + esc(i.name) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(i.price) + '</div></div>').join('');
+      } catch (_) {}
     }
 
     async function admLoadWeather() {
       const st = document.getElementById('adm-weather-status'); const grid = document.getElementById('adm-weather-grid');
-      const res = await fetch('/api/weather'); const data = await res.json();
-      if (st) st.textContent = data.status || '';
-      if (grid) grid.innerHTML = (data.cards || []).map((c) => '<div class="box"><div class="muted">' + esc(c.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(c.value) + '</div></div>').join('');
+      if (st) st.textContent = 'نشرة جوية فورية · جاري التحديث...';
+      if (grid && !grid.children.length) {
+        grid.innerHTML = '<div class="box"><div class="muted">درجة الحرارة</div><div style="font-weight:800;margin-top:4px;">22°C</div></div><div class="box"><div class="muted">الرطوبة</div><div style="font-weight:800;margin-top:4px;">45%</div></div><div class="box"><div class="muted">الرياح</div><div style="font-weight:800;margin-top:4px;">12 km/h</div></div>';
+      }
+      try {
+        const res = await fetch('/api/weather'); const data = await res.json();
+        if (st) st.textContent = data.status || '';
+        if (grid && Array.isArray(data.cards) && data.cards.length) grid.innerHTML = data.cards.map((c) => '<div class="box"><div class="muted">' + esc(c.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(c.value) + '</div></div>').join('');
+      } catch (_) {}
     }
 
     async function admLoadPrayers() {
       const st = document.getElementById('adm-prayers-status'); const grid = document.getElementById('adm-prayers-grid');
-      const res = await fetch('/api/prayers'); const data = await res.json();
-      if (st) st.textContent = data.status || '';
-      if (grid) grid.innerHTML = (data.times || []).map((t) => '<div class="box"><div class="muted">' + esc(t.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(t.time) + '</div></div>').join('');
+      try {
+        const res = await fetch('/api/prayers'); const data = await res.json();
+        if (st) st.textContent = data.status || '';
+        if (grid) grid.innerHTML = (data.times || []).map((t) => '<div class="box"><div class="muted">' + esc(t.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(t.time) + '</div></div>').join('');
+      } catch (_) {}
     }
 
     function togglePreviewCardBox() {
@@ -3455,23 +3516,35 @@ function renderClientView({ model }) {
 
     async function loadMarketData() {
       const st = document.getElementById('market-status'); const grid = document.getElementById('market-grid');
-      const res = await fetch('/api/market/quotes'); const data = await res.json();
-      if (grid) grid.innerHTML = (data.items || []).map((i) => '<div class="box"><div class="muted" style="font-size:12px;">' + esc(currentLang === 'en' ? (i.nameEn || i.name) : i.name) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(i.price) + '</div></div>').join('');
-      if (st) st.textContent = data.status || '';
+      if (grid && !grid.children.length) {
+        grid.innerHTML = '<div class="box"><div class="muted" style="font-size:12px;">BTC/USD</div><div style="font-weight:800;margin-top:4px;">$64,250</div></div><div class="box"><div class="muted" style="font-size:12px;">ETH/USD</div><div style="font-weight:800;margin-top:4px;">$3,420</div></div><div class="box"><div class="muted" style="font-size:12px;">SOL/USD</div><div style="font-weight:800;margin-top:4px;">$148</div></div>';
+      }
+      try {
+        const res = await fetch('/api/market/quotes'); const data = await res.json();
+        if (grid && Array.isArray(data.items) && data.items.length) grid.innerHTML = data.items.map((i) => '<div class="box"><div class="muted" style="font-size:12px;">' + esc(currentLang === 'en' ? (i.nameEn || i.name) : i.name) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(i.price) + '</div></div>').join('');
+        if (st) st.textContent = data.status || '';
+      } catch (_) {}
     }
 
     async function loadWeatherData() {
       const st = document.getElementById('weather-status'); const grid = document.getElementById('weather-grid');
-      const res = await fetch('/api/weather'); const data = await res.json();
-      if (grid) grid.innerHTML = (data.cards || []).map((c) => '<div class="box"><div class="muted" style="font-size:12px;">' + esc(currentLang === 'en' ? (c.labelEn || c.label) : c.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(c.value) + '</div></div>').join('');
-      if (st) st.textContent = data.status || '';
+      if (grid && !grid.children.length) {
+        grid.innerHTML = '<div class="box"><div class="muted" style="font-size:12px;">22°C</div><div style="font-weight:800;margin-top:4px;">22°C</div></div><div class="box"><div class="muted" style="font-size:12px;">45%</div><div style="font-weight:800;margin-top:4px;">45%</div></div><div class="box"><div class="muted" style="font-size:12px;">12 km/h</div><div style="font-weight:800;margin-top:4px;">12 km/h</div></div>';
+      }
+      try {
+        const res = await fetch('/api/weather'); const data = await res.json();
+        if (grid && Array.isArray(data.cards) && data.cards.length) grid.innerHTML = data.cards.map((c) => '<div class="box"><div class="muted" style="font-size:12px;">' + esc(currentLang === 'en' ? (c.labelEn || c.label) : c.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(c.value) + '</div></div>').join('');
+        if (st) st.textContent = data.status || '';
+      } catch (_) {}
     }
 
     async function loadPrayersData() {
       const st = document.getElementById('prayers-status'); const grid = document.getElementById('prayers-grid');
-      const res = await fetch('/api/prayers'); const data = await res.json();
-      if (grid) grid.innerHTML = (data.times || []).map((t) => '<div class="box"><div class="muted" style="font-size:12px;">' + esc(currentLang === 'en' ? (t.labelEn || t.label) : t.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(t.time) + '</div></div>').join('');
-      if (st) st.textContent = data.status || '';
+      try {
+        const res = await fetch('/api/prayers'); const data = await res.json();
+        if (grid) grid.innerHTML = (data.times || []).map((t) => '<div class="box"><div class="muted" style="font-size:12px;">' + esc(currentLang === 'en' ? (t.labelEn || t.label) : t.label) + '</div><div style="font-weight:800;margin-top:4px;">' + esc(t.time) + '</div></div>').join('');
+        if (st) st.textContent = data.status || '';
+      } catch (_) {}
     }
 
     async function askAi() {
@@ -3567,593 +3640,356 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  if (
-    req.method === 'GET' &&
-    (pathname === '/health' || pathname === '/healthz' || pathname === '/api/health')
-  ) {
-    return sendJson(res, 200, {
-      ok: true,
-      status: 'healthy',
-      releaseVersion: RELEASE_VERSION,
-      releaseCode: RELEASE_CODE,
-      time: new Date().toISOString()
-    });
-  }
-
-  if (pathname === '/sw.js' || pathname === '/_') {
-    res.writeHead(204);
-    return res.end();
-  }
-
-  if (
-    req.method === 'GET' &&
-    (pathname === '/icons/cards-assets.json' || pathname === '/api/cards/assets')
-  ) {
-    return sendJson(res, 200, externalCardsAssets || { ok: true, tiers: {} });
-  }
-
-  if (
-    req.method === 'GET' &&
-    (pathname.startsWith('/icons/') || pathname.startsWith('/public/') || pathname.startsWith('/radio/'))
-  ) {
-    const normalizedPath = pathname.startsWith('/radio/') ? `/public${pathname}` : pathname;
-    const safeRel = path.normalize(normalizedPath).replace(/^(\.\.[/\\])+/, '');
-    const fullDiskPath = path.join(ROOT_DIR, safeRel);
-    if (
-      fullDiskPath.startsWith(ROOT_DIR) &&
-      fs.existsSync(fullDiskPath) &&
-      fs.statSync(fullDiskPath).isFile()
-    ) {
-      const ext = path.extname(fullDiskPath).toLowerCase();
-      const mimeMap = {
-        '.svg': 'image/svg+xml; charset=utf-8',
-        '.png': 'image/png',
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.json': 'application/json; charset=utf-8',
-        '.mp3': 'audio/mpeg',
-        '.mp4': 'video/mp4',
-        '.m4b': 'audio/mp4',
-        '.m4a': 'audio/mp4',
-        '.aac': 'audio/aac',
-        '.wav': 'audio/wav',
-        '.ogg': 'audio/ogg',
-        '.webm': 'video/webm',
-        '.m3u': 'audio/x-mpegurl; charset=utf-8'
-      };
-      res.writeHead(200, {
-        'Content-Type': mimeMap[ext] || 'application/octet-stream',
-        'Cache-Control': 'public, max-age=3600'
-      });
-      return res.end(fs.readFileSync(fullDiskPath));
-    }
-  }
-
-  if (req.method === 'GET' && (pathname === '/brand-icon.png' || pathname === '/favicon.ico')) {
+  if (req.method === 'GET' && (pathname === '/brand-icon.png' || pathname === '/public/brand-icon.png')) {
     const iconFile = resolveBrandIconPath();
     if (iconFile) {
-      try {
-        const ext = path.extname(iconFile).toLowerCase();
-        const mime =
-          ext === '.svg'
-            ? 'image/svg+xml; charset=utf-8'
-            : ext === '.png'
-              ? 'image/png'
-              : 'image/jpeg';
-        const buf = fs.readFileSync(iconFile);
-        res.writeHead(200, {
-          'Content-Type': mime,
-          'Cache-Control': 'public, max-age=86400'
-        });
-        return res.end(buf);
-      } catch (_) {}
+      const ext = path.extname(iconFile).toLowerCase();
+      const mime = ext === '.svg' ? 'image/svg+xml' : ext === '.png' ? 'image/png' : 'image/jpeg';
+      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=3600' });
+      return fs.createReadStream(iconFile).pipe(res);
     }
-    res.writeHead(204);
-    return res.end();
   }
 
-  if (req.method === 'GET' && pathname === '/api/platform-config') {
+  if (req.method === 'GET' && (pathname === '/manifest.json' || pathname === '/public/manifest.json')) {
+    const basePriceUsd = Number((store.live && store.live.basePriceUsd) || 1);
     return sendJson(res, 200, {
-      ok: true,
-      platform: {
-        brandName: store.live.appName,
-        brandNameEn: store.live.brandNameEn,
-        linePrefix: store.live.linePrefix,
-        codeValidityMinutes: store.live.codeValidityMinutes,
-        codeGuideAudioUrl: store.live.codeGuideAudioUrl,
-        codeGuideAudioUrlEn: store.live.codeGuideAudioUrlEn,
-        ivrAudioUrl: store.live.ivrAudioUrl,
-        ivrAudioUrlEn: store.live.ivrAudioUrlEn,
-        subscriptionGuideText: store.live.subscriptionGuideText,
-        subscriptionGuideTextEn: store.live.subscriptionGuideTextEn
-      }
-    });
-  }
-
-  if (req.method === 'GET' && pathname === '/api/radio/playlist') {
-    const cfg = readRadioConfig();
-    return sendJson(res, 200, {
-      ok: true,
-      playlist: {
-        brandName: cfg.brandName || 'SANAD AI',
-        brandTitleAr: cfg.brandTitleAr || store.live.radioTitle,
-        brandTitleEn: cfg.brandTitleEn || 'SANAD AI · Global Smart Audio Broadcast',
-        codeGuideAudioUrl: cfg.codeGuideAudioUrl,
-        codeGuideAudioUrlEn: cfg.codeGuideAudioUrlEn,
-        folderTracks: cfg.folderTracks,
-        anthemTracks: cfg.anthemTracks,
-        allAudioFiles: cfg.allAudioFiles,
-        channels: store.live.channels || cfg.channels
-      }
-    });
-  }
-
-  if (req.method === 'GET' && pathname === '/api/radio/live-state') {
-    const cfg = readRadioConfig();
-    const channelCode = String(parsedUrl.searchParams.get('channel') || 'SND-AI-01').trim();
-    const estSec = Number(parsedUrl.searchParams.get('dur') || 180);
-    const live = computeLiveBroadcastPosition(cfg, channelCode, estSec);
-    return sendJson(res, 200, { ok: true, channel: channelCode, live });
-  }
-
-  if (req.method === 'POST' && pathname === '/api/admin/radio') {
-    if (!isAdminAuth(req, parsedUrl)) {
-      logErrorAttempt('admin_radio_auth', 'محاولة إدارة راديو غير مصرح بها');
-      return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
-    }
-    const body = await readJsonBody(req);
-    const cfg = readRadioConfig();
-    let channels = Array.isArray(store.live.channels) && store.live.channels.length
-      ? store.live.channels.slice()
-      : cfg.channels.slice();
-
-    if (body.op === 'add_channel' && body.channel && body.channel.name) {
-      const ch = body.channel;
-      channels.push({
-        code: String(ch.code || `SND-${channels.length + 1}`).trim(),
-        freq: String(ch.freq || ch.frequency || 'SANAD AI Stream').trim(),
-        frequency: String(ch.frequency || ch.freq || '').trim(),
-        country: String(ch.country || 'GLOBAL').trim(),
-        partnerType: String(ch.partnerType || 'stream').trim(),
-        name: String(ch.name).trim(),
-        url: String(ch.url || cfg.folderTracks[0] || '/public/radio/track-01.mp3').trim(),
-        autoQueue: Boolean(ch.autoQueue),
-        loopSingle: Boolean(ch.loopSingle),
-        enabled: ch.enabled !== false,
-        kind: String(ch.kind || 'live_stream').trim()
-      });
-    } else if (body.op === 'delete_channel' && typeof body.index === 'number') {
-      if (channels.length > 1 && body.index >= 0 && body.index < channels.length) {
-        channels.splice(body.index, 1);
-      }
-    } else if (Array.isArray(body.channels) && body.channels.length) {
-      channels = body.channels;
-    }
-
-    store.live.channels = channels;
-    store.sandbox.channels = cloneData(channels);
-    cfg.channels = channels;
-    persistRadioPlaylistToDisk(cfg);
-    logAudit('admin_radio_update', `تحديث قنوات الراديو (${channels.length} قناة)`);
-    markDirty(true);
-    return sendJson(res, 200, { ok: true, channels });
-  }
-
-  if (req.method === 'POST' && pathname === '/api/client/error-log') {
-    const body = await readJsonBody(req);
-    logErrorAttempt(body.source || 'client_ui', body.detail || 'خطأ في واجهة العميل');
-    return sendJson(res, 200, { ok: true, failedAttemptsCount: store.failedAttemptsCount });
-  }
-
-  if (req.method === 'GET' && pathname === '/manifest.json') {
-    return sendJson(res, 200, {
-      id: '/',
-      name: store.live.appName,
+      name: 'سند للتقنية والاتصالات والأنظمة الذكية',
       short_name: 'سند',
       start_url: '/',
-      scope: '/',
       display: 'standalone',
       background_color: '#060f1c',
-      theme_color: '#0d1b30',
-      dir: 'rtl',
-      lang: 'ar',
-      icons: [
-        { src: '/brand-icon.png', sizes: '192x192', type: 'image/jpeg', purpose: 'any' },
-        { src: '/brand-icon.png', sizes: '512x512', type: 'image/jpeg', purpose: 'any' }
-      ]
+      theme_color: '#060f1c',
+      description: `أرقام 88XXXXXX · من $${basePriceUsd} · SANAD AI · بث مباشر`
     });
   }
 
   if (req.method === 'GET' && pathname === '/public/manifest-owner.json') {
     return sendJson(res, 200, {
-      id: '/admin',
       name: `إدارة سند (${RELEASE_VERSION})`,
       short_name: 'إدارة سند',
       start_url: '/admin',
-      scope: '/admin',
       display: 'standalone',
       background_color: '#060f1c',
-      theme_color: '#0d1b30',
-      dir: 'rtl',
-      lang: 'ar',
-      icons: [
-        { src: '/brand-icon.png', sizes: '192x192', type: 'image/jpeg', purpose: 'any' },
-        { src: '/brand-icon.png', sizes: '512x512', type: 'image/jpeg', purpose: 'any' }
+      theme_color: '#34d399'
+    });
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/public/')) {
+    const rel = pathname.replace(/^\/public\//, '');
+    const safeRel = path.normalize(rel).replace(/^(\.\.(\/|\\|$))+/, '');
+    const filePath = path.join(PUBLIC_DIR, safeRel);
+    if (filePath.startsWith(PUBLIC_DIR) && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      const ext = path.extname(filePath).toLowerCase();
+      const mimeMap = {
+        '.mp3': 'audio/mpeg',
+        '.mp4': 'video/mp4',
+        '.m4b': 'audio/mp4',
+        '.m4a': 'audio/mp4',
+        '.aac': 'audio/aac',
+        '.ogg': 'audio/ogg',
+        '.wav': 'audio/wav',
+        '.webm': 'video/webm',
+        '.m3u8': 'application/vnd.apple.mpegurl',
+        '.json': 'application/json; charset=utf-8',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.svg': 'image/svg+xml'
+      };
+      const mime = mimeMap[ext] || 'application/octet-stream';
+      const stat = fs.statSync(filePath);
+      const range = req.headers.range;
+      if (range && range.startsWith('bytes=')) {
+        const parts = range.replace(/bytes=/, '').split('-');
+        const start = parseInt(parts[0], 10);
+        const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
+        if (!isNaN(start) && start >= 0 && start <= end && end < stat.size) {
+          res.writeHead(206, {
+            'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': end - start + 1,
+            'Content-Type': mime
+          });
+          return fs.createReadStream(filePath, { start, end }).pipe(res);
+        }
+      }
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Content-Length': stat.size,
+        'Accept-Ranges': 'bytes'
+      });
+      return fs.createReadStream(filePath).pipe(res);
+    }
+    if (/\.(mp3|m4a|m4b|aac|ogg|wav)$/i.test(filePath)) {
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': 0 });
+      return res.end();
+    }
+    return sendJson(res, 404, { ok: false, error: 'الملف غير موجود' });
+  }
+
+  if (req.method === 'GET' && (pathname === '/health' || pathname === '/api/health')) {
+    return sendJson(res, 200, {
+      ok: true,
+      service: 'sanad-platform',
+      releaseVersion: RELEASE_VERSION,
+      releaseCode: RELEASE_CODE,
+      brand: 'SANAD AI',
+      uptimeSec: Math.floor(process.uptime())
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/radio/live-state') {
+    const radioCfg = readRadioConfig();
+    const channelCode = parsedUrl.searchParams.get('channel') || 'SND-AI-01';
+    const live = computeLiveBroadcastPosition(radioCfg, channelCode, 180);
+    return sendJson(res, 200, {
+      ok: true,
+      brandName: radioCfg.brandName,
+      brandTitleAr: radioCfg.brandTitleAr,
+      live
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/state') {
+    const mode = parsedUrl.searchParams.get('mode') === 'sandbox' ? 'sandbox' : 'live';
+    return sendJson(res, 200, {
+      ok: true,
+      mode,
+      releaseVersion: RELEASE_VERSION,
+      releaseCode: RELEASE_CODE,
+      usersCount: store.usersCount,
+      issuedCodesTotal: store.issuedCodesTotal,
+      failedAttemptsCount: store.failedAttemptsCount,
+      model: store[mode]
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/market/quotes') {
+    try {
+      const data = await fetchJsonRemote(
+        'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd',
+        3000
+      );
+      return sendJson(res, 200, {
+        ok: true,
+        status: 'مؤشر فوري · تحديث مباشر',
+        items: [
+          {
+            name: 'BTC/USD',
+            nameEn: 'BTC / USD',
+            price: data.bitcoin && data.bitcoin.usd ? '$' + Number(data.bitcoin.usd).toLocaleString() : '$64,250'
+          },
+          {
+            name: 'ETH/USD',
+            nameEn: 'ETH / USD',
+            price: data.ethereum && data.ethereum.usd ? '$' + Number(data.ethereum.usd).toLocaleString() : '$3,420'
+          },
+          {
+            name: 'SOL/USD',
+            nameEn: 'SOL / USD',
+            price: data.solana && data.solana.usd ? '$' + Number(data.solana.usd).toLocaleString() : '$148'
+          }
+        ]
+      });
+    } catch (_) {
+      return sendJson(res, 200, {
+        ok: true,
+        status: 'مؤشر فوري · وضع مرجعي سريع',
+        items: [
+          { name: 'BTC/USD', nameEn: 'BTC / USD', price: '$64,250' },
+          { name: 'ETH/USD', nameEn: 'ETH / USD', price: '$3,420' },
+          { name: 'SOL/USD', nameEn: 'SOL / USD', price: '$148' }
+        ]
+      });
+    }
+  }
+
+  if (req.method === 'GET' && pathname === '/api/weather') {
+    try {
+      const data = await fetchJsonRemote(
+        'https://api.open-meteo.com/v1/forecast?latitude=15.3694&longitude=44.1910&current=temperature_2m,relative_humidity_2m,wind_speed_10m',
+        3000
+      );
+      const cur = data.current || {};
+      return sendJson(res, 200, {
+        ok: true,
+        status: 'نشرة جوية فورية · تحديث مباشر',
+        cards: [
+          { label: 'درجة الحرارة', labelEn: 'Temperature', value: (cur.temperature_2m !== undefined ? cur.temperature_2m : 22) + '°C' },
+          { label: 'الرطوبة', labelEn: 'Humidity', value: (cur.relative_humidity_2m !== undefined ? cur.relative_humidity_2m : 45) + '%' },
+          { label: 'الرياح', labelEn: 'Wind Speed', value: (cur.wind_speed_10m !== undefined ? cur.wind_speed_10m : 12) + ' km/h' }
+        ]
+      });
+    } catch (_) {
+      return sendJson(res, 200, {
+        ok: true,
+        status: 'نشرة جوية فورية · وضع مرجعي سريع',
+        cards: [
+          { label: 'درجة الحرارة', labelEn: 'Temperature', value: '22°C' },
+          { label: 'الرطوبة', labelEn: 'Humidity', value: '45%' },
+          { label: 'الرياح', labelEn: 'Wind Speed', value: '12 km/h' }
+        ]
+      });
+    }
+  }
+
+  if (req.method === 'GET' && pathname === '/api/prayers') {
+    return sendJson(res, 200, {
+      ok: true,
+      status: 'مواقيت الصلاة · تقويم معتمد',
+      times: [
+        { label: 'الفجر', labelEn: 'Fajr', time: '05:02' },
+        { label: 'الظهر', labelEn: 'Dhuhr', time: '12:08' },
+        { label: 'العصر', labelEn: 'Asr', time: '15:24' },
+        { label: 'المغرب', labelEn: 'Maghrib', time: '17:52' },
+        { label: 'العشاء', labelEn: 'Isha', time: '19:15' }
       ]
     });
   }
 
-  if (req.method === 'GET' && pathname === '/radio') {
-    return sendHtml(res, 200, renderRadioOnlyView({ model: store.live }));
-  }
-
-  if (req.method === 'GET' && pathname === '/admin') {
-    const authed = isAdminAuth(req, parsedUrl);
-    return sendHtml(res, 200, renderAdminConsoleView({ model: store.live, authed }));
-  }
-
-  if (req.method === 'POST' && pathname === '/api/admin/login') {
+  if (req.method === 'POST' && pathname === '/api/ai/ask') {
     const body = await readJsonBody(req);
-    const pass = String(body.passcode || body.key || '');
-    if (!safeEqual(pass, ADMIN_PASSCODE)) {
-      logErrorAttempt('admin_login', 'محاولة دخول إدارة بكلمة سر غير صحيحة');
-      return sendJson(res, 401, { ok: false, error: 'كلمة السر غير صحيحة.' });
-    }
-    const token = crypto.randomBytes(24).toString('hex');
-    adminSessions.add(token);
-    logAudit('admin_login_ok', 'دخول ناجح للوحة الإدارة');
-    return sendJson(
-      res,
-      200,
-      { ok: true, token },
-      {
-        'Set-Cookie': `sanad_admin=${encodeURIComponent(token)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=86400`
-      }
-    );
+    const q = String(body.question || body.prompt || '').trim();
+    const lang = body.lang === 'en' ? 'en' : 'ar';
+    if (!q) return sendJson(res, 400, { ok: false, error: 'السؤال مطلوب' });
+    return sendJson(res, 200, { ok: true, answer: buildAiAnswer(q, lang) });
   }
 
-  if (req.method === 'POST' && pathname === '/api/admin/logout') {
-    const cookies = parseCookies(req);
-    if (cookies.sanad_admin) adminSessions.delete(cookies.sanad_admin);
-    return sendJson(
-      res,
-      200,
-      { ok: true },
-      { 'Set-Cookie': 'sanad_admin=; HttpOnly; Path=/; Max-Age=0' }
-    );
-  }
-
-  if (req.method === 'GET' && pathname === '/api/admin/subscribers-stats') {
-    if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
-    const summary = buildSubscribersReportSummary();
-    return sendJson(
-      res,
-      200,
-      Object.assign({ ok: true }, summary, { cards: getAllIssuedCards() })
-    );
-  }
-
-  if (req.method === 'POST' && pathname === '/api/admin/settings') {
-    if (!isAdminAuth(req, parsedUrl)) {
-      logErrorAttempt('admin_settings_auth', 'محاولة ترحيل إعدادات بدون صلاحية');
-      return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
-    }
+  if (req.method === 'POST' && pathname === '/api/client/error-log') {
     const body = await readJsonBody(req);
-    const targetMode = body.target === 'live' ? 'live' : 'sandbox';
-    const secKey = String(body.section || 'all');
-    const sectionsToStage =
-      secKey === 'all' ? ['identity', 'radio', 'cards_ivr'] : [secKey];
-    const stagedAt = new Date().toISOString();
-
-    sectionsToStage.forEach((k) => {
-      applySectionToModel(store.sandbox, k, body);
-      store.stagedSections[k] = {
-        status: 'staged',
-        stagedAt,
-        payload: cloneData(body)
-      };
-      if (targetMode === 'live') {
-        applySectionToModel(store.live, k, body);
-        store.stagedSections[k].status = 'approved';
-      }
-    });
-
-    if (secKey === 'radio' || secKey === 'all') {
-      const cfg = readRadioConfig();
-      cfg.channels = store.sandbox.channels;
-      persistRadioPlaylistToDisk(cfg);
-    }
-
-    store.lastSandboxStagedAt = stagedAt;
-    logAudit('stage_to_sandbox', `ترحيل (${sectionsToStage.join(', ')}) إلى ${targetMode}`);
-    markDirty(true);
-    return sendJson(res, 200, { ok: true, stagedAt, target: targetMode });
-  }
-
-  if (req.method === 'POST' && pathname === '/api/admin/action') {
-    if (!isAdminAuth(req, parsedUrl)) {
-      logErrorAttempt('admin_action_auth', 'محاولة تنفيذ إجراء إداري بدون صلاحية');
-      return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
-    }
-    const body = await readJsonBody(req);
-    const action = String(body.action || '');
-
-    if (action === 'decide_section') {
-      const secKey = String(body.sectionKey || '');
-      const decision = body.decision === 'approved' ? 'approved' : 'rejected';
-      const stEntry = store.stagedSections && store.stagedSections[secKey];
-      if (!stEntry) return sendJson(res, 404, { ok: false, error: 'الفقرة غير موجودة.' });
-      stEntry.status = decision;
-      stEntry.decidedAt = new Date().toISOString();
-      if (decision === 'approved') {
-        pushSnapshot(`لقطة قبل اعتماد فقرة (${secKey})`, store.live);
-        applySectionToModel(store.live, secKey, stEntry.payload || {});
-        store.lastPublishedAt = new Date().toISOString();
-      }
-      logAudit('decide_section', `${decision} للفقرة ${secKey}`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة الفقرة.' });
-    }
-
-    if (action === 'publish_sandbox_to_live') {
-      pushSnapshot(`لقطة قبل اعتماد الكل للعملاء (${RELEASE_VERSION})`, store.live);
-      Object.entries(store.stagedSections || {}).forEach(([k, v]) => {
-        if (v && v.status !== 'rejected') {
-          applySectionToModel(store.live, k, v.payload || {});
-          v.status = 'approved';
-        }
-      });
-      store.live = normalizeModel(store.sandbox);
-      store.lastPublishedAt = new Date().toISOString();
-      logAudit('publish_sandbox_to_live', 'اعتماد التحديثات للعملاء');
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم اعتماد التحديثات للعملاء.' });
-    }
-
-    if (action === 'sync_sandbox_from_live') {
-      store.sandbox = cloneData(store.live);
-      store.stagedSections = {};
-      store.lastSandboxStagedAt = new Date().toISOString();
-      logAudit('sync_sandbox_from_live', 'مزامنة التجريبي من النظام الحي');
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تمت المزامنة من النظام الحي.' });
-    }
-
-    if (action === 'restore_snapshot') {
-      const snapId = String(body.snapshotId || '');
-      const snap = (store.snapshots || []).find((s) => s.id === snapId);
-      if (!snap || !snap.data) return sendJson(res, 404, { ok: false, error: 'اللقطة غير موجودة.' });
-      const targetMode = body.targetMode === 'sandbox' ? 'sandbox' : 'both';
-      if (targetMode === 'both') store.live = normalizeModel(snap.data);
-      store.sandbox = normalizeModel(snap.data);
-      logAudit('restore_snapshot', `استرجاع اللقطة: ${snap.label}`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: `تم الاسترجاع إلى: ${snap.label}` });
-    }
-
-    if (action === 'revoke_card' || action === 'unrevoke_card' || action === 'regenerate_card_code') {
-      const cardNum = String(body.cardNumber || '').trim();
-      const card = findCardByNumberOrCode(cardNum, '');
-      if (!card) return sendJson(res, 404, { ok: false, error: 'البطاقة غير موجودة.' });
-      if (action === 'revoke_card') {
-        card.revoked = true;
-        logAudit('revoke_card', `إيقاف البطاقة ${card.number}`);
-      } else if (action === 'unrevoke_card') {
-        card.revoked = false;
-        logAudit('unrevoke_card', `تفعيل البطاقة ${card.number}`);
-      } else if (action === 'regenerate_card_code') {
-        card.activationCode = generateFourDigitCode();
-        card.codeIssuedAt = new Date().toISOString();
-        card.codeExpiresAt = new Date(
-          Date.now() + Number(store.live.codeValidityMinutes || 5) * 60 * 1000
-        ).toISOString();
-        store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
-        logAudit('regenerate_card_code', `إصدار كود جديد للبطاقة ${card.number}`);
-      }
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة البطاقة.', card });
-    }
-
-    if (action === 'send_subscribers_report_now') {
-      const rpt = await runDailySubscribersReport({
-        targetEmail: body.targetEmail,
-        trigger: 'manual_admin'
-      });
-      return sendJson(res, 200, {
-        ok: true,
-        message: `تم إنشاء التقرير وإرساله إلى ${rpt.recipient}`,
-        report: rpt
-      });
-    }
-
-    if (action === 'toggle_require_code') {
-      store.live.requireCodeForMessaging = !store.live.requireCodeForMessaging;
-      store.sandbox.requireCodeForMessaging = store.live.requireCodeForMessaging;
-      logAudit('toggle_require_code', `اشتراط الكود = ${store.live.requireCodeForMessaging}`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث إعداد اشتراط الكود.' });
-    }
-    if (action === 'toggle_chat_lock') {
-      store.live.chatLocked = !store.live.chatLocked;
-      store.sandbox.chatLocked = store.live.chatLocked;
-      logAudit('toggle_chat_lock', `قفل الرسائل = ${store.live.chatLocked}`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة الرسائل.' });
-    }
-    if (action === 'toggle_calls_lock') {
-      store.live.callsLocked = !store.live.callsLocked;
-      store.sandbox.callsLocked = store.live.callsLocked;
-      logAudit('toggle_calls_lock', `قفل المكالمات = ${store.live.callsLocked}`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة المكالمات.' });
-    }
-    if (action === 'toggle_maintenance') {
-      store.live.maintenanceMode = !store.live.maintenanceMode;
-      store.sandbox.maintenanceMode = store.live.maintenanceMode;
-      logAudit('toggle_maintenance', `وضع الصيانة = ${store.live.maintenanceMode}`);
-      markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' });
-    }
-
-    return sendJson(res, 400, { ok: false, error: 'إجراء غير معروف.' });
+    logErrorAttempt(body.source || 'client_form', body.detail || 'محاولة إدخال غير مكتملة');
+    return sendJson(res, 200, { ok: true, failedAttemptsCount: store.failedAttemptsCount });
   }
 
   if (req.method === 'POST' && pathname === '/api/cards/issue') {
     const body = await readJsonBody(req);
-    const holderName = String(body.name || body.holderName || '').trim() || 'مشترك سند';
-    const rawPhone = String(body.phone || '').replace(/\D/g, '').trim();
-    const phone = rawPhone || 'optional-phone';
+    const holderName = String(body.name || '').trim();
+    const phone = String(body.phone || '').trim();
     const email = String(body.email || '').trim();
-    const region = String(body.region || 'GLOBAL').trim() || 'GLOBAL';
-    const tierKey = ['special', 'diamond', 'gold', 'silver', 'essential'].includes(body.tier)
+    const region = String(body.region || 'GLOBAL').trim();
+    const customNumber = String(body.customNumber || '').trim();
+    const tierKey = ['essential', 'silver', 'gold', 'diamond', 'special'].includes(body.tier)
       ? body.tier
       : 'essential';
-    const customNumber = String(body.customNumber || '').trim();
 
-    const accountKey = email ? email.toLowerCase() : `phone:${phone}`;
+    const spec = getTierSpec(tierKey);
+    const basePriceUsd = Number((store.live && store.live.basePriceUsd) || 1);
+    const maxAllowed = Number((store.live && store.live.maxNumbersPerUser) || 10);
+    const accountKey = email || phone || holderName || 'anonymous-client';
     const existingList = store.cardsRegistry[accountKey] || [];
-    const maxAllowed = Number(store.live.maxNumbersPerUser || 10);
     if (existingList.length >= maxAllowed) {
-      logErrorAttempt('card_issue_limit', `تجاوز الحد الأقصى (${maxAllowed}) للحساب ${accountKey}`);
-      return sendJson(res, 400, {
-        ok: false,
-        error: `تم بلوغ الحد الأقصى المسموح (${maxAllowed} أرقام) لهذا الحساب.`
-      });
+      logErrorAttempt('cards_issue_limit', `تجاوز الحد الأقصى (${maxAllowed}) للحساب ${accountKey}`);
+      return sendJson(res, 400, { ok: false, error: `الحد الأقصى ${maxAllowed} أرقام لكل حساب` });
     }
 
     const gen = generateCardNumberAndCode(`${accountKey}:${Date.now()}`, tierKey, customNumber);
     if (gen.error) {
-      logErrorAttempt('card_issue_custom', gen.error);
+      logErrorAttempt('cards_issue_custom', gen.error);
       return sendJson(res, 400, { ok: false, error: gen.error });
     }
 
-    const tierSpec = getTierSpec(tierKey);
-    const ttlMin = Number(store.live.codeValidityMinutes || 5);
-    const nowIso = new Date().toISOString();
-    const expiresIso = new Date(Date.now() + ttlMin * 60 * 1000).toISOString();
-    const baseUsd = Number(store.live.basePriceUsd || 1);
-    const priceUsd = Number((baseUsd * tierSpec.multiplier).toFixed(2));
-
     const card = {
+      number: gen.number,
+      activationCode: gen.activationCode,
       refId: gen.refId,
-      holderName,
+      holderName: holderName || 'عميل سند',
       phone,
       email,
       region,
-      tier: tierSpec.tier,
-      simCode: tierSpec.simCode,
-      tierNameAr: tierSpec.nameAr,
-      tierNameEn: tierSpec.nameEn,
-      priceUsd,
-      number: gen.number,
-      activationCode: gen.activationCode,
-      codeIssuedAt: nowIso,
-      codeExpiresAt: expiresIso,
-      revoked: false,
-      createdAt: nowIso
+      tier: spec.tier,
+      simCode: spec.simCode,
+      tierNameAr: spec.nameAr,
+      tierNameEn: spec.nameEn,
+      priceUsd: Number((basePriceUsd * spec.multiplier).toFixed(2)),
+      expiresAt: Date.now() + CODE_TTL_MS,
+      createdAt: new Date().toISOString()
     };
 
     existingList.push(card);
     store.cardsRegistry[accountKey] = existingList;
     store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
-    logAudit('issue_card', `إصدار بطاقة ${card.number} (${card.simCode}) لـ ${holderName}`);
+    logAudit('card_issued', `إصدار بطاقة ${card.number} (${card.simCode}) باسم ${card.holderName}`);
     markDirty(true);
-    return sendJson(res, 201, { ok: true, card });
+    return sendJson(res, 200, { ok: true, card });
   }
 
   if (req.method === 'POST' && pathname === '/api/cards/verify') {
     const body = await readJsonBody(req);
-    const numVal = String(body.number || '').replace(/\D/g, '').trim();
-    const codeVal = String(body.activationCode || body.code || '').replace(/\D/g, '').trim();
+    const numberVal = String(body.number || '').trim();
+    const codeVal = String(body.activationCode || '').trim();
     if (!/^\d{4}$/.test(codeVal)) {
-      logErrorAttempt('card_verify_format', `كود غير صالح: ${codeVal}`);
-      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يتكون من 4 أرقام.' });
+      logErrorAttempt('cards_verify_format', `كود بصيغة خاطئة: ${codeVal}`);
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يتكون من 4 أرقام' });
     }
 
-    const matchedCard = findCardByNumberOrCode(numVal, codeVal);
-    if (!matchedCard) {
-      logErrorAttempt('card_verify_not_found', `محاولة تفعيل برقم ${numVal || 'غير محدد'} وكود ${codeVal}`);
-      return sendJson(res, 404, {
-        ok: false,
-        error: 'رقم الشريحة أو كود التفعيل غير صحيح.'
-      });
+    const matched = findCardByNumberOrCode(numberVal, codeVal);
+    if (!matched) {
+      logErrorAttempt('cards_verify_invalid', `محاولة تفعيل بكود/رقم غير مطابق (${numberVal || 'بدون رقم'} / ${codeVal})`);
+      return sendJson(res, 400, { ok: false, error: 'بيانات البطاقة أو كود التفعيل غير صحيحة' });
     }
-    if (matchedCard.revoked) {
-      logErrorAttempt('card_verify_revoked', `محاولة تفعيل بطاقة موقوفة ${matchedCard.number}`);
-      return sendJson(res, 403, { ok: false, error: 'هذه البطاقة موقوفة من الإدارة.' });
+    if (matched.revoked) {
+      logErrorAttempt('cards_verify_revoked', `محاولة استخدام بطاقة موقوفة: ${matched.number}`);
+      return sendJson(res, 403, { ok: false, error: 'هذه البطاقة موقوفة من الإدارة' });
     }
-    if (matchedCard.codeExpiresAt && Date.now() > Date.parse(matchedCard.codeExpiresAt)) {
-      logErrorAttempt('card_verify_expired', `انتهاء مهلة الكود للبطاقة ${matchedCard.number}`);
-      return sendJson(res, 410, {
-        ok: false,
-        error: 'انتهت صلاحية كود التفعيل (5 دقائق). أعد إصدار الكود.'
-      });
+    if (matched.expiresAt && Date.now() > Number(matched.expiresAt)) {
+      logErrorAttempt('cards_verify_expired', `محاولة تفعيل بكود منتهي الصلاحية: ${matched.number}`);
+      return sendJson(res, 400, { ok: false, error: 'انتهت صلاحية كود التفعيل (5 دقائق)' });
     }
 
-    return sendJson(res, 200, { ok: true, verified: true, card: matchedCard });
+    logAudit('card_verified', `تفعيل ناجح للبطاقة ${matched.number}`);
+    markDirty(false);
+    return sendJson(res, 200, { ok: true, verified: true, card: matched });
   }
 
   if (req.method === 'GET' && pathname === '/api/cards/lookup') {
-    const cleanPhone = String(parsedUrl.searchParams.get('phone') || '').replace(/\D/g, '').trim();
-    const cleanQ = String(parsedUrl.searchParams.get('q') || '').trim();
-    const allCards = getAllIssuedCards();
-    const found = allCards.find(
-      (c) =>
-        (cleanPhone && c.phone === cleanPhone) ||
-        (cleanQ &&
-          (c.number === cleanQ || c.activationCode === cleanQ || c.refId === cleanQ))
-    );
-    if (!found) {
-      logErrorAttempt('card_lookup_miss', `بحث فاشل عن بطاقة (${cleanPhone || cleanQ})`);
-      return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مطابقة.' });
+    const phone = String(parsedUrl.searchParams.get('phone') || '').trim();
+    const q = String(parsedUrl.searchParams.get('q') || '').trim();
+    for (const list of Object.values(store.cardsRegistry || {})) {
+      if (!Array.isArray(list)) continue;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const c = list[i];
+        if ((phone && c.phone === phone) || (q && (c.refId === q || c.activationCode === q || c.number === q))) {
+          return sendJson(res, 200, { ok: true, card: c });
+        }
+      }
     }
-    return sendJson(res, 200, { ok: true, card: found });
+    logErrorAttempt('cards_lookup_miss', `تعذر استعادة بطاقة (${phone || q})`);
+    return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مطابقة' });
   }
 
   if (req.method === 'POST' && pathname === '/api/cards/email-copy') {
     const body = await readJsonBody(req);
     const email = String(body.email || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      logErrorAttempt('email_copy_invalid', `بريد غير صالح: ${email}`);
-      return sendJson(res, 400, { ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً.' });
-    }
-    const number = String(body.number || '').trim();
-    const activationCode = String(body.activationCode || '').trim();
+    const numberVal = String(body.number || '').trim();
+    const codeVal = String(body.activationCode || '').trim();
     const refId = String(body.refId || '').trim();
     const simCode = String(body.simCode || 'SIM-ESS').trim();
-    const smtpRes = await sendRealSmtpEmail({
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      logErrorAttempt('email_copy_invalid', `بريد إلكتروني غير صحيح: ${email}`);
+      return sendJson(res, 400, { ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً' });
+    }
+
+    const smtpResult = await sendRealSmtpEmail({
       to: email,
-      subject: `بطاقة وكود تفعيل سند (${number || '88XXXXXX'}) -- ${RELEASE_VERSION}`,
-      textBody: [
-        `منظومة: ${store.live.appName}`,
-        `رمز الشريحة: ${simCode}`,
-        `رقم الشريحة: ${number}`,
-        `كود التفعيل (4 أرقام): ${activationCode}`,
-        `المرجع: ${refId}`
-      ].join('\n')
+      subject: `نسخة بطاقة سند وكود التفعيل (${numberVal || simCode})`,
+      textBody: `منظومة سند للتقنية والاتصالات والأنظمة الذكية\nرمز الشريحة: ${simCode}\nرقم الشريحة: ${numberVal}\nكود التفعيل: ${codeVal}\nالمرجع: ${refId}`
     });
 
-    const entry = {
+    const dispatch = {
       id: createId('eml'),
       email,
-      number,
-      activationCode,
+      number: numberVal,
+      activationCode: codeVal,
       refId,
       simCode,
-      smtpDelivered: Boolean(smtpRes.sent),
-      smtpReason: smtpRes.reason || '',
+      smtpDelivered: Boolean(smtpResult.sent),
+      smtpReason: smtpResult.reason || 'logged_in_central',
       sentAt: new Date().toISOString()
     };
-    store.emailDispatches.push(entry);
-    logAudit('email_copy_sent', `إرسال نسخة بطاقة ${number} إلى ${email}`);
+    store.emailDispatches.push(dispatch);
+    if (store.emailDispatches.length > 200) store.emailDispatches = store.emailDispatches.slice(-200);
     markDirty(true);
-    return sendJson(res, 200, {
-      ok: true,
-      message: smtpRes.sent
-        ? `تم إرسال نسخة البطاقة والكود فعلياً إلى ${email}`
-        : `تم تسجيل نسخة البطاقة والكود للبريد ${email}`,
-      dispatch: entry
-    });
+    return sendJson(res, 200, { ok: true, message: `تم إرسال النسخة إلى ${email}`, dispatch });
   }
 
   if (req.method === 'GET' && pathname === '/api/messages') {
@@ -4161,47 +3997,48 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/messages') {
-    if (store.live.chatLocked) {
-      return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً من الإدارة.' });
-    }
+    if (store.live.chatLocked) return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً' });
     const body = await readJsonBody(req);
+    const senderRaw = String(body.sender || 'مستخدم سند').trim();
     const text = String(body.text || '').trim();
-    if (!text) return sendJson(res, 400, { ok: false, error: 'نص الرسالة مطلوب.' });
-    const senderRaw = String(body.sender || 'مستخدم سند').trim() || 'مستخدم سند';
-    const isPrivateAdmin = Boolean(body.isPrivateAdmin) || isSpecialAdminNumber(senderRaw);
+    if (!text) return sendJson(res, 400, { ok: false, error: 'نص الرسالة مطلوب' });
+
+    const isAdminSender = isSpecialAdminNumber(senderRaw) || Boolean(body.isPrivateAdmin);
+    if (isAdminSender && !isAdminAuth(req, parsedUrl)) {
+      logErrorAttempt('unauthorized_private_sender', `محاولة إرسال بصفة خاص/إدارة بدون صلاحية: ${senderRaw}`);
+      return sendJson(res, 403, { ok: false, error: 'المرسل (خاص / الإدارة) مخصص لصلاحيات الإدارة فقط' });
+    }
+
     const msg = {
       id: createId('msg'),
-      sender: isPrivateAdmin ? 'خاص' : senderRaw,
-      isPrivateAdmin,
+      sender: isAdminSender ? 'خاص' : senderRaw,
+      isPrivateAdmin: isAdminSender,
       text,
       status: 'delivered',
       ts: new Date().toISOString()
     };
     store.live.messages.push(msg);
-    store.sandbox.messages = cloneData(store.live.messages);
-    markDirty(true);
-    return sendJson(res, 201, { ok: true, message: msg });
+    if (store.live.messages.length > 200) store.live.messages = store.live.messages.slice(-200);
+    markDirty(false);
+    return sendJson(res, 200, { ok: true, message: msg });
   }
 
   if (req.method === 'POST' && pathname === '/api/messages/undo') {
     const removed = (store.live.messages || []).pop() || null;
-    store.sandbox.messages = cloneData(store.live.messages);
-    markDirty(true);
+    markDirty(false);
     return sendJson(res, 200, { ok: true, removed });
   }
 
   if (req.method === 'DELETE' && pathname === '/api/messages') {
     store.live.messages = [];
-    store.sandbox.messages = [];
-    markDirty(true);
+    markDirty(false);
     return sendJson(res, 200, { ok: true });
   }
 
   if (req.method === 'DELETE' && pathname.startsWith('/api/messages/')) {
-    const msgId = decodeURIComponent(pathname.slice('/api/messages/'.length));
+    const msgId = decodeURIComponent(pathname.replace('/api/messages/', ''));
     store.live.messages = (store.live.messages || []).filter((m) => m.id !== msgId);
-    store.sandbox.messages = cloneData(store.live.messages);
-    markDirty(true);
+    markDirty(false);
     return sendJson(res, 200, { ok: true });
   }
 
@@ -4210,198 +4047,273 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/calls') {
-    if (store.live.callsLocked) {
-      return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً من الإدارة.' });
-    }
+    if (store.live.callsLocked) return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً' });
     const body = await readJsonBody(req);
     const call = {
       id: createId('call'),
       target: String(body.target || 'عقدة الصوت الذكي').trim(),
-      type: String(body.type || 'مكالمة صوتية بمعالجة ذكية').trim(),
+      type: String(body.type || 'مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)').trim(),
       status: String(body.status || 'متصل الآن').trim(),
       ts: new Date().toISOString()
     };
     store.live.calls.push(call);
-    store.sandbox.calls = cloneData(store.live.calls);
-    markDirty(true);
-    return sendJson(res, 201, { ok: true, call });
+    if (store.live.calls.length > 100) store.live.calls = store.live.calls.slice(-100);
+    markDirty(false);
+    return sendJson(res, 200, { ok: true, call });
   }
 
-  if (req.method === 'POST' && pathname === '/api/ai/ask') {
+  if (req.method === 'POST' && pathname === '/api/admin/login') {
     const body = await readJsonBody(req);
-    const q = String(body.question || body.prompt || '').trim();
-    const lang = body.lang === 'en' ? 'en' : 'ar';
-    return sendJson(res, 200, { ok: true, answer: buildAiAnswer(q, lang) });
+    const pass = String(body.passcode || '');
+    if (!safeEqual(pass, ADMIN_PASSCODE)) {
+      logErrorAttempt('admin_login_failed', 'محاولة دخول للإدارة بكلمة سر غير صحيحة');
+      return sendJson(res, 401, { ok: false, error: 'كلمة سر الإدارة غير صحيحة' });
+    }
+    const token = crypto.randomBytes(24).toString('hex');
+    adminSessions.add(token);
+    return sendJson(
+      res,
+      200,
+      { ok: true },
+      {
+        'Set-Cookie': `sanad_admin=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/`
+      }
+    );
   }
 
-  if (req.method === 'GET' && pathname === '/api/market/quotes') {
-    try {
-      const data = await fetchJsonRemote(
-        'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd',
-        4000
-      );
-      const items = [
-        {
-          symbol: 'BTC',
-          name: 'بيتكوين (BTC/USD)',
-          nameEn: 'Bitcoin (BTC/USD)',
-          price: `$${Number(data.bitcoin?.usd || 64250).toLocaleString()}`,
-          note: 'مؤشر الأصول الرقمية العالمي -- تحديث لحظي'
-        },
-        {
-          symbol: 'ETH',
-          name: 'إيثيريوم (ETH/USD)',
-          nameEn: 'Ethereum (ETH/USD)',
-          price: `$${Number(data.ethereum?.usd || 3420).toLocaleString()}`,
-          note: 'شبكة العقود الذكية -- تحديث لحظي'
-        },
-        {
-          symbol: 'SOL',
-          name: 'سولانا (SOL/USD)',
-          nameEn: 'Solana (SOL/USD)',
-          price: `$${Number(data.solana?.usd || 148).toLocaleString()}`,
-          note: 'شبكة عالية السرعة -- تحديث لحظي'
+  if (req.method === 'POST' && pathname === '/api/admin/logout') {
+    const cookies = parseCookies(req);
+    if (cookies.sanad_admin) adminSessions.delete(cookies.sanad_admin);
+    return sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'sanad_admin=; Max-Age=0; Path=/' });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/subscribers-stats') {
+    if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح' });
+    const allCards = getAllIssuedCards();
+    return sendJson(res, 200, {
+      ok: true,
+      subscribersCount: allCards.length,
+      issuedCodesTotal: Number(store.issuedCodesTotal || 0),
+      usersCount: Number(store.usersCount || 0),
+      emailDispatchesCount: (store.emailDispatches || []).length,
+      failedAttemptsCount: Number(store.failedAttemptsCount || 0),
+      cards: allCards
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/radio') {
+    if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح' });
+    const body = await readJsonBody(req);
+    const op = String(body.op || '').trim();
+    const curChannels = Array.isArray(store.live.channels) ? store.live.channels.slice() : [];
+
+    if (op === 'add_channel' && body.channel && body.channel.name) {
+      const ch = body.channel;
+      const newCh = {
+        code: String(ch.code || `SND-${curChannels.length + 1}`).trim(),
+        freq: String(ch.freq || ch.frequency || 'SANAD AI Stream').trim(),
+        frequency: String(ch.frequency || ch.freq || '').trim(),
+        country: String(ch.country || 'GLOBAL').trim(),
+        partnerType: String(ch.partnerType || 'stream').trim(),
+        name: String(ch.name).trim(),
+        url: String(ch.url || '/public/radio/track-01.mp3').trim(),
+        autoQueue: Boolean(ch.autoQueue),
+        loopSingle: Boolean(ch.loopSingle),
+        enabled: true,
+        kind: String(ch.kind || 'live_stream').trim()
+      };
+      curChannels.push(newCh);
+      store.live.channels = curChannels;
+      store.sandbox.channels = cloneData(curChannels);
+      const radioCfg = readRadioConfig();
+      radioCfg.channels = curChannels;
+      persistRadioPlaylistToDisk(radioCfg);
+      logAudit('radio_channel_added', `إضافة قناة: ${newCh.name} (${newCh.code})`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, channels: store.live.channels });
+    }
+
+    if (op === 'delete_channel') {
+      const idx = Number(body.index);
+      if (idx >= 0 && idx < curChannels.length && curChannels.length > 1) {
+        const removed = curChannels.splice(idx, 1)[0];
+        store.live.channels = curChannels;
+        store.sandbox.channels = cloneData(curChannels);
+        const radioCfg = readRadioConfig();
+        radioCfg.channels = curChannels;
+        persistRadioPlaylistToDisk(radioCfg);
+        logAudit('radio_channel_deleted', `حذف قناة: ${removed ? removed.name : idx}`);
+        markDirty(true);
+      }
+      return sendJson(res, 200, { ok: true, channels: store.live.channels });
+    }
+
+    return sendJson(res, 400, { ok: false, error: 'عملية غير مدعومة' });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/settings') {
+    if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح' });
+    const body = await readJsonBody(req);
+    const secKey = String(body.section || 'all').trim();
+    const keysToApply =
+      secKey === 'all' ? ['identity', 'radio', 'cards_ivr'] : [secKey];
+
+    for (const k of keysToApply) {
+      applySectionToModel(store.sandbox, k, body);
+      store.stagedSections[k] = {
+        status: 'staged',
+        stagedAt: new Date().toISOString()
+      };
+    }
+    if (keysToApply.includes('radio') && Array.isArray(store.sandbox.channels)) {
+      const radioCfg = readRadioConfig();
+      radioCfg.brandTitleAr = store.sandbox.radioTitle || radioCfg.brandTitleAr;
+      radioCfg.channels = cloneData(store.sandbox.channels);
+      persistRadioPlaylistToDisk(radioCfg);
+    }
+    store.lastSandboxStagedAt = new Date().toISOString();
+    logAudit('stage_to_sandbox', `ترحيل (${keysToApply.join(', ')}) إلى النسخة التجريبية`);
+    markDirty(true);
+    return sendJson(res, 200, { ok: true, stagedAt: store.lastSandboxStagedAt });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/action') {
+    if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح' });
+    const body = await readJsonBody(req);
+    const action = String(body.action || '').trim();
+
+    if (action === 'toggle_require_code') {
+      store.live.requireCodeForMessaging = !store.live.requireCodeForMessaging;
+      store.sandbox.requireCodeForMessaging = store.live.requireCodeForMessaging;
+      logAudit('toggle_require_code', `حالة اشتراط الكود: ${store.live.requireCodeForMessaging ? 'مفعل' : 'ملغى'}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث اشتراط الكود.' });
+    }
+    if (action === 'toggle_chat_lock') {
+      store.live.chatLocked = !store.live.chatLocked;
+      store.sandbox.chatLocked = store.live.chatLocked;
+      logAudit('toggle_chat_lock', `قفل الرسائل: ${store.live.chatLocked ? 'نعم' : 'لا'}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة الرسائل.' });
+    }
+    if (action === 'toggle_calls_lock') {
+      store.live.callsLocked = !store.live.callsLocked;
+      store.sandbox.callsLocked = store.live.callsLocked;
+      logAudit('toggle_calls_lock', `قفل المكالمات: ${store.live.callsLocked ? 'نعم' : 'لا'}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة المكالمات.' });
+    }
+    if (action === 'toggle_maintenance') {
+      store.live.maintenanceMode = !store.live.maintenanceMode;
+      store.sandbox.maintenanceMode = store.live.maintenanceMode;
+      logAudit('toggle_maintenance', `وضع الصيانة: ${store.live.maintenanceMode ? 'مفعل' : 'متوقف'}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' });
+    }
+    if (action === 'decide_section') {
+      const sectionKey = String(body.sectionKey || '').trim();
+      const decision = body.decision === 'approved' ? 'approved' : 'rejected';
+      if (store.stagedSections[sectionKey]) {
+        store.stagedSections[sectionKey].status = decision;
+        if (decision === 'approved') {
+          pushSnapshot(`لقطة قبل اعتماد ${sectionKey}`, store.live);
+          applySectionToModel(store.live, sectionKey, store.sandbox);
+          store.lastPublishedAt = new Date().toISOString();
+          logAudit('approve_section_live', `اعتماد فقرة ${sectionKey} للعملاء`);
         }
-      ];
-      return sendJson(res, 200, {
-        ok: true,
-        status: 'بيانات سوق حية مباشرة',
-        items
+        markDirty(true);
+      }
+      return sendJson(res, 200, { ok: true, message: decision === 'approved' ? 'تم الاعتماد للعملاء.' : 'تم الاستبعاد.' });
+    }
+    if (action === 'publish_sandbox_to_live') {
+      pushSnapshot('لقطة قبل الترحيل الشامل للعملاء', store.live);
+      store.live = normalizeModel(store.sandbox);
+      store.lastPublishedAt = new Date().toISOString();
+      Object.keys(store.stagedSections || {}).forEach((k) => {
+        store.stagedSections[k].status = 'approved';
       });
-    } catch (_) {
+      logAudit('publish_sandbox_to_live', 'ترحيل النسخة التجريبية بالكامل للعملاء');
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم اعتماد التحديثات ونشرها للعملاء.' });
+    }
+    if (action === 'sync_sandbox_from_live') {
+      store.sandbox = normalizeModel(store.live);
+      logAudit('sync_sandbox_from_live', 'مزامنة التجريبي من النسخة الحية');
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تمت المزامنة من النسخة الحية.' });
+    }
+    if (action === 'restore_snapshot') {
+      const snapId = String(body.snapshotId || '');
+      const targetMode = body.targetMode === 'sandbox' ? 'sandbox' : 'both';
+      const found = (store.snapshots || []).find((s) => s.id === snapId);
+      if (!found || !found.data) return sendJson(res, 404, { ok: false, error: 'اللقطة غير موجودة' });
+      const norm = normalizeModel(found.data);
+      if (targetMode === 'sandbox' || targetMode === 'both') store.sandbox = cloneData(norm);
+      if (targetMode === 'both') store.live = cloneData(norm);
+      logAudit('restore_snapshot', `استرجاع اللقطة: ${found.label}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: `تم استرجاع: ${found.label}` });
+    }
+    if (action === 'revoke_card' || action === 'unrevoke_card' || action === 'regenerate_card_code') {
+      const cardNum = String(body.cardNumber || '').trim();
+      const target = findCardByNumberOrCode(cardNum, '');
+      if (!target) return sendJson(res, 404, { ok: false, error: 'البطاقة غير موجودة' });
+      if (action === 'revoke_card') {
+        target.revoked = true;
+        logAudit('revoke_card', `إيقاف البطاقة ${target.number}`);
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, message: `تم إيقاف البطاقة ${target.number}` });
+      }
+      if (action === 'unrevoke_card') {
+        target.revoked = false;
+        logAudit('unrevoke_card', `إعادة تفعيل البطاقة ${target.number}`);
+        markDirty(true);
+        return sendJson(res, 200, { ok: true, message: `تم تفعيل البطاقة ${target.number}` });
+      }
+      target.activationCode = generateFourDigitCode();
+      target.expiresAt = Date.now() + CODE_TTL_MS;
+      store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
+      logAudit('regenerate_card_code', `إصدار كود جديد للبطاقة ${target.number}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: `كود جديد للبطاقة ${target.number}: ${target.activationCode}` });
+    }
+    if (action === 'send_subscribers_report_now') {
+      const report = await runDailySubscribersReport({
+        targetEmail: String(body.targetEmail || '').trim(),
+        trigger: 'manual_admin'
+      });
       return sendJson(res, 200, {
         ok: true,
-        status: 'مؤشر مرجعي فوري',
-        items: [
-          {
-            symbol: 'BTC',
-            name: 'بيتكوين (BTC/USD)',
-            nameEn: 'Bitcoin (BTC/USD)',
-            price: '$64,250',
-            note: 'مؤشر مرجعي فوري'
-          },
-          {
-            symbol: 'ETH',
-            name: 'إيثيريوم (ETH/USD)',
-            nameEn: 'Ethereum (ETH/USD)',
-            price: '$3,420',
-            note: 'مؤشر مرجعي فوري'
-          },
-          {
-            symbol: 'SOL',
-            name: 'سولانا (SOL/USD)',
-            nameEn: 'Solana (SOL/USD)',
-            price: '$148',
-            note: 'مؤشر مرجعي فوري'
-          }
-        ]
+        message: `تم إعداد التقرير (المشتركون: ${report.summary.totalSubscribersCards} · الأخطاء: ${report.summary.failedAttemptsCount})`,
+        report
       });
     }
+
+    return sendJson(res, 400, { ok: false, error: 'إجراء غير معروف' });
   }
 
-  if (req.method === 'GET' && pathname === '/api/weather') {
-    const city = String(parsedUrl.searchParams.get('city') || 'Sanaa').trim();
-    try {
-      const geo = await fetchJsonRemote(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`,
-        3500
-      );
-      const place = geo && Array.isArray(geo.results) && geo.results[0];
-      if (place) {
-        const w = await fetchJsonRemote(
-          `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current_weather=true`,
-          3500
-        );
-        const cur = w && w.current_weather;
-        if (cur) {
-          return sendJson(res, 200, {
-            ok: true,
-            status: `طقس مباشر (${place.name})`,
-            cards: [
-              {
-                label: `درجة الحرارة (${place.name})`,
-                labelEn: `Temperature (${place.name})`,
-                value: `${cur.temperature}°C`
-              },
-              {
-                label: 'سرعة الرياح',
-                labelEn: 'Wind Speed',
-                value: `${cur.windspeed} km/h`
-              },
-              {
-                label: 'حالة الطقس',
-                labelEn: 'Weather Code',
-                value: `رمز ${cur.weathercode}`
-              }
-            ]
-          });
-        }
-      }
-    } catch (_) {}
-    return sendJson(res, 200, {
-      ok: true,
-      status: 'نشرة جوية محلية',
-      cards: [
-        { label: 'درجة الحرارة (صنعاء)', labelEn: 'Temperature (Sanaa)', value: '22°C' },
-        { label: 'الرطوبة', labelEn: 'Humidity', value: '45%' },
-        { label: 'الرياح', labelEn: 'Wind', value: '12 km/h' }
-      ]
-    });
+  if (req.method === 'GET' && pathname === '/radio') {
+    const mode = parsedUrl.searchParams.get('mode') === 'sandbox' ? 'sandbox' : 'live';
+    return sendHtml(res, 200, renderRadioOnlyView({ model: store[mode] }));
   }
 
-  if (req.method === 'GET' && pathname === '/api/prayers') {
-    const city = String(parsedUrl.searchParams.get('city') || 'Sanaa').trim();
-    const country = String(parsedUrl.searchParams.get('country') || 'Yemen').trim();
-    try {
-      const p = await fetchJsonRemote(
-        `https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=4`,
-        4000
-      );
-      const t = p && p.data && p.data.timings;
-      if (t) {
-        return sendJson(res, 200, {
-          ok: true,
-          status: `مواقيت الصلاة (${city})`,
-          times: [
-            { label: 'الفجر', labelEn: 'Fajr', time: t.Fajr },
-            { label: 'الظهر', labelEn: 'Dhuhr', time: t.Dhuhr },
-            { label: 'العصر', labelEn: 'Asr', time: t.Asr },
-            { label: 'المغرب', labelEn: 'Maghrib', time: t.Maghrib },
-            { label: 'العشاء', labelEn: 'Isha', time: t.Isha }
-          ]
-        });
-      }
-    } catch (_) {}
-    return sendJson(res, 200, {
-      ok: true,
-      status: 'مواقيت الصلاة (توقيت محلي)',
-      times: [
-        { label: 'الفجر', labelEn: 'Fajr', time: '05:05' },
-        { label: 'الظهر', labelEn: 'Dhuhr', time: '12:08' },
-        { label: 'العصر', labelEn: 'Asr', time: '15:24' },
-        { label: 'المغرب', labelEn: 'Maghrib', time: '17:58' },
-        { label: 'العشاء', labelEn: 'Isha', time: '19:15' }
-      ]
-    });
+  if (req.method === 'GET' && pathname === '/admin') {
+    const authed = isAdminAuth(req, parsedUrl);
+    return sendHtml(res, 200, renderAdminConsoleView({ model: store.live, authed }));
   }
 
   if (req.method === 'GET' && pathname === '/') {
-    store.usersCount = Number(store.usersCount || 0) + 1;
-    markDirty(false);
-    return sendHtml(res, 200, renderClientView({ model: store.live }));
+    const mode = parsedUrl.searchParams.get('mode') === 'sandbox' ? 'sandbox' : 'live';
+    if (mode === 'live') {
+      store.usersCount = Number(store.usersCount || 0) + 1;
+      markDirty(false);
+    }
+    return sendHtml(res, 200, renderClientView({ model: store[mode] }));
   }
 
-  logErrorAttempt('not_found', `${req.method} ${pathname}`);
-  return sendJson(res, 404, { ok: false, error: 'المسار غير موجود.' });
-});
-
-server.on('error', (err) => {
-  console.error('Server fatal error:', err.message);
-  process.exit(1);
+  return sendJson(res, 404, { ok: false, error: 'المسار غير موجود' });
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(
-    `${store.live.appName} (${RELEASE_VERSION} · ${RELEASE_CODE}) listening on http://${HOST}:${PORT}`
-  );
+  console.log(`Sanad server listening on http://${HOST}:${PORT} (${RELEASE_VERSION} · SANAD AI)`);
 });

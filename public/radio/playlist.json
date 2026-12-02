@@ -1,0 +1,25 @@
+{
+  "codeGuideAudioUrl": "/public/radio/guide-code.mp3",
+  "autoPlayFolderTracks": true,
+  "folderTracks": [
+    "/public/radio/track-01.mp3",
+    "/public/radio/track-02.mp3",
+    "/public/radio/track-03.mp3"
+  ],
+  "channels": [
+    {
+      "code": "SND-01",
+      "freq": "بث راديو سند · تلقائي متواصل",
+      "name": "راديو سند (تشغيل تلقائي متواصل)",
+      "url": "/public/radio/track-01.mp3",
+      "autoQueue": true
+    },
+    {
+      "code": "QRN-02",
+      "freq": "القناة الثانية · القرآن الكريم",
+      "name": "إذاعة القرآن الكريم المباشرة",
+      "url": "https://n01.radiojar.com/8s5u5tpdtwzuv",
+      "autoQueue": false
+    }
+  ]
+}

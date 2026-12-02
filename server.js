@@ -28,49 +28,36 @@ const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(RADIO_DIR, { recursive: true });
 
-if (!fs.existsSync(RADIO_PLAYLIST_FILE)) {
-  const initialPlaylist = {
-    codeGuideAudioUrl: '/public/radio/guide-code.mp3',
-    autoPlayFolderTracks: true,
-    folderTracks: [
-      '/public/radio/track-01.mp3',
-      '/public/radio/track-02.mp3',
-      '/public/radio/track-03.mp3'
-    ],
-    channels: [
-      {
-        code: 'SND-01',
-        freq: 'بث راديو سند · تلقائي متواصل',
-        name: 'راديو سند (تشغيل تلقائي متواصل)',
-        url: '/public/radio/track-01.mp3',
-        autoQueue: true
-      },
-      {
-        code: 'QRN-02',
-        freq: 'القناة الثانية · القرآن الكريم',
-        name: 'إذاعة القرآن الكريم المباشرة',
-        url: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
-        autoQueue: false
-      }
-    ]
-  };
+function discoverFolderTracksFromDisk() {
   try {
-    fs.writeFileSync(RADIO_PLAYLIST_FILE, JSON.stringify(initialPlaylist, null, 2), 'utf8');
-  } catch (_) {}
+    if (!fs.existsSync(RADIO_DIR)) return [];
+    const files = fs
+      .readdirSync(RADIO_DIR)
+      .filter((f) => /\.(mp3|m4a|aac|ogg|wav)$/i.test(f))
+      .filter((f) => !/^guide[-_]/i.test(f))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    return files.map((f) => `/public/radio/${f}`);
+  } catch (_) {
+    return [];
+  }
 }
 
-function readRadioConfig() {
-  const defaultFolderTracks = [
-    '/public/radio/track-01.mp3',
-    '/public/radio/track-02.mp3',
-    '/public/radio/track-03.mp3'
-  ];
-  const defaultChannels = [
+function getDefaultRadioConfig() {
+  const diskTracks = discoverFolderTracksFromDisk();
+  const folderTracks = diskTracks.length
+    ? diskTracks
+    : [
+        '/public/radio/track-01.mp3',
+        '/public/radio/track-02.mp3',
+        '/public/radio/track-03.mp3'
+      ];
+
+  const channels = [
     {
       code: 'SND-01',
       freq: 'بث راديو سند · تلقائي متواصل',
       name: 'راديو سند (تشغيل تلقائي متواصل)',
-      url: '/public/radio/track-01.mp3',
+      url: folderTracks[0] || '/public/radio/track-01.mp3',
       autoQueue: true
     },
     {
@@ -82,6 +69,23 @@ function readRadioConfig() {
     }
   ];
 
+  return {
+    codeGuideAudioUrl: '/public/radio/guide-code.mp3',
+    autoPlayFolderTracks: true,
+    folderTracks,
+    channels
+  };
+}
+
+if (!fs.existsSync(RADIO_PLAYLIST_FILE)) {
+  const initialPlaylist = getDefaultRadioConfig();
+  try {
+    fs.writeFileSync(RADIO_PLAYLIST_FILE, JSON.stringify(initialPlaylist, null, 2), 'utf8');
+  } catch (_) {}
+}
+
+function readRadioConfig() {
+  const fallback = getDefaultRadioConfig();
   try {
     if (fs.existsSync(RADIO_PLAYLIST_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(RADIO_PLAYLIST_FILE, 'utf8'));
@@ -90,15 +94,20 @@ function readRadioConfig() {
           ? parsed.codeGuideAudioUrl.trim()
           : '/public/radio/guide-code.mp3';
 
-      const folderTracks =
-        Array.isArray(parsed.folderTracks) && parsed.folderTracks.length
-          ? parsed.folderTracks.map((u) => String(u || '').trim()).filter(Boolean)
-          : defaultFolderTracks;
+      const listedTracks = Array.isArray(parsed.folderTracks)
+        ? parsed.folderTracks.map((u) => String(u || '').trim()).filter(Boolean)
+        : [];
+      const diskTracks = discoverFolderTracksFromDisk();
+      const folderTracks = listedTracks.length
+        ? listedTracks
+        : diskTracks.length
+          ? diskTracks
+          : fallback.folderTracks;
 
       let channels =
         Array.isArray(parsed.channels) && parsed.channels.length
           ? parsed.channels.filter((c) => c && c.name && c.url)
-          : defaultChannels.slice();
+          : fallback.channels.slice();
 
       const hasQuran = channels.some(
         (c) =>
@@ -106,7 +115,7 @@ function readRadioConfig() {
           String(c.name || '').includes('القرآن')
       );
       if (!hasQuran) {
-        channels.splice(1, 0, defaultChannels[1]);
+        channels.splice(1, 0, fallback.channels[1]);
       }
 
       if (folderTracks.length && channels[0] && channels[0].autoQueue) {
@@ -115,17 +124,15 @@ function readRadioConfig() {
 
       return {
         codeGuideAudioUrl: guideUrl,
+        autoPlayFolderTracks:
+          parsed.autoPlayFolderTracks !== undefined ? Boolean(parsed.autoPlayFolderTracks) : true,
         folderTracks,
         channels
       };
     }
   } catch (_) {}
 
-  return {
-    codeGuideAudioUrl: '/public/radio/guide-code.mp3',
-    folderTracks: defaultFolderTracks,
-    channels: defaultChannels
-  };
+  return fallback;
 }
 
 let externalReportsConfig = null;
@@ -1394,7 +1401,7 @@ function renderAdminConsoleView({ model, authed }) {
               <div>
                 <span class="badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">🎙️ الراديو والقنوات</span>
                 <h3 style="margin:6px 0 2px;">${escapeHtml(model.radioTitle)}</h3>
-                <div class="muted">مجلد الراديو: <span dir="ltr">/public/radio/</span> · المقاطع المتواصلة تعمل آلياً من المجلد، والقرآن الكريم ثابت.</div>
+                <div class="muted">مجلد الراديو: <span dir="ltr">public/radio</span> · المقاطع المتواصلة تعمل آلياً من المجلد، والقرآن الكريم ثابت.</div>
               </div>
               <div class="row">
                 <button class="btn btn-sm" type="button" data-action="admPlayRadio0">تشغيل تلقائي متواصل</button>
@@ -1778,7 +1785,7 @@ function renderAdminConsoleView({ model, authed }) {
             return;
           }
         }
-        if (st) st.textContent = 'بانتظار توفر البث أو مقطع صوتي في /public/radio/.';
+        if (st) st.textContent = 'بانتظار توفر البث أو مقطع صوتي في public/radio/.';
       }
     }
 

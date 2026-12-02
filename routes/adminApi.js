@@ -1,10 +1,35 @@
+const crypto = require('crypto');
 const { ADMIN_SECRET } = require('../config/settings');
 const { state, saveState } = require('../core/store');
+
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length === 0 || bufA.length !== bufB.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 function isAuthorized(req, body) {
   const headerSecret = String(req.headers['x-admin-secret'] || '').trim();
   const bodySecret = body && body.adminSecret ? String(body.adminSecret).trim() : '';
-  return headerSecret === ADMIN_SECRET || bodySecret === ADMIN_SECRET;
+  return safeEqual(headerSecret, ADMIN_SECRET) || safeEqual(bodySecret, ADMIN_SECRET);
+}
+
+function generateUniqueCardNumber(cardsObj) {
+  for (let i = 0; i < 50; i += 1) {
+    const suffix = String(crypto.randomInt(100000, 1000000));
+    const cardNumber = `88${suffix}`;
+    if (!cardsObj || !cardsObj[cardNumber]) {
+      return cardNumber;
+    }
+  }
+  return `88${String(Date.now()).slice(-6)}`;
+}
+
+function generateFourDigitCode() {
+  return String(crypto.randomInt(1000, 10000));
 }
 
 async function handleAdminApi({ req, pathname, method, body, sendJson }) {
@@ -17,26 +42,47 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     });
   }
 
+  // إصدار بطاقة جديدة (رقم من 8 أرقام يبدأ بـ 88 + كود تفعيل من 4 أرقام)
   if (pathname === '/api/admin/cards/issue' && method === 'POST') {
-    const cardNumber = '88' + String(Math.floor(100000 + Math.random() * 900000));
-    const code = String(Math.floor(10000000 + Math.random() * 90000000));
+    state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+    const cardNumber = generateUniqueCardNumber(state.cards);
+    const code = generateFourDigitCode();
+
     state.cards[cardNumber] = {
       cardNumber,
       code,
-      subscriberName: String(body.subscriberName || '').trim(),
+      subscriberName: body && body.subscriberName ? String(body.subscriberName).trim() : '',
       activated: false,
       permanent: true,
       createdAt: new Date().toISOString()
     };
+
     saveState();
-    return sendJson(200, { ok: true, card: state.cards[cardNumber] });
+    return sendJson(200, {
+      ok: true,
+      card: state.cards[cardNumber]
+    });
   }
 
+  // تحديث بيانات الراديو والطقس والأسواق
   if (pathname === '/api/admin/broadcast-update' && method === 'POST') {
-    if (body.streamTitle) state.radio.streamTitle = String(body.streamTitle).trim();
-    if (body.weather) state.marketAndWeather.weather = String(body.weather).trim();
-    if (body.marketNote) state.marketAndWeather.marketNote = String(body.marketNote).trim();
+    state.radio = state.radio && typeof state.radio === 'object' ? state.radio : {};
+    state.marketAndWeather =
+      state.marketAndWeather && typeof state.marketAndWeather === 'object'
+        ? state.marketAndWeather
+        : {};
+
+    if (body && typeof body.streamTitle === 'string' && body.streamTitle.trim()) {
+      state.radio.streamTitle = body.streamTitle.trim();
+    }
+    if (body && typeof body.weather === 'string' && body.weather.trim()) {
+      state.marketAndWeather.weather = body.weather.trim();
+    }
+    if (body && typeof body.marketNote === 'string' && body.marketNote.trim()) {
+      state.marketAndWeather.marketNote = body.marketNote.trim();
+    }
     state.marketAndWeather.updatedAt = new Date().toISOString();
+
     saveState();
     return sendJson(200, {
       ok: true,
@@ -45,12 +91,16 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     });
   }
 
-  if (pathname === '/api/admin/overview' && method === 'POST') {
+  // عرض ملخص البطاقات وسجل السنترال التلقائي
+  if (pathname === '/api/admin/overview' && (method === 'POST' || method === 'GET')) {
+    const cardsList = Object.values(state.cards || {});
+    const logsList = Array.isArray(state.dispatchLogs) ? state.dispatchLogs.slice(0, 50) : [];
+
     return sendJson(200, {
       ok: true,
-      cardsCount: Object.keys(state.cards).length,
-      cards: Object.values(state.cards),
-      dispatchLogs: state.dispatchLogs.slice(0, 50)
+      cardsCount: cardsList.length,
+      cards: cardsList,
+      dispatchLogs: logsList
     });
   }
 

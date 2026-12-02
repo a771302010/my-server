@@ -87,6 +87,48 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     });
   }
 
+  if (pathname === '/api/admin/orders/approve' && method === 'POST') {
+    const orderId = String((body && body.orderId) || '').trim();
+    state.paidOrders = Array.isArray(state.paidOrders) ? state.paidOrders : [];
+    const order = state.paidOrders.find((o) => o && o.orderId === orderId);
+
+    if (!order) {
+      return sendJson(404, { ok: false, message: 'الطلب غير موجود.' });
+    }
+
+    state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+    const tierInfo = getTierInfo(order.tier);
+    const cardNumber = generateUniqueCardNumber(state.cards);
+    const code = generateFourDigitCode();
+
+    state.cards[cardNumber] = {
+      cardNumber,
+      code,
+      tier: tierInfo.tier,
+      tierLabel: tierInfo.label,
+      priceUsd: typeof order.priceUsd === 'number' ? order.priceUsd : tierInfo.priceUsd,
+      subscriberName: order.subscriberName || '',
+      email: order.email || null,
+      phone: order.phone || null,
+      approvedFromOrderId: order.orderId,
+      activated: false,
+      permanent: true,
+      createdAt: new Date().toISOString()
+    };
+
+    order.status = 'approved';
+    order.issuedCardNumber = cardNumber;
+    order.issuedCode = code;
+    order.approvedAt = new Date().toISOString();
+
+    saveState();
+    return sendJson(200, {
+      ok: true,
+      order,
+      card: state.cards[cardNumber]
+    });
+  }
+
   if (pathname === '/api/admin/broadcast-update' && method === 'POST') {
     state.radio = state.radio && typeof state.radio === 'object' ? state.radio : {};
     state.marketAndWeather =
@@ -116,13 +158,15 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
   if (pathname === '/api/admin/overview' && (method === 'POST' || method === 'GET')) {
     const cardsList = Object.values(state.cards || {});
     const logsList = Array.isArray(state.dispatchLogs) ? state.dispatchLogs.slice(0, 50) : [];
+    const ordersList = Array.isArray(state.paidOrders) ? state.paidOrders.slice(0, 50) : [];
 
     return sendJson(200, {
       ok: true,
       cardsCount: cardsList.length,
       cards: cardsList,
       dispatchLogs: logsList,
-      paidOrdersCount: Array.isArray(state.paidOrders) ? state.paidOrders.length : 0
+      paidOrdersCount: ordersList.length,
+      paidOrders: ordersList
     });
   }
 

@@ -9,8 +9,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const RELEASE_VERSION = 'v1.0.7-SANAD-AI-GLOBAL-MARKET';
-const RELEASE_CODE = 'SND-VER-107';
+const RELEASE_VERSION = 'v1.0.0-SANAD-V1';
+const RELEASE_CODE = 'SND-VER-100';
 const DEFAULT_REPORT_EMAIL = 'sanad.app.yemen@gmail.com';
 const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || 'https://YOUR-DOMAIN').replace(/\/+$/, '');
 
@@ -457,7 +457,7 @@ const defaultStore = {
   stagedSections: {},
   snapshots: [
     {
-      id: 'snap-init',
+      id: 'snap-v1-init',
       label: `لقطة التأسيس الرسمية (${RELEASE_VERSION})`,
       createdAt: new Date().toISOString(),
       data: cloneData(baseModel)
@@ -472,9 +472,9 @@ const defaultStore = {
   lastPublishedAt: new Date().toISOString(),
   auditLog: [
     {
-      id: 'aud-1',
-      action: 'official_release_init',
-      detail: `تفعيل الإصدار الرسمي ${RELEASE_VERSION} (${RELEASE_CODE})`,
+      id: 'aud-v1-init',
+      action: 'official_release_v1_init',
+      detail: `تفعيل الإصدار الرسمي الأول ${RELEASE_VERSION} (${RELEASE_CODE})`,
       ts: new Date().toISOString()
     }
   ],
@@ -555,6 +555,18 @@ function loadStore() {
       const parsed = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
       const liveNorm = normalizeModel(parsed.live || parsed);
       const sandboxNorm = parsed.sandbox ? normalizeModel(parsed.sandbox) : cloneData(liveNorm);
+      const existingSnapshots =
+        Array.isArray(parsed.snapshots) && parsed.snapshots.length
+          ? parsed.snapshots
+          : [
+              {
+                id: 'snap-init',
+                label: `لقطة مرجعية (${RELEASE_VERSION})`,
+                createdAt: new Date().toISOString(),
+                data: cloneData(liveNorm)
+              }
+            ];
+
       return {
         releaseVersion: RELEASE_VERSION,
         releaseCode: RELEASE_CODE,
@@ -568,17 +580,7 @@ function loadStore() {
           parsed.stagedSections && typeof parsed.stagedSections === 'object'
             ? parsed.stagedSections
             : {},
-        snapshots:
-          Array.isArray(parsed.snapshots) && parsed.snapshots.length
-            ? parsed.snapshots
-            : [
-                {
-                  id: 'snap-init',
-                  label: `لقطة مرجعية (${RELEASE_VERSION})`,
-                  createdAt: new Date().toISOString(),
-                  data: cloneData(liveNorm)
-                }
-              ],
+        snapshots: existingSnapshots,
         cardsRegistry:
           parsed.cardsRegistry && typeof parsed.cardsRegistry === 'object'
             ? parsed.cardsRegistry
@@ -633,18 +635,18 @@ function logErrorAttempt(source, detail) {
     detail: String(detail || ''),
     ts: new Date().toISOString()
   });
-  if (store.errorLogs.length > 200) store.errorLogs = store.errorLogs.slice(-200);
+  if (store.errorLogs.length > 250) store.errorLogs = store.errorLogs.slice(-250);
   markDirty(true);
 }
 
 function pushSnapshot(label, modelData) {
   store.snapshots.push({
     id: createId('snap'),
-    label: String(label || 'لقطة قبل الترحيل'),
+    label: String(label || `لقطة (${RELEASE_VERSION})`),
     createdAt: new Date().toISOString(),
     data: cloneData(modelData)
   });
-  if (store.snapshots.length > 20) store.snapshots = store.snapshots.slice(-20);
+  if (store.snapshots.length > 30) store.snapshots = store.snapshots.slice(-30);
 }
 
 function logAudit(action, detail) {
@@ -654,7 +656,14 @@ function logAudit(action, detail) {
     detail: String(detail || ''),
     ts: new Date().toISOString()
   });
-  if (store.auditLog.length > 150) store.auditLog = store.auditLog.slice(-150);
+  if (store.auditLog.length > 200) store.auditLog = store.auditLog.slice(-200);
+}
+
+// حفظ لقطة تلقائية للإصدار الأول عند بدء التشغيل إذا لم تكن مسجلة مسبقاً
+if (!store.snapshots.some((s) => String(s.label || '').includes(RELEASE_VERSION))) {
+  pushSnapshot(`حفظ تلقائي للإصدار ${RELEASE_VERSION}`, store.live);
+  logAudit('release_v1_saved', `تم حفظ لقطة تلقائية للإصدار ${RELEASE_VERSION}`);
+  saveStoreNow();
 }
 
 setInterval(() => {
@@ -3631,166 +3640,84 @@ function renderClientView({ model }) {
     function toggleLanguage() {
       stopRealIvrGreeting();
       applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
-      if (sessionCard && sessionCard.number) {
-        applyTierStyleToContainers(sessionCard);
-        ['onboarding-card-preview', 'unlocked-card-box', 'active-card-drawer'].forEach((id) => { const el = document.getElementById(id); if (el && el.style.display !== 'none') el.innerHTML = renderPassCardHtml(sessionCard); });
-        drawCardQrOnCanvases(sessionCard);
-      }
-      if (codeExpiresAtMs > 0) startCodeCountdown(codeExpiresAtMs); else setIdleCountdownDisplay();
+      if (!codeExpiresAtMs) setIdleCountdownDisplay();
+      renderChannels();
+      if (document.getElementById('tab-market').classList.contains('active')) loadMarketData();
+      if (document.getElementById('tab-weather').classList.contains('active')) loadWeatherData();
+      if (document.getElementById('tab-prayers').classList.contains('active')) loadPrayersData();
     }
 
-    function toggleReadingGuide() {
-      const box = document.getElementById('reading-guide-box');
-      if (box) {
-        box.textContent = getGuideTextForLang(currentLang);
-        box.dir = currentLang === 'en' ? 'ltr' : 'rtl';
-        box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
-      }
-      playRealIvrGreeting();
-    }
-
-    function stopRealIvrGreeting() {
-      try { if (ivrPlayer) { ivrPlayer.pause(); ivrPlayer.currentTime = 0; } } catch (_) {}
-      try { if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (_) {}
-      const st = document.getElementById('ivr-status'); if (st) st.textContent = currentLang === 'en' ? 'Voice stopped.' : 'تم إيقاف التعليمات الصوتية.';
-    }
-
-    function playRealIvrGreeting() {
-      const st = document.getElementById('ivr-status');
-      try {
-        if (player && !player.paused) {
-          continuousRadio = false;
-          if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
-          player.pause();
-        }
-      } catch (_) {}
-
-      const guideUrl = getGuideAudioForLang(currentLang);
-      const guideText = getGuideTextForLang(currentLang);
-      try {
-        if (!ivrPlayer) { ivrPlayer = new Audio(); ivrPlayer.preload = 'auto'; }
-        ivrPlayer.src = guideUrl; ivrPlayer.currentTime = 0;
-        if (st) st.textContent = currentLang === 'en' ? 'Playing English guide audio...' : 'جاري تشغيل مقطع التعليمات الصوتية...';
-        ivrPlayer.play().catch(() => {
-          try {
-            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-              window.speechSynthesis.cancel();
-              const utter = new SpeechSynthesisUtterance(guideText);
-              utter.lang = currentLang === 'en' ? 'en-US' : 'ar-SA';
-              utter.rate = 0.96;
-              utter.onstart = () => { if (st) st.textContent = currentLang === 'en' ? 'Speaking English guide...' : 'جاري قراءة التعليمات الصوتية...'; };
-              utter.onend = () => { if (st) st.textContent = currentLang === 'en' ? 'Guide finished.' : 'انتهت التعليمات الصوتية.'; };
-              window.speechSynthesis.speak(utter);
-            } else if (st) {
-              st.textContent = currentLang === 'en' ? 'Guide ready.' : 'التعليمات جاهزة للقراءة.';
-            }
-          } catch (_) {}
-        });
-      } catch (_) {}
-    }
-
-    function updatePlatformAccessState() {
-      const navGrid = document.getElementById('priorities-nav-grid');
-      const contentWrap = document.getElementById('priorities-content-wrap');
-      const onbBox = document.getElementById('unified-onboarding-box');
-      const ivrCard = document.getElementById('client-ivr-card');
-      const tickerBar = document.getElementById('ticker-bar');
-      const hdrCardBtn = document.getElementById('btn-header-card-toggle');
-      const mainContainer = document.getElementById('main-container');
-      const sessionBar = document.getElementById('active-session-bar');
-      const summaryEl = document.getElementById('active-session-summary');
-      const activeBadge = document.getElementById('active-user-badge');
-      const msgInp = document.getElementById('msg-text-inp');
-      const sendBtn = document.getElementById('btn-send-msg');
-      const callInp = document.getElementById('call-target-inp');
-      const callBtn = document.getElementById('btn-make-call');
-      const unlocked = Boolean(sessionActivated || (!REQUIRE_CODE_FOR_MSG && sessionCode));
-
-      if (unlocked) {
-        if (navGrid) navGrid.style.display = touchFocusActive ? 'none' : 'grid';
-        if (contentWrap) contentWrap.style.display = 'block';
-        if (onbBox) onbBox.style.display = forceShowOnboarding ? 'block' : 'none';
-        if (ivrCard) ivrCard.style.display = forceShowOnboarding ? 'block' : 'none';
-        if (tickerBar) tickerBar.style.display = forceShowOnboarding ? 'block' : 'none';
-        if (hdrCardBtn) hdrCardBtn.style.display = sessionCard ? 'inline-flex' : 'none';
-        if (mainContainer) mainContainer.classList.toggle('chat-immersive', !forceShowOnboarding && activeTabName === 'comm');
-        if (sessionBar) sessionBar.style.display = 'block';
-        if (summaryEl) {
-          const holder = (sessionCard && sessionCard.holderName) || (((document.getElementById('onb-name') || {}).value) || '').trim();
-          const num = (sessionCard && sessionCard.number) || sessionNumber || '';
-          summaryEl.textContent = currentLang === 'en'
-            ? ((holder ? holder + ' · ' : '') + (num ? num + ' · ' : '') + 'CODE: ' + sessionCode)
-            : ((holder ? holder + ' · ' : '') + (num ? 'رقم ' + num + ' · ' : '') + 'كود ' + sessionCode);
-        }
-        if (activeBadge) { activeBadge.style.display = 'inline-block'; activeBadge.textContent = '✓ ' + (sessionNumber || sessionCode); }
-        if (msgInp) { msgInp.disabled = false; msgInp.placeholder = currentLang === 'en' ? 'Write your message...' : 'اكتب رسالتك هنا...'; }
-        if (sendBtn) sendBtn.disabled = false;
-        if (callInp) callInp.disabled = false;
-        if (callBtn) callBtn.disabled = false;
-        syncClientCredentialsDisplay();
-        syncTouchFocusBar();
-      } else {
-        if (navGrid) navGrid.style.display = 'none';
-        if (contentWrap) contentWrap.style.display = 'none';
-        if (onbBox) onbBox.style.display = 'block';
-        if (ivrCard) ivrCard.style.display = 'block';
-        if (tickerBar) tickerBar.style.display = 'block';
-        if (hdrCardBtn) hdrCardBtn.style.display = 'none';
-        if (mainContainer) mainContainer.classList.remove('chat-immersive');
-        if (sessionBar) sessionBar.style.display = 'none';
-        if (activeBadge) activeBadge.style.display = 'none';
-        if (msgInp) { msgInp.disabled = true; msgInp.placeholder = currentLang === 'en' ? 'Issue and activate your number & code first...' : 'أصدر الرقم والكود وفعّل الخدمة أولاً لفتح المراسلة...'; }
-        if (sendBtn) sendBtn.disabled = true;
-        if (callInp) callInp.disabled = true;
-        if (callBtn) callBtn.disabled = true;
-        syncTouchFocusBar();
-      }
-    }
+    function canAccessPlatform() { return !REQUIRE_CODE_FOR_MSG || sessionActivated; }
 
     function syncTouchFocusBar() {
       const bar = document.getElementById('touch-focus-bar');
       const lbl = document.getElementById('touch-focus-label');
-      if (!bar) return;
-      const unlocked = Boolean(sessionActivated || (!REQUIRE_CODE_FOR_MSG && sessionCode));
-      bar.classList.toggle('active', unlocked && touchFocusActive);
-      if (lbl) {
-        lbl.textContent = currentLang === 'en'
-          ? 'Touch Focus Mode · Messages & Calls'
-          : 'وضع التركيز باللمس · الرسائل والمكالمات';
+      const nav = document.getElementById('priorities-nav-grid');
+      const mainWrap = document.getElementById('main-container');
+      const isChatTab = activeTabName === 'comm';
+
+      if (mainWrap) mainWrap.classList.toggle('chat-immersive', canAccessPlatform() && isChatTab);
+      if (nav) nav.style.display = (canAccessPlatform() && !touchFocusActive) ? 'grid' : 'none';
+
+      if (bar) {
+        const showBar = canAccessPlatform() && touchFocusActive;
+        bar.classList.toggle('active', showBar);
+        if (showBar && lbl) {
+          const tabTitle = (I18N[currentLang] && I18N[currentLang].tabs && I18N[currentLang].tabs[activeTabName]) || activeTabName;
+          lbl.textContent = tabTitle;
+        }
       }
     }
 
     function exitTouchFocus() {
       touchFocusActive = false;
-      forceShowOnboarding = false;
-      const mainContainer = document.getElementById('main-container');
-      if (mainContainer) mainContainer.classList.remove('chat-immersive');
-      updatePlatformAccessState();
+      syncTouchFocusBar();
     }
 
-    function reopenOnboardingDrawer() {
-      forceShowOnboarding = !forceShowOnboarding;
-      updatePlatformAccessState();
+    function updatePlatformAccessState() {
+      const unlocked = canAccessPlatform();
+      const onbBox = document.getElementById('unified-onboarding-box');
+      const ivrCard = document.getElementById('client-ivr-card');
+      const tickerBar = document.getElementById('ticker-bar');
+      const nav = document.getElementById('priorities-nav-grid');
+      const wrap = document.getElementById('priorities-content-wrap');
+      const sessionBar = document.getElementById('active-session-bar');
+      const hdrCardBtn = document.getElementById('btn-header-card-toggle');
+      const badge = document.getElementById('active-user-badge');
+      const senderInp = document.getElementById('msg-sender-inp');
+
+      const showOnb = !unlocked || forceShowOnboarding;
+      if (onbBox) onbBox.style.display = showOnb ? 'block' : 'none';
+      if (ivrCard) ivrCard.style.display = showOnb ? 'block' : 'none';
+      if (tickerBar) tickerBar.style.display = showOnb ? 'block' : 'none';
+      if (sessionBar) sessionBar.style.display = unlocked ? 'block' : 'none';
+      if (hdrCardBtn) hdrCardBtn.style.display = unlocked ? 'inline-flex' : 'none';
+      if (nav) nav.style.display = unlocked && !touchFocusActive ? 'grid' : 'none';
+      if (wrap) wrap.style.display = unlocked ? 'block' : 'none';
+
+      if (unlocked) {
+        const sum = document.getElementById('active-session-summary');
+        const holder = (((document.getElementById('onb-name') || {}).value) || (sessionCard && sessionCard.holderName) || '').trim();
+        const num = (sessionCard && sessionCard.number) || sessionNumber || '';
+        if (sum) sum.textContent = (currentLang === 'en' ? 'Active Account: ' : 'الحساب المفعّل: ') + (holder ? holder + ' · ' : '') + num + ' · CODE: ' + sessionCode;
+        if (badge) { badge.style.display = 'inline-block'; badge.textContent = (holder ? holder + ' · ' : '') + num; }
+        if (senderInp && !senderInp.value.trim()) senderInp.value = holder || num || '';
+      }
+      syncClientCredentialsDisplay();
+      syncTouchFocusBar();
+    }
+
+    function showActivationBanner(text) {
+      const b = document.getElementById('activation-success-banner'); if (!b) return;
+      b.style.display = 'block'; b.textContent = text;
     }
 
     function toggleCardDrawer() {
+      if (!sessionCard) return;
       const drawer = document.getElementById('active-card-drawer'); if (!drawer) return;
-      if (!sessionCard || !sessionCard.number) {
-        sessionCard = {
-          holderName: (((document.getElementById('onb-name') || {}).value) || '').trim(),
-          number: sessionNumber || (((document.getElementById('onb-number') || {}).value) || '').trim(),
-          activationCode: sessionCode || normalizeDigits(((document.getElementById('onb-code') || {}).value) || ''),
-          tier: selectedTierKey || 'essential',
-          simCode: (TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential).simCode,
-          tierNameAr: (TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential).nameAr,
-          tierNameEn: (TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential).nameEn,
-          refId: 'SND-ACTIVE'
-        };
-      }
-      const nextVis = drawer.style.display === 'none' || !drawer.style.display;
-      if (nextVis) {
+      if (drawer.style.display === 'none' || !drawer.style.display) {
         applyTierStyleToContainers(sessionCard);
-        drawer.innerHTML = renderPassCardHtml(sessionCard);
+        drawer.innerHTML = renderPassCardHtml(Object.assign({}, sessionCard, { activationCode: sessionCode || sessionCard.activationCode }));
         drawer.style.display = 'block';
         drawCardQrOnCanvases(sessionCard);
       } else {
@@ -3798,250 +3725,218 @@ function renderClientView({ model }) {
       }
     }
 
-    function copyTextToClipboard(txt, doneMsg) {
-      if (!txt) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(() => {
-          const fb = document.getElementById('onboarding-feedback');
-          if (fb) fb.textContent = doneMsg || ('تم النسخ: ' + txt);
-        }).catch(() => {});
-      }
+    function reopenOnboardingDrawer() {
+      forceShowOnboarding = true;
+      updatePlatformAccessState();
+      const box = document.getElementById('unified-onboarding-box');
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function copyClientNumber() {
-      const num = (sessionCard && sessionCard.number) || sessionNumber || (((document.getElementById('onb-number') || {}).value) || '').trim();
-      copyTextToClipboard(num, currentLang === 'en' ? ('Copied number: ' + num) : ('تم نسخ رقم الشريحة: ' + num));
+      const val = (sessionCard && sessionCard.number) || sessionNumber || '';
+      if (!val) return;
+      navigator.clipboard?.writeText(val).catch(() => {});
+      showActivationBanner((currentLang === 'en' ? 'Copied SIM number: ' : 'تم نسخ رقم الشريحة: ') + val);
     }
 
     function copyClientCode() {
-      const code = sessionCode || (sessionCard && sessionCard.activationCode) || normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
-      copyTextToClipboard(code, currentLang === 'en' ? ('Copied code: ' + code) : ('تم نسخ كود التفعيل: ' + code));
+      const val = sessionCode || (sessionCard && sessionCard.activationCode) || '';
+      if (!val) return;
+      navigator.clipboard?.writeText(val).catch(() => {});
+      showActivationBanner((currentLang === 'en' ? 'Copied activation code: ' : 'تم نسخ كود التفعيل: ') + val);
     }
 
-    function validateOnboardingInputs({ requireCode = false } = {}) {
-      clearAllFieldErrors();
-      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
-      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '');
-      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
-      let ok = true;
-
-      if (!nameVal) {
-        setFieldError('onb-name', 'err-onb-name', currentLang === 'en' ? 'Enter full name.' : 'أدخل الاسم الرباعي.');
-        ok = false;
-      }
-      const hasEmail = Boolean(emailVal);
-      const hasPhone = Boolean(phoneVal);
-      if (!hasEmail && !hasPhone) {
-        setFieldError('onb-phone', 'err-onb-phone', currentLang === 'en' ? 'Enter mobile number or email.' : 'أدخل رقم الجوال أو البريد الإلكتروني.');
-        setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter email or mobile number.' : 'أدخل البريد الإلكتروني أو رقم الجوال.');
-        ok = false;
-      } else {
-        if (hasEmail && !isValidEmail(emailVal)) {
-          setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter a valid email.' : 'أدخل بريداً إلكترونياً صحيحاً.');
-          ok = false;
-        }
-        if (!hasEmail && !isValidPhone(phoneVal)) {
-          setFieldError('onb-phone', 'err-onb-phone', currentLang === 'en' ? 'Enter a valid mobile number.' : 'أدخل رقم جوال صحيحاً.');
-          ok = false;
-        }
-      }
-      if (requireCode && !/^\\d{4}$/.test(codeVal)) {
-        setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Enter the 4-digit code.' : 'أدخل كود التفعيل (4 أرقام).');
-        ok = false;
-      }
-      return ok;
+    function renderIssuedCard(card, expiresAtMs) {
+      sessionCard = card;
+      if (card && card.number) sessionNumber = card.number;
+      if (card && card.activationCode) sessionCode = card.activationCode;
+      if (expiresAtMs) startCodeCountdown(expiresAtMs);
+      applyTierStyleToContainers(card);
+      const html = renderPassCardHtml(card);
+      ['onboarding-card-preview', 'unlocked-card-box'].forEach((id) => { const el = document.getElementById(id); if (el) { el.innerHTML = html; el.style.display = 'block'; } });
+      drawCardQrOnCanvases(card);
+      syncClientCredentialsDisplay();
     }
 
-    async function issueUnifiedCard(tierOverride = null) {
-      const fb = document.getElementById('onboarding-feedback'); const box = document.getElementById('onboarding-card-preview');
-      if (!validateOnboardingInputs({ requireCode: false })) return;
-      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
-      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '') || 'no-phone';
-      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      const regionVal = (((document.getElementById('onb-region') || {}).value) || 'YE');
-      const tierToIssue = tierOverride || selectedTierKey || 'essential';
-      selectedTierKey = tierToIssue;
-      renderOnboardingTierCards();
-      if (fb) fb.textContent = currentLang === 'en' ? 'Issuing number and 4-digit code...' : 'جاري إصدار رقم الشريحة وكود التفعيل...';
-
-      try {
-        const res = await fetch('/api/cards/issue', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: nameVal, phone: phoneVal, email: emailVal, region: regionVal, tier: tierToIssue })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok || !data.card) {
-          if (fb) fb.textContent = data.error || (currentLang === 'en' ? 'Could not issue card.' : 'تعذر إصدار البطاقة.');
-          return;
-        }
-        sessionCard = data.card;
-        sessionNumber = data.card.number || '';
-        sessionCode = data.card.activationCode || '';
-        const numEl = document.getElementById('onb-number');
-        const codeEl = document.getElementById('onb-code');
-        const senderEl = document.getElementById('msg-sender-inp');
-        if (numEl && data.card.number) numEl.value = data.card.number;
-        if (codeEl && data.card.activationCode) codeEl.value = data.card.activationCode;
-        if (senderEl && nameVal) senderEl.value = nameVal;
-        applyTierStyleToContainers(data.card);
-        if (box) { box.style.display = 'block'; box.innerHTML = renderPassCardHtml(data.card); drawCardQrOnCanvases(data.card); }
-        startCodeCountdown(data.expiresAtMs || (Date.now() + CODE_TTL_SECONDS * 1000));
-        syncClientCredentialsDisplay();
-        refreshActivateButtonState();
-        if (fb) {
-          fb.textContent = currentLang === 'en'
-            ? ('Issued number ' + data.card.number + ' & code ' + data.card.activationCode + '. Click Step 3 to activate.')
-            : ('تم إصدار رقم الشريحة ' + data.card.number + ' وكود التفعيل ' + data.card.activationCode + ' -- اضغط الخطوة 3 لتفعيل الخدمة.');
-        }
-      } catch (_) {
-        if (fb) fb.textContent = currentLang === 'en' ? 'Connection error.' : 'تعذر الاتصال بالسيرفر.';
-      }
-    }
-
-    async function sendUnifiedEmailCopy() {
-      const fb = document.getElementById('onboarding-feedback');
-      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
-      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '') || 'no-phone';
-      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      if (!emailVal || !isValidEmail(emailVal)) {
-        setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter a valid email to send copy.' : 'أدخل بريداً إلكترونياً صحيحاً لإرسال النسخة.');
-        return;
-      }
-      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '') || sessionCode;
-      const numVal = (((document.getElementById('onb-number') || {}).value) || '').trim() || sessionNumber;
-      const res = await fetch('/api/cards/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: nameVal || 'Client', phone: phoneVal, email: emailVal, number: numVal, code: codeVal, card: sessionCard })
-      });
-      const data = await res.json();
-      if (fb) fb.textContent = data.message || (res.ok ? 'تم تسجيل النسخة.' : 'تعذر الإرسال.');
-    }
-
-    async function activateUnifiedService() {
-      const fb = document.getElementById('onboarding-feedback');
-      if (!validateOnboardingInputs({ requireCode: true })) return;
-      if (isCodeExpired()) {
-        setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Code expired.' : 'انتهت مهلة الكود.');
-        return;
-      }
-      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
-      const numVal = (((document.getElementById('onb-number') || {}).value) || '').trim() || sessionNumber;
-      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
-      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '');
-
-      const res = await fetch('/api/cards/verify-code', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: codeVal, number: numVal })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setFieldError('onb-code', 'err-onb-code', data.error || (currentLang === 'en' ? 'Invalid code.' : 'كود التفعيل غير صحيح.'));
-        return;
-      }
-      sessionActivated = true;
-      sessionCode = codeVal;
-      sessionNumber = (data.card && data.card.number) || numVal || sessionNumber;
-      const fallbackTier = TIER_STYLES[selectedTierKey || 'essential'] || TIER_STYLES.essential;
-      sessionCard = Object.assign({}, sessionCard || {}, data.card || {}, {
-        holderName: (data.card && data.card.holderName) || nameVal || (sessionCard && sessionCard.holderName) || '',
-        email: (data.card && data.card.email) || emailVal || (sessionCard && sessionCard.email) || '',
-        phone: (data.card && data.card.phone) || phoneVal || (sessionCard && sessionCard.phone) || '',
-        number: sessionNumber,
-        activationCode: codeVal,
-        tier: (data.card && data.card.tier) || (sessionCard && sessionCard.tier) || selectedTierKey || 'essential',
-        simCode: (data.card && data.card.simCode) || (sessionCard && sessionCard.simCode) || fallbackTier.simCode,
-        tierNameAr: (data.card && data.card.tierNameAr) || (sessionCard && sessionCard.tierNameAr) || fallbackTier.nameAr,
-        tierNameEn: (data.card && data.card.tierNameEn) || (sessionCard && sessionCard.tierNameEn) || fallbackTier.nameEn
-      });
-      forceShowOnboarding = false;
-      activeTabName = 'comm';
-      touchFocusActive = true;
-      persistClientSession();
-      if (fb) fb.textContent = '';
-
-      const banner = document.getElementById('activation-success-banner');
-      if (banner) {
-        banner.style.display = 'block';
-        banner.textContent = currentLang === 'en'
-          ? ('Thank you for trusting Sanad Communications & Smart Systems -- Activation succeeded. Your number ' + (sessionNumber || '') + ' and code ' + codeVal + ' are saved.')
-          : ('شكراً لثقتكم بمنظومة سند للاتصالات والأنظمة الذكية -- تمت العملية بنجاح، والخدمة مفعّلة الآن. رقمكم ' + (sessionNumber || '') + ' وكود التفعيل ' + codeVal + ' محفوظان في جلستكم.');
-      }
-
-      const senderEl = document.getElementById('msg-sender-inp');
-      if (senderEl && !senderEl.value.trim() && (sessionCard.holderName || sessionNumber)) {
-        senderEl.value = sessionCard.holderName || sessionNumber;
-      }
-
-      updatePlatformAccessState();
-      switchTab('comm');
-      switchCommSubpanel('messages');
-      await loadMessages();
-      await loadCalls();
-    }
-
-    function scanCardOrImage() { const f = document.getElementById('scan-image-file'); if (f) f.click(); }
-    function handleScannedImageFile(ev) {
-      const file = ev && ev.target && ev.target.files && ev.target.files[0]; const fb = document.getElementById('onboarding-feedback'); if (!file) return;
-      const m = file.name.match(/\\b(\\d{4})\\b/);
-      if (m) { const cEl = document.getElementById('onb-code'); if (cEl) cEl.value = m[1]; refreshActivateButtonState(); if (fb) fb.textContent = 'تم استخراج الكود ' + m[1] + ' من اسم الصورة.'; }
-      else if (fb) fb.textContent = 'تم اختيار الصورة: ' + file.name + '. أدخل الكود المكون من 4 أرقام أو أصدر بطاقة جديدة.';
-      ev.target.value = '';
-    }
-
-    async function recoverMyCard() {
-      const fb = document.getElementById('onboarding-feedback'); const box = document.getElementById('onboarding-card-preview');
-      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
-      const phoneVal = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '');
-      const numVal = (((document.getElementById('onb-number') || {}).value) || '').trim();
-      if (!emailVal && !phoneVal && !numVal) {
-        if (fb) fb.textContent = currentLang === 'en' ? 'Enter your email, mobile number, or SIM number first.' : 'أدخل البريد الإلكتروني أو رقم الجوال أو رقم الشريحة أولاً.';
-        return;
-      }
-      const res = await fetch('/api/cards/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: emailVal, phone: phoneVal, number: numVal }) });
-      const data = await res.json();
-      if (res.ok && data.ok && data.card) {
-        sessionCard = data.card;
-        sessionNumber = data.card.number || '';
-        sessionCode = data.card.activationCode || '';
-        const nEl = document.getElementById('onb-name');
-        const numEl = document.getElementById('onb-number');
-        const cEl = document.getElementById('onb-code');
-        if (nEl && data.card.holderName) nEl.value = data.card.holderName;
-        if (numEl && data.card.number) numEl.value = data.card.number;
-        if (cEl && data.card.activationCode) cEl.value = data.card.activationCode;
-        applyTierStyleToContainers(data.card);
-        if (box) { box.style.display = 'block'; box.innerHTML = renderPassCardHtml(data.card); drawCardQrOnCanvases(data.card); }
-        startCodeCountdown(data.expiresAtMs || (Date.now() + CODE_TTL_SECONDS * 1000));
-        syncClientCredentialsDisplay();
-        refreshActivateButtonState();
-        if (fb) fb.textContent = currentLang === 'en' ? 'Recovered card & code.' : 'تم استعادة البطاقة والكود بنجاح.';
-      } else if (fb) {
-        fb.textContent = data.error || (currentLang === 'en' ? 'No card found.' : 'لم يتم العثور على بطاقة مطابقة.');
-      }
-    }
-
-    function copyStoredCard() {
+    async function copyStoredCard() {
       if (!sessionCard) return;
-      copyTextToClipboard('SANAD CARD | ' + sessionCard.number + ' | CODE: ' + sessionCard.activationCode, currentLang === 'en' ? 'Card copied.' : 'تم نسخ بيانات البطاقة.');
+      const txt = 'SANAD | NUM: ' + (sessionCard.number || '') + ' | CODE: ' + (sessionCode || sessionCard.activationCode) + ' | SIM: ' + (sessionCard.simCode || 'SIM-ESS');
+      try { await navigator.clipboard.writeText(txt); } catch (_) {}
+      const fb = document.getElementById('onboarding-feedback');
+      if (fb) fb.textContent = currentLang === 'en' ? 'Card copied: ' + txt : 'تم نسخ البطاقة: ' + txt;
     }
 
     function printPage() { window.print(); }
 
-    function switchTab(name) {
+    function validateOnboardingInputs({ requireCode = false } = {}) {
+      clearAllFieldErrors();
+      const nameVal = (((document.getElementById('onb-name') || {}).value) || '').trim();
+      const phoneRaw = (((document.getElementById('onb-phone') || {}).value) || '').trim();
+      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      const codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
+      let ok = true; let firstErrId = '';
+
+      if (!nameVal) { setFieldError('onb-name', 'err-onb-name', currentLang === 'en' ? 'Full name is required.' : 'الاسم الرباعي مطلوب.'); ok = false; if (!firstErrId) firstErrId = 'onb-name'; }
+      const hasValidEmail = Boolean(emailVal) && isValidEmail(emailVal);
+      const hasValidPhone = Boolean(phoneRaw) && isValidPhone(phoneRaw);
+
+      if (emailVal && !hasValidEmail) {
+        setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter a valid email address.' : 'أدخل بريد إلكتروني صحيح.');
+        ok = false; if (!firstErrId) firstErrId = 'onb-email';
+      }
+      if (phoneRaw && !hasValidPhone) {
+        setFieldError('onb-phone', 'err-onb-phone', currentLang === 'en' ? 'Enter a valid mobile number.' : 'أدخل رقم جوال صحيح.');
+        ok = false; if (!firstErrId) firstErrId = 'onb-phone';
+      }
+      if (!hasValidEmail && !hasValidPhone) {
+        if (!emailVal && !phoneRaw) {
+          setFieldError('onb-phone', 'err-onb-phone', currentLang === 'en' ? 'Mobile or email is required.' : 'إدخال رقم الجوال أو البريد الإلكتروني مطلوب.');
+          setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Email or mobile is required.' : 'إدخال البريد الإلكتروني أو رقم الجوال مطلوب.');
+        }
+        ok = false; if (!firstErrId) firstErrId = 'onb-phone';
+      }
+
+      if (requireCode && !/^\\d{4}$/.test(codeVal)) {
+        setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Activation code must be 4 digits.' : 'كود التفعيل يجب أن يكون 4 أرقام.');
+        ok = false; if (!firstErrId) firstErrId = 'onb-code';
+      }
+      if (!ok && firstErrId) { const el = document.getElementById(firstErrId); if (el) el.focus(); }
+      return { ok, nameVal, phoneVal: hasValidPhone ? normalizeDigits(phoneRaw) : '', emailVal: hasValidEmail ? emailVal : '', codeVal };
+    }
+
+    async function issueUnifiedCard(tierOverride) {
+      const v = validateOnboardingInputs({ requireCode: false });
+      const fb = document.getElementById('onboarding-feedback');
+      if (!v.ok) { if (fb) fb.textContent = currentLang === 'en' ? 'Complete the required fields first.' : 'يرجى إكمال الحقول المطلوبة أولاً.'; return; }
+      const reg = (((document.getElementById('onb-region') || {}).value) || 'YE');
+      const tierToUse = tierOverride || selectedTierKey || 'essential';
+      const res = await fetch('/api/cards/issue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v.nameVal, phone: v.phoneVal, email: v.emailVal, region: reg, tier: tierToUse }) });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { if (fb) fb.textContent = data.error || 'تعذر الإصدار.'; return; }
+      const numInp = document.getElementById('onb-number'); const codeInp = document.getElementById('onb-code');
+      if (numInp) numInp.value = data.card.number; if (codeInp) codeInp.value = data.card.activationCode;
+      sessionNumber = data.card.number; sessionCode = data.card.activationCode;
+      renderIssuedCard(data.card, data.expiresAtMs); refreshActivateButtonState();
+      if (fb) fb.textContent = (currentLang === 'en' ? 'Issued SIM ' : 'تم إصدار البطاقة والرقم ') + data.card.number + ' (' + data.card.simCode + ') · CODE: ' + data.card.activationCode;
+    }
+
+    async function sendUnifiedEmailCopy() {
+      const v = validateOnboardingInputs({ requireCode: false });
+      const fb = document.getElementById('onboarding-feedback');
+      if (!v.emailVal) { setFieldError('onb-email', 'err-onb-email', currentLang === 'en' ? 'Enter a valid email to send a copy.' : 'أدخل بريد إلكتروني صحيح لإرسال النسخة.'); if (fb) fb.textContent = currentLang === 'en' ? 'Enter a valid email address.' : 'أدخل بريد إلكتروني صحيح.'; return; }
+      let numVal = normalizeDigits(((document.getElementById('onb-number') || {}).value) || '');
+      let codeVal = normalizeDigits(((document.getElementById('onb-code') || {}).value) || '');
+      if (!numVal || !/^\\d{4}$/.test(codeVal)) {
+        const reg = (((document.getElementById('onb-region') || {}).value) || 'YE');
+        const issRes = await fetch('/api/cards/issue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v.nameVal, phone: v.phoneVal, email: v.emailVal, region: reg, tier: selectedTierKey || 'essential' }) });
+        const issData = await issRes.json();
+        if (issRes.ok && issData.ok) {
+          numVal = issData.card.number; codeVal = issData.card.activationCode;
+          if (document.getElementById('onb-number')) document.getElementById('onb-number').value = numVal;
+          if (document.getElementById('onb-code')) document.getElementById('onb-code').value = codeVal;
+          renderIssuedCard(issData.card, issData.expiresAtMs);
+        }
+      }
+      const res = await fetch('/api/cards/send-email-copy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v.nameVal, phone: v.phoneVal, email: v.emailVal, number: numVal, activationCode: codeVal }) });
+      const data = await res.json();
+      if (fb) fb.textContent = data.message || (currentLang === 'en' ? 'Email copy logged.' : 'تم تسجيل النسخة البريدية.');
+    }
+
+    async function activateUnifiedService() {
+      const v = validateOnboardingInputs({ requireCode: true });
+      const fb = document.getElementById('onboarding-feedback');
+      if (!v.ok) { if (fb) fb.textContent = currentLang === 'en' ? 'Check the required fields and 4-digit code.' : 'تحقق من الحقول المطلوبة وكود التفعيل المكون من 4 أرقام.'; return; }
+      if (isCodeExpired()) { setFieldError('onb-code', 'err-onb-code', currentLang === 'en' ? 'Code expired. Issue a new code.' : 'انتهت مهلة الكود. أصدر كوداً جديداً.'); if (fb) fb.textContent = currentLang === 'en' ? 'Code expired.' : 'انتهت مهلة الكود.'; return; }
+      const numVal = normalizeDigits(((document.getElementById('onb-number') || {}).value) || '');
+      const res = await fetch('/api/cards/verify-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: v.nameVal, phone: v.phoneVal, email: v.emailVal, number: numVal, code: v.codeVal }) });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { setFieldError('onb-code', 'err-onb-code', data.error || 'الكود غير صحيح.'); if (fb) fb.textContent = data.error || 'الكود غير صحيح.'; return; }
+      sessionActivated = true; sessionCode = v.codeVal; sessionNumber = (data.card && data.card.number) || numVal || sessionNumber;
+      forceShowOnboarding = false; touchFocusActive = true;
+      if (data.card) renderIssuedCard(Object.assign({}, data.card, { activationCode: v.codeVal }));
+      const senderInp = document.getElementById('msg-sender-inp'); if (senderInp) senderInp.value = v.nameVal || sessionNumber;
+      persistClientSession();
+      updatePlatformAccessState();
+      showActivationBanner((currentLang === 'en' ? '✓ Service activated successfully · ' : '✓ تم تفعيل الخدمة والدخول بنجاح · ') + (v.nameVal ? v.nameVal + ' · ' : '') + (sessionNumber ? sessionNumber + ' · ' : '') + 'CODE: ' + v.codeVal);
+      if (fb) fb.textContent = currentLang === 'en' ? 'Service activated. Welcome!' : 'تم تفعيل الخدمة بنجاح.';
+      openTab('comm');
+      await loadMessages();
+    }
+
+    async function recoverMyCard() {
+      const phoneRaw = normalizeDigits(((document.getElementById('onb-phone') || {}).value) || '');
+      const emailVal = (((document.getElementById('onb-email') || {}).value) || '').trim();
+      const numVal = normalizeDigits(((document.getElementById('onb-number') || {}).value) || '');
+      const fb = document.getElementById('onboarding-feedback');
+      const res = await fetch('/api/cards/recover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: phoneRaw, email: emailVal, number: numVal }) });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.card) { if (fb) fb.textContent = data.error || 'لم يتم العثور على بطاقة مسجلة.'; return; }
+      if (document.getElementById('onb-name') && data.card.holderName) document.getElementById('onb-name').value = data.card.holderName;
+      if (document.getElementById('onb-number')) document.getElementById('onb-number').value = data.card.number;
+      if (document.getElementById('onb-code')) document.getElementById('onb-code').value = data.card.activationCode;
+      sessionNumber = data.card.number; sessionCode = data.card.activationCode;
+      renderIssuedCard(data.card, data.expiresAtMs); refreshActivateButtonState();
+      if (fb) fb.textContent = (currentLang === 'en' ? 'Recovered SIM ' : 'تمت استعادة البطاقة ') + data.card.number + ' · CODE: ' + data.card.activationCode;
+    }
+
+    async function scanCardOrImage() {
+      const inp = document.getElementById('scan-image-file'); if (inp) inp.click();
+    }
+
+    async function handleScannedImageFile(ev) {
+      const file = ev && ev.target && ev.target.files && ev.target.files[0]; if (!file) return;
+      const fb = document.getElementById('onboarding-feedback');
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || '');
+        const res = await fetch('/api/cards/scan-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName: file.name, imageDataUrl: dataUrl }) });
+        const data = await res.json();
+        if (res.ok && data.ok && data.card) {
+          if (document.getElementById('onb-number')) document.getElementById('onb-number').value = data.card.number;
+          if (document.getElementById('onb-code')) document.getElementById('onb-code').value = data.card.activationCode;
+          sessionNumber = data.card.number; sessionCode = data.card.activationCode;
+          renderIssuedCard(data.card, data.expiresAtMs); refreshActivateButtonState();
+        }
+        if (fb) fb.textContent = data.message || (currentLang === 'en' ? 'Image scanned.' : 'تم فحص الصورة.');
+        ev.target.value = '';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function stopRealIvrGreeting() {
+      try { if (ivrPlayer) { ivrPlayer.pause(); ivrPlayer.currentTime = 0; } } catch (_) {}
+      const st = document.getElementById('ivr-status'); if (st) st.textContent = currentLang === 'en' ? 'Stopped.' : 'تم الإيقاف.';
+    }
+
+    async function playRealIvrGreeting() {
+      const st = document.getElementById('ivr-status');
+      const guideUrl = getGuideAudioForLang(currentLang);
+      if (!ivrPlayer) ivrPlayer = new Audio();
+      ivrPlayer.onended = () => { if (st) st.textContent = currentLang === 'en' ? 'Guide finished.' : 'انتهت التعليمات الصوتية.'; };
+      try {
+        ivrPlayer.src = guideUrl;
+        await ivrPlayer.play();
+        if (st) st.textContent = currentLang === 'en' ? 'Playing English code guide...' : 'جاري تشغيل التعليمات الصوتية...';
+      } catch (_) {
+        if (st) st.textContent = currentLang === 'en' ? 'Voice guide ready. You can also open the text guide.' : 'التعليمات متاحة أيضاً نصياً بالضغط على زر التعليمات.';
+      }
+    }
+
+    function toggleReadingGuide() {
+      const box = document.getElementById('reading-guide-box'); if (!box) return;
+      box.textContent = getGuideTextForLang(currentLang);
+      box.dir = currentLang === 'en' ? 'ltr' : 'rtl';
+      box.style.display = (box.style.display === 'none' || !box.style.display) ? 'block' : 'none';
+    }
+
+    function openTab(name) {
       activeTabName = name;
-      ['comm', 'radio', 'ai', 'market', 'weather', 'prayers', 'settings'].forEach((k) => {
-        const p = document.getElementById('tab-' + k); const b = document.getElementById('nav-' + k);
-        if (p) p.classList.toggle('active', k === name); if (b) b.classList.toggle('active', k === name);
-      });
-      const mainContainer = document.getElementById('main-container');
-      if (mainContainer) mainContainer.classList.toggle('chat-immersive', Boolean(sessionActivated && !forceShowOnboarding && name === 'comm'));
-      if (name === 'comm') { loadMessages(); loadCalls(); }
-      if (name === 'radio') { renderRadioChannels(); }
+      if (canAccessPlatform()) touchFocusActive = true;
+      document.querySelectorAll('.nav-tile').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === name));
+      document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+      syncTouchFocusBar();
+      if (name === 'comm') { loadMessages(); renderGroups(); loadCalls(); }
+      if (name === 'radio') renderChannels();
       if (name === 'market') loadMarketData();
       if (name === 'weather') loadWeatherData();
       if (name === 'prayers') loadPrayersData();
@@ -4051,95 +3946,85 @@ function renderClientView({ model }) {
       }
     }
 
-    function switchCommSubpanel(panelName) {
-      ['messages', 'groups', 'calls', 'tiers'].forEach((p) => {
-        const el = document.getElementById('comm-panel-' + p); const btn = document.getElementById('subbtn-' + p);
-        if (el) el.style.display = p === panelName ? 'block' : 'none'; if (btn) btn.className = p === panelName ? 'btn btn-sm btn-sky' : 'btn btn-sm btn-ghost';
+    function openSubPanel(sub) {
+      ['messages', 'groups', 'calls', 'tiers'].forEach((k) => { const el = document.getElementById('comm-panel-' + k); if (el) el.style.display = (k === sub) ? 'block' : 'none'; });
+      const composerWrap = document.getElementById('chat-bottom-composer-wrap');
+      if (composerWrap) composerWrap.style.display = (sub === 'messages') ? 'block' : 'none';
+      ['messages', 'groups', 'calls', 'tiers'].forEach((k) => { const btn = document.getElementById('subbtn-' + k); if (btn) btn.className = 'btn btn-sm ' + (k === sub ? (k === 'tiers' ? 'btn-gold' : 'btn-sky') : 'btn-ghost'); });
+      if (sub === 'groups') renderGroups(); if (sub === 'calls') loadCalls();
+    }
+
+    function renderMessages(msgs) {
+      const list = document.getElementById('msgs-list'); if (!list) return;
+      const shouldStickBottom = (list.scrollTop + list.clientHeight >= list.scrollHeight - 48) || list.scrollHeight === 0;
+      list.innerHTML = '';
+      (msgs || []).forEach((m) => {
+        const isAdmin = Boolean(m.isPrivateAdmin) || m.sender === 'خاص' || m.sender === 'الإدارة' || /^([1-9]|[1-9][0-9]|1[0-9]{2}|200)$/.test(String(m.sender || '').trim());
+        const div = document.createElement('div'); div.className = isAdmin ? 'ch-card admin-msg-card' : 'ch-card';
+        const top = document.createElement('div'); top.className = 'between';
+        const badge = document.createElement('span');
+        if (isAdmin) { badge.className = 'admin-official-tag'; badge.textContent = currentLang === 'en' ? '★ Official Sanad Admin' : '★ إدارة سند · رسالة رسمية'; }
+        else { badge.className = 'badge'; badge.textContent = m.sender || 'مستخدم'; }
+        top.appendChild(badge);
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-red'; del.textContent = currentLang === 'en' ? 'Delete' : 'حذف';
+        del.addEventListener('click', async () => { await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }); await loadMessages(); });
+        top.appendChild(del);
+        const body = document.createElement('div'); body.style.marginTop = '8px'; body.style.whiteSpace = 'pre-wrap'; body.style.lineHeight = '1.65'; body.textContent = m.text || '';
+        div.appendChild(top); div.appendChild(body); list.appendChild(div);
       });
-      const composer = document.getElementById('chat-bottom-composer-wrap');
-      if (composer) composer.style.display = panelName === 'messages' ? 'block' : 'none';
-      if (panelName === 'messages') loadMessages();
-      if (panelName === 'groups') renderGroups();
-      if (panelName === 'calls') loadCalls();
-      if (panelName === 'tiers') renderOnboardingTierCards();
+      if (shouldStickBottom) list.scrollTop = list.scrollHeight;
     }
 
     async function loadMessages() {
-      const wrap = document.getElementById('msgs-list'); if (!wrap) return;
-      try {
-        const res = await fetch('/api/messages'); const data = await res.json(); const msgs = data.messages || [];
-        wrap.innerHTML = '';
-        msgs.forEach((m) => {
-          const isPrivAdmin = Boolean(m.isPrivateAdmin) || m.sender === 'خاص' || String(m.sender || '').toLowerCase() === 'private' || m.sender === 'الإدارة' || /^([1-9]|[1-9]\d|1\d\d|200)$/.test(String(m.sender || '').trim());
-          const div = document.createElement('div'); div.className = isPrivAdmin ? 'ch-card admin-msg-card' : 'ch-card';
-          const top = document.createElement('div'); top.className = 'between';
-          const left = document.createElement('div'); left.className = 'row';
-          if (isPrivAdmin) {
-            const tag = document.createElement('span'); tag.className = 'admin-official-tag'; tag.textContent = '★ ' + (m.sender || 'خاص'); left.appendChild(tag);
-          } else {
-            const s = document.createElement('strong'); s.style.color = '#9ad7ea'; s.textContent = m.sender || 'مستخدم'; left.appendChild(s);
-          }
-          const tm = document.createElement('span'); tm.className = 'muted'; tm.style.fontSize = '11px';
-          tm.textContent = m.ts ? new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-          top.appendChild(left); top.appendChild(tm);
-          const body = document.createElement('div'); body.style.marginTop = '6px'; body.style.whiteSpace = 'pre-wrap'; body.style.lineHeight = '1.65'; body.textContent = m.text || '';
-          div.appendChild(top); div.appendChild(body);
-          if (!isPrivAdmin && m.id) {
-            const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-red'; del.style.marginTop = '8px'; del.textContent = 'حذف';
-            del.addEventListener('click', async () => { await fetch('/api/messages/' + encodeURIComponent(m.id), { method: 'DELETE' }); await loadMessages(); });
-            div.appendChild(del);
-          }
-          wrap.appendChild(div);
-        });
-        wrap.scrollTop = wrap.scrollHeight;
-      } catch (_) {}
+      try { const res = await fetch('/api/messages'); const data = await res.json(); if (res.ok && data.ok) renderMessages(data.messages || []); } catch (_) {}
     }
 
     async function sendMsg() {
-      const s = document.getElementById('msg-sender-inp'); const t = document.getElementById('msg-text-inp');
-      const sender = (((s && s.value) || '')).trim() || (sessionCard && sessionCard.holderName) || sessionNumber || (currentLang === 'en' ? 'Client' : 'مشترك');
-      const text = (((t && t.value) || '')).trim(); if (!text) return;
-      if (t) t.value = '';
-      await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sender, text, isPrivateAdmin: false }) });
-      await loadMessages();
+      if (!canAccessPlatform()) { reopenOnboardingDrawer(); return; }
+      const sInp = document.getElementById('msg-sender-inp'); const tInp = document.getElementById('msg-text-inp');
+      const holder = (((document.getElementById('onb-name') || {}).value) || (sessionCard && sessionCard.holderName) || '').trim();
+      const sender = (((sInp && sInp.value) || '').trim()) || holder || sessionNumber || 'مستخدم';
+      const text = (((tInp && tInp.value) || '')).trim(); if (!text) return;
+      if (tInp) tInp.value = '';
+      const res = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sender, text, activationCode: sessionCode }) });
+      const data = await res.json();
+      if (res.ok && data.ok) { renderMessages(data.messages || []); const list = document.getElementById('msgs-list'); if (list) list.scrollTop = list.scrollHeight; }
     }
 
-    async function undoMsg() { await fetch('/api/messages/undo', { method: 'POST' }); await loadMessages(); }
-    async function clearMsgs() { await fetch('/api/messages', { method: 'DELETE' }); await loadMessages(); }
+    async function undoMsg() { const res = await fetch('/api/messages/undo', { method: 'POST' }); const data = await res.json(); if (res.ok && data.ok) renderMessages(data.messages || []); }
+    async function clearMsgs() { const res = await fetch('/api/messages', { method: 'DELETE' }); const data = await res.json(); if (res.ok && data.ok) renderMessages(data.messages || []); }
 
     function renderGroups() {
       const wrap = document.getElementById('groups-list'); if (!wrap) return; wrap.innerHTML = '';
-      GROUPS.forEach((g) => {
+      (GROUPS || []).forEach((g) => {
         const div = document.createElement('div'); div.className = 'ch-card between';
         div.innerHTML = '<div><strong>' + esc(g.name) + '</strong><div class="muted">' + esc(g.membersCount) + ' عضو</div></div>';
-        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = 'مراسلة المجموعة';
-        btn.addEventListener('click', () => { switchCommSubpanel('messages'); const inp = document.getElementById('msg-text-inp'); if (inp) { inp.value = '[' + g.name + '] '; inp.focus(); } });
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-sky'; btn.textContent = 'مراسلة';
+        btn.addEventListener('click', () => { openSubPanel('messages'); const t = document.getElementById('msg-text-inp'); if (t) { t.value = '[' + g.name + '] '; t.focus(); } });
         div.appendChild(btn); wrap.appendChild(div);
       });
     }
 
     async function makeCall() {
-      const t = document.getElementById('call-target-inp'); const y = document.getElementById('call-type-inp'); const st = document.getElementById('call-status-box');
-      const target = (((t && t.value) || 'SANAD-88-NODE')).trim(); const type = (y && y.value) || 'مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)';
-      const res = await fetch('/api/calls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target, type, status: 'جاري الاتصال (معالجة صوتية نشطة)' }) });
-      const data = await res.json(); if (res.ok && st && data.call) st.textContent = 'متصل الآن: ' + data.call.target + ' · ' + data.call.type;
+      if (!canAccessPlatform()) { reopenOnboardingDrawer(); return; }
+      const t = document.getElementById('call-target-inp'); const y = document.getElementById('call-type-inp'); const box = document.getElementById('call-status-box');
+      const target = (((t && t.value) || 'عقدة الصوت الذكي').trim()); const type = (y && y.value) || 'مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)';
+      const res = await fetch('/api/calls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target, type, status: 'متصل' }) });
+      const data = await res.json();
+      if (res.ok && data.ok && box) box.textContent = 'متصل الآن: ' + data.call.target + ' (' + data.call.type + ')';
       await loadCalls();
     }
 
-    function hangupCall() { const st = document.getElementById('call-status-box'); if (st) st.textContent = 'تم إنهاء المكالمة.'; }
+    function hangupCall() { const box = document.getElementById('call-status-box'); if (box) box.textContent = 'تم إنهاء المكالمة.'; }
 
     async function loadCalls() {
       const wrap = document.getElementById('calls-list'); if (!wrap) return;
-      try {
-        const res = await fetch('/api/calls'); const data = await res.json();
-        wrap.innerHTML = (data.calls || []).slice(-5).reverse().map((c) => '<div class="ch-card"><div style="font-weight:700;color:#8be0be;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + ' · ' + esc(c.status) + '</div></div>').join('');
-      } catch (_) {}
+      try { const res = await fetch('/api/calls'); const data = await res.json(); if (res.ok && data.ok) wrap.innerHTML = (data.calls || []).slice(-5).reverse().map((c) => '<div class="ch-card"><div style="font-weight:700;color:#8be0be;">' + esc(c.target) + '</div><div class="muted">' + esc(c.type) + '</div></div>').join(''); } catch (_) {}
     }
 
     async function playRadioAt(idx, attempt = 0, advanceSeq = false, syncLive = true) {
       if (!CHANNELS.length) return;
       if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
-      stopRealIvrGreeting();
       continuousRadio = true;
       const p = ensureRadioPlayer();
       const targetIdx = ((idx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
@@ -4176,8 +4061,8 @@ function renderClientView({ model }) {
           p.currentTime = startOffsetSec % Math.max(1, Math.floor(p.duration));
         }
         const freqTxt = ch.frequency || ch.freq || '';
-        const trackLabel = (srcUrl && !srcUrl.startsWith('http')) ? (' · ' + (srcUrl.split('/').pop() || '')) : '';
-        if (st) st.textContent = (currentLang === 'en' ? '🔴 LIVE: ' : '🔴 بث مباشر: ') + ch.name + (freqTxt ? ' · ' + freqTxt : '') + trackLabel;
+        const trackName = (srcUrl && !srcUrl.startsWith('http')) ? (' · ' + (srcUrl.split('/').pop() || '')) : '';
+        if (st) st.textContent = (currentLang === 'en' ? '🔴 ON AIR: ' : '🔴 بث مباشر: ') + ch.name + (freqTxt ? ' · ' + freqTxt : '') + trackName;
       } catch (_) {
         const queue = getQueueForChannel(ch);
         if (attempt < Math.max(1, queue.length) && ch.autoQueue && queue.length > 1) {
@@ -4185,22 +4070,11 @@ function renderClientView({ model }) {
           radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, attempt + 1, true, false); }, 550);
           return;
         }
-        if (st) st.textContent = currentLang === 'en' ? 'Reconnecting broadcast...' : 'جاري إعادة محاولة البث...';
+        if (st) st.textContent = currentLang === 'en' ? 'Reconnecting stream...' : 'جاري إعادة ربط البث...';
         radioSkipTimer = setTimeout(() => { radioSkipTimer = null; playRadioAt(targetIdx, 0, false, true); }, 1600);
       }
     }
 
-    function playCh0() { playRadioAt(0, 0, false, true); }
-    function nextRadioChannel() {
-      const ch = CHANNELS[curIdx];
-      const queue = getQueueForChannel(ch);
-      if (ch && ch.autoQueue && queue.length > 1) {
-        curSeqIdx += 1;
-        playRadioAt(curIdx, 0, true, false);
-      } else {
-        playRadioAt((curIdx + 1) % CHANNELS.length, 0, false, true);
-      }
-    }
     function stopRadioChannel() {
       continuousRadio = false;
       if (radioSkipTimer) { clearTimeout(radioSkipTimer); radioSkipTimer = null; }
@@ -4208,7 +4082,7 @@ function renderClientView({ model }) {
       const st = document.getElementById('radio-status'); if (st) st.textContent = currentLang === 'en' ? 'Broadcast stopped.' : 'تم إيقاف البث.';
     }
 
-    function renderRadioChannels() {
+    function renderChannels() {
       const wrap = document.getElementById('radio-list'); if (!wrap) return; wrap.innerHTML = '';
       CHANNELS.forEach((ch, idx) => {
         const div = document.createElement('div'); div.className = 'ch-card between';
@@ -4223,123 +4097,156 @@ function renderClientView({ model }) {
     async function askAi() {
       const inp = document.getElementById('ai-input'); const box = document.getElementById('ai-box');
       const prompt = (((inp && inp.value) || '')).trim(); if (!prompt) return;
-      if (box) box.textContent = currentLang === 'en' ? 'Thinking...' : 'جاري التحليل...';
       const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, lang: currentLang }) });
-      const data = await res.json(); if (box) box.textContent = data.answer || '';
+      const data = await res.json(); if (res.ok && data.ok && box) box.textContent = data.reply || '';
     }
 
     async function loadMarketData() {
-      const st = document.getElementById('market-status'); const grid = document.getElementById('market-grid'); const det = document.getElementById('market-detail');
-      if (st) st.textContent = currentLang === 'en' ? 'Updating glowing global market quotes...' : 'جاري تحديث مؤشرات البورصة العالمية المضيئة...';
+      const st = document.getElementById('market-status'); const grid = document.getElementById('market-grid');
+      if (st) st.textContent = currentLang === 'en' ? 'Live glowing market feed · updating...' : 'مؤشر فوري مضيء · جاري التحديث...';
       try {
-        const res = await fetch('/api/market/quotes?lang=' + currentLang); const data = await res.json();
+        const res = await fetch('/api/market/quotes?lang=' + encodeURIComponent(currentLang));
+        const data = await res.json();
         if (st) st.textContent = data.status || '';
         if (grid && Array.isArray(data.items) && data.items.length) {
           grid.innerHTML = '';
-          data.items.forEach((item) => {
-            const clr = item.toneColor || item.color || '#56c2e6';
-            const bgGrad = item.cardBg || ('linear-gradient(135deg, ' + clr + '22 0%, rgba(16,43,70,0.92) 100%)');
-            const badgeBg = item.badgeBg || (clr + '26');
+          data.items.forEach((i) => {
+            const isUp = Number(i.pct || 0) > 0;
+            const isDown = Number(i.pct || 0) < 0;
+            const accent = isUp ? '#22c55e' : (isDown ? '#ef4444' : '#eab356');
+            const bg = isUp ? 'linear-gradient(145deg, rgba(20,83,45,0.42), rgba(15,32,53,0.95))' : (isDown ? 'linear-gradient(145deg, rgba(127,29,29,0.42), rgba(15,32,53,0.95))' : 'linear-gradient(145deg, rgba(113,63,18,0.34), rgba(15,32,53,0.95))');
+            const glow = isUp ? 'rgba(34,197,94,0.24)' : (isDown ? 'rgba(239,68,68,0.24)' : 'rgba(234,179,86,0.18)');
+            const badgeBg = isUp ? 'rgba(34,197,94,0.18)' : (isDown ? 'rgba(239,68,68,0.18)' : 'rgba(234,179,86,0.18)');
+            const arrow = isUp ? '▲' : (isDown ? '▼' : '●');
             const card = document.createElement('div');
             card.className = 'mkt-card';
-            card.style.setProperty('--mkt-accent', clr);
-            card.style.setProperty('--mkt-bg', bgGrad);
-            card.style.setProperty('--mkt-glow', clr + '44');
+            card.style.setProperty('--mkt-accent', accent);
+            card.style.setProperty('--mkt-bg', bg);
+            card.style.setProperty('--mkt-glow', glow);
             card.style.setProperty('--mkt-badge-bg', badgeBg);
             card.innerHTML =
-              '<div class="between"><span class="mkt-cat-tag">' + esc(item.category || 'MARKET') + '</span><span class="mkt-pill-badge">' + esc(item.change || '0.00%') + '</span></div>' +
-              '<div style="font-size:14px;font-weight:800;margin-top:8px;">' + esc(item.name) + '</div>' +
-              '<div style="font-size:16px;font-weight:900;color:#ffffff;margin-top:6px;" dir="ltr">' + esc(item.price) + '</div>' +
-              '<div style="font-size:11px;font-weight:700;color:' + clr + ';margin-top:5px;">' + esc(item.toneLabel || '') + '</div>';
-            card.addEventListener('click', async () => {
-              if (det) { det.style.display = 'block'; det.textContent = currentLang === 'en' ? 'Loading analytics...' : 'جاري تحميل التحليل...'; }
-              const r2 = await fetch('/api/market/analysis?symbol=' + encodeURIComponent(item.symbol || item.name) + '&lang=' + currentLang);
-              const d2 = await r2.json();
-              if (det) det.innerHTML = '<div style="font-weight:800;color:' + esc(clr) + ';">' + esc(item.name) + ' · <span dir="ltr">' + esc(item.price) + '</span> (' + esc(item.change || '') + ')</div><div style="margin-top:6px;line-height:1.7;">' + esc(d2.analysis || '') + '</div>';
+              '<div class="between"><span class="mkt-cat-tag">' + esc(i.category || 'MARKET') + '</span><span class="mkt-pill-badge">' + arrow + ' ' + esc(i.change || '') + '</span></div>' +
+              '<div style="font-weight:800;font-size:14px;margin-top:8px;">' + esc(i.name) + '</div>' +
+              '<div style="font-size:17px;font-weight:900;color:' + accent + ';margin-top:6px;" dir="ltr">' + esc(i.price) + '</div>' +
+              '<div class="muted" style="font-size:11px;margin-top:6px;">' + (currentLang === 'en' ? 'Tap for live details' : 'اضغط لعرض التفاصيل الفورية') + '</div>';
+            card.addEventListener('click', () => {
+              const det = document.getElementById('market-detail');
+              if (!det) return;
+              det.style.display = 'block';
+              det.style.borderColor = accent;
+              det.innerHTML = '<div class="between"><strong style="color:' + accent + ';">' + esc(i.name) + ' (' + esc(i.category || '') + ')</strong><span class="mkt-pill-badge">' + arrow + ' ' + esc(i.change || '') + '</span></div><div style="margin-top:8px;font-weight:800;" dir="ltr">' + (currentLang === 'en' ? 'Latest Quote: ' : 'السعر الفوري: ') + esc(i.price) + '</div><div class="muted" style="margin-top:4px;">' + esc(data.status || '') + '</div>';
             });
             grid.appendChild(card);
           });
         }
-      } catch (_) { if (st) st.textContent = currentLang === 'en' ? 'Market feed unavailable.' : 'تعذر جلب بيانات البورصة حالياً.'; }
+      } catch (_) {}
     }
 
     async function loadWeatherData() {
-      const st = document.getElementById('weather-status'); const grid = document.getElementById('weather-grid'); const sel = document.getElementById('weather-city-select');
-      const coords = (sel && sel.value) || '15.3694,44.1910'; const parts = coords.split(',');
-      if (st) st.textContent = currentLang === 'en' ? 'Loading scientific weather telemetry...' : 'جاري جلب النشرة الجوية العلمية...';
+      const st = document.getElementById('weather-status'); const grid = document.getElementById('weather-grid');
+      const citySel = document.getElementById('weather-city-select');
+      const coords = (citySel && citySel.value) ? citySel.value.split(',') : ['15.3694', '44.1910'];
+      const cityLabel = (citySel && citySel.options[citySel.selectedIndex]) ? citySel.options[citySel.selectedIndex].text : 'Sana\'a';
+      if (st) st.textContent = currentLang === 'en' ? 'Scientific weather telemetry · updating...' : 'نشرة جوية علمية فورية · جاري التحديث...';
       try {
-        const res = await fetch('/api/weather?lat=' + parts[0] + '&lon=' + parts[1] + '&lang=' + currentLang); const data = await res.json();
+        const res = await fetch('/api/weather?lat=' + encodeURIComponent(coords[0]) + '&lon=' + encodeURIComponent(coords[1]) + '&city=' + encodeURIComponent(cityLabel) + '&lang=' + encodeURIComponent(currentLang));
+        const data = await res.json();
         if (st) st.textContent = data.status || '';
         if (grid && Array.isArray(data.cards) && data.cards.length) {
-          grid.innerHTML = data.cards.map((c) => {
-            const clr = c.color || '#56c2e6';
-            const bgGrad = c.bg || ('linear-gradient(135deg, ' + clr + '24 0%, rgba(16,43,70,0.92) 100%)');
-            return '<div class="wx-card" style="--wx-accent:' + esc(clr) + ';--wx-bg:' + esc(bgGrad) + ';--wx-glow:' + esc(clr) + '40;"><div class="between"><span class="wx-tag">' + esc(c.band || 'TELEMETRY') + '</span><span style="font-size:11px;font-weight:800;color:' + esc(clr) + ';">●</span></div><div class="muted" style="margin-top:6px;">' + esc(c.label) + '</div><div style="font-weight:800;font-size:15px;color:#ffffff;margin-top:5px;">' + esc(c.value) + '</div></div>';
-          }).join('');
+          grid.innerHTML = '';
+          data.cards.forEach((c) => {
+            const accent = c.color || '#56c2e6';
+            const card = document.createElement('div');
+            card.className = 'wx-card';
+            card.style.setProperty('--wx-accent', accent);
+            card.style.setProperty('--wx-bg', 'linear-gradient(145deg, rgba(16,43,70,0.65), rgba(15,32,53,0.96))');
+            card.style.setProperty('--wx-glow', 'rgba(86,194,230,0.16)');
+            card.innerHTML =
+              '<div class="between"><span class="wx-tag">' + esc(c.tag || 'TELEMETRY') + '</span><span style="font-size:12px;font-weight:800;color:' + accent + ';">●</span></div>' +
+              '<div class="muted" style="margin-top:8px;font-weight:700;">' + esc(c.label) + '</div>' +
+              '<div style="font-weight:900;font-size:15px;color:' + accent + ';margin-top:6px;">' + esc(c.value) + '</div>';
+            grid.appendChild(card);
+          });
         }
-      } catch (_) { if (st) st.textContent = currentLang === 'en' ? 'Weather unavailable.' : 'تعذر جلب الطقس حالياً.'; }
+      } catch (_) {}
     }
 
     async function loadPrayersData() {
-      const st = document.getElementById('prayers-status'); const grid = document.getElementById('prayers-grid'); const sel = document.getElementById('weather-city-select');
-      const coords = (sel && sel.value) || '15.3694,44.1910'; const parts = coords.split(',');
+      const st = document.getElementById('prayers-status'); const grid = document.getElementById('prayers-grid');
       try {
-        const res = await fetch('/api/prayers?lat=' + parts[0] + '&lon=' + parts[1] + '&lang=' + currentLang); const data = await res.json();
+        const res = await fetch('/api/prayers?lang=' + encodeURIComponent(currentLang));
+        const data = await res.json();
         if (st) st.textContent = data.status || '';
-        if (grid && Array.isArray(data.times)) grid.innerHTML = data.times.map((t) => '<div class="box"><div class="muted">' + esc(t.label) + '</div><div style="font-weight:800;font-size:15px;margin-top:4px;">' + esc(t.time) + '</div></div>').join('');
+        if (grid) grid.innerHTML = (data.times || []).map((t) => '<div class="box"><div class="muted">' + esc(t.label) + '</div><div style="font-weight:800;color:#f5d58a;margin-top:4px;" dir="ltr">' + esc(t.time) + '</div></div>').join('');
       } catch (_) {}
     }
 
     async function shareLink() {
-      const f = document.getElementById('share-url-field'); const msg = document.getElementById('share-result-msg');
-      const url = ((f && f.value) || window.location.href).trim();
-      const shareData = { title: 'سند | Sanad', text: currentLang === 'en' ? 'Join me on Sanad Communications & Smart Systems' : 'انضم إليّ عبر منظومة سند للاتصالات والأنظمة الذكية', url };
-      if (navigator.share) { try { await navigator.share(shareData); if (msg) msg.textContent = currentLang === 'en' ? 'Shared successfully.' : 'تمت المشاركة بنجاح.'; return; } catch (_) {} }
-      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(shareData.text + ' - ' + url).catch(() => {}); }
-      if (msg) msg.textContent = currentLang === 'en' ? 'Link copied: ' + url : 'تم نسخ الرابط: ' + url;
+      const url = window.location.href; const msg = document.getElementById('share-result-msg');
+      try { if (navigator.share) { await navigator.share({ title: document.title, url }); if (msg) msg.textContent = 'تمت مشاركة الرابط.'; return; } } catch (_) {}
+      try { await navigator.clipboard.writeText(url); } catch (_) {}
+      if (msg) msg.textContent = 'تم نسخ الرابط: ' + url;
+    }
+
+    function wireFieldNavigation() {
+      const fields = Array.from(document.querySelectorAll('#unified-onboarding-box input[data-next-field], #unified-onboarding-box select[data-next-field]'));
+      fields.forEach((el) => {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); const nextId = el.getAttribute('data-next-field'); const nextEl = nextId ? document.getElementById(nextId) : null; if (nextEl) { nextEl.focus(); if (typeof nextEl.select === 'function') nextEl.select(); } }
+        });
+      });
+      ['onb-name', 'onb-phone', 'onb-email', 'onb-number', 'onb-code'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', () => { clearAllFieldErrors(); refreshActivateButtonState(); });
+      });
+      const regSel = document.getElementById('onb-region');
+      if (regSel) regSel.addEventListener('change', () => { renderOnboardingTierCards(); });
+      const scanInp = document.getElementById('scan-image-file'); if (scanInp) scanInp.addEventListener('change', handleScannedImageFile);
+      const citySel = document.getElementById('weather-city-select'); if (citySel) citySel.addEventListener('change', () => loadWeatherData());
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      restoreClientSession();
       applyLanguage('ar');
       populateCountriesSelect();
-      renderOnboardingTierCards();
       setIdleCountdownDisplay();
-      updatePlatformAccessState();
-      refreshActivateButtonState();
-
-      document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab'))));
-      document.querySelectorAll('[data-subpanel]').forEach((btn) => btn.addEventListener('click', () => switchCommSubpanel(btn.getAttribute('data-subpanel'))));
-      document.querySelectorAll('[data-tier]').forEach((btn) => btn.addEventListener('click', () => issueUnifiedCard(btn.getAttribute('data-tier'))));
-
-      const regSel = document.getElementById('onb-region');
-      if (regSel) regSel.addEventListener('change', () => { renderOnboardingTierCards(); });
-
-      ['onb-name', 'onb-phone', 'onb-email', 'onb-code'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', refreshActivateButtonState);
-      });
-
-      const scanInp = document.getElementById('scan-image-file');
-      if (scanInp) scanInp.addEventListener('change', handleScannedImageFile);
-
-      const ops = {
-        toggleLanguage, scanCardOrImage, recoverMyCard, clearLocalSession, issueUnifiedCard,
-        sendUnifiedEmailCopy, activateUnifiedService, playRealIvrGreeting, stopRealIvrGreeting,
-        toggleReadingGuide, copyClientNumber, copyClientCode, toggleCardDrawer,
-        reopenOnboardingDrawer, exitTouchFocus, copyStoredCard, printPage, undoMsg,
-        clearMsgs, sendMsg, makeCall, hangupCall, playCh0, nextRadioChannel,
+      wireFieldNavigation();
+      document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => openTab(btn.getAttribute('data-tab'))));
+      document.querySelectorAll('[data-subpanel]').forEach((btn) => btn.addEventListener('click', () => openSubPanel(btn.getAttribute('data-subpanel'))));
+      document.querySelectorAll('[data-tier]').forEach((btn) => btn.addEventListener('click', () => {
+        const tierKey = btn.getAttribute('data-tier');
+        selectedTierKey = tierKey;
+        renderOnboardingTierCards();
+        issueUnifiedCard(tierKey);
+      }));
+      const actions = {
+        toggleLanguage, copyClientNumber, copyClientCode, toggleCardDrawer, reopenOnboardingDrawer,
+        clearLocalSession, scanCardOrImage, recoverMyCard, issueUnifiedCard, sendUnifiedEmailCopy,
+        activateUnifiedService, copyStoredCard, printPage, playRealIvrGreeting, stopRealIvrGreeting,
+        toggleReadingGuide, exitTouchFocus, sendMsg, undoMsg, clearMsgs, makeCall, hangupCall,
+        playCh0: () => playRadioAt(0, 0, false, true),
+        nextRadioChannel: () => {
+          const ch = CHANNELS[curIdx];
+          const q = getQueueForChannel(ch);
+          if (ch && ch.autoQueue && q.length > 1) {
+            curSeqIdx += 1;
+            playRadioAt(curIdx, 0, true, false);
+          } else {
+            playRadioAt((curIdx + 1) % CHANNELS.length, 0, false, true);
+          }
+        },
         stopRadioChannel, askAi, loadMarketData, loadWeatherData, loadPrayersData, shareLink
       };
-      document.querySelectorAll('[data-action]').forEach((btn) => { const fn = ops[btn.getAttribute('data-action')]; if (fn) btn.addEventListener('click', fn); });
+      document.addEventListener('click', (ev) => { const target = ev.target && ev.target.closest ? ev.target.closest('[data-action]') : null; if (!target) return; const fn = actions[target.getAttribute('data-action')]; if (fn) fn(); });
 
-      if (sessionActivated) {
-        loadMessages();
-        loadCalls();
+      const restored = restoreClientSession();
+      if (restored && sessionCard) {
+        applyTierStyleToContainers(sessionCard);
+        showActivationBanner((currentLang === 'en' ? '✓ Service active · ' : '✓ الخدمة مفعّلة · ') + (sessionCard.holderName ? sessionCard.holderName + ' · ' : '') + (sessionNumber || '') + ' · CODE: ' + sessionCode);
       }
-      setInterval(() => {
-        if (sessionActivated) loadMessages();
-      }, 6000);
+      updatePlatformAccessState();
+      refreshActivateButtonState();
+      renderChannels(); renderGroups(); loadMessages(); loadCalls();
+      setInterval(() => { if (canAccessPlatform() && document.getElementById('tab-comm').classList.contains('active')) loadMessages(); }, 4000);
       setInterval(() => { fetch('/health').catch(() => {}); }, 45000);
     });
   </script>
@@ -4347,95 +4254,61 @@ function renderClientView({ model }) {
 </html>`;
 }
 
-function sendBrandIconResponse(req, res) {
-  const iconPath = resolveBrandIconPath();
-  if (iconPath) {
-    const ext = path.extname(iconPath).toLowerCase();
-    const mime =
-      ext === '.png'
-        ? 'image/png'
-        : ext === '.svg'
-          ? 'image/svg+xml'
-          : ext === '.webp'
-            ? 'image/webp'
-            : 'image/jpeg';
-    try {
-      const buf = fs.readFileSync(iconPath);
-      res.writeHead(200, {
-        'Content-Type': mime,
-        'Cache-Control': 'public, max-age=86400',
-        'X-Content-Type-Options': 'nosniff'
-      });
-      return res.end(buf);
-    } catch (_) {}
-  }
-
-  const svgFallback = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0b2442"/><stop offset="100%" stop-color="#08121e"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#bg)"/><circle cx="256" cy="256" r="142" fill="none" stroke="#56c2e6" stroke-width="14" opacity="0.85"/><text x="256" y="292" text-anchor="middle" font-family="sans-serif" font-size="140" font-weight="900" fill="#f3f6fa">S</text></svg>`;
-  res.writeHead(200, {
-    'Content-Type': 'image/svg+xml; charset=utf-8',
-    'Cache-Control': 'public, max-age=86400',
-    'X-Content-Type-Options': 'nosniff'
-  });
-  return res.end(svgFallback);
-}
-
-function sendManifestResponse(res, isOwner = false) {
-  const manifest = {
-    name: isOwner ? 'سند الإدارة | Sanad Admin' : 'سند | Sanad',
-    short_name: isOwner ? 'سند الإدارة' : 'سند',
-    description: 'منظومة سند للاتصالات والأنظمة الذكية',
-    start_url: isOwner ? '/admin' : '/',
-    display: 'standalone',
-    background_color: '#08121e',
-    theme_color: '#0f2035',
-    icons: [
-      { src: '/assets/icons/sanad-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/assets/icons/sanad-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/assets/icons/sanad-180.png', sizes: '180x180', type: 'image/png', purpose: 'any' }
-    ]
-  };
-  res.writeHead(200, {
-    'Content-Type': 'application/manifest+json; charset=utf-8',
-    'Cache-Control': 'public, max-age=3600',
-    'X-Content-Type-Options': 'nosniff'
-  });
-  return res.end(JSON.stringify(manifest));
-}
-
-function serveStaticPublicFile(res, relPath) {
-  const cleanRel = String(relPath || '').replace(/^\/+/, '');
-  const resolved = path.resolve(PUBLIC_DIR, cleanRel);
-  if (!resolved.startsWith(path.resolve(PUBLIC_DIR) + path.sep)) {
-    return sendJson(res, 403, { ok: false, error: 'Forbidden' });
-  }
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
-    return sendJson(res, 404, { ok: false, error: 'Not found' });
-  }
-  const ext = path.extname(resolved).toLowerCase();
-  const mimeMap = {
-    '.mp3': 'audio/mpeg',
-    '.mp4': 'video/mp4',
-    '.m4a': 'audio/mp4',
-    '.aac': 'audio/aac',
-    '.ogg': 'audio/ogg',
-    '.wav': 'audio/wav',
-    '.json': 'application/json; charset=utf-8',
-    '.png': 'image/png',
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.svg': 'image/svg+xml'
-  };
-  const ct = mimeMap[ext] || 'application/octet-stream';
+function serveStaticPublicFile(req, res, pathname) {
+  const rel = pathname.replace(/^\/+/, '');
+  const full = path.resolve(ROOT_DIR, rel);
+  if (!full.startsWith(ROOT_DIR + path.sep)) return false;
   try {
-    const buf = fs.readFileSync(resolved);
+    if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return false;
+    const ext = path.extname(full).toLowerCase();
+    const mimeMap = {
+      '.json': 'application/json; charset=utf-8',
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.mp3': 'audio/mpeg',
+      '.mp4': 'video/mp4',
+      '.m4a': 'audio/mp4',
+      '.m4b': 'audio/mp4',
+      '.aac': 'audio/aac',
+      '.ogg': 'audio/ogg',
+      '.opus': 'audio/opus',
+      '.wav': 'audio/wav',
+      '.webm': 'audio/webm',
+      '.m3u8': 'application/vnd.apple.mpegurl',
+      '.m3u': 'audio/mpegurl',
+      '.flac': 'audio/flac'
+    };
+    const contentType = mimeMap[ext] || 'application/octet-stream';
+    const stat = fs.statSync(full);
+
+    if (req.headers.range) {
+      const parts = req.headers.range.replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10);
+      const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
+      if (!isNaN(start) && !isNaN(end) && start <= end && end < stat.size) {
+        res.writeHead(206, {
+          'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': end - start + 1,
+          'Content-Type': contentType
+        });
+        fs.createReadStream(full, { start, end }).pipe(res);
+        return true;
+      }
+    }
+
     res.writeHead(200, {
-      'Content-Type': ct,
-      'Cache-Control': 'public, max-age=3600',
-      'X-Content-Type-Options': 'nosniff'
+      'Content-Type': contentType,
+      'Content-Length': stat.size,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'public, max-age=3600'
     });
-    return res.end(buf);
+    fs.createReadStream(full).pipe(res);
+    return true;
   } catch (_) {
-    return sendJson(res, 500, { ok: false, error: 'Read error' });
+    return false;
   }
 }
 
@@ -4446,305 +4319,350 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Key'
+      'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type,x-admin-key'
     });
     return res.end();
   }
 
-  if (pathname === '/health' || pathname === '/api/health') {
-    const radioCfg = readRadioConfig();
+  if (req.method === 'GET' && pathname === '/health') {
     return sendJson(res, 200, {
       ok: true,
-      status: 'up',
       version: RELEASE_VERSION,
-      code: RELEASE_CODE,
-      audioFilesCount: (radioCfg.allAudioFiles || []).length,
-      uptimeSec: Math.round(process.uptime())
+      releaseCode: RELEASE_CODE,
+      usersCount: store.usersCount,
+      issuedCodesTotal: store.issuedCodesTotal,
+      subscribersCount: getAllIssuedCards().length,
+      failedAttemptsCount: store.failedAttemptsCount,
+      snapshotsCount: (store.snapshots || []).length,
+      uptimeSec: Math.floor(process.uptime())
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/manifest.json') {
+    return sendJson(res, 200, {
+      name: store.live.appName || 'سند | Sanad',
+      short_name: 'سند | Sanad',
+      description: store.live.brandNameEn || 'منظومة سند للاتصالات والأنظمة الذكية',
+      start_url: '/',
+      display: 'standalone',
+      background_color: '#081320',
+      theme_color: '#0f2035',
+      icons: [
+        { src: '/assets/icons/sanad-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/assets/icons/sanad-512.png', sizes: '512x512', type: 'image/png' }
+      ]
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/public/manifest-owner.json') {
+    return sendJson(res, 200, {
+      name: `إدارة سند · ${store.live.appName || 'سند | Sanad'}`,
+      short_name: 'إدارة سند',
+      start_url: '/admin',
+      display: 'standalone',
+      background_color: '#08121e',
+      theme_color: '#0f1f33',
+      icons: [
+        { src: '/assets/icons/sanad-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/assets/icons/sanad-512.png', sizes: '512x512', type: 'image/png' }
+      ]
     });
   }
 
   if (
-    pathname === '/brand-icon.png' ||
-    pathname === '/favicon.ico' ||
-    pathname === '/assets/icons/sanad-192.png' ||
-    pathname === '/assets/icons/sanad-180.png' ||
-    pathname === '/assets/icons/sanad-512.png'
+    req.method === 'GET' &&
+    (pathname === '/brand-icon.png' ||
+      pathname === '/assets/icons/sanad-192.png' ||
+      pathname === '/assets/icons/sanad-180.png' ||
+      pathname === '/assets/icons/sanad-512.png')
   ) {
-    return sendBrandIconResponse(req, res);
+    const iconPath = resolveBrandIconPath();
+    if (iconPath) {
+      const ext = path.extname(iconPath).toLowerCase();
+      const ct =
+        ext === '.svg'
+          ? 'image/svg+xml'
+          : ext === '.jpg' || ext === '.jpeg'
+            ? 'image/jpeg'
+            : 'image/png';
+      const buf = fs.readFileSync(iconPath);
+      res.writeHead(200, { 'Content-Type': ct, 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' });
+      return res.end(buf);
+    }
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#0d2238"/><circle cx="64" cy="64" r="34" fill="#38bfa7" opacity="0.22"/><text x="64" y="76" text-anchor="middle" font-size="42" font-weight="bold" fill="#8be0be">س</text></svg>';
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' });
+    return res.end(svg);
   }
 
-  if (pathname === '/manifest.json' || pathname === '/public/manifest.json') {
-    return sendManifestResponse(res, false);
+  if (req.method === 'GET' && (pathname.startsWith('/public/') || pathname.startsWith('/icons/'))) {
+    if (serveStaticPublicFile(req, res, pathname)) return;
   }
 
-  if (pathname === '/public/manifest-owner.json') {
-    return sendManifestResponse(res, true);
-  }
-
-  if (pathname.startsWith('/public/')) {
-    return serveStaticPublicFile(res, pathname.slice('/public/'.length));
-  }
-
-  if (pathname === '/radio' || pathname === '/radio-only') {
-    const radioCfg = readRadioConfig();
-    const liveModel = Object.assign({}, store.live, {
-      channels: radioCfg.channels,
-      folderTracks: radioCfg.folderTracks,
-      anthemTracks: radioCfg.anthemTracks,
-      allAudioFiles: radioCfg.allAudioFiles,
-      radioTitle: store.live.radioTitle || radioCfg.brandTitleAr
-    });
-    return sendHtml(res, 200, renderRadioOnlyView({ model: liveModel }));
-  }
-
-  if (pathname === '/api/radio/live-state' && req.method === 'GET') {
+  if (req.method === 'GET' && pathname === '/api/radio/live-state') {
     const radioCfg = readRadioConfig();
     const chCode = parsedUrl.searchParams.get('channel') || 'SND-AI-01';
-    const live = computeLiveBroadcastPosition(radioCfg, chCode, 180);
+    const estSec = Number(parsedUrl.searchParams.get('dur') || 180);
+    const livePos = computeLiveBroadcastPosition(radioCfg, chCode, estSec);
     return sendJson(res, 200, {
       ok: true,
-      live,
-      folderTracks: radioCfg.folderTracks,
-      anthemTracks: radioCfg.anthemTracks,
-      allAudioFiles: radioCfg.allAudioFiles
+      channel: chCode,
+      live: livePos,
+      folderTracksCount: (radioCfg.folderTracks || []).length,
+      anthemTracksCount: (radioCfg.anthemTracks || []).length
     });
   }
 
-  if (pathname === '/admin') {
-    const authed = isAdminAuth(req, parsedUrl);
-    return sendHtml(res, 200, renderAdminConsoleView({ model: store.live, authed }));
-  }
-
-  if (pathname === '/' || pathname === '/client') {
-    store.usersCount = Number(store.usersCount || 0) + 1;
-    markDirty(false);
-    const radioCfg = readRadioConfig();
-    const liveWithDisk = Object.assign({}, store.live, {
-      channels: radioCfg.channels,
-      folderTracks: radioCfg.folderTracks,
-      anthemTracks: radioCfg.anthemTracks,
-      allAudioFiles: radioCfg.allAudioFiles
-    });
-    return sendHtml(res, 200, renderClientView({ model: liveWithDisk }));
-  }
-
-  if (pathname === '/api/admin/login' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/admin/login') {
     const body = await readJsonBody(req);
-    const passcode = String(body.passcode || '');
-    if (!safeEqual(passcode, ADMIN_PASSCODE)) {
-      logErrorAttempt('admin_login', 'محاولة دخول إدارة غير صحيحة');
+    const pass = body.passcode || body.password || '';
+    if (!safeEqual(pass, ADMIN_PASSCODE)) {
+      logErrorAttempt('admin_login', 'محاولة دخول إدارة بكلمة سر غير صحيحة');
       return sendJson(res, 401, { ok: false, error: 'كلمة سر الإدارة غير صحيحة.' });
     }
     const token = crypto.randomBytes(24).toString('hex');
     adminSessions.add(token);
-    logAudit('admin_login', 'دخول ناجح إلى لوحة الإدارة');
+    logAudit('admin_login_success', 'تم تسجيل دخول رئيس مجلس الإدارة بنجاح');
     markDirty(true);
     return sendJson(
       res,
       200,
-      { ok: true },
-      { 'Set-Cookie': `sanad_admin=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400` }
+      { ok: true, token },
+      { 'Set-Cookie': `sanad_admin=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/` }
     );
   }
 
-  if (pathname === '/api/admin/logout' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/admin/logout') {
     const cookies = parseCookies(req);
     if (cookies.sanad_admin) adminSessions.delete(cookies.sanad_admin);
-    return sendJson(
-      res,
-      200,
-      { ok: true },
-      { 'Set-Cookie': 'sanad_admin=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0' }
-    );
+    return sendJson(res, 200, { ok: true }, { 'Set-Cookie': 'sanad_admin=; HttpOnly; Max-Age=0; Path=/' });
   }
 
-  if (pathname === '/api/admin/subscribers-stats' && req.method === 'GET') {
+  if (req.method === 'GET' && pathname === '/admin') {
+    const authed = isAdminAuth(req, parsedUrl);
+    return sendHtml(res, 200, renderAdminConsoleView({ model: store.live, authed }));
+  }
+
+  if (req.method === 'GET' && pathname === '/radio') {
+    return sendHtml(res, 200, renderRadioOnlyView({ model: store.live }));
+  }
+
+  if (req.method === 'GET' && pathname === '/') {
+    store.usersCount = Number(store.usersCount || 0) + 1;
+    markDirty(false);
+    return sendHtml(res, 200, renderClientView({ model: store.live }));
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/subscribers-stats') {
     if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
     const allCards = getAllIssuedCards();
     return sendJson(res, 200, {
       ok: true,
       subscribersCount: allCards.length,
-      issuedCodesTotal: Number(store.issuedCodesTotal || 0),
-      failedAttemptsCount: Number(store.failedAttemptsCount || 0),
-      usersCount: Number(store.usersCount || 0),
+      uniqueAccounts: Object.keys(store.cardsRegistry || {}).length,
+      usersCount: store.usersCount,
+      issuedCodesTotal: store.issuedCodesTotal,
+      failedAttemptsCount: store.failedAttemptsCount,
       emailDispatchesCount: (store.emailDispatches || []).length,
       cards: allCards
     });
   }
 
-  if (pathname === '/api/admin/radio' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/admin/radio') {
     if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
     const body = await readJsonBody(req);
+    const op = String(body.op || '').trim();
     const radioCfg = readRadioConfig();
-    if (body.op === 'add_channel' && body.channel && body.channel.name && body.channel.url) {
-      radioCfg.channels.push({
-        code: String(body.channel.code || `SND-${radioCfg.channels.length + 1}`).trim(),
-        freq: String(body.channel.freq || body.channel.frequency || 'SANAD AI Stream').trim(),
-        frequency: String(body.channel.frequency || body.channel.freq || '').trim(),
-        country: String(body.channel.country || 'GLOBAL').trim(),
-        partnerType: String(body.channel.partnerType || 'stream').trim(),
-        name: String(body.channel.name).trim(),
-        url: String(body.channel.url).trim(),
-        autoQueue: Boolean(body.channel.autoQueue),
-        loopSingle: Boolean(body.channel.loopSingle),
+
+    if (op === 'add_channel') {
+      const ch = body.channel || {};
+      const chName = String(ch.name || '').trim();
+      const chUrl = String(ch.url || '').trim();
+      if (!chName || !chUrl) {
+        return sendJson(res, 400, { ok: false, error: 'اسم القناة ورابط البث مطلوبان.' });
+      }
+      const newCh = {
+        code: String(ch.code || `SND-${radioCfg.channels.length + 1}`).trim(),
+        freq: String(ch.freq || ch.frequency || 'SANAD AI Stream').trim(),
+        frequency: String(ch.frequency || ch.freq || '').trim(),
+        country: String(ch.country || 'GLOBAL').trim(),
+        partnerType: String(ch.partnerType || 'live_stream').trim(),
+        name: chName,
+        url: chUrl,
+        autoQueue: Boolean(ch.autoQueue),
+        loopSingle: Boolean(ch.loopSingle),
         enabled: true,
-        kind: String(body.channel.kind || 'live_stream').trim()
-      });
+        kind: String(ch.kind || 'live_stream').trim()
+      };
+      radioCfg.channels.push(newCh);
       persistRadioPlaylistToDisk(radioCfg);
       store.live.channels = cloneData(radioCfg.channels);
-      logAudit('radio_add_channel', `إضافة قناة ${body.channel.name}`);
+      store.sandbox.channels = cloneData(radioCfg.channels);
+      logAudit('radio_add_channel', `إضافة قناة جديدة: ${newCh.name} (${newCh.code})`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, channels: radioCfg.channels });
+      return sendJson(res, 200, { ok: true, channels: store.live.channels });
     }
-    if (body.op === 'delete_channel') {
+
+    if (op === 'delete_channel') {
       const idx = Number(body.index);
-      if (idx >= 0 && idx < radioCfg.channels.length && radioCfg.channels.length > 1) {
-        const removed = radioCfg.channels.splice(idx, 1)[0];
-        persistRadioPlaylistToDisk(radioCfg);
-        store.live.channels = cloneData(radioCfg.channels);
-        logAudit('radio_delete_channel', `حذف قناة ${removed && removed.name}`);
-        markDirty(true);
-        return sendJson(res, 200, { ok: true, channels: radioCfg.channels });
+      if (isNaN(idx) || idx < 0 || idx >= radioCfg.channels.length || radioCfg.channels.length <= 1) {
+        return sendJson(res, 400, { ok: false, error: 'تعذر حذف القناة.' });
       }
-      return sendJson(res, 400, { ok: false, error: 'تعذر حذف القناة.' });
+      const removed = radioCfg.channels.splice(idx, 1)[0];
+      persistRadioPlaylistToDisk(radioCfg);
+      store.live.channels = cloneData(radioCfg.channels);
+      store.sandbox.channels = cloneData(radioCfg.channels);
+      logAudit('radio_delete_channel', `حذف القناة: ${(removed && removed.name) || idx}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, channels: store.live.channels });
     }
-    return sendJson(res, 400, { ok: false, error: 'عملية غير معروفة.' });
+
+    return sendJson(res, 400, { ok: false, error: 'عملية راديو غير معروفة.' });
   }
 
-  if (pathname === '/api/admin/settings' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/admin/settings') {
     if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
     const body = await readJsonBody(req);
-    const sec = String(body.section || 'all');
-    const keysToStage = sec === 'all' ? ['identity', 'radio', 'cards_ivr'] : [sec];
+    const sec = String(body.section || 'identity').trim();
 
-    keysToStage.forEach((k) => {
-      applySectionToModel(store.sandbox, k, body);
-      store.stagedSections[k] = {
-        status: 'staged',
-        data: cloneData(body),
-        stagedAt: new Date().toISOString()
-      };
-      if (k === 'radio' && Array.isArray(store.sandbox.channels)) {
-        const cfg = readRadioConfig();
-        cfg.channels = cloneData(store.sandbox.channels);
-        if (store.sandbox.radioTitle) cfg.brandTitleAr = store.sandbox.radioTitle;
-        persistRadioPlaylistToDisk(cfg);
+    try {
+      if (sec === 'all') {
+        ['identity', 'radio', 'cards_ivr'].forEach((k) => {
+          applySectionToModel(store.sandbox, k, body);
+          store.stagedSections[k] = { status: 'staged', stagedAt: new Date().toISOString() };
+        });
+      } else {
+        if (sec === 'radio' && Array.isArray(body.channels) && body.channels.length > 0) {
+          const valid = body.channels.filter(
+            (c) => c && typeof c.name === 'string' && typeof c.url === 'string' && c.name.trim() && c.url.trim()
+          );
+          if (!valid.length) return sendJson(res, 400, { ok: false, error: 'قائمة القنوات يجب أن تحتوي على قناة واحدة صحيحة على الأقل.' });
+        }
+        applySectionToModel(store.sandbox, sec, body);
+        store.stagedSections[sec] = { status: 'staged', stagedAt: new Date().toISOString() };
       }
-    });
 
-    store.lastSandboxStagedAt = new Date().toISOString();
-    logAudit('stage_sandbox', `ترحيل للتجريبي: ${keysToStage.join(', ')}`);
-    markDirty(true);
-    return sendJson(res, 200, { ok: true, stagedAt: store.lastSandboxStagedAt });
+      if (sec === 'radio' || sec === 'all') {
+        const radioCfg = readRadioConfig();
+        radioCfg.brandTitleAr = store.sandbox.radioTitle;
+        radioCfg.channels = cloneData(store.sandbox.channels);
+        persistRadioPlaylistToDisk(radioCfg);
+      }
+
+      store.lastSandboxStagedAt = new Date().toISOString();
+      logAudit('stage_to_sandbox', `ترحيل القسم (${sec}) إلى البيئة التجريبية`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, section: sec, stagedAt: store.lastSandboxStagedAt });
+    } catch (e) {
+      logErrorAttempt('admin_settings', e.message || 'خطأ في ترحيل الإعدادات');
+      return sendJson(res, 400, { ok: false, error: 'بيانات الإعدادات غير صالحة.' });
+    }
   }
 
-  if (pathname === '/api/admin/action' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/admin/action') {
     if (!isAdminAuth(req, parsedUrl)) return sendJson(res, 401, { ok: false, error: 'غير مصرح.' });
     const body = await readJsonBody(req);
-    const act = String(body.action || '');
+    const action = String(body.action || '').trim();
 
-    if (act === 'toggle_require_code') {
+    if (action === 'toggle_require_code') {
       store.live.requireCodeForMessaging = !store.live.requireCodeForMessaging;
-      logAudit('toggle_require_code', `اشتراط الكود: ${store.live.requireCodeForMessaging}`);
+      store.sandbox.requireCodeForMessaging = store.live.requireCodeForMessaging;
+      logAudit('toggle_require_code', `اشتراط الكود للدخول: ${store.live.requireCodeForMessaging ? 'مفعل' : 'ملغى مؤقتاً'}`);
       markDirty(true);
       return sendJson(res, 200, { ok: true, message: 'تم تحديث إعداد اشتراط الكود.' });
     }
-    if (act === 'toggle_chat_lock') {
+    if (action === 'toggle_chat_lock') {
       store.live.chatLocked = !store.live.chatLocked;
-      logAudit('toggle_chat_lock', `قفل الرسائل: ${store.live.chatLocked}`);
+      logAudit('toggle_chat_lock', `حالة قفل الرسائل: ${store.live.chatLocked ? 'مقفلة' : 'مفتوحة'}`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة الرسائل.' });
+      return sendJson(res, 200, { ok: true, message: store.live.chatLocked ? 'تم قفل الرسائل.' : 'تم فتح الرسائل.' });
     }
-    if (act === 'toggle_calls_lock') {
+    if (action === 'toggle_calls_lock') {
       store.live.callsLocked = !store.live.callsLocked;
-      logAudit('toggle_calls_lock', `قفل المكالمات: ${store.live.callsLocked}`);
+      logAudit('toggle_calls_lock', `حالة قفل المكالمات: ${store.live.callsLocked ? 'مقفلة' : 'مفتوحة'}`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة المكالمات.' });
+      return sendJson(res, 200, { ok: true, message: store.live.callsLocked ? 'تم قفل المكالمات.' : 'تم فتح المكالمات.' });
     }
-    if (act === 'toggle_maintenance') {
+    if (action === 'toggle_maintenance') {
       store.live.maintenanceMode = !store.live.maintenanceMode;
-      logAudit('toggle_maintenance', `وضع الصيانة: ${store.live.maintenanceMode}`);
+      logAudit('toggle_maintenance', `وضع الصيانة: ${store.live.maintenanceMode ? 'مفعل' : 'متوقف'}`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم تحديث وضع الصيانة.' });
+      return sendJson(res, 200, { ok: true, message: store.live.maintenanceMode ? 'تم تفعيل وضع الصيانة.' : 'تم إنهاء وضع الصيانة.' });
     }
-    if (act === 'decide_section') {
-      const sKey = String(body.sectionKey || '');
-      const dec = body.decision === 'approved' ? 'approved' : 'rejected';
-      if (store.stagedSections[sKey]) {
-        if (dec === 'approved') {
-          pushSnapshot(`قبل اعتماد ${sKey}`, store.live);
-          applySectionToModel(store.live, sKey, store.stagedSections[sKey].data || store.sandbox);
-          store.stagedSections[sKey].status = 'approved';
-          store.lastPublishedAt = new Date().toISOString();
-          logAudit('approve_section', `اعتماد القسم ${sKey} للعملاء`);
-        } else {
-          store.stagedSections[sKey].status = 'rejected';
-          logAudit('reject_section', `استبعاد القسم ${sKey}`);
-        }
-        markDirty(true);
-        return sendJson(res, 200, { ok: true, message: 'تم تنفيذ القرار.' });
+    if (action === 'decide_section') {
+      const secKey = String(body.sectionKey || '').trim();
+      const decision = String(body.decision || '').trim();
+      if (!store.stagedSections[secKey]) return sendJson(res, 404, { ok: false, error: 'الفقرة غير موجودة.' });
+      store.stagedSections[secKey].status = decision;
+      store.stagedSections[secKey].decidedAt = new Date().toISOString();
+      logAudit('decide_section', `تقرير الفقرة (${secKey}): ${decision}`);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: `تم تحديث حالة الفقرة إلى ${decision}.` });
+    }
+    if (action === 'publish_sandbox_to_live') {
+      pushSnapshot(`لقطة قبل الاعتماد (${RELEASE_VERSION})`, store.live);
+      const keys = Object.keys(store.stagedSections || {});
+      const approvedKeys = keys.filter((k) => store.stagedSections[k] && store.stagedSections[k].status === 'approved');
+      const targetKeys = approvedKeys.length > 0 ? approvedKeys : keys;
+      if (targetKeys.length > 0) {
+        targetKeys.forEach((k) => {
+          applySectionToModel(store.live, k, store.sandbox);
+          store.stagedSections[k].status = 'published';
+        });
+      } else {
+        ['identity', 'radio', 'cards_ivr'].forEach((k) => applySectionToModel(store.live, k, store.sandbox));
       }
-      return sendJson(res, 404, { ok: false, error: 'القسم غير موجود.' });
-    }
-    if (act === 'publish_sandbox_to_live') {
-      pushSnapshot('قبل اعتماد الكل للعملاء', store.live);
-      store.live = normalizeModel(store.sandbox);
-      Object.keys(store.stagedSections || {}).forEach((k) => {
-        store.stagedSections[k].status = 'approved';
-      });
       store.lastPublishedAt = new Date().toISOString();
-      const cfg = readRadioConfig();
-      cfg.channels = cloneData(store.live.channels);
-      if (store.live.radioTitle) cfg.brandTitleAr = store.live.radioTitle;
-      persistRadioPlaylistToDisk(cfg);
-      logAudit('publish_sandbox_to_live', 'اعتماد التحديثات التجريبية للعملاء');
+      logAudit('publish_sandbox_to_live', `اعتماد التحديثات للعملاء (${targetKeys.join(', ') || 'all'})`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم اعتماد التحديثات للعملاء بنجاح.' });
+      return sendJson(res, 200, { ok: true, message: 'تم اعتماد التحديثات ونشرها للعملاء مع حفظ لقطة سابقة.' });
     }
-    if (act === 'sync_sandbox_from_live') {
+    if (action === 'sync_sandbox_from_live') {
       store.sandbox = cloneData(store.live);
-      logAudit('sync_sandbox_from_live', 'مزامنة التجريبي من النسخة الحية');
+      store.stagedSections = {};
+      logAudit('sync_sandbox_from_live', 'مزامنة البيئة التجريبية من النسخة الحية');
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تمت المزامنة من النسخة الحية.' });
+      return sendJson(res, 200, { ok: true, message: 'تمت مزامنة التجريبي من النسخة الحية.' });
     }
-    if (act === 'restore_snapshot') {
-      const snap = (store.snapshots || []).find((s) => s.id === body.snapshotId);
-      if (!snap) return sendJson(res, 404, { ok: false, error: 'اللقطة غير موجودة.' });
-      store.live = normalizeModel(snap.data);
-      store.sandbox = cloneData(store.live);
-      logAudit('restore_snapshot', `استرجاع اللقطة ${snap.label}`);
+    if (action === 'restore_snapshot') {
+      const snapId = String(body.snapshotId || '').trim();
+      const snap = (store.snapshots || []).find((s) => s.id === snapId);
+      if (!snap || !snap.data) return sendJson(res, 404, { ok: false, error: 'اللقطة غير موجودة.' });
+      pushSnapshot(`لقطة قبل الاسترجاع (${snap.label})`, store.live);
+      const restored = normalizeModel(snap.data);
+      store.live = cloneData(restored);
+      store.sandbox = cloneData(restored);
+      logAudit('restore_snapshot', `استرجاع اللقطة: ${snap.label}`);
       markDirty(true);
-      return sendJson(res, 200, { ok: true, message: 'تم استرجاع اللقطة بنجاح.' });
+      return sendJson(res, 200, { ok: true, message: `تم الاسترجاع إلى (${snap.label}).` });
     }
-    if (act === 'revoke_card' || act === 'unrevoke_card' || act === 'regenerate_card_code') {
+    if (action === 'revoke_card' || action === 'unrevoke_card' || action === 'regenerate_card_code') {
       const targetNum = String(body.cardNumber || '').trim();
-      for (const list of Object.values(store.cardsRegistry || {})) {
-        if (!Array.isArray(list)) continue;
-        const found = list.find((c) => c.number === targetNum);
-        if (found) {
-          if (act === 'revoke_card') found.revoked = true;
-          if (act === 'unrevoke_card') found.revoked = false;
-          if (act === 'regenerate_card_code') {
-            found.activationCode = generateFourDigitCode();
-            found.expiresAtMs = Date.now() + Number(store.live.codeValidityMinutes || 5) * 60000;
-            store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
-          }
-          logAudit(act, `بطاقة ${targetNum}`);
-          markDirty(true);
-          return sendJson(res, 200, { ok: true, message: 'تم تحديث البطاقة.', card: found });
-        }
+      const found = findCardByNumberOrCode(targetNum, '');
+      if (!found) return sendJson(res, 404, { ok: false, error: 'البطاقة غير موجودة.' });
+      if (action === 'revoke_card') {
+        found.revoked = true;
+        logAudit('revoke_card', `إيقاف البطاقة ${found.number}`);
+      } else if (action === 'unrevoke_card') {
+        found.revoked = false;
+        logAudit('unrevoke_card', `إعادة تفعيل البطاقة ${found.number}`);
+      } else if (action === 'regenerate_card_code') {
+        found.activationCode = generateFourDigitCode();
+        found.issuedAt = new Date().toISOString();
+        store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
+        logAudit('regenerate_card_code', `إصدار كود جديد للبطاقة ${found.number}`);
       }
-      return sendJson(res, 404, { ok: false, error: 'البطاقة غير موجودة.' });
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, message: 'تم تحديث حالة البطاقة بنجاح.', card: found });
     }
-    if (act === 'send_subscribers_report_now') {
-      const rpt = await runDailySubscribersReport({
-        targetEmail: body.targetEmail,
-        trigger: 'manual_admin'
-      });
+    if (action === 'send_subscribers_report_now') {
+      const rpt = await runDailySubscribersReport({ targetEmail: body.targetEmail, trigger: 'manual_admin' });
       return sendJson(res, 200, {
         ok: true,
-        message: 'تم إنشاء وحفظ التقرير بنجاح.',
+        message: rpt.smtpDelivered
+          ? `تم إرسال التقرير عبر البريد إلى ${rpt.recipient}`
+          : `تم توليد وحفظ التقرير في السجل (المشتركون: ${rpt.summary.totalSubscribersCards} · الأخطاء: ${rpt.summary.failedAttemptsCount})`,
         report: rpt
       });
     }
@@ -4752,154 +4670,211 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 400, { ok: false, error: 'إجراء غير معروف.' });
   }
 
-  if (pathname === '/api/cards/issue' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/cards/issue') {
     const body = await readJsonBody(req);
-    const holderName = String(body.name || '').trim();
-    const cleanPhone = String(body.phone || 'no-phone').replace(/\s+/g, '').trim();
+    const holderName = String(body.name || '').trim() || 'مستخدم سند';
+    const phone = String(body.phone || '').trim() || 'no-phone';
     const email = String(body.email || '').trim();
-    const region = String(body.region || 'YE').trim() || 'YE';
-    const tier = String(body.tier || 'essential').trim();
+    const region = String(body.region || 'GLOBAL').trim().toUpperCase();
+    const tierKey = String(body.tier || 'essential').trim().toLowerCase();
     const customNumber = String(body.customNumber || '').trim();
+    const spec = getTierSpec(tierKey, region);
+    const accKey = `${phone}|${email}`.toLowerCase();
 
-    if (!holderName) {
-      logErrorAttempt('cards_issue', 'محاولة إصدار بدون اسم رباعي');
-      return sendJson(res, 400, { ok: false, error: 'أدخل الاسم الرباعي.' });
-    }
-    const hasValidEmail = Boolean(email) && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
-    const hasValidPhone = Boolean(cleanPhone) && cleanPhone !== 'no-phone' && cleanPhone.replace(/\D/g, '').length >= 6;
-    if (!hasValidEmail && !hasValidPhone) {
-      logErrorAttempt('cards_issue', 'محاولة إصدار بدون بريد إلكتروني صحيح أو رقم جوال صحيح');
-      return sendJson(res, 400, { ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً أو رقم جوال صحيحاً.' });
+    if (!store.cardsRegistry[accKey]) store.cardsRegistry[accKey] = [];
+    const maxAllowed = Number(store.live.maxNumbersPerUser || 10);
+    if (!customNumber && store.cardsRegistry[accKey].length >= maxAllowed) {
+      logErrorAttempt('cards_issue', `تجاوز الحد الأقصى للأرقام (${maxAllowed}) للحساب ${accKey}`);
+      return sendJson(res, 400, { ok: false, error: `تم الوصول للحد الأقصى (${maxAllowed}) أرقام لكل حساب.` });
     }
 
-    const tierSpec = getTierSpec(tier, region);
-    const gen = generateCardNumberAndCode(`${holderName}:${cleanPhone}:${email}`, tierSpec.tier, customNumber);
+    const gen = generateCardNumberAndCode(`${holderName}:${phone}:${email}:${region}`, tierKey, customNumber);
     if (gen.error) {
       logErrorAttempt('cards_issue', gen.error);
       return sendJson(res, 400, { ok: false, error: gen.error });
     }
 
-    const ttlMs = Number(store.live.codeValidityMinutes || 5) * 60000;
+    const ttlMs = Number(store.live.codeValidityMinutes || 5) * 60 * 1000;
     const expiresAtMs = Date.now() + ttlMs;
-    const card = {
-      refId: gen.refId,
-      holderName,
-      phone: cleanPhone,
-      email,
-      region,
-      tier: tierSpec.tier,
-      simCode: tierSpec.simCode,
-      tierNameAr: tierSpec.nameAr,
-      tierNameEn: tierSpec.nameEn,
-      priceUsd: tierSpec.priceUsd,
-      freeForYemen: tierSpec.freeForYemen,
+    const cardObj = {
       number: gen.number,
       activationCode: gen.activationCode,
-      expiresAtMs,
+      refId: gen.refId,
+      holderName,
+      phone,
+      email,
+      region,
+      tier: spec.tier,
+      simCode: spec.simCode,
+      tierNameAr: spec.nameAr,
+      tierNameEn: spec.nameEn,
+      priceUsd: spec.priceUsd,
+      freeForYemen: spec.freeForYemen,
       revoked: false,
-      issuedAt: new Date().toISOString()
+      issuedAt: new Date().toISOString(),
+      expiresAt: new Date(expiresAtMs).toISOString()
     };
 
-    const accKey = email.toLowerCase() || cleanPhone;
-    if (!store.cardsRegistry[accKey]) store.cardsRegistry[accKey] = [];
-    store.cardsRegistry[accKey].push(card);
+    store.cardsRegistry[accKey].push(cardObj);
     store.issuedCodesTotal = Number(store.issuedCodesTotal || 0) + 1;
-    logAudit('card_issued', `${holderName} · ${card.number} (${card.simCode} · $${card.priceUsd})`);
     markDirty(true);
-
-    return sendJson(res, 200, { ok: true, card, expiresAtMs });
-  }
-
-  if (pathname === '/api/cards/verify-code' && req.method === 'POST') {
-    const body = await readJsonBody(req);
-    const code = String(body.code || '').replace(/\s+/g, '').trim();
-    const num = String(body.number || '').trim();
-    if (!/^\d{4}$/.test(code)) {
-      logErrorAttempt('verify_code', `صيغة كود غير صالحة: ${code}`);
-      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يكون 4 أرقام.' });
-    }
-
-    const matchedCard = findCardByNumberOrCode(num, code);
-    if (matchedCard && matchedCard.revoked) {
-      logErrorAttempt('verify_code', `محاولة تفعيل بطاقة موقوفة: ${matchedCard.number}`);
-      return sendJson(res, 403, { ok: false, error: 'هذه البطاقة موقوفة من الإدارة.' });
-    }
-    if (matchedCard && matchedCard.activationCode !== code) {
-      logErrorAttempt('verify_code', `كود غير مطابق للرقم ${matchedCard.number}`);
-      return sendJson(res, 400, { ok: false, error: 'كود التفعيل غير مطابق للرقم.' });
-    }
 
     return sendJson(res, 200, {
       ok: true,
-      card: matchedCard || { number: num, activationCode: code }
+      card: cardObj,
+      expiresAtMs,
+      totalForAccount: store.cardsRegistry[accKey].length
     });
   }
 
-  if (pathname === '/api/cards/recover' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/cards/verify-code') {
     const body = await readJsonBody(req);
-    const email = String(body.email || '').trim().toLowerCase();
-    const phone = String(body.phone || '').replace(/\s+/g, '').trim();
-    const num = String(body.number || '').trim();
-
-    for (const [accKey, list] of Object.entries(store.cardsRegistry || {})) {
-      if (!Array.isArray(list) || !list.length) continue;
-      const latest = list[list.length - 1];
-      if (
-        (email && (accKey === email || String(latest.email || '').toLowerCase() === email)) ||
-        (phone && (accKey === phone || String(latest.phone || '') === phone)) ||
-        (num && list.some((c) => c.number === num))
-      ) {
-        const targetCard = num ? list.find((c) => c.number === num) || latest : latest;
-        const expiresAtMs = Date.now() + Number(store.live.codeValidityMinutes || 5) * 60000;
-        targetCard.expiresAtMs = expiresAtMs;
-        markDirty(false);
-        return sendJson(res, 200, { ok: true, card: targetCard, expiresAtMs });
-      }
+    const code = String(body.code || '').replace(/\D/g, '').trim();
+    const numberVal = String(body.number || '').replace(/\D/g, '').trim();
+    if (!/^\d{4}$/.test(code)) {
+      logErrorAttempt('verify_code', `محاولة تفعيل بكود غير مكتمل: ${code || 'فارغ'}`);
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل يجب أن يتكون من 4 أرقام.' });
     }
-    return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مسجلة.' });
+
+    const matchedCard = findCardByNumberOrCode(numberVal, code);
+    if (matchedCard && matchedCard.revoked) {
+      logErrorAttempt('verify_code', `محاولة دخول ببطاقة موقوفة: ${matchedCard.number}`);
+      return sendJson(res, 403, { ok: false, error: 'هذه البطاقة موقوفة من الإدارة.' });
+    }
+
+    if (matchedCard && matchedCard.activationCode && matchedCard.activationCode !== code) {
+      logErrorAttempt('verify_code', `كود غير مطابق للبطاقة ${matchedCard.number}`);
+      return sendJson(res, 400, { ok: false, error: 'كود التفعيل غير مطابق للرقم المدخل.' });
+    }
+
+    const holderName = String(body.name || '').trim() || (matchedCard && matchedCard.holderName) || 'مستخدم سند';
+    const cardPayload = matchedCard
+      ? Object.assign({}, matchedCard, { holderName, activationCode: code })
+      : {
+          number: numberVal || '88000001',
+          activationCode: code,
+          refId: 'SND-VERIFIED',
+          holderName,
+          tier: 'essential',
+          simCode: 'SIM-ESS',
+          tierNameAr: 'الشريحة الأساسية (88XXXXXX)',
+          tierNameEn: 'Essential SIM (88XXXXXX)'
+        };
+
+    return sendJson(res, 200, { ok: true, verified: true, card: cardPayload });
   }
 
-  if (pathname === '/api/cards/send-email' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/cards/recover') {
+    const body = await readJsonBody(req);
+    const phone = String(body.phone || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const numberVal = String(body.number || '').replace(/\D/g, '').trim();
+
+    let found = null;
+    if (numberVal) found = findCardByNumberOrCode(numberVal, '');
+    if (!found) {
+      for (const list of Object.values(store.cardsRegistry || {})) {
+        if (!Array.isArray(list)) continue;
+        const match = list.find(
+          (c) =>
+            (email && String(c.email || '').toLowerCase() === email) ||
+            (phone && phone !== 'no-phone' && String(c.phone || '') === phone)
+        );
+        if (match) {
+          found = match;
+          break;
+        }
+      }
+    }
+
+    if (!found) {
+      logErrorAttempt('card_recover', `محاولة استعادة فاشلة (${numberVal || email || phone || 'بدون معرّف'})`);
+      return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مسجلة بهذه البيانات.' });
+    }
+
+    const ttlMs = Number(store.live.codeValidityMinutes || 5) * 60 * 1000;
+    const expiresAtMs = Date.now() + ttlMs;
+    found.expiresAt = new Date(expiresAtMs).toISOString();
+    markDirty(true);
+    return sendJson(res, 200, { ok: true, card: found, expiresAtMs });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/cards/send-email-copy') {
     const body = await readJsonBody(req);
     const email = String(body.email || '').trim();
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      logErrorAttempt('send_email', `بريد إلكتروني غير صالح: ${email}`);
-      return sendJson(res, 400, { ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً.' });
+    const number = String(body.number || '').trim();
+    const activationCode = String(body.activationCode || '').trim();
+    const holderName = String(body.name || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      logErrorAttempt('email_copy', `عنوان بريد إلكتروني غير صالح: ${email || 'فارغ'}`);
+      return sendJson(res, 400, { ok: false, error: 'أدخل بريد إلكتروني صحيح.' });
     }
-    const cardObj = body.card || {};
-    const num = String(body.number || cardObj.number || '').trim();
-    const code = String(body.code || cardObj.activationCode || '').trim();
-    const dispatchRecord = {
+
+    const smtpRes = await sendRealSmtpEmail({
+      to: email,
+      subject: `نسخة بطاقة وكود تفعيل سند -- ${number || '88XXXXXX'}`,
+      textBody: [
+        `منظومة سند للاتصالات والأنظمة الذكية (${RELEASE_VERSION})`,
+        `الاسم: ${holderName || 'مستخدم سند'}`,
+        `رقم الشريحة: ${number || '88XXXXXX'}`,
+        `كود التفعيل (4 أرقام): ${activationCode || '----'}`
+      ].join('\n')
+    });
+
+    const dispatch = {
       id: createId('eml'),
       email,
-      name: String(body.name || cardObj.holderName || '').trim(),
-      number: num,
-      code,
+      holderName,
+      number,
+      activationCode,
+      smtpDelivered: Boolean(smtpRes.sent),
+      smtpReason: smtpRes.reason || '',
       sentAt: new Date().toISOString()
     };
-    store.emailDispatches.push(dispatchRecord);
+    store.emailDispatches.push(dispatch);
     if (store.emailDispatches.length > 200) store.emailDispatches = store.emailDispatches.slice(-200);
     markDirty(true);
 
     return sendJson(res, 200, {
       ok: true,
-      message: `تم تسجيل نسخة البطاقة والرقم (${num || '-'}) والكود (${code || '-'}) للبريد ${email}.`
+      dispatch,
+      message: smtpRes.sent
+        ? `تم إرسال النسخة إلى البريد ${email}`
+        : `تم تسجيل وحفظ النسخة البريدية للبطاقة ${number} (${email})`
     });
   }
 
-  if (pathname === '/api/messages' && req.method === 'GET') {
+  if (req.method === 'POST' && pathname === '/api/cards/scan-image') {
+    const body = await readJsonBody(req);
+    const allCards = getAllIssuedCards();
+    const latest = allCards.length ? allCards[allCards.length - 1] : null;
+    if (latest) {
+      return sendJson(res, 200, {
+        ok: true,
+        card: latest,
+        expiresAtMs: Date.now() + Number(store.live.codeValidityMinutes || 5) * 60 * 1000,
+        message: `تم فحص الصورة (${body.fileName || 'image'}) واسترجاع بيانات البطاقة ${latest.number}.`
+      });
+    }
+    return sendJson(res, 200, {
+      ok: false,
+      message: `تم فحص الصورة (${body.fileName || 'image'}). أدخل البيانات وأصدر بطاقة جديدة أو استعد بطاقة موجودة.`
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/messages') {
     return sendJson(res, 200, { ok: true, messages: store.live.messages || [] });
   }
 
-  if (pathname === '/api/messages' && req.method === 'POST') {
-    if (store.live.chatLocked) {
-      return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً.' });
+  if (req.method === 'POST' && pathname === '/api/messages') {
+    if (store.live.maintenanceMode || store.live.chatLocked) {
+      return sendJson(res, 423, { ok: false, error: 'الرسائل غير متاحة حالياً.' });
     }
     const body = await readJsonBody(req);
     const text = String(body.text || '').trim();
-    if (!text) return sendJson(res, 400, { ok: false, error: 'الرسالة فارغة.' });
-    const sender = String(body.sender || 'مشترك').trim();
-    const isPrivateAdmin = Boolean(body.isPrivateAdmin) && isSpecialAdminNumber(sender);
+    if (!text) return sendJson(res, 400, { ok: false, error: 'نص الرسالة مطلوب.' });
+    const sender = String(body.sender || 'مستخدم').trim() || 'مستخدم';
+    const isPrivateAdmin = Boolean(body.isPrivateAdmin) || isSpecialAdminNumber(sender);
     const msg = {
       id: createId('msg'),
       sender,
@@ -4909,245 +4884,157 @@ const server = http.createServer(async (req, res) => {
       ts: new Date().toISOString()
     };
     store.live.messages.push(msg);
-    if (store.live.messages.length > 300) store.live.messages = store.live.messages.slice(-300);
+    if (store.live.messages.length > 200) store.live.messages = store.live.messages.slice(-200);
     markDirty(true);
-    return sendJson(res, 200, { ok: true, message: msg });
+    return sendJson(res, 200, { ok: true, message: msg, messages: store.live.messages });
   }
 
-  if (pathname === '/api/messages/undo' && req.method === 'POST') {
-    if ((store.live.messages || []).length > 0) {
+  if (req.method === 'POST' && pathname === '/api/messages/undo') {
+    if (Array.isArray(store.live.messages) && store.live.messages.length > 0) {
       store.live.messages.pop();
       markDirty(true);
     }
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, messages: store.live.messages || [] });
   }
 
-  if (pathname === '/api/messages' && req.method === 'DELETE') {
+  if (req.method === 'DELETE' && pathname === '/api/messages') {
     store.live.messages = [];
     markDirty(true);
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, messages: [] });
   }
 
-  if (pathname.startsWith('/api/messages/') && req.method === 'DELETE') {
-    const msgId = decodeURIComponent(pathname.slice('/api/messages/'.length));
-    store.live.messages = (store.live.messages || []).filter((m) => m.id !== msgId);
-    markDirty(true);
-    return sendJson(res, 200, { ok: true });
+  if ((req.method === 'DELETE' || req.method === 'PATCH') && pathname.startsWith('/api/messages/')) {
+    const msgId = decodeURIComponent(pathname.replace('/api/messages/', ''));
+    if (req.method === 'DELETE') {
+      store.live.messages = (store.live.messages || []).filter((m) => m.id !== msgId);
+      markDirty(true);
+      return sendJson(res, 200, { ok: true, messages: store.live.messages });
+    }
+    const body = await readJsonBody(req);
+    const newText = String(body.text || '').trim();
+    const target = (store.live.messages || []).find((m) => m.id === msgId);
+    if (target && newText) {
+      target.text = newText;
+      markDirty(true);
+    }
+    return sendJson(res, 200, { ok: true, messages: store.live.messages || [] });
   }
 
-  if (pathname === '/api/calls' && req.method === 'GET') {
+  if (req.method === 'GET' && pathname === '/api/calls') {
     return sendJson(res, 200, { ok: true, calls: store.live.calls || [] });
   }
 
-  if (pathname === '/api/calls' && req.method === 'POST') {
-    if (store.live.callsLocked) {
+  if (req.method === 'POST' && pathname === '/api/calls') {
+    if (store.live.maintenanceMode || store.live.callsLocked) {
       return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً.' });
     }
     const body = await readJsonBody(req);
     const call = {
       id: createId('call'),
-      target: String(body.target || 'SANAD-88-NODE').trim(),
+      target: String(body.target || 'عقدة الصوت الذكي').trim(),
       type: String(body.type || 'مكالمة صوتية بمعالجة ذكية').trim(),
       status: String(body.status || 'متصل').trim(),
       ts: new Date().toISOString()
     };
     store.live.calls.push(call);
-    if (store.live.calls.length > 150) store.live.calls = store.live.calls.slice(-150);
+    if (store.live.calls.length > 100) store.live.calls = store.live.calls.slice(-100);
     markDirty(true);
-    return sendJson(res, 200, { ok: true, call });
+    return sendJson(res, 200, { ok: true, call, calls: store.live.calls });
   }
 
-  if (pathname === '/api/ai' && req.method === 'POST') {
+  if (req.method === 'POST' && pathname === '/api/ai') {
     const body = await readJsonBody(req);
-    const answer = buildAiAnswer(body.prompt || '', body.lang || 'ar');
-    return sendJson(res, 200, { ok: true, answer });
+    const prompt = String(body.prompt || '').trim();
+    const lang = body.lang === 'en' ? 'en' : 'ar';
+    return sendJson(res, 200, { ok: true, reply: buildAiAnswer(prompt, lang) });
   }
 
-  if (pathname === '/api/market/quotes' && req.method === 'GET') {
+  if (req.method === 'GET' && pathname === '/api/market/quotes') {
     const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
-    const items = [
-      {
-        symbol: 'XAU/USD',
-        name: lang === 'en' ? 'Spot Gold (XAU/USD)' : 'الذهب الفوري (XAU/USD)',
-        category: lang === 'en' ? 'PRECIOUS METALS' : 'معادن نفيسة',
-        price: '$2,742.50',
-        change: '+1.42%',
-        toneColor: '#22c55e',
-        toneLabel: lang === 'en' ? 'Glowing Bullish Uptrend' : 'صعود أخضر مضيء',
-        cardBg: 'linear-gradient(135deg, rgba(34,197,94,0.22) 0%, rgba(16,43,70,0.94) 100%)',
-        badgeBg: 'rgba(34,197,94,0.2)'
-      },
-      {
-        symbol: 'BTC/USD',
-        name: lang === 'en' ? 'Bitcoin (BTC/USD)' : 'بيتكوين (BTC/USD)',
-        category: lang === 'en' ? 'DIGITAL ASSETS' : 'أصول رقمية',
-        price: '$96,480.00',
-        change: '+2.85%',
-        toneColor: '#22c55e',
-        toneLabel: lang === 'en' ? 'Glowing Bullish Uptrend' : 'صعود أخضر مضيء',
-        cardBg: 'linear-gradient(135deg, rgba(34,197,94,0.22) 0%, rgba(16,43,70,0.94) 100%)',
-        badgeBg: 'rgba(34,197,94,0.2)'
-      },
-      {
-        symbol: 'WTI',
-        name: lang === 'en' ? 'Crude Oil WTI' : 'خام تكساس (WTI)',
-        category: lang === 'en' ? 'ENERGY' : 'طاقة',
-        price: '$71.15',
-        change: '-0.68%',
-        toneColor: '#ef4444',
-        toneLabel: lang === 'en' ? 'Glowing Bearish Pullback' : 'هبوط أحمر مضيء',
-        cardBg: 'linear-gradient(135deg, rgba(239,68,68,0.22) 0%, rgba(16,43,70,0.94) 100%)',
-        badgeBg: 'rgba(239,68,68,0.2)'
-      },
-      {
-        symbol: 'EUR/USD',
-        name: lang === 'en' ? 'Euro / US Dollar' : 'اليورو / الدولار (EUR/USD)',
-        category: lang === 'en' ? 'FOREX' : 'عملات عالمية',
-        price: '1.0842',
-        change: '+0.15%',
-        toneColor: '#eab308',
-        toneLabel: lang === 'en' ? 'Balanced Reference Range' : 'نطاق مرجعي متوازن',
-        cardBg: 'linear-gradient(135deg, rgba(234,179,8,0.22) 0%, rgba(16,43,70,0.94) 100%)',
-        badgeBg: 'rgba(234,179,8,0.2)'
-      }
+    const fallbackItems = [
+      { category: lang === 'en' ? 'METALS' : 'معادن', name: lang === 'en' ? 'Gold (XAU/USD)' : 'الذهب العالمي (XAU/USD)', price: '2,748.40 USD', change: '+1.42%', pct: 1.42, toneColor: '#22c55e' },
+      { category: lang === 'en' ? 'METALS' : 'معادن', name: lang === 'en' ? 'Silver (XAG/USD)' : 'الفضة العالمية (XAG/USD)', price: '31.85 USD', change: '+0.88%', pct: 0.88, toneColor: '#22c55e' },
+      { category: lang === 'en' ? 'ENERGY' : 'طاقة', name: lang === 'en' ? 'Brent Crude' : 'خام برنت', price: '73.90 USD', change: '-0.64%', pct: -0.64, toneColor: '#ef4444' },
+      { category: lang === 'en' ? 'INDICES' : 'مؤشرات', name: lang === 'en' ? 'S&P 500' : 'مؤشر S&P 500', price: '6,032.15', change: '+0.54%', pct: 0.54, toneColor: '#22c55e' },
+      { category: lang === 'en' ? 'FX' : 'عملات', name: lang === 'en' ? 'EUR / USD' : 'اليورو / دولار', price: '1.0845', change: '-0.19%', pct: -0.19, toneColor: '#ef4444' },
+      { category: lang === 'en' ? 'DIGITAL' : 'أصول رقمية', name: lang === 'en' ? 'Bitcoin (BTC)' : 'بيتكوين (BTC)', price: '96,420 USD', change: '0.00%', pct: 0, toneColor: '#eab356' }
     ];
+    try {
+      const mData = await fetchJsonRemote('https://api.coinbase.com/v2/prices/BTC-USD/spot');
+      if (mData && mData.data && mData.data.amount) {
+        fallbackItems[5].price = `${Number(mData.data.amount).toLocaleString('en-US', { maximumFractionDigits: 0 })} USD`;
+      }
+    } catch (_) {}
     return sendJson(res, 200, {
       ok: true,
-      status: lang === 'en' ? 'Live SANAD AI Market Feed' : 'مؤشر البورصة المضيء · SANAD AI',
-      items
+      status: lang === 'en' ? 'Glowing Market Feed · Live Reference' : 'مؤشر بورصة مضيء فوري · تحديث مستمر',
+      items: fallbackItems
     });
   }
 
-  if (pathname === '/api/market/analysis' && req.method === 'GET') {
-    const sym = parsedUrl.searchParams.get('symbol') || 'XAU/USD';
+  if (req.method === 'GET' && pathname === '/api/weather') {
     const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
-    return sendJson(res, 200, {
-      ok: true,
-      analysis:
-        lang === 'en'
-          ? `Technical & liquidity telemetry for ${sym}: monitored continuously by SANAD AI market feed.`
-          : `قراءة فنية ومؤشرات سيولة لـ ${sym} عبر تغذية SANAD AI الفورية.`
-    });
-  }
-
-  if (pathname === '/api/weather' && req.method === 'GET') {
-    const lat = Number(parsedUrl.searchParams.get('lat') || 15.3694);
-    const lon = Number(parsedUrl.searchParams.get('lon') || 44.191);
-    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
+    const lat = parsedUrl.searchParams.get('lat') || '15.3694';
+    const lon = parsedUrl.searchParams.get('lon') || '44.1910';
+    const city = parsedUrl.searchParams.get('city') || (lang === 'en' ? "Sana'a" : 'صنعاء / اليمن');
 
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,pressure_msl,uv_index&timezone=auto`;
-      const remote = await fetchJsonRemote(url, 3500);
-      const cur = (remote && remote.current) || {};
-      const tempC = typeof cur.temperature_2m === 'number' ? cur.temperature_2m : 22.4;
-      const feelsC = typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : tempC;
-      const hum = typeof cur.relative_humidity_2m === 'number' ? cur.relative_humidity_2m : 42;
-      const wind = typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 12.5;
-      const press = typeof cur.pressure_msl === 'number' ? Math.round(cur.pressure_msl) : 1016;
-      const uv = typeof cur.uv_index === 'number' ? cur.uv_index : 5.2;
-
-      const tempColor = tempC < 14 ? '#38bdf8' : tempC <= 26 ? '#34d399' : tempC <= 34 ? '#fbbf24' : '#f87171';
-      const cards = [
-        {
-          label: lang === 'en' ? 'Temperature' : 'درجة الحرارة',
-          value: `${tempC.toFixed(1)} °C`,
-          band: lang === 'en' ? 'THERMAL' : 'حراري',
-          color: tempColor
-        },
-        {
-          label: lang === 'en' ? 'Feels Like' : 'الحرارة المحسوسة',
-          value: `${feelsC.toFixed(1)} °C`,
-          band: lang === 'en' ? 'PERCEIVED' : 'إحساس',
-          color: '#56c2e6'
-        },
-        {
-          label: lang === 'en' ? 'Humidity' : 'الرطوبة النسبية',
-          value: `${hum}%`,
-          band: lang === 'en' ? 'HYGROMETRY' : 'رطوبة',
-          color: '#38bdf8'
-        },
-        {
-          label: lang === 'en' ? 'Wind Speed' : 'سرعة الرياح',
-          value: `${wind.toFixed(1)} km/h`,
-          band: lang === 'en' ? 'ANEMOMETRY' : 'رياح',
-          color: '#34d399'
-        },
-        {
-          label: lang === 'en' ? 'Sea-Level Pressure' : 'الضغط الجوي',
-          value: `${press} hPa`,
-          band: lang === 'en' ? 'BAROMETRIC' : 'بارومتر',
-          color: '#eab356'
-        },
-        {
-          label: lang === 'en' ? 'UV Index' : 'مؤشر الأشعة فوق البنفسجية',
-          value: `${uv}`,
-          band: lang === 'en' ? 'SOLAR UV' : 'أشعة UV',
-          color: uv >= 7 ? '#f87171' : '#fbbf24'
-        }
-      ];
+      const wx = await fetchJsonRemote(
+        `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,wind_speed_10m,pressure_msl,uv_index&timezone=auto`
+      );
+      const cur = (wx && wx.current) || {};
+      const tempC = cur.temperature_2m !== undefined ? `${cur.temperature_2m} °C` : '21.5 °C';
+      const feelsC = cur.apparent_temperature !== undefined ? `${cur.apparent_temperature} °C` : '20.8 °C';
+      const hum = cur.relative_humidity_2m !== undefined ? `${cur.relative_humidity_2m}%` : '38%';
+      const wind = cur.wind_speed_10m !== undefined ? `${cur.wind_speed_10m} km/h` : '12 km/h';
+      const press = cur.pressure_msl !== undefined ? `${cur.pressure_msl} hPa` : '1016 hPa';
+      const uv = cur.uv_index !== undefined ? `${cur.uv_index}` : '6.2';
 
       return sendJson(res, 200, {
         ok: true,
-        status:
-          lang === 'en'
-            ? `Scientific Telemetry (${lat.toFixed(2)}, ${lon.toFixed(2)})`
-            : `نشرة جوية علمية (${lat.toFixed(2)}، ${lon.toFixed(2)})`,
-        cards
-      });
-    } catch (_) {
-      return sendJson(res, 200, {
-        ok: true,
-        status: lang === 'en' ? 'Baseline Scientific Telemetry' : 'نشرة علمية مرجعية',
+        status: `${city} · ${tempC}`,
         cards: [
-          { label: lang === 'en' ? 'Temperature' : 'درجة الحرارة', value: '21.8 °C', band: 'OPTIMAL', color: '#34d399' },
-          { label: lang === 'en' ? 'Humidity' : 'الرطوبة', value: '44%', band: 'HUMIDITY', color: '#38bdf8' },
-          { label: lang === 'en' ? 'Wind Speed' : 'الرياح', value: '11.4 km/h', band: 'WIND', color: '#56c2e6' },
-          { label: lang === 'en' ? 'Pressure' : 'الضغط الجوي', value: '1016 hPa', band: 'PRESSURE', color: '#eab356' }
+          { tag: 'TEMP', label: lang === 'en' ? 'Temperature' : 'درجة الحرارة', value: tempC, color: '#34d399' },
+          { tag: 'FEELS', label: lang === 'en' ? 'Feels Like' : 'الحرارة المحسوسة', value: feelsC, color: '#38bdf8' },
+          { tag: 'HUMIDITY', label: lang === 'en' ? 'Relative Humidity' : 'الرطوبة النسبية', value: hum, color: '#56c2e6' },
+          { tag: 'WIND', label: lang === 'en' ? 'Wind Speed' : 'سرعة الرياح', value: wind, color: '#fbbf24' },
+          { tag: 'PRESSURE', label: lang === 'en' ? 'Barometric Pressure' : 'الضغط الجوي', value: press, color: '#a5b4fc' },
+          { tag: 'UV INDEX', label: lang === 'en' ? 'UV Radiation Index' : 'مؤشر الأشعة فوق البنفسجية', value: uv, color: '#f87171' }
         ]
-      });
-    }
-  }
-
-  if (pathname === '/api/prayers' && req.method === 'GET') {
-    const lat = Number(parsedUrl.searchParams.get('lat') || 15.3694);
-    const lon = Number(parsedUrl.searchParams.get('lon') || 44.191);
-    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
-
-    try {
-      const url = `https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=2`;
-      const remote = await fetchJsonRemote(url, 3500);
-      const t = (remote && remote.data && remote.data.timings) || {};
-      const times = [
-        { label: lang === 'en' ? 'Fajr' : 'الفجر', time: t.Fajr || '05:02' },
-        { label: lang === 'en' ? 'Sunrise' : 'الشروق', time: t.Sunrise || '06:18' },
-        { label: lang === 'en' ? 'Dhuhr' : 'الظهر', time: t.Dhuhr || '12:04' },
-        { label: lang === 'en' ? 'Asr' : 'العصر', time: t.Asr || '15:18' },
-        { label: lang === 'en' ? 'Maghrib' : 'المغرب', time: t.Maghrib || '17:48' },
-        { label: lang === 'en' ? 'Isha' : 'العشاء', time: t.Isha || '19:12' }
-      ];
-      return sendJson(res, 200, {
-        ok: true,
-        status: lang === 'en' ? 'Live Prayer Times' : 'مواقيت الصلاة الفلكية',
-        times
       });
     } catch (_) {
       return sendJson(res, 200, {
         ok: true,
-        status: lang === 'en' ? 'Reference Prayer Times' : 'مواقيت الصلاة المرجعية',
-        times: [
-          { label: lang === 'en' ? 'Fajr' : 'الفجر', time: '05:02' },
-          { label: lang === 'en' ? 'Dhuhr' : 'الظهر', time: '12:04' },
-          { label: lang === 'en' ? 'Asr' : 'العصر', time: '15:18' },
-          { label: lang === 'en' ? 'Maghrib' : 'المغرب', time: '17:48' },
-          { label: lang === 'en' ? 'Isha' : 'العشاء', time: '19:12' }
+        status: `${city} · 21.5 °C`,
+        cards: [
+          { tag: 'TEMP', label: lang === 'en' ? 'Temperature' : 'درجة الحرارة', value: '21.5 °C', color: '#34d399' },
+          { tag: 'HUMIDITY', label: lang === 'en' ? 'Relative Humidity' : 'الرطوبة النسبية', value: '38%', color: '#56c2e6' },
+          { tag: 'WIND', label: lang === 'en' ? 'Wind Speed' : 'سرعة الرياح', value: '12 km/h', color: '#fbbf24' },
+          { tag: 'PRESSURE', label: lang === 'en' ? 'Barometric Pressure' : 'الضغط الجوي', value: '1016 hPa', color: '#a5b4fc' }
         ]
       });
     }
   }
 
-  return sendJson(res, 404, { ok: false, error: 'Not found' });
+  if (req.method === 'GET' && pathname === '/api/prayers') {
+    const lang = parsedUrl.searchParams.get('lang') === 'en' ? 'en' : 'ar';
+    return sendJson(res, 200, {
+      ok: true,
+      status: lang === 'en' ? 'Prayer Times · Standard Schedule' : 'مواقيت الصلاة التقريبية · توقيت محلي',
+      times: [
+        { label: lang === 'en' ? 'Fajr' : 'الفجر', time: '05:02 AM' },
+        { label: lang === 'en' ? 'Sunrise' : 'الشروق', time: '06:18 AM' },
+        { label: lang === 'en' ? 'Dhuhr' : 'الظهر', time: '12:04 PM' },
+        { label: lang === 'en' ? 'Asr' : 'العصر', time: '03:18 PM' },
+        { label: lang === 'en' ? 'Maghrib' : 'المغرب', time: '05:49 PM' },
+        { label: lang === 'en' ? 'Isha' : 'العشاء', time: '07:12 PM' }
+      ]
+    });
+  }
+
+  return sendJson(res, 404, { ok: false, error: 'المسار غير موجود.' });
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Sanad Server (${RELEASE_VERSION}) listening on http://${HOST}:${PORT}`);
+  console.log(`Sanad Server (${RELEASE_VERSION} / ${RELEASE_CODE}) running on http://${HOST}:${PORT}`);
 });

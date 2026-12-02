@@ -2,26 +2,46 @@
   "codeGuideAudioUrl": "/public/radio/guide-code.mp3",
   "codeGuideAudioUrlEn": "/public/radio/guide-code-en.mp3",
   "autoPlayFolderTracks": true,
-  "introTrack": "/public/radio/track-01.mp3",
-  "interludeTrack": "/public/radio/interlude.mp3",
-  "folderTracks": [
-    "/public/radio/track-02.mp3",
-    "/public/radio/track-03.mp3"
+  "sequentialNoMix": true,
+  "scanAllMediaTypes": true,
+  "skipMissingOrUnplayable": true,
+  "supportedExtensions": [
+    ".mp3",
+    ".mp4",
+    ".m4b",
+    ".m4a",
+    ".aac",
+    ".ogg",
+    ".wav",
+    ".webm",
+    ".m3u8"
   ],
+  "folderTracks": [],
+  "anthemTracks": [],
   "channels": [
     {
       "code": "SND-01",
-      "freq": "بث راديو سند · مقدمة وفاصل متواصل",
-      "name": "راديو سند (تشغيل تلقائي متواصل)",
-      "url": "/public/radio/track-01.mp3",
-      "autoQueue": true
+      "freq": "بث مباشر من سند · تزامن حي",
+      "name": "بث مباشر من سند",
+      "url": "",
+      "autoQueue": true,
+      "kind": "sanad_live"
     },
     {
       "code": "QRN-02",
       "freq": "القناة الثانية · القرآن الكريم",
       "name": "إذاعة القرآن الكريم المباشرة",
       "url": "https://n01.radiojar.com/8s5u5tpdtwzuv",
-      "autoQueue": false
+      "autoQueue": false,
+      "kind": "quran_live"
+    },
+    {
+      "code": "NSH-03",
+      "freq": "القناة الثالثة · أناشيد وطنية",
+      "name": "أناشيد وطنية · سند",
+      "url": "",
+      "autoQueue": true,
+      "kind": "anthems_live"
     }
   ]
 }

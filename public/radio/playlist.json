@@ -1,48 +1,54 @@
 {
-  "codeGuideAudioUrl": "/radio/guide-code.mp3",
-  "codeGuideAudioUrlEn": "/radio/guide-code-en.mp3",
+  "brandName": "SANAD AI",
+  "brandTitleAr": "SANAD AI · راديو سند الذكي العالمي",
+  "brandTitleEn": "SANAD AI · Global Smart Audio Broadcast",
+  "codeGuideAudioUrl": "/public/radio/guide-code.mp3",
+  "codeGuideAudioUrlEn": "/public/radio/guide-code-en.mp3",
   "autoPlayFolderTracks": true,
   "sequentialNoMix": true,
-  "scanAllMediaTypes": true,
-  "skipMissingOrUnplayable": true,
-  "supportedExtensions": [
-    ".mp3",
-    ".mp4",
-    ".m4b",
-    ".m4a",
-    ".aac",
-    ".ogg",
-    ".wav",
-    ".webm",
-    ".m3u8"
-  ],
+  "preventForcedSkip": true,
   "folderTracks": [
-    "/radio/track-01.mp3"
+    "/public/radio/track-01.mp3"
   ],
   "anthemTracks": [],
   "channels": [
     {
-      "code": "SND-01",
-      "freq": "بث مباشر من سند · تزامن حي",
-      "name": "بث مباشر من سند",
-      "url": "/radio/track-01.mp3",
+      "code": "SND-AI-01",
+      "freq": "SANAD AI · البث الذكي المتواصل",
+      "frequency": "SANAD AI LIVE",
+      "country": "GLOBAL",
+      "partnerType": "sanad_ai",
+      "name": "SANAD AI · راديو سند الذكي",
+      "url": "/public/radio/track-01.mp3",
       "autoQueue": true,
+      "loopSingle": true,
+      "enabled": true,
       "kind": "sanad_live"
     },
     {
       "code": "QRN-02",
       "freq": "القناة الثانية · القرآن الكريم",
+      "frequency": "LIVE STREAM",
+      "country": "GLOBAL",
+      "partnerType": "live_stream",
       "name": "إذاعة القرآن الكريم المباشرة",
       "url": "https://n01.radiojar.com/8s5u5tpdtwzuv",
       "autoQueue": false,
+      "loopSingle": false,
+      "enabled": true,
       "kind": "quran_live"
     },
     {
-      "code": "NSH-03",
-      "freq": "القناة الثالثة · أناشيد وطنية",
-      "name": "أناشيد وطنية · سند",
-      "url": "",
+      "code": "PARTNER-03",
+      "freq": "تعاقد إذاعي / تردد معتمد",
+      "frequency": "00.0 FM",
+      "country": "INTL",
+      "partnerType": "partner_fm",
+      "name": "قناة الشركاء والترددات · سند",
+      "url": "/public/radio/track-01.mp3",
       "autoQueue": true,
+      "loopSingle": true,
+      "enabled": true,
       "kind": "anthems_live"
     }
   ]

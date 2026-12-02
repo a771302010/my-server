@@ -353,10 +353,7 @@ function normalizeModel(src) {
     ivrAudioUrlEn: guideUrlEn,
     codeGuideAudioUrl: guideUrl,
     codeGuideAudioUrlEn: guideUrlEn,
-    introTrack:
-      typeof s.introTrack === 'string' && s.introTrack.trim()
-        ? s.introTrack.trim()
-        : radioCfg.introTrack,
+    introTrack: typeof s.introTrack === 'string' && s.introTrack.trim() ? s.introTrack.trim() : radioCfg.introTrack,
     interludeTrack:
       typeof s.interludeTrack === 'string' && s.interludeTrack.trim()
         ? s.interludeTrack.trim()
@@ -1043,6 +1040,7 @@ function applySectionToModel(targetModel, secKey, dataObj) {
   }
 }
 
+/* الواجهات (renderAdminLoginGate / renderAdminConsoleView / renderClientView) */
 function renderAdminLoginGate({ model }) {
   return `<!doctype html>
 <html id="html-root" lang="ar" dir="rtl">
@@ -1306,7 +1304,7 @@ function renderAdminConsoleView({ model, authed }) {
                   <span class="badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">🎙️ الراديو والقنوات</span>
                 </div>
                 <h3 style="margin:6px 0 2px;">${escapeHtml(model.radioTitle)}</h3>
-                <div class="muted">مقدمة مرة واحدة ثم مقطع أول ثم فاصل متواصل ثم مقطع ثاني بدون سكون.</div>
+                <div class="muted">مقدمة مرة واحدة $\rightarrow$ مقطع أول $\rightarrow$ فاصل متواصل $\rightarrow$ مقطع ثاني بدون سكون.</div>
               </div>
               <div class="row">
                 <button class="btn btn-sm" type="button" data-action="admPlayRadio0">بدء البث الحي المتواصل</button>
@@ -1460,7 +1458,7 @@ function renderAdminConsoleView({ model, authed }) {
     let admRadioIdx = 0;
     let admContinuous = true;
     let admSkipTimer = null;
-    let admPlayStage = 'intro';
+    let admPlayStage = 'intro'; // 'intro' | 'track' | 'interlude'
     let admContentIdx = 0;
     let admAfterInterludeIdx = 0;
     let admCurrentStageLabel = 'مقدمة البث';
@@ -2444,7 +2442,7 @@ function renderClientView({ model }) {
     let curIdx = 0;
     let continuousRadio = true;
     let radioSkipTimer = null;
-    let playStage = 'intro';
+    let playStage = 'intro'; // 'intro' | 'track' | 'interlude'
     let curContentIdx = 0;
     let playAfterInterludeIdx = 0;
     let currentStageTitle = '';
@@ -3149,10 +3147,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, externalCardsAssets || { ok: true, tiers: {} });
   }
 
-  if (
-    req.method === 'GET' &&
-    (pathname.startsWith('/icons/') || pathname.startsWith('/public/') || pathname.startsWith('/radio/'))
-  ) {
+  if (req.method === 'GET' && (pathname.startsWith('/icons/') || pathname.startsWith('/public/') || pathname.startsWith('/radio/'))) {
     const normalizedPath = pathname.startsWith('/radio/') ? `/public${pathname}` : pathname;
     const safeRel = path.normalize(normalizedPath).replace(/^(\.\.[/\\])+/, '');
     const fullDiskPath = path.join(ROOT_DIR, safeRel);
@@ -3206,6 +3201,7 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+  /* مسارات إعدادات المنصة والراديو */
   if (req.method === 'GET' && pathname === '/api/platform-config') {
     return sendJson(res, 200, {
       ok: true,
@@ -3791,12 +3787,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { ok: false, error: 'هذه الشريحة موقوفة من الإدارة.' });
     }
     if (matched.activationCode !== codeVal) {
-      logErrorAttempt('card_verify', `كود تفعيل خاطئ للشريحة ${matched.number}`);
+      logErrorAttempt('card_verify', `كود تفعيل غير صحيح للشريحة ${matched.number}`);
       return sendJson(res, 401, { ok: false, error: 'كود التفعيل غير صحيح.' });
-    }
-    if (matched.expiresAt && Date.now() > Date.parse(matched.expiresAt)) {
-      logErrorAttempt('card_verify', `انتهاء صلاحية كود التفعيل للشريحة ${matched.number}`);
-      return sendJson(res, 410, { ok: false, error: 'انتهت صلاحية الكود (5 دقائق).' });
     }
 
     return sendJson(res, 200, { ok: true, card: matched });
@@ -3804,17 +3796,21 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/api/cards/lookup') {
     const phone = String(parsedUrl.searchParams.get('phone') || '').trim();
-    const q = String(parsedUrl.searchParams.get('q') || '').trim();
-    const list = phone && Array.isArray(store.cardsRegistry[phone]) ? store.cardsRegistry[phone] : [];
-    const found =
-      list.find((c) => c.refId === q || c.activationCode === q || c.number === q) ||
-      list[list.length - 1] ||
-      findCardByNumberOrCode(q, q);
-    if (!found) {
-      logErrorAttempt('card_lookup', `بحث غير موفق عن بطاقة (${phone || q})`);
-      return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على البطاقة.' });
+    const q = String(parsedUrl.searchParams.get('q') || '').trim().toUpperCase();
+    let list = Array.isArray(store.cardsRegistry[phone]) ? store.cardsRegistry[phone] : [];
+    if (!list.length && q) {
+      for (const arr of Object.values(store.cardsRegistry || {})) {
+        if (!Array.isArray(arr)) continue;
+        const hit = arr.find((c) => c.refId === q || c.activationCode === q || c.number === q);
+        if (hit) {
+          list = arr;
+          break;
+        }
+      }
     }
-    return sendJson(res, 200, { ok: true, card: found });
+    if (!list.length) return sendJson(res, 404, { ok: false, error: 'لم يتم العثور على بطاقة مسجلة.' });
+    const latest = list[list.length - 1];
+    return sendJson(res, 200, { ok: true, card: latest, cards: list });
   }
 
   if (req.method === 'GET' && pathname === '/api/messages') {
@@ -3822,17 +3818,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/messages') {
-    if (store.live.chatLocked) {
-      return sendJson(res, 423, { ok: false, error: 'المحادثات مقفلة حالياً من الإدارة.' });
-    }
+    if (store.live.chatLocked) return sendJson(res, 423, { ok: false, error: 'الرسائل مقفلة حالياً' });
     const body = await readJsonBody(req);
-    const text = String(body.text || '').trim().slice(0, 1200);
-    if (!text) return sendJson(res, 400, { ok: false, error: 'النص فارغ' });
-    const rawSender = String(body.sender || 'مستخدم سند').trim().slice(0, 80);
-    const isPrivateAdmin = Boolean(body.isPrivateAdmin) || isSpecialAdminNumber(rawSender);
+    const text = String(body.text || '').trim().slice(0, 600);
+    if (!text) return sendJson(res, 400, { ok: false, error: 'الرسالة فارغة' });
+    const rawSender = String(body.sender || 'مستخدم سند').trim().slice(0, 50) || 'مستخدم سند';
+    const isSpecial = isSpecialAdminNumber(rawSender);
+    const isPrivateAdmin = Boolean(body.isPrivateAdmin) || isSpecial;
     const msg = {
       id: createId('msg'),
-      sender: isPrivateAdmin ? 'خاص' : rawSender || 'مستخدم سند',
+      sender: rawSender,
       isPrivateAdmin,
       text,
       status: 'delivered',
@@ -3840,39 +3835,28 @@ const server = http.createServer(async (req, res) => {
     };
     store.live.messages.push(msg);
     store.sandbox.messages = cloneData(store.live.messages);
-    if (store.live.messages.length > 250) {
-      store.live.messages = store.live.messages.slice(-250);
-    }
     markDirty(true);
-    return sendJson(res, 200, { ok: true, message: msg });
+    return sendJson(res, 201, { ok: true, message: msg });
   }
 
   if (req.method === 'POST' && pathname === '/api/messages/undo') {
-    if (store.live.chatLocked) {
-      return sendJson(res, 423, { ok: false, error: 'المحادثات مقفلة حالياً من الإدارة.' });
-    }
-    const removed = store.live.messages.pop() || null;
+    const removed = (store.live.messages || []).pop() || null;
     store.sandbox.messages = cloneData(store.live.messages);
     markDirty(true);
     return sendJson(res, 200, { ok: true, removed });
   }
 
   if (req.method === 'DELETE' && pathname === '/api/messages') {
-    if (store.live.chatLocked) {
-      return sendJson(res, 423, { ok: false, error: 'المحادثات مقفلة حالياً من الإدارة.' });
-    }
     store.live.messages = [];
     store.sandbox.messages = [];
     markDirty(true);
     return sendJson(res, 200, { ok: true });
   }
 
-  if (req.method === 'DELETE' && pathname.startsWith('/api/messages/')) {
-    if (store.live.chatLocked) {
-      return sendJson(res, 423, { ok: false, error: 'المحادثات مقفلة حالياً من الإدارة.' });
-    }
-    const msgId = pathname.replace('/api/messages/', '');
-    store.live.messages = (store.live.messages || []).filter((m) => m.id !== msgId);
+  const msgDelMatch = pathname.match(/^\/api\/messages\/([^/]+)$/);
+  if (req.method === 'DELETE' && msgDelMatch) {
+    const id = decodeURIComponent(msgDelMatch[1]);
+    store.live.messages = (store.live.messages || []).filter((m) => m.id !== id);
     store.sandbox.messages = cloneData(store.live.messages);
     markDirty(true);
     return sendJson(res, 200, { ok: true });
@@ -3883,26 +3867,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/calls') {
-    if (store.live.callsLocked) {
-      return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً من الإدارة.' });
-    }
+    if (store.live.callsLocked) return sendJson(res, 423, { ok: false, error: 'المكالمات مقفلة حالياً' });
     const body = await readJsonBody(req);
     const call = {
       id: createId('call'),
       target: String(body.target || 'عقدة الصوت الذكي').trim().slice(0, 80) || 'عقدة الصوت الذكي',
-      type:
-        String(body.type || 'مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)').trim().slice(0, 80) ||
-        'مكالمة صوتية بمعالجة ذكية (شبكة ضعيفة)',
-      status: String(body.status || 'متصل الآن').trim().slice(0, 40) || 'متصل الآن',
+      type: String(body.type || 'مكالمة صوتية بمعالجة ذكية').trim().slice(0, 80),
+      status: String(body.status || 'متصل الآن').trim().slice(0, 40),
       ts: new Date().toISOString()
     };
     store.live.calls.push(call);
     store.sandbox.calls = cloneData(store.live.calls);
-    if (store.live.calls.length > 100) {
-      store.live.calls = store.live.calls.slice(-100);
-    }
     markDirty(true);
-    return sendJson(res, 200, { ok: true, call });
+    return sendJson(res, 201, { ok: true, call });
   }
 
   if (req.method === 'GET' && pathname === '/') {
@@ -3911,25 +3888,9 @@ const server = http.createServer(async (req, res) => {
     return sendHtml(res, 200, renderClientView({ model: store.live }));
   }
 
-  return sendJson(res, 404, { ok: false, error: 'غير موجود' });
-});
-
-server.on('error', (err) => {
-  console.error('Server listen error:', err.message);
-});
-
-process.on('SIGINT', () => {
-  saveStoreNow();
-  process.exit(0);
-});
-
-process.on('SIGTERM', () => {
-  saveStoreNow();
-  process.exit(0);
+  return sendJson(res, 404, { ok: false, error: 'المسار غير موجود' });
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(
-    `Sanad Platform (${RELEASE_VERSION} / ${RELEASE_CODE}) running on http://${HOST}:${PORT} (default report email: ${DEFAULT_REPORT_EMAIL})`
-  );
+  console.log(`Sanad Platform (${RELEASE_VERSION} / ${RELEASE_CODE}) listening on http://${HOST}:${PORT}`);
 });

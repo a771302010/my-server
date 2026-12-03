@@ -4,45 +4,230 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="سند" />
+
   <link rel="manifest" href="/manifest-client.json" />
   <link rel="icon" type="image/jpeg" href="/icons/client-icon.jpg" />
   <link rel="apple-touch-icon" href="/icons/client-icon.jpg" />
+
   <title id="pageTitle">منظومة سند -- بوابة المشتركين</title>
+
   <style>
-    body { font-family: Tahoma, Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 14px; }
-    .container { max-width: 720px; margin: 12px auto; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px 18px 120px; }
-    .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-    h1 { margin: 0; font-size: 20px; color: #38bdf8; }
-    .lang-btn { margin-top: 0; padding: 8px 14px; border-radius: 8px; background: #334155; border: 1px solid #64748b; color: #f8fafc; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
-    .lang-btn:hover { background: #475569; }
-    .muted { color: #cbd5e1; font-size: 14px; line-height: 1.75; }
-    label { display: block; margin-top: 14px; font-size: 14px; color: #e2e8f0; }
-    input, select, textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-family: inherit; font-size: 16px; }
-    button { margin-top: 12px; padding: 13px 16px; border: 0; border-radius: 8px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; font-size: 16px; }
-    button.secondary { background: #334155; border: 1px solid #64748b; }
-    button.full { width: 100%; }
-    .msg { margin-top: 12px; padding: 12px; border-radius: 8px; font-size: 14px; line-height: 1.6; }
-    .err { background: #450a0a; color: #fecaca; border: 1px solid #dc2626; }
-    .ok { background: #052e16; color: #bbf7d0; border: 1px solid #16a34a; }
-    .warn { background: #422006; color: #fde68a; border: 1px solid #d97706; }
-    .hidden { display: none !important; }
-    .badge-bar { background: #0f172a; border: 1px solid #22c55e; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 14px; line-height: 1.6; }
-    .card-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-top: 12px; }
-    .msg-item { border-bottom: 1px solid #1e293b; padding: 8px 0; font-size: 14px; }
-    .msg-item:last-child { border-bottom: 0; }
-    .sender { color: #38bdf8; font-weight: bold; }
+    :root {
+      --bg-page: #0f172a;
+      --bg-card: #1e293b;
+      --bg-input: #0f172a;
+      --border-main: #334155;
+      --border-input: #475569;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --text-label: #e2e8f0;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --sky: #38bdf8;
+      --ok-bg: #052e16;
+      --ok-text: #bbf7d0;
+      --ok-border: #16a34a;
+      --err-bg: #450a0a;
+      --err-text: #fecaca;
+      --err-border: #dc2626;
+      --warn-bg: #422006;
+      --warn-text: #fde68a;
+      --warn-border: #d97706;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      margin: 0;
+      padding: 14px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 12px auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+      border-radius: 14px;
+      padding: 18px 18px 120px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      color: var(--sky);
+    }
+
+    .lang-btn {
+      margin-top: 0;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: var(--border-main);
+      border: 1px solid #64748b;
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .lang-btn:hover {
+      background: #475569;
+    }
+
+    .muted {
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1.75;
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      font-size: 14px;
+      color: var(--text-label);
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      margin-top: 6px;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-input);
+      background: var(--bg-input);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--sky);
+    }
+
+    button {
+      margin-top: 12px;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    button.secondary {
+      background: var(--border-main);
+      border: 1px solid #64748b;
+    }
+
+    button.secondary:hover {
+      background: #475569;
+    }
+
+    button.full {
+      width: 100%;
+    }
+
+    .msg {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .err {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid var(--err-border);
+    }
+
+    .ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border: 1px solid var(--ok-border);
+    }
+
+    .warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid var(--warn-border);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .badge-bar {
+      background: var(--bg-input);
+      border: 1px solid #22c55e;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .card-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-main);
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 12px;
+    }
+
+    .msg-item {
+      border-bottom: 1px solid var(--bg-card);
+      padding: 8px 0;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .msg-item:last-child {
+      border-bottom: 0;
+    }
+
+    .sender {
+      color: var(--sky);
+      font-weight: bold;
+      margin-inline-end: 6px;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="top-bar">
+  <main class="container">
+    <header class="top-bar">
       <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
       <button id="langToggleBtn" class="lang-btn" type="button">English</button>
-    </div>
+    </header>
 
-    <div id="onboarding-box">
+    <section id="onboarding-box">
       <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
@@ -73,10 +258,10 @@
       <input id="code" placeholder="مثال: 1234" />
 
       <button id="activateBtn" class="full" type="button">تفعيل الخدمة بشكل دائم</button>
-      <div id="feedback" class="msg hidden"></div>
-    </div>
+      <div id="feedback" class="msg hidden" role="status" aria-live="polite"></div>
+    </section>
 
-    <div id="workspace-box" class="hidden">
+    <section id="workspace-box" class="hidden">
       <div class="badge-bar">
         <div><strong id="statusPrefix">حالة الحساب:</strong> <span id="statusValue">مفعّل بشكل دائم ✅</span></div>
         <div style="margin-top:4px;">
@@ -102,8 +287,8 @@
         <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
         <button id="sendMsgBtn" type="button">إرسال الرسالة</button>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script>
     const STORAGE_KEY = 'sanad_permanent_session_v3';
@@ -253,6 +438,7 @@
         document.getElementById('wsChannel').textContent =
           saved.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
       }
+
       if (lastWorkspaceData) {
         renderWorkspaceData(lastWorkspaceData);
       }
@@ -282,22 +468,35 @@
 
     function renderWorkspaceData(data) {
       const dict = t();
+
       if (data.radio) {
         document.getElementById('radioTitle').textContent =
           `${data.radio.stationName} -- ${data.radio.streamTitle}`;
       }
+
       if (data.marketAndWeather) {
         document.getElementById('weatherText').textContent =
           `${dict.weatherPrefix} ${data.marketAndWeather.weather}`;
         document.getElementById('marketText').textContent =
           `${dict.marketPrefix} ${data.marketAndWeather.marketNote}`;
       }
+
       const listEl = document.getElementById('messagesList');
       listEl.innerHTML = '';
+
       (data.messages || []).forEach((m) => {
         const div = document.createElement('div');
         div.className = 'msg-item';
-        div.innerHTML = `<span class="sender">${m.sender}:</span> ${m.text}`;
+
+        const senderSpan = document.createElement('span');
+        senderSpan.className = 'sender';
+        senderSpan.textContent = `${m.sender || ''}:`;
+
+        const bodySpan = document.createElement('span');
+        bodySpan.textContent = ` ${m.text || ''}`;
+
+        div.appendChild(senderSpan);
+        div.appendChild(bodySpan);
         listEl.appendChild(div);
       });
     }
@@ -326,6 +525,7 @@
       applyLanguage(currentLang);
       const saved = getSavedSession();
       if (!saved || (!saved.token && !saved.cardNumber)) return;
+
       try {
         const res = await fetch(
           `/api/session/status?token=${encodeURIComponent(saved.token || '')}&cardNumber=${encodeURIComponent(saved.cardNumber || '')}`
@@ -364,6 +564,7 @@
           showFeedback(data.message || dict.errPayment, 'warn');
           return;
         }
+
         if (!res.ok || !data.ok || !data.card) {
           showFeedback(data.message || dict.errRequestNum, 'err');
           return;
@@ -397,10 +598,12 @@
           body: JSON.stringify(payload)
         });
         const data = await res.json();
+
         if (!res.ok || !data.ok) {
           showFeedback(data.message || dict.errActivate, 'err');
           return;
         }
+
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.session));
         showFeedback(data.message, 'ok');
         await loadWorkspace(data.session);
@@ -426,6 +629,7 @@
           })
         });
         const data = await res.json();
+
         if (res.ok && data.ok) {
           inputEl.value = '';
           await loadWorkspace(saved);

@@ -3,16 +3,23 @@
   "short_name": "إدارة سند",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/owner",
-  "scope": "/owner",
+  "start_url": "/admin",
+  "scope": "/admin",
   "display": "standalone",
   "background_color": "#090d16",
   "theme_color": "#D4AF37",
   "icons": [
     {
       "src": "/icons/admin-icon.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-icon.jpg",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }

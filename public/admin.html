@@ -3,75 +3,114 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="إدارة سند" />
+
+  <link rel="manifest" href="/manifest-owner.json" />
   <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg" />
   <link rel="apple-touch-icon" href="/icons/admin-icon.jpg" />
+
   <title>منظومة سند -- لوحة الإدارة</title>
+
   <style>
-    *, *::before, *::after {
+    :root {
+      --bg-page: #111827;
+      --bg-card: #1f2937;
+      --bg-panel: #111827;
+      --border-main: #374151;
+      --border-input: #4b5563;
+      --text-main: #f9fafb;
+      --text-label: #e5e7eb;
+      --accent-amber: #d97706;
+      --accent-amber-hover: #b45309;
+      --title-amber: #f59e0b;
+      --accent-sky: #0284c7;
+      --accent-sky-hover: #0369a1;
+    }
+
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       max-width: 100%;
     }
-    html, body {
+
+    html,
+    body {
       margin: 0;
       padding: 0;
       width: 100%;
       overflow-x: hidden;
-      background: #111827;
-      color: #f9fafb;
+      background: var(--bg-page);
+      color: var(--text-main);
       font-family: Tahoma, Arial, sans-serif;
       font-size: 16px;
       -webkit-text-size-adjust: 100%;
     }
+
     .box {
       width: 100%;
       max-width: 720px;
       margin: 14px auto;
-      background: #1f2937;
-      border: 1px solid #374151;
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
       border-radius: 12px;
       padding: 18px 16px 140px;
       overflow-x: hidden;
     }
+
     h1 {
       margin: 0 0 12px;
       font-size: 19px;
       line-height: 1.5;
-      color: #f59e0b;
+      color: var(--title-amber);
       word-break: break-word;
     }
+
     label {
       display: block;
       margin-top: 12px;
       font-size: 14px;
-      color: #e5e7eb;
+      color: var(--text-label);
     }
-    input, select {
+
+    input,
+    select {
       display: block;
       width: 100%;
       padding: 12px;
       border-radius: 8px;
-      border: 1px solid #4b5563;
+      border: 1px solid var(--border-input);
       margin-top: 6px;
-      background: #111827;
-      color: #fff;
+      background: var(--bg-panel);
+      color: #ffffff;
       font-family: inherit;
       font-size: 16px;
       line-height: 1.4;
     }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--title-amber);
+    }
+
     .btn-row {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       margin-top: 14px;
     }
+
     button {
       flex: 1 1 180px;
       padding: 12px 14px;
       border-radius: 8px;
-      background: #d97706;
-      color: #fff;
+      background: var(--accent-amber);
+      color: #ffffff;
       border: 0;
       font-family: inherit;
       font-size: 16px;
@@ -79,19 +118,39 @@
       cursor: pointer;
       line-height: 1.4;
     }
+
+    button:hover {
+      background: var(--accent-amber-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     button.secondary {
-      background: #374151;
+      background: var(--border-main);
       border: 1px solid #6b7280;
     }
+
+    button.secondary:hover {
+      background: #4b5563;
+    }
+
     button.approve {
       flex: 0 0 auto;
       padding: 8px 12px;
       font-size: 14px;
-      background: #0284c7;
-      margin-top: 6px;
+      background: var(--accent-sky);
+      margin-top: 8px;
     }
+
+    button.approve:hover {
+      background: var(--accent-sky-hover);
+    }
+
     .panel {
-      background: #111827;
+      background: var(--bg-panel);
       padding: 12px;
       border-radius: 8px;
       margin-top: 14px;
@@ -100,15 +159,22 @@
       word-break: break-word;
       overflow-x: auto;
     }
+
     .row-item {
       padding: 10px 0;
-      border-bottom: 1px solid #1f2937;
+      border-bottom: 1px solid var(--bg-card);
     }
+
     .row-item:last-child {
       border-bottom: 0;
     }
+
+    .row-meta {
+      display: block;
+    }
+
     pre {
-      background: #111827;
+      background: var(--bg-panel);
       padding: 12px;
       border-radius: 8px;
       overflow: auto;
@@ -120,7 +186,7 @@
   </style>
 </head>
 <body>
-  <div class="box">
+  <main class="box">
     <h1>لوحة إدارة منظومة سند (مسار الإدارة المفصول /admin)</h1>
 
     <label for="adminSecret">رمز الإدارة (Admin Secret)</label>
@@ -144,82 +210,128 @@
 
     <div id="ordersPanel" class="panel">لا توجد طلبات دفع معروضة بعد.</div>
     <pre id="out">جاهز...</pre>
-  </div>
+  </main>
 
   <script>
-    const out = document.getElementById('out');
+    const outEl = document.getElementById('out');
     const ordersPanel = document.getElementById('ordersPanel');
+    const issueBtn = document.getElementById('issueBtn');
+    const loadBtn = document.getElementById('loadBtn');
 
-    function secret() {
+    function getSecret() {
       return document.getElementById('adminSecret').value.trim();
     }
 
-    async function approveOrder(orderId) {
-      const res = await fetch('/api/admin/orders/approve', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-secret': secret()
-        },
-        body: JSON.stringify({
-          adminSecret: secret(),
-          orderId
-        })
-      });
-      const data = await res.json();
-      out.textContent = JSON.stringify(data, null, 2);
-      await loadOverview();
+    function writeOutput(payload) {
+      outEl.textContent =
+        typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
     }
 
-    async function loadOverview() {
-      const res = await fetch('/api/admin/overview', {
+    async function adminPost(url, body) {
+      const res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-admin-secret': secret()
+          'x-admin-secret': getSecret()
         },
-        body: JSON.stringify({ adminSecret: secret() })
+        body: JSON.stringify(body)
       });
       const data = await res.json();
-      out.textContent = JSON.stringify(data, null, 2);
+      return { res, data };
+    }
 
-      const orders = Array.isArray(data.paidOrders) ? data.paidOrders : [];
-      if (!orders.length) {
+    function renderOrders(orders) {
+      ordersPanel.innerHTML = '';
+
+      if (!Array.isArray(orders) || !orders.length) {
         ordersPanel.textContent = 'لا توجد طلبات دفع مسجلة حالياً.';
         return;
       }
 
-      ordersPanel.innerHTML = orders
-        .map((o) => {
-          const isPending = o.status === 'pending_payment';
-          const statusText = isPending
-            ? 'بانتظار الدفع / الاعتماد'
-            : `معتمد ✅ (بطاقة: ${o.issuedCardNumber || '-'} / كود: ${o.issuedCode || '-'})`;
-          const btnHtml = isPending
-            ? `<button type="button" class="approve" onclick="approveOrder('${o.orderId}')">اعتماد وإصدار بطاقة (${o.tier})</button>`
-            : '';
-          return `<div class="row-item"><strong>${o.orderId}</strong> | فئة: ${o.tier} ($${o.priceUsd}) | ${statusText}${o.subscriberName ? ' | ' + o.subscriberName : ''}${btnHtml}</div>`;
-        })
-        .join('');
+      orders.forEach((order) => {
+        const row = document.createElement('div');
+        row.className = 'row-item';
+
+        const meta = document.createElement('div');
+        meta.className = 'row-meta';
+
+        const isPending = order.status === 'pending_payment';
+        const statusText = isPending
+          ? 'بانتظار الدفع / الاعتماد'
+          : `معتمد ✅ (بطاقة: ${order.issuedCardNumber || '-'} / كود: ${order.issuedCode || '-'})`;
+
+        const idStrong = document.createElement('strong');
+        idStrong.textContent = order.orderId || '';
+        meta.appendChild(idStrong);
+
+        const detailsText = ` | فئة: ${order.tier || '-'} ($${order.priceUsd ?? '-'}) | ${statusText}${order.subscriberName ? ' | ' + order.subscriberName : ''}`;
+        meta.appendChild(document.createTextNode(detailsText));
+        row.appendChild(meta);
+
+        if (isPending && order.orderId) {
+          const approveBtn = document.createElement('button');
+          approveBtn.type = 'button';
+          approveBtn.className = 'approve';
+          approveBtn.dataset.orderId = order.orderId;
+          approveBtn.textContent = `اعتماد وإصدار بطاقة (${order.tier || ''})`;
+          row.appendChild(approveBtn);
+        }
+
+        ordersPanel.appendChild(row);
+      });
     }
 
-    document.getElementById('issueBtn').addEventListener('click', async () => {
-      const res = await fetch('/api/admin/cards/issue', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-secret': secret()
-        },
-        body: JSON.stringify({
-          adminSecret: secret(),
-          tier: document.getElementById('tierSelect').value,
-          subscriberName: document.getElementById('subName').value.trim()
-        })
-      });
-      out.textContent = JSON.stringify(await res.json(), null, 2);
+    async function approveOrder(orderId) {
+      try {
+        const { data } = await adminPost('/api/admin/orders/approve', {
+          adminSecret: getSecret(),
+          orderId
+        });
+        writeOutput(data);
+        await loadOverview();
+      } catch (err) {
+        writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر اعتماد الطلب' });
+      }
+    }
+
+    async function loadOverview() {
+      loadBtn.disabled = true;
+      try {
+        const { data } = await adminPost('/api/admin/overview', {
+          adminSecret: getSecret()
+        });
+        writeOutput(data);
+        renderOrders(data && data.paidOrders);
+      } catch (err) {
+        writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر تحميل البيانات' });
+      } finally {
+        loadBtn.disabled = false;
+      }
+    }
+
+    ordersPanel.addEventListener('click', (event) => {
+      const btn = event.target.closest('button.approve');
+      if (!btn || !btn.dataset.orderId) return;
+      approveOrder(btn.dataset.orderId);
     });
 
-    document.getElementById('loadBtn').addEventListener('click', loadOverview);
+    issueBtn.addEventListener('click', async () => {
+      issueBtn.disabled = true;
+      try {
+        const { data } = await adminPost('/api/admin/cards/issue', {
+          adminSecret: getSecret(),
+          tier: document.getElementById('tierSelect').value,
+          subscriberName: document.getElementById('subName').value.trim()
+        });
+        writeOutput(data);
+      } catch (err) {
+        writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر إصدار البطاقة' });
+      } finally {
+        issueBtn.disabled = false;
+      }
+    });
+
+    loadBtn.addEventListener('click', loadOverview);
   </script>
 </body>
 </html>

@@ -96,7 +96,67 @@ function loadSafeSessionHelper() {
   };
 }
 
+function loadMessageFolderService() {
+  const candidates = [
+    '../services/messageFolderService',
+    '../../services/messageFolderService',
+    path.join(process.cwd(), 'services', 'messageFolderService.js')
+  ];
+
+  for (const modPath of candidates) {
+    try {
+      const loaded = require(modPath);
+      if (loaded && typeof loaded.listMessagesByFolder === 'function') {
+        return loaded;
+      }
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        throw err;
+      }
+    }
+  }
+
+  return {
+    DEFAULT_FOLDERS: ['inbox', 'alerts', 'sent', 'starred', 'archive'],
+    normalizeFolder: (f) => {
+      const allowed = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
+      const clean = String(f || '').trim().toLowerCase();
+      return allowed.includes(clean) ? clean : 'inbox';
+    },
+    classifyMessage: (item = {}) => {
+      const allowed = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
+      const explicit = String(item.folder || '').trim().toLowerCase();
+      if (allowed.includes(explicit)) return explicit;
+      if (item.archived) return 'archive';
+      if (item.starred) return 'starred';
+      if (item.direction === 'outgoing' || item.sentBySubscriber) return 'sent';
+      if (item.type === 'alert' || item.priority === 'urgent' || item.isAlert) return 'alerts';
+      return 'inbox';
+    },
+    listMessagesByFolder: (messages = [], folder = 'inbox') => {
+      const target = ['inbox', 'alerts', 'sent', 'starred', 'archive'].includes(
+        String(folder || '').trim().toLowerCase()
+      )
+        ? String(folder || '').trim().toLowerCase()
+        : 'inbox';
+      return (Array.isArray(messages) ? messages : [])
+        .filter((m) => m && typeof m === 'object' && (m.folder || 'inbox') === target)
+        .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    },
+    countByFolder: (messages = []) => {
+      const counts = { inbox: 0, alerts: 0, sent: 0, starred: 0, archive: 0 };
+      for (const m of Array.isArray(messages) ? messages : []) {
+        if (!m || typeof m !== 'object') continue;
+        const f = counts[m.folder] !== undefined ? m.folder : 'inbox';
+        counts[f] += 1;
+      }
+      return counts;
+    }
+  };
+}
+
 const safeSessionHelper = loadSafeSessionHelper();
+const messageFolderService = loadMessageFolderService();
 
 function fallbackValidateContact({ email, phone }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
@@ -480,6 +540,7 @@ async function handleClientApi({
   if (pathname === '/api/client/workspace' && method === 'GET') {
     const token = readQueryParam(query, 'token');
     const cardNumber = readQueryParam(query, 'cardNumber');
+    const folder = messageFolderService.normalizeFolder(readQueryParam(query, 'folder'));
     const session = await resolveActiveSession({
       token,
       cardNumber,
@@ -493,15 +554,20 @@ async function handleClientApi({
       });
     }
 
-    const messagesList = Array.isArray(state.messages)
-      ? state.messages.slice(-WORKSPACE_MESSAGES_LIMIT)
-      : [];
+    const allMessages = Array.isArray(state.messages) ? state.messages : [];
+    const folderCounts = messageFolderService.countByFolder(allMessages);
+    const messagesList = messageFolderService
+      .listMessagesByFolder(allMessages, folder)
+      .slice(0, WORKSPACE_MESSAGES_LIMIT);
 
     return sendJson(200, {
       ok: true,
       session,
       radio: state.radio || {},
       marketAndWeather: state.marketAndWeather || {},
+      folder,
+      folders: messageFolderService.DEFAULT_FOLDERS,
+      folderCounts,
       messages: messagesList
     });
   }
@@ -525,10 +591,26 @@ async function handleClientApi({
 
     ensureClientState();
 
+    const requestedFolder = body && body.folder ? String(body.folder).trim().toLowerCase() : '';
+    const direction =
+      body && body.direction === 'incoming'
+        ? 'incoming'
+        : requestedFolder && requestedFolder !== 'sent'
+          ? 'incoming'
+          : 'outgoing';
+
     const msg = {
       id: 'MSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
       sender: session.subscriberName || `بطاقة ${session.cardNumber}`,
       text: text.slice(0, 2000),
+      direction,
+      sentBySubscriber: direction === 'outgoing',
+      starred: Boolean(body && body.starred) || requestedFolder === 'starred',
+      archived: Boolean(body && body.archived) || requestedFolder === 'archive',
+      isAlert: Boolean(body && body.isAlert) || requestedFolder === 'alerts',
+      folder: messageFolderService.normalizeFolder(
+        requestedFolder || (direction === 'outgoing' ? 'sent' : 'inbox')
+      ),
       createdAt: new Date().toISOString()
     };
 
@@ -538,7 +620,51 @@ async function handleClientApi({
     }
     saveState();
 
-    return sendJson(200, { ok: true, messageItem: msg });
+    return sendJson(200, {
+      ok: true,
+      messageItem: msg,
+      folderCounts: messageFolderService.countByFolder(state.messages)
+    });
+  }
+
+  if (pathname === '/api/client/messages/folder' && method === 'POST') {
+    const token = String((body && body.token) || '').trim();
+    const cardNumber = String((body && body.cardNumber) || '').trim();
+    const messageId = String((body && body.messageId) || '').trim();
+    const targetFolder = messageFolderService.normalizeFolder(body && body.folder);
+
+    const session = await resolveActiveSession({
+      token,
+      cardNumber,
+      injectedHelper
+    });
+
+    if (!session || !session.activated) {
+      return sendJson(401, { ok: false, message: 'غير مصرح بتعديل الرسائل قبل التفعيل.' });
+    }
+    if (!messageId) {
+      return sendJson(400, { ok: false, message: 'معرف الرسالة مطلوب.' });
+    }
+
+    ensureClientState();
+    const msg = state.messages.find((m) => m && m.id === messageId);
+    if (!msg) {
+      return sendJson(404, { ok: false, message: 'الرسالة غير موجودة.' });
+    }
+
+    msg.folder = targetFolder;
+    msg.archived = targetFolder === 'archive';
+    msg.starred = targetFolder === 'starred';
+    msg.isAlert = targetFolder === 'alerts';
+    msg.updatedAt = new Date().toISOString();
+
+    saveState();
+
+    return sendJson(200, {
+      ok: true,
+      messageItem: msg,
+      folderCounts: messageFolderService.countByFolder(state.messages)
+    });
   }
 
   return false;

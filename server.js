@@ -133,6 +133,18 @@ function sendHtml(res, filePath, isHead = false) {
   }
 }
 
+function resolvePrimaryClientHtml() {
+  if (!PUBLIC_DIR) return '';
+  const indexCandidate = path.join(PUBLIC_DIR, 'index.html');
+  const clientCandidate = path.join(PUBLIC_DIR, 'client.html');
+  try {
+    if (fs.existsSync(indexCandidate) && fs.statSync(indexCandidate).isFile()) {
+      return indexCandidate;
+    }
+  } catch (_) {}
+  return clientCandidate;
+}
+
 function safeDecodePath(pathname) {
   try {
     return decodeURIComponent(pathname).replace(/^\/+/, '');
@@ -185,7 +197,7 @@ const server = http.createServer(async (req, res) => {
     const method = (req.method || 'GET').toUpperCase();
     const isHead = method === 'HEAD';
 
-    if (pathname === '/health' && method === 'GET') {
+    if ((pathname === '/health' || pathname === '/healthz') && method === 'GET') {
       return sendJson(200, {
         ok: true,
         service: 'SANAD-SYSTEM',
@@ -196,7 +208,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if ((pathname === '/' || pathname === '/client') && (method === 'GET' || isHead)) {
-      return sendHtml(res, path.join(PUBLIC_DIR, 'client.html'), isHead);
+      return sendHtml(res, resolvePrimaryClientHtml(), isHead);
     }
 
     if (pathname === '/admin' && (method === 'GET' || isHead)) {

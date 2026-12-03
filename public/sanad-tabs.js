@@ -8,6 +8,7 @@
   const TAB_KEY = 'sanad_active_tab_v1';
   const FOLDER_KEY = 'sanad_active_folder_v1';
   const MAX_AUDIO_BYTES = 1800000;
+  const MAX_ATTACHMENT_BYTES = 2500000;
 
   const VALID_TABS = ['messages', 'radio', 'market', 'account'];
   const VALID_FOLDERS = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
@@ -42,6 +43,7 @@
       activateBtn: 'تفعيل الخدمة بشكل دائم',
       statusPrefix: 'الحالة:',
       statusValue: 'متصل',
+      statusOffline: 'أوفلاين',
       channelEmail: 'البريد الإلكتروني',
       channelPhone: 'الجوال / السنترال التلقائي',
       tabMessages: 'الرسائل والتنبيهات',
@@ -59,7 +61,8 @@
       voiceAttachLabel: 'إرفاق صوت',
       voiceRecording: 'جارٍ التسجيل...',
       voiceReady: (sec) => `مقطع صوتي جاهز للإرسال (${sec} ث)`,
-      voiceTooLarge: 'حجم المقطع الصوتي كبير؛ يُرجى تسجيل مقطع أقصر.',
+      attachmentReady: (name) => `مرفق جاهز للإرسال: ${name}`,
+      voiceTooLarge: 'حجم الملف أو المقطع كبير؛ يُرجى اختيار حجم أصغر.',
       voiceUnavailable: 'تسجيل الصوت غير متاح على هذا المتصفح أو الإذن مرفوض.',
       syncOnline: 'متصل',
       syncCached: 'جلسة محفوظة محلياً',
@@ -113,6 +116,7 @@
       activateBtn: 'Activate Service Permanently',
       statusPrefix: 'Status:',
       statusValue: 'Connected',
+      statusOffline: 'Offline',
       channelEmail: 'Email',
       channelPhone: 'Mobile / Automated PBX',
       tabMessages: 'Messages & Alerts',
@@ -130,7 +134,8 @@
       voiceAttachLabel: 'Attach Audio',
       voiceRecording: 'Recording...',
       voiceReady: (sec) => `Voice note ready to send (${sec}s)`,
-      voiceTooLarge: 'Audio clip is too large; please record a shorter note.',
+      attachmentReady: (name) => `Attachment ready to send: ${name}`,
+      voiceTooLarge: 'File or audio clip is too large; please choose a smaller file.',
       voiceUnavailable: 'Voice recording is unavailable or microphone permission was denied.',
       syncOnline: 'Connected',
       syncCached: 'Local Session Active',
@@ -157,7 +162,6 @@
     }
   };
 
-  // --- دوال التخزين والواجهة المساعدة ---
   function safeGetStorage(key) {
     try {
       return localStorage.getItem(key);
@@ -196,11 +200,21 @@
     }
   }
 
+  function isBrowserOnline() {
+    return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+  }
+
   function setConnectionState(isOnline) {
+    const online = Boolean(isOnline) && isBrowserOnline();
     const statusEl = document.getElementById('statusValue');
     if (!statusEl) return;
-    statusEl.classList.toggle('is-online', Boolean(isOnline));
-    statusEl.classList.toggle('is-local', !isOnline);
+    statusEl.classList.toggle('is-online', online);
+    statusEl.classList.toggle('is-local', !online);
+    statusEl.classList.toggle('is-offline', !online);
+    const lbl = statusEl.querySelector('.status-label');
+    if (lbl) {
+      lbl.textContent = online ? t().statusValue : t().statusOffline;
+    }
   }
 
   async function postJson(url, payload) {
@@ -209,11 +223,15 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    const data = await res.json();
+    let data = {};
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = { ok: false };
+    }
     return { res, data };
   }
 
-  // --- حالة التطبيق ---
   let currentLang = safeGetStorage(LANG_KEY) === 'en' ? 'en' : 'ar';
   const storedTab = safeGetStorage(TAB_KEY);
   let activeTab = VALID_TABS.includes(storedTab) ? storedTab : 'messages';
@@ -222,11 +240,10 @@
   let lastWorkspaceData = null;
   let lastOnlineSynced = false;
 
-  // --- حالة الرسالة الصوتية ---
   let mediaRecorder = null;
   let audioChunks = [];
   let recordStartTime = 0;
-  let pendingAudio = null; // { audioData, durationSec }
+  let pendingAudio = null; // { audioData, durationSec, fileName, mimeType, isAttachment }
 
   const onboardingBox = document.getElementById('onboarding-box');
   const workspaceBox = document.getElementById('workspace-box');
@@ -318,7 +335,15 @@
       recBtn.classList.toggle('is-recording', Boolean(isRecording));
     }
     if (statusEl) {
-      statusEl.textContent = statusText || (pendingAudio ? dict.voiceReady(pendingAudio.durationSec || 1) : '');
+      if (statusText) {
+        statusEl.textContent = statusText;
+      } else if (pendingAudio) {
+        statusEl.textContent = pendingAudio.fileName
+          ? dict.attachmentReady(pendingAudio.fileName)
+          : dict.voiceReady(pendingAudio.durationSec || 1);
+      } else {
+        statusEl.textContent = '';
+      }
     }
   }
 
@@ -326,6 +351,8 @@
     pendingAudio = null;
     const fileInput = document.getElementById('voiceFileInput');
     if (fileInput) fileInput.value = '';
+    const attachInput = document.getElementById('attachmentFileInput');
+    if (attachInput) attachInput.value = '';
     updateVoiceUI('', false);
   }
 
@@ -343,7 +370,6 @@
     clearFeedback();
   }
 
-  // --- التبويبات ومجلدات الرسائل والعرض ---
   function renderFolderCounts(counts = {}) {
     for (const folder of VALID_FOLDERS) {
       const val = Number(counts[folder] || 0);
@@ -476,6 +502,36 @@
           div.appendChild(audioWrap);
         }
 
+        if (m && m.id) {
+          const actionsWrap = document.createElement('div');
+          actionsWrap.style.marginTop = '6px';
+          actionsWrap.style.display = 'flex';
+          actionsWrap.style.flexWrap = 'wrap';
+          actionsWrap.style.gap = '6px';
+
+          const targets = [
+            ['starred', dict.folderStarred],
+            ['archive', dict.folderArchive],
+            ['inbox', dict.folderInbox]
+          ].filter(([f]) => f !== activeFolder);
+
+          targets.forEach(([targetF, label]) => {
+            const moveBtn = document.createElement('button');
+            moveBtn.type = 'button';
+            moveBtn.className = 'folder-btn';
+            moveBtn.style.padding = '3px 8px';
+            moveBtn.style.fontSize = '11.5px';
+            moveBtn.textContent = label;
+            moveBtn.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              moveMessageToFolder(m.id, targetF);
+            });
+            actionsWrap.appendChild(moveBtn);
+          });
+
+          div.appendChild(actionsWrap);
+        }
+
         listEl.appendChild(div);
       });
     }
@@ -488,7 +544,7 @@
     setTextIfExists('accCardVal', session.cardNumber || '');
     setTextIfExists('accChannelVal', chText);
     setTextIfExists('accTargetVal', session.targetAddress || '');
-    setTextIfExists('syncState', isOnlineSynced ? dict.syncOnline : dict.syncCached);
+    setTextIfExists('syncState', isOnlineSynced && isBrowserOnline() ? dict.syncOnline : dict.syncCached);
     setConnectionState(isOnlineSynced);
   }
 
@@ -570,9 +626,9 @@
     setActiveFolder(activeFolder, false);
   }
 
-  // --- مزامنة الجلسة والسيرفر ---
   async function loadWorkspace(session) {
     enterWorkspaceUI(session, false);
+    if (!isBrowserOnline()) return;
     try {
       const query = new URLSearchParams({
         token: session.token || '',
@@ -633,6 +689,8 @@
 
     await loadWorkspace(saved);
 
+    if (!isBrowserOnline()) return;
+
     try {
       const query = new URLSearchParams({
         token: saved.token || '',
@@ -653,7 +711,6 @@
     }
   }
 
-  // --- ربط الأحداث ---
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   });
@@ -720,7 +777,9 @@
           reader.onload = () => {
             pendingAudio = {
               audioData: String(reader.result || ''),
-              durationSec
+              durationSec,
+              mimeType: blob.type || 'audio/webm',
+              isAttachment: false
             };
             updateVoiceUI(dict.voiceReady(durationSec), false);
           };
@@ -752,9 +811,41 @@
       reader.onload = () => {
         pendingAudio = {
           audioData: String(reader.result || ''),
-          durationSec: 0
+          durationSec: 0,
+          fileName: file.name,
+          mimeType: file.type || 'audio/mpeg',
+          isAttachment: false
         };
         updateVoiceUI(dict.voiceReady(file.name), false);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const attachmentFileInput = document.getElementById('attachmentFileInput');
+  if (attachmentFileInput) {
+    attachmentFileInput.addEventListener('change', () => {
+      const dict = t();
+      const file = attachmentFileInput.files && attachmentFileInput.files[0];
+      if (!file) return;
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        attachmentFileInput.value = '';
+        pendingAudio = null;
+        updateVoiceUI(dict.voiceTooLarge, false);
+        return;
+      }
+      const isAudio = Boolean(file.type && file.type.startsWith('audio/'));
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingAudio = {
+          audioData: isAudio ? String(reader.result || '') : '',
+          attachmentData: String(reader.result || ''),
+          durationSec: 0,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          isAttachment: !isAudio
+        };
+        updateVoiceUI(dict.attachmentReady(file.name), false);
       };
       reader.readAsDataURL(file);
     });
@@ -844,9 +935,10 @@
       const dict = t();
       const saved = getSavedSession();
       const inputEl = document.getElementById('newMsgText');
-      const text = inputEl ? inputEl.value.trim() : '';
-      const hasVoice = Boolean(pendingAudio && pendingAudio.audioData);
-      if (!hasValidSessionShape(saved) || (!text && !hasVoice)) return;
+      const rawText = inputEl ? inputEl.value.trim() : '';
+      const hasMedia = Boolean(pendingAudio && (pendingAudio.audioData || pendingAudio.attachmentData));
+      const text = rawText || (pendingAudio && pendingAudio.fileName ? `📎 ${pendingAudio.fileName}` : '');
+      if (!hasValidSessionShape(saved) || (!text && !hasMedia)) return;
 
       try {
         const payload = {
@@ -855,12 +947,16 @@
           deviceId: getDeviceId(),
           text,
           folder: activeFolder,
-          type: hasVoice ? 'voice' : 'text'
+          type: pendingAudio && pendingAudio.audioData ? 'voice' : (hasMedia ? 'file' : 'text')
         };
 
-        if (hasVoice) {
+        if (pendingAudio && pendingAudio.audioData) {
           payload.audioData = pendingAudio.audioData;
           payload.durationSec = pendingAudio.durationSec || 0;
+        }
+        if (pendingAudio && pendingAudio.fileName) {
+          payload.fileName = pendingAudio.fileName;
+          payload.mimeType = pendingAudio.mimeType || '';
         }
 
         const { res, data } = await postJson('/api/client/messages', payload);
@@ -876,6 +972,23 @@
       }
     });
   }
+
+  window.addEventListener('online', () => {
+    const saved = getSavedSession();
+    if (hasValidSessionShape(saved)) {
+      loadWorkspace(saved);
+    } else {
+      setConnectionState(false);
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    setConnectionState(false);
+    const saved = getSavedSession();
+    if (hasValidSessionShape(saved)) {
+      populateAccountIdentity(saved, false);
+    }
+  });
 
   window.SanadTabsProtocol = {
     boot: bootSession,

@@ -26,8 +26,15 @@ const handleGroupsApi = loadOptionalRouteHandler('./routes/groupsApi', 'handleGr
 const handleVoiceCallsApi = loadOptionalRouteHandler('./routes/voiceCallsApi', 'handleVoiceCallsApi');
 
 const APP_VERSION = '3.0.0';
-const MAX_JSON_BYTES = 4 * 1024 * 1024;
+const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const PROJECT_ROOT = process.cwd();
+const BLOCKED_ROOT_FILES = new Set([
+  'package.json',
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'server.js'
+]);
 
 function loadSafeSessionHelper() {
   const candidates = [
@@ -207,6 +214,12 @@ function findSafeFileInRoots(cleanRelPath, roots) {
       continue;
     }
 
+    const isProjectRoot = rootResolved === path.resolve(PROJECT_ROOT);
+    const isTopLevelFile = !cleanRelPath.includes('/') && !cleanRelPath.includes('\\');
+    if (isProjectRoot && isTopLevelFile && BLOCKED_ROOT_FILES.has(cleanRelPath)) {
+      continue;
+    }
+
     try {
       const stat = fs.statSync(fileResolved);
       if (stat.isFile()) {
@@ -253,7 +266,7 @@ const server = http.createServer(async (req, res) => {
       setCommonHeaders(res, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret'
       });
       res.writeHead(204);
       return res.end();

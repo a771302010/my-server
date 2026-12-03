@@ -4,6 +4,9 @@ const path = require('path');
 const { state, saveState } = require('../core/store');
 const sessionService = require('../services/sessionService');
 
+const DEFAULT_MESSAGES_LIMIT = 50;
+const MAX_MESSAGES_LIMIT = 200;
+
 function loadGroupsService() {
   const candidates = [
     '../services/groupsService',
@@ -37,141 +40,261 @@ function pickParam(source, key) {
   return String(source[key] || '').trim();
 }
 
-async function resolveSession({ token, cardNumber }) {
+function normalizeCard(card) {
+  return String(card || '').trim();
+}
+
+function parseLimit(rawLimit) {
+  const num = Number(rawLimit);
+  if (!Number.isFinite(num) || num <= 0) return DEFAULT_MESSAGES_LIMIT;
+  return Math.min(MAX_MESSAGES_LIMIT, Math.max(1, Math.floor(num)));
+}
+
+function isMemberOfGroup(group, cardNumber) {
+  const cleanCard = normalizeCard(cardNumber);
+  if (!group || !cleanCard) return false;
+  if (normalizeCard(group.ownerCard) === cleanCard) return true;
+  const members = Array.isArray(group.members) ? group.members : [];
+  return members.some((m) => {
+    if (!m) return false;
+    if (typeof m === 'string') return normalizeCard(m) === cleanCard;
+    if (typeof m === 'object') {
+      return normalizeCard(m.cardNumber || m.card || m.id) === cleanCard;
+    }
+    return false;
+  });
+}
+
+async function resolveSession({ token, cardNumber, injectedHelper }) {
   const cleanToken = String(token || '').trim();
-  const cleanCard = String(cardNumber || '').trim();
+  const cleanCard = normalizeCard(cardNumber);
   if (!cleanToken && !cleanCard) return null;
 
-  if (sessionService && typeof sessionService.findSession === 'function') {
-    return sessionService.findSession({ token: cleanToken, cardNumber: cleanCard });
+  const lookupObj = { token: cleanToken, cardNumber: cleanCard };
+
+  if (injectedHelper && typeof injectedHelper.resolveSession === 'function') {
+    const fromService = await injectedHelper.resolveSession(sessionService, lookupObj);
+    if (fromService) return fromService;
+
+    if (cleanToken) {
+      const byToken = await injectedHelper.resolveSession(sessionService, cleanToken);
+      if (byToken) return byToken;
+    }
+
+    if (cleanCard) {
+      const byCard = await injectedHelper.resolveSession(sessionService, cleanCard);
+      if (byCard) return byCard;
+    }
+
+    if (state && state.sessions) {
+      const fromState = await injectedHelper.resolveSession(state.sessions, lookupObj);
+      if (fromState) return fromState;
+    }
   }
+
+  if (sessionService && typeof sessionService.findSession === 'function') {
+    return sessionService.findSession(lookupObj);
+  }
+
   return null;
 }
 
-async function handleGroupsApi({ pathname, method, query, body, sendJson }) {
-  if (pathname === '/api/client/groups' && method === 'GET') {
-    const token = pickParam(query, 'token');
-    const cardNumber = pickParam(query, 'cardNumber');
-    const session = await resolveSession({ token, cardNumber });
-
-    if (!session || !session.activated) {
-      return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
-    }
-
-    const memberCard = cardNumber || session.cardNumber || '';
-    return sendJson(200, {
-      ok: true,
-      groups: groupsService.listGroupsForMember(state, memberCard)
-    });
+async function handleGroupsApi({
+  pathname,
+  method,
+  query,
+  body,
+  sendJson,
+  safeSessionHelper: injectedHelper
+}) {
+  if (!pathname || !pathname.startsWith('/api/client/groups')) {
+    return false;
   }
 
-  if (pathname === '/api/client/groups' && method === 'POST') {
-    const token = pickParam(body, 'token');
-    const cardNumber = pickParam(body, 'cardNumber');
-    const session = await resolveSession({ token, cardNumber });
+  try {
+    if (pathname === '/api/client/groups' && method === 'GET') {
+      const token = pickParam(query, 'token');
+      const cardNumber = pickParam(query, 'cardNumber');
+      const session = await resolveSession({ token, cardNumber, injectedHelper });
 
-    if (!session || !session.activated) {
-      return sendJson(401, { ok: false, message: 'غير مصرح بإنشاء مجموعة قبل التفعيل.' });
+      if (!session || !session.activated) {
+        return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
+      }
+
+      const memberCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const listFn =
+        typeof groupsService.listGroupsForMember === 'function'
+          ? groupsService.listGroupsForMember.bind(groupsService)
+          : () => Object.values((state && state.groups) || {});
+
+      return sendJson(200, {
+        ok: true,
+        groups: listFn(state, memberCard)
+      });
     }
 
-    const result = groupsService.createGroup(state, {
-      name: body && body.name,
-      description: body && body.description,
-      ownerCard: cardNumber || session.cardNumber || '',
-      ownerName: session.subscriberName || '',
-      members: body && body.members
-    });
+    if (pathname === '/api/client/groups' && method === 'POST') {
+      const token = pickParam(body, 'token');
+      const cardNumber = pickParam(body, 'cardNumber');
+      const session = await resolveSession({ token, cardNumber, injectedHelper });
 
-    if (!result.ok) {
-      return sendJson(400, result);
+      if (!session || !session.activated) {
+        return sendJson(401, { ok: false, message: 'غير مصرح بإنشاء مجموعة قبل التفعيل.' });
+      }
+
+      const ownerCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const result = groupsService.createGroup(state, {
+        name: body && body.name,
+        description: body && body.description,
+        ownerCard,
+        ownerName: session.subscriberName || '',
+        members: body && body.members
+      });
+
+      if (!result || !result.ok) {
+        return sendJson(400, result || { ok: false, message: 'تعذر إنشاء المجموعة.' });
+      }
+
+      saveState();
+      return sendJson(200, {
+        ok: true,
+        group: result.group
+      });
     }
 
-    saveState();
-    return sendJson(200, {
-      ok: true,
-      group: result.group
-    });
+    if (pathname === '/api/client/groups/members' && method === 'POST') {
+      const token = pickParam(body, 'token');
+      const cardNumber = pickParam(body, 'cardNumber');
+      const session = await resolveSession({ token, cardNumber, injectedHelper });
+
+      if (!session || !session.activated) {
+        return sendJson(401, { ok: false, message: 'غير مصرح بإضافة أعضاء قبل التفعيل.' });
+      }
+
+      const actorCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const groupId = String((body && body.groupId) || '').trim();
+      const group =
+        typeof groupsService.findGroup === 'function'
+          ? groupsService.findGroup(state, groupId)
+          : null;
+
+      if (!group) {
+        return sendJson(404, { ok: false, message: 'المجموعة غير موجودة.' });
+      }
+
+      if (!isMemberOfGroup(group, actorCard)) {
+        return sendJson(403, { ok: false, message: 'غير مصرح لك بتعديل أعضاء هذه المجموعة.' });
+      }
+
+      const result = groupsService.addMemberToGroup(state, {
+        groupId,
+        memberCard: body && body.memberCard,
+        actorCard
+      });
+
+      if (!result || !result.ok) {
+        return sendJson(400, result || { ok: false, message: 'تعذر إضافة العضو.' });
+      }
+
+      saveState();
+      return sendJson(200, {
+        ok: true,
+        group: result.group
+      });
+    }
+
+    if (pathname === '/api/client/groups/messages' && method === 'GET') {
+      const token = pickParam(query, 'token');
+      const cardNumber = pickParam(query, 'cardNumber');
+      const groupId = pickParam(query, 'groupId');
+      const limit = parseLimit(pickParam(query, 'limit'));
+      const session = await resolveSession({ token, cardNumber, injectedHelper });
+
+      if (!session || !session.activated) {
+        return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
+      }
+
+      const group =
+        typeof groupsService.findGroup === 'function'
+          ? groupsService.findGroup(state, groupId)
+          : null;
+      if (!group) {
+        return sendJson(404, { ok: false, message: 'المجموعة غير موجودة.' });
+      }
+
+      const memberCard = normalizeCard(cardNumber || session.cardNumber || '');
+      if (!isMemberOfGroup(group, memberCard)) {
+        return sendJson(403, { ok: false, message: 'أنت لست عضواً في هذه المجموعة.' });
+      }
+
+      const messages =
+        typeof groupsService.getGroupMessages === 'function'
+          ? groupsService.getGroupMessages(state, group.id, limit)
+          : [];
+
+      return sendJson(200, {
+        ok: true,
+        groupId: group.id,
+        messages
+      });
+    }
+
+    if (pathname === '/api/client/groups/messages' && method === 'POST') {
+      const token = pickParam(body, 'token');
+      const cardNumber = pickParam(body, 'cardNumber');
+      const session = await resolveSession({ token, cardNumber, injectedHelper });
+
+      if (!session || !session.activated) {
+        return sendJson(401, {
+          ok: false,
+          message: 'غير مصرح بإرسال رسائل المجموعة قبل التفعيل.'
+        });
+      }
+
+      const senderCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const groupId = String((body && body.groupId) || '').trim();
+      const group =
+        typeof groupsService.findGroup === 'function'
+          ? groupsService.findGroup(state, groupId)
+          : null;
+
+      if (!group) {
+        return sendJson(404, { ok: false, message: 'المجموعة غير موجودة.' });
+      }
+
+      if (!isMemberOfGroup(group, senderCard)) {
+        return sendJson(403, { ok: false, message: 'أنت لست عضواً في هذه المجموعة.' });
+      }
+
+      const result = groupsService.postGroupMessage(state, {
+        groupId: group.id,
+        senderCard,
+        senderName: session.subscriberName || '',
+        text: body && body.text,
+        audioData: body && body.audioData,
+        audioUrl: body && body.audioUrl,
+        durationSec: body && body.durationSec,
+        attachmentData: body && body.attachmentData,
+        fileName: body && body.fileName,
+        mimeType: body && body.mimeType
+      });
+
+      if (!result || !result.ok) {
+        return sendJson(400, result || { ok: false, message: 'تعذر إرسال رسالة المجموعة.' });
+      }
+
+      saveState();
+      return sendJson(200, {
+        ok: true,
+        messageItem: result.messageItem
+      });
+    }
+
+    return sendJson(404, { ok: false, message: 'مسار المجموعات غير موجود.' });
+  } catch (err) {
+    console.error('[GROUPS-API] Error:', err && err.stack ? err.stack : err);
+    return sendJson(500, { ok: false, message: 'حدث خطأ داخلي في خدمة المجموعات.' });
   }
-
-  if (pathname === '/api/client/groups/members' && method === 'POST') {
-    const token = pickParam(body, 'token');
-    const cardNumber = pickParam(body, 'cardNumber');
-    const session = await resolveSession({ token, cardNumber });
-
-    if (!session || !session.activated) {
-      return sendJson(401, { ok: false, message: 'غير مصرح بإضافة أعضاء قبل التفعيل.' });
-    }
-
-    const result = groupsService.addMemberToGroup(state, {
-      groupId: body && body.groupId,
-      memberCard: body && body.memberCard
-    });
-
-    if (!result.ok) {
-      return sendJson(400, result);
-    }
-
-    saveState();
-    return sendJson(200, {
-      ok: true,
-      group: result.group
-    });
-  }
-
-  if (pathname === '/api/client/groups/messages' && method === 'GET') {
-    const token = pickParam(query, 'token');
-    const cardNumber = pickParam(query, 'cardNumber');
-    const groupId = pickParam(query, 'groupId');
-    const limit = Number(pickParam(query, 'limit') || 50);
-    const session = await resolveSession({ token, cardNumber });
-
-    if (!session || !session.activated) {
-      return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
-    }
-
-    const group = groupsService.findGroup(state, groupId);
-    if (!group) {
-      return sendJson(404, { ok: false, message: 'المجموعة غير موجودة.' });
-    }
-
-    return sendJson(200, {
-      ok: true,
-      groupId: group.id,
-      messages: groupsService.getGroupMessages(state, group.id, limit)
-    });
-  }
-
-  if (pathname === '/api/client/groups/messages' && method === 'POST') {
-    const token = pickParam(body, 'token');
-    const cardNumber = pickParam(body, 'cardNumber');
-    const session = await resolveSession({ token, cardNumber });
-
-    if (!session || !session.activated) {
-      return sendJson(401, { ok: false, message: 'غير مصرح بإرسال رسائل المجموعة قبل التفعيل.' });
-    }
-
-    const result = groupsService.postGroupMessage(state, {
-      groupId: body && body.groupId,
-      senderCard: cardNumber || session.cardNumber || '',
-      senderName: session.subscriberName || '',
-      text: body && body.text,
-      audioData: body && body.audioData,
-      audioUrl: body && body.audioUrl,
-      durationSec: body && body.durationSec
-    });
-
-    if (!result.ok) {
-      return sendJson(400, result);
-    }
-
-    saveState();
-    return sendJson(200, {
-      ok: true,
-      messageItem: result.messageItem
-    });
-  }
-
-  return false;
 }
 
 module.exports = { handleGroupsApi };

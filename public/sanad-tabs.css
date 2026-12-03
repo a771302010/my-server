@@ -23,21 +23,28 @@
   --warn-border: #d97706;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+  max-width: 100%;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
+  width: 100%;
   background: var(--bg-page);
   color: var(--text-main);
   font-family: Tahoma, Arial, sans-serif;
   font-size: 16px;
   overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
 }
 
 .sanad-shell {
+  width: 100%;
   max-width: 760px;
   margin: 12px auto;
   padding: 0 12px 120px;
@@ -66,7 +73,9 @@ html, body {
 h1 {
   margin: 0;
   font-size: 19px;
+  line-height: 1.45;
   color: var(--sky-bright);
+  word-break: break-word;
 }
 
 .protocol-pill {
@@ -80,6 +89,7 @@ h1 {
 
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -106,7 +116,9 @@ label {
   color: var(--text-label);
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
   width: 100%;
   margin-top: 6px;
   padding: 12px;
@@ -116,9 +128,12 @@ input, select, textarea {
   color: #ffffff;
   font-family: inherit;
   font-size: 16px;
+  line-height: 1.45;
 }
 
-input:focus, select:focus, textarea:focus {
+input:focus,
+select:focus,
+textarea:focus {
   outline: none;
   border-color: var(--sky-bright);
 }
@@ -131,6 +146,17 @@ button {
   font-weight: bold;
   cursor: pointer;
   font-size: 15px;
+  line-height: 1.4;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--sky-bright);
+  outline-offset: 2px;
 }
 
 .btn-primary {
@@ -150,12 +176,20 @@ button {
   border: 1px solid var(--border-input);
 }
 
+.btn-secondary:hover {
+  background: #273549;
+}
+
 .btn-ghost {
   padding: 8px 12px;
   font-size: 13px;
   background: var(--bg-panel);
   color: var(--text-main);
   border: 1px solid var(--border-main);
+}
+
+.btn-ghost:hover {
+  border-color: var(--border-input);
 }
 
 .full {
@@ -173,6 +207,7 @@ button {
   border-radius: 8px;
   font-size: 14px;
   line-height: 1.6;
+  word-break: break-word;
 }
 
 .err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
@@ -246,6 +281,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -301,8 +337,9 @@ button {
 
 .messages-feed {
   margin-top: 10px;
-  max-height: 360px;
+  max-height: 380px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .msg-item {
@@ -310,6 +347,7 @@ button {
   padding: 9px 0;
   font-size: 14px;
   line-height: 1.6;
+  word-break: break-word;
 }
 
 .msg-item:last-child {
@@ -333,6 +371,7 @@ button {
   display: grid;
   gap: 8px;
   font-size: 14px;
+  word-break: break-word;
 }
 
 @media (max-width: 560px) {

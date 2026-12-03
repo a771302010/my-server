@@ -1,43 +1,87 @@
 (() => {
   'use strict';
 
+  const ALLOWED_KINDS = ['text', 'voice', 'image', 'video', 'file', 'system'];
+  const ALLOWED_CALL_STATUSES = ['ringing', 'active', 'missed', 'rejected', 'ended'];
+
   function sanitizeId(rawId, fallback = '88000000') {
     const clean = String(rawId || '').replace(/[^a-zA-Z0-9_+-]/g, '').trim();
     return clean || fallback;
   }
 
   function sanitizeText(rawText, maxLen = 4000) {
-    return String(rawText || '').trim().slice(0, maxLen);
+    const safeMax = Math.max(1, Number(maxLen) || 4000);
+    return String(rawText || '').trim().slice(0, safeMax);
   }
 
-  function buildEnvelope({ threadId, senderId, text, kind = 'text', meta = {} }) {
+  function normalizeKind(rawKind) {
+    const clean = String(rawKind || 'text').trim().toLowerCase();
+    return ALLOWED_KINDS.includes(clean) ? clean : 'text';
+  }
+
+  function normalizeMeta(rawMeta) {
+    if (!rawMeta || typeof rawMeta !== 'object' || Array.isArray(rawMeta)) {
+      return {};
+    }
+    return { ...rawMeta };
+  }
+
+  function buildEnvelope({ threadId, senderId, text, kind = 'text', meta = {} } = {}) {
     const safeThread = sanitizeId(threadId, '88102030');
     const safeSender = sanitizeId(senderId, '88000000');
     const safeText = sanitizeText(text);
+    const safeKind = normalizeKind(kind);
     const now = new Date();
     const time = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
     return {
       id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       threadId: safeThread,
       senderId: safeSender,
       text: safeText,
-      kind,
+      kind: safeKind,
       time,
       createdAt: now.toISOString(),
-      status: typeof navigator !== 'undefined' && navigator.onLine === false ? 'sent' : 'read',
-      meta: typeof meta === 'object' && meta !== null ? meta : {}
+      status: isOffline ? 'sent' : 'read',
+      meta: normalizeMeta(meta)
     };
   }
 
-  function buildCallRecord({ targetId, mode = 'audio', callerId = '88000000' }) {
+  function isValidEnvelope(envelope) {
+    if (!envelope || typeof envelope !== 'object') return false;
+    return Boolean(
+      typeof envelope.id === 'string' &&
+        envelope.id.trim() &&
+        typeof envelope.threadId === 'string' &&
+        envelope.threadId.trim() &&
+        typeof envelope.senderId === 'string' &&
+        envelope.senderId.trim()
+    );
+  }
+
+  function buildCallRecord({
+    targetId,
+    mode = 'audio',
+    callerId = '88000000',
+    status = 'ringing',
+    durationSec = 0
+  } = {}) {
     const now = new Date();
+    const rawMode = String(mode || 'audio').trim().toLowerCase();
+    const isVideo = rawMode === 'video' || rawMode.includes('فيديو');
+    const cleanStatus = ALLOWED_CALL_STATUSES.includes(String(status || '').trim().toLowerCase())
+      ? String(status).trim().toLowerCase()
+      : 'ringing';
+
     return {
       id: `call-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      callerId: sanitizeId(callerId),
+      callerId: sanitizeId(callerId, '88000000'),
       targetId: sanitizeId(targetId, '88102030'),
-      mode: mode === 'video' ? 'مكالمة فيديو' : 'اتصال صوتي',
-      callType: mode === 'video' ? 'video' : 'audio',
+      mode: isVideo ? 'مكالمة فيديو' : 'اتصال صوتي',
+      callType: isVideo ? 'video' : 'audio',
+      status: cleanStatus,
+      durationSec: Math.max(0, Number(durationSec) || 0),
       time: now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
       createdAt: now.toISOString()
     };
@@ -46,7 +90,9 @@
   const api = {
     sanitizeId,
     sanitizeText,
+    normalizeKind,
     buildEnvelope,
+    isValidEnvelope,
     buildCallRecord
   };
 

@@ -4,6 +4,7 @@ const crypto = require('crypto');
 
 const MAX_CALL_HISTORY = 300;
 const ALLOWED_STATUSES = ['ringing', 'active', 'ended', 'missed', 'rejected'];
+const ALLOWED_CALL_TYPES = ['voice', 'video'];
 
 function normalizeCard(rawCard) {
   return String(rawCard || '').replace(/\D/g, '').trim();
@@ -11,6 +12,12 @@ function normalizeCard(rawCard) {
 
 function normalizeCallId(rawId) {
   return String(rawId || '').trim().toUpperCase();
+}
+
+function normalizeCallType(rawType) {
+  const clean = String(rawType || 'voice').trim().toLowerCase();
+  if (clean === 'audio') return 'voice';
+  return ALLOWED_CALL_TYPES.includes(clean) ? clean : 'voice';
 }
 
 function ensureCallsStore(stateObj) {
@@ -21,9 +28,23 @@ function ensureCallsStore(stateObj) {
   return target.voiceCalls;
 }
 
+function findVoiceCall(stateObj, callId) {
+  const calls = ensureCallsStore(stateObj);
+  const targetId = normalizeCallId(callId);
+  if (!targetId) return null;
+  return calls.find((c) => c && normalizeCallId(c.id) === targetId) || null;
+}
+
 function startVoiceCall(
   stateObj,
-  { callerCard = '', callerName = '', calleeCard = '', calleeTarget = '', channel = 'web' } = {}
+  {
+    callerCard = '',
+    callerName = '',
+    calleeCard = '',
+    calleeTarget = '',
+    channel = 'web',
+    callType = 'voice'
+  } = {}
 ) {
   const cleanCaller = normalizeCard(callerCard);
   const cleanCallee = normalizeCard(calleeCard);
@@ -33,17 +54,23 @@ function startVoiceCall(
     return { ok: false, code: 'CALLER_REQUIRED', message: 'رقم بطاقة المتصل مطلوب.' };
   }
   if (!cleanCallee && !cleanTarget) {
-    return { ok: false, code: 'CALLEE_REQUIRED', message: 'رقم البطاقة المطلوب أو وجهة الاتصال مطلوبة.' };
+    return {
+      ok: false,
+      code: 'CALLEE_REQUIRED',
+      message: 'رقم البطاقة المطلوب أو وجهة الاتصال مطلوبة.'
+    };
   }
 
   const calls = ensureCallsStore(stateObj);
+  const normalizedType = normalizeCallType(callType);
   const call = {
     id: 'CALL-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+    callType: normalizedType,
     callerCard: cleanCaller,
     callerName: String(callerName || '').trim() || `بطاقة ${cleanCaller}`,
     calleeCard: cleanCallee,
     calleeTarget: cleanTarget || (cleanCallee ? `بطاقة ${cleanCallee}` : ''),
-    channel: String(channel || 'web').trim().toLowerCase(),
+    channel: String(channel || 'web').trim().toLowerCase() || 'web',
     status: 'ringing',
     durationSec: 0,
     startedAt: new Date().toISOString(),
@@ -60,7 +87,6 @@ function startVoiceCall(
 }
 
 function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec = 0 } = {}) {
-  const calls = ensureCallsStore(stateObj);
   const targetId = normalizeCallId(callId);
   const nextStatus = String(status || '').trim().toLowerCase();
 
@@ -71,12 +97,13 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
     return { ok: false, code: 'INVALID_CALL_STATUS', message: 'حالة المكالمة غير صالحة.' };
   }
 
-  const call = calls.find((c) => c && normalizeCallId(c.id) === targetId);
+  const call = findVoiceCall(stateObj, targetId);
   if (!call) {
     return { ok: false, code: 'CALL_NOT_FOUND', message: 'المكالمة غير موجودة.' };
   }
 
-  const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
   call.status = nextStatus;
 
   if (nextStatus === 'active' && !call.answeredAt) {
@@ -85,12 +112,14 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
 
   if (['ended', 'missed', 'rejected'].includes(nextStatus)) {
     call.endedAt = nowIso;
-    const explicitDuration = Number(durationSec || 0);
-    if (explicitDuration > 0) {
-      call.durationSec = Math.max(0, Math.min(86400, Math.round(explicitDuration)));
+    const rawDuration = Number(durationSec);
+    if (Number.isFinite(rawDuration) && rawDuration > 0) {
+      call.durationSec = Math.max(0, Math.min(86400, Math.round(rawDuration)));
     } else if (call.answeredAt) {
-      const elapsed = Math.max(0, Math.round((Date.now() - Date.parse(call.answeredAt)) / 1000));
-      call.durationSec = elapsed;
+      const answeredMs = Date.parse(call.answeredAt);
+      if (Number.isFinite(answeredMs)) {
+        call.durationSec = Math.max(0, Math.round((nowMs - answeredMs) / 1000));
+      }
     }
   }
 
@@ -106,14 +135,18 @@ function listVoiceCallsForCard(stateObj, cardNumber = '', limit = 50) {
     .filter((c) => {
       if (!c || typeof c !== 'object') return false;
       if (!cleanCard) return true;
-      return normalizeCard(c.callerCard) === cleanCard || normalizeCard(c.calleeCard) === cleanCard;
+      return (
+        normalizeCard(c.callerCard) === cleanCard || normalizeCard(c.calleeCard) === cleanCard
+      );
     })
     .slice(0, safeLimit);
 }
 
 module.exports = {
   ALLOWED_STATUSES,
+  ALLOWED_CALL_TYPES,
   ensureCallsStore,
+  findVoiceCall,
   startVoiceCall,
   updateVoiceCallStatus,
   listVoiceCallsForCard

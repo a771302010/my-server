@@ -19,10 +19,11 @@
     :root {
       --bg-page: #111827;
       --bg-card: #1f2937;
-      --bg-panel: #111827;
+      --bg-panel: #0b1120;
       --border-main: #374151;
       --border-input: #4b5563;
       --text-main: #f9fafb;
+      --text-muted: #9ca3af;
       --text-label: #e5e7eb;
       --accent-amber: #d97706;
       --accent-amber-hover: #b45309;
@@ -53,21 +54,40 @@
 
     .box {
       width: 100%;
-      max-width: 720px;
+      max-width: 760px;
       margin: 14px auto;
       background: var(--bg-card);
       border: 1px solid var(--border-main);
-      border-radius: 12px;
-      padding: 18px 16px 140px;
+      border-radius: 14px;
+      padding: 18px 16px 120px;
       overflow-x: hidden;
     }
 
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
     h1 {
-      margin: 0 0 12px;
+      margin: 0;
       font-size: 19px;
       line-height: 1.5;
       color: var(--title-amber);
       word-break: break-word;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(2, 132, 199, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+      font-weight: bold;
     }
 
     label {
@@ -106,14 +126,14 @@
     }
 
     button {
-      flex: 1 1 180px;
+      flex: 1 1 170px;
       padding: 12px 14px;
       border-radius: 8px;
       background: var(--accent-amber);
       color: #ffffff;
       border: 0;
       font-family: inherit;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: bold;
       cursor: pointer;
       line-height: 1.4;
@@ -140,7 +160,7 @@
     button.approve {
       flex: 0 0 auto;
       padding: 8px 12px;
-      font-size: 14px;
+      font-size: 13.5px;
       background: var(--accent-sky);
       margin-top: 8px;
     }
@@ -149,11 +169,29 @@
       background: var(--accent-sky-hover);
     }
 
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .summary-pill {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-main);
+      border-radius: 8px;
+      padding: 6px 10px;
+      color: var(--text-label);
+    }
+
     .panel {
       background: var(--bg-panel);
+      border: 1px solid var(--border-main);
       padding: 12px;
       border-radius: 8px;
-      margin-top: 14px;
+      margin-top: 10px;
       font-size: 14px;
       line-height: 1.65;
       word-break: break-word;
@@ -162,7 +200,7 @@
 
     .row-item {
       padding: 10px 0;
-      border-bottom: 1px solid var(--bg-card);
+      border-bottom: 1px solid var(--border-main);
     }
 
     .row-item:last-child {
@@ -175,6 +213,7 @@
 
     pre {
       background: var(--bg-panel);
+      border: 1px solid var(--border-main);
       padding: 12px;
       border-radius: 8px;
       overflow: auto;
@@ -187,10 +226,13 @@
 </head>
 <body>
   <main class="box">
-    <h1>لوحة إدارة منظومة سند (مسار الإدارة المفصول /admin)</h1>
+    <div class="header-row">
+      <h1>لوحة إدارة منظومة سند (مسار الإدارة المفصول /admin)</h1>
+      <span class="badge" id="sessionStatusBadge">بانتظار رمز الإدارة</span>
+    </div>
 
     <label for="adminSecret">رمز الإدارة (Admin Secret)</label>
-    <input id="adminSecret" type="password" value="1100" autocomplete="off" />
+    <input id="adminSecret" type="password" placeholder="أدخل رمز الإدارة" autocomplete="off" />
 
     <label for="tierSelect">فئة البطاقة</label>
     <select id="tierSelect">
@@ -201,11 +243,17 @@
     </select>
 
     <label for="subName">اسم المشترك لإصدار بطاقة جديدة</label>
-    <input id="subName" placeholder="اسم المشترك" />
+    <input id="subName" placeholder="اسم المشترك (اختياري أو حسب المطلوب)" autocomplete="off" />
 
     <div class="btn-row">
       <button id="issueBtn" type="button">إصدار بطاقة جديدة</button>
       <button id="loadBtn" class="secondary" type="button">تحديث البطاقات وسجل السنترال</button>
+      <button id="clearSessionBtn" class="secondary" type="button">مسح رمز الجلسة</button>
+    </div>
+
+    <div class="summary-strip" id="summaryStrip">
+      <span class="summary-pill" id="ordersCountPill">الطلبات: 0</span>
+      <span class="summary-pill" id="cardsCountPill">البطاقات: 0</span>
     </div>
 
     <div id="ordersPanel" class="panel">لا توجد طلبات دفع معروضة بعد.</div>
@@ -213,13 +261,45 @@
   </main>
 
   <script>
+    const SESSION_SECRET_KEY = 'sanad_admin_session_secret_v1';
     const outEl = document.getElementById('out');
     const ordersPanel = document.getElementById('ordersPanel');
     const issueBtn = document.getElementById('issueBtn');
     const loadBtn = document.getElementById('loadBtn');
+    const clearSessionBtn = document.getElementById('clearSessionBtn');
+    const secretInput = document.getElementById('adminSecret');
+    const badgeEl = document.getElementById('sessionStatusBadge');
+    const ordersCountPill = document.getElementById('ordersCountPill');
+    const cardsCountPill = document.getElementById('cardsCountPill');
+
+    try {
+      const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
+      if (savedSecret && !secretInput.value) {
+        secretInput.value = savedSecret;
+      }
+    } catch (_) {}
 
     function getSecret() {
-      return document.getElementById('adminSecret').value.trim();
+      const val = secretInput.value.trim();
+      try {
+        if (val) sessionStorage.setItem(SESSION_SECRET_KEY, val);
+      } catch (_) {}
+      return val;
+    }
+
+    function setBadge(text) {
+      if (badgeEl) badgeEl.textContent = text;
+    }
+
+    function updateSummary(data) {
+      const orders = Array.isArray(data && data.paidOrders) ? data.paidOrders : [];
+      const cards = Array.isArray(data && data.cards)
+        ? data.cards
+        : Array.isArray(data && data.subscribers)
+          ? data.subscribers
+          : [];
+      if (ordersCountPill) ordersCountPill.textContent = `الطلبات: ${orders.length}`;
+      if (cardsCountPill) cardsCountPill.textContent = `البطاقات: ${cards.length}`;
     }
 
     function writeOutput(payload) {
@@ -228,15 +308,26 @@
     }
 
     async function adminPost(url, body) {
+      const secret = getSecret();
       const res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-admin-secret': getSecret()
+          'x-admin-secret': secret
         },
         body: JSON.stringify(body)
       });
-      const data = await res.json();
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = { ok: res.ok, status: res.status };
+      }
+      if (res.ok && data && data.ok !== false) {
+        setBadge('جلسة إدارة نشطة');
+      } else if (res.status === 401 || res.status === 403) {
+        setBadge('رمز الإدارة غير صحيح');
+      }
       return { res, data };
     }
 
@@ -258,7 +349,7 @@
         const isPending = order.status === 'pending_payment';
         const statusText = isPending
           ? 'بانتظار الدفع / الاعتماد'
-          : `معتمد ✅ (بطاقة: ${order.issuedCardNumber || '-'} / كود: ${order.issuedCode || '-'})`;
+          : `معتمد (بطاقة: ${order.issuedCardNumber || '-'} / كود: ${order.issuedCode || '-'})`;
 
         const idStrong = document.createElement('strong');
         idStrong.textContent = order.orderId || '';
@@ -295,12 +386,17 @@
     }
 
     async function loadOverview() {
+      if (!getSecret()) {
+        writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
+        return;
+      }
       loadBtn.disabled = true;
       try {
         const { data } = await adminPost('/api/admin/overview', {
           adminSecret: getSecret()
         });
         writeOutput(data);
+        updateSummary(data);
         renderOrders(data && data.paidOrders);
       } catch (err) {
         writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر تحميل البيانات' });
@@ -316,6 +412,10 @@
     });
 
     issueBtn.addEventListener('click', async () => {
+      if (!getSecret()) {
+        writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
+        return;
+      }
       issueBtn.disabled = true;
       try {
         const { data } = await adminPost('/api/admin/cards/issue', {
@@ -324,11 +424,23 @@
           subscriberName: document.getElementById('subName').value.trim()
         });
         writeOutput(data);
+        if (data && data.ok !== false) {
+          await loadOverview();
+        }
       } catch (err) {
         writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر إصدار البطاقة' });
       } finally {
         issueBtn.disabled = false;
       }
+    });
+
+    clearSessionBtn.addEventListener('click', () => {
+      secretInput.value = '';
+      try {
+        sessionStorage.removeItem(SESSION_SECRET_KEY);
+      } catch (_) {}
+      setBadge('بانتظار رمز الإدارة');
+      writeOutput('تم مسح رمز الجلسة من المتصفح.');
     });
 
     loadBtn.addEventListener('click', loadOverview);

@@ -12,6 +12,7 @@ const MAX_PAID_ORDERS = 500;
 const MAX_STORED_MESSAGES = 200;
 const WORKSPACE_MESSAGES_LIMIT = 30;
 const MAX_AUDIO_DATA_CHARS = 2600000;
+const MAX_ATTACHMENT_DATA_CHARS = 3600000;
 
 const DEFAULT_TIER_CATALOG = {
   ESS: {
@@ -256,6 +257,21 @@ function sanitizeAudioData(rawAudio) {
   return str;
 }
 
+function sanitizeAttachmentData(rawData) {
+  const str = String(rawData || '').trim();
+  if (!str) return '';
+  if (str.length > MAX_ATTACHMENT_DATA_CHARS) return null;
+  if (!/^data:[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
+    return '';
+  }
+  return str;
+}
+
+function sanitizeFileName(rawName) {
+  const clean = String(rawName || '').replace(/[^\w\u0600-\u06FF.\- ()]/g, '_').trim();
+  return clean.slice(0, 120);
+}
+
 async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
   const helper =
     injectedHelper && typeof injectedHelper.resolveSession === 'function'
@@ -305,6 +321,18 @@ async function handleClientApi({
   sendJson,
   safeSessionHelper: injectedHelper
 }) {
+  if (pathname === '/api/client/protocol-status' && method === 'GET') {
+    return sendJson(200, {
+      ok: true,
+      protocol: 'session-v4',
+      folders: messageFolderService.DEFAULT_FOLDERS,
+      mediaLimits: {
+        maxAudioBytesApprox: MAX_AUDIO_DATA_CHARS,
+        maxAttachmentBytesApprox: MAX_ATTACHMENT_DATA_CHARS
+      }
+    });
+  }
+
   if (pathname === '/api/client/request-number' && method === 'POST') {
     try {
       const catalog = getTierCatalog();
@@ -438,6 +466,14 @@ async function handleClientApi({
           ok: false,
           code: 'INVALID_CARD_OR_CODE',
           message: 'رقم البطاقة أو رمز التفعيل غير صحيح.'
+        });
+      }
+
+      if (card.status === 'revoked' || card.status === 'suspended') {
+        return sendJson(403, {
+          ok: false,
+          code: 'CARD_INACTIVE',
+          message: 'هذه البطاقة موقوفة أو ملغاة حالياً.'
         });
       }
 
@@ -586,9 +622,11 @@ async function handleClientApi({
   if (pathname === '/api/client/messages' && method === 'POST') {
     const token = String((body && body.token) || '').trim();
     const cardNumber = String((body && body.cardNumber) || '').trim();
-    const text = String((body && body.text) || '').trim();
-    const rawAudioData = body && body.audioData;
-    const cleanAudioData = sanitizeAudioData(rawAudioData);
+    const rawText = String((body && body.text) || '').trim();
+    const cleanAudioData = sanitizeAudioData(body && body.audioData);
+    const cleanAttachmentData = sanitizeAttachmentData(body && body.attachmentData);
+    const fileName = sanitizeFileName(body && body.fileName);
+    const mimeType = String((body && body.mimeType) || '').trim().slice(0, 100);
     const rawAudioUrl = body && body.audioUrl ? String(body.audioUrl).trim() : '';
     const cleanAudioUrl =
       rawAudioUrl && (/^https?:\/\//i.test(rawAudioUrl) || rawAudioUrl.startsWith('/'))
@@ -605,13 +643,16 @@ async function handleClientApi({
       return sendJson(401, { ok: false, message: 'غير مصرح بإرسال الرسائل قبل التفعيل.' });
     }
 
-    if (cleanAudioData === null) {
-      return sendJson(400, { ok: false, message: 'حجم المقطع الصوتي أكبر من الحد المسموح.' });
+    if (cleanAudioData === null || cleanAttachmentData === null) {
+      return sendJson(400, { ok: false, message: 'حجم الملف أو المقطع أكبر من الحد المسموح.' });
     }
 
     const hasAudio = Boolean(cleanAudioData || cleanAudioUrl);
-    if (!text && !hasAudio) {
-      return sendJson(400, { ok: false, message: 'نص الرسالة أو مقطع صوتي مطلوب.' });
+    const hasAttachment = Boolean(cleanAttachmentData || fileName);
+    const text = rawText || (hasAttachment ? `📎 ${fileName}` : '');
+
+    if (!text && !hasAudio && !hasAttachment) {
+      return sendJson(400, { ok: false, message: 'نص الرسالة أو مرفق أو مقطع صوتي مطلوب.' });
     }
 
     ensureClientState();
@@ -629,10 +670,15 @@ async function handleClientApi({
     const msg = {
       id: 'MSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
       sender: session.subscriberName || `بطاقة ${session.cardNumber}`,
-      type: hasAudio ? 'voice' : 'text',
+      senderCardNumber: session.cardNumber || '',
+      senderChannel: session.primaryChannel || '',
+      type: hasAudio ? 'voice' : hasAttachment ? 'file' : 'text',
       text: text.slice(0, 2000),
       audioData: cleanAudioData || '',
       audioUrl: cleanAudioUrl || '',
+      attachmentData: cleanAttachmentData || '',
+      fileName: fileName || '',
+      mimeType: mimeType || '',
       durationSec,
       direction,
       sentBySubscriber: direction === 'outgoing',

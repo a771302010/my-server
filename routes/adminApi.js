@@ -3,9 +3,18 @@
 const crypto = require('crypto');
 const { state, saveState, TIER_CATALOG } = require('../core/store');
 
+let settingsSecret = '';
+try {
+  const settings = require('../config/settings');
+  if (settings && typeof settings.ADMIN_SECRET === 'string') {
+    settingsSecret = settings.ADMIN_SECRET.trim();
+  }
+} catch (_) {}
+
 const ADMIN_PASSCODE = String(process.env.SANAD_ADMIN_PASSCODE || '1100').trim();
 const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const OVERVIEW_RECENT_LIMIT = 50;
+const AUDIT_LOG_MAX_ITEMS = 200;
 
 const FALLBACK_CATALOG = {
   ESS: { code: 'ESS', label: 'القياسية الأساسية', priceUsd: 0 },
@@ -24,10 +33,29 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function extractBearerToken(req) {
+  const authHeader = String((req && req.headers && req.headers.authorization) || '').trim();
+  if (!authHeader) return '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  return match ? String(match[1] || '').trim() : '';
+}
+
+function matchesAnySecret(candidate) {
+  if (!candidate) return false;
+  if (safeEqual(candidate, ADMIN_PASSCODE)) return true;
+  if (settingsSecret && safeEqual(candidate, settingsSecret)) return true;
+  return false;
+}
+
 function isAuthorized(req, body) {
   const headerSecret = String((req && req.headers && req.headers['x-admin-secret']) || '').trim();
+  const bearerSecret = extractBearerToken(req);
   const bodySecret = body && body.adminSecret ? String(body.adminSecret).trim() : '';
-  return safeEqual(headerSecret, ADMIN_PASSCODE) || safeEqual(bodySecret, ADMIN_PASSCODE);
+  return (
+    matchesAnySecret(headerSecret) ||
+    matchesAnySecret(bearerSecret) ||
+    matchesAnySecret(bodySecret)
+  );
 }
 
 function ensureCardsMap() {
@@ -38,6 +66,24 @@ function ensureCardsMap() {
 function ensurePaidOrdersList() {
   state.paidOrders = Array.isArray(state.paidOrders) ? state.paidOrders : [];
   return state.paidOrders;
+}
+
+function ensureAuditLogList() {
+  state.auditLog = Array.isArray(state.auditLog) ? state.auditLog : [];
+  return state.auditLog;
+}
+
+function recordAudit(action, details = {}) {
+  const log = ensureAuditLogList();
+  log.unshift({
+    id: `AUD-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`,
+    action: String(action || 'ADMIN_ACTION'),
+    at: new Date().toISOString(),
+    ...details
+  });
+  if (log.length > AUDIT_LOG_MAX_ITEMS) {
+    log.length = AUDIT_LOG_MAX_ITEMS;
+  }
 }
 
 // --- توليد الأكواد والفئات ---
@@ -68,6 +114,12 @@ function getTierInfo(rawTier) {
   };
 }
 
+function sanitizeOptionalContact(val) {
+  if (val === undefined || val === null) return undefined;
+  const cleaned = String(val).trim();
+  return cleaned || null;
+}
+
 function buildCardRecord(cardsObj, options = {}) {
   const tierInfo = getTierInfo(options.tier);
   const cardNumber = generateUniqueCardNumber(cardsObj);
@@ -82,13 +134,16 @@ function buildCardRecord(cardsObj, options = {}) {
     tierLabel: tierInfo.label,
     priceUsd: typeof options.priceUsd === 'number' ? options.priceUsd : tierInfo.priceUsd,
     subscriberName,
+    status: 'active',
     activated: false,
     permanent: true,
     createdAt: new Date().toISOString()
   };
 
-  if (options.email !== undefined) record.email = options.email || null;
-  if (options.phone !== undefined) record.phone = options.phone || null;
+  const email = sanitizeOptionalContact(options.email);
+  const phone = sanitizeOptionalContact(options.phone);
+  if (email !== undefined) record.email = email;
+  if (phone !== undefined) record.phone = phone;
   if (options.approvedFromOrderId) record.approvedFromOrderId = options.approvedFromOrderId;
 
   return record;
@@ -109,10 +164,58 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     const cards = ensureCardsMap();
     const card = buildCardRecord(cards, {
       tier: body && body.tier,
-      subscriberName: body && body.subscriberName
+      subscriberName: body && body.subscriberName,
+      email: body && body.email,
+      phone: body && body.phone
     });
 
     cards[card.cardNumber] = card;
+    recordAudit('CARD_ISSUED', {
+      cardNumber: card.cardNumber,
+      tier: card.tier,
+      subscriberName: card.subscriberName
+    });
+    saveState();
+
+    return sendJson(200, {
+      ok: true,
+      card
+    });
+  }
+
+  if (pathname === '/api/admin/cards/status' && method === 'POST') {
+    const cardNumber = String((body && body.cardNumber) || '').trim();
+    const nextStatus = String((body && body.status) || '').trim().toLowerCase();
+    const allowedStatuses = ['active', 'suspended', 'revoked'];
+
+    if (!cardNumber) {
+      return sendJson(400, { ok: false, message: 'رقم البطاقة مطلوب.' });
+    }
+    if (!allowedStatuses.includes(nextStatus)) {
+      return sendJson(400, { ok: false, message: 'حالة البطاقة غير صالحة.' });
+    }
+
+    const cards = ensureCardsMap();
+    const card = cards[cardNumber];
+    if (!card) {
+      return sendJson(404, { ok: false, message: 'البطاقة غير موجودة.' });
+    }
+
+    card.status = nextStatus;
+    if (nextStatus === 'revoked') {
+      card.revokedAt = new Date().toISOString();
+    } else {
+      card.updatedAt = new Date().toISOString();
+    }
+
+    if (body && typeof body.subscriberName === 'string') {
+      card.subscriberName = body.subscriberName.trim();
+    }
+
+    recordAudit('CARD_STATUS_UPDATED', {
+      cardNumber: card.cardNumber,
+      status: card.status
+    });
     saveState();
 
     return sendJson(200, {
@@ -133,6 +236,16 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       return sendJson(404, { ok: false, message: 'الطلب غير موجود.' });
     }
 
+    if (order.status === 'approved' && order.issuedCardNumber) {
+      const existingCard = ensureCardsMap()[order.issuedCardNumber] || null;
+      return sendJson(200, {
+        ok: true,
+        alreadyApproved: true,
+        order,
+        card: existingCard
+      });
+    }
+
     const cards = ensureCardsMap();
     const card = buildCardRecord(cards, {
       tier: order.tier,
@@ -149,6 +262,11 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     order.issuedCode = card.code;
     order.approvedAt = new Date().toISOString();
 
+    recordAudit('ORDER_APPROVED', {
+      orderId: order.orderId,
+      cardNumber: card.cardNumber,
+      tier: card.tier
+    });
     saveState();
 
     return sendJson(200, {
@@ -165,6 +283,9 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
         ? state.marketAndWeather
         : {};
 
+    if (body && typeof body.stationName === 'string' && body.stationName.trim()) {
+      state.radio.stationName = body.stationName.trim();
+    }
     if (body && typeof body.streamTitle === 'string' && body.streamTitle.trim()) {
       state.radio.streamTitle = body.streamTitle.trim();
     }
@@ -176,6 +297,12 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     }
     state.marketAndWeather.updatedAt = new Date().toISOString();
 
+    recordAudit('BROADCAST_UPDATED', {
+      stationName: state.radio.stationName || '',
+      streamTitle: state.radio.streamTitle || '',
+      weatherUpdated: Boolean(body && body.weather),
+      marketUpdated: Boolean(body && body.marketNote)
+    });
     saveState();
 
     return sendJson(200, {
@@ -186,13 +313,12 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
   }
 
   if (pathname === '/api/admin/overview' && (method === 'POST' || method === 'GET')) {
-    const cardsList = Object.values(state.cards || {});
+    const cardsList = Object.values(ensureCardsMap());
     const logsList = Array.isArray(state.dispatchLogs)
       ? state.dispatchLogs.slice(0, OVERVIEW_RECENT_LIMIT)
       : [];
-    const ordersList = Array.isArray(state.paidOrders)
-      ? state.paidOrders.slice(0, OVERVIEW_RECENT_LIMIT)
-      : [];
+    const ordersList = ensurePaidOrdersList().slice(0, OVERVIEW_RECENT_LIMIT);
+    const auditList = ensureAuditLogList().slice(0, OVERVIEW_RECENT_LIMIT);
 
     return sendJson(200, {
       ok: true,
@@ -200,7 +326,9 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       cards: cardsList,
       dispatchLogs: logsList,
       paidOrdersCount: ordersList.length,
-      paidOrders: ordersList
+      paidOrders: ordersList,
+      auditLogCount: auditList.length,
+      auditLog: auditList
     });
   }
 

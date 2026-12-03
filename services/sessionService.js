@@ -19,24 +19,55 @@ function buildPermanentFlags(timestamp) {
   };
 }
 
+function normalizeLookupInput(lookup) {
+  if (!lookup) return { token: '', cardNumber: '' };
+  if (typeof lookup === 'string') {
+    const clean = lookup.trim();
+    const withoutPrefix = clean.startsWith('card:') ? clean.slice(5).trim() : '';
+    return {
+      token: withoutPrefix ? '' : clean,
+      cardNumber: withoutPrefix || (/^88\d{6}$/.test(clean) ? clean : '')
+    };
+  }
+  return {
+    token: String(lookup.token || '').trim(),
+    cardNumber: String(lookup.cardNumber || '').trim()
+  };
+}
+
 function createPermanentSession({ cardNumber, code, contactCheck, subscriberName }) {
   const sessions = ensureSessionsStore();
   const cleanCard = String(cardNumber || '').trim();
-  const token = crypto.randomBytes(SESSION_TOKEN_BYTES).toString('hex');
+  const cleanCode = String(code || '').trim();
   const now = new Date().toISOString();
   const contact = contactCheck && typeof contactCheck === 'object' ? contactCheck : {};
 
+  const existingByCard = cleanCard ? sessions[`card:${cleanCard}`] : null;
+  const token =
+    existingByCard && typeof existingByCard.token === 'string' && existingByCard.token.trim()
+      ? existingByCard.token.trim()
+      : crypto.randomBytes(SESSION_TOKEN_BYTES).toString('hex');
+
   const session = {
+    ...(existingByCard && typeof existingByCard === 'object' ? existingByCard : {}),
     token,
     cardNumber: cleanCard,
-    code,
-    subscriberName: subscriberName || '',
-    email: contact.email || null,
-    phone: contact.phone || null,
-    primaryChannel: contact.primaryChannel || '',
-    targetAddress: contact.targetAddress || '',
+    code: cleanCode || (existingByCard ? existingByCard.code : ''),
+    subscriberName:
+      typeof subscriberName === 'string' && subscriberName.trim()
+        ? subscriberName.trim()
+        : existingByCard && existingByCard.subscriberName
+          ? existingByCard.subscriberName
+          : '',
+    email: contact.email !== undefined ? contact.email || null : existingByCard ? existingByCard.email || null : null,
+    phone: contact.phone !== undefined ? contact.phone || null : existingByCard ? existingByCard.phone || null : null,
+    primaryChannel:
+      contact.primaryChannel || (existingByCard ? existingByCard.primaryChannel || '' : ''),
+    targetAddress:
+      contact.targetAddress || (existingByCard ? existingByCard.targetAddress || '' : ''),
     ...buildPermanentFlags(now),
-    createdAt: now
+    createdAt: existingByCard && existingByCard.createdAt ? existingByCard.createdAt : now,
+    updatedAt: now
   };
 
   sessions[token] = session;
@@ -48,16 +79,20 @@ function createPermanentSession({ cardNumber, code, contactCheck, subscriberName
   return session;
 }
 
-function resolvePermanentSession({ token, cardNumber }) {
+function findSession(lookup) {
   const sessions = ensureSessionsStore();
-  const cleanToken = String(token || '').trim();
-  const cleanCard = String(cardNumber || '').trim();
+  const { token, cardNumber } = normalizeLookupInput(lookup);
+  if (!token && !cardNumber) return null;
 
-  const session =
-    (cleanToken && sessions[cleanToken]) ||
-    (cleanCard && sessions[`card:${cleanCard}`]) ||
-    null;
+  return (
+    (token && sessions[token]) ||
+    (cardNumber && sessions[`card:${cardNumber}`]) ||
+    null
+  );
+}
 
+function resolvePermanentSession({ token, cardNumber }) {
+  const session = findSession({ token, cardNumber });
   if (!session || !session.activated) {
     return null;
   }
@@ -65,6 +100,25 @@ function resolvePermanentSession({ token, cardNumber }) {
   Object.assign(session, buildPermanentFlags(new Date().toISOString()));
   saveState();
   return session;
+}
+
+function revokeSession(lookup) {
+  const sessions = ensureSessionsStore();
+  const session = findSession(lookup);
+  if (!session) return false;
+
+  const cleanCard = String(session.cardNumber || '').trim();
+  const cleanToken = String(session.token || '').trim();
+
+  if (cleanToken && sessions[cleanToken]) {
+    delete sessions[cleanToken];
+  }
+  if (cleanCard && sessions[`card:${cleanCard}`]) {
+    delete sessions[`card:${cleanCard}`];
+  }
+
+  saveState();
+  return true;
 }
 
 function toClientSafeSession(session) {
@@ -84,6 +138,8 @@ function toClientSafeSession(session) {
 
 module.exports = {
   createPermanentSession,
+  findSession,
   resolvePermanentSession,
+  revokeSession,
   toClientSafeSession
 };

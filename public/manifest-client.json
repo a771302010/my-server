@@ -1,13 +1,16 @@
 {
   "name": "منظومة سند – بوابة المشتركين",
   "short_name": "سند",
+  "description": "بوابة المشتركين في منظومة سند للاتصالات الذكية والرسائل والإذاعة والخدمات الرقمية.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
   "icons": [
     {
       "src": "/icons/client-icon.jpg",
@@ -20,6 +23,38 @@
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any"
+    },
+    {
+      "src": "/icons/client-icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "الرسائل والتنبيهات",
+      "short_name": "الرسائل",
+      "url": "/?tab=messages",
+      "icons": [
+        {
+          "src": "/icons/client-icon.jpg",
+          "sizes": "192x192",
+          "type": "image/jpeg"
+        }
+      ]
+    },
+    {
+      "name": "راديو سند",
+      "short_name": "الراديو",
+      "url": "/?tab=radio",
+      "icons": [
+        {
+          "src": "/icons/client-icon.jpg",
+          "sizes": "192x192",
+          "type": "image/jpeg"
+        }
+      ]
     }
   ]
 }

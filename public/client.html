@@ -20,7 +20,9 @@
     .status-strip {
       display: flex;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
       margin-bottom: 10px;
       min-height: 28px;
     }
@@ -41,9 +43,11 @@
       box-shadow: 0 0 14px rgba(56, 189, 248, 0.55), 0 0 26px rgba(56, 189, 248, 0.28);
     }
 
-    .status-connected.is-local,
-    .status-connected:not(.is-online) {
-      display: none;
+    .status-connected.is-offline {
+      background-color: rgba(71, 85, 105, 0.28);
+      border-color: rgba(148, 163, 184, 0.45);
+      color: #cbd5e1;
+      box-shadow: none;
     }
 
     .calm-dot {
@@ -53,6 +57,49 @@
       background-color: #7dd3fc;
       opacity: 1;
       box-shadow: 0 0 8px #38bdf8, 0 0 16px #38bdf8, 0 0 26px rgba(56, 189, 248, 0.9);
+    }
+
+    .status-connected.is-offline .calm-dot {
+      background-color: #64748b;
+      box-shadow: none;
+      opacity: 0.7;
+    }
+
+    .quick-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 10px;
+    }
+
+    .quick-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e0f2fe;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .quick-action-btn:hover {
+      border-color: rgba(125, 211, 252, 0.75);
+      background: rgba(30, 41, 59, 0.92);
+    }
+
+    .msg-search-input {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.8);
+      color: #f8fafc;
+      font-size: 13.5px;
     }
 
     .folders-bar {
@@ -122,6 +169,16 @@
       font-size: 12px;
       color: #cbd5e1;
     }
+
+    .call-strip-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 23, 42, 0.75);
+      font-size: 13px;
+      color: #e2e8f0;
+    }
   </style>
 </head>
 <body>
@@ -181,6 +238,7 @@
           <span id="statusPrefix">الحالة:</span>
           <span class="status-label">متصل</span>
         </span>
+        <span id="connectionMetaBadge" class="sync-tag">جلسة دائمة v4</span>
       </div>
 
       <!-- Structured Tab Bar -->
@@ -207,6 +265,14 @@
             <span id="syncState" class="sync-tag">متصل</span>
           </div>
 
+          <div class="quick-actions-row" role="group" aria-label="إجراءات سريعة للمكالمات والمجموعات">
+            <button type="button" class="quick-action-btn" id="quickVoiceCallBtn">🔊 اتصال صوتي</button>
+            <button type="button" class="quick-action-btn" id="quickVideoCallBtn">📹 مكالمة فيديو</button>
+            <button type="button" class="quick-action-btn" id="quickGroupsBtn">🌐 المجموعات والمجتمعات</button>
+          </div>
+
+          <div id="callProtocolBanner" class="call-strip-box hidden" role="status" aria-live="polite"></div>
+
           <div class="folders-bar" role="group" aria-label="مجلدات الرسائل والتنبيهات">
             <button type="button" class="folder-btn active" data-folder="inbox" id="folderBtnInbox">
               <span>الوارد</span>
@@ -230,6 +296,8 @@
             </button>
           </div>
 
+          <input id="messagesSearchInput" class="msg-search-input" type="search" placeholder="ابحث في الرسائل أو المرسلين أو المجموعات..." />
+
           <div id="messagesList" class="messages-feed"></div>
           <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
 
@@ -237,6 +305,8 @@
             <button id="voiceRecordBtn" class="voice-btn" type="button">تسجيل رسالة صوتية</button>
             <label for="voiceFileInput" class="voice-btn" style="margin-top:0;">إرفاق صوت</label>
             <input id="voiceFileInput" type="file" accept="audio/*" style="display:none;" />
+            <label for="attachmentFileInput" class="voice-btn" style="margin-top:0;">إرفاق ملف أو صورة</label>
+            <input id="attachmentFileInput" type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" multiple style="display:none;" />
             <span id="voiceStatusText" class="voice-status"></span>
           </div>
 
@@ -280,5 +350,75 @@
   </main>
 
   <script src="/sanad-tabs.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const statusEl = document.getElementById('statusValue');
+      const syncStateEl = document.getElementById('syncState');
+      const bannerEl = document.getElementById('callProtocolBanner');
+      const searchInput = document.getElementById('messagesSearchInput');
+      const feedEl = document.getElementById('messagesList');
+      const attachInput = document.getElementById('attachmentFileInput');
+      const statusTextEl = document.getElementById('voiceStatusText');
+
+      function syncOnlineVisualState() {
+        const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        if (statusEl) {
+          statusEl.classList.toggle('is-online', online);
+          statusEl.classList.toggle('is-offline', !online);
+          const lbl = statusEl.querySelector('.status-label');
+          if (lbl) lbl.textContent = online ? 'متصل' : 'أوفلاين';
+        }
+        if (syncStateEl && !syncStateEl.dataset.customSynced) {
+          syncStateEl.textContent = online ? 'متصل' : 'أوفلاين';
+        }
+      }
+
+      function showCallBanner(text) {
+        if (!bannerEl) return;
+        bannerEl.textContent = text;
+        bannerEl.classList.remove('hidden');
+      }
+
+      document.getElementById('quickVoiceCallBtn')?.addEventListener('click', () => {
+        showCallBanner('وضع المكالمة الصوتية جاهز عبر بروتوكول الجلسة والمكالمات؛ اختر جهة الاتصال أو ابدأ الجلسة.');
+      });
+
+      document.getElementById('quickVideoCallBtn')?.addEventListener('click', () => {
+        showCallBanner('وضع مكالمة الفيديو جاهز؛ تأكد من جودة الشبكة وأذونات الكاميرا والميكروفون.');
+      });
+
+      document.getElementById('quickGroupsBtn')?.addEventListener('click', () => {
+        showCallBanner('قسم المجموعات والمجتمعات مرتبط ببروتوكول المزامنة؛ يمكنك تصفية أو البحث في الرسائل أعلاه.');
+      });
+
+      searchInput?.addEventListener('input', () => {
+        if (!feedEl) return;
+        const term = searchInput.value.trim().toLowerCase();
+        Array.from(feedEl.children).forEach((item) => {
+          const content = (item.textContent || '').toLowerCase();
+          item.style.display = !term || content.includes(term) ? '' : 'none';
+        });
+      });
+
+      attachInput?.addEventListener('change', () => {
+        const files = Array.from(attachInput.files || []);
+        if (!files.length) return;
+        const names = files.map((f) => f.name).join('، ');
+        if (statusTextEl) {
+          statusTextEl.textContent = `تم اختيار المرفقات: ${names}`;
+        }
+        const msgBox = document.getElementById('newMsgText');
+        if (msgBox && !msgBox.value.trim()) {
+          msgBox.value = `📎 مرفق: ${names}`;
+        }
+      });
+
+      window.addEventListener('online', syncOnlineVisualState);
+      window.addEventListener('offline', syncOnlineVisualState);
+      syncOnlineVisualState();
+    })();
+  </script>
 </body>
 </html>

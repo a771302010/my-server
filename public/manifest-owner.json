@@ -1,11 +1,14 @@
 {
   "name": "سند – لوحة الإدارة",
   "short_name": "إدارة سند",
+  "description": "لوحة إدارة منظومة سند للتحكم بالبطاقات والمشتركين والطلبات والعمليات.",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/admin",
-  "scope": "/admin",
+  "start_url": "/admin?source=owner-pwa",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
   "background_color": "#090d16",
   "theme_color": "#D4AF37",
   "icons": [
@@ -20,6 +23,26 @@
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any"
+    },
+    {
+      "src": "/icons/admin-icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "لوحة الإدارة (/admin)",
+      "short_name": "الإدارة",
+      "url": "/admin",
+      "icons": [
+        {
+          "src": "/icons/admin-icon.jpg",
+          "sizes": "192x192",
+          "type": "image/jpeg"
+        }
+      ]
     }
   ]
 }

@@ -1,18 +1,18 @@
 {
-  "name": "سند -- لوحة الإدارة",
+  "name": "سند – لوحة الإدارة",
   "short_name": "إدارة سند",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/owner",
   "scope": "/owner",
   "display": "standalone",
-  "background_color": "#090D16",
+  "background_color": "#090d16",
   "theme_color": "#D4AF37",
   "icons": [
     {
-      "src": "/icons/sanad-owner-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/icons/admin-icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
     }
   ]
 }

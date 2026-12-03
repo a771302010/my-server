@@ -7,7 +7,33 @@ const { URL } = require('url');
 const { PORT, PUBLIC_DIR } = require('./config/settings');
 const { handleClientApi } = require('./routes/clientApi');
 const { handleAdminApi } = require('./routes/adminApi');
-const safeSessionHelper = require('./services/safeSessionHelper');
+
+function loadSafeSessionHelper() {
+  const candidates = [
+    './services/safeSessionHelper',
+    '../services/safeSessionHelper',
+    path.join(process.cwd(), 'services', 'safeSessionHelper.js')
+  ];
+
+  for (const modPath of candidates) {
+    try {
+      const loaded = require(modPath);
+      if (loaded && typeof loaded.resolveSession === 'function') {
+        return loaded;
+      }
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        throw err;
+      }
+    }
+  }
+
+  return {
+    resolveSession: async () => null
+  };
+}
+
+const safeSessionHelper = loadSafeSessionHelper();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -57,21 +83,32 @@ function createResponder(res) {
   };
 }
 
-function sendHtml(res, filePath) {
+function sendHtml(res, filePath, isHead = false) {
   try {
     const html = fs.readFileSync(filePath, 'utf8');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(html);
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(isHead ? undefined : html);
   } catch (_) {
     res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: false, message: 'تعذر قراءة ملف الواجهة.' }));
   }
 }
 
-function tryServeStaticAsset(res, pathname) {
+function safeDecodePath(pathname) {
+  try {
+    return decodeURIComponent(pathname).replace(/^\/+/, '');
+  } catch (_) {
+    return '';
+  }
+}
+
+function tryServeStaticAsset(res, pathname, isHead = false) {
   if (!PUBLIC_DIR) return false;
 
-  const cleanRelPath = decodeURIComponent(pathname).replace(/^\/+/, '');
+  const cleanRelPath = safeDecodePath(pathname);
   if (!cleanRelPath) return false;
 
   const rootResolved = path.resolve(PUBLIC_DIR);
@@ -87,7 +124,7 @@ function tryServeStaticAsset(res, pathname) {
 
     const ext = path.extname(fileResolved).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const content = fs.readFileSync(fileResolved);
+    const content = isHead ? undefined : fs.readFileSync(fileResolved);
 
     res.writeHead(200, {
       'Content-Type': contentType,
@@ -106,6 +143,7 @@ const server = http.createServer(async (req, res) => {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = parsedUrl.pathname;
     const method = (req.method || 'GET').toUpperCase();
+    const isHead = method === 'HEAD';
 
     if (pathname === '/health' && method === 'GET') {
       return sendJson(200, {
@@ -117,16 +155,16 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if ((pathname === '/' || pathname === '/client') && method === 'GET') {
-      return sendHtml(res, path.join(PUBLIC_DIR, 'client.html'));
+    if ((pathname === '/' || pathname === '/client') && (method === 'GET' || isHead)) {
+      return sendHtml(res, path.join(PUBLIC_DIR, 'client.html'), isHead);
     }
 
-    if (pathname === '/admin' && method === 'GET') {
-      return sendHtml(res, path.join(PUBLIC_DIR, 'admin.html'));
+    if (pathname === '/admin' && (method === 'GET' || isHead)) {
+      return sendHtml(res, path.join(PUBLIC_DIR, 'admin.html'), isHead);
     }
 
-    if (method === 'GET' || method === 'HEAD') {
-      const served = tryServeStaticAsset(res, pathname);
+    if (method === 'GET' || isHead) {
+      const served = tryServeStaticAsset(res, pathname, isHead);
       if (served) return;
     }
 

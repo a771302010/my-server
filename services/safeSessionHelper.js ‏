@@ -1,7 +1,31 @@
+'use strict';
+
 /**
  * Safe session lookup helper for Sanad Server.
- * Prevents `TypeError: findSession is not a function` across session/workspace routes.
+ * Prevents `findSession is not a function` across session/workspace routes
+ * and provides a unified `resolveSession` API.
  */
+function extractSessionList(source) {
+  if (!source) return [];
+
+  if (source instanceof Map) {
+    return Array.from(source.values());
+  }
+  if (Array.isArray(source)) {
+    return source;
+  }
+  if (typeof source === 'object') {
+    if (source.sessions && typeof source.sessions === 'object') {
+      return extractSessionList(source.sessions);
+    }
+    if (source.state && source.state.sessions && typeof source.state.sessions === 'object') {
+      return extractSessionList(source.state.sessions);
+    }
+    return Object.values(source);
+  }
+  return [];
+}
+
 function createSafeFindSession(sessionsSource) {
   if (typeof sessionsSource === 'function') {
     return sessionsSource;
@@ -10,35 +34,58 @@ function createSafeFindSession(sessionsSource) {
   return function findSession(query = {}) {
     if (!sessionsSource) return null;
 
-    const token = typeof query === 'string' ? query : (query.token || '').trim();
-    const cardNumber = typeof query === 'object' && query !== null ? (query.cardNumber || '').trim() : '';
-    const deviceId = typeof query === 'object' && query !== null ? (query.deviceId || '').trim() : '';
+    const token = typeof query === 'string' ? query.trim() : String((query && query.token) || '').trim();
+    const cardNumber =
+      typeof query === 'object' && query !== null
+        ? String(query.cardNumber || query.card || '').trim()
+        : '';
+    const deviceId =
+      typeof query === 'object' && query !== null
+        ? String(query.deviceId || '').trim()
+        : '';
 
-    const list =
-      sessionsSource instanceof Map
-        ? Array.from(sessionsSource.values())
-        : Array.isArray(sessionsSource)
-          ? sessionsSource
-          : typeof sessionsSource === 'object'
-            ? Object.values(sessionsSource)
-            : [];
-
+    const list = extractSessionList(sessionsSource);
     if (!list.length) return null;
 
     if (token) {
-      const byToken = list.find((s) => s && (s.token === token || s.sessionToken === token));
+      const byToken = list.find(
+        (s) => s && typeof s === 'object' && (s.token === token || s.sessionToken === token)
+      );
       if (byToken) return byToken;
     }
+
     if (cardNumber) {
-      const byCard = list.find((s) => s && (s.cardNumber === cardNumber || s.card === cardNumber));
+      const byCard = list.find(
+        (s) => s && typeof s === 'object' && (s.cardNumber === cardNumber || s.card === cardNumber)
+      );
       if (byCard) return byCard;
     }
+
     if (deviceId) {
-      const byDevice = list.find((s) => s && s.deviceId === deviceId);
+      const byDevice = list.find(
+        (s) => s && typeof s === 'object' && s.deviceId === deviceId
+      );
       if (byDevice) return byDevice;
     }
+
     return null;
   };
 }
 
-module.exports = { createSafeFindSession };
+async function resolveSession(source, lookupKey = {}) {
+  if (!source || !lookupKey) return null;
+
+  if (typeof source === 'object' && typeof source.findSession === 'function') {
+    const direct = await source.findSession(lookupKey);
+    if (direct && typeof direct === 'object') return direct;
+  }
+
+  const safeFinder = createSafeFindSession(source);
+  const found = await safeFinder(lookupKey);
+  return found && typeof found === 'object' ? found : null;
+}
+
+module.exports = {
+  createSafeFindSession,
+  resolveSession
+};

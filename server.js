@@ -27,12 +27,13 @@ const handleVoiceCallsApi = loadOptionalRouteHandler('./routes/voiceCallsApi', '
 
 const APP_VERSION = '3.0.0';
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
+const PROJECT_ROOT = process.cwd();
 
 function loadSafeSessionHelper() {
   const candidates = [
     './services/safeSessionHelper',
     '../services/safeSessionHelper',
-    path.join(process.cwd(), 'services', 'safeSessionHelper.js')
+    path.join(PROJECT_ROOT, 'services', 'safeSessionHelper.js')
   ];
 
   for (const modPath of candidates) {
@@ -71,8 +72,18 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.webm': 'audio/webm',
   '.txt': 'text/plain; charset=utf-8'
 };
+
+function setCommonHeaders(res, extraHeaders = {}) {
+  if (res.headersSent) return;
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  Object.entries(extraHeaders).forEach(([k, v]) => {
+    if (v !== undefined) res.setHeader(k, v);
+  });
+}
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -115,7 +126,11 @@ function readJsonBody(req) {
 function createResponder(res) {
   return function sendJson(statusCode, payload) {
     if (res.headersSent) return;
-    res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+    setCommonHeaders(res, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    res.writeHead(statusCode);
     res.end(JSON.stringify(payload));
   };
 }
@@ -123,10 +138,11 @@ function createResponder(res) {
 function sendHtml(res, filePath, isHead = false) {
   try {
     const html = fs.readFileSync(filePath, 'utf8');
-    res.writeHead(200, {
+    setCommonHeaders(res, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-cache'
     });
+    res.writeHead(200);
     res.end(isHead ? undefined : html);
   } catch (_) {
     createResponder(res)(500, { ok: false, message: 'تعذر قراءة ملف الواجهة.' });
@@ -134,15 +150,39 @@ function sendHtml(res, filePath, isHead = false) {
 }
 
 function resolvePrimaryClientHtml() {
-  if (!PUBLIC_DIR) return '';
-  const indexCandidate = path.join(PUBLIC_DIR, 'index.html');
-  const clientCandidate = path.join(PUBLIC_DIR, 'client.html');
-  try {
-    if (fs.existsSync(indexCandidate) && fs.statSync(indexCandidate).isFile()) {
-      return indexCandidate;
-    }
-  } catch (_) {}
-  return clientCandidate;
+  const candidates = [
+    PUBLIC_DIR ? path.join(PUBLIC_DIR, 'index.html') : '',
+    path.join(PROJECT_ROOT, 'index.html'),
+    PUBLIC_DIR ? path.join(PUBLIC_DIR, 'client.html') : '',
+    path.join(PROJECT_ROOT, 'client.html')
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch (_) {}
+  }
+
+  return path.join(PUBLIC_DIR || PROJECT_ROOT, 'client.html');
+}
+
+function resolveAdminHtml() {
+  const candidates = [
+    PUBLIC_DIR ? path.join(PUBLIC_DIR, 'admin.html') : '',
+    path.join(PROJECT_ROOT, 'admin.html')
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch (_) {}
+  }
+
+  return path.join(PUBLIC_DIR || PROJECT_ROOT, 'admin.html');
 }
 
 function safeDecodePath(pathname) {
@@ -157,31 +197,43 @@ function hasHiddenSegment(relPath) {
   return relPath.split('/').some((seg) => seg.startsWith('.'));
 }
 
-function tryServeStaticAsset(res, pathname, isHead = false) {
-  if (!PUBLIC_DIR) return false;
+function findSafeFileInRoots(cleanRelPath, roots) {
+  for (const rootDir of roots) {
+    if (!rootDir) continue;
+    const rootResolved = path.resolve(rootDir);
+    const fileResolved = path.resolve(rootResolved, cleanRelPath);
 
+    if (fileResolved !== rootResolved && !fileResolved.startsWith(rootResolved + path.sep)) {
+      continue;
+    }
+
+    try {
+      const stat = fs.statSync(fileResolved);
+      if (stat.isFile()) {
+        return fileResolved;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+function tryServeStaticAsset(res, pathname, isHead = false) {
   const cleanRelPath = safeDecodePath(pathname);
   if (!cleanRelPath || hasHiddenSegment(cleanRelPath)) return false;
 
-  const rootResolved = path.resolve(PUBLIC_DIR);
-  const fileResolved = path.resolve(rootResolved, cleanRelPath);
-
-  if (fileResolved !== rootResolved && !fileResolved.startsWith(rootResolved + path.sep)) {
-    return false;
-  }
+  const fileResolved = findSafeFileInRoots(cleanRelPath, [PUBLIC_DIR, PROJECT_ROOT]);
+  if (!fileResolved) return false;
 
   try {
-    const stat = fs.statSync(fileResolved);
-    if (!stat.isFile()) return false;
-
     const ext = path.extname(fileResolved).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
     const content = isHead ? undefined : fs.readFileSync(fileResolved);
 
-    res.writeHead(200, {
+    setCommonHeaders(res, {
       'Content-Type': contentType,
-      'Content-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
     });
+    res.writeHead(200);
     res.end(content);
     return true;
   } catch (_) {
@@ -197,13 +249,44 @@ const server = http.createServer(async (req, res) => {
     const method = (req.method || 'GET').toUpperCase();
     const isHead = method === 'HEAD';
 
-    if ((pathname === '/health' || pathname === '/healthz') && method === 'GET') {
-      return sendJson(200, {
+    if (method === 'OPTIONS' && pathname.startsWith('/api/')) {
+      setCommonHeaders(res, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+      });
+      res.writeHead(204);
+      return res.end();
+    }
+
+    if ((pathname === '/health' || pathname === '/healthz') && (method === 'GET' || isHead)) {
+      const payload = {
         ok: true,
         service: 'SANAD-SYSTEM',
         version: APP_VERSION,
         permanentActivation: true,
+        primaryEntry: path.basename(resolvePrimaryClientHtml()),
         sessionHelperReady: typeof safeSessionHelper.resolveSession === 'function'
+      };
+      if (isHead) {
+        setCommonHeaders(res, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.writeHead(200);
+        return res.end();
+      }
+      return sendJson(200, payload);
+    }
+
+    if (pathname === '/api/protocol/capabilities' && method === 'GET') {
+      return sendJson(200, {
+        ok: true,
+        version: APP_VERSION,
+        modules: {
+          clientApi: typeof handleClientApi === 'function',
+          groupsApi: typeof handleGroupsApi === 'function',
+          voiceCallsApi: typeof handleVoiceCallsApi === 'function',
+          adminApi: typeof handleAdminApi === 'function',
+          sessionHelper: typeof safeSessionHelper.resolveSession === 'function'
+        }
       });
     }
 
@@ -212,7 +295,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/admin' && (method === 'GET' || isHead)) {
-      return sendHtml(res, path.join(PUBLIC_DIR, 'admin.html'), isHead);
+      return sendHtml(res, resolveAdminHtml(), isHead);
     }
 
     if ((method === 'GET' || isHead) && tryServeStaticAsset(res, pathname, isHead)) {
@@ -300,5 +383,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[SANAD-SERVER] v${APP_VERSION} running on port ${PORT} (Client: / | Admin: /admin)`);
+  console.log(
+    `[SANAD-SERVER] v${APP_VERSION} running on port ${PORT} (Primary: ${path.basename(resolvePrimaryClientHtml())} | Admin: /admin)`
+  );
 });

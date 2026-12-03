@@ -251,17 +251,17 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .circle-action {
-      width: 38px;
-      height: 38px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       border: 1px solid var(--border);
       background: rgba(8, 34, 46, 0.88);
       color: var(--text);
-      font-size: 16px;
+      font-size: 15px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1079,6 +1079,7 @@
           </div>
         </div>
         <div class="header-actions">
+          <button type="button" class="circle-action" id="quick-calls-btn" data-go="calls" title="المكالمات">📞</button>
           <button type="button" class="circle-action" id="toggle-search-btn" title="بحث">🔍</button>
           <button type="button" class="circle-action" id="new-chat-btn" title="محادثة جديدة">＋</button>
           <button type="button" class="circle-action" id="new-group-quick-btn" title="مجتمع أو مجموعة جديدة">🌐</button>
@@ -1519,7 +1520,6 @@
         toast._t = setTimeout(() => el.classList.remove('show'), 2500);
       }
 
-      // ===== مزامنة اختيارية آمنة مع خدمات المجموعات والمكالمات الصوتية =====
       function getSavedSessionForBackend() {
         try {
           const raw = localStorage.getItem('sanad_permanent_session_v4');
@@ -1550,7 +1550,6 @@
         }
       }
 
-      // ===== قياس جودة الشبكة والسرعة =====
       const netMetrics = {
         online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,
         rttMs: null,
@@ -1659,7 +1658,6 @@
         measure: measureNetworkSpeedAndQuality
       };
 
-      // ===== مشغّل إذاعة سند المستقر =====
       let radioIsPlaying = false;
       let radioSessionCounter = 0;
       let radioFallbackTimer = null;

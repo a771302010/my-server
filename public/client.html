@@ -39,6 +39,41 @@
       opacity: 0.88;
       box-shadow: 0 0 8px rgba(37, 99, 235, 0.35);
     }
+
+    .folders-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+
+    .folder-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.75);
+      color: #e2e8f0;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .folder-btn.active,
+    .folder-btn.is-active {
+      border-color: #d4af37;
+      background: rgba(212, 175, 55, 0.16);
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    .folder-count {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      font-size: 12px;
+    }
   </style>
 </head>
 <body>
@@ -100,10 +135,6 @@
             <span class="status-label">متصل</span>
           </span>
         </div>
-        <div class="status-meta">
-          <strong id="cardPrefix">رقم البطاقة:</strong> <span id="wsCard"></span> |
-          <strong id="channelPrefix">قناة الإشعار:</strong> <span id="wsChannel"></span> (<span id="wsTarget"></span>)
-        </div>
       </div>
 
       <!-- Structured Tab Bar -->
@@ -129,6 +160,30 @@
             <strong id="messagesHeading">الرسائل والتنبيهات</strong>
             <span id="syncState" class="sync-tag">متصل</span>
           </div>
+
+          <div class="folders-bar" role="group" aria-label="مجلدات الرسائل والتنبيهات">
+            <button type="button" class="folder-btn active" data-folder="inbox" id="folderBtnInbox">
+              <span>الوارد</span>
+              <span class="folder-count" id="folderCount-inbox">0</span>
+            </button>
+            <button type="button" class="folder-btn" data-folder="alerts" id="folderBtnAlerts">
+              <span>التنبيهات</span>
+              <span class="folder-count" id="folderCount-alerts">0</span>
+            </button>
+            <button type="button" class="folder-btn" data-folder="sent" id="folderBtnSent">
+              <span>المرسلة</span>
+              <span class="folder-count" id="folderCount-sent">0</span>
+            </button>
+            <button type="button" class="folder-btn" data-folder="starred" id="folderBtnStarred">
+              <span>المثبتة</span>
+              <span class="folder-count" id="folderCount-starred">0</span>
+            </button>
+            <button type="button" class="folder-btn" data-folder="archive" id="folderBtnArchive">
+              <span>الأرشيف</span>
+              <span class="folder-count" id="folderCount-archive">0</span>
+            </button>
+          </div>
+
           <div id="messagesList" class="messages-feed"></div>
           <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
           <button id="sendMsgBtn" class="btn-primary" type="button">إرسال الرسالة</button>

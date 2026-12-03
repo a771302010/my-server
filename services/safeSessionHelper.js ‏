@@ -1,91 +1,59 @@
-'use strict';
+(() => {
+  'use strict';
 
-/**
- * Safe session lookup helper for Sanad Server.
- * Prevents `findSession is not a function` across session/workspace routes
- * and provides a unified `resolveSession` API.
- */
-function extractSessionList(source) {
-  if (!source) return [];
-
-  if (source instanceof Map) {
-    return Array.from(source.values());
-  }
-  if (Array.isArray(source)) {
-    return source;
-  }
-  if (typeof source === 'object') {
-    if (source.sessions && typeof source.sessions === 'object') {
-      return extractSessionList(source.sessions);
-    }
-    if (source.state && source.state.sessions && typeof source.state.sessions === 'object') {
-      return extractSessionList(source.state.sessions);
-    }
-    return Object.values(source);
-  }
-  return [];
-}
-
-function createSafeFindSession(sessionsSource) {
-  if (typeof sessionsSource === 'function') {
-    return sessionsSource;
+  function sanitizeId(rawId, fallback = '88000000') {
+    const clean = String(rawId || '').replace(/[^a-zA-Z0-9_+-]/g, '').trim();
+    return clean || fallback;
   }
 
-  return function findSession(query = {}) {
-    if (!sessionsSource) return null;
+  function sanitizeText(rawText, maxLen = 4000) {
+    return String(rawText || '').trim().slice(0, maxLen);
+  }
 
-    const token = typeof query === 'string' ? query.trim() : String((query && query.token) || '').trim();
-    const cardNumber =
-      typeof query === 'object' && query !== null
-        ? String(query.cardNumber || query.card || '').trim()
-        : '';
-    const deviceId =
-      typeof query === 'object' && query !== null
-        ? String(query.deviceId || '').trim()
-        : '';
+  function buildEnvelope({ threadId, senderId, text, kind = 'text', meta = {} }) {
+    const safeThread = sanitizeId(threadId, '88102030');
+    const safeSender = sanitizeId(senderId, '88000000');
+    const safeText = sanitizeText(text);
+    const now = new Date();
+    const time = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
-    const list = extractSessionList(sessionsSource);
-    if (!list.length) return null;
+    return {
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      threadId: safeThread,
+      senderId: safeSender,
+      text: safeText,
+      kind,
+      time,
+      createdAt: now.toISOString(),
+      status: typeof navigator !== 'undefined' && navigator.onLine === false ? 'sent' : 'read',
+      meta: typeof meta === 'object' && meta !== null ? meta : {}
+    };
+  }
 
-    if (token) {
-      const byToken = list.find(
-        (s) => s && typeof s === 'object' && (s.token === token || s.sessionToken === token)
-      );
-      if (byToken) return byToken;
-    }
+  function buildCallRecord({ targetId, mode = 'audio', callerId = '88000000' }) {
+    const now = new Date();
+    return {
+      id: `call-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      callerId: sanitizeId(callerId),
+      targetId: sanitizeId(targetId, '88102030'),
+      mode: mode === 'video' ? 'مكالمة فيديو' : 'اتصال صوتي',
+      callType: mode === 'video' ? 'video' : 'audio',
+      time: now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      createdAt: now.toISOString()
+    };
+  }
 
-    if (cardNumber) {
-      const byCard = list.find(
-        (s) => s && typeof s === 'object' && (s.cardNumber === cardNumber || s.card === cardNumber)
-      );
-      if (byCard) return byCard;
-    }
-
-    if (deviceId) {
-      const byDevice = list.find(
-        (s) => s && typeof s === 'object' && s.deviceId === deviceId
-      );
-      if (byDevice) return byDevice;
-    }
-
-    return null;
+  const api = {
+    sanitizeId,
+    sanitizeText,
+    buildEnvelope,
+    buildCallRecord
   };
-}
 
-async function resolveSession(source, lookupKey = {}) {
-  if (!source || !lookupKey) return null;
-
-  if (typeof source === 'object' && typeof source.findSession === 'function') {
-    const direct = await source.findSession(lookupKey);
-    if (direct && typeof direct === 'object') return direct;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
   }
-
-  const safeFinder = createSafeFindSession(source);
-  const found = await safeFinder(lookupKey);
-  return found && typeof found === 'object' ? found : null;
-}
-
-module.exports = {
-  createSafeFindSession,
-  resolveSession
-};
+  if (typeof window !== 'undefined') {
+    window.SanadSafeSession = api;
+  }
+})();

@@ -27,14 +27,14 @@
       --bg-card: #0a2633;
       --bg-card-2: #0f3344;
       --bg-input: #071d27;
-      --border: rgba(34, 211, 238, 0.22);
-      --border-strong: rgba(56, 189, 248, 0.45);
+      --border: rgba(34, 211, 238, 0.25);
+      --border-strong: rgba(56, 189, 248, 0.58);
       --text: #f2fbff;
       --text-sub: #9cc4d6;
       --petrol: #0c4a60;
-      --petrol-bright: #1d4ed8;
+      --petrol-bright: #2563eb;
       --cyan-glow: #38bdf8;
-      --online-color: #2563eb;
+      --online-color: #3b82f6;
       --offline-color: #475569;
       --danger: #b91c1c;
       --safe-top: env(safe-area-inset-top, 0px);
@@ -54,8 +54,8 @@
       height: 100dvh;
       overflow: hidden;
       background:
-        radial-gradient(circle at 82% 8%, rgba(29, 78, 216, 0.16), transparent 40%),
-        radial-gradient(circle at 15% 92%, rgba(12, 74, 96, 0.25), transparent 45%),
+        radial-gradient(circle at 82% 8%, rgba(59, 130, 246, 0.2), transparent 42%),
+        radial-gradient(circle at 15% 92%, rgba(12, 74, 96, 0.28), transparent 45%),
         var(--bg-app);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Tahoma, Arial, sans-serif;
@@ -114,14 +114,14 @@
       height: 46px;
       border-radius: 14px;
       background: linear-gradient(145deg, #0e5a73, #072c3a);
-      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      border: 1.5px solid rgba(56, 189, 248, 0.65);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
       flex-shrink: 0;
       position: relative;
-      box-shadow: 0 4px 16px rgba(29, 78, 216, 0.22);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
     }
 
     .brand-badge img {
@@ -156,7 +156,7 @@
       font-size: 19px;
       font-weight: 900;
       letter-spacing: -0.2px;
-      color: #bae6fd;
+      color: #e0f2fe;
       display: flex;
       align-items: center;
       gap: 7px;
@@ -164,12 +164,12 @@
     }
 
     .presence-lamp {
-      width: 8px;
-      height: 8px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
-      background: var(--online-color);
-      opacity: 0.9;
-      box-shadow: 0 0 8px rgba(37, 99, 235, 0.42);
+      background: #60a5fa;
+      opacity: 1;
+      box-shadow: 0 0 8px #3b82f6, 0 0 16px rgba(59, 130, 246, 0.85);
       display: inline-block;
       flex-shrink: 0;
       transition: background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
@@ -182,31 +182,34 @@
     }
 
     .presence-lamp.weak {
-      background: #92400e;
-      box-shadow: 0 0 8px rgba(146, 64, 14, 0.4);
+      background: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
     }
 
     .net-quality-chip {
       font-size: 10.5px;
       font-weight: 800;
-      padding: 2px 8px;
+      padding: 2px 9px;
       border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      background: rgba(29, 78, 216, 0.16);
-      color: #dbeafe;
+      border: 1px solid rgba(96, 165, 250, 0.65);
+      background: rgba(37, 99, 235, 0.24);
+      color: #eff6ff;
       white-space: nowrap;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
     }
 
     .net-quality-chip.weak {
-      border-color: rgba(180, 83, 9, 0.5);
-      background: rgba(146, 64, 14, 0.2);
+      border-color: rgba(245, 158, 11, 0.65);
+      background: rgba(146, 64, 14, 0.28);
       color: #fde68a;
+      box-shadow: none;
     }
 
     .net-quality-chip.offline {
       border-color: rgba(148, 163, 184, 0.35);
       background: rgba(71, 85, 105, 0.25);
       color: #cbd5e1;
+      box-shadow: none;
     }
 
     .brand-tag {
@@ -239,9 +242,10 @@
     }
 
     .filter-pill.active {
-      background: rgba(29, 78, 216, 0.22);
+      background: rgba(37, 99, 235, 0.28);
       border-color: var(--cyan-glow);
-      color: #e0f2fe;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
     }
 
     .header-actions {
@@ -255,7 +259,7 @@
       height: 38px;
       border-radius: 50%;
       border: 1px solid var(--border);
-      background: rgba(8, 34, 46, 0.85);
+      background: rgba(8, 34, 46, 0.88);
       color: var(--text);
       font-size: 16px;
       display: inline-flex;
@@ -275,7 +279,7 @@
       flex-shrink: 0;
       padding: 8px 14px 10px;
       background: var(--bg-shell);
-      border-bottom: 1px solid rgba(56, 189, 248, 0.12);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.14);
     }
 
     .search-field {
@@ -309,8 +313,8 @@
       gap: 12px;
       padding: 11px 12px;
       border-radius: 16px;
-      background: rgba(10, 38, 51, 0.82);
-      border: 1px solid rgba(56, 189, 248, 0.16);
+      background: rgba(10, 38, 51, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.18);
       cursor: pointer;
       transition: background 0.15s ease, border-color 0.15s ease;
     }
@@ -333,7 +337,7 @@
       height: 48px;
       border-radius: 50%;
       background: linear-gradient(145deg, #0c5872, #072936);
-      border: 1px solid rgba(56, 189, 248, 0.45);
+      border: 1px solid rgba(56, 189, 248, 0.52);
       color: #e0f2fe;
       font-weight: 800;
       font-size: 17px;
@@ -351,9 +355,9 @@
       height: 10px;
       border-radius: 50%;
       border: 2px solid var(--bg-card);
-      background: var(--online-color);
-      opacity: 0.9;
-      box-shadow: 0 0 6px rgba(37, 99, 235, 0.4);
+      background: #60a5fa;
+      opacity: 1;
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.8);
     }
 
     .avatar-dot.offline {
@@ -410,14 +414,15 @@
       height: 21px;
       padding: 0 6px;
       border-radius: 999px;
-      background: #1d4ed8;
-      color: #f8fafc;
+      background: #2563eb;
+      color: #ffffff;
       font-size: 11px;
       font-weight: 800;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.55);
     }
 
     .thread-overlay {
@@ -543,7 +548,7 @@
       flex-direction: column;
       gap: 10px;
       background:
-        radial-gradient(circle at 50% 0%, rgba(29, 78, 216, 0.08), transparent 45%),
+        radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.1), transparent 45%),
         #051219;
     }
 
@@ -578,13 +583,13 @@
 
     .msg-row.mine .msg-bubble {
       background: linear-gradient(135deg, #0d4b61, #093546);
-      border-color: rgba(56, 189, 248, 0.42);
+      border-color: rgba(56, 189, 248, 0.48);
       border-top-right-radius: 4px;
     }
 
     .msg-row.theirs .msg-bubble {
       background: #0d2938;
-      border-color: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.24);
       border-top-left-radius: 4px;
     }
 
@@ -611,8 +616,8 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(0, 0, 0, 0.26);
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(56, 189, 248, 0.42);
       border-radius: 12px;
       padding: 6px 10px;
       margin-bottom: 5px;
@@ -757,7 +762,7 @@
       height: 46px;
       border-radius: 50%;
       border: none;
-      background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
       color: #ffffff;
       font-size: 17px;
       font-weight: 800;
@@ -766,6 +771,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.45);
     }
 
     .mic-btn.recording {
@@ -812,9 +818,10 @@
     }
 
     .radio-badge.live {
-      background: rgba(29, 78, 216, 0.24);
-      color: #dbeafe;
-      border-color: rgba(59, 130, 246, 0.55);
+      background: rgba(37, 99, 235, 0.28);
+      color: #ffffff;
+      border-color: rgba(96, 165, 250, 0.7);
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.4);
     }
 
     .radio-status-note {
@@ -860,9 +867,9 @@
       gap: 6px;
       padding: 5px 12px;
       border-radius: 999px;
-      background: rgba(29, 78, 216, 0.2);
-      border: 1px solid rgba(56, 189, 248, 0.38);
-      color: #e0f2fe;
+      background: rgba(37, 99, 235, 0.24);
+      border: 1px solid rgba(96, 165, 250, 0.55);
+      color: #ffffff;
       font-size: 12px;
       font-weight: 700;
       flex-shrink: 0;
@@ -916,13 +923,13 @@
     }
 
     .btn-primary {
-      background: #1d4ed8;
-      color: #f8fafc;
+      background: #2563eb;
+      color: #ffffff;
     }
 
     .btn-success {
-      background: #1e40af;
-      color: #eff6ff;
+      background: #1d4ed8;
+      color: #ffffff;
     }
 
     .btn-danger {
@@ -993,7 +1000,8 @@
     }
 
     .dock-btn.active {
-      color: #bae6fd;
+      color: #ffffff;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
     }
 
     .dock-icon {
@@ -1509,6 +1517,37 @@
         el.classList.add('show');
         clearTimeout(toast._t);
         toast._t = setTimeout(() => el.classList.remove('show'), 2500);
+      }
+
+      // ===== مزامنة اختيارية آمنة مع خدمات المجموعات والمكالمات الصوتية =====
+      function getSavedSessionForBackend() {
+        try {
+          const raw = localStorage.getItem('sanad_permanent_session_v4');
+          if (!raw) return null;
+          const s = JSON.parse(raw);
+          if (s && (s.token || s.cardNumber)) return s;
+        } catch {}
+        return null;
+      }
+
+      async function syncBackendQuietly(url, payload) {
+        if (!isBrowserOnline()) return null;
+        const sess = getSavedSessionForBackend();
+        if (!sess) return null;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({
+              token: sess.token || '',
+              cardNumber: sess.cardNumber || db.me.id || ''
+            }, payload || {}))
+          });
+          if (!res.ok) return null;
+          return await res.json().catch(() => null);
+        } catch {
+          return null;
+        }
       }
 
       // ===== قياس جودة الشبكة والسرعة =====
@@ -2203,10 +2242,16 @@
       let camEnabled = true;
       let activeCallStream = null;
       let ringTimeout = null;
+      let currentBackendCallId = '';
 
       function stopLiveCallMedia() {
         stopRinging();
         clearTimeout(ringTimeout);
+        if (currentBackendCallId) {
+          const cid = currentBackendCallId;
+          currentBackendCallId = '';
+          syncBackendQuietly('/api/client/calls/status', { callId: cid, status: 'ended' });
+        }
         if (activeCallStream) {
           activeCallStream.getTracks().forEach((t) => t.stop());
           activeCallStream = null;
@@ -2238,6 +2283,16 @@
 
         db.calls.unshift({ target, name, mode: modeLabel, time: nowHm() });
         save();
+
+        syncBackendQuietly('/api/client/calls/start', {
+          calleeCard: target,
+          calleeTarget: name,
+          channel: isVideo ? 'video' : 'voice'
+        }).then((resp) => {
+          if (resp && resp.ok && resp.call && resp.call.id) {
+            currentBackendCallId = resp.call.id;
+          }
+        });
 
         const panel = document.getElementById('thread-call-panel');
         const videoStage = document.getElementById('thread-video-stage');
@@ -2275,6 +2330,9 @@
             txt.textContent = isPeerOnline(target)
               ? `${modeLabel} جارية مع ${name}`
               : `بانتظار رد ${name} (غير متصل حالياً)`;
+          }
+          if (currentBackendCallId) {
+            syncBackendQuietly('/api/client/calls/status', { callId: currentBackendCallId, status: 'active' });
           }
         }, 1200);
 
@@ -2526,6 +2584,16 @@
         };
         db.messages[id].push(newMsg);
 
+        const activeContact = getContact(id);
+        if (activeContact && activeContact.isGroup && activeContact.backendGroupId) {
+          syncBackendQuietly('/api/client/groups/messages', {
+            groupId: activeContact.backendGroupId,
+            senderName: db.me.name,
+            text: newMsg.text,
+            durationSec: extra.durationSec || 0
+          });
+        }
+
         if (window.sanadSync && typeof window.sanadSync.sendMessage === 'function') {
           try {
             window.sanadSync.sendMessage(id, newMsg);
@@ -2612,9 +2680,19 @@
       document.getElementById('new-group-quick-btn')?.addEventListener('click', () => {
         const gid = 'grp-' + Date.now();
         const gname = `مجتمع سند ${String(gid).slice(-4)}`;
-        db.contacts.unshift({ id: gid, name: gname, isGroup: true, unread: 0 });
+        const contactEntry = { id: gid, name: gname, isGroup: true, backendGroupId: '', unread: 0 };
+        db.contacts.unshift(contactEntry);
         db.messages[gid] = [];
         save();
+        syncBackendQuietly('/api/client/groups', {
+          name: gname,
+          description: 'مجتمع سند'
+        }).then((resp) => {
+          if (resp && resp.ok && resp.group && resp.group.id) {
+            contactEntry.backendGroupId = resp.group.id;
+            save();
+          }
+        });
         openThread(gid);
         toast(`تم إنشاء ${gname}`);
       });

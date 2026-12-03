@@ -8,8 +8,25 @@ const { PORT, PUBLIC_DIR } = require('./config/settings');
 const { handleClientApi } = require('./routes/clientApi');
 const { handleAdminApi } = require('./routes/adminApi');
 
+function loadOptionalRouteHandler(relPath, exportName) {
+  try {
+    const loaded = require(relPath);
+    if (loaded && typeof loaded[exportName] === 'function') {
+      return loaded[exportName];
+    }
+  } catch (err) {
+    if (!err || err.code !== 'MODULE_NOT_FOUND') {
+      throw err;
+    }
+  }
+  return async () => false;
+}
+
+const handleGroupsApi = loadOptionalRouteHandler('./routes/groupsApi', 'handleGroupsApi');
+const handleVoiceCallsApi = loadOptionalRouteHandler('./routes/voiceCallsApi', 'handleVoiceCallsApi');
+
 const APP_VERSION = '3.0.0';
-const MAX_JSON_BYTES = 2 * 1024 * 1024;
+const MAX_JSON_BYTES = 4 * 1024 * 1024;
 
 function loadSafeSessionHelper() {
   const candidates = [
@@ -151,7 +168,7 @@ function tryServeStaticAsset(res, pathname, isHead = false) {
 
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
+      'Content-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
     });
     res.end(content);
     return true;
@@ -205,6 +222,28 @@ const server = http.createServer(async (req, res) => {
       safeSessionHelper
     });
     if (handledClient !== false) return;
+
+    const handledGroups = await handleGroupsApi({
+      req,
+      pathname,
+      method,
+      query: parsedUrl.searchParams,
+      body,
+      sendJson,
+      safeSessionHelper
+    });
+    if (handledGroups !== false) return;
+
+    const handledVoiceCalls = await handleVoiceCallsApi({
+      req,
+      pathname,
+      method,
+      query: parsedUrl.searchParams,
+      body,
+      sendJson,
+      safeSessionHelper
+    });
+    if (handledVoiceCalls !== false) return;
 
     const handledAdmin = await handleAdminApi({
       req,

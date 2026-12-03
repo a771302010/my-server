@@ -2,8 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,220 +14,23 @@
   <link rel="apple-touch-icon" href="/icons/client-icon.jpg" />
 
   <title id="pageTitle">منظومة سند -- بوابة المشتركين</title>
-
-  <style>
-    :root {
-      --bg-page: #0f172a;
-      --bg-card: #1e293b;
-      --bg-input: #0f172a;
-      --border-main: #334155;
-      --border-input: #475569;
-      --text-main: #f8fafc;
-      --text-muted: #cbd5e1;
-      --text-label: #e2e8f0;
-      --accent: #0284c7;
-      --accent-hover: #0369a1;
-      --sky: #38bdf8;
-      --ok-bg: #052e16;
-      --ok-text: #bbf7d0;
-      --ok-border: #16a34a;
-      --err-bg: #450a0a;
-      --err-text: #fecaca;
-      --err-border: #dc2626;
-      --warn-bg: #422006;
-      --warn-text: #fde68a;
-      --warn-border: #d97706;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: Tahoma, Arial, sans-serif;
-      background: var(--bg-page);
-      color: var(--text-main);
-      margin: 0;
-      padding: 14px;
-    }
-
-    .container {
-      max-width: 720px;
-      margin: 12px auto;
-      background: var(--bg-card);
-      border: 1px solid var(--border-main);
-      border-radius: 14px;
-      padding: 18px 18px 120px;
-    }
-
-    .top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 20px;
-      color: var(--sky);
-    }
-
-    .lang-btn {
-      margin-top: 0;
-      padding: 8px 14px;
-      border-radius: 8px;
-      background: var(--border-main);
-      border: 1px solid #64748b;
-      color: var(--text-main);
-      font-size: 13px;
-      font-weight: bold;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .lang-btn:hover {
-      background: #475569;
-    }
-
-    .muted {
-      color: var(--text-muted);
-      font-size: 14px;
-      line-height: 1.75;
-    }
-
-    label {
-      display: block;
-      margin-top: 14px;
-      font-size: 14px;
-      color: var(--text-label);
-    }
-
-    input,
-    select,
-    textarea {
-      width: 100%;
-      margin-top: 6px;
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border-input);
-      background: var(--bg-input);
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 16px;
-    }
-
-    input:focus,
-    select:focus,
-    textarea:focus {
-      outline: none;
-      border-color: var(--sky);
-    }
-
-    button {
-      margin-top: 12px;
-      padding: 13px 16px;
-      border: 0;
-      border-radius: 8px;
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: bold;
-      cursor: pointer;
-      font-size: 16px;
-    }
-
-    button:hover {
-      background: var(--accent-hover);
-    }
-
-    button.secondary {
-      background: var(--border-main);
-      border: 1px solid #64748b;
-    }
-
-    button.secondary:hover {
-      background: #475569;
-    }
-
-    button.full {
-      width: 100%;
-    }
-
-    .msg {
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .err {
-      background: var(--err-bg);
-      color: var(--err-text);
-      border: 1px solid var(--err-border);
-    }
-
-    .ok {
-      background: var(--ok-bg);
-      color: var(--ok-text);
-      border: 1px solid var(--ok-border);
-    }
-
-    .warn {
-      background: var(--warn-bg);
-      color: var(--warn-text);
-      border: 1px solid var(--warn-border);
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .badge-bar {
-      background: var(--bg-input);
-      border: 1px solid #22c55e;
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .card-box {
-      background: var(--bg-input);
-      border: 1px solid var(--border-main);
-      border-radius: 10px;
-      padding: 14px;
-      margin-top: 12px;
-    }
-
-    .msg-item {
-      border-bottom: 1px solid var(--bg-card);
-      padding: 8px 0;
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    .msg-item:last-child {
-      border-bottom: 0;
-    }
-
-    .sender {
-      color: var(--sky);
-      font-weight: bold;
-      margin-inline-end: 6px;
-    }
-  </style>
+  <link rel="stylesheet" href="/sanad-tabs.css" />
 </head>
 <body>
-  <main class="container">
-    <header class="top-bar">
-      <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
-      <button id="langToggleBtn" class="lang-btn" type="button">English</button>
+  <main class="sanad-shell">
+    <header class="sanad-header">
+      <div class="brand-group">
+        <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
+        <span id="protocolBadge" class="protocol-pill">بروتوكول جلسة دائمة v4</span>
+      </div>
+      <div class="header-actions">
+        <button id="langToggleBtn" class="btn-ghost" type="button">English</button>
+        <button id="switchAccountBtn" class="btn-ghost hidden" type="button">تبديل الحساب</button>
+      </div>
     </header>
 
-    <section id="onboarding-box">
+    <!-- Onboarding View: Shown ONLY when there is no verified persistent session -->
+    <section id="onboarding-box" class="panel-card">
       <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
@@ -249,7 +52,7 @@
       <label id="phoneLabel" for="phone">رقم الجوال بصيغة دولية (ضروري إذا لم يوجد بريد إلكتروني)</label>
       <input id="phone" placeholder="+9677xxxxxxxx" />
 
-      <button id="requestNumBtn" class="secondary full" type="button">استخراج رقم وكود (4 أرقام)</button>
+      <button id="requestNumBtn" class="btn-secondary full" type="button">استخراج رقم وكود (4 أرقام)</button>
 
       <label id="cardLabel" for="cardNumber">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
       <input id="cardNumber" placeholder="مثال: 88100001" />
@@ -257,387 +60,87 @@
       <label id="codeLabel" for="code">رمز التفعيل (4 أرقام)</label>
       <input id="code" placeholder="مثال: 1234" />
 
-      <button id="activateBtn" class="full" type="button">تفعيل الخدمة بشكل دائم</button>
+      <button id="activateBtn" class="btn-primary full" type="button">تفعيل الخدمة بشكل دائم</button>
       <div id="feedback" class="msg hidden" role="status" aria-live="polite"></div>
     </section>
 
+    <!-- Active Subscriber Workspace: Persistent across reloads & navigation like WhatsApp -->
     <section id="workspace-box" class="hidden">
-      <div class="badge-bar">
-        <div><strong id="statusPrefix">حالة الحساب:</strong> <span id="statusValue">مفعّل بشكل دائم ✅</span></div>
-        <div style="margin-top:4px;">
+      <div class="status-banner">
+        <div class="status-line">
+          <strong id="statusPrefix">حالة الحساب:</strong>
+          <span id="statusValue" class="status-active">مفعّل بشكل دائم ✅</span>
+        </div>
+        <div class="status-meta">
           <strong id="cardPrefix">رقم البطاقة:</strong> <span id="wsCard"></span> |
           <strong id="channelPrefix">قناة الإشعار:</strong> <span id="wsChannel"></span> (<span id="wsTarget"></span>)
         </div>
       </div>
 
-      <div class="card-box">
-        <strong id="radioHeading">راديو سند</strong>
-        <div id="radioTitle" class="muted" style="margin-top:6px;"></div>
+      <!-- Structured Tab Bar -->
+      <nav class="tab-bar" role="tablist" aria-label="أقسام بوابة المشترك">
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="messages" id="tabBtnMessages">
+          الرسائل والتنبيهات
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="radio" id="tabBtnRadio">
+          راديو سند
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="market" id="tabBtnMarket">
+          الطقس والأسواق
+        </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="account" id="tabBtnAccount">
+          بطاقتي والهوية
+        </button>
+      </nav>
+
+      <!-- Tab 1: Messages & Alerts -->
+      <div id="tab-messages" class="tab-panel active" role="tabpanel">
+        <div class="card-box">
+          <div class="card-title-row">
+            <strong id="messagesHeading">الرسائل والتنبيهات</strong>
+            <span id="syncState" class="sync-tag">متصل ومزامن</span>
+          </div>
+          <div id="messagesList" class="messages-feed"></div>
+          <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
+          <button id="sendMsgBtn" class="btn-primary" type="button">إرسال الرسالة</button>
+        </div>
       </div>
 
-      <div class="card-box">
-        <strong id="weatherMarketHeading">الطقس والأسواق</strong>
-        <div id="weatherText" class="muted" style="margin-top:6px;"></div>
-        <div id="marketText" class="muted" style="margin-top:4px;"></div>
+      <!-- Tab 2: Sanad Radio -->
+      <div id="tab-radio" class="tab-panel" role="tabpanel">
+        <div class="card-box">
+          <strong id="radioHeading">راديو سند</strong>
+          <div id="radioTitle" class="muted mt-6"></div>
+          <div id="radioStreamStatus" class="muted mt-6"></div>
+        </div>
       </div>
 
-      <div class="card-box">
-        <strong id="messagesHeading">الرسائل والتنبيهات</strong>
-        <div id="messagesList" style="margin-top:8px;"></div>
-        <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
-        <button id="sendMsgBtn" type="button">إرسال الرسالة</button>
+      <!-- Tab 3: Weather & Markets -->
+      <div id="tab-market" class="tab-panel" role="tabpanel">
+        <div class="card-box">
+          <strong id="weatherMarketHeading">الطقس والأسواق</strong>
+          <div id="weatherText" class="muted mt-6"></div>
+          <div id="marketText" class="muted mt-6"></div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Card & Persistent Identity -->
+      <div id="tab-account" class="tab-panel" role="tabpanel">
+        <div class="card-box">
+          <strong id="accountHeading">بطاقتي والهوية الدائمة</strong>
+          <div class="muted mt-6" id="accountNote">
+            الحساب مرتبط بهوية جهازك ورمز الجلسة الدائم؛ لا يُطلب منك إعادة الاشتراك أو إدخال الكود عند العودة أو تحديث الصفحة.
+          </div>
+          <div class="kv-grid mt-10">
+            <div><strong id="accCardLbl">رقم البطاقة:</strong> <span id="accCardVal"></span></div>
+            <div><strong id="accChannelLbl">القناة:</strong> <span id="accChannelVal"></span></div>
+            <div><strong id="accTargetLbl">العنوان:</strong> <span id="accTargetVal"></span></div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
 
-  <script>
-    const STORAGE_KEY = 'sanad_permanent_session_v3';
-    const DEVICE_KEY = 'sanad_device_id_v1';
-    const LANG_KEY = 'sanad_ui_lang_v1';
-
-    const I18N = {
-      ar: {
-        htmlLang: 'ar',
-        dir: 'rtl',
-        toggleBtn: 'English',
-        pageTitle: 'منظومة سند -- بوابة المشتركين',
-        mainHeading: 'منظومة سند -- بوابة المشتركين',
-        introText: 'رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.',
-        tierLabel: 'فئة الرقم',
-        tierEss: 'القياسية الأساسية (ESS) -- رقم واحد مجاني',
-        tierSlv: 'الفضية (SLV) -- $2.5',
-        tierGld: 'الذهبية (GLD) -- $5',
-        tierDmd: 'الماسية والخاصة VIP (DMD) -- $10',
-        nameLabel: 'الاسم (اختياري)',
-        namePlaceholder: 'الاسم الكامل',
-        emailLabel: 'البريد الإلكتروني (اختياري إذا وُجد جوال)',
-        emailPlaceholder: 'name@example.com',
-        phoneLabel: 'رقم الجوال بصيغة دولية (ضروري إذا لم يوجد بريد إلكتروني)',
-        phonePlaceholder: '+9677xxxxxxxx',
-        requestNumBtn: 'استخراج رقم وكود (4 أرقام)',
-        cardLabel: 'رقم البطاقة (8 أرقام يبدأ بـ 88)',
-        cardPlaceholder: 'مثال: 88100001',
-        codeLabel: 'رمز التفعيل (4 أرقام)',
-        codePlaceholder: 'مثال: 1234',
-        activateBtn: 'تفعيل الخدمة بشكل دائم',
-        statusPrefix: 'حالة الحساب:',
-        statusValue: 'مفعّل بشكل دائم ✅',
-        cardPrefix: 'رقم البطاقة:',
-        channelPrefix: 'قناة الإشعار:',
-        channelEmail: 'البريد الإلكتروني',
-        channelPhone: 'الجوال / السنترال التلقائي',
-        radioHeading: 'راديو سند',
-        weatherMarketHeading: 'الطقس والأسواق',
-        weatherPrefix: 'الطقس:',
-        marketPrefix: 'الأسواق:',
-        messagesHeading: 'الرسائل والتنبيهات',
-        newMsgPlaceholder: 'اكتب رسالة جديدة...',
-        sendMsgBtn: 'إرسال الرسالة',
-        errPayment: 'هذه الفئة أو الرقم الإضافي يتطلب دفعاً مالياً.',
-        errRequestNum: 'تعذر استخراج الرقم.',
-        errActivate: 'تعذر إتمام التفعيل.',
-        errNetwork: 'تعذر الاتصال بالسيرفر.',
-        issuedLine: (msg, card, code) => `${msg} | الرقم: ${card} | الكود: ${code}`
-      },
-      en: {
-        htmlLang: 'en',
-        dir: 'ltr',
-        toggleBtn: 'عربي',
-        pageTitle: 'Sanad System -- Subscriber Portal',
-        mainHeading: 'Sanad System -- Subscriber Portal',
-        introText: 'A Sanad number is international and not tied to a single country. Essential (ESS) grants one free number only; any additional number or premium tier (SLV $2.5 / GLD $5 / DMD $10) requires payment. If you enter a valid email, mobile is optional; if there is no email, a mobile number is required.',
-        tierLabel: 'Number Tier',
-        tierEss: 'Essential (ESS) -- One free number',
-        tierSlv: 'Silver (SLV) -- $2.5',
-        tierGld: 'Gold (GLD) -- $5',
-        tierDmd: 'Diamond & VIP (DMD) -- $10',
-        nameLabel: 'Name (optional)',
-        namePlaceholder: 'Full name',
-        emailLabel: 'Email (optional if mobile is provided)',
-        emailPlaceholder: 'name@example.com',
-        phoneLabel: 'International Mobile Number (required if no email)',
-        phonePlaceholder: '+9677xxxxxxxx',
-        requestNumBtn: 'Get Number & 4-Digit Code',
-        cardLabel: 'Card Number (8 digits starting with 88)',
-        cardPlaceholder: 'Example: 88100001',
-        codeLabel: 'Activation Code (4 digits)',
-        codePlaceholder: 'Example: 1234',
-        activateBtn: 'Activate Service Permanently',
-        statusPrefix: 'Account Status:',
-        statusValue: 'Permanently Active ✅',
-        cardPrefix: 'Card Number:',
-        channelPrefix: 'Notification Channel:',
-        channelEmail: 'Email',
-        channelPhone: 'Mobile / Automated PBX',
-        radioHeading: 'Sanad Radio',
-        weatherMarketHeading: 'Weather & Markets',
-        weatherPrefix: 'Weather:',
-        marketPrefix: 'Markets:',
-        messagesHeading: 'Messages & Alerts',
-        newMsgPlaceholder: 'Write a new message...',
-        sendMsgBtn: 'Send Message',
-        errPayment: 'This tier or additional number requires payment.',
-        errRequestNum: 'Unable to issue a number.',
-        errActivate: 'Unable to complete activation.',
-        errNetwork: 'Unable to connect to the server.',
-        issuedLine: (msg, card, code) => `${msg} | Number: ${card} | Code: ${code}`
-      }
-    };
-
-    let currentLang = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar';
-    let lastWorkspaceData = null;
-
-    const onboardingBox = document.getElementById('onboarding-box');
-    const workspaceBox = document.getElementById('workspace-box');
-    const feedback = document.getElementById('feedback');
-
-    function t() {
-      return I18N[currentLang] || I18N.ar;
-    }
-
-    function applyLanguage(lang) {
-      currentLang = lang === 'en' ? 'en' : 'ar';
-      localStorage.setItem(LANG_KEY, currentLang);
-      const dict = t();
-
-      document.documentElement.lang = dict.htmlLang;
-      document.documentElement.dir = dict.dir;
-      document.getElementById('pageTitle').textContent = dict.pageTitle;
-      document.getElementById('mainHeading').textContent = dict.mainHeading;
-      document.getElementById('langToggleBtn').textContent = dict.toggleBtn;
-      document.getElementById('introText').textContent = dict.introText;
-      document.getElementById('tierLabel').textContent = dict.tierLabel;
-      document.getElementById('tierEss').textContent = dict.tierEss;
-      document.getElementById('tierSlv').textContent = dict.tierSlv;
-      document.getElementById('tierGld').textContent = dict.tierGld;
-      document.getElementById('tierDmd').textContent = dict.tierDmd;
-      document.getElementById('nameLabel').textContent = dict.nameLabel;
-      document.getElementById('subscriberName').placeholder = dict.namePlaceholder;
-      document.getElementById('emailLabel').textContent = dict.emailLabel;
-      document.getElementById('email').placeholder = dict.emailPlaceholder;
-      document.getElementById('phoneLabel').textContent = dict.phoneLabel;
-      document.getElementById('phone').placeholder = dict.phonePlaceholder;
-      document.getElementById('requestNumBtn').textContent = dict.requestNumBtn;
-      document.getElementById('cardLabel').textContent = dict.cardLabel;
-      document.getElementById('cardNumber').placeholder = dict.cardPlaceholder;
-      document.getElementById('codeLabel').textContent = dict.codeLabel;
-      document.getElementById('code').placeholder = dict.codePlaceholder;
-      document.getElementById('activateBtn').textContent = dict.activateBtn;
-      document.getElementById('statusPrefix').textContent = dict.statusPrefix;
-      document.getElementById('statusValue').textContent = dict.statusValue;
-      document.getElementById('cardPrefix').textContent = dict.cardPrefix;
-      document.getElementById('channelPrefix').textContent = dict.channelPrefix;
-      document.getElementById('radioHeading').textContent = dict.radioHeading;
-      document.getElementById('weatherMarketHeading').textContent = dict.weatherMarketHeading;
-      document.getElementById('messagesHeading').textContent = dict.messagesHeading;
-      document.getElementById('newMsgText').placeholder = dict.newMsgPlaceholder;
-      document.getElementById('sendMsgBtn').textContent = dict.sendMsgBtn;
-
-      const saved = getSavedSession();
-      if (saved) {
-        document.getElementById('wsChannel').textContent =
-          saved.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
-      }
-
-      if (lastWorkspaceData) {
-        renderWorkspaceData(lastWorkspaceData);
-      }
-    }
-
-    function getDeviceId() {
-      let id = localStorage.getItem(DEVICE_KEY);
-      if (!id) {
-        id = 'DEV-' + Math.random().toString(36).slice(2, 12) + '-' + Date.now().toString(36);
-        localStorage.setItem(DEVICE_KEY, id);
-      }
-      return id;
-    }
-
-    function showFeedback(text, type) {
-      feedback.textContent = text;
-      feedback.className = 'msg ' + (type === 'err' ? 'err' : type === 'warn' ? 'warn' : 'ok');
-    }
-
-    function getSavedSession() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      } catch (_) {
-        return null;
-      }
-    }
-
-    function renderWorkspaceData(data) {
-      const dict = t();
-
-      if (data.radio) {
-        document.getElementById('radioTitle').textContent =
-          `${data.radio.stationName} -- ${data.radio.streamTitle}`;
-      }
-
-      if (data.marketAndWeather) {
-        document.getElementById('weatherText').textContent =
-          `${dict.weatherPrefix} ${data.marketAndWeather.weather}`;
-        document.getElementById('marketText').textContent =
-          `${dict.marketPrefix} ${data.marketAndWeather.marketNote}`;
-      }
-
-      const listEl = document.getElementById('messagesList');
-      listEl.innerHTML = '';
-
-      (data.messages || []).forEach((m) => {
-        const div = document.createElement('div');
-        div.className = 'msg-item';
-
-        const senderSpan = document.createElement('span');
-        senderSpan.className = 'sender';
-        senderSpan.textContent = `${m.sender || ''}:`;
-
-        const bodySpan = document.createElement('span');
-        bodySpan.textContent = ` ${m.text || ''}`;
-
-        div.appendChild(senderSpan);
-        div.appendChild(bodySpan);
-        listEl.appendChild(div);
-      });
-    }
-
-    async function loadWorkspace(session) {
-      const dict = t();
-      onboardingBox.classList.add('hidden');
-      workspaceBox.classList.remove('hidden');
-      document.getElementById('wsCard').textContent = session.cardNumber || '';
-      document.getElementById('wsChannel').textContent =
-        session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
-      document.getElementById('wsTarget').textContent = session.targetAddress || '';
-
-      try {
-        const res = await fetch(
-          `/api/client/workspace?token=${encodeURIComponent(session.token || '')}&cardNumber=${encodeURIComponent(session.cardNumber || '')}`
-        );
-        const data = await res.json();
-        if (!res.ok || !data.ok) return;
-        lastWorkspaceData = data;
-        renderWorkspaceData(data);
-      } catch (_) {}
-    }
-
-    async function bootSession() {
-      applyLanguage(currentLang);
-      const saved = getSavedSession();
-      if (!saved || (!saved.token && !saved.cardNumber)) return;
-
-      try {
-        const res = await fetch(
-          `/api/session/status?token=${encodeURIComponent(saved.token || '')}&cardNumber=${encodeURIComponent(saved.cardNumber || '')}`
-        );
-        const data = await res.json();
-        if (data && data.ok && data.activated && data.hideOnboarding) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data.session));
-          await loadWorkspace(data.session);
-        }
-      } catch (_) {}
-    }
-
-    document.getElementById('langToggleBtn').addEventListener('click', () => {
-      applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
-    });
-
-    document.getElementById('requestNumBtn').addEventListener('click', async () => {
-      const dict = t();
-      const payload = {
-        tier: document.getElementById('tier').value,
-        subscriberName: document.getElementById('subscriberName').value.trim(),
-        email: document.getElementById('email').value.trim(),
-        phone: document.getElementById('phone').value.trim(),
-        deviceId: getDeviceId()
-      };
-
-      try {
-        const res = await fetch('/api/client/request-number', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-
-        if (res.status === 402 || data.requiresPayment) {
-          showFeedback(data.message || dict.errPayment, 'warn');
-          return;
-        }
-
-        if (!res.ok || !data.ok || !data.card) {
-          showFeedback(data.message || dict.errRequestNum, 'err');
-          return;
-        }
-
-        document.getElementById('cardNumber').value = data.card.cardNumber;
-        document.getElementById('code').value = data.card.code;
-        showFeedback(
-          dict.issuedLine(data.message, data.card.cardNumber, data.card.code),
-          'ok'
-        );
-      } catch (_) {
-        showFeedback(dict.errNetwork, 'err');
-      }
-    });
-
-    document.getElementById('activateBtn').addEventListener('click', async () => {
-      const dict = t();
-      const payload = {
-        cardNumber: document.getElementById('cardNumber').value.trim(),
-        code: document.getElementById('code').value.trim(),
-        subscriberName: document.getElementById('subscriberName').value.trim(),
-        email: document.getElementById('email').value.trim(),
-        phone: document.getElementById('phone').value.trim()
-      };
-
-      try {
-        const res = await fetch('/api/session/activate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-
-        if (!res.ok || !data.ok) {
-          showFeedback(data.message || dict.errActivate, 'err');
-          return;
-        }
-
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data.session));
-        showFeedback(data.message, 'ok');
-        await loadWorkspace(data.session);
-      } catch (_) {
-        showFeedback(dict.errNetwork, 'err');
-      }
-    });
-
-    document.getElementById('sendMsgBtn').addEventListener('click', async () => {
-      const saved = getSavedSession();
-      const inputEl = document.getElementById('newMsgText');
-      const text = inputEl.value.trim();
-      if (!saved || !text) return;
-
-      try {
-        const res = await fetch('/api/client/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            token: saved.token,
-            cardNumber: saved.cardNumber,
-            text
-          })
-        });
-        const data = await res.json();
-
-        if (res.ok && data.ok) {
-          inputEl.value = '';
-          await loadWorkspace(saved);
-        }
-      } catch (_) {}
-    });
-
-    bootSession();
-  </script>
+  <script src="/sanad-tabs.js"></script>
 </body>
 </html>

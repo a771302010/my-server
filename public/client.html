@@ -179,6 +179,13 @@
       font-size: 13px;
       color: #e2e8f0;
     }
+
+    .search-empty-note {
+      padding: 10px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -354,6 +361,7 @@
     (() => {
       'use strict';
 
+      const MAX_CLIENT_ATTACHMENT_CHARS = 3600000;
       const statusEl = document.getElementById('statusValue');
       const syncStateEl = document.getElementById('syncState');
       const bannerEl = document.getElementById('callProtocolBanner');
@@ -361,6 +369,9 @@
       const feedEl = document.getElementById('messagesList');
       const attachInput = document.getElementById('attachmentFileInput');
       const statusTextEl = document.getElementById('voiceStatusText');
+      const sendMsgBtn = document.getElementById('sendMsgBtn');
+
+      window.__sanadPendingAttachment = null;
 
       function syncOnlineVisualState() {
         const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
@@ -381,6 +392,41 @@
         bannerEl.classList.remove('hidden');
       }
 
+      function focusMessagesTab() {
+        const msgTabBtn = document.getElementById('tabBtnMessages');
+        if (msgTabBtn && typeof msgTabBtn.click === 'function') {
+          msgTabBtn.click();
+        }
+      }
+
+      function applySearchFilter() {
+        if (!feedEl) return;
+        const term = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        const children = Array.from(feedEl.children).filter(
+          (el) => !el.classList || !el.classList.contains('search-empty-note')
+        );
+
+        let visibleCount = 0;
+        children.forEach((item) => {
+          const content = (item.textContent || '').toLowerCase();
+          const show = !term || content.includes(term);
+          item.style.display = show ? '' : 'none';
+          if (show) visibleCount += 1;
+        });
+
+        let emptyNote = feedEl.querySelector('.search-empty-note');
+        if (term && children.length > 0 && visibleCount === 0) {
+          if (!emptyNote) {
+            emptyNote = document.createElement('div');
+            emptyNote.className = 'search-empty-note';
+            feedEl.appendChild(emptyNote);
+          }
+          emptyNote.textContent = 'لا توجد رسائل مطابقة لبحثك في المجلد الحالي.';
+        } else if (emptyNote) {
+          emptyNote.remove();
+        }
+      }
+
       document.getElementById('quickVoiceCallBtn')?.addEventListener('click', () => {
         showCallBanner('وضع المكالمة الصوتية جاهز عبر بروتوكول الجلسة والمكالمات؛ اختر جهة الاتصال أو ابدأ الجلسة.');
       });
@@ -390,29 +436,60 @@
       });
 
       document.getElementById('quickGroupsBtn')?.addEventListener('click', () => {
+        focusMessagesTab();
         showCallBanner('قسم المجموعات والمجتمعات مرتبط ببروتوكول المزامنة؛ يمكنك تصفية أو البحث في الرسائل أعلاه.');
+        searchInput?.focus();
       });
 
-      searchInput?.addEventListener('input', () => {
-        if (!feedEl) return;
-        const term = searchInput.value.trim().toLowerCase();
-        Array.from(feedEl.children).forEach((item) => {
-          const content = (item.textContent || '').toLowerCase();
-          item.style.display = !term || content.includes(term) ? '' : 'none';
-        });
-      });
+      searchInput?.addEventListener('input', applySearchFilter);
+
+      if (feedEl && typeof MutationObserver !== 'undefined') {
+        const observer = new MutationObserver(() => applySearchFilter());
+        observer.observe(feedEl, { childList: true });
+      }
 
       attachInput?.addEventListener('change', () => {
         const files = Array.from(attachInput.files || []);
         if (!files.length) return;
+
+        const firstFile = files[0];
         const names = files.map((f) => f.name).join('، ');
         if (statusTextEl) {
           statusTextEl.textContent = `تم اختيار المرفقات: ${names}`;
         }
+
         const msgBox = document.getElementById('newMsgText');
         if (msgBox && !msgBox.value.trim()) {
           msgBox.value = `📎 مرفق: ${names}`;
         }
+
+        if (typeof FileReader !== 'undefined' && firstFile) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+            if (!dataUrl || dataUrl.length > MAX_CLIENT_ATTACHMENT_CHARS) {
+              window.__sanadPendingAttachment = {
+                fileName: firstFile.name,
+                mimeType: firstFile.type || 'application/octet-stream',
+                attachmentData: ''
+              };
+              return;
+            }
+            window.__sanadPendingAttachment = {
+              fileName: firstFile.name,
+              mimeType: firstFile.type || 'application/octet-stream',
+              attachmentData: dataUrl
+            };
+          };
+          reader.readAsDataURL(firstFile);
+        }
+      });
+
+      sendMsgBtn?.addEventListener('click', () => {
+        setTimeout(() => {
+          window.__sanadPendingAttachment = null;
+          if (attachInput) attachInput.value = '';
+        }, 400);
       });
 
       window.addEventListener('online', syncOnlineVisualState);

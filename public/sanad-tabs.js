@@ -61,6 +61,7 @@
       voiceAttachLabel: 'إرفاق صوت',
       voiceRecording: 'جارٍ التسجيل...',
       voiceReady: (sec) => `مقطع صوتي جاهز للإرسال (${sec} ث)`,
+      voiceFileReady: (name) => `ملف صوتي جاهز للإرسال: ${name}`,
       attachmentReady: (name) => `مرفق جاهز للإرسال: ${name}`,
       voiceTooLarge: 'حجم الملف أو المقطع كبير؛ يُرجى اختيار حجم أصغر.',
       voiceUnavailable: 'تسجيل الصوت غير متاح على هذا المتصفح أو الإذن مرفوض.',
@@ -134,6 +135,7 @@
       voiceAttachLabel: 'Attach Audio',
       voiceRecording: 'Recording...',
       voiceReady: (sec) => `Voice note ready to send (${sec}s)`,
+      voiceFileReady: (name) => `Audio file ready to send: ${name}`,
       attachmentReady: (name) => `Attachment ready to send: ${name}`,
       voiceTooLarge: 'File or audio clip is too large; please choose a smaller file.',
       voiceUnavailable: 'Voice recording is unavailable or microphone permission was denied.',
@@ -243,7 +245,7 @@
   let mediaRecorder = null;
   let audioChunks = [];
   let recordStartTime = 0;
-  let pendingAudio = null; // { audioData, durationSec, fileName, mimeType, isAttachment }
+  let pendingAudio = null; // { audioData, attachmentData, durationSec, fileName, mimeType, isAttachment }
 
   const onboardingBox = document.getElementById('onboarding-box');
   const workspaceBox = document.getElementById('workspace-box');
@@ -338,9 +340,13 @@
       if (statusText) {
         statusEl.textContent = statusText;
       } else if (pendingAudio) {
-        statusEl.textContent = pendingAudio.fileName
-          ? dict.attachmentReady(pendingAudio.fileName)
-          : dict.voiceReady(pendingAudio.durationSec || 1);
+        if (pendingAudio.isAttachment && pendingAudio.fileName) {
+          statusEl.textContent = dict.attachmentReady(pendingAudio.fileName);
+        } else if (pendingAudio.fileName) {
+          statusEl.textContent = dict.voiceFileReady(pendingAudio.fileName);
+        } else {
+          statusEl.textContent = dict.voiceReady(pendingAudio.durationSec || 1);
+        }
       } else {
         statusEl.textContent = '';
       }
@@ -349,6 +355,9 @@
 
   function clearPendingAudio() {
     pendingAudio = null;
+    if (typeof window !== 'undefined') {
+      window.__sanadPendingAttachment = null;
+    }
     const fileInput = document.getElementById('voiceFileInput');
     if (fileInput) fileInput.value = '';
     const attachInput = document.getElementById('attachmentFileInput');
@@ -534,6 +543,11 @@
 
         listEl.appendChild(div);
       });
+
+      const searchInput = document.getElementById('messagesSearchInput');
+      if (searchInput && searchInput.value.trim()) {
+        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      }
     }
   }
 
@@ -816,7 +830,7 @@
           mimeType: file.type || 'audio/mpeg',
           isAttachment: false
         };
-        updateVoiceUI(dict.voiceReady(file.name), false);
+        updateVoiceUI(dict.voiceFileReady(file.name), false);
       };
       reader.readAsDataURL(file);
     });
@@ -837,9 +851,10 @@
       const isAudio = Boolean(file.type && file.type.startsWith('audio/'));
       const reader = new FileReader();
       reader.onload = () => {
+        const dataUrl = String(reader.result || '');
         pendingAudio = {
-          audioData: isAudio ? String(reader.result || '') : '',
-          attachmentData: String(reader.result || ''),
+          audioData: isAudio ? dataUrl : '',
+          attachmentData: isAudio ? '' : dataUrl,
           durationSec: 0,
           fileName: file.name,
           mimeType: file.type || 'application/octet-stream',
@@ -936,8 +951,16 @@
       const saved = getSavedSession();
       const inputEl = document.getElementById('newMsgText');
       const rawText = inputEl ? inputEl.value.trim() : '';
-      const hasMedia = Boolean(pendingAudio && (pendingAudio.audioData || pendingAudio.attachmentData));
-      const text = rawText || (pendingAudio && pendingAudio.fileName ? `📎 ${pendingAudio.fileName}` : '');
+      const externalAttach =
+        !pendingAudio && typeof window !== 'undefined' && window.__sanadPendingAttachment
+          ? window.__sanadPendingAttachment
+          : null;
+
+      const mediaSource = pendingAudio || externalAttach;
+      const hasMedia = Boolean(
+        mediaSource && (mediaSource.audioData || mediaSource.attachmentData || mediaSource.fileName)
+      );
+      const text = rawText || (mediaSource && mediaSource.fileName ? `📎 ${mediaSource.fileName}` : '');
       if (!hasValidSessionShape(saved) || (!text && !hasMedia)) return;
 
       try {
@@ -947,16 +970,19 @@
           deviceId: getDeviceId(),
           text,
           folder: activeFolder,
-          type: pendingAudio && pendingAudio.audioData ? 'voice' : (hasMedia ? 'file' : 'text')
+          type: mediaSource && mediaSource.audioData ? 'voice' : (hasMedia ? 'file' : 'text')
         };
 
-        if (pendingAudio && pendingAudio.audioData) {
-          payload.audioData = pendingAudio.audioData;
-          payload.durationSec = pendingAudio.durationSec || 0;
+        if (mediaSource && mediaSource.audioData) {
+          payload.audioData = mediaSource.audioData;
+          payload.durationSec = mediaSource.durationSec || 0;
         }
-        if (pendingAudio && pendingAudio.fileName) {
-          payload.fileName = pendingAudio.fileName;
-          payload.mimeType = pendingAudio.mimeType || '';
+        if (mediaSource && mediaSource.attachmentData) {
+          payload.attachmentData = mediaSource.attachmentData;
+        }
+        if (mediaSource && mediaSource.fileName) {
+          payload.fileName = mediaSource.fileName;
+          payload.mimeType = mediaSource.mimeType || '';
         }
 
         const { res, data } = await postJson('/api/client/messages', payload);

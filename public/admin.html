@@ -254,6 +254,7 @@
     <div class="summary-strip" id="summaryStrip">
       <span class="summary-pill" id="ordersCountPill">الطلبات: 0</span>
       <span class="summary-pill" id="cardsCountPill">البطاقات: 0</span>
+      <span class="summary-pill" id="dispatchCountPill">سجل السنترال: 0</span>
     </div>
 
     <div id="ordersPanel" class="panel">لا توجد طلبات دفع معروضة بعد.</div>
@@ -261,189 +262,204 @@
   </main>
 
   <script>
-    const SESSION_SECRET_KEY = 'sanad_admin_session_secret_v1';
-    const outEl = document.getElementById('out');
-    const ordersPanel = document.getElementById('ordersPanel');
-    const issueBtn = document.getElementById('issueBtn');
-    const loadBtn = document.getElementById('loadBtn');
-    const clearSessionBtn = document.getElementById('clearSessionBtn');
-    const secretInput = document.getElementById('adminSecret');
-    const badgeEl = document.getElementById('sessionStatusBadge');
-    const ordersCountPill = document.getElementById('ordersCountPill');
-    const cardsCountPill = document.getElementById('cardsCountPill');
+    (() => {
+      'use strict';
 
-    try {
-      const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
-      if (savedSecret && !secretInput.value) {
-        secretInput.value = savedSecret;
-      }
-    } catch (_) {}
+      const SESSION_SECRET_KEY = 'sanad_admin_session_secret_v1';
+      const outEl = document.getElementById('out');
+      const ordersPanel = document.getElementById('ordersPanel');
+      const issueBtn = document.getElementById('issueBtn');
+      const loadBtn = document.getElementById('loadBtn');
+      const clearSessionBtn = document.getElementById('clearSessionBtn');
+      const secretInput = document.getElementById('adminSecret');
+      const subNameInput = document.getElementById('subName');
+      const tierSelect = document.getElementById('tierSelect');
+      const badgeEl = document.getElementById('sessionStatusBadge');
+      const ordersCountPill = document.getElementById('ordersCountPill');
+      const cardsCountPill = document.getElementById('cardsCountPill');
+      const dispatchCountPill = document.getElementById('dispatchCountPill');
 
-    function getSecret() {
-      const val = secretInput.value.trim();
       try {
-        if (val) sessionStorage.setItem(SESSION_SECRET_KEY, val);
+        const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
+        if (savedSecret && !secretInput.value) {
+          secretInput.value = savedSecret;
+        }
       } catch (_) {}
-      return val;
-    }
 
-    function setBadge(text) {
-      if (badgeEl) badgeEl.textContent = text;
-    }
-
-    function updateSummary(data) {
-      const orders = Array.isArray(data && data.paidOrders) ? data.paidOrders : [];
-      const cards = Array.isArray(data && data.cards)
-        ? data.cards
-        : Array.isArray(data && data.subscribers)
-          ? data.subscribers
-          : [];
-      if (ordersCountPill) ordersCountPill.textContent = `الطلبات: ${orders.length}`;
-      if (cardsCountPill) cardsCountPill.textContent = `البطاقات: ${cards.length}`;
-    }
-
-    function writeOutput(payload) {
-      outEl.textContent =
-        typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-    }
-
-    async function adminPost(url, body) {
-      const secret = getSecret();
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-secret': secret
-        },
-        body: JSON.stringify(body)
-      });
-      let data = {};
-      try {
-        data = await res.json();
-      } catch (_) {
-        data = { ok: res.ok, status: res.status };
-      }
-      if (res.ok && data && data.ok !== false) {
-        setBadge('جلسة إدارة نشطة');
-      } else if (res.status === 401 || res.status === 403) {
-        setBadge('رمز الإدارة غير صحيح');
-      }
-      return { res, data };
-    }
-
-    function renderOrders(orders) {
-      ordersPanel.innerHTML = '';
-
-      if (!Array.isArray(orders) || !orders.length) {
-        ordersPanel.textContent = 'لا توجد طلبات دفع مسجلة حالياً.';
-        return;
+      function getSecret() {
+        const val = secretInput.value.trim();
+        try {
+          if (val) sessionStorage.setItem(SESSION_SECRET_KEY, val);
+        } catch (_) {}
+        return val;
       }
 
-      orders.forEach((order) => {
-        const row = document.createElement('div');
-        row.className = 'row-item';
+      function setBadge(text) {
+        if (badgeEl) badgeEl.textContent = text;
+      }
 
-        const meta = document.createElement('div');
-        meta.className = 'row-meta';
+      function updateSummary(data) {
+        const orders = Array.isArray(data && data.paidOrders) ? data.paidOrders : [];
+        const cards = Array.isArray(data && data.cards)
+          ? data.cards
+          : Array.isArray(data && data.subscribers)
+            ? data.subscribers
+            : [];
+        const dispatches = Array.isArray(data && data.dispatchLogs) ? data.dispatchLogs : [];
 
-        const isPending = order.status === 'pending_payment';
-        const statusText = isPending
-          ? 'بانتظار الدفع / الاعتماد'
-          : `معتمد (بطاقة: ${order.issuedCardNumber || '-'} / كود: ${order.issuedCode || '-'})`;
+        if (ordersCountPill) ordersCountPill.textContent = `الطلبات: ${orders.length}`;
+        if (cardsCountPill) cardsCountPill.textContent = `البطاقات: ${cards.length}`;
+        if (dispatchCountPill) dispatchCountPill.textContent = `سجل السنترال: ${dispatches.length}`;
+      }
 
-        const idStrong = document.createElement('strong');
-        idStrong.textContent = order.orderId || '';
-        meta.appendChild(idStrong);
+      function writeOutput(payload) {
+        outEl.textContent =
+          typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
+      }
 
-        const detailsText = ` | فئة: ${order.tier || '-'} ($${order.priceUsd ?? '-'}) | ${statusText}${order.subscriberName ? ' | ' + order.subscriberName : ''}`;
-        meta.appendChild(document.createTextNode(detailsText));
-        row.appendChild(meta);
+      async function adminPost(url, body) {
+        const secret = getSecret();
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-secret': secret
+          },
+          body: JSON.stringify(body)
+        });
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = { ok: res.ok, status: res.status };
+        }
+        if (res.ok && data && data.ok !== false) {
+          setBadge('جلسة إدارة نشطة');
+        } else if (res.status === 401 || res.status === 403) {
+          setBadge('رمز الإدارة غير صحيح');
+        }
+        return { res, data };
+      }
 
-        if (isPending && order.orderId) {
-          const approveBtn = document.createElement('button');
-          approveBtn.type = 'button';
-          approveBtn.className = 'approve';
-          approveBtn.dataset.orderId = order.orderId;
-          approveBtn.textContent = `اعتماد وإصدار بطاقة (${order.tier || ''})`;
-          row.appendChild(approveBtn);
+      function renderOrders(orders) {
+        ordersPanel.innerHTML = '';
+
+        if (!Array.isArray(orders) || !orders.length) {
+          ordersPanel.textContent = 'لا توجد طلبات دفع مسجلة حالياً.';
+          return;
         }
 
-        ordersPanel.appendChild(row);
-      });
-    }
+        orders.forEach((order) => {
+          const row = document.createElement('div');
+          row.className = 'row-item';
 
-    async function approveOrder(orderId) {
-      try {
-        const { data } = await adminPost('/api/admin/orders/approve', {
-          adminSecret: getSecret(),
-          orderId
+          const meta = document.createElement('div');
+          meta.className = 'row-meta';
+
+          const isPending = order.status === 'pending_payment';
+          const statusText = isPending
+            ? 'بانتظار الدفع / الاعتماد'
+            : `معتمد (بطاقة: ${order.issuedCardNumber || '-'} / كود: ${order.issuedCode || '-'})`;
+
+          const idStrong = document.createElement('strong');
+          idStrong.textContent = order.orderId || '';
+          meta.appendChild(idStrong);
+
+          const detailsText = ` | فئة: ${order.tier || '-'} ($${order.priceUsd ?? '-'}) | ${statusText}${order.subscriberName ? ' | ' + order.subscriberName : ''}`;
+          meta.appendChild(document.createTextNode(detailsText));
+          row.appendChild(meta);
+
+          if (isPending && order.orderId) {
+            const approveBtn = document.createElement('button');
+            approveBtn.type = 'button';
+            approveBtn.className = 'approve';
+            approveBtn.dataset.orderId = order.orderId;
+            approveBtn.textContent = `اعتماد وإصدار بطاقة (${order.tier || ''})`;
+            row.appendChild(approveBtn);
+          }
+
+          ordersPanel.appendChild(row);
         });
-        writeOutput(data);
-        await loadOverview();
-      } catch (err) {
-        writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر اعتماد الطلب' });
       }
-    }
 
-    async function loadOverview() {
-      if (!getSecret()) {
-        writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
-        return;
-      }
-      loadBtn.disabled = true;
-      try {
-        const { data } = await adminPost('/api/admin/overview', {
-          adminSecret: getSecret()
-        });
-        writeOutput(data);
-        updateSummary(data);
-        renderOrders(data && data.paidOrders);
-      } catch (err) {
-        writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر تحميل البيانات' });
-      } finally {
-        loadBtn.disabled = false;
-      }
-    }
-
-    ordersPanel.addEventListener('click', (event) => {
-      const btn = event.target.closest('button.approve');
-      if (!btn || !btn.dataset.orderId) return;
-      approveOrder(btn.dataset.orderId);
-    });
-
-    issueBtn.addEventListener('click', async () => {
-      if (!getSecret()) {
-        writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
-        return;
-      }
-      issueBtn.disabled = true;
-      try {
-        const { data } = await adminPost('/api/admin/cards/issue', {
-          adminSecret: getSecret(),
-          tier: document.getElementById('tierSelect').value,
-          subscriberName: document.getElementById('subName').value.trim()
-        });
-        writeOutput(data);
-        if (data && data.ok !== false) {
+      async function approveOrder(orderId, buttonEl) {
+        if (buttonEl) buttonEl.disabled = true;
+        try {
+          const { data } = await adminPost('/api/admin/orders/approve', {
+            adminSecret: getSecret(),
+            orderId
+          });
+          writeOutput(data);
           await loadOverview();
+        } catch (err) {
+          writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر اعتماد الطلب' });
+          if (buttonEl) buttonEl.disabled = false;
         }
-      } catch (err) {
-        writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر إصدار البطاقة' });
-      } finally {
-        issueBtn.disabled = false;
       }
-    });
 
-    clearSessionBtn.addEventListener('click', () => {
-      secretInput.value = '';
-      try {
-        sessionStorage.removeItem(SESSION_SECRET_KEY);
-      } catch (_) {}
-      setBadge('بانتظار رمز الإدارة');
-      writeOutput('تم مسح رمز الجلسة من المتصفح.');
-    });
+      async function loadOverview() {
+        if (!getSecret()) {
+          writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
+          return;
+        }
+        loadBtn.disabled = true;
+        try {
+          const { data } = await adminPost('/api/admin/overview', {
+            adminSecret: getSecret()
+          });
+          writeOutput(data);
+          updateSummary(data);
+          renderOrders(data && data.paidOrders);
+        } catch (err) {
+          writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر تحميل البيانات' });
+        } finally {
+          loadBtn.disabled = false;
+        }
+      }
 
-    loadBtn.addEventListener('click', loadOverview);
+      ordersPanel.addEventListener('click', (event) => {
+        const btn = event.target.closest('button.approve');
+        if (!btn || !btn.dataset.orderId) return;
+        approveOrder(btn.dataset.orderId, btn);
+      });
+
+      issueBtn.addEventListener('click', async () => {
+        if (!getSecret()) {
+          writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
+          return;
+        }
+        issueBtn.disabled = true;
+        try {
+          const { data } = await adminPost('/api/admin/cards/issue', {
+            adminSecret: getSecret(),
+            tier: tierSelect.value,
+            subscriberName: subNameInput.value.trim()
+          });
+          writeOutput(data);
+          if (data && data.ok !== false) {
+            subNameInput.value = '';
+            await loadOverview();
+          }
+        } catch (err) {
+          writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر إصدار البطاقة' });
+        } finally {
+          issueBtn.disabled = false;
+        }
+      });
+
+      clearSessionBtn.addEventListener('click', () => {
+        secretInput.value = '';
+        try {
+          sessionStorage.removeItem(SESSION_SECRET_KEY);
+        } catch (_) {}
+        setBadge('بانتظار رمز الإدارة');
+        updateSummary({});
+        renderOrders([]);
+        writeOutput('تم مسح رمز الجلسة من المتصفح.');
+      });
+
+      loadBtn.addEventListener('click', loadOverview);
+    })();
   </script>
 </body>
 </html>

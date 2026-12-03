@@ -7,11 +7,16 @@ function normalizeFolder(folder) {
   return DEFAULT_FOLDERS.includes(clean) ? clean : 'inbox';
 }
 
-function classifyMessage(item = {}) {
+function classifyMessage(item) {
+  if (!item || typeof item !== 'object') {
+    return 'inbox';
+  }
+
   const explicitFolder = String(item.folder || '').trim().toLowerCase();
   if (DEFAULT_FOLDERS.includes(explicitFolder)) {
     return explicitFolder;
   }
+
   if (item.archived) return 'archive';
   if (item.starred) return 'starred';
   if (item.direction === 'outgoing' || item.sentBySubscriber) return 'sent';
@@ -37,12 +42,21 @@ function countByFolder(messages = []) {
     archive: 0
   };
   const list = Array.isArray(messages) ? messages : [];
+
   for (const msg of list) {
     if (!msg || typeof msg !== 'object') continue;
-    const f = classifyMessage(msg);
-    counts[f] = (counts[f] || 0) + 1;
+    const folderKey = classifyMessage(msg);
+    counts[folderKey] = (counts[folderKey] || 0) + 1;
   }
+
   return counts;
+}
+
+function buildFolderSummary(messages = []) {
+  return {
+    folders: DEFAULT_FOLDERS,
+    counts: countByFolder(messages)
+  };
 }
 
 module.exports = {
@@ -50,5 +64,6 @@ module.exports = {
   normalizeFolder,
   classifyMessage,
   listMessagesByFolder,
-  countByFolder
+  countByFolder,
+  buildFolderSummary
 };

@@ -75,6 +75,10 @@
       cursor: pointer;
     }
 
+    .folder-btn[data-folder="alerts"] {
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
     .folder-btn.active,
     .folder-btn.is-active {
       border-color: #d4af37;
@@ -88,6 +92,35 @@
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.18);
       font-size: 12px;
+    }
+
+    .composer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .voice-btn {
+      padding: 10px 14px;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(14, 116, 144, 0.22);
+      color: #e0f2fe;
+      cursor: pointer;
+    }
+
+    .voice-btn.is-recording {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.24);
+      color: #fef3c7;
+    }
+
+    .voice-status {
+      font-size: 12px;
+      color: #cbd5e1;
     }
   </style>
 </head>
@@ -199,6 +232,14 @@
 
           <div id="messagesList" class="messages-feed"></div>
           <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
+
+          <div class="composer-actions">
+            <button id="voiceRecordBtn" class="voice-btn" type="button">تسجيل رسالة صوتية</button>
+            <label for="voiceFileInput" class="voice-btn" style="margin-top:0;">إرفاق صوت</label>
+            <input id="voiceFileInput" type="file" accept="audio/*" style="display:none;" />
+            <span id="voiceStatusText" class="voice-status"></span>
+          </div>
+
           <button id="sendMsgBtn" class="btn-primary" type="button">إرسال الرسالة</button>
         </div>
       </div>

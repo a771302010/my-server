@@ -1,8 +1,11 @@
+'use strict';
+
 const crypto = require('crypto');
 const { state, saveState, TIER_CATALOG } = require('../core/store');
 const validators = require('../core/validators');
 const { sendAutoPbxWelcome } = require('../services/pbxService');
-const { createPermanentSession, findSession } = require('../services/sessionService');
+const sessionService = require('../services/sessionService');
+const safeSessionHelper = require('../services/safeSessionHelper');
 
 function fallbackValidateContact({ email, phone }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
@@ -29,21 +32,21 @@ function fallbackValidateContact({ email, phone }) {
 }
 
 function safeNormalizeEmail(email) {
-  if (typeof validators.normalizeEmail === 'function') {
+  if (validators && typeof validators.normalizeEmail === 'function') {
     return validators.normalizeEmail(email);
   }
   return String(email || '').trim().toLowerCase();
 }
 
 function safeNormalizePhone(phone) {
-  if (typeof validators.normalizePhone === 'function') {
+  if (validators && typeof validators.normalizePhone === 'function') {
     return validators.normalizePhone(phone);
   }
   return String(phone || '').trim();
 }
 
 function safeValidateContact(input) {
-  if (typeof validators.validateContactRule === 'function') {
+  if (validators && typeof validators.validateContactRule === 'function') {
     return validators.validateContactRule(input);
   }
   return fallbackValidateContact(input);
@@ -69,15 +72,97 @@ function cleanDeviceId(rawId) {
   return v.length >= 8 ? v : '';
 }
 
-async function handleClientApi({ req, pathname, method, query, body, sendJson }) {
+function readQueryParam(query, key) {
+  if (!query) return '';
+  if (typeof query.get === 'function') {
+    return String(query.get(key) || '').trim();
+  }
+  return String(query[key] || '').trim();
+}
+
+async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
+  const helper =
+    injectedHelper && typeof injectedHelper.resolveSession === 'function'
+      ? injectedHelper
+      : safeSessionHelper;
+
+  const cleanToken = String(token || '').trim();
+  const cleanCard = String(cardNumber || '').trim();
+  if (!cleanToken && !cleanCard) return null;
+
+  const lookupObj = { token: cleanToken, cardNumber: cleanCard };
+
+  if (helper && typeof helper.resolveSession === 'function') {
+    const fromService = await helper.resolveSession(sessionService, lookupObj);
+    if (fromService) return fromService;
+
+    if (cleanToken) {
+      const byToken = await helper.resolveSession(sessionService, cleanToken);
+      if (byToken) return byToken;
+    }
+
+    if (cleanCard) {
+      const byCard = await helper.resolveSession(sessionService, cleanCard);
+      if (byCard) return byCard;
+    }
+
+    if (state && state.sessions) {
+      const fromState = await helper.resolveSession(state.sessions, lookupObj);
+      if (fromState) return fromState;
+    }
+  }
+
+  if (sessionService && typeof sessionService.findSession === 'function') {
+    return sessionService.findSession(lookupObj);
+  }
+
+  return null;
+}
+
+async function handleClientApi({
+  req,
+  pathname,
+  method,
+  query,
+  body,
+  sendJson,
+  safeSessionHelper: injectedHelper
+}) {
   if (pathname === '/api/client/request-number' && method === 'POST') {
     try {
-      const catalog = TIER_CATALOG && typeof TIER_CATALOG === 'object' ? TIER_CATALOG : {
-        ESS: { code: 'ESS', cardPrefix: 'SIM-ESS', label: 'القياسية الأساسية', priceUsd: 0, freeEligible: true },
-        SLV: { code: 'SLV', cardPrefix: 'SIM-SLV', label: 'الفضية', priceUsd: 2.5, freeEligible: false },
-        GLD: { code: 'GLD', cardPrefix: 'SIM-GLD', label: 'الذهبية', priceUsd: 5, freeEligible: false },
-        DMD: { code: 'DMD', cardPrefix: 'SIM-DMD', label: 'الماسية والخاصة VIP', priceUsd: 10, freeEligible: false }
-      };
+      const catalog =
+        TIER_CATALOG && typeof TIER_CATALOG === 'object'
+          ? TIER_CATALOG
+          : {
+              ESS: {
+                code: 'ESS',
+                cardPrefix: 'SIM-ESS',
+                label: 'القياسية الأساسية',
+                priceUsd: 0,
+                freeEligible: true
+              },
+              SLV: {
+                code: 'SLV',
+                cardPrefix: 'SIM-SLV',
+                label: 'الفضية',
+                priceUsd: 2.5,
+                freeEligible: false
+              },
+              GLD: {
+                code: 'GLD',
+                cardPrefix: 'SIM-GLD',
+                label: 'الذهبية',
+                priceUsd: 5,
+                freeEligible: false
+              },
+              DMD: {
+                code: 'DMD',
+                cardPrefix: 'SIM-DMD',
+                label: 'الماسية والخاصة VIP',
+                priceUsd: 10,
+                freeEligible: false
+              }
+            };
 
       const requestedTier = String((body && body.tier) || 'ESS').trim().toUpperCase();
       const tierInfo = catalog[requestedTier] || catalog.ESS;
@@ -95,9 +180,12 @@ async function handleClientApi({ req, pathname, method, query, body, sendJson })
       }
 
       const normEmail = contactCheck.email ? safeNormalizeEmail(contactCheck.email) : '';
-      const normPhone = contactCheck.phone ? safeNormalizePhone(contactCheck.phone).replace(/\D/g, '') : '';
+      const normPhone = contactCheck.phone
+        ? safeNormalizePhone(contactCheck.phone).replace(/\D/g, '')
+        : '';
       const deviceId = cleanDeviceId(body && body.deviceId);
-      const subscriberName = body && body.subscriberName ? String(body.subscriberName).trim() : '';
+      const subscriberName =
+        body && body.subscriberName ? String(body.subscriberName).trim() : '';
 
       state.freeClaimsByEmail = state.freeClaimsByEmail || {};
       state.freeClaimsByPhone = state.freeClaimsByPhone || {};
@@ -170,7 +258,8 @@ async function handleClientApi({ req, pathname, method, query, body, sendJson })
         ok: true,
         freeIssued: true,
         tier: 'ESS',
-        message: 'تم إصدار رقمك القياسي المجاني (رقم واحد فقط) مع رمز تفعيل من 4 أرقام.',
+        message:
+          'تم إصدار رقمك القياسي المجاني (رقم واحد فقط) مع رمز تفعيل من 4 أرقام.',
         card: {
           cardNumber,
           code,
@@ -190,79 +279,101 @@ async function handleClientApi({ req, pathname, method, query, body, sendJson })
   }
 
   if (pathname === '/api/session/activate' && method === 'POST') {
-    const cleanCard = String((body && body.cardNumber) || '').trim();
-    const cleanCode = String((body && body.code) || '').trim();
+    try {
+      const cleanCard = String((body && body.cardNumber) || '').trim();
+      const cleanCode = String((body && body.code) || '').trim();
 
-    if (!cleanCard || !cleanCode) {
-      return sendJson(400, {
+      if (!cleanCard || !cleanCode) {
+        return sendJson(400, {
+          ok: false,
+          code: 'MISSING_CARD_OR_CODE',
+          message: 'يرجى إدخال رقم البطاقة ورمز التفعيل.'
+        });
+      }
+
+      state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+      const card = state.cards[cleanCard];
+      if (!card || String(card.code || '').trim() !== cleanCode) {
+        return sendJson(401, {
+          ok: false,
+          code: 'INVALID_CARD_OR_CODE',
+          message: 'رقم البطاقة أو رمز التفعيل غير صحيح.'
+        });
+      }
+
+      const contactCheck = safeValidateContact({
+        email: body && body.email,
+        phone: body && body.phone
+      });
+      if (!contactCheck.ok) {
+        return sendJson(400, {
+          ok: false,
+          code: contactCheck.code,
+          message: contactCheck.message
+        });
+      }
+
+      const resolvedName = String(
+        (body && body.subscriberName) || card.subscriberName || ''
+      ).trim();
+
+      card.activated = true;
+      card.permanent = true;
+      card.activatedAt = card.activatedAt || new Date().toISOString();
+      card.subscriberName = resolvedName;
+      card.email = contactCheck.email;
+      card.phone = contactCheck.phone;
+      card.primaryChannel = contactCheck.primaryChannel;
+      card.targetAddress = contactCheck.targetAddress;
+
+      const welcomeDispatch = await sendAutoPbxWelcome({
+        cardNumber: cleanCard,
+        subscriberName: resolvedName,
+        email: contactCheck.email,
+        phone: contactCheck.phone,
+        primaryChannel: contactCheck.primaryChannel,
+        targetAddress: contactCheck.targetAddress
+      });
+
+      const session =
+        typeof sessionService.createPermanentSession === 'function'
+          ? await sessionService.createPermanentSession({
+              cardNumber: cleanCard,
+              code: cleanCode,
+              contactCheck,
+              subscriberName: resolvedName
+            })
+          : null;
+
+      saveState();
+
+      return sendJson(200, {
+        ok: true,
+        activated: true,
+        permanent: true,
+        hideOnboarding: true,
+        message: 'مبروك، تم تفعيل الخدمة بنجاح وتثبيتها بشكل دائم.',
+        welcomeDispatch,
+        session
+      });
+    } catch (err) {
+      console.error('[CLIENT-API] session/activate error:', err && err.stack ? err.stack : err);
+      return sendJson(500, {
         ok: false,
-        code: 'MISSING_CARD_OR_CODE',
-        message: 'يرجى إدخال رقم البطاقة ورمز التفعيل.'
+        code: 'ACTIVATE_SESSION_FAILED',
+        message: 'تعذر إتمام التفعيل حالياً، يرجى المحاولة مرة أخرى.'
       });
     }
-
-    const card = state.cards[cleanCard];
-    if (!card || String(card.code || '').trim() !== cleanCode) {
-      return sendJson(401, {
-        ok: false,
-        code: 'INVALID_CARD_OR_CODE',
-        message: 'رقم البطاقة أو رمز التفعيل غير صحيح.'
-      });
-    }
-
-    const contactCheck = safeValidateContact({
-      email: body && body.email,
-      phone: body && body.phone
-    });
-    if (!contactCheck.ok) {
-      return sendJson(400, {
-        ok: false,
-        code: contactCheck.code,
-        message: contactCheck.message
-      });
-    }
-
-    const resolvedName = String((body && body.subscriberName) || card.subscriberName || '').trim();
-    card.activated = true;
-    card.permanent = true;
-    card.activatedAt = card.activatedAt || new Date().toISOString();
-    card.subscriberName = resolvedName;
-    card.email = contactCheck.email;
-    card.phone = contactCheck.phone;
-    card.primaryChannel = contactCheck.primaryChannel;
-    card.targetAddress = contactCheck.targetAddress;
-
-    const welcomeDispatch = await sendAutoPbxWelcome({
-      cardNumber: cleanCard,
-      subscriberName: resolvedName,
-      email: contactCheck.email,
-      phone: contactCheck.phone,
-      primaryChannel: contactCheck.primaryChannel,
-      targetAddress: contactCheck.targetAddress
-    });
-
-    const session = createPermanentSession({
-      cardNumber: cleanCard,
-      code: cleanCode,
-      contactCheck,
-      subscriberName: resolvedName
-    });
-
-    return sendJson(200, {
-      ok: true,
-      activated: true,
-      permanent: true,
-      hideOnboarding: true,
-      message: 'مبروك، تم تفعيل الخدمة بنجاح وتثبيتها بشكل دائم.',
-      welcomeDispatch,
-      session
-    });
   }
 
   if (pathname === '/api/session/status' && method === 'GET') {
-    const token = String(query.get('token') || '').trim();
-    const cardNumber = String(query.get('cardNumber') || '').trim();
-    const session = findSession({ token, cardNumber });
+    const token = readQueryParam(query, 'token');
+    const cardNumber = readQueryParam(query, 'cardNumber');
+    const session = await resolveActiveSession({
+      token,
+      cardNumber,
+      injectedHelper
+    });
 
     if (!session || !session.activated) {
       return sendJson(200, {
@@ -298,9 +409,13 @@ async function handleClientApi({ req, pathname, method, query, body, sendJson })
   }
 
   if (pathname === '/api/client/workspace' && method === 'GET') {
-    const token = String(query.get('token') || '').trim();
-    const cardNumber = String(query.get('cardNumber') || '').trim();
-    const session = findSession({ token, cardNumber });
+    const token = readQueryParam(query, 'token');
+    const cardNumber = readQueryParam(query, 'cardNumber');
+    const session = await resolveActiveSession({
+      token,
+      cardNumber,
+      injectedHelper
+    });
 
     if (!session || !session.activated) {
       return sendJson(401, {
@@ -309,12 +424,14 @@ async function handleClientApi({ req, pathname, method, query, body, sendJson })
       });
     }
 
+    const messagesList = Array.isArray(state.messages) ? state.messages.slice(-30) : [];
+
     return sendJson(200, {
       ok: true,
       session,
-      radio: state.radio,
-      marketAndWeather: state.marketAndWeather,
-      messages: state.messages.slice(-30)
+      radio: state.radio || {},
+      marketAndWeather: state.marketAndWeather || {},
+      messages: messagesList
     });
   }
 
@@ -322,7 +439,11 @@ async function handleClientApi({ req, pathname, method, query, body, sendJson })
     const token = String((body && body.token) || '').trim();
     const cardNumber = String((body && body.cardNumber) || '').trim();
     const text = String((body && body.text) || '').trim();
-    const session = findSession({ token, cardNumber });
+    const session = await resolveActiveSession({
+      token,
+      cardNumber,
+      injectedHelper
+    });
 
     if (!session || !session.activated) {
       return sendJson(401, { ok: false, message: 'غير مصرح بإرسال الرسائل قبل التفعيل.' });
@@ -331,10 +452,12 @@ async function handleClientApi({ req, pathname, method, query, body, sendJson })
       return sendJson(400, { ok: false, message: 'نص الرسالة مطلوب.' });
     }
 
+    state.messages = Array.isArray(state.messages) ? state.messages : [];
+
     const msg = {
       id: 'MSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
       sender: session.subscriberName || `بطاقة ${session.cardNumber}`,
-      text,
+      text: text.slice(0, 2000),
       createdAt: new Date().toISOString()
     };
     state.messages.push(msg);

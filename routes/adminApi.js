@@ -1,7 +1,9 @@
+'use strict';
+
 const crypto = require('crypto');
 const { state, saveState, TIER_CATALOG } = require('../core/store');
 
-const ADMIN_PASSCODE = '1100';
+const ADMIN_PASSCODE = String(process.env.SANAD_ADMIN_PASSCODE || '1100').trim();
 
 const FALLBACK_CATALOG = {
   ESS: { code: 'ESS', label: 'القياسية الأساسية', priceUsd: 0 },
@@ -67,6 +69,8 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     const tierInfo = getTierInfo(body && body.tier);
     const cardNumber = generateUniqueCardNumber(state.cards);
     const code = generateFourDigitCode();
+    const subscriberName =
+      body && typeof body.subscriberName === 'string' ? body.subscriberName.trim() : '';
 
     state.cards[cardNumber] = {
       cardNumber,
@@ -74,7 +78,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       tier: tierInfo.tier,
       tierLabel: tierInfo.label,
       priceUsd: tierInfo.priceUsd,
-      subscriberName: body && body.subscriberName ? String(body.subscriberName).trim() : '',
+      subscriberName,
       activated: false,
       permanent: true,
       createdAt: new Date().toISOString()
@@ -89,8 +93,12 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
 
   if (pathname === '/api/admin/orders/approve' && method === 'POST') {
     const orderId = String((body && body.orderId) || '').trim();
+    if (!orderId) {
+      return sendJson(400, { ok: false, message: 'معرّف الطلب مطلوب.' });
+    }
+
     state.paidOrders = Array.isArray(state.paidOrders) ? state.paidOrders : [];
-    const order = state.paidOrders.find((o) => o && o.orderId === orderId);
+    const order = state.paidOrders.find((o) => o && String(o.orderId || '').trim() === orderId);
 
     if (!order) {
       return sendJson(404, { ok: false, message: 'الطلب غير موجود.' });

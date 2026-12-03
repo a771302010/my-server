@@ -30,7 +30,7 @@
     </header>
 
     <!-- Onboarding View: Shown ONLY when there is no verified persistent session -->
-    <section id="onboarding-box" class="panel-card">
+    <section id="onboarding-box" class="panel-card" aria-label="تفعيل الاشتراك">
       <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
@@ -65,7 +65,7 @@
     </section>
 
     <!-- Active Subscriber Workspace: Persistent across reloads & navigation like WhatsApp -->
-    <section id="workspace-box" class="hidden">
+    <section id="workspace-box" class="hidden" aria-label="مساحة عمل المشترك">
       <div class="status-banner">
         <div class="status-line">
           <strong id="statusPrefix">حالة الحساب:</strong>
@@ -79,22 +79,22 @@
 
       <!-- Structured Tab Bar -->
       <nav class="tab-bar" role="tablist" aria-label="أقسام بوابة المشترك">
-        <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="messages" id="tabBtnMessages">
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-messages" data-tab="messages" id="tabBtnMessages">
           الرسائل والتنبيهات
         </button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="radio" id="tabBtnRadio">
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-radio" data-tab="radio" id="tabBtnRadio">
           راديو سند
         </button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="market" id="tabBtnMarket">
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-market" data-tab="market" id="tabBtnMarket">
           الطقس والأسواق
         </button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="account" id="tabBtnAccount">
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-account" data-tab="account" id="tabBtnAccount">
           بطاقتي والهوية
         </button>
       </nav>
 
       <!-- Tab 1: Messages & Alerts -->
-      <div id="tab-messages" class="tab-panel active" role="tabpanel">
+      <div id="tab-messages" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnMessages">
         <div class="card-box">
           <div class="card-title-row">
             <strong id="messagesHeading">الرسائل والتنبيهات</strong>
@@ -107,7 +107,7 @@
       </div>
 
       <!-- Tab 2: Sanad Radio -->
-      <div id="tab-radio" class="tab-panel" role="tabpanel">
+      <div id="tab-radio" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnRadio">
         <div class="card-box">
           <strong id="radioHeading">راديو سند</strong>
           <div id="radioTitle" class="muted mt-6"></div>
@@ -116,7 +116,7 @@
       </div>
 
       <!-- Tab 3: Weather & Markets -->
-      <div id="tab-market" class="tab-panel" role="tabpanel">
+      <div id="tab-market" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
           <strong id="weatherMarketHeading">الطقس والأسواق</strong>
           <div id="weatherText" class="muted mt-6"></div>
@@ -125,7 +125,7 @@
       </div>
 
       <!-- Tab 4: Card & Persistent Identity -->
-      <div id="tab-account" class="tab-panel" role="tabpanel">
+      <div id="tab-account" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnAccount">
         <div class="card-box">
           <strong id="accountHeading">بطاقتي والهوية الدائمة</strong>
           <div class="muted mt-6" id="accountNote">

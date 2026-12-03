@@ -162,7 +162,8 @@ button {
   width: 100%;
 }
 
-.hidden {
+.hidden,
+.sanad-hidden {
   display: none !important;
 }
 
@@ -215,17 +216,22 @@ button {
   line-height: 1.35;
 }
 
-.tab-btn.active {
+.tab-btn.active,
+.tab-btn.is-active {
   background: var(--gold-soft);
   color: var(--gold);
   border-color: var(--gold);
 }
 
-.tab-panel {
+.tab-panel,
+.sanad-tab-panel {
   display: none;
 }
 
-.tab-panel.active {
+.tab-panel.active,
+.tab-panel.is-active,
+.sanad-tab-panel.active,
+.sanad-tab-panel.is-active {
   display: block;
 }
 

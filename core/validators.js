@@ -1,19 +1,38 @@
+'use strict';
+
+const MIN_PHONE_DIGITS = 7;
+const MAX_PHONE_DIGITS = 15;
+const MAX_EMAIL_LENGTH = 254;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
 function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
 function isValidEmail(email) {
   const v = normalizeEmail(email);
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  if (!v || v.length > MAX_EMAIL_LENGTH) return false;
+  return EMAIL_REGEX.test(v);
 }
 
 function normalizePhone(phone) {
-  return String(phone || '').replace(/[^\d+]/g, '').trim();
+  const ascii = toAsciiDigits(phone).trim();
+  if (!ascii) return '';
+  const hasLeadingPlus = ascii.startsWith('+');
+  const digitsOnly = ascii.replace(/\D/g, '');
+  if (!digitsOnly) return '';
+  return hasLeadingPlus ? `+${digitsOnly}` : digitsOnly;
 }
 
 function isValidPhone(phone) {
   const digits = normalizePhone(phone).replace(/\D/g, '');
-  return digits.length >= 7 && digits.length <= 15;
+  return digits.length >= MIN_PHONE_DIGITS && digits.length <= MAX_PHONE_DIGITS;
 }
 
 /**
@@ -21,7 +40,7 @@ function isValidPhone(phone) {
  * - إذا وُجد بريد إلكتروني صحيح: الجوال اختياري.
  * - إذا لم يوجد بريد إلكتروني: رقم الجوال ضروري وإجباري.
  */
-function validateContactRule({ email, phone }) {
+function validateContactRule({ email, phone } = {}) {
   const cleanEmail = normalizeEmail(email);
   const cleanPhone = normalizePhone(phone);
   const hasEmail = Boolean(cleanEmail);
@@ -59,12 +78,15 @@ function validateContactRule({ email, phone }) {
     };
   }
 
+  const validEmail = hasEmail ? cleanEmail : null;
+  const validPhone = hasPhone ? cleanPhone : null;
+
   return {
     ok: true,
-    email: cleanEmail || null,
-    phone: cleanPhone || null,
-    primaryChannel: hasEmail ? 'email' : 'phone',
-    targetAddress: hasEmail ? cleanEmail : cleanPhone
+    email: validEmail,
+    phone: validPhone,
+    primaryChannel: validEmail ? 'email' : 'phone',
+    targetAddress: validEmail || validPhone
   };
 }
 

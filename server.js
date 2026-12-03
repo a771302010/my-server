@@ -8,6 +8,9 @@ const { PORT, PUBLIC_DIR } = require('./config/settings');
 const { handleClientApi } = require('./routes/clientApi');
 const { handleAdminApi } = require('./routes/adminApi');
 
+const APP_VERSION = '3.0.0';
+const MAX_JSON_BYTES = 2 * 1024 * 1024;
+
 function loadSafeSessionHelper() {
   const candidates = [
     './services/safeSessionHelper',
@@ -56,28 +59,45 @@ const MIME_TYPES = {
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let totalBytes = 0;
+    let settled = false;
+
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
     req.on('data', (chunk) => {
-      raw += chunk.toString('utf8');
-      if (raw.length > 2 * 1024 * 1024) {
-        reject(new Error('PAYLOAD_TOO_LARGE'));
+      if (settled) return;
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_JSON_BYTES) {
         req.destroy();
+        return fail(new Error('PAYLOAD_TOO_LARGE'));
       }
+      chunks.push(chunk);
     });
+
     req.on('end', () => {
-      if (!raw.trim()) return resolve({});
+      if (settled) return;
+      settled = true;
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) return resolve({});
       try {
         resolve(JSON.parse(raw));
       } catch (_) {
         reject(new Error('INVALID_JSON'));
       }
     });
-    req.on('error', reject);
+
+    req.on('error', fail);
   });
 }
 
 function createResponder(res) {
   return function sendJson(statusCode, payload) {
+    if (res.headersSent) return;
     res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify(payload));
   };
@@ -92,8 +112,7 @@ function sendHtml(res, filePath, isHead = false) {
     });
     res.end(isHead ? undefined : html);
   } catch (_) {
-    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ ok: false, message: 'تعذر قراءة ملف الواجهة.' }));
+    createResponder(res)(500, { ok: false, message: 'تعذر قراءة ملف الواجهة.' });
   }
 }
 
@@ -105,11 +124,15 @@ function safeDecodePath(pathname) {
   }
 }
 
+function hasHiddenSegment(relPath) {
+  return relPath.split('/').some((seg) => seg.startsWith('.'));
+}
+
 function tryServeStaticAsset(res, pathname, isHead = false) {
   if (!PUBLIC_DIR) return false;
 
   const cleanRelPath = safeDecodePath(pathname);
-  if (!cleanRelPath) return false;
+  if (!cleanRelPath || hasHiddenSegment(cleanRelPath)) return false;
 
   const rootResolved = path.resolve(PUBLIC_DIR);
   const fileResolved = path.resolve(rootResolved, cleanRelPath);
@@ -149,7 +172,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(200, {
         ok: true,
         service: 'SANAD-SYSTEM',
-        version: '3.0.0',
+        version: APP_VERSION,
         permanentActivation: true,
         sessionHelperReady: typeof safeSessionHelper.resolveSession === 'function'
       });
@@ -163,9 +186,8 @@ const server = http.createServer(async (req, res) => {
       return sendHtml(res, path.join(PUBLIC_DIR, 'admin.html'), isHead);
     }
 
-    if (method === 'GET' || isHead) {
-      const served = tryServeStaticAsset(res, pathname, isHead);
-      if (served) return;
+    if ((method === 'GET' || isHead) && tryServeStaticAsset(res, pathname, isHead)) {
+      return;
     }
 
     const body =
@@ -208,6 +230,16 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+function shutdownGracefully(signal) {
+  console.log(`[SANAD-SERVER] Received ${signal}, closing server...`);
+  server.close(() => {
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', () => shutdownGracefully('SIGTERM'));
+process.on('SIGINT', () => shutdownGracefully('SIGINT'));
+
 process.on('uncaughtException', (err) => {
   console.error('[SANAD-SERVER] Uncaught Exception:', err && err.stack ? err.stack : err);
 });
@@ -217,5 +249,5 @@ process.on('unhandledRejection', (reason) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[SANAD-SERVER] v3.0.0 running on port ${PORT} (Client: / | Admin: /admin)`);
+  console.log(`[SANAD-SERVER] v${APP_VERSION} running on port ${PORT} (Client: / | Admin: /admin)`);
 });

@@ -37,15 +37,15 @@
       codeLabel: 'رمز التفعيل (4 أرقام)',
       codePlaceholder: 'مثال: 1234',
       activateBtn: 'تفعيل الخدمة بشكل دائم',
-      statusPrefix: 'حالة الحساب:',
-      statusValue: 'مفعّل بشكل دائم',
+      statusPrefix: 'الحالة:',
+      statusValue: 'متصل',
       channelEmail: 'البريد الإلكتروني',
       channelPhone: 'الجوال / السنترال التلقائي',
       tabMessages: 'الرسائل والتنبيهات',
       tabRadio: 'راديو سند',
       tabMarket: 'الطقس والأسواق',
       tabAccount: 'بطاقتي والهوية',
-      syncOnline: 'متصل ومزامن',
+      syncOnline: 'متصل',
       syncCached: 'جلسة محفوظة محلياً',
       radioHeading: 'راديو سند',
       weatherMarketHeading: 'الطقس والأسواق',
@@ -94,15 +94,15 @@
       codeLabel: 'Activation Code (4 digits)',
       codePlaceholder: 'Example: 1234',
       activateBtn: 'Activate Service Permanently',
-      statusPrefix: 'Account Status:',
-      statusValue: 'Permanently Active',
+      statusPrefix: 'Status:',
+      statusValue: 'Connected',
       channelEmail: 'Email',
       channelPhone: 'Mobile / Automated PBX',
       tabMessages: 'Messages & Alerts',
       tabRadio: 'Sanad Radio',
       tabMarket: 'Weather & Markets',
       tabAccount: 'My Card & ID',
-      syncOnline: 'Connected & Synced',
+      syncOnline: 'Connected',
       syncCached: 'Local Session Active',
       radioHeading: 'Sanad Radio',
       weatherMarketHeading: 'Weather & Markets',
@@ -126,6 +126,7 @@
     }
   };
 
+  // --- دوال التخزين والواجهة المساعدة ---
   function safeGetStorage(key) {
     try {
       return localStorage.getItem(key);
@@ -137,22 +138,22 @@
   function safeSetStorage(key, value) {
     try {
       localStorage.setItem(key, value);
-    } catch (_) {
-      // تجاهل قيود التخزين إن وجدت
-    }
+    } catch (_) {}
   }
 
   function safeRemoveStorage(key) {
     try {
       localStorage.removeItem(key);
-    } catch (_) {
-      // تجاهل قيود التخزين إن وجدت
-    }
+    } catch (_) {}
   }
 
   function setTextIfExists(id, text) {
     const el = document.getElementById(id);
-    if (el && typeof text === 'string') {
+    if (!el || typeof text !== 'string') return;
+    const labelEl = el.querySelector('.status-label');
+    if (labelEl) {
+      labelEl.textContent = text;
+    } else {
       el.textContent = text;
     }
   }
@@ -164,6 +165,24 @@
     }
   }
 
+  function setConnectionState(isOnline) {
+    const statusEl = document.getElementById('statusValue');
+    if (!statusEl) return;
+    statusEl.classList.toggle('is-online', Boolean(isOnline));
+    statusEl.classList.toggle('is-local', !isOnline);
+  }
+
+  async function postJson(url, payload) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    return { res, data };
+  }
+
+  // --- حالة التطبيق ---
   let currentLang = safeGetStorage(LANG_KEY) === 'en' ? 'en' : 'ar';
   const storedTab = safeGetStorage(TAB_KEY);
   let activeTab = VALID_TABS.includes(storedTab) ? storedTab : 'messages';
@@ -259,6 +278,7 @@
     clearFeedback();
   }
 
+  // --- التبويبات والعرض ---
   function setActiveTab(tabName) {
     const next = VALID_TABS.includes(tabName) ? tabName : 'messages';
     activeTab = next;
@@ -322,14 +342,12 @@
   function populateAccountIdentity(session, isOnlineSynced) {
     const dict = t();
     const chText = session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
-    const targetText = session.targetAddress || '';
-    const cardText = session.cardNumber || '';
 
-    // إبقاء الشريط العلوي مختصراً ونقل تفاصيل البطاقة والقناة والعنوان إلى تبويب «بطاقتي والهوية»
-    setTextIfExists('accCardVal', cardText);
+    setTextIfExists('accCardVal', session.cardNumber || '');
     setTextIfExists('accChannelVal', chText);
-    setTextIfExists('accTargetVal', targetText);
+    setTextIfExists('accTargetVal', session.targetAddress || '');
     setTextIfExists('syncState', isOnlineSynced ? dict.syncOnline : dict.syncCached);
+    setConnectionState(isOnlineSynced);
   }
 
   function applyLanguage(lang) {
@@ -399,6 +417,7 @@
     setActiveTab(activeTab);
   }
 
+  // --- مزامنة الجلسة والسيرفر ---
   async function loadWorkspace(session) {
     enterWorkspaceUI(session, false);
     try {
@@ -454,6 +473,7 @@
     }
   }
 
+  // --- ربط الأحداث ---
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
   });
@@ -489,12 +509,7 @@
       };
 
       try {
-        const res = await fetch('/api/client/request-number', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
+        const { res, data } = await postJson('/api/client/request-number', payload);
 
         if (res.status === 402 || (data && data.requiresPayment)) {
           showFeedback((data && data.message) || dict.errPayment, 'warn');
@@ -540,12 +555,7 @@
       };
 
       try {
-        const res = await fetch('/api/session/activate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
+        const { res, data } = await postJson('/api/session/activate', payload);
         if (!res.ok || !data || !data.ok || !data.session) {
           showFeedback((data && data.message) || dict.errActivate, 'err');
           return;
@@ -569,17 +579,12 @@
       if (!hasValidSessionShape(saved) || !text) return;
 
       try {
-        const res = await fetch('/api/client/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            token: saved.token,
-            cardNumber: saved.cardNumber,
-            deviceId: getDeviceId(),
-            text
-          })
+        const { res, data } = await postJson('/api/client/messages', {
+          token: saved.token,
+          cardNumber: saved.cardNumber,
+          deviceId: getDeviceId(),
+          text
         });
-        const data = await res.json();
         if (!res.ok || !data || !data.ok) {
           showFeedback((data && data.message) || dict.errSendMsg, 'err');
           return;

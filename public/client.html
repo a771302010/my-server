@@ -15,9 +15,35 @@
 
   <title id="pageTitle">منظومة سند -- بوابة المشتركين</title>
   <link rel="stylesheet" href="/sanad-tabs.css" />
+
+  <style>
+    .status-connected {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background-color: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .calm-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: #2563eb;
+      opacity: 0.88;
+      box-shadow: 0 0 8px rgba(37, 99, 235, 0.35);
+    }
+  </style>
 </head>
 <body>
   <main class="sanad-shell">
+    <!-- Top Header -->
     <header class="sanad-header">
       <div class="brand-group">
         <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
@@ -68,8 +94,11 @@
     <section id="workspace-box" class="hidden" aria-label="مساحة عمل المشترك">
       <div class="status-banner">
         <div class="status-line">
-          <strong id="statusPrefix">حالة الحساب:</strong>
-          <span id="statusValue" class="status-active">مفعّل بشكل دائم ✅</span>
+          <strong id="statusPrefix">الحالة:</strong>
+          <span id="statusValue" class="status-connected">
+            <span class="calm-dot" aria-hidden="true"></span>
+            <span class="status-label">متصل</span>
+          </span>
         </div>
         <div class="status-meta">
           <strong id="cardPrefix">رقم البطاقة:</strong> <span id="wsCard"></span> |
@@ -98,7 +127,7 @@
         <div class="card-box">
           <div class="card-title-row">
             <strong id="messagesHeading">الرسائل والتنبيهات</strong>
-            <span id="syncState" class="sync-tag">متصل ومزامن</span>
+            <span id="syncState" class="sync-tag">متصل</span>
           </div>
           <div id="messagesList" class="messages-feed"></div>
           <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>

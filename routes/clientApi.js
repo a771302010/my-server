@@ -7,6 +7,43 @@ const validators = require('../core/validators');
 const { sendAutoPbxWelcome } = require('../services/pbxService');
 const sessionService = require('../services/sessionService');
 
+const MAX_CARD_GENERATION_ATTEMPTS = 50;
+const MAX_PAID_ORDERS = 500;
+const MAX_STORED_MESSAGES = 200;
+const WORKSPACE_MESSAGES_LIMIT = 30;
+
+const DEFAULT_TIER_CATALOG = {
+  ESS: {
+    code: 'ESS',
+    cardPrefix: 'SIM-ESS',
+    label: 'القياسية الأساسية',
+    priceUsd: 0,
+    freeEligible: true
+  },
+  SLV: {
+    code: 'SLV',
+    cardPrefix: 'SIM-SLV',
+    label: 'الفضية',
+    priceUsd: 2.5,
+    freeEligible: false
+  },
+  GLD: {
+    code: 'GLD',
+    cardPrefix: 'SIM-GLD',
+    label: 'الذهبية',
+    priceUsd: 5,
+    freeEligible: false
+  },
+  DMD: {
+    code: 'DMD',
+    cardPrefix: 'SIM-DMD',
+    label: 'الماسية والخاصة VIP',
+    priceUsd: 10,
+    freeEligible: false
+  }
+};
+
+// --- تحميل المساعدات والتحقق ---
 function normalizeFallbackSession(candidate) {
   if (!candidate || typeof candidate !== 'object') return null;
   return candidate;
@@ -16,16 +53,13 @@ async function fallbackResolveSession(store, lookupKey) {
   if (!lookupKey) return null;
 
   if (store && typeof store.findSession === 'function') {
-    const found = await store.findSession(lookupKey);
-    return normalizeFallbackSession(found);
+    return normalizeFallbackSession(await store.findSession(lookupKey));
   }
   if (store && typeof store.getSession === 'function') {
-    const found = await store.getSession(lookupKey);
-    return normalizeFallbackSession(found);
+    return normalizeFallbackSession(await store.getSession(lookupKey));
   }
   if (store && typeof store.findById === 'function') {
-    const found = await store.findById(lookupKey);
-    return normalizeFallbackSession(found);
+    return normalizeFallbackSession(await store.findById(lookupKey));
   }
   if (store instanceof Map) {
     return normalizeFallbackSession(store.get(lookupKey));
@@ -109,8 +143,22 @@ function safeValidateContact(input) {
   return fallbackValidateContact(input);
 }
 
+// --- دوال الحالة والأكواد والجلسات ---
+function ensureClientState() {
+  state.freeClaimsByEmail = state.freeClaimsByEmail || {};
+  state.freeClaimsByPhone = state.freeClaimsByPhone || {};
+  state.freeClaimsByDevice = state.freeClaimsByDevice || {};
+  state.paidOrders = Array.isArray(state.paidOrders) ? state.paidOrders : [];
+  state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+  state.messages = Array.isArray(state.messages) ? state.messages : [];
+}
+
+function getTierCatalog() {
+  return TIER_CATALOG && typeof TIER_CATALOG === 'object' ? TIER_CATALOG : DEFAULT_TIER_CATALOG;
+}
+
 function generateUniqueCardNumber(cardsObj) {
-  for (let i = 0; i < 50; i += 1) {
+  for (let i = 0; i < MAX_CARD_GENERATION_ATTEMPTS; i += 1) {
     const suffix = String(crypto.randomInt(100000, 1000000));
     const cardNumber = `88${suffix}`;
     if (!cardsObj || !cardsObj[cardNumber]) {
@@ -176,6 +224,7 @@ async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
   return null;
 }
 
+// --- معالج مسارات العميل ---
 async function handleClientApi({
   req,
   pathname,
@@ -187,40 +236,7 @@ async function handleClientApi({
 }) {
   if (pathname === '/api/client/request-number' && method === 'POST') {
     try {
-      const catalog =
-        TIER_CATALOG && typeof TIER_CATALOG === 'object'
-          ? TIER_CATALOG
-          : {
-              ESS: {
-                code: 'ESS',
-                cardPrefix: 'SIM-ESS',
-                label: 'القياسية الأساسية',
-                priceUsd: 0,
-                freeEligible: true
-              },
-              SLV: {
-                code: 'SLV',
-                cardPrefix: 'SIM-SLV',
-                label: 'الفضية',
-                priceUsd: 2.5,
-                freeEligible: false
-              },
-              GLD: {
-                code: 'GLD',
-                cardPrefix: 'SIM-GLD',
-                label: 'الذهبية',
-                priceUsd: 5,
-                freeEligible: false
-              },
-              DMD: {
-                code: 'DMD',
-                cardPrefix: 'SIM-DMD',
-                label: 'الماسية والخاصة VIP',
-                priceUsd: 10,
-                freeEligible: false
-              }
-            };
-
+      const catalog = getTierCatalog();
       const requestedTier = String((body && body.tier) || 'ESS').trim().toUpperCase();
       const tierInfo = catalog[requestedTier] || catalog.ESS;
 
@@ -244,11 +260,7 @@ async function handleClientApi({
       const subscriberName =
         body && body.subscriberName ? String(body.subscriberName).trim() : '';
 
-      state.freeClaimsByEmail = state.freeClaimsByEmail || {};
-      state.freeClaimsByPhone = state.freeClaimsByPhone || {};
-      state.freeClaimsByDevice = state.freeClaimsByDevice || {};
-      state.paidOrders = Array.isArray(state.paidOrders) ? state.paidOrders : [];
-      state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+      ensureClientState();
 
       const alreadyClaimedFree =
         Boolean(normEmail && state.freeClaimsByEmail[normEmail]) ||
@@ -275,8 +287,8 @@ async function handleClientApi({
         };
 
         state.paidOrders.unshift(order);
-        if (state.paidOrders.length > 500) {
-          state.paidOrders = state.paidOrders.slice(0, 500);
+        if (state.paidOrders.length > MAX_PAID_ORDERS) {
+          state.paidOrders = state.paidOrders.slice(0, MAX_PAID_ORDERS);
         }
         saveState();
 
@@ -291,12 +303,13 @@ async function handleClientApi({
 
       const cardNumber = generateUniqueCardNumber(state.cards);
       const code = generateFourDigitCode();
+      const essInfo = catalog.ESS || DEFAULT_TIER_CATALOG.ESS;
 
       state.cards[cardNumber] = {
         cardNumber,
         code,
         tier: 'ESS',
-        tierLabel: catalog.ESS.label,
+        tierLabel: essInfo.label,
         priceUsd: 0,
         freeIssued: true,
         subscriberName,
@@ -315,13 +328,12 @@ async function handleClientApi({
         ok: true,
         freeIssued: true,
         tier: 'ESS',
-        message:
-          'تم إصدار رقمك القياسي المجاني (رقم واحد فقط) مع رمز تفعيل من 4 أرقام.',
+        message: 'تم إصدار رقمك القياسي المجاني (رقم واحد فقط) مع رمز تفعيل من 4 أرقام.',
         card: {
           cardNumber,
           code,
           tier: 'ESS',
-          tierLabel: catalog.ESS.label,
+          tierLabel: essInfo.label,
           priceUsd: 0
         }
       });
@@ -348,7 +360,7 @@ async function handleClientApi({
         });
       }
 
-      state.cards = state.cards && typeof state.cards === 'object' ? state.cards : {};
+      ensureClientState();
       const card = state.cards[cleanCard];
       if (!card || String(card.code || '').trim() !== cleanCode) {
         return sendJson(401, {
@@ -481,7 +493,9 @@ async function handleClientApi({
       });
     }
 
-    const messagesList = Array.isArray(state.messages) ? state.messages.slice(-30) : [];
+    const messagesList = Array.isArray(state.messages)
+      ? state.messages.slice(-WORKSPACE_MESSAGES_LIMIT)
+      : [];
 
     return sendJson(200, {
       ok: true,
@@ -509,7 +523,7 @@ async function handleClientApi({
       return sendJson(400, { ok: false, message: 'نص الرسالة مطلوب.' });
     }
 
-    state.messages = Array.isArray(state.messages) ? state.messages : [];
+    ensureClientState();
 
     const msg = {
       id: 'MSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
@@ -517,9 +531,10 @@ async function handleClientApi({
       text: text.slice(0, 2000),
       createdAt: new Date().toISOString()
     };
+
     state.messages.push(msg);
-    if (state.messages.length > 200) {
-      state.messages = state.messages.slice(-200);
+    if (state.messages.length > MAX_STORED_MESSAGES) {
+      state.messages = state.messages.slice(-MAX_STORED_MESSAGES);
     }
     saveState();
 

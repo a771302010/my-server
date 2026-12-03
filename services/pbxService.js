@@ -1,31 +1,64 @@
+'use strict';
+
 const crypto = require('crypto');
 const { EMAIL_WEBHOOK_URL, SMS_WHATSAPP_WEBHOOK_URL } = require('../config/settings');
 const { state, saveState } = require('../core/store');
 
-function postJson(url, payload) {
-  return new Promise((resolve, reject) => {
-    if (!url) return resolve({ skipped: true });
-    if (typeof fetch !== 'function') return resolve({ skipped: true });
-    fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
-      .then((res) => resolve({ ok: res.ok, status: res.status }))
-      .catch(reject);
-  });
+const DISPATCH_ID_BYTES = 4;
+const MAX_DISPATCH_LOGS = 500;
+const WEBHOOK_TIMEOUT_MS = 8000;
+
+async function postJson(url, payload) {
+  if (!url || typeof fetch !== 'function') {
+    return { skipped: true };
+  }
+
+  const options = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  };
+
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    options.signal = AbortSignal.timeout(WEBHOOK_TIMEOUT_MS);
+  }
+
+  const res = await fetch(url, options);
+  return { ok: res.ok, status: res.status };
+}
+
+function buildWelcomeMessage({ cardNumber, subscriberName }) {
+  const displayName = subscriberName || 'مشترك سند';
+  return (
+    `مرحباً بك ${displayName} في منظومة سند.\n` +
+    `تم تفعيل حسابك بنجاح وثباته بشكل دائم (رقم البطاقة: ${cardNumber}).\n` +
+    `رسالة ترحيبية آلية من السنترال التلقائي (SANAD-AUTO-PBX).`
+  );
+}
+
+function appendDispatchLog(logEntry) {
+  state.dispatchLogs = Array.isArray(state.dispatchLogs) ? state.dispatchLogs : [];
+  state.dispatchLogs.unshift(logEntry);
+  if (state.dispatchLogs.length > MAX_DISPATCH_LOGS) {
+    state.dispatchLogs = state.dispatchLogs.slice(0, MAX_DISPATCH_LOGS);
+  }
+  saveState();
 }
 
 /**
  * السنترال التلقائي (SANAD-AUTO-PBX):
  * يرسل رسالة ترحيبية إلى الإيميل إن وُجد، وإلا يرسل إلى الجوال (واتساب / SMS / بوابة السنترال).
  */
-async function sendAutoPbxWelcome({ cardNumber, subscriberName, email, phone, primaryChannel, targetAddress }) {
-  const dispatchId = 'PBX-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-  const text =
-    `مرحباً بك ${subscriberName || 'مشترك سند'} في منظومة سند.\n` +
-    `تم تفعيل حسابك بنجاح وثباته بشكل دائم (رقم البطاقة: ${cardNumber}).\n` +
-    `رسالة ترحيبية آلية من السنترال التلقائي (SANAD-AUTO-PBX).`;
+async function sendAutoPbxWelcome({
+  cardNumber,
+  subscriberName,
+  email,
+  phone,
+  primaryChannel,
+  targetAddress
+}) {
+  const dispatchId = 'PBX-' + crypto.randomBytes(DISPATCH_ID_BYTES).toString('hex').toUpperCase();
+  const text = buildWelcomeMessage({ cardNumber, subscriberName });
 
   const logEntry = {
     id: dispatchId,
@@ -63,11 +96,7 @@ async function sendAutoPbxWelcome({ cardNumber, subscriberName, email, phone, pr
     logEntry.error = String(err && err.message ? err.message : err);
   }
 
-  state.dispatchLogs.unshift(logEntry);
-  if (state.dispatchLogs.length > 500) {
-    state.dispatchLogs = state.dispatchLogs.slice(0, 500);
-  }
-  saveState();
+  appendDispatchLog(logEntry);
   return logEntry;
 }
 

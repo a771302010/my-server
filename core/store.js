@@ -1,19 +1,45 @@
+'use strict';
+
 const fs = require('fs');
 const path = require('path');
 const { DATA_DIR, STATE_FILE } = require('../config/settings');
 
-if (!fs.existsSync(DATA_DIR)) {
+if (DATA_DIR && !fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-const TIER_CATALOG = {
-  ESS: { code: 'ESS', cardPrefix: 'SIM-ESS', label: 'القياسية الأساسية', priceUsd: 0, freeEligible: true },
-  SLV: { code: 'SLV', cardPrefix: 'SIM-SLV', label: 'الفضية', priceUsd: 2.5, freeEligible: false },
-  GLD: { code: 'GLD', cardPrefix: 'SIM-GLD', label: 'الذهبية', priceUsd: 5, freeEligible: false },
-  DMD: { code: 'DMD', cardPrefix: 'SIM-DMD', label: 'الماسية والخاصة VIP', priceUsd: 10, freeEligible: false }
-};
+const TIER_CATALOG = Object.freeze({
+  ESS: {
+    code: 'ESS',
+    cardPrefix: 'SIM-ESS',
+    label: 'القياسية الأساسية',
+    priceUsd: 0,
+    freeEligible: true
+  },
+  SLV: {
+    code: 'SLV',
+    cardPrefix: 'SIM-SLV',
+    label: 'الفضية',
+    priceUsd: 2.5,
+    freeEligible: false
+  },
+  GLD: {
+    code: 'GLD',
+    cardPrefix: 'SIM-GLD',
+    label: 'الذهبية',
+    priceUsd: 5,
+    freeEligible: false
+  },
+  DMD: {
+    code: 'DMD',
+    cardPrefix: 'SIM-DMD',
+    label: 'الماسية والخاصة VIP',
+    priceUsd: 10,
+    freeEligible: false
+  }
+});
 
-const defaultState = {
+const DEFAULT_STATE = Object.freeze({
   cards: {
     '88100001': {
       cardNumber: '88100001',
@@ -50,37 +76,53 @@ const defaultState = {
   freeClaimsByPhone: {},
   freeClaimsByDevice: {},
   paidOrders: []
-};
+});
+
+function cloneDefault(key) {
+  return JSON.parse(JSON.stringify(DEFAULT_STATE[key]));
+}
+
+function isPlainObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function resolveObject(candidate, fallbackKey) {
+  return isPlainObject(candidate) ? candidate : cloneDefault(fallbackKey);
+}
+
+function resolveArray(candidate, fallbackKey, allowEmpty = true) {
+  if (Array.isArray(candidate) && (allowEmpty || candidate.length > 0)) {
+    return candidate;
+  }
+  return cloneDefault(fallbackKey);
+}
 
 function loadState() {
   try {
     if (!fs.existsSync(STATE_FILE)) {
-      fs.writeFileSync(STATE_FILE, JSON.stringify(defaultState, null, 2), 'utf8');
-      return JSON.parse(JSON.stringify(defaultState));
+      const initial = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      fs.writeFileSync(STATE_FILE, JSON.stringify(initial, null, 2), 'utf8');
+      return initial;
     }
+
     const raw = fs.readFileSync(STATE_FILE, 'utf8');
     const parsed = JSON.parse(raw || '{}');
+
     return {
-      cards: parsed.cards && typeof parsed.cards === 'object' ? parsed.cards : JSON.parse(JSON.stringify(defaultState.cards)),
-      sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
-      dispatchLogs: Array.isArray(parsed.dispatchLogs) ? parsed.dispatchLogs : [],
-      messages: Array.isArray(parsed.messages) && parsed.messages.length ? parsed.messages : JSON.parse(JSON.stringify(defaultState.messages)),
-      radio: parsed.radio && typeof parsed.radio === 'object' ? parsed.radio : JSON.parse(JSON.stringify(defaultState.radio)),
-      marketAndWeather:
-        parsed.marketAndWeather && typeof parsed.marketAndWeather === 'object'
-          ? parsed.marketAndWeather
-          : JSON.parse(JSON.stringify(defaultState.marketAndWeather)),
-      freeClaimsByEmail:
-        parsed.freeClaimsByEmail && typeof parsed.freeClaimsByEmail === 'object' ? parsed.freeClaimsByEmail : {},
-      freeClaimsByPhone:
-        parsed.freeClaimsByPhone && typeof parsed.freeClaimsByPhone === 'object' ? parsed.freeClaimsByPhone : {},
-      freeClaimsByDevice:
-        parsed.freeClaimsByDevice && typeof parsed.freeClaimsByDevice === 'object' ? parsed.freeClaimsByDevice : {},
-      paidOrders: Array.isArray(parsed.paidOrders) ? parsed.paidOrders : []
+      cards: resolveObject(parsed.cards, 'cards'),
+      sessions: resolveObject(parsed.sessions, 'sessions'),
+      dispatchLogs: resolveArray(parsed.dispatchLogs, 'dispatchLogs', true),
+      messages: resolveArray(parsed.messages, 'messages', false),
+      radio: resolveObject(parsed.radio, 'radio'),
+      marketAndWeather: resolveObject(parsed.marketAndWeather, 'marketAndWeather'),
+      freeClaimsByEmail: resolveObject(parsed.freeClaimsByEmail, 'freeClaimsByEmail'),
+      freeClaimsByPhone: resolveObject(parsed.freeClaimsByPhone, 'freeClaimsByPhone'),
+      freeClaimsByDevice: resolveObject(parsed.freeClaimsByDevice, 'freeClaimsByDevice'),
+      paidOrders: resolveArray(parsed.paidOrders, 'paidOrders', true)
     };
   } catch (err) {
     console.error('[SANAD-STORE] Load fallback error:', err && err.message ? err.message : err);
-    return JSON.parse(JSON.stringify(defaultState));
+    return JSON.parse(JSON.stringify(DEFAULT_STATE));
   }
 }
 
@@ -88,7 +130,10 @@ const state = loadState();
 
 function saveState() {
   try {
-    fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+    const serialized = JSON.stringify(state, null, 2);
+    const tempPath = `${STATE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tempPath, serialized, 'utf8');
+    fs.renameSync(tempPath, STATE_FILE);
   } catch (err) {
     console.error('[SANAD-STORE] Save error:', err && err.message ? err.message : err);
   }

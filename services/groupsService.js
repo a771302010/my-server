@@ -1,0 +1,183 @@
+'use strict';
+
+const crypto = require('crypto');
+
+const MAX_GROUPS = 200;
+const MAX_GROUP_MESSAGES = 300;
+const MAX_AUDIO_DATA_CHARS = 2600000;
+
+function normalizeId(rawId) {
+  return String(rawId || '').trim().toUpperCase();
+}
+
+function normalizeCard(rawCard) {
+  return String(rawCard || '').replace(/\D/g, '').trim();
+}
+
+function sanitizeAudioData(rawAudio) {
+  const str = String(rawAudio || '').trim();
+  if (!str) return '';
+  if (str.length > MAX_AUDIO_DATA_CHARS) return null;
+  if (!/^data:audio\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
+    return '';
+  }
+  return str;
+}
+
+function ensureGroupsStore(stateObj) {
+  const target = stateObj && typeof stateObj === 'object' ? stateObj : {};
+  if (!Array.isArray(target.groups)) {
+    target.groups = [];
+  }
+  return target.groups;
+}
+
+function createGroup(stateObj, { name, description = '', ownerCard = '', ownerName = '', members = [] } = {}) {
+  const cleanName = String(name || '').trim();
+  if (!cleanName) {
+    return { ok: false, code: 'GROUP_NAME_REQUIRED', message: 'اسم المجموعة مطلوب.' };
+  }
+
+  const groups = ensureGroupsStore(stateObj);
+  const cleanOwnerCard = normalizeCard(ownerCard);
+  const memberSet = new Set(
+    [cleanOwnerCard, ...(Array.isArray(members) ? members.map(normalizeCard) : [])].filter(Boolean)
+  );
+
+  const group = {
+    id: 'GRP-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+    name: cleanName.slice(0, 100),
+    description: String(description || '').trim().slice(0, 300),
+    ownerCard: cleanOwnerCard,
+    ownerName: String(ownerName || '').trim().slice(0, 100),
+    members: Array.from(memberSet),
+    messages: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+
+  groups.unshift(group);
+  if (groups.length > MAX_GROUPS) {
+    groups.length = MAX_GROUPS;
+  }
+
+  return { ok: true, group };
+}
+
+function listGroupsForMember(stateObj, memberCard = '') {
+  const groups = ensureGroupsStore(stateObj);
+  const cleanCard = normalizeCard(memberCard);
+
+  return groups
+    .filter((g) => {
+      if (!g || typeof g !== 'object') return false;
+      if (!cleanCard) return true;
+      const members = Array.isArray(g.members) ? g.members : [];
+      return members.includes(cleanCard) || normalizeCard(g.ownerCard) === cleanCard;
+    })
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      description: g.description,
+      ownerCard: g.ownerCard,
+      ownerName: g.ownerName,
+      membersCount: Array.isArray(g.members) ? g.members.length : 0,
+      messagesCount: Array.isArray(g.messages) ? g.messages.length : 0,
+      createdAt: g.createdAt,
+      updatedAt: g.updatedAt
+    }));
+}
+
+function findGroup(stateObj, groupId) {
+  const groups = ensureGroupsStore(stateObj);
+  const targetId = normalizeId(groupId);
+  return groups.find((g) => g && normalizeId(g.id) === targetId) || null;
+}
+
+function addMemberToGroup(stateObj, { groupId, memberCard } = {}) {
+  const group = findGroup(stateObj, groupId);
+  if (!group) {
+    return { ok: false, code: 'GROUP_NOT_FOUND', message: 'المجموعة غير موجودة.' };
+  }
+
+  const cleanCard = normalizeCard(memberCard);
+  if (!cleanCard) {
+    return { ok: false, code: 'INVALID_MEMBER_CARD', message: 'رقم بطاقة العضو غير صحيح.' };
+  }
+
+  group.members = Array.isArray(group.members) ? group.members : [];
+  if (!group.members.includes(cleanCard)) {
+    group.members.push(cleanCard);
+    group.updatedAt = new Date().toISOString();
+  }
+
+  return { ok: true, group };
+}
+
+function postGroupMessage(
+  stateObj,
+  { groupId, senderCard = '', senderName = '', text = '', audioData = '', audioUrl = '', durationSec = 0 } = {}
+) {
+  const group = findGroup(stateObj, groupId);
+  if (!group) {
+    return { ok: false, code: 'GROUP_NOT_FOUND', message: 'المجموعة غير موجودة.' };
+  }
+
+  const cleanText = String(text || '').trim();
+  const cleanAudio = sanitizeAudioData(audioData);
+  if (cleanAudio === null) {
+    return { ok: false, code: 'AUDIO_TOO_LARGE', message: 'حجم المقطع الصوتي أكبر من الحد المسموح.' };
+  }
+
+  const cleanUrl =
+    String(audioUrl || '').trim() &&
+    (/^https?:\/\//i.test(String(audioUrl || '').trim()) || String(audioUrl || '').trim().startsWith('/'))
+      ? String(audioUrl || '').trim().slice(0, 500)
+      : '';
+
+  const hasAudio = Boolean(cleanAudio || cleanUrl);
+  if (!cleanText && !hasAudio) {
+    return { ok: false, code: 'EMPTY_MESSAGE', message: 'نص الرسالة أو مقطع صوتي مطلوب.' };
+  }
+
+  const cleanSenderCard = normalizeCard(senderCard);
+  const msg = {
+    id: 'GMSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+    groupId: group.id,
+    senderCard: cleanSenderCard,
+    sender: String(senderName || '').trim() || (cleanSenderCard ? `بطاقة ${cleanSenderCard}` : 'عضو'),
+    type: hasAudio ? 'voice' : 'text',
+    text: cleanText.slice(0, 2000),
+    audioData: cleanAudio || '',
+    audioUrl: cleanUrl || '',
+    durationSec: Math.max(0, Math.min(3600, Number(durationSec || 0) || 0)),
+    createdAt: new Date().toISOString()
+  };
+
+  group.messages = Array.isArray(group.messages) ? group.messages : [];
+  group.messages.push(msg);
+  if (group.messages.length > MAX_GROUP_MESSAGES) {
+    group.messages = group.messages.slice(-MAX_GROUP_MESSAGES);
+  }
+  group.updatedAt = new Date().toISOString();
+
+  return { ok: true, messageItem: msg, group };
+}
+
+function getGroupMessages(stateObj, groupId, limit = 50) {
+  const group = findGroup(stateObj, groupId);
+  if (!group) return [];
+  const safeLimit = Math.max(1, Math.min(200, Number(limit || 50) || 50));
+  const list = Array.isArray(group.messages) ? group.messages : [];
+  return list.slice(-safeLimit);
+}
+
+module.exports = {
+  ensureGroupsStore,
+  createGroup,
+  listGroupsForMember,
+  findGroup,
+  addMemberToGroup,
+  postGroupMessage,
+  getGroupMessages
+};

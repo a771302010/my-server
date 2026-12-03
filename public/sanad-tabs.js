@@ -6,8 +6,10 @@
   const DEVICE_KEY = 'sanad_device_id_v1';
   const LANG_KEY = 'sanad_ui_lang_v1';
   const TAB_KEY = 'sanad_active_tab_v1';
+  const FOLDER_KEY = 'sanad_active_folder_v1';
 
   const VALID_TABS = ['messages', 'radio', 'market', 'account'];
+  const VALID_FOLDERS = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
 
   const I18N = {
     ar: {
@@ -45,6 +47,12 @@
       tabRadio: 'راديو سند',
       tabMarket: 'الطقس والأسواق',
       tabAccount: 'بطاقتي والهوية',
+      folderInbox: 'الوارد',
+      folderAlerts: 'التنبيهات',
+      folderSent: 'المرسلة',
+      folderStarred: 'المثبتة',
+      folderArchive: 'الأرشيف',
+      emptyFolder: 'لا توجد رسائل في هذا المجلد حالياً.',
       syncOnline: 'متصل',
       syncCached: 'جلسة محفوظة محلياً',
       radioHeading: 'راديو سند',
@@ -64,6 +72,7 @@
       errRequestNum: 'تعذر استخراج الرقم.',
       errActivate: 'تعذر إتمام التفعيل.',
       errSendMsg: 'تعذر إرسال الرسالة حالياً.',
+      errMoveMsg: 'تعذر نقل الرسالة إلى المجلد المطلوب.',
       errNetwork: 'تعذر الاتصال بالسيرفر.',
       issuedLine: (msg, card, code) => `${msg} | الرقم: ${card} | الكود: ${code}`
     },
@@ -102,6 +111,12 @@
       tabRadio: 'Sanad Radio',
       tabMarket: 'Weather & Markets',
       tabAccount: 'My Card & ID',
+      folderInbox: 'Inbox',
+      folderAlerts: 'Alerts',
+      folderSent: 'Sent',
+      folderStarred: 'Starred',
+      folderArchive: 'Archive',
+      emptyFolder: 'No messages in this folder yet.',
       syncOnline: 'Connected',
       syncCached: 'Local Session Active',
       radioHeading: 'Sanad Radio',
@@ -121,6 +136,7 @@
       errRequestNum: 'Unable to issue a number.',
       errActivate: 'Unable to complete activation.',
       errSendMsg: 'Unable to send message right now.',
+      errMoveMsg: 'Unable to move message to the selected folder.',
       errNetwork: 'Unable to connect to the server.',
       issuedLine: (msg, card, code) => `${msg} | Number: ${card} | Code: ${code}`
     }
@@ -186,6 +202,8 @@
   let currentLang = safeGetStorage(LANG_KEY) === 'en' ? 'en' : 'ar';
   const storedTab = safeGetStorage(TAB_KEY);
   let activeTab = VALID_TABS.includes(storedTab) ? storedTab : 'messages';
+  const storedFolder = safeGetStorage(FOLDER_KEY);
+  let activeFolder = VALID_FOLDERS.includes(storedFolder) ? storedFolder : 'inbox';
   let lastWorkspaceData = null;
   let lastOnlineSynced = false;
 
@@ -196,6 +214,11 @@
 
   function t() {
     return I18N[currentLang] || I18N.ar;
+  }
+
+  function normalizeFolder(folder) {
+    const clean = String(folder || '').trim().toLowerCase();
+    return VALID_FOLDERS.includes(clean) ? clean : 'inbox';
   }
 
   function getDeviceId() {
@@ -278,7 +301,39 @@
     clearFeedback();
   }
 
-  // --- التبويبات والعرض ---
+  // --- التبويبات ومجلدات الرسائل والعرض ---
+  function renderFolderCounts(counts = {}) {
+    for (const folder of VALID_FOLDERS) {
+      const val = Number(counts[folder] || 0);
+      setTextIfExists(`folderCount-${folder}`, String(val));
+      document.querySelectorAll(`[data-folder-count="${folder}"]`).forEach((el) => {
+        el.textContent = String(val);
+      });
+    }
+  }
+
+  function setActiveFolder(folderName, reloadFromServer = true) {
+    const next = normalizeFolder(folderName);
+    activeFolder = next;
+    safeSetStorage(FOLDER_KEY, next);
+
+    document.querySelectorAll('.folder-btn,[data-folder]').forEach((btn) => {
+      const btnFolder = btn.dataset ? btn.dataset.folder : '';
+      if (!btnFolder) return;
+      const isMatch = normalizeFolder(btnFolder) === next;
+      btn.classList.toggle('active', isMatch);
+      btn.classList.toggle('is-active', isMatch);
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
+
+    if (reloadFromServer) {
+      const saved = getSavedSession();
+      if (hasValidSessionShape(saved)) {
+        loadWorkspace(saved);
+      }
+    }
+  }
+
   function setActiveTab(tabName) {
     const next = VALID_TABS.includes(tabName) ? tabName : 'messages';
     activeTab = next;
@@ -303,6 +358,15 @@
     if (!data || typeof data !== 'object') return;
     const dict = t();
 
+    if (data.folder && VALID_FOLDERS.includes(data.folder)) {
+      activeFolder = data.folder;
+      setActiveFolder(activeFolder, false);
+    }
+
+    if (data.folderCounts) {
+      renderFolderCounts(data.folderCounts);
+    }
+
     if (data.radio) {
       const station = data.radio.stationName || '';
       const stream = data.radio.streamTitle || '';
@@ -321,9 +385,19 @@
     const listEl = document.getElementById('messagesList');
     if (listEl) {
       listEl.innerHTML = '';
-      (Array.isArray(data.messages) ? data.messages : []).forEach((m) => {
+      const items = Array.isArray(data.messages) ? data.messages : [];
+      if (!items.length) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'msg-empty';
+        emptyDiv.textContent = dict.emptyFolder;
+        listEl.appendChild(emptyDiv);
+        return;
+      }
+
+      items.forEach((m) => {
         const div = document.createElement('div');
         div.className = 'msg-item';
+        if (m && m.id) div.dataset.messageId = m.id;
 
         const senderEl = document.createElement('span');
         senderEl.className = 'sender';
@@ -387,6 +461,11 @@
     setTextIfExists('tabBtnRadio', dict.tabRadio);
     setTextIfExists('tabBtnMarket', dict.tabMarket);
     setTextIfExists('tabBtnAccount', dict.tabAccount);
+    setTextIfExists('folderBtnInbox', dict.folderInbox);
+    setTextIfExists('folderBtnAlerts', dict.folderAlerts);
+    setTextIfExists('folderBtnSent', dict.folderSent);
+    setTextIfExists('folderBtnStarred', dict.folderStarred);
+    setTextIfExists('folderBtnArchive', dict.folderArchive);
     setTextIfExists('radioHeading', dict.radioHeading);
     setTextIfExists('weatherMarketHeading', dict.weatherMarketHeading);
     setTextIfExists('accountHeading', dict.accountHeading);
@@ -415,6 +494,7 @@
 
     populateAccountIdentity(session, lastOnlineSynced);
     setActiveTab(activeTab);
+    setActiveFolder(activeFolder, false);
   }
 
   // --- مزامنة الجلسة والسيرفر ---
@@ -424,7 +504,8 @@
       const query = new URLSearchParams({
         token: session.token || '',
         cardNumber: session.cardNumber || '',
-        deviceId: getDeviceId()
+        deviceId: getDeviceId(),
+        folder: activeFolder
       });
       const res = await fetch(`/api/client/workspace?${query.toString()}`);
       const data = await res.json();
@@ -439,9 +520,35 @@
     }
   }
 
+  async function moveMessageToFolder(messageId, targetFolder) {
+    const dict = t();
+    const saved = getSavedSession();
+    if (!hasValidSessionShape(saved) || !messageId) return false;
+
+    try {
+      const { res, data } = await postJson('/api/client/messages/folder', {
+        token: saved.token,
+        cardNumber: saved.cardNumber,
+        deviceId: getDeviceId(),
+        messageId,
+        folder: normalizeFolder(targetFolder)
+      });
+      if (!res.ok || !data || !data.ok) {
+        showFeedback((data && data.message) || dict.errMoveMsg, 'err');
+        return false;
+      }
+      await loadWorkspace(saved);
+      return true;
+    } catch (_) {
+      showFeedback(dict.errNetwork, 'err');
+      return false;
+    }
+  }
+
   async function bootSession() {
     applyLanguage(currentLang);
     setActiveTab(activeTab);
+    setActiveFolder(activeFolder, false);
 
     const saved = getSavedSession();
     if (!hasValidSessionShape(saved)) {
@@ -476,6 +583,12 @@
   // --- ربط الأحداث ---
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('.folder-btn,[data-folder]').forEach((btn) => {
+    const f = btn.dataset ? btn.dataset.folder : '';
+    if (!f) return;
+    btn.addEventListener('click', () => setActiveFolder(f, true));
   });
 
   const langToggleBtn = document.getElementById('langToggleBtn');
@@ -583,7 +696,8 @@
           token: saved.token,
           cardNumber: saved.cardNumber,
           deviceId: getDeviceId(),
-          text
+          text,
+          folder: activeFolder
         });
         if (!res.ok || !data || !data.ok) {
           showFeedback((data && data.message) || dict.errSendMsg, 'err');
@@ -600,6 +714,8 @@
   window.SanadTabsProtocol = {
     boot: bootSession,
     setActiveTab,
+    setActiveFolder,
+    moveMessageToFolder,
     applyLanguage,
     getSavedSession,
     saveSession,

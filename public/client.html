@@ -9,11 +9,14 @@
   <link rel="manifest" href="/manifest-client.json" />
   <link rel="icon" type="image/jpeg" href="/icons/client-icon.jpg" />
   <link rel="apple-touch-icon" href="/icons/client-icon.jpg" />
-  <title>منظومة سند -- بوابة المشتركين</title>
+  <title id="pageTitle">منظومة سند -- بوابة المشتركين</title>
   <style>
     body { font-family: Tahoma, Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 14px; }
     .container { max-width: 720px; margin: 12px auto; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px 18px 120px; }
-    h1 { margin: 0 0 10px; font-size: 20px; color: #38bdf8; }
+    .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    h1 { margin: 0; font-size: 20px; color: #38bdf8; }
+    .lang-btn { margin-top: 0; padding: 8px 14px; border-radius: 8px; background: #334155; border: 1px solid #64748b; color: #f8fafc; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .lang-btn:hover { background: #475569; }
     .muted { color: #cbd5e1; font-size: 14px; line-height: 1.75; }
     label { display: block; margin-top: 14px; font-size: 14px; color: #e2e8f0; }
     input, select, textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-family: inherit; font-size: 16px; }
@@ -34,36 +37,39 @@
 </head>
 <body>
   <div class="container">
-    <h1>منظومة سند -- بوابة المشتركين</h1>
+    <div class="top-bar">
+      <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
+      <button id="langToggleBtn" class="lang-btn" type="button">English</button>
+    </div>
 
     <div id="onboarding-box">
-      <p class="muted">
+      <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
 
-      <label>فئة الرقم</label>
+      <label id="tierLabel" for="tier">فئة الرقم</label>
       <select id="tier">
-        <option value="ESS">القياسية الأساسية (ESS) -- رقم واحد مجاني</option>
-        <option value="SLV">الفضية (SLV) -- $2.5</option>
-        <option value="GLD">الذهبية (GLD) -- $5</option>
-        <option value="DMD">الماسية والخاصة VIP (DMD) -- $10</option>
+        <option value="ESS" id="tierEss">القياسية الأساسية (ESS) -- رقم واحد مجاني</option>
+        <option value="SLV" id="tierSlv">الفضية (SLV) -- $2.5</option>
+        <option value="GLD" id="tierGld">الذهبية (GLD) -- $5</option>
+        <option value="DMD" id="tierDmd">الماسية والخاصة VIP (DMD) -- $10</option>
       </select>
 
-      <label>الاسم (اختياري)</label>
+      <label id="nameLabel" for="subscriberName">الاسم (اختياري)</label>
       <input id="subscriberName" placeholder="الاسم الكامل" />
 
-      <label>البريد الإلكتروني (اختياري إذا وُجد جوال)</label>
+      <label id="emailLabel" for="email">البريد الإلكتروني (اختياري إذا وُجد جوال)</label>
       <input id="email" type="email" placeholder="name@example.com" />
 
-      <label>رقم الجوال بصيغة دولية (ضروري إذا لم يوجد بريد إلكتروني)</label>
+      <label id="phoneLabel" for="phone">رقم الجوال بصيغة دولية (ضروري إذا لم يوجد بريد إلكتروني)</label>
       <input id="phone" placeholder="+9677xxxxxxxx" />
 
       <button id="requestNumBtn" class="secondary full" type="button">استخراج رقم وكود (4 أرقام)</button>
 
-      <label>رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
+      <label id="cardLabel" for="cardNumber">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
       <input id="cardNumber" placeholder="مثال: 88100001" />
 
-      <label>رمز التفعيل (4 أرقام)</label>
+      <label id="codeLabel" for="code">رمز التفعيل (4 أرقام)</label>
       <input id="code" placeholder="مثال: 1234" />
 
       <button id="activateBtn" class="full" type="button">تفعيل الخدمة بشكل دائم</button>
@@ -72,23 +78,26 @@
 
     <div id="workspace-box" class="hidden">
       <div class="badge-bar">
-        <div><strong>حالة الحساب:</strong> مفعّل بشكل دائم ✅</div>
-        <div style="margin-top:4px;"><strong>رقم البطاقة:</strong> <span id="wsCard"></span> | <strong>قناة الإشعار:</strong> <span id="wsChannel"></span> (<span id="wsTarget"></span>)</div>
+        <div><strong id="statusPrefix">حالة الحساب:</strong> <span id="statusValue">مفعّل بشكل دائم ✅</span></div>
+        <div style="margin-top:4px;">
+          <strong id="cardPrefix">رقم البطاقة:</strong> <span id="wsCard"></span> |
+          <strong id="channelPrefix">قناة الإشعار:</strong> <span id="wsChannel"></span> (<span id="wsTarget"></span>)
+        </div>
       </div>
 
       <div class="card-box">
-        <strong>راديو سند</strong>
+        <strong id="radioHeading">راديو سند</strong>
         <div id="radioTitle" class="muted" style="margin-top:6px;"></div>
       </div>
 
       <div class="card-box">
-        <strong>الطقس والأسواق</strong>
+        <strong id="weatherMarketHeading">الطقس والأسواق</strong>
         <div id="weatherText" class="muted" style="margin-top:6px;"></div>
         <div id="marketText" class="muted" style="margin-top:4px;"></div>
       </div>
 
       <div class="card-box">
-        <strong>الرسائل والتنبيهات</strong>
+        <strong id="messagesHeading">الرسائل والتنبيهات</strong>
         <div id="messagesList" style="margin-top:8px;"></div>
         <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
         <button id="sendMsgBtn" type="button">إرسال الرسالة</button>
@@ -99,9 +108,155 @@
   <script>
     const STORAGE_KEY = 'sanad_permanent_session_v3';
     const DEVICE_KEY = 'sanad_device_id_v1';
+    const LANG_KEY = 'sanad_ui_lang_v1';
+
+    const I18N = {
+      ar: {
+        htmlLang: 'ar',
+        dir: 'rtl',
+        toggleBtn: 'English',
+        pageTitle: 'منظومة سند -- بوابة المشتركين',
+        mainHeading: 'منظومة سند -- بوابة المشتركين',
+        introText: 'رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.',
+        tierLabel: 'فئة الرقم',
+        tierEss: 'القياسية الأساسية (ESS) -- رقم واحد مجاني',
+        tierSlv: 'الفضية (SLV) -- $2.5',
+        tierGld: 'الذهبية (GLD) -- $5',
+        tierDmd: 'الماسية والخاصة VIP (DMD) -- $10',
+        nameLabel: 'الاسم (اختياري)',
+        namePlaceholder: 'الاسم الكامل',
+        emailLabel: 'البريد الإلكتروني (اختياري إذا وُجد جوال)',
+        emailPlaceholder: 'name@example.com',
+        phoneLabel: 'رقم الجوال بصيغة دولية (ضروري إذا لم يوجد بريد إلكتروني)',
+        phonePlaceholder: '+9677xxxxxxxx',
+        requestNumBtn: 'استخراج رقم وكود (4 أرقام)',
+        cardLabel: 'رقم البطاقة (8 أرقام يبدأ بـ 88)',
+        cardPlaceholder: 'مثال: 88100001',
+        codeLabel: 'رمز التفعيل (4 أرقام)',
+        codePlaceholder: 'مثال: 1234',
+        activateBtn: 'تفعيل الخدمة بشكل دائم',
+        statusPrefix: 'حالة الحساب:',
+        statusValue: 'مفعّل بشكل دائم ✅',
+        cardPrefix: 'رقم البطاقة:',
+        channelPrefix: 'قناة الإشعار:',
+        channelEmail: 'البريد الإلكتروني',
+        channelPhone: 'الجوال / السنترال التلقائي',
+        radioHeading: 'راديو سند',
+        weatherMarketHeading: 'الطقس والأسواق',
+        weatherPrefix: 'الطقس:',
+        marketPrefix: 'الأسواق:',
+        messagesHeading: 'الرسائل والتنبيهات',
+        newMsgPlaceholder: 'اكتب رسالة جديدة...',
+        sendMsgBtn: 'إرسال الرسالة',
+        errPayment: 'هذه الفئة أو الرقم الإضافي يتطلب دفعاً مالياً.',
+        errRequestNum: 'تعذر استخراج الرقم.',
+        errActivate: 'تعذر إتمام التفعيل.',
+        errNetwork: 'تعذر الاتصال بالسيرفر.',
+        issuedLine: (msg, card, code) => `${msg} | الرقم: ${card} | الكود: ${code}`
+      },
+      en: {
+        htmlLang: 'en',
+        dir: 'ltr',
+        toggleBtn: 'عربي',
+        pageTitle: 'Sanad System -- Subscriber Portal',
+        mainHeading: 'Sanad System -- Subscriber Portal',
+        introText: 'A Sanad number is international and not tied to a single country. Essential (ESS) grants one free number only; any additional number or premium tier (SLV $2.5 / GLD $5 / DMD $10) requires payment. If you enter a valid email, mobile is optional; if there is no email, a mobile number is required.',
+        tierLabel: 'Number Tier',
+        tierEss: 'Essential (ESS) -- One free number',
+        tierSlv: 'Silver (SLV) -- $2.5',
+        tierGld: 'Gold (GLD) -- $5',
+        tierDmd: 'Diamond & VIP (DMD) -- $10',
+        nameLabel: 'Name (optional)',
+        namePlaceholder: 'Full name',
+        emailLabel: 'Email (optional if mobile is provided)',
+        emailPlaceholder: 'name@example.com',
+        phoneLabel: 'International Mobile Number (required if no email)',
+        phonePlaceholder: '+9677xxxxxxxx',
+        requestNumBtn: 'Get Number & 4-Digit Code',
+        cardLabel: 'Card Number (8 digits starting with 88)',
+        cardPlaceholder: 'Example: 88100001',
+        codeLabel: 'Activation Code (4 digits)',
+        codePlaceholder: 'Example: 1234',
+        activateBtn: 'Activate Service Permanently',
+        statusPrefix: 'Account Status:',
+        statusValue: 'Permanently Active ✅',
+        cardPrefix: 'Card Number:',
+        channelPrefix: 'Notification Channel:',
+        channelEmail: 'Email',
+        channelPhone: 'Mobile / Automated PBX',
+        radioHeading: 'Sanad Radio',
+        weatherMarketHeading: 'Weather & Markets',
+        weatherPrefix: 'Weather:',
+        marketPrefix: 'Markets:',
+        messagesHeading: 'Messages & Alerts',
+        newMsgPlaceholder: 'Write a new message...',
+        sendMsgBtn: 'Send Message',
+        errPayment: 'This tier or additional number requires payment.',
+        errRequestNum: 'Unable to issue a number.',
+        errActivate: 'Unable to complete activation.',
+        errNetwork: 'Unable to connect to the server.',
+        issuedLine: (msg, card, code) => `${msg} | Number: ${card} | Code: ${code}`
+      }
+    };
+
+    let currentLang = localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ar';
+    let lastWorkspaceData = null;
+
     const onboardingBox = document.getElementById('onboarding-box');
     const workspaceBox = document.getElementById('workspace-box');
     const feedback = document.getElementById('feedback');
+
+    function t() {
+      return I18N[currentLang] || I18N.ar;
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang === 'en' ? 'en' : 'ar';
+      localStorage.setItem(LANG_KEY, currentLang);
+      const dict = t();
+
+      document.documentElement.lang = dict.htmlLang;
+      document.documentElement.dir = dict.dir;
+      document.getElementById('pageTitle').textContent = dict.pageTitle;
+      document.getElementById('mainHeading').textContent = dict.mainHeading;
+      document.getElementById('langToggleBtn').textContent = dict.toggleBtn;
+      document.getElementById('introText').textContent = dict.introText;
+      document.getElementById('tierLabel').textContent = dict.tierLabel;
+      document.getElementById('tierEss').textContent = dict.tierEss;
+      document.getElementById('tierSlv').textContent = dict.tierSlv;
+      document.getElementById('tierGld').textContent = dict.tierGld;
+      document.getElementById('tierDmd').textContent = dict.tierDmd;
+      document.getElementById('nameLabel').textContent = dict.nameLabel;
+      document.getElementById('subscriberName').placeholder = dict.namePlaceholder;
+      document.getElementById('emailLabel').textContent = dict.emailLabel;
+      document.getElementById('email').placeholder = dict.emailPlaceholder;
+      document.getElementById('phoneLabel').textContent = dict.phoneLabel;
+      document.getElementById('phone').placeholder = dict.phonePlaceholder;
+      document.getElementById('requestNumBtn').textContent = dict.requestNumBtn;
+      document.getElementById('cardLabel').textContent = dict.cardLabel;
+      document.getElementById('cardNumber').placeholder = dict.cardPlaceholder;
+      document.getElementById('codeLabel').textContent = dict.codeLabel;
+      document.getElementById('code').placeholder = dict.codePlaceholder;
+      document.getElementById('activateBtn').textContent = dict.activateBtn;
+      document.getElementById('statusPrefix').textContent = dict.statusPrefix;
+      document.getElementById('statusValue').textContent = dict.statusValue;
+      document.getElementById('cardPrefix').textContent = dict.cardPrefix;
+      document.getElementById('channelPrefix').textContent = dict.channelPrefix;
+      document.getElementById('radioHeading').textContent = dict.radioHeading;
+      document.getElementById('weatherMarketHeading').textContent = dict.weatherMarketHeading;
+      document.getElementById('messagesHeading').textContent = dict.messagesHeading;
+      document.getElementById('newMsgText').placeholder = dict.newMsgPlaceholder;
+      document.getElementById('sendMsgBtn').textContent = dict.sendMsgBtn;
+
+      const saved = getSavedSession();
+      if (saved) {
+        document.getElementById('wsChannel').textContent =
+          saved.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
+      }
+      if (lastWorkspaceData) {
+        renderWorkspaceData(lastWorkspaceData);
+      }
+    }
 
     function getDeviceId() {
       let id = localStorage.getItem(DEVICE_KEY);
@@ -125,12 +280,35 @@
       }
     }
 
+    function renderWorkspaceData(data) {
+      const dict = t();
+      if (data.radio) {
+        document.getElementById('radioTitle').textContent =
+          `${data.radio.stationName} -- ${data.radio.streamTitle}`;
+      }
+      if (data.marketAndWeather) {
+        document.getElementById('weatherText').textContent =
+          `${dict.weatherPrefix} ${data.marketAndWeather.weather}`;
+        document.getElementById('marketText').textContent =
+          `${dict.marketPrefix} ${data.marketAndWeather.marketNote}`;
+      }
+      const listEl = document.getElementById('messagesList');
+      listEl.innerHTML = '';
+      (data.messages || []).forEach((m) => {
+        const div = document.createElement('div');
+        div.className = 'msg-item';
+        div.innerHTML = `<span class="sender">${m.sender}:</span> ${m.text}`;
+        listEl.appendChild(div);
+      });
+    }
+
     async function loadWorkspace(session) {
+      const dict = t();
       onboardingBox.classList.add('hidden');
       workspaceBox.classList.remove('hidden');
       document.getElementById('wsCard').textContent = session.cardNumber || '';
       document.getElementById('wsChannel').textContent =
-        session.primaryChannel === 'email' ? 'البريد الإلكتروني' : 'الجوال / السنترال التلقائي';
+        session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
       document.getElementById('wsTarget').textContent = session.targetAddress || '';
 
       try {
@@ -139,24 +317,13 @@
         );
         const data = await res.json();
         if (!res.ok || !data.ok) return;
-
-        document.getElementById('radioTitle').textContent =
-          `${data.radio.stationName} -- ${data.radio.streamTitle}`;
-        document.getElementById('weatherText').textContent = `الطقس: ${data.marketAndWeather.weather}`;
-        document.getElementById('marketText').textContent = `الأسواق: ${data.marketAndWeather.marketNote}`;
-
-        const listEl = document.getElementById('messagesList');
-        listEl.innerHTML = '';
-        (data.messages || []).forEach((m) => {
-          const div = document.createElement('div');
-          div.className = 'msg-item';
-          div.innerHTML = `<span class="sender">${m.sender}:</span> ${m.text}`;
-          listEl.appendChild(div);
-        });
+        lastWorkspaceData = data;
+        renderWorkspaceData(data);
       } catch (_) {}
     }
 
     async function bootSession() {
+      applyLanguage(currentLang);
       const saved = getSavedSession();
       if (!saved || (!saved.token && !saved.cardNumber)) return;
       try {
@@ -171,7 +338,12 @@
       } catch (_) {}
     }
 
+    document.getElementById('langToggleBtn').addEventListener('click', () => {
+      applyLanguage(currentLang === 'ar' ? 'en' : 'ar');
+    });
+
     document.getElementById('requestNumBtn').addEventListener('click', async () => {
+      const dict = t();
       const payload = {
         tier: document.getElementById('tier').value,
         subscriberName: document.getElementById('subscriberName').value.trim(),
@@ -189,26 +361,27 @@
         const data = await res.json();
 
         if (res.status === 402 || data.requiresPayment) {
-          showFeedback(data.message || 'هذه الفئة أو الرقم الإضافي يتطلب دفعاً مالياً.', 'warn');
+          showFeedback(data.message || dict.errPayment, 'warn');
           return;
         }
         if (!res.ok || !data.ok || !data.card) {
-          showFeedback(data.message || 'تعذر استخراج الرقم.', 'err');
+          showFeedback(data.message || dict.errRequestNum, 'err');
           return;
         }
 
         document.getElementById('cardNumber').value = data.card.cardNumber;
         document.getElementById('code').value = data.card.code;
         showFeedback(
-          `${data.message} | الرقم: ${data.card.cardNumber} | الكود: ${data.card.code}`,
+          dict.issuedLine(data.message, data.card.cardNumber, data.card.code),
           'ok'
         );
       } catch (_) {
-        showFeedback('تعذر الاتصال بالسيرفر.', 'err');
+        showFeedback(dict.errNetwork, 'err');
       }
     });
 
     document.getElementById('activateBtn').addEventListener('click', async () => {
+      const dict = t();
       const payload = {
         cardNumber: document.getElementById('cardNumber').value.trim(),
         code: document.getElementById('code').value.trim(),
@@ -225,14 +398,14 @@
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          showFeedback(data.message || 'تعذر إتمام التفعيل.', 'err');
+          showFeedback(data.message || dict.errActivate, 'err');
           return;
         }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.session));
         showFeedback(data.message, 'ok');
         await loadWorkspace(data.session);
       } catch (_) {
-        showFeedback('تعذر الاتصال بالسيرفر.', 'err');
+        showFeedback(dict.errNetwork, 'err');
       }
     });
 

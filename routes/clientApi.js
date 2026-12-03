@@ -1,11 +1,68 @@
 'use strict';
 
 const crypto = require('crypto');
+const path = require('path');
 const { state, saveState, TIER_CATALOG } = require('../core/store');
 const validators = require('../core/validators');
 const { sendAutoPbxWelcome } = require('../services/pbxService');
 const sessionService = require('../services/sessionService');
-const safeSessionHelper = require('../services/safeSessionHelper');
+
+function normalizeFallbackSession(candidate) {
+  if (!candidate || typeof candidate !== 'object') return null;
+  return candidate;
+}
+
+async function fallbackResolveSession(store, lookupKey) {
+  if (!lookupKey) return null;
+
+  if (store && typeof store.findSession === 'function') {
+    const found = await store.findSession(lookupKey);
+    return normalizeFallbackSession(found);
+  }
+  if (store && typeof store.getSession === 'function') {
+    const found = await store.getSession(lookupKey);
+    return normalizeFallbackSession(found);
+  }
+  if (store && typeof store.findById === 'function') {
+    const found = await store.findById(lookupKey);
+    return normalizeFallbackSession(found);
+  }
+  if (store instanceof Map) {
+    return normalizeFallbackSession(store.get(lookupKey));
+  }
+  if (store && typeof store === 'object' && Object.prototype.hasOwnProperty.call(store, lookupKey)) {
+    return normalizeFallbackSession(store[lookupKey]);
+  }
+  return null;
+}
+
+function loadSafeSessionHelper() {
+  const candidates = [
+    '../services/safeSessionHelper',
+    '../../services/safeSessionHelper',
+    path.join(process.cwd(), 'services', 'safeSessionHelper.js')
+  ];
+
+  for (const modPath of candidates) {
+    try {
+      const loaded = require(modPath);
+      if (loaded && typeof loaded.resolveSession === 'function') {
+        return loaded;
+      }
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        throw err;
+      }
+    }
+  }
+
+  return {
+    resolveSession: fallbackResolveSession,
+    normalizeCandidate: normalizeFallbackSession
+  };
+}
+
+const safeSessionHelper = loadSafeSessionHelper();
 
 function fallbackValidateContact({ email, phone }) {
   const cleanEmail = String(email || '').trim().toLowerCase();

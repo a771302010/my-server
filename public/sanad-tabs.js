@@ -39,8 +39,6 @@
       activateBtn: 'تفعيل الخدمة بشكل دائم',
       statusPrefix: 'حالة الحساب:',
       statusValue: 'مفعّل بشكل دائم',
-      cardPrefix: 'رقم البطاقة:',
-      channelPrefix: 'قناة الإشعار:',
       channelEmail: 'البريد الإلكتروني',
       channelPhone: 'الجوال / السنترال التلقائي',
       tabMessages: 'الرسائل والتنبيهات',
@@ -65,6 +63,7 @@
       errPayment: 'هذه الفئة أو الرقم الإضافي يتطلب دفعاً مالياً.',
       errRequestNum: 'تعذر استخراج الرقم.',
       errActivate: 'تعذر إتمام التفعيل.',
+      errSendMsg: 'تعذر إرسال الرسالة حالياً.',
       errNetwork: 'تعذر الاتصال بالسيرفر.',
       issuedLine: (msg, card, code) => `${msg} | الرقم: ${card} | الكود: ${code}`
     },
@@ -97,8 +96,6 @@
       activateBtn: 'Activate Service Permanently',
       statusPrefix: 'Account Status:',
       statusValue: 'Permanently Active',
-      cardPrefix: 'Card Number:',
-      channelPrefix: 'Notification Channel:',
       channelEmail: 'Email',
       channelPhone: 'Mobile / Automated PBX',
       tabMessages: 'Messages & Alerts',
@@ -123,6 +120,7 @@
       errPayment: 'This tier or additional number requires payment.',
       errRequestNum: 'Unable to issue a number.',
       errActivate: 'Unable to complete activation.',
+      errSendMsg: 'Unable to send message right now.',
       errNetwork: 'Unable to connect to the server.',
       issuedLine: (msg, card, code) => `${msg} | Number: ${card} | Code: ${code}`
     }
@@ -170,6 +168,7 @@
   const storedTab = safeGetStorage(TAB_KEY);
   let activeTab = VALID_TABS.includes(storedTab) ? storedTab : 'messages';
   let lastWorkspaceData = null;
+  let lastOnlineSynced = false;
 
   const onboardingBox = document.getElementById('onboarding-box');
   const workspaceBox = document.getElementById('workspace-box');
@@ -217,9 +216,15 @@
 
   function saveSession(session) {
     if (!hasValidSessionShape(session)) return;
+    const existing = getSavedSession() || {};
     const normalized = {
+      ...existing,
       ...session,
-      deviceId: session.deviceId || getDeviceId(),
+      token: session.token || existing.token || '',
+      cardNumber: session.cardNumber || existing.cardNumber || '',
+      primaryChannel: session.primaryChannel || existing.primaryChannel || '',
+      targetAddress: session.targetAddress || existing.targetAddress || '',
+      deviceId: session.deviceId || existing.deviceId || getDeviceId(),
       updatedAt: Date.now()
     };
     const serialized = JSON.stringify(normalized);
@@ -247,6 +252,7 @@
       safeRemoveStorage(k);
     }
     lastWorkspaceData = null;
+    lastOnlineSynced = false;
     if (workspaceBox) workspaceBox.classList.add('hidden');
     if (switchAccountBtn) switchAccountBtn.classList.add('hidden');
     if (onboardingBox) onboardingBox.classList.remove('hidden');
@@ -313,6 +319,19 @@
     }
   }
 
+  function populateAccountIdentity(session, isOnlineSynced) {
+    const dict = t();
+    const chText = session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
+    const targetText = session.targetAddress || '';
+    const cardText = session.cardNumber || '';
+
+    // إبقاء الشريط العلوي مختصراً ونقل تفاصيل البطاقة والقناة والعنوان إلى تبويب «بطاقتي والهوية»
+    setTextIfExists('accCardVal', cardText);
+    setTextIfExists('accChannelVal', chText);
+    setTextIfExists('accTargetVal', targetText);
+    setTextIfExists('syncState', isOnlineSynced ? dict.syncOnline : dict.syncCached);
+  }
+
   function applyLanguage(lang) {
     currentLang = lang === 'en' ? 'en' : 'ar';
     safeSetStorage(LANG_KEY, currentLang);
@@ -346,8 +365,6 @@
     setTextIfExists('activateBtn', dict.activateBtn);
     setTextIfExists('statusPrefix', dict.statusPrefix);
     setTextIfExists('statusValue', dict.statusValue);
-    setTextIfExists('cardPrefix', dict.cardPrefix);
-    setTextIfExists('channelPrefix', dict.channelPrefix);
     setTextIfExists('tabBtnMessages', dict.tabMessages);
     setTextIfExists('tabBtnRadio', dict.tabRadio);
     setTextIfExists('tabBtnMarket', dict.tabMarket);
@@ -365,9 +382,7 @@
 
     const saved = getSavedSession();
     if (saved) {
-      const chText = saved.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
-      setTextIfExists('wsChannel', chText);
-      setTextIfExists('accChannelVal', chText);
+      populateAccountIdentity(saved, lastOnlineSynced);
     }
     if (lastWorkspaceData) {
       renderWorkspaceData(lastWorkspaceData);
@@ -375,24 +390,12 @@
   }
 
   function enterWorkspaceUI(session, isOnlineSynced) {
-    const dict = t();
+    lastOnlineSynced = Boolean(isOnlineSynced);
     if (onboardingBox) onboardingBox.classList.add('hidden');
     if (workspaceBox) workspaceBox.classList.remove('hidden');
     if (switchAccountBtn) switchAccountBtn.classList.remove('hidden');
 
-    const chText = session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
-    const targetText = session.targetAddress || '';
-    const cardText = session.cardNumber || '';
-
-    setTextIfExists('wsCard', cardText);
-    setTextIfExists('wsChannel', chText);
-    setTextIfExists('wsTarget', targetText);
-
-    setTextIfExists('accCardVal', cardText);
-    setTextIfExists('accChannelVal', chText);
-    setTextIfExists('accTargetVal', targetText);
-    setTextIfExists('syncState', isOnlineSynced ? dict.syncOnline : dict.syncCached);
-
+    populateAccountIdentity(session, lastOnlineSynced);
     setActiveTab(activeTab);
   }
 
@@ -408,7 +411,9 @@
       const data = await res.json();
       if (!res.ok || !data || !data.ok) return;
       lastWorkspaceData = data;
-      enterWorkspaceUI(session, true);
+      const effectiveSession = { ...session, ...(data.session || {}) };
+      saveSession(effectiveSession);
+      enterWorkspaceUI(effectiveSession, true);
       renderWorkspaceData(data);
     } catch (_) {
       // الإبقاء على الجلسة المحلية الفعالة عند تعذر الاتصال المؤقت
@@ -557,6 +562,7 @@
   const sendMsgBtn = document.getElementById('sendMsgBtn');
   if (sendMsgBtn) {
     sendMsgBtn.addEventListener('click', async () => {
+      const dict = t();
       const saved = getSavedSession();
       const inputEl = document.getElementById('newMsgText');
       const text = inputEl ? inputEl.value.trim() : '';
@@ -574,12 +580,14 @@
           })
         });
         const data = await res.json();
-        if (res.ok && data && data.ok) {
-          inputEl.value = '';
-          await loadWorkspace(saved);
+        if (!res.ok || !data || !data.ok) {
+          showFeedback((data && data.message) || dict.errSendMsg, 'err');
+          return;
         }
+        inputEl.value = '';
+        await loadWorkspace(saved);
       } catch (_) {
-        // تجاهل خطأ الإرسال المؤقت
+        showFeedback(dict.errNetwork, 'err');
       }
     });
   }

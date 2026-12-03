@@ -11,6 +11,7 @@ const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const MAX_PAID_ORDERS = 500;
 const MAX_STORED_MESSAGES = 200;
 const WORKSPACE_MESSAGES_LIMIT = 30;
+const MAX_AUDIO_DATA_CHARS = 2600000;
 
 const DEFAULT_TIER_CATALOG = {
   ESS: {
@@ -243,6 +244,16 @@ function readQueryParam(query, key) {
     return String(query.get(key) || '').trim();
   }
   return String(query[key] || '').trim();
+}
+
+function sanitizeAudioData(rawAudio) {
+  const str = String(rawAudio || '').trim();
+  if (!str) return '';
+  if (str.length > MAX_AUDIO_DATA_CHARS) return null;
+  if (!/^data:audio\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
+    return '';
+  }
+  return str;
 }
 
 async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
@@ -576,6 +587,14 @@ async function handleClientApi({
     const token = String((body && body.token) || '').trim();
     const cardNumber = String((body && body.cardNumber) || '').trim();
     const text = String((body && body.text) || '').trim();
+    const rawAudioData = body && body.audioData;
+    const cleanAudioData = sanitizeAudioData(rawAudioData);
+    const rawAudioUrl = body && body.audioUrl ? String(body.audioUrl).trim() : '';
+    const cleanAudioUrl =
+      rawAudioUrl && (/^https?:\/\//i.test(rawAudioUrl) || rawAudioUrl.startsWith('/'))
+        ? rawAudioUrl.slice(0, 500)
+        : '';
+
     const session = await resolveActiveSession({
       token,
       cardNumber,
@@ -585,8 +604,14 @@ async function handleClientApi({
     if (!session || !session.activated) {
       return sendJson(401, { ok: false, message: 'غير مصرح بإرسال الرسائل قبل التفعيل.' });
     }
-    if (!text) {
-      return sendJson(400, { ok: false, message: 'نص الرسالة مطلوب.' });
+
+    if (cleanAudioData === null) {
+      return sendJson(400, { ok: false, message: 'حجم المقطع الصوتي أكبر من الحد المسموح.' });
+    }
+
+    const hasAudio = Boolean(cleanAudioData || cleanAudioUrl);
+    if (!text && !hasAudio) {
+      return sendJson(400, { ok: false, message: 'نص الرسالة أو مقطع صوتي مطلوب.' });
     }
 
     ensureClientState();
@@ -599,10 +624,16 @@ async function handleClientApi({
           ? 'incoming'
           : 'outgoing';
 
+    const durationSec = Math.max(0, Math.min(3600, Number((body && body.durationSec) || 0) || 0));
+
     const msg = {
       id: 'MSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
       sender: session.subscriberName || `بطاقة ${session.cardNumber}`,
+      type: hasAudio ? 'voice' : 'text',
       text: text.slice(0, 2000),
+      audioData: cleanAudioData || '',
+      audioUrl: cleanAudioUrl || '',
+      durationSec,
       direction,
       sentBySubscriber: direction === 'outgoing',
       starred: Boolean(body && body.starred) || requestedFolder === 'starred',

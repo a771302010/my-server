@@ -7,6 +7,7 @@
   const LANG_KEY = 'sanad_ui_lang_v1';
   const TAB_KEY = 'sanad_active_tab_v1';
   const FOLDER_KEY = 'sanad_active_folder_v1';
+  const MAX_AUDIO_BYTES = 1800000;
 
   const VALID_TABS = ['messages', 'radio', 'market', 'account'];
   const VALID_FOLDERS = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
@@ -53,6 +54,13 @@
       folderStarred: 'المثبتة',
       folderArchive: 'الأرشيف',
       emptyFolder: 'لا توجد رسائل في هذا المجلد حالياً.',
+      voiceRecordBtn: 'تسجيل رسالة صوتية',
+      voiceStopBtn: 'إيقاف التسجيل',
+      voiceAttachLabel: 'إرفاق صوت',
+      voiceRecording: 'جارٍ التسجيل...',
+      voiceReady: (sec) => `مقطع صوتي جاهز للإرسال (${sec} ث)`,
+      voiceTooLarge: 'حجم المقطع الصوتي كبير؛ يُرجى تسجيل مقطع أقصر.',
+      voiceUnavailable: 'تسجيل الصوت غير متاح على هذا المتصفح أو الإذن مرفوض.',
       syncOnline: 'متصل',
       syncCached: 'جلسة محفوظة محلياً',
       radioHeading: 'راديو سند',
@@ -117,6 +125,13 @@
       folderStarred: 'Starred',
       folderArchive: 'Archive',
       emptyFolder: 'No messages in this folder yet.',
+      voiceRecordBtn: 'Record Voice Note',
+      voiceStopBtn: 'Stop Recording',
+      voiceAttachLabel: 'Attach Audio',
+      voiceRecording: 'Recording...',
+      voiceReady: (sec) => `Voice note ready to send (${sec}s)`,
+      voiceTooLarge: 'Audio clip is too large; please record a shorter note.',
+      voiceUnavailable: 'Voice recording is unavailable or microphone permission was denied.',
       syncOnline: 'Connected',
       syncCached: 'Local Session Active',
       radioHeading: 'Sanad Radio',
@@ -207,6 +222,12 @@
   let lastWorkspaceData = null;
   let lastOnlineSynced = false;
 
+  // --- حالة الرسالة الصوتية ---
+  let mediaRecorder = null;
+  let audioChunks = [];
+  let recordStartTime = 0;
+  let pendingAudio = null; // { audioData, durationSec }
+
   const onboardingBox = document.getElementById('onboarding-box');
   const workspaceBox = document.getElementById('workspace-box');
   const feedback = document.getElementById('feedback');
@@ -288,6 +309,26 @@
     feedback.className = 'msg ' + (type === 'err' ? 'err' : type === 'warn' ? 'warn' : 'ok');
   }
 
+  function updateVoiceUI(statusText = '', isRecording = false) {
+    const dict = t();
+    const recBtn = document.getElementById('voiceRecordBtn');
+    const statusEl = document.getElementById('voiceStatusText');
+    if (recBtn) {
+      recBtn.textContent = isRecording ? dict.voiceStopBtn : dict.voiceRecordBtn;
+      recBtn.classList.toggle('is-recording', Boolean(isRecording));
+    }
+    if (statusEl) {
+      statusEl.textContent = statusText || (pendingAudio ? dict.voiceReady(pendingAudio.durationSec || 1) : '');
+    }
+  }
+
+  function clearPendingAudio() {
+    pendingAudio = null;
+    const fileInput = document.getElementById('voiceFileInput');
+    if (fileInput) fileInput.value = '';
+    updateVoiceUI('', false);
+  }
+
   function clearSession() {
     safeRemoveStorage(STORAGE_KEY);
     for (const k of LEGACY_KEYS) {
@@ -295,6 +336,7 @@
     }
     lastWorkspaceData = null;
     lastOnlineSynced = false;
+    clearPendingAudio();
     if (workspaceBox) workspaceBox.classList.add('hidden');
     if (switchAccountBtn) switchAccountBtn.classList.add('hidden');
     if (onboardingBox) onboardingBox.classList.remove('hidden');
@@ -403,11 +445,37 @@
         senderEl.className = 'sender';
         senderEl.textContent = m && m.sender ? `${m.sender}:` : '';
 
-        const bodyEl = document.createElement('span');
-        bodyEl.textContent = m && m.text ? ` ${m.text}` : '';
-
         div.appendChild(senderEl);
-        div.appendChild(bodyEl);
+
+        if (m && m.text) {
+          const bodyEl = document.createElement('span');
+          bodyEl.textContent = ` ${m.text}`;
+          div.appendChild(bodyEl);
+        }
+
+        const audioSrc = m && (m.audioData || m.audioUrl);
+        if (audioSrc && typeof audioSrc === 'string') {
+          const audioWrap = document.createElement('div');
+          audioWrap.style.marginTop = '8px';
+
+          const audioEl = document.createElement('audio');
+          audioEl.controls = true;
+          audioEl.preload = 'none';
+          audioEl.src = audioSrc;
+          audioEl.style.maxWidth = '100%';
+          audioWrap.appendChild(audioEl);
+
+          if (m.durationSec) {
+            const durSpan = document.createElement('span');
+            durSpan.className = 'voice-status';
+            durSpan.style.marginInlineStart = '8px';
+            durSpan.textContent = `${m.durationSec}s`;
+            audioWrap.appendChild(durSpan);
+          }
+
+          div.appendChild(audioWrap);
+        }
+
         listEl.appendChild(div);
       });
     }
@@ -476,6 +544,11 @@
     setTextIfExists('messagesHeading', dict.messagesHeading);
     setPlaceholderIfExists('newMsgText', dict.newMsgPlaceholder);
     setTextIfExists('sendMsgBtn', dict.sendMsgBtn);
+
+    const attachLabel = document.querySelector('label[for="voiceFileInput"]');
+    if (attachLabel) attachLabel.textContent = dict.voiceAttachLabel;
+
+    updateVoiceUI('', Boolean(mediaRecorder && mediaRecorder.state === 'recording'));
 
     const saved = getSavedSession();
     if (saved) {
@@ -604,6 +677,89 @@
     });
   }
 
+  const voiceRecordBtn = document.getElementById('voiceRecordBtn');
+  if (voiceRecordBtn) {
+    voiceRecordBtn.addEventListener('click', async () => {
+      const dict = t();
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        return;
+      }
+
+      if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
+        updateVoiceUI(dict.voiceUnavailable, false);
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        recordStartTime = Date.now();
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            audioChunks.push(ev.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          const durationSec = Math.max(1, Math.round((Date.now() - recordStartTime) / 1000));
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          audioChunks = [];
+          mediaRecorder = null;
+
+          if (blob.size > MAX_AUDIO_BYTES) {
+            pendingAudio = null;
+            updateVoiceUI(dict.voiceTooLarge, false);
+            return;
+          }
+
+          const reader = new FileReader();
+          reader.onload = () => {
+            pendingAudio = {
+              audioData: String(reader.result || ''),
+              durationSec
+            };
+            updateVoiceUI(dict.voiceReady(durationSec), false);
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        mediaRecorder.start();
+        updateVoiceUI(dict.voiceRecording, true);
+      } catch (_) {
+        mediaRecorder = null;
+        updateVoiceUI(dict.voiceUnavailable, false);
+      }
+    });
+  }
+
+  const voiceFileInput = document.getElementById('voiceFileInput');
+  if (voiceFileInput) {
+    voiceFileInput.addEventListener('change', () => {
+      const dict = t();
+      const file = voiceFileInput.files && voiceFileInput.files[0];
+      if (!file) return;
+      if (file.size > MAX_AUDIO_BYTES) {
+        voiceFileInput.value = '';
+        pendingAudio = null;
+        updateVoiceUI(dict.voiceTooLarge, false);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingAudio = {
+          audioData: String(reader.result || ''),
+          durationSec: 0
+        };
+        updateVoiceUI(dict.voiceReady(file.name), false);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   const requestNumBtn = document.getElementById('requestNumBtn');
   if (requestNumBtn) {
     requestNumBtn.addEventListener('click', async () => {
@@ -689,21 +845,31 @@
       const saved = getSavedSession();
       const inputEl = document.getElementById('newMsgText');
       const text = inputEl ? inputEl.value.trim() : '';
-      if (!hasValidSessionShape(saved) || !text) return;
+      const hasVoice = Boolean(pendingAudio && pendingAudio.audioData);
+      if (!hasValidSessionShape(saved) || (!text && !hasVoice)) return;
 
       try {
-        const { res, data } = await postJson('/api/client/messages', {
+        const payload = {
           token: saved.token,
           cardNumber: saved.cardNumber,
           deviceId: getDeviceId(),
           text,
-          folder: activeFolder
-        });
+          folder: activeFolder,
+          type: hasVoice ? 'voice' : 'text'
+        };
+
+        if (hasVoice) {
+          payload.audioData = pendingAudio.audioData;
+          payload.durationSec = pendingAudio.durationSec || 0;
+        }
+
+        const { res, data } = await postJson('/api/client/messages', payload);
         if (!res.ok || !data || !data.ok) {
           showFeedback((data && data.message) || dict.errSendMsg, 'err');
           return;
         }
-        inputEl.value = '';
+        if (inputEl) inputEl.value = '';
+        clearPendingAudio();
         await loadWorkspace(saved);
       } catch (_) {
         showFeedback(dict.errNetwork, 'err');

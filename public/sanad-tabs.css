@@ -258,6 +258,47 @@ button {
   border-radius: 999px;
 }
 
+.folders-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.folder-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 10px;
+  border: 1px solid var(--border-main);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+}
+
+.folder-btn.active,
+.folder-btn.is-active {
+  background: var(--gold-soft);
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.folder-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text-main);
+  font-size: 12px;
+}
+
+.folder-btn.active .folder-count,
+.folder-btn.is-active .folder-count {
+  background: rgba(212, 175, 55, 0.25);
+  color: var(--gold);
+}
+
 .messages-feed {
   margin-top: 10px;
   max-height: 360px;
@@ -273,6 +314,13 @@ button {
 
 .msg-item:last-child {
   border-bottom: 0;
+}
+
+.msg-empty {
+  padding: 16px 8px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 
 .sender {

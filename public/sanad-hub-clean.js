@@ -33,6 +33,10 @@
     });
   }
 
+  function cleanTimeStr(raw) {
+    return String(raw || '').replace(/\s*\(.*?\)\s*/g, '').trim();
+  }
+
   function injectCleanStyles() {
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
@@ -122,7 +126,7 @@
 
     const accCard = String(document.getElementById('accCardVal')?.textContent || '').trim();
     if (accCard === 'خاص') {
-      summaryEl.textContent = `خاص • ${meta.code} (${meta.price})`;
+      summaryEl.textContent = `خاص • ${meta.code}`;
       return;
     }
 
@@ -130,20 +134,22 @@
     const cardMatch = `${accCard} ${inputCard}`.match(/\b88\d{6}\b/);
     const cardNum = cardMatch ? cardMatch[0] : '88XXXXXX';
 
-    summaryEl.textContent = `${cardNum} • ${meta.code} (${meta.price})`;
+    summaryEl.textContent = `${cardNum} • ${meta.code}`;
   }
 
   async function hydrateTabsLiveData() {
     if (!isOnline()) return;
 
+    const now = new Date();
+    const isFriday = now.getDay() === 5;
     const tz =
       typeof Intl !== 'undefined' && Intl.DateTimeFormat
         ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden'
         : 'Asia/Aden';
 
-    let lat = 14.5425;
-    let lon = 49.1242;
-    let city = isEnglish() ? 'Mukalla • Yemen' : 'المكلا • اليمن';
+    let lat = 15.37;
+    let lon = 48.75;
+    let city = isEnglish() ? 'Auto Location' : 'تحديد آلي';
 
     try {
       const pos = await new Promise((resolve) => {
@@ -170,11 +176,18 @@
       );
       if (r && r.ok) {
         const j = await r.json();
-        const t = j && j.data && j.data.timings ? j.data.timings : null;
-        if (t && prayerEl && t.Fajr && t.Dhuhr && t.Asr && t.Maghrib && t.Isha) {
+        const tm = j && j.data && j.data.timings ? j.data.timings : null;
+        if (tm && prayerEl && tm.Fajr && tm.Dhuhr && tm.Asr && tm.Maghrib && tm.Isha) {
+          const fajr = cleanTimeStr(tm.Fajr);
+          const dhuhr = cleanTimeStr(tm.Dhuhr);
+          const asr = cleanTimeStr(tm.Asr);
+          const maghrib = cleanTimeStr(tm.Maghrib);
+          const isha = cleanTimeStr(tm.Isha);
+          const noonName = isFriday ? (isEnglish() ? 'Jumuah/Dhuhr' : 'الجمعة / الظهر') : (isEnglish() ? 'Dhuhr' : 'الظهر');
+
           prayerEl.textContent = isEnglish()
-            ? `${city} • Fajr ${t.Fajr} | Dhuhr ${t.Dhuhr} | Asr ${t.Asr} | Maghrib ${t.Maghrib} | Isha ${t.Isha}`
-            : `${city} • الفجر ${t.Fajr} | الظهر ${t.Dhuhr} | العصر ${t.Asr} | المغرب ${t.Maghrib} | العشاء ${t.Isha}`;
+            ? `${city} • Fajr ${fajr} | ${noonName} ${dhuhr} | Asr ${asr} | Maghrib ${maghrib} | Isha ${isha}`
+            : `${city} • الفجر ${fajr} | ${noonName} ${dhuhr} | العصر ${asr} | المغرب ${maghrib} | العشاء ${isha}`;
         }
       }
     } catch (_) {}

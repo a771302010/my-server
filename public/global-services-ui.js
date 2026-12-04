@@ -2,6 +2,8 @@
   'use strict';
 
   const STORAGE_REGION_KEY = 'sanad_global_region_v2';
+  const AUTO_REFRESH_MS = 15 * 60 * 1000;
+  const CLOCK_TICK_MS = 30 * 1000;
 
   const WORLD_REGIONS = [
     { code: 'YE', label: 'اليمن -- صنعاء / عدن / السواحل', city: 'صنعاء', timezone: 'Asia/Aden' },
@@ -44,10 +46,18 @@
     'sydney': { code: 'AU', timezone: 'Australia/Sydney', temp: 23, hum: 62, wind: 19, alt: 30, sea: 'بحر تسمان والمحيط الهادئ الجنوبي' },
     'عدن': { code: 'YE', timezone: 'Asia/Aden', temp: 28, hum: 71, wind: 16, alt: 10, sea: 'خليج عدن وباب المندب' },
     'صنعاء': { code: 'YE', timezone: 'Asia/Aden', temp: 19, hum: 40, wind: 12, alt: 2250, sea: 'البحر الأحمر وخليج عدن (مرتفعات)' },
+    'المكلا': { code: 'YE', timezone: 'Asia/Aden', temp: 27, hum: 68, wind: 15, alt: 12, sea: 'بحر العرب وسواحل حضرموت' },
+    'الحديدة': { code: 'YE', timezone: 'Asia/Aden', temp: 30, hum: 74, wind: 17, alt: 8, sea: 'البحر الأحمر وسواحل تهامة' },
+    'تعز': { code: 'YE', timezone: 'Asia/Aden', temp: 21, hum: 52, wind: 14, alt: 1400, sea: 'البحر الأحمر وباب المندب' },
     'الرياض': { code: 'SA', timezone: 'Asia/Riyadh', temp: 24, hum: 32, wind: 14, alt: 612, sea: 'الخليج العربي والبحر الأحمر' },
+    'جدة': { code: 'SA', timezone: 'Asia/Riyadh', temp: 28, hum: 64, wind: 15, alt: 15, sea: 'البحر الأحمر' },
     'دبي': { code: 'AE', timezone: 'Asia/Dubai', temp: 27, hum: 56, wind: 15, alt: 5, sea: 'الخليج العربي ومضيق هرمز' },
+    'أبوظبي': { code: 'AE', timezone: 'Asia/Dubai', temp: 26, hum: 58, wind: 14, alt: 7, sea: 'الخليج العربي' },
     'القاهرة': { code: 'EG', timezone: 'Africa/Cairo', temp: 22, hum: 49, wind: 13, alt: 23, sea: 'البحر المتوسط والبحر الأحمر' },
-    'إسطنبول': { code: 'TR', timezone: 'Europe/Istanbul', temp: 13, hum: 70, wind: 18, alt: 40, sea: 'مضيق البوسفور وبحر مرمرة والبحر الأسود' }
+    'إسطنبول': { code: 'TR', timezone: 'Europe/Istanbul', temp: 13, hum: 70, wind: 18, alt: 40, sea: 'مضيق البوسفور وبحر مرمرة والبحر الأسود' },
+    'كوالالمبور': { code: 'MY', timezone: 'Asia/Kuala_Lumpur', temp: 30, hum: 78, wind: 10, alt: 50, sea: 'مضيق ملقا وبحر الصين الجنوبي' },
+    'جاكرتا': { code: 'ID', timezone: 'Asia/Jakarta', temp: 30, hum: 76, wind: 12, alt: 16, sea: 'بحر جاوة ومضيق سوندا' },
+    'جوهانسبرغ': { code: 'ZA', timezone: 'Africa/Johannesburg', temp: 21, hum: 48, wind: 14, alt: 1753, sea: 'المحيط الهندي والأطلسي (إقليمي)' }
   };
 
   function toAsciiDigits(value) {
@@ -226,12 +236,13 @@
     style.id = 'sanadGlobalHubStyles';
     style.textContent = `
       .sgh-box {
-        margin-top: 14px;
+        margin: 14px 0;
         padding: 14px;
         border-radius: 14px;
         background: rgba(11, 17, 32, 0.94);
         border: 1px solid rgba(56, 189, 248, 0.32);
         color: #f8fafc;
+        direction: rtl;
       }
       .sgh-head {
         display: flex;
@@ -297,6 +308,10 @@
         border-color: rgba(56, 189, 248, 0.7);
         font-weight: 700;
         cursor: pointer;
+      }
+      .sgh-btn:disabled {
+        opacity: 0.65;
+        cursor: wait;
       }
       .sgh-grid {
         display: grid;
@@ -373,16 +388,17 @@
   }
 
   function ensureHostContainer() {
-    let host = document.getElementById('sanadGlobalServicesContainer');
-    if (host) return host;
+    const existing = document.getElementById('sanadGlobalServicesContainer');
+    if (existing) return existing;
 
     const targetParent =
       document.getElementById('tab-ai') ||
       document.querySelector('[data-panel="ai"]') ||
+      document.querySelector('[data-tab-panel="ai"]') ||
       document.querySelector('main') ||
       document.body;
 
-    host = document.createElement('section');
+    const host = document.createElement('section');
     host.id = 'sanadGlobalServicesContainer';
     host.className = 'sgh-box';
     host.setAttribute('aria-label', 'رادار سند العالمي للبورصة والطقس ومواقيت الصلاة وترددات الراديو');
@@ -445,6 +461,13 @@
         <span id="sghLastSync">المزامنة: قيد التحديث</span>
       </div>
     `;
+  }
+
+  function refreshRegionClockBadge() {
+    const badge = document.getElementById('sghRegionBadge');
+    if (!badge) return;
+    const region = getSavedRegion();
+    badge.textContent = `${region.code} · ${region.city} · ${formatLocalClock(region.timezone)}`;
   }
 
   function renderHubData(payload, fallbackRegion) {
@@ -558,22 +581,35 @@
     }
   }
 
+  let isFetching = false;
+
   async function fetchAndRenderHub(region) {
+    if (isFetching) return;
+    isFetching = true;
+    const refreshBtn = document.getElementById('sghRefreshBtn');
+    if (refreshBtn) refreshBtn.disabled = true;
+
     const params = new URLSearchParams({
       country: region.code || 'YE',
       city: region.city || '',
       timezone: region.timezone || 'UTC'
     });
+
     try {
-      const res = await fetch(`/api/services/global-hub?${params.toString()}`);
+      const res = await fetch(`/api/services/global-hub?${params.toString()}`, {
+        headers: { Accept: 'application/json' }
+      });
       const data = await res.json();
       if (data && data.ok) {
         renderHubData(data, region);
-        return;
+      } else {
+        renderHubData(buildSmartGlobalFallback(region), region);
       }
-      renderHubData(buildSmartGlobalFallback(region), region);
     } catch (_) {
       renderHubData(buildSmartGlobalFallback(region), region);
+    } finally {
+      isFetching = false;
+      if (refreshBtn) refreshBtn.disabled = false;
     }
   }
 
@@ -582,6 +618,8 @@
     const cityEl = document.getElementById('sghCityInput');
     const tzEl = document.getElementById('sghTzInput');
     const refreshBtn = document.getElementById('sghRefreshBtn');
+
+    if (refreshBtn && refreshBtn.dataset.sghBound === '1') return;
 
     const triggerUpdate = () => {
       const code = (selectEl && selectEl.value) || initialRegion.code || 'YE';
@@ -598,10 +636,7 @@
       if (tzEl && !typedTz) tzEl.value = nextRegion.timezone;
 
       safeSet(STORAGE_REGION_KEY, JSON.stringify(nextRegion));
-      const badge = document.getElementById('sghRegionBadge');
-      if (badge) {
-        badge.textContent = `${nextRegion.code} · ${nextRegion.city} · ${formatLocalClock(nextRegion.timezone)}`;
-      }
+      refreshRegionClockBadge();
       fetchAndRenderHub(nextRegion);
     };
 
@@ -622,6 +657,11 @@
     });
 
     refreshBtn?.addEventListener('click', triggerUpdate);
+    if (refreshBtn) refreshBtn.dataset.sghBound = '1';
+
+    window.addEventListener('online', () => {
+      fetchAndRenderHub(getSavedRegion());
+    });
 
     window.sanadGlobalServices = {
       refresh: () => fetchAndRenderHub(getSavedRegion()),
@@ -631,9 +671,23 @@
         if (selectEl) selectEl.value = nextRegion.code;
         if (cityEl) cityEl.value = nextRegion.city;
         if (tzEl) tzEl.value = nextRegion.timezone;
+        refreshRegionClockBadge();
         fetchAndRenderHub(nextRegion);
       }
     };
+  }
+
+  let timersStarted = false;
+
+  function startBackgroundTimers() {
+    if (timersStarted) return;
+    timersStarted = true;
+    setInterval(refreshRegionClockBadge, CLOCK_TICK_MS);
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchAndRenderHub(getSavedRegion());
+      }
+    }, AUTO_REFRESH_MS);
   }
 
   function initGlobalServicesUi() {
@@ -642,6 +696,7 @@
     const host = ensureHostContainer();
     buildHubSkeleton(host, initialRegion);
     bindControls(initialRegion);
+    startBackgroundTimers();
     fetchAndRenderHub(initialRegion);
   }
 

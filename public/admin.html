@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="إدارة سند" />
 
-  <link rel="manifest" href="/admin-manifest.webmanifest?v=12.6.11" />
-  <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg?v=12.6.11" />
-  <link rel="apple-touch-icon" href="/icons/admin-icon.jpg?v=12.6.11" />
+  <link rel="manifest" href="/admin-manifest.webmanifest?v=12.6.12" />
+  <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg?v=12.6.12" />
+  <link rel="apple-touch-icon" href="/icons/admin-icon.jpg?v=12.6.12" />
 
   <title>منظومة سند -- لوحة الإدارة المركزية</title>
 
@@ -54,6 +54,13 @@
       font-size: 16px;
       line-height: 1.5;
       -webkit-text-size-adjust: 100%;
+    }
+
+    .ltr-card-num {
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+      display: inline-block;
     }
 
     .box {
@@ -510,27 +517,27 @@
     <h2 class="sec-title">فئات الشرائح 88 والتسعيرة المعتمدة</h2>
     <div class="tiers-grid">
       <div class="tier-card tier-ess">
-        <div class="tier-code">88 • SIM-ESS</div>
+        <div class="tier-code ltr-card-num">88 • SIM-ESS</div>
         <div class="tier-name">القياسية الأساسية</div>
-        <div class="tier-price">$0</div>
+        <div class="tier-price ltr-card-num">$0</div>
         <div class="tier-desc">رقم 88 من 8 أرقام والخدمات الأساسية المفعلة.</div>
       </div>
       <div class="tier-card tier-slv">
-        <div class="tier-code">88 • SIM-SLV</div>
+        <div class="tier-code ltr-card-num">88 • SIM-SLV</div>
         <div class="tier-name">الفضية</div>
-        <div class="tier-price">$2.5</div>
+        <div class="tier-price ltr-card-num">$2.5</div>
         <div class="tier-desc">مزايا موسعة للمشتركين والمجموعات والخدمات.</div>
       </div>
       <div class="tier-card tier-gld">
-        <div class="tier-code">88 • SIM-GLD</div>
+        <div class="tier-code ltr-card-num">88 • SIM-GLD</div>
         <div class="tier-name">الذهبية</div>
-        <div class="tier-price">$5</div>
+        <div class="tier-price ltr-card-num">$5</div>
         <div class="tier-desc">أولوية عالية في الخدمات والاتصال والبث.</div>
       </div>
       <div class="tier-card tier-dmd">
-        <div class="tier-code">88 • SIM-DMD</div>
+        <div class="tier-code ltr-card-num">88 • SIM-DMD</div>
         <div class="tier-name">الماسية والخاصة VIP</div>
-        <div class="tier-price">$10</div>
+        <div class="tier-price ltr-card-num">$10</div>
         <div class="tier-desc">الفئة العليا والخاصة للأرقام المميزة وكبار المشتركين.</div>
       </div>
     </div>
@@ -556,7 +563,7 @@
 
       <div class="sec-card">
         <label for="targetCardInput">رقم بطاقة المشترك (8 أرقام تبدأ بـ 88)</label>
-        <input id="targetCardInput" inputmode="numeric" maxlength="8" placeholder="مثال: 88102030" autocomplete="off" />
+        <input id="targetCardInput" class="ltr-card-num" inputmode="numeric" maxlength="8" placeholder="88102030" autocomplete="off" />
 
         <label for="cardStatusSelect">حالة البطاقة الإدارية</label>
         <select id="cardStatusSelect">
@@ -856,19 +863,32 @@
 
           const meta = document.createElement('div');
           const isPending = order.status === 'pending_payment';
-          const statusText = isPending
-            ? 'بانتظار الدفع / الاعتماد'
-            : `معتمد (بطاقة: ${order.issuedCardNumber || '-'} / كود: ${order.issuedCode || '-'})`;
 
           const idStrong = document.createElement('strong');
+          idStrong.className = 'ltr-card-num';
           idStrong.textContent = order.orderId || '';
           meta.appendChild(idStrong);
 
           meta.appendChild(
             document.createTextNode(
-              ` | فئة: ${order.tier || '-'} ($${order.priceUsd ?? '-'}) | ${statusText}${order.subscriberName ? ' | ' + order.subscriberName : ''}`
+              ` | فئة: ${order.tier || '-'} ($${order.priceUsd ?? '-'}) | `
             )
           );
+
+          if (isPending) {
+            meta.appendChild(document.createTextNode('بانتظار الدفع / الاعتماد'));
+          } else {
+            const cardSpan = document.createElement('span');
+            cardSpan.className = 'ltr-card-num';
+            cardSpan.textContent = `بطاقة: ${order.issuedCardNumber || '-'} / كود: ${order.issuedCode || '-'}`;
+            meta.appendChild(document.createTextNode('معتمد ('));
+            meta.appendChild(cardSpan);
+            meta.appendChild(document.createTextNode(')'));
+          }
+
+          if (order.subscriberName) {
+            meta.appendChild(document.createTextNode(` | ${order.subscriberName}`));
+          }
           row.appendChild(meta);
 
           if (isPending && order.orderId) {

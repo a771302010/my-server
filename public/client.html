@@ -44,12 +44,20 @@
       background-color: var(--bg-main);
       color: var(--text-main);
       min-height: 100%;
+      width: 100%;
       font-family: "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
     }
 
     .hidden {
       display: none !important;
+    }
+
+    .ltr-phone {
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+      display: inline-block;
     }
 
     .sanad-header {
@@ -65,6 +73,8 @@
       background: rgba(9, 13, 22, 0.94);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border-subtle);
+      width: 100%;
+      max-width: 100%;
     }
 
     .brand-group {
@@ -153,6 +163,7 @@
       max-width: 1040px;
       margin: 0 auto;
       padding: 12px 12px 48px;
+      overflow-x: hidden;
     }
 
     .tab-bar {
@@ -160,10 +171,12 @@
       flex-wrap: wrap;
       gap: 6px;
       margin-bottom: 12px;
+      max-width: 100%;
     }
 
     .tab-btn {
       flex: 1 1 110px;
+      max-width: 100%;
       text-align: center;
       padding: 9px 12px;
       border-radius: 10px;
@@ -231,6 +244,7 @@
       background: rgba(15, 23, 42, 0.72);
       border: 1px solid var(--border-subtle);
       font-size: 13px;
+      max-width: 100%;
     }
 
     .quick-actions-row {
@@ -238,6 +252,7 @@
       flex-wrap: wrap;
       gap: 8px;
       margin: 10px 0 12px;
+      max-width: 100%;
     }
 
     .quick-action-btn {
@@ -267,10 +282,12 @@
       align-items: center;
       gap: 6px;
       margin-bottom: 10px;
+      max-width: 100%;
     }
 
     .msg-search-input {
       width: 100%;
+      max-width: 100%;
       margin: 0;
       padding: 9px 12px;
       border-radius: 10px;
@@ -291,6 +308,7 @@
       color: #e2e8f0;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .folders-bar {
@@ -298,6 +316,7 @@
       flex-wrap: wrap;
       gap: 8px;
       margin: 10px 0 12px;
+      max-width: 100%;
     }
 
     .folder-btn {
@@ -328,6 +347,8 @@
       border-radius: 14px;
       padding: 14px;
       margin-bottom: 12px;
+      max-width: 100%;
+      overflow-x: hidden;
     }
 
     .section-heading {
@@ -341,12 +362,14 @@
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 8px;
+      max-width: 100%;
     }
 
     input,
     select,
     textarea {
       width: 100%;
+      max-width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border-subtle);
@@ -373,6 +396,7 @@
       font-weight: 700;
       cursor: pointer;
       border: 1px solid transparent;
+      max-width: 100%;
     }
 
     .btn-primary {
@@ -396,16 +420,19 @@
       min-height: 200px;
       max-height: 420px;
       overflow-y: auto;
+      overflow-x: hidden;
       padding: 10px;
       border-radius: 12px;
       background: #070c17;
       border: 1px solid var(--border-subtle);
       margin-bottom: 10px;
+      max-width: 100%;
     }
 
     .msg-row {
       display: flex;
       margin-bottom: 8px;
+      max-width: 100%;
     }
 
     .msg-mine {
@@ -417,12 +444,13 @@
     }
 
     .msg-bubble {
-      max-width: 82%;
+      max-width: min(85%, 100%);
       padding: 8px 12px;
       border-radius: 12px;
       background: #131c31;
       border: 1px solid var(--border-subtle);
       font-size: 13.5px;
+      word-break: break-word;
     }
 
     .msg-mine .msg-bubble {
@@ -542,11 +570,11 @@
         <span>الحساب النشط: </span>
         <strong id="activeAccountLabel">غير محدد</strong>
         <span> • </span>
-        <span id="activeCardBadge">رقم 88: --</span>
+        <span id="activeCardBadge" class="ltr-phone">المعرّف: --</span>
       </div>
       <div class="form-row" style="margin:0;">
         <input id="accountNameInput" type="text" placeholder="اسم المشترك" style="width:150px;padding:6px 10px;" />
-        <input id="accountIdInput" type="text" placeholder="الرقم أو المعرّف" style="width:150px;padding:6px 10px;" />
+        <input id="accountIdInput" class="ltr-phone" type="text" placeholder="+967770000001" style="width:165px;padding:6px 10px;" />
         <button type="button" class="btn-primary" id="saveAccountBtn" style="padding:6px 12px;">تفعيل الحساب</button>
       </div>
     </div>
@@ -615,7 +643,7 @@
       <h2 class="section-heading">المجموعات</h2>
       <div class="form-row">
         <select id="group-select" aria-label="اختر المجموعة"></select>
-        <input id="group-add-member-input" type="text" placeholder="إضافة عضو (رقم أو معرّف)" style="max-width:220px;" />
+        <input id="group-add-member-input" class="ltr-phone" type="text" placeholder="+967770000000" style="max-width:220px;" />
         <button type="button" class="btn-secondary" id="group-add-member-btn">إضافة عضو</button>
       </div>
       <div id="group-members-info" style="margin:8px 0;font-size:12.5px;color:var(--text-muted);"></div>
@@ -631,7 +659,7 @@
       <h3 class="section-heading">إنشاء مجموعة جديدة</h3>
       <div class="form-row">
         <input id="new-group-name" type="text" placeholder="اسم المجموعة" />
-        <input id="new-group-members" type="text" placeholder="أرقام أو معرّفات الأعضاء (مفصولة بفاصلة)" />
+        <input id="new-group-members" class="ltr-phone" type="text" placeholder="+967770000001, +967770000002" />
         <input id="new-group-desc" type="text" placeholder="وصف المجموعة (اختياري)" />
         <button type="button" class="btn-primary" id="create-group-btn">إنشاء مجموعة</button>
       </div>
@@ -641,7 +669,7 @@
     <section id="tab-calls" class="card-panel tab-section hidden">
       <h2 class="section-heading">المكالمات الصوتية والمرئية</h2>
       <div class="form-row">
-        <input id="call-target-input" type="text" placeholder="أدخل رقم أو معرّف الطرف للاتصال" />
+        <input id="call-target-input" class="ltr-phone" type="text" placeholder="+967770000002" />
         <button type="button" class="btn-primary" id="start-audio-call-btn">📞 اتصال صوتي</button>
         <button type="button" class="btn-secondary" id="start-video-call-btn">🎥 اتصال مرئي</button>
         <button type="button" class="btn-ghost" id="hangup-call-btn">إنهاء المكالمة</button>

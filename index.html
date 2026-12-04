@@ -790,6 +790,25 @@
       gap: 10px;
     }
 
+    .ai-body-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.08), transparent 45%),
+        #051219;
+    }
+
+    .ai-messages-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
     .radio-box {
       background: rgba(8, 28, 38, 0.92);
       border: 1px solid rgba(56, 189, 248, 0.35);
@@ -1142,41 +1161,43 @@
               <span>مساعد سند AI</span>
               <span class="presence-lamp" title="متصل"></span>
             </h1>
-            <div class="brand-tag">مساعدة ودية • إذاعة سند • تلخيص • ترجمة فورية</div>
+            <div class="brand-tag">مساعدة ودية • إذاعة سند • البورصة والطقس والصلاة • تلخيص وترجمة</div>
           </div>
         </div>
       </header>
 
-      <div class="messages-stream" id="ai-thread-box"></div>
+      <div class="ai-body-scroll" id="ai-scroll-container">
+        <div class="ai-messages-list" id="ai-thread-box"></div>
 
-      <div class="panel-card" style="border-radius:0;border-left:0;border-right:0;padding:8px 12px;gap:8px;max-height:46dvh;overflow-y:auto;">
-        <div class="radio-box" id="sanad-radio-widget">
-          <div class="radio-top">
-            <strong style="font-size:13px;color:#e2e8f0;">📻 إذاعة سند والبث المباشر</strong>
-            <span class="radio-badge" id="radio-state-badge">متوقف</span>
+        <div class="panel-card" style="padding:10px 12px;gap:8px;">
+          <div class="radio-box" id="sanad-radio-widget">
+            <div class="radio-top">
+              <strong style="font-size:13px;color:#e2e8f0;">📻 إذاعة سند والبث المباشر</strong>
+              <span class="radio-badge" id="radio-state-badge">متوقف</span>
+            </div>
+            <div class="flex-row">
+              <select id="radio-station-select" style="flex:1;min-width:170px;padding:8px 10px;font-size:12.5px;">
+                <option value="sanad_main|إذاعة سند|./sanad-radio-promo.mp3|sanad">إذاعة سند</option>
+                <option value="quran_sa|القرآن الكريم -- السعودية|https://stream.radiojar.com/0tpy1h0kxtzuv|quran">القرآن الكريم -- السعودية</option>
+                <option value="quran_cairo|القرآن الكريم -- القاهرة|https://stream.radiojar.com/8s5u5tpdtwzuv|quran">القرآن الكريم -- القاهرة</option>
+                <option value="quran_tarateel|تلاوات مختارة وهادئة|https://qurango.net/radio/tarateel|quran">تلاوات مختارة وهادئة</option>
+                <option value="news_mcd|مونت كارلو الدولية (أخبار)|https://montecarlodoualiya128k.ice.infomaniak.ch/mc-doualiya.mp3|news">مونت كارلو الدولية (أخبار)</option>
+                <option value="news_bbc|بي بي سي عربي (BBC Arabic)|https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio|news">بي بي سي عربي (BBC Arabic)</option>
+                <option value="news_sky_ar|متابعات إخبارية عربية|https://radio.skynewsarabia.com/stream/radio.mp3|news">متابعات إخبارية عربية</option>
+              </select>
+              <button type="button" class="action-btn btn-success" id="radio-toggle-btn" style="padding:8px 13px;font-size:12.5px;">▶ تشغيل الراديو</button>
+            </div>
+            <div class="radio-status-note" id="radio-ai-host-box">
+              الراديو في وضع الإيقاف. اضغط «تشغيل الراديو» لبدء البث من البداية والتنقل التلقائي بين مقاطع إذاعة سند.
+            </div>
           </div>
+
           <div class="flex-row">
-            <select id="radio-station-select" style="flex:1;min-width:170px;padding:8px 10px;font-size:12.5px;">
-              <option value="sanad_main|إذاعة سند|./sanad-radio-promo.mp3|sanad">إذاعة سند</option>
-              <option value="quran_sa|القرآن الكريم -- السعودية|https://stream.radiojar.com/0tpy1h0kxtzuv|quran">القرآن الكريم -- السعودية</option>
-              <option value="quran_cairo|القرآن الكريم -- القاهرة|https://stream.radiojar.com/8s5u5tpdtwzuv|quran">القرآن الكريم -- القاهرة</option>
-              <option value="quran_tarateel|تلاوات مختارة وهادئة|https://qurango.net/radio/tarateel|quran">تلاوات مختارة وهادئة</option>
-              <option value="news_mcd|مونت كارلو الدولية (أخبار)|https://montecarlodoualiya128k.ice.infomaniak.ch/mc-doualiya.mp3|news">مونت كارلو الدولية (أخبار)</option>
-              <option value="news_bbc|بي بي سي عربي (BBC Arabic)|https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio|news">بي بي سي عربي (BBC Arabic)</option>
-              <option value="news_sky_ar|متابعات إخبارية عربية|https://radio.skynewsarabia.com/stream/radio.mp3|news">متابعات إخبارية عربية</option>
-            </select>
-            <button type="button" class="action-btn btn-success" id="radio-toggle-btn" style="padding:8px 13px;font-size:12.5px;">▶ تشغيل الراديو</button>
+            <button type="button" class="action-btn btn-secondary" id="ai-sum-btn" style="padding:6px 11px;font-size:12px;">📝 تلخيص</button>
+            <button type="button" class="action-btn btn-secondary" id="ai-draft-btn" style="padding:6px 11px;font-size:12px;">✍️ صياغة لطيفة</button>
+            <button type="button" class="action-btn btn-secondary" id="ai-trans-btn" style="padding:6px 11px;font-size:12px;">🌍 ترجمة</button>
+            <button type="button" class="action-btn btn-secondary" id="ai-tag-btn" style="padding:6px 11px;font-size:12px;">🏷️ تصنيف</button>
           </div>
-          <div class="radio-status-note" id="radio-ai-host-box">
-            الراديو في وضع الإيقاف. اضغط «تشغيل الراديو» لبدء البث من البداية والتنقل التلقائي بين مقاطع إذاعة سند.
-          </div>
-        </div>
-
-        <div class="flex-row">
-          <button type="button" class="action-btn btn-secondary" id="ai-sum-btn" style="padding:6px 11px;font-size:12px;">📝 تلخيص</button>
-          <button type="button" class="action-btn btn-secondary" id="ai-draft-btn" style="padding:6px 11px;font-size:12px;">✍️ صياغة لطيفة</button>
-          <button type="button" class="action-btn btn-secondary" id="ai-trans-btn" style="padding:6px 11px;font-size:12px;">🌍 ترجمة</button>
-          <button type="button" class="action-btn btn-secondary" id="ai-tag-btn" style="padding:6px 11px;font-size:12px;">🏷️ تصنيف</button>
         </div>
 
         <div id="sanadGlobalServicesContainer"></div>
@@ -2099,7 +2120,12 @@
         });
         if (target === 'chats') renderChatsOverview();
         if (target === 'calls') renderCalls();
-        if (target === 'ai') renderAi();
+        if (target === 'ai') {
+          renderAi();
+          if (window.sanadGlobalServices && typeof window.sanadGlobalServices.refresh === 'function') {
+            try { window.sanadGlobalServices.refresh(); } catch {}
+          }
+        }
         if (target === 'settings') renderSettings();
         refreshPresenceUi();
       }

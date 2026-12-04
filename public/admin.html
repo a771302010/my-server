@@ -725,11 +725,13 @@
 
         const mw = data && data.marketAndWeather;
         if (mw && typeof mw === 'object') {
-          if (broadcastWeatherInput && !broadcastWeatherInput.value.trim() && mw.weather) {
+          if (broadcastWeatherInput && !broadcastWeatherInput.dataset.seeded && !broadcastWeatherInput.value.trim() && mw.weather) {
             broadcastWeatherInput.value = String(mw.weather);
+            broadcastWeatherInput.dataset.seeded = '1';
           }
-          if (broadcastMarketNoteInput && !broadcastMarketNoteInput.value.trim() && mw.marketNote) {
+          if (broadcastMarketNoteInput && !broadcastMarketNoteInput.dataset.seeded && !broadcastMarketNoteInput.value.trim() && mw.marketNote) {
             broadcastMarketNoteInput.value = String(mw.marketNote);
+            broadcastMarketNoteInput.dataset.seeded = '1';
           }
         }
       }
@@ -843,6 +845,8 @@
           writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
           return;
         }
+        if (isBusy) return;
+        isBusy = true;
         loadBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/overview', {});
@@ -853,6 +857,7 @@
           writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر تحميل البيانات' });
         } finally {
           loadBtn.disabled = false;
+          isBusy = false;
         }
       }
 
@@ -863,11 +868,11 @@
         try {
           const { data } = await adminPost('/api/admin/orders/approve', { orderId });
           writeOutput(data);
+          isBusy = false;
           await loadOverview();
         } catch (err) {
           writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر اعتماد الطلب' });
           if (buttonEl) buttonEl.disabled = false;
-        } finally {
           isBusy = false;
         }
       }
@@ -975,6 +980,8 @@
           writeOutput({ ok: false, error: 'صلاحية إصدار البطاقات معطلة حالياً.' });
           return;
         }
+        if (isBusy) return;
+        isBusy = true;
         issueBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/cards/issue', {
@@ -984,12 +991,14 @@
           writeOutput(data);
           if (data && data.ok !== false) {
             subNameInput.value = '';
+            isBusy = false;
             await loadOverview();
           }
         } catch (err) {
           writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر إصدار البطاقة' });
         } finally {
           issueBtn.disabled = false;
+          isBusy = false;
         }
       });
 
@@ -1007,6 +1016,8 @@
           writeOutput({ ok: false, error: 'أدخل رقم بطاقة صحيح من 8 أرقام يبدأ بـ 88.' });
           return;
         }
+        if (isBusy) return;
+        isBusy = true;
         targetCardInput.value = cleanCard;
         cardStatusBtn.disabled = true;
         try {
@@ -1016,12 +1027,14 @@
           });
           writeOutput(data);
           if (data && data.ok !== false) {
+            isBusy = false;
             await loadOverview();
           }
         } catch (err) {
           writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر تحديث حالة البطاقة' });
         } finally {
           cardStatusBtn.disabled = false;
+          isBusy = false;
         }
       });
 
@@ -1034,6 +1047,8 @@
           writeOutput({ ok: false, error: 'صلاحية النشر المركزي معطلة حالياً.' });
           return;
         }
+        if (isBusy) return;
+        isBusy = true;
         broadcastBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/broadcast-update', {
@@ -1042,18 +1057,22 @@
           });
           writeOutput(data);
           if (data && data.ok !== false) {
+            isBusy = false;
             await loadOverview();
           }
         } catch (err) {
           writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر نشر التحديث المركزي' });
         } finally {
           broadcastBtn.disabled = false;
+          isBusy = false;
         }
       });
 
       clearSessionBtn.addEventListener('click', () => {
         secretInput.value = '';
         if (ordersFilterInput) ordersFilterInput.value = '';
+        if (broadcastWeatherInput) delete broadcastWeatherInput.dataset.seeded;
+        if (broadcastMarketNoteInput) delete broadcastMarketNoteInput.dataset.seeded;
         cachedOrders = [];
         try {
           sessionStorage.removeItem(SESSION_SECRET_KEY);

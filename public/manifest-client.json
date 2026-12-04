@@ -8,11 +8,18 @@
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait-primary",
   "background_color": "#041016",
   "theme_color": "#083847",
-  "categories": ["communication", "utilities", "news"],
+  "categories": [
+    "communication",
+    "utilities",
+    "news"
+  ],
   "prefer_related_applications": false,
   "icons": [
     {
@@ -57,7 +64,7 @@
       "name": "الرسائل والتنبيهات",
       "short_name": "الرسائل",
       "description": "فتح صندوق الرسائل والتنبيهات الفورية",
-      "url": "./?tab=messages&v=12.6.9",
+      "url": "./?tab=messages&source=pwa",
       "icons": [
         {
           "src": "./icons/icon-192.png?v=12.6.9",
@@ -70,8 +77,8 @@
     {
       "name": "راديو سند",
       "short_name": "الراديو",
-      "description": "الاستماع إلى البث المباشر لإذاعة سند",
-      "url": "./?tab=radio&v=12.6.9",
+      "description": "الاستماع إلى البث المتسلسل لإذاعة سند",
+      "url": "./?tab=radio&source=pwa",
       "icons": [
         {
           "src": "./icons/icon-192.png?v=12.6.9",
@@ -82,10 +89,10 @@
       ]
     },
     {
-      "name": "مساعد سند AI",
-      "short_name": "سند AI",
-      "description": "الدخول السريع إلى المساعد الذكي والخدمات الرقمية",
-      "url": "./?tab=ai&v=12.6.9",
+      "name": "الطقس ومواقيت الصلاة والبورصة",
+      "short_name": "الخدمات",
+      "description": "الدخول السريع إلى الطقس ومواقيت الصلاة والبورصة والأسواق",
+      "url": "./?tab=market&source=pwa",
       "icons": [
         {
           "src": "./icons/icon-192.png?v=12.6.9",

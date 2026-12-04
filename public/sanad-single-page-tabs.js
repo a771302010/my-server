@@ -8,9 +8,7 @@
   function normalizeTabKey(raw) {
     const val = String(raw || '').trim().toLowerCase();
     if (!val) return DEFAULT_TAB;
-    if (val.includes('message') || val.includes('chat') || val.includes('inbox') || val.includes('alert')) {
-      return 'messages';
-    }
+    if (ALLOWED_TABS.includes(val)) return val;
     if (val.includes('radio') || val.includes('audio') || val.includes('stream')) {
       return 'radio';
     }
@@ -20,7 +18,10 @@
     if (val.includes('account') || val.includes('card') || val.includes('profile') || val.includes('identity')) {
       return 'account';
     }
-    return ALLOWED_TABS.includes(val) ? val : DEFAULT_TAB;
+    if (val.includes('message') || val.includes('chat') || val.includes('inbox') || val.includes('alert')) {
+      return 'messages';
+    }
+    return DEFAULT_TAB;
   }
 
   function injectUnifiedStyles() {
@@ -45,6 +46,7 @@
   }
 
   function ensurePageTags(root) {
+    if (!root) return;
     const pages = Array.from(root.querySelectorAll('[data-tab-page], .tab-panel'));
     pages.forEach((page) => {
       let key = page.getAttribute('data-tab-page') || '';
@@ -68,8 +70,12 @@
     });
   }
 
-  function openSingleTabPage(tabKey, rootEl) {
-    const root = rootEl || document.querySelector('[data-sanad-tabs-root]') || document.getElementById('workspace-box');
+  function openSingleTabPage(tabKey, rootEl, options = {}) {
+    const shouldScroll = Boolean(options && options.scrollTop);
+    const root =
+      rootEl ||
+      document.querySelector('[data-sanad-tabs-root]') ||
+      document.getElementById('workspace-box');
     if (!root) return;
 
     ensurePageTags(root);
@@ -100,11 +106,24 @@
 
     root.setAttribute('data-active-tab', activeKey);
 
-    try {
-      global.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (_) {
-      global.scrollTo(0, 0);
+    if (shouldScroll) {
+      try {
+        global.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (_) {
+        try {
+          global.scrollTo(0, 0);
+        } catch (_) {}
+      }
     }
+  }
+
+  function isStateMismatched(root, activeKey) {
+    const pages = Array.from(root.querySelectorAll('[data-tab-page]'));
+    return pages.some((p) => {
+      const isTarget = normalizeTabKey(p.getAttribute('data-tab-page')) === activeKey;
+      const isActiveClass = p.classList.contains('sanad-page-active') && !p.classList.contains('hidden');
+      return isTarget ? !isActiveClass : isActiveClass;
+    });
   }
 
   function watchAgainstClashes(root) {
@@ -115,16 +134,10 @@
     const observer = new MutationObserver(() => {
       if (enforcing) return;
       const activeKey = normalizeTabKey(root.getAttribute('data-active-tab') || DEFAULT_TAB);
-      const pages = Array.from(root.querySelectorAll('[data-tab-page]'));
-      const mismatched = pages.some((p) => {
-        const isTarget = normalizeTabKey(p.getAttribute('data-tab-page')) === activeKey;
-        const hiddenNow = p.classList.contains('hidden') || !p.classList.contains('sanad-page-active');
-        return isTarget && hiddenNow;
-      });
-      if (mismatched) {
+      if (isStateMismatched(root, activeKey)) {
         enforcing = true;
         try {
-          openSingleTabPage(activeKey, root);
+          openSingleTabPage(activeKey, root, { scrollTop: false });
         } finally {
           enforcing = false;
         }
@@ -145,9 +158,9 @@
     const roots = Array.from(
       document.querySelectorAll('#workspace-box, .sanad-tabs-shell, [data-sanad-tabs-root]')
     );
-    const targetRoots = roots.length ? roots : [document.body];
+    if (!roots.length) return;
 
-    targetRoots.forEach((root) => {
+    roots.forEach((root) => {
       root.setAttribute('data-sanad-tabs-root', 'true');
       ensurePageTags(root);
       watchAgainstClashes(root);
@@ -166,7 +179,7 @@
             trigger.getAttribute('data-tab') ||
             trigger.getAttribute('data-target-tab');
           if (raw) {
-            openSingleTabPage(raw, root);
+            openSingleTabPage(raw, root, { scrollTop: true });
           }
         },
         true
@@ -174,7 +187,7 @@
 
       const activeTrig = root.querySelector('[data-tab-trigger].active, [data-tab-trigger].sanad-tab-active');
       const initialTab = activeTrig ? activeTrig.getAttribute('data-tab-trigger') : DEFAULT_TAB;
-      openSingleTabPage(initialTab, root);
+      openSingleTabPage(initialTab, root, { scrollTop: false });
     });
   }
 

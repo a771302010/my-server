@@ -93,7 +93,7 @@
   function detectSubscriberBadge() {
     try {
       const winSession =
-        window.SanadSession && typeof window.SanadSession === 'object'
+        typeof window !== 'undefined' && window.SanadSession && typeof window.SanadSession === 'object'
           ? window.SanadSession
           : null;
       if (winSession && /^88\d{6}$/.test(toAsciiDigits(winSession.cardNumber || ''))) {
@@ -102,24 +102,25 @@
 
       const directSessionRaw = safeGet(SESSION_V4_KEY);
       if (directSessionRaw) {
-        const directMatch = toAsciiDigits(directSessionRaw).match(/\b(88\d{6})\b/);
-        if (directMatch && directMatch[1]) {
-          return `رقم سند: ${directMatch[1]}`;
-        }
-      }
-
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const k = localStorage.key(i);
-        if (!k || !/sanad/i.test(k)) continue;
-        const raw = safeGet(k);
-        if (!raw) continue;
-        const match = toAsciiDigits(raw).match(/\b(88\d{6})\b/);
-        if (match && match[1]) {
-          return `رقم سند: ${match[1]}`;
+        const parsed = JSON.parse(directSessionRaw);
+        if (parsed && parsed.privateMode) return 'مشترك منظومة سند';
+        const cleanCard = toAsciiDigits((parsed && parsed.cardNumber) || '');
+        if (/^88\d{6}$/.test(cleanCard)) {
+          return `رقم سند: ${cleanCard}`;
         }
       }
     } catch (_) {}
     return 'مشترك منظومة سند';
+  }
+
+  function isValidTimeZone(tz) {
+    if (!tz || typeof tz !== 'string') return false;
+    try {
+      Intl.DateTimeFormat('en-GB', { timeZone: tz.trim() });
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function inferSmartRegion(codeInput, cityInput, tzInput) {
@@ -135,9 +136,8 @@
 
     const preset = WORLD_REGIONS.find((r) => r.code === cleanCode) || WORLD_REGIONS[0];
     const resolvedCity = cleanCity || preset.city || 'العالم';
-    const cleanTz = String(tzInput || '').trim();
-    const resolvedTz =
-      cleanTz || (matchedCity && matchedCity.timezone) || preset.timezone || 'UTC';
+    const candidateTz = String(tzInput || '').trim() || (matchedCity && matchedCity.timezone) || preset.timezone || 'UTC';
+    const resolvedTz = isValidTimeZone(candidateTz) ? candidateTz : 'UTC';
 
     return {
       code: cleanCode,
@@ -160,10 +160,10 @@
   }
 
   function formatLocalClock(timezone) {
+    const safeTz = isValidTimeZone(timezone) ? timezone : 'UTC';
     try {
-      const now = new Date();
-      return now.toLocaleTimeString('en-GB', {
-        timeZone: timezone || 'UTC',
+      return new Date().toLocaleTimeString('en-GB', {
+        timeZone: safeTz,
         hour: '2-digit',
         minute: '2-digit'
       });
@@ -410,6 +410,7 @@
     const targetParent =
       document.getElementById('ai-scroll-container') ||
       document.getElementById('tab-ai') ||
+      document.getElementById('tab-market') ||
       document.querySelector('[data-panel="ai"]') ||
       document.querySelector('[data-tab-panel="ai"]') ||
       document.querySelector('main') ||
@@ -616,6 +617,12 @@
 
     const fallbackPayload = buildSmartGlobalFallback(activeRegion);
     renderHubData(fallbackPayload, activeRegion);
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      isFetching = false;
+      if (refreshBtn) refreshBtn.disabled = false;
+      return;
+    }
 
     const params = new URLSearchParams({
       country: activeRegion.code || 'YE',

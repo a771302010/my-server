@@ -9,6 +9,30 @@
     DMD: { code: 'SIM-DMD', price: '$10' }
   };
 
+  function isEnglish() {
+    return typeof document !== 'undefined' && document.documentElement.lang === 'en';
+  }
+
+  function isOnline() {
+    return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+  }
+
+  function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+    if (typeof AbortController === 'undefined') {
+      return fetch(url, options);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      try {
+        controller.abort();
+      } catch (_) {}
+    }, timeoutMs);
+
+    return fetch(url, { ...options, signal: controller.signal }).finally(() => {
+      clearTimeout(timer);
+    });
+  }
+
   function injectCleanStyles() {
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
@@ -51,26 +75,38 @@
 
   function cleanRepeatedStatusLabels() {
     if (typeof document === 'undefined') return;
-    const isEn = document.documentElement.lang === 'en';
-    const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-    const text = online ? (isEn ? 'Connected' : 'متصل') : (isEn ? 'Offline' : 'أوفلاين');
+    const en = isEnglish();
+    const online = isOnline();
+    const labelText = online ? (en ? 'Connected' : 'متصل') : (en ? 'Offline' : 'أوفلاين');
 
     const statusEl = document.getElementById('statusValue');
     if (statusEl) {
-      statusEl.className = `sanad-online-pill${online ? '' : ' is-offline'}`;
-      statusEl.innerHTML = `<span class="sanad-dot" aria-hidden="true"></span><span>${text}</span>`;
+      statusEl.classList.toggle('is-online', online);
+      statusEl.classList.toggle('is-offline', !online);
+      const existingLabel = statusEl.querySelector('.status-label');
+      if (existingLabel) {
+        existingLabel.textContent = labelText;
+      } else if (!statusEl.querySelector('.sanad-dot')) {
+        statusEl.className = `sanad-online-pill${online ? '' : ' is-offline'}`;
+        const dot = document.createElement('span');
+        dot.className = 'sanad-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const txt = document.createElement('span');
+        txt.textContent = labelText;
+        statusEl.replaceChildren(dot, txt);
+      }
     }
 
     const syncState = document.getElementById('syncState');
-    if (syncState) {
-      syncState.textContent = text;
+    if (syncState && !syncState.dataset.customSynced) {
+      syncState.textContent = labelText;
     }
 
     document.querySelectorAll('span, div, button').forEach((el) => {
       if (el.children.length === 0) {
         const raw = (el.textContent || '').trim();
         if (/^(متصل|Connected)\s*[•·|-]\s*\d+\s*ms/i.test(raw)) {
-          el.textContent = text;
+          el.textContent = labelText;
         }
       }
     });
@@ -81,31 +117,43 @@
     const summaryEl = document.getElementById('activeCardSummary');
     if (!summaryEl) return;
 
-    const accCard = (document.getElementById('accCardVal')?.textContent || '').trim();
-    const inputCard = (document.getElementById('cardNumber')?.value || '').trim();
-    const cardMatch = (accCard || inputCard).match(/\b88\d{6}\b/);
+    const tierRaw = String(document.getElementById('tier')?.value || 'ESS').toUpperCase();
+    const meta = TIER_META[tierRaw] || TIER_META.ESS;
+
+    const accCard = String(document.getElementById('accCardVal')?.textContent || '').trim();
+    if (accCard === 'خاص') {
+      summaryEl.textContent = `خاص • ${meta.code} (${meta.price})`;
+      return;
+    }
+
+    const inputCard = String(document.getElementById('cardNumber')?.value || '').trim();
+    const cardMatch = `${accCard} ${inputCard}`.match(/\b88\d{6}\b/);
     const cardNum = cardMatch ? cardMatch[0] : '88XXXXXX';
 
-    const tierRaw = (document.getElementById('tier')?.value || 'ESS').toUpperCase();
-    const meta = TIER_META[tierRaw] || TIER_META.ESS;
     summaryEl.textContent = `${cardNum} • ${meta.code} (${meta.price})`;
   }
 
   async function hydrateTabsLiveData() {
+    if (!isOnline()) return;
+
     const tz =
       typeof Intl !== 'undefined' && Intl.DateTimeFormat
         ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden'
         : 'Asia/Aden';
+
     let lat = 14.5425;
     let lon = 49.1242;
-    let city = 'المكلا • اليمن';
+    let city = isEnglish() ? 'Mukalla • Yemen' : 'المكلا • اليمن';
 
     try {
       const pos = await new Promise((resolve) => {
-        if (!navigator.geolocation) return resolve(null);
-        navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { timeout: 3500 });
+        if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
+          timeout: 3500,
+          maximumAge: 300000
+        });
       });
-      if (pos && pos.coords) {
+      if (pos && pos.coords && typeof pos.coords.latitude === 'number' && typeof pos.coords.longitude === 'number') {
         lat = pos.coords.latitude;
         lon = pos.coords.longitude;
         city = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
@@ -117,34 +165,38 @@
     const marketEl = document.getElementById('marketText');
 
     try {
-      const r = await fetch(
+      const r = await fetchWithTimeout(
         `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=4&timezonestring=${encodeURIComponent(tz)}`
       );
-      if (r.ok) {
+      if (r && r.ok) {
         const j = await r.json();
         const t = j && j.data && j.data.timings ? j.data.timings : null;
-        if (t && prayerEl) {
-          prayerEl.textContent = `${city} • الفجر ${t.Fajr} | الظهر ${t.Dhuhr} | العصر ${t.Asr} | المغرب ${t.Maghrib} | العشاء ${t.Isha}`;
+        if (t && prayerEl && t.Fajr && t.Dhuhr && t.Asr && t.Maghrib && t.Isha) {
+          prayerEl.textContent = isEnglish()
+            ? `${city} • Fajr ${t.Fajr} | Dhuhr ${t.Dhuhr} | Asr ${t.Asr} | Maghrib ${t.Maghrib} | Isha ${t.Isha}`
+            : `${city} • الفجر ${t.Fajr} | الظهر ${t.Dhuhr} | العصر ${t.Asr} | المغرب ${t.Maghrib} | العشاء ${t.Isha}`;
         }
       }
     } catch (_) {}
 
     try {
-      const wr = await fetch(
+      const wr = await fetchWithTimeout(
         `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`
       );
-      if (wr.ok) {
+      if (wr && wr.ok) {
         const wj = await wr.json();
         const cw = wj && wj.current_weather ? wj.current_weather : null;
-        if (cw && weatherEl) {
-          weatherEl.textContent = `الحرارة: ${cw.temperature}°C • الرياح: ${cw.windspeed} كم/س (${city})`;
+        if (cw && weatherEl && typeof cw.temperature !== 'undefined' && typeof cw.windspeed !== 'undefined') {
+          weatherEl.textContent = isEnglish()
+            ? `Temp: ${cw.temperature}°C • Wind: ${cw.windspeed} km/h (${city})`
+            : `الحرارة: ${cw.temperature}°C • الرياح: ${cw.windspeed} كم/س (${city})`;
         }
       }
     } catch (_) {}
 
     try {
-      const mr = await fetch('/api/radio/state', { cache: 'no-store' });
-      if (mr.ok) {
+      const mr = await fetchWithTimeout('/api/radio/state', { cache: 'no-store' });
+      if (mr && mr.ok) {
         const mj = await mr.json();
         const note = mj && mj.state && mj.state.marketNote ? String(mj.state.marketNote).trim() : '';
         if (note && marketEl) {
@@ -169,6 +221,21 @@
           subtree: true
         });
       }
+
+      const tierEl = document.getElementById('tier');
+      if (tierEl) {
+        tierEl.addEventListener('change', syncActiveCardSummary);
+      }
+
+      if (document.documentElement) {
+        new MutationObserver(() => {
+          cleanRepeatedStatusLabels();
+          syncActiveCardSummary();
+        }).observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['lang']
+        });
+      }
     }
   }
 
@@ -178,7 +245,10 @@
     } else {
       init();
     }
-    window.addEventListener('online', cleanRepeatedStatusLabels);
+    window.addEventListener('online', () => {
+      cleanRepeatedStatusLabels();
+      hydrateTabsLiveData();
+    });
     window.addEventListener('offline', cleanRepeatedStatusLabels);
   }
 

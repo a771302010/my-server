@@ -158,19 +158,51 @@
 
     const statusBadge = document.getElementById('statusValue');
     if (statusBadge) {
-      statusBadge.classList.remove('status-connected', 'is-online', 'is-offline');
-      statusBadge.classList.add('sanad-calm-online');
-      if (!online) statusBadge.classList.add('is-offline');
-      statusBadge.innerHTML = `<span class="calm-dot" aria-hidden="true"></span><span>${labelText}</span>`;
+      statusBadge.classList.toggle('is-online', online);
+      statusBadge.classList.toggle('is-offline', !online);
+      const innerLabel = statusBadge.querySelector('.status-label');
+      if (innerLabel) {
+        innerLabel.textContent = labelText;
+      } else {
+        statusBadge.classList.remove('status-connected');
+        statusBadge.classList.add('sanad-calm-online');
+        const dot = document.createElement('span');
+        dot.className = 'calm-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const txt = document.createElement('span');
+        txt.textContent = labelText;
+        statusBadge.replaceChildren(dot, txt);
+      }
     }
 
     const syncState = document.getElementById('syncState');
-    if (syncState) {
+    if (syncState && !syncState.dataset.customSynced) {
       syncState.textContent = labelText;
     }
   }
 
-  function renderPrayerGrid(timings) {
+  function buildGridElement(rows) {
+    const grid = document.createElement('div');
+    grid.className = 'sanad-hub-grid';
+    rows.forEach(([label, val]) => {
+      const box = document.createElement('div');
+      box.className = 'sanad-hub-box';
+
+      const sp = document.createElement('span');
+      sp.textContent = label;
+
+      const st = document.createElement('strong');
+      st.textContent = val;
+
+      box.appendChild(sp);
+      box.appendChild(st);
+      grid.appendChild(box);
+    });
+    return grid;
+  }
+
+  function renderPrayerGridInto(container, timings) {
+    if (!container) return;
     const t = timings && typeof timings === 'object' ? timings : {};
     const items = [
       ['الفجر', t.Fajr || '--:--'],
@@ -179,20 +211,17 @@
       ['المغرب', t.Maghrib || '--:--'],
       ['العشاء', t.Isha || '--:--']
     ];
-    return `<div class="sanad-hub-grid">${items
-      .map(([k, v]) => `<div class="sanad-hub-box"><span>${k}</span><strong>${v}</strong></div>`)
-      .join('')}</div>`;
+    container.replaceChildren(buildGridElement(items));
   }
 
-  function renderMarketGrid(noteText) {
+  function renderMarketGridInto(container, noteText) {
+    if (!container) return;
     const cleanNote = typeof noteText === 'string' ? noteText.trim() : '';
-    const rows = DEFAULT_MARKETS.map(
-      (m, idx) =>
-        `<div class="sanad-hub-box"><span>${m.name} (${m.symbol})</span><strong>${
-          idx === 1 && cleanNote ? cleanNote : m.value
-        }</strong></div>`
-    ).join('');
-    return `<div class="sanad-hub-grid">${rows}</div>`;
+    const rows = DEFAULT_MARKETS.map((m, idx) => [
+      `${m.name} (${m.symbol})`,
+      idx === 1 && cleanNote ? cleanNote : m.value
+    ]);
+    container.replaceChildren(buildGridElement(rows));
   }
 
   function resolveTracks() {
@@ -222,6 +251,14 @@
   }
 
   function playTrackAt(nextIdx, host) {
+    const svc = global.SanadRadioService || global.sanadRadio;
+    if (svc && typeof svc.play === 'function' && nextIdx === currentTrackIndex) {
+      svc.play();
+      const radioStatusEl = document.getElementById('calmRadioStatus');
+      if (radioStatusEl) radioStatusEl.textContent = 'جاري تشغيل البث المتسلسل لإذاعة سند.';
+      return;
+    }
+
     if (!activeTracks.length) activeTracks = resolveTracks();
     if (!activeTracks.length) return;
 
@@ -247,6 +284,12 @@
   }
 
   function stopPlayback() {
+    const svc = global.SanadRadioService || global.sanadRadio;
+    if (svc && typeof svc.stop === 'function') {
+      try {
+        svc.stop();
+      } catch (_) {}
+    }
     const audio = document.getElementById(AUDIO_ELEMENT_ID);
     const radioStatusEl = document.getElementById('calmRadioStatus');
     try {
@@ -271,8 +314,8 @@
     }
 
     const targetParent =
-      document.getElementById('tab-radio') ||
       document.getElementById('tab-market') ||
+      document.getElementById('tab-radio') ||
       document.getElementById('workspace-box') ||
       document.querySelector('main');
     if (!targetParent) return;
@@ -302,7 +345,7 @@
 
       <div class="sanad-hub-panel" id="hub-panel-prayer" role="tabpanel">
         <div id="calmPrayerLocation">تحديث المواقيت حسب الموقع والمنطقة الزمنية...</div>
-        <div id="calmPrayerGrid">${renderPrayerGrid(null)}</div>
+        <div id="calmPrayerGrid"></div>
       </div>
 
       <div class="sanad-hub-panel" id="hub-panel-weather" role="tabpanel">
@@ -311,11 +354,14 @@
 
       <div class="sanad-hub-panel" id="hub-panel-market" role="tabpanel">
         <div id="calmMarketNote">متابعة الأسواق والبورصة ونشرة الإدارة المركزية.</div>
-        <div id="calmMarketGrid">${renderMarketGrid('')}</div>
+        <div id="calmMarketGrid"></div>
       </div>
     `;
 
-    targetParent.prepend(hub);
+    targetParent.appendChild(hub);
+
+    renderPrayerGridInto(document.getElementById('calmPrayerGrid'), null);
+    renderMarketGridInto(document.getElementById('calmMarketGrid'), '');
 
     hub.querySelectorAll('.sanad-hub-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -383,7 +429,10 @@
     try {
       const pos = await new Promise((resolve) => {
         if (!navigator.geolocation) return resolve(null);
-        navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { timeout: 3500 });
+        navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
+          timeout: 3500,
+          maximumAge: 300000
+        });
       });
       if (pos && pos.coords && typeof pos.coords.latitude === 'number' && typeof pos.coords.longitude === 'number') {
         lat = pos.coords.latitude;
@@ -399,7 +448,7 @@
     );
     const timings = prayerJson && prayerJson.data && prayerJson.data.timings ? prayerJson.data.timings : null;
     if (timings && gridEl) {
-      gridEl.innerHTML = renderPrayerGrid(timings);
+      renderPrayerGridInto(gridEl, timings);
     }
 
     const weatherJson = await fetchWithTimeout(
@@ -424,7 +473,7 @@
       noteEl.textContent = note;
     }
     if (gridEl) {
-      gridEl.innerHTML = renderMarketGrid(note);
+      renderMarketGridInto(gridEl, note);
     }
   }
 
@@ -456,7 +505,11 @@
     } else {
       initCalmHub();
     }
-    window.addEventListener('online', applyCalmOnlineBadge);
+    window.addEventListener('online', () => {
+      applyCalmOnlineBadge();
+      loadLivePrayerAndWeather();
+      loadLiveMarketNote();
+    });
     window.addEventListener('offline', applyCalmOnlineBadge);
   }
 

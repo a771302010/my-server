@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v12.6.9';
+const CACHE_NAME = 'sanad-ai-v12.6.11';
 
 const CORE_ASSETS = [
   './',
@@ -56,7 +56,13 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (!req || req.method !== 'GET') return;
 
-  const url = new URL(req.url);
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch (_) {
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
 
@@ -149,6 +155,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       for (const client of clientList) {
+        if (!client) continue;
         if ('focus' in client) {
           await client.focus().catch(() => null);
           if (safeUrl !== './' && 'navigate' in client && typeof client.navigate === 'function') {

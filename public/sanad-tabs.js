@@ -21,7 +21,7 @@
       switchAccountBtn: 'تبديل الحساب',
       pageTitle: 'منظومة سند -- بوابة المشتركين',
       mainHeading: 'منظومة سند -- بوابة المشتركين',
-      protocolBadge: 'بروتوكول جلسة دائمة v4.1',
+      protocolBadge: 'بروتوكول جلسة دائمة v4.2',
       introText:
         'رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.',
       tierLabel: 'فئة الرقم',
@@ -95,7 +95,7 @@
       switchAccountBtn: 'Switch Account',
       pageTitle: 'Sanad System -- Subscriber Portal',
       mainHeading: 'Sanad System -- Subscriber Portal',
-      protocolBadge: 'Persistent Session Protocol v4.1',
+      protocolBadge: 'Persistent Session Protocol v4.2',
       introText:
         'A Sanad number is international and not tied to a single country. Essential (ESS) grants one free number only; any additional number or premium tier (SLV $2.5 / GLD $5 / DMD $10) requires payment. If you enter a valid email, mobile is optional; if there is no email, a mobile number is required.',
       tierLabel: 'Number Tier',
@@ -213,15 +213,16 @@
   }
 
   function setConnectionState(isOnline) {
-    const online = Boolean(isOnline) && isBrowserOnline();
+    const browserUp = isBrowserOnline();
+    const online = Boolean(isOnline) && browserUp;
     const statusEl = document.getElementById('statusValue');
     if (!statusEl) return;
     statusEl.classList.toggle('is-online', online);
-    statusEl.classList.toggle('is-local', !online);
-    statusEl.classList.toggle('is-offline', !online);
+    statusEl.classList.toggle('is-local', !online && browserUp);
+    statusEl.classList.toggle('is-offline', !browserUp);
     const lbl = statusEl.querySelector('.status-label');
     if (lbl) {
-      lbl.textContent = online ? t().statusValue : t().statusOffline;
+      lbl.textContent = browserUp ? t().statusValue : t().statusOffline;
     }
   }
 
@@ -561,12 +562,13 @@
   function populateAccountIdentity(session, isOnlineSynced) {
     const dict = t();
     const chText = session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
-    const effectiveOnline = Boolean(isOnlineSynced) && isBrowserOnline();
+    const browserUp = isBrowserOnline();
+    const effectiveOnline = Boolean(isOnlineSynced) && browserUp;
 
     setTextIfExists('accCardVal', toAsciiDigits(session.cardNumber || ''));
     setTextIfExists('accChannelVal', chText);
     setTextIfExists('accTargetVal', session.targetAddress || '');
-    setTextIfExists('syncState', effectiveOnline ? dict.syncOnline : dict.syncCached);
+    setTextIfExists('syncState', effectiveOnline ? dict.syncOnline : (browserUp ? dict.syncCached : dict.statusOffline));
     setConnectionState(effectiveOnline);
   }
 
@@ -936,6 +938,7 @@
       isBusyAction = true;
       activateBtn.disabled = true;
       const dict = t();
+      const tierEl = document.getElementById('tier');
       const cardEl = document.getElementById('cardNumber');
       const codeEl = document.getElementById('code');
       const nameEl = document.getElementById('subscriberName');
@@ -943,6 +946,7 @@
       const phoneEl = document.getElementById('phone');
 
       const payload = {
+        tier: tierEl ? tierEl.value : 'ESS',
         cardNumber: cardEl ? toAsciiDigits(cardEl.value).trim() : '',
         code: codeEl ? toAsciiDigits(codeEl.value).trim() : '',
         subscriberName: nameEl ? nameEl.value.trim() : '',
@@ -952,7 +956,28 @@
       };
 
       try {
-        const { res, data } = await postJson('/api/session/activate', payload);
+        let { res, data } = await postJson('/api/session/activate', payload);
+        if (res.status === 404 || (!data || !data.ok)) {
+          const fallback = await postJson('/api/client/activate', payload);
+          if (fallback.res.ok && fallback.data && fallback.data.ok) {
+            res = fallback.res;
+            data = fallback.data.session
+              ? fallback.data
+              : {
+                  ok: true,
+                  message: fallback.data.message || dict.statusValue,
+                  session: {
+                    token: fallback.data.sessionToken || `tok_${Date.now()}`,
+                    cardNumber: payload.cardNumber,
+                    tier: payload.tier,
+                    primaryChannel: payload.email ? 'email' : 'phone',
+                    targetAddress: payload.email || payload.phone || 'جلسة دائمة',
+                    deviceId: payload.deviceId
+                  }
+                };
+          }
+        }
+
         if (!res.ok || !data || !data.ok || !data.session) {
           showFeedback((data && data.message) || dict.errActivate, 'err');
           return;
@@ -975,6 +1000,8 @@
       if (isBusyAction) return;
       const dict = t();
       const saved = getSavedSession();
+      if (!hasValidSessionShape(saved) || !isBrowserOnline()) return;
+
       const inputEl = document.getElementById('newMsgText');
       const rawText = inputEl ? inputEl.value.trim() : '';
       const externalAttach =
@@ -987,7 +1014,7 @@
         mediaSource && (mediaSource.audioData || mediaSource.attachmentData || mediaSource.fileName)
       );
       const text = rawText || (mediaSource && mediaSource.fileName ? `📎 ${mediaSource.fileName}` : '');
-      if (!hasValidSessionShape(saved) || (!text && !hasMedia)) return;
+      if (!text && !hasMedia) return;
 
       isBusyAction = true;
       sendMsgBtn.disabled = true;
@@ -1036,7 +1063,7 @@
     if (hasValidSessionShape(saved)) {
       loadWorkspace(saved);
     } else {
-      setConnectionState(false);
+      setConnectionState(true);
     }
   });
 

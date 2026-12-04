@@ -552,6 +552,7 @@
       'use strict';
 
       const SESSION_KEY = 'sanad_session_state_v2';
+      const V4_SESSION_KEY = 'sanad_permanent_session_v4';
       const AUTH_TOKEN_KEY = 'sanad_auth_token_v2';
       const MESSAGES_KEY = 'sanad_local_messages_v2';
       const MAX_CLIENT_ATTACHMENT_CHARS = 3600000;
@@ -592,9 +593,9 @@
         return document.documentElement.lang === 'en';
       }
 
-      function readSession() {
+      function safeReadJson(key) {
         try {
-          const raw = localStorage.getItem(SESSION_KEY);
+          const raw = localStorage.getItem(key);
           if (!raw) return null;
           const parsed = JSON.parse(raw);
           return parsed && typeof parsed === 'object' ? parsed : null;
@@ -603,9 +604,41 @@
         }
       }
 
+      function readSession() {
+        const s2 = safeReadJson(SESSION_KEY);
+        if (s2 && (s2.active || s2.cardNumber || s2.privateMode)) return s2;
+
+        const s4 = safeReadJson(V4_SESSION_KEY);
+        if (s4 && (s4.token || s4.cardNumber)) {
+          return {
+            active: true,
+            privateMode: false,
+            displayName: String(s4.subscriberName || '').trim(),
+            cardNumber: String(s4.cardNumber || '').trim(),
+            tier: String(s4.tier || 'ESS').toUpperCase(),
+            channel: s4.primaryChannel === 'email' ? 'البريد الإلكتروني' : 'بوابة سند الدائمة',
+            target: s4.targetAddress || 'جلسة دائمة'
+          };
+        }
+        return null;
+      }
+
       function writeSession(data) {
         try {
           localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+          if (!data.privateMode && data.cardNumber) {
+            const prev4 = safeReadJson(V4_SESSION_KEY) || {};
+            localStorage.setItem(
+              V4_SESSION_KEY,
+              JSON.stringify({
+                ...prev4,
+                cardNumber: data.cardNumber,
+                tier: data.tier || prev4.tier || 'ESS',
+                targetAddress: data.target || prev4.targetAddress || '',
+                updatedAt: Date.now()
+              })
+            );
+          }
         } catch (_) {}
       }
 
@@ -616,6 +649,9 @@
           localStorage.removeItem(SESSION_KEY);
           localStorage.removeItem(AUTH_TOKEN_KEY);
         } catch (_) {}
+        if (window.SanadTabsProtocol && typeof window.SanadTabsProtocol.clearSession === 'function') {
+          window.SanadTabsProtocol.clearSession();
+        }
       }
 
       function readStoredMessages() {
@@ -670,10 +706,12 @@
         }
         const s = readSession() || {};
         const nm = String(s.displayName || '').trim();
+        const card = String(s.cardNumber || '').trim();
+        const label = nm || (card ? `بطاقة ${card}` : 'مشترك سند');
         return {
-          senderName: nm || 'خاص',
-          senderLabel: nm || 'خاص',
-          privateSender: !nm || nm === 'خاص'
+          senderName: label,
+          senderLabel: label,
+          privateSender: false
         };
       }
 
@@ -705,8 +743,8 @@
           window.SanadSinglePageTabs.openTab(tabKey, workspaceEl || document.body);
           return;
         }
-        if (window.SanadTabs && typeof window.SanadTabs.openTab === 'function') {
-          window.SanadTabs.openTab(tabKey);
+        if (window.SanadTabsProtocol && typeof window.SanadTabsProtocol.setActiveTab === 'function') {
+          window.SanadTabsProtocol.setActiveTab(tabKey);
           return;
         }
         const buttons = Array.from(document.querySelectorAll('.tab-btn'));
@@ -770,7 +808,7 @@
 
           const senderSpan = document.createElement('span');
           senderSpan.className = 'msg-sender-tag';
-          senderSpan.textContent = msg.sender || 'خاص';
+          senderSpan.textContent = msg.sender || 'مشترك سند';
 
           const timeSpan = document.createElement('span');
           timeSpan.textContent = msg.time || '';
@@ -971,7 +1009,7 @@
         openWorkspace({
           active: true,
           privateMode: false,
-          displayName: nameVal || 'خاص',
+          displayName: nameVal,
           cardNumber: cleanCard,
           tier: selectedTier,
           channel: 'بوابة سند الدائمة',
@@ -984,6 +1022,17 @@
         window.__sanadOutboundSender = senderMeta;
         const text = msgBox ? msgBox.value.trim() : '';
         if (!text && !window.__sanadPendingAttachment) return;
+
+        const hasServerSession = Boolean(
+          window.SanadTabsProtocol &&
+          typeof window.SanadTabsProtocol.getSavedSession === 'function' &&
+          window.SanadTabsProtocol.getSavedSession()?.token &&
+          navigator.onLine !== false
+        );
+
+        if (hasServerSession) {
+          return;
+        }
 
         const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const list = readStoredMessages();

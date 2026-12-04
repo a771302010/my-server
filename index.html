@@ -1129,8 +1129,8 @@
       </div>
     </section>
 
-    <!-- 3. شاشة مساعد سند AI الذكي + إذاعة سند -->
-    <section class="screen" data-screen="ai">
+    <!-- 3. شاشة مساعد سند AI الذكي + إذاعة سند + الخدمات العالمية -->
+    <section class="screen" data-screen="ai" id="tab-ai">
       <header class="top-bar">
         <div class="brand-title-wrap">
           <div class="brand-badge">
@@ -1149,7 +1149,7 @@
 
       <div class="messages-stream" id="ai-thread-box"></div>
 
-      <div class="panel-card" style="border-radius:0;border-left:0;border-right:0;padding:8px 12px;gap:8px;">
+      <div class="panel-card" style="border-radius:0;border-left:0;border-right:0;padding:8px 12px;gap:8px;max-height:46dvh;overflow-y:auto;">
         <div class="radio-box" id="sanad-radio-widget">
           <div class="radio-top">
             <strong style="font-size:13px;color:#e2e8f0;">📻 إذاعة سند والبث المباشر</strong>
@@ -1178,6 +1178,8 @@
           <button type="button" class="action-btn btn-secondary" id="ai-trans-btn" style="padding:6px 11px;font-size:12px;">🌍 ترجمة</button>
           <button type="button" class="action-btn btn-secondary" id="ai-tag-btn" style="padding:6px 11px;font-size:12px;">🏷️ تصنيف</button>
         </div>
+
+        <div id="sanadGlobalServicesContainer"></div>
       </div>
 
       <div class="composer-bar" style="padding:9px 12px;background:var(--bg-card);border-top:1px solid var(--border);">
@@ -1408,6 +1410,7 @@
   <script src="./sanad-radio-playlist.js?v=12.6.9"></script>
   <script src="./sanad-sync.js?v=12.6.9"></script>
   <script src="./sanad-audio-media.js?v=12.6.9"></script>
+  <script src="./global-services-ui.js?v=12.6.9"></script>
   <script>
     (() => {
       'use strict';
@@ -1415,6 +1418,7 @@
       const APP_VERSION = '12.6.9';
       const PRIMARY_KEY = 'sanad_ai_persistent_store_v1';
       const LEGACY_KEYS = ['sanad_ai_v9_global_wa_v4', 'sanad_ai_v9_global_wa_v3'];
+      const SESSION_V4_KEY = 'sanad_permanent_session_v4';
       const SUPPORT_CODE = '80000008';
       const DEFAULT_MY_CODE = '88000000';
 
@@ -1522,12 +1526,27 @@
 
       function getSavedSessionForBackend() {
         try {
-          const raw = localStorage.getItem('sanad_permanent_session_v4');
+          const raw = localStorage.getItem(SESSION_V4_KEY);
           if (!raw) return null;
           const s = JSON.parse(raw);
           if (s && (s.token || s.cardNumber)) return s;
         } catch {}
         return null;
+      }
+
+      function syncPermanentSessionIdentity(codeId, displayName) {
+        try {
+          const existingRaw = localStorage.getItem(SESSION_V4_KEY);
+          if (!existingRaw) return;
+          const existing = JSON.parse(existingRaw);
+          if (!existing || typeof existing !== 'object') return;
+          const updated = Object.assign({}, existing, {
+            cardNumber: /^88\d{6}$/.test(codeId) ? codeId : (existing.cardNumber || codeId),
+            subscriberName: displayName || existing.subscriberName || '',
+            updatedAt: Date.now()
+          });
+          localStorage.setItem(SESSION_V4_KEY, JSON.stringify(updated));
+        } catch {}
       }
 
       async function syncBackendQuietly(url, payload) {
@@ -2781,6 +2800,7 @@
         db.me.id = cleanId;
         db.me.maskPublicId = false;
         if (newName && newName.trim()) db.me.name = newName.trim();
+        syncPermanentSessionIdentity(db.me.id, db.me.name);
         if (window.sanadSync && typeof window.sanadSync.bindIdentity === 'function') {
           window.sanadSync.bindIdentity(db.me.id, db.me.name);
         }

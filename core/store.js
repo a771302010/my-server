@@ -4,39 +4,55 @@ const fs = require('fs');
 const path = require('path');
 const { DATA_DIR, STATE_FILE } = require('../config/settings');
 
-if (DATA_DIR && !fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+function ensureDataDir() {
+  if (DATA_DIR && !fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
 }
 
+ensureDataDir();
+
 const TIER_CATALOG = Object.freeze({
-  ESS: {
+  ESS: Object.freeze({
     code: 'ESS',
+    numberPrefix: '88',
+    numberLength: 8,
+    activationCodeLength: 4,
     cardPrefix: 'SIM-ESS',
     label: 'القياسية الأساسية',
     priceUsd: 0,
     freeEligible: true
-  },
-  SLV: {
+  }),
+  SLV: Object.freeze({
     code: 'SLV',
+    numberPrefix: '88',
+    numberLength: 8,
+    activationCodeLength: 4,
     cardPrefix: 'SIM-SLV',
     label: 'الفضية',
     priceUsd: 2.5,
     freeEligible: false
-  },
-  GLD: {
+  }),
+  GLD: Object.freeze({
     code: 'GLD',
+    numberPrefix: '88',
+    numberLength: 8,
+    activationCodeLength: 4,
     cardPrefix: 'SIM-GLD',
     label: 'الذهبية',
     priceUsd: 5,
     freeEligible: false
-  },
-  DMD: {
+  }),
+  DMD: Object.freeze({
     code: 'DMD',
+    numberPrefix: '88',
+    numberLength: 8,
+    activationCodeLength: 4,
     cardPrefix: 'SIM-DMD',
     label: 'الماسية والخاصة VIP',
     priceUsd: 10,
     freeEligible: false
-  }
+  })
 });
 
 const DEFAULT_STATE = Object.freeze({
@@ -45,8 +61,13 @@ const DEFAULT_STATE = Object.freeze({
       cardNumber: '88100001',
       code: '1234',
       tier: 'ESS',
+      tierLabel: 'القياسية الأساسية',
+      countryCode: 'YE',
+      countryName: 'اليمن',
+      currency: 'USD',
       priceUsd: 0,
       subscriberName: 'حساب تجريبي معتمد',
+      status: 'active',
       activated: false,
       permanent: true,
       createdAt: '2026-12-02T00:00:00.000Z'
@@ -54,11 +75,13 @@ const DEFAULT_STATE = Object.freeze({
   },
   sessions: {},
   dispatchLogs: [],
+  auditLog: [],
   messages: [
     {
       id: 'MSG-WELCOME-1',
       sender: 'منظومة سند',
-      text: 'مرحباً بك في منظومة سند. رقمك الأساسي من الفئة القياسية (ESS) ثابت وجاهز.',
+      text: 'مرحباً بك في منظومة سند. رقمك الأساسي (8 أرقام) من الفئة القياسية (ESS) ثابت وجاهز، وكود التفعيل من 4 أرقام.',
+      folder: 'inbox',
       createdAt: '2026-12-02T00:00:00.000Z'
     }
   ],
@@ -99,6 +122,7 @@ function resolveArray(candidate, fallbackKey, allowEmpty = true) {
 
 function loadState() {
   try {
+    ensureDataDir();
     if (!fs.existsSync(STATE_FILE)) {
       const initial = JSON.parse(JSON.stringify(DEFAULT_STATE));
       fs.writeFileSync(STATE_FILE, JSON.stringify(initial, null, 2), 'utf8');
@@ -112,6 +136,7 @@ function loadState() {
       cards: resolveObject(parsed.cards, 'cards'),
       sessions: resolveObject(parsed.sessions, 'sessions'),
       dispatchLogs: resolveArray(parsed.dispatchLogs, 'dispatchLogs', true),
+      auditLog: resolveArray(parsed.auditLog, 'auditLog', true),
       messages: resolveArray(parsed.messages, 'messages', false),
       radio: resolveObject(parsed.radio, 'radio'),
       marketAndWeather: resolveObject(parsed.marketAndWeather, 'marketAndWeather'),
@@ -130,6 +155,7 @@ const state = loadState();
 
 function saveState() {
   try {
+    ensureDataDir();
     const serialized = JSON.stringify(state, null, 2);
     const tempPath = `${STATE_FILE}.${process.pid}.tmp`;
     fs.writeFileSync(tempPath, serialized, 'utf8');

@@ -3,6 +3,9 @@
 const MIN_PHONE_DIGITS = 7;
 const MAX_PHONE_DIGITS = 15;
 const MAX_EMAIL_LENGTH = 254;
+const SUBSCRIBER_NUMBER_LENGTH = 8;
+const SUBSCRIBER_NUMBER_PREFIX = '88';
+const ACTIVATION_CODE_LENGTH = 4;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function toAsciiDigits(value) {
@@ -12,7 +15,7 @@ function toAsciiDigits(value) {
 }
 
 function normalizeEmail(email) {
-  return String(email || '').trim().toLowerCase();
+  return toAsciiDigits(email).trim().toLowerCase();
 }
 
 function isValidEmail(email) {
@@ -33,6 +36,29 @@ function normalizePhone(phone) {
 function isValidPhone(phone) {
   const digits = normalizePhone(phone).replace(/\D/g, '');
   return digits.length >= MIN_PHONE_DIGITS && digits.length <= MAX_PHONE_DIGITS;
+}
+
+// الرقم من 8 أرقام يبدأ بـ 88
+function normalizeSubscriberNumber(rawNumber) {
+  return toAsciiDigits(rawNumber).replace(/\D/g, '').slice(0, SUBSCRIBER_NUMBER_LENGTH);
+}
+
+function isValidSubscriberNumber(rawNumber) {
+  const normalized = normalizeSubscriberNumber(rawNumber);
+  return (
+    normalized.length === SUBSCRIBER_NUMBER_LENGTH &&
+    normalized.startsWith(SUBSCRIBER_NUMBER_PREFIX)
+  );
+}
+
+// كود التفعيل من 4 أرقام
+function normalizeActivationCode(rawCode) {
+  return toAsciiDigits(rawCode).replace(/\D/g, '').slice(0, ACTIVATION_CODE_LENGTH);
+}
+
+function isValidActivationCode(rawCode) {
+  const normalized = normalizeActivationCode(rawCode);
+  return /^\d{4}$/.test(normalized);
 }
 
 /**
@@ -95,5 +121,9 @@ module.exports = {
   isValidEmail,
   normalizePhone,
   isValidPhone,
+  normalizeSubscriberNumber,
+  isValidSubscriberNumber,
+  normalizeActivationCode,
+  isValidActivationCode,
   validateContactRule
 };

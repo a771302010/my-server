@@ -23,6 +23,14 @@ const FALLBACK_CATALOG = {
   DMD: { code: 'DMD', label: 'الماسية والخاصة VIP', priceUsd: 10 }
 };
 
+const COUNTRY_NAMES = {
+  YE: 'اليمن',
+  SA: 'السعودية',
+  AE: 'الإمارات',
+  US: 'الولايات المتحدة',
+  CN: 'الصين'
+};
+
 // --- الأمان والتحقق ---
 function safeEqual(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
@@ -86,7 +94,8 @@ function recordAudit(action, details = {}) {
   }
 }
 
-// --- توليد الأكواد والفئات ---
+// --- توليد الأكواد والفئات والبلدان ---
+// الرقم من 8 أرقام يبدأ بـ 88 متبوعاً بـ 6 أرقام
 function generateUniqueCardNumber(cardsObj) {
   for (let i = 0; i < MAX_CARD_GENERATION_ATTEMPTS; i += 1) {
     const suffix = String(crypto.randomInt(100000, 1000000));
@@ -98,6 +107,7 @@ function generateUniqueCardNumber(cardsObj) {
   return `88${String(Date.now()).slice(-6)}`;
 }
 
+// كود التفعيل من 4 أرقام
 function generateFourDigitCode() {
   return String(crypto.randomInt(1000, 10000));
 }
@@ -114,6 +124,15 @@ function getTierInfo(rawTier) {
   };
 }
 
+function normalizeCountryInfo(rawCountry, rawCountryName) {
+  const countryCode = String(rawCountry || 'YE').trim().toUpperCase().slice(0, 4) || 'YE';
+  const countryName =
+    (typeof rawCountryName === 'string' && rawCountryName.trim()) ||
+    COUNTRY_NAMES[countryCode] ||
+    countryCode;
+  return { countryCode, countryName };
+}
+
 function sanitizeOptionalContact(val) {
   if (val === undefined || val === null) return undefined;
   const cleaned = String(val).trim();
@@ -122,6 +141,7 @@ function sanitizeOptionalContact(val) {
 
 function buildCardRecord(cardsObj, options = {}) {
   const tierInfo = getTierInfo(options.tier);
+  const countryInfo = normalizeCountryInfo(options.countryCode, options.countryName);
   const cardNumber = generateUniqueCardNumber(cardsObj);
   const code = generateFourDigitCode();
   const subscriberName =
@@ -132,7 +152,10 @@ function buildCardRecord(cardsObj, options = {}) {
     code,
     tier: tierInfo.tier,
     tierLabel: tierInfo.label,
+    countryCode: countryInfo.countryCode,
+    countryName: countryInfo.countryName,
     priceUsd: typeof options.priceUsd === 'number' ? options.priceUsd : tierInfo.priceUsd,
+    currency: String(options.currency || 'USD').trim().toUpperCase() || 'USD',
     subscriberName,
     status: 'active',
     activated: false,
@@ -147,6 +170,26 @@ function buildCardRecord(cardsObj, options = {}) {
   if (options.approvedFromOrderId) record.approvedFromOrderId = options.approvedFromOrderId;
 
   return record;
+}
+
+function computeSummaryStats(cardsList, ordersList) {
+  const cardStats = { total: cardsList.length, active: 0, suspended: 0, revoked: 0, activated: 0 };
+  for (const c of cardsList) {
+    if (!c) continue;
+    if (c.status === 'active') cardStats.active += 1;
+    else if (c.status === 'suspended') cardStats.suspended += 1;
+    else if (c.status === 'revoked') cardStats.revoked += 1;
+    if (c.activated) cardStats.activated += 1;
+  }
+
+  const orderStats = { total: ordersList.length, pendingPayment: 0, approved: 0 };
+  for (const o of ordersList) {
+    if (!o) continue;
+    if (o.status === 'approved') orderStats.approved += 1;
+    else orderStats.pendingPayment += 1;
+  }
+
+  return { cards: cardStats, orders: orderStats };
 }
 
 // --- معالج مسارات الإدارة ---
@@ -164,6 +207,9 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     const cards = ensureCardsMap();
     const card = buildCardRecord(cards, {
       tier: body && body.tier,
+      countryCode: body && (body.countryCode || body.country || body.region),
+      countryName: body && body.countryName,
+      currency: body && body.currency,
       subscriberName: body && body.subscriberName,
       email: body && body.email,
       phone: body && body.phone
@@ -173,6 +219,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     recordAudit('CARD_ISSUED', {
       cardNumber: card.cardNumber,
       tier: card.tier,
+      countryCode: card.countryCode,
       subscriberName: card.subscriberName
     });
     saveState();
@@ -250,6 +297,9 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     const card = buildCardRecord(cards, {
       tier: order.tier,
       priceUsd: order.priceUsd,
+      currency: order.currency,
+      countryCode: order.countryCode,
+      countryName: order.countryName,
       subscriberName: order.subscriberName || '',
       email: order.email || null,
       phone: order.phone || null,
@@ -265,7 +315,8 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     recordAudit('ORDER_APPROVED', {
       orderId: order.orderId,
       cardNumber: card.cardNumber,
-      tier: card.tier
+      tier: card.tier,
+      countryCode: card.countryCode || 'YE'
     });
     saveState();
 
@@ -313,19 +364,23 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
   }
 
   if (pathname === '/api/admin/overview' && (method === 'POST' || method === 'GET')) {
-    const cardsList = Object.values(ensureCardsMap());
+    const allCards = Object.values(ensureCardsMap());
+    const allOrders = ensurePaidOrdersList();
+    const cardsList = allCards.slice(0, OVERVIEW_RECENT_LIMIT);
     const logsList = Array.isArray(state.dispatchLogs)
       ? state.dispatchLogs.slice(0, OVERVIEW_RECENT_LIMIT)
       : [];
-    const ordersList = ensurePaidOrdersList().slice(0, OVERVIEW_RECENT_LIMIT);
+    const ordersList = allOrders.slice(0, OVERVIEW_RECENT_LIMIT);
     const auditList = ensureAuditLogList().slice(0, OVERVIEW_RECENT_LIMIT);
+    const stats = computeSummaryStats(allCards, allOrders);
 
     return sendJson(200, {
       ok: true,
-      cardsCount: cardsList.length,
+      stats,
+      cardsCount: allCards.length,
       cards: cardsList,
       dispatchLogs: logsList,
-      paidOrdersCount: ordersList.length,
+      paidOrdersCount: allOrders.length,
       paidOrders: ordersList,
       auditLogCount: auditList.length,
       auditLog: auditList

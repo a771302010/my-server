@@ -5,19 +5,38 @@ const crypto = require('crypto');
 const MAX_CALL_HISTORY = 300;
 const ALLOWED_STATUSES = ['ringing', 'active', 'ended', 'missed', 'rejected'];
 const ALLOWED_CALL_TYPES = ['voice', 'video'];
+const TERMINAL_STATUSES = new Set(['ended', 'missed', 'rejected']);
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
 
 function normalizeCard(rawCard) {
-  return String(rawCard || '').replace(/\D/g, '').trim();
+  const digits = toAsciiDigits(rawCard).replace(/\D/g, '').trim();
+  return digits.slice(0, 8);
+}
+
+function isValidSanadCard(cardNumber) {
+  return /^88\d{6}$/.test(normalizeCard(cardNumber));
 }
 
 function normalizeCallId(rawId) {
-  return String(rawId || '').trim().toUpperCase();
+  return String(rawId || '').trim().toUpperCase().slice(0, 40);
 }
 
 function normalizeCallType(rawType) {
   const clean = String(rawType || 'voice').trim().toLowerCase();
   if (clean === 'audio') return 'voice';
   return ALLOWED_CALL_TYPES.includes(clean) ? clean : 'voice';
+}
+
+function formatDuration(seconds) {
+  const total = Math.max(0, Math.min(86400, Math.floor(Number(toAsciiDigits(seconds)) || 0)));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function ensureCallsStore(stateObj) {
@@ -48,10 +67,17 @@ function startVoiceCall(
 ) {
   const cleanCaller = normalizeCard(callerCard);
   const cleanCallee = normalizeCard(calleeCard);
-  const cleanTarget = String(calleeTarget || '').trim();
+  const cleanTarget = String(calleeTarget || '').trim().slice(0, 120);
 
   if (!cleanCaller) {
     return { ok: false, code: 'CALLER_REQUIRED', message: 'رقم بطاقة المتصل مطلوب.' };
+  }
+  if (!isValidSanadCard(cleanCaller)) {
+    return {
+      ok: false,
+      code: 'INVALID_CALLER_CARD',
+      message: 'رقم بطاقة المتصل يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
+    };
   }
   if (!cleanCallee && !cleanTarget) {
     return {
@@ -67,12 +93,13 @@ function startVoiceCall(
     id: 'CALL-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
     callType: normalizedType,
     callerCard: cleanCaller,
-    callerName: String(callerName || '').trim() || `بطاقة ${cleanCaller}`,
+    callerName: String(callerName || '').trim().slice(0, 100) || `بطاقة ${cleanCaller}`,
     calleeCard: cleanCallee,
     calleeTarget: cleanTarget || (cleanCallee ? `بطاقة ${cleanCallee}` : ''),
-    channel: String(channel || 'web').trim().toLowerCase() || 'web',
+    channel: String(channel || 'web').trim().toLowerCase().slice(0, 32) || 'web',
     status: 'ringing',
     durationSec: 0,
+    durationFormatted: '00:00',
     startedAt: new Date().toISOString(),
     answeredAt: null,
     endedAt: null
@@ -102,6 +129,10 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
     return { ok: false, code: 'CALL_NOT_FOUND', message: 'المكالمة غير موجودة.' };
   }
 
+  if (TERMINAL_STATUSES.has(call.status) && nextStatus === 'ringing') {
+    return { ok: true, call };
+  }
+
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
   call.status = nextStatus;
@@ -110,17 +141,21 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
     call.answeredAt = nowIso;
   }
 
-  if (['ended', 'missed', 'rejected'].includes(nextStatus)) {
-    call.endedAt = nowIso;
-    const rawDuration = Number(durationSec);
+  if (TERMINAL_STATUSES.has(nextStatus)) {
+    if (!call.endedAt) {
+      call.endedAt = nowIso;
+    }
+    const rawDuration = Number(toAsciiDigits(durationSec));
     if (Number.isFinite(rawDuration) && rawDuration > 0) {
       call.durationSec = Math.max(0, Math.min(86400, Math.round(rawDuration)));
     } else if (call.answeredAt) {
       const answeredMs = Date.parse(call.answeredAt);
-      if (Number.isFinite(answeredMs)) {
-        call.durationSec = Math.max(0, Math.round((nowMs - answeredMs) / 1000));
+      const endedMs = Date.parse(call.endedAt);
+      if (Number.isFinite(answeredMs) && Number.isFinite(endedMs)) {
+        call.durationSec = Math.max(0, Math.round((endedMs - answeredMs) / 1000));
       }
     }
+    call.durationFormatted = formatDuration(call.durationSec);
   }
 
   return { ok: true, call };
@@ -129,7 +164,7 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
 function listVoiceCallsForCard(stateObj, cardNumber = '', limit = 50) {
   const calls = ensureCallsStore(stateObj);
   const cleanCard = normalizeCard(cardNumber);
-  const safeLimit = Math.max(1, Math.min(200, Number(limit || 50) || 50));
+  const safeLimit = Math.max(1, Math.min(200, Number(toAsciiDigits(limit || 50)) || 50));
 
   return calls
     .filter((c) => {
@@ -145,6 +180,8 @@ function listVoiceCallsForCard(stateObj, cardNumber = '', limit = 50) {
 module.exports = {
   ALLOWED_STATUSES,
   ALLOWED_CALL_TYPES,
+  isValidSanadCard,
+  formatDuration,
   ensureCallsStore,
   findVoiceCall,
   startVoiceCall,

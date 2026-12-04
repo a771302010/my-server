@@ -2,16 +2,28 @@
   'use strict';
 
   const ALLOWED_KINDS = ['text', 'voice', 'image', 'video', 'file', 'system'];
+  const ALLOWED_MESSAGE_STATUSES = ['pending', 'sent', 'delivered', 'read', 'failed'];
   const ALLOWED_CALL_STATUSES = ['ringing', 'active', 'missed', 'rejected', 'ended'];
+  const DEFAULT_MAX_TEXT_LEN = 4000;
+  const MAX_META_KEYS = 30;
+  const MAX_META_DEPTH = 3;
 
-  function sanitizeId(rawId, fallback = '88000000') {
-    const clean = String(rawId || '').replace(/[^a-zA-Z0-9_+-]/g, '').trim();
-    return clean || fallback;
+  function toAsciiDigits(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
   }
 
-  function sanitizeText(rawText, maxLen = 4000) {
-    const safeMax = Math.max(1, Number(maxLen) || 4000);
-    return String(rawText || '').trim().slice(0, safeMax);
+  function sanitizeId(rawId, fallback = '88000000') {
+    const safeFallback = String(fallback || '88000000').replace(/[^a-zA-Z0-9_+-]/g, '').trim() || '88000000';
+    const clean = toAsciiDigits(rawId).replace(/[^a-zA-Z0-9_+-]/g, '').trim().slice(0, 64);
+    return clean || safeFallback;
+  }
+
+  function sanitizeText(rawText, maxLen = DEFAULT_MAX_TEXT_LEN) {
+    const parsedMax = Number(maxLen);
+    const safeMax = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : DEFAULT_MAX_TEXT_LEN;
+    return String(rawText === undefined || rawText === null ? '' : rawText).trim().slice(0, safeMax);
   }
 
   function normalizeKind(rawKind) {
@@ -19,20 +31,74 @@
     return ALLOWED_KINDS.includes(clean) ? clean : 'text';
   }
 
+  function normalizeCallStatus(rawStatus) {
+    const clean = String(rawStatus || 'ringing').trim().toLowerCase();
+    return ALLOWED_CALL_STATUSES.includes(clean) ? clean : 'ringing';
+  }
+
+  function normalizeMessageStatus(rawStatus, isOffline = false) {
+    const clean = String(rawStatus || '').trim().toLowerCase();
+    if (ALLOWED_MESSAGE_STATUSES.includes(clean)) return clean;
+    return isOffline ? 'sent' : 'read';
+  }
+
+  function sanitizeMetaValue(value, depth = 0, seen = new WeakSet()) {
+    if (value === null || value === undefined) return null;
+    const t = typeof value;
+    if (t === 'string') return value.slice(0, 1000);
+    if (t === 'number') return Number.isFinite(value) ? value : 0;
+    if (t === 'boolean') return value;
+    if (depth >= MAX_META_DEPTH || t !== 'object') return null;
+
+    if (seen.has(value)) return null;
+    seen.add(value);
+
+    if (Array.isArray(value)) {
+      return value.slice(0, 20).map((item) => sanitizeMetaValue(item, depth + 1, seen));
+    }
+
+    const out = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(value)) {
+      if (count >= MAX_META_KEYS) break;
+      if (!k || k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      const safeKey = String(k).slice(0, 64);
+      out[safeKey] = sanitizeMetaValue(v, depth + 1, seen);
+      count += 1;
+    }
+    return out;
+  }
+
   function normalizeMeta(rawMeta) {
     if (!rawMeta || typeof rawMeta !== 'object' || Array.isArray(rawMeta)) {
       return {};
     }
-    return { ...rawMeta };
+    return sanitizeMetaValue(rawMeta, 0, new WeakSet()) || {};
   }
 
-  function buildEnvelope({ threadId, senderId, text, kind = 'text', meta = {} } = {}) {
+  function formatTimeAr(dateObj) {
+    try {
+      return dateObj.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      const hh = String(dateObj.getHours()).padStart(2, '0');
+      const mm = String(dateObj.getMinutes()).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.floor(Number(toAsciiDigits(seconds)) || 0));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function buildEnvelope({ threadId, senderId, text, kind = 'text', status, meta = {} } = {}) {
     const safeThread = sanitizeId(threadId, '88102030');
     const safeSender = sanitizeId(senderId, '88000000');
     const safeText = sanitizeText(text);
     const safeKind = normalizeKind(kind);
     const now = new Date();
-    const time = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
     return {
@@ -41,23 +107,28 @@
       senderId: safeSender,
       text: safeText,
       kind: safeKind,
-      time,
+      time: formatTimeAr(now),
       createdAt: now.toISOString(),
-      status: isOffline ? 'sent' : 'read',
+      status: normalizeMessageStatus(status, isOffline),
       meta: normalizeMeta(meta)
     };
   }
 
   function isValidEnvelope(envelope) {
-    if (!envelope || typeof envelope !== 'object') return false;
-    return Boolean(
+    if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) return false;
+    const hasIds =
       typeof envelope.id === 'string' &&
-        envelope.id.trim() &&
-        typeof envelope.threadId === 'string' &&
-        envelope.threadId.trim() &&
-        typeof envelope.senderId === 'string' &&
-        envelope.senderId.trim()
-    );
+      envelope.id.trim().length > 0 &&
+      typeof envelope.threadId === 'string' &&
+      envelope.threadId.trim().length > 0 &&
+      typeof envelope.senderId === 'string' &&
+      envelope.senderId.trim().length > 0;
+    if (!hasIds) return false;
+
+    const kindOk = !envelope.kind || ALLOWED_KINDS.includes(String(envelope.kind).trim().toLowerCase());
+    const statusOk =
+      !envelope.status || ALLOWED_MESSAGE_STATUSES.includes(String(envelope.status).trim().toLowerCase());
+    return kindOk && statusOk;
   }
 
   function buildCallRecord({
@@ -70,9 +141,9 @@
     const now = new Date();
     const rawMode = String(mode || 'audio').trim().toLowerCase();
     const isVideo = rawMode === 'video' || rawMode.includes('فيديو');
-    const cleanStatus = ALLOWED_CALL_STATUSES.includes(String(status || '').trim().toLowerCase())
-      ? String(status).trim().toLowerCase()
-      : 'ringing';
+    const cleanStatus = normalizeCallStatus(status);
+    const rawSec = Number(toAsciiDigits(durationSec));
+    const safeDuration = Number.isFinite(rawSec) && rawSec > 0 ? Math.floor(rawSec) : 0;
 
     return {
       id: `call-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -81,19 +152,41 @@
       mode: isVideo ? 'مكالمة فيديو' : 'اتصال صوتي',
       callType: isVideo ? 'video' : 'audio',
       status: cleanStatus,
-      durationSec: Math.max(0, Number(durationSec) || 0),
-      time: now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+      durationSec: safeDuration,
+      durationFormatted: formatDuration(safeDuration),
+      time: formatTimeAr(now),
       createdAt: now.toISOString()
     };
   }
 
+  function isValidCallRecord(record) {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+    return Boolean(
+      typeof record.id === 'string' &&
+        record.id.trim().length > 0 &&
+        typeof record.callerId === 'string' &&
+        record.callerId.trim().length > 0 &&
+        typeof record.targetId === 'string' &&
+        record.targetId.trim().length > 0 &&
+        ALLOWED_CALL_STATUSES.includes(String(record.status || '').trim().toLowerCase())
+    );
+  }
+
   const api = {
+    ALLOWED_KINDS,
+    ALLOWED_MESSAGE_STATUSES,
+    ALLOWED_CALL_STATUSES,
     sanitizeId,
     sanitizeText,
     normalizeKind,
+    normalizeCallStatus,
+    normalizeMessageStatus,
+    normalizeMeta,
+    formatDuration,
     buildEnvelope,
     isValidEnvelope,
-    buildCallRecord
+    buildCallRecord,
+    isValidCallRecord
   };
 
   if (typeof module !== 'undefined' && module.exports) {

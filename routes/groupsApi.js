@@ -6,6 +6,13 @@ const sessionService = require('../services/sessionService');
 
 const DEFAULT_MESSAGES_LIMIT = 50;
 const MAX_MESSAGES_LIMIT = 200;
+const CARD_NUMBER_REGEX = /^88\d{6}$/;
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
 
 function loadGroupsService() {
   const candidates = [
@@ -41,11 +48,22 @@ function pickParam(source, key) {
 }
 
 function normalizeCard(card) {
-  return String(card || '').trim();
+  return toAsciiDigits(card).replace(/\D/g, '').trim().slice(0, 8);
+}
+
+function isValidSanadCard(cardNumber) {
+  return CARD_NUMBER_REGEX.test(normalizeCard(cardNumber));
+}
+
+function resolveActorCard(session, rawCard) {
+  const sessionCard = normalizeCard(session && session.cardNumber);
+  const requestedCard = normalizeCard(rawCard);
+  if (sessionCard) return sessionCard;
+  return requestedCard;
 }
 
 function parseLimit(rawLimit) {
-  const num = Number(rawLimit);
+  const num = Number(toAsciiDigits(rawLimit));
   if (!Number.isFinite(num) || num <= 0) return DEFAULT_MESSAGES_LIMIT;
   return Math.min(MAX_MESSAGES_LIMIT, Math.max(1, Math.floor(num)));
 }
@@ -121,7 +139,7 @@ async function handleGroupsApi({
         return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
       }
 
-      const memberCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const memberCard = resolveActorCard(session, cardNumber);
       const listFn =
         typeof groupsService.listGroupsForMember === 'function'
           ? groupsService.listGroupsForMember.bind(groupsService)
@@ -142,7 +160,14 @@ async function handleGroupsApi({
         return sendJson(401, { ok: false, message: 'غير مصرح بإنشاء مجموعة قبل التفعيل.' });
       }
 
-      const ownerCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const ownerCard = resolveActorCard(session, cardNumber);
+      if (!isValidSanadCard(ownerCard)) {
+        return sendJson(400, {
+          ok: false,
+          message: 'رقم البطاقة يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
+        });
+      }
+
       const result = groupsService.createGroup(state, {
         name: body && body.name,
         description: body && body.description,
@@ -171,7 +196,7 @@ async function handleGroupsApi({
         return sendJson(401, { ok: false, message: 'غير مصرح بإضافة أعضاء قبل التفعيل.' });
       }
 
-      const actorCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const actorCard = resolveActorCard(session, cardNumber);
       const groupId = String((body && body.groupId) || '').trim();
       const group =
         typeof groupsService.findGroup === 'function'
@@ -186,9 +211,17 @@ async function handleGroupsApi({
         return sendJson(403, { ok: false, message: 'غير مصرح لك بتعديل أعضاء هذه المجموعة.' });
       }
 
+      const normalizedMemberCard = normalizeCard(body && body.memberCard);
+      if (!isValidSanadCard(normalizedMemberCard)) {
+        return sendJson(400, {
+          ok: false,
+          message: 'رقم العضو المضاف يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
+        });
+      }
+
       const result = groupsService.addMemberToGroup(state, {
         groupId,
-        memberCard: body && body.memberCard,
+        memberCard: normalizedMemberCard,
         actorCard
       });
 
@@ -222,7 +255,7 @@ async function handleGroupsApi({
         return sendJson(404, { ok: false, message: 'المجموعة غير موجودة.' });
       }
 
-      const memberCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const memberCard = resolveActorCard(session, cardNumber);
       if (!isMemberOfGroup(group, memberCard)) {
         return sendJson(403, { ok: false, message: 'أنت لست عضواً في هذه المجموعة.' });
       }
@@ -251,7 +284,7 @@ async function handleGroupsApi({
         });
       }
 
-      const senderCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const senderCard = resolveActorCard(session, cardNumber);
       const groupId = String((body && body.groupId) || '').trim();
       const group =
         typeof groupsService.findGroup === 'function'

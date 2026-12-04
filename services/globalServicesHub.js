@@ -1,7 +1,20 @@
 'use strict';
 
-const DEFAULT_RADIO_CHANNELS = [
-  {
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
+function parseFiniteNumberOrNull(raw, min = -Infinity, max = Infinity) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+  const num = Number(toAsciiDigits(raw).trim());
+  if (!Number.isFinite(num) || num < min || num > max) return null;
+  return num;
+}
+
+const DEFAULT_RADIO_CHANNELS = Object.freeze([
+  Object.freeze({
     id: 'sanad-main',
     group: 'primary',
     name: 'راديو سند',
@@ -10,8 +23,8 @@ const DEFAULT_RADIO_CHANNELS = [
     frequency: 'WEB / STREAM',
     streamUrl: '/radio/playlist.json',
     status: 'live'
-  },
-  {
+  }),
+  Object.freeze({
     id: 'quran-kareem',
     group: 'primary',
     name: 'قناة القرآن الكريم',
@@ -20,8 +33,8 @@ const DEFAULT_RADIO_CHANNELS = [
     frequency: 'LIVE STREAM',
     streamUrl: '',
     status: 'standby'
-  },
-  {
+  }),
+  Object.freeze({
     id: 'sanad-world-culture',
     group: 'primary',
     name: 'قناة سند الثقافية والدولية',
@@ -30,11 +43,11 @@ const DEFAULT_RADIO_CHANNELS = [
     frequency: 'LIVE STREAM',
     streamUrl: '',
     status: 'standby'
-  }
-];
+  })
+]);
 
-const DEFAULT_PARTNER_FM_CHANNELS = [
-  {
+const DEFAULT_PARTNER_FM_CHANNELS = Object.freeze([
+  Object.freeze({
     id: 'fm-ye-sample',
     group: 'partner_fm',
     countryCode: 'YE',
@@ -43,8 +56,8 @@ const DEFAULT_PARTNER_FM_CHANNELS = [
     frequency: 'FM --',
     streamUrl: '',
     contractStatus: 'ready_for_contract'
-  },
-  {
+  }),
+  Object.freeze({
     id: 'fm-sa-sample',
     group: 'partner_fm',
     countryCode: 'SA',
@@ -53,8 +66,8 @@ const DEFAULT_PARTNER_FM_CHANNELS = [
     frequency: 'FM --',
     streamUrl: '',
     contractStatus: 'ready_for_contract'
-  },
-  {
+  }),
+  Object.freeze({
     id: 'fm-us-sample',
     group: 'partner_fm',
     countryCode: 'US',
@@ -63,8 +76,8 @@ const DEFAULT_PARTNER_FM_CHANNELS = [
     frequency: 'FM --',
     streamUrl: '',
     contractStatus: 'ready_for_contract'
-  },
-  {
+  }),
+  Object.freeze({
     id: 'fm-cn-sample',
     group: 'partner_fm',
     countryCode: 'CN',
@@ -73,20 +86,23 @@ const DEFAULT_PARTNER_FM_CHANNELS = [
     frequency: 'FM --',
     streamUrl: '',
     contractStatus: 'ready_for_contract'
-  }
-];
+  })
+]);
 
 function normalizeRegionContext(input = {}) {
-  const countryCode = String(input.countryCode || input.country || 'YE')
-    .trim()
-    .toUpperCase();
-  const city = String(input.city || '').trim() || (countryCode === 'YE' ? 'صنعاء' : 'العاصمة');
-  const timezone = String(input.timezone || '').trim() || (countryCode === 'YE' ? 'Asia/Aden' : 'UTC');
-  const elevationMeters = Number.isFinite(Number(input.elevationMeters))
-    ? Number(input.elevationMeters)
-    : null;
-  const lat = Number.isFinite(Number(input.lat)) ? Number(input.lat) : null;
-  const lon = Number.isFinite(Number(input.lon)) ? Number(input.lon) : null;
+  const src = input && typeof input === 'object' ? input : {};
+  const countryCode =
+    String(src.countryCode || src.country || 'YE')
+      .trim()
+      .toUpperCase()
+      .slice(0, 8) || 'YE';
+  const city =
+    String(src.city || '').trim() || (countryCode === 'YE' ? 'صنعاء' : 'العاصمة');
+  const timezone =
+    String(src.timezone || '').trim() || (countryCode === 'YE' ? 'Asia/Aden' : 'UTC');
+  const elevationMeters = parseFiniteNumberOrNull(src.elevationMeters, -500, 9000);
+  const lat = parseFiniteNumberOrNull(src.lat, -90, 90);
+  const lon = parseFiniteNumberOrNull(src.lon, -180, 180);
 
   return {
     countryCode,
@@ -99,7 +115,10 @@ function normalizeRegionContext(input = {}) {
 }
 
 function formatMarketChange(rawChange) {
-  const num = Number(rawChange);
+  if (rawChange === undefined || rawChange === null || String(rawChange).trim() === '') {
+    return { delta: 0, direction: 'flat', symbol: '•', label: '0.00%' };
+  }
+  const num = Number(toAsciiDigits(rawChange).trim());
   if (!Number.isFinite(num)) {
     return { delta: 0, direction: 'flat', symbol: '•', label: '0.00%' };
   }
@@ -116,45 +135,70 @@ function buildGlobalMarketSnapshot(items = []) {
   const list = Array.isArray(items) ? items : [];
   return {
     updatedAt: new Date().toISOString(),
-    markets: list.map((entry) => {
-      const trend = formatMarketChange(entry.changePercent);
-      return {
-        symbol: String(entry.symbol || '').trim(),
-        name: String(entry.name || '').trim(),
-        price: entry.price ?? null,
-        currency: String(entry.currency || 'USD').trim(),
-        direction: trend.direction,
-        indicator: trend.symbol,
-        changeLabel: trend.label
-      };
-    })
+    markets: list
+      .filter((entry) => entry && typeof entry === 'object')
+      .map((entry) => {
+        const trend = formatMarketChange(entry.changePercent);
+        const parsedPrice = parseFiniteNumberOrNull(entry.price, 0);
+        return {
+          symbol: String(entry.symbol || '').trim().toUpperCase(),
+          name: String(entry.name || '').trim(),
+          price: parsedPrice !== null ? parsedPrice : (entry.price ?? null),
+          currency: String(entry.currency || 'USD').trim().toUpperCase() || 'USD',
+          direction: trend.direction,
+          indicator: trend.symbol,
+          changeLabel: trend.label
+        };
+      })
   };
 }
 
 function buildComprehensiveWeatherSnapshot(regionInput = {}, weatherInput = {}) {
   const region = normalizeRegionContext(regionInput);
+  const w = weatherInput && typeof weatherInput === 'object' ? weatherInput : {};
+  const temperatureC = parseFiniteNumberOrNull(w.temperatureC, -90, 70);
+  const humidityPercent = parseFiniteNumberOrNull(w.humidityPercent, 0, 100);
+  const windKmh = parseFiniteNumberOrNull(w.windKmh, 0, 500);
+  const altitudeMeters =
+    parseFiniteNumberOrNull(w.altitudeMeters, -500, 9000) ?? region.elevationMeters;
+  const waveHeightMeters = parseFiniteNumberOrNull(w.waveHeightMeters, 0, 50);
+
   return {
     updatedAt: new Date().toISOString(),
     region,
     atmosphere: {
-      summary: String(weatherInput.summary || '').trim(),
-      temperatureC: weatherInput.temperatureC ?? null,
-      humidityPercent: weatherInput.humidityPercent ?? null,
-      windKmh: weatherInput.windKmh ?? null,
-      altitudeMeters: weatherInput.altitudeMeters ?? region.elevationMeters
+      summary: String(w.summary || '').trim(),
+      temperatureC: temperatureC !== null ? temperatureC : (w.temperatureC ?? null),
+      humidityPercent: humidityPercent !== null ? humidityPercent : (w.humidityPercent ?? null),
+      windKmh: windKmh !== null ? windKmh : (w.windKmh ?? null),
+      altitudeMeters
     },
     marineAndTide: {
-      seaState: String(weatherInput.seaState || '').trim(),
-      waveHeightMeters: weatherInput.waveHeightMeters ?? null,
-      tideStatus: String(weatherInput.tideStatus || '').trim(),
-      nextHighTide: String(weatherInput.nextHighTide || '').trim(),
-      nextLowTide: String(weatherInput.nextLowTide || '').trim()
+      seaState: String(w.seaState || '').trim(),
+      waveHeightMeters: waveHeightMeters !== null ? waveHeightMeters : (w.waveHeightMeters ?? null),
+      tideStatus: String(w.tideStatus || '').trim(),
+      nextHighTide: String(w.nextHighTide || '').trim(),
+      nextLowTide: String(w.nextLowTide || '').trim()
     }
   };
 }
 
+function normalizePrayerClock(rawClock) {
+  const clean = toAsciiDigits(rawClock).trim();
+  if (!clean) return '--:--';
+  const match = clean.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  if (!match) return clean;
+  let hours = Number(match[1]);
+  const mins = match[2];
+  const meridiem = (match[3] || '').toUpperCase();
+  if (meridiem === 'PM' && hours < 12) hours += 12;
+  if (meridiem === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${mins}`;
+}
+
 function buildPrayerTimesSnapshot(regionInput = {}, timingsInput = {}) {
   const region = normalizeRegionContext(regionInput);
+  const t = timingsInput && typeof timingsInput === 'object' ? timingsInput : {};
   return {
     updatedAt: new Date().toISOString(),
     region: {
@@ -163,11 +207,11 @@ function buildPrayerTimesSnapshot(regionInput = {}, timingsInput = {}) {
       timezone: region.timezone
     },
     prayers: {
-      fajr: String(timingsInput.fajr || '--:--').trim(),
-      dhuhr: String(timingsInput.dhuhr || '--:--').trim(),
-      asr: String(timingsInput.asr || '--:--').trim(),
-      maghrib: String(timingsInput.maghrib || '--:--').trim(),
-      isha: String(timingsInput.isha || '--:--').trim()
+      fajr: normalizePrayerClock(t.fajr),
+      dhuhr: normalizePrayerClock(t.dhuhr),
+      asr: normalizePrayerClock(t.asr),
+      maghrib: normalizePrayerClock(t.maghrib),
+      isha: normalizePrayerClock(t.isha)
     }
   };
 }
@@ -175,12 +219,12 @@ function buildPrayerTimesSnapshot(regionInput = {}, timingsInput = {}) {
 function buildRadioDirectory(customPrimary = [], customPartnerFm = []) {
   const primaryChannels =
     Array.isArray(customPrimary) && customPrimary.length
-      ? customPrimary
-      : DEFAULT_RADIO_CHANNELS;
+      ? customPrimary.map((ch) => Object.assign({}, ch))
+      : DEFAULT_RADIO_CHANNELS.map((ch) => Object.assign({}, ch));
   const partnerFmChannels =
     Array.isArray(customPartnerFm) && customPartnerFm.length
-      ? customPartnerFm
-      : DEFAULT_PARTNER_FM_CHANNELS;
+      ? customPartnerFm.map((ch) => Object.assign({}, ch))
+      : DEFAULT_PARTNER_FM_CHANNELS.map((ch) => Object.assign({}, ch));
 
   return {
     primaryChannels,

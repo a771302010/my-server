@@ -17,33 +17,96 @@ const MAX_ATTACHMENT_DATA_CHARS = 3600000;
 const DEFAULT_TIER_CATALOG = {
   ESS: {
     code: 'ESS',
-    cardPrefix: 'SIM-ESS',
+    cardPrefix: '88',
+    seriesCode: 'SIM-ESS',
     label: 'القياسية الأساسية',
     priceUsd: 0,
     freeEligible: true
   },
   SLV: {
     code: 'SLV',
-    cardPrefix: 'SIM-SLV',
+    cardPrefix: '88',
+    seriesCode: 'SIM-SLV',
     label: 'الفضية',
     priceUsd: 2.5,
     freeEligible: false
   },
   GLD: {
     code: 'GLD',
-    cardPrefix: 'SIM-GLD',
+    cardPrefix: '88',
+    seriesCode: 'SIM-GLD',
     label: 'الذهبية',
     priceUsd: 5,
     freeEligible: false
   },
   DMD: {
     code: 'DMD',
-    cardPrefix: 'SIM-DMD',
+    cardPrefix: '88',
+    seriesCode: 'SIM-DMD',
     label: 'الماسية والخاصة VIP',
     priceUsd: 10,
     freeEligible: false
   }
 };
+
+// --- بروتوكول البلدان والأسعار ---
+const COUNTRY_PRICING_RULES = {
+  YE: {
+    countryCode: 'YE',
+    countryName: 'اليمن',
+    freeBasicInCountry: true,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  SA: {
+    countryCode: 'SA',
+    countryName: 'السعودية',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  AE: {
+    countryCode: 'AE',
+    countryName: 'الإمارات',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  US: {
+    countryCode: 'US',
+    countryName: 'الولايات المتحدة',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  CN: {
+    countryCode: 'CN',
+    countryName: 'الصين',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  }
+};
+
+function resolveCountryPricing(rawCountry) {
+  const code = String(rawCountry || 'YE').trim().toUpperCase().slice(0, 4) || 'YE';
+  if (COUNTRY_PRICING_RULES[code]) {
+    return Object.assign({}, COUNTRY_PRICING_RULES[code]);
+  }
+  return {
+    countryCode: code,
+    countryName: code,
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  };
+}
+
+function calculateTierPriceByCountry(tierInfo, countryRule) {
+  const basePrice = Number(tierInfo && tierInfo.priceUsd ? tierInfo.priceUsd : 0);
+  const mult = Number(countryRule && countryRule.priceMultiplier ? countryRule.priceMultiplier : 1);
+  return Math.round(basePrice * mult * 100) / 100;
+}
 
 // --- تحميل المساعدات والتحقق ---
 function normalizeFallbackSession(candidate) {
@@ -219,6 +282,7 @@ function getTierCatalog() {
   return TIER_CATALOG && typeof TIER_CATALOG === 'object' ? TIER_CATALOG : DEFAULT_TIER_CATALOG;
 }
 
+// الرقم من 8 أرقام يبدأ بـ 88 متبوعاً بـ 6 أرقام
 function generateUniqueCardNumber(cardsObj) {
   for (let i = 0; i < MAX_CARD_GENERATION_ATTEMPTS; i += 1) {
     const suffix = String(crypto.randomInt(100000, 1000000));
@@ -230,6 +294,7 @@ function generateUniqueCardNumber(cardsObj) {
   return `88${String(Date.now()).slice(-6)}`;
 }
 
+// كود التفعيل من 4 أرقام
 function generateFourDigitCode() {
   return String(crypto.randomInt(1000, 10000));
 }
@@ -325,6 +390,11 @@ async function handleClientApi({
     return sendJson(200, {
       ok: true,
       protocol: 'session-v4',
+      numberLength: 8,
+      numberPrefix: '88',
+      activationCodeLength: 4,
+      tiers: getTierCatalog(),
+      countries: COUNTRY_PRICING_RULES,
       folders: messageFolderService.DEFAULT_FOLDERS,
       mediaLimits: {
         maxAudioBytesApprox: MAX_AUDIO_DATA_CHARS,
@@ -338,6 +408,9 @@ async function handleClientApi({
       const catalog = getTierCatalog();
       const requestedTier = String((body && body.tier) || 'ESS').trim().toUpperCase();
       const tierInfo = catalog[requestedTier] || catalog.ESS;
+      const countryRule = resolveCountryPricing(
+        (body && (body.country || body.countryCode || body.region)) || 'YE'
+      );
 
       const contactCheck = safeValidateContact({
         email: body && body.email,
@@ -366,16 +439,29 @@ async function handleClientApi({
         Boolean(normPhone && state.freeClaimsByPhone[normPhone]) ||
         Boolean(deviceId && state.freeClaimsByDevice[deviceId]);
 
-      if (!tierInfo.freeEligible || alreadyClaimedFree) {
+      const canIssueFree =
+        Boolean(tierInfo.freeEligible) &&
+        Boolean(countryRule.freeBasicInCountry) &&
+        !alreadyClaimedFree;
+
+      const computedPriceUsd = calculateTierPriceByCountry(tierInfo, countryRule);
+
+      if (!canIssueFree) {
+        const paidAmount = computedPriceUsd > 0 ? computedPriceUsd : 2.5;
         const reason = !tierInfo.freeEligible
-          ? `فئة (${tierInfo.label} - ${tierInfo.code}) فئة مدفوعة بسعر $${tierInfo.priceUsd}.`
-          : 'تم استخدام حصة الرقم القياسي المجاني (رقم واحد فقط) مسبقاً؛ أي رقم إضافي يكون بمقابل مالي.';
+          ? `فئة الرقم (${tierInfo.label} - ${tierInfo.code}) فئة مدفوعة بسعر $${paidAmount} في (${countryRule.countryName}).`
+          : !countryRule.freeBasicInCountry
+            ? `إصدار الأرقام في (${countryRule.countryName}) يخضع لتسعيرة الفئة (${tierInfo.label}) بقيمة $${paidAmount}.`
+            : 'تم استخدام حصة الرقم القياسي المجاني (رقم واحد فقط) مسبقاً؛ أي رقم إضافي يكون بمقابل مالي.';
 
         const order = {
           orderId: 'ORD-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
           tier: tierInfo.code,
           tierLabel: tierInfo.label,
-          priceUsd: tierInfo.priceUsd > 0 ? tierInfo.priceUsd : 2.5,
+          countryCode: countryRule.countryCode,
+          countryName: countryRule.countryName,
+          priceUsd: paidAmount,
+          currency: countryRule.currency,
           subscriberName,
           email: normEmail || null,
           phone: contactCheck.phone || null,
@@ -394,14 +480,19 @@ async function handleClientApi({
         return sendJson(402, {
           ok: false,
           requiresPayment: true,
-          code: !tierInfo.freeEligible ? 'PAID_TIER_REQUIRED' : 'FREE_QUOTA_EXCEEDED',
+          code: !tierInfo.freeEligible
+            ? 'PAID_TIER_REQUIRED'
+            : !countryRule.freeBasicInCountry
+              ? 'COUNTRY_PAID_RULE'
+              : 'FREE_QUOTA_EXCEEDED',
           message: `${reason} تم تسجيل طلبك برقم مرجعي (${order.orderId}) بانتظار إتمام الدفع.`,
+          country: countryRule,
           order
         });
       }
 
-      const cardNumber = generateUniqueCardNumber(state.cards);
-      const code = generateFourDigitCode();
+      const cardNumber = generateUniqueCardNumber(state.cards); // 8 أرقام (يبدأ بـ 88)
+      const code = generateFourDigitCode(); // كود تفعيل من 4 أرقام
       const essInfo = catalog.ESS || DEFAULT_TIER_CATALOG.ESS;
 
       state.cards[cardNumber] = {
@@ -409,7 +500,10 @@ async function handleClientApi({
         code,
         tier: 'ESS',
         tierLabel: essInfo.label,
+        countryCode: countryRule.countryCode,
+        countryName: countryRule.countryName,
         priceUsd: 0,
+        currency: countryRule.currency,
         freeIssued: true,
         subscriberName,
         email: normEmail || null,
@@ -427,13 +521,17 @@ async function handleClientApi({
         ok: true,
         freeIssued: true,
         tier: 'ESS',
-        message: 'تم إصدار رقمك القياسي المجاني (رقم واحد فقط) مع رمز تفعيل من 4 أرقام.',
+        country: countryRule,
+        message: 'تم إصدار رقمك القياسي (8 أرقام) مع كود تفعيل من 4 أرقام.',
         card: {
           cardNumber,
           code,
           tier: 'ESS',
           tierLabel: essInfo.label,
-          priceUsd: 0
+          countryCode: countryRule.countryCode,
+          countryName: countryRule.countryName,
+          priceUsd: 0,
+          currency: countryRule.currency
         }
       });
     } catch (err) {
@@ -455,7 +553,7 @@ async function handleClientApi({
         return sendJson(400, {
           ok: false,
           code: 'MISSING_CARD_OR_CODE',
-          message: 'يرجى إدخال رقم البطاقة ورمز التفعيل.'
+          message: 'يرجى إدخال الرقم (8 أرقام) وكود التفعيل (4 أرقام).'
         });
       }
 
@@ -465,7 +563,7 @@ async function handleClientApi({
         return sendJson(401, {
           ok: false,
           code: 'INVALID_CARD_OR_CODE',
-          message: 'رقم البطاقة أو رمز التفعيل غير صحيح.'
+          message: 'الرقم أو كود التفعيل غير صحيح.'
         });
       }
 
@@ -473,7 +571,7 @@ async function handleClientApi({
         return sendJson(403, {
           ok: false,
           code: 'CARD_INACTIVE',
-          message: 'هذه البطاقة موقوفة أو ملغاة حالياً.'
+          message: 'هذا الرقم موقوف أو ملغى حالياً.'
         });
       }
 

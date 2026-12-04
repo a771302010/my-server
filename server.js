@@ -31,13 +31,20 @@ const handleGlobalServicesApi = loadOptionalRouteHandler(
 
 const APP_VERSION = '3.0.0';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
+const SHUTDOWN_TIMEOUT_MS = 8000;
 const PROJECT_ROOT = process.cwd();
 const BLOCKED_ROOT_FILES = new Set([
   'package.json',
   'package-lock.json',
   'pnpm-lock.yaml',
   'yarn.lock',
-  'server.js'
+  'server.js',
+  'settings.js',
+  'clientApi.js',
+  'adminApi.js',
+  'groupsApi.js',
+  'voiceCallsApi.js',
+  'globalServicesApi.js'
 ]);
 
 function loadSafeSessionHelper() {
@@ -84,7 +91,11 @@ const MIME_TYPES = {
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
   '.ogg': 'audio/ogg',
-  '.webm': 'audio/webm',
+  '.m4a': 'audio/mp4',
+  '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
   '.txt': 'text/plain; charset=utf-8'
 };
 
@@ -393,9 +404,18 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+let isShuttingDown = false;
 function shutdownGracefully(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
   console.log(`[SANAD-SERVER] Received ${signal}, closing server...`);
+  const timer = setTimeout(() => {
+    process.exit(0);
+  }, SHUTDOWN_TIMEOUT_MS);
+  if (typeof timer.unref === 'function') timer.unref();
+
   server.close(() => {
+    clearTimeout(timer);
     process.exit(0);
   });
 }

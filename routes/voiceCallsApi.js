@@ -6,6 +6,13 @@ const sessionService = require('../services/sessionService');
 
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
+const CARD_NUMBER_REGEX = /^88\d{6}$/;
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
 
 function loadVoiceCallService() {
   const candidates = [
@@ -41,13 +48,30 @@ function pickParam(source, key) {
 }
 
 function normalizeCard(card) {
-  return String(card || '').trim();
+  return toAsciiDigits(card).replace(/\D/g, '').trim().slice(0, 8);
+}
+
+function isValidSanadCard(cardNumber) {
+  return CARD_NUMBER_REGEX.test(normalizeCard(cardNumber));
+}
+
+function resolveActorCard(session, rawCard) {
+  const sessionCard = normalizeCard(session && session.cardNumber);
+  const requestedCard = normalizeCard(rawCard);
+  if (sessionCard) return sessionCard;
+  return requestedCard;
 }
 
 function parseLimit(rawLimit) {
-  const num = Number(rawLimit);
+  const num = Number(toAsciiDigits(rawLimit));
   if (!Number.isFinite(num) || num <= 0) return DEFAULT_CALLS_LIMIT;
   return Math.min(MAX_CALLS_LIMIT, Math.max(1, Math.floor(num)));
+}
+
+function parseDurationSec(rawDuration) {
+  const num = Number(toAsciiDigits(rawDuration));
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.min(86400, Math.round(num));
 }
 
 function normalizeCallType(rawType) {
@@ -112,7 +136,7 @@ async function handleVoiceCallsApi({
         return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
       }
 
-      const targetCard = normalizeCard(cardNumber || session.cardNumber || '');
+      const targetCard = resolveActorCard(session, cardNumber);
       const listFn =
         typeof voiceCallService.listVoiceCallsForCard === 'function'
           ? voiceCallService.listVoiceCallsForCard.bind(voiceCallService)
@@ -136,11 +160,22 @@ async function handleVoiceCallsApi({
         });
       }
 
+      const callerCard = resolveActorCard(session, cardNumber);
+      if (!isValidSanadCard(callerCard)) {
+        return sendJson(400, {
+          ok: false,
+          message: 'رقم بطاقة المتصل يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
+        });
+      }
+
+      const rawCalleeCard = normalizeCard(body && body.calleeCard);
+      const calleeCard = isValidSanadCard(rawCalleeCard) ? rawCalleeCard : '';
       const callType = normalizeCallType(body && (body.callType || body.mediaType || body.mode));
+
       const result = voiceCallService.startVoiceCall(state, {
-        callerCard: normalizeCard(cardNumber || session.cardNumber || ''),
+        callerCard,
         callerName: session.subscriberName || '',
-        calleeCard: body && body.calleeCard,
+        calleeCard,
         calleeTarget: body && body.calleeTarget,
         channel: body && body.channel,
         callType
@@ -180,8 +215,8 @@ async function handleVoiceCallsApi({
       const result = voiceCallService.updateVoiceCallStatus(state, {
         callId: body && body.callId,
         status: body && body.status,
-        durationSec: body && body.durationSec,
-        actorCard: normalizeCard(cardNumber || session.cardNumber || '')
+        durationSec: parseDurationSec(body && body.durationSec),
+        actorCard: resolveActorCard(session, cardNumber)
       });
 
       if (!result || !result.ok) {

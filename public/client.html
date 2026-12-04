@@ -33,36 +33,36 @@
       gap: 7px;
       padding: 4px 12px;
       border-radius: 999px;
-      background-color: rgba(56, 189, 248, 0.22);
-      border: 1px solid rgba(125, 211, 252, 0.78);
-      color: #ffffff;
+      background-color: rgba(45, 212, 191, 0.14);
+      border: 1px solid rgba(45, 212, 191, 0.48);
+      color: #99f6e4;
       font-size: 13px;
       font-weight: 700;
       line-height: 1.2;
       text-decoration: none;
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.55), 0 0 26px rgba(56, 189, 248, 0.28);
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.22);
     }
 
     .status-connected.is-offline {
-      background-color: rgba(71, 85, 105, 0.28);
-      border-color: rgba(148, 163, 184, 0.45);
+      background-color: rgba(71, 85, 105, 0.24);
+      border-color: rgba(148, 163, 184, 0.4);
       color: #cbd5e1;
       box-shadow: none;
     }
 
     .calm-dot {
-      width: 9px;
-      height: 9px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
-      background-color: #7dd3fc;
+      background-color: #2dd4bf;
       opacity: 1;
-      box-shadow: 0 0 8px #38bdf8, 0 0 16px #38bdf8, 0 0 26px rgba(56, 189, 248, 0.9);
+      box-shadow: 0 0 8px rgba(45, 212, 191, 0.78);
     }
 
     .status-connected.is-offline .calm-dot {
       background-color: #64748b;
       box-shadow: none;
-      opacity: 0.7;
+      opacity: 0.75;
     }
 
     .quick-actions-row {
@@ -78,16 +78,16 @@
       gap: 6px;
       padding: 6px 12px;
       border-radius: 10px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      border: 1px solid rgba(45, 212, 191, 0.35);
       background: rgba(15, 23, 42, 0.85);
-      color: #e0f2fe;
+      color: #ccfbf1;
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
     }
 
     .quick-action-btn:hover {
-      border-color: rgba(125, 211, 252, 0.75);
+      border-color: rgba(45, 212, 191, 0.7);
       background: rgba(30, 41, 59, 0.92);
     }
 
@@ -173,9 +173,9 @@
       padding: 10px 14px;
       font-size: 13px;
       border-radius: 8px;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      background: rgba(14, 116, 144, 0.22);
-      color: #e0f2fe;
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      background: rgba(13, 148, 136, 0.18);
+      color: #ccfbf1;
       cursor: pointer;
     }
 
@@ -194,7 +194,7 @@
       margin-top: 10px;
       padding: 10px 12px;
       border-radius: 10px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      border: 1px solid rgba(45, 212, 191, 0.35);
       background: rgba(15, 23, 42, 0.75);
       font-size: 13px;
       color: #e2e8f0;
@@ -206,6 +206,28 @@
       color: #cbd5e1;
       text-align: center;
     }
+
+    .tier-badge-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .tier-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #0f172a;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+    }
+
+    .tier-pill.ess { border-color: rgba(56, 189, 248, 0.6); color: #bae6fd; }
+    .tier-pill.slv { border-color: rgba(203, 213, 225, 0.65); color: #f1f5f9; }
+    .tier-pill.gld { border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
+    .tier-pill.dmd { border-color: rgba(168, 85, 247, 0.65); color: #e9d5ff; }
   </style>
 </head>
 <body>
@@ -217,6 +239,7 @@
         <span id="protocolBadge" class="protocol-pill">بروتوكول جلسة دائمة v4</span>
       </div>
       <div class="header-actions">
+        <button id="sharePortalBtn" class="btn-ghost" type="button">مشاركة الرابط</button>
         <button id="langToggleBtn" class="btn-ghost" type="button">English</button>
         <button id="switchAccountBtn" class="btn-ghost hidden" type="button">تبديل الحساب</button>
       </div>
@@ -227,6 +250,13 @@
       <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
+
+      <div class="tier-badge-bar" aria-label="فئات الشرائح 88">
+        <span class="tier-pill ess">SIM-ESS • $0</span>
+        <span class="tier-pill slv">SIM-SLV • $2.5</span>
+        <span class="tier-pill gld">SIM-GLD • $5</span>
+        <span class="tier-pill dmd">SIM-DMD • $10</span>
+      </div>
 
       <label id="tierLabel" for="tier">فئة الرقم</label>
       <select id="tier">
@@ -262,7 +292,6 @@
       <div class="status-strip">
         <span id="statusValue" class="status-connected is-online">
           <span class="calm-dot" aria-hidden="true"></span>
-          <span id="statusPrefix">الحالة:</span>
           <span class="status-label">متصل</span>
         </span>
         <span id="connectionMetaBadge" class="sync-tag">جلسة دائمة v4</span>
@@ -293,9 +322,9 @@
           </div>
 
           <div class="quick-actions-row" role="group" aria-label="إجراءات سريعة للمكالمات والمجموعات">
-            <button type="button" class="quick-action-btn" id="quickVoiceCallBtn">🔊 اتصال صوتي</button>
-            <button type="button" class="quick-action-btn" id="quickVideoCallBtn">📹 مكالمة فيديو</button>
-            <button type="button" class="quick-action-btn" id="quickGroupsBtn">🌐 المجموعات والمجتمعات</button>
+            <button type="button" class="quick-action-btn" id="quickVoiceCallBtn">اتصال صوتي</button>
+            <button type="button" class="quick-action-btn" id="quickVideoCallBtn">مكالمة فيديو</button>
+            <button type="button" class="quick-action-btn" id="quickGroupsBtn">المجموعات والمجتمعات</button>
           </div>
 
           <div id="callProtocolBanner" class="call-strip-box hidden" role="status" aria-live="polite"></div>
@@ -344,19 +373,20 @@
         </div>
       </div>
 
-      <!-- Tab 2: Sanad Radio -->
+      <!-- Tab 2: Sanad Radio & Prayer Times -->
       <div id="tab-radio" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnRadio">
         <div class="card-box">
-          <strong id="radioHeading">راديو سند</strong>
+          <strong id="radioHeading">راديو سند ومواقيت الصلاة</strong>
           <div id="radioTitle" class="muted mt-6"></div>
           <div id="radioStreamStatus" class="muted mt-6"></div>
+          <div id="prayerTimesInline" class="muted mt-6"></div>
         </div>
       </div>
 
       <!-- Tab 3: Weather & Markets -->
       <div id="tab-market" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
-          <strong id="weatherMarketHeading">الطقس والأسواق</strong>
+          <strong id="weatherMarketHeading">الطقس والأسواق والبورصة</strong>
           <div id="weatherText" class="muted mt-6"></div>
           <div id="marketText" class="muted mt-6"></div>
         </div>
@@ -380,6 +410,9 @@
   </main>
 
   <script src="/sanad-tabs.js"></script>
+  <script src="/radio-playlist.js"></script>
+  <script src="/sanad-radio-service.js"></script>
+  <script src="/sanad-hub-clean.js"></script>
   <script>
     (() => {
       'use strict';
@@ -395,6 +428,7 @@
       const attachInput = document.getElementById('attachmentFileInput');
       const statusTextEl = document.getElementById('voiceStatusText');
       const langToggleBtn = document.getElementById('langToggleBtn');
+      const sharePortalBtn = document.getElementById('sharePortalBtn');
 
       window.__sanadPendingAttachment = null;
 
@@ -465,6 +499,23 @@
         }
       }
 
+      sharePortalBtn?.addEventListener('click', async () => {
+        const shareUrl = window.location.href;
+        const shareTitle = 'منظومة سند -- بوابة المشتركين';
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: shareTitle, text: shareTitle, url: shareUrl });
+            return;
+          }
+        } catch (_) {}
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(shareUrl);
+          }
+        } catch (_) {}
+        showCallBanner(`رابط منظومة سند جاهز للمشاركة: ${shareUrl}`);
+      });
+
       document.getElementById('quickVoiceCallBtn')?.addEventListener('click', () => {
         showCallBanner('وضع المكالمة الصوتية جاهز عبر بروتوكول الجلسة والمكالمات؛ اختر جهة الاتصال أو ابدأ الجلسة.');
       });
@@ -513,7 +564,7 @@
         }
 
         if (msgBox && !msgBox.value.trim()) {
-          msgBox.value = `📎 مرفق: ${names}`;
+          msgBox.value = `مرفق: ${names}`;
         }
 
         const baseAttachment = {

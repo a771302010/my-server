@@ -9,19 +9,19 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="إدارة سند" />
 
-  <link rel="manifest" href="/admin-manifest.webmanifest?v=12.6.10" />
-  <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg?v=12.6.10" />
-  <link rel="apple-touch-icon" href="/icons/admin-icon.jpg?v=12.6.10" />
+  <link rel="manifest" href="/admin-manifest.webmanifest?v=12.6.11" />
+  <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg?v=12.6.11" />
+  <link rel="apple-touch-icon" href="/icons/admin-icon.jpg?v=12.6.11" />
 
-  <title>منظومة سند -- لوحة الإدارة المركزية</title>
+  <title>منظومة سند -- لوحة الإدارة المركزية ورئيس مجلس الإدارة</title>
 
   <style>
     :root {
-      --bg-page: #111827;
-      --bg-card: #1f2937;
-      --bg-panel: #0b1120;
-      --border-main: #374151;
-      --border-input: #4b5563;
+      --bg-page: #0b1120;
+      --bg-card: #111827;
+      --bg-panel: #070d19;
+      --border-main: #293548;
+      --border-input: #3b4b63;
       --text-main: #f9fafb;
       --text-muted: #9ca3af;
       --text-label: #e5e7eb;
@@ -30,6 +30,9 @@
       --title-amber: #f59e0b;
       --accent-sky: #0284c7;
       --accent-sky-hover: #0369a1;
+      --accent-teal: #0d9488;
+      --accent-teal-hover: #0f766e;
+      --accent-violet: #7c3aed;
     }
 
     *,
@@ -54,7 +57,7 @@
 
     .box {
       width: 100%;
-      max-width: 820px;
+      max-width: 880px;
       margin: 14px auto;
       background: var(--bg-card);
       border: 1px solid var(--border-main);
@@ -81,7 +84,7 @@
     }
 
     h2.sec-title {
-      margin: 16px 0 8px;
+      margin: 18px 0 8px;
       font-size: 15.5px;
       color: #7dd3fc;
       border-bottom: 1px solid var(--border-main);
@@ -90,7 +93,7 @@
 
     .badge {
       font-size: 12px;
-      padding: 4px 10px;
+      padding: 4px 11px;
       border-radius: 999px;
       background: rgba(2, 132, 199, 0.18);
       border: 1px solid rgba(56, 189, 248, 0.45);
@@ -99,9 +102,9 @@
     }
 
     .badge.is-active {
-      background: rgba(217, 119, 6, 0.18);
-      border-color: rgba(245, 158, 11, 0.6);
-      color: #fde68a;
+      background: rgba(45, 212, 191, 0.16);
+      border-color: rgba(45, 212, 191, 0.55);
+      color: #99f6e4;
     }
 
     .badge.is-error {
@@ -112,8 +115,52 @@
 
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
       gap: 12px;
+    }
+
+    .tiers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .tier-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-main);
+      border-radius: 10px;
+      padding: 11px;
+    }
+
+    .tier-card.tier-ess { border-top: 3px solid #38bdf8; }
+    .tier-card.tier-slv { border-top: 3px solid #cbd5e1; }
+    .tier-card.tier-gld { border-top: 3px solid #f59e0b; }
+    .tier-card.tier-dmd { border-top: 3px solid #a855f7; }
+
+    .tier-code {
+      font-size: 12px;
+      font-weight: 700;
+      color: #93c5fd;
+    }
+
+    .tier-name {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .tier-price {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fde68a;
+      margin-top: 4px;
+    }
+
+    .tier-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
     }
 
     .sec-card {
@@ -122,6 +169,30 @@
       border-radius: 10px;
       padding: 12px;
       margin-top: 10px;
+    }
+
+    .perm-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .perm-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #0b1324;
+      border: 1px solid #1e293b;
+      font-size: 13px;
+    }
+
+    .perm-item input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      accent-color: #2dd4bf;
     }
 
     label {
@@ -145,7 +216,7 @@
       border-radius: 8px;
       border: 1px solid var(--border-input);
       margin-top: 6px;
-      background: #060a14;
+      background: #050912;
       color: #ffffff;
       font-family: inherit;
       font-size: 15px;
@@ -175,7 +246,7 @@
       color: #ffffff;
       border: 0;
       font-family: inherit;
-      font-size: 14.5px;
+      font-size: 14px;
       font-weight: bold;
       cursor: pointer;
       line-height: 1.4;
@@ -196,12 +267,12 @@
     }
 
     button.secondary {
-      background: var(--border-main);
-      border: 1px solid #6b7280;
+      background: #1e293b;
+      border: 1px solid #475569;
     }
 
     button.secondary:hover:not(:disabled) {
-      background: #4b5563;
+      background: #334155;
     }
 
     button.sky {
@@ -212,16 +283,24 @@
       background: var(--accent-sky-hover);
     }
 
+    button.teal {
+      background: var(--accent-teal);
+    }
+
+    button.teal:hover:not(:disabled) {
+      background: var(--accent-teal-hover);
+    }
+
+    button.violet {
+      background: var(--accent-violet);
+    }
+
     button.approve {
       flex: 0 0 auto;
       padding: 8px 12px;
       font-size: 13.5px;
       background: var(--accent-sky);
       margin-top: 8px;
-    }
-
-    button.approve:hover:not(:disabled) {
-      background: var(--accent-sky-hover);
     }
 
     .summary-strip {
@@ -254,6 +333,47 @@
       overflow-x: auto;
     }
 
+    .user-preview-box {
+      display: none;
+      margin-top: 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      background: #060b16;
+      overflow: hidden;
+    }
+
+    .user-preview-box.is-open {
+      display: block;
+    }
+
+    .user-preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border-main);
+      font-size: 13px;
+      color: #99f6e4;
+      font-weight: 700;
+    }
+
+    .user-preview-bar button {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .user-preview-frame {
+      width: 100%;
+      height: 520px;
+      border: 0;
+      display: block;
+      background: #090d16;
+    }
+
     .filter-row {
       display: flex;
       flex-wrap: wrap;
@@ -283,7 +403,7 @@
     }
 
     .report-box {
-      background: #060a14;
+      background: #050912;
       border: 1px solid rgba(125, 211, 252, 0.25);
       border-radius: 8px;
       padding: 10px;
@@ -307,10 +427,6 @@
       border-bottom: 0;
     }
 
-    .row-meta {
-      display: block;
-    }
-
     pre {
       background: var(--bg-panel);
       border: 1px solid var(--border-main);
@@ -327,18 +443,72 @@
 <body>
   <main class="box">
     <div class="header-row">
-      <h1>لوحة إدارة منظومة سند المركزية (مسار الإدارة المفصول /admin)</h1>
+      <h1>لوحة إدارة منظومة سند -- صلاحيات رئيس مجلس الإدارة (/admin)</h1>
       <span class="badge" id="sessionStatusBadge">بانتظار رمز الإدارة</span>
     </div>
 
     <div class="sec-card">
-      <label for="adminSecret">رمز الإدارة (Admin Secret)</label>
+      <label for="adminSecret">رمز الإدارة / رئيس مجلس الإدارة (Admin Secret)</label>
       <input id="adminSecret" type="password" placeholder="أدخل رمز الإدارة" autocomplete="off" />
 
       <div class="btn-row">
         <button id="loadBtn" class="secondary" type="button">تحديث البيانات المركزية والتقارير</button>
+        <button id="openUserPortalBtn" class="teal" type="button">الدخول إلى شاشة المستخدمين (مدمج)</button>
+        <button id="openUserTabBtn" class="sky" type="button">فتح بوابة المستخدمين في تبويب جديد</button>
         <button id="copyOutBtn" class="secondary" type="button">نسخ سجل الاستجابة</button>
         <button id="clearSessionBtn" class="secondary" type="button">مسح رمز الجلسة</button>
+      </div>
+
+      <div class="user-preview-box" id="userPreviewBox">
+        <div class="user-preview-bar">
+          <span>معاينة ودخول مباشر إلى شاشة المستخدمين (88XXXXXX)</span>
+          <div>
+            <button type="button" class="secondary" id="reloadUserFrameBtn">تحديث الشاشة</button>
+            <button type="button" class="secondary" id="closeUserFrameBtn">إغلاق الشاشة</button>
+          </div>
+        </div>
+        <iframe class="user-preview-frame" id="userPreviewFrame" title="شاشة المستخدمين سند" loading="lazy"></iframe>
+      </div>
+    </div>
+
+    <h2 class="sec-title">صلاحيات رئيس مجلس الإدارة والتحكم الكامل بالمنظومة</h2>
+    <div class="sec-card">
+      <div class="perm-list">
+        <label class="perm-item"><input type="checkbox" id="permIssueCards" checked /> إصدار واعتماد وتعليق أرقام 88</label>
+        <label class="perm-item"><input type="checkbox" id="permPricing" checked /> اعتماد التسعيرة وفئات البطاقات</label>
+        <label class="perm-item"><input type="checkbox" id="permBroadcast" checked /> إدارة الراديو والأذان والنشرات</label>
+        <label class="perm-item"><input type="checkbox" id="permUserView" checked /> الدخول ومعاينة شاشة المستخدمين</label>
+      </div>
+      <div class="btn-row">
+        <button id="saveChairmanPolicyBtn" class="violet" type="button">حفظ واعتماد صلاحيات رئيس مجلس الإدارة</button>
+      </div>
+    </div>
+
+    <h2 class="sec-title">فئات الشرائح 88 والتسعيرة المعتمدة</h2>
+    <div class="tiers-grid">
+      <div class="tier-card tier-ess">
+        <div class="tier-code">88 • SIM-ESS</div>
+        <div class="tier-name">القياسية الأساسية</div>
+        <div class="tier-price">$0</div>
+        <div class="tier-desc">رقم 88 من 8 أرقام والخدمات الأساسية المفعلة.</div>
+      </div>
+      <div class="tier-card tier-slv">
+        <div class="tier-code">88 • SIM-SLV</div>
+        <div class="tier-name">الفضية</div>
+        <div class="tier-price">$2.5</div>
+        <div class="tier-desc">مزايا موسعة للمشتركين والمجموعات والخدمات.</div>
+      </div>
+      <div class="tier-card tier-gld">
+        <div class="tier-code">88 • SIM-GLD</div>
+        <div class="tier-name">الذهبية</div>
+        <div class="tier-price">$5</div>
+        <div class="tier-desc">أولوية عالية في الخدمات والاتصال والبث.</div>
+      </div>
+      <div class="tier-card tier-dmd">
+        <div class="tier-code">88 • SIM-DMD</div>
+        <div class="tier-name">الماسية والخاصة VIP</div>
+        <div class="tier-price">$10</div>
+        <div class="tier-desc">الفئة العليا والخاصة للأرقام المميزة وكبار المشتركين.</div>
       </div>
     </div>
 
@@ -422,6 +592,8 @@
       'use strict';
 
       const SESSION_SECRET_KEY = 'sanad_admin_session_secret_v1';
+      const CHAIRMAN_POLICY_KEY = 'sanad_chairman_policy_v1';
+
       const outEl = document.getElementById('out');
       const ordersPanel = document.getElementById('ordersPanel');
       const ordersFilterInput = document.getElementById('ordersFilterInput');
@@ -432,6 +604,19 @@
       const broadcastBtn = document.getElementById('broadcastBtn');
       const loadBtn = document.getElementById('loadBtn');
       const clearSessionBtn = document.getElementById('clearSessionBtn');
+      const openUserPortalBtn = document.getElementById('openUserPortalBtn');
+      const openUserTabBtn = document.getElementById('openUserTabBtn');
+      const closeUserFrameBtn = document.getElementById('closeUserFrameBtn');
+      const reloadUserFrameBtn = document.getElementById('reloadUserFrameBtn');
+      const userPreviewBox = document.getElementById('userPreviewBox');
+      const userPreviewFrame = document.getElementById('userPreviewFrame');
+      const saveChairmanPolicyBtn = document.getElementById('saveChairmanPolicyBtn');
+
+      const permIssueCards = document.getElementById('permIssueCards');
+      const permPricing = document.getElementById('permPricing');
+      const permBroadcast = document.getElementById('permBroadcast');
+      const permUserView = document.getElementById('permUserView');
+
       const secretInput = document.getElementById('adminSecret');
       const subNameInput = document.getElementById('subName');
       const tierSelect = document.getElementById('tierSelect');
@@ -450,7 +635,7 @@
       const repOrders = document.getElementById('repOrders');
 
       let cachedOrders = [];
-      let isApproving = false;
+      let isBusy = false;
 
       function toAsciiDigits(value) {
         return String(value === undefined || value === null ? '' : value)
@@ -466,6 +651,16 @@
         const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
         if (savedSecret && !secretInput.value) {
           secretInput.value = savedSecret;
+        }
+        const savedPolicy = localStorage.getItem(CHAIRMAN_POLICY_KEY);
+        if (savedPolicy) {
+          const p = JSON.parse(savedPolicy);
+          if (p && typeof p === 'object') {
+            if (permIssueCards) permIssueCards.checked = p.issueCards !== false;
+            if (permPricing) permPricing.checked = p.pricing !== false;
+            if (permBroadcast) permBroadcast.checked = p.broadcast !== false;
+            if (permUserView) permUserView.checked = p.userView !== false;
+          }
         }
       } catch (_) {}
 
@@ -484,6 +679,11 @@
         if (stateClass) {
           badgeEl.classList.add(stateClass);
         }
+      }
+
+      function writeOutput(payload) {
+        outEl.textContent =
+          typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
       }
 
       function updateSummaryAndReports(data) {
@@ -526,11 +726,6 @@
         }
       }
 
-      function writeOutput(payload) {
-        outEl.textContent =
-          typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-      }
-
       async function adminPost(url, body) {
         const secret = getSecret();
         const res = await fetch(url, {
@@ -540,7 +735,7 @@
             'Content-Type': 'application/json',
             'x-admin-secret': secret
           },
-          body: JSON.stringify(body)
+          body: JSON.stringify(body || {})
         });
         let data = {};
         try {
@@ -549,7 +744,7 @@
           data = { ok: res.ok, status: res.status };
         }
         if (res.ok && data && data.ok !== false) {
-          setBadge('جلسة إدارة نشطة', 'is-active');
+          setBadge('رئيس مجلس الإدارة • نشط', 'is-active');
         } else if (res.status === 401 || res.status === 403) {
           setBadge('رمز الإدارة غير صحيح', 'is-error');
         }
@@ -602,8 +797,6 @@
           row.className = 'row-item';
 
           const meta = document.createElement('div');
-          meta.className = 'row-meta';
-
           const isPending = order.status === 'pending_payment';
           const statusText = isPending
             ? 'بانتظار الدفع / الاعتماد'
@@ -613,8 +806,11 @@
           idStrong.textContent = order.orderId || '';
           meta.appendChild(idStrong);
 
-          const detailsText = ` | فئة: ${order.tier || '-'} ($${order.priceUsd ?? '-'}) | ${statusText}${order.subscriberName ? ' | ' + order.subscriberName : ''}`;
-          meta.appendChild(document.createTextNode(detailsText));
+          meta.appendChild(
+            document.createTextNode(
+              ` | فئة: ${order.tier || '-'} ($${order.priceUsd ?? '-'}) | ${statusText}${order.subscriberName ? ' | ' + order.subscriberName : ''}`
+            )
+          );
           row.appendChild(meta);
 
           if (isPending && order.orderId) {
@@ -630,25 +826,6 @@
         });
       }
 
-      async function approveOrder(orderId, buttonEl) {
-        if (isApproving) return;
-        isApproving = true;
-        if (buttonEl) buttonEl.disabled = true;
-        try {
-          const { data } = await adminPost('/api/admin/orders/approve', {
-            adminSecret: getSecret(),
-            orderId
-          });
-          writeOutput(data);
-          await loadOverview();
-        } catch (err) {
-          writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر اعتماد الطلب' });
-          if (buttonEl) buttonEl.disabled = false;
-        } finally {
-          isApproving = false;
-        }
-      }
-
       async function loadOverview() {
         if (!getSecret()) {
           writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
@@ -656,9 +833,7 @@
         }
         loadBtn.disabled = true;
         try {
-          const { data } = await adminPost('/api/admin/overview', {
-            adminSecret: getSecret()
-          });
+          const { data } = await adminPost('/api/admin/overview', {});
           writeOutput(data);
           updateSummaryAndReports(data);
           renderOrders(data && data.paidOrders);
@@ -669,15 +844,81 @@
         }
       }
 
+      async function approveOrder(orderId, buttonEl) {
+        if (isBusy) return;
+        isBusy = true;
+        if (buttonEl) buttonEl.disabled = true;
+        try {
+          const { data } = await adminPost('/api/admin/orders/approve', { orderId });
+          writeOutput(data);
+          await loadOverview();
+        } catch (err) {
+          writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر اعتماد الطلب' });
+          if (buttonEl) buttonEl.disabled = false;
+        } finally {
+          isBusy = false;
+        }
+      }
+
+      openUserPortalBtn?.addEventListener('click', () => {
+        if (permUserView && !permUserView.checked) {
+          writeOutput({ ok: false, error: 'صلاحية الدخول إلى شاشة المستخدمين معطلة حالياً.' });
+          return;
+        }
+        if (userPreviewBox && userPreviewFrame) {
+          userPreviewBox.classList.add('is-open');
+          if (!userPreviewFrame.src) {
+            userPreviewFrame.src = '/client';
+          }
+        }
+      });
+
+      reloadUserFrameBtn?.addEventListener('click', () => {
+        if (userPreviewFrame) {
+          userPreviewFrame.src = '/client?t=' + Date.now();
+        }
+      });
+
+      closeUserFrameBtn?.addEventListener('click', () => {
+        userPreviewBox?.classList.remove('is-open');
+      });
+
+      openUserTabBtn?.addEventListener('click', () => {
+        window.open('/client', '_blank', 'noopener,noreferrer');
+      });
+
+      saveChairmanPolicyBtn?.addEventListener('click', async () => {
+        const policy = {
+          role: 'CHAIRMAN_OF_BOARD',
+          issueCards: Boolean(permIssueCards && permIssueCards.checked),
+          pricing: Boolean(permPricing && permPricing.checked),
+          broadcast: Boolean(permBroadcast && permBroadcast.checked),
+          userView: Boolean(permUserView && permUserView.checked),
+          tiers: { ESS: 0, SLV: 2.5, GLD: 5, DMD: 10 },
+          updatedAt: new Date().toISOString()
+        };
+        try {
+          localStorage.setItem(CHAIRMAN_POLICY_KEY, JSON.stringify(policy));
+        } catch (_) {}
+
+        if (getSecret()) {
+          try {
+            await adminPost('/api/admin/broadcast-update', {
+              chairmanPolicy: policy
+            });
+          } catch (_) {}
+        }
+        setBadge('صلاحيات رئيس مجلس الإدارة معتمدة', 'is-active');
+        writeOutput({ ok: true, message: 'تم حفظ صلاحيات رئيس مجلس الإدارة وفئات الشرائح 88.', policy });
+      });
+
       ordersPanel.addEventListener('click', (event) => {
         const btn = event.target.closest('button.approve');
         if (!btn || !btn.dataset.orderId) return;
         approveOrder(btn.dataset.orderId, btn);
       });
 
-      ordersFilterInput?.addEventListener('input', () => {
-        renderOrders();
-      });
+      ordersFilterInput?.addEventListener('input', () => renderOrders());
 
       resetFilterBtn?.addEventListener('click', () => {
         if (ordersFilterInput) ordersFilterInput.value = '';
@@ -717,7 +958,6 @@
         issueBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/cards/issue', {
-            adminSecret: getSecret(),
             tier: tierSelect.value,
             subscriberName: subNameInput.value.trim()
           });
@@ -747,7 +987,6 @@
         cardStatusBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/cards/status', {
-            adminSecret: getSecret(),
             cardNumber: cleanCard,
             status: cardStatusSelect.value
           });
@@ -770,7 +1009,6 @@
         broadcastBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/broadcast-update', {
-            adminSecret: getSecret(),
             weather: broadcastWeatherInput.value.trim(),
             marketNote: broadcastMarketNoteInput.value.trim()
           });

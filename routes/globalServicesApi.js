@@ -1,136 +1,179 @@
 'use strict';
 
-const {
+const DEFAULT_REGIONS = Object.freeze({
+  YE: Object.freeze({
+    countryCode: 'YE',
+    countryNameAr: 'اليمن',
+    city: 'وادي العين / حضرموت',
+    timezone: 'Asia/Aden',
+    lat: 15.65,
+    lon: 48.62,
+    elevationMeters: 620
+  }),
+  SA: Object.freeze({
+    countryCode: 'SA',
+    countryNameAr: 'السعودية',
+    city: 'الرياض',
+    timezone: 'Asia/Riyadh',
+    lat: 24.7136,
+    lon: 46.6753,
+    elevationMeters: 612
+  }),
+  AE: Object.freeze({
+    countryCode: 'AE',
+    countryNameAr: 'الإمارات',
+    city: 'دبي',
+    timezone: 'Asia/Dubai',
+    lat: 25.2048,
+    lon: 55.2708,
+    elevationMeters: 5
+  }),
+  EG: Object.freeze({
+    countryCode: 'EG',
+    countryNameAr: 'مصر',
+    city: 'القاهرة',
+    timezone: 'Africa/Cairo',
+    lat: 30.0444,
+    lon: 31.2357,
+    elevationMeters: 23
+  }),
+  TR: Object.freeze({
+    countryCode: 'TR',
+    countryNameAr: 'تركيا',
+    city: 'إسطنبول',
+    timezone: 'Europe/Istanbul',
+    lat: 41.0082,
+    lon: 28.9784,
+    elevationMeters: 40
+  }),
+  US: Object.freeze({
+    countryCode: 'US',
+    countryNameAr: 'الولايات المتحدة',
+    city: 'نيويورك',
+    timezone: 'America/New_York',
+    lat: 40.7128,
+    lon: -74.006,
+    elevationMeters: 10
+  }),
+  CN: Object.freeze({
+    countryCode: 'CN',
+    countryNameAr: 'الصين',
+    city: 'بكين',
+    timezone: 'Asia/Shanghai',
+    lat: 39.9042,
+    lon: 116.4074,
+    elevationMeters: 43
+  })
+});
+
+function toFiniteOrNull(val) {
+  if (val === undefined || val === null || String(val).trim() === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+}
+
+function normalizeRegionContext(input = {}) {
+  const src = input && typeof input === 'object' ? input : {};
+  const rawCode = String(src.countryCode || 'YE').trim().toUpperCase();
+  const base = DEFAULT_REGIONS[rawCode] || DEFAULT_REGIONS.YE;
+
+  const lat = toFiniteOrNull(src.lat);
+  const lon = toFiniteOrNull(src.lon);
+  const elevationMeters = toFiniteOrNull(src.elevationMeters);
+
+  return {
+    countryCode: DEFAULT_REGIONS[rawCode] ? rawCode : base.countryCode,
+    countryNameAr: src.countryNameAr || base.countryNameAr,
+    city: String(src.city || '').trim() || base.city,
+    timezone: String(src.timezone || '').trim() || base.timezone,
+    lat: lat !== null ? lat : base.lat,
+    lon: lon !== null ? lon : base.lon,
+    elevationMeters: elevationMeters !== null ? elevationMeters : base.elevationMeters
+  };
+}
+
+function buildGlobalMarketSnapshot(items = []) {
+  const list = Array.isArray(items) ? items : [];
+  return {
+    updatedAt: new Date().toISOString(),
+    source: 'SANAD-GLOBAL-MARKET-HUB',
+    currencyBase: 'USD',
+    items: list.map((item) => {
+      const change = Number(item && item.changePercent);
+      const safeChange = Number.isFinite(change) ? change : 0;
+      return {
+        symbol: String((item && item.symbol) || '').trim(),
+        name: String((item && item.name) || '').trim(),
+        price: Number(item && item.price) || 0,
+        currency: String((item && item.currency) || 'USD').trim(),
+        changePercent: safeChange,
+        trend: safeChange > 0 ? 'up' : safeChange < 0 ? 'down' : 'flat'
+      };
+    }),
+    marketNote: ''
+  };
+}
+
+function buildComprehensiveWeatherSnapshot(region, defaults = {}) {
+  const safeRegion = normalizeRegionContext(region);
+  const d = defaults && typeof defaults === 'object' ? defaults : {};
+
+  return {
+    region: safeRegion,
+    updatedAt: new Date().toISOString(),
+    summary: String(d.summary || 'أحوال جوية مستقرة').trim(),
+    temperatureC: toFiniteOrNull(d.temperatureC) ?? 20,
+    humidityPercent: toFiniteOrNull(d.humidityPercent) ?? 45,
+    windKmh: toFiniteOrNull(d.windKmh) ?? 12,
+    altitudeMeters: toFiniteOrNull(d.altitudeMeters) ?? safeRegion.elevationMeters,
+    marine: {
+      seaState: String(d.seaState || 'متابعة بحرية عامة').trim(),
+      waveHeightMeters: toFiniteOrNull(d.waveHeightMeters) ?? 1.0,
+      tideStatus: String(d.tideStatus || 'مستقر').trim(),
+      nextHighTide: String(d.nextHighTide || '--:--').trim(),
+      nextLowTide: String(d.nextLowTide || '--:--').trim()
+    }
+  };
+}
+
+function buildPrayerTimesSnapshot(region, prayers = {}) {
+  const safeRegion = normalizeRegionContext(region);
+  const p = prayers && typeof prayers === 'object' ? prayers : {};
+
+  return {
+    region: safeRegion,
+    timezone: safeRegion.timezone,
+    updatedAt: new Date().toISOString(),
+    timings: {
+      fajr: String(p.fajr || '05:08').trim(),
+      dhuhr: String(p.dhuhr || '11:56').trim(),
+      asr: String(p.asr || '15:12').trim(),
+      maghrib: String(p.maghrib || '17:34').trim(),
+      isha: String(p.isha || '18:52').trim()
+    }
+  };
+}
+
+function buildRadioDirectory() {
+  return {
+    updatedAt: new Date().toISOString(),
+    primaryChannels: [
+      {
+        id: 'sanad-fm-main',
+        name: 'راديو سند إف إم',
+        streamTitle: 'البث الرئيسي لمنظومة سند',
+        mode: 'five_segments_continuous',
+        continuousLoop: true,
+        status: 'active'
+      }
+    ]
+  };
+}
+
+module.exports = {
   normalizeRegionContext,
   buildGlobalMarketSnapshot,
   buildComprehensiveWeatherSnapshot,
   buildPrayerTimesSnapshot,
   buildRadioDirectory
-} = require('../services/globalServicesHub');
-
-let storeRef = null;
-try {
-  storeRef = require('../core/store');
-} catch (_) {}
-
-const SAMPLE_GLOBAL_MARKETS = Object.freeze([
-  Object.freeze({ symbol: 'XAU/USD', name: 'الذهب الفوري', price: 2645.8, currency: 'USD', changePercent: 0.64 }),
-  Object.freeze({ symbol: 'BRENT', name: 'خام برنت', price: 73.4, currency: 'USD', changePercent: -0.42 }),
-  Object.freeze({ symbol: 'SPX', name: 'S&P 500', price: 6042.5, currency: 'USD', changePercent: 0.38 }),
-  Object.freeze({ symbol: 'NDX', name: 'Nasdaq 100', price: 21180.0, currency: 'USD', changePercent: -0.21 }),
-  Object.freeze({ symbol: 'EUR/USD', name: 'اليورو مقابل الدولار', price: 1.084, currency: 'USD', changePercent: 0.15 })
-]);
-
-const SAMPLE_PRAYER_BY_COUNTRY = Object.freeze({
-  YE: Object.freeze({ fajr: '05:08', dhuhr: '11:56', asr: '15:12', maghrib: '17:34', isha: '18:52' }),
-  SA: Object.freeze({ fajr: '05:14', dhuhr: '12:08', asr: '15:16', maghrib: '17:26', isha: '18:56' }),
-  AE: Object.freeze({ fajr: '05:24', dhuhr: '12:12', asr: '15:18', maghrib: '17:29', isha: '18:48' }),
-  EG: Object.freeze({ fajr: '05:06', dhuhr: '11:48', asr: '14:44', maghrib: '16:56', isha: '18:16' }),
-  TR: Object.freeze({ fajr: '05:52', dhuhr: '12:42', asr: '15:14', maghrib: '17:28', isha: '18:52' }),
-  US: Object.freeze({ fajr: '05:42', dhuhr: '11:52', asr: '14:38', maghrib: '16:45', isha: '18:10' }),
-  CN: Object.freeze({ fajr: '05:38', dhuhr: '12:12', asr: '14:55', maghrib: '17:02', isha: '18:30' })
-});
-
-function readQueryParam(query, key) {
-  if (!query || !key) return '';
-  if (typeof query.get === 'function') {
-    return String(query.get(key) || '').trim();
-  }
-  return String(query[key] || '').trim();
-}
-
-function buildDefaultWeatherForRegion(region) {
-  if (region.countryCode === 'YE') {
-    return {
-      summary: 'صحو إلى غائم جزئياً ومعتدل نهاراً وبارد ليلاً في المرتفعات',
-      temperatureC: 19,
-      humidityPercent: 42,
-      windKmh: 14,
-      altitudeMeters: region.elevationMeters ?? 2250,
-      seaState: 'مستقر في البحر الأحمر وخليج عدن مع رياح موسمية معتدلة',
-      waveHeightMeters: 1.2,
-      tideStatus: 'مد معتدل',
-      nextHighTide: '09:40',
-      nextLowTide: '16:15'
-    };
-  }
-
-  return {
-    summary: 'أحوال جوية مستقرة بحسب المنطقة المحددة',
-    temperatureC: 22,
-    humidityPercent: 50,
-    windKmh: 15,
-    altitudeMeters: region.elevationMeters ?? 120,
-    seaState: 'مراقبة بحرية عامة حسب النطاق الجغرافي',
-    waveHeightMeters: 1.0,
-    tideStatus: 'متابعة دورية',
-    nextHighTide: '--:--',
-    nextLowTide: '--:--'
-  };
-}
-
-function getBroadcastOverrides() {
-  const st = storeRef && storeRef.state && typeof storeRef.state === 'object' ? storeRef.state : null;
-  if (!st) {
-    return { weatherOverride: '', marketNote: '', radioOverride: null };
-  }
-  const mw = st.marketAndWeather && typeof st.marketAndWeather === 'object' ? st.marketAndWeather : {};
-  const rd = st.radio && typeof st.radio === 'object' ? st.radio : null;
-  return {
-    weatherOverride: typeof mw.weather === 'string' ? mw.weather.trim() : '',
-    marketNote: typeof mw.marketNote === 'string' ? mw.marketNote.trim() : '',
-    radioOverride: rd ? Object.assign({}, rd) : null
-  };
-}
-
-async function handleGlobalServicesApi({ pathname, method, query, sendJson }) {
-  if (pathname !== '/api/services/global-hub' || method !== 'GET') {
-    return false;
-  }
-
-  const rawCountry = readQueryParam(query, 'country') || readQueryParam(query, 'countryCode') || 'YE';
-  const region = normalizeRegionContext({
-    countryCode: rawCountry,
-    city: readQueryParam(query, 'city'),
-    timezone: readQueryParam(query, 'timezone'),
-    lat: readQueryParam(query, 'lat') || null,
-    lon: readQueryParam(query, 'lon') || null,
-    elevationMeters: readQueryParam(query, 'elevationMeters') || null
-  });
-
-  const weatherDefaults = buildDefaultWeatherForRegion(region);
-  const { weatherOverride, marketNote, radioOverride } = getBroadcastOverrides();
-  if (weatherOverride) {
-    weatherDefaults.summary = weatherOverride;
-  }
-
-  const prayersDefaults =
-    SAMPLE_PRAYER_BY_COUNTRY[region.countryCode] ||
-    { fajr: '05:15', dhuhr: '12:05', asr: '15:10', maghrib: '17:30', isha: '18:55' };
-
-  const marketsSnapshot = buildGlobalMarketSnapshot(SAMPLE_GLOBAL_MARKETS);
-  if (marketNote) {
-    marketsSnapshot.marketNote = marketNote;
-  }
-
-  const radioDirectory = buildRadioDirectory();
-  if (radioOverride && (radioOverride.stationName || radioOverride.streamTitle) && radioDirectory.primaryChannels[0]) {
-    radioDirectory.primaryChannels[0] = Object.assign({}, radioDirectory.primaryChannels[0], {
-      name: radioOverride.stationName || radioDirectory.primaryChannels[0].name,
-      streamTitle: radioOverride.streamTitle || ''
-    });
-  }
-
-  return sendJson(200, {
-    ok: true,
-    region,
-    markets: marketsSnapshot,
-    weather: buildComprehensiveWeatherSnapshot(region, weatherDefaults),
-    prayerTimes: buildPrayerTimesSnapshot(region, prayersDefaults),
-    radio: radioDirectory
-  });
-}
-
-module.exports = {
-  handleGlobalServicesApi
 };

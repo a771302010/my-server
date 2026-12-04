@@ -59,11 +59,11 @@
     .box {
       width: 100%;
       max-width: 880px;
-      margin: 14px auto;
+      margin: 12px auto 24px;
       background: var(--bg-card);
       border: 1px solid var(--border-main);
       border-radius: 14px;
-      padding: 18px 16px 120px;
+      padding: 16px 14px 48px;
       overflow-x: hidden;
     }
 
@@ -240,7 +240,7 @@
     }
 
     button {
-      flex: 1 1 170px;
+      flex: 1 1 160px;
       max-width: 100%;
       padding: 11px 14px;
       border-radius: 8px;
@@ -336,7 +336,8 @@
       font-size: 14px;
       line-height: 1.65;
       word-break: break-word;
-      overflow-x: auto;
+      max-height: 320px;
+      overflow: auto;
     }
 
     .user-preview-box {
@@ -344,7 +345,7 @@
       margin-top: 12px;
       border-radius: 10px;
       border: 1px solid rgba(45, 212, 191, 0.45);
-      background: #060b16;
+      background: #0b1120;
       overflow: hidden;
     }
 
@@ -366,6 +367,12 @@
       font-weight: 700;
     }
 
+    .user-preview-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .user-preview-bar button {
       flex: 0 0 auto;
       padding: 6px 10px;
@@ -374,7 +381,7 @@
 
     .user-preview-frame {
       width: 100%;
-      height: 520px;
+      height: min(62vh, 460px);
       border: 0;
       display: block;
       background: #090d16;
@@ -438,6 +445,7 @@
       border: 1px solid var(--border-main);
       padding: 12px;
       border-radius: 8px;
+      max-height: 280px;
       overflow: auto;
       font-size: 13px;
       direction: ltr;
@@ -468,7 +476,7 @@
       <div class="user-preview-box" id="userPreviewBox">
         <div class="user-preview-bar">
           <span>معاينة بوابة المستخدمين</span>
-          <div>
+          <div class="user-preview-actions">
             <button type="button" class="secondary" id="reloadUserFrameBtn">تحديث الشاشة</button>
             <button type="button" class="secondary" id="closeUserFrameBtn">إغلاق الشاشة</button>
           </div>

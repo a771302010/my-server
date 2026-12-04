@@ -91,15 +91,35 @@
       background: rgba(30, 41, 59, 0.92);
     }
 
+    .search-bar-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
     .msg-search-input {
       width: 100%;
-      margin-bottom: 10px;
+      margin-top: 0;
+      margin-bottom: 0;
       padding: 9px 12px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.25);
       background: rgba(15, 23, 42, 0.8);
       color: #f8fafc;
       font-size: 13.5px;
+    }
+
+    .search-clear-btn {
+      padding: 8px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
     .folders-bar {
@@ -217,21 +237,21 @@
       </select>
 
       <label id="nameLabel" for="subscriberName">الاسم (اختياري)</label>
-      <input id="subscriberName" placeholder="الاسم الكامل" />
+      <input id="subscriberName" placeholder="الاسم الكامل" autocomplete="name" />
 
       <label id="emailLabel" for="email">البريد الإلكتروني (اختياري إذا وُجد جوال)</label>
-      <input id="email" type="email" placeholder="name@example.com" />
+      <input id="email" type="email" placeholder="name@example.com" autocomplete="email" />
 
       <label id="phoneLabel" for="phone">رقم الجوال بصيغة دولية (ضروري إذا لم يوجد بريد إلكتروني)</label>
-      <input id="phone" placeholder="+9677xxxxxxxx" />
+      <input id="phone" type="tel" inputmode="tel" placeholder="+9677xxxxxxxx" autocomplete="tel" />
 
       <button id="requestNumBtn" class="btn-secondary full" type="button">استخراج رقم وكود (4 أرقام)</button>
 
       <label id="cardLabel" for="cardNumber">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
-      <input id="cardNumber" placeholder="مثال: 88100001" />
+      <input id="cardNumber" inputmode="numeric" maxlength="8" placeholder="مثال: 88100001" autocomplete="off" />
 
       <label id="codeLabel" for="code">رمز التفعيل (4 أرقام)</label>
-      <input id="code" placeholder="مثال: 1234" />
+      <input id="code" inputmode="numeric" maxlength="4" placeholder="مثال: 1234" autocomplete="one-time-code" />
 
       <button id="activateBtn" class="btn-primary full" type="button">تفعيل الخدمة بشكل دائم</button>
       <div id="feedback" class="msg hidden" role="status" aria-live="polite"></div>
@@ -303,7 +323,10 @@
             </button>
           </div>
 
-          <input id="messagesSearchInput" class="msg-search-input" type="search" placeholder="ابحث في الرسائل أو المرسلين أو المجموعات..." />
+          <div class="search-bar-wrap">
+            <input id="messagesSearchInput" class="msg-search-input" type="search" placeholder="ابحث في الرسائل أو المرسلين أو المجموعات..." />
+            <button type="button" id="clearSearchBtn" class="search-clear-btn hidden">مسح</button>
+          </div>
 
           <div id="messagesList" class="messages-feed"></div>
           <textarea id="newMsgText" rows="2" placeholder="اكتب رسالة جديدة..."></textarea>
@@ -366,10 +389,12 @@
       const syncStateEl = document.getElementById('syncState');
       const bannerEl = document.getElementById('callProtocolBanner');
       const searchInput = document.getElementById('messagesSearchInput');
+      const clearSearchBtn = document.getElementById('clearSearchBtn');
       const feedEl = document.getElementById('messagesList');
+      const msgBox = document.getElementById('newMsgText');
       const attachInput = document.getElementById('attachmentFileInput');
       const statusTextEl = document.getElementById('voiceStatusText');
-      const sendMsgBtn = document.getElementById('sendMsgBtn');
+      const langToggleBtn = document.getElementById('langToggleBtn');
 
       window.__sanadPendingAttachment = null;
 
@@ -409,6 +434,10 @@
       function applySearchFilter() {
         if (!feedEl) return;
         const term = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        if (clearSearchBtn) {
+          clearSearchBtn.classList.toggle('hidden', !term);
+        }
+
         const children = Array.from(feedEl.children).filter(
           (el) => !el.classList || (!el.classList.contains('search-empty-note') && !el.classList.contains('msg-empty'))
         );
@@ -452,10 +481,26 @@
 
       searchInput?.addEventListener('input', applySearchFilter);
 
+      clearSearchBtn?.addEventListener('click', () => {
+        if (!searchInput) return;
+        searchInput.value = '';
+        applySearchFilter();
+        searchInput.focus();
+      });
+
       if (feedEl && typeof MutationObserver !== 'undefined') {
         const observer = new MutationObserver(() => applySearchFilter());
         observer.observe(feedEl, { childList: true });
       }
+
+      if (typeof MutationObserver !== 'undefined') {
+        const langObserver = new MutationObserver(() => syncOnlineVisualState());
+        langObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+      }
+
+      langToggleBtn?.addEventListener('click', () => {
+        setTimeout(syncOnlineVisualState, 0);
+      });
 
       attachInput?.addEventListener('change', () => {
         const files = Array.from(attachInput.files || []);
@@ -467,7 +512,6 @@
           statusTextEl.textContent = `تم اختيار المرفقات: ${names}`;
         }
 
-        const msgBox = document.getElementById('newMsgText');
         if (msgBox && !msgBox.value.trim()) {
           msgBox.value = `📎 مرفق: ${names}`;
         }
@@ -497,11 +541,10 @@
         }
       });
 
-      sendMsgBtn?.addEventListener('click', () => {
-        setTimeout(() => {
+      msgBox?.addEventListener('input', () => {
+        if (!msgBox.value.trim() && window.__sanadPendingAttachment && (!attachInput || !attachInput.files || !attachInput.files.length)) {
           window.__sanadPendingAttachment = null;
-          if (attachInput) attachInput.value = '';
-        }, 400);
+        }
       });
 
       window.addEventListener('online', syncOnlineVisualState);

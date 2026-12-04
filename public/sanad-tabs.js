@@ -21,7 +21,7 @@
       switchAccountBtn: 'تبديل الحساب',
       pageTitle: 'منظومة سند -- بوابة المشتركين',
       mainHeading: 'منظومة سند -- بوابة المشتركين',
-      protocolBadge: 'بروتوكول جلسة دائمة v4',
+      protocolBadge: 'بروتوكول جلسة دائمة v4.1',
       introText:
         'رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.',
       tierLabel: 'فئة الرقم',
@@ -95,7 +95,7 @@
       switchAccountBtn: 'Switch Account',
       pageTitle: 'Sanad System -- Subscriber Portal',
       mainHeading: 'Sanad System -- Subscriber Portal',
-      protocolBadge: 'Persistent Session Protocol v4',
+      protocolBadge: 'Persistent Session Protocol v4.1',
       introText:
         'A Sanad number is international and not tied to a single country. Essential (ESS) grants one free number only; any additional number or premium tier (SLV $2.5 / GLD $5 / DMD $10) requires payment. If you enter a valid email, mobile is optional; if there is no email, a mobile number is required.',
       tierLabel: 'Number Tier',
@@ -253,7 +253,7 @@
   let mediaRecorder = null;
   let audioChunks = [];
   let recordStartTime = 0;
-  let pendingAudio = null; // { audioData, attachmentData, durationSec, fileName, mimeType, isAttachment }
+  let pendingAudio = null;
 
   const onboardingBox = document.getElementById('onboarding-box');
   const workspaceBox = document.getElementById('workspace-box');
@@ -332,7 +332,7 @@
 
   function showFeedback(text, type) {
     if (!feedback) return;
-    feedback.textContent = text;
+    feedback.textContent = String(text || '');
     feedback.className = 'msg ' + (type === 'err' ? 'err' : type === 'warn' ? 'warn' : 'ok');
   }
 
@@ -482,12 +482,11 @@
       items.forEach((m) => {
         const div = document.createElement('div');
         div.className = 'msg-item';
-        if (m && m.id) div.dataset.messageId = m.id;
+        if (m && m.id) div.dataset.messageId = String(m.id);
 
         const senderEl = document.createElement('span');
         senderEl.className = 'sender';
         senderEl.textContent = m && m.sender ? `${m.sender}:` : '';
-
         div.appendChild(senderEl);
 
         if (m && m.text) {
@@ -562,12 +561,13 @@
   function populateAccountIdentity(session, isOnlineSynced) {
     const dict = t();
     const chText = session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
+    const effectiveOnline = Boolean(isOnlineSynced) && isBrowserOnline();
 
     setTextIfExists('accCardVal', toAsciiDigits(session.cardNumber || ''));
     setTextIfExists('accChannelVal', chText);
     setTextIfExists('accTargetVal', session.targetAddress || '');
-    setTextIfExists('syncState', isOnlineSynced && isBrowserOnline() ? dict.syncOnline : dict.syncCached);
-    setConnectionState(isOnlineSynced);
+    setTextIfExists('syncState', effectiveOnline ? dict.syncOnline : dict.syncCached);
+    setConnectionState(effectiveOnline);
   }
 
   function applyLanguage(lang) {
@@ -602,7 +602,6 @@
     setPlaceholderIfExists('code', dict.codePlaceholder);
     setTextIfExists('activateBtn', dict.activateBtn);
     setTextIfExists('statusPrefix', dict.statusPrefix);
-    setTextIfExists('statusValue', dict.statusValue);
     setTextIfExists('tabBtnMessages', dict.tabMessages);
     setTextIfExists('tabBtnRadio', dict.tabRadio);
     setTextIfExists('tabBtnMarket', dict.tabMarket);
@@ -631,6 +630,8 @@
     const saved = getSavedSession();
     if (saved) {
       populateAccountIdentity(saved, lastOnlineSynced);
+    } else {
+      setConnectionState(isBrowserOnline());
     }
     if (lastWorkspaceData) {
       renderWorkspaceData(lastWorkspaceData);

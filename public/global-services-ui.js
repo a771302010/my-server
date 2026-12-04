@@ -2,6 +2,7 @@
   'use strict';
 
   const STORAGE_REGION_KEY = 'sanad_global_region_v2';
+  const SESSION_V4_KEY = 'sanad_permanent_session_v4';
   const AUTO_REFRESH_MS = 15 * 60 * 1000;
   const CLOCK_TICK_MS = 30 * 1000;
 
@@ -98,6 +99,15 @@
       if (winSession && /^88\d{6}$/.test(toAsciiDigits(winSession.cardNumber || ''))) {
         return `رقم سند: ${toAsciiDigits(winSession.cardNumber)}`;
       }
+
+      const directSessionRaw = safeGet(SESSION_V4_KEY);
+      if (directSessionRaw) {
+        const directMatch = toAsciiDigits(directSessionRaw).match(/\b(88\d{6})\b/);
+        if (directMatch && directMatch[1]) {
+          return `رقم سند: ${directMatch[1]}`;
+        }
+      }
+
       for (let i = 0; i < localStorage.length; i += 1) {
         const k = localStorage.key(i);
         if (!k || !/sanad/i.test(k)) continue;
@@ -589,6 +599,7 @@
   }
 
   let isFetching = false;
+  let onlineListenerBound = false;
 
   async function fetchAndRenderHub(region) {
     const activeRegion = region || getSavedRegion();
@@ -621,9 +632,11 @@
         signal: controller ? controller.signal : undefined
       });
       if (timer) clearTimeout(timer);
-      const data = await res.json();
-      if (data && data.ok) {
-        renderHubData(data, activeRegion);
+      if (res && res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data && data.ok) {
+          renderHubData(data, activeRegion);
+        }
       }
     } catch (_) {
       // تم عرض البيانات الذكية الفورية مسبقاً دون تعطيل الواجهة
@@ -641,19 +654,25 @@
 
     if (refreshBtn && refreshBtn.dataset.sghBound === '1') return;
 
-    const triggerUpdate = () => {
+    const triggerUpdate = (preferCityTimezone = false) => {
       const code = (selectEl && selectEl.value) || initialRegion.code || 'YE';
       const preset = WORLD_REGIONS.find((r) => r.code === code) || WORLD_REGIONS[0];
       const typedCity = (cityEl && cityEl.value.trim()) || '';
       const typedTz = (tzEl && tzEl.value.trim()) || '';
+      const matchedCity = CITY_PRESET_MAP[toAsciiDigits(typedCity).toLowerCase()] || null;
+
+      const effectiveTz = preferCityTimezone
+        ? (matchedCity && matchedCity.timezone) || preset.timezone || 'UTC'
+        : typedTz || (matchedCity && matchedCity.timezone) || preset.timezone || 'UTC';
+
       const nextRegion = inferSmartRegion(
         code,
         typedCity || preset.city,
-        typedTz || preset.timezone || 'UTC'
+        effectiveTz
       );
 
       if (cityEl && !typedCity) cityEl.value = nextRegion.city;
-      if (tzEl && !typedTz) tzEl.value = nextRegion.timezone;
+      if (tzEl) tzEl.value = nextRegion.timezone;
 
       safeSet(STORAGE_REGION_KEY, JSON.stringify(nextRegion));
       refreshRegionClockBadge();
@@ -666,29 +685,32 @@
         if (cityEl) cityEl.value = preset.city;
         if (tzEl) tzEl.value = preset.timezone;
       }
-      triggerUpdate();
+      triggerUpdate(true);
     });
 
     cityEl?.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        triggerUpdate();
+        triggerUpdate(true);
       }
     });
 
     tzEl?.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        triggerUpdate();
+        triggerUpdate(false);
       }
     });
 
-    refreshBtn?.addEventListener('click', triggerUpdate);
+    refreshBtn?.addEventListener('click', () => triggerUpdate(false));
     if (refreshBtn) refreshBtn.dataset.sghBound = '1';
 
-    window.addEventListener('online', () => {
-      fetchAndRenderHub(getSavedRegion());
-    });
+    if (!onlineListenerBound) {
+      onlineListenerBound = true;
+      window.addEventListener('online', () => {
+        fetchAndRenderHub(getSavedRegion());
+      });
+    }
 
     window.sanadGlobalServices = {
       refresh: () => fetchAndRenderHub(getSavedRegion()),

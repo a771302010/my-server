@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="إدارة سند" />
 
-  <link rel="manifest" href="/manifest-owner.json" />
-  <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg" />
-  <link rel="apple-touch-icon" href="/icons/admin-icon.jpg" />
+  <link rel="manifest" href="/admin-manifest.webmanifest?v=12.6.10" />
+  <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg?v=12.6.10" />
+  <link rel="apple-touch-icon" href="/icons/admin-icon.jpg?v=12.6.10" />
 
   <title>منظومة سند -- لوحة الإدارة المركزية</title>
 
@@ -30,14 +30,12 @@
       --title-amber: #f59e0b;
       --accent-sky: #0284c7;
       --accent-sky-hover: #0369a1;
-      --accent-gold: #ca8a04;
     }
 
     *,
     *::before,
     *::after {
       box-sizing: border-box;
-      max-width: 100%;
     }
 
     html,
@@ -100,6 +98,18 @@
       font-weight: bold;
     }
 
+    .badge.is-active {
+      background: rgba(217, 119, 6, 0.18);
+      border-color: rgba(245, 158, 11, 0.6);
+      color: #fde68a;
+    }
+
+    .badge.is-error {
+      background: rgba(220, 38, 38, 0.2);
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+    }
+
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -130,6 +140,7 @@
     select {
       display: block;
       width: 100%;
+      max-width: 100%;
       padding: 11px 12px;
       border-radius: 8px;
       border: 1px solid var(--border-input);
@@ -157,6 +168,7 @@
 
     button {
       flex: 1 1 170px;
+      max-width: 100%;
       padding: 11px 14px;
       border-radius: 8px;
       background: var(--accent-amber);
@@ -242,6 +254,27 @@
       overflow-x: auto;
     }
 
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .filter-row input {
+      flex: 1 1 220px;
+      margin-top: 0;
+      padding: 9px 12px;
+      font-size: 14px;
+    }
+
+    .filter-row button {
+      flex: 0 0 auto;
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+
     .report-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -304,6 +337,7 @@
 
       <div class="btn-row">
         <button id="loadBtn" class="secondary" type="button">تحديث البيانات المركزية والتقارير</button>
+        <button id="copyOutBtn" class="secondary" type="button">نسخ سجل الاستجابة</button>
         <button id="clearSessionBtn" class="secondary" type="button">مسح رمز الجلسة</button>
       </div>
     </div>
@@ -329,7 +363,7 @@
 
       <div class="sec-card">
         <label for="targetCardInput">رقم بطاقة المشترك (8 أرقام تبدأ بـ 88)</label>
-        <input id="targetCardInput" placeholder="مثال: 88102030" autocomplete="off" />
+        <input id="targetCardInput" inputmode="numeric" placeholder="مثال: 88102030" autocomplete="off" />
 
         <label for="cardStatusSelect">حالة البطاقة الإدارية</label>
         <select id="cardStatusSelect">
@@ -375,6 +409,10 @@
     </div>
 
     <h2 class="sec-title">طلبات الدفع والاعتماد</h2>
+    <div class="filter-row">
+      <input id="ordersFilterInput" type="search" placeholder="تصفية الطلبات برقم الطلب، الاسم، رقم البطاقة، أو الفئة..." autocomplete="off" />
+      <button id="resetFilterBtn" class="secondary" type="button">إظهار الكل</button>
+    </div>
     <div id="ordersPanel" class="panel">لا توجد طلبات دفع معروضة بعد.</div>
     <pre id="out">جاهز...</pre>
   </main>
@@ -386,6 +424,9 @@
       const SESSION_SECRET_KEY = 'sanad_admin_session_secret_v1';
       const outEl = document.getElementById('out');
       const ordersPanel = document.getElementById('ordersPanel');
+      const ordersFilterInput = document.getElementById('ordersFilterInput');
+      const resetFilterBtn = document.getElementById('resetFilterBtn');
+      const copyOutBtn = document.getElementById('copyOutBtn');
       const issueBtn = document.getElementById('issueBtn');
       const cardStatusBtn = document.getElementById('cardStatusBtn');
       const broadcastBtn = document.getElementById('broadcastBtn');
@@ -407,6 +448,9 @@
       const repGroups = document.getElementById('repGroups');
       const repCalls = document.getElementById('repCalls');
       const repOrders = document.getElementById('repOrders');
+
+      let cachedOrders = [];
+      let isApproving = false;
 
       function toAsciiDigits(value) {
         return String(value === undefined || value === null ? '' : value)
@@ -433,8 +477,13 @@
         return val;
       }
 
-      function setBadge(text) {
-        if (badgeEl) badgeEl.textContent = text;
+      function setBadge(text, stateClass = '') {
+        if (!badgeEl) return;
+        badgeEl.textContent = text;
+        badgeEl.classList.remove('is-active', 'is-error');
+        if (stateClass) {
+          badgeEl.classList.add(stateClass);
+        }
       }
 
       function updateSummaryAndReports(data) {
@@ -500,22 +549,55 @@
           data = { ok: res.ok, status: res.status };
         }
         if (res.ok && data && data.ok !== false) {
-          setBadge('جلسة إدارة نشطة');
+          setBadge('جلسة إدارة نشطة', 'is-active');
         } else if (res.status === 401 || res.status === 403) {
-          setBadge('رمز الإدارة غير صحيح');
+          setBadge('رمز الإدارة غير صحيح', 'is-error');
         }
         return { res, data };
       }
 
+      function getFilteredOrders() {
+        if (!Array.isArray(cachedOrders)) return [];
+        const rawQuery = toAsciiDigits(ordersFilterInput ? ordersFilterInput.value : '')
+          .trim()
+          .toLowerCase();
+        if (!rawQuery) return cachedOrders;
+
+        return cachedOrders.filter((order) => {
+          if (!order || typeof order !== 'object') return false;
+          const haystack = toAsciiDigits([
+            order.orderId,
+            order.tier,
+            order.priceUsd,
+            order.status,
+            order.issuedCardNumber,
+            order.issuedCode,
+            order.subscriberName,
+            order.email,
+            order.phone
+          ]
+            .filter(Boolean)
+            .join(' '))
+            .toLowerCase();
+          return haystack.includes(rawQuery);
+        });
+      }
+
       function renderOrders(orders) {
+        if (Array.isArray(orders)) {
+          cachedOrders = orders;
+        }
+        const list = getFilteredOrders();
         ordersPanel.innerHTML = '';
 
-        if (!Array.isArray(orders) || !orders.length) {
-          ordersPanel.textContent = 'لا توجد طلبات دفع مسجلة حالياً.';
+        if (!list.length) {
+          ordersPanel.textContent = cachedOrders.length
+            ? 'لا توجد طلبات مطابقة لمرشح البحث الحالي.'
+            : 'لا توجد طلبات دفع مسجلة حالياً.';
           return;
         }
 
-        orders.forEach((order) => {
+        list.forEach((order) => {
           const row = document.createElement('div');
           row.className = 'row-item';
 
@@ -549,6 +631,8 @@
       }
 
       async function approveOrder(orderId, buttonEl) {
+        if (isApproving) return;
+        isApproving = true;
         if (buttonEl) buttonEl.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/orders/approve', {
@@ -560,6 +644,8 @@
         } catch (err) {
           writeOutput({ ok: false, error: err && err.message ? err.message : 'تعذر اعتماد الطلب' });
           if (buttonEl) buttonEl.disabled = false;
+        } finally {
+          isApproving = false;
         }
       }
 
@@ -587,6 +673,26 @@
         const btn = event.target.closest('button.approve');
         if (!btn || !btn.dataset.orderId) return;
         approveOrder(btn.dataset.orderId, btn);
+      });
+
+      ordersFilterInput?.addEventListener('input', () => {
+        renderOrders();
+      });
+
+      resetFilterBtn?.addEventListener('click', () => {
+        if (ordersFilterInput) ordersFilterInput.value = '';
+        renderOrders();
+      });
+
+      copyOutBtn?.addEventListener('click', async () => {
+        const text = outEl ? outEl.textContent || '' : '';
+        if (!text) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            setBadge('تم نسخ سجل الاستجابة', 'is-active');
+          }
+        } catch (_) {}
       });
 
       secretInput.addEventListener('keydown', (event) => {
@@ -637,6 +743,7 @@
           writeOutput({ ok: false, error: 'أدخل رقم بطاقة صحيح من 8 أرقام يبدأ بـ 88.' });
           return;
         }
+        targetCardInput.value = cleanCard;
         cardStatusBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/cards/status', {
@@ -680,6 +787,8 @@
 
       clearSessionBtn.addEventListener('click', () => {
         secretInput.value = '';
+        if (ordersFilterInput) ordersFilterInput.value = '';
+        cachedOrders = [];
         try {
           sessionStorage.removeItem(SESSION_SECRET_KEY);
         } catch (_) {}

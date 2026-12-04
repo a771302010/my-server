@@ -35,7 +35,6 @@
       box-sizing: border-box;
     }
 
-    /* هيدر متوازن للجوال يمنع التزاحم أو الاختفاء */
     .sanad-header {
       display: flex;
       align-items: center;
@@ -516,11 +515,12 @@
       border: 1px solid rgba(45, 212, 191, 0.35);
     }
 
-    .tab-panel.hidden {
+    /* ضمان انفصال التبويبات بحيث لا يظهر محتوى تبويب آخر أسفل التبويب النشط */
+    .sanad-tabs-shell .tab-panel {
       display: none !important;
     }
 
-    .tab-panel.active {
+    .sanad-tabs-shell .tab-panel.is-sanad-active {
       display: block !important;
     }
   </style>
@@ -603,8 +603,7 @@
         </button>
       </nav>
 
-      <!-- تبويب 1: الرسائل والتنبيهات -->
-      <div id="tab-messages" class="tab-panel sanad-tab-page active" data-tab-page="messages" role="tabpanel" aria-labelledby="tabBtnMessages">
+      <div id="tab-messages" class="tab-panel sanad-tab-page is-sanad-active" data-tab-page="messages" role="tabpanel" aria-labelledby="tabBtnMessages">
         <div class="card-box">
           <div class="card-title-row">
             <strong id="messagesHeading">الرسائل والتنبيهات</strong>
@@ -663,8 +662,7 @@
         </div>
       </div>
 
-      <!-- تبويب 2: راديو سند -->
-      <div id="tab-radio" class="tab-panel sanad-tab-page hidden" data-tab-page="radio" role="tabpanel" aria-labelledby="tabBtnRadio">
+      <div id="tab-radio" class="tab-panel sanad-tab-page" data-tab-page="radio" role="tabpanel" aria-labelledby="tabBtnRadio">
         <div class="card-box">
           <strong id="radioHeading">إذاعة سند والبث المتسلسل</strong>
           <div id="radioTitle" class="muted mt-6">إذاعة سند جاهزة للتشغيل المتسلسل</div>
@@ -678,8 +676,7 @@
         </div>
       </div>
 
-      <!-- تبويب 3: الطقس والصلاة والبورصة -->
-      <div id="tab-market" class="tab-panel sanad-tab-page hidden" data-tab-page="market" role="tabpanel" aria-labelledby="tabBtnMarket">
+      <div id="tab-market" class="tab-panel sanad-tab-page" data-tab-page="market" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
           <div class="card-title-row">
             <strong id="weatherMarketHeading">الطقس ومواقيت الصلاة والبورصة</strong>
@@ -693,7 +690,6 @@
             <button type="button" class="quick-action-btn" data-env-view="market">البورصة الكاملة (24 ساعة)</button>
           </div>
 
-          <!-- قسم الطقس المستقل: البر والبحر والزراعة -->
           <div class="service-section" id="section-weather">
             <div class="service-head">
               <strong>الطقس الآلي (حسب الموقع والزمان)</strong>
@@ -717,7 +713,6 @@
             </div>
           </div>
 
-          <!-- قسم مواقيت الصلاة الآلية بالألوان: أحمر لما مضى وأخضر للقادم/الحالي -->
           <div class="service-section" id="section-prayer">
             <div class="service-head">
               <strong>مواقيت الصلاة الآلية</strong>
@@ -727,7 +722,6 @@
             <div id="prayerTilesGrid" class="prayer-list"></div>
           </div>
 
-          <!-- قسم البورصة الكاملة (24 ساعة) بالأخضر والأحمر -->
           <div class="service-section" id="section-market">
             <div class="service-head">
               <strong>البورصة والأسواق القطاعية (متابعة 24 ساعة)</strong>
@@ -749,8 +743,7 @@
         </div>
       </div>
 
-      <!-- تبويب 4: أعمال سند (رجال المال والأعمال) -->
-      <div id="tab-business" class="tab-panel sanad-tab-page hidden" data-tab-page="business" role="tabpanel" aria-labelledby="tabBtnBusiness">
+      <div id="tab-business" class="tab-panel sanad-tab-page" data-tab-page="business" role="tabpanel" aria-labelledby="tabBtnBusiness">
         <div class="card-box">
           <div class="business-box" id="section-business" aria-label="أعمال سند لرجال المال والأعمال">
             <div class="service-head">
@@ -773,8 +766,7 @@
         </div>
       </div>
 
-      <!-- تبويب 5: بطاقتي والهوية -->
-      <div id="tab-account" class="tab-panel sanad-tab-page hidden" data-tab-page="account" role="tabpanel" aria-labelledby="tabBtnAccount">
+      <div id="tab-account" class="tab-panel sanad-tab-page" data-tab-page="account" role="tabpanel" aria-labelledby="tabBtnAccount">
         <div class="card-box">
           <strong id="accountHeading">بطاقتي والهوية الدائمة</strong>
           <div class="muted mt-6" id="accountNote">
@@ -807,6 +799,7 @@
       const V4_SESSION_KEY = 'sanad_permanent_session_v4';
       const AUTH_TOKEN_KEY = 'sanad_auth_token_v2';
       const MESSAGES_KEY = 'sanad_local_messages_v2';
+      const ACTIVE_TAB_KEY = 'sanad_active_tab_v1';
       const MAX_CLIENT_ATTACHMENT_CHARS = 3600000;
       const MAX_VOICE_RECORD_MS = 60000;
 
@@ -845,6 +838,8 @@
       let currentEnvView = 'all';
       let currentMarketSector = 'all';
       let fullMarketExpanded = false;
+      let currentTabKey = 'messages';
+      let isEnforcingTab = false;
 
       let activeRecorder = null;
       let activeRecorderStream = null;
@@ -858,7 +853,6 @@
         isGeoFix: false
       };
 
-      /* بورصة متكاملة بالقطاعات التجارية: زراعة/يوريا، غذاء/قمح/سكر/دقيق، نفط/خام، بلاستيك، ذهب وفضة */
       const MARKET_FEED = [
         { symbol: 'UREA-FOB', name: 'اليوريا والأسمدة الزراعية', sector: 'agri', sectorLabel: 'زراعة وأسمدة', price: '$368.50 / طن', change: '+1.42%', up: true },
         { symbol: 'WHEAT-ZW', name: 'القمح العالمي', sector: 'food', sectorLabel: 'حبوب وغذاء', price: '$564.20 / بوشل', change: '+0.85%', up: true },
@@ -1272,40 +1266,65 @@
         if (mSec) mSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'market'));
       }
 
+      /* تطبيق التبويب النشط بشكل قاطع ومنفصل بحيث لا يظهر تبويب آخر أسفله */
+      function enforceSingleActiveTab(tabKey) {
+        if (isEnforcingTab) return;
+        isEnforcingTab = true;
+        try {
+          const validKeys = ['messages', 'radio', 'market', 'business', 'account'];
+          const cleanKey = validKeys.includes(tabKey) ? tabKey : 'messages';
+          currentTabKey = cleanKey;
+          try {
+            sessionStorage.setItem(ACTIVE_TAB_KEY, cleanKey);
+          } catch (_) {}
+
+          const buttons = Array.from(document.querySelectorAll('.tab-btn'));
+          buttons.forEach((b) => {
+            const isMatch = b.getAttribute('data-tab') === cleanKey;
+            b.classList.toggle('active', isMatch);
+            b.classList.toggle('is-active', isMatch);
+            b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+          });
+
+          const panels = Array.from(document.querySelectorAll('.sanad-tabs-shell > .tab-panel'));
+          panels.forEach((p) => {
+            const isMatch = p.id === `tab-${cleanKey}`;
+            p.classList.toggle('is-sanad-active', isMatch);
+            p.classList.toggle('active', isMatch);
+            p.classList.toggle('hidden', !isMatch);
+            p.hidden = !isMatch;
+            p.style.setProperty('display', isMatch ? 'block' : 'none', 'important');
+          });
+
+          if (cleanKey === 'market' || cleanKey === 'business') {
+            renderAutoEnvironmentServices();
+          }
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        } finally {
+          isEnforcingTab = false;
+        }
+      }
+
       function activateTab(tabKey) {
         stopVoiceRecordingAuto('');
         if (window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') {
-          window.SanadSinglePageTabs.openTab(tabKey, workspaceEl || document.body);
+          try { window.SanadSinglePageTabs.openTab(tabKey, workspaceEl || document.body); } catch (_) {}
         } else if (window.SanadTabsProtocol && typeof window.SanadTabsProtocol.setActiveTab === 'function') {
-          window.SanadTabsProtocol.setActiveTab(tabKey);
+          try { window.SanadTabsProtocol.setActiveTab(tabKey); } catch (_) {}
         }
-
-        const buttons = Array.from(document.querySelectorAll('.tab-btn'));
-        const panels = Array.from(document.querySelectorAll('.tab-panel'));
-        buttons.forEach((b) => {
-          const isMatch = b.getAttribute('data-tab') === tabKey;
-          b.classList.toggle('active', isMatch);
-          b.setAttribute('aria-selected', isMatch ? 'true' : 'false');
-        });
-        panels.forEach((p) => {
-          const isMatch = p.id === `tab-${tabKey}`;
-          p.classList.toggle('active', isMatch);
-          p.classList.toggle('hidden', !isMatch);
-        });
-
-        if (tabKey === 'market' || tabKey === 'business') {
-          renderAutoEnvironmentServices();
-        }
+        enforceSingleActiveTab(tabKey);
       }
 
       function bindTabFallbackHandlers() {
         document.querySelectorAll('.tab-btn').forEach((btn) => {
           if (btn.dataset.sanadBound === '1') return;
           btn.dataset.sanadBound = '1';
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
             const key = btn.getAttribute('data-tab');
             if (key) activateTab(key);
-          });
+          }, true);
         });
       }
 
@@ -1423,10 +1442,16 @@
         renderMessagesList();
         renderAutoEnvironmentServices();
 
+        let savedTab = currentTabKey;
+        try {
+          savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || currentTabKey;
+        } catch (_) {}
+
         if (!workspaceInitialized || targetTabKey) {
           workspaceInitialized = true;
-          const activeTabBtn = document.querySelector('.tab-btn.active');
-          activateTab(targetTabKey || (activeTabBtn && activeTabBtn.getAttribute('data-tab')) || 'messages');
+          enforceSingleActiveTab(targetTabKey || savedTab || 'messages');
+        } else {
+          enforceSingleActiveTab(savedTab);
         }
       }
 
@@ -1933,9 +1958,17 @@
             if (stored && stored.active && !workspaceEl.classList.contains('hidden')) {
               syncWorkspaceIdentityFields(stored);
               renderAutoEnvironmentServices();
+              enforceSingleActiveTab(currentTabKey);
             }
           }).observe(workspaceEl, { attributes: true, attributeFilter: ['class'] });
         }
+        document.querySelectorAll('.sanad-tabs-shell > .tab-panel').forEach((panel) => {
+          new MutationObserver(() => {
+            if (!isEnforcingTab) {
+              enforceSingleActiveTab(currentTabKey);
+            }
+          }).observe(panel, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+        });
         new MutationObserver(() => {
           applyLanguageText();
           syncOnlineVisualState();
@@ -2004,6 +2037,7 @@
       window.addEventListener('online', syncOnlineVisualState);
       window.addEventListener('offline', syncOnlineVisualState);
       syncOnlineVisualState();
+      enforceSingleActiveTab(currentTabKey);
     })();
   </script>
 </body>

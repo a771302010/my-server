@@ -23,14 +23,39 @@ function loadOptionalRouteHandler(relPath, exportName) {
   return async () => false;
 }
 
+function loadOptionalRadioPatch() {
+  const candidates = [
+    './sanad-radio-server-patch',
+    './routes/sanad-radio-server-patch',
+    './services/sanad-radio-server-patch',
+    '../sanad-radio-server-patch'
+  ];
+
+  for (const modPath of candidates) {
+    try {
+      const loaded = require(modPath);
+      if (loaded && typeof loaded.attachSanadRadioToHttpHandler === 'function') {
+        return loaded;
+      }
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        throw err;
+      }
+    }
+  }
+
+  return null;
+}
+
 const handleGroupsApi = loadOptionalRouteHandler('./routes/groupsApi', 'handleGroupsApi');
 const handleVoiceCallsApi = loadOptionalRouteHandler('./routes/voiceCallsApi', 'handleVoiceCallsApi');
 const handleGlobalServicesApi = loadOptionalRouteHandler(
   './routes/globalServicesApi',
   'handleGlobalServicesApi'
 );
+const radioPatch = loadOptionalRadioPatch();
 
-const APP_VERSION = '3.0.2';
+const APP_VERSION = '3.0.3';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -51,6 +76,8 @@ const BLOCKED_ROOT_FILES = new Set([
   'groupsApi.js',
   'voiceCallsApi.js',
   'globalServicesApi.js',
+  'sanad-radio-routes.js',
+  'sanad-radio-server-patch.js',
   'store.json',
   'state.json'
 ]);
@@ -110,7 +137,7 @@ const MIME_TYPES = {
 };
 
 function setCommonHeaders(res, extraHeaders = {}) {
-  if (res.headersSent) return;
+  if (res.headersSent || res.writableEnded) return;
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   Object.entries(extraHeaders).forEach(([k, v]) => {
@@ -158,12 +185,12 @@ function readJsonBody(req) {
 
 function createResponder(res) {
   return function sendJson(statusCode, payload) {
-    if (res.headersSent) return;
+    if (res.headersSent || res.writableEnded) return;
     setCommonHeaders(res, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store'
     });
-    res.writeHead(statusCode);
+    res.statusCode = statusCode;
     res.end(JSON.stringify(payload));
   };
 }
@@ -175,7 +202,7 @@ function sendHtml(res, filePath, isHead = false) {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-cache'
     });
-    res.writeHead(200);
+    res.statusCode = 200;
     res.end(isHead ? undefined : html);
   } catch (_) {
     createResponder(res)(500, { ok: false, message: 'تعذر قراءة ملف الواجهة.' });
@@ -230,6 +257,21 @@ function hasHiddenSegment(relPath) {
   return relPath.split(/[\\/]+/).some((seg) => seg.startsWith('.'));
 }
 
+function isPathInsideRoot(candidatePath, rootDir) {
+  const resolvedRoot = path.resolve(rootDir);
+  const resolvedCandidate = path.resolve(candidatePath);
+  if (resolvedCandidate !== resolvedRoot && !resolvedCandidate.startsWith(resolvedRoot + path.sep)) {
+    return false;
+  }
+  try {
+    const realRoot = fs.realpathSync(resolvedRoot);
+    const realCandidate = fs.realpathSync(resolvedCandidate);
+    return realCandidate === realRoot || realCandidate.startsWith(realRoot + path.sep);
+  } catch (_) {
+    return false;
+  }
+}
+
 function findSafeFileInRoots(cleanRelPath, roots) {
   const ext = path.extname(cleanRelPath).toLowerCase();
   if (BLOCKED_EXTENSIONS.has(ext)) return null;
@@ -239,7 +281,7 @@ function findSafeFileInRoots(cleanRelPath, roots) {
     const rootResolved = path.resolve(rootDir);
     const fileResolved = path.resolve(rootResolved, cleanRelPath);
 
-    if (fileResolved !== rootResolved && !fileResolved.startsWith(rootResolved + path.sep)) {
+    if (!isPathInsideRoot(fileResolved, rootResolved)) {
       continue;
     }
 
@@ -260,7 +302,14 @@ function findSafeFileInRoots(cleanRelPath, roots) {
 }
 
 function getAssetCacheControl(cleanRelPath, ext) {
-  if (ext === '.html' || cleanRelPath === 'sw.js' || cleanRelPath === 'manifest.json') {
+  if (
+    ext === '.html' ||
+    cleanRelPath === 'sw.js' ||
+    cleanRelPath === 'manifest.json' ||
+    cleanRelPath === 'manifest-client.json' ||
+    cleanRelPath === 'manifest-owner.json' ||
+    cleanRelPath === 'admin-manifest.webmanifest'
+  ) {
     return 'no-cache';
   }
   return 'public, max-age=300';
@@ -282,7 +331,7 @@ function tryServeStaticAsset(res, pathname, isHead = false) {
       'Content-Type': contentType,
       'Cache-Control': getAssetCacheControl(cleanRelPath, ext)
     });
-    res.writeHead(200);
+    res.statusCode = 200;
     res.end(content);
     return true;
   } catch (_) {
@@ -306,7 +355,7 @@ const server = http.createServer(async (req, res) => {
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret'
       });
-      res.writeHead(204);
+      res.statusCode = 204;
       return res.end();
     }
 
@@ -317,14 +366,15 @@ const server = http.createServer(async (req, res) => {
         version: APP_VERSION,
         permanentActivation: true,
         primaryEntry: path.basename(resolvePrimaryClientHtml()),
-        sessionHelperReady: typeof safeSessionHelper.resolveSession === 'function'
+        sessionHelperReady: typeof safeSessionHelper.resolveSession === 'function',
+        radioPatchReady: Boolean(radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function')
       };
       if (isHead) {
         setCommonHeaders(res, {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store'
         });
-        res.writeHead(200);
+        res.statusCode = 200;
         return res.end();
       }
       return sendJson(200, payload);
@@ -340,6 +390,7 @@ const server = http.createServer(async (req, res) => {
           voiceCallsApi: typeof handleVoiceCallsApi === 'function',
           globalServicesApi: typeof handleGlobalServicesApi === 'function',
           adminApi: typeof handleAdminApi === 'function',
+          radioPatch: Boolean(radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function'),
           sessionHelper: typeof safeSessionHelper.resolveSession === 'function'
         }
       });
@@ -357,6 +408,15 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (
+      radioPatch &&
+      typeof radioPatch.attachSanadRadioToHttpHandler === 'function' &&
+      (pathname === '/api/radio' || pathname.startsWith('/api/radio/'))
+    ) {
+      const handledRadio = await radioPatch.attachSanadRadioToHttpHandler(req, res, pathname);
+      if (handledRadio || res.headersSent || res.writableEnded) return;
+    }
+
     const body =
       method === 'POST' || method === 'PUT' || method === 'PATCH'
         ? await readJsonBody(req)
@@ -371,7 +431,7 @@ const server = http.createServer(async (req, res) => {
       sendJson,
       safeSessionHelper
     });
-    if (handledGlobalServices !== false) return;
+    if (handledGlobalServices !== false || res.headersSent || res.writableEnded) return;
 
     const handledClient = await handleClientApi({
       req,
@@ -382,7 +442,7 @@ const server = http.createServer(async (req, res) => {
       sendJson,
       safeSessionHelper
     });
-    if (handledClient !== false) return;
+    if (handledClient !== false || res.headersSent || res.writableEnded) return;
 
     const handledGroups = await handleGroupsApi({
       req,
@@ -393,7 +453,7 @@ const server = http.createServer(async (req, res) => {
       sendJson,
       safeSessionHelper
     });
-    if (handledGroups !== false) return;
+    if (handledGroups !== false || res.headersSent || res.writableEnded) return;
 
     const handledVoiceCalls = await handleVoiceCallsApi({
       req,
@@ -404,7 +464,7 @@ const server = http.createServer(async (req, res) => {
       sendJson,
       safeSessionHelper
     });
-    if (handledVoiceCalls !== false) return;
+    if (handledVoiceCalls !== false || res.headersSent || res.writableEnded) return;
 
     const handledAdmin = await handleAdminApi({
       req,
@@ -415,7 +475,7 @@ const server = http.createServer(async (req, res) => {
       sendJson,
       safeSessionHelper
     });
-    if (handledAdmin !== false) return;
+    if (handledAdmin !== false || res.headersSent || res.writableEnded) return;
 
     return sendJson(404, { ok: false, message: 'المسار غير موجود.' });
   } catch (err) {
@@ -476,6 +536,7 @@ function shutdownGracefully(signal) {
 
   wss.clients.forEach((client) => {
     try {
+      client.close(1001, 'Server shutting down');
       client.terminate();
     } catch (_) {}
   });

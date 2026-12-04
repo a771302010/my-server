@@ -3,6 +3,7 @@
  * ريسيفرات (Routes) خاصة براديو سند والأذان والتحكم من السيرفر
  * تُربط بملف السيرفر الأساسي عبر handleSanadRadioApi دون التأثير على بقية المسارات أو الخدمات
  */
+'use strict';
 
 const MAX_RADIO_BODY_BYTES = 1024 * 1024;
 const MAX_RADIO_TRACKS = 50;
@@ -11,8 +12,29 @@ const DEFAULT_RADIO_SERVER_CONFIG = Object.freeze({
     adhanAudioUrl: process.env.SANAD_ADHAN_AUDIO_URL || '/sanad-adhan.mp3',
     quranStreamUrl: process.env.SANAD_QURAN_STREAM_URL || 'https://stream.radiojar.com/0tpy1h0kxtzuv',
     tracks: [
-        { id: 'promo', title: 'برومو إذاعة سند', url: process.env.SANAD_LOCAL_RADIO_URL || '/sanad-radio-promo.mp3' },
-        { id: 'seg2', title: 'المقطع الثاني -- إذاعة سند', url: '/sanad-seg-2.mp3' }
+        {
+            id: 'track-01',
+            title: 'المقطع 01 -- افتتاحية وبرومو إذاعة سند',
+            url: process.env.SANAD_LOCAL_RADIO_URL || '/radio/track-01.mp3',
+            fallbackUrl: '/sanad-radio-promo.mp3'
+        },
+        {
+            id: 'track-02',
+            title: 'المقطع 02 -- إذاعة سند',
+            url: '/radio/track-02.mp3',
+            fallbackUrl: '/sanad-seg-2.mp3'
+        },
+        {
+            id: 'track-03',
+            title: 'المقطع 03 -- إذاعة سند',
+            url: '/radio/track-03.mp3',
+            fallbackUrl: '/sanad-seg-3.m4a'
+        },
+        {
+            id: 'track-04',
+            title: 'المقطع 04 -- فقرة صوتية إذاعة سند AI',
+            url: '/radio/track-04.mp3'
+        }
     ]
 });
 
@@ -20,7 +42,7 @@ function cloneDefaultConfig() {
     return {
         adhanAudioUrl: DEFAULT_RADIO_SERVER_CONFIG.adhanAudioUrl,
         quranStreamUrl: DEFAULT_RADIO_SERVER_CONFIG.quranStreamUrl,
-        tracks: DEFAULT_RADIO_SERVER_CONFIG.tracks.map(t => ({ ...t }))
+        tracks: DEFAULT_RADIO_SERVER_CONFIG.tracks.map((t) => ({ ...t }))
     };
 }
 
@@ -46,16 +68,55 @@ function sanitizeTracks(rawTracks) {
         if (!isSafeMediaUrl(url)) continue;
         const id = String(item.id || `track-${cleaned.length + 1}`).trim().slice(0, 64);
         const title = String(item.title || `مقطع ${cleaned.length + 1}`).trim().slice(0, 140);
-        cleaned.push({ id, title, url });
+        const entry = { id, title, url };
+        const fallback = String(item.fallbackUrl || '').trim();
+        if (fallback && isSafeMediaUrl(fallback)) {
+            entry.fallbackUrl = fallback;
+        }
+        cleaned.push(entry);
     }
     return cleaned;
+}
+
+function sanitizeClientState(rawState) {
+    if (!rawState || typeof rawState !== 'object' || Array.isArray(rawState)) {
+        return null;
+    }
+    const lat = Number(rawState.latitude);
+    const lon = Number(rawState.longitude);
+    const trackIdx = Number(rawState.currentTrackIndex);
+    return {
+        playing: Boolean(rawState.playing),
+        mode: String(rawState.mode || 'idle').trim().slice(0, 32),
+        stationId: String(rawState.stationId || 'sanad_main').trim().slice(0, 64),
+        currentTrackIndex: Number.isFinite(trackIdx) && trackIdx >= 0 ? Math.trunc(trackIdx) : 0,
+        cityLabel: String(rawState.cityLabel || '').trim().slice(0, 120),
+        latitude: Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : null,
+        longitude: Number.isFinite(lon) && lon >= -180 && lon <= 180 ? lon : null,
+        timezone: String(rawState.timezone || 'UTC').trim().slice(0, 64),
+        autoAdhanEnabled: rawState.autoAdhanEnabled !== false
+    };
 }
 
 const radioRuntimeStore = {
     config: cloneDefaultConfig(),
     lastClientState: null,
+    lastEvent: null,
+    configUpdatedAt: null,
+    stateUpdatedAt: null,
     updatedAt: null
 };
+
+function touchStore(kind) {
+    const nowIso = new Date().toISOString();
+    radioRuntimeStore.updatedAt = nowIso;
+    if (kind === 'config') {
+        radioRuntimeStore.configUpdatedAt = nowIso;
+    } else if (kind === 'state') {
+        radioRuntimeStore.stateUpdatedAt = nowIso;
+    }
+    return nowIso;
+}
 
 function readJsonBody(req, maxBytes = MAX_RADIO_BODY_BYTES) {
     return new Promise((resolve, reject) => {
@@ -63,19 +124,21 @@ function readJsonBody(req, maxBytes = MAX_RADIO_BODY_BYTES) {
         let totalBytes = 0;
         let settled = false;
 
-        const fail = err => {
+        const fail = (err) => {
             if (settled) return;
             settled = true;
             reject(err);
         };
 
-        req.on('data', chunk => {
+        req.on('data', (chunk) => {
             if (settled) return;
             const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
             totalBytes += buf.length;
             if (totalBytes > maxBytes) {
                 fail(new Error('PAYLOAD_TOO_LARGE'));
-                try { req.destroy(); } catch (_) {}
+                try {
+                    req.destroy();
+                } catch (_) {}
                 return;
             }
             raw += buf.toString('utf8');
@@ -95,107 +158,163 @@ function readJsonBody(req, maxBytes = MAX_RADIO_BODY_BYTES) {
             }
         });
 
-        req.on('error', err => {
+        req.on('error', (err) => {
             if (!settled) fail(err);
         });
     });
 }
 
-function sendJson(res, statusCode, payload) {
+function sendJson(res, statusCode, payload, isHead = false) {
     if (res.headersSent || res.writableEnded) return;
-    res.writeHead(statusCode, {
+    const headers = {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
-    });
+    };
+    if (isHead) {
+        res.writeHead(statusCode, headers);
+        res.end();
+        return;
+    }
+    res.writeHead(statusCode, headers);
     res.end(JSON.stringify(payload));
 }
 
 async function handleSanadRadioApi(req, res, pathname) {
-    if (!pathname || !pathname.startsWith('/api/radio')) {
+    const cleanPath = String(pathname || '').split('?')[0];
+    if (!cleanPath || !cleanPath.startsWith('/api/radio')) {
         return false;
     }
 
-    if (pathname === '/api/radio/config' && req.method === 'GET') {
-        sendJson(res, 200, {
-            ok: true,
-            config: radioRuntimeStore.config,
-            updatedAt: radioRuntimeStore.updatedAt
-        });
-        return true;
-    }
+    const method = String(req && req.method ? req.method : 'GET').toUpperCase();
+    const isHead = method === 'HEAD';
+    const effectiveMethod = isHead ? 'GET' : method;
 
-    if (pathname === '/api/radio/config' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            if (body && body.reset === true) {
-                radioRuntimeStore.config = cloneDefaultConfig();
-                radioRuntimeStore.updatedAt = new Date().toISOString();
-                sendJson(res, 200, { ok: true, config: radioRuntimeStore.config, reset: true });
-                return true;
-            }
-
-            if (typeof body.adhanAudioUrl === 'string' && body.adhanAudioUrl.trim()) {
-                const url = body.adhanAudioUrl.trim();
-                if (!isSafeMediaUrl(url)) {
-                    sendJson(res, 400, { ok: false, error: 'Invalid adhanAudioUrl' });
-                    return true;
-                }
-                radioRuntimeStore.config.adhanAudioUrl = url;
-            }
-
-            if (typeof body.quranStreamUrl === 'string' && body.quranStreamUrl.trim()) {
-                const url = body.quranStreamUrl.trim();
-                if (!isSafeMediaUrl(url)) {
-                    sendJson(res, 400, { ok: false, error: 'Invalid quranStreamUrl' });
-                    return true;
-                }
-                radioRuntimeStore.config.quranStreamUrl = url;
-            }
-
-            if (Array.isArray(body.tracks)) {
-                const sanitized = sanitizeTracks(body.tracks);
-                if (!sanitized || !sanitized.length) {
-                    sendJson(res, 400, { ok: false, error: 'Invalid or empty tracks list' });
-                    return true;
-                }
-                radioRuntimeStore.config.tracks = sanitized;
-            }
-
-            radioRuntimeStore.updatedAt = new Date().toISOString();
-            sendJson(res, 200, { ok: true, config: radioRuntimeStore.config });
-        } catch (err) {
-            const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
-            const msg = status === 413 ? 'Payload too large' : 'Invalid JSON body';
-            sendJson(res, status, { ok: false, error: msg });
+    if (method === 'OPTIONS') {
+        if (!res.headersSent && !res.writableEnded) {
+            res.writeHead(204, {
+                'Allow': 'GET, HEAD, POST, OPTIONS',
+                'Cache-Control': 'no-store'
+            });
+            res.end();
         }
         return true;
     }
 
-    if (pathname === '/api/radio/state' && req.method === 'POST') {
-        try {
-            const body = await readJsonBody(req);
-            const nextState = body && typeof body === 'object' && 'state' in body ? body.state : body;
-            radioRuntimeStore.lastClientState = nextState ?? null;
-            radioRuntimeStore.updatedAt = new Date().toISOString();
-            sendJson(res, 200, { ok: true, receivedAt: radioRuntimeStore.updatedAt });
-        } catch (err) {
-            const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
-            const msg = status === 413 ? 'Payload too large' : 'Invalid JSON body';
-            sendJson(res, status, { ok: false, error: msg });
+    if (cleanPath === '/api/radio/config') {
+        if (effectiveMethod === 'GET') {
+            sendJson(
+                res,
+                200,
+                {
+                    ok: true,
+                    config: radioRuntimeStore.config,
+                    updatedAt: radioRuntimeStore.configUpdatedAt || radioRuntimeStore.updatedAt
+                },
+                isHead
+            );
+            return true;
         }
+
+        if (effectiveMethod === 'POST') {
+            try {
+                const body = await readJsonBody(req);
+                if (!body || typeof body !== 'object' || Array.isArray(body)) {
+                    sendJson(res, 400, { ok: false, error: 'Invalid JSON object body' });
+                    return true;
+                }
+
+                if (body.reset === true) {
+                    radioRuntimeStore.config = cloneDefaultConfig();
+                    touchStore('config');
+                    sendJson(res, 200, { ok: true, config: radioRuntimeStore.config, reset: true });
+                    return true;
+                }
+
+                if (typeof body.adhanAudioUrl === 'string' && body.adhanAudioUrl.trim()) {
+                    const url = body.adhanAudioUrl.trim();
+                    if (!isSafeMediaUrl(url)) {
+                        sendJson(res, 400, { ok: false, error: 'Invalid adhanAudioUrl' });
+                        return true;
+                    }
+                    radioRuntimeStore.config.adhanAudioUrl = url;
+                }
+
+                if (typeof body.quranStreamUrl === 'string' && body.quranStreamUrl.trim()) {
+                    const url = body.quranStreamUrl.trim();
+                    if (!isSafeMediaUrl(url)) {
+                        sendJson(res, 400, { ok: false, error: 'Invalid quranStreamUrl' });
+                        return true;
+                    }
+                    radioRuntimeStore.config.quranStreamUrl = url;
+                }
+
+                if (Array.isArray(body.tracks)) {
+                    const sanitized = sanitizeTracks(body.tracks);
+                    if (!sanitized || !sanitized.length) {
+                        sendJson(res, 400, { ok: false, error: 'Invalid or empty tracks list' });
+                        return true;
+                    }
+                    radioRuntimeStore.config.tracks = sanitized;
+                }
+
+                touchStore('config');
+                sendJson(res, 200, { ok: true, config: radioRuntimeStore.config });
+            } catch (err) {
+                const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+                const msg = status === 413 ? 'Payload too large' : 'Invalid JSON body';
+                sendJson(res, status, { ok: false, error: msg });
+            }
+            return true;
+        }
+
+        sendJson(res, 405, { ok: false, error: 'Method not allowed' });
         return true;
     }
 
-    if (pathname === '/api/radio/state' && req.method === 'GET') {
-        sendJson(res, 200, {
-            ok: true,
-            state: radioRuntimeStore.lastClientState,
-            updatedAt: radioRuntimeStore.updatedAt
-        });
+    if (cleanPath === '/api/radio/state') {
+        if (effectiveMethod === 'GET') {
+            sendJson(
+                res,
+                200,
+                {
+                    ok: true,
+                    state: radioRuntimeStore.lastClientState,
+                    lastEvent: radioRuntimeStore.lastEvent,
+                    updatedAt: radioRuntimeStore.stateUpdatedAt || radioRuntimeStore.updatedAt
+                },
+                isHead
+            );
+            return true;
+        }
+
+        if (effectiveMethod === 'POST') {
+            try {
+                const body = await readJsonBody(req);
+                if (!body || typeof body !== 'object' || Array.isArray(body)) {
+                    sendJson(res, 400, { ok: false, error: 'Invalid JSON object body' });
+                    return true;
+                }
+                const rawState = 'state' in body ? body.state : body;
+                radioRuntimeStore.lastClientState = sanitizeClientState(rawState);
+                radioRuntimeStore.lastEvent =
+                    typeof body.event === 'string' && body.event.trim()
+                        ? body.event.trim().slice(0, 64)
+                        : 'state_update';
+                const receivedAt = touchStore('state');
+                sendJson(res, 200, { ok: true, receivedAt });
+            } catch (err) {
+                const status = err && err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400;
+                const msg = status === 413 ? 'Payload too large' : 'Invalid JSON body';
+                sendJson(res, status, { ok: false, error: msg });
+            }
+            return true;
+        }
+
+        sendJson(res, 405, { ok: false, error: 'Method not allowed' });
         return true;
     }
 
-    sendJson(res, 404, { ok: false, error: 'Radio route not found' });
+    sendJson(res, 404, { ok: false, error: 'Radio route not found' }, isHead);
     return true;
 }
 

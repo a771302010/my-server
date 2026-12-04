@@ -1085,7 +1085,7 @@
       <header class="top-bar">
         <div class="brand-title-wrap">
           <div class="brand-badge" id="main-brand-badge">
-            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="سند AI" onerror="this.onerror=null;this.src='./icons/icon-192.png?v=12.6.9';this.onerror=function(){this.closest('.brand-badge').classList.add('missing-img');};" />
+            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="سند AI" data-fallback-png="./icons/icon-192.png?v=12.6.9" />
             <span class="fallback-s">س</span>
           </div>
           <div>
@@ -1123,7 +1123,7 @@
       <header class="top-bar">
         <div class="brand-title-wrap">
           <div class="brand-badge">
-            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="سند AI" onerror="this.onerror=null;this.src='./icons/icon-192.png?v=12.6.9';this.onerror=function(){this.closest('.brand-badge').classList.add('missing-img');};" />
+            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="سند AI" data-fallback-png="./icons/icon-192.png?v=12.6.9" />
             <span class="fallback-s">س</span>
           </div>
           <div>
@@ -1153,7 +1153,7 @@
       <header class="top-bar">
         <div class="brand-title-wrap">
           <div class="brand-badge">
-            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="مساعد سند AI" onerror="this.onerror=null;this.src='./icons/icon-192.png?v=12.6.9';this.onerror=function(){this.closest('.brand-badge').classList.add('missing-img');};" />
+            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="مساعد سند AI" data-fallback-png="./icons/icon-192.png?v=12.6.9" />
             <span class="fallback-s">س</span>
           </div>
           <div>
@@ -1214,7 +1214,7 @@
       <header class="top-bar">
         <div class="brand-title-wrap">
           <div class="brand-badge">
-            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="سند AI" onerror="this.onerror=null;this.src='./icons/icon-192.png?v=12.6.9';this.onerror=function(){this.closest('.brand-badge').classList.add('missing-img');};" />
+            <img src="./icons/sanad-icon.svg?v=12.6.9" alt="سند AI" data-fallback-png="./icons/icon-192.png?v=12.6.9" />
             <span class="fallback-s">س</span>
           </div>
           <div>
@@ -1443,6 +1443,19 @@
       const SUPPORT_CODE = '80000008';
       const DEFAULT_MY_CODE = '88000000';
 
+      document.querySelectorAll('.brand-badge img').forEach((img) => {
+        img.addEventListener('error', () => {
+          const fallbackUrl = img.getAttribute('data-fallback-png');
+          if (fallbackUrl && img.getAttribute('data-tried-fallback') !== '1') {
+            img.setAttribute('data-tried-fallback', '1');
+            img.src = fallbackUrl;
+            return;
+          }
+          const badge = img.closest('.brand-badge');
+          if (badge) badge.classList.add('missing-img');
+        });
+      });
+
       function toAsciiDigits(val) {
         return String(val === undefined || val === null ? '' : val)
           .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
@@ -1488,6 +1501,16 @@
         return JSON.parse(JSON.stringify(initialData));
       }
 
+      function getSavedSessionForBackend() {
+        try {
+          const raw = localStorage.getItem(SESSION_V4_KEY);
+          if (!raw) return null;
+          const s = JSON.parse(raw);
+          if (s && (s.token || s.cardNumber)) return s;
+        } catch {}
+        return null;
+      }
+
       function loadPersistentState() {
         try {
           let raw = localStorage.getItem(PRIMARY_KEY);
@@ -1501,9 +1524,8 @@
               }
             }
           }
-          if (!raw) return cloneInitial();
-          const parsed = JSON.parse(raw);
           const base = cloneInitial();
+          const parsed = raw ? JSON.parse(raw) : {};
           const merged = Object.assign(base, parsed, {
             screen: parsed.screen || 'chats',
             chatFilter: parsed.chatFilter || 'all',
@@ -1514,6 +1536,16 @@
             calls: Array.isArray(parsed.calls) ? parsed.calls : base.calls,
             ai: Array.isArray(parsed.ai) && parsed.ai.length ? parsed.ai : base.ai
           });
+
+          const savedSess = getSavedSessionForBackend();
+          if (savedSess && savedSess.cardNumber && (!merged.me.id || merged.me.id === DEFAULT_MY_CODE)) {
+            merged.me.id = toAsciiDigits(savedSess.cardNumber).trim();
+            merged.me.maskPublicId = false;
+          }
+          if (savedSess && savedSess.subscriberName && merged.me.name === 'مستخدم سند') {
+            merged.me.name = savedSess.subscriberName;
+          }
+
           if (!merged.me.id) {
             merged.me.id = DEFAULT_MY_CODE;
             merged.me.maskPublicId = true;
@@ -1551,16 +1583,6 @@
         toast._t = setTimeout(() => el.classList.remove('show'), 2500);
       }
 
-      function getSavedSessionForBackend() {
-        try {
-          const raw = localStorage.getItem(SESSION_V4_KEY);
-          if (!raw) return null;
-          const s = JSON.parse(raw);
-          if (s && (s.token || s.cardNumber)) return s;
-        } catch {}
-        return null;
-      }
-
       function syncPermanentSessionIdentity(codeId, displayName) {
         try {
           const existingRaw = localStorage.getItem(SESSION_V4_KEY);
@@ -1584,6 +1606,7 @@
         try {
           const res = await fetch(url, {
             method: 'POST',
+            cache: 'no-store',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(Object.assign({
               token: sess.token || '',

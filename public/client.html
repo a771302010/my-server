@@ -35,7 +35,7 @@
       box-sizing: border-box;
     }
 
-    /* هيدر متوازن للجوال يمنع الاختفاء أو التزاحم */
+    /* هيدر متوازن للجوال يمنع التزاحم أو الاختفاء */
     .sanad-header {
       display: flex;
       align-items: center;
@@ -50,7 +50,7 @@
       align-items: center;
       gap: 8px;
       min-width: 0;
-      flex: 1 1 210px;
+      flex: 1 1 200px;
     }
 
     .brand-titles {
@@ -198,8 +198,8 @@
 
     .quick-action-btn:hover,
     .quick-action-btn.is-active {
-      border-color: var(--gold-soft);
-      background: rgba(212, 175, 55, 0.16);
+      border-color: var(--teal-soft);
+      background: rgba(45, 212, 191, 0.16);
       color: #ffffff;
     }
 
@@ -254,8 +254,8 @@
 
     .folder-btn.active,
     .folder-btn.is-active {
-      border-color: var(--gold-soft);
-      background: rgba(212, 175, 55, 0.16);
+      border-color: var(--teal-soft);
+      background: rgba(45, 212, 191, 0.16);
       color: #ffffff;
       font-weight: 700;
     }
@@ -311,9 +311,9 @@
     }
 
     .voice-btn.is-recording {
-      border-color: #f59e0b;
-      background: rgba(245, 158, 11, 0.24);
-      color: #fef3c7;
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.22);
+      color: #e0f2fe;
     }
 
     .voice-status {
@@ -379,7 +379,7 @@
 
     .service-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 10px;
       margin-top: 8px;
     }
@@ -441,6 +441,30 @@
       opacity: 0.9;
     }
 
+    .sector-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .sector-chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 13, 22, 0.85);
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sector-chip.active {
+      border-color: var(--teal-soft);
+      background: rgba(45, 212, 191, 0.18);
+      color: #ffffff;
+    }
+
     .market-rows {
       display: flex;
       flex-direction: column;
@@ -460,24 +484,36 @@
       font-size: 13px;
     }
 
+    .market-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .market-sector-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
     .ticker-up {
       color: #4ade80;
       font-weight: 800;
       direction: ltr;
+      white-space: nowrap;
     }
 
     .ticker-down {
       color: #f87171;
       font-weight: 800;
       direction: ltr;
+      white-space: nowrap;
     }
 
     .business-box {
-      margin-top: 12px;
       padding: 12px;
       border-radius: 12px;
       background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(212, 175, 55, 0.38);
+      border: 1px solid rgba(45, 212, 191, 0.35);
     }
 
     .tab-panel.hidden {
@@ -559,11 +595,15 @@
         <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-market" data-tab="market" data-tab-trigger="market" id="tabBtnMarket">
           الطقس والصلاة والبورصة
         </button>
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-business" data-tab="business" data-tab-trigger="business" id="tabBtnBusiness">
+          أعمال سند
+        </button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-account" data-tab="account" data-tab-trigger="account" id="tabBtnAccount">
           بطاقتي والهوية
         </button>
       </nav>
 
+      <!-- تبويب 1: الرسائل والتنبيهات -->
       <div id="tab-messages" class="tab-panel sanad-tab-page active" data-tab-page="messages" role="tabpanel" aria-labelledby="tabBtnMessages">
         <div class="card-box">
           <div class="card-title-row">
@@ -623,6 +663,7 @@
         </div>
       </div>
 
+      <!-- تبويب 2: راديو سند -->
       <div id="tab-radio" class="tab-panel sanad-tab-page hidden" data-tab-page="radio" role="tabpanel" aria-labelledby="tabBtnRadio">
         <div class="card-box">
           <strong id="radioHeading">إذاعة سند والبث المتسلسل</strong>
@@ -637,6 +678,7 @@
         </div>
       </div>
 
+      <!-- تبويب 3: الطقس والصلاة والبورصة -->
       <div id="tab-market" class="tab-panel sanad-tab-page hidden" data-tab-page="market" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
           <div class="card-title-row">
@@ -649,7 +691,6 @@
             <button type="button" class="quick-action-btn" data-env-view="weather">الطقس (بر وبحر وزراعة)</button>
             <button type="button" class="quick-action-btn" data-env-view="prayer">مواقيت الصلاة</button>
             <button type="button" class="quick-action-btn" data-env-view="market">البورصة الكاملة (24 ساعة)</button>
-            <button type="button" class="quick-action-btn" data-env-view="business">رجال المال والأعمال</button>
           </div>
 
           <!-- قسم الطقس المستقل: البر والبحر والزراعة -->
@@ -689,32 +730,50 @@
           <!-- قسم البورصة الكاملة (24 ساعة) بالأخضر والأحمر -->
           <div class="service-section" id="section-market">
             <div class="service-head">
-              <strong>البورصة والأسواق (متابعة 24 ساعة)</strong>
+              <strong>البورصة والأسواق القطاعية (متابعة 24 ساعة)</strong>
               <button type="button" class="quick-action-btn" id="openFullMarketBoardBtn">عرض اللوحة الكاملة للبورصة</button>
             </div>
-            <div id="marketText" class="muted">الأخضر يمثل الصعود والأحمر يمثل الهبوط مع تحديث مستمر.</div>
+            <div id="marketText" class="muted">الأخضر للصعود والأحمر للهبوط عبر السلع والمعادن والغذاء والزراعة والنفط والبلاستيك.</div>
+
+            <div class="sector-filter-bar" role="group" aria-label="تصفية البورصة حسب النشاط التجاري">
+              <button type="button" class="sector-chip active" data-market-sector="all">كل البورصة</button>
+              <button type="button" class="sector-chip" data-market-sector="agri">زراعة وأسمدة (يوريا)</button>
+              <button type="button" class="sector-chip" data-market-sector="food">غذاء ودقيق وسكر وقمح</button>
+              <button type="button" class="sector-chip" data-market-sector="energy">نفط وخام وطاقة</button>
+              <button type="button" class="sector-chip" data-market-sector="plastic">بلاستيك وبتروكيماويات</button>
+              <button type="button" class="sector-chip" data-market-sector="metals">ذهب وفضة ومعادن</button>
+            </div>
+
             <div id="marketTickerList" class="market-rows"></div>
           </div>
+        </div>
+      </div>
 
-          <!-- جناح رجال المال والأعمال -->
-          <div class="business-box" id="section-business" aria-label="جناح رجال المال والأعمال">
+      <!-- تبويب 4: أعمال سند (رجال المال والأعمال) -->
+      <div id="tab-business" class="tab-panel sanad-tab-page hidden" data-tab-page="business" role="tabpanel" aria-labelledby="tabBtnBusiness">
+        <div class="card-box">
+          <div class="business-box" id="section-business" aria-label="أعمال سند لرجال المال والأعمال">
             <div class="service-head">
-              <strong>جناح رجال المال والأعمال (Sanad Business)</strong>
-              <span class="auto-badge" id="bizMarketPulseBadge">نبض السوق نشط</span>
+              <strong>أعمال سند -- جناح رجال المال والأعمال</strong>
+              <span class="auto-badge" id="bizMarketPulseBadge">متابعة 24 ساعة</span>
             </div>
             <div class="muted mt-6">
-              مساحة أعمال لمتابعة المؤشرات، وصياغة الرسائل الرسمية، وتحضير الملخصات التنفيذية بسرعة.
+              منصة متكاملة لرجال المال والأعمال والتجار لمتابعة السلع الاستراتيجية (يوريا، قمح، سكر، دقيق، نفط، بلاستيك، ذهب، فضة) وصياغة المراسلات والملخصات التنفيذية.
             </div>
+
             <div id="bizMarketSnapshot" class="market-rows"></div>
+
             <div class="quick-actions-row">
               <button type="button" class="quick-action-btn" id="bizDraftBtn">صياغة رسالة أعمال رسمية</button>
               <button type="button" class="quick-action-btn" id="bizSummaryBtn">تحضير ملخص تنفيذي</button>
+              <button type="button" class="quick-action-btn" id="bizOpenFullMarketBtn">فتح البورصة الكاملة</button>
             </div>
             <div id="bizOutputBox" class="call-strip-box hidden" role="status" aria-live="polite"></div>
           </div>
         </div>
       </div>
 
+      <!-- تبويب 5: بطاقتي والهوية -->
       <div id="tab-account" class="tab-panel sanad-tab-page hidden" data-tab-page="account" role="tabpanel" aria-labelledby="tabBtnAccount">
         <div class="card-box">
           <strong id="accountHeading">بطاقتي والهوية الدائمة</strong>
@@ -784,6 +843,7 @@
       let activeFolder = 'inbox';
       let workspaceInitialized = false;
       let currentEnvView = 'all';
+      let currentMarketSector = 'all';
       let fullMarketExpanded = false;
 
       let activeRecorder = null;
@@ -798,13 +858,18 @@
         isGeoFix: false
       };
 
+      /* بورصة متكاملة بالقطاعات التجارية: زراعة/يوريا، غذاء/قمح/سكر/دقيق، نفط/خام، بلاستيك، ذهب وفضة */
       const MARKET_FEED = [
-        { symbol: 'XAU / USD', name: 'الذهب الفوري', price: '2,685.40', change: '+1.18%', up: true },
-        { symbol: 'BRENT', name: 'خام برنت (24h)', price: '73.92', change: '-0.54%', up: false },
-        { symbol: 'USD / SAR', name: 'الدولار / ريال', price: '3.7510', change: '+0.08%', up: true },
-        { symbol: 'EUR / USD', name: 'اليورو / دولار', price: '1.0845', change: '+0.32%', up: true },
-        { symbol: 'NAS100', name: 'مؤشر التكنولوجيا', price: '20,840.00', change: '+0.94%', up: true },
-        { symbol: 'BTC / USD', name: 'الأصول الرقمية', price: '96,420.00', change: '-0.71%', up: false }
+        { symbol: 'UREA-FOB', name: 'اليوريا والأسمدة الزراعية', sector: 'agri', sectorLabel: 'زراعة وأسمدة', price: '$368.50 / طن', change: '+1.42%', up: true },
+        { symbol: 'WHEAT-ZW', name: 'القمح العالمي', sector: 'food', sectorLabel: 'حبوب وغذاء', price: '$564.20 / بوشل', change: '+0.85%', up: true },
+        { symbol: 'SUGAR-SB', name: 'السكر الخام والغذائي', sector: 'food', sectorLabel: 'مواد غذائية', price: '21.46 ¢/رطل', change: '-0.63%', up: false },
+        { symbol: 'FLOUR-IDX', name: 'الدقيق والمطاحن', sector: 'food', sectorLabel: 'مواد غذائية', price: '$312.00 / طن', change: '+0.47%', up: true },
+        { symbol: 'BRENT-24H', name: 'خام برنت (24 ساعة)', sector: 'energy', sectorLabel: 'نفط وخام', price: '$73.92 / برميل', change: '-0.54%', up: false },
+        { symbol: 'WTI-CRUDE', name: 'خام غرب تكساس (WTI)', sector: 'energy', sectorLabel: 'نفط وخام', price: '$69.85 / برميل', change: '+0.39%', up: true },
+        { symbol: 'HDPE-PLAS', name: 'البلاستيك والبوليمرات (HDPE)', sector: 'plastic', sectorLabel: 'بلاستيك وبتروكيماويات', price: '$1,045.00 / طن', change: '-0.78%', up: false },
+        { symbol: 'PP-GRADE', name: 'البولي بروبيلين الصناعي', sector: 'plastic', sectorLabel: 'بلاستيك وبتروكيماويات', price: '$995.00 / طن', change: '+0.61%', up: true },
+        { symbol: 'XAU / USD', name: 'الذهب الفوري', sector: 'metals', sectorLabel: 'ذهب ومعادن', price: '$2,685.40', change: '+1.18%', up: true },
+        { symbol: 'XAG / USD', name: 'الفضة الفورية', sector: 'metals', sectorLabel: 'فضة ومعادن', price: '$31.28', change: '+1.64%', up: true }
       ];
 
       function isEnglishUi() {
@@ -984,7 +1049,6 @@
         };
       }
 
-      /* حساب مواقيت الصلاة تلقائياً وتلوين ما فات بالأحمر وما هو قادم/حالي بالأخضر */
       function pad2(n) {
         return String(n).padStart(2, '0');
       }
@@ -1017,7 +1081,6 @@
           { key: 'isha', name: 'العشاء', mins: ishaM }
         ];
 
-        // تحديد الصلاة الحالية والقادمة
         let currentIdx = -1;
         for (let i = 0; i < rawPrayers.length; i++) {
           if (nowMins >= rawPrayers[i].mins) {
@@ -1029,7 +1092,7 @@
           let state = 'upcoming';
           let stateLabel = 'قادمة';
           if (currentIdx === -1) {
-            state = idx === 0 ? 'upcoming' : 'upcoming';
+            state = 'upcoming';
             stateLabel = idx === 0 ? 'القادمة' : 'لاحقاً';
           } else if (idx < currentIdx) {
             state = 'passed';
@@ -1126,30 +1189,48 @@
 
         const marketListEl = document.getElementById('marketTickerList');
         const bizSnapEl = document.getElementById('bizMarketSnapshot');
-        const shownMarkets = fullMarketExpanded ? MARKET_FEED : MARKET_FEED.slice(0, 4);
 
-        function buildMarketRows(targetEl, items) {
+        const bySector = currentMarketSector === 'all'
+          ? MARKET_FEED
+          : MARKET_FEED.filter((item) => item.sector === currentMarketSector);
+
+        const shownMarkets = fullMarketExpanded || currentMarketSector !== 'all'
+          ? bySector
+          : bySector.slice(0, 6);
+
+        function buildMarketRows(targetEl, items, showSectorTag = true) {
           if (!targetEl) return;
           targetEl.innerHTML = '';
           items.forEach((m) => {
             const row = document.createElement('div');
             row.className = 'market-row';
 
-            const left = document.createElement('span');
-            left.textContent = `${m.symbol} • ${m.name}`;
+            const leftWrap = document.createElement('div');
+            leftWrap.className = 'market-meta';
+
+            const titleSpan = document.createElement('span');
+            titleSpan.textContent = `${m.name} (${m.symbol})`;
+            leftWrap.appendChild(titleSpan);
+
+            if (showSectorTag && m.sectorLabel) {
+              const subSpan = document.createElement('span');
+              subSpan.className = 'market-sector-sub';
+              subSpan.textContent = m.sectorLabel;
+              leftWrap.appendChild(subSpan);
+            }
 
             const right = document.createElement('span');
             right.className = m.up ? 'ticker-up' : 'ticker-down';
             right.textContent = `${m.price} (${m.change})`;
 
-            row.appendChild(left);
+            row.appendChild(leftWrap);
             row.appendChild(right);
             targetEl.appendChild(row);
           });
         }
 
-        buildMarketRows(marketListEl, shownMarkets);
-        buildMarketRows(bizSnapEl, MARKET_FEED.slice(0, 2));
+        buildMarketRows(marketListEl, shownMarkets, true);
+        buildMarketRows(bizSnapEl, MARKET_FEED.slice(0, 4), true);
       }
 
       function detectLocationAutomatically() {
@@ -1185,26 +1266,20 @@
         const wSec = document.getElementById('section-weather');
         const pSec = document.getElementById('section-prayer');
         const mSec = document.getElementById('section-market');
-        const bSec = document.getElementById('section-business');
 
         if (wSec) wSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'weather'));
         if (pSec) pSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'prayer'));
         if (mSec) mSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'market'));
-        if (bSec) bSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'business'));
       }
 
       function activateTab(tabKey) {
         stopVoiceRecordingAuto('');
         if (window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') {
           window.SanadSinglePageTabs.openTab(tabKey, workspaceEl || document.body);
-          if (tabKey === 'market') renderAutoEnvironmentServices();
-          return;
-        }
-        if (window.SanadTabsProtocol && typeof window.SanadTabsProtocol.setActiveTab === 'function') {
+        } else if (window.SanadTabsProtocol && typeof window.SanadTabsProtocol.setActiveTab === 'function') {
           window.SanadTabsProtocol.setActiveTab(tabKey);
-          if (tabKey === 'market') renderAutoEnvironmentServices();
-          return;
         }
+
         const buttons = Array.from(document.querySelectorAll('.tab-btn'));
         const panels = Array.from(document.querySelectorAll('.tab-panel'));
         buttons.forEach((b) => {
@@ -1217,7 +1292,10 @@
           p.classList.toggle('active', isMatch);
           p.classList.toggle('hidden', !isMatch);
         });
-        if (tabKey === 'market') renderAutoEnvironmentServices();
+
+        if (tabKey === 'market' || tabKey === 'business') {
+          renderAutoEnvironmentServices();
+        }
       }
 
       function bindTabFallbackHandlers() {
@@ -1627,6 +1705,7 @@
           tabBtnMessages: en ? 'Messages & Alerts' : 'الرسائل والتنبيهات',
           tabBtnRadio: en ? 'Sanad Radio' : 'راديو سند',
           tabBtnMarket: en ? 'Weather, Prayer & Markets' : 'الطقس والصلاة والبورصة',
+          tabBtnBusiness: en ? 'Sanad Business' : 'أعمال سند',
           tabBtnAccount: en ? 'My Card & Identity' : 'بطاقتي والهوية'
         };
         Object.entries(tabMap).forEach(([id, label]) => {
@@ -1719,8 +1798,8 @@
       async function sharePortal(targetBanner) {
         const shareUrl = window.location.origin + '/client';
         const iconUrl = window.location.origin + '/icons/client-icon.jpg';
-        const shareTitle = 'منظومة سند -- بوابة المشتركين';
-        const shareText = `${shareTitle}\nالرابط: ${shareUrl}\nالأيقونة: ${iconUrl}`;
+        const shareTitle = 'سند';
+        const shareText = `منظومة سند -- بوابة المشتركين\nالرابط: ${shareUrl}\nالأيقونة: ${iconUrl}`;
         try {
           if (navigator.share) {
             await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
@@ -1749,12 +1828,33 @@
         });
       });
 
+      document.querySelectorAll('[data-market-sector]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          currentMarketSector = chip.getAttribute('data-market-sector') || 'all';
+          document.querySelectorAll('[data-market-sector]').forEach((c) => {
+            c.classList.toggle('active', c.getAttribute('data-market-sector') === currentMarketSector);
+          });
+          renderAutoEnvironmentServices();
+        });
+      });
+
       document.getElementById('openFullMarketBoardBtn')?.addEventListener('click', () => {
         fullMarketExpanded = !fullMarketExpanded;
+        currentMarketSector = 'all';
+        document.querySelectorAll('[data-market-sector]').forEach((c) => {
+          c.classList.toggle('active', c.getAttribute('data-market-sector') === 'all');
+        });
         applyEnvSectionView('market');
         renderAutoEnvironmentServices();
         const btn = document.getElementById('openFullMarketBoardBtn');
         if (btn) btn.textContent = fullMarketExpanded ? 'عرض مختصر للبورصة' : 'عرض اللوحة الكاملة للبورصة';
+      });
+
+      document.getElementById('bizOpenFullMarketBtn')?.addEventListener('click', () => {
+        fullMarketExpanded = true;
+        activateTab('market');
+        applyEnvSectionView('market');
+        renderAutoEnvironmentServices();
       });
 
       function toastMessage(msg) {
@@ -1780,22 +1880,17 @@
 
       document.getElementById('bizDraftBtn')?.addEventListener('click', () => {
         const box = document.getElementById('bizOutputBox');
-        const base = (msgBox?.value || '').trim() || 'متابعة الشراكة والتوريد';
+        const base = (msgBox?.value || '').trim() || 'متابعة توريد السلع والكميات المتفق عليها';
         showBannerIn(
           box,
-          `مسودة رسمية مقترحة:\nالسادة الكرام، تحية طيبة وبعد؛ نود متابعة (${base}) وتأكيد الخطوات التنفيذية والمواعيد المتفق عليها مع فريقنا. شاكرين تعاونكم.`
+          `مسودة رسمية مقترحة:\nالسادة الكرام، تحية طيبة وبعد؛ نود متابعة (${base}) وتأكيد الجدول الزمني والتسليم والأسعار المعتمدة لدى مكتبنا. شاكرين تعاونكم.`
         );
       });
 
       document.getElementById('bizSummaryBtn')?.addEventListener('click', () => {
         const box = document.getElementById('bizOutputBox');
-        const latest = readStoredMessages().slice(0, 3).map((m) => `• ${m.text}`).join('\n');
-        showBannerIn(
-          box,
-          latest
-            ? `ملخص سريع لآخر المستجدات:\n${latest}`
-            : 'ملخص سريع: لا توجد رسائل حديثة لتلخيصها؛ اكتب نصاً أو اختر رسالة لبدء التلخيص.'
-        );
+        const topMoves = MARKET_FEED.slice(0, 4).map((m) => `• ${m.name}: ${m.price} (${m.change})`).join('\n');
+        showBannerIn(box, `ملخص تنفيذي سريع للأسواق والسلع:\n${topMoves}`);
       });
 
       document.getElementById('radioPlayBtn')?.addEventListener('click', () => {

@@ -10,7 +10,7 @@
   const MAX_AUDIO_BYTES = 1800000;
   const MAX_ATTACHMENT_BYTES = 2500000;
 
-  const VALID_TABS = ['messages', 'radio', 'market', 'account'];
+  const VALID_TABS = ['messages', 'radio', 'market', 'business', 'account'];
   const VALID_FOLDERS = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
 
   const I18N = {
@@ -48,7 +48,8 @@
       channelPhone: 'الجوال / السنترال التلقائي',
       tabMessages: 'الرسائل والتنبيهات',
       tabRadio: 'راديو سند',
-      tabMarket: 'الطقس والأسواق',
+      tabMarket: 'الطقس والصلاة والبورصة',
+      tabBusiness: 'أعمال سند',
       tabAccount: 'بطاقتي والهوية',
       folderInbox: 'الوارد',
       folderAlerts: 'التنبيهات',
@@ -68,7 +69,8 @@
       syncOnline: 'متصل',
       syncCached: 'جلسة محفوظة محلياً',
       radioHeading: 'راديو سند',
-      weatherMarketHeading: 'الطقس والأسواق',
+      weatherMarketHeading: 'الطقس ومواقيت الصلاة والبورصة',
+      businessHeading: 'أعمال سند -- جناح رجال المال والأعمال',
       weatherPrefix: 'الطقس:',
       marketPrefix: 'الأسواق:',
       accountHeading: 'بطاقتي والهوية الدائمة',
@@ -122,7 +124,8 @@
       channelPhone: 'Mobile / Automated PBX',
       tabMessages: 'Messages & Alerts',
       tabRadio: 'Sanad Radio',
-      tabMarket: 'Weather & Markets',
+      tabMarket: 'Weather, Prayer & Markets',
+      tabBusiness: 'Sanad Business',
       tabAccount: 'My Card & ID',
       folderInbox: 'Inbox',
       folderAlerts: 'Alerts',
@@ -142,7 +145,8 @@
       syncOnline: 'Connected',
       syncCached: 'Local Session Active',
       radioHeading: 'Sanad Radio',
-      weatherMarketHeading: 'Weather & Markets',
+      weatherMarketHeading: 'Weather, Prayer & Markets',
+      businessHeading: 'Sanad Business -- Executive & Trade Suite',
       weatherPrefix: 'Weather:',
       marketPrefix: 'Markets:',
       accountHeading: 'My Card & Persistent Identity',
@@ -252,6 +256,7 @@
   let isBusyAction = false;
 
   let mediaRecorder = null;
+  let activeStream = null;
   let audioChunks = [];
   let recordStartTime = 0;
   let pendingAudio = null;
@@ -280,7 +285,7 @@
   }
 
   function hasValidSessionShape(obj) {
-    return Boolean(obj && typeof obj === 'object' && (obj.token || obj.cardNumber));
+    return Boolean(obj && typeof obj === 'object' && (obj.token || obj.cardNumber || obj.active));
   }
 
   function getSavedSession() {
@@ -337,6 +342,15 @@
     feedback.className = 'msg ' + (type === 'err' ? 'err' : type === 'warn' ? 'warn' : 'ok');
   }
 
+  function stopActiveMicrophoneStream() {
+    if (activeStream) {
+      try {
+        activeStream.getTracks().forEach((tr) => tr.stop());
+      } catch (_) {}
+      activeStream = null;
+    }
+  }
+
   function updateVoiceUI(statusText = '', isRecording = false) {
     const dict = t();
     const recBtn = document.getElementById('voiceRecordBtn');
@@ -375,6 +389,12 @@
   }
 
   function clearSession() {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      try {
+        mediaRecorder.stop();
+      } catch (_) {}
+    }
+    stopActiveMicrophoneStream();
     safeRemoveStorage(STORAGE_KEY);
     for (const k of LEGACY_KEYS) {
       safeRemoveStorage(k);
@@ -436,8 +456,15 @@
       const isMatch = panel.id === `tab-${next}`;
       panel.classList.toggle('active', isMatch);
       panel.classList.toggle('is-active', isMatch);
+      panel.classList.toggle('is-sanad-active', isMatch);
       panel.classList.toggle('hidden', !isMatch);
+      panel.hidden = !isMatch;
+      panel.style.setProperty('display', isMatch ? 'block' : 'none', 'important');
     });
+
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }
 
   function renderWorkspaceData(data) {
@@ -607,6 +634,7 @@
     setTextIfExists('tabBtnMessages', dict.tabMessages);
     setTextIfExists('tabBtnRadio', dict.tabRadio);
     setTextIfExists('tabBtnMarket', dict.tabMarket);
+    setTextIfExists('tabBtnBusiness', dict.tabBusiness);
     setTextIfExists('tabBtnAccount', dict.tabAccount);
     setTextIfExists('folderBtnInbox', dict.folderInbox);
     setTextIfExists('folderBtnAlerts', dict.folderAlerts);
@@ -683,7 +711,7 @@
 
     try {
       const { res, data } = await postJson('/api/client/messages/folder', {
-        token: saved.token,
+        token: saved.token || '',
         cardNumber: toAsciiDigits(saved.cardNumber || '').trim(),
         deviceId: getDeviceId(),
         messageId,
@@ -768,17 +796,25 @@
     voiceRecordBtn.addEventListener('click', async () => {
       const dict = t();
       if (mediaRecorder && mediaRecorder.state === 'recording') {
-        mediaRecorder.stop();
+        try {
+          mediaRecorder.stop();
+        } catch (_) {
+          stopActiveMicrophoneStream();
+          mediaRecorder = null;
+          updateVoiceUI('', false);
+        }
         return;
       }
 
-      if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
         updateVoiceUI(dict.voiceUnavailable, false);
         return;
       }
 
       try {
+        stopActiveMicrophoneStream();
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        activeStream = stream;
         audioChunks = [];
         recordStartTime = Date.now();
         mediaRecorder = new MediaRecorder(stream);
@@ -790,9 +826,9 @@
         };
 
         mediaRecorder.onstop = () => {
-          stream.getTracks().forEach((tr) => tr.stop());
+          stopActiveMicrophoneStream();
           const durationSec = Math.max(1, Math.round((Date.now() - recordStartTime) / 1000));
-          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const blob = new Blob(audioChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
           audioChunks = [];
           mediaRecorder = null;
 
@@ -818,6 +854,7 @@
         mediaRecorder.start();
         updateVoiceUI(dict.voiceRecording, true);
       } catch (_) {
+        stopActiveMicrophoneStream();
         mediaRecorder = null;
         updateVoiceUI(dict.voiceUnavailable, false);
       }
@@ -1000,7 +1037,7 @@
       if (isBusyAction) return;
       const dict = t();
       const saved = getSavedSession();
-      if (!hasValidSessionShape(saved) || !isBrowserOnline()) return;
+      if (!hasValidSessionShape(saved) || !isBrowserOnline() || !saved.token) return;
 
       const inputEl = document.getElementById('newMsgText');
       const rawText = inputEl ? inputEl.value.trim() : '';

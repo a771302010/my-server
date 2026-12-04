@@ -36,12 +36,18 @@
     }
 
     .sanad-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
       padding: 10px 12px;
+      background: rgba(9, 13, 22, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
     }
 
     .brand-group {
@@ -123,6 +129,19 @@
         font-size: 11px;
         padding: 5px 8px;
       }
+    }
+
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      flex: 1 1 auto;
+      min-width: 110px;
+      text-align: center;
     }
 
     .status-connected {
@@ -683,6 +702,8 @@
             <button type="button" class="quick-action-btn" id="autoSyncEnvBtn">تحديث تلقائي بالموقع والوقت</button>
           </div>
 
+          <div id="envSyncBanner" class="call-strip-box hidden" role="status" aria-live="polite"></div>
+
           <div class="quick-actions-row" role="group" aria-label="أقسام الخدمات والأسواق">
             <button type="button" class="quick-action-btn is-active" data-env-view="all">الكل</button>
             <button type="button" class="quick-action-btn" data-env-view="weather">الطقس (بر وبحر وزراعة)</button>
@@ -810,6 +831,7 @@
       const activeCardSummaryEl = document.getElementById('activeCardSummary');
       const bannerEl = document.getElementById('callProtocolBanner');
       const radioBannerEl = document.getElementById('radioActionBanner');
+      const envSyncBannerEl = document.getElementById('envSyncBanner');
       const accountBannerEl = document.getElementById('accountShareBanner');
       const searchInput = document.getElementById('messagesSearchInput');
       const clearSearchBtn = document.getElementById('clearSearchBtn');
@@ -1844,7 +1866,8 @@
 
       document.getElementById('autoSyncEnvBtn')?.addEventListener('click', () => {
         detectLocationAutomatically();
-        toastMessage('تم التحديث الآلي حسب الموقع والزمان.');
+        const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        showBannerIn(envSyncBannerEl, `تم التحديث الآلي حسب الموقع والزمان (${stamp}).`);
       });
 
       document.querySelectorAll('[data-env-view]').forEach((btn) => {
@@ -1881,11 +1904,6 @@
         applyEnvSectionView('market');
         renderAutoEnvironmentServices();
       });
-
-      function toastMessage(msg) {
-        const box = document.getElementById('bizOutputBox');
-        showBannerIn(box, msg);
-      }
 
       document.getElementById('quickVoiceCallBtn')?.addEventListener('click', () => {
         showCallBanner('وضع المكالمة الصوتية جاهز عبر بروتوكول الجلسة والمكالمات؛ اختر جهة الاتصال أو ابدأ الجلسة.');
@@ -2027,6 +2045,17 @@
           window.__sanadPendingAttachment = null;
         }
       });
+
+      window.SanadClientPortal = {
+        activateTab,
+        enforceSingleActiveTab,
+        refreshEnvironment: renderAutoEnvironmentServices,
+        getState: () => ({
+          activeTab: currentTabKey,
+          activeFolder,
+          hasSession: Boolean(readSession()?.active)
+        })
+      };
 
       bindTabFallbackHandlers();
       bindFolderButtons();

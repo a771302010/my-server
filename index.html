@@ -1200,7 +1200,7 @@
           </div>
         </div>
 
-        <div id="sanadGlobalServicesContainer"></div>
+        <div id="sanadGlobalServicesContainer" style="display:block;visibility:visible;"></div>
       </div>
 
       <div class="composer-bar" style="padding:9px 12px;background:var(--bg-card);border-top:1px solid var(--border);">
@@ -2830,6 +2830,13 @@
         renderAi();
       }
 
+      document.getElementById('ai-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          askAi();
+        }
+      });
+
       document.getElementById('ai-send-btn')?.addEventListener('click', () => askAi());
       document.getElementById('ai-sum-btn')?.addEventListener('click', () => askAi(document.getElementById('ai-input')?.value || 'نص المحادثة', 'sum'));
       document.getElementById('ai-draft-btn')?.addEventListener('click', () => askAi(document.getElementById('ai-input')?.value || 'متابعة ودية', 'draft'));
@@ -2967,28 +2974,14 @@
         } catch {}
 
         try {
-          const healthRes = await fetchWithTimeout('./healthz?t=' + Date.now(), 4500);
-          if (healthRes && healthRes.ok) {
-            const data = await healthRes.json().catch(() => ({}));
-            const ver = data.version || APP_VERSION;
-            if (note) {
-              note.textContent = swUpdated
-                ? `تم تجهيز تحديث v${ver} • ${netMetrics.detail} • البيانات محمية`
-                : `محدث • الإصدار v${ver} • ${netMetrics.detail} • كل بياناتك محفوظة`;
-            }
-            toast('تم التحقق والتحديث بأمان دون مسح أي بيانات');
-            if (updateBtn) updateBtn.disabled = false;
-            return;
-          }
-        } catch {}
-
-        try {
           const manRes = await fetchWithTimeout(`./manifest.json?v=${encodeURIComponent(APP_VERSION)}&t=${Date.now()}`, 4500);
           if (manRes && manRes.ok) {
             if (note) {
-              note.textContent = `الإصدار v${APP_VERSION} • ${netMetrics.detail} • البيانات محمية`;
+              note.textContent = swUpdated
+                ? `تم تجهيز تحديث v${APP_VERSION} • ${netMetrics.detail} • البيانات محمية`
+                : `محدث • الإصدار v${APP_VERSION} • ${netMetrics.detail} • كل بياناتك محفوظة`;
             }
-            toast('النظام محدّث والبيانات محفوظة');
+            toast('تم التحقق والتحديث بأمان دون مسح أي بيانات');
             if (updateBtn) updateBtn.disabled = false;
             return;
           }
@@ -3081,6 +3074,9 @@
       renderAi();
       renderSettings();
       goScreen('chats');
+      if (window.sanadGlobalServices && typeof window.sanadGlobalServices.refresh === 'function') {
+        try { window.sanadGlobalServices.refresh(); } catch {}
+      }
     })();
   </script>
 </body>

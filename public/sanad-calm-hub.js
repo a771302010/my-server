@@ -16,6 +16,10 @@
   let currentTrackIndex = 0;
   let stateObserverAttached = false;
 
+  function cleanClockText(raw) {
+    return String(raw || '--:--').replace(/\s*\(.*?\)\s*/g, '').trim() || '--:--';
+  }
+
   function isSubscriberWorkspaceReady() {
     if (typeof document === 'undefined') return false;
     const workspace = document.getElementById('workspace-box');
@@ -204,12 +208,13 @@
   function renderPrayerGridInto(container, timings) {
     if (!container) return;
     const t = timings && typeof timings === 'object' ? timings : {};
+    const isFriday = new Date().getDay() === 5;
     const items = [
-      ['الفجر', t.Fajr || '--:--'],
-      ['الظهر', t.Dhuhr || '--:--'],
-      ['العصر', t.Asr || '--:--'],
-      ['المغرب', t.Maghrib || '--:--'],
-      ['العشاء', t.Isha || '--:--']
+      ['الفجر', cleanClockText(t.Fajr)],
+      [isFriday ? 'الجمعة / الظهر' : 'الظهر', cleanClockText(t.Dhuhr)],
+      ['العصر', cleanClockText(t.Asr)],
+      ['المغرب', cleanClockText(t.Maghrib)],
+      ['العشاء', cleanClockText(t.Isha)]
     ];
     container.replaceChildren(buildGridElement(items));
   }
@@ -250,15 +255,18 @@
     return audio;
   }
 
-  function playTrackAt(nextIdx, host) {
-    const svc = global.SanadRadioService || global.sanadRadio;
-    if (svc && typeof svc.play === 'function' && nextIdx === currentTrackIndex) {
-      svc.play();
-      const radioStatusEl = document.getElementById('calmRadioStatus');
-      if (radioStatusEl) radioStatusEl.textContent = 'جاري تشغيل البث المتسلسل لإذاعة سند.';
-      return;
-    }
+  function pauseOtherAudioElements(currentAudio) {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('audio').forEach((el) => {
+      if (el !== currentAudio) {
+        try {
+          el.pause();
+        } catch (_) {}
+      }
+    });
+  }
 
+  function playTrackAt(nextIdx, host) {
     if (!activeTracks.length) activeTracks = resolveTracks();
     if (!activeTracks.length) return;
 
@@ -266,6 +274,8 @@
     const track = activeTracks[currentTrackIndex];
     const radioStatusEl = document.getElementById('calmRadioStatus');
     const audio = getOrCreateAudio(host);
+
+    pauseOtherAudioElements(audio);
 
     if (radioStatusEl) {
       radioStatusEl.textContent = `${currentTrackIndex + 1}/${activeTracks.length}: ${track.title}`;
@@ -280,7 +290,14 @@
         radioStatusEl.textContent = 'تعذر تحميل المقطع الصوتي حالياً.';
       }
     };
-    audio.play().catch(() => {});
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        if (radioStatusEl) {
+          radioStatusEl.textContent = 'اضغط تشغيل لتأكيد بدء البث الصوتي على الجهاز.';
+        }
+      });
+    }
   }
 
   function stopPlayback() {
@@ -422,9 +439,9 @@
         ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden'
         : 'Asia/Aden';
 
-    let lat = 14.5425;
-    let lon = 49.1242;
-    let cityLabel = 'المكلا • اليمن';
+    let lat = 15.37;
+    let lon = 48.75;
+    let cityLabel = 'تحديد آلي';
 
     try {
       const pos = await new Promise((resolve) => {

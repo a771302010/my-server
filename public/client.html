@@ -98,6 +98,13 @@
       border: 1px solid var(--border-subtle);
     }
 
+    .session-meta-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .quick-actions-row {
       display: flex;
       flex-wrap: wrap;
@@ -266,7 +273,6 @@
 </head>
 <body data-sanad-lock-top-injection="true">
   <main class="sanad-shell" data-sanad-core-protocol="true">
-    <!-- Single Unified Header with Persistent Identity -->
     <header class="sanad-header">
       <div class="brand-group">
         <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
@@ -274,13 +280,12 @@
         <span id="persistentIdentityBadge" class="identity-chip hidden"></span>
       </div>
       <div class="header-actions">
-        <button id="sharePortalBtn" class="btn-ghost" type="button">مشاركة الرابط</button>
+        <button id="sharePortalBtn" class="btn-ghost" type="button">مشاركة الرابط والأيقونة</button>
         <button id="langToggleBtn" class="btn-ghost" type="button">English</button>
         <button id="switchAccountBtn" class="btn-ghost hidden" type="button">تبديل الحساب</button>
       </div>
     </header>
 
-    <!-- Step 1: Subscription & Activation Gate -->
     <section id="onboarding-box" class="panel-card" aria-label="بداية الاشتراك والتفعيل">
       <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
@@ -308,40 +313,41 @@
       <label id="cardLabel" for="cardNumber">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
       <input id="cardNumber" inputmode="numeric" maxlength="8" placeholder="مثال: 88100001" autocomplete="off" />
 
-      <label id="codeLabel" for="code">رمز التفعيل (4 أرقام أو مفتاح رئيس مجلس الإدارة لـ 88888888)</label>
-      <input id="code" type="password" inputmode="text" maxlength="128" placeholder="مثال: 1234" autocomplete="one-time-code" />
+      <label id="codeLabel" for="code">رمز التفعيل أو مفتاح الاعتماد الخاص</label>
+      <input id="code" type="password" inputmode="text" maxlength="128" placeholder="أدخل الرمز أو المفتاح" autocomplete="one-time-code" />
 
       <button id="activateBtn" class="btn-primary full" type="button">تفعيل الخدمة بشكل دائم</button>
       <div id="feedback" class="msg hidden" role="status" aria-live="polite"></div>
     </section>
 
-    <!-- Step 2: Core Subscriber System after Activation -->
-    <section id="workspace-box" class="hidden" aria-label="النظام الأساسي للمشترك">
+    <section id="workspace-box" class="sanad-tabs-shell hidden" data-sanad-tabs-root="true" aria-label="النظام الأساسي للمشترك">
       <div class="session-meta-bar">
-        <span id="statusValue" class="status-connected is-online">
-          <span class="calm-dot" aria-hidden="true"></span>
-          <span class="status-label">متصل</span>
-        </span>
+        <div class="session-meta-group">
+          <span id="statusValue" class="status-connected is-online">
+            <span class="calm-dot" aria-hidden="true"></span>
+            <span class="status-label">متصل</span>
+          </span>
+          <span id="workspaceSessionIdentity" class="identity-chip hidden"></span>
+        </div>
         <span id="activeCardSummary" class="sync-tag">88XXXXXX • SIM-ESS</span>
       </div>
 
       <nav class="tab-bar" role="tablist" aria-label="تبويبات النظام الأساسي">
-        <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-messages" data-tab="messages" id="tabBtnMessages">
+        <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-messages" data-tab="messages" data-tab-trigger="messages" id="tabBtnMessages">
           الرسائل والتنبيهات
         </button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-radio" data-tab="radio" id="tabBtnRadio">
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-radio" data-tab="radio" data-tab-trigger="radio" id="tabBtnRadio">
           راديو سند
         </button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-market" data-tab="market" id="tabBtnMarket">
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-market" data-tab="market" data-tab-trigger="market" id="tabBtnMarket">
           الطقس ومواقيت الصلاة والبورصة
         </button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-account" data-tab="account" id="tabBtnAccount">
+        <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-account" data-tab="account" data-tab-trigger="account" id="tabBtnAccount">
           بطاقتي والهوية
         </button>
       </nav>
 
-      <!-- Tab 1: Messages, Calls & Groups -->
-      <div id="tab-messages" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnMessages">
+      <div id="tab-messages" class="tab-panel sanad-tab-page active" data-tab-page="messages" role="tabpanel" aria-labelledby="tabBtnMessages">
         <div class="card-box">
           <div class="card-title-row">
             <strong id="messagesHeading">الرسائل والتنبيهات</strong>
@@ -400,8 +406,7 @@
         </div>
       </div>
 
-      <!-- Tab 2: Sanad Radio -->
-      <div id="tab-radio" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnRadio">
+      <div id="tab-radio" class="tab-panel sanad-tab-page hidden" data-tab-page="radio" role="tabpanel" aria-labelledby="tabBtnRadio">
         <div class="card-box">
           <strong id="radioHeading">إذاعة سند والبث المتسلسل</strong>
           <div id="radioTitle" class="muted mt-6">إذاعة سند جاهزة للتشغيل المتسلسل</div>
@@ -411,11 +416,11 @@
             <button type="button" class="btn-secondary" id="radioNextBtn">التالي</button>
             <button type="button" class="btn-ghost" id="radioStopBtn">إيقاف</button>
           </div>
+          <div id="radioActionBanner" class="call-strip-box hidden" role="status" aria-live="polite"></div>
         </div>
       </div>
 
-      <!-- Tab 3: Weather, Prayer Times & Markets -->
-      <div id="tab-market" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnMarket">
+      <div id="tab-market" class="tab-panel sanad-tab-page hidden" data-tab-page="market" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
           <strong id="weatherMarketHeading">الطقس ومواقيت الصلاة والبورصة</strong>
           <div class="service-grid">
@@ -435,8 +440,7 @@
         </div>
       </div>
 
-      <!-- Tab 4: Card & Identity -->
-      <div id="tab-account" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnAccount">
+      <div id="tab-account" class="tab-panel sanad-tab-page hidden" data-tab-page="account" role="tabpanel" aria-labelledby="tabBtnAccount">
         <div class="card-box">
           <strong id="accountHeading">بطاقتي والهوية الدائمة</strong>
           <div class="muted mt-6" id="accountNote">
@@ -450,12 +454,14 @@
           <div class="quick-actions-row">
             <button type="button" class="quick-action-btn" id="shareCardAndIconBtn">مشاركة الرابط والأيقونة</button>
           </div>
+          <div id="accountShareBanner" class="call-strip-box hidden" role="status" aria-live="polite"></div>
         </div>
       </div>
     </section>
   </main>
 
   <script src="/sanad-tabs.js"></script>
+  <script src="/sanad-single-page-tabs.js"></script>
   <script src="/radio-playlist.js"></script>
   <script src="/sanad-radio-service.js"></script>
   <script src="/sanad-hub-clean.js"></script>
@@ -463,7 +469,6 @@
     (() => {
       'use strict';
 
-      const CHAIRMAN_CARD = '88888888';
       const IDENTITY_STORAGE_KEY = 'sanad_persistent_identity_v1';
       const CHAIRMAN_TOKEN_KEY = 'sanad_chairman_token';
       const MAX_CLIENT_ATTACHMENT_CHARS = 3600000;
@@ -471,10 +476,13 @@
       const onboardingEl = document.getElementById('onboarding-box');
       const workspaceEl = document.getElementById('workspace-box');
       const identityBadgeEl = document.getElementById('persistentIdentityBadge');
+      const workspaceIdentityEl = document.getElementById('workspaceSessionIdentity');
       const statusEl = document.getElementById('statusValue');
       const syncStateEl = document.getElementById('syncState');
       const activeCardSummaryEl = document.getElementById('activeCardSummary');
       const bannerEl = document.getElementById('callProtocolBanner');
+      const radioBannerEl = document.getElementById('radioActionBanner');
+      const accountBannerEl = document.getElementById('accountShareBanner');
       const searchInput = document.getElementById('messagesSearchInput');
       const clearSearchBtn = document.getElementById('clearSearchBtn');
       const feedEl = document.getElementById('messagesList');
@@ -520,6 +528,10 @@
       }
 
       function activateTab(tabKey) {
+        if (window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') {
+          window.SanadSinglePageTabs.openTab(tabKey, workspaceEl || document.body);
+          return;
+        }
         if (window.SanadTabs && typeof window.SanadTabs.openTab === 'function') {
           window.SanadTabs.openTab(tabKey);
           return;
@@ -539,7 +551,12 @@
       }
 
       function bindTabFallbackHandlers() {
-        if (window.SanadTabs && typeof window.SanadTabs.openTab === 'function') return;
+        if (
+          (window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') ||
+          (window.SanadTabs && typeof window.SanadTabs.openTab === 'function')
+        ) {
+          return;
+        }
         document.querySelectorAll('.tab-btn').forEach((btn) => {
           if (btn.dataset.sanadBound === '1') return;
           btn.dataset.sanadBound = '1';
@@ -550,39 +567,47 @@
         });
       }
 
+      function applyBadgeText(el, text, isChairman) {
+        if (!el) return;
+        el.textContent = text;
+        el.classList.remove('hidden');
+        el.classList.toggle('is-chairman', Boolean(isChairman));
+      }
+
       function enterWorkspaceWithIdentity(identity) {
         if (!identity || !identity.cardNumber) return;
-        writeStoredIdentity(identity);
+        const safeIdentity = { ...identity };
+        const isChairman = safeIdentity.role === 'CHAIRMAN' || Boolean(safeIdentity.privilegedAccess);
+        if (isChairman) {
+          delete safeIdentity.cardNumber;
+        }
+        writeStoredIdentity(safeIdentity);
 
         if (onboardingEl) onboardingEl.classList.add('hidden');
         if (workspaceEl) workspaceEl.classList.remove('hidden');
         document.getElementById('switchAccountBtn')?.classList.remove('hidden');
 
-        const isChairman = identity.cardNumber === CHAIRMAN_CARD || identity.role === 'CHAIRMAN';
         const displayTitle = isChairman
-          ? `رئيس مجلس الإدارة • ${CHAIRMAN_CARD}`
-          : `${identity.subscriberName ? identity.subscriberName + ' • ' : ''}${identity.cardNumber}`;
+          ? 'رئيس مجلس الإدارة • صلاحيات كاملة'
+          : `${safeIdentity.subscriberName ? safeIdentity.subscriberName + ' • ' : ''}${safeIdentity.cardNumber || ''}`;
 
-        if (identityBadgeEl) {
-          identityBadgeEl.textContent = isChairman ? `${displayTitle} (صلاحيات كاملة)` : displayTitle;
-          identityBadgeEl.classList.remove('hidden');
-          identityBadgeEl.classList.toggle('is-chairman', isChairman);
-        }
+        applyBadgeText(identityBadgeEl, displayTitle, isChairman);
+        applyBadgeText(workspaceIdentityEl, displayTitle, isChairman);
 
         const accCardVal = document.getElementById('accCardVal');
         const accChannelVal = document.getElementById('accChannelVal');
         const accTargetVal = document.getElementById('accTargetVal');
-        if (accCardVal) accCardVal.textContent = identity.cardNumber;
+        if (accCardVal) accCardVal.textContent = isChairman ? 'محمي (قيادة عليا)' : (safeIdentity.cardNumber || '');
         if (accChannelVal) accChannelVal.textContent = isChairman ? 'قيادة النظام (CHAIRMAN)' : 'بوابة سند الدائمة';
         if (accTargetVal) {
           accTargetVal.textContent =
-            identity.email || identity.phone || (isChairman ? 'اعتماد إداري مباشر' : 'جلسة دائمة');
+            safeIdentity.email || safeIdentity.phone || (isChairman ? 'اعتماد إداري مباشر' : 'جلسة دائمة');
         }
 
         if (activeCardSummaryEl) {
           activeCardSummaryEl.textContent = isChairman
-            ? `${CHAIRMAN_CARD} • رئيس مجلس الإدارة (صلاحيات كاملة)`
-            : `${identity.cardNumber} • SIM-${identity.tier || 'ESS'}`;
+            ? 'رئيس مجلس الإدارة • صلاحيات كاملة'
+            : `${safeIdentity.cardNumber || ''} • SIM-${safeIdentity.tier || 'ESS'}`;
         }
 
         const activeTabBtn = document.querySelector('.tab-btn.active');
@@ -620,13 +645,18 @@
         const emailVal = String(emailInput?.value || '').trim();
         const phoneVal = String(phoneInput?.value || '').trim();
 
-        if (cleanCard === CHAIRMAN_CARD) {
+        const isStandardSubscriber = /^88\d{6}$/.test(cleanCard) && /^\d{4}$/.test(cleanCode);
+        if (!isStandardSubscriber) {
+          if (!cleanCard || !cleanCode) {
+            showFeedback('يرجى إدخال البيانات المطلوبة للتفعيل.', true);
+            return;
+          }
           try {
             const resp = await fetch('/api/admin/chairman/login', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                cardNumber: CHAIRMAN_CARD,
+                cardNumber: cleanCard,
                 accessKey: cleanCode,
                 code: cleanCode,
                 subscriberName: nameVal || 'رئيس مجلس الإدارة'
@@ -639,9 +669,11 @@
                   localStorage.setItem(CHAIRMAN_TOKEN_KEY, data.sessionToken);
                 } catch (_) {}
               }
+              if (cardInput) cardInput.value = '';
+              if (codeInput) codeInput.value = '';
               enterWorkspaceWithIdentity({
-                cardNumber: CHAIRMAN_CARD,
                 role: 'CHAIRMAN',
+                privilegedAccess: true,
                 subscriberName: nameVal || 'رئيس مجلس الإدارة',
                 tier: 'DMD',
                 email: emailVal,
@@ -649,17 +681,12 @@
               });
               return;
             }
-            showFeedback(data.message || 'تعذر اعتماد رقم رئيس مجلس الإدارة 88888888.', true);
+            showFeedback(data.message || 'تعذر إتمام الاعتماد.', true);
             return;
           } catch (_) {
-            showFeedback('تعذر الاتصال بالخادم للتحقق من اعتماد رئيس مجلس الإدارة.', true);
+            showFeedback('تعذر الاتصال بالخادم للتحقق من الاعتماد.', true);
             return;
           }
-        }
-
-        if (!/^88\d{6}$/.test(cleanCard) || !/^\d{4}$/.test(cleanCode)) {
-          showFeedback('يرجى إدخال رقم البطاقة (8 أرقام يبدأ بـ 88) ورمز التفعيل (4 أرقام).', true);
-          return;
         }
 
         setTimeout(() => {
@@ -679,10 +706,12 @@
 
       document.getElementById('switchAccountBtn')?.addEventListener('click', () => {
         clearStoredIdentity();
-        if (identityBadgeEl) {
-          identityBadgeEl.classList.add('hidden');
-          identityBadgeEl.classList.remove('is-chairman');
-        }
+        [identityBadgeEl, workspaceIdentityEl].forEach((el) => {
+          if (!el) return;
+          el.classList.add('hidden');
+          el.classList.remove('is-chairman');
+          el.textContent = '';
+        });
         if (workspaceEl) workspaceEl.classList.add('hidden');
         if (onboardingEl) onboardingEl.classList.remove('hidden');
       });
@@ -707,15 +736,19 @@
         }
 
         const stored = readStoredIdentity();
-        if (stored && stored.cardNumber) {
+        if (stored && (stored.cardNumber || stored.privilegedAccess || stored.role === 'CHAIRMAN')) {
           enterWorkspaceWithIdentity(stored);
         }
       }
 
+      function showBannerIn(targetEl, text) {
+        if (!targetEl) return;
+        targetEl.textContent = text;
+        targetEl.classList.remove('hidden');
+      }
+
       function showCallBanner(text) {
-        if (!bannerEl) return;
-        bannerEl.textContent = text;
-        bannerEl.classList.remove('hidden');
+        showBannerIn(bannerEl, text);
       }
 
       function focusMessagesTab() {
@@ -756,7 +789,7 @@
         }
       }
 
-      async function sharePortal() {
+      async function sharePortal(targetBanner) {
         const shareUrl = window.location.origin + '/client';
         const iconUrl = window.location.origin + '/icons/client-icon.jpg';
         const shareTitle = 'منظومة سند -- بوابة المشتركين';
@@ -772,11 +805,11 @@
             await navigator.clipboard.writeText(shareText);
           }
         } catch (_) {}
-        showCallBanner(`رابط منظومة سند وأيقونتها جاهزان للمشاركة: ${shareUrl}`);
+        showBannerIn(targetBanner || bannerEl, `رابط منظومة سند وأيقونتها جاهزان للمشاركة: ${shareUrl}`);
       }
 
-      sharePortalBtn?.addEventListener('click', sharePortal);
-      shareCardAndIconBtn?.addEventListener('click', sharePortal);
+      sharePortalBtn?.addEventListener('click', () => sharePortal(bannerEl || accountBannerEl));
+      shareCardAndIconBtn?.addEventListener('click', () => sharePortal(accountBannerEl || bannerEl));
 
       document.getElementById('quickVoiceCallBtn')?.addEventListener('click', () => {
         showCallBanner('وضع المكالمة الصوتية جاهز عبر بروتوكول الجلسة والمكالمات؛ اختر جهة الاتصال أو ابدأ الجلسة.');
@@ -797,6 +830,7 @@
         if (svc && typeof svc.play === 'function') svc.play();
         const st = document.getElementById('radioStreamStatus');
         if (st) st.textContent = 'جاري تشغيل البث المتسلسل لإذاعة سند.';
+        showBannerIn(radioBannerEl, 'تم بدء التشغيل المتسلسل لإذاعة سند.');
       });
 
       document.getElementById('radioNextBtn')?.addEventListener('click', () => {
@@ -804,6 +838,7 @@
         if (svc && typeof svc.next === 'function') svc.next();
         const st = document.getElementById('radioStreamStatus');
         if (st) st.textContent = 'تم الانتقال إلى المقطع التالي في التسلسل.';
+        showBannerIn(radioBannerEl, 'تم الانتقال إلى المقطع التالي في بث إذاعة سند.');
       });
 
       document.getElementById('radioStopBtn')?.addEventListener('click', () => {
@@ -811,6 +846,7 @@
         if (svc && typeof svc.stop === 'function') svc.stop();
         const st = document.getElementById('radioStreamStatus');
         if (st) st.textContent = 'تم إيقاف البث مؤقتاً.';
+        showBannerIn(radioBannerEl, 'تم إيقاف البث.');
       });
 
       searchInput?.addEventListener('input', applySearchFilter);

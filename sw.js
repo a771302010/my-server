@@ -44,8 +44,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event && event.data && event.data.type === 'SKIP_WAITING') {
+  const type = event && event.data && event.data.type;
+  if (type === 'SKIP_WAITING') {
     self.skipWaiting();
+  } else if (type === 'GET_CACHE_INFO' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ cacheName: CACHE_NAME, ok: true });
   }
 });
 
@@ -56,9 +59,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
+
+  // السماح لطلبات النطاقات وملفات الصوت والفيديو بالمرور مباشرة دون اعتراض
   if (
     req.headers.get('range') ||
-    /\.(mp3|m4a|mp4|aac|ogg|wav|webm)$/i.test(url.pathname)
+    /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u8|ts)$/i.test(url.pathname)
   ) {
     return;
   }
@@ -77,11 +82,15 @@ self.addEventListener('fetch', (event) => {
         return res;
       })
       .catch(async () => {
-        const cached = await caches.match(req, { ignoreSearch: true });
+        const cached =
+          (await caches.match(req)) ||
+          (await caches.match(req, { ignoreSearch: true }));
         if (cached) return cached;
 
         if (isNavigation) {
-          const fallbackIndex = await caches.match('./index.html', { ignoreSearch: true });
+          const fallbackIndex =
+            (await caches.match('./index.html')) ||
+            (await caches.match('./index.html', { ignoreSearch: true }));
           if (fallbackIndex) return fallbackIndex;
         }
 
@@ -95,12 +104,24 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = { title: 'سند AI', body: 'وصلك تحديث جديد في سند AI', url: './' };
+  let data = {
+    title: 'سند AI',
+    body: 'وصلك تحديث جديد في سند AI',
+    url: './'
+  };
   try {
     if (event.data) {
-      data = Object.assign({}, data, event.data.json());
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        data = Object.assign({}, data, parsed);
+      }
     }
-  } catch (_) {}
+  } catch (_) {
+    try {
+      const txt = event.data && event.data.text ? event.data.text() : '';
+      if (txt) data.body = txt;
+    } catch (_) {}
+  }
 
   event.waitUntil(
     self.registration.showNotification(data.title || 'سند AI', {
@@ -109,6 +130,8 @@ self.addEventListener('push', (event) => {
       badge: './icons/icon-192.png',
       dir: 'rtl',
       lang: 'ar',
+      tag: data.tag || 'sanad-ai-push',
+      renotify: true,
       data: { url: data.url || './' }
     })
   );
@@ -116,7 +139,8 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const rawUrl = (event.notification && event.notification.data && event.notification.data.url) || './';
+  const rawUrl =
+    (event.notification && event.notification.data && event.notification.data.url) || './';
   const safeUrl =
     typeof rawUrl === 'string' && (rawUrl.startsWith('./') || rawUrl.startsWith('/'))
       ? rawUrl

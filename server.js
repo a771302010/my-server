@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
+const { WebSocketServer } = require('ws');
 const { PORT, PUBLIC_DIR } = require('./config/settings');
 const { handleClientApi } = require('./routes/clientApi');
 const { handleAdminApi } = require('./routes/adminApi');
@@ -29,7 +30,7 @@ const handleGlobalServicesApi = loadOptionalRouteHandler(
   'handleGlobalServicesApi'
 );
 
-const APP_VERSION = '3.0.1';
+const APP_VERSION = '3.0.2';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -348,7 +349,7 @@ const server = http.createServer(async (req, res) => {
       return sendHtml(res, resolvePrimaryClientHtml(), isHead);
     }
 
-    if (pathname === '/admin' && (method === 'GET' || isHead)) {
+    if ((pathname === '/admin' || pathname === '/owner') && (method === 'GET' || isHead)) {
       return sendHtml(res, resolveAdminHtml(), isHead);
     }
 
@@ -429,6 +430,40 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+const wss = new WebSocketServer({ noServer: true });
+
+server.on('upgrade', (req, socket, head) => {
+  try {
+    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    if (parsedUrl.pathname !== '/ws') {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit('connection', ws, req);
+    });
+  } catch (_) {
+    socket.destroy();
+  }
+});
+
+wss.on('connection', (ws) => {
+  ws.on('message', (raw) => {
+    try {
+      const parsed = JSON.parse(String(raw || ''));
+      if (parsed && parsed.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+        return;
+      }
+      wss.clients.forEach((client) => {
+        if (client !== ws && client.readyState === 1) {
+          client.send(JSON.stringify(parsed));
+        }
+      });
+    } catch (_) {}
+  });
+});
+
 let isShuttingDown = false;
 function shutdownGracefully(signal) {
   if (isShuttingDown) return;
@@ -438,6 +473,12 @@ function shutdownGracefully(signal) {
     process.exit(0);
   }, SHUTDOWN_TIMEOUT_MS);
   if (typeof timer.unref === 'function') timer.unref();
+
+  wss.clients.forEach((client) => {
+    try {
+      client.terminate();
+    } catch (_) {}
+  });
 
   server.close(() => {
     clearTimeout(timer);
@@ -458,6 +499,6 @@ process.on('unhandledRejection', (reason) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(
-    `[SANAD-SERVER] v${APP_VERSION} running on port ${PORT} (Primary: ${path.basename(resolvePrimaryClientHtml())} | Admin: /admin)`
+    `[SANAD-SERVER] v${APP_VERSION} running on port ${PORT} (Primary: ${path.basename(resolvePrimaryClientHtml())} | Owner/Admin: /owner & /admin)`
   );
 });

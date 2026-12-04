@@ -3,12 +3,27 @@
 
   const CALM_STYLE_ID = 'sanad-calm-turquoise-style';
   const HUB_CONTAINER_ID = 'sanadCalmServicesHub';
+  const AUDIO_ELEMENT_ID = 'sanadCalmAudioEl';
+  const FETCH_TIMEOUT_MS = 6000;
 
   const DEFAULT_MARKETS = [
     { symbol: 'XAU/USD', name: 'الذهب (الأونصة)', value: 'مرتبط بالنشرة', change: 'مستقر' },
     { symbol: 'USD/YER', name: 'الدولار • السوق', value: 'حسب النشرة', change: 'تحديث مركزي' },
     { symbol: 'TASI / IDX', name: 'الأسواق والبورصة', value: 'متابعة حية', change: 'مباشر' }
   ];
+
+  let activeTracks = [];
+  let currentTrackIndex = 0;
+  let stateObserverAttached = false;
+
+  function isSubscriberWorkspaceReady() {
+    if (typeof document === 'undefined') return false;
+    const workspace = document.getElementById('workspace-box');
+    const onboarding = document.getElementById('onboarding-box');
+    if (workspace && !workspace.classList.contains('hidden')) return true;
+    if (onboarding && onboarding.classList.contains('hidden')) return true;
+    return false;
+  }
 
   function injectCalmTurquoiseTheme() {
     if (typeof document === 'undefined' || document.getElementById(CALM_STYLE_ID)) return;
@@ -54,6 +69,9 @@
         border: 1px solid rgba(45, 212, 191, 0.24);
         color: #f1f5f9;
         font-family: inherit;
+      }
+      #${HUB_CONTAINER_ID}.is-hidden-gate {
+        display: none !important;
       }
       .sanad-hub-tabs {
         display: grid;
@@ -153,7 +171,7 @@
   }
 
   function renderPrayerGrid(timings) {
-    const t = timings || {};
+    const t = timings && typeof timings === 'object' ? timings : {};
     const items = [
       ['الفجر', t.Fajr || '--:--'],
       ['الظهر', t.Dhuhr || '--:--'],
@@ -167,17 +185,91 @@
   }
 
   function renderMarketGrid(noteText) {
+    const cleanNote = typeof noteText === 'string' ? noteText.trim() : '';
     const rows = DEFAULT_MARKETS.map(
       (m, idx) =>
         `<div class="sanad-hub-box"><span>${m.name} (${m.symbol})</span><strong>${
-          idx === 1 && noteText ? noteText : m.value
+          idx === 1 && cleanNote ? cleanNote : m.value
         }</strong></div>`
     ).join('');
     return `<div class="sanad-hub-grid">${rows}</div>`;
   }
 
+  function resolveTracks() {
+    if (
+      global.SANAD_RADIO_PLAYLIST &&
+      typeof global.SANAD_RADIO_PLAYLIST.getTracks === 'function'
+    ) {
+      const list = global.SANAD_RADIO_PLAYLIST.getTracks();
+      if (Array.isArray(list) && list.length > 0) return list;
+    }
+    return [
+      { title: 'المقطع 01 -- إذاعة سند', url: '/radio/track-01.mp3' },
+      { title: 'المقطع 02 -- إذاعة سند', url: '/radio/track-02.mp3' },
+      { title: 'المقطع 03 -- إذاعة سند', url: '/radio/track-03.mp3' }
+    ];
+  }
+
+  function getOrCreateAudio(host) {
+    let audio = document.getElementById(AUDIO_ELEMENT_ID);
+    if (!audio) {
+      audio = document.createElement('audio');
+      audio.id = AUDIO_ELEMENT_ID;
+      audio.preload = 'none';
+      if (host) host.appendChild(audio);
+    }
+    return audio;
+  }
+
+  function playTrackAt(nextIdx, host) {
+    if (!activeTracks.length) activeTracks = resolveTracks();
+    if (!activeTracks.length) return;
+
+    currentTrackIndex = ((nextIdx % activeTracks.length) + activeTracks.length) % activeTracks.length;
+    const track = activeTracks[currentTrackIndex];
+    const radioStatusEl = document.getElementById('calmRadioStatus');
+    const audio = getOrCreateAudio(host);
+
+    if (radioStatusEl) {
+      radioStatusEl.textContent = `${currentTrackIndex + 1}/${activeTracks.length}: ${track.title}`;
+    }
+
+    audio.src = track.url;
+    audio.onended = () => playTrackAt(currentTrackIndex + 1, host);
+    audio.onerror = () => {
+      if (activeTracks.length > 1) {
+        playTrackAt(currentTrackIndex + 1, host);
+      } else if (radioStatusEl) {
+        radioStatusEl.textContent = 'تعذر تحميل المقطع الصوتي حالياً.';
+      }
+    };
+    audio.play().catch(() => {});
+  }
+
+  function stopPlayback() {
+    const audio = document.getElementById(AUDIO_ELEMENT_ID);
+    const radioStatusEl = document.getElementById('calmRadioStatus');
+    try {
+      if (audio) audio.pause();
+    } catch (_) {}
+    if (radioStatusEl) {
+      radioStatusEl.textContent = 'تم إيقاف البث.';
+    }
+  }
+
+  function syncHubVisibility() {
+    const hub = document.getElementById(HUB_CONTAINER_ID);
+    if (!hub) return;
+    const ready = isSubscriberWorkspaceReady();
+    hub.classList.toggle('is-hidden-gate', !ready);
+  }
+
   function mountSanadCalmHub() {
-    if (typeof document === 'undefined' || document.getElementById(HUB_CONTAINER_ID)) return;
+    if (typeof document === 'undefined' || document.getElementById(HUB_CONTAINER_ID)) {
+      syncHubVisibility();
+      return;
+    }
+
     const targetParent =
       document.getElementById('tab-radio') ||
       document.getElementById('tab-market') ||
@@ -185,18 +277,21 @@
       document.querySelector('main');
     if (!targetParent) return;
 
+    activeTracks = resolveTracks();
+
     const hub = document.createElement('section');
     hub.id = HUB_CONTAINER_ID;
+    hub.className = isSubscriberWorkspaceReady() ? '' : 'is-hidden-gate';
     hub.setAttribute('aria-label', 'خدمات سند للراديو والطقس والبورصة ومواقيت الصلاة');
     hub.innerHTML = `
       <div class="sanad-hub-tabs" role="tablist">
-        <button type="button" class="sanad-hub-tab is-active" data-hub-tab="radio">الراديو</button>
-        <button type="button" class="sanad-hub-tab" data-hub-tab="prayer">مواقيت الصلاة</button>
-        <button type="button" class="sanad-hub-tab" data-hub-tab="weather">الطقس</button>
-        <button type="button" class="sanad-hub-tab" data-hub-tab="market">البورصة</button>
+        <button type="button" class="sanad-hub-tab is-active" role="tab" aria-selected="true" aria-controls="hub-panel-radio" data-hub-tab="radio">الراديو</button>
+        <button type="button" class="sanad-hub-tab" role="tab" aria-selected="false" aria-controls="hub-panel-prayer" data-hub-tab="prayer">مواقيت الصلاة</button>
+        <button type="button" class="sanad-hub-tab" role="tab" aria-selected="false" aria-controls="hub-panel-weather" data-hub-tab="weather">الطقس</button>
+        <button type="button" class="sanad-hub-tab" role="tab" aria-selected="false" aria-controls="hub-panel-market" data-hub-tab="market">البورصة</button>
       </div>
 
-      <div class="sanad-hub-panel is-active" id="hub-panel-radio">
+      <div class="sanad-hub-panel is-active" id="hub-panel-radio" role="tabpanel">
         <div id="calmRadioStatus">إذاعة سند جاهزة بالتسلسل المعتمد.</div>
         <div class="sanad-hub-controls">
           <button type="button" class="sanad-hub-btn" id="calmRadioPlayBtn">تشغيل</button>
@@ -205,16 +300,16 @@
         </div>
       </div>
 
-      <div class="sanad-hub-panel" id="hub-panel-prayer">
+      <div class="sanad-hub-panel" id="hub-panel-prayer" role="tabpanel">
         <div id="calmPrayerLocation">تحديث المواقيت حسب الموقع والمنطقة الزمنية...</div>
         <div id="calmPrayerGrid">${renderPrayerGrid(null)}</div>
       </div>
 
-      <div class="sanad-hub-panel" id="hub-panel-weather">
+      <div class="sanad-hub-panel" id="hub-panel-weather" role="tabpanel">
         <div id="calmWeatherText">جاري جلب حالة الطقس للموقع الحالي...</div>
       </div>
 
-      <div class="sanad-hub-panel" id="hub-panel-market">
+      <div class="sanad-hub-panel" id="hub-panel-market" role="tabpanel">
         <div id="calmMarketNote">متابعة الأسواق والبورصة ونشرة الإدارة المركزية.</div>
         <div id="calmMarketGrid">${renderMarketGrid('')}</div>
       </div>
@@ -225,59 +320,50 @@
     hub.querySelectorAll('.sanad-hub-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-hub-tab');
-        hub.querySelectorAll('.sanad-hub-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+        hub.querySelectorAll('.sanad-hub-tab').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
         hub.querySelectorAll('.sanad-hub-panel').forEach((p) => {
           p.classList.toggle('is-active', p.id === `hub-panel-${key}`);
         });
       });
     });
 
-    const tracks =
-      global.SANAD_RADIO_PLAYLIST && typeof global.SANAD_RADIO_PLAYLIST.getTracks === 'function'
-        ? global.SANAD_RADIO_PLAYLIST.getTracks()
-        : [
-            { title: 'المقطع 01 -- إذاعة سند', url: '/radio/track-01.mp3' },
-            { title: 'المقطع 02 -- إذاعة سند', url: '/radio/track-02.mp3' },
-            { title: 'المقطع 03 -- إذاعة سند', url: '/radio/track-03.mp3' }
-          ];
+    getOrCreateAudio(hub);
 
-    let idx = 0;
-    let audio = document.getElementById('sanadCalmAudioEl');
-    if (!audio) {
-      audio = document.createElement('audio');
-      audio.id = 'sanadCalmAudioEl';
-      audio.preload = 'none';
-      hub.appendChild(audio);
-    }
-
-    const radioStatusEl = document.getElementById('calmRadioStatus');
-
-    function playAt(nextIdx) {
-      if (!tracks.length) return;
-      idx = ((nextIdx % tracks.length) + tracks.length) % tracks.length;
-      const track = tracks[idx];
-      if (radioStatusEl) {
-        radioStatusEl.textContent = `${idx + 1}/${tracks.length}: ${track.title}`;
-      }
-      audio.src = track.url;
-      audio.onended = () => playAt(idx + 1);
-      audio.onerror = () => {
-        if (tracks.length > 1) playAt(idx + 1);
-      };
-      audio.play().catch(() => {});
-    }
-
-    document.getElementById('calmRadioPlayBtn')?.addEventListener('click', () => playAt(idx));
-    document.getElementById('calmRadioNextBtn')?.addEventListener('click', () => playAt(idx + 1));
-    document.getElementById('calmRadioStopBtn')?.addEventListener('click', () => {
-      try {
-        audio.pause();
-      } catch (_) {}
-      if (radioStatusEl) radioStatusEl.textContent = 'تم إيقاف البث.';
-    });
+    document.getElementById('calmRadioPlayBtn')?.addEventListener('click', () => playTrackAt(currentTrackIndex, hub));
+    document.getElementById('calmRadioNextBtn')?.addEventListener('click', () => playTrackAt(currentTrackIndex + 1, hub));
+    document.getElementById('calmRadioStopBtn')?.addEventListener('click', stopPlayback);
 
     loadLivePrayerAndWeather();
     loadLiveMarketNote();
+  }
+
+  async function fetchWithTimeout(url) {
+    if (typeof fetch !== 'function') return null;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller
+      ? setTimeout(() => {
+          try {
+            controller.abort();
+          } catch (_) {}
+        }, FETCH_TIMEOUT_MS)
+      : null;
+
+    try {
+      const res = await fetch(url, {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      if (!res || !res.ok) return null;
+      return await res.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   async function loadLivePrayerAndWeather() {
@@ -287,8 +373,8 @@
 
     const tz =
       typeof Intl !== 'undefined' && Intl.DateTimeFormat
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-        : 'UTC';
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden'
+        : 'Asia/Aden';
 
     let lat = 14.5425;
     let lon = 49.1242;
@@ -299,7 +385,7 @@
         if (!navigator.geolocation) return resolve(null);
         navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), { timeout: 3500 });
       });
-      if (pos && pos.coords) {
+      if (pos && pos.coords && typeof pos.coords.latitude === 'number' && typeof pos.coords.longitude === 'number') {
         lat = pos.coords.latitude;
         lon = pos.coords.longitude;
         cityLabel = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
@@ -308,57 +394,60 @@
 
     if (locEl) locEl.textContent = `الموقع: ${cityLabel} • ${tz}`;
 
-    try {
-      const prayerRes = await fetch(
-        `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=4&timezonestring=${encodeURIComponent(tz)}`
-      );
-      if (prayerRes.ok) {
-        const json = await prayerRes.json();
-        const timings = json && json.data && json.data.timings ? json.data.timings : null;
-        if (timings && gridEl) {
-          gridEl.innerHTML = renderPrayerGrid(timings);
-        }
-      }
-    } catch (_) {}
+    const prayerJson = await fetchWithTimeout(
+      `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=4&timezonestring=${encodeURIComponent(tz)}`
+    );
+    const timings = prayerJson && prayerJson.data && prayerJson.data.timings ? prayerJson.data.timings : null;
+    if (timings && gridEl) {
+      gridEl.innerHTML = renderPrayerGrid(timings);
+    }
 
-    try {
-      const weatherRes = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`
-      );
-      if (weatherRes.ok) {
-        const wJson = await weatherRes.json();
-        const cw = wJson && wJson.current_weather ? wJson.current_weather : null;
-        if (cw && weatherEl) {
-          weatherEl.textContent = `درجة الحرارة الحالية: ${cw.temperature}°C • سرعة الرياح: ${cw.windspeed} كم/س (${cityLabel})`;
-        }
-      }
-    } catch (_) {
-      if (weatherEl) weatherEl.textContent = `متابعة الطقس لموقع ${cityLabel} جاهزة.`;
+    const weatherJson = await fetchWithTimeout(
+      `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`
+    );
+    const cw = weatherJson && weatherJson.current_weather ? weatherJson.current_weather : null;
+    if (cw && weatherEl) {
+      weatherEl.textContent = `درجة الحرارة الحالية: ${cw.temperature}°C • سرعة الرياح: ${cw.windspeed} كم/س (${cityLabel})`;
+    } else if (weatherEl) {
+      weatherEl.textContent = `متابعة الطقس لموقع ${cityLabel} جاهزة.`;
     }
   }
 
   async function loadLiveMarketNote() {
     const noteEl = document.getElementById('calmMarketNote');
     const gridEl = document.getElementById('calmMarketGrid');
-    try {
-      const res = await fetch('/api/radio/state', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      const note =
-        data && data.state && data.state.marketNote ? String(data.state.marketNote) : '';
-      if (note && noteEl) {
-        noteEl.textContent = note;
-      }
-      if (gridEl) {
-        gridEl.innerHTML = renderMarketGrid(note);
-      }
-    } catch (_) {}
+    const data = await fetchWithTimeout('/api/radio/state');
+    if (!data) return;
+
+    const note = data.state && data.state.marketNote ? String(data.state.marketNote).trim() : '';
+    if (note && noteEl) {
+      noteEl.textContent = note;
+    }
+    if (gridEl) {
+      gridEl.innerHTML = renderMarketGrid(note);
+    }
+  }
+
+  function observeWorkspaceTransition() {
+    if (stateObserverAttached || typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+      return;
+    }
+    stateObserverAttached = true;
+    const workspace = document.getElementById('workspace-box');
+    const onboarding = document.getElementById('onboarding-box');
+    const observer = new MutationObserver(() => {
+      syncHubVisibility();
+    });
+    if (workspace) observer.observe(workspace, { attributes: true, attributeFilter: ['class'] });
+    if (onboarding) observer.observe(onboarding, { attributes: true, attributeFilter: ['class'] });
   }
 
   function initCalmHub() {
     injectCalmTurquoiseTheme();
     applyCalmOnlineBadge();
     mountSanadCalmHub();
+    syncHubVisibility();
+    observeWorkspaceTransition();
   }
 
   if (typeof document !== 'undefined') {
@@ -374,6 +463,7 @@
   global.SanadCalmHub = Object.freeze({
     init: initCalmHub,
     applyCalmOnlineBadge,
-    mountSanadCalmHub
+    mountSanadCalmHub,
+    syncHubVisibility
   });
 })(typeof window !== 'undefined' ? window : globalThis);

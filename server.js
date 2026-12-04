@@ -55,11 +55,23 @@ const handleGlobalServicesApi = loadOptionalRouteHandler(
 );
 const radioPatch = loadOptionalRadioPatch();
 
-const APP_VERSION = '3.0.3';
+const APP_VERSION = '3.1.0';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 30000;
+const WS_HEARTBEAT_MS = 25000;
 const PROJECT_ROOT = process.cwd();
+const RESOLVED_PUBLIC_DIR = path.resolve(PUBLIC_DIR || path.join(PROJECT_ROOT, 'public'));
+
+const BLOCKED_TOP_LEVEL_DIRS = new Set([
+  'data',
+  'config',
+  'routes',
+  'services',
+  'server-src',
+  'node_modules',
+  '.git'
+]);
 
 const BLOCKED_ROOT_FILES = new Set([
   '.env',
@@ -78,17 +90,34 @@ const BLOCKED_ROOT_FILES = new Set([
   'globalServicesApi.js',
   'sanad-radio-routes.js',
   'sanad-radio-server-patch.js',
+  'safeSessionHelper.js',
+  'sanad-chat-hub.js',
   'store.json',
   'state.json'
 ]);
 
-const BLOCKED_EXTENSIONS = new Set(['.env', '.db', '.sqlite', '.sqlite3', '.log', '.bak']);
+const BLOCKED_EXTENSIONS = new Set([
+  '.env',
+  '.db',
+  '.sqlite',
+  '.sqlite3',
+  '.log',
+  '.bak',
+  '.sh',
+  '.bat',
+  '.cmd',
+  '.ps1',
+  '.zip'
+]);
 
 function loadSafeSessionHelper() {
   const candidates = [
     './services/safeSessionHelper',
+    './server-src/safeSessionHelper',
     '../services/safeSessionHelper',
-    path.join(PROJECT_ROOT, 'services', 'safeSessionHelper.js')
+    '../server-src/safeSessionHelper',
+    path.join(PROJECT_ROOT, 'services', 'safeSessionHelper.js'),
+    path.join(PROJECT_ROOT, 'server-src', 'safeSessionHelper.js')
   ];
 
   for (const modPath of candidates) {
@@ -96,6 +125,13 @@ function loadSafeSessionHelper() {
       const loaded = require(modPath);
       if (loaded && typeof loaded.resolveSession === 'function') {
         return loaded;
+      }
+      if (loaded && typeof loaded.createSafeFindSession === 'function') {
+        const findFn = loaded.createSafeFindSession(null);
+        return {
+          ...loaded,
+          resolveSession: async (query = {}) => findFn(query)
+        };
       }
     } catch (err) {
       if (!err || err.code !== 'MODULE_NOT_FOUND') {
@@ -139,6 +175,7 @@ const MIME_TYPES = {
 function setCommonHeaders(res, extraHeaders = {}) {
   if (res.headersSent || res.writableEnded) return;
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   Object.entries(extraHeaders).forEach(([k, v]) => {
     if (v !== undefined) res.setHeader(k, v);
@@ -211,11 +248,11 @@ function sendHtml(res, filePath, isHead = false) {
 
 function resolvePrimaryClientHtml() {
   const candidates = [
-    PUBLIC_DIR ? path.join(PUBLIC_DIR, 'index.html') : '',
-    path.join(PROJECT_ROOT, 'index.html'),
-    PUBLIC_DIR ? path.join(PUBLIC_DIR, 'client.html') : '',
-    path.join(PROJECT_ROOT, 'client.html')
-  ].filter(Boolean);
+    path.join(RESOLVED_PUBLIC_DIR, 'client.html'),
+    path.join(RESOLVED_PUBLIC_DIR, 'index.html'),
+    path.join(PROJECT_ROOT, 'client.html'),
+    path.join(PROJECT_ROOT, 'index.html')
+  ];
 
   for (const candidate of candidates) {
     try {
@@ -225,14 +262,14 @@ function resolvePrimaryClientHtml() {
     } catch (_) {}
   }
 
-  return path.join(PUBLIC_DIR || PROJECT_ROOT, 'client.html');
+  return path.join(RESOLVED_PUBLIC_DIR, 'client.html');
 }
 
 function resolveAdminHtml() {
   const candidates = [
-    PUBLIC_DIR ? path.join(PUBLIC_DIR, 'admin.html') : '',
+    path.join(RESOLVED_PUBLIC_DIR, 'admin.html'),
     path.join(PROJECT_ROOT, 'admin.html')
-  ].filter(Boolean);
+  ];
 
   for (const candidate of candidates) {
     try {
@@ -242,7 +279,7 @@ function resolveAdminHtml() {
     } catch (_) {}
   }
 
-  return path.join(PUBLIC_DIR || PROJECT_ROOT, 'admin.html');
+  return path.join(RESOLVED_PUBLIC_DIR, 'admin.html');
 }
 
 function safeDecodePath(pathname) {
@@ -253,8 +290,12 @@ function safeDecodePath(pathname) {
   }
 }
 
-function hasHiddenSegment(relPath) {
-  return relPath.split(/[\\/]+/).some((seg) => seg.startsWith('.'));
+function hasHiddenOrBlockedSegment(relPath) {
+  const parts = relPath.split(/[\\/]+/).filter(Boolean);
+  if (!parts.length) return true;
+  if (parts.some((seg) => seg.startsWith('.'))) return true;
+  if (BLOCKED_TOP_LEVEL_DIRS.has(parts[0])) return true;
+  return false;
 }
 
 function isPathInsideRoot(candidatePath, rootDir) {
@@ -294,7 +335,7 @@ function findSafeFileInRoots(cleanRelPath, roots) {
     try {
       const stat = fs.statSync(fileResolved);
       if (stat.isFile()) {
-        return fileResolved;
+        return { filePath: fileResolved, size: stat.size };
       }
     } catch (_) {}
   }
@@ -317,19 +358,50 @@ function getAssetCacheControl(cleanRelPath, ext) {
 
 function tryServeStaticAsset(res, pathname, isHead = false) {
   const cleanRelPath = safeDecodePath(pathname);
-  if (!cleanRelPath || hasHiddenSegment(cleanRelPath)) return false;
+  if (!cleanRelPath || hasHiddenOrBlockedSegment(cleanRelPath)) return false;
 
-  const fileResolved = findSafeFileInRoots(cleanRelPath, [PUBLIC_DIR, PROJECT_ROOT]);
-  if (!fileResolved) return false;
+  const found = findSafeFileInRoots(cleanRelPath, [RESOLVED_PUBLIC_DIR, PROJECT_ROOT]);
+  if (!found) return false;
 
   try {
-    const ext = path.extname(fileResolved).toLowerCase();
+    const ext = path.extname(found.filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const content = isHead ? undefined : fs.readFileSync(fileResolved);
+    const cacheControl = getAssetCacheControl(cleanRelPath, ext);
 
+    if (isHead) {
+      setCommonHeaders(res, {
+        'Content-Type': contentType,
+        'Content-Length': String(found.size),
+        'Cache-Control': cacheControl
+      });
+      res.statusCode = 200;
+      res.end();
+      return true;
+    }
+
+    if (found.size > 1024 * 1024) {
+      setCommonHeaders(res, {
+        'Content-Type': contentType,
+        'Content-Length': String(found.size),
+        'Cache-Control': cacheControl
+      });
+      res.statusCode = 200;
+      const stream = fs.createReadStream(found.filePath);
+      stream.on('error', () => {
+        if (!res.headersSent && !res.writableEnded) {
+          res.statusCode = 500;
+          res.end();
+        }
+      });
+      stream.pipe(res);
+      return true;
+    }
+
+    const content = fs.readFileSync(found.filePath);
     setCommonHeaders(res, {
       'Content-Type': contentType,
-      'Cache-Control': getAssetCacheControl(cleanRelPath, ext)
+      'Content-Length': String(content.length),
+      'Cache-Control': cacheControl
     });
     res.statusCode = 200;
     res.end(content);
@@ -353,7 +425,7 @@ const server = http.createServer(async (req, res) => {
       setCommonHeaders(res, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret'
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret, x-session-token'
       });
       res.statusCode = 204;
       return res.end();
@@ -508,26 +580,57 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+
   ws.on('message', (raw) => {
     try {
-      const parsed = JSON.parse(String(raw || ''));
-      if (parsed && parsed.type === 'ping') {
-        ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+      const text = String(raw || '');
+      if (!text || text.length > 512 * 1024) return;
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object') return;
+      if (parsed.type === 'ping') {
+        if (ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+        }
         return;
       }
+      const broadcastPayload = JSON.stringify(parsed);
       wss.clients.forEach((client) => {
         if (client !== ws && client.readyState === 1) {
-          client.send(JSON.stringify(parsed));
+          client.send(broadcastPayload);
         }
       });
     } catch (_) {}
   });
 });
 
+const wsHeartbeatTimer = setInterval(() => {
+  wss.clients.forEach((client) => {
+    if (client.isAlive === false) {
+      try {
+        client.terminate();
+      } catch (_) {}
+      return;
+    }
+    client.isAlive = false;
+    try {
+      client.ping();
+    } catch (_) {}
+  });
+}, WS_HEARTBEAT_MS);
+
+if (typeof wsHeartbeatTimer.unref === 'function') {
+  wsHeartbeatTimer.unref();
+}
+
 let isShuttingDown = false;
 function shutdownGracefully(signal) {
   if (isShuttingDown) return;
   isShuttingDown = true;
+  clearInterval(wsHeartbeatTimer);
   console.log(`[SANAD-SERVER] Received ${signal}, closing server...`);
   const timer = setTimeout(() => {
     process.exit(0);

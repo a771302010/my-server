@@ -29,7 +29,6 @@
       --text-muted: #94a3b8;
     }
 
-    /* تنسيق متوازن لظهور الاسم والأيقونة في الجوال */
     .sanad-header {
       display: flex;
       align-items: center;
@@ -347,6 +346,14 @@
       border: 1px solid var(--border-subtle);
     }
 
+    .business-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+    }
+
     .tab-panel.hidden {
       display: none !important;
     }
@@ -519,6 +526,18 @@
               <div id="marketText" class="muted mt-6">مؤشرات الأسواق والعملات متاحة عبر التحديث المركزي.</div>
             </div>
           </div>
+
+          <div class="business-box" aria-label="جناح رجال المال والأعمال">
+            <strong>جناح رجال المال والأعمال (Sanad Business)</strong>
+            <div class="muted mt-6">
+              أدوات سريعة لمتابعة الأعمال، وتحضير ملخص أو صياغة مهنية للرسائل والقرارات التجارية.
+            </div>
+            <div class="quick-actions-row">
+              <button type="button" class="quick-action-btn" id="bizDraftBtn">صياغة رسالة أعمال رسمية</button>
+              <button type="button" class="quick-action-btn" id="bizSummaryBtn">تحضير ملخص تنفيذي</button>
+            </div>
+            <div id="bizOutputBox" class="call-strip-box hidden" role="status" aria-live="polite"></div>
+          </div>
         </div>
       </div>
 
@@ -556,6 +575,7 @@
       const AUTH_TOKEN_KEY = 'sanad_auth_token_v2';
       const MESSAGES_KEY = 'sanad_local_messages_v2';
       const MAX_CLIENT_ATTACHMENT_CHARS = 3600000;
+      const MAX_VOICE_RECORD_MS = 60000;
 
       const onboardingEl = document.getElementById('onboarding-box');
       const workspaceEl = document.getElementById('workspace-box');
@@ -571,6 +591,7 @@
       const msgBox = document.getElementById('newMsgText');
       const sendMsgBtn = document.getElementById('sendMsgBtn');
       const attachInput = document.getElementById('attachmentFileInput');
+      const voiceRecordBtn = document.getElementById('voiceRecordBtn');
       const statusTextEl = document.getElementById('voiceStatusText');
       const langToggleBtn = document.getElementById('langToggleBtn');
       const sharePortalBtn = document.getElementById('sharePortalBtn');
@@ -588,6 +609,12 @@
       let privateSessionFlag = false;
       let activeFolder = 'inbox';
       let workspaceInitialized = false;
+
+      let activeRecorder = null;
+      let activeRecorderStream = null;
+      let activeRecorderTimer = null;
+      let activeRecorderChunks = [];
+      let recorderStartMs = 0;
 
       function isEnglishUi() {
         return document.documentElement.lang === 'en';
@@ -642,7 +669,35 @@
         } catch (_) {}
       }
 
+      function stopVoiceRecordingAuto(reasonLabel) {
+        clearTimeout(activeRecorderTimer);
+        activeRecorderTimer = null;
+
+        if (activeRecorderStream) {
+          try {
+            activeRecorderStream.getTracks().forEach((t) => t.stop());
+          } catch (_) {}
+          activeRecorderStream = null;
+        }
+
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          try {
+            activeRecorder.stop();
+          } catch (_) {}
+        }
+        activeRecorder = null;
+
+        if (voiceRecordBtn) {
+          voiceRecordBtn.classList.remove('is-recording');
+          voiceRecordBtn.textContent = isEnglishUi() ? 'Record Voice' : 'تسجيل رسالة صوتية';
+        }
+        if (reasonLabel && statusTextEl) {
+          statusTextEl.textContent = reasonLabel;
+        }
+      }
+
       function clearSession() {
+        stopVoiceRecordingAuto('');
         privateSessionFlag = false;
         workspaceInitialized = false;
         try {
@@ -739,6 +794,7 @@
       }
 
       function activateTab(tabKey) {
+        stopVoiceRecordingAuto('');
         if (window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') {
           window.SanadSinglePageTabs.openTab(tabKey, workspaceEl || document.body);
           return;
@@ -1017,7 +1073,89 @@
         }, 'messages');
       });
 
+      voiceRecordBtn?.addEventListener('click', async () => {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          stopVoiceRecordingAuto('تم إيقاف التسجيل وحفظ المسودة.');
+          return;
+        }
+
+        const svc = window.SanadRadioService || window.sanadRadio;
+        if (svc && typeof svc.stop === 'function') {
+          try { svc.stop(); } catch (_) {}
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+          if (statusTextEl) {
+            statusTextEl.textContent = 'التسجيل الصوتي المباشر غير مدعوم في هذا المتصفح؛ يمكنك استخدام «إرفاق صوت».';
+          }
+          return;
+        }
+
+        try {
+          activeRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          activeRecorderChunks = [];
+          recorderStartMs = Date.now();
+          activeRecorder = new MediaRecorder(activeRecorderStream);
+
+          activeRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) activeRecorderChunks.push(ev.data);
+          };
+
+          activeRecorder.onstop = () => {
+            const sec = Math.max(1, Math.round((Date.now() - recorderStartMs) / 1000));
+            const blob = new Blob(activeRecorderChunks, { type: activeRecorder?.mimeType || 'audio/webm' });
+            const fileName = `voice-note-${Date.now()}.webm`;
+            window.__sanadPendingAttachment = {
+              fileName,
+              fileNames: [fileName],
+              filesCount: 1,
+              mimeType: blob.type || 'audio/webm',
+              durationSec: sec,
+              attachmentData: ''
+            };
+            if (msgBox && !msgBox.value.trim()) {
+              msgBox.value = `ملاحظة صوتية (${sec} ث)`;
+            }
+            if (statusTextEl) {
+              statusTextEl.textContent = `تم تجهيز تسجيل صوتي (${sec} ث) جاهز للإرسال.`;
+            }
+            if (typeof FileReader !== 'undefined') {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const res = typeof reader.result === 'string' ? reader.result : '';
+                if (res && res.length <= MAX_CLIENT_ATTACHMENT_CHARS && window.__sanadPendingAttachment) {
+                  window.__sanadPendingAttachment.attachmentData = res;
+                }
+              };
+              reader.readAsDataURL(blob);
+            }
+          };
+
+          activeRecorder.start();
+          voiceRecordBtn.classList.add('is-recording');
+          voiceRecordBtn.textContent = isEnglishUi() ? 'Stop Recording' : 'إيقاف التسجيل';
+          if (statusTextEl) {
+            statusTextEl.textContent = 'جاري التسجيل... يتوقف تلقائياً عند مغادرة الصفحة أو بلوغ الحد الزمني.';
+          }
+
+          activeRecorderTimer = setTimeout(() => {
+            stopVoiceRecordingAuto('تم الإيقاف التلقائي للتسجيل الصوتي بعد بلوغ الحد الزمني.');
+          }, MAX_VOICE_RECORD_MS);
+        } catch (_) {
+          stopVoiceRecordingAuto('تعذر الوصول إلى الميكروفون؛ تحقق من الأذونات.');
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && activeRecorder && activeRecorder.state === 'recording') {
+          stopVoiceRecordingAuto('تم إيقاف التسجيل الصوتي تلقائياً عند إخفاء الصفحة.');
+        }
+      });
+
       sendMsgBtn?.addEventListener('click', () => {
+        if (activeRecorder && activeRecorder.state === 'recording') {
+          stopVoiceRecordingAuto('');
+        }
         const senderMeta = getPublicOutboundSender();
         window.__sanadOutboundSender = senderMeta;
         const text = msgBox ? msgBox.value.trim() : '';
@@ -1076,6 +1214,10 @@
         if (langToggleBtn) langToggleBtn.textContent = en ? 'عربي' : 'English';
         const heading = document.getElementById('mainHeading');
         if (heading) heading.textContent = en ? 'Sanad Platform -- Subscriber Portal' : 'منظومة سند -- بوابة المشتركين';
+
+        if (voiceRecordBtn && (!activeRecorder || activeRecorder.state !== 'recording')) {
+          voiceRecordBtn.textContent = en ? 'Record Voice' : 'تسجيل رسالة صوتية';
+        }
 
         const tabMap = {
           tabBtnMessages: en ? 'Messages & Alerts' : 'الرسائل والتنبيهات',
@@ -1208,7 +1350,28 @@
         searchInput?.focus();
       });
 
+      document.getElementById('bizDraftBtn')?.addEventListener('click', () => {
+        const box = document.getElementById('bizOutputBox');
+        const base = (msgBox?.value || '').trim() || 'متابعة الشراكة والتوريد';
+        showBannerIn(
+          box,
+          `مسودة رسمية مقترحة:\nالسادة الكرام، تحية طيبة وبعد؛ نود متابعة (${base}) وتأكيد الخطوات التنفيذية والمواعيد المتفق عليها مع فريقنا. شاكرين تعاونكم.`
+        );
+      });
+
+      document.getElementById('bizSummaryBtn')?.addEventListener('click', () => {
+        const box = document.getElementById('bizOutputBox');
+        const latest = readStoredMessages().slice(0, 3).map((m) => `• ${m.text}`).join('\n');
+        showBannerIn(
+          box,
+          latest
+            ? `ملخص سريع لآخر المستجدات:\n${latest}`
+            : 'ملخص سريع: لا توجد رسائل حديثة لتلخيصها؛ اكتب نصاً أو اختر رسالة لبدء التلخيص.'
+        );
+      });
+
       document.getElementById('radioPlayBtn')?.addEventListener('click', () => {
+        stopVoiceRecordingAuto('');
         const svc = window.SanadRadioService || window.sanadRadio;
         if (svc && typeof svc.play === 'function') svc.play();
         const st = document.getElementById('radioStreamStatus');

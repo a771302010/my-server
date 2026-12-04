@@ -507,15 +507,15 @@
           <strong id="weatherMarketHeading">الطقس ومواقيت الصلاة والبورصة</strong>
           <div class="service-grid">
             <div class="service-subcard">
-              <strong>الطقس</strong>
+              <strong id="weatherSubTitle">الطقس</strong>
               <div id="weatherText" class="muted mt-6">حالة الطقس متاحة ومحدثة عبر منظومة سند.</div>
             </div>
             <div class="service-subcard">
-              <strong>مواقيت الصلاة</strong>
+              <strong id="prayerSubTitle">مواقيت الصلاة</strong>
               <div id="prayerTimesInline" class="muted mt-6">مواقيت الصلاة: يتم التحديث تلقائياً بحسب الموقع.</div>
             </div>
             <div class="service-subcard">
-              <strong>البورصة والأسواق</strong>
+              <strong id="marketSubTitle">البورصة والأسواق</strong>
               <div id="marketText" class="muted mt-6">مؤشرات الأسواق والعملات متاحة عبر التحديث المركزي.</div>
             </div>
           </div>
@@ -586,6 +586,11 @@
       window.__sanadPendingAttachment = null;
       let privateSessionFlag = false;
       let activeFolder = 'inbox';
+      let workspaceInitialized = false;
+
+      function isEnglishUi() {
+        return document.documentElement.lang === 'en';
+      }
 
       function readSession() {
         try {
@@ -606,6 +611,7 @@
 
       function clearSession() {
         privateSessionFlag = false;
+        workspaceInitialized = false;
         try {
           localStorage.removeItem(SESSION_KEY);
           localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -625,6 +631,36 @@
       function writeStoredMessages(list) {
         try {
           localStorage.setItem(MESSAGES_KEY, JSON.stringify(list.slice(0, 200)));
+        } catch (_) {}
+      }
+
+      function appendSystemAlert(arText, enText) {
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const list = readStoredMessages();
+        list.unshift({
+          id: `al_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          folder: 'alerts',
+          sender: isEnglishUi() ? 'System Alert' : 'تنبيه النظام',
+          text: isEnglishUi() ? enText : arText,
+          time: nowTime
+        });
+        writeStoredMessages(list);
+        renderMessagesList();
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification(isEnglishUi() ? 'Sanad Alert' : 'تنبيه منظومة سند', {
+              body: isEnglishUi() ? enText : arText,
+              icon: '/icons/client-icon.jpg'
+            });
+          }
+        } catch (_) {}
+      }
+
+      function requestNotificationPermissionQuietly() {
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+          }
         } catch (_) {}
       }
 
@@ -770,23 +806,8 @@
         });
       }
 
-      function openWorkspace(sessionData) {
-        if (!sessionData) return;
+      function syncWorkspaceIdentityFields(sessionData) {
         privateSessionFlag = Boolean(sessionData.privateMode);
-        writeSession({
-          active: true,
-          privateMode: privateSessionFlag,
-          displayName: privateSessionFlag ? 'خاص' : String(sessionData.displayName || '').trim(),
-          cardNumber: privateSessionFlag ? '' : String(sessionData.cardNumber || '').trim(),
-          tier: privateSessionFlag ? 'ESS' : String(sessionData.tier || 'ESS').toUpperCase(),
-          channel: privateSessionFlag ? 'خاص' : String(sessionData.channel || 'بوابة سند الدائمة'),
-          target: privateSessionFlag ? 'خاص' : String(sessionData.target || 'جلسة دائمة')
-        });
-
-        if (onboardingEl) onboardingEl.classList.add('hidden');
-        if (workspaceEl) workspaceEl.classList.remove('hidden');
-        document.getElementById('switchAccountBtn')?.classList.remove('hidden');
-
         const accCardVal = document.getElementById('accCardVal');
         const accChannelVal = document.getElementById('accChannelVal');
         const accTargetVal = document.getElementById('accTargetVal');
@@ -804,10 +825,33 @@
           if (accTargetVal) accTargetVal.textContent = sessionData.target || 'جلسة دائمة';
           if (activeCardSummaryEl) activeCardSummaryEl.textContent = `${shownCard} • SIM-${shownTier}`;
         }
+      }
 
+      function openWorkspace(sessionData, targetTabKey) {
+        if (!sessionData) return;
+        const cleanPrivate = Boolean(sessionData.privateMode);
+        writeSession({
+          active: true,
+          privateMode: cleanPrivate,
+          displayName: cleanPrivate ? 'خاص' : String(sessionData.displayName || '').trim(),
+          cardNumber: cleanPrivate ? '' : String(sessionData.cardNumber || '').trim(),
+          tier: cleanPrivate ? 'ESS' : String(sessionData.tier || 'ESS').toUpperCase(),
+          channel: cleanPrivate ? 'خاص' : String(sessionData.channel || 'بوابة سند الدائمة'),
+          target: cleanPrivate ? 'خاص' : String(sessionData.target || 'جلسة دائمة')
+        });
+
+        if (onboardingEl) onboardingEl.classList.add('hidden');
+        if (workspaceEl) workspaceEl.classList.remove('hidden');
+        document.getElementById('switchAccountBtn')?.classList.remove('hidden');
+
+        syncWorkspaceIdentityFields(sessionData);
         renderMessagesList();
-        const activeTabBtn = document.querySelector('.tab-btn.active');
-        activateTab((activeTabBtn && activeTabBtn.getAttribute('data-tab')) || 'messages');
+
+        if (!workspaceInitialized || targetTabKey) {
+          workspaceInitialized = true;
+          const activeTabBtn = document.querySelector('.tab-btn.active');
+          activateTab(targetTabKey || (activeTabBtn && activeTabBtn.getAttribute('data-tab')) || 'messages');
+        }
       }
 
       function showFeedback(text, isError = false) {
@@ -819,18 +863,17 @@
       }
 
       requestNumBtn?.addEventListener('click', () => {
-        const tierPrefixMap = { ESS: '881', SLV: '882', GLD: '885', DMD: '889' };
-        const selectedTier = (document.getElementById('tier')?.value || 'ESS').toUpperCase();
-        const prefix = tierPrefixMap[selectedTier] || '881';
-        const suffix = String(Math.floor(10000 + Math.random() * 89999));
-        const generatedCard = `${prefix}${suffix}`;
-        const generatedCode = String(Math.floor(1000 + Math.random() * 8999));
+        const suffix = String(Math.floor(100000 + Math.random() * 900000));
+        const generatedCard = `88${suffix}`;
+        const generatedCode = String(Math.floor(1000 + Math.random() * 9000));
 
-        if (cardInput && !cardInput.value.trim()) cardInput.value = generatedCard;
-        if (codeInput && !codeInput.value.trim()) codeInput.value = generatedCode;
+        if (cardInput) cardInput.value = generatedCard;
+        if (codeInput) codeInput.value = generatedCode;
 
         showFeedback(
-          `تم استخراج رقم البطاقة (${cardInput?.value || generatedCard}) ورمز التفعيل (${codeInput?.value || generatedCode})؛ اضغط على «تفعيل الخدمة بشكل دائم».`
+          isEnglishUi()
+            ? `Generated number (${generatedCard}) and 4-digit code (${generatedCode}). Click "Activate Permanently".`
+            : `تم استخراج رقم البطاقة (${generatedCard}) ورمز التفعيل المكوّن من 4 أرقام (${generatedCode})؛ اضغط على «تفعيل الخدمة بشكل دائم».`
         );
       });
 
@@ -843,7 +886,10 @@
         const selectedTier = (document.getElementById('tier')?.value || 'ESS').toUpperCase();
 
         if (!cleanCard || !cleanCode) {
-          showFeedback('يرجى إدخال رقم البطاقة ورمز التفعيل.', true);
+          showFeedback(
+            isEnglishUi() ? 'Please enter card number and activation code.' : 'يرجى إدخال رقم البطاقة ورمز التفعيل.',
+            true
+          );
           return;
         }
 
@@ -869,6 +915,11 @@
               if (cardInput) cardInput.value = '';
               if (codeInput) codeInput.value = '';
               if (nameInput) nameInput.value = '';
+              requestNotificationPermissionQuietly();
+              appendSystemAlert(
+                'تم تفعيل الجلسة بنجاح وتجهيز التنبيهات والرسائل.',
+                'Session activated successfully; alerts and messages are ready.'
+              );
               openWorkspace({
                 active: true,
                 privateMode: true,
@@ -877,7 +928,7 @@
                 tier: 'ESS',
                 channel: 'خاص',
                 target: 'خاص'
-              });
+              }, 'messages');
               return;
             }
             showFeedback(data.message || 'تعذر إتمام التفعيل.', true);
@@ -889,7 +940,7 @@
         }
 
         try {
-          await fetch('/api/client/activate', {
+          const res = await fetch('/api/client/activate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -901,7 +952,21 @@
               tier: selectedTier
             })
           }).catch(() => null);
+          if (res && res.ok) {
+            const payload = await res.json().catch(() => ({}));
+            if (payload && payload.sessionToken) {
+              try {
+                localStorage.setItem(AUTH_TOKEN_KEY, payload.sessionToken);
+              } catch (_) {}
+            }
+          }
         } catch (_) {}
+
+        requestNotificationPermissionQuietly();
+        appendSystemAlert(
+          `تم تفعيل اشتراكك (${cleanCard}) بشكل دائم؛ ستصلك الرسائل والمكالمات والتنبيهات في أي وقت.`,
+          `Subscription (${cleanCard}) activated permanently; messages, calls, and alerts are enabled.`
+        );
 
         openWorkspace({
           active: true,
@@ -911,7 +976,7 @@
           tier: selectedTier,
           channel: 'بوابة سند الدائمة',
           target: emailVal || phoneVal || 'جلسة دائمة'
-        });
+        }, 'messages');
       });
 
       sendMsgBtn?.addEventListener('click', () => {
@@ -937,32 +1002,54 @@
         window.__sanadPendingAttachment = null;
         if (attachInput) attachInput.value = '';
 
-        if (activeFolder === 'sent' || activeFolder === 'inbox') {
-          activeFolder = 'sent';
-          document.querySelectorAll('.folder-btn').forEach((b) => {
-            const isMatch = b.getAttribute('data-folder') === 'sent';
-            b.classList.toggle('active', isMatch);
-            b.classList.toggle('is-active', isMatch);
-          });
-        }
+        activeFolder = 'sent';
+        document.querySelectorAll('.folder-btn').forEach((b) => {
+          const isMatch = b.getAttribute('data-folder') === 'sent';
+          b.classList.toggle('active', isMatch);
+          b.classList.toggle('is-active', isMatch);
+        });
         renderMessagesList();
       });
 
       document.getElementById('switchAccountBtn')?.addEventListener('click', () => {
         clearSession();
+        if (feedbackEl) {
+          feedbackEl.textContent = '';
+          feedbackEl.classList.add('hidden');
+        }
         if (workspaceEl) workspaceEl.classList.add('hidden');
+        document.getElementById('switchAccountBtn')?.classList.add('hidden');
         if (onboardingEl) onboardingEl.classList.remove('hidden');
       });
-
-      function isEnglishUi() {
-        return document.documentElement.lang === 'en';
-      }
 
       function applyLanguageText() {
         const en = isEnglishUi();
         if (langToggleBtn) langToggleBtn.textContent = en ? 'عربي' : 'English';
         const heading = document.getElementById('mainHeading');
         if (heading) heading.textContent = en ? 'Sanad Platform -- Subscriber Portal' : 'منظومة سند -- بوابة المشتركين';
+
+        const tabMap = {
+          tabBtnMessages: en ? 'Messages & Alerts' : 'الرسائل والتنبيهات',
+          tabBtnRadio: en ? 'Sanad Radio' : 'راديو سند',
+          tabBtnMarket: en ? 'Weather, Prayer & Markets' : 'الطقس ومواقيت الصلاة والبورصة',
+          tabBtnAccount: en ? 'My Card & Identity' : 'بطاقتي والهوية'
+        };
+        Object.entries(tabMap).forEach(([id, label]) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = label;
+        });
+
+        const folderMap = {
+          folderBtnInbox: en ? 'Inbox' : 'الوارد',
+          folderBtnAlerts: en ? 'Alerts' : 'التنبيهات',
+          folderBtnSent: en ? 'Sent' : 'المرسلة',
+          folderBtnStarred: en ? 'Starred' : 'المثبتة',
+          folderBtnArchive: en ? 'Archive' : 'الأرشيف'
+        };
+        Object.entries(folderMap).forEach(([id, label]) => {
+          const span = document.querySelector(`#${id} > span:first-child`);
+          if (span) span.textContent = label;
+        });
       }
 
       function syncOnlineVisualState() {
@@ -1058,10 +1145,12 @@
 
       document.getElementById('quickVoiceCallBtn')?.addEventListener('click', () => {
         showCallBanner('وضع المكالمة الصوتية جاهز عبر بروتوكول الجلسة والمكالمات؛ اختر جهة الاتصال أو ابدأ الجلسة.');
+        appendSystemAlert('تم تجهيز تنبيه المكالمة الصوتية.', 'Voice call alert prepared.');
       });
 
       document.getElementById('quickVideoCallBtn')?.addEventListener('click', () => {
         showCallBanner('وضع مكالمة الفيديو جاهز؛ تأكد من جودة الشبكة وأذونات الكاميرا والميكروفون.');
+        appendSystemAlert('تم تجهيز تنبيه مكالمة الفيديو.', 'Video call alert prepared.');
       });
 
       document.getElementById('quickGroupsBtn')?.addEventListener('click', () => {
@@ -1107,7 +1196,7 @@
           new MutationObserver(() => {
             const stored = readSession();
             if (stored && stored.active && !workspaceEl.classList.contains('hidden')) {
-              openWorkspace(stored);
+              syncWorkspaceIdentityFields(stored);
             }
           }).observe(workspaceEl, { attributes: true, attributeFilter: ['class'] });
         }
@@ -1172,6 +1261,7 @@
 
       bindTabFallbackHandlers();
       bindFolderButtons();
+      renderMessagesList();
       applyLanguageText();
       window.addEventListener('online', syncOnlineVisualState);
       window.addEventListener('offline', syncOnlineVisualState);

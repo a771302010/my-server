@@ -55,11 +55,12 @@ const handleGlobalServicesApi = loadOptionalRouteHandler(
 );
 const radioPatch = loadOptionalRadioPatch();
 
-const APP_VERSION = '3.1.0';
+const APP_VERSION = '3.1.1';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 30000;
 const WS_HEARTBEAT_MS = 25000;
+const MAX_WS_MESSAGE_BYTES = 512 * 1024;
 const PROJECT_ROOT = process.cwd();
 const RESOLVED_PUBLIC_DIR = path.resolve(PUBLIC_DIR || path.join(PROJECT_ROOT, 'public'));
 
@@ -233,6 +234,7 @@ function createResponder(res) {
 }
 
 function sendHtml(res, filePath, isHead = false) {
+  if (res.headersSent || res.writableEnded) return;
   try {
     const html = fs.readFileSync(filePath, 'utf8');
     setCommonHeaders(res, {
@@ -357,6 +359,7 @@ function getAssetCacheControl(cleanRelPath, ext) {
 }
 
 function tryServeStaticAsset(res, pathname, isHead = false) {
+  if (res.headersSent || res.writableEnded) return false;
   const cleanRelPath = safeDecodePath(pathname);
   if (!cleanRelPath || hasHiddenOrBlockedSegment(cleanRelPath)) return false;
 
@@ -588,7 +591,7 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     try {
       const text = String(raw || '');
-      if (!text || text.length > 512 * 1024) return;
+      if (!text || text.length > MAX_WS_MESSAGE_BYTES) return;
       const parsed = JSON.parse(text);
       if (!parsed || typeof parsed !== 'object') return;
       if (parsed.type === 'ping') {
@@ -597,6 +600,7 @@ wss.on('connection', (ws) => {
         }
         return;
       }
+      if (!parsed.type && !parsed.kind) return;
       const broadcastPayload = JSON.stringify(parsed);
       wss.clients.forEach((client) => {
         if (client !== ws && client.readyState === 1) {

@@ -55,12 +55,12 @@ const handleGlobalServicesApi = loadOptionalRouteHandler(
 );
 const radioPatch = loadOptionalRadioPatch();
 
-const APP_VERSION = '3.1.1';
+const APP_VERSION = '3.1.2';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 30000;
 const WS_HEARTBEAT_MS = 25000;
-const MAX_WS_MESSAGE_BYTES = 512 * 1024;
+const MAX_WS_MESSAGE_BYTES = 256 * 1024;
 const PROJECT_ROOT = process.cwd();
 const RESOLVED_PUBLIC_DIR = path.resolve(PUBLIC_DIR || path.join(PROJECT_ROOT, 'public'));
 
@@ -347,6 +347,9 @@ function findSafeFileInRoots(cleanRelPath, roots) {
 function getAssetCacheControl(cleanRelPath, ext) {
   if (
     ext === '.html' ||
+    ext === '.js' ||
+    ext === '.mjs' ||
+    ext === '.css' ||
     cleanRelPath === 'sw.js' ||
     cleanRelPath === 'manifest.json' ||
     cleanRelPath === 'manifest-client.json' ||
@@ -355,7 +358,7 @@ function getAssetCacheControl(cleanRelPath, ext) {
   ) {
     return 'no-cache';
   }
-  return 'public, max-age=300';
+  return 'public, max-age=120';
 }
 
 function tryServeStaticAsset(res, pathname, isHead = false) {
@@ -565,7 +568,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_MESSAGE_BYTES });
 
 server.on('upgrade', (req, socket, head) => {
   try {
@@ -593,7 +596,7 @@ wss.on('connection', (ws) => {
       const text = String(raw || '');
       if (!text || text.length > MAX_WS_MESSAGE_BYTES) return;
       const parsed = JSON.parse(text);
-      if (!parsed || typeof parsed !== 'object') return;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
       if (parsed.type === 'ping') {
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
@@ -602,6 +605,7 @@ wss.on('connection', (ws) => {
       }
       if (!parsed.type && !parsed.kind) return;
       const broadcastPayload = JSON.stringify(parsed);
+      if (broadcastPayload.length > MAX_WS_MESSAGE_BYTES) return;
       wss.clients.forEach((client) => {
         if (client !== ws && client.readyState === 1) {
           client.send(broadcastPayload);
@@ -667,6 +671,6 @@ process.on('unhandledRejection', (reason) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(
-    `[SANAD-SERVER] v${APP_VERSION} running on port ${PORT} (Primary: ${path.basename(resolvePrimaryClientHtml())} | Owner/Admin: /owner & /admin)`
+    `[SANAD-SERVER] v${APP_VERSION} running on port ${PORT} (Primary: ${path.basename(resolvePrimaryClientHtml())})`
   );
 });

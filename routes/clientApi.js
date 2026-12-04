@@ -13,6 +13,17 @@ const MAX_STORED_MESSAGES = 200;
 const WORKSPACE_MESSAGES_LIMIT = 30;
 const MAX_AUDIO_DATA_CHARS = 2600000;
 const MAX_ATTACHMENT_DATA_CHARS = 3600000;
+const CARD_NUMBER_REGEX = /^88\d{6}$/;
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
+function normalizeCardNumber(rawCard) {
+  return toAsciiDigits(rawCard).replace(/\D/g, '').trim().slice(0, 8);
+}
 
 const DEFAULT_TIER_CATALOG = {
   ESS: {
@@ -68,6 +79,20 @@ const COUNTRY_PRICING_RULES = {
   AE: {
     countryCode: 'AE',
     countryName: 'الإمارات',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  EG: {
+    countryCode: 'EG',
+    countryName: 'مصر',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  TR: {
+    countryCode: 'TR',
+    countryName: 'تركيا',
     freeBasicInCountry: false,
     priceMultiplier: 1.0,
     currency: 'USD'
@@ -225,7 +250,7 @@ const messageFolderService = loadMessageFolderService();
 
 function fallbackValidateContact({ email, phone }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
-  const cleanPhone = String(phone || '').trim();
+  const cleanPhone = toAsciiDigits(phone).trim();
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
   const digits = cleanPhone.replace(/\D/g, '');
   const phoneValid = digits.length >= 7 && digits.length <= 15;
@@ -256,16 +281,19 @@ function safeNormalizeEmail(email) {
 
 function safeNormalizePhone(phone) {
   if (validators && typeof validators.normalizePhone === 'function') {
-    return validators.normalizePhone(phone);
+    return validators.normalizePhone(toAsciiDigits(phone));
   }
-  return String(phone || '').trim();
+  return toAsciiDigits(phone).trim();
 }
 
 function safeValidateContact(input) {
   if (validators && typeof validators.validateContactRule === 'function') {
-    return validators.validateContactRule(input);
+    return validators.validateContactRule({
+      email: input && input.email,
+      phone: input && input.phone ? toAsciiDigits(input.phone) : ''
+    });
   }
-  return fallbackValidateContact(input);
+  return fallbackValidateContact(input || {});
 }
 
 // --- دوال الحالة والأكواد والجلسات ---
@@ -300,7 +328,7 @@ function generateFourDigitCode() {
 }
 
 function cleanDeviceId(rawId) {
-  const v = String(rawId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const v = toAsciiDigits(rawId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
   return v.length >= 8 ? v : '';
 }
 
@@ -310,6 +338,22 @@ function readQueryParam(query, key) {
     return String(query.get(key) || '').trim();
   }
   return String(query[key] || '').trim();
+}
+
+function filterMessagesForSubscriber(messages, subscriberCard) {
+  const list = Array.isArray(messages) ? messages : [];
+  const cleanCard = normalizeCardNumber(subscriberCard);
+  if (!cleanCard) return list;
+
+  return list.filter((m) => {
+    if (!m || typeof m !== 'object') return false;
+    const senderCard = normalizeCardNumber(m.senderCardNumber || m.senderCard || '');
+    const recipientCard = normalizeCardNumber(
+      m.recipientCardNumber || m.targetCardNumber || m.calleeCard || ''
+    );
+    if (!senderCard && !recipientCard) return true;
+    return senderCard === cleanCard || recipientCard === cleanCard;
+  });
 }
 
 function sanitizeAudioData(rawAudio) {
@@ -344,7 +388,7 @@ async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
       : safeSessionHelper;
 
   const cleanToken = String(token || '').trim();
-  const cleanCard = String(cardNumber || '').trim();
+  const cleanCard = normalizeCardNumber(cardNumber);
   if (!cleanToken && !cleanCard) return null;
 
   const lookupObj = { token: cleanToken, cardNumber: cleanCard };
@@ -546,8 +590,8 @@ async function handleClientApi({
 
   if (pathname === '/api/session/activate' && method === 'POST') {
     try {
-      const cleanCard = String((body && body.cardNumber) || '').trim();
-      const cleanCode = String((body && body.code) || '').trim();
+      const cleanCard = normalizeCardNumber(body && body.cardNumber);
+      const cleanCode = toAsciiDigits((body && body.code) || '').replace(/\D/g, '').trim().slice(0, 4);
 
       if (!cleanCard || !cleanCode) {
         return sendJson(400, {
@@ -556,10 +600,17 @@ async function handleClientApi({
           message: 'يرجى إدخال الرقم (8 أرقام) وكود التفعيل (4 أرقام).'
         });
       }
+      if (!CARD_NUMBER_REGEX.test(cleanCard) || !/^\d{4}$/.test(cleanCode)) {
+        return sendJson(400, {
+          ok: false,
+          code: 'INVALID_PROTOCOL_FORMAT',
+          message: 'رقم البطاقة يجب أن يكون 8 أرقام يبدأ بـ 88 وكود التفعيل 4 أرقام.'
+        });
+      }
 
       ensureClientState();
       const card = state.cards[cleanCard];
-      if (!card || String(card.code || '').trim() !== cleanCode) {
+      if (!card || toAsciiDigits(card.code || '').trim() !== cleanCode) {
         return sendJson(401, {
           ok: false,
           code: 'INVALID_CARD_OR_CODE',
@@ -642,7 +693,7 @@ async function handleClientApi({
 
   if (pathname === '/api/session/status' && method === 'GET') {
     const token = readQueryParam(query, 'token');
-    const cardNumber = readQueryParam(query, 'cardNumber');
+    const cardNumber = normalizeCardNumber(readQueryParam(query, 'cardNumber'));
     const session = await resolveActiveSession({
       token,
       cardNumber,
@@ -684,7 +735,7 @@ async function handleClientApi({
 
   if (pathname === '/api/client/workspace' && method === 'GET') {
     const token = readQueryParam(query, 'token');
-    const cardNumber = readQueryParam(query, 'cardNumber');
+    const cardNumber = normalizeCardNumber(readQueryParam(query, 'cardNumber'));
     const folder = messageFolderService.normalizeFolder(readQueryParam(query, 'folder'));
     const session = await resolveActiveSession({
       token,
@@ -699,7 +750,11 @@ async function handleClientApi({
       });
     }
 
-    const allMessages = Array.isArray(state.messages) ? state.messages : [];
+    const activeCard = normalizeCardNumber(session.cardNumber || cardNumber);
+    const allMessages = filterMessagesForSubscriber(
+      Array.isArray(state.messages) ? state.messages : [],
+      activeCard
+    );
     const folderCounts = messageFolderService.countByFolder(allMessages);
     const messagesList = messageFolderService
       .listMessagesByFolder(allMessages, folder)
@@ -719,7 +774,7 @@ async function handleClientApi({
 
   if (pathname === '/api/client/messages' && method === 'POST') {
     const token = String((body && body.token) || '').trim();
-    const cardNumber = String((body && body.cardNumber) || '').trim();
+    const cardNumber = normalizeCardNumber(body && body.cardNumber);
     const rawText = String((body && body.text) || '').trim();
     const cleanAudioData = sanitizeAudioData(body && body.audioData);
     const cleanAttachmentData = sanitizeAttachmentData(body && body.attachmentData);
@@ -755,6 +810,10 @@ async function handleClientApi({
 
     ensureClientState();
 
+    const senderCard = normalizeCardNumber(session.cardNumber || cardNumber);
+    const recipientCard = normalizeCardNumber(
+      (body && (body.recipientCardNumber || body.targetCardNumber || body.calleeCard)) || ''
+    );
     const requestedFolder = body && body.folder ? String(body.folder).trim().toLowerCase() : '';
     const direction =
       body && body.direction === 'incoming'
@@ -763,12 +822,16 @@ async function handleClientApi({
           ? 'incoming'
           : 'outgoing';
 
-    const durationSec = Math.max(0, Math.min(3600, Number((body && body.durationSec) || 0) || 0));
+    const durationSec = Math.max(
+      0,
+      Math.min(3600, Number(toAsciiDigits((body && body.durationSec) || 0)) || 0)
+    );
 
     const msg = {
       id: 'MSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
-      sender: session.subscriberName || `بطاقة ${session.cardNumber}`,
-      senderCardNumber: session.cardNumber || '',
+      sender: session.subscriberName || (senderCard ? `بطاقة ${senderCard}` : 'مشترك سند'),
+      senderCardNumber: senderCard || '',
+      recipientCardNumber: recipientCard || '',
       senderChannel: session.primaryChannel || '',
       type: hasAudio ? 'voice' : hasAttachment ? 'file' : 'text',
       text: text.slice(0, 2000),
@@ -795,16 +858,18 @@ async function handleClientApi({
     }
     saveState();
 
+    const scopedMessages = filterMessagesForSubscriber(state.messages, senderCard);
+
     return sendJson(200, {
       ok: true,
       messageItem: msg,
-      folderCounts: messageFolderService.countByFolder(state.messages)
+      folderCounts: messageFolderService.countByFolder(scopedMessages)
     });
   }
 
   if (pathname === '/api/client/messages/folder' && method === 'POST') {
     const token = String((body && body.token) || '').trim();
-    const cardNumber = String((body && body.cardNumber) || '').trim();
+    const cardNumber = normalizeCardNumber(body && body.cardNumber);
     const messageId = String((body && body.messageId) || '').trim();
     const targetFolder = messageFolderService.normalizeFolder(body && body.folder);
 
@@ -822,7 +887,9 @@ async function handleClientApi({
     }
 
     ensureClientState();
-    const msg = state.messages.find((m) => m && m.id === messageId);
+    const activeCard = normalizeCardNumber(session.cardNumber || cardNumber);
+    const scopedMessages = filterMessagesForSubscriber(state.messages, activeCard);
+    const msg = scopedMessages.find((m) => m && m.id === messageId);
     if (!msg) {
       return sendJson(404, { ok: false, message: 'الرسالة غير موجودة.' });
     }
@@ -838,7 +905,7 @@ async function handleClientApi({
     return sendJson(200, {
       ok: true,
       messageItem: msg,
-      folderCounts: messageFolderService.countByFolder(state.messages)
+      folderCounts: messageFolderService.countByFolder(scopedMessages)
     });
   }
 

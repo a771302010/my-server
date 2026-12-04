@@ -4,6 +4,8 @@ const path = require('path');
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_ADMIN_SECRET = 'SANAD-ADMIN-2026';
+const DEFAULT_SYSTEM_NAME = 'منظومة سند للتقنية والاتصالات والأنظمة الذكية';
+const DEFAULT_RELEASE_CODE = 'SND-VER-100';
 
 function parsePort(rawPort, fallback = DEFAULT_PORT) {
   const portNum = Number(rawPort);
@@ -19,7 +21,7 @@ function parseWebhookUrl(rawUrl) {
   try {
     const parsed = new URL(cleaned);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return cleaned;
+      return parsed.toString();
     }
     return '';
   } catch (_) {
@@ -27,16 +29,27 @@ function parseWebhookUrl(rawUrl) {
   }
 }
 
+function resolveDir(envValue, fallbackDir, rootDir) {
+  const cleaned = String(envValue || '').trim();
+  if (!cleaned) return fallbackDir;
+  return path.isAbsolute(cleaned) ? path.resolve(cleaned) : path.resolve(rootDir, cleaned);
+}
+
+const NODE_ENV = String(process.env.NODE_ENV || 'development').trim() || 'development';
 const PORT = parsePort(process.env.PORT, DEFAULT_PORT);
-const ADMIN_SECRET = String(process.env.ADMIN_SECRET || DEFAULT_ADMIN_SECRET).trim();
-const HAS_CUSTOM_ADMIN_SECRET = Boolean(
-  process.env.ADMIN_SECRET && String(process.env.ADMIN_SECRET).trim()
-);
+
+const rawAdminSecret = String(process.env.ADMIN_SECRET || '').trim();
+const HAS_CUSTOM_ADMIN_SECRET = Boolean(rawAdminSecret);
+const ADMIN_SECRET = rawAdminSecret || DEFAULT_ADMIN_SECRET;
 
 const ROOT_DIR = path.resolve(__dirname, '..');
-const DATA_DIR = path.join(ROOT_DIR, 'data');
-const STATE_FILE = path.join(DATA_DIR, 'sanad-state.json');
-const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
+const DATA_DIR = resolveDir(process.env.DATA_DIR, path.join(ROOT_DIR, 'data'), ROOT_DIR);
+const STATE_FILE = resolveDir(
+  process.env.STATE_FILE,
+  path.join(DATA_DIR, 'sanad-state.json'),
+  ROOT_DIR
+);
+const PUBLIC_DIR = resolveDir(process.env.PUBLIC_DIR, path.join(ROOT_DIR, 'public'), ROOT_DIR);
 const ROUTES_DIR = path.join(ROOT_DIR, 'routes');
 const SERVICES_DIR = path.join(ROOT_DIR, 'services');
 
@@ -45,6 +58,9 @@ const SMS_WHATSAPP_WEBHOOK_URL = parseWebhookUrl(process.env.SMS_WHATSAPP_WEBHOO
 const CALLS_GROUPS_WEBHOOK_URL = parseWebhookUrl(process.env.CALLS_GROUPS_WEBHOOK_URL);
 
 module.exports = Object.freeze({
+  NODE_ENV,
+  SYSTEM_NAME: DEFAULT_SYSTEM_NAME,
+  RELEASE_CODE: DEFAULT_RELEASE_CODE,
   PORT,
   ADMIN_SECRET,
   HAS_CUSTOM_ADMIN_SECRET,

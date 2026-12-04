@@ -1,3 +1,5 @@
+'use strict';
+
 const CACHE_NAME = 'sanad-ai-v12.6.9';
 
 const CORE_ASSETS = [
@@ -5,10 +7,13 @@ const CORE_ASSETS = [
   './index.html',
   './manifest.json',
   './icons/sanad-icon.svg',
+  './icons/icon-32.png',
   './icons/icon-192.png',
+  './icons/apple-touch-icon.png',
   './sanad-radio-playlist.js',
   './sanad-sync.js',
-  './sanad-audio-media.js'
+  './sanad-audio-media.js',
+  './global-services-ui.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -53,15 +58,17 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
   if (
     req.headers.get('range') ||
-    /\.(mp3|m4a|mp4|aac|ogg|wav)$/i.test(url.pathname)
+    /\.(mp3|m4a|mp4|aac|ogg|wav|webm)$/i.test(url.pathname)
   ) {
     return;
   }
 
+  const isNavigation = req.mode === 'navigate';
+
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
+        if (res && res.ok && res.type === 'basic') {
           const clone = res.clone();
           caches.open(CACHE_NAME)
             .then((cache) => cache.put(req, clone))
@@ -69,11 +76,21 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() =>
-        caches.match(req, { ignoreSearch: true }).then(
-          (cached) => cached || caches.match('./index.html', { ignoreSearch: true })
-        )
-      )
+      .catch(async () => {
+        const cached = await caches.match(req, { ignoreSearch: true });
+        if (cached) return cached;
+
+        if (isNavigation) {
+          const fallbackIndex = await caches.match('./index.html', { ignoreSearch: true });
+          if (fallbackIndex) return fallbackIndex;
+        }
+
+        return new Response('Offline / غير متصل بالشبكة', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      })
   );
 });
 
@@ -100,22 +117,25 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const rawUrl = (event.notification && event.notification.data && event.notification.data.url) || './';
-  const safeUrl = (typeof rawUrl === 'string' && (rawUrl.startsWith('./') || rawUrl.startsWith('/')))
-    ? rawUrl
-    : './';
+  const safeUrl =
+    typeof rawUrl === 'string' && (rawUrl.startsWith('./') || rawUrl.startsWith('/'))
+      ? rawUrl
+      : './';
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
       for (const client of clientList) {
         if ('focus' in client) {
-          client.focus();
+          await client.focus().catch(() => null);
           if (safeUrl !== './' && 'navigate' in client && typeof client.navigate === 'function') {
             return client.navigate(safeUrl).catch(() => client);
           }
           return client;
         }
       }
-      if (self.clients.openWindow) return self.clients.openWindow(safeUrl);
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(safeUrl);
+      }
       return null;
     })
   );

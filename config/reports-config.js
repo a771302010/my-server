@@ -2,10 +2,12 @@
 
 const DEFAULT_REPORT_EMAIL = 'sanad.app.yemen@gmail.com';
 const DEFAULT_REPORT_INTERVAL_HOURS = 24;
-const MS_PER_HOUR = 60 * 60 * 1000;
+const MS_PER_MINUTE = 60 * 1000;
+const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 const DEFAULT_REPORT_INTERVAL_MS = DEFAULT_REPORT_INTERVAL_HOURS * MS_PER_HOUR;
 const DEFAULT_SMTP_PORT = 465;
 const SUBMISSION_PORT = 587;
+const DEFAULT_SMTP_TIMEOUT_MS = 15000;
 
 function parsePort(rawPort, fallback = DEFAULT_SMTP_PORT) {
   const num = Number(rawPort);
@@ -25,32 +27,74 @@ function parseBoolean(rawValue, fallback = true) {
   return fallback;
 }
 
-function parseIntervalMs(rawHours) {
-  const hours = Number(rawHours);
-  if (Number.isFinite(hours) && hours > 0) {
-    return Math.round(hours * MS_PER_HOUR);
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+}
+
+function parseRecipientsList(sourceEnv) {
+  const rawCombined = [
+    sourceEnv.REPORT_EMAILS,
+    sourceEnv.REPORT_EMAIL,
+    sourceEnv.ADMIN_REPORT_EMAIL
+  ]
+    .filter((v) => v !== undefined && v !== null && String(v).trim() !== '')
+    .join(',');
+
+  const entries = rawCombined
+    .split(/[;,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  const unique = [];
+  const seen = new Set();
+
+  for (const addr of entries) {
+    if (!isValidEmail(addr)) continue;
+    const key = addr.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(addr);
+    }
   }
+
+  return unique.length > 0 ? unique : [DEFAULT_REPORT_EMAIL];
+}
+
+function parseIntervalMs(sourceEnv) {
+  const rawMinutes = sourceEnv.REPORT_INTERVAL_MINUTES;
+  if (rawMinutes !== undefined && rawMinutes !== null && String(rawMinutes).trim() !== '') {
+    const mins = Number(rawMinutes);
+    if (Number.isFinite(mins) && mins > 0) {
+      return Math.round(mins * MS_PER_MINUTE);
+    }
+  }
+
+  const rawHours = sourceEnv.REPORT_INTERVAL_HOURS;
+  if (rawHours !== undefined && rawHours !== null && String(rawHours).trim() !== '') {
+    const hours = Number(rawHours);
+    if (Number.isFinite(hours) && hours > 0) {
+      return Math.round(hours * MS_PER_HOUR);
+    }
+  }
+
   return DEFAULT_REPORT_INTERVAL_MS;
 }
 
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+function parseTimeoutMs(rawTimeout, fallback = DEFAULT_SMTP_TIMEOUT_MS) {
+  const val = Number(rawTimeout);
+  if (Number.isFinite(val) && val >= 1000 && val <= 120000) {
+    return Math.round(val);
+  }
+  return fallback;
 }
 
 function getReportsConfig(env = process.env) {
   const sourceEnv = env && typeof env === 'object' ? env : process.env;
 
-  const rawRecipient = String(
-    sourceEnv.REPORT_EMAIL ||
-      sourceEnv.ADMIN_REPORT_EMAIL ||
-      DEFAULT_REPORT_EMAIL
-  ).trim();
-
-  const recipient = isValidEmail(rawRecipient) ? rawRecipient : DEFAULT_REPORT_EMAIL;
-
-  const intervalMs = parseIntervalMs(
-    sourceEnv.REPORT_INTERVAL_HOURS ?? DEFAULT_REPORT_INTERVAL_HOURS
-  );
+  const recipients = parseRecipientsList(sourceEnv);
+  const recipient = recipients[0] || DEFAULT_REPORT_EMAIL;
+  const intervalMs = parseIntervalMs(sourceEnv);
+  const intervalMinutes = Math.max(1, Math.round(intervalMs / MS_PER_MINUTE));
 
   const smtpHost = String(sourceEnv.SMTP_HOST || '').trim();
   const smtpUser = String(sourceEnv.SMTP_USER || '').trim();
@@ -62,20 +106,29 @@ function getReportsConfig(env = process.env) {
   const smtpPort = parsePort(sourceEnv.SMTP_PORT, DEFAULT_SMTP_PORT);
   const defaultSecure = smtpPort === SUBMISSION_PORT ? false : true;
   const smtpSecure = parseBoolean(sourceEnv.SMTP_SECURE, defaultSecure);
+  const timeoutMs = parseTimeoutMs(sourceEnv.SMTP_TIMEOUT_MS, DEFAULT_SMTP_TIMEOUT_MS);
+
+  const enabled = Boolean(smtpHost && smtpFrom);
+  const authConfigured = Boolean(smtpUser && smtpPass);
 
   return {
     recipient,
+    recipients,
     intervalMs,
+    intervalMinutes,
     includeSubscribers: parseBoolean(sourceEnv.REPORT_INCLUDE_SUBSCRIBERS, true),
     includeIssuedCodes: parseBoolean(sourceEnv.REPORT_INCLUDE_ISSUED_CODES, true),
     includeErrors: parseBoolean(sourceEnv.REPORT_INCLUDE_ERRORS, true),
     includeAuditLog: parseBoolean(sourceEnv.REPORT_INCLUDE_AUDIT_LOG, true),
     smtp: {
-      enabled: Boolean(smtpHost && smtpFrom),
-      authConfigured: Boolean(smtpUser && smtpPass),
+      enabled,
+      authConfigured,
+      ready: enabled && authConfigured,
       host: smtpHost,
       port: smtpPort,
       secure: smtpSecure,
+      requireTls: !smtpSecure && smtpPort === SUBMISSION_PORT,
+      timeoutMs,
       user: smtpUser,
       pass: smtpPass,
       from: smtpFrom

@@ -3,9 +3,14 @@
   "releaseCode": "SND-VER-100",
   "brandName": "سند للتقنية والاتصالات والأنظمة الذكية",
   "slogan": "خدمة المجتمع",
+  "locale": {
+    "lang": "ar",
+    "dir": "rtl"
+  },
   "routes": {
     "client": "/",
-    "owner": "/owner"
+    "owner": "/owner",
+    "gift": "/gift"
   },
   "isolation": {
     "adminOnlyOwnerRoute": true,

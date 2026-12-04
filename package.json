@@ -1,14 +1,16 @@
 {
   "name": "sanad-ai",
   "version": "13.5.2",
+  "description": "منظومة سند AI للاتصالات الذكية والرسائل والإذاعة والخدمات الرقمية",
   "private": true,
   "engines": {
-    "node": ">=18.11.0"
+    "node": ">=20.0.0"
   },
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "check": "node --check server.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

@@ -1422,6 +1422,12 @@
       const SUPPORT_CODE = '80000008';
       const DEFAULT_MY_CODE = '88000000';
 
+      function toAsciiDigits(val) {
+        return String(val === undefined || val === null ? '' : val)
+          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+      }
+
       function nowHm() {
         return new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
       }
@@ -1540,8 +1546,9 @@
           if (!existingRaw) return;
           const existing = JSON.parse(existingRaw);
           if (!existing || typeof existing !== 'object') return;
+          const cleanCode = toAsciiDigits(codeId).trim();
           const updated = Object.assign({}, existing, {
-            cardNumber: /^88\d{6}$/.test(codeId) ? codeId : (existing.cardNumber || codeId),
+            cardNumber: /^88\d{6}$/.test(cleanCode) ? cleanCode : (existing.cardNumber || cleanCode),
             subscriberName: displayName || existing.subscriberName || '',
             updatedAt: Date.now()
           });
@@ -2031,7 +2038,7 @@
       }
 
       function normalizeCode88(raw) {
-        const digits = String(raw || '').replace(/\D+/g, '');
+        const digits = toAsciiDigits(raw).replace(/\D+/g, '');
         if (!digits) return generate88Code();
         let s = digits;
         if (!s.startsWith('88')) s = '88' + s;
@@ -2041,9 +2048,9 @@
       }
 
       function normalizeIntlPhone(dial, phone) {
-        const cleanPhone = String(phone || '').replace(/[^\d]/g, '');
+        const cleanPhone = toAsciiDigits(phone).replace(/[^\d]/g, '');
         if (!cleanPhone) return '';
-        let cleanDial = String(dial || '').replace(/[^\d+]/g, '');
+        let cleanDial = toAsciiDigits(dial).replace(/[^\d+]/g, '');
         if (cleanDial && !cleanDial.startsWith('+')) cleanDial = '+' + cleanDial;
         return cleanDial ? `${cleanDial} ${cleanPhone}` : `+${cleanPhone}`;
       }
@@ -2158,13 +2165,13 @@
       function renderChatsOverview(filterText = '') {
         const box = document.getElementById('chats-overview-list');
         if (!box) return;
-        const q = String(filterText || '').trim().toLowerCase();
+        const q = toAsciiDigits(String(filterText || '').trim().toLowerCase());
         const items = db.contacts.filter((c) => {
           if (db.chatFilter === 'direct' && c.isGroup) return false;
           if (db.chatFilter === 'communities' && !c.isGroup) return false;
           if (!q) return true;
-          const searchId = c.hideCodeInLabel ? '' : c.id.toLowerCase();
-          return c.name.toLowerCase().includes(q) || searchId.includes(q);
+          const searchId = c.hideCodeInLabel ? '' : toAsciiDigits(c.id).toLowerCase();
+          return toAsciiDigits(c.name).toLowerCase().includes(q) || searchId.includes(q);
         });
         if (!items.length) {
           box.innerHTML = `<div class="sub-note" style="text-align:center;padding:24px;">لا توجد محادثات مطابقة.</div>`;
@@ -2283,7 +2290,7 @@
 
       async function startThreadCall(isVideo, explicitTarget) {
         stopRadioPlayback(false);
-        const target = (explicitTarget || db.activeThreadId || SUPPORT_CODE).trim();
+        const target = toAsciiDigits(explicitTarget || db.activeThreadId || SUPPORT_CODE).trim();
         const name = resolveName(target);
         const modeLabel = isVideo ? 'مكالمة فيديو' : 'اتصال صوتي';
         speakerOn = true;
@@ -2609,6 +2616,15 @@
             text: newMsg.text,
             durationSec: extra.durationSec || 0
           });
+        } else if (!activeContact || !activeContact.isGroup) {
+          const cleanPeerId = toAsciiDigits(id).trim();
+          syncBackendQuietly('/api/client/messages', {
+            text: newMsg.text,
+            recipientCardNumber: /^88\d{6}$/.test(cleanPeerId) ? cleanPeerId : '',
+            audioUrl: extra.audioUrl && !String(extra.audioUrl).startsWith('blob:') ? extra.audioUrl : '',
+            fileName: extra.fileName || '',
+            durationSec: extra.durationSec || 0
+          });
         }
 
         if (window.sanadSync && typeof window.sanadSync.sendMessage === 'function') {
@@ -2681,7 +2697,7 @@
       });
 
       document.getElementById('modal-confirm-btn')?.addEventListener('click', () => {
-        const cid = (document.getElementById('modal-peer-id')?.value || '').trim();
+        const cid = toAsciiDigits(document.getElementById('modal-peer-id')?.value || '').trim();
         if (!cid) return;
         const cname = (document.getElementById('modal-peer-name')?.value || '').trim() || cid;
         if (!db.contacts.some((c) => c.id === cid)) {
@@ -2733,7 +2749,7 @@
       }
 
       function makeCall(isVideo) {
-        const rawTarget = (document.getElementById('call-target')?.value || '').trim();
+        const rawTarget = toAsciiDigits(document.getElementById('call-target')?.value || '').trim();
         const fallbackPeer = db.activeThreadId || (db.contacts[0] && db.contacts[0].id) || SUPPORT_CODE;
         const target = rawTarget || fallbackPeer;
         if (!db.contacts.some((c) => c.id === target)) {
@@ -2795,7 +2811,7 @@
       document.getElementById('ai-tag-btn')?.addEventListener('click', () => askAi(document.getElementById('ai-input')?.value || 'رسالة جديدة', 'tag'));
 
       function applyMe(newId, newName) {
-        const cleanId = String(newId || '').trim();
+        const cleanId = toAsciiDigits(newId || '').trim();
         if (!cleanId) return;
         db.me.id = cleanId;
         db.me.maskPublicId = false;
@@ -2837,7 +2853,7 @@
       });
 
       document.getElementById('copy8-btn')?.addEventListener('click', async () => {
-        const c = document.getElementById('code8-display')?.textContent || '';
+        const c = toAsciiDigits(document.getElementById('code8-display')?.textContent || '');
         try {
           await navigator.clipboard.writeText(c);
         } catch {}
@@ -2845,7 +2861,7 @@
       });
 
       document.getElementById('use8-btn')?.addEventListener('click', () => {
-        const c = document.getElementById('code8-display')?.textContent || gen8();
+        const c = toAsciiDigits(document.getElementById('code8-display')?.textContent || '') || gen8();
         applyMe(c, document.getElementById('auto8-name')?.value || `حساب ${c}`);
       });
 
@@ -2861,7 +2877,7 @@
       });
 
       document.getElementById('ct-add-btn')?.addEventListener('click', () => {
-        const id = (document.getElementById('ct-id')?.value || '').trim();
+        const id = toAsciiDigits(document.getElementById('ct-id')?.value || '').trim();
         const name = (document.getElementById('ct-name')?.value || '').trim() || id;
         if (!id) return;
         const existing = db.contacts.find((x) => x.id === id);

@@ -29,11 +29,16 @@ const handleGlobalServicesApi = loadOptionalRouteHandler(
   'handleGlobalServicesApi'
 );
 
-const APP_VERSION = '3.0.0';
+const APP_VERSION = '3.0.1';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = 30000;
 const PROJECT_ROOT = process.cwd();
+
 const BLOCKED_ROOT_FILES = new Set([
+  '.env',
+  '.env.local',
+  '.env.production',
   'package.json',
   'package-lock.json',
   'pnpm-lock.yaml',
@@ -44,8 +49,12 @@ const BLOCKED_ROOT_FILES = new Set([
   'adminApi.js',
   'groupsApi.js',
   'voiceCallsApi.js',
-  'globalServicesApi.js'
+  'globalServicesApi.js',
+  'store.json',
+  'state.json'
 ]);
+
+const BLOCKED_EXTENSIONS = new Set(['.env', '.db', '.sqlite', '.sqlite3', '.log', '.bak']);
 
 function loadSafeSessionHelper() {
   const candidates = [
@@ -102,6 +111,7 @@ const MIME_TYPES = {
 function setCommonHeaders(res, extraHeaders = {}) {
   if (res.headersSent) return;
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   Object.entries(extraHeaders).forEach(([k, v]) => {
     if (v !== undefined) res.setHeader(k, v);
   });
@@ -216,10 +226,13 @@ function safeDecodePath(pathname) {
 }
 
 function hasHiddenSegment(relPath) {
-  return relPath.split('/').some((seg) => seg.startsWith('.'));
+  return relPath.split(/[\\/]+/).some((seg) => seg.startsWith('.'));
 }
 
 function findSafeFileInRoots(cleanRelPath, roots) {
+  const ext = path.extname(cleanRelPath).toLowerCase();
+  if (BLOCKED_EXTENSIONS.has(ext)) return null;
+
   for (const rootDir of roots) {
     if (!rootDir) continue;
     const rootResolved = path.resolve(rootDir);
@@ -245,6 +258,13 @@ function findSafeFileInRoots(cleanRelPath, roots) {
   return null;
 }
 
+function getAssetCacheControl(cleanRelPath, ext) {
+  if (ext === '.html' || cleanRelPath === 'sw.js' || cleanRelPath === 'manifest.json') {
+    return 'no-cache';
+  }
+  return 'public, max-age=300';
+}
+
 function tryServeStaticAsset(res, pathname, isHead = false) {
   const cleanRelPath = safeDecodePath(pathname);
   if (!cleanRelPath || hasHiddenSegment(cleanRelPath)) return false;
@@ -259,7 +279,7 @@ function tryServeStaticAsset(res, pathname, isHead = false) {
 
     setCommonHeaders(res, {
       'Content-Type': contentType,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
+      'Cache-Control': getAssetCacheControl(cleanRelPath, ext)
     });
     res.writeHead(200);
     res.end(content);
@@ -271,6 +291,8 @@ function tryServeStaticAsset(res, pathname, isHead = false) {
 
 const server = http.createServer(async (req, res) => {
   const sendJson = createResponder(res);
+  req.setTimeout(REQUEST_TIMEOUT_MS);
+
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const pathname = parsedUrl.pathname;
@@ -297,7 +319,10 @@ const server = http.createServer(async (req, res) => {
         sessionHelperReady: typeof safeSessionHelper.resolveSession === 'function'
       };
       if (isHead) {
-        setCommonHeaders(res, { 'Content-Type': 'application/json; charset=utf-8' });
+        setCommonHeaders(res, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store'
+        });
         res.writeHead(200);
         return res.end();
       }

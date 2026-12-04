@@ -15,6 +15,7 @@ const ADMIN_PASSCODE = String(process.env.SANAD_ADMIN_PASSCODE || '1100').trim()
 const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const OVERVIEW_RECENT_LIMIT = 50;
 const AUDIT_LOG_MAX_ITEMS = 200;
+const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
 const FALLBACK_CATALOG = {
   ESS: { code: 'ESS', label: 'القياسية الأساسية', priceUsd: 0 },
@@ -27,9 +28,21 @@ const COUNTRY_NAMES = {
   YE: 'اليمن',
   SA: 'السعودية',
   AE: 'الإمارات',
+  EG: 'مصر',
+  TR: 'تركيا',
   US: 'الولايات المتحدة',
   CN: 'الصين'
 };
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
+function normalizeCardNumber(rawCard) {
+  return toAsciiDigits(rawCard).replace(/\D/g, '').trim().slice(0, 8);
+}
 
 // --- الأمان والتحقق ---
 function safeEqual(a, b) {
@@ -231,12 +244,18 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
   }
 
   if (pathname === '/api/admin/cards/status' && method === 'POST') {
-    const cardNumber = String((body && body.cardNumber) || '').trim();
+    const cardNumber = normalizeCardNumber(body && body.cardNumber);
     const nextStatus = String((body && body.status) || '').trim().toLowerCase();
     const allowedStatuses = ['active', 'suspended', 'revoked'];
 
     if (!cardNumber) {
       return sendJson(400, { ok: false, message: 'رقم البطاقة مطلوب.' });
+    }
+    if (!CARD_NUMBER_REGEX.test(cardNumber)) {
+      return sendJson(400, {
+        ok: false,
+        message: 'رقم البطاقة يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
+      });
     }
     if (!allowedStatuses.includes(nextStatus)) {
       return sendJson(400, { ok: false, message: 'حالة البطاقة غير صالحة.' });
@@ -372,6 +391,14 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       : [];
     const ordersList = allOrders.slice(0, OVERVIEW_RECENT_LIMIT);
     const auditList = ensureAuditLogList().slice(0, OVERVIEW_RECENT_LIMIT);
+    const groupsList = Array.isArray(state.groups)
+      ? state.groups.slice(0, OVERVIEW_RECENT_LIMIT)
+      : state.groups && typeof state.groups === 'object'
+        ? Object.values(state.groups).slice(0, OVERVIEW_RECENT_LIMIT)
+        : [];
+    const voiceCallsList = Array.isArray(state.voiceCalls)
+      ? state.voiceCalls.slice(0, OVERVIEW_RECENT_LIMIT)
+      : [];
     const stats = computeSummaryStats(allCards, allOrders);
 
     return sendJson(200, {
@@ -383,7 +410,9 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       paidOrdersCount: allOrders.length,
       paidOrders: ordersList,
       auditLogCount: auditList.length,
-      auditLog: auditList
+      auditLog: auditList,
+      groups: groupsList,
+      voiceCalls: voiceCallsList
     });
   }
 

@@ -2,13 +2,13 @@
   "brandName": "SANAD AI",
   "brandTitleAr": "SANAD AI · راديو سند الذكي العالمي",
   "brandTitleEn": "SANAD AI · Global Smart Audio Broadcast",
-  "codeGuideAudioUrl": "/public/radio/guide-code.mp3",
-  "codeGuideAudioUrlEn": "/public/radio/guide-code-en.mp3",
+  "codeGuideAudioUrl": "/radio/guide-code.mp3",
+  "codeGuideAudioUrlEn": "/radio/guide-code-en.mp3",
   "autoPlayFolderTracks": true,
   "sequentialNoMix": true,
   "preventForcedSkip": true,
   "folderTracks": [
-    "/public/radio/track-01.mp3"
+    "/radio/track-01.mp3"
   ],
   "anthemTracks": [],
   "channels": [
@@ -19,7 +19,7 @@
       "country": "GLOBAL",
       "partnerType": "sanad_ai",
       "name": "SANAD AI · راديو سند الذكي العالمي",
-      "url": "/public/radio/track-01.mp3",
+      "url": "/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,
       "enabled": true,
@@ -45,11 +45,11 @@
       "country": "INTL",
       "partnerType": "partner_fm",
       "name": "قناة الشركاء والترددات · سند",
-      "url": "/public/radio/track-01.mp3",
+      "url": "/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,
       "enabled": true,
-      "kind": "anthems_live"
+      "kind": "partner_fm"
     },
     {
       "code": "NSH-03",
@@ -58,7 +58,7 @@
       "country": "GLOBAL",
       "partnerType": "sanad_ai",
       "name": "مقاطع وأناشيد · SANAD AI",
-      "url": "/public/radio/track-01.mp3",
+      "url": "/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,
       "enabled": true,

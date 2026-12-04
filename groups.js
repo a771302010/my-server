@@ -1,4 +1,11 @@
 (() => {
+  'use strict';
+
+  let isBound = false;
+  let isSubscribed = false;
+  let lastRenderedGroupId = '';
+  let lastRenderedMsgCount = -1;
+
   function escapeHtml(str = '') {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -44,7 +51,7 @@
     const infoEl = document.getElementById('group-members-info');
     if (infoEl) {
       infoEl.textContent = msg;
-    } else {
+    } else if (typeof alert === 'function') {
       alert(msg);
     }
     if (focusEl && typeof focusEl.focus === 'function') {
@@ -59,7 +66,7 @@
     return groups.find((g) => g && g.id === st.selectedGroupId) || groups[0] || null;
   }
 
-  function renderGroups() {
+  function renderGroups(forceScrollToBottom = false) {
     const select = document.getElementById('group-select');
     const membersEl = document.getElementById('group-members-info');
     const msgsEl = document.getElementById('group-messages-list');
@@ -90,15 +97,22 @@
 
     if (!msgsEl) return;
     if (!activeGrp) {
+      lastRenderedGroupId = '';
+      lastRenderedMsgCount = 0;
       msgsEl.innerHTML = '<div class="empty-hint">لا توجد مجموعة محددة. أنشئ مجموعة جديدة للبدء.</div>';
       return;
     }
 
     const gMsgs = messages.filter((m) => m && m.groupId === activeGrp.id);
     if (!gMsgs.length) {
+      lastRenderedGroupId = activeGrp.id;
+      lastRenderedMsgCount = 0;
       msgsEl.innerHTML = '<div class="empty-hint">لا توجد رسائل في هذه المجموعة بعد.</div>';
       return;
     }
+
+    const groupChanged = lastRenderedGroupId !== activeGrp.id;
+    const countIncreased = gMsgs.length > lastRenderedMsgCount;
 
     msgsEl.innerHTML = gMsgs.map((m) => {
       const mine = Boolean(myId && cleanPeerId(m.from) === myId);
@@ -118,7 +132,13 @@
           </div>
         </div>`;
     }).join('');
-    msgsEl.scrollTop = msgsEl.scrollHeight;
+
+    if (forceScrollToBottom || groupChanged || countIncreased) {
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    }
+
+    lastRenderedGroupId = activeGrp.id;
+    lastRenderedMsgCount = gMsgs.length;
   }
 
   function createGroup() {
@@ -160,7 +180,7 @@
     if (nameInput) nameInput.value = '';
     if (membersInput) membersInput.value = '';
     if (descInput) descInput.value = '';
-    renderGroups();
+    renderGroups(true);
   }
 
   function addMemberToCurrentGroup() {
@@ -185,7 +205,7 @@
 
     window.SanadRealtime?.sendGroupSync?.(updated);
     if (input) input.value = '';
-    renderGroups();
+    renderGroups(false);
   }
 
   function sendGroupMessage() {
@@ -199,6 +219,11 @@
       ? window.SanadState.getActiveAccount()
       : { id: st.activeAccountId, name: st.activeAccountId };
     const from = cleanPeerId(acc?.id);
+    if (!from) {
+      notifyGroupMessage('يرجى تفعيل حساب أولاً قبل إرسال رسالة للمجموعة.', input);
+      return;
+    }
+
     const msgId = `gmsg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     window.SanadRealtime?.enqueueAndSendMessage?.({
@@ -215,27 +240,33 @@
       timestamp: Date.now()
     });
     if (input) input.value = '';
-    renderGroups();
+    renderGroups(true);
   }
 
   function bindGroups() {
-    document.getElementById('group-select')?.addEventListener('change', (e) => {
-      window.SanadState?.setState?.({ selectedGroupId: e.target.value }, 'group-select');
-      renderGroups();
-    });
-    document.getElementById('create-group-btn')?.addEventListener('click', createGroup);
-    document.getElementById('group-add-member-btn')?.addEventListener('click', addMemberToCurrentGroup);
-    document.getElementById('group-send-btn')?.addEventListener('click', sendGroupMessage);
-    document.getElementById('group-message-input')?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendGroupMessage();
-      }
-    });
+    if (!isBound) {
+      isBound = true;
 
-    renderGroups();
-    if (window.SanadState && typeof window.SanadState.subscribe === 'function') {
-      window.SanadState.subscribe(() => renderGroups());
+      document.getElementById('group-select')?.addEventListener('change', (e) => {
+        window.SanadState?.setState?.({ selectedGroupId: e.target.value }, 'group-select');
+        renderGroups(true);
+      });
+      document.getElementById('create-group-btn')?.addEventListener('click', createGroup);
+      document.getElementById('group-add-member-btn')?.addEventListener('click', addMemberToCurrentGroup);
+      document.getElementById('group-send-btn')?.addEventListener('click', sendGroupMessage);
+      document.getElementById('group-message-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendGroupMessage();
+        }
+      });
+    }
+
+    renderGroups(false);
+
+    if (!isSubscribed && window.SanadState && typeof window.SanadState.subscribe === 'function') {
+      isSubscribed = true;
+      window.SanadState.subscribe(() => renderGroups(false));
     }
   }
 

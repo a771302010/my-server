@@ -172,7 +172,8 @@
 
     try {
       const r = await fetchWithTimeout(
-        `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=4&timezonestring=${encodeURIComponent(tz)}`
+        `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=4&timezonestring=${encodeURIComponent(tz)}`,
+        { cache: 'no-store' }
       );
       if (r && r.ok) {
         const j = await r.json();
@@ -194,7 +195,8 @@
 
     try {
       const wr = await fetchWithTimeout(
-        `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`
+        `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`,
+        { cache: 'no-store' }
       );
       if (wr && wr.ok) {
         const wj = await wr.json();
@@ -238,6 +240,11 @@
       const tierEl = document.getElementById('tier');
       if (tierEl) {
         tierEl.addEventListener('change', syncActiveCardSummary);
+      }
+
+      const cardInputEl = document.getElementById('cardNumber');
+      if (cardInputEl) {
+        cardInputEl.addEventListener('input', syncActiveCardSummary);
       }
 
       if (document.documentElement) {

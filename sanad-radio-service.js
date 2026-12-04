@@ -442,13 +442,11 @@
         nextTrack() {
             const tracks = this.config.tracks || [];
             if (!tracks.length) return;
-            this.state.playing = true;
-            this.state.mode = 'radio';
-            this.state.stationId = 'sanad_main';
             this.stopAudio();
             const token = this._sessionToken;
             this.state.playing = true;
             this.state.mode = 'radio';
+            this.state.stationId = 'sanad_main';
             this._playSequence((this.state.currentTrackIndex || 0) + 1, 0, token, false);
         }
 

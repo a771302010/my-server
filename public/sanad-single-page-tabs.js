@@ -2,6 +2,7 @@
   'use strict';
 
   const STYLE_ID = 'sanad-single-page-tabs-unified-style';
+  const STORAGE_TAB_KEY = 'sanad_active_tab_v1';
   const DEFAULT_TAB = 'messages';
   const ALLOWED_TABS = ['messages', 'radio', 'market', 'business', 'account'];
 
@@ -37,6 +38,23 @@
       return 'messages';
     }
     return DEFAULT_TAB;
+  }
+
+  function readPreferredInitialTab() {
+    try {
+      if (typeof global !== 'undefined' && global.location && global.location.search) {
+        const params = new URLSearchParams(global.location.search);
+        const qTab = params.get('tab');
+        if (qTab) return normalizeTabKey(qTab);
+      }
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem(STORAGE_TAB_KEY);
+        if (saved && ALLOWED_TABS.includes(saved)) return saved;
+      }
+    } catch (_) {}
+    return null;
   }
 
   function injectUnifiedStyles() {
@@ -110,7 +128,7 @@
       page.classList.toggle('is-active', isActive);
       page.classList.toggle('hidden', !isActive);
       page.hidden = !isActive;
-      page.style.display = isActive ? 'block' : 'none';
+      page.style.setProperty('display', isActive ? 'block' : 'none', 'important');
       page.setAttribute('aria-hidden', isActive ? 'false' : 'true');
     });
 
@@ -124,6 +142,11 @@
     });
 
     root.setAttribute('data-active-tab', activeKey);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_TAB_KEY, activeKey);
+      }
+    } catch (_) {}
 
     if (shouldScroll) {
       try {
@@ -140,7 +163,10 @@
     const pages = Array.from(root.querySelectorAll('[data-tab-page]'));
     return pages.some((p) => {
       const isTarget = normalizeTabKey(p.getAttribute('data-tab-page')) === activeKey;
-      const isActiveState = p.classList.contains('sanad-page-active') && !p.classList.contains('hidden');
+      const isActiveState =
+        p.classList.contains('sanad-page-active') &&
+        !p.classList.contains('hidden') &&
+        p.style.display !== 'none';
       return isTarget ? !isActiveState : isActiveState;
     });
   }
@@ -166,7 +192,7 @@
     observer.observe(root, {
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'hidden']
+      attributeFilter: ['class', 'hidden', 'style']
     });
   }
 
@@ -178,6 +204,8 @@
       document.querySelectorAll('#workspace-box, .sanad-tabs-shell, [data-sanad-tabs-root]')
     );
     if (!roots.length) return;
+
+    const preferredTab = readPreferredInitialTab();
 
     roots.forEach((root) => {
       root.setAttribute('data-sanad-tabs-root', 'true');
@@ -205,7 +233,8 @@
       );
 
       const activeTrig = root.querySelector('[data-tab-trigger].active, [data-tab-trigger].sanad-tab-active');
-      const initialTab = activeTrig ? activeTrig.getAttribute('data-tab-trigger') : DEFAULT_TAB;
+      const initialTab =
+        preferredTab || (activeTrig ? activeTrig.getAttribute('data-tab-trigger') : DEFAULT_TAB);
       openSingleTabPage(initialTab, root, { scrollTop: false });
     });
   }

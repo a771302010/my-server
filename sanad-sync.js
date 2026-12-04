@@ -1,6 +1,10 @@
 (() => {
   'use strict';
 
+  if (typeof window === 'undefined' || typeof location === 'undefined' || typeof WebSocket === 'undefined') {
+    return;
+  }
+
   const WS_PROTOCOL = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const WS_URL = `${WS_PROTOCOL}//${location.host}/ws`;
   const MAX_QUEUE_SIZE = 200;
@@ -19,7 +23,11 @@
   }
 
   function normalizeId(raw) {
-    return toAsciiDigits(raw || '').trim();
+    return toAsciiDigits(raw || '').trim().toLowerCase();
+  }
+
+  function isBrowserOnline() {
+    return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
   }
 
   function enqueuePayload(payload) {
@@ -34,7 +42,7 @@
       const item = pendingQueue.shift();
       try {
         socket.send(JSON.stringify(item));
-      } catch {
+      } catch (_) {
         pendingQueue.unshift(item);
         break;
       }
@@ -46,7 +54,7 @@
       try {
         socket.send(JSON.stringify(payload));
         return true;
-      } catch {}
+      } catch (_) {}
     }
     if (queueIfOffline) {
       enqueuePayload(payload);
@@ -57,31 +65,45 @@
   function dispatchWindowEvent(eventName, detail) {
     try {
       window.dispatchEvent(new CustomEvent(eventName, { detail }));
-    } catch {}
+    } catch (_) {}
+  }
+
+  function scheduleReconnect() {
+    if (!currentId || manualClose) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => {
+      connect();
+    }, 2500);
   }
 
   function connect() {
     if (!currentId) return;
     clearTimeout(reconnectTimer);
+
+    let wsInstance = null;
     try {
-      socket = new WebSocket(WS_URL);
-    } catch {
+      wsInstance = new WebSocket(WS_URL);
+    } catch (_) {
       scheduleReconnect();
       return;
     }
 
-    socket.addEventListener('open', () => {
-      const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+    socket = wsInstance;
+
+    wsInstance.addEventListener('open', () => {
+      if (socket !== wsInstance) return;
+      const onlineNow = isBrowserOnline();
       sendRaw({ type: 'auth', userId: currentId, name: currentName || currentId });
-      sendRaw({ type: 'presence', fromId: currentId, userId: currentId, online: isOnline });
+      sendRaw({ type: 'presence', fromId: currentId, userId: currentId, online: onlineNow });
       flushQueue();
     });
 
-    socket.addEventListener('message', (event) => {
+    wsInstance.addEventListener('message', (event) => {
+      if (socket !== wsInstance) return;
       let data = null;
       try {
         data = JSON.parse(event.data);
-      } catch {
+      } catch (_) {
         return;
       }
       if (!data || !data.type) return;
@@ -99,6 +121,7 @@
         if (!senderId || !msg) return;
         dispatchWindowEvent('sanad:message', {
           threadId: senderId,
+          groupId: data.groupId ? String(data.groupId).trim() : (msg.groupId ? String(msg.groupId).trim() : ''),
           message: Object.assign({}, msg, { mine: false })
         });
         if (msg.id) {
@@ -145,8 +168,10 @@
       }
     });
 
-    socket.addEventListener('close', () => {
-      socket = null;
+    wsInstance.addEventListener('close', () => {
+      if (socket === wsInstance) {
+        socket = null;
+      }
       if (manualClose) {
         manualClose = false;
         return;
@@ -154,21 +179,16 @@
       scheduleReconnect();
     });
 
-    socket.addEventListener('error', () => {
-      try { socket.close(); } catch {}
+    wsInstance.addEventListener('error', () => {
+      try {
+        wsInstance.close();
+      } catch (_) {}
     });
-  }
-
-  function scheduleReconnect() {
-    if (!currentId || manualClose) return;
-    clearTimeout(reconnectTimer);
-    reconnectTimer = setTimeout(connect, 2500);
   }
 
   setInterval(() => {
     if (currentId && typeof document !== 'undefined' && document.visibilityState === 'visible') {
-      const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-      sendRaw({ type: 'presence', fromId: currentId, userId: currentId, online: isOnline });
+      sendRaw({ type: 'presence', fromId: currentId, userId: currentId, online: isBrowserOnline() });
     }
   }, 12000);
 
@@ -191,17 +211,21 @@
     bindIdentity(userId, name) {
       const clean = normalizeId(userId);
       if (!clean) return;
-      const changed = clean !== currentId || String(name || clean).trim() !== currentName;
+      const nextName = String(name || clean).trim();
+      const changed = clean !== currentId || nextName !== currentName;
       currentId = clean;
-      currentName = String(name || clean).trim();
+      currentName = nextName;
       if (!changed && socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         return;
       }
       clearTimeout(reconnectTimer);
       if (socket) {
-        manualClose = true;
-        try { socket.close(); } catch {}
+        const oldSocket = socket;
         socket = null;
+        manualClose = true;
+        try {
+          oldSocket.close();
+        } catch (_) {}
       }
       manualClose = false;
       connect();

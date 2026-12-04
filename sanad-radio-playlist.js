@@ -143,16 +143,47 @@
       statusBadge.classList.remove('status-connected', 'is-online', 'is-offline');
       statusBadge.classList.add('sanad-calm-online');
       if (!online) statusBadge.classList.add('is-offline');
-      statusBadge.innerHTML = `<span class="calm-dot" aria-hidden="true"></span><span>${labelText}</span>`;
+
+      let dotEl = statusBadge.querySelector('.calm-dot');
+      let spanEl = statusBadge.querySelector('.status-label') || statusBadge.querySelector('span:last-child');
+      if (!dotEl || !spanEl) {
+        statusBadge.textContent = '';
+        dotEl = document.createElement('span');
+        dotEl.className = 'calm-dot';
+        dotEl.setAttribute('aria-hidden', 'true');
+        spanEl = document.createElement('span');
+        spanEl.className = 'status-label';
+        statusBadge.appendChild(dotEl);
+        statusBadge.appendChild(spanEl);
+      }
+      spanEl.textContent = labelText;
     }
 
     const syncState = document.getElementById('syncState');
-    if (syncState) {
+    if (syncState && !syncState.dataset.customSynced) {
       syncState.textContent = labelText;
     }
   }
 
-  function renderPrayerGrid(timings) {
+  function buildGridElement(entries) {
+    const grid = document.createElement('div');
+    grid.className = 'sanad-hub-grid';
+    entries.forEach(([k, v]) => {
+      const box = document.createElement('div');
+      box.className = 'sanad-hub-box';
+      const s = document.createElement('span');
+      s.textContent = k;
+      const st = document.createElement('strong');
+      st.textContent = v;
+      box.appendChild(s);
+      box.appendChild(st);
+      grid.appendChild(box);
+    });
+    return grid;
+  }
+
+  function renderPrayerGrid(containerEl, timings) {
+    if (!containerEl) return;
     const t = timings || {};
     const items = [
       ['الفجر', t.Fajr || '--:--'],
@@ -161,28 +192,23 @@
       ['المغرب', t.Maghrib || '--:--'],
       ['العشاء', t.Isha || '--:--']
     ];
-    return `<div class="sanad-hub-grid">${items
-      .map(([k, v]) => `<div class="sanad-hub-box"><span>${k}</span><strong>${v}</strong></div>`)
-      .join('')}</div>`;
+    containerEl.textContent = '';
+    containerEl.appendChild(buildGridElement(items));
   }
 
-  function renderMarketGrid(noteText) {
-    const rows = DEFAULT_MARKETS.map(
-      (m, idx) =>
-        `<div class="sanad-hub-box"><span>${m.name} (${m.symbol})</span><strong>${
-          idx === 1 && noteText ? noteText : m.value
-        }</strong></div>`
-    ).join('');
-    return `<div class="sanad-hub-grid">${rows}</div>`;
+  function renderMarketGrid(containerEl, noteText) {
+    if (!containerEl) return;
+    const entries = DEFAULT_MARKETS.map((m, idx) => [
+      `${m.name} (${m.symbol})`,
+      idx === 1 && noteText ? noteText : m.value
+    ]);
+    containerEl.textContent = '';
+    containerEl.appendChild(buildGridElement(entries));
   }
 
   function mountSanadCalmHub() {
     if (typeof document === 'undefined' || document.getElementById(HUB_CONTAINER_ID)) return;
-    const targetParent =
-      document.getElementById('tab-radio') ||
-      document.getElementById('tab-market') ||
-      document.getElementById('workspace-box') ||
-      document.querySelector('main');
+    const targetParent = document.getElementById('workspace-box') || document.querySelector('main');
     if (!targetParent) return;
 
     const hub = document.createElement('section');
@@ -207,7 +233,7 @@
 
       <div class="sanad-hub-panel" id="hub-panel-prayer">
         <div id="calmPrayerLocation">تحديث المواقيت حسب الموقع والمنطقة الزمنية...</div>
-        <div id="calmPrayerGrid">${renderPrayerGrid(null)}</div>
+        <div id="calmPrayerGrid"></div>
       </div>
 
       <div class="sanad-hub-panel" id="hub-panel-weather">
@@ -216,11 +242,13 @@
 
       <div class="sanad-hub-panel" id="hub-panel-market">
         <div id="calmMarketNote">متابعة الأسواق والبورصة ونشرة الإدارة المركزية.</div>
-        <div id="calmMarketGrid">${renderMarketGrid('')}</div>
+        <div id="calmMarketGrid"></div>
       </div>
     `;
 
-    targetParent.prepend(hub);
+    targetParent.appendChild(hub);
+    renderPrayerGrid(document.getElementById('calmPrayerGrid'), null);
+    renderMarketGrid(document.getElementById('calmMarketGrid'), '');
 
     hub.querySelectorAll('.sanad-hub-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -316,7 +344,7 @@
         const json = await prayerRes.json();
         const timings = json && json.data && json.data.timings ? json.data.timings : null;
         if (timings && gridEl) {
-          gridEl.innerHTML = renderPrayerGrid(timings);
+          renderPrayerGrid(gridEl, timings);
         }
       }
     } catch (_) {}
@@ -350,7 +378,7 @@
         noteEl.textContent = note;
       }
       if (gridEl) {
-        gridEl.innerHTML = renderMarketGrid(note);
+        renderMarketGrid(gridEl, note);
       }
     } catch (_) {}
   }
@@ -369,6 +397,12 @@
     }
     window.addEventListener('online', applyCalmOnlineBadge);
     window.addEventListener('offline', applyCalmOnlineBadge);
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(applyCalmOnlineBadge).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['lang']
+      });
+    }
   }
 
   global.SanadCalmHub = Object.freeze({

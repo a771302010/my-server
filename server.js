@@ -55,7 +55,7 @@ const handleGlobalServicesApi = loadOptionalRouteHandler(
 );
 const radioPatch = loadOptionalRadioPatch();
 
-const APP_VERSION = '3.1.2';
+const APP_VERSION = '3.2.0';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -155,6 +155,8 @@ const MIME_TYPES = {
   '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.m3u': 'audio/x-mpegurl; charset=utf-8',
+  '.m3u8': 'application/vnd.apple.mpegurl; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -174,7 +176,7 @@ const MIME_TYPES = {
 };
 
 function setCommonHeaders(res, extraHeaders = {}) {
-  if (res.headersSent || res.writableEnded) return;
+  if (!res || res.headersSent || res.writableEnded) return;
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -223,7 +225,7 @@ function readJsonBody(req) {
 
 function createResponder(res) {
   return function sendJson(statusCode, payload) {
-    if (res.headersSent || res.writableEnded) return;
+    if (!res || res.headersSent || res.writableEnded) return;
     setCommonHeaders(res, {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store'
@@ -234,7 +236,7 @@ function createResponder(res) {
 }
 
 function sendHtml(res, filePath, isHead = false) {
-  if (res.headersSent || res.writableEnded) return;
+  if (!res || res.headersSent || res.writableEnded) return;
   try {
     const html = fs.readFileSync(filePath, 'utf8');
     setCommonHeaders(res, {
@@ -350,6 +352,8 @@ function getAssetCacheControl(cleanRelPath, ext) {
     ext === '.js' ||
     ext === '.mjs' ||
     ext === '.css' ||
+    ext === '.m3u' ||
+    ext === '.m3u8' ||
     cleanRelPath === 'sw.js' ||
     cleanRelPath === 'manifest.json' ||
     cleanRelPath === 'manifest-client.json' ||
@@ -362,7 +366,7 @@ function getAssetCacheControl(cleanRelPath, ext) {
 }
 
 function tryServeStaticAsset(res, pathname, isHead = false) {
-  if (res.headersSent || res.writableEnded) return false;
+  if (!res || res.headersSent || res.writableEnded) return false;
   const cleanRelPath = safeDecodePath(pathname);
   if (!cleanRelPath || hasHiddenOrBlockedSegment(cleanRelPath)) return false;
 
@@ -417,6 +421,8 @@ function tryServeStaticAsset(res, pathname, isHead = false) {
   }
 }
 
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_MESSAGE_BYTES });
+
 const server = http.createServer(async (req, res) => {
   const sendJson = createResponder(res);
   req.setTimeout(REQUEST_TIMEOUT_MS);
@@ -431,7 +437,8 @@ const server = http.createServer(async (req, res) => {
       setCommonHeaders(res, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret, x-session-token'
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret, x-session-token',
+        'Vary': 'Origin'
       });
       res.statusCode = 204;
       return res.end();
@@ -444,6 +451,7 @@ const server = http.createServer(async (req, res) => {
         version: APP_VERSION,
         permanentActivation: true,
         primaryEntry: path.basename(resolvePrimaryClientHtml()),
+        wsClients: wss.clients.size,
         sessionHelperReady: typeof safeSessionHelper.resolveSession === 'function',
         radioPatchReady: Boolean(radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function')
       };
@@ -458,8 +466,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(200, payload);
     }
 
-    if (pathname === '/api/protocol/capabilities' && method === 'GET') {
-      return sendJson(200, {
+    if (pathname === '/api/protocol/capabilities' && (method === 'GET' || isHead)) {
+      const capabilitiesPayload = {
         ok: true,
         version: APP_VERSION,
         modules: {
@@ -471,7 +479,16 @@ const server = http.createServer(async (req, res) => {
           radioPatch: Boolean(radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function'),
           sessionHelper: typeof safeSessionHelper.resolveSession === 'function'
         }
-      });
+      };
+      if (isHead) {
+        setCommonHeaders(res, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store'
+        });
+        res.statusCode = 200;
+        return res.end();
+      }
+      return sendJson(200, capabilitiesPayload);
     }
 
     if ((pathname === '/' || pathname === '/client') && (method === 'GET' || isHead)) {
@@ -568,8 +585,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_MESSAGE_BYTES });
-
 server.on('upgrade', (req, socket, head) => {
   try {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -587,6 +602,8 @@ server.on('upgrade', (req, socket, head) => {
 
 wss.on('connection', (ws) => {
   ws.isAlive = true;
+  ws.sanadAuth = null;
+
   ws.on('pong', () => {
     ws.isAlive = true;
   });
@@ -597,15 +614,26 @@ wss.on('connection', (ws) => {
       if (!text || text.length > MAX_WS_MESSAGE_BYTES) return;
       const parsed = JSON.parse(text);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+
       if (parsed.type === 'ping') {
         if (ws.readyState === 1) {
           ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
         }
         return;
       }
+
+      if (parsed.type === 'auth') {
+        const uid = String(parsed.userId || '').trim().slice(0, 64);
+        const uname = String(parsed.name || uid).trim().slice(0, 120);
+        if (uid) {
+          ws.sanadAuth = { userId: uid, name: uname };
+        }
+      }
+
       if (!parsed.type && !parsed.kind) return;
       const broadcastPayload = JSON.stringify(parsed);
       if (broadcastPayload.length > MAX_WS_MESSAGE_BYTES) return;
+
       wss.clients.forEach((client) => {
         if (client !== ws && client.readyState === 1) {
           client.send(broadcastPayload);
@@ -640,7 +668,13 @@ function shutdownGracefully(signal) {
   isShuttingDown = true;
   clearInterval(wsHeartbeatTimer);
   console.log(`[SANAD-SERVER] Received ${signal}, closing server...`);
+
   const timer = setTimeout(() => {
+    wss.clients.forEach((client) => {
+      try {
+        client.terminate();
+      } catch (_) {}
+    });
     process.exit(0);
   }, SHUTDOWN_TIMEOUT_MS);
   if (typeof timer.unref === 'function') timer.unref();
@@ -648,7 +682,6 @@ function shutdownGracefully(signal) {
   wss.clients.forEach((client) => {
     try {
       client.close(1001, 'Server shutting down');
-      client.terminate();
     } catch (_) {}
   });
 

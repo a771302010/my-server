@@ -6,6 +6,7 @@ const NETWORK_TIMEOUT_MS = 6000;
 const CORE_ASSETS = [
   './',
   './index.html',
+  './manifest.webmanifest',
   './manifest.json',
   './icons/sanad-icon.svg',
   './icons/icon-32.png',

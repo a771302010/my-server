@@ -15,6 +15,8 @@
   let activeTracks = [];
   let currentTrackIndex = 0;
   let stateObserverAttached = false;
+  let observedWorkspaceEl = null;
+  let observedOnboardingEl = null;
 
   function cleanClockText(raw) {
     return String(raw || '--:--').replace(/\s*\(.*?\)\s*/g, '').trim() || '--:--';
@@ -27,6 +29,38 @@
     if (workspace && !workspace.classList.contains('hidden')) return true;
     if (onboarding && onboarding.classList.contains('hidden')) return true;
     return false;
+  }
+
+  function fetchWithTimeout(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller
+      ? setTimeout(() => {
+          try {
+            controller.abort();
+          } catch (_) {}
+        }, timeoutMs)
+      : null;
+
+    return fetch(url, {
+      cache: 'no-store',
+      ...options,
+      signal: controller ? controller.signal : undefined
+    })
+      .catch(() => null)
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+      });
+  }
+
+  async function fetchJsonSafe(url, options = {}, timeoutMs = FETCH_TIMEOUT_MS) {
+    const res = await fetchWithTimeout(url, options, timeoutMs);
+    if (!res || !res.ok) return null;
+    try {
+      return await res.json();
+    } catch (_) {
+      return null;
+    }
   }
 
   function injectCalmTurquoiseTheme() {
@@ -404,31 +438,6 @@
     loadLiveMarketNote();
   }
 
-  async function fetchWithTimeout(url) {
-    if (typeof fetch !== 'function') return null;
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller
-      ? setTimeout(() => {
-          try {
-            controller.abort();
-          } catch (_) {}
-        }, FETCH_TIMEOUT_MS)
-      : null;
-
-    try {
-      const res = await fetch(url, {
-        cache: 'no-store',
-        signal: controller ? controller.signal : undefined
-      });
-      if (!res || !res.ok) return null;
-      return await res.json();
-    } catch (_) {
-      return null;
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  }
-
   async function loadLivePrayerAndWeather() {
     const locEl = document.getElementById('calmPrayerLocation');
     const gridEl = document.getElementById('calmPrayerGrid');
@@ -445,7 +454,7 @@
 
     try {
       const pos = await new Promise((resolve) => {
-        if (!navigator.geolocation) return resolve(null);
+        if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve(null);
         navigator.geolocation.getCurrentPosition(resolve, () => resolve(null), {
           timeout: 3500,
           maximumAge: 300000
@@ -460,7 +469,7 @@
 
     if (locEl) locEl.textContent = `الموقع: ${cityLabel} • ${tz}`;
 
-    const prayerJson = await fetchWithTimeout(
+    const prayerJson = await fetchJsonSafe(
       `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=4&timezonestring=${encodeURIComponent(tz)}`
     );
     const timings = prayerJson && prayerJson.data && prayerJson.data.timings ? prayerJson.data.timings : null;
@@ -468,7 +477,7 @@
       renderPrayerGridInto(gridEl, timings);
     }
 
-    const weatherJson = await fetchWithTimeout(
+    const weatherJson = await fetchJsonSafe(
       `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current_weather=true`
     );
     const cw = weatherJson && weatherJson.current_weather ? weatherJson.current_weather : null;
@@ -482,7 +491,7 @@
   async function loadLiveMarketNote() {
     const noteEl = document.getElementById('calmMarketNote');
     const gridEl = document.getElementById('calmMarketGrid');
-    const data = await fetchWithTimeout('/api/radio/state');
+    const data = await fetchJsonSafe('/api/radio/state');
     if (!data) return;
 
     const note = data.state && data.state.marketNote ? String(data.state.marketNote).trim() : '';
@@ -494,18 +503,43 @@
     }
   }
 
+  function attachElementClassObserver(el, callback) {
+    if (!el || typeof MutationObserver === 'undefined') return false;
+    new MutationObserver(callback).observe(el, { attributes: true, attributeFilter: ['class'] });
+    return true;
+  }
+
   function observeWorkspaceTransition() {
-    if (stateObserverAttached || typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
-      return;
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+
+    const ws = document.getElementById('workspace-box');
+    const ob = document.getElementById('onboarding-box');
+
+    if (ws && ws !== observedWorkspaceEl) {
+      observedWorkspaceEl = ws;
+      attachElementClassObserver(ws, syncHubVisibility);
     }
-    stateObserverAttached = true;
-    const workspace = document.getElementById('workspace-box');
-    const onboarding = document.getElementById('onboarding-box');
-    const observer = new MutationObserver(() => {
-      syncHubVisibility();
-    });
-    if (workspace) observer.observe(workspace, { attributes: true, attributeFilter: ['class'] });
-    if (onboarding) observer.observe(onboarding, { attributes: true, attributeFilter: ['class'] });
+    if (ob && ob !== observedOnboardingEl) {
+      observedOnboardingEl = ob;
+      attachElementClassObserver(ob, syncHubVisibility);
+    }
+
+    if (!stateObserverAttached && document.body) {
+      stateObserverAttached = true;
+      new MutationObserver(() => {
+        const nextWs = document.getElementById('workspace-box');
+        const nextOb = document.getElementById('onboarding-box');
+        if (nextWs && nextWs !== observedWorkspaceEl) {
+          observedWorkspaceEl = nextWs;
+          attachElementClassObserver(nextWs, syncHubVisibility);
+        }
+        if (nextOb && nextOb !== observedOnboardingEl) {
+          observedOnboardingEl = nextOb;
+          attachElementClassObserver(nextOb, syncHubVisibility);
+        }
+        syncHubVisibility();
+      }).observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   function initCalmHub() {

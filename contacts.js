@@ -1,4 +1,9 @@
 (() => {
+  'use strict';
+
+  let isBound = false;
+  let isSubscribed = false;
+
   function escapeHtml(str = '') {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -26,12 +31,20 @@
     return window.SanadState.getState() || { activeAccountId: '', selectedPeerId: '', accounts: [], contacts: [] };
   }
 
+  function clearValidation() {
+    const statusEl = document.getElementById('contacts-status-msg');
+    if (statusEl) {
+      statusEl.textContent = '';
+      statusEl.style.display = 'none';
+    }
+  }
+
   function notifyValidation(msg, focusEl) {
     const statusEl = document.getElementById('contacts-status-msg');
     if (statusEl) {
       statusEl.textContent = msg;
       statusEl.style.display = 'block';
-    } else {
+    } else if (typeof alert === 'function') {
       alert(msg);
     }
     if (focusEl && typeof focusEl.focus === 'function') {
@@ -102,6 +115,7 @@
       return;
     }
 
+    clearValidation();
     const name = (nameInput?.value || '').trim() || `حساب ${parsedId}`;
     const role = (roleInput?.value || '').trim() || 'مستخدم سند';
 
@@ -140,6 +154,7 @@
       return;
     }
 
+    clearValidation();
     const name = (nameInput?.value || '').trim() || parsedId;
     const role = (roleInput?.value || '').trim() || 'عميل / زميل';
 
@@ -160,45 +175,52 @@
   }
 
   function bindContacts() {
-    document.getElementById('add-account-btn')?.addEventListener('click', addAccount);
-    document.getElementById('add-contact-btn')?.addEventListener('click', addContact);
+    if (!isBound) {
+      isBound = true;
 
-    document.getElementById('accounts-list')?.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-switch-account]');
-      if (!btn) return;
-      const aid = cleanPeerId(btn.getAttribute('data-switch-account'));
-      if (!aid) return;
-      window.SanadState?.setState?.((prev) => {
-        const safePrev = prev && typeof prev === 'object' ? prev : {};
-        const nextSelected = cleanPeerId(safePrev.selectedPeerId) === aid ? '' : safePrev.selectedPeerId;
-        return { ...safePrev, activeAccountId: aid, selectedPeerId: nextSelected };
-      }, 'switch-account');
-      window.SanadRealtime?.registerCurrentPeer?.();
-      renderAccountsAndContacts();
-    });
+      document.getElementById('add-account-btn')?.addEventListener('click', addAccount);
+      document.getElementById('add-contact-btn')?.addEventListener('click', addContact);
 
-    document.getElementById('contacts-list')?.addEventListener('click', (e) => {
-      const chatBtn = e.target.closest('[data-chat-contact]');
-      if (chatBtn) {
-        const cid = cleanPeerId(chatBtn.getAttribute('data-chat-contact'));
-        if (!cid) return;
-        window.SanadState?.setState?.({ selectedPeerId: cid }, 'chat-contact');
-        window.SanadNav?.setPane?.('chats');
-        return;
-      }
-      const callBtn = e.target.closest('[data-call-contact]');
-      if (callBtn) {
-        const cid = cleanPeerId(callBtn.getAttribute('data-call-contact'));
-        if (!cid) return;
-        const targetInput = document.getElementById('call-target-input');
-        if (targetInput) targetInput.value = cid;
-        window.SanadState?.setState?.({ selectedPeerId: cid }, 'call-contact');
-        window.SanadNav?.setPane?.('calls');
-      }
-    });
+      document.getElementById('accounts-list')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-switch-account]');
+        if (!btn) return;
+        const aid = cleanPeerId(btn.getAttribute('data-switch-account'));
+        if (!aid) return;
+        clearValidation();
+        window.SanadState?.setState?.((prev) => {
+          const safePrev = prev && typeof prev === 'object' ? prev : {};
+          const nextSelected = cleanPeerId(safePrev.selectedPeerId) === aid ? '' : safePrev.selectedPeerId;
+          return { ...safePrev, activeAccountId: aid, selectedPeerId: nextSelected };
+        }, 'switch-account');
+        window.SanadRealtime?.registerCurrentPeer?.();
+        renderAccountsAndContacts();
+      });
+
+      document.getElementById('contacts-list')?.addEventListener('click', (e) => {
+        const chatBtn = e.target.closest('[data-chat-contact]');
+        if (chatBtn) {
+          const cid = cleanPeerId(chatBtn.getAttribute('data-chat-contact'));
+          if (!cid) return;
+          window.SanadState?.setState?.({ selectedPeerId: cid }, 'chat-contact');
+          window.SanadNav?.setPane?.('chats');
+          return;
+        }
+        const callBtn = e.target.closest('[data-call-contact]');
+        if (callBtn) {
+          const cid = cleanPeerId(callBtn.getAttribute('data-call-contact'));
+          if (!cid) return;
+          window.SanadState?.setState?.({ selectedPeerId: cid }, 'call-contact');
+          window.SanadNav?.setPane?.('calls');
+          const targetInput = document.getElementById('call-target-input');
+          if (targetInput) targetInput.value = cid;
+        }
+      });
+    }
 
     renderAccountsAndContacts();
-    if (window.SanadState && typeof window.SanadState.subscribe === 'function') {
+
+    if (!isSubscribed && window.SanadState && typeof window.SanadState.subscribe === 'function') {
+      isSubscribed = true;
       window.SanadState.subscribe(() => renderAccountsAndContacts());
     }
   }

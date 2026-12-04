@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js && node --check sanad-radio-routes.js && node --check sanad-radio-server-patch.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

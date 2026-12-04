@@ -456,6 +456,11 @@
     const next = VALID_TABS.includes(tabName) ? tabName : 'messages';
     activeTab = next;
     safeSetStorage(TAB_KEY, next);
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(TAB_KEY, next);
+      }
+    } catch (_) {}
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       const isMatch = btn.dataset.tab === next;
@@ -1077,10 +1082,15 @@
           : null;
 
       const mediaSource = pendingAudio || externalAttach;
+      const fileLabel = mediaSource
+        ? (Array.isArray(mediaSource.fileNames) && mediaSource.fileNames.length
+            ? mediaSource.fileNames.join('، ')
+            : mediaSource.fileName || '')
+        : '';
       const hasMedia = Boolean(
-        mediaSource && (mediaSource.audioData || mediaSource.attachmentData || mediaSource.fileName)
+        mediaSource && (mediaSource.audioData || mediaSource.attachmentData || fileLabel)
       );
-      const text = rawText || (mediaSource && mediaSource.fileName ? `📎 ${mediaSource.fileName}` : '');
+      const text = rawText || (fileLabel ? `📎 ${fileLabel}` : '');
       if (!text && !hasMedia) return;
 
       isBusyAction = true;
@@ -1103,8 +1113,8 @@
         if (mediaSource && mediaSource.attachmentData) {
           payload.attachmentData = mediaSource.attachmentData;
         }
-        if (mediaSource && mediaSource.fileName) {
-          payload.fileName = mediaSource.fileName;
+        if (fileLabel) {
+          payload.fileName = fileLabel;
           payload.mimeType = mediaSource.mimeType || '';
         }
 

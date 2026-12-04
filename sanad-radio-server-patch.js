@@ -58,6 +58,10 @@ function resolveHandler(customHandler) {
     return null;
 }
 
+function canWriteResponse(res) {
+    return Boolean(res && !res.headersSent && !res.writableEnded && !res.finished);
+}
+
 function setRadioHandler(fn, nextStore = null) {
     if (typeof fn === 'function') {
         activeHandler = fn;
@@ -65,7 +69,12 @@ function setRadioHandler(fn, nextStore = null) {
     }
     if (nextStore && typeof nextStore === 'object') {
         radioRuntimeStore = nextStore;
+        exportedApi.radioRuntimeStore = nextStore;
     }
+}
+
+function getRadioRuntimeStore() {
+    return radioRuntimeStore;
 }
 
 function isRadioReady() {
@@ -94,7 +103,7 @@ async function attachSanadRadioToHttpHandler(req, res, pathname, customHandler =
             '[sanad-radio-server-patch] HTTP handler error:',
             err && err.message ? err.message : err
         );
-        if (res && !res.headersSent && !res.writableEnded) {
+        if (canWriteResponse(res)) {
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
             res.end(JSON.stringify({ ok: false, error: 'RADIO_ROUTE_INTERNAL_ERROR' }));
@@ -118,23 +127,26 @@ function attachSanadRadioToExpress(app, customHandler = null) {
         Promise.resolve()
             .then(() => handler(req, res, normalizedPath))
             .then((handled) => {
-                if (handled || res.headersSent || res.writableEnded) return;
+                if (handled || !canWriteResponse(res)) return;
                 next();
             })
             .catch((err) => {
-                if (!res.headersSent && !res.writableEnded) {
+                if (canWriteResponse(res)) {
                     next(err);
                 }
             });
     });
 }
 
-module.exports = {
+const exportedApi = {
     attachSanadRadioToHttpHandler,
     attachSanadRadioToExpress,
     extractCleanPathname,
     setRadioHandler,
+    getRadioRuntimeStore,
     isRadioReady,
     getRadioPatchInfo,
     radioRuntimeStore
 };
+
+module.exports = exportedApi;

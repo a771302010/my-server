@@ -30,6 +30,18 @@
         quran: 'تلاوة قرآنية'
     });
 
+    const MODE_LABELS_EN = Object.freeze({
+        idle: 'Stopped',
+        radio: 'Sanad Radio Live',
+        pre_adhan: 'Pre-Adhan Recitation',
+        adhan: 'Adhan',
+        quran: 'Quran Recitation'
+    });
+
+    function isEnglishDocument() {
+        return typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'en';
+    }
+
     function resolveAudioElement(customAudioEl) {
         if (customAudioEl) return customAudioEl;
         if (typeof document === 'undefined') return null;
@@ -42,8 +54,9 @@
     }
 
     function formatModeText(state = {}) {
-        if (!state.playing) return MODE_LABELS_AR.idle;
-        return MODE_LABELS_AR[state.mode] || state.mode || 'نشط';
+        const labels = isEnglishDocument() ? MODE_LABELS_EN : MODE_LABELS_AR;
+        if (!state.playing) return labels.idle;
+        return labels[state.mode] || state.mode || (isEnglishDocument() ? 'Active' : 'نشط');
     }
 
     function createSanadRadioController(elements = {}) {
@@ -107,14 +120,14 @@
                 }
             },
             onScheduleUpdate: (schedule) => {
-                if (elements.timingsBoxEl && schedule && schedule.timings) {
-                    const t = schedule.timings;
+                if (elements.timingsBoxEl && schedule && schedule.timings && typeof schedule.timings === 'object') {
+                    const timings = schedule.timings;
                     const extras = [];
                     if (schedule.isFriday) extras.push('يوم الجمعة');
                     if (schedule.isRamadan) extras.push('شهر رمضان');
                     const extraSuffix = extras.length ? ` • ${extras.join(' • ')}` : '';
                     elements.timingsBoxEl.textContent =
-                        `الفجر: ${t.Fajr || '--:--'} | الظهر: ${t.Dhuhr || '--:--'} | العصر: ${t.Asr || '--:--'} | المغرب: ${t.Maghrib || '--:--'} | العشاء: ${t.Isha || '--:--'}${extraSuffix}`;
+                        `الفجر: ${timings.Fajr || '--:--'} | الظهر: ${timings.Dhuhr || '--:--'} | العصر: ${timings.Asr || '--:--'} | المغرب: ${timings.Maghrib || '--:--'} | العشاء: ${timings.Isha || '--:--'}${extraSuffix}`;
                 }
                 if (typeof elements.onScheduleUpdate === 'function') {
                     elements.onScheduleUpdate(schedule);
@@ -177,9 +190,9 @@
                 actionToken += 1;
                 activeQueue = Promise.resolve();
                 if (typeof service.stopAll === 'function') {
-                    return service.stopAll();
+                    return Promise.resolve(service.stopAll());
                 }
-                return undefined;
+                return Promise.resolve();
             },
             destroy: () => {
                 actionToken += 1;

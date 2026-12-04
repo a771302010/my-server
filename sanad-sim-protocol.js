@@ -1,49 +1,68 @@
+'use strict';
+
 const crypto = require('crypto');
 
-const SIM_TIERS = {
-    gift_year1: {
+const SIM_TIERS = Object.freeze({
+    gift_year1: Object.freeze({
         id: 'gift_year1',
         labelAr: 'شريحة سند المجانية (رقم واحد -- السنة الأولى)',
         prefix: '88',
         startSeq: 100001,
         endSeq: 499999,
         requiresPaymentProof: false
-    },
-    silver: {
+    }),
+    silver: Object.freeze({
         id: 'silver',
         labelAr: 'شريحة سند الفضية (Silver)',
         prefix: '88',
         startSeq: 500001,
         endSeq: 799999,
         requiresPaymentProof: true
-    },
-    gold: {
+    }),
+    gold: Object.freeze({
         id: 'gold',
         labelAr: 'شريحة سند الذهبية (Gold)',
         prefix: '88',
         startSeq: 800001,
         endSeq: 899999,
         requiresPaymentProof: true
-    },
-    enterprise_888: {
+    }),
+    enterprise_888: Object.freeze({
         id: 'enterprise_888',
         labelAr: 'شريحة سند المؤسسية 888 (VIP / Enterprise)',
         prefix: '888',
         startSeq: 100001,
         endSeq: 999999,
         requiresPaymentProof: true
-    }
-};
+    })
+});
 
-function createSimProtocolEngine(deps) {
-    const {
-        normIdServer,
-        toWesternDigitsServer,
-        issuedCodesSet,
-        reservedCodesSet,
-        scheduleServerStateSave,
-        systemScientificName = 'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي'
-    } = deps;
+function defaultToWesternDigits(val) {
+    return String(val === undefined || val === null ? '' : val)
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
+function defaultNormId(val) {
+    return defaultToWesternDigits(val).trim().toLowerCase();
+}
+
+function createSimProtocolEngine(deps = {}) {
+    const safeDeps = deps && typeof deps === 'object' ? deps : {};
+    const normIdServer = typeof safeDeps.normIdServer === 'function' ? safeDeps.normIdServer : defaultNormId;
+    const toWesternDigitsServer =
+        typeof safeDeps.toWesternDigitsServer === 'function'
+            ? safeDeps.toWesternDigitsServer
+            : defaultToWesternDigits;
+    const issuedCodesSet = safeDeps.issuedCodesSet instanceof Set ? safeDeps.issuedCodesSet : new Set();
+    const reservedCodesSet = safeDeps.reservedCodesSet instanceof Set ? safeDeps.reservedCodesSet : new Set();
+    const scheduleServerStateSave =
+        typeof safeDeps.scheduleServerStateSave === 'function'
+            ? safeDeps.scheduleServerStateSave
+            : () => {};
+    const systemScientificName =
+        String(safeDeps.systemScientificName || '').trim() ||
+        'منظومة سند الذكية الموزّعة للاتصال الفوري والرصد الرقمي';
 
     const simState = {
         counters: {
@@ -57,6 +76,12 @@ function createSimProtocolEngine(deps) {
         orders: []
     };
 
+    function persistStateSafe() {
+        try {
+            scheduleServerStateSave();
+        } catch (_) {}
+    }
+
     function exportState() {
         return {
             counters: Object.assign({}, simState.counters),
@@ -69,17 +94,26 @@ function createSimProtocolEngine(deps) {
     function importState(saved) {
         if (!saved || typeof saved !== 'object') return;
         if (saved.counters && typeof saved.counters === 'object') {
-            Object.keys(simState.counters).forEach(k => {
+            Object.keys(simState.counters).forEach((k) => {
+                const tier = SIM_TIERS[k];
+                if (!tier) return;
                 const v = Number(saved.counters[k]);
-                if (Number.isFinite(v) && v >= SIM_TIERS[k].startSeq) {
-                    simState.counters[k] = v;
+                if (Number.isFinite(v)) {
+                    simState.counters[k] = Math.min(Math.max(Math.trunc(v), tier.startSeq), tier.endSeq + 1);
                 }
             });
         }
-        if (saved.issuedSims && typeof saved.issuedSims === 'object') {
+        if (saved.issuedSims && typeof saved.issuedSims === 'object' && !Array.isArray(saved.issuedSims)) {
             Object.assign(simState.issuedSims, saved.issuedSims);
+            Object.keys(saved.issuedSims).forEach((num) => {
+                const normNum = normIdServer(num);
+                if (normNum) {
+                    issuedCodesSet.add(normNum);
+                    reservedCodesSet.add(normNum);
+                }
+            });
         }
-        if (saved.giftClaimedBy && typeof saved.giftClaimedBy === 'object') {
+        if (saved.giftClaimedBy && typeof saved.giftClaimedBy === 'object' && !Array.isArray(saved.giftClaimedBy)) {
             Object.assign(simState.giftClaimedBy, saved.giftClaimedBy);
         }
         if (Array.isArray(saved.orders)) {
@@ -92,6 +126,10 @@ function createSimProtocolEngine(deps) {
         if (!tier) return null;
 
         let seq = Number(simState.counters[tierId] || tier.startSeq);
+        if (!Number.isFinite(seq) || seq < tier.startSeq) {
+            seq = tier.startSeq;
+        }
+
         while (seq <= tier.endSeq) {
             const candidate = `${tier.prefix}${seq}`;
             const normC = normIdServer(candidate);
@@ -103,6 +141,8 @@ function createSimProtocolEngine(deps) {
                 return candidate;
             }
         }
+
+        simState.counters[tierId] = tier.endSeq + 1;
         return null;
     }
 
@@ -125,18 +165,19 @@ function createSimProtocolEngine(deps) {
         return `منظومة سند (${systemScientificName})\nمرحباً${namePart}، تم تجهيز رقم الشريحة: ${simNumber} (${tierLabel}).\nيرجى فتح تطبيق المراسلة المتاح لديك (مثل واتساب أو واتساب أعمال أو فايبر) أو البرنامج الذي يتوفر فيه رقمك/حسابك لاستلام الرسالة أو إرسال الرقم وإتمام التفعيل.${linkLine}`;
     }
 
-    function submitSimApplication(payload) {
-        const applicantName = String(payload.applicantName || '').trim();
-        const roleType = String(payload.roleType || 'individual').trim();
-        const tierId = SIM_TIERS[payload.tierId] ? payload.tierId : 'gift_year1';
+    function submitSimApplication(payload = {}) {
+        const safePayload = payload && typeof payload === 'object' ? payload : {};
+        const applicantName = String(safePayload.applicantName || '').trim();
+        const roleType = String(safePayload.roleType || 'individual').trim();
+        const tierId = SIM_TIERS[safePayload.tierId] ? safePayload.tierId : 'gift_year1';
         const tier = SIM_TIERS[tierId];
-        const contactPhone = toWesternDigitsServer(payload.contactPhone || '').trim();
-        const channel = String(payload.channel || 'auto').trim();
-        const purpose = String(payload.purpose || '').trim();
-        const paymentRef = String(payload.paymentRef || '').trim();
-        const joinUrl = String(payload.joinUrl || '').trim();
-        const acceptedTerms = Boolean(payload.acceptedTerms);
-        const requesterKey = normIdServer(payload.requesterKey || contactPhone || applicantName || 'guest');
+        const contactPhone = toWesternDigitsServer(safePayload.contactPhone || '').trim();
+        const channel = String(safePayload.channel || 'auto').trim();
+        const purpose = String(safePayload.purpose || '').trim();
+        const paymentRef = String(safePayload.paymentRef || '').trim();
+        const joinUrl = String(safePayload.joinUrl || '').trim();
+        const acceptedTerms = Boolean(safePayload.acceptedTerms);
+        const requesterKey = normIdServer(safePayload.requesterKey || contactPhone || applicantName || 'guest');
 
         if (!applicantName) {
             return { ok: false, status: 400, message: 'يرجى إدخال الاسم الكامل أو اسم الجهة في الاستمارة.' };
@@ -186,6 +227,7 @@ function createSimProtocolEngine(deps) {
             contactPhone,
             purpose,
             status,
+            paymentRef: paymentRef || null,
             issuedAt: nowIso,
             issuer: systemScientificName
         };
@@ -212,7 +254,7 @@ function createSimProtocolEngine(deps) {
         simState.orders.unshift(orderRecord);
         if (simState.orders.length > 500) simState.orders.length = 500;
 
-        scheduleServerStateSave();
+        persistStateSafe();
 
         return {
             ok: true,
@@ -230,17 +272,24 @@ function createSimProtocolEngine(deps) {
     }
 
     function activatePaidSimOrder(orderId, paymentRef) {
-        const ord = simState.orders.find(o => o.orderId === orderId);
+        const cleanOrderId = String(orderId || '').trim();
+        const ord = simState.orders.find((o) => o && o.orderId === cleanOrderId);
         if (!ord) return { ok: false, status: 404, message: 'الطلب غير موجود.' };
+
+        const activatedAt = new Date().toISOString();
+        const cleanPaymentRef = paymentRef ? String(paymentRef).trim() : ord.paymentRef || null;
+
         ord.status = 'active';
-        if (paymentRef) ord.paymentRef = String(paymentRef).trim();
-        ord.activatedAt = new Date().toISOString();
+        if (cleanPaymentRef) ord.paymentRef = cleanPaymentRef;
+        ord.activatedAt = activatedAt;
 
         if (ord.simNumber && simState.issuedSims[ord.simNumber]) {
             simState.issuedSims[ord.simNumber].status = 'active';
-            simState.issuedSims[ord.simNumber].activatedAt = ord.activatedAt;
+            if (cleanPaymentRef) simState.issuedSims[ord.simNumber].paymentRef = cleanPaymentRef;
+            simState.issuedSims[ord.simNumber].activatedAt = activatedAt;
         }
-        scheduleServerStateSave();
+
+        persistStateSafe();
         return { ok: true, status: 200, order: ord, simCard: simState.issuedSims[ord.simNumber] || null };
     }
 

@@ -3,50 +3,119 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>منظومة سند — لوحة الإدارة</title>
+  <title>منظومة سند -- لوحة الإدارة</title>
   <style>
     body { font-family: Tahoma, Arial, sans-serif; background: #111827; color: #f9fafb; margin: 0; padding: 20px; }
     .box { max-width: 720px; margin: 20px auto; background: #1f2937; border: 1px solid #374151; border-radius: 12px; padding: 20px; }
     h1 { margin: 0 0 12px; font-size: 20px; color: #f59e0b; }
+    label { display: block; margin-top: 10px; font-size: 13px; color: #e5e7eb; }
     input, button { padding: 10px; border-radius: 8px; border: 1px solid #4b5563; margin-top: 8px; }
     input { width: 100%; box-sizing: border-box; background: #111827; color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
     button { background: #d97706; color: #fff; border: 0; font-weight: bold; cursor: pointer; }
-    pre { background: #111827; padding: 12px; border-radius: 8px; overflow: auto; font-size: 12px; direction: ltr; text-align: left; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    pre { background: #111827; padding: 12px; border-radius: 8px; overflow: auto; font-size: 12px; direction: ltr; text-align: left; margin-top: 14px; }
   </style>
 </head>
 <body>
   <div class="box">
     <h1>لوحة إدارة منظومة سند (مسار الإدارة المفصول /admin)</h1>
-    <label>رمز الإدارة (Admin Secret)</label>
-    <input id="adminSecret" type="password" value="SANAD-ADMIN-2026" />
-    <label>اسم المشترك لإصدار بطاقة جديدة</label>
+    <label for="adminSecret">رمز الإدارة (Admin Secret)</label>
+    <input id="adminSecret" type="password" value="SANAD-ADMIN-2026" autocomplete="off" />
+
+    <label for="subName">اسم المشترك لإصدار بطاقة جديدة</label>
     <input id="subName" placeholder="اسم المشترك" />
-    <button id="issueBtn" type="button">إصدار بطاقة جديدة</button>
-    <button id="loadBtn" type="button">تحديث البطاقات وسجل السنترال</button>
+
+    <div class="actions">
+      <button id="issueBtn" type="button">إصدار بطاقة جديدة</button>
+      <button id="loadBtn" type="button">تحديث البطاقات وسجل السنترال</button>
+    </div>
+
     <pre id="out">جاهز...</pre>
   </div>
 
   <script>
-    const out = document.getElementById('out');
-    function secret() {
-      return document.getElementById('adminSecret').value.trim();
-    }
-    document.getElementById('issueBtn').addEventListener('click', async () => {
-      const res = await fetch('/api/admin/cards/issue', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret() },
-        body: JSON.stringify({ subscriberName: document.getElementById('subName').value.trim() })
+    (() => {
+      'use strict';
+
+      const out = document.getElementById('out');
+      const issueBtn = document.getElementById('issueBtn');
+      const loadBtn = document.getElementById('loadBtn');
+      const subNameInput = document.getElementById('subName');
+      const adminSecretInput = document.getElementById('adminSecret');
+
+      function getSecret() {
+        return String(adminSecretInput ? adminSecretInput.value : '').trim();
+      }
+
+      async function readApiResponse(res) {
+        const rawText = await res.text();
+        let parsed = null;
+        try {
+          parsed = rawText ? JSON.parse(rawText) : {};
+        } catch (_) {
+          parsed = { raw: rawText };
+        }
+        return {
+          httpStatus: res.status,
+          ok: res.ok,
+          data: parsed
+        };
+      }
+
+      async function runAction(btn, fn) {
+        if (btn) btn.disabled = true;
+        try {
+          await fn();
+        } catch (err) {
+          out.textContent = JSON.stringify({
+            ok: false,
+            error: err && err.message ? err.message : 'Network error'
+          }, null, 2);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      }
+
+      issueBtn.addEventListener('click', () => {
+        runAction(issueBtn, async () => {
+          const subscriberName = String(subNameInput ? subNameInput.value : '').trim();
+          if (!subscriberName) {
+            out.textContent = JSON.stringify({ ok: false, error: 'يرجى إدخال اسم المشترك أولاً' }, null, 2);
+            if (subNameInput) subNameInput.focus();
+            return;
+          }
+
+          const res = await fetch('/api/admin/cards/issue', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-secret': getSecret()
+            },
+            body: JSON.stringify({ subscriberName })
+          });
+
+          const result = await readApiResponse(res);
+          out.textContent = JSON.stringify(result, null, 2);
+        });
       });
-      out.textContent = JSON.stringify(await res.json(), null, 2);
-    });
-    document.getElementById('loadBtn').addEventListener('click', async () => {
-      const res = await fetch('/api/admin/overview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-secret': secret() },
-        body: JSON.stringify({})
+
+      loadBtn.addEventListener('click', () => {
+        runAction(loadBtn, async () => {
+          const res = await fetch('/api/admin/overview', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-secret': getSecret()
+            },
+            body: JSON.stringify({})
+          });
+
+          const result = await readApiResponse(res);
+          out.textContent = JSON.stringify(result, null, 2);
+        });
       });
-      out.textContent = JSON.stringify(await res.json(), null, 2);
-    });
+    })();
   </script>
 </body>
 </html>

@@ -119,6 +119,17 @@ function touchStore(kind) {
 }
 
 function readJsonBody(req, maxBytes = MAX_RADIO_BODY_BYTES) {
+    if (req && req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+        return Promise.resolve(req.body);
+    }
+    if (req && typeof req.body === 'string') {
+        if (!req.body.trim()) return Promise.resolve({});
+        if (Buffer.byteLength(req.body, 'utf8') > maxBytes) {
+            return Promise.reject(new Error('PAYLOAD_TOO_LARGE'));
+        }
+        return Promise.resolve(JSON.parse(req.body));
+    }
+
     return new Promise((resolve, reject) => {
         let raw = '';
         let totalBytes = 0;
@@ -165,7 +176,7 @@ function readJsonBody(req, maxBytes = MAX_RADIO_BODY_BYTES) {
 }
 
 function sendJson(res, statusCode, payload, isHead = false) {
-    if (res.headersSent || res.writableEnded) return;
+    if (!res || res.headersSent || res.writableEnded || res.finished) return;
     const headers = {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
@@ -190,7 +201,7 @@ async function handleSanadRadioApi(req, res, pathname) {
     const effectiveMethod = isHead ? 'GET' : method;
 
     if (method === 'OPTIONS') {
-        if (!res.headersSent && !res.writableEnded) {
+        if (res && !res.headersSent && !res.writableEnded && !res.finished) {
             res.writeHead(204, {
                 'Allow': 'GET, HEAD, POST, OPTIONS',
                 'Cache-Control': 'no-store'

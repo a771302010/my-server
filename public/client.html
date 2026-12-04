@@ -807,11 +807,11 @@
     </section>
   </main>
 
-  <script src="/sanad-tabs.js"></script>
-  <script src="/sanad-single-page-tabs.js"></script>
-  <script src="/radio-playlist.js"></script>
-  <script src="/sanad-radio-service.js"></script>
-  <script src="/sanad-hub-clean.js"></script>
+  <script src="/sanad-tabs.js" defer></script>
+  <script src="/sanad-single-page-tabs.js" defer></script>
+  <script src="/radio-playlist.js" defer></script>
+  <script src="/sanad-radio-service.js" defer></script>
+  <script src="/sanad-hub-clean.js" defer></script>
   <script>
     (() => {
       'use strict';
@@ -1298,6 +1298,7 @@
           currentTabKey = cleanKey;
           try {
             sessionStorage.setItem(ACTIVE_TAB_KEY, cleanKey);
+            localStorage.setItem(ACTIVE_TAB_KEY, cleanKey);
           } catch (_) {}
 
           const buttons = Array.from(document.querySelectorAll('.tab-btn'));
@@ -1466,7 +1467,7 @@
 
         let savedTab = currentTabKey;
         try {
-          savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || currentTabKey;
+          savedTab = sessionStorage.getItem(ACTIVE_TAB_KEY) || localStorage.getItem(ACTIVE_TAB_KEY) || currentTabKey;
         } catch (_) {}
 
         if (!workspaceInitialized || targetTabKey) {
@@ -1688,7 +1689,8 @@
         const senderMeta = getPublicOutboundSender();
         window.__sanadOutboundSender = senderMeta;
         const text = msgBox ? msgBox.value.trim() : '';
-        if (!text && !window.__sanadPendingAttachment) return;
+        const pending = window.__sanadPendingAttachment;
+        if (!text && !pending) return;
 
         const hasServerSession = Boolean(
           window.SanadTabsProtocol &&
@@ -1701,13 +1703,20 @@
           return;
         }
 
+        const attachedLabel = pending
+          ? (Array.isArray(pending.fileNames) && pending.fileNames.length
+              ? pending.fileNames.join('، ')
+              : pending.fileName || '')
+          : '';
+        const finalText = text || (attachedLabel ? `مرفق: ${attachedLabel}` : '');
+
         const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const list = readStoredMessages();
         const entry = {
           id: `msg_${Date.now()}`,
           folder: 'sent',
           sender: privateSessionFlag ? 'خاص' : senderMeta.senderLabel,
-          text: text || `مرفق: ${window.__sanadPendingAttachment?.fileName || ''}`,
+          text: finalText,
           time: nowTime
         };
         list.unshift(entry);

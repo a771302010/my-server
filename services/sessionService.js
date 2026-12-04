@@ -93,35 +93,45 @@ function isCardBlocked(cardNumber) {
   return card.status === 'suspended' || card.status === 'revoked';
 }
 
-function createPermanentSession({ cardNumber, code, contactCheck, subscriberName }) {
+function createPermanentSession({
+  cardNumber,
+  code,
+  contactCheck,
+  subscriberName,
+  privateMode = false,
+  sessionKey = ''
+} = {}) {
   const sessions = ensureSessionsStore();
   const cleanCard = normalizeCardNumber(cardNumber);
-  const cleanCode = normalizeActivationCode(code);
+  const isPrivate = Boolean(privateMode);
   const now = new Date().toISOString();
   const contact = contactCheck && typeof contactCheck === 'object' ? contactCheck : {};
-  const cardMeta = getCardMeta(cleanCard);
+  const cardMeta = !isPrivate ? getCardMeta(cleanCard) : null;
 
-  const existingByCard =
-    cleanCard && CARD_NUMBER_REGEX.test(cleanCard) ? sessions[`card:${cleanCard}`] : null;
+  const lookupKey = isPrivate
+    ? String(sessionKey || '').trim()
+    : cleanCard && CARD_NUMBER_REGEX.test(cleanCard)
+      ? `card:${cleanCard}`
+      : '';
+
+  const existingByLookup = lookupKey ? sessions[lookupKey] : null;
   const existingByToken =
-    existingByCard && typeof existingByCard.token === 'string' && existingByCard.token.trim()
-      ? sessions[existingByCard.token.trim()]
+    existingByLookup && typeof existingByLookup.token === 'string' && existingByLookup.token.trim()
+      ? sessions[existingByLookup.token.trim()]
       : null;
-  const baseRecord = existingByToken || existingByCard || null;
+  const baseRecord = existingByToken || existingByLookup || null;
 
   const token =
     baseRecord && typeof baseRecord.token === 'string' && baseRecord.token.trim()
       ? baseRecord.token.trim()
       : crypto.randomBytes(SESSION_TOKEN_BYTES).toString('hex');
 
-  const resolvedCode = ACTIVATION_CODE_REGEX.test(cleanCode)
-    ? cleanCode
-    : baseRecord && ACTIVATION_CODE_REGEX.test(String(baseRecord.code || ''))
-      ? String(baseRecord.code)
-      : '';
+  // Keep code format check for caller compatibility without storing activation code in session state
+  void normalizeActivationCode(code);
 
-  const resolvedName =
-    typeof subscriberName === 'string' && subscriberName.trim()
+  const resolvedName = isPrivate
+    ? 'خاص'
+    : typeof subscriberName === 'string' && subscriberName.trim()
       ? subscriberName.trim()
       : baseRecord && baseRecord.subscriberName
         ? baseRecord.subscriberName
@@ -130,47 +140,54 @@ function createPermanentSession({ cardNumber, code, contactCheck, subscriberName
           : '';
 
   const session = {
-    ...(baseRecord && typeof baseRecord === 'object' ? baseRecord : {}),
     token,
-    cardNumber: cleanCard,
-    code: resolvedCode,
-    tier: (cardMeta && cardMeta.tier) || (baseRecord && baseRecord.tier) || 'ESS',
-    tierLabel:
-      (cardMeta && cardMeta.tierLabel) ||
-      (baseRecord && baseRecord.tierLabel) ||
-      'القياسية الأساسية',
-    countryCode:
-      (cardMeta && cardMeta.countryCode) ||
-      (baseRecord && baseRecord.countryCode) ||
-      'YE',
-    countryName:
-      (cardMeta && cardMeta.countryName) ||
-      (baseRecord && baseRecord.countryName) ||
-      'اليمن',
-    subscriberName: resolvedName,
-    email:
-      contact.email !== undefined
+    privateMode: isPrivate,
+    senderDisplay: isPrivate ? 'خاص' : resolvedName || 'خاص',
+    cardNumber: isPrivate ? '' : cleanCard,
+    tier: isPrivate ? 'ESS' : (cardMeta && cardMeta.tier) || (baseRecord && baseRecord.tier) || 'ESS',
+    tierLabel: isPrivate
+      ? 'القياسية الأساسية'
+      : (cardMeta && cardMeta.tierLabel) ||
+        (baseRecord && baseRecord.tierLabel) ||
+        'القياسية الأساسية',
+    countryCode: isPrivate
+      ? ''
+      : (cardMeta && cardMeta.countryCode) ||
+        (baseRecord && baseRecord.countryCode) ||
+        'YE',
+    countryName: isPrivate
+      ? ''
+      : (cardMeta && cardMeta.countryName) ||
+        (baseRecord && baseRecord.countryName) ||
+        'اليمن',
+    subscriberName: isPrivate ? '' : resolvedName,
+    email: isPrivate
+      ? null
+      : contact.email !== undefined
         ? contact.email || null
         : baseRecord
           ? baseRecord.email || null
           : null,
-    phone:
-      contact.phone !== undefined
+    phone: isPrivate
+      ? null
+      : contact.phone !== undefined
         ? contact.phone || null
         : baseRecord
           ? baseRecord.phone || null
           : null,
-    primaryChannel:
-      contact.primaryChannel || (baseRecord ? baseRecord.primaryChannel || '' : ''),
-    targetAddress:
-      contact.targetAddress || (baseRecord ? baseRecord.targetAddress || '' : ''),
+    primaryChannel: isPrivate
+      ? 'خاص'
+      : contact.primaryChannel || (baseRecord ? baseRecord.primaryChannel || '' : ''),
+    targetAddress: isPrivate
+      ? 'خاص'
+      : contact.targetAddress || (baseRecord ? baseRecord.targetAddress || '' : ''),
     ...buildPermanentFlags(now),
     createdAt: baseRecord && baseRecord.createdAt ? baseRecord.createdAt : now,
     updatedAt: now
   };
 
   sessions[token] = session;
-  if (cleanCard && CARD_NUMBER_REGEX.test(cleanCard)) {
+  if (!isPrivate && cleanCard && CARD_NUMBER_REGEX.test(cleanCard)) {
     sessions[`card:${cleanCard}`] = session;
   }
 
@@ -199,19 +216,22 @@ function resolvePermanentSession({ token, cardNumber } = {}) {
   if (!session || !session.activated) {
     return null;
   }
-  if (isCardBlocked(session.cardNumber)) {
+  if (!session.privateMode && isCardBlocked(session.cardNumber)) {
     return null;
   }
 
   const now = new Date().toISOString();
-  Object.assign(session, buildPermanentFlags(now));
+  Object.assign(session, buildPermanentFlags(now), { updatedAt: now });
 
-  const cleanCard = normalizeCardNumber(session.cardNumber);
-  const cleanToken = String(session.token || '').trim();
   const sessions = ensureSessionsStore();
+  const cleanToken = String(session.token || '').trim();
   if (cleanToken) sessions[cleanToken] = session;
-  if (cleanCard && CARD_NUMBER_REGEX.test(cleanCard)) {
-    sessions[`card:${cleanCard}`] = session;
+
+  if (!session.privateMode) {
+    const cleanCard = normalizeCardNumber(session.cardNumber);
+    if (cleanCard && CARD_NUMBER_REGEX.test(cleanCard)) {
+      sessions[`card:${cleanCard}`] = session;
+    }
   }
 
   return session;
@@ -234,7 +254,8 @@ function resolveSession(lookup) {
 
 function touchSession(lookup, options = {}) {
   const session = findSession(lookup);
-  if (!session) return null;
+  if (!session || !session.activated) return null;
+  if (!session.privateMode && isCardBlocked(session.cardNumber)) return null;
 
   const nowMs = Date.now();
   session.lastSeenAt = new Date(nowMs).toISOString();
@@ -256,11 +277,10 @@ function revokeSession(lookup) {
   const cleanCard = normalizeCardNumber(session.cardNumber);
   const cleanToken = String(session.token || '').trim();
 
-  if (cleanToken && sessions[cleanToken]) {
-    delete sessions[cleanToken];
-  }
-  if (cleanCard && sessions[`card:${cleanCard}`]) {
-    delete sessions[`card:${cleanCard}`];
+  for (const [key, val] of Object.entries(sessions)) {
+    if (val === session || (cleanToken && key === cleanToken) || (cleanCard && key === `card:${cleanCard}`)) {
+      delete sessions[key];
+    }
   }
 
   saveState();
@@ -277,7 +297,7 @@ function listActiveSessions() {
     if (key.startsWith('card:')) continue;
     const tok = String(value.token || key).trim();
     if (!tok || seenTokens.has(tok)) continue;
-    if (value.activated && !isCardBlocked(value.cardNumber)) {
+    if (value.activated && (value.privateMode || !isCardBlocked(value.cardNumber))) {
       seenTokens.add(tok);
       const safe = toClientSafeSession(value);
       if (safe) result.push(safe);
@@ -290,8 +310,29 @@ function listActiveSessions() {
 function toClientSafeSession(session) {
   if (!session || typeof session !== 'object') return null;
 
+  if (session.privateMode) {
+    return {
+      token: session.token,
+      privateMode: true,
+      senderDisplay: 'خاص',
+      cardNumber: '',
+      tier: 'ESS',
+      tierLabel: 'القياسية الأساسية',
+      countryCode: '',
+      countryName: '',
+      subscriberName: '',
+      primaryChannel: 'خاص',
+      targetAddress: 'خاص',
+      activated: true,
+      permanent: true,
+      hideOnboarding: true
+    };
+  }
+
   return {
     token: session.token,
+    privateMode: false,
+    senderDisplay: session.subscriberName || 'خاص',
     cardNumber: session.cardNumber,
     tier: session.tier || 'ESS',
     tierLabel: session.tierLabel || 'القياسية الأساسية',

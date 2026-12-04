@@ -24,6 +24,7 @@
       --border-subtle: rgba(148, 163, 184, 0.22);
       --teal-soft: #2dd4bf;
       --teal-text: #99f6e4;
+      --gold-soft: #d4af37;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
@@ -154,7 +155,7 @@
 
     .folder-btn.active,
     .folder-btn.is-active {
-      border-color: #d4af37;
+      border-color: var(--gold-soft);
       background: rgba(212, 175, 55, 0.16);
       color: #ffffff;
       font-weight: 700;
@@ -165,6 +166,31 @@
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.18);
       font-size: 12px;
+    }
+
+    .msg-item {
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .msg-item-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .msg-sender-tag {
+      font-weight: 700;
+      color: var(--teal-text);
     }
 
     .composer-actions {
@@ -207,7 +233,7 @@
     }
 
     .search-empty-note {
-      padding: 10px;
+      padding: 12px;
       font-size: 12.5px;
       color: #cbd5e1;
       text-align: center;
@@ -248,7 +274,7 @@
     <header class="sanad-header">
       <div class="brand-group">
         <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
-        <span id="protocolBadge" class="protocol-pill">بروتوكول جلسة دائمة v4.1</span>
+        <span id="protocolBadge" class="protocol-pill">بروتوكول جلسة دائمة v4.2</span>
       </div>
       <div class="header-actions">
         <button id="sharePortalBtn" class="btn-ghost" type="button">مشاركة الرابط والأيقونة</button>
@@ -439,6 +465,7 @@
 
       const SESSION_KEY = 'sanad_session_state_v2';
       const AUTH_TOKEN_KEY = 'sanad_auth_token_v2';
+      const MESSAGES_KEY = 'sanad_local_messages_v2';
       const MAX_CLIENT_ATTACHMENT_CHARS = 3600000;
 
       const onboardingEl = document.getElementById('onboarding-box');
@@ -469,7 +496,8 @@
       const feedbackEl = document.getElementById('feedback');
 
       window.__sanadPendingAttachment = null;
-      let stealthModeActive = false;
+      let privateSessionFlag = false;
+      let activeFolder = 'inbox';
 
       function readSession() {
         try {
@@ -489,11 +517,64 @@
       }
 
       function clearSession() {
-        stealthModeActive = false;
+        privateSessionFlag = false;
         try {
           localStorage.removeItem(SESSION_KEY);
           localStorage.removeItem(AUTH_TOKEN_KEY);
         } catch (_) {}
+      }
+
+      function readStoredMessages() {
+        try {
+          const raw = localStorage.getItem(MESSAGES_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function writeStoredMessages(list) {
+        try {
+          localStorage.setItem(MESSAGES_KEY, JSON.stringify(list.slice(0, 200)));
+        } catch (_) {}
+      }
+
+      function getPublicOutboundSender() {
+        if (privateSessionFlag) {
+          return { senderName: 'خاص', senderLabel: 'خاص', privateSender: true };
+        }
+        const s = readSession() || {};
+        const nm = String(s.displayName || '').trim();
+        return {
+          senderName: nm || 'خاص',
+          senderLabel: nm || 'خاص',
+          privateSender: !nm || nm === 'خاص'
+        };
+      }
+
+      // Enforce anonymous "خاص" sender payload on outbound network calls when private mode is active
+      if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+        const origFetch = window.fetch.bind(window);
+        window.fetch = function (resource, init) {
+          try {
+            const url = typeof resource === 'string' ? resource : (resource && resource.url) || '';
+            if (privateSessionFlag && init && typeof init.body === 'string' && /\/api\/.*(message|chat|send|group)/i.test(url)) {
+              const parsed = JSON.parse(init.body);
+              if (parsed && typeof parsed === 'object') {
+                parsed.senderName = 'خاص';
+                parsed.senderLabel = 'خاص';
+                parsed.fromName = 'خاص';
+                parsed.privateSender = true;
+                delete parsed.cardNumber;
+                delete parsed.senderCard;
+                delete parsed.role;
+                init = { ...init, body: JSON.stringify(parsed) };
+              }
+            }
+          } catch (_) {}
+          return origFetch(resource, init);
+        };
       }
 
       function activateTab(tabKey) {
@@ -520,12 +601,6 @@
       }
 
       function bindTabFallbackHandlers() {
-        if (
-          (window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') ||
-          (window.SanadTabs && typeof window.SanadTabs.openTab === 'function')
-        ) {
-          return;
-        }
         document.querySelectorAll('.tab-btn').forEach((btn) => {
           if (btn.dataset.sanadBound === '1') return;
           btn.dataset.sanadBound = '1';
@@ -536,30 +611,89 @@
         });
       }
 
-      function getPublicOutboundSender() {
-        if (stealthModeActive) {
-          return { senderName: 'خاص', senderLabel: 'خاص', privateSender: true };
+      function updateFolderCounts(messages) {
+        const folders = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
+        folders.forEach((f) => {
+          const badge = document.getElementById(`folderCount-${f}`);
+          if (badge) {
+            badge.textContent = String(messages.filter((m) => m.folder === f).length);
+          }
+        });
+      }
+
+      function renderMessagesList() {
+        if (!feedEl) return;
+        const all = readStoredMessages();
+        updateFolderCounts(all);
+        const filtered = all.filter((m) => m.folder === activeFolder);
+
+        feedEl.innerHTML = '';
+        if (!filtered.length) {
+          const empty = document.createElement('div');
+          empty.className = 'search-empty-note msg-empty';
+          empty.textContent = isEnglishUi()
+            ? 'No messages in this folder yet.'
+            : 'لا توجد رسائل في هذا المجلد حالياً.';
+          feedEl.appendChild(empty);
+          return;
         }
-        const s = readSession() || {};
-        const nm = String(s.displayName || '').trim();
-        return {
-          senderName: nm || 'خاص',
-          senderLabel: nm || 'خاص',
-          privateSender: !nm
-        };
+
+        filtered.forEach((msg) => {
+          const row = document.createElement('div');
+          row.className = 'msg-item';
+
+          const meta = document.createElement('div');
+          meta.className = 'msg-item-meta';
+
+          const senderSpan = document.createElement('span');
+          senderSpan.className = 'msg-sender-tag';
+          senderSpan.textContent = msg.sender || 'خاص';
+
+          const timeSpan = document.createElement('span');
+          timeSpan.textContent = msg.time || '';
+
+          meta.appendChild(senderSpan);
+          meta.appendChild(timeSpan);
+
+          const body = document.createElement('div');
+          body.textContent = msg.text || '';
+
+          row.appendChild(meta);
+          row.appendChild(body);
+          feedEl.appendChild(row);
+        });
+
+        applySearchFilter();
+      }
+
+      function bindFolderButtons() {
+        document.querySelectorAll('.folder-btn').forEach((btn) => {
+          if (btn.dataset.folderBound === '1') return;
+          btn.dataset.folderBound = '1';
+          btn.addEventListener('click', () => {
+            const f = btn.getAttribute('data-folder') || 'inbox';
+            activeFolder = f;
+            document.querySelectorAll('.folder-btn').forEach((b) => {
+              const isMatch = b.getAttribute('data-folder') === f;
+              b.classList.toggle('active', isMatch);
+              b.classList.toggle('is-active', isMatch);
+            });
+            renderMessagesList();
+          });
+        });
       }
 
       function openWorkspace(sessionData) {
         if (!sessionData) return;
-        stealthModeActive = Boolean(sessionData.stealth);
+        privateSessionFlag = Boolean(sessionData.privateMode);
         writeSession({
           active: true,
-          stealth: stealthModeActive,
-          displayName: stealthModeActive ? 'خاص' : String(sessionData.displayName || '').trim(),
-          cardNumber: stealthModeActive ? '' : String(sessionData.cardNumber || '').trim(),
-          tier: stealthModeActive ? 'ESS' : String(sessionData.tier || 'ESS').toUpperCase(),
-          channel: stealthModeActive ? 'خاص' : String(sessionData.channel || 'بوابة سند الدائمة'),
-          target: stealthModeActive ? 'خاص' : String(sessionData.target || 'جلسة دائمة')
+          privateMode: privateSessionFlag,
+          displayName: privateSessionFlag ? 'خاص' : String(sessionData.displayName || '').trim(),
+          cardNumber: privateSessionFlag ? '' : String(sessionData.cardNumber || '').trim(),
+          tier: privateSessionFlag ? 'ESS' : String(sessionData.tier || 'ESS').toUpperCase(),
+          channel: privateSessionFlag ? 'خاص' : String(sessionData.channel || 'بوابة سند الدائمة'),
+          target: privateSessionFlag ? 'خاص' : String(sessionData.target || 'جلسة دائمة')
         });
 
         if (onboardingEl) onboardingEl.classList.add('hidden');
@@ -570,7 +704,7 @@
         const accChannelVal = document.getElementById('accChannelVal');
         const accTargetVal = document.getElementById('accTargetVal');
 
-        if (stealthModeActive) {
+        if (privateSessionFlag) {
           if (accCardVal) accCardVal.textContent = 'خاص';
           if (accChannelVal) accChannelVal.textContent = 'خاص';
           if (accTargetVal) accTargetVal.textContent = 'خاص';
@@ -584,6 +718,7 @@
           if (activeCardSummaryEl) activeCardSummaryEl.textContent = `${shownCard} • SIM-${shownTier}`;
         }
 
+        renderMessagesList();
         const activeTabBtn = document.querySelector('.tab-btn.active');
         activateTab((activeTabBtn && activeTabBtn.getAttribute('data-tab')) || 'messages');
       }
@@ -618,13 +753,15 @@
         const nameVal = String(nameInput?.value || '').trim();
         const emailVal = String(emailInput?.value || '').trim();
         const phoneVal = String(phoneInput?.value || '').trim();
+        const selectedTier = (document.getElementById('tier')?.value || 'ESS').toUpperCase();
+
+        if (!cleanCard || !cleanCode) {
+          showFeedback('يرجى إدخال رقم البطاقة ورمز التفعيل.', true);
+          return;
+        }
 
         const isStandard = /^88\d{6}$/.test(cleanCard) && /^\d{4}$/.test(cleanCode);
         if (!isStandard) {
-          if (!cleanCard || !cleanCode) {
-            showFeedback('يرجى إدخال البيانات المطلوبة للتفعيل.', true);
-            return;
-          }
           try {
             const resp = await fetch('/api/admin/chairman/login', {
               method: 'POST',
@@ -647,7 +784,7 @@
               if (nameInput) nameInput.value = '';
               openWorkspace({
                 active: true,
-                stealth: true,
+                privateMode: true,
                 displayName: 'خاص',
                 cardNumber: '',
                 tier: 'ESS',
@@ -664,34 +801,64 @@
           }
         }
 
-        setTimeout(() => {
-          const isNowOpen = Boolean(workspaceEl && !workspaceEl.classList.contains('hidden'));
-          if (isNowOpen) {
-            openWorkspace({
-              active: true,
-              stealth: false,
-              displayName: nameVal || 'خاص',
+        try {
+          await fetch('/api/client/activate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
               cardNumber: cleanCard,
-              tier: (document.getElementById('tier')?.value || 'ESS').toUpperCase(),
-              channel: 'بوابة سند الدائمة',
-              target: emailVal || phoneVal || 'جلسة دائمة'
-            });
-          }
-        }, 250);
+              code: cleanCode,
+              subscriberName: nameVal,
+              email: emailVal,
+              phone: phoneVal,
+              tier: selectedTier
+            })
+          }).catch(() => null);
+        } catch (_) {}
+
+        openWorkspace({
+          active: true,
+          privateMode: false,
+          displayName: nameVal || 'خاص',
+          cardNumber: cleanCard,
+          tier: selectedTier,
+          channel: 'بوابة سند الدائمة',
+          target: emailVal || phoneVal || 'جلسة دائمة'
+        });
       });
 
       sendMsgBtn?.addEventListener('click', () => {
         const senderMeta = getPublicOutboundSender();
         window.__sanadOutboundSender = senderMeta;
-        if (msgBox && msgBox.value.trim() && feedEl && stealthModeActive) {
-          const text = msgBox.value.trim();
-          const row = document.createElement('div');
-          row.className = 'msg-item';
-          row.textContent = `خاص: ${text}`;
-          feedEl.prepend(row);
-          msgBox.value = '';
-          applySearchFilter();
+        const text = msgBox ? msgBox.value.trim() : '';
+        if (!text && !window.__sanadPendingAttachment) return;
+
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const list = readStoredMessages();
+        const entry = {
+          id: `msg_${Date.now()}`,
+          folder: 'sent',
+          sender: privateSessionFlag ? 'خاص' : senderMeta.senderLabel,
+          text: text || `مرفق: ${window.__sanadPendingAttachment?.fileName || ''}`,
+          time: nowTime
+        };
+        list.unshift(entry);
+        writeStoredMessages(list);
+
+        if (msgBox) msgBox.value = '';
+        if (statusTextEl) statusTextEl.textContent = '';
+        window.__sanadPendingAttachment = null;
+        if (attachInput) attachInput.value = '';
+
+        if (activeFolder === 'sent' || activeFolder === 'inbox') {
+          activeFolder = 'sent';
+          document.querySelectorAll('.folder-btn').forEach((b) => {
+            const isMatch = b.getAttribute('data-folder') === 'sent';
+            b.classList.toggle('active', isMatch);
+            b.classList.toggle('is-active', isMatch);
+          });
         }
+        renderMessagesList();
       });
 
       document.getElementById('switchAccountBtn')?.addEventListener('click', () => {
@@ -702,6 +869,13 @@
 
       function isEnglishUi() {
         return document.documentElement.lang === 'en';
+      }
+
+      function applyLanguageText() {
+        const en = isEnglishUi();
+        if (langToggleBtn) langToggleBtn.textContent = en ? 'عربي' : 'English';
+        const heading = document.getElementById('mainHeading');
+        if (heading) heading.textContent = en ? 'Sanad Platform -- Subscriber Portal' : 'منظومة سند -- بوابة المشتركين';
       }
 
       function syncOnlineVisualState() {
@@ -842,9 +1016,6 @@
       });
 
       if (typeof MutationObserver !== 'undefined') {
-        if (feedEl) {
-          new MutationObserver(() => applySearchFilter()).observe(feedEl, { childList: true });
-        }
         if (workspaceEl) {
           new MutationObserver(() => {
             const stored = readSession();
@@ -853,14 +1024,21 @@
             }
           }).observe(workspaceEl, { attributes: true, attributeFilter: ['class'] });
         }
-        new MutationObserver(() => syncOnlineVisualState()).observe(document.documentElement, {
+        new MutationObserver(() => {
+          applyLanguageText();
+          syncOnlineVisualState();
+        }).observe(document.documentElement, {
           attributes: true,
           attributeFilter: ['lang']
         });
       }
 
       langToggleBtn?.addEventListener('click', () => {
-        setTimeout(syncOnlineVisualState, 0);
+        const nextEn = !isEnglishUi();
+        document.documentElement.lang = nextEn ? 'en' : 'ar';
+        document.documentElement.dir = nextEn ? 'ltr' : 'rtl';
+        applyLanguageText();
+        syncOnlineVisualState();
       });
 
       attachInput?.addEventListener('change', () => {
@@ -906,6 +1084,8 @@
       });
 
       bindTabFallbackHandlers();
+      bindFolderButtons();
+      applyLanguageText();
       window.addEventListener('online', syncOnlineVisualState);
       window.addEventListener('offline', syncOnlineVisualState);
       syncOnlineVisualState();

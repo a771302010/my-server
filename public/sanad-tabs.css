@@ -61,7 +61,7 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--border-main);
   border-radius: 14px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   margin-bottom: 12px;
 }
 
@@ -70,29 +70,44 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.header-brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--border-input);
 }
 
 h1 {
   margin: 0;
-  font-size: 19px;
-  line-height: 1.45;
+  font-size: clamp(15px, 4.2vw, 19px);
+  line-height: 1.4;
   color: var(--sky-bright);
-  word-break: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .protocol-pill {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--gold-soft);
   color: var(--gold);
   border: 1px solid rgba(212, 175, 55, 0.45);
+  white-space: nowrap;
 }
 
 .header-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -279,21 +294,25 @@ textarea:focus-visible {
 }
 
 .tab-btn.active,
-.tab-btn.is-active {
+.tab-btn.is-active,
+.tab-btn.sanad-tab-active {
   background: var(--gold-soft);
   color: var(--gold);
   border-color: var(--gold);
 }
 
 .tab-panel,
-.sanad-tab-panel {
+.sanad-tab-panel,
+.sanad-tab-page {
   display: none;
 }
 
 .tab-panel.active,
 .tab-panel.is-active,
 .sanad-tab-panel.active,
-.sanad-tab-panel.is-active {
+.sanad-tab-panel.is-active,
+.sanad-tab-page.active,
+.sanad-tab-page.sanad-page-active {
   display: block;
 }
 
@@ -407,6 +426,31 @@ textarea:focus-visible {
 }
 
 @media (max-width: 560px) {
+  .sanad-shell {
+    margin: 8px auto;
+    padding: 0 10px 104px;
+  }
+
+  .sanad-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .header-brand-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+
+  h1 {
+    font-size: 15px;
+  }
+
+  .header-actions .btn-ghost {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+
   .tab-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

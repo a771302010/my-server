@@ -13,7 +13,7 @@
   <link rel="icon" type="image/jpeg" href="/icons/admin-icon.jpg?v=12.6.11" />
   <link rel="apple-touch-icon" href="/icons/admin-icon.jpg?v=12.6.11" />
 
-  <title>منظومة سند -- لوحة الإدارة المركزية ورئيس مجلس الإدارة</title>
+  <title>منظومة سند -- لوحة الإدارة المركزية</title>
 
   <style>
     :root {
@@ -33,6 +33,7 @@
       --accent-teal: #0d9488;
       --accent-teal-hover: #0f766e;
       --accent-violet: #7c3aed;
+      --accent-violet-hover: #6d28d9;
     }
 
     *,
@@ -77,7 +78,7 @@
 
     h1 {
       margin: 0;
-      font-size: 19px;
+      font-size: clamp(16px, 4.2vw, 19px);
       line-height: 1.5;
       color: var(--title-amber);
       word-break: break-word;
@@ -187,6 +188,7 @@
       background: #0b1324;
       border: 1px solid #1e293b;
       font-size: 13px;
+      cursor: pointer;
     }
 
     .perm-item input[type="checkbox"] {
@@ -293,6 +295,10 @@
 
     button.violet {
       background: var(--accent-violet);
+    }
+
+    button.violet:hover:not(:disabled) {
+      background: var(--accent-violet-hover);
     }
 
     button.approve {
@@ -443,25 +449,25 @@
 <body>
   <main class="box">
     <div class="header-row">
-      <h1>لوحة إدارة منظومة سند -- صلاحيات رئيس مجلس الإدارة (/admin)</h1>
+      <h1>لوحة إدارة منظومة سند -- الإدارة المركزية (/admin)</h1>
       <span class="badge" id="sessionStatusBadge">بانتظار رمز الإدارة</span>
     </div>
 
     <div class="sec-card">
-      <label for="adminSecret">رمز الإدارة / رئيس مجلس الإدارة (Admin Secret)</label>
+      <label for="adminSecret">رمز الإدارة (Admin Secret)</label>
       <input id="adminSecret" type="password" placeholder="أدخل رمز الإدارة" autocomplete="off" />
 
       <div class="btn-row">
         <button id="loadBtn" class="secondary" type="button">تحديث البيانات المركزية والتقارير</button>
-        <button id="openUserPortalBtn" class="teal" type="button">الدخول إلى شاشة المستخدمين (مدمج)</button>
         <button id="openUserTabBtn" class="sky" type="button">فتح بوابة المستخدمين في تبويب جديد</button>
+        <button id="openUserPortalBtn" class="teal" type="button">معاينة شاشة المستخدمين (مدمج)</button>
         <button id="copyOutBtn" class="secondary" type="button">نسخ سجل الاستجابة</button>
         <button id="clearSessionBtn" class="secondary" type="button">مسح رمز الجلسة</button>
       </div>
 
       <div class="user-preview-box" id="userPreviewBox">
         <div class="user-preview-bar">
-          <span>معاينة ودخول مباشر إلى شاشة المستخدمين (88XXXXXX)</span>
+          <span>معاينة بوابة المستخدمين</span>
           <div>
             <button type="button" class="secondary" id="reloadUserFrameBtn">تحديث الشاشة</button>
             <button type="button" class="secondary" id="closeUserFrameBtn">إغلاق الشاشة</button>
@@ -471,16 +477,16 @@
       </div>
     </div>
 
-    <h2 class="sec-title">صلاحيات رئيس مجلس الإدارة والتحكم الكامل بالمنظومة</h2>
+    <h2 class="sec-title">صلاحيات الإدارة والتحكم بالمنظومة</h2>
     <div class="sec-card">
       <div class="perm-list">
         <label class="perm-item"><input type="checkbox" id="permIssueCards" checked /> إصدار واعتماد وتعليق أرقام 88</label>
         <label class="perm-item"><input type="checkbox" id="permPricing" checked /> اعتماد التسعيرة وفئات البطاقات</label>
         <label class="perm-item"><input type="checkbox" id="permBroadcast" checked /> إدارة الراديو والأذان والنشرات</label>
-        <label class="perm-item"><input type="checkbox" id="permUserView" checked /> الدخول ومعاينة شاشة المستخدمين</label>
+        <label class="perm-item"><input type="checkbox" id="permUserView" checked /> الوصول إلى بوابة المستخدمين</label>
       </div>
       <div class="btn-row">
-        <button id="saveChairmanPolicyBtn" class="violet" type="button">حفظ واعتماد صلاحيات رئيس مجلس الإدارة</button>
+        <button id="saveChairmanPolicyBtn" class="violet" type="button">حفظ واعتماد صلاحيات الإدارة</button>
       </div>
     </div>
 
@@ -524,7 +530,7 @@
         </select>
 
         <label for="subName">اسم المشترك لإصدار بطاقة جديدة</label>
-        <input id="subName" placeholder="اسم المشترك (اختياري أو حسب المطلوب)" autocomplete="off" />
+        <input id="subName" placeholder="اسم المشترك (اختياري)" autocomplete="off" />
 
         <div class="btn-row">
           <button id="issueBtn" type="button">إصدار بطاقة جديدة</button>
@@ -533,7 +539,7 @@
 
       <div class="sec-card">
         <label for="targetCardInput">رقم بطاقة المشترك (8 أرقام تبدأ بـ 88)</label>
-        <input id="targetCardInput" inputmode="numeric" placeholder="مثال: 88102030" autocomplete="off" />
+        <input id="targetCardInput" inputmode="numeric" maxlength="8" placeholder="مثال: 88102030" autocomplete="off" />
 
         <label for="cardStatusSelect">حالة البطاقة الإدارية</label>
         <select id="cardStatusSelect">
@@ -592,7 +598,8 @@
       'use strict';
 
       const SESSION_SECRET_KEY = 'sanad_admin_session_secret_v1';
-      const CHAIRMAN_POLICY_KEY = 'sanad_chairman_policy_v1';
+      const ADMIN_POLICY_KEY = 'sanad_admin_policy_v1';
+      const LEGACY_POLICY_KEY = 'sanad_chairman_policy_v1';
 
       const outEl = document.getElementById('out');
       const ordersPanel = document.getElementById('ordersPanel');
@@ -648,11 +655,12 @@
       }
 
       try {
+        localStorage.removeItem(LEGACY_POLICY_KEY);
         const savedSecret = sessionStorage.getItem(SESSION_SECRET_KEY);
         if (savedSecret && !secretInput.value) {
           secretInput.value = savedSecret;
         }
-        const savedPolicy = localStorage.getItem(CHAIRMAN_POLICY_KEY);
+        const savedPolicy = localStorage.getItem(ADMIN_POLICY_KEY);
         if (savedPolicy) {
           const p = JSON.parse(savedPolicy);
           if (p && typeof p === 'object') {
@@ -728,13 +736,17 @@
 
       async function adminPost(url, body) {
         const secret = getSecret();
+        const headers = {
+          'Content-Type': 'application/json',
+          'x-admin-secret': secret
+        };
+        if (secret) {
+          headers.Authorization = `Bearer ${secret}`;
+        }
         const res = await fetch(url, {
           method: 'POST',
           cache: 'no-store',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-admin-secret': secret
-          },
+          headers,
           body: JSON.stringify(body || {})
         });
         let data = {};
@@ -744,7 +756,7 @@
           data = { ok: res.ok, status: res.status };
         }
         if (res.ok && data && data.ok !== false) {
-          setBadge('رئيس مجلس الإدارة • نشط', 'is-active');
+          setBadge('جلسة الإدارة • نشط', 'is-active');
         } else if (res.status === 401 || res.status === 403) {
           setBadge('رمز الإدارة غير صحيح', 'is-error');
         }
@@ -862,7 +874,7 @@
 
       openUserPortalBtn?.addEventListener('click', () => {
         if (permUserView && !permUserView.checked) {
-          writeOutput({ ok: false, error: 'صلاحية الدخول إلى شاشة المستخدمين معطلة حالياً.' });
+          writeOutput({ ok: false, error: 'صلاحية الوصول إلى بوابة المستخدمين معطلة حالياً.' });
           return;
         }
         if (userPreviewBox && userPreviewFrame) {
@@ -884,12 +896,16 @@
       });
 
       openUserTabBtn?.addEventListener('click', () => {
+        if (permUserView && !permUserView.checked) {
+          writeOutput({ ok: false, error: 'صلاحية الوصول إلى بوابة المستخدمين معطلة حالياً.' });
+          return;
+        }
         window.open('/client', '_blank', 'noopener,noreferrer');
       });
 
       saveChairmanPolicyBtn?.addEventListener('click', async () => {
         const policy = {
-          role: 'CHAIRMAN_OF_BOARD',
+          role: 'ADMIN_OPERATOR',
           issueCards: Boolean(permIssueCards && permIssueCards.checked),
           pricing: Boolean(permPricing && permPricing.checked),
           broadcast: Boolean(permBroadcast && permBroadcast.checked),
@@ -898,18 +914,18 @@
           updatedAt: new Date().toISOString()
         };
         try {
-          localStorage.setItem(CHAIRMAN_POLICY_KEY, JSON.stringify(policy));
+          localStorage.setItem(ADMIN_POLICY_KEY, JSON.stringify(policy));
         } catch (_) {}
 
         if (getSecret()) {
           try {
             await adminPost('/api/admin/broadcast-update', {
-              chairmanPolicy: policy
+              adminPolicy: policy
             });
           } catch (_) {}
         }
-        setBadge('صلاحيات رئيس مجلس الإدارة معتمدة', 'is-active');
-        writeOutput({ ok: true, message: 'تم حفظ صلاحيات رئيس مجلس الإدارة وفئات الشرائح 88.', policy });
+        setBadge('صلاحيات الإدارة معتمدة', 'is-active');
+        writeOutput({ ok: true, message: 'تم حفظ صلاحيات الإدارة وفئات الشرائح 88.', policy });
       });
 
       ordersPanel.addEventListener('click', (event) => {
@@ -955,6 +971,10 @@
           writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
           return;
         }
+        if (permIssueCards && !permIssueCards.checked) {
+          writeOutput({ ok: false, error: 'صلاحية إصدار البطاقات معطلة حالياً.' });
+          return;
+        }
         issueBtn.disabled = true;
         try {
           const { data } = await adminPost('/api/admin/cards/issue', {
@@ -976,6 +996,10 @@
       cardStatusBtn.addEventListener('click', async () => {
         if (!getSecret()) {
           writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
+          return;
+        }
+        if (permIssueCards && !permIssueCards.checked) {
+          writeOutput({ ok: false, error: 'صلاحية إدارة حالة البطاقات معطلة حالياً.' });
           return;
         }
         const cleanCard = normalizeCard(targetCardInput.value);
@@ -1004,6 +1028,10 @@
       broadcastBtn.addEventListener('click', async () => {
         if (!getSecret()) {
           writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
+          return;
+        }
+        if (permBroadcast && !permBroadcast.checked) {
+          writeOutput({ ok: false, error: 'صلاحية النشر المركزي معطلة حالياً.' });
           return;
         }
         broadcastBtn.disabled = true;

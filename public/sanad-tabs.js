@@ -313,11 +313,12 @@
   function saveSession(session) {
     if (!hasValidSessionShape(session)) return;
     const existing = getSavedSession() || {};
+    const cleanCard = toAsciiDigits(session.cardNumber || existing.cardNumber || '').trim();
     const normalized = {
       ...existing,
       ...session,
       token: session.token || existing.token || '',
-      cardNumber: toAsciiDigits(session.cardNumber || existing.cardNumber || '').trim(),
+      cardNumber: cleanCard,
       primaryChannel: session.primaryChannel || existing.primaryChannel || '',
       targetAddress: session.targetAddress || existing.targetAddress || '',
       deviceId: session.deviceId || existing.deviceId || getDeviceId(),
@@ -327,6 +328,14 @@
     safeSetStorage(STORAGE_KEY, serialized);
     for (const k of LEGACY_KEYS) {
       safeSetStorage(k, serialized);
+    }
+    if (typeof window !== 'undefined') {
+      window.SanadSession = {
+        cardNumber: normalized.cardNumber,
+        tier: normalized.tier || 'ESS',
+        primaryChannel: normalized.primaryChannel,
+        targetAddress: normalized.targetAddress
+      };
     }
   }
 
@@ -399,6 +408,9 @@
     for (const k of LEGACY_KEYS) {
       safeRemoveStorage(k);
     }
+    if (typeof window !== 'undefined') {
+      window.SanadSession = null;
+    }
     lastWorkspaceData = null;
     lastOnlineSynced = false;
     clearPendingAudio();
@@ -462,8 +474,13 @@
       panel.style.setProperty('display', isMatch ? 'block' : 'none', 'important');
     });
 
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: 'instant' });
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new CustomEvent('sanad:tab-changed', { detail: { tab: next } }));
+      } catch (_) {}
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
     }
   }
 
@@ -544,6 +561,19 @@
           }
 
           div.appendChild(audioWrap);
+        }
+
+        const attachSrc = m && (m.attachmentData || m.attachmentUrl);
+        if (attachSrc && typeof attachSrc === 'string') {
+          const fileWrap = document.createElement('div');
+          fileWrap.style.marginTop = '6px';
+          const fileLink = document.createElement('a');
+          fileLink.href = attachSrc;
+          fileLink.download = m.fileName || 'sanad-attachment';
+          fileLink.textContent = `📎 ${m.fileName || 'مرفق'}`;
+          fileLink.style.color = '#7dd3fc';
+          fileWrap.appendChild(fileLink);
+          div.appendChild(fileWrap);
         }
 
         if (m && m.id) {

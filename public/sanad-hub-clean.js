@@ -11,6 +11,15 @@
     DMD: { code: 'SIM-DMD', label: 'الماسية والخاصة VIP (DMD)', price: '$10', accent: '#a855f7' }
   };
 
+  function isWorkspaceActive() {
+    if (typeof document === 'undefined') return false;
+    const workspace = document.getElementById('workspace-box');
+    const onboarding = document.getElementById('onboarding-box');
+    if (workspace && !workspace.classList.contains('hidden')) return true;
+    if (onboarding && onboarding.classList.contains('hidden')) return true;
+    return false;
+  }
+
   function injectCleanStyles() {
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
@@ -55,6 +64,9 @@
         border: 1px solid rgba(45, 212, 191, 0.25);
         color: #f8fafc;
         font-family: inherit;
+      }
+      #${ROOT_ID}.is-hidden-gate {
+        display: none !important;
       }
       .sanad-top-strip {
         display: flex;
@@ -199,17 +211,37 @@
   }
 
   function detectSimBadge() {
-    const text = (document.body && document.body.innerText) || '';
-    const cardMatch = text.match(/\b88\d{6}\b/);
-    const cardNum = cardMatch ? cardMatch[0] : '88XXXXXX';
+    if (typeof document === 'undefined') return '88XXXXXX • SIM-ESS ($0)';
 
-    let tierKey = 'ESS';
-    if (/\bDMD\b|الماسية|VIP/i.test(text)) tierKey = 'DMD';
-    else if (/\bGLD\b|الذهبية/i.test(text)) tierKey = 'GLD';
-    else if (/\bSLV\b|الفضية/i.test(text)) tierKey = 'SLV';
+    const accCardEl = document.getElementById('accCardVal');
+    const cardInputEl = document.getElementById('cardNumber');
+    const rawCard =
+      (accCardEl && accCardEl.textContent ? accCardEl.textContent : '') ||
+      (cardInputEl && cardInputEl.value ? cardInputEl.value : '') ||
+      '';
+    const cleanCardMatch = String(rawCard).match(/\b88\d{6}\b/);
+    const cardNum = cleanCardMatch ? cleanCardMatch[0] : '88XXXXXX';
 
-    const meta = TIER_META[tierKey] || TIER_META.ESS;
+    const tierSelectEl = document.getElementById('tier');
+    const selectedTier = tierSelectEl && tierSelectEl.value ? String(tierSelectEl.value).toUpperCase() : 'ESS';
+    const tierKey = TIER_META[selectedTier] ? selectedTier : 'ESS';
+    const meta = TIER_META[tierKey];
+
     return `${cardNum} • ${meta.code} (${meta.price})`;
+  }
+
+  function syncSimBadge() {
+    const chip = document.getElementById('sanadSimChip');
+    if (chip) {
+      chip.textContent = detectSimBadge();
+    }
+  }
+
+  function syncGateVisibility() {
+    const bar = document.getElementById(ROOT_ID);
+    if (!bar) return;
+    bar.classList.toggle('is-hidden-gate', !isWorkspaceActive());
+    syncSimBadge();
   }
 
   function renderPrayerCards(t = {}) {
@@ -238,11 +270,12 @@
 
   function mountBar() {
     if (typeof document === 'undefined' || document.getElementById(ROOT_ID)) return;
-    const host = document.querySelector('main') || document.body;
+    const host = document.getElementById('workspace-box') || document.querySelector('main') || document.body;
     if (!host) return;
 
     const bar = document.createElement('section');
     bar.id = ROOT_ID;
+    bar.className = isWorkspaceActive() ? '' : 'is-hidden-gate';
     bar.setAttribute('aria-label', 'خدمات سند والراديو والمواقيت والطقس والبورصة');
     bar.innerHTML = `
       <div class="sanad-top-strip">
@@ -321,9 +354,8 @@
           ];
 
     let idx = 0;
-    const audio = document.createElement('audio');
+    const audio = new Audio();
     audio.preload = 'none';
-    bar.appendChild(audio);
 
     const radioLine = document.getElementById('sanadRadioLine');
     function playIndex(nextI) {
@@ -352,8 +384,8 @@
   async function hydrateLiveData() {
     const tz =
       typeof Intl !== 'undefined' && Intl.DateTimeFormat
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-        : 'UTC';
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden'
+        : 'Asia/Aden';
     let lat = 14.5425;
     let lon = 49.1242;
     let city = 'المكلا • اليمن';
@@ -412,10 +444,26 @@
     } catch (_) {}
   }
 
+  function observeWorkspaceState() {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const workspace = document.getElementById('workspace-box');
+    const onboarding = document.getElementById('onboarding-box');
+    const observer = new MutationObserver(() => {
+      syncGateVisibility();
+    });
+    if (workspace) observer.observe(workspace, { attributes: true, attributeFilter: ['class'] });
+    if (onboarding) observer.observe(onboarding, { attributes: true, attributeFilter: ['class'] });
+
+    const tierEl = document.getElementById('tier');
+    if (tierEl) tierEl.addEventListener('change', syncSimBadge);
+  }
+
   function init() {
     injectCleanStyles();
     cleanRepeatedStatusLabels();
     mountBar();
+    syncGateVisibility();
+    observeWorkspaceState();
   }
 
   if (typeof document !== 'undefined') {
@@ -428,5 +476,11 @@
     window.addEventListener('offline', cleanRepeatedStatusLabels);
   }
 
-  global.SanadCleanProtocol = Object.freeze({ init, cleanRepeatedStatusLabels, mountBar });
+  global.SanadCleanProtocol = Object.freeze({
+    init,
+    cleanRepeatedStatusLabels,
+    mountBar,
+    syncGateVisibility,
+    syncSimBadge
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

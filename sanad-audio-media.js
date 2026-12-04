@@ -2,14 +2,20 @@
 
 (function (global) {
   const MAX_VIDEO_SECONDS = 300;
-  const SOUND_MAP = {
+  const SOUND_MAP = Object.freeze({
     message: './sounds/message.mp3',
     call: './sounds/call.mp3',
     alert: './sounds/alert.mp3',
-  };
+  });
 
   const lastPlayedMap = new Map();
   let audioCtx = null;
+
+  function toAsciiDigits(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  }
 
   function getAudioContext() {
     if (typeof global.AudioContext !== 'undefined') {
@@ -33,14 +39,21 @@
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const freq = type === 'call' ? 660 : type === 'alert' ? 520 : 880;
+      const now = ctx.currentTime;
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      gain.gain.setValueAtTime(0.06, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.23);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch (_) {}
+      };
+      osc.start(now);
+      osc.stop(now + 0.23);
       return true;
     } catch (_) {
       return false;
@@ -48,8 +61,10 @@
   }
 
   function playNotificationSound(type = 'message', options = {}) {
-    if (options.muted === true) return false;
-    const key = String(type || 'message');
+    const opts = options && typeof options === 'object' ? options : {};
+    if (opts.muted === true) return false;
+
+    const key = toAsciiDigits(type || 'message').trim() || 'message';
     const now = Date.now();
     const prev = lastPlayedMap.get(key) || 0;
     if (now - prev < 900) {
@@ -57,11 +72,14 @@
     }
     lastPlayedMap.set(key, now);
 
-    const src = options.src || SOUND_MAP[key] || SOUND_MAP.message;
+    const src = String(opts.src || SOUND_MAP[key] || SOUND_MAP.message).trim() || SOUND_MAP.message;
+    const rawVol = Number(toAsciiDigits(opts.volume !== undefined ? opts.volume : 0.8).trim());
+    const safeVol = Number.isFinite(rawVol) ? Math.max(0, Math.min(1, rawVol)) : 0.8;
+
     if (typeof global.Audio === 'function') {
       try {
         const el = new global.Audio(src);
-        el.volume = typeof options.volume === 'number' ? Math.max(0, Math.min(1, options.volume)) : 0.8;
+        el.volume = safeVol;
         const p = el.play();
         if (p && typeof p.catch === 'function') {
           p.catch(() => {
@@ -77,10 +95,11 @@
   }
 
   function checkVideoDurationSeconds(videoElOrSeconds) {
-    const seconds =
-      typeof videoElOrSeconds === 'number'
+    const rawVal =
+      typeof videoElOrSeconds === 'number' || typeof videoElOrSeconds === 'string'
         ? videoElOrSeconds
-        : Number((videoElOrSeconds && videoElOrSeconds.duration) || 0);
+        : videoElOrSeconds && videoElOrSeconds.duration;
+    const seconds = Number(toAsciiDigits(rawVal).trim());
 
     if (!Number.isFinite(seconds) || seconds <= 0) {
       return { ok: true, durationSeconds: 0, maxSeconds: MAX_VIDEO_SECONDS };
@@ -97,8 +116,10 @@
   }
 
   function startCall(targetId, mode = 'audio') {
+    const cleanTarget = toAsciiDigits(targetId || '').trim();
+    const cleanMode = String(mode || 'audio').trim().toLowerCase() === 'video' ? 'video' : 'audio';
     playNotificationSound('call');
-    return { ok: true, targetId, mode };
+    return { ok: true, targetId: cleanTarget, mode: cleanMode };
   }
 
   const SanadAudioMedia = {

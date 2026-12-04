@@ -1,4 +1,6 @@
 (() => {
+  'use strict';
+
   const RTC_CONFIG = {
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
@@ -13,6 +15,23 @@
   let pendingOffer = null;
   let pendingIceCandidates = [];
   let isIncomingRinging = false;
+  let visibilityBound = false;
+
+  function toAsciiDigits(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  }
+
+  function stopRadioIfPlaying() {
+    try {
+      if (typeof stopRadioPlayback === 'function') {
+        stopRadioPlayback();
+      } else if (window.SanadRadio && typeof window.SanadRadio.stop === 'function') {
+        window.SanadRadio.stop();
+      }
+    } catch (_) {}
+  }
 
   function setCallStatus(txt) {
     const el = document.getElementById('call-status-text');
@@ -20,17 +39,19 @@
   }
 
   function cleanPeerId(val) {
+    const normalized = toAsciiDigits(val || '').trim();
     if (window.SanadState && typeof window.SanadState.cleanId === 'function') {
-      return window.SanadState.cleanId(val || '');
+      return window.SanadState.cleanId(normalized);
     }
-    return String(val || '').trim().toLowerCase();
+    return normalized.toLowerCase();
   }
 
   function getSelectedPeerId() {
     const input = document.getElementById('call-target-input');
-    const st = (window.SanadState && typeof window.SanadState.getState === 'function')
-      ? (window.SanadState.getState() || {})
-      : {};
+    const st =
+      window.SanadState && typeof window.SanadState.getState === 'function'
+        ? window.SanadState.getState() || {}
+        : {};
     return cleanPeerId(input?.value || st.selectedPeerId || '');
   }
 
@@ -55,7 +76,9 @@
         return localStream;
       }
       localStream.getTracks().forEach((t) => {
-        try { t.stop(); } catch (_) {}
+        try {
+          t.stop();
+        } catch (_) {}
       });
       localStream = null;
     }
@@ -86,7 +109,9 @@
 
   function createPeerConnection(targetId) {
     if (pc) {
-      try { pc.close(); } catch (_) {}
+      try {
+        pc.close();
+      } catch (_) {}
       pc = null;
     }
     const conn = new RTCPeerConnection(RTC_CONFIG);
@@ -142,9 +167,12 @@
     remotePeerId = targetId;
     pendingIceCandidates = [];
     isIncomingRinging = false;
+    stopRadioIfPlaying();
 
     try {
-      setCallStatus(`جاري تجهيز ${callMode === 'video' ? 'مكالمة مرئية' : 'مكالمة صوتية'} مع ${targetId}...`);
+      setCallStatus(
+        `جاري تجهيز ${callMode === 'video' ? 'مكالمة مرئية' : 'مكالمة صوتية'} مع ${targetId}...`
+      );
       await ensureLocalMedia(callMode);
       const conn = createPeerConnection(targetId);
       const offer = await conn.createOffer();
@@ -165,6 +193,7 @@
   async function acceptIncomingCall() {
     if (!pendingOffer || !remotePeerId) return;
     isIncomingRinging = false;
+    stopRadioIfPlaying();
     try {
       await ensureLocalMedia(callMode);
       const conn = createPeerConnection(remotePeerId);
@@ -189,21 +218,33 @@
 
   function cleanupResourcesOnly() {
     if (pc) {
-      try { pc.close(); } catch (_) {}
+      try {
+        pc.close();
+      } catch (_) {}
       pc = null;
     }
     if (localStream) {
       localStream.getTracks().forEach((t) => {
-        try { t.stop(); } catch (_) {}
+        try {
+          t.stop();
+        } catch (_) {}
       });
       localStream = null;
     }
     const lv = document.getElementById('call-local-video');
     const rv = document.getElementById('call-remote-video');
     const ra = document.getElementById('call-remote-audio');
-    if (lv) { lv.srcObject = null; lv.style.display = 'none'; }
-    if (rv) { rv.srcObject = null; rv.style.display = 'none'; }
-    if (ra) { ra.srcObject = null; }
+    if (lv) {
+      lv.srcObject = null;
+      lv.style.display = 'none';
+    }
+    if (rv) {
+      rv.srcObject = null;
+      rv.style.display = 'none';
+    }
+    if (ra) {
+      ra.srcObject = null;
+    }
     const box = document.getElementById('incoming-call-box');
     if (box) box.style.display = 'none';
     remotePeerId = '';
@@ -265,13 +306,28 @@
   }
 
   function bindCalls() {
-    document.getElementById('start-audio-call-btn')?.addEventListener('click', () => startCall('audio'));
-    document.getElementById('start-video-call-btn')?.addEventListener('click', () => startCall('video'));
+    document
+      .getElementById('start-audio-call-btn')
+      ?.addEventListener('click', () => startCall('audio'));
+    document
+      .getElementById('start-video-call-btn')
+      ?.addEventListener('click', () => startCall('video'));
     document.getElementById('accept-call-btn')?.addEventListener('click', acceptIncomingCall);
     document.getElementById('reject-call-btn')?.addEventListener('click', () => {
       endCall(true, isIncomingRinging ? 'call_reject' : 'call_end');
     });
-    document.getElementById('hangup-call-btn')?.addEventListener('click', () => endCall(true, 'call_end'));
+    document
+      .getElementById('hangup-call-btn')
+      ?.addEventListener('click', () => endCall(true, 'call_end'));
+
+    if (!visibilityBound && typeof document !== 'undefined') {
+      visibilityBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && (pc || localStream || isIncomingRinging)) {
+          endCall(true, isIncomingRinging ? 'call_reject' : 'call_end');
+        }
+      });
+    }
   }
 
   window.SanadCalls = { bindCalls, handleSignalMessage, startCall, endCall };

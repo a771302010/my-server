@@ -118,7 +118,8 @@ function formatMarketChange(rawChange) {
   if (rawChange === undefined || rawChange === null || String(rawChange).trim() === '') {
     return { delta: 0, direction: 'flat', symbol: '•', label: '0.00%' };
   }
-  const num = Number(toAsciiDigits(rawChange).trim());
+  const cleanedStr = toAsciiDigits(rawChange).replace(/%/g, '').trim();
+  const num = Number(cleanedStr);
   if (!Number.isFinite(num)) {
     return { delta: 0, direction: 'flat', symbol: '•', label: '0.00%' };
   }
@@ -138,7 +139,8 @@ function buildGlobalMarketSnapshot(items = []) {
     markets: list
       .filter((entry) => entry && typeof entry === 'object')
       .map((entry) => {
-        const trend = formatMarketChange(entry.changePercent);
+        const rawPct = entry.changePercent !== undefined ? entry.changePercent : entry.change;
+        const trend = formatMarketChange(rawPct);
         const parsedPrice = parseFiniteNumberOrNull(entry.price, 0);
         return {
           symbol: String(entry.symbol || '').trim().toUpperCase(),
@@ -189,11 +191,21 @@ function normalizePrayerClock(rawClock) {
   const match = clean.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
   if (!match) return clean;
   let hours = Number(match[1]);
-  const mins = match[2];
+  const mins = Number(match[2]);
   const meridiem = (match[3] || '').toUpperCase();
-  if (meridiem === 'PM' && hours < 12) hours += 12;
-  if (meridiem === 'AM' && hours === 12) hours = 0;
-  return `${String(hours).padStart(2, '0')}:${mins}`;
+
+  if (!Number.isFinite(hours) || !Number.isFinite(mins) || mins < 0 || mins > 59) {
+    return clean;
+  }
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return clean;
+    if (meridiem === 'PM' && hours < 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0;
+  } else if (hours < 0 || hours > 23) {
+    return clean;
+  }
+
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
 }
 
 function buildPrayerTimesSnapshot(regionInput = {}, timingsInput = {}) {
@@ -217,14 +229,19 @@ function buildPrayerTimesSnapshot(regionInput = {}, timingsInput = {}) {
 }
 
 function buildRadioDirectory(customPrimary = [], customPartnerFm = []) {
-  const primaryChannels =
-    Array.isArray(customPrimary) && customPrimary.length
-      ? customPrimary.map((ch) => Object.assign({}, ch))
-      : DEFAULT_RADIO_CHANNELS.map((ch) => Object.assign({}, ch));
-  const partnerFmChannels =
-    Array.isArray(customPartnerFm) && customPartnerFm.length
-      ? customPartnerFm.map((ch) => Object.assign({}, ch))
-      : DEFAULT_PARTNER_FM_CHANNELS.map((ch) => Object.assign({}, ch));
+  const validPrimary = Array.isArray(customPrimary)
+    ? customPrimary.filter((ch) => ch && typeof ch === 'object')
+    : [];
+  const validPartnerFm = Array.isArray(customPartnerFm)
+    ? customPartnerFm.filter((ch) => ch && typeof ch === 'object')
+    : [];
+
+  const primaryChannels = validPrimary.length
+    ? validPrimary.map((ch) => Object.assign({}, ch))
+    : DEFAULT_RADIO_CHANNELS.map((ch) => Object.assign({}, ch));
+  const partnerFmChannels = validPartnerFm.length
+    ? validPartnerFm.map((ch) => Object.assign({}, ch))
+    : DEFAULT_PARTNER_FM_CHANNELS.map((ch) => Object.assign({}, ch));
 
   return {
     primaryChannels,

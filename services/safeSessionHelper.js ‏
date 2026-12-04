@@ -1,9 +1,9 @@
 (() => {
   'use strict';
 
-  const ALLOWED_KINDS = ['text', 'voice', 'image', 'video', 'file', 'system'];
-  const ALLOWED_MESSAGE_STATUSES = ['pending', 'sent', 'delivered', 'read', 'failed'];
-  const ALLOWED_CALL_STATUSES = ['ringing', 'active', 'missed', 'rejected', 'ended'];
+  const ALLOWED_KINDS = Object.freeze(['text', 'voice', 'image', 'video', 'file', 'system']);
+  const ALLOWED_MESSAGE_STATUSES = Object.freeze(['pending', 'sent', 'delivered', 'read', 'failed']);
+  const ALLOWED_CALL_STATUSES = Object.freeze(['ringing', 'active', 'missed', 'rejected', 'ended']);
   const DEFAULT_MAX_TEXT_LEN = 4000;
   const MAX_META_KEYS = 30;
   const MAX_META_DEPTH = 3;
@@ -15,15 +15,24 @@
   }
 
   function sanitizeId(rawId, fallback = '88000000') {
-    const safeFallback = String(fallback || '88000000').replace(/[^a-zA-Z0-9_+-]/g, '').trim() || '88000000';
-    const clean = toAsciiDigits(rawId).replace(/[^a-zA-Z0-9_+-]/g, '').trim().slice(0, 64);
+    const safeFallback =
+      String(fallback || '88000000')
+        .replace(/[^a-zA-Z0-9_+-]/g, '')
+        .trim() || '88000000';
+    const clean = toAsciiDigits(rawId)
+      .replace(/[^a-zA-Z0-9_+-]/g, '')
+      .trim()
+      .slice(0, 64);
     return clean || safeFallback;
   }
 
   function sanitizeText(rawText, maxLen = DEFAULT_MAX_TEXT_LEN) {
     const parsedMax = Number(maxLen);
-    const safeMax = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : DEFAULT_MAX_TEXT_LEN;
-    return String(rawText === undefined || rawText === null ? '' : rawText).trim().slice(0, safeMax);
+    const safeMax =
+      Number.isFinite(parsedMax) && parsedMax > 0 ? Math.floor(parsedMax) : DEFAULT_MAX_TEXT_LEN;
+    return String(rawText === undefined || rawText === null ? '' : rawText)
+      .trim()
+      .slice(0, safeMax);
   }
 
   function normalizeKind(rawKind) {
@@ -77,11 +86,12 @@
   }
 
   function formatTimeAr(dateObj) {
+    const dt = dateObj instanceof Date && !Number.isNaN(dateObj.getTime()) ? dateObj : new Date();
     try {
-      return dateObj.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      return dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
     } catch (_) {
-      const hh = String(dateObj.getHours()).padStart(2, '0');
-      const mm = String(dateObj.getMinutes()).padStart(2, '0');
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const mm = String(dt.getMinutes()).padStart(2, '0');
       return `${hh}:${mm}`;
     }
   }
@@ -125,10 +135,16 @@
       envelope.senderId.trim().length > 0;
     if (!hasIds) return false;
 
-    const kindOk = !envelope.kind || ALLOWED_KINDS.includes(String(envelope.kind).trim().toLowerCase());
+    const kindOk =
+      !envelope.kind || ALLOWED_KINDS.includes(String(envelope.kind).trim().toLowerCase());
     const statusOk =
-      !envelope.status || ALLOWED_MESSAGE_STATUSES.includes(String(envelope.status).trim().toLowerCase());
-    return kindOk && statusOk;
+      !envelope.status ||
+      ALLOWED_MESSAGE_STATUSES.includes(String(envelope.status).trim().toLowerCase());
+    const metaOk =
+      envelope.meta === undefined ||
+      (envelope.meta !== null && typeof envelope.meta === 'object' && !Array.isArray(envelope.meta));
+
+    return kindOk && statusOk && metaOk;
   }
 
   function buildCallRecord({
@@ -161,6 +177,12 @@
 
   function isValidCallRecord(record) {
     if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+    const durationOk =
+      record.durationSec === undefined ||
+      (typeof record.durationSec === 'number' &&
+        Number.isFinite(record.durationSec) &&
+        record.durationSec >= 0);
+
     return Boolean(
       typeof record.id === 'string' &&
         record.id.trim().length > 0 &&
@@ -168,11 +190,12 @@
         record.callerId.trim().length > 0 &&
         typeof record.targetId === 'string' &&
         record.targetId.trim().length > 0 &&
-        ALLOWED_CALL_STATUSES.includes(String(record.status || '').trim().toLowerCase())
+        ALLOWED_CALL_STATUSES.includes(String(record.status || '').trim().toLowerCase()) &&
+        durationOk
     );
   }
 
-  const api = {
+  const api = Object.freeze({
     ALLOWED_KINDS,
     ALLOWED_MESSAGE_STATUSES,
     ALLOWED_CALL_STATUSES,
@@ -182,12 +205,13 @@
     normalizeCallStatus,
     normalizeMessageStatus,
     normalizeMeta,
+    formatTimeAr,
     formatDuration,
     buildEnvelope,
     isValidEnvelope,
     buildCallRecord,
     isValidCallRecord
-  };
+  });
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

@@ -9,6 +9,12 @@ const { PORT, PUBLIC_DIR } = require('./config/settings');
 const { handleClientApi } = require('./routes/clientApi');
 const { handleAdminApi } = require('./routes/adminApi');
 
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
 function loadOptionalRouteHandler(relPath, exportName) {
   try {
     const loaded = require(relPath);
@@ -47,15 +53,40 @@ function loadOptionalRadioPatch() {
   return null;
 }
 
+function loadOptionalAddonsRouter() {
+  const candidates = [
+    './addons/sanadAddonsRouter',
+    './routes/sanadAddonsRouter',
+    './sanadAddonsRouter'
+  ];
+
+  for (const modPath of candidates) {
+    try {
+      const loaded = require(modPath);
+      if (loaded && typeof loaded.handleSanadAddonsRequest === 'function') {
+        return loaded.handleSanadAddonsRequest;
+      }
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        throw err;
+      }
+    }
+  }
+
+  return null;
+}
+
 const handleGroupsApi = loadOptionalRouteHandler('./routes/groupsApi', 'handleGroupsApi');
 const handleVoiceCallsApi = loadOptionalRouteHandler('./routes/voiceCallsApi', 'handleVoiceCallsApi');
 const handleGlobalServicesApi = loadOptionalRouteHandler(
   './routes/globalServicesApi',
   'handleGlobalServicesApi'
 );
+const handleSyncApi = loadOptionalRouteHandler('./routes/syncApi', 'handleSyncApi');
+const handleAddonsRequest = loadOptionalAddonsRouter();
 const radioPatch = loadOptionalRadioPatch();
 
-const APP_VERSION = '3.2.0';
+const APP_VERSION = '3.2.1';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const SHUTDOWN_TIMEOUT_MS = 8000;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -89,6 +120,8 @@ const BLOCKED_ROOT_FILES = new Set([
   'groupsApi.js',
   'voiceCallsApi.js',
   'globalServicesApi.js',
+  'syncApi.js',
+  'sanadAddonsRouter.js',
   'sanad-radio-routes.js',
   'sanad-radio-server-patch.js',
   'safeSessionHelper.js',
@@ -191,35 +224,57 @@ function readJsonBody(req) {
     let totalBytes = 0;
     let settled = false;
 
+    const cleanup = () => {
+      req.removeListener('data', onData);
+      req.removeListener('end', onEnd);
+      req.removeListener('error', onError);
+      req.removeListener('aborted', onAborted);
+    };
+
     const fail = (err) => {
       if (settled) return;
       settled = true;
+      cleanup();
       reject(err);
     };
 
-    req.on('data', (chunk) => {
+    const succeed = (val) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(val);
+    };
+
+    const onData = (chunk) => {
       if (settled) return;
       totalBytes += chunk.length;
       if (totalBytes > MAX_JSON_BYTES) {
-        req.destroy();
+        try {
+          req.destroy();
+        } catch (_) {}
         return fail(new Error('PAYLOAD_TOO_LARGE'));
       }
       chunks.push(chunk);
-    });
+    };
 
-    req.on('end', () => {
+    const onEnd = () => {
       if (settled) return;
-      settled = true;
       const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (!raw) return resolve({});
+      if (!raw) return succeed({});
       try {
-        resolve(JSON.parse(raw));
+        succeed(JSON.parse(raw));
       } catch (_) {
-        reject(new Error('INVALID_JSON'));
+        fail(new Error('INVALID_JSON'));
       }
-    });
+    };
 
-    req.on('error', fail);
+    const onError = (err) => fail(err);
+    const onAborted = () => fail(new Error('REQUEST_ABORTED'));
+
+    req.on('data', onData);
+    req.on('end', onEnd);
+    req.on('error', onError);
+    req.on('aborted', onAborted);
   });
 }
 
@@ -305,7 +360,10 @@ function hasHiddenOrBlockedSegment(relPath) {
 function isPathInsideRoot(candidatePath, rootDir) {
   const resolvedRoot = path.resolve(rootDir);
   const resolvedCandidate = path.resolve(candidatePath);
-  if (resolvedCandidate !== resolvedRoot && !resolvedCandidate.startsWith(resolvedRoot + path.sep)) {
+  if (
+    resolvedCandidate !== resolvedRoot &&
+    !resolvedCandidate.startsWith(resolvedRoot + path.sep)
+  ) {
     return false;
   }
   try {
@@ -438,7 +496,7 @@ const server = http.createServer(async (req, res) => {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-secret, x-session-token',
-        'Vary': 'Origin'
+        Vary: 'Origin'
       });
       res.statusCode = 204;
       return res.end();
@@ -451,9 +509,13 @@ const server = http.createServer(async (req, res) => {
         version: APP_VERSION,
         permanentActivation: true,
         primaryEntry: path.basename(resolvePrimaryClientHtml()),
+        publicDirExists: fs.existsSync(RESOLVED_PUBLIC_DIR),
+        uptimeSec: Math.floor(process.uptime()),
         wsClients: wss.clients.size,
         sessionHelperReady: typeof safeSessionHelper.resolveSession === 'function',
-        radioPatchReady: Boolean(radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function')
+        radioPatchReady: Boolean(
+          radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function'
+        )
       };
       if (isHead) {
         setCommonHeaders(res, {
@@ -475,8 +537,12 @@ const server = http.createServer(async (req, res) => {
           groupsApi: typeof handleGroupsApi === 'function',
           voiceCallsApi: typeof handleVoiceCallsApi === 'function',
           globalServicesApi: typeof handleGlobalServicesApi === 'function',
+          syncApi: typeof handleSyncApi === 'function',
           adminApi: typeof handleAdminApi === 'function',
-          radioPatch: Boolean(radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function'),
+          addonsRouter: typeof handleAddonsRequest === 'function',
+          radioPatch: Boolean(
+            radioPatch && typeof radioPatch.attachSanadRadioToHttpHandler === 'function'
+          ),
           sessionHelper: typeof safeSessionHelper.resolveSession === 'function'
         }
       };
@@ -499,6 +565,11 @@ const server = http.createServer(async (req, res) => {
       return sendHtml(res, resolveAdminHtml(), isHead);
     }
 
+    if (typeof handleAddonsRequest === 'function') {
+      const handledAddon = await handleAddonsRequest(req, res, pathname);
+      if (handledAddon || res.headersSent || res.writableEnded) return;
+    }
+
     if ((method === 'GET' || isHead) && tryServeStaticAsset(res, pathname, isHead)) {
       return;
     }
@@ -510,6 +581,11 @@ const server = http.createServer(async (req, res) => {
     ) {
       const handledRadio = await radioPatch.attachSanadRadioToHttpHandler(req, res, pathname);
       if (handledRadio || res.headersSent || res.writableEnded) return;
+    }
+
+    if (pathname === '/api/sync' || pathname.startsWith('/api/sync/')) {
+      const handledSync = await handleSyncApi(req, res);
+      if (handledSync || res.headersSent || res.writableEnded) return;
     }
 
     const body =
@@ -580,6 +656,13 @@ const server = http.createServer(async (req, res) => {
     if (err && err.message === 'INVALID_JSON') {
       return sendJson(400, { ok: false, message: 'صيغة JSON غير صالحة.' });
     }
+    if (err && err.message === 'REQUEST_ABORTED') {
+      if (!res.headersSent && !res.writableEnded) {
+        res.statusCode = 499;
+        res.end();
+      }
+      return;
+    }
     console.error('[SANAD-SERVER] Request error:', err && err.message ? err.message : err);
     return sendJson(500, { ok: false, message: 'حدث خطأ داخلي في السيرفر.' });
   }
@@ -610,8 +693,8 @@ wss.on('connection', (ws) => {
 
   ws.on('message', (raw) => {
     try {
-      const text = String(raw || '');
-      if (!text || text.length > MAX_WS_MESSAGE_BYTES) return;
+      const text = Buffer.isBuffer(raw) ? raw.toString('utf8') : String(raw || '');
+      if (!text || Buffer.byteLength(text, 'utf8') > MAX_WS_MESSAGE_BYTES) return;
       const parsed = JSON.parse(text);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
 
@@ -623,7 +706,7 @@ wss.on('connection', (ws) => {
       }
 
       if (parsed.type === 'auth') {
-        const uid = String(parsed.userId || '').trim().slice(0, 64);
+        const uid = toAsciiDigits(parsed.userId || '').trim().slice(0, 64);
         const uname = String(parsed.name || uid).trim().slice(0, 120);
         if (uid) {
           ws.sanadAuth = { userId: uid, name: uname };
@@ -631,12 +714,20 @@ wss.on('connection', (ws) => {
       }
 
       if (!parsed.type && !parsed.kind) return;
-      const broadcastPayload = JSON.stringify(parsed);
-      if (broadcastPayload.length > MAX_WS_MESSAGE_BYTES) return;
+
+      const outgoing =
+        !parsed.from && ws.sanadAuth && ws.sanadAuth.userId
+          ? { ...parsed, from: ws.sanadAuth.userId }
+          : parsed;
+
+      const broadcastPayload = JSON.stringify(outgoing);
+      if (Buffer.byteLength(broadcastPayload, 'utf8') > MAX_WS_MESSAGE_BYTES) return;
 
       wss.clients.forEach((client) => {
         if (client !== ws && client.readyState === 1) {
-          client.send(broadcastPayload);
+          try {
+            client.send(broadcastPayload);
+          } catch (_) {}
         }
       });
     } catch (_) {}

@@ -24,6 +24,13 @@ function normalizeActivationCode(rawCode) {
   return toAsciiDigits(rawCode).replace(/\D/g, '').slice(0, 4);
 }
 
+function persistSessionsSafe() {
+  if (typeof saveState !== 'function') return;
+  try {
+    saveState();
+  } catch (_) {}
+}
+
 function ensureSessionsStore() {
   if (!state || typeof state !== 'object') {
     throw new Error('SESSION_STORE_UNAVAILABLE');
@@ -108,13 +115,14 @@ function createPermanentSession({
   const contact = contactCheck && typeof contactCheck === 'object' ? contactCheck : {};
   const cardMeta = !isPrivate ? getCardMeta(cleanCard) : null;
 
+  const explicitPrivateKey = String(sessionKey || '').trim();
   const lookupKey = isPrivate
-    ? String(sessionKey || '').trim()
+    ? explicitPrivateKey || `priv:${crypto.randomBytes(8).toString('hex')}`
     : cleanCard && CARD_NUMBER_REGEX.test(cleanCard)
       ? `card:${cleanCard}`
       : '';
 
-  const existingByLookup = lookupKey ? sessions[lookupKey] : null;
+  const existingByLookup = lookupKey && sessions[lookupKey] ? sessions[lookupKey] : null;
   const existingByToken =
     existingByLookup && typeof existingByLookup.token === 'string' && existingByLookup.token.trim()
       ? sessions[existingByLookup.token.trim()]
@@ -126,7 +134,6 @@ function createPermanentSession({
       ? baseRecord.token.trim()
       : crypto.randomBytes(SESSION_TOKEN_BYTES).toString('hex');
 
-  // Keep code format check for caller compatibility without storing activation code in session state
   void normalizeActivationCode(code);
 
   const resolvedName = isPrivate
@@ -187,11 +194,13 @@ function createPermanentSession({
   };
 
   sessions[token] = session;
-  if (!isPrivate && cleanCard && CARD_NUMBER_REGEX.test(cleanCard)) {
+  if (isPrivate && lookupKey) {
+    sessions[lookupKey] = session;
+  } else if (!isPrivate && cleanCard && CARD_NUMBER_REGEX.test(cleanCard)) {
     sessions[`card:${cleanCard}`] = session;
   }
 
-  saveState();
+  persistSessionsSafe();
   return session;
 }
 
@@ -260,10 +269,11 @@ function touchSession(lookup, options = {}) {
   const nowMs = Date.now();
   session.lastSeenAt = new Date(nowMs).toISOString();
 
-  const shouldPersist = Boolean(options && options.persist) || nowMs - lastTouchPersistAt >= TOUCH_PERSIST_INTERVAL_MS;
+  const shouldPersist =
+    Boolean(options && options.persist) || nowMs - lastTouchPersistAt >= TOUCH_PERSIST_INTERVAL_MS;
   if (shouldPersist) {
     lastTouchPersistAt = nowMs;
-    saveState();
+    persistSessionsSafe();
   }
 
   return session;
@@ -283,7 +293,7 @@ function revokeSession(lookup) {
     }
   }
 
-  saveState();
+  persistSessionsSafe();
   return true;
 }
 
@@ -294,7 +304,7 @@ function listActiveSessions() {
 
   for (const [key, value] of Object.entries(sessions)) {
     if (!value || typeof value !== 'object') continue;
-    if (key.startsWith('card:')) continue;
+    if (key.startsWith('card:') || key.startsWith('priv:')) continue;
     const tok = String(value.token || key).trim();
     if (!tok || seenTokens.has(tok)) continue;
     if (value.activated && (value.privateMode || !isCardBlocked(value.cardNumber))) {
@@ -358,5 +368,6 @@ module.exports = {
   toClientSafeSession,
   isCardBlocked,
   normalizeCardNumber,
-  normalizeActivationCode
+  normalizeActivationCode,
+  ACTIVATION_CODE_REGEX
 };

@@ -1,8 +1,12 @@
+'use strict';
+
 const fs = require('fs');
 const path = require('path');
 const { config } = require('../config/env');
 
 const DB_FILE = path.join(config.dataDir, 'sanad-store.json');
+const MAX_STORED_MESSAGES = 5000;
+const MAX_PUSH_SUBSCRIPTIONS = 500;
 
 function ensureDirs() {
   fs.mkdirSync(config.dataDir, { recursive: true });
@@ -30,21 +34,30 @@ class SanadStore {
   load() {
     try {
       if (fs.existsSync(DB_FILE)) {
-        const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+        const rawText = fs.readFileSync(DB_FILE, 'utf8');
+        const raw = JSON.parse(rawText);
+        const safeRaw = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
         this.state = {
           ...defaultState(),
-          ...raw,
-          users: raw.users || {},
-          messages: Array.isArray(raw.messages) ? raw.messages : [],
-          groups: raw.groups || {},
-          presence: raw.presence || {},
-          pushSubscriptions: Array.isArray(raw.pushSubscriptions) ? raw.pushSubscriptions : []
+          ...safeRaw,
+          users: safeRaw.users && typeof safeRaw.users === 'object' ? safeRaw.users : {},
+          messages: Array.isArray(safeRaw.messages) ? safeRaw.messages : [],
+          groups: safeRaw.groups && typeof safeRaw.groups === 'object' ? safeRaw.groups : {},
+          presence: safeRaw.presence && typeof safeRaw.presence === 'object' ? safeRaw.presence : {},
+          pushSubscriptions: Array.isArray(safeRaw.pushSubscriptions)
+            ? safeRaw.pushSubscriptions
+            : []
         };
       } else {
         this.persist();
       }
     } catch (err) {
-      console.error('[SanadStore] load error:', err.message);
+      console.error('[SanadStore] load error:', err && err.message ? err.message : err);
+      try {
+        if (fs.existsSync(DB_FILE)) {
+          fs.renameSync(DB_FILE, `${DB_FILE}.corrupt-${Date.now()}.bak`);
+        }
+      } catch (_) {}
       this.state = defaultState();
       this.persist();
     }
@@ -54,47 +67,52 @@ class SanadStore {
     try {
       ensureDirs();
       this.state.updatedAt = Date.now();
-      const tmpFile = `${DB_FILE}.tmp`;
+      const tmpFile = `${DB_FILE}.tmp.${process.pid}`;
       fs.writeFileSync(tmpFile, JSON.stringify(this.state, null, 2), 'utf8');
       fs.renameSync(tmpFile, DB_FILE);
     } catch (err) {
-      console.error('[SanadStore] persist error:', err.message);
+      console.error('[SanadStore] persist error:', err && err.message ? err.message : err);
     }
   }
 
   upsertUser(userObj) {
     if (!userObj || !userObj.id) return null;
-    const existing = this.state.users[userObj.id] || {};
+    const id = String(userObj.id).trim();
+    if (!id) return null;
+    const existing = this.state.users[id] || {};
     const merged = {
       ...existing,
       ...userObj,
-      id: userObj.id,
+      id,
       updatedAt: Date.now()
     };
-    this.state.users[userObj.id] = merged;
+    this.state.users[id] = merged;
     this.persist();
     return merged;
   }
 
   updatePresence(peerId, online = true, name = '') {
-    if (!peerId) return null;
-    const prev = this.state.presence[peerId] || {};
+    const cleanId = String(peerId || '').trim();
+    if (!cleanId) return null;
+    const prev = this.state.presence[cleanId] || {};
     const next = {
-      peerId,
-      name: name || prev.name || this.state.users[peerId]?.name || peerId,
+      peerId: cleanId,
+      name: String(name || prev.name || this.state.users[cleanId]?.name || cleanId).trim(),
       online: Boolean(online),
       lastSeen: Date.now()
     };
-    this.state.presence[peerId] = next;
+    this.state.presence[cleanId] = next;
     this.persist();
     return next;
   }
 
   getPresenceMap() {
     const now = Date.now();
+    const ttl = Number(config && config.presenceTtlMs) || 60000;
     const out = {};
-    for (const [id, entry] of Object.entries(this.state.presence)) {
-      const isFresh = entry.online && (now - (entry.lastSeen || 0) <= config.presenceTtlMs);
+    for (const [id, entry] of Object.entries(this.state.presence || {})) {
+      if (!entry || typeof entry !== 'object') continue;
+      const isFresh = Boolean(entry.online) && now - (Number(entry.lastSeen) || 0) <= ttl;
       out[id] = {
         ...entry,
         online: isFresh
@@ -105,24 +123,27 @@ class SanadStore {
 
   saveMessage(msg) {
     if (!msg || !msg.id) return null;
-    const idx = this.state.messages.findIndex((m) => m.id === msg.id);
+    const msgId = String(msg.id).trim();
+    if (!msgId) return null;
+
+    const idx = this.state.messages.findIndex((m) => m && m.id === msgId);
     const normalized = {
-      id: msg.id,
-      clientMsgId: msg.clientMsgId || msg.id,
-      from: msg.from || '',
-      fromName: msg.fromName || '',
-      to: msg.to || '',
-      groupId: msg.groupId || '',
-      channel: msg.channel || (msg.groupId ? 'group' : 'direct'),
-      kind: msg.kind || 'text', // text | audio | image | file | system
-      text: msg.text || '',
-      mediaUrl: msg.mediaUrl || '',
-      mediaName: msg.mediaName || '',
-      mediaType: msg.mediaType || '',
-      mediaSize: msg.mediaSize || 0,
-      durationSec: msg.durationSec || 0,
+      id: msgId,
+      clientMsgId: String(msg.clientMsgId || msgId).trim(),
+      from: String(msg.from || '').trim(),
+      fromName: String(msg.fromName || '').trim(),
+      to: String(msg.to || '').trim(),
+      groupId: String(msg.groupId || '').trim(),
+      channel: String(msg.channel || (msg.groupId ? 'group' : 'direct')).trim(),
+      kind: String(msg.kind || 'text').trim(),
+      text: msg.text !== undefined && msg.text !== null ? String(msg.text) : '',
+      mediaUrl: String(msg.mediaUrl || '').trim(),
+      mediaName: String(msg.mediaName || '').trim(),
+      mediaType: String(msg.mediaType || '').trim(),
+      mediaSize: Number(msg.mediaSize) || 0,
+      durationSec: Number(msg.durationSec) || 0,
       replyTo: msg.replyTo || null,
-      status: msg.status || 'sent',
+      status: String(msg.status || 'sent').trim(),
       editedAt: msg.editedAt || null,
       deletedForAll: Boolean(msg.deletedForAll),
       timestamp: Number(msg.timestamp || Date.now())
@@ -136,8 +157,8 @@ class SanadStore {
       };
     } else {
       this.state.messages.push(normalized);
-      if (this.state.messages.length > 5000) {
-        this.state.messages = this.state.messages.slice(-5000);
+      if (this.state.messages.length > MAX_STORED_MESSAGES) {
+        this.state.messages = this.state.messages.slice(-MAX_STORED_MESSAGES);
       }
     }
     this.persist();
@@ -145,28 +166,45 @@ class SanadStore {
   }
 
   updateMessageStatus(msgId, status) {
-    const idx = this.state.messages.findIndex((m) => m.id === msgId || m.clientMsgId === msgId);
+    const cleanId = String(msgId || '').trim();
+    if (!cleanId) return null;
+    const idx = this.state.messages.findIndex(
+      (m) => m && (m.id === cleanId || m.clientMsgId === cleanId)
+    );
     if (idx < 0) return null;
     const rank = { pending: 0, sent: 1, delivered: 2, read: 3 };
     const current = this.state.messages[idx].status || 'sent';
-    if ((rank[status] ?? 0) >= (rank[current] ?? 0) || status === 'edited' || status === 'deleted') {
+    if (
+      (rank[status] ?? 0) >= (rank[current] ?? 0) ||
+      status === 'edited' ||
+      status === 'deleted' ||
+      status === 'failed'
+    ) {
       this.state.messages[idx].status = status;
       this.persist();
     }
     return this.state.messages[idx];
   }
 
-  editOrDeleteMessage(payload) {
-    const targetId = payload.msgId || payload.id;
-    const idx = this.state.messages.findIndex((m) => m.id === targetId || m.clientMsgId === targetId);
+  editOrDeleteMessage(payload = {}) {
+    const targetId = String(payload.msgId || payload.id || '').trim();
+    if (!targetId) return null;
+    const idx = this.state.messages.findIndex(
+      (m) => m && (m.id === targetId || m.clientMsgId === targetId)
+    );
     if (idx < 0) return null;
     if (payload.action === 'delete') {
       this.state.messages[idx].deletedForAll = true;
       this.state.messages[idx].text = 'تم حذف هذه الرسالة';
       this.state.messages[idx].mediaUrl = '';
+      this.state.messages[idx].mediaName = '';
+      this.state.messages[idx].status = 'deleted';
     } else if (payload.action === 'edit') {
-      this.state.messages[idx].text = payload.text || this.state.messages[idx].text;
+      if (payload.text !== undefined) {
+        this.state.messages[idx].text = String(payload.text);
+      }
       this.state.messages[idx].editedAt = Date.now();
+      this.state.messages[idx].status = 'edited';
     }
     this.persist();
     return this.state.messages[idx];
@@ -174,44 +212,57 @@ class SanadStore {
 
   upsertGroup(groupObj) {
     if (!groupObj || !groupObj.id) return null;
-    const existing = this.state.groups[groupObj.id] || {};
+    const gid = String(groupObj.id).trim();
+    if (!gid) return null;
+    const existing = this.state.groups[gid] || {};
     const members = Array.isArray(groupObj.members)
-      ? Array.from(new Set(groupObj.members.filter(Boolean)))
-      : (existing.members || []);
+      ? Array.from(new Set(groupObj.members.filter(Boolean).map((m) => String(m).trim())))
+      : existing.members || [];
     const merged = {
       ...existing,
       ...groupObj,
-      id: groupObj.id,
-      name: groupObj.name || existing.name || 'مجموعة سند',
+      id: gid,
+      name: String(groupObj.name || existing.name || 'مجموعة سند').trim(),
       description: groupObj.description ?? existing.description ?? '',
       members,
-      admins: Array.isArray(groupObj.admins) ? groupObj.admins : (existing.admins || members.slice(0, 1)),
+      admins: Array.isArray(groupObj.admins)
+        ? groupObj.admins
+        : existing.admins || members.slice(0, 1),
       updatedAt: Date.now()
     };
-    this.state.groups[groupObj.id] = merged;
+    this.state.groups[gid] = merged;
     this.persist();
     return merged;
   }
 
   queryMessages({ peerId = '', groupId = '', since = 0, limit = 200 } = {}) {
     const sinceNum = Number(since) || 0;
+    const cleanPeer = String(peerId || '').trim();
+    const cleanGroup = String(groupId || '').trim();
+    const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000);
+
     return this.state.messages
       .filter((m) => {
-        if (sinceNum && m.timestamp <= sinceNum) return false;
-        if (groupId) return m.groupId === groupId;
-        if (peerId) {
-          return !m.groupId && (m.from === peerId || m.to === peerId);
+        if (!m || typeof m !== 'object') return false;
+        if (sinceNum && Number(m.timestamp || 0) <= sinceNum) return false;
+        if (cleanGroup) return m.groupId === cleanGroup;
+        if (cleanPeer) {
+          return !m.groupId && (m.from === cleanPeer || m.to === cleanPeer);
         }
         return true;
       })
-      .slice(-Math.min(Math.max(Number(limit) || 200, 1), 1000));
+      .slice(-safeLimit);
   }
 
   addPushSubscription(sub) {
     if (!sub || !sub.endpoint) return;
-    const filtered = this.state.pushSubscriptions.filter((item) => item.endpoint !== sub.endpoint);
-    filtered.push({ ...sub, updatedAt: Date.now() });
-    this.state.pushSubscriptions = filtered.slice(-500);
+    const endpoint = String(sub.endpoint).trim();
+    if (!endpoint) return;
+    const filtered = this.state.pushSubscriptions.filter(
+      (item) => item && item.endpoint !== endpoint
+    );
+    filtered.push({ ...sub, endpoint, updatedAt: Date.now() });
+    this.state.pushSubscriptions = filtered.slice(-MAX_PUSH_SUBSCRIPTIONS);
     this.persist();
   }
 }

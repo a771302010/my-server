@@ -4,13 +4,17 @@ const fs = require('fs');
 const path = require('path');
 const { DATA_DIR, STATE_FILE } = require('../config/settings');
 
-function ensureDataDir() {
+function ensureStorageDirs() {
   if (DATA_DIR && !fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
+  const stateParentDir = STATE_FILE ? path.dirname(STATE_FILE) : '';
+  if (stateParentDir && !fs.existsSync(stateParentDir)) {
+    fs.mkdirSync(stateParentDir, { recursive: true });
+  }
 }
 
-ensureDataDir();
+ensureStorageDirs();
 
 const TIER_CATALOG = Object.freeze({
   ESS: Object.freeze({
@@ -110,7 +114,12 @@ function isPlainObject(value) {
 }
 
 function resolveObject(candidate, fallbackKey) {
-  return isPlainObject(candidate) ? candidate : cloneDefault(fallbackKey);
+  const fallback = cloneDefault(fallbackKey);
+  if (!isPlainObject(candidate)) return fallback;
+  if (fallbackKey === 'radio' || fallbackKey === 'marketAndWeather') {
+    return { ...fallback, ...candidate };
+  }
+  return candidate;
 }
 
 function resolveArray(candidate, fallbackKey, allowEmpty = true) {
@@ -122,7 +131,7 @@ function resolveArray(candidate, fallbackKey, allowEmpty = true) {
 
 function loadState() {
   try {
-    ensureDataDir();
+    ensureStorageDirs();
     if (!fs.existsSync(STATE_FILE)) {
       const initial = JSON.parse(JSON.stringify(DEFAULT_STATE));
       fs.writeFileSync(STATE_FILE, JSON.stringify(initial, null, 2), 'utf8');
@@ -131,23 +140,34 @@ function loadState() {
 
     const raw = fs.readFileSync(STATE_FILE, 'utf8');
     const parsed = JSON.parse(raw || '{}');
+    const safeParsed = isPlainObject(parsed) ? parsed : {};
 
     return {
-      cards: resolveObject(parsed.cards, 'cards'),
-      sessions: resolveObject(parsed.sessions, 'sessions'),
-      dispatchLogs: resolveArray(parsed.dispatchLogs, 'dispatchLogs', true),
-      auditLog: resolveArray(parsed.auditLog, 'auditLog', true),
-      messages: resolveArray(parsed.messages, 'messages', false),
-      radio: resolveObject(parsed.radio, 'radio'),
-      marketAndWeather: resolveObject(parsed.marketAndWeather, 'marketAndWeather'),
-      freeClaimsByEmail: resolveObject(parsed.freeClaimsByEmail, 'freeClaimsByEmail'),
-      freeClaimsByPhone: resolveObject(parsed.freeClaimsByPhone, 'freeClaimsByPhone'),
-      freeClaimsByDevice: resolveObject(parsed.freeClaimsByDevice, 'freeClaimsByDevice'),
-      paidOrders: resolveArray(parsed.paidOrders, 'paidOrders', true)
+      cards: resolveObject(safeParsed.cards, 'cards'),
+      sessions: resolveObject(safeParsed.sessions, 'sessions'),
+      dispatchLogs: resolveArray(safeParsed.dispatchLogs, 'dispatchLogs', true),
+      auditLog: resolveArray(safeParsed.auditLog, 'auditLog', true),
+      messages: resolveArray(safeParsed.messages, 'messages', false),
+      radio: resolveObject(safeParsed.radio, 'radio'),
+      marketAndWeather: resolveObject(safeParsed.marketAndWeather, 'marketAndWeather'),
+      freeClaimsByEmail: resolveObject(safeParsed.freeClaimsByEmail, 'freeClaimsByEmail'),
+      freeClaimsByPhone: resolveObject(safeParsed.freeClaimsByPhone, 'freeClaimsByPhone'),
+      freeClaimsByDevice: resolveObject(safeParsed.freeClaimsByDevice, 'freeClaimsByDevice'),
+      paidOrders: resolveArray(safeParsed.paidOrders, 'paidOrders', true)
     };
   } catch (err) {
     console.error('[SANAD-STORE] Load fallback error:', err && err.message ? err.message : err);
-    return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    try {
+      if (STATE_FILE && fs.existsSync(STATE_FILE)) {
+        fs.renameSync(STATE_FILE, `${STATE_FILE}.corrupt-${Date.now()}.bak`);
+      }
+    } catch (_) {}
+    const fallbackState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    try {
+      ensureStorageDirs();
+      fs.writeFileSync(STATE_FILE, JSON.stringify(fallbackState, null, 2), 'utf8');
+    } catch (_) {}
+    return fallbackState;
   }
 }
 
@@ -155,7 +175,7 @@ const state = loadState();
 
 function saveState() {
   try {
-    ensureDataDir();
+    ensureStorageDirs();
     const serialized = JSON.stringify(state, null, 2);
     const tempPath = `${STATE_FILE}.${process.pid}.tmp`;
     fs.writeFileSync(tempPath, serialized, 'utf8');

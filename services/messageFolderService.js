@@ -1,8 +1,8 @@
 'use strict';
 
-const DEFAULT_FOLDERS = ['inbox', 'alerts', 'sent', 'starred', 'archive'];
+const DEFAULT_FOLDERS = Object.freeze(['inbox', 'alerts', 'sent', 'starred', 'archive']);
 
-const ALERT_KEYWORDS = [
+const ALERT_KEYWORDS = Object.freeze([
   'تنبيه',
   'عاجل',
   'تحذير',
@@ -13,14 +13,24 @@ const ALERT_KEYWORDS = [
   'warning',
   'emergency',
   'critical'
-];
+]);
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
 
 function normalizeFolder(folder) {
   const clean = String(folder || '').trim().toLowerCase();
   return DEFAULT_FOLDERS.includes(clean) ? clean : 'inbox';
 }
 
-function toTimestampMs(rawDate) {
+function toTimestampMs(itemOrDate) {
+  const rawDate =
+    itemOrDate && typeof itemOrDate === 'object'
+      ? itemOrDate.createdAt || itemOrDate.updatedAt || itemOrDate.timestamp || ''
+      : itemOrDate;
   if (!rawDate) return 0;
   const ms = new Date(rawDate).getTime();
   return Number.isFinite(ms) ? ms : 0;
@@ -64,6 +74,20 @@ function suggestFolderWithAI(item, aiClassifier = null) {
   if (typeof aiClassifier === 'function') {
     try {
       const suggested = aiClassifier(item);
+      if (suggested && typeof suggested !== 'object' && DEFAULT_FOLDERS.includes(String(suggested).trim().toLowerCase())) {
+        return normalizeFolder(suggested);
+      }
+    } catch (_) {
+      // الرجوع للتصنيف القواعدي الآمن عند فشل المساعد الاختياري
+    }
+  }
+  return classifyMessage(item);
+}
+
+async function suggestFolderWithAIAsync(item, aiClassifier = null) {
+  if (typeof aiClassifier === 'function') {
+    try {
+      const suggested = await aiClassifier(item);
       if (suggested && DEFAULT_FOLDERS.includes(String(suggested).trim().toLowerCase())) {
         return normalizeFolder(suggested);
       }
@@ -80,19 +104,19 @@ function listMessagesByFolder(messages = [], folder = 'inbox') {
 
   return list
     .filter((msg) => msg && typeof msg === 'object' && classifyMessage(msg) === target)
-    .sort((a, b) => toTimestampMs(b.createdAt) - toTimestampMs(a.createdAt));
+    .sort((a, b) => toTimestampMs(b) - toTimestampMs(a));
 }
 
 function searchMessagesInFolder(messages = [], folder = 'inbox', query = '') {
   const items = listMessagesByFolder(messages, folder);
-  const term = String(query || '').trim().toLowerCase();
+  const term = toAsciiDigits(query || '').trim().toLowerCase();
   if (!term) return items;
 
   return items.filter((msg) => {
-    const text = String(msg.text || '').toLowerCase();
-    const sender = String(msg.sender || '').toLowerCase();
-    const fileName = String(msg.fileName || '').toLowerCase();
-    const type = String(msg.type || '').toLowerCase();
+    const text = toAsciiDigits(msg.text || '').toLowerCase();
+    const sender = toAsciiDigits(msg.sender || '').toLowerCase();
+    const fileName = toAsciiDigits(msg.fileName || '').toLowerCase();
+    const type = toAsciiDigits(msg.type || '').toLowerCase();
     return (
       text.includes(term) ||
       sender.includes(term) ||
@@ -137,7 +161,7 @@ function summarizeFolder(messages = [], folder = 'inbox') {
     total: items.length,
     voiceCount,
     attachmentCount,
-    latestAt: items.length > 0 ? items[0].createdAt || null : null
+    latestAt: items.length > 0 ? items[0].createdAt || items[0].updatedAt || null : null
   };
 }
 
@@ -153,6 +177,7 @@ module.exports = {
   normalizeFolder,
   classifyMessage,
   suggestFolderWithAI,
+  suggestFolderWithAIAsync,
   listMessagesByFolder,
   searchMessagesInFolder,
   countByFolder,

@@ -26,6 +26,8 @@ body {
   width: 100%;
   height: 100dvh;
   overflow: hidden;
+  direction: rtl;
+  text-align: start;
   background:
     radial-gradient(circle at 85% 8%, rgba(29, 78, 216, 0.16), transparent 40%),
     radial-gradient(circle at 12% 92%, rgba(14, 116, 144, 0.18), transparent 45%),
@@ -88,11 +90,15 @@ body {
   font-size: 11px;
   color: var(--text-sub);
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hub-actions {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .round-btn {
@@ -106,6 +112,7 @@ body {
   cursor: pointer;
   display: grid;
   place-items: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .round-btn:hover {
@@ -131,6 +138,7 @@ body {
   font-weight: 700;
   cursor: pointer;
   font-family: inherit;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
 .hub-tab.active {
@@ -181,6 +189,7 @@ body {
   background: var(--bg-card);
   border: 1px solid rgba(56, 189, 248, 0.16);
   cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .thread-item:hover {
@@ -280,6 +289,12 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .btn-primary {
@@ -320,6 +335,13 @@ textarea {
 input:focus,
 textarea:focus {
   border-color: var(--cyan);
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
 }
 
 .chat-stage {
@@ -374,6 +396,7 @@ textarea:focus {
   border: 1px solid var(--border);
   background: var(--bg-card);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .msg-bubble.mine {
@@ -442,8 +465,30 @@ textarea:focus {
   pointer-events: none;
   transition: opacity 0.2s ease;
   z-index: 80;
+  max-width: 90vw;
+  text-align: center;
 }
 
 .hub-toast.show {
   opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .hub-header {
+    padding: 10px 12px;
+  }
+
+  .hub-title {
+    font-size: 15px;
+  }
+
+  .hub-tab {
+    font-size: 11.5px;
+    padding: 9px 4px;
+  }
+
+  .msg-bubble {
+    max-width: 90%;
+    font-size: 13.5px;
+  }
 }

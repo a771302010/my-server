@@ -7,12 +7,18 @@ const MAX_GROUP_MESSAGES = 300;
 const MAX_AUDIO_DATA_CHARS = 2600000;
 const MAX_ATTACHMENT_DATA_CHARS = 3600000;
 
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
 function normalizeId(rawId) {
   return String(rawId || '').trim().toUpperCase();
 }
 
 function normalizeCard(rawCard) {
-  return String(rawCard || '').replace(/\D/g, '').trim();
+  return toAsciiDigits(rawCard).replace(/\D/g, '').trim();
 }
 
 function sanitizeFileName(rawName) {
@@ -38,6 +44,16 @@ function sanitizeAttachmentData(rawData) {
     return '';
   }
   return str;
+}
+
+function sanitizeAudioUrl(rawUrl) {
+  const clean = String(rawUrl || '').trim();
+  if (!clean) return '';
+  if (/^https?:\/\//i.test(clean)) return clean.slice(0, 500);
+  if ((clean.startsWith('/') || clean.startsWith('./')) && !clean.startsWith('//')) {
+    return clean.slice(0, 500);
+  }
+  return '';
 }
 
 function ensureGroupsStore(stateObj) {
@@ -71,6 +87,7 @@ function createGroup(
     [cleanOwnerCard, ...(Array.isArray(members) ? members.map(normalizeCard) : [])].filter(Boolean)
   );
 
+  const nowIso = new Date().toISOString();
   const group = {
     id: 'GRP-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
     name: cleanName.slice(0, 100),
@@ -79,8 +96,8 @@ function createGroup(
     ownerName: String(ownerName || '').trim().slice(0, 100),
     members: Array.from(memberSet),
     messages: [],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    createdAt: nowIso,
+    updatedAt: nowIso
   };
 
   groups.unshift(group);
@@ -131,10 +148,16 @@ function addMemberToGroup(stateObj, { groupId, memberCard } = {}) {
     return { ok: false, code: 'INVALID_MEMBER_CARD', message: 'رقم بطاقة العضو غير صحيح.' };
   }
 
-  group.members = Array.isArray(group.members) ? group.members : [];
-  if (!group.members.includes(cleanCard)) {
-    group.members.push(cleanCard);
+  const currentMembers = Array.isArray(group.members)
+    ? group.members.map(normalizeCard).filter(Boolean)
+    : [];
+
+  if (!currentMembers.includes(cleanCard)) {
+    currentMembers.push(cleanCard);
+    group.members = currentMembers;
     group.updatedAt = new Date().toISOString();
+  } else {
+    group.members = currentMembers;
   }
 
   return { ok: true, group };
@@ -155,9 +178,9 @@ function removeMemberFromGroup(stateObj, { groupId, memberCard } = {}) {
     return { ok: false, code: 'CANNOT_REMOVE_OWNER', message: 'لا يمكن إزالة مالك المجموعة.' };
   }
 
-  group.members = (Array.isArray(group.members) ? group.members : []).filter(
-    (m) => normalizeCard(m) !== cleanCard
-  );
+  group.members = (Array.isArray(group.members) ? group.members : [])
+    .map(normalizeCard)
+    .filter((m) => m && m !== cleanCard);
   group.updatedAt = new Date().toISOString();
 
   return { ok: true, group };
@@ -196,12 +219,7 @@ function postGroupMessage(
 
   const cleanFileName = sanitizeFileName(fileName);
   const cleanMimeType = String(mimeType || '').trim().slice(0, 100);
-
-  const rawUrl = String(audioUrl || '').trim();
-  const cleanUrl =
-    rawUrl && (/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('/'))
-      ? rawUrl.slice(0, 500)
-      : '';
+  const cleanUrl = sanitizeAudioUrl(audioUrl);
 
   const hasAudio = Boolean(cleanAudio || cleanUrl);
   const hasAttachment = Boolean(cleanAttachment || cleanFileName);

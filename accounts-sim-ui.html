@@ -1,5 +1,5 @@
 <!-- Sanad SIM & Identity Protocol (SSIP) Accounts UI -- Arabic / English -->
-<div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs">
+<div class="bg-[#17242d] border border-[#253845] p-4 rounded-2xl space-y-3 text-xs" dir="rtl">
     <div class="flex items-center justify-between gap-2 flex-wrap">
         <div>
             <h2 class="text-sm font-bold text-[#8fd8c7]">بروتوكول شرائح سند الرسمي • Sanad SIM Protocol (SSIP)</h2>
@@ -12,8 +12,8 @@
         <div class="font-bold text-[#7ad7be]">استمارة إصدار شريحة سند • Official SIM Issuance Form</div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input type="text" id="sim-applicant-name" placeholder="الاسم الكامل أو اسم الشركة / البنك * | Full / Entity Name" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
-            <select id="sim-role-type" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <input type="text" id="sim-applicant-name" autocomplete="name" placeholder="الاسم الكامل أو اسم الشركة / البنك * | Full / Entity Name" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <select id="sim-role-type" aria-label="نوع الجهة | Role Type" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
                 <option value="individual">فرد | Individual</option>
                 <option value="company">شركة / مؤسسة | Company</option>
                 <option value="bank">بنك / جهة مالية | Bank / Financial</option>
@@ -22,13 +22,13 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <select id="sim-tier-select" onchange="onSimTierChange()" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <select id="sim-tier-select" aria-label="فئة الشريحة | SIM Tier" onchange="onSimTierChange()" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
                 <option value="gift_year1">هدية مجانية (رقم واحد -- السنة الأولى) | Free Gift (1st Year)</option>
                 <option value="silver">شريحة سند الفضية (مدفوعة) | Silver SIM (Paid)</option>
                 <option value="gold">شريحة سند الذهبية (شركات / بنوك) | Gold SIM (Corporate)</option>
                 <option value="enterprise_888">شريحة سند المؤسسية 888 (VIP) | 888 Enterprise SIM</option>
             </select>
-            <select id="sim-channel-select" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
+            <select id="sim-channel-select" aria-label="قناة التوجيه | Routing Channel" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
                 <option value="auto">توجيه تلقائي (واتساب / واتساب أعمال / فايبر / حسب الرقم)</option>
                 <option value="sanad_sms">رسالة عبر منظومة سند | Sanad Message</option>
                 <option value="sanad_call">اتصال عبر منظومة سند | Sanad Call</option>
@@ -39,12 +39,12 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <input type="text" id="sim-contact-phone" oninput="normalizeDigitsInInput(this)" placeholder="رقم الجوال أو معرّف التواصل | Phone / ID" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
+            <input type="text" id="sim-contact-phone" inputmode="tel" oninput="if (typeof normalizeDigitsInInput === 'function') normalizeDigitsInInput(this)" placeholder="رقم الجوال أو معرّف التواصل | Phone / ID" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white font-mono">
             <input type="text" id="sim-purpose" placeholder="الغرض من الشريحة | Usage Purpose" class="bg-[#17242d] border border-[#2b404e] rounded-xl px-3 py-2 text-xs text-white">
         </div>
 
         <div id="sim-payment-ref-wrap" class="hidden">
-            <input type="text" id="sim-payment-ref" placeholder="رقم الحوالة أو مرجع السداد | Payment Reference (Silver/Gold/888)" class="w-full bg-[#17242d] border border-[#2c5c53] rounded-xl px-3 py-2 text-xs text-white font-mono">
+            <input type="text" id="sim-payment-ref" oninput="if (typeof normalizeDigitsInInput === 'function') normalizeDigitsInInput(this)" placeholder="رقم الحوالة أو مرجع السداد | Payment Reference (Silver/Gold/888)" class="w-full bg-[#17242d] border border-[#2c5c53] rounded-xl px-3 py-2 text-xs text-white font-mono">
         </div>
 
         <label class="flex items-center gap-2 text-[11px] text-[#c7d8e0] cursor-pointer">
@@ -52,7 +52,7 @@
             <span>أُقر بصحة البيانات وألتزم ببروتوكول سند | I confirm accuracy &amp; accept SSIP rules.</span>
         </label>
 
-        <button type="button" id="btn-issue-sim" onclick="submitOfficialSimRequest()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] text-white py-2 px-3 rounded-xl text-xs font-semibold">
+        <button type="button" id="btn-issue-sim" onclick="submitOfficialSimRequest()" class="w-full bg-[#237a69] hover:bg-[#2a8f7b] disabled:opacity-50 text-white py-2 px-3 rounded-xl text-xs font-semibold transition">
             <i class="fa-solid fa-id-badge ml-1"></i>إصدار الشريحة والبطاقة الرسمية | Issue Official SIM Card
         </button>
     </div>

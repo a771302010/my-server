@@ -5,8 +5,9 @@ const MAX_PHONE_DIGITS = 15;
 const MAX_EMAIL_LENGTH = 254;
 const SUBSCRIBER_NUMBER_LENGTH = 8;
 const SUBSCRIBER_NUMBER_PREFIX = '88';
+const CHAIRMAN_CARD_NUMBER = '88888888';
 const ACTIVATION_CODE_LENGTH = 4;
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
@@ -20,7 +21,7 @@ function normalizeEmail(email) {
 
 function isValidEmail(email) {
   const v = normalizeEmail(email);
-  if (!v || v.length > MAX_EMAIL_LENGTH) return false;
+  if (!v || v.length > MAX_EMAIL_LENGTH || v.includes('..')) return false;
   return EMAIL_REGEX.test(v);
 }
 
@@ -49,6 +50,10 @@ function isValidSubscriberNumber(rawNumber) {
     normalized.length === SUBSCRIBER_NUMBER_LENGTH &&
     normalized.startsWith(SUBSCRIBER_NUMBER_PREFIX)
   );
+}
+
+function isChairmanCard(rawNumber) {
+  return normalizeSubscriberNumber(rawNumber) === CHAIRMAN_CARD_NUMBER;
 }
 
 // كود التفعيل من 4 أرقام
@@ -117,12 +122,14 @@ function validateContactRule({ email, phone } = {}) {
 }
 
 module.exports = {
+  CHAIRMAN_CARD_NUMBER,
   normalizeEmail,
   isValidEmail,
   normalizePhone,
   isValidPhone,
   normalizeSubscriberNumber,
   isValidSubscriberNumber,
+  isChairmanCard,
   normalizeActivationCode,
   isValidActivationCode,
   validateContactRule

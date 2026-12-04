@@ -3,8 +3,8 @@
 const crypto = require('crypto');
 
 const MAX_CALL_HISTORY = 300;
-const ALLOWED_STATUSES = ['ringing', 'active', 'ended', 'missed', 'rejected'];
-const ALLOWED_CALL_TYPES = ['voice', 'video'];
+const ALLOWED_STATUSES = Object.freeze(['ringing', 'active', 'ended', 'missed', 'rejected']);
+const ALLOWED_CALL_TYPES = Object.freeze(['voice', 'video']);
 const TERMINAL_STATUSES = new Set(['ended', 'missed', 'rejected']);
 
 function toAsciiDigits(value) {
@@ -86,6 +86,13 @@ function startVoiceCall(
       message: 'رقم البطاقة المطلوب أو وجهة الاتصال مطلوبة.'
     };
   }
+  if (cleanCallee && !isValidSanadCard(cleanCallee) && !cleanTarget) {
+    return {
+      ok: false,
+      code: 'INVALID_CALLEE_CARD',
+      message: 'رقم البطاقة المطلوب يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
+    };
+  }
 
   const calls = ensureCallsStore(stateObj);
   const normalizedType = normalizeCallType(callType);
@@ -94,8 +101,8 @@ function startVoiceCall(
     callType: normalizedType,
     callerCard: cleanCaller,
     callerName: String(callerName || '').trim().slice(0, 100) || `بطاقة ${cleanCaller}`,
-    calleeCard: cleanCallee,
-    calleeTarget: cleanTarget || (cleanCallee ? `بطاقة ${cleanCallee}` : ''),
+    calleeCard: isValidSanadCard(cleanCallee) ? cleanCallee : '',
+    calleeTarget: cleanTarget || (isValidSanadCard(cleanCallee) ? `بطاقة ${cleanCallee}` : cleanCallee),
     channel: String(channel || 'web').trim().toLowerCase().slice(0, 32) || 'web',
     status: 'ringing',
     durationSec: 0,
@@ -129,7 +136,7 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
     return { ok: false, code: 'CALL_NOT_FOUND', message: 'المكالمة غير موجودة.' };
   }
 
-  if (TERMINAL_STATUSES.has(call.status) && nextStatus === 'ringing') {
+  if (TERMINAL_STATUSES.has(call.status) && !TERMINAL_STATUSES.has(nextStatus)) {
     return { ok: true, call };
   }
 

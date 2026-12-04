@@ -1,5 +1,11 @@
 'use strict';
 
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
 const DEFAULT_REGIONS = Object.freeze({
   YE: Object.freeze({
     countryCode: 'YE',
@@ -67,8 +73,10 @@ const DEFAULT_REGIONS = Object.freeze({
 });
 
 function toFiniteOrNull(val) {
-  if (val === undefined || val === null || String(val).trim() === '') return null;
-  const num = Number(val);
+  if (val === undefined || val === null) return null;
+  const cleaned = toAsciiDigits(val).trim();
+  if (!cleaned) return null;
+  const num = Number(cleaned);
   return Number.isFinite(num) ? num : null;
 }
 
@@ -83,7 +91,7 @@ function normalizeRegionContext(input = {}) {
 
   return {
     countryCode: DEFAULT_REGIONS[rawCode] ? rawCode : base.countryCode,
-    countryNameAr: src.countryNameAr || base.countryNameAr,
+    countryNameAr: String(src.countryNameAr || base.countryNameAr).trim() || base.countryNameAr,
     city: String(src.city || '').trim() || base.city,
     timezone: String(src.timezone || '').trim() || base.timezone,
     lat: lat !== null ? lat : base.lat,
@@ -98,18 +106,21 @@ function buildGlobalMarketSnapshot(items = []) {
     updatedAt: new Date().toISOString(),
     source: 'SANAD-GLOBAL-MARKET-HUB',
     currencyBase: 'USD',
-    items: list.map((item) => {
-      const change = Number(item && item.changePercent);
-      const safeChange = Number.isFinite(change) ? change : 0;
-      return {
-        symbol: String((item && item.symbol) || '').trim(),
-        name: String((item && item.name) || '').trim(),
-        price: Number(item && item.price) || 0,
-        currency: String((item && item.currency) || 'USD').trim(),
-        changePercent: safeChange,
-        trend: safeChange > 0 ? 'up' : safeChange < 0 ? 'down' : 'flat'
-      };
-    }),
+    items: list
+      .filter((item) => item && typeof item === 'object')
+      .map((item) => {
+        const change = toFiniteOrNull(item.changePercent);
+        const safeChange = change !== null ? change : 0;
+        const priceNum = toFiniteOrNull(item.price);
+        return {
+          symbol: String(item.symbol || '').trim(),
+          name: String(item.name || '').trim(),
+          price: priceNum !== null ? priceNum : 0,
+          currency: String(item.currency || 'USD').trim() || 'USD',
+          changePercent: safeChange,
+          trend: safeChange > 0 ? 'up' : safeChange < 0 ? 'down' : 'flat'
+        };
+      }),
     marketNote: ''
   };
 }
@@ -130,8 +141,8 @@ function buildComprehensiveWeatherSnapshot(region, defaults = {}) {
       seaState: String(d.seaState || 'متابعة بحرية عامة').trim(),
       waveHeightMeters: toFiniteOrNull(d.waveHeightMeters) ?? 1.0,
       tideStatus: String(d.tideStatus || 'مستقر').trim(),
-      nextHighTide: String(d.nextHighTide || '--:--').trim(),
-      nextLowTide: String(d.nextLowTide || '--:--').trim()
+      nextHighTide: toAsciiDigits(d.nextHighTide || '--:--').trim() || '--:--',
+      nextLowTide: toAsciiDigits(d.nextLowTide || '--:--').trim() || '--:--'
     }
   };
 }
@@ -145,11 +156,11 @@ function buildPrayerTimesSnapshot(region, prayers = {}) {
     timezone: safeRegion.timezone,
     updatedAt: new Date().toISOString(),
     timings: {
-      fajr: String(p.fajr || '05:08').trim(),
-      dhuhr: String(p.dhuhr || '11:56').trim(),
-      asr: String(p.asr || '15:12').trim(),
-      maghrib: String(p.maghrib || '17:34').trim(),
-      isha: String(p.isha || '18:52').trim()
+      fajr: toAsciiDigits(p.fajr || '05:08').trim() || '05:08',
+      dhuhr: toAsciiDigits(p.dhuhr || '11:56').trim() || '11:56',
+      asr: toAsciiDigits(p.asr || '15:12').trim() || '15:12',
+      maghrib: toAsciiDigits(p.maghrib || '17:34').trim() || '17:34',
+      isha: toAsciiDigits(p.isha || '18:52').trim() || '18:52'
     }
   };
 }
@@ -158,19 +169,20 @@ function buildRadioDirectory() {
   return {
     updatedAt: new Date().toISOString(),
     primaryChannels: [
-      {
+      Object.freeze({
         id: 'sanad-fm-main',
         name: 'راديو سند إف إم',
         streamTitle: 'البث الرئيسي لمنظومة سند',
         mode: 'five_segments_continuous',
         continuousLoop: true,
         status: 'active'
-      }
+      })
     ]
   };
 }
 
 module.exports = {
+  DEFAULT_REGIONS,
   normalizeRegionContext,
   buildGlobalMarketSnapshot,
   buildComprehensiveWeatherSnapshot,

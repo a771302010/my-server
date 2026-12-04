@@ -1,11 +1,12 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v12.6.11';
+const CACHE_NAME = 'sanad-ai-v12.6.12';
 const NETWORK_TIMEOUT_MS = 6000;
 
 const CORE_ASSETS = [
   './',
   './index.html',
+  './client.html',
   './manifest.webmanifest',
   './manifest.json',
   './icons/sanad-icon.svg',
@@ -24,7 +25,15 @@ function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(request, { signal: controller.signal }).finally(() => {
+
+  let reqToFetch = request;
+  try {
+    reqToFetch = new Request(request, { signal: controller.signal });
+  } catch (_) {
+    reqToFetch = request;
+  }
+
+  return fetch(reqToFetch).finally(() => {
     clearTimeout(timer);
   });
 }
@@ -77,12 +86,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname === '/healthz') return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/health' || url.pathname === '/healthz') return;
 
-  // السماح لطلبات النطاقات وملفات الصوت والفيديو بالمرور مباشرة دون اعتراض
+  // السماح لطلبات النطاقات وملفات الصوت والفيديو والقوائم بالمرور مباشرة دون اعتراض
   if (
     req.headers.get('range') ||
-    /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u8|ts)$/i.test(url.pathname)
+    /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u|m3u8|ts)$/i.test(url.pathname)
   ) {
     return;
   }
@@ -108,10 +117,12 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
 
         if (isNavigation) {
-          const fallbackIndex =
+          const fallbackPage =
             (await caches.match('./index.html')) ||
-            (await caches.match('./index.html', { ignoreSearch: true }));
-          if (fallbackIndex) return fallbackIndex;
+            (await caches.match('./index.html', { ignoreSearch: true })) ||
+            (await caches.match('./client.html')) ||
+            (await caches.match('./'));
+          if (fallbackPage) return fallbackPage;
         }
 
         return new Response('Offline / غير متصل بالشبكة', {

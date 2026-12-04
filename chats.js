@@ -1,14 +1,23 @@
 (() => {
+  'use strict';
+
   let mediaRecorder = null;
   let audioChunks = [];
   let recordStartTs = 0;
   let replyDraft = null;
   let typingTimer = null;
+  let visibilityBound = false;
   const sentReadReceipts = new Set();
+
+  function toAsciiDigits(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  }
 
   function formatTime(ts) {
     if (!ts) return '';
-    const n = Number(ts);
+    const n = Number(toAsciiDigits(ts));
     if (!Number.isFinite(n)) return '';
     return new Date(n).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
   }
@@ -22,25 +31,37 @@
   }
 
   function cleanPeerId(val) {
+    const normalized = toAsciiDigits(val || '').trim();
     if (window.SanadState && typeof window.SanadState.cleanId === 'function') {
-      return window.SanadState.cleanId(val || '');
+      return window.SanadState.cleanId(normalized);
     }
-    return String(val || '').trim().toLowerCase();
+    return normalized.toLowerCase();
   }
 
   function getStateSafe() {
     if (!window.SanadState || typeof window.SanadState.getState !== 'function') {
       return { activeAccountId: '', selectedPeerId: '', contacts: [], messages: [] };
     }
-    return window.SanadState.getState() || { activeAccountId: '', selectedPeerId: '', contacts: [], messages: [] };
+    return (
+      window.SanadState.getState() || {
+        activeAccountId: '',
+        selectedPeerId: '',
+        contacts: [],
+        messages: []
+      }
+    );
   }
 
   function getDirectMessages(peerId) {
     const cleanPeer = cleanPeerId(peerId);
+    if (!cleanPeer) return [];
     const st = getStateSafe();
     const msgs = Array.isArray(st.messages) ? st.messages : [];
     return msgs.filter(
-      (m) => m && !m.groupId && (cleanPeerId(m.from) === cleanPeer || cleanPeerId(m.to) === cleanPeer)
+      (m) =>
+        m &&
+        !m.groupId &&
+        (cleanPeerId(m.from) === cleanPeer || cleanPeerId(m.to) === cleanPeer)
     );
   }
 
@@ -57,14 +78,17 @@
       .filter((c) => c && !c.blocked && cleanPeerId(c.id) !== activeId)
       .map((c) => {
         const cid = cleanPeerId(c.id);
-        const pres = (window.SanadState && typeof window.SanadState.getPresenceStatus === 'function')
-          ? window.SanadState.getPresenceStatus(cid)
-          : { label: 'متصل' };
+        const pres =
+          window.SanadState && typeof window.SanadState.getPresenceStatus === 'function'
+            ? window.SanadState.getPresenceStatus(cid)
+            : { label: 'متصل' };
         const selected = cid === selectedPeer ? 'selected' : '';
         return `<option value="${escapeAttribute(cid)}" ${selected}>${escapeHtml(c.name || cid)} (${escapeHtml(cid)}) -- ${escapeHtml(pres.label || '')}</option>`;
       });
 
-    select.innerHTML = options.join('') || `<option value="+967770000002">عبدالله عسيلو (+967770000002)</option>`;
+    select.innerHTML =
+      options.join('') ||
+      `<option value="+967770000002">عبدالله عسيلو (+967770000002)</option>`;
   }
 
   function renderMessages() {
@@ -78,9 +102,10 @@
     const peerId = cleanPeerId(st.selectedPeerId);
     const contacts = Array.isArray(st.contacts) ? st.contacts : [];
     const contact = contacts.find((c) => c && cleanPeerId(c.id) === peerId);
-    const pres = (window.SanadState && typeof window.SanadState.getPresenceStatus === 'function')
-      ? window.SanadState.getPresenceStatus(peerId)
-      : { label: 'متصل' };
+    const pres =
+      window.SanadState && typeof window.SanadState.getPresenceStatus === 'function'
+        ? window.SanadState.getPresenceStatus(peerId)
+        : { label: 'متصل' };
 
     if (headerPeerEl) {
       headerPeerEl.textContent = `${contact?.name || peerId || 'محادثة'} • ${pres.label || ''}`;
@@ -88,55 +113,64 @@
 
     const msgs = getDirectMessages(peerId);
     if (!msgs.length) {
-      listEl.innerHTML = '<div class="empty-hint">لا توجد رسائل بعد في هذه المحادثة. ابدأ بإرسال رسالة نصية أو صوتية أو مرفق.</div>';
+      listEl.innerHTML =
+        '<div class="empty-hint">لا توجد رسائل بعد في هذه المحادثة. ابدأ بإرسال رسالة نصية أو صوتية أو مرفق.</div>';
       return;
     }
 
-    listEl.innerHTML = msgs.map((m) => {
-      const senderClean = cleanPeerId(m.from);
-      const mine = Boolean(myId && senderClean === myId);
-      const bubbleClass = mine ? 'msg-row msg-mine' : 'msg-row msg-theirs';
-      const replyHtml = m.replyTo
-        ? `<div class="msg-reply-box">رد على: ${escapeHtml(m.replyTo.text || 'رسالة')}</div>`
-        : '';
+    listEl.innerHTML = msgs
+      .map((m) => {
+        const senderClean = cleanPeerId(m.from);
+        const mine = Boolean(myId && senderClean === myId);
+        const bubbleClass = mine ? 'msg-row msg-mine' : 'msg-row msg-theirs';
+        const replyHtml = m.replyTo
+          ? `<div class="msg-reply-box">رد على: ${escapeHtml(m.replyTo.text || 'رسالة')}</div>`
+          : '';
 
-      let bodyHtml = '';
-      if (m.deletedForAll) {
-        bodyHtml = `<div class="msg-deleted">تم حذف هذه الرسالة</div>`;
-      } else if (m.kind === 'audio' && m.mediaUrl) {
-        bodyHtml = `
+        let bodyHtml = '';
+        if (m.deletedForAll) {
+          bodyHtml = `<div class="msg-deleted">تم حذف هذه الرسالة</div>`;
+        } else if (m.kind === 'audio' && m.mediaUrl) {
+          const sec = Number(toAsciiDigits(m.durationSec || 0)) || 0;
+          bodyHtml = `
           <div class="msg-audio">
             <audio controls preload="metadata" src="${escapeAttribute(m.mediaUrl)}"></audio>
-            <span class="msg-meta-tag">رسالة صوتية ${m.durationSec ? `(${Number(m.durationSec)}ث)` : ''}</span>
+            <span class="msg-meta-tag">رسالة صوتية ${sec ? `(${sec}ث)` : ''}</span>
           </div>`;
-      } else if (m.kind === 'image' && m.mediaUrl) {
-        bodyHtml = `
+        } else if (m.kind === 'image' && m.mediaUrl) {
+          bodyHtml = `
           <div class="msg-image">
             <img src="${escapeAttribute(m.mediaUrl)}" alt="${escapeAttribute(m.mediaName || 'صورة')}" loading="lazy" />
             ${m.text ? `<div class="msg-caption">${escapeHtml(m.text)}</div>` : ''}
           </div>`;
-      } else if (m.kind === 'file' && m.mediaUrl) {
-        bodyHtml = `
+        } else if (m.kind === 'file' && m.mediaUrl) {
+          bodyHtml = `
           <div class="msg-file">
             <a href="${escapeAttribute(m.mediaUrl)}" target="_blank" rel="noopener">📎 ${escapeHtml(m.mediaName || 'ملف مرفق')}</a>
             ${m.text ? `<div class="msg-caption">${escapeHtml(m.text)}</div>` : ''}
           </div>`;
-      } else {
-        bodyHtml = `<div class="msg-text">${escapeHtml(m.text || '')}</div>`;
-      }
+        } else {
+          bodyHtml = `<div class="msg-text">${escapeHtml(m.text || '')}</div>`;
+        }
 
-      const editedTag = m.editedAt ? ' <span class="msg-edited">(معدّلة)</span>' : '';
-      const actionsHtml = !m.deletedForAll ? `
+        const editedTag = m.editedAt ? ' <span class="msg-edited">(معدّلة)</span>' : '';
+        const actionsHtml = !m.deletedForAll
+          ? `
         <div class="msg-actions">
           <button type="button" class="btn-mini" data-chat-action="reply" data-msg-id="${escapeAttribute(m.id)}">رد</button>
           <button type="button" class="btn-mini" data-chat-action="copy" data-msg-id="${escapeAttribute(m.id)}">نسخ</button>
-          ${mine ? `
+          ${
+            mine
+              ? `
             <button type="button" class="btn-mini" data-chat-action="edit" data-msg-id="${escapeAttribute(m.id)}">تعديل</button>
             <button type="button" class="btn-mini btn-danger-mini" data-chat-action="delete" data-msg-id="${escapeAttribute(m.id)}">حذف</button>
-          ` : ''}
-        </div>` : '';
+          `
+              : ''
+          }
+        </div>`
+          : '';
 
-      return `
+        return `
         <div class="${bubbleClass}" data-id="${escapeAttribute(m.id)}">
           <div class="msg-bubble">
             <div class="msg-sender">${escapeHtml(m.fromName || m.from || '')}</div>
@@ -149,7 +183,8 @@
             ${actionsHtml}
           </div>
         </div>`;
-    }).join('');
+      })
+      .join('');
 
     listEl.scrollTop = listEl.scrollHeight;
 
@@ -184,7 +219,11 @@
 
   function setReplyBanner(msgObj = null) {
     replyDraft = msgObj
-      ? { id: msgObj.id, text: msgObj.text || 'مرفق', fromName: msgObj.fromName || msgObj.from || '' }
+      ? {
+          id: msgObj.id,
+          text: msgObj.text || 'مرفق',
+          fromName: msgObj.fromName || msgObj.from || ''
+        }
       : null;
     const banner = document.getElementById('chat-reply-banner');
     const textEl = document.getElementById('chat-reply-text');
@@ -218,12 +257,16 @@
     if (!text) return;
 
     const st = getStateSafe();
-    const acc = (window.SanadState && typeof window.SanadState.getActiveAccount === 'function')
-      ? window.SanadState.getActiveAccount()
-      : { id: st.activeAccountId, name: st.activeAccountId };
+    const acc =
+      window.SanadState && typeof window.SanadState.getActiveAccount === 'function'
+        ? window.SanadState.getActiveAccount()
+        : { id: st.activeAccountId, name: st.activeAccountId };
     const to = cleanPeerId(st.selectedPeerId);
     const from = cleanPeerId(acc?.id);
-    if (!from || !to) return;
+    if (!from || !to) {
+      alert('يرجى تحديد الحساب النشط والطرف المستهدف قبل إرسال الرسالة.');
+      return;
+    }
 
     const msgId = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const msgObj = {
@@ -269,7 +312,9 @@
         };
         mediaRecorder.onstop = async () => {
           stream.getTracks().forEach((t) => {
-            try { t.stop(); } catch (_) {}
+            try {
+              t.stop();
+            } catch (_) {}
           });
           const durationSec = Math.max(1, Math.round((Date.now() - recordStartTs) / 1000));
           const mimeType = mediaRecorder?.mimeType || 'audio/webm';
@@ -287,9 +332,10 @@
                 blob.type || mimeType
               );
               const st = getStateSafe();
-              const acc = (window.SanadState && typeof window.SanadState.getActiveAccount === 'function')
-                ? window.SanadState.getActiveAccount()
-                : { id: st.activeAccountId, name: st.activeAccountId };
+              const acc =
+                window.SanadState && typeof window.SanadState.getActiveAccount === 'function'
+                  ? window.SanadState.getActiveAccount()
+                  : { id: st.activeAccountId, name: st.activeAccountId };
               const msgId = `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
               window.SanadRealtime?.enqueueAndSendMessage?.({
                 id: msgId,
@@ -320,7 +366,9 @@
         alert(`تعذر تشغيل الميكروفون: ${err?.message || 'خطأ غير معروف'}`);
       }
     } else {
-      try { mediaRecorder.stop(); } catch (_) {}
+      try {
+        mediaRecorder.stop();
+      } catch (_) {}
     }
   }
 
@@ -336,9 +384,10 @@
         );
         const isImg = (file.type || '').startsWith('image/');
         const st = getStateSafe();
-        const acc = (window.SanadState && typeof window.SanadState.getActiveAccount === 'function')
-          ? window.SanadState.getActiveAccount()
-          : { id: st.activeAccountId, name: st.activeAccountId };
+        const acc =
+          window.SanadState && typeof window.SanadState.getActiveAccount === 'function'
+            ? window.SanadState.getActiveAccount()
+            : { id: st.activeAccountId, name: st.activeAccountId };
         const msgId = `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
         const captionInput = document.getElementById('chat-message-input');
         const caption = captionInput?.value.trim() || '';
@@ -393,7 +442,9 @@
       }
     });
 
-    document.getElementById('chat-cancel-reply-btn')?.addEventListener('click', () => setReplyBanner(null));
+    document
+      .getElementById('chat-cancel-reply-btn')
+      ?.addEventListener('click', () => setReplyBanner(null));
     document.getElementById('chat-voice-btn')?.addEventListener('click', toggleVoiceRecording);
     document.getElementById('chat-file-input')?.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
@@ -436,6 +487,17 @@
         }
       }
     });
+
+    if (!visibilityBound && typeof document !== 'undefined') {
+      visibilityBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && mediaRecorder && mediaRecorder.state === 'recording') {
+          try {
+            mediaRecorder.stop();
+          } catch (_) {}
+        }
+      });
+    }
 
     renderMessages();
     if (window.SanadState && typeof window.SanadState.subscribe === 'function') {

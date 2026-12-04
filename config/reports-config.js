@@ -9,8 +9,15 @@ const DEFAULT_SMTP_PORT = 465;
 const SUBMISSION_PORT = 587;
 const DEFAULT_SMTP_TIMEOUT_MS = 15000;
 
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
 function parsePort(rawPort, fallback = DEFAULT_SMTP_PORT) {
-  const num = Number(rawPort);
+  const cleaned = toAsciiDigits(rawPort).trim();
+  const num = Number(cleaned);
   if (Number.isInteger(num) && num > 0 && num <= 65535) {
     return num;
   }
@@ -21,14 +28,23 @@ function parseBoolean(rawValue, fallback = true) {
   if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
     return fallback;
   }
-  const normalized = String(rawValue).trim().toLowerCase();
+  const normalized = toAsciiDigits(rawValue).trim().toLowerCase();
   if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
   if (['false', '0', 'no', 'off'].includes(normalized)) return false;
   return fallback;
 }
 
 function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+  const clean = toAsciiDigits(email).trim();
+  if (!clean || clean.length > 254 || clean.includes('..')) return false;
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(clean);
+}
+
+function extractEmailAddress(rawValue) {
+  const str = String(rawValue || '').trim();
+  const angleMatch = str.match(/<([^<>]+)>/);
+  const candidate = angleMatch ? angleMatch[1].trim() : str;
+  return isValidEmail(candidate) ? candidate : '';
 }
 
 function parseRecipientsList(sourceEnv) {
@@ -42,14 +58,13 @@ function parseRecipientsList(sourceEnv) {
 
   const entries = rawCombined
     .split(/[;,]+/)
-    .map((item) => item.trim())
+    .map((item) => extractEmailAddress(item))
     .filter(Boolean);
 
   const unique = [];
   const seen = new Set();
 
   for (const addr of entries) {
-    if (!isValidEmail(addr)) continue;
     const key = addr.toLowerCase();
     if (!seen.has(key)) {
       seen.add(key);
@@ -63,7 +78,7 @@ function parseRecipientsList(sourceEnv) {
 function parseIntervalMs(sourceEnv) {
   const rawMinutes = sourceEnv.REPORT_INTERVAL_MINUTES;
   if (rawMinutes !== undefined && rawMinutes !== null && String(rawMinutes).trim() !== '') {
-    const mins = Number(rawMinutes);
+    const mins = Number(toAsciiDigits(rawMinutes).trim());
     if (Number.isFinite(mins) && mins > 0) {
       return Math.round(mins * MS_PER_MINUTE);
     }
@@ -71,7 +86,7 @@ function parseIntervalMs(sourceEnv) {
 
   const rawHours = sourceEnv.REPORT_INTERVAL_HOURS;
   if (rawHours !== undefined && rawHours !== null && String(rawHours).trim() !== '') {
-    const hours = Number(rawHours);
+    const hours = Number(toAsciiDigits(rawHours).trim());
     if (Number.isFinite(hours) && hours > 0) {
       return Math.round(hours * MS_PER_HOUR);
     }
@@ -81,7 +96,7 @@ function parseIntervalMs(sourceEnv) {
 }
 
 function parseTimeoutMs(rawTimeout, fallback = DEFAULT_SMTP_TIMEOUT_MS) {
-  const val = Number(rawTimeout);
+  const val = Number(toAsciiDigits(rawTimeout).trim());
   if (Number.isFinite(val) && val >= 1000 && val <= 120000) {
     return Math.round(val);
   }
@@ -100,8 +115,9 @@ function getReportsConfig(env = process.env) {
   const smtpUser = String(sourceEnv.SMTP_USER || '').trim();
   const smtpPass = String(sourceEnv.SMTP_PASS || '').trim();
 
-  const rawFrom = String(sourceEnv.SMTP_FROM || smtpUser || recipient).trim();
-  const smtpFrom = isValidEmail(rawFrom) ? rawFrom : recipient;
+  const rawFrom = String(sourceEnv.SMTP_FROM || '').trim();
+  const validFromAddr = extractEmailAddress(rawFrom) || extractEmailAddress(smtpUser) || recipient;
+  const smtpFrom = rawFrom && extractEmailAddress(rawFrom) ? rawFrom : validFromAddr;
 
   const smtpPort = parsePort(sourceEnv.SMTP_PORT, DEFAULT_SMTP_PORT);
   const defaultSecure = smtpPort === SUBMISSION_PORT ? false : true;

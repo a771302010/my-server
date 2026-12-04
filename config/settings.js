@@ -7,8 +7,16 @@ const DEFAULT_ADMIN_SECRET = 'SANAD-ADMIN-2026';
 const DEFAULT_SYSTEM_NAME = 'منظومة سند للتقنية والاتصالات والأنظمة الذكية';
 const DEFAULT_RELEASE_CODE = 'SND-VER-100';
 
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
 function parsePort(rawPort, fallback = DEFAULT_PORT) {
-  const portNum = Number(rawPort);
+  const cleaned = toAsciiDigits(rawPort).trim();
+  if (!cleaned) return fallback;
+  const portNum = Number(cleaned);
   if (Number.isInteger(portNum) && portNum > 0 && portNum <= 65535) {
     return portNum;
   }
@@ -37,6 +45,8 @@ function resolveDir(envValue, fallbackDir, rootDir) {
 
 const NODE_ENV = String(process.env.NODE_ENV || 'development').trim() || 'development';
 const PORT = parsePort(process.env.PORT, DEFAULT_PORT);
+const RELEASE_CODE =
+  toAsciiDigits(process.env.RELEASE_CODE || '').trim() || DEFAULT_RELEASE_CODE;
 
 const rawAdminSecret = String(process.env.ADMIN_SECRET || '').trim();
 const HAS_CUSTOM_ADMIN_SECRET = Boolean(rawAdminSecret);
@@ -60,7 +70,7 @@ const CALLS_GROUPS_WEBHOOK_URL = parseWebhookUrl(process.env.CALLS_GROUPS_WEBHOO
 module.exports = Object.freeze({
   NODE_ENV,
   SYSTEM_NAME: DEFAULT_SYSTEM_NAME,
-  RELEASE_CODE: DEFAULT_RELEASE_CODE,
+  RELEASE_CODE,
   PORT,
   ADMIN_SECRET,
   HAS_CUSTOM_ADMIN_SECRET,

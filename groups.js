@@ -6,6 +6,12 @@
   let lastRenderedGroupId = '';
   let lastRenderedMsgCount = -1;
 
+  function toAsciiDigits(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  }
+
   function escapeHtml(str = '') {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -20,22 +26,30 @@
   }
 
   function cleanPeerId(val) {
+    const normalized = toAsciiDigits(val || '').trim();
     if (window.SanadState && typeof window.SanadState.cleanId === 'function') {
-      return window.SanadState.cleanId(val || '');
+      return window.SanadState.cleanId(normalized);
     }
-    return String(val || '').trim().toLowerCase();
+    return normalized.toLowerCase();
   }
 
   function getStateSafe() {
     if (!window.SanadState || typeof window.SanadState.getState !== 'function') {
       return { activeAccountId: '', selectedGroupId: '', groups: [], messages: [] };
     }
-    return window.SanadState.getState() || { activeAccountId: '', selectedGroupId: '', groups: [], messages: [] };
+    return (
+      window.SanadState.getState() || {
+        activeAccountId: '',
+        selectedGroupId: '',
+        groups: [],
+        messages: []
+      }
+    );
   }
 
   function formatTime(ts) {
     if (!ts) return '';
-    const n = Number(ts);
+    const n = Number(toAsciiDigits(ts));
     if (!Number.isFinite(n)) return '';
     return new Date(n).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
   }
@@ -63,7 +77,8 @@
     const st = getStateSafe();
     const groups = Array.isArray(st.groups) ? st.groups : [];
     if (!groups.length) return null;
-    return groups.find((g) => g && g.id === st.selectedGroupId) || groups[0] || null;
+    const targetId = String(st.selectedGroupId || '').trim();
+    return groups.find((g) => g && g.id === targetId) || groups[0] || null;
   }
 
   function renderGroups(forceScrollToBottom = false) {
@@ -88,9 +103,10 @@
     }
 
     if (membersEl && activeGrp) {
-      const membersList = Array.isArray(activeGrp.members) && activeGrp.members.length
-        ? activeGrp.members.map((m) => escapeHtml(m)).join(' ، ')
-        : 'لا يوجد';
+      const membersList =
+        Array.isArray(activeGrp.members) && activeGrp.members.length
+          ? activeGrp.members.map((m) => escapeHtml(m)).join(' ، ')
+          : 'لا يوجد';
       const descText = activeGrp.description ? ` -- ${escapeHtml(activeGrp.description)}` : '';
       membersEl.innerHTML = `الأعضاء: ${membersList}${descText}`;
     }
@@ -99,7 +115,8 @@
     if (!activeGrp) {
       lastRenderedGroupId = '';
       lastRenderedMsgCount = 0;
-      msgsEl.innerHTML = '<div class="empty-hint">لا توجد مجموعة محددة. أنشئ مجموعة جديدة للبدء.</div>';
+      msgsEl.innerHTML =
+        '<div class="empty-hint">لا توجد مجموعة محددة. أنشئ مجموعة جديدة للبدء.</div>';
       return;
     }
 
@@ -114,13 +131,14 @@
     const groupChanged = lastRenderedGroupId !== activeGrp.id;
     const countIncreased = gMsgs.length > lastRenderedMsgCount;
 
-    msgsEl.innerHTML = gMsgs.map((m) => {
-      const mine = Boolean(myId && cleanPeerId(m.from) === myId);
-      const timeStr = formatTime(m.timestamp || Date.now());
-      const bodyText = m.deletedForAll
-        ? '<span class="msg-deleted">تم حذف هذه الرسالة</span>'
-        : escapeHtml(m.text || '');
-      return `
+    msgsEl.innerHTML = gMsgs
+      .map((m) => {
+        const mine = Boolean(myId && cleanPeerId(m.from) === myId);
+        const timeStr = formatTime(m.timestamp || Date.now());
+        const bodyText = m.deletedForAll
+          ? '<span class="msg-deleted">تم حذف هذه الرسالة</span>'
+          : escapeHtml(m.text || '');
+        return `
         <div class="msg-row ${mine ? 'msg-mine' : 'msg-theirs'}">
           <div class="msg-bubble">
             <div class="msg-sender">${escapeHtml(m.fromName || m.from || '')}</div>
@@ -131,7 +149,8 @@
             </div>
           </div>
         </div>`;
-    }).join('');
+      })
+      .join('');
 
     if (forceScrollToBottom || groupChanged || countIncreased) {
       msgsEl.scrollTop = msgsEl.scrollHeight;
@@ -153,7 +172,7 @@
 
     const st = getStateSafe();
     const myId = cleanPeerId(st.activeAccountId);
-    const extraMembers = (membersInput?.value || '')
+    const extraMembers = toAsciiDigits(membersInput?.value || '')
       .split(/[,،\s]+/)
       .map((x) => cleanPeerId(x))
       .filter(Boolean);
@@ -187,7 +206,14 @@
     const input = document.getElementById('group-add-member-input');
     const memberId = cleanPeerId(input?.value || '');
     const grp = getActiveGroup();
-    if (!memberId || !grp) return;
+    if (!grp) {
+      notifyGroupMessage('يرجى تحديد مجموعة أولاً.', input);
+      return;
+    }
+    if (!memberId) {
+      notifyGroupMessage('يرجى إدخال رقم أو معرّف العضو المراد إضافته.', input);
+      return;
+    }
 
     const updated = {
       ...grp,
@@ -212,12 +238,17 @@
     const input = document.getElementById('group-message-input');
     const grp = getActiveGroup();
     const text = (input?.value || '').trim();
-    if (!grp || !text) return;
+    if (!grp) {
+      notifyGroupMessage('يرجى تحديد مجموعة قبل إرسال الرسالة.', input);
+      return;
+    }
+    if (!text) return;
 
     const st = getStateSafe();
-    const acc = (window.SanadState && typeof window.SanadState.getActiveAccount === 'function')
-      ? window.SanadState.getActiveAccount()
-      : { id: st.activeAccountId, name: st.activeAccountId };
+    const acc =
+      window.SanadState && typeof window.SanadState.getActiveAccount === 'function'
+        ? window.SanadState.getActiveAccount()
+        : { id: st.activeAccountId, name: st.activeAccountId };
     const from = cleanPeerId(acc?.id);
     if (!from) {
       notifyGroupMessage('يرجى تفعيل حساب أولاً قبل إرسال رسالة للمجموعة.', input);
@@ -252,7 +283,9 @@
         renderGroups(true);
       });
       document.getElementById('create-group-btn')?.addEventListener('click', createGroup);
-      document.getElementById('group-add-member-btn')?.addEventListener('click', addMemberToCurrentGroup);
+      document
+        .getElementById('group-add-member-btn')
+        ?.addEventListener('click', addMemberToCurrentGroup);
       document.getElementById('group-send-btn')?.addEventListener('click', sendGroupMessage);
       document.getElementById('group-message-input')?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {

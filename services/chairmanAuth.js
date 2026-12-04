@@ -9,6 +9,12 @@ const MAX_FAILED_ATTEMPTS = 5;
 
 const failedAttemptsMap = new Map();
 
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
 function getSigningSecret() {
   return (
     process.env.CHAIRMAN_SESSION_SECRET ||
@@ -42,10 +48,24 @@ function getClientIp(req) {
   return (req && req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
+function pruneExpiredAttempts(now = Date.now()) {
+  for (const [ip, entry] of failedAttemptsMap.entries()) {
+    if (!entry || now - entry.firstAt > FAILED_WINDOW_MS) {
+      failedAttemptsMap.delete(ip);
+    }
+  }
+}
+
+const cleanupTimer = setInterval(() => pruneExpiredAttempts(), FAILED_WINDOW_MS);
+if (typeof cleanupTimer.unref === 'function') {
+  cleanupTimer.unref();
+}
+
 function isRateLimited(ip) {
+  const now = Date.now();
   const entry = failedAttemptsMap.get(ip);
   if (!entry) return false;
-  if (Date.now() - entry.firstAt > FAILED_WINDOW_MS) {
+  if (now - entry.firstAt > FAILED_WINDOW_MS) {
     failedAttemptsMap.delete(ip);
     return false;
   }
@@ -80,6 +100,8 @@ function verifyChairmanToken(token) {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
+  if (!body || !sig) return null;
+
   const expectedSig = crypto
     .createHmac('sha256', getSigningSecret())
     .update(body)
@@ -89,7 +111,11 @@ function verifyChairmanToken(token) {
 
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
-    if (!parsed || parsed.cardNumber !== CHAIRMAN_CARD_NUMBER || parsed.role !== CHAIRMAN_ROLE) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (parsed.cardNumber !== CHAIRMAN_CARD_NUMBER || parsed.role !== CHAIRMAN_ROLE) {
+      return null;
+    }
+    if (parsed.iat !== undefined && (!Number.isFinite(Number(parsed.iat)) || Number(parsed.iat) <= 0)) {
       return null;
     }
     return parsed;
@@ -98,8 +124,8 @@ function verifyChairmanToken(token) {
   }
 }
 
-function authenticateChairman({ req, cardNumber, accessKey, activationCode }) {
-  const cleanCard = String(cardNumber || '').replace(/\D/g, '');
+function authenticateChairman({ req, cardNumber, accessKey, activationCode } = {}) {
+  const cleanCard = toAsciiDigits(cardNumber).replace(/\D/g, '');
   if (cleanCard !== CHAIRMAN_CARD_NUMBER) {
     return { ok: false, status: 400, message: 'الرقم المخصص لرئيس مجلس الإدارة هو 88888888.' };
   }

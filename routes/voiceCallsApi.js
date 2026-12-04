@@ -16,8 +16,11 @@ function toAsciiDigits(value) {
 
 function loadVoiceCallService() {
   const candidates = [
+    '../services/voiceCallsService',
     '../services/voiceCallService',
+    '../../services/voiceCallsService',
     '../../services/voiceCallService',
+    path.join(process.cwd(), 'services', 'voiceCallsService.js'),
     path.join(process.cwd(), 'services', 'voiceCallService.js')
   ];
 
@@ -34,10 +37,17 @@ function loadVoiceCallService() {
     }
   }
 
-  throw new Error('voiceCallService.js not found');
+  throw new Error('voiceCallsService.js not found');
 }
 
 const voiceCallService = loadVoiceCallService();
+
+function persistStateSafe() {
+  if (typeof saveState !== 'function') return;
+  try {
+    saveState();
+  } catch (_) {}
+}
 
 function pickParam(source, key) {
   if (!source) return '';
@@ -62,6 +72,12 @@ function resolveActorCard(session, rawCard) {
   return requestedCard;
 }
 
+function hasCardMismatch(session, rawCard) {
+  const sessionCard = normalizeCard(session && session.cardNumber);
+  const requestedCard = normalizeCard(rawCard);
+  return Boolean(sessionCard && requestedCard && sessionCard !== requestedCard);
+}
+
 function parseLimit(rawLimit) {
   const num = Number(toAsciiDigits(rawLimit));
   if (!Number.isFinite(num) || num <= 0) return DEFAULT_CALLS_LIMIT;
@@ -76,6 +92,7 @@ function parseDurationSec(rawDuration) {
 
 function normalizeCallType(rawType) {
   const t = String(rawType || 'voice').trim().toLowerCase();
+  if (t === 'audio') return 'voice';
   return t === 'video' ? 'video' : 'voice';
 }
 
@@ -104,6 +121,11 @@ async function resolveSession({ token, cardNumber, injectedHelper }) {
       const fromState = await injectedHelper.resolveSession(state.sessions, lookupObj);
       if (fromState) return fromState;
     }
+  }
+
+  if (sessionService && typeof sessionService.resolveSession === 'function') {
+    const resolved = sessionService.resolveSession(lookupObj);
+    if (resolved) return resolved;
   }
 
   if (sessionService && typeof sessionService.findSession === 'function') {
@@ -136,6 +158,10 @@ async function handleVoiceCallsApi({
         return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
       }
 
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
       const targetCard = resolveActorCard(session, cardNumber);
       const listFn =
         typeof voiceCallService.listVoiceCallsForCard === 'function'
@@ -158,6 +184,10 @@ async function handleVoiceCallsApi({
           ok: false,
           message: 'غير مصرح ببدء مكالمة قبل التفعيل.'
         });
+      }
+
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
       }
 
       const callerCard = resolveActorCard(session, cardNumber);
@@ -189,7 +219,7 @@ async function handleVoiceCallsApi({
         result.call.callType = callType;
       }
 
-      saveState();
+      persistStateSafe();
       return sendJson(200, {
         ok: true,
         call: result.call
@@ -208,6 +238,10 @@ async function handleVoiceCallsApi({
         });
       }
 
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
       if (typeof voiceCallService.updateVoiceCallStatus !== 'function') {
         return sendJson(501, { ok: false, message: 'خدمة تحديث حالة المكالمة غير متاحة.' });
       }
@@ -223,7 +257,7 @@ async function handleVoiceCallsApi({
         return sendJson(400, result || { ok: false, message: 'تعذر تحديث حالة المكالمة.' });
       }
 
-      saveState();
+      persistStateSafe();
       return sendJson(200, {
         ok: true,
         call: result.call

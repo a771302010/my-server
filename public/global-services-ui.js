@@ -96,17 +96,19 @@
         typeof window !== 'undefined' && window.SanadSession && typeof window.SanadSession === 'object'
           ? window.SanadSession
           : null;
-      if (winSession && /^88\d{6}$/.test(toAsciiDigits(winSession.cardNumber || ''))) {
+      if (winSession && typeof winSession.cardNumber === 'string' && /^88\d{6}$/.test(toAsciiDigits(winSession.cardNumber))) {
         return `رقم سند: ${toAsciiDigits(winSession.cardNumber)}`;
       }
 
       const directSessionRaw = safeGet(SESSION_V4_KEY);
       if (directSessionRaw) {
         const parsed = JSON.parse(directSessionRaw);
-        if (parsed && parsed.privateMode) return 'مشترك منظومة سند';
-        const cleanCard = toAsciiDigits((parsed && parsed.cardNumber) || '');
-        if (/^88\d{6}$/.test(cleanCard)) {
-          return `رقم سند: ${cleanCard}`;
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.privateMode) return 'مشترك منظومة سند';
+          const cleanCard = toAsciiDigits(parsed.cardNumber || '');
+          if (/^88\d{6}$/.test(cleanCard)) {
+            return `رقم سند: ${cleanCard}`;
+          }
         }
       }
     } catch (_) {}
@@ -151,7 +153,7 @@
       const raw = safeGet(STORAGE_REGION_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.code || parsed.city)) {
+        if (parsed && typeof parsed === 'object' && (parsed.code || parsed.city)) {
           return inferSmartRegion(parsed.code, parsed.city, parsed.timezone);
         }
       }
@@ -245,9 +247,9 @@
     style.textContent = `
       #sanadGlobalServicesContainer,
       .sgh-box {
-        display: block !important;
-        visibility: visible !important;
-        opacity: 1 !important;
+        display: block;
+        visibility: visible;
+        opacity: 1;
         margin: 12px 0;
         padding: 14px;
         border-radius: 14px;
@@ -255,6 +257,9 @@
         border: 1px solid rgba(56, 189, 248, 0.36);
         color: #f8fafc;
         direction: rtl;
+      }
+      #sanadGlobalServicesContainer.sgh-gated-hidden {
+        display: none;
       }
       .sgh-head {
         display: flex;
@@ -399,18 +404,42 @@
     document.head.appendChild(style);
   }
 
+  function isWorkspaceReadyForHub() {
+    const workspace = document.getElementById('workspace-box');
+    const onboarding = document.getElementById('onboarding-box');
+    if (workspace) {
+      return !workspace.classList.contains('hidden');
+    }
+    if (onboarding) {
+      return onboarding.classList.contains('hidden');
+    }
+    return true;
+  }
+
+  function syncHubGateVisibility() {
+    const host = document.getElementById('sanadGlobalServicesContainer');
+    if (!host) return;
+    const ready = isWorkspaceReadyForHub();
+    host.classList.toggle('sgh-gated-hidden', !ready);
+    if (ready) {
+      const subBadge = document.getElementById('sghSubscriberBadge');
+      if (subBadge) subBadge.textContent = detectSubscriberBadge();
+    }
+  }
+
   function ensureHostContainer() {
     let host = document.getElementById('sanadGlobalServicesContainer');
     if (host) {
       host.classList.add('sgh-box');
-      host.style.display = 'block';
+      syncHubGateVisibility();
       return host;
     }
 
     const targetParent =
+      document.getElementById('tab-market') ||
       document.getElementById('ai-scroll-container') ||
       document.getElementById('tab-ai') ||
-      document.getElementById('tab-market') ||
+      document.getElementById('workspace-box') ||
       document.querySelector('[data-panel="ai"]') ||
       document.querySelector('[data-tab-panel="ai"]') ||
       document.querySelector('main') ||
@@ -421,6 +450,7 @@
     host.className = 'sgh-box';
     host.setAttribute('aria-label', 'رادار سند العالمي للبورصة والطقس ومواقيت الصلاة وترددات الراديو');
     targetParent.appendChild(host);
+    syncHubGateVisibility();
     return host;
   }
 
@@ -555,8 +585,9 @@
     const prayerBody = document.getElementById('sghPrayerBody');
     if (prayerBody && payload.prayerTimes && payload.prayerTimes.prayers) {
       const p = payload.prayerTimes.prayers;
+      const noonLabel = new Date().getDay() === 5 ? 'الجمعة / الظهر' : 'الظهر';
       prayerBody.innerHTML = `
-        <div>الفجر: <strong>${escapeHtml(p.fajr)}</strong> · الظهر: <strong>${escapeHtml(p.dhuhr)}</strong></div>
+        <div>الفجر: <strong>${escapeHtml(p.fajr)}</strong> · ${escapeHtml(noonLabel)}: <strong>${escapeHtml(p.dhuhr)}</strong></div>
         <div>العصر: <strong>${escapeHtml(p.asr)}</strong> · المغرب: <strong>${escapeHtml(p.maghrib)}</strong></div>
         <div>العشاء: <strong>${escapeHtml(p.isha)}</strong></div>
       `;
@@ -601,6 +632,7 @@
 
   let isFetching = false;
   let onlineListenerBound = false;
+  let gateObserverBound = false;
 
   async function fetchAndRenderHub(region) {
     const activeRegion = region || getSavedRegion();
@@ -717,6 +749,17 @@
       window.addEventListener('online', () => {
         fetchAndRenderHub(getSavedRegion());
       });
+    }
+
+    if (!gateObserverBound && typeof MutationObserver !== 'undefined') {
+      gateObserverBound = true;
+      const workspace = document.getElementById('workspace-box');
+      const onboarding = document.getElementById('onboarding-box');
+      const obs = new MutationObserver(() => {
+        syncHubGateVisibility();
+      });
+      if (workspace) obs.observe(workspace, { attributes: true, attributeFilter: ['class'] });
+      if (onboarding) obs.observe(onboarding, { attributes: true, attributeFilter: ['class'] });
     }
 
     window.sanadGlobalServices = {

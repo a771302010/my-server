@@ -43,7 +43,11 @@
     'سيدني': { code: 'AU', timezone: 'Australia/Sydney', temp: 23, hum: 62, wind: 19, alt: 30, sea: 'بحر تسمان والمحيط الهادئ الجنوبي' },
     'sydney': { code: 'AU', timezone: 'Australia/Sydney', temp: 23, hum: 62, wind: 19, alt: 30, sea: 'بحر تسمان والمحيط الهادئ الجنوبي' },
     'عدن': { code: 'YE', timezone: 'Asia/Aden', temp: 28, hum: 71, wind: 16, alt: 10, sea: 'خليج عدن وباب المندب' },
-    'صنعاء': { code: 'YE', timezone: 'Asia/Aden', temp: 19, hum: 40, wind: 12, alt: 2250, sea: 'البحر الأحمر وخليج عدن (مرتفعات)' }
+    'صنعاء': { code: 'YE', timezone: 'Asia/Aden', temp: 19, hum: 40, wind: 12, alt: 2250, sea: 'البحر الأحمر وخليج عدن (مرتفعات)' },
+    'الرياض': { code: 'SA', timezone: 'Asia/Riyadh', temp: 24, hum: 32, wind: 14, alt: 612, sea: 'الخليج العربي والبحر الأحمر' },
+    'دبي': { code: 'AE', timezone: 'Asia/Dubai', temp: 27, hum: 56, wind: 15, alt: 5, sea: 'الخليج العربي ومضيق هرمز' },
+    'القاهرة': { code: 'EG', timezone: 'Africa/Cairo', temp: 22, hum: 49, wind: 13, alt: 23, sea: 'البحر المتوسط والبحر الأحمر' },
+    'إسطنبول': { code: 'TR', timezone: 'Europe/Istanbul', temp: 13, hum: 70, wind: 18, alt: 40, sea: 'مضيق البوسفور وبحر مرمرة والبحر الأسود' }
   };
 
   function toAsciiDigits(value) {
@@ -546,8 +550,11 @@
 
     const syncEl = document.getElementById('sghLastSync');
     if (syncEl) {
-      const stamp = payload.updatedAt || (payload.markets && payload.markets.updatedAt) || new Date().toISOString();
-      syncEl.textContent = `مزامنة سند: ${stamp.slice(11, 19) || 'محدّث'} UTC`;
+      const stamp = String(
+        payload.updatedAt || (payload.markets && payload.markets.updatedAt) || new Date().toISOString()
+      );
+      const timeSlice = stamp.includes('T') ? stamp.slice(11, 19) : stamp;
+      syncEl.textContent = `مزامنة سند: ${timeSlice} UTC`;
     }
   }
 
@@ -570,12 +577,7 @@
     }
   }
 
-  function initGlobalServicesUi() {
-    injectStylesOnce();
-    const initialRegion = getSavedRegion();
-    const host = ensureHostContainer();
-    buildHubSkeleton(host, initialRegion);
-
+  function bindControls(initialRegion) {
     const selectEl = document.getElementById('sghRegionSelect');
     const cityEl = document.getElementById('sghCityInput');
     const tzEl = document.getElementById('sghTzInput');
@@ -621,6 +623,25 @@
 
     refreshBtn?.addEventListener('click', triggerUpdate);
 
+    window.sanadGlobalServices = {
+      refresh: () => fetchAndRenderHub(getSavedRegion()),
+      setRegion: (code, city, timezone) => {
+        const nextRegion = inferSmartRegion(code, city, timezone);
+        safeSet(STORAGE_REGION_KEY, JSON.stringify(nextRegion));
+        if (selectEl) selectEl.value = nextRegion.code;
+        if (cityEl) cityEl.value = nextRegion.city;
+        if (tzEl) tzEl.value = nextRegion.timezone;
+        fetchAndRenderHub(nextRegion);
+      }
+    };
+  }
+
+  function initGlobalServicesUi() {
+    injectStylesOnce();
+    const initialRegion = getSavedRegion();
+    const host = ensureHostContainer();
+    buildHubSkeleton(host, initialRegion);
+    bindControls(initialRegion);
     fetchAndRenderHub(initialRegion);
   }
 

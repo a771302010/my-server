@@ -24,6 +24,10 @@ function loadOptionalRouteHandler(relPath, exportName) {
 
 const handleGroupsApi = loadOptionalRouteHandler('./routes/groupsApi', 'handleGroupsApi');
 const handleVoiceCallsApi = loadOptionalRouteHandler('./routes/voiceCallsApi', 'handleVoiceCallsApi');
+const handleGlobalServicesApi = loadOptionalRouteHandler(
+  './routes/globalServicesApi',
+  'handleGlobalServicesApi'
+);
 
 const APP_VERSION = '3.0.0';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
@@ -297,6 +301,7 @@ const server = http.createServer(async (req, res) => {
           clientApi: typeof handleClientApi === 'function',
           groupsApi: typeof handleGroupsApi === 'function',
           voiceCallsApi: typeof handleVoiceCallsApi === 'function',
+          globalServicesApi: typeof handleGlobalServicesApi === 'function',
           adminApi: typeof handleAdminApi === 'function',
           sessionHelper: typeof safeSessionHelper.resolveSession === 'function'
         }
@@ -319,6 +324,17 @@ const server = http.createServer(async (req, res) => {
       method === 'POST' || method === 'PUT' || method === 'PATCH'
         ? await readJsonBody(req)
         : {};
+
+    const handledGlobalServices = await handleGlobalServicesApi({
+      req,
+      pathname,
+      method,
+      query: parsedUrl.searchParams,
+      body,
+      sendJson,
+      safeSessionHelper
+    });
+    if (handledGlobalServices !== false) return;
 
     const handledClient = await handleClientApi({
       req,

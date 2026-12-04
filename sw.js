@@ -1,6 +1,7 @@
 'use strict';
 
 const CACHE_NAME = 'sanad-ai-v12.6.11';
+const NETWORK_TIMEOUT_MS = 6000;
 
 const CORE_ASSETS = [
   './',
@@ -15,6 +16,17 @@ const CORE_ASSETS = [
   './sanad-audio-media.js',
   './global-services-ui.js'
 ];
+
+function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(request);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, { signal: controller.signal }).finally(() => {
+    clearTimeout(timer);
+  });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -77,9 +89,9 @@ self.addEventListener('fetch', (event) => {
   const isNavigation = req.mode === 'navigate';
 
   event.respondWith(
-    fetch(req)
+    fetchWithTimeout(req)
       .then((res) => {
-        if (res && res.ok && res.type === 'basic') {
+        if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
           caches.open(CACHE_NAME)
             .then((cache) => cache.put(req, clone))
@@ -90,7 +102,8 @@ self.addEventListener('fetch', (event) => {
       .catch(async () => {
         const cached =
           (await caches.match(req)) ||
-          (await caches.match(req, { ignoreSearch: true }));
+          (await caches.match(req, { ignoreSearch: true })) ||
+          (await caches.match(url.pathname));
         if (cached) return cached;
 
         if (isNavigation) {

@@ -24,29 +24,8 @@
       --border-subtle: rgba(148, 163, 184, 0.22);
       --teal-soft: #2dd4bf;
       --teal-text: #99f6e4;
-      --gold-soft: #f59e0b;
-      --gold-text: #fde68a;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
-    }
-
-    .identity-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(45, 212, 191, 0.35);
-      color: #e2e8f0;
-    }
-
-    .identity-chip.is-chairman {
-      background: rgba(245, 158, 11, 0.16);
-      border-color: rgba(245, 158, 11, 0.65);
-      color: var(--gold-text);
     }
 
     .status-connected {
@@ -96,13 +75,6 @@
       border-radius: 12px;
       background: rgba(15, 23, 42, 0.72);
       border: 1px solid var(--border-subtle);
-    }
-
-    .session-meta-group {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
     }
 
     .quick-actions-row {
@@ -277,7 +249,6 @@
       <div class="brand-group">
         <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
         <span id="protocolBadge" class="protocol-pill">بروتوكول جلسة دائمة v4.1</span>
-        <span id="persistentIdentityBadge" class="identity-chip hidden"></span>
       </div>
       <div class="header-actions">
         <button id="sharePortalBtn" class="btn-ghost" type="button">مشاركة الرابط والأيقونة</button>
@@ -313,8 +284,8 @@
       <label id="cardLabel" for="cardNumber">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
       <input id="cardNumber" inputmode="numeric" maxlength="8" placeholder="مثال: 88100001" autocomplete="off" />
 
-      <label id="codeLabel" for="code">رمز التفعيل أو مفتاح الاعتماد الخاص</label>
-      <input id="code" type="password" inputmode="text" maxlength="128" placeholder="أدخل الرمز أو المفتاح" autocomplete="one-time-code" />
+      <label id="codeLabel" for="code">رمز التفعيل</label>
+      <input id="code" type="password" inputmode="text" maxlength="128" placeholder="••••" autocomplete="one-time-code" />
 
       <button id="activateBtn" class="btn-primary full" type="button">تفعيل الخدمة بشكل دائم</button>
       <div id="feedback" class="msg hidden" role="status" aria-live="polite"></div>
@@ -322,13 +293,10 @@
 
     <section id="workspace-box" class="sanad-tabs-shell hidden" data-sanad-tabs-root="true" aria-label="النظام الأساسي للمشترك">
       <div class="session-meta-bar">
-        <div class="session-meta-group">
-          <span id="statusValue" class="status-connected is-online">
-            <span class="calm-dot" aria-hidden="true"></span>
-            <span class="status-label">متصل</span>
-          </span>
-          <span id="workspaceSessionIdentity" class="identity-chip hidden"></span>
-        </div>
+        <span id="statusValue" class="status-connected is-online">
+          <span class="calm-dot" aria-hidden="true"></span>
+          <span class="status-label">متصل</span>
+        </span>
         <span id="activeCardSummary" class="sync-tag">88XXXXXX • SIM-ESS</span>
       </div>
 
@@ -469,14 +437,12 @@
     (() => {
       'use strict';
 
-      const IDENTITY_STORAGE_KEY = 'sanad_persistent_identity_v1';
-      const CHAIRMAN_TOKEN_KEY = 'sanad_chairman_token';
+      const SESSION_KEY = 'sanad_session_state_v2';
+      const AUTH_TOKEN_KEY = 'sanad_auth_token_v2';
       const MAX_CLIENT_ATTACHMENT_CHARS = 3600000;
 
       const onboardingEl = document.getElementById('onboarding-box');
       const workspaceEl = document.getElementById('workspace-box');
-      const identityBadgeEl = document.getElementById('persistentIdentityBadge');
-      const workspaceIdentityEl = document.getElementById('workspaceSessionIdentity');
       const statusEl = document.getElementById('statusValue');
       const syncStateEl = document.getElementById('syncState');
       const activeCardSummaryEl = document.getElementById('activeCardSummary');
@@ -487,6 +453,7 @@
       const clearSearchBtn = document.getElementById('clearSearchBtn');
       const feedEl = document.getElementById('messagesList');
       const msgBox = document.getElementById('newMsgText');
+      const sendMsgBtn = document.getElementById('sendMsgBtn');
       const attachInput = document.getElementById('attachmentFileInput');
       const statusTextEl = document.getElementById('voiceStatusText');
       const langToggleBtn = document.getElementById('langToggleBtn');
@@ -502,10 +469,11 @@
       const feedbackEl = document.getElementById('feedback');
 
       window.__sanadPendingAttachment = null;
+      let stealthModeActive = false;
 
-      function readStoredIdentity() {
+      function readSession() {
         try {
-          const raw = localStorage.getItem(IDENTITY_STORAGE_KEY);
+          const raw = localStorage.getItem(SESSION_KEY);
           if (!raw) return null;
           const parsed = JSON.parse(raw);
           return parsed && typeof parsed === 'object' ? parsed : null;
@@ -514,16 +482,17 @@
         }
       }
 
-      function writeStoredIdentity(idObj) {
+      function writeSession(data) {
         try {
-          localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(idObj));
+          localStorage.setItem(SESSION_KEY, JSON.stringify(data));
         } catch (_) {}
       }
 
-      function clearStoredIdentity() {
+      function clearSession() {
+        stealthModeActive = false;
         try {
-          localStorage.removeItem(IDENTITY_STORAGE_KEY);
-          localStorage.removeItem(CHAIRMAN_TOKEN_KEY);
+          localStorage.removeItem(SESSION_KEY);
+          localStorage.removeItem(AUTH_TOKEN_KEY);
         } catch (_) {}
       }
 
@@ -567,47 +536,52 @@
         });
       }
 
-      function applyBadgeText(el, text, isChairman) {
-        if (!el) return;
-        el.textContent = text;
-        el.classList.remove('hidden');
-        el.classList.toggle('is-chairman', Boolean(isChairman));
+      function getPublicOutboundSender() {
+        if (stealthModeActive) {
+          return { senderName: 'خاص', senderLabel: 'خاص', privateSender: true };
+        }
+        const s = readSession() || {};
+        const nm = String(s.displayName || '').trim();
+        return {
+          senderName: nm || 'خاص',
+          senderLabel: nm || 'خاص',
+          privateSender: !nm
+        };
       }
 
-      function enterWorkspaceWithIdentity(identity) {
-        if (!identity || !identity.cardNumber) return;
-        const safeIdentity = { ...identity };
-        const isChairman = safeIdentity.role === 'CHAIRMAN' || Boolean(safeIdentity.privilegedAccess);
-        if (isChairman) {
-          delete safeIdentity.cardNumber;
-        }
-        writeStoredIdentity(safeIdentity);
+      function openWorkspace(sessionData) {
+        if (!sessionData) return;
+        stealthModeActive = Boolean(sessionData.stealth);
+        writeSession({
+          active: true,
+          stealth: stealthModeActive,
+          displayName: stealthModeActive ? 'خاص' : String(sessionData.displayName || '').trim(),
+          cardNumber: stealthModeActive ? '' : String(sessionData.cardNumber || '').trim(),
+          tier: stealthModeActive ? 'ESS' : String(sessionData.tier || 'ESS').toUpperCase(),
+          channel: stealthModeActive ? 'خاص' : String(sessionData.channel || 'بوابة سند الدائمة'),
+          target: stealthModeActive ? 'خاص' : String(sessionData.target || 'جلسة دائمة')
+        });
 
         if (onboardingEl) onboardingEl.classList.add('hidden');
         if (workspaceEl) workspaceEl.classList.remove('hidden');
         document.getElementById('switchAccountBtn')?.classList.remove('hidden');
 
-        const displayTitle = isChairman
-          ? 'رئيس مجلس الإدارة • صلاحيات كاملة'
-          : `${safeIdentity.subscriberName ? safeIdentity.subscriberName + ' • ' : ''}${safeIdentity.cardNumber || ''}`;
-
-        applyBadgeText(identityBadgeEl, displayTitle, isChairman);
-        applyBadgeText(workspaceIdentityEl, displayTitle, isChairman);
-
         const accCardVal = document.getElementById('accCardVal');
         const accChannelVal = document.getElementById('accChannelVal');
         const accTargetVal = document.getElementById('accTargetVal');
-        if (accCardVal) accCardVal.textContent = isChairman ? 'محمي (قيادة عليا)' : (safeIdentity.cardNumber || '');
-        if (accChannelVal) accChannelVal.textContent = isChairman ? 'قيادة النظام (CHAIRMAN)' : 'بوابة سند الدائمة';
-        if (accTargetVal) {
-          accTargetVal.textContent =
-            safeIdentity.email || safeIdentity.phone || (isChairman ? 'اعتماد إداري مباشر' : 'جلسة دائمة');
-        }
 
-        if (activeCardSummaryEl) {
-          activeCardSummaryEl.textContent = isChairman
-            ? 'رئيس مجلس الإدارة • صلاحيات كاملة'
-            : `${safeIdentity.cardNumber || ''} • SIM-${safeIdentity.tier || 'ESS'}`;
+        if (stealthModeActive) {
+          if (accCardVal) accCardVal.textContent = 'خاص';
+          if (accChannelVal) accChannelVal.textContent = 'خاص';
+          if (accTargetVal) accTargetVal.textContent = 'خاص';
+          if (activeCardSummaryEl) activeCardSummaryEl.textContent = 'خاص • SIM-ESS';
+        } else {
+          const shownCard = sessionData.cardNumber || '88XXXXXX';
+          const shownTier = sessionData.tier || 'ESS';
+          if (accCardVal) accCardVal.textContent = shownCard;
+          if (accChannelVal) accChannelVal.textContent = sessionData.channel || 'بوابة سند الدائمة';
+          if (accTargetVal) accTargetVal.textContent = sessionData.target || 'جلسة دائمة';
+          if (activeCardSummaryEl) activeCardSummaryEl.textContent = `${shownCard} • SIM-${shownTier}`;
         }
 
         const activeTabBtn = document.querySelector('.tab-btn.active');
@@ -645,8 +619,8 @@
         const emailVal = String(emailInput?.value || '').trim();
         const phoneVal = String(phoneInput?.value || '').trim();
 
-        const isStandardSubscriber = /^88\d{6}$/.test(cleanCard) && /^\d{4}$/.test(cleanCode);
-        if (!isStandardSubscriber) {
+        const isStandard = /^88\d{6}$/.test(cleanCard) && /^\d{4}$/.test(cleanCode);
+        if (!isStandard) {
           if (!cleanCard || !cleanCode) {
             showFeedback('يرجى إدخال البيانات المطلوبة للتفعيل.', true);
             return;
@@ -658,33 +632,34 @@
               body: JSON.stringify({
                 cardNumber: cleanCard,
                 accessKey: cleanCode,
-                code: cleanCode,
-                subscriberName: nameVal || 'رئيس مجلس الإدارة'
+                code: cleanCode
               })
             });
             const data = await resp.json().catch(() => ({}));
             if (resp.ok && data && data.ok) {
               if (data.sessionToken) {
                 try {
-                  localStorage.setItem(CHAIRMAN_TOKEN_KEY, data.sessionToken);
+                  localStorage.setItem(AUTH_TOKEN_KEY, data.sessionToken);
                 } catch (_) {}
               }
               if (cardInput) cardInput.value = '';
               if (codeInput) codeInput.value = '';
-              enterWorkspaceWithIdentity({
-                role: 'CHAIRMAN',
-                privilegedAccess: true,
-                subscriberName: nameVal || 'رئيس مجلس الإدارة',
-                tier: 'DMD',
-                email: emailVal,
-                phone: phoneVal
+              if (nameInput) nameInput.value = '';
+              openWorkspace({
+                active: true,
+                stealth: true,
+                displayName: 'خاص',
+                cardNumber: '',
+                tier: 'ESS',
+                channel: 'خاص',
+                target: 'خاص'
               });
               return;
             }
-            showFeedback(data.message || 'تعذر إتمام الاعتماد.', true);
+            showFeedback(data.message || 'تعذر إتمام التفعيل.', true);
             return;
           } catch (_) {
-            showFeedback('تعذر الاتصال بالخادم للتحقق من الاعتماد.', true);
+            showFeedback('تعذر الاتصال بالخادم للتحقق.', true);
             return;
           }
         }
@@ -692,26 +667,35 @@
         setTimeout(() => {
           const isNowOpen = Boolean(workspaceEl && !workspaceEl.classList.contains('hidden'));
           if (isNowOpen) {
-            enterWorkspaceWithIdentity({
+            openWorkspace({
+              active: true,
+              stealth: false,
+              displayName: nameVal || 'خاص',
               cardNumber: cleanCard,
-              role: 'SUBSCRIBER',
-              subscriberName: nameVal,
               tier: (document.getElementById('tier')?.value || 'ESS').toUpperCase(),
-              email: emailVal,
-              phone: phoneVal
+              channel: 'بوابة سند الدائمة',
+              target: emailVal || phoneVal || 'جلسة دائمة'
             });
           }
         }, 250);
       });
 
+      sendMsgBtn?.addEventListener('click', () => {
+        const senderMeta = getPublicOutboundSender();
+        window.__sanadOutboundSender = senderMeta;
+        if (msgBox && msgBox.value.trim() && feedEl && stealthModeActive) {
+          const text = msgBox.value.trim();
+          const row = document.createElement('div');
+          row.className = 'msg-item';
+          row.textContent = `خاص: ${text}`;
+          feedEl.prepend(row);
+          msgBox.value = '';
+          applySearchFilter();
+        }
+      });
+
       document.getElementById('switchAccountBtn')?.addEventListener('click', () => {
-        clearStoredIdentity();
-        [identityBadgeEl, workspaceIdentityEl].forEach((el) => {
-          if (!el) return;
-          el.classList.add('hidden');
-          el.classList.remove('is-chairman');
-          el.textContent = '';
-        });
+        clearSession();
         if (workspaceEl) workspaceEl.classList.add('hidden');
         if (onboardingEl) onboardingEl.classList.remove('hidden');
       });
@@ -735,9 +719,9 @@
           syncStateEl.textContent = online ? onlineLabel : offlineLabel;
         }
 
-        const stored = readStoredIdentity();
-        if (stored && (stored.cardNumber || stored.privilegedAccess || stored.role === 'CHAIRMAN')) {
-          enterWorkspaceWithIdentity(stored);
+        const stored = readSession();
+        if (stored && stored.active) {
+          openWorkspace(stored);
         }
       }
 
@@ -863,9 +847,9 @@
         }
         if (workspaceEl) {
           new MutationObserver(() => {
-            const stored = readStoredIdentity();
-            if (stored && !workspaceEl.classList.contains('hidden')) {
-              enterWorkspaceWithIdentity(stored);
+            const stored = readSession();
+            if (stored && stored.active && !workspaceEl.classList.contains('hidden')) {
+              openWorkspace(stored);
             }
           }).observe(workspaceEl, { attributes: true, attributeFilter: ['class'] });
         }

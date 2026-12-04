@@ -1323,7 +1323,7 @@
       </div>
     </section>
 
-    <nav class="bottom-dock">
+    <nav class="bottom-dock" aria-label="التنقل الرئيسي">
       <button type="button" class="dock-btn active" data-go="chats">
         <span class="dock-icon">💬</span>
         <span>الدردشات</span>
@@ -2130,9 +2130,20 @@
         return id;
       }
 
+      function closeThreadOverlayCleanly() {
+        stopLiveCallMedia();
+        selectedMsgId = null;
+        updateSelectionBar();
+        document.getElementById('thread-screen')?.classList.remove('open');
+        db.replyQuote = null;
+        updateReplyStrip();
+      }
+
       function goScreen(name) {
         const valid = ['chats', 'calls', 'ai', 'settings'];
         const target = valid.includes(name) ? name : 'chats';
+        closeThreadOverlayCleanly();
+        document.getElementById('new-chat-modal')?.classList.remove('open');
         db.screen = target;
         save();
         document.querySelectorAll('.screen').forEach((s) => {
@@ -2141,7 +2152,7 @@
         document.querySelectorAll('.dock-btn').forEach((b) => {
           b.classList.toggle('active', b.getAttribute('data-go') === target);
         });
-        if (target === 'chats') renderChatsOverview();
+        if (target === 'chats') renderChatsOverview(document.getElementById('chat-search-input')?.value || '');
         if (target === 'calls') renderCalls();
         if (target === 'ai') {
           renderAi();
@@ -2185,7 +2196,9 @@
           document.querySelectorAll('[data-acc-tab]').forEach((row) => {
             row.classList.toggle('active-tab', !alreadyOpen && row.getAttribute('data-acc-tab') === tab);
           });
-          document.querySelectorAll('.drawer-box').forEach((drawer) => drawer.classList.remove('open'));
+          document.querySelectorAll('#settings-drawers .drawer-box, .screen[data-screen="settings"] > .scroll-area > .panel-card.drawer-box').forEach((drawer) => {
+            drawer.classList.remove('open');
+          });
           if (!alreadyOpen && targetPanel) {
             targetPanel.classList.add('open');
             if (tab === 'code-capsule') {
@@ -2301,12 +2314,7 @@
       });
 
       document.getElementById('back-from-thread-btn')?.addEventListener('click', () => {
-        stopLiveCallMedia();
-        selectedMsgId = null;
-        updateSelectionBar();
-        document.getElementById('thread-screen').classList.remove('open');
-        db.replyQuote = null;
-        updateReplyStrip();
+        closeThreadOverlayCleanly();
         renderChatsOverview(document.getElementById('chat-search-input')?.value || '');
       });
 

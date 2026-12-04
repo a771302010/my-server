@@ -373,16 +373,23 @@
 
       window.__sanadPendingAttachment = null;
 
+      function isEnglishUi() {
+        return document.documentElement.lang === 'en';
+      }
+
       function syncOnlineVisualState() {
         const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        const onlineLabel = isEnglishUi() ? 'Connected' : 'متصل';
+        const offlineLabel = isEnglishUi() ? 'Offline' : 'أوفلاين';
+
         if (statusEl) {
           statusEl.classList.toggle('is-online', online);
           statusEl.classList.toggle('is-offline', !online);
           const lbl = statusEl.querySelector('.status-label');
-          if (lbl) lbl.textContent = online ? 'متصل' : 'أوفلاين';
+          if (lbl) lbl.textContent = online ? onlineLabel : offlineLabel;
         }
         if (syncStateEl && !syncStateEl.dataset.customSynced) {
-          syncStateEl.textContent = online ? 'متصل' : 'أوفلاين';
+          syncStateEl.textContent = online ? onlineLabel : offlineLabel;
         }
       }
 
@@ -403,7 +410,7 @@
         if (!feedEl) return;
         const term = (searchInput ? searchInput.value : '').trim().toLowerCase();
         const children = Array.from(feedEl.children).filter(
-          (el) => !el.classList || !el.classList.contains('search-empty-note')
+          (el) => !el.classList || (!el.classList.contains('search-empty-note') && !el.classList.contains('msg-empty'))
         );
 
         let visibleCount = 0;
@@ -421,7 +428,9 @@
             emptyNote.className = 'search-empty-note';
             feedEl.appendChild(emptyNote);
           }
-          emptyNote.textContent = 'لا توجد رسائل مطابقة لبحثك في المجلد الحالي.';
+          emptyNote.textContent = isEnglishUi()
+            ? 'No matching messages found in the current folder.'
+            : 'لا توجد رسائل مطابقة لبحثك في المجلد الحالي.';
         } else if (emptyNote) {
           emptyNote.remove();
         }
@@ -463,23 +472,26 @@
           msgBox.value = `📎 مرفق: ${names}`;
         }
 
+        const baseAttachment = {
+          fileName: firstFile.name,
+          fileNames: files.map((f) => f.name),
+          filesCount: files.length,
+          mimeType: firstFile.type || 'application/octet-stream',
+          attachmentData: ''
+        };
+
+        window.__sanadPendingAttachment = baseAttachment;
+
         if (typeof FileReader !== 'undefined' && firstFile) {
           const reader = new FileReader();
           reader.onload = () => {
             const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-            if (!dataUrl || dataUrl.length > MAX_CLIENT_ATTACHMENT_CHARS) {
+            if (dataUrl && dataUrl.length <= MAX_CLIENT_ATTACHMENT_CHARS && window.__sanadPendingAttachment) {
               window.__sanadPendingAttachment = {
-                fileName: firstFile.name,
-                mimeType: firstFile.type || 'application/octet-stream',
-                attachmentData: ''
+                ...window.__sanadPendingAttachment,
+                attachmentData: dataUrl
               };
-              return;
             }
-            window.__sanadPendingAttachment = {
-              fileName: firstFile.name,
-              mimeType: firstFile.type || 'application/octet-stream',
-              attachmentData: dataUrl
-            };
           };
           reader.readAsDataURL(firstFile);
         }

@@ -35,12 +35,15 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
+  min-height: 100%;
   background: var(--bg-page);
   color: var(--text-main);
-  font-family: Tahoma, Arial, sans-serif;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
   font-size: 16px;
+  line-height: 1.55;
   overflow-x: hidden;
   -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
 }
 
 .sanad-shell {
@@ -80,6 +83,7 @@ h1 {
 
 .protocol-pill {
   font-size: 12px;
+  font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--gold-soft);
@@ -113,6 +117,7 @@ label {
   display: block;
   margin-top: 14px;
   font-size: 14px;
+  font-weight: 600;
   color: var(--text-label);
 }
 
@@ -129,6 +134,7 @@ textarea {
   font-family: inherit;
   font-size: 16px;
   line-height: 1.45;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 input:focus,
@@ -148,6 +154,16 @@ button {
   font-size: 15px;
   line-height: 1.4;
   touch-action: manipulation;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.1s ease, opacity 0.16s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 button:focus-visible,
@@ -165,7 +181,7 @@ textarea:focus-visible {
   color: #ffffff;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--sky-hover);
 }
 
@@ -176,7 +192,7 @@ textarea:focus-visible {
   border: 1px solid var(--border-input);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background: #273549;
 }
 
@@ -188,8 +204,9 @@ textarea:focus-visible {
   border: 1px solid var(--border-main);
 }
 
-.btn-ghost:hover {
+.btn-ghost:hover:not(:disabled) {
   border-color: var(--border-input);
+  background: #121c30;
 }
 
 .full {

@@ -184,6 +184,12 @@
     } catch (_) {}
   }
 
+  function toAsciiDigits(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  }
+
   function setTextIfExists(id, text) {
     const el = document.getElementById(id);
     if (!el || typeof text !== 'string') return;
@@ -222,6 +228,7 @@
   async function postJson(url, payload) {
     const res = await fetch(url, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
@@ -241,6 +248,7 @@
   let activeFolder = VALID_FOLDERS.includes(storedFolder) ? storedFolder : 'inbox';
   let lastWorkspaceData = null;
   let lastOnlineSynced = false;
+  let isBusyAction = false;
 
   let mediaRecorder = null;
   let audioChunks = [];
@@ -303,7 +311,7 @@
       ...existing,
       ...session,
       token: session.token || existing.token || '',
-      cardNumber: session.cardNumber || existing.cardNumber || '',
+      cardNumber: toAsciiDigits(session.cardNumber || existing.cardNumber || '').trim(),
       primaryChannel: session.primaryChannel || existing.primaryChannel || '',
       targetAddress: session.targetAddress || existing.targetAddress || '',
       deviceId: session.deviceId || existing.deviceId || getDeviceId(),
@@ -555,7 +563,7 @@
     const dict = t();
     const chText = session.primaryChannel === 'email' ? dict.channelEmail : dict.channelPhone;
 
-    setTextIfExists('accCardVal', session.cardNumber || '');
+    setTextIfExists('accCardVal', toAsciiDigits(session.cardNumber || ''));
     setTextIfExists('accChannelVal', chText);
     setTextIfExists('accTargetVal', session.targetAddress || '');
     setTextIfExists('syncState', isOnlineSynced && isBrowserOnline() ? dict.syncOnline : dict.syncCached);
@@ -646,11 +654,13 @@
     try {
       const query = new URLSearchParams({
         token: session.token || '',
-        cardNumber: session.cardNumber || '',
+        cardNumber: toAsciiDigits(session.cardNumber || '').trim(),
         deviceId: getDeviceId(),
         folder: activeFolder
       });
-      const res = await fetch(`/api/client/workspace?${query.toString()}`);
+      const res = await fetch(`/api/client/workspace?${query.toString()}`, {
+        cache: 'no-store'
+      });
       const data = await res.json();
       if (!res.ok || !data || !data.ok) return;
       lastWorkspaceData = data;
@@ -671,7 +681,7 @@
     try {
       const { res, data } = await postJson('/api/client/messages/folder', {
         token: saved.token,
-        cardNumber: saved.cardNumber,
+        cardNumber: toAsciiDigits(saved.cardNumber || '').trim(),
         deviceId: getDeviceId(),
         messageId,
         folder: normalizeFolder(targetFolder)
@@ -708,10 +718,12 @@
     try {
       const query = new URLSearchParams({
         token: saved.token || '',
-        cardNumber: saved.cardNumber || '',
+        cardNumber: toAsciiDigits(saved.cardNumber || '').trim(),
         deviceId: getDeviceId()
       });
-      const res = await fetch(`/api/session/status?${query.toString()}`);
+      const res = await fetch(`/api/session/status?${query.toString()}`, {
+        cache: 'no-store'
+      });
       const data = await res.json();
       if (data && data.ok && data.activated) {
         const merged = { ...saved, ...(data.session || {}) };
@@ -869,6 +881,9 @@
   const requestNumBtn = document.getElementById('requestNumBtn');
   if (requestNumBtn) {
     requestNumBtn.addEventListener('click', async () => {
+      if (isBusyAction) return;
+      isBusyAction = true;
+      requestNumBtn.disabled = true;
       const dict = t();
       const tierEl = document.getElementById('tier');
       const nameEl = document.getElementById('subscriberName');
@@ -879,7 +894,7 @@
         tier: tierEl ? tierEl.value : 'ESS',
         subscriberName: nameEl ? nameEl.value.trim() : '',
         email: emailEl ? emailEl.value.trim() : '',
-        phone: phoneEl ? phoneEl.value.trim() : '',
+        phone: phoneEl ? toAsciiDigits(phoneEl.value).trim() : '',
         deviceId: getDeviceId()
       };
 
@@ -897,8 +912,8 @@
 
         const cardInput = document.getElementById('cardNumber');
         const codeInput = document.getElementById('code');
-        if (cardInput) cardInput.value = data.card.cardNumber || '';
-        if (codeInput) codeInput.value = data.card.code || '';
+        if (cardInput) cardInput.value = toAsciiDigits(data.card.cardNumber || '');
+        if (codeInput) codeInput.value = toAsciiDigits(data.card.code || '');
 
         showFeedback(
           dict.issuedLine(data.message || '', data.card.cardNumber, data.card.code),
@@ -906,6 +921,9 @@
         );
       } catch (_) {
         showFeedback(dict.errNetwork, 'err');
+      } finally {
+        isBusyAction = false;
+        requestNumBtn.disabled = false;
       }
     });
   }
@@ -913,6 +931,9 @@
   const activateBtn = document.getElementById('activateBtn');
   if (activateBtn) {
     activateBtn.addEventListener('click', async () => {
+      if (isBusyAction) return;
+      isBusyAction = true;
+      activateBtn.disabled = true;
       const dict = t();
       const cardEl = document.getElementById('cardNumber');
       const codeEl = document.getElementById('code');
@@ -921,11 +942,11 @@
       const phoneEl = document.getElementById('phone');
 
       const payload = {
-        cardNumber: cardEl ? cardEl.value.trim() : '',
-        code: codeEl ? codeEl.value.trim() : '',
+        cardNumber: cardEl ? toAsciiDigits(cardEl.value).trim() : '',
+        code: codeEl ? toAsciiDigits(codeEl.value).trim() : '',
         subscriberName: nameEl ? nameEl.value.trim() : '',
         email: emailEl ? emailEl.value.trim() : '',
-        phone: phoneEl ? phoneEl.value.trim() : '',
+        phone: phoneEl ? toAsciiDigits(phoneEl.value).trim() : '',
         deviceId: getDeviceId()
       };
 
@@ -940,6 +961,9 @@
         await loadWorkspace(data.session);
       } catch (_) {
         showFeedback(dict.errNetwork, 'err');
+      } finally {
+        isBusyAction = false;
+        activateBtn.disabled = false;
       }
     });
   }
@@ -947,6 +971,7 @@
   const sendMsgBtn = document.getElementById('sendMsgBtn');
   if (sendMsgBtn) {
     sendMsgBtn.addEventListener('click', async () => {
+      if (isBusyAction) return;
       const dict = t();
       const saved = getSavedSession();
       const inputEl = document.getElementById('newMsgText');
@@ -963,10 +988,13 @@
       const text = rawText || (mediaSource && mediaSource.fileName ? `📎 ${mediaSource.fileName}` : '');
       if (!hasValidSessionShape(saved) || (!text && !hasMedia)) return;
 
+      isBusyAction = true;
+      sendMsgBtn.disabled = true;
+
       try {
         const payload = {
           token: saved.token,
-          cardNumber: saved.cardNumber,
+          cardNumber: toAsciiDigits(saved.cardNumber || '').trim(),
           deviceId: getDeviceId(),
           text,
           folder: activeFolder,
@@ -995,6 +1023,9 @@
         await loadWorkspace(saved);
       } catch (_) {
         showFeedback(dict.errNetwork, 'err');
+      } finally {
+        isBusyAction = false;
+        sendMsgBtn.disabled = false;
       }
     });
   }

@@ -48,8 +48,9 @@
       overflow-x: hidden;
       background: var(--bg-page);
       color: var(--text-main);
-      font-family: Tahoma, Arial, sans-serif;
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
       font-size: 16px;
+      line-height: 1.5;
       -webkit-text-size-adjust: 100%;
     }
 
@@ -117,6 +118,7 @@
       display: block;
       margin-top: 10px;
       font-size: 13.5px;
+      font-weight: 600;
       color: var(--text-label);
     }
 
@@ -137,6 +139,7 @@
       font-family: inherit;
       font-size: 15px;
       line-height: 1.4;
+      transition: border-color 0.16s ease;
     }
 
     input:focus,
@@ -164,10 +167,15 @@
       font-weight: bold;
       cursor: pointer;
       line-height: 1.4;
+      transition: background-color 0.16s ease, transform 0.1s ease, opacity 0.16s ease;
     }
 
-    button:hover {
+    button:hover:not(:disabled) {
       background: var(--accent-amber-hover);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
     }
 
     button:disabled {
@@ -180,7 +188,7 @@
       border: 1px solid #6b7280;
     }
 
-    button.secondary:hover {
+    button.secondary:hover:not(:disabled) {
       background: #4b5563;
     }
 
@@ -188,7 +196,7 @@
       background: var(--accent-sky);
     }
 
-    button.sky:hover {
+    button.sky:hover:not(:disabled) {
       background: var(--accent-sky-hover);
     }
 
@@ -200,7 +208,7 @@
       margin-top: 8px;
     }
 
-    button.approve:hover {
+    button.approve:hover:not(:disabled) {
       background: var(--accent-sky-hover);
     }
 
@@ -219,6 +227,7 @@
       border-radius: 8px;
       padding: 6px 10px;
       color: var(--text-label);
+      font-weight: 600;
     }
 
     .panel {
@@ -456,6 +465,16 @@
         if (repGroups) repGroups.textContent = String(groupsCount);
         if (repCalls) repCalls.textContent = String(callsCount);
         if (repOrders) repOrders.textContent = `${approvedCount} / ${orders.length}`;
+
+        const mw = data && data.marketAndWeather;
+        if (mw && typeof mw === 'object') {
+          if (broadcastWeatherInput && !broadcastWeatherInput.value.trim() && mw.weather) {
+            broadcastWeatherInput.value = String(mw.weather);
+          }
+          if (broadcastMarketNoteInput && !broadcastMarketNoteInput.value.trim() && mw.marketNote) {
+            broadcastMarketNoteInput.value = String(mw.marketNote);
+          }
+        }
       }
 
       function writeOutput(payload) {
@@ -467,6 +486,7 @@
         const secret = getSecret();
         const res = await fetch(url, {
           method: 'POST',
+          cache: 'no-store',
           headers: {
             'Content-Type': 'application/json',
             'x-admin-secret': secret
@@ -567,6 +587,20 @@
         const btn = event.target.closest('button.approve');
         if (!btn || !btn.dataset.orderId) return;
         approveOrder(btn.dataset.orderId, btn);
+      });
+
+      secretInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          loadOverview();
+        }
+      });
+
+      targetCardInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          cardStatusBtn.click();
+        }
       });
 
       issueBtn.addEventListener('click', async () => {

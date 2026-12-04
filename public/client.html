@@ -185,12 +185,6 @@
       cursor: pointer;
     }
 
-    .voice-btn.is-recording {
-      border-color: #f59e0b;
-      background: rgba(245, 158, 11, 0.24);
-      color: #fef3c7;
-    }
-
     .voice-status {
       font-size: 12px;
       color: #cbd5e1;
@@ -244,7 +238,7 @@
 
     .service-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 10px;
       margin-top: 10px;
     }
@@ -258,7 +252,7 @@
   </style>
 </head>
 <body>
-  <main class="sanad-shell" data-sanad-unified-client="true">
+  <main class="sanad-shell" data-sanad-core-protocol="true">
     <!-- Single Unified Header -->
     <header class="sanad-header">
       <div class="brand-group">
@@ -272,8 +266,8 @@
       </div>
     </header>
 
-    <!-- Onboarding View: Shown ONLY when there is no verified persistent session -->
-    <section id="onboarding-box" class="panel-card" aria-label="تفعيل الاشتراك">
+    <!-- Step 1: Subscription & Activation -->
+    <section id="onboarding-box" class="panel-card" aria-label="بداية الاشتراك والتفعيل">
       <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
@@ -314,8 +308,8 @@
       <div id="feedback" class="msg hidden" role="status" aria-live="polite"></div>
     </section>
 
-    <!-- Active Subscriber Workspace -->
-    <section id="workspace-box" class="hidden" aria-label="مساحة عمل المشترك">
+    <!-- Step 2: Core Subscriber System after Activation -->
+    <section id="workspace-box" class="hidden" aria-label="النظام الأساسي للمشترك">
       <div class="session-meta-bar">
         <span id="statusValue" class="status-connected is-online">
           <span class="calm-dot" aria-hidden="true"></span>
@@ -324,8 +318,7 @@
         <span id="activeCardSummary" class="sync-tag">88XXXXXX • SIM-ESS</span>
       </div>
 
-      <!-- Structured Tab Bar -->
-      <nav class="tab-bar" role="tablist" aria-label="أقسام بوابة المشترك">
+      <nav class="tab-bar" role="tablist" aria-label="تبويبات النظام الأساسي">
         <button class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="tab-messages" data-tab="messages" id="tabBtnMessages">
           الرسائل والتنبيهات
         </button>
@@ -333,7 +326,7 @@
           راديو سند
         </button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-market" data-tab="market" id="tabBtnMarket">
-          الطقس والأسواق
+          الطقس ومواقيت الصلاة والبورصة
         </button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-account" data-tab="account" id="tabBtnAccount">
           بطاقتي والهوية
@@ -400,7 +393,7 @@
         </div>
       </div>
 
-      <!-- Tab 2: Sanad Radio & Sequential Playlist -->
+      <!-- Tab 2: Sanad Radio -->
       <div id="tab-radio" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnRadio">
         <div class="card-box">
           <strong id="radioHeading">إذاعة سند والبث المتسلسل</strong>
@@ -411,18 +404,21 @@
             <button type="button" class="btn-secondary" id="radioNextBtn">التالي</button>
             <button type="button" class="btn-ghost" id="radioStopBtn">إيقاف</button>
           </div>
-          <div id="prayerTimesInline" class="muted mt-10">مواقيت الصلاة: يتم التحديث تلقائياً بحسب الموقع.</div>
         </div>
       </div>
 
-      <!-- Tab 3: Weather, Prayer & Markets -->
+      <!-- Tab 3: Weather, Prayer Times & Markets (Inside Core System) -->
       <div id="tab-market" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
-          <strong id="weatherMarketHeading">الطقس والبورصة ومواقيت الصلاة</strong>
+          <strong id="weatherMarketHeading">الطقس ومواقيت الصلاة والبورصة</strong>
           <div class="service-grid">
             <div class="service-subcard">
               <strong>الطقس</strong>
               <div id="weatherText" class="muted mt-6">حالة الطقس متاحة ومحدثة عبر منظومة سند.</div>
+            </div>
+            <div class="service-subcard">
+              <strong>مواقيت الصلاة</strong>
+              <div id="prayerTimesInline" class="muted mt-6">مواقيت الصلاة: يتم التحديث تلقائياً بحسب الموقع.</div>
             </div>
             <div class="service-subcard">
               <strong>البورصة والأسواق</strong>
@@ -432,7 +428,7 @@
         </div>
       </div>
 
-      <!-- Tab 4: Card, Identity & Share -->
+      <!-- Tab 4: Card & Identity -->
       <div id="tab-account" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnAccount">
         <div class="card-box">
           <strong id="accountHeading">بطاقتي والهوية الدائمة</strong>
@@ -474,8 +470,40 @@
       const langToggleBtn = document.getElementById('langToggleBtn');
       const sharePortalBtn = document.getElementById('sharePortalBtn');
       const shareCardAndIconBtn = document.getElementById('shareCardAndIconBtn');
+      const requestNumBtn = document.getElementById('requestNumBtn');
+      const cardInput = document.getElementById('cardNumber');
+      const codeInput = document.getElementById('code');
+      const feedbackEl = document.getElementById('feedback');
 
       window.__sanadPendingAttachment = null;
+
+      function showFeedback(text, isError = false) {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = text;
+        feedbackEl.classList.remove('hidden');
+        feedbackEl.style.borderColor = isError ? 'rgba(239, 68, 68, 0.65)' : 'rgba(45, 212, 191, 0.55)';
+        feedbackEl.style.color = isError ? '#fecaca' : '#ccfbf1';
+      }
+
+      requestNumBtn?.addEventListener('click', () => {
+        const tierPrefixMap = { ESS: '881', SLV: '882', GLD: '885', DMD: '889' };
+        const selectedTier = (document.getElementById('tier')?.value || 'ESS').toUpperCase();
+        const prefix = tierPrefixMap[selectedTier] || '881';
+        const suffix = String(Math.floor(10000 + Math.random() * 89999));
+        const generatedCard = `${prefix}${suffix}`;
+        const generatedCode = String(Math.floor(1000 + Math.random() * 8999));
+
+        if (cardInput && !cardInput.value.trim()) {
+          cardInput.value = generatedCard;
+        }
+        if (codeInput && !codeInput.value.trim()) {
+          codeInput.value = generatedCode;
+        }
+
+        const activeCard = (cardInput?.value || generatedCard).trim();
+        const activeCode = (codeInput?.value || generatedCode).trim();
+        showFeedback(`تم استخراج رقم البطاقة (${activeCard}) ورمز التفعيل (${activeCode})؛ يمكنك الآن الضغط على «تفعيل الخدمة بشكل دائم».`);
+      });
 
       function isEnglishUi() {
         return document.documentElement.lang === 'en';

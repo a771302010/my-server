@@ -235,12 +235,16 @@
     const style = document.createElement('style');
     style.id = 'sanadGlobalHubStyles';
     style.textContent = `
+      #sanadGlobalServicesContainer,
       .sgh-box {
-        margin: 14px 0;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        margin: 12px 0;
         padding: 14px;
         border-radius: 14px;
-        background: rgba(11, 17, 32, 0.94);
-        border: 1px solid rgba(56, 189, 248, 0.32);
+        background: rgba(11, 17, 32, 0.96);
+        border: 1px solid rgba(56, 189, 248, 0.36);
         color: #f8fafc;
         direction: rtl;
       }
@@ -388,17 +392,22 @@
   }
 
   function ensureHostContainer() {
-    const existing = document.getElementById('sanadGlobalServicesContainer');
-    if (existing) return existing;
+    let host = document.getElementById('sanadGlobalServicesContainer');
+    if (host) {
+      host.classList.add('sgh-box');
+      host.style.display = 'block';
+      return host;
+    }
 
     const targetParent =
+      document.getElementById('ai-scroll-container') ||
       document.getElementById('tab-ai') ||
       document.querySelector('[data-panel="ai"]') ||
       document.querySelector('[data-tab-panel="ai"]') ||
       document.querySelector('main') ||
       document.body;
 
-    const host = document.createElement('section');
+    host = document.createElement('section');
     host.id = 'sanadGlobalServicesContainer';
     host.className = 'sgh-box';
     host.setAttribute('aria-label', 'رادار سند العالمي للبورصة والطقس ومواقيت الصلاة وترددات الراديو');
@@ -584,29 +593,41 @@
   let isFetching = false;
 
   async function fetchAndRenderHub(region) {
+    const activeRegion = region || getSavedRegion();
+    if (!document.getElementById('sghMarketsBody')) {
+      const host = ensureHostContainer();
+      buildHubSkeleton(host, activeRegion);
+      bindControls(activeRegion);
+    }
+
     if (isFetching) return;
     isFetching = true;
     const refreshBtn = document.getElementById('sghRefreshBtn');
     if (refreshBtn) refreshBtn.disabled = true;
 
+    const fallbackPayload = buildSmartGlobalFallback(activeRegion);
+    renderHubData(fallbackPayload, activeRegion);
+
     const params = new URLSearchParams({
-      country: region.code || 'YE',
-      city: region.city || '',
-      timezone: region.timezone || 'UTC'
+      country: activeRegion.code || 'YE',
+      city: activeRegion.city || '',
+      timezone: activeRegion.timezone || 'UTC'
     });
 
     try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
       const res = await fetch(`/api/services/global-hub?${params.toString()}`, {
-        headers: { Accept: 'application/json' }
+        headers: { Accept: 'application/json' },
+        signal: controller ? controller.signal : undefined
       });
+      if (timer) clearTimeout(timer);
       const data = await res.json();
       if (data && data.ok) {
-        renderHubData(data, region);
-      } else {
-        renderHubData(buildSmartGlobalFallback(region), region);
+        renderHubData(data, activeRegion);
       }
     } catch (_) {
-      renderHubData(buildSmartGlobalFallback(region), region);
+      // تم عرض البيانات الذكية الفورية مسبقاً دون تعطيل الواجهة
     } finally {
       isFetching = false;
       if (refreshBtn) refreshBtn.disabled = false;

@@ -185,6 +185,12 @@
       cursor: pointer;
     }
 
+    .voice-btn.is-recording {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.24);
+      color: #fef3c7;
+    }
+
     .voice-status {
       font-size: 12px;
       color: #cbd5e1;
@@ -206,28 +212,6 @@
       color: #cbd5e1;
       text-align: center;
     }
-
-    .tier-badge-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-    }
-
-    .tier-pill {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      background: #0f172a;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      color: #e2e8f0;
-    }
-
-    .tier-pill.ess { border-color: rgba(56, 189, 248, 0.65); color: #bae6fd; }
-    .tier-pill.slv { border-color: rgba(203, 213, 225, 0.65); color: #f1f5f9; }
-    .tier-pill.gld { border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
-    .tier-pill.dmd { border-color: rgba(168, 85, 247, 0.65); color: #e9d5ff; }
 
     .radio-controls-row {
       display: flex;
@@ -251,7 +235,7 @@
     }
   </style>
 </head>
-<body>
+<body data-sanad-lock-top-injection="true">
   <main class="sanad-shell" data-sanad-core-protocol="true">
     <!-- Single Unified Header -->
     <header class="sanad-header">
@@ -266,22 +250,15 @@
       </div>
     </header>
 
-    <!-- Step 1: Subscription & Activation -->
+    <!-- Step 1: Clean Subscription & Activation Gate -->
     <section id="onboarding-box" class="panel-card" aria-label="بداية الاشتراك والتفعيل">
       <p id="introText" class="muted">
         رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.
       </p>
 
-      <div class="tier-badge-bar" aria-label="فئات الشرائح 88">
-        <span class="tier-pill ess">SIM-ESS • $0</span>
-        <span class="tier-pill slv">SIM-SLV • $2.5</span>
-        <span class="tier-pill gld">SIM-GLD • $5</span>
-        <span class="tier-pill dmd">SIM-DMD • $10</span>
-      </div>
-
       <label id="tierLabel" for="tier">فئة الرقم</label>
       <select id="tier">
-        <option value="ESS" id="tierEss">القياسية الأساسية (ESS) -- رقم واحد مجاني</option>
+        <option value="ESS" id="tierEss">القياسية الأساسية (ESS) -- رقم واحد مجاني ($0)</option>
         <option value="SLV" id="tierSlv">الفضية (SLV) -- $2.5</option>
         <option value="GLD" id="tierGld">الذهبية (GLD) -- $5</option>
         <option value="DMD" id="tierDmd">الماسية والخاصة VIP (DMD) -- $10</option>
@@ -407,7 +384,7 @@
         </div>
       </div>
 
-      <!-- Tab 3: Weather, Prayer Times & Markets (Inside Core System) -->
+      <!-- Tab 3: Weather, Prayer Times & Markets -->
       <div id="tab-market" class="tab-panel hidden" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
           <strong id="weatherMarketHeading">الطقس ومواقيت الصلاة والبورصة</strong>
@@ -477,6 +454,14 @@
 
       window.__sanadPendingAttachment = null;
 
+      function pruneForeignTopInjections() {
+        document.querySelectorAll('body > :not(main.sanad-shell):not(script)').forEach((node) => {
+          if (node.tagName !== 'SCRIPT') {
+            node.remove();
+          }
+        });
+      }
+
       function showFeedback(text, isError = false) {
         if (!feedbackEl) return;
         feedbackEl.textContent = text;
@@ -502,7 +487,7 @@
 
         const activeCard = (cardInput?.value || generatedCard).trim();
         const activeCode = (codeInput?.value || generatedCode).trim();
-        showFeedback(`تم استخراج رقم البطاقة (${activeCard}) ورمز التفعيل (${activeCode})؛ يمكنك الآن الضغط على «تفعيل الخدمة بشكل دائم».`);
+        showFeedback(`تم استخراج رقم البطاقة (${activeCard}) ورمز التفعيل (${activeCode})؛ اضغط الآن على «تفعيل الخدمة بشكل دائم».`);
       });
 
       function isEnglishUi() {
@@ -644,12 +629,15 @@
         searchInput.focus();
       });
 
-      if (feedEl && typeof MutationObserver !== 'undefined') {
-        const observer = new MutationObserver(() => applySearchFilter());
-        observer.observe(feedEl, { childList: true });
-      }
-
       if (typeof MutationObserver !== 'undefined') {
+        const bodyObserver = new MutationObserver(() => pruneForeignTopInjections());
+        bodyObserver.observe(document.body, { childList: true });
+
+        if (feedEl) {
+          const observer = new MutationObserver(() => applySearchFilter());
+          observer.observe(feedEl, { childList: true });
+        }
+
         const langObserver = new MutationObserver(() => syncOnlineVisualState());
         langObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
       }
@@ -703,6 +691,8 @@
         }
       });
 
+      pruneForeignTopInjections();
+      window.addEventListener('DOMContentLoaded', pruneForeignTopInjections);
       window.addEventListener('online', syncOnlineVisualState);
       window.addEventListener('offline', syncOnlineVisualState);
       syncOnlineVisualState();

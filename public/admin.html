@@ -367,6 +367,12 @@
       font-weight: 700;
     }
 
+    .user-preview-status {
+      font-size: 12px;
+      color: #fde68a;
+      font-weight: 600;
+    }
+
     .user-preview-actions {
       display: flex;
       flex-wrap: wrap;
@@ -475,13 +481,16 @@
 
       <div class="user-preview-box" id="userPreviewBox">
         <div class="user-preview-bar">
-          <span>معاينة بوابة المستخدمين</span>
+          <div>
+            <span>معاينة بوابة المستخدمين</span>
+            <span class="user-preview-status" id="userPreviewStatus"></span>
+          </div>
           <div class="user-preview-actions">
             <button type="button" class="secondary" id="reloadUserFrameBtn">تحديث الشاشة</button>
             <button type="button" class="secondary" id="closeUserFrameBtn">إغلاق الشاشة</button>
           </div>
         </div>
-        <iframe class="user-preview-frame" id="userPreviewFrame" title="شاشة المستخدمين سند" loading="lazy"></iframe>
+        <iframe class="user-preview-frame" id="userPreviewFrame" title="شاشة المستخدمين سند" referrerpolicy="same-origin"></iframe>
       </div>
     </div>
 
@@ -625,6 +634,7 @@
       const reloadUserFrameBtn = document.getElementById('reloadUserFrameBtn');
       const userPreviewBox = document.getElementById('userPreviewBox');
       const userPreviewFrame = document.getElementById('userPreviewFrame');
+      const userPreviewStatus = document.getElementById('userPreviewStatus');
       const saveChairmanPolicyBtn = document.getElementById('saveChairmanPolicyBtn');
 
       const permIssueCards = document.getElementById('permIssueCards');
@@ -651,6 +661,7 @@
 
       let cachedOrders = [];
       let isBusy = false;
+      let previewWatchTimer = null;
 
       function toAsciiDigits(value) {
         return String(value === undefined || value === null ? '' : value)
@@ -660,6 +671,31 @@
 
       function normalizeCard(raw) {
         return toAsciiDigits(raw).replace(/\D/g, '').trim().slice(0, 8);
+      }
+
+      function setPreviewStatus(text) {
+        if (userPreviewStatus) {
+          userPreviewStatus.textContent = text ? ` -- ${text}` : '';
+        }
+      }
+
+      function loadUserPreview(forceReload = false) {
+        if (!userPreviewBox || !userPreviewFrame) return;
+        userPreviewBox.classList.add('is-open');
+        if (previewWatchTimer) {
+          clearTimeout(previewWatchTimer);
+          previewWatchTimer = null;
+        }
+        setPreviewStatus('جاري تحميل البوابة...');
+        const nextUrl = forceReload ? `/client?t=${Date.now()}` : '/client';
+        try {
+          userPreviewFrame.contentWindow?.location?.replace(nextUrl);
+        } catch (_) {
+          userPreviewFrame.src = nextUrl;
+        }
+        previewWatchTimer = setTimeout(() => {
+          setPreviewStatus('تأخر التحميل؛ يمكنك الضغط على «تحديث الشاشة» أو فتحها في تبويب جديد.');
+        }, 7000);
       }
 
       try {
@@ -681,7 +717,7 @@
       } catch (_) {}
 
       function getSecret() {
-        const val = secretInput.value.trim();
+        const val = toAsciiDigits(secretInput.value).trim();
         try {
           if (val) sessionStorage.setItem(SESSION_SECRET_KEY, val);
         } catch (_) {}
@@ -870,6 +906,10 @@
       }
 
       async function approveOrder(orderId, buttonEl) {
+        if (!getSecret()) {
+          writeOutput({ ok: false, error: 'أدخل رمز الإدارة أولاً.' });
+          return;
+        }
         if (isBusy) return;
         isBusy = true;
         if (buttonEl) buttonEl.disabled = true;
@@ -885,26 +925,44 @@
         }
       }
 
+      userPreviewFrame?.addEventListener('load', () => {
+        if (previewWatchTimer) {
+          clearTimeout(previewWatchTimer);
+          previewWatchTimer = null;
+        }
+        setPreviewStatus('تم التحميل');
+      });
+
+      userPreviewFrame?.addEventListener('error', () => {
+        if (previewWatchTimer) {
+          clearTimeout(previewWatchTimer);
+          previewWatchTimer = null;
+        }
+        setPreviewStatus('تعذر تحميل المعاينة؛ جرّب التحديث أو الفتح في تبويب جديد.');
+      });
+
       openUserPortalBtn?.addEventListener('click', () => {
         if (permUserView && !permUserView.checked) {
           writeOutput({ ok: false, error: 'صلاحية الوصول إلى بوابة المستخدمين معطلة حالياً.' });
           return;
         }
-        if (userPreviewBox && userPreviewFrame) {
-          userPreviewBox.classList.add('is-open');
-          if (!userPreviewFrame.src) {
-            userPreviewFrame.src = '/client';
-          }
-        }
+        loadUserPreview(false);
       });
 
       reloadUserFrameBtn?.addEventListener('click', () => {
-        if (userPreviewFrame) {
-          userPreviewFrame.src = '/client?t=' + Date.now();
+        if (permUserView && !permUserView.checked) {
+          writeOutput({ ok: false, error: 'صلاحية الوصول إلى بوابة المستخدمين معطلة حالياً.' });
+          return;
         }
+        loadUserPreview(true);
       });
 
       closeUserFrameBtn?.addEventListener('click', () => {
+        if (previewWatchTimer) {
+          clearTimeout(previewWatchTimer);
+          previewWatchTimer = null;
+        }
+        setPreviewStatus('');
         userPreviewBox?.classList.remove('is-open');
       });
 

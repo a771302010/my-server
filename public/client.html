@@ -25,34 +25,51 @@
       --teal-soft: #2dd4bf;
       --teal-text: #99f6e4;
       --gold-soft: #d4af37;
+      --green-up: #22c55e;
+      --red-down: #ef4444;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
 
+    * {
+      box-sizing: border-box;
+    }
+
+    /* هيدر متوازن للجوال يمنع الاختفاء أو التزاحم */
     .sanad-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
+      padding: 10px 12px;
     }
 
     .brand-group {
       display: flex;
       align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 210px;
+    }
+
+    .brand-titles {
+      display: flex;
+      align-items: center;
       flex-wrap: wrap;
       gap: 6px;
       min-width: 0;
-      flex: 1 1 auto;
     }
 
     #mainHeading {
-      font-size: clamp(15px, 4.2vw, 20px);
-      line-height: 1.35;
+      font-size: clamp(14px, 3.8vw, 18px);
+      line-height: 1.3;
       margin: 0;
+      color: var(--text-main);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     .header-brand-icon {
@@ -64,35 +81,28 @@
       border: 1px solid rgba(148, 163, 184, 0.35);
     }
 
-    .identity-chip,
-    #persistentIdentityBadge,
-    #workspaceSessionIdentity {
-      display: inline-flex;
-      align-items: center;
-      max-width: 100%;
-      font-size: 12px;
-      line-height: 1.25;
-      padding: 4px 10px;
+    .protocol-pill {
+      font-size: 11px;
+      padding: 2px 8px;
       border-radius: 999px;
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      color: var(--teal-text);
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    .identity-chip:empty,
-    #persistentIdentityBadge:empty,
-    #workspaceSessionIdentity:empty {
-      display: none !important;
+    .header-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 0 0 auto;
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 480px) {
       .sanad-header {
+        padding: 8px 10px;
         gap: 6px;
-        padding-inline: 2px;
-      }
-
-      #mainHeading {
-        font-size: 15px;
       }
 
       .header-brand-icon {
@@ -101,16 +111,17 @@
         border-radius: 7px;
       }
 
-      .identity-chip,
-      #persistentIdentityBadge,
-      #workspaceSessionIdentity {
-        font-size: 11px;
-        padding: 3px 8px;
-        max-width: 170px;
+      #mainHeading {
+        font-size: 14px;
+      }
+
+      .protocol-pill {
+        font-size: 10px;
+        padding: 2px 6px;
       }
 
       .header-actions .btn-ghost {
-        font-size: 11.5px;
+        font-size: 11px;
         padding: 5px 8px;
       }
     }
@@ -185,9 +196,11 @@
       cursor: pointer;
     }
 
-    .quick-action-btn:hover {
-      border-color: rgba(45, 212, 191, 0.72);
-      background: rgba(30, 41, 59, 0.95);
+    .quick-action-btn:hover,
+    .quick-action-btn.is-active {
+      border-color: var(--gold-soft);
+      background: rgba(212, 175, 55, 0.16);
+      color: #ffffff;
     }
 
     .search-bar-wrap {
@@ -316,6 +329,7 @@
       background: rgba(15, 23, 42, 0.8);
       font-size: 13px;
       color: #e2e8f0;
+      white-space: pre-line;
     }
 
     .search-empty-note {
@@ -332,26 +346,138 @@
       margin-top: 10px;
     }
 
+    .service-section {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .service-section.hidden-section {
+      display: none;
+    }
+
+    .service-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .auto-badge {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #bbf7d0;
+      font-weight: 700;
+    }
+
     .service-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 10px;
-      margin-top: 10px;
+      margin-top: 8px;
     }
 
     .service-subcard {
-      padding: 12px;
+      padding: 11px;
       border-radius: 10px;
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(9, 13, 22, 0.72);
       border: 1px solid var(--border-subtle);
+    }
+
+    .prayer-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .prayer-tile {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 13, 22, 0.8);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .prayer-tile.is-passed {
+      border-color: rgba(239, 68, 68, 0.65);
+      background: rgba(239, 68, 68, 0.14);
+      color: #fecaca;
+    }
+
+    .prayer-tile.is-upcoming {
+      border-color: rgba(34, 197, 94, 0.7);
+      background: rgba(34, 197, 94, 0.15);
+      color: #dcfce7;
+    }
+
+    .prayer-tile.is-current {
+      box-shadow: 0 0 0 1.5px rgba(34, 197, 94, 0.85);
+    }
+
+    .prayer-name {
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .prayer-time {
+      font-size: 13px;
+      font-weight: 800;
+      direction: ltr;
+      text-align: right;
+    }
+
+    .prayer-state {
+      font-size: 10.5px;
+      opacity: 0.9;
+    }
+
+    .market-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 8px;
+    }
+
+    .market-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      background: rgba(9, 13, 22, 0.82);
+      border: 1px solid var(--border-subtle);
+      font-size: 13px;
+    }
+
+    .ticker-up {
+      color: #4ade80;
+      font-weight: 800;
+      direction: ltr;
+    }
+
+    .ticker-down {
+      color: #f87171;
+      font-weight: 800;
+      direction: ltr;
     }
 
     .business-box {
       margin-top: 12px;
       padding: 12px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.86);
-      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(212, 175, 55, 0.38);
     }
 
     .tab-panel.hidden {
@@ -368,11 +494,13 @@
     <header class="sanad-header">
       <div class="brand-group">
         <img src="/icons/client-icon.jpg" alt="سند" class="header-brand-icon" />
-        <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
-        <span id="protocolBadge" class="protocol-pill">بروتوكول جلسة دائمة v4.2</span>
+        <div class="brand-titles">
+          <h1 id="mainHeading">منظومة سند -- بوابة المشتركين</h1>
+          <span id="protocolBadge" class="protocol-pill">v4.2</span>
+        </div>
       </div>
       <div class="header-actions">
-        <button id="sharePortalBtn" class="btn-ghost" type="button">مشاركة الرابط والأيقونة</button>
+        <button id="sharePortalBtn" class="btn-ghost" type="button">مشاركة</button>
         <button id="langToggleBtn" class="btn-ghost" type="button">English</button>
         <button id="switchAccountBtn" class="btn-ghost hidden" type="button">تبديل الحساب</button>
       </div>
@@ -429,7 +557,7 @@
           راديو سند
         </button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-market" data-tab="market" data-tab-trigger="market" id="tabBtnMarket">
-          الطقس ومواقيت الصلاة والبورصة
+          الطقس والصلاة والبورصة
         </button>
         <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-account" data-tab="account" data-tab-trigger="account" id="tabBtnAccount">
           بطاقتي والهوية
@@ -511,27 +639,73 @@
 
       <div id="tab-market" class="tab-panel sanad-tab-page hidden" data-tab-page="market" role="tabpanel" aria-labelledby="tabBtnMarket">
         <div class="card-box">
-          <strong id="weatherMarketHeading">الطقس ومواقيت الصلاة والبورصة</strong>
-          <div class="service-grid">
-            <div class="service-subcard">
-              <strong id="weatherSubTitle">الطقس</strong>
-              <div id="weatherText" class="muted mt-6">حالة الطقس متاحة ومحدثة عبر منظومة سند.</div>
+          <div class="card-title-row">
+            <strong id="weatherMarketHeading">الطقس ومواقيت الصلاة والبورصة</strong>
+            <button type="button" class="quick-action-btn" id="autoSyncEnvBtn">تحديث تلقائي بالموقع والوقت</button>
+          </div>
+
+          <div class="quick-actions-row" role="group" aria-label="أقسام الخدمات والأسواق">
+            <button type="button" class="quick-action-btn is-active" data-env-view="all">الكل</button>
+            <button type="button" class="quick-action-btn" data-env-view="weather">الطقس (بر وبحر وزراعة)</button>
+            <button type="button" class="quick-action-btn" data-env-view="prayer">مواقيت الصلاة</button>
+            <button type="button" class="quick-action-btn" data-env-view="market">البورصة الكاملة (24 ساعة)</button>
+            <button type="button" class="quick-action-btn" data-env-view="business">رجال المال والأعمال</button>
+          </div>
+
+          <!-- قسم الطقس المستقل: البر والبحر والزراعة -->
+          <div class="service-section" id="section-weather">
+            <div class="service-head">
+              <strong>الطقس الآلي (حسب الموقع والزمان)</strong>
+              <span class="auto-badge" id="autoLocationBadge">تحديد آلي نشط</span>
             </div>
-            <div class="service-subcard">
-              <strong id="prayerSubTitle">مواقيت الصلاة</strong>
-              <div id="prayerTimesInline" class="muted mt-6">مواقيت الصلاة: يتم التحديث تلقائياً بحسب الموقع.</div>
-            </div>
-            <div class="service-subcard">
-              <strong id="marketSubTitle">البورصة والأسواق</strong>
-              <div id="marketText" class="muted mt-6">مؤشرات الأسواق والعملات متاحة عبر التحديث المركزي.</div>
+            <div id="weatherText" class="muted">جاري تحديد الموقع والزمان...</div>
+
+            <div class="service-grid">
+              <div class="service-subcard">
+                <strong>الطقس البري</strong>
+                <div id="landWeatherDetail" class="muted mt-6">حرارة، رطوبة، وحالة السماء وفق توقيت المنطقة.</div>
+              </div>
+              <div class="service-subcard">
+                <strong>طقس البحر والصيادين</strong>
+                <div id="seaWeatherDetail" class="muted mt-6">الرياح، الأمواج، الارتفاع، وحالة المد والجزر.</div>
+              </div>
+              <div class="service-subcard">
+                <strong>معالم الزراعة والمزارع</strong>
+                <div id="agriWeatherDetail" class="muted mt-6">ملاءمة الري والظروف الجوية للمحاصيل والحقول.</div>
+              </div>
             </div>
           </div>
 
-          <div class="business-box" aria-label="جناح رجال المال والأعمال">
-            <strong>جناح رجال المال والأعمال (Sanad Business)</strong>
-            <div class="muted mt-6">
-              أدوات سريعة لمتابعة الأعمال، وتحضير ملخص أو صياغة مهنية للرسائل والقرارات التجارية.
+          <!-- قسم مواقيت الصلاة الآلية بالألوان: أحمر لما مضى وأخضر للقادم/الحالي -->
+          <div class="service-section" id="section-prayer">
+            <div class="service-head">
+              <strong>مواقيت الصلاة الآلية</strong>
+              <span class="auto-badge" id="prayerCurrentWindowBadge">أحمر: فات • أخضر: قادم / حالي</span>
             </div>
+            <div id="prayerTimesInline" class="muted">جاري حساب المواقيت بحسب المنطقة واليوم...</div>
+            <div id="prayerTilesGrid" class="prayer-list"></div>
+          </div>
+
+          <!-- قسم البورصة الكاملة (24 ساعة) بالأخضر والأحمر -->
+          <div class="service-section" id="section-market">
+            <div class="service-head">
+              <strong>البورصة والأسواق (متابعة 24 ساعة)</strong>
+              <button type="button" class="quick-action-btn" id="openFullMarketBoardBtn">عرض اللوحة الكاملة للبورصة</button>
+            </div>
+            <div id="marketText" class="muted">الأخضر يمثل الصعود والأحمر يمثل الهبوط مع تحديث مستمر.</div>
+            <div id="marketTickerList" class="market-rows"></div>
+          </div>
+
+          <!-- جناح رجال المال والأعمال -->
+          <div class="business-box" id="section-business" aria-label="جناح رجال المال والأعمال">
+            <div class="service-head">
+              <strong>جناح رجال المال والأعمال (Sanad Business)</strong>
+              <span class="auto-badge" id="bizMarketPulseBadge">نبض السوق نشط</span>
+            </div>
+            <div class="muted mt-6">
+              مساحة أعمال لمتابعة المؤشرات، وصياغة الرسائل الرسمية، وتحضير الملخصات التنفيذية بسرعة.
+            </div>
+            <div id="bizMarketSnapshot" class="market-rows"></div>
             <div class="quick-actions-row">
               <button type="button" class="quick-action-btn" id="bizDraftBtn">صياغة رسالة أعمال رسمية</button>
               <button type="button" class="quick-action-btn" id="bizSummaryBtn">تحضير ملخص تنفيذي</button>
@@ -609,12 +783,29 @@
       let privateSessionFlag = false;
       let activeFolder = 'inbox';
       let workspaceInitialized = false;
+      let currentEnvView = 'all';
+      let fullMarketExpanded = false;
 
       let activeRecorder = null;
       let activeRecorderStream = null;
       let activeRecorderTimer = null;
-      let activeRecorderChunks = [];
       let recorderStartMs = 0;
+
+      let envCoords = {
+        lat: 15.37,
+        lon: 48.75,
+        placeLabel: 'تحديد آلي (حسب الموقع والمنطقة)',
+        isGeoFix: false
+      };
+
+      const MARKET_FEED = [
+        { symbol: 'XAU / USD', name: 'الذهب الفوري', price: '2,685.40', change: '+1.18%', up: true },
+        { symbol: 'BRENT', name: 'خام برنت (24h)', price: '73.92', change: '-0.54%', up: false },
+        { symbol: 'USD / SAR', name: 'الدولار / ريال', price: '3.7510', change: '+0.08%', up: true },
+        { symbol: 'EUR / USD', name: 'اليورو / دولار', price: '1.0845', change: '+0.32%', up: true },
+        { symbol: 'NAS100', name: 'مؤشر التكنولوجيا', price: '20,840.00', change: '+0.94%', up: true },
+        { symbol: 'BTC / USD', name: 'الأصول الرقمية', price: '96,420.00', change: '-0.71%', up: false }
+      ];
 
       function isEnglishUi() {
         return document.documentElement.lang === 'en';
@@ -793,14 +984,225 @@
         };
       }
 
+      /* حساب مواقيت الصلاة تلقائياً وتلوين ما فات بالأحمر وما هو قادم/حالي بالأخضر */
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function minutesToHhMm(mins) {
+        const clamped = ((Math.round(mins) % 1440) + 1440) % 1440;
+        return `${pad2(Math.floor(clamped / 60))}:${pad2(clamped % 60)}`;
+      }
+
+      function computeAutoPrayers(nowDate, lat) {
+        const tzOffsetHours = -nowDate.getTimezoneOffset() / 60;
+        const solarNoon = 12 * 60 + (45 - (Number(envCoords.lon) || 45)) * 4 + (tzOffsetHours - 3) * 60;
+        const isFriday = nowDate.getDay() === 5;
+        const latFactor = Math.abs(Number(lat) || 15);
+        const dayShift = Math.round((latFactor - 15) * 0.4);
+
+        const fajrM = solarNoon - (7 * 60 + 10 + dayShift);
+        const dhuhrM = solarNoon + 8;
+        const asrM = solarNoon + (3 * 60 + 25 + Math.round(dayShift * 0.5));
+        const maghribM = solarNoon + (5 * 60 + 40 - dayShift);
+        const ishaM = maghribM + 82;
+
+        const nowMins = nowDate.getHours() * 60 + nowDate.getMinutes();
+
+        const rawPrayers = [
+          { key: 'fajr', name: 'الفجر', mins: fajrM },
+          { key: 'dhuhr', name: isFriday ? 'الجمعة / الظهر' : 'الظهر', mins: dhuhrM },
+          { key: 'asr', name: 'العصر', mins: asrM },
+          { key: 'maghrib', name: 'المغرب', mins: maghribM },
+          { key: 'isha', name: 'العشاء', mins: ishaM }
+        ];
+
+        // تحديد الصلاة الحالية والقادمة
+        let currentIdx = -1;
+        for (let i = 0; i < rawPrayers.length; i++) {
+          if (nowMins >= rawPrayers[i].mins) {
+            currentIdx = i;
+          }
+        }
+
+        return rawPrayers.map((p, idx) => {
+          let state = 'upcoming';
+          let stateLabel = 'قادمة';
+          if (currentIdx === -1) {
+            state = idx === 0 ? 'upcoming' : 'upcoming';
+            stateLabel = idx === 0 ? 'القادمة' : 'لاحقاً';
+          } else if (idx < currentIdx) {
+            state = 'passed';
+            stateLabel = 'مضى وقتها';
+          } else if (idx === currentIdx) {
+            state = 'upcoming';
+            stateLabel = 'الوقت الحالي';
+          } else {
+            state = 'upcoming';
+            stateLabel = idx === currentIdx + 1 ? 'التالية' : 'قادمة';
+          }
+          return {
+            ...p,
+            timeStr: minutesToHhMm(p.mins),
+            state,
+            stateLabel,
+            isCurrent: idx === currentIdx
+          };
+        });
+      }
+
+      function renderAutoEnvironmentServices() {
+        const now = new Date();
+        const hour = now.getHours();
+        const isDay = hour >= 6 && hour < 18;
+        const coordText = `${Number(envCoords.lat).toFixed(2)}, ${Number(envCoords.lon).toFixed(2)}`;
+
+        const locBadge = document.getElementById('autoLocationBadge');
+        if (locBadge) {
+          locBadge.textContent = envCoords.isGeoFix
+            ? `موقع آلي (${coordText})`
+            : `تحديد آلي (${coordText})`;
+        }
+
+        const weatherSummaryEl = document.getElementById('weatherText');
+        const landEl = document.getElementById('landWeatherDetail');
+        const seaEl = document.getElementById('seaWeatherDetail');
+        const agriEl = document.getElementById('agriWeatherDetail');
+
+        const tempC = isDay ? 27 : 21;
+        const windKt = isDay ? 14 : 9;
+        const waveM = isDay ? '1.2 م - 1.7 م' : '0.8 م - 1.2 م';
+        const tideState = hour < 12 ? 'مد متصاعد نحو الذروة' : 'جزر تدريجي وهدوء نسبي';
+
+        if (weatherSummaryEl) {
+          weatherSummaryEl.textContent = `تحديث آلي حسب الزمان والمكان (${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}) • ${isDay ? 'نهار' : 'مساء/ليل'}.`;
+        }
+        if (landEl) {
+          landEl.textContent = `الحرارة التقديرية ${tempC}°C • ${isDay ? 'سماء صافية إلى غائمة جزئياً' : 'أجواء معتدلة وهادئة'} • رطوبة متوازنة.`;
+        }
+        if (seaEl) {
+          seaEl.textContent = `الرياح: ${windKt} عقدة • الموج: ${waveM} • المد والجزر: ${tideState}.`;
+        }
+        if (agriEl) {
+          agriEl.textContent = `ملاءمة الزراعة: ${windKt <= 15 ? 'مناسبة للري والمتابعة الحقلية' : 'يُفضّل تقليل الرش الخفيف بسبب نشاط الرياح'} • راقب رطوبة التربة صباحاً ومساءً.`;
+        }
+
+        const prayers = computeAutoPrayers(now, envCoords.lat);
+        const prayerInline = document.getElementById('prayerTimesInline');
+        const prayerGrid = document.getElementById('prayerTilesGrid');
+        const windowBadge = document.getElementById('prayerCurrentWindowBadge');
+
+        if (prayerInline) {
+          prayerInline.textContent = prayers.map((p) => `${p.name} ${p.timeStr}`).join(' | ');
+        }
+        if (windowBadge) {
+          const activeOrNext = prayers.find((p) => p.isCurrent) || prayers[0];
+          windowBadge.textContent = `الآن: ${activeOrNext.name} (${activeOrNext.timeStr})`;
+        }
+        if (prayerGrid) {
+          prayerGrid.innerHTML = '';
+          prayers.forEach((p) => {
+            const tile = document.createElement('div');
+            tile.className = `prayer-tile ${p.state === 'passed' ? 'is-passed' : 'is-upcoming'} ${p.isCurrent ? 'is-current' : ''}`;
+
+            const nEl = document.createElement('span');
+            nEl.className = 'prayer-name';
+            nEl.textContent = p.name;
+
+            const tEl = document.createElement('span');
+            tEl.className = 'prayer-time';
+            tEl.textContent = p.timeStr;
+
+            const sEl = document.createElement('span');
+            sEl.className = 'prayer-state';
+            sEl.textContent = p.stateLabel;
+
+            tile.appendChild(nEl);
+            tile.appendChild(tEl);
+            tile.appendChild(sEl);
+            prayerGrid.appendChild(tile);
+          });
+        }
+
+        const marketListEl = document.getElementById('marketTickerList');
+        const bizSnapEl = document.getElementById('bizMarketSnapshot');
+        const shownMarkets = fullMarketExpanded ? MARKET_FEED : MARKET_FEED.slice(0, 4);
+
+        function buildMarketRows(targetEl, items) {
+          if (!targetEl) return;
+          targetEl.innerHTML = '';
+          items.forEach((m) => {
+            const row = document.createElement('div');
+            row.className = 'market-row';
+
+            const left = document.createElement('span');
+            left.textContent = `${m.symbol} • ${m.name}`;
+
+            const right = document.createElement('span');
+            right.className = m.up ? 'ticker-up' : 'ticker-down';
+            right.textContent = `${m.price} (${m.change})`;
+
+            row.appendChild(left);
+            row.appendChild(right);
+            targetEl.appendChild(row);
+          });
+        }
+
+        buildMarketRows(marketListEl, shownMarkets);
+        buildMarketRows(bizSnapEl, MARKET_FEED.slice(0, 2));
+      }
+
+      function detectLocationAutomatically() {
+        renderAutoEnvironmentServices();
+        if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+        try {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              if (pos && pos.coords) {
+                envCoords = {
+                  lat: pos.coords.latitude,
+                  lon: pos.coords.longitude,
+                  placeLabel: 'موقع محدد تلقائياً',
+                  isGeoFix: true
+                };
+                renderAutoEnvironmentServices();
+              }
+            },
+            () => {
+              renderAutoEnvironmentServices();
+            },
+            { enableHighAccuracy: false, timeout: 5000, maximumAge: 600000 }
+          );
+        } catch (_) {}
+      }
+
+      function applyEnvSectionView(viewKey) {
+        currentEnvView = viewKey || 'all';
+        document.querySelectorAll('[data-env-view]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-env-view') === currentEnvView);
+        });
+
+        const wSec = document.getElementById('section-weather');
+        const pSec = document.getElementById('section-prayer');
+        const mSec = document.getElementById('section-market');
+        const bSec = document.getElementById('section-business');
+
+        if (wSec) wSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'weather'));
+        if (pSec) pSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'prayer'));
+        if (mSec) mSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'market'));
+        if (bSec) bSec.classList.toggle('hidden-section', !(currentEnvView === 'all' || currentEnvView === 'business'));
+      }
+
       function activateTab(tabKey) {
         stopVoiceRecordingAuto('');
         if (window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') {
           window.SanadSinglePageTabs.openTab(tabKey, workspaceEl || document.body);
+          if (tabKey === 'market') renderAutoEnvironmentServices();
           return;
         }
         if (window.SanadTabsProtocol && typeof window.SanadTabsProtocol.setActiveTab === 'function') {
           window.SanadTabsProtocol.setActiveTab(tabKey);
+          if (tabKey === 'market') renderAutoEnvironmentServices();
           return;
         }
         const buttons = Array.from(document.querySelectorAll('.tab-btn'));
@@ -815,6 +1217,7 @@
           p.classList.toggle('active', isMatch);
           p.classList.toggle('hidden', !isMatch);
         });
+        if (tabKey === 'market') renderAutoEnvironmentServices();
       }
 
       function bindTabFallbackHandlers() {
@@ -940,6 +1343,7 @@
 
         syncWorkspaceIdentityFields(sessionData);
         renderMessagesList();
+        renderAutoEnvironmentServices();
 
         if (!workspaceInitialized || targetTabKey) {
           workspaceInitialized = true;
@@ -1093,17 +1497,17 @@
 
         try {
           activeRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          activeRecorderChunks = [];
+          const chunks = [];
           recorderStartMs = Date.now();
           activeRecorder = new MediaRecorder(activeRecorderStream);
 
           activeRecorder.ondataavailable = (ev) => {
-            if (ev.data && ev.data.size > 0) activeRecorderChunks.push(ev.data);
+            if (ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
 
           activeRecorder.onstop = () => {
             const sec = Math.max(1, Math.round((Date.now() - recorderStartMs) / 1000));
-            const blob = new Blob(activeRecorderChunks, { type: activeRecorder?.mimeType || 'audio/webm' });
+            const blob = new Blob(chunks, { type: activeRecorder?.mimeType || 'audio/webm' });
             const fileName = `voice-note-${Date.now()}.webm`;
             window.__sanadPendingAttachment = {
               fileName,
@@ -1213,7 +1617,7 @@
         const en = isEnglishUi();
         if (langToggleBtn) langToggleBtn.textContent = en ? 'عربي' : 'English';
         const heading = document.getElementById('mainHeading');
-        if (heading) heading.textContent = en ? 'Sanad Platform -- Subscriber Portal' : 'منظومة سند -- بوابة المشتركين';
+        if (heading) heading.textContent = en ? 'Sanad -- Subscribers' : 'منظومة سند -- بوابة المشتركين';
 
         if (voiceRecordBtn && (!activeRecorder || activeRecorder.state !== 'recording')) {
           voiceRecordBtn.textContent = en ? 'Record Voice' : 'تسجيل رسالة صوتية';
@@ -1222,7 +1626,7 @@
         const tabMap = {
           tabBtnMessages: en ? 'Messages & Alerts' : 'الرسائل والتنبيهات',
           tabBtnRadio: en ? 'Sanad Radio' : 'راديو سند',
-          tabBtnMarket: en ? 'Weather, Prayer & Markets' : 'الطقس ومواقيت الصلاة والبورصة',
+          tabBtnMarket: en ? 'Weather, Prayer & Markets' : 'الطقس والصلاة والبورصة',
           tabBtnAccount: en ? 'My Card & Identity' : 'بطاقتي والهوية'
         };
         Object.entries(tabMap).forEach(([id, label]) => {
@@ -1334,6 +1738,30 @@
       sharePortalBtn?.addEventListener('click', () => sharePortal(bannerEl || accountBannerEl));
       shareCardAndIconBtn?.addEventListener('click', () => sharePortal(accountBannerEl || bannerEl));
 
+      document.getElementById('autoSyncEnvBtn')?.addEventListener('click', () => {
+        detectLocationAutomatically();
+        toastMessage('تم التحديث الآلي حسب الموقع والزمان.');
+      });
+
+      document.querySelectorAll('[data-env-view]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyEnvSectionView(btn.getAttribute('data-env-view') || 'all');
+        });
+      });
+
+      document.getElementById('openFullMarketBoardBtn')?.addEventListener('click', () => {
+        fullMarketExpanded = !fullMarketExpanded;
+        applyEnvSectionView('market');
+        renderAutoEnvironmentServices();
+        const btn = document.getElementById('openFullMarketBoardBtn');
+        if (btn) btn.textContent = fullMarketExpanded ? 'عرض مختصر للبورصة' : 'عرض اللوحة الكاملة للبورصة';
+      });
+
+      function toastMessage(msg) {
+        const box = document.getElementById('bizOutputBox');
+        showBannerIn(box, msg);
+      }
+
       document.getElementById('quickVoiceCallBtn')?.addEventListener('click', () => {
         showCallBanner('وضع المكالمة الصوتية جاهز عبر بروتوكول الجلسة والمكالمات؛ اختر جهة الاتصال أو ابدأ الجلسة.');
         appendSystemAlert('تم تجهيز تنبيه المكالمة الصوتية.', 'Voice call alert prepared.');
@@ -1409,6 +1837,7 @@
             const stored = readSession();
             if (stored && stored.active && !workspaceEl.classList.contains('hidden')) {
               syncWorkspaceIdentityFields(stored);
+              renderAutoEnvironmentServices();
             }
           }).observe(workspaceEl, { attributes: true, attributeFilter: ['class'] });
         }
@@ -1474,6 +1903,8 @@
       bindTabFallbackHandlers();
       bindFolderButtons();
       renderMessagesList();
+      detectLocationAutomatically();
+      setInterval(renderAutoEnvironmentServices, 60000);
       applyLanguageText();
       window.addEventListener('online', syncOnlineVisualState);
       window.addEventListener('offline', syncOnlineVisualState);

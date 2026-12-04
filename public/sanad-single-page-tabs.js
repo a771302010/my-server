@@ -3,22 +3,37 @@
 
   const STYLE_ID = 'sanad-single-page-tabs-unified-style';
   const DEFAULT_TAB = 'messages';
-  const ALLOWED_TABS = ['messages', 'radio', 'market', 'account'];
+  const ALLOWED_TABS = ['messages', 'radio', 'market', 'business', 'account'];
 
   function normalizeTabKey(raw) {
     const val = String(raw || '').trim().toLowerCase();
     if (!val) return DEFAULT_TAB;
     if (ALLOWED_TABS.includes(val)) return val;
-    if (val.includes('radio') || val.includes('audio') || val.includes('stream')) {
+    if (val.includes('business') || val.includes('biz') || val.includes('trade') || val.includes('أعمال')) {
+      return 'business';
+    }
+    if (val.includes('radio') || val.includes('audio') || val.includes('stream') || val.includes('راديو')) {
       return 'radio';
     }
-    if (val.includes('market') || val.includes('weather') || val.includes('prayer')) {
+    if (val.includes('market') || val.includes('weather') || val.includes('prayer') || val.includes('طقس')) {
       return 'market';
     }
-    if (val.includes('account') || val.includes('card') || val.includes('profile') || val.includes('identity')) {
+    if (
+      val.includes('account') ||
+      val.includes('card') ||
+      val.includes('profile') ||
+      val.includes('identity') ||
+      val.includes('بطاق')
+    ) {
       return 'account';
     }
-    if (val.includes('message') || val.includes('chat') || val.includes('inbox') || val.includes('alert')) {
+    if (
+      val.includes('message') ||
+      val.includes('chat') ||
+      val.includes('inbox') ||
+      val.includes('alert') ||
+      val.includes('رسائل')
+    ) {
       return 'messages';
     }
     return DEFAULT_TAB;
@@ -30,16 +45,16 @@
     style.id = STYLE_ID;
     style.textContent = `
       [data-sanad-tabs-root] [data-tab-page] {
-        display: none !important;
+        display: none;
       }
       [data-sanad-tabs-root] [data-tab-page].sanad-page-active {
-        display: block !important;
+        display: block;
       }
       [data-sanad-tabs-root] [data-tab-trigger].sanad-tab-active {
-        border-color: rgba(45, 212, 191, 0.75) !important;
-        background: rgba(45, 212, 191, 0.14) !important;
-        color: #f8fafc !important;
-        font-weight: 700 !important;
+        border-color: rgba(45, 212, 191, 0.75);
+        background: rgba(45, 212, 191, 0.14);
+        color: #f8fafc;
+        font-weight: 700;
       }
     `;
     document.head.appendChild(style);
@@ -92,7 +107,10 @@
       const isActive = pKey === activeKey;
       page.classList.toggle('sanad-page-active', isActive);
       page.classList.toggle('active', isActive);
+      page.classList.toggle('is-active', isActive);
       page.classList.toggle('hidden', !isActive);
+      page.hidden = !isActive;
+      page.style.display = isActive ? 'block' : 'none';
       page.setAttribute('aria-hidden', isActive ? 'false' : 'true');
     });
 
@@ -101,6 +119,7 @@
       const isActive = tKey === activeKey;
       btn.classList.toggle('sanad-tab-active', isActive);
       btn.classList.toggle('active', isActive);
+      btn.classList.toggle('is-active', isActive);
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
 
@@ -121,8 +140,8 @@
     const pages = Array.from(root.querySelectorAll('[data-tab-page]'));
     return pages.some((p) => {
       const isTarget = normalizeTabKey(p.getAttribute('data-tab-page')) === activeKey;
-      const isActiveClass = p.classList.contains('sanad-page-active') && !p.classList.contains('hidden');
-      return isTarget ? !isActiveClass : isActiveClass;
+      const isActiveState = p.classList.contains('sanad-page-active') && !p.classList.contains('hidden');
+      return isTarget ? !isActiveState : isActiveState;
     });
   }
 
@@ -147,7 +166,7 @@
     observer.observe(root, {
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'hidden']
+      attributeFilter: ['class', 'hidden']
     });
   }
 
@@ -182,7 +201,7 @@
             openSingleTabPage(raw, root, { scrollTop: true });
           }
         },
-        true
+        false
       );
 
       const activeTrig = root.querySelector('[data-tab-trigger].active, [data-tab-trigger].sanad-tab-active');

@@ -1,10 +1,29 @@
 (function (global) {
   'use strict';
 
-  const STYLE_ID = 'sanad-single-page-tabs-style';
+  const STYLE_ID = 'sanad-single-page-tabs-unified-style';
   const DEFAULT_TAB = 'messages';
+  const ALLOWED_TABS = ['messages', 'radio', 'market', 'account'];
 
-  function injectPageIsolationStyle() {
+  function normalizeTabKey(raw) {
+    const val = String(raw || '').trim().toLowerCase();
+    if (!val) return DEFAULT_TAB;
+    if (val.includes('message') || val.includes('chat') || val.includes('inbox') || val.includes('alert')) {
+      return 'messages';
+    }
+    if (val.includes('radio') || val.includes('audio') || val.includes('stream')) {
+      return 'radio';
+    }
+    if (val.includes('market') || val.includes('weather') || val.includes('prayer')) {
+      return 'market';
+    }
+    if (val.includes('account') || val.includes('card') || val.includes('profile') || val.includes('identity')) {
+      return 'account';
+    }
+    return ALLOWED_TABS.includes(val) ? val : DEFAULT_TAB;
+  }
+
+  function injectUnifiedStyles() {
     if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
     style.id = STYLE_ID;
@@ -12,76 +31,60 @@
       [data-sanad-tabs-root] [data-tab-page] {
         display: none !important;
       }
-      [data-sanad-tabs-root] [data-tab-page].is-current-page {
+      [data-sanad-tabs-root] [data-tab-page].sanad-page-active {
         display: block !important;
       }
-      [data-sanad-tabs-root] [data-tab-trigger].is-current-tab {
-        outline: 2px solid rgba(45, 212, 191, 0.7);
-        outline-offset: 1px;
+      [data-sanad-tabs-root] [data-tab-trigger].sanad-tab-active {
+        border-color: rgba(45, 212, 191, 0.75) !important;
+        background: rgba(45, 212, 191, 0.14) !important;
+        color: #f8fafc !important;
+        font-weight: 700 !important;
       }
     `;
     document.head.appendChild(style);
   }
 
-  function normalizeTabKey(raw) {
-    const val = String(raw || '').trim().toLowerCase();
-    if (!val) return DEFAULT_TAB;
-    if (val.includes('message') || val.includes('chat') || val.includes('inbox')) return 'messages';
-    if (val.includes('radio') || val.includes('audio')) return 'radio';
-    if (val.includes('market') || val.includes('weather') || val.includes('prayer')) return 'market';
-    if (val.includes('account') || val.includes('card') || val.includes('profile')) return 'account';
-    return val;
-  }
-
-  function tagExistingSections(root) {
-    const mapping = [
-      { key: 'messages', selectors: ['#tab-messages', '[data-panel="messages"]', '[data-page="messages"]'] },
-      { key: 'radio', selectors: ['#tab-radio', '[data-panel="radio"]', '[data-page="radio"]'] },
-      { key: 'market', selectors: ['#tab-market', '[data-panel="market"]', '[data-page="market"]'] },
-      { key: 'account', selectors: ['#tab-account', '[data-panel="account"]', '[data-page="account"]'] }
-    ];
-
-    mapping.forEach(({ key, selectors }) => {
-      selectors.forEach((sel) => {
-        root.querySelectorAll(sel).forEach((el) => {
-          if (!el.hasAttribute('data-tab-page')) {
-            el.setAttribute('data-tab-page', key);
-          }
-        });
-      });
+  function ensurePageTags(root) {
+    const pages = Array.from(root.querySelectorAll('[data-tab-page], .tab-panel'));
+    pages.forEach((page) => {
+      let key = page.getAttribute('data-tab-page') || '';
+      if (!key && page.id && page.id.startsWith('tab-')) {
+        key = page.id.replace(/^tab-/, '');
+      }
+      const norm = normalizeTabKey(key);
+      page.setAttribute('data-tab-page', norm);
+      page.classList.add('sanad-tab-page');
     });
 
-    root.querySelectorAll('[data-tab], [data-target-tab], [aria-controls]').forEach((btn) => {
-      const rawKey =
+    const triggers = Array.from(root.querySelectorAll('[data-tab-trigger], .tab-btn'));
+    triggers.forEach((btn) => {
+      const raw =
+        btn.getAttribute('data-tab-trigger') ||
         btn.getAttribute('data-tab') ||
         btn.getAttribute('data-target-tab') ||
-        btn.getAttribute('aria-controls');
-      const key = normalizeTabKey(rawKey);
-      if (key && !btn.hasAttribute('data-tab-trigger')) {
-        btn.setAttribute('data-tab-trigger', key);
-      }
+        (btn.getAttribute('aria-controls') || '').replace(/^tab-/, '');
+      const norm = normalizeTabKey(raw);
+      btn.setAttribute('data-tab-trigger', norm);
     });
   }
 
   function openSingleTabPage(tabKey, rootEl) {
-    const root = rootEl || document.querySelector('[data-sanad-tabs-root]') || document.body;
+    const root = rootEl || document.querySelector('[data-sanad-tabs-root]') || document.getElementById('workspace-box');
     if (!root) return;
 
+    ensurePageTags(root);
     const targetKey = normalizeTabKey(tabKey);
     const pages = Array.from(root.querySelectorAll('[data-tab-page]'));
     const triggers = Array.from(root.querySelectorAll('[data-tab-trigger]'));
-
     if (!pages.length) return;
 
-    const matchedPage = pages.find((p) => normalizeTabKey(p.getAttribute('data-tab-page')) === targetKey);
-    const activeKey = matchedPage
-      ? normalizeTabKey(matchedPage.getAttribute('data-tab-page'))
-      : normalizeTabKey(pages[0].getAttribute('data-tab-page'));
+    const hasTarget = pages.some((p) => normalizeTabKey(p.getAttribute('data-tab-page')) === targetKey);
+    const activeKey = hasTarget ? targetKey : normalizeTabKey(pages[0].getAttribute('data-tab-page'));
 
     pages.forEach((page) => {
       const pKey = normalizeTabKey(page.getAttribute('data-tab-page'));
       const isActive = pKey === activeKey;
-      page.classList.toggle('is-current-page', isActive);
+      page.classList.toggle('sanad-page-active', isActive);
       page.classList.toggle('active', isActive);
       page.classList.toggle('hidden', !isActive);
       page.setAttribute('aria-hidden', isActive ? 'false' : 'true');
@@ -90,7 +93,7 @@
     triggers.forEach((btn) => {
       const tKey = normalizeTabKey(btn.getAttribute('data-tab-trigger'));
       const isActive = tKey === activeKey;
-      btn.classList.toggle('is-current-tab', isActive);
+      btn.classList.toggle('sanad-tab-active', isActive);
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
@@ -104,9 +107,40 @@
     }
   }
 
-  function bindSinglePageTabs() {
+  function watchAgainstClashes(root) {
+    if (typeof MutationObserver === 'undefined' || !root || root.dataset.sanadClashGuard === '1') return;
+    root.dataset.sanadClashGuard = '1';
+
+    let enforcing = false;
+    const observer = new MutationObserver(() => {
+      if (enforcing) return;
+      const activeKey = normalizeTabKey(root.getAttribute('data-active-tab') || DEFAULT_TAB);
+      const pages = Array.from(root.querySelectorAll('[data-tab-page]'));
+      const mismatched = pages.some((p) => {
+        const isTarget = normalizeTabKey(p.getAttribute('data-tab-page')) === activeKey;
+        const hiddenNow = p.classList.contains('hidden') || !p.classList.contains('sanad-page-active');
+        return isTarget && hiddenNow;
+      });
+      if (mismatched) {
+        enforcing = true;
+        try {
+          openSingleTabPage(activeKey, root);
+        } finally {
+          enforcing = false;
+        }
+      }
+    });
+
+    observer.observe(root, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden']
+    });
+  }
+
+  function initSinglePageTabs() {
     if (typeof document === 'undefined') return;
-    injectPageIsolationStyle();
+    injectUnifiedStyles();
 
     const roots = Array.from(
       document.querySelectorAll('#workspace-box, .sanad-tabs-shell, [data-sanad-tabs-root]')
@@ -115,38 +149,45 @@
 
     targetRoots.forEach((root) => {
       root.setAttribute('data-sanad-tabs-root', 'true');
-      tagExistingSections(root);
+      ensurePageTags(root);
+      watchAgainstClashes(root);
 
-      if (root.dataset.singlePageBound === 'true') return;
-      root.dataset.singlePageBound = 'true';
+      if (root.dataset.sanadSingleBound === '1') return;
+      root.dataset.sanadSingleBound = '1';
 
-      root.addEventListener('click', (event) => {
-        const trigger = event.target && event.target.closest ? event.target.closest('[data-tab-trigger]') : null;
-        if (!trigger || !root.contains(trigger)) return;
-        const key = trigger.getAttribute('data-tab-trigger');
-        if (key) {
-          openSingleTabPage(key, root);
-        }
-      });
+      root.addEventListener(
+        'click',
+        (event) => {
+          const trigger =
+            event.target && event.target.closest ? event.target.closest('[data-tab-trigger], .tab-btn') : null;
+          if (!trigger || !root.contains(trigger)) return;
+          const raw =
+            trigger.getAttribute('data-tab-trigger') ||
+            trigger.getAttribute('data-tab') ||
+            trigger.getAttribute('data-target-tab');
+          if (raw) {
+            openSingleTabPage(raw, root);
+          }
+        },
+        true
+      );
 
-      const currentActiveTrigger = root.querySelector('[data-tab-trigger].active, [data-tab-trigger].is-current-tab');
-      const initialKey = currentActiveTrigger
-        ? currentActiveTrigger.getAttribute('data-tab-trigger')
-        : DEFAULT_TAB;
-      openSingleTabPage(initialKey, root);
+      const activeTrig = root.querySelector('[data-tab-trigger].active, [data-tab-trigger].sanad-tab-active');
+      const initialTab = activeTrig ? activeTrig.getAttribute('data-tab-trigger') : DEFAULT_TAB;
+      openSingleTabPage(initialTab, root);
     });
   }
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', bindSinglePageTabs);
+      document.addEventListener('DOMContentLoaded', initSinglePageTabs);
     } else {
-      bindSinglePageTabs();
+      initSinglePageTabs();
     }
   }
 
   global.SanadSinglePageTabs = Object.freeze({
-    init: bindSinglePageTabs,
+    init: initSinglePageTabs,
     openTab: openSingleTabPage
   });
 })(typeof window !== 'undefined' ? window : globalThis);

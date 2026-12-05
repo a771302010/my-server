@@ -156,7 +156,7 @@
         const threadId = normalizeId(data.threadId || data.fromId);
         const messageId = String(data.messageId || '').trim();
         if (!threadId || !messageId) return;
-        dispatchWindowEvent('sanad:delete_message', {
+        dispatchWindowEvent('sanad:delete-message', {
           threadId,
           messageId
         });

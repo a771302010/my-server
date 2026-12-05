@@ -1,0 +1,24 @@
+{
+  "protocolVersion": "20.0.0",
+  "brand": "SANAD GLOBAL DIGITAL TELECOM — منظومة سند العالمية",
+  "mottoAr": "عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك",
+  "mottoEn": "Cross-border connectivity uniting Satellite communications, Artificial Intelligence, Sanad, and the World in Your Hands",
+  "supportedLanguages": [
+    "ar",
+    "en",
+    "zh",
+    "fr",
+    "es",
+    "ru",
+    "tr",
+    "hi"
+  ],
+  "cardDispatchPolicy": {
+    "issueOfficialDigitalCard": true,
+    "includeCardNumber88": true,
+    "includeVerificationCode4": true,
+    "includeTierAndSpecs": true,
+    "dispatchToEmailAndContact": true,
+    "showBrandLogoAndOfficialSeal": true
+  }
+}

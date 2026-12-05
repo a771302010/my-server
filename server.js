@@ -272,8 +272,8 @@ function buildRadioLiveSnapshot(channelId = 'sanad-fm-global') {
   };
 }
 
-function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
-  const numSamples = Math.max(8000, Math.floor(durationSec * sampleRate));
+function buildContinuousCarrierWavChunk(channelId = 'sanad-fm-global', seconds = 8, sampleRate = 8000) {
+  const numSamples = Math.max(8000, Math.floor(seconds * sampleRate));
   const dataSize = numSamples * 2;
   const buf = Buffer.alloc(44 + dataSize);
   buf.write('RIFF', 0);
@@ -289,6 +289,17 @@ function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
   buf.writeUInt16LE(16, 34);
   buf.write('data', 36);
   buf.writeUInt32LE(dataSize, 40);
+
+  const chStr = String(channelId || '').toLowerCase();
+  const baseFreq = chStr.includes('intl') ? 246.94 : chStr.includes('quran') ? 196.0 : 220.0;
+
+  for (let i = 0; i < numSamples; i += 1) {
+    const t = i / sampleRate;
+    const pulse = 0.65 + 0.35 * Math.sin(2 * Math.PI * 0.5 * t);
+    const sampleVal = Math.sin(2 * Math.PI * baseFreq * t) * 0.14 * pulse;
+    const pcm = Math.max(-32767, Math.min(32767, Math.floor(sampleVal * 32767)));
+    buf.writeInt16LE(pcm, 44 + i * 2);
+  }
   return buf;
 }
 
@@ -305,12 +316,14 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
           ? 'audio/mp4'
           : 'audio/mpeg';
 
-  // تقدير تقريبي للإزاحة الزمنية للملفات الصوتية (~16 كيلوبايت/ثانية لـ MP3)
-  const approxBytesPerSec = ext === '.wav' ? 176400 : 16000;
-  let startByte = Math.max(0, Math.floor((Number(offsetSec) || 0) * approxBytesPerSec));
-  if (totalBytes > 2048 && startByte >= totalBytes - 1024) {
-    startByte = startByte % Math.max(1024, totalBytes - 1024);
+  if (totalBytes <= 44) {
+    throw new Error('EMPTY_AUDIO_FILE');
   }
+
+  const approxBytesPerSec = ext === '.wav' ? 176400 : 16000;
+  const safeSpan = Math.max(1024, totalBytes - 4096);
+  const rawOffsetBytes = Math.max(0, Math.floor((Number(offsetSec) || 0) * approxBytesPerSec));
+  const startByte = rawOffsetBytes % safeSpan;
 
   const rangeHeader = req.headers && req.headers.range;
   if (rangeHeader) {
@@ -774,7 +787,7 @@ app.post('/api/radio/playlist', (req, res) => {
     sharedState.radio.broadcastAnchorMs = Date.now();
   }
   sharedState.radio.continuousLoop = true;
-  persist();
+  persistState();
   res.status(200).json({
     ok: true,
     live: buildRadioLiveSnapshot(body.channelId || 'sanad-fm-global')
@@ -805,7 +818,7 @@ app.get('/api/radio/stream', (req, res) => {
     } catch (_) {}
   }
 
-  const fallbackWav = createSilentWavBuffer(2, 8000);
+  const fallbackWav = buildContinuousCarrierWavChunk(ch, 8, 8000);
   res.writeHead(200, {
     'Content-Type': 'audio/wav',
     'Content-Length': fallbackWav.length,
@@ -814,15 +827,16 @@ app.get('/api/radio/stream', (req, res) => {
   res.end(fallbackWav);
 });
 
-// نبض مراقبة ذاتي داخلي لبقاء ساعة البث الموحّدة نشطة ومستقرة دون توقف
+// نبض مراقبة ذاتي داخلي لبقاء ساعة البث الموحّدة نشطة ومستقرة دون توقف 24/7
 const radioHeartbeatTimer = setInterval(() => {
   try {
     sharedState.radio.continuousLoop = true;
-    if (!Number.isFinite(Number(sharedState.radio.broadcastAnchorMs))) {
+    sharedState.radio.status = 'active';
+    if (!Number.isFinite(Number(sharedState.radio.broadcastAnchorMs)) || Number(sharedState.radio.broadcastAnchorMs) <= 0) {
       sharedState.radio.broadcastAnchorMs = Date.now() - 45000;
     }
   } catch (_) {}
-}, 15000);
+}, 10000);
 if (typeof radioHeartbeatTimer.unref === 'function') {
   radioHeartbeatTimer.unref();
 }

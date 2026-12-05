@@ -16,13 +16,12 @@
       --accent: #0d9488;
       --accent-soft: rgba(20, 184, 166, 0.16);
       --accent-glow: #5eead4;
-      --teal: #0d9488;
-      --teal-soft: rgba(20, 184, 166, 0.16);
       --gold: #d97706;
-      --gold-soft: rgba(245, 158, 11, 0.15);
       --sky: #0284c7;
       --ok: #15803d;
       --danger: #b91c1c;
+      --lady: #be185d;
+      --lady-glow: #f9a8d4;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -40,6 +39,11 @@
       --accent: #d97706;
       --accent-soft: rgba(217, 119, 6, 0.2);
       --accent-glow: #fcd34d;
+    }
+    body.segment-lady {
+      --accent: #be185d;
+      --accent-soft: rgba(190, 24, 93, 0.2);
+      --accent-glow: #f9a8d4;
     }
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -255,6 +259,7 @@
     button.sky { background: var(--sky); }
     button.ok { background: var(--ok); }
     button.danger { background: var(--danger); }
+    button.lady { background: var(--lady); }
     button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .msg-stream {
@@ -309,11 +314,12 @@
       transition: width 0.25s ease;
     }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
   </style>
 </head>
 <body>
   <div id="privacyVeilBox" class="privacy-veil hidden">
-    <div class="pill">درع الخصوصية السريع مفعل (VIP)</div>
+    <div class="pill">درع الخصوصية السريع مفعل</div>
     <h2 style="margin:0;font-size:18px;">الشاشة محمية مؤقتاً</h2>
     <p style="margin:0;font-size:13px;color:#cbd5e1;max-width:420px;">تم إخفاء المحادثات والبيانات بضغطة زر لحماية خصوصيتك أثناء التواجد أو التنقل.</p>
     <button type="button" class="gold" id="unlockPrivacyBtn">إلغاء الإخفاء والعودة للشاشة</button>
@@ -324,7 +330,7 @@
       <div class="brand-logo">س</div>
       <div>
         <h1 class="brand-name" id="cBrandName">سند -- بوابة العملاء والخدمات</h1>
-        <div class="brand-sub" id="cBrandSub">مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، والأسواق</div>
+        <div class="brand-sub" id="cBrandSub">مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، السفر والأسواق</div>
       </div>
     </div>
     <div class="top-actions">
@@ -353,8 +359,8 @@
       </div>
       <div class="guest-pillars">
         <div class="guest-pillar" id="guestPillar1"><strong>هندسة مستقرة:</strong> ربط حي وتزامن فوري للرسائل والبث والخدمات.</div>
-        <div class="guest-pillar" id="guestPillar2"><strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، وأسواق.</div>
-        <div class="guest-pillar" id="guestPillar3"><strong>فئات مرنة وVIP:</strong> من الفئة الأساسية حتى فئة VIP (10$) بأرقام مميزة وأولوية قصوى.</div>
+        <div class="guest-pillar" id="guestPillar2"><strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، سفر وأسواق.</div>
+        <div class="guest-pillar" id="guestPillar3"><strong>فئات مرنة وVIP وسيدات الأعمال:</strong> أرقام منظمة، خصوصية عالية، وأولوية قصوى.</div>
       </div>
       <div class="row">
         <a href="/onboarding" style="text-decoration:none;">
@@ -364,12 +370,16 @@
       </div>
     </section>
 
-    <!-- بطاقة المشترك ورسالة الشكر الرسمية وأدوات الفئة بضغطة زر -->
+    <!-- بطاقة المشترك ورسالة الشكر الرسمية وأدوات الفئة وشريحة السيدات -->
     <section id="memberCardSection" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <h2 class="sec-title" style="margin:0;" id="memberCardTitle">بطاقة المشترك الرقمية</h2>
-        <span class="pill" id="memberTierBadge">الفئة</span>
+        <div class="row" style="margin:0;">
+          <span class="pill" id="memberTierBadge">الفئة</span>
+          <button type="button" class="lady" id="toggleLadySegmentBtn" style="padding:4px 10px;font-size:11.5px;">بطاقة سيدات الأعمال / الخصوصية</button>
+        </div>
       </div>
+
       <div class="box-soft" style="margin-top:10px;">
         <div><strong id="lblSubName">المشترك:</strong> <span id="memberNameText">--</span></div>
         <div><strong id="lblCardNum">رقم البطاقة الرقمية:</strong> <span class="ltr" id="memberCardNumberText" style="color:var(--accent-glow);font-weight:800;">--</span></div>
@@ -380,11 +390,11 @@
 
       <div class="quick-tools-bar" id="tierQuickToolsBar">
         <button type="button" class="sec" id="copyCardInfoBtn">نسخ بيانات البطاقة</button>
+        <button type="button" class="danger" id="privacyShieldBtn">درع الخصوصية السريع</button>
         <button type="button" class="sky hidden" id="quickTemplateBtn">قالب رسالة جاهز (BET+)</button>
         <button type="button" class="ok hidden" id="oneTapBriefBtn">الملخص الفوري بضغطة زر (BET+)</button>
         <button type="button" class="sec hidden" id="exportReceiptBtn">حفظ الإيصال والسجل (T3+)</button>
         <button type="button" class="gold hidden" id="quickCentralDialBtn">اتصال فوري بالسنترال (VIP)</button>
-        <button type="button" class="danger hidden" id="privacyShieldBtn">درع الخصوصية السريع (VIP)</button>
       </div>
 
       <div id="quickActionOutputBox" class="box-soft hidden" style="margin-top:10px;"></div>
@@ -396,7 +406,7 @@
         <button type="button" class="nav-tab active" data-tab="tab-chat" id="tabBtnChat">المراسلات والترجمة</button>
         <button type="button" class="nav-tab" data-tab="tab-calls" id="tabBtnCalls">المكالمات الصوتية والمرئية</button>
         <button type="button" class="nav-tab" data-tab="tab-radio" id="tabBtnRadio">راديو سند والقنوات</button>
-        <button type="button" class="nav-tab" data-tab="tab-services" id="tabBtnServices">الطقس والمواقيت والبورصة</button>
+        <button type="button" class="nav-tab" data-tab="tab-services" id="tabBtnServices">الطقس والمواقيت والسفر والبورصة</button>
       </nav>
 
       <!-- 1. المراسلات والترجمة الرسمية -->
@@ -412,6 +422,7 @@
               <option value="grp-support">الدعم والسنترال التلقائي (88000000)</option>
               <option value="grp-global">القناة العامة</option>
               <option value="grp-biz">قسم المال والأعمال</option>
+              <option value="grp-travel">مكتب السفر وحجز الطيران</option>
             </select>
           </div>
           <div>
@@ -465,14 +476,15 @@
         <div id="callStatusBox" class="box-soft" style="margin-top:10px;">حالة الاتصال: جاهز.</div>
       </section>
 
-      <!-- 3. راديو سند والقنوات -->
+      <!-- 3. راديو سند والقنوات (playlist.json + track-01..03.mp3 + guide-code.mp3) -->
       <section id="tab-radio" class="card hidden">
         <h2 class="sec-title" id="radioSecTitle">راديو سند والقنوات المعتمدة</h2>
         <div class="box-soft">
-          <strong>البث الحالي:</strong> <span id="radioCurrentName">قناة سند -- مقطع رقم 1 (افتتاح وبث سند)</span>
-          <div id="radioLiveNotice" style="font-size:11.5px;color:#5eead4;margin-top:4px;">جاهز للتشغيل الفوري (مقطع رقم 1 والقرآن الكريم وراديو سند).</div>
+          <strong>البث الحالي:</strong> <span id="radioCurrentName">راديو سند -- المقطع الأول (track-01)</span>
+          <div id="radioLiveNotice" style="font-size:11.5px;color:#5eead4;margin-top:4px;">جاهز للتشغيل من ملفات الراديو (playlist.json / track-01..03 / guide-code).</div>
           <div class="row">
             <button type="button" class="ok" id="playRadioBtn">تشغيل البث</button>
+            <button type="button" class="sky" id="nextRadioBtn">المقطع التالي</button>
             <button type="button" class="danger" id="stopRadioBtn">إيقاف البث</button>
           </div>
           <audio id="radioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
@@ -480,13 +492,54 @@
         <div id="radioChannelsBox"></div>
       </section>
 
-      <!-- 4. الخدمات: الطقس والمواقيت والبورصة والتصويت الذكي -->
+      <!-- 4. الخدمات: الطقس والمواقيت والسفر والطيران والبورصة والتصويت الذكي -->
       <section id="tab-services" class="card hidden">
-        <h2 class="sec-title" id="servicesSecTitle">نشرة الطقس ومواقيت الصلاة والبورصة والتصويت الذكي</h2>
+        <h2 class="sec-title" id="servicesSecTitle">نشرة الطقس ومواقيت الصلاة والسفر والطيران والبورصة والتصويت الذكي</h2>
         <div class="box-soft">
           <strong>الطقس:</strong>
           <div id="weatherTextBox" style="margin-top:4px;"></div>
         </div>
+
+        <!-- خدمة مواعيد الرحلات وطلب حجز التذاكر بعمولة -->
+        <div class="box-soft">
+          <strong style="color:#67e8f9;">مواعيد الطيران وطلب حجز التذاكر (من مطار إلى مطار حول العالم):</strong>
+          <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">
+            مواعيد الطيران تتحدث لحظياً حسب شركة الطيران والمقاعد؛ يتيح هذا القسم تسجيل طلب رحلة أو حجز تذكرة للمتابعة وإصدار الحجز عبر مكتب/شريك السفر بعمولة خدمة واضحة.
+          </div>
+          <div class="grid-3" style="margin-top:8px;">
+            <div>
+              <label style="font-size:12px;">مطار المغادرة (مثال: CAI / DXB / IST / SAH)</label>
+              <input id="flightFromInp" class="ltr" type="text" placeholder="مطار المغادرة" />
+            </div>
+            <div>
+              <label style="font-size:12px;">مطار الوصول (مثال: DOH / JED / LHR / KUL)</label>
+              <input id="flightToInp" class="ltr" type="text" placeholder="مطار الوصول" />
+            </div>
+            <div>
+              <label style="font-size:12px;">تاريخ السفر</label>
+              <input id="flightDateInp" class="ltr" type="date" />
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:6px;">
+            <div>
+              <label style="font-size:12px;">درجة السفر / نوع الطلب</label>
+              <select id="flightClassSel">
+                <option value="استعلام مواعيد رحلة">استعلام مواعيد رحلة</option>
+                <option value="حجز تذكرة -- الدرجة السياحية">حجز تذكرة -- الدرجة السياحية</option>
+                <option value="حجز تذكرة -- درجة رجال الأعمال / VIP">حجز تذكرة -- درجة رجال الأعمال / VIP</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:12px;">ملاحظات أو رقم شركة الطيران</label>
+              <input id="flightNotesInp" type="text" placeholder="مثال: ذهاب وعودة / تفضيل توقيت صباحي" />
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="gold" id="submitFlightRequestBtn">إرسال طلب رحلة / حجز تذكرة</button>
+          </div>
+          <div id="flightRequestResultBox" style="font-size:12px;color:#5eead4;margin-top:8px;"></div>
+        </div>
+
         <div class="box-soft">
           <strong>البورصة والأسواق العالمية (رجال الأعمال والبنوك / VIP):</strong>
           <div id="marketTextBox" style="margin-top:4px;"></div>
@@ -511,6 +564,7 @@
 
       const ACC_KEY = 'sanad_v20_acc';
       const MSG_CACHE_KEY = 'sanad_v20_messages_preserved';
+      const LADY_MODE_KEY = 'sanad_lady_segment_v1';
       const params = new URLSearchParams(location.search);
       const isCleanPreview = params.get('preview') === '1' || params.get('clean') === '1';
 
@@ -518,7 +572,7 @@
         ar: {
           dir: 'rtl',
           brandName: 'سند -- بوابة العملاء والخدمات',
-          brandSub: 'مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، والأسواق',
+          brandSub: 'مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، السفر والأسواق',
           connPill: 'متصل',
           reconnectPill: 'إعادة اتصال',
           resetBtn: 'تحديث الشاشة',
@@ -527,107 +581,112 @@
           guestTitle: 'منظومة سند -- تواصل منظم وخدمات حية بلا انقطاع',
           guestBody: 'منظومة سند تجمع بين المراسلات الفورية، والترجمة الرسمية متعددة اللغات، وراديو سند، والطقس والمواقيت والبورصة والأسواق العالمية ضمن بنية مستقرة ومصممة للعمل الموثوق. أصدر رقم بطاقتك الرقمية ورمز التحقق (4 أرقام) لتفعيل خطك الشخصي، أو استعرض الخدمات العامة المتاحة مباشرة من التبويبات أدناه.',
           pillar1: '<strong>هندسة مستقرة:</strong> ربط حي وتزامن فوري للرسائل والبث والخدمات.',
-          pillar2: '<strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، وأسواق.',
-          pillar3: '<strong>فئات مرنة وVIP:</strong> من الفئة الأساسية حتى فئة VIP (10$) بأرقام مميزة وأولوية قصوى.',
+          pillar2: '<strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، سفر وأسواق.',
+          pillar3: '<strong>فئات مرنة وVIP وسيدات الأعمال:</strong> أرقام منظمة، خصوصية عالية، وأولوية قصوى.',
           memberCardTitle: 'بطاقة المشترك الرقمية',
           tabChat: 'المراسلات والترجمة',
           tabCalls: 'المكالمات الصوتية والمرئية',
           tabRadio: 'راديو سند والقنوات',
-          tabServices: 'الطقس والمواقيت والبورصة',
+          tabServices: 'الطقس والمواقيت والسفر والبورصة',
           copyCardBtn: 'نسخ بيانات البطاقة',
           playRadioBtn: 'تشغيل البث',
+          nextRadioBtn: 'المقطع التالي',
           stopRadioBtn: 'إيقاف البث'
         },
         en: {
           dir: 'ltr',
           brandName: 'SANAD -- Client & Services Portal',
-          brandSub: 'Messaging, Official Translation, SANAD Radio, Weather, Prayer Times & Global Markets',
+          brandSub: 'Messaging, Official Translation, SANAD Radio, Weather, Prayer, Travel & Markets',
           connPill: 'Connected',
           reconnectPill: 'Reconnecting',
           resetBtn: 'Refresh View',
           goOnboarding: 'Go to Subscription & Card Issuance',
           exploreServices: 'Explore Services & Broadcast Now',
           guestTitle: 'SANAD Protocol -- Structured Communications & Live Services',
-          guestBody: 'SANAD brings together instant messaging, multi-language official translation, SANAD Radio, Quran broadcast, weather, prayer times, and global markets inside a dependable platform. Issue your digital card number and 4-digit code to activate your personal line, or explore public services right away.',
+          guestBody: 'SANAD brings together instant messaging, multi-language official translation, SANAD Radio, weather, prayer times, travel requests, and global markets inside a dependable platform.',
           pillar1: '<strong>Reliable Engineering:</strong> Live link and instant sync for messages, radio, and services.',
-          pillar2: '<strong>Practical & Service Value:</strong> Official translation, SANAD Radio, Quran feed, weather & markets.',
-          pillar3: '<strong>Flexible Tiers & VIP:</strong> From Basic to Sovereign VIP ($10) with easy numbers and top priority.',
+          pillar2: '<strong>Practical & Service Value:</strong> Official translation, SANAD Radio, travel, weather & markets.',
+          pillar3: '<strong>Flexible Tiers, VIP & Women Business:</strong> Organized lines, quick privacy shield & priority.',
           memberCardTitle: 'Subscriber Digital Card',
           tabChat: 'Messaging & Translation',
           tabCalls: 'Voice & Video Calls',
           tabRadio: 'SANAD Radio & Channels',
-          tabServices: 'Weather, Prayer & Markets',
+          tabServices: 'Weather, Prayer, Travel & Markets',
           copyCardBtn: 'Copy Card Details',
           playRadioBtn: 'Play Stream',
+          nextRadioBtn: 'Next Track',
           stopRadioBtn: 'Stop Stream'
         },
         fr: {
           dir: 'ltr',
           brandName: 'SANAD -- Portail Clients et Services',
-          brandSub: 'Messagerie, Traduction Officielle, Radio SANAD, Météo, Horaires et Marchés',
+          brandSub: 'Messagerie, Traduction Officielle, Radio SANAD, Météo, Horaires, Voyages et Marchés',
           connPill: 'Connecté',
           reconnectPill: 'Reconnexion',
           resetBtn: 'Actualiser',
           goOnboarding: 'Aller à l’Abonnement',
           exploreServices: 'Explorer les Services',
           guestTitle: 'Protocole SANAD -- Communications Structurées et Services en Direct',
-          guestBody: 'SANAD réunit messagerie instantanée, traduction officielle, Radio SANAD, météo, horaires et marchés dans une plateforme stable.',
+          guestBody: 'SANAD réunit messagerie instantanée, traduction officielle, Radio SANAD, voyages, météo, horaires et marchés dans une plateforme stable.',
           pillar1: '<strong>Architecture Fiable :</strong> Synchronisation en temps réel des messages et diffusions.',
-          pillar2: '<strong>Utilité Quotidienne :</strong> Traduction officielle, Radio SANAD, météo et marchés.',
-          pillar3: '<strong>Offres & VIP :</strong> De l’offre de base jusqu’à VIP (10$) avec priorité maximale.',
+          pillar2: '<strong>Utilité Quotidienne :</strong> Traduction officielle, Radio SANAD, voyages et marchés.',
+          pillar3: '<strong>Offres, VIP & Femmes d’Affaires :</strong> Confidentialité rapide et priorité élevée.',
           memberCardTitle: 'Carte Numérique de l’Abonné',
           tabChat: 'Messagerie & Traduction',
           tabCalls: 'Appels Audio & Vidéo',
           tabRadio: 'Radio SANAD & Chaînes',
-          tabServices: 'Météo, Prières & Marchés',
+          tabServices: 'Météo, Prières, Voyages & Marchés',
           copyCardBtn: 'Copier la Carte',
           playRadioBtn: 'Lire',
+          nextRadioBtn: 'Suivant',
           stopRadioBtn: 'Arrêter'
         },
         es: {
           dir: 'ltr',
           brandName: 'SANAD -- Portal de Clientes y Servicios',
-          brandSub: 'Mensajería, Traducción Oficial, Radio SANAD, Clima, Horarios y Mercados',
+          brandSub: 'Mensajería, Traducción Oficial, Radio SANAD, Clima, Horarios, Viajes y Mercados',
           connPill: 'Conectado',
           reconnectPill: 'Reconectando',
           resetBtn: 'Actualizar',
           goOnboarding: 'Ir a Suscripción',
           exploreServices: 'Explorar Servicios',
           guestTitle: 'Protocolo SANAD -- Comunicaciones Estructuradas y Servicios en Vivo',
-          guestBody: 'SANAD reúne mensajería instantánea, traducción oficial, Radio SANAD, clima, horarios y mercados en una plataforma estable.',
+          guestBody: 'SANAD reúne mensajería instantánea, traducción oficial, Radio SANAD, viajes, clima, horarios y mercados en una plataforma estable.',
           pillar1: '<strong>Ingeniería Estable :</strong> Sincronización en vivo para mensajes, radio y servicios.',
-          pillar2: '<strong>Valor Práctico :</strong> Traducción oficial, Radio SANAD, clima y mercados.',
-          pillar3: '<strong>Planes y VIP :</strong> Desde plan inicial hasta VIP ($10) con máxima prioridad.',
+          pillar2: '<strong>Valor Práctico :</strong> Traducción oficial, Radio SANAD, viajes y mercados.',
+          pillar3: '<strong>Planes, VIP y Mujeres Empresarias :</strong> Privacidad rápida y alta prioridad.',
           memberCardTitle: 'Tarjeta Digital del Suscriptor',
           tabChat: 'Mensajería y Traducción',
           tabCalls: 'Llamadas de Voz y Video',
           tabRadio: 'Radio SANAD y Canales',
-          tabServices: 'Clima, Horarios y Mercados',
+          tabServices: 'Clima, Horarios, Viajes y Mercados',
           copyCardBtn: 'Copiar Tarjeta',
           playRadioBtn: 'Reproducir',
+          nextRadioBtn: 'Siguiente',
           stopRadioBtn: 'Detener'
         },
         tr: {
           dir: 'ltr',
           brandName: 'SANAD -- Müşteri ve Hizmetler Portalı',
-          brandSub: 'Mesajlaşma, Resmi Çeviri, SANAD Radyo, Hava, Namaz Vakitleri ve Piyasalar',
+          brandSub: 'Mesajlaşma, Resmi Çeviri, SANAD Radyo, Hava, Namaz, Seyahat ve Piyasalar',
           connPill: 'Bağlı',
           reconnectPill: 'Yeniden Bağlanıyor',
           resetBtn: 'Yenile',
           goOnboarding: 'Abonelik Sayfasına Git',
           exploreServices: 'Hizmetleri İncele',
           guestTitle: 'SANAD Protokolü -- Yapılandırılmış İletişim ve Canlı Hizmetler',
-          guestBody: 'SANAD anlık mesajlaşma, resmi çeviri, SANAD Radyo, hava durumu, namaz vakitleri ve piyasaları güvenilir bir yapıda sunar.',
+          guestBody: 'SANAD anlık mesajlaşma, resmi çeviri, SANAD Radyo, seyahat talepleri, hava durumu, namaz vakitleri ve piyasaları güvenilir bir yapıda sunar.',
           pillar1: '<strong>Kararlı Altyapı :</strong> Mesaj, yayın ve hizmetlerde anlık senkronizasyon.',
-          pillar2: '<strong>Pratik Hizmet :</strong> Resmi çeviri, SANAD Radyo, hava ve piyasalar.',
-          pillar3: '<strong>Paketler ve VIP :</strong> Temel paketten VIP ($10) öncelikli pakete kadar seçenekler.',
+          pillar2: '<strong>Pratik Hizmet :</strong> Resmi çeviri, SANAD Radyo, seyahat ve piyasalar.',
+          pillar3: '<strong>Paketler, VIP ve Kadın Girişimciler :</strong> Hızlı gizlilik kalkanı ve öncelik.',
           memberCardTitle: 'Abone Dijital Kartı',
           tabChat: 'Mesajlaşma ve Çeviri',
           tabCalls: 'Sesli ve Görüntülü Arama',
           tabRadio: 'SANAD Radyo ve Kanallar',
-          tabServices: 'Hava, Namaz ve Piyasalar',
+          tabServices: 'Hava, Namaz, Seyahat ve Piyasalar',
           copyCardBtn: 'Kartı Kopyala',
           playRadioBtn: 'Yayını Başlat',
+          nextRadioBtn: 'Sonraki',
           stopRadioBtn: 'Durdur'
         }
       };
@@ -641,17 +700,23 @@
         SPECIAL: 'بروتوكول خاص'
       };
 
+      const DEFAULT_LOCAL_TRACKS = [
+        { id: 'track-01', name: 'راديو سند -- المقطع الأول (track-01)', sub: 'بث صوتي معتمد من مجلد الراديو', frequency: 'TRACK-01 / WEB', streamUrl: '/radio-media/track-01.mp3' },
+        { id: 'track-02', name: 'راديو سند -- المقطع الثاني (track-02)', sub: 'بث صوتي معتمد من مجلد الراديو', frequency: 'TRACK-02 / WEB', streamUrl: '/radio-media/track-02.mp3' },
+        { id: 'track-03', name: 'راديو سند -- المقطع الثالث (track-03)', sub: 'بث صوتي معتمد من مجلد الراديو', frequency: 'TRACK-03 / WEB', streamUrl: '/radio-media/track-03.mp3' },
+        { id: 'guide-code', name: 'الدليل الصوتي والكود (guide-code)', sub: 'إرشادات التشغيل والكود الصوتي', frequency: 'GUIDE / AUDIO', streamUrl: '/radio-media/guide-code.mp3' }
+      ];
+
       let account = null;
       let latestServices = null;
       let currentPoll = null;
       let messages = [];
-      let radioChannels = [];
-      let currentChannel = null;
+      let radioChannels = DEFAULT_LOCAL_TRACKS.slice();
+      let activeRadioIndex = 0;
       let policyConfig = { messagingEnabled: true, callingEnabled: true };
+      let ladySegmentEnabled = false;
       let ws = null;
       let wsReconnectTimer = null;
-      let audioCtx = null;
-      let oscNode = null;
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -688,6 +753,7 @@
         document.getElementById('tabBtnServices').textContent = d.tabServices;
         document.getElementById('copyCardInfoBtn').textContent = d.copyCardBtn;
         document.getElementById('playRadioBtn').textContent = d.playRadioBtn;
+        document.getElementById('nextRadioBtn').textContent = d.nextRadioBtn;
         document.getElementById('stopRadioBtn').textContent = d.stopRadioBtn;
         if (currentPoll) renderSmartPoll(currentPoll);
       }
@@ -704,6 +770,16 @@
           return raw;
         } catch (_) {
           return null;
+        }
+      }
+
+      function applyLadySegmentUI() {
+        document.body.classList.toggle('segment-lady', ladySegmentEnabled);
+        const btn = document.getElementById('toggleLadySegmentBtn');
+        if (btn) {
+          btn.textContent = ladySegmentEnabled
+            ? 'وضع سيدات الأعمال مفعل (إلغاء)'
+            : 'بطاقة سيدات الأعمال / الخصوصية';
         }
       }
 
@@ -725,7 +801,6 @@
         document.getElementById('oneTapBriefBtn').classList.toggle('hidden', rank < 2);
         document.getElementById('exportReceiptBtn').classList.toggle('hidden', rank < 3);
         document.getElementById('quickCentralDialBtn').classList.toggle('hidden', rank < 4);
-        document.getElementById('privacyShieldBtn').classList.toggle('hidden', rank < 4);
       }
 
       function loadPreservedMessages() {
@@ -850,7 +925,8 @@
         const tierKey = String(activeLine.tier || 'POP').toUpperCase();
         applyTierThemeAndTools(tierKey);
 
-        document.getElementById('memberTierBadge').textContent = `الفئة: ${tierKey}`;
+        const segTag = ladySegmentEnabled ? ' • سيدات الأعمال (LADY)' : '';
+        document.getElementById('memberTierBadge').textContent = `الفئة: ${tierKey}${segTag}`;
         document.getElementById('memberNameText').textContent = account.subscriberName || 'مشترك سند';
         document.getElementById('memberCardNumberText').textContent = activeLine.cardNumber || '--';
         document.getElementById('memberCodeText').textContent = activeLine.code || '--';
@@ -870,53 +946,73 @@
         }
       }
 
-      function stopFallbackAudioTone() {
-        if (oscNode) {
-          try { oscNode.stop(); oscNode.disconnect(); } catch (_) {}
-          oscNode = null;
+      function normalizeStreamUrl(ch, idx) {
+        if (ch && typeof ch.streamUrl === 'string' && ch.streamUrl.trim()) {
+          const u = ch.streamUrl.trim();
+          if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/')) return u;
+          return `/radio-media/${u.replace(/^\/+/, '')}`;
         }
+        const fallbackFiles = ['/radio-media/track-01.mp3', '/radio-media/track-02.mp3', '/radio-media/track-03.mp3', '/radio-media/guide-code.mp3'];
+        return fallbackFiles[idx % fallbackFiles.length];
       }
 
-      function startFallbackAudioTone() {
-        stopFallbackAudioTone();
-        try {
-          const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return;
-          if (!audioCtx) audioCtx = new Ctx();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          oscNode = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          oscNode.type = 'sine';
-          oscNode.frequency.setValueAtTime(528, audioCtx.currentTime);
-          gain.gain.setValueAtTime(0.025, audioCtx.currentTime);
-          oscNode.connect(gain);
-          gain.connect(audioCtx.destination);
-          oscNode.start();
-        } catch (_) {}
-      }
-
-      function playChannelStream(ch) {
-        const targetCh = ch || currentChannel || {
-          id: 'sanad-clip-1',
-          name: 'قناة سند -- مقطع رقم 1 (افتتاح وبث سند)',
-          streamUrl: '/audio/sanad-clip-1.mp3'
-        };
-        currentChannel = targetCh;
-        document.getElementById('radioCurrentName').textContent = targetCh.name;
+      function playChannelAtIndex(idx) {
+        if (!radioChannels.length) radioChannels = DEFAULT_LOCAL_TRACKS.slice();
+        activeRadioIndex = ((idx % radioChannels.length) + radioChannels.length) % radioChannels.length;
+        const targetCh = radioChannels[activeRadioIndex];
+        const src = normalizeStreamUrl(targetCh, activeRadioIndex);
         const player = document.getElementById('radioPlayer');
         const notice = document.getElementById('radioLiveNotice');
-        const src = targetCh.streamUrl && targetCh.streamUrl.trim()
-          ? targetCh.streamUrl.trim()
-          : `/api/radio/stream?ch=${encodeURIComponent(targetCh.id)}&t=${Date.now()}`;
+
+        document.getElementById('radioCurrentName').textContent = targetCh.name || `مقطع ${activeRadioIndex + 1}`;
+        notice.textContent = `جاري تشغيل البث: ${targetCh.name}`;
+
+        player.onerror = () => {
+          notice.textContent = `تعذر تشغيل الملف (${src}) -- تأكد من توفره في مجلد الراديو على الخادم.`;
+        };
 
         player.src = src;
-        notice.textContent = `جاري تشغيل البث: ${targetCh.name}`;
         player.play().then(() => {
-          stopFallbackAudioTone();
+          notice.textContent = `يبث الآن: ${targetCh.name}`;
         }).catch(() => {
-          startFallbackAudioTone();
-          notice.textContent = `البث نشط على القناة: ${targetCh.name} (تأكد من وجود ملف الصوت في public/audio/ أو رابط البث الخارجي).`;
+          notice.textContent = `البث جاهز على: ${targetCh.name} -- اضغط تشغيل للسماح بالصوت.`;
         });
+      }
+
+      function renderRadioList() {
+        document.getElementById('radioChannelsBox').innerHTML = radioChannels.map((ch, idx) => `
+          <div class="ch-row">
+            <div>
+              <strong>${esc(ch.name)}</strong>
+              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.sub || '')} • <span class="ltr">${esc(ch.frequency || '')}</span></div>
+            </div>
+            <button type="button" class="ok" data-ridx="${idx}" style="padding:6px 12px;font-size:11.5px;">تشغيل</button>
+          </div>
+        `).join('');
+
+        document.querySelectorAll('#radioChannelsBox button[data-ridx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            playChannelAtIndex(Number(btn.getAttribute('data-ridx')));
+          });
+        });
+      }
+
+      async function loadPlaylistJsonIfAvailable() {
+        try {
+          const r = await fetch('/api/radio/playlist', { cache: 'no-store' });
+          const d = await r.json();
+          if (d && d.ok && Array.isArray(d.tracks) && d.tracks.length) {
+            radioChannels = d.tracks.map((t, i) => ({
+              id: t.id || `tr-${i + 1}`,
+              name: t.title || t.name || `مقطع صوتي ${i + 1}`,
+              sub: t.sub || 'قائمة التشغيل المعتمدة (playlist.json)',
+              frequency: t.frequency || `TRACK-0${i + 1}`,
+              streamUrl: t.url || t.file || t.src || `/radio-media/track-0${i + 1}.mp3`
+            }));
+            renderRadioList();
+            document.getElementById('radioCurrentName').textContent = radioChannels[0].name;
+          }
+        } catch (_) {}
       }
 
       function renderServices(srv) {
@@ -939,27 +1035,14 @@
           .map((p) => `<span style="display:inline-block;margin-left:12px;"><strong>${esc(p.name)}:</strong> <span class="ltr">${esc(p.time)}</span></span>`)
           .join('');
 
-        radioChannels = Array.isArray(srv.radioChannels) ? srv.radioChannels : [];
-        if (!currentChannel && radioChannels.length) {
-          currentChannel = radioChannels[0];
-          document.getElementById('radioCurrentName').textContent = currentChannel.name;
+        if (Array.isArray(srv.radioChannels) && srv.radioChannels.length) {
+          const merged = srv.radioChannels.concat(
+            DEFAULT_LOCAL_TRACKS.filter((dt) => !srv.radioChannels.some((sc) => sc.id === dt.id))
+          );
+          radioChannels = merged;
+          document.getElementById('radioCurrentName').textContent = radioChannels[0].name;
+          renderRadioList();
         }
-        document.getElementById('radioChannelsBox').innerHTML = radioChannels.map((ch, idx) => `
-          <div class="ch-row">
-            <div>
-              <strong>${esc(ch.name)}</strong>
-              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.sub || '')} • <span class="ltr">${esc(ch.frequency || '')}</span></div>
-            </div>
-            <button type="button" class="ok" data-ridx="${idx}" style="padding:6px 12px;font-size:11.5px;">تشغيل</button>
-          </div>
-        `).join('');
-
-        document.querySelectorAll('#radioChannelsBox button[data-ridx]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const ch = radioChannels[Number(btn.getAttribute('data-ridx'))];
-            if (ch) playChannelStream(ch);
-          });
-        });
       }
 
       function renderSmartPoll(poll) {
@@ -1041,6 +1124,57 @@
           ws.send(JSON.stringify({ type: 'chat_message', message: msgObj }));
         }
       }
+
+      document.getElementById('submitFlightRequestBtn').addEventListener('click', () => {
+        const fromAirport = (document.getElementById('flightFromInp').value || '').trim().toUpperCase();
+        const toAirport = (document.getElementById('flightToInp').value || '').trim().toUpperCase();
+        const flightDate = (document.getElementById('flightDateInp').value || '').trim() || 'حسب أقرب رحلة متاحة';
+        const flightClass = document.getElementById('flightClassSel').value;
+        const notes = (document.getElementById('flightNotesInp').value || '').trim();
+        const activeLine = account && account.lines ? account.lines[account.activeLineIndex || 0] : null;
+
+        if (!fromAirport || !toAirport) {
+          document.getElementById('flightRequestResultBox').textContent = 'يرجى تحديد مطار المغادرة ومطار الوصول.';
+          return;
+        }
+
+        const refCode = `FLT-${Date.now().toString().slice(-6)}`;
+        const summaryText =
+          `طلب سفر وطيران [${refCode}]\n` +
+          `المسار: ${fromAirport} -> ${toAirport} | التاريخ: ${flightDate}\n` +
+          `النوع: ${flightClass}${notes ? ' | ملاحظات: ' + notes : ''}\n` +
+          `المشترك: ${account ? account.subscriberName : 'زائر'} (${activeLine ? activeLine.cardNumber : 'بدون بطاقة'})`;
+
+        document.getElementById('flightRequestResultBox').textContent =
+          `✓ تم تسجيل طلب الرحلة (${refCode}) للمسار ${fromAirport} -> ${toAirport} بتاريخ ${flightDate}، ويمكن إرساله فوراً إلى مسار مكتب السفر.`;
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: 'chat_message',
+            message: {
+              id: `flt-${Date.now()}`,
+              threadId: 'grp-travel',
+              senderId: activeLine ? activeLine.cardNumber : 'guest',
+              senderName: account ? account.subscriberName : 'مسافر سند',
+              text: summaryText,
+              targetLang: 'en',
+              time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+            }
+          }));
+        }
+      });
+
+      document.getElementById('toggleLadySegmentBtn').addEventListener('click', () => {
+        ladySegmentEnabled = !ladySegmentEnabled;
+        try { localStorage.setItem(LADY_MODE_KEY, ladySegmentEnabled ? '1' : '0'); } catch (_) {}
+        applyLadySegmentUI();
+        renderMemberCard();
+        showQuickOutput(
+          ladySegmentEnabled
+            ? '✓ تم تفعيل بطاقة وواجهة سيدات الأعمال (خصوصية سريعة، تنظيم المراسلات، وأولوية المتابعة).'
+            : '✓ تم العودة إلى العرض القياسي للبطاقة.'
+        );
+      });
 
       document.getElementById('explorePublicServicesBtn').addEventListener('click', () => {
         document.querySelector('#clientTabs .nav-tab[data-tab="tab-radio"]').click();
@@ -1126,6 +1260,7 @@
       document.getElementById('resetViewBtn').addEventListener('click', () => {
         renderMemberCard();
         mergeAndRenderMessages(messages);
+        loadPlaylistJsonIfAvailable();
       });
 
       document.getElementById('previewTranslateBtn').addEventListener('click', async () => {
@@ -1175,11 +1310,14 @@
       });
 
       document.getElementById('playRadioBtn').addEventListener('click', () => {
-        playChannelStream(currentChannel);
+        playChannelAtIndex(activeRadioIndex);
+      });
+
+      document.getElementById('nextRadioBtn').addEventListener('click', () => {
+        playChannelAtIndex(activeRadioIndex + 1);
       });
 
       document.getElementById('stopRadioBtn').addEventListener('click', () => {
-        stopFallbackAudioTone();
         const player = document.getElementById('radioPlayer');
         player.pause();
         player.removeAttribute('src');
@@ -1240,9 +1378,13 @@
       }
 
       (async () => {
+        try { ladySegmentEnabled = localStorage.getItem(LADY_MODE_KEY) === '1'; } catch (_) {}
         applyClientLang('ar');
+        applyLadySegmentUI();
+        renderRadioList();
         renderMemberCard();
         mergeAndRenderMessages(loadPreservedMessages());
+        await loadPlaylistJsonIfAvailable();
         try {
           const r = await fetch('/api/status', { cache: 'no-store' });
           const d = await r.json();

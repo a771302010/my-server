@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = 'sanad_permanent_session_v4';
   const LEGACY_KEYS = ['sanad_permanent_session_v3', 'sanad_session', 'sanad_subscriber_session'];
+  const CLIENT_SESSION_BRIDGE_KEY = 'sanad_client_session_v199';
   const DEVICE_KEY = 'sanad_device_id_v1';
   const LANG_KEY = 'sanad_ui_lang_v1';
   const TAB_KEY = 'sanad_active_tab_v1';
@@ -21,7 +22,7 @@
       switchAccountBtn: 'تبديل الحساب',
       pageTitle: 'منظومة سند -- بوابة المشتركين',
       mainHeading: 'منظومة سند -- بوابة المشتركين',
-      protocolBadge: 'بروتوكول جلسة دائمة v4.3',
+      protocolBadge: 'بروتوكول جلسة دائمة v4.3.1',
       introText:
         'رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.',
       tierLabel: 'فئة الرقم',
@@ -97,7 +98,7 @@
       switchAccountBtn: 'Switch Account',
       pageTitle: 'Sanad System -- Subscriber Portal',
       mainHeading: 'Sanad System -- Subscriber Portal',
-      protocolBadge: 'Persistent Session Protocol v4.3',
+      protocolBadge: 'Persistent Session Protocol v4.3.1',
       introText:
         'A Sanad number is international and not tied to a single country. Essential (ESS) grants one free number only; any additional number or premium tier (SLV $2.5 / GLD $5 / DMD $10) requires payment. If you enter a valid email, mobile is optional; if there is no email, a mobile number is required.',
       tierLabel: 'Number Tier',
@@ -329,6 +330,12 @@
     for (const k of LEGACY_KEYS) {
       safeSetStorage(k, serialized);
     }
+    safeSetStorage(CLIENT_SESSION_BRIDGE_KEY, JSON.stringify({
+      cardNumber: normalized.cardNumber,
+      code: normalized.code || existing.code || '',
+      subscriberName: normalized.subscriberName || existing.subscriberName || normalized.cardNumber,
+      authenticated: Boolean(normalized.cardNumber)
+    }));
     if (typeof window !== 'undefined') {
       window.SanadSession = {
         cardNumber: normalized.cardNumber,
@@ -406,6 +413,7 @@
     }
     stopActiveMicrophoneStream();
     safeRemoveStorage(STORAGE_KEY);
+    safeRemoveStorage(CLIENT_SESSION_BRIDGE_KEY);
     for (const k of LEGACY_KEYS) {
       safeRemoveStorage(k);
     }
@@ -1060,7 +1068,11 @@
           showFeedback((data && data.message) || dict.errActivate, 'err');
           return;
         }
-        saveSession({ ...data.session, code: data.session.code || payload.code });
+        saveSession({
+          ...data.session,
+          subscriberName: data.session.subscriberName || payload.subscriberName || '',
+          code: data.session.code || payload.code
+        });
         showFeedback(data.message || dict.statusValue, 'ok');
         await loadWorkspace(data.session);
       } catch (_) {

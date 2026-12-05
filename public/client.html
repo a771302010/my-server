@@ -119,6 +119,16 @@
       color: #cbd5e1;
       line-height: 1.65;
     }
+    .maint-banner {
+      background: rgba(185, 28, 28, 0.18);
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      color: #fecaca;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 700;
+    }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
 
@@ -200,6 +210,10 @@
       margin-bottom: 8px;
       font-size: 12.5px;
     }
+    .msg-item.mine {
+      background: #0a2d3d;
+      border-color: rgba(34, 211, 238, 0.42);
+    }
     .msg-meta {
       display: flex;
       justify-content: space-between;
@@ -245,20 +259,21 @@
         <span id="clientLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name">سند -- SANAD | بوابة العملاء (/client) v19.9.0</h1>
+        <h1 class="brand-name">سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.0</h1>
         <div class="brand-sub">مراسلات فورية، مكالمات، راديو سند المباشر 24/7، البورصة والسفر والخدمات</div>
       </div>
     </div>
     <div class="suite-links">
       <span class="pill" id="clientSessionBadge">وضع ضيف / اتصال مباشر</span>
       <a class="suite-link" href="/">الرئيسية</a>
-      <a class="suite-link" href="/admin">1. الإدارة (/admin)</a>
-      <a class="suite-link" href="/onboarding">2. الاشتراك (/onboarding)</a>
-      <a class="suite-link active" href="/client">3. العملاء (/client)</a>
+      <a class="suite-link" href="/onboarding">الاشتراك والبطاقات</a>
+      <a class="suite-link active" href="/client">بوابة العملاء</a>
     </div>
   </header>
 
   <main class="wrap">
+    <div id="maintenanceBanner" class="maint-banner hidden"></div>
+
     <!-- بطاقة الدخول / هوية المشترك -->
     <section class="card" id="sessionAuthCard">
       <h2 class="sec-title">دخول المشترك وتفعيل البطاقة الرقمية</h2>
@@ -279,6 +294,7 @@
       <div class="row">
         <button type="button" class="ok" id="loginCardBtn">دخول وتفعيل الحساب</button>
         <button type="button" class="sec" id="guestModeBtn">متابعة كضيف / استعراض</button>
+        <button type="button" class="sec" id="clearSessionBtn">مسح الجلسة</button>
         <a class="suite-link" href="/onboarding">طلب بطاقة جديدة</a>
       </div>
       <div id="authStatusMsg" class="box-soft" style="margin-top:10px;margin-bottom:0;color:#67e8f9;">
@@ -303,7 +319,7 @@
           <select id="threadSelect">
             <option value="general">القناة العامة (general)</option>
             <option value="grp-travel">مكتب السفر وحجوزات الطيران (grp-travel)</option>
-            <option value="support">الدعم والإدارة (support)</option>
+            <option value="support">الدعم (support)</option>
             <option value="custom">رقم مشترك محدد...</option>
           </select>
         </div>
@@ -418,6 +434,8 @@
     (() => {
       'use strict';
 
+      const SESSION_STORAGE_KEY = 'sanad_client_session_v199';
+
       let synthCtx = null;
       let synthPulseTimer = null;
       let synthActive = false;
@@ -456,11 +474,43 @@
       let ws = null;
       let wsTimer = null;
       let toastTimer = null;
+      let sendingChat = false;
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+      }
+
+      function saveSessionToStorage() {
+        try {
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+        } catch (_) {}
+      }
+
+      function loadSessionFromStorage() {
+        try {
+          const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            session = {
+              cardNumber: String(parsed.cardNumber || ''),
+              code: String(parsed.code || ''),
+              subscriberName: String(parsed.subscriberName || ''),
+              authenticated: Boolean(parsed.authenticated)
+            };
+            document.getElementById('loginCardInp').value = session.cardNumber;
+            document.getElementById('loginCodeInp').value = session.code;
+            document.getElementById('displayNameInp').value = session.subscriberName;
+            if (session.authenticated && session.cardNumber) {
+              document.getElementById('clientSessionBadge').textContent = `متصل: ${session.cardNumber}`;
+              document.getElementById('authStatusMsg').textContent = `✓ جلسة محفوظة نشطة للرقم ${session.cardNumber} (${session.subscriberName || session.cardNumber}).`;
+            } else if (session.subscriberName) {
+              document.getElementById('clientSessionBadge').textContent = `ضيف: ${session.subscriberName}`;
+            }
+          }
+        } catch (_) {}
       }
 
       function notifyUser(title, body) {
@@ -469,7 +519,7 @@
         el.innerHTML = `<strong>${esc(title)}</strong> -- ${esc(body)}`;
         el.classList.remove('hidden');
         if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 4500);
       }
 
       function ensureAndResumeAudioContext() {
@@ -622,7 +672,6 @@
           return;
         }
 
-        // تشغيل الموجة الحية المستمرة فوراً لضمان عدم التوقف أو الصمت
         startLiveRadioSynthFallback(feed.id);
         if (subEl) subEl.textContent = `${feed.sub} -- البث المباشر شغّال 24/7 دون توقف.`;
 
@@ -680,25 +729,42 @@
         const box = document.getElementById('messagesBox');
         if (!box) return;
         const threadId = getCurrentThreadId();
-        const list = Array.isArray(messages)
-          ? messages.filter((m) => !m.threadId || m.threadId === threadId || threadId === 'general')
-          : [];
+        const all = Array.isArray(messages) ? messages : [];
+        const list = threadId === 'general'
+          ? all.filter((m) => !m.threadId || m.threadId === 'general')
+          : all.filter((m) => m.threadId === threadId);
 
         if (!list.length) {
           box.innerHTML = '<div style="color:#94a3b8;font-size:12px;">لا توجد رسائل في هذه القناة بعد.</div>';
           return;
         }
 
-        box.innerHTML = list.slice(-50).map((m) => `
-          <div class="msg-item">
-            <div class="msg-meta">
-              <strong>${esc(m.senderName || m.senderId || 'مستخدم')}</strong>
-              <span class="ltr">${esc(m.threadId || 'general')}</span>
+        const myId = session.cardNumber || 'guest';
+        box.innerHTML = list.slice(-60).map((m) => {
+          const isMine = Boolean(session.cardNumber) && String(m.senderId) === String(session.cardNumber);
+          return `
+            <div class="msg-item ${isMine ? 'mine' : ''}">
+              <div class="msg-meta">
+                <strong>${esc(m.senderName || m.senderId || 'مستخدم')}</strong>
+                <span class="ltr">${esc(m.threadId || 'general')}</span>
+              </div>
+              <div style="white-space:pre-line;">${esc(m.text || '')}</div>
             </div>
-            <div>${esc(m.text || '')}</div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
         box.scrollTop = box.scrollHeight;
+      }
+
+      function renderMaintenance(data) {
+        const banner = document.getElementById('maintenanceBanner');
+        if (!banner) return;
+        const maint = data && data.maintenance;
+        if (maint && maint.enabled) {
+          banner.textContent = `تنبيه: ${maint.messageAr || 'المنظومة قيد التحديث والصيانة المجدولة.'}`;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
       }
 
       function renderServicesAndPoll(data) {
@@ -755,10 +821,41 @@
           const data = await res.json();
           if (data && data.ok) {
             latestState = data;
+            renderMaintenance(data);
             renderMessages(data.messages || []);
             renderServicesAndPoll(data);
           }
         } catch (_) {}
+      }
+
+      async function sendChatMessage() {
+        if (sendingChat) return;
+        const inp = document.getElementById('chatMessageInp');
+        const text = (inp.value || '').trim();
+        if (!text) return;
+        const threadId = getCurrentThreadId();
+        const senderName = (document.getElementById('displayNameInp').value || '').trim() || session.subscriberName || session.cardNumber || 'مشترك سند';
+        const senderId = session.cardNumber || 'guest';
+
+        sendingChat = true;
+        try {
+          const res = await fetch('/api/messages/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ threadId, senderId, senderName, text })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            inp.value = '';
+            loadState();
+          } else {
+            notifyUser('تنبيه', (data && data.error) || 'تعذر إرسال الرسالة');
+          }
+        } catch (_) {
+          notifyUser('تنبيه', 'تعذر الاتصال لإرسال الرسالة');
+        } finally {
+          sendingChat = false;
+        }
       }
 
       document.querySelectorAll('#clientTabs .nav-tab').forEach((btn) => {
@@ -774,6 +871,10 @@
 
       document.getElementById('threadSelect').addEventListener('change', (e) => {
         document.getElementById('customTargetWrap').classList.toggle('hidden', e.target.value !== 'custom');
+        if (latestState) renderMessages(latestState.messages || []);
+      });
+
+      document.getElementById('customTargetInp').addEventListener('input', () => {
         if (latestState) renderMessages(latestState.messages || []);
       });
 
@@ -797,6 +898,7 @@
               subscriberName: displayName || (data.card && data.card.subscriberName) || cardNumber,
               authenticated: true
             };
+            saveSessionToStorage();
             document.getElementById('clientSessionBadge').textContent = `متصل: ${session.cardNumber}`;
             document.getElementById('authStatusMsg').textContent = `✓ تم تفعيل الجلسة للرقم ${session.cardNumber} (${session.subscriberName}).`;
           } else {
@@ -811,36 +913,28 @@
         const displayName = (document.getElementById('displayNameInp').value || '').trim() || 'ضيف سند';
         session.subscriberName = displayName;
         session.authenticated = false;
+        saveSessionToStorage();
         document.getElementById('clientSessionBadge').textContent = `ضيف: ${displayName}`;
         document.getElementById('authStatusMsg').textContent = `تم الدخول كضيف (${displayName}) -- يمكنك المراسلة والاستماع للبث المباشر.`;
       });
 
-      document.getElementById('sendChatBtn').addEventListener('click', async () => {
-        const inp = document.getElementById('chatMessageInp');
-        const text = (inp.value || '').trim();
-        if (!text) return;
-        const threadId = getCurrentThreadId();
-        const senderName = session.subscriberName || session.cardNumber || 'مشترك سند';
-        const senderId = session.cardNumber || 'guest';
-
-        try {
-          const res = await fetch('/api/messages/send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ threadId, senderId, senderName, text })
-          });
-          const data = await res.json();
-          if (data && data.ok) {
-            inp.value = '';
-            loadState();
-          } else {
-            notifyUser('تنبيه', (data && data.error) || 'تعذر إرسال الرسالة');
-          }
-        } catch (_) {
-          notifyUser('تنبيه', 'تعذر الاتصال لإرسال الرسالة');
-        }
+      document.getElementById('clearSessionBtn').addEventListener('click', () => {
+        session = { cardNumber: '', code: '', subscriberName: '', authenticated: false };
+        try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) {}
+        document.getElementById('loginCardInp').value = '';
+        document.getElementById('loginCodeInp').value = '';
+        document.getElementById('displayNameInp').value = '';
+        document.getElementById('clientSessionBadge').textContent = 'وضع ضيف / اتصال مباشر';
+        document.getElementById('authStatusMsg').textContent = 'تم مسح بيانات الجلسة المحلية.';
       });
 
+      document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
+      document.getElementById('chatMessageInp').addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' && !ev.shiftKey) {
+          ev.preventDefault();
+          sendChatMessage();
+        }
+      });
       document.getElementById('reloadChatBtn').addEventListener('click', loadState);
 
       document.getElementById('startCallBtn').addEventListener('click', async () => {
@@ -859,7 +953,10 @@
               action: 'start'
             })
           });
-        } catch (_) {}
+          document.getElementById('callStatusBox').textContent = `تم إرسال إشارة الاتصال (${callKind}) إلى ${targetNumber}.`;
+        } catch (_) {
+          document.getElementById('callStatusBox').textContent = 'تعذر إرسال إشارة الاتصال حالياً.';
+        }
       });
 
       document.getElementById('endCallBtn').addEventListener('click', () => {
@@ -919,13 +1016,22 @@
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         try {
           ws = new WebSocket(`${proto}//${location.host}`);
-          ws.onmessage = () => loadState();
+          ws.onmessage = (ev) => {
+            try {
+              const payload = JSON.parse(ev.data);
+              if (payload && payload.type === 'call_signal' && session.cardNumber && String(payload.to) === String(session.cardNumber)) {
+                notifyUser('مكالمة واردة', `اتصال (${payload.callKind || 'audio'}) من ${payload.from || 'مستخدم'}`);
+              }
+            } catch (_) {}
+            loadState();
+          };
           ws.onclose = () => {
             wsTimer = setTimeout(connectWs, 3500);
           };
         } catch (_) {}
       }
 
+      loadSessionFromStorage();
       renderRadioChannels();
       loadState();
       connectWs();

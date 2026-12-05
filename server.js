@@ -56,11 +56,15 @@ const regionMarketWeatherMod = safeRequire([
   path.join(__dirname, 'sanad-region-market-weather.js')
 ]);
 const adminRouteMod = safeRequire([
+  './routes/adminApi',
   './routes/admin',
+  path.join(__dirname, 'routes', 'adminApi.js'),
   path.join(__dirname, 'routes', 'admin.js')
 ]);
 const clientRouteMod = safeRequire([
+  './routes/clientApi',
   './routes/client',
+  path.join(__dirname, 'routes', 'clientApi.js'),
   path.join(__dirname, 'routes', 'client.js')
 ]);
 const groupsRouteMod = safeRequire([
@@ -78,38 +82,44 @@ const apiRequestMod = safeRequire([
 ]);
 const supportAgentMod = safeRequire([
   './ai/supportAgent',
-  path.join(__dirname, 'ai', 'supportAgent.js')
+  './supportAgent',
+  path.join(__dirname, 'ai', 'supportAgent.js'),
+  path.join(__dirname, 'supportAgent.js')
 ]);
 const storeMod = safeRequire([
   './core/store',
-  path.join(__dirname, 'core', 'store.js')
+  './state',
+  path.join(__dirname, 'core', 'store.js'),
+  path.join(__dirname, 'state.js')
 ]);
 
 const sharedState =
   storeMod && storeMod.state && typeof storeMod.state === 'object'
     ? storeMod.state
-    : {
-        cards: {},
-        sessions: {},
-        paidOrders: [],
-        messages: [],
-        groups: [],
-        voiceCalls: [],
-        dispatchLogs: [],
-        auditLog: [],
-        radio: {
-          stationName: 'راديو سند إف إم',
-          streamTitle: 'البث الرئيسي لمنظومة سند',
-          mode: 'five_segments_continuous',
-          continuousLoop: true,
-          status: 'active'
-        },
-        marketAndWeather: {
-          weather: 'أحوال جوية مستقرة',
-          marketNote: '',
-          updatedAt: new Date().toISOString()
-        }
-      };
+    : storeMod && typeof storeMod.getState === 'function'
+      ? storeMod.getState()
+      : {
+          cards: {},
+          sessions: {},
+          paidOrders: [],
+          messages: [],
+          groups: [],
+          voiceCalls: [],
+          dispatchLogs: [],
+          auditLog: [],
+          radio: {
+            stationName: 'راديو سند إف إم',
+            streamTitle: 'البث الرئيسي لمنظومة سند',
+            mode: 'five_segments_continuous',
+            continuousLoop: true,
+            status: 'active'
+          },
+          marketAndWeather: {
+            weather: 'أحوال جوية مستقرة',
+            marketNote: '',
+            updatedAt: new Date().toISOString()
+          }
+        };
 
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
@@ -218,6 +228,7 @@ function registerIconRoutes(targetApp, opts = {}) {
     if (pathname === '/manifest.json') {
       const candidates = [
         path.join(rootDir, 'public', 'manifest.json'),
+        path.join(rootDir, 'public', 'manifest-client.json'),
         path.join(rootDir, 'manifest.json')
       ];
       for (const file of candidates) {
@@ -461,8 +472,8 @@ const rootRadioDir = path.join(__dirname, 'radio');
 
 function resolveHtmlTemplate(fileName) {
   const candidates = [
-    path.join(__dirname, fileName),
     path.join(staticDir, fileName),
+    path.join(__dirname, fileName),
     path.join(__dirname, 'views', fileName),
     path.join(__dirname, 'pages', fileName)
   ];
@@ -510,7 +521,13 @@ app.get(['/admin', '/admin.html'], (req, res) => {
 if (radioServerPatch && typeof radioServerPatch.attachSanadRadioToExpress === 'function') {
   radioServerPatch.attachSanadRadioToExpress(app);
 } else if (radioServerPatch && typeof radioServerPatch.applyRadioServerPatch === 'function') {
-  radioServerPatch.applyRadioServerPatch({ app, server, state: sharedState, saveState: persistState, version: SERVER_VERSION });
+  radioServerPatch.applyRadioServerPatch({
+    app,
+    server,
+    state: sharedState,
+    saveState: persistState,
+    version: SERVER_VERSION
+  });
 }
 
 if (radioRoutesMod && typeof radioRoutesMod.attachSanadRadioRoutes === 'function') {
@@ -547,7 +564,10 @@ app.get('/api/system-version', (req, res) => {
 app.get('/api/weather-marine', (req, res) => {
   const countryCode = req.query?.countryCode || 'YE';
   const city = req.query?.city || '';
-  if (regionMarketWeatherMod && typeof regionMarketWeatherMod.buildComprehensiveWeatherSnapshot === 'function') {
+  if (
+    regionMarketWeatherMod &&
+    typeof regionMarketWeatherMod.buildComprehensiveWeatherSnapshot === 'function'
+  ) {
     const snap = regionMarketWeatherMod.buildComprehensiveWeatherSnapshot({ countryCode, city });
     return res.status(200).json({
       ok: true,
@@ -569,7 +589,10 @@ app.get('/api/weather-marine', (req, res) => {
 app.get('/api/prayer-times', (req, res) => {
   const countryCode = req.query?.countryCode || 'YE';
   const city = req.query?.city || '';
-  if (regionMarketWeatherMod && typeof regionMarketWeatherMod.buildPrayerTimesSnapshot === 'function') {
+  if (
+    regionMarketWeatherMod &&
+    typeof regionMarketWeatherMod.buildPrayerTimesSnapshot === 'function'
+  ) {
     return res.status(200).json({
       ok: true,
       ...regionMarketWeatherMod.buildPrayerTimesSnapshot({ countryCode, city })
@@ -579,7 +602,10 @@ app.get('/api/prayer-times', (req, res) => {
 });
 
 app.get('/api/markets/ticker', (req, res) => {
-  if (regionMarketWeatherMod && typeof regionMarketWeatherMod.buildGlobalMarketSnapshot === 'function') {
+  if (
+    regionMarketWeatherMod &&
+    typeof regionMarketWeatherMod.buildGlobalMarketSnapshot === 'function'
+  ) {
     return res.status(200).json({
       ok: true,
       ...regionMarketWeatherMod.buildGlobalMarketSnapshot([])
@@ -650,7 +676,10 @@ app.use(async (req, res, next) => {
       if (handled !== false && res.writableEnded) return;
     }
 
-    if (pathname.startsWith('/api/client/groups') && typeof groupsRouteMod?.handleGroupsApi === 'function') {
+    if (
+      pathname.startsWith('/api/client/groups') &&
+      typeof groupsRouteMod?.handleGroupsApi === 'function'
+    ) {
       const handled = await groupsRouteMod.handleGroupsApi({
         req,
         res,
@@ -663,7 +692,10 @@ app.use(async (req, res, next) => {
       if (handled !== false && res.writableEnded) return;
     }
 
-    if (pathname.startsWith('/api/client/calls') && typeof callsRouteMod?.handleVoiceCallsApi === 'function') {
+    if (
+      pathname.startsWith('/api/client/calls') &&
+      typeof callsRouteMod?.handleVoiceCallsApi === 'function'
+    ) {
       const handled = await callsRouteMod.handleVoiceCallsApi({
         req,
         res,
@@ -740,17 +772,21 @@ if (wsMod && typeof wsMod.Server === 'function') {
         }
 
         if (data.type === 'presence') {
-          const peerId = toAsciiDigits(data.userId || data.fromId || boundUserId).trim().toLowerCase();
+          const peerId = toAsciiDigits(data.userId || data.fromId || boundUserId)
+            .trim()
+            .toLowerCase();
           for (const sockets of clientsByUser.values()) {
             for (const peerWs of sockets) {
               if (peerWs !== ws && peerWs.readyState === wsMod.OPEN) {
                 try {
-                  peerWs.send(JSON.stringify({
-                    type: 'presence',
-                    userId: peerId,
-                    fromId: peerId,
-                    online: Boolean(data.online)
-                  }));
+                  peerWs.send(
+                    JSON.stringify({
+                      type: 'presence',
+                      userId: peerId,
+                      fromId: peerId,
+                      online: Boolean(data.online)
+                    })
+                  );
                 } catch (_) {}
               }
             }

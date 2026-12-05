@@ -13,6 +13,7 @@
   "anthemTracks": [],
   "channels": [
     {
+      "id": "sanad-fm-global",
       "code": "SND-AI-01",
       "freq": "SANAD AI · البث الذكي والمقاطع الصوتية",
       "frequency": "SANAD AI LIVE",
@@ -20,12 +21,14 @@
       "partnerType": "sanad_ai",
       "name": "SANAD AI · راديو سند الذكي العالمي",
       "url": "/radio/track-01.mp3",
+      "streamUrl": "/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,
       "enabled": true,
       "kind": "sanad_live"
     },
     {
+      "id": "sanad-quran-24",
       "code": "QRN-02",
       "freq": "القناة الثانية · القرآن الكريم (بث مباشر)",
       "frequency": "LIVE STREAM",
@@ -33,12 +36,14 @@
       "partnerType": "live_stream",
       "name": "إذاعة القرآن الكريم المباشرة",
       "url": "https://n01.radiojar.com/8s5u5tpdtwzuv",
+      "streamUrl": "https://n01.radiojar.com/8s5u5tpdtwzuv",
       "autoQueue": false,
       "loopSingle": false,
       "enabled": true,
       "kind": "quran_live"
     },
     {
+      "id": "sanad-partner-03",
       "code": "PARTNER-03",
       "freq": "تعاقد إذاعي / تردد معتمد",
       "frequency": "00.0 FM",
@@ -46,12 +51,14 @@
       "partnerType": "partner_fm",
       "name": "قناة الشركاء والترددات · سند",
       "url": "/radio/track-01.mp3",
+      "streamUrl": "/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,
       "enabled": true,
       "kind": "partner_fm"
     },
     {
+      "id": "sanad-anthems-03",
       "code": "NSH-03",
       "freq": "القناة الثالثة · أناشيد ومقاطع مختارة",
       "frequency": "AUDIO STREAM",
@@ -59,6 +66,7 @@
       "partnerType": "sanad_ai",
       "name": "مقاطع وأناشيد · SANAD AI",
       "url": "/radio/track-01.mp3",
+      "streamUrl": "/radio/track-01.mp3",
       "autoQueue": true,
       "loopSingle": true,
       "enabled": true,

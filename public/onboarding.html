@@ -210,6 +210,7 @@
       background: var(--teal);
     }
     button.gold { background: var(--gold); }
+    button.sky { background: var(--sky); }
     button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
     .activation-banner {
       margin-top: 12px;
@@ -260,16 +261,21 @@
     <section class="hero-card">
       <h2 class="hero-title" id="tHeroTitle">اشتراك مؤسسي منظم في منظومة سند</h2>
       <p class="hero-desc" id="tHeroDesc">
-        تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر وخدمات يومية متكاملة ضمن بيئة منظمة ومستقرة.
+        تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند ومقطع 1 والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.
       </p>
       <div class="policy-note" id="tPolicyNote">
-        تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.
+        تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وبورصة وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.
       </div>
       <div class="perks-grid">
         <div class="perk-chip" id="tPerk1">✓ إصدار فوري لرقم البطاقة وكود التحقق</div>
         <div class="perk-chip" id="tPerk2">✓ رسالة شكر رسمية موثقة بالبطاقة والكود</div>
         <div class="perk-chip" id="tPerk3">✓ تواصل مباشر مع السنترال (88000000)</div>
-        <div class="perk-chip" id="tPerk4">✓ ترجمة رسمية وراديو وخدمات متكاملة</div>
+        <div class="perk-chip" id="tPerk4">✓ ترجمة رسمية وراديو وبورصة وخدمات متكاملة</div>
+      </div>
+      <div class="row">
+        <a href="/client" style="text-decoration:none;">
+          <button type="button" class="sky" id="tPreviewClientBtn">استعراض البث والخدمات العامة (/client)</button>
+        </a>
       </div>
     </section>
 
@@ -362,7 +368,6 @@
         { code: 'INTL', ar: 'دولي / دول أخرى (INTL)', en: 'International / Other (INTL)' }
       ];
 
-      // الفئات المخصصة للمشتركين فقط (بدون الرقم الخاص / الإهداء الإداري)
       const TIER_META = {
         POP: {
           cssClass: 'tier-pop',
@@ -403,8 +408,8 @@
           baseUsd: 5,
           specsAr: 'مزايا الأفضل + متابعة البورصة والأسواق + تصدير الإيصال والسجل بضغطة زر',
           specsEn: 'Tier 2 + live markets & exchange view + one-tap receipt & log export',
-          pitchAr: 'مصممة لرواد الأعمال والمتابعين للأسواق والمراسلات المهنية مع أدوات عملية سريعة.',
-          pitchEn: 'Built for business users tracking markets and structured communications with one-tap export.'
+          pitchAr: 'مصممة لرواد الأعمال والبنوك والمتابعين للأسواق والمراسلات المهنية مع أدوات عملية سريعة.',
+          pitchEn: 'Built for business & banking users tracking markets and structured communications with one-tap export.'
         },
         VIP: {
           cssClass: 'tier-vip',
@@ -415,10 +420,10 @@
           nameAr: 'الفئة الرابعة (السيادية السهلة)',
           nameEn: 'Tier 4 -- Sovereign VIP',
           baseUsd: 10,
-          specsAr: 'أرقام مميزة سهلة + أولوية قصوى + درع الخصوصية السريع + اتصال فوري بالسنترال بضغطة زر',
-          specsEn: 'Easy distinctive numbers + top priority + one-tap privacy shield + one-tap central dial',
-          pitchAr: 'أعلى مستوى من التميز والأولوية والخصوصية السريعة بضغطة زر ضمن بروتوكول سيادي خاص.',
-          pitchEn: 'Highest tier with easy numbers, top priority, one-tap privacy shield, and one-tap central dial.'
+          specsAr: 'أرقام مميزة سهلة + أولوية قصوى + بورصة وأسواق عالمية + درع خصوصية سريع واتصال فوري بالسنترال',
+          specsEn: 'Easy distinctive numbers + top priority + global markets + one-tap privacy shield & central dial',
+          pitchAr: 'أعلى مستوى من التميز والأولوية والأسواق العالمية والخصوصية السريعة بضغطة زر ضمن بروتوكول سيادي خاص.',
+          pitchEn: 'Highest tier with easy numbers, top priority, global markets, one-tap privacy shield, and one-tap central dial.'
         }
       };
 
@@ -427,13 +432,15 @@
           dir: 'rtl',
           brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية',
           brandSub: 'بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق',
+          liveStatusPill: 'جاهز للتفعيل',
           heroTitle: 'اشتراك مؤسسي منظم في منظومة سند',
-          heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر وخدمات يومية متكاملة ضمن بيئة منظمة ومستقرة.',
-          policyNote: 'تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.',
+          heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند ومقطع 1 والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.',
+          policyNote: 'تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وبورصة وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.',
           perk1: '✓ إصدار فوري لرقم البطاقة وكود التحقق',
           perk2: '✓ رسالة شكر رسمية موثقة بالبطاقة والكود',
           perk3: '✓ تواصل مباشر مع السنترال (88000000)',
-          perk4: '✓ ترجمة رسمية وراديو وخدمات متكاملة',
+          perk4: '✓ ترجمة رسمية وراديو وبورصة وخدمات متكاملة',
+          previewClientBtn: 'استعراض البث والخدمات العامة (/client)',
           step1: '1. اختر الفئة المناسبة لاحتياجك',
           step2: '2. بيانات المشترك وبروتوكول التسجيل',
           fullNameLbl: 'الاسم الرباعي للمشترك',
@@ -447,19 +454,26 @@
           selectedTierPrefix: 'الفئة المختارة: ',
           pricePrefix: 'الرسوم: ',
           activateBtn: 'تفعيل الاشتراك وإصدار البطاقة آلياً',
-          recoverToggleBtn: 'استعادة بطاقة أو كود سابق'
+          recoverToggleBtn: 'استعادة بطاقة أو كود سابق',
+          activationBoxInit: 'أدخل الاسم الرباعي والبريد الإلكتروني أو رقم الجوال ثم اضغط "تفعيل الاشتراك وإصدار البطاقة آلياً".',
+          recoverTitle: 'استعادة الاشتراك وإصدار رمز تحقق جديد',
+          recContactLbl: 'البريد الإلكتروني أو رقم الجوال المسجّل',
+          recNameLbl: 'الاسم الرباعي المسجّل (اختياري)',
+          recoverSubBtn: 'استعادة والدخول'
         },
         en: {
           dir: 'ltr',
           brandName: 'SANAD -- Digital Card & Subscription Portal',
           brandSub: 'Official Protocol • Instant Card Number & Verification Code',
+          liveStatusPill: 'Ready to Activate',
           heroTitle: 'Structured Subscription in SANAD',
-          heroDesc: 'SANAD issues an official digital card number, instant verification code, and formal welcome notice to your email or registered channel, paired with instant messaging, official translation, live broadcast, and daily services.',
-          policyNote: 'Policy Notice: Complimentary starter activation -- where offered -- is a limited-time initiative capped at one number per subscriber, while paid tiers provide clearer numbers, operational priority, and broader capabilities for daily and business use.',
+          heroDesc: 'SANAD issues an official digital card number, instant verification code, and formal welcome notice to your email or registered channel, paired with instant messaging, official translation, live radio & Quran stream, weather, prayer times, and global markets.',
+          policyNote: 'Policy Notice: Complimentary starter activation -- where offered -- is a limited-time initiative capped at one number per subscriber, while paid tiers provide clearer numbers, operational priority, global markets, and one-tap tools for daily and business use.',
           perk1: '✓ Instant Card Number & Verification Code',
           perk2: '✓ Official Thank-You Notice with Card & Code',
           perk3: '✓ Direct Central Desk (88000000)',
-          perk4: '✓ Official Translation, Radio & Daily Services',
+          perk4: '✓ Official Translation, Radio, Markets & Services',
+          previewClientBtn: 'Explore Live Broadcast & Services (/client)',
           step1: '1. Choose the Tier That Fits Your Needs',
           step2: '2. Subscriber Details & Registration Protocol',
           fullNameLbl: 'Subscriber Full Name (4 Names)',
@@ -473,19 +487,26 @@
           selectedTierPrefix: 'Selected Tier: ',
           pricePrefix: 'Fee: ',
           activateBtn: 'Activate Subscription & Issue Card',
-          recoverToggleBtn: 'Recover Existing Card or Code'
+          recoverToggleBtn: 'Recover Existing Card or Code',
+          activationBoxInit: 'Enter your name and email or mobile number, then click "Activate Subscription & Issue Card".',
+          recoverTitle: 'Recover Subscription & Issue New Verification Code',
+          recContactLbl: 'Registered Email or Mobile Number',
+          recNameLbl: 'Registered Full Name (Optional)',
+          recoverSubBtn: 'Recover & Enter'
         },
         fr: {
           dir: 'ltr',
           brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique',
           brandSub: 'Protocole Officiel • Numéro de Carte et Code Instantanés',
+          liveStatusPill: 'Prêt',
           heroTitle: 'Abonnement Structuré dans SANAD',
           heroDesc: 'SANAD délivre un numéro de carte numérique officiel, un code de vérification instantané et un message de bienvenue formel par e-mail ou canal enregistré.',
           policyNote: 'Avis Réglementaire : L’activation initiale -- lorsqu’elle est proposée -- est une initiative limitée dans le temps et plafonnée à un numéro par abonné, tandis que les offres payantes offrent de meilleurs numéros, une priorité accrue et des outils rapides.',
           perk1: '✓ Numéro de Carte et Code Instantanés',
           perk2: '✓ Message Officiel de Bienvenue avec Carte et Code',
           perk3: '✓ Standard Direct (88000000)',
-          perk4: '✓ Traduction Officielle, Radio et Services',
+          perk4: '✓ Traduction Officielle, Radio, Marchés & Services',
+          previewClientBtn: 'Découvrir la Radio et les Services (/client)',
           step1: '1. Choisissez l’Offre Adaptée à Vos Besoins',
           step2: '2. Informations de l’Abonné et Protocole',
           fullNameLbl: 'Nom Complet de l’Abonné',
@@ -499,19 +520,26 @@
           selectedTierPrefix: 'Offre Sélectionnée : ',
           pricePrefix: 'Tarif : ',
           activateBtn: 'Activer l’Abonnement et Émettre la Carte',
-          recoverToggleBtn: 'Récupérer une Carte ou un Code'
+          recoverToggleBtn: 'Récupérer une Carte ou un Code',
+          activationBoxInit: 'Saisissez votre nom et votre e-mail ou numéro mobile puis cliquez sur Activer.',
+          recoverTitle: 'Récupérer l’Abonnement et Émettre un Nouveau Code',
+          recContactLbl: 'E-mail ou Numéro Mobile Enregistré',
+          recNameLbl: 'Nom Complet Enregistré (Optionnel)',
+          recoverSubBtn: 'Récupérer et Continuer'
         },
         es: {
           dir: 'ltr',
           brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital',
           brandSub: 'Protocolo Oficial • Número de Tarjeta y Código al Instante',
+          liveStatusPill: 'Listo',
           heroTitle: 'Suscripción Estructurada en SANAD',
           heroDesc: 'SANAD emite un número de tarjeta digital oficial, código de verificación instantáneo y aviso de bienvenida a su correo o canal registrado.',
           policyNote: 'Aviso Normativo: La activación inicial -- cuando aplique -- es una iniciativa por tiempo limitado con límite de un número por suscriptor, mientras los planes de pago ofrecen mejores números, prioridad y herramientas rápidas.',
           perk1: '✓ Tarjeta Digital y Código al Instante',
           perk2: '✓ Aviso Oficial de Bienvenida con Tarjeta y Código',
           perk3: '✓ Central Directa (88000000)',
-          perk4: '✓ Traducción Oficial, Radio y Servicios',
+          perk4: '✓ Traducción Oficial, Radio, Mercados y Servicios',
+          previewClientBtn: 'Explorar Radio y Servicios (/client)',
           step1: '1. Elija el Plan Adecuado para Usted',
           step2: '2. Datos del Suscriptor y Protocolo',
           fullNameLbl: 'Nombre Completo del Suscriptor',
@@ -525,19 +553,26 @@
           selectedTierPrefix: 'Plan Seleccionado: ',
           pricePrefix: 'Tarifa: ',
           activateBtn: 'Activar Suscripción y Emitir Tarjeta',
-          recoverToggleBtn: 'Recuperar Tarjeta o Código'
+          recoverToggleBtn: 'Recuperar Tarjeta o Código',
+          activationBoxInit: 'Ingrese su nombre y correo o número móvil y luego pulse Activar.',
+          recoverTitle: 'Recuperar Suscripción y Emitir Nuevo Código',
+          recContactLbl: 'Correo o Número Móvil Registrado',
+          recNameLbl: 'Nombre Completo Registrado (Opcional)',
+          recoverSubBtn: 'Recuperar y Entrar'
         },
         tr: {
           dir: 'ltr',
           brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı',
           brandSub: 'Resmi Protokol • Anında Kart Numarası ve Doğrulama Kodu',
+          liveStatusPill: 'Hazır',
           heroTitle: 'SANAD Sisteminde Kurumsal Abonelik',
           heroDesc: 'SANAD resmi dijital kart numarası, anında doğrulama kodu ve kayıtlı kanalınıza hoş geldin bildirimi sağlar.',
           policyNote: 'Politika Notu: Başlangıç aktivasyonu -- sunulduğu bölgelerde -- sınırlı süreli ve abone başına tek numara ile sınırlıdır; ücretli paketler daha net numaralar, öncelik ve tek dokunuş araçlar sunar.',
           perk1: '✓ Anında Kart Numarası ve Kod',
           perk2: '✓ Kart ve Kod İçeren Resmi Teşekkür Mesajı',
           perk3: '✓ Doğrudan Santral (88000000)',
-          perk4: '✓ Resmi Çeviri, Radyo ve Hizmetler',
+          perk4: '✓ Resmi Çeviri, Radyo, Piyasalar ve Hizmetler',
+          previewClientBtn: 'Radyo ve Hizmetleri İncele (/client)',
           step1: '1. İhtiyacınıza Uygun Paketi Seçin',
           step2: '2. Abone Bilgileri ve Kayıt Protokolü',
           fullNameLbl: 'Abone Adı Soyadı',
@@ -551,7 +586,12 @@
           selectedTierPrefix: 'Seçilen Paket: ',
           pricePrefix: 'Ücret: ',
           activateBtn: 'Aboneliği Aktifleştir ve Kartı Ver',
-          recoverToggleBtn: 'Önceki Kart veya Kodu Kurtar'
+          recoverToggleBtn: 'Önceki Kart veya Kodu Kurtar',
+          activationBoxInit: 'Adınızı ve e-posta veya cep telefonu bilginizi girip Aktifleştir butonuna basın.',
+          recoverTitle: 'Aboneliği Kurtar ve Yeni Kod Oluştur',
+          recContactLbl: 'Kayıtlı E-posta veya Cep Telefonu',
+          recNameLbl: 'Kayıtlı Tam Ad (İsteğe Bağlı)',
+          recoverSubBtn: 'Kurtar ve Devam Et'
         }
       };
 
@@ -639,6 +679,7 @@
 
         document.getElementById('tBrandName').textContent = d.brandName;
         document.getElementById('tBrandSub').textContent = d.brandSub;
+        document.getElementById('liveStatusPill').textContent = d.liveStatusPill;
         document.getElementById('tHeroTitle').textContent = d.heroTitle;
         document.getElementById('tHeroDesc').textContent = d.heroDesc;
         document.getElementById('tPolicyNote').textContent = d.policyNote;
@@ -646,6 +687,7 @@
         document.getElementById('tPerk2').textContent = d.perk2;
         document.getElementById('tPerk3').textContent = d.perk3;
         document.getElementById('tPerk4').textContent = d.perk4;
+        document.getElementById('tPreviewClientBtn').textContent = d.previewClientBtn;
         document.getElementById('tStep1Title').textContent = d.step1;
         document.getElementById('tStep2Title').textContent = d.step2;
         document.getElementById('tFullNameLbl').textContent = d.fullNameLbl;
@@ -660,6 +702,11 @@
         document.getElementById('tPricePrefix').textContent = d.pricePrefix;
         document.getElementById('activateSubBtn').textContent = d.activateBtn;
         document.getElementById('toggleRecoverBtn').textContent = d.recoverToggleBtn;
+        document.getElementById('activationBox').textContent = d.activationBoxInit;
+        document.getElementById('tRecoverTitle').textContent = d.recoverTitle;
+        document.getElementById('tRecContactLbl').textContent = d.recContactLbl;
+        document.getElementById('tRecNameLbl').textContent = d.recNameLbl;
+        document.getElementById('recoverSubBtn').textContent = d.recoverSubBtn;
 
         populateCountries();
         syncSummary();

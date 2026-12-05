@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" id="clientHtmlRoot">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
@@ -64,6 +64,16 @@
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
     .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
     .top-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .lang-sel {
+      width: auto;
+      margin: 0;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      border-radius: 8px;
+      background: #132038;
+      border: 1px solid var(--border);
+      color: #f8fafc;
+    }
     .pill {
       padding: 4px 10px;
       border-radius: 999px;
@@ -201,11 +211,18 @@
     <div class="brand-wrap">
       <div class="brand-logo">س</div>
       <div>
-        <h1 class="brand-name">سند -- بوابة العملاء والخدمات</h1>
-        <div class="brand-sub">مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، والأسواق</div>
+        <h1 class="brand-name" id="cBrandName">سند -- بوابة العملاء والخدمات</h1>
+        <div class="brand-sub" id="cBrandSub">مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، والأسواق</div>
       </div>
     </div>
     <div class="top-actions">
+      <select id="clientLangSel" class="lang-sel" aria-label="Language">
+        <option value="ar">العربية (AR)</option>
+        <option value="en">English (EN)</option>
+        <option value="fr">Français (FR)</option>
+        <option value="es">Español (ES)</option>
+        <option value="tr">Türkçe (TR)</option>
+      </select>
       <span class="pill" id="connPill">متصل</span>
       <button type="button" class="sec" id="resetViewBtn" style="padding:5px 10px;font-size:11.5px;">تحديث الشاشة</button>
     </div>
@@ -222,7 +239,7 @@
       </div>
       <div class="row">
         <a href="/onboarding" style="text-decoration:none;">
-          <button type="button" class="gold">الانتقال إلى الاشتراك وإصدار البطاقة</button>
+          <button type="button" class="gold" id="goOnboardingBtn">الانتقال إلى الاشتراك وإصدار البطاقة</button>
         </a>
       </div>
     </section>
@@ -242,106 +259,111 @@
       <div id="memberWelcomeEmailBox" class="welcome-email-card hidden"></div>
     </section>
 
-    <nav class="nav-tabs" id="clientTabs">
-      <button type="button" class="nav-tab active" data-tab="tab-chat">المراسلات والترجمة</button>
-      <button type="button" class="nav-tab" data-tab="tab-calls">المكالمات الصوتية والمرئية</button>
-      <button type="button" class="nav-tab" data-tab="tab-radio">راديو سند والقنوات</button>
-      <button type="button" class="nav-tab" data-tab="tab-services">الطقس والمواقيت والبورصة</button>
-    </nav>
+    <div id="activatedServicesWrapper">
+      <nav class="nav-tabs" id="clientTabs">
+        <button type="button" class="nav-tab active" data-tab="tab-chat">المراسلات والترجمة</button>
+        <button type="button" class="nav-tab" data-tab="tab-calls">المكالمات الصوتية والمرئية</button>
+        <button type="button" class="nav-tab" data-tab="tab-radio">راديو سند والقنوات</button>
+        <button type="button" class="nav-tab" data-tab="tab-services">الطقس والمواقيت والبورصة</button>
+      </nav>
 
-    <!-- 1. المراسلات والترجمة الرسمية -->
-    <section id="tab-chat" class="card">
-      <h2 class="sec-title">المراسلات الفورية والترجمة الرسمية</h2>
-      <div class="grid-2">
-        <div>
-          <label style="font-size:12.5px;">المسار / القناة</label>
-          <select id="threadSel">
-            <option value="grp-support">الدعم والسنترال التلقائي (88000000)</option>
-            <option value="grp-global">القناة العامة</option>
-            <option value="grp-biz">قسم المال والأعمال</option>
-          </select>
+      <!-- 1. المراسلات والترجمة الرسمية -->
+      <section id="tab-chat" class="card">
+        <h2 class="sec-title">المراسلات الفورية والترجمة الرسمية</h2>
+        <div class="box-soft" style="font-size:12px;color:#94a3b8;">
+          السنترال والدعم التلقائي (<span class="ltr">88000000</span>): مخصص لاستقبال استفسارات المشتركين وتقديم الرد التلقائي والمتابعة الإدارية.
         </div>
-        <div>
-          <label style="font-size:12.5px;">لغة الترجمة الرسمية</label>
-          <select id="targetLangSel">
-            <option value="en">الإنجليزية (EN)</option>
-            <option value="fr">الفرنسية (FR)</option>
-            <option value="es">الإسبانية (ES)</option>
-            <option value="tr">التركية (TR)</option>
-            <option value="zh">الصينية (ZH)</option>
-            <option value="ru">الروسية (RU)</option>
-            <option value="hi">الهندية (HI)</option>
-            <option value="ar">العربية (AR)</option>
-          </select>
+        <div class="grid-2">
+          <div>
+            <label style="font-size:12.5px;">المسار / القناة</label>
+            <select id="threadSel">
+              <option value="grp-support">الدعم والسنترال التلقائي (88000000)</option>
+              <option value="grp-global">القناة العامة</option>
+              <option value="grp-biz">قسم المال والأعمال</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12.5px;">لغة الترجمة الرسمية</label>
+            <select id="targetLangSel">
+              <option value="en">الإنجليزية (EN)</option>
+              <option value="fr">الفرنسية (FR)</option>
+              <option value="es">الإسبانية (ES)</option>
+              <option value="tr">التركية (TR)</option>
+              <option value="zh">الصينية (ZH)</option>
+              <option value="ru">الروسية (RU)</option>
+              <option value="hi">الهندية (HI)</option>
+              <option value="ar">العربية (AR)</option>
+            </select>
+          </div>
         </div>
-      </div>
 
-      <div id="messagesList" class="msg-stream"></div>
+        <div id="messagesList" class="msg-stream"></div>
 
-      <div style="margin-top:10px;">
-        <label style="font-size:12.5px;">اكتب رسالتك</label>
-        <input id="chatInput" type="text" placeholder="اكتب رسالتك هنا..." />
-      </div>
-      <div class="row">
-        <button type="button" class="ok" id="sendChatBtn">إرسال الرسالة</button>
-        <button type="button" class="sky" id="previewTranslateBtn">معاينة الترجمة الرسمية</button>
-      </div>
-      <div id="chatPolicyNotice" style="font-size:12px;color:#fca5a5;margin-top:8px;"></div>
-    </section>
-
-    <!-- 2. المكالمات -->
-    <section id="tab-calls" class="card hidden">
-      <h2 class="sec-title">المكالمات الصوتية والمرئية الآمنة</h2>
-      <div class="grid-2">
-        <div>
-          <label style="font-size:12.5px;">رقم الوجهة (8 أرقام أو رقم خاص)</label>
-          <input id="callTargetInp" class="ltr" type="text" placeholder="88000000" />
+        <div style="margin-top:10px;">
+          <label style="font-size:12.5px;">اكتب رسالتك</label>
+          <input id="chatInput" type="text" placeholder="اكتب رسالتك هنا..." />
         </div>
-        <div>
-          <label style="font-size:12.5px;">نوع الاتصال</label>
-          <select id="callKindSel">
-            <option value="audio">مكالمة صوتية</option>
-            <option value="video">مكالمة مرئية</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <button type="button" class="ok" id="startCallBtn">بدء الاتصال</button>
-        <button type="button" class="danger" id="endCallBtn">إنهاء الاتصال</button>
-      </div>
-      <div id="callStatusBox" class="box-soft" style="margin-top:10px;">حالة الاتصال: جاهز.</div>
-    </section>
-
-    <!-- 3. راديو سند والقنوات -->
-    <section id="tab-radio" class="card hidden">
-      <h2 class="sec-title">راديو سند والقنوات المعتمدة</h2>
-      <div class="box-soft">
-        <strong>البث الحالي:</strong> <span id="radioCurrentName">راديو سند -- SANAD Radio</span>
         <div class="row">
-          <button type="button" class="ok" id="playRadioBtn">تشغيل البث</button>
-          <button type="button" class="danger" id="stopRadioBtn">إيقاف البث</button>
+          <button type="button" class="ok" id="sendChatBtn">إرسال الرسالة</button>
+          <button type="button" class="sky" id="previewTranslateBtn">معاينة الترجمة الرسمية</button>
         </div>
-        <audio id="radioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
-      </div>
-      <div id="radioChannelsBox"></div>
-    </section>
+        <div id="chatPolicyNotice" style="font-size:12px;color:#fca5a5;margin-top:8px;"></div>
+      </section>
 
-    <!-- 4. الخدمات: الطقس والمواقيت والبورصة -->
-    <section id="tab-services" class="card hidden">
-      <h2 class="sec-title">نشرة الطقس ومواقيت الصلاة والبورصة</h2>
-      <div class="box-soft">
-        <strong>الطقس:</strong>
-        <div id="weatherTextBox" style="margin-top:4px;"></div>
-      </div>
-      <div class="box-soft">
-        <strong>البورصة والأسواق:</strong>
-        <div id="marketTextBox" style="margin-top:4px;"></div>
-      </div>
-      <div class="box-soft">
-        <strong>مواقيت الصلاة:</strong>
-        <div id="prayerTimesBox" style="margin-top:6px;"></div>
-      </div>
-    </section>
+      <!-- 2. المكالمات -->
+      <section id="tab-calls" class="card hidden">
+        <h2 class="sec-title">المكالمات الصوتية والمرئية الآمنة</h2>
+        <div class="grid-2">
+          <div>
+            <label style="font-size:12.5px;">رقم الوجهة (8 أرقام أو رقم خاص)</label>
+            <input id="callTargetInp" class="ltr" type="text" placeholder="88000000" />
+          </div>
+          <div>
+            <label style="font-size:12.5px;">نوع الاتصال</label>
+            <select id="callKindSel">
+              <option value="audio">مكالمة صوتية</option>
+              <option value="video">مكالمة مرئية</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="ok" id="startCallBtn">بدء الاتصال</button>
+          <button type="button" class="danger" id="endCallBtn">إنهاء الاتصال</button>
+        </div>
+        <div id="callStatusBox" class="box-soft" style="margin-top:10px;">حالة الاتصال: جاهز.</div>
+      </section>
+
+      <!-- 3. راديو سند والقنوات -->
+      <section id="tab-radio" class="card hidden">
+        <h2 class="sec-title">راديو سند والقنوات المعتمدة</h2>
+        <div class="box-soft">
+          <strong>البث الحالي:</strong> <span id="radioCurrentName">راديو سند -- SANAD Radio</span>
+          <div class="row">
+            <button type="button" class="ok" id="playRadioBtn">تشغيل البث</button>
+            <button type="button" class="danger" id="stopRadioBtn">إيقاف البث</button>
+          </div>
+          <audio id="radioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
+        </div>
+        <div id="radioChannelsBox"></div>
+      </section>
+
+      <!-- 4. الخدمات: الطقس والمواقيت والبورصة -->
+      <section id="tab-services" class="card hidden">
+        <h2 class="sec-title">نشرة الطقس ومواقيت الصلاة والبورصة</h2>
+        <div class="box-soft">
+          <strong>الطقس:</strong>
+          <div id="weatherTextBox" style="margin-top:4px;"></div>
+        </div>
+        <div class="box-soft">
+          <strong>البورصة والأسواق:</strong>
+          <div id="marketTextBox" style="margin-top:4px;"></div>
+        </div>
+        <div class="box-soft">
+          <strong>مواقيت الصلاة:</strong>
+          <div id="prayerTimesBox" style="margin-top:6px;"></div>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script>
@@ -352,6 +374,44 @@
       const MSG_CACHE_KEY = 'sanad_v20_messages_preserved';
       const params = new URLSearchParams(location.search);
       const isCleanPreview = params.get('preview') === '1' || params.get('clean') === '1';
+
+      const CLIENT_I18N = {
+        ar: {
+          dir: 'rtl',
+          brandName: 'سند -- بوابة العملاء والخدمات',
+          brandSub: 'مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، والأسواق',
+          resetBtn: 'تحديث الشاشة',
+          goOnboarding: 'الانتقال إلى الاشتراك وإصدار البطاقة'
+        },
+        en: {
+          dir: 'ltr',
+          brandName: 'SANAD -- Client & Services Portal',
+          brandSub: 'Messaging, Official Translation, SANAD Radio, Weather, Prayer Times & Markets',
+          resetBtn: 'Refresh View',
+          goOnboarding: 'Go to Subscription & Card Issuance'
+        },
+        fr: {
+          dir: 'ltr',
+          brandName: 'SANAD -- Portail Clients et Services',
+          brandSub: 'Messagerie, Traduction Officielle, Radio SANAD, Météo, Horaires et Marchés',
+          resetBtn: 'Actualiser',
+          goOnboarding: 'Aller à l’Abonnement'
+        },
+        es: {
+          dir: 'ltr',
+          brandName: 'SANAD -- Portal de Clientes y Servicios',
+          brandSub: 'Mensajería, Traducción Oficial, Radio SANAD, Clima, Horarios y Mercados',
+          resetBtn: 'Actualizar',
+          goOnboarding: 'Ir a Suscripción'
+        },
+        tr: {
+          dir: 'ltr',
+          brandName: 'SANAD -- Müşteri ve Hizmetler Portalı',
+          brandSub: 'Mesajlaşma, Resmi Çeviri, SANAD Radyo, Hava, Namaz Vakitleri ve Piyasalar',
+          resetBtn: 'Yenile',
+          goOnboarding: 'Abonelik Sayfasına Git'
+        }
+      };
 
       let account = null;
       let messages = [];
@@ -364,6 +424,18 @@
         return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+      }
+
+      function applyClientLang(lang) {
+        const d = CLIENT_I18N[lang] || CLIENT_I18N.ar;
+        const root = document.getElementById('clientHtmlRoot');
+        root.lang = CLIENT_I18N[lang] ? lang : 'ar';
+        root.dir = d.dir;
+        document.body.dir = d.dir;
+        document.getElementById('cBrandName').textContent = d.brandName;
+        document.getElementById('cBrandSub').textContent = d.brandSub;
+        document.getElementById('resetViewBtn').textContent = d.resetBtn;
+        document.getElementById('goOnboardingBtn').textContent = d.goOnboarding;
       }
 
       function readStoredAccount() {
@@ -463,10 +535,12 @@
         account = readStoredAccount();
         const needCard = document.getElementById('needOnboardingCard');
         const memberSec = document.getElementById('memberCardSection');
+        const servicesWrap = document.getElementById('activatedServicesWrapper');
 
         if (!account) {
           needCard.classList.remove('hidden');
           memberSec.classList.add('hidden');
+          servicesWrap.classList.toggle('hidden', !isCleanPreview);
           if (isCleanPreview) {
             document.getElementById('onboardingPromptTitle').textContent = 'معاينة شاشة العملاء (بدون بيانات أو أرقام افتراضية)';
             document.getElementById('onboardingPromptBody').textContent =
@@ -481,6 +555,12 @@
 
         needCard.classList.add('hidden');
         memberSec.classList.remove('hidden');
+        servicesWrap.classList.remove('hidden');
+        if (account.lang) {
+          document.getElementById('clientLangSel').value = account.lang;
+          applyClientLang(account.lang);
+        }
+
         const activeLine = account.lines[account.activeLineIndex || 0] || account.lines[0];
         document.getElementById('memberTierBadge').textContent = `الفئة: ${activeLine.tier || 'POP'}`;
         document.getElementById('memberNameText').textContent = account.subscriberName || 'مشترك سند';
@@ -539,6 +619,8 @@
           });
         });
       }
+
+      document.getElementById('clientLangSel').addEventListener('change', (e) => applyClientLang(e.target.value));
 
       document.querySelectorAll('#clientTabs .nav-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -667,6 +749,7 @@
       }
 
       (async () => {
+        applyClientLang('ar');
         renderMemberCard();
         mergeAndRenderMessages(loadPreservedMessages());
         try {

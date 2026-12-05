@@ -38,6 +38,17 @@ const DEFAULT_RADIO_CHANNELS = Object.freeze([
   })
 ]);
 
+const RADIO_CHANNEL_ALIASES = Object.freeze({
+  'sanad-live-main': 'sanad-fm-global',
+  'sanad-live-intl': 'sanad-intl-sat',
+  'quran-live': 'sanad-quran-24'
+});
+
+function resolveCanonicalRadioChannel(rawCh) {
+  const clean = String(rawCh || 'sanad-fm-global').trim();
+  return RADIO_CHANNEL_ALIASES[clean] || clean || 'sanad-fm-global';
+}
+
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
@@ -140,7 +151,7 @@ const sharedState =
             mode: 'continuous_24x7_live_clock',
             continuousLoop: true,
             status: 'active',
-            broadcastAnchorMs: Date.now() - 45000,
+            broadcastAnchorMs: Date.now() - 1000,
             tracks: [],
             channels: DEFAULT_RADIO_CHANNELS
           },
@@ -158,7 +169,7 @@ if (!Array.isArray(sharedState.radio.channels) || sharedState.radio.channels.len
   sharedState.radio.channels = DEFAULT_RADIO_CHANNELS.slice();
 }
 if (!Number.isFinite(Number(sharedState.radio.broadcastAnchorMs)) || Number(sharedState.radio.broadcastAnchorMs) <= 0) {
-  sharedState.radio.broadcastAnchorMs = Date.now() - 45000;
+  sharedState.radio.broadcastAnchorMs = Date.now() - 1000;
 }
 if (!Array.isArray(sharedState.radio.tracks)) {
   sharedState.radio.tracks = [];
@@ -190,7 +201,7 @@ function discoverAudioFiles() {
         .filter((d) => d.isFile())
         .map((d) => d.name)
         .filter((name) => audioExts.has(path.extname(name).toLowerCase()))
-        .sort((a, b) => a.localeCompare(b, 'en'));
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));
 
       for (const fileName of entries) {
         const fullPath = path.join(dir, fileName);
@@ -232,12 +243,14 @@ function getActiveRadioTracks() {
   return diskFiles.map((filePath) => ({ filePath, durationSec: 180 }));
 }
 
-function buildRadioLiveSnapshot(channelId = 'sanad-fm-global') {
-  const anchorMs = Number(sharedState.radio.broadcastAnchorMs) || (Date.now() - 45000);
+function buildRadioLiveSnapshot(rawChannelId = 'sanad-fm-global') {
+  const channelId = resolveCanonicalRadioChannel(rawChannelId);
+  const anchorMs = Number(sharedState.radio.broadcastAnchorMs) || (Date.now() - 1000);
   const elapsedTotalSec = Math.max(0, Math.floor((Date.now() - anchorMs) / 1000));
   const tracks = getActiveRadioTracks();
 
   let activeTrack = null;
+  let trackIndex = 0;
   let positionSec = elapsedTotalSec % 3600;
 
   if (tracks.length > 0) {
@@ -247,6 +260,7 @@ function buildRadioLiveSnapshot(channelId = 'sanad-fm-global') {
       const tr = tracks[i];
       if (rem < tr.durationSec) {
         activeTrack = tr;
+        trackIndex = i;
         positionSec = Math.max(0, Math.floor(rem));
         break;
       }
@@ -254,6 +268,7 @@ function buildRadioLiveSnapshot(channelId = 'sanad-fm-global') {
     }
     if (!activeTrack) {
       activeTrack = tracks[0];
+      trackIndex = 0;
       positionSec = 0;
     }
   }
@@ -261,10 +276,11 @@ function buildRadioLiveSnapshot(channelId = 'sanad-fm-global') {
   return {
     ok: true,
     version: SERVER_VERSION,
-    channelId: String(channelId || 'sanad-fm-global'),
+    channelId,
     continuous24x7: true,
     live: true,
     elapsedTotalSec,
+    trackIndex,
     positionSec,
     trackCount: tracks.length,
     activeFile: activeTrack ? path.basename(activeTrack.filePath) : 'live-carrier-stream',
@@ -774,7 +790,7 @@ app.get('/api/radio/channels', (req, res) => {
 });
 
 app.get('/api/radio/live-state', (req, res) => {
-  const ch = req.query?.ch || 'sanad-fm-global';
+  const ch = resolveCanonicalRadioChannel(req.query?.ch || 'sanad-fm-global');
   res.status(200).json(buildRadioLiveSnapshot(ch));
 });
 
@@ -788,30 +804,41 @@ app.post('/api/radio/playlist', (req, res) => {
   }
   sharedState.radio.continuousLoop = true;
   persistState();
+  const ch = resolveCanonicalRadioChannel(body.channelId || 'sanad-fm-global');
   res.status(200).json({
     ok: true,
-    live: buildRadioLiveSnapshot(body.channelId || 'sanad-fm-global')
+    live: buildRadioLiveSnapshot(ch)
   });
 });
 
 app.get('/api/radio/stream', (req, res) => {
-  const ch = req.query?.ch || 'sanad-fm-global';
+  const ch = resolveCanonicalRadioChannel(req.query?.ch || 'sanad-fm-global');
   const liveSnap = buildRadioLiveSnapshot(ch);
   const requestedPos = Number(req.query?.pos);
   const offsetSec = Number.isFinite(requestedPos) && requestedPos >= 0 ? requestedPos : liveSnap.positionSec;
   const tracks = getActiveRadioTracks();
 
   if (tracks.length > 0) {
-    const cycleSec = tracks.reduce((sum, t) => sum + t.durationSec, 0) || 180;
-    let rem = offsetSec % cycleSec;
-    let selected = tracks[0];
-    for (const tr of tracks) {
-      if (rem < tr.durationSec) {
-        selected = tr;
-        break;
+    const requestedIdx = Number(req.query?.idx);
+    let selected = tracks[liveSnap.trackIndex] || tracks[0];
+    let rem = offsetSec;
+
+    if (Number.isInteger(requestedIdx) && requestedIdx >= 0 && requestedIdx < tracks.length) {
+      selected = tracks[requestedIdx];
+      rem = Number.isFinite(requestedPos) && requestedPos >= 0 ? requestedPos : 0;
+    } else {
+      const cycleSec = tracks.reduce((sum, t) => sum + t.durationSec, 0) || 180;
+      let cycleRem = offsetSec % cycleSec;
+      for (const tr of tracks) {
+        if (cycleRem < tr.durationSec) {
+          selected = tr;
+          rem = Math.max(0, Math.floor(cycleRem));
+          break;
+        }
+        cycleRem -= tr.durationSec;
       }
-      rem -= tr.durationSec;
     }
+
     try {
       streamAudioFileWithOffset(selected.filePath, rem, req, res);
       return;
@@ -833,7 +860,7 @@ const radioHeartbeatTimer = setInterval(() => {
     sharedState.radio.continuousLoop = true;
     sharedState.radio.status = 'active';
     if (!Number.isFinite(Number(sharedState.radio.broadcastAnchorMs)) || Number(sharedState.radio.broadcastAnchorMs) <= 0) {
-      sharedState.radio.broadcastAnchorMs = Date.now() - 45000;
+      sharedState.radio.broadcastAnchorMs = Date.now() - 1000;
     }
   } catch (_) {}
 }, 10000);

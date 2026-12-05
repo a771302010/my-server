@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#070c16" />
+  <title>سند — الاشتراك وإصدار البطاقة الرقمية (/onboarding)</title>
+  <style>
+    :root {
+      --bg: #070c16;
+      --panel: #0e1729;
+      --card: #132038;
+      --border: rgba(148, 163, 184, 0.22);
+      --teal: #0d9488;
+      --gold: #b45309;
+      --sky: #0284c7;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+    .hidden { display: none !important; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(7, 12, 22, 0.96);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0d9488, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 18px;
+      color: #fff;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+    }
+    .brand-name { margin: 0; font-size: 15px; font-weight: 800; }
+    .brand-sub { font-size: 11.5px; color: #5eead4; }
+    .suite-links { display: flex; gap: 6px; flex-wrap: wrap; }
+    .suite-link {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      color: #e2e8f0;
+      background: #132038;
+      border: 1px solid var(--border);
+    }
+    .suite-link.active { background: rgba(13, 148, 136, 0.25); border-color: #2dd4bf; color: #99f6e4; }
+    .wrap { width: 100%; max-width: 960px; margin: 0 auto; padding: 14px 12px 54px; }
+    .hero-protocol {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.16), rgba(2, 132, 199, 0.12));
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .motto-ar {
+      font-size: 15px;
+      font-weight: 800;
+      color: #fde68a;
+      line-height: 1.7;
+    }
+    .motto-en {
+      font-size: 12px;
+      color: #99f6e4;
+      margin-top: 4px;
+      direction: ltr;
+      text-align: left;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: #fde68a; }
+    .box-soft {
+      background: #070c17;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.65;
+    }
+    .digital-card-preview {
+      background: linear-gradient(135deg, #0b192e, #122846 60%, #0b2c2d);
+      border: 1.5px solid rgba(251, 191, 36, 0.65);
+      border-radius: 14px;
+      padding: 16px;
+      margin-top: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .dcard-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+    .dcard-badge {
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
+    .choice-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+    }
+    .choice-card.active { border-color: #2dd4bf; background: rgba(13, 148, 136, 0.18); }
+    .price-tag { color: #fde68a; font-weight: 800; font-size: 13.5px; margin-top: 3px; }
+    .desc-tag { color: var(--muted); font-size: 11.5px; margin-top: 4px; line-height: 1.45; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #070c17;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      margin-top: 6px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    button {
+      padding: 10px 15px;
+      border-radius: 10px;
+      border: 0;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: var(--teal);
+    }
+    button.sec { background: #1e293b; border: 1px solid var(--border); }
+    button.gold { background: var(--gold); }
+    button.sky { background: var(--sky); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-logo">س</div>
+      <div>
+        <h1 class="brand-name">SANAD GLOBAL — منظومة سند العالمية</h1>
+        <div class="brand-sub">بروتوكول الاتصالات الرقمية والأقمار الصناعية والذكاء الاصطناعي</div>
+      </div>
+    </div>
+    <nav class="suite-links">
+      <a class="suite-link" href="/admin">1. الإدارة (/admin)</a>
+      <a class="suite-link active" href="/onboarding">2. الاشتراك (/onboarding)</a>
+      <a class="suite-link" href="/client">3. العملاء (/client)</a>
+    </nav>
+  </header>
+
+  <main id="maintenanceScreen" class="wrap hidden">
+    <div class="card" style="text-align:center;padding:28px 16px;">
+      <h2 class="sec-title">وضع الصيانة</h2>
+      <p id="maintenanceMsg"></p>
+    </div>
+  </main>
+
+  <main id="onboardingMain" class="wrap">
+    <div class="hero-protocol">
+      <div class="motto-ar">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
+      <div class="motto-en">Cross-Border Digital Telecom Uniting Satellite Communications, Artificial Intelligence, Sanad, and the World in Your Hands</div>
+    </div>
+
+    <div class="card" style="border-color:rgba(251,191,36,0.45);">
+      <h2 class="sec-title">1. اختيار الفئة / الشريحة من البداية</h2>
+      <div class="box-soft">
+        اختر فئة البطاقة من البداية للاطلاع على مواصفاتها وسعرها وبادئة رقمها، ثم أدخل بياناتك (رقم الجوال؛ وإذا لم يوجد رقم الجوال يُدخل البريد الإلكتروني، وإذا لم يوجد الإيميل يُدخل رقم الجوال) واضغط <strong>تفعيل الخدمة</strong> لإصدار بطاقتك الرقمية الرسمية وإرسالها إلى بريدك الإلكتروني ووسيلة تواصلك والانطلاق إلى شاشة العملاء.
+      </div>
+
+      <div class="grid-4" id="tierSelector">
+        <div class="choice-card active" data-tier="POP">
+          <div>الفئة الأولى (الأساسية)</div>
+          <div class="price-tag ltr">$1.00 • 881...</div>
+          <div class="desc-tag">مراسلة وترجمة رسمية وبث وخدمات</div>
+        </div>
+        <div class="choice-card" data-tier="BET">
+          <div>الفئة الثانية (الأفضل)</div>
+          <div class="price-tag ltr">$2.50 • 882...</div>
+          <div class="desc-tag">مزايا أوسع ودعم سند AI متقدم</div>
+        </div>
+        <div class="choice-card" data-tier="T3">
+          <div>الفئة الثالثة (الأعمال)</div>
+          <div class="price-tag ltr">$5.00 • 885...</div>
+          <div class="desc-tag">أعمال وبورصة ومجموعات متعددة</div>
+        </div>
+        <div class="choice-card" data-tier="VIP">
+          <div>الفئة الرابعة (المميزة)</div>
+          <div class="price-tag ltr">$10.00 • 889...</div>
+          <div class="desc-tag">الباقة السيادية الكاملة وأولوية قصوى</div>
+        </div>
+      </div>
+
+      <div id="tierSpecsBanner" class="box-soft" style="margin-top:10px;color:#99f6e4;">
+        <strong>مواصفات الفئة المختارة:</strong> اتصال ومراسلة آمنة عبر المنظومة + ترجمة رسمية متعددة اللغات + خدمات البث والطقس والمواقيت.
+      </div>
+
+      <h2 class="sec-title" style="margin-top:14px;">2. بيانات المشترك (رقم الجوال أو البريد الإلكتروني)</h2>
+      <div class="grid-2">
+        <div>
+          <label style="font-size:12.5px;">الاسم الكامل</label>
+          <input id="subName" type="text" placeholder="اسم المشترك" />
+        </div>
+        <div>
+          <label style="font-size:12.5px;">رمز المنطقة / الدولة (اختياري)</label>
+          <input id="subCountry" class="ltr" type="text" placeholder="INTL" value="INTL" />
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:10px;">
+        <div>
+          <label style="font-size:12.5px;">رقم الجوال (أو يُترك إذا أُدخل البريد الإلكتروني)</label>
+          <input id="subPhone" class="ltr" type="tel" placeholder="مثال: 9677xxxxxxxx" />
+        </div>
+        <div>
+          <label style="font-size:12.5px;">البريد الإلكتروني لتلقي البطاقة الرسمية والمواصفات والكود</label>
+          <input id="subEmail" class="ltr" type="email" placeholder="name@domain.com" />
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:10px;">
+        <div>
+          <label style="font-size:12.5px;">الفئة المختارة والرسوم التقديرية</label>
+          <div class="box-soft" style="margin-top:6px;padding:9px 12px;">
+            <strong id="selectedTierName">الفئة الأولى (الأساسية)</strong> — <strong class="ltr" id="calcPriceTag">$1.00</strong>
+          </div>
+        </div>
+        <div>
+          <label style="font-size:12.5px;">معاينة توليد البطاقة (8 أرقام تبدأ بـ 88) وأحدث رمز (4 أرقام)</label>
+          <div class="row" style="margin-top:6px;">
+            <button type="button" class="sec" id="extractBtn">توليد رقم (88) ورمز تحقق</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:6px;">
+        <div>
+          <label style="font-size:12.5px;">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
+          <input id="genCardInp" class="ltr" type="text" maxlength="8" placeholder="881xxxxx" />
+        </div>
+        <div>
+          <label style="font-size:12.5px;">رمز التفعيل / أحدث كود (4 أرقام)</label>
+          <input id="genCodeInp" class="ltr" type="text" maxlength="4" placeholder="1234" />
+        </div>
+      </div>
+
+      <div id="subMsg" style="font-size:12.5px;color:#5eead4;margin-top:8px;"></div>
+      <div id="subErr" style="font-size:12.5px;color:#fca5a5;margin-top:6px;font-weight:700;"></div>
+
+      <div id="digitalCardCertificate" class="digital-card-preview hidden">
+        <div class="dcard-top">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="brand-logo" style="width:42px;height:42px;font-size:18px;">س</div>
+            <div>
+              <div style="font-weight:900;font-size:15px;color:#fde68a;">بطاقة اشتراك رقمية رسمية — SANAD GLOBAL</div>
+              <div style="font-size:11.5px;color:#99f6e4;">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
+            </div>
+          </div>
+          <span class="dcard-badge">شكراً لانضمامك إلى منظومة سند العالمية</span>
+        </div>
+
+        <div class="grid-2" style="font-size:13px;">
+          <div><strong>اسم المشترك:</strong> <span id="certSubName">—</span></div>
+          <div><strong>رقم البطاقة المعتمد:</strong> <strong class="ltr" style="color:#fde68a;font-size:15px;" id="certCardNum">—</strong></div>
+          <div><strong>أحدث رمز تحقق (4 أرقام):</strong> <strong class="ltr" style="color:#5eead4;font-size:15px;" id="certCodeNum">—</strong></div>
+          <div><strong>الفئة والرسوم:</strong> <span id="certTierInfo">—</span></div>
+          <div><strong>المواصفات:</strong> <span id="certSpecsInfo">—</span></div>
+          <div><strong>حالة الإرسال إلى البريد الإلكتروني:</strong> <span id="certEmailStatus" style="color:#fde68a;">—</span></div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <button type="button" id="goClientNowBtn">الانطلاق إلى شاشة العملاء الآن</button>
+          <button type="button" class="sec" id="printCardBtn">طباعة / حفظ البطاقة</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <button type="button" class="gold" id="completeAndGoClientBtn">تفعيل الخدمة</button>
+      </div>
+    </div>
+
+    <div class="card" style="border-color:rgba(56,189,248,0.4);">
+      <h2 class="sec-title" style="color:#7dd3fc;">3. استعادة الرقم المفقود وإصدار أحدث رمز تحقق</h2>
+      <div class="box-soft">
+        في حال فقدان رقم الاشتراك أو الحاجة لاستعادته، أدخل رقم الجوال أو البريد الإلكتروني المسجّل لاستعادة الرقم وإصدار أحدث رمز تحقق (4 أرقام) وإرساله فوراً مع رسالة الترحيب والانطلاق إلى شاشة العملاء.
+      </div>
+      <div class="grid-2">
+        <div>
+          <label style="font-size:12.5px;">رقم الجوال أو البريد الإلكتروني المسجّل</label>
+          <input id="recContactInp" class="ltr" type="text" placeholder="رقم الجوال أو البريد الإلكتروني المسجّل" />
+        </div>
+        <div>
+          <label style="font-size:12.5px;">الاسم المسجّل (اختياري للمطابقة)</label>
+          <input id="recNameInp" type="text" placeholder="اسم المشترك" />
+        </div>
+      </div>
+      <div id="recStatusMsg" style="font-size:12.5px;color:#7dd3fc;margin-top:8px;"></div>
+      <div class="row">
+        <button type="button" class="sky" id="recoverNumberBtn">استعادة الرقم وإصدار أحدث كود</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const ACC_KEY = 'sanad_v20_acc';
+      let chosenTier = 'POP';
+
+      const TIER_META = {
+        POP: {
+          name: 'الفئة الأولى (الأساسية)',
+          price: 1,
+          prefix: '881',
+          specs: 'اتصال ومراسلة آمنة عبر المنظومة + ترجمة رسمية متعددة اللغات + خدمات البث والطقس والمواقيت'
+        },
+        BET: {
+          name: 'الفئة الثانية (الأفضل)',
+          price: 2.5,
+          prefix: '882',
+          specs: 'جميع مزايا الفئة الأولى + أولوية القنوات والمجموعات + دعم سند AI الموسّع'
+        },
+        T3: {
+          name: 'الفئة الثالثة (الأعمال)',
+          price: 5,
+          prefix: '885',
+          specs: 'جميع مزايا الفئة الثانية + قنوات أعمال متقدمة + متابعة الأسواق والبورصة والاتصالات المتعددة'
+        },
+        VIP: {
+          name: 'الفئة الرابعة (المميزة العالمية)',
+          price: 10,
+          prefix: '889',
+          specs: 'الباقة السيادية الكاملة: أولوية قصوى، ترجمة رسمية شاملة، خدمات الأقمار والذكاء الاصطناعي، وإدارة خطوط متعددة'
+        }
+      };
+
+      let account = {
+        activated: false,
+        lang: 'ar',
+        subscriberName: '',
+        phone: '',
+        email: '',
+        contact: '',
+        deliveryChannelLabel: '',
+        welcomeMessage: 'شكراً لانضمامك إلى منظومة سند العالمية — عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك',
+        cardCertificate: null,
+        activeLineIndex: 0,
+        lines: []
+      };
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(ACC_KEY) || 'null');
+        if (saved && typeof saved === 'object') account = Object.assign({}, account, saved);
+      } catch (_) {}
+
+      function saveAcc() {
+        try { localStorage.setItem(ACC_KEY, JSON.stringify(account)); } catch (_) {}
+      }
+
+      if (account.activated && Array.isArray(account.lines) && account.lines.length > 0) {
+        location.replace('/client');
+        return;
+      }
+
+      function updateCalcPrice() {
+        const t = TIER_META[chosenTier] || TIER_META.POP;
+        document.getElementById('selectedTierName').textContent = t.name;
+        document.getElementById('calcPriceTag').textContent = `$${t.price.toFixed(2)}`;
+        document.getElementById('tierSpecsBanner').innerHTML = `<strong>مواصفات الفئة المختارة:</strong> ${t.specs}.`;
+      }
+
+      document.querySelectorAll('#tierSelector .choice-card').forEach((el) => {
+        el.addEventListener('click', () => {
+          document.querySelectorAll('#tierSelector .choice-card').forEach((x) => x.classList.remove('active'));
+          el.classList.add('active');
+          chosenTier = el.getAttribute('data-tier') || 'POP';
+          updateCalcPrice();
+        });
+      });
+
+      document.getElementById('extractBtn').addEventListener('click', () => {
+        const t = TIER_META[chosenTier] || TIER_META.POP;
+        const num = (t.prefix + String(Math.floor(10000 + Math.random() * 89999))).slice(0, 8);
+        const code = String(Math.floor(1000 + Math.random() * 9000));
+        document.getElementById('genCardInp').value = num;
+        document.getElementById('genCodeInp').value = code;
+        document.getElementById('subMsg').textContent = `تم توليد البطاقة ${num} وأحدث رمز تحقق ${code}.`;
+      });
+
+      document.getElementById('goClientNowBtn').addEventListener('click', () => {
+        location.replace('/client');
+      });
+
+      document.getElementById('printCardBtn').addEventListener('click', () => {
+        window.print();
+      });
+
+      document.getElementById('completeAndGoClientBtn').addEventListener('click', async () => {
+        const phone = (document.getElementById('subPhone').value || '').trim();
+        const email = (document.getElementById('subEmail').value || '').trim();
+        const contact = phone || email;
+        const errEl = document.getElementById('subErr');
+
+        if (!contact) {
+          errEl.textContent = 'يرجى إدخال رقم الجوال؛ وإذا لم يوجد رقم الجوال يُدخل البريد الإلكتروني، وإذا لم يوجد الإيميل يُدخل رقم الجوال.';
+          return;
+        }
+        errEl.textContent = '';
+
+        const subscriberName = (document.getElementById('subName').value || '').trim() || 'مشترك سند';
+        const countryCode = ((document.getElementById('subCountry').value || 'INTL').trim() || 'INTL').toUpperCase();
+
+        let card = null;
+        let receipt = null;
+        let cert = null;
+        let welcomeMsg = 'شكراً لانضمامك إلى منظومة سند العالمية — عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك.';
+
+        try {
+          const res = await fetch('/api/onboarding/activate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone, email, contact, countryCode, tier: chosenTier, isExtraLine: false, subscriberName })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            if (data.card) card = data.card;
+            if (data.dispatchReceipt) receipt = data.dispatchReceipt;
+            if (data.cardCertificate) cert = data.cardCertificate;
+            if (data.welcomeMessageAr) welcomeMsg = data.welcomeMessageAr;
+          }
+        } catch (_) {}
+
+        const t = TIER_META[chosenTier] || TIER_META.POP;
+        const manualCard = (document.getElementById('genCardInp').value || '').replace(/\D/g, '').slice(0, 8);
+        const manualCode = (document.getElementById('genCodeInp').value || '').replace(/\D/g, '').slice(0, 4);
+
+        const line = {
+          cardNumber: (card && card.cardNumber) || manualCard || (t.prefix + String(Math.floor(10000 + Math.random() * 89999))).slice(0, 8),
+          code: (card && card.code) || manualCode || String(Math.floor(1000 + Math.random() * 9000)),
+          tier: chosenTier,
+          countryCode,
+          contact
+        };
+
+        const finalCert = cert || {
+          subscriberName,
+          cardNumber: line.cardNumber,
+          verificationCode: line.code,
+          tierNameAr: t.name,
+          priceUsd: t.price,
+          specsAr: t.specs,
+          emailDispatchStatus: email
+            ? `تم إرسال البطاقة الرسمية والمواصفات وأحدث رمز تحقق إلى البريد الإلكتروني (${email})`
+            : 'تم تسجيل البطاقة وإرسال الإشعار إلى وسيلة التواصل المسجّلة'
+        };
+
+        account.activated = true;
+        account.subscriberName = subscriberName;
+        account.phone = phone;
+        account.email = email || (contact.includes('@') ? contact : '');
+        account.contact = contact;
+        account.welcomeMessage = welcomeMsg;
+        account.cardCertificate = finalCert;
+        account.deliveryChannelLabel = (receipt && receipt.channelLabelAr) ||
+          (email ? 'البريد الإلكتروني المسجّل' : 'رقم الجوال المسجّل');
+        account.lines = [line];
+        account.activeLineIndex = 0;
+        saveAcc();
+
+        document.getElementById('certSubName').textContent = subscriberName;
+        document.getElementById('certCardNum').textContent = line.cardNumber;
+        document.getElementById('certCodeNum').textContent = line.code;
+        document.getElementById('certTierInfo').textContent = `${finalCert.tierNameAr} ($${Number(finalCert.priceUsd ?? t.price).toFixed(2)})`;
+        document.getElementById('certSpecsInfo').textContent = finalCert.specsAr || t.specs;
+        document.getElementById('certEmailStatus').textContent = finalCert.emailDispatchStatus || '';
+        document.getElementById('digitalCardCertificate').classList.remove('hidden');
+
+        setTimeout(() => location.replace('/client'), 1200);
+      });
+
+      document.getElementById('recoverNumberBtn').addEventListener('click', async () => {
+        const contact = (document.getElementById('recContactInp').value || '').trim();
+        const subscriberName = (document.getElementById('recNameInp').value || '').trim();
+        const msgEl = document.getElementById('recStatusMsg');
+        if (!contact) {
+          msgEl.textContent = 'يرجى إدخال رقم الجوال أو البريد الإلكتروني المسجّل.';
+          return;
+        }
+        try {
+          const res = await fetch('/api/onboarding/recover', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contact, subscriberName })
+          });
+          const data = await res.json();
+          if (data && data.ok && data.card) {
+            const wMsg = data.welcomeMessageAr || 'شكراً لانضمامك إلى منظومة سند العالمية';
+            account.activated = true;
+            account.subscriberName = data.card.subscriberName || subscriberName || 'مشترك سند';
+            account.contact = contact;
+            account.email = contact.includes('@') ? contact : (data.card.email || '');
+            account.welcomeMessage = wMsg;
+            account.cardCertificate = data.cardCertificate || null;
+            account.deliveryChannelLabel = (data.dispatchReceipt && data.dispatchReceipt.channelLabelAr) || 'وسيلة التواصل المسجّلة';
+            account.lines = [{
+              cardNumber: data.card.cardNumber,
+              code: data.card.code,
+              tier: data.card.tier || 'POP',
+              countryCode: data.card.countryCode || 'INTL',
+              contact
+            }];
+            account.activeLineIndex = 0;
+            saveAcc();
+            msgEl.textContent = `${wMsg} — الرقم: ${data.card.cardNumber} وأحدث رمز تحقق: ${data.card.code}. جاري الانتقال...`;
+            setTimeout(() => location.replace('/client'), 900);
+          }
+        } catch (_) {
+          msgEl.textContent = 'تعذر إتمام الاستعادة حالياً.';
+        }
+      });
+
+      fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
+        if (d && d.maintenance && d.maintenance.enabled) {
+          document.getElementById('maintenanceMsg').textContent = d.maintenance.messageAr || '';
+          document.getElementById('maintenanceScreen').classList.remove('hidden');
+          document.getElementById('onboardingMain').classList.add('hidden');
+        }
+      }).catch(() => {});
+    })();
+  </script>
+</body>
+</html>

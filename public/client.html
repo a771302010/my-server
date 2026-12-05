@@ -1,3 +1,491 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#06101d" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.0</title>
+  <style>
+    :root {
+      --bg: #06101d;
+      --panel: #0b192d;
+      --card: #102440;
+      --border: rgba(34, 211, 238, 0.28);
+      --cyan: #06b6d4;
+      --cyan-bright: #22d3ee;
+      --cyan-glow: #67e8f9;
+      --cyan-soft: rgba(34, 211, 238, 0.14);
+      --gold: #b45309;
+      --sky: #0284c7;
+      --ok: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --lady: #be185d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+    .hidden { display: none !important; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: linear-gradient(90deg, rgba(6, 16, 29, 0.98), rgba(10, 42, 66, 0.96), rgba(6, 16, 29, 0.98));
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(103, 232, 249, 0.35);
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      border: 1px solid rgba(103, 232, 249, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 16px;
+      color: #ecfeff;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); }
+    .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
+    .suite-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .suite-link {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      color: #cffafe;
+      background: #102440;
+      border: 1px solid var(--border);
+    }
+    .suite-link.active {
+      background: rgba(6, 182, 212, 0.24);
+      border-color: var(--cyan-bright);
+      color: var(--cyan-glow);
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: var(--cyan-soft);
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      color: var(--cyan-glow);
+    }
+
+    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 12px 12px 76px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); }
+    .box-soft {
+      background: #06101d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.65;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .nav-tab {
+      background: #102440;
+      border: 1px solid var(--border);
+      color: #cffafe;
+      padding: 10px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      background: rgba(6, 182, 212, 0.24);
+      border-color: var(--cyan-bright);
+      color: var(--cyan-glow);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      background: #06101d;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--cyan-bright);
+    }
+    textarea { min-height: 70px; resize: vertical; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    button {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 0;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #0891b2;
+      transition: opacity 0.15s ease;
+    }
+    button:hover:not(:disabled) { opacity: 0.92; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.sec { background: #102440; border: 1px solid var(--border); color: #cffafe; }
+    button.gold { background: var(--gold); }
+    button.sky { background: var(--sky); }
+    button.ok { background: var(--ok); }
+    button.danger { background: var(--danger); }
+    button.lady { background: var(--lady); }
+
+    .chat-box {
+      background: #06101d;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      max-height: 320px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+    .msg-item {
+      background: #0f223d;
+      border: 1px solid rgba(103, 232, 249, 0.18);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+    .msg-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .ch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #102440;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .toast-banner {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      right: 14px;
+      max-width: 640px;
+      margin: 0 auto;
+      z-index: 50;
+      background: #0b243d;
+      border: 1px solid var(--cyan-bright);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-logo">
+        <img src="/icon.svg" alt="شعار سند" onload="document.getElementById('clientLogoFallback').style.display='none';" onerror="this.style.display='none';document.getElementById('clientLogoFallback').style.display='flex';" />
+        <span id="clientLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
+      </div>
+      <div>
+        <h1 class="brand-name">سند -- SANAD | بوابة العملاء (/client) v19.9.0</h1>
+        <div class="brand-sub">مراسلات فورية، مكالمات، راديو سند المباشر 24/7، البورصة والسفر والخدمات</div>
+      </div>
+    </div>
+    <div class="suite-links">
+      <span class="pill" id="clientSessionBadge">وضع ضيف / اتصال مباشر</span>
+      <a class="suite-link" href="/">الرئيسية</a>
+      <a class="suite-link" href="/admin">1. الإدارة (/admin)</a>
+      <a class="suite-link" href="/onboarding">2. الاشتراك (/onboarding)</a>
+      <a class="suite-link active" href="/client">3. العملاء (/client)</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- بطاقة الدخول / هوية المشترك -->
+    <section class="card" id="sessionAuthCard">
+      <h2 class="sec-title">دخول المشترك وتفعيل البطاقة الرقمية</h2>
+      <div class="grid-3">
+        <div>
+          <label style="font-size:12px;">رقم البطاقة (8 أرقام تبدأ بـ 88 أو رقم خاص)</label>
+          <input id="loginCardInp" class="ltr" type="text" placeholder="مثال: 88100001" />
+        </div>
+        <div>
+          <label style="font-size:12px;">رمز التفعيل / التحقق</label>
+          <input id="loginCodeInp" class="ltr" type="text" placeholder="رمز التحقق (4 أرقام)" />
+        </div>
+        <div>
+          <label style="font-size:12px;">الاسم الظاهر في المحادثات</label>
+          <input id="displayNameInp" type="text" placeholder="اسمك أو لقبك" />
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="ok" id="loginCardBtn">دخول وتفعيل الحساب</button>
+        <button type="button" class="sec" id="guestModeBtn">متابعة كضيف / استعراض</button>
+        <a class="suite-link" href="/onboarding">طلب بطاقة جديدة</a>
+      </div>
+      <div id="authStatusMsg" class="box-soft" style="margin-top:10px;margin-bottom:0;color:#67e8f9;">
+        يمكنك إدخال رقم البطاقة ورمز التفعيل للدخول الكامل، أو الاستعراض المباشر للراديو والخدمات.
+      </div>
+    </section>
+
+    <!-- تبويبات العملاء -->
+    <nav class="nav-tabs" id="clientTabs">
+      <button type="button" class="nav-tab active" data-panel="tab-chat">المحادثات والمجموعات</button>
+      <button type="button" class="nav-tab" data-panel="tab-calls">المكالمات الصوتية والمرئية</button>
+      <button type="button" class="nav-tab" data-panel="tab-radio">راديو سند المباشر (24/7)</button>
+      <button type="button" class="nav-tab" data-panel="tab-services">البورصة والسفر والخدمات والتصويت</button>
+    </nav>
+
+    <!-- 1. المحادثات والمجموعات -->
+    <section id="tab-chat" class="card">
+      <h2 class="sec-title">المحادثات الفورية والقنوات والغرف</h2>
+      <div class="grid-2">
+        <div>
+          <label style="font-size:12px;">القناة أو رقم المستلم</label>
+          <select id="threadSelect">
+            <option value="general">القناة العامة (general)</option>
+            <option value="grp-travel">مكتب السفر وحجوزات الطيران (grp-travel)</option>
+            <option value="support">الدعم والإدارة (support)</option>
+            <option value="custom">رقم مشترك محدد...</option>
+          </select>
+        </div>
+        <div id="customTargetWrap" class="hidden">
+          <label style="font-size:12px;">رقم المستلم المباشر</label>
+          <input id="customTargetInp" class="ltr" type="text" placeholder="مثال: 88888888" />
+        </div>
+      </div>
+
+      <div id="messagesBox" class="chat-box" style="margin-top:10px;">
+        <div style="color:#94a3b8;font-size:12px;">جاري تحميل الرسائل...</div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <input id="chatMessageInp" type="text" placeholder="اكتب رسالتك هنا..." />
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <button type="button" class="ok" id="sendChatBtn">إرسال الرسالة</button>
+          <button type="button" class="sec" id="reloadChatBtn">تحديث الرسائل</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. المكالمات الصوتية والمرئية -->
+    <section id="tab-calls" class="card hidden">
+      <h2 class="sec-title">المكالمات الصوتية والمرئية الآمنة</h2>
+      <div class="box-soft">
+        أدخل رقم البطاقة المطلوب الاتصال به واختر نوع المكالمة لإرسال إشارة الاتصال الفورية عبر منظومة سند.
+      </div>
+      <div class="grid-2">
+        <div>
+          <label style="font-size:12px;">رقم الطرف الآخر</label>
+          <input id="callTargetInp" class="ltr" type="text" placeholder="مثال: 88000000 أو رقم مشترك" />
+        </div>
+        <div>
+          <label style="font-size:12px;">نوع الاتصال</label>
+          <select id="callKindSel">
+            <option value="audio">مكالمة صوتية</option>
+            <option value="video">مكالمة مرئية</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="ok" id="startCallBtn">بدء الاتصال</button>
+        <button type="button" class="danger" id="endCallBtn">إنهاء الاتصال</button>
+      </div>
+      <div id="callStatusBox" class="box-soft" style="margin-top:10px;margin-bottom:0;color:#67e8f9;">
+        حالة المكالمة: جاهز للاتصال.
+      </div>
+    </section>
+
+    <!-- 3. راديو سند المباشر -->
+    <section id="tab-radio" class="card hidden">
+      <h2 class="sec-title">راديو سند -- البث الحي المتواصل (24/7)</h2>
+      <div class="box-soft">
+        <strong id="radioCurrentTitle">راديو سند -- البث الحي المتواصل</strong><br />
+        <span id="radioCurrentSub" style="font-size:12px;color:#67e8f9;">جاهز للبث المباشر المتواصل دون توقف.</span>
+        <div class="row">
+          <button type="button" class="ok" id="playRadioBtn">تشغيل البث المباشر</button>
+          <button type="button" class="sky" id="nextRadioBtn">الموجة التالية</button>
+          <button type="button" class="danger" id="stopRadioBtn">إيقاف</button>
+        </div>
+        <audio id="radioAudioPlayer" controls preload="auto" style="width:100%;margin-top:10px;"></audio>
+      </div>
+      <div id="radioChannelsBox"></div>
+    </section>
+
+    <!-- 4. البورصة والسفر والخدمات والتصويت -->
+    <section id="tab-services" class="card hidden">
+      <h2 class="sec-title">الطقس والبورصة العالمية</h2>
+      <div class="grid-2">
+        <div class="box-soft">
+          <div style="font-weight:700;color:#67e8f9;margin-bottom:4px;">نشرة الطقس الرسمية</div>
+          <div id="weatherDisplayBox">لا توجد نشرة طقس منشورة حالياً.</div>
+        </div>
+        <div class="box-soft">
+          <div style="font-weight:700;color:#fde68a;margin-bottom:4px;">ملاحظة البورصة والأسواق</div>
+          <div id="marketNoteDisplayBox">متابعة حية للأسواق والمؤشرات.</div>
+        </div>
+      </div>
+      <div id="bourseListDisplay" style="margin-bottom:12px;"></div>
+
+      <h2 class="sec-title">مكتب السفر وحجز الرحلات</h2>
+      <div class="box-soft">
+        <div class="grid-2">
+          <div>
+            <label style="font-size:12px;">خط الرحلة / الوجهة</label>
+            <input id="flightRouteInp" type="text" placeholder="مثال: عدن / صنعاء -- القاهرة / دبي" />
+          </div>
+          <div>
+            <label style="font-size:12px;">التاريخ أو الملاحظات</label>
+            <input id="flightDateInp" type="text" placeholder="مثال: خلال هذا الأسبوع • درجة سياحية" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="sky" id="sendFlightReqBtn">إرسال طلب سفر / حجز</button>
+        </div>
+        <div id="flightReqStatus" style="font-size:12px;color:#67e8f9;margin-top:6px;"></div>
+      </div>
+
+      <h2 class="sec-title">التصويت الذكي</h2>
+      <div id="pollBoxDisplay" class="box-soft" style="margin-bottom:0;">
+        جاري تحميل استطلاع الرأي...
+      </div>
+    </section>
+  </main>
+
+  <div id="clientToast" class="toast-banner hidden"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      let synthCtx = null;
+      let synthPulseTimer = null;
+      let synthActive = false;
+      let currentLiveOffsetSec = 0;
+
+      const audioEl = document.getElementById('radioAudioPlayer');
+      let feedIdx = 0;
+      let liveFeeds = [
+        {
+          id: 'sanad-fm-global',
+          name: 'راديو سند -- البث الحي المتواصل',
+          sub: 'موجة سند الحية الرئيسية',
+          url: '/api/radio/stream?ch=sanad-fm-global'
+        },
+        {
+          id: 'sanad-intl-sat',
+          name: 'راديو سند الدولي -- متابعات وأقمار صناعية',
+          sub: 'بث عالمي متصل',
+          url: '/api/radio/stream?ch=sanad-intl-sat'
+        },
+        {
+          id: 'sanad-quran-24',
+          name: 'البث القرآني المباشر المتواصل',
+          sub: 'بث مباشر متصل',
+          url: '/api/radio/stream?ch=sanad-quran-24'
+        }
+      ];
+
+      let session = {
+        cardNumber: '',
+        code: '',
+        subscriberName: '',
+        authenticated: false
+      };
+      let latestState = null;
+      let ws = null;
+      let wsTimer = null;
+      let toastTimer = null;
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+
+      function notifyUser(title, body) {
+        const el = document.getElementById('clientToast');
+        if (!el) return;
+        el.innerHTML = `<strong>${esc(title)}</strong> -- ${esc(body)}`;
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
+      }
+
+      function stopLiveRadioSynthFallback() {
+        synthActive = false;
+        if (synthPulseTimer) {
+          clearInterval(synthPulseTimer);
+          synthPulseTimer = null;
+        }
+        try {
+          if (synthCtx) {
+            synthCtx.close().catch(() => {});
+            synthCtx = null;
+          }
+        } catch (_) {}
+      }
+
       function startLiveRadioSynthFallback(channelId = 'sanad-fm-global') {
         try {
           stopLiveRadioSynthFallback();
@@ -16,7 +504,7 @@
           const freqs = chordMap[channelId] || chordMap['sanad-fm-global'];
 
           const masterGain = synthCtx.createGain();
-          masterGain.gain.value = 0.06;
+          masterGain.gain.value = 0.08;
           masterGain.connect(synthCtx.destination);
 
           freqs.forEach((f, idx) => {
@@ -37,9 +525,9 @@
               synthCtx.resume().catch(() => {});
             }
             const now = synthCtx.currentTime;
-            const mod = 0.045 + (Math.sin(step * 0.65) * 0.015);
+            const mod = 0.06 + (Math.sin(step * 0.65) * 0.02);
             try {
-              masterGain.gain.setTargetAtTime(Math.max(0.025, mod), now, 0.25);
+              masterGain.gain.setTargetAtTime(Math.max(0.03, mod), now, 0.25);
             } catch (_) {}
             step += 1;
           }, 800);
@@ -51,59 +539,374 @@
       }
 
       function clearAudioErrorState() {
+        const player = typeof audioEl !== 'undefined' ? audioEl : null;
+        if (!player) return;
         try {
-          audioEl.pause();
-          audioEl.removeAttribute('src');
-          audioEl.load();
+          player.pause();
+          player.removeAttribute('src');
+          player.load();
         } catch (_) {}
       }
 
+      async function fetchLiveOffset(feedId) {
+        try {
+          const res = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(feedId)}`, { cache: 'no-store' });
+          if (!res.ok) return 0;
+          const data = await res.json();
+          const sec = Number(data && data.positionSec != null ? data.positionSec : 0);
+          return Number.isFinite(sec) && sec >= 0 ? sec : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      function applyLiveOffsetToAudio(offsetSec) {
+        if (!audioEl || !Number.isFinite(offsetSec) || offsetSec <= 0) return;
+        try {
+          if (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 1) {
+            audioEl.currentTime = offsetSec % audioEl.duration;
+          }
+        } catch (_) {}
+      }
+
+      function renderRadioChannels() {
+        const box = document.getElementById('radioChannelsBox');
+        if (!box) return;
+        box.innerHTML = liveFeeds.map((ch, idx) => `
+          <div class="ch-row">
+            <div>
+              <strong>${esc(ch.name)}</strong> ${idx === feedIdx ? '<span class="pill">الموجة الحالية</span>' : ''}
+              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.sub || 'بث مباشر 24/7')}</div>
+            </div>
+            <button type="button" class="ok" data-play-feed="${idx}" style="padding:6px 12px;font-size:12px;">تشغيل</button>
+          </div>
+        `).join('');
+
+        box.querySelectorAll('[data-play-feed]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            playLiveRadio(Number(btn.getAttribute('data-play-feed')), false);
+          });
+        });
+      }
+
       async function playLiveRadio(index = feedIdx, syncOnly = false) {
-        if (!liveFeeds.length) return;
+        if (!Array.isArray(liveFeeds) || !liveFeeds.length) return;
         feedIdx = ((index % liveFeeds.length) + liveFeeds.length) % liveFeeds.length;
         const feed = liveFeeds[feedIdx];
-        document.getElementById('radioCurrentTitle').textContent = feed.name;
-        document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- التحاق مباشر بالموجة الجارية...`;
 
-        currentLiveOffsetSec = await fetchLiveOffset(feed.id);
+        const titleEl = document.getElementById('radioCurrentTitle');
+        const subEl = document.getElementById('radioCurrentSub');
+        if (titleEl) titleEl.textContent = feed.name;
+        if (subEl) subEl.textContent = `${feed.sub} -- التحاق مباشر بالموجة الجارية...`;
 
-        if (controllerRadio && typeof controllerRadio.switchChannel === 'function') {
-          try {
-            controllerRadio.switchChannel(feed.id, { positionSec: currentLiveOffsetSec });
-          } catch (_) {}
-        }
+        currentLiveOffsetSec = typeof fetchLiveOffset === 'function'
+          ? await fetchLiveOffset(feed.id)
+          : 0;
 
-        if (syncOnly && audioEl.paused && !synthActive) {
-          renderRadioChannels();
+        const player = typeof audioEl !== 'undefined' ? audioEl : null;
+        if (syncOnly && player && player.paused && !synthActive) {
+          if (typeof renderRadioChannels === 'function') renderRadioChannels();
           return;
         }
 
         // تشغيل الموجة الحية المستمرة فوراً لضمان عدم التوقف أو الصمت
         startLiveRadioSynthFallback(feed.id);
-        document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث المباشر شغّال 24/7 دون توقف.`;
+        if (subEl) subEl.textContent = `${feed.sub} -- البث المباشر شغّال 24/7 دون توقف.`;
 
         const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(feed.id)}&pos=${Math.floor(currentLiveOffsetSec)}&t=${Date.now()}`;
-        audioEl.src = streamUrl;
-        audioEl.loop = false;
+        if (player) {
+          player.src = streamUrl;
+          player.loop = false;
 
-        try {
-          await audioEl.play();
-          applyLiveOffsetToAudio(currentLiveOffsetSec);
-          stopLiveRadioSynthFallback();
-          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث الحي نشط ومتزامن (24/7).`;
-        } catch (_) {
-          clearAudioErrorState();
-          startLiveRadioSynthFallback(feed.id);
-          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+          try {
+            await player.play();
+            if (typeof applyLiveOffsetToAudio === 'function') {
+              applyLiveOffsetToAudio(currentLiveOffsetSec);
+            }
+            stopLiveRadioSynthFallback();
+            if (subEl) subEl.textContent = `${feed.sub} -- البث الحي نشط ومتزامن (24/7).`;
+          } catch (_) {
+            clearAudioErrorState();
+            startLiveRadioSynthFallback(feed.id);
+            if (subEl) subEl.textContent = `${feed.sub} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+          }
         }
 
-        notifyUser('البث المباشر شغّال', `${feed.name} يعمل باستمرار 24/7.`, { secure: true });
-        renderRadioChannels();
+        if (typeof notifyUser === 'function') {
+          notifyUser('البث المباشر شغّال', `${feed.name} يعمل باستمرار 24/7.`);
+        }
+        if (typeof renderRadioChannels === 'function') renderRadioChannels();
       }
 
-      audioEl.addEventListener('error', () => {
-        const feed = liveFeeds[feedIdx] || liveFeeds[0];
-        clearAudioErrorState();
-        startLiveRadioSynthFallback(feed ? feed.id : 'sanad-fm-global');
-        document.getElementById('radioCurrentSub').textContent = `${feed ? feed.sub : 'موجة سند الحية'} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+      if (typeof audioEl !== 'undefined' && audioEl) {
+        audioEl.addEventListener('error', () => {
+          const feed = (Array.isArray(liveFeeds) && liveFeeds[feedIdx]) || (Array.isArray(liveFeeds) && liveFeeds[0]);
+          clearAudioErrorState();
+          startLiveRadioSynthFallback(feed ? feed.id : 'sanad-fm-global');
+          const subEl = document.getElementById('radioCurrentSub');
+          if (subEl) {
+            subEl.textContent = `${feed ? feed.sub : 'موجة سند الحية'} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+          }
+        });
+      }
+
+      function getCurrentThreadId() {
+        const sel = document.getElementById('threadSelect').value;
+        if (sel === 'custom') {
+          const target = (document.getElementById('customTargetInp').value || '').trim();
+          return target || 'general';
+        }
+        return sel || 'general';
+      }
+
+      function renderMessages(messages) {
+        const box = document.getElementById('messagesBox');
+        if (!box) return;
+        const threadId = getCurrentThreadId();
+        const list = Array.isArray(messages)
+          ? messages.filter((m) => !m.threadId || m.threadId === threadId || threadId === 'general')
+          : [];
+
+        if (!list.length) {
+          box.innerHTML = '<div style="color:#94a3b8;font-size:12px;">لا توجد رسائل في هذه القناة بعد.</div>';
+          return;
+        }
+
+        box.innerHTML = list.slice(-50).map((m) => `
+          <div class="msg-item">
+            <div class="msg-meta">
+              <strong>${esc(m.senderName || m.senderId || 'مستخدم')}</strong>
+              <span class="ltr">${esc(m.threadId || 'general')}</span>
+            </div>
+            <div>${esc(m.text || '')}</div>
+          </div>
+        `).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function renderServicesAndPoll(data) {
+        const srv = (data && data.services) || {};
+        document.getElementById('weatherDisplayBox').textContent = srv.weather || 'لا توجد نشرة طقس منشورة حالياً.';
+        document.getElementById('marketNoteDisplayBox').textContent = srv.marketNote || 'متابعة حية للأسواق والمؤشرات.';
+
+        if (Array.isArray(srv.radioChannels) && srv.radioChannels.length) {
+          liveFeeds = srv.radioChannels.map((ch, i) => ({
+            id: ch.id || `feed-${i + 1}`,
+            name: ch.name || `موجة ${i + 1}`,
+            sub: ch.sub || ch.country || 'بث مباشر 24/7',
+            url: ch.streamUrl || `/api/radio/stream?ch=${encodeURIComponent(ch.id || 'sanad-fm-global')}`
+          }));
+          renderRadioChannels();
+        }
+
+        const bItems = Array.isArray(srv.bourseItems) ? srv.bourseItems : [];
+        document.getElementById('bourseListDisplay').innerHTML = bItems.map((b) => `
+          <div class="ch-row">
+            <strong>${esc(b.name)}</strong>
+            <span class="ltr" style="color:#fde68a;">${esc(b.value)} (${esc(b.status || '')})</span>
+          </div>
+        `).join('');
+
+        const poll = data && data.smartPoll;
+        const pollBox = document.getElementById('pollBoxDisplay');
+        if (poll && Array.isArray(poll.options)) {
+          pollBox.innerHTML = `
+            <div style="font-weight:700;color:#67e8f9;margin-bottom:8px;">${esc(poll.questionAr)}</div>
+            <div class="row">
+              ${poll.options.map((opt) => `
+                <button type="button" class="sec" data-vote-id="${esc(opt.id)}">${esc(opt.labelAr)} (${Number(opt.votes || 0)})</button>
+              `).join('')}
+            </div>
+          `;
+          pollBox.querySelectorAll('[data-vote-id]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const optionId = btn.getAttribute('data-vote-id');
+              await fetch('/api/poll/vote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ optionId, voterId: session.cardNumber || 'guest' })
+              });
+              loadState();
+            });
+          });
+        }
+      }
+
+      async function loadState() {
+        try {
+          const res = await fetch('/api/state', { cache: 'no-store' });
+          const data = await res.json();
+          if (data && data.ok) {
+            latestState = data;
+            renderMessages(data.messages || []);
+            renderServicesAndPoll(data);
+          }
+        } catch (_) {}
+      }
+
+      document.querySelectorAll('#clientTabs .nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#clientTabs .nav-tab').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const target = btn.getAttribute('data-panel');
+          ['tab-chat', 'tab-calls', 'tab-radio', 'tab-services'].forEach((id) => {
+            document.getElementById(id).classList.toggle('hidden', id !== target);
+          });
+        });
       });
+
+      document.getElementById('threadSelect').addEventListener('change', (e) => {
+        document.getElementById('customTargetWrap').classList.toggle('hidden', e.target.value !== 'custom');
+        if (latestState) renderMessages(latestState.messages || []);
+      });
+
+      document.getElementById('loginCardBtn').addEventListener('click', async () => {
+        const cardNumber = (document.getElementById('loginCardInp').value || '').trim();
+        const code = (document.getElementById('loginCodeInp').value || '').trim();
+        const displayName = (document.getElementById('displayNameInp').value || '').trim();
+        if (!cardNumber) return;
+
+        try {
+          const res = await fetch('/api/cards/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cardNumber, code })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            session = {
+              cardNumber,
+              code,
+              subscriberName: displayName || (data.card && data.card.subscriberName) || cardNumber,
+              authenticated: true
+            };
+            document.getElementById('clientSessionBadge').textContent = `متصل: ${session.cardNumber}`;
+            document.getElementById('authStatusMsg').textContent = `✓ تم تفعيل الجلسة للرقم ${session.cardNumber} (${session.subscriberName}).`;
+          } else {
+            document.getElementById('authStatusMsg').textContent = (data && data.error) || 'تعذر التحقق من البطاقة أو الرمز.';
+          }
+        } catch (_) {
+          document.getElementById('authStatusMsg').textContent = 'تعذر الاتصال بالخادم حالياً.';
+        }
+      });
+
+      document.getElementById('guestModeBtn').addEventListener('click', () => {
+        const displayName = (document.getElementById('displayNameInp').value || '').trim() || 'ضيف سند';
+        session.subscriberName = displayName;
+        session.authenticated = false;
+        document.getElementById('clientSessionBadge').textContent = `ضيف: ${displayName}`;
+        document.getElementById('authStatusMsg').textContent = `تم الدخول كضيف (${displayName}) -- يمكنك المراسلة والاستماع للبث المباشر.`;
+      });
+
+      document.getElementById('sendChatBtn').addEventListener('click', async () => {
+        const inp = document.getElementById('chatMessageInp');
+        const text = (inp.value || '').trim();
+        if (!text) return;
+        const threadId = getCurrentThreadId();
+        const senderName = session.subscriberName || session.cardNumber || 'مشترك سند';
+        const senderId = session.cardNumber || 'guest';
+
+        try {
+          const res = await fetch('/api/messages/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ threadId, senderId, senderName, text })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            inp.value = '';
+            loadState();
+          } else {
+            notifyUser('تنبيه', (data && data.error) || 'تعذر إرسال الرسالة');
+          }
+        } catch (_) {
+          notifyUser('تنبيه', 'تعذر الاتصال لإرسال الرسالة');
+        }
+      });
+
+      document.getElementById('reloadChatBtn').addEventListener('click', loadState);
+
+      document.getElementById('startCallBtn').addEventListener('click', async () => {
+        const targetNumber = (document.getElementById('callTargetInp').value || '').trim();
+        const callKind = document.getElementById('callKindSel').value;
+        if (!targetNumber) return;
+        document.getElementById('callStatusBox').textContent = `جاري إطلاق إشارة اتصال (${callKind}) إلى ${targetNumber}...`;
+        try {
+          await fetch('/api/calls/signal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              from: session.cardNumber || 'guest',
+              to: targetNumber,
+              callKind,
+              action: 'start'
+            })
+          });
+        } catch (_) {}
+      });
+
+      document.getElementById('endCallBtn').addEventListener('click', () => {
+        document.getElementById('callStatusBox').textContent = 'تم إنهاء المكالمة.';
+      });
+
+      document.getElementById('playRadioBtn').addEventListener('click', () => playLiveRadio(feedIdx, false));
+      document.getElementById('nextRadioBtn').addEventListener('click', () => playLiveRadio(feedIdx + 1, false));
+      document.getElementById('stopRadioBtn').addEventListener('click', () => {
+        stopLiveRadioSynthFallback();
+        clearAudioErrorState();
+        const subEl = document.getElementById('radioCurrentSub');
+        if (subEl) subEl.textContent = 'تم إيقاف البث المباشر.';
+      });
+
+      document.getElementById('sendFlightReqBtn').addEventListener('click', async () => {
+        const route = (document.getElementById('flightRouteInp').value || '').trim();
+        const dateNote = (document.getElementById('flightDateInp').value || '').trim();
+        if (!route) return;
+        const text = `طلب سفر وحجز طيران: ${route}${dateNote ? ` -- ${dateNote}` : ''}`;
+        try {
+          const res = await fetch('/api/messages/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              threadId: 'grp-travel',
+              senderId: session.cardNumber || 'guest',
+              senderName: session.subscriberName || session.cardNumber || 'مسافر',
+              text
+            })
+          });
+          const data = await res.json();
+          document.getElementById('flightReqStatus').textContent = (data && data.ok)
+            ? '✓ تم إرسال طلب السفر إلى مكتب السفر والإدارة.'
+            : 'تعذر إرسال طلب السفر.';
+          if (data && data.ok) {
+            document.getElementById('flightRouteInp').value = '';
+            document.getElementById('flightDateInp').value = '';
+            loadState();
+          }
+        } catch (_) {
+          document.getElementById('flightReqStatus').textContent = 'تعذر الاتصال بالخادم.';
+        }
+      });
+
+      function connectWs() {
+        if (wsTimer) {
+          clearTimeout(wsTimer);
+          wsTimer = null;
+        }
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        try {
+          ws = new WebSocket(`${proto}//${location.host}`);
+          ws.onmessage = () => loadState();
+          ws.onclose = () => {
+            wsTimer = setTimeout(connectWs, 3500);
+          };
+        } catch (_) {}
+      }
+
+      renderRadioChannels();
+      loadState();
+      connectWs();
+    })();
+  </script>
+</body>
+</html>

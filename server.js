@@ -11,6 +11,33 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
+const DEFAULT_RADIO_CHANNELS = Object.freeze([
+  Object.freeze({
+    id: 'sanad-fm-global',
+    name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)',
+    streamTitle: 'بث إذاعي متواصل بلا فواصل أو مقاطع مسجلة منفصلة',
+    continuous24x7: true,
+    autoStartOnLoad: true,
+    status: 'live'
+  }),
+  Object.freeze({
+    id: 'sanad-intl-sat',
+    name: 'راديو سند الدولي -- متابعات وأقمار صناعية',
+    streamTitle: 'بث مباشر عالمي على مدار الساعة',
+    continuous24x7: true,
+    autoStartOnLoad: true,
+    status: 'live'
+  }),
+  Object.freeze({
+    id: 'sanad-quran-24',
+    name: 'البث القرآني المباشر المتواصل',
+    streamTitle: 'تلاوات مباشرة متصلة عبر منظومة سند',
+    continuous24x7: true,
+    autoStartOnLoad: true,
+    status: 'live'
+  })
+]);
+
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
@@ -112,7 +139,8 @@ const sharedState =
             streamTitle: 'البث الرئيسي لمنظومة سند',
             mode: 'five_segments_continuous',
             continuousLoop: true,
-            status: 'active'
+            status: 'active',
+            channels: DEFAULT_RADIO_CHANNELS
           },
           marketAndWeather: {
             weather: 'أحوال جوية مستقرة',
@@ -120,6 +148,14 @@ const sharedState =
             updatedAt: new Date().toISOString()
           }
         };
+
+if (!sharedState.radio || typeof sharedState.radio !== 'object') {
+  sharedState.radio = {};
+}
+if (!Array.isArray(sharedState.radio.channels) || sharedState.radio.channels.length === 0) {
+  sharedState.radio.channels = DEFAULT_RADIO_CHANNELS.slice();
+}
+sharedState.radio.continuousLoop = true;
 
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
@@ -533,6 +569,16 @@ if (radioServerPatch && typeof radioServerPatch.attachSanadRadioToExpress === 'f
 if (radioRoutesMod && typeof radioRoutesMod.attachSanadRadioRoutes === 'function') {
   radioRoutesMod.attachSanadRadioRoutes(app);
 }
+
+app.get('/api/radio/channels', (req, res) => {
+  res.status(200).json({
+    ok: true,
+    version: SERVER_VERSION,
+    continuous24x7: true,
+    channels: sharedState.radio?.channels || DEFAULT_RADIO_CHANNELS,
+    radio: sharedState.radio
+  });
+});
 
 // 4. مسارات الحالة والطقس والأسواق والمواقيت
 app.get('/api/health', (req, res) => {

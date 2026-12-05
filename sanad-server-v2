@@ -9,22 +9,38 @@
     .box { max-width: 720px; margin: 20px auto; background: #1f2937; border: 1px solid #374151; border-radius: 12px; padding: 20px; }
     h1 { margin: 0 0 12px; font-size: 20px; color: #f59e0b; }
     label { display: block; margin-top: 10px; font-size: 13px; color: #e5e7eb; }
-    input, button { padding: 10px; border-radius: 8px; border: 1px solid #4b5563; margin-top: 8px; }
-    input { width: 100%; box-sizing: border-box; background: #111827; color: #fff; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+    input, select, button { padding: 10px; border-radius: 8px; border: 1px solid #4b5563; margin-top: 8px; font-family: inherit; }
+    input, select { width: 100%; box-sizing: border-box; background: #111827; color: #fff; }
+    .secret-row { display: flex; gap: 8px; align-items: center; }
+    .secret-row input { flex: 1; }
+    .secret-row button { margin-top: 8px; background: #374151; border: 1px solid #4b5563; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
     button { background: #d97706; color: #fff; border: 0; font-weight: bold; cursor: pointer; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
-    pre { background: #111827; padding: 12px; border-radius: 8px; overflow: auto; font-size: 12px; direction: ltr; text-align: left; margin-top: 14px; }
+    pre { background: #111827; padding: 12px; border-radius: 8px; overflow: auto; font-size: 12px; direction: ltr; text-align: left; margin-top: 14px; max-height: 360px; }
   </style>
 </head>
 <body>
   <div class="box">
     <h1>لوحة إدارة منظومة سند (مسار الإدارة المفصول /admin)</h1>
+
     <label for="adminSecret">رمز الإدارة (Admin Secret)</label>
-    <input id="adminSecret" type="password" value="SANAD-ADMIN-2026" autocomplete="off" />
+    <div class="secret-row">
+      <input id="adminSecret" type="password" value="SANAD-ADMIN-2026" autocomplete="off" />
+      <button id="toggleSecretBtn" type="button">إظهار</button>
+    </div>
 
     <label for="subName">اسم المشترك لإصدار بطاقة جديدة</label>
     <input id="subName" placeholder="اسم المشترك" />
+
+    <label for="tierSelect">فئة البطاقة</label>
+    <select id="tierSelect">
+      <option value="POP">الفئة الأولى (POP)</option>
+      <option value="BET">الفئة الثانية (BET)</option>
+      <option value="T3">الفئة الثالثة (T3)</option>
+      <option value="VIP">الفئة الرابعة (VIP)</option>
+      <option value="SPECIAL">الرقم الخاص (SPECIAL)</option>
+    </select>
 
     <div class="actions">
       <button id="issueBtn" type="button">إصدار بطاقة جديدة</button>
@@ -41,7 +57,9 @@
       const out = document.getElementById('out');
       const issueBtn = document.getElementById('issueBtn');
       const loadBtn = document.getElementById('loadBtn');
+      const toggleSecretBtn = document.getElementById('toggleSecretBtn');
       const subNameInput = document.getElementById('subName');
+      const tierSelect = document.getElementById('tierSelect');
       const adminSecretInput = document.getElementById('adminSecret');
 
       function getSecret() {
@@ -77,9 +95,17 @@
         }
       }
 
+      toggleSecretBtn.addEventListener('click', () => {
+        if (!adminSecretInput) return;
+        const isHidden = adminSecretInput.type === 'password';
+        adminSecretInput.type = isHidden ? 'text' : 'password';
+        toggleSecretBtn.textContent = isHidden ? 'إخفاء' : 'إظهار';
+      });
+
       issueBtn.addEventListener('click', () => {
         runAction(issueBtn, async () => {
           const subscriberName = String(subNameInput ? subNameInput.value : '').trim();
+          const tier = String(tierSelect ? tierSelect.value : 'POP').trim();
           if (!subscriberName) {
             out.textContent = JSON.stringify({ ok: false, error: 'يرجى إدخال اسم المشترك أولاً' }, null, 2);
             if (subNameInput) subNameInput.focus();
@@ -92,10 +118,13 @@
               'Content-Type': 'application/json',
               'x-admin-secret': getSecret()
             },
-            body: JSON.stringify({ subscriberName })
+            body: JSON.stringify({ subscriberName, tier })
           });
 
           const result = await readApiResponse(res);
+          if (result.ok && subNameInput) {
+            subNameInput.value = '';
+          }
           out.textContent = JSON.stringify(result, null, 2);
         });
       });

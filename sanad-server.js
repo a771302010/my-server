@@ -10,7 +10,9 @@ const radioServerPatch = require('./sanad-radio-server-patch');
 const app = express();
 const server = http.createServer(app);
 
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
+
+app.disable('x-powered-by');
 
 // 1. Middleware أساسي وCORS خفيف بدون اعتماديات إضافية
 app.use((req, res, next) => {
@@ -40,7 +42,6 @@ if (fs.existsSync(publicRadioDir)) {
 if (fs.existsSync(staticDir)) {
   app.use(express.static(staticDir));
 }
-app.use(express.static(__dirname));
 
 // 3. ربط مسارات راديو سند والأذان الآلي
 if (radioServerPatch && typeof radioServerPatch.attachSanadRadioToExpress === 'function') {
@@ -49,10 +50,14 @@ if (radioServerPatch && typeof radioServerPatch.attachSanadRadioToExpress === 'f
 
 // 4. مسار فحص الجاهزية
 app.get('/api/health', (req, res) => {
+  const radioReady = typeof radioServerPatch?.isRadioReady === 'function'
+    ? Boolean(radioServerPatch.isRadioReady())
+    : Boolean(radioServerPatch);
+
   res.status(200).json({
     status: 'ok',
     service: 'Sanad AI Server',
-    radioReady: typeof radioServerPatch?.isRadioReady === 'function' ? radioServerPatch.isRadioReady() : false,
+    radioReady,
     timestamp: new Date().toISOString()
   });
 });

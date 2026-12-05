@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#060d1a" />
-  <title>سند -- SANAD | لوحة الإدارة (/admin)</title>
+  <title>سند -- SANAD | لوحة الإدارة المركزية (/admin)</title>
   <style>
     :root {
       --bg: #060d1a;
@@ -16,6 +16,7 @@
       --blue-glow: #7dd3fc;
       --blue-soft: rgba(56, 189, 248, 0.14);
       --gold: #b45309;
+      --emerald: #059669;
       --danger: #b91c1c;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -33,6 +34,7 @@
     }
     .hidden { display: none !important; }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
     .topbar {
       position: sticky;
       top: 0;
@@ -63,7 +65,13 @@
       border: 1px solid rgba(56, 189, 248, 0.45);
       color: var(--blue-glow);
     }
-    .wrap { width: 100%; max-width: 1100px; margin: 0 auto; padding: 14px 12px 60px; }
+    .pill.warn {
+      background: rgba(180, 83, 9, 0.25);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+
+    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 14px 12px 60px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -72,16 +80,25 @@
       margin-bottom: 12px;
     }
     .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--blue-glow); }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .sub-title { margin: 12px 0 6px; font-size: 13.5px; font-weight: 700; color: #bae6fd; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+
     .stat-box {
       background: #060d1a;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px;
     }
-    .stat-num { font-size: 20px; font-weight: 800; color: var(--blue-glow); margin-top: 4px; }
+    .stat-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .stat-lbl { font-size: 12px; color: var(--muted); }
+    .stat-num { font-size: 20px; font-weight: 800; color: var(--blue-glow); margin-top: 4px; }
+    .delta { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+    .delta.up { color: #6ee7b7; background: rgba(5, 150, 105, 0.22); }
+    .delta.down { color: #fda4af; background: rgba(185, 28, 28, 0.25); }
+    .delta.flat { color: #cbd5e1; background: rgba(148, 163, 184, 0.14); }
+
+    label { display: block; font-size: 12px; color: #cbd5e1; margin-top: 6px; }
     input, select, textarea {
       width: 100%;
       padding: 10px 12px;
@@ -106,11 +123,15 @@
       color: #fff;
       background: var(--blue);
     }
+    button.sm { padding: 6px 11px; font-size: 12px; }
     button.sec { background: #102340; border: 1px solid var(--border); color: #e0f2fe; }
     button.gold { background: var(--gold); }
+    button.emerald { background: var(--emerald); }
     button.danger { background: var(--danger); }
+
     .adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
     .adm-tab.active { background: var(--blue); color: #fff; border-color: var(--blue-bright); }
+
     .box-soft {
       background: #060d1a;
       border: 1px solid var(--border);
@@ -133,14 +154,53 @@
       margin-bottom: 6px;
       font-size: 12.5px;
     }
+    .item-row:last-child { margin-bottom: 0; }
     .status-msg { margin-top: 8px; font-size: 13px; color: var(--blue-glow); }
+
+    .radio-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #060d1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 10px;
+    }
+    .perm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+    .perm-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #060d1a;
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      margin-top: 0;
+    }
+    .perm-box input { width: auto; margin: 0; }
+    pre {
+      background: #060d1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      max-height: 240px;
+      overflow: auto;
+      font-size: 12px;
+      direction: ltr;
+      text-align: left;
+      margin-top: 10px;
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1 class="brand-title">سند -- SANAD | لوحة الإدارة المركزية</h1>
-      <div class="brand-sub">إدارة البطاقات، الأرقام الخاصة، السنترال، البث، والتقارير</div>
+      <div class="brand-sub">إدارة البطاقات، الأرقام الخاصة، السنترال، البث، القنوات والتعاقدات، والصلاحيات والتقارير</div>
     </div>
     <div class="row" style="margin:0;">
       <a href="/onboarding" style="color:#bae6fd;font-size:12.5px;text-decoration:none;">الاشتراك (/onboarding)</a>
@@ -150,16 +210,36 @@
   </header>
 
   <main class="wrap">
+    <!-- مشغّل الراديو الفوري في أي وقت -->
+    <div class="card" style="padding:10px 14px;">
+      <div class="radio-strip" style="margin-top:0;">
+        <div>
+          <div style="font-weight:700;color:#7dd3fc;font-size:13px;" id="radioNowTitle">راديو سند المباشر -- جاهز للتشغيل</div>
+          <div style="color:#94a3b8;font-size:12px;" id="radioNowSub">اختر قناة راديو أو متعاقد لتشغيل البث في أي وقت والتحقق منه</div>
+        </div>
+        <div class="row" style="margin:0;">
+          <select id="radioChannelSel" style="width:auto;min-width:190px;margin:0;padding:7px 10px;font-size:12.5px;">
+            <option value="">القناة الافتراضية (/api/radio/stream)</option>
+          </select>
+          <button type="button" class="emerald sm" id="radioPlayBtn">تشغيل الراديو</button>
+          <button type="button" class="sec sm" id="radioStopBtn">إيقاف</button>
+        </div>
+        <audio id="adminRadioPlayer" preload="none" style="display:none;"></audio>
+      </div>
+    </div>
+
     <section id="panelWrap">
       <div class="adm-tabs">
         <button type="button" class="sec adm-tab active" data-pane="pane-stats">الإحصاءات والتقارير</button>
         <button type="button" class="sec adm-tab" data-pane="pane-cards">البطاقات والأرقام الخاصة</button>
         <button type="button" class="sec adm-tab" data-pane="pane-orders">الطلبات والاستعادة</button>
         <button type="button" class="sec adm-tab" data-pane="pane-central">السنترال والبث والصيانة</button>
+        <button type="button" class="sec adm-tab" data-pane="pane-channels">القنوات والتعاقدات والصلاحيات</button>
       </div>
 
+      <!-- 1. الإحصاءات والتقارير ومؤشر التزايد والنقصان -->
       <div id="pane-stats" class="card">
-        <h2 class="sec-title">الإحصاءات الحية والتقارير</h2>
+        <h2 class="sec-title">الإحصاءات الحية والتقارير (تزايد / نقصان)</h2>
         <div class="stats-grid" id="statsGrid"></div>
         <div class="row">
           <button type="button" id="repInstantBtn">تقرير فوري</button>
@@ -167,17 +247,23 @@
           <button type="button" class="sec" id="refreshBtn">تحديث البيانات</button>
         </div>
         <div id="reportBox" class="box-soft hidden"></div>
+        <div id="subscribersSummaryBox" class="box-soft"></div>
       </div>
 
+      <!-- 2. البطاقات والأرقام الخاصة وإيقاف/استئناف الإصدار -->
       <div id="pane-cards" class="card hidden">
-        <h2 class="sec-title">إصدار البطاقات والأرقام الخاصة (1–200 / 88...)</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <h2 class="sec-title" style="margin:0;">إصدار البطاقات والأرقام الخاصة (1–200 / 88...)</h2>
+          <span class="pill" id="issuanceStatePill">إصدار الأرقام: مفعّل</span>
+        </div>
+
         <div class="grid-2">
           <div>
-            <label style="font-size:12px;">اسم المشترك أو المستفيد</label>
+            <label>اسم المشترك أو المستفيد</label>
             <input id="issNameInp" type="text" placeholder="مثال: زميل / عميل / إدارة" />
           </div>
           <div>
-            <label style="font-size:12px;">الفئة</label>
+            <label>الفئة</label>
             <select id="issTierSel">
               <option value="POP">POP -- الفئة الأولى ($1)</option>
               <option value="BET">BET -- الفئة الثانية ($2.5)</option>
@@ -187,17 +273,18 @@
             </select>
           </div>
           <div>
-            <label style="font-size:12px;">رمز الدولة</label>
+            <label>رمز الدولة</label>
             <input id="issCountryInp" class="ltr" type="text" value="INTL" />
           </div>
           <div>
-            <label style="font-size:12px;">رقم مخصص اختياري (مثال: 88888888 أو رقم خاص)</label>
+            <label>رقم مخصص اختياري (مثال: 88888888 أو رقم خاص)</label>
             <input id="issCustomNumInp" class="ltr" type="text" placeholder="اختياري" />
           </div>
         </div>
         <div class="row">
           <button type="button" id="issueCardBtn">إصدار البطاقة</button>
           <button type="button" class="gold" id="genSpecialBtn">توليد 100 رقم خاص (نطاق 1–200)</button>
+          <button type="button" class="danger" id="toggleIssuanceBtn">إيقاف / استئناف إصدار الأرقام</button>
         </div>
         <div id="issueMsg" class="status-msg"></div>
 
@@ -205,12 +292,14 @@
         <div id="cardsListBox" class="box-soft"></div>
       </div>
 
+      <!-- 3. الطلبات والاستعادة -->
       <div id="pane-orders" class="card hidden">
         <h2 class="sec-title">طلبات الاشتراك واستعادة الأرقام</h2>
         <div id="ordersListBox" class="box-soft"></div>
         <div id="recoveriesListBox" class="box-soft"></div>
       </div>
 
+      <!-- 4. السنترال والبث والصيانة وتصفير البيانات -->
       <div id="pane-central" class="card hidden">
         <h2 class="sec-title">السنترال الإداري والبث المباشر والصيانة</h2>
         <div class="box-soft">
@@ -232,14 +321,14 @@
 
         <div class="box-soft">
           <div style="font-weight:700;color:#7dd3fc;margin-bottom:6px;">البث المباشر ووضع الصيانة</div>
-          <label style="font-size:12px;">نشرة الطقس</label>
+          <label>نشرة الطقس</label>
           <textarea id="weatherInp"></textarea>
-          <label style="font-size:12px;">ملاحظة البورصة والأسواق</label>
+          <label>ملاحظة البورصة والأسواق</label>
           <textarea id="marketInp"></textarea>
           <div class="row">
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;margin:0;">
               <input id="maintChk" type="checkbox" style="width:auto;margin:0;" />
-              <span>تفعيل وضع الصيانة</span>
+              <span>تفعيل وضع الصيانة / تعليق النظام</span>
             </label>
             <input id="maintMsgInp" type="text" placeholder="رسالة وضع الصيانة" style="flex:1 1 240px;margin:0;" />
           </div>
@@ -250,6 +339,65 @@
           <div id="broadcastMsg" class="status-msg"></div>
         </div>
       </div>
+
+      <!-- 5. القنوات والتعاقدات والترددات والصلاحيات -->
+      <div id="pane-channels" class="card hidden">
+        <h2 class="sec-title">قنوات الراديو والتعاقدات والترددات والصلاحيات الشاملة</h2>
+
+        <div class="box-soft">
+          <div style="font-weight:700;color:#7dd3fc;margin-bottom:6px;">إضافة قناة راديو أو اتفاقية بث / متعاقد</div>
+          <div class="grid-2">
+            <div>
+              <label>اسم القناة أو الجهة المتعاقدة</label>
+              <input id="chNameInp" type="text" placeholder="مثال: راديو سند / قناة متعاقد معها" />
+            </div>
+            <div>
+              <label>الوصف أو نوع التعاقد</label>
+              <input id="chSubInp" type="text" placeholder="بث إذاعي / برامج / أخبار" />
+            </div>
+            <div>
+              <label>الدولة / النطاق</label>
+              <input id="chCountryInp" class="ltr" type="text" placeholder="YE / INTL" />
+            </div>
+            <div>
+              <label>التردد أو النطاق</label>
+              <input id="chFreqInp" class="ltr" type="text" placeholder="FM 98.5 / بث رقمي مباشر" />
+            </div>
+            <div>
+              <label>اسم المتعاقد أو الشريك</label>
+              <input id="chPartnerInp" type="text" placeholder="شريك بث معتمد" />
+            </div>
+            <div>
+              <label>رابط البث المباشر (اختياري)</label>
+              <input id="chStreamInp" class="ltr" type="text" placeholder="https://..." />
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" class="emerald" id="addChannelBtn">إضافة وحفظ القناة</button>
+          </div>
+          <div id="channelsListBox" style="margin-top:10px;">لا توجد قنوات إضافية مسجلة بعد.</div>
+        </div>
+
+        <div class="box-soft">
+          <div style="font-weight:700;color:#7dd3fc;margin-bottom:8px;">صلاحيات الإدارة والرقابة والإعفاءات</div>
+          <div class="perm-grid">
+            <label class="perm-box"><input type="checkbox" id="pIssue" checked /> إصدار الأرقام والبطاقات</label>
+            <label class="perm-box"><input type="checkbox" id="pPricing" checked /> التحكم بالتسعيرة</label>
+            <label class="perm-box"><input type="checkbox" id="pExempt" checked /> صلاحية الإعفاء المجاني</label>
+            <label class="perm-box"><input type="checkbox" id="pBroadcast" checked /> البث والخدمات</label>
+            <label class="perm-box"><input type="checkbox" id="pMaint" checked /> التحكم بالصيانة</label>
+            <label class="perm-box"><input type="checkbox" id="pLiveTr" checked /> الترجمة المباشرة الرسمية</label>
+            <label class="perm-box"><input type="checkbox" id="pReports" checked /> التقارير الفورية و24 ساعة</label>
+            <label class="perm-box"><input type="checkbox" id="pGsm" /> جسر GSM / الشركات</label>
+          </div>
+          <label>الدول المعفاة من رسوم الفئة الأولى (مفصولة بفاصلة)</label>
+          <input id="exemptCountriesInp" class="ltr" type="text" value="YE" />
+          <div class="row">
+            <button type="button" id="savePermsBtn">حفظ الصلاحيات والإعفاءات</button>
+          </div>
+          <div id="permsMsg" class="status-msg"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -258,6 +406,9 @@
       'use strict';
 
       let overview = null;
+      let prevMetrics = null;
+      const radioPlayer = document.getElementById('adminRadioPlayer');
+      const radioChannelSel = document.getElementById('radioChannelSel');
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -277,23 +428,132 @@
         return res.json();
       }
 
+      function deltaBadge(key, val) {
+        if (!prevMetrics || typeof prevMetrics[key] !== 'number') {
+          return '<span class="delta flat">0</span>';
+        }
+        const diff = Number(val || 0) - prevMetrics[key];
+        if (diff > 0) return `<span class="delta up">+${diff}</span>`;
+        if (diff < 0) return `<span class="delta down">${diff}</span>`;
+        return '<span class="delta flat">0</span>';
+      }
+
+      function syncRadioSelect(channels) {
+        const prev = radioChannelSel.value;
+        radioChannelSel.innerHTML = '<option value="">القناة الافتراضية (/api/radio/stream)</option>';
+        (channels || []).forEach((ch, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = `${ch.name || 'قناة'} -- ${ch.frequency || ch.country || 'بث'}`;
+          radioChannelSel.appendChild(opt);
+        });
+        if (prev) radioChannelSel.value = prev;
+      }
+
+      function renderChannels(channels) {
+        const box = document.getElementById('channelsListBox');
+        const list = Array.isArray(channels) ? channels : [];
+        if (!list.length) {
+          box.innerHTML = '<div style="color:#94a3b8;">لا توجد قنوات مسجلة بعد.</div>';
+          return;
+        }
+        box.innerHTML = list.map((ch, idx) => `
+          <div class="item-row">
+            <div>
+              <strong>${esc(ch.name)}</strong> • <span class="ltr">${esc(ch.country || 'INTL')}</span> • <span class="ltr">${esc(ch.frequency || '')}</span>
+              <div style="color:#94a3b8;font-size:11.5px;">${esc(ch.sub || '')} -- المتعاقد: ${esc(ch.partner || 'غير محدد')}</div>
+            </div>
+            <div class="row" style="margin:0;">
+              <button type="button" class="emerald sm" onclick="window.__playRadio(${idx})">تشغيل</button>
+              <button type="button" class="danger sm" onclick="window.__delRadio(${idx})">حذف</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      window.__playRadio = (idx) => {
+        if (typeof idx === 'number') radioChannelSel.value = String(idx);
+        const channels = (overview && overview.services && overview.services.radioChannels) || [];
+        const ch = radioChannelSel.value !== '' ? channels[Number(radioChannelSel.value)] : null;
+        const url = (ch && ch.streamUrl && ch.streamUrl.trim())
+          ? ch.streamUrl.trim()
+          : `/api/radio/stream?t=${Date.now()}`;
+        radioPlayer.src = url;
+        radioPlayer.play().then(() => {
+          document.getElementById('radioNowTitle').textContent = `راديو سند المباشر -- ${ch ? ch.name : 'القناة الافتراضية'}`;
+          document.getElementById('radioNowSub').textContent = ch
+            ? `النطاق: ${ch.country || 'عام'} | التردد: ${ch.frequency || 'بث رقمي'} | ${ch.partner || ''}`
+            : 'جاري البث من /api/radio/stream';
+        }).catch(() => {
+          document.getElementById('radioNowTitle').textContent = `تشغيل البث: ${ch ? ch.name : 'القناة الافتراضية'}`;
+          document.getElementById('radioNowSub').textContent = `المسار: ${url}`;
+        });
+      };
+
+      window.__delRadio = async (idx) => {
+        const channels = ((overview && overview.services && overview.services.radioChannels) || []).filter((_, i) => i !== idx);
+        const d = await api('/api/admin/broadcast', { radioChannels: channels });
+        if (d && d.ok) await loadOverview();
+      };
+
       function renderOverview() {
         const st = (overview && overview.stats) || {};
-        document.getElementById('statsGrid').innerHTML = [
-          { l: 'إجمالي البطاقات', v: st.totalCards ?? 0 },
-          { l: 'البطاقات النشطة', v: st.activeCards ?? 0 },
-          { l: 'الأرقام الخاصة', v: st.specialNumbersCount ?? 0 },
-          { l: 'اتصالات WebSocket', v: st.wsClients ?? 0 },
-          { l: 'الطلبات', v: st.totalOrders ?? 0 },
-          { l: 'طلبات الاستعادة', v: st.totalRecoveries ?? 0 },
-          { l: 'تذاكر الدعم', v: st.supportTickets ?? 0 }
-        ].map((x) => `<div class="stat-box"><div class="stat-lbl">${esc(x.l)}</div><div class="stat-num ltr">${esc(x.v)}</div></div>`).join('');
+        const metrics = [
+          { k: 'total', l: 'إجمالي البطاقات', v: Number(st.totalCards ?? 0) },
+          { k: 'active', l: 'البطاقات النشطة', v: Number(st.activeCards ?? 0) },
+          { k: 'online', l: 'المتواجدون / المتصلون', v: Number(st.onlineCards ?? 0) },
+          { k: 'special', l: 'الأرقام الخاصة', v: Number(st.specialNumbersCount ?? 0) },
+          { k: 'ws', l: 'اتصالات WebSocket', v: Number(st.wsClients ?? 0) },
+          { k: 'orders', l: 'الطلبات', v: Number(st.totalOrders ?? 0) },
+          { k: 'rec', l: 'طلبات الاستعادة', v: Number(st.totalRecoveries ?? 0) },
+          { k: 'sup', l: 'تذاكر الدعم', v: Number(st.supportTickets ?? 0) }
+        ];
 
-        document.getElementById('centralLineLbl').textContent = (overview && overview.protocolConfig && overview.protocolConfig.adminCentralLine) || '88000000';
+        document.getElementById('statsGrid').innerHTML = metrics.map((x) => `
+          <div class="stat-box">
+            <div class="stat-head">
+              <span class="stat-lbl">${esc(x.l)}</span>
+              ${deltaBadge(x.k, x.v)}
+            </div>
+            <div class="stat-num ltr">${esc(x.v)}</div>
+          </div>
+        `).join('');
+
+        prevMetrics = metrics.reduce((acc, item) => {
+          acc[item.k] = item.v;
+          return acc;
+        }, {});
+
+        const pol = (overview && overview.adminPolicy) || {};
+        const canIssue = pol.issueCards !== false;
+        const statePill = document.getElementById('issuanceStatePill');
+        statePill.textContent = canIssue ? 'إصدار الأرقام: مفعّل' : 'إصدار الأرقام: موقوف';
+        statePill.classList.toggle('warn', !canIssue);
+
+        document.getElementById('pIssue').checked = canIssue;
+        document.getElementById('pPricing').checked = pol.pricingControl !== false;
+        document.getElementById('pExempt').checked = pol.exemptionsControl !== false;
+        document.getElementById('pBroadcast').checked = pol.broadcast !== false;
+        document.getElementById('pMaint').checked = pol.maintenanceControl !== false;
+        document.getElementById('pLiveTr').checked = pol.liveTranslation !== false;
+        document.getElementById('pReports').checked = pol.reports24h !== false;
+
+        if (overview && overview.protocolConfig) {
+          document.getElementById('centralLineLbl').textContent = overview.protocolConfig.adminCentralLine || '88000000';
+          document.getElementById('pGsm').checked = Boolean(overview.protocolConfig.gsmCarrierBridgeEnabled);
+          if (Array.isArray(overview.protocolConfig.exemptBasicTierCountries)) {
+            document.getElementById('exemptCountriesInp').value = overview.protocolConfig.exemptBasicTierCountries.join(', ');
+          }
+        }
+
         document.getElementById('weatherInp').value = (overview && overview.services && overview.services.weather) || '';
         document.getElementById('marketInp').value = (overview && overview.services && overview.services.marketNote) || '';
         document.getElementById('maintChk').checked = Boolean(overview && overview.maintenance && overview.maintenance.enabled);
         document.getElementById('maintMsgInp').value = (overview && overview.maintenance && overview.maintenance.messageAr) || '';
+
+        const channels = (overview && overview.services && overview.services.radioChannels) || [];
+        syncRadioSelect(channels);
+        renderChannels(channels);
 
         const pool = (overview && overview.specialNumbers) || [];
         document.getElementById('specialPoolBox').innerHTML =
@@ -303,7 +563,7 @@
             : 'لم يتم توليد مجموعة أرقام خاصة بعد.');
 
         const cards = (overview && overview.cards) || [];
-        document.getElementById('cardsListBox').innerHTML =
+        const cardsHtml =
           `<strong>البطاقات الصادرة (${cards.length}):</strong><br>` +
           (cards.length
             ? cards.slice().reverse().map((c) => `
@@ -313,11 +573,14 @@
                 </div>
                 <div>
                   <span class="pill">${esc(c.status)}</span>
-                  <button type="button" class="sec" style="padding:4px 8px;font-size:11px;" onclick="window.__setCardStatus('${esc(c.cardNumber)}','${c.status === 'active' ? 'suspended' : 'active'}')">${c.status === 'active' ? 'تعليق' : 'تفعيل'}</button>
+                  <button type="button" class="sec sm" onclick="window.__setCardStatus('${esc(c.cardNumber)}','${c.status === 'active' ? 'suspended' : 'active'}')">${c.status === 'active' ? 'تعليق' : 'تفعيل'}</button>
                 </div>
               </div>
             `).join('')
             : '<div style="color:#94a3b8;margin-top:6px;">لا توجد بطاقات صادرة حالياً.</div>');
+
+        document.getElementById('cardsListBox').innerHTML = cardsHtml;
+        document.getElementById('subscribersSummaryBox').innerHTML = cardsHtml;
 
         const orders = (overview && overview.orders) || [];
         document.getElementById('ordersListBox').innerHTML =
@@ -326,7 +589,7 @@
             ? orders.map((o) => `
               <div class="item-row">
                 <div><strong>${esc(o.orderId)}</strong> • <span class="ltr">${esc(o.issuedCardNumber)}</span> • <span class="ltr">$${esc(o.priceUsd)}</span> • ${esc(o.status)}</div>
-                ${o.status !== 'approved' ? `<button type="button" style="padding:4px 8px;font-size:11px;" onclick="window.__approveOrder('${esc(o.orderId)}')">اعتماد</button>` : ''}
+                ${o.status !== 'approved' ? `<button type="button" class="sm" onclick="window.__approveOrder('${esc(o.orderId)}')">اعتماد</button>` : ''}
               </div>
             `).join('')
             : '<div style="color:#94a3b8;margin-top:4px;">لا توجد طلبات حالياً.</div>');
@@ -372,7 +635,7 @@
         btn.addEventListener('click', () => {
           const target = btn.getAttribute('data-pane');
           document.querySelectorAll('.adm-tab').forEach((b) => b.classList.toggle('active', b === btn));
-          ['pane-stats', 'pane-cards', 'pane-orders', 'pane-central'].forEach((id) => {
+          ['pane-stats', 'pane-cards', 'pane-orders', 'pane-central', 'pane-channels'].forEach((id) => {
             document.getElementById(id).classList.toggle('hidden', id !== target);
           });
         });
@@ -385,7 +648,7 @@
         if (d && d.ok) {
           const box = document.getElementById('reportBox');
           box.classList.remove('hidden');
-          box.textContent = JSON.stringify(d.report.summary, null, 2);
+          box.innerHTML = `<pre>${esc(JSON.stringify(d.report.summary, null, 2))}</pre>`;
         }
       });
 
@@ -394,7 +657,7 @@
         if (d && d.ok) {
           const box = document.getElementById('reportBox');
           box.classList.remove('hidden');
-          box.textContent = JSON.stringify(d.report.summary, null, 2);
+          box.innerHTML = `<pre>${esc(JSON.stringify(d.report.summary, null, 2))}</pre>`;
         }
       });
 
@@ -419,6 +682,19 @@
         document.getElementById('issueMsg').textContent = (d && d.ok)
           ? `تم توليد ${d.count} رقم خاص ضمن النطاق المعتمد.`
           : ((d && d.error) || 'تعذر التوليد -- تأكد من تحديث server.js على السيرفر.');
+        if (d && d.ok) await loadOverview();
+      });
+
+      document.getElementById('toggleIssuanceBtn').addEventListener('click', async () => {
+        const current = document.getElementById('pIssue').checked;
+        const nextVal = !current;
+        document.getElementById('pIssue').checked = nextVal;
+        const d = await api('/api/admin/broadcast', {
+          adminPolicy: { issueCards: nextVal }
+        });
+        document.getElementById('issueMsg').textContent = (d && d.ok)
+          ? (nextVal ? 'تم استئناف إصدار الأرقام والبطاقات.' : 'تم إيقاف إصدار الأرقام والبطاقات مؤقتاً.')
+          : ((d && d.error) || 'تعذر تحديث حالة الإصدار');
         if (d && d.ok) await loadOverview();
       });
 
@@ -457,6 +733,60 @@
         const d = await api('/api/admin/wipe-system', {});
         document.getElementById('broadcastMsg').textContent = (d && d.ok) ? d.message : ((d && d.error) || 'تعذر التصفير');
         if (d && d.ok) await loadOverview();
+      });
+
+      document.getElementById('addChannelBtn').addEventListener('click', async () => {
+        const name = document.getElementById('chNameInp').value.trim();
+        if (!name) return;
+        const existing = ((overview && overview.services && overview.services.radioChannels) || []).slice();
+        existing.push({
+          id: `ch-${Date.now()}`,
+          name,
+          sub: document.getElementById('chSubInp').value.trim() || 'قناة متعاقد معها',
+          country: (document.getElementById('chCountryInp').value || 'INTL').trim(),
+          frequency: (document.getElementById('chFreqInp').value || 'بث رقمي مباشر').trim(),
+          partner: document.getElementById('chPartnerInp').value.trim() || 'شريك بث معتمد',
+          streamUrl: document.getElementById('chStreamInp').value.trim()
+        });
+        const d = await api('/api/admin/broadcast', { radioChannels: existing });
+        if (d && d.ok) {
+          document.getElementById('chNameInp').value = '';
+          document.getElementById('chSubInp').value = '';
+          document.getElementById('chStreamInp').value = '';
+          await loadOverview();
+        }
+      });
+
+      document.getElementById('savePermsBtn').addEventListener('click', async () => {
+        const exemptList = (document.getElementById('exemptCountriesInp').value || '')
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean);
+        const d = await api('/api/admin/broadcast', {
+          protocolConfig: {
+            gsmCarrierBridgeEnabled: document.getElementById('pGsm').checked,
+            exemptBasicTierCountries: exemptList
+          },
+          adminPolicy: {
+            issueCards: document.getElementById('pIssue').checked,
+            pricingControl: document.getElementById('pPricing').checked,
+            exemptionsControl: document.getElementById('pExempt').checked,
+            broadcast: document.getElementById('pBroadcast').checked,
+            maintenanceControl: document.getElementById('pMaint').checked,
+            liveTranslation: document.getElementById('pLiveTr').checked,
+            reports24h: document.getElementById('pReports').checked
+          }
+        });
+        document.getElementById('permsMsg').textContent = (d && d.ok) ? 'تم حفظ الصلاحيات والإعفاءات.' : ((d && d.error) || 'تعذر الحفظ');
+        if (d && d.ok) await loadOverview();
+      });
+
+      document.getElementById('radioPlayBtn').addEventListener('click', () => window.__playRadio());
+      document.getElementById('radioStopBtn').addEventListener('click', () => {
+        radioPlayer.pause();
+        radioPlayer.currentTime = 0;
+        document.getElementById('radioNowTitle').textContent = 'راديو سند المباشر -- متوقف';
+        document.getElementById('radioNowSub').textContent = 'تم إيقاف البث من لوحة الإدارة';
       });
 
       loadOverview();

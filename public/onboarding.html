@@ -78,6 +78,16 @@
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
     .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
     .top-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .top-link {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      color: #cffafe;
+      background: #111e36;
+      border: 1px solid var(--border);
+    }
     .lang-sel {
       width: auto;
       margin: 0;
@@ -436,6 +446,7 @@
       </div>
     </div>
     <div class="top-controls">
+      <a class="top-link" href="/" id="tHomeLink">الرئيسية</a>
       <select id="langSel" class="lang-sel" aria-label="Language">
         <option value="ar">العربية (AR)</option>
         <option value="en">English (EN)</option>
@@ -578,6 +589,7 @@
       'use strict';
 
       const ACC_KEY = 'sanad_v20_acc';
+      const CLIENT_SESSION_KEY = 'sanad_client_session_v199';
 
       const COUNTRIES = [
         { code: 'YE', ar: 'اليمن (YE)', en: 'Yemen (YE)' },
@@ -695,6 +707,7 @@
       const I18N = {
         ar: {
           dir: 'rtl',
+          homeLink: 'الرئيسية',
           brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.0)',
           brandSub: 'بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق',
           liveStatusPill: 'جاهز للتفعيل',
@@ -745,6 +758,7 @@
         },
         en: {
           dir: 'ltr',
+          homeLink: 'Home',
           brandName: 'SANAD -- Digital Card & Subscription Portal (v19.9.0)',
           brandSub: 'Official Protocol • Instant Card Number & Verification Code',
           liveStatusPill: 'Ready to Activate',
@@ -795,6 +809,7 @@
         },
         fr: {
           dir: 'ltr',
+          homeLink: 'Accueil',
           brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique (v19.9.0)',
           brandSub: 'Protocole Officiel • Numéro de Carte et Code Instantanés',
           liveStatusPill: 'Prêt',
@@ -845,6 +860,7 @@
         },
         es: {
           dir: 'ltr',
+          homeLink: 'Inicio',
           brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital (v19.9.0)',
           brandSub: 'Protocolo Oficial • Número de Tarjeta y Código al Instante',
           liveStatusPill: 'Listo',
@@ -895,6 +911,7 @@
         },
         tr: {
           dir: 'ltr',
+          homeLink: 'Ana Sayfa',
           brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı (v19.9.0)',
           brandSub: 'Resmi Protokol • Anında Kart Numarası ve Doğrulama Kodu',
           liveStatusPill: 'Hazır',
@@ -949,6 +966,7 @@
       let selectedTier = 'POP';
       let exemptCountries = ['YE'];
       let freeCodeEnabled = true;
+      let maintenanceActive = false;
       let lastIssuedCard = null;
 
       function esc(s) {
@@ -1028,8 +1046,8 @@
         grid.querySelectorAll('.tier-card').forEach((el) => {
           const pick = () => {
             selectedTier = el.getAttribute('data-tier') || 'POP';
+            updateTierCardsSelection();
             syncSummary();
-            document.getElementById('subFullNameInp')?.focus({ preventScroll: true });
           };
           el.addEventListener('click', pick);
           el.addEventListener('keydown', (ev) => {
@@ -1038,6 +1056,22 @@
               pick();
             }
           });
+        });
+      }
+
+      function updateTierCardsSelection() {
+        const grid = document.getElementById('tiersGrid');
+        if (!grid) return;
+        grid.querySelectorAll('.tier-card').forEach((el) => {
+          const tKey = el.getAttribute('data-tier');
+          const isSelected = tKey === selectedTier;
+          el.classList.toggle('selected', isSelected);
+          const chip = el.querySelector('.tier-select-chip');
+          if (chip) {
+            chip.textContent = isSelected
+              ? (currentLang === 'ar' ? '✓ الشريحة المحددة' : '✓ Selected Card')
+              : (currentLang === 'ar' ? 'اختيار هذه الشريحة' : 'Select This Card');
+          }
         });
       }
 
@@ -1063,7 +1097,6 @@
         document.getElementById('computedPriceLabel').textContent = price === 0
           ? (currentLang === 'ar' ? '0.00 USD (تفعيل تشجيعي محدود)' : '0.00 USD (Limited Starter)')
           : `$${Number(price).toFixed(2)} USD`;
-        renderTiersGrid();
       }
 
       function applyLanguage(lang) {
@@ -1074,9 +1107,12 @@
         root.dir = d.dir;
         document.body.dir = d.dir;
 
+        document.getElementById('tHomeLink').textContent = d.homeLink;
         document.getElementById('tBrandName').textContent = d.brandName;
         document.getElementById('tBrandSub').textContent = d.brandSub;
-        document.getElementById('liveStatusPill').textContent = d.liveStatusPill;
+        if (!maintenanceActive) {
+          document.getElementById('liveStatusPill').textContent = d.liveStatusPill;
+        }
         document.getElementById('tHeroEyebrow').textContent = d.heroEyebrow;
         document.getElementById('tPolicyNote').textContent = d.policyNote;
         document.getElementById('tPerk1').textContent = d.perk1;
@@ -1121,6 +1157,7 @@
         populateCountries();
         populateSegments();
         syncSegmentNotice();
+        renderTiersGrid();
         syncSummary();
       }
 
@@ -1221,7 +1258,15 @@
           lines: rawLines
         });
 
-        try { localStorage.setItem(ACC_KEY, JSON.stringify(nextAcc)); } catch (_) {}
+        try {
+          localStorage.setItem(ACC_KEY, JSON.stringify(nextAcc));
+          localStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify({
+            cardNumber: newLineObj.cardNumber,
+            code: newLineObj.code,
+            subscriberName: resolvedName,
+            authenticated: Boolean(newLineObj.cardNumber)
+          }));
+        } catch (_) {}
 
         const banner = document.getElementById('autoActivationBanner');
         banner.classList.remove('hidden');
@@ -1238,7 +1283,10 @@
       }
 
       document.getElementById('langSel').addEventListener('change', (e) => applyLanguage(e.target.value));
-      document.getElementById('subCountrySel').addEventListener('change', syncSummary);
+      document.getElementById('subCountrySel').addEventListener('change', () => {
+        renderTiersGrid();
+        syncSummary();
+      });
       document.getElementById('subSegmentSel').addEventListener('change', () => {
         syncSegmentNotice();
         syncSummary();
@@ -1251,6 +1299,7 @@
           selectedTier = 'VIP';
         }
         syncSegmentNotice();
+        updateTierCardsSelection();
         syncSummary();
         document.getElementById('subFullNameInp')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         document.getElementById('subFullNameInp')?.focus();
@@ -1273,6 +1322,11 @@
 
         if (!email && !phone) {
           setBoxMessage('يرجى إدخال البريد الإلكتروني أو رقم الجوال (أحدهما مطلوب على الأقل) لإتمام التفعيل.', true);
+          return;
+        }
+
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setBoxMessage('يرجى إدخال بريد إلكتروني صحيح أو تركه فارغاً والاكتفاء برقم الجوال.', true);
           return;
         }
 
@@ -1375,13 +1429,16 @@
               }
             }
             if (d.maintenance && d.maintenance.enabled) {
+              maintenanceActive = true;
               const mb = document.getElementById('maintBanner');
               mb.textContent = `⚠ ${d.maintenance.messageAr || 'المنظومة قيد التحديث والصيانة المجدولة.'}`;
               mb.classList.remove('hidden');
               const pill = document.getElementById('liveStatusPill');
               pill.textContent = 'صيانة مجدولة';
               pill.classList.add('warn');
+              document.getElementById('activateSubBtn').disabled = true;
             }
+            renderTiersGrid();
             syncSummary();
           }
         } catch (_) {}

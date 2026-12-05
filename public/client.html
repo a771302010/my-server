@@ -4,15 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
-  <title>SANAD PROTOCOL -- سند | شاشة استخدام العملاء (/client)</title>
+  <title>سند -- SANAD | شاشة استخدام العملاء (/client)</title>
   <style>
     :root {
       --bg: #070c16;
-      --panel: #0e1729;
-      --card: #132038;
-      --border: rgba(148, 163, 184, 0.22);
+      --panel: #0c1726;
+      --card: #102136;
+      --border: rgba(45, 212, 191, 0.24);
       --teal: #0d9488;
-      --teal-soft: rgba(20, 184, 166, 0.16);
+      --turq: #2dd4bf;
+      --turq-glow: #5eead4;
+      --turq-soft: rgba(45, 212, 191, 0.14);
       --gold: #b45309;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -40,35 +42,43 @@
       flex-wrap: wrap;
       gap: 8px;
       padding: 10px 14px;
-      background: rgba(7, 12, 22, 0.96);
-      border-bottom: 1px solid var(--border);
+      background: linear-gradient(90deg, rgba(7, 12, 22, 0.97), rgba(13, 37, 48, 0.96), rgba(7, 12, 22, 0.97));
+      border-bottom: 1px solid rgba(94, 234, 212, 0.35);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #0d9488, #0f766e);
-      border: 1px solid rgba(94, 234, 212, 0.45);
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #14b8a6, #0f766e);
+      border: 1px solid rgba(94, 234, 212, 0.75);
+      box-shadow: 0 0 14px rgba(45, 212, 191, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      font-size: 16px;
-      color: #fff;
+      font-size: 17px;
+      color: #f0fdfa;
       flex-shrink: 0;
+      cursor: pointer;
     }
-    .brand-name { margin: 0; font-size: 15px; font-weight: 800; }
-    .brand-sub { font-size: 11.5px; color: #5eead4; }
+    .brand-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--turq-glow);
+      text-shadow: 0 0 12px rgba(45, 212, 191, 0.25);
+    }
+    .brand-sub { font-size: 11.5px; color: #99f6e4; margin-top: 2px; }
     .top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .pill {
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      background: var(--teal-soft);
-      border: 1px solid rgba(45, 212, 191, 0.4);
-      color: #99f6e4;
+      background: var(--turq-soft);
+      border: 1px solid rgba(94, 234, 212, 0.45);
+      color: var(--turq-glow);
     }
     .wrap { width: 100%; max-width: 1000px; margin: 0 auto; padding: 12px 12px 92px; }
     .card {
@@ -78,13 +88,13 @@
       padding: 14px;
       margin-bottom: 12px;
     }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: #99f6e4; }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--turq-glow); }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
     input, select {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.28);
+      border: 1px solid rgba(94, 234, 212, 0.25);
       background: #070c17;
       color: var(--text);
       font-family: inherit;
@@ -103,7 +113,7 @@
       color: #fff;
       background: var(--teal);
     }
-    button.sec { background: #1e293b; border: 1px solid var(--border); }
+    button.sec { background: #132238; border: 1px solid var(--border); color: #ccfbf1; }
     button.gold { background: var(--gold); }
     button.mini { padding: 3px 8px; font-size: 11px; border-radius: 6px; }
     .line-chip {
@@ -118,7 +128,7 @@
       cursor: pointer;
       margin-top: 4px;
     }
-    .line-chip.active { border-color: #2dd4bf; background: rgba(13, 148, 136, 0.2); }
+    .line-chip.active { border-color: var(--turq); background: rgba(20, 184, 166, 0.2); color: var(--turq-glow); }
     .chat-grid { display: grid; grid-template-columns: 240px 1fr; gap: 10px; }
     @media (max-width: 720px) { .chat-grid { grid-template-columns: 1fr; } }
     .list-box, .feed-box {
@@ -135,13 +145,13 @@
     .bubble {
       padding: 9px 11px;
       border-radius: 10px;
-      background: #111d33;
+      background: #102136;
       border: 1px solid var(--border);
       margin-bottom: 8px;
       font-size: 13.5px;
       line-height: 1.65;
     }
-    .bubble.mine { background: rgba(13, 148, 136, 0.22); border-color: rgba(45, 212, 191, 0.35); }
+    .bubble.mine { background: rgba(13, 148, 136, 0.22); border-color: rgba(94, 234, 212, 0.4); }
     .box-soft {
       background: #070c17;
       border: 1px solid var(--border);
@@ -156,11 +166,11 @@
       align-items: center;
       width: 100%;
       text-align: right;
-      background: #111d33;
+      background: #102136;
       border: 1px solid var(--border);
       margin-bottom: 6px;
     }
-    .ch-btn.playing { border-color: #2dd4bf; background: rgba(13, 148, 136, 0.22); }
+    .ch-btn.playing { border-color: var(--turq); background: rgba(20, 184, 166, 0.22); }
     .bottom-tabs {
       position: fixed;
       bottom: 0;
@@ -171,8 +181,8 @@
       grid-template-columns: repeat(5, 1fr);
       gap: 2px;
       padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-      background: rgba(7, 12, 22, 0.96);
-      border-top: 1px solid var(--border);
+      background: rgba(7, 12, 22, 0.97);
+      border-top: 1px solid rgba(94, 234, 212, 0.28);
     }
     .tab-item {
       background: transparent;
@@ -182,16 +192,16 @@
       font-size: 11px;
       font-weight: 700;
     }
-    .tab-item.active { color: #99f6e4; background: rgba(45, 212, 191, 0.14); }
+    .tab-item.active { color: var(--turq-glow); background: rgba(45, 212, 191, 0.15); }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo" id="brandMarkIcon" aria-label="SANAD PROTOCOL">س</div>
+      <div class="brand-logo" id="brandMarkIcon" aria-label="سند">س</div>
       <div>
-        <h1 class="brand-name" id="brandTitle">SANAD PROTOCOL -- سند</h1>
-        <div class="brand-sub" id="brandSub">بروتوكول ومنظومة اتصال وأعمال وخدمات عالمية متكاملة</div>
+        <h1 class="brand-name" id="brandTitle">سند -- اتصال وذكاء اصطناعي وخدمات عابرة للحدود</h1>
+        <div class="brand-sub" id="brandSub">رقمك معك أينما كنت • ربط تقني وفضائي وخدمات متكاملة</div>
       </div>
     </div>
     <div class="top-actions">
@@ -219,7 +229,7 @@
   </main>
 
   <main id="clientMain" class="wrap">
-    <div class="card" style="border-color:rgba(45,212,191,0.38);">
+    <div class="card" style="border-color:rgba(94,234,212,0.4);">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div>
           <strong id="hdrName">مشترك سند</strong>
@@ -239,7 +249,7 @@
       <div id="linesSwitcher" style="margin-top:8px;"></div>
 
       <div id="numbersManagerPanel" class="box-soft hidden" style="margin-top:10px;">
-        <div style="font-weight:700;color:#fde68a;margin-bottom:8px;">إضافة رقم سند إضافي أو رقم لشركة اتصال أخرى / عميل</div>
+        <div style="font-weight:700;color:#5eead4;margin-bottom:8px;">إضافة رقم سند إضافي أو رقم لشركة اتصال أخرى / عميل</div>
         <div class="grid-2">
           <div>
             <label style="font-size:12px;">نوع الرقم / الخط</label>
@@ -279,7 +289,7 @@
     <section id="tab-chats" class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <h2 class="sec-title" id="tChats" style="margin:0;">الدردشات والمجموعات والترجمة المباشرة الرسمية</h2>
-        <span class="pill" id="chatChannelStatus">قناة البروتوكول جاهزة</span>
+        <span class="pill" id="chatChannelStatus">قناة سند جاهزة</span>
       </div>
       <div class="row" style="margin-top:0;margin-bottom:10px;">
         <input id="chatSearch" type="search" placeholder="بحث في المحادثات..." style="flex:1 1 180px;margin-top:0;" />
@@ -365,7 +375,7 @@
       <h2 class="sec-title" id="tSrv">الراديو والقنوات والترددات، الطقس، مواقيت الصلاة، الزراعة، والمعالم</h2>
 
       <div class="box-soft">
-        <div style="font-weight:700;color:#fde68a;margin-bottom:6px;">قنوات الراديو والبث والترددات (حسب الدولة والجهة المتعاقد معها)</div>
+        <div style="font-weight:700;color:#5eead4;margin-bottom:6px;">قنوات الراديو والبث والترددات (حسب الدولة والجهة المتعاقد معها)</div>
         <div id="radioChannelsBox"></div>
         <div class="row">
           <button type="button" class="sec" id="stopStreamBtn">إيقاف البث</button>
@@ -376,7 +386,7 @@
 
       <div class="grid-2">
         <div class="box-soft">
-          <div style="font-weight:700;color:#fde68a;margin-bottom:4px;">الطقس</div>
+          <div style="font-weight:700;color:#5eead4;margin-bottom:4px;">الطقس</div>
           <div id="weatherBox" style="font-size:13px;"></div>
         </div>
         <div class="box-soft">
@@ -391,7 +401,7 @@
           <div id="agriBox" style="font-size:13px;"></div>
         </div>
         <div class="box-soft">
-          <div style="font-weight:700;color:#fde68a;margin-bottom:6px;">المعالم والخدمات</div>
+          <div style="font-weight:700;color:#5eead4;margin-bottom:6px;">المعالم والخدمات</div>
           <div id="landmarksBox" style="font-size:13px;"></div>
         </div>
       </div>
@@ -414,18 +424,19 @@
       const STATE_KEY = 'sanad_v20_state';
 
       const I18N = {
-        ar: { dir: 'rtl', brand: 'SANAD PROTOCOL -- سند', sub: 'بروتوكول ومنظومة اتصال وأعمال وخدمات عالمية متكاملة', chats: 'الدردشات', calls: 'المكالمات', ai: 'سند AI', biz: 'البورصة والأعمال', srv: 'الخدمات والراديو', online: 'متصل' },
-        en: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Integrated Global Communication, Bourse & Services Protocol', chats: 'Chats', calls: 'Calls', ai: 'Sanad AI', biz: 'Bourse & Business', srv: 'Services & Radio', online: 'Connected' },
-        zh: { dir: 'ltr', brand: 'SANAD PROTOCOL -- 综合平台', sub: '综合全球通信、证券与服务协议', chats: '聊天', calls: '通话', ai: 'Sanad AI', biz: '证券与商务', srv: '服务与广播', online: '已连接' },
-        fr: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Protocole Global : Communication, Bourse & Services', chats: 'Discussions', calls: 'Appels', ai: 'Sanad AI', biz: 'Bourse & Affaires', srv: 'Services & Radio', online: 'Connecté' },
-        es: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Protocolo Global de Comunicación, Bolsa y Servicios', chats: 'Chats', calls: 'Llamadas', ai: 'Sanad AI', biz: 'Bolsa y Negocios', srv: 'Servicios y Radio', online: 'Conectado' },
-        ru: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Единый протокол связи, биржи и сервисов', chats: 'Чаты', calls: 'Звонки', ai: 'Sanad AI', biz: 'Биржа и бизнес', srv: 'Сервисы и радио', online: 'На связи' },
-        tr: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Entegre Küresel İletişim, Borsa ve Hizmet Protokolü', chats: 'Sohbetler', calls: 'Aramalar', ai: 'Sanad AI', biz: 'Borsa ve İş', srv: 'Hizmetler ve Radyo', online: 'Bağlı' },
-        hi: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'एकीकृत वैश्विक संचार, बाज़ार और सेवा प्रोटोकॉल', chats: 'चैट', calls: 'कॉल', ai: 'Sanad AI', biz: 'बाज़ार और व्यापार', srv: 'सेवाएँ और रेडियो', online: 'जुड़ा हुआ' }
+        ar: { dir: 'rtl', brand: 'سند -- اتصال وذكاء اصطناعي وخدمات عابرة للحدود', sub: 'رقمك معك أينما كنت • ربط تقني وفضائي وخدمات متكاملة', chats: 'الدردشات', calls: 'المكالمات', ai: 'سند AI', biz: 'البورصة والأعمال', srv: 'الخدمات والراديو', online: 'متصل' },
+        en: { dir: 'ltr', brand: 'SANAD -- Global Connectivity, AI & Cross-Border Services', sub: 'Your number with you anywhere • Tech, satellite & integrated services', chats: 'Chats', calls: 'Calls', ai: 'Sanad AI', biz: 'Bourse & Business', srv: 'Services & Radio', online: 'Connected' },
+        zh: { dir: 'ltr', brand: 'SANAD -- 全球通信、人工智能与跨境服务', sub: '随时随地携号通行 • 技术、卫星与综合服务', chats: '聊天', calls: '通话', ai: 'Sanad AI', biz: '证券与商务', srv: '服务与广播', online: '已连接' },
+        fr: { dir: 'ltr', brand: 'SANAD -- Connectivité Mondiale, IA & Services', sub: 'Votre numéro partout avec vous • Tech, satellite et services', chats: 'Discussions', calls: 'Appels', ai: 'Sanad AI', biz: 'Bourse & Affaires', srv: 'Services & Radio', online: 'Connecté' },
+        es: { dir: 'ltr', brand: 'SANAD -- Conectividad Global, IA y Servicios', sub: 'Tu número contigo en todo el mundo • Tecnología, satélite y servicios', chats: 'Chats', calls: 'Llamadas', ai: 'Sanad AI', biz: 'Bolsa y Negocios', srv: 'Servicios y Radio', online: 'Conectado' },
+        ru: { dir: 'ltr', brand: 'SANAD -- Связь, ИИ и трансграничные сервисы', sub: 'Ваш номер всегда с вами • Технологии, спутник и сервисы', chats: 'Чаты', calls: 'Звонки', ai: 'Sanad AI', biz: 'Биржа и бизнес', srv: 'Сервисы и радио', online: 'На связи' },
+        tr: { dir: 'ltr', brand: 'SANAD -- Küresel Bağlantı, Yapay Zekâ ve Hizmetler', sub: 'Numaranız her yerde yanınızda • Teknoloji, uydu ve hizmetler', chats: 'Sohbetler', calls: 'Aramalar', ai: 'Sanad AI', biz: 'Borsa ve İş', srv: 'Hizmetler ve Radyo', online: 'Bağlı' },
+        hi: { dir: 'ltr', brand: 'SANAD -- वैश्विक संपर्क, AI और सीमा पार सेवाएँ', sub: 'आपका नंबर हर जगह आपके साथ • तकनीक, उपग्रह और सेवाएँ', chats: 'चैट', calls: 'कॉल', ai: 'Sanad AI', biz: 'बाज़ार और व्यापार', srv: 'सेवाएँ और रेडियो', online: 'जुड़ा हुआ' }
       };
 
       let currentChannel = '';
       let ws = null;
+      let unreadCount = 0;
 
       let account = {
         activated: true,
@@ -475,6 +486,29 @@
         }[c]));
       }
 
+      function playAlertTone(isCall = false) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = isCall ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(isCall ? 660 : 520, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + (isCall ? 0.45 : 0.16));
+        } catch (_) {}
+      }
+
+      function updateUnreadBadge() {
+        const navChats = document.getElementById('navChats');
+        const baseLabel = (I18N[account.lang] || I18N.ar).chats;
+        navChats.textContent = unreadCount > 0 ? `${baseLabel} (${unreadCount})` : baseLabel;
+      }
+
       function applyLanguage() {
         const cfg = I18N[account.lang] || I18N.ar;
         document.documentElement.lang = account.lang;
@@ -482,7 +516,7 @@
         document.getElementById('langSel').value = account.lang;
         document.getElementById('brandTitle').textContent = cfg.brand;
         document.getElementById('brandSub').textContent = cfg.sub;
-        document.getElementById('navChats').textContent = cfg.chats;
+        updateUnreadBadge();
         document.getElementById('navCalls').textContent = cfg.calls;
         document.getElementById('navAi').textContent = cfg.ai;
         document.getElementById('navBiz').textContent = cfg.biz;
@@ -537,8 +571,8 @@
 
       async function shareProtocolIconAndLink() {
         const shareUrl = `${location.origin}/client`;
-        const shareTitle = 'SANAD PROTOCOL -- سند';
-        const shareText = 'SANAD PROTOCOL (سند) -- بوابة الاتصال والترجمة الرسمية والخدمات:';
+        const shareTitle = 'سند -- SANAD';
+        const shareText = 'سند (SANAD) -- اتصال وذكاء اصطناعي وخدمات عابرة للحدود:';
         const notice = document.getElementById('shareNoticeBox');
 
         try {
@@ -565,6 +599,10 @@
       document.getElementById('brandMarkIcon').addEventListener('click', shareProtocolIconAndLink);
 
       function switchToTab(target) {
+        if (target === 'tab-chats') {
+          unreadCount = 0;
+          updateUnreadBadge();
+        }
         document.querySelectorAll('.tab-item').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === target));
         ['tab-chats', 'tab-calls', 'tab-ai', 'tab-business', 'tab-services'].forEach((id) => {
           document.getElementById(id).classList.toggle('hidden', id !== target);
@@ -574,6 +612,7 @@
 
       document.getElementById('resetScreenBtn').addEventListener('click', () => {
         account.lang = 'ar';
+        unreadCount = 0;
         saveAcc();
         applyLanguage();
         appState.activeThread = { id: 'grp-global', title: 'القناة العامة' };
@@ -682,13 +721,15 @@
         }
         feed.innerHTML = list.map((m) => {
           const trText = m.formalTranslation || localFormalTranslation(m.text, trLang);
+          const mine = m.senderId === active.cardNumber;
+          const mark = mine ? (m.deliveryReceipt === 'delivered' || m.deliveryReceipt === 'sent_from_central' ? '✓✓ تم التسليم' : '✓ تم الإرسال') : '✓ مستلمة';
           return `
-            <div class="bubble ${m.senderId === active.cardNumber ? 'mine' : ''}">
+            <div class="bubble ${mine ? 'mine' : ''}">
               <div style="font-weight:700;font-size:12px;color:#5eead4;">${esc(m.senderName || m.senderId)}</div>
               <div style="margin-top:2px;">${esc(m.text)}</div>
               <div style="font-size:12px;color:#fde68a;margin-top:5px;">${esc(trText)}</div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-                <span class="ltr" style="font-size:11px;color:#94a3b8;">${esc(m.time || '')}</span>
+                <span class="ltr" style="font-size:11px;color:#94a3b8;">${esc(m.time || '')} • ${esc(mark)}</span>
                 <button type="button" class="sec mini copy-tr-btn" data-tr="${esc(trText)}">نسخ</button>
               </div>
             </div>
@@ -740,6 +781,7 @@
           text,
           targetLang: trLang,
           formalTranslation: formalTr,
+          deliveryReceipt: 'sent',
           time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
         };
         appState.messages.push(message);
@@ -843,13 +885,23 @@
       });
 
       document.getElementById('callStartBtn').addEventListener('click', () => {
+        const active = getActiveLine();
         const num = (document.getElementById('callNumInp').value || '').trim();
         if (!num) {
           document.getElementById('callStateBox').textContent = 'أدخل الرقم المستهدف لبدء المكالمة.';
           return;
         }
         const kind = document.getElementById('callKindSel').value === 'video' ? 'مرئية' : 'صوتية';
-        document.getElementById('callStateBox').innerHTML = `اتصال (${kind}) → <strong class="ltr">${esc(num)}</strong>`;
+        playAlertTone(true);
+        document.getElementById('callStateBox').innerHTML = `رنين واتصال (${kind}) → <strong class="ltr">${esc(num)}</strong>`;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify({
+              type: 'call_signal',
+              call: { from: active.cardNumber, to: num, kind: document.getElementById('callKindSel').value }
+            }));
+          } catch (_) {}
+        }
       });
       document.getElementById('callEndBtn').addEventListener('click', () => {
         document.getElementById('callStateBox').textContent = 'تم إنهاء المكالمة.';
@@ -903,11 +955,11 @@
           ws.onopen = () => {
             const onlineText = (I18N[account.lang] || I18N.ar).online;
             document.getElementById('netPill').textContent = onlineText;
-            document.getElementById('chatChannelStatus').textContent = `البروتوكول نشط • ${onlineText}`;
+            document.getElementById('chatChannelStatus').textContent = `سند نشط • ${onlineText}`;
           };
           ws.onclose = () => {
             document.getElementById('netPill').textContent = '...';
-            document.getElementById('chatChannelStatus').textContent = 'إعادة ربط البروتوكول...';
+            document.getElementById('chatChannelStatus').textContent = 'إعادة ربط الاتصال...';
             setTimeout(connectWs, 3000);
           };
           ws.onmessage = (ev) => {
@@ -928,11 +980,25 @@
                 saveState();
                 renderServices();
               }
+              if (pkt.type === 'call_signal' && pkt.call) {
+                playAlertTone(true);
+                document.getElementById('callStateBox').innerHTML =
+                  `رنين مكالمة واردة من <strong class="ltr">${esc(pkt.call.from || '')}</strong> إلى <strong class="ltr">${esc(pkt.call.to || '')}</strong>`;
+              }
               if (pkt.type === 'chat_message' && pkt.message) {
                 const active = getActiveLine();
                 const exists = (appState.messages || []).some((m) => m.id && m.id === pkt.message.id);
                 if (!exists && pkt.message.senderId !== active.cardNumber) {
                   appState.messages.push(pkt.message);
+                  saveState();
+                  renderMessages();
+                  playAlertTone(false);
+                  if (document.getElementById('tab-chats').classList.contains('hidden')) {
+                    unreadCount += 1;
+                    updateUnreadBadge();
+                  }
+                } else if (exists && pkt.message.senderId === active.cardNumber) {
+                  appState.messages = appState.messages.map((m) => m.id === pkt.message.id ? Object.assign({}, m, pkt.message) : m);
                   saveState();
                   renderMessages();
                 }

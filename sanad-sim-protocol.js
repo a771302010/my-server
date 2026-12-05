@@ -31,8 +31,8 @@ const SIM_TIERS = Object.freeze({
         id: 'enterprise_888',
         labelAr: 'شريحة سند المؤسسية 888 (VIP / Enterprise)',
         prefix: '888',
-        startSeq: 100001,
-        endSeq: 999999,
+        startSeq: 10000,
+        endSeq: 99999,
         requiresPaymentProof: true
     })
 });
@@ -45,6 +45,14 @@ function defaultToWesternDigits(val) {
 
 function defaultNormId(val) {
     return defaultToWesternDigits(val).trim().toLowerCase();
+}
+
+function normalizeRequesterKey(raw, normFn) {
+    const cleaned = normFn(raw);
+    if (!cleaned) return 'guest';
+    const digitsOnly = cleaned.replace(/[^0-9]/g, '');
+    if (digitsOnly.length >= 6) return `tel:${digitsOnly}`;
+    return cleaned;
 }
 
 function createSimProtocolEngine(deps = {}) {
@@ -177,7 +185,10 @@ function createSimProtocolEngine(deps = {}) {
         const paymentRef = String(safePayload.paymentRef || '').trim();
         const joinUrl = String(safePayload.joinUrl || '').trim();
         const acceptedTerms = Boolean(safePayload.acceptedTerms);
-        const requesterKey = normIdServer(safePayload.requesterKey || contactPhone || applicantName || 'guest');
+        const requesterKey = normalizeRequesterKey(
+            safePayload.requesterKey || contactPhone || applicantName || 'guest',
+            normIdServer
+        );
 
         if (!applicantName) {
             return { ok: false, status: 400, message: 'يرجى إدخال الاسم الكامل أو اسم الجهة في الاستمارة.' };

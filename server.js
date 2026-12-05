@@ -10,19 +10,39 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
-const PORT = process.env.PORT || 3000;
-const ADMIN_SECRET = process.env.ADMIN_SECRET || 'SANAD-ADMIN-2026';
+const PORT = Number(process.env.PORT) || 3000;
+const ADMIN_SECRET = String(process.env.ADMIN_SECRET || 'SANAD-ADMIN-2026').trim();
+const ADMIN_OPEN_ACCESS = String(process.env.ADMIN_OPEN_ACCESS || 'true').toLowerCase() !== 'false';
 const ADMIN_ALIASES = new Set([
   ADMIN_SECRET,
   'SANAD-ADMIN-2026',
   'سند 2026'
 ]);
-const ADMIN_CENTRAL_LINE = process.env.ADMIN_CENTRAL_LINE || '88000000';
+const ADMIN_CENTRAL_LINE = String(process.env.ADMIN_CENTRAL_LINE || '88000000').trim();
+
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_FILE = path.join(__dirname, 'server', 'data', 'sanad-v18-store.json');
 
+const MAX_MESSAGES = 1000;
+const MAX_AUDIT_LOG = 500;
+const MAX_DISPATCHES = 200;
+
+app.disable('x-powered-by');
 app.use(express.json({ limit: '15mb' }));
-app.use(express.static(PUBLIC_DIR));
+app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+
+// رؤوس أمان خفيفة ومناسبة للواجهات والـ WebSocket
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+app.use(express.static(PUBLIC_DIR, {
+  maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+  extensions: ['html']
+}));
 
 const TIERS = {
   POP: {
@@ -79,8 +99,9 @@ function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '19.1.0',
+      version: '19.2.0',
       adminCentralLine: ADMIN_CENTRAL_LINE,
+      adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       specialNumberPoolSize: 100,
       specialNumberRangeStart: 1,
       specialNumberRangeEnd: 200,
@@ -115,10 +136,10 @@ function createInitialStore() {
       weather: 'نشرة الطقس الرسمية: أجواء مستقرة ومعتدلة في معظم المناطق مع متابعة درجات الحرارة والرياح والرطوبة وتنبيهات التغيرات الجوية.',
       marketNote: 'نشرة البورصة والأسواق: متابعة مستمرة لمؤشرات الأسواق المالية، أسعار الذهب، العملات، الطاقة، وسلاسل الإمداد.',
       bourseItems: [
-        { name: 'الذهب (الأونصة)', value: '2,745.00 USD', status: 'متابعة مباشرة' },
-        { name: 'مؤشر الطاقة (خام برنت)', value: '74.20 USD', status: 'متابعة مباشرة' },
-        { name: 'صرف الدولار مقابل الريال السعودي', value: '3.7500 SAR', status: 'مستقر' },
-        { name: 'الأسواق العالمية الرئيسية', value: 'تداول نشط', status: 'محدّث' }
+        { name: 'الذهب (الأونصة)', value: '2,745.00 USD', status: 'متابعة مباشرة', dir: 'up' },
+        { name: 'مؤشر الطاقة (خام برنت)', value: '74.20 USD', status: 'متابعة مباشرة', dir: 'down' },
+        { name: 'صرف الدولار مقابل الريال السعودي', value: '3.7500 SAR', status: 'مستقر', dir: 'up' },
+        { name: 'الأسواق العالمية الرئيسية', value: 'تداول نشط', status: 'محدّث', dir: 'up' }
       ],
       prayerTimes: [
         { name: 'الفجر', time: '04:52' },
@@ -138,9 +159,9 @@ function createInitialStore() {
         { name: 'المناطق الاقتصادية والتجارية', info: 'دليل المراكز التجارية والموانئ والمنافذ الخدمية.' }
       ],
       radioChannels: [
-        { id: 'quran-radio', name: 'قناة القرآن الكريم', sub: 'بث إذاعي متواصل لتلاوات القرآن الكريم', country: 'عام / دولي', frequency: 'FM / بث رقمي مباشر', partner: 'قناة متعاقد معها' },
-        { id: 'channel-two', name: 'القناة الثانية (إذاعة وبرامج)', sub: 'برامج ثقافية وحوارية ونشرات متخصصة', country: 'حسب الدولة', frequency: 'تردد يُحدّث حسب الاتفاقية', partner: 'شريك بث معتمد' },
-        { id: 'channel-three', name: 'القناة الثالثة (أخبار وأعمال وفضائيات)', sub: 'متابعات اقتصادية ودولية وتهيئة للبث الفضائي والمرئي', country: 'إقليمي / دولي', frequency: 'تردد إذاعي / فضائي معتمد', partner: 'شريك بث وإعلام' }
+        { id: 'quran-radio', name: 'قناة القرآن الكريم', sub: 'بث إذاعي متواصل لتلاوات القرآن الكريم', country: 'عام / دولي', frequency: 'FM / بث رقمي مباشر', partner: 'قناة متعاقد معها', streamUrl: '' },
+        { id: 'channel-two', name: 'القناة الثانية (إذاعة وبرامج)', sub: 'برامج ثقافية وحوارية ونشرات متخصصة', country: 'حسب الدولة', frequency: 'تردد يُحدّث حسب الاتفاقية', partner: 'شريك بث معتمد', streamUrl: '' },
+        { id: 'channel-three', name: 'القناة الثالثة (أخبار وأعمال وفضائيات)', sub: 'متابعات اقتصادية ودولية وتهيئة للبث الفضائي والمرئي', country: 'إقليمي / دولي', frequency: 'تردد إذاعي / فضائي معتمد', partner: 'شريك بث وإعلام', streamUrl: '' }
       ]
     },
     adminPolicy: {
@@ -162,35 +183,51 @@ function loadStore() {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       const base = createInitialStore();
       return Object.assign({}, base, parsed, {
-        protocolConfig: Object.assign({}, base.protocolConfig, parsed.protocolConfig || {}),
+        protocolConfig: Object.assign({}, base.protocolConfig, parsed.protocolConfig || {}, {
+          adminPasswordBypassed: ADMIN_OPEN_ACCESS
+        }),
         maintenance: Object.assign({}, base.maintenance, parsed.maintenance || {}),
         services: Object.assign({}, base.services, parsed.services || {}),
         adminPolicy: Object.assign({}, base.adminPolicy, parsed.adminPolicy || {})
       });
     }
   } catch (err) {
-    console.error('Failed to load store file, falling back to initial state:', err.message);
+    console.error('[SANAD] Failed to load store file, using initial state:', err.message);
   }
   const init = createInitialStore();
   saveStore(init);
   return init;
 }
 
+function trimStoreCollections(s) {
+  if (Array.isArray(s.messages) && s.messages.length > MAX_MESSAGES) {
+    s.messages = s.messages.slice(-MAX_MESSAGES);
+  }
+  if (Array.isArray(s.auditLog) && s.auditLog.length > MAX_AUDIT_LOG) {
+    s.auditLog = s.auditLog.slice(0, MAX_AUDIT_LOG);
+  }
+  if (Array.isArray(s.dispatches) && s.dispatches.length > MAX_DISPATCHES) {
+    s.dispatches = s.dispatches.slice(0, MAX_DISPATCHES);
+  }
+}
+
 function saveStore(s) {
   try {
+    trimStoreCollections(s);
     const dir = path.dirname(DATA_FILE);
-    const tmpFile = `${DATA_FILE}.tmp`;
+    const tmpFile = `${DATA_FILE}.${process.pid}.tmp`;
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(tmpFile, JSON.stringify(s, null, 2), 'utf8');
     fs.renameSync(tmpFile, DATA_FILE);
   } catch (err) {
-    console.error('Failed to save store file:', err.message);
+    console.error('[SANAD] Failed to save store file:', err.message);
   }
 }
 
 let store = loadStore();
 
 function isAdmin(req) {
+  if (ADMIN_OPEN_ACCESS) return true;
   const secret = String(
     req.headers['x-admin-secret'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
   ).trim();
@@ -296,25 +333,6 @@ function generate4Code() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
-function buildAutoSupportReply(queryText, senderNumber) {
-  const q = String(queryText || '').trim();
-  const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
-  return {
-    id: `sup-${Date.now()}`,
-    threadId: 'grp-support',
-    senderId: central,
-    senderName: `السنترال التلقائي (${central})`,
-    text: `تم استلام استفسارك (${q || 'طلب دعم'}) عبر مسار السنترال والربط الفضائي بنجاح. الرقم المرجعي: ${senderNumber || 'غير محدد'}. سيتم المتابعة الفورية وتوثيق الحالة لدى الإدارة.`,
-    targetLang: 'en',
-    formalTranslation: formatFormalTranslation(
-      `Automated Central Switchboard response received for inquiry: ${q || 'support request'}.`,
-      'en'
-    ),
-    deliveryReceipt: 'delivered_auto_switchboard',
-    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-  };
-}
-
 function formatFormalTranslation(text, targetLang) {
   const clean = String(text || '').trim();
   if (!clean) return '';
@@ -330,6 +348,25 @@ function formatFormalTranslation(text, targetLang) {
     ar: `الترجمة الرسمية المعتمدة (AR) [SANAD PROTOCOL -- سند]: في سياق هذا التواصل الرسمي -- ${clean}.`
   };
   return templates[lang] || templates.en;
+}
+
+function buildAutoSupportReply(queryText, senderNumber) {
+  const q = String(queryText || '').trim();
+  const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
+  return {
+    id: `sup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    threadId: 'grp-support',
+    senderId: central,
+    senderName: `السنترال التلقائي (${central})`,
+    text: `تم استلام استفسارك (${q || 'طلب دعم'}) عبر مسار السنترال والربط الفضائي بنجاح. الرقم المرجعي: ${senderNumber || 'غير محدد'}. سيتم المتابعة الفورية وتوثيق الحالة لدى الإدارة.`,
+    targetLang: 'en',
+    formalTranslation: formatFormalTranslation(
+      `Automated Central Switchboard response received for inquiry: ${q || 'support request'}.`,
+      'en'
+    ),
+    deliveryReceipt: 'delivered_auto_switchboard',
+    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  };
 }
 
 function buildSystemReport(windowLabel) {
@@ -368,6 +405,11 @@ function broadcastAll(payload) {
 }
 
 wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => {
+    ws.isAlive = true;
+  });
+
   try {
     ws.send(JSON.stringify({
       type: 'init',
@@ -382,6 +424,11 @@ wss.on('connection', (ws) => {
   ws.on('message', (raw) => {
     try {
       const pkt = JSON.parse(String(raw));
+      if (pkt.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+        return;
+      }
+
       if (pkt.type === 'chat_message' && pkt.message) {
         const cleanText = String(pkt.message.text || '').trim();
         const hasAttachment = Boolean(pkt.message.attachmentData || pkt.message.audioData);
@@ -396,6 +443,7 @@ wss.on('connection', (ws) => {
         }
 
         const msgObj = Object.assign({}, pkt.message, {
+          id: pkt.message.id || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           text: cleanText || (pkt.message.audioData ? 'رسالة صوتية' : 'مرفق مرسل'),
           formalTranslation: cleanText
             ? (pkt.message.formalTranslation || formatFormalTranslation(cleanText, pkt.message.targetLang || 'en'))
@@ -404,9 +452,6 @@ wss.on('connection', (ws) => {
           time: pkt.message.time || new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
         });
         store.messages.push(msgObj);
-        if (store.messages.length > 500) {
-          store.messages = store.messages.slice(-500);
-        }
 
         let autoReply = null;
         if (
@@ -450,7 +495,7 @@ wss.on('connection', (ws) => {
           type: 'call_signal',
           call: pkt.call,
           notification: {
-            title: 'مكالمة وارد عبر SANAD PROTOCOL',
+            title: 'مكالمة واردة عبر SANAD PROTOCOL',
             body: `اتصال (${pkt.call.kind || 'audio'}) من ${pkt.call.from || 'رقم'} إلى ${pkt.call.to || 'رقم'}`,
             ring: true
           }
@@ -460,6 +505,19 @@ wss.on('connection', (ws) => {
   });
 });
 
+// فحص نبض اتصالات WebSocket وتنظيف الاتصالات المتوقفة
+const wsHeartbeat = setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (ws.isAlive === false) {
+      try { ws.terminate(); } catch (_) {}
+      return;
+    }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (_) {}
+  });
+}, 30000);
+wsHeartbeat.unref();
+
 function sendPublicHtml(res, filename) {
   return res.sendFile(path.join(PUBLIC_DIR, filename), (err) => {
     if (err && !res.headersSent) {
@@ -468,12 +526,22 @@ function sendPublicHtml(res, filename) {
   });
 }
 
-// المسارات الثلاثة المعتمدة من مجلد public مباشرة:
+// المسارات المعتمدة للواجهات
 app.get('/', (req, res) => sendPublicHtml(res, 'onboarding.html'));
 app.get('/admin', (req, res) => sendPublicHtml(res, 'admin.html'));
 app.get('/onboarding', (req, res) => sendPublicHtml(res, 'onboarding.html'));
 app.get('/client', (req, res) => sendPublicHtml(res, 'client.html'));
 app.get('/workspace', (req, res) => sendPublicHtml(res, 'client.html'));
+
+app.get('/health', (req, res) => {
+  res.json({
+    ok: true,
+    service: 'SANAD PROTOCOL',
+    version: store.protocolConfig.version,
+    uptimeSec: Math.round(process.uptime()),
+    wsClients: wss.clients.size
+  });
+});
 
 app.get('/api/status', (req, res) => {
   const exemptList = store.protocolConfig.exemptBasicTierCountries || [];
@@ -481,6 +549,7 @@ app.get('/api/status', (req, res) => {
     ok: true,
     protocolName: store.protocolConfig.protocolName,
     version: store.protocolConfig.version,
+    adminPasswordBypassed: ADMIN_OPEN_ACCESS,
     screens: {
       admin: '/admin',
       onboarding: '/onboarding',
@@ -494,6 +563,7 @@ app.get('/api/status', (req, res) => {
       gsmCarrierBridgeEnabled: store.protocolConfig.gsmCarrierBridgeEnabled,
       autoSupportReplyEnabled: store.protocolConfig.autoSupportReplyEnabled,
       autoPushNotificationsEnabled: store.protocolConfig.autoPushNotificationsEnabled,
+      adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       hasExemptCountries: exemptList.length > 0
     },
     maintenance: store.maintenance,
@@ -713,6 +783,7 @@ app.post('/api/admin/overview', (req, res) => {
   const onlineCards = activeCards.filter((c) => c.online !== false);
   res.json({
     ok: true,
+    adminPasswordBypassed: ADMIN_OPEN_ACCESS,
     stats: {
       totalCards: store.cards.length,
       activeCards: activeCards.length,
@@ -1002,6 +1073,34 @@ app.post('/api/admin/broadcast', (req, res) => {
   });
 });
 
+// معالجة المسارات غير الموجودة والخطأ العام
+app.use((req, res) => {
+  res.status(404).json({ ok: false, error: 'المسار غير موجود.' });
+});
+
+app.use((err, req, res, next) => {
+  console.error('[SANAD] Express error:', err && err.message ? err.message : err);
+  if (!res.headersSent) {
+    res.status(500).json({ ok: false, error: 'حدث خطأ داخلي في الخادم.' });
+  }
+});
+
+function shutdown(signal) {
+  console.log(`[SANAD] Received ${signal}, saving state and shutting down...`);
+  clearInterval(wsHeartbeat);
+  saveStore(store);
+  wss.clients.forEach((client) => {
+    try { client.close(1001, 'Server restarting'); } catch (_) {}
+  });
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
 server.listen(PORT, () => {
-  console.log(`SANAD PROTOCOL (${store.protocolConfig.version}) running on port ${PORT}`);
+  console.log(`SANAD PROTOCOL (${store.protocolConfig.version}) running on port ${PORT} | Open Admin: ${ADMIN_OPEN_ACCESS}`);
 });

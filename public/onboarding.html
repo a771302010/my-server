@@ -20,6 +20,8 @@
       --sky: #0284c7;
       --ok: #15803d;
       --warn: #b45309;
+      --lady: #be185d;
+      --lady-soft: rgba(190, 24, 93, 0.18);
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -209,6 +211,16 @@
       outline: none;
       border-color: #2dd4bf;
     }
+    .lady-notice {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--lady-soft);
+      border: 1px solid rgba(244, 114, 182, 0.45);
+      color: #fbcfe8;
+      font-size: 12px;
+      line-height: 1.6;
+    }
     .summary-bar {
       background: #070c17;
       border: 1px solid rgba(45, 212, 191, 0.35);
@@ -297,7 +309,7 @@
     <section class="hero-card">
       <h2 class="hero-title" id="tHeroTitle">اشتراك مؤسسي منظم في منظومة سند</h2>
       <p class="hero-desc" id="tHeroDesc">
-        تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند ومقطع 1 والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.
+        تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.
       </p>
       <div class="policy-note" id="tPolicyNote">
         تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وبورصة وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.
@@ -332,6 +344,15 @@
           <select id="subCountrySel"></select>
         </div>
         <div>
+          <label for="subSegmentSel" id="tSegmentLbl">تخصيص الشريحة المهنية / الاجتماعية</label>
+          <select id="subSegmentSel">
+            <option value="STANDARD">قياسي / عام</option>
+            <option value="LADY_BIZ">سيدات الأعمال والخصوصية (LADY_BIZ)</option>
+            <option value="EXEC_VIP">إدارة وأعمال (EXEC_VIP)</option>
+          </select>
+          <div class="hint" id="tSegmentHint">تُحفظ الشريحة ضمن ملف الاشتراك وتظهر بوضوح في البطاقة الرقمية.</div>
+        </div>
+        <div>
           <label for="subEmailInp" id="tEmailLbl">البريد الإلكتروني</label>
           <input id="subEmailInp" class="ltr" type="email" placeholder="name@example.com" autocomplete="email" />
           <div class="hint" id="tEmailHint">إذا توفر البريد الإلكتروني فالجوال اختياري؛ وتصلك رسالة الشكر بالبطاقة والكود عليه.</div>
@@ -343,10 +364,15 @@
         </div>
       </div>
 
+      <div id="ladyBizNotice" class="lady-notice hidden">
+        <strong>مسار سيدات الأعمال والخصوصية (LADY_BIZ):</strong> يُمنح رقم اشتراك مستقل على نطاق المنظومة مع أولوية خصوصية عالية وتنسيق ميسّر للتواصل المهني وتنقلات الأعمال.
+      </div>
+
       <div class="summary-bar">
         <div>
           <span id="tSelectedTierPrefix">الفئة المختارة: </span>
           <strong id="selectedTierLabel">الفئة الأولى (الأساسية)</strong>
+          <span style="color:#94a3b8;font-size:11.5px;"> • <span class="ltr" id="previewPrefixBadge">بادئة 881</span></span>
         </div>
         <div>
           <span id="tPricePrefix">الرسوم: </span>
@@ -410,6 +436,8 @@
           cssClass: 'tier-pop',
           icon: '◈',
           badge: 'POP • 881',
+          prefixHintAr: 'بادئة 881',
+          prefixHintEn: 'Prefix 881',
           priorityRank: 1,
           protocolLevelAr: 'بروتوكول قياسي (المستوى 1)',
           protocolLevelEn: 'Standard Protocol (Level 1)',
@@ -425,6 +453,8 @@
           cssClass: 'tier-bet',
           icon: '✦',
           badge: 'BET • 882',
+          prefixHintAr: 'بادئة 882',
+          prefixHintEn: 'Prefix 882',
           priorityRank: 2,
           protocolLevelAr: 'بروتوكول أفضلية معزّز (المستوى 2)',
           protocolLevelEn: 'Enhanced Priority Protocol (Level 2)',
@@ -440,6 +470,8 @@
           cssClass: 'tier-t3',
           icon: '❖',
           badge: 'T3 • 885',
+          prefixHintAr: 'بادئة 885',
+          prefixHintEn: 'Prefix 885',
           priorityRank: 3,
           protocolLevelAr: 'بروتوكول أعمال ومؤسسات (المستوى 3)',
           protocolLevelEn: 'Business & Enterprise Protocol (Level 3)',
@@ -455,6 +487,8 @@
           cssClass: 'tier-vip',
           icon: '♛',
           badge: 'VIP • 888',
+          prefixHintAr: 'بادئة 888',
+          prefixHintEn: 'Prefix 888',
           priorityRank: 4,
           protocolLevelAr: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
           protocolLevelEn: 'Sovereign Top-Priority Protocol (Level 4)',
@@ -475,7 +509,7 @@
           brandSub: 'بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق',
           liveStatusPill: 'جاهز للتفعيل',
           heroTitle: 'اشتراك مؤسسي منظم في منظومة سند',
-          heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند ومقطع 1 والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.',
+          heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.',
           policyNote: 'تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وبورصة وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.',
           perk1: '✓ إصدار فوري لرقم البطاقة وكود التحقق',
           perk2: '✓ رسالة شكر رسمية موثقة بالبطاقة والكود',
@@ -489,6 +523,8 @@
           fullNamePh: 'الاسم الأول + الأب + الجد + اللقب',
           fullNameHint: 'يُفضّل إدخال الاسم الرباعي الكامل للتوثيق الرسمي.',
           countryLbl: 'الدولة / النطاق',
+          segmentLbl: 'تخصيص الشريحة المهنية / الاجتماعية',
+          segmentHint: 'تُحفظ الشريحة ضمن ملف الاشتراك وتظهر بوضوح في البطاقة الرقمية.',
           emailLbl: 'البريد الإلكتروني',
           emailHint: 'إذا توفر البريد الإلكتروني فالجوال اختياري؛ وتصلك رسالة الشكر بالبطاقة والكود عليه.',
           phoneLbl: 'رقم الجوال (واتساب / مراسلة)',
@@ -523,6 +559,8 @@
           fullNamePh: 'First + Father + Grandfather + Family Name',
           fullNameHint: 'Four-part full name is recommended for official registration.',
           countryLbl: 'Country / Region',
+          segmentLbl: 'Professional / Priority Segment',
+          segmentHint: 'Saved with your subscriber profile and reflected on your digital card.',
           emailLbl: 'Email Address',
           emailHint: 'If email is provided, mobile is optional; official card & code thank-you email is sent here.',
           phoneLbl: 'Mobile Number (WhatsApp / Messaging App)',
@@ -557,6 +595,8 @@
           fullNamePh: 'Prénom + Père + Grand-père + Nom',
           fullNameHint: 'Le nom complet est recommandé pour l’enregistrement officiel.',
           countryLbl: 'Pays / Région',
+          segmentLbl: 'Profil / Segment',
+          segmentHint: 'Enregistré avec votre profil d’abonné.',
           emailLbl: 'Adresse E-mail',
           emailHint: 'Si l’e-mail est renseigné, le mobile est facultatif.',
           phoneLbl: 'Numéro Mobile (Messagerie)',
@@ -591,6 +631,8 @@
           fullNamePh: 'Nombre + Padre + Abuelo + Apellido',
           fullNameHint: 'Se recomienda el nombre completo para el registro oficial.',
           countryLbl: 'País / Región',
+          segmentLbl: 'Segmento',
+          segmentHint: 'Se guarda en su perfil de suscriptor.',
           emailLbl: 'Correo Electrónico',
           emailHint: 'Si ingresa correo, el teléfono es opcional.',
           phoneLbl: 'Número Móvil (Mensajería)',
@@ -625,6 +667,8 @@
           fullNamePh: 'Ad + Baba Adı + Dede Adı + Soyadı',
           fullNameHint: 'Resmi kayıt için tam ad önerilir.',
           countryLbl: 'Ülke / Bölge',
+          segmentLbl: 'Segment',
+          segmentHint: 'Abone profilinizle birlikte kaydedilir.',
           emailLbl: 'E-posta Adresi',
           emailHint: 'E-posta girilirse telefon isteğe bağlıdır.',
           phoneLbl: 'Cep Telefonu (Mesajlaşma)',
@@ -720,11 +764,21 @@
         });
       }
 
+      function syncSegmentNotice() {
+        const seg = document.getElementById('subSegmentSel').value;
+        const ladyBox = document.getElementById('ladyBizNotice');
+        ladyBox.classList.toggle('hidden', seg !== 'LADY_BIZ');
+        if (seg === 'LADY_BIZ' && (selectedTier === 'POP' || selectedTier === 'BET')) {
+          selectedTier = 'VIP';
+        }
+      }
+
       function syncSummary() {
         const country = document.getElementById('subCountrySel').value;
         const meta = TIER_META[selectedTier] || TIER_META.POP;
         const price = getEstimatedPrice(selectedTier, country);
         document.getElementById('selectedTierLabel').textContent = currentLang === 'ar' ? meta.nameAr : meta.nameEn;
+        document.getElementById('previewPrefixBadge').textContent = currentLang === 'ar' ? meta.prefixHintAr : meta.prefixHintEn;
         document.getElementById('computedPriceLabel').textContent = price === 0
           ? (currentLang === 'ar' ? '0.00 USD (تفعيل تشجيعي محدود)' : '0.00 USD (Limited Starter)')
           : `$${Number(price).toFixed(2)} USD`;
@@ -757,6 +811,8 @@
         document.getElementById('subFullNameInp').placeholder = d.fullNamePh;
         document.getElementById('tFullNameHint').textContent = d.fullNameHint;
         document.getElementById('tCountryLbl').textContent = d.countryLbl;
+        document.getElementById('tSegmentLbl').textContent = d.segmentLbl;
+        document.getElementById('tSegmentHint').textContent = d.segmentHint;
         document.getElementById('tEmailLbl').textContent = d.emailLbl;
         document.getElementById('tEmailHint').textContent = d.emailHint;
         document.getElementById('tPhoneLbl').textContent = d.phoneLbl;
@@ -794,13 +850,16 @@
         return ok;
       }
 
-      function persistAccountAndGoClient(data, fullName, email, phone) {
+      function persistAccountAndGoClient(data, fullName, email, phone, segment) {
         const card = data.card || {};
         const receipt = data.dispatchReceipt || {};
         const emailWelcome = data.emailWelcome || receipt.emailWelcome || null;
         const primaryContact = email || phone || card.contact || '';
         const tierKey = card.tier || selectedTier || 'POP';
         const tMeta = TIER_META[tierKey] || TIER_META.POP;
+        const displayName = segment === 'LADY_BIZ' && !fullName.includes('سيدات الأعمال')
+          ? `[سيدات الأعمال] ${fullName}`
+          : (card.subscriberName || fullName);
         lastIssuedCard = card;
 
         const copyBtn = document.getElementById('copyIssuedBtn');
@@ -824,6 +883,7 @@
           cardNumber: card.cardNumber,
           code: card.code || '',
           tier: tierKey,
+          segment: segment || 'STANDARD',
           priorityRank: card.priorityRank || tMeta.priorityRank,
           protocolLevelAr: card.protocolLevelAr || tMeta.protocolLevelAr,
           countryCode: card.countryCode || 'INTL',
@@ -847,12 +907,13 @@
         const nextAcc = Object.assign({}, existing, {
           activated: true,
           lang: currentLang,
-          subscriberName: card.subscriberName || fullName,
+          subscriberName: displayName,
+          segment: segment || 'STANDARD',
           contact: primaryContact,
           email,
           phone,
           deliveryChannelLabel: receipt.channelLabelAr || (email ? `البريد الإلكتروني (${email})` : `الرقم / تطبيق المراسلة (${phone})`),
-          welcomeMessage: emailWelcome ? emailWelcome.subject : `مرحباً بك في منظومة سند -- ${fullName}`,
+          welcomeMessage: emailWelcome ? emailWelcome.subject : `مرحباً بك في منظومة سند -- ${displayName}`,
           cardCertificate: {
             emailDispatchStatus: channelNote,
             formalBodyAr: emailWelcome ? emailWelcome.formalBodyAr : ''
@@ -879,6 +940,10 @@
 
       document.getElementById('langSel').addEventListener('change', (e) => applyLanguage(e.target.value));
       document.getElementById('subCountrySel').addEventListener('change', syncSummary);
+      document.getElementById('subSegmentSel').addEventListener('change', () => {
+        syncSegmentNotice();
+        syncSummary();
+      });
 
       document.getElementById('copyIssuedBtn').addEventListener('click', async () => {
         if (!lastIssuedCard) return;
@@ -893,6 +958,7 @@
         const email = (document.getElementById('subEmailInp').value || '').trim();
         const phone = (document.getElementById('subPhoneInp').value || '').trim();
         const countryCode = document.getElementById('subCountrySel').value;
+        const segment = document.getElementById('subSegmentSel').value;
 
         if (!email && !phone) {
           setBoxMessage('يرجى إدخال البريد الإلكتروني أو رقم الجوال (أحدهما مطلوب على الأقل) لإتمام التفعيل.', true);
@@ -906,6 +972,10 @@
         }
 
         const contact = email || phone;
+        const finalName = segment === 'LADY_BIZ' && fullName && !fullName.includes('سيدات الأعمال')
+          ? `[سيدات الأعمال] ${fullName}`
+          : (fullName || (segment === 'LADY_BIZ' ? '[سيدات الأعمال] عميلة سند' : 'مشترك سند'));
+
         btn.disabled = true;
         document.getElementById('liveStatusPill').textContent = 'جاري التفعيل الآلي...';
 
@@ -914,17 +984,18 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              subscriberName: fullName || 'مشترك سند',
+              subscriberName: finalName,
               contact,
               email,
               phone,
               countryCode,
-              tier: selectedTier
+              tier: selectedTier,
+              segment
             })
           });
           const data = await res.json();
           if (data && data.ok) {
-            persistAccountAndGoClient(data, fullName || 'مشترك سند', email, phone);
+            persistAccountAndGoClient(data, finalName, email, phone, segment);
           } else {
             btn.disabled = false;
             document.getElementById('liveStatusPill').textContent = 'تنبيه';
@@ -962,7 +1033,8 @@
               data,
               subscriberName || 'مشترك سند',
               contact.includes('@') ? contact : '',
-              contact.includes('@') ? '' : contact
+              contact.includes('@') ? '' : contact,
+              'STANDARD'
             );
           } else {
             btn.disabled = false;

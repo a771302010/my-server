@@ -3,19 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#06101d" />
-  <title>SANAD -- سند | الاشتراك وإصدار البطاقة الرقمية (/onboarding)</title>
+  <meta name="theme-color" content="#070c16" />
+  <title>سند -- الاشتراك وإصدار البطاقة الرقمية (/onboarding)</title>
   <style>
     :root {
-      --bg: #06101d;
-      --panel: #0b192d;
-      --card: #102440;
-      --border: rgba(34, 211, 238, 0.28);
-      --cyan: #06b6d4;
-      --cyan-bright: #22d3ee;
-      --cyan-glow: #67e8f9;
-      --cyan-soft: rgba(34, 211, 238, 0.14);
-      --gold: #b45309;
+      --bg: #070c16;
+      --panel: #0e1729;
+      --card: #132038;
+      --border: rgba(148, 163, 184, 0.22);
+      --teal: #0d9488;
+      --teal-soft: rgba(20, 184, 166, 0.16);
+      --gold: #d97706;
+      --gold-soft: rgba(245, 158, 11, 0.14);
       --sky: #0284c7;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -43,332 +42,249 @@
       flex-wrap: wrap;
       gap: 8px;
       padding: 10px 14px;
-      background: linear-gradient(90deg, rgba(6, 16, 29, 0.98), rgba(10, 42, 66, 0.96), rgba(6, 16, 29, 0.98));
-      border-bottom: 1px solid rgba(103, 232, 249, 0.35);
+      background: rgba(7, 12, 22, 0.96);
+      border-bottom: 1px solid var(--border);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #06b6d4, #0284c7);
-      border: 1px solid rgba(103, 232, 249, 0.8);
-      box-shadow: 0 0 14px rgba(34, 211, 238, 0.32);
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #0d9488, #0284c7);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      font-size: 16px;
-      color: #ecfeff;
-      flex-shrink: 0;
+      font-size: 17px;
+      color: #fff;
+      border: 1px solid rgba(251, 191, 36, 0.55);
     }
-    .brand-name {
-      margin: 0;
-      font-size: 15.5px;
-      font-weight: 800;
-      color: var(--cyan-glow);
-      text-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
-    }
-    .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
-    .suite-links { display: flex; gap: 6px; flex-wrap: wrap; }
-    .suite-link {
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-size: 12px;
+    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
+    .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
       font-weight: 700;
-      text-decoration: none;
-      color: #cffafe;
-      background: #102440;
-      border: 1px solid var(--border);
+      background: var(--teal-soft);
+      border: 1px solid rgba(45, 212, 191, 0.4);
+      color: #99f6e4;
     }
-    .suite-link.active { background: rgba(6, 182, 212, 0.24); border-color: var(--cyan-bright); color: var(--cyan-glow); }
-    .wrap { width: 100%; max-width: 960px; margin: 0 auto; padding: 12px 12px 54px; }
-    .hero-protocol {
-      background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(2, 132, 199, 0.12));
-      border: 1px solid rgba(103, 232, 249, 0.45);
-      border-radius: 14px;
-      padding: 13px 14px;
-      margin-bottom: 10px;
+    .wrap { width: 100%; max-width: 960px; margin: 0 auto; padding: 14px 12px 64px; }
+    .hero-card {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(14, 23, 41, 0.96) 55%, rgba(217, 119, 6, 0.14));
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      border-radius: 16px;
+      padding: 18px 16px;
+      margin-bottom: 14px;
     }
-    .motto-ar {
-      font-size: 14.5px;
-      font-weight: 800;
-      color: var(--cyan-glow);
-      line-height: 1.65;
+    .hero-title { margin: 0 0 6px; font-size: 19px; font-weight: 800; color: #f8fafc; }
+    .hero-desc { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.65; }
+    .perks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
     }
-    .motto-en {
+    .perk-chip {
+      background: rgba(7, 12, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 8px 10px;
       font-size: 12px;
-      color: #a5f3fc;
-      margin-top: 4px;
-      direction: ltr;
-      text-align: left;
+      color: #e2e8f0;
     }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 13px;
-      margin-bottom: 10px;
-    }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); }
-    .box-soft {
-      background: #06101d;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 11px;
-      margin-bottom: 10px;
-      font-size: 12.5px;
-      color: #cbd5e1;
-      line-height: 1.6;
-    }
-    .digital-card-preview {
-      background: linear-gradient(135deg, #06101d, #0d263f 60%, #092c3a);
-      border: 1.5px solid rgba(103, 232, 249, 0.7);
-      border-radius: 14px;
       padding: 15px;
-      margin-top: 12px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      margin-bottom: 12px;
     }
-    .dcard-top {
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: #99f6e4; }
+    .tiers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .tier-card {
+      background: #070c17;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+    }
+    .tier-card:hover { transform: translateY(-1px); border-color: rgba(45, 212, 191, 0.55); }
+    .tier-card.selected {
+      background: rgba(13, 148, 136, 0.16);
+      border-color: #2dd4bf;
+    }
+    .tier-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+    .tier-name { font-weight: 800; font-size: 13.5px; margin-top: 6px; color: #f8fafc; }
+    .tier-price { font-weight: 900; font-size: 16px; color: #5eead4; margin-top: 4px; }
+    .tier-specs { font-size: 11.5px; color: #94a3b8; margin-top: 5px; line-height: 1.5; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    label { font-size: 12.5px; font-weight: 700; color: #e2e8f0; display: block; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #070c17;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      margin-top: 6px;
+    }
+    .summary-bar {
+      background: #070c17;
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-top: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      border-bottom: 1px solid rgba(103, 232, 249, 0.25);
-      padding-bottom: 10px;
-      margin-bottom: 10px;
+      font-size: 13px;
     }
-    .dcard-badge {
-      background: var(--cyan-soft);
-      border: 1px solid rgba(103, 232, 249, 0.5);
-      color: var(--cyan-glow);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 800;
-    }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
-    .choice-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      cursor: pointer;
-      transition: border-color 0.2s ease, background 0.2s ease;
-    }
-    .choice-card.active { border-color: var(--cyan-bright); background: rgba(6, 182, 212, 0.22); }
-    .price-tag { color: var(--cyan-glow); font-weight: 800; font-size: 13.5px; margin-top: 3px; }
-    .desc-tag { color: var(--muted); font-size: 11.5px; margin-top: 4px; line-height: 1.45; }
-    input, select {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid rgba(103, 232, 249, 0.25);
-      background: #06101d;
-      color: var(--text);
-      font-family: inherit;
-      font-size: 13.5px;
-      margin-top: 6px;
-    }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
     button {
-      padding: 9px 14px;
+      padding: 10px 16px;
       border-radius: 10px;
       border: 0;
       font-family: inherit;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
       color: #fff;
-      background: #0891b2;
+      background: var(--teal);
     }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.sec { background: #102440; border: 1px solid var(--border); color: #cffafe; }
     button.gold { background: var(--gold); }
-    button.sky { background: var(--sky); }
-    @media print {
-      .topbar, .suite-links, #existingAccountNotice, .card:not(:first-of-type), .row { display: none !important; }
-      #digitalCardCertificate { display: block !important; box-shadow: none !important; }
-      body { background: #fff; color: #000; }
+    button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
+    .status-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #070c17;
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      color: #99f6e4;
+      line-height: 1.65;
+      white-space: pre-line;
     }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">S</div>
+      <div class="brand-logo">س</div>
       <div>
-        <h1 class="brand-name">سند -- SANAD | الاشتراك وإصدار البطاقة الرقمية</h1>
-        <div class="brand-sub">اتصال وذكاء اصطناعي وربط فضائي وخدمات عابرة للحدود</div>
+        <h1 class="brand-name">سند -- بوابة الاشتراك والبطاقة الرقمية</h1>
+        <div class="brand-sub">إصدار رقم اشتراك فوري، ترجمة رسمية، وخدمات متكاملة</div>
       </div>
     </div>
-    <nav class="suite-links">
-      <a class="suite-link" href="/admin">1. الإدارة (/admin)</a>
-      <a class="suite-link active" href="/onboarding">2. الاشتراك (/onboarding)</a>
-      <a class="suite-link" href="/client">3. العملاء (/client)</a>
-    </nav>
+    <span class="pill" id="liveStatusPill">جاهز للتفعيل</span>
   </header>
 
-  <main id="maintenanceScreen" class="wrap hidden">
-    <div class="card" style="text-align:center;padding:28px 16px;">
-      <h2 class="sec-title" style="color:#fde68a;">وضع الصيانة</h2>
-      <p id="maintenanceMsg"></p>
-    </div>
-  </main>
-
-  <main id="onboardingMain" class="wrap">
-    <div class="hero-protocol">
-      <div class="motto-ar">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
-      <div class="motto-en">SANAD -- Cross-Border Connectivity Uniting Satellite, AI, and Global Services in Your Hands</div>
-    </div>
-
-    <div id="existingAccountNotice" class="box-soft hidden" style="border-color:rgba(103,232,249,0.45);color:#a5f3fc;">
-      يوجد اشتراك فعّال مسبقاً على هذا الجهاز (<span class="ltr" id="existingCardSummary"></span>). يمكنك إصدار بطاقة/خط جديد من هنا أو الانتقال مباشرة إلى
-      <a href="/client" style="color:#67e8f9;font-weight:800;">شاشة العملاء (/client)</a>.
-    </div>
-
-    <div class="card" style="border-color:rgba(103,232,249,0.4);">
-      <h2 class="sec-title">1. اختيار الفئة / الشريحة من البداية</h2>
-      <div class="box-soft">
-        اختر فئة البطاقة من البداية للاطلاع على مواصفاتها وسعرها وبادئة رقمها، ثم أدخل بياناتك (رقم الجوال أو البريد الإلكتروني) واضغط <strong>تفعيل الخدمة</strong> لإصدار بطاقتك الرقمية والانتقال إلى شاشة العملاء.
+  <main class="wrap">
+    <section class="hero-card">
+      <h2 class="hero-title">احصل على رقم اشتراكك وبطاقتك الرقمية في ثوانٍ</h2>
+      <p class="hero-desc">
+        اختر الفئة المناسبة لك، وسجّل بيانات التواصل ليتم إصدار رقم بطاقتك الرقمية ورمز التحقق فوراً، مع إرسال رسالة شكر وتقدير رسمية بالبطاقة والكود إلى بريدك الإلكتروني وتوجيهك مباشرة إلى شاشة خدماتك.
+      </p>
+      <div class="perks-grid">
+        <div class="perk-chip">✓ رقم اشتراك ورمز تحقق فوري</div>
+        <div class="perk-chip">✓ رسالة شكر رسمية بالبطاقة والكود على الإيميل</div>
+        <div class="perk-chip">✓ مراسلات وترجمة رسمية فورية</div>
+        <div class="perk-chip">✓ راديو سند والطقس والمواقيت والأسواق</div>
       </div>
+    </section>
 
-      <div class="grid-4" id="tierSelector">
-        <div class="choice-card active" data-tier="POP">
-          <div>الفئة الأولى (الأساسية)</div>
-          <div class="price-tag ltr">$1.00 • 881...</div>
-          <div class="desc-tag">مراسلة وترجمة رسمية وبث وخدمات</div>
-        </div>
-        <div class="choice-card" data-tier="BET">
-          <div>الفئة الثانية (الأفضل)</div>
-          <div class="price-tag ltr">$2.50 • 882...</div>
-          <div class="desc-tag">أرقام متناسقة ودعم سند AI موسّع</div>
-        </div>
-        <div class="choice-card" data-tier="T3">
-          <div>الفئة الثالثة (الأعمال)</div>
-          <div class="price-tag ltr">$5.00 • 885...</div>
-          <div class="desc-tag">أرقام أعمال وبورصة ومجموعات متعددة</div>
-        </div>
-        <div class="choice-card" data-tier="VIP">
-          <div>الفئة الرابعة (السيادية السهلة)</div>
-          <div class="price-tag ltr">$10.00 • 888...</div>
-          <div class="desc-tag">أرقام سهلة ومميزة وأولوية قصوى</div>
-        </div>
-      </div>
+    <section class="card">
+      <h2 class="sec-title">1. اختر فئة البطاقة الرقمية</h2>
+      <div class="tiers-grid" id="tiersGrid"></div>
 
-      <div id="tierSpecsBanner" class="box-soft" style="margin-top:10px;color:#a5f3fc;">
-        <strong>مواصفات الفئة المختارة:</strong> اتصال ومراسلة آمنة عبر سند + ترجمة رسمية متعددة اللغات + خدمات البث والطقس والمواقيت.
-      </div>
-
-      <h2 class="sec-title" style="margin-top:14px;">2. بيانات المشترك (رقم الجوال أو البريد الإلكتروني)</h2>
+      <h2 class="sec-title" style="margin-top:14px;">2. بيانات الاشتراك والتواصل</h2>
       <div class="grid-2">
         <div>
-          <label style="font-size:12.5px;">الاسم الكامل</label>
-          <input id="subName" type="text" placeholder="اسم المشترك" autocomplete="name" />
+          <label for="subNameInp">الاسم الكامل للمشترك</label>
+          <input id="subNameInp" type="text" placeholder="اكتب اسمك الكامل" required />
         </div>
         <div>
-          <label style="font-size:12.5px;">رمز المنطقة / الدولة (اختياري)</label>
-          <input id="subCountry" class="ltr" type="text" placeholder="INTL" value="INTL" />
+          <label for="subContactInp">البريد الإلكتروني أو رقم الجوال (إلزامي)</label>
+          <input id="subContactInp" class="ltr" type="text" placeholder="name@example.com أو 9677xxxxxxxx" required />
+        </div>
+        <div>
+          <label for="subCountrySel">الدولة / النطاق</label>
+          <select id="subCountrySel">
+            <option value="YE">اليمن (YE)</option>
+            <option value="SA">السعودية (SA)</option>
+            <option value="AE">الإمارات (AE)</option>
+            <option value="EG">مصر (EG)</option>
+            <option value="TR">تركيا (TR)</option>
+            <option value="INTL">دولي / أخرى (INTL)</option>
+          </select>
+        </div>
+        <div>
+          <label for="subTierSel">الفئة المختارة</label>
+          <select id="subTierSel">
+            <option value="POP">الفئة الأولى (الأساسية)</option>
+            <option value="BET">الفئة الثانية (الأفضل)</option>
+            <option value="T3">الفئة الثالثة (الأعمال)</option>
+            <option value="VIP">الفئة الرابعة (السيادية السهلة)</option>
+            <option value="SPECIAL">الرقم الخاص / الإهداء</option>
+          </select>
         </div>
       </div>
 
-      <div class="grid-2" style="margin-top:10px;">
+      <div class="summary-bar">
         <div>
-          <label style="font-size:12.5px;">رقم الجوال (أو يُترك إذا أُدخل البريد الإلكتروني)</label>
-          <input id="subPhone" class="ltr" type="tel" placeholder="مثال: 9677xxxxxxxx" autocomplete="tel" />
-        </div>
-        <div>
-          <label style="font-size:12.5px;">البريد الإلكتروني لتلقي البطاقة والمواصفات والكود</label>
-          <input id="subEmail" class="ltr" type="email" placeholder="name@domain.com" autocomplete="email" />
-        </div>
-      </div>
-
-      <div class="grid-2" style="margin-top:10px;">
-        <div>
-          <label style="font-size:12.5px;">الفئة المختارة والرسوم التقديرية</label>
-          <div class="box-soft" style="margin-top:6px;padding:9px 12px;">
-            <strong id="selectedTierName">الفئة الأولى (الأساسية)</strong> -- <strong class="ltr" id="calcPriceTag">$1.00</strong>
-          </div>
+          <span>الفئة المختارة: </span>
+          <strong id="selectedTierLabel">الفئة الأولى (الأساسية)</strong>
         </div>
         <div>
-          <label style="font-size:12.5px;">معاينة توليد البطاقة (8 أرقام تبدأ بـ 88) وأحدث رمز (4 أرقام)</label>
-          <div class="row" style="margin-top:6px;">
-            <button type="button" class="sec" id="extractBtn">توليد رقم (88) ورمز تحقق</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid-2" style="margin-top:6px;">
-        <div>
-          <label style="font-size:12.5px;">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
-          <input id="genCardInp" class="ltr" type="text" maxlength="8" inputmode="numeric" placeholder="881xxxxx" />
-        </div>
-        <div>
-          <label style="font-size:12.5px;">رمز التفعيل / أحدث كود (4 أرقام)</label>
-          <input id="genCodeInp" class="ltr" type="text" maxlength="4" inputmode="numeric" placeholder="1234" />
-        </div>
-      </div>
-
-      <div id="subMsg" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
-      <div id="subErr" style="font-size:12.5px;color:#fca5a5;margin-top:6px;font-weight:700;"></div>
-
-      <div id="digitalCardCertificate" class="digital-card-preview hidden">
-        <div class="dcard-top">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <div class="brand-logo" style="width:40px;height:40px;font-size:16px;">S</div>
-            <div>
-              <div style="font-weight:900;font-size:15px;color:#67e8f9;">بطاقة اشتراك رقمية -- سند (SANAD)</div>
-              <div style="font-size:11.5px;color:#a5f3fc;">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
-            </div>
-          </div>
-          <span class="dcard-badge">مرحباً بك في سند</span>
-        </div>
-
-        <div class="grid-2" style="font-size:13px;">
-          <div><strong>اسم المشترك:</strong> <span id="certSubName">--</span></div>
-          <div><strong>رقم البطاقة المعتمد:</strong> <strong class="ltr" style="color:#67e8f9;font-size:15px;" id="certCardNum">--</strong></div>
-          <div><strong>أحدث رمز تحقق (4 أرقام):</strong> <strong class="ltr" style="color:#a5f3fc;font-size:15px;" id="certCodeNum">--</strong></div>
-          <div><strong>الفئة والرسوم:</strong> <span id="certTierInfo">--</span></div>
-          <div><strong>المواصفات:</strong> <span id="certSpecsInfo">--</span></div>
-          <div><strong>حالة الإرسال:</strong> <span id="certEmailStatus" style="color:#67e8f9;">--</span></div>
-        </div>
-
-        <div id="autoRedirectStatus" style="font-size:12px;color:#a5f3fc;margin-top:10px;"></div>
-
-        <div class="row" style="margin-top:10px;">
-          <button type="button" id="goClientNowBtn">الانطلاق إلى شاشة العملاء الآن</button>
-          <button type="button" class="sec" id="stayHereBtn">البقاء لمعاينة البطاقة</button>
-          <button type="button" class="sec" id="printCardBtn">طباعة / حفظ البطاقة</button>
+          <span>الرسوم التقديرية: </span>
+          <strong class="ltr" id="computedPriceLabel" style="color:#fde68a;">جاري الحساب...</strong>
         </div>
       </div>
 
       <div class="row">
-        <button type="button" class="gold" id="completeAndGoClientBtn">تفعيل الخدمة</button>
+        <button type="button" class="gold" id="activateSubBtn">إتمام الاشتراك وإصدار البطاقة الآن</button>
+        <button type="button" class="sec" id="toggleRecoverBtn">استعادة رقم ورمز تحقق سابق</button>
       </div>
-    </div>
 
-    <div class="card" style="border-color:rgba(103,232,249,0.35);">
-      <h2 class="sec-title" style="color:#67e8f9;">3. استعادة الرقم المفقود وإصدار أحدث رمز تحقق</h2>
-      <div class="box-soft">
-        في حال فقدان رقم الاشتراك أو الحاجة لاستعادته، أدخل رقم الجوال أو البريد الإلكتروني المسجّل لاستعادة الرقم وإصدار أحدث رمز تحقق (4 أرقام) والانتقال إلى شاشة العملاء.
-      </div>
-      <div class="grid-2">
-        <div>
-          <label style="font-size:12.5px;">رقم الجوال أو البريد الإلكتروني المسجّل</label>
-          <input id="recContactInp" class="ltr" type="text" placeholder="رقم الجوال أو البريد الإلكتروني المسجّل" />
+      <div id="activationBox" class="status-box">أدخل اسمك ووسيلة التواصل ثم اضغط "إتمام الاشتراك وإصدار البطاقة الآن".</div>
+
+      <div id="recoverBox" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+        <h3 class="sec-title" style="font-size:14px;">استعادة بطاقتك أو إصدار رمز تحقق جديد</h3>
+        <div class="grid-2">
+          <div>
+            <label for="recContactInp">البريد الإلكتروني أو رقم الجوال المسجّل</label>
+            <input id="recContactInp" class="ltr" type="text" placeholder="أدخل البريد أو الرقم المسجّل" />
+          </div>
+          <div>
+            <label for="recNameInp">الاسم المسجّل (اختياري)</label>
+            <input id="recNameInp" type="text" placeholder="الاسم الكامل" />
+          </div>
         </div>
-        <div>
-          <label style="font-size:12.5px;">الاسم المسجّل (اختياري للمطابقة)</label>
-          <input id="recNameInp" type="text" placeholder="اسم المشترك" />
+        <div class="row">
+          <button type="button" id="recoverSubBtn">استعادة وتفعيل الدخول</button>
         </div>
       </div>
-      <div id="recStatusMsg" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
-      <div class="row">
-        <button type="button" class="sky" id="recoverNumberBtn">استعادة الرقم وإصدار أحدث كود</button>
-      </div>
-    </div>
+    </section>
   </main>
 
   <script>
@@ -376,354 +292,191 @@
       'use strict';
 
       const ACC_KEY = 'sanad_v20_acc';
-      const STATE_KEY = 'sanad_v20_state';
-      let chosenTier = 'POP';
-      let redirectTimer = null;
 
       const TIER_META = {
-        POP: {
-          name: 'الفئة الأولى (الأساسية)',
-          price: 1,
-          prefix: '881',
-          specs: 'اتصال ومراسلة آمنة عبر سند + ترجمة رسمية متعددة اللغات + خدمات البث والطقس والمواقيت'
-        },
-        BET: {
-          name: 'الفئة الثانية (الأفضل)',
-          price: 2.5,
-          prefix: '882',
-          specs: 'أرقام متناسقة + أولوية القنوات والمجموعات + دعم سند AI موسّع'
-        },
-        T3: {
-          name: 'الفئة الثالثة (الأعمال)',
-          price: 5,
-          prefix: '885',
-          specs: 'أرقام أعمال متميزة + قنوات أعمال متقدمة + متابعة الأسواق والبورصة والاتصالات المتعددة'
-        },
-        VIP: {
-          name: 'الفئة الرابعة (السيادية السهلة)',
-          price: 10,
-          prefix: '888',
-          specs: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة + ربط تقني وفضائي وإدارة خطوط متعددة'
-        }
+        POP: { nameAr: 'الفئة الأولى (الأساسية)', badge: 'POP', baseUsd: 1, prefix: '881', specs: 'اتصال ومراسلة آمنة + ترجمة رسمية + خدمات البث والطقس والمواقيت' },
+        BET: { nameAr: 'الفئة الثانية (الأفضل)', badge: 'BET', baseUsd: 2.5, prefix: '882', specs: 'جميع مزايا الفئة الأولى + أرقام متناسقة + دعم سند AI موسّع' },
+        T3: { nameAr: 'الفئة الثالثة (الأعمال)', badge: 'T3', baseUsd: 5, prefix: '885', specs: 'جميع مزايا الفئة الثانية + أرقام أعمال مميزة + متابعة البورصة والمجموعات' },
+        VIP: { nameAr: 'الفئة الرابعة (السيادية السهلة)', badge: 'VIP', baseUsd: 10, prefix: '888', specs: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة' },
+        SPECIAL: { nameAr: 'الرقم الخاص / الإهداء', badge: 'SPECIAL', baseUsd: 0, prefix: 'SP', specs: 'رقم خاص مميز مخصص للإهداء أو المزايا المعتمدة' }
       };
 
-      let account = {
-        activated: false,
-        lang: 'ar',
-        subscriberName: '',
-        phone: '',
-        email: '',
-        contact: '',
-        deliveryChannelLabel: '',
-        welcomeMessage: 'أهلاً بك في سند -- اتصال وذكاء اصطناعي وخدمات عابرة للحدود',
-        cardCertificate: null,
-        activeLineIndex: 0,
-        lines: []
-      };
+      let exemptCountries = ['YE'];
 
-      try {
-        const saved = JSON.parse(localStorage.getItem(ACC_KEY) || 'null');
-        if (saved && typeof saved === 'object') account = Object.assign({}, account, saved);
-        if (!Array.isArray(account.lines)) account.lines = [];
-      } catch (_) {}
-
-      function saveAcc() {
-        try { localStorage.setItem(ACC_KEY, JSON.stringify(account)); } catch (_) {}
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
       }
 
-      function randomInt(min, max) {
-        const span = max - min + 1;
-        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
-          const buf = new Uint32Array(1);
-          window.crypto.getRandomValues(buf);
-          return min + (buf[0] % span);
-        }
-        return min + Math.floor(Math.random() * span);
+      function getEstimatedPrice(tierKey, countryCode) {
+        if (tierKey === 'SPECIAL') return 0;
+        const meta = TIER_META[tierKey] || TIER_META.POP;
+        const code = String(countryCode || 'INTL').toUpperCase().trim();
+        if (tierKey === 'POP' && exemptCountries.includes(code)) return 0;
+        return meta.baseUsd;
       }
 
-      function generateCardNumberForTier(tier) {
-        const t = TIER_META[tier] || TIER_META.POP;
-        if (tier === 'VIP' && randomInt(1, 100) <= 20) {
-          return '88888888';
-        }
-        return (t.prefix + String(randomInt(10000, 99999))).slice(0, 8);
-      }
+      function renderTiersGrid() {
+        const selected = document.getElementById('subTierSel').value;
+        const country = document.getElementById('subCountrySel').value;
+        const grid = document.getElementById('tiersGrid');
 
-      function generateFourDigitCode() {
-        return String(randomInt(1000, 9999));
-      }
+        grid.innerHTML = Object.keys(TIER_META).map((key) => {
+          const t = TIER_META[key];
+          const price = getEstimatedPrice(key, country);
+          const priceText = price === 0 ? (key === 'POP' && exemptCountries.includes(country) ? 'معفى / مجاني' : 'حسب التخصيص') : `$${price} / اشتراك`;
+          return `
+            <div class="tier-card ${selected === key ? 'selected' : ''}" data-tier="${key}">
+              <span class="tier-badge">${esc(t.badge)} • <span class="ltr">${esc(t.prefix)}</span></span>
+              <div class="tier-name">${esc(t.nameAr)}</div>
+              <div class="tier-price ltr">${esc(priceText)}</div>
+              <div class="tier-specs">${esc(t.specs)}</div>
+            </div>
+          `;
+        }).join('');
 
-      function isValidEmail(val) {
-        return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(val || '').trim());
-      }
-
-      function isValidPhone(val) {
-        const digits = String(val || '').replace(/\D/g, '');
-        return digits.length >= 7 && digits.length <= 15;
-      }
-
-      async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 6000) {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-        try {
-          const res = await fetch(url, Object.assign({}, options, controller ? { signal: controller.signal } : {}));
-          if (!res.ok) return null;
-          return await res.json();
-        } catch (_) {
-          return null;
-        } finally {
-          if (timer) clearTimeout(timer);
-        }
-      }
-
-      function refreshExistingAccountNotice() {
-        const notice = document.getElementById('existingAccountNotice');
-        const summary = document.getElementById('existingCardSummary');
-        if (account.activated && account.lines.length > 0) {
-          const active = account.lines[account.activeLineIndex] || account.lines[0];
-          summary.textContent = `${active.cardNumber} (${account.lines.length} خط)`;
-          notice.classList.remove('hidden');
-        } else {
-          notice.classList.add('hidden');
-        }
-      }
-
-      refreshExistingAccountNotice();
-
-      function updateCalcPrice() {
-        const t = TIER_META[chosenTier] || TIER_META.POP;
-        document.getElementById('selectedTierName').textContent = t.name;
-        document.getElementById('calcPriceTag').textContent = `$${t.price.toFixed(2)}`;
-        document.getElementById('tierSpecsBanner').innerHTML = `<strong>مواصفات الفئة المختارة:</strong> ${t.specs}.`;
-      }
-
-      document.querySelectorAll('#tierSelector .choice-card').forEach((el) => {
-        el.addEventListener('click', () => {
-          document.querySelectorAll('#tierSelector .choice-card').forEach((x) => x.classList.remove('active'));
-          el.classList.add('active');
-          chosenTier = el.getAttribute('data-tier') || 'POP';
-          updateCalcPrice();
+        grid.querySelectorAll('.tier-card').forEach((el) => {
+          el.addEventListener('click', () => {
+            document.getElementById('subTierSel').value = el.getAttribute('data-tier');
+            syncSelectionSummary();
+          });
         });
-      });
-
-      document.getElementById('extractBtn').addEventListener('click', () => {
-        const num = generateCardNumberForTier(chosenTier);
-        const code = generateFourDigitCode();
-        document.getElementById('genCardInp').value = num;
-        document.getElementById('genCodeInp').value = code;
-        document.getElementById('subErr').textContent = '';
-        document.getElementById('subMsg').textContent = `تم توليد البطاقة ${num} وأحدث رمز تحقق ${code}.`;
-      });
-
-      function cancelAutoRedirect() {
-        if (redirectTimer) {
-          clearTimeout(redirectTimer);
-          redirectTimer = null;
-        }
-        const statusEl = document.getElementById('autoRedirectStatus');
-        if (statusEl) statusEl.textContent = 'تم إيقاف التوجيه التلقائي -- يمكنك معاينة أو طباعة البطاقة ثم الضغط على "الانطلاق إلى شاشة العملاء الآن".';
       }
 
-      document.getElementById('goClientNowBtn').addEventListener('click', () => {
-        if (redirectTimer) clearTimeout(redirectTimer);
-        location.replace('/client');
-      });
+      function syncSelectionSummary() {
+        const tierKey = document.getElementById('subTierSel').value;
+        const country = document.getElementById('subCountrySel').value;
+        const meta = TIER_META[tierKey] || TIER_META.POP;
+        const price = getEstimatedPrice(tierKey, country);
+        document.getElementById('selectedTierLabel').textContent = meta.nameAr;
+        document.getElementById('computedPriceLabel').textContent = price === 0 ? '0.00 USD (معفى / خاص)' : `$${Number(price).toFixed(2)} USD`;
+        renderTiersGrid();
+      }
 
-      document.getElementById('stayHereBtn').addEventListener('click', cancelAutoRedirect);
+      function persistAccountAndGoClient(data, fallbackName, fallbackContact) {
+        const card = data.card || {};
+        const receipt = data.dispatchReceipt || {};
+        const emailWelcome = data.emailWelcome || receipt.emailWelcome || null;
+        const existing = (() => {
+          try { return JSON.parse(localStorage.getItem(ACC_KEY) || '{}') || {}; } catch (_) { return {}; }
+        })();
 
-      document.getElementById('printCardBtn').addEventListener('click', () => {
-        cancelAutoRedirect();
-        window.print();
-      });
+        const lines = Array.isArray(existing.lines) ? existing.lines.filter((l) => l && l.cardNumber && l.cardNumber !== '88100001') : [];
+        if (card.cardNumber) {
+          lines.push({
+            cardNumber: card.cardNumber,
+            code: card.code || '',
+            tier: card.tier || 'POP',
+            countryCode: card.countryCode || 'INTL',
+            contact: card.contact || fallbackContact
+          });
+        }
 
-      document.getElementById('completeAndGoClientBtn').addEventListener('click', async () => {
-        const phone = (document.getElementById('subPhone').value || '').trim();
-        const email = (document.getElementById('subEmail').value || '').trim();
-        const contact = phone || email;
-        const errEl = document.getElementById('subErr');
-        const msgEl = document.getElementById('subMsg');
-        const btn = document.getElementById('completeAndGoClientBtn');
+        const nextAcc = Object.assign({}, existing, {
+          activated: true,
+          lang: existing.lang || 'ar',
+          subscriberName: card.subscriberName || fallbackName || 'مشترك سند',
+          contact: card.contact || fallbackContact,
+          deliveryChannelLabel: receipt.channelLabelAr || (fallbackContact.includes('@') ? 'البريد الإلكتروني المسجّل' : 'رقم الجوال المسجّل'),
+          welcomeMessage: emailWelcome ? emailWelcome.subject : 'مرحباً بك في منظومة سند العالمية',
+          cardCertificate: emailWelcome ? {
+            emailDispatchStatus: emailWelcome.deliveredToEmail
+              ? `تم إرسال رسالة الشكر والتقدير الرسمية بالبطاقة (${card.cardNumber}) والكود (${card.code}) إلى البريد: ${emailWelcome.emailAddress}`
+              : 'تم تسجيل بيانات البطاقة ورمز التحقق بنجاح.'
+          } : null,
+          activeLineIndex: Math.max(0, lines.length - 1),
+          lines
+        });
+
+        try { localStorage.setItem(ACC_KEY, JSON.stringify(nextAcc)); } catch (_) {}
+        location.href = data.targetScreen || '/client';
+      }
+
+      document.getElementById('subTierSel').addEventListener('change', syncSelectionSummary);
+      document.getElementById('subCountrySel').addEventListener('change', syncSelectionSummary);
+
+      document.getElementById('activateSubBtn').addEventListener('click', async () => {
+        const subscriberName = (document.getElementById('subNameInp').value || '').trim();
+        const contact = (document.getElementById('subContactInp').value || '').trim();
+        const countryCode = document.getElementById('subCountrySel').value;
+        const tier = document.getElementById('subTierSel').value;
 
         if (!contact) {
-          errEl.textContent = 'يرجى إدخال رقم الجوال أو البريد الإلكتروني للمتابعة.';
-          return;
-        }
-        if (email && !isValidEmail(email)) {
-          errEl.textContent = 'يرجى إدخال بريد إلكتروني صحيح (مثال: name@domain.com).';
-          return;
-        }
-        if (phone && !isValidPhone(phone)) {
-          errEl.textContent = 'يرجى إدخال رقم جوال صحيح (من 7 إلى 15 رقماً).';
+          document.getElementById('activationBox').textContent = 'يرجى إدخال البريد الإلكتروني أو رقم الجوال لإتمام الاشتراك.';
           return;
         }
 
-        const subscriberName = (document.getElementById('subName').value || '').trim() || 'مشترك سند';
-        const countryCode = ((document.getElementById('subCountry').value || 'INTL').trim() || 'INTL').toUpperCase();
-        const rawManualCard = (document.getElementById('genCardInp').value || '').replace(/\D/g, '').slice(0, 8);
-        const manualCard = rawManualCard.length === 8 && rawManualCard.startsWith('88') ? rawManualCard : '';
-        const rawManualCode = (document.getElementById('genCodeInp').value || '').replace(/\D/g, '').slice(0, 4);
-        const manualCode = rawManualCode.length === 4 ? rawManualCode : '';
-
-        if (rawManualCard && !manualCard) {
-          errEl.textContent = 'تنبيه: رقم البطاقة اليدوي يجب أن يكون 8 أرقام ويبدأ بـ 88 -- تم اعتماد توليد رقم مطابق تلقائياً.';
-        } else {
-          errEl.textContent = '';
+        document.getElementById('liveStatusPill').textContent = 'جاري الإصدار...';
+        try {
+          const res = await fetch('/api/onboarding/activate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              subscriberName: subscriberName || 'مشترك سند',
+              contact,
+              email: contact.includes('@') ? contact : '',
+              countryCode,
+              tier
+            })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            const welcomeText = data.emailWelcome && data.emailWelcome.deliveredToEmail
+              ? `\nرسالة البريد الرسمية:\n${data.emailWelcome.formalBodyAr}`
+              : '';
+            document.getElementById('activationBox').textContent =
+              `تم إصدار البطاقة ${data.card.cardNumber} ورمز التحقق ${data.card.code} بنجاح.${welcomeText}`;
+            persistAccountAndGoClient(data, subscriberName, contact);
+          } else {
+            document.getElementById('liveStatusPill').textContent = 'تنبيه';
+            document.getElementById('activationBox').textContent = data.error || 'تعذر إتمام الاشتراك حالياً.';
+          }
+        } catch (_) {
+          document.getElementById('liveStatusPill').textContent = 'إعادة المحاولة';
+          document.getElementById('activationBox').textContent = 'تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.';
         }
-
-        btn.disabled = true;
-        msgEl.textContent = 'جاري إصدار البطاقة الرقمية وتفعيل الخدمة...';
-
-        let card = null;
-        let receipt = null;
-        let cert = null;
-        let welcomeMsg = 'أهلاً بك في سند -- اتصال وذكاء اصطناعي وخدمات عابرة للحدود.';
-
-        const data = await fetchJsonWithTimeout('/api/onboarding/activate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            phone,
-            email,
-            contact,
-            countryCode,
-            tier: chosenTier,
-            isExtraLine: account.lines.length > 0,
-            subscriberName,
-            cardNumber: manualCard || undefined,
-            code: manualCode || undefined
-          })
-        });
-
-        if (data && data.ok) {
-          if (data.card) card = data.card;
-          if (data.dispatchReceipt) receipt = data.dispatchReceipt;
-          if (data.cardCertificate) cert = data.cardCertificate;
-          if (data.welcomeMessageAr) welcomeMsg = data.welcomeMessageAr;
-        }
-
-        const t = TIER_META[chosenTier] || TIER_META.POP;
-
-        const line = {
-          cardNumber: (card && card.cardNumber) || manualCard || generateCardNumberForTier(chosenTier),
-          code: (card && card.code) || manualCode || generateFourDigitCode(),
-          tier: (card && card.tier) || chosenTier,
-          countryCode: (card && card.countryCode) || countryCode,
-          contact,
-          createdAt: new Date().toISOString()
-        };
-
-        const finalCert = cert || {
-          subscriberName,
-          cardNumber: line.cardNumber,
-          verificationCode: line.code,
-          tierNameAr: t.name,
-          priceUsd: t.price,
-          specsAr: t.specs,
-          emailDispatchStatus: email
-            ? `تم تسجيل البطاقة وإرسال البيانات إلى البريد الإلكتروني (${email})`
-            : 'تم تسجيل البطاقة وإرسال الإشعار إلى وسيلة التواصل المسجّلة'
-        };
-
-        const existingIdx = account.lines.findIndex((x) => x && x.cardNumber === line.cardNumber);
-        if (existingIdx >= 0) {
-          account.lines[existingIdx] = Object.assign({}, account.lines[existingIdx], line);
-          account.activeLineIndex = existingIdx;
-        } else {
-          account.lines.push(line);
-          account.activeLineIndex = account.lines.length - 1;
-        }
-
-        account.activated = true;
-        account.subscriberName = subscriberName;
-        account.phone = phone;
-        account.email = email || (isValidEmail(contact) ? contact : (account.email || ''));
-        account.contact = contact;
-        account.welcomeMessage = welcomeMsg;
-        account.cardCertificate = finalCert;
-        account.deliveryChannelLabel = (receipt && receipt.channelLabelAr) ||
-          (email ? 'البريد الإلكتروني المسجّل' : 'رقم الجوال المسجّل');
-        saveAcc();
-        refreshExistingAccountNotice();
-
-        document.getElementById('certSubName').textContent = subscriberName;
-        document.getElementById('certCardNum').textContent = line.cardNumber;
-        document.getElementById('certCodeNum').textContent = line.code;
-        document.getElementById('certTierInfo').textContent = `${finalCert.tierNameAr} ($${Number(finalCert.priceUsd ?? t.price).toFixed(2)})`;
-        document.getElementById('certSpecsInfo').textContent = finalCert.specsAr || t.specs;
-        document.getElementById('certEmailStatus').textContent = finalCert.emailDispatchStatus || '';
-        document.getElementById('digitalCardCertificate').classList.remove('hidden');
-        document.getElementById('autoRedirectStatus').textContent = 'سيتم الانتقال تلقائياً إلى شاشة العملاء خلال ثانيتين...';
-        msgEl.textContent = `تم تفعيل البطاقة ${line.cardNumber} برمز التحقق ${line.code}.`;
-        btn.disabled = false;
-
-        if (redirectTimer) clearTimeout(redirectTimer);
-        redirectTimer = setTimeout(() => location.replace('/client'), 2000);
       });
 
-      document.getElementById('recoverNumberBtn').addEventListener('click', async () => {
+      document.getElementById('toggleRecoverBtn').addEventListener('click', () => {
+        document.getElementById('recoverBox').classList.toggle('hidden');
+      });
+
+      document.getElementById('recoverSubBtn').addEventListener('click', async () => {
         const contact = (document.getElementById('recContactInp').value || '').trim();
         const subscriberName = (document.getElementById('recNameInp').value || '').trim();
-        const msgEl = document.getElementById('recStatusMsg');
-        const btn = document.getElementById('recoverNumberBtn');
-
         if (!contact) {
-          msgEl.textContent = 'يرجى إدخال رقم الجوال أو البريد الإلكتروني المسجّل.';
+          document.getElementById('activationBox').textContent = 'أدخل البريد الإلكتروني أو رقم الجوال المسجّل للاستعادة.';
           return;
         }
-
-        btn.disabled = true;
-        msgEl.textContent = 'جاري البحث واستعادة الرقم وإصدار أحدث رمز تحقق...';
-
-        const data = await fetchJsonWithTimeout('/api/onboarding/recover', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contact, subscriberName })
-        });
-
-        btn.disabled = false;
-
-        if (data && data.ok && data.card) {
-          const wMsg = data.welcomeMessageAr || 'أهلاً بك في سند';
-          const recoveredLine = {
-            cardNumber: data.card.cardNumber,
-            code: data.card.code,
-            tier: data.card.tier || 'POP',
-            countryCode: data.card.countryCode || 'INTL',
-            contact
-          };
-          const idx = account.lines.findIndex((x) => x && x.cardNumber === recoveredLine.cardNumber);
-          if (idx >= 0) {
-            account.lines[idx] = Object.assign({}, account.lines[idx], recoveredLine);
-            account.activeLineIndex = idx;
+        try {
+          const res = await fetch('/api/onboarding/recover', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contact, subscriberName })
+          });
+          const data = await res.json();
+          if (data && data.ok) {
+            persistAccountAndGoClient(data, subscriberName, contact);
           } else {
-            account.lines.push(recoveredLine);
-            account.activeLineIndex = account.lines.length - 1;
+            document.getElementById('activationBox').textContent = data.error || 'تعذر الاستعادة.';
           }
-          account.activated = true;
-          account.subscriberName = data.card.subscriberName || subscriberName || account.subscriberName || 'مشترك سند';
-          account.contact = contact;
-          account.email = isValidEmail(contact) ? contact : (data.card.email || account.email || '');
-          account.welcomeMessage = wMsg;
-          account.cardCertificate = data.cardCertificate || account.cardCertificate;
-          account.deliveryChannelLabel = (data.dispatchReceipt && data.dispatchReceipt.channelLabelAr) || 'وسيلة التواصل المسجّلة';
-          saveAcc();
-          refreshExistingAccountNotice();
-
-          msgEl.textContent = `${wMsg} -- الرقم: ${data.card.cardNumber} وأحدث رمز تحقق: ${data.card.code}. جاري الانتقال...`;
-          if (redirectTimer) clearTimeout(redirectTimer);
-          redirectTimer = setTimeout(() => location.replace('/client'), 1100);
-        } else {
-          msgEl.textContent = (data && data.error) || 'تعذر العثور على الحساب أو إتمام الاستعادة.';
+        } catch (_) {
+          document.getElementById('activationBox').textContent = 'تعذر الاتصال بالخادم.';
         }
       });
 
-      fetchJsonWithTimeout('/api/status', { cache: 'no-store' }).then((d) => {
-        if (d && d.maintenance && d.maintenance.enabled) {
-          document.getElementById('maintenanceMsg').textContent = d.maintenance.messageAr || '';
-          document.getElementById('maintenanceScreen').classList.remove('hidden');
-          document.getElementById('onboardingMain').classList.add('hidden');
-        }
-      });
+      (async () => {
+        syncSelectionSummary();
+        try {
+          const r = await fetch('/api/status', { cache: 'no-store' });
+          const d = await r.json();
+          if (d && d.ok && d.protocolConfig && d.protocolConfig.hasExemptCountries) {
+            exemptCountries = ['YE'];
+            syncSelectionSummary();
+          }
+        } catch (_) {}
+      })();
     })();
   </script>
 </body>

@@ -1,4 +1,6 @@
 (() => {
+  'use strict';
+
   const STORAGE_KEY = 'sanad_v9_state';
   const LEGACY_KEYS = ['sanad897_state', 'sanad896_state', 'sanad895_state', 'sanad891_state', 'sanad88_state'];
 
@@ -6,12 +8,13 @@
     if (!raw) return '';
     const s = String(raw).trim();
     if (!s) return '';
+    if (/^88\d{6}$/.test(s)) return s;
     if (s.startsWith('+')) {
       const digits = s.slice(1).replace(/[^0-9]/g, '');
       return digits ? `+${digits}` : '';
     }
     const digits = s.replace(/[^0-9]/g, '');
-    if (digits.length >= 6) return `+${digits}`;
+    if (digits.length >= 8) return `+${digits}`;
     return s.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
   }
 
@@ -28,45 +31,35 @@
       connectionState: 'connecting', // connected | connecting | reconnecting | offline
       lastSyncAt: 0,
       lastServerSyncCursor: 0,
-      activeAccountId: '+967770000001',
+      activeAccountId: '88100001',
       accounts: [
         {
-          id: '+967770000001',
+          id: '88100001',
           name: 'حساب سند الأساسي',
-          role: 'مدير النظام والدعم',
+          role: 'مشترك سند',
           verified: true
         }
       ],
-      selectedPeerId: '+967770000002',
-      selectedGroupId: 'grp-support-main',
-      contacts: [
-        { id: '+967770000002', name: 'عبدالله عسيلو', role: 'شريك تقني', blocked: false, favorite: true },
-        { id: '+967770000003', name: 'دعم عملاء سند', role: 'خدمة العملاء', blocked: false, favorite: true }
-      ],
+      selectedPeerId: '',
+      selectedGroupId: 'grp-global',
+      contacts: [],
       groups: [
         {
-          id: 'grp-support-main',
-          name: 'مجموعة سند وخدمة العملاء',
-          description: 'متابعة التحديثات وطلبات العملاء والمكالمات الجماعية',
-          members: ['+967770000001', '+967770000002', '+967770000003'],
-          admins: ['+967770000001']
-        }
-      ],
-      messages: [
+          id: 'grp-support',
+          name: 'الدعم والسنترال التلقائي',
+          description: 'متابعة التحديثات وطلبات العملاء',
+          members: ['88100001'],
+          admins: ['88100001']
+        },
         {
-          id: 'welcome-msg-1',
-          clientMsgId: 'welcome-msg-1',
-          from: '+967770000003',
-          fromName: 'دعم عملاء سند',
-          to: '+967770000001',
-          groupId: '',
-          channel: 'direct',
-          kind: 'text',
-          text: 'مرحباً بك في سند AI الإصدار 9.0.0 — المنظومة الموحدة للدردشة والمجموعات والمكالمات وخدمة العملاء الذكية.',
-          status: 'read',
-          timestamp: Date.now() - 60000
+          id: 'grp-global',
+          name: 'القناة العامة',
+          description: 'التواصل العام والمجموعات',
+          members: ['88100001'],
+          admins: ['88100001']
         }
       ],
+      messages: [],
       outbox: [],
       presence: {},
       unreadByPane: {
@@ -80,33 +73,11 @@
       aiHistory: [
         {
           role: 'assistant',
-          text: 'أهلاً بك في مساعد سند AI لخدمة العملاء. يمكنك طلب تلخيص محادثة، تصنيف شكوى أو طلب، أو صياغة رد احترافي.',
+          text: 'أهلاً بك في مساعد سند AI. يمكنك طلب تلخيص محادثة، ترجمة فورية، أو صياغة رد واضح.',
           ts: Date.now()
         }
       ]
     };
-  }
-
-  function loadInitialState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return mergeWithDefault(parsed);
-      }
-      for (const oldKey of LEGACY_KEYS) {
-        const oldRaw = localStorage.getItem(oldKey);
-        if (oldRaw) {
-          const parsed = JSON.parse(oldRaw);
-          const migrated = mergeWithDefault(parsed);
-          saveState(migrated);
-          return migrated;
-        }
-      }
-    } catch (_) {}
-    const fresh = defaultState();
-    saveState(fresh);
-    return fresh;
   }
 
   function mergeWithDefault(parsed) {
@@ -116,7 +87,7 @@
       ...(parsed || {}),
       version: '9.0.0',
       accounts: Array.isArray(parsed?.accounts) && parsed.accounts.length ? parsed.accounts : def.accounts,
-      contacts: Array.isArray(parsed?.contacts) && parsed.contacts.length ? parsed.contacts : def.contacts,
+      contacts: Array.isArray(parsed?.contacts) ? parsed.contacts : def.contacts,
       groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : def.groups,
       messages: Array.isArray(parsed?.messages) ? parsed.messages : def.messages,
       outbox: Array.isArray(parsed?.outbox) ? parsed.outbox : [],
@@ -136,6 +107,26 @@
     return merged;
   }
 
+  function loadInitialState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        return mergeWithDefault(JSON.parse(raw));
+      }
+      for (const oldKey of LEGACY_KEYS) {
+        const oldRaw = localStorage.getItem(oldKey);
+        if (oldRaw) {
+          const migrated = mergeWithDefault(JSON.parse(oldRaw));
+          saveState(migrated);
+          return migrated;
+        }
+      }
+    } catch (_) {}
+    const fresh = defaultState();
+    saveState(fresh);
+    return fresh;
+  }
+
   let state = loadInitialState();
   const listeners = new Set();
 
@@ -151,7 +142,10 @@
   }
 
   function setState(updater, reason = 'update') {
-    const next = typeof updater === 'function' ? updater(state) : { ...state, ...updater };
+    const base = typeof structuredClone === 'function'
+      ? structuredClone(state)
+      : JSON.parse(JSON.stringify(state));
+    const next = typeof updater === 'function' ? updater(base) : { ...base, ...updater };
     saveState(next);
     for (const fn of listeners) {
       try { fn(state, reason); } catch (_) {}
@@ -176,9 +170,11 @@
     if (p.online) return { online: true, label: 'متصل الآن' };
     if (p.lastSeen) {
       const dt = new Date(p.lastSeen);
+      const sameDay = dt.toDateString() === new Date().toDateString();
+      const timeStr = dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
       return {
         online: false,
-        label: `آخر ظهور ${dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`
+        label: sameDay ? `آخر ظهور ${timeStr}` : `آخر ظهور ${dt.toLocaleDateString('ar-EG')} ${timeStr}`
       };
     }
     return { online: false, label: 'غير متصل' };

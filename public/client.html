@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
-  <title>سند — شاشة استخدام العملاء (/client)</title>
+  <title>سند -- شاشة استخدام العملاء (/client)</title>
   <style>
     :root {
       --bg: #070c16;
@@ -103,6 +103,7 @@
     }
     button.sec { background: #1e293b; border: 1px solid var(--border); }
     button.gold { background: var(--gold); }
+    button.mini { padding: 3px 8px; font-size: 11px; border-radius: 6px; }
     .line-chip {
       display: inline-flex;
       align-items: center;
@@ -197,6 +198,10 @@
         <option value="en">English</option>
         <option value="zh">中文</option>
         <option value="fr">Français</option>
+        <option value="es">Español</option>
+        <option value="ru">Русский</option>
+        <option value="tr">Türkçe</option>
+        <option value="hi">हिन्दी</option>
       </select>
       <span class="pill" id="netPill">متصل</span>
     </div>
@@ -251,10 +256,10 @@
           <div>
             <label style="font-size:12px;">فئة رقم سند (إذا اخترت رقم سند 88)</label>
             <select id="extraTierSel">
-              <option value="POP">الفئة الأولى — $1</option>
-              <option value="BET">الفئة الثانية — $2.5</option>
-              <option value="T3">الفئة الثالثة — $5</option>
-              <option value="VIP">الفئة الرابعة — $10</option>
+              <option value="POP">الفئة الأولى -- $1</option>
+              <option value="BET">الفئة الثانية -- $2.5</option>
+              <option value="T3">الفئة الثالثة -- $5</option>
+              <option value="VIP">الفئة الرابعة -- $10</option>
             </select>
           </div>
         </div>
@@ -272,13 +277,13 @@
         <input id="chatSearch" type="search" placeholder="بحث في المحادثات..." style="flex:1 1 180px;margin-top:0;" />
         <select id="translateTargetLang" style="width:auto;margin-top:0;padding:8px 10px;font-size:12px;">
           <option value="en">ترجمة رسمية مباشرة → English</option>
-        <option value="zh">ترجمة رسمية مباشرة → 中文 (صيني)</option>
-        <option value="fr">ترجمة رسمية مباشرة → Français</option>
-        <option value="es">ترجمة رسمية مباشرة → Español (إسباني)</option>
-        <option value="ru">ترجمة رسمية مباشرة → Русский (روسي)</option>
-        <option value="tr">ترجمة رسمية مباشرة → Türkçe (تركي)</option>
-        <option value="hi">ترجمة رسمية مباشرة → हिन्दी (هندي)</option>
-        <option value="ar">ترجمة رسمية مباشرة → العربية</option>
+          <option value="zh">ترجمة رسمية مباشرة → 中文 (صيني)</option>
+          <option value="fr">ترجمة رسمية مباشرة → Français</option>
+          <option value="es">ترجمة رسمية مباشرة → Español (إسباني)</option>
+          <option value="ru">ترجمة رسمية مباشرة → Русский (روسي)</option>
+          <option value="tr">ترجمة رسمية مباشرة → Türkçe (تركي)</option>
+          <option value="hi">ترجمة رسمية مباشرة → हिन्दी (هندي)</option>
+          <option value="ar">ترجمة رسمية مباشرة → العربية</option>
         </select>
         <button type="button" class="sec" id="toggleCreateGroup">+ مجموعة</button>
       </div>
@@ -404,7 +409,11 @@
         ar: { dir: 'rtl', brand: 'سند', sub: 'منظومة اتصال وأعمال وخدمات عالمية متكاملة', chats: 'الدردشات', calls: 'المكالمات', ai: 'سند AI', biz: 'البورصة والأعمال', srv: 'الخدمات والراديو', online: 'متصل' },
         en: { dir: 'ltr', brand: 'SANAD', sub: 'Integrated Global Communication, Bourse & Services', chats: 'Chats', calls: 'Calls', ai: 'Sanad AI', biz: 'Bourse & Business', srv: 'Services & Radio', online: 'Connected' },
         zh: { dir: 'ltr', brand: 'SANAD', sub: '综合全球通信、证券与服务平台', chats: '聊天', calls: '通话', ai: 'Sanad AI', biz: '证券与商务', srv: '服务与广播', online: '已连接' },
-        fr: { dir: 'ltr', brand: 'SANAD', sub: 'Plateforme Globale : Communication, Bourse & Services', chats: 'Discussions', calls: 'Appels', ai: 'Sanad AI', biz: 'Bourse & Affaires', srv: 'Services & Radio', online: 'Connecté' }
+        fr: { dir: 'ltr', brand: 'SANAD', sub: 'Plateforme Globale : Communication, Bourse & Services', chats: 'Discussions', calls: 'Appels', ai: 'Sanad AI', biz: 'Bourse & Affaires', srv: 'Services & Radio', online: 'Connecté' },
+        es: { dir: 'ltr', brand: 'SANAD', sub: 'Plataforma Global de Comunicación, Bolsa y Servicios', chats: 'Chats', calls: 'Llamadas', ai: 'Sanad AI', biz: 'Bolsa y Negocios', srv: 'Servicios y Radio', online: 'Conectado' },
+        ru: { dir: 'ltr', brand: 'SANAD', sub: 'Единая система связи, биржи и сервисов', chats: 'Чаты', calls: 'Звонки', ai: 'Sanad AI', biz: 'Биржа и бизнес', srv: 'Сервисы и радио', online: 'На связи' },
+        tr: { dir: 'ltr', brand: 'SANAD', sub: 'Entegre Küresel İletişim, Borsa ve Hizmetler', chats: 'Sohbetler', calls: 'Aramalar', ai: 'Sanad AI', biz: 'Borsa ve İş', srv: 'Hizmetler ve Radyo', online: 'Bağlı' },
+        hi: { dir: 'ltr', brand: 'SANAD', sub: 'एकीकृत वैश्विक संचार, बाज़ार और सेवाएँ', chats: 'चैट', calls: 'कॉल', ai: 'Sanad AI', biz: 'बाज़ार और व्यापार', srv: 'सेवाएँ और रेडियो', online: 'जुड़ा हुआ' }
       };
 
       let currentChannel = '';
@@ -437,7 +446,7 @@
             senderId: '88907820',
             senderName: 'سند',
             text: 'مرحباً بك في منظومة سند العالمية المتكاملة.',
-            formalTranslation: 'Formal Translation (EN): In official correspondence regarding this matter — Welcome to the integrated Sanad global system.',
+            formalTranslation: 'Formal Translation (EN): In official correspondence regarding this matter -- Welcome to the integrated Sanad global system.',
             time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
           }
         ],
@@ -529,7 +538,7 @@
         const ext = (appState.contacts || []).filter((c) => c.kind === 'external_line');
         extList.innerHTML = ext.length
           ? '<div style="color:#94a3b8;margin-bottom:4px;">أرقام الشركات / جهات المراسلة المضافة:</div>' +
-            ext.map((x) => `<div style="padding:3px 0;"><strong class="ltr">${esc(x.id)}</strong> — ${esc(x.name)}</div>`).join('')
+            ext.map((x) => `<div style="padding:3px 0;"><strong class="ltr">${esc(x.id)}</strong> -- ${esc(x.name)}</div>`).join('')
           : '';
       }
 
@@ -624,14 +633,14 @@
 
       function localFormalTranslation(text, targetLang) {
         const map = {
-          zh: `官方协议译文 (ZH) [SANAD 卫星与人工智能]：关于此事项的正式通信如下——${text}。`,
-          fr: `Traduction Officielle du Protocole (FR) [SANAD Satellite & IA] : Dans le cadre de cette communication officielle — ${text}.`,
-          es: `Traducción Oficial del Protocolo (ES) [SANAD Satélite e IA] : En correspondencia oficial sobre este asunto — ${text}.`,
-          ru: `Официальный перевод протокола (RU) [SANAD Спутник и ИИ] : В рамках официальной переписки по данному вопросу — ${text}.`,
-          tr: `Resmi Protokol Çevirisi (TR) [SANAD Uydu ve Yapay Zeka] : Bu konudaki resmi yazışma kapsamında — ${text}.`,
-          hi: `आधिकारिक प्रोटोकॉल अनुवाद (HI) [SANAD सैटेलाइट और एआई] : इस विषय से संबंधित औपचारिक पत्राचार में — ${text}।`,
-          ar: `الترجمة الرسمية المعتمدة (AR) [منظومة سند — الأقمار الصناعية والذكاء الاصطناعي]: في سياق هذا التواصل الرسمي — ${text}.`,
-          en: `Official Protocol Translation (EN) [SANAD Satellite & AI]: In formal correspondence regarding this matter — ${text}.`
+          zh: `正式译文 (ZH)：关于此事项的正式通信如下----${text}。`,
+          fr: `Traduction officielle (FR) : Dans le cadre de cette communication officielle -- ${text}.`,
+          es: `Traducción oficial (ES): En correspondencia formal sobre este asunto -- ${text}.`,
+          ru: `Официальный перевод (RU): В рамках официальной переписки по данному вопросу -- ${text}.`,
+          tr: `Resmi çeviri (TR): Bu konudaki resmi yazışma kapsamında -- ${text}.`,
+          hi: `आधिकारिक अनुवाद (HI): इस विषय से संबंधित औपचारिक पत्राचार में -- ${text}।`,
+          ar: `الترجمة الرسمية (AR): في سياق هذا التواصل الرسمي -- ${text}.`,
+          en: `Formal Translation (EN): In official correspondence regarding this matter -- ${text}.`
         };
         return map[targetLang] || map.en;
       }
@@ -656,10 +665,28 @@
               <div style="font-weight:700;font-size:12px;color:#5eead4;">${esc(m.senderName || m.senderId)}</div>
               <div style="margin-top:2px;">${esc(m.text)}</div>
               <div style="font-size:12px;color:#fde68a;margin-top:5px;">${esc(trText)}</div>
-              <div class="ltr" style="font-size:11px;color:#94a3b8;margin-top:3px;">${esc(m.time || '')}</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+                <span class="ltr" style="font-size:11px;color:#94a3b8;">${esc(m.time || '')}</span>
+                <button type="button" class="sec mini copy-tr-btn" data-tr="${esc(trText)}">نسخ</button>
+              </div>
             </div>
           `;
         }).join('');
+
+        feed.querySelectorAll('.copy-tr-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const val = btn.getAttribute('data-tr') || '';
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(val);
+                const old = btn.textContent;
+                btn.textContent = 'تم';
+                setTimeout(() => { btn.textContent = old; }, 1000);
+              }
+            } catch (_) {}
+          });
+        });
+
         feed.scrollTop = feed.scrollHeight;
       }
 
@@ -872,7 +899,8 @@
               }
               if (pkt.type === 'chat_message' && pkt.message) {
                 const active = getActiveLine();
-                if (pkt.message.senderId !== active.cardNumber) {
+                const exists = appState.messages.some((m) => m.id && m.id === pkt.message.id);
+                if (!exists && pkt.message.senderId !== active.cardNumber) {
                   appState.messages.push(pkt.message);
                   saveState();
                   renderMessages();
@@ -893,11 +921,24 @@
           const res = await fetch('/api/status', { cache: 'no-store' });
           const data = await res.json();
           if (data && data.ok) {
+            if (Array.isArray(data.groups) && data.groups.length) {
+              appState.groups = data.groups;
+            }
+            if (Array.isArray(data.messages) && data.messages.length) {
+              const mapById = new Map();
+              [...appState.messages, ...data.messages].forEach((m) => {
+                if (m && m.id) mapById.set(m.id, m);
+              });
+              appState.messages = Array.from(mapById.values()).slice(-500);
+            }
             if (data.services) {
               appState.services = Object.assign({}, appState.services, data.services);
-              saveState();
-              renderServices();
             }
+            saveState();
+            renderPeers();
+            renderMessages();
+            renderServices();
+
             if (data.maintenance && data.maintenance.enabled) {
               document.getElementById('maintenanceMsg').textContent = data.maintenance.messageAr || '';
               document.getElementById('maintenanceScreen').classList.remove('hidden');

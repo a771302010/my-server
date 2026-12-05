@@ -1,10 +1,12 @@
 /**
- * sanad-radio-service.js
+ * sanad-radio-service.js (v19.9.0)
  * وحدة راديو سند والأذان الآلي المستقلة والمرتبطة بالسيرفر
  * تعتمد على GPS / المدينة / المنطقة الزمنية ومواقيت حقيقية وبث صوتي حقيقي
  */
 (function (global) {
     'use strict';
+
+    const AUTO_ADHAN_STORAGE_KEY = 'sanad_radio_auto_adhan_v19_9';
 
     function resolveDefaultTracks(customTracks) {
         if (Array.isArray(customTracks) && customTracks.length) {
@@ -51,6 +53,25 @@
         return '/' + val.replace(/^\.?\//, '');
     }
 
+    function readSavedAutoAdhan(fallbackEnabled) {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const saved = localStorage.getItem(AUTO_ADHAN_STORAGE_KEY);
+                if (saved === 'true') return true;
+                if (saved === 'false') return false;
+            }
+        } catch (_) {}
+        return Boolean(fallbackEnabled);
+    }
+
+    function writeSavedAutoAdhan(enabled) {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(AUTO_ADHAN_STORAGE_KEY, String(Boolean(enabled)));
+            }
+        } catch (_) {}
+    }
+
     class SanadRadioService {
         constructor(options = {}) {
             this.apiBase = options.apiBase || '/api/radio';
@@ -60,19 +81,21 @@
             this.onStatusMessage = typeof options.onStatusMessage === 'function' ? options.onStatusMessage : null;
 
             const defaultTz = (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
-                ? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
-                : 'UTC';
+                ? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden')
+                : 'Asia/Aden';
+
+            const initialAutoAdhan = readSavedAutoAdhan(options.autoAdhanEnabled !== false);
 
             this.state = {
                 playing: false,
                 mode: 'idle', // idle | radio | pre_adhan | adhan | quran
                 stationId: 'sanad_main',
                 stationName: 'إذاعة سند',
-                autoAdhanEnabled: options.autoAdhanEnabled !== false,
+                autoAdhanEnabled: initialAutoAdhan,
                 locationSource: 'auto', // gps | city | timezone
-                cityLabel: 'الموقع الحالي',
-                latitude: null,
-                longitude: null,
+                cityLabel: 'عتق • اليمن',
+                latitude: 14.5167,
+                longitude: 46.8333,
                 timezone: defaultTz,
                 method: Number.isFinite(Number(options.method)) ? Number(options.method) : 4,
                 timings: null,
@@ -93,12 +116,16 @@
             this._sessionToken = 0;
         }
 
+        getState() {
+            return Object.assign({}, this.state);
+        }
+
         _emitStatus(msg) {
             if (this.onStatusMessage) this.onStatusMessage(msg);
         }
 
         _emitState() {
-            if (this.onStateChange) this.onStateChange(Object.assign({}, this.state));
+            if (this.onStateChange) this.onStateChange(this.getState());
         }
 
         _toWesternDigits(str) {
@@ -157,10 +184,12 @@
         }
 
         setAutoAdhanEnabled(enabled) {
-            this.state.autoAdhanEnabled = Boolean(enabled);
+            const flag = Boolean(enabled);
+            this.state.autoAdhanEnabled = flag;
+            writeSavedAutoAdhan(flag);
             this._emitState();
             this.reportStateToServer('auto_adhan_toggled');
-            if (this.state.autoAdhanEnabled) {
+            if (flag) {
                 this.evaluateAutoAdhanTick();
             }
         }
@@ -250,7 +279,7 @@
 
         async detectUserLocationAndSchedule(explicitCoords = null, explicitLabel = null, methodOverride = null) {
             if (typeof Intl !== 'undefined' && Intl.DateTimeFormat) {
-                this.state.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || this.state.timezone || 'UTC';
+                this.state.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || this.state.timezone || 'Asia/Aden';
             }
 
             let lat = explicitCoords ? Number(explicitCoords.lat) : null;
@@ -268,9 +297,9 @@
                     label = geoName || `موقع GPS (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
                 } else {
                     this.state.locationSource = 'timezone';
-                    lat = 21.3891;
-                    lon = 39.8579;
-                    label = `المنطقة الزمنية: ${this.state.timezone} (مرجع توقيت مكة)`;
+                    lat = 14.5167;
+                    lon = 46.8333;
+                    label = `عتق • اليمن (${this.state.timezone})`;
                 }
             } else {
                 this.state.locationSource = 'city';
@@ -296,9 +325,14 @@
             );
         }
 
+        async refreshSchedule() {
+            await this.fetchPrayerScheduleForCurrentLocation();
+            this._emitState();
+        }
+
         async fetchPrayerScheduleForCurrentLocation() {
             if (!Number.isFinite(this.state.latitude) || !Number.isFinite(this.state.longitude)) return;
-            const tz = encodeURIComponent(this.state.timezone || 'UTC');
+            const tz = encodeURIComponent(this.state.timezone || 'Asia/Aden');
             const url = `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(this.state.latitude)}&longitude=${encodeURIComponent(this.state.longitude)}&method=${encodeURIComponent(this.state.method)}&timezonestring=${tz}`;
 
             try {

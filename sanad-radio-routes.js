@@ -1,10 +1,11 @@
 /**
- * sanad-radio-routes.js
+ * sanad-radio-routes.js (v19.9.0)
  * ريسيفرات (Routes) خاصة براديو سند والأذان والتحكم من السيرفر
  * تُربط بملف السيرفر الأساسي عبر handleSanadRadioApi دون التأثير على بقية المسارات أو الخدمات
  */
 'use strict';
 
+const RADIO_ROUTES_VERSION = '19.9.0';
 const MAX_RADIO_BODY_BYTES = 1024 * 1024;
 const MAX_RADIO_TRACKS = 50;
 
@@ -48,8 +49,8 @@ function cloneDefaultConfig() {
 
 function isSafeMediaUrl(rawUrl) {
     const val = String(rawUrl || '').trim();
-    if (!val) return false;
-    if (val.startsWith('/') && !val.startsWith('//')) return true;
+    if (!val || val.length > 512) return false;
+    if (val.startsWith('/') && !val.startsWith('//') && !val.includes('..')) return true;
     try {
         const parsed = new URL(val);
         return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -85,6 +86,9 @@ function sanitizeClientState(rawState) {
     const lat = Number(rawState.latitude);
     const lon = Number(rawState.longitude);
     const trackIdx = Number(rawState.currentTrackIndex);
+    const marketNote =
+        typeof rawState.marketNote === 'string' ? rawState.marketNote.trim().slice(0, 240) : '';
+
     return {
         playing: Boolean(rawState.playing),
         mode: String(rawState.mode || 'idle').trim().slice(0, 32),
@@ -93,12 +97,14 @@ function sanitizeClientState(rawState) {
         cityLabel: String(rawState.cityLabel || '').trim().slice(0, 120),
         latitude: Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : null,
         longitude: Number.isFinite(lon) && lon >= -180 && lon <= 180 ? lon : null,
-        timezone: String(rawState.timezone || 'UTC').trim().slice(0, 64),
-        autoAdhanEnabled: rawState.autoAdhanEnabled !== false
+        timezone: String(rawState.timezone || 'Asia/Aden').trim().slice(0, 64),
+        autoAdhanEnabled: rawState.autoAdhanEnabled !== false,
+        marketNote
     };
 }
 
 const radioRuntimeStore = {
+    version: RADIO_ROUTES_VERSION,
     config: cloneDefaultConfig(),
     lastClientState: null,
     lastEvent: null,
@@ -177,17 +183,16 @@ function readJsonBody(req, maxBytes = MAX_RADIO_BODY_BYTES) {
 
 function sendJson(res, statusCode, payload, isHead = false) {
     if (!res || res.headersSent || res.writableEnded || res.finished) return;
+    const bodyStr = isHead ? '' : JSON.stringify(payload);
     const headers = {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
     };
-    if (isHead) {
-        res.writeHead(statusCode, headers);
-        res.end();
-        return;
+    if (!isHead) {
+        headers['Content-Length'] = Buffer.byteLength(bodyStr, 'utf8');
     }
     res.writeHead(statusCode, headers);
-    res.end(JSON.stringify(payload));
+    res.end(isHead ? undefined : bodyStr);
 }
 
 async function handleSanadRadioApi(req, res, pathname) {
@@ -211,6 +216,29 @@ async function handleSanadRadioApi(req, res, pathname) {
         return true;
     }
 
+    if (cleanPath === '/api/radio/status') {
+        if (effectiveMethod === 'GET') {
+            sendJson(
+                res,
+                200,
+                {
+                    ok: true,
+                    version: RADIO_ROUTES_VERSION,
+                    tracksCount: Array.isArray(radioRuntimeStore.config.tracks)
+                        ? radioRuntimeStore.config.tracks.length
+                        : 0,
+                    hasClientState: Boolean(radioRuntimeStore.lastClientState),
+                    lastEvent: radioRuntimeStore.lastEvent,
+                    updatedAt: radioRuntimeStore.updatedAt
+                },
+                isHead
+            );
+            return true;
+        }
+        sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+        return true;
+    }
+
     if (cleanPath === '/api/radio/config') {
         if (effectiveMethod === 'GET') {
             sendJson(
@@ -218,6 +246,7 @@ async function handleSanadRadioApi(req, res, pathname) {
                 200,
                 {
                     ok: true,
+                    version: RADIO_ROUTES_VERSION,
                     config: radioRuntimeStore.config,
                     updatedAt: radioRuntimeStore.configUpdatedAt || radioRuntimeStore.updatedAt
                 },
@@ -289,6 +318,7 @@ async function handleSanadRadioApi(req, res, pathname) {
                 200,
                 {
                     ok: true,
+                    version: RADIO_ROUTES_VERSION,
                     state: radioRuntimeStore.lastClientState,
                     lastEvent: radioRuntimeStore.lastEvent,
                     updatedAt: radioRuntimeStore.stateUpdatedAt || radioRuntimeStore.updatedAt
@@ -306,7 +336,16 @@ async function handleSanadRadioApi(req, res, pathname) {
                     return true;
                 }
                 const rawState = 'state' in body ? body.state : body;
-                radioRuntimeStore.lastClientState = sanitizeClientState(rawState);
+                const prevState = radioRuntimeStore.lastClientState || {};
+                const nextState = sanitizeClientState(rawState);
+                if (nextState && !nextState.marketNote && prevState.marketNote) {
+                    nextState.marketNote = prevState.marketNote;
+                }
+                if (typeof body.marketNote === 'string' && nextState) {
+                    nextState.marketNote = body.marketNote.trim().slice(0, 240);
+                }
+
+                radioRuntimeStore.lastClientState = nextState;
                 radioRuntimeStore.lastEvent =
                     typeof body.event === 'string' && body.event.trim()
                         ? body.event.trim().slice(0, 64)

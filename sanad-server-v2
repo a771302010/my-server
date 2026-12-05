@@ -3,26 +3,149 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>منظومة سند -- لوحة الإدارة</title>
+  <title>منظومة سند -- لوحة الإدارة (v19.9.0)</title>
   <style>
-    body { font-family: Tahoma, Arial, sans-serif; background: #111827; color: #f9fafb; margin: 0; padding: 20px; }
-    .box { max-width: 720px; margin: 20px auto; background: #1f2937; border: 1px solid #374151; border-radius: 12px; padding: 20px; }
-    h1 { margin: 0 0 12px; font-size: 20px; color: #f59e0b; }
-    label { display: block; margin-top: 10px; font-size: 13px; color: #e5e7eb; }
-    input, select, button { padding: 10px; border-radius: 8px; border: 1px solid #4b5563; margin-top: 8px; font-family: inherit; }
-    input, select { width: 100%; box-sizing: border-box; background: #111827; color: #fff; }
-    .secret-row { display: flex; gap: 8px; align-items: center; }
-    .secret-row input { flex: 1; }
-    .secret-row button { margin-top: 8px; background: #374151; border: 1px solid #4b5563; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-    button { background: #d97706; color: #fff; border: 0; font-weight: bold; cursor: pointer; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    pre { background: #111827; padding: 12px; border-radius: 8px; overflow: auto; font-size: 12px; direction: ltr; text-align: left; margin-top: 14px; max-height: 360px; }
+    body {
+      font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
+      background: #111827;
+      color: #f9fafb;
+      margin: 0;
+      padding: 20px;
+    }
+    .box {
+      max-width: 760px;
+      margin: 20px auto;
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      color: #f59e0b;
+    }
+    .ver-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      font-size: 13px;
+      color: #e5e7eb;
+    }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #4b5563;
+      margin-top: 6px;
+      font-family: inherit;
+      font-size: 13.5px;
+    }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      background: #111827;
+      color: #fff;
+    }
+    .secret-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .secret-row input {
+      flex: 1;
+      margin-top: 6px;
+    }
+    .secret-row button {
+      margin-top: 6px;
+      background: #374151;
+      border: 1px solid #4b5563;
+      color: #f9fafb;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button.primary {
+      background: #d97706;
+      color: #fff;
+      border: 0;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #0284c7;
+      color: #fff;
+      border: 0;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.ghost {
+      background: #374151;
+      color: #e5e7eb;
+      border: 1px solid #4b5563;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #111827;
+      border: 1px solid #374151;
+      font-size: 12.5px;
+      color: #d1d5db;
+    }
+    .summary-strip strong {
+      color: #fbbf24;
+    }
+    pre {
+      background: #111827;
+      border: 1px solid #374151;
+      padding: 12px;
+      border-radius: 8px;
+      overflow: auto;
+      font-size: 12px;
+      direction: ltr;
+      text-align: left;
+      margin-top: 10px;
+      max-height: 360px;
+    }
   </style>
 </head>
 <body>
   <div class="box">
-    <h1>لوحة إدارة منظومة سند (مسار الإدارة المفصول /admin)</h1>
+    <div class="head-row">
+      <h1>لوحة إدارة منظومة سند (مسار الإدارة المفصول /admin)</h1>
+      <span class="ver-badge">Sanad v19.9.0</span>
+    </div>
 
     <label for="adminSecret">رمز الإدارة (Admin Secret)</label>
     <div class="secret-row">
@@ -42,9 +165,19 @@
       <option value="SPECIAL">الرقم الخاص (SPECIAL)</option>
     </select>
 
+    <label for="customNumberInput">رقم مخصص اختياري (يُستخدم عند الحاجة لرقم محدد أو خاص)</label>
+    <input id="customNumberInput" placeholder="مثال: 88888888 أو اتركه فارغاً للتوليد التلقائي" />
+
     <div class="actions">
-      <button id="issueBtn" type="button">إصدار بطاقة جديدة</button>
-      <button id="loadBtn" type="button">تحديث البطاقات وسجل السنترال</button>
+      <button id="issueBtn" class="primary" type="button">إصدار بطاقة جديدة</button>
+      <button id="loadBtn" class="secondary" type="button">تحديث البطاقات وسجل السنترال</button>
+      <button id="clearOutBtn" class="ghost" type="button">مسح المخرجات</button>
+    </div>
+
+    <div id="adminSummary" class="summary-strip">
+      <span>الحالة: <strong>جاهز</strong></span>
+      <span>•</span>
+      <span>النظام: <strong>v19.9.0</strong></span>
     </div>
 
     <pre id="out">جاهز...</pre>
@@ -54,16 +187,54 @@
     (() => {
       'use strict';
 
+      const STORAGE_SECRET_KEY = 'sanad_admin_secret_v19_9';
       const out = document.getElementById('out');
+      const summary = document.getElementById('adminSummary');
       const issueBtn = document.getElementById('issueBtn');
       const loadBtn = document.getElementById('loadBtn');
+      const clearOutBtn = document.getElementById('clearOutBtn');
       const toggleSecretBtn = document.getElementById('toggleSecretBtn');
       const subNameInput = document.getElementById('subName');
       const tierSelect = document.getElementById('tierSelect');
+      const customNumberInput = document.getElementById('customNumberInput');
       const adminSecretInput = document.getElementById('adminSecret');
+
+      try {
+        const savedSecret = sessionStorage.getItem(STORAGE_SECRET_KEY);
+        if (savedSecret && adminSecretInput) {
+          adminSecretInput.value = savedSecret;
+        }
+      } catch (_) {}
 
       function getSecret() {
         return String(adminSecretInput ? adminSecretInput.value : '').trim();
+      }
+
+      function persistSecret(val) {
+        if (!val) return;
+        try {
+          sessionStorage.setItem(STORAGE_SECRET_KEY, val);
+        } catch (_) {}
+      }
+
+      function updateSummary(statusText, resultObj) {
+        if (!summary) return;
+        const data = resultObj && resultObj.data ? resultObj.data : {};
+        const card = data.card || data.account || null;
+        const cardsList = Array.isArray(data.cards) ? data.cards : [];
+        const parts = [`الحالة: <strong>${statusText}</strong>`];
+
+        if (resultObj && typeof resultObj.httpStatus === 'number') {
+          parts.push(`HTTP: <strong>${resultObj.httpStatus}</strong>`);
+        }
+        if (card && (card.cardNumber || card.sanadNumber)) {
+          parts.push(`الرقم: <strong>${card.cardNumber || card.sanadNumber}</strong>`);
+        }
+        if (cardsList.length > 0) {
+          parts.push(`عدد البطاقات: <strong>${cardsList.length}</strong>`);
+        }
+
+        summary.innerHTML = parts.join(' <span>•</span> ');
       }
 
       async function readApiResponse(res) {
@@ -86,10 +257,12 @@
         try {
           await fn();
         } catch (err) {
-          out.textContent = JSON.stringify({
+          const errPayload = {
             ok: false,
             error: err && err.message ? err.message : 'Network error'
-          }, null, 2);
+          };
+          updateSummary('خطأ في الاتصال', errPayload);
+          out.textContent = JSON.stringify(errPayload, null, 2);
         } finally {
           if (btn) btn.disabled = false;
         }
@@ -102,28 +275,46 @@
         toggleSecretBtn.textContent = isHidden ? 'إخفاء' : 'إظهار';
       });
 
+      clearOutBtn.addEventListener('click', () => {
+        out.textContent = 'جاهز...';
+        updateSummary('تم المسح', null);
+      });
+
       issueBtn.addEventListener('click', () => {
         runAction(issueBtn, async () => {
           const subscriberName = String(subNameInput ? subNameInput.value : '').trim();
           const tier = String(tierSelect ? tierSelect.value : 'POP').trim();
+          const customNumber = String(customNumberInput ? customNumberInput.value : '').trim();
+          const secret = getSecret();
+
           if (!subscriberName) {
-            out.textContent = JSON.stringify({ ok: false, error: 'يرجى إدخال اسم المشترك أولاً' }, null, 2);
+            const msg = { ok: false, error: 'يرجى إدخال اسم المشترك أولاً' };
+            updateSummary('بيانات ناقصة', msg);
+            out.textContent = JSON.stringify(msg, null, 2);
             if (subNameInput) subNameInput.focus();
             return;
           }
+
+          const payload = { subscriberName, tier };
+          if (customNumber) payload.customNumber = customNumber;
 
           const res = await fetch('/api/admin/cards/issue', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-admin-secret': getSecret()
+              'x-admin-secret': secret
             },
-            body: JSON.stringify({ subscriberName, tier })
+            body: JSON.stringify(payload)
           });
 
           const result = await readApiResponse(res);
-          if (result.ok && subNameInput) {
-            subNameInput.value = '';
+          if (result.ok) {
+            persistSecret(secret);
+            if (subNameInput) subNameInput.value = '';
+            if (customNumberInput) customNumberInput.value = '';
+            updateSummary('تم الإصدار', result);
+          } else {
+            updateSummary('تعذر الإصدار', result);
           }
           out.textContent = JSON.stringify(result, null, 2);
         });
@@ -131,16 +322,23 @@
 
       loadBtn.addEventListener('click', () => {
         runAction(loadBtn, async () => {
+          const secret = getSecret();
           const res = await fetch('/api/admin/overview', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-admin-secret': getSecret()
+              'x-admin-secret': secret
             },
             body: JSON.stringify({})
           });
 
           const result = await readApiResponse(res);
+          if (result.ok) {
+            persistSecret(secret);
+            updateSummary('تم التحديث', result);
+          } else {
+            updateSummary('تعذر التحديث', result);
+          }
           out.textContent = JSON.stringify(result, null, 2);
         });
       });

@@ -1,8 +1,10 @@
 /**
- * sanad-radio-server-patch.js
+ * sanad-radio-server-patch.js (v19.9.0)
  * ربط آمن ومعزول لملف السيرفر الأساسي دون التأثير على المسارات والخدمات الأخرى
  */
 'use strict';
+
+const PATCH_VERSION = '19.9.0';
 
 let activeHandler = null;
 let radioRuntimeStore = null;
@@ -62,6 +64,18 @@ function canWriteResponse(res) {
     return Boolean(res && !res.headersSent && !res.writableEnded && !res.finished);
 }
 
+function writeJsonSafe(res, statusCode, payload) {
+    if (!canWriteResponse(res)) return false;
+    const body = JSON.stringify(payload);
+    res.writeHead(statusCode, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Length': Buffer.byteLength(body, 'utf8')
+    });
+    res.end(body);
+    return true;
+}
+
 function setRadioHandler(fn, nextStore = null) {
     if (typeof fn === 'function') {
         activeHandler = fn;
@@ -83,6 +97,7 @@ function isRadioReady() {
 
 function getRadioPatchInfo() {
     return {
+        version: PATCH_VERSION,
         ready: isRadioReady(),
         hasRuntimeStore: Boolean(radioRuntimeStore),
         fallbackError: loadErrorMessage
@@ -90,24 +105,32 @@ function getRadioPatchInfo() {
 }
 
 async function attachSanadRadioToHttpHandler(req, res, pathname, customHandler = null) {
-    const handler = resolveHandler(customHandler);
-    if (typeof handler !== 'function') return false;
-
     const cleanPath = extractCleanPathname(req, pathname);
     if (!isRadioApiPath(cleanPath)) return false;
 
+    const handler = resolveHandler(customHandler);
+    if (typeof handler !== 'function') {
+        const method = String((req && req.method) || 'GET').toUpperCase();
+        if (method === 'GET' && (cleanPath === '/api/radio/health' || cleanPath === '/api/radio/patch-info')) {
+            return writeJsonSafe(res, 200, Object.assign({ ok: true }, getRadioPatchInfo()));
+        }
+        return false;
+    }
+
     try {
-        return Boolean(await handler(req, res, cleanPath));
+        const handled = Boolean(await handler(req, res, cleanPath));
+        return handled || Boolean(res && (res.headersSent || res.writableEnded));
     } catch (err) {
         console.error(
             '[sanad-radio-server-patch] HTTP handler error:',
             err && err.message ? err.message : err
         );
         if (canWriteResponse(res)) {
-            res.statusCode = 500;
-            res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.end(JSON.stringify({ ok: false, error: 'RADIO_ROUTE_INTERNAL_ERROR' }));
-            return true;
+            return writeJsonSafe(res, 500, {
+                ok: false,
+                error: 'RADIO_ROUTE_INTERNAL_ERROR',
+                version: PATCH_VERSION
+            });
         }
         return false;
     }
@@ -119,6 +142,15 @@ function attachSanadRadioToExpress(app, customHandler = null) {
     if (typeof handler !== 'function') return;
 
     app.use('/api/radio', (req, res, next) => {
+        let settled = false;
+        const doneNext = (err) => {
+            if (settled) return;
+            settled = true;
+            if (canWriteResponse(res)) {
+                next(err);
+            }
+        };
+
         const cleanPath = extractCleanPathname(req, req.originalUrl || req.url);
         const normalizedPath = isRadioApiPath(cleanPath)
             ? cleanPath
@@ -127,18 +159,21 @@ function attachSanadRadioToExpress(app, customHandler = null) {
         Promise.resolve()
             .then(() => handler(req, res, normalizedPath))
             .then((handled) => {
-                if (handled || !canWriteResponse(res)) return;
-                next();
+                if (settled) return;
+                if (handled || (res && (res.headersSent || res.writableEnded))) {
+                    settled = true;
+                    return;
+                }
+                doneNext();
             })
             .catch((err) => {
-                if (canWriteResponse(res)) {
-                    next(err);
-                }
+                doneNext(err);
             });
     });
 }
 
 const exportedApi = {
+    version: PATCH_VERSION,
     attachSanadRadioToHttpHandler,
     attachSanadRadioToExpress,
     extractCleanPathname,

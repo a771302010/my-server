@@ -1,12 +1,26 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'sanad_v9_state';
-  const LEGACY_KEYS = ['sanad897_state', 'sanad896_state', 'sanad895_state', 'sanad891_state', 'sanad88_state'];
+  const STATE_VERSION = '19.9.0';
+  const STORAGE_KEY = 'sanad_v19_9_0_state';
+  const LEGACY_KEYS = [
+    'sanad_v9_state',
+    'sanad897_state',
+    'sanad896_state',
+    'sanad895_state',
+    'sanad891_state',
+    'sanad88_state'
+  ];
+
+  function toAsciiDigits(val) {
+    return String(val === undefined || val === null ? '' : val)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+  }
 
   function cleanId(raw) {
     if (!raw) return '';
-    const s = String(raw).trim();
+    const s = toAsciiDigits(raw).trim();
     if (!s) return '';
     if (/^88\d{6}$/.test(s)) return s;
     if (s.startsWith('+')) {
@@ -19,14 +33,14 @@
   }
 
   function computeBackoffMs(attempt = 1) {
-    const safeAttempt = Math.max(1, Number(attempt) || 1);
+    const safeAttempt = Math.max(1, Number(toAsciiDigits(attempt)) || 1);
     const delay = Math.min(15000, 600 * Math.pow(1.65, safeAttempt - 1));
     return Math.round(delay + Math.floor(Math.random() * 250));
   }
 
   function defaultState() {
     return {
-      version: '9.0.0',
+      version: STATE_VERSION,
       activePane: 'chats',
       connectionState: 'connecting', // connected | connecting | reconnecting | offline
       lastSyncAt: 0,
@@ -37,11 +51,27 @@
           id: '88100001',
           name: 'حساب سند الأساسي',
           role: 'مشترك سند',
+          segment: 'STANDARD',
           verified: true
         }
       ],
       selectedPeerId: '',
       selectedGroupId: 'grp-global',
+      regionContext: {
+        countryCode: 'YE',
+        countryNameAr: 'اليمن',
+        city: 'وادي العين / حضرموت'
+      },
+      radio: {
+        stationName: 'راديو سند إف إم',
+        streamTitle: 'البث الرئيسي لمنظومة سند',
+        continuousLoop: true
+      },
+      marketAndWeather: {
+        weather: 'أحوال جوية مستقرة',
+        marketNote: '',
+        updatedAt: null
+      },
       contacts: [],
       groups: [
         {
@@ -73,7 +103,7 @@
       aiHistory: [
         {
           role: 'assistant',
-          text: 'أهلاً بك في مساعد سند AI. يمكنك طلب تلخيص محادثة، ترجمة فورية، أو صياغة رد واضح.',
+          text: 'أهلاً بك في مساعد سند AI (الإصدار 19.9.0). يمكنك طلب تلخيص محادثة، ترجمة فورية، أو صياغة رد واضح.',
           ts: Date.now()
         }
       ]
@@ -85,15 +115,39 @@
     const merged = {
       ...def,
       ...(parsed || {}),
-      version: '9.0.0',
-      accounts: Array.isArray(parsed?.accounts) && parsed.accounts.length ? parsed.accounts : def.accounts,
+      version: STATE_VERSION,
+      regionContext: {
+        ...def.regionContext,
+        ...(parsed?.regionContext && typeof parsed.regionContext === 'object'
+          ? parsed.regionContext
+          : {})
+      },
+      radio: {
+        ...def.radio,
+        ...(parsed?.radio && typeof parsed.radio === 'object' ? parsed.radio : {})
+      },
+      marketAndWeather: {
+        ...def.marketAndWeather,
+        ...(parsed?.marketAndWeather && typeof parsed.marketAndWeather === 'object'
+          ? parsed.marketAndWeather
+          : {})
+      },
+      accounts:
+        Array.isArray(parsed?.accounts) && parsed.accounts.length
+          ? parsed.accounts
+          : def.accounts,
       contacts: Array.isArray(parsed?.contacts) ? parsed.contacts : def.contacts,
-      groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : def.groups,
+      groups:
+        Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : def.groups,
       messages: Array.isArray(parsed?.messages) ? parsed.messages : def.messages,
       outbox: Array.isArray(parsed?.outbox) ? parsed.outbox : [],
-      presence: parsed?.presence && typeof parsed.presence === 'object' ? parsed.presence : {},
+      presence:
+        parsed?.presence && typeof parsed.presence === 'object' ? parsed.presence : {},
       unreadByPane: { ...def.unreadByPane, ...(parsed?.unreadByPane || {}) },
-      aiHistory: Array.isArray(parsed?.aiHistory) && parsed.aiHistory.length ? parsed.aiHistory : def.aiHistory
+      aiHistory:
+        Array.isArray(parsed?.aiHistory) && parsed.aiHistory.length
+          ? parsed.aiHistory
+          : def.aiHistory
     };
     merged.activeAccountId = cleanId(merged.activeAccountId) || def.activeAccountId;
     if (!merged.accounts.some((a) => cleanId(a.id) === merged.activeAccountId)) {
@@ -101,6 +155,7 @@
         id: merged.activeAccountId,
         name: `حساب ${merged.activeAccountId}`,
         role: 'مستخدم نشط',
+        segment: 'STANDARD',
         verified: true
       });
     }
@@ -108,6 +163,9 @@
   }
 
   function loadInitialState() {
+    if (typeof localStorage === 'undefined') {
+      return defaultState();
+    }
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -132,6 +190,7 @@
 
   function saveState(next = state) {
     state = next;
+    if (typeof localStorage === 'undefined') return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
@@ -141,14 +200,24 @@
     return state;
   }
 
+  function cloneStateSafe(source) {
+    if (typeof structuredClone === 'function') {
+      try {
+        return structuredClone(source);
+      } catch (_) {}
+    }
+    return JSON.parse(JSON.stringify(source));
+  }
+
   function setState(updater, reason = 'update') {
-    const base = typeof structuredClone === 'function'
-      ? structuredClone(state)
-      : JSON.parse(JSON.stringify(state));
+    const base = cloneStateSafe(state);
     const next = typeof updater === 'function' ? updater(base) : { ...base, ...updater };
+    next.version = STATE_VERSION;
     saveState(next);
     for (const fn of listeners) {
-      try { fn(state, reason); } catch (_) {}
+      try {
+        fn(state, reason);
+      } catch (_) {}
     }
     return state;
   }
@@ -174,13 +243,16 @@
       const timeStr = dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
       return {
         online: false,
-        label: sameDay ? `آخر ظهور ${timeStr}` : `آخر ظهور ${dt.toLocaleDateString('ar-EG')} ${timeStr}`
+        label: sameDay
+          ? `آخر ظهور ${timeStr}`
+          : `آخر ظهور ${dt.toLocaleDateString('ar-EG')} ${timeStr}`
       };
     }
     return { online: false, label: 'غير متصل' };
   }
 
   window.SanadState = {
+    version: STATE_VERSION,
     cleanId,
     computeBackoffMs,
     getState,

@@ -2,6 +2,7 @@
   --bg-page: #090d16;
   --bg-card: #131b2e;
   --bg-panel: #0c1220;
+  --bg-hover: #172238;
   --border-main: #24324d;
   --border-input: #36496e;
   --text-main: #f8fafc;
@@ -12,6 +13,7 @@
   --sky: #0284c7;
   --sky-bright: #38bdf8;
   --sky-hover: #0369a1;
+  --teal: #2dd4bf;
   --ok-bg: #0c2438;
   --ok-text: #bae6fd;
   --ok-border: #0284c7;
@@ -27,6 +29,10 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 html,
@@ -47,7 +53,7 @@ body {
 
 .sanad-shell {
   width: 100%;
-  max-width: 760px;
+  max-width: 780px;
   margin: 12px auto;
   padding: 0 12px 120px;
 }
@@ -152,6 +158,12 @@ textarea {
   transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: #4a628f;
+}
+
 input:focus,
 select:focus,
 textarea:focus {
@@ -222,7 +234,7 @@ textarea:focus-visible {
 
 .btn-ghost:hover:not(:disabled) {
   border-color: var(--border-input);
-  background: #121c30;
+  background: var(--bg-hover);
 }
 
 .full {
@@ -278,7 +290,7 @@ textarea:focus-visible {
 
 .tab-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -291,6 +303,11 @@ textarea:focus-visible {
   border: 1px solid var(--border-main);
   border-radius: 10px;
   line-height: 1.35;
+}
+
+.tab-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-main);
 }
 
 .tab-btn.active,
@@ -360,6 +377,11 @@ textarea:focus-visible {
   color: var(--text-muted);
 }
 
+.folder-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
 .folder-btn.active,
 .folder-btn.is-active {
   background: var(--gold-soft);
@@ -383,14 +405,15 @@ textarea:focus-visible {
 
 .messages-feed {
   margin-top: 10px;
-  max-height: 380px;
+  max-height: 420px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
 .msg-item {
   border-bottom: 1px solid var(--border-main);
-  padding: 9px 0;
+  padding: 10px 0;
   font-size: 14px;
   line-height: 1.6;
   word-break: break-word;
@@ -398,6 +421,13 @@ textarea:focus-visible {
 
 .msg-item:last-child {
   border-bottom: 0;
+}
+
+.msg-item audio {
+  display: block;
+  max-width: 100%;
+  margin-top: 6px;
+  border-radius: 8px;
 }
 
 .msg-empty {
@@ -457,6 +487,10 @@ textarea:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {

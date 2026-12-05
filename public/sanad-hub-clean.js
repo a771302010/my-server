@@ -3,11 +3,18 @@
 
   const STYLE_ID = 'sanad-clean-protocol-style';
   const TIER_META = {
+    POP: { code: 'SIM-POP', price: '$1' },
+    BET: { code: 'SIM-BET', price: '$2.5' },
+    T3: { code: 'SIM-T3', price: '$5' },
+    VIP: { code: 'SIM-VIP', price: '$10' },
+    SPECIAL: { code: 'SIM-SPECIAL', price: '$0' },
     ESS: { code: 'SIM-ESS', price: '$0' },
     SLV: { code: 'SIM-SLV', price: '$2.5' },
     GLD: { code: 'SIM-GLD', price: '$5' },
     DMD: { code: 'SIM-DMD', price: '$10' }
   };
+
+  let hydrationInFlight = null;
 
   function isEnglish() {
     return typeof document !== 'undefined' && document.documentElement.lang === 'en';
@@ -15,6 +22,12 @@
 
   function isOnline() {
     return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+  }
+
+  function toAsciiDigits(val) {
+    return String(val === undefined || val === null ? '' : val)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
   }
 
   function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
@@ -74,7 +87,7 @@
         box-shadow: none;
       }
     `;
-    document.head.appendChild(style);
+    (document.head || document.documentElement).appendChild(style);
   }
 
   function cleanRepeatedStatusLabels() {
@@ -98,6 +111,12 @@
         const txt = document.createElement('span');
         txt.textContent = labelText;
         statusEl.replaceChildren(dot, txt);
+      } else {
+        const spans = statusEl.querySelectorAll('span');
+        const lastSpan = spans.length ? spans[spans.length - 1] : null;
+        if (lastSpan && lastSpan !== statusEl.querySelector('.sanad-dot')) {
+          lastSpan.textContent = labelText;
+        }
       }
     }
 
@@ -121,23 +140,23 @@
     const summaryEl = document.getElementById('activeCardSummary');
     if (!summaryEl) return;
 
-    const tierRaw = String(document.getElementById('tier')?.value || 'ESS').toUpperCase();
-    const meta = TIER_META[tierRaw] || TIER_META.ESS;
+    const tierRaw = String(document.getElementById('tier')?.value || 'POP').toUpperCase().trim();
+    const meta = TIER_META[tierRaw] || TIER_META.POP;
 
-    const accCard = String(document.getElementById('accCardVal')?.textContent || '').trim();
+    const accCard = toAsciiDigits(document.getElementById('accCardVal')?.textContent || '').trim();
     if (accCard === 'خاص') {
       summaryEl.textContent = `خاص • ${meta.code}`;
       return;
     }
 
-    const inputCard = String(document.getElementById('cardNumber')?.value || '').trim();
+    const inputCard = toAsciiDigits(document.getElementById('cardNumber')?.value || '').trim();
     const cardMatch = `${accCard} ${inputCard}`.match(/\b88\d{6}\b/);
     const cardNum = cardMatch ? cardMatch[0] : '88XXXXXX';
 
     summaryEl.textContent = `${cardNum} • ${meta.code}`;
   }
 
-  async function hydrateTabsLiveData() {
+  async function runHydration() {
     if (!isOnline()) return;
 
     const now = new Date();
@@ -184,7 +203,9 @@
           const asr = cleanTimeStr(tm.Asr);
           const maghrib = cleanTimeStr(tm.Maghrib);
           const isha = cleanTimeStr(tm.Isha);
-          const noonName = isFriday ? (isEnglish() ? 'Jumuah/Dhuhr' : 'الجمعة / الظهر') : (isEnglish() ? 'Dhuhr' : 'الظهر');
+          const noonName = isFriday
+            ? (isEnglish() ? 'Jumuah/Dhuhr' : 'الجمعة / الظهر')
+            : (isEnglish() ? 'Dhuhr' : 'الظهر');
 
           prayerEl.textContent = isEnglish()
             ? `${city} • Fajr ${fajr} | ${noonName} ${dhuhr} | Asr ${asr} | Maghrib ${maghrib} | Isha ${isha}`
@@ -209,16 +230,38 @@
       }
     } catch (_) {}
 
-    try {
-      const mr = await fetchWithTimeout('/api/radio/state', { cache: 'no-store' });
-      if (mr && mr.ok) {
-        const mj = await mr.json();
-        const note = mj && mj.state && mj.state.marketNote ? String(mj.state.marketNote).trim() : '';
-        if (note && marketEl) {
-          marketEl.textContent = note;
+    if (marketEl) {
+      let note = '';
+      try {
+        const sr = await fetchWithTimeout('/api/status', { cache: 'no-store' });
+        if (sr && sr.ok) {
+          const sj = await sr.json();
+          note = sj && sj.services && sj.services.marketNote ? String(sj.services.marketNote).trim() : '';
         }
+      } catch (_) {}
+
+      if (!note) {
+        try {
+          const mr = await fetchWithTimeout('/api/radio/state', { cache: 'no-store' });
+          if (mr && mr.ok) {
+            const mj = await mr.json();
+            note = mj && mj.state && mj.state.marketNote ? String(mj.state.marketNote).trim() : '';
+          }
+        } catch (_) {}
       }
-    } catch (_) {}
+
+      if (note) {
+        marketEl.textContent = note;
+      }
+    }
+  }
+
+  function hydrateTabsLiveData() {
+    if (hydrationInFlight) return hydrationInFlight;
+    hydrationInFlight = runHydration().finally(() => {
+      hydrationInFlight = null;
+    });
+    return hydrationInFlight;
   }
 
   function init() {

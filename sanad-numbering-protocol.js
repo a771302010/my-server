@@ -1,6 +1,8 @@
+'use strict';
+
 /**
  * ============================================================================
- * SANAD TELECOM & DIGITAL IDENTITY PROTOCOL (v1.0 - Enterprise Edition)
+ * SANAD TELECOM & DIGITAL IDENTITY PROTOCOL (v1.1 - Enterprise Edition)
  * الوحدة المستقلة لإدارة الترقيم، الحزم السيادية، وبروتوكول التحقق
  * ============================================================================
  */
@@ -28,11 +30,28 @@ const PROTOCOL_CONFIG = Object.freeze({
   RESERVED_ADMIN_RANGE_MAX: 100,
 });
 
+const SOVEREIGN_PUBLIC_NUMBERS = new Set(
+  Object.values(SOVEREIGN_ADMIN_CODES)
+    .map((entry) => entry && entry.publicNumber)
+    .filter(Boolean)
+);
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
+function isSovereignProtectedNumber(cleanNumber) {
+  return SOVEREIGN_PUBLIC_NUMBERS.has(cleanNumber) || /^8888888\d$/.test(cleanNumber);
+}
+
 // 3. حساب خانة التحقق القياسية (Check Digit - Luhn Mod 10) لضمان صحة الرقم دولياً
 function calculateCheckDigit(sevenDigits) {
+  const digits = toAsciiDigits(sevenDigits).replace(/\D/g, '');
   let sum = 0;
-  for (let i = 0; i < sevenDigits.length; i++) {
-    let digit = parseInt(sevenDigits[sevenDigits.length - 1 - i], 10);
+  for (let i = 0; i < digits.length; i++) {
+    let digit = parseInt(digits[digits.length - 1 - i], 10);
     if (i % 2 === 0) {
       digit *= 2;
       if (digit > 9) digit -= 9;
@@ -44,9 +63,13 @@ function calculateCheckDigit(sevenDigits) {
 
 // 4. التحقق من صحة تنسيق رقم سند (8 خانات + خانة تحقق صحيحة)
 function validateSanadNumber(numberStr) {
-  const clean = String(numberStr).trim();
-  if (!/^88\d{6}$/.test(clean)) return { valid: false, reason: 'INVALID_FORMAT' };
-  if (clean.startsWith('8888888')) return { valid: true, tier: 'SOVEREIGN_VIP', protected: true };
+  const clean = toAsciiDigits(numberStr).trim();
+  if (!/^88\d{6}$/.test(clean)) {
+    return { valid: false, reason: 'INVALID_FORMAT' };
+  }
+  if (isSovereignProtectedNumber(clean)) {
+    return { valid: true, tier: 'SOVEREIGN_VIP', protected: true, reason: 'OK' };
+  }
 
   const body = clean.slice(0, 7);
   const check = clean.slice(7);
@@ -54,20 +77,23 @@ function validateSanadNumber(numberStr) {
   return {
     valid: isValidCheck,
     tier: classifyNumberTier(clean),
+    protected: false,
     reason: isValidCheck ? 'OK' : 'CHECKSUM_MISMATCH',
   };
 }
 
 // 5. تصنيف فئة الرقم تلقائياً (سيادي / ذهبي / فضي / قياسي)
 function classifyNumberTier(numberStr) {
-  if (numberStr.startsWith('8888888')) return 'SOVEREIGN_CROWN';
-  if (numberStr.startsWith('888')) return 'GOLD_VIP';
-  if (numberStr.startsWith('887') || numberStr.startsWith('889')) return 'SILVER_BUSINESS';
+  const clean = toAsciiDigits(numberStr).trim();
+  if (isSovereignProtectedNumber(clean)) return 'SOVEREIGN_CROWN';
+  if (clean.startsWith('888')) return 'GOLD_VIP';
+  if (clean.startsWith('887') || clean.startsWith('889')) return 'SILVER_BUSINESS';
   return 'STANDARD_GIFT';
 }
 
 // 6. توليد رقم هدية تأسيسي منضبط (يمنع العشوائية والأرقام المحجوزة)
 function generateStandardGiftNumber(existingNumbersSet = new Set()) {
+  const reservedSet = existingNumbersSet instanceof Set ? existingNumbersSet : new Set(existingNumbersSet || []);
   const standardSubPrefixes = ['1', '2', '3', '4', '5', '6']; // النطاق القياسي 881 إلى 886
   let attempts = 0;
 
@@ -79,7 +105,7 @@ function generateStandardGiftNumber(existingNumbersSet = new Set()) {
     const checkDigit = calculateCheckDigit(sevenDigits);
     const fullNumber = `${sevenDigits}${checkDigit}`;
 
-    if (!existingNumbersSet.has(fullNumber)) {
+    if (!reservedSet.has(fullNumber) && !isSovereignProtectedNumber(fullNumber)) {
       return {
         sanadNumber: fullNumber,
         tier: 'STANDARD_GIFT',
@@ -93,26 +119,31 @@ function generateStandardGiftNumber(existingNumbersSet = new Set()) {
 
 // 7. تطبيع أرقام الجوال الدولية والمحلية (GSM + CDMA + E.164)
 function normalizePhoneNumber(countryCode, rawPhone) {
-  const cleanCode = String(countryCode).replace(/[^\d]/g, '');
-  let cleanPhone = String(rawPhone).replace(/[^\d]/g, '');
+  const cleanCode = toAsciiDigits(countryCode).replace(/[^\d]/g, '');
+  let cleanPhone = toAsciiDigits(rawPhone).replace(/[^\d]/g, '');
+  if (!cleanPhone) return '';
   if (cleanPhone.startsWith('0')) cleanPhone = cleanPhone.slice(1);
-  return `+${cleanCode}${cleanPhone}`;
+  if (!cleanCode && cleanPhone.length < 8) return '';
+  return cleanCode ? `+${cleanCode}${cleanPhone}` : `+${cleanPhone}`;
 }
 
 // 8. إصدار رمز تفعيل رسمي بصلاحية 5 دقائق وصياغة مؤسسية دولية
-function createVerificationPayload({ userName, phoneE164, channelName }) {
+function createVerificationPayload({ userName, phoneE164, channelName } = {}) {
   const otpCode = String(crypto.randomInt(100000, 999999));
   const expiresAt = Date.now() + PROTOCOL_CONFIG.OTP_EXPIRY_SECONDS * 1000;
+  const safeChannel = String(channelName || 'رسالة نصية رسمية').trim() || 'رسالة نصية رسمية';
+  const safeUser = String(userName || '').trim();
 
+  const recipientPart = safeUser ? ` [${safeUser}]` : '';
   const officialMessage =
-    `منظومة سند للاتصالات والهوية الرقمية: رمز التحقق الآلي الخاص بكم هو [${otpCode}]، ` +
-    `وهو صالح لمدة 5 دقائق (300 ثانية). تم توجيه الإشعار عبر [${channelName}]. ` +
+    `منظومة سند للاتصالات والهوية الرقمية${recipientPart}: رمز التحقق الآلي الخاص بكم هو [${otpCode}]، ` +
+    `وهو صالح لمدة 5 دقائق (300 ثانية). تم توجيه الإشعار عبر [${safeChannel}]. ` +
     `يُرجى عدم مشاركة هذا الرمز مع أي طرف حفاظاً على أمن حسابكم.`;
 
   return {
     otpCode,
-    phoneE164,
-    channelName,
+    phoneE164: String(phoneE164 || '').trim(),
+    channelName: safeChannel,
     expiresInSeconds: PROTOCOL_CONFIG.OTP_EXPIRY_SECONDS,
     expiresAt,
     officialMessage,

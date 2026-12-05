@@ -1,3 +1,5 @@
+'use strict';
+
 const fs = require('fs');
 const path = require('path');
 
@@ -41,6 +43,26 @@ function readManifestCached(manifestPath) {
     return content;
 }
 
+function buildFallbackManifest() {
+    return JSON.stringify({
+        name: 'منظومة سند • Sanad v19.9.0',
+        short_name: 'سند • Sanad',
+        lang: 'ar',
+        dir: 'rtl',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#060b14',
+        theme_color: '#164e63',
+        icons: [
+            { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+            { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/sanad-ai-icon.svg', sizes: 'any', type: 'image/svg+xml' }
+        ]
+    }, null, 2);
+}
+
 function guessMimeType(filePath) {
     const ext = path.extname(filePath || '').toLowerCase();
     if (ext === '.svg') return 'image/svg+xml; charset=utf-8';
@@ -52,15 +74,18 @@ function guessMimeType(filePath) {
 }
 
 function tryReadLocalIconFile(rootDir, cleanPath) {
-    const rel = cleanPath.replace(/^\/+/, '');
+    const baseRoot = path.resolve(rootDir);
+    const rel = String(cleanPath || '').replace(/^\/+/, '');
+    if (!rel || rel.includes('..')) return null;
+
     const candidates = [
-        path.join(rootDir, rel),
-        path.join(rootDir, 'icons', path.basename(rel))
+        path.join(baseRoot, rel),
+        path.join(baseRoot, 'icons', path.basename(rel))
     ];
 
     for (const candidate of candidates) {
         const resolved = path.resolve(candidate);
-        if (!resolved.startsWith(path.resolve(rootDir))) continue;
+        if (!resolved.startsWith(baseRoot + path.sep)) continue;
         if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
             return {
                 buffer: fs.readFileSync(resolved),
@@ -83,9 +108,11 @@ function registerIconRoutes(app, options = {}) {
         '/icon-32.png',
         '/icon-192.png',
         '/icon-512.png',
+        '/sanad-ai-icon.svg',
         '/apple-touch-icon.png',
         '/favicon.ico',
         '/icons/sanad-icon.svg',
+        '/icons/sanad-ai-icon.svg',
         '/icons/icon-32.png',
         '/icons/icon-192.png',
         '/icons/icon-512.png'
@@ -114,21 +141,21 @@ function registerIconRoutes(app, options = {}) {
             }
 
             return res.status(404).json({ error: 'Icon asset not found', path: cleanPath });
-        } catch (err) {
+        } catch (_) {
             return res.status(500).json({ error: 'Failed to load icon asset' });
         }
     });
 
     app.get(['/manifest.webmanifest', '/manifest.json'], (req, res) => {
         try {
-            const content = readManifestCached(manifestPath) || readManifestCached(fallbackManifestPath);
-            if (content !== null) {
-                res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
-                res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
-                return res.status(200).send(content);
-            }
-            return res.status(404).json({ error: 'Manifest not found' });
-        } catch (err) {
+            const content =
+                readManifestCached(manifestPath) ||
+                readManifestCached(fallbackManifestPath) ||
+                buildFallbackManifest();
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+            return res.status(200).send(content);
+        } catch (_) {
             return res.status(500).json({ error: 'Failed to load manifest' });
         }
     });

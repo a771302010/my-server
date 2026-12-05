@@ -1,3 +1,5 @@
+'use strict';
+
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
@@ -11,12 +13,19 @@ let cachedOfficialIcon = null;
 let cachedOfficialExpiresAt = 0;
 
 function getMimeTypeByExt(filePath) {
-    const ext = path.extname(filePath).toLowerCase();
+    const ext = path.extname(String(filePath || '')).toLowerCase();
     if (ext === '.png') return 'image/png';
     if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
     if (ext === '.webp') return 'image/webp';
     if (ext === '.svg') return 'image/svg+xml; charset=utf-8';
     return 'application/octet-stream';
+}
+
+function buildEtag(buf, tagPrefix = 'sanad') {
+    const len = Buffer.isBuffer(buf) ? buf.length : 0;
+    const head = len > 0 ? buf[0] : 0;
+    const tail = len > 0 ? buf[len - 1] : 0;
+    return `"${tagPrefix}-${len}-${head}-${tail}"`;
 }
 
 function resolveOfficialIconSource() {
@@ -35,19 +44,28 @@ function resolveOfficialIconSource() {
         path.join(__dirname, 'IMG_5961.jpeg')
     ].filter(Boolean);
 
-    for (const filePath of candidates) {
+    for (const rawCandidate of candidates) {
+        const filePath = path.resolve(String(rawCandidate));
         try {
-            if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-                const buf = fs.readFileSync(filePath);
-                if (buf && buf.length > 0) {
-                    const mimeType = getMimeTypeByExt(filePath);
-                    cachedOfficialIcon = { buffer: buf, mimeType, filePath };
-                    cachedOfficialExpiresAt = now + CACHE_TTL_MS;
-                    return cachedOfficialIcon;
-                }
+            const stat = fs.statSync(filePath);
+            if (!stat.isFile() || stat.size <= 0) continue;
+
+            const buf = fs.readFileSync(filePath);
+            if (buf && buf.length > 0) {
+                const mimeType = getMimeTypeByExt(filePath);
+                cachedOfficialIcon = {
+                    buffer: buf,
+                    mimeType,
+                    filePath,
+                    etag: buildEtag(buf, 'official')
+                };
+                cachedOfficialExpiresAt = now + CACHE_TTL_MS;
+                return cachedOfficialIcon;
             }
         } catch (e) {
-            console.warn('[sanad-icon-assets] Failed reading candidate:', filePath, e.message);
+            if (e && e.code !== 'ENOENT') {
+                console.warn('[sanad-icon-assets] Failed reading candidate:', filePath, e.message);
+            }
         }
     }
 
@@ -162,6 +180,8 @@ function buildFallbackShieldPng(size) {
 
 const fallback192 = buildFallbackShieldPng(192);
 const fallback512 = buildFallbackShieldPng(512);
+const fallback192Etag = buildEtag(fallback192, 'fallback192');
+const fallback512Etag = buildEtag(fallback512, 'fallback512');
 
 const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
@@ -180,21 +200,47 @@ const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 51
   </g>
   <text x="256" y="476" text-anchor="middle" fill="${ICON_ACCENT_HEX}" font-family="'IBM Plex Sans Arabic', 'Cairo', 'Tahoma', sans-serif" font-size="42" font-weight="700">سند • Sanad</text>
 </svg>`;
+const fallbackSvgBuf = Buffer.from(fallbackSvg, 'utf8');
+const fallbackSvgEtag = buildEtag(fallbackSvgBuf, 'fallback-svg');
+
+function clearIconAssetCache() {
+    cachedOfficialIcon = null;
+    cachedOfficialExpiresAt = 0;
+}
 
 function getIconAssetForRoute(routePath) {
     const official = resolveOfficialIconSource();
     if (official) {
-        return { buffer: official.buffer, mimeType: official.mimeType };
+        return {
+            buffer: official.buffer,
+            mimeType: official.mimeType,
+            etag: official.etag
+        };
     }
-    if (routePath === '/icon.svg') {
-        return { buffer: Buffer.from(fallbackSvg, 'utf8'), mimeType: 'image/svg+xml; charset=utf-8' };
+
+    const cleanRoute = String(routePath || '').split('?')[0];
+    if (cleanRoute === '/icon.svg') {
+        return {
+            buffer: fallbackSvgBuf,
+            mimeType: 'image/svg+xml; charset=utf-8',
+            etag: fallbackSvgEtag
+        };
     }
-    if (routePath === '/icon-512.png') {
-        return { buffer: fallback512, mimeType: 'image/png' };
+    if (cleanRoute === '/icon-512.png') {
+        return {
+            buffer: fallback512,
+            mimeType: 'image/png',
+            etag: fallback512Etag
+        };
     }
-    return { buffer: fallback192, mimeType: 'image/png' };
+    return {
+        buffer: fallback192,
+        mimeType: 'image/png',
+        etag: fallback192Etag
+    };
 }
 
 module.exports = {
-    getIconAssetForRoute
+    getIconAssetForRoute,
+    clearIconAssetCache
 };

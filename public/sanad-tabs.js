@@ -21,7 +21,7 @@
       switchAccountBtn: 'تبديل الحساب',
       pageTitle: 'منظومة سند -- بوابة المشتركين',
       mainHeading: 'منظومة سند -- بوابة المشتركين',
-      protocolBadge: 'بروتوكول جلسة دائمة v4.2',
+      protocolBadge: 'بروتوكول جلسة دائمة v4.3',
       introText:
         'رقم سند دولي غير مقيد ببلد معين. الفئة القياسية (ESS) تمنح رقماً واحداً مجاناً فقط، وأي رقم إضافي أو فئة مميزة (SLV $2.5 / GLD $5 / DMD $10) تكون بمقابل مالي. إذا أدخلت بريداً إلكترونياً صحيحاً فالجوال اختياري، وإذا لم يوجد بريد إلكتروني فرقم الجوال ضروري.',
       tierLabel: 'فئة الرقم',
@@ -97,7 +97,7 @@
       switchAccountBtn: 'Switch Account',
       pageTitle: 'Sanad System -- Subscriber Portal',
       mainHeading: 'Sanad System -- Subscriber Portal',
-      protocolBadge: 'Persistent Session Protocol v4.2',
+      protocolBadge: 'Persistent Session Protocol v4.3',
       introText:
         'A Sanad number is international and not tied to a single country. Essential (ESS) grants one free number only; any additional number or premium tier (SLV $2.5 / GLD $5 / DMD $10) requires payment. If you enter a valid email, mobile is optional; if there is no email, a mobile number is required.',
       tierLabel: 'Number Tier',
@@ -332,6 +332,7 @@
     if (typeof window !== 'undefined') {
       window.SanadSession = {
         cardNumber: normalized.cardNumber,
+        code: normalized.code || existing.code || '',
         tier: normalized.tier || 'ESS',
         primaryChannel: normalized.primaryChannel,
         targetAddress: normalized.targetAddress
@@ -461,6 +462,10 @@
         sessionStorage.setItem(TAB_KEY, next);
       }
     } catch (_) {}
+
+    if (typeof window !== 'undefined' && window.SanadSinglePageTabs && typeof window.SanadSinglePageTabs.openTab === 'function') {
+      window.SanadSinglePageTabs.openTab(next, workspaceBox, { scrollTop: false });
+    }
 
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       const isMatch = btn.dataset.tab === next;
@@ -1041,6 +1046,7 @@
                   session: {
                     token: fallback.data.sessionToken || `tok_${Date.now()}`,
                     cardNumber: payload.cardNumber,
+                    code: payload.code,
                     tier: payload.tier,
                     primaryChannel: payload.email ? 'email' : 'phone',
                     targetAddress: payload.email || payload.phone || 'جلسة دائمة',
@@ -1054,7 +1060,7 @@
           showFeedback((data && data.message) || dict.errActivate, 'err');
           return;
         }
-        saveSession(data.session);
+        saveSession({ ...data.session, code: data.session.code || payload.code });
         showFeedback(data.message || dict.statusValue, 'ok');
         await loadWorkspace(data.session);
       } catch (_) {
@@ -1066,71 +1072,84 @@
     });
   }
 
+  async function submitMessageNow() {
+    if (isBusyAction) return;
+    const dict = t();
+    const saved = getSavedSession();
+    if (!hasValidSessionShape(saved) || !isBrowserOnline() || !saved.token) return;
+
+    const inputEl = document.getElementById('newMsgText');
+    const rawText = inputEl ? inputEl.value.trim() : '';
+    const externalAttach =
+      !pendingAudio && typeof window !== 'undefined' && window.__sanadPendingAttachment
+        ? window.__sanadPendingAttachment
+        : null;
+
+    const mediaSource = pendingAudio || externalAttach;
+    const fileLabel = mediaSource
+      ? (Array.isArray(mediaSource.fileNames) && mediaSource.fileNames.length
+          ? mediaSource.fileNames.join('، ')
+          : mediaSource.fileName || '')
+      : '';
+    const hasMedia = Boolean(
+      mediaSource && (mediaSource.audioData || mediaSource.attachmentData || fileLabel)
+    );
+    const text = rawText || (fileLabel ? `📎 ${fileLabel}` : '');
+    if (!text && !hasMedia) return;
+
+    isBusyAction = true;
+    const sendMsgBtn = document.getElementById('sendMsgBtn');
+    if (sendMsgBtn) sendMsgBtn.disabled = true;
+
+    try {
+      const payload = {
+        token: saved.token,
+        cardNumber: toAsciiDigits(saved.cardNumber || '').trim(),
+        deviceId: getDeviceId(),
+        text,
+        folder: activeFolder,
+        type: mediaSource && mediaSource.audioData ? 'voice' : (hasMedia ? 'file' : 'text')
+      };
+
+      if (mediaSource && mediaSource.audioData) {
+        payload.audioData = mediaSource.audioData;
+        payload.durationSec = mediaSource.durationSec || 0;
+      }
+      if (mediaSource && mediaSource.attachmentData) {
+        payload.attachmentData = mediaSource.attachmentData;
+      }
+      if (fileLabel) {
+        payload.fileName = fileLabel;
+        payload.mimeType = mediaSource.mimeType || '';
+      }
+
+      const { res, data } = await postJson('/api/client/messages', payload);
+      if (!res.ok || !data || !data.ok) {
+        showFeedback((data && data.message) || dict.errSendMsg, 'err');
+        return;
+      }
+      if (inputEl) inputEl.value = '';
+      clearPendingAudio();
+      await loadWorkspace(saved);
+    } catch (_) {
+      showFeedback(dict.errNetwork, 'err');
+    } finally {
+      isBusyAction = false;
+      if (sendMsgBtn) sendMsgBtn.disabled = false;
+    }
+  }
+
   const sendMsgBtn = document.getElementById('sendMsgBtn');
   if (sendMsgBtn) {
-    sendMsgBtn.addEventListener('click', async () => {
-      if (isBusyAction) return;
-      const dict = t();
-      const saved = getSavedSession();
-      if (!hasValidSessionShape(saved) || !isBrowserOnline() || !saved.token) return;
+    sendMsgBtn.addEventListener('click', submitMessageNow);
+  }
 
-      const inputEl = document.getElementById('newMsgText');
-      const rawText = inputEl ? inputEl.value.trim() : '';
-      const externalAttach =
-        !pendingAudio && typeof window !== 'undefined' && window.__sanadPendingAttachment
-          ? window.__sanadPendingAttachment
-          : null;
-
-      const mediaSource = pendingAudio || externalAttach;
-      const fileLabel = mediaSource
-        ? (Array.isArray(mediaSource.fileNames) && mediaSource.fileNames.length
-            ? mediaSource.fileNames.join('، ')
-            : mediaSource.fileName || '')
-        : '';
-      const hasMedia = Boolean(
-        mediaSource && (mediaSource.audioData || mediaSource.attachmentData || fileLabel)
-      );
-      const text = rawText || (fileLabel ? `📎 ${fileLabel}` : '');
-      if (!text && !hasMedia) return;
-
-      isBusyAction = true;
-      sendMsgBtn.disabled = true;
-
-      try {
-        const payload = {
-          token: saved.token,
-          cardNumber: toAsciiDigits(saved.cardNumber || '').trim(),
-          deviceId: getDeviceId(),
-          text,
-          folder: activeFolder,
-          type: mediaSource && mediaSource.audioData ? 'voice' : (hasMedia ? 'file' : 'text')
-        };
-
-        if (mediaSource && mediaSource.audioData) {
-          payload.audioData = mediaSource.audioData;
-          payload.durationSec = mediaSource.durationSec || 0;
-        }
-        if (mediaSource && mediaSource.attachmentData) {
-          payload.attachmentData = mediaSource.attachmentData;
-        }
-        if (fileLabel) {
-          payload.fileName = fileLabel;
-          payload.mimeType = mediaSource.mimeType || '';
-        }
-
-        const { res, data } = await postJson('/api/client/messages', payload);
-        if (!res.ok || !data || !data.ok) {
-          showFeedback((data && data.message) || dict.errSendMsg, 'err');
-          return;
-        }
-        if (inputEl) inputEl.value = '';
-        clearPendingAudio();
-        await loadWorkspace(saved);
-      } catch (_) {
-        showFeedback(dict.errNetwork, 'err');
-      } finally {
-        isBusyAction = false;
-        sendMsgBtn.disabled = false;
+  const newMsgInput = document.getElementById('newMsgText');
+  if (newMsgInput) {
+    newMsgInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' && !ev.shiftKey) {
+        ev.preventDefault();
+        submitMessageNow();
       }
     });
   }

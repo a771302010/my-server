@@ -52,7 +52,12 @@ function normalizeRequesterKey(raw, normFn) {
     if (!cleaned) return 'guest';
     const digitsOnly = cleaned.replace(/[^0-9]/g, '');
     if (digitsOnly.length >= 6) return `tel:${digitsOnly}`;
-    return cleaned;
+    return cleaned.slice(0, 80);
+}
+
+function isProtectedSovereignSimNumber(numStr) {
+    const clean = defaultToWesternDigits(numStr).trim();
+    return /^8888888\d$/.test(clean);
 }
 
 function createSimProtocolEngine(deps = {}) {
@@ -142,6 +147,10 @@ function createSimProtocolEngine(deps = {}) {
             const candidate = `${tier.prefix}${seq}`;
             const normC = normIdServer(candidate);
             seq += 1;
+
+            if (isProtectedSovereignSimNumber(candidate)) {
+                continue;
+            }
             if (!issuedCodesSet.has(normC) && !reservedCodesSet.has(normC) && !simState.issuedSims[candidate]) {
                 simState.counters[tierId] = seq;
                 issuedCodesSet.add(normC);
@@ -175,15 +184,15 @@ function createSimProtocolEngine(deps = {}) {
 
     function submitSimApplication(payload = {}) {
         const safePayload = payload && typeof payload === 'object' ? payload : {};
-        const applicantName = String(safePayload.applicantName || '').trim();
-        const roleType = String(safePayload.roleType || 'individual').trim();
+        const applicantName = String(safePayload.applicantName || '').trim().slice(0, 140);
+        const roleType = String(safePayload.roleType || 'individual').trim().slice(0, 40);
         const tierId = SIM_TIERS[safePayload.tierId] ? safePayload.tierId : 'gift_year1';
         const tier = SIM_TIERS[tierId];
-        const contactPhone = toWesternDigitsServer(safePayload.contactPhone || '').trim();
-        const channel = String(safePayload.channel || 'auto').trim();
-        const purpose = String(safePayload.purpose || '').trim();
-        const paymentRef = String(safePayload.paymentRef || '').trim();
-        const joinUrl = String(safePayload.joinUrl || '').trim();
+        const contactPhone = toWesternDigitsServer(safePayload.contactPhone || '').trim().slice(0, 32);
+        const channel = String(safePayload.channel || 'auto').trim().slice(0, 32);
+        const purpose = String(safePayload.purpose || '').trim().slice(0, 240);
+        const paymentRef = String(safePayload.paymentRef || '').trim().slice(0, 120);
+        const joinUrl = String(safePayload.joinUrl || '').trim().slice(0, 300);
         const acceptedTerms = Boolean(safePayload.acceptedTerms);
         const requesterKey = normalizeRequesterKey(
             safePayload.requesterKey || contactPhone || applicantName || 'guest',
@@ -288,7 +297,7 @@ function createSimProtocolEngine(deps = {}) {
         if (!ord) return { ok: false, status: 404, message: 'الطلب غير موجود.' };
 
         const activatedAt = new Date().toISOString();
-        const cleanPaymentRef = paymentRef ? String(paymentRef).trim() : ord.paymentRef || null;
+        const cleanPaymentRef = paymentRef ? String(paymentRef).trim().slice(0, 120) : ord.paymentRef || null;
 
         ord.status = 'active';
         if (cleanPaymentRef) ord.paymentRef = cleanPaymentRef;
@@ -304,12 +313,24 @@ function createSimProtocolEngine(deps = {}) {
         return { ok: true, status: 200, order: ord, simCard: simState.issuedSims[ord.simNumber] || null };
     }
 
+    function getSimCard(simNumber) {
+        const cleanNum = defaultToWesternDigits(simNumber).trim();
+        return cleanNum && simState.issuedSims[cleanNum] ? Object.assign({}, simState.issuedSims[cleanNum]) : null;
+    }
+
+    function listRecentOrders(limit = 50) {
+        const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
+        return simState.orders.slice(0, safeLimit).map((o) => Object.assign({}, o));
+    }
+
     return {
         SIM_TIERS,
         exportState,
         importState,
         submitSimApplication,
         activatePaidSimOrder,
+        getSimCard,
+        listRecentOrders,
         buildRoutingGuidance
     };
 }

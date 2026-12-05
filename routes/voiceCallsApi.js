@@ -4,6 +4,7 @@ const path = require('path');
 const { state, saveState } = require('../core/store');
 const sessionService = require('../services/sessionService');
 
+const MODULE_VERSION = '19.9.0';
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
@@ -93,7 +94,9 @@ function parseDurationSec(rawDuration) {
 function normalizeCallType(rawType) {
   const t = String(rawType || 'voice').trim().toLowerCase();
   if (t === 'audio') return 'voice';
-  return t === 'video' ? 'video' : 'voice';
+  if (t === 'video') return 'video';
+  if (t === 'conference' || t === 'group') return 'conference';
+  return 'voice';
 }
 
 async function resolveSession({ token, cardNumber, injectedHelper }) {
@@ -170,6 +173,7 @@ async function handleVoiceCallsApi({
 
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         calls: listFn(state, targetCard, limit)
       });
     }
@@ -222,6 +226,7 @@ async function handleVoiceCallsApi({
       persistStateSafe();
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         call: result.call
       });
     }
@@ -260,6 +265,7 @@ async function handleVoiceCallsApi({
       persistStateSafe();
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         call: result.call
       });
     }

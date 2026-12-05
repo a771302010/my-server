@@ -1,6 +1,8 @@
+'use strict';
+
 /**
  * ============================================================================
- * SANAD NUMBERING & VERIFICATION BRIDGE (v1.1 - HTTP + Express Compatible)
+ * SANAD NUMBERING & VERIFICATION BRIDGE (v1.2 - HTTP + Express Compatible)
  * يربط بروتوكول الترقيم المستقل بخادم التشغيل (server.js) مع التصفير والتهيئة
  * ============================================================================
  */
@@ -10,15 +12,20 @@ const protocol = require('./sanad-numbering-protocol');
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const OTP_MAX_ATTEMPTS = 5;
+const MAX_NAME_LENGTH = 120;
 
 function toWesternDigits(str) {
   return String(str === undefined || str === null ? '' : str)
-    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776));
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
 }
 
 function hashOtp(code) {
-  return crypto.createHash('sha256').update(String(code || '').trim()).digest('hex');
+  const salt = String(process.env.SANAD_OTP_SALT || 'sanad-v19-otp-salt').trim();
+  return crypto
+    .createHash('sha256')
+    .update(`${salt}:${String(code || '').trim()}`)
+    .digest('hex');
 }
 
 function timingSafeEqualStr(a, b) {
@@ -28,22 +35,41 @@ function timingSafeEqualStr(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function normalizePathname(rawPathname, reqUrl) {
+  let target =
+    typeof rawPathname === 'string' && rawPathname.trim()
+      ? rawPathname.trim()
+      : String(reqUrl || '/').split('?')[0];
+  if (!target.startsWith('/')) {
+    target = `/${target}`;
+  }
+  return target.replace(/\/+$/, '') || '/';
+}
+
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
     let bytes = 0;
     let done = false;
 
-    req.on('data', chunk => {
+    const finishReject = (err) => {
       if (done) return;
-      bytes += Buffer.byteLength(chunk);
+      done = true;
+      reject(err);
+    };
+
+    req.on('data', (chunk) => {
+      if (done) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
+      bytes += buf.length;
       if (bytes > MAX_BODY_BYTES) {
-        done = true;
-        req.destroy();
-        reject(new Error('PAYLOAD_TOO_LARGE'));
+        try {
+          req.destroy();
+        } catch (_) {}
+        finishReject(new Error('PAYLOAD_TOO_LARGE'));
         return;
       }
-      raw += chunk.toString('utf8');
+      raw += buf.toString('utf8');
     });
 
     req.on('end', () => {
@@ -52,30 +78,39 @@ function readJsonBody(req) {
       if (!raw.trim()) return resolve({});
       try {
         resolve(JSON.parse(raw));
-      } catch (e) {
-        reject(new Error('INVALID_JSON'));
+      } catch (_) {
+        finishReject(new Error('INVALID_JSON'));
       }
     });
 
-    req.on('error', err => {
-      if (done) return;
-      done = true;
-      reject(err);
+    req.on('error', (err) => {
+      finishReject(err);
     });
   });
 }
 
 function sendJsonResponse(res, statusCode, payload) {
+  if (!res || res.headersSent || res.writableEnded) return;
+  const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    'Content-Length': Buffer.byteLength(body, 'utf8')
   });
-  res.end(JSON.stringify(payload));
+  res.end(body);
 }
 
 class SanadRegistryStore {
   constructor() {
     this.resetAndSeedSovereign();
+  }
+
+  pruneExpiredOtps(now = Date.now()) {
+    for (const [phone, rec] of this.activeOtps.entries()) {
+      if (!rec || now > rec.expiresAt) {
+        this.activeOtps.delete(phone);
+      }
+    }
   }
 
   // تصفير الأرقام التجريبية وتثبيت الحزمة السيادية لرئيس مجلس الإدارة والعائلة
@@ -85,7 +120,7 @@ class SanadRegistryStore {
     this.activeOtps = new Map();
 
     const adminCodes = (protocol && protocol.SOVEREIGN_ADMIN_CODES) || {};
-    Object.values(adminCodes).forEach(item => {
+    Object.values(adminCodes).forEach((item) => {
       if (!item || !item.publicNumber) return;
       this.accountsBySanadNumber.set(item.publicNumber, {
         sanadNumber: item.publicNumber,
@@ -111,8 +146,8 @@ class SanadRegistryStore {
   }
 
   // منح رقم هدية قياسي واحد فقط (بعد توثيق الاسم ورقم الجوال)
-  issueGiftAccount({ fullName, countryCode, rawPhone }) {
-    const cleanName = String(fullName || '').trim();
+  issueGiftAccount({ fullName, countryCode, rawPhone } = {}) {
+    const cleanName = String(fullName || '').trim().slice(0, MAX_NAME_LENGTH);
     if (!cleanName || cleanName.length < 2) {
       return { ok: false, error: 'NAME_REQUIRED', message: 'يرجى إدخال الاسم الكامل بشكل صحيح.' };
     }
@@ -163,7 +198,8 @@ class SanadRegistryStore {
   }
 
   // إصدار رمز تفعيل بصلاحية 5 دقائق (300 ثانية)
-  issueOtp({ userName, countryCode, rawPhone, channelName }) {
+  issueOtp({ userName, countryCode, rawPhone, channelName } = {}) {
+    this.pruneExpiredOtps();
     const phoneE164 = protocol.normalizePhoneNumber(countryCode, rawPhone);
     const digitsOnly = toWesternDigits(phoneE164 || '').replace(/\D/g, '');
     if (!phoneE164 || digitsOnly.length < 8) {
@@ -171,9 +207,9 @@ class SanadRegistryStore {
     }
 
     const payload = protocol.createVerificationPayload({
-      userName: userName || 'عميل منظومة سند',
+      userName: String(userName || 'عميل منظومة سند').trim().slice(0, MAX_NAME_LENGTH) || 'عميل منظومة سند',
       phoneE164,
-      channelName: channelName || 'رسالة نصية رسمية'
+      channelName: String(channelName || 'رسالة نصية رسمية').trim().slice(0, 60) || 'رسالة نصية رسمية'
     });
 
     this.activeOtps.set(phoneE164, {
@@ -193,7 +229,8 @@ class SanadRegistryStore {
   }
 
   // التحقق من رمز التفعيل
-  verifyOtp({ countryCode, rawPhone, code }) {
+  verifyOtp({ countryCode, rawPhone, code } = {}) {
+    this.pruneExpiredOtps();
     const phoneE164 = protocol.normalizePhoneNumber(countryCode, rawPhone);
     const cleanCode = toWesternDigits(code || '').trim();
     if (!phoneE164 || !cleanCode) {
@@ -228,7 +265,11 @@ class SanadRegistryStore {
     if (!expectedKey || !timingSafeEqualStr(masterKey, expectedKey)) {
       return { ok: false, error: 'UNAUTHORIZED_ADMIN_KEY', message: 'مفتاح الإدارة غير مضبوط أو غير صحيح.' };
     }
-    const cleanAdminCode = toWesternDigits(adminCode || '').replace(/\D/g, '').padStart(3, '0');
+    const rawDigits = toWesternDigits(adminCode || '').replace(/\D/g, '');
+    if (!rawDigits || rawDigits.length > 3) {
+      return { ok: false, error: 'ADMIN_CODE_NOT_FOUND', message: 'الشفرة الإدارية غير موجودة.' };
+    }
+    const cleanAdminCode = rawDigits.padStart(3, '0');
     const adminCodes = (protocol && protocol.SOVEREIGN_ADMIN_CODES) || {};
     const entry = adminCodes[cleanAdminCode];
     if (!entry) {
@@ -239,62 +280,67 @@ class SanadRegistryStore {
 
   // فحص حالة الهوية السيادية العامة (دون كشف أسرار أو أرقام محمية حساسة)
   getSovereignCheck() {
+    this.pruneExpiredOtps();
     const chairman = this.accountsBySanadNumber.get('88888888');
     return {
       ok: true,
       sovereignActive: Boolean(chairman),
       chairmanNumber: chairman ? chairman.sanadNumber : '88888888',
       totalAccounts: this.accountsBySanadNumber.size,
+      activeOtpCount: this.activeOtps.size,
       otpExpirySeconds:
         (protocol && protocol.PROTOCOL_CONFIG && protocol.PROTOCOL_CONFIG.OTP_EXPIRY_SECONDS) || 300
     };
   }
 }
 
+const defaultRegistryStore = new SanadRegistryStore();
+
 // معالج مباشر لخادم Node.js HTTP (http.createServer)
 async function handleSanadNumberingRequest(req, res, pathname, method, store) {
-  const registry = store || new SanadRegistryStore();
-  const upperMethod = String(method || req.method || 'GET').toUpperCase();
+  const registry = store || defaultRegistryStore;
+  const upperMethod = String(method || (req && req.method) || 'GET').toUpperCase();
+  const cleanPath = normalizePathname(pathname, req && req.url);
 
-  if (upperMethod === 'GET' && pathname === '/api/sanad/sovereign-check') {
+  if (upperMethod === 'GET' && cleanPath === '/api/sanad/sovereign-check') {
     sendJsonResponse(res, 200, registry.getSovereignCheck());
     return true;
   }
 
-  if (upperMethod === 'POST' && pathname === '/api/sanad/issue-gift') {
+  if (upperMethod === 'POST' && cleanPath === '/api/sanad/issue-gift') {
     try {
       const body = await readJsonBody(req);
       const result = registry.issueGiftAccount(body || {});
       sendJsonResponse(res, result.ok ? 200 : 400, result);
-    } catch (e) {
+    } catch (_) {
       sendJsonResponse(res, 400, { ok: false, error: 'BAD_REQUEST', message: 'تعذر معالجة طلب الهدية.' });
     }
     return true;
   }
 
-  if (upperMethod === 'POST' && pathname === '/api/sanad/send-otp') {
+  if (upperMethod === 'POST' && cleanPath === '/api/sanad/send-otp') {
     try {
       const body = await readJsonBody(req);
       const result = registry.issueOtp(body || {});
       sendJsonResponse(res, result.ok ? 200 : 400, result);
-    } catch (e) {
+    } catch (_) {
       sendJsonResponse(res, 400, { ok: false, error: 'BAD_REQUEST', message: 'تعذر إرسال رمز التحقق.' });
     }
     return true;
   }
 
-  if (upperMethod === 'POST' && pathname === '/api/sanad/verify-otp') {
+  if (upperMethod === 'POST' && cleanPath === '/api/sanad/verify-otp') {
     try {
       const body = await readJsonBody(req);
       const result = registry.verifyOtp(body || {});
       sendJsonResponse(res, result.ok ? 200 : 400, result);
-    } catch (e) {
+    } catch (_) {
       sendJsonResponse(res, 400, { ok: false, error: 'BAD_REQUEST', message: 'تعذر التحقق من الرمز.' });
     }
     return true;
   }
 
-  if (upperMethod === 'POST' && pathname === '/api/sanad/admin/reset') {
+  if (upperMethod === 'POST' && cleanPath === '/api/sanad/admin/reset') {
     try {
       const body = await readJsonBody(req);
       const { adminCode, masterKey } = body || {};
@@ -308,7 +354,7 @@ async function handleSanadNumberingRequest(req, res, pathname, method, store) {
         admin: auth.admin,
         resetInfo: registry.resetAndSeedSovereign()
       });
-    } catch (e) {
+    } catch (_) {
       sendJsonResponse(res, 400, { ok: false, error: 'BAD_REQUEST', message: 'تعذر تنفيذ التصفير الإداري.' });
     }
     return true;
@@ -318,7 +364,7 @@ async function handleSanadNumberingRequest(req, res, pathname, method, store) {
 }
 
 // متوافق أيضاً مع Express إذا تم تمرير app يدعم .get و .post
-function attachSanadNumberingRoutes(app, store = new SanadRegistryStore()) {
+function attachSanadNumberingRoutes(app, store = defaultRegistryStore) {
   if (!app || typeof app.post !== 'function') {
     throw new Error('EXPRESS_APP_REQUIRED');
   }
@@ -356,6 +402,7 @@ function attachSanadNumberingRoutes(app, store = new SanadRegistryStore()) {
 
 module.exports = {
   SanadRegistryStore,
+  defaultRegistryStore,
   handleSanadNumberingRequest,
   attachSanadNumberingRoutes
 };

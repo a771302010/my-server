@@ -4,6 +4,7 @@ const path = require('path');
 const { state, saveState } = require('../core/store');
 const sessionService = require('../services/sessionService');
 
+const MODULE_VERSION = '19.9.0';
 const DEFAULT_MESSAGES_LIMIT = 50;
 const MAX_MESSAGES_LIMIT = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
@@ -147,6 +148,7 @@ async function handleGroupsApi({
 
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         groups: listFn(state, memberCard)
       });
     }
@@ -183,6 +185,7 @@ async function handleGroupsApi({
       saveState();
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         group: result.group
       });
     }
@@ -232,6 +235,7 @@ async function handleGroupsApi({
       saveState();
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         group: result.group
       });
     }
@@ -267,6 +271,7 @@ async function handleGroupsApi({
 
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         groupId: group.id,
         messages
       });
@@ -319,6 +324,7 @@ async function handleGroupsApi({
       saveState();
       return sendJson(200, {
         ok: true,
+        version: MODULE_VERSION,
         messageItem: result.messageItem
       });
     }

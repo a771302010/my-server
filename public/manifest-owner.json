@@ -2,16 +2,23 @@
   "id": "/admin?source=owner-pwa",
   "name": "سند – لوحة الإدارة",
   "short_name": "إدارة سند",
-  "description": "لوحة إدارة منظومة سند للتحكم بالبطاقات والمشتركين والطلبات والعمليات.",
+  "description": "لوحة إدارة منظومة سند للتحكم بالبطاقات والمشتركين والطلبات والعمليات والحسابات.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/admin?source=owner-pwa",
   "scope": "/admin",
   "display": "standalone",
   "display_override": [
+    "window-controls-overlay",
     "standalone",
     "minimal-ui"
   ],
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  },
   "orientation": "portrait-primary",
   "background_color": "#090d16",
   "theme_color": "#D4AF37",
@@ -23,13 +30,13 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/icons/admin-icon.jpg?v=12.6.10",
+      "src": "/icons/admin-icon.jpg?v=19.9.0",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "any"
     },
     {
-      "src": "/icons/admin-icon.jpg?v=12.6.10",
+      "src": "/icons/admin-icon.jpg?v=19.9.0",
       "sizes": "512x512",
       "type": "image/jpeg",
       "purpose": "maskable"
@@ -43,7 +50,7 @@
       "url": "/admin?source=owner-pwa",
       "icons": [
         {
-          "src": "/icons/admin-icon.jpg?v=12.6.10",
+          "src": "/icons/admin-icon.jpg?v=19.9.0",
           "sizes": "512x512",
           "type": "image/jpeg",
           "purpose": "any"
@@ -53,11 +60,11 @@
     {
       "name": "المشتركون والبطاقات",
       "short_name": "المشتركون",
-      "description": "إدارة حسابات المشتركين وفئات البطاقات والأكواد",
+      "description": "إدارة حسابات المشتركين وفئات البطاقات والأرقام الخاصة والأكواد",
       "url": "/admin?section=subscribers&source=owner-pwa",
       "icons": [
         {
-          "src": "/icons/admin-icon.jpg?v=12.6.10",
+          "src": "/icons/admin-icon.jpg?v=19.9.0",
           "sizes": "512x512",
           "type": "image/jpeg",
           "purpose": "any"
@@ -65,13 +72,27 @@
       ]
     },
     {
-      "name": "الطلبات والعمليات",
+      "name": "الحسابات والقيود",
+      "short_name": "الحسابات",
+      "description": "متابعة القيود المحاسبية والعمولات والمصروفات والمركز المالي",
+      "url": "/admin?section=accounting&source=owner-pwa",
+      "icons": [
+        {
+          "src": "/icons/admin-icon.jpg?v=19.9.0",
+          "sizes": "512x512",
+          "type": "image/jpeg",
+          "purpose": "any"
+        }
+      ]
+    },
+    {
+      "name": "الطلبات والعمليات والرقابة",
       "short_name": "العمليات",
-      "description": "متابعة الطلبات الفورية وسجل العمليات والرقابة",
+      "description": "متابعة الطلبات الفورية وسجل العمليات والرقابة والأعطال",
       "url": "/admin?section=operations&source=owner-pwa",
       "icons": [
         {
-          "src": "/icons/admin-icon.jpg?v=12.6.10",
+          "src": "/icons/admin-icon.jpg?v=19.9.0",
           "sizes": "512x512",
           "type": "image/jpeg",
           "purpose": "any"

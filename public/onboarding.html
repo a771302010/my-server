@@ -5,23 +5,22 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
   <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>SANAD -- الاشتراك وإصدار البطاقة الرقمية</title>
+  <title>SANAD -- الاشتراك وإصدار البطاقة الرقمية (v19.9.0)</title>
   <style>
     :root {
-      --bg: #070c16;
-      --panel: #0e1729;
-      --card: #132038;
-      --border: rgba(148, 163, 184, 0.22);
+      --bg: #060b14;
+      --panel: #0c1526;
+      --card: #111e36;
+      --border: rgba(148, 163, 184, 0.2);
       --teal: #0d9488;
-      --teal-soft: rgba(20, 184, 166, 0.16);
+      --teal-soft: rgba(20, 184, 166, 0.15);
       --gold: #d97706;
-      --gold-soft: rgba(245, 158, 11, 0.15);
+      --gold-soft: rgba(245, 158, 11, 0.16);
       --sky: #0284c7;
-      --ok: #15803d;
-      --warn: #b45309;
       --lady: #be185d;
-      --lady-soft: rgba(190, 24, 93, 0.2);
+      --lady-soft: rgba(219, 39, 119, 0.18);
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -31,13 +30,14 @@
       padding: 0;
       width: 100%;
       min-height: 100%;
-      background: var(--bg);
+      background: radial-gradient(circle at top center, #0e1c36 0%, var(--bg) 62%);
       color: var(--text);
-      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
     }
     .hidden { display: none !important; }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
     .topbar {
       position: sticky;
       top: 0;
@@ -48,24 +48,32 @@
       flex-wrap: wrap;
       gap: 8px;
       padding: 10px 14px;
-      background: rgba(7, 12, 22, 0.96);
-      backdrop-filter: blur(8px);
+      background: rgba(6, 11, 20, 0.94);
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #0d9488, #0284c7);
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0d9488, #0284c7, #d97706);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      font-size: 17px;
+      font-size: 18px;
       color: #fff;
-      border: 1px solid rgba(251, 191, 36, 0.55);
+      border: 1px solid rgba(251, 191, 36, 0.6);
+      box-shadow: 0 6px 18px rgba(13, 148, 136, 0.25);
+      overflow: hidden;
       flex-shrink: 0;
+    }
+    .brand-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
     .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
@@ -76,7 +84,7 @@
       padding: 6px 10px;
       font-size: 12px;
       border-radius: 8px;
-      background: #132038;
+      background: #111e36;
       border: 1px solid var(--border);
       color: #f8fafc;
     }
@@ -94,7 +102,8 @@
       border-color: rgba(251, 191, 36, 0.5);
       color: #fde68a;
     }
-    .wrap { width: 100%; max-width: 980px; margin: 0 auto; padding: 14px 12px 64px; }
+
+    .wrap { width: 100%; max-width: 1020px; margin: 0 auto; padding: 14px 12px 64px; }
     .maint-banner {
       margin-bottom: 12px;
       padding: 11px 14px;
@@ -106,99 +115,225 @@
       font-weight: 700;
       line-height: 1.6;
     }
+
     .hero-card {
-      background: linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(14, 23, 41, 0.96) 55%, rgba(217, 119, 6, 0.14));
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.22), rgba(12, 21, 38, 0.96) 52%, rgba(217, 119, 6, 0.16));
       border: 1px solid rgba(45, 212, 191, 0.35);
-      border-radius: 16px;
-      padding: 18px 16px;
+      border-radius: 18px;
+      padding: 20px 18px;
       margin-bottom: 14px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
       transition: background 0.2s ease, border-color 0.2s ease;
     }
     .hero-card.lady-hero {
-      background: linear-gradient(135deg, rgba(190, 24, 93, 0.22), rgba(14, 23, 41, 0.96) 55%, rgba(217, 119, 6, 0.18));
+      background: linear-gradient(135deg, rgba(219, 39, 119, 0.24), rgba(14, 19, 36, 0.97) 55%, rgba(245, 158, 11, 0.18));
       border-color: rgba(244, 114, 182, 0.65);
     }
-    .hero-title { margin: 0 0 6px; font-size: 19px; font-weight: 800; }
-    .hero-desc { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.7; }
+    .hero-eyebrow {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(45, 212, 191, 0.14);
+      color: #99f6e4;
+      border: 1px solid rgba(45, 212, 191, 0.3);
+      margin-bottom: 8px;
+    }
+    .lady-hero .hero-eyebrow {
+      background: rgba(244, 114, 182, 0.18);
+      color: #fbcfe8;
+      border-color: rgba(244, 114, 182, 0.45);
+    }
+    .hero-title { margin: 0 0 8px; font-size: 20px; font-weight: 900; line-height: 1.4; }
+    .hero-desc { margin: 0; font-size: 13.5px; color: #cbd5e1; line-height: 1.75; }
     .lady-hero .hero-desc { color: #fce7f3; }
+
     .policy-note {
-      margin-top: 10px;
-      padding: 9px 12px;
-      border-radius: 10px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 11px;
       background: rgba(245, 158, 11, 0.1);
-      border: 1px solid rgba(251, 191, 36, 0.32);
+      border: 1px solid rgba(251, 191, 36, 0.3);
       font-size: 12px;
       color: #fde68a;
-      line-height: 1.6;
+      line-height: 1.65;
     }
     .perks-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 8px;
       margin-top: 12px;
     }
     .perk-chip {
-      background: rgba(7, 12, 23, 0.72);
+      background: rgba(6, 11, 20, 0.72);
       border: 1px solid rgba(148, 163, 184, 0.22);
-      border-radius: 10px;
-      padding: 8px 10px;
+      border-radius: 11px;
+      padding: 9px 11px;
       font-size: 12px;
+      font-weight: 600;
       color: #e2e8f0;
     }
+
+    .lady-promo-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      border-radius: 18px;
+      background: linear-gradient(125deg, rgba(190, 24, 93, 0.26), rgba(15, 23, 42, 0.96) 55%, rgba(217, 119, 6, 0.2));
+      border: 1px solid rgba(244, 114, 182, 0.55);
+      box-shadow: 0 12px 28px rgba(190, 24, 93, 0.14);
+    }
+    .lady-promo-copy { flex: 1 1 420px; }
+    .lady-promo-tag {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(244, 114, 182, 0.2);
+      color: #fbcfe8;
+      border: 1px solid rgba(244, 114, 182, 0.45);
+      margin-bottom: 8px;
+    }
+    .lady-promo-title {
+      margin: 0 0 6px;
+      font-size: 17px;
+      font-weight: 900;
+      color: #fff1f2;
+    }
+    .lady-promo-desc {
+      margin: 0;
+      font-size: 12.8px;
+      color: #fce7f3;
+      line-height: 1.7;
+    }
+    .lady-promo-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+    .lady-promo-tags span {
+      background: rgba(6, 11, 20, 0.55);
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .lady-cta-btn {
+      background: linear-gradient(135deg, #db2777, #d97706);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      box-shadow: 0 8px 20px rgba(219, 39, 119, 0.3);
+      white-space: nowrap;
+    }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 15px;
-      margin-bottom: 12px;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
     }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: #99f6e4; }
+    .sec-title { margin: 0 0 10px; font-size: 15.5px; font-weight: 800; color: #99f6e4; }
+    .sec-sub { margin: -4px 0 12px; font-size: 12px; color: var(--muted); }
+
     .tiers-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
     }
     .tier-card {
-      background: #070c17;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+      position: relative;
+      background: linear-gradient(155deg, #0e1a30 0%, #060b14 100%);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 15px;
+      padding: 14px;
       cursor: pointer;
-      transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
     }
-    .tier-card:hover { transform: translateY(-1px); border-color: rgba(45, 212, 191, 0.55); }
-    .tier-card.selected.tier-pop { background: rgba(13, 148, 136, 0.16); border-color: #2dd4bf; }
-    .tier-card.selected.tier-bet { background: rgba(2, 132, 199, 0.18); border-color: #38bdf8; }
-    .tier-card.selected.tier-t3 { background: rgba(30, 64, 175, 0.22); border-color: #60a5fa; }
-    .tier-card.selected.tier-vip { background: rgba(217, 119, 6, 0.18); border-color: #fbbf24; }
+    .tier-card::before {
+      content: "SANAD SIM";
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9.5px;
+      letter-spacing: 1.6px;
+      font-weight: 800;
+      color: rgba(148, 163, 184, 0.45);
+      pointer-events: none;
+    }
+    .tier-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(45, 212, 191, 0.65);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
+    }
+    .tier-card.selected.tier-pop { background: linear-gradient(155deg, rgba(13, 148, 136, 0.24), #07111f); border-color: #2dd4bf; box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.45); }
+    .tier-card.selected.tier-bet { background: linear-gradient(155deg, rgba(2, 132, 199, 0.25), #07111f); border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45); }
+    .tier-card.selected.tier-t3 { background: linear-gradient(155deg, rgba(37, 99, 235, 0.26), #07111f); border-color: #60a5fa; box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.45); }
+    .tier-card.selected.tier-vip { background: linear-gradient(155deg, rgba(217, 119, 6, 0.26), #12100a); border-color: #fbbf24; box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.5); }
+
     .tier-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .tier-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
+      width: 34px;
+      height: 26px;
+      border-radius: 7px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 900;
-      background: var(--teal-soft);
-      border: 1px solid rgba(45, 212, 191, 0.35);
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(45, 212, 191, 0.16));
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
     }
     .tier-badge {
       font-size: 10.5px;
       font-weight: 800;
-      padding: 2px 8px;
+      padding: 3px 8px;
       border-radius: 999px;
       background: var(--gold-soft);
       color: #fde68a;
       border: 1px solid rgba(251, 191, 36, 0.35);
     }
-    .tier-name { font-weight: 800; font-size: 13.5px; margin-top: 8px; }
-    .tier-price { font-weight: 900; font-size: 15px; color: #5eead4; margin-top: 4px; }
-    .tier-level { font-size: 10.5px; color: #5eead4; margin-top: 3px; font-weight: 700; }
-    .tier-specs { font-size: 11.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.55; }
-    .tier-pitch { font-size: 11px; color: #94a3b8; margin-top: 5px; line-height: 1.5; }
+    .tier-name { font-weight: 800; font-size: 14px; margin-top: 6px; }
+    .tier-price { font-weight: 900; font-size: 15px; color: #5eead4; }
+    .tier-level { font-size: 11px; color: #7dd3fc; font-weight: 700; }
+    .tier-specs { font-size: 11.5px; color: #cbd5e1; line-height: 1.55; }
+    .tier-pitch { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+    .tier-select-chip {
+      margin-top: 4px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .tier-card.selected .tier-select-chip {
+      background: rgba(45, 212, 191, 0.2);
+      color: #99f6e4;
+      border-color: rgba(45, 212, 191, 0.5);
+    }
+
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
     label { font-size: 12.5px; font-weight: 700; color: #e2e8f0; display: block; }
     .hint { font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.45; }
@@ -207,7 +342,7 @@
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.28);
-      background: #070c17;
+      background: #060b14;
       color: var(--text);
       font-family: inherit;
       font-size: 13.5px;
@@ -228,10 +363,10 @@
       line-height: 1.65;
     }
     .summary-bar {
-      background: #070c17;
+      background: #060b14;
       border: 1px solid rgba(45, 212, 191, 0.35);
       border-radius: 12px;
-      padding: 11px 12px;
+      padding: 11px 13px;
       margin-top: 12px;
       display: flex;
       justify-content: space-between;
@@ -256,8 +391,8 @@
     button:hover:not(:disabled) { opacity: 0.92; }
     button:active:not(:disabled) { transform: scale(0.99); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
-    button.gold { background: var(--gold); }
-    button.sky { background: var(--sky); }
+    button.gold { background: linear-gradient(135deg, #f59e0b, #b45309); }
+    button.sky { background: linear-gradient(135deg, #0ea5e9, #0369a1); }
     button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
     .activation-banner {
       margin-top: 12px;
@@ -274,7 +409,7 @@
       margin-top: 10px;
       padding: 10px 12px;
       border-radius: 10px;
-      background: #070c17;
+      background: #060b14;
       border: 1px solid var(--border);
       font-size: 12.5px;
       color: #99f6e4;
@@ -291,9 +426,12 @@
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">S</div>
+      <div class="brand-logo" id="onbBrandLogo">
+        <img src="/icon.svg" alt="شعار سند" onload="document.getElementById('onbLogoFallback').style.display='none';" onerror="this.style.display='none';document.getElementById('onbLogoFallback').style.display='flex';" />
+        <span id="onbLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
+      </div>
       <div>
-        <h1 class="brand-name" id="tBrandName">سند -- بوابة الاشتراك والبطاقة الرقمية</h1>
+        <h1 class="brand-name" id="tBrandName">سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.0)</h1>
         <div class="brand-sub" id="tBrandSub">بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق</div>
       </div>
     </div>
@@ -313,9 +451,10 @@
     <div id="maintBanner" class="maint-banner hidden"></div>
 
     <section class="hero-card" id="heroCard">
+      <span class="hero-eyebrow" id="tHeroEyebrow">SANAD DIGITAL SIM & IDENTITY • v19.9.0</span>
       <h2 class="hero-title" id="tHeroTitle">اشتراك مؤسسي منظم في منظومة سند</h2>
       <p class="hero-desc" id="tHeroDesc">
-        تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.
+        تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع تواصل مباشر عبر قناة المنظومة وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.
       </p>
       <div class="policy-note" id="tPolicyNote">
         تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وبورصة وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.
@@ -334,8 +473,30 @@
       </div>
     </section>
 
-    <section class="card">
-      <h2 class="sec-title" id="tStep1Title">1. اختر الفئة المناسبة لاحتياجك</h2>
+    <section class="lady-promo-banner" id="ladyPromoBanner" aria-label="مسار سيدة الأعمال">
+      <div class="lady-promo-copy">
+        <span class="lady-promo-tag" id="tLadyPromoTag">مسار خاص • سيدة الأعمال والخصوصية</span>
+        <h2 class="lady-promo-title" id="tLadyPromoTitle">بطاقتكِ الرقمية كسيدة أعمال: خصوصية تامة، إنجاز أسرع، وحضور يليق بمكانتكِ</h2>
+        <p class="lady-promo-desc" id="tLadyPromoDesc">
+          صُمّم مسار سيدة الأعمال ليمنحكِ بيئة تواصل راقية ومنظمة بعيداً عن الضجيج؛ مع إصدار فوري لبطاقة رقمية ورمز تحقق، ترجمة رسمية سريعة للمراسلات، متابعة لحظية للذهب والأسواق، وتنسيق سلس للأعمال والرحلات.
+        </p>
+        <div class="lady-promo-tags">
+          <span id="tLadyTag1">✦ خصوصية وتنظيم عالٍ</span>
+          <span id="tLadyTag2">✦ سرعة إنجاز وترجمة فورية</span>
+          <span id="tLadyTag3">✦ متابعة الذهب والأسواق</span>
+          <span id="tLadyTag4">✦ إصدار فوري للبطاقة والرمز</span>
+        </div>
+      </div>
+      <div>
+        <button type="button" class="lady-cta-btn" id="quickLadyBizBtn">
+          تفعيل بطاقة سيدة الأعمال الآن
+        </button>
+      </div>
+    </section>
+
+    <section class="card" id="registrationSection">
+      <h2 class="sec-title" id="tStep1Title">1. اختر شريحة البطاقة الرقمية المناسبة</h2>
+      <p class="sec-sub" id="tStep1Sub">انقر على أي شريحة رقمية لتحديدها ثم أكمل بياناتك في الأسفل للتفعيل الفوري.</p>
       <div class="tiers-grid" id="tiersGrid"></div>
 
       <h2 class="sec-title" id="tStep2Title" style="margin-top:14px;">2. بيانات المشترك وبروتوكول التسجيل</h2>
@@ -351,11 +512,7 @@
         </div>
         <div>
           <label for="subSegmentSel" id="tSegmentLbl">تخصيص الشريحة المهنية / الاجتماعية</label>
-          <select id="subSegmentSel">
-            <option value="STANDARD">قياسي / عام</option>
-            <option value="LADY_BIZ">سيدات الأعمال والخصوصية (LADY_BIZ)</option>
-            <option value="EXEC_VIP">إدارة وأعمال (EXEC_VIP)</option>
-          </select>
+          <select id="subSegmentSel"></select>
           <div class="hint" id="tSegmentHint">تُحفظ الشريحة ضمن ملف الاشتراك وتظهر بوضوح في البطاقة الرقمية.</div>
         </div>
         <div>
@@ -453,8 +610,8 @@
           nameAr: 'الفئة الأولى (الأساسية)',
           nameEn: 'Tier 1 -- Basic (POP)',
           baseUsd: 1,
-          specsAr: 'اتصال ومراسلة آمنة + ترجمة رسمية + راديو سند والطقس والمواقيت',
-          specsEn: 'Secure messaging & calls + official translation + SANAD Radio, weather & prayer times',
+          specsAr: 'اتصال ومراسلة عبر مسار سند + ترجمة رسمية + راديو سند والطقس والمواقيت',
+          specsEn: 'Messaging & calls via SANAD channel + official translation + SANAD Radio, weather & prayer times',
           pitchAr: 'انطلاقة عملية مباشرة؛ تفعيلها التشجيعي -- حيثما ينطبق -- لفترة محدودة وبحد أقصى رقم واحد لكل مشترك.',
           pitchEn: 'Direct starter access; complimentary activation -- where applicable -- is limited-time and capped at one number per subscriber.'
         },
@@ -511,14 +668,39 @@
         }
       };
 
+      const SEGMENT_LABELS = {
+        STANDARD: {
+          ar: 'قياسي / عام',
+          en: 'Standard / General',
+          fr: 'Standard / Général',
+          es: 'Estándar / General',
+          tr: 'Standart / Genel'
+        },
+        LADY_BIZ: {
+          ar: 'سيدات الأعمال والخصوصية (LADY_BIZ)',
+          en: 'Ladies Business & Privacy (LADY_BIZ)',
+          fr: 'Femmes d’Affaires & Confidentialité (LADY_BIZ)',
+          es: 'Mujeres de Negocios y Privacidad (LADY_BIZ)',
+          tr: 'İş Kadını ve Gizlilik (LADY_BIZ)'
+        },
+        EXEC_VIP: {
+          ar: 'إدارة وأعمال (EXEC_VIP)',
+          en: 'Executive & Business (EXEC_VIP)',
+          fr: 'Direction & Affaires (EXEC_VIP)',
+          es: 'Dirección y Negocios (EXEC_VIP)',
+          tr: 'Yönetim ve İş (EXEC_VIP)'
+        }
+      };
+
       const I18N = {
         ar: {
           dir: 'rtl',
-          brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية',
+          brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.0)',
           brandSub: 'بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق',
           liveStatusPill: 'جاهز للتفعيل',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
           heroTitle: 'اشتراك مؤسسي منظم في منظومة سند',
-          heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.',
+          heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع تواصل مباشر عبر قناة المنظومة وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.',
           ladyHeroTitle: 'أهلاً بكِ في مسار سيدات الأعمال والخصوصية في منظومة سند',
           ladyHeroDesc: 'تجربة راقية ومصممة بعناية لتمنحكِ خصوصية عالية وأولوية في التواصل والسرعة وتنسيق الأعمال والرحلات والبث المباشر المتواصل.',
           policyNote: 'تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وبورصة وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.',
@@ -528,7 +710,16 @@
           perk4: '✓ ترجمة رسمية وراديو وبورصة وخدمات متكاملة',
           previewClientBtn: 'استعراض البث والخدمات العامة (/client)',
           copyIssuedBtn: 'نسخ بيانات البطاقة والكود',
-          step1: '1. اختر الفئة المناسبة لاحتياجك',
+          ladyPromoTag: 'مسار خاص • سيدة الأعمال والخصوصية',
+          ladyPromoTitle: 'بطاقتكِ الرقمية كسيدة أعمال: خصوصية تامة، إنجاز أسرع، وحضور يليق بمكانتكِ',
+          ladyPromoDesc: 'صُمّم مسار سيدة الأعمال ليمنحكِ بيئة تواصل راقية ومنظمة بعيداً عن الضجيج؛ مع إصدار فوري لبطاقة رقمية ورمز تحقق، ترجمة رسمية سريعة للمراسلات، متابعة لحظية للذهب والأسواق، وتنسيق سلس للأعمال والرحلات.',
+          ladyTag1: '✦ خصوصية وتنظيم عالٍ',
+          ladyTag2: '✦ سرعة إنجاز وترجمة فورية',
+          ladyTag3: '✦ متابعة الذهب والأسواق',
+          ladyTag4: '✦ إصدار فوري للبطاقة والرمز',
+          quickLadyBizBtn: 'تفعيل بطاقة سيدة الأعمال الآن',
+          step1: '1. اختر شريحة البطاقة الرقمية المناسبة',
+          step1Sub: 'انقر على أي شريحة رقمية لتحديدها ثم أكمل بياناتك في الأسفل للتفعيل الفوري.',
           step2: '2. بيانات المشترك وبروتوكول التسجيل',
           fullNameLbl: 'الاسم الرباعي للمشترك',
           fullNamePh: 'الاسم الأول + الأب + الجد + اللقب',
@@ -554,11 +745,12 @@
         },
         en: {
           dir: 'ltr',
-          brandName: 'SANAD -- Digital Card & Subscription Portal',
+          brandName: 'SANAD -- Digital Card & Subscription Portal (v19.9.0)',
           brandSub: 'Official Protocol • Instant Card Number & Verification Code',
           liveStatusPill: 'Ready to Activate',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
           heroTitle: 'Structured Subscription in SANAD',
-          heroDesc: 'SANAD issues an official digital card number, instant verification code, and formal welcome notice to your email or registered channel, paired with instant messaging, official translation, live radio & Quran stream, weather, prayer times, and global markets.',
+          heroDesc: 'SANAD issues an official digital card number, instant verification code, and formal welcome notice to your email or registered channel, paired with direct SANAD channel communication, official translation, live radio & Quran stream, weather, prayer times, and global markets.',
           ladyHeroTitle: 'Welcome to SANAD Ladies Business & Privacy Track',
           ladyHeroDesc: 'A refined, high-privacy experience offering priority communication, fast execution, travel & business coordination, and continuous live broadcast.',
           policyNote: 'Policy Notice: Complimentary starter activation -- where offered -- is a limited-time initiative capped at one number per subscriber, while paid tiers provide clearer numbers, operational priority, global markets, and one-tap tools for daily and business use.',
@@ -568,7 +760,16 @@
           perk4: '✓ Official Translation, Radio, Markets & Services',
           previewClientBtn: 'Explore Live Broadcast & Services (/client)',
           copyIssuedBtn: 'Copy Card & Code',
-          step1: '1. Choose the Tier That Fits Your Needs',
+          ladyPromoTag: 'Exclusive Track • Ladies Business & Privacy',
+          ladyPromoTitle: 'Your Digital Card as a Businesswoman: High Privacy, Faster Execution & Refined Presence',
+          ladyPromoDesc: 'Designed for women leaders and entrepreneurs seeking a calm, structured space with instant card & code issuance, fast official translation, live gold & market briefs, and effortless travel coordination.',
+          ladyTag1: '✦ High Privacy & Focus',
+          ladyTag2: '✦ Fast Execution & Translation',
+          ladyTag3: '✦ Gold & Market Briefs',
+          ladyTag4: '✦ Instant Card & Code',
+          quickLadyBizBtn: 'Activate Ladies Business Card Now',
+          step1: '1. Choose Your Digital SIM Tier',
+          step1Sub: 'Click any digital card tier below to select it, then complete your details to activate.',
           step2: '2. Subscriber Details & Registration Protocol',
           fullNameLbl: 'Subscriber Full Name (4 Names)',
           fullNamePh: 'First + Father + Grandfather + Family Name',
@@ -594,9 +795,10 @@
         },
         fr: {
           dir: 'ltr',
-          brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique',
+          brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique (v19.9.0)',
           brandSub: 'Protocole Officiel • Numéro de Carte et Code Instantanés',
           liveStatusPill: 'Prêt',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
           heroTitle: 'Abonnement Structuré dans SANAD',
           heroDesc: 'SANAD délivre un numéro de carte numérique officiel, un code de vérification instantané et un message de bienvenue formel par e-mail ou canal enregistré.',
           ladyHeroTitle: 'Bienvenue dans l’Espace Femmes d’Affaires & Confidentialité SANAD',
@@ -608,7 +810,16 @@
           perk4: '✓ Traduction Officielle, Radio, Marchés & Services',
           previewClientBtn: 'Découvrir la Radio et les Services (/client)',
           copyIssuedBtn: 'Copier Carte & Code',
+          ladyPromoTag: 'Parcours Spécial • Femmes d’Affaires & Confidentialité',
+          ladyPromoTitle: 'Votre Carte Femme d’Affaires : Confidentialité, Rapidité et Élégance Professionnelle',
+          ladyPromoDesc: 'Un espace calme et structuré pour les entrepreneures avec émission instantanée de carte et code, traduction officielle, suivi de l’or et des marchés, et coordination de voyages.',
+          ladyTag1: '✦ Confidentialité Élevée',
+          ladyTag2: '✦ Rapidité & Traduction',
+          ladyTag3: '✦ Or & Marchés',
+          ladyTag4: '✦ Carte & Code Instantanés',
+          quickLadyBizBtn: 'Activer la Carte Femme d’Affaires',
           step1: '1. Choisissez l’Offre Adaptée à Vos Besoins',
+          step1Sub: 'Cliquez sur une carte pour la sélectionner puis complétez vos informations.',
           step2: '2. Informations de l’Abonné et Protocole',
           fullNameLbl: 'Nom Complet de l’Abonné',
           fullNamePh: 'Prénom + Père + Grand-père + Nom',
@@ -634,9 +845,10 @@
         },
         es: {
           dir: 'ltr',
-          brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital',
+          brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital (v19.9.0)',
           brandSub: 'Protocolo Oficial • Número de Tarjeta y Código al Instante',
           liveStatusPill: 'Listo',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
           heroTitle: 'Suscripción Estructurada en SANAD',
           heroDesc: 'SANAD emite un número de tarjeta digital oficial, código de verificación instantáneo y aviso de bienvenida a su correo o canal registrado.',
           ladyHeroTitle: 'Bienvenida al Espacio de Mujeres de Negocios y Privacidad SANAD',
@@ -648,7 +860,16 @@
           perk4: '✓ Traducción Oficial, Radio, Mercados y Servicios',
           previewClientBtn: 'Explorar Radio y Servicios (/client)',
           copyIssuedBtn: 'Copiar Tarjeta y Código',
+          ladyPromoTag: 'Espacio Especial • Mujeres de Negocios y Privacidad',
+          ladyPromoTitle: 'Su Tarjeta de Mujer de Negocios: Privacidad, Agilidad y Presencia Profesional',
+          ladyPromoDesc: 'Diseñado para empresarias con emisión instantánea de tarjeta y código, traducción oficial, seguimiento de oro y mercados, y coordinación de viajes.',
+          ladyTag1: '✦ Alta Privacidad',
+          ladyTag2: '✦ Agilidad y Traducción',
+          ladyTag3: '✦ Oro y Mercados',
+          ladyTag4: '✦ Tarjeta y Código al Instante',
+          quickLadyBizBtn: 'Activar Tarjeta Mujer de Negocios',
           step1: '1. Elija el Plan Adecuado para Usted',
+          step1Sub: 'Seleccione una tarjeta y complete sus datos para activar.',
           step2: '2. Datos del Suscriptor y Protocolo',
           fullNameLbl: 'Nombre Completo del Suscriptor',
           fullNamePh: 'Nombre + Padre + Abuelo + Apellido',
@@ -674,9 +895,10 @@
         },
         tr: {
           dir: 'ltr',
-          brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı',
+          brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı (v19.9.0)',
           brandSub: 'Resmi Protokol • Anında Kart Numarası ve Doğrulama Kodu',
           liveStatusPill: 'Hazır',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
           heroTitle: 'SANAD Sisteminde Kurumsal Abonelik',
           heroDesc: 'SANAD resmi dijital kart numarası, anında doğrulama kodu ve kayıtlı kanalınıza hoş geldin bildirimi sağlar.',
           ladyHeroTitle: 'SANAD İş Kadını ve Gizlilik Özel Alanına Hoş Geldiniz',
@@ -688,7 +910,16 @@
           perk4: '✓ Resmi Çeviri, Radyo, Piyasalar ve Hizmetler',
           previewClientBtn: 'Radyo ve Hizmetleri İncele (/client)',
           copyIssuedBtn: 'Kart ve Kodu Kopyala',
+          ladyPromoTag: 'Özel Alan • İş Kadını ve Gizlilik',
+          ladyPromoTitle: 'İş Kadını Dijital Kartınız: Yüksek Gizlilik, Hızlı İşlem ve Seçkin Duruş',
+          ladyPromoDesc: 'Girişimci kadınlar için anında kart ve kod, resmi çeviri, altın ve piyasa takibi ve kolay seyahat koordinasyonu sunan özel alan.',
+          ladyTag1: '✦ Yüksek Gizlilik',
+          ladyTag2: '✦ Hız ve Çeviri',
+          ladyTag3: '✦ Altın ve Piyasalar',
+          ladyTag4: '✦ Anında Kart ve Kod',
+          quickLadyBizBtn: 'İş Kadını Kartını Aktifleştir',
           step1: '1. İhtiyacınıza Uygun Paketi Seçin',
+          step1Sub: 'Bir kart seçin ve aktivasyon için bilgilerinizi doldurun.',
           step2: '2. Abone Bilgileri ve Kayıt Protokolü',
           fullNameLbl: 'Abone Adı Soyadı',
           fullNamePh: 'Ad + Baba Adı + Dede Adı + Soyadı',
@@ -742,6 +973,17 @@
         sel.value = COUNTRIES.some((c) => c.code === prevVal) ? prevVal : 'YE';
       }
 
+      function populateSegments() {
+        const sel = document.getElementById('subSegmentSel');
+        const prevVal = sel.value || 'STANDARD';
+        sel.innerHTML = Object.keys(SEGMENT_LABELS).map((key) => {
+          const entry = SEGMENT_LABELS[key];
+          const label = entry[currentLang] || entry.ar;
+          return `<option value="${esc(key)}">${esc(label)}</option>`;
+        }).join('');
+        sel.value = Object.prototype.hasOwnProperty.call(SEGMENT_LABELS, prevVal) ? prevVal : 'STANDARD';
+      }
+
       function getEstimatedPrice(tierKey, countryCode) {
         const meta = TIER_META[tierKey] || TIER_META.POP;
         const code = String(countryCode || 'INTL').toUpperCase().trim();
@@ -759,12 +1001,16 @@
           const level = currentLang === 'ar' ? t.protocolLevelAr : t.protocolLevelEn;
           const specs = currentLang === 'ar' ? t.specsAr : t.specsEn;
           const pitch = currentLang === 'ar' ? t.pitchAr : t.pitchEn;
+          const isSelected = selectedTier === key;
           const priceText = price === 0
             ? (currentLang === 'ar' ? 'معفى / تفعيل محدود (رقم واحد)' : 'Exempt / Limited (1 Number)')
             : `$${price} / ${currentLang === 'ar' ? 'اشتراك' : 'plan'}`;
+          const selectLabel = isSelected
+            ? (currentLang === 'ar' ? '✓ الشريحة المحددة' : '✓ Selected Card')
+            : (currentLang === 'ar' ? 'اختيار هذه الشريحة' : 'Select This Card');
 
           return `
-            <div class="tier-card ${esc(t.cssClass)} ${selectedTier === key ? 'selected' : ''}" data-tier="${key}" role="button" tabindex="0">
+            <div class="tier-card ${esc(t.cssClass)} ${isSelected ? 'selected' : ''}" data-tier="${key}" role="button" tabindex="0">
               <div class="tier-head">
                 <span class="tier-icon">${esc(t.icon)}</span>
                 <span class="tier-badge ltr">${esc(t.badge)}</span>
@@ -774,6 +1020,7 @@
               <div class="tier-level">${esc(level)}</div>
               <div class="tier-specs">${esc(specs)}</div>
               <div class="tier-pitch">${esc(pitch)}</div>
+              <div class="tier-select-chip">${esc(selectLabel)}</div>
             </div>
           `;
         }).join('');
@@ -782,6 +1029,7 @@
           const pick = () => {
             selectedTier = el.getAttribute('data-tier') || 'POP';
             syncSummary();
+            document.getElementById('subFullNameInp')?.focus({ preventScroll: true });
           };
           el.addEventListener('click', pick);
           el.addEventListener('keydown', (ev) => {
@@ -804,10 +1052,6 @@
         heroCard.classList.toggle('lady-hero', isLady);
         document.getElementById('tHeroTitle').textContent = isLady ? d.ladyHeroTitle : d.heroTitle;
         document.getElementById('tHeroDesc').textContent = isLady ? d.ladyHeroDesc : d.heroDesc;
-
-        if (isLady && (selectedTier === 'POP' || selectedTier === 'BET')) {
-          selectedTier = 'VIP';
-        }
       }
 
       function syncSummary() {
@@ -833,6 +1077,7 @@
         document.getElementById('tBrandName').textContent = d.brandName;
         document.getElementById('tBrandSub').textContent = d.brandSub;
         document.getElementById('liveStatusPill').textContent = d.liveStatusPill;
+        document.getElementById('tHeroEyebrow').textContent = d.heroEyebrow;
         document.getElementById('tPolicyNote').textContent = d.policyNote;
         document.getElementById('tPerk1').textContent = d.perk1;
         document.getElementById('tPerk2').textContent = d.perk2;
@@ -840,7 +1085,16 @@
         document.getElementById('tPerk4').textContent = d.perk4;
         document.getElementById('tPreviewClientBtn').textContent = d.previewClientBtn;
         document.getElementById('copyIssuedBtn').textContent = d.copyIssuedBtn;
+        document.getElementById('tLadyPromoTag').textContent = d.ladyPromoTag;
+        document.getElementById('tLadyPromoTitle').textContent = d.ladyPromoTitle;
+        document.getElementById('tLadyPromoDesc').textContent = d.ladyPromoDesc;
+        document.getElementById('tLadyTag1').textContent = d.ladyTag1;
+        document.getElementById('tLadyTag2').textContent = d.ladyTag2;
+        document.getElementById('tLadyTag3').textContent = d.ladyTag3;
+        document.getElementById('tLadyTag4').textContent = d.ladyTag4;
+        document.getElementById('quickLadyBizBtn').textContent = d.quickLadyBizBtn;
         document.getElementById('tStep1Title').textContent = d.step1;
+        document.getElementById('tStep1Sub').textContent = d.step1Sub;
         document.getElementById('tStep2Title').textContent = d.step2;
         document.getElementById('tFullNameLbl').textContent = d.fullNameLbl;
         document.getElementById('subFullNameInp').placeholder = d.fullNamePh;
@@ -865,6 +1119,7 @@
         document.getElementById('recoverSubBtn').textContent = d.recoverSubBtn;
 
         populateCountries();
+        populateSegments();
         syncSegmentNotice();
         syncSummary();
       }
@@ -893,11 +1148,14 @@
         const receipt = data.dispatchReceipt || {};
         const emailWelcome = data.emailWelcome || receipt.emailWelcome || null;
         const primaryContact = email || phone || card.contact || '';
-        const tierKey = card.tier || selectedTier || 'POP';
+        const tierKey = String(card.tier || selectedTier || 'POP').toUpperCase();
+        const segKey = String(card.segment || segment || 'STANDARD').toUpperCase();
         const tMeta = TIER_META[tierKey] || TIER_META.POP;
-        const displayName = segment === 'LADY_BIZ' && !fullName.includes('سيدات الأعمال')
-          ? `[سيدات الأعمال] ${fullName}`
-          : (card.subscriberName || fullName);
+        const resolvedName = card.subscriberName || (
+          segKey === 'LADY_BIZ' && fullName && !fullName.includes('سيدات الأعمال')
+            ? `[سيدات الأعمال] ${fullName}`
+            : (fullName || 'مشترك سند')
+        );
         lastIssuedCard = card;
 
         const copyBtn = document.getElementById('copyIssuedBtn');
@@ -907,7 +1165,7 @@
 
         const channelNote = email
           ? `تم إرسال رسالة الشكر والتقدير الرسمية بالبطاقة (${card.cardNumber}) والكود (${card.code}) إلى البريد الإلكتروني: ${email}`
-          : `تم توجيه إشعار التفعيل والبطاقة (${card.cardNumber}) والكود (${card.code}) إلى الرقم / تطبيق المراسلة المرتبط بالرقم: ${phone}`;
+          : `تم توجيه إشعار التفعيل والبطاقة (${card.cardNumber}) والكود (${card.code}) إلى الرقم / تطبيق المراسلة المرتبط بالرقم: ${phone || primaryContact}`;
 
         const existing = (() => {
           try { return JSON.parse(localStorage.getItem(ACC_KEY) || '{}') || {}; } catch (_) { return {}; }
@@ -918,10 +1176,10 @@
           : [];
 
         const newLineObj = {
-          cardNumber: card.cardNumber,
+          cardNumber: card.cardNumber || '',
           code: card.code || '',
           tier: tierKey,
-          segment: segment || 'STANDARD',
+          segment: segKey,
           priorityRank: card.priorityRank || tMeta.priorityRank,
           protocolLevelAr: card.protocolLevelAr || tMeta.protocolLevelAr,
           countryCode: card.countryCode || 'INTL',
@@ -945,13 +1203,16 @@
         const nextAcc = Object.assign({}, existing, {
           activated: true,
           lang: currentLang,
-          subscriberName: displayName,
-          segment: segment || 'STANDARD',
+          subscriberName: resolvedName,
+          cardNumber: newLineObj.cardNumber,
+          code: newLineObj.code,
+          tier: tierKey,
+          segment: segKey,
           contact: primaryContact,
           email,
           phone,
-          deliveryChannelLabel: receipt.channelLabelAr || (email ? `البريد الإلكتروني (${email})` : `الرقم / تطبيق المراسلة (${phone})`),
-          welcomeMessage: emailWelcome ? emailWelcome.subject : `مرحباً بك في منظومة سند -- ${displayName}`,
+          deliveryChannelLabel: receipt.channelLabelAr || (email ? `البريد الإلكتروني (${email})` : `الرقم / تطبيق المراسلة (${phone || primaryContact})`),
+          welcomeMessage: emailWelcome ? emailWelcome.subject : `مرحباً بك في منظومة سند -- ${resolvedName}`,
           cardCertificate: {
             emailDispatchStatus: channelNote,
             formalBodyAr: emailWelcome ? emailWelcome.formalBodyAr : ''
@@ -967,7 +1228,7 @@
         banner.textContent =
           `✓ تم التفعيل الآلي بنجاح\n` +
           `الاسم: ${nextAcc.subscriberName}\n` +
-          `رقم البطاقة الرقمية: ${card.cardNumber} | رمز التحقق: ${card.code} | الفئة: ${tierKey}\n` +
+          `رقم البطاقة الرقمية: ${card.cardNumber || '-'} | رمز التحقق: ${card.code || '-'} | الفئة: ${tierKey}\n` +
           `${channelNote}\n` +
           `جاري فتح بوابة الخدمات...`;
 
@@ -981,6 +1242,18 @@
       document.getElementById('subSegmentSel').addEventListener('change', () => {
         syncSegmentNotice();
         syncSummary();
+      });
+
+      document.getElementById('quickLadyBizBtn').addEventListener('click', () => {
+        const segSel = document.getElementById('subSegmentSel');
+        segSel.value = 'LADY_BIZ';
+        if (selectedTier === 'POP' || selectedTier === 'BET') {
+          selectedTier = 'VIP';
+        }
+        syncSegmentNotice();
+        syncSummary();
+        document.getElementById('subFullNameInp')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('subFullNameInp')?.focus();
       });
 
       document.getElementById('copyIssuedBtn').addEventListener('click', async () => {
@@ -1067,12 +1340,13 @@
           });
           const data = await res.json();
           if (data && data.ok) {
+            const recoveredCard = data.card || {};
             persistAccountAndGoClient(
               data,
-              subscriberName || 'مشترك سند',
-              contact.includes('@') ? contact : '',
-              contact.includes('@') ? '' : contact,
-              'STANDARD'
+              subscriberName || recoveredCard.subscriberName || 'مشترك سند',
+              contact.includes('@') ? contact : (recoveredCard.email || ''),
+              contact.includes('@') ? (recoveredCard.contact && !recoveredCard.contact.includes('@') ? recoveredCard.contact : '') : contact,
+              recoveredCard.segment || 'STANDARD'
             );
           } else {
             btn.disabled = false;
@@ -1091,7 +1365,9 @@
           const d = await r.json();
           if (d && d.ok) {
             if (d.protocolConfig) {
-              if (d.protocolConfig.hasExemptCountries) {
+              if (Array.isArray(d.protocolConfig.exemptCountries) && d.protocolConfig.exemptCountries.length) {
+                exemptCountries = d.protocolConfig.exemptCountries.map((c) => String(c).toUpperCase());
+              } else if (d.protocolConfig.hasExemptCountries) {
                 exemptCountries = ['YE'];
               }
               if (d.protocolConfig.freeCodeNumberGenerationEnabled === false) {

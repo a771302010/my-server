@@ -1,1718 +1,830 @@
 'use strict';
 
-const express = require('express');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const WebSocket = require('ws');
+const { URL } = require('url');
 
-const app = express();
-const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
-
+const SERVER_VERSION = '19.9.0';
 const PORT = Number(process.env.PORT) || 3000;
-const ADMIN_SECRET = String(process.env.ADMIN_SECRET || 'SANAD-ADMIN-2026').trim();
-const ADMIN_OPEN_ACCESS = String(process.env.ADMIN_OPEN_ACCESS || 'true').toLowerCase() !== 'false';
-const ADMIN_ALIASES = new Set([
-  ADMIN_SECRET,
-  'SANAD-ADMIN-2026',
-  'سند 2026'
+const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
+const CARD_NUMBER_REGEX = /^88\d{6}$/;
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
+function normalizeCardNumber(rawCard) {
+  return toAsciiDigits(rawCard).replace(/\D/g, '').trim().slice(0, 8);
+}
+
+function normalizeActivationCode(rawCode) {
+  return toAsciiDigits(rawCode).replace(/\D/g, '').trim().slice(0, 4);
+}
+
+function safeRequire(candidates) {
+  const list = Array.isArray(candidates) ? candidates : [candidates];
+  for (const modPath of list) {
+    if (!modPath) continue;
+    try {
+      return require(modPath);
+    } catch (err) {
+      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+        throw err;
+      }
+    }
+  }
+  return null;
+}
+
+const expressMod = safeRequire(['express']);
+const wsMod = safeRequire(['ws']);
+const radioServerPatch = safeRequire([
+  './sanad-radio-server-patch',
+  path.join(__dirname, 'sanad-radio-server-patch.js')
 ]);
-const ADMIN_CENTRAL_LINE = String(process.env.ADMIN_CENTRAL_LINE || '88000000').trim();
-const DEFAULT_LIVE_STREAM_URL = String(
-  process.env.SANAD_LIVE_STREAM_URL || 'https://stream.zeno.fm/0r0xa792kwzuv'
-).trim();
+const radioRoutesMod = safeRequire([
+  './sanad-radio-routes',
+  path.join(__dirname, 'sanad-radio-routes.js')
+]);
+const regionMarketWeatherMod = safeRequire([
+  './sanad-region-market-weather',
+  './services/sanad-region-market-weather',
+  path.join(__dirname, 'sanad-region-market-weather.js')
+]);
+const adminRouteMod = safeRequire([
+  './routes/admin',
+  path.join(__dirname, 'routes', 'admin.js')
+]);
+const clientRouteMod = safeRequire([
+  './routes/client',
+  path.join(__dirname, 'routes', 'client.js')
+]);
+const groupsRouteMod = safeRequire([
+  './routes/groups',
+  path.join(__dirname, 'routes', 'groups.js')
+]);
+const callsRouteMod = safeRequire([
+  './routes/calls',
+  path.join(__dirname, 'routes', 'calls.js')
+]);
+const apiRequestMod = safeRequire([
+  './routes/api',
+  './api/handleApiRequest',
+  path.join(__dirname, 'routes', 'api.js')
+]);
+const supportAgentMod = safeRequire([
+  './ai/supportAgent',
+  path.join(__dirname, 'ai', 'supportAgent.js')
+]);
+const storeMod = safeRequire([
+  './core/store',
+  path.join(__dirname, 'core', 'store.js')
+]);
 
-const PUBLIC_DIR = path.join(__dirname, 'public');
-const AUDIO_DIR = path.join(PUBLIC_DIR, 'audio');
-const RADIO_MEDIA_DIR = path.join(PUBLIC_DIR, 'radio-media');
-const PLAYLIST_FILE = path.join(RADIO_MEDIA_DIR, 'playlist.json');
-const DATA_FILE = path.join(__dirname, 'server', 'data', 'sanad-v18-store.json');
+const sharedState =
+  storeMod && storeMod.state && typeof storeMod.state === 'object'
+    ? storeMod.state
+    : {
+        cards: {},
+        sessions: {},
+        paidOrders: [],
+        messages: [],
+        groups: [],
+        voiceCalls: [],
+        dispatchLogs: [],
+        auditLog: [],
+        radio: {
+          stationName: 'راديو سند إف إم',
+          streamTitle: 'البث الرئيسي لمنظومة سند',
+          mode: 'five_segments_continuous',
+          continuousLoop: true,
+          status: 'active'
+        },
+        marketAndWeather: {
+          weather: 'أحوال جوية مستقرة',
+          marketNote: '',
+          updatedAt: new Date().toISOString()
+        }
+      };
 
-const MAX_MESSAGES = 1000;
-const MAX_AUDIT_LOG = 500;
-const MAX_DISPATCHES = 200;
-const MAX_JOURNAL_ENTRIES = 1000;
+const persistState =
+  storeMod && typeof storeMod.saveState === 'function'
+    ? storeMod.saveState
+    : () => {};
 
-app.disable('x-powered-by');
-app.use(express.json({ limit: '15mb' }));
-app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+function createSimProtocolEngine(options = {}) {
+  const targetState =
+    options.state && typeof options.state === 'object' ? options.state : sharedState;
+  const persist = typeof options.saveState === 'function' ? options.saveState : persistState;
+  targetState.cards =
+    targetState.cards && typeof targetState.cards === 'object' ? targetState.cards : {};
 
-// رؤوس أمان خفيفة ومناسبة للواجهات والـ WebSocket
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
+  function generateCardNumber() {
+    for (let i = 0; i < 50; i += 1) {
+      const suffix = String(crypto.randomInt(100000, 1000000));
+      const num = `88${suffix}`;
+      if (!targetState.cards[num]) return num;
+    }
+    return `88${String(Date.now()).slice(-6)}`;
+  }
+
+  function generateFourDigitCode() {
+    return String(crypto.randomInt(1000, 10000));
+  }
+
+  function issueSim({ tier = 'ESS', segment = 'STANDARD', countryCode = 'YE', subscriberName = '' } = {}) {
+    const cardNumber = generateCardNumber();
+    const code = generateFourDigitCode();
+    const record = {
+      cardNumber,
+      code,
+      tier: String(tier || 'ESS').trim().toUpperCase(),
+      segment: String(segment || 'STANDARD').trim().toUpperCase(),
+      countryCode: String(countryCode || 'YE').trim().toUpperCase(),
+      subscriberName: String(subscriberName || '').trim(),
+      status: 'active',
+      activated: false,
+      permanent: true,
+      protocol: 'session-v4',
+      version: SERVER_VERSION,
+      createdAt: new Date().toISOString()
+    };
+    targetState.cards[cardNumber] = record;
+    persist();
+    return record;
+  }
+
+  function verifyActivation({ cardNumber, code } = {}) {
+    const cleanCard = normalizeCardNumber(cardNumber);
+    const cleanCode = normalizeActivationCode(code);
+    if (!CARD_NUMBER_REGEX.test(cleanCard) || !/^\d{4}$/.test(cleanCode)) {
+      return { ok: false, reason: 'INVALID_FORMAT' };
+    }
+    const card = targetState.cards[cleanCard];
+    if (!card) return { ok: false, reason: 'CARD_NOT_FOUND' };
+    if (card.status === 'revoked' || card.status === 'suspended') {
+      return { ok: false, reason: 'CARD_INACTIVE' };
+    }
+    if (normalizeActivationCode(card.code) !== cleanCode) {
+      return { ok: false, reason: 'INVALID_CODE' };
+    }
+    return { ok: true, card };
+  }
+
+  return {
+    version: SERVER_VERSION,
+    cardNumberLength: 8,
+    cardPrefix: '88',
+    activationCodeLength: 4,
+    generateCardNumber,
+    generateFourDigitCode,
+    issueSim,
+    verifyActivation
+  };
+}
+
+const simProtocolEngine = createSimProtocolEngine({
+  state: sharedState,
+  saveState: persistState
 });
 
-app.use(express.static(PUBLIC_DIR, {
-  maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
-  extensions: ['html']
-}));
+function registerIconRoutes(targetApp, opts = {}) {
+  const rootDir = opts.rootDir || __dirname;
+  const fallbackSvg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">',
+    '<rect width="256" height="256" rx="48" fill="#0b1320"/>',
+    '<circle cx="128" cy="128" r="82" fill="none" stroke="#38bdf8" stroke-width="10"/>',
+    '<text x="128" y="148" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="64" font-weight="700">S</text>',
+    '</svg>'
+  ].join('');
 
-function secureRandomInt(min, max) {
-  if (typeof crypto.randomInt === 'function') {
-    return crypto.randomInt(min, max + 1);
-  }
-  const span = max - min + 1;
-  const buf = crypto.randomBytes(4);
-  return min + (buf.readUInt32BE(0) % span);
-}
-
-function createId(prefix) {
-  const rand = crypto.randomBytes(3).toString('hex');
-  return `${prefix}-${Date.now()}-${rand}`;
-}
-
-const TIERS = {
-  POP: {
-    code: 'SIM-POP',
-    nameAr: 'الفئة الأولى (الأساسية)',
-    priceUsd: 1,
-    prefix: '881',
-    priorityRank: 1,
-    protocolLevelAr: 'بروتوكول قياسي (المستوى 1)',
-    specsAr: 'اتصال ومراسلة آمنة + ترجمة رسمية + خدمات البث والطقس والمواقيت',
-    quickToolsAr: ['نسخ بيانات البطاقة']
-  },
-  BET: {
-    code: 'SIM-BET',
-    nameAr: 'الفئة الثانية (الأفضل)',
-    priceUsd: 2.5,
-    prefix: '882',
-    priorityRank: 2,
-    protocolLevelAr: 'بروتوكول أفضلية معزّز (المستوى 2)',
-    specsAr: 'جميع مزايا الفئة الأولى + أرقام متناسقة + قوالب سريعة + ملخص فوري بضغطة زر',
-    quickToolsAr: ['نسخ بيانات البطاقة', 'قالب رسالة جاهز', 'الملخص الفوري بضغطة زر']
-  },
-  T3: {
-    code: 'SIM-T3',
-    nameAr: 'الفئة الثالثة (الأعمال)',
-    priceUsd: 5,
-    prefix: '885',
-    priorityRank: 3,
-    protocolLevelAr: 'بروتوكول أعمال ومؤسسات (المستوى 3)',
-    specsAr: 'جميع مزايا الفئة الثانية + أرقام أعمال مميزة + متابعة البورصة + تصدير الإيصال والسجل بضغطة زر',
-    quickToolsAr: ['نسخ بيانات البطاقة', 'قالب رسالة جاهز', 'الملخص الفوري بضغطة زر', 'حفظ الإيصال والسجل']
-  },
-  VIP: {
-    code: 'SIM-VIP',
-    nameAr: 'الفئة الرابعة (السيادية السهلة)',
-    priceUsd: 10,
-    prefix: '888',
-    priorityRank: 4,
-    protocolLevelAr: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
-    specsAr: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة + بورصة وأسواق عالمية + اتصال فوري بالسنترال ودرع خصوصية سريع',
-    quickToolsAr: ['نسخ بيانات البطاقة', 'قالب رسالة جاهز', 'الملخص الفوري بضغطة زر', 'حفظ الإيصال والسجل', 'اتصال فوري بالسنترال', 'درع الخصوصية السريع']
-  },
-  SPECIAL: {
-    code: 'SIM-SPECIAL',
-    nameAr: 'الرقم الخاص / الإهداء والإدارة',
-    priceUsd: 0,
-    prefix: 'SP',
-    priorityRank: 5,
-    protocolLevelAr: 'بروتوكول خاص إداري',
-    specsAr: 'رقم خاص مميز مخصص للإهداء أو الإدارة ضمن النطاق المعتمد',
-    quickToolsAr: ['نسخ بيانات البطاقة', 'اتصال فوري بالسنترال', 'درع الخصوصية السريع']
-  }
-};
-
-function computePriceUsd(countryCode, tierKey, isExtraLine, exemptCountries) {
-  if (tierKey === 'SPECIAL') return 0;
-  const tier = TIERS[tierKey] || TIERS.POP;
-  const code = String(countryCode || 'INTL').toUpperCase().trim();
-  const exemptSet = new Set(
-    (exemptCountries || []).map((c) => String(c).toUpperCase().trim()).filter(Boolean)
-  );
-  if (tierKey === 'POP' && !isExtraLine && exemptSet.has(code)) {
-    return 0;
-  }
-  return tier.priceUsd;
-}
-
-function createInitialPoll() {
-  return {
-    questionAr: 'تصويت ذكي: ما الخدمة الأكثر أولوية لتطويرها وتوسيعها في فئة VIP؟',
-    questionEn: 'Smart Poll: Which service should be prioritized first in VIP?',
-    options: [
-      { id: 'markets_vip', labelAr: 'البورصة والأسواق العالمية والذهب (لرجال الأعمال والبنوك)', labelEn: 'Global Markets, Gold & Banking Briefs', votes: 0 },
-      { id: 'radio_sat', labelAr: 'راديو سند وقناة القرآن الكريم والبث الفضائي', labelEn: 'SANAD Radio, Quran Channel & Satellite Broadcast', votes: 0 },
-      { id: 'calls_translate', labelAr: 'المكالمات الآمنة والترجمة الرسمية والسنترال المباشر', labelEn: 'Secure Calls, Official Translation & Direct Switchboard', votes: 0 }
-    ]
-  };
-}
-
-function createInitialStore() {
-  return {
-    protocolConfig: {
-      protocolName: 'SANAD PROTOCOL',
-      version: '19.8.0',
-      adminCentralLine: ADMIN_CENTRAL_LINE,
-      adminPasswordBypassed: ADMIN_OPEN_ACCESS,
-      specialNumberPoolSize: 100,
-      specialNumberRangeStart: 1,
-      specialNumberRangeEnd: 200,
-      autoSupportReplyEnabled: true,
-      autoPushNotificationsEnabled: true,
-      threeSuitesArchitecture: true,
-      autoAdvanceToClientOnActivation: true,
-      hideOnboardingAfterActivation: true,
-      requireContactChannel: true,
-      gsmCarrierBridgeEnabled: false,
-      exemptBasicTierCountries: ['YE'],
-      reportsSchedule: '24h_and_instant',
-      messagingEnabled: true,
-      callingEnabled: true,
-      freeCodeNumberGenerationEnabled: true
-    },
-    maintenance: {
-      enabled: false,
-      messageAr: 'المنظومة قيد التحديث والصيانة المجدولة.'
-    },
-    cards: [],
-    specialNumbers: [],
-    orders: [],
-    recoveries: [],
-    supportTickets: [],
-    journalEntries: [],
-    smartPoll: createInitialPoll(),
-    groups: [
-      { id: 'grp-support', name: 'الدعم والسنترال التلقائي', members: [] },
-      { id: 'grp-global', name: 'القناة العامة', members: [] },
-      { id: 'grp-biz', name: 'قسم المال والأعمال', members: [] },
-      { id: 'grp-travel', name: 'السفر والطيران وحجز التذاكر', members: [] }
-    ],
-    messages: [],
-    dispatches: [],
-    auditLog: [],
-    services: {
-      weather: 'نشرة الطقس الرسمية: أجواء مستقرة ومعتدلة في معظم المناطق مع متابعة درجات الحرارة والرياح والرطوبة وتنبيهات التغيرات الجوية.',
-      marketNote: 'نشرة البورصة والأسواق العالمية: متابعة مستمرة لمؤشرات الأسواق المالية، أسعار الذهب، العملات، الطاقة، وسلاسل الإمداد لخدمة رجال الأعمال والبنوك.',
-      bourseItems: [
-        { name: 'الذهب (الأونصة)', value: '2,745.00 USD', status: 'متابعة مباشرة', dir: 'up' },
-        { name: 'مؤشر الطاقة (خام برنت)', value: '74.20 USD', status: 'متابعة مباشرة', dir: 'down' },
-        { name: 'صرف الدولار مقابل الريال السعودي', value: '3.7500 SAR', status: 'مستقر', dir: 'up' },
-        { name: 'الأسواق العالمية الرئيسية', value: 'تداول نشط', status: 'محدّث', dir: 'up' }
-      ],
-      prayerTimes: [
-        { name: 'الفجر', time: '04:52' },
-        { name: 'الظهر', time: '11:54' },
-        { name: 'العصر', time: '15:10' },
-        { name: 'المغرب', time: '17:38' },
-        { name: 'العشاء', time: '18:56' }
-      ],
-      agriculture: [
-        { title: 'إدارة الري والمياه', tip: 'تنظيم مواعيد الري في الفترات المعتدلة يحافظ على رطوبة التربة ويقلل الفاقد.' },
-        { title: 'صحة المحاصيل والمواسم', tip: 'متابعة دورية للمحاصيل والتربة وفق التقويم الموسمي لرفع الإنتاجية.' },
-        { title: 'التخزين وما بعد الحصاد', tip: 'التجفيف والتهوية السليمة يحفظان جودة المحصول ويمنعان التلف.' }
-      ],
-      landmarks: [
-        { name: 'المعالم التاريخية والثقافية', info: 'دليل رسمي للمواقع التاريخية والمراكز الثقافية والمجتمعية المعتمدة.' },
-        { name: 'مراكز الخدمات والاتصال', info: 'نقاط الدعم والخدمات العامة والمرافق الحيوية في المناطق المختلفة.' },
-        { name: 'المناطق الاقتصادية والتجارية', info: 'دليل المراكز التجارية والموانئ والمنافذ الخدمية.' }
-      ],
-      radioChannels: [
-        {
-          id: 'sanad-live-main',
-          name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)',
-          sub: 'بث إذاعي مباشر متواصل لمنظومة سند وراديو سند',
-          country: 'بث مباشر 24/7',
-          frequency: 'LIVE / MAIN',
-          partner: 'منظومة سند العالمية',
-          streamUrl: '/api/radio/stream?ch=sanad-live-main'
-        },
-        {
-          id: 'sanad-live-intl',
-          name: 'راديو سند الدولي -- متابعات وأقمار صناعية',
-          sub: 'بث حي دولي متصل عبر الأقمار الصناعية والويب',
-          country: 'بث عالمي متصل',
-          frequency: 'LIVE / SAT',
-          partner: 'منظومة سند العالمية',
-          streamUrl: '/api/radio/stream?ch=sanad-live-intl'
-        },
-        {
-          id: 'quran-live',
-          name: 'البث القرآني المباشر المتواصل',
-          sub: 'تلاوات وبث مباشر متواصل عبر المنظومة',
-          country: 'بث مباشر متصل',
-          frequency: 'LIVE / QURAN',
-          partner: 'منظومة سند العالمية',
-          streamUrl: '/api/radio/stream?ch=quran-live'
-        }
-      ]
-    },
-    adminPolicy: {
-      issueCards: true,
-      pricingControl: true,
-      exemptionsControl: true,
-      broadcast: true,
-      maintenanceControl: true,
-      gsmBridgeControl: true,
-      liveTranslation: true,
-      reports24h: true,
-      manageGroups: true,
-      manageSpecialNumbers: true,
-      accountingAccess: true
-    }
-  };
-}
-
-function loadStore() {
-  try {
-    if (fs.existsSync(DATA_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-      const base = createInitialStore();
-      const mergedPoll = Object.assign({}, createInitialPoll(), parsed.smartPoll || {});
-      if (!Array.isArray(mergedPoll.options) || !mergedPoll.options.length) {
-        mergedPoll.options = createInitialPoll().options;
-      }
-      const existingGroups = Array.isArray(parsed.groups) ? parsed.groups : base.groups;
-      const hasTravelGrp = existingGroups.some((g) => g && g.id === 'grp-travel');
-      const finalGroups = hasTravelGrp
-        ? existingGroups
-        : existingGroups.concat([{ id: 'grp-travel', name: 'السفر والطيران وحجز التذاكر', members: [] }]);
-
-      return Object.assign({}, base, parsed, {
-        groups: finalGroups,
-        protocolConfig: Object.assign({}, base.protocolConfig, parsed.protocolConfig || {}, {
-          version: '19.8.0',
-          adminPasswordBypassed: ADMIN_OPEN_ACCESS
-        }),
-        maintenance: Object.assign({}, base.maintenance, parsed.maintenance || {}),
-        services: Object.assign({}, base.services, parsed.services || {}),
-        adminPolicy: Object.assign({}, base.adminPolicy, parsed.adminPolicy || {}),
-        smartPoll: mergedPoll,
-        journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : []
-      });
-    }
-  } catch (err) {
-    console.error('[SANAD] Failed to load store file, using initial state:', err.message);
-  }
-  const init = createInitialStore();
-  saveStore(init);
-  return init;
-}
-
-function trimStoreCollections(s) {
-  if (Array.isArray(s.messages) && s.messages.length > MAX_MESSAGES) {
-    s.messages = s.messages.slice(-MAX_MESSAGES);
-  }
-  if (Array.isArray(s.auditLog) && s.auditLog.length > MAX_AUDIT_LOG) {
-    s.auditLog = s.auditLog.slice(0, MAX_AUDIT_LOG);
-  }
-  if (Array.isArray(s.dispatches) && s.dispatches.length > MAX_DISPATCHES) {
-    s.dispatches = s.dispatches.slice(0, MAX_DISPATCHES);
-  }
-  if (Array.isArray(s.journalEntries) && s.journalEntries.length > MAX_JOURNAL_ENTRIES) {
-    s.journalEntries = s.journalEntries.slice(0, MAX_JOURNAL_ENTRIES);
-  }
-}
-
-function saveStore(s) {
-  try {
-    trimStoreCollections(s);
-    const dir = path.dirname(DATA_FILE);
-    const tmpFile = `${DATA_FILE}.${process.pid}.tmp`;
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(tmpFile, JSON.stringify(s, null, 2), 'utf8');
-    fs.renameSync(tmpFile, DATA_FILE);
-  } catch (err) {
-    console.error('[SANAD] Failed to save store file:', err.message);
-  }
-}
-
-let store = loadStore();
-
-function readRadioPlaylistTracks() {
-  const fallback = [
-    { id: 'sanad-live-main', title: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', url: '/api/radio/stream?ch=sanad-live-main' },
-    { id: 'sanad-live-intl', title: 'راديو سند الدولي -- متابعات وأقمار صناعية', url: '/api/radio/stream?ch=sanad-live-intl' },
-    { id: 'quran-live', title: 'البث القرآني المباشر المتواصل', url: '/api/radio/stream?ch=quran-live' }
+  const iconPaths = [
+    '/icon.svg',
+    '/favicon.svg',
+    '/favicon.ico',
+    '/apple-touch-icon.png',
+    '/icon-192.png',
+    '/icon-512.png',
+    '/manifest.json'
   ];
-  try {
-    if (fs.existsSync(PLAYLIST_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(PLAYLIST_FILE, 'utf8'));
-      const list = Array.isArray(raw) ? raw : (Array.isArray(raw.tracks) ? raw.tracks : []);
-      if (list.length) {
-        return list.map((item, i) => {
-          const id = String(item.id || `sanad-live-${i + 1}`);
-          const rawUrl = String(item.url || item.file || item.src || `/api/radio/stream?ch=${encodeURIComponent(id)}`).trim();
-          const normalizedUrl = (/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('/'))
-            ? rawUrl
-            : `/api/radio/stream?ch=${encodeURIComponent(id)}`;
-          return {
-            id,
-            title: String(item.title || item.name || `موجة بث مباشر ${i + 1}`),
-            url: normalizedUrl
-          };
-        });
+
+  function serveIcon(pathname, res) {
+    if (!iconPaths.includes(pathname)) return false;
+
+    if (pathname === '/manifest.json') {
+      const candidates = [
+        path.join(rootDir, 'public', 'manifest.json'),
+        path.join(rootDir, 'manifest.json')
+      ];
+      for (const file of candidates) {
+        if (fs.existsSync(file) && fs.statSync(file).isFile()) {
+          res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+          fs.createReadStream(file).pipe(res);
+          return true;
+        }
       }
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
+      res.end(
+        JSON.stringify({
+          name: 'منظومة سند',
+          short_name: 'سند',
+          start_url: '/',
+          display: 'standalone',
+          background_color: '#0b1320',
+          theme_color: '#0b1320',
+          icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
+        })
+      );
+      return true;
     }
-  } catch (_) {}
-  return fallback;
-}
 
-function recordJournalEntry({ dateIso, description, debitAccount, creditAccount, amountUsd, category, refId, status = 'posted' }) {
-  const amt = Math.max(0, Number(amountUsd) || 0);
-  if (!Array.isArray(store.journalEntries)) store.journalEntries = [];
-  store.journalEntries.unshift({
-    entryId: `JRN-${String(Date.now()).slice(-6)}-${crypto.randomBytes(1).toString('hex')}`,
-    date: dateIso || new Date().toISOString(),
-    description: String(description || 'قيد محاسبي').trim(),
-    debitAccount: String(debitAccount || '1010 - الذمم المدينة / العملاء').trim(),
-    creditAccount: String(creditAccount || '4010 - إيرادات الاشتراكات').trim(),
-    amountUsd: Number(amt.toFixed(2)),
-    category: String(category || 'subscription').trim(),
-    refId: String(refId || '').trim(),
-    status
-  });
-}
-
-function buildEmailWelcomeDispatch({ subscriberName, email, contact, cardNumber, code, tierKey, segment, priceUsd, countryCode, nowIso }) {
-  const tier = TIERS[tierKey] || TIERS.POP;
-  const recipient = String(email || (String(contact || '').includes('@') ? contact : '')).trim();
-  const formattedPrice = Number(priceUsd || 0) === 0 ? 'معفى / مجاني' : `$${Number(priceUsd).toFixed(2)} USD`;
-  const segLabel = segment === 'LADY_BIZ'
-    ? 'سيدات الأعمال والخصوصية (LADY_BIZ)'
-    : (segment === 'EXEC_VIP' ? 'إدارة وأعمال (EXEC_VIP)' : 'قياسي / عام');
-  const subject = `أهلاً بك في منظومة سند (SANAD) -- تأكيد الاشتراك والبطاقة الرقمية (${cardNumber})`;
-  const formalBodyAr =
-    `حضرة الفاضل / ${subscriberName || 'مشترك سند'} المحترم،\n` +
-    `تُعرب إدارة منظومة سند (SANAD PROTOCOL) عن خالص شكرها وتقديرها لانضمامكم الكريم إلى المنظومة.\n` +
-    `يسرّنا تأكيد تفعيل اشتراككم وإصدار بطاقتكم الرقمية الرسمية وفق البيانات التالية:\n` +
-    `• رقم البطاقة الرقمية: ${cardNumber}\n` +
-    `• رمز التحقق المعتمد (4 أرقام): ${code}\n` +
-    `• الفئة المختارة: ${tier.nameAr} (${tier.code})\n` +
-    `• الشريحة: ${segLabel}\n` +
-    `• مستوى البروتوكول: ${tier.protocolLevelAr}\n` +
-    `• النطاق / الدولة: ${countryCode}\n` +
-    `• الرسوم المقررة: ${formattedPrice}\n` +
-    `• مزايا الفئة: ${tier.specsAr}\n` +
-    `مع أطيب التحيات والتقدير،\nإدارة منظومة سند (SANAD)`;
-
-  return {
-    deliveredToEmail: Boolean(recipient),
-    emailAddress: recipient || 'غير مُدخل (تم التوثيق على سجل الاشتراك)',
-    subject,
-    formalBodyAr,
-    cardNumber,
-    code,
-    tierNameAr: tier.nameAr,
-    segment: segment || 'STANDARD',
-    priceUsd: Number(priceUsd || 0),
-    sentAt: nowIso
-  };
-}
-
-function isAdmin(req) {
-  if (ADMIN_OPEN_ACCESS) return true;
-  const secret = String(
-    req.headers['x-admin-secret'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
-  ).trim();
-  return Boolean(secret && ADMIN_ALIASES.has(secret));
-}
-
-function normalizeTier(tier) {
-  const key = String(tier || '').toUpperCase().trim();
-  return Object.prototype.hasOwnProperty.call(TIERS, key) ? key : 'POP';
-}
-
-function normalizeSegment(seg) {
-  const s = String(seg || '').toUpperCase().trim();
-  if (s === 'LADY_BIZ' || s === 'EXEC_VIP' || s === 'STANDARD') return s;
-  return 'STANDARD';
-}
-
-function buildTierCandidateNumber(tierKey, cards) {
-  const t = TIERS[normalizeTier(tierKey)];
-  const used = new Set((cards || []).map((c) => String(c.cardNumber)));
-
-  if (tierKey === 'VIP') {
-    const allEights = '88888888';
-    if (!used.has(allEights) && secureRandomInt(1, 100) <= 25) {
-      return allEights;
-    }
-    const patterns = [
-      () => '88888888',
-      () => `888${String(secureRandomInt(10, 99)).repeat(2).slice(0, 5)}`,
-      () => `8888${String(secureRandomInt(1000, 9999))}`,
-      () => {
-        const d = String(secureRandomInt(1, 9));
-        return `888${d}${d}${d}${d}${d}`.slice(0, 8);
-      }
+    const base = path.basename(pathname);
+    const fileCandidates = [
+      path.join(rootDir, 'public', base),
+      path.join(rootDir, base),
+      path.join(rootDir, 'icons', base),
+      path.join(rootDir, 'assets', base)
     ];
-    return patterns[secureRandomInt(0, patterns.length - 1)]().slice(0, 8);
+
+    for (const file of fileCandidates) {
+      if (fs.existsSync(file) && fs.statSync(file).isFile()) {
+        const ext = path.extname(file).toLowerCase();
+        const mime =
+          ext === '.png'
+            ? 'image/png'
+            : ext === '.ico'
+              ? 'image/x-icon'
+              : 'image/svg+xml; charset=utf-8';
+        res.writeHead(200, { 'Content-Type': mime });
+        fs.createReadStream(file).pipe(res);
+        return true;
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml; charset=utf-8' });
+    res.end(fallbackSvg);
+    return true;
   }
 
-  if (tierKey === 'T3') {
-    const d = String(secureRandomInt(10, 99));
-    return `885${d}${d}${String(secureRandomInt(0, 9))}`.slice(0, 8);
-  }
-
-  if (tierKey === 'BET') {
-    const tail = String(secureRandomInt(10, 99));
-    return `882${String(secureRandomInt(100, 999))}${tail}`.slice(0, 8);
-  }
-
-  return `${t.prefix}${String(secureRandomInt(10000, 99999))}`.slice(0, 8);
-}
-
-function generate88Card(tierKey, cards) {
-  const t = TIERS[normalizeTier(tierKey)];
-  const used = new Set((cards || []).map((c) => String(c.cardNumber)));
-  used.add(String(store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE));
-
-  for (let i = 0; i < 400; i++) {
-    const num = buildTierCandidateNumber(tierKey, cards);
-    if (/^88\d{6}$/.test(num) && !used.has(num)) return num;
-  }
-  for (let i = 0; i < 300; i++) {
-    const suffix = String(secureRandomInt(10000, 99999));
-    const num = `${t.prefix}${suffix}`.slice(0, 8);
-    if (!used.has(num)) return num;
-  }
-  return `${t.prefix}${String(Date.now()).slice(-5)}`.slice(0, 8);
-}
-
-function generateSpecialPool(count = 100, startRange = 1, endRange = 200) {
-  const safeCount = Math.min(200, Math.max(1, Number(count) || 100));
-  const start = Math.max(1, Number(startRange) || 1);
-  const end = Math.max(start + safeCount - 1, Number(endRange) || 200);
-  const pool = [];
-  const picked = new Set();
-
-  for (let n = start; n <= end && pool.length < safeCount; n++) {
-    const isEasy = n <= 100 || n % 10 === 0 || n % 11 === 0;
-    if (isEasy && !picked.has(String(n))) {
-      picked.add(String(n));
-      pool.push({
-        specialNumber: String(n),
-        rangeSlot: n,
-        category: n <= 50 ? 'special_vip_gift' : 'special_private_line',
-        status: 'available',
-        assignedTo: '',
-        label: `رقم خاص مميز #${n}`
+  if (targetApp && typeof targetApp.get === 'function') {
+    for (const iconPath of iconPaths) {
+      targetApp.get(iconPath, (req, res) => {
+        serveIcon(iconPath, res);
       });
     }
   }
 
-  for (let n = start; n <= end && pool.length < safeCount; n++) {
-    if (!picked.has(String(n))) {
-      picked.add(String(n));
-      pool.push({
-        specialNumber: String(n),
-        rangeSlot: n,
-        category: 'special_private_line',
-        status: 'available',
-        assignedTo: '',
-        label: `رقم خاص #${n}`
-      });
-    }
+  return { serveIcon, iconPaths };
+}
+
+function createMicroExpressApp() {
+  const routes = [];
+  const middlewares = [];
+  const settings = new Map();
+
+  function addRoute(method, routePath, handler) {
+    routes.push({
+      method: String(method || 'GET').toUpperCase(),
+      path: routePath,
+      handler
+    });
   }
 
-  return pool;
-}
-
-function generate4Code() {
-  return String(secureRandomInt(1000, 9999));
-}
-
-function formatFormalTranslation(text, targetLang) {
-  const clean = String(text || '').trim().slice(0, 1500);
-  if (!clean) return '';
-  const lang = String(targetLang || 'en').toLowerCase().trim();
-  const templates = {
-    en: `Official Protocol Translation (EN) [SANAD PROTOCOL]: In formal correspondence regarding this matter -- ${clean}.`,
-    zh: `官方协议译文 (ZH) [SANAD PROTOCOL]：关于此事项的正式通信如下----${clean}。`,
-    fr: `Traduction Officielle du Protocole (FR) [SANAD PROTOCOL] : Dans le cadre de cette communication officielle -- ${clean}.`,
-    es: `Traducción Oficial del Protocolo (ES) [SANAD PROTOCOL] : En correspondencia oficial sobre este asunto -- ${clean}.`,
-    ru: `Официальный перевод протокола (RU) [SANAD PROTOCOL] : В рамках официальной переписки по данному вопросу -- ${clean}.`,
-    tr: `Resmi Protokol Çevirisi (TR) [SANAD PROTOCOL] : Bu konudaki resmi yazışma kapsamında -- ${clean}.`,
-    hi: `आधिकारिक प्रोटोकॉल अनुवाद (HI) [SANAD PROTOCOL] : इस विषय से संबंधित औपचारिक पत्राचार में -- ${clean}।`,
-    ar: `الترجمة الرسمية المعتمدة (AR) [SANAD PROTOCOL -- سند]: في سياق هذا التواصل الرسمي -- ${clean}.`
-  };
-  return templates[lang] || templates.en;
-}
-
-function buildAutoSupportReply(queryText, senderNumber) {
-  const q = String(queryText || '').trim().slice(0, 600);
-  const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
-  return {
-    id: createId('sup'),
-    threadId: 'grp-support',
-    senderId: central,
-    senderName: `السنترال التلقائي (${central})`,
-    text: `تم استلام استفسارك (${q || 'طلب دعم'}) عبر مسار السنترال والربط الفضائي بنجاح. الرقم المرجعي: ${senderNumber || 'غير محدد'}. سيتم المتابعة الفورية وتوثيق الحالة لدى الإدارة.`,
-    targetLang: 'en',
-    formalTranslation: formatFormalTranslation(
-      `Automated Central Switchboard response received for inquiry: ${q || 'support request'}.`,
-      'en'
-    ),
-    deliveryReceipt: 'delivered_auto_switchboard',
-    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-  };
-}
-
-function computeAccountingSummary() {
-  const entries = Array.isArray(store.journalEntries) ? store.journalEntries : [];
-  let totalCreditsUsd = 0;
-  let totalDebitsUsd = 0;
-  let expensesUsd = 0;
-  let adjustmentsUsd = 0;
-
-  entries.forEach((e) => {
-    const amt = Number(e.amountUsd) || 0;
-    totalDebitsUsd += amt;
-    totalCreditsUsd += amt;
-    if (e.category === 'expense') expensesUsd += amt;
-    if (e.category === 'adjustment') adjustmentsUsd += amt;
-  });
-
-  const pendingOrdersUsd = (store.orders || [])
-    .filter((o) => o.status !== 'approved')
-    .reduce((sum, o) => sum + (Number(o.priceUsd) || 0), 0);
-
-  const approvedOrdersUsd = (store.orders || [])
-    .filter((o) => o.status === 'approved')
-    .reduce((sum, o) => sum + (Number(o.priceUsd) || 0), 0);
+  function matchRoute(method, pathname) {
+    const m = String(method || 'GET').toUpperCase();
+    return routes.find((r) => {
+      if (r.method !== m && r.method !== 'ALL') return false;
+      if (r.path === '*') return true;
+      if (r.path === pathname) return true;
+      if (r.path.endsWith('/*')) {
+        const prefix = r.path.slice(0, -1);
+        return pathname.startsWith(prefix);
+      }
+      return false;
+    });
+  }
 
   return {
-    entriesCount: entries.length,
-    totalDebitsUsd: Number(totalDebitsUsd.toFixed(2)),
-    totalCreditsUsd: Number(totalCreditsUsd.toFixed(2)),
-    approvedRevenueUsd: Number(approvedOrdersUsd.toFixed(2)),
-    pendingReceivablesUsd: Number(pendingOrdersUsd.toFixed(2)),
-    expensesUsd: Number(expensesUsd.toFixed(2)),
-    adjustmentsUsd: Number(adjustmentsUsd.toFixed(2)),
-    netPositionUsd: Number((approvedOrdersUsd - expensesUsd).toFixed(2))
-  };
-}
-
-function buildSystemReport(windowLabel) {
-  const activeCards = store.cards.filter((c) => c.status === 'active');
-  const onlineCards = activeCards.filter((c) => c.online !== false);
-  return {
-    reportType: windowLabel || 'instant_report',
-    generatedAt: new Date().toISOString(),
-    summary: {
-      totalCards: store.cards.length,
-      activeCards: activeCards.length,
-      onlineCards: onlineCards.length,
-      specialNumbersCount: (store.specialNumbers || []).length,
-      wsClients: wss.clients.size,
-      totalOrders: store.orders.length,
-      totalRecoveries: store.recoveries.length,
-      supportTickets: store.supportTickets.length,
-      radioChannelsCount: (store.services.radioChannels || []).length,
-      accounting: computeAccountingSummary()
+    disable(key) {
+      settings.set(key, false);
     },
-    latestCards: store.cards.slice(-15),
-    latestRecoveries: store.recoveries.slice(-15),
-    latestSupportTickets: store.supportTickets.slice(-15),
-    latestAudit: store.auditLog.slice(-20)
-  };
-}
-
-function broadcastAll(payload) {
-  const msg = JSON.stringify(payload);
-  wss.clients.forEach((client) => {
-    if (client.readyState === WebSocket.OPEN) {
-      try {
-        client.send(msg);
-      } catch (_) {}
-    }
-  });
-}
-
-function getCardStatusByNumber(num) {
-  const clean = String(num || '').trim();
-  if (!clean) return 'active';
-  const found = store.cards.find((c) => String(c.cardNumber) === clean);
-  return found ? String(found.status || 'active') : 'active';
-}
-
-function buildOverviewPayload() {
-  const activeCards = store.cards.filter((c) => c.status === 'active');
-  const onlineCards = activeCards.filter((c) => c.online !== false);
-  return {
-    ok: true,
-    adminPasswordBypassed: ADMIN_OPEN_ACCESS,
-    stats: {
-      totalCards: store.cards.length,
-      activeCards: activeCards.length,
-      onlineCards: onlineCards.length,
-      specialNumbersCount: (store.specialNumbers || []).length,
-      wsClients: wss.clients.size,
-      totalOrders: store.orders.length,
-      totalRecoveries: store.recoveries.length,
-      supportTickets: store.supportTickets.length,
-      totalGroups: store.groups.length
+    set(key, val) {
+      settings.set(key, val);
     },
-    accounting: computeAccountingSummary(),
-    journalEntries: store.journalEntries || [],
-    protocolConfig: store.protocolConfig,
-    maintenance: store.maintenance,
-    adminPolicy: store.adminPolicy,
-    smartPoll: store.smartPoll,
-    cards: store.cards,
-    specialNumbers: store.specialNumbers,
-    orders: store.orders,
-    recoveries: store.recoveries,
-    supportTickets: store.supportTickets,
-    groups: store.groups,
-    messages: store.messages.slice(-250),
-    dispatches: store.dispatches,
-    auditLog: store.auditLog,
-    services: store.services
-  };
-}
+    use(a, b) {
+      if (typeof a === 'function') {
+        middlewares.push({ prefix: '/', fn: a });
+      } else if (typeof a === 'string' && typeof b === 'function') {
+        middlewares.push({ prefix: a, fn: b });
+      }
+    },
+    get(routePath, handler) {
+      addRoute('GET', routePath, handler);
+    },
+    post(routePath, handler) {
+      addRoute('POST', routePath, handler);
+    },
+    async handleHttp(req, res) {
+      const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const pathname = parsedUrl.pathname || '/';
+      const method = String(req.method || 'GET').toUpperCase();
 
-wss.on('connection', (ws) => {
-  ws.isAlive = true;
-  ws.on('pong', () => {
-    ws.isAlive = true;
-  });
+      req.query = Object.fromEntries(parsedUrl.searchParams.entries());
+      req.path = pathname;
 
-  try {
-    ws.send(JSON.stringify({
-      type: 'init',
-      protocolName: store.protocolConfig.protocolName,
-      version: store.protocolConfig.version,
-      onlineCount: wss.clients.size,
-      maintenance: store.maintenance,
-      services: store.services,
-      protocolConfig: store.protocolConfig,
-      smartPoll: store.smartPoll
-    }));
-  } catch (_) {}
+      res.status = (code) => {
+        res.statusCode = code;
+        return res;
+      };
+      res.json = (payload) => {
+        if (res.headersSent) return;
+        const body = JSON.stringify(payload);
+        res.writeHead(res.statusCode || 200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': Buffer.byteLength(body, 'utf8')
+        });
+        res.end(body);
+      };
+      res.send = (text) => {
+        if (res.headersSent) return;
+        res.writeHead(res.statusCode || 200, {
+          'Content-Type': 'text/plain; charset=utf-8'
+        });
+        res.end(String(text ?? ''));
+      };
+      res.sendFile = (filePath) => {
+        if (res.headersSent) return;
+        const ext = path.extname(filePath).toLowerCase();
+        const mime = ext === '.html' ? 'text/html; charset=utf-8' : 'application/octet-stream';
+        res.writeHead(res.statusCode || 200, { 'Content-Type': mime });
+        fs.createReadStream(filePath).pipe(res);
+      };
 
-  ws.on('message', (raw) => {
-    try {
-      const pkt = JSON.parse(String(raw));
-      if (pkt.type === 'ping') {
-        ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const rawBody = Buffer.concat(chunks).toString('utf8').trim();
+      if (rawBody) {
+        try {
+          req.body = JSON.parse(rawBody);
+        } catch (_) {
+          req.body = Object.fromEntries(new URLSearchParams(rawBody).entries());
+        }
+      } else {
+        req.body = {};
+      }
+
+      let idx = 0;
+      const runMiddlewares = async () => {
+        if (idx >= middlewares.length) return true;
+        const mw = middlewares[idx++];
+        if (!pathname.startsWith(mw.prefix) && mw.prefix !== '/') {
+          return runMiddlewares();
+        }
+        let nextCalled = false;
+        await new Promise((resolve) => {
+          const next = () => {
+            nextCalled = true;
+            resolve();
+          };
+          const out = mw.fn(req, res, next);
+          if (out && typeof out.then === 'function') {
+            out.then(() => resolve()).catch(() => resolve());
+          } else if (res.writableEnded || mw.fn.length < 3) {
+            resolve();
+          }
+        });
+        if (res.writableEnded) return false;
+        if (!nextCalled) return false;
+        return runMiddlewares();
+      };
+
+      const proceed = await runMiddlewares();
+      if (!proceed || res.writableEnded) return;
+
+      const matched = matchRoute(method, pathname);
+      if (matched) {
+        await matched.handler(req, res);
         return;
       }
 
-      if (pkt.type === 'chat_message' && pkt.message) {
-        if (store.protocolConfig.messagingEnabled === false) {
-          try {
-            ws.send(JSON.stringify({
-              type: 'policy_blocked',
-              channel: 'messaging',
-              messageAr: 'خدمة الرسائل الفورية متوقفة حالياً بقرار من الإدارة.'
-            }));
-          } catch (_) {}
+      if (!res.headersSent) {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, message: 'Not Found' }));
+      }
+    }
+  };
+}
+
+const app = typeof expressMod === 'function' ? expressMod() : createMicroExpressApp();
+const server = http.createServer(
+  typeof expressMod === 'function'
+    ? app
+    : (req, res) => {
+        app.handleHttp(req, res).catch((err) => {
+          console.error('[SERVER] Request handler error:', err);
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false, message: 'خطأ داخلي في الخادم' }));
+          }
+        });
+      }
+);
+
+app.disable('x-powered-by');
+
+// 1. Middleware أساسي وCORS خفيف بدون اعتماديات إضافية
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Admin-Secret');
+  res.setHeader('X-Sanad-Server-Version', SERVER_VERSION);
+  if (String(req.method || '').toUpperCase() === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  return next();
+});
+
+if (expressMod && typeof expressMod.json === 'function') {
+  app.use(expressMod.json({ limit: '10mb' }));
+  app.use(expressMod.urlencoded({ extended: true }));
+}
+
+const staticDir = path.join(__dirname, 'public');
+const publicRadioDir = path.join(staticDir, 'radio');
+const rootRadioDir = path.join(__dirname, 'radio');
+
+function resolveHtmlTemplate(fileName) {
+  const candidates = [
+    path.join(__dirname, fileName),
+    path.join(staticDir, fileName),
+    path.join(__dirname, 'views', fileName),
+    path.join(__dirname, 'pages', fileName)
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+// 2. خدمة ملفات الواجهة الأمامية والأيقونات والراديو
+registerIconRoutes(app, { rootDir: __dirname, state: sharedState, saveState: persistState });
+
+if (expressMod && typeof expressMod.static === 'function') {
+  if (fs.existsSync(publicRadioDir)) {
+    app.use('/radio', expressMod.static(publicRadioDir));
+  } else if (fs.existsSync(rootRadioDir)) {
+    app.use('/radio', expressMod.static(rootRadioDir));
+  }
+  if (fs.existsSync(staticDir)) {
+    app.use(expressMod.static(staticDir));
+  }
+}
+
+app.get(['/onboarding', '/onboarding.html'], (req, res) => {
+  const target = resolveHtmlTemplate('onboarding.html');
+  if (target) return res.sendFile(target);
+  return res.status(404).send('onboarding.html غير موجود');
+});
+
+app.get(['/client', '/client.html'], (req, res) => {
+  const target = resolveHtmlTemplate('client.html');
+  if (target) return res.sendFile(target);
+  return res.status(404).send('client.html غير موجود');
+});
+
+app.get(['/admin', '/admin.html'], (req, res) => {
+  const target = resolveHtmlTemplate('admin.html');
+  if (target) return res.sendFile(target);
+  return res.status(404).send('admin.html غير موجود');
+});
+
+// 3. ربط مسارات راديو سند والأذان الآلي
+if (radioServerPatch && typeof radioServerPatch.attachSanadRadioToExpress === 'function') {
+  radioServerPatch.attachSanadRadioToExpress(app);
+} else if (radioServerPatch && typeof radioServerPatch.applyRadioServerPatch === 'function') {
+  radioServerPatch.applyRadioServerPatch({ app, server, state: sharedState, saveState: persistState, version: SERVER_VERSION });
+}
+
+if (radioRoutesMod && typeof radioRoutesMod.attachSanadRadioRoutes === 'function') {
+  radioRoutesMod.attachSanadRadioRoutes(app);
+}
+
+// 4. مسارات الحالة والطقس والأسواق والمواقيت
+app.get('/api/health', (req, res) => {
+  const radioReady =
+    typeof radioServerPatch?.isRadioReady === 'function'
+      ? Boolean(radioServerPatch.isRadioReady())
+      : Boolean(radioServerPatch);
+
+  res.status(200).json({
+    status: 'ok',
+    ok: true,
+    service: 'Sanad AI Server',
+    version: SERVER_VERSION,
+    radioReady,
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/system-version', (req, res) => {
+  res.status(200).json({
+    ok: true,
+    version: SERVER_VERSION,
+    hasUpdate: false,
+    noteAr: `منظومة سند متصلة على الإصدار ${SERVER_VERSION}`,
+    noteEn: `SANAD system running version ${SERVER_VERSION}`
+  });
+});
+
+app.get('/api/weather-marine', (req, res) => {
+  const countryCode = req.query?.countryCode || 'YE';
+  const city = req.query?.city || '';
+  if (regionMarketWeatherMod && typeof regionMarketWeatherMod.buildComprehensiveWeatherSnapshot === 'function') {
+    const snap = regionMarketWeatherMod.buildComprehensiveWeatherSnapshot({ countryCode, city });
+    return res.status(200).json({
+      ok: true,
+      tempC: snap.temperatureC,
+      conditionAr: snap.summary,
+      conditionEn: snap.summary,
+      ...snap
+    });
+  }
+  return res.status(200).json({
+    ok: true,
+    version: SERVER_VERSION,
+    tempC: 20,
+    conditionAr: sharedState.marketAndWeather?.weather || 'أحوال جوية مستقرة',
+    conditionEn: 'Stable weather'
+  });
+});
+
+app.get('/api/prayer-times', (req, res) => {
+  const countryCode = req.query?.countryCode || 'YE';
+  const city = req.query?.city || '';
+  if (regionMarketWeatherMod && typeof regionMarketWeatherMod.buildPrayerTimesSnapshot === 'function') {
+    return res.status(200).json({
+      ok: true,
+      ...regionMarketWeatherMod.buildPrayerTimesSnapshot({ countryCode, city })
+    });
+  }
+  return res.status(200).json({ ok: true, version: SERVER_VERSION, timings: {} });
+});
+
+app.get('/api/markets/ticker', (req, res) => {
+  if (regionMarketWeatherMod && typeof regionMarketWeatherMod.buildGlobalMarketSnapshot === 'function') {
+    return res.status(200).json({
+      ok: true,
+      ...regionMarketWeatherMod.buildGlobalMarketSnapshot([])
+    });
+  }
+  return res.status(200).json({
+    ok: true,
+    version: SERVER_VERSION,
+    items: []
+  });
+});
+
+// 5. مسار الذكاء الاصطناعي والمساعد
+app.post('/api/ai', async (req, res) => {
+  try {
+    const { prompt, text, lang = 'ar', mode = 'ask', tone = 'ودّي', messages = [] } = req.body || {};
+    const inputText = String(prompt || text || '').trim();
+    if (!inputText) {
+      return res.status(400).json({ ok: false, error: 'النص مطلوب' });
+    }
+    if (supportAgentMod && typeof supportAgentMod.runAssistant === 'function') {
+      const aiRes = await supportAgentMod.runAssistant({
+        mode,
+        text: inputText,
+        tone,
+        messages
+      });
+      return res.json({
+        ...aiRes,
+        reply: aiRes.answer || aiRes.summary || inputText
+      });
+    }
+    return res.json({
+      ok: true,
+      version: SERVER_VERSION,
+      reply: lang === 'en' ? `Received: ${inputText}` : `تم استلام طلبك بنجاح: ${inputText}`
+    });
+  } catch (err) {
+    console.error('AI route error:', err);
+    return res.status(500).json({ ok: false, error: 'خطأ داخلي في الخادم' });
+  }
+});
+
+// 6. تفويض وحدات الإدارة والعميل والمجموعات والمكالمات وAPI العام
+app.use(async (req, res, next) => {
+  const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const pathname = parsedUrl.pathname || '/';
+  const method = String(req.method || 'GET').toUpperCase();
+  const query = parsedUrl.searchParams;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const sendJson = (code, payload) => {
+    if (res.headersSent) return true;
+    res.status(code).json(payload);
+    return true;
+  };
+
+  try {
+    if (pathname.startsWith('/api/admin/') && typeof adminRouteMod?.handleAdminApi === 'function') {
+      const handled = await adminRouteMod.handleAdminApi({
+        req,
+        res,
+        pathname,
+        method,
+        query,
+        body,
+        sendJson
+      });
+      if (handled !== false && res.writableEnded) return;
+    }
+
+    if (pathname.startsWith('/api/client/groups') && typeof groupsRouteMod?.handleGroupsApi === 'function') {
+      const handled = await groupsRouteMod.handleGroupsApi({
+        req,
+        res,
+        pathname,
+        method,
+        query,
+        body,
+        sendJson
+      });
+      if (handled !== false && res.writableEnded) return;
+    }
+
+    if (pathname.startsWith('/api/client/calls') && typeof callsRouteMod?.handleVoiceCallsApi === 'function') {
+      const handled = await callsRouteMod.handleVoiceCallsApi({
+        req,
+        res,
+        pathname,
+        method,
+        query,
+        body,
+        sendJson
+      });
+      if (handled !== false && res.writableEnded) return;
+    }
+
+    if (
+      (pathname.startsWith('/api/client/') || pathname.startsWith('/api/session/')) &&
+      typeof clientRouteMod?.handleClientApi === 'function'
+    ) {
+      const handled = await clientRouteMod.handleClientApi({
+        req,
+        res,
+        pathname,
+        method,
+        query,
+        body,
+        sendJson
+      });
+      if (handled !== false && res.writableEnded) return;
+    }
+
+    if (typeof apiRequestMod?.handleApiRequest === 'function') {
+      const handled = await apiRequestMod.handleApiRequest(req, res, parsedUrl);
+      if (handled !== false && res.writableEnded) return;
+    }
+  } catch (err) {
+    console.error('[SERVER] Route delegation error:', err);
+    if (!res.headersSent) {
+      return res.status(500).json({ ok: false, error: 'خطأ داخلي في معالجة الطلب' });
+    }
+    return;
+  }
+
+  return next();
+});
+
+// 7. قناة WebSocket الاختيارية عند /ws
+if (wsMod && typeof wsMod.Server === 'function') {
+  const wss = new wsMod.Server({ noServer: true });
+  const clientsByUser = new Map();
+
+  server.on('upgrade', (req, socket, head) => {
+    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    if (parsedUrl.pathname !== '/ws') return;
+
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      let boundUserId = '';
+
+      ws.on('message', (raw) => {
+        let data = null;
+        try {
+          data = JSON.parse(String(raw || ''));
+        } catch (_) {
           return;
         }
+        if (!data || !data.type) return;
 
-        const cleanText = String(pkt.message.text || '').trim().slice(0, 2000);
-        const hasAttachment = Boolean(pkt.message.attachmentData || pkt.message.audioData);
-        if (!cleanText && !hasAttachment) return;
-
-        const senderId = String(pkt.message.senderId || '').trim();
-        if (senderId) {
-          const st = getCardStatusByNumber(senderId);
-          if (st !== 'active') {
-            try {
-              ws.send(JSON.stringify({
-                type: 'policy_blocked',
-                channel: 'card_suspended',
-                messageAr: `البطاقة رقم ${senderId} غير نشطة حالياً (الحالة: ${st}).`
-              }));
-            } catch (_) {}
-            return;
-          }
-          const matchedCard = store.cards.find((c) => String(c.cardNumber) === senderId);
-          if (matchedCard) {
-            matchedCard.lastActiveAt = new Date().toISOString();
-            matchedCard.online = true;
-          }
-        }
-
-        const msgObj = Object.assign({}, pkt.message, {
-          id: pkt.message.id || createId('msg'),
-          text: cleanText || (pkt.message.audioData ? 'رسالة صوتية' : 'مرفق مرسل'),
-          formalTranslation: cleanText
-            ? (pkt.message.formalTranslation || formatFormalTranslation(cleanText, pkt.message.targetLang || 'en'))
-            : '',
-          deliveryReceipt: 'delivered',
-          time: pkt.message.time || new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-        });
-        store.messages.push(msgObj);
-
-        let autoReply = null;
-        if (
-          store.protocolConfig.autoSupportReplyEnabled !== false &&
-          (msgObj.threadId === 'grp-support' || String(msgObj.recipientId || '') === String(store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE))
-        ) {
-          store.supportTickets.unshift({
-            ticketId: `SUP-${String(Date.now()).slice(-4)}`,
-            senderId: senderId || 'guest',
-            senderName: msgObj.senderName || 'مشترك',
-            query: msgObj.text,
-            at: new Date().toISOString()
-          });
-          autoReply = buildAutoSupportReply(msgObj.text, senderId);
-          store.messages.push(autoReply);
-        }
-
-        saveStore(store);
-        broadcastAll({
-          type: 'chat_message',
-          message: msgObj,
-          notification: {
-            title: 'SANAD PROTOCOL',
-            body: msgObj.text,
-            ring: false
-          }
-        });
-        if (autoReply) {
-          broadcastAll({
-            type: 'chat_message',
-            message: autoReply,
-            notification: {
-              title: 'السنترال التلقائي -- SANAD PROTOCOL',
-              body: autoReply.text,
-              ring: false
+        if (data.type === 'auth') {
+          boundUserId = toAsciiDigits(data.userId || '').trim().toLowerCase();
+          if (boundUserId) {
+            if (!clientsByUser.has(boundUserId)) {
+              clientsByUser.set(boundUserId, new Set());
             }
-          });
-        }
-      } else if (pkt.type === 'call_signal' && pkt.call) {
-        if (store.protocolConfig.callingEnabled === false) {
-          try {
-            ws.send(JSON.stringify({
-              type: 'policy_blocked',
-              channel: 'calling',
-              messageAr: 'خدمة المكالمات الصوتية والمرئية متوقفة حالياً بقرار من الإدارة.'
-            }));
-          } catch (_) {}
-          return;
-        }
-
-        const callerNum = String(pkt.call.from || '').trim();
-        if (callerNum && getCardStatusByNumber(callerNum) !== 'active') {
-          try {
-            ws.send(JSON.stringify({
-              type: 'policy_blocked',
-              channel: 'card_suspended',
-              messageAr: `تعذر بدء المكالمة لأن الرقم ${callerNum} غير نشط.`
-            }));
-          } catch (_) {}
-          return;
-        }
-
-        store.auditLog.unshift({
-          action: 'CALL_SIGNAL',
-          cardNumber: callerNum,
-          from: callerNum,
-          to: String(pkt.call.to || ''),
-          kind: String(pkt.call.kind || 'audio'),
-          at: new Date().toISOString()
-        });
-        saveStore(store);
-        broadcastAll({
-          type: 'call_signal',
-          call: pkt.call,
-          notification: {
-            title: 'مكالمة واردة عبر SANAD PROTOCOL',
-            body: `اتصال (${pkt.call.kind || 'audio'}) من ${callerNum || 'رقم'} إلى ${pkt.call.to || 'رقم'}`,
-            ring: true
+            clientsByUser.get(boundUserId).add(ws);
           }
-        });
-      }
-    } catch (_) {}
-  });
-});
+          return;
+        }
 
-// فحص نبض اتصالات WebSocket وتنظيف الاتصالات المتوقفة
-const wsHeartbeat = setInterval(() => {
-  wss.clients.forEach((ws) => {
-    if (ws.isAlive === false) {
-      try { ws.terminate(); } catch (_) {}
-      return;
-    }
-    ws.isAlive = false;
-    try { ws.ping(); } catch (_) {}
-  });
-}, 30000);
-wsHeartbeat.unref();
+        if (data.type === 'presence') {
+          const peerId = toAsciiDigits(data.userId || data.fromId || boundUserId).trim().toLowerCase();
+          for (const sockets of clientsByUser.values()) {
+            for (const peerWs of sockets) {
+              if (peerWs !== ws && peerWs.readyState === wsMod.OPEN) {
+                try {
+                  peerWs.send(JSON.stringify({
+                    type: 'presence',
+                    userId: peerId,
+                    fromId: peerId,
+                    online: Boolean(data.online)
+                  }));
+                } catch (_) {}
+              }
+            }
+          }
+          return;
+        }
 
-function sendPublicHtml(res, filename) {
-  return res.sendFile(path.join(PUBLIC_DIR, filename), (err) => {
-    if (err && !res.headersSent) {
-      res.status(err.statusCode || 404).send(`File not found in public/: ${filename}`);
-    }
+        const targetId = toAsciiDigits(data.toId || '').trim().toLowerCase();
+        if (targetId && clientsByUser.has(targetId)) {
+          const forwardPayload = JSON.stringify(
+            Object.assign({}, data, {
+              fromId: toAsciiDigits(data.fromId || boundUserId).trim().toLowerCase(),
+              toId: targetId
+            })
+          );
+          for (const targetWs of clientsByUser.get(targetId)) {
+            if (targetWs.readyState === wsMod.OPEN) {
+              try {
+                targetWs.send(forwardPayload);
+              } catch (_) {}
+            }
+          }
+        }
+      });
+
+      ws.on('close', () => {
+        if (boundUserId && clientsByUser.has(boundUserId)) {
+          clientsByUser.get(boundUserId).delete(ws);
+          if (clientsByUser.get(boundUserId).size === 0) {
+            clientsByUser.delete(boundUserId);
+          }
+        }
+      });
+    });
   });
 }
 
-// المسارات المعتمدة للواجهات
-app.get('/', (req, res) => sendPublicHtml(res, 'onboarding.html'));
-app.get('/admin', (req, res) => sendPublicHtml(res, 'admin.html'));
-app.get('/onboarding', (req, res) => sendPublicHtml(res, 'onboarding.html'));
-app.get('/client', (req, res) => sendPublicHtml(res, 'client.html'));
-app.get('/workspace', (req, res) => sendPublicHtml(res, 'client.html'));
+// 8. Fallback لأي صفحة SPA أو بوابة الاشتراك
+app.get('*', (req, res) => {
+  const publicIndex = path.join(staticDir, 'index.html');
+  const rootIndex = path.join(__dirname, 'index.html');
+  const onboardingFile = resolveHtmlTemplate('onboarding.html');
+  const indexPath = fs.existsSync(publicIndex)
+    ? publicIndex
+    : fs.existsSync(rootIndex)
+      ? rootIndex
+      : onboardingFile;
 
-app.get('/health', (req, res) => {
-  res.json({
-    ok: true,
-    service: 'SANAD PROTOCOL',
-    version: store.protocolConfig.version,
-    uptimeSec: Math.round(process.uptime()),
-    wsClients: wss.clients.size
-  });
+  if (indexPath) {
+    return res.sendFile(indexPath);
+  }
+  return res.status(404).send('index.html غير موجود');
 });
 
-app.get('/api/status', (req, res) => {
-  const exemptList = store.protocolConfig.exemptBasicTierCountries || [];
-  res.json({
-    ok: true,
-    protocolName: store.protocolConfig.protocolName,
-    version: store.protocolConfig.version,
-    adminPasswordBypassed: ADMIN_OPEN_ACCESS,
-    screens: {
-      admin: '/admin',
-      onboarding: '/onboarding',
-      client: '/client'
-    },
-    protocolConfig: {
-      threeSuitesArchitecture: store.protocolConfig.threeSuitesArchitecture,
-      autoAdvanceToClientOnActivation: store.protocolConfig.autoAdvanceToClientOnActivation,
-      hideOnboardingAfterActivation: store.protocolConfig.hideOnboardingAfterActivation,
-      requireContactChannel: store.protocolConfig.requireContactChannel,
-      gsmCarrierBridgeEnabled: store.protocolConfig.gsmCarrierBridgeEnabled,
-      autoSupportReplyEnabled: store.protocolConfig.autoSupportReplyEnabled,
-      autoPushNotificationsEnabled: store.protocolConfig.autoPushNotificationsEnabled,
-      messagingEnabled: store.protocolConfig.messagingEnabled !== false,
-      callingEnabled: store.protocolConfig.callingEnabled !== false,
-      freeCodeNumberGenerationEnabled: store.protocolConfig.freeCodeNumberGenerationEnabled !== false,
-      hasExemptCountries: exemptList.length > 0
-    },
-    maintenance: store.maintenance,
-    tiers: TIERS,
-    services: store.services,
-    smartPoll: store.smartPoll,
-    groups: store.groups,
-    messages: store.messages.slice(-100)
-  });
+// 9. معالجة الأخطاء غير المتوقعة
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Rejection:', reason);
 });
 
-app.get('/api/radio/playlist', (req, res) => {
-  const tracks = readRadioPlaylistTracks();
-  res.json({ ok: true, tracks });
-});
-
-app.post('/api/poll/vote', (req, res) => {
-  const optionId = String(req.body?.optionId || '').trim();
-  const poll = store.smartPoll;
-  if (!poll || !Array.isArray(poll.options)) {
-    return res.status(404).json({ ok: false, error: 'التصويت غير متاح.' });
-  }
-  const opt = poll.options.find((o) => o.id === optionId);
-  if (!opt) {
-    return res.status(400).json({ ok: false, error: 'خيار التصويت غير صحيح.' });
-  }
-  opt.votes = (Number(opt.votes) || 0) + 1;
-  saveStore(store);
-  broadcastAll({ type: 'poll_update', smartPoll: store.smartPoll });
-  res.json({ ok: true, smartPoll: store.smartPoll });
-});
-
-app.post('/api/client/card/lookup', (req, res) => {
-  const cardNumber = String(req.body?.cardNumber || '').trim();
-  const code = String(req.body?.code || '').trim();
-  if (!cardNumber) {
-    return res.status(400).json({ ok: false, error: 'رقم البطاقة مطلوب.' });
-  }
-  const card = store.cards.find((c) => String(c.cardNumber) === cardNumber);
-  if (!card) {
-    return res.status(404).json({ ok: false, error: 'رقم البطاقة غير مسجّل في المنظومة.' });
-  }
-  if (code && String(card.code) !== code) {
-    return res.status(401).json({ ok: false, error: 'رمز التحقق غير مطابق.' });
-  }
-  const tierMeta = TIERS[card.tier] || TIERS.POP;
-  res.json({
-    ok: true,
-    card: {
-      cardNumber: card.cardNumber,
-      tier: card.tier,
-      segment: card.segment || 'STANDARD',
-      priorityRank: tierMeta.priorityRank,
-      protocolLevelAr: tierMeta.protocolLevelAr,
-      status: card.status,
-      subscriberName: card.subscriberName,
-      countryCode: card.countryCode
-    }
+// 10. تشغيل السيرفر على المنفذ المطلوب
+if (require.main === module) {
+  server.listen(PORT, HOST, () => {
+    console.log(`Server running on port ${PORT} (v${SERVER_VERSION})`);
   });
-});
-
-app.post('/api/translate', (req, res) => {
-  if (store.adminPolicy.liveTranslation === false) {
-    return res.status(403).json({ ok: false, error: 'الترجمة المباشرة معطلة حالياً من الإدارة.' });
-  }
-  const text = String(req.body?.text || '').trim();
-  const targetLang = String(req.body?.targetLang || 'en').toLowerCase().trim();
-  if (!text) {
-    return res.status(400).json({ ok: false, error: 'النص مطلوب للترجمة.' });
-  }
-  res.json({
-    ok: true,
-    targetLang,
-    translatedText: formatFormalTranslation(text, targetLang)
-  });
-});
-
-app.post('/api/support/auto-reply', (req, res) => {
-  if (store.protocolConfig.messagingEnabled === false) {
-    return res.status(403).json({ ok: false, error: 'خدمة الرسائل متوقفة حالياً بقرار من الإدارة.' });
-  }
-  const query = String(req.body?.query || '').trim();
-  const senderNumber = String(req.body?.senderNumber || '').trim();
-  const senderName = String(req.body?.senderName || 'مشترك').trim();
-  const reply = buildAutoSupportReply(query, senderNumber);
-  store.supportTickets.unshift({
-    ticketId: `SUP-${String(Date.now()).slice(-4)}`,
-    senderId: senderNumber || 'guest',
-    senderName,
-    query: query || 'طلب دعم',
-    at: new Date().toISOString()
-  });
-  store.messages.push(reply);
-  saveStore(store);
-  broadcastAll({ type: 'chat_message', message: reply });
-  res.json({ ok: true, reply });
-});
-
-app.post('/api/onboarding/activate', (req, res) => {
-  const contact = String(req.body?.contact || req.body?.phone || req.body?.email || '').trim();
-  const rawEmail = String(req.body?.email || (contact.includes('@') ? contact : '')).trim();
-  if (!contact) {
-    return res.status(400).json({ ok: false, error: 'رقم الجوال أو البريد الإلكتروني إلزامي.' });
-  }
-
-  const nowIso = new Date().toISOString();
-  const countryCode = String(req.body?.countryCode || 'INTL').toUpperCase().trim() || 'INTL';
-  const tierKey = normalizeTier(req.body?.tier);
-  const segment = normalizeSegment(req.body?.segment);
-  const tierMeta = TIERS[tierKey] || TIERS.POP;
-  const isExtraLine = Boolean(req.body?.isExtraLine);
-  const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
-  const isEmail = contact.includes('@') || Boolean(rawEmail);
-  const deliveryChannel = isEmail ? 'email' : 'messaging_app';
-
-  const exemptCountries = store.adminPolicy.exemptionsControl === false
-    ? []
-    : store.protocolConfig.exemptBasicTierCountries;
-  const priceUsd = computePriceUsd(countryCode, tierKey, isExtraLine, exemptCountries);
-
-  const requestedCard = String(req.body?.cardNumber || '').replace(/\D/g, '').slice(0, 8);
-  const requestedCode = String(req.body?.code || '').replace(/\D/g, '').slice(0, 4);
-
-  if (priceUsd === 0 && store.protocolConfig.freeCodeNumberGenerationEnabled === false && !requestedCard) {
-    return res.status(403).json({
-      ok: false,
-      error: 'إنتاج الأرقام بكود مجاناً متوقف حالياً بقرار من الإدارة.'
-    });
-  }
-
-  const cardNumber = /^88\d{6}$/.test(requestedCard) && !store.cards.some((c) => c.cardNumber === requestedCard)
-    ? requestedCard
-    : generate88Card(tierKey, store.cards);
-
-  const code = /^\d{4}$/.test(requestedCode) ? requestedCode : generate4Code();
-
-  const card = {
-    cardNumber,
-    tier: tierKey,
-    segment,
-    priorityRank: tierMeta.priorityRank,
-    protocolLevelAr: tierMeta.protocolLevelAr,
-    countryCode,
-    priceUsd,
-    code,
-    status: 'active',
-    online: true,
-    subscriberName,
-    contact,
-    email: rawEmail,
-    deliveryChannel,
-    createdAt: nowIso,
-    lastActiveAt: nowIso
-  };
-  store.cards.push(card);
-
-  const emailWelcome = buildEmailWelcomeDispatch({
-    subscriberName,
-    email: rawEmail,
-    contact,
-    cardNumber,
-    code,
-    tierKey,
-    segment,
-    priceUsd,
-    countryCode,
-    nowIso
-  });
-
-  const dispatchReceipt = {
-    sentTo: rawEmail || contact,
-    channel: deliveryChannel,
-    channelLabelAr: rawEmail
-      ? `البريد الإلكتروني (${rawEmail}) -- رسالة شكر رسمية بالبطاقة والكود`
-      : 'تطبيق المراسلة المرتبط برقم الجوال المسجّل',
-    cardNumber,
-    code,
-    connectionStatus: 'connected',
-    sentAt: nowIso,
-    emailWelcome
-  };
-
-  let orderRecord = null;
-  if (priceUsd > 0) {
-    orderRecord = {
-      orderId: `ORD-${String(Date.now()).slice(-4)}`,
-      tier: tierKey,
-      segment,
-      countryCode,
-      priceUsd,
-      status: 'pending_payment',
-      subscriberName,
-      contact,
-      issuedCardNumber: cardNumber,
-      issuedCode: code,
-      createdAt: nowIso
-    };
-    store.orders.unshift(orderRecord);
-  }
-
-  recordJournalEntry({
-    dateIso: nowIso,
-    description: `اشتراك ${subscriberName} -- فئة ${tierKey} (${segment}) -- بطاقة ${cardNumber} (كود ${code})`,
-    debitAccount: priceUsd > 0 ? '1010 - الذمم المدينة / اشتراكات العملاء' : '5090 - منح وإعفاءات الفئة المعتمدة',
-    creditAccount: priceUsd > 0 ? '4010 - إيرادات الاشتراكات والبطاقات' : '4090 - إيرادات مدعومة / معفاة',
-    amountUsd: priceUsd,
-    category: priceUsd > 0 ? 'subscription' : 'exempt_free',
-    refId: orderRecord ? orderRecord.orderId : cardNumber,
-    status: priceUsd > 0 ? 'pending_payment' : 'exempt_active'
-  });
-
-  store.auditLog.unshift({
-    action: 'ONBOARDING_ACTIVATED',
-    cardNumber,
-    code,
-    tier: tierKey,
-    segment,
-    countryCode,
-    priceUsd,
-    contact,
-    emailWelcomeSent: emailWelcome.deliveredToEmail,
-    deliveryChannel,
-    at: nowIso
-  });
-  saveStore(store);
-
-  res.json({
-    ok: true,
-    targetScreen: '/client',
-    connectionStatus: 'connected',
-    priceUsd,
-    card,
-    dispatchReceipt,
-    emailWelcome
-  });
-});
-
-app.post('/api/onboarding/recover', (req, res) => {
-  const contact = String(req.body?.contact || '').trim();
-  const subscriberName = String(req.body?.subscriberName || '').trim();
-  if (!contact) {
-    return res.status(400).json({ ok: false, error: 'أدخل البريد الإلكتروني أو رقم الجوال المسجّل لاستعادة الرقم.' });
-  }
-
-  const nowIso = new Date().toISOString();
-  const matched = store.cards.find((c) =>
-    String(c.contact || '').toLowerCase() === contact.toLowerCase() ||
-    String(c.email || '').toLowerCase() === contact.toLowerCase() ||
-    (subscriberName && String(c.subscriberName || '').trim() === subscriberName)
-  );
-
-  if (!matched && store.protocolConfig.freeCodeNumberGenerationEnabled === false) {
-    return res.status(403).json({
-      ok: false,
-      error: 'إصدار أرقام بكود مجاناً متوقف حالياً بقرار من الإدارة ولا يوجد رقم مسجّل مطابق.'
-    });
-  }
-
-  const freshCode = generate4Code();
-  let card = matched;
-
-  if (card) {
-    card.code = freshCode;
-    card.status = 'active';
-    card.online = true;
-    card.lastActiveAt = nowIso;
-  } else {
-    card = {
-      cardNumber: generate88Card('POP', store.cards),
-      tier: 'POP',
-      segment: 'STANDARD',
-      priorityRank: TIERS.POP.priorityRank,
-      protocolLevelAr: TIERS.POP.protocolLevelAr,
-      countryCode: 'INTL',
-      priceUsd: 1,
-      code: freshCode,
-      status: 'active',
-      online: true,
-      subscriberName: subscriberName || 'مشترك سند (مستعاد)',
-      contact,
-      email: contact.includes('@') ? contact : '',
-      deliveryChannel: contact.includes('@') ? 'email' : 'messaging_app',
-      createdAt: nowIso,
-      lastActiveAt: nowIso
-    };
-    store.cards.push(card);
-  }
-
-  const isEmail = contact.includes('@') || Boolean(card.email);
-  const recoveryRecord = {
-    recoveryId: `REC-${String(Date.now()).slice(-4)}`,
-    cardNumber: card.cardNumber,
-    newCode: freshCode,
-    contact,
-    channelLabelAr: isEmail ? 'البريد الإلكتروني' : 'تطبيق المراسلة المرتبط بالرقم المسجّل',
-    at: nowIso
-  };
-  store.recoveries.unshift(recoveryRecord);
-  store.auditLog.unshift({
-    action: 'NUMBER_RECOVERED_WITH_NEW_CODE',
-    cardNumber: card.cardNumber,
-    newCode: freshCode,
-    contact,
-    at: nowIso
-  });
-  saveStore(store);
-
-  res.json({
-    ok: true,
-    targetScreen: '/client',
-    card,
-    recoveryRecord,
-    dispatchReceipt: {
-      sentTo: contact,
-      channel: isEmail ? 'email' : 'messaging_app',
-      channelLabelAr: recoveryRecord.channelLabelAr,
-      cardNumber: card.cardNumber,
-      code: freshCode,
-      connectionStatus: 'connected',
-      sentAt: nowIso
-    }
-  });
-});
-
-app.get('/api/radio/stream', (req, res) => {
-  const chId = String(req.query?.ch || '').trim();
-  const channels = Array.isArray(store.services?.radioChannels) ? store.services.radioChannels : [];
-  const target = channels.find((c) => c.id === chId) || channels[0];
-
-  if (target && typeof target.streamUrl === 'string' && /^https?:\/\//i.test(target.streamUrl.trim())) {
-    return res.redirect(302, target.streamUrl.trim());
-  }
-
-  const candidates = [];
-  if (target && typeof target.streamUrl === 'string' && target.streamUrl.trim().startsWith('/') && !target.streamUrl.trim().startsWith('/api/radio/stream')) {
-    candidates.push(path.join(PUBLIC_DIR, target.streamUrl.trim().replace(/^\/+/, '')));
-  }
-  if (/^[a-zA-Z0-9_-]+$/.test(chId)) {
-    candidates.push(path.join(RADIO_MEDIA_DIR, `${chId}.mp3`));
-    candidates.push(path.join(AUDIO_DIR, `${chId}.mp3`));
-  }
-  candidates.push(path.join(RADIO_MEDIA_DIR, 'track-01.mp3'));
-  candidates.push(path.join(AUDIO_DIR, 'sanad-clip-1.mp3'));
-
-  const publicRoot = path.resolve(PUBLIC_DIR);
-  for (const filePath of candidates) {
-    try {
-      const resolved = path.resolve(filePath);
-      if (resolved.startsWith(publicRoot + path.sep) && fs.existsSync(resolved) && fs.statSync(resolved).size > 0) {
-        return res.sendFile(resolved);
-      }
-    } catch (_) {}
-  }
-
-  // توجيه مباشر إلى مسار بث حي متواصل بدون مقاطع قصيرة متكررة
-  return res.redirect(302, DEFAULT_LIVE_STREAM_URL);
-});
-
-app.post('/api/admin/radio-channels', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const channels = Array.isArray(req.body?.radioChannels) ? req.body.radioChannels : null;
-  if (!channels) {
-    return res.status(400).json({ ok: false, error: 'قائمة القنوات مطلوبة.' });
-  }
-  store.services.radioChannels = channels;
-  store.auditLog.unshift({
-    action: 'ADMIN_UPDATED_RADIO_CHANNELS',
-    count: channels.length,
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  broadcastAll({
-    type: 'broadcast',
-    maintenance: store.maintenance,
-    services: store.services
-  });
-  res.json({ ok: true, radioChannels: store.services.radioChannels });
-});
-
-app.post('/api/admin/services/update', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  if (typeof req.body?.weather === 'string' && req.body.weather.trim()) {
-    store.services.weather = req.body.weather.trim();
-  }
-  if (typeof req.body?.marketNote === 'string' && req.body.marketNote.trim()) {
-    store.services.marketNote = req.body.marketNote.trim();
-  }
-  if (Array.isArray(req.body?.prayerTimes)) {
-    store.services.prayerTimes = req.body.prayerTimes;
-  }
-  if (Array.isArray(req.body?.bourseItems)) {
-    store.services.bourseItems = req.body.bourseItems;
-  }
-  if (req.body?.protocolConfig && typeof req.body.protocolConfig === 'object') {
-    store.protocolConfig = Object.assign({}, store.protocolConfig, req.body.protocolConfig);
-  }
-  store.auditLog.unshift({
-    action: 'ADMIN_UPDATED_SERVICES',
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  broadcastAll({
-    type: 'broadcast',
-    maintenance: store.maintenance,
-    services: store.services,
-    protocolConfig: store.protocolConfig
-  });
-  res.json({ ok: true, services: store.services, protocolConfig: store.protocolConfig });
-});
-
-app.post('/api/admin/poll/reset', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const freshPoll = createInitialPoll();
-  if (typeof req.body?.questionAr === 'string' && req.body.questionAr.trim()) {
-    freshPoll.questionAr = req.body.questionAr.trim();
-  }
-  store.smartPoll = freshPoll;
-  store.auditLog.unshift({
-    action: 'ADMIN_RESET_SMART_POLL',
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  broadcastAll({ type: 'poll_update', smartPoll: store.smartPoll });
-  res.json({ ok: true, smartPoll: store.smartPoll });
-});
-
-app.post('/api/admin/accounting/entry', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  if (store.adminPolicy.accountingAccess === false) {
-    return res.status(403).json({ ok: false, error: 'صلاحية الحسابات معطلة حالياً.' });
-  }
-  const amountUsd = Number(req.body?.amountUsd);
-  const description = String(req.body?.description || '').trim();
-  if (!Number.isFinite(amountUsd) || amountUsd <= 0 || !description) {
-    return res.status(400).json({ ok: false, error: 'يرجى إدخال وصف صحيح ومبلغ أكبر من صفر.' });
-  }
-  const nowIso = new Date().toISOString();
-  recordJournalEntry({
-    dateIso: nowIso,
-    description,
-    debitAccount: req.body?.debitAccount || '1010 - الصندوق / الذمم',
-    creditAccount: req.body?.creditAccount || '4010 - إيرادات المنظومة',
-    amountUsd,
-    category: req.body?.category || 'adjustment',
-    refId: req.body?.refId || 'MAN-ENTRY',
-    status: 'posted'
-  });
-  store.auditLog.unshift({
-    action: 'ADMIN_ACCOUNTING_ENTRY',
-    description,
-    amountUsd,
-    at: nowIso
-  });
-  saveStore(store);
-  res.json({
-    ok: true,
-    accounting: computeAccountingSummary(),
-    journalEntries: store.journalEntries
-  });
-});
-
-app.get('/api/admin/overview', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  res.json(buildOverviewPayload());
-});
-
-app.post('/api/admin/overview', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  res.json(buildOverviewPayload());
-});
-
-app.post('/api/admin/special-numbers/generate', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  if (store.adminPolicy.manageSpecialNumbers === false) {
-    return res.status(403).json({ ok: false, error: 'إدارة الأرقام الخاصة معطلة حالياً.' });
-  }
-  const count = Number(req.body?.count || store.protocolConfig.specialNumberPoolSize || 100);
-  const startRange = Number(req.body?.startRange || store.protocolConfig.specialNumberRangeStart || 1);
-  const endRange = Number(req.body?.endRange || store.protocolConfig.specialNumberRangeEnd || 200);
-
-  store.specialNumbers = generateSpecialPool(count, startRange, endRange);
-  store.protocolConfig.specialNumberPoolSize = store.specialNumbers.length;
-  store.protocolConfig.specialNumberRangeStart = startRange;
-  store.protocolConfig.specialNumberRangeEnd = endRange;
-  store.auditLog.unshift({
-    action: 'ADMIN_GENERATED_SPECIAL_NUMBERS',
-    count: store.specialNumbers.length,
-    range: `${startRange}-${endRange}`,
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  res.json({ ok: true, count: store.specialNumbers.length, specialNumbers: store.specialNumbers });
-});
-
-app.post('/api/admin/wipe-system', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const nowIso = new Date().toISOString();
-  const fresh = createInitialStore();
-  fresh.auditLog.unshift({
-    action: 'ADMIN_WIPED_LEGACY_DATA_CLEAN_START',
-    at: nowIso
-  });
-  store = fresh;
-  saveStore(store);
-  broadcastAll({
-    type: 'system_wiped',
-    maintenance: store.maintenance,
-    services: store.services,
-    protocolConfig: store.protocolConfig,
-    smartPoll: store.smartPoll
-  });
-  res.json({ ok: true, message: 'تم تصفير الحسابات والأرقام والرسائل والطلبات والقيود بالكامل لبداية نظيفة ومنتظمة.' });
-});
-
-app.post('/api/admin/central-dispatch', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const targetNumber = String(req.body?.targetNumber || '').trim();
-  const text = String(req.body?.text || '').trim();
-  const callKind = String(req.body?.callKind || 'audio');
-  const mode = String(req.body?.mode || 'message');
-  if (!targetNumber) {
-    return res.status(400).json({ ok: false, error: 'أدخل الرقم المستهدف.' });
-  }
-
-  const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
-  const nowIso = new Date().toISOString();
-
-  if (mode === 'call') {
-    store.auditLog.unshift({
-      action: 'CENTRAL_SWITCHBOARD_CALL',
-      cardNumber: central,
-      from: central,
-      to: targetNumber,
-      callKind,
-      at: nowIso
-    });
-    saveStore(store);
-    broadcastAll({
-      type: 'central_call',
-      from: central,
-      to: targetNumber,
-      callKind,
-      at: nowIso,
-      notification: {
-        title: 'اتصال من سنترال الإدارة -- SANAD PROTOCOL',
-        body: `مكالمة (${callKind}) واردة من السنترال إلى ${targetNumber}`,
-        ring: true
-      }
-    });
-    return res.json({ ok: true, from: central, to: targetNumber, callKind });
-  }
-
-  const msgObj = {
-    id: createId('adm'),
-    threadId: targetNumber,
-    recipientId: targetNumber,
-    senderId: central,
-    senderName: `السنترال الإداري (${central})`,
-    text: text || 'رسالة رسمية صادرة من سنترال الإدارة.',
-    formalTranslation: formatFormalTranslation(text || 'Official dispatch from Central Switchboard.', 'en'),
-    deliveryReceipt: 'sent_from_central',
-    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-  };
-  store.messages.push(msgObj);
-  store.auditLog.unshift({
-    action: 'CENTRAL_SWITCHBOARD_MESSAGE',
-    cardNumber: central,
-    from: central,
-    to: targetNumber,
-    at: nowIso
-  });
-  saveStore(store);
-  broadcastAll({
-    type: 'chat_message',
-    message: msgObj,
-    notification: {
-      title: 'رسالة رسمية من السنترال -- SANAD PROTOCOL',
-      body: msgObj.text,
-      ring: false
-    }
-  });
-  res.json({ ok: true, message: msgObj });
-});
-
-app.post('/api/admin/report', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  if (store.adminPolicy.reports24h === false) {
-    return res.status(403).json({ ok: false, error: 'توليد التقارير معطل من سياسة الإدارة.' });
-  }
-  const mode = String(req.body?.mode || 'instant');
-  const report = buildSystemReport(mode === '24h' ? 'report_24h' : 'instant_report');
-  store.auditLog.unshift({
-    action: mode === '24h' ? 'ADMIN_GENERATED_24H_REPORT' : 'ADMIN_GENERATED_INSTANT_REPORT',
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  res.json({ ok: true, report });
-});
-
-app.post('/api/admin/cards/issue', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  if (store.adminPolicy.issueCards === false) {
-    return res.status(403).json({ ok: false, error: 'إصدار البطاقات معطل من سياسة الإدارة.' });
-  }
-  const nowIso = new Date().toISOString();
-  const tierKey = normalizeTier(req.body?.tier);
-  const segment = normalizeSegment(req.body?.segment);
-  const tierMeta = TIERS[tierKey] || TIERS.POP;
-  const countryCode = String(req.body?.countryCode || 'INTL').toUpperCase().trim() || 'INTL';
-  const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
-  const customCard = String(req.body?.cardNumber || '').trim();
-  const exemptCountries = store.adminPolicy.exemptionsControl === false
-    ? []
-    : store.protocolConfig.exemptBasicTierCountries;
-  const priceUsd = computePriceUsd(countryCode, tierKey, false, exemptCountries);
-
-  if (priceUsd === 0 && store.protocolConfig.freeCodeNumberGenerationEnabled === false && !customCard) {
-    return res.status(403).json({
-      ok: false,
-      error: 'إنتاج الأرقام بكود مجاناً متوقف حالياً بقرار من الإدارة.'
-    });
-  }
-
-  const cardNumber = customCard && !store.cards.some((c) => String(c.cardNumber) === customCard)
-    ? customCard
-    : generate88Card(tierKey, store.cards);
-  const code = generate4Code();
-  const card = {
-    cardNumber,
-    tier: tierKey,
-    segment,
-    priorityRank: tierMeta.priorityRank,
-    protocolLevelAr: tierMeta.protocolLevelAr,
-    countryCode,
-    priceUsd,
-    code,
-    status: 'active',
-    online: true,
-    subscriberName,
-    contact: '',
-    deliveryChannel: 'email',
-    createdAt: nowIso,
-    lastActiveAt: nowIso
-  };
-  store.cards.push(card);
-
-  recordJournalEntry({
-    dateIso: nowIso,
-    description: `إصدار إداري للبطاقة ${cardNumber} (${subscriberName}) -- فئة ${tierKey} (${segment})`,
-    debitAccount: priceUsd > 0 ? '1010 - الذمم المدينة / العملاء' : '5090 - منح وإعفاءات إدارية',
-    creditAccount: priceUsd > 0 ? '4010 - إيرادات الاشتراكات' : '4090 - إيرادات مدعومة / معفاة',
-    amountUsd: priceUsd,
-    category: priceUsd > 0 ? 'subscription' : 'exempt_free',
-    refId: cardNumber,
-    status: 'issued_admin'
-  });
-
-  store.auditLog.unshift({
-    action: 'ADMIN_ISSUE_CARD',
-    cardNumber: card.cardNumber,
-    code: card.code,
-    tier: tierKey,
-    segment,
-    countryCode,
-    priceUsd,
-    at: nowIso
-  });
-  saveStore(store);
-  res.json({ ok: true, card });
-});
-
-app.post('/api/admin/cards/status', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const cardNumber = String(req.body?.cardNumber || '').trim();
-  const status = ['active', 'suspended', 'revoked'].includes(String(req.body?.status))
-    ? String(req.body.status)
-    : 'active';
-  const card = store.cards.find((c) => String(c.cardNumber) === cardNumber);
-  if (!card) return res.status(404).json({ ok: false, error: 'رقم البطاقة غير موجود' });
-  card.status = status;
-  card.updatedAt = new Date().toISOString();
-  store.auditLog.unshift({
-    action: 'ADMIN_CARD_STATUS',
-    cardNumber,
-    status,
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  res.json({ ok: true, card });
-});
-
-app.post('/api/admin/cards/delete', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const cardNumber = String(req.body?.cardNumber || '').trim();
-  const idx = store.cards.findIndex((c) => String(c.cardNumber) === cardNumber);
-  if (idx === -1) return res.status(404).json({ ok: false, error: 'رقم البطاقة غير موجود' });
-  const [removed] = store.cards.splice(idx, 1);
-  store.auditLog.unshift({
-    action: 'ADMIN_DELETE_CARD',
-    cardNumber: removed.cardNumber,
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  res.json({ ok: true, deletedCardNumber: removed.cardNumber });
-});
-
-app.post('/api/admin/orders/approve', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const orderId = String(req.body?.orderId || '');
-  const order = store.orders.find((o) => o.orderId === orderId);
-  if (!order) return res.status(404).json({ ok: false, error: 'الطلب غير موجود' });
-  order.status = 'approved';
-  recordJournalEntry({
-    dateIso: new Date().toISOString(),
-    description: `اعتماد سداد الطلب ${orderId} -- بطاقة ${order.issuedCardNumber}`,
-    debitAccount: '1001 - النقدية / التحصيل المعتمد',
-    creditAccount: '1010 - الذمم المدينة / اشتراكات العملاء',
-    amountUsd: Number(order.priceUsd) || 0,
-    category: 'settlement',
-    refId: orderId,
-    status: 'approved'
-  });
-  store.auditLog.unshift({
-    action: 'ADMIN_APPROVE_ORDER',
-    orderId,
-    issuedCardNumber: order.issuedCardNumber,
-    at: new Date().toISOString()
-  });
-  saveStore(store);
-  res.json({ ok: true, order });
-});
-
-app.post('/api/admin/broadcast', (req, res) => {
-  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const nowIso = new Date().toISOString();
-
-  if (store.adminPolicy.broadcast !== false) {
-    if (typeof req.body?.weather === 'string' && req.body.weather.trim()) {
-      store.services.weather = req.body.weather.trim();
-    }
-    if (typeof req.body?.marketNote === 'string' && req.body.marketNote.trim()) {
-      store.services.marketNote = req.body.marketNote.trim();
-    }
-    if (Array.isArray(req.body?.radioChannels)) {
-      store.services.radioChannels = req.body.radioChannels;
-    }
-  }
-
-  if (store.adminPolicy.maintenanceControl !== false && req.body?.maintenance && typeof req.body.maintenance === 'object') {
-    store.maintenance = Object.assign({}, store.maintenance, req.body.maintenance);
-  }
-
-  if (req.body?.adminPolicy && typeof req.body.adminPolicy === 'object') {
-    store.adminPolicy = Object.assign({}, store.adminPolicy, req.body.adminPolicy);
-  }
-
-  if (req.body?.protocolConfig && typeof req.body.protocolConfig === 'object') {
-    const nextCfg = Object.assign({}, req.body.protocolConfig);
-    if (store.adminPolicy.exemptionsControl === false) {
-      delete nextCfg.exemptBasicTierCountries;
-    } else if (Array.isArray(nextCfg.exemptBasicTierCountries)) {
-      nextCfg.exemptBasicTierCountries = nextCfg.exemptBasicTierCountries
-        .map((c) => String(c).toUpperCase().trim())
-        .filter(Boolean);
-    }
-    store.protocolConfig = Object.assign({}, store.protocolConfig, nextCfg);
-  }
-
-  store.dispatches.unshift({
-    weather: store.services.weather,
-    marketNote: store.services.marketNote,
-    maintenance: store.maintenance,
-    at: nowIso
-  });
-  saveStore(store);
-
-  broadcastAll({
-    type: 'broadcast',
-    maintenance: store.maintenance,
-    services: store.services,
-    protocolConfig: store.protocolConfig,
-    notification: {
-      title: 'تحديث مباشر -- SANAD PROTOCOL',
-      body: 'تم نشر تحديث جديد للخدمات أو الصلاحيات أو إعدادات المنظومة.',
-      ring: false
-    }
-  });
-
-  res.json({
-    ok: true,
-    maintenance: store.maintenance,
-    services: store.services,
-    adminPolicy: store.adminPolicy,
-    protocolConfig: store.protocolConfig
-  });
-});
-
-// معالجة المسارات غير الموجودة والخطأ العام
-app.use((req, res) => {
-  res.status(404).json({ ok: false, error: 'المسار غير موجود.' });
-});
-
-app.use((err, req, res, next) => {
-  console.error('[SANAD] Express error:', err && err.message ? err.message : err);
-  if (!res.headersSent) {
-    res.status(500).json({ ok: false, error: 'حدث خطأ داخلي في الخادم.' });
-  }
-});
-
-function shutdown(signal) {
-  console.log(`[SANAD] Received ${signal}, saving state and shutting down...`);
-  clearInterval(wsHeartbeat);
-  saveStore(store);
-  wss.clients.forEach((client) => {
-    try { client.close(1001, 'Server restarting'); } catch (_) {}
-  });
-  server.close(() => {
-    process.exit(0);
-  });
-  setTimeout(() => process.exit(0), 3000).unref();
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));
-
-server.listen(PORT, () => {
-  console.log(`SANAD PROTOCOL (${store.protocolConfig.version}) running on port ${PORT} | Open Admin: ${ADMIN_OPEN_ACCESS}`);
-});
+module.exports = {
+  app,
+  server,
+  createSimProtocolEngine,
+  registerIconRoutes,
+  simProtocolEngine,
+  SERVER_VERSION
+};

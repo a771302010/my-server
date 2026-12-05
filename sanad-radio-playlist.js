@@ -5,7 +5,9 @@
   const HUB_CONTAINER_ID = 'sanadCalmServicesHub';
 
   const DEFAULT_MARKETS = [
-    { symbol: 'XAU/USD', name: 'الذهب (الأونصة)', value: 'مرتبط بالنشرة', change: 'مستقر' },
+    { symbol: 'XAU/USD', name: 'الذهب (الأونصة)', value: 'متابعة حية', change: 'مباشر' },
+    { symbol: 'XAG/USD', name: 'الفضة (الأونصة)', value: 'متابعة حية', change: 'مباشر' },
+    { symbol: 'BRENT', name: 'خام برنت', value: 'متابعة حية', change: 'مباشر' },
     { symbol: 'USD/YER', name: 'الدولار • السوق', value: 'حسب النشرة', change: 'تحديث مركزي' },
     { symbol: 'TASI / IDX', name: 'الأسواق والبورصة', value: 'متابعة حية', change: 'مباشر' }
   ];
@@ -86,7 +88,7 @@
       }
       .sanad-hub-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
         gap: 8px;
         margin-top: 8px;
       }
@@ -198,12 +200,24 @@
 
   function renderMarketGrid(containerEl, noteText) {
     if (!containerEl) return;
-    const entries = DEFAULT_MARKETS.map((m, idx) => [
+    const entries = DEFAULT_MARKETS.map((m) => [
       `${m.name} (${m.symbol})`,
-      idx === 1 && noteText ? noteText : m.value
+      m.symbol === 'USD/YER' && noteText ? noteText : m.value
     ]);
     containerEl.textContent = '';
     containerEl.appendChild(buildGridElement(entries));
+  }
+
+  function setActiveHubTab(tabKey) {
+    const hub = document.getElementById(HUB_CONTAINER_ID);
+    if (!hub) return;
+    const valid = ['radio', 'prayer', 'weather', 'market'].includes(tabKey) ? tabKey : 'radio';
+    hub.querySelectorAll('.sanad-hub-tab').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-hub-tab') === valid);
+    });
+    hub.querySelectorAll('.sanad-hub-panel').forEach((p) => {
+      p.classList.toggle('is-active', p.id === `hub-panel-${valid}`);
+    });
   }
 
   function mountSanadCalmHub() {
@@ -237,7 +251,7 @@
       </div>
 
       <div class="sanad-hub-panel" id="hub-panel-weather">
-        <div id="calmWeatherText">جاري جلب حالة الطقس للموقع الحالي...</div>
+        <div id="calmWeatherText">جارٍ جلب حالة الطقس للموقع الحالي...</div>
       </div>
 
       <div class="sanad-hub-panel" id="hub-panel-market">
@@ -252,11 +266,7 @@
 
     hub.querySelectorAll('.sanad-hub-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-hub-tab');
-        hub.querySelectorAll('.sanad-hub-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
-        hub.querySelectorAll('.sanad-hub-panel').forEach((p) => {
-          p.classList.toggle('is-active', p.id === `hub-panel-${key}`);
-        });
+        setActiveHubTab(btn.getAttribute('data-hub-tab'));
       });
     });
 
@@ -315,12 +325,12 @@
 
     const tz =
       typeof Intl !== 'undefined' && Intl.DateTimeFormat
-        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-        : 'UTC';
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Aden'
+        : 'Asia/Aden';
 
-    let lat = 14.5425;
-    let lon = 49.1242;
-    let cityLabel = 'المكلا • اليمن';
+    let lat = 14.5167;
+    let lon = 46.8333;
+    let cityLabel = 'عتق • اليمن';
 
     try {
       const pos = await new Promise((resolve) => {
@@ -383,6 +393,12 @@
     } catch (_) {}
   }
 
+  function refreshHubData() {
+    applyCalmOnlineBadge();
+    loadLivePrayerAndWeather();
+    loadLiveMarketNote();
+  }
+
   function initCalmHub() {
     injectCalmTurquoiseTheme();
     applyCalmOnlineBadge();
@@ -408,6 +424,8 @@
   global.SanadCalmHub = Object.freeze({
     init: initCalmHub,
     applyCalmOnlineBadge,
-    mountSanadCalmHub
+    mountSanadCalmHub,
+    setTab: setActiveHubTab,
+    refresh: refreshHubData
   });
 })(typeof window !== 'undefined' ? window : globalThis);

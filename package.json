@@ -1,10 +1,11 @@
 {
-  "name": "sanad-system-v18",
-  "version": "18.0.0",
-  "description": "Sanad v18 Complete System: Admin Suite (/admin), Onboarding & Subscription Suite (/onboarding), Client Workspace Suite (/client), Bi-directional Live Translation, Lost 88-Number Recovery, Screen Reset, 24/7 Reports, Radio Channels & Frequencies, Weather/Bourse/Prayer/Agriculture/Landmarks.",
+  "name": "sanad-system-v19",
+  "version": "19.9.0",
+  "description": "Sanad v19.9.0 Complete System: Admin Suite (/admin), Onboarding & Subscription Suite (/onboarding), Client Workspace Suite (/client), Bi-directional Live Translation, Lost 88-Number Recovery, Screen Reset, 24/7 Reports, Global Services Hub, Audio/Media & Call Alerts, Radio Channels & Frequencies, Weather/Bourse/Prayer/Agriculture/Landmarks.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check server.js"
   },
   "dependencies": {
     "express": "^4.19.2",

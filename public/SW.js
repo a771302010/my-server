@@ -1,12 +1,14 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v12.6.12';
+const CACHE_NAME = 'sanad-ai-v19.9.0';
 const NETWORK_TIMEOUT_MS = 6000;
 
 const CORE_ASSETS = [
   './',
   './index.html',
+  './onboarding.html',
   './client.html',
+  './admin.html',
   './manifest.webmanifest',
   './manifest.json',
   './icons/sanad-icon.svg',
@@ -36,6 +38,15 @@ function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
   return fetch(reqToFetch).finally(() => {
     clearTimeout(timer);
   });
+}
+
+function isCacheableResponse(res) {
+  return Boolean(
+    res &&
+    res.status === 200 &&
+    (res.type === 'basic' || res.type === 'default') &&
+    res.headers.get('content-type')
+  );
 }
 
 self.addEventListener('install', (event) => {
@@ -71,8 +82,30 @@ self.addEventListener('message', (event) => {
     self.skipWaiting();
   } else if (type === 'GET_CACHE_INFO' && event.ports && event.ports[0]) {
     event.ports[0].postMessage({ cacheName: CACHE_NAME, ok: true });
+  } else if (type === 'CLEAR_OLD_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      )
+    );
   }
 });
+
+async function matchFallbackPage(pathname) {
+  const pathStr = String(pathname || '').toLowerCase();
+  if (pathStr.includes('/admin')) {
+    return (await caches.match('./admin.html')) || (await caches.match('./client.html')) || (await caches.match('./index.html'));
+  }
+  if (pathStr.includes('/client') || pathStr.includes('/workspace')) {
+    return (await caches.match('./client.html')) || (await caches.match('./index.html')) || (await caches.match('./'));
+  }
+  return (
+    (await caches.match('./onboarding.html')) ||
+    (await caches.match('./index.html')) ||
+    (await caches.match('./client.html')) ||
+    (await caches.match('./'))
+  );
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
@@ -101,7 +134,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetchWithTimeout(req)
       .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
+        if (isCacheableResponse(res)) {
           const clone = res.clone();
           caches.open(CACHE_NAME)
             .then((cache) => cache.put(req, clone))
@@ -117,11 +150,7 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
 
         if (isNavigation) {
-          const fallbackPage =
-            (await caches.match('./index.html')) ||
-            (await caches.match('./index.html', { ignoreSearch: true })) ||
-            (await caches.match('./client.html')) ||
-            (await caches.match('./'));
+          const fallbackPage = await matchFallbackPage(url.pathname);
           if (fallbackPage) return fallbackPage;
         }
 
@@ -136,8 +165,8 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let data = {
-    title: 'سند AI',
-    body: 'وصلك تحديث جديد في سند AI',
+    title: 'منظومة سند',
+    body: 'وصلك تحديث جديد في منظومة سند',
     url: './'
   };
   try {
@@ -155,13 +184,13 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'سند AI', {
-      body: data.body || 'وصلك تحديث جديد في سند AI',
+    self.registration.showNotification(data.title || 'منظومة سند', {
+      body: data.body || 'وصلك تحديث جديد في منظومة سند',
       icon: './icons/icon-192.png',
       badge: './icons/icon-192.png',
       dir: 'rtl',
       lang: 'ar',
-      tag: data.tag || 'sanad-ai-push',
+      tag: data.tag || 'sanad-push',
       renotify: true,
       data: { url: data.url || './' }
     })

@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#06101d" />
   <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>سند -- SANAD | لوحة الإدارة المركزية (/admin)</title>
+  <title>سند -- SANAD | لوحة الإدارة المركزية (/admin) v19.9.0</title>
   <style>
     :root {
       --bg: #06101d;
@@ -34,7 +35,7 @@
       min-height: 100%;
       background: var(--bg);
       color: var(--text);
-      font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+      font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
     }
     .hidden { display: none !important; }
@@ -66,7 +67,14 @@
       font-weight: 900;
       font-size: 16px;
       color: #ecfeff;
+      overflow: hidden;
       flex-shrink: 0;
+    }
+    .brand-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); }
     .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
@@ -169,6 +177,7 @@
       transition: opacity 0.15s ease;
     }
     button:hover:not(:disabled) { opacity: 0.92; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.sec { background: #102440; border: 1px solid var(--border); color: #cffafe; }
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
@@ -233,14 +242,18 @@
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">S</div>
+      <div class="brand-logo" id="adminBrandLogo">
+        <img src="/icon.svg" alt="شعار سند" onload="document.getElementById('adminLogoFallback').style.display='none';" onerror="this.style.display='none';document.getElementById('adminLogoFallback').style.display='flex';" />
+        <span id="adminLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
+      </div>
       <div>
-        <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية (/admin)</h1>
+        <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية (/admin) v19.9.0</h1>
         <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، البث المباشر، السفر والبورصة</div>
       </div>
     </div>
     <div class="suite-links">
-      <span class="pill" id="adminLiveBadge">جاهز • 100%</span>
+      <span class="pill" id="adminLiveBadge">جاهز • v19.9.0</span>
+      <a class="suite-link" href="/">الرئيسية</a>
       <a class="suite-link active" href="/admin">1. الإدارة (/admin)</a>
       <a class="suite-link" href="/onboarding">2. الاشتراك (/onboarding)</a>
       <a class="suite-link" href="/client">3. العملاء (/client)</a>
@@ -602,7 +615,6 @@
       </div>
       <div id="admChannelsList" style="margin-top:10px;"></div>
 
-      <!-- قسم متابعة طلبات السفر والطيران وحجز التذاكر بعمولة -->
       <h2 class="sec-title" style="margin-top:14px;">مكتب السفر ومواعيد الطيران وحجز التذاكر (متابعة العمولات)</h2>
       <div class="box-soft">
         تظهر هنا طلبات الرحلات وحجوزات التذاكر الواردة من العملاء (عبر قسم السفر أو قناة grp-travel)، ويمكنك ترحيل عمولة الخدمة مباشرة إلى النظام المحاسبي بعد تأكيد الحجز.
@@ -727,6 +739,7 @@
       let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null };
       let adminRadioList = DEFAULT_LIVE_FEEDS.slice();
       let activeRadioIdx = 0;
+      let formsInitialized = false;
       let ws = null;
       let wsReconnectTimer = null;
       let pollTimer = null;
@@ -767,7 +780,7 @@
 
         audio.loop = true;
         audio.onerror = () => {
-          notice.textContent = `مسار البث الحي (${src}) قيد التجهيز على الخادم -- يعمل بدون مقاطع منفصلة.`;
+          notice.textContent = `مسار البث الحي (${src}) قيد التجهيز على الخادم -- يعمل بنمط الموجة المباشرة.`;
         };
         audio.src = `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`;
         audio.play().then(() => {
@@ -775,6 +788,7 @@
         }).catch(() => {
           notice.textContent = `البث الحي جاهز على: ${ch.name} -- اضغط تشغيل لتفعيل الصوت.`;
         });
+        renderRadioChannels(adminRadioList);
       }
 
       async function loadAdminPlaylist() {
@@ -824,7 +838,7 @@
         const activityMap = new Map();
 
         audit.forEach((entry) => {
-          const num = String(entry.cardNumber || entry.from || '').trim();
+          const num = String(entry.cardNumber || entry.from || entry.senderId || '').trim();
           if (!num) return;
           const item = activityMap.get(num) || { number: num, events: 0, callSignals: 0, lastAction: entry.action || '' };
           item.events += 1;
@@ -881,6 +895,7 @@
 
         box.querySelectorAll('button[data-act-num]').forEach((btn) => {
           btn.addEventListener('click', async () => {
+            btn.disabled = true;
             const cardNumber = btn.getAttribute('data-act-num');
             const status = btn.getAttribute('data-act-status');
             await fetch('/api/admin/cards/status', {
@@ -928,7 +943,8 @@
           return;
         }
 
-        box.innerHTML = flightMsgs.slice().reverse().map((fm, idx) => `
+        const reversed = flightMsgs.slice().reverse();
+        box.innerHTML = reversed.map((fm, idx) => `
           <div class="ch-row" style="margin-top:6px;">
             <div style="max-width:74%;">
               <strong>${esc(fm.senderName || 'مسافر')}</strong> <span class="ltr" style="color:#67e8f9;">(${esc(fm.senderId || '')})</span>
@@ -940,7 +956,8 @@
 
         box.querySelectorAll('[data-flt-comm]').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            const fm = flightMsgs.slice().reverse()[Number(btn.getAttribute('data-flt-comm'))];
+            btn.disabled = true;
+            const fm = reversed[Number(btn.getAttribute('data-flt-comm'))];
             if (!fm) return;
             const res = await fetch('/api/admin/accounting/entry', {
               method: 'POST',
@@ -958,6 +975,7 @@
             document.getElementById('broadcastMsgBox').textContent = d.ok
               ? '✓ تم ترحيل عمولة خدمة السفر ($15) إلى الحسابات بنجاح.'
               : (d.error || 'تعذر ترحيل العمولة');
+            btn.disabled = false;
             loadOverview(true);
           });
         });
@@ -970,13 +988,13 @@
             DEFAULT_LIVE_FEEDS.filter((dt) => !incoming.some((ic) => ic.id === dt.id))
           );
         }
-        const list = adminRadioList;
+        const list = adminRadioList.length ? adminRadioList : DEFAULT_LIVE_FEEDS.slice();
+        if (activeRadioIdx >= list.length) activeRadioIdx = 0;
+
         const box = document.getElementById('admChannelsList');
-        if (list.length) {
-          const cur = list[Math.min(activeRadioIdx, list.length - 1)];
-          document.getElementById('admCurrentStreamName').textContent = cur.name;
-          document.getElementById('admCurrentStreamUrl').textContent = normalizeRadioUrl(cur, activeRadioIdx);
-        }
+        const cur = list[activeRadioIdx];
+        document.getElementById('admCurrentStreamName').textContent = cur.name;
+        document.getElementById('admCurrentStreamUrl').textContent = normalizeRadioUrl(cur, activeRadioIdx);
 
         box.innerHTML = list.map((ch, idx) => `
           <div class="ch-row">
@@ -1018,6 +1036,7 @@
           btn.addEventListener('click', async () => {
             const idx = Number(btn.getAttribute('data-del-idx'));
             const next = list.filter((_, i) => i !== idx);
+            if (activeRadioIdx >= next.length) activeRadioIdx = 0;
             await fetch('/api/admin/radio-channels', {
               method: 'POST',
               headers: getHeaders(),
@@ -1084,7 +1103,7 @@
           ? cards.slice().reverse().map((c) => `
             <div style="padding:6px 0;border-bottom:1px solid rgba(148,163,184,0.14);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
               <div>
-                <strong class="ltr">${esc(c.cardNumber)}</strong> -- ${esc(c.subscriberName || 'مشترك')} (${esc(c.tier)} • <span class="ltr">$${c.priceUsd ?? 0}</span> • كود: <span class="ltr">${esc(c.code)}</span> • ${esc(c.status)})
+                <strong class="ltr">${esc(c.cardNumber)}</strong> -- ${esc(c.subscriberName || 'مشترك')} (${esc(c.tier)} • <span class="ltr">$${esc(c.priceUsd ?? 0)}</span> • كود: <span class="ltr">${esc(c.code)}</span> • ${esc(c.status)})
               </div>
               <div class="row" style="margin:0;">
                 ${c.status === 'active'
@@ -1098,6 +1117,7 @@
 
         cardsBox.querySelectorAll('[data-card-st]').forEach((btn) => {
           btn.addEventListener('click', async () => {
+            btn.disabled = true;
             await fetch('/api/admin/cards/status', {
               method: 'POST',
               headers: getHeaders(),
@@ -1113,6 +1133,8 @@
         cardsBox.querySelectorAll('[data-card-del]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const num = btn.getAttribute('data-card-del');
+            if (!confirm(`هل تريد حذف البطاقة الرقمية (${num}) نهائياً؟`)) return;
+            btn.disabled = true;
             await fetch('/api/admin/cards/delete', {
               method: 'POST',
               headers: getHeaders(),
@@ -1140,6 +1162,7 @@
 
         document.querySelectorAll('[data-approve-ord]').forEach((btn) => {
           btn.addEventListener('click', async () => {
+            btn.disabled = true;
             await fetch('/api/admin/orders/approve', {
               method: 'POST',
               headers: getHeaders(),
@@ -1180,6 +1203,7 @@
         document.getElementById('marketInp').value = srv.marketNote || '';
         document.getElementById('maintenanceEnabledChk').checked = Boolean(data.maintenance && data.maintenance.enabled);
         document.getElementById('maintenanceMsgInp').value = (data.maintenance && data.maintenance.messageAr) || 'المنظومة قيد التحديث والصيانة المجدولة.';
+        formsInitialized = true;
       }
 
       function applyOverview(data, silent = false) {
@@ -1222,7 +1246,7 @@
         renderOrdersAndRecoveries(data);
         renderRadioChannels((data.services && data.services.radioChannels) || []);
         renderBourseAndPoll(data.services || {}, data.smartPoll || null);
-        if (!silent) syncPolicyAndServicesForms(data);
+        if (!silent || !formsInitialized) syncPolicyAndServicesForms(data);
       }
 
       async function loadOverview(silent = false) {
@@ -1234,7 +1258,7 @@
           });
           const data = await res.json();
           if (data && data.ok) {
-            document.getElementById('adminLiveBadge').textContent = 'متصل ومحدّث • 100%';
+            document.getElementById('adminLiveBadge').textContent = 'متصل • v19.9.0';
             applyOverview(data, silent);
           } else {
             document.getElementById('adminLiveBadge').textContent = data.error || 'تحقق من الرمز';
@@ -1244,9 +1268,26 @@
         }
       }
 
+      async function syncRadioStateNote(marketNote) {
+        try {
+          await fetch('/api/radio/state', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'admin_broadcast_update',
+              marketNote: String(marketNote || '').slice(0, 240)
+            })
+          });
+        } catch (_) {}
+      }
+
       async function issueCardWithOptions(forceLady = false) {
         const rawName = (document.getElementById('issueNameInp').value || '').trim();
         const segment = forceLady ? 'LADY_BIZ' : document.getElementById('issueSegmentSel').value;
+        if (forceLady) {
+          document.getElementById('issueSegmentSel').value = 'LADY_BIZ';
+          document.getElementById('issueTierSel').value = 'VIP';
+        }
         const prefix = segment === 'LADY_BIZ' ? '[سيدات الأعمال] ' : '';
         const subscriberName = rawName
           ? (rawName.includes('سيدات الأعمال') ? rawName : `${prefix}${rawName}`)
@@ -1294,6 +1335,14 @@
       document.getElementById('refreshOverviewBtn').addEventListener('click', () => {
         loadOverview(false);
         loadAdminPlaylist();
+      });
+
+      document.addEventListener('keydown', (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && String(ev.key || '').toLowerCase() === 'r') {
+          ev.preventDefault();
+          loadOverview(false);
+          loadAdminPlaylist();
+        }
       });
 
       document.getElementById('issueCardBtn').addEventListener('click', () => issueCardWithOptions(false));
@@ -1504,12 +1553,13 @@
       });
 
       document.getElementById('publishBroadcastBtn').addEventListener('click', async () => {
+        const marketNoteVal = document.getElementById('marketInp').value;
         const res = await fetch('/api/admin/broadcast', {
           method: 'POST',
           headers: getHeaders(),
           body: JSON.stringify({
             weather: document.getElementById('weatherInp').value,
-            marketNote: document.getElementById('marketInp').value,
+            marketNote: marketNoteVal,
             maintenance: {
               enabled: document.getElementById('maintenanceEnabledChk').checked,
               messageAr: document.getElementById('maintenanceMsgInp').value
@@ -1520,7 +1570,10 @@
         document.getElementById('broadcastMsgBox').textContent = data.ok
           ? 'تم نشر التحديثات والصيانة بنجاح.'
           : (data.error || 'تعذر النشر');
-        loadOverview(true);
+        if (data.ok) {
+          syncRadioStateNote(marketNoteVal);
+        }
+        loadOverview(false);
       });
 
       document.getElementById('wipeSystemBtn').addEventListener('click', async () => {

@@ -7,19 +7,29 @@
   const CLOCK_TICK_MS = 30 * 1000;
 
   const WORLD_REGIONS = [
-    { code: 'YE', label: 'اليمن -- صنعاء / عدن / السواحل', city: 'صنعاء', timezone: 'Asia/Aden' },
+    { code: 'YE', label: 'اليمن -- صنعاء / عدن / عتق / السواحل', city: 'صنعاء', timezone: 'Asia/Aden' },
     { code: 'SA', label: 'السعودية -- الرياض / جدة', city: 'الرياض', timezone: 'Asia/Riyadh' },
     { code: 'AE', label: 'الإمارات -- دبي / أبوظبي', city: 'دبي', timezone: 'Asia/Dubai' },
+    { code: 'QA', label: 'قطر -- الدوحة', city: 'الدوحة', timezone: 'Asia/Qatar' },
+    { code: 'KW', label: 'الكويت -- مدينة الكويت', city: 'الكويت', timezone: 'Asia/Kuwait' },
+    { code: 'OM', label: 'عُمان -- مسقط / صلالة', city: 'مسقط', timezone: 'Asia/Muscat' },
     { code: 'EG', label: 'مصر -- القاهرة / الإسكندرية', city: 'القاهرة', timezone: 'Africa/Cairo' },
+    { code: 'JO', label: 'الأردن -- عمّان', city: 'عمّان', timezone: 'Asia/Amman' },
+    { code: 'LB', label: 'لبنان -- بيروت', city: 'بيروت', timezone: 'Asia/Beirut' },
+    { code: 'MA', label: 'المغرب -- الدار البيضاء / الرباط', city: 'الرباط', timezone: 'Africa/Casablanca' },
     { code: 'TR', label: 'تركيا -- إسطنبول / أنقرة', city: 'إسطنبول', timezone: 'Europe/Istanbul' },
     { code: 'GB', label: 'المملكة المتحدة -- لندن', city: 'لندن', timezone: 'Europe/London' },
     { code: 'DE', label: 'ألمانيا -- برلين / فرانكفورت', city: 'برلين', timezone: 'Europe/Berlin' },
     { code: 'FR', label: 'فرنسا -- باريس', city: 'باريس', timezone: 'Europe/Paris' },
+    { code: 'IT', label: 'إيطاليا -- روما / ميلانو', city: 'روما', timezone: 'Europe/Rome' },
+    { code: 'ES', label: 'إسبانيا -- مدريد / برشلونة', city: 'مدريد', timezone: 'Europe/Madrid' },
     { code: 'US', label: 'الولايات المتحدة -- نيويورك / واشنطن', city: 'نيويورك', timezone: 'America/New_York' },
     { code: 'CA', label: 'كندا -- تورونتو', city: 'تورونتو', timezone: 'America/Toronto' },
     { code: 'BR', label: 'البرازيل -- ساو باولو', city: 'ساو باولو', timezone: 'America/Sao_Paulo' },
     { code: 'CN', label: 'الصين -- بكين / شنغهاي / هونغ كونغ', city: 'بكين', timezone: 'Asia/Shanghai' },
     { code: 'JP', label: 'اليابان -- طوكيو', city: 'طوكيو', timezone: 'Asia/Tokyo' },
+    { code: 'KR', label: 'كوريا الجنوبية -- سيول', city: 'سيول', timezone: 'Asia/Seoul' },
+    { code: 'SG', label: 'سنغافورة -- سنغافورة', city: 'سنغافورة', timezone: 'Asia/Singapore' },
     { code: 'IN', label: 'الهند -- مومباي / نيودلهي', city: 'مومباي', timezone: 'Asia/Kolkata' },
     { code: 'MY', label: 'ماليزيا -- كوالالمبور', city: 'كوالالمبور', timezone: 'Asia/Kuala_Lumpur' },
     { code: 'ID', label: 'إندونيسيا -- جاكرتا', city: 'جاكرتا', timezone: 'Asia/Jakarta' },
@@ -29,36 +39,52 @@
   ];
 
   const CITY_PRESET_MAP = {
-    'لندن': { code: 'GB', timezone: 'Europe/London', temp: 13, hum: 72, wind: 18, alt: 35, wave: 1.6, sea: 'بحر الشمال والقناة الإنجليزية', prayers: { fajr: '05:52', dhuhr: '11:50', asr: '13:58', maghrib: '15:52', isha: '17:35' } },
-    'london': { code: 'GB', timezone: 'Europe/London', temp: 13, hum: 72, wind: 18, alt: 35, wave: 1.6, sea: 'بحر الشمال والقناة الإنجليزية', prayers: { fajr: '05:52', dhuhr: '11:50', asr: '13:58', maghrib: '15:52', isha: '17:35' } },
-    'طوكيو': { code: 'JP', timezone: 'Asia/Tokyo', temp: 16, hum: 58, wind: 12, alt: 40, wave: 1.4, sea: 'خليج طوكيو والمحيط الهادئ', prayers: { fajr: '05:08', dhuhr: '11:28', asr: '14:12', maghrib: '16:28', isha: '17:52' } },
-    'tokyo': { code: 'JP', timezone: 'Asia/Tokyo', temp: 16, hum: 58, wind: 12, alt: 40, wave: 1.4, sea: 'خليج طوكيو والمحيط الهادئ', prayers: { fajr: '05:08', dhuhr: '11:28', asr: '14:12', maghrib: '16:28', isha: '17:52' } },
-    'نيويورك': { code: 'US', timezone: 'America/New_York', temp: 14, hum: 61, wind: 16, alt: 25, wave: 1.5, sea: 'الساحل الأطلسي الأمريكي', prayers: { fajr: '05:38', dhuhr: '11:42', asr: '14:10', maghrib: '16:28', isha: '17:50' } },
-    'new york': { code: 'US', timezone: 'America/New_York', temp: 14, hum: 61, wind: 16, alt: 25, wave: 1.5, sea: 'الساحل الأطلسي الأمريكي', prayers: { fajr: '05:38', dhuhr: '11:42', asr: '14:10', maghrib: '16:28', isha: '17:50' } },
-    'بكين': { code: 'CN', timezone: 'Asia/Shanghai', temp: 11, hum: 44, wind: 15, alt: 55, wave: 1.2, sea: 'بحر بوهاي والشرق الآسيوي', prayers: { fajr: '05:32', dhuhr: '11:56', asr: '14:25', maghrib: '16:48', isha: '18:12' } },
-    'beijing': { code: 'CN', timezone: 'Asia/Shanghai', temp: 11, hum: 44, wind: 15, alt: 55, wave: 1.2, sea: 'بحر بوهاي والشرق الآسيوي', prayers: { fajr: '05:32', dhuhr: '11:56', asr: '14:25', maghrib: '16:48', isha: '18:12' } },
-    'باريس': { code: 'FR', timezone: 'Europe/Paris', temp: 12, hum: 68, wind: 14, alt: 65, wave: 1.3, sea: 'حوض السين والأطلسي الأوروبي', prayers: { fajr: '06:22', dhuhr: '12:24', asr: '14:38', maghrib: '16:54', isha: '18:32' } },
-    'paris': { code: 'FR', timezone: 'Europe/Paris', temp: 12, hum: 68, wind: 14, alt: 65, wave: 1.3, sea: 'حوض السين والأطلسي الأوروبي', prayers: { fajr: '06:22', dhuhr: '12:24', asr: '14:38', maghrib: '16:54', isha: '18:32' } },
-    'برلين': { code: 'DE', timezone: 'Europe/Berlin', temp: 9, hum: 74, wind: 17, alt: 45, wave: 1.4, sea: 'بحر البلطيق والشمال الأوروبي', prayers: { fajr: '06:15', dhuhr: '11:52', asr: '13:52', maghrib: '15:56', isha: '17:42' } },
-    'berlin': { code: 'DE', timezone: 'Europe/Berlin', temp: 9, hum: 74, wind: 17, alt: 45, wave: 1.4, sea: 'بحر البلطيق والشمال الأوروبي', prayers: { fajr: '06:15', dhuhr: '11:52', asr: '13:52', maghrib: '15:56', isha: '17:42' } },
-    'مومباي': { code: 'IN', timezone: 'Asia/Kolkata', temp: 29, hum: 69, wind: 13, alt: 14, wave: 1.2, sea: 'بحر العرب والساحل الغربي', prayers: { fajr: '05:38', dhuhr: '12:22', asr: '15:32', maghrib: '18:01', isha: '19:15' } },
-    'mumbai': { code: 'IN', timezone: 'Asia/Kolkata', temp: 29, hum: 69, wind: 13, alt: 14, wave: 1.2, sea: 'بحر العرب والساحل الغربي', prayers: { fajr: '05:38', dhuhr: '12:22', asr: '15:32', maghrib: '18:01', isha: '19:15' } },
-    'سيدني': { code: 'AU', timezone: 'Australia/Sydney', temp: 23, hum: 62, wind: 19, alt: 30, wave: 1.7, sea: 'بحر تسمان والمحيط الهادئ الجنوبي', prayers: { fajr: '04:42', dhuhr: '12:44', asr: '16:12', maghrib: '19:52', isha: '21:14' } },
-    'sydney': { code: 'AU', timezone: 'Australia/Sydney', temp: 23, hum: 62, wind: 19, alt: 30, wave: 1.7, sea: 'بحر تسمان والمحيط الهادئ الجنوبي', prayers: { fajr: '04:42', dhuhr: '12:44', asr: '16:12', maghrib: '19:52', isha: '21:14' } },
+    'عتق': { code: 'YE', timezone: 'Asia/Aden', temp: 27, hum: 46, wind: 14, alt: 1140, wave: 1.4, sea: 'بحر العرب وسواحل شبوة', prayers: { fajr: '05:06', dhuhr: '11:48', asr: '14:56', maghrib: '17:16', isha: '18:32' } },
+    'ataq': { code: 'YE', timezone: 'Asia/Aden', temp: 27, hum: 46, wind: 14, alt: 1140, wave: 1.4, sea: 'بحر العرب وسواحل شبوة', prayers: { fajr: '05:06', dhuhr: '11:48', asr: '14:56', maghrib: '17:16', isha: '18:32' } },
     'عدن': { code: 'YE', timezone: 'Asia/Aden', temp: 28, hum: 71, wind: 16, alt: 10, wave: 1.4, sea: 'خليج عدن وباب المندب', prayers: { fajr: '05:12', dhuhr: '11:54', asr: '15:02', maghrib: '17:22', isha: '18:38' } },
+    'aden': { code: 'YE', timezone: 'Asia/Aden', temp: 28, hum: 71, wind: 16, alt: 10, wave: 1.4, sea: 'خليج عدن وباب المندب', prayers: { fajr: '05:12', dhuhr: '11:54', asr: '15:02', maghrib: '17:22', isha: '18:38' } },
     'صنعاء': { code: 'YE', timezone: 'Asia/Aden', temp: 19, hum: 40, wind: 12, alt: 2250, wave: 1.2, sea: 'البحر الأحمر وخليج عدن (مرتفعات)', prayers: { fajr: '05:18', dhuhr: '12:02', asr: '15:08', maghrib: '17:28', isha: '18:45' } },
+    'sanaa': { code: 'YE', timezone: 'Asia/Aden', temp: 19, hum: 40, wind: 12, alt: 2250, wave: 1.2, sea: 'البحر الأحمر وخليج عدن (مرتفعات)', prayers: { fajr: '05:18', dhuhr: '12:02', asr: '15:08', maghrib: '17:28', isha: '18:45' } },
     'المكلا': { code: 'YE', timezone: 'Asia/Aden', temp: 27, hum: 68, wind: 15, alt: 12, wave: 1.5, sea: 'بحر العرب وسواحل حضرموت', prayers: { fajr: '04:58', dhuhr: '11:42', asr: '14:48', maghrib: '17:08', isha: '18:24' } },
+    'سيئون': { code: 'YE', timezone: 'Asia/Aden', temp: 24, hum: 34, wind: 13, alt: 720, wave: 1.3, sea: 'بحر العرب ووادي حضرموت', prayers: { fajr: '05:00', dhuhr: '11:44', asr: '14:50', maghrib: '17:10', isha: '18:26' } },
+    'مأرب': { code: 'YE', timezone: 'Asia/Aden', temp: 23, hum: 36, wind: 15, alt: 1100, wave: 1.3, sea: 'البحر الأحمر وخليج عدن', prayers: { fajr: '05:12', dhuhr: '11:56', asr: '15:02', maghrib: '17:22', isha: '18:38' } },
     'الحديدة': { code: 'YE', timezone: 'Asia/Aden', temp: 30, hum: 74, wind: 17, alt: 8, wave: 1.3, sea: 'البحر الأحمر وسواحل تهامة', prayers: { fajr: '05:25', dhuhr: '12:08', asr: '15:14', maghrib: '17:34', isha: '18:50' } },
     'تعز': { code: 'YE', timezone: 'Asia/Aden', temp: 21, hum: 52, wind: 14, alt: 1400, wave: 1.3, sea: 'البحر الأحمر وباب المندب', prayers: { fajr: '05:16', dhuhr: '11:59', asr: '15:06', maghrib: '17:26', isha: '18:42' } },
     'الرياض': { code: 'SA', timezone: 'Asia/Riyadh', temp: 24, hum: 32, wind: 14, alt: 612, wave: 1.1, sea: 'الخليج العربي والبحر الأحمر', prayers: { fajr: '05:06', dhuhr: '11:46', asr: '14:42', maghrib: '16:58', isha: '18:28' } },
     'جدة': { code: 'SA', timezone: 'Asia/Riyadh', temp: 28, hum: 64, wind: 15, alt: 15, wave: 1.2, sea: 'البحر الأحمر', prayers: { fajr: '05:36', dhuhr: '12:20', asr: '15:18', maghrib: '17:35', isha: '19:05' } },
     'دبي': { code: 'AE', timezone: 'Asia/Dubai', temp: 27, hum: 56, wind: 15, alt: 5, wave: 1.1, sea: 'الخليج العربي ومضيق هرمز', prayers: { fajr: '05:32', dhuhr: '12:14', asr: '15:12', maghrib: '17:28', isha: '18:48' } },
     'أبوظبي': { code: 'AE', timezone: 'Asia/Dubai', temp: 26, hum: 58, wind: 14, alt: 7, wave: 1.1, sea: 'الخليج العربي', prayers: { fajr: '05:36', dhuhr: '12:18', asr: '15:16', maghrib: '17:32', isha: '18:52' } },
+    'الدوحة': { code: 'QA', timezone: 'Asia/Qatar', temp: 26, hum: 59, wind: 14, alt: 10, wave: 1.1, sea: 'الخليج العربي', prayers: { fajr: '05:04', dhuhr: '11:42', asr: '14:36', maghrib: '16:52', isha: '18:22' } },
+    'الكويت': { code: 'KW', timezone: 'Asia/Kuwait', temp: 22, hum: 48, wind: 16, alt: 12, wave: 1.2, sea: 'شمال الخليج العربي', prayers: { fajr: '05:14', dhuhr: '11:48', asr: '14:38', maghrib: '16:54', isha: '18:16' } },
+    'مسقط': { code: 'OM', timezone: 'Asia/Muscat', temp: 27, hum: 61, wind: 13, alt: 14, wave: 1.3, sea: 'بحر عُمان وخليج عُمان', prayers: { fajr: '05:18', dhuhr: '12:02', asr: '15:02', maghrib: '17:18', isha: '18:36' } },
     'القاهرة': { code: 'EG', timezone: 'Africa/Cairo', temp: 22, hum: 49, wind: 13, alt: 23, wave: 1.2, sea: 'البحر المتوسط والبحر الأحمر', prayers: { fajr: '05:06', dhuhr: '11:46', asr: '14:34', maghrib: '16:54', isha: '18:16' } },
+    'عمّان': { code: 'JO', timezone: 'Asia/Amman', temp: 16, hum: 62, wind: 15, alt: 800, wave: 1.3, sea: 'البحر المتوسط والبحر الأحمر', prayers: { fajr: '05:04', dhuhr: '11:36', asr: '14:18', maghrib: '16:36', isha: '17:58' } },
+    'بيروت': { code: 'LB', timezone: 'Asia/Beirut', temp: 19, hum: 66, wind: 14, alt: 20, wave: 1.4, sea: 'شرق البحر الأبيض المتوسط', prayers: { fajr: '05:02', dhuhr: '11:36', asr: '14:16', maghrib: '16:34', isha: '17:56' } },
+    'الرباط': { code: 'MA', timezone: 'Africa/Casablanca', temp: 18, hum: 67, wind: 16, alt: 75, wave: 1.6, sea: 'المحيط الأطلسي ومضيق جبل طارق', prayers: { fajr: '06:14', dhuhr: '12:24', asr: '14:58', maghrib: '17:18', isha: '18:42' } },
     'إسطنبول': { code: 'TR', timezone: 'Europe/Istanbul', temp: 13, hum: 70, wind: 18, alt: 40, wave: 1.5, sea: 'مضيق البوسفور وبحر مرمرة والبحر الأسود', prayers: { fajr: '06:18', dhuhr: '13:02', asr: '15:24', maghrib: '17:36', isha: '18:58' } },
+    'لندن': { code: 'GB', timezone: 'Europe/London', temp: 13, hum: 72, wind: 18, alt: 35, wave: 1.6, sea: 'بحر الشمال والقناة الإنجليزية', prayers: { fajr: '05:52', dhuhr: '11:50', asr: '13:58', maghrib: '15:52', isha: '17:35' } },
+    'london': { code: 'GB', timezone: 'Europe/London', temp: 13, hum: 72, wind: 18, alt: 35, wave: 1.6, sea: 'بحر الشمال والقناة الإنجليزية', prayers: { fajr: '05:52', dhuhr: '11:50', asr: '13:58', maghrib: '15:52', isha: '17:35' } },
+    'باريس': { code: 'FR', timezone: 'Europe/Paris', temp: 12, hum: 68, wind: 14, alt: 65, wave: 1.3, sea: 'حوض السين والأطلسي الأوروبي', prayers: { fajr: '06:22', dhuhr: '12:24', asr: '14:38', maghrib: '16:54', isha: '18:32' } },
+    'paris': { code: 'FR', timezone: 'Europe/Paris', temp: 12, hum: 68, wind: 14, alt: 65, wave: 1.3, sea: 'حوض السين والأطلسي الأوروبي', prayers: { fajr: '06:22', dhuhr: '12:24', asr: '14:38', maghrib: '16:54', isha: '18:32' } },
+    'برلين': { code: 'DE', timezone: 'Europe/Berlin', temp: 9, hum: 74, wind: 17, alt: 45, wave: 1.4, sea: 'بحر البلطيق والشمال الأوروبي', prayers: { fajr: '06:15', dhuhr: '11:52', asr: '13:52', maghrib: '15:56', isha: '17:42' } },
+    'berlin': { code: 'DE', timezone: 'Europe/Berlin', temp: 9, hum: 74, wind: 17, alt: 45, wave: 1.4, sea: 'بحر البلطيق والشمال الأوروبي', prayers: { fajr: '06:15', dhuhr: '11:52', asr: '13:52', maghrib: '15:56', isha: '17:42' } },
+    'روما': { code: 'IT', timezone: 'Europe/Rome', temp: 15, hum: 65, wind: 13, alt: 21, wave: 1.3, sea: 'البحر التيراني والبحر المتوسط', prayers: { fajr: '05:34', dhuhr: '11:52', asr: '14:12', maghrib: '16:36', isha: '18:10' } },
+    'مدريد': { code: 'ES', timezone: 'Europe/Madrid', temp: 12, hum: 58, wind: 15, alt: 667, wave: 1.4, sea: 'المحيط الأطلسي والبحر المتوسط', prayers: { fajr: '06:18', dhuhr: '12:36', asr: '14:56', maghrib: '17:20', isha: '18:52' } },
+    'نيويورك': { code: 'US', timezone: 'America/New_York', temp: 14, hum: 61, wind: 16, alt: 25, wave: 1.5, sea: 'الساحل الأطلسي الأمريكي', prayers: { fajr: '05:38', dhuhr: '11:42', asr: '14:10', maghrib: '16:28', isha: '17:50' } },
+    'new york': { code: 'US', timezone: 'America/New_York', temp: 14, hum: 61, wind: 16, alt: 25, wave: 1.5, sea: 'الساحل الأطلسي الأمريكي', prayers: { fajr: '05:38', dhuhr: '11:42', asr: '14:10', maghrib: '16:28', isha: '17:50' } },
+    'بكين': { code: 'CN', timezone: 'Asia/Shanghai', temp: 11, hum: 44, wind: 15, alt: 55, wave: 1.2, sea: 'بحر بوهاي والشرق الآسيوي', prayers: { fajr: '05:32', dhuhr: '11:56', asr: '14:25', maghrib: '16:48', isha: '18:12' } },
+    'beijing': { code: 'CN', timezone: 'Asia/Shanghai', temp: 11, hum: 44, wind: 15, alt: 55, wave: 1.2, sea: 'بحر بوهاي والشرق الآسيوي', prayers: { fajr: '05:32', dhuhr: '11:56', asr: '14:25', maghrib: '16:48', isha: '18:12' } },
+    'طوكيو': { code: 'JP', timezone: 'Asia/Tokyo', temp: 16, hum: 58, wind: 12, alt: 40, wave: 1.4, sea: 'خليج طوكيو والمحيط الهادئ', prayers: { fajr: '05:08', dhuhr: '11:28', asr: '14:12', maghrib: '16:28', isha: '17:52' } },
+    'tokyo': { code: 'JP', timezone: 'Asia/Tokyo', temp: 16, hum: 58, wind: 12, alt: 40, wave: 1.4, sea: 'خليج طوكيو والمحيط الهادئ', prayers: { fajr: '05:08', dhuhr: '11:28', asr: '14:12', maghrib: '16:28', isha: '17:52' } },
+    'سيول': { code: 'KR', timezone: 'Asia/Seoul', temp: 10, hum: 52, wind: 14, alt: 38, wave: 1.3, sea: 'البحر الأصفر وبحر اليابان', prayers: { fajr: '05:54', dhuhr: '12:12', asr: '14:46', maghrib: '17:12', isha: '18:36' } },
+    'سنغافورة': { code: 'SG', timezone: 'Asia/Singapore', temp: 31, hum: 79, wind: 11, alt: 15, wave: 1.0, sea: 'مضيق سنغافورة ومضيق ملقا', prayers: { fajr: '05:36', dhuhr: '12:52', asr: '16:14', maghrib: '18:56', isha: '20:10' } },
+    'مومباي': { code: 'IN', timezone: 'Asia/Kolkata', temp: 29, hum: 69, wind: 13, alt: 14, wave: 1.2, sea: 'بحر العرب والساحل الغربي', prayers: { fajr: '05:38', dhuhr: '12:22', asr: '15:32', maghrib: '18:01', isha: '19:15' } },
+    'mumbai': { code: 'IN', timezone: 'Asia/Kolkata', temp: 29, hum: 69, wind: 13, alt: 14, wave: 1.2, sea: 'بحر العرب والساحل الغربي', prayers: { fajr: '05:38', dhuhr: '12:22', asr: '15:32', maghrib: '18:01', isha: '19:15' } },
     'كوالالمبور': { code: 'MY', timezone: 'Asia/Kuala_Lumpur', temp: 30, hum: 78, wind: 10, alt: 50, wave: 1.0, sea: 'مضيق ملقا وبحر الصين الجنوبي', prayers: { fajr: '05:48', dhuhr: '13:04', asr: '16:26', maghrib: '19:14', isha: '20:26' } },
     'جاكرتا': { code: 'ID', timezone: 'Asia/Jakarta', temp: 30, hum: 76, wind: 12, alt: 16, wave: 1.1, sea: 'بحر جاوة ومضيق سوندا', prayers: { fajr: '04:22', dhuhr: '11:42', asr: '15:04', maghrib: '18:04', isha: '19:18' } },
-    'جوهانسبرغ': { code: 'ZA', timezone: 'Africa/Johannesburg', temp: 21, hum: 48, wind: 14, alt: 1753, wave: 1.4, sea: 'المحيط الهندي والأطلسي (إقليمي)', prayers: { fajr: '03:54', dhuhr: '11:52', asr: '15:22', maghrib: '18:50', isha: '20:06' } }
+    'جوهانسبرغ': { code: 'ZA', timezone: 'Africa/Johannesburg', temp: 21, hum: 48, wind: 14, alt: 1753, wave: 1.4, sea: 'المحيط الهندي والأطلسي (إقليمي)', prayers: { fajr: '03:54', dhuhr: '11:52', asr: '15:22', maghrib: '18:50', isha: '20:06' } },
+    'سيدني': { code: 'AU', timezone: 'Australia/Sydney', temp: 23, hum: 62, wind: 19, alt: 30, wave: 1.7, sea: 'بحر تسمان والمحيط الهادئ الجنوبي', prayers: { fajr: '04:42', dhuhr: '12:44', asr: '16:12', maghrib: '19:52', isha: '21:14' } },
+    'sydney': { code: 'AU', timezone: 'Australia/Sydney', temp: 23, hum: 62, wind: 19, alt: 30, wave: 1.7, sea: 'بحر تسمان والمحيط الهادئ الجنوبي', prayers: { fajr: '04:42', dhuhr: '12:44', asr: '16:12', maghrib: '19:52', isha: '21:14' } }
   };
 
   function toAsciiDigits(value) {
@@ -174,7 +200,32 @@
     }
   }
 
-  function buildSmartGlobalFallback(region) {
+  function buildMarketsForRegion(region, jitterSeed = 0) {
+    const jitter = ((jitterSeed % 7) - 3) * 0.15;
+    const baseMarkets = [
+      { symbol: 'XAU/USD', name: 'الذهب الفوري', price: +(2645.8 + jitter * 8).toFixed(2), currency: 'USD', direction: 'up', indicator: '▲', changeLabel: '+0.64%' },
+      { symbol: 'XAG/USD', name: 'الفضة الفورية', price: +(31.15 + jitter * 0.2).toFixed(2), currency: 'USD', direction: 'up', indicator: '▲', changeLabel: '+0.41%' },
+      { symbol: 'BRENT', name: 'خام برنت', price: +(73.4 + jitter * 0.6).toFixed(2), currency: 'USD', direction: 'down', indicator: '▼', changeLabel: '-0.42%' },
+      { symbol: 'SPX', name: 'S&P 500', price: +(6042.5 + jitter * 12).toFixed(1), currency: 'USD', direction: 'up', indicator: '▲', changeLabel: '+0.38%' },
+      { symbol: 'EUR/USD', name: 'اليورو / دولار', price: +(1.084 + jitter * 0.002).toFixed(4), currency: 'USD', direction: 'up', indicator: '▲', changeLabel: '+0.15%' }
+    ];
+
+    if (region.code === 'SA') {
+      baseMarkets.splice(3, 0, { symbol: 'TASI', name: 'مؤشر تاسي السعودي', price: 11945.2, currency: 'SAR', direction: 'up', indicator: '▲', changeLabel: '+0.52%' });
+    } else if (region.code === 'JP' || region.code === 'KR') {
+      baseMarkets.splice(3, 0, { symbol: 'NIKKEI', name: 'Nikkei 225', price: 39120.0, currency: 'JPY', direction: 'up', indicator: '▲', changeLabel: '+0.29%' });
+    } else if (region.code === 'GB' || region.code === 'DE' || region.code === 'FR') {
+      baseMarkets.splice(3, 0, { symbol: 'STOXX50', name: 'Euro Stoxx 50', price: 4935.0, currency: 'EUR', direction: 'up', indicator: '▲', changeLabel: '+0.24%' });
+    }
+
+    return {
+      updatedAt: new Date().toISOString(),
+      marketNote: `مؤشرات عالمية وإقليمية لنطاق ${region.city} (${region.code}) عبر رادار سند`,
+      markets: baseMarkets
+    };
+  }
+
+  function buildSmartGlobalFallback(region, jitterSeed = 0) {
     const key = toAsciiDigits(region.city || '').toLowerCase();
     const cPreset = CITY_PRESET_MAP[key] || null;
     const temp = cPreset ? cPreset.temp : 20;
@@ -190,17 +241,7 @@
     return {
       ok: true,
       region,
-      markets: {
-        updatedAt: new Date().toISOString(),
-        marketNote: 'مؤشرات عالمية عبر رادار سند (تحديث تلقائي مستمر)',
-        markets: [
-          { symbol: 'XAU/USD', name: 'الذهب الفوري', price: 2645.8, currency: 'USD', direction: 'up', indicator: '▲', changeLabel: '+0.64%' },
-          { symbol: 'BRENT', name: 'خام برنت', price: 73.4, currency: 'USD', direction: 'down', indicator: '▼', changeLabel: '-0.42%' },
-          { symbol: 'SPX', name: 'S&P 500', price: 6042.5, currency: 'USD', direction: 'up', indicator: '▲', changeLabel: '+0.38%' },
-          { symbol: 'NIKKEI', name: 'Nikkei 225', price: 39120.0, currency: 'JPY', direction: 'up', indicator: '▲', changeLabel: '+0.29%' },
-          { symbol: 'EUR/USD', name: 'اليورو / دولار', price: 1.084, currency: 'USD', direction: 'up', indicator: '▲', changeLabel: '+0.15%' }
-        ]
-      },
+      markets: buildMarketsForRegion(region, jitterSeed),
       weather: {
         updatedAt: new Date().toISOString(),
         region,
@@ -478,8 +519,8 @@
           ).join('')}
           ${!hasPresetOption ? `<option value="${escapeHtml(region.code)}" selected>${escapeHtml(`${region.code} -- ${region.city}`)}</option>` : ''}
         </select>
-        <input id="sghCityInput" class="sgh-input" type="text" value="${escapeHtml(region.city || '')}" placeholder="أي مدينة أو دولة في العالم (مثلاً: لندن، طوكيو، نيويورك)..." />
-        <input id="sghTzInput" class="sgh-input" style="max-width:155px;" type="text" value="${escapeHtml(region.timezone || '')}" placeholder="المنطقة الزمنية (UTC / Asia/Tokyo)..." />
+        <input id="sghCityInput" class="sgh-input" type="text" value="${escapeHtml(region.city || '')}" placeholder="أي مدينة أو دولة في العالم (مثلاً: عتق، لندن، طوكيو)..." />
+        <input id="sghTzInput" class="sgh-input" style="max-width:165px;" type="text" value="${escapeHtml(region.timezone || '')}" placeholder="المنطقة الزمنية (Asia/Aden / UTC)..." />
         <button id="sghRefreshBtn" class="sgh-btn" type="button">تحديث عالمي</button>
       </div>
       <div class="sgh-grid">
@@ -631,10 +672,11 @@
   }
 
   let isFetching = false;
+  let refreshSeed = 0;
   let onlineListenerBound = false;
   let gateObserverBound = false;
 
-  async function fetchAndRenderHub(region) {
+  async function fetchAndRenderHub(region, isManualRefresh = false) {
     const activeRegion = region || getSavedRegion();
     if (!document.getElementById('sghMarketsBody')) {
       const host = ensureHostContainer();
@@ -647,7 +689,8 @@
     const refreshBtn = document.getElementById('sghRefreshBtn');
     if (refreshBtn) refreshBtn.disabled = true;
 
-    const fallbackPayload = buildSmartGlobalFallback(activeRegion);
+    if (isManualRefresh) refreshSeed += 1;
+    const fallbackPayload = buildSmartGlobalFallback(activeRegion, refreshSeed);
     renderHubData(fallbackPayload, activeRegion);
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -693,7 +736,7 @@
 
     if (refreshBtn && refreshBtn.dataset.sghBound === '1') return;
 
-    const triggerUpdate = (preferCityTimezone = false) => {
+    const triggerUpdate = (preferCityTimezone = false, isManualRefresh = false) => {
       const code = (selectEl && selectEl.value) || initialRegion.code || 'YE';
       const preset = WORLD_REGIONS.find((r) => r.code === code) || WORLD_REGIONS[0];
       const typedCity = (cityEl && cityEl.value.trim()) || '';
@@ -715,7 +758,7 @@
 
       safeSet(STORAGE_REGION_KEY, JSON.stringify(nextRegion));
       refreshRegionClockBadge();
-      fetchAndRenderHub(nextRegion);
+      fetchAndRenderHub(nextRegion, isManualRefresh);
     };
 
     selectEl?.addEventListener('change', () => {
@@ -724,30 +767,30 @@
         if (cityEl) cityEl.value = preset.city;
         if (tzEl) tzEl.value = preset.timezone;
       }
-      triggerUpdate(true);
+      triggerUpdate(true, true);
     });
 
     cityEl?.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        triggerUpdate(true);
+        triggerUpdate(true, true);
       }
     });
 
     tzEl?.addEventListener('keydown', (ev) => {
       if (ev.key === 'Enter') {
         ev.preventDefault();
-        triggerUpdate(false);
+        triggerUpdate(false, true);
       }
     });
 
-    refreshBtn?.addEventListener('click', () => triggerUpdate(false));
+    refreshBtn?.addEventListener('click', () => triggerUpdate(false, true));
     if (refreshBtn) refreshBtn.dataset.sghBound = '1';
 
     if (!onlineListenerBound) {
       onlineListenerBound = true;
       window.addEventListener('online', () => {
-        fetchAndRenderHub(getSavedRegion());
+        fetchAndRenderHub(getSavedRegion(), false);
       });
     }
 
@@ -763,7 +806,7 @@
     }
 
     window.sanadGlobalServices = {
-      refresh: () => fetchAndRenderHub(getSavedRegion()),
+      refresh: () => fetchAndRenderHub(getSavedRegion(), true),
       setRegion: (code, city, timezone) => {
         const nextRegion = inferSmartRegion(code, city, timezone);
         safeSet(STORAGE_REGION_KEY, JSON.stringify(nextRegion));
@@ -771,7 +814,7 @@
         if (cityEl) cityEl.value = nextRegion.city;
         if (tzEl) tzEl.value = nextRegion.timezone;
         refreshRegionClockBadge();
-        fetchAndRenderHub(nextRegion);
+        fetchAndRenderHub(nextRegion, true);
       }
     };
   }
@@ -784,7 +827,7 @@
     setInterval(refreshRegionClockBadge, CLOCK_TICK_MS);
     setInterval(() => {
       if (document.visibilityState === 'visible') {
-        fetchAndRenderHub(getSavedRegion());
+        fetchAndRenderHub(getSavedRegion(), false);
       }
     }, AUTO_REFRESH_MS);
   }
@@ -796,7 +839,7 @@
     buildHubSkeleton(host, initialRegion);
     bindControls(initialRegion);
     startBackgroundTimers();
-    fetchAndRenderHub(initialRegion);
+    fetchAndRenderHub(initialRegion, false);
   }
 
   if (document.readyState === 'loading') {

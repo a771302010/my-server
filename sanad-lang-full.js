@@ -1,4 +1,6 @@
 (function () {
+    'use strict';
+
     const STORAGE_KEY = 'sanad_full_lang';
 
     const DICT = {
@@ -29,12 +31,15 @@
                 'c-name': 'اسم الشخص',
                 'c-id': 'كود 88... أو رقم الجوال',
                 'call-input': 'اكتب الكود أو الرقم أو الاسم...',
-                'ai-q': 'اسأل أو اكتب نصاً لتحسينه أو ترجمته...'
+                'ai-q': 'اسأل أو اكتب نصاً لتحسينه أو ترجمته...',
+                'sghCityInput': 'أي مدينة أو دولة في العالم (مثلاً: عتق، لندن، طوكيو)...',
+                'sghTzInput': 'المنطقة الزمنية (Asia/Aden / UTC)...'
             },
             texts: {
                 'btn-gen-88': '+ توليد كود 88 (8 أرقام)',
                 'radio-toggle-btn': 'تشغيل الراديو',
-                'update-status-text': 'النسخة المثبتة محدّثة بالكامل وجاهزة للتشغيل الفوري.'
+                'update-status-text': 'النسخة المثبتة محدّثة بالكامل وجاهزة للتشغيل الفوري.',
+                'sghRefreshBtn': 'تحديث عالمي'
             }
         },
         en: {
@@ -64,12 +69,15 @@
                 'c-name': 'Contact name',
                 'c-id': '88 code... or mobile number',
                 'call-input': 'Enter code, number, or name...',
-                'ai-q': 'Ask a question or write text to polish or translate...'
+                'ai-q': 'Ask a question or write text to polish or translate...',
+                'sghCityInput': 'Any city or country worldwide (e.g. Ataq, London, Tokyo)...',
+                'sghTzInput': 'Timezone (Asia/Aden / UTC)...'
             },
             texts: {
                 'btn-gen-88': '+ Generate 88 Code (8 digits)',
                 'radio-toggle-btn': 'Start Radio',
-                'update-status-text': 'Installed version is up to date and ready for immediate use.'
+                'update-status-text': 'Installed version is up to date and ready for immediate use.',
+                'sghRefreshBtn': 'Global Refresh'
             }
         }
     };
@@ -114,7 +122,13 @@
         'ردود ذكية': 'Smart Replies',
         'إرسال': 'Send',
         'تحسين عربي': 'Polish AR',
-        'تحسين EN': 'Polish EN'
+        'تحسين EN': 'Polish EN',
+        'رادار سند العالمي الذكي · البورصة، الطقس، الصلاة، وترددات الراديو': 'Sanad Smart Global Radar · Markets, Weather, Prayer & Radio',
+        'البورصة العالمية والأسواق عبر سند': 'Global Markets & Bourse via Sanad',
+        'طقس سند العالمي والارتفاع والبحار': 'Sanad Global Weather, Elevation & Marine',
+        'مواقيت الصلاة حسب النطاق المختار': 'Prayer Times for Selected Region',
+        'منصة إذاعة سند والبث العالمي': 'Sanad Radio & Global Broadcast',
+        'قنوات الراديو المتعاقدة وترددات FM عبر العالم': 'Partner Radio Channels & FM Frequencies Worldwide'
     });
 
     const REVERSE_PHRASE_MAP = (() => {
@@ -125,14 +139,25 @@
         return Object.freeze(rev);
     })();
 
+    function getSavedLanguage() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sanad_lang') || 'ar';
+            return raw === 'en' ? 'en' : 'ar';
+        } catch (_) {
+            return 'ar';
+        }
+    }
+
     function translateVisibleArabicPhrases(toEn) {
         if (!document.body) return;
         const mapToUse = toEn ? PHRASE_MAP : REVERSE_PHRASE_MAP;
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
         const nodes = [];
         let currentNode;
+
         while ((currentNode = walker.nextNode())) {
-            const parentTag = currentNode.parentElement ? currentNode.parentElement.tagName : '';
+            const parentEl = currentNode.parentElement;
+            const parentTag = parentEl ? parentEl.tagName : '';
             if (parentTag === 'SCRIPT' || parentTag === 'STYLE' || parentTag === 'NOSCRIPT') continue;
             nodes.push(currentNode);
         }
@@ -200,11 +225,15 @@
         }
     }
 
+    function toggleLanguage() {
+        const current = document.documentElement && document.documentElement.lang === 'en' ? 'en' : 'ar';
+        const next = current === 'en' ? 'ar' : 'en';
+        applyFullLanguage(next);
+        return next;
+    }
+
     function initLanguageToggle() {
-        let saved = 'ar';
-        try {
-            saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('sanad_lang') || 'ar';
-        } catch (_) {}
+        const saved = getSavedLanguage();
         applyFullLanguage(saved);
 
         const langBtn = document.getElementById('lang-toggle-btn');
@@ -213,9 +242,7 @@
             langBtn.addEventListener('click', (ev) => {
                 ev.preventDefault();
                 ev.stopPropagation();
-                const current = document.documentElement && document.documentElement.lang === 'en' ? 'en' : 'ar';
-                const next = current === 'en' ? 'ar' : 'en';
-                applyFullLanguage(next);
+                toggleLanguage();
             }, true);
         }
     }
@@ -227,6 +254,8 @@
     }
 
     window.SanadFullLanguage = {
-        apply: applyFullLanguage
+        apply: applyFullLanguage,
+        toggle: toggleLanguage,
+        getCurrent: () => (document.documentElement && document.documentElement.lang === 'en' ? 'en' : 'ar')
     };
 })();

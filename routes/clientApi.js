@@ -7,6 +7,7 @@ const validators = require('../core/validators');
 const { sendAutoPbxWelcome } = require('../services/pbxService');
 const sessionService = require('../services/sessionService');
 
+const MODULE_VERSION = '19.9.0';
 const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const MAX_PAID_ORDERS = 500;
 const MAX_STORED_MESSAGES = 200;
@@ -34,11 +35,27 @@ const DEFAULT_TIER_CATALOG = {
     priceUsd: 0,
     freeEligible: true
   },
+  POP: {
+    code: 'POP',
+    cardPrefix: '881',
+    seriesCode: 'SIM-POP',
+    label: 'الفئة الأولى (الأساسية)',
+    priceUsd: 1,
+    freeEligible: false
+  },
   SLV: {
     code: 'SLV',
     cardPrefix: '88',
     seriesCode: 'SIM-SLV',
     label: 'الفضية',
+    priceUsd: 2.5,
+    freeEligible: false
+  },
+  BET: {
+    code: 'BET',
+    cardPrefix: '882',
+    seriesCode: 'SIM-BET',
+    label: 'الفئة الثانية (الأفضل)',
     priceUsd: 2.5,
     freeEligible: false
   },
@@ -50,11 +67,27 @@ const DEFAULT_TIER_CATALOG = {
     priceUsd: 5,
     freeEligible: false
   },
+  T3: {
+    code: 'T3',
+    cardPrefix: '885',
+    seriesCode: 'SIM-T3',
+    label: 'الفئة الثالثة (الأعمال)',
+    priceUsd: 5,
+    freeEligible: false
+  },
   DMD: {
     code: 'DMD',
     cardPrefix: '88',
     seriesCode: 'SIM-DMD',
     label: 'الماسية والخاصة VIP',
+    priceUsd: 10,
+    freeEligible: false
+  },
+  VIP: {
+    code: 'VIP',
+    cardPrefix: '888',
+    seriesCode: 'SIM-VIP',
+    label: 'الفئة الرابعة (السيادية السهلة)',
     priceUsd: 10,
     freeEligible: false
   }
@@ -83,9 +116,44 @@ const COUNTRY_PRICING_RULES = {
     priceMultiplier: 1.0,
     currency: 'USD'
   },
+  QA: {
+    countryCode: 'QA',
+    countryName: 'قطر',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  KW: {
+    countryCode: 'KW',
+    countryName: 'الكويت',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  BH: {
+    countryCode: 'BH',
+    countryName: 'البحرين',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  OM: {
+    countryCode: 'OM',
+    countryName: 'عُمان',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
   EG: {
     countryCode: 'EG',
     countryName: 'مصر',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  JO: {
+    countryCode: 'JO',
+    countryName: 'الأردن',
     freeBasicInCountry: false,
     priceMultiplier: 1.0,
     currency: 'USD'
@@ -100,6 +168,27 @@ const COUNTRY_PRICING_RULES = {
   US: {
     countryCode: 'US',
     countryName: 'الولايات المتحدة',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  GB: {
+    countryCode: 'GB',
+    countryName: 'المملكة المتحدة',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  DE: {
+    countryCode: 'DE',
+    countryName: 'ألمانيا',
+    freeBasicInCountry: false,
+    priceMultiplier: 1.0,
+    currency: 'USD'
+  },
+  FR: {
+    countryCode: 'FR',
+    countryName: 'فرنسا',
     freeBasicInCountry: false,
     priceMultiplier: 1.0,
     currency: 'USD'
@@ -131,6 +220,12 @@ function calculateTierPriceByCountry(tierInfo, countryRule) {
   const basePrice = Number(tierInfo && tierInfo.priceUsd ? tierInfo.priceUsd : 0);
   const mult = Number(countryRule && countryRule.priceMultiplier ? countryRule.priceMultiplier : 1);
   return Math.round(basePrice * mult * 100) / 100;
+}
+
+function normalizeSegment(rawSegment) {
+  const clean = String(rawSegment || 'STANDARD').trim().toUpperCase();
+  if (clean === 'LADY_BIZ' || clean === 'EXEC_VIP') return clean;
+  return 'STANDARD';
 }
 
 // --- تحميل المساعدات والتحقق ---
@@ -433,6 +528,7 @@ async function handleClientApi({
   if (pathname === '/api/client/protocol-status' && method === 'GET') {
     return sendJson(200, {
       ok: true,
+      version: MODULE_VERSION,
       protocol: 'session-v4',
       numberLength: 8,
       numberPrefix: '88',
@@ -452,6 +548,7 @@ async function handleClientApi({
       const catalog = getTierCatalog();
       const requestedTier = String((body && body.tier) || 'ESS').trim().toUpperCase();
       const tierInfo = catalog[requestedTier] || catalog.ESS;
+      const segment = normalizeSegment(body && body.segment);
       const countryRule = resolveCountryPricing(
         (body && (body.country || body.countryCode || body.region)) || 'YE'
       );
@@ -502,6 +599,7 @@ async function handleClientApi({
           orderId: 'ORD-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
           tier: tierInfo.code,
           tierLabel: tierInfo.label,
+          segment,
           countryCode: countryRule.countryCode,
           countryName: countryRule.countryName,
           priceUsd: paidAmount,
@@ -512,6 +610,7 @@ async function handleClientApi({
           deviceId: deviceId || null,
           status: 'pending_payment',
           reason,
+          version: MODULE_VERSION,
           createdAt: new Date().toISOString()
         };
 
@@ -544,6 +643,7 @@ async function handleClientApi({
         code,
         tier: 'ESS',
         tierLabel: essInfo.label,
+        segment,
         countryCode: countryRule.countryCode,
         countryName: countryRule.countryName,
         priceUsd: 0,
@@ -552,6 +652,7 @@ async function handleClientApi({
         subscriberName,
         email: normEmail || null,
         phone: contactCheck.phone || null,
+        version: MODULE_VERSION,
         createdAt: new Date().toISOString()
       };
 
@@ -565,6 +666,7 @@ async function handleClientApi({
         ok: true,
         freeIssued: true,
         tier: 'ESS',
+        segment,
         country: countryRule,
         message: 'تم إصدار رقمك القياسي (8 أرقام) مع كود تفعيل من 4 أرقام.',
         card: {
@@ -572,6 +674,7 @@ async function handleClientApi({
           code,
           tier: 'ESS',
           tierLabel: essInfo.label,
+          segment,
           countryCode: countryRule.countryCode,
           countryName: countryRule.countryName,
           priceUsd: 0,
@@ -641,11 +744,13 @@ async function handleClientApi({
       const resolvedName = String(
         (body && body.subscriberName) || card.subscriberName || ''
       ).trim();
+      const resolvedSegment = normalizeSegment((body && body.segment) || card.segment);
 
       card.activated = true;
       card.permanent = true;
       card.activatedAt = card.activatedAt || new Date().toISOString();
       card.subscriberName = resolvedName;
+      card.segment = resolvedSegment;
       card.email = contactCheck.email;
       card.phone = contactCheck.phone;
       card.primaryChannel = contactCheck.primaryChannel;
@@ -654,6 +759,7 @@ async function handleClientApi({
       const welcomeDispatch = await sendAutoPbxWelcome({
         cardNumber: cleanCard,
         subscriberName: resolvedName,
+        segment: resolvedSegment,
         email: contactCheck.email,
         phone: contactCheck.phone,
         primaryChannel: contactCheck.primaryChannel,
@@ -666,7 +772,8 @@ async function handleClientApi({
               cardNumber: cleanCard,
               code: cleanCode,
               contactCheck,
-              subscriberName: resolvedName
+              subscriberName: resolvedName,
+              segment: resolvedSegment
             })
           : null;
 
@@ -724,6 +831,7 @@ async function handleClientApi({
         token: session.token,
         cardNumber: session.cardNumber,
         subscriberName: session.subscriberName,
+        segment: session.segment || 'STANDARD',
         primaryChannel: session.primaryChannel,
         targetAddress: session.targetAddress,
         activated: true,
@@ -762,6 +870,7 @@ async function handleClientApi({
 
     return sendJson(200, {
       ok: true,
+      version: MODULE_VERSION,
       session,
       radio: state.radio || {},
       marketAndWeather: state.marketAndWeather || {},

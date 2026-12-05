@@ -1,5 +1,5 @@
 /**
- * sanad-radio-ui-bridge.js
+ * sanad-radio-ui-bridge.js (v19.9.0)
  * ربط خدمة راديو سند والأذان الآلي (SanadRadioService) بالواجهة والمدن والأزرار
  * يعتمد على تحديد الموقع الفعلي (GPS / المدينة / المنطقة الزمنية) والمواقيت الحقيقية
  */
@@ -7,12 +7,16 @@
     'use strict';
 
     const SANAD_PRESET_CITIES = Object.freeze([
+        Object.freeze({ id: 'ataq', label: 'عتق • اليمن', lat: 14.5167, lon: 46.8333, method: 4 }),
         Object.freeze({ id: 'mukalla', label: 'المكلا • اليمن', lat: 14.5425, lon: 49.1242, method: 4 }),
         Object.freeze({ id: 'seiyun', label: 'سيئون • اليمن', lat: 15.9433, lon: 48.7872, method: 4 }),
         Object.freeze({ id: 'sanaa', label: 'صنعاء • اليمن', lat: 15.3694, lon: 44.1910, method: 4 }),
         Object.freeze({ id: 'aden', label: 'عدن • اليمن', lat: 12.7855, lon: 45.0187, method: 4 }),
+        Object.freeze({ id: 'taiz', label: 'تعز • اليمن', lat: 13.5789, lon: 44.0219, method: 4 }),
         Object.freeze({ id: 'hodeidah', label: 'الحديدة • اليمن', lat: 14.7978, lon: 42.9545, method: 4 }),
         Object.freeze({ id: 'mokha', label: 'المخا • اليمن', lat: 13.3167, lon: 43.2500, method: 4 }),
+        Object.freeze({ id: 'marib', label: 'مأرب • اليمن', lat: 15.4620, lon: 45.3258, method: 4 }),
+        Object.freeze({ id: 'socotra', label: 'سقطرى • اليمن', lat: 12.6485, lon: 54.0180, method: 4 }),
         Object.freeze({ id: 'makkah', label: 'مكة المكرمة • السعودية', lat: 21.3891, lon: 39.8579, method: 4 }),
         Object.freeze({ id: 'madinah', label: 'المدينة المنورة • السعودية', lat: 24.5247, lon: 39.5692, method: 4 }),
         Object.freeze({ id: 'riyadh', label: 'الرياض • السعودية', lat: 24.7136, lon: 46.6753, method: 4 }),
@@ -42,6 +46,10 @@
         return typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'en';
     }
 
+    function pickLangText(arText, enText) {
+        return isEnglishDocument() ? enText : arText;
+    }
+
     function resolveAudioElement(customAudioEl) {
         if (customAudioEl) return customAudioEl;
         if (typeof document === 'undefined') return null;
@@ -49,6 +57,7 @@
             document.getElementById('sanad-radio-player') ||
             document.getElementById('sanad-audio-player') ||
             document.getElementById('radio-audio-el') ||
+            document.getElementById('sanadCalmAudioEl') ||
             null
         );
     }
@@ -56,7 +65,12 @@
     function formatModeText(state = {}) {
         const labels = isEnglishDocument() ? MODE_LABELS_EN : MODE_LABELS_AR;
         if (!state.playing) return labels.idle;
-        return labels[state.mode] || state.mode || (isEnglishDocument() ? 'Active' : 'نشط');
+        return labels[state.mode] || state.mode || pickLangText('نشط', 'Active');
+    }
+
+    function findCityById(cityId) {
+        const cleanId = String(cityId || '').trim();
+        return SANAD_PRESET_CITIES.find((c) => c.id === cleanId) || null;
     }
 
     function createSanadRadioController(elements = {}) {
@@ -73,6 +87,7 @@
         const audioEl = resolveAudioElement(elements.audioEl);
         let activeQueue = Promise.resolve();
         let actionToken = 0;
+        let lastKnownState = {};
 
         const setStatusText = (msg) => {
             const text = String(msg || '');
@@ -94,7 +109,12 @@
                         return await fn(currentToken);
                     } catch (_) {
                         if (currentToken === actionToken) {
-                            setStatusText('حدث خطأ أثناء تنفيذ العملية الصوتية أو تحديث الموقع.');
+                            setStatusText(
+                                pickLangText(
+                                    'حدث خطأ أثناء تنفيذ العملية الصوتية أو تحديث الموقع.',
+                                    'An error occurred while running audio or updating location.'
+                                )
+                            );
                         }
                         return undefined;
                     }
@@ -106,8 +126,9 @@
             apiBase: elements.apiBase || '/api/radio',
             audioEl,
             onStateChange: (state = {}) => {
+                lastKnownState = Object.assign({}, lastKnownState, state);
                 if (elements.locationBadgeEl) {
-                    const cityText = state.cityLabel || 'موقع غير محدد';
+                    const cityText = state.cityLabel || pickLangText('موقع غير محدد', 'Location not set');
                     const tzText = state.timezone ? ` (${state.timezone})` : '';
                     elements.locationBadgeEl.textContent = `${cityText}${tzText}`;
                 }
@@ -123,11 +144,12 @@
                 if (elements.timingsBoxEl && schedule && schedule.timings && typeof schedule.timings === 'object') {
                     const timings = schedule.timings;
                     const extras = [];
-                    if (schedule.isFriday) extras.push('يوم الجمعة');
-                    if (schedule.isRamadan) extras.push('شهر رمضان');
+                    if (schedule.isFriday) extras.push(pickLangText('يوم الجمعة', 'Friday'));
+                    if (schedule.isRamadan) extras.push(pickLangText('شهر رمضان', 'Ramadan'));
                     const extraSuffix = extras.length ? ` • ${extras.join(' • ')}` : '';
-                    elements.timingsBoxEl.textContent =
-                        `الفجر: ${timings.Fajr || '--:--'} | الظهر: ${timings.Dhuhr || '--:--'} | العصر: ${timings.Asr || '--:--'} | المغرب: ${timings.Maghrib || '--:--'} | العشاء: ${timings.Isha || '--:--'}${extraSuffix}`;
+                    elements.timingsBoxEl.textContent = isEnglishDocument()
+                        ? `Fajr: ${timings.Fajr || '--:--'} | Dhuhr: ${timings.Dhuhr || '--:--'} | Asr: ${timings.Asr || '--:--'} | Maghrib: ${timings.Maghrib || '--:--'} | Isha: ${timings.Isha || '--:--'}${extraSuffix}`
+                        : `الفجر: ${timings.Fajr || '--:--'} | الظهر: ${timings.Dhuhr || '--:--'} | العصر: ${timings.Asr || '--:--'} | المغرب: ${timings.Maghrib || '--:--'} | العشاء: ${timings.Isha || '--:--'}${extraSuffix}`;
                 }
                 if (typeof elements.onScheduleUpdate === 'function') {
                     elements.onScheduleUpdate(schedule);
@@ -141,23 +163,30 @@
         return {
             service,
             cities: SANAD_PRESET_CITIES,
+            findCityById,
+            getState: () => Object.assign({}, lastKnownState),
             start: () => runGuarded(() => (typeof service.init === 'function' ? service.init() : undefined)),
             refreshGps: () =>
                 runGuarded(async (token) => {
                     if (token !== actionToken) return undefined;
-                    setStatusText('جاري تحديث الموقع عبر GPS...');
+                    setStatusText(pickLangText('جاري تحديث الموقع عبر GPS...', 'Updating location via GPS...'));
                     return typeof service.detectUserLocationAndSchedule === 'function'
                         ? await service.detectUserLocationAndSchedule()
                         : undefined;
                 }),
             selectCityById: (cityId) => {
-                const found = SANAD_PRESET_CITIES.find((c) => c.id === cityId);
+                const found = findCityById(cityId);
                 if (!found || typeof service.setManualCity !== 'function') {
                     return Promise.resolve();
                 }
                 return runGuarded(async (token) => {
                     if (token !== actionToken) return undefined;
-                    setStatusText(`جاري ضبط المواقيت على: ${found.label}...`);
+                    setStatusText(
+                        pickLangText(
+                            `جاري ضبط المواقيت على: ${found.label}...`,
+                            `Setting prayer schedule to: ${found.label}...`
+                        )
+                    );
                     return await service.setManualCity(found.lat, found.lon, found.label, found.method);
                 });
             },
@@ -175,7 +204,7 @@
             },
             setAutoAdhan: (enabled) => {
                 if (typeof service.setAutoAdhanEnabled === 'function') {
-                    service.setAutoAdhanEnabled(enabled);
+                    service.setAutoAdhanEnabled(Boolean(enabled));
                 }
             },
             playAdhanNow: (label) => {
@@ -207,10 +236,11 @@
     }
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { SANAD_PRESET_CITIES, createSanadRadioController };
+        module.exports = { SANAD_PRESET_CITIES, findCityById, createSanadRadioController };
     }
     if (typeof global !== 'undefined') {
         global.SANAD_PRESET_CITIES = SANAD_PRESET_CITIES;
+        global.findCityById = findCityById;
         global.createSanadRadioController = createSanadRadioController;
     }
 })(typeof window !== 'undefined' ? window : globalThis);

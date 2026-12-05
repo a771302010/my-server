@@ -4,56 +4,103 @@
   const STYLE_ID = 'sanad-single-page-tabs-unified-style';
   const STORAGE_TAB_KEY = 'sanad_active_tab_v1';
   const DEFAULT_TAB = 'messages';
-  const ALLOWED_TABS = ['messages', 'radio', 'market', 'business', 'account'];
+  const ALLOWED_TABS = Object.freeze(['messages', 'radio', 'market', 'business', 'account']);
 
   function normalizeTabKey(raw) {
     const val = String(raw || '').trim().toLowerCase();
     if (!val) return DEFAULT_TAB;
     if (ALLOWED_TABS.includes(val)) return val;
-    if (val.includes('business') || val.includes('biz') || val.includes('trade') || val.includes('أعمال')) {
+
+    if (
+      val.includes('business') ||
+      val.includes('biz') ||
+      val.includes('trade') ||
+      val.includes('bourse') ||
+      val.includes('travel') ||
+      val.includes('أعمال') ||
+      val.includes('بورص') ||
+      val.includes('سفر') ||
+      val.includes('طيران')
+    ) {
       return 'business';
     }
-    if (val.includes('radio') || val.includes('audio') || val.includes('stream') || val.includes('راديو')) {
+
+    if (
+      val.includes('radio') ||
+      val.includes('audio') ||
+      val.includes('stream') ||
+      val.includes('quran') ||
+      val.includes('راديو') ||
+      val.includes('إذاع') ||
+      val.includes('بث')
+    ) {
       return 'radio';
     }
-    if (val.includes('market') || val.includes('weather') || val.includes('prayer') || val.includes('طقس')) {
+
+    if (
+      val.includes('market') ||
+      val.includes('weather') ||
+      val.includes('prayer') ||
+      val.includes('poll') ||
+      val.includes('طقس') ||
+      val.includes('صلاة') ||
+      val.includes('مواقيت') ||
+      val.includes('تصويت') ||
+      val.includes('خدمات')
+    ) {
       return 'market';
     }
+
     if (
       val.includes('account') ||
       val.includes('card') ||
       val.includes('profile') ||
       val.includes('identity') ||
-      val.includes('بطاق')
+      val.includes('بطاق') ||
+      val.includes('هوي') ||
+      val.includes('حساب')
     ) {
       return 'account';
     }
+
     if (
       val.includes('message') ||
       val.includes('chat') ||
       val.includes('inbox') ||
       val.includes('alert') ||
-      val.includes('رسائل')
+      val.includes('call') ||
+      val.includes('رسائل') ||
+      val.includes('محادث') ||
+      val.includes('مكالم')
     ) {
       return 'messages';
     }
+
     return DEFAULT_TAB;
   }
 
   function readPreferredInitialTab() {
     try {
-      if (typeof global !== 'undefined' && global.location && global.location.search) {
-        const params = new URLSearchParams(global.location.search);
-        const qTab = params.get('tab');
-        if (qTab) return normalizeTabKey(qTab);
+      if (typeof global !== 'undefined' && global.location) {
+        if (global.location.search) {
+          const params = new URLSearchParams(global.location.search);
+          const qTab = params.get('tab');
+          if (qTab) return normalizeTabKey(qTab);
+        }
+        if (global.location.hash) {
+          const cleanHash = String(global.location.hash).replace(/^#/, '').replace(/^tab-/, '');
+          if (cleanHash) return normalizeTabKey(cleanHash);
+        }
       }
     } catch (_) {}
+
     try {
       if (typeof localStorage !== 'undefined') {
         const saved = localStorage.getItem(STORAGE_TAB_KEY);
         if (saved && ALLOWED_TABS.includes(saved)) return saved;
       }
     } catch (_) {}
+
     return null;
   }
 
@@ -75,7 +122,7 @@
         font-weight: 700;
       }
     `;
-    document.head.appendChild(style);
+    (document.head || document.documentElement).appendChild(style);
   }
 
   function ensurePageTags(root) {
@@ -109,13 +156,13 @@
       rootEl ||
       document.querySelector('[data-sanad-tabs-root]') ||
       document.getElementById('workspace-box');
-    if (!root) return;
+    if (!root) return DEFAULT_TAB;
 
     ensurePageTags(root);
     const targetKey = normalizeTabKey(tabKey);
     const pages = Array.from(root.querySelectorAll('[data-tab-page]'));
     const triggers = Array.from(root.querySelectorAll('[data-tab-trigger]'));
-    if (!pages.length) return;
+    if (!pages.length) return targetKey;
 
     const hasTarget = pages.some((p) => normalizeTabKey(p.getAttribute('data-tab-page')) === targetKey);
     const activeKey = hasTarget ? targetKey : normalizeTabKey(pages[0].getAttribute('data-tab-page'));
@@ -148,6 +195,15 @@
       }
     } catch (_) {}
 
+    try {
+      root.dispatchEvent(
+        new CustomEvent('sanad:tab-change', {
+          detail: { tab: activeKey },
+          bubbles: true
+        })
+      );
+    } catch (_) {}
+
     if (shouldScroll) {
       try {
         global.scrollTo({ top: 0, behavior: 'smooth' });
@@ -157,6 +213,17 @@
         } catch (_) {}
       }
     }
+
+    return activeKey;
+  }
+
+  function getActiveTab(rootEl) {
+    const root =
+      rootEl ||
+      document.querySelector('[data-sanad-tabs-root]') ||
+      document.getElementById('workspace-box');
+    if (!root) return DEFAULT_TAB;
+    return normalizeTabKey(root.getAttribute('data-active-tab') || readPreferredInitialTab() || DEFAULT_TAB);
   }
 
   function isStateMismatched(root, activeKey) {
@@ -176,16 +243,32 @@
     root.dataset.sanadClashGuard = '1';
 
     let enforcing = false;
+    let scheduled = false;
+
     const observer = new MutationObserver(() => {
-      if (enforcing) return;
+      if (enforcing || scheduled) return;
       const activeKey = normalizeTabKey(root.getAttribute('data-active-tab') || DEFAULT_TAB);
-      if (isStateMismatched(root, activeKey)) {
+      if (!isStateMismatched(root, activeKey)) return;
+
+      scheduled = true;
+      const runFix = () => {
+        scheduled = false;
+        if (enforcing) return;
         enforcing = true;
         try {
-          openSingleTabPage(activeKey, root, { scrollTop: false });
+          const latestKey = normalizeTabKey(root.getAttribute('data-active-tab') || DEFAULT_TAB);
+          if (isStateMismatched(root, latestKey)) {
+            openSingleTabPage(latestKey, root, { scrollTop: false });
+          }
         } finally {
           enforcing = false;
         }
+      };
+
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(runFix);
+      } else {
+        setTimeout(runFix, 0);
       }
     });
 
@@ -212,31 +295,43 @@
       ensurePageTags(root);
       watchAgainstClashes(root);
 
-      if (root.dataset.sanadSingleBound === '1') return;
-      root.dataset.sanadSingleBound = '1';
+      if (root.dataset.sanadSingleBound !== '1') {
+        root.dataset.sanadSingleBound = '1';
 
-      root.addEventListener(
-        'click',
-        (event) => {
-          const trigger =
-            event.target && event.target.closest ? event.target.closest('[data-tab-trigger], .tab-btn') : null;
-          if (!trigger || !root.contains(trigger)) return;
-          const raw =
-            trigger.getAttribute('data-tab-trigger') ||
-            trigger.getAttribute('data-tab') ||
-            trigger.getAttribute('data-target-tab');
-          if (raw) {
-            openSingleTabPage(raw, root, { scrollTop: true });
-          }
-        },
-        false
-      );
+        root.addEventListener(
+          'click',
+          (event) => {
+            const trigger =
+              event.target && event.target.closest ? event.target.closest('[data-tab-trigger], .tab-btn') : null;
+            if (!trigger || !root.contains(trigger)) return;
+            const raw =
+              trigger.getAttribute('data-tab-trigger') ||
+              trigger.getAttribute('data-tab') ||
+              trigger.getAttribute('data-target-tab');
+            if (raw) {
+              openSingleTabPage(raw, root, { scrollTop: true });
+            }
+          },
+          false
+        );
+      }
 
       const activeTrig = root.querySelector('[data-tab-trigger].active, [data-tab-trigger].sanad-tab-active');
       const initialTab =
         preferredTab || (activeTrig ? activeTrig.getAttribute('data-tab-trigger') : DEFAULT_TAB);
       openSingleTabPage(initialTab, root, { scrollTop: false });
     });
+
+    if (typeof global !== 'undefined' && !global.__sanadTabHistoryBound) {
+      global.__sanadTabHistoryBound = true;
+      global.addEventListener('popstate', () => {
+        const nextTab = readPreferredInitialTab();
+        if (!nextTab) return;
+        document
+          .querySelectorAll('#workspace-box, .sanad-tabs-shell, [data-sanad-tabs-root]')
+          .forEach((r) => openSingleTabPage(nextTab, r, { scrollTop: false }));
+      });
+    }
   }
 
   if (typeof document !== 'undefined') {
@@ -249,6 +344,8 @@
 
   global.SanadSinglePageTabs = Object.freeze({
     init: initSinglePageTabs,
-    openTab: openSingleTabPage
+    openTab: openSingleTabPage,
+    getActiveTab,
+    getAllowedTabs: () => ALLOWED_TABS.slice()
   });
 })(typeof window !== 'undefined' ? window : globalThis);

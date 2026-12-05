@@ -3,6 +3,8 @@
 const crypto = require('crypto');
 const { state, saveState, TIER_CATALOG } = require('../core/store');
 
+const MODULE_VERSION = '19.9.0';
+
 let settingsSecret = '';
 try {
   const settings = require('../config/settings');
@@ -19,19 +21,32 @@ const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
 const FALLBACK_CATALOG = {
   ESS: { code: 'ESS', label: 'القياسية الأساسية', priceUsd: 0 },
+  POP: { code: 'POP', label: 'الفئة الأولى (الأساسية)', priceUsd: 1 },
   SLV: { code: 'SLV', label: 'الفضية', priceUsd: 2.5 },
+  BET: { code: 'BET', label: 'الفئة الثانية (الأفضل)', priceUsd: 2.5 },
   GLD: { code: 'GLD', label: 'الذهبية', priceUsd: 5 },
-  DMD: { code: 'DMD', label: 'الماسية والخاصة VIP', priceUsd: 10 }
+  T3: { code: 'T3', label: 'الفئة الثالثة (الأعمال)', priceUsd: 5 },
+  DMD: { code: 'DMD', label: 'الماسية والخاصة VIP', priceUsd: 10 },
+  VIP: { code: 'VIP', label: 'الفئة الرابعة (السيادية السهلة)', priceUsd: 10 }
 };
 
 const COUNTRY_NAMES = {
   YE: 'اليمن',
   SA: 'السعودية',
   AE: 'الإمارات',
+  QA: 'قطر',
+  KW: 'الكويت',
+  BH: 'البحرين',
+  OM: 'عُمان',
   EG: 'مصر',
+  JO: 'الأردن',
   TR: 'تركيا',
   US: 'الولايات المتحدة',
-  CN: 'الصين'
+  GB: 'المملكة المتحدة',
+  DE: 'ألمانيا',
+  FR: 'فرنسا',
+  CN: 'الصين',
+  INTL: 'دولي'
 };
 
 function toAsciiDigits(value) {
@@ -98,6 +113,7 @@ function recordAudit(action, details = {}) {
   const log = ensureAuditLogList();
   log.unshift({
     id: `AUD-${Date.now().toString(36)}-${crypto.randomBytes(2).toString('hex')}`,
+    version: MODULE_VERSION,
     action: String(action || 'ADMIN_ACTION'),
     at: new Date().toISOString(),
     ...details
@@ -128,12 +144,19 @@ function generateFourDigitCode() {
 function getTierInfo(rawTier) {
   const catalog = TIER_CATALOG && typeof TIER_CATALOG === 'object' ? TIER_CATALOG : FALLBACK_CATALOG;
   const code = String(rawTier || 'ESS').trim().toUpperCase();
-  const tier = catalog[code] ? code : 'ESS';
-  const info = catalog[tier] || FALLBACK_CATALOG[tier] || FALLBACK_CATALOG.ESS;
+  const info = catalog[code] || FALLBACK_CATALOG[code];
+  if (info) {
+    return {
+      tier: code,
+      label: info.label || FALLBACK_CATALOG.ESS.label,
+      priceUsd: typeof info.priceUsd === 'number' ? info.priceUsd : 0
+    };
+  }
+  const fallbackEss = catalog.ESS || FALLBACK_CATALOG.ESS;
   return {
-    tier,
-    label: info.label || FALLBACK_CATALOG.ESS.label,
-    priceUsd: typeof info.priceUsd === 'number' ? info.priceUsd : 0
+    tier: 'ESS',
+    label: fallbackEss.label || FALLBACK_CATALOG.ESS.label,
+    priceUsd: typeof fallbackEss.priceUsd === 'number' ? fallbackEss.priceUsd : 0
   };
 }
 
@@ -159,12 +182,14 @@ function buildCardRecord(cardsObj, options = {}) {
   const code = generateFourDigitCode();
   const subscriberName =
     typeof options.subscriberName === 'string' ? options.subscriberName.trim() : '';
+  const segment = String(options.segment || 'STANDARD').trim().toUpperCase() || 'STANDARD';
 
   const record = {
     cardNumber,
     code,
     tier: tierInfo.tier,
     tierLabel: tierInfo.label,
+    segment,
     countryCode: countryInfo.countryCode,
     countryName: countryInfo.countryName,
     priceUsd: typeof options.priceUsd === 'number' ? options.priceUsd : tierInfo.priceUsd,
@@ -173,6 +198,7 @@ function buildCardRecord(cardsObj, options = {}) {
     status: 'active',
     activated: false,
     permanent: true,
+    version: MODULE_VERSION,
     createdAt: new Date().toISOString()
   };
 
@@ -220,6 +246,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     const cards = ensureCardsMap();
     const card = buildCardRecord(cards, {
       tier: body && body.tier,
+      segment: body && body.segment,
       countryCode: body && (body.countryCode || body.country || body.region),
       countryName: body && body.countryName,
       currency: body && body.currency,
@@ -232,6 +259,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     recordAudit('CARD_ISSUED', {
       cardNumber: card.cardNumber,
       tier: card.tier,
+      segment: card.segment,
       countryCode: card.countryCode,
       subscriberName: card.subscriberName
     });
@@ -315,6 +343,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     const cards = ensureCardsMap();
     const card = buildCardRecord(cards, {
       tier: order.tier,
+      segment: order.segment,
       priceUsd: order.priceUsd,
       currency: order.currency,
       countryCode: order.countryCode,
@@ -335,6 +364,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       orderId: order.orderId,
       cardNumber: card.cardNumber,
       tier: card.tier,
+      segment: card.segment,
       countryCode: card.countryCode || 'YE'
     });
     saveState();
@@ -403,6 +433,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
 
     return sendJson(200, {
       ok: true,
+      version: MODULE_VERSION,
       stats,
       cardsCount: allCards.length,
       cards: cardsList,

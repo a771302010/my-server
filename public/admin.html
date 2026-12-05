@@ -247,16 +247,15 @@
         <span id="adminLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية (/admin) v19.9.0</h1>
+        <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية v19.9.0</h1>
         <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، البث المباشر، السفر والبورصة</div>
       </div>
     </div>
     <div class="suite-links">
       <span class="pill" id="adminLiveBadge">جاهز • v19.9.0</span>
       <a class="suite-link" href="/">الرئيسية</a>
-      <a class="suite-link active" href="/admin">1. الإدارة (/admin)</a>
-      <a class="suite-link" href="/onboarding">2. الاشتراك (/onboarding)</a>
-      <a class="suite-link" href="/client">3. العملاء (/client)</a>
+      <a class="suite-link" href="/onboarding">الاشتراك</a>
+      <a class="suite-link" href="/client">العملاء</a>
     </div>
   </header>
 
@@ -264,8 +263,8 @@
     <section class="card">
       <div class="grid-2">
         <div>
-          <label style="font-size:12.5px;font-weight:700;">رمز الإدارة (Admin Secret)</label>
-          <input id="adminSecretInp" class="ltr" type="password" placeholder="أدخل رمز الإدارة (اختياري عند فتح الوصول المباشر)" />
+          <label style="font-size:12.5px;font-weight:700;">رمز الإدارة للتجربة (Admin Secret)</label>
+          <input id="adminSecretInp" class="ltr" type="password" value="8888" placeholder="رمز التجربة: 8888" />
         </div>
         <div>
           <label style="font-size:12.5px;font-weight:700;">التحكم السريع بشاشة العملاء والمزامنة</label>
@@ -864,7 +863,6 @@
         document.getElementById('admCurrentStreamUrl').textContent = baseSrc;
         notice.textContent = `جاري وصل البث الحي المتواصل (24/7): ${ch.name}`;
 
-        // تفعيل الموجة البديلة الفورية ضمن سياق النقرة مباشرة لمنع أي صمت أو توقف
         startAdminSynth(ch.id || 'sanad-fm-global');
         renderRadioChannels(adminRadioList);
 

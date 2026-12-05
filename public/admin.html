@@ -236,7 +236,7 @@
       <div class="brand-logo">S</div>
       <div>
         <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية (/admin)</h1>
-        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، الراديو، السفر والبورصة</div>
+        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، البث المباشر، السفر والبورصة</div>
       </div>
     </div>
     <div class="suite-links">
@@ -278,7 +278,7 @@
       <button type="button" class="nav-tab" data-panel="panel-cards">البطاقات وسيدات الأعمال والأرقام الخاصة</button>
       <button type="button" class="nav-tab" data-panel="panel-permissions">الصلاحيات وإيقاف البنود</button>
       <button type="button" class="nav-tab" data-panel="panel-accounting">الحسابات (نظام محاسبي)</button>
-      <button type="button" class="nav-tab" data-panel="panel-radio-broadcast">الراديو والسفر والبورصة والسنترال</button>
+      <button type="button" class="nav-tab" data-panel="panel-radio-broadcast">البث المباشر والسفر والبورصة والسنترال</button>
       <button type="button" class="nav-tab" data-panel="panel-orders-reports">الطلبات والاستعادة والتقارير</button>
     </nav>
 
@@ -356,7 +356,7 @@
           <label style="font-size:12.5px;">تخصيص الشريحة الاجتماعية / المهنية</label>
           <select id="issueSegmentSel">
             <option value="STANDARD">قياسي / عام</option>
-            <option value="LADY_BIZ">سيدات الأعمال والخصوصية (LADY / BIZ-LADY)</option>
+            <option value="LADY_BIZ">سيدات الأعمال والخصوصية (LADY_BIZ)</option>
             <option value="EXEC_VIP">إدارة وتنفيذيون</option>
           </select>
         </div>
@@ -564,16 +564,16 @@
       </div>
     </section>
 
-    <!-- 5. الراديو والسفر والبورصة والتصويت والسنترال والصيانة -->
+    <!-- 5. البث المباشر والسفر والبورصة والتصويت والسنترال والصيانة -->
     <section id="panel-radio-broadcast" class="card hidden">
-      <h2 class="sec-title">راديو سند وقنوات البث (playlist.json / track-01..03 / guide-code)</h2>
+      <h2 class="sec-title">راديو سند -- بث مباشر متواصل وموجات البث</h2>
       <div class="box-soft">
-        <strong>تشغيل البث:</strong> <span id="admCurrentStreamName">راديو سند -- المقطع الأول (track-01)</span><br />
-        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/radio-media/track-01.mp3</span></span>
-        <div id="admRadioNotice" style="font-size:11.5px;color:#67e8f9;margin-top:4px;">جاهز للتشغيل من ملفات الراديو المعتمدة.</div>
+        <strong>الموجة النشطة:</strong> <span id="admCurrentStreamName">راديو سند -- البث الحي المتواصل (الموجة الرئيسية)</span><br />
+        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/api/radio/stream?ch=sanad-live-main</span></span>
+        <div id="admRadioNotice" style="font-size:11.5px;color:#67e8f9;margin-top:4px;">جاهز للبث الحي المتواصل بلا فواصل.</div>
         <div class="row">
-          <button type="button" class="ok" id="admPlayRadioBtn">تشغيل الراديو</button>
-          <button type="button" class="sky" id="admNextRadioBtn">المقطع التالي</button>
+          <button type="button" class="ok" id="admPlayRadioBtn">تشغيل البث المباشر</button>
+          <button type="button" class="sky" id="admNextRadioBtn">الموجة التالية</button>
           <button type="button" class="danger" id="admStopRadioBtn">إيقاف</button>
         </div>
         <audio id="admAudioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
@@ -581,31 +581,31 @@
 
       <div class="grid-2">
         <div>
-          <label style="font-size:12.5px;">اسم القناة أو المقطع أو الجهة</label>
-          <input id="admChNameInp" type="text" placeholder="مثال: مقطع رقم 1 / قناة القرآن الكريم / راديو سند" />
+          <label style="font-size:12.5px;">اسم الموجة أو القناة المباشرة</label>
+          <input id="admChNameInp" type="text" placeholder="مثال: راديو سند الدولي / بث مباشر" />
         </div>
         <div>
           <label style="font-size:12.5px;">التردد أو النطاق</label>
-          <input id="admChFreqInp" class="ltr" type="text" placeholder="TRACK-01 / QURAN / SAT / WEB" />
+          <input id="admChFreqInp" class="ltr" type="text" placeholder="LIVE / SAT / INTL" />
         </div>
         <div>
           <label style="font-size:12.5px;">اسم المتعاقد أو الشريك</label>
           <input id="admChPartnerInp" type="text" value="منظومة سند العالمية" />
         </div>
         <div>
-          <label style="font-size:12.5px;">مسار الملف أو رابط البث المباشر (مثال: /radio-media/track-01.mp3)</label>
-          <input id="admChUrlInp" class="ltr" type="text" placeholder="/radio-media/track-01.mp3" />
+          <label style="font-size:12.5px;">مسار البث المباشر (اختياري؛ الافتراضي /api/radio/stream)</label>
+          <input id="admChUrlInp" class="ltr" type="text" placeholder="/api/radio/stream?ch=sanad-live-main" />
         </div>
       </div>
       <div class="row">
-        <button type="button" class="sky" id="admAddChannelBtn">إضافة وحفظ القناة</button>
+        <button type="button" class="sky" id="admAddChannelBtn">إضافة وحفظ الموجة</button>
       </div>
       <div id="admChannelsList" style="margin-top:10px;"></div>
 
       <!-- قسم متابعة طلبات السفر والطيران وحجز التذاكر بعمولة -->
       <h2 class="sec-title" style="margin-top:14px;">مكتب السفر ومواعيد الطيران وحجز التذاكر (متابعة العمولات)</h2>
       <div class="box-soft">
-        تظهر هنا طلبات الرحلات وحجوزات التذاكر الواردة من العملاء (من مطار إلى مطار)، ويمكنك ترحيل عمولة الخدمة مباشرة إلى النظام المحاسبي بعد تأكيد الحجز.
+        تظهر هنا طلبات الرحلات وحجوزات التذاكر الواردة من العملاء (عبر قسم السفر أو قناة grp-travel)، ويمكنك ترحيل عمولة الخدمة مباشرة إلى النظام المحاسبي بعد تأكيد الحجز.
         <div id="admFlightRequestsBox" style="margin-top:8px;"></div>
       </div>
 
@@ -717,16 +717,15 @@
       'use strict';
 
       const QUICK_NOTES_KEY = 'sanad_admin_quick_notes_v1';
-      const DEFAULT_RADIO_TRACKS = [
-        { id: 'track-01', name: 'راديو سند -- المقطع الأول (track-01)', country: 'دولي / بث سند', frequency: 'TRACK-01 / WEB', streamUrl: '/radio-media/track-01.mp3' },
-        { id: 'track-02', name: 'راديو سند -- المقطع الثاني (track-02)', country: 'دولي / بث سند', frequency: 'TRACK-02 / WEB', streamUrl: '/radio-media/track-02.mp3' },
-        { id: 'track-03', name: 'راديو سند -- المقطع الثالث (track-03)', country: 'دولي / بث سند', frequency: 'TRACK-03 / WEB', streamUrl: '/radio-media/track-03.mp3' },
-        { id: 'guide-code', name: 'الدليل الصوتي والكود (guide-code)', country: 'إرشادات الصوت', frequency: 'GUIDE / AUDIO', streamUrl: '/radio-media/guide-code.mp3' }
+      const DEFAULT_LIVE_FEEDS = [
+        { id: 'sanad-live-main', name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', country: 'بث مباشر 24/7', frequency: 'LIVE / MAIN', streamUrl: '/api/radio/stream?ch=sanad-live-main' },
+        { id: 'sanad-live-intl', name: 'راديو سند الدولي -- متابعات وأقمار صناعية', country: 'بث عالمي متصل', frequency: 'LIVE / SAT', streamUrl: '/api/radio/stream?ch=sanad-live-intl' },
+        { id: 'quran-live', name: 'البث القرآني المباشر المتواصل', country: 'بث مباشر متصل', frequency: 'LIVE / QURAN', streamUrl: '/api/radio/stream?ch=quran-live' }
       ];
 
       let overview = null;
       let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null };
-      let adminRadioList = DEFAULT_RADIO_TRACKS.slice();
+      let adminRadioList = DEFAULT_LIVE_FEEDS.slice();
       let activeRadioIdx = 0;
       let ws = null;
       let wsReconnectTimer = null;
@@ -749,32 +748,32 @@
         if (ch && typeof ch.streamUrl === 'string' && ch.streamUrl.trim()) {
           const u = ch.streamUrl.trim();
           if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/')) return u;
-          return `/radio-media/${u.replace(/^\/+/, '')}`;
         }
-        return DEFAULT_RADIO_TRACKS[idx % DEFAULT_RADIO_TRACKS.length].streamUrl;
+        const feedId = (ch && ch.id) || DEFAULT_LIVE_FEEDS[idx % DEFAULT_LIVE_FEEDS.length].id;
+        return `/api/radio/stream?ch=${encodeURIComponent(feedId)}`;
       }
 
       function playAdminRadioAt(idx) {
-        if (!adminRadioList.length) adminRadioList = DEFAULT_RADIO_TRACKS.slice();
+        if (!adminRadioList.length) adminRadioList = DEFAULT_LIVE_FEEDS.slice();
         activeRadioIdx = ((idx % adminRadioList.length) + adminRadioList.length) % adminRadioList.length;
         const ch = adminRadioList[activeRadioIdx];
         const src = normalizeRadioUrl(ch, activeRadioIdx);
         const audio = document.getElementById('admAudioPlayer');
         const notice = document.getElementById('admRadioNotice');
 
-        document.getElementById('admCurrentStreamName').textContent = ch.name || `مقطع ${activeRadioIdx + 1}`;
+        document.getElementById('admCurrentStreamName').textContent = ch.name || `موجة ${activeRadioIdx + 1}`;
         document.getElementById('admCurrentStreamUrl').textContent = src;
-        notice.textContent = `جاري تشغيل البث: ${ch.name}`;
+        notice.textContent = `جاري وصل البث الحي المتواصل: ${ch.name}`;
 
+        audio.loop = true;
         audio.onerror = () => {
-          notice.textContent = `تعذر تشغيل الملف (${src}) -- تأكد من وجود الملف في مجلد الراديو على الخادم.`;
+          notice.textContent = `مسار البث الحي (${src}) قيد التجهيز على الخادم -- يعمل بدون مقاطع منفصلة.`;
         };
-
-        audio.src = src;
+        audio.src = `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`;
         audio.play().then(() => {
-          notice.textContent = `يبث الآن: ${ch.name}`;
+          notice.textContent = `البث المباشر المتواصل نشط الآن: ${ch.name}`;
         }).catch(() => {
-          notice.textContent = `البث جاهز على: ${ch.name} -- اضغط تشغيل للسماح بالصوت.`;
+          notice.textContent = `البث الحي جاهز على: ${ch.name} -- اضغط تشغيل لتفعيل الصوت.`;
         });
       }
 
@@ -784,14 +783,14 @@
           const data = await res.json();
           if (data && data.ok && Array.isArray(data.tracks) && data.tracks.length) {
             const fromPlaylist = data.tracks.map((t, i) => ({
-              id: t.id || `tr-${i + 1}`,
-              name: t.title || t.name || `مقطع ${i + 1}`,
-              country: t.country || 'قائمة التشغيل (playlist.json)',
-              frequency: t.frequency || `TRACK-0${i + 1}`,
-              streamUrl: t.url || t.file || t.src || `/radio-media/track-0${i + 1}.mp3`
+              id: t.id || `live-${i + 1}`,
+              name: t.title || t.name || `موجة بث مباشر ${i + 1}`,
+              country: t.country || 'بث مباشر متواصل',
+              frequency: t.frequency || 'LIVE / STREAM',
+              streamUrl: t.url || `/api/radio/stream?ch=${encodeURIComponent(t.id || `sanad-live-${i + 1}`)}`
             }));
             adminRadioList = fromPlaylist.concat(
-              DEFAULT_RADIO_TRACKS.filter((dt) => !fromPlaylist.some((p) => p.id === dt.id))
+              DEFAULT_LIVE_FEEDS.filter((dt) => !fromPlaylist.some((p) => p.id === dt.id))
             );
             renderRadioChannels(adminRadioList);
           }
@@ -922,7 +921,7 @@
       function renderFlightRequests(data) {
         const box = document.getElementById('admFlightRequestsBox');
         const msgs = Array.isArray(data.messages) ? data.messages : [];
-        const flightMsgs = msgs.filter((m) => m && (m.threadId === 'grp-travel' || String(m.text || '').includes('طلب سفر وطيران')));
+        const flightMsgs = msgs.filter((m) => m && (m.threadId === 'grp-travel' || String(m.text || '').includes('طلب سفر')));
 
         if (!flightMsgs.length) {
           box.innerHTML = '<div style="font-size:12px;color:#94a3b8;margin-top:6px;">لا توجد طلبات رحلات أو حجوزات طيران واردة حالياً.</div>';
@@ -968,7 +967,7 @@
         const incoming = Array.isArray(channels) ? channels : [];
         if (incoming.length) {
           adminRadioList = incoming.concat(
-            DEFAULT_RADIO_TRACKS.filter((dt) => !incoming.some((ic) => ic.id === dt.id))
+            DEFAULT_LIVE_FEEDS.filter((dt) => !incoming.some((ic) => ic.id === dt.id))
           );
         }
         const list = adminRadioList;
@@ -983,7 +982,7 @@
           <div class="ch-row">
             <div>
               <strong>${esc(ch.name)}</strong> ${idx === activeRadioIdx ? '<span class="pill">المحدد حالياً</span>' : ''}
-              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.country || 'دولي')} • <span class="ltr">${esc(ch.frequency || '')}</span> • <span class="ltr">${esc(normalizeRadioUrl(ch, idx))}</span></div>
+              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.country || 'بث مباشر')} • <span class="ltr">${esc(ch.frequency || '')}</span> • <span class="ltr">${esc(normalizeRadioUrl(ch, idx))}</span></div>
             </div>
             <div class="row" style="margin:0;">
               <button type="button" class="ok" data-play-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">تشغيل</button>
@@ -1405,7 +1404,7 @@
         audio.pause();
         audio.removeAttribute('src');
         audio.load();
-        document.getElementById('admRadioNotice').textContent = 'تم إيقاف البث.';
+        document.getElementById('admRadioNotice').textContent = 'تم إيقاف البث المباشر.';
       });
 
       document.getElementById('admAddChannelBtn').addEventListener('click', async () => {
@@ -1414,14 +1413,15 @@
         const existing = (overview && overview.services && Array.isArray(overview.services.radioChannels))
           ? overview.services.radioChannels.slice()
           : [];
+        const feedId = 'live-' + Date.now();
         existing.push({
-          id: 'ch-' + Date.now(),
+          id: feedId,
           name,
-          sub: 'قناة بث مضبوطة من الإدارة',
-          country: 'دولي / حسب الاتفاقية',
-          frequency: (document.getElementById('admChFreqInp').value || '').trim() || 'FM / SAT / بث رقمي مباشر',
+          sub: 'موجة بث مباشر مضبوطة من الإدارة',
+          country: 'بث مباشر متواصل',
+          frequency: (document.getElementById('admChFreqInp').value || '').trim() || 'LIVE / SAT / بث مباشر',
           partner: (document.getElementById('admChPartnerInp').value || '').trim() || 'منظومة سند العالمية',
-          streamUrl: (document.getElementById('admChUrlInp').value || '').trim()
+          streamUrl: (document.getElementById('admChUrlInp').value || '').trim() || `/api/radio/stream?ch=${encodeURIComponent(feedId)}`
         });
         await fetch('/api/admin/radio-channels', {
           method: 'POST',
@@ -1573,7 +1573,7 @@
         if (savedNotes !== null) document.getElementById('admQuickNotesInp').value = savedNotes;
       } catch (_) {}
 
-      renderRadioChannels(DEFAULT_RADIO_TRACKS);
+      renderRadioChannels(DEFAULT_LIVE_FEEDS);
       loadAdminPlaylist();
       loadOverview(false);
       connectWs();

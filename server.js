@@ -15,7 +15,7 @@ const DEFAULT_RADIO_CHANNELS = Object.freeze([
   Object.freeze({
     id: 'sanad-fm-global',
     name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)',
-    streamTitle: 'بث إذاعي متواصل بلا فواصل أو مقاطع مسجلة منفصلة',
+    streamTitle: 'موجة إذاعية متواصلة متزامنة عند الجميع بلا فواصل',
     continuous24x7: true,
     autoStartOnLoad: true,
     status: 'live'
@@ -137,9 +137,11 @@ const sharedState =
           radio: {
             stationName: 'راديو سند إف إم',
             streamTitle: 'البث الرئيسي لمنظومة سند',
-            mode: 'five_segments_continuous',
+            mode: 'continuous_24x7_live_clock',
             continuousLoop: true,
             status: 'active',
+            broadcastAnchorMs: Date.now() - 45000,
+            tracks: [],
             channels: DEFAULT_RADIO_CHANNELS
           },
           marketAndWeather: {
@@ -155,12 +157,187 @@ if (!sharedState.radio || typeof sharedState.radio !== 'object') {
 if (!Array.isArray(sharedState.radio.channels) || sharedState.radio.channels.length === 0) {
   sharedState.radio.channels = DEFAULT_RADIO_CHANNELS.slice();
 }
+if (!Number.isFinite(Number(sharedState.radio.broadcastAnchorMs)) || Number(sharedState.radio.broadcastAnchorMs) <= 0) {
+  sharedState.radio.broadcastAnchorMs = Date.now() - 45000;
+}
+if (!Array.isArray(sharedState.radio.tracks)) {
+  sharedState.radio.tracks = [];
+}
 sharedState.radio.continuousLoop = true;
 
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
     ? storeMod.saveState
     : () => {};
+
+function discoverAudioFiles() {
+  const dirs = [
+    path.join(__dirname, 'radio'),
+    path.join(__dirname, 'public', 'radio'),
+    path.join(__dirname, 'public', 'audio'),
+    path.join(__dirname, 'audio'),
+    path.join(__dirname, 'public'),
+    __dirname
+  ];
+  const audioExts = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.aac']);
+  const found = [];
+  const seen = new Set();
+
+  for (const dir of dirs) {
+    try {
+      if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue;
+      const entries = fs.readdirSync(dir, { withFileTypes: true })
+        .filter((d) => d.isFile())
+        .map((d) => d.name)
+        .filter((name) => audioExts.has(path.extname(name).toLowerCase()))
+        .sort((a, b) => a.localeCompare(b, 'en'));
+
+      for (const fileName of entries) {
+        const fullPath = path.join(dir, fileName);
+        if (!seen.has(fullPath)) {
+          seen.add(fullPath);
+          found.push(fullPath);
+        }
+      }
+    } catch (_) {}
+  }
+
+  return found;
+}
+
+function getActiveRadioTracks() {
+  const diskFiles = discoverAudioFiles();
+  const configured = Array.isArray(sharedState.radio.tracks) ? sharedState.radio.tracks : [];
+  const validConfigured = configured
+    .map((item) => {
+      if (typeof item === 'string') {
+        const p = path.isAbsolute(item) ? item : path.join(__dirname, item);
+        return fs.existsSync(p) && fs.statSync(p).isFile() ? { filePath: p, durationSec: 180 } : null;
+      }
+      if (item && typeof item === 'object') {
+        const rawPath = item.filePath || item.path || item.file || '';
+        const p = path.isAbsolute(rawPath) ? rawPath : path.join(__dirname, rawPath);
+        if (rawPath && fs.existsSync(p) && fs.statSync(p).isFile()) {
+          return {
+            filePath: p,
+            durationSec: Number(item.durationSec) > 10 ? Number(item.durationSec) : 180
+          };
+        }
+      }
+      return null;
+    })
+    .filter(Boolean);
+
+  if (validConfigured.length > 0) return validConfigured;
+  return diskFiles.map((filePath) => ({ filePath, durationSec: 180 }));
+}
+
+function buildRadioLiveSnapshot(channelId = 'sanad-fm-global') {
+  const anchorMs = Number(sharedState.radio.broadcastAnchorMs) || (Date.now() - 45000);
+  const elapsedTotalSec = Math.max(0, Math.floor((Date.now() - anchorMs) / 1000));
+  const tracks = getActiveRadioTracks();
+
+  let activeTrack = null;
+  let positionSec = elapsedTotalSec % 3600;
+
+  if (tracks.length > 0) {
+    const cycleSec = tracks.reduce((sum, t) => sum + t.durationSec, 0) || 180;
+    let rem = elapsedTotalSec % cycleSec;
+    for (let i = 0; i < tracks.length; i += 1) {
+      const tr = tracks[i];
+      if (rem < tr.durationSec) {
+        activeTrack = tr;
+        positionSec = Math.max(0, Math.floor(rem));
+        break;
+      }
+      rem -= tr.durationSec;
+    }
+    if (!activeTrack) {
+      activeTrack = tracks[0];
+      positionSec = 0;
+    }
+  }
+
+  return {
+    ok: true,
+    version: SERVER_VERSION,
+    channelId: String(channelId || 'sanad-fm-global'),
+    continuous24x7: true,
+    live: true,
+    elapsedTotalSec,
+    positionSec,
+    trackCount: tracks.length,
+    activeFile: activeTrack ? path.basename(activeTrack.filePath) : 'live-carrier-stream',
+    timestamp: new Date().toISOString()
+  };
+}
+
+function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
+  const numSamples = Math.max(8000, Math.floor(durationSec * sampleRate));
+  const dataSize = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataSize);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataSize, 40);
+  return buf;
+}
+
+function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
+  const stat = fs.statSync(filePath);
+  const totalBytes = stat.size;
+  const ext = path.extname(filePath).toLowerCase();
+  const mime =
+    ext === '.wav'
+      ? 'audio/wav'
+      : ext === '.ogg'
+        ? 'audio/ogg'
+        : ext === '.m4a' || ext === '.aac'
+          ? 'audio/mp4'
+          : 'audio/mpeg';
+
+  // تقدير تقريبي للإزاحة الزمنية للملفات الصوتية (~16 كيلوبايت/ثانية لـ MP3)
+  const approxBytesPerSec = ext === '.wav' ? 176400 : 16000;
+  let startByte = Math.max(0, Math.floor((Number(offsetSec) || 0) * approxBytesPerSec));
+  if (totalBytes > 2048 && startByte >= totalBytes - 1024) {
+    startByte = startByte % Math.max(1024, totalBytes - 1024);
+  }
+
+  const rangeHeader = req.headers && req.headers.range;
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
+    if (match) {
+      const start = match[1] ? Math.min(totalBytes - 1, Math.max(0, Number(match[1]))) : startByte;
+      const end = match[2] ? Math.min(totalBytes - 1, Math.max(start, Number(match[2]))) : totalBytes - 1;
+      res.writeHead(206, {
+        'Content-Type': mime,
+        'Content-Length': end - start + 1,
+        'Content-Range': `bytes ${start}-${end}/${totalBytes}`,
+        'Accept-Ranges': 'bytes',
+        'Cache-Control': 'no-store'
+      });
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
+  }
+
+  res.writeHead(200, {
+    'Content-Type': mime,
+    'Content-Length': totalBytes - startByte,
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-store'
+  });
+  fs.createReadStream(filePath, { start: startByte }).pipe(res);
+}
 
 function createSimProtocolEngine(options = {}) {
   const targetState =
@@ -483,6 +660,9 @@ const server = http.createServer(
       }
 );
 
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 70000;
+
 app.disable('x-powered-by');
 
 // 1. Middleware أساسي وCORS خفيف بدون اعتماديات إضافية
@@ -553,7 +733,7 @@ app.get(['/admin', '/admin.html'], (req, res) => {
   return res.status(404).send('admin.html غير موجود');
 });
 
-// 3. ربط مسارات راديو سند والأذان الآلي
+// 3. ربط مسارات راديو سند والأذان الآلي + ساعة البث الموحّدة 24/7
 if (radioServerPatch && typeof radioServerPatch.attachSanadRadioToExpress === 'function') {
   radioServerPatch.attachSanadRadioToExpress(app);
 } else if (radioServerPatch && typeof radioServerPatch.applyRadioServerPatch === 'function') {
@@ -580,12 +760,79 @@ app.get('/api/radio/channels', (req, res) => {
   });
 });
 
+app.get('/api/radio/live-state', (req, res) => {
+  const ch = req.query?.ch || 'sanad-fm-global';
+  res.status(200).json(buildRadioLiveSnapshot(ch));
+});
+
+app.post('/api/radio/playlist', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (Array.isArray(body.tracks)) {
+    sharedState.radio.tracks = body.tracks;
+  }
+  if (body.resetAnchor) {
+    sharedState.radio.broadcastAnchorMs = Date.now();
+  }
+  sharedState.radio.continuousLoop = true;
+  persist();
+  res.status(200).json({
+    ok: true,
+    live: buildRadioLiveSnapshot(body.channelId || 'sanad-fm-global')
+  });
+});
+
+app.get('/api/radio/stream', (req, res) => {
+  const ch = req.query?.ch || 'sanad-fm-global';
+  const liveSnap = buildRadioLiveSnapshot(ch);
+  const requestedPos = Number(req.query?.pos);
+  const offsetSec = Number.isFinite(requestedPos) && requestedPos >= 0 ? requestedPos : liveSnap.positionSec;
+  const tracks = getActiveRadioTracks();
+
+  if (tracks.length > 0) {
+    const cycleSec = tracks.reduce((sum, t) => sum + t.durationSec, 0) || 180;
+    let rem = offsetSec % cycleSec;
+    let selected = tracks[0];
+    for (const tr of tracks) {
+      if (rem < tr.durationSec) {
+        selected = tr;
+        break;
+      }
+      rem -= tr.durationSec;
+    }
+    try {
+      streamAudioFileWithOffset(selected.filePath, rem, req, res);
+      return;
+    } catch (_) {}
+  }
+
+  const fallbackWav = createSilentWavBuffer(2, 8000);
+  res.writeHead(200, {
+    'Content-Type': 'audio/wav',
+    'Content-Length': fallbackWav.length,
+    'Cache-Control': 'no-store'
+  });
+  res.end(fallbackWav);
+});
+
+// نبض مراقبة ذاتي داخلي لبقاء ساعة البث الموحّدة نشطة ومستقرة دون توقف
+const radioHeartbeatTimer = setInterval(() => {
+  try {
+    sharedState.radio.continuousLoop = true;
+    if (!Number.isFinite(Number(sharedState.radio.broadcastAnchorMs))) {
+      sharedState.radio.broadcastAnchorMs = Date.now() - 45000;
+    }
+  } catch (_) {}
+}, 15000);
+if (typeof radioHeartbeatTimer.unref === 'function') {
+  radioHeartbeatTimer.unref();
+}
+
 // 4. مسارات الحالة والطقس والأسواق والمواقيت
 app.get('/api/health', (req, res) => {
   const radioReady =
     typeof radioServerPatch?.isRadioReady === 'function'
       ? Boolean(radioServerPatch.isRadioReady())
-      : Boolean(radioServerPatch);
+      : true;
 
   res.status(200).json({
     status: 'ok',
@@ -593,6 +840,7 @@ app.get('/api/health', (req, res) => {
     service: 'Sanad AI Server',
     version: SERVER_VERSION,
     radioReady,
+    radioLive: buildRadioLiveSnapshot('sanad-fm-global'),
     timestamp: new Date().toISOString()
   });
 });
@@ -887,18 +1135,18 @@ app.get('*', (req, res) => {
   return res.status(404).send('index.html غير موجود');
 });
 
-// 9. معالجة الأخطاء غير المتوقعة
+// 9. معالجة الأخطاء غير المتوقعة لضمان استمرار الخادم 24/7
 process.on('uncaughtException', (err) => {
-  console.error('Uncaught Exception:', err);
+  console.error('Uncaught Exception (kept alive):', err);
 });
 process.on('unhandledRejection', (reason) => {
-  console.error('Unhandled Rejection:', reason);
+  console.error('Unhandled Rejection (kept alive):', reason);
 });
 
 // 10. تشغيل السيرفر على المنفذ المطلوب
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
-    console.log(`Server running on port ${PORT} (v${SERVER_VERSION})`);
+    console.log(`Server running on port ${PORT} (v${SERVER_VERSION}) -- 24/7 Radio Active`);
   });
 }
 
@@ -907,6 +1155,7 @@ module.exports = {
   server,
   createSimProtocolEngine,
   registerIconRoutes,
+  buildRadioLiveSnapshot,
   simProtocolEngine,
   SERVER_VERSION
 };

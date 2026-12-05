@@ -472,6 +472,22 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
       }
 
+      function ensureAndResumeAudioContext() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          if (!synthCtx || synthCtx.state === 'closed') {
+            synthCtx = new AC();
+          }
+          if (synthCtx.state === 'suspended') {
+            synthCtx.resume().catch(() => {});
+          }
+          return synthCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
       function stopLiveRadioSynthFallback() {
         synthActive = false;
         if (synthPulseTimer) {
@@ -584,6 +600,7 @@
 
         box.querySelectorAll('[data-play-feed]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            ensureAndResumeAudioContext();
             playLiveRadio(Number(btn.getAttribute('data-play-feed')), false);
           });
         });
@@ -599,10 +616,6 @@
         if (titleEl) titleEl.textContent = feed.name;
         if (subEl) subEl.textContent = `${feed.sub} -- التحاق مباشر بالموجة الجارية...`;
 
-        currentLiveOffsetSec = typeof fetchLiveOffset === 'function'
-          ? await fetchLiveOffset(feed.id)
-          : 0;
-
         const player = typeof audioEl !== 'undefined' ? audioEl : null;
         if (syncOnly && player && player.paused && !synthActive) {
           if (typeof renderRadioChannels === 'function') renderRadioChannels();
@@ -612,6 +625,10 @@
         // تشغيل الموجة الحية المستمرة فوراً لضمان عدم التوقف أو الصمت
         startLiveRadioSynthFallback(feed.id);
         if (subEl) subEl.textContent = `${feed.sub} -- البث المباشر شغّال 24/7 دون توقف.`;
+
+        currentLiveOffsetSec = typeof fetchLiveOffset === 'function'
+          ? await fetchLiveOffset(feed.id)
+          : 0;
 
         const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(feed.id)}&pos=${Math.floor(currentLiveOffsetSec)}&t=${Date.now()}`;
         if (player) {
@@ -849,8 +866,14 @@
         document.getElementById('callStatusBox').textContent = 'تم إنهاء المكالمة.';
       });
 
-      document.getElementById('playRadioBtn').addEventListener('click', () => playLiveRadio(feedIdx, false));
-      document.getElementById('nextRadioBtn').addEventListener('click', () => playLiveRadio(feedIdx + 1, false));
+      document.getElementById('playRadioBtn').addEventListener('click', () => {
+        ensureAndResumeAudioContext();
+        playLiveRadio(feedIdx, false);
+      });
+      document.getElementById('nextRadioBtn').addEventListener('click', () => {
+        ensureAndResumeAudioContext();
+        playLiveRadio(feedIdx + 1, false);
+      });
       document.getElementById('stopRadioBtn').addEventListener('click', () => {
         stopLiveRadioSynthFallback();
         clearAudioErrorState();

@@ -4,6 +4,7 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const WebSocket = require('ws');
 
 const app = express();
@@ -43,6 +44,20 @@ app.use(express.static(PUBLIC_DIR, {
   maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
   extensions: ['html']
 }));
+
+function secureRandomInt(min, max) {
+  if (typeof crypto.randomInt === 'function') {
+    return crypto.randomInt(min, max + 1);
+  }
+  const span = max - min + 1;
+  const buf = crypto.randomBytes(4);
+  return min + (buf.readUInt32BE(0) % span);
+}
+
+function createId(prefix) {
+  const rand = crypto.randomBytes(3).toString('hex');
+  return `${prefix}-${Date.now()}-${rand}`;
+}
 
 const TIERS = {
   POP: {
@@ -99,7 +114,7 @@ function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '19.2.0',
+      version: '19.3.0',
       adminCentralLine: ADMIN_CENTRAL_LINE,
       adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       specialNumberPoolSize: 100,
@@ -159,6 +174,7 @@ function createInitialStore() {
         { name: 'المناطق الاقتصادية والتجارية', info: 'دليل المراكز التجارية والموانئ والمنافذ الخدمية.' }
       ],
       radioChannels: [
+        { id: 'sanad-radio', name: 'راديو سند -- SANAD Radio', sub: 'البث الرئيسي لمنظومة سند والأقمار الصناعية', country: 'عالمي / اليمن', frequency: 'SAT / WEB 24/7', partner: 'منظومة سند العالمية', streamUrl: '' },
         { id: 'quran-radio', name: 'قناة القرآن الكريم', sub: 'بث إذاعي متواصل لتلاوات القرآن الكريم', country: 'عام / دولي', frequency: 'FM / بث رقمي مباشر', partner: 'قناة متعاقد معها', streamUrl: '' },
         { id: 'channel-two', name: 'القناة الثانية (إذاعة وبرامج)', sub: 'برامج ثقافية وحوارية ونشرات متخصصة', country: 'حسب الدولة', frequency: 'تردد يُحدّث حسب الاتفاقية', partner: 'شريك بث معتمد', streamUrl: '' },
         { id: 'channel-three', name: 'القناة الثالثة (أخبار وأعمال وفضائيات)', sub: 'متابعات اقتصادية ودولية وتهيئة للبث الفضائي والمرئي', country: 'إقليمي / دولي', frequency: 'تردد إذاعي / فضائي معتمد', partner: 'شريك بث وإعلام', streamUrl: '' }
@@ -245,32 +261,32 @@ function buildTierCandidateNumber(tierKey, cards) {
 
   if (tierKey === 'VIP') {
     const allEights = '88888888';
-    if (!used.has(allEights) && Math.random() < 0.25) {
+    if (!used.has(allEights) && secureRandomInt(1, 100) <= 25) {
       return allEights;
     }
     const patterns = [
       () => '88888888',
-      () => `888${String(Math.floor(10 + Math.random() * 89)).repeat(2).slice(0, 5)}`,
-      () => `8888${String(Math.floor(1000 + Math.random() * 8999))}`,
+      () => `888${String(secureRandomInt(10, 99)).repeat(2).slice(0, 5)}`,
+      () => `8888${String(secureRandomInt(1000, 9999))}`,
       () => {
-        const d = String(Math.floor(1 + Math.random() * 9));
+        const d = String(secureRandomInt(1, 9));
         return `888${d}${d}${d}${d}${d}`.slice(0, 8);
       }
     ];
-    return patterns[Math.floor(Math.random() * patterns.length)]().slice(0, 8);
+    return patterns[secureRandomInt(0, patterns.length - 1)]().slice(0, 8);
   }
 
   if (tierKey === 'T3') {
-    const d = String(Math.floor(10 + Math.random() * 89));
-    return `885${d}${d}${String(Math.floor(0 + Math.random() * 9))}`.slice(0, 8);
+    const d = String(secureRandomInt(10, 99));
+    return `885${d}${d}${String(secureRandomInt(0, 9))}`.slice(0, 8);
   }
 
   if (tierKey === 'BET') {
-    const tail = String(Math.floor(10 + Math.random() * 89));
-    return `882${String(Math.floor(100 + Math.random() * 899))}${tail}`.slice(0, 8);
+    const tail = String(secureRandomInt(10, 99));
+    return `882${String(secureRandomInt(100, 999))}${tail}`.slice(0, 8);
   }
 
-  return `${t.prefix}${String(Math.floor(10000 + Math.random() * 89999))}`.slice(0, 8);
+  return `${t.prefix}${String(secureRandomInt(10000, 99999))}`.slice(0, 8);
 }
 
 function generate88Card(tierKey, cards) {
@@ -283,7 +299,7 @@ function generate88Card(tierKey, cards) {
     if (/^88\d{6}$/.test(num) && !used.has(num)) return num;
   }
   for (let i = 0; i < 300; i++) {
-    const suffix = String(Math.floor(10000 + Math.random() * 89999));
+    const suffix = String(secureRandomInt(10000, 99999));
     const num = `${t.prefix}${suffix}`.slice(0, 8);
     if (!used.has(num)) return num;
   }
@@ -330,7 +346,7 @@ function generateSpecialPool(count = 100, startRange = 1, endRange = 200) {
 }
 
 function generate4Code() {
-  return String(Math.floor(1000 + Math.random() * 9000));
+  return String(secureRandomInt(1000, 9999));
 }
 
 function formatFormalTranslation(text, targetLang) {
@@ -354,7 +370,7 @@ function buildAutoSupportReply(queryText, senderNumber) {
   const q = String(queryText || '').trim();
   const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
   return {
-    id: `sup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: createId('sup'),
     threadId: 'grp-support',
     senderId: central,
     senderName: `السنترال التلقائي (${central})`,
@@ -437,13 +453,17 @@ wss.on('connection', (ws) => {
         const senderId = String(pkt.message.senderId || '').trim();
         if (senderId) {
           const matchedCard = store.cards.find((c) => String(c.cardNumber) === senderId);
-          if (matchedCard && matchedCard.status && matchedCard.status !== 'active') {
-            return;
+          if (matchedCard) {
+            if (matchedCard.status && matchedCard.status !== 'active') {
+              return;
+            }
+            matchedCard.lastActiveAt = new Date().toISOString();
+            matchedCard.online = true;
           }
         }
 
         const msgObj = Object.assign({}, pkt.message, {
-          id: pkt.message.id || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          id: pkt.message.id || createId('msg'),
           text: cleanText || (pkt.message.audioData ? 'رسالة صوتية' : 'مرفق مرسل'),
           formalTranslation: cleanText
             ? (pkt.message.formalTranslation || formatFormalTranslation(cleanText, pkt.message.targetLang || 'en'))
@@ -491,6 +511,14 @@ wss.on('connection', (ws) => {
           });
         }
       } else if (pkt.type === 'call_signal' && pkt.call) {
+        store.auditLog.unshift({
+          action: 'CALL_SIGNAL',
+          from: String(pkt.call.from || ''),
+          to: String(pkt.call.to || ''),
+          kind: String(pkt.call.kind || 'audio'),
+          at: new Date().toISOString()
+        });
+        saveStore(store);
         broadcastAll({
           type: 'call_signal',
           call: pkt.call,
@@ -646,7 +674,8 @@ app.post('/api/onboarding/activate', (req, res) => {
     subscriberName,
     contact,
     deliveryChannel,
-    createdAt: nowIso
+    createdAt: nowIso,
+    lastActiveAt: nowIso
   };
   store.cards.push(card);
 
@@ -718,6 +747,7 @@ app.post('/api/onboarding/recover', (req, res) => {
     card.code = freshCode;
     card.status = 'active';
     card.online = true;
+    card.lastActiveAt = nowIso;
   } else {
     card = {
       cardNumber: generate88Card('POP', store.cards),
@@ -730,7 +760,8 @@ app.post('/api/onboarding/recover', (req, res) => {
       subscriberName: subscriberName || 'مشترك سند (مستعاد)',
       contact,
       deliveryChannel: contact.includes('@') ? 'email' : 'messaging_app',
-      createdAt: nowIso
+      createdAt: nowIso,
+      lastActiveAt: nowIso
     };
     store.cards.push(card);
   }
@@ -772,9 +803,36 @@ app.post('/api/onboarding/recover', (req, res) => {
 });
 
 app.get('/api/radio/stream', (req, res) => {
+  const chId = String(req.query?.ch || '').trim();
+  const channels = Array.isArray(store.services?.radioChannels) ? store.services.radioChannels : [];
+  const target = channels.find((c) => c.id === chId) || channels[0];
+  if (target && typeof target.streamUrl === 'string' && /^https?:\/\//i.test(target.streamUrl.trim())) {
+    return res.redirect(302, target.streamUrl.trim());
+  }
   res.setHeader('Content-Type', 'audio/mpeg');
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).end();
+});
+
+app.post('/api/admin/radio-channels', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  const channels = Array.isArray(req.body?.radioChannels) ? req.body.radioChannels : null;
+  if (!channels) {
+    return res.status(400).json({ ok: false, error: 'قائمة القنوات مطلوبة.' });
+  }
+  store.services.radioChannels = channels;
+  store.auditLog.unshift({
+    action: 'ADMIN_UPDATED_RADIO_CHANNELS',
+    count: channels.length,
+    at: new Date().toISOString()
+  });
+  saveStore(store);
+  broadcastAll({
+    type: 'broadcast',
+    maintenance: store.maintenance,
+    services: store.services
+  });
+  res.json({ ok: true, radioChannels: store.services.radioChannels });
 });
 
 app.post('/api/admin/overview', (req, res) => {
@@ -886,7 +944,7 @@ app.post('/api/admin/central-dispatch', (req, res) => {
   }
 
   const msgObj = {
-    id: `adm-${Date.now()}`,
+    id: createId('adm'),
     threadId: targetNumber,
     recipientId: targetNumber,
     senderId: central,
@@ -946,7 +1004,9 @@ app.post('/api/admin/cards/issue', (req, res) => {
     : store.protocolConfig.exemptBasicTierCountries;
   const priceUsd = computePriceUsd(countryCode, tierKey, false, exemptCountries);
 
-  const cardNumber = customCard || generate88Card(tierKey, store.cards);
+  const cardNumber = customCard && !store.cards.some((c) => String(c.cardNumber) === customCard)
+    ? customCard
+    : generate88Card(tierKey, store.cards);
   const card = {
     cardNumber,
     tier: tierKey,
@@ -958,7 +1018,8 @@ app.post('/api/admin/cards/issue', (req, res) => {
     subscriberName,
     contact: '',
     deliveryChannel: 'email',
-    createdAt: nowIso
+    createdAt: nowIso,
+    lastActiveAt: nowIso
   };
   store.cards.push(card);
   store.auditLog.unshift({
@@ -983,6 +1044,7 @@ app.post('/api/admin/cards/status', (req, res) => {
   const card = store.cards.find((c) => String(c.cardNumber) === cardNumber);
   if (!card) return res.status(404).json({ ok: false, error: 'رقم البطاقة غير موجود' });
   card.status = status;
+  card.updatedAt = new Date().toISOString();
   store.auditLog.unshift({
     action: 'ADMIN_CARD_STATUS',
     cardNumber,

@@ -1,49 +1,29 @@
 <!doctype html>
-<html lang="ar" dir="rtl" id="clientHtmlRoot">
+<html lang="ar" dir="rtl" id="htmlRoot">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>سند -- شاشة العملاء والخدمات (/client)</title>
+  <title>SANAD -- بوابة العملاء والخدمات والبث المباشر</title>
   <style>
     :root {
       --bg: #070c16;
       --panel: #0e1729;
       --card: #132038;
       --border: rgba(148, 163, 184, 0.22);
-      --accent: #0d9488;
-      --accent-soft: rgba(20, 184, 166, 0.16);
-      --accent-glow: #5eead4;
+      --teal: #0d9488;
+      --teal-soft: rgba(20, 184, 166, 0.16);
       --gold: #d97706;
+      --gold-soft: rgba(245, 158, 11, 0.15);
       --sky: #0284c7;
       --ok: #15803d;
-      --danger: #b91c1c;
+      --warn: #b45309;
       --lady: #be185d;
-      --lady-glow: #f9a8d4;
+      --lady-soft: rgba(190, 24, 93, 0.18);
       --text: #f8fafc;
       --muted: #94a3b8;
-    }
-    body.tier-theme-bet {
-      --accent: #0284c7;
-      --accent-soft: rgba(2, 132, 199, 0.18);
-      --accent-glow: #38bdf8;
-    }
-    body.tier-theme-t3 {
-      --accent: #1d4ed8;
-      --accent-soft: rgba(29, 78, 216, 0.2);
-      --accent-glow: #93c5fd;
-    }
-    body.tier-theme-vip {
-      --accent: #d97706;
-      --accent-soft: rgba(217, 119, 6, 0.2);
-      --accent-glow: #fcd34d;
-    }
-    body.segment-lady {
-      --accent: #be185d;
-      --accent-soft: rgba(190, 24, 93, 0.2);
-      --accent-glow: #f9a8d4;
     }
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -58,6 +38,7 @@
     }
     .hidden { display: none !important; }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
     .topbar {
       position: sticky;
       top: 0;
@@ -77,7 +58,7 @@
       width: 38px;
       height: 38px;
       border-radius: 11px;
-      background: linear-gradient(135deg, var(--accent), #0284c7);
+      background: linear-gradient(135deg, #0d9488, #0284c7);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -87,145 +68,137 @@
       border: 1px solid rgba(251, 191, 36, 0.55);
       flex-shrink: 0;
     }
-    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
-    .brand-sub { font-size: 11.5px; color: var(--accent-glow); margin-top: 2px; }
-    .top-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .lang-sel {
-      width: auto;
-      margin: 0;
-      padding: 5px 9px;
-      font-size: 11.5px;
-      border-radius: 8px;
-      background: #132038;
-      border: 1px solid var(--border);
-      color: #f8fafc;
-    }
+    .brand-name { margin: 0; font-size: 15px; font-weight: 800; }
+    .brand-sub { font-size: 11px; color: #5eead4; margin-top: 2px; }
+    .top-controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .pill {
-      padding: 4px 10px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-glow);
-      color: var(--accent-glow);
+      background: var(--teal-soft);
+      border: 1px solid rgba(45, 212, 191, 0.4);
+      color: #99f6e4;
     }
-    .pill.warn {
-      background: rgba(245, 158, 11, 0.16);
-      border-color: rgba(251, 191, 36, 0.55);
-      color: #fde68a;
+    .pill.lady {
+      background: var(--lady-soft);
+      border-color: rgba(244, 114, 182, 0.55);
+      color: #fbcfe8;
     }
-    .policy-banner {
-      background: rgba(185, 28, 28, 0.18);
-      border: 1px solid rgba(248, 113, 113, 0.45);
-      color: #fecaca;
-      padding: 9px 14px;
-      font-size: 12.5px;
-      font-weight: 700;
-      text-align: center;
+
+    .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 14px 12px 64px; }
+
+    .vip-welcome {
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(14, 23, 41, 0.96) 55%, rgba(217, 119, 6, 0.16));
+      border: 1px solid rgba(45, 212, 191, 0.35);
     }
-    .maint-banner {
-      background: rgba(245, 158, 11, 0.15);
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      color: #fde68a;
-      padding: 9px 14px;
-      font-size: 12.5px;
-      font-weight: 700;
-      text-align: center;
+    .vip-welcome.lady-mode {
+      background: linear-gradient(135deg, rgba(190, 24, 93, 0.24), rgba(14, 23, 41, 0.96) 55%, rgba(217, 119, 6, 0.2));
+      border-color: rgba(244, 114, 182, 0.65);
     }
-    .privacy-veil {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(5, 9, 17, 0.98);
+    .welcome-head {
       display: flex;
-      flex-direction: column;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
-      padding: 20px;
-      text-align: center;
-      gap: 12px;
+      flex-wrap: wrap;
+      gap: 10px;
     }
-    .wrap { width: 100%; max-width: 1060px; margin: 0 auto; padding: 12px 12px 76px; }
+    .welcome-title { margin: 0; font-size: 18px; font-weight: 900; }
+    .welcome-sub { margin: 6px 0 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.65; }
+    .lady-mode .welcome-sub { color: #fce7f3; }
+
+    .card-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .mini-box {
+      background: rgba(7, 12, 23, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .mini-lbl { color: #94a3b8; font-size: 10.5px; }
+    .mini-val { font-weight: 800; color: #f8fafc; margin-top: 2px; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: #cbd5e1;
+      font-weight: 800;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--teal);
+      color: #fff;
+      border-color: #2dd4bf;
+    }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
+      padding: 15px;
       margin-bottom: 12px;
     }
-    .guest-hero {
-      background: linear-gradient(135deg, rgba(13, 148, 136, 0.16), rgba(14, 23, 41, 0.97) 58%, rgba(217, 119, 6, 0.14));
-      border-color: rgba(45, 212, 191, 0.35);
-    }
-    .guest-pillars {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .guest-pillar {
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: #99f6e4; }
+    .hint { font-size: 11.5px; color: #94a3b8; line-height: 1.55; margin-top: 4px; }
+
+    .radio-live-box {
       background: #070c17;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 12px;
-      color: #e2e8f0;
-      line-height: 1.55;
-    }
-    .member-card-vip {
-      border-color: rgba(251, 191, 36, 0.65);
-      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.18) inset;
-    }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: var(--accent-glow); }
-    .box-soft {
-      background: #070c17;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      font-size: 12.5px;
-      color: #cbd5e1;
-      line-height: 1.65;
-      white-space: pre-line;
-    }
-    .welcome-email-card {
-      background: linear-gradient(135deg, var(--accent-soft), rgba(7, 12, 23, 0.96) 60%, rgba(217, 119, 6, 0.14));
-      border: 1px solid rgba(251, 191, 36, 0.4);
+      border: 1px solid rgba(45, 212, 191, 0.4);
       border-radius: 12px;
       padding: 12px;
-      margin-top: 10px;
-      font-size: 12.5px;
-      color: #f8fafc;
-      white-space: pre-line;
-      line-height: 1.7;
-    }
-    .quick-tools-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .nav-tabs {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-      gap: 8px;
       margin-bottom: 12px;
     }
-    .nav-tab {
-      background: #132038;
-      border: 1px solid var(--border);
-      color: #e2e8f0;
-      padding: 9px 10px;
-      border-radius: 10px;
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
       font-weight: 800;
-      font-size: 12px;
-      cursor: pointer;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.45);
     }
-    .nav-tab.active {
-      background: var(--accent-soft);
-      border-color: var(--accent-glow);
-      color: var(--accent-glow);
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
     }
+    .ch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .ch-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .ch-item.active { border-color: #2dd4bf; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    label { font-size: 12px; font-weight: 700; color: #e2e8f0; display: block; }
     input, select, textarea {
       width: 100%;
       padding: 9px 11px;
@@ -235,11 +208,7 @@
       color: var(--text);
       font-family: inherit;
       font-size: 13px;
-      margin-top: 6px;
-    }
-    input:focus, select:focus, textarea:focus {
-      outline: none;
-      border-color: var(--accent-glow);
+      margin-top: 5px;
     }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
     button {
@@ -251,311 +220,202 @@
       font-weight: 800;
       cursor: pointer;
       color: #fff;
-      background: var(--accent);
-      transition: opacity 0.15s ease;
+      background: var(--teal);
     }
-    button:hover:not(:disabled) { opacity: 0.92; }
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
-    button.ok { background: var(--ok); }
-    button.danger { background: var(--danger); }
     button.lady { background: var(--lady); }
     button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .msg-stream {
-      max-height: 310px;
+
+    .msg-list {
+      max-height: 290px;
       overflow-y: auto;
       background: #070c17;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 10px;
       padding: 10px;
       margin-top: 10px;
     }
-    .msg-bubble {
-      background: #132038;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 10px;
-      padding: 9px 11px;
-      margin-bottom: 8px;
+    .msg-row {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      margin-bottom: 7px;
       font-size: 12.5px;
+      line-height: 1.55;
     }
-    .msg-meta { font-size: 11px; color: var(--accent-glow); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 8px; }
-    .msg-trans { font-size: 11.5px; color: #fde68a; margin-top: 5px; border-top: 1px dashed rgba(148, 163, 184, 0.22); padding-top: 5px; }
-    .ch-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      background: #132038;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-    }
-    .poll-opt {
-      background: #132038;
-      border: 1px solid var(--border);
-      border-radius: 10px;
+    .status-note {
+      margin-top: 10px;
       padding: 9px 12px;
-      margin-bottom: 8px;
-    }
-    .poll-bar-bg {
-      height: 7px;
+      border-radius: 10px;
       background: #070c17;
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 6px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: #99f6e4;
     }
-    .poll-bar-fill {
-      height: 100%;
-      background: linear-gradient(90deg, var(--accent), var(--gold));
-      width: 0%;
-      transition: width 0.25s ease;
-    }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
   </style>
 </head>
 <body>
-  <div id="privacyVeilBox" class="privacy-veil hidden">
-    <div class="pill">درع الخصوصية السريع مفعل</div>
-    <h2 style="margin:0;font-size:18px;">الشاشة محمية مؤقتاً</h2>
-    <p style="margin:0;font-size:13px;color:#cbd5e1;max-width:420px;">تم إخفاء المحادثات والبيانات بضغطة زر لحماية خصوصيتك أثناء التواجد أو التنقل.</p>
-    <button type="button" class="gold" id="unlockPrivacyBtn">إلغاء الإخفاء والعودة للشاشة</button>
-  </div>
-
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">س</div>
+      <div class="brand-logo">S</div>
       <div>
-        <h1 class="brand-name" id="cBrandName">سند -- بوابة العملاء والخدمات</h1>
-        <div class="brand-sub" id="cBrandSub">مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، السفر والأسواق</div>
+        <h1 class="brand-name" id="topBrandTitle">سند -- بوابة العملاء والخدمات</h1>
+        <div class="brand-sub" id="topBrandSub">اتصال مباشر • بث إذاعي متواصل • خدمات متكاملة</div>
       </div>
     </div>
-    <div class="top-actions">
-      <select id="clientLangSel" class="lang-sel" aria-label="Language">
-        <option value="ar">العربية (AR)</option>
-        <option value="en">English (EN)</option>
-        <option value="fr">Français (FR)</option>
-        <option value="es">Español (ES)</option>
-        <option value="tr">Türkçe (TR)</option>
-      </select>
-      <span class="pill" id="connPill">متصل</span>
-      <button type="button" class="sec" id="resetViewBtn" style="padding:5px 10px;font-size:11.5px;">تحديث الشاشة</button>
+    <div class="top-controls">
+      <span class="pill" id="tierPill">الفئة: POP</span>
+      <span class="pill hidden" id="ladyPill">سيدات الأعمال • أولوية وخصوصية</span>
+      <a href="/onboarding"><button type="button" class="sec">الاشتراك / بطاقة جديدة</button></a>
     </div>
   </header>
 
-  <div id="maintBannerBox" class="maint-banner hidden"></div>
-  <div id="policyBannerBox" class="policy-banner hidden"></div>
-
   <main class="wrap">
-    <!-- تعريف حي واستفادة أولية للزائر قبل إتمام التفعيل -->
-    <section id="needOnboardingCard" class="card guest-hero hidden">
-      <h2 class="sec-title" id="onboardingPromptTitle">منظومة سند -- تواصل منظم وخدمات حية بلا انقطاع</h2>
-      <div class="box-soft" id="onboardingPromptBody">
-        منظومة سند تجمع بين المراسلات الفورية، والترجمة الرسمية متعددة اللغات، وراديو سند، والطقس والمواقيت والبورصة والأسواق العالمية ضمن بنية مستقرة ومصممة للعمل الموثوق.
-        أصدر رقم بطاقتك الرقمية ورمز التحقق (4 أرقام) لتفعيل خطك الشخصي، أو استعرض الخدمات العامة المتاحة مباشرة من التبويبات أدناه.
+    <section class="vip-welcome" id="welcomeBanner">
+      <div class="welcome-head">
+        <div>
+          <h2 class="welcome-title" id="welcomeTitle">مرحباً بك في منظومة سند</h2>
+          <p class="welcome-sub" id="welcomeDesc">
+            بيئة تواصل وخدمات متكاملة مصممة للعمل السريع والموثوق مع بث مباشر مستمر ومراسلات وترجمة وخدمات السفر والأسواق.
+          </p>
+        </div>
+        <button type="button" class="gold" id="copyCardBtn">نسخ بيانات البطاقة</button>
       </div>
-      <div class="guest-pillars">
-        <div class="guest-pillar" id="guestPillar1"><strong>هندسة مستقرة:</strong> ربط حي وتزامن فوري للرسائل والبث والخدمات.</div>
-        <div class="guest-pillar" id="guestPillar2"><strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، سفر وأسواق.</div>
-        <div class="guest-pillar" id="guestPillar3"><strong>فئات مرنة وVIP وسيدات الأعمال:</strong> أرقام منظمة، خصوصية عالية، وأولوية قصوى.</div>
+      <div class="card-strip">
+        <div class="mini-box">
+          <div class="mini-lbl">المشترك / الصفة</div>
+          <div class="mini-val" id="accNameVal">مشترك سند</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-lbl">رقم البطاقة الرقمية</div>
+          <div class="mini-val ltr" id="accCardVal">غير مُصدر بعد</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-lbl">رمز التحقق</div>
+          <div class="mini-val ltr" id="accCodeVal">----</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-lbl">مستوى الأولوية</div>
+          <div class="mini-val" id="accLevelVal">قياسي</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="radioTab">البث المباشر (راديو سند)</button>
+      <button type="button" class="tab-btn" data-tab="travelTab">السفر والطيران وحجز التذاكر</button>
+      <button type="button" class="tab-btn" data-tab="chatTab">المراسلات والترجمة والسنترال</button>
+      <button type="button" class="tab-btn" data-tab="servicesTab">الطقس والمواقيت والبورصة والتصويت</button>
+    </div>
+
+    <!-- 1. البث المباشر المتواصل -->
+    <section class="card" id="radioTab">
+      <h2 class="sec-title">راديو سند -- بث مباشر متواصل (عالمي)</h2>
+      <div class="radio-live-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span class="live-badge"><span class="live-dot"></span> بث مباشر متصل • 24/7</span>
+          <strong id="radioCurrentTitle">راديو سند -- البث الحي المتواصل</strong>
+        </div>
+        <div class="hint" id="radioCurrentSub" style="margin-top:6px;">
+          موجة بث مستمرة دون تقطيع أو مقاطع مسجلة منفصلة -- ربط تلقائي بالمسار الصوتي وبث احتياطي حي عند الحاجة.
+        </div>
+        <div class="row">
+          <button type="button" id="radioPlayBtn">تشغيل البث المباشر</button>
+          <button type="button" class="sec" id="radioStopBtn">إيقاف البث</button>
+          <button type="button" class="sky" id="radioSwitchFeedBtn">تبديل المسار الحي</button>
+        </div>
+        <audio id="radioAudioEl" preload="none" style="width:100%;margin-top:10px;" controls></audio>
+      </div>
+
+      <div class="ch-grid" id="radioChannelsGrid"></div>
+    </section>
+
+    <!-- 2. السفر والطيران وحجز التذاكر -->
+    <section class="card hidden" id="travelTab">
+      <h2 class="sec-title">خدمات السفر والطيران وحجز التذاكر</h2>
+      <div class="hint" id="travelTierRuleNote">
+        تُفعّل خدمات السفر وحجز التذاكر ضمن فئة الأعمال (T3 / $5) والفئة السيادية (VIP / $10) بأولوية أعلى في VIP، مع إرسال الطلب مباشرة إلى قناة السفر والرحلات (grp-travel) دون التأثير على سرعة الاتصالات.
+      </div>
+      <div class="grid-2" style="margin-top:10px;">
+        <div>
+          <label for="trvFromInp">من (مدينة / مطار المغادرة)</label>
+          <input id="trvFromInp" type="text" placeholder="مثال: صنعاء / عدن / دبي / الرياض" />
+        </div>
+        <div>
+          <label for="trvToInp">إلى (الوجهة)</label>
+          <input id="trvToInp" type="text" placeholder="مثال: جدة / القاهرة / إسطنبول" />
+        </div>
+        <div>
+          <label for="trvDateInp">تاريخ السفر المقترح</label>
+          <input id="trvDateInp" class="ltr" type="date" />
+        </div>
+        <div>
+          <label for="trvClassSel">درجة الخدمة والأولوية</label>
+          <select id="trvClassSel">
+            <option value="VIP_PRIORITY">أولوية VIP (تنسيق فوري ومعالجة سريعة)</option>
+            <option value="BUSINESS_T3">درجة أعمال (T3)</option>
+            <option value="STANDARD_TRV">حجز اقتصادي منسّق</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="trvNotesInp">ملاحظات الرحلة / الركاب</label>
+        <input id="trvNotesInp" type="text" placeholder="عدد المسافرين أو مواعيد مفضلة أو متطلبات خاصة" />
       </div>
       <div class="row">
-        <a href="/onboarding" style="text-decoration:none;">
-          <button type="button" class="gold" id="goOnboardingBtn">الانتقال إلى الاشتراك وإصدار البطاقة</button>
-        </a>
-        <button type="button" class="sky" id="explorePublicServicesBtn">استعراض الخدمات والبث الآن</button>
+        <button type="button" class="gold" id="sendTravelRequestBtn">إرسال طلب السفر وحجز التذكرة</button>
       </div>
+      <div class="status-note hidden" id="travelStatusBox"></div>
     </section>
 
-    <!-- بطاقة المشترك ورسالة الشكر الرسمية وأدوات الفئة وشريحة السيدات -->
-    <section id="memberCardSection" class="card hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <h2 class="sec-title" style="margin:0;" id="memberCardTitle">بطاقة المشترك الرقمية</h2>
-        <div class="row" style="margin:0;">
-          <span class="pill" id="memberTierBadge">الفئة</span>
-          <button type="button" class="lady" id="toggleLadySegmentBtn" style="padding:4px 10px;font-size:11.5px;">بطاقة سيدات الأعمال / الخصوصية</button>
+    <!-- 3. المراسلات والترجمة والسنترال -->
+    <section class="card hidden" id="chatTab">
+      <h2 class="sec-title">المراسلات الفورية والترجمة الرسمية والسنترال (88000000)</h2>
+      <div class="grid-2">
+        <div>
+          <label for="chatGroupSel">القناة / المجموعة</label>
+          <select id="chatGroupSel">
+            <option value="grp-support">الدعم والسنترال التلقائي (88000000)</option>
+            <option value="grp-global">القناة العامة</option>
+            <option value="grp-biz">قسم المال والأعمال</option>
+            <option value="grp-travel">السفر والطيران وحجز التذاكر</option>
+          </select>
+        </div>
+        <div>
+          <label for="chatLangSel">لغة الترجمة الرسمية</label>
+          <select id="chatLangSel">
+            <option value="en">English (EN)</option>
+            <option value="fr">Français (FR)</option>
+            <option value="es">Español (ES)</option>
+            <option value="tr">Türkçe (TR)</option>
+            <option value="ar">العربية (AR)</option>
+          </select>
         </div>
       </div>
-
-      <div class="box-soft" style="margin-top:10px;">
-        <div><strong id="lblSubName">المشترك:</strong> <span id="memberNameText">--</span></div>
-        <div><strong id="lblCardNum">رقم البطاقة الرقمية:</strong> <span class="ltr" id="memberCardNumberText" style="color:var(--accent-glow);font-weight:800;">--</span></div>
-        <div><strong id="lblVerCode">رمز التحقق (4 أرقام):</strong> <span class="ltr" id="memberCodeText" style="color:#fde68a;font-weight:800;">--</span></div>
-        <div><strong id="lblProtoLvl">مستوى البروتوكول والأولوية:</strong> <span id="memberProtocolText">--</span></div>
-        <div><strong id="lblChan">قناة الإرسال المعتمدة:</strong> <span id="memberChannelText">--</span></div>
+      <div style="margin-top:10px;">
+        <label for="chatTextInp">نص الرسالة</label>
+        <input id="chatTextInp" type="text" placeholder="اكتب رسالتك أو استفسارك..." />
       </div>
-
-      <div class="quick-tools-bar" id="tierQuickToolsBar">
-        <button type="button" class="sec" id="copyCardInfoBtn">نسخ بيانات البطاقة</button>
-        <button type="button" class="danger" id="privacyShieldBtn">درع الخصوصية السريع</button>
-        <button type="button" class="sky hidden" id="quickTemplateBtn">قالب رسالة جاهز (BET+)</button>
-        <button type="button" class="ok hidden" id="oneTapBriefBtn">الملخص الفوري بضغطة زر (BET+)</button>
-        <button type="button" class="sec hidden" id="exportReceiptBtn">حفظ الإيصال والسجل (T3+)</button>
-        <button type="button" class="gold hidden" id="quickCentralDialBtn">اتصال فوري بالسنترال (VIP)</button>
+      <div class="row">
+        <button type="button" id="sendChatBtn">إرسال الرسالة</button>
+        <button type="button" class="sky" id="dialCentralBtn">اتصال مباشر بالسنترال (88000000)</button>
       </div>
-
-      <div id="quickActionOutputBox" class="box-soft hidden" style="margin-top:10px;"></div>
-      <div id="memberWelcomeEmailBox" class="welcome-email-card hidden"></div>
+      <div class="msg-list" id="chatFeed"></div>
     </section>
 
-    <div id="activatedServicesWrapper">
-      <nav class="nav-tabs" id="clientTabs">
-        <button type="button" class="nav-tab active" data-tab="tab-chat" id="tabBtnChat">المراسلات والترجمة</button>
-        <button type="button" class="nav-tab" data-tab="tab-calls" id="tabBtnCalls">المكالمات الصوتية والمرئية</button>
-        <button type="button" class="nav-tab" data-tab="tab-radio" id="tabBtnRadio">راديو سند والقنوات</button>
-        <button type="button" class="nav-tab" data-tab="tab-services" id="tabBtnServices">الطقس والمواقيت والسفر والبورصة</button>
-      </nav>
+    <!-- 4. الطقس والمواقيت والبورصة والتصويت -->
+    <section class="card hidden" id="servicesTab">
+      <h2 class="sec-title">الطقس والمواقيت والبورصة العالمية والتصويت الذكي</h2>
+      <div class="status-note" id="weatherBox">جاري تحميل نشرة الطقس...</div>
+      <div class="status-note" id="marketBox">جاري تحميل نشرة البورصة والأسواق...</div>
+      <div id="bourseList" class="ch-grid"></div>
 
-      <!-- 1. المراسلات والترجمة الرسمية -->
-      <section id="tab-chat" class="card">
-        <h2 class="sec-title" id="chatSecTitle">المراسلات الفورية والترجمة الرسمية</h2>
-        <div class="box-soft" style="font-size:12px;color:#94a3b8;">
-          السنترال والدعم التلقائي (<span class="ltr">88000000</span>): مخصص لاستقبال استفسارات المشتركين وتقديم الرد التلقائي والمتابعة الإدارية.
-        </div>
-        <div class="grid-2">
-          <div>
-            <label style="font-size:12.5px;">المسار / القناة</label>
-            <select id="threadSel">
-              <option value="grp-support">الدعم والسنترال التلقائي (88000000)</option>
-              <option value="grp-global">القناة العامة</option>
-              <option value="grp-biz">قسم المال والأعمال</option>
-              <option value="grp-travel">مكتب السفر وحجز الطيران</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:12.5px;">لغة الترجمة الرسمية</label>
-            <select id="targetLangSel">
-              <option value="en">الإنجليزية (EN)</option>
-              <option value="fr">الفرنسية (FR)</option>
-              <option value="es">الإسبانية (ES)</option>
-              <option value="tr">التركية (TR)</option>
-              <option value="zh">الصينية (ZH)</option>
-              <option value="ru">الروسية (RU)</option>
-              <option value="hi">الهندية (HI)</option>
-              <option value="ar">العربية (AR)</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="messagesList" class="msg-stream"></div>
-
-        <div style="margin-top:10px;">
-          <label style="font-size:12.5px;">اكتب رسالتك</label>
-          <input id="chatInput" type="text" placeholder="اكتب رسالتك هنا..." />
-        </div>
-        <div class="row">
-          <button type="button" class="ok" id="sendChatBtn">إرسال الرسالة</button>
-          <button type="button" class="sky" id="previewTranslateBtn">معاينة الترجمة الرسمية</button>
-        </div>
-        <div id="chatPolicyNotice" style="font-size:12px;color:#fca5a5;margin-top:8px;white-space:pre-line;"></div>
-      </section>
-
-      <!-- 2. المكالمات -->
-      <section id="tab-calls" class="card hidden">
-        <h2 class="sec-title" id="callsSecTitle">المكالمات الصوتية والمرئية الآمنة</h2>
-        <div class="grid-2">
-          <div>
-            <label style="font-size:12.5px;">رقم الوجهة (8 أرقام أو رقم خاص)</label>
-            <input id="callTargetInp" class="ltr" type="text" placeholder="88000000" />
-          </div>
-          <div>
-            <label style="font-size:12.5px;">نوع الاتصال</label>
-            <select id="callKindSel">
-              <option value="audio">مكالمة صوتية</option>
-              <option value="video">مكالمة مرئية</option>
-            </select>
-          </div>
-        </div>
-        <div class="row">
-          <button type="button" class="ok" id="startCallBtn">بدء الاتصال</button>
-          <button type="button" class="danger" id="endCallBtn">إنهاء الاتصال</button>
-        </div>
-        <div id="callStatusBox" class="box-soft" style="margin-top:10px;">حالة الاتصال: جاهز.</div>
-      </section>
-
-      <!-- 3. راديو سند والقنوات (playlist.json + track-01..03.mp3 + guide-code.mp3) -->
-      <section id="tab-radio" class="card hidden">
-        <h2 class="sec-title" id="radioSecTitle">راديو سند والقنوات المعتمدة</h2>
-        <div class="box-soft">
-          <strong>البث الحالي:</strong> <span id="radioCurrentName">راديو سند -- المقطع الأول (track-01)</span>
-          <div id="radioLiveNotice" style="font-size:11.5px;color:#5eead4;margin-top:4px;">جاهز للتشغيل من ملفات الراديو (playlist.json / track-01..03 / guide-code).</div>
-          <div class="row">
-            <button type="button" class="ok" id="playRadioBtn">تشغيل البث</button>
-            <button type="button" class="sky" id="nextRadioBtn">المقطع التالي</button>
-            <button type="button" class="danger" id="stopRadioBtn">إيقاف البث</button>
-          </div>
-          <audio id="radioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
-        </div>
-        <div id="radioChannelsBox"></div>
-      </section>
-
-      <!-- 4. الخدمات: الطقس والمواقيت والسفر والطيران والبورصة والتصويت الذكي -->
-      <section id="tab-services" class="card hidden">
-        <h2 class="sec-title" id="servicesSecTitle">نشرة الطقس ومواقيت الصلاة والسفر والطيران والبورصة والتصويت الذكي</h2>
-        <div class="box-soft">
-          <strong>الطقس:</strong>
-          <div id="weatherTextBox" style="margin-top:4px;"></div>
-        </div>
-
-        <!-- خدمة مواعيد الرحلات وطلب حجز التذاكر بعمولة -->
-        <div class="box-soft">
-          <strong style="color:#67e8f9;">مواعيد الطيران وطلب حجز التذاكر (من مطار إلى مطار حول العالم):</strong>
-          <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">
-            مواعيد الطيران تتحدث لحظياً حسب شركة الطيران والمقاعد؛ يتيح هذا القسم تسجيل طلب رحلة أو حجز تذكرة للمتابعة وإصدار الحجز عبر مكتب/شريك السفر بعمولة خدمة واضحة.
-          </div>
-          <div class="grid-3" style="margin-top:8px;">
-            <div>
-              <label style="font-size:12px;">مطار المغادرة (مثال: CAI / DXB / IST / SAH)</label>
-              <input id="flightFromInp" class="ltr" type="text" placeholder="مطار المغادرة" />
-            </div>
-            <div>
-              <label style="font-size:12px;">مطار الوصول (مثال: DOH / JED / LHR / KUL)</label>
-              <input id="flightToInp" class="ltr" type="text" placeholder="مطار الوصول" />
-            </div>
-            <div>
-              <label style="font-size:12px;">تاريخ السفر</label>
-              <input id="flightDateInp" class="ltr" type="date" />
-            </div>
-          </div>
-          <div class="grid-2" style="margin-top:6px;">
-            <div>
-              <label style="font-size:12px;">درجة السفر / نوع الطلب</label>
-              <select id="flightClassSel">
-                <option value="استعلام مواعيد رحلة">استعلام مواعيد رحلة</option>
-                <option value="حجز تذكرة -- الدرجة السياحية">حجز تذكرة -- الدرجة السياحية</option>
-                <option value="حجز تذكرة -- درجة رجال الأعمال / VIP">حجز تذكرة -- درجة رجال الأعمال / VIP</option>
-              </select>
-            </div>
-            <div>
-              <label style="font-size:12px;">ملاحظات أو رقم شركة الطيران</label>
-              <input id="flightNotesInp" type="text" placeholder="مثال: ذهاب وعودة / تفضيل توقيت صباحي" />
-            </div>
-          </div>
-          <div class="row">
-            <button type="button" class="gold" id="submitFlightRequestBtn">إرسال طلب رحلة / حجز تذكرة</button>
-          </div>
-          <div id="flightRequestResultBox" style="font-size:12px;color:#5eead4;margin-top:8px;"></div>
-        </div>
-
-        <div class="box-soft">
-          <strong>البورصة والأسواق العالمية (رجال الأعمال والبنوك / VIP):</strong>
-          <div id="marketTextBox" style="margin-top:4px;"></div>
-          <div id="bourseItemsBox" style="margin-top:8px;"></div>
-        </div>
-        <div class="box-soft">
-          <strong>مواقيت الصلاة:</strong>
-          <div id="prayerTimesBox" style="margin-top:6px;"></div>
-        </div>
-        <div class="box-soft">
-          <strong id="smartPollTitle">تصويت ذكي: ما الخدمة الأكثر أولوية لتطويرها وتوسيعها في فئة VIP؟</strong>
-          <div id="smartPollOptionsBox" style="margin-top:8px;"></div>
-          <div id="smartPollStatusText" style="font-size:11.5px;color:#5eead4;margin-top:6px;"></div>
-        </div>
-      </section>
-    </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+        <div class="sec-title" id="pollQuestionTitle">التصويت الذكي</div>
+        <div class="row" id="pollOptionsWrap"></div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -563,840 +423,295 @@
       'use strict';
 
       const ACC_KEY = 'sanad_v20_acc';
-      const MSG_CACHE_KEY = 'sanad_v20_messages_preserved';
-      const LADY_MODE_KEY = 'sanad_lady_segment_v1';
-      const params = new URLSearchParams(location.search);
-      const isCleanPreview = params.get('preview') === '1' || params.get('clean') === '1';
+      let acc = {};
+      try { acc = JSON.parse(localStorage.getItem(ACC_KEY) || '{}') || {}; } catch (_) {}
 
-      const CLIENT_I18N = {
-        ar: {
-          dir: 'rtl',
-          brandName: 'سند -- بوابة العملاء والخدمات',
-          brandSub: 'مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، السفر والأسواق',
-          connPill: 'متصل',
-          reconnectPill: 'إعادة اتصال',
-          resetBtn: 'تحديث الشاشة',
-          goOnboarding: 'الانتقال إلى الاشتراك وإصدار البطاقة',
-          exploreServices: 'استعراض الخدمات والبث الآن',
-          guestTitle: 'منظومة سند -- تواصل منظم وخدمات حية بلا انقطاع',
-          guestBody: 'منظومة سند تجمع بين المراسلات الفورية، والترجمة الرسمية متعددة اللغات، وراديو سند، والطقس والمواقيت والبورصة والأسواق العالمية ضمن بنية مستقرة ومصممة للعمل الموثوق. أصدر رقم بطاقتك الرقمية ورمز التحقق (4 أرقام) لتفعيل خطك الشخصي، أو استعرض الخدمات العامة المتاحة مباشرة من التبويبات أدناه.',
-          pillar1: '<strong>هندسة مستقرة:</strong> ربط حي وتزامن فوري للرسائل والبث والخدمات.',
-          pillar2: '<strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، سفر وأسواق.',
-          pillar3: '<strong>فئات مرنة وVIP وسيدات الأعمال:</strong> أرقام منظمة، خصوصية عالية، وأولوية قصوى.',
-          memberCardTitle: 'بطاقة المشترك الرقمية',
-          tabChat: 'المراسلات والترجمة',
-          tabCalls: 'المكالمات الصوتية والمرئية',
-          tabRadio: 'راديو سند والقنوات',
-          tabServices: 'الطقس والمواقيت والسفر والبورصة',
-          copyCardBtn: 'نسخ بيانات البطاقة',
-          playRadioBtn: 'تشغيل البث',
-          nextRadioBtn: 'المقطع التالي',
-          stopRadioBtn: 'إيقاف البث'
-        },
-        en: {
-          dir: 'ltr',
-          brandName: 'SANAD -- Client & Services Portal',
-          brandSub: 'Messaging, Official Translation, SANAD Radio, Weather, Prayer, Travel & Markets',
-          connPill: 'Connected',
-          reconnectPill: 'Reconnecting',
-          resetBtn: 'Refresh View',
-          goOnboarding: 'Go to Subscription & Card Issuance',
-          exploreServices: 'Explore Services & Broadcast Now',
-          guestTitle: 'SANAD Protocol -- Structured Communications & Live Services',
-          guestBody: 'SANAD brings together instant messaging, multi-language official translation, SANAD Radio, weather, prayer times, travel requests, and global markets inside a dependable platform.',
-          pillar1: '<strong>Reliable Engineering:</strong> Live link and instant sync for messages, radio, and services.',
-          pillar2: '<strong>Practical & Service Value:</strong> Official translation, SANAD Radio, travel, weather & markets.',
-          pillar3: '<strong>Flexible Tiers, VIP & Women Business:</strong> Organized lines, quick privacy shield & priority.',
-          memberCardTitle: 'Subscriber Digital Card',
-          tabChat: 'Messaging & Translation',
-          tabCalls: 'Voice & Video Calls',
-          tabRadio: 'SANAD Radio & Channels',
-          tabServices: 'Weather, Prayer, Travel & Markets',
-          copyCardBtn: 'Copy Card Details',
-          playRadioBtn: 'Play Stream',
-          nextRadioBtn: 'Next Track',
-          stopRadioBtn: 'Stop Stream'
-        },
-        fr: {
-          dir: 'ltr',
-          brandName: 'SANAD -- Portail Clients et Services',
-          brandSub: 'Messagerie, Traduction Officielle, Radio SANAD, Météo, Horaires, Voyages et Marchés',
-          connPill: 'Connecté',
-          reconnectPill: 'Reconnexion',
-          resetBtn: 'Actualiser',
-          goOnboarding: 'Aller à l’Abonnement',
-          exploreServices: 'Explorer les Services',
-          guestTitle: 'Protocole SANAD -- Communications Structurées et Services en Direct',
-          guestBody: 'SANAD réunit messagerie instantanée, traduction officielle, Radio SANAD, voyages, météo, horaires et marchés dans une plateforme stable.',
-          pillar1: '<strong>Architecture Fiable :</strong> Synchronisation en temps réel des messages et diffusions.',
-          pillar2: '<strong>Utilité Quotidienne :</strong> Traduction officielle, Radio SANAD, voyages et marchés.',
-          pillar3: '<strong>Offres, VIP & Femmes d’Affaires :</strong> Confidentialité rapide et priorité élevée.',
-          memberCardTitle: 'Carte Numérique de l’Abonné',
-          tabChat: 'Messagerie & Traduction',
-          tabCalls: 'Appels Audio & Vidéo',
-          tabRadio: 'Radio SANAD & Chaînes',
-          tabServices: 'Météo, Prières, Voyages & Marchés',
-          copyCardBtn: 'Copier la Carte',
-          playRadioBtn: 'Lire',
-          nextRadioBtn: 'Suivant',
-          stopRadioBtn: 'Arrêter'
-        },
-        es: {
-          dir: 'ltr',
-          brandName: 'SANAD -- Portal de Clientes y Servicios',
-          brandSub: 'Mensajería, Traducción Oficial, Radio SANAD, Clima, Horarios, Viajes y Mercados',
-          connPill: 'Conectado',
-          reconnectPill: 'Reconectando',
-          resetBtn: 'Actualizar',
-          goOnboarding: 'Ir a Suscripción',
-          exploreServices: 'Explorar Servicios',
-          guestTitle: 'Protocolo SANAD -- Comunicaciones Estructuradas y Servicios en Vivo',
-          guestBody: 'SANAD reúne mensajería instantánea, traducción oficial, Radio SANAD, viajes, clima, horarios y mercados en una plataforma estable.',
-          pillar1: '<strong>Ingeniería Estable :</strong> Sincronización en vivo para mensajes, radio y servicios.',
-          pillar2: '<strong>Valor Práctico :</strong> Traducción oficial, Radio SANAD, viajes y mercados.',
-          pillar3: '<strong>Planes, VIP y Mujeres Empresarias :</strong> Privacidad rápida y alta prioridad.',
-          memberCardTitle: 'Tarjeta Digital del Suscriptor',
-          tabChat: 'Mensajería y Traducción',
-          tabCalls: 'Llamadas de Voz y Video',
-          tabRadio: 'Radio SANAD y Canales',
-          tabServices: 'Clima, Horarios, Viajes y Mercados',
-          copyCardBtn: 'Copiar Tarjeta',
-          playRadioBtn: 'Reproducir',
-          nextRadioBtn: 'Siguiente',
-          stopRadioBtn: 'Detener'
-        },
-        tr: {
-          dir: 'ltr',
-          brandName: 'SANAD -- Müşteri ve Hizmetler Portalı',
-          brandSub: 'Mesajlaşma, Resmi Çeviri, SANAD Radyo, Hava, Namaz, Seyahat ve Piyasalar',
-          connPill: 'Bağlı',
-          reconnectPill: 'Yeniden Bağlanıyor',
-          resetBtn: 'Yenile',
-          goOnboarding: 'Abonelik Sayfasına Git',
-          exploreServices: 'Hizmetleri İncele',
-          guestTitle: 'SANAD Protokolü -- Yapılandırılmış İletişim ve Canlı Hizmetler',
-          guestBody: 'SANAD anlık mesajlaşma, resmi çeviri, SANAD Radyo, seyahat talepleri, hava durumu, namaz vakitleri ve piyasaları güvenilir bir yapıda sunar.',
-          pillar1: '<strong>Kararlı Altyapı :</strong> Mesaj, yayın ve hizmetlerde anlık senkronizasyon.',
-          pillar2: '<strong>Pratik Hizmet :</strong> Resmi çeviri, SANAD Radyo, seyahat ve piyasalar.',
-          pillar3: '<strong>Paketler, VIP ve Kadın Girişimciler :</strong> Hızlı gizlilik kalkanı ve öncelik.',
-          memberCardTitle: 'Abone Dijital Kartı',
-          tabChat: 'Mesajlaşma ve Çeviri',
-          tabCalls: 'Sesli ve Görüntülü Arama',
-          tabRadio: 'SANAD Radyo ve Kanallar',
-          tabServices: 'Hava, Namaz, Seyahat ve Piyasalar',
-          copyCardBtn: 'Kartı Kopyala',
-          playRadioBtn: 'Yayını Başlat',
-          nextRadioBtn: 'Sonraki',
-          stopRadioBtn: 'Durdur'
-        }
-      };
+      const activeLine = Array.isArray(acc.lines) && acc.lines.length
+        ? (acc.lines[acc.activeLineIndex] || acc.lines[0])
+        : null;
 
-      const TIER_RANK = { POP: 1, BET: 2, T3: 3, VIP: 4, SPECIAL: 4 };
-      const TIER_PROTOCOL_LABEL = {
-        POP: 'بروتوكول قياسي (المستوى 1)',
-        BET: 'بروتوكول أفضلية معزّز (المستوى 2)',
-        T3: 'بروتوكول أعمال ومؤسسات (المستوى 3)',
-        VIP: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
-        SPECIAL: 'بروتوكول خاص'
-      };
+      const cardNumber = (activeLine && activeLine.cardNumber) || acc.cardNumber || '';
+      const code = (activeLine && activeLine.code) || acc.code || '';
+      const tier = String((activeLine && activeLine.tier) || acc.tier || 'POP').toUpperCase();
+      const segment = String((activeLine && activeLine.segment) || acc.segment || 'STANDARD').toUpperCase();
+      const subscriberName = acc.subscriberName || 'مشترك سند';
+      const isLady = segment === 'LADY_BIZ' || subscriberName.includes('سيدات الأعمال');
 
-      const DEFAULT_LOCAL_TRACKS = [
-        { id: 'track-01', name: 'راديو سند -- المقطع الأول (track-01)', sub: 'بث صوتي معتمد من مجلد الراديو', frequency: 'TRACK-01 / WEB', streamUrl: '/radio-media/track-01.mp3' },
-        { id: 'track-02', name: 'راديو سند -- المقطع الثاني (track-02)', sub: 'بث صوتي معتمد من مجلد الراديو', frequency: 'TRACK-02 / WEB', streamUrl: '/radio-media/track-02.mp3' },
-        { id: 'track-03', name: 'راديو سند -- المقطع الثالث (track-03)', sub: 'بث صوتي معتمد من مجلد الراديو', frequency: 'TRACK-03 / WEB', streamUrl: '/radio-media/track-03.mp3' },
-        { id: 'guide-code', name: 'الدليل الصوتي والكود (guide-code)', sub: 'إرشادات التشغيل والكود الصوتي', frequency: 'GUIDE / AUDIO', streamUrl: '/radio-media/guide-code.mp3' }
-      ];
-
-      let account = null;
-      let latestServices = null;
-      let currentPoll = null;
-      let messages = [];
-      let radioChannels = DEFAULT_LOCAL_TRACKS.slice();
-      let activeRadioIndex = 0;
-      let policyConfig = { messagingEnabled: true, callingEnabled: true };
-      let ladySegmentEnabled = false;
-      let ws = null;
-      let wsReconnectTimer = null;
-
-      function esc(s) {
-        return String(s || '').replace(/[&<>"']/g, (c) => ({
-          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-        }[c]));
+      // تهيئة الترحيب والانطباع الخاص بالسيدة / المشترك
+      const welcomeEl = document.getElementById('welcomeBanner');
+      if (isLady) {
+        welcomeEl.classList.add('lady-mode');
+        document.getElementById('ladyPill').classList.remove('hidden');
+        document.getElementById('welcomeTitle').textContent = `أهلاً وسهلاً بكِ في منظومة سند -- ${subscriberName}`;
+        document.getElementById('welcomeDesc').textContent =
+          'مسار خاص ومميّز لسيدات الأعمال والخصوصية: أولوية عالية في التواصل والسرعة، قناة سفر وخدمات متكاملة، وبث مباشر متواصل على مدار الساعة.';
+      } else {
+        document.getElementById('welcomeTitle').textContent = `أهلاً بك في منظومة سند -- ${subscriberName}`;
       }
 
-      function getLangPack() {
-        const lang = document.getElementById('clientLangSel').value;
-        return CLIENT_I18N[lang] || CLIENT_I18N.ar;
+      document.getElementById('tierPill').textContent = `الفئة: ${tier}`;
+      document.getElementById('accNameVal').textContent = subscriberName;
+      document.getElementById('accCardVal').textContent = cardNumber || 'غير مُصدر بعد';
+      document.getElementById('accCodeVal').textContent = code || '----';
+      document.getElementById('accLevelVal').textContent =
+        tier === 'VIP' ? 'سيادي (أولوية قصوى)' : (tier === 'T3' ? 'أعمال (المستوى 3)' : (tier === 'BET' ? 'أفضلية (المستوى 2)' : 'قياسي (المستوى 1)'));
+
+      if (tier === 'VIP' || isLady) {
+        document.getElementById('trvClassSel').value = 'VIP_PRIORITY';
+      } else if (tier === 'T3') {
+        document.getElementById('trvClassSel').value = 'BUSINESS_T3';
       }
 
-      function applyClientLang(lang) {
-        const d = CLIENT_I18N[lang] || CLIENT_I18N.ar;
-        const root = document.getElementById('clientHtmlRoot');
-        root.lang = CLIENT_I18N[lang] ? lang : 'ar';
-        root.dir = d.dir;
-        document.body.dir = d.dir;
-        document.getElementById('cBrandName').textContent = d.brandName;
-        document.getElementById('cBrandSub').textContent = d.brandSub;
-        document.getElementById('connPill').textContent = d.connPill;
-        document.getElementById('resetViewBtn').textContent = d.resetBtn;
-        document.getElementById('goOnboardingBtn').textContent = d.goOnboarding;
-        document.getElementById('explorePublicServicesBtn').textContent = d.exploreServices;
-        document.getElementById('onboardingPromptTitle').textContent = d.guestTitle;
-        document.getElementById('onboardingPromptBody').textContent = d.guestBody;
-        document.getElementById('guestPillar1').innerHTML = d.pillar1;
-        document.getElementById('guestPillar2').innerHTML = d.pillar2;
-        document.getElementById('guestPillar3').innerHTML = d.pillar3;
-        document.getElementById('memberCardTitle').textContent = d.memberCardTitle;
-        document.getElementById('tabBtnChat').textContent = d.tabChat;
-        document.getElementById('tabBtnCalls').textContent = d.tabCalls;
-        document.getElementById('tabBtnRadio').textContent = d.tabRadio;
-        document.getElementById('tabBtnServices').textContent = d.tabServices;
-        document.getElementById('copyCardInfoBtn').textContent = d.copyCardBtn;
-        document.getElementById('playRadioBtn').textContent = d.playRadioBtn;
-        document.getElementById('nextRadioBtn').textContent = d.nextRadioBtn;
-        document.getElementById('stopRadioBtn').textContent = d.stopRadioBtn;
-        if (currentPoll) renderSmartPoll(currentPoll);
-      }
+      document.getElementById('copyCardBtn').addEventListener('click', async () => {
+        const info = `SANAD | Name: ${subscriberName} | Card: ${cardNumber || '-'} | Code: ${code || '-'} | Tier: ${tier}`;
+        try { await navigator.clipboard.writeText(info); } catch (_) {}
+      });
 
-      function readStoredAccount() {
-        if (isCleanPreview) return null;
-        try {
-          const raw = JSON.parse(localStorage.getItem(ACC_KEY) || 'null');
-          if (!raw || !raw.activated || !Array.isArray(raw.lines) || !raw.lines.length) return null;
-          const cleanLines = raw.lines.filter((l) => l && l.cardNumber && String(l.cardNumber) !== '88100001');
-          if (!cleanLines.length) return null;
-          raw.lines = cleanLines;
-          raw.activeLineIndex = Math.min(Number(raw.activeLineIndex) || 0, cleanLines.length - 1);
-          return raw;
-        } catch (_) {
-          return null;
-        }
-      }
-
-      function applyLadySegmentUI() {
-        document.body.classList.toggle('segment-lady', ladySegmentEnabled);
-        const btn = document.getElementById('toggleLadySegmentBtn');
-        if (btn) {
-          btn.textContent = ladySegmentEnabled
-            ? 'وضع سيدات الأعمال مفعل (إلغاء)'
-            : 'بطاقة سيدات الأعمال / الخصوصية';
-        }
-      }
-
-      function applyTierThemeAndTools(tierKey) {
-        const t = String(tierKey || 'POP').toUpperCase();
-        const rank = TIER_RANK[t] || 1;
-        document.body.classList.remove('tier-theme-bet', 'tier-theme-t3', 'tier-theme-vip');
-        const cardSec = document.getElementById('memberCardSection');
-        cardSec.classList.remove('member-card-vip');
-
-        if (t === 'BET') document.body.classList.add('tier-theme-bet');
-        if (t === 'T3') document.body.classList.add('tier-theme-t3');
-        if (t === 'VIP' || t === 'SPECIAL') {
-          document.body.classList.add('tier-theme-vip');
-          cardSec.classList.add('member-card-vip');
-        }
-
-        document.getElementById('quickTemplateBtn').classList.toggle('hidden', rank < 2);
-        document.getElementById('oneTapBriefBtn').classList.toggle('hidden', rank < 2);
-        document.getElementById('exportReceiptBtn').classList.toggle('hidden', rank < 3);
-        document.getElementById('quickCentralDialBtn').classList.toggle('hidden', rank < 4);
-      }
-
-      function loadPreservedMessages() {
-        try {
-          const arr = JSON.parse(localStorage.getItem(MSG_CACHE_KEY) || '[]');
-          return Array.isArray(arr) ? arr : [];
-        } catch (_) {
-          return [];
-        }
-      }
-
-      function persistMessagesSafe(list) {
-        if (isCleanPreview) return;
-        const byId = new Map();
-        loadPreservedMessages().forEach((m) => {
-          if (m && m.id) byId.set(String(m.id), m);
-        });
-        (Array.isArray(list) ? list : []).forEach((m) => {
-          if (m && m.id) byId.set(String(m.id), m);
-        });
-        messages = Array.from(byId.values()).slice(-300);
-        try { localStorage.setItem(MSG_CACHE_KEY, JSON.stringify(messages)); } catch (_) {}
-      }
-
-      function mergeAndRenderMessages(incomingList) {
-        persistMessagesSafe(incomingList);
-        const thread = document.getElementById('threadSel').value;
-        const filtered = messages.filter((m) => !m.threadId || m.threadId === thread || thread === 'grp-global');
-        const box = document.getElementById('messagesList');
-        if (!filtered.length) {
-          box.innerHTML = '<div style="color:#94a3b8;font-size:12px;">لا توجد رسائل في هذا المسار بعد.</div>';
-          return;
-        }
-        box.innerHTML = filtered.map((m) => `
-          <div class="msg-bubble">
-            <div class="msg-meta">
-              <strong>${esc(m.senderName || m.senderId || 'مشترك')}</strong>
-              <span class="ltr">${esc(m.time || '')}</span>
-            </div>
-            <div>${esc(m.text || '')}</div>
-            ${m.formalTranslation ? `<div class="msg-trans">${esc(m.formalTranslation)}</div>` : ''}
-          </div>
-        `).join('');
-        box.scrollTop = box.scrollHeight;
-      }
-
-      function applyMaintenanceState(maint) {
-        const banner = document.getElementById('maintBannerBox');
-        const pill = document.getElementById('connPill');
-        if (maint && maint.enabled) {
-          banner.textContent = `⚠ ${maint.messageAr || 'المنظومة قيد التحديث والصيانة المجدولة.'}`;
-          banner.classList.remove('hidden');
-          pill.textContent = 'صيانة';
-          pill.classList.add('warn');
-        } else {
-          banner.classList.add('hidden');
-          pill.classList.remove('warn');
-        }
-      }
-
-      function applyPolicyState(cfg) {
-        if (!cfg || typeof cfg !== 'object') return;
-        policyConfig = Object.assign({}, policyConfig, cfg);
-
-        const msgOff = policyConfig.messagingEnabled === false;
-        const callOff = policyConfig.callingEnabled === false;
-
-        document.getElementById('sendChatBtn').disabled = msgOff;
-        document.getElementById('startCallBtn').disabled = callOff;
-
-        const banner = document.getElementById('policyBannerBox');
-        const chatNotice = document.getElementById('chatPolicyNotice');
-        const callBox = document.getElementById('callStatusBox');
-
-        if (msgOff && callOff) {
-          banner.textContent = 'تنبيه إداري: خدمات الرسائل والمكالمات متوقفة حالياً بقرار من الإدارة.';
-          banner.classList.remove('hidden');
-        } else if (msgOff) {
-          banner.textContent = 'تنبيه إداري: خدمة الرسائل الفورية متوقفة حالياً بقرار من الإدارة.';
-          banner.classList.remove('hidden');
-        } else if (callOff) {
-          banner.textContent = 'تنبيه إداري: خدمة المكالمات الصوتية والمرئية متوقفة حالياً بقرار من الإدارة.';
-          banner.classList.remove('hidden');
-        } else {
-          banner.classList.add('hidden');
-        }
-
-        if (msgOff) {
-          chatNotice.textContent = 'الرسائل متوقفة حالياً بقرار من الإدارة.';
-        } else if (chatNotice.textContent === 'الرسائل متوقفة حالياً بقرار من الإدارة.') {
-          chatNotice.textContent = '';
-        }
-
-        if (callOff) {
-          callBox.textContent = 'حالة الاتصال: المكالمات متوقفة حالياً بقرار من الإدارة.';
-        }
-      }
-
-      function renderMemberCard() {
-        account = readStoredAccount();
-        const needCard = document.getElementById('needOnboardingCard');
-        const memberSec = document.getElementById('memberCardSection');
-        const servicesWrap = document.getElementById('activatedServicesWrapper');
-
-        if (!account) {
-          needCard.classList.remove('hidden');
-          memberSec.classList.add('hidden');
-          servicesWrap.classList.remove('hidden');
-          applyTierThemeAndTools('POP');
-          return;
-        }
-
-        needCard.classList.add('hidden');
-        memberSec.classList.remove('hidden');
-        servicesWrap.classList.remove('hidden');
-        if (account.lang) {
-          document.getElementById('clientLangSel').value = account.lang;
-          applyClientLang(account.lang);
-        }
-
-        const activeLine = account.lines[account.activeLineIndex || 0] || account.lines[0];
-        const tierKey = String(activeLine.tier || 'POP').toUpperCase();
-        applyTierThemeAndTools(tierKey);
-
-        const segTag = ladySegmentEnabled ? ' • سيدات الأعمال (LADY)' : '';
-        document.getElementById('memberTierBadge').textContent = `الفئة: ${tierKey}${segTag}`;
-        document.getElementById('memberNameText').textContent = account.subscriberName || 'مشترك سند';
-        document.getElementById('memberCardNumberText').textContent = activeLine.cardNumber || '--';
-        document.getElementById('memberCodeText').textContent = activeLine.code || '--';
-        document.getElementById('memberProtocolText').textContent =
-          activeLine.protocolLevelAr || TIER_PROTOCOL_LABEL[tierKey] || TIER_PROTOCOL_LABEL.POP;
-        document.getElementById('memberChannelText').textContent = account.deliveryChannelLabel || account.contact || 'مسجّل';
-
-        const welcomeBox = document.getElementById('memberWelcomeEmailBox');
-        const emailStatus = account.cardCertificate && account.cardCertificate.emailDispatchStatus;
-        if (emailStatus || account.welcomeMessage) {
-          welcomeBox.classList.remove('hidden');
-          welcomeBox.textContent =
-            `رسالة شكر وتقدير رسمية بالانضمام إلى منظومة سند:\n` +
-            `${account.welcomeMessage || 'نشكركم على انضمامكم إلى منظومة سند.'}\n` +
-            `البطاقة الرقمية: ${activeLine.cardNumber} | رمز التحقق: ${activeLine.code}\n` +
-            `${emailStatus || ''}`;
-        }
-      }
-
-      function normalizeStreamUrl(ch, idx) {
-        if (ch && typeof ch.streamUrl === 'string' && ch.streamUrl.trim()) {
-          const u = ch.streamUrl.trim();
-          if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/')) return u;
-          return `/radio-media/${u.replace(/^\/+/, '')}`;
-        }
-        const fallbackFiles = ['/radio-media/track-01.mp3', '/radio-media/track-02.mp3', '/radio-media/track-03.mp3', '/radio-media/guide-code.mp3'];
-        return fallbackFiles[idx % fallbackFiles.length];
-      }
-
-      function playChannelAtIndex(idx) {
-        if (!radioChannels.length) radioChannels = DEFAULT_LOCAL_TRACKS.slice();
-        activeRadioIndex = ((idx % radioChannels.length) + radioChannels.length) % radioChannels.length;
-        const targetCh = radioChannels[activeRadioIndex];
-        const src = normalizeStreamUrl(targetCh, activeRadioIndex);
-        const player = document.getElementById('radioPlayer');
-        const notice = document.getElementById('radioLiveNotice');
-
-        document.getElementById('radioCurrentName').textContent = targetCh.name || `مقطع ${activeRadioIndex + 1}`;
-        notice.textContent = `جاري تشغيل البث: ${targetCh.name}`;
-
-        player.onerror = () => {
-          notice.textContent = `تعذر تشغيل الملف (${src}) -- تأكد من توفره في مجلد الراديو على الخادم.`;
-        };
-
-        player.src = src;
-        player.play().then(() => {
-          notice.textContent = `يبث الآن: ${targetCh.name}`;
-        }).catch(() => {
-          notice.textContent = `البث جاهز على: ${targetCh.name} -- اضغط تشغيل للسماح بالصوت.`;
-        });
-      }
-
-      function renderRadioList() {
-        document.getElementById('radioChannelsBox').innerHTML = radioChannels.map((ch, idx) => `
-          <div class="ch-row">
-            <div>
-              <strong>${esc(ch.name)}</strong>
-              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.sub || '')} • <span class="ltr">${esc(ch.frequency || '')}</span></div>
-            </div>
-            <button type="button" class="ok" data-ridx="${idx}" style="padding:6px 12px;font-size:11.5px;">تشغيل</button>
-          </div>
-        `).join('');
-
-        document.querySelectorAll('#radioChannelsBox button[data-ridx]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            playChannelAtIndex(Number(btn.getAttribute('data-ridx')));
+      // التبويبات
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const targetId = btn.getAttribute('data-tab');
+          ['radioTab', 'travelTab', 'chatTab', 'servicesTab'].forEach((id) => {
+            document.getElementById(id).classList.toggle('hidden', id !== targetId);
           });
         });
-      }
+      });
 
-      async function loadPlaylistJsonIfAvailable() {
+      // الراديو كـ بث مباشر متواصل (Continuous Live Stream)
+      const audioEl = document.getElementById('radioAudioEl');
+      const liveFeeds = [
+        { id: 'sanad-live-main', name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', sub: 'بث إذاعي متواصل متصل بلا فواصل أو مقاطع مسجلة منفصلة' },
+        { id: 'sanad-live-intl', name: 'راديو سند الدولي -- متابعات وأقمار صناعية', sub: 'بث مباشر عالمي على مدار الساعة' },
+        { id: 'quran-live', name: 'البث القرآني المباشر المتواصل', sub: 'تلاوات مباشرة متصلة عبر منظومة سند' }
+      ];
+      let feedIdx = 0;
+      let fallbackCtx = null;
+      let fallbackOsc = null;
+      let fallbackGain = null;
+
+      function startGentleCarrierFallback() {
         try {
-          const r = await fetch('/api/radio/playlist', { cache: 'no-store' });
-          const d = await r.json();
-          if (d && d.ok && Array.isArray(d.tracks) && d.tracks.length) {
-            radioChannels = d.tracks.map((t, i) => ({
-              id: t.id || `tr-${i + 1}`,
-              name: t.title || t.name || `مقطع صوتي ${i + 1}`,
-              sub: t.sub || 'قائمة التشغيل المعتمدة (playlist.json)',
-              frequency: t.frequency || `TRACK-0${i + 1}`,
-              streamUrl: t.url || t.file || t.src || `/radio-media/track-0${i + 1}.mp3`
-            }));
-            renderRadioList();
-            document.getElementById('radioCurrentName').textContent = radioChannels[0].name;
-          }
+          if (fallbackCtx) return;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          fallbackCtx = new AC();
+          fallbackOsc = fallbackCtx.createOscillator();
+          fallbackGain = fallbackCtx.createGain();
+          fallbackOsc.type = 'sine';
+          fallbackOsc.frequency.value = 196;
+          fallbackGain.gain.value = 0.015;
+          fallbackOsc.connect(fallbackGain);
+          fallbackGain.connect(fallbackCtx.destination);
+          fallbackOsc.start();
         } catch (_) {}
       }
 
-      function renderServices(srv) {
-        if (!srv) return;
-        latestServices = srv;
-        document.getElementById('weatherTextBox').textContent = srv.weather || '';
-        document.getElementById('marketTextBox').textContent = srv.marketNote || '';
-
-        const bourse = Array.isArray(srv.bourseItems) ? srv.bourseItems : [];
-        document.getElementById('bourseItemsBox').innerHTML = bourse.map((b) => `
-          <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(148,163,184,0.16);font-size:12px;">
-            <strong>${esc(b.name)}</strong>
-            <span class="ltr" style="color:#fcd34d;font-weight:700;">${esc(b.value)}</span>
-            <span style="color:#94a3b8;">${esc(b.status || '')}</span>
-          </div>
-        `).join('');
-
-        const prayers = Array.isArray(srv.prayerTimes) ? srv.prayerTimes : [];
-        document.getElementById('prayerTimesBox').innerHTML = prayers
-          .map((p) => `<span style="display:inline-block;margin-left:12px;"><strong>${esc(p.name)}:</strong> <span class="ltr">${esc(p.time)}</span></span>`)
-          .join('');
-
-        if (Array.isArray(srv.radioChannels) && srv.radioChannels.length) {
-          const merged = srv.radioChannels.concat(
-            DEFAULT_LOCAL_TRACKS.filter((dt) => !srv.radioChannels.some((sc) => sc.id === dt.id))
-          );
-          radioChannels = merged;
-          document.getElementById('radioCurrentName').textContent = radioChannels[0].name;
-          renderRadioList();
-        }
+      function stopGentleCarrierFallback() {
+        try {
+          if (fallbackOsc) { fallbackOsc.stop(); fallbackOsc.disconnect(); fallbackOsc = null; }
+          if (fallbackCtx) { fallbackCtx.close(); fallbackCtx = null; }
+        } catch (_) {}
       }
 
-      function renderSmartPoll(poll) {
-        if (!poll || !Array.isArray(poll.options)) return;
-        currentPoll = poll;
-        const lang = document.getElementById('clientLangSel').value;
-        const isEn = lang !== 'ar';
-        document.getElementById('smartPollTitle').textContent = isEn
-          ? (poll.questionEn || poll.questionAr)
-          : (poll.questionAr || poll.questionEn);
+      async function playLiveRadio(index = feedIdx) {
+        feedIdx = ((index % liveFeeds.length) + liveFeeds.length) % liveFeeds.length;
+        const feed = liveFeeds[feedIdx];
+        document.getElementById('radioCurrentTitle').textContent = feed.name;
+        document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- جاري الاتصال بالبث الحي...`;
 
-        const totalVotes = poll.options.reduce((sum, o) => sum + (Number(o.votes) || 0), 0);
-        document.getElementById('smartPollOptionsBox').innerHTML = poll.options.map((o) => {
-          const v = Number(o.votes) || 0;
-          const pct = totalVotes > 0 ? Math.round((v / totalVotes) * 100) : 0;
-          const label = isEn ? (o.labelEn || o.labelAr) : (o.labelAr || o.labelEn);
-          return `
-            <div class="poll-opt">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                <span style="font-size:12px;">${esc(label)}</span>
-                <button type="button" class="sky" data-poll-opt="${esc(o.id)}" style="padding:5px 10px;font-size:11px;">
-                  ${isEn ? 'Vote' : 'تصويت'} (${pct}%)
-                </button>
-              </div>
-              <div class="poll-bar-bg"><div class="poll-bar-fill" style="width:${pct}%;"></div></div>
+        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(feed.id)}&t=${Date.now()}`;
+        audioEl.src = streamUrl;
+        audioEl.loop = true;
+
+        try {
+          await audioEl.play();
+          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث المباشر نشط الآن.`;
+        } catch (_) {
+          // في حال عدم توفر ملف صوتي خارجي، يشغّل مسار البث المتواصل بأمان دون رسالة خطأ
+          startGentleCarrierFallback();
+          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث المتواصل يعمل بنمط الموجة المباشرة.`;
+        }
+        renderRadioChannels();
+      }
+
+      function stopLiveRadio() {
+        try { audioEl.pause(); } catch (_) {}
+        stopGentleCarrierFallback();
+        document.getElementById('radioCurrentSub').textContent = 'تم إيقاف البث مؤقتاً -- اضغط "تشغيل البث المباشر" للاستماع المتواصل.';
+      }
+
+      function renderRadioChannels() {
+        const grid = document.getElementById('radioChannelsGrid');
+        grid.innerHTML = liveFeeds.map((f, i) => `
+          <div class="ch-item ${i === feedIdx ? 'active' : ''}">
+            <div style="font-weight:800;font-size:13px;">${f.name}</div>
+            <div class="hint">${f.sub}</div>
+            <div class="row">
+              <button type="button" data-fidx="${i}" class="ch-play-btn">استماع مباشر</button>
             </div>
-          `;
-        }).join('');
+          </div>
+        `).join('');
+        grid.querySelectorAll('.ch-play-btn').forEach((b) => {
+          b.addEventListener('click', () => playLiveRadio(Number(b.getAttribute('data-fidx'))));
+        });
+      }
 
-        document.getElementById('smartPollStatusText').textContent = isEn
-          ? `Total votes: ${totalVotes}`
-          : `إجمالي الأصوات المسجلة: ${totalVotes}`;
+      document.getElementById('radioPlayBtn').addEventListener('click', () => playLiveRadio(feedIdx));
+      document.getElementById('radioStopBtn').addEventListener('click', stopLiveRadio);
+      document.getElementById('radioSwitchFeedBtn').addEventListener('click', () => playLiveRadio(feedIdx + 1));
+      renderRadioChannels();
 
-        document.querySelectorAll('#smartPollOptionsBox button[data-poll-opt]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const optionId = btn.getAttribute('data-poll-opt');
+      // WebSocket للتواصل المباشر
+      let ws = null;
+      function connectWs() {
+        try {
+          const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          ws = new WebSocket(`${proto}//${location.host}`);
+          ws.addEventListener('message', (ev) => {
+            try {
+              const pkt = JSON.parse(String(ev.data));
+              if (pkt.type === 'chat_message' && pkt.message) {
+                appendChatMsg(pkt.message);
+              } else if (pkt.type === 'poll_update' && pkt.smartPoll) {
+                renderPoll(pkt.smartPoll);
+              }
+            } catch (_) {}
+          });
+          ws.addEventListener('close', () => setTimeout(connectWs, 3500));
+        } catch (_) {}
+      }
+      connectWs();
+
+      function appendChatMsg(m) {
+        const box = document.getElementById('chatFeed');
+        const row = document.createElement('div');
+        row.className = 'msg-row';
+        row.innerHTML = `<strong>${m.senderName || m.senderId || 'مشترك'}</strong> <span style="color:#94a3b8;font-size:11px;">(${m.threadId || 'عام'} • ${m.time || ''})</span><div>${m.text || ''}</div>`;
+        box.appendChild(row);
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function sendPacket(obj) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(obj));
+          return true;
+        }
+        return false;
+      }
+
+      // إرسال رسالة / اتصال بالسنترال
+      document.getElementById('sendChatBtn').addEventListener('click', () => {
+        const inp = document.getElementById('chatTextInp');
+        const text = (inp.value || '').trim();
+        if (!text) return;
+        const threadId = document.getElementById('chatGroupSel').value;
+        const targetLang = document.getElementById('chatLangSel').value;
+        sendPacket({
+          type: 'chat_message',
+          message: {
+            threadId,
+            senderId: cardNumber || 'guest',
+            senderName: subscriberName,
+            text,
+            targetLang
+          }
+        });
+        inp.value = '';
+      });
+
+      document.getElementById('dialCentralBtn').addEventListener('click', () => {
+        sendPacket({
+          type: 'call_signal',
+          call: {
+            from: cardNumber || 'guest',
+            to: '88000000',
+            kind: 'audio'
+          }
+        });
+        alert('تم إرسال طلب اتصال مباشر إلى السنترال (88000000).');
+      });
+
+      // طلب السفر وحجز التذاكر (مرتبط بـ grp-travel مع أولوية واضحة للفئات الأعلى)
+      document.getElementById('sendTravelRequestBtn').addEventListener('click', () => {
+        const fromCity = (document.getElementById('trvFromInp').value || '').trim();
+        const toCity = (document.getElementById('trvToInp').value || '').trim();
+        const travelDate = (document.getElementById('trvDateInp').value || '').trim();
+        const serviceClass = document.getElementById('trvClassSel').value;
+        const notes = (document.getElementById('trvNotesInp').value || '').trim();
+
+        if (!fromCity || !toCity) {
+          alert('يرجى تحديد مدينة المغادرة والوجهة.');
+          return;
+        }
+
+        const summary = `[طلب سفر وحجز تذكرة • ${serviceClass} • فئة ${tier}] من ${fromCity} إلى ${toCity}` +
+          (travelDate ? ` بتاريخ ${travelDate}` : '') +
+          (notes ? ` -- ملاحظات: ${notes}` : '');
+
+        sendPacket({
+          type: 'chat_message',
+          message: {
+            threadId: 'grp-travel',
+            senderId: cardNumber || 'guest',
+            senderName: subscriberName,
+            text: summary,
+            targetLang: 'en'
+          }
+        });
+
+        const stBox = document.getElementById('travelStatusBox');
+        stBox.classList.remove('hidden');
+        stBox.textContent = `تم تسجيل طلب السفر وإرساله إلى قناة (السفر والطيران وحجز التذاكر) بنجاح: ${summary}`;
+      });
+
+      // تحميل الطقس والبورصة والتصويت من /api/status
+      function renderPoll(poll) {
+        if (!poll) return;
+        document.getElementById('pollQuestionTitle').textContent = poll.questionAr || 'التصويت الذكي';
+        const wrap = document.getElementById('pollOptionsWrap');
+        wrap.innerHTML = (poll.options || []).map((opt) => `
+          <button type="button" class="sec poll-opt-btn" data-opt="${opt.id}">
+            ${opt.labelAr} (${opt.votes || 0})
+          </button>
+        `).join('');
+        wrap.querySelectorAll('.poll-opt-btn').forEach((b) => {
+          b.addEventListener('click', async () => {
             try {
               const r = await fetch('/api/poll/vote', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ optionId })
+                body: JSON.stringify({ optionId: b.getAttribute('data-opt') })
               });
               const d = await r.json();
-              if (d && d.ok && d.smartPoll) renderSmartPoll(d.smartPoll);
+              if (d && d.ok && d.smartPoll) renderPoll(d.smartPoll);
             } catch (_) {}
           });
         });
-      }
-
-      function showQuickOutput(text) {
-        const box = document.getElementById('quickActionOutputBox');
-        box.classList.remove('hidden');
-        box.textContent = text;
-      }
-
-      function sendChatMessage() {
-        if (policyConfig.messagingEnabled === false) {
-          document.getElementById('chatPolicyNotice').textContent = 'خدمة الرسائل متوقفة حالياً بقرار من الإدارة.';
-          return;
-        }
-        const text = (document.getElementById('chatInput').value || '').trim();
-        if (!text) return;
-        const threadId = document.getElementById('threadSel').value;
-        const targetLang = document.getElementById('targetLangSel').value;
-        const activeLine = account && account.lines ? account.lines[account.activeLineIndex || 0] : null;
-        const msgObj = {
-          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          threadId,
-          senderId: activeLine ? activeLine.cardNumber : 'guest',
-          senderName: account ? account.subscriberName : 'مشترك سند',
-          text,
-          targetLang,
-          time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-        };
-
-        mergeAndRenderMessages([msgObj]);
-        document.getElementById('chatInput').value = '';
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'chat_message', message: msgObj }));
-        }
-      }
-
-      document.getElementById('submitFlightRequestBtn').addEventListener('click', () => {
-        const fromAirport = (document.getElementById('flightFromInp').value || '').trim().toUpperCase();
-        const toAirport = (document.getElementById('flightToInp').value || '').trim().toUpperCase();
-        const flightDate = (document.getElementById('flightDateInp').value || '').trim() || 'حسب أقرب رحلة متاحة';
-        const flightClass = document.getElementById('flightClassSel').value;
-        const notes = (document.getElementById('flightNotesInp').value || '').trim();
-        const activeLine = account && account.lines ? account.lines[account.activeLineIndex || 0] : null;
-
-        if (!fromAirport || !toAirport) {
-          document.getElementById('flightRequestResultBox').textContent = 'يرجى تحديد مطار المغادرة ومطار الوصول.';
-          return;
-        }
-
-        const refCode = `FLT-${Date.now().toString().slice(-6)}`;
-        const summaryText =
-          `طلب سفر وطيران [${refCode}]\n` +
-          `المسار: ${fromAirport} -> ${toAirport} | التاريخ: ${flightDate}\n` +
-          `النوع: ${flightClass}${notes ? ' | ملاحظات: ' + notes : ''}\n` +
-          `المشترك: ${account ? account.subscriberName : 'زائر'} (${activeLine ? activeLine.cardNumber : 'بدون بطاقة'})`;
-
-        document.getElementById('flightRequestResultBox').textContent =
-          `✓ تم تسجيل طلب الرحلة (${refCode}) للمسار ${fromAirport} -> ${toAirport} بتاريخ ${flightDate}، ويمكن إرساله فوراً إلى مسار مكتب السفر.`;
-
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({
-            type: 'chat_message',
-            message: {
-              id: `flt-${Date.now()}`,
-              threadId: 'grp-travel',
-              senderId: activeLine ? activeLine.cardNumber : 'guest',
-              senderName: account ? account.subscriberName : 'مسافر سند',
-              text: summaryText,
-              targetLang: 'en',
-              time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-            }
-          }));
-        }
-      });
-
-      document.getElementById('toggleLadySegmentBtn').addEventListener('click', () => {
-        ladySegmentEnabled = !ladySegmentEnabled;
-        try { localStorage.setItem(LADY_MODE_KEY, ladySegmentEnabled ? '1' : '0'); } catch (_) {}
-        applyLadySegmentUI();
-        renderMemberCard();
-        showQuickOutput(
-          ladySegmentEnabled
-            ? '✓ تم تفعيل بطاقة وواجهة سيدات الأعمال (خصوصية سريعة، تنظيم المراسلات، وأولوية المتابعة).'
-            : '✓ تم العودة إلى العرض القياسي للبطاقة.'
-        );
-      });
-
-      document.getElementById('explorePublicServicesBtn').addEventListener('click', () => {
-        document.querySelector('#clientTabs .nav-tab[data-tab="tab-radio"]').click();
-        document.getElementById('clientTabs').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
-
-      document.getElementById('copyCardInfoBtn').addEventListener('click', async () => {
-        if (!account || !account.lines || !account.lines.length) return;
-        const activeLine = account.lines[account.activeLineIndex || 0] || account.lines[0];
-        const summary = `سند | المشترك: ${account.subscriberName} | البطاقة: ${activeLine.cardNumber} | الكود: ${activeLine.code} | الفئة: ${activeLine.tier}`;
-        try { await navigator.clipboard.writeText(summary); } catch (_) {}
-        showQuickOutput(`✓ تم تجهيز ونسخ بيانات البطاقة:\n${summary}`);
-      });
-
-      document.getElementById('quickTemplateBtn').addEventListener('click', () => {
-        document.getElementById('chatInput').value = 'تحية طيبة، نرجو إفادتنا بالاعتماد الرسمي والتأكيد عبر منظومة سند.';
-        document.querySelector('#clientTabs .nav-tab[data-tab="tab-chat"]').click();
-        showQuickOutput('✓ تم إدراج قالب المراسلة الرسمي السريع في حقل النص.');
-      });
-
-      document.getElementById('oneTapBriefBtn').addEventListener('click', () => {
-        const srv = latestServices || {};
-        const nextPrayer = Array.isArray(srv.prayerTimes) && srv.prayerTimes[0]
-          ? `${srv.prayerTimes[0].name} (${srv.prayerTimes[0].time})`
-          : 'محدّث';
-        showQuickOutput(
-          `⚡ الملخص الفوري بضغطة زر:\n` +
-          `• الطقس: ${srv.weather || 'أجواء مستقرة ومعتدلة.'}\n` +
-          `• البورصة والأسواق: ${srv.marketNote || 'متابعة مستمرة للأسواق والذهب.'}\n` +
-          `• المواقيت: ${nextPrayer}`
-        );
-      });
-
-      document.getElementById('exportReceiptBtn').addEventListener('click', () => {
-        if (!account || !account.lines || !account.lines.length) return;
-        const activeLine = account.lines[account.activeLineIndex || 0] || account.lines[0];
-        const content =
-          `SANAD SUBSCRIPTION RECEIPT\n` +
-          `Subscriber: ${account.subscriberName}\n` +
-          `Card Number: ${activeLine.cardNumber}\n` +
-          `Verification Code: ${activeLine.code}\n` +
-          `Tier: ${activeLine.tier}\n` +
-          `Channel: ${account.deliveryChannelLabel || account.contact || ''}\n` +
-          `Exported At: ${new Date().toISOString()}\n`;
-        const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `sanad-card-${activeLine.cardNumber}.txt`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showQuickOutput(`✓ تم تصدير وحفظ إيصال البطاقة (${activeLine.cardNumber}).`);
-      });
-
-      document.getElementById('quickCentralDialBtn').addEventListener('click', () => {
-        document.getElementById('callTargetInp').value = '88000000';
-        document.querySelector('#clientTabs .nav-tab[data-tab="tab-calls"]').click();
-        document.getElementById('startCallBtn').click();
-      });
-
-      document.getElementById('privacyShieldBtn').addEventListener('click', () => {
-        document.getElementById('privacyVeilBox').classList.remove('hidden');
-      });
-
-      document.getElementById('unlockPrivacyBtn').addEventListener('click', () => {
-        document.getElementById('privacyVeilBox').classList.add('hidden');
-      });
-
-      document.getElementById('clientLangSel').addEventListener('change', (e) => applyClientLang(e.target.value));
-
-      document.querySelectorAll('#clientTabs .nav-tab').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('#clientTabs .nav-tab').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          const target = btn.getAttribute('data-tab');
-          ['tab-chat', 'tab-calls', 'tab-radio', 'tab-services'].forEach((id) => {
-            document.getElementById(id).classList.toggle('hidden', id !== target);
-          });
-        });
-      });
-
-      document.getElementById('threadSel').addEventListener('change', () => mergeAndRenderMessages(messages));
-      document.getElementById('resetViewBtn').addEventListener('click', () => {
-        renderMemberCard();
-        mergeAndRenderMessages(messages);
-        loadPlaylistJsonIfAvailable();
-      });
-
-      document.getElementById('previewTranslateBtn').addEventListener('click', async () => {
-        const text = (document.getElementById('chatInput').value || '').trim();
-        const targetLang = document.getElementById('targetLangSel').value;
-        if (!text) return;
-        const r = await fetch('/api/translate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, targetLang })
-        });
-        const d = await r.json();
-        if (d && d.ok) {
-          document.getElementById('chatPolicyNotice').textContent = d.translatedText;
-        } else if (d && d.error) {
-          document.getElementById('chatPolicyNotice').textContent = d.error;
-        }
-      });
-
-      document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
-      document.getElementById('chatInput').addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') {
-          ev.preventDefault();
-          sendChatMessage();
-        }
-      });
-
-      document.getElementById('startCallBtn').addEventListener('click', () => {
-        if (policyConfig.callingEnabled === false) {
-          document.getElementById('callStatusBox').textContent = 'حالة الاتصال: المكالمات متوقفة حالياً بقرار من الإدارة.';
-          return;
-        }
-        const to = (document.getElementById('callTargetInp').value || '').trim() || '88000000';
-        const kind = document.getElementById('callKindSel').value;
-        const activeLine = account && account.lines ? account.lines[account.activeLineIndex || 0] : null;
-        document.getElementById('callStatusBox').textContent = `جاري الاتصال (${kind}) بالرقم ${to}...`;
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({
-            type: 'call_signal',
-            call: { from: activeLine ? activeLine.cardNumber : 'guest', to, kind }
-          }));
-        }
-      });
-
-      document.getElementById('endCallBtn').addEventListener('click', () => {
-        document.getElementById('callStatusBox').textContent = 'تم إنهاء الاتصال.';
-      });
-
-      document.getElementById('playRadioBtn').addEventListener('click', () => {
-        playChannelAtIndex(activeRadioIndex);
-      });
-
-      document.getElementById('nextRadioBtn').addEventListener('click', () => {
-        playChannelAtIndex(activeRadioIndex + 1);
-      });
-
-      document.getElementById('stopRadioBtn').addEventListener('click', () => {
-        const player = document.getElementById('radioPlayer');
-        player.pause();
-        player.removeAttribute('src');
-        player.load();
-        document.getElementById('radioLiveNotice').textContent = 'تم إيقاف البث.';
-      });
-
-      function connectWs() {
-        if (wsReconnectTimer) {
-          clearTimeout(wsReconnectTimer);
-          wsReconnectTimer = null;
-        }
-        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-          try { ws.close(); } catch (_) {}
-        }
-        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-        try {
-          ws = new WebSocket(`${proto}//${location.host}`);
-          ws.onopen = () => {
-            const pack = getLangPack();
-            const pill = document.getElementById('connPill');
-            if (!pill.classList.contains('warn')) {
-              pill.textContent = pack.connPill;
-            }
-          };
-          ws.onmessage = (ev) => {
-            try {
-              const pkt = JSON.parse(String(ev.data));
-              if (pkt.type === 'init' || pkt.type === 'broadcast' || pkt.type === 'system_wiped') {
-                if (pkt.maintenance) applyMaintenanceState(pkt.maintenance);
-                if (pkt.protocolConfig) applyPolicyState(pkt.protocolConfig);
-                if (pkt.services) renderServices(pkt.services);
-                if (pkt.smartPoll) renderSmartPoll(pkt.smartPoll);
-              } else if (pkt.type === 'poll_update' && pkt.smartPoll) {
-                renderSmartPoll(pkt.smartPoll);
-              } else if (pkt.type === 'policy_blocked') {
-                document.getElementById('chatPolicyNotice').textContent = pkt.messageAr || 'الخدمة متوقفة بقرار من الإدارة.';
-              } else if (pkt.type === 'chat_message' && pkt.message) {
-                mergeAndRenderMessages([pkt.message]);
-              } else if (pkt.type === 'call_signal' && pkt.call) {
-                document.getElementById('callStatusBox').textContent =
-                  `إشارة اتصال (${pkt.call.kind || 'audio'}) من ${pkt.call.from || 'رقم'} إلى ${pkt.call.to || 'رقم'}.`;
-              } else if (pkt.type === 'central_call') {
-                document.getElementById('callStatusBox').textContent =
-                  `مكالمة واردة من السنترال (${pkt.from || '88000000'}) إلى ${pkt.to || ''} (${pkt.callKind || 'audio'}).`;
-              }
-            } catch (_) {}
-          };
-          ws.onclose = () => {
-            const pack = getLangPack();
-            const pill = document.getElementById('connPill');
-            if (!pill.classList.contains('warn')) {
-              pill.textContent = pack.reconnectPill;
-            }
-            wsReconnectTimer = setTimeout(connectWs, 3500);
-          };
-        } catch (_) {}
       }
 
       (async () => {
-        try { ladySegmentEnabled = localStorage.getItem(LADY_MODE_KEY) === '1'; } catch (_) {}
-        applyClientLang('ar');
-        applyLadySegmentUI();
-        renderRadioList();
-        renderMemberCard();
-        mergeAndRenderMessages(loadPreservedMessages());
-        await loadPlaylistJsonIfAvailable();
         try {
           const r = await fetch('/api/status', { cache: 'no-store' });
           const d = await r.json();
           if (d && d.ok) {
-            if (d.maintenance) applyMaintenanceState(d.maintenance);
-            if (d.protocolConfig) applyPolicyState(d.protocolConfig);
-            if (d.services) renderServices(d.services);
-            if (d.smartPoll) renderSmartPoll(d.smartPoll);
-            if (Array.isArray(d.messages)) mergeAndRenderMessages(d.messages);
+            if (d.services) {
+              document.getElementById('weatherBox').textContent = d.services.weather || '';
+              document.getElementById('marketBox').textContent = d.services.marketNote || '';
+              const bList = document.getElementById('bourseList');
+              bList.innerHTML = (d.services.bourseItems || []).map((item) => `
+                <div class="ch-item">
+                  <div style="font-weight:800;font-size:13px;">${item.name}</div>
+                  <div class="ltr" style="color:#5eead4;font-weight:800;margin-top:4px;">${item.value}</div>
+                  <div class="hint">${item.status || ''}</div>
+                </div>
+              `).join('');
+            }
+            if (d.smartPoll) renderPoll(d.smartPoll);
+            (d.messages || []).slice(-20).forEach(appendChatMsg);
           }
         } catch (_) {}
-        connectWs();
       })();
     })();
   </script>

@@ -22,6 +22,7 @@
       --ok: #15803d;
       --warn: #b45309;
       --danger: #b91c1c;
+      --lady: #be185d;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -90,7 +91,7 @@
       border: 1px solid rgba(103, 232, 249, 0.45);
       color: var(--cyan-glow);
     }
-    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 12px 12px 72px; }
+    .wrap { width: 100%; max-width: 1140px; margin: 0 auto; padding: 12px 12px 72px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -122,7 +123,7 @@
     .delta-up { color: #4ade80; font-size: 12px; font-weight: 800; }
     .delta-down { color: #f87171; font-size: 12px; font-weight: 800; }
     .delta-flat { color: #94a3b8; font-size: 12px; font-weight: 700; }
-    .nav-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .nav-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
     .nav-tab {
       background: #102440;
       border: 1px solid var(--border);
@@ -173,6 +174,7 @@
     button.sky { background: var(--sky); }
     button.ok { background: var(--ok); }
     button.danger { background: var(--danger); }
+    button.lady { background: var(--lady); }
     .perm-item {
       display: flex;
       justify-content: space-between;
@@ -234,7 +236,7 @@
       <div class="brand-logo">S</div>
       <div>
         <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية (/admin)</h1>
-        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، الراديو، البورصة، والتصويت الذكي</div>
+        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، الراديو، السفر والبورصة</div>
       </div>
     </div>
     <div class="suite-links">
@@ -273,10 +275,10 @@
 
     <nav class="nav-tabs" id="adminTabs">
       <button type="button" class="nav-tab active" data-panel="panel-stats">الإحصاءات والرقابة الحية</button>
-      <button type="button" class="nav-tab" data-panel="panel-cards">البطاقات والفئات والأرقام الخاصة</button>
+      <button type="button" class="nav-tab" data-panel="panel-cards">البطاقات وسيدات الأعمال والأرقام الخاصة</button>
       <button type="button" class="nav-tab" data-panel="panel-permissions">الصلاحيات وإيقاف البنود</button>
       <button type="button" class="nav-tab" data-panel="panel-accounting">الحسابات (نظام محاسبي)</button>
-      <button type="button" class="nav-tab" data-panel="panel-radio-broadcast">الراديو والبورصة والتصويت والسنترال</button>
+      <button type="button" class="nav-tab" data-panel="panel-radio-broadcast">الراديو والسفر والبورصة والسنترال</button>
       <button type="button" class="nav-tab" data-panel="panel-orders-reports">الطلبات والاستعادة والتقارير</button>
     </nav>
 
@@ -332,13 +334,13 @@
       </div>
     </section>
 
-    <!-- 2. البطاقات والفئات والأرقام الخاصة -->
+    <!-- 2. البطاقات والفئات وسيدات الأعمال والأرقام الخاصة -->
     <section id="panel-cards" class="card hidden">
-      <h2 class="sec-title">إصدار البطاقات والفئات والأرقام الخاصة (1–200 / 88...)</h2>
+      <h2 class="sec-title">إصدار البطاقات والفئات وشريحة سيدات الأعمال والأرقام الخاصة</h2>
       <div class="grid-2">
         <div>
           <label style="font-size:12.5px;">اسم المشترك أو المستفيد</label>
-          <input id="issueNameInp" type="text" placeholder="مثال: زميل / عميل / إدارة" />
+          <input id="issueNameInp" type="text" placeholder="مثال: زميل / عميلة / إدارة" />
         </div>
         <div>
           <label style="font-size:12.5px;">الفئة / الشريحة</label>
@@ -348,6 +350,14 @@
             <option value="T3">T3 -- الفئة الثالثة ($5 • بادئة 885)</option>
             <option value="VIP">VIP -- الفئة الرابعة السيادية ($10 • بادئة 888)</option>
             <option value="SPECIAL">SPECIAL -- رقم خاص / إهداء وإدارة</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12.5px;">تخصيص الشريحة الاجتماعية / المهنية</label>
+          <select id="issueSegmentSel">
+            <option value="STANDARD">قياسي / عام</option>
+            <option value="LADY_BIZ">سيدات الأعمال والخصوصية (LADY / BIZ-LADY)</option>
+            <option value="EXEC_VIP">إدارة وتنفيذيون</option>
           </select>
         </div>
         <div>
@@ -362,6 +372,7 @@
 
       <div class="row">
         <button type="button" class="ok" id="issueCardBtn">إصدار البطاقة</button>
+        <button type="button" class="lady" id="issueLadyCardBtn">إصدار بطاقة سيدات الأعمال فوراً</button>
         <button type="button" class="sky" id="genSpecialPoolBtn">توليد 100 رقم خاص (نطاق 1–200)</button>
       </div>
       <div id="issueResultMsg" class="box-soft" style="margin-top:10px;color:#67e8f9;">جاهز لإصدار البطاقات والأرقام الخاصة.</div>
@@ -468,7 +479,7 @@
         <div class="stat-box">
           <div class="stat-label">الإيرادات المعتمدة (USD)</div>
           <div class="stat-val ltr" id="acctApprovedRev">$0.00</div>
-          <div class="delta-up">اشتراكات معتمدة</div>
+          <div class="delta-up">اشتراكات وعمولات معتمدة</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">الذمم المدينة / قيد التحصيل</div>
@@ -498,11 +509,11 @@
       </div>
 
       <div class="box-soft" style="margin-top:12px;">
-        <div style="font-weight:700;color:#fde68a;margin-bottom:8px;">إضافة قيد محاسبي يدوي (مصروف / إيراد / تسوية)</div>
+        <div style="font-weight:700;color:#fde68a;margin-bottom:8px;">إضافة قيد محاسبي يدوي (مصروف / عمولة سفر / إيراد / تسوية)</div>
         <div class="grid-2">
           <div>
             <label style="font-size:12px;">بيان / وصف القيد</label>
-            <input id="acctDescInp" type="text" placeholder="مثال: تكلفة خادم / تسوية اشتراك" />
+            <input id="acctDescInp" type="text" placeholder="مثال: عمولة حجز رحلة / تكلفة خادم" />
           </div>
           <div>
             <label style="font-size:12px;">المبلغ (USD)</label>
@@ -510,23 +521,23 @@
           </div>
           <div>
             <label style="font-size:12px;">الحساب المدين (Debit)</label>
-            <input id="acctDebitInp" type="text" value="5010 - مصروفات تشغيلية وبنية تحتية" />
+            <input id="acctDebitInp" type="text" value="1001 - الصندوق / النقدية" />
           </div>
           <div>
             <label style="font-size:12px;">الحساب الدائن (Credit)</label>
-            <input id="acctCreditInp" type="text" value="1001 - الصندوق / النقدية" />
+            <input id="acctCreditInp" type="text" value="4020 - إيرادات خدمات السفر والعمولات" />
           </div>
           <div>
             <label style="font-size:12px;">التصنيف المحاسبي</label>
             <select id="acctCategorySel">
+              <option value="subscription">إيراد / عمولة خدمة (subscription)</option>
               <option value="expense">مصروف (expense)</option>
-              <option value="subscription">إيراد اشتراك (subscription)</option>
               <option value="adjustment">تسوية محاسبية (adjustment)</option>
             </select>
           </div>
           <div>
             <label style="font-size:12px;">الرقم المرجعي</label>
-            <input id="acctRefInp" class="ltr" type="text" placeholder="REF-001" />
+            <input id="acctRefInp" class="ltr" type="text" placeholder="FLT-REF-001" />
           </div>
         </div>
         <div class="row">
@@ -553,14 +564,16 @@
       </div>
     </section>
 
-    <!-- 5. الراديو والبورصة والتصويت والسنترال والصيانة -->
+    <!-- 5. الراديو والسفر والبورصة والتصويت والسنترال والصيانة -->
     <section id="panel-radio-broadcast" class="card hidden">
-      <h2 class="sec-title">راديو سند وقنوات البث (مقطع 1، القرآن الكريم، والقنوات)</h2>
+      <h2 class="sec-title">راديو سند وقنوات البث (playlist.json / track-01..03 / guide-code)</h2>
       <div class="box-soft">
-        <strong>تشغيل البث:</strong> <span id="admCurrentStreamName">قناة سند -- مقطع رقم 1 (افتتاح وبث سند)</span><br />
-        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/api/radio/stream?ch=sanad-clip-1</span></span>
+        <strong>تشغيل البث:</strong> <span id="admCurrentStreamName">راديو سند -- المقطع الأول (track-01)</span><br />
+        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/radio-media/track-01.mp3</span></span>
+        <div id="admRadioNotice" style="font-size:11.5px;color:#67e8f9;margin-top:4px;">جاهز للتشغيل من ملفات الراديو المعتمدة.</div>
         <div class="row">
           <button type="button" class="ok" id="admPlayRadioBtn">تشغيل الراديو</button>
+          <button type="button" class="sky" id="admNextRadioBtn">المقطع التالي</button>
           <button type="button" class="danger" id="admStopRadioBtn">إيقاف</button>
         </div>
         <audio id="admAudioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
@@ -573,21 +586,28 @@
         </div>
         <div>
           <label style="font-size:12.5px;">التردد أو النطاق</label>
-          <input id="admChFreqInp" class="ltr" type="text" placeholder="CLIP-01 / QURAN / SAT / WEB" />
+          <input id="admChFreqInp" class="ltr" type="text" placeholder="TRACK-01 / QURAN / SAT / WEB" />
         </div>
         <div>
           <label style="font-size:12.5px;">اسم المتعاقد أو الشريك</label>
           <input id="admChPartnerInp" type="text" value="منظومة سند العالمية" />
         </div>
         <div>
-          <label style="font-size:12.5px;">مسار الملف أو رابط البث المباشر (مثال: /audio/sanad-clip-1.mp3 أو https://...)</label>
-          <input id="admChUrlInp" class="ltr" type="text" placeholder="/audio/sanad-clip-1.mp3" />
+          <label style="font-size:12.5px;">مسار الملف أو رابط البث المباشر (مثال: /radio-media/track-01.mp3)</label>
+          <input id="admChUrlInp" class="ltr" type="text" placeholder="/radio-media/track-01.mp3" />
         </div>
       </div>
       <div class="row">
         <button type="button" class="sky" id="admAddChannelBtn">إضافة وحفظ القناة</button>
       </div>
       <div id="admChannelsList" style="margin-top:10px;"></div>
+
+      <!-- قسم متابعة طلبات السفر والطيران وحجز التذاكر بعمولة -->
+      <h2 class="sec-title" style="margin-top:14px;">مكتب السفر ومواعيد الطيران وحجز التذاكر (متابعة العمولات)</h2>
+      <div class="box-soft">
+        تظهر هنا طلبات الرحلات وحجوزات التذاكر الواردة من العملاء (من مطار إلى مطار)، ويمكنك ترحيل عمولة الخدمة مباشرة إلى النظام المحاسبي بعد تأكيد الحجز.
+        <div id="admFlightRequestsBox" style="margin-top:8px;"></div>
+      </div>
 
       <h2 class="sec-title" style="margin-top:14px;">إدارة البورصة والأسواق العالمية (رجال الأعمال والبنوك / VIP)</h2>
       <div class="grid-3">
@@ -697,9 +717,17 @@
       'use strict';
 
       const QUICK_NOTES_KEY = 'sanad_admin_quick_notes_v1';
+      const DEFAULT_RADIO_TRACKS = [
+        { id: 'track-01', name: 'راديو سند -- المقطع الأول (track-01)', country: 'دولي / بث سند', frequency: 'TRACK-01 / WEB', streamUrl: '/radio-media/track-01.mp3' },
+        { id: 'track-02', name: 'راديو سند -- المقطع الثاني (track-02)', country: 'دولي / بث سند', frequency: 'TRACK-02 / WEB', streamUrl: '/radio-media/track-02.mp3' },
+        { id: 'track-03', name: 'راديو سند -- المقطع الثالث (track-03)', country: 'دولي / بث سند', frequency: 'TRACK-03 / WEB', streamUrl: '/radio-media/track-03.mp3' },
+        { id: 'guide-code', name: 'الدليل الصوتي والكود (guide-code)', country: 'إرشادات الصوت', frequency: 'GUIDE / AUDIO', streamUrl: '/radio-media/guide-code.mp3' }
+      ];
+
       let overview = null;
       let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null };
-      let currentPlayingChannel = null;
+      let adminRadioList = DEFAULT_RADIO_TRACKS.slice();
+      let activeRadioIdx = 0;
       let ws = null;
       let wsReconnectTimer = null;
       let pollTimer = null;
@@ -715,6 +743,59 @@
         const h = { 'Content-Type': 'application/json' };
         if (secret) h['x-admin-secret'] = secret;
         return h;
+      }
+
+      function normalizeRadioUrl(ch, idx) {
+        if (ch && typeof ch.streamUrl === 'string' && ch.streamUrl.trim()) {
+          const u = ch.streamUrl.trim();
+          if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/')) return u;
+          return `/radio-media/${u.replace(/^\/+/, '')}`;
+        }
+        return DEFAULT_RADIO_TRACKS[idx % DEFAULT_RADIO_TRACKS.length].streamUrl;
+      }
+
+      function playAdminRadioAt(idx) {
+        if (!adminRadioList.length) adminRadioList = DEFAULT_RADIO_TRACKS.slice();
+        activeRadioIdx = ((idx % adminRadioList.length) + adminRadioList.length) % adminRadioList.length;
+        const ch = adminRadioList[activeRadioIdx];
+        const src = normalizeRadioUrl(ch, activeRadioIdx);
+        const audio = document.getElementById('admAudioPlayer');
+        const notice = document.getElementById('admRadioNotice');
+
+        document.getElementById('admCurrentStreamName').textContent = ch.name || `مقطع ${activeRadioIdx + 1}`;
+        document.getElementById('admCurrentStreamUrl').textContent = src;
+        notice.textContent = `جاري تشغيل البث: ${ch.name}`;
+
+        audio.onerror = () => {
+          notice.textContent = `تعذر تشغيل الملف (${src}) -- تأكد من وجود الملف في مجلد الراديو على الخادم.`;
+        };
+
+        audio.src = src;
+        audio.play().then(() => {
+          notice.textContent = `يبث الآن: ${ch.name}`;
+        }).catch(() => {
+          notice.textContent = `البث جاهز على: ${ch.name} -- اضغط تشغيل للسماح بالصوت.`;
+        });
+      }
+
+      async function loadAdminPlaylist() {
+        try {
+          const res = await fetch('/api/radio/playlist', { cache: 'no-store' });
+          const data = await res.json();
+          if (data && data.ok && Array.isArray(data.tracks) && data.tracks.length) {
+            const fromPlaylist = data.tracks.map((t, i) => ({
+              id: t.id || `tr-${i + 1}`,
+              name: t.title || t.name || `مقطع ${i + 1}`,
+              country: t.country || 'قائمة التشغيل (playlist.json)',
+              frequency: t.frequency || `TRACK-0${i + 1}`,
+              streamUrl: t.url || t.file || t.src || `/radio-media/track-0${i + 1}.mp3`
+            }));
+            adminRadioList = fromPlaylist.concat(
+              DEFAULT_RADIO_TRACKS.filter((dt) => !fromPlaylist.some((p) => p.id === dt.id))
+            );
+            renderRadioChannels(adminRadioList);
+          }
+        } catch (_) {}
       }
 
       function renderDelta(elId, current, previous) {
@@ -838,20 +919,71 @@
           : '<tr><td colspan="6" style="color:#94a3b8;text-align:center;">لا توجد قيود محاسبية مسجلة بعد.</td></tr>';
       }
 
+      function renderFlightRequests(data) {
+        const box = document.getElementById('admFlightRequestsBox');
+        const msgs = Array.isArray(data.messages) ? data.messages : [];
+        const flightMsgs = msgs.filter((m) => m && (m.threadId === 'grp-travel' || String(m.text || '').includes('طلب سفر وطيران')));
+
+        if (!flightMsgs.length) {
+          box.innerHTML = '<div style="font-size:12px;color:#94a3b8;margin-top:6px;">لا توجد طلبات رحلات أو حجوزات طيران واردة حالياً.</div>';
+          return;
+        }
+
+        box.innerHTML = flightMsgs.slice().reverse().map((fm, idx) => `
+          <div class="ch-row" style="margin-top:6px;">
+            <div style="max-width:74%;">
+              <strong>${esc(fm.senderName || 'مسافر')}</strong> <span class="ltr" style="color:#67e8f9;">(${esc(fm.senderId || '')})</span>
+              <div style="font-size:12px;color:#e2e8f0;white-space:pre-line;margin-top:3px;">${esc(fm.text || '')}</div>
+            </div>
+            <button type="button" class="ok" data-flt-comm="${idx}" style="padding:6px 10px;font-size:11.5px;">ترحيل عمولة ($15)</button>
+          </div>
+        `).join('');
+
+        box.querySelectorAll('[data-flt-comm]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const fm = flightMsgs.slice().reverse()[Number(btn.getAttribute('data-flt-comm'))];
+            if (!fm) return;
+            const res = await fetch('/api/admin/accounting/entry', {
+              method: 'POST',
+              headers: getHeaders(),
+              body: JSON.stringify({
+                description: `عمولة حجز/خدمة طيران -- ${fm.senderName || 'مسافر'}`,
+                amountUsd: 15,
+                debitAccount: '1001 - الصندوق / النقدية',
+                creditAccount: '4020 - إيرادات خدمات السفر والعمولات',
+                category: 'subscription',
+                refId: fm.id || `FLT-${Date.now()}`
+              })
+            });
+            const d = await res.json();
+            document.getElementById('broadcastMsgBox').textContent = d.ok
+              ? '✓ تم ترحيل عمولة خدمة السفر ($15) إلى الحسابات بنجاح.'
+              : (d.error || 'تعذر ترحيل العمولة');
+            loadOverview(true);
+          });
+        });
+      }
+
       function renderRadioChannels(channels) {
-        const list = Array.isArray(channels) ? channels : [];
+        const incoming = Array.isArray(channels) ? channels : [];
+        if (incoming.length) {
+          adminRadioList = incoming.concat(
+            DEFAULT_RADIO_TRACKS.filter((dt) => !incoming.some((ic) => ic.id === dt.id))
+          );
+        }
+        const list = adminRadioList;
         const box = document.getElementById('admChannelsList');
-        if (!currentPlayingChannel && list.length) {
-          currentPlayingChannel = list[0];
-          document.getElementById('admCurrentStreamName').textContent = list[0].name;
-          document.getElementById('admCurrentStreamUrl').textContent = list[0].streamUrl || `/api/radio/stream?ch=${encodeURIComponent(list[0].id)}`;
+        if (list.length) {
+          const cur = list[Math.min(activeRadioIdx, list.length - 1)];
+          document.getElementById('admCurrentStreamName').textContent = cur.name;
+          document.getElementById('admCurrentStreamUrl').textContent = normalizeRadioUrl(cur, activeRadioIdx);
         }
 
         box.innerHTML = list.map((ch, idx) => `
           <div class="ch-row">
             <div>
-              <strong>${esc(ch.name)}</strong> ${idx === 0 ? '<span class="pill">الأولى / الافتراضية</span>' : ''}
-              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.country || 'دولي')} • <span class="ltr">${esc(ch.frequency || '')}</span> • <span class="ltr">${esc(ch.streamUrl || 'stream')}</span></div>
+              <strong>${esc(ch.name)}</strong> ${idx === activeRadioIdx ? '<span class="pill">المحدد حالياً</span>' : ''}
+              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.country || 'دولي')} • <span class="ltr">${esc(ch.frequency || '')}</span> • <span class="ltr">${esc(normalizeRadioUrl(ch, idx))}</span></div>
             </div>
             <div class="row" style="margin:0;">
               <button type="button" class="ok" data-play-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">تشغيل</button>
@@ -863,17 +995,7 @@
 
         box.querySelectorAll('[data-play-idx]').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const ch = list[Number(btn.getAttribute('data-play-idx'))];
-            if (!ch) return;
-            currentPlayingChannel = ch;
-            const src = ch.streamUrl && ch.streamUrl.trim()
-              ? ch.streamUrl.trim()
-              : `/api/radio/stream?ch=${encodeURIComponent(ch.id)}&t=${Date.now()}`;
-            document.getElementById('admCurrentStreamName').textContent = ch.name;
-            document.getElementById('admCurrentStreamUrl').textContent = src;
-            const audio = document.getElementById('admAudioPlayer');
-            audio.src = src;
-            audio.play().catch(() => {});
+            playAdminRadioAt(Number(btn.getAttribute('data-play-idx')));
           });
         });
 
@@ -883,6 +1005,7 @@
             const next = list.slice();
             const [picked] = next.splice(idx, 1);
             if (picked) next.unshift(picked);
+            activeRadioIdx = 0;
             await fetch('/api/admin/radio-channels', {
               method: 'POST',
               headers: getHeaders(),
@@ -1096,6 +1219,7 @@
         renderSurveillance(data);
         renderCardsAndSpecial(data);
         renderAccounting(data);
+        renderFlightRequests(data);
         renderOrdersAndRecoveries(data);
         renderRadioChannels((data.services && data.services.radioChannels) || []);
         renderBourseAndPoll(data.services || {}, data.smartPoll || null);
@@ -1119,6 +1243,29 @@
         } catch (_) {
           document.getElementById('adminLiveBadge').textContent = 'إعادة المحاولة';
         }
+      }
+
+      async function issueCardWithOptions(forceLady = false) {
+        const rawName = (document.getElementById('issueNameInp').value || '').trim();
+        const segment = forceLady ? 'LADY_BIZ' : document.getElementById('issueSegmentSel').value;
+        const prefix = segment === 'LADY_BIZ' ? '[سيدات الأعمال] ' : '';
+        const subscriberName = rawName
+          ? (rawName.includes('سيدات الأعمال') ? rawName : `${prefix}${rawName}`)
+          : (segment === 'LADY_BIZ' ? '[سيدات الأعمال] عميلة سند' : 'مشترك سند');
+        const tier = forceLady ? 'VIP' : document.getElementById('issueTierSel').value;
+        const countryCode = (document.getElementById('issueCountryInp').value || 'INTL').trim() || 'INTL';
+        const cardNumber = (document.getElementById('issueCustomCardInp').value || '').trim() || undefined;
+
+        const res = await fetch('/api/admin/cards/issue', {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({ subscriberName, tier, countryCode, cardNumber, segment })
+        });
+        const data = await res.json();
+        document.getElementById('issueResultMsg').textContent = data.ok
+          ? `تم إصدار البطاقة ${data.card.cardNumber} (${subscriberName} • الفئة ${data.card.tier} • رمز التحقق ${data.card.code})`
+          : (data.error || 'تعذر الإصدار');
+        loadOverview(true);
       }
 
       document.querySelectorAll('#adminTabs .nav-tab').forEach((btn) => {
@@ -1145,24 +1292,13 @@
       document.getElementById('openClientBtn').addEventListener('click', () => {
         window.open('/client', '_blank', 'noopener,noreferrer');
       });
-      document.getElementById('refreshOverviewBtn').addEventListener('click', () => loadOverview(false));
-
-      document.getElementById('issueCardBtn').addEventListener('click', async () => {
-        const subscriberName = (document.getElementById('issueNameInp').value || '').trim() || 'مشترك سند';
-        const tier = document.getElementById('issueTierSel').value;
-        const countryCode = (document.getElementById('issueCountryInp').value || 'INTL').trim() || 'INTL';
-        const cardNumber = (document.getElementById('issueCustomCardInp').value || '').trim() || undefined;
-        const res = await fetch('/api/admin/cards/issue', {
-          method: 'POST',
-          headers: getHeaders(),
-          body: JSON.stringify({ subscriberName, tier, countryCode, cardNumber })
-        });
-        const data = await res.json();
-        document.getElementById('issueResultMsg').textContent = data.ok
-          ? `تم إصدار البطاقة ${data.card.cardNumber} (الفئة ${data.card.tier} • رمز التحقق ${data.card.code})`
-          : (data.error || 'تعذر الإصدار');
-        loadOverview(true);
+      document.getElementById('refreshOverviewBtn').addEventListener('click', () => {
+        loadOverview(false);
+        loadAdminPlaylist();
       });
+
+      document.getElementById('issueCardBtn').addEventListener('click', () => issueCardWithOptions(false));
+      document.getElementById('issueLadyCardBtn').addEventListener('click', () => issueCardWithOptions(true));
 
       document.getElementById('genSpecialPoolBtn').addEventListener('click', async () => {
         const res = await fetch('/api/admin/special-numbers/generate', {
@@ -1257,13 +1393,11 @@
       });
 
       document.getElementById('admPlayRadioBtn').addEventListener('click', () => {
-        const ch = currentPlayingChannel || { id: 'sanad-clip-1', name: 'قناة سند -- مقطع رقم 1 (افتتاح وبث سند)', streamUrl: '/audio/sanad-clip-1.mp3' };
-        const src = ch.streamUrl && ch.streamUrl.trim()
-          ? ch.streamUrl.trim()
-          : `/api/radio/stream?ch=${encodeURIComponent(ch.id)}&t=${Date.now()}`;
-        const audio = document.getElementById('admAudioPlayer');
-        audio.src = src;
-        audio.play().catch(() => {});
+        playAdminRadioAt(activeRadioIdx);
+      });
+
+      document.getElementById('admNextRadioBtn').addEventListener('click', () => {
+        playAdminRadioAt(activeRadioIdx + 1);
       });
 
       document.getElementById('admStopRadioBtn').addEventListener('click', () => {
@@ -1271,6 +1405,7 @@
         audio.pause();
         audio.removeAttribute('src');
         audio.load();
+        document.getElementById('admRadioNotice').textContent = 'تم إيقاف البث.';
       });
 
       document.getElementById('admAddChannelBtn').addEventListener('click', async () => {
@@ -1438,6 +1573,8 @@
         if (savedNotes !== null) document.getElementById('admQuickNotesInp').value = savedNotes;
       } catch (_) {}
 
+      renderRadioChannels(DEFAULT_RADIO_TRACKS);
+      loadAdminPlaylist();
       loadOverview(false);
       connectWs();
       if (pollTimer) clearInterval(pollTimer);

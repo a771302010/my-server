@@ -772,29 +772,37 @@
             synthCtx.resume().catch(() => {});
           }
           const chStr = String(channelId || '').toLowerCase();
-          const freqs = chStr.includes('intl') ? [246.94, 311.13, 369.99] : chStr.includes('quran') ? [196.0, 246.94, 293.66] : [220.0, 277.18, 329.63];
+          const notes = chStr.includes('intl')
+            ? [293.66, 369.99, 440.0, 587.33]
+            : chStr.includes('quran')
+            ? [220.0, 261.63, 329.63, 440.0]
+            : [261.63, 329.63, 392.0, 523.25];
+
           const masterGain = synthCtx.createGain();
-          masterGain.gain.value = 0.05;
+          masterGain.gain.value = 0.16;
           masterGain.connect(synthCtx.destination);
-          freqs.forEach((f, idx) => {
-            const osc = synthCtx.createOscillator();
-            osc.type = idx === 0 ? 'sine' : 'triangle';
-            osc.frequency.value = f;
-            const g = synthCtx.createGain();
-            g.gain.value = idx === 0 ? 0.6 : 0.3;
-            osc.connect(g);
-            g.connect(masterGain);
-            osc.start();
-          });
+
+          const osc = synthCtx.createOscillator();
+          const oscGain = synthCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = notes[0];
+          oscGain.gain.value = 0.8;
+          osc.connect(oscGain);
+          oscGain.connect(masterGain);
+          osc.start();
+
           let step = 0;
           synthPulseTimer = setInterval(() => {
             if (!synthCtx) return;
             if (synthCtx.state === 'suspended') synthCtx.resume().catch(() => {});
             const now = synthCtx.currentTime;
-            const mod = 0.04 + (Math.sin(step * 0.65) * 0.014);
-            try { masterGain.gain.setTargetAtTime(Math.max(0.02, mod), now, 0.25); } catch (_) {}
+            const freq = notes[step % notes.length];
+            try {
+              osc.frequency.setTargetAtTime(freq, now, 0.08);
+              masterGain.gain.setTargetAtTime(step % 2 === 0 ? 0.18 : 0.12, now, 0.12);
+            } catch (_) {}
             step += 1;
-          }, 850);
+          }, 550);
           synthActive = true;
         } catch (_) {
           synthActive = false;
@@ -856,9 +864,11 @@
         document.getElementById('admCurrentStreamUrl').textContent = baseSrc;
         notice.textContent = `جاري وصل البث الحي المتواصل (24/7): ${ch.name}`;
 
-        const posSec = await fetchLivePos(ch.id || 'sanad-fm-global');
+        // تفعيل الموجة البديلة الفورية ضمن سياق النقرة مباشرة لمنع أي صمت أو توقف
         startAdminSynth(ch.id || 'sanad-fm-global');
+        renderRadioChannels(adminRadioList);
 
+        const posSec = await fetchLivePos(ch.id || 'sanad-fm-global');
         const sep = baseSrc.includes('?') ? '&' : '?';
         audio.loop = false;
         audio.onerror = () => {
@@ -879,7 +889,6 @@
           startAdminSynth(ch.id || 'sanad-fm-global');
           notice.textContent = `البث المباشر المتواصل شغّال 24/7 دون توقف: ${ch.name}`;
         });
-        renderRadioChannels(adminRadioList);
       }
 
       async function loadAdminPlaylist() {
@@ -892,7 +901,7 @@
               name: t.title || t.name || `موجة بث مباشر ${i + 1}`,
               country: t.country || 'بث مباشر متواصل',
               frequency: t.frequency || 'LIVE / STREAM',
-              streamUrl: t.url || `/api/radio/stream?ch=${encodeURIComponent(t.id || `sanad-fm-global`)}`
+              streamUrl: t.url || `/api/radio/stream?ch=${encodeURIComponent(t.id || 'sanad-fm-global')}`
             }));
             adminRadioList = fromPlaylist.concat(
               DEFAULT_LIVE_FEEDS.filter((dt) => !fromPlaylist.some((p) => p.id === dt.id))

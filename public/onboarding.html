@@ -7,7 +7,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>SANAD -- الاشتراك وإصدار البطاقة الرقمية (v19.9.0)</title>
+  <title>SANAD -- الاشتراك وإصدار البطاقة الرقمية (v19.9.2)</title>
   <style>
     :root {
       --bg: #060b14;
@@ -113,7 +113,7 @@
       color: #fde68a;
     }
 
-    .wrap { width: 100%; max-width: 1020px; margin: 0 auto; padding: 14px 12px 64px; }
+    .wrap { width: 100%; max-width: 1020px; margin: 0 auto; padding: 14px 12px 96px; }
     .maint-banner {
       margin-bottom: 12px;
       padding: 11px 14px;
@@ -441,7 +441,7 @@
         <span id="onbLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name" id="tBrandName">سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.0)</h1>
+        <h1 class="brand-name" id="tBrandName">سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.2)</h1>
         <div class="brand-sub" id="tBrandSub">بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق</div>
       </div>
     </div>
@@ -462,7 +462,7 @@
     <div id="maintBanner" class="maint-banner hidden"></div>
 
     <section class="hero-card" id="heroCard">
-      <span class="hero-eyebrow" id="tHeroEyebrow">SANAD DIGITAL SIM & IDENTITY • v19.9.0</span>
+      <span class="hero-eyebrow" id="tHeroEyebrow">SANAD DIGITAL SIM & IDENTITY • v19.9.2</span>
       <h2 class="hero-title" id="tHeroTitle">اشتراك مؤسسي منظم في منظومة سند</h2>
       <p class="hero-desc" id="tHeroDesc">
         تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع تواصل مباشر عبر قناة المنظومة وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.
@@ -590,6 +590,7 @@
 
       const ACC_KEY = 'sanad_v20_acc';
       const CLIENT_SESSION_KEY = 'sanad_client_session_v199';
+      const WORKSPACE_STATE_KEY = 'sanad_workspace_state_v19_9';
 
       const COUNTRIES = [
         { code: 'YE', ar: 'اليمن (YE)', en: 'Yemen (YE)' },
@@ -708,10 +709,10 @@
         ar: {
           dir: 'rtl',
           homeLink: 'الرئيسية',
-          brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.0)',
+          brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.2)',
           brandSub: 'بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق',
           liveStatusPill: 'جاهز للتفعيل',
-          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
           heroTitle: 'اشتراك مؤسسي منظم في منظومة سند',
           heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع تواصل مباشر عبر قناة المنظومة وترجمة رسمية وبث مباشر (راديو سند والقرآن الكريم) والطقس والمواقيت والبورصة العالمية ضمن بيئة منظمة ومستقرة.',
           ladyHeroTitle: 'أهلاً بكِ في مسار سيدات الأعمال والخصوصية في منظومة سند',
@@ -759,10 +760,10 @@
         en: {
           dir: 'ltr',
           homeLink: 'Home',
-          brandName: 'SANAD -- Digital Card & Subscription Portal (v19.9.0)',
+          brandName: 'SANAD -- Digital Card & Subscription Portal (v19.9.2)',
           brandSub: 'Official Protocol • Instant Card Number & Verification Code',
           liveStatusPill: 'Ready to Activate',
-          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
           heroTitle: 'Structured Subscription in SANAD',
           heroDesc: 'SANAD issues an official digital card number, instant verification code, and formal welcome notice to your email or registered channel, paired with direct SANAD channel communication, official translation, live radio & Quran stream, weather, prayer times, and global markets.',
           ladyHeroTitle: 'Welcome to SANAD Ladies Business & Privacy Track',
@@ -810,10 +811,10 @@
         fr: {
           dir: 'ltr',
           homeLink: 'Accueil',
-          brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique (v19.9.0)',
+          brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique (v19.9.2)',
           brandSub: 'Protocole Officiel • Numéro de Carte et Code Instantanés',
           liveStatusPill: 'Prêt',
-          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
           heroTitle: 'Abonnement Structuré dans SANAD',
           heroDesc: 'SANAD délivre un numéro de carte numérique officiel, un code de vérification instantané et un message de bienvenue formel par e-mail ou canal enregistré.',
           ladyHeroTitle: 'Bienvenue dans l’Espace Femmes d’Affaires & Confidentialité SANAD',
@@ -861,10 +862,10 @@
         es: {
           dir: 'ltr',
           homeLink: 'Inicio',
-          brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital (v19.9.0)',
+          brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital (v19.9.2)',
           brandSub: 'Protocolo Oficial • Número de Tarjeta y Código al Instante',
           liveStatusPill: 'Listo',
-          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
           heroTitle: 'Suscripción Estructurada en SANAD',
           heroDesc: 'SANAD emite un número de tarjeta digital oficial, código de verificación instantáneo y aviso de bienvenida a su correo o canal registrado.',
           ladyHeroTitle: 'Bienvenida al Espacio de Mujeres de Negocios y Privacidad SANAD',
@@ -912,10 +913,10 @@
         tr: {
           dir: 'ltr',
           homeLink: 'Ana Sayfa',
-          brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı (v19.9.0)',
+          brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı (v19.9.2)',
           brandSub: 'Resmi Protokol • Anında Kart Numarası ve Doğrulama Kodu',
           liveStatusPill: 'Hazır',
-          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.0',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
           heroTitle: 'SANAD Sisteminde Kurumsal Abonelik',
           heroDesc: 'SANAD resmi dijital kart numarası, anında doğrulama kodu ve kayıtlı kanalınıza hoş geldin bildirimi sağlar.',
           ladyHeroTitle: 'SANAD İş Kadını ve Gizlilik Özel Alanına Hoş Geldiniz',
@@ -1180,6 +1181,23 @@
         return ok;
       }
 
+      function syncWorkspaceStateWithCard(cardNumber, subscriberName) {
+        try {
+          const raw = localStorage.getItem(WORKSPACE_STATE_KEY);
+          const prev = raw ? JSON.parse(raw) : {};
+          const accId = String(cardNumber || prev.activeAccountId || '88888888');
+          const accounts = Array.isArray(prev.accounts) ? prev.accounts.slice() : [];
+          if (!accounts.some((a) => String(a.id) === accId)) {
+            accounts.unshift({ id: accId, name: subscriberName || 'مشترك سند' });
+          }
+          localStorage.setItem(WORKSPACE_STATE_KEY, JSON.stringify(Object.assign({}, prev, {
+            activeAccountId: accId,
+            accounts,
+            workspaceEntered: true
+          })));
+        } catch (_) {}
+      }
+
       function persistAccountAndGoClient(data, fullName, email, phone, segment) {
         const card = data.card || {};
         const receipt = data.dispatchReceipt || {};
@@ -1266,6 +1284,7 @@
             subscriberName: resolvedName,
             authenticated: Boolean(newLineObj.cardNumber)
           }));
+          syncWorkspaceStateWithCard(newLineObj.cardNumber, resolvedName);
         } catch (_) {}
 
         const banner = document.getElementById('autoActivationBanner');

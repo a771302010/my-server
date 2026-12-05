@@ -145,6 +145,28 @@ const sharedState =
           voiceCalls: [],
           dispatchLogs: [],
           auditLog: [],
+          maintenance: {
+            enabled: false,
+            messageAr: ''
+          },
+          services: {
+            weather: 'أحوال جوية مستقرة عبر نطاقات البث.',
+            marketNote: 'متابعة حية للأسواق العالمية والذهب والعملات.',
+            bourseItems: [
+              { name: 'الذهب (XAU/USD)', value: '2,650.00', status: 'مباشر' },
+              { name: 'النفط الخام (WTI)', value: '69.40', status: 'مباشر' },
+              { name: 'اليورو / دولار (EUR/USD)', value: '1.0840', status: 'مباشر' }
+            ],
+            radioChannels: DEFAULT_RADIO_CHANNELS.slice()
+          },
+          smartPoll: {
+            questionAr: 'ما الخدمة الأكثر أهمية بالنسبة لك في منظومة سند؟',
+            options: [
+              { id: 'opt-chat', labelAr: 'المراسلات الآمنة والمجموعات', votes: 0 },
+              { id: 'opt-radio', labelAr: 'راديو سند المباشر 24/7', votes: 0 },
+              { id: 'opt-markets', labelAr: 'البورصة والسفر والخدمات', votes: 0 }
+            ]
+          },
           radio: {
             stationName: 'راديو سند إف إم',
             streamTitle: 'البث الرئيسي لمنظومة سند',
@@ -186,10 +208,15 @@ if (!Array.isArray(sharedState.radio.tracks)) {
 sharedState.radio.continuousLoop = true;
 sharedState.radio.status = 'active';
 
+if (!Array.isArray(sharedState.messages)) sharedState.messages = [];
+if (!sharedState.cards || typeof sharedState.cards !== 'object') sharedState.cards = {};
+
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
     ? storeMod.saveState
     : () => {};
+
+let broadcastWsEvent = () => {};
 
 function discoverAudioFiles() {
   const dirs = [
@@ -298,7 +325,7 @@ function buildRadioLiveSnapshot(rawChannelId = 'sanad-fm-global') {
   };
 }
 
-function buildPcmSamplesChunk(channelId = 'sanad-fm-global', seconds = 2, sampleRate = 8000, phaseOffset = 0) {
+function buildPcmSamplesChunk(channelId = 'sanad-fm-global', seconds = 1, sampleRate = 8000, phaseOffset = 0) {
   const numSamples = Math.max(8000, Math.floor(seconds * sampleRate));
   const pcmBuf = Buffer.alloc(numSamples * 2);
   const chStr = String(channelId || '').toLowerCase();
@@ -408,7 +435,7 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
       });
       const stream = fs.createReadStream(filePath, { start, end });
       stream.on('error', () => {
-        if (!res.headersSent) {
+        if (!res.headersSent && !res.writableEnded) {
           streamContinuousFallbackWav(canonicalCh, req, res);
         }
       });
@@ -425,7 +452,7 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
   });
   const stream = fs.createReadStream(filePath, { start: startByte });
   stream.on('error', () => {
-    if (!res.headersSent) {
+    if (!res.headersSent && !res.writableEnded) {
       streamContinuousFallbackWav(canonicalCh, req, res);
     }
   });
@@ -960,6 +987,109 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.get('/api/status', (req, res) => {
+  res.status(200).json({
+    ok: true,
+    version: SERVER_VERSION,
+    maintenance: sharedState.maintenance || { enabled: false, messageAr: '' },
+    protocolConfig: {
+      exemptCountries: ['YE'],
+      hasExemptCountries: true,
+      freeCodeNumberGenerationEnabled: true
+    }
+  });
+});
+
+app.get('/api/state', (req, res) => {
+  res.status(200).json({
+    ok: true,
+    version: SERVER_VERSION,
+    maintenance: sharedState.maintenance || { enabled: false, messageAr: '' },
+    messages: Array.isArray(sharedState.messages) ? sharedState.messages.slice(-100) : [],
+    services: sharedState.services || {},
+    smartPoll: sharedState.smartPoll || null,
+    radioLive: buildRadioLiveSnapshot('sanad-fm-global')
+  });
+});
+
+app.post('/api/cards/verify', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const result = simProtocolEngine.verifyActivation({
+    cardNumber: body.cardNumber,
+    code: body.code
+  });
+  if (!result.ok) {
+    return res.status(400).json({
+      ok: false,
+      reason: result.reason,
+      error: 'رقم البطاقة أو رمز التفعيل غير صحيح أو غير مفعل.'
+    });
+  }
+  result.card.activated = true;
+  persistState();
+  return res.status(200).json({
+    ok: true,
+    card: result.card
+  });
+});
+
+app.post('/api/messages/send', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const text = String(body.text || '').trim();
+  if (!text) {
+    return res.status(400).json({ ok: false, error: 'نص الرسالة مطلوب.' });
+  }
+  const msg = {
+    id: `msg-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    threadId: String(body.threadId || 'general').trim() || 'general',
+    senderId: String(body.senderId || 'guest').trim() || 'guest',
+    senderName: String(body.senderName || 'مشترك سند').trim() || 'مشترك سند',
+    text,
+    createdAt: new Date().toISOString()
+  };
+  sharedState.messages.push(msg);
+  if (sharedState.messages.length > 500) {
+    sharedState.messages = sharedState.messages.slice(-500);
+  }
+  persistState();
+  broadcastWsEvent({ type: 'new_message', message: msg });
+  return res.status(200).json({ ok: true, message: msg });
+});
+
+app.post('/api/calls/signal', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const signal = {
+    type: 'call_signal',
+    from: String(body.from || 'guest').trim(),
+    to: String(body.to || '').trim(),
+    callKind: String(body.callKind || 'audio').trim(),
+    action: String(body.action || 'start').trim(),
+    timestamp: new Date().toISOString()
+  };
+  if (!Array.isArray(sharedState.voiceCalls)) sharedState.voiceCalls = [];
+  sharedState.voiceCalls.push(signal);
+  persistState();
+  broadcastWsEvent(signal);
+  return res.status(200).json({ ok: true, signal });
+});
+
+app.post('/api/poll/vote', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const optionId = String(body.optionId || '').trim();
+  const poll = sharedState.smartPoll;
+  if (!poll || !Array.isArray(poll.options)) {
+    return res.status(404).json({ ok: false, error: 'لا يوجد استطلاع نشط.' });
+  }
+  const opt = poll.options.find((o) => String(o.id) === optionId);
+  if (!opt) {
+    return res.status(400).json({ ok: false, error: 'خيار التصويت غير موجود.' });
+  }
+  opt.votes = Number(opt.votes || 0) + 1;
+  persistState();
+  broadcastWsEvent({ type: 'poll_updated', poll });
+  return res.status(200).json({ ok: true, poll });
+});
+
 app.get('/api/system-version', (req, res) => {
   res.status(200).json({
     ok: true,
@@ -1148,17 +1278,30 @@ app.use(async (req, res, next) => {
   return next();
 });
 
-// 7. قناة WebSocket الاختيارية عند /ws
+// 7. قناة WebSocket عند / أو /ws
 if (wsMod && typeof wsMod.Server === 'function') {
   const wss = new wsMod.Server({ noServer: true });
   const clientsByUser = new Map();
+  const allSockets = new Set();
+
+  broadcastWsEvent = (payloadObj) => {
+    const raw = JSON.stringify(payloadObj);
+    for (const sock of allSockets) {
+      if (sock && sock.readyState === wsMod.OPEN) {
+        try {
+          sock.send(raw);
+        } catch (_) {}
+      }
+    }
+  };
 
   server.on('upgrade', (req, socket, head) => {
     const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    if (parsedUrl.pathname !== '/ws') return;
+    if (parsedUrl.pathname !== '/ws' && parsedUrl.pathname !== '/') return;
 
     wss.handleUpgrade(req, socket, head, (ws) => {
       let boundUserId = '';
+      allSockets.add(ws);
 
       ws.on('message', (raw) => {
         let data = null;
@@ -1222,6 +1365,7 @@ if (wsMod && typeof wsMod.Server === 'function') {
       });
 
       ws.on('close', () => {
+        allSockets.delete(ws);
         if (boundUserId && clientsByUser.has(boundUserId)) {
           clientsByUser.get(boundUserId).delete(ws);
           if (clientsByUser.get(boundUserId).size === 0) {

@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="سند • Sanad" />
-  <meta name="description" content="منظومة سند v19.9.0 للاتصالات والهوية الرقمية والرادار العالمي ومساعد سند AI" />
+  <meta name="description" content="منظومة سند v19.9.1 للاتصالات والهوية الرقمية والرادار العالمي ومساعد سند AI" />
 
-  <title>منظومة سند • Sanad v19.9.0</title>
+  <title>منظومة سند • Sanad v19.9.1</title>
 
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -55,7 +55,7 @@
       max-width: 1120px;
       margin: 0 auto;
       padding: 14px;
-      padding-bottom: 36px;
+      padding-bottom: 96px;
     }
 
     .sanad-topbar {
@@ -265,7 +265,7 @@
 
     .sanad-toast {
       position: fixed;
-      bottom: 16px;
+      bottom: 68px;
       left: 16px;
       z-index: 9999;
       padding: 10px 14px;
@@ -286,7 +286,7 @@
           <img src="/icon.svg" alt="شعار منظومة سند" onerror="this.src='/icon-192.png';" />
         </div>
         <div>
-          <div class="sanad-brand-title">منظومة سند • Sanad v19.9.0</div>
+          <div class="sanad-brand-title">منظومة سند • Sanad v19.9.1</div>
           <div class="sanad-brand-sub">اتصالات رقمية • رادار عالمي • سند AI</div>
         </div>
       </div>
@@ -410,7 +410,7 @@
             <text x="256" y="438" text-anchor="middle" fill="#ffffff" font-family="'IBM Plex Sans Arabic', 'Cairo', 'Tahoma', Arial, sans-serif" font-size="56" font-weight="700" letter-spacing="0.5">سند AI</text>
           </svg>
           <div>
-            <div style="font-weight:800;font-size:14px;color:#e0f2fe;">مساعد سند AI • الإصدار v19.9.0</div>
+            <div style="font-weight:800;font-size:14px;color:#e0f2fe;">مساعد سند AI • الإصدار v19.9.1</div>
             <div style="font-size:12.5px;color:var(--text-muted);">تحسين النصوص، الترجمة الفورية، وتلخيص المحادثات داخل منظومة سند.</div>
           </div>
         </div>
@@ -436,6 +436,16 @@
 
       const STORAGE_STATE_KEY = 'sanad_workspace_state_v19_9';
       const listeners = new Set();
+
+      function escapeHtml(raw) {
+        return String(raw === undefined || raw === null ? '' : raw).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[c]));
+      }
 
       function cleanId(raw) {
         return String(raw === undefined || raw === null ? '' : raw)
@@ -528,6 +538,7 @@
 
       window.SanadState = {
         cleanId,
+        escapeHtml,
         computeBackoffMs,
         getState,
         getActiveAccount,
@@ -549,7 +560,9 @@
     (() => {
       'use strict';
 
+      const esc = (s) => (window.SanadState?.escapeHtml ? window.SanadState.escapeHtml(s) : String(s || ''));
       let toastTimer = null;
+
       function showToast(msg) {
         const el = document.getElementById('sanad-toast');
         if (!el || !msg) return;
@@ -600,7 +613,7 @@
         const conn = state?.connectionState || 'connecting';
         if (conn === 'connected') {
           dot.classList.add('connected');
-          label.textContent = 'متصل • v19.9.0';
+          label.textContent = 'متصل • v19.9.1';
         } else if (conn === 'offline') {
           dot.classList.add('offline');
           label.textContent = 'غير متصل';
@@ -619,8 +632,8 @@
             feed.innerHTML = msgs
               .slice(-40)
               .map((m) => {
-                const who = m.fromName || m.from || 'مشارك';
-                const txt = m.deletedForAll ? 'تم حذف هذه الرسالة' : (m.text || '');
+                const who = esc(m.fromName || m.from || 'مشارك');
+                const txt = m.deletedForAll ? 'تم حذف هذه الرسالة' : esc(m.text || '');
                 return `<div style="padding:4px 0;border-bottom:1px dashed rgba(148,163,184,0.14);"><strong>${who}:</strong> ${txt}</div>`;
               })
               .join('');
@@ -655,7 +668,8 @@
           }), 'enter-workspace');
           syncWorkspaceGate();
           window.SanadRealtime?.connectWs?.();
-          showToast('تم فتح مساحة عمل سند v19.9.0');
+          window.sanadGlobalServices?.refresh?.();
+          showToast('تم فتح مساحة عمل سند v19.9.1');
         });
 
         document.querySelectorAll('.sanad-tab-btn').forEach((btn) => {
@@ -772,6 +786,7 @@
 
         if (st.workspaceEntered) {
           window.SanadRealtime?.connectWs?.();
+          window.sanadGlobalServices?.refresh?.();
         }
       }
 

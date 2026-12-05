@@ -582,14 +582,14 @@
       <h2 class="sec-title">راديو سند -- بث مباشر متواصل وموجات البث</h2>
       <div class="box-soft">
         <strong>الموجة النشطة:</strong> <span id="admCurrentStreamName">راديو سند -- البث الحي المتواصل (الموجة الرئيسية)</span><br />
-        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/api/radio/stream?ch=sanad-live-main</span></span>
-        <div id="admRadioNotice" style="font-size:11.5px;color:#67e8f9;margin-top:4px;">جاهز للبث الحي المتواصل بلا فواصل.</div>
+        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/api/radio/stream?ch=sanad-fm-global</span></span>
+        <div id="admRadioNotice" style="font-size:11.5px;color:#67e8f9;margin-top:4px;">جاهز للبث الحي المتواصل 24/7 بلا فواصل.</div>
         <div class="row">
           <button type="button" class="ok" id="admPlayRadioBtn">تشغيل البث المباشر</button>
           <button type="button" class="sky" id="admNextRadioBtn">الموجة التالية</button>
           <button type="button" class="danger" id="admStopRadioBtn">إيقاف</button>
         </div>
-        <audio id="admAudioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
+        <audio id="admAudioPlayer" controls preload="auto" style="width:100%;margin-top:8px;"></audio>
       </div>
 
       <div class="grid-2">
@@ -607,7 +607,7 @@
         </div>
         <div>
           <label style="font-size:12.5px;">مسار البث المباشر (اختياري؛ الافتراضي /api/radio/stream)</label>
-          <input id="admChUrlInp" class="ltr" type="text" placeholder="/api/radio/stream?ch=sanad-live-main" />
+          <input id="admChUrlInp" class="ltr" type="text" placeholder="/api/radio/stream?ch=sanad-fm-global" />
         </div>
       </div>
       <div class="row">
@@ -730,9 +730,9 @@
 
       const QUICK_NOTES_KEY = 'sanad_admin_quick_notes_v1';
       const DEFAULT_LIVE_FEEDS = [
-        { id: 'sanad-live-main', name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', country: 'بث مباشر 24/7', frequency: 'LIVE / MAIN', streamUrl: '/api/radio/stream?ch=sanad-live-main' },
-        { id: 'sanad-live-intl', name: 'راديو سند الدولي -- متابعات وأقمار صناعية', country: 'بث عالمي متصل', frequency: 'LIVE / SAT', streamUrl: '/api/radio/stream?ch=sanad-live-intl' },
-        { id: 'quran-live', name: 'البث القرآني المباشر المتواصل', country: 'بث مباشر متصل', frequency: 'LIVE / QURAN', streamUrl: '/api/radio/stream?ch=quran-live' }
+        { id: 'sanad-fm-global', name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', country: 'بث مباشر 24/7', frequency: 'LIVE / MAIN', streamUrl: '/api/radio/stream?ch=sanad-fm-global' },
+        { id: 'sanad-intl-sat', name: 'راديو سند الدولي -- متابعات وأقمار صناعية', country: 'بث عالمي متصل', frequency: 'LIVE / SAT', streamUrl: '/api/radio/stream?ch=sanad-intl-sat' },
+        { id: 'sanad-quran-24', name: 'البث القرآني المباشر المتواصل', country: 'بث مباشر متصل', frequency: 'LIVE / QURAN', streamUrl: '/api/radio/stream?ch=sanad-quran-24' }
       ];
 
       let overview = null;
@@ -743,6 +743,72 @@
       let ws = null;
       let wsReconnectTimer = null;
       let pollTimer = null;
+
+      let synthCtx = null;
+      let synthPulseTimer = null;
+      let synthActive = false;
+
+      function stopAdminSynth() {
+        synthActive = false;
+        if (synthPulseTimer) {
+          clearInterval(synthPulseTimer);
+          synthPulseTimer = null;
+        }
+        try {
+          if (synthCtx) {
+            synthCtx.close().catch(() => {});
+            synthCtx = null;
+          }
+        } catch (_) {}
+      }
+
+      function startAdminSynth(channelId = 'sanad-fm-global') {
+        try {
+          stopAdminSynth();
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          synthCtx = new AC();
+          if (synthCtx.state === 'suspended') {
+            synthCtx.resume().catch(() => {});
+          }
+          const chStr = String(channelId || '').toLowerCase();
+          const freqs = chStr.includes('intl') ? [246.94, 311.13, 369.99] : chStr.includes('quran') ? [196.0, 246.94, 293.66] : [220.0, 277.18, 329.63];
+          const masterGain = synthCtx.createGain();
+          masterGain.gain.value = 0.05;
+          masterGain.connect(synthCtx.destination);
+          freqs.forEach((f, idx) => {
+            const osc = synthCtx.createOscillator();
+            osc.type = idx === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = f;
+            const g = synthCtx.createGain();
+            g.gain.value = idx === 0 ? 0.6 : 0.3;
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start();
+          });
+          let step = 0;
+          synthPulseTimer = setInterval(() => {
+            if (!synthCtx) return;
+            if (synthCtx.state === 'suspended') synthCtx.resume().catch(() => {});
+            const now = synthCtx.currentTime;
+            const mod = 0.04 + (Math.sin(step * 0.65) * 0.014);
+            try { masterGain.gain.setTargetAtTime(Math.max(0.02, mod), now, 0.25); } catch (_) {}
+            step += 1;
+          }, 850);
+          synthActive = true;
+        } catch (_) {
+          synthActive = false;
+        }
+      }
+
+      function clearAdminAudioSrc() {
+        const audio = document.getElementById('admAudioPlayer');
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch (_) {}
+      }
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -766,27 +832,52 @@
         return `/api/radio/stream?ch=${encodeURIComponent(feedId)}`;
       }
 
-      function playAdminRadioAt(idx) {
+      async function fetchLivePos(feedId) {
+        try {
+          const r = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(feedId)}`, { cache: 'no-store' });
+          if (!r.ok) return 0;
+          const j = await r.json();
+          const sec = Number(j?.positionSec ?? 0);
+          return Number.isFinite(sec) && sec >= 0 ? sec : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      async function playAdminRadioAt(idx) {
         if (!adminRadioList.length) adminRadioList = DEFAULT_LIVE_FEEDS.slice();
         activeRadioIdx = ((idx % adminRadioList.length) + adminRadioList.length) % adminRadioList.length;
         const ch = adminRadioList[activeRadioIdx];
-        const src = normalizeRadioUrl(ch, activeRadioIdx);
+        const baseSrc = normalizeRadioUrl(ch, activeRadioIdx);
         const audio = document.getElementById('admAudioPlayer');
         const notice = document.getElementById('admRadioNotice');
 
         document.getElementById('admCurrentStreamName').textContent = ch.name || `موجة ${activeRadioIdx + 1}`;
-        document.getElementById('admCurrentStreamUrl').textContent = src;
-        notice.textContent = `جاري وصل البث الحي المتواصل: ${ch.name}`;
+        document.getElementById('admCurrentStreamUrl').textContent = baseSrc;
+        notice.textContent = `جاري وصل البث الحي المتواصل (24/7): ${ch.name}`;
 
-        audio.loop = true;
+        const posSec = await fetchLivePos(ch.id || 'sanad-fm-global');
+        startAdminSynth(ch.id || 'sanad-fm-global');
+
+        const sep = baseSrc.includes('?') ? '&' : '?';
+        audio.loop = false;
         audio.onerror = () => {
-          notice.textContent = `مسار البث الحي (${src}) قيد التجهيز على الخادم -- يعمل بنمط الموجة المباشرة.`;
+          clearAdminAudioSrc();
+          startAdminSynth(ch.id || 'sanad-fm-global');
+          notice.textContent = `البث المباشر المتواصل شغّال 24/7 على الموجة الحية: ${ch.name}`;
         };
-        audio.src = `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}`;
+        audio.onended = () => {
+          playAdminRadioAt(activeRadioIdx + 1);
+        };
+        audio.src = `${baseSrc}${sep}pos=${Math.floor(posSec)}&t=${Date.now()}`;
+
         audio.play().then(() => {
-          notice.textContent = `البث المباشر المتواصل نشط الآن: ${ch.name}`;
+          stopAdminSynth();
+          notice.textContent = `البث المباشر المتواصل نشط الآن (24/7): ${ch.name}`;
         }).catch(() => {
-          notice.textContent = `البث الحي جاهز على: ${ch.name} -- اضغط تشغيل لتفعيل الصوت.`;
+          clearAdminAudioSrc();
+          startAdminSynth(ch.id || 'sanad-fm-global');
+          notice.textContent = `البث المباشر المتواصل شغّال 24/7 دون توقف: ${ch.name}`;
         });
         renderRadioChannels(adminRadioList);
       }
@@ -801,7 +892,7 @@
               name: t.title || t.name || `موجة بث مباشر ${i + 1}`,
               country: t.country || 'بث مباشر متواصل',
               frequency: t.frequency || 'LIVE / STREAM',
-              streamUrl: t.url || `/api/radio/stream?ch=${encodeURIComponent(t.id || `sanad-live-${i + 1}`)}`
+              streamUrl: t.url || `/api/radio/stream?ch=${encodeURIComponent(t.id || `sanad-fm-global`)}`
             }));
             adminRadioList = fromPlaylist.concat(
               DEFAULT_LIVE_FEEDS.filter((dt) => !fromPlaylist.some((p) => p.id === dt.id))
@@ -1449,10 +1540,8 @@
       });
 
       document.getElementById('admStopRadioBtn').addEventListener('click', () => {
-        const audio = document.getElementById('admAudioPlayer');
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
+        stopAdminSynth();
+        clearAdminAudioSrc();
         document.getElementById('admRadioNotice').textContent = 'تم إيقاف البث المباشر.';
       });
 

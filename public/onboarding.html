@@ -156,6 +156,7 @@
       border-radius: 10px;
       padding: 10px;
       cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
     }
     .choice-card.active { border-color: var(--cyan-bright); background: rgba(6, 182, 212, 0.22); }
     .price-tag { color: var(--cyan-glow); font-weight: 800; font-size: 13.5px; margin-top: 3px; }
@@ -171,7 +172,7 @@
       font-size: 13.5px;
       margin-top: 6px;
     }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
     button {
       padding: 9px 14px;
       border-radius: 10px;
@@ -183,9 +184,15 @@
       color: #fff;
       background: #0891b2;
     }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.sec { background: #102440; border: 1px solid var(--border); color: #cffafe; }
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
+    @media print {
+      .topbar, .suite-links, #existingAccountNotice, .card:not(:first-of-type), .row { display: none !important; }
+      #digitalCardCertificate { display: block !important; box-shadow: none !important; }
+      body { background: #fff; color: #000; }
+    }
   </style>
 </head>
 <body>
@@ -218,7 +225,7 @@
     </div>
 
     <div id="existingAccountNotice" class="box-soft hidden" style="border-color:rgba(103,232,249,0.45);color:#a5f3fc;">
-      يوجد اشتراك فعّال مسبقاً على هذا الجهاز. يمكنك إصدار بطاقة/خط جديد من هنا أو الانتقال مباشرة إلى
+      يوجد اشتراك فعّال مسبقاً على هذا الجهاز (<span class="ltr" id="existingCardSummary"></span>). يمكنك إصدار بطاقة/خط جديد من هنا أو الانتقال مباشرة إلى
       <a href="/client" style="color:#67e8f9;font-weight:800;">شاشة العملاء (/client)</a>.
     </div>
 
@@ -259,7 +266,7 @@
       <div class="grid-2">
         <div>
           <label style="font-size:12.5px;">الاسم الكامل</label>
-          <input id="subName" type="text" placeholder="اسم المشترك" />
+          <input id="subName" type="text" placeholder="اسم المشترك" autocomplete="name" />
         </div>
         <div>
           <label style="font-size:12.5px;">رمز المنطقة / الدولة (اختياري)</label>
@@ -270,11 +277,11 @@
       <div class="grid-2" style="margin-top:10px;">
         <div>
           <label style="font-size:12.5px;">رقم الجوال (أو يُترك إذا أُدخل البريد الإلكتروني)</label>
-          <input id="subPhone" class="ltr" type="tel" placeholder="مثال: 9677xxxxxxxx" />
+          <input id="subPhone" class="ltr" type="tel" placeholder="مثال: 9677xxxxxxxx" autocomplete="tel" />
         </div>
         <div>
           <label style="font-size:12.5px;">البريد الإلكتروني لتلقي البطاقة والمواصفات والكود</label>
-          <input id="subEmail" class="ltr" type="email" placeholder="name@domain.com" />
+          <input id="subEmail" class="ltr" type="email" placeholder="name@domain.com" autocomplete="email" />
         </div>
       </div>
 
@@ -296,11 +303,11 @@
       <div class="grid-2" style="margin-top:6px;">
         <div>
           <label style="font-size:12.5px;">رقم البطاقة (8 أرقام يبدأ بـ 88)</label>
-          <input id="genCardInp" class="ltr" type="text" maxlength="8" placeholder="881xxxxx" />
+          <input id="genCardInp" class="ltr" type="text" maxlength="8" inputmode="numeric" placeholder="881xxxxx" />
         </div>
         <div>
           <label style="font-size:12.5px;">رمز التفعيل / أحدث كود (4 أرقام)</label>
-          <input id="genCodeInp" class="ltr" type="text" maxlength="4" placeholder="1234" />
+          <input id="genCodeInp" class="ltr" type="text" maxlength="4" inputmode="numeric" placeholder="1234" />
         </div>
       </div>
 
@@ -328,8 +335,11 @@
           <div><strong>حالة الإرسال:</strong> <span id="certEmailStatus" style="color:#67e8f9;">--</span></div>
         </div>
 
-        <div class="row" style="margin-top:12px;">
+        <div id="autoRedirectStatus" style="font-size:12px;color:#a5f3fc;margin-top:10px;"></div>
+
+        <div class="row" style="margin-top:10px;">
           <button type="button" id="goClientNowBtn">الانطلاق إلى شاشة العملاء الآن</button>
+          <button type="button" class="sec" id="stayHereBtn">البقاء لمعاينة البطاقة</button>
           <button type="button" class="sec" id="printCardBtn">طباعة / حفظ البطاقة</button>
         </div>
       </div>
@@ -366,7 +376,9 @@
       'use strict';
 
       const ACC_KEY = 'sanad_v20_acc';
+      const STATE_KEY = 'sanad_v20_state';
       let chosenTier = 'POP';
+      let redirectTimer = null;
 
       const TIER_META = {
         POP: {
@@ -412,15 +424,71 @@
       try {
         const saved = JSON.parse(localStorage.getItem(ACC_KEY) || 'null');
         if (saved && typeof saved === 'object') account = Object.assign({}, account, saved);
+        if (!Array.isArray(account.lines)) account.lines = [];
       } catch (_) {}
 
       function saveAcc() {
         try { localStorage.setItem(ACC_KEY, JSON.stringify(account)); } catch (_) {}
       }
 
-      if (account.activated && Array.isArray(account.lines) && account.lines.length > 0) {
-        document.getElementById('existingAccountNotice').classList.remove('hidden');
+      function randomInt(min, max) {
+        const span = max - min + 1;
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          return min + (buf[0] % span);
+        }
+        return min + Math.floor(Math.random() * span);
       }
+
+      function generateCardNumberForTier(tier) {
+        const t = TIER_META[tier] || TIER_META.POP;
+        if (tier === 'VIP' && randomInt(1, 100) <= 20) {
+          return '88888888';
+        }
+        return (t.prefix + String(randomInt(10000, 99999))).slice(0, 8);
+      }
+
+      function generateFourDigitCode() {
+        return String(randomInt(1000, 9999));
+      }
+
+      function isValidEmail(val) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(val || '').trim());
+      }
+
+      function isValidPhone(val) {
+        const digits = String(val || '').replace(/\D/g, '');
+        return digits.length >= 7 && digits.length <= 15;
+      }
+
+      async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 6000) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+          const res = await fetch(url, Object.assign({}, options, controller ? { signal: controller.signal } : {}));
+          if (!res.ok) return null;
+          return await res.json();
+        } catch (_) {
+          return null;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+
+      function refreshExistingAccountNotice() {
+        const notice = document.getElementById('existingAccountNotice');
+        const summary = document.getElementById('existingCardSummary');
+        if (account.activated && account.lines.length > 0) {
+          const active = account.lines[account.activeLineIndex] || account.lines[0];
+          summary.textContent = `${active.cardNumber} (${account.lines.length} خط)`;
+          notice.classList.remove('hidden');
+        } else {
+          notice.classList.add('hidden');
+        }
+      }
+
+      refreshExistingAccountNotice();
 
       function updateCalcPrice() {
         const t = TIER_META[chosenTier] || TIER_META.POP;
@@ -439,21 +507,32 @@
       });
 
       document.getElementById('extractBtn').addEventListener('click', () => {
-        const t = TIER_META[chosenTier] || TIER_META.POP;
-        const num = chosenTier === 'VIP' && Math.random() < 0.2
-          ? '88888888'
-          : (t.prefix + String(Math.floor(10000 + Math.random() * 89999))).slice(0, 8);
-        const code = String(Math.floor(1000 + Math.random() * 9000));
+        const num = generateCardNumberForTier(chosenTier);
+        const code = generateFourDigitCode();
         document.getElementById('genCardInp').value = num;
         document.getElementById('genCodeInp').value = code;
+        document.getElementById('subErr').textContent = '';
         document.getElementById('subMsg').textContent = `تم توليد البطاقة ${num} وأحدث رمز تحقق ${code}.`;
       });
 
+      function cancelAutoRedirect() {
+        if (redirectTimer) {
+          clearTimeout(redirectTimer);
+          redirectTimer = null;
+        }
+        const statusEl = document.getElementById('autoRedirectStatus');
+        if (statusEl) statusEl.textContent = 'تم إيقاف التوجيه التلقائي -- يمكنك معاينة أو طباعة البطاقة ثم الضغط على "الانطلاق إلى شاشة العملاء الآن".';
+      }
+
       document.getElementById('goClientNowBtn').addEventListener('click', () => {
+        if (redirectTimer) clearTimeout(redirectTimer);
         location.replace('/client');
       });
 
+      document.getElementById('stayHereBtn').addEventListener('click', cancelAutoRedirect);
+
       document.getElementById('printCardBtn').addEventListener('click', () => {
+        cancelAutoRedirect();
         window.print();
       });
 
@@ -462,56 +541,75 @@
         const email = (document.getElementById('subEmail').value || '').trim();
         const contact = phone || email;
         const errEl = document.getElementById('subErr');
+        const msgEl = document.getElementById('subMsg');
+        const btn = document.getElementById('completeAndGoClientBtn');
 
         if (!contact) {
           errEl.textContent = 'يرجى إدخال رقم الجوال أو البريد الإلكتروني للمتابعة.';
           return;
         }
-        errEl.textContent = '';
+        if (email && !isValidEmail(email)) {
+          errEl.textContent = 'يرجى إدخال بريد إلكتروني صحيح (مثال: name@domain.com).';
+          return;
+        }
+        if (phone && !isValidPhone(phone)) {
+          errEl.textContent = 'يرجى إدخال رقم جوال صحيح (من 7 إلى 15 رقماً).';
+          return;
+        }
 
         const subscriberName = (document.getElementById('subName').value || '').trim() || 'مشترك سند';
         const countryCode = ((document.getElementById('subCountry').value || 'INTL').trim() || 'INTL').toUpperCase();
-        const manualCard = (document.getElementById('genCardInp').value || '').replace(/\D/g, '').slice(0, 8);
-        const manualCode = (document.getElementById('genCodeInp').value || '').replace(/\D/g, '').slice(0, 4);
+        const rawManualCard = (document.getElementById('genCardInp').value || '').replace(/\D/g, '').slice(0, 8);
+        const manualCard = rawManualCard.length === 8 && rawManualCard.startsWith('88') ? rawManualCard : '';
+        const rawManualCode = (document.getElementById('genCodeInp').value || '').replace(/\D/g, '').slice(0, 4);
+        const manualCode = rawManualCode.length === 4 ? rawManualCode : '';
+
+        if (rawManualCard && !manualCard) {
+          errEl.textContent = 'تنبيه: رقم البطاقة اليدوي يجب أن يكون 8 أرقام ويبدأ بـ 88 -- تم اعتماد توليد رقم مطابق تلقائياً.';
+        } else {
+          errEl.textContent = '';
+        }
+
+        btn.disabled = true;
+        msgEl.textContent = 'جاري إصدار البطاقة الرقمية وتفعيل الخدمة...';
 
         let card = null;
         let receipt = null;
         let cert = null;
         let welcomeMsg = 'أهلاً بك في سند -- اتصال وذكاء اصطناعي وخدمات عابرة للحدود.';
 
-        try {
-          const res = await fetch('/api/onboarding/activate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              phone,
-              email,
-              contact,
-              countryCode,
-              tier: chosenTier,
-              isExtraLine: false,
-              subscriberName,
-              cardNumber: manualCard || undefined,
-              code: manualCode || undefined
-            })
-          });
-          const data = await res.json();
-          if (data && data.ok) {
-            if (data.card) card = data.card;
-            if (data.dispatchReceipt) receipt = data.dispatchReceipt;
-            if (data.cardCertificate) cert = data.cardCertificate;
-            if (data.welcomeMessageAr) welcomeMsg = data.welcomeMessageAr;
-          }
-        } catch (_) {}
+        const data = await fetchJsonWithTimeout('/api/onboarding/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phone,
+            email,
+            contact,
+            countryCode,
+            tier: chosenTier,
+            isExtraLine: account.lines.length > 0,
+            subscriberName,
+            cardNumber: manualCard || undefined,
+            code: manualCode || undefined
+          })
+        });
+
+        if (data && data.ok) {
+          if (data.card) card = data.card;
+          if (data.dispatchReceipt) receipt = data.dispatchReceipt;
+          if (data.cardCertificate) cert = data.cardCertificate;
+          if (data.welcomeMessageAr) welcomeMsg = data.welcomeMessageAr;
+        }
 
         const t = TIER_META[chosenTier] || TIER_META.POP;
 
         const line = {
-          cardNumber: (card && card.cardNumber) || manualCard || (t.prefix + String(Math.floor(10000 + Math.random() * 89999))).slice(0, 8),
-          code: (card && card.code) || manualCode || String(Math.floor(1000 + Math.random() * 9000)),
-          tier: chosenTier,
-          countryCode,
-          contact
+          cardNumber: (card && card.cardNumber) || manualCard || generateCardNumberForTier(chosenTier),
+          code: (card && card.code) || manualCode || generateFourDigitCode(),
+          tier: (card && card.tier) || chosenTier,
+          countryCode: (card && card.countryCode) || countryCode,
+          contact,
+          createdAt: new Date().toISOString()
         };
 
         const finalCert = cert || {
@@ -526,18 +624,26 @@
             : 'تم تسجيل البطاقة وإرسال الإشعار إلى وسيلة التواصل المسجّلة'
         };
 
+        const existingIdx = account.lines.findIndex((x) => x && x.cardNumber === line.cardNumber);
+        if (existingIdx >= 0) {
+          account.lines[existingIdx] = Object.assign({}, account.lines[existingIdx], line);
+          account.activeLineIndex = existingIdx;
+        } else {
+          account.lines.push(line);
+          account.activeLineIndex = account.lines.length - 1;
+        }
+
         account.activated = true;
         account.subscriberName = subscriberName;
         account.phone = phone;
-        account.email = email || (contact.includes('@') ? contact : '');
+        account.email = email || (isValidEmail(contact) ? contact : (account.email || ''));
         account.contact = contact;
         account.welcomeMessage = welcomeMsg;
         account.cardCertificate = finalCert;
         account.deliveryChannelLabel = (receipt && receipt.channelLabelAr) ||
           (email ? 'البريد الإلكتروني المسجّل' : 'رقم الجوال المسجّل');
-        account.lines = [line];
-        account.activeLineIndex = 0;
         saveAcc();
+        refreshExistingAccountNotice();
 
         document.getElementById('certSubName').textContent = subscriberName;
         document.getElementById('certCardNum').textContent = line.cardNumber;
@@ -546,60 +652,78 @@
         document.getElementById('certSpecsInfo').textContent = finalCert.specsAr || t.specs;
         document.getElementById('certEmailStatus').textContent = finalCert.emailDispatchStatus || '';
         document.getElementById('digitalCardCertificate').classList.remove('hidden');
+        document.getElementById('autoRedirectStatus').textContent = 'سيتم الانتقال تلقائياً إلى شاشة العملاء خلال ثانيتين...';
+        msgEl.textContent = `تم تفعيل البطاقة ${line.cardNumber} برمز التحقق ${line.code}.`;
+        btn.disabled = false;
 
-        setTimeout(() => location.replace('/client'), 1200);
+        if (redirectTimer) clearTimeout(redirectTimer);
+        redirectTimer = setTimeout(() => location.replace('/client'), 2000);
       });
 
       document.getElementById('recoverNumberBtn').addEventListener('click', async () => {
         const contact = (document.getElementById('recContactInp').value || '').trim();
         const subscriberName = (document.getElementById('recNameInp').value || '').trim();
         const msgEl = document.getElementById('recStatusMsg');
+        const btn = document.getElementById('recoverNumberBtn');
+
         if (!contact) {
           msgEl.textContent = 'يرجى إدخال رقم الجوال أو البريد الإلكتروني المسجّل.';
           return;
         }
-        try {
-          const res = await fetch('/api/onboarding/recover', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contact, subscriberName })
-          });
-          const data = await res.json();
-          if (data && data.ok && data.card) {
-            const wMsg = data.welcomeMessageAr || 'أهلاً بك في سند';
-            account.activated = true;
-            account.subscriberName = data.card.subscriberName || subscriberName || 'مشترك سند';
-            account.contact = contact;
-            account.email = contact.includes('@') ? contact : (data.card.email || '');
-            account.welcomeMessage = wMsg;
-            account.cardCertificate = data.cardCertificate || null;
-            account.deliveryChannelLabel = (data.dispatchReceipt && data.dispatchReceipt.channelLabelAr) || 'وسيلة التواصل المسجّلة';
-            account.lines = [{
-              cardNumber: data.card.cardNumber,
-              code: data.card.code,
-              tier: data.card.tier || 'POP',
-              countryCode: data.card.countryCode || 'INTL',
-              contact
-            }];
-            account.activeLineIndex = 0;
-            saveAcc();
-            msgEl.textContent = `${wMsg} -- الرقم: ${data.card.cardNumber} وأحدث رمز تحقق: ${data.card.code}. جاري الانتقال...`;
-            setTimeout(() => location.replace('/client'), 900);
+
+        btn.disabled = true;
+        msgEl.textContent = 'جاري البحث واستعادة الرقم وإصدار أحدث رمز تحقق...';
+
+        const data = await fetchJsonWithTimeout('/api/onboarding/recover', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contact, subscriberName })
+        });
+
+        btn.disabled = false;
+
+        if (data && data.ok && data.card) {
+          const wMsg = data.welcomeMessageAr || 'أهلاً بك في سند';
+          const recoveredLine = {
+            cardNumber: data.card.cardNumber,
+            code: data.card.code,
+            tier: data.card.tier || 'POP',
+            countryCode: data.card.countryCode || 'INTL',
+            contact
+          };
+          const idx = account.lines.findIndex((x) => x && x.cardNumber === recoveredLine.cardNumber);
+          if (idx >= 0) {
+            account.lines[idx] = Object.assign({}, account.lines[idx], recoveredLine);
+            account.activeLineIndex = idx;
           } else {
-            msgEl.textContent = (data && data.error) || 'تعذر العثور على الحساب أو إتمام الاستعادة.';
+            account.lines.push(recoveredLine);
+            account.activeLineIndex = account.lines.length - 1;
           }
-        } catch (_) {
-          msgEl.textContent = 'تعذر إتمام الاستعادة حالياً.';
+          account.activated = true;
+          account.subscriberName = data.card.subscriberName || subscriberName || account.subscriberName || 'مشترك سند';
+          account.contact = contact;
+          account.email = isValidEmail(contact) ? contact : (data.card.email || account.email || '');
+          account.welcomeMessage = wMsg;
+          account.cardCertificate = data.cardCertificate || account.cardCertificate;
+          account.deliveryChannelLabel = (data.dispatchReceipt && data.dispatchReceipt.channelLabelAr) || 'وسيلة التواصل المسجّلة';
+          saveAcc();
+          refreshExistingAccountNotice();
+
+          msgEl.textContent = `${wMsg} -- الرقم: ${data.card.cardNumber} وأحدث رمز تحقق: ${data.card.code}. جاري الانتقال...`;
+          if (redirectTimer) clearTimeout(redirectTimer);
+          redirectTimer = setTimeout(() => location.replace('/client'), 1100);
+        } else {
+          msgEl.textContent = (data && data.error) || 'تعذر العثور على الحساب أو إتمام الاستعادة.';
         }
       });
 
-      fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).then((d) => {
+      fetchJsonWithTimeout('/api/status', { cache: 'no-store' }).then((d) => {
         if (d && d.maintenance && d.maintenance.enabled) {
           document.getElementById('maintenanceMsg').textContent = d.maintenance.messageAr || '';
           document.getElementById('maintenanceScreen').classList.remove('hidden');
           document.getElementById('onboardingMain').classList.add('hidden');
         }
-      }).catch(() => {});
+      });
     })();
   </script>
 </body>

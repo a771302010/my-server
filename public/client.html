@@ -131,6 +131,25 @@
       padding: 14px;
       margin-bottom: 12px;
     }
+    .guest-hero {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.16), rgba(14, 23, 41, 0.97) 58%, rgba(217, 119, 6, 0.14));
+      border-color: rgba(45, 212, 191, 0.35);
+    }
+    .guest-pillars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .guest-pillar {
+      background: #070c17;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: #e2e8f0;
+      line-height: 1.55;
+    }
     .member-card-vip {
       border-color: rgba(251, 191, 36, 0.65);
       box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.18) inset;
@@ -245,6 +264,26 @@
       padding: 10px 12px;
       margin-bottom: 8px;
     }
+    .poll-opt {
+      background: #132038;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+    }
+    .poll-bar-bg {
+      height: 7px;
+      background: #070c17;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .poll-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+      width: 0%;
+      transition: width 0.25s ease;
+    }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
   </style>
 </head>
@@ -280,31 +319,38 @@
   <div id="policyBannerBox" class="policy-banner hidden"></div>
 
   <main class="wrap">
-    <!-- تنبيه في حال عدم إتمام الاشتراك أو عند فتح المعاينة النظيفة -->
-    <section id="needOnboardingCard" class="card hidden">
-      <h2 class="sec-title" id="onboardingPromptTitle">إتمام الاشتراك وإصدار بطاقة المشترك</h2>
+    <!-- تعريف حي واستفادة أولية للزائر قبل إتمام التفعيل -->
+    <section id="needOnboardingCard" class="card guest-hero hidden">
+      <h2 class="sec-title" id="onboardingPromptTitle">منظومة سند -- تواصل منظم وخدمات حية بلا انقطاع</h2>
       <div class="box-soft" id="onboardingPromptBody">
-        لإصدار رقم اشتراك ورمز تحقق والانطلاق إلى الخدمات والدردشات والمكالمات، انتقل إلى صفحة الاشتراك وإصدار البطاقة الرقمية.
+        منظومة سند تجمع بين المراسلات الفورية، والترجمة الرسمية متعددة اللغات، وراديو سند، والطقس والمواقيت والبورصة والأسواق العالمية ضمن بنية مستقرة ومصممة للعمل الموثوق.
+        أصدر رقم بطاقتك الرقمية ورمز التحقق (4 أرقام) لتفعيل خطك الشخصي، أو استعرض الخدمات العامة المتاحة مباشرة من التبويبات أدناه.
+      </div>
+      <div class="guest-pillars">
+        <div class="guest-pillar" id="guestPillar1"><strong>هندسة مستقرة:</strong> ربط حي وتزامن فوري للرسائل والبث والخدمات.</div>
+        <div class="guest-pillar" id="guestPillar2"><strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، وأسواق.</div>
+        <div class="guest-pillar" id="guestPillar3"><strong>فئات مرنة وVIP:</strong> من الفئة الأساسية حتى فئة VIP (10$) بأرقام مميزة وأولوية قصوى.</div>
       </div>
       <div class="row">
         <a href="/onboarding" style="text-decoration:none;">
           <button type="button" class="gold" id="goOnboardingBtn">الانتقال إلى الاشتراك وإصدار البطاقة</button>
         </a>
+        <button type="button" class="sky" id="explorePublicServicesBtn">استعراض الخدمات والبث الآن</button>
       </div>
     </section>
 
     <!-- بطاقة المشترك ورسالة الشكر الرسمية وأدوات الفئة بضغطة زر -->
     <section id="memberCardSection" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <h2 class="sec-title" style="margin:0;">بطاقة المشترك الرقمية</h2>
+        <h2 class="sec-title" style="margin:0;" id="memberCardTitle">بطاقة المشترك الرقمية</h2>
         <span class="pill" id="memberTierBadge">الفئة</span>
       </div>
       <div class="box-soft" style="margin-top:10px;">
-        <div><strong>المشترك:</strong> <span id="memberNameText">--</span></div>
-        <div><strong>رقم البطاقة الرقمية:</strong> <span class="ltr" id="memberCardNumberText" style="color:var(--accent-glow);font-weight:800;">--</span></div>
-        <div><strong>رمز التحقق (4 أرقام):</strong> <span class="ltr" id="memberCodeText" style="color:#fde68a;font-weight:800;">--</span></div>
-        <div><strong>مستوى البروتوكول والأولوية:</strong> <span id="memberProtocolText">--</span></div>
-        <div><strong>قناة الإرسال المعتمدة:</strong> <span id="memberChannelText">--</span></div>
+        <div><strong id="lblSubName">المشترك:</strong> <span id="memberNameText">--</span></div>
+        <div><strong id="lblCardNum">رقم البطاقة الرقمية:</strong> <span class="ltr" id="memberCardNumberText" style="color:var(--accent-glow);font-weight:800;">--</span></div>
+        <div><strong id="lblVerCode">رمز التحقق (4 أرقام):</strong> <span class="ltr" id="memberCodeText" style="color:#fde68a;font-weight:800;">--</span></div>
+        <div><strong id="lblProtoLvl">مستوى البروتوكول والأولوية:</strong> <span id="memberProtocolText">--</span></div>
+        <div><strong id="lblChan">قناة الإرسال المعتمدة:</strong> <span id="memberChannelText">--</span></div>
       </div>
 
       <div class="quick-tools-bar" id="tierQuickToolsBar">
@@ -322,15 +368,15 @@
 
     <div id="activatedServicesWrapper">
       <nav class="nav-tabs" id="clientTabs">
-        <button type="button" class="nav-tab active" data-tab="tab-chat">المراسلات والترجمة</button>
-        <button type="button" class="nav-tab" data-tab="tab-calls">المكالمات الصوتية والمرئية</button>
-        <button type="button" class="nav-tab" data-tab="tab-radio">راديو سند والقنوات</button>
-        <button type="button" class="nav-tab" data-tab="tab-services">الطقس والمواقيت والبورصة</button>
+        <button type="button" class="nav-tab active" data-tab="tab-chat" id="tabBtnChat">المراسلات والترجمة</button>
+        <button type="button" class="nav-tab" data-tab="tab-calls" id="tabBtnCalls">المكالمات الصوتية والمرئية</button>
+        <button type="button" class="nav-tab" data-tab="tab-radio" id="tabBtnRadio">راديو سند والقنوات</button>
+        <button type="button" class="nav-tab" data-tab="tab-services" id="tabBtnServices">الطقس والمواقيت والبورصة</button>
       </nav>
 
       <!-- 1. المراسلات والترجمة الرسمية -->
       <section id="tab-chat" class="card">
-        <h2 class="sec-title">المراسلات الفورية والترجمة الرسمية</h2>
+        <h2 class="sec-title" id="chatSecTitle">المراسلات الفورية والترجمة الرسمية</h2>
         <div class="box-soft" style="font-size:12px;color:#94a3b8;">
           السنترال والدعم التلقائي (<span class="ltr">88000000</span>): مخصص لاستقبال استفسارات المشتركين وتقديم الرد التلقائي والمتابعة الإدارية.
         </div>
@@ -373,7 +419,7 @@
 
       <!-- 2. المكالمات -->
       <section id="tab-calls" class="card hidden">
-        <h2 class="sec-title">المكالمات الصوتية والمرئية الآمنة</h2>
+        <h2 class="sec-title" id="callsSecTitle">المكالمات الصوتية والمرئية الآمنة</h2>
         <div class="grid-2">
           <div>
             <label style="font-size:12.5px;">رقم الوجهة (8 أرقام أو رقم خاص)</label>
@@ -396,9 +442,10 @@
 
       <!-- 3. راديو سند والقنوات -->
       <section id="tab-radio" class="card hidden">
-        <h2 class="sec-title">راديو سند والقنوات المعتمدة</h2>
+        <h2 class="sec-title" id="radioSecTitle">راديو سند والقنوات المعتمدة</h2>
         <div class="box-soft">
-          <strong>البث الحالي:</strong> <span id="radioCurrentName">راديو سند -- SANAD Radio</span>
+          <strong>البث الحالي:</strong> <span id="radioCurrentName">قناة سند -- مقطع رقم 1 (افتتاح وبث سند)</span>
+          <div id="radioLiveNotice" style="font-size:11.5px;color:#5eead4;margin-top:4px;">جاهز للتشغيل الفوري (مقطع رقم 1 والقرآن الكريم وراديو سند).</div>
           <div class="row">
             <button type="button" class="ok" id="playRadioBtn">تشغيل البث</button>
             <button type="button" class="danger" id="stopRadioBtn">إيقاف البث</button>
@@ -408,20 +455,26 @@
         <div id="radioChannelsBox"></div>
       </section>
 
-      <!-- 4. الخدمات: الطقس والمواقيت والبورصة -->
+      <!-- 4. الخدمات: الطقس والمواقيت والبورصة والتصويت الذكي -->
       <section id="tab-services" class="card hidden">
-        <h2 class="sec-title">نشرة الطقس ومواقيت الصلاة والبورصة</h2>
+        <h2 class="sec-title" id="servicesSecTitle">نشرة الطقس ومواقيت الصلاة والبورصة والتصويت الذكي</h2>
         <div class="box-soft">
           <strong>الطقس:</strong>
           <div id="weatherTextBox" style="margin-top:4px;"></div>
         </div>
         <div class="box-soft">
-          <strong>البورصة والأسواق:</strong>
+          <strong>البورصة والأسواق العالمية (رجال الأعمال والبنوك / VIP):</strong>
           <div id="marketTextBox" style="margin-top:4px;"></div>
+          <div id="bourseItemsBox" style="margin-top:8px;"></div>
         </div>
         <div class="box-soft">
           <strong>مواقيت الصلاة:</strong>
           <div id="prayerTimesBox" style="margin-top:6px;"></div>
+        </div>
+        <div class="box-soft">
+          <strong id="smartPollTitle">تصويت ذكي: ما الخدمة الأكثر أولوية لتطويرها وتوسيعها في فئة VIP؟</strong>
+          <div id="smartPollOptionsBox" style="margin-top:8px;"></div>
+          <div id="smartPollStatusText" style="font-size:11.5px;color:#5eead4;margin-top:6px;"></div>
         </div>
       </section>
     </div>
@@ -441,36 +494,111 @@
           dir: 'rtl',
           brandName: 'سند -- بوابة العملاء والخدمات',
           brandSub: 'مراسلات، ترجمة رسمية، راديو سند، الطقس، المواقيت، والأسواق',
+          connPill: 'متصل',
           resetBtn: 'تحديث الشاشة',
-          goOnboarding: 'الانتقال إلى الاشتراك وإصدار البطاقة'
+          goOnboarding: 'الانتقال إلى الاشتراك وإصدار البطاقة',
+          exploreServices: 'استعراض الخدمات والبث الآن',
+          guestTitle: 'منظومة سند -- تواصل منظم وخدمات حية بلا انقطاع',
+          guestBody: 'منظومة سند تجمع بين المراسلات الفورية، والترجمة الرسمية متعددة اللغات، وراديو سند، والطقس والمواقيت والبورصة والأسواق العالمية ضمن بنية مستقرة ومصممة للعمل الموثوق. أصدر رقم بطاقتك الرقمية ورمز التحقق (4 أرقام) لتفعيل خطك الشخصي، أو استعرض الخدمات العامة المتاحة مباشرة من التبويبات أدناه.',
+          pillar1: '<strong>هندسة مستقرة:</strong> ربط حي وتزامن فوري للرسائل والبث والخدمات.',
+          pillar2: '<strong>قيمة عملية وخدمية:</strong> ترجمة رسمية، راديو سند، طقس، مواقيت، وأسواق.',
+          pillar3: '<strong>فئات مرنة وVIP:</strong> من الفئة الأساسية حتى فئة VIP (10$) بأرقام مميزة وأولوية قصوى.',
+          memberCardTitle: 'بطاقة المشترك الرقمية',
+          tabChat: 'المراسلات والترجمة',
+          tabCalls: 'المكالمات الصوتية والمرئية',
+          tabRadio: 'راديو سند والقنوات',
+          tabServices: 'الطقس والمواقيت والبورصة',
+          copyCardBtn: 'نسخ بيانات البطاقة',
+          playRadioBtn: 'تشغيل البث',
+          stopRadioBtn: 'إيقاف البث'
         },
         en: {
           dir: 'ltr',
           brandName: 'SANAD -- Client & Services Portal',
-          brandSub: 'Messaging, Official Translation, SANAD Radio, Weather, Prayer Times & Markets',
+          brandSub: 'Messaging, Official Translation, SANAD Radio, Weather, Prayer Times & Global Markets',
+          connPill: 'Connected',
           resetBtn: 'Refresh View',
-          goOnboarding: 'Go to Subscription & Card Issuance'
+          goOnboarding: 'Go to Subscription & Card Issuance',
+          exploreServices: 'Explore Services & Broadcast Now',
+          guestTitle: 'SANAD Protocol -- Structured Communications & Live Services',
+          guestBody: 'SANAD brings together instant messaging, multi-language official translation, SANAD Radio, Quran broadcast, weather, prayer times, and global markets inside a dependable platform. Issue your digital card number and 4-digit code to activate your personal line, or explore public services right away.',
+          pillar1: '<strong>Reliable Engineering:</strong> Live link and instant sync for messages, radio, and services.',
+          pillar2: '<strong>Practical & Service Value:</strong> Official translation, SANAD Radio, Quran feed, weather & markets.',
+          pillar3: '<strong>Flexible Tiers & VIP:</strong> From Basic to Sovereign VIP ($10) with easy numbers and top priority.',
+          memberCardTitle: 'Subscriber Digital Card',
+          tabChat: 'Messaging & Translation',
+          tabCalls: 'Voice & Video Calls',
+          tabRadio: 'SANAD Radio & Channels',
+          tabServices: 'Weather, Prayer & Markets',
+          copyCardBtn: 'Copy Card Details',
+          playRadioBtn: 'Play Stream',
+          stopRadioBtn: 'Stop Stream'
         },
         fr: {
           dir: 'ltr',
           brandName: 'SANAD -- Portail Clients et Services',
           brandSub: 'Messagerie, Traduction Officielle, Radio SANAD, Météo, Horaires et Marchés',
+          connPill: 'Connecté',
           resetBtn: 'Actualiser',
-          goOnboarding: 'Aller à l’Abonnement'
+          goOnboarding: 'Aller à l’Abonnement',
+          exploreServices: 'Explorer les Services',
+          guestTitle: 'Protocole SANAD -- Communications Structurées et Services en Direct',
+          guestBody: 'SANAD réunit messagerie instantanée, traduction officielle, Radio SANAD, météo, horaires et marchés dans une plateforme stable.',
+          pillar1: '<strong>Architecture Fiable :</strong> Synchronisation en temps réel des messages et diffusions.',
+          pillar2: '<strong>Utilité Quotidienne :</strong> Traduction officielle, Radio SANAD, météo et marchés.',
+          pillar3: '<strong>Offres & VIP :</strong> De l’offre de base jusqu’à VIP (10$) avec priorité maximale.',
+          memberCardTitle: 'Carte Numérique de l’Abonné',
+          tabChat: 'Messagerie & Traduction',
+          tabCalls: 'Appels Audio & Vidéo',
+          tabRadio: 'Radio SANAD & Chaînes',
+          tabServices: 'Météo, Prières & Marchés',
+          copyCardBtn: 'Copier la Carte',
+          playRadioBtn: 'Lire',
+          stopRadioBtn: 'Arrêter'
         },
         es: {
           dir: 'ltr',
           brandName: 'SANAD -- Portal de Clientes y Servicios',
           brandSub: 'Mensajería, Traducción Oficial, Radio SANAD, Clima, Horarios y Mercados',
+          connPill: 'Conectado',
           resetBtn: 'Actualizar',
-          goOnboarding: 'Ir a Suscripción'
+          goOnboarding: 'Ir a Suscripción',
+          exploreServices: 'Explorar Servicios',
+          guestTitle: 'Protocolo SANAD -- Comunicaciones Estructuradas y Servicios en Vivo',
+          guestBody: 'SANAD reúne mensajería instantánea, traducción oficial, Radio SANAD, clima, horarios y mercados en una plataforma estable.',
+          pillar1: '<strong>Ingeniería Estable :</strong> Sincronización en vivo para mensajes, radio y servicios.',
+          pillar2: '<strong>Valor Práctico :</strong> Traducción oficial, Radio SANAD, clima y mercados.',
+          pillar3: '<strong>Planes y VIP :</strong> Desde plan inicial hasta VIP ($10) con máxima prioridad.',
+          memberCardTitle: 'Tarjeta Digital del Suscriptor',
+          tabChat: 'Mensajería y Traducción',
+          tabCalls: 'Llamadas de Voz y Video',
+          tabRadio: 'Radio SANAD y Canales',
+          tabServices: 'Clima, Horarios y Mercados',
+          copyCardBtn: 'Copiar Tarjeta',
+          playRadioBtn: 'Reproducir',
+          stopRadioBtn: 'Detener'
         },
         tr: {
           dir: 'ltr',
           brandName: 'SANAD -- Müşteri ve Hizmetler Portalı',
           brandSub: 'Mesajlaşma, Resmi Çeviri, SANAD Radyo, Hava, Namaz Vakitleri ve Piyasalar',
+          connPill: 'Bağlı',
           resetBtn: 'Yenile',
-          goOnboarding: 'Abonelik Sayfasına Git'
+          goOnboarding: 'Abonelik Sayfasına Git',
+          exploreServices: 'Hizmetleri İncele',
+          guestTitle: 'SANAD Protokolü -- Yapılandırılmış İletişim ve Canlı Hizmetler',
+          guestBody: 'SANAD anlık mesajlaşma, resmi çeviri, SANAD Radyo, hava durumu, namaz vakitleri ve piyasaları güvenilir bir yapıda sunar.',
+          pillar1: '<strong>Kararlı Altyapı :</strong> Mesaj, yayın ve hizmetlerde anlık senkronizasyon.',
+          pillar2: '<strong>Pratik Hizmet :</strong> Resmi çeviri, SANAD Radyo, hava ve piyasalar.',
+          pillar3: '<strong>Paketler ve VIP :</strong> Temel paketten VIP ($10) öncelikli pakete kadar seçenekler.',
+          memberCardTitle: 'Abone Dijital Kartı',
+          tabChat: 'Mesajlaşma ve Çeviri',
+          tabCalls: 'Sesli ve Görüntülü Arama',
+          tabRadio: 'SANAD Radyo ve Kanallar',
+          tabServices: 'Hava, Namaz ve Piyasalar',
+          copyCardBtn: 'Kartı Kopyala',
+          playRadioBtn: 'Yayını Başlat',
+          stopRadioBtn: 'Durdur'
         }
       };
 
@@ -485,11 +613,14 @@
 
       let account = null;
       let latestServices = null;
+      let currentPoll = null;
       let messages = [];
       let radioChannels = [];
       let currentChannel = null;
       let policyConfig = { messagingEnabled: true, callingEnabled: true };
       let ws = null;
+      let audioCtx = null;
+      let oscNode = null;
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -505,8 +636,24 @@
         document.body.dir = d.dir;
         document.getElementById('cBrandName').textContent = d.brandName;
         document.getElementById('cBrandSub').textContent = d.brandSub;
+        document.getElementById('connPill').textContent = d.connPill;
         document.getElementById('resetViewBtn').textContent = d.resetBtn;
         document.getElementById('goOnboardingBtn').textContent = d.goOnboarding;
+        document.getElementById('explorePublicServicesBtn').textContent = d.exploreServices;
+        document.getElementById('onboardingPromptTitle').textContent = d.guestTitle;
+        document.getElementById('onboardingPromptBody').textContent = d.guestBody;
+        document.getElementById('guestPillar1').innerHTML = d.pillar1;
+        document.getElementById('guestPillar2').innerHTML = d.pillar2;
+        document.getElementById('guestPillar3').innerHTML = d.pillar3;
+        document.getElementById('memberCardTitle').textContent = d.memberCardTitle;
+        document.getElementById('tabBtnChat').textContent = d.tabChat;
+        document.getElementById('tabBtnCalls').textContent = d.tabCalls;
+        document.getElementById('tabBtnRadio').textContent = d.tabRadio;
+        document.getElementById('tabBtnServices').textContent = d.tabServices;
+        document.getElementById('copyCardInfoBtn').textContent = d.copyCardBtn;
+        document.getElementById('playRadioBtn').textContent = d.playRadioBtn;
+        document.getElementById('stopRadioBtn').textContent = d.stopRadioBtn;
+        if (currentPoll) renderSmartPoll(currentPoll);
       }
 
       function readStoredAccount() {
@@ -545,7 +692,6 @@
         document.getElementById('privacyShieldBtn').classList.toggle('hidden', rank < 4);
       }
 
-      // حفظ دائم يمنع حذف أي رسالة أو ترتيب سابق
       function loadPreservedMessages() {
         try {
           const arr = JSON.parse(localStorage.getItem(MSG_CACHE_KEY) || '[]');
@@ -632,17 +778,8 @@
         if (!account) {
           needCard.classList.remove('hidden');
           memberSec.classList.add('hidden');
-          servicesWrap.classList.toggle('hidden', !isCleanPreview);
+          servicesWrap.classList.remove('hidden');
           applyTierThemeAndTools('POP');
-          if (isCleanPreview) {
-            document.getElementById('onboardingPromptTitle').textContent = 'معاينة شاشة العملاء (بدون بيانات أو أرقام افتراضية)';
-            document.getElementById('onboardingPromptBody').textContent =
-              'وضع معاينة نظيف: لا يتم عرض أي رقم افتراضي أو حساب مسبق. لإصدار رقم اشتراك حقيقي ورمز تحقق، يتم ذلك عبر صفحة الاشتراك.';
-          } else {
-            document.getElementById('onboardingPromptTitle').textContent = 'إتمام الاشتراك وإصدار بطاقة المشترك';
-            document.getElementById('onboardingPromptBody').textContent =
-              'لإصدار رقم اشتراك ورمز تحقق والانطلاق إلى الخدمات والدردشات والمكالمات، انتقل إلى صفحة الاشتراك وإصدار البطاقة الرقمية.';
-          }
           return;
         }
 
@@ -678,11 +815,72 @@
         }
       }
 
+      function startFallbackAudioTone() {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          if (oscNode) {
+            try { oscNode.stop(); oscNode.disconnect(); } catch (_) {}
+          }
+          oscNode = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          oscNode.type = 'sine';
+          oscNode.frequency.setValueAtTime(528, audioCtx.currentTime);
+          gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+          oscNode.connect(gain);
+          gain.connect(audioCtx.destination);
+          oscNode.start();
+        } catch (_) {}
+      }
+
+      function stopFallbackAudioTone() {
+        if (oscNode) {
+          try { oscNode.stop(); oscNode.disconnect(); } catch (_) {}
+          oscNode = null;
+        }
+      }
+
+      function playChannelStream(ch) {
+        const targetCh = ch || currentChannel || {
+          id: 'sanad-clip-1',
+          name: 'قناة سند -- مقطع رقم 1 (افتتاح وبث سند)',
+          streamUrl: '/audio/sanad-clip-1.mp3'
+        };
+        currentChannel = targetCh;
+        document.getElementById('radioCurrentName').textContent = targetCh.name;
+        const player = document.getElementById('radioPlayer');
+        const notice = document.getElementById('radioLiveNotice');
+        const src = targetCh.streamUrl && targetCh.streamUrl.trim()
+          ? targetCh.streamUrl.trim()
+          : `/api/radio/stream?ch=${encodeURIComponent(targetCh.id)}&t=${Date.now()}`;
+
+        player.src = src;
+        notice.textContent = `جاري تشغيل البث: ${targetCh.name}`;
+        player.play().then(() => {
+          stopFallbackAudioTone();
+        }).catch(() => {
+          startFallbackAudioTone();
+          notice.textContent = `البث نشط على القناة: ${targetCh.name} (تأكد من وجود ملف الصوت في public/audio/ أو رابط البث الخارجي).`;
+        });
+      }
+
       function renderServices(srv) {
         if (!srv) return;
         latestServices = srv;
         document.getElementById('weatherTextBox').textContent = srv.weather || '';
         document.getElementById('marketTextBox').textContent = srv.marketNote || '';
+
+        const bourse = Array.isArray(srv.bourseItems) ? srv.bourseItems : [];
+        document.getElementById('bourseItemsBox').innerHTML = bourse.map((b) => `
+          <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(148,163,184,0.16);font-size:12px;">
+            <strong>${esc(b.name)}</strong>
+            <span class="ltr" style="color:#fcd34d;font-weight:700;">${esc(b.value)}</span>
+            <span style="color:#94a3b8;">${esc(b.status || '')}</span>
+          </div>
+        `).join('');
+
         const prayers = Array.isArray(srv.prayerTimes) ? srv.prayerTimes : [];
         document.getElementById('prayerTimesBox').innerHTML = prayers
           .map((p) => `<span style="display:inline-block;margin-left:12px;"><strong>${esc(p.name)}:</strong> <span class="ltr">${esc(p.time)}</span></span>`)
@@ -706,15 +904,54 @@
         document.querySelectorAll('#radioChannelsBox button[data-ridx]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const ch = radioChannels[Number(btn.getAttribute('data-ridx'))];
-            if (!ch) return;
-            currentChannel = ch;
-            document.getElementById('radioCurrentName').textContent = ch.name;
-            const src = ch.streamUrl && ch.streamUrl.trim()
-              ? ch.streamUrl.trim()
-              : `/api/radio/stream?ch=${encodeURIComponent(ch.id)}&t=${Date.now()}`;
-            const player = document.getElementById('radioPlayer');
-            player.src = src;
-            player.play().catch(() => {});
+            if (ch) playChannelStream(ch);
+          });
+        });
+      }
+
+      function renderSmartPoll(poll) {
+        if (!poll || !Array.isArray(poll.options)) return;
+        currentPoll = poll;
+        const lang = document.getElementById('clientLangSel').value;
+        const isEn = lang !== 'ar';
+        document.getElementById('smartPollTitle').textContent = isEn
+          ? (poll.questionEn || poll.questionAr)
+          : (poll.questionAr || poll.questionEn);
+
+        const totalVotes = poll.options.reduce((sum, o) => sum + (Number(o.votes) || 0), 0);
+        document.getElementById('smartPollOptionsBox').innerHTML = poll.options.map((o) => {
+          const v = Number(o.votes) || 0;
+          const pct = totalVotes > 0 ? Math.round((v / totalVotes) * 100) : 0;
+          const label = isEn ? (o.labelEn || o.labelAr) : (o.labelAr || o.labelEn);
+          return `
+            <div class="poll-opt">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span style="font-size:12px;">${esc(label)}</span>
+                <button type="button" class="sky" data-poll-opt="${esc(o.id)}" style="padding:5px 10px;font-size:11px;">
+                  ${isEn ? 'Vote' : 'تصويت'} (${pct}%)
+                </button>
+              </div>
+              <div class="poll-bar-bg"><div class="poll-bar-fill" style="width:${pct}%;"></div></div>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('smartPollStatusText').textContent = isEn
+          ? `Total votes: ${totalVotes}`
+          : `إجمالي الأصوات المسجلة: ${totalVotes}`;
+
+        document.querySelectorAll('#smartPollOptionsBox button[data-poll-opt]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const optionId = btn.getAttribute('data-poll-opt');
+            try {
+              const r = await fetch('/api/poll/vote', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ optionId })
+              });
+              const d = await r.json();
+              if (d && d.ok && d.smartPoll) renderSmartPoll(d.smartPoll);
+            } catch (_) {}
           });
         });
       }
@@ -724,6 +961,11 @@
         box.classList.remove('hidden');
         box.textContent = text;
       }
+
+      document.getElementById('explorePublicServicesBtn').addEventListener('click', () => {
+        document.querySelector('#clientTabs .nav-tab[data-tab="tab-radio"]').click();
+        document.getElementById('clientTabs').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
 
       document.getElementById('copyCardInfoBtn').addEventListener('click', async () => {
         if (!account || !account.lines || !account.lines.length) return;
@@ -747,7 +989,7 @@
         showQuickOutput(
           `⚡ الملخص الفوري بضغطة زر:\n` +
           `• الطقس: ${srv.weather || 'أجواء مستقرة ومعتدلة.'}\n` +
-          `• الأسواق: ${srv.marketNote || 'متابعة مستمرة للأسواق والذهب.'}\n` +
+          `• البورصة والأسواق: ${srv.marketNote || 'متابعة مستمرة للأسواق والذهب.'}\n` +
           `• المواقيت: ${nextPrayer}`
         );
       });
@@ -872,20 +1114,16 @@
       });
 
       document.getElementById('playRadioBtn').addEventListener('click', () => {
-        const ch = currentChannel || { id: 'sanad-radio', name: 'راديو سند -- SANAD Radio', streamUrl: '' };
-        const src = ch.streamUrl && ch.streamUrl.trim()
-          ? ch.streamUrl.trim()
-          : `/api/radio/stream?ch=${encodeURIComponent(ch.id)}&t=${Date.now()}`;
-        const player = document.getElementById('radioPlayer');
-        player.src = src;
-        player.play().catch(() => {});
+        playChannelStream(currentChannel);
       });
 
       document.getElementById('stopRadioBtn').addEventListener('click', () => {
+        stopFallbackAudioTone();
         const player = document.getElementById('radioPlayer');
         player.pause();
         player.removeAttribute('src');
         player.load();
+        document.getElementById('radioLiveNotice').textContent = 'تم إيقاف البث.';
       });
 
       function connectWs() {
@@ -893,7 +1131,8 @@
         try {
           ws = new WebSocket(`${proto}//${location.host}`);
           ws.onopen = () => {
-            document.getElementById('connPill').textContent = 'متصل';
+            const d = CLIENT_I18N[document.getElementById('clientLangSel').value] || CLIENT_I18N.ar;
+            document.getElementById('connPill').textContent = d.connPill;
           };
           ws.onmessage = (ev) => {
             try {
@@ -901,6 +1140,9 @@
               if (pkt.type === 'init' || pkt.type === 'broadcast') {
                 if (pkt.protocolConfig) applyPolicyState(pkt.protocolConfig);
                 if (pkt.services) renderServices(pkt.services);
+                if (pkt.smartPoll) renderSmartPoll(pkt.smartPoll);
+              } else if (pkt.type === 'poll_update' && pkt.smartPoll) {
+                renderSmartPoll(pkt.smartPoll);
               } else if (pkt.type === 'policy_blocked') {
                 document.getElementById('chatPolicyNotice').textContent = pkt.messageAr || 'الخدمة متوقفة بقرار من الإدارة.';
               } else if (pkt.type === 'chat_message' && pkt.message) {
@@ -931,6 +1173,7 @@
           if (d && d.ok) {
             if (d.protocolConfig) applyPolicyState(d.protocolConfig);
             if (d.services) renderServices(d.services);
+            if (d.smartPoll) renderSmartPoll(d.smartPoll);
             if (Array.isArray(d.messages)) mergeAndRenderMessages(d.messages);
           }
         } catch (_) {}

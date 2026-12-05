@@ -11,6 +11,9 @@
       --panel: #0e1729;
       --card: #132038;
       --border: rgba(148, 163, 184, 0.22);
+      --accent: #0d9488;
+      --accent-soft: rgba(20, 184, 166, 0.16);
+      --accent-glow: #5eead4;
       --teal: #0d9488;
       --teal-soft: rgba(20, 184, 166, 0.16);
       --gold: #d97706;
@@ -20,6 +23,21 @@
       --danger: #b91c1c;
       --text: #f8fafc;
       --muted: #94a3b8;
+    }
+    body.tier-theme-bet {
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.18);
+      --accent-glow: #38bdf8;
+    }
+    body.tier-theme-t3 {
+      --accent: #1d4ed8;
+      --accent-soft: rgba(29, 78, 216, 0.2);
+      --accent-glow: #93c5fd;
+    }
+    body.tier-theme-vip {
+      --accent: #d97706;
+      --accent-soft: rgba(217, 119, 6, 0.2);
+      --accent-glow: #fcd34d;
     }
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -52,7 +70,7 @@
       width: 38px;
       height: 38px;
       border-radius: 11px;
-      background: linear-gradient(135deg, #0d9488, #0284c7);
+      background: linear-gradient(135deg, var(--accent), #0284c7);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -62,7 +80,7 @@
       border: 1px solid rgba(251, 191, 36, 0.55);
     }
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
-    .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
+    .brand-sub { font-size: 11.5px; color: var(--accent-glow); margin-top: 2px; }
     .top-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .lang-sel {
       width: auto;
@@ -79,9 +97,9 @@
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 700;
-      background: var(--teal-soft);
-      border: 1px solid rgba(45, 212, 191, 0.4);
-      color: #99f6e4;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-glow);
+      color: var(--accent-glow);
     }
     .policy-banner {
       background: rgba(185, 28, 28, 0.18);
@@ -92,6 +110,19 @@
       font-weight: 700;
       text-align: center;
     }
+    .privacy-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(5, 9, 17, 0.98);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      gap: 12px;
+    }
     .wrap { width: 100%; max-width: 1060px; margin: 0 auto; padding: 12px 12px 76px; }
     .card {
       background: var(--panel);
@@ -100,7 +131,11 @@
       padding: 14px;
       margin-bottom: 12px;
     }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: #99f6e4; }
+    .member-card-vip {
+      border-color: rgba(251, 191, 36, 0.65);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.18) inset;
+    }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: var(--accent-glow); }
     .box-soft {
       background: #070c17;
       border: 1px solid var(--border);
@@ -110,9 +145,10 @@
       font-size: 12.5px;
       color: #cbd5e1;
       line-height: 1.65;
+      white-space: pre-line;
     }
     .welcome-email-card {
-      background: linear-gradient(135deg, rgba(13, 148, 136, 0.16), rgba(7, 12, 23, 0.96) 60%, rgba(217, 119, 6, 0.14));
+      background: linear-gradient(135deg, var(--accent-soft), rgba(7, 12, 23, 0.96) 60%, rgba(217, 119, 6, 0.14));
       border: 1px solid rgba(251, 191, 36, 0.4);
       border-radius: 12px;
       padding: 12px;
@@ -121,6 +157,12 @@
       color: #f8fafc;
       white-space: pre-line;
       line-height: 1.7;
+    }
+    .quick-tools-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
     }
     .nav-tabs {
       display: grid;
@@ -139,9 +181,9 @@
       cursor: pointer;
     }
     .nav-tab.active {
-      background: rgba(13, 148, 136, 0.22);
-      border-color: #2dd4bf;
-      color: #99f6e4;
+      background: var(--accent-soft);
+      border-color: var(--accent-glow);
+      color: var(--accent-glow);
     }
     input, select, textarea {
       width: 100%;
@@ -164,7 +206,7 @@
       font-weight: 800;
       cursor: pointer;
       color: #fff;
-      background: var(--teal);
+      background: var(--accent);
     }
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
@@ -189,7 +231,7 @@
       margin-bottom: 8px;
       font-size: 12.5px;
     }
-    .msg-meta { font-size: 11px; color: #5eead4; margin-bottom: 4px; display: flex; justify-content: space-between; gap: 8px; }
+    .msg-meta { font-size: 11px; color: var(--accent-glow); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 8px; }
     .msg-trans { font-size: 11.5px; color: #fde68a; margin-top: 5px; border-top: 1px dashed rgba(148, 163, 184, 0.22); padding-top: 5px; }
     .ch-row {
       display: flex;
@@ -207,6 +249,13 @@
   </style>
 </head>
 <body>
+  <div id="privacyVeilBox" class="privacy-veil hidden">
+    <div class="pill">درع الخصوصية السريع مفعل (VIP)</div>
+    <h2 style="margin:0;font-size:18px;">الشاشة محمية مؤقتاً</h2>
+    <p style="margin:0;font-size:13px;color:#cbd5e1;max-width:420px;">تم إخفاء المحادثات والبيانات بضغطة زر لحماية خصوصيتك أثناء التواجد أو التنقل.</p>
+    <button type="button" class="gold" id="unlockPrivacyBtn">إلغاء الإخفاء والعودة للشاشة</button>
+  </div>
+
   <header class="topbar">
     <div class="brand-wrap">
       <div class="brand-logo">س</div>
@@ -244,7 +293,7 @@
       </div>
     </section>
 
-    <!-- بطاقة المشترك ورسالة الشكر الرسمية -->
+    <!-- بطاقة المشترك ورسالة الشكر الرسمية وأدوات الفئة بضغطة زر -->
     <section id="memberCardSection" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <h2 class="sec-title" style="margin:0;">بطاقة المشترك الرقمية</h2>
@@ -252,10 +301,22 @@
       </div>
       <div class="box-soft" style="margin-top:10px;">
         <div><strong>المشترك:</strong> <span id="memberNameText">--</span></div>
-        <div><strong>رقم البطاقة الرقمية:</strong> <span class="ltr" id="memberCardNumberText" style="color:#5eead4;font-weight:800;">--</span></div>
+        <div><strong>رقم البطاقة الرقمية:</strong> <span class="ltr" id="memberCardNumberText" style="color:var(--accent-glow);font-weight:800;">--</span></div>
         <div><strong>رمز التحقق (4 أرقام):</strong> <span class="ltr" id="memberCodeText" style="color:#fde68a;font-weight:800;">--</span></div>
+        <div><strong>مستوى البروتوكول والأولوية:</strong> <span id="memberProtocolText">--</span></div>
         <div><strong>قناة الإرسال المعتمدة:</strong> <span id="memberChannelText">--</span></div>
       </div>
+
+      <div class="quick-tools-bar" id="tierQuickToolsBar">
+        <button type="button" class="sec" id="copyCardInfoBtn">نسخ بيانات البطاقة</button>
+        <button type="button" class="sky hidden" id="quickTemplateBtn">قالب رسالة جاهز (BET+)</button>
+        <button type="button" class="ok hidden" id="oneTapBriefBtn">الملخص الفوري بضغطة زر (BET+)</button>
+        <button type="button" class="sec hidden" id="exportReceiptBtn">حفظ الإيصال والسجل (T3+)</button>
+        <button type="button" class="gold hidden" id="quickCentralDialBtn">اتصال فوري بالسنترال (VIP)</button>
+        <button type="button" class="danger hidden" id="privacyShieldBtn">درع الخصوصية السريع (VIP)</button>
+      </div>
+
+      <div id="quickActionOutputBox" class="box-soft hidden" style="margin-top:10px;"></div>
       <div id="memberWelcomeEmailBox" class="welcome-email-card hidden"></div>
     </section>
 
@@ -413,7 +474,17 @@
         }
       };
 
+      const TIER_RANK = { POP: 1, BET: 2, T3: 3, VIP: 4, SPECIAL: 4 };
+      const TIER_PROTOCOL_LABEL = {
+        POP: 'بروتوكول قياسي (المستوى 1)',
+        BET: 'بروتوكول أفضلية معزّز (المستوى 2)',
+        T3: 'بروتوكول أعمال ومؤسسات (المستوى 3)',
+        VIP: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
+        SPECIAL: 'بروتوكول خاص'
+      };
+
       let account = null;
+      let latestServices = null;
       let messages = [];
       let radioChannels = [];
       let currentChannel = null;
@@ -451,6 +522,27 @@
         } catch (_) {
           return null;
         }
+      }
+
+      function applyTierThemeAndTools(tierKey) {
+        const t = String(tierKey || 'POP').toUpperCase();
+        const rank = TIER_RANK[t] || 1;
+        document.body.classList.remove('tier-theme-bet', 'tier-theme-t3', 'tier-theme-vip');
+        const cardSec = document.getElementById('memberCardSection');
+        cardSec.classList.remove('member-card-vip');
+
+        if (t === 'BET') document.body.classList.add('tier-theme-bet');
+        if (t === 'T3') document.body.classList.add('tier-theme-t3');
+        if (t === 'VIP' || t === 'SPECIAL') {
+          document.body.classList.add('tier-theme-vip');
+          cardSec.classList.add('member-card-vip');
+        }
+
+        document.getElementById('quickTemplateBtn').classList.toggle('hidden', rank < 2);
+        document.getElementById('oneTapBriefBtn').classList.toggle('hidden', rank < 2);
+        document.getElementById('exportReceiptBtn').classList.toggle('hidden', rank < 3);
+        document.getElementById('quickCentralDialBtn').classList.toggle('hidden', rank < 4);
+        document.getElementById('privacyShieldBtn').classList.toggle('hidden', rank < 4);
       }
 
       // حفظ دائم يمنع حذف أي رسالة أو ترتيب سابق
@@ -541,6 +633,7 @@
           needCard.classList.remove('hidden');
           memberSec.classList.add('hidden');
           servicesWrap.classList.toggle('hidden', !isCleanPreview);
+          applyTierThemeAndTools('POP');
           if (isCleanPreview) {
             document.getElementById('onboardingPromptTitle').textContent = 'معاينة شاشة العملاء (بدون بيانات أو أرقام افتراضية)';
             document.getElementById('onboardingPromptBody').textContent =
@@ -562,10 +655,15 @@
         }
 
         const activeLine = account.lines[account.activeLineIndex || 0] || account.lines[0];
-        document.getElementById('memberTierBadge').textContent = `الفئة: ${activeLine.tier || 'POP'}`;
+        const tierKey = String(activeLine.tier || 'POP').toUpperCase();
+        applyTierThemeAndTools(tierKey);
+
+        document.getElementById('memberTierBadge').textContent = `الفئة: ${tierKey}`;
         document.getElementById('memberNameText').textContent = account.subscriberName || 'مشترك سند';
         document.getElementById('memberCardNumberText').textContent = activeLine.cardNumber || '--';
         document.getElementById('memberCodeText').textContent = activeLine.code || '--';
+        document.getElementById('memberProtocolText').textContent =
+          activeLine.protocolLevelAr || TIER_PROTOCOL_LABEL[tierKey] || TIER_PROTOCOL_LABEL.POP;
         document.getElementById('memberChannelText').textContent = account.deliveryChannelLabel || account.contact || 'مسجّل';
 
         const welcomeBox = document.getElementById('memberWelcomeEmailBox');
@@ -582,6 +680,7 @@
 
       function renderServices(srv) {
         if (!srv) return;
+        latestServices = srv;
         document.getElementById('weatherTextBox').textContent = srv.weather || '';
         document.getElementById('marketTextBox').textContent = srv.marketNote || '';
         const prayers = Array.isArray(srv.prayerTimes) ? srv.prayerTimes : [];
@@ -619,6 +718,74 @@
           });
         });
       }
+
+      function showQuickOutput(text) {
+        const box = document.getElementById('quickActionOutputBox');
+        box.classList.remove('hidden');
+        box.textContent = text;
+      }
+
+      document.getElementById('copyCardInfoBtn').addEventListener('click', async () => {
+        if (!account || !account.lines || !account.lines.length) return;
+        const activeLine = account.lines[account.activeLineIndex || 0] || account.lines[0];
+        const summary = `سند | المشترك: ${account.subscriberName} | البطاقة: ${activeLine.cardNumber} | الكود: ${activeLine.code} | الفئة: ${activeLine.tier}`;
+        try { await navigator.clipboard.writeText(summary); } catch (_) {}
+        showQuickOutput(`✓ تم تجهيز ونسخ بيانات البطاقة:\n${summary}`);
+      });
+
+      document.getElementById('quickTemplateBtn').addEventListener('click', () => {
+        document.getElementById('chatInput').value = 'تحية طيبة، نرجو إفادتنا بالاعتماد الرسمي والتأكيد عبر منظومة سند.';
+        document.querySelector('#clientTabs .nav-tab[data-tab="tab-chat"]').click();
+        showQuickOutput('✓ تم إدراج قالب المراسلة الرسمي السريع في حقل النص.');
+      });
+
+      document.getElementById('oneTapBriefBtn').addEventListener('click', () => {
+        const srv = latestServices || {};
+        const nextPrayer = Array.isArray(srv.prayerTimes) && srv.prayerTimes[0]
+          ? `${srv.prayerTimes[0].name} (${srv.prayerTimes[0].time})`
+          : 'محدّث';
+        showQuickOutput(
+          `⚡ الملخص الفوري بضغطة زر:\n` +
+          `• الطقس: ${srv.weather || 'أجواء مستقرة ومعتدلة.'}\n` +
+          `• الأسواق: ${srv.marketNote || 'متابعة مستمرة للأسواق والذهب.'}\n` +
+          `• المواقيت: ${nextPrayer}`
+        );
+      });
+
+      document.getElementById('exportReceiptBtn').addEventListener('click', () => {
+        if (!account || !account.lines || !account.lines.length) return;
+        const activeLine = account.lines[account.activeLineIndex || 0] || account.lines[0];
+        const content =
+          `SANAD SUBSCRIPTION RECEIPT\n` +
+          `Subscriber: ${account.subscriberName}\n` +
+          `Card Number: ${activeLine.cardNumber}\n` +
+          `Verification Code: ${activeLine.code}\n` +
+          `Tier: ${activeLine.tier}\n` +
+          `Channel: ${account.deliveryChannelLabel || account.contact || ''}\n` +
+          `Exported At: ${new Date().toISOString()}\n`;
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sanad-card-${activeLine.cardNumber}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showQuickOutput(`✓ تم تصدير وحفظ إيصال البطاقة (${activeLine.cardNumber}).`);
+      });
+
+      document.getElementById('quickCentralDialBtn').addEventListener('click', () => {
+        document.getElementById('callTargetInp').value = '88000000';
+        document.querySelector('#clientTabs .nav-tab[data-tab="tab-calls"]').click();
+        document.getElementById('startCallBtn').click();
+      });
+
+      document.getElementById('privacyShieldBtn').addEventListener('click', () => {
+        document.getElementById('privacyVeilBox').classList.remove('hidden');
+      });
+
+      document.getElementById('unlockPrivacyBtn').addEventListener('click', () => {
+        document.getElementById('privacyVeilBox').classList.add('hidden');
+      });
 
       document.getElementById('clientLangSel').addEventListener('change', (e) => applyClientLang(e.target.value));
 
@@ -738,6 +905,12 @@
                 document.getElementById('chatPolicyNotice').textContent = pkt.messageAr || 'الخدمة متوقفة بقرار من الإدارة.';
               } else if (pkt.type === 'chat_message' && pkt.message) {
                 mergeAndRenderMessages([pkt.message]);
+              } else if (pkt.type === 'call_signal' && pkt.call) {
+                document.getElementById('callStatusBox').textContent =
+                  `إشارة اتصال (${pkt.call.kind || 'audio'}) من ${pkt.call.from || 'رقم'} إلى ${pkt.call.to || 'رقم'}.`;
+              } else if (pkt.type === 'central_call') {
+                document.getElementById('callStatusBox').textContent =
+                  `مكالمة واردة من السنترال (${pkt.from || '88000000'}) إلى ${pkt.to || ''} (${pkt.callKind || 'audio'}).`;
               }
             } catch (_) {}
           };

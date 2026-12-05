@@ -66,35 +66,50 @@ const TIERS = {
     nameAr: 'الفئة الأولى (الأساسية)',
     priceUsd: 1,
     prefix: '881',
-    specsAr: 'اتصال ومراسلة آمنة + ترجمة رسمية + خدمات البث والطقس والمواقيت'
+    priorityRank: 1,
+    protocolLevelAr: 'بروتوكول قياسي (المستوى 1)',
+    specsAr: 'اتصال ومراسلة آمنة + ترجمة رسمية + خدمات البث والطقس والمواقيت',
+    quickToolsAr: ['نسخ بيانات البطاقة']
   },
   BET: {
     code: 'SIM-BET',
     nameAr: 'الفئة الثانية (الأفضل)',
     priceUsd: 2.5,
     prefix: '882',
-    specsAr: 'جميع مزايا الفئة الأولى + أرقام متناسقة + دعم سند AI موسّع'
+    priorityRank: 2,
+    protocolLevelAr: 'بروتوكول أفضلية معزّز (المستوى 2)',
+    specsAr: 'جميع مزايا الفئة الأولى + أرقام متناسقة + قوالب سريعة + ملخص فوري بضغطة زر',
+    quickToolsAr: ['نسخ بيانات البطاقة', 'قالب رسالة جاهز', 'الملخص الفوري بضغطة زر']
   },
   T3: {
     code: 'SIM-T3',
     nameAr: 'الفئة الثالثة (الأعمال)',
     priceUsd: 5,
     prefix: '885',
-    specsAr: 'جميع مزايا الفئة الثانية + أرقام أعمال مميزة + متابعة البورصة والمجموعات'
+    priorityRank: 3,
+    protocolLevelAr: 'بروتوكول أعمال ومؤسسات (المستوى 3)',
+    specsAr: 'جميع مزايا الفئة الثانية + أرقام أعمال مميزة + متابعة البورصة + تصدير الإيصال والسجل بضغطة زر',
+    quickToolsAr: ['نسخ بيانات البطاقة', 'قالب رسالة جاهز', 'الملخص الفوري بضغطة زر', 'حفظ الإيصال والسجل']
   },
   VIP: {
     code: 'SIM-VIP',
     nameAr: 'الفئة الرابعة (السيادية السهلة)',
     priceUsd: 10,
     prefix: '888',
-    specsAr: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة + خطوط متعددة'
+    priorityRank: 4,
+    protocolLevelAr: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
+    specsAr: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة + اتصال فوري بالسنترال ودرع خصوصية سريع',
+    quickToolsAr: ['نسخ بيانات البطاقة', 'قالب رسالة جاهز', 'الملخص الفوري بضغطة زر', 'حفظ الإيصال والسجل', 'اتصال فوري بالسنترال', 'درع الخصوصية السريع']
   },
   SPECIAL: {
     code: 'SIM-SPECIAL',
     nameAr: 'الرقم الخاص / الإهداء والإدارة',
     priceUsd: 0,
     prefix: 'SP',
-    specsAr: 'رقم خاص مميز مخصص للإهداء أو الإدارة ضمن النطاق المعتمد'
+    priorityRank: 5,
+    protocolLevelAr: 'بروتوكول خاص إداري',
+    specsAr: 'رقم خاص مميز مخصص للإهداء أو الإدارة ضمن النطاق المعتمد',
+    quickToolsAr: ['نسخ بيانات البطاقة', 'اتصال فوري بالسنترال', 'درع الخصوصية السريع']
   }
 };
 
@@ -115,7 +130,7 @@ function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '19.4.0',
+      version: '19.5.0',
       adminCentralLine: ADMIN_CENTRAL_LINE,
       adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       specialNumberPoolSize: 100,
@@ -208,6 +223,7 @@ function loadStore() {
       const base = createInitialStore();
       return Object.assign({}, base, parsed, {
         protocolConfig: Object.assign({}, base.protocolConfig, parsed.protocolConfig || {}, {
+          version: '19.5.0',
           adminPasswordBypassed: ADMIN_OPEN_ACCESS
         }),
         maintenance: Object.assign({}, base.maintenance, parsed.maintenance || {}),
@@ -282,6 +298,7 @@ function buildEmailWelcomeDispatch({ subscriberName, email, contact, cardNumber,
     `• رقم البطاقة الرقمية: ${cardNumber}\n` +
     `• رمز التحقق المعتمد (4 أرقام): ${code}\n` +
     `• الفئة المختارة: ${tier.nameAr} (${tier.code})\n` +
+    `• مستوى البروتوكول: ${tier.protocolLevelAr}\n` +
     `• النطاق / الدولة: ${countryCode}\n` +
     `• الرسوم المقررة: ${formattedPrice}\n` +
     `• مزايا الفئة: ${tier.specsAr}\n` +
@@ -408,7 +425,7 @@ function generate4Code() {
 }
 
 function formatFormalTranslation(text, targetLang) {
-  const clean = String(text || '').trim();
+  const clean = String(text || '').trim().slice(0, 1500);
   if (!clean) return '';
   const lang = String(targetLang || 'en').toLowerCase().trim();
   const templates = {
@@ -425,7 +442,7 @@ function formatFormalTranslation(text, targetLang) {
 }
 
 function buildAutoSupportReply(queryText, senderNumber) {
-  const q = String(queryText || '').trim();
+  const q = String(queryText || '').trim().slice(0, 600);
   const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
   return {
     id: createId('sup'),
@@ -552,7 +569,7 @@ wss.on('connection', (ws) => {
           return;
         }
 
-        const cleanText = String(pkt.message.text || '').trim();
+        const cleanText = String(pkt.message.text || '').trim().slice(0, 2000);
         const hasAttachment = Boolean(pkt.message.attachmentData || pkt.message.audioData);
         if (!cleanText && !hasAttachment) return;
 
@@ -722,6 +739,34 @@ app.get('/api/status', (req, res) => {
   });
 });
 
+app.post('/api/client/card/lookup', (req, res) => {
+  const cardNumber = String(req.body?.cardNumber || '').trim();
+  const code = String(req.body?.code || '').trim();
+  if (!cardNumber) {
+    return res.status(400).json({ ok: false, error: 'رقم البطاقة مطلوب.' });
+  }
+  const card = store.cards.find((c) => String(c.cardNumber) === cardNumber);
+  if (!card) {
+    return res.status(404).json({ ok: false, error: 'رقم البطاقة غير مسجّل في المنظومة.' });
+  }
+  if (code && String(card.code) !== code) {
+    return res.status(401).json({ ok: false, error: 'رمز التحقق غير مطابق.' });
+  }
+  const tierMeta = TIERS[card.tier] || TIERS.POP;
+  res.json({
+    ok: true,
+    card: {
+      cardNumber: card.cardNumber,
+      tier: card.tier,
+      priorityRank: tierMeta.priorityRank,
+      protocolLevelAr: tierMeta.protocolLevelAr,
+      status: card.status,
+      subscriberName: card.subscriberName,
+      countryCode: card.countryCode
+    }
+  });
+});
+
 app.post('/api/translate', (req, res) => {
   if (store.adminPolicy.liveTranslation === false) {
     return res.status(403).json({ ok: false, error: 'الترجمة المباشرة معطلة حالياً من الإدارة.' });
@@ -769,6 +814,7 @@ app.post('/api/onboarding/activate', (req, res) => {
   const nowIso = new Date().toISOString();
   const countryCode = String(req.body?.countryCode || 'INTL').toUpperCase().trim() || 'INTL';
   const tierKey = normalizeTier(req.body?.tier);
+  const tierMeta = TIERS[tierKey] || TIERS.POP;
   const isExtraLine = Boolean(req.body?.isExtraLine);
   const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
   const isEmail = contact.includes('@') || Boolean(rawEmail);
@@ -799,6 +845,8 @@ app.post('/api/onboarding/activate', (req, res) => {
   const card = {
     cardNumber,
     tier: tierKey,
+    priorityRank: tierMeta.priorityRank,
+    protocolLevelAr: tierMeta.protocolLevelAr,
     countryCode,
     priceUsd,
     code,
@@ -924,6 +972,8 @@ app.post('/api/onboarding/recover', (req, res) => {
     card = {
       cardNumber: generate88Card('POP', store.cards),
       tier: 'POP',
+      priorityRank: TIERS.POP.priorityRank,
+      protocolLevelAr: TIERS.POP.protocolLevelAr,
       countryCode: 'INTL',
       priceUsd: 1,
       code: freshCode,
@@ -1006,6 +1056,34 @@ app.post('/api/admin/radio-channels', (req, res) => {
     services: store.services
   });
   res.json({ ok: true, radioChannels: store.services.radioChannels });
+});
+
+app.post('/api/admin/services/update', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  if (typeof req.body?.weather === 'string' && req.body.weather.trim()) {
+    store.services.weather = req.body.weather.trim();
+  }
+  if (typeof req.body?.marketNote === 'string' && req.body.marketNote.trim()) {
+    store.services.marketNote = req.body.marketNote.trim();
+  }
+  if (Array.isArray(req.body?.prayerTimes)) {
+    store.services.prayerTimes = req.body.prayerTimes;
+  }
+  if (Array.isArray(req.body?.bourseItems)) {
+    store.services.bourseItems = req.body.bourseItems;
+  }
+  store.auditLog.unshift({
+    action: 'ADMIN_UPDATED_SERVICES',
+    at: new Date().toISOString()
+  });
+  saveStore(store);
+  broadcastAll({
+    type: 'broadcast',
+    maintenance: store.maintenance,
+    services: store.services,
+    protocolConfig: store.protocolConfig
+  });
+  res.json({ ok: true, services: store.services });
 });
 
 app.post('/api/admin/accounting/entry', (req, res) => {
@@ -1210,6 +1288,7 @@ app.post('/api/admin/cards/issue', (req, res) => {
   }
   const nowIso = new Date().toISOString();
   const tierKey = normalizeTier(req.body?.tier);
+  const tierMeta = TIERS[tierKey] || TIERS.POP;
   const countryCode = String(req.body?.countryCode || 'INTL').toUpperCase().trim() || 'INTL';
   const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
   const customCard = String(req.body?.cardNumber || '').trim();
@@ -1232,6 +1311,8 @@ app.post('/api/admin/cards/issue', (req, res) => {
   const card = {
     cardNumber,
     tier: tierKey,
+    priorityRank: tierMeta.priorityRank,
+    protocolLevelAr: tierMeta.protocolLevelAr,
     countryCode,
     priceUsd,
     code,

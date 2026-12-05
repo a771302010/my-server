@@ -23,6 +23,8 @@ const ADMIN_CENTRAL_LINE = String(process.env.ADMIN_CENTRAL_LINE || '88000000').
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const AUDIO_DIR = path.join(PUBLIC_DIR, 'audio');
+const RADIO_MEDIA_DIR = path.join(PUBLIC_DIR, 'radio-media');
+const PLAYLIST_FILE = path.join(RADIO_MEDIA_DIR, 'playlist.json');
 const DATA_FILE = path.join(__dirname, 'server', 'data', 'sanad-v18-store.json');
 
 const MAX_MESSAGES = 1000;
@@ -143,7 +145,7 @@ function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '19.6.0',
+      version: '19.7.0',
       adminCentralLine: ADMIN_CENTRAL_LINE,
       adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       specialNumberPoolSize: 100,
@@ -176,7 +178,8 @@ function createInitialStore() {
     groups: [
       { id: 'grp-support', name: 'الدعم والسنترال التلقائي', members: [] },
       { id: 'grp-global', name: 'القناة العامة', members: [] },
-      { id: 'grp-biz', name: 'قسم المال والأعمال', members: [] }
+      { id: 'grp-biz', name: 'قسم المال والأعمال', members: [] },
+      { id: 'grp-travel', name: 'السفر والطيران وحجز التذاكر', members: [] }
     ],
     messages: [],
     dispatches: [],
@@ -208,10 +211,10 @@ function createInitialStore() {
         { name: 'المناطق الاقتصادية والتجارية', info: 'دليل المراكز التجارية والموانئ والمنافذ الخدمية.' }
       ],
       radioChannels: [
-        { id: 'sanad-clip-1', name: 'قناة سند -- مقطع رقم 1 (افتتاح وبث سند)', sub: 'المقطع المعتمد رقم 1 لبث منظومة سند وراديو سند', country: 'عالمي / اليمن', frequency: 'CLIP-01 / SAT & WEB', partner: 'منظومة سند العالمية', streamUrl: '/audio/sanad-clip-1.mp3' },
-        { id: 'quran-radio', name: 'قناة القرآن الكريم (بث مباشر)', sub: 'تلاوات قرآنية وبث إذاعي متواصل', country: 'عام / دولي', frequency: 'QURAN STREAM 24/7', partner: 'قناة القرآن الكريم', streamUrl: '/audio/quran-radio.mp3' },
-        { id: 'sanad-radio', name: 'راديو سند -- SANAD Radio', sub: 'البث الرئيسي لمنظومة سند والأقمار الصناعية', country: 'عالمي / اليمن', frequency: 'SAT / WEB 24/7', partner: 'منظومة سند العالمية', streamUrl: '/audio/sanad-clip-1.mp3' },
-        { id: 'channel-three', name: 'القناة الثالثة (بورصة وأعمال وفضائيات)', sub: 'متابعات البورصة العالمية والأسواق والبنوك وتهيئة للبث الفضائي', country: 'إقليمي / دولي', frequency: 'BIZ / SAT FEED', partner: 'شريك بث وإعلام وأعمال', streamUrl: '' }
+        { id: 'track-01', name: 'راديو سند -- المقطع الأول (track-01)', sub: 'البث الرئيسي لمنظومة سند وراديو سند', country: 'عالمي / اليمن', frequency: 'TRACK-01 / WEB', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/track-01.mp3' },
+        { id: 'track-02', name: 'راديو سند -- المقطع الثاني (track-02)', sub: 'برامج وثقافة وبث متصل', country: 'عالمي / دولي', frequency: 'TRACK-02 / WEB', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/track-02.mp3' },
+        { id: 'track-03', name: 'راديو سند -- المقطع الثالث (track-03)', sub: 'متابعات وأعمال وبث فضائي', country: 'عالمي / دولي', frequency: 'TRACK-03 / WEB', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/track-03.mp3' },
+        { id: 'guide-code', name: 'الدليل الصوتي والكود (guide-code)', sub: 'إرشادات التشغيل والكود الصوتي', country: 'إرشادات الصوت', frequency: 'GUIDE / AUDIO', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/guide-code.mp3' }
       ]
     },
     adminPolicy: {
@@ -239,9 +242,16 @@ function loadStore() {
       if (!Array.isArray(mergedPoll.options) || !mergedPoll.options.length) {
         mergedPoll.options = createInitialPoll().options;
       }
+      const existingGroups = Array.isArray(parsed.groups) ? parsed.groups : base.groups;
+      const hasTravelGrp = existingGroups.some((g) => g && g.id === 'grp-travel');
+      const finalGroups = hasTravelGrp
+        ? existingGroups
+        : existingGroups.concat([{ id: 'grp-travel', name: 'السفر والطيران وحجز التذاكر', members: [] }]);
+
       return Object.assign({}, base, parsed, {
+        groups: finalGroups,
         protocolConfig: Object.assign({}, base.protocolConfig, parsed.protocolConfig || {}, {
-          version: '19.6.0',
+          version: '19.7.0',
           adminPasswordBypassed: ADMIN_OPEN_ACCESS
         }),
         maintenance: Object.assign({}, base.maintenance, parsed.maintenance || {}),
@@ -289,6 +299,35 @@ function saveStore(s) {
 
 let store = loadStore();
 
+function readRadioPlaylistTracks() {
+  const fallback = [
+    { id: 'track-01', title: 'راديو سند -- المقطع الأول (track-01)', url: '/radio-media/track-01.mp3' },
+    { id: 'track-02', title: 'راديو سند -- المقطع الثاني (track-02)', url: '/radio-media/track-02.mp3' },
+    { id: 'track-03', title: 'راديو سند -- المقطع الثالث (track-03)', url: '/radio-media/track-03.mp3' },
+    { id: 'guide-code', title: 'الدليل الصوتي والكود (guide-code)', url: '/radio-media/guide-code.mp3' }
+  ];
+  try {
+    if (fs.existsSync(PLAYLIST_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(PLAYLIST_FILE, 'utf8'));
+      const list = Array.isArray(raw) ? raw : (Array.isArray(raw.tracks) ? raw.tracks : []);
+      if (list.length) {
+        return list.map((item, i) => {
+          const rawUrl = String(item.url || item.file || item.src || `/radio-media/track-0${i + 1}.mp3`).trim();
+          const normalizedUrl = (/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('/'))
+            ? rawUrl
+            : `/radio-media/${rawUrl.replace(/^\/+/, '')}`;
+          return {
+            id: String(item.id || `track-${i + 1}`),
+            title: String(item.title || item.name || `مقطع ${i + 1}`),
+            url: normalizedUrl
+          };
+        });
+      }
+    }
+  } catch (_) {}
+  return fallback;
+}
+
 function recordJournalEntry({ dateIso, description, debitAccount, creditAccount, amountUsd, category, refId, status = 'posted' }) {
   const amt = Math.max(0, Number(amountUsd) || 0);
   if (!Array.isArray(store.journalEntries)) store.journalEntries = [];
@@ -305,10 +344,13 @@ function recordJournalEntry({ dateIso, description, debitAccount, creditAccount,
   });
 }
 
-function buildEmailWelcomeDispatch({ subscriberName, email, contact, cardNumber, code, tierKey, priceUsd, countryCode, nowIso }) {
+function buildEmailWelcomeDispatch({ subscriberName, email, contact, cardNumber, code, tierKey, segment, priceUsd, countryCode, nowIso }) {
   const tier = TIERS[tierKey] || TIERS.POP;
   const recipient = String(email || (String(contact || '').includes('@') ? contact : '')).trim();
   const formattedPrice = Number(priceUsd || 0) === 0 ? 'معفى / مجاني' : `$${Number(priceUsd).toFixed(2)} USD`;
+  const segLabel = segment === 'LADY_BIZ'
+    ? 'سيدات الأعمال والخصوصية (LADY_BIZ)'
+    : (segment === 'EXEC_VIP' ? 'إدارة وأعمال (EXEC_VIP)' : 'قياسي / عام');
   const subject = `أهلاً بك في منظومة سند (SANAD) -- تأكيد الاشتراك والبطاقة الرقمية (${cardNumber})`;
   const formalBodyAr =
     `حضرة الفاضل / ${subscriberName || 'مشترك سند'} المحترم،\n` +
@@ -317,6 +359,7 @@ function buildEmailWelcomeDispatch({ subscriberName, email, contact, cardNumber,
     `• رقم البطاقة الرقمية: ${cardNumber}\n` +
     `• رمز التحقق المعتمد (4 أرقام): ${code}\n` +
     `• الفئة المختارة: ${tier.nameAr} (${tier.code})\n` +
+    `• الشريحة: ${segLabel}\n` +
     `• مستوى البروتوكول: ${tier.protocolLevelAr}\n` +
     `• النطاق / الدولة: ${countryCode}\n` +
     `• الرسوم المقررة: ${formattedPrice}\n` +
@@ -331,6 +374,7 @@ function buildEmailWelcomeDispatch({ subscriberName, email, contact, cardNumber,
     cardNumber,
     code,
     tierNameAr: tier.nameAr,
+    segment: segment || 'STANDARD',
     priceUsd: Number(priceUsd || 0),
     sentAt: nowIso
   };
@@ -347,6 +391,12 @@ function isAdmin(req) {
 function normalizeTier(tier) {
   const key = String(tier || '').toUpperCase().trim();
   return Object.prototype.hasOwnProperty.call(TIERS, key) ? key : 'POP';
+}
+
+function normalizeSegment(seg) {
+  const s = String(seg || '').toUpperCase().trim();
+  if (s === 'LADY_BIZ' || s === 'EXEC_VIP' || s === 'STANDARD') return s;
+  return 'STANDARD';
 }
 
 function buildTierCandidateNumber(tierKey, cards) {
@@ -788,6 +838,11 @@ app.get('/api/status', (req, res) => {
   });
 });
 
+app.get('/api/radio/playlist', (req, res) => {
+  const tracks = readRadioPlaylistTracks();
+  res.json({ ok: true, tracks });
+});
+
 app.post('/api/poll/vote', (req, res) => {
   const optionId = String(req.body?.optionId || '').trim();
   const poll = store.smartPoll;
@@ -823,6 +878,7 @@ app.post('/api/client/card/lookup', (req, res) => {
     card: {
       cardNumber: card.cardNumber,
       tier: card.tier,
+      segment: card.segment || 'STANDARD',
       priorityRank: tierMeta.priorityRank,
       protocolLevelAr: tierMeta.protocolLevelAr,
       status: card.status,
@@ -879,6 +935,7 @@ app.post('/api/onboarding/activate', (req, res) => {
   const nowIso = new Date().toISOString();
   const countryCode = String(req.body?.countryCode || 'INTL').toUpperCase().trim() || 'INTL';
   const tierKey = normalizeTier(req.body?.tier);
+  const segment = normalizeSegment(req.body?.segment);
   const tierMeta = TIERS[tierKey] || TIERS.POP;
   const isExtraLine = Boolean(req.body?.isExtraLine);
   const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
@@ -909,6 +966,7 @@ app.post('/api/onboarding/activate', (req, res) => {
   const card = {
     cardNumber,
     tier: tierKey,
+    segment,
     priorityRank: tierMeta.priorityRank,
     protocolLevelAr: tierMeta.protocolLevelAr,
     countryCode,
@@ -932,6 +990,7 @@ app.post('/api/onboarding/activate', (req, res) => {
     cardNumber,
     code,
     tierKey,
+    segment,
     priceUsd,
     countryCode,
     nowIso
@@ -955,6 +1014,7 @@ app.post('/api/onboarding/activate', (req, res) => {
     orderRecord = {
       orderId: `ORD-${String(Date.now()).slice(-4)}`,
       tier: tierKey,
+      segment,
       countryCode,
       priceUsd,
       status: 'pending_payment',
@@ -969,7 +1029,7 @@ app.post('/api/onboarding/activate', (req, res) => {
 
   recordJournalEntry({
     dateIso: nowIso,
-    description: `اشتراك ${subscriberName} -- فئة ${tierKey} -- بطاقة ${cardNumber} (كود ${code})`,
+    description: `اشتراك ${subscriberName} -- فئة ${tierKey} (${segment}) -- بطاقة ${cardNumber} (كود ${code})`,
     debitAccount: priceUsd > 0 ? '1010 - الذمم المدينة / اشتراكات العملاء' : '5090 - منح وإعفاءات الفئة المعتمدة',
     creditAccount: priceUsd > 0 ? '4010 - إيرادات الاشتراكات والبطاقات' : '4090 - إيرادات مدعومة / معفاة',
     amountUsd: priceUsd,
@@ -983,6 +1043,7 @@ app.post('/api/onboarding/activate', (req, res) => {
     cardNumber,
     code,
     tier: tierKey,
+    segment,
     countryCode,
     priceUsd,
     contact,
@@ -1036,6 +1097,7 @@ app.post('/api/onboarding/recover', (req, res) => {
     card = {
       cardNumber: generate88Card('POP', store.cards),
       tier: 'POP',
+      segment: 'STANDARD',
       priorityRank: TIERS.POP.priorityRank,
       protocolLevelAr: TIERS.POP.protocolLevelAr,
       countryCode: 'INTL',
@@ -1103,8 +1165,10 @@ app.get('/api/radio/stream', (req, res) => {
     candidates.push(path.join(PUBLIC_DIR, target.streamUrl.trim().replace(/^\/+/, '')));
   }
   if (/^[a-zA-Z0-9_-]+$/.test(chId)) {
+    candidates.push(path.join(RADIO_MEDIA_DIR, `${chId}.mp3`));
     candidates.push(path.join(AUDIO_DIR, `${chId}.mp3`));
   }
+  candidates.push(path.join(RADIO_MEDIA_DIR, 'track-01.mp3'));
   candidates.push(path.join(AUDIO_DIR, 'sanad-clip-1.mp3'));
 
   const publicRoot = path.resolve(PUBLIC_DIR);
@@ -1281,6 +1345,7 @@ app.post('/api/admin/overview', (req, res) => {
     recoveries: store.recoveries,
     supportTickets: store.supportTickets,
     groups: store.groups,
+    messages: store.messages.slice(-250),
     dispatches: store.dispatches,
     auditLog: store.auditLog,
     services: store.services
@@ -1422,6 +1487,7 @@ app.post('/api/admin/cards/issue', (req, res) => {
   }
   const nowIso = new Date().toISOString();
   const tierKey = normalizeTier(req.body?.tier);
+  const segment = normalizeSegment(req.body?.segment);
   const tierMeta = TIERS[tierKey] || TIERS.POP;
   const countryCode = String(req.body?.countryCode || 'INTL').toUpperCase().trim() || 'INTL';
   const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
@@ -1445,6 +1511,7 @@ app.post('/api/admin/cards/issue', (req, res) => {
   const card = {
     cardNumber,
     tier: tierKey,
+    segment,
     priorityRank: tierMeta.priorityRank,
     protocolLevelAr: tierMeta.protocolLevelAr,
     countryCode,
@@ -1462,7 +1529,7 @@ app.post('/api/admin/cards/issue', (req, res) => {
 
   recordJournalEntry({
     dateIso: nowIso,
-    description: `إصدار إداري للبطاقة ${cardNumber} (${subscriberName}) -- فئة ${tierKey}`,
+    description: `إصدار إداري للبطاقة ${cardNumber} (${subscriberName}) -- فئة ${tierKey} (${segment})`,
     debitAccount: priceUsd > 0 ? '1010 - الذمم المدينة / العملاء' : '5090 - منح وإعفاءات إدارية',
     creditAccount: priceUsd > 0 ? '4010 - إيرادات الاشتراكات' : '4090 - إيرادات مدعومة / معفاة',
     amountUsd: priceUsd,
@@ -1476,6 +1543,7 @@ app.post('/api/admin/cards/issue', (req, res) => {
     cardNumber: card.cardNumber,
     code: card.code,
     tier: tierKey,
+    segment,
     countryCode,
     priceUsd,
     at: nowIso

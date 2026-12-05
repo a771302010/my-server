@@ -225,7 +225,7 @@
       <div class="brand-logo">S</div>
       <div>
         <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية (/admin)</h1>
-        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، الراديو، والتقارير</div>
+        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، الراديو، البورصة، والتصويت الذكي</div>
       </div>
     </div>
     <div class="suite-links">
@@ -267,7 +267,7 @@
       <button type="button" class="nav-tab" data-panel="panel-cards">البطاقات والفئات والأرقام الخاصة</button>
       <button type="button" class="nav-tab" data-panel="panel-permissions">الصلاحيات وإيقاف البنود</button>
       <button type="button" class="nav-tab" data-panel="panel-accounting">الحسابات (نظام محاسبي)</button>
-      <button type="button" class="nav-tab" data-panel="panel-radio-broadcast">الراديو والبث والسنترال والصيانة</button>
+      <button type="button" class="nav-tab" data-panel="panel-radio-broadcast">الراديو والبورصة والتصويت والسنترال</button>
       <button type="button" class="nav-tab" data-panel="panel-orders-reports">الطلبات والاستعادة والتقارير</button>
     </nav>
 
@@ -544,12 +544,12 @@
       </div>
     </section>
 
-    <!-- 5. الراديو والبث والسنترال والصيانة -->
+    <!-- 5. الراديو والبورصة والتصويت والسنترال والصيانة -->
     <section id="panel-radio-broadcast" class="card hidden">
-      <h2 class="sec-title">راديو سند وقنوات البث والترددات</h2>
+      <h2 class="sec-title">راديو سند وقنوات البث (مقطع 1، القرآن الكريم، والقنوات)</h2>
       <div class="box-soft">
-        <strong>تشغيل البث:</strong> <span id="admCurrentStreamName">راديو سند -- SANAD Radio</span><br />
-        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/api/radio/stream?ch=sanad-radio</span></span>
+        <strong>تشغيل البث:</strong> <span id="admCurrentStreamName">قناة سند -- مقطع رقم 1 (افتتاح وبث سند)</span><br />
+        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/api/radio/stream?ch=sanad-clip-1</span></span>
         <div class="row">
           <button type="button" class="ok" id="admPlayRadioBtn">تشغيل الراديو</button>
           <button type="button" class="danger" id="admStopRadioBtn">إيقاف</button>
@@ -559,26 +559,51 @@
 
       <div class="grid-2">
         <div>
-          <label style="font-size:12.5px;">اسم القناة أو الجهة المتعاقدة</label>
-          <input id="admChNameInp" type="text" placeholder="مثال: راديو سند / قناة متعاقد معها" />
+          <label style="font-size:12.5px;">اسم القناة أو المقطع أو الجهة</label>
+          <input id="admChNameInp" type="text" placeholder="مثال: مقطع رقم 1 / قناة القرآن الكريم / راديو سند" />
         </div>
         <div>
           <label style="font-size:12.5px;">التردد أو النطاق</label>
-          <input id="admChFreqInp" class="ltr" type="text" placeholder="FM / SAT / بث رقمي مباشر" />
+          <input id="admChFreqInp" class="ltr" type="text" placeholder="CLIP-01 / QURAN / SAT / WEB" />
         </div>
         <div>
           <label style="font-size:12.5px;">اسم المتعاقد أو الشريك</label>
-          <input id="admChPartnerInp" type="text" value="شريك بث معتمد" />
+          <input id="admChPartnerInp" type="text" value="منظومة سند العالمية" />
         </div>
         <div>
-          <label style="font-size:12.5px;">رابط البث المباشر (اختياري)</label>
-          <input id="admChUrlInp" class="ltr" type="url" placeholder="https://..." />
+          <label style="font-size:12.5px;">مسار الملف أو رابط البث المباشر (مثال: /audio/sanad-clip-1.mp3 أو https://...)</label>
+          <input id="admChUrlInp" class="ltr" type="text" placeholder="/audio/sanad-clip-1.mp3" />
         </div>
       </div>
       <div class="row">
         <button type="button" class="sky" id="admAddChannelBtn">إضافة وحفظ القناة</button>
       </div>
       <div id="admChannelsList" style="margin-top:10px;"></div>
+
+      <h2 class="sec-title" style="margin-top:14px;">إدارة البورصة والأسواق العالمية (رجال الأعمال والبنوك / VIP)</h2>
+      <div class="grid-3">
+        <div>
+          <label style="font-size:12px;">اسم الأصل أو المؤشر</label>
+          <input id="admBourseNameInp" type="text" placeholder="مثال: الذهب / الفضة / مؤشر الأسواق" />
+        </div>
+        <div>
+          <label style="font-size:12px;">القيمة أو السعر</label>
+          <input id="admBourseValInp" class="ltr" type="text" placeholder="2,750.00 USD" />
+        </div>
+        <div>
+          <label style="font-size:12px;">الحالة</label>
+          <input id="admBourseStatusInp" type="text" value="محدّث الآن" />
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="gold" id="admAddBourseBtn">إضافة بند للبورصة</button>
+      </div>
+      <div id="admBourseItemsList" style="margin-top:8px;"></div>
+
+      <div class="box-soft" style="margin-top:10px;">
+        <div style="font-weight:700;color:#67e8f9;margin-bottom:6px;">نتائج التصويت الذكي المباشرة</div>
+        <div id="admPollSummaryBox" style="font-size:12px;">جاري تحميل نتائج التصويت...</div>
+      </div>
 
       <h2 class="sec-title" style="margin-top:14px;">السنترال الإداري (88000000) والبث والصيانة والتصفير</h2>
       <div class="grid-2">
@@ -617,6 +642,15 @@
       </label>
       <input id="maintenanceMsgInp" type="text" value="المنظومة قيد التحديث والصيانة المجدولة." />
 
+      <div class="box-soft" style="margin-top:12px;">
+        <div style="font-weight:700;color:#fde68a;margin-bottom:6px;">ملاحظات وتعديلات إدارية سريعة (محفوظة محلياً للمتابعة)</div>
+        <textarea id="admQuickNotesInp" placeholder="سجّل ملاحظاتك وتعديلاتك التنفيذية هنا..."></textarea>
+        <div class="row">
+          <button type="button" class="sec" id="saveQuickNotesBtn">حفظ الملاحظات</button>
+        </div>
+        <div id="quickNotesSavedMsg" style="font-size:11.5px;color:#67e8f9;margin-top:4px;"></div>
+      </div>
+
       <div class="row">
         <button type="button" class="ok" id="publishBroadcastBtn">نشر التحديثات</button>
         <button type="button" class="danger" id="wipeSystemBtn">تصفير الحسابات والنظام كامل للبداية</button>
@@ -650,6 +684,7 @@
     (() => {
       'use strict';
 
+      const QUICK_NOTES_KEY = 'sanad_admin_quick_notes_v1';
       let overview = null;
       let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null };
       let currentPlayingChannel = null;
@@ -802,11 +837,12 @@
         box.innerHTML = list.map((ch, idx) => `
           <div class="ch-row">
             <div>
-              <strong>${esc(ch.name)}</strong>
-              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.country || 'دولي')} • <span class="ltr">${esc(ch.frequency || '')}</span> • ${esc(ch.partner || '')}</div>
+              <strong>${esc(ch.name)}</strong> ${idx === 0 ? '<span class="pill">الأولى / الافتراضية</span>' : ''}
+              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.country || 'دولي')} • <span class="ltr">${esc(ch.frequency || '')}</span> • <span class="ltr">${esc(ch.streamUrl || 'stream')}</span></div>
             </div>
             <div class="row" style="margin:0;">
               <button type="button" class="ok" data-play-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">تشغيل</button>
+              ${idx > 0 ? `<button type="button" class="gold" data-first-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">اجعلها الأولى</button>` : ''}
               <button type="button" class="danger" data-del-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">حذف</button>
             </div>
           </div>
@@ -828,6 +864,21 @@
           });
         });
 
+        box.querySelectorAll('[data-first-idx]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-first-idx'));
+            const next = list.slice();
+            const [picked] = next.splice(idx, 1);
+            if (picked) next.unshift(picked);
+            await fetch('/api/admin/radio-channels', {
+              method: 'POST',
+              headers: getHeaders(),
+              body: JSON.stringify({ radioChannels: next })
+            });
+            loadOverview(true);
+          });
+        });
+
         box.querySelectorAll('[data-del-idx]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const idx = Number(btn.getAttribute('data-del-idx'));
@@ -840,6 +891,47 @@
             loadOverview(true);
           });
         });
+      }
+
+      function renderBourseAndPoll(services, smartPoll) {
+        const items = (services && Array.isArray(services.bourseItems)) ? services.bourseItems : [];
+        const bBox = document.getElementById('admBourseItemsList');
+        bBox.innerHTML = items.length
+          ? items.map((b, idx) => `
+            <div class="ch-row">
+              <div>
+                <strong>${esc(b.name)}</strong> -- <span class="ltr" style="color:#fde68a;">${esc(b.value)}</span> (${esc(b.status || '')})
+              </div>
+              <button type="button" class="danger" data-del-bourse="${idx}" style="padding:5px 10px;font-size:11px;">حذف</button>
+            </div>
+          `).join('')
+          : '<div style="font-size:12px;color:#94a3b8;">لا توجد بنود إضافية للبورصة بعد.</div>';
+
+        bBox.querySelectorAll('[data-del-bourse]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.getAttribute('data-del-bourse'));
+            const next = items.filter((_, i) => i !== idx);
+            await fetch('/api/admin/services/update', {
+              method: 'POST',
+              headers: getHeaders(),
+              body: JSON.stringify({ bourseItems: next })
+            });
+            loadOverview(true);
+          });
+        });
+
+        const pollBox = document.getElementById('admPollSummaryBox');
+        if (smartPoll && Array.isArray(smartPoll.options)) {
+          const total = smartPoll.options.reduce((s, o) => s + (Number(o.votes) || 0), 0);
+          pollBox.innerHTML = `
+            <div style="margin-bottom:6px;"><strong>${esc(smartPoll.questionAr)}</strong> (الإجمالي: ${total})</div>
+            ${smartPoll.options.map((o) => {
+              const v = Number(o.votes) || 0;
+              const pct = total > 0 ? Math.round((v / total) * 100) : 0;
+              return `<div>• ${esc(o.labelAr)}: <strong>${v}</strong> صوت (${pct}%)</div>`;
+            }).join('')}
+          `;
+        }
       }
 
       function renderCardsAndSpecial(data) {
@@ -958,6 +1050,7 @@
         renderAccounting(data);
         renderOrdersAndRecoveries(data);
         renderRadioChannels((data.services && data.services.radioChannels) || []);
+        renderBourseAndPoll(data.services || {}, data.smartPoll || null);
         if (!silent) syncPolicyAndServicesForms(data);
       }
 
@@ -1116,7 +1209,7 @@
       });
 
       document.getElementById('admPlayRadioBtn').addEventListener('click', () => {
-        const ch = currentPlayingChannel || { id: 'sanad-radio', name: 'راديو سند -- SANAD Radio', streamUrl: '' };
+        const ch = currentPlayingChannel || { id: 'sanad-clip-1', name: 'قناة سند -- مقطع رقم 1 (افتتاح وبث سند)', streamUrl: '/audio/sanad-clip-1.mp3' };
         const src = ch.streamUrl && ch.streamUrl.trim()
           ? ch.streamUrl.trim()
           : `/api/radio/stream?ch=${encodeURIComponent(ch.id)}&t=${Date.now()}`;
@@ -1143,8 +1236,8 @@
           name,
           sub: 'قناة بث مضبوطة من الإدارة',
           country: 'دولي / حسب الاتفاقية',
-          frequency: (document.getElementById('admChFreqInp').value || '').trim() || 'FM / بث رقمي مباشر',
-          partner: (document.getElementById('admChPartnerInp').value || '').trim() || 'شريك بث معتمد',
+          frequency: (document.getElementById('admChFreqInp').value || '').trim() || 'FM / SAT / بث رقمي مباشر',
+          partner: (document.getElementById('admChPartnerInp').value || '').trim() || 'منظومة سند العالمية',
           streamUrl: (document.getElementById('admChUrlInp').value || '').trim()
         });
         await fetch('/api/admin/radio-channels', {
@@ -1156,6 +1249,31 @@
         document.getElementById('admChFreqInp').value = '';
         document.getElementById('admChUrlInp').value = '';
         loadOverview(true);
+      });
+
+      document.getElementById('admAddBourseBtn').addEventListener('click', async () => {
+        const name = (document.getElementById('admBourseNameInp').value || '').trim();
+        const value = (document.getElementById('admBourseValInp').value || '').trim();
+        const status = (document.getElementById('admBourseStatusInp').value || '').trim() || 'محدّث';
+        if (!name || !value) return;
+        const existing = (overview && overview.services && Array.isArray(overview.services.bourseItems))
+          ? overview.services.bourseItems.slice()
+          : [];
+        existing.unshift({ name, value, status, dir: 'up' });
+        await fetch('/api/admin/services/update', {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({ bourseItems: existing })
+        });
+        document.getElementById('admBourseNameInp').value = '';
+        document.getElementById('admBourseValInp').value = '';
+        loadOverview(true);
+      });
+
+      document.getElementById('saveQuickNotesBtn').addEventListener('click', () => {
+        const val = document.getElementById('admQuickNotesInp').value || '';
+        try { localStorage.setItem(QUICK_NOTES_KEY, val); } catch (_) {}
+        document.getElementById('quickNotesSavedMsg').textContent = '✓ تم حفظ الملاحظات التنفيذية محلياً.';
       });
 
       document.getElementById('centralSendMsgBtn').addEventListener('click', async () => {
@@ -1242,6 +1360,11 @@
           ws.onclose = () => setTimeout(connectWs, 3500);
         } catch (_) {}
       }
+
+      try {
+        const savedNotes = localStorage.getItem(QUICK_NOTES_KEY);
+        if (savedNotes !== null) document.getElementById('admQuickNotesInp').value = savedNotes;
+      } catch (_) {}
 
       loadOverview(false);
       connectWs();

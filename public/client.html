@@ -450,14 +450,14 @@
           <strong id="radioCurrentTitle">راديو سند -- البث الحي المتواصل</strong>
         </div>
         <div class="hint" id="radioCurrentSub" style="margin-top:6px;">
-          موجة بث مستمرة دون تقطيع أو مقاطع مسجلة منفصلة -- ربط تلقائي بالمسار الصوتي وبث احتياطي حي عند الحاجة.
+          موجة بث مستمرة متزامنة عند الجميع دون تقطيع -- عند فتح البث يلتحق المستمع باللحظة الجارية مباشرة.
         </div>
         <div class="row">
           <button type="button" id="radioPlayBtn">تشغيل البث المباشر</button>
           <button type="button" class="sec" id="radioStopBtn">إيقاف البث</button>
           <button type="button" class="sky" id="radioSwitchFeedBtn">تبديل المسار الحي</button>
         </div>
-        <audio id="radioAudioEl" preload="none" style="width:100%;margin-top:10px;" controls></audio>
+        <audio id="radioAudioEl" preload="auto" style="width:100%;margin-top:10px;" controls></audio>
       </div>
 
       <div class="ch-grid" id="radioChannelsGrid"></div>
@@ -562,6 +562,7 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
+  <script src="/client-modules/sanad-radio-24-7-controller.js"></script>
   <script>
     (() => {
       'use strict';
@@ -728,12 +729,14 @@
       });
 
       const audioEl = document.getElementById('radioAudioEl');
+      const controllerRadio = window.SanadContinuousRadio || null;
       let liveFeeds = [
-        { id: 'sanad-live-main', name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', sub: 'بث إذاعي متواصل متصل بلا فواصل أو مقاطع مسجلة منفصلة' },
-        { id: 'sanad-live-intl', name: 'راديو سند الدولي -- متابعات وأقمار صناعية', sub: 'بث مباشر عالمي على مدار الساعة' },
-        { id: 'quran-live', name: 'البث القرآني المباشر المتواصل', sub: 'تلاوات مباشرة متصلة عبر منظومة سند' }
+        { id: 'sanad-fm-global', name: 'راديو سند -- البث الحي المتواصل', sub: 'موجة إذاعية متواصلة متزامنة عند الجميع دون تقطيع' },
+        { id: 'sanad-intl-sat', name: 'راديو سند -- الموجة الدولية المستمرة', sub: 'بث مباشر متواصل عبر المنظومة' },
+        { id: 'sanad-quran-24', name: 'راديو سند -- البث المتصل', sub: 'تلاوة وبث مستمر بلا فواصل' }
       ];
       let feedIdx = 0;
+      let currentLiveOffsetSec = 0;
       let fallbackCtx = null;
       let fallbackOsc = null;
       let fallbackGain = null;
@@ -762,34 +765,86 @@
         } catch (_) {}
       }
 
-      async function playLiveRadio(index = feedIdx) {
+      async function fetchLiveOffset(channelId) {
+        try {
+          const r = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(channelId)}`, { cache: 'no-store' });
+          if (!r.ok) return 0;
+          const j = await r.json();
+          const sec = Number(j?.positionSec ?? j?.livePositionSec ?? j?.offsetSec ?? 0);
+          return Number.isFinite(sec) && sec > 0 ? sec : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      function applyLiveOffsetToAudio(offsetSec) {
+        if (!Number.isFinite(offsetSec) || offsetSec <= 0) return;
+        const seekNow = () => {
+          try {
+            const dur = Number(audioEl.duration);
+            const targetTime = Number.isFinite(dur) && dur > 0 ? (offsetSec % dur) : offsetSec;
+            if (Math.abs((audioEl.currentTime || 0) - targetTime) > 1.5) {
+              audioEl.currentTime = targetTime;
+            }
+          } catch (_) {}
+        };
+        if (audioEl.readyState >= 1) {
+          seekNow();
+        } else {
+          audioEl.addEventListener('loadedmetadata', seekNow, { once: true });
+        }
+      }
+
+      async function playLiveRadio(index = feedIdx, syncOnly = false) {
         if (!liveFeeds.length) return;
         feedIdx = ((index % liveFeeds.length) + liveFeeds.length) % liveFeeds.length;
         const feed = liveFeeds[feedIdx];
         document.getElementById('radioCurrentTitle').textContent = feed.name;
-        document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- جاري الاتصال بالبث الحي...`;
+        document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- التحاق مباشر بالموجة الجارية...`;
 
-        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(feed.id)}&t=${Date.now()}`;
+        currentLiveOffsetSec = await fetchLiveOffset(feed.id);
+
+        if (controllerRadio && typeof controllerRadio.switchChannel === 'function') {
+          try {
+            controllerRadio.switchChannel(feed.id, { positionSec: currentLiveOffsetSec });
+          } catch (_) {}
+        }
+
+        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(feed.id)}&pos=${Math.floor(currentLiveOffsetSec)}&t=${Date.now()}`;
         audioEl.src = streamUrl;
-        audioEl.loop = true;
+        audioEl.loop = false;
+        applyLiveOffsetToAudio(currentLiveOffsetSec);
+
+        if (syncOnly && audioEl.paused) {
+          renderRadioChannels();
+          return;
+        }
 
         try {
           await audioEl.play();
+          applyLiveOffsetToAudio(currentLiveOffsetSec);
           stopGentleCarrierFallback();
-          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث المباشر نشط الآن.`;
-          notifyUser('البث المباشر نشط', `تم وصل البث الحي: ${feed.name}`, { secure: true });
+          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث الحي نشط ومتزامن (24/7).`;
+          notifyUser('البث المباشر نشط', `تم الالتحاق بالبث الحي: ${feed.name}`, { secure: true });
         } catch (_) {
           startGentleCarrierFallback();
-          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث المتواصل يعمل بنمط الموجة المباشرة.`;
+          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- الموجة الحية تعمل بنمط البث المتصل (24/7).`;
         }
         renderRadioChannels();
       }
 
       function stopLiveRadio() {
+        if (controllerRadio && typeof controllerRadio.stop === 'function') {
+          try { controllerRadio.stop(); } catch (_) {}
+        }
         try { audioEl.pause(); } catch (_) {}
         stopGentleCarrierFallback();
-        document.getElementById('radioCurrentSub').textContent = 'تم إيقاف البث مؤقتاً -- اضغط "تشغيل البث المباشر" للاستماع المتواصل.';
+        document.getElementById('radioCurrentSub').textContent = 'تم إيقاف البث مؤقتاً -- عند التشغيل ستلتحق باللحظة الجارية مباشرة.';
       }
+
+      audioEl.addEventListener('ended', () => {
+        playLiveRadio(feedIdx + 1, false);
+      });
 
       function renderRadioChannels() {
         const grid = document.getElementById('radioChannelsGrid');
@@ -803,13 +858,39 @@
           </div>
         `).join('');
         grid.querySelectorAll('.ch-play-btn').forEach((b) => {
-          b.addEventListener('click', () => playLiveRadio(Number(b.getAttribute('data-fidx'))));
+          b.addEventListener('click', () => playLiveRadio(Number(b.getAttribute('data-fidx')), false));
         });
       }
 
-      document.getElementById('radioPlayBtn').addEventListener('click', () => playLiveRadio(feedIdx));
+      window.addEventListener('sanad:radio-playing', (ev) => {
+        const detail = ev && ev.detail ? ev.detail : {};
+        const matchedIdx = liveFeeds.findIndex((f) => f.id === detail.channelId);
+        if (matchedIdx >= 0) {
+          feedIdx = matchedIdx;
+          document.getElementById('radioCurrentTitle').textContent = liveFeeds[feedIdx].name;
+          document.getElementById('radioCurrentSub').textContent = `${liveFeeds[feedIdx].sub} -- البث الحي نشط ومتزامن (24/7).`;
+          renderRadioChannels();
+        }
+      });
+
+      window.addEventListener('sanad:radio-live', (ev) => {
+        const detail = ev && ev.detail ? ev.detail : {};
+        const sec = Number(detail.positionSec ?? detail.livePositionSec);
+        if (Number.isFinite(sec) && sec >= 0) {
+          currentLiveOffsetSec = sec;
+          applyLiveOffsetToAudio(sec);
+        }
+        if (detail.channelChanged && typeof detail.channelId === 'string') {
+          const matchedIdx = liveFeeds.findIndex((f) => f.id === detail.channelId);
+          if (matchedIdx >= 0) {
+            playLiveRadio(matchedIdx, audioEl.paused);
+          }
+        }
+      });
+
+      document.getElementById('radioPlayBtn').addEventListener('click', () => playLiveRadio(feedIdx, false));
       document.getElementById('radioStopBtn').addEventListener('click', stopLiveRadio);
-      document.getElementById('radioSwitchFeedBtn').addEventListener('click', () => playLiveRadio(feedIdx + 1));
+      document.getElementById('radioSwitchFeedBtn').addEventListener('click', () => playLiveRadio(feedIdx + 1, false));
       renderRadioChannels();
 
       let ws = null;
@@ -841,6 +922,12 @@
                 }
               } else if (pkt.type === 'poll_update' && pkt.smartPoll) {
                 renderPoll(pkt.smartPoll);
+              } else if (pkt.type === 'radio_sync' || pkt.type === 'radio_state') {
+                const sec = Number(pkt.positionSec ?? pkt.livePositionSec ?? pkt.radio?.positionSec);
+                if (Number.isFinite(sec) && sec >= 0) {
+                  currentLiveOffsetSec = sec;
+                  applyLiveOffsetToAudio(sec);
+                }
               }
             } catch (_) {}
           });

@@ -165,6 +165,15 @@ const sharedState =
 if (!sharedState.radio || typeof sharedState.radio !== 'object') {
   sharedState.radio = {};
 }
+if (!sharedState.radio.stationName) {
+  sharedState.radio.stationName = 'راديو سند إف إم';
+}
+if (!sharedState.radio.streamTitle) {
+  sharedState.radio.streamTitle = 'البث الرئيسي لمنظومة سند';
+}
+if (!sharedState.radio.mode) {
+  sharedState.radio.mode = 'continuous_24x7_live_clock';
+}
 if (!Array.isArray(sharedState.radio.channels) || sharedState.radio.channels.length === 0) {
   sharedState.radio.channels = DEFAULT_RADIO_CHANNELS.slice();
 }
@@ -175,6 +184,7 @@ if (!Array.isArray(sharedState.radio.tracks)) {
   sharedState.radio.tracks = [];
 }
 sharedState.radio.continuousLoop = true;
+sharedState.radio.status = 'active';
 
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
@@ -323,6 +333,7 @@ function buildWavHeader(dataSize = 0x7fffffff, sampleRate = 8000) {
 }
 
 function streamContinuousFallbackWav(channelId, req, res) {
+  const canonicalCh = resolveCanonicalRadioChannel(channelId);
   const sampleRate = 8000;
   res.writeHead(200, {
     'Content-Type': 'audio/wav',
@@ -337,7 +348,7 @@ function streamContinuousFallbackWav(channelId, req, res) {
   const pushChunk = () => {
     if (closed || res.writableEnded || res.destroyed) return;
     try {
-      const chunk = buildPcmSamplesChunk(channelId, 1, sampleRate, elapsedSec);
+      const chunk = buildPcmSamplesChunk(canonicalCh, 1, sampleRate, elapsedSec);
       elapsedSec += 1;
       res.write(chunk);
     } catch (_) {
@@ -380,6 +391,7 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
   const safeSpan = Math.max(1024, totalBytes - 4096);
   const rawOffsetBytes = Math.max(0, Math.floor((Number(offsetSec) || 0) * approxBytesPerSec));
   const startByte = rawOffsetBytes % safeSpan;
+  const canonicalCh = resolveCanonicalRadioChannel(req.query?.ch);
 
   const rangeHeader = req.headers && req.headers.range;
   if (rangeHeader) {
@@ -397,7 +409,7 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
       const stream = fs.createReadStream(filePath, { start, end });
       stream.on('error', () => {
         if (!res.headersSent) {
-          streamContinuousFallbackWav(resolveCanonicalRadioChannel(req.query?.ch), req, res);
+          streamContinuousFallbackWav(canonicalCh, req, res);
         }
       });
       stream.pipe(res);
@@ -414,7 +426,7 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
   const stream = fs.createReadStream(filePath, { start: startByte });
   stream.on('error', () => {
     if (!res.headersSent) {
-      streamContinuousFallbackWav(resolveCanonicalRadioChannel(req.query?.ch), req, res);
+      streamContinuousFallbackWav(canonicalCh, req, res);
     }
   });
   stream.pipe(res);
@@ -838,6 +850,22 @@ app.get('/api/radio/channels', (req, res) => {
     continuous24x7: true,
     channels: sharedState.radio?.channels || DEFAULT_RADIO_CHANNELS,
     radio: sharedState.radio
+  });
+});
+
+app.get('/api/radio/playlist', (req, res) => {
+  const tracks = getActiveRadioTracks().map((t, idx) => ({
+    id: `track-${idx + 1}`,
+    title: path.basename(t.filePath),
+    durationSec: t.durationSec,
+    url: `/api/radio/stream?ch=sanad-fm-global&idx=${idx}`
+  }));
+  res.status(200).json({
+    ok: true,
+    version: SERVER_VERSION,
+    continuous24x7: true,
+    tracks,
+    channels: sharedState.radio?.channels || DEFAULT_RADIO_CHANNELS
   });
 });
 

@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#070c16" />
-  <title>سند -- SANAD | الاشتراك وإصدار البطاقة الرقمية (/onboarding)</title>
+  <meta name="theme-color" content="#06101d" />
+  <title>SANAD -- سند | الاشتراك وإصدار البطاقة الرقمية (/onboarding)</title>
   <style>
     :root {
-      --bg: #070c16;
-      --panel: #0c1726;
-      --card: #102136;
-      --border: rgba(45, 212, 191, 0.24);
-      --teal: #0d9488;
-      --turq: #2dd4bf;
-      --turq-glow: #5eead4;
-      --turq-soft: rgba(45, 212, 191, 0.14);
+      --bg: #06101d;
+      --panel: #0b192d;
+      --card: #102440;
+      --border: rgba(34, 211, 238, 0.28);
+      --cyan: #06b6d4;
+      --cyan-bright: #22d3ee;
+      --cyan-glow: #67e8f9;
+      --cyan-soft: rgba(34, 211, 238, 0.14);
       --gold: #b45309;
       --sky: #0284c7;
       --text: #f8fafc;
@@ -43,33 +43,33 @@
       flex-wrap: wrap;
       gap: 8px;
       padding: 10px 14px;
-      background: linear-gradient(90deg, rgba(7, 12, 22, 0.97), rgba(13, 37, 48, 0.96), rgba(7, 12, 22, 0.97));
-      border-bottom: 1px solid rgba(94, 234, 212, 0.35);
+      background: linear-gradient(90deg, rgba(6, 16, 29, 0.98), rgba(10, 42, 66, 0.96), rgba(6, 16, 29, 0.98));
+      border-bottom: 1px solid rgba(103, 232, 249, 0.35);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #14b8a6, #0f766e);
-      border: 1px solid rgba(94, 234, 212, 0.75);
-      box-shadow: 0 0 14px rgba(45, 212, 191, 0.25);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #06b6d4, #0284c7);
+      border: 1px solid rgba(103, 232, 249, 0.8);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.32);
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 900;
-      font-size: 18px;
-      color: #f0fdfa;
+      font-size: 16px;
+      color: #ecfeff;
       flex-shrink: 0;
     }
     .brand-name {
       margin: 0;
-      font-size: 16px;
+      font-size: 15.5px;
       font-weight: 800;
-      color: var(--turq-glow);
-      text-shadow: 0 0 12px rgba(45, 212, 191, 0.25);
+      color: var(--cyan-glow);
+      text-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
     }
-    .brand-sub { font-size: 11.5px; color: #99f6e4; margin-top: 2px; }
+    .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
     .suite-links { display: flex; gap: 6px; flex-wrap: wrap; }
     .suite-link {
       padding: 5px 10px;
@@ -77,28 +77,28 @@
       font-size: 12px;
       font-weight: 700;
       text-decoration: none;
-      color: #ccfbf1;
-      background: #102136;
+      color: #cffafe;
+      background: #102440;
       border: 1px solid var(--border);
     }
-    .suite-link.active { background: rgba(20, 184, 166, 0.22); border-color: var(--turq); color: var(--turq-glow); }
-    .wrap { width: 100%; max-width: 960px; margin: 0 auto; padding: 14px 12px 54px; }
+    .suite-link.active { background: rgba(6, 182, 212, 0.24); border-color: var(--cyan-bright); color: var(--cyan-glow); }
+    .wrap { width: 100%; max-width: 960px; margin: 0 auto; padding: 12px 12px 54px; }
     .hero-protocol {
-      background: linear-gradient(135deg, rgba(20, 184, 166, 0.16), rgba(15, 118, 110, 0.12));
-      border: 1px solid rgba(94, 234, 212, 0.45);
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.16), rgba(2, 132, 199, 0.12));
+      border: 1px solid rgba(103, 232, 249, 0.45);
       border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
     }
     .motto-ar {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 800;
-      color: var(--turq-glow);
-      line-height: 1.7;
+      color: var(--cyan-glow);
+      line-height: 1.65;
     }
     .motto-en {
       font-size: 12px;
-      color: #99f6e4;
+      color: #a5f3fc;
       margin-top: 4px;
       direction: ltr;
       text-align: left;
@@ -107,25 +107,25 @@
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
     }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--turq-glow); }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); }
     .box-soft {
-      background: #070c17;
+      background: #06101d;
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 11px;
+      padding: 10px 11px;
       margin-bottom: 10px;
       font-size: 12.5px;
       color: #cbd5e1;
-      line-height: 1.65;
+      line-height: 1.6;
     }
     .digital-card-preview {
-      background: linear-gradient(135deg, #091526, #0f263d 60%, #0b2d32);
-      border: 1.5px solid rgba(94, 234, 212, 0.65);
+      background: linear-gradient(135deg, #06101d, #0d263f 60%, #092c3a);
+      border: 1.5px solid rgba(103, 232, 249, 0.7);
       border-radius: 14px;
-      padding: 16px;
+      padding: 15px;
       margin-top: 12px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     }
@@ -135,14 +135,14 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 8px;
-      border-bottom: 1px solid rgba(94, 234, 212, 0.25);
+      border-bottom: 1px solid rgba(103, 232, 249, 0.25);
       padding-bottom: 10px;
       margin-bottom: 10px;
     }
     .dcard-badge {
-      background: var(--turq-soft);
-      border: 1px solid rgba(94, 234, 212, 0.5);
-      color: var(--turq-glow);
+      background: var(--cyan-soft);
+      border: 1px solid rgba(103, 232, 249, 0.5);
+      color: var(--cyan-glow);
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 11.5px;
@@ -157,23 +157,23 @@
       padding: 10px;
       cursor: pointer;
     }
-    .choice-card.active { border-color: var(--turq); background: rgba(20, 184, 166, 0.2); }
-    .price-tag { color: var(--turq-glow); font-weight: 800; font-size: 13.5px; margin-top: 3px; }
+    .choice-card.active { border-color: var(--cyan-bright); background: rgba(6, 182, 212, 0.22); }
+    .price-tag { color: var(--cyan-glow); font-weight: 800; font-size: 13.5px; margin-top: 3px; }
     .desc-tag { color: var(--muted); font-size: 11.5px; margin-top: 4px; line-height: 1.45; }
     input, select {
       width: 100%;
-      padding: 10px 12px;
+      padding: 9px 11px;
       border-radius: 10px;
-      border: 1px solid rgba(94, 234, 212, 0.25);
-      background: #070c17;
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      background: #06101d;
       color: var(--text);
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13.5px;
       margin-top: 6px;
     }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     button {
-      padding: 10px 15px;
+      padding: 9px 14px;
       border-radius: 10px;
       border: 0;
       font-family: inherit;
@@ -181,9 +181,9 @@
       font-weight: 700;
       cursor: pointer;
       color: #fff;
-      background: var(--teal);
+      background: #0891b2;
     }
-    button.sec { background: #132238; border: 1px solid var(--border); color: #ccfbf1; }
+    button.sec { background: #102440; border: 1px solid var(--border); color: #cffafe; }
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
   </style>
@@ -191,7 +191,7 @@
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">س</div>
+      <div class="brand-logo">S</div>
       <div>
         <h1 class="brand-name">سند -- SANAD | الاشتراك وإصدار البطاقة الرقمية</h1>
         <div class="brand-sub">اتصال وذكاء اصطناعي وربط فضائي وخدمات عابرة للحدود</div>
@@ -217,12 +217,12 @@
       <div class="motto-en">SANAD -- Cross-Border Connectivity Uniting Satellite, AI, and Global Services in Your Hands</div>
     </div>
 
-    <div id="existingAccountNotice" class="box-soft hidden" style="border-color:rgba(94,234,212,0.45);color:#99f6e4;">
+    <div id="existingAccountNotice" class="box-soft hidden" style="border-color:rgba(103,232,249,0.45);color:#a5f3fc;">
       يوجد اشتراك فعّال مسبقاً على هذا الجهاز. يمكنك إصدار بطاقة/خط جديد من هنا أو الانتقال مباشرة إلى
-      <a href="/client" style="color:#5eead4;font-weight:800;">شاشة العملاء (/client)</a>.
+      <a href="/client" style="color:#67e8f9;font-weight:800;">شاشة العملاء (/client)</a>.
     </div>
 
-    <div class="card" style="border-color:rgba(94,234,212,0.4);">
+    <div class="card" style="border-color:rgba(103,232,249,0.4);">
       <h2 class="sec-title">1. اختيار الفئة / الشريحة من البداية</h2>
       <div class="box-soft">
         اختر فئة البطاقة من البداية للاطلاع على مواصفاتها وسعرها وبادئة رقمها، ثم أدخل بياناتك (رقم الجوال أو البريد الإلكتروني) واضغط <strong>تفعيل الخدمة</strong> لإصدار بطاقتك الرقمية والانتقال إلى شاشة العملاء.
@@ -251,7 +251,7 @@
         </div>
       </div>
 
-      <div id="tierSpecsBanner" class="box-soft" style="margin-top:10px;color:#99f6e4;">
+      <div id="tierSpecsBanner" class="box-soft" style="margin-top:10px;color:#a5f3fc;">
         <strong>مواصفات الفئة المختارة:</strong> اتصال ومراسلة آمنة عبر سند + ترجمة رسمية متعددة اللغات + خدمات البث والطقس والمواقيت.
       </div>
 
@@ -304,16 +304,16 @@
         </div>
       </div>
 
-      <div id="subMsg" style="font-size:12.5px;color:#5eead4;margin-top:8px;"></div>
+      <div id="subMsg" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
       <div id="subErr" style="font-size:12.5px;color:#fca5a5;margin-top:6px;font-weight:700;"></div>
 
       <div id="digitalCardCertificate" class="digital-card-preview hidden">
         <div class="dcard-top">
           <div style="display:flex;align-items:center;gap:10px;">
-            <div class="brand-logo" style="width:42px;height:42px;font-size:18px;">س</div>
+            <div class="brand-logo" style="width:40px;height:40px;font-size:16px;">S</div>
             <div>
-              <div style="font-weight:900;font-size:15px;color:#5eead4;">بطاقة اشتراك رقمية -- سند (SANAD)</div>
-              <div style="font-size:11.5px;color:#99f6e4;">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
+              <div style="font-weight:900;font-size:15px;color:#67e8f9;">بطاقة اشتراك رقمية -- سند (SANAD)</div>
+              <div style="font-size:11.5px;color:#a5f3fc;">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
             </div>
           </div>
           <span class="dcard-badge">مرحباً بك في سند</span>
@@ -321,11 +321,11 @@
 
         <div class="grid-2" style="font-size:13px;">
           <div><strong>اسم المشترك:</strong> <span id="certSubName">--</span></div>
-          <div><strong>رقم البطاقة المعتمد:</strong> <strong class="ltr" style="color:#5eead4;font-size:15px;" id="certCardNum">--</strong></div>
-          <div><strong>أحدث رمز تحقق (4 أرقام):</strong> <strong class="ltr" style="color:#99f6e4;font-size:15px;" id="certCodeNum">--</strong></div>
+          <div><strong>رقم البطاقة المعتمد:</strong> <strong class="ltr" style="color:#67e8f9;font-size:15px;" id="certCardNum">--</strong></div>
+          <div><strong>أحدث رمز تحقق (4 أرقام):</strong> <strong class="ltr" style="color:#a5f3fc;font-size:15px;" id="certCodeNum">--</strong></div>
           <div><strong>الفئة والرسوم:</strong> <span id="certTierInfo">--</span></div>
           <div><strong>المواصفات:</strong> <span id="certSpecsInfo">--</span></div>
-          <div><strong>حالة الإرسال:</strong> <span id="certEmailStatus" style="color:#5eead4;">--</span></div>
+          <div><strong>حالة الإرسال:</strong> <span id="certEmailStatus" style="color:#67e8f9;">--</span></div>
         </div>
 
         <div class="row" style="margin-top:12px;">
@@ -339,8 +339,8 @@
       </div>
     </div>
 
-    <div class="card" style="border-color:rgba(94,234,212,0.35);">
-      <h2 class="sec-title" style="color:#5eead4;">3. استعادة الرقم المفقود وإصدار أحدث رمز تحقق</h2>
+    <div class="card" style="border-color:rgba(103,232,249,0.35);">
+      <h2 class="sec-title" style="color:#67e8f9;">3. استعادة الرقم المفقود وإصدار أحدث رمز تحقق</h2>
       <div class="box-soft">
         في حال فقدان رقم الاشتراك أو الحاجة لاستعادته، أدخل رقم الجوال أو البريد الإلكتروني المسجّل لاستعادة الرقم وإصدار أحدث رمز تحقق (4 أرقام) والانتقال إلى شاشة العملاء.
       </div>
@@ -354,7 +354,7 @@
           <input id="recNameInp" type="text" placeholder="اسم المشترك" />
         </div>
       </div>
-      <div id="recStatusMsg" style="font-size:12.5px;color:#5eead4;margin-top:8px;"></div>
+      <div id="recStatusMsg" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
       <div class="row">
         <button type="button" class="sky" id="recoverNumberBtn">استعادة الرقم وإصدار أحدث كود</button>
       </div>

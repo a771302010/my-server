@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <title>SANAD -- الاشتراك وإصدار البطاقة الرقمية</title>
   <style>
     :root {
@@ -17,6 +19,7 @@
       --gold-soft: rgba(245, 158, 11, 0.15);
       --sky: #0284c7;
       --ok: #15803d;
+      --warn: #b45309;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -44,6 +47,7 @@
       gap: 8px;
       padding: 10px 14px;
       background: rgba(7, 12, 22, 0.96);
+      backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
@@ -59,6 +63,7 @@
       font-size: 17px;
       color: #fff;
       border: 1px solid rgba(251, 191, 36, 0.55);
+      flex-shrink: 0;
     }
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
     .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
@@ -66,7 +71,7 @@
     .lang-sel {
       width: auto;
       margin: 0;
-      padding: 5px 10px;
+      padding: 6px 10px;
       font-size: 12px;
       border-radius: 8px;
       background: #132038;
@@ -74,7 +79,7 @@
       color: #f8fafc;
     }
     .pill {
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 700;
@@ -82,7 +87,23 @@
       border: 1px solid rgba(45, 212, 191, 0.4);
       color: #99f6e4;
     }
+    .pill.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+    }
     .wrap { width: 100%; max-width: 980px; margin: 0 auto; padding: 14px 12px 64px; }
+    .maint-banner {
+      margin-bottom: 12px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.6;
+    }
     .hero-card {
       background: linear-gradient(135deg, rgba(13, 148, 136, 0.18), rgba(14, 23, 41, 0.96) 55%, rgba(217, 119, 6, 0.14));
       border: 1px solid rgba(45, 212, 191, 0.35);
@@ -166,13 +187,13 @@
       border: 1px solid rgba(251, 191, 36, 0.35);
     }
     .tier-name { font-weight: 800; font-size: 13.5px; margin-top: 8px; }
-    .tier-price { font-weight: 900; font-size: 15.5px; color: #5eead4; margin-top: 4px; }
+    .tier-price { font-weight: 900; font-size: 15px; color: #5eead4; margin-top: 4px; }
     .tier-level { font-size: 10.5px; color: #5eead4; margin-top: 3px; font-weight: 700; }
     .tier-specs { font-size: 11.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.55; }
     .tier-pitch { font-size: 11px; color: #94a3b8; margin-top: 5px; line-height: 1.5; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
     label { font-size: 12.5px; font-weight: 700; color: #e2e8f0; display: block; }
-    .hint { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+    .hint { font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.45; }
     input, select {
       width: 100%;
       padding: 10px 12px;
@@ -183,6 +204,10 @@
       font-family: inherit;
       font-size: 13.5px;
       margin-top: 6px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #2dd4bf;
     }
     .summary-bar {
       background: #070c17;
@@ -208,7 +233,11 @@
       cursor: pointer;
       color: #fff;
       background: var(--teal);
+      transition: opacity 0.15s ease, transform 0.1s ease;
     }
+    button:hover:not(:disabled) { opacity: 0.92; }
+    button:active:not(:disabled) { transform: scale(0.99); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
     button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
@@ -234,6 +263,11 @@
       line-height: 1.65;
       white-space: pre-line;
     }
+    .status-box.err {
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.45);
+      background: rgba(127, 29, 29, 0.18);
+    }
   </style>
 </head>
 <body>
@@ -258,6 +292,8 @@
   </header>
 
   <main class="wrap">
+    <div id="maintBanner" class="maint-banner hidden"></div>
+
     <section class="hero-card">
       <h2 class="hero-title" id="tHeroTitle">اشتراك مؤسسي منظم في منظومة سند</h2>
       <p class="hero-desc" id="tHeroDesc">
@@ -276,6 +312,7 @@
         <a href="/client" style="text-decoration:none;">
           <button type="button" class="sky" id="tPreviewClientBtn">استعراض البث والخدمات العامة (/client)</button>
         </a>
+        <button type="button" class="sec hidden" id="copyIssuedBtn">نسخ بيانات البطاقة والكود</button>
       </div>
     </section>
 
@@ -287,7 +324,7 @@
       <div class="grid-2">
         <div>
           <label for="subFullNameInp" id="tFullNameLbl">الاسم الرباعي للمشترك</label>
-          <input id="subFullNameInp" type="text" placeholder="الاسم الأول + الأب + الجد + اللقب" required />
+          <input id="subFullNameInp" type="text" placeholder="الاسم الأول + الأب + الجد + اللقب" autocomplete="name" />
           <div class="hint" id="tFullNameHint">يُفضّل إدخال الاسم الرباعي الكامل للتوثيق الرسمي.</div>
         </div>
         <div>
@@ -296,12 +333,12 @@
         </div>
         <div>
           <label for="subEmailInp" id="tEmailLbl">البريد الإلكتروني</label>
-          <input id="subEmailInp" class="ltr" type="email" placeholder="name@example.com" />
+          <input id="subEmailInp" class="ltr" type="email" placeholder="name@example.com" autocomplete="email" />
           <div class="hint" id="tEmailHint">إذا توفر البريد الإلكتروني فالجوال اختياري؛ وتصلك رسالة الشكر بالبطاقة والكود عليه.</div>
         </div>
         <div>
           <label for="subPhoneInp" id="tPhoneLbl">رقم الجوال (واتساب / مراسلة)</label>
-          <input id="subPhoneInp" class="ltr" type="tel" placeholder="+9677xxxxxxxx" />
+          <input id="subPhoneInp" class="ltr" type="tel" placeholder="+9677xxxxxxxx" autocomplete="tel" />
           <div class="hint" id="tPhoneHint">إذا لم يتوفر البريد الإلكتروني فالرقم مطلوب لاستلام الإشعار عبر تطبيق المراسلة المرتبط بالرقم.</div>
         </div>
       </div>
@@ -375,6 +412,7 @@
           badge: 'POP • 881',
           priorityRank: 1,
           protocolLevelAr: 'بروتوكول قياسي (المستوى 1)',
+          protocolLevelEn: 'Standard Protocol (Level 1)',
           nameAr: 'الفئة الأولى (الأساسية)',
           nameEn: 'Tier 1 -- Basic (POP)',
           baseUsd: 1,
@@ -389,6 +427,7 @@
           badge: 'BET • 882',
           priorityRank: 2,
           protocolLevelAr: 'بروتوكول أفضلية معزّز (المستوى 2)',
+          protocolLevelEn: 'Enhanced Priority Protocol (Level 2)',
           nameAr: 'الفئة الثانية (الأفضل)',
           nameEn: 'Tier 2 -- Enhanced (BET)',
           baseUsd: 2.5,
@@ -403,6 +442,7 @@
           badge: 'T3 • 885',
           priorityRank: 3,
           protocolLevelAr: 'بروتوكول أعمال ومؤسسات (المستوى 3)',
+          protocolLevelEn: 'Business & Enterprise Protocol (Level 3)',
           nameAr: 'الفئة الثالثة (الأعمال)',
           nameEn: 'Tier 3 -- Business (T3)',
           baseUsd: 5,
@@ -417,6 +457,7 @@
           badge: 'VIP • 888',
           priorityRank: 4,
           protocolLevelAr: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
+          protocolLevelEn: 'Sovereign Top-Priority Protocol (Level 4)',
           nameAr: 'الفئة الرابعة (السيادية السهلة)',
           nameEn: 'Tier 4 -- Sovereign VIP',
           baseUsd: 10,
@@ -441,6 +482,7 @@
           perk3: '✓ تواصل مباشر مع السنترال (88000000)',
           perk4: '✓ ترجمة رسمية وراديو وبورصة وخدمات متكاملة',
           previewClientBtn: 'استعراض البث والخدمات العامة (/client)',
+          copyIssuedBtn: 'نسخ بيانات البطاقة والكود',
           step1: '1. اختر الفئة المناسبة لاحتياجك',
           step2: '2. بيانات المشترك وبروتوكول التسجيل',
           fullNameLbl: 'الاسم الرباعي للمشترك',
@@ -474,6 +516,7 @@
           perk3: '✓ Direct Central Desk (88000000)',
           perk4: '✓ Official Translation, Radio, Markets & Services',
           previewClientBtn: 'Explore Live Broadcast & Services (/client)',
+          copyIssuedBtn: 'Copy Card & Code',
           step1: '1. Choose the Tier That Fits Your Needs',
           step2: '2. Subscriber Details & Registration Protocol',
           fullNameLbl: 'Subscriber Full Name (4 Names)',
@@ -507,6 +550,7 @@
           perk3: '✓ Standard Direct (88000000)',
           perk4: '✓ Traduction Officielle, Radio, Marchés & Services',
           previewClientBtn: 'Découvrir la Radio et les Services (/client)',
+          copyIssuedBtn: 'Copier Carte & Code',
           step1: '1. Choisissez l’Offre Adaptée à Vos Besoins',
           step2: '2. Informations de l’Abonné et Protocole',
           fullNameLbl: 'Nom Complet de l’Abonné',
@@ -540,6 +584,7 @@
           perk3: '✓ Central Directa (88000000)',
           perk4: '✓ Traducción Oficial, Radio, Mercados y Servicios',
           previewClientBtn: 'Explorar Radio y Servicios (/client)',
+          copyIssuedBtn: 'Copiar Tarjeta y Código',
           step1: '1. Elija el Plan Adecuado para Usted',
           step2: '2. Datos del Suscriptor y Protocolo',
           fullNameLbl: 'Nombre Completo del Suscriptor',
@@ -573,6 +618,7 @@
           perk3: '✓ Doğrudan Santral (88000000)',
           perk4: '✓ Resmi Çeviri, Radyo, Piyasalar ve Hizmetler',
           previewClientBtn: 'Radyo ve Hizmetleri İncele (/client)',
+          copyIssuedBtn: 'Kart ve Kodu Kopyala',
           step1: '1. İhtiyacınıza Uygun Paketi Seçin',
           step2: '2. Abone Bilgileri ve Kayıt Protokolü',
           fullNameLbl: 'Abone Adı Soyadı',
@@ -598,11 +644,19 @@
       let currentLang = 'ar';
       let selectedTier = 'POP';
       let exemptCountries = ['YE'];
+      let freeCodeEnabled = true;
+      let lastIssuedCard = null;
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+      }
+
+      function setBoxMessage(msg, isError = false) {
+        const box = document.getElementById('activationBox');
+        box.textContent = msg;
+        box.classList.toggle('err', Boolean(isError));
       }
 
       function populateCountries() {
@@ -629,6 +683,7 @@
           const t = TIER_META[key];
           const price = getEstimatedPrice(key, country);
           const name = currentLang === 'ar' ? t.nameAr : t.nameEn;
+          const level = currentLang === 'ar' ? t.protocolLevelAr : t.protocolLevelEn;
           const specs = currentLang === 'ar' ? t.specsAr : t.specsEn;
           const pitch = currentLang === 'ar' ? t.pitchAr : t.pitchEn;
           const priceText = price === 0
@@ -636,14 +691,14 @@
             : `$${price} / ${currentLang === 'ar' ? 'اشتراك' : 'plan'}`;
 
           return `
-            <div class="tier-card ${esc(t.cssClass)} ${selectedTier === key ? 'selected' : ''}" data-tier="${key}">
+            <div class="tier-card ${esc(t.cssClass)} ${selectedTier === key ? 'selected' : ''}" data-tier="${key}" role="button" tabindex="0">
               <div class="tier-head">
                 <span class="tier-icon">${esc(t.icon)}</span>
                 <span class="tier-badge ltr">${esc(t.badge)}</span>
               </div>
               <div class="tier-name">${esc(name)}</div>
               <div class="tier-price ltr">${esc(priceText)}</div>
-              <div class="tier-level">${esc(t.protocolLevelAr)}</div>
+              <div class="tier-level">${esc(level)}</div>
               <div class="tier-specs">${esc(specs)}</div>
               <div class="tier-pitch">${esc(pitch)}</div>
             </div>
@@ -651,9 +706,16 @@
         }).join('');
 
         grid.querySelectorAll('.tier-card').forEach((el) => {
-          el.addEventListener('click', () => {
+          const pick = () => {
             selectedTier = el.getAttribute('data-tier') || 'POP';
             syncSummary();
+          };
+          el.addEventListener('click', pick);
+          el.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              pick();
+            }
           });
         });
       }
@@ -688,6 +750,7 @@
         document.getElementById('tPerk3').textContent = d.perk3;
         document.getElementById('tPerk4').textContent = d.perk4;
         document.getElementById('tPreviewClientBtn').textContent = d.previewClientBtn;
+        document.getElementById('copyIssuedBtn').textContent = d.copyIssuedBtn;
         document.getElementById('tStep1Title').textContent = d.step1;
         document.getElementById('tStep2Title').textContent = d.step2;
         document.getElementById('tFullNameLbl').textContent = d.fullNameLbl;
@@ -702,7 +765,7 @@
         document.getElementById('tPricePrefix').textContent = d.pricePrefix;
         document.getElementById('activateSubBtn').textContent = d.activateBtn;
         document.getElementById('toggleRecoverBtn').textContent = d.recoverToggleBtn;
-        document.getElementById('activationBox').textContent = d.activationBoxInit;
+        setBoxMessage(d.activationBoxInit, false);
         document.getElementById('tRecoverTitle').textContent = d.recoverTitle;
         document.getElementById('tRecContactLbl').textContent = d.recContactLbl;
         document.getElementById('tRecNameLbl').textContent = d.recNameLbl;
@@ -712,6 +775,25 @@
         syncSummary();
       }
 
+      async function copyText(str) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(str);
+            return true;
+          }
+        } catch (_) {}
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        return ok;
+      }
+
       function persistAccountAndGoClient(data, fullName, email, phone) {
         const card = data.card || {};
         const receipt = data.dispatchReceipt || {};
@@ -719,6 +801,12 @@
         const primaryContact = email || phone || card.contact || '';
         const tierKey = card.tier || selectedTier || 'POP';
         const tMeta = TIER_META[tierKey] || TIER_META.POP;
+        lastIssuedCard = card;
+
+        const copyBtn = document.getElementById('copyIssuedBtn');
+        if (copyBtn && card.cardNumber) {
+          copyBtn.classList.remove('hidden');
+        }
 
         const channelNote = email
           ? `تم إرسال رسالة الشكر والتقدير الرسمية بالبطاقة (${card.cardNumber}) والكود (${card.code}) إلى البريد الإلكتروني: ${email}`
@@ -728,19 +816,32 @@
           try { return JSON.parse(localStorage.getItem(ACC_KEY) || '{}') || {}; } catch (_) { return {}; }
         })();
 
-        const lines = Array.isArray(existing.lines) ? existing.lines.filter((l) => l && l.cardNumber && l.cardNumber !== '88100001') : [];
+        const rawLines = Array.isArray(existing.lines)
+          ? existing.lines.filter((l) => l && l.cardNumber && l.cardNumber !== '88100001')
+          : [];
+
+        const newLineObj = {
+          cardNumber: card.cardNumber,
+          code: card.code || '',
+          tier: tierKey,
+          priorityRank: card.priorityRank || tMeta.priorityRank,
+          protocolLevelAr: card.protocolLevelAr || tMeta.protocolLevelAr,
+          countryCode: card.countryCode || 'INTL',
+          contact: primaryContact,
+          email,
+          phone
+        };
+
+        let activeIdx = 0;
         if (card.cardNumber) {
-          lines.push({
-            cardNumber: card.cardNumber,
-            code: card.code || '',
-            tier: tierKey,
-            priorityRank: card.priorityRank || tMeta.priorityRank,
-            protocolLevelAr: card.protocolLevelAr || tMeta.protocolLevelAr,
-            countryCode: card.countryCode || 'INTL',
-            contact: primaryContact,
-            email,
-            phone
-          });
+          const dupIdx = rawLines.findIndex((l) => String(l.cardNumber) === String(card.cardNumber));
+          if (dupIdx !== -1) {
+            rawLines[dupIdx] = Object.assign({}, rawLines[dupIdx], newLineObj);
+            activeIdx = dupIdx;
+          } else {
+            rawLines.push(newLineObj);
+            activeIdx = rawLines.length - 1;
+          }
         }
 
         const nextAcc = Object.assign({}, existing, {
@@ -756,8 +857,8 @@
             emailDispatchStatus: channelNote,
             formalBodyAr: emailWelcome ? emailWelcome.formalBodyAr : ''
           },
-          activeLineIndex: Math.max(0, lines.length - 1),
-          lines
+          activeLineIndex: activeIdx,
+          lines: rawLines
         });
 
         try { localStorage.setItem(ACC_KEY, JSON.stringify(nextAcc)); } catch (_) {}
@@ -766,32 +867,46 @@
         banner.classList.remove('hidden');
         banner.textContent =
           `✓ تم التفعيل الآلي بنجاح\n` +
-          `الاسم: ${fullName}\n` +
+          `الاسم: ${nextAcc.subscriberName}\n` +
           `رقم البطاقة الرقمية: ${card.cardNumber} | رمز التحقق: ${card.code} | الفئة: ${tierKey}\n` +
           `${channelNote}\n` +
           `جاري فتح بوابة الخدمات...`;
 
         setTimeout(() => {
           location.href = data.targetScreen || '/client';
-        }, 700);
+        }, 850);
       }
 
       document.getElementById('langSel').addEventListener('change', (e) => applyLanguage(e.target.value));
       document.getElementById('subCountrySel').addEventListener('change', syncSummary);
 
+      document.getElementById('copyIssuedBtn').addEventListener('click', async () => {
+        if (!lastIssuedCard) return;
+        const text = `SANAD Card: ${lastIssuedCard.cardNumber} | Code: ${lastIssuedCard.code} | Tier: ${lastIssuedCard.tier}`;
+        const ok = await copyText(text);
+        setBoxMessage(ok ? `تم نسخ بيانات البطاقة (${lastIssuedCard.cardNumber}) والكود (${lastIssuedCard.code}).` : text, false);
+      });
+
       document.getElementById('activateSubBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('activateSubBtn');
         const fullName = (document.getElementById('subFullNameInp').value || '').trim();
         const email = (document.getElementById('subEmailInp').value || '').trim();
         const phone = (document.getElementById('subPhoneInp').value || '').trim();
         const countryCode = document.getElementById('subCountrySel').value;
 
         if (!email && !phone) {
-          document.getElementById('activationBox').textContent =
-            'يرجى إدخال البريد الإلكتروني أو رقم الجوال (أحدهما مطلوب على الأقل) لإتمام التفعيل.';
+          setBoxMessage('يرجى إدخال البريد الإلكتروني أو رقم الجوال (أحدهما مطلوب على الأقل) لإتمام التفعيل.', true);
+          return;
+        }
+
+        const estPrice = getEstimatedPrice(selectedTier, countryCode);
+        if (estPrice === 0 && freeCodeEnabled === false) {
+          setBoxMessage('إصدار الأرقام بكود مجاناً متوقف حالياً بقرار من الإدارة. يرجى اختيار فئة مدفوعة أو التواصل مع الإدارة.', true);
           return;
         }
 
         const contact = email || phone;
+        btn.disabled = true;
         document.getElementById('liveStatusPill').textContent = 'جاري التفعيل الآلي...';
 
         try {
@@ -811,12 +926,14 @@
           if (data && data.ok) {
             persistAccountAndGoClient(data, fullName || 'مشترك سند', email, phone);
           } else {
+            btn.disabled = false;
             document.getElementById('liveStatusPill').textContent = 'تنبيه';
-            document.getElementById('activationBox').textContent = data.error || 'تعذر إتمام التفعيل حالياً.';
+            setBoxMessage(data.error || 'تعذر إتمام التفعيل حالياً.', true);
           }
         } catch (_) {
+          btn.disabled = false;
           document.getElementById('liveStatusPill').textContent = 'إعادة المحاولة';
-          document.getElementById('activationBox').textContent = 'تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.';
+          setBoxMessage('تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.', true);
         }
       });
 
@@ -825,12 +942,14 @@
       });
 
       document.getElementById('recoverSubBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('recoverSubBtn');
         const contact = (document.getElementById('recContactInp').value || '').trim();
         const subscriberName = (document.getElementById('recNameInp').value || '').trim();
         if (!contact) {
-          document.getElementById('activationBox').textContent = 'أدخل البريد الإلكتروني أو رقم الجوال المسجّل للاستعادة.';
+          setBoxMessage('أدخل البريد الإلكتروني أو رقم الجوال المسجّل للاستعادة.', true);
           return;
         }
+        btn.disabled = true;
         try {
           const res = await fetch('/api/onboarding/recover', {
             method: 'POST',
@@ -846,10 +965,12 @@
               contact.includes('@') ? '' : contact
             );
           } else {
-            document.getElementById('activationBox').textContent = data.error || 'تعذر الاستعادة.';
+            btn.disabled = false;
+            setBoxMessage(data.error || 'تعذر الاستعادة.', true);
           }
         } catch (_) {
-          document.getElementById('activationBox').textContent = 'تعذر الاتصال بالخادم.';
+          btn.disabled = false;
+          setBoxMessage('تعذر الاتصال بالخادم.', true);
         }
       });
 
@@ -858,8 +979,23 @@
         try {
           const r = await fetch('/api/status', { cache: 'no-store' });
           const d = await r.json();
-          if (d && d.ok && d.protocolConfig && d.protocolConfig.hasExemptCountries) {
-            exemptCountries = ['YE'];
+          if (d && d.ok) {
+            if (d.protocolConfig) {
+              if (d.protocolConfig.hasExemptCountries) {
+                exemptCountries = ['YE'];
+              }
+              if (d.protocolConfig.freeCodeNumberGenerationEnabled === false) {
+                freeCodeEnabled = false;
+              }
+            }
+            if (d.maintenance && d.maintenance.enabled) {
+              const mb = document.getElementById('maintBanner');
+              mb.textContent = `⚠ ${d.maintenance.messageAr || 'المنظومة قيد التحديث والصيانة المجدولة.'}`;
+              mb.classList.remove('hidden');
+              const pill = document.getElementById('liveStatusPill');
+              pill.textContent = 'صيانة مجدولة';
+              pill.classList.add('warn');
+            }
             syncSummary();
           }
         } catch (_) {}

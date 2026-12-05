@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
-  <title>سند -- لوحة تحكم الإدارة (/admin)</title>
+  <title>SANAD PROTOCOL -- الإدارة المركزية (/admin)</title>
   <style>
     :root {
       --bg: #070c16;
@@ -42,23 +42,32 @@
       gap: 8px;
       padding: 10px 14px;
       background: rgba(7, 12, 22, 0.96);
-      border-bottom: 1px solid var(--border);
+      border-bottom: 1px solid rgba(251, 191, 36, 0.28);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
-      background: var(--gold);
+      background: linear-gradient(135deg, #b45309, #92400e);
+      border: 1px solid rgba(253, 230, 138, 0.55);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
+      font-weight: 900;
       font-size: 16px;
       color: #fff;
+      flex-shrink: 0;
     }
-    .brand-name { margin: 0; font-size: 15px; font-weight: 800; }
-    .brand-sub { font-size: 11.5px; color: #fde68a; }
+    .brand-name {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #fde68a;
+      text-transform: uppercase;
+    }
+    .brand-sub { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; }
     .pill {
       padding: 4px 10px;
       border-radius: 999px;
@@ -141,10 +150,10 @@
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">س</div>
+      <div class="brand-logo" aria-label="SANAD PROTOCOL">س</div>
       <div>
-        <h1 class="brand-name">سند -- الإدارة المركزية</h1>
-        <div class="brand-sub">لوحة التحكم والبطاقات والطلبات والبث والتقارير</div>
+        <h1 class="brand-name" id="adminProtocolTitle">SANAD PROTOCOL -- الإدارة المركزية</h1>
+        <div class="brand-sub">بروتوكول التحكم والبطاقات والطلبات والبث والتقارير</div>
       </div>
     </div>
     <div class="row" style="margin:0;">
@@ -383,13 +392,18 @@
         return true;
       }
 
-      document.getElementById('loginBtn').addEventListener('click', async () => {
+      async function submitLogin() {
         adminSecret = (document.getElementById('secretInp').value || '').trim();
         document.getElementById('loginMsg').textContent = '';
         const ok = await loadOverview();
         if (ok) {
           try { sessionStorage.setItem(SECRET_KEY, adminSecret); } catch (_) {}
         }
+      }
+
+      document.getElementById('loginBtn').addEventListener('click', submitLogin);
+      document.getElementById('secretInp').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitLogin();
       });
 
       document.getElementById('logoutBtn').addEventListener('click', () => {
@@ -440,11 +454,19 @@
       });
 
       async function generateReport(mode) {
-        const d = await adminPost('/api/admin/report', { mode });
         const box = document.getElementById('reportBox');
-        if (d && d.ok && d.report) {
+        try {
+          const d = await adminPost('/api/admin/report', { mode });
+          if (d && d.ok && d.report) {
+            box.classList.remove('hidden');
+            box.textContent = JSON.stringify(d.report, null, 2);
+          } else {
+            box.classList.remove('hidden');
+            box.textContent = (d && d.error) || 'تعذر توليد التقرير.';
+          }
+        } catch (_) {
           box.classList.remove('hidden');
-          box.textContent = JSON.stringify(d.report, null, 2);
+          box.textContent = 'تعذر الاتصال بالخادم لتوليد التقرير.';
         }
       }
 

@@ -7,7 +7,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.0</title>
+  <title>سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.1</title>
   <style>
     :root {
       --bg: #06101d;
@@ -99,8 +99,13 @@
       border: 1px solid rgba(103, 232, 249, 0.45);
       color: var(--cyan-glow);
     }
+    .pill.ok-pill {
+      background: rgba(21, 128, 61, 0.22);
+      border-color: rgba(74, 222, 128, 0.5);
+      color: #bbf7d0;
+    }
 
-    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 12px 12px 76px; }
+    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 12px 12px 104px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -235,7 +240,7 @@
     }
     .toast-banner {
       position: fixed;
-      bottom: 14px;
+      bottom: 68px;
       left: 14px;
       right: 14px;
       max-width: 640px;
@@ -259,12 +264,13 @@
         <span id="clientLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name">سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.0</h1>
+        <h1 class="brand-name">سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.1</h1>
         <div class="brand-sub">مراسلات فورية، مكالمات، راديو سند المباشر 24/7، البورصة والسفر والخدمات</div>
       </div>
     </div>
     <div class="suite-links">
       <span class="pill" id="clientSessionBadge">وضع ضيف / اتصال مباشر</span>
+      <span class="pill" id="serverConnBadge">جاري الاتصال...</span>
       <a class="suite-link" href="/">الرئيسية</a>
       <a class="suite-link" href="/onboarding">الاشتراك والبطاقات</a>
       <a class="suite-link active" href="/client">بوابة العملاء</a>
@@ -480,6 +486,13 @@
         return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+      }
+
+      function setServerConnBadge(connected) {
+        const badge = document.getElementById('serverConnBadge');
+        if (!badge) return;
+        badge.textContent = connected ? 'متصل بالخادم' : 'إعادة الاتصال...';
+        badge.classList.toggle('ok-pill', Boolean(connected));
       }
 
       function saveSessionToStorage() {
@@ -739,7 +752,6 @@
           return;
         }
 
-        const myId = session.cardNumber || 'guest';
         box.innerHTML = list.slice(-60).map((m) => {
           const isMine = Boolean(session.cardNumber) && String(m.senderId) === String(session.cardNumber);
           return `
@@ -820,12 +832,15 @@
           const res = await fetch('/api/state', { cache: 'no-store' });
           const data = await res.json();
           if (data && data.ok) {
+            setServerConnBadge(true);
             latestState = data;
             renderMaintenance(data);
             renderMessages(data.messages || []);
             renderServicesAndPoll(data);
           }
-        } catch (_) {}
+        } catch (_) {
+          setServerConnBadge(false);
+        }
       }
 
       async function sendChatMessage() {
@@ -1016,6 +1031,7 @@
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         try {
           ws = new WebSocket(`${proto}//${location.host}`);
+          ws.onopen = () => setServerConnBadge(true);
           ws.onmessage = (ev) => {
             try {
               const payload = JSON.parse(ev.data);
@@ -1026,9 +1042,13 @@
             loadState();
           };
           ws.onclose = () => {
+            setServerConnBadge(false);
             wsTimer = setTimeout(connectWs, 3500);
           };
-        } catch (_) {}
+          ws.onerror = () => setServerConnBadge(false);
+        } catch (_) {
+          setServerConnBadge(false);
+        }
       }
 
       loadSessionFromStorage();

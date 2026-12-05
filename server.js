@@ -27,6 +27,7 @@ const DATA_FILE = path.join(__dirname, 'server', 'data', 'sanad-v18-store.json')
 const MAX_MESSAGES = 1000;
 const MAX_AUDIT_LOG = 500;
 const MAX_DISPATCHES = 200;
+const MAX_JOURNAL_ENTRIES = 1000;
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '15mb' }));
@@ -114,7 +115,7 @@ function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '19.3.0',
+      version: '19.4.0',
       adminCentralLine: ADMIN_CENTRAL_LINE,
       adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       specialNumberPoolSize: 100,
@@ -128,7 +129,10 @@ function createInitialStore() {
       requireContactChannel: true,
       gsmCarrierBridgeEnabled: false,
       exemptBasicTierCountries: ['YE'],
-      reportsSchedule: '24h_and_instant'
+      reportsSchedule: '24h_and_instant',
+      messagingEnabled: true,
+      callingEnabled: true,
+      freeCodeNumberGenerationEnabled: true
     },
     maintenance: {
       enabled: false,
@@ -139,6 +143,7 @@ function createInitialStore() {
     orders: [],
     recoveries: [],
     supportTickets: [],
+    journalEntries: [],
     groups: [
       { id: 'grp-support', name: 'الدعم والسنترال التلقائي', members: [] },
       { id: 'grp-global', name: 'القناة العامة', members: [] },
@@ -188,7 +193,10 @@ function createInitialStore() {
       maintenanceControl: true,
       gsmBridgeControl: true,
       liveTranslation: true,
-      reports24h: true
+      reports24h: true,
+      manageGroups: true,
+      manageSpecialNumbers: true,
+      accountingAccess: true
     }
   };
 }
@@ -204,7 +212,8 @@ function loadStore() {
         }),
         maintenance: Object.assign({}, base.maintenance, parsed.maintenance || {}),
         services: Object.assign({}, base.services, parsed.services || {}),
-        adminPolicy: Object.assign({}, base.adminPolicy, parsed.adminPolicy || {})
+        adminPolicy: Object.assign({}, base.adminPolicy, parsed.adminPolicy || {}),
+        journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : []
       });
     }
   } catch (err) {
@@ -225,6 +234,9 @@ function trimStoreCollections(s) {
   if (Array.isArray(s.dispatches) && s.dispatches.length > MAX_DISPATCHES) {
     s.dispatches = s.dispatches.slice(0, MAX_DISPATCHES);
   }
+  if (Array.isArray(s.journalEntries) && s.journalEntries.length > MAX_JOURNAL_ENTRIES) {
+    s.journalEntries = s.journalEntries.slice(0, MAX_JOURNAL_ENTRIES);
+  }
 }
 
 function saveStore(s) {
@@ -241,6 +253,52 @@ function saveStore(s) {
 }
 
 let store = loadStore();
+
+function recordJournalEntry({ dateIso, description, debitAccount, creditAccount, amountUsd, category, refId, status = 'posted' }) {
+  const amt = Math.max(0, Number(amountUsd) || 0);
+  if (!Array.isArray(store.journalEntries)) store.journalEntries = [];
+  store.journalEntries.unshift({
+    entryId: `JRN-${String(Date.now()).slice(-6)}-${crypto.randomBytes(1).toString('hex')}`,
+    date: dateIso || new Date().toISOString(),
+    description: String(description || 'قيد محاسبي').trim(),
+    debitAccount: String(debitAccount || '1010 - الذمم المدينة / العملاء').trim(),
+    creditAccount: String(creditAccount || '4010 - إيرادات الاشتراكات').trim(),
+    amountUsd: Number(amt.toFixed(2)),
+    category: String(category || 'subscription').trim(),
+    refId: String(refId || '').trim(),
+    status
+  });
+}
+
+function buildEmailWelcomeDispatch({ subscriberName, email, contact, cardNumber, code, tierKey, priceUsd, countryCode, nowIso }) {
+  const tier = TIERS[tierKey] || TIERS.POP;
+  const recipient = String(email || (String(contact || '').includes('@') ? contact : '')).trim();
+  const formattedPrice = Number(priceUsd || 0) === 0 ? 'معفى / مجاني' : `$${Number(priceUsd).toFixed(2)} USD`;
+  const subject = `أهلاً بك في منظومة سند (SANAD) -- تأكيد الاشتراك والبطاقة الرقمية (${cardNumber})`;
+  const formalBodyAr =
+    `حضرة الفاضل / ${subscriberName || 'مشترك سند'} المحترم،\n` +
+    `تُعرب إدارة منظومة سند (SANAD PROTOCOL) عن خالص شكرها وتقديرها لانضمامكم الكريم إلى المنظومة.\n` +
+    `يسرّنا تأكيد تفعيل اشتراككم وإصدار بطاقتكم الرقمية الرسمية وفق البيانات التالية:\n` +
+    `• رقم البطاقة الرقمية: ${cardNumber}\n` +
+    `• رمز التحقق المعتمد (4 أرقام): ${code}\n` +
+    `• الفئة المختارة: ${tier.nameAr} (${tier.code})\n` +
+    `• النطاق / الدولة: ${countryCode}\n` +
+    `• الرسوم المقررة: ${formattedPrice}\n` +
+    `• مزايا الفئة: ${tier.specsAr}\n` +
+    `مع أطيب التحيات والتقدير،\nإدارة منظومة سند (SANAD)`;
+
+  return {
+    deliveredToEmail: Boolean(recipient),
+    emailAddress: recipient || 'غير مُدخل (تم التوثيق على سجل الاشتراك)',
+    subject,
+    formalBodyAr,
+    cardNumber,
+    code,
+    tierNameAr: tier.nameAr,
+    priceUsd: Number(priceUsd || 0),
+    sentAt: nowIso
+  };
+}
 
 function isAdmin(req) {
   if (ADMIN_OPEN_ACCESS) return true;
@@ -385,6 +443,41 @@ function buildAutoSupportReply(queryText, senderNumber) {
   };
 }
 
+function computeAccountingSummary() {
+  const entries = Array.isArray(store.journalEntries) ? store.journalEntries : [];
+  let totalCreditsUsd = 0;
+  let totalDebitsUsd = 0;
+  let expensesUsd = 0;
+  let adjustmentsUsd = 0;
+
+  entries.forEach((e) => {
+    const amt = Number(e.amountUsd) || 0;
+    totalDebitsUsd += amt;
+    totalCreditsUsd += amt;
+    if (e.category === 'expense') expensesUsd += amt;
+    if (e.category === 'adjustment') adjustmentsUsd += amt;
+  });
+
+  const pendingOrdersUsd = (store.orders || [])
+    .filter((o) => o.status !== 'approved')
+    .reduce((sum, o) => sum + (Number(o.priceUsd) || 0), 0);
+
+  const approvedOrdersUsd = (store.orders || [])
+    .filter((o) => o.status === 'approved')
+    .reduce((sum, o) => sum + (Number(o.priceUsd) || 0), 0);
+
+  return {
+    entriesCount: entries.length,
+    totalDebitsUsd: Number(totalDebitsUsd.toFixed(2)),
+    totalCreditsUsd: Number(totalCreditsUsd.toFixed(2)),
+    approvedRevenueUsd: Number(approvedOrdersUsd.toFixed(2)),
+    pendingReceivablesUsd: Number(pendingOrdersUsd.toFixed(2)),
+    expensesUsd: Number(expensesUsd.toFixed(2)),
+    adjustmentsUsd: Number(adjustmentsUsd.toFixed(2)),
+    netPositionUsd: Number((approvedOrdersUsd - expensesUsd).toFixed(2))
+  };
+}
+
 function buildSystemReport(windowLabel) {
   const activeCards = store.cards.filter((c) => c.status === 'active');
   const onlineCards = activeCards.filter((c) => c.online !== false);
@@ -400,7 +493,8 @@ function buildSystemReport(windowLabel) {
       totalOrders: store.orders.length,
       totalRecoveries: store.recoveries.length,
       supportTickets: store.supportTickets.length,
-      radioChannelsCount: (store.services.radioChannels || []).length
+      radioChannelsCount: (store.services.radioChannels || []).length,
+      accounting: computeAccountingSummary()
     },
     latestCards: store.cards.slice(-15),
     latestRecoveries: store.recoveries.slice(-15),
@@ -433,7 +527,8 @@ wss.on('connection', (ws) => {
       version: store.protocolConfig.version,
       onlineCount: wss.clients.size,
       maintenance: store.maintenance,
-      services: store.services
+      services: store.services,
+      protocolConfig: store.protocolConfig
     }));
   } catch (_) {}
 
@@ -446,6 +541,17 @@ wss.on('connection', (ws) => {
       }
 
       if (pkt.type === 'chat_message' && pkt.message) {
+        if (store.protocolConfig.messagingEnabled === false) {
+          try {
+            ws.send(JSON.stringify({
+              type: 'policy_blocked',
+              channel: 'messaging',
+              messageAr: 'خدمة الرسائل الفورية متوقفة حالياً بقرار من الإدارة.'
+            }));
+          } catch (_) {}
+          return;
+        }
+
         const cleanText = String(pkt.message.text || '').trim();
         const hasAttachment = Boolean(pkt.message.attachmentData || pkt.message.audioData);
         if (!cleanText && !hasAttachment) return;
@@ -511,6 +617,17 @@ wss.on('connection', (ws) => {
           });
         }
       } else if (pkt.type === 'call_signal' && pkt.call) {
+        if (store.protocolConfig.callingEnabled === false) {
+          try {
+            ws.send(JSON.stringify({
+              type: 'policy_blocked',
+              channel: 'calling',
+              messageAr: 'خدمة المكالمات الصوتية والمرئية متوقفة حالياً بقرار من الإدارة.'
+            }));
+          } catch (_) {}
+          return;
+        }
+
         store.auditLog.unshift({
           action: 'CALL_SIGNAL',
           from: String(pkt.call.from || ''),
@@ -591,6 +708,9 @@ app.get('/api/status', (req, res) => {
       gsmCarrierBridgeEnabled: store.protocolConfig.gsmCarrierBridgeEnabled,
       autoSupportReplyEnabled: store.protocolConfig.autoSupportReplyEnabled,
       autoPushNotificationsEnabled: store.protocolConfig.autoPushNotificationsEnabled,
+      messagingEnabled: store.protocolConfig.messagingEnabled !== false,
+      callingEnabled: store.protocolConfig.callingEnabled !== false,
+      freeCodeNumberGenerationEnabled: store.protocolConfig.freeCodeNumberGenerationEnabled !== false,
       adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       hasExemptCountries: exemptList.length > 0
     },
@@ -619,6 +739,9 @@ app.post('/api/translate', (req, res) => {
 });
 
 app.post('/api/support/auto-reply', (req, res) => {
+  if (store.protocolConfig.messagingEnabled === false) {
+    return res.status(403).json({ ok: false, error: 'خدمة الرسائل متوقفة حالياً بقرار من الإدارة.' });
+  }
   const query = String(req.body?.query || '').trim();
   const senderNumber = String(req.body?.senderNumber || '').trim();
   const senderName = String(req.body?.senderName || 'مشترك').trim();
@@ -638,6 +761,7 @@ app.post('/api/support/auto-reply', (req, res) => {
 
 app.post('/api/onboarding/activate', (req, res) => {
   const contact = String(req.body?.contact || req.body?.phone || req.body?.email || '').trim();
+  const rawEmail = String(req.body?.email || (contact.includes('@') ? contact : '')).trim();
   if (!contact) {
     return res.status(400).json({ ok: false, error: 'رقم الجوال أو البريد الإلكتروني إلزامي.' });
   }
@@ -647,7 +771,7 @@ app.post('/api/onboarding/activate', (req, res) => {
   const tierKey = normalizeTier(req.body?.tier);
   const isExtraLine = Boolean(req.body?.isExtraLine);
   const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
-  const isEmail = contact.includes('@');
+  const isEmail = contact.includes('@') || Boolean(rawEmail);
   const deliveryChannel = isEmail ? 'email' : 'messaging_app';
 
   const exemptCountries = store.adminPolicy.exemptionsControl === false
@@ -656,11 +780,20 @@ app.post('/api/onboarding/activate', (req, res) => {
   const priceUsd = computePriceUsd(countryCode, tierKey, isExtraLine, exemptCountries);
 
   const requestedCard = String(req.body?.cardNumber || '').replace(/\D/g, '').slice(0, 8);
+  const requestedCode = String(req.body?.code || '').replace(/\D/g, '').slice(0, 4);
+
+  // التحقق من قرار الإدارة بشأن إنتاج أرقام بكود مجاناً
+  if (priceUsd === 0 && store.protocolConfig.freeCodeNumberGenerationEnabled === false && !requestedCard) {
+    return res.status(403).json({
+      ok: false,
+      error: 'إنتاج الأرقام بكود مجاناً متوقف حالياً بقرار من الإدارة.'
+    });
+  }
+
   const cardNumber = /^88\d{6}$/.test(requestedCard) && !store.cards.some((c) => c.cardNumber === requestedCard)
     ? requestedCard
     : generate88Card(tierKey, store.cards);
 
-  const requestedCode = String(req.body?.code || '').replace(/\D/g, '').slice(0, 4);
   const code = /^\d{4}$/.test(requestedCode) ? requestedCode : generate4Code();
 
   const card = {
@@ -673,24 +806,41 @@ app.post('/api/onboarding/activate', (req, res) => {
     online: true,
     subscriberName,
     contact,
+    email: rawEmail,
     deliveryChannel,
     createdAt: nowIso,
     lastActiveAt: nowIso
   };
   store.cards.push(card);
 
+  const emailWelcome = buildEmailWelcomeDispatch({
+    subscriberName,
+    email: rawEmail,
+    contact,
+    cardNumber,
+    code,
+    tierKey,
+    priceUsd,
+    countryCode,
+    nowIso
+  });
+
   const dispatchReceipt = {
-    sentTo: contact,
+    sentTo: rawEmail || contact,
     channel: deliveryChannel,
-    channelLabelAr: isEmail ? 'البريد الإلكتروني' : 'تطبيق المراسلة المرتبط برقم الجوال المسجّل',
+    channelLabelAr: rawEmail
+      ? `البريد الإلكتروني (${rawEmail}) -- رسالة شكر رسمية بالبطاقة والكود`
+      : 'تطبيق المراسلة المرتبط برقم الجوال المسجّل',
     cardNumber,
     code,
     connectionStatus: 'connected',
-    sentAt: nowIso
+    sentAt: nowIso,
+    emailWelcome
   };
 
+  let orderRecord = null;
   if (priceUsd > 0) {
-    store.orders.unshift({
+    orderRecord = {
       orderId: `ORD-${String(Date.now()).slice(-4)}`,
       tier: tierKey,
       countryCode,
@@ -701,8 +851,20 @@ app.post('/api/onboarding/activate', (req, res) => {
       issuedCardNumber: cardNumber,
       issuedCode: code,
       createdAt: nowIso
-    });
+    };
+    store.orders.unshift(orderRecord);
   }
+
+  recordJournalEntry({
+    dateIso: nowIso,
+    description: `اشتراك ${subscriberName} -- فئة ${tierKey} -- بطاقة ${cardNumber} (كود ${code})`,
+    debitAccount: priceUsd > 0 ? '1010 - الذمم المدينة / اشتراكات العملاء' : '5090 - منح وإعفاءات الفئة المعتمدة',
+    creditAccount: priceUsd > 0 ? '4010 - إيرادات الاشتراكات والبطاقات' : '4090 - إيرادات مدعومة / معفاة',
+    amountUsd: priceUsd,
+    category: priceUsd > 0 ? 'subscription' : 'exempt_free',
+    refId: orderRecord ? orderRecord.orderId : cardNumber,
+    status: priceUsd > 0 ? 'pending_payment' : 'exempt_active'
+  });
 
   store.auditLog.unshift({
     action: 'ONBOARDING_ACTIVATED',
@@ -712,6 +874,7 @@ app.post('/api/onboarding/activate', (req, res) => {
     countryCode,
     priceUsd,
     contact,
+    emailWelcomeSent: emailWelcome.deliveredToEmail,
     deliveryChannel,
     at: nowIso
   });
@@ -723,7 +886,8 @@ app.post('/api/onboarding/activate', (req, res) => {
     connectionStatus: 'connected',
     priceUsd,
     card,
-    dispatchReceipt
+    dispatchReceipt,
+    emailWelcome
   });
 });
 
@@ -737,8 +901,16 @@ app.post('/api/onboarding/recover', (req, res) => {
   const nowIso = new Date().toISOString();
   const matched = store.cards.find((c) =>
     String(c.contact || '').toLowerCase() === contact.toLowerCase() ||
+    String(c.email || '').toLowerCase() === contact.toLowerCase() ||
     (subscriberName && String(c.subscriberName || '').trim() === subscriberName)
   );
+
+  if (!matched && store.protocolConfig.freeCodeNumberGenerationEnabled === false) {
+    return res.status(403).json({
+      ok: false,
+      error: 'إصدار أرقام بكود مجاناً متوقف حالياً بقرار من الإدارة ولا يوجد رقم مسجّل مطابق.'
+    });
+  }
 
   const freshCode = generate4Code();
   let card = matched;
@@ -759,6 +931,7 @@ app.post('/api/onboarding/recover', (req, res) => {
       online: true,
       subscriberName: subscriberName || 'مشترك سند (مستعاد)',
       contact,
+      email: contact.includes('@') ? contact : '',
       deliveryChannel: contact.includes('@') ? 'email' : 'messaging_app',
       createdAt: nowIso,
       lastActiveAt: nowIso
@@ -766,7 +939,7 @@ app.post('/api/onboarding/recover', (req, res) => {
     store.cards.push(card);
   }
 
-  const isEmail = contact.includes('@');
+  const isEmail = contact.includes('@') || Boolean(card.email);
   const recoveryRecord = {
     recoveryId: `REC-${String(Date.now()).slice(-4)}`,
     cardNumber: card.cardNumber,
@@ -835,6 +1008,41 @@ app.post('/api/admin/radio-channels', (req, res) => {
   res.json({ ok: true, radioChannels: store.services.radioChannels });
 });
 
+app.post('/api/admin/accounting/entry', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  if (store.adminPolicy.accountingAccess === false) {
+    return res.status(403).json({ ok: false, error: 'صلاحية الحسابات معطلة حالياً.' });
+  }
+  const amountUsd = Number(req.body?.amountUsd);
+  const description = String(req.body?.description || '').trim();
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0 || !description) {
+    return res.status(400).json({ ok: false, error: 'يرجى إدخال وصف صحيح ومبلغ أكبر من صفر.' });
+  }
+  const nowIso = new Date().toISOString();
+  recordJournalEntry({
+    dateIso: nowIso,
+    description,
+    debitAccount: req.body?.debitAccount || '1010 - الصندوق / الذمم',
+    creditAccount: req.body?.creditAccount || '4010 - إيرادات المنظومة',
+    amountUsd,
+    category: req.body?.category || 'adjustment',
+    refId: req.body?.refId || 'MAN-ENTRY',
+    status: 'posted'
+  });
+  store.auditLog.unshift({
+    action: 'ADMIN_ACCOUNTING_ENTRY',
+    description,
+    amountUsd,
+    at: nowIso
+  });
+  saveStore(store);
+  res.json({
+    ok: true,
+    accounting: computeAccountingSummary(),
+    journalEntries: store.journalEntries
+  });
+});
+
 app.post('/api/admin/overview', (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
   const activeCards = store.cards.filter((c) => c.status === 'active');
@@ -853,6 +1061,8 @@ app.post('/api/admin/overview', (req, res) => {
       supportTickets: store.supportTickets.length,
       totalGroups: store.groups.length
     },
+    accounting: computeAccountingSummary(),
+    journalEntries: store.journalEntries || [],
     protocolConfig: store.protocolConfig,
     maintenance: store.maintenance,
     adminPolicy: store.adminPolicy,
@@ -870,6 +1080,9 @@ app.post('/api/admin/overview', (req, res) => {
 
 app.post('/api/admin/special-numbers/generate', (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  if (store.adminPolicy.manageSpecialNumbers === false) {
+    return res.status(403).json({ ok: false, error: 'إدارة الأرقام الخاصة معطلة حالياً.' });
+  }
   const count = Number(req.body?.count || store.protocolConfig.specialNumberPoolSize || 100);
   const startRange = Number(req.body?.startRange || store.protocolConfig.specialNumberRangeStart || 1);
   const endRange = Number(req.body?.endRange || store.protocolConfig.specialNumberRangeEnd || 200);
@@ -893,7 +1106,7 @@ app.post('/api/admin/wipe-system', (req, res) => {
   const nowIso = new Date().toISOString();
   const fresh = createInitialStore();
   fresh.auditLog.unshift({
-    action: 'ADMIN_WIPED_LEGACY_DATA',
+    action: 'ADMIN_WIPED_LEGACY_DATA_CLEAN_START',
     at: nowIso
   });
   store = fresh;
@@ -901,9 +1114,10 @@ app.post('/api/admin/wipe-system', (req, res) => {
   broadcastAll({
     type: 'system_wiped',
     maintenance: store.maintenance,
-    services: store.services
+    services: store.services,
+    protocolConfig: store.protocolConfig
   });
-  res.json({ ok: true, message: 'تم تصفير الأرقام والرسائل والطلبات السابقة بنجاح.' });
+  res.json({ ok: true, message: 'تم تصفير الحسابات والأرقام والرسائل والطلبات والقيود بالكامل لبداية نظيفة ومنتظمة.' });
 });
 
 app.post('/api/admin/central-dispatch', (req, res) => {
@@ -1004,15 +1218,23 @@ app.post('/api/admin/cards/issue', (req, res) => {
     : store.protocolConfig.exemptBasicTierCountries;
   const priceUsd = computePriceUsd(countryCode, tierKey, false, exemptCountries);
 
+  if (priceUsd === 0 && store.protocolConfig.freeCodeNumberGenerationEnabled === false && !customCard) {
+    return res.status(403).json({
+      ok: false,
+      error: 'إنتاج الأرقام بكود مجاناً متوقف حالياً بقرار من الإدارة.'
+    });
+  }
+
   const cardNumber = customCard && !store.cards.some((c) => String(c.cardNumber) === customCard)
     ? customCard
     : generate88Card(tierKey, store.cards);
+  const code = generate4Code();
   const card = {
     cardNumber,
     tier: tierKey,
     countryCode,
     priceUsd,
-    code: generate4Code(),
+    code,
     status: 'active',
     online: true,
     subscriberName,
@@ -1022,6 +1244,18 @@ app.post('/api/admin/cards/issue', (req, res) => {
     lastActiveAt: nowIso
   };
   store.cards.push(card);
+
+  recordJournalEntry({
+    dateIso: nowIso,
+    description: `إصدار إداري للبطاقة ${cardNumber} (${subscriberName}) -- فئة ${tierKey}`,
+    debitAccount: priceUsd > 0 ? '1010 - الذمم المدينة / العملاء' : '5090 - منح وإعفاءات إدارية',
+    creditAccount: priceUsd > 0 ? '4010 - إيرادات الاشتراكات' : '4090 - إيرادات مدعومة / معفاة',
+    amountUsd: priceUsd,
+    category: priceUsd > 0 ? 'subscription' : 'exempt_free',
+    refId: cardNumber,
+    status: 'issued_admin'
+  });
+
   store.auditLog.unshift({
     action: 'ADMIN_ISSUE_CARD',
     cardNumber: card.cardNumber,
@@ -1061,6 +1295,16 @@ app.post('/api/admin/orders/approve', (req, res) => {
   const order = store.orders.find((o) => o.orderId === orderId);
   if (!order) return res.status(404).json({ ok: false, error: 'الطلب غير موجود' });
   order.status = 'approved';
+  recordJournalEntry({
+    dateIso: new Date().toISOString(),
+    description: `اعتماد سداد الطلب ${orderId} -- بطاقة ${order.issuedCardNumber}`,
+    debitAccount: '1001 - النقدية / التحصيل المعتمد',
+    creditAccount: '1010 - الذمم المدينة / اشتراكات العملاء',
+    amountUsd: Number(order.priceUsd) || 0,
+    category: 'settlement',
+    refId: orderId,
+    status: 'approved'
+  });
   store.auditLog.unshift({
     action: 'ADMIN_APPROVE_ORDER',
     orderId,
@@ -1119,9 +1363,10 @@ app.post('/api/admin/broadcast', (req, res) => {
     type: 'broadcast',
     maintenance: store.maintenance,
     services: store.services,
+    protocolConfig: store.protocolConfig,
     notification: {
       title: 'تحديث مباشر -- SANAD PROTOCOL',
-      body: 'تم نشر تحديث جديد للخدمات أو إعدادات المنظومة.',
+      body: 'تم نشر تحديث جديد للخدمات أو الصلاحيات أو إعدادات المنظومة.',
       ring: false
     }
   });

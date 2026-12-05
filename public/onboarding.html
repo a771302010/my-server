@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
-  <title>سند — الاشتراك وإصدار البطاقة الرقمية (/onboarding)</title>
+  <title>سند -- الاشتراك وإصدار البطاقة الرقمية (/onboarding)</title>
   <style>
     :root {
       --bg: #070c16;
@@ -182,7 +182,7 @@
     <div class="brand-wrap">
       <div class="brand-logo">س</div>
       <div>
-        <h1 class="brand-name">SANAD GLOBAL — منظومة سند العالمية</h1>
+        <h1 class="brand-name">SANAD GLOBAL -- منظومة سند العالمية</h1>
         <div class="brand-sub">بروتوكول الاتصالات الرقمية والأقمار الصناعية والذكاء الاصطناعي</div>
       </div>
     </div>
@@ -204,6 +204,11 @@
     <div class="hero-protocol">
       <div class="motto-ar">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
       <div class="motto-en">Cross-Border Digital Telecom Uniting Satellite Communications, Artificial Intelligence, Sanad, and the World in Your Hands</div>
+    </div>
+
+    <div id="existingAccountNotice" class="box-soft hidden" style="border-color:rgba(45,212,191,0.45);color:#99f6e4;">
+      يوجد اشتراك فعّال مسبقاً على هذا الجهاز. يمكنك إصدار بطاقة/خط جديد من هنا أو الانتقال مباشرة إلى
+      <a href="/client" style="color:#fde68a;font-weight:800;">شاشة العملاء (/client)</a>.
     </div>
 
     <div class="card" style="border-color:rgba(251,191,36,0.45);">
@@ -266,7 +271,7 @@
         <div>
           <label style="font-size:12.5px;">الفئة المختارة والرسوم التقديرية</label>
           <div class="box-soft" style="margin-top:6px;padding:9px 12px;">
-            <strong id="selectedTierName">الفئة الأولى (الأساسية)</strong> — <strong class="ltr" id="calcPriceTag">$1.00</strong>
+            <strong id="selectedTierName">الفئة الأولى (الأساسية)</strong> -- <strong class="ltr" id="calcPriceTag">$1.00</strong>
           </div>
         </div>
         <div>
@@ -296,7 +301,7 @@
           <div style="display:flex;align-items:center;gap:10px;">
             <div class="brand-logo" style="width:42px;height:42px;font-size:18px;">س</div>
             <div>
-              <div style="font-weight:900;font-size:15px;color:#fde68a;">بطاقة اشتراك رقمية رسمية — SANAD GLOBAL</div>
+              <div style="font-weight:900;font-size:15px;color:#fde68a;">بطاقة اشتراك رقمية رسمية -- SANAD GLOBAL</div>
               <div style="font-size:11.5px;color:#99f6e4;">عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك</div>
             </div>
           </div>
@@ -304,12 +309,12 @@
         </div>
 
         <div class="grid-2" style="font-size:13px;">
-          <div><strong>اسم المشترك:</strong> <span id="certSubName">—</span></div>
-          <div><strong>رقم البطاقة المعتمد:</strong> <strong class="ltr" style="color:#fde68a;font-size:15px;" id="certCardNum">—</strong></div>
-          <div><strong>أحدث رمز تحقق (4 أرقام):</strong> <strong class="ltr" style="color:#5eead4;font-size:15px;" id="certCodeNum">—</strong></div>
-          <div><strong>الفئة والرسوم:</strong> <span id="certTierInfo">—</span></div>
-          <div><strong>المواصفات:</strong> <span id="certSpecsInfo">—</span></div>
-          <div><strong>حالة الإرسال إلى البريد الإلكتروني:</strong> <span id="certEmailStatus" style="color:#fde68a;">—</span></div>
+          <div><strong>اسم المشترك:</strong> <span id="certSubName">--</span></div>
+          <div><strong>رقم البطاقة المعتمد:</strong> <strong class="ltr" style="color:#fde68a;font-size:15px;" id="certCardNum">--</strong></div>
+          <div><strong>أحدث رمز تحقق (4 أرقام):</strong> <strong class="ltr" style="color:#5eead4;font-size:15px;" id="certCodeNum">--</strong></div>
+          <div><strong>الفئة والرسوم:</strong> <span id="certTierInfo">--</span></div>
+          <div><strong>المواصفات:</strong> <span id="certSpecsInfo">--</span></div>
+          <div><strong>حالة الإرسال إلى البريد الإلكتروني:</strong> <span id="certEmailStatus" style="color:#fde68a;">--</span></div>
         </div>
 
         <div class="row" style="margin-top:12px;">
@@ -387,7 +392,7 @@
         email: '',
         contact: '',
         deliveryChannelLabel: '',
-        welcomeMessage: 'شكراً لانضمامك إلى منظومة سند العالمية — عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك',
+        welcomeMessage: 'شكراً لانضمامك إلى منظومة سند العالمية -- عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك',
         cardCertificate: null,
         activeLineIndex: 0,
         lines: []
@@ -403,8 +408,7 @@
       }
 
       if (account.activated && Array.isArray(account.lines) && account.lines.length > 0) {
-        location.replace('/client');
-        return;
+        document.getElementById('existingAccountNotice').classList.remove('hidden');
       }
 
       function updateCalcPrice() {
@@ -454,17 +458,29 @@
 
         const subscriberName = (document.getElementById('subName').value || '').trim() || 'مشترك سند';
         const countryCode = ((document.getElementById('subCountry').value || 'INTL').trim() || 'INTL').toUpperCase();
+        const manualCard = (document.getElementById('genCardInp').value || '').replace(/\D/g, '').slice(0, 8);
+        const manualCode = (document.getElementById('genCodeInp').value || '').replace(/\D/g, '').slice(0, 4);
 
         let card = null;
         let receipt = null;
         let cert = null;
-        let welcomeMsg = 'شكراً لانضمامك إلى منظومة سند العالمية — عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك.';
+        let welcomeMsg = 'شكراً لانضمامك إلى منظومة سند العالمية -- عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك.';
 
         try {
           const res = await fetch('/api/onboarding/activate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone, email, contact, countryCode, tier: chosenTier, isExtraLine: false, subscriberName })
+            body: JSON.stringify({
+              phone,
+              email,
+              contact,
+              countryCode,
+              tier: chosenTier,
+              isExtraLine: false,
+              subscriberName,
+              cardNumber: manualCard || undefined,
+              code: manualCode || undefined
+            })
           });
           const data = await res.json();
           if (data && data.ok) {
@@ -476,8 +492,6 @@
         } catch (_) {}
 
         const t = TIER_META[chosenTier] || TIER_META.POP;
-        const manualCard = (document.getElementById('genCardInp').value || '').replace(/\D/g, '').slice(0, 8);
-        const manualCode = (document.getElementById('genCodeInp').value || '').replace(/\D/g, '').slice(0, 4);
 
         const line = {
           cardNumber: (card && card.cardNumber) || manualCard || (t.prefix + String(Math.floor(10000 + Math.random() * 89999))).slice(0, 8),
@@ -556,8 +570,10 @@
             }];
             account.activeLineIndex = 0;
             saveAcc();
-            msgEl.textContent = `${wMsg} — الرقم: ${data.card.cardNumber} وأحدث رمز تحقق: ${data.card.code}. جاري الانتقال...`;
+            msgEl.textContent = `${wMsg} -- الرقم: ${data.card.cardNumber} وأحدث رمز تحقق: ${data.card.code}. جاري الانتقال...`;
             setTimeout(() => location.replace('/client'), 900);
+          } else {
+            msgEl.textContent = (data && data.error) || 'تعذر العثور على الحساب أو إتمام الاستعادة.';
           }
         } catch (_) {
           msgEl.textContent = 'تعذر إتمام الاستعادة حالياً.';

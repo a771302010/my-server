@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#06101d" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <title>سند -- SANAD | لوحة الإدارة المركزية (/admin)</title>
   <style>
     :root {
@@ -47,6 +49,7 @@
       gap: 8px;
       padding: 10px 14px;
       background: linear-gradient(90deg, rgba(6, 16, 29, 0.98), rgba(10, 42, 66, 0.96), rgba(6, 16, 29, 0.98));
+      backdrop-filter: blur(8px);
       border-bottom: 1px solid rgba(103, 232, 249, 0.35);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
@@ -146,6 +149,10 @@
       font-size: 13px;
       margin-top: 6px;
     }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--cyan-bright);
+    }
     textarea { min-height: 70px; resize: vertical; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
     button {
@@ -158,7 +165,9 @@
       cursor: pointer;
       color: #fff;
       background: #0891b2;
+      transition: opacity 0.15s ease;
     }
+    button:hover:not(:disabled) { opacity: 0.92; }
     button.sec { background: #102440; border: 1px solid var(--border); color: #cffafe; }
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
@@ -204,7 +213,7 @@
       background: #070c16;
       margin-top: 10px;
     }
-    .list-scroll { max-height: 280px; overflow-y: auto; }
+    .list-scroll { max-height: 290px; overflow-y: auto; }
     table.acct-table {
       width: 100%;
       border-collapse: collapse;
@@ -601,7 +610,10 @@
       <div id="admBourseItemsList" style="margin-top:8px;"></div>
 
       <div class="box-soft" style="margin-top:10px;">
-        <div style="font-weight:700;color:#67e8f9;margin-bottom:6px;">نتائج التصويت الذكي المباشرة</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <div style="font-weight:700;color:#67e8f9;">نتائج التصويت الذكي المباشرة</div>
+          <button type="button" class="sec" id="admResetPollBtn" style="padding:5px 10px;font-size:11.5px;">تصفير جولة التصويت</button>
+        </div>
         <div id="admPollSummaryBox" style="font-size:12px;">جاري تحميل نتائج التصويت...</div>
       </div>
 
@@ -689,6 +701,7 @@
       let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null };
       let currentPlayingChannel = null;
       let ws = null;
+      let wsReconnectTimer = null;
       let pollTimer = null;
 
       function esc(s) {
@@ -944,13 +957,48 @@
           ? special.slice(0, 60).map((s) => `<div style="padding:3px 0;"><strong>#${esc(s.specialNumber)}</strong> -- ${esc(s.label || s.category)} (${esc(s.status)})</div>`).join('')
           : '<div style="color:#94a3b8;">لم يتم توليد مجموعة أرقام خاصة بعد.</div>';
 
-        document.getElementById('issuedCardsList').innerHTML = cards.length
+        const cardsBox = document.getElementById('issuedCardsList');
+        cardsBox.innerHTML = cards.length
           ? cards.slice().reverse().map((c) => `
-            <div style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.14);">
-              <strong class="ltr">${esc(c.cardNumber)}</strong> -- ${esc(c.subscriberName || 'مشترك')} (${esc(c.tier)} • <span class="ltr">$${c.priceUsd ?? 0}</span> • كود: <span class="ltr">${esc(c.code)}</span> • ${esc(c.status)})
+            <div style="padding:6px 0;border-bottom:1px solid rgba(148,163,184,0.14);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <div>
+                <strong class="ltr">${esc(c.cardNumber)}</strong> -- ${esc(c.subscriberName || 'مشترك')} (${esc(c.tier)} • <span class="ltr">$${c.priceUsd ?? 0}</span> • كود: <span class="ltr">${esc(c.code)}</span> • ${esc(c.status)})
+              </div>
+              <div class="row" style="margin:0;">
+                ${c.status === 'active'
+                  ? `<button type="button" class="gold" data-card-st="${esc(c.cardNumber)}" data-st="suspended" style="padding:4px 8px;font-size:11px;">تعليق</button>`
+                  : `<button type="button" class="ok" data-card-st="${esc(c.cardNumber)}" data-st="active" style="padding:4px 8px;font-size:11px;">تفعيل</button>`}
+                <button type="button" class="danger" data-card-del="${esc(c.cardNumber)}" style="padding:4px 8px;font-size:11px;">حذف</button>
+              </div>
             </div>
           `).join('')
           : '<div style="color:#94a3b8;">لا توجد بطاقات صادرة حالياً.</div>';
+
+        cardsBox.querySelectorAll('[data-card-st]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await fetch('/api/admin/cards/status', {
+              method: 'POST',
+              headers: getHeaders(),
+              body: JSON.stringify({
+                cardNumber: btn.getAttribute('data-card-st'),
+                status: btn.getAttribute('data-st')
+              })
+            });
+            loadOverview(true);
+          });
+        });
+
+        cardsBox.querySelectorAll('[data-card-del]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const num = btn.getAttribute('data-card-del');
+            await fetch('/api/admin/cards/delete', {
+              method: 'POST',
+              headers: getHeaders(),
+              body: JSON.stringify({ cardNumber: num })
+            });
+            loadOverview(true);
+          });
+        });
       }
 
       function renderOrdersAndRecoveries(data) {
@@ -1198,7 +1246,7 @@
           ['entryId', 'date', 'description', 'debitAccount', 'creditAccount', 'amountUsd', 'category', 'status'],
           ...entries.map((e) => [e.entryId, e.date, e.description, e.debitAccount, e.creditAccount, e.amountUsd, e.category, e.status])
         ];
-        const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const csv = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1270,6 +1318,20 @@
         loadOverview(true);
       });
 
+      document.getElementById('admResetPollBtn').addEventListener('click', async () => {
+        if (!confirm('هل تريد تصفير أصوات جولة التصويت الذكي الحالية؟')) return;
+        const res = await fetch('/api/admin/poll/reset', {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({})
+        });
+        const data = await res.json();
+        document.getElementById('broadcastMsgBox').textContent = data.ok
+          ? 'تم تصفير جولة التصويت الذكي بنجاح.'
+          : (data.error || 'تعذر التصفير');
+        loadOverview(true);
+      });
+
       document.getElementById('saveQuickNotesBtn').addEventListener('click', () => {
         const val = document.getElementById('admQuickNotesInp').value || '';
         try { localStorage.setItem(QUICK_NOTES_KEY, val); } catch (_) {}
@@ -1327,6 +1389,7 @@
       });
 
       document.getElementById('wipeSystemBtn').addEventListener('click', async () => {
+        if (!confirm('تحذير: سيتم تصفير جميع البطاقات والطلبات والرسائل والقيود المحاسبية للبدء من جديد. هل تريد المتابعة؟')) return;
         const res = await fetch('/api/admin/wipe-system', {
           method: 'POST',
           headers: getHeaders(),
@@ -1353,11 +1416,20 @@
       document.getElementById('gen24hReportBtn').addEventListener('click', () => runReport('24h'));
 
       function connectWs() {
+        if (wsReconnectTimer) {
+          clearTimeout(wsReconnectTimer);
+          wsReconnectTimer = null;
+        }
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+          try { ws.close(); } catch (_) {}
+        }
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         try {
           ws = new WebSocket(`${proto}//${location.host}`);
           ws.onmessage = () => loadOverview(true);
-          ws.onclose = () => setTimeout(connectWs, 3500);
+          ws.onclose = () => {
+            wsReconnectTimer = setTimeout(connectWs, 3500);
+          };
         } catch (_) {}
       }
 
@@ -1368,6 +1440,7 @@
 
       loadOverview(false);
       connectWs();
+      if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(() => loadOverview(true), 6000);
     })();
   </script>

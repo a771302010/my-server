@@ -1,18 +1,13 @@
 {
-  "name": "sanad-ai",
-  "version": "13.5.2",
-  "description": "منظومة سند AI للاتصالات الذكية والرسائل والإذاعة والخدمات الرقمية",
-  "private": true,
-  "engines": {
-    "node": ">=20.0.0"
-  },
+  "name": "sanad-system-v18",
+  "version": "18.0.0",
+  "description": "Sanad v18 Complete System: Admin Suite (/admin), Onboarding & Subscription Suite (/onboarding), Client Workspace Suite (/client), Bi-directional Live Translation, Lost 88-Number Recovery, Screen Reset, 24/7 Reports, Radio Channels & Frequencies, Weather/Bourse/Prayer/Agriculture/Landmarks.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check sanad-radio-routes.js && node --check sanad-radio-server-patch.js"
+    "start": "node server.js"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "express": "^4.19.2",
+    "ws": "^8.17.1"
   }
 }

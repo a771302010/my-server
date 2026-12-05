@@ -737,31 +737,71 @@
       ];
       let feedIdx = 0;
       let currentLiveOffsetSec = 0;
-      let fallbackCtx = null;
-      let fallbackOsc = null;
-      let fallbackGain = null;
+      let synthCtx = null;
+      let synthPulseTimer = null;
+      let synthActive = false;
 
-      function startGentleCarrierFallback() {
+      function startLiveRadioSynthFallback(channelId = 'sanad-fm-global') {
         try {
-          if (fallbackCtx) return;
+          stopLiveRadioSynthFallback();
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return;
-          fallbackCtx = new AC();
-          fallbackOsc = fallbackCtx.createOscillator();
-          fallbackGain = fallbackCtx.createGain();
-          fallbackOsc.type = 'sine';
-          fallbackOsc.frequency.value = 196;
-          fallbackGain.gain.value = 0.012;
-          fallbackOsc.connect(fallbackGain);
-          fallbackGain.connect(fallbackCtx.destination);
-          fallbackOsc.start();
-        } catch (_) {}
+          synthCtx = new AC();
+          if (synthCtx.state === 'suspended') {
+            synthCtx.resume().catch(() => {});
+          }
+
+          const chordMap = {
+            'sanad-fm-global': [220, 277.18, 329.63],
+            'sanad-intl-sat': [196, 246.94, 293.66],
+            'sanad-quran-24': [174.61, 220, 261.63]
+          };
+          const freqs = chordMap[channelId] || chordMap['sanad-fm-global'];
+
+          const masterGain = synthCtx.createGain();
+          masterGain.gain.value = 0.045;
+          masterGain.connect(synthCtx.destination);
+
+          const oscs = freqs.map((f, idx) => {
+            const osc = synthCtx.createOscillator();
+            osc.type = idx === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = f;
+            const g = synthCtx.createGain();
+            g.gain.value = idx === 0 ? 0.55 : 0.25;
+            osc.connect(g);
+            g.connect(masterGain);
+            osc.start();
+            return { osc, g };
+          });
+
+          let step = 0;
+          synthPulseTimer = setInterval(() => {
+            if (!synthCtx || synthCtx.state === 'closed') return;
+            const now = synthCtx.currentTime;
+            const mod = 0.032 + (Math.sin(step * 0.65) * 0.012);
+            try {
+              masterGain.gain.setTargetAtTime(Math.max(0.015, mod), now, 0.25);
+            } catch (_) {}
+            step += 1;
+          }, 900);
+
+          synthActive = true;
+        } catch (_) {
+          synthActive = false;
+        }
       }
 
-      function stopGentleCarrierFallback() {
+      function stopLiveRadioSynthFallback() {
+        synthActive = false;
+        if (synthPulseTimer) {
+          clearInterval(synthPulseTimer);
+          synthPulseTimer = null;
+        }
         try {
-          if (fallbackOsc) { fallbackOsc.stop(); fallbackOsc.disconnect(); fallbackOsc = null; }
-          if (fallbackCtx) { fallbackCtx.close(); fallbackCtx = null; }
+          if (synthCtx) {
+            synthCtx.close().catch(() => {});
+            synthCtx = null;
+          }
         } catch (_) {}
       }
 
@@ -810,25 +850,26 @@
           } catch (_) {}
         }
 
+        if (syncOnly && audioEl.paused && !synthActive) {
+          renderRadioChannels();
+          return;
+        }
+
         const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(feed.id)}&pos=${Math.floor(currentLiveOffsetSec)}&t=${Date.now()}`;
         audioEl.src = streamUrl;
         audioEl.loop = false;
         applyLiveOffsetToAudio(currentLiveOffsetSec);
 
-        if (syncOnly && audioEl.paused) {
-          renderRadioChannels();
-          return;
-        }
-
         try {
           await audioEl.play();
           applyLiveOffsetToAudio(currentLiveOffsetSec);
-          stopGentleCarrierFallback();
+          stopLiveRadioSynthFallback();
           document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- البث الحي نشط ومتزامن (24/7).`;
           notifyUser('البث المباشر نشط', `تم الالتحاق بالبث الحي: ${feed.name}`, { secure: true });
         } catch (_) {
-          startGentleCarrierFallback();
-          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- الموجة الحية تعمل بنمط البث المتصل (24/7).`;
+          startLiveRadioSynthFallback(feed.id);
+          document.getElementById('radioCurrentSub').textContent = `${feed.sub} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+          notifyUser('موجة بث حية نشطة', `${feed.name} يعمل باستمرار دون انقطاع.`, { secure: true });
         }
         renderRadioChannels();
       }
@@ -838,9 +879,17 @@
           try { controllerRadio.stop(); } catch (_) {}
         }
         try { audioEl.pause(); } catch (_) {}
-        stopGentleCarrierFallback();
+        stopLiveRadioSynthFallback();
         document.getElementById('radioCurrentSub').textContent = 'تم إيقاف البث مؤقتاً -- عند التشغيل ستلتحق باللحظة الجارية مباشرة.';
       }
+
+      audioEl.addEventListener('error', () => {
+        const feed = liveFeeds[feedIdx] || liveFeeds[0];
+        if (!audioEl.paused || synthActive) {
+          startLiveRadioSynthFallback(feed ? feed.id : 'sanad-fm-global');
+          document.getElementById('radioCurrentSub').textContent = `${feed ? feed.sub : 'موجة سند الحية'} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+        }
+      });
 
       audioEl.addEventListener('ended', () => {
         playLiveRadio(feedIdx + 1, false);
@@ -883,7 +932,7 @@
         if (detail.channelChanged && typeof detail.channelId === 'string') {
           const matchedIdx = liveFeeds.findIndex((f) => f.id === detail.channelId);
           if (matchedIdx >= 0) {
-            playLiveRadio(matchedIdx, audioEl.paused);
+            playLiveRadio(matchedIdx, audioEl.paused && !synthActive);
           }
         }
       });

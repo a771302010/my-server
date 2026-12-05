@@ -38,10 +38,10 @@ function computePriceUsd(countryCode, tierKey, isExtraLine, exemptCountries) {
 }
 
 function createInitialStore() {
-  const nowIso = new Date().toISOString();
   return {
     protocolConfig: {
-      version: '18.0.0',
+      protocolName: 'SANAD PROTOCOL',
+      version: '18.1.0',
       threeSuitesArchitecture: true,
       autoAdvanceToClientOnActivation: true,
       hideOnboardingAfterActivation: true,
@@ -54,39 +54,12 @@ function createInitialStore() {
       enabled: false,
       messageAr: 'المنظومة قيد التحديث والصيانة المجدولة.'
     },
-    cards: [
-      {
-        cardNumber: '88100001',
-        tier: 'POP',
-        countryCode: 'INTL',
-        priceUsd: 1,
-        code: '4019',
-        status: 'active',
-        online: true,
-        subscriberName: 'مشترك سند',
-        contact: 'subscriber@sanad.global',
-        deliveryChannel: 'email',
-        createdAt: nowIso
-      },
-      {
-        cardNumber: '88907820',
-        tier: 'VIP',
-        countryCode: 'INTL',
-        priceUsd: 10,
-        code: '8890',
-        status: 'active',
-        online: true,
-        subscriberName: 'المهندس دكتور عبد الله عسيلو',
-        contact: 'admin@sanad.global',
-        deliveryChannel: 'email',
-        createdAt: nowIso
-      }
-    ],
+    cards: [],
     orders: [],
     recoveries: [],
     groups: [
-      { id: 'grp-global', name: 'شبكة سند العالمية', members: ['88100001', '88907820'] },
-      { id: 'grp-biz', name: 'منتدى المال والأعمال', members: ['88907820'] }
+      { id: 'grp-global', name: 'القناة العامة', members: [] },
+      { id: 'grp-biz', name: 'قسم المال والأعمال', members: [] }
     ],
     messages: [],
     dispatches: [],
@@ -200,14 +173,14 @@ function formatFormalTranslation(text, targetLang) {
   if (!clean) return '';
   const lang = String(targetLang || 'en').toLowerCase().trim();
   const templates = {
-    en: `Official Protocol Translation (EN) [SANAD Satellite & AI]: In formal correspondence regarding this matter -- ${clean}.`,
-    zh: `官方协议译文 (ZH) [SANAD 卫星与人工智能]：关于此事项的正式通信如下----${clean}。`,
-    fr: `Traduction Officielle du Protocole (FR) [SANAD Satellite & IA] : Dans le cadre de cette communication officielle -- ${clean}.`,
-    es: `Traducción Oficial del Protocolo (ES) [SANAD Satélite e IA] : En correspondencia oficial sobre este asunto -- ${clean}.`,
-    ru: `Официальный перевод протокола (RU) [SANAD Спутник и ИИ] : В рамках официальной переписки по данному вопросу -- ${clean}.`,
-    tr: `Resmi Protokol Çevirisi (TR) [SANAD Uydu ve Yapay Zeka] : Bu konudaki resmi yazışma kapsamında -- ${clean}.`,
-    hi: `आधिकारिक प्रोटोकॉल अनुवाद (HI) [SANAD सैटेलाइट और एआई] : इस विषय से संबंधित औपचारिक पत्राचार में -- ${clean}।`,
-    ar: `الترجمة الرسمية المعتمدة (AR) [منظومة سند -- الأقمار الصناعية والذكاء الاصطناعي]: في سياق هذا التواصل الرسمي -- ${clean}.`
+    en: `Official Protocol Translation (EN) [SANAD PROTOCOL]: In formal correspondence regarding this matter -- ${clean}.`,
+    zh: `官方协议译文 (ZH) [SANAD PROTOCOL]：关于此事项的正式通信如下----${clean}。`,
+    fr: `Traduction Officielle du Protocole (FR) [SANAD PROTOCOL] : Dans le cadre de cette communication officielle -- ${clean}.`,
+    es: `Traducción Oficial del Protocolo (ES) [SANAD PROTOCOL] : En correspondencia oficial sobre este asunto -- ${clean}.`,
+    ru: `Официальный перевод протокола (RU) [SANAD PROTOCOL] : В рамках официальной переписки по данному вопросу -- ${clean}.`,
+    tr: `Resmi Protokol Çevirisi (TR) [SANAD PROTOCOL] : Bu konudaki resmi yazışma kapsamında -- ${clean}.`,
+    hi: `आधिकारिक प्रोटोकॉल अनुवाद (HI) [SANAD PROTOCOL] : इस विषय से संबंधित औपचारिक पत्राचार में -- ${clean}।`,
+    ar: `الترجمة الرسمية المعتمدة (AR) [SANAD PROTOCOL -- سند]: في سياق هذا التواصل الرسمي -- ${clean}.`
   };
   return templates[lang] || templates.en;
 }
@@ -248,6 +221,7 @@ wss.on('connection', (ws) => {
   try {
     ws.send(JSON.stringify({
       type: 'init',
+      protocolName: store.protocolConfig.protocolName,
       version: store.protocolConfig.version,
       onlineCount: wss.clients.size,
       maintenance: store.maintenance,
@@ -261,6 +235,15 @@ wss.on('connection', (ws) => {
       if (pkt.type === 'chat_message' && pkt.message) {
         const cleanText = String(pkt.message.text || '').trim();
         if (!cleanText) return;
+
+        const senderId = String(pkt.message.senderId || '').trim();
+        if (senderId) {
+          const matchedCard = store.cards.find((c) => String(c.cardNumber) === senderId);
+          if (matchedCard && matchedCard.status && matchedCard.status !== 'active') {
+            return;
+          }
+        }
+
         const msgObj = Object.assign({}, pkt.message, {
           text: cleanText,
           formalTranslation: pkt.message.formalTranslation || formatFormalTranslation(cleanText, pkt.message.targetLang || 'en'),
@@ -296,6 +279,7 @@ app.get('/api/status', (req, res) => {
   const exemptList = store.protocolConfig.exemptBasicTierCountries || [];
   res.json({
     ok: true,
+    protocolName: store.protocolConfig.protocolName,
     version: store.protocolConfig.version,
     screens: {
       admin: '/admin',
@@ -682,5 +666,5 @@ app.post('/api/admin/broadcast', (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Sanad Complete System v18.0.0 running on port ${PORT}`);
+  console.log(`SANAD PROTOCOL (${store.protocolConfig.version}) running on port ${PORT}`);
 });

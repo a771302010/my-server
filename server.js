@@ -22,6 +22,7 @@ const ADMIN_ALIASES = new Set([
 const ADMIN_CENTRAL_LINE = String(process.env.ADMIN_CENTRAL_LINE || '88000000').trim();
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const AUDIO_DIR = path.join(PUBLIC_DIR, 'audio');
 const DATA_FILE = path.join(__dirname, 'server', 'data', 'sanad-v18-store.json');
 
 const MAX_MESSAGES = 1000;
@@ -98,7 +99,7 @@ const TIERS = {
     prefix: '888',
     priorityRank: 4,
     protocolLevelAr: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
-    specsAr: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة + اتصال فوري بالسنترال ودرع خصوصية سريع',
+    specsAr: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة + بورصة وأسواق عالمية + اتصال فوري بالسنترال ودرع خصوصية سريع',
     quickToolsAr: ['نسخ بيانات البطاقة', 'قالب رسالة جاهز', 'الملخص الفوري بضغطة زر', 'حفظ الإيصال والسجل', 'اتصال فوري بالسنترال', 'درع الخصوصية السريع']
   },
   SPECIAL: {
@@ -126,11 +127,23 @@ function computePriceUsd(countryCode, tierKey, isExtraLine, exemptCountries) {
   return tier.priceUsd;
 }
 
+function createInitialPoll() {
+  return {
+    questionAr: 'تصويت ذكي: ما الخدمة الأكثر أولوية لتطويرها وتوسيعها في فئة VIP؟',
+    questionEn: 'Smart Poll: Which service should be prioritized first in VIP?',
+    options: [
+      { id: 'markets_vip', labelAr: 'البورصة والأسواق العالمية والذهب (لرجال الأعمال والبنوك)', labelEn: 'Global Markets, Gold & Banking Briefs', votes: 0 },
+      { id: 'radio_sat', labelAr: 'راديو سند وقناة القرآن الكريم والبث الفضائي', labelEn: 'SANAD Radio, Quran Channel & Satellite Broadcast', votes: 0 },
+      { id: 'calls_translate', labelAr: 'المكالمات الآمنة والترجمة الرسمية والسنترال المباشر', labelEn: 'Secure Calls, Official Translation & Direct Switchboard', votes: 0 }
+    ]
+  };
+}
+
 function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '19.5.0',
+      version: '19.6.0',
       adminCentralLine: ADMIN_CENTRAL_LINE,
       adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       specialNumberPoolSize: 100,
@@ -159,6 +172,7 @@ function createInitialStore() {
     recoveries: [],
     supportTickets: [],
     journalEntries: [],
+    smartPoll: createInitialPoll(),
     groups: [
       { id: 'grp-support', name: 'الدعم والسنترال التلقائي', members: [] },
       { id: 'grp-global', name: 'القناة العامة', members: [] },
@@ -169,7 +183,7 @@ function createInitialStore() {
     auditLog: [],
     services: {
       weather: 'نشرة الطقس الرسمية: أجواء مستقرة ومعتدلة في معظم المناطق مع متابعة درجات الحرارة والرياح والرطوبة وتنبيهات التغيرات الجوية.',
-      marketNote: 'نشرة البورصة والأسواق: متابعة مستمرة لمؤشرات الأسواق المالية، أسعار الذهب، العملات، الطاقة، وسلاسل الإمداد.',
+      marketNote: 'نشرة البورصة والأسواق العالمية: متابعة مستمرة لمؤشرات الأسواق المالية، أسعار الذهب، العملات، الطاقة، وسلاسل الإمداد لخدمة رجال الأعمال والبنوك.',
       bourseItems: [
         { name: 'الذهب (الأونصة)', value: '2,745.00 USD', status: 'متابعة مباشرة', dir: 'up' },
         { name: 'مؤشر الطاقة (خام برنت)', value: '74.20 USD', status: 'متابعة مباشرة', dir: 'down' },
@@ -194,10 +208,10 @@ function createInitialStore() {
         { name: 'المناطق الاقتصادية والتجارية', info: 'دليل المراكز التجارية والموانئ والمنافذ الخدمية.' }
       ],
       radioChannels: [
-        { id: 'sanad-radio', name: 'راديو سند -- SANAD Radio', sub: 'البث الرئيسي لمنظومة سند والأقمار الصناعية', country: 'عالمي / اليمن', frequency: 'SAT / WEB 24/7', partner: 'منظومة سند العالمية', streamUrl: '' },
-        { id: 'quran-radio', name: 'قناة القرآن الكريم', sub: 'بث إذاعي متواصل لتلاوات القرآن الكريم', country: 'عام / دولي', frequency: 'FM / بث رقمي مباشر', partner: 'قناة متعاقد معها', streamUrl: '' },
-        { id: 'channel-two', name: 'القناة الثانية (إذاعة وبرامج)', sub: 'برامج ثقافية وحوارية ونشرات متخصصة', country: 'حسب الدولة', frequency: 'تردد يُحدّث حسب الاتفاقية', partner: 'شريك بث معتمد', streamUrl: '' },
-        { id: 'channel-three', name: 'القناة الثالثة (أخبار وأعمال وفضائيات)', sub: 'متابعات اقتصادية ودولية وتهيئة للبث الفضائي والمرئي', country: 'إقليمي / دولي', frequency: 'تردد إذاعي / فضائي معتمد', partner: 'شريك بث وإعلام', streamUrl: '' }
+        { id: 'sanad-clip-1', name: 'قناة سند -- مقطع رقم 1 (افتتاح وبث سند)', sub: 'المقطع المعتمد رقم 1 لبث منظومة سند وراديو سند', country: 'عالمي / اليمن', frequency: 'CLIP-01 / SAT & WEB', partner: 'منظومة سند العالمية', streamUrl: '/audio/sanad-clip-1.mp3' },
+        { id: 'quran-radio', name: 'قناة القرآن الكريم (بث مباشر)', sub: 'تلاوات قرآنية وبث إذاعي متواصل', country: 'عام / دولي', frequency: 'QURAN STREAM 24/7', partner: 'قناة القرآن الكريم', streamUrl: '/audio/quran-radio.mp3' },
+        { id: 'sanad-radio', name: 'راديو سند -- SANAD Radio', sub: 'البث الرئيسي لمنظومة سند والأقمار الصناعية', country: 'عالمي / اليمن', frequency: 'SAT / WEB 24/7', partner: 'منظومة سند العالمية', streamUrl: '/audio/sanad-clip-1.mp3' },
+        { id: 'channel-three', name: 'القناة الثالثة (بورصة وأعمال وفضائيات)', sub: 'متابعات البورصة العالمية والأسواق والبنوك وتهيئة للبث الفضائي', country: 'إقليمي / دولي', frequency: 'BIZ / SAT FEED', partner: 'شريك بث وإعلام وأعمال', streamUrl: '' }
       ]
     },
     adminPolicy: {
@@ -221,14 +235,19 @@ function loadStore() {
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       const base = createInitialStore();
+      const mergedPoll = Object.assign({}, createInitialPoll(), parsed.smartPoll || {});
+      if (!Array.isArray(mergedPoll.options) || !mergedPoll.options.length) {
+        mergedPoll.options = createInitialPoll().options;
+      }
       return Object.assign({}, base, parsed, {
         protocolConfig: Object.assign({}, base.protocolConfig, parsed.protocolConfig || {}, {
-          version: '19.5.0',
+          version: '19.6.0',
           adminPasswordBypassed: ADMIN_OPEN_ACCESS
         }),
         maintenance: Object.assign({}, base.maintenance, parsed.maintenance || {}),
         services: Object.assign({}, base.services, parsed.services || {}),
         adminPolicy: Object.assign({}, base.adminPolicy, parsed.adminPolicy || {}),
+        smartPoll: mergedPoll,
         journalEntries: Array.isArray(parsed.journalEntries) ? parsed.journalEntries : []
       });
     }
@@ -531,6 +550,13 @@ function broadcastAll(payload) {
   });
 }
 
+function getCardStatusByNumber(num) {
+  const clean = String(num || '').trim();
+  if (!clean) return 'active';
+  const found = store.cards.find((c) => String(c.cardNumber) === clean);
+  return found ? String(found.status || 'active') : 'active';
+}
+
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => {
@@ -545,7 +571,8 @@ wss.on('connection', (ws) => {
       onlineCount: wss.clients.size,
       maintenance: store.maintenance,
       services: store.services,
-      protocolConfig: store.protocolConfig
+      protocolConfig: store.protocolConfig,
+      smartPoll: store.smartPoll
     }));
   } catch (_) {}
 
@@ -575,11 +602,19 @@ wss.on('connection', (ws) => {
 
         const senderId = String(pkt.message.senderId || '').trim();
         if (senderId) {
+          const st = getCardStatusByNumber(senderId);
+          if (st !== 'active') {
+            try {
+              ws.send(JSON.stringify({
+                type: 'policy_blocked',
+                channel: 'card_suspended',
+                messageAr: `البطاقة رقم ${senderId} غير نشطة حالياً (الحالة: ${st}).`
+              }));
+            } catch (_) {}
+            return;
+          }
           const matchedCard = store.cards.find((c) => String(c.cardNumber) === senderId);
           if (matchedCard) {
-            if (matchedCard.status && matchedCard.status !== 'active') {
-              return;
-            }
             matchedCard.lastActiveAt = new Date().toISOString();
             matchedCard.online = true;
           }
@@ -645,9 +680,22 @@ wss.on('connection', (ws) => {
           return;
         }
 
+        const callerNum = String(pkt.call.from || '').trim();
+        if (callerNum && getCardStatusByNumber(callerNum) !== 'active') {
+          try {
+            ws.send(JSON.stringify({
+              type: 'policy_blocked',
+              channel: 'card_suspended',
+              messageAr: `تعذر بدء المكالمة لأن الرقم ${callerNum} غير نشط.`
+            }));
+          } catch (_) {}
+          return;
+        }
+
         store.auditLog.unshift({
           action: 'CALL_SIGNAL',
-          from: String(pkt.call.from || ''),
+          cardNumber: callerNum,
+          from: callerNum,
           to: String(pkt.call.to || ''),
           kind: String(pkt.call.kind || 'audio'),
           at: new Date().toISOString()
@@ -658,7 +706,7 @@ wss.on('connection', (ws) => {
           call: pkt.call,
           notification: {
             title: 'مكالمة واردة عبر SANAD PROTOCOL',
-            body: `اتصال (${pkt.call.kind || 'audio'}) من ${pkt.call.from || 'رقم'} إلى ${pkt.call.to || 'رقم'}`,
+            body: `اتصال (${pkt.call.kind || 'audio'}) من ${callerNum || 'رقم'} إلى ${pkt.call.to || 'رقم'}`,
             ring: true
           }
         });
@@ -734,9 +782,26 @@ app.get('/api/status', (req, res) => {
     maintenance: store.maintenance,
     tiers: TIERS,
     services: store.services,
+    smartPoll: store.smartPoll,
     groups: store.groups,
     messages: store.messages.slice(-100)
   });
+});
+
+app.post('/api/poll/vote', (req, res) => {
+  const optionId = String(req.body?.optionId || '').trim();
+  const poll = store.smartPoll;
+  if (!poll || !Array.isArray(poll.options)) {
+    return res.status(404).json({ ok: false, error: 'التصويت غير متاح.' });
+  }
+  const opt = poll.options.find((o) => o.id === optionId);
+  if (!opt) {
+    return res.status(400).json({ ok: false, error: 'خيار التصويت غير صحيح.' });
+  }
+  opt.votes = (Number(opt.votes) || 0) + 1;
+  saveStore(store);
+  broadcastAll({ type: 'poll_update', smartPoll: store.smartPoll });
+  res.json({ ok: true, smartPoll: store.smartPoll });
 });
 
 app.post('/api/client/card/lookup', (req, res) => {
@@ -828,7 +893,6 @@ app.post('/api/onboarding/activate', (req, res) => {
   const requestedCard = String(req.body?.cardNumber || '').replace(/\D/g, '').slice(0, 8);
   const requestedCode = String(req.body?.code || '').replace(/\D/g, '').slice(0, 4);
 
-  // التحقق من قرار الإدارة بشأن إنتاج أرقام بكود مجاناً
   if (priceUsd === 0 && store.protocolConfig.freeCodeNumberGenerationEnabled === false && !requestedCard) {
     return res.status(403).json({
       ok: false,
@@ -1029,12 +1093,59 @@ app.get('/api/radio/stream', (req, res) => {
   const chId = String(req.query?.ch || '').trim();
   const channels = Array.isArray(store.services?.radioChannels) ? store.services.radioChannels : [];
   const target = channels.find((c) => c.id === chId) || channels[0];
+
   if (target && typeof target.streamUrl === 'string' && /^https?:\/\//i.test(target.streamUrl.trim())) {
     return res.redirect(302, target.streamUrl.trim());
   }
-  res.setHeader('Content-Type', 'audio/mpeg');
+
+  const candidates = [];
+  if (target && typeof target.streamUrl === 'string' && target.streamUrl.trim().startsWith('/')) {
+    candidates.push(path.join(PUBLIC_DIR, target.streamUrl.trim().replace(/^\/+/, '')));
+  }
+  if (/^[a-zA-Z0-9_-]+$/.test(chId)) {
+    candidates.push(path.join(AUDIO_DIR, `${chId}.mp3`));
+  }
+  candidates.push(path.join(AUDIO_DIR, 'sanad-clip-1.mp3'));
+
+  const publicRoot = path.resolve(PUBLIC_DIR);
+  for (const filePath of candidates) {
+    try {
+      const resolved = path.resolve(filePath);
+      if (resolved.startsWith(publicRoot + path.sep) && fs.existsSync(resolved) && fs.statSync(resolved).size > 0) {
+        return res.sendFile(resolved);
+      }
+    } catch (_) {}
+  }
+
+  // بث احتياطي فعّال قصير إذا لم يُرفع ملف صوتي بعد كي لا يكون المسار صامتاً أو فارغاً
+  res.setHeader('Content-Type', 'audio/wav');
   res.setHeader('Cache-Control', 'no-store');
-  res.status(200).end();
+  const sampleRate = 8000;
+  const durationSec = 2;
+  const numSamples = sampleRate * durationSec;
+  const dataSize = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataSize);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    const env = Math.min(1, t * 8) * Math.max(0, 1 - (t / durationSec));
+    const tone = Math.sin(2 * Math.PI * 440 * t) * 0.25 + Math.sin(2 * Math.PI * 660 * t) * 0.15;
+    const sample = Math.max(-1, Math.min(1, tone * env));
+    buf.writeInt16LE(Math.round(sample * 32767), 44 + i * 2);
+  }
+  res.status(200).send(buf);
 });
 
 app.post('/api/admin/radio-channels', (req, res) => {
@@ -1072,6 +1183,9 @@ app.post('/api/admin/services/update', (req, res) => {
   if (Array.isArray(req.body?.bourseItems)) {
     store.services.bourseItems = req.body.bourseItems;
   }
+  if (req.body?.protocolConfig && typeof req.body.protocolConfig === 'object') {
+    store.protocolConfig = Object.assign({}, store.protocolConfig, req.body.protocolConfig);
+  }
   store.auditLog.unshift({
     action: 'ADMIN_UPDATED_SERVICES',
     at: new Date().toISOString()
@@ -1083,7 +1197,23 @@ app.post('/api/admin/services/update', (req, res) => {
     services: store.services,
     protocolConfig: store.protocolConfig
   });
-  res.json({ ok: true, services: store.services });
+  res.json({ ok: true, services: store.services, protocolConfig: store.protocolConfig });
+});
+
+app.post('/api/admin/poll/reset', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  const freshPoll = createInitialPoll();
+  if (typeof req.body?.questionAr === 'string' && req.body.questionAr.trim()) {
+    freshPoll.questionAr = req.body.questionAr.trim();
+  }
+  store.smartPoll = freshPoll;
+  store.auditLog.unshift({
+    action: 'ADMIN_RESET_SMART_POLL',
+    at: new Date().toISOString()
+  });
+  saveStore(store);
+  broadcastAll({ type: 'poll_update', smartPoll: store.smartPoll });
+  res.json({ ok: true, smartPoll: store.smartPoll });
 });
 
 app.post('/api/admin/accounting/entry', (req, res) => {
@@ -1144,6 +1274,7 @@ app.post('/api/admin/overview', (req, res) => {
     protocolConfig: store.protocolConfig,
     maintenance: store.maintenance,
     adminPolicy: store.adminPolicy,
+    smartPoll: store.smartPoll,
     cards: store.cards,
     specialNumbers: store.specialNumbers,
     orders: store.orders,
@@ -1193,7 +1324,8 @@ app.post('/api/admin/wipe-system', (req, res) => {
     type: 'system_wiped',
     maintenance: store.maintenance,
     services: store.services,
-    protocolConfig: store.protocolConfig
+    protocolConfig: store.protocolConfig,
+    smartPoll: store.smartPoll
   });
   res.json({ ok: true, message: 'تم تصفير الحسابات والأرقام والرسائل والطلبات والقيود بالكامل لبداية نظيفة ومنتظمة.' });
 });
@@ -1214,6 +1346,7 @@ app.post('/api/admin/central-dispatch', (req, res) => {
   if (mode === 'call') {
     store.auditLog.unshift({
       action: 'CENTRAL_SWITCHBOARD_CALL',
+      cardNumber: central,
       from: central,
       to: targetNumber,
       callKind,
@@ -1249,6 +1382,7 @@ app.post('/api/admin/central-dispatch', (req, res) => {
   store.messages.push(msgObj);
   store.auditLog.unshift({
     action: 'CENTRAL_SWITCHBOARD_MESSAGE',
+    cardNumber: central,
     from: central,
     to: targetNumber,
     at: nowIso
@@ -1368,6 +1502,21 @@ app.post('/api/admin/cards/status', (req, res) => {
   });
   saveStore(store);
   res.json({ ok: true, card });
+});
+
+app.post('/api/admin/cards/delete', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  const cardNumber = String(req.body?.cardNumber || '').trim();
+  const idx = store.cards.findIndex((c) => String(c.cardNumber) === cardNumber);
+  if (idx === -1) return res.status(404).json({ ok: false, error: 'رقم البطاقة غير موجود' });
+  const [removed] = store.cards.splice(idx, 1);
+  store.auditLog.unshift({
+    action: 'ADMIN_DELETE_CARD',
+    cardNumber: removed.cardNumber,
+    at: new Date().toISOString()
+  });
+  saveStore(store);
+  res.json({ ok: true, deletedCardNumber: removed.cardNumber });
 });
 
 app.post('/api/admin/orders/approve', (req, res) => {

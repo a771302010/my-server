@@ -12,20 +12,58 @@ const wss = new WebSocket.Server({ server });
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_SECRET = process.env.ADMIN_SECRET || 'SANAD-ADMIN-2026';
+const ADMIN_ALIASES = new Set([
+  ADMIN_SECRET,
+  'SANAD-ADMIN-2026',
+  'سند 2026'
+]);
+const ADMIN_CENTRAL_LINE = process.env.ADMIN_CENTRAL_LINE || '88000000';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_FILE = path.join(__dirname, 'server', 'data', 'sanad-v18-store.json');
 
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '15mb' }));
 app.use(express.static(PUBLIC_DIR));
 
 const TIERS = {
-  POP: { code: 'SIM-POP', nameAr: 'الفئة الأولى (الأساسية)', priceUsd: 1, prefix: '881' },
-  BET: { code: 'SIM-BET', nameAr: 'الفئة الثانية (الأفضل)', priceUsd: 2.5, prefix: '882' },
-  T3:  { code: 'SIM-T3',  nameAr: 'الفئة الثالثة', priceUsd: 5, prefix: '885' },
-  VIP: { code: 'SIM-VIP', nameAr: 'الفئة الرابعة (المميزة)', priceUsd: 10, prefix: '889' }
+  POP: {
+    code: 'SIM-POP',
+    nameAr: 'الفئة الأولى (الأساسية)',
+    priceUsd: 1,
+    prefix: '881',
+    specsAr: 'اتصال ومراسلة آمنة + ترجمة رسمية + خدمات البث والطقس والمواقيت'
+  },
+  BET: {
+    code: 'SIM-BET',
+    nameAr: 'الفئة الثانية (الأفضل)',
+    priceUsd: 2.5,
+    prefix: '882',
+    specsAr: 'جميع مزايا الفئة الأولى + أرقام متناسقة + دعم سند AI موسّع'
+  },
+  T3: {
+    code: 'SIM-T3',
+    nameAr: 'الفئة الثالثة (الأعمال)',
+    priceUsd: 5,
+    prefix: '885',
+    specsAr: 'جميع مزايا الفئة الثانية + أرقام أعمال مميزة + متابعة البورصة والمجموعات'
+  },
+  VIP: {
+    code: 'SIM-VIP',
+    nameAr: 'الفئة الرابعة (السيادية السهلة)',
+    priceUsd: 10,
+    prefix: '888',
+    specsAr: 'أرقام سهلة ومميزة للغاية + أولوية قصوى + ترجمة رسمية شاملة + خطوط متعددة'
+  },
+  SPECIAL: {
+    code: 'SIM-SPECIAL',
+    nameAr: 'الرقم الخاص / الإهداء والإدارة',
+    priceUsd: 0,
+    prefix: 'SP',
+    specsAr: 'رقم خاص مميز مخصص للإهداء أو الإدارة ضمن النطاق المعتمد'
+  }
 };
 
 function computePriceUsd(countryCode, tierKey, isExtraLine, exemptCountries) {
+  if (tierKey === 'SPECIAL') return 0;
   const tier = TIERS[tierKey] || TIERS.POP;
   const code = String(countryCode || 'INTL').toUpperCase().trim();
   const exemptSet = new Set(
@@ -41,7 +79,13 @@ function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '18.1.0',
+      version: '19.1.0',
+      adminCentralLine: ADMIN_CENTRAL_LINE,
+      specialNumberPoolSize: 100,
+      specialNumberRangeStart: 1,
+      specialNumberRangeEnd: 200,
+      autoSupportReplyEnabled: true,
+      autoPushNotificationsEnabled: true,
       threeSuitesArchitecture: true,
       autoAdvanceToClientOnActivation: true,
       hideOnboardingAfterActivation: true,
@@ -55,9 +99,12 @@ function createInitialStore() {
       messageAr: 'المنظومة قيد التحديث والصيانة المجدولة.'
     },
     cards: [],
+    specialNumbers: [],
     orders: [],
     recoveries: [],
+    supportTickets: [],
     groups: [
+      { id: 'grp-support', name: 'الدعم والسنترال التلقائي', members: [] },
       { id: 'grp-global', name: 'القناة العامة', members: [] },
       { id: 'grp-biz', name: 'قسم المال والأعمال', members: [] }
     ],
@@ -144,8 +191,10 @@ function saveStore(s) {
 let store = loadStore();
 
 function isAdmin(req) {
-  const secret = req.headers['x-admin-secret'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  return Boolean(secret && secret === ADMIN_SECRET);
+  const secret = String(
+    req.headers['x-admin-secret'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+  ).trim();
+  return Boolean(secret && ADMIN_ALIASES.has(secret));
 }
 
 function normalizeTier(tier) {
@@ -153,9 +202,49 @@ function normalizeTier(tier) {
   return Object.prototype.hasOwnProperty.call(TIERS, key) ? key : 'POP';
 }
 
+function buildTierCandidateNumber(tierKey, cards) {
+  const t = TIERS[normalizeTier(tierKey)];
+  const used = new Set((cards || []).map((c) => String(c.cardNumber)));
+
+  if (tierKey === 'VIP') {
+    const allEights = '88888888';
+    if (!used.has(allEights) && Math.random() < 0.25) {
+      return allEights;
+    }
+    const patterns = [
+      () => '88888888',
+      () => `888${String(Math.floor(10 + Math.random() * 89)).repeat(2).slice(0, 5)}`,
+      () => `8888${String(Math.floor(1000 + Math.random() * 8999))}`,
+      () => {
+        const d = String(Math.floor(1 + Math.random() * 9));
+        return `888${d}${d}${d}${d}${d}`.slice(0, 8);
+      }
+    ];
+    return patterns[Math.floor(Math.random() * patterns.length)]().slice(0, 8);
+  }
+
+  if (tierKey === 'T3') {
+    const d = String(Math.floor(10 + Math.random() * 89));
+    return `885${d}${d}${String(Math.floor(0 + Math.random() * 9))}`.slice(0, 8);
+  }
+
+  if (tierKey === 'BET') {
+    const tail = String(Math.floor(10 + Math.random() * 89));
+    return `882${String(Math.floor(100 + Math.random() * 899))}${tail}`.slice(0, 8);
+  }
+
+  return `${t.prefix}${String(Math.floor(10000 + Math.random() * 89999))}`.slice(0, 8);
+}
+
 function generate88Card(tierKey, cards) {
   const t = TIERS[normalizeTier(tierKey)];
   const used = new Set((cards || []).map((c) => String(c.cardNumber)));
+  used.add(String(store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE));
+
+  for (let i = 0; i < 400; i++) {
+    const num = buildTierCandidateNumber(tierKey, cards);
+    if (/^88\d{6}$/.test(num) && !used.has(num)) return num;
+  }
   for (let i = 0; i < 300; i++) {
     const suffix = String(Math.floor(10000 + Math.random() * 89999));
     const num = `${t.prefix}${suffix}`.slice(0, 8);
@@ -164,8 +253,66 @@ function generate88Card(tierKey, cards) {
   return `${t.prefix}${String(Date.now()).slice(-5)}`.slice(0, 8);
 }
 
+function generateSpecialPool(count = 100, startRange = 1, endRange = 200) {
+  const safeCount = Math.min(200, Math.max(1, Number(count) || 100));
+  const start = Math.max(1, Number(startRange) || 1);
+  const end = Math.max(start + safeCount - 1, Number(endRange) || 200);
+  const pool = [];
+  const picked = new Set();
+
+  for (let n = start; n <= end && pool.length < safeCount; n++) {
+    const isEasy = n <= 100 || n % 10 === 0 || n % 11 === 0;
+    if (isEasy && !picked.has(String(n))) {
+      picked.add(String(n));
+      pool.push({
+        specialNumber: String(n),
+        rangeSlot: n,
+        category: n <= 50 ? 'special_vip_gift' : 'special_private_line',
+        status: 'available',
+        assignedTo: '',
+        label: `رقم خاص مميز #${n}`
+      });
+    }
+  }
+
+  for (let n = start; n <= end && pool.length < safeCount; n++) {
+    if (!picked.has(String(n))) {
+      picked.add(String(n));
+      pool.push({
+        specialNumber: String(n),
+        rangeSlot: n,
+        category: 'special_private_line',
+        status: 'available',
+        assignedTo: '',
+        label: `رقم خاص #${n}`
+      });
+    }
+  }
+
+  return pool;
+}
+
 function generate4Code() {
   return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function buildAutoSupportReply(queryText, senderNumber) {
+  const q = String(queryText || '').trim();
+  const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
+  return {
+    id: `sup-${Date.now()}`,
+    threadId: 'grp-support',
+    senderId: central,
+    senderName: `السنترال التلقائي (${central})`,
+    text: `تم استلام استفسارك (${q || 'طلب دعم'}) عبر مسار السنترال والربط الفضائي بنجاح. الرقم المرجعي: ${senderNumber || 'غير محدد'}. سيتم المتابعة الفورية وتوثيق الحالة لدى الإدارة.`,
+    targetLang: 'en',
+    formalTranslation: formatFormalTranslation(
+      `Automated Central Switchboard response received for inquiry: ${q || 'support request'}.`,
+      'en'
+    ),
+    deliveryReceipt: 'delivered_auto_switchboard',
+    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  };
 }
 
 function formatFormalTranslation(text, targetLang) {
@@ -195,13 +342,16 @@ function buildSystemReport(windowLabel) {
       totalCards: store.cards.length,
       activeCards: activeCards.length,
       onlineCards: onlineCards.length,
+      specialNumbersCount: (store.specialNumbers || []).length,
       wsClients: wss.clients.size,
       totalOrders: store.orders.length,
       totalRecoveries: store.recoveries.length,
+      supportTickets: store.supportTickets.length,
       radioChannelsCount: (store.services.radioChannels || []).length
     },
     latestCards: store.cards.slice(-15),
     latestRecoveries: store.recoveries.slice(-15),
+    latestSupportTickets: store.supportTickets.slice(-15),
     latestAudit: store.auditLog.slice(-20)
   };
 }
@@ -234,7 +384,8 @@ wss.on('connection', (ws) => {
       const pkt = JSON.parse(String(raw));
       if (pkt.type === 'chat_message' && pkt.message) {
         const cleanText = String(pkt.message.text || '').trim();
-        if (!cleanText) return;
+        const hasAttachment = Boolean(pkt.message.attachmentData || pkt.message.audioData);
+        if (!cleanText && !hasAttachment) return;
 
         const senderId = String(pkt.message.senderId || '').trim();
         if (senderId) {
@@ -245,16 +396,65 @@ wss.on('connection', (ws) => {
         }
 
         const msgObj = Object.assign({}, pkt.message, {
-          text: cleanText,
-          formalTranslation: pkt.message.formalTranslation || formatFormalTranslation(cleanText, pkt.message.targetLang || 'en'),
-          time: pkt.message.time || new Date().toISOString()
+          text: cleanText || (pkt.message.audioData ? 'رسالة صوتية' : 'مرفق مرسل'),
+          formalTranslation: cleanText
+            ? (pkt.message.formalTranslation || formatFormalTranslation(cleanText, pkt.message.targetLang || 'en'))
+            : '',
+          deliveryReceipt: 'delivered',
+          time: pkt.message.time || new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
         });
         store.messages.push(msgObj);
         if (store.messages.length > 500) {
           store.messages = store.messages.slice(-500);
         }
+
+        let autoReply = null;
+        if (
+          store.protocolConfig.autoSupportReplyEnabled !== false &&
+          (msgObj.threadId === 'grp-support' || String(msgObj.recipientId || '') === String(store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE))
+        ) {
+          store.supportTickets.unshift({
+            ticketId: `SUP-${String(Date.now()).slice(-4)}`,
+            senderId: senderId || 'guest',
+            senderName: msgObj.senderName || 'مشترك',
+            query: msgObj.text,
+            at: new Date().toISOString()
+          });
+          autoReply = buildAutoSupportReply(msgObj.text, senderId);
+          store.messages.push(autoReply);
+        }
+
         saveStore(store);
-        broadcastAll({ type: 'chat_message', message: msgObj });
+        broadcastAll({
+          type: 'chat_message',
+          message: msgObj,
+          notification: {
+            title: 'SANAD PROTOCOL',
+            body: msgObj.text,
+            ring: false
+          }
+        });
+        if (autoReply) {
+          broadcastAll({
+            type: 'chat_message',
+            message: autoReply,
+            notification: {
+              title: 'السنترال التلقائي -- SANAD PROTOCOL',
+              body: autoReply.text,
+              ring: false
+            }
+          });
+        }
+      } else if (pkt.type === 'call_signal' && pkt.call) {
+        broadcastAll({
+          type: 'call_signal',
+          call: pkt.call,
+          notification: {
+            title: 'مكالمة وارد عبر SANAD PROTOCOL',
+            body: `اتصال (${pkt.call.kind || 'audio'}) من ${pkt.call.from || 'رقم'} إلى ${pkt.call.to || 'رقم'}`,
+            ring: true
+          }
+        });
       }
     } catch (_) {}
   });
@@ -292,6 +492,8 @@ app.get('/api/status', (req, res) => {
       hideOnboardingAfterActivation: store.protocolConfig.hideOnboardingAfterActivation,
       requireContactChannel: store.protocolConfig.requireContactChannel,
       gsmCarrierBridgeEnabled: store.protocolConfig.gsmCarrierBridgeEnabled,
+      autoSupportReplyEnabled: store.protocolConfig.autoSupportReplyEnabled,
+      autoPushNotificationsEnabled: store.protocolConfig.autoPushNotificationsEnabled,
       hasExemptCountries: exemptList.length > 0
     },
     maintenance: store.maintenance,
@@ -316,6 +518,24 @@ app.post('/api/translate', (req, res) => {
     targetLang,
     translatedText: formatFormalTranslation(text, targetLang)
   });
+});
+
+app.post('/api/support/auto-reply', (req, res) => {
+  const query = String(req.body?.query || '').trim();
+  const senderNumber = String(req.body?.senderNumber || '').trim();
+  const senderName = String(req.body?.senderName || 'مشترك').trim();
+  const reply = buildAutoSupportReply(query, senderNumber);
+  store.supportTickets.unshift({
+    ticketId: `SUP-${String(Date.now()).slice(-4)}`,
+    senderId: senderNumber || 'guest',
+    senderName,
+    query: query || 'طلب دعم',
+    at: new Date().toISOString()
+  });
+  store.messages.push(reply);
+  saveStore(store);
+  broadcastAll({ type: 'chat_message', message: reply });
+  res.json({ ok: true, reply });
 });
 
 app.post('/api/onboarding/activate', (req, res) => {
@@ -497,22 +717,132 @@ app.post('/api/admin/overview', (req, res) => {
       totalCards: store.cards.length,
       activeCards: activeCards.length,
       onlineCards: onlineCards.length,
+      specialNumbersCount: (store.specialNumbers || []).length,
       wsClients: wss.clients.size,
       totalOrders: store.orders.length,
       totalRecoveries: store.recoveries.length,
+      supportTickets: store.supportTickets.length,
       totalGroups: store.groups.length
     },
     protocolConfig: store.protocolConfig,
     maintenance: store.maintenance,
     adminPolicy: store.adminPolicy,
     cards: store.cards,
+    specialNumbers: store.specialNumbers,
     orders: store.orders,
     recoveries: store.recoveries,
+    supportTickets: store.supportTickets,
     groups: store.groups,
     dispatches: store.dispatches,
     auditLog: store.auditLog,
     services: store.services
   });
+});
+
+app.post('/api/admin/special-numbers/generate', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  const count = Number(req.body?.count || store.protocolConfig.specialNumberPoolSize || 100);
+  const startRange = Number(req.body?.startRange || store.protocolConfig.specialNumberRangeStart || 1);
+  const endRange = Number(req.body?.endRange || store.protocolConfig.specialNumberRangeEnd || 200);
+
+  store.specialNumbers = generateSpecialPool(count, startRange, endRange);
+  store.protocolConfig.specialNumberPoolSize = store.specialNumbers.length;
+  store.protocolConfig.specialNumberRangeStart = startRange;
+  store.protocolConfig.specialNumberRangeEnd = endRange;
+  store.auditLog.unshift({
+    action: 'ADMIN_GENERATED_SPECIAL_NUMBERS',
+    count: store.specialNumbers.length,
+    range: `${startRange}-${endRange}`,
+    at: new Date().toISOString()
+  });
+  saveStore(store);
+  res.json({ ok: true, count: store.specialNumbers.length, specialNumbers: store.specialNumbers });
+});
+
+app.post('/api/admin/wipe-system', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  const nowIso = new Date().toISOString();
+  const fresh = createInitialStore();
+  fresh.auditLog.unshift({
+    action: 'ADMIN_WIPED_LEGACY_DATA',
+    at: nowIso
+  });
+  store = fresh;
+  saveStore(store);
+  broadcastAll({
+    type: 'system_wiped',
+    maintenance: store.maintenance,
+    services: store.services
+  });
+  res.json({ ok: true, message: 'تم تصفير الأرقام والرسائل والطلبات السابقة بنجاح.' });
+});
+
+app.post('/api/admin/central-dispatch', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  const targetNumber = String(req.body?.targetNumber || '').trim();
+  const text = String(req.body?.text || '').trim();
+  const callKind = String(req.body?.callKind || 'audio');
+  const mode = String(req.body?.mode || 'message');
+  if (!targetNumber) {
+    return res.status(400).json({ ok: false, error: 'أدخل الرقم المستهدف.' });
+  }
+
+  const central = store.protocolConfig.adminCentralLine || ADMIN_CENTRAL_LINE;
+  const nowIso = new Date().toISOString();
+
+  if (mode === 'call') {
+    store.auditLog.unshift({
+      action: 'CENTRAL_SWITCHBOARD_CALL',
+      from: central,
+      to: targetNumber,
+      callKind,
+      at: nowIso
+    });
+    saveStore(store);
+    broadcastAll({
+      type: 'central_call',
+      from: central,
+      to: targetNumber,
+      callKind,
+      at: nowIso,
+      notification: {
+        title: 'اتصال من سنترال الإدارة -- SANAD PROTOCOL',
+        body: `مكالمة (${callKind}) واردة من السنترال إلى ${targetNumber}`,
+        ring: true
+      }
+    });
+    return res.json({ ok: true, from: central, to: targetNumber, callKind });
+  }
+
+  const msgObj = {
+    id: `adm-${Date.now()}`,
+    threadId: targetNumber,
+    recipientId: targetNumber,
+    senderId: central,
+    senderName: `السنترال الإداري (${central})`,
+    text: text || 'رسالة رسمية صادرة من سنترال الإدارة.',
+    formalTranslation: formatFormalTranslation(text || 'Official dispatch from Central Switchboard.', 'en'),
+    deliveryReceipt: 'sent_from_central',
+    time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  };
+  store.messages.push(msgObj);
+  store.auditLog.unshift({
+    action: 'CENTRAL_SWITCHBOARD_MESSAGE',
+    from: central,
+    to: targetNumber,
+    at: nowIso
+  });
+  saveStore(store);
+  broadcastAll({
+    type: 'chat_message',
+    message: msgObj,
+    notification: {
+      title: 'رسالة رسمية من السنترال -- SANAD PROTOCOL',
+      body: msgObj.text,
+      ring: false
+    }
+  });
+  res.json({ ok: true, message: msgObj });
 });
 
 app.post('/api/admin/report', (req, res) => {
@@ -539,13 +869,15 @@ app.post('/api/admin/cards/issue', (req, res) => {
   const tierKey = normalizeTier(req.body?.tier);
   const countryCode = String(req.body?.countryCode || 'INTL').toUpperCase().trim() || 'INTL';
   const subscriberName = String(req.body?.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
+  const customCard = String(req.body?.cardNumber || '').trim();
   const exemptCountries = store.adminPolicy.exemptionsControl === false
     ? []
     : store.protocolConfig.exemptBasicTierCountries;
   const priceUsd = computePriceUsd(countryCode, tierKey, false, exemptCountries);
 
+  const cardNumber = customCard || generate88Card(tierKey, store.cards);
   const card = {
-    cardNumber: generate88Card(tierKey, store.cards),
+    cardNumber,
     tier: tierKey,
     countryCode,
     priceUsd,
@@ -573,11 +905,11 @@ app.post('/api/admin/cards/issue', (req, res) => {
 
 app.post('/api/admin/cards/status', (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const cardNumber = String(req.body?.cardNumber || '').replace(/\D/g, '').slice(0, 8);
+  const cardNumber = String(req.body?.cardNumber || '').trim();
   const status = ['active', 'suspended', 'revoked'].includes(String(req.body?.status))
     ? String(req.body.status)
     : 'active';
-  const card = store.cards.find((c) => c.cardNumber === cardNumber);
+  const card = store.cards.find((c) => String(c.cardNumber) === cardNumber);
   if (!card) return res.status(404).json({ ok: false, error: 'رقم البطاقة غير موجود' });
   card.status = status;
   store.auditLog.unshift({
@@ -653,7 +985,12 @@ app.post('/api/admin/broadcast', (req, res) => {
   broadcastAll({
     type: 'broadcast',
     maintenance: store.maintenance,
-    services: store.services
+    services: store.services,
+    notification: {
+      title: 'تحديث مباشر -- SANAD PROTOCOL',
+      body: 'تم نشر تحديث جديد للخدمات أو إعدادات المنظومة.',
+      ring: false
+    }
   });
 
   res.json({

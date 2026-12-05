@@ -139,7 +139,10 @@
       transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
     }
     .tier-card:hover { transform: translateY(-1px); border-color: rgba(45, 212, 191, 0.55); }
-    .tier-card.selected { background: rgba(13, 148, 136, 0.16); border-color: #2dd4bf; }
+    .tier-card.selected.tier-pop { background: rgba(13, 148, 136, 0.16); border-color: #2dd4bf; }
+    .tier-card.selected.tier-bet { background: rgba(2, 132, 199, 0.18); border-color: #38bdf8; }
+    .tier-card.selected.tier-t3 { background: rgba(30, 64, 175, 0.22); border-color: #60a5fa; }
+    .tier-card.selected.tier-vip { background: rgba(217, 119, 6, 0.18); border-color: #fbbf24; }
     .tier-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .tier-icon {
       width: 30px;
@@ -164,6 +167,7 @@
     }
     .tier-name { font-weight: 800; font-size: 13.5px; margin-top: 8px; }
     .tier-price { font-weight: 900; font-size: 15.5px; color: #5eead4; margin-top: 4px; }
+    .tier-level { font-size: 10.5px; color: #5eead4; margin-top: 3px; font-weight: 700; }
     .tier-specs { font-size: 11.5px; color: #cbd5e1; margin-top: 6px; line-height: 1.55; }
     .tier-pitch { font-size: 11px; color: #94a3b8; margin-top: 5px; line-height: 1.5; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
@@ -259,7 +263,7 @@
         تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر وخدمات يومية متكاملة ضمن بيئة منظمة ومستقرة.
       </p>
       <div class="policy-note" id="tPolicyNote">
-        تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية ومزايا أوسع لتلبية الاستخدام اليومي والأعمال.
+        تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.
       </div>
       <div class="perks-grid">
         <div class="perk-chip" id="tPerk1">✓ إصدار فوري لرقم البطاقة وكود التحقق</div>
@@ -358,51 +362,63 @@
         { code: 'INTL', ar: 'دولي / دول أخرى (INTL)', en: 'International / Other (INTL)' }
       ];
 
-      // تم إزالة SPECIAL من واجهة اشتراك العملاء وإبقاء الفئات المخصصة للمشتركين فقط
+      // الفئات المخصصة للمشتركين فقط (بدون الرقم الخاص / الإهداء الإداري)
       const TIER_META = {
         POP: {
+          cssClass: 'tier-pop',
           icon: '◈',
           badge: 'POP • 881',
+          priorityRank: 1,
+          protocolLevelAr: 'بروتوكول قياسي (المستوى 1)',
           nameAr: 'الفئة الأولى (الأساسية)',
           nameEn: 'Tier 1 -- Basic (POP)',
           baseUsd: 1,
           specsAr: 'اتصال ومراسلة آمنة + ترجمة رسمية + راديو سند والطقس والمواقيت',
           specsEn: 'Secure messaging & calls + official translation + SANAD Radio, weather & prayer times',
-          pitchAr: 'انطلاقة عملية مباشرة؛ تفعيلها المجاني -- حيثما ينطبق -- لفترة محدودة وبحد أقصى رقم واحد لكل مشترك.',
+          pitchAr: 'انطلاقة عملية مباشرة؛ تفعيلها التشجيعي -- حيثما ينطبق -- لفترة محدودة وبحد أقصى رقم واحد لكل مشترك.',
           pitchEn: 'Direct starter access; complimentary activation -- where applicable -- is limited-time and capped at one number per subscriber.'
         },
         BET: {
+          cssClass: 'tier-bet',
           icon: '✦',
           badge: 'BET • 882',
+          priorityRank: 2,
+          protocolLevelAr: 'بروتوكول أفضلية معزّز (المستوى 2)',
           nameAr: 'الفئة الثانية (الأفضل)',
           nameEn: 'Tier 2 -- Enhanced (BET)',
           baseUsd: 2.5,
-          specsAr: 'جميع مزايا الفئة الأولى + أرقام متناسقة + دعم موسّع',
-          specsEn: 'All Tier 1 benefits + coordinated numbers + extended support',
-          pitchAr: 'الخيار الأكثر توازناً لمن يبحث عن رقم متناسق واستقرار أعلى في الاستخدام اليومي المستمر.',
-          pitchEn: 'Balanced choice for subscribers seeking a coordinated number and steady daily operation.'
+          specsAr: 'مزايا الأساسية + أرقام متناسقة + قوالب سريعة بضغطة زر + ملخص فوري للنشرات',
+          specsEn: 'Tier 1 + coordinated numbers + one-tap quick templates + one-tap daily brief',
+          pitchAr: 'أفضلية واضحة في الأرقام المتناسقة والاختصارات السريعة لراحة الاستخدام اليومي.',
+          pitchEn: 'Clear step up with coordinated numbers and one-tap shortcuts for daily convenience.'
         },
         T3: {
+          cssClass: 'tier-t3',
           icon: '❖',
           badge: 'T3 • 885',
+          priorityRank: 3,
+          protocolLevelAr: 'بروتوكول أعمال ومؤسسات (المستوى 3)',
           nameAr: 'الفئة الثالثة (الأعمال)',
           nameEn: 'Tier 3 -- Business (T3)',
           baseUsd: 5,
-          specsAr: 'مزايا متقدمة للأعمال + متابعة البورصة والأسواق والمجموعات',
-          specsEn: 'Business suite + markets & exchange tracking + groups',
-          pitchAr: 'مصممة لرواد الأعمال والفرق والمتابعين للأسواق والمراسلات المهنية الموثقة.',
-          pitchEn: 'Tailored for professionals and teams following markets and structured communications.'
+          specsAr: 'مزايا الأفضل + متابعة البورصة والأسواق + تصدير الإيصال والسجل بضغطة زر',
+          specsEn: 'Tier 2 + live markets & exchange view + one-tap receipt & log export',
+          pitchAr: 'مصممة لرواد الأعمال والمتابعين للأسواق والمراسلات المهنية مع أدوات عملية سريعة.',
+          pitchEn: 'Built for business users tracking markets and structured communications with one-tap export.'
         },
         VIP: {
+          cssClass: 'tier-vip',
           icon: '♛',
           badge: 'VIP • 888',
+          priorityRank: 4,
+          protocolLevelAr: 'بروتوكول سيادي بأولوية قصوى (المستوى 4)',
           nameAr: 'الفئة الرابعة (السيادية السهلة)',
           nameEn: 'Tier 4 -- Sovereign VIP',
           baseUsd: 10,
-          specsAr: 'أرقام مميزة سهلة + أولوية قصوى + ترجمة رسمية شاملة',
-          specsEn: 'Easy distinctive numbers + top priority + full official translation',
-          pitchAr: 'للتميز والسهولة في حفظ الرقم مع أولوية قصوى وباقة خدمات متكاملة.',
-          pitchEn: 'For memorable easy numbers, top priority, and full-suite service privileges.'
+          specsAr: 'أرقام مميزة سهلة + أولوية قصوى + درع الخصوصية السريع + اتصال فوري بالسنترال بضغطة زر',
+          specsEn: 'Easy distinctive numbers + top priority + one-tap privacy shield + one-tap central dial',
+          pitchAr: 'أعلى مستوى من التميز والأولوية والخصوصية السريعة بضغطة زر ضمن بروتوكول سيادي خاص.',
+          pitchEn: 'Highest tier with easy numbers, top priority, one-tap privacy shield, and one-tap central dial.'
         }
       };
 
@@ -413,7 +429,7 @@
           brandSub: 'بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق',
           heroTitle: 'اشتراك مؤسسي منظم في منظومة سند',
           heroDesc: 'تمنحك منظومة سند رقم اشتراك رقمي معتمد ورمز تحقق فوري ورسالة شكر رسمية على بريدك الإلكتروني أو قناتك المسجلة، مع مراسلات فورية وترجمة رسمية وبث مباشر وخدمات يومية متكاملة ضمن بيئة منظمة ومستقرة.',
-          policyNote: 'تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية ومزايا أوسع لتلبية الاستخدام اليومي والأعمال.',
+          policyNote: 'تنويه تنظيمي: تفعيل الفئة الأساسية المدعومة -- حيثما يتاح -- يُعد مبادرة تفعيل وتشجيع لفترة محدودة وبحد أقصى رقم واحد لكل مشترك، بينما توفر الفئات المدفوعة خيارات أرقام أوضح وأولوية تشغيلية وأدوات أوسع بضغطة زر لتلبية الاستخدام اليومي والأعمال.',
           perk1: '✓ إصدار فوري لرقم البطاقة وكود التحقق',
           perk2: '✓ رسالة شكر رسمية موثقة بالبطاقة والكود',
           perk3: '✓ تواصل مباشر مع السنترال (88000000)',
@@ -458,6 +474,84 @@
           pricePrefix: 'Fee: ',
           activateBtn: 'Activate Subscription & Issue Card',
           recoverToggleBtn: 'Recover Existing Card or Code'
+        },
+        fr: {
+          dir: 'ltr',
+          brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique',
+          brandSub: 'Protocole Officiel • Numéro de Carte et Code Instantanés',
+          heroTitle: 'Abonnement Structuré dans SANAD',
+          heroDesc: 'SANAD délivre un numéro de carte numérique officiel, un code de vérification instantané et un message de bienvenue formel par e-mail ou canal enregistré.',
+          policyNote: 'Avis Réglementaire : L’activation initiale -- lorsqu’elle est proposée -- est une initiative limitée dans le temps et plafonnée à un numéro par abonné, tandis que les offres payantes offrent de meilleurs numéros, une priorité accrue et des outils rapides.',
+          perk1: '✓ Numéro de Carte et Code Instantanés',
+          perk2: '✓ Message Officiel de Bienvenue avec Carte et Code',
+          perk3: '✓ Standard Direct (88000000)',
+          perk4: '✓ Traduction Officielle, Radio et Services',
+          step1: '1. Choisissez l’Offre Adaptée à Vos Besoins',
+          step2: '2. Informations de l’Abonné et Protocole',
+          fullNameLbl: 'Nom Complet de l’Abonné',
+          fullNamePh: 'Prénom + Père + Grand-père + Nom',
+          fullNameHint: 'Le nom complet est recommandé pour l’enregistrement officiel.',
+          countryLbl: 'Pays / Région',
+          emailLbl: 'Adresse E-mail',
+          emailHint: 'Si l’e-mail est renseigné, le mobile est facultatif.',
+          phoneLbl: 'Numéro Mobile (Messagerie)',
+          phoneHint: 'Requis si aucun e-mail n’est renseigné.',
+          selectedTierPrefix: 'Offre Sélectionnée : ',
+          pricePrefix: 'Tarif : ',
+          activateBtn: 'Activer l’Abonnement et Émettre la Carte',
+          recoverToggleBtn: 'Récupérer une Carte ou un Code'
+        },
+        es: {
+          dir: 'ltr',
+          brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital',
+          brandSub: 'Protocolo Oficial • Número de Tarjeta y Código al Instante',
+          heroTitle: 'Suscripción Estructurada en SANAD',
+          heroDesc: 'SANAD emite un número de tarjeta digital oficial, código de verificación instantáneo y aviso de bienvenida a su correo o canal registrado.',
+          policyNote: 'Aviso Normativo: La activación inicial -- cuando aplique -- es una iniciativa por tiempo limitado con límite de un número por suscriptor, mientras los planes de pago ofrecen mejores números, prioridad y herramientas rápidas.',
+          perk1: '✓ Tarjeta Digital y Código al Instante',
+          perk2: '✓ Aviso Oficial de Bienvenida con Tarjeta y Código',
+          perk3: '✓ Central Directa (88000000)',
+          perk4: '✓ Traducción Oficial, Radio y Servicios',
+          step1: '1. Elija el Plan Adecuado para Usted',
+          step2: '2. Datos del Suscriptor y Protocolo',
+          fullNameLbl: 'Nombre Completo del Suscriptor',
+          fullNamePh: 'Nombre + Padre + Abuelo + Apellido',
+          fullNameHint: 'Se recomienda el nombre completo para el registro oficial.',
+          countryLbl: 'País / Región',
+          emailLbl: 'Correo Electrónico',
+          emailHint: 'Si ingresa correo, el teléfono es opcional.',
+          phoneLbl: 'Número Móvil (Mensajería)',
+          phoneHint: 'Obligatorio si no se ingresa correo electrónico.',
+          selectedTierPrefix: 'Plan Seleccionado: ',
+          pricePrefix: 'Tarifa: ',
+          activateBtn: 'Activar Suscripción y Emitir Tarjeta',
+          recoverToggleBtn: 'Recuperar Tarjeta o Código'
+        },
+        tr: {
+          dir: 'ltr',
+          brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı',
+          brandSub: 'Resmi Protokol • Anında Kart Numarası ve Doğrulama Kodu',
+          heroTitle: 'SANAD Sisteminde Kurumsal Abonelik',
+          heroDesc: 'SANAD resmi dijital kart numarası, anında doğrulama kodu ve kayıtlı kanalınıza hoş geldin bildirimi sağlar.',
+          policyNote: 'Politika Notu: Başlangıç aktivasyonu -- sunulduğu bölgelerde -- sınırlı süreli ve abone başına tek numara ile sınırlıdır; ücretli paketler daha net numaralar, öncelik ve tek dokunuş araçlar sunar.',
+          perk1: '✓ Anında Kart Numarası ve Kod',
+          perk2: '✓ Kart ve Kod İçeren Resmi Teşekkür Mesajı',
+          perk3: '✓ Doğrudan Santral (88000000)',
+          perk4: '✓ Resmi Çeviri, Radyo ve Hizmetler',
+          step1: '1. İhtiyacınıza Uygun Paketi Seçin',
+          step2: '2. Abone Bilgileri ve Kayıt Protokolü',
+          fullNameLbl: 'Abone Adı Soyadı',
+          fullNamePh: 'Ad + Baba Adı + Dede Adı + Soyadı',
+          fullNameHint: 'Resmi kayıt için tam ad önerilir.',
+          countryLbl: 'Ülke / Bölge',
+          emailLbl: 'E-posta Adresi',
+          emailHint: 'E-posta girilirse telefon isteğe bağlıdır.',
+          phoneLbl: 'Cep Telefonu (Mesajlaşma)',
+          phoneHint: 'E-posta girilmezse telefon numarası zorunludur.',
+          selectedTierPrefix: 'Seçilen Paket: ',
+          pricePrefix: 'Ücret: ',
+          activateBtn: 'Aboneliği Aktifleştir ve Kartı Ver',
+          recoverToggleBtn: 'Önceki Kart veya Kodu Kurtar'
         }
       };
 
@@ -502,13 +596,14 @@
             : `$${price} / ${currentLang === 'ar' ? 'اشتراك' : 'plan'}`;
 
           return `
-            <div class="tier-card ${selectedTier === key ? 'selected' : ''}" data-tier="${key}">
+            <div class="tier-card ${esc(t.cssClass)} ${selectedTier === key ? 'selected' : ''}" data-tier="${key}">
               <div class="tier-head">
                 <span class="tier-icon">${esc(t.icon)}</span>
                 <span class="tier-badge ltr">${esc(t.badge)}</span>
               </div>
               <div class="tier-name">${esc(name)}</div>
               <div class="tier-price ltr">${esc(priceText)}</div>
+              <div class="tier-level">${esc(t.protocolLevelAr)}</div>
               <div class="tier-specs">${esc(specs)}</div>
               <div class="tier-pitch">${esc(pitch)}</div>
             </div>
@@ -575,6 +670,8 @@
         const receipt = data.dispatchReceipt || {};
         const emailWelcome = data.emailWelcome || receipt.emailWelcome || null;
         const primaryContact = email || phone || card.contact || '';
+        const tierKey = card.tier || selectedTier || 'POP';
+        const tMeta = TIER_META[tierKey] || TIER_META.POP;
 
         const channelNote = email
           ? `تم إرسال رسالة الشكر والتقدير الرسمية بالبطاقة (${card.cardNumber}) والكود (${card.code}) إلى البريد الإلكتروني: ${email}`
@@ -589,7 +686,9 @@
           lines.push({
             cardNumber: card.cardNumber,
             code: card.code || '',
-            tier: card.tier || selectedTier,
+            tier: tierKey,
+            priorityRank: card.priorityRank || tMeta.priorityRank,
+            protocolLevelAr: card.protocolLevelAr || tMeta.protocolLevelAr,
             countryCode: card.countryCode || 'INTL',
             contact: primaryContact,
             email,
@@ -621,7 +720,7 @@
         banner.textContent =
           `✓ تم التفعيل الآلي بنجاح\n` +
           `الاسم: ${fullName}\n` +
-          `رقم البطاقة الرقمية: ${card.cardNumber} | رمز التحقق: ${card.code}\n` +
+          `رقم البطاقة الرقمية: ${card.cardNumber} | رمز التحقق: ${card.code} | الفئة: ${tierKey}\n` +
           `${channelNote}\n` +
           `جاري فتح بوابة الخدمات...`;
 

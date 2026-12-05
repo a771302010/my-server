@@ -20,6 +20,9 @@ const ADMIN_ALIASES = new Set([
   'سند 2026'
 ]);
 const ADMIN_CENTRAL_LINE = String(process.env.ADMIN_CENTRAL_LINE || '88000000').trim();
+const DEFAULT_LIVE_STREAM_URL = String(
+  process.env.SANAD_LIVE_STREAM_URL || 'https://stream.zeno.fm/0r0xa792kwzuv'
+).trim();
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const AUDIO_DIR = path.join(PUBLIC_DIR, 'audio');
@@ -145,7 +148,7 @@ function createInitialStore() {
   return {
     protocolConfig: {
       protocolName: 'SANAD PROTOCOL',
-      version: '19.7.0',
+      version: '19.8.0',
       adminCentralLine: ADMIN_CENTRAL_LINE,
       adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       specialNumberPoolSize: 100,
@@ -211,10 +214,33 @@ function createInitialStore() {
         { name: 'المناطق الاقتصادية والتجارية', info: 'دليل المراكز التجارية والموانئ والمنافذ الخدمية.' }
       ],
       radioChannels: [
-        { id: 'track-01', name: 'راديو سند -- المقطع الأول (track-01)', sub: 'البث الرئيسي لمنظومة سند وراديو سند', country: 'عالمي / اليمن', frequency: 'TRACK-01 / WEB', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/track-01.mp3' },
-        { id: 'track-02', name: 'راديو سند -- المقطع الثاني (track-02)', sub: 'برامج وثقافة وبث متصل', country: 'عالمي / دولي', frequency: 'TRACK-02 / WEB', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/track-02.mp3' },
-        { id: 'track-03', name: 'راديو سند -- المقطع الثالث (track-03)', sub: 'متابعات وأعمال وبث فضائي', country: 'عالمي / دولي', frequency: 'TRACK-03 / WEB', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/track-03.mp3' },
-        { id: 'guide-code', name: 'الدليل الصوتي والكود (guide-code)', sub: 'إرشادات التشغيل والكود الصوتي', country: 'إرشادات الصوت', frequency: 'GUIDE / AUDIO', partner: 'منظومة سند العالمية', streamUrl: '/radio-media/guide-code.mp3' }
+        {
+          id: 'sanad-live-main',
+          name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)',
+          sub: 'بث إذاعي مباشر متواصل لمنظومة سند وراديو سند',
+          country: 'بث مباشر 24/7',
+          frequency: 'LIVE / MAIN',
+          partner: 'منظومة سند العالمية',
+          streamUrl: '/api/radio/stream?ch=sanad-live-main'
+        },
+        {
+          id: 'sanad-live-intl',
+          name: 'راديو سند الدولي -- متابعات وأقمار صناعية',
+          sub: 'بث حي دولي متصل عبر الأقمار الصناعية والويب',
+          country: 'بث عالمي متصل',
+          frequency: 'LIVE / SAT',
+          partner: 'منظومة سند العالمية',
+          streamUrl: '/api/radio/stream?ch=sanad-live-intl'
+        },
+        {
+          id: 'quran-live',
+          name: 'البث القرآني المباشر المتواصل',
+          sub: 'تلاوات وبث مباشر متواصل عبر المنظومة',
+          country: 'بث مباشر متصل',
+          frequency: 'LIVE / QURAN',
+          partner: 'منظومة سند العالمية',
+          streamUrl: '/api/radio/stream?ch=quran-live'
+        }
       ]
     },
     adminPolicy: {
@@ -251,7 +277,7 @@ function loadStore() {
       return Object.assign({}, base, parsed, {
         groups: finalGroups,
         protocolConfig: Object.assign({}, base.protocolConfig, parsed.protocolConfig || {}, {
-          version: '19.7.0',
+          version: '19.8.0',
           adminPasswordBypassed: ADMIN_OPEN_ACCESS
         }),
         maintenance: Object.assign({}, base.maintenance, parsed.maintenance || {}),
@@ -301,10 +327,9 @@ let store = loadStore();
 
 function readRadioPlaylistTracks() {
   const fallback = [
-    { id: 'track-01', title: 'راديو سند -- المقطع الأول (track-01)', url: '/radio-media/track-01.mp3' },
-    { id: 'track-02', title: 'راديو سند -- المقطع الثاني (track-02)', url: '/radio-media/track-02.mp3' },
-    { id: 'track-03', title: 'راديو سند -- المقطع الثالث (track-03)', url: '/radio-media/track-03.mp3' },
-    { id: 'guide-code', title: 'الدليل الصوتي والكود (guide-code)', url: '/radio-media/guide-code.mp3' }
+    { id: 'sanad-live-main', title: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', url: '/api/radio/stream?ch=sanad-live-main' },
+    { id: 'sanad-live-intl', title: 'راديو سند الدولي -- متابعات وأقمار صناعية', url: '/api/radio/stream?ch=sanad-live-intl' },
+    { id: 'quran-live', title: 'البث القرآني المباشر المتواصل', url: '/api/radio/stream?ch=quran-live' }
   ];
   try {
     if (fs.existsSync(PLAYLIST_FILE)) {
@@ -312,13 +337,14 @@ function readRadioPlaylistTracks() {
       const list = Array.isArray(raw) ? raw : (Array.isArray(raw.tracks) ? raw.tracks : []);
       if (list.length) {
         return list.map((item, i) => {
-          const rawUrl = String(item.url || item.file || item.src || `/radio-media/track-0${i + 1}.mp3`).trim();
+          const id = String(item.id || `sanad-live-${i + 1}`);
+          const rawUrl = String(item.url || item.file || item.src || `/api/radio/stream?ch=${encodeURIComponent(id)}`).trim();
           const normalizedUrl = (/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('/'))
             ? rawUrl
-            : `/radio-media/${rawUrl.replace(/^\/+/, '')}`;
+            : `/api/radio/stream?ch=${encodeURIComponent(id)}`;
           return {
-            id: String(item.id || `track-${i + 1}`),
-            title: String(item.title || item.name || `مقطع ${i + 1}`),
+            id,
+            title: String(item.title || item.name || `موجة بث مباشر ${i + 1}`),
             url: normalizedUrl
           };
         });
@@ -607,6 +633,42 @@ function getCardStatusByNumber(num) {
   return found ? String(found.status || 'active') : 'active';
 }
 
+function buildOverviewPayload() {
+  const activeCards = store.cards.filter((c) => c.status === 'active');
+  const onlineCards = activeCards.filter((c) => c.online !== false);
+  return {
+    ok: true,
+    adminPasswordBypassed: ADMIN_OPEN_ACCESS,
+    stats: {
+      totalCards: store.cards.length,
+      activeCards: activeCards.length,
+      onlineCards: onlineCards.length,
+      specialNumbersCount: (store.specialNumbers || []).length,
+      wsClients: wss.clients.size,
+      totalOrders: store.orders.length,
+      totalRecoveries: store.recoveries.length,
+      supportTickets: store.supportTickets.length,
+      totalGroups: store.groups.length
+    },
+    accounting: computeAccountingSummary(),
+    journalEntries: store.journalEntries || [],
+    protocolConfig: store.protocolConfig,
+    maintenance: store.maintenance,
+    adminPolicy: store.adminPolicy,
+    smartPoll: store.smartPoll,
+    cards: store.cards,
+    specialNumbers: store.specialNumbers,
+    orders: store.orders,
+    recoveries: store.recoveries,
+    supportTickets: store.supportTickets,
+    groups: store.groups,
+    messages: store.messages.slice(-250),
+    dispatches: store.dispatches,
+    auditLog: store.auditLog,
+    services: store.services
+  };
+}
+
 wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => {
@@ -826,7 +888,6 @@ app.get('/api/status', (req, res) => {
       messagingEnabled: store.protocolConfig.messagingEnabled !== false,
       callingEnabled: store.protocolConfig.callingEnabled !== false,
       freeCodeNumberGenerationEnabled: store.protocolConfig.freeCodeNumberGenerationEnabled !== false,
-      adminPasswordBypassed: ADMIN_OPEN_ACCESS,
       hasExemptCountries: exemptList.length > 0
     },
     maintenance: store.maintenance,
@@ -1161,7 +1222,7 @@ app.get('/api/radio/stream', (req, res) => {
   }
 
   const candidates = [];
-  if (target && typeof target.streamUrl === 'string' && target.streamUrl.trim().startsWith('/')) {
+  if (target && typeof target.streamUrl === 'string' && target.streamUrl.trim().startsWith('/') && !target.streamUrl.trim().startsWith('/api/radio/stream')) {
     candidates.push(path.join(PUBLIC_DIR, target.streamUrl.trim().replace(/^\/+/, '')));
   }
   if (/^[a-zA-Z0-9_-]+$/.test(chId)) {
@@ -1181,35 +1242,8 @@ app.get('/api/radio/stream', (req, res) => {
     } catch (_) {}
   }
 
-  // بث احتياطي فعّال قصير إذا لم يُرفع ملف صوتي بعد كي لا يكون المسار صامتاً أو فارغاً
-  res.setHeader('Content-Type', 'audio/wav');
-  res.setHeader('Cache-Control', 'no-store');
-  const sampleRate = 8000;
-  const durationSec = 2;
-  const numSamples = sampleRate * durationSec;
-  const dataSize = numSamples * 2;
-  const buf = Buffer.alloc(44 + dataSize);
-  buf.write('RIFF', 0);
-  buf.writeUInt32LE(36 + dataSize, 4);
-  buf.write('WAVE', 8);
-  buf.write('fmt ', 12);
-  buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20);
-  buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(sampleRate, 24);
-  buf.writeUInt32LE(sampleRate * 2, 28);
-  buf.writeUInt16LE(2, 32);
-  buf.writeUInt16LE(16, 34);
-  buf.write('data', 36);
-  buf.writeUInt32LE(dataSize, 40);
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const env = Math.min(1, t * 8) * Math.max(0, 1 - (t / durationSec));
-    const tone = Math.sin(2 * Math.PI * 440 * t) * 0.25 + Math.sin(2 * Math.PI * 660 * t) * 0.15;
-    const sample = Math.max(-1, Math.min(1, tone * env));
-    buf.writeInt16LE(Math.round(sample * 32767), 44 + i * 2);
-  }
-  res.status(200).send(buf);
+  // توجيه مباشر إلى مسار بث حي متواصل بدون مقاطع قصيرة متكررة
+  return res.redirect(302, DEFAULT_LIVE_STREAM_URL);
 });
 
 app.post('/api/admin/radio-channels', (req, res) => {
@@ -1315,41 +1349,14 @@ app.post('/api/admin/accounting/entry', (req, res) => {
   });
 });
 
+app.get('/api/admin/overview', (req, res) => {
+  if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
+  res.json(buildOverviewPayload());
+});
+
 app.post('/api/admin/overview', (req, res) => {
   if (!isAdmin(req)) return res.status(401).json({ ok: false, error: 'رمز الإدارة غير صحيح' });
-  const activeCards = store.cards.filter((c) => c.status === 'active');
-  const onlineCards = activeCards.filter((c) => c.online !== false);
-  res.json({
-    ok: true,
-    adminPasswordBypassed: ADMIN_OPEN_ACCESS,
-    stats: {
-      totalCards: store.cards.length,
-      activeCards: activeCards.length,
-      onlineCards: onlineCards.length,
-      specialNumbersCount: (store.specialNumbers || []).length,
-      wsClients: wss.clients.size,
-      totalOrders: store.orders.length,
-      totalRecoveries: store.recoveries.length,
-      supportTickets: store.supportTickets.length,
-      totalGroups: store.groups.length
-    },
-    accounting: computeAccountingSummary(),
-    journalEntries: store.journalEntries || [],
-    protocolConfig: store.protocolConfig,
-    maintenance: store.maintenance,
-    adminPolicy: store.adminPolicy,
-    smartPoll: store.smartPoll,
-    cards: store.cards,
-    specialNumbers: store.specialNumbers,
-    orders: store.orders,
-    recoveries: store.recoveries,
-    supportTickets: store.supportTickets,
-    groups: store.groups,
-    messages: store.messages.slice(-250),
-    dispatches: store.dispatches,
-    auditLog: store.auditLog,
-    services: store.services
-  });
+  res.json(buildOverviewPayload());
 });
 
 app.post('/api/admin/special-numbers/generate', (req, res) => {

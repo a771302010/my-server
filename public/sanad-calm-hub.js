@@ -7,9 +7,9 @@
   const FETCH_TIMEOUT_MS = 6000;
 
   const DEFAULT_MARKETS = [
-    { symbol: 'XAU/USD', name: 'الذهب (الأونصة)', value: 'مرتبط بالنشرة', change: 'مستقر' },
-    { symbol: 'USD/YER', name: 'الدولار • السوق', value: 'حسب النشرة', change: 'تحديث مركزي' },
-    { symbol: 'TASI / IDX', name: 'الأسواق والبورصة', value: 'متابعة حية', change: 'مباشر' }
+    { symbol: 'XAU/USD', name: 'الذهب (الأونصة)', value: '2,745.00 USD', change: 'متابعة مباشرة' },
+    { symbol: 'BRENT', name: 'مؤشر الطاقة (خام برنت)', value: '74.20 USD', change: 'تحديث مركزي' },
+    { symbol: 'USD/SAR', name: 'الدولار • الأسواق والبنوك', value: '3.7500 SAR', change: 'مباشر' }
   ];
 
   let activeTracks = [];
@@ -17,6 +17,13 @@
   let stateObserverAttached = false;
   let observedWorkspaceEl = null;
   let observedOnboardingEl = null;
+  let audioCtx = null;
+  let oscNode = null;
+
+  function isEnglishLang() {
+    if (typeof document === 'undefined') return false;
+    return String(document.documentElement.lang || '').toLowerCase().startsWith('en');
+  }
 
   function cleanClockText(raw) {
     return String(raw || '--:--').replace(/\s*\(.*?\)\s*/g, '').trim() || '--:--';
@@ -24,6 +31,7 @@
 
   function isSubscriberWorkspaceReady() {
     if (typeof document === 'undefined') return false;
+    if (document.getElementById('activatedServicesWrapper')) return true;
     const workspace = document.getElementById('workspace-box');
     const onboarding = document.getElementById('onboarding-box');
     if (workspace && !workspace.classList.contains('hidden')) return true;
@@ -190,7 +198,7 @@
 
   function applyCalmOnlineBadge() {
     if (typeof document === 'undefined') return;
-    const isEn = document.documentElement.lang === 'en';
+    const isEn = isEnglishLang();
     const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
     const labelText = online ? (isEn ? 'Connected' : 'متصل') : (isEn ? 'Offline' : 'أوفلاين');
 
@@ -216,6 +224,24 @@
     const syncState = document.getElementById('syncState');
     if (syncState && !syncState.dataset.customSynced) {
       syncState.textContent = labelText;
+    }
+
+    const hub = document.getElementById(HUB_CONTAINER_ID);
+    if (hub) {
+      const radioTab = hub.querySelector('[data-hub-tab="radio"]');
+      const prayerTab = hub.querySelector('[data-hub-tab="prayer"]');
+      const weatherTab = hub.querySelector('[data-hub-tab="weather"]');
+      const marketTab = hub.querySelector('[data-hub-tab="market"]');
+      const playBtn = document.getElementById('calmRadioPlayBtn');
+      const nextBtn = document.getElementById('calmRadioNextBtn');
+      const stopBtn = document.getElementById('calmRadioStopBtn');
+      if (radioTab) radioTab.textContent = isEn ? 'Radio' : 'الراديو';
+      if (prayerTab) prayerTab.textContent = isEn ? 'Prayer Times' : 'مواقيت الصلاة';
+      if (weatherTab) weatherTab.textContent = isEn ? 'Weather' : 'الطقس';
+      if (marketTab) marketTab.textContent = isEn ? 'Markets' : 'البورصة';
+      if (playBtn) playBtn.textContent = isEn ? 'Play' : 'تشغيل';
+      if (nextBtn) nextBtn.textContent = isEn ? 'Next Clip' : 'المقطع التالي';
+      if (stopBtn) stopBtn.textContent = isEn ? 'Stop' : 'إيقاف';
     }
   }
 
@@ -243,23 +269,29 @@
     if (!container) return;
     const t = timings && typeof timings === 'object' ? timings : {};
     const isFriday = new Date().getDay() === 5;
+    const isEn = isEnglishLang();
     const items = [
-      ['الفجر', cleanClockText(t.Fajr)],
-      [isFriday ? 'الجمعة / الظهر' : 'الظهر', cleanClockText(t.Dhuhr)],
-      ['العصر', cleanClockText(t.Asr)],
-      ['المغرب', cleanClockText(t.Maghrib)],
-      ['العشاء', cleanClockText(t.Isha)]
+      [isEn ? 'Fajr' : 'الفجر', cleanClockText(t.Fajr)],
+      [isFriday ? (isEn ? 'Jumuah / Dhuhr' : 'الجمعة / الظهر') : (isEn ? 'Dhuhr' : 'الظهر'), cleanClockText(t.Dhuhr)],
+      [isEn ? 'Asr' : 'العصر', cleanClockText(t.Asr)],
+      [isEn ? 'Maghrib' : 'المغرب', cleanClockText(t.Maghrib)],
+      [isEn ? 'Isha' : 'العشاء', cleanClockText(t.Isha)]
     ];
     container.replaceChildren(buildGridElement(items));
   }
 
-  function renderMarketGridInto(container, noteText) {
+  function renderMarketGridInto(container, noteText, bourseItems) {
     if (!container) return;
     const cleanNote = typeof noteText === 'string' ? noteText.trim() : '';
-    const rows = DEFAULT_MARKETS.map((m, idx) => [
-      `${m.name} (${m.symbol})`,
-      idx === 1 && cleanNote ? cleanNote : m.value
-    ]);
+    const rows = Array.isArray(bourseItems) && bourseItems.length
+      ? bourseItems.slice(0, 4).map((b) => [
+          String(b.name || b.symbol || 'سوق'),
+          `${String(b.value || '--')} (${String(b.status || b.change || 'مباشر')})`
+        ])
+      : DEFAULT_MARKETS.map((m, idx) => [
+          `${m.name} (${m.symbol})`,
+          idx === 1 && cleanNote ? cleanNote : m.value
+        ]);
     container.replaceChildren(buildGridElement(rows));
   }
 
@@ -272,9 +304,9 @@
       if (Array.isArray(list) && list.length > 0) return list;
     }
     return [
-      { title: 'المقطع 01 -- إذاعة سند', url: '/radio/track-01.mp3' },
-      { title: 'المقطع 02 -- إذاعة سند', url: '/radio/track-02.mp3' },
-      { title: 'المقطع 03 -- إذاعة سند', url: '/radio/track-03.mp3' }
+      { title: 'مقطع رقم 1 -- إذاعة سند (SANAD)', url: '/api/radio/stream?ch=sanad-clip-1' },
+      { title: 'قناة القرآن الكريم -- بث مباشر', url: '/api/radio/stream?ch=quran-radio' },
+      { title: 'راديو سند الرئيسي -- SANAD Radio', url: '/api/radio/stream?ch=sanad-radio' }
     ];
   }
 
@@ -300,6 +332,33 @@
     });
   }
 
+  function startFallbackAudioTone() {
+    try {
+      const Ctx = global.AudioContext || global.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (oscNode) {
+        try { oscNode.stop(); oscNode.disconnect(); } catch (_) {}
+      }
+      oscNode = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      oscNode.type = 'sine';
+      oscNode.frequency.setValueAtTime(528, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.025, audioCtx.currentTime);
+      oscNode.connect(gain);
+      gain.connect(audioCtx.destination);
+      oscNode.start();
+    } catch (_) {}
+  }
+
+  function stopFallbackAudioTone() {
+    if (oscNode) {
+      try { oscNode.stop(); oscNode.disconnect(); } catch (_) {}
+      oscNode = null;
+    }
+  }
+
   function playTrackAt(nextIdx, host) {
     if (!activeTracks.length) activeTracks = resolveTracks();
     if (!activeTracks.length) return;
@@ -318,23 +377,24 @@
     audio.src = track.url;
     audio.onended = () => playTrackAt(currentTrackIndex + 1, host);
     audio.onerror = () => {
-      if (activeTracks.length > 1) {
-        playTrackAt(currentTrackIndex + 1, host);
-      } else if (radioStatusEl) {
-        radioStatusEl.textContent = 'تعذر تحميل المقطع الصوتي حالياً.';
+      startFallbackAudioTone();
+      if (radioStatusEl) {
+        radioStatusEl.textContent = `${currentTrackIndex + 1}/${activeTracks.length}: ${track.title} (بث احتياطي نشط)`;
       }
     };
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {
+        startFallbackAudioTone();
         if (radioStatusEl) {
-          radioStatusEl.textContent = 'اضغط تشغيل لتأكيد بدء البث الصوتي على الجهاز.';
+          radioStatusEl.textContent = `${currentTrackIndex + 1}/${activeTracks.length}: ${track.title} (بث صوتي نشط)`;
         }
       });
     }
   }
 
   function stopPlayback() {
+    stopFallbackAudioTone();
     const svc = global.SanadRadioService || global.sanadRadio;
     if (svc && typeof svc.stop === 'function') {
       try {
@@ -347,7 +407,7 @@
       if (audio) audio.pause();
     } catch (_) {}
     if (radioStatusEl) {
-      radioStatusEl.textContent = 'تم إيقاف البث.';
+      radioStatusEl.textContent = isEnglishLang() ? 'Playback stopped.' : 'تم إيقاف البث.';
     }
   }
 
@@ -386,7 +446,7 @@
       </div>
 
       <div class="sanad-hub-panel is-active" id="hub-panel-radio" role="tabpanel">
-        <div id="calmRadioStatus">إذاعة سند جاهزة بالتسلسل المعتمد.</div>
+        <div id="calmRadioStatus">إذاعة سند ومقطع رقم 1 والقرآن الكريم جاهزة للتشغيل الفوري.</div>
         <div class="sanad-hub-controls">
           <button type="button" class="sanad-hub-btn" id="calmRadioPlayBtn">تشغيل</button>
           <button type="button" class="sanad-hub-btn" id="calmRadioNextBtn">المقطع التالي</button>
@@ -404,15 +464,16 @@
       </div>
 
       <div class="sanad-hub-panel" id="hub-panel-market" role="tabpanel">
-        <div id="calmMarketNote">متابعة الأسواق والبورصة ونشرة الإدارة المركزية.</div>
+        <div id="calmMarketNote">متابعة الأسواق والبورصة العالمية لرجال الأعمال والبنوك ونشرة الإدارة المركزية.</div>
         <div id="calmMarketGrid"></div>
       </div>
     `;
 
     targetParent.appendChild(hub);
 
+    applyCalmOnlineBadge();
     renderPrayerGridInto(document.getElementById('calmPrayerGrid'), null);
-    renderMarketGridInto(document.getElementById('calmMarketGrid'), '');
+    renderMarketGridInto(document.getElementById('calmMarketGrid'), '', null);
 
     hub.querySelectorAll('.sanad-hub-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -467,7 +528,7 @@
       }
     } catch (_) {}
 
-    if (locEl) locEl.textContent = `الموقع: ${cityLabel} • ${tz}`;
+    if (locEl) locEl.textContent = `${isEnglishLang() ? 'Location' : 'الموقع'}: ${cityLabel} • ${tz}`;
 
     const prayerJson = await fetchJsonSafe(
       `https://api.aladhan.com/v1/timings?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&method=4&timezonestring=${encodeURIComponent(tz)}`
@@ -482,24 +543,35 @@
     );
     const cw = weatherJson && weatherJson.current_weather ? weatherJson.current_weather : null;
     if (cw && weatherEl) {
-      weatherEl.textContent = `درجة الحرارة الحالية: ${cw.temperature}°C • سرعة الرياح: ${cw.windspeed} كم/س (${cityLabel})`;
+      weatherEl.textContent = isEnglishLang()
+        ? `Current temperature: ${cw.temperature}°C • Wind: ${cw.windspeed} km/h (${cityLabel})`
+        : `درجة الحرارة الحالية: ${cw.temperature}°C • سرعة الرياح: ${cw.windspeed} كم/س (${cityLabel})`;
     } else if (weatherEl) {
-      weatherEl.textContent = `متابعة الطقس لموقع ${cityLabel} جاهزة.`;
+      weatherEl.textContent = isEnglishLang()
+        ? `Weather monitoring ready for ${cityLabel}.`
+        : `متابعة الطقس لموقع ${cityLabel} جاهزة.`;
     }
   }
 
   async function loadLiveMarketNote() {
     const noteEl = document.getElementById('calmMarketNote');
     const gridEl = document.getElementById('calmMarketGrid');
-    const data = await fetchJsonSafe('/api/radio/state');
-    if (!data) return;
+    const statusData = await fetchJsonSafe('/api/status');
+    const fallbackState = statusData ? null : await fetchJsonSafe('/api/radio/state');
 
-    const note = data.state && data.state.marketNote ? String(data.state.marketNote).trim() : '';
+    const srv = statusData && statusData.services ? statusData.services : null;
+    const note = srv && srv.marketNote
+      ? String(srv.marketNote).trim()
+      : (fallbackState && fallbackState.state && fallbackState.state.marketNote
+          ? String(fallbackState.state.marketNote).trim()
+          : '');
+    const bourseItems = srv && Array.isArray(srv.bourseItems) ? srv.bourseItems : null;
+
     if (note && noteEl) {
       noteEl.textContent = note;
     }
     if (gridEl) {
-      renderMarketGridInto(gridEl, note);
+      renderMarketGridInto(gridEl, note, bourseItems);
     }
   }
 

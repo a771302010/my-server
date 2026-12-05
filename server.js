@@ -288,10 +288,24 @@ function buildRadioLiveSnapshot(rawChannelId = 'sanad-fm-global') {
   };
 }
 
-function buildContinuousCarrierWavChunk(channelId = 'sanad-fm-global', seconds = 8, sampleRate = 8000) {
+function buildPcmSamplesChunk(channelId = 'sanad-fm-global', seconds = 2, sampleRate = 8000, phaseOffset = 0) {
   const numSamples = Math.max(8000, Math.floor(seconds * sampleRate));
-  const dataSize = numSamples * 2;
-  const buf = Buffer.alloc(44 + dataSize);
+  const pcmBuf = Buffer.alloc(numSamples * 2);
+  const chStr = String(channelId || '').toLowerCase();
+  const baseFreq = chStr.includes('intl') ? 246.94 : chStr.includes('quran') ? 196.0 : 220.0;
+
+  for (let i = 0; i < numSamples; i += 1) {
+    const t = phaseOffset + (i / sampleRate);
+    const pulse = 0.65 + 0.35 * Math.sin(2 * Math.PI * 0.5 * t);
+    const sampleVal = Math.sin(2 * Math.PI * baseFreq * t) * 0.14 * pulse;
+    const pcm = Math.max(-32767, Math.min(32767, Math.floor(sampleVal * 32767)));
+    pcmBuf.writeInt16LE(pcm, i * 2);
+  }
+  return pcmBuf;
+}
+
+function buildWavHeader(dataSize = 0x7fffffff, sampleRate = 8000) {
+  const buf = Buffer.alloc(44);
   buf.write('RIFF', 0);
   buf.writeUInt32LE(36 + dataSize, 4);
   buf.write('WAVE', 8);
@@ -305,18 +319,44 @@ function buildContinuousCarrierWavChunk(channelId = 'sanad-fm-global', seconds =
   buf.writeUInt16LE(16, 34);
   buf.write('data', 36);
   buf.writeUInt32LE(dataSize, 40);
-
-  const chStr = String(channelId || '').toLowerCase();
-  const baseFreq = chStr.includes('intl') ? 246.94 : chStr.includes('quran') ? 196.0 : 220.0;
-
-  for (let i = 0; i < numSamples; i += 1) {
-    const t = i / sampleRate;
-    const pulse = 0.65 + 0.35 * Math.sin(2 * Math.PI * 0.5 * t);
-    const sampleVal = Math.sin(2 * Math.PI * baseFreq * t) * 0.14 * pulse;
-    const pcm = Math.max(-32767, Math.min(32767, Math.floor(sampleVal * 32767)));
-    buf.writeInt16LE(pcm, 44 + i * 2);
-  }
   return buf;
+}
+
+function streamContinuousFallbackWav(channelId, req, res) {
+  const sampleRate = 8000;
+  res.writeHead(200, {
+    'Content-Type': 'audio/wav',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'Connection': 'keep-alive'
+  });
+  res.write(buildWavHeader(0x7ffff000, sampleRate));
+
+  let elapsedSec = 0;
+  let closed = false;
+
+  const pushChunk = () => {
+    if (closed || res.writableEnded || res.destroyed) return;
+    try {
+      const chunk = buildPcmSamplesChunk(channelId, 1, sampleRate, elapsedSec);
+      elapsedSec += 1;
+      res.write(chunk);
+    } catch (_) {
+      closed = true;
+    }
+  };
+
+  pushChunk();
+  const interval = setInterval(pushChunk, 950);
+  if (typeof interval.unref === 'function') interval.unref();
+
+  const cleanup = () => {
+    closed = true;
+    clearInterval(interval);
+  };
+
+  req.on('close', cleanup);
+  res.on('close', cleanup);
+  res.on('error', cleanup);
 }
 
 function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
@@ -354,7 +394,13 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'no-store'
       });
-      fs.createReadStream(filePath, { start, end }).pipe(res);
+      const stream = fs.createReadStream(filePath, { start, end });
+      stream.on('error', () => {
+        if (!res.headersSent) {
+          streamContinuousFallbackWav(resolveCanonicalRadioChannel(req.query?.ch), req, res);
+        }
+      });
+      stream.pipe(res);
       return;
     }
   }
@@ -365,7 +411,13 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'no-store'
   });
-  fs.createReadStream(filePath, { start: startByte }).pipe(res);
+  const stream = fs.createReadStream(filePath, { start: startByte });
+  stream.on('error', () => {
+    if (!res.headersSent) {
+      streamContinuousFallbackWav(resolveCanonicalRadioChannel(req.query?.ch), req, res);
+    }
+  });
+  stream.pipe(res);
 }
 
 function createSimProtocolEngine(options = {}) {
@@ -594,7 +646,7 @@ function createMicroExpressApp() {
         return res;
       };
       res.json = (payload) => {
-        if (res.headersSent) return;
+        if (res.headersSent || res.writableEnded) return;
         const body = JSON.stringify(payload);
         res.writeHead(res.statusCode || 200, {
           'Content-Type': 'application/json; charset=utf-8',
@@ -603,14 +655,14 @@ function createMicroExpressApp() {
         res.end(body);
       };
       res.send = (text) => {
-        if (res.headersSent) return;
+        if (res.headersSent || res.writableEnded) return;
         res.writeHead(res.statusCode || 200, {
           'Content-Type': 'text/plain; charset=utf-8'
         });
         res.end(String(text ?? ''));
       };
       res.sendFile = (filePath) => {
-        if (res.headersSent) return;
+        if (res.headersSent || res.writableEnded) return;
         const ext = path.extname(filePath).toLowerCase();
         const mime = ext === '.html' ? 'text/html; charset=utf-8' : 'application/octet-stream';
         res.writeHead(res.statusCode || 200, { 'Content-Type': mime });
@@ -666,7 +718,7 @@ function createMicroExpressApp() {
         return;
       }
 
-      if (!res.headersSent) {
+      if (!res.headersSent && !res.writableEnded) {
         res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, message: 'Not Found' }));
       }
@@ -681,7 +733,7 @@ const server = http.createServer(
     : (req, res) => {
         app.handleHttp(req, res).catch((err) => {
           console.error('[SERVER] Request handler error:', err);
-          if (!res.headersSent) {
+          if (!res.headersSent && !res.writableEnded) {
             res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
             res.end(JSON.stringify({ ok: false, message: 'خطأ داخلي في الخادم' }));
           }
@@ -845,13 +897,7 @@ app.get('/api/radio/stream', (req, res) => {
     } catch (_) {}
   }
 
-  const fallbackWav = buildContinuousCarrierWavChunk(ch, 8, 8000);
-  res.writeHead(200, {
-    'Content-Type': 'audio/wav',
-    'Content-Length': fallbackWav.length,
-    'Cache-Control': 'no-store'
-  });
-  res.end(fallbackWav);
+  streamContinuousFallbackWav(ch, req, res);
 });
 
 // نبض مراقبة ذاتي داخلي لبقاء ساعة البث الموحّدة نشطة ومستقرة دون توقف 24/7
@@ -992,7 +1038,7 @@ app.use(async (req, res, next) => {
   const query = parsedUrl.searchParams;
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const sendJson = (code, payload) => {
-    if (res.headersSent) return true;
+    if (res.headersSent || res.writableEnded) return true;
     res.status(code).json(payload);
     return true;
   };
@@ -1065,7 +1111,7 @@ app.use(async (req, res, next) => {
     }
   } catch (err) {
     console.error('[SERVER] Route delegation error:', err);
-    if (!res.headersSent) {
+    if (!res.headersSent && !res.writableEnded) {
       return res.status(500).json({ ok: false, error: 'خطأ داخلي في معالجة الطلب' });
     }
     return;

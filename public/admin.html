@@ -108,7 +108,6 @@
     }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
     .stat-box {
       background: #06101d;
       border: 1px solid var(--border);
@@ -226,7 +225,6 @@
   </header>
 
   <main class="wrap">
-    <!-- شريط التحكم العلوي: رمز الإدارة + معاينة وفتح شاشة العملاء + تحديث البيانات -->
     <section class="card">
       <div class="grid-2">
         <div>
@@ -245,14 +243,13 @@
 
       <div id="clientPreviewBox" class="hidden">
         <div class="row" style="justify-content:space-between;">
-          <span style="font-size:12.5px;color:#67e8f9;font-weight:700;">معاينة حية لشاشة العملاء (/client)</span>
+          <span style="font-size:12.5px;color:#67e8f9;font-weight:700;">معاينة شاشة العملاء (بدون بيانات أو أرقام افتراضية)</span>
           <button type="button" class="sec" id="closePreviewBtn" style="padding:5px 10px;font-size:11.5px;">إغلاق المعاينة</button>
         </div>
         <iframe id="clientPreviewFrame" class="preview-frame" title="معاينة شاشة العملاء"></iframe>
       </div>
     </section>
 
-    <!-- تبويبات الإدارة -->
     <nav class="nav-tabs" id="adminTabs">
       <button type="button" class="nav-tab active" data-panel="panel-stats">الإحصاءات والرقابة الحية</button>
       <button type="button" class="nav-tab" data-panel="panel-cards">البطاقات والفئات والأرقام الخاصة</button>
@@ -261,7 +258,6 @@
       <button type="button" class="nav-tab" data-panel="panel-orders-reports">الطلبات والاستعادة والتقارير</button>
     </nav>
 
-    <!-- 1. الإحصاءات الحية (مثل البورصة تزايد / نقصان) + الرقابة على الأرقام -->
     <section id="panel-stats" class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <h2 class="sec-title" style="margin:0;">الإحصاءات الحية (تزايد / نقصان مثل البورصة)</h2>
@@ -313,7 +309,6 @@
       </div>
     </section>
 
-    <!-- 2. إصدار البطاقات والفئات (POP, BET, T3, VIP, SPECIAL) والأرقام الخاصة -->
     <section id="panel-cards" class="card hidden">
       <h2 class="sec-title">إصدار البطاقات والفئات والأرقام الخاصة (1–200 / 88...)</h2>
       <div class="grid-2">
@@ -359,7 +354,6 @@
       </div>
     </section>
 
-    <!-- 3. الصلاحيات وإيقاف بنود محددة عند المشكلة -->
     <section id="panel-permissions" class="card hidden">
       <h2 class="sec-title">صلاحيات الإدارة وإيقاف أو تشغيل أي بند عند الحاجة</h2>
       <div class="box-soft">
@@ -420,7 +414,6 @@
       <div id="permStatusMsg" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
     </section>
 
-    <!-- 4. الراديو والبث والسنترال والصيانة -->
     <section id="panel-radio-broadcast" class="card hidden">
       <h2 class="sec-title">راديو سند وقنوات البث والترددات</h2>
       <div class="box-soft">
@@ -500,7 +493,6 @@
       <div id="broadcastMsgBox" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
     </section>
 
-    <!-- 5. الطلبات والاستعادة والتقارير -->
     <section id="panel-orders-reports" class="card hidden">
       <h2 class="sec-title">طلبات الاشتراك والاستعادة والتقارير الفورية / 24 ساعة</h2>
       <div class="row">
@@ -826,7 +818,6 @@
         }
       }
 
-      // تبويبات الإدارة
       document.querySelectorAll('#adminTabs .nav-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('#adminTabs .nav-tab').forEach((b) => b.classList.remove('active'));
@@ -838,14 +829,15 @@
         });
       });
 
-      // معاينة وفتح شاشة العملاء
+      // معاينة نظيفة بدون أي أرقام افتراضية مثل 88100001
       document.getElementById('previewClientBtn').addEventListener('click', () => {
         const box = document.getElementById('clientPreviewBox');
         const frame = document.getElementById('clientPreviewFrame');
-        frame.src = '/client';
+        frame.src = '/client?preview=1&clean=1';
         box.classList.remove('hidden');
       });
       document.getElementById('closePreviewBtn').addEventListener('click', () => {
+        document.getElementById('clientPreviewFrame').src = 'about:blank';
         document.getElementById('clientPreviewBox').classList.add('hidden');
       });
       document.getElementById('openClientBtn').addEventListener('click', () => {
@@ -853,7 +845,6 @@
       });
       document.getElementById('refreshOverviewBtn').addEventListener('click', () => loadOverview(false));
 
-      // إصدار البطاقات والأرقام الخاصة
       document.getElementById('issueCardBtn').addEventListener('click', async () => {
         const subscriberName = (document.getElementById('issueNameInp').value || '').trim() || 'مشترك سند';
         const tier = document.getElementById('issueTierSel').value;
@@ -884,7 +875,6 @@
         loadOverview(true);
       });
 
-      // حفظ الصلاحيات وإيقاف البنود
       document.getElementById('savePermissionsBtn').addEventListener('click', async () => {
         const exemptList = (document.getElementById('exemptCountriesInp').value || '')
           .split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
@@ -919,7 +909,6 @@
         loadOverview(true);
       });
 
-      // الراديو والبث والسنترال والصيانة
       document.getElementById('admPlayRadioBtn').addEventListener('click', () => {
         const ch = currentPlayingChannel || { id: 'sanad-radio', name: 'راديو سند -- SANAD Radio', streamUrl: '' };
         const src = ch.streamUrl && ch.streamUrl.trim()
@@ -1024,7 +1013,6 @@
         loadOverview(false);
       });
 
-      // التقارير
       async function runReport(mode) {
         const res = await fetch('/api/admin/report', {
           method: 'POST',

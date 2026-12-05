@@ -1,76 +1,490 @@
-{
-  "brandName": "SANAD AI",
-  "brandTitleAr": "SANAD AI · راديو سند الذكي العالمي",
-  "brandTitleEn": "SANAD AI · Global Smart Audio Broadcast",
-  "codeGuideAudioUrl": "/radio/guide-code.mp3",
-  "codeGuideAudioUrlEn": "/radio/guide-code-en.mp3",
-  "autoPlayFolderTracks": true,
-  "sequentialNoMix": true,
-  "preventForcedSkip": true,
-  "folderTracks": [
-    "/radio/track-01.mp3"
-  ],
-  "anthemTracks": [],
-  "channels": [
-    {
-      "id": "sanad-fm-global",
-      "code": "SND-AI-01",
-      "freq": "SANAD AI · البث الذكي والمقاطع الصوتية",
-      "frequency": "SANAD AI LIVE",
-      "country": "GLOBAL",
-      "partnerType": "sanad_ai",
-      "name": "SANAD AI · راديو سند الذكي العالمي",
-      "url": "/radio/track-01.mp3",
-      "streamUrl": "/radio/track-01.mp3",
-      "autoQueue": true,
-      "loopSingle": true,
-      "enabled": true,
-      "kind": "sanad_live"
-    },
-    {
-      "id": "sanad-quran-24",
-      "code": "QRN-02",
-      "freq": "القناة الثانية · القرآن الكريم (بث مباشر)",
-      "frequency": "LIVE STREAM",
-      "country": "GLOBAL",
-      "partnerType": "live_stream",
-      "name": "إذاعة القرآن الكريم المباشرة",
-      "url": "https://n01.radiojar.com/8s5u5tpdtwzuv",
-      "streamUrl": "https://n01.radiojar.com/8s5u5tpdtwzuv",
-      "autoQueue": false,
-      "loopSingle": false,
-      "enabled": true,
-      "kind": "quran_live"
-    },
-    {
-      "id": "sanad-partner-03",
-      "code": "PARTNER-03",
-      "freq": "تعاقد إذاعي / تردد معتمد",
-      "frequency": "00.0 FM",
-      "country": "INTL",
-      "partnerType": "partner_fm",
-      "name": "قناة الشركاء والترددات · سند",
-      "url": "/radio/track-01.mp3",
-      "streamUrl": "/radio/track-01.mp3",
-      "autoQueue": true,
-      "loopSingle": true,
-      "enabled": true,
-      "kind": "partner_fm"
-    },
-    {
-      "id": "sanad-anthems-03",
-      "code": "NSH-03",
-      "freq": "القناة الثالثة · أناشيد ومقاطع مختارة",
-      "frequency": "AUDIO STREAM",
-      "country": "GLOBAL",
-      "partnerType": "sanad_ai",
-      "name": "مقاطع وأناشيد · SANAD AI",
-      "url": "/radio/track-01.mp3",
-      "streamUrl": "/radio/track-01.mp3",
-      "autoQueue": true,
-      "loopSingle": true,
-      "enabled": true,
-      "kind": "anthems_live"
+(() => {
+  'use strict';
+
+  const DEFAULT_CONFIG = {
+    brandName: 'SANAD AI',
+    brandTitleAr: 'SANAD AI · راديو سند الذكي العالمي',
+    brandTitleEn: 'SANAD AI · Global Smart Audio Broadcast',
+    codeGuideAudioUrl: '/radio/guide-code.mp3',
+    codeGuideAudioUrlEn: '/radio/guide-code-en.mp3',
+    autoPlayFolderTracks: true,
+    sequentialNoMix: true,
+    preventForcedSkip: true,
+    folderTracks: ['/radio/track-01.mp3'],
+    anthemTracks: [],
+    channels: [
+      {
+        id: 'sanad-fm-global',
+        code: 'SND-AI-01',
+        freq: 'SANAD AI · البث الذكي والمقاطع الصوتية',
+        frequency: 'SANAD AI LIVE',
+        country: 'GLOBAL',
+        partnerType: 'sanad_ai',
+        name: 'SANAD AI · راديو سند الذكي العالمي',
+        url: '/radio/track-01.mp3',
+        streamUrl: '/radio/track-01.mp3',
+        autoQueue: true,
+        loopSingle: true,
+        enabled: true,
+        kind: 'sanad_live'
+      },
+      {
+        id: 'sanad-quran-24',
+        code: 'QRN-02',
+        freq: 'القناة الثانية · القرآن الكريم (بث مباشر)',
+        frequency: 'LIVE STREAM',
+        country: 'GLOBAL',
+        partnerType: 'live_stream',
+        name: 'إذاعة القرآن الكريم المباشرة',
+        url: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
+        streamUrl: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
+        autoQueue: false,
+        loopSingle: false,
+        enabled: true,
+        kind: 'quran_live'
+      },
+      {
+        id: 'sanad-partner-03',
+        code: 'PARTNER-03',
+        freq: 'تعاقد إذاعي / تردد معتمد',
+        frequency: '00.0 FM',
+        country: 'INTL',
+        partnerType: 'partner_fm',
+        name: 'قناة الشركاء والترددات · سند',
+        url: '/radio/track-01.mp3',
+        streamUrl: '/radio/track-01.mp3',
+        autoQueue: true,
+        loopSingle: true,
+        enabled: true,
+        kind: 'partner_fm'
+      },
+      {
+        id: 'sanad-anthems-03',
+        code: 'NSH-03',
+        freq: 'القناة الثالثة · أناشيد ومقاطع مختارة',
+        frequency: 'AUDIO STREAM',
+        country: 'GLOBAL',
+        partnerType: 'sanad_ai',
+        name: 'مقاطع وأناشيد · SANAD AI',
+        url: '/radio/track-01.mp3',
+        streamUrl: '/radio/track-01.mp3',
+        autoQueue: true,
+        loopSingle: true,
+        enabled: true,
+        kind: 'anthems_live'
+      }
+    ]
+  };
+
+  class SanadBroadcastEngine {
+    constructor(rawConfig = {}, options = {}) {
+      this.config = this._normalizeConfig(rawConfig);
+      this.options = options;
+      this.audio = options.audioElement || new Audio();
+      this.audio.preload = 'auto';
+      this.audio.crossOrigin = 'anonymous';
+
+      this.activeChannelId = null;
+      this.playlist = [];
+      this.currentIndex = 0;
+      this.isPlaying = false;
+      this.isTransitioning = false;
+      this.retryCount = 0;
+      this.maxRetries = 4;
+      this.reconnectTimer = null;
+      this.clockTimer = null;
+      this.trackDurations = new Map(); // url -> seconds
+      this.listeners = new Set();
+      this.aiLog = [];
+
+      this._bindAudioEvents();
+      this._start24x7Ticker();
+
+      const firstChannel = this.getChannels()[0];
+      if (firstChannel) {
+        this.selectChannel(firstChannel.id, { autoplay: false });
+      }
     }
-  ]
-}
+
+    _normalizeConfig(cfg) {
+      const merged = Object.assign({}, DEFAULT_CONFIG, cfg || {});
+      merged.folderTracks = Array.isArray(merged.folderTracks) && merged.folderTracks.length
+        ? merged.folderTracks.filter(Boolean)
+        : ['/radio/track-01.mp3'];
+      merged.anthemTracks = Array.isArray(merged.anthemTracks)
+        ? merged.anthemTracks.filter(Boolean)
+        : [];
+      merged.channels = Array.isArray(merged.channels) && merged.channels.length
+        ? merged.channels.filter((ch) => ch && ch.enabled !== false)
+        : DEFAULT_CONFIG.channels;
+      return merged;
+    }
+
+    subscribe(fn) {
+      this.listeners.add(fn);
+      fn(this.getSnapshot());
+      return () => this.listeners.delete(fn);
+    }
+
+    _emit() {
+      const snap = this.getSnapshot();
+      for (const fn of this.listeners) {
+        try { fn(snap); } catch (_) {}
+      }
+    }
+
+    _aiAdvisor(eventType, detail) {
+      const entry = {
+        ts: new Date().toISOString(),
+        eventType,
+        detail
+      };
+      this.aiLog.unshift(entry);
+      if (this.aiLog.length > 30) this.aiLog.pop();
+
+      // مساعد ذكاء اصطناعي تشخيصي يراقب المسارات ويدير التعافي التلقائي
+      if (eventType === 'MEDIA_ERROR') {
+        const ch = this.getActiveChannel();
+        const currentUrl = this.playlist[this.currentIndex] || '';
+        const fallbackUrl = this.config.folderTracks[0] || '/radio/track-01.mp3';
+
+        if (currentUrl !== fallbackUrl) {
+          this._aiAdvisor('AI_RECOVERY_SWITCH', {
+            reason: 'فشل الوصول للبث المباشر الخارجي أو تعثر المسار، التحويل التلقائي إلى المسار المعتمد دون خلط',
+            from: currentUrl,
+            to: fallbackUrl,
+            channel: ch && ch.id
+          });
+          this.playlist = [fallbackUrl];
+          this.currentIndex = 0;
+          this._loadAndPlayCurrent(true);
+          return;
+        }
+
+        if (this.retryCount < this.maxRetries) {
+          this.retryCount += 1;
+          const delayMs = Math.min(10000, 1500 * Math.pow(1.6, this.retryCount - 1));
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = setTimeout(() => {
+            if (!this.isPlaying) return;
+            this._loadAndPlayCurrent(true);
+          }, delayMs);
+        }
+      }
+    }
+
+    getChannels() {
+      return this.config.channels;
+    }
+
+    getActiveChannel() {
+      return this.config.channels.find((c) => c.id === this.activeChannelId) || this.config.channels[0] || null;
+    }
+
+    _buildPlaylistForChannel(channel) {
+      if (!channel) return [];
+      const primaryUrl = channel.streamUrl || channel.url || '';
+      const isExternalLive = /^https?:\/\//i.test(primaryUrl);
+
+      if (isExternalLive && channel.partnerType === 'live_stream') {
+        return [primaryUrl];
+      }
+
+      if (channel.kind === 'anthems_live' && this.config.anthemTracks.length > 0) {
+        return [...this.config.anthemTracks];
+      }
+
+      if (this.config.autoPlayFolderTracks) {
+        const list = [];
+        if (primaryUrl && !this.config.folderTracks.includes(primaryUrl)) {
+          list.push(primaryUrl);
+        }
+        for (const t of this.config.folderTracks) {
+          if (!list.includes(t)) list.push(t);
+        }
+        return list.length ? list : ['/radio/track-01.mp3'];
+      }
+
+      return primaryUrl ? [primaryUrl] : [...this.config.folderTracks];
+    }
+
+    /**
+     * حساب نقطة الدخول الافتراضية للبث المستمر 24/7
+     * يحافظ على الترتيب التسلسلي دون خلط ويمنح إحساس البث الحي المستمر
+     */
+    _compute24x7Position(playlist) {
+      if (!playlist.length) return { index: 0, offsetSec: 0 };
+      if (playlist.length === 1) {
+        const url = playlist[0];
+        const dur = this.trackDurations.get(url);
+        if (dur && Number.isFinite(dur) && dur > 5) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          return { index: 0, offsetSec: nowSec % Math.floor(dur) };
+        }
+        return { index: 0, offsetSec: 0 };
+      }
+
+      const avgTrackSec = 180;
+      const cycleSec = playlist.length * avgTrackSec;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const posInCycle = nowSec % cycleSec;
+      const index = Math.floor(posInCycle / avgTrackSec) % playlist.length;
+      const offsetSec = posInCycle % avgTrackSec;
+      return { index, offsetSec };
+    }
+
+    selectChannel(channelId, { autoplay = true } = {}) {
+      const channel = this.config.channels.find((c) => c.id === channelId);
+      if (!channel) return;
+
+      clearTimeout(this.reconnectTimer);
+      this.retryCount = 0;
+      this.activeChannelId = channel.id;
+      this.playlist = this._buildPlaylistForChannel(channel);
+
+      const pos = this._compute24x7Position(this.playlist);
+      this.currentIndex = pos.index;
+
+      this._aiAdvisor('CHANNEL_SELECTED', {
+        channelId: channel.id,
+        code: channel.code,
+        playlist: this.playlist,
+        startIndex: this.currentIndex
+      });
+
+      this._loadAndPlayCurrent(autoplay, pos.offsetSec);
+      this._emit();
+    }
+
+    _loadAndPlayCurrent(shouldPlay, preferredOffsetSec = 0) {
+      const url = this.playlist[this.currentIndex];
+      if (!url) return;
+
+      this.isTransitioning = true;
+      if (this.audio.src !== new URL(url, window.location.origin).href) {
+        this.audio.src = url;
+        this.audio.load();
+      }
+
+      const applyOffsetAndPlay = () => {
+        if (!this.isTransitioning) return;
+        this.isTransitioning = false;
+
+        if (Number.isFinite(this.audio.duration) && this.audio.duration > 1) {
+          this.trackDurations.set(url, this.audio.duration);
+          if (preferredOffsetSec > 0 && preferredOffsetSec < this.audio.duration - 2) {
+            try { this.audio.currentTime = preferredOffsetSec; } catch (_) {}
+          }
+        }
+
+        if (shouldPlay) {
+          this.play();
+        } else {
+          this._emit();
+        }
+      };
+
+      const onMeta = () => {
+        this.audio.removeEventListener('loadedmetadata', onMeta);
+        applyOffsetAndPlay();
+      };
+
+      if (this.audio.readyState >= 1) {
+        applyOffsetAndPlay();
+      } else {
+        this.audio.addEventListener('loadedmetadata', onMeta, { once: true });
+      }
+    }
+
+    async play() {
+      const ch = this.getActiveChannel();
+      if (!ch) return;
+
+      if (!this.audio.src) {
+        this._loadAndPlayCurrent(false);
+      }
+
+      try {
+        await this.audio.play();
+        this.isPlaying = true;
+        this.retryCount = 0;
+        this._aiAdvisor('PLAYBACK_STARTED', {
+          channelId: ch.id,
+          track: this.playlist[this.currentIndex]
+        });
+      } catch (err) {
+        this.isPlaying = false;
+        this._aiAdvisor('AUTOPLAY_OR_PLAY_BLOCKED', {
+          message: err && err.message ? err.message : 'يتطلب تفاعل المستخدم لبدء الصوت'
+        });
+      }
+      this._emit();
+    }
+
+    pause() {
+      try {
+        this.audio.pause();
+      } catch (_) {}
+      this.isPlaying = false;
+      this._aiAdvisor('PLAYBACK_PAUSED', { channelId: this.activeChannelId });
+      this._emit();
+    }
+
+    togglePlay() {
+      if (this.isPlaying || !this.audio.paused) {
+        this.pause();
+      } else {
+        this.play();
+      }
+    }
+
+    /**
+     * الانتقال التسلسلي التالي بدون خلط أو تداخل
+     * يحترم preventForcedSkip عند الاستدعاء اليدوي غير المصرح به
+     */
+    nextTrack({ forcedByUser = false } = {}) {
+      if (forcedByUser && this.config.preventForcedSkip) {
+        this._aiAdvisor('SKIP_GUARD_ACTIVE', {
+          message: 'تم الإبقاء على التسلسل الطبيعي للبث وفق سياسة preventForcedSkip'
+        });
+        return;
+      }
+
+      const ch = this.getActiveChannel();
+      if (!this.playlist.length) return;
+
+      // في sequentialNoMix: نضمن إيقاف المسار الحالي بالكامل قبل تحميل التالي
+      try {
+        this.audio.pause();
+      } catch (_) {}
+
+      if (this.playlist.length === 1) {
+        this.currentIndex = 0;
+        try { this.audio.currentTime = 0; } catch (_) {}
+        this._loadAndPlayCurrent(this.isPlaying, 0);
+        return;
+      }
+
+      if (ch && ch.loopSingle && this.playlist.length === 1) {
+        this.currentIndex = 0;
+      } else {
+        this.currentIndex = (this.currentIndex + 1) % this.playlist.length;
+      }
+
+      this._loadAndPlayCurrent(this.isPlaying, 0);
+      this._emit();
+    }
+
+    async playGuide(lang = 'ar') {
+      const guideUrl = lang === 'en'
+        ? (this.config.codeGuideAudioUrlEn || this.config.codeGuideAudioUrl)
+        : this.config.codeGuideAudioUrl;
+      if (!guideUrl) return;
+
+      const prevChannel = this.activeChannelId;
+      const wasPlaying = this.isPlaying;
+
+      try {
+        this.audio.pause();
+        this.audio.src = guideUrl;
+        this.audio.load();
+        await this.audio.play();
+        this.isPlaying = true;
+        this._aiAdvisor('GUIDE_AUDIO_PLAYING', { guideUrl, lang });
+
+        this.audio.addEventListener('ended', () => {
+          if (prevChannel) {
+            this.selectChannel(prevChannel, { autoplay: wasPlaying });
+          }
+        }, { once: true });
+      } catch (err) {
+        this._aiAdvisor('GUIDE_AUDIO_ERROR', {
+          guideUrl,
+          error: err && err.message ? err.message : 'تعذر تشغيل الدليل الصوتي'
+        });
+      }
+      this._emit();
+    }
+
+    _bindAudioEvents() {
+      this.audio.addEventListener('ended', () => {
+        // انتهاء المقطع الحالي -> انتقال تسلسلي نظيف بدون أي مزج صوتي
+        this.nextTrack({ forcedByUser: false });
+      });
+
+      this.audio.addEventListener('playing', () => {
+        this.isPlaying = true;
+        this._emit();
+      });
+
+      this.audio.addEventListener('pause', () => {
+        if (!this.isTransitioning) {
+          this.isPlaying = false;
+          this._emit();
+        }
+      });
+
+      this.audio.addEventListener('timeupdate', () => {
+        if (Number.isFinite(this.audio.duration) && this.audio.duration > 0) {
+          const url = this.playlist[this.currentIndex];
+          if (url) this.trackDurations.set(url, this.audio.duration);
+        }
+        this._emit();
+      });
+
+      this.audio.addEventListener('error', () => {
+        this._aiAdvisor('MEDIA_ERROR', {
+          src: this.audio.currentSrc || this.playlist[this.currentIndex] || '',
+          code: this.audio.error ? this.audio.error.code : 0
+        });
+        this._emit();
+      });
+    }
+
+    _start24x7Ticker() {
+      clearInterval(this.clockTimer);
+      this.clockTimer = setInterval(() => {
+        this._emit();
+      }, 1000);
+    }
+
+    getSnapshot() {
+      const ch = this.getActiveChannel();
+      const currentTrack = this.playlist[this.currentIndex] || '';
+      const currentTime = Number.isFinite(this.audio.currentTime) ? this.audio.currentTime : 0;
+      const duration = Number.isFinite(this.audio.duration) ? this.audio.duration : 0;
+
+      return {
+        brandName: this.config.brandName,
+        brandTitleAr: this.config.brandTitleAr,
+        brandTitleEn: this.config.brandTitleEn,
+        activeChannel: ch,
+        channels: this.config.channels,
+        currentTrack,
+        playlist: this.playlist,
+        currentIndex: this.currentIndex,
+        isPlaying: this.isPlaying,
+        currentTime,
+        duration,
+        live24x7Utc: new Date().toISOString(),
+        rules: {
+          autoPlayFolderTracks: this.config.autoPlayFolderTracks,
+          sequentialNoMix: this.config.sequentialNoMix,
+          preventForcedSkip: this.config.preventForcedSkip
+        },
+        aiLatest: this.aiLog[0] || null,
+        aiLog: this.aiLog
+      };
+    }
+
+    destroy() {
+      clearInterval(this.clockTimer);
+      clearTimeout(this.reconnectTimer);
+      try { this.audio.pause(); } catch (_) {}
+      this.listeners.clear();
+    }
+  }
+
+  window.SanadBroadcastEngine = SanadBroadcastEngine;
+  window.SANAD_RADIO_DEFAULT_CONFIG = DEFAULT_CONFIG;
+})();

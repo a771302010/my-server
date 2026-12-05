@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
-  <title>سند -- شاشة استخدام العملاء (/client)</title>
+  <title>SANAD PROTOCOL -- سند | شاشة استخدام العملاء (/client)</title>
   <style>
     :root {
       --bg: #070c16;
@@ -45,16 +45,18 @@
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
-      background: #0d9488;
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      border: 1px solid rgba(94, 234, 212, 0.45);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
+      font-weight: 900;
       font-size: 16px;
       color: #fff;
+      flex-shrink: 0;
     }
     .brand-name { margin: 0; font-size: 15px; font-weight: 800; }
     .brand-sub { font-size: 11.5px; color: #5eead4; }
@@ -114,6 +116,7 @@
       border: 1px solid var(--border);
       font-size: 12px;
       cursor: pointer;
+      margin-top: 4px;
     }
     .line-chip.active { border-color: #2dd4bf; background: rgba(13, 148, 136, 0.2); }
     .chat-grid { display: grid; grid-template-columns: 240px 1fr; gap: 10px; }
@@ -185,13 +188,14 @@
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <div class="brand-logo">س</div>
+      <div class="brand-logo" id="brandMarkIcon" aria-label="SANAD PROTOCOL">س</div>
       <div>
-        <h1 class="brand-name" id="brandTitle">سند</h1>
-        <div class="brand-sub" id="brandSub">منظومة اتصال وأعمال وخدمات عالمية متكاملة</div>
+        <h1 class="brand-name" id="brandTitle">SANAD PROTOCOL -- سند</h1>
+        <div class="brand-sub" id="brandSub">بروتوكول ومنظومة اتصال وأعمال وخدمات عالمية متكاملة</div>
       </div>
     </div>
     <div class="top-actions">
+      <button type="button" class="gold" id="shareIconLinkBtn" style="padding:5px 10px;font-size:12px;">مشاركة</button>
       <button type="button" class="sec" id="resetScreenBtn" style="padding:5px 10px;font-size:12px;">إعادة ضبط الشاشة</button>
       <select id="langSel" aria-label="Language" style="width:auto;margin:0;padding:5px 8px;font-size:12px;">
         <option value="ar">العربية</option>
@@ -230,6 +234,7 @@
       </div>
 
       <div id="dispatchReceiptBox" class="box-soft" style="margin-top:8px;margin-bottom:0;font-size:12.5px;color:#99f6e4;"></div>
+      <div id="shareNoticeBox" class="box-soft hidden" style="margin-top:8px;margin-bottom:0;font-size:12.5px;color:#fde68a;"></div>
       <div id="resetNoticeBox" class="box-soft hidden" style="margin-top:8px;margin-bottom:0;font-size:12.5px;color:#fde68a;"></div>
       <div id="linesSwitcher" style="margin-top:8px;"></div>
 
@@ -272,7 +277,10 @@
     </div>
 
     <section id="tab-chats" class="card">
-      <h2 class="sec-title" id="tChats">الدردشات والمجموعات والترجمة المباشرة الرسمية</h2>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <h2 class="sec-title" id="tChats" style="margin:0;">الدردشات والمجموعات والترجمة المباشرة الرسمية</h2>
+        <span class="pill" id="chatChannelStatus">قناة البروتوكول جاهزة</span>
+      </div>
       <div class="row" style="margin-top:0;margin-bottom:10px;">
         <input id="chatSearch" type="search" placeholder="بحث في المحادثات..." style="flex:1 1 180px;margin-top:0;" />
         <select id="translateTargetLang" style="width:auto;margin-top:0;padding:8px 10px;font-size:12px;">
@@ -291,7 +299,7 @@
       <div id="createGroupPanel" class="box-soft hidden">
         <div class="grid-2">
           <input id="grpNameInp" type="text" placeholder="اسم المجموعة" />
-          <input id="grpMembersInp" class="ltr" type="text" placeholder="88907820" />
+          <input id="grpMembersInp" class="ltr" type="text" placeholder="رقم عضو أو مجموعة (اختياري)" />
         </div>
         <div class="row">
           <button type="button" id="saveGrpBtn">إنشاء</button>
@@ -304,7 +312,7 @@
         <div>
           <div style="margin-bottom:6px;font-size:13px;">
             <span>المحادثة: </span>
-            <strong id="activePeerTitle">شبكة سند العالمية</strong>
+            <strong id="activePeerTitle">القناة العامة</strong>
           </div>
           <div class="feed-box" id="msgFeed"></div>
           <div class="row">
@@ -318,7 +326,7 @@
     <section id="tab-calls" class="card hidden">
       <h2 class="sec-title" id="tCalls">المكالمات</h2>
       <div class="grid-2">
-        <input id="callNumInp" class="ltr" type="text" placeholder="88907820" />
+        <input id="callNumInp" class="ltr" type="text" placeholder="أدخل الرقم المستهدف" />
         <select id="callKindSel">
           <option value="audio">مكالمة صوتية</option>
           <option value="video">مكالمة مرئية</option>
@@ -406,14 +414,14 @@
       const STATE_KEY = 'sanad_v20_state';
 
       const I18N = {
-        ar: { dir: 'rtl', brand: 'سند', sub: 'منظومة اتصال وأعمال وخدمات عالمية متكاملة', chats: 'الدردشات', calls: 'المكالمات', ai: 'سند AI', biz: 'البورصة والأعمال', srv: 'الخدمات والراديو', online: 'متصل' },
-        en: { dir: 'ltr', brand: 'SANAD', sub: 'Integrated Global Communication, Bourse & Services', chats: 'Chats', calls: 'Calls', ai: 'Sanad AI', biz: 'Bourse & Business', srv: 'Services & Radio', online: 'Connected' },
-        zh: { dir: 'ltr', brand: 'SANAD', sub: '综合全球通信、证券与服务平台', chats: '聊天', calls: '通话', ai: 'Sanad AI', biz: '证券与商务', srv: '服务与广播', online: '已连接' },
-        fr: { dir: 'ltr', brand: 'SANAD', sub: 'Plateforme Globale : Communication, Bourse & Services', chats: 'Discussions', calls: 'Appels', ai: 'Sanad AI', biz: 'Bourse & Affaires', srv: 'Services & Radio', online: 'Connecté' },
-        es: { dir: 'ltr', brand: 'SANAD', sub: 'Plataforma Global de Comunicación, Bolsa y Servicios', chats: 'Chats', calls: 'Llamadas', ai: 'Sanad AI', biz: 'Bolsa y Negocios', srv: 'Servicios y Radio', online: 'Conectado' },
-        ru: { dir: 'ltr', brand: 'SANAD', sub: 'Единая система связи, биржи и сервисов', chats: 'Чаты', calls: 'Звонки', ai: 'Sanad AI', biz: 'Биржа и бизнес', srv: 'Сервисы и радио', online: 'На связи' },
-        tr: { dir: 'ltr', brand: 'SANAD', sub: 'Entegre Küresel İletişim, Borsa ve Hizmetler', chats: 'Sohbetler', calls: 'Aramalar', ai: 'Sanad AI', biz: 'Borsa ve İş', srv: 'Hizmetler ve Radyo', online: 'Bağlı' },
-        hi: { dir: 'ltr', brand: 'SANAD', sub: 'एकीकृत वैश्विक संचार, बाज़ार और सेवाएँ', chats: 'चैट', calls: 'कॉल', ai: 'Sanad AI', biz: 'बाज़ार और व्यापार', srv: 'सेवाएँ और रेडियो', online: 'जुड़ा हुआ' }
+        ar: { dir: 'rtl', brand: 'SANAD PROTOCOL -- سند', sub: 'بروتوكول ومنظومة اتصال وأعمال وخدمات عالمية متكاملة', chats: 'الدردشات', calls: 'المكالمات', ai: 'سند AI', biz: 'البورصة والأعمال', srv: 'الخدمات والراديو', online: 'متصل' },
+        en: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Integrated Global Communication, Bourse & Services Protocol', chats: 'Chats', calls: 'Calls', ai: 'Sanad AI', biz: 'Bourse & Business', srv: 'Services & Radio', online: 'Connected' },
+        zh: { dir: 'ltr', brand: 'SANAD PROTOCOL -- 综合平台', sub: '综合全球通信、证券与服务协议', chats: '聊天', calls: '通话', ai: 'Sanad AI', biz: '证券与商务', srv: '服务与广播', online: '已连接' },
+        fr: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Protocole Global : Communication, Bourse & Services', chats: 'Discussions', calls: 'Appels', ai: 'Sanad AI', biz: 'Bourse & Affaires', srv: 'Services & Radio', online: 'Connecté' },
+        es: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Protocolo Global de Comunicación, Bolsa y Servicios', chats: 'Chats', calls: 'Llamadas', ai: 'Sanad AI', biz: 'Bolsa y Negocios', srv: 'Servicios y Radio', online: 'Conectado' },
+        ru: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Единый протокол связи, биржи и сервисов', chats: 'Чаты', calls: 'Звонки', ai: 'Sanad AI', biz: 'Биржа и бизнес', srv: 'Сервисы и радио', online: 'На связи' },
+        tr: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'Entegre Küresel İletişim, Borsa ve Hizmet Protokolü', chats: 'Sohbetler', calls: 'Aramalar', ai: 'Sanad AI', biz: 'Borsa ve İş', srv: 'Hizmetler ve Radyo', online: 'Bağlı' },
+        hi: { dir: 'ltr', brand: 'SANAD PROTOCOL', sub: 'एकीकृत वैश्विक संचार, बाज़ार और सेवा प्रोटोकॉल', chats: 'चैट', calls: 'कॉल', ai: 'Sanad AI', biz: 'बाज़ार और व्यापार', srv: 'सेवाएँ और रेडियो', online: 'जुड़ा हुआ' }
       };
 
       let currentChannel = '';
@@ -430,26 +438,13 @@
       };
 
       let appState = {
-        activeThread: { id: 'grp-global', title: 'شبكة سند العالمية' },
+        activeThread: { id: 'grp-global', title: 'القناة العامة' },
         groups: [
-          { id: 'grp-global', name: 'شبكة سند العالمية', members: ['88100001', '88907820'] },
-          { id: 'grp-biz', name: 'منتدى المال والأعمال', members: ['88907820'] }
+          { id: 'grp-global', name: 'القناة العامة', members: [] },
+          { id: 'grp-biz', name: 'قسم المال والأعمال', members: [] }
         ],
-        contacts: [
-          { id: '88907820', name: 'المهندس دكتور عبد الله عسيلو', kind: 'sanad_88' },
-          { id: '88100002', name: 'مركز الخدمات', kind: 'sanad_88' }
-        ],
-        messages: [
-          {
-            id: 'm-init',
-            threadId: 'grp-global',
-            senderId: '88907820',
-            senderName: 'سند',
-            text: 'مرحباً بك في منظومة سند العالمية المتكاملة.',
-            formalTranslation: 'Formal Translation (EN): In official correspondence regarding this matter -- Welcome to the integrated Sanad global system.',
-            time: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
-          }
-        ],
+        contacts: [],
+        messages: [],
         services: {
           weather: '',
           marketNote: '',
@@ -509,14 +504,12 @@
         document.getElementById('hdrCode').textContent = active.code;
 
         const via = account.deliveryChannelLabel || (String(account.contact || '').includes('@') ? 'البريد الإلكتروني المسجّل' : 'رقم الجوال المسجّل');
-        const wText = account.welcomeMessage || 'شكراً لانضمامك إلى منظومة سند العالمية';
         const certNote = account.cardCertificate && account.cardCertificate.emailDispatchStatus
           ? `<div style="font-size:12px;color:#5eead4;margin-top:4px;">${esc(account.cardCertificate.emailDispatchStatus)}</div>`
           : '';
         document.getElementById('dispatchReceiptBox').innerHTML =
-          `<div style="font-weight:800;color:#fde68a;margin-bottom:4px;">${esc(wText)}</div>` +
-          `تم إرسال بيانات البطاقة وأحدث رمز تحقق عبر: <strong>${esc(via)}</strong> ` +
-          `(<span class="ltr">${esc(account.contact || '')}</span>) • الحالة: <strong>متصل</strong>` + certNote + `.`;
+          `قناة إرسال بيانات البطاقة وأحدث رمز تحقق: <strong>${esc(via)}</strong> ` +
+          `(<span class="ltr">${esc(account.contact || '')}</span>)` + certNote;
 
         const sw = document.getElementById('linesSwitcher');
         sw.innerHTML = (account.lines || []).map((ln, idx) => `
@@ -542,6 +535,35 @@
           : '';
       }
 
+      async function shareProtocolIconAndLink() {
+        const shareUrl = `${location.origin}/client`;
+        const shareTitle = 'SANAD PROTOCOL -- سند';
+        const shareText = 'SANAD PROTOCOL (سند) -- بوابة الاتصال والترجمة الرسمية والخدمات:';
+        const notice = document.getElementById('shareNoticeBox');
+
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+            notice.classList.remove('hidden');
+            notice.textContent = `تمت مشاركة رابط وأيقونة ${shareTitle} (${shareUrl}).`;
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+          }
+        } catch (_) {}
+        notice.classList.remove('hidden');
+        notice.innerHTML = `رابط المشاركة جاهز ومنسوخ: <span class="ltr"><strong>${esc(shareUrl)}</strong></span>`;
+      }
+
+      document.getElementById('shareIconLinkBtn').addEventListener('click', shareProtocolIconAndLink);
+      document.getElementById('brandMarkIcon').addEventListener('click', shareProtocolIconAndLink);
+
       function switchToTab(target) {
         document.querySelectorAll('.tab-item').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === target));
         ['tab-chats', 'tab-calls', 'tab-ai', 'tab-business', 'tab-services'].forEach((id) => {
@@ -554,7 +576,7 @@
         account.lang = 'ar';
         saveAcc();
         applyLanguage();
-        appState.activeThread = { id: 'grp-global', title: 'شبكة سند العالمية' };
+        appState.activeThread = { id: 'grp-global', title: 'القناة العامة' };
         saveState();
         document.getElementById('activePeerTitle').textContent = appState.activeThread.title;
         switchToTab('tab-chats');
@@ -609,8 +631,8 @@
         const q = (document.getElementById('chatSearch').value || '').trim().toLowerCase();
         const box = document.getElementById('peerList');
         const items = [
-          ...appState.groups.map((g) => ({ id: g.id, title: g.name, sub: `${(g.members || []).length}` })),
-          ...appState.contacts.map((c) => ({ id: c.id, title: c.name, sub: c.id }))
+          ...(appState.groups || []).map((g) => ({ id: g.id, title: g.name, sub: `${(g.members || []).length}` })),
+          ...(appState.contacts || []).map((c) => ({ id: c.id, title: c.name, sub: c.id }))
         ].filter((x) => !q || x.title.toLowerCase().includes(q) || String(x.id).toLowerCase().includes(q));
 
         box.innerHTML = items.map((x) => `
@@ -649,13 +671,13 @@
         const active = getActiveLine();
         const q = (document.getElementById('chatSearch').value || '').trim().toLowerCase();
         const trLang = document.getElementById('translateTargetLang').value;
-        const list = appState.messages.filter((m) =>
+        const list = (appState.messages || []).filter((m) =>
           m.threadId === appState.activeThread.id &&
           (!q || String(m.text || '').toLowerCase().includes(q) || String(m.senderName || '').toLowerCase().includes(q))
         );
         const feed = document.getElementById('msgFeed');
         if (!list.length) {
-          feed.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:20px;">لا توجد رسائل.</div>';
+          feed.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:20px;">لا توجد رسائل بعد في هذه المحادثة.</div>';
           return;
         }
         feed.innerHTML = list.map((m) => {
@@ -821,7 +843,11 @@
       });
 
       document.getElementById('callStartBtn').addEventListener('click', () => {
-        const num = (document.getElementById('callNumInp').value || '').trim() || '88907820';
+        const num = (document.getElementById('callNumInp').value || '').trim();
+        if (!num) {
+          document.getElementById('callStateBox').textContent = 'أدخل الرقم المستهدف لبدء المكالمة.';
+          return;
+        }
         const kind = document.getElementById('callKindSel').value === 'video' ? 'مرئية' : 'صوتية';
         document.getElementById('callStateBox').innerHTML = `اتصال (${kind}) → <strong class="ltr">${esc(num)}</strong>`;
       });
@@ -842,7 +868,7 @@
         const inp = document.getElementById('aiInp');
         const prompt = (inp.value || '').trim();
         const trLang = document.getElementById('translateTargetLang').value;
-        const ctx = appState.messages.slice(-6).map((m) => `${m.senderName}: ${m.text}`).join(' | ');
+        const ctx = (appState.messages || []).slice(-6).map((m) => `${m.senderName}: ${m.text}`).join(' | ');
         if (prompt) {
           pushAiBubble('أنت', prompt);
           inp.value = '';
@@ -874,9 +900,14 @@
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         try {
           ws = new WebSocket(`${proto}//${location.host}`);
-          ws.onopen = () => { document.getElementById('netPill').textContent = (I18N[account.lang] || I18N.ar).online; };
+          ws.onopen = () => {
+            const onlineText = (I18N[account.lang] || I18N.ar).online;
+            document.getElementById('netPill').textContent = onlineText;
+            document.getElementById('chatChannelStatus').textContent = `البروتوكول نشط • ${onlineText}`;
+          };
           ws.onclose = () => {
             document.getElementById('netPill').textContent = '...';
+            document.getElementById('chatChannelStatus').textContent = 'إعادة ربط البروتوكول...';
             setTimeout(connectWs, 3000);
           };
           ws.onmessage = (ev) => {
@@ -899,7 +930,7 @@
               }
               if (pkt.type === 'chat_message' && pkt.message) {
                 const active = getActiveLine();
-                const exists = appState.messages.some((m) => m.id && m.id === pkt.message.id);
+                const exists = (appState.messages || []).some((m) => m.id && m.id === pkt.message.id);
                 if (!exists && pkt.message.senderId !== active.cardNumber) {
                   appState.messages.push(pkt.message);
                   saveState();
@@ -926,7 +957,7 @@
             }
             if (Array.isArray(data.messages) && data.messages.length) {
               const mapById = new Map();
-              [...appState.messages, ...data.messages].forEach((m) => {
+              [...(appState.messages || []), ...data.messages].forEach((m) => {
                 if (m && m.id) mapById.set(m.id, m);
               });
               appState.messages = Array.from(mapById.values()).slice(-500);

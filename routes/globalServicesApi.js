@@ -207,8 +207,9 @@ function formatHoursToHHMM(decimalHours) {
 
 function computeSolarPrayerTimings(region, date = new Date()) {
   const safeRegion = normalizeRegionContext(region);
-  const startOfYear = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-  const dayOfYear = Math.floor((date - startOfYear) / 86400000) + 1;
+  const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+  const startOfYear = new Date(Date.UTC(safeDate.getUTCFullYear(), 0, 1));
+  const dayOfYear = Math.floor((safeDate - startOfYear) / 86400000) + 1;
 
   const rad = Math.PI / 180;
   const deg = 180 / Math.PI;
@@ -218,7 +219,7 @@ function computeSolarPrayerTimings(region, date = new Date()) {
   const eotMinutes = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
   const declRad = 23.44 * rad * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 365);
 
-  const tzOffset = getTimezoneOffsetHours(safeRegion.timezone, date);
+  const tzOffset = getTimezoneOffsetHours(safeRegion.timezone, safeDate);
   const solarNoon = 12 + tzOffset - safeRegion.lon / 15 - eotMinutes / 60;
 
   const hourAngleForAngle = (angleDeg) => {

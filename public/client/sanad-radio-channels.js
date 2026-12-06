@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  window.SANAD_RADIO_DATA = {
+  const SANAD_RADIO_DATA = {
     protocol: {
       name: 'SRCP',
       version: '1.0',
@@ -9,10 +9,10 @@
     },
 
     sanadProgramQueue: [
-      { step: 1, title: 'راديو سند -- البث المتواصل', url: '/radio/track-01.mp3' },
-      { step: 2, title: 'راديو سند -- البث المتواصل', url: '/radio/track-02.mp3' },
-      { step: 3, title: 'راديو سند -- البث المتواصل', url: '/radio/track-03.mp3' },
-      { step: 4, title: 'راديو سند -- البث المتواصل', url: '/radio/track-04.mp3' }
+      { step: 1, title: 'راديو سند -- البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
+      { step: 2, title: 'راديو سند -- البث المتواصل (المقطع 02)', url: '/radio/track-02.mp3' },
+      { step: 3, title: 'راديو سند -- البث المتواصل (المقطع 03)', url: '/radio/track-03.mp3' },
+      { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' }
     ],
 
     channels: [
@@ -27,6 +27,9 @@
         mode: 'sanad-loop-sequence',
         urls: [
           '/radio/track-01.mp3',
+          '/radio/track-02.mp3',
+          '/radio/track-03.mp3',
+          '/radio/track-04.mp3',
           '/api/radio/stream?ch=sanad-live-main'
         ]
       },
@@ -105,4 +108,7 @@
       }
     ]
   };
+
+  Object.freeze(SANAD_RADIO_DATA.protocol);
+  window.SANAD_RADIO_DATA = SANAD_RADIO_DATA;
 })();

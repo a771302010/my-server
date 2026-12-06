@@ -197,6 +197,11 @@
       font-size: 13.5px;
     }
 
+    .sanad-input:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+    }
+
     .sanad-tabs {
       display: flex;
       flex-wrap: wrap;
@@ -263,6 +268,21 @@
       line-height: 1.65;
     }
 
+    .sanad-msg-row {
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .sanad-msg-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
     .sanad-toast {
       position: fixed;
       bottom: 68px;
@@ -315,6 +335,10 @@
 
     <!-- مساحة العمل الرئيسية -->
     <main id="workspace-box" class="sanad-card hidden">
+      <div class="sanad-form-row" style="margin-top:0;margin-bottom:12px;">
+        <input id="workspace-search-input" class="sanad-input" type="text" placeholder="بحث سريع في الرسائل والمجموعات والجهات..." />
+      </div>
+
       <nav class="sanad-tabs" aria-label="أقسام منظومة سند">
         <button id="btn-chats" class="sanad-tab-btn active" data-pane="chats" type="button">
           <span>💬</span><span>الدردشة</span>
@@ -572,6 +596,15 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
       }
 
+      function formatMsgTime(ts) {
+        if (!ts) return '';
+        try {
+          return new Date(ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {
+          return '';
+        }
+      }
+
       function switchPane(paneName) {
         const allowed = ['chats', 'groups', 'accounts', 'contacts', 'calls', 'ai'];
         const target = allowed.includes(paneName) ? paneName : 'chats';
@@ -623,18 +656,30 @@
       }
 
       function renderChatAndLists(state) {
+        const q = String(document.getElementById('workspace-search-input')?.value || '').trim().toLowerCase();
+
         const feed = document.getElementById('sanad-chat-feed');
         if (feed) {
-          const msgs = state?.messages || [];
+          const allMsgs = state?.messages || [];
+          const msgs = q
+            ? allMsgs.filter((m) =>
+                String(m.text || '').toLowerCase().includes(q) ||
+                String(m.fromName || m.from || '').toLowerCase().includes(q)
+              )
+            : allMsgs;
+
           if (!msgs.length) {
-            feed.textContent = 'لا توجد رسائل بعد. ابدأ المحادثة أو انتظر المزامنة الفورية.';
+            feed.textContent = q
+              ? 'لا توجد رسائل مطابقة للبحث.'
+              : 'لا توجد رسائل بعد. ابدأ المحادثة أو انتظر المزامنة الفورية.';
           } else {
             feed.innerHTML = msgs
               .slice(-40)
               .map((m) => {
                 const who = esc(m.fromName || m.from || 'مشارك');
                 const txt = m.deletedForAll ? 'تم حذف هذه الرسالة' : esc(m.text || '');
-                return `<div style="padding:4px 0;border-bottom:1px dashed rgba(148,163,184,0.14);"><strong>${who}:</strong> ${txt}</div>`;
+                const tm = esc(formatMsgTime(m.timestamp));
+                return `<div class="sanad-msg-row"><div><strong>${who}:</strong> ${txt}</div><span class="sanad-msg-time">${tm}</span></div>`;
               })
               .join('');
           }
@@ -642,19 +687,56 @@
 
         const groupsBox = document.getElementById('sanad-groups-list');
         if (groupsBox) {
-          const groups = state?.groups || [];
+          const allGroups = state?.groups || [];
+          const groups = q
+            ? allGroups.filter((g) => String(g.name || g.id || '').toLowerCase().includes(q))
+            : allGroups;
           groupsBox.textContent = groups.length
             ? groups.map((g) => `• ${g.name || g.id}`).join('  |  ')
-            : 'لا توجد مجموعات مسجلة حالياً.';
+            : (q ? 'لا توجد مجموعات مطابقة للبحث.' : 'لا توجد مجموعات مسجلة حالياً.');
         }
 
         const contactsBox = document.getElementById('sanad-contacts-list');
         if (contactsBox) {
-          const contacts = state?.contacts || [];
+          const allContacts = state?.contacts || [];
+          const contacts = q
+            ? allContacts.filter((c) =>
+                String(c.name || '').toLowerCase().includes(q) ||
+                String(c.id || '').toLowerCase().includes(q)
+              )
+            : allContacts;
           contactsBox.textContent = contacts.length
             ? contacts.map((c) => `• ${c.name} (${c.id})`).join('  |  ')
-            : 'لا توجد جهات محفوظة بعد.';
+            : (q ? 'لا توجد جهات مطابقة للبحث.' : 'لا توجد جهات محفوظة بعد.');
         }
+      }
+
+      function sendChatMessage() {
+        const input = document.getElementById('msg-box-input');
+        const text = String(input?.value || '').trim();
+        if (!text) return;
+        const acc = window.SanadState?.getActiveAccount() || { id: '88888888', name: 'سند' };
+        const msgObj = {
+          id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          clientMsgId: `c_${Date.now()}`,
+          from: acc.id,
+          fromName: acc.name,
+          text,
+          timestamp: Date.now(),
+          status: 'pending'
+        };
+        window.SanadRealtime?.enqueueAndSendMessage?.(msgObj);
+        window.SanadAudioMedia?.playNotificationSound?.('message');
+        if (input) input.value = '';
+      }
+
+      function runAiPrompt() {
+        const qEl = document.getElementById('ai-q');
+        const outEl = document.getElementById('sanad-ai-output');
+        const q = String(qEl?.value || '').trim();
+        if (!q || !outEl) return;
+        outEl.textContent = `سند AI: تم استلام طلبك "${q}" -- جاهز للمعالجة الفورية عبر محرك سند.`;
+        if (qEl) qEl.value = '';
       }
 
       function bindUiEvents() {
@@ -672,6 +754,17 @@
           showToast('تم فتح مساحة عمل سند v19.9.1');
         });
 
+        document.getElementById('peer-input')?.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            document.getElementById('sanad-enter-workspace-btn')?.click();
+          }
+        });
+
+        document.getElementById('workspace-search-input')?.addEventListener('input', () => {
+          renderChatAndLists(window.SanadState?.getState() || {});
+        });
+
         document.querySelectorAll('.sanad-tab-btn').forEach((btn) => {
           btn.addEventListener('click', () => switchPane(btn.dataset.pane));
         });
@@ -682,23 +775,12 @@
           showToast('جارٍ مزامنة البيانات والرادار العالمي...');
         });
 
-        document.getElementById('sanad-send-msg-btn')?.addEventListener('click', () => {
-          const input = document.getElementById('msg-box-input');
-          const text = String(input?.value || '').trim();
-          if (!text) return;
-          const acc = window.SanadState?.getActiveAccount() || { id: '88888888', name: 'سند' };
-          const msgObj = {
-            id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-            clientMsgId: `c_${Date.now()}`,
-            from: acc.id,
-            fromName: acc.name,
-            text,
-            timestamp: Date.now(),
-            status: 'pending'
-          };
-          window.SanadRealtime?.enqueueAndSendMessage?.(msgObj);
-          window.SanadAudioMedia?.playNotificationSound?.('message');
-          if (input) input.value = '';
+        document.getElementById('sanad-send-msg-btn')?.addEventListener('click', sendChatMessage);
+        document.getElementById('msg-box-input')?.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            sendChatMessage();
+          }
         });
 
         document.getElementById('sanad-create-group-btn')?.addEventListener('click', () => {
@@ -758,13 +840,19 @@
           if (log) log.textContent = `بدء مكالمة فيديو إلى: ${target || 'النطاق المحدد'}`;
         });
 
-        document.getElementById('sanad-ai-run-btn')?.addEventListener('click', () => {
-          const qEl = document.getElementById('ai-q');
-          const outEl = document.getElementById('sanad-ai-output');
-          const q = String(qEl?.value || '').trim();
-          if (!q || !outEl) return;
-          outEl.textContent = `سند AI: تم استلام طلبك "${q}" -- جاهز للمعالجة الفورية عبر محرك سند.`;
-          if (qEl) qEl.value = '';
+        document.getElementById('sanad-ai-run-btn')?.addEventListener('click', runAiPrompt);
+        document.getElementById('ai-q')?.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            runAiPrompt();
+          }
+        });
+
+        window.addEventListener('online', () => {
+          window.SanadRealtime?.connectWs?.();
+          window.SanadRealtime?.requestSync?.();
+          window.sanadGlobalServices?.refresh?.();
+          showToast('تم استعادة الاتصال • جارٍ المزامنة...');
         });
 
         window.addEventListener('sanad:language-applied', (ev) => {

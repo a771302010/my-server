@@ -32,11 +32,13 @@
       margin: 0;
       padding: 0;
       width: 100%;
+      max-width: 100%;
       min-height: 100%;
       background: var(--bg);
       color: var(--text);
       font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
     }
     .hidden { display: none !important; }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
@@ -54,8 +56,9 @@
       background: linear-gradient(90deg, rgba(6, 16, 29, 0.98), rgba(10, 42, 66, 0.96), rgba(6, 16, 29, 0.98));
       backdrop-filter: blur(8px);
       border-bottom: 1px solid rgba(103, 232, 249, 0.35);
+      max-width: 100%;
     }
-    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; max-width: 100%; }
     .brand-logo {
       width: 36px;
       height: 36px;
@@ -74,7 +77,7 @@
     .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); }
     .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
-    .suite-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .suite-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 100%; }
     .suite-link {
       padding: 5px 10px;
       border-radius: 8px;
@@ -105,13 +108,21 @@
       color: #bbf7d0;
     }
 
-    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 12px 12px 104px; }
+    .wrap {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 12px calc(115px + env(safe-area-inset-bottom, 16px));
+      overflow-x: hidden;
+    }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 13px;
       margin-bottom: 12px;
+      max-width: 100%;
+      overflow-x: hidden;
     }
     .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); }
     .box-soft {
@@ -123,6 +134,7 @@
       font-size: 12.5px;
       color: #cbd5e1;
       line-height: 1.65;
+      max-width: 100%;
     }
     .maint-banner {
       background: rgba(185, 28, 28, 0.18);
@@ -161,6 +173,7 @@
 
     input, select, textarea {
       width: 100%;
+      max-width: 100%;
       padding: 9px 11px;
       border-radius: 10px;
       border: 1px solid rgba(103, 232, 249, 0.25);
@@ -176,11 +189,12 @@
     }
     textarea { min-height: 70px; resize: vertical; }
 
-    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; max-width: 100%; }
     button {
       padding: 9px 14px;
       border-radius: 10px;
       border: 0;
+      max-width: 100%;
       font-family: inherit;
       font-size: 12.5px;
       font-weight: 700;
@@ -240,7 +254,7 @@
     }
     .toast-banner {
       position: fixed;
-      bottom: 68px;
+      bottom: calc(74px + env(safe-area-inset-bottom, 8px));
       left: 14px;
       right: 14px;
       max-width: 640px;
@@ -253,6 +267,14 @@
       border-radius: 12px;
       font-size: 12.5px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3, .nav-tabs {
+        grid-template-columns: 1fr !important;
+      }
+      button, input, select, textarea {
+        font-size: 14px;
+      }
     }
   </style>
 </head>

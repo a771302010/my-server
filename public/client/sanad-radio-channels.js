@@ -4,10 +4,11 @@
   const SANAD_RADIO_DATA = {
     protocol: {
       name: 'SRCP',
-      version: '1.0',
+      version: '1.1',
       segmentSpanSec: 180,
       autoAdvance: true,
-      retryDelayMs: 350
+      retryDelayMs: 350,
+      strictChannelIsolation: true
     },
 
     sanadProgramQueue: [
@@ -21,8 +22,9 @@
     channels: [
       {
         id: 'sanad-main-wave',
+        category: 'sanad',
         name: 'راديو سند -- البث المتواصل',
-        sub: 'بث إذاعي متواصل يتكرر تلقائياً عبر النظام',
+        sub: 'بث إذاعي متواصل خاص براديو سند عبر المنظومة',
         country: 'الدولي / اليمن',
         frequency: 'بث رقمي / قمر صناعي معتمد',
         partnerName: 'راديو سند -- البث المركزي',
@@ -33,11 +35,12 @@
           '/radio/track-02.mp3',
           '/radio/track-03.mp3',
           '/radio/track-04.mp3',
-          '/api/radio/stream?ch=sanad-live-main'
+          '/api/radio/stream?ch=sanad-main-wave'
         ]
       },
       {
         id: 'sanad-quran-makkah',
+        category: 'quran',
         name: 'إذاعة القرآن الكريم -- السعودية (مكة المكرمة)',
         sub: 'موجات FM/MW حسب المنطقة • بث فضائي نايل سات / عربسات',
         country: 'السعودية',
@@ -46,13 +49,12 @@
         enabled: true,
         mode: 'live-stream',
         urls: [
-          'https://n01.radiojar.com/8s5u5tpdtwzuv',
-          '/api/radio/stream?ch=quran-makkah',
-          '/radio/track-01.mp3'
+          '/api/radio/stream?ch=quran-makkah'
         ]
       },
       {
         id: 'sanad-quran-cairo',
+        category: 'quran',
         name: 'إذاعة القرآن الكريم -- القاهرة',
         sub: 'القاهرة الكبرى 98.2 FM • بث فضائي معتمد',
         country: 'مصر',
@@ -61,13 +63,12 @@
         enabled: true,
         mode: 'live-stream',
         urls: [
-          'https://stream.radiojar.com/8s5u5tpdtwzuv',
-          '/api/radio/stream?ch=quran-cairo',
-          '/radio/track-02.mp3'
+          '/api/radio/stream?ch=quran-cairo'
         ]
       },
       {
         id: 'songs-arabic-english-station',
+        category: 'music',
         name: 'موجة الأغاني العربية والإنجليزية',
         sub: 'بث متواصل للأغاني والمنوعات عبر النظام',
         country: 'بث رقمي / دولي',
@@ -76,9 +77,6 @@
         enabled: true,
         mode: 'live-stream',
         urls: [
-          '/radio/track-02.mp3',
-          '/radio/track-03.mp3',
-          '/radio/track-04.mp3',
           '/api/radio/stream?ch=songs-ar-en-live'
         ]
       }

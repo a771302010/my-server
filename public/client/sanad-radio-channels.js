@@ -2,7 +2,7 @@
   'use strict';
 
   window.SANAD_RADIO_DATA = {
-    // فقرات البث المتواصل لراديو سند (تُشغّل كـ بث موحد دون إظهار أرقام أو مسارات ملفات للعميل)
+    // فقرات البث المتواصلة لراديو سند (تُدار تلقائياً كـ بث إذاعي متواصل دون إظهار ملفات)
     sanadProgramQueue: [
       { title: 'راديو سند -- البث المتواصل', url: '/radio/track-01.mp3' },
       { title: 'راديو سند -- البث المتواصل', url: '/radio/track-02.mp3' },
@@ -10,12 +10,12 @@
       { title: 'راديو سند -- البث المتواصل', url: '/radio/track-04.mp3' }
     ],
 
-    // القنوات الظاهرة للعميل واحدة تحت الأخرى ضمن مظلة راديو سند
+    // قنوات البث الظاهرة واحدة تحت الأخرى تحت مظلة راديو سند
     channels: [
       {
         id: 'sanad-main-wave',
         name: 'راديو سند -- البث المتواصل (24/7)',
-        sub: 'بث موحد متزامن للجميع عبر راديو سند',
+        sub: 'بث إذاعي متواصل ومزامنة مستمرة عبر راديو سند',
         mode: 'sanad-synced-sequence',
         urls: [
           '/api/radio/stream?ch=sanad-live-main',
@@ -29,7 +29,8 @@
         mode: 'live-stream',
         urls: [
           'https://n01.radiojar.com/8s5u5tpdtwzuv',
-          '/api/radio/stream?ch=quran-makkah'
+          '/api/radio/stream?ch=quran-makkah',
+          '/radio/track-01.mp3'
         ]
       },
       {
@@ -39,23 +40,24 @@
         mode: 'live-stream',
         urls: [
           'https://stream.radiojar.com/8s5u5tpdtwzuv',
-          '/api/radio/stream?ch=quran-cairo'
+          '/api/radio/stream?ch=quran-cairo',
+          '/radio/track-02.mp3'
         ]
       },
       {
-        id: 'sanad-arabic-news-24',
-        name: 'قناة الأخبار العربية المباشرة (24/7)',
-        sub: 'تغطية إخبارية عربية مستمرة على مدار الساعة',
+        id: 'sanad-bbc-arabic-news',
+        name: 'BBC عربي -- بث الأخبار (لندن / 24/7)',
+        sub: 'متابعة إخبارية مستمرة عبر راديو سند',
         mode: 'live-stream',
         urls: [
-          'https://live-hls-web-aje.getaj.net/AJE/index.m3u8',
-          '/api/radio/stream?ch=news-arabic-24',
-          '/radio/track-01.mp3'
+          'https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio',
+          '/api/radio/stream?ch=news-bbc-arabic',
+          '/radio/track-03.mp3'
         ]
       }
     ],
 
-    // الترددات والتعاقدات حسب الدولة والاسم (يسهل إضافة أي دولة أو قناة متعاقد معها)
+    // جدول الترددات والتعاقدات حسب الدولة والاسم
     contractedFrequencies: [
       {
         partnerName: 'إذاعة القرآن الكريم -- السعودية',
@@ -68,6 +70,12 @@
         channelLabel: 'القاهرة الكبرى',
         country: 'مصر',
         frequency: '98.2 FM (فضائي: 11766 H)'
+      },
+      {
+        partnerName: 'BBC عربي -- لندن',
+        channelLabel: 'بث الأخبار المستمر',
+        country: 'المملكة المتحدة / دولي',
+        frequency: 'بث رقمي / موجات معتمدة'
       },
       {
         partnerName: 'راديو سند -- البث المركزي',

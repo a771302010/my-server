@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <title>راديو سند -- لوحة الإدارة والبث المباشر</title>
+  <title>راديو سند -- البث المباشر والقنوات والترددات</title>
   <style>
     *, *::before, *::after {
       box-sizing: border-box;
@@ -21,6 +21,7 @@
       overflow-x: hidden;
       -webkit-text-size-adjust: 100%;
     }
+    .hidden { display: none !important; }
     .panel {
       background: #06101d;
       border: 1px solid rgba(45, 212, 191, 0.45);
@@ -65,6 +66,7 @@
       cursor: pointer;
       color: #fff;
       max-width: 100%;
+      touch-action: manipulation;
     }
     button.act:hover { opacity: 0.92; }
     .btn-play { background: #0d9488; }
@@ -94,6 +96,7 @@
       margin-bottom: 8px;
       transition: border-color 0.15s ease, background-color 0.15s ease;
       overflow-wrap: anywhere;
+      touch-action: manipulation;
     }
     .ch-btn.is-active {
       border-color: #2dd4bf;
@@ -215,7 +218,7 @@
 </head>
 <body>
   <div class="panel">
-    <div class="title">راديو سند -- البث المباشر والقنوات</div>
+    <div class="title" id="sanadWidgetHeading">راديو سند -- البث المباشر والقنوات</div>
     <div class="sub">بث موحد متواصل على مدار الساعة دون تداخل مع بقية الشاشات</div>
 
     <div class="controls-row">
@@ -231,7 +234,7 @@
     <div id="sanadRadioStatusEl" class="status">جاهز للبث.</div>
   </div>
 
-  <div class="panel admin-panel">
+  <div class="panel admin-panel hidden" id="sanadAdminPanel">
     <div class="title">صلاحيات الإدارة -- التحكم بالقنوات والترددات والبث 24/7</div>
     <div class="sub">أي تعديل أو إضافة أو إعادة ضبط لبث الراديو ينعكس على الخادم والقنوات الموحّدة</div>
 
@@ -265,7 +268,7 @@
     </div>
 
     <div id="admChannelsManager"></div>
-    <div id="admRadioStatusLog" class="admin-log">لوحة إدارة راديو سند جاهزة.</div>
+    <div id="admRadioStatusLog" class="admin-log hidden">لوحة إدارة راديو سند جاهزة.</div>
   </div>
 
   <div class="panel">
@@ -279,11 +282,61 @@
       'use strict';
 
       const STORAGE_KEY = 'sanad_admin_radio_channels_v1';
+      const adminPanelEl = document.getElementById('sanadAdminPanel');
+      const headingEl = document.getElementById('sanadWidgetHeading');
       const statusLogEl = document.getElementById('admRadioStatusLog');
       const managerEl = document.getElementById('admChannelsManager');
       const listEl = document.getElementById('sanadChannelsList');
       const statusEl = document.getElementById('sanadRadioStatusEl');
       const audioEl = document.getElementById('sanadRadioAudioEl');
+
+      function detectAdminMode() {
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          if (params.get('admin') === '1' && params.get('view') !== 'client') {
+            return true;
+          }
+          if (window.parent && window.parent !== window) {
+            const parentPath = String(window.parent.location.pathname || '');
+            if (parentPath.includes('/admin')) {
+              return true;
+            }
+          }
+        } catch (_) {}
+        return false;
+      }
+
+      let isAdminView = detectAdminMode();
+
+      function applyRoleVisibility() {
+        if (adminPanelEl) {
+          adminPanelEl.classList.toggle('hidden', !isAdminView);
+        }
+        if (statusLogEl) {
+          statusLogEl.classList.toggle('hidden', !isAdminView);
+        }
+        if (headingEl) {
+          headingEl.textContent = isAdminView
+            ? 'راديو سند -- البث المباشر والقنوات (إدارة)'
+            : 'راديو سند -- البث المباشر والقنوات';
+        }
+        document.title = isAdminView
+          ? 'راديو سند -- لوحة الإدارة والبث المباشر'
+          : 'راديو سند -- البث المباشر والقنوات والترددات';
+      }
+
+      window.addEventListener('message', (ev) => {
+        const data = ev && ev.data;
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'SANAD_VIEW_CONTEXT') {
+          if (data.role === 'client' || data.isAdmin === false) {
+            isAdminView = false;
+          } else if (data.role === 'admin' && data.isAdmin === true) {
+            isAdminView = detectAdminMode() || Boolean(data.allowAdminPanel);
+          }
+          applyRoleVisibility();
+        }
+      });
 
       let selectedChannelId = '';
       let isPlayingLive = false;
@@ -301,7 +354,7 @@
       }
 
       function setLog(msg) {
-        if (statusLogEl) statusLogEl.textContent = msg;
+        if (statusLogEl && isAdminView) statusLogEl.textContent = msg;
       }
 
       function setRadioStatus(msg) {
@@ -523,10 +576,15 @@
             .join('');
         }
 
-        renderManagerList();
+        if (isAdminView) {
+          renderManagerList();
+        } else if (managerEl) {
+          managerEl.innerHTML = '';
+        }
       }
 
       async function pushPlaylistToServer(resetAnchor = false) {
+        if (!isAdminView) return;
         try {
           const res = await fetch('/api/radio/playlist', {
             method: 'POST',
@@ -550,7 +608,7 @@
       }
 
       function renderManagerList() {
-        if (!managerEl) return;
+        if (!managerEl || !isAdminView) return;
         managerEl.innerHTML = channels
           .map((ch, i) => {
             const isEnabled = ch.enabled !== false;
@@ -594,6 +652,7 @@
       }
 
       managerEl.addEventListener('click', async (ev) => {
+        if (!isAdminView) return;
         const btn = ev.target.closest('button[data-act]');
         if (!btn) return;
         const idx = Number(btn.getAttribute('data-idx'));
@@ -623,6 +682,7 @@
       });
 
       document.getElementById('admAddChannelBtn').addEventListener('click', async () => {
+        if (!isAdminView) return;
         const name = (document.getElementById('admChName').value || '').trim();
         const country = (document.getElementById('admChCountry').value || '').trim() || 'دولي';
         const frequency = (document.getElementById('admChFreq').value || '').trim() || 'بث رقمي / قمر صناعي معتمد';
@@ -657,6 +717,7 @@
       });
 
       document.getElementById('admResetAnchorBtn').addEventListener('click', async () => {
+        if (!isAdminView) return;
         rerenderClientViews();
         await pushPlaylistToServer(true);
         if (isPlayingLive) {
@@ -666,6 +727,7 @@
       });
 
       document.getElementById('admRestoreDefaultsBtn').addEventListener('click', async () => {
+        if (!isAdminView) return;
         try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
         channels = Array.isArray(window.SANAD_RADIO_CHANNELS) && window.SANAD_RADIO_CHANNELS.length
           ? window.SANAD_RADIO_CHANNELS.map((c) => Object.assign({}, c))
@@ -681,20 +743,25 @@
           const r = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(chId)}`, { cache: 'no-store' });
           const d = await r.json();
           if (d && d.ok) {
-            setLog(`ساعة البث الموحّدة متزامنة • الملف النشط: ${d.activeFile || 'live'} • الموضع: ${d.positionSec || 0}s`);
+            if (isAdminView) {
+              setLog(`ساعة البث الموحّدة متزامنة • الملف النشط: ${d.activeFile || 'live'} • الموضع: ${d.positionSec || 0}s`);
+            } else {
+              setRadioStatus(`تمت مزامنة البث الحي مع الخادم (${d.activeFile || 'live'}).`);
+            }
             if (isPlayingLive) {
               playChannelById(chId);
             }
             return;
           }
         } catch (_) {}
-        setLog('تم تحديث حالة البث المحلية.');
+        setRadioStatus('تم تحديث حالة البث المحلية.');
       });
 
       window.addEventListener('pagehide', () => {
         stopRadioPlayback(false);
       });
 
+      applyRoleVisibility();
       rerenderClientViews();
     })();
   </script>

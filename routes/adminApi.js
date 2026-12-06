@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { state, saveState, TIER_CATALOG } = require('../core/store');
 
-const MODULE_VERSION = '19.9.0';
+const MODULE_VERSION = '19.9.2';
 
 let settingsSecret = '';
 try {
@@ -18,6 +18,7 @@ const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const OVERVIEW_RECENT_LIMIT = 50;
 const AUDIT_LOG_MAX_ITEMS = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
+const OTP_INITIAL_TTL_MS = 5 * 60 * 1000;
 
 const FALLBACK_CATALOG = {
   ESS: { code: 'ESS', label: 'القياسية الأساسية', priceUsd: 0 },
@@ -125,7 +126,11 @@ function recordAudit(action, details = {}) {
 
 // --- توليد الأكواد والفئات والبلدان ---
 // الرقم من 8 أرقام يبدأ بـ 88 متبوعاً بـ 6 أرقام
-function generateUniqueCardNumber(cardsObj) {
+function generateUniqueCardNumber(cardsObj, preferredNumber) {
+  const cleanPreferred = normalizeCardNumber(preferredNumber);
+  if (cleanPreferred && CARD_NUMBER_REGEX.test(cleanPreferred) && (!cardsObj || !cardsObj[cleanPreferred])) {
+    return cleanPreferred;
+  }
   for (let i = 0; i < MAX_CARD_GENERATION_ATTEMPTS; i += 1) {
     const suffix = String(crypto.randomInt(100000, 1000000));
     const cardNumber = `88${suffix}`;
@@ -176,9 +181,10 @@ function sanitizeOptionalContact(val) {
 }
 
 function buildCardRecord(cardsObj, options = {}) {
+  const nowMs = Date.now();
   const tierInfo = getTierInfo(options.tier);
   const countryInfo = normalizeCountryInfo(options.countryCode, options.countryName);
-  const cardNumber = generateUniqueCardNumber(cardsObj);
+  const cardNumber = generateUniqueCardNumber(cardsObj, options.preferredCardNumber);
   const code = generateFourDigitCode();
   const subscriberName =
     typeof options.subscriberName === 'string' ? options.subscriberName.trim() : '';
@@ -199,7 +205,10 @@ function buildCardRecord(cardsObj, options = {}) {
     activated: false,
     permanent: true,
     version: MODULE_VERSION,
-    createdAt: new Date().toISOString()
+    codeIssuedAt: new Date(nowMs).toISOString(),
+    codeExpiresAt: nowMs + OTP_INITIAL_TTL_MS,
+    codeExtensionsCount: 0,
+    createdAt: new Date(nowMs).toISOString()
   };
 
   const email = sanitizeOptionalContact(options.email);
@@ -245,6 +254,7 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
   if (pathname === '/api/admin/cards/issue' && method === 'POST') {
     const cards = ensureCardsMap();
     const card = buildCardRecord(cards, {
+      preferredCardNumber: body && (body.cardNumber || body.customCardNumber),
       tier: body && body.tier,
       segment: body && body.segment,
       countryCode: body && (body.countryCode || body.country || body.region),
@@ -443,7 +453,11 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
       auditLogCount: auditList.length,
       auditLog: auditList,
       groups: groupsList,
-      voiceCalls: voiceCallsList
+      voiceCalls: voiceCallsList,
+      protocolConfig: state.protocolConfig || {},
+      adminPolicy: state.adminPolicy || {},
+      maintenance: state.maintenance || {},
+      services: state.services || {}
     });
   }
 

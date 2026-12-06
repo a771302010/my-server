@@ -378,10 +378,20 @@
       </div>
     </section>
 
-    <!-- 3. راديو سند المباشر -->
+    <!-- 3. راديو سند المباشر (مرتبط بالملف المستقل داخل مجلد client) -->
     <section id="tab-radio" class="card hidden">
       <h2 class="sec-title">SANAD AI · راديو سند الذكي العالمي (24/7)</h2>
-      <div class="box-soft">
+      <div class="box-soft" style="padding:0;overflow:hidden;margin-bottom:10px;">
+        <iframe
+          id="sanadRadioWidgetFrame"
+          src="./sanad-radio-widget.html"
+          title="راديو سند المباشر"
+          loading="lazy"
+          allow="autoplay"
+          style="width:100%;min-height:480px;border:0;display:block;background:#0b192d;"
+        ></iframe>
+      </div>
+      <div class="box-soft" style="margin-bottom:0;">
         <strong id="radioCurrentTitle">SANAD AI · راديو سند الذكي العالمي</strong><br />
         <span id="radioCurrentSub" style="font-size:12px;color:#67e8f9;">جاهز للبث المباشر المتواصل (24/7) دون خلط.</span>
         <div class="row">

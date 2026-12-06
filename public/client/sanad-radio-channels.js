@@ -2,81 +2,81 @@
   'use strict';
 
   window.SANAD_RADIO_DATA = {
-    // الفقرات والمقاطع المحلية (MP3 / MP4 / MOV) التي تُبث كفقرات متتابعة ضمن راديو سند
+    // تسلسل بث راديو سند الذكي: 1 -> 2 -> 3 -> 4 ثم البث المباشر / القناة اللاحقة
     sanadProgramQueue: [
-      { title: 'بث راديو سند', url: '/radio/track-01.mp3' },
-      { title: 'بث راديو سند', url: '/radio/track-02.mp3' },
-      { title: 'بث راديو سند', url: '/radio/track-03.mp3' },
-      { title: 'بث راديو سند', url: '/radio/track-04.mp3' }
+      { step: 1, title: 'بث راديو سند المباشر', url: '/radio/track-01.mp3' },
+      { step: 2, title: 'بث راديو سند المباشر', url: '/radio/track-02.mp3' },
+      { step: 3, title: 'بث راديو سند المباشر', url: '/radio/track-03.mp3' },
+      { step: 4, title: 'بث راديو سند المباشر', url: '/radio/track-04.mp3' }
     ],
 
-    // جميع القنوات تُعرض كقنوات/موجات تابعة لراديو سند
+    // قنوات البث ضمن راديو سند
     channels: [
       {
         id: 'sanad-main-wave',
-        name: 'راديو سند -- الموجة الرئيسية',
-        sub: 'بث مستمر تابع لراديو سند',
+        name: 'راديو سند -- البث المتواصل',
+        sub: 'تسلسل إذاعي ذكي متواصل 24/7 يتبعه البث المباشر',
         requiresSubscription: false,
-        mode: 'sanad-continuous',
+        mode: 'sanad-ai-sequence',
         urls: [
-          '/radio/track-01.mp3',
-          '/api/radio/stream?ch=sanad-live-main'
+          '/api/radio/stream?ch=sanad-live-main',
+          'https://n01.radiojar.com/8s5u5tpdtwzuv'
         ]
       },
       {
-        id: 'sanad-quran-wave',
-        name: 'راديو سند -- موجة القرآن الكريم',
-        sub: 'قناة القرآن الكريم ضمن شبكة راديو سند',
+        id: 'sanad-quran-makkah',
+        name: 'إذاعة القرآن الكريم -- السعودية (مكة المكرمة)',
+        sub: 'تردد مكة المكرمة 91.5 FM • 936 AM • 17615 SW',
         requiresSubscription: true,
         mode: 'live-stream',
         urls: [
-          '/api/radio/stream?ch=quran-live',
-          '/radio/track-02.mp3'
+          'https://n01.radiojar.com/8s5u5tpdtwzuv',
+          '/api/radio/stream?ch=quran-makkah'
         ]
       },
       {
-        id: 'sanad-cairo-quran-wave',
-        name: 'راديو سند -- موجة القرآن الكريم (القاهرة)',
-        sub: 'بث إذاعة القرآن الكريم من القاهرة عبر راديو سند',
+        id: 'sanad-quran-cairo',
+        name: 'إذاعة القرآن الكريم -- القاهرة',
+        sub: 'تردد القاهرة الكبرى 98.2 FM • نايل سات 11766 H',
         requiresSubscription: true,
         mode: 'live-stream',
         urls: [
-          '/api/radio/stream?ch=quran-cairo',
-          '/radio/track-03.mp3'
+          'https://stream.radiojar.com/8s5u5tpdtwzuv',
+          '/api/radio/stream?ch=quran-cairo'
         ]
       },
       {
-        id: 'sanad-news-24-wave',
-        name: 'راديو سند -- قناة الأخبار (24/7)',
-        sub: 'متابعة إخبارية مستمرة 24 ساعة ضمن راديو سند',
+        id: 'sanad-news-live',
+        name: 'بث الأخبار المباشر (24/7)',
+        sub: 'تغطية إخبارية مباشرة عبر راديو سند',
         requiresSubscription: true,
         mode: 'live-stream',
         urls: [
           '/api/radio/stream?ch=news-live-24',
-          '/radio/track-04.mp3'
+          'https://n01.radiojar.com/8s5u5tpdtwzuv'
         ]
       }
     ],
 
-    // الترددات والجهات المتعاقد معها (بالاسم والدولة، وتظهر كاملة بعد الاشتراك/التفعيل)
+    // جدول الترددات المعتمدة بالاسم والدولة
     contractedFrequencies: [
       {
+        partnerName: 'إذاعة القرآن الكريم (السعودية)',
+        channelLabel: 'مكة المكرمة',
+        country: 'السعودية',
+        frequency: '91.5 FM / 936 AM / 17615 SW (فضائي: 12149 H)'
+      },
+      {
+        partnerName: 'إذاعة القرآن الكريم (مصر)',
+        channelLabel: 'القاهرة الكبرى',
+        country: 'مصر',
+        frequency: '98.2 FM (فضائي: 11766 H)'
+      },
+      {
         partnerName: 'راديو سند -- البث المركزي',
-        channelLabel: 'راديو سند -- الموجة الرئيسية',
+        channelLabel: 'البث المتواصل 24/7',
         country: 'الدولي / اليمن',
         frequency: 'بث رقمي / قمر صناعي معتمد'
-      },
-      {
-        partnerName: 'إذاعة القرآن الكريم -- القاهرة',
-        channelLabel: 'راديو سند -- موجة القرآن الكريم (القاهرة)',
-        country: 'مصر',
-        frequency: 'FM / MW (حسب النطاق المعتمد)'
-      },
-      {
-        partnerName: 'شبكة البث الإخباري المباشر',
-        channelLabel: 'راديو سند -- قناة الأخبار (24/7)',
-        country: 'بث إقليمي / دولي',
-        frequency: 'بث متواصل 24/7'
       }
     ]
   };

@@ -3,6 +3,23 @@
 
   const STORAGE_KEY = 'sanad_radio_admin_state_v1';
 
+  function esc(val) {
+    return String(val ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+  }
+
+  function sanitizeStreamUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return '/radio/track-01.mp3';
+    if (u.startsWith('/') || /^https?:\/\//i.test(u)) return u;
+    return '/radio/track-01.mp3';
+  }
+
   function getDefaultData() {
     const base = window.SANAD_RADIO_DATA || {};
     return {
@@ -10,10 +27,10 @@
       sanadProgramQueue: Array.isArray(base.sanadProgramQueue) && base.sanadProgramQueue.length
         ? base.sanadProgramQueue
         : [
-            { step: 1, title: 'راديو سند -- البث المتواصل', url: '/radio/track-01.mp3' },
-            { step: 2, title: 'راديو سند -- البث المتواصل', url: '/radio/track-02.mp3' },
-            { step: 3, title: 'راديو سند -- البث المتواصل', url: '/radio/track-03.mp3' },
-            { step: 4, title: 'راديو سند -- البث المتواصل', url: '/radio/track-04.mp3' }
+            { step: 1, title: 'راديو سند -- البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
+            { step: 2, title: 'راديو سند -- البث المتواصل (المقطع 02)', url: '/radio/track-02.mp3' },
+            { step: 3, title: 'راديو سند -- البث المتواصل (المقطع 03)', url: '/radio/track-03.mp3' },
+            { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' }
           ],
       channels: Array.isArray(base.channels) ? base.channels : [],
       contractedFrequencies: Array.isArray(base.contractedFrequencies) ? base.contractedFrequencies : []
@@ -71,10 +88,24 @@
     return `(() => {\n  'use strict';\n\n  window.SANAD_RADIO_DATA = ${JSON.stringify(payload, null, 2)};\n})();\n`;
   }
 
+  function stopAdminPreview(statusEl, audioEl, silent = false) {
+    if (audioEl) {
+      try {
+        audioEl.onerror = null;
+        audioEl.onended = null;
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.load();
+      } catch (_) {}
+    }
+    if (!silent && statusEl) statusEl.textContent = 'تم إيقاف البث الإداري.';
+  }
+
   function playAdminPreview(urls, label, statusEl, audioEl) {
     const list = Array.isArray(urls) && urls.length ? urls.filter(Boolean) : ['/radio/track-01.mp3'];
     if (!audioEl) return;
 
+    stopAdminPreview(statusEl, audioEl, true);
     let attemptIdx = 0;
 
     const tryPlayAt = () => {
@@ -115,18 +146,6 @@
     tryPlayAt();
   }
 
-  function stopAdminPreview(statusEl, audioEl) {
-    if (audioEl) {
-      try {
-        audioEl.onerror = null;
-        audioEl.pause();
-        audioEl.removeAttribute('src');
-        audioEl.load();
-      } catch (_) {}
-    }
-    if (statusEl) statusEl.textContent = 'تم إيقاف البث الإداري.';
-  }
-
   function initAdminRadioController() {
     const listContainer = document.getElementById('sanadAdminChannelsContainer');
     const nameInp = document.getElementById('sanadAdminChNameInp');
@@ -136,6 +155,7 @@
     const urlInp = document.getElementById('sanadAdminUrlInp');
     const addBtn = document.getElementById('sanadAdminAddChBtn');
     const exportBox = document.getElementById('sanadAdminExportCode');
+    const copyExportBtn = document.getElementById('sanadAdminCopyExportBtn');
     const statusEl = document.getElementById('sanadAdminRadioStatus');
     const audioEl = document.getElementById('sanadAdminAudioPlayer');
     const stopBtn = document.getElementById('sanadAdminStopBtn');
@@ -174,12 +194,12 @@
         return `
           <div class="admin-ch-card ${isDisabled ? 'is-disabled' : ''}">
             <div class="admin-ch-meta">
-              <strong>${ch.name}</strong>
+              <strong>${esc(ch.name)}</strong>
               ${isFirst ? '<span class="badge-primary">الموجة الأولى</span>' : ''}
               ${isDisabled ? '<span class="badge-off">موقوفة</span>' : '<span class="badge-on">مفعّلة</span>'}
-              <div>الدولة: <strong>${ch.country || 'غير محدد'}</strong> | التردد: <strong>${ch.frequency || 'بث مباشر'}</strong></div>
-              <div>الجهة المتعاقد معها: <strong>${ch.partnerName || 'منظومة سند'}</strong></div>
-              <div class="url-line">${primaryUrl}</div>
+              <div>الدولة: <strong>${esc(ch.country || 'غير محدد')}</strong> | التردد: <strong>${esc(ch.frequency || 'بث مباشر')}</strong></div>
+              <div>الجهة المتعاقد معها: <strong>${esc(ch.partnerName || 'منظومة سند')}</strong></div>
+              <div class="url-line">${esc(primaryUrl)}</div>
             </div>
             <div class="admin-ch-actions">
               <button type="button" class="btn-play-ch" data-act="play" data-idx="${idx}">تشغيل</button>
@@ -220,6 +240,7 @@
                 : `تم تفعيل قناة "${target.name}".`;
             }
           } else if (act === 'delete') {
+            stopAdminPreview(statusEl, audioEl, true);
             state.channels.splice(idx, 1);
             rebuildFrequenciesFromChannels();
             saveState(state);
@@ -236,17 +257,18 @@
         const country = countryInp ? String(countryInp.value || '').trim() : 'دولي';
         const freq = freqInp ? String(freqInp.value || '').trim() : 'بث مباشر معتمد';
         const partner = partnerInp ? String(partnerInp.value || '').trim() : chName;
-        const streamUrl = urlInp ? String(urlInp.value || '').trim() : '/radio/track-01.mp3';
+        const rawStreamUrl = urlInp ? String(urlInp.value || '').trim() : '';
 
         if (!chName) {
           if (statusEl) statusEl.textContent = 'يرجى إدخال اسم القناة أو الإذاعة أولاً.';
           return;
         }
 
+        const safeUrl = sanitizeStreamUrl(rawStreamUrl);
         const newId = `ch-${Date.now()}`;
-        const urls = streamUrl
-          ? [streamUrl, '/radio/track-01.mp3']
-          : ['/radio/track-01.mp3'];
+        const urls = safeUrl === '/radio/track-01.mp3'
+          ? ['/radio/track-01.mp3', '/radio/track-02.mp3']
+          : [safeUrl, '/radio/track-01.mp3'];
 
         state.channels.push({
           id: newId,
@@ -274,8 +296,25 @@
       });
     }
 
+    if (copyExportBtn && exportBox) {
+      copyExportBtn.addEventListener('click', async () => {
+        const text = exportBox.value || '';
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            exportBox.select();
+            document.execCommand('copy');
+          }
+          if (statusEl) statusEl.textContent = '✓ تم نسخ كود التصدير لملف sanad-radio-channels.js.';
+        } catch (_) {
+          if (statusEl) statusEl.textContent = 'تعذر النسخ التلقائي؛ يمكنك نسخ النص من مربع التصدير مباشرة.';
+        }
+      });
+    }
+
     if (stopBtn) {
-      stopBtn.addEventListener('click', () => stopAdminPreview(statusEl, audioEl));
+      stopBtn.addEventListener('click', () => stopAdminPreview(statusEl, audioEl, false));
     }
 
     renderList();

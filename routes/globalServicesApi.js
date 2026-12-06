@@ -1,5 +1,7 @@
 'use strict';
 
+const MODULE_VERSION = '19.9.2';
+
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
@@ -249,10 +251,10 @@ function computeSolarPrayerTimings(region, date = new Date()) {
   };
 }
 
-function buildGlobalMarketSnapshot(items = []) {
+function buildGlobalMarketSnapshot(items = [], marketNote = '') {
   const list = Array.isArray(items) ? items : [];
   return {
-    version: '19.9.0',
+    version: MODULE_VERSION,
     updatedAt: new Date().toISOString(),
     source: 'SANAD-GLOBAL-MARKET-HUB',
     currencyBase: 'USD',
@@ -271,7 +273,7 @@ function buildGlobalMarketSnapshot(items = []) {
           trend: safeChange > 0 ? 'up' : safeChange < 0 ? 'down' : 'flat'
         };
       }),
-    marketNote: ''
+    marketNote: String(marketNote || '').trim()
   };
 }
 
@@ -280,7 +282,7 @@ function buildComprehensiveWeatherSnapshot(region, defaults = {}) {
   const d = defaults && typeof defaults === 'object' ? defaults : {};
 
   return {
-    version: '19.9.0',
+    version: MODULE_VERSION,
     region: safeRegion,
     updatedAt: new Date().toISOString(),
     summary: String(d.summary || 'أحوال جوية مستقرة').trim(),
@@ -304,7 +306,7 @@ function buildPrayerTimesSnapshot(region, prayers = {}) {
   const computed = computeSolarPrayerTimings(safeRegion);
 
   return {
-    version: '19.9.0',
+    version: MODULE_VERSION,
     region: safeRegion,
     timezone: safeRegion.timezone,
     updatedAt: new Date().toISOString(),
@@ -320,7 +322,7 @@ function buildPrayerTimesSnapshot(region, prayers = {}) {
 
 function buildRadioDirectory() {
   return {
-    version: '19.9.0',
+    version: MODULE_VERSION,
     updatedAt: new Date().toISOString(),
     primaryChannels: [
       Object.freeze({
@@ -330,12 +332,29 @@ function buildRadioDirectory() {
         mode: 'five_segments_continuous',
         continuousLoop: true,
         status: 'active'
+      }),
+      Object.freeze({
+        id: 'sanad-intl-sat',
+        name: 'راديو سند الدولي',
+        streamTitle: 'متابعات وأقمار صناعية',
+        mode: 'continuous_24x7',
+        continuousLoop: true,
+        status: 'active'
+      }),
+      Object.freeze({
+        id: 'sanad-quran-24',
+        name: 'البث القرآني المباشر',
+        streamTitle: 'تلاوات متواصلة على مدار الساعة',
+        mode: 'continuous_24x7',
+        continuousLoop: true,
+        status: 'active'
       })
     ]
   };
 }
 
 module.exports = {
+  MODULE_VERSION,
   DEFAULT_REGIONS,
   normalizeRegionContext,
   computeSolarPrayerTimings,

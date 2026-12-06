@@ -881,11 +881,13 @@ const publicRadioDir = path.join(staticDir, 'radio');
 const rootRadioDir = path.join(__dirname, 'radio');
 
 function resolveHtmlTemplate(fileName) {
+  const safeName = path.basename(String(fileName || ''));
+  if (!safeName) return null;
   const candidates = [
-    path.join(staticDir, fileName),
-    path.join(__dirname, fileName),
-    path.join(__dirname, 'views', fileName),
-    path.join(__dirname, 'pages', fileName)
+    path.join(staticDir, safeName),
+    path.join(__dirname, safeName),
+    path.join(__dirname, 'views', safeName),
+    path.join(__dirname, 'pages', safeName)
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
@@ -1384,6 +1386,16 @@ if (wsMod && typeof wsMod.Server === 'function') {
       let boundUserId = '';
       allSockets.add(ws);
 
+      const cleanupSocket = () => {
+        allSockets.delete(ws);
+        if (boundUserId && clientsByUser.has(boundUserId)) {
+          clientsByUser.get(boundUserId).delete(ws);
+          if (clientsByUser.get(boundUserId).size === 0) {
+            clientsByUser.delete(boundUserId);
+          }
+        }
+      };
+
       ws.on('message', (raw) => {
         let data = null;
         try {
@@ -1445,15 +1457,8 @@ if (wsMod && typeof wsMod.Server === 'function') {
         }
       });
 
-      ws.on('close', () => {
-        allSockets.delete(ws);
-        if (boundUserId && clientsByUser.has(boundUserId)) {
-          clientsByUser.get(boundUserId).delete(ws);
-          if (clientsByUser.get(boundUserId).size === 0) {
-            clientsByUser.delete(boundUserId);
-          }
-        }
-      });
+      ws.on('close', cleanupSocket);
+      ws.on('error', cleanupSocket);
     });
   });
 }

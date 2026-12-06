@@ -14,11 +14,24 @@
   }
 
   function getData() {
-    return window.SANAD_RADIO_DATA || {
-      protocol: { segmentSpanSec: 180 },
-      sanadProgramQueue: [],
-      channels: [],
-      contractedFrequencies: []
+    const raw = window.SANAD_RADIO_DATA || {};
+    const allChannels = Array.isArray(raw.channels) ? raw.channels : [];
+    const activeChannels = allChannels.filter((ch) => ch && ch.enabled !== false);
+    const activeFreqs = Array.isArray(raw.contractedFrequencies)
+      ? raw.contractedFrequencies.filter((item) => {
+          if (!item) return false;
+          const matchingCh = allChannels.find(
+            (c) => c.name === item.channelLabel || c.partnerName === item.partnerName
+          );
+          return !matchingCh || matchingCh.enabled !== false;
+        })
+      : [];
+
+    return {
+      protocol: raw.protocol || { name: 'SRCP', version: '1.0', segmentSpanSec: 180 },
+      sanadProgramQueue: Array.isArray(raw.sanadProgramQueue) ? raw.sanadProgramQueue : [],
+      channels: activeChannels,
+      contractedFrequencies: activeFreqs
     };
   }
 
@@ -101,7 +114,7 @@
       const title = (mainCh && mainCh.name) || this.activeLabel;
 
       if (!queue.length) {
-        const fallbackUrl = (mainCh && mainCh.urls && mainCh.urls[0]) || '/api/radio/stream?ch=sanad-live-main';
+        const fallbackUrl = (mainCh && mainCh.urls && mainCh.urls[0]) || '/radio/track-01.mp3';
         onPlayFn(token, fallbackUrl, title, 0, () => this.playNextStep(token, onPlayFn), () => this.playNextStep(token, onPlayFn));
         return;
       }

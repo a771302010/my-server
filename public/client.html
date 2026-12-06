@@ -7,7 +7,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.1</title>
+  <title>سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.2</title>
   <style>
     :root {
       --bg: #06101d;
@@ -371,7 +371,7 @@
         <span id="clientLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name" data-i18n="brandTitle">سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.1</h1>
+        <h1 class="brand-name" data-i18n="brandTitle">سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.2</h1>
         <div class="brand-sub" data-i18n="brandSub">مراسلات فورية، مكالمات، راديو سند المباشر 24/7، البورصة والسفر والخدمات</div>
       </div>
     </div>
@@ -395,7 +395,6 @@
   <main class="wrap">
     <div id="maintenanceBanner" class="maint-banner hidden"></div>
 
-    <!-- شريط التوجيه التسويقي الذكي وبوابة الصلاحيات بعد الاشتراك -->
     <section class="growth-banner" id="smartGrowthBanner">
       <div style="max-width:740px;">
         <h2 class="growth-title" id="growthBannerTitle">مسار الاشتراك والترقية الذكي في منظومة سند</h2>
@@ -409,7 +408,6 @@
       </div>
     </section>
 
-    <!-- بطاقة الدخول / هوية المشترك -->
     <section class="card" id="sessionAuthCard">
       <h2 class="sec-title" data-i18n="authTitle">دخول المشترك وتفعيل البطاقة الرقمية</h2>
       <div class="grid-3">
@@ -418,8 +416,8 @@
           <input id="loginCardInp" class="ltr" type="text" placeholder="مثال: 88100001" />
         </div>
         <div>
-          <label style="font-size:12px;" data-i18n="codeLabel">رمز التفعيل / التحقق</label>
-          <input id="loginCodeInp" class="ltr" type="text" placeholder="رمز التحقق (4 أرقام)" />
+          <label style="font-size:12px;" data-i18n="codeLabel">رمز التفعيل / التحقق (4 أرقام)</label>
+          <input id="loginCodeInp" class="ltr" type="text" inputmode="numeric" maxlength="6" placeholder="رمز التحقق (4 أرقام)" />
         </div>
         <div>
           <label style="font-size:12px;" data-i18n="nameLabel">الاسم الظاهر في المحادثات</label>
@@ -449,11 +447,10 @@
       </div>
 
       <div id="authStatusMsg" class="box-soft" style="margin-top:10px;margin-bottom:0;color:#67e8f9;">
-        للوصول إلى الصلاحيات الكاملة (المكالمات، المراسلة المباشرة، وحجوزات السفر)، أدخل رقم البطاقة ورمز التفعيل أو اشترك عبر صفحة الاشتراك.
+        للوصول إلى الصلاحيات الكاملة (المكالمات، المراسلة المباشرة، وحجوزات السفر)، أدخل رقم البطاقة ورمز التحقق أو اشترك عبر صفحة الاشتراك.
       </div>
     </section>
 
-    <!-- تبويبات العملاء -->
     <nav class="nav-tabs" id="clientTabs">
       <button type="button" class="nav-tab active" data-panel="tab-chat" data-i18n="tabChat">المحادثات والمجموعات</button>
       <button type="button" class="nav-tab" data-panel="tab-calls" data-i18n="tabCalls">المكالمات الصوتية والمرئية</button>
@@ -461,7 +458,6 @@
       <button type="button" class="nav-tab" data-panel="tab-services" data-i18n="tabServices">البورصة والسفر والخدمات والتصويت</button>
     </nav>
 
-    <!-- 1. المحادثات والمجموعات -->
     <section id="tab-chat" class="card">
       <h2 class="sec-title" data-i18n="chatHeading">المحادثات الفورية والقنوات والغرف</h2>
       <div id="chatMemberGateNotice" class="gate-notice hidden">
@@ -499,7 +495,6 @@
       </div>
     </section>
 
-    <!-- 2. المكالمات الصوتية والمرئية -->
     <section id="tab-calls" class="card hidden">
       <h2 class="sec-title" data-i18n="callsHeading">المكالمات الصوتية والمرئية الآمنة</h2>
       <div id="callsMemberGateNotice" class="gate-notice hidden">
@@ -531,7 +526,6 @@
       </div>
     </section>
 
-    <!-- 3. راديو سند المباشر (معزول بالكامل عبر ملف sanad-radio-widget.html) -->
     <section id="tab-radio" class="card hidden">
       <h2 class="sec-title">SANAD AI · راديو سند الذكي العالمي (24/7)</h2>
       <div class="box-soft" style="padding:0;overflow:hidden;margin-bottom:0;">
@@ -546,7 +540,6 @@
       </div>
     </section>
 
-    <!-- 4. البورصة والسفر والخدمات والتصويت -->
     <section id="tab-services" class="card hidden">
       <h2 class="sec-title" data-i18n="weatherMarketHeading">الطقس والبورصة العالمية</h2>
       <div class="grid-2">
@@ -603,7 +596,7 @@
       const I18N = {
         ar: {
           dir: 'rtl',
-          brandTitle: 'سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.1',
+          brandTitle: 'سند -- SANAD | بوابة العملاء والاتصالات (/client) v19.9.2',
           brandSub: 'مراسلات فورية، مكالمات، راديو سند المباشر 24/7، البورصة والسفر والخدمات',
           navHome: 'الرئيسية',
           navSubscribe: 'اشترك الآن / بطاقة جديدة',
@@ -611,7 +604,7 @@
           guestBadge: 'وضع ضيف / استعراض',
           authTitle: 'دخول المشترك وتفعيل البطاقة الرقمية',
           cardLabel: 'رقم البطاقة (8 أرقام تبدأ بـ 88 أو رقم خاص)',
-          codeLabel: 'رمز التفعيل / التحقق',
+          codeLabel: 'رمز التفعيل / التحقق (4 أرقام)',
           nameLabel: 'الاسم الظاهر في المحادثات',
           activateBtn: 'دخول وتفعيل الحساب',
           guestBtn: 'متابعة كضيف / استعراض',
@@ -656,11 +649,13 @@
           focusAuthBtn: 'تفعيل بطاقة حالية',
           subscribeCta: 'اشترك وفعّل رقمك الآن',
           manageCardCta: 'إدارة / ترقية البطاقة',
-          needSubAlert: 'فعّل بطاقتك أو اشترك لفتح هذه الخدمة مباشرة.'
+          needSubAlert: 'فعّل بطاقتك أو اشترك لفتح هذه الخدمة مباشرة.',
+          callReadyMsg: 'حالة المكالمة: جاهز للاتصال.',
+          callEndedMsg: 'حالة المكالمة: تم إنهاء الجلسة.'
         },
         en: {
           dir: 'ltr',
-          brandTitle: 'SANAD | Client & Communications Portal (/client) v19.9.1',
+          brandTitle: 'SANAD | Client & Communications Portal (/client) v19.9.2',
           brandSub: 'Instant messaging, calls, SANAD Live Radio 24/7, markets, travel & services',
           navHome: 'Home',
           navSubscribe: 'Subscribe / New Card',
@@ -668,7 +663,7 @@
           guestBadge: 'Guest / Preview Mode',
           authTitle: 'Subscriber Sign-In & Digital Card Activation',
           cardLabel: 'Card Number (8 digits starting with 88 or custom ID)',
-          codeLabel: 'Activation / Verification Code',
+          codeLabel: 'Activation / Verification Code (4 digits)',
           nameLabel: 'Display Name in Chats',
           activateBtn: 'Sign In & Activate',
           guestBtn: 'Continue as Guest',
@@ -713,11 +708,13 @@
           focusAuthBtn: 'Activate Existing Card',
           subscribeCta: 'Subscribe & Get Your Number',
           manageCardCta: 'Manage / Upgrade Card',
-          needSubAlert: 'Activate your card or subscribe to unlock this feature.'
+          needSubAlert: 'Activate your card or subscribe to unlock this feature.',
+          callReadyMsg: 'Call status: Ready to connect.',
+          callEndedMsg: 'Call status: Session ended.'
         },
         fr: {
           dir: 'ltr',
-          brandTitle: 'SANAD | Portail Clients & Communications (/client) v19.9.1',
+          brandTitle: 'SANAD | Portail Clients & Communications (/client) v19.9.2',
           brandSub: 'Messagerie instantanée, appels, Radio SANAD 24/7, bourse, voyages & services',
           navHome: 'Accueil',
           navSubscribe: 'S’abonner / Nouvelle carte',
@@ -770,11 +767,13 @@
           focusAuthBtn: 'Activer une carte',
           subscribeCta: 'S’abonner et obtenir un numéro',
           manageCardCta: 'Gérer / Mettre à niveau',
-          needSubAlert: 'Activez votre carte ou abonnez-vous pour utiliser ce service.'
+          needSubAlert: 'Activez votre carte ou abonnez-vous pour utiliser ce service.',
+          callReadyMsg: 'État de l’appel : Prêt.',
+          callEndedMsg: 'État de l’appel : Terminé.'
         },
         zh: {
           dir: 'ltr',
-          brandTitle: 'SANAD | 客户与通信门户 (/client) v19.9.1',
+          brandTitle: 'SANAD | 客户与通信门户 (/client) v19.9.2',
           brandSub: '即时通讯、语音视频通话、SANAD 24/7 直播电台、行情、差旅与服务',
           navHome: '首页',
           navSubscribe: '订阅 / 新卡申请',
@@ -827,11 +826,13 @@
           focusAuthBtn: '激活已有卡号',
           subscribeCta: '立即订阅获取号码',
           manageCardCta: '管理 / 升级卡号',
-          needSubAlert: '请先激活卡号或订阅以使用此功能。'
+          needSubAlert: '请先激活卡号或订阅以使用此功能。',
+          callReadyMsg: '通话状态：已就绪。',
+          callEndedMsg: '通话状态：已结束。'
         },
         tr: {
           dir: 'ltr',
-          brandTitle: 'SANAD | Müşteri ve İletişim Portalı (/client) v19.9.1',
+          brandTitle: 'SANAD | Müşteri ve İletişim Portalı (/client) v19.9.2',
           brandSub: 'Anlık mesajlaşma, aramalar, SANAD 7/24 Canlı Radyo, borsa, seyahat ve hizmetler',
           navHome: 'Ana Sayfa',
           navSubscribe: 'Abone Ol / Yeni Kart',
@@ -884,11 +885,13 @@
           focusAuthBtn: 'Mevcut Kartı Aktifleştir',
           subscribeCta: 'Abone Ol ve Numara Al',
           manageCardCta: 'Kartı Yönet / Yükselt',
-          needSubAlert: 'Bu özelliği açmak için kartınızı aktifleştirin veya abone olun.'
+          needSubAlert: 'Bu özelliği açmak için kartınızı aktifleştirin veya abone olun.',
+          callReadyMsg: 'Arama durumu: Hazır.',
+          callEndedMsg: 'Arama durumu: Sona erdi.'
         },
         es: {
           dir: 'ltr',
-          brandTitle: 'SANAD | Portal de Clientes y Comunicaciones (/client) v19.9.1',
+          brandTitle: 'SANAD | Portal de Clientes y Comunicaciones (/client) v19.9.2',
           brandSub: 'Mensajería instantánea, llamadas, Radio SANAD 24/7, mercados, viajes y servicios',
           navHome: 'Inicio',
           navSubscribe: 'Suscribirse / Nueva tarjeta',
@@ -941,7 +944,9 @@
           focusAuthBtn: 'Activar tarjeta existente',
           subscribeCta: 'Suscribirse y obtener número',
           manageCardCta: 'Gestionar / Mejorar tarjeta',
-          needSubAlert: 'Activa tu tarjeta o suscríbete para usar esta función.'
+          needSubAlert: 'Activa tu tarjeta o suscríbete para usar esta función.',
+          callReadyMsg: 'Estado de llamada: Listo.',
+          callEndedMsg: 'Estado de llamada: Finalizada.'
         }
       };
 
@@ -1188,7 +1193,7 @@
           : all.filter((m) => m.threadId === threadId);
 
         if (!list.length) {
-          box.innerHTML = '<div style="color:#94a3b8;font-size:12px;">--</div>';
+          box.innerHTML = `<div style="color:#94a3b8;font-size:12px;">${esc(currentLang === 'ar' ? 'لا توجد رسائل في هذه القناة حالياً.' : 'No messages in this channel yet.')}</div>`;
           return;
         }
 
@@ -1218,17 +1223,19 @@
         if (sendBtn) sendBtn.disabled = !messagingAllowed;
         if (chatInp) {
           chatInp.placeholder = messagingAllowed
-            ? (isMember ? '...' : tr('needSubAlert'))
-            : 'Service paused';
+            ? (isMember ? (currentLang === 'ar' ? 'اكتب رسالتك هنا...' : 'Write your message...') : tr('needSubAlert'))
+            : (currentLang === 'ar' ? 'المراسلة متوقفة مؤقتاً من الإدارة' : 'Messaging paused');
         }
 
         const startCallBtn = document.getElementById('startCallBtn');
         const callStatus = document.getElementById('callStatusBox');
         if (startCallBtn) startCallBtn.disabled = !callingAllowed || !isMember;
         if (!callingAllowed && callStatus) {
-          callStatus.textContent = 'Calls paused by administration.';
+          callStatus.textContent = currentLang === 'ar' ? 'المكالمات متوقفة مؤقتاً من الإدارة.' : 'Calls paused by administration.';
         } else if (!isMember && callStatus) {
           callStatus.textContent = tr('needSubAlert');
+        } else if (callStatus && callStatus.textContent.trim() === '') {
+          callStatus.textContent = tr('callReadyMsg');
         }
       }
 
@@ -1246,8 +1253,8 @@
 
       function renderServicesAndPoll(data) {
         const srv = (data && data.services) || {};
-        document.getElementById('weatherDisplayBox').textContent = srv.weather || '--';
-        document.getElementById('marketNoteDisplayBox').textContent = srv.marketNote || '--';
+        document.getElementById('weatherDisplayBox').textContent = srv.weather || (currentLang === 'ar' ? 'لا توجد نشرة طقس منشورة حالياً.' : 'No weather bulletin published yet.');
+        document.getElementById('marketNoteDisplayBox').textContent = srv.marketNote || (currentLang === 'ar' ? 'متابعة حية للأسواق والمؤشرات.' : 'Live market updates.');
 
         const bItems = Array.isArray(srv.bourseItems) ? srv.bourseItems : [];
         document.getElementById('bourseListDisplay').innerHTML = bItems.map((b) => `
@@ -1302,7 +1309,7 @@
       async function sendChatMessage() {
         if (sendingChat) return;
         if (!messagingAllowed) {
-          notifyUser('SANAD', 'Messaging paused.');
+          notifyUser('SANAD', currentLang === 'ar' ? 'المراسلة متوقفة حالياً.' : 'Messaging paused.');
           return;
         }
         const inp = document.getElementById('chatMessageInp');
@@ -1333,10 +1340,10 @@
             inp.value = '';
             loadState();
           } else {
-            notifyUser('SANAD', (data && data.error) || 'Error');
+            notifyUser('SANAD', (data && data.error) || (currentLang === 'ar' ? 'تعذر إرسال الرسالة.' : 'Send failed'));
           }
         } catch (_) {
-          notifyUser('SANAD', 'Connection error');
+          notifyUser('SANAD', currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error');
         } finally {
           sendingChat = false;
         }
@@ -1390,7 +1397,7 @@
         const code = (document.getElementById('loginCodeInp').value || '').trim();
         const displayName = (document.getElementById('displayNameInp').value || '').trim();
         if (!cardNumber) {
-          document.getElementById('authStatusMsg').textContent = tr('cardLabel');
+          document.getElementById('authStatusMsg').textContent = currentLang === 'ar' ? 'يرجى إدخال رقم البطاقة أولاً.' : 'Please enter your card number first.';
           return;
         }
 
@@ -1415,15 +1422,15 @@
             updateSessionUi();
             if (latestState) applyProtocolFlags(latestState);
           } else {
-            document.getElementById('authStatusMsg').textContent = (data && data.error) || tr('needSubAlert');
+            document.getElementById('authStatusMsg').textContent = (data && data.error) || (currentLang === 'ar' ? 'تعذر التحقق من البطاقة أو الرمز.' : 'Card or code verification failed.');
           }
         } catch (_) {
-          document.getElementById('authStatusMsg').textContent = 'Connection error';
+          document.getElementById('authStatusMsg').textContent = currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error';
         }
       });
 
       document.getElementById('guestModeBtn').addEventListener('click', () => {
-        const displayName = (document.getElementById('displayNameInp').value || '').trim() || 'Guest';
+        const displayName = (document.getElementById('displayNameInp').value || '').trim() || (currentLang === 'ar' ? 'ضيف' : 'Guest');
         session.subscriberName = displayName;
         session.authenticated = false;
         saveSessionToStorage();
@@ -1459,13 +1466,18 @@
           return;
         }
         if (!callingAllowed) {
-          notifyUser('SANAD', 'Calls paused.');
+          notifyUser('SANAD', currentLang === 'ar' ? 'المكالمات متوقفة حالياً.' : 'Calls paused.');
           return;
         }
         const targetNumber = (document.getElementById('callTargetInp').value || '').trim();
         const callKind = document.getElementById('callKindSel').value;
-        if (!targetNumber) return;
-        document.getElementById('callStatusBox').textContent = `${callKind} -> ${targetNumber}`;
+        if (!targetNumber) {
+          document.getElementById('callStatusBox').textContent = currentLang === 'ar' ? 'يرجى إدخال رقم الطرف الآخر أولاً.' : 'Please enter the recipient card number first.';
+          return;
+        }
+        document.getElementById('callStatusBox').textContent = currentLang === 'ar'
+          ? `جاري إرسال إشارة اتصال (${callKind}) إلى ${targetNumber}...`
+          : `Sending ${callKind} call signal to ${targetNumber}...`;
         try {
           await fetch('/api/calls/signal', {
             method: 'POST',
@@ -1477,14 +1489,16 @@
               action: 'start'
             })
           });
-          document.getElementById('callStatusBox').textContent = `✓ ${callKind} -> ${targetNumber}`;
+          document.getElementById('callStatusBox').textContent = currentLang === 'ar'
+            ? `✓ تم إرسال طلب الاتصال (${callKind}) إلى ${targetNumber}.`
+            : `✓ Call signal (${callKind}) sent to ${targetNumber}.`;
         } catch (_) {
-          document.getElementById('callStatusBox').textContent = 'Connection error';
+          document.getElementById('callStatusBox').textContent = currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error';
         }
       });
 
       document.getElementById('endCallBtn').addEventListener('click', () => {
-        document.getElementById('callStatusBox').textContent = '--';
+        document.getElementById('callStatusBox').textContent = tr('callEndedMsg');
       });
 
       document.getElementById('sendFlightReqBtn').addEventListener('click', async () => {
@@ -1494,12 +1508,15 @@
           return;
         }
         if (!messagingAllowed) {
-          document.getElementById('flightReqStatus').textContent = 'Service paused.';
+          document.getElementById('flightReqStatus').textContent = currentLang === 'ar' ? 'الخدمة متوقفة حالياً.' : 'Service paused.';
           return;
         }
         const route = (document.getElementById('flightRouteInp').value || '').trim();
         const dateNote = (document.getElementById('flightDateInp').value || '').trim();
-        if (!route) return;
+        if (!route) {
+          document.getElementById('flightReqStatus').textContent = currentLang === 'ar' ? 'يرجى إدخال خط الرحلة أو الوجهة.' : 'Please enter a route or destination.';
+          return;
+        }
         const text = `طلب سفر وحجز طيران: ${route}${dateNote ? ` -- ${dateNote}` : ''}`;
         try {
           const res = await fetch('/api/messages/send', {
@@ -1514,15 +1531,15 @@
           });
           const data = await res.json();
           document.getElementById('flightReqStatus').textContent = (data && data.ok)
-            ? '✓ Sent'
-            : (data.error || 'Error');
+            ? (currentLang === 'ar' ? '✓ تم إرسال طلب السفر بنجاح.' : '✓ Travel request sent.')
+            : (data.error || (currentLang === 'ar' ? 'تعذر إرسال الطلب.' : 'Error'));
           if (data && data.ok) {
             document.getElementById('flightRouteInp').value = '';
             document.getElementById('flightDateInp').value = '';
             loadState();
           }
         } catch (_) {
-          document.getElementById('flightReqStatus').textContent = 'Connection error';
+          document.getElementById('flightReqStatus').textContent = currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error';
         }
       });
 
@@ -1539,7 +1556,10 @@
             try {
               const payload = JSON.parse(ev.data);
               if (payload && payload.type === 'call_signal' && session.cardNumber && String(payload.to) === String(session.cardNumber)) {
-                notifyUser('Call', `${payload.callKind || 'audio'} <- ${payload.from || 'SANAD'}`);
+                notifyUser(
+                  currentLang === 'ar' ? 'إشارة اتصال واردة' : 'Incoming Call',
+                  `${payload.callKind || 'audio'} <- ${payload.from || 'SANAD'}`
+                );
               }
             } catch (_) {}
             loadState();

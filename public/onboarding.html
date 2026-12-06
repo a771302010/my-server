@@ -97,6 +97,12 @@
       max-width: 100%;
       cursor: pointer;
     }
+    .top-link.vip-pill-btn {
+      background: linear-gradient(135deg, #f59e0b, #b45309);
+      border-color: #fde68a;
+      color: #fffbeb;
+      font-weight: 800;
+    }
     .top-link.share-btn {
       background: rgba(13, 148, 136, 0.16);
       border-color: rgba(45, 212, 191, 0.45);
@@ -286,6 +292,21 @@
     }
     .sec-title { margin: 0 0 10px; font-size: 15.5px; font-weight: 800; color: #99f6e4; overflow-wrap: anywhere; }
     .sec-sub { margin: -4px 0 12px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+
+    .upgrade-path-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: linear-gradient(125deg, rgba(245, 158, 11, 0.14), rgba(6, 11, 20, 0.92) 60%, rgba(13, 148, 136, 0.16));
+      border: 1px solid rgba(251, 191, 36, 0.42);
+      font-size: 12px;
+      color: #fef3c7;
+    }
 
     .tiers-grid {
       display: grid;
@@ -548,6 +569,7 @@
     <div class="top-controls">
       <a class="top-link" href="/" id="tHomeLink">الرئيسية</a>
       <a class="top-link" href="/client" id="tClientLink">بوابة العملاء</a>
+      <button type="button" class="top-link vip-pill-btn" id="quickSelectVipBtn">♛ VIP ($10)</button>
       <button type="button" class="top-link share-btn" id="shareOnboardingBtn" title="مشاركة رابط الاشتراك">
         <span aria-hidden="true">⤴</span>
         <span id="tShareOnboardingBtn">مشاركة رابط الاشتراك</span>
@@ -614,6 +636,18 @@
     <section class="card" id="registrationSection">
       <h2 class="sec-title" id="tStep1Title">1. اختر شريحة البطاقة الرقمية المناسبة</h2>
       <p class="sec-sub" id="tStep1Sub">انقر على أي شريحة لتحديدها ثم أكمل بياناتك بالأسفل لإرسال طلب التفعيل للسنترال/الخادم.</p>
+
+      <div class="upgrade-path-strip" id="tierUpgradeGuideStrip">
+        <span id="tierUpgradeGuideText">
+          <strong>مسار الترقية السريع:</strong> إذا كنت تستعرض الفئة الأساسية ($1)، يمكنك الترقية فوراً إلى قناة <strong>$2.5</strong> أو <strong>$5</strong> أو باقة <strong>$10 VIP</strong>.
+        </span>
+        <div class="row" style="margin:0;">
+          <button type="button" class="sec" data-jump-tier="BET" style="padding:5px 10px;font-size:11.5px;">قناة $2.5</button>
+          <button type="button" class="sec" data-jump-tier="T3" style="padding:5px 10px;font-size:11.5px;">قناة $5</button>
+          <button type="button" class="gold" data-jump-tier="VIP" style="padding:5px 10px;font-size:11.5px;">♛ VIP ($10)</button>
+        </div>
+      </div>
+
       <div class="tiers-grid" id="tiersGrid"></div>
 
       <h2 class="sec-title" id="tStep2Title" style="margin-top:14px;">2. بيانات المشترك وقناة الإشعار</h2>
@@ -1094,6 +1128,18 @@
         return meta.baseUsd;
       }
 
+      function syncUpgradeGuide() {
+        const guideEl = document.getElementById('tierUpgradeGuideText');
+        if (!guideEl) return;
+        if (selectedTier === 'POP') {
+          guideEl.innerHTML = '<strong>مسار الترقية الذكي:</strong> أنت الآن على الفئة الأساسية ($1) -- يمكنك الانتقال الفوري إلى قناة <strong>$2.5</strong> أو <strong>$5</strong> أو باقة <strong>$10 VIP</strong> لاكتشاف المزايا المتقدمة.';
+        } else if (selectedTier === 'VIP') {
+          guideEl.innerHTML = '<strong>باقة VIP المتكاملة ($10) محدّدة:</strong> أعلى مستوى من الخصوصية والأولوية والأسواق العالمية جاهز للإصدار.';
+        } else {
+          guideEl.innerHTML = `<strong>الشريحة المحدّدة (${esc(selectedTier)}):</strong> يمكنك إتمام إصدارها أو الترقية إلى باقة <strong>$10 VIP</strong> متى شئت.`;
+        }
+      }
+
       function renderTiersGrid() {
         const countrySel = document.getElementById('subCountrySel');
         const country = countrySel ? countrySel.value : 'YE';
@@ -1135,6 +1181,7 @@
             selectedTier = el.getAttribute('data-tier') || 'POP';
             updateTierCardsSelection();
             syncSummary();
+            syncUpgradeGuide();
           };
           el.addEventListener('click', pick);
           el.addEventListener('keydown', (ev) => {
@@ -1186,6 +1233,7 @@
         document.getElementById('computedPriceLabel').textContent = price === 0
           ? (currentLang === 'ar' ? '0.00 USD (تفعيل تشجيعي محدود)' : '0.00 USD (Limited Starter)')
           : `$${Number(price).toFixed(2)} USD`;
+        syncUpgradeGuide();
       }
 
       function applyLanguage(lang) {
@@ -1267,6 +1315,15 @@
         renderTiersGrid();
         syncSummary();
         updateTimerBadge();
+      }
+
+      function selectTierFromShortcut(tierCode) {
+        if (!Object.prototype.hasOwnProperty.call(TIER_META, tierCode)) return;
+        selectedTier = tierCode;
+        updateTierCardsSelection();
+        syncSummary();
+        document.getElementById('subFullNameInp')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('subFullNameInp')?.focus();
       }
 
       function applyUrlInitialSelections() {
@@ -1516,6 +1573,10 @@
 
       document.getElementById('langSel').addEventListener('change', (e) => applyLanguage(e.target.value));
       document.getElementById('shareOnboardingBtn')?.addEventListener('click', handleShareOnboarding);
+      document.getElementById('quickSelectVipBtn')?.addEventListener('click', () => selectTierFromShortcut('VIP'));
+      document.querySelectorAll('[data-jump-tier]').forEach((btn) => {
+        btn.addEventListener('click', () => selectTierFromShortcut(btn.getAttribute('data-jump-tier')));
+      });
       document.getElementById('subCountrySel').addEventListener('change', () => {
         renderTiersGrid();
         syncSummary();

@@ -52,7 +52,8 @@
       --cyan-bright: #22d3ee;
       --cyan-glow: #67e8f9;
       --cyan-soft: rgba(34, 211, 238, 0.14);
-      --gold: #b45309;
+      --gold: #d97706;
+      --gold-bright: #fbbf24;
       --sky: #0284c7;
       --ok: #15803d;
       --warn: #b45309;
@@ -71,7 +72,7 @@
       width: 100%;
       max-width: 100vw;
       min-height: 100%;
-      background: var(--bg);
+      background: radial-gradient(circle at top center, #0c223b 0%, var(--bg) 62%);
       color: var(--text);
       font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
@@ -136,6 +137,13 @@
       background: linear-gradient(135deg, #0891b2, #0284c7);
       border-color: var(--cyan-glow);
       color: #ffffff;
+    }
+    .suite-link.vip-top-btn {
+      background: linear-gradient(135deg, #f59e0b, #b45309);
+      border-color: #fde68a;
+      color: #fffbeb;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.32);
     }
     .suite-link.share-badge {
       background: rgba(16, 36, 64, 0.95);
@@ -212,6 +220,91 @@
     .protocol-title { font-size: 14px; font-weight: 800; color: #99f6e4; margin: 0 0 2px; }
     .protocol-bar.lady-mode .protocol-title { color: #fbcfe8; }
     .protocol-meta { font-size: 12px; color: #cbd5e1; margin: 0; line-height: 1.5; }
+
+    /* سُلّم البطاقات والقنوات الذكي في شاشة العملاء */
+    .vip-deck-card {
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.14), rgba(11, 25, 45, 0.98) 55%, rgba(6, 182, 212, 0.12));
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      border-radius: 15px;
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+    .vip-deck-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .vip-trigger-btn {
+      background: linear-gradient(135deg, #f59e0b, #b45309);
+      border: 1px solid #fde68a;
+      color: #fffbeb;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tier-ladder-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .ladder-tile {
+      background: #06101d;
+      border: 1px solid rgba(103, 232, 249, 0.22);
+      border-radius: 12px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .ladder-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--cyan-bright);
+    }
+    .ladder-tile.vip-tile {
+      background: linear-gradient(155deg, rgba(245, 158, 11, 0.22), #091322);
+      border-color: rgba(251, 191, 36, 0.65);
+    }
+    .ladder-tile.current-tier {
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.6);
+      border-color: var(--cyan-bright);
+    }
+    .ladder-price {
+      font-size: 14px;
+      font-weight: 900;
+      color: #67e8f9;
+    }
+    .ladder-tile.vip-tile .ladder-price {
+      color: #fde68a;
+    }
+    .ladder-desc {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+    .upgrade-radar-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: linear-gradient(125deg, rgba(8, 145, 178, 0.18), rgba(217, 119, 6, 0.16));
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12px;
+      color: #fef3c7;
+    }
 
     .growth-banner {
       display: flex;
@@ -445,7 +538,7 @@
       overflow-wrap: anywhere;
     }
     @media (max-width: 640px) {
-      .grid-2, .grid-3, .nav-tabs {
+      .grid-2, .grid-3, .nav-tabs, .tier-ladder-grid {
         grid-template-columns: 1fr !important;
       }
       button, input, select, textarea {
@@ -477,6 +570,7 @@
       </select>
       <span class="pill guest-pill" id="clientSessionBadge">وضع ضيف / استعراض</span>
       <span class="pill" id="serverConnBadge">جاري الاتصال...</span>
+      <a class="suite-link vip-top-btn" href="/onboarding?tier=VIP" id="topVipTriggerBtn">♛ VIP ($10)</a>
       <button type="button" class="suite-link share-badge" id="shareIconScreenBtn" title="مشاركة الأيقونة وشاشة العملاء">
         <span aria-hidden="true">⤴</span>
         <span data-i18n="shareScreenBtn">مشاركة الأيقونة والشاشة</span>
@@ -496,9 +590,39 @@
         <p class="protocol-meta" id="protocolMetaText"></p>
       </div>
       <div class="row" style="margin:0;">
+        <a class="suite-link vip-top-btn" href="/onboarding?tier=VIP">♛ ترقية إلى VIP ($10)</a>
         <a class="suite-link cta-link" href="/onboarding" id="addAnotherLineLink">+ إضافة رقم / اشتراك ثاني</a>
         <button type="button" class="sec" id="toggleAllSectionsBtn">عرض الخدمات والبيانات</button>
         <button type="button" class="sec" id="quickLogoutBtn">خروج من الجلسة</button>
+      </div>
+    </section>
+
+    <!-- سُلّم البطاقات والقنوات الذكي في شاشة العملاء -->
+    <section class="vip-deck-card" id="smartTierLadderSection" aria-label="سُلّم بطاقات وقنوات سند">
+      <div class="vip-deck-header">
+        <div>
+          <h2 class="sec-title" style="margin:0;">بروتوكول الترقية وسُلّم البطاقات ($1 → $2.5 → $5 → $10 VIP)</h2>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">
+            تتدرج القدرات والقنوات الذكية من الفئة الأساسية حتى باقة <strong style="color:#fde68a;">VIP ($10)</strong> ذات الأولوية والخصوصية الكاملة.
+          </div>
+        </div>
+        <a class="vip-trigger-btn" href="/onboarding?tier=VIP" style="text-decoration:none;">
+          <span>♛</span>
+          <span>بوابة VIP ($10) -- شراء وتفعيل فوري</span>
+        </a>
+      </div>
+
+      <div class="tier-ladder-grid" id="clientTierLadderGrid"></div>
+
+      <div class="upgrade-radar-box" id="tierUpgradeRadarBox">
+        <span id="tierUpgradeRadarText">
+          <strong>مسار الترقية الذكي:</strong> إذا كنت على الفئة الأساسية ($1)، يمكنك الانتقال فوراً إلى قناة <strong>$2.5</strong> أو <strong>$5</strong> أو باقة <strong>$10 VIP</strong> لاكتشاف المزايا المتقدمة.
+        </span>
+        <div class="row" style="margin:0;">
+          <a class="suite-link" href="/onboarding?tier=BET">قناة $2.5</a>
+          <a class="suite-link" href="/onboarding?tier=T3">قناة $5</a>
+          <a class="suite-link vip-top-btn" href="/onboarding?tier=VIP">اقتناء VIP ($10)</a>
+        </div>
       </div>
     </section>
 
@@ -643,7 +767,7 @@
       <h2 class="sec-title">SANAD AI · راديو سند المباشر المتواصل والترددات (24/7)</h2>
       <div class="onair-strip">
         <div>
-          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">خط البث الإذاعي المتسلسل (واحد ورا واحد تلقائياً)</div>
+          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">خط البث الإذاعي المتسلسل (واحد ورا واحد تلقائياً ويعيد من البداية)</div>
           <div style="font-size:14px;font-weight:800;color:#f8fafc;margin-top:2px;" id="clientActiveStreamName">إذاعة القرآن الكريم من مكة المكرمة -- بث حي</div>
           <div style="font-size:12px;color:#67e8f9;margin-top:2px;" id="clientActiveStreamMeta">السعودية • SAT 11765 H / LIVE</div>
         </div>
@@ -739,9 +863,54 @@
         { name: 'الأغاني العربية الشرقية -- بث متواصل', country: 'دولي / أقمار صناعية', freq: 'SAT / EASTERN', url: '/radio/track-04.mp3' }
       ];
 
+      const TIER_LADDER = [
+        {
+          tier: 'POP',
+          rank: 1,
+          code: 'PROTO-POP-881',
+          priceLabel: '$1 / الأساسية',
+          titleAr: 'الفئة الأساسية ($1)',
+          descAr: 'مراسلة فورية، ترجمة، وراديو سند؛ بوابة الانطلاق نحو القنوات الأعلى.',
+          ctaAr: 'فتح قناة $1',
+          href: '/onboarding?tier=POP'
+        },
+        {
+          tier: 'BET',
+          rank: 2,
+          code: 'PROTO-BET-882',
+          priceLabel: '$2.5 / الأفضل',
+          titleAr: 'قناة $2.5 (BET)',
+          descAr: 'أرقام متناسقة، قوالب سريعة، ومسار أسرع للمحادثات والخدمات.',
+          ctaAr: 'ترقية إلى $2.5',
+          href: '/onboarding?tier=BET'
+        },
+        {
+          tier: 'T3',
+          rank: 3,
+          code: 'PROTO-T3-885',
+          priceLabel: '$5 / الأعمال',
+          titleAr: 'قناة $5 (T3)',
+          descAr: 'مجموعات أعمال، مؤشرات البورصة والأسواق، وتصدير السجلات.',
+          ctaAr: 'ترقية إلى $5',
+          href: '/onboarding?tier=T3'
+        },
+        {
+          tier: 'VIP',
+          rank: 4,
+          code: 'PROTO-VIP-888',
+          priceLabel: '$10 / VIP',
+          titleAr: '♛ باقة VIP ($10)',
+          descAr: 'أولوية قصوى، خصوصية متقدمة، مساعد ذكي متكامل، وبوابة كبار المشتركين.',
+          ctaAr: '♛ شراء VIP ($10)',
+          href: '/onboarding?tier=VIP',
+          isVip: true
+        }
+      ];
+
       const PROTOCOL_PROFILES = {
         POP: {
           code: 'PROTO-POP-881',
+          rank: 1,
           ar: 'بروتوكول الفئة الأولى (POP • 881) -- مراسلة فورية ومساعد ذكي أساسي',
           en: 'Tier 1 Protocol (POP • 881) -- Instant Chat & Starter AI Assistant',
           aiTipAr: 'مساعد سند (POP): جاهز لصياغة رسائلك السريعة والترجمة الفورية. اكتب موضوع الرسالة أو سؤالك.',
@@ -749,6 +918,7 @@
         },
         BET: {
           code: 'PROTO-BET-882',
+          rank: 2,
           ar: 'بروتوكول الفئة الثانية (BET • 882) -- قوالب سريعة ومساعد ذكي معزّز',
           en: 'Tier 2 Protocol (BET • 882) -- Quick Templates & Enhanced AI Assistant',
           aiTipAr: 'مساعد سند (BET): صياغة احترافية سريعة وتلخيص النصوص وإدارة المحادثات اليومية.',
@@ -756,6 +926,7 @@
         },
         T3: {
           code: 'PROTO-T3-885',
+          rank: 3,
           ar: 'بروتوكول الفئة الثالثة (T3 • 885) -- أعمال ومجموعات ومساعد تحليلي',
           en: 'Tier 3 Protocol (T3 • 885) -- Business Groups & Analytical Assistant',
           aiTipAr: 'مساعد سند (T3): تنظيم مراسلات الأعمال، صياغة التقارير، ومتابعة مؤشرات السوق.',
@@ -763,6 +934,7 @@
         },
         VIP: {
           code: 'PROTO-VIP-888',
+          rank: 4,
           ar: 'بروتوكول VIP المتكامل ($10 • 888) -- أولوية قصوى وخصوصية ومساعد ذكي متكامل',
           en: 'Complete VIP Protocol ($10 • 888) -- Top Priority, Privacy & Full AI Suite',
           aiTipAr: 'مساعد سند (VIP): مسار متكامل للخصوصية، صياغة فورية متعددة اللغات، وتنسيق الأعمال والرحلات.',
@@ -892,250 +1064,6 @@
           needSubAlert: 'Activate your card or subscribe to unlock this feature.',
           callReadyMsg: 'Call status: Ready to connect.',
           callEndedMsg: 'Call status: Session ended.'
-        },
-        fr: {
-          dir: 'ltr',
-          brandTitle: 'SANAD | Espace Protocole & Messagerie (/client) v20.2.0',
-          brandSub: 'Messagerie instantanée, assistant SANAD AI, appels et protocole par forfait',
-          navHome: 'Accueil',
-          navSubscribe: 'S’abonner / Nouvelle carte',
-          navClient: 'Espace Protocole',
-          shareScreenBtn: 'Partager Icône & Écran',
-          shareCopiedMsg: 'Lien de l’écran client et de l’icône copié.',
-          guestBadge: 'Mode Invité',
-          authTitle: 'Connexion Abonné & Activation de Carte',
-          cardLabel: 'Numéro de carte (8 chiffres commençant par 88)',
-          codeLabel: 'Code de vérification (4 chiffres)',
-          nameLabel: 'Nom affiché',
-          activateBtn: 'Activer le compte',
-          guestBtn: 'Continuer en invité',
-          clearBtn: 'Effacer la session',
-          newCardLink: 'Nouvelle carte (/onboarding)',
-          privPublic: 'Radio SANAD, Météo & Marchés',
-          privCalls: 'Appels & Services privés',
-          privPro: 'Canaux directs & Voyages',
-          unlocked: 'Ouvert à tous',
-          memberActive: 'Protocole actif',
-          locked: 'Après abonnement',
-          tabChat: 'Discussions & Protocole',
-          tabCalls: 'Appels Audio & Vidéo',
-          tabRadio: 'Radio SANAD Direct (24/7)',
-          tabServices: 'Marchés, Voyages & Sondage',
-          chatHeading: 'Messagerie Instantanée & SANAD AI',
-          chatGateText: '<strong>Privilège abonné :</strong> La messagerie directe nécessite une carte active.',
-          subscribeNow: 'S’abonner',
-          threadLabel: 'Canal ou destinataire',
-          sendMsgBtn: 'Envoyer',
-          reloadMsgBtn: 'Actualiser',
-          callsHeading: 'Appels Audio & Vidéo Sécurisés',
-          callsGateText: '<strong>Abonnés uniquement :</strong> Les appels s’activent après validation de la carte.',
-          getCardBtn: 'Obtenir une carte',
-          callsHint: 'Saisissez le numéro cible et le type d’appel.',
-          targetCardLabel: 'Numéro du correspondant',
-          callKindLabel: 'Type d’appel',
-          startCallBtn: 'Démarrer l’appel',
-          endCallBtn: 'Raccrocher',
-          weatherMarketHeading: 'Météo & Marchés Mondiaux',
-          weatherTitle: 'Bulletin Météo Officiel',
-          marketTitle: 'Note Marchés & Bourse',
-          travelHeading: 'Bureau des Voyages & Vols',
-          travelGateText: '<strong>Service abonnés :</strong> Réservé aux abonnés actifs.',
-          routeLabel: 'Trajet / Destination',
-          dateLabel: 'Date ou notes',
-          sendFlightBtn: 'Envoyer la demande',
-          pollHeading: 'Sondage Intelligent',
-          bannerGuestTitle: 'Portail Direct d’Abonnement & Protocole SANAD',
-          bannerGuestDesc: 'Activez votre numéro pour accéder directement à votre protocole et chat ; les autres canaux sont organisés par onglets.',
-          bannerMemberDesc: 'Vous êtes dans votre espace de protocole actif.',
-          focusAuthBtn: 'Activer une carte',
-          subscribeCta: 'S’abonner maintenant',
-          manageCardCta: 'Gérer l’abonnement',
-          needSubAlert: 'Activez votre carte ou abonnez-vous pour débloquer cette fonction.',
-          callReadyMsg: 'État de l’appel : Prêt.',
-          callEndedMsg: 'État de l’appel : Terminé.'
-        },
-        zh: {
-          dir: 'ltr',
-          brandTitle: 'SANAD | 协议与聊天空间 (/client) v20.2.0',
-          brandSub: '即时消息、SANAD AI 助手、音视频通话与分级协议',
-          navHome: '首页',
-          navSubscribe: '立即订阅 / 新卡',
-          navClient: '协议空间',
-          shareScreenBtn: '分享图标与屏幕',
-          shareCopiedMsg: '已复制客户端屏幕与图标链接。',
-          guestBadge: '访客模式',
-          authTitle: '用户登录与数字卡激活',
-          cardLabel: '卡号（以 88 开头的 8 位数字或专属号码）',
-          codeLabel: '验证码（4 位数字）',
-          nameLabel: '聊天显示名称',
-          activateBtn: '登录并激活',
-          guestBtn: '以访客继续',
-          clearBtn: '清除会话',
-          newCardLink: '申请新卡 (/onboarding)',
-          privPublic: 'SANAD 电台、天气与行情',
-          privCalls: '通话与专属服务',
-          privPro: '直连频道与差旅预约',
-          unlocked: '全员可用',
-          memberActive: '协议已激活',
-          locked: '订阅后解锁',
-          tabChat: '聊天与协议',
-          tabCalls: '音视频通话',
-          tabRadio: 'SANAD 直播电台 (24/7)',
-          tabServices: '行情、差旅、服务与投票',
-          chatHeading: '即时通讯与 SANAD AI 助手',
-          chatGateText: '<strong>会员特权：</strong> 私聊需激活卡片，公共频道对所有人开放。',
-          subscribeNow: '立即订阅',
-          threadLabel: '频道或接收号码',
-          sendMsgBtn: '发送消息',
-          reloadMsgBtn: '刷新消息',
-          callsHeading: '安全音视频通话',
-          callsGateText: '<strong>仅限会员：</strong> 激活卡片后即可发起通话。',
-          getCardBtn: '获取卡片',
-          callsHint: '输入对方卡号和通话类型以发送呼叫信令。',
-          targetCardLabel: '对方卡号',
-          callKindLabel: '通话类型',
-          startCallBtn: '发起通话',
-          endCallBtn: '结束通话',
-          weatherMarketHeading: '全球天气与市场',
-          weatherTitle: '官方天气简报',
-          marketTitle: '市场与行情提示',
-          travelHeading: '差旅与机票服务',
-          travelGateText: '<strong>会员服务：</strong> 差旅请求仅限已激活会员提交。',
-          routeLabel: '航线 / 目的地',
-          dateLabel: '日期或备注',
-          sendFlightBtn: '提交差旅请求',
-          pollHeading: '智能投票',
-          bannerGuestTitle: 'SANAD 直达订阅与协议门户',
-          bannerGuestDesc: '激活号码后直接进入所属等级协议与聊天；其他频道按标签页清晰分组。',
-          bannerMemberDesc: '您当前位于已激活的协议与聊天空间。',
-          focusAuthBtn: '激活现有卡片',
-          subscribeCta: '立即订阅并获取号码',
-          manageCardCta: '管理订阅',
-          needSubAlert: '请先激活卡片或订阅以使用此功能。',
-          callReadyMsg: '通话状态：就绪。',
-          callEndedMsg: '通话状态：已结束。'
-        },
-        tr: {
-          dir: 'ltr',
-          brandTitle: 'SANAD | Protokol ve Sohbet Alanı (/client) v20.2.0',
-          brandSub: 'Anlık mesajlaşma, SANAD AI asistanı, aramalar ve kademe protokolü',
-          navHome: 'Ana Sayfa',
-          navSubscribe: 'Abone Ol / Yeni Kart',
-          navClient: 'Protokol Alanı',
-          shareScreenBtn: 'Simge ve Ekranı Paylaş',
-          shareCopiedMsg: 'Müşteri ekranı ve simge bağlantısı kopyalandı.',
-          guestBadge: 'Misafir Modu',
-          authTitle: 'Abone Girişi ve Dijital Kart Aktivasyonu',
-          cardLabel: 'Kart Numarası (88 ile başlayan 8 hane veya özel no)',
-          codeLabel: 'Doğrulama Kodu (4 hane)',
-          nameLabel: 'Sohbette Görünecek Ad',
-          activateBtn: 'Giriş ve Aktifleştir',
-          guestBtn: 'Misafir Devam Et',
-          clearBtn: 'Oturumu Temizle',
-          newCardLink: 'Yeni Kart İste (/onboarding)',
-          privPublic: 'SANAD Radyo, Hava ve Piyasalar',
-          privCalls: 'Aramalar ve Özel Hizmetler',
-          privPro: 'Doğrudan Kanallar ve Seyahat',
-          unlocked: 'Herkese Açık',
-          memberActive: 'Protokol Aktif',
-          locked: 'Abonelik Sonrası',
-          tabChat: 'Sohbet ve Protokol',
-          tabCalls: 'Sesli ve Görüntülü Arama',
-          tabRadio: 'SANAD Canlı Radyo (24/7)',
-          tabServices: 'Piyasalar, Seyahat ve Anket',
-          chatHeading: 'Anlık Mesajlaşma ve SANAD AI',
-          chatGateText: '<strong>Abone Ayrıcalığı:</strong> Doğrudan mesajlaşma için aktif kart gerekir.',
-          subscribeNow: 'Hemen Abone Ol',
-          threadLabel: 'Kanal veya Alıcı',
-          sendMsgBtn: 'Gönder',
-          reloadMsgBtn: 'Yenile',
-          callsHeading: 'Güvenli Sesli ve Görüntülü Aramalar',
-          callsGateText: '<strong>Yalnızca Aboneler:</strong> Kart aktivasyonundan sonra arama açılır.',
-          getCardBtn: 'Kart Al',
-          callsHint: 'Hedef kart numarasını ve arama türünü girin.',
-          targetCardLabel: 'Karşı Taraf Kart No',
-          callKindLabel: 'Arama Türü',
-          startCallBtn: 'Aramayı Başlat',
-          endCallBtn: 'Aramayı Bitir',
-          weatherMarketHeading: 'Hava Durumu ve Küresel Piyasalar',
-          weatherTitle: 'Resmi Hava Bülteni',
-          marketTitle: 'Piyasa Notu',
-          travelHeading: 'Seyahat Masası ve Uçuş Talepleri',
-          travelGateText: '<strong>Abone Hizmeti:</strong> Seyahat talepleri aktif aboneler içindir.',
-          routeLabel: 'Güzergah / Varış',
-          dateLabel: 'Tarih veya Notlar',
-          sendFlightBtn: 'Seyahat Talebi Gönder',
-          pollHeading: 'Akıllı Anket',
-          bannerGuestTitle: 'SANAD Doğrudan Abonelik ve Protokol Geçidi',
-          bannerGuestDesc: 'Numaranızı aktifleştirerek doğrudan protokol ve sohbet ekranına geçin; diğer kanallar sekmelerde düzenlidir.',
-          bannerMemberDesc: 'Aktif protokol ve sohbet alanındasınız.',
-          focusAuthBtn: 'Mevcut Kartı Aktifleştir',
-          subscribeCta: 'Abone Ol ve Numaranı Al',
-          manageCardCta: 'Aboneliği Yönet',
-          needSubAlert: 'Bu özelliği açmak için kartınızı aktifleştirin veya abone olun.',
-          callReadyMsg: 'Arama durumu: Hazır.',
-          callEndedMsg: 'Arama durumu: Sonlandırıldı.'
-        },
-        es: {
-          dir: 'ltr',
-          brandTitle: 'SANAD | Espacio de Protocolo y Chat (/client) v20.2.0',
-          brandSub: 'Mensajería instantánea, asistente SANAD AI, llamadas y protocolo por nivel',
-          navHome: 'Inicio',
-          navSubscribe: 'Suscribirse / Nueva tarjeta',
-          navClient: 'Espacio de Protocolo',
-          shareScreenBtn: 'Compartir Ícono y Pantalla',
-          shareCopiedMsg: 'Enlace de pantalla de cliente e ícono copiado.',
-          guestBadge: 'Modo Invitado',
-          authTitle: 'Acceso de Suscriptor y Activación de Tarjeta',
-          cardLabel: 'Número de tarjeta (8 dígitos iniciando en 88 o especial)',
-          codeLabel: 'Código de verificación (4 dígitos)',
-          nameLabel: 'Nombre visible',
-          activateBtn: 'Entrar y Activar',
-          guestBtn: 'Continuar como invitado',
-          clearBtn: 'Limpiar sesión',
-          newCardLink: 'Solicitar tarjeta (/onboarding)',
-          privPublic: 'Radio SANAD, Clima y Mercados',
-          privCalls: 'Llamadas y Servicios privados',
-          privPro: 'Canales directos y Viajes',
-          unlocked: 'Abierto a todos',
-          memberActive: 'Protocolo activo',
-          locked: 'Tras suscribirse',
-          tabChat: 'Chats y Protocolo',
-          tabCalls: 'Llamadas de Voz y Video',
-          tabRadio: 'Radio SANAD en Vivo (24/7)',
-          tabServices: 'Mercados, Viajes y Encuesta',
-          chatHeading: 'Mensajería Instantánea y SANAD AI',
-          chatGateText: '<strong>Privilegio de suscriptor:</strong> El envío directo requiere tarjeta activa.',
-          subscribeNow: 'Suscribirse',
-          threadLabel: 'Canal o destinatario',
-          sendMsgBtn: 'Enviar',
-          reloadMsgBtn: 'Actualizar',
-          callsHeading: 'Llamadas Seguras de Voz y Video',
-          callsGateText: '<strong>Solo suscriptores:</strong> Las llamadas se habilitan al activar la tarjeta.',
-          getCardBtn: 'Obtener tarjeta',
-          callsHint: 'Ingrese el número de tarjeta destino y tipo de llamada.',
-          targetCardLabel: 'Número del destinatario',
-          callKindLabel: 'Tipo de llamada',
-          startCallBtn: 'Iniciar llamada',
-          endCallBtn: 'Finalizar llamada',
-          weatherMarketHeading: 'Clima y Mercados Globales',
-          weatherTitle: 'Boletín Meteorológico Oficial',
-          marketTitle: 'Nota de Mercados y Bolsa',
-          travelHeading: 'Agencia de Viajes y Vuelos',
-          travelGateText: '<strong>Servicio para suscriptores:</strong> Disponible para miembros activos.',
-          routeLabel: 'Ruta / Destino',
-          dateLabel: 'Fecha o notas',
-          sendFlightBtn: 'Enviar solicitud de viaje',
-          pollHeading: 'Encuesta Inteligente',
-          bannerGuestTitle: 'Portal Directo de Suscripción y Protocolo SANAD',
-          bannerGuestDesc: 'Active su número para pasar directo a su protocolo y chat; los demás canales se ordenan en pestañas.',
-          bannerMemberDesc: 'Está en su espacio de protocolo y chat activo.',
-          focusAuthBtn: 'Activar tarjeta existente',
-          subscribeCta: 'Suscribirse y obtener número',
-          manageCardCta: 'Gestionar suscripción',
-          needSubAlert: 'Active su tarjeta o suscríbase para usar esta función.',
-          callReadyMsg: 'Estado de llamada: Listo.',
-          callEndedMsg: 'Estado de llamada: Finalizada.'
         }
       };
 
@@ -1173,6 +1101,47 @@
           copy[j] = tmp;
         }
         return copy;
+      }
+
+      function renderClientTierLadder() {
+        const grid = document.getElementById('clientTierLadderGrid');
+        const radar = document.getElementById('tierUpgradeRadarText');
+        if (!grid) return;
+
+        const activeTier = String(session.tier || 'POP').toUpperCase();
+        const activeRank = (PROTOCOL_PROFILES[activeTier] && PROTOCOL_PROFILES[activeTier].rank) || 1;
+
+        grid.innerHTML = TIER_LADDER.map((item) => {
+          const isCurrent = session.authenticated && activeTier === item.tier;
+          const btnClass = item.isVip ? 'gold' : (item.rank > activeRank ? 'sky' : 'sec');
+          return `
+            <div class="ladder-tile ${item.isVip ? 'vip-tile' : ''} ${isCurrent ? 'current-tier' : ''}">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong style="font-size:13px;">${esc(item.titleAr)}</strong>
+                  <span class="ladder-price ltr">${esc(item.priceLabel)}</span>
+                </div>
+                <div style="font-size:10.5px;color:#94a3b8;margin-top:2px;" class="ltr">${esc(item.code)}</div>
+                <div class="ladder-desc" style="margin-top:6px;">${esc(item.descAr)}</div>
+              </div>
+              <div style="margin-top:8px;">
+                <a href="${esc(item.href)}" style="text-decoration:none;display:block;">
+                  <button type="button" class="${btnClass}" style="width:100%;padding:7px 10px;font-size:11.5px;">${esc(item.ctaAr)}</button>
+                </a>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (radar) {
+          if (!session.authenticated || activeTier === 'POP') {
+            radar.innerHTML = '<strong>مسار الترقية الذكي:</strong> أنت الآن على مسار الفئة الأساسية ($1) -- يمكنك الانتقال فوراً إلى قناة <strong>$2.5</strong> أو <strong>$5</strong> أو باقة <strong>$10 VIP</strong> لاكتشاف المزايا الكاملة.';
+          } else if (activeTier === 'VIP') {
+            radar.innerHTML = '<strong>بروتوكول VIP ($10) نشط:</strong> أنت على أعلى مستوى في منظومة سند مع الأولوية القصوى والخصوصية الكاملة.';
+          } else {
+            radar.innerHTML = `<strong>مسار الترقية الذكي:</strong> فئتك الحالية (${esc(activeTier)}) مفعّلة -- يمكنك الترقية إلى مستوى أعلى وصولاً إلى <strong>$10 VIP</strong> متى شئت.`;
+          }
+        }
       }
 
       function renderClientBroadcastList() {
@@ -1420,6 +1389,7 @@
         }
         const focusBtn = document.getElementById('focusAuthBtn');
         if (focusBtn) focusBtn.textContent = tr('focusAuthBtn');
+        renderClientTierLadder();
       }
 
       function updateSessionUi() {
@@ -2043,6 +2013,7 @@
 
       renderClientBroadcastList();
       loadSessionFromStorage();
+      renderClientTierLadder();
       loadState();
       connectWs();
     })();

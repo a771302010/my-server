@@ -2,6 +2,7 @@
   'use strict';
 
   window.SANAD_RADIO_DATA = {
+    // فقرات البث المتواصلة لراديو سند (تُدار تلقائياً كـ بث إذاعي متواصل دون إظهار ملفات)
     sanadProgramQueue: [
       { title: 'راديو سند -- البث المتواصل', url: '/radio/track-01.mp3' },
       { title: 'راديو سند -- البث المتواصل', url: '/radio/track-02.mp3' },
@@ -9,6 +10,7 @@
       { title: 'راديو سند -- البث المتواصل', url: '/radio/track-04.mp3' }
     ],
 
+    // القنوات الأربع الظاهرة واحدة تحت الأخرى تحت مظلة راديو سند
     channels: [
       {
         id: 'sanad-main-wave',
@@ -43,17 +45,20 @@
         ]
       },
       {
-        id: 'sanad-news-24',
-        name: 'بث الأخبار المباشر (24/7)',
-        sub: 'متابعة إخبارية مستمرة عبر راديو سند',
+        id: 'sanad-arabic-english-songs',
+        name: 'قناة الأغاني العربية والإنجليزية (24/7)',
+        sub: 'بث مباشر متواصل • أغاني عربية وموسيقى وأغاني إنجليزية مختارة',
         mode: 'live-stream',
         urls: [
-          '/api/radio/stream?ch=news-live-24',
+          'https://s2.radio.co/s2b2a44c8e/listen',
+          'https://ice1.somafm.com/groovesalad-128-mp3',
+          '/api/radio/stream?ch=songs-ar-en-24',
           '/radio/track-03.mp3'
         ]
       }
     ],
 
+    // جدول الترددات والتعاقدات حسب الدولة والاسم
     contractedFrequencies: [
       {
         partnerName: 'إذاعة القرآن الكريم -- السعودية',
@@ -66,6 +71,12 @@
         channelLabel: 'القاهرة الكبرى',
         country: 'مصر',
         frequency: '98.2 FM • بث فضائي معتمد'
+      },
+      {
+        partnerName: 'قناة الأغاني العربية والإنجليزية',
+        channelLabel: 'بث مباشر متواصل (عربي / إنجليزي)',
+        country: 'دولي / بث رقمي',
+        frequency: 'بث مباشر متواصل 24/7'
       },
       {
         partnerName: 'راديو سند -- البث المركزي',

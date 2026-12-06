@@ -14,6 +14,10 @@
     }[c]));
   }
 
+  function norm(val) {
+    return String(val ?? '').trim().toLowerCase();
+  }
+
   function nextSessionToken() {
     sessionToken += 1;
     return sessionToken;
@@ -30,15 +34,24 @@
     const activeFreqs = Array.isArray(raw.contractedFrequencies)
       ? raw.contractedFrequencies.filter((item) => {
           if (!item) return false;
-          const matchingCh = allChannels.find(
-            (c) => c.name === item.channelLabel || c.partnerName === item.partnerName
-          );
+          const labelKey = norm(item.channelLabel);
+          const partnerKey = norm(item.partnerName);
+          const matchingCh = allChannels.find((c) => {
+            const cName = norm(c && c.name);
+            const cPartner = norm(c && c.partnerName);
+            return (labelKey && cName === labelKey) || (partnerKey && cPartner === partnerKey);
+          });
           return !matchingCh || matchingCh.enabled !== false;
         })
       : [];
 
     return {
-      protocol: raw.protocol || { name: 'SRCP', version: '1.0', segmentSpanSec: 180 },
+      protocol: raw.protocol || {
+        name: 'SRCP',
+        version: '1.0',
+        segmentSpanSec: 180,
+        retryDelayMs: 350
+      },
       sanadProgramQueue: Array.isArray(raw.sanadProgramQueue) ? raw.sanadProgramQueue : [],
       channels: activeChannels,
       contractedFrequencies: activeFreqs
@@ -97,7 +110,7 @@
   function getSyncedStartPosition(queueLength) {
     if (!queueLength || queueLength <= 0) return { index: 0, offsetSec: 0 };
     const data = getData();
-    const spanSec = (data.protocol && Number(data.protocol.segmentSpanSec)) || 180;
+    const spanSec = Math.max(15, (data.protocol && Number(data.protocol.segmentSpanSec)) || 180);
     const nowSec = Math.floor(Date.now() / 1000);
     const totalCycleSec = queueLength * spanSec;
     const posInCycle = nowSec % totalCycleSec;
@@ -137,7 +150,7 @@
         return;
       }
       if (serverSnap && Number.isFinite(Number(serverSnap.trackIndex))) {
-        const idx = Math.abs(Number(serverSnap.trackIndex)) % queue.length;
+        const idx = Math.abs(Math.trunc(Number(serverSnap.trackIndex))) % queue.length;
         const pos = Math.max(0, Number(serverSnap.positionSec) || 0);
         this.stepIndex = idx;
         this.pendingOffsetSec = pos;
@@ -152,6 +165,7 @@
       if (!isCurrentSession(token)) return;
       const data = getData();
       const queue = Array.isArray(data.sanadProgramQueue) ? data.sanadProgramQueue : [];
+      const retryMs = Math.max(200, (data.protocol && Number(data.protocol.retryDelayMs)) || 350);
       const mainCh = (data.channels || []).find((c) => c.mode === 'sanad-loop-sequence') || (data.channels || [])[0];
       const title = (mainCh && mainCh.name) || this.activeLabel;
 
@@ -203,7 +217,7 @@
           if (isCurrentSession(token)) {
             this.playNextStep(token, onPlayFn, nextStreak);
           }
-        }, 350);
+        }, retryMs);
       };
 
       onPlayFn(
@@ -233,6 +247,18 @@
     const player = videoMode ? video : audio;
     if (!player) return;
 
+    let settled = false;
+    const triggerErrorOnce = () => {
+      if (settled || !isCurrentSession(token)) return;
+      settled = true;
+      if (typeof onErrorCb === 'function') onErrorCb();
+    };
+    const triggerEndedOnce = () => {
+      if (settled || !isCurrentSession(token)) return;
+      settled = true;
+      if (typeof onEndedCb === 'function') onEndedCb();
+    };
+
     player.controls = false;
     player.preload = 'metadata';
 
@@ -252,15 +278,8 @@
       } catch (_) {}
     };
 
-    player.onended = () => {
-      if (!isCurrentSession(token)) return;
-      if (typeof onEndedCb === 'function') onEndedCb();
-    };
-
-    player.onerror = () => {
-      if (!isCurrentSession(token)) return;
-      if (typeof onErrorCb === 'function') onErrorCb();
-    };
+    player.onended = triggerEndedOnce;
+    player.onerror = triggerErrorOnce;
 
     try {
       player.src = cleanUrl;
@@ -273,16 +292,13 @@
             setStatus(`البث شغّال الآن: ${displayTitle}`);
           })
           .catch(() => {
-            if (!isCurrentSession(token)) return;
-            if (typeof onErrorCb === 'function') onErrorCb();
-            else setStatus(`جاهز للبث: ${displayTitle}`);
+            triggerErrorOnce();
           });
       } else {
         setStatus(`البث شغّال الآن: ${displayTitle}`);
       }
     } catch (_) {
-      if (!isCurrentSession(token)) return;
-      if (typeof onErrorCb === 'function') onErrorCb();
+      triggerErrorOnce();
     }
   }
 

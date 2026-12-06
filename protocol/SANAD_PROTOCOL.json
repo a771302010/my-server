@@ -1,7 +1,7 @@
 {
   "$schema": "https://sanad-telecom.protocol/schemas/v20.0.0/sanad-protocol.schema.json",
   "schemaVersion": "20.0.0",
-  "updatedAt": "2026-12-06T00:00:00Z",
+  "updatedAt": "2026-12-06T14:42:00+03:00",
   "protocolName": "SANAD_UNIFIED_ENGINEERING_OPERATIONAL_PROTOCOL",
   "version": "20.0.0",
   "systemRoot": "sanad-global-digital-telecom-v20",
@@ -85,6 +85,12 @@
           "status"
         ]
       },
+      "onboardingRadio": {
+        "restrictedToSanadOnly": true,
+        "channelId": "sanad-main-wave",
+        "excludeQuranChannels": true,
+        "excludeSongsAndVarieties": true
+      },
       "postActivation": {
         "autoRedirectTo": "/client",
         "defaultClientTab": "tab-chat",
@@ -131,19 +137,28 @@
         "supportsAllProtocolLanguages": true
       },
       "radioAndBroadcast": {
+        "isolateQuranChannel": true,
+        "forbidMixingQuranWithOtherAudio": true,
+        "forbidSongsAndVarieties": true,
         "channels": [
           {
             "id": "quran",
+            "category": "quran",
+            "isolatedStream": true,
             "nameAr": "قناة القرآن الكريم",
             "nameEn": "Holy Quran Channel"
           },
           {
             "id": "ch2",
+            "category": "sanad",
+            "isolatedStream": true,
             "nameAr": "قناة ثانية",
             "nameEn": "Channel Two"
           },
           {
             "id": "ch3",
+            "category": "sanad",
+            "isolatedStream": true,
             "nameAr": "قناة ثالثة",
             "nameEn": "Channel Three"
           }

@@ -7,7 +7,7 @@ const validators = require('../core/validators');
 const { sendAutoPbxWelcome } = require('../services/pbxService');
 const sessionService = require('../services/sessionService');
 
-const MODULE_VERSION = '19.9.0';
+const MODULE_VERSION = '19.9.2';
 const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const MAX_PAID_ORDERS = 500;
 const MAX_STORED_MESSAGES = 200;
@@ -15,6 +15,9 @@ const WORKSPACE_MESSAGES_LIMIT = 30;
 const MAX_AUDIO_DATA_CHARS = 2600000;
 const MAX_ATTACHMENT_DATA_CHARS = 3600000;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
+
+const OTP_INITIAL_TTL_MS = 5 * 60 * 1000;
+const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000;
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
@@ -204,13 +207,24 @@ const COUNTRY_PRICING_RULES = {
 
 function resolveCountryPricing(rawCountry) {
   const code = String(rawCountry || 'YE').trim().toUpperCase().slice(0, 4) || 'YE';
+  const cfg = state && state.protocolConfig && typeof state.protocolConfig === 'object'
+    ? state.protocolConfig
+    : null;
+  const exemptList = cfg && Array.isArray(cfg.exemptBasicTierCountries)
+    ? cfg.exemptBasicTierCountries.map((c) => String(c || '').trim().toUpperCase())
+    : null;
+
   if (COUNTRY_PRICING_RULES[code]) {
-    return Object.assign({}, COUNTRY_PRICING_RULES[code]);
+    const rule = Object.assign({}, COUNTRY_PRICING_RULES[code]);
+    if (exemptList) {
+      rule.freeBasicInCountry = exemptList.includes(code);
+    }
+    return rule;
   }
   return {
     countryCode: code,
     countryName: code,
-    freeBasicInCountry: false,
+    freeBasicInCountry: exemptList ? exemptList.includes(code) : false,
     priceMultiplier: 1.0,
     currency: 'USD'
   };
@@ -422,6 +436,36 @@ function generateFourDigitCode() {
   return String(crypto.randomInt(1000, 10000));
 }
 
+function buildOtpMeta(card, nowMs = Date.now()) {
+  const expiresAtMs = Number(card && card.codeExpiresAt) || (nowMs + OTP_INITIAL_TTL_MS);
+  const remainingSeconds = Math.max(0, Math.floor((expiresAtMs - nowMs) / 1000));
+  return {
+    initialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
+    extensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000),
+    extensionsCount: Number(card && card.codeExtensionsCount) || 0,
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    remainingSeconds,
+    autoExtendOnExpiry: true
+  };
+}
+
+function ensureCardOtpWindow(card, nowMs = Date.now()) {
+  if (!card || typeof card !== 'object') return false;
+  let changed = false;
+  if (!Number.isFinite(Number(card.codeExpiresAt)) || Number(card.codeExpiresAt) <= 0) {
+    card.codeIssuedAt = card.codeIssuedAt || new Date(nowMs).toISOString();
+    card.codeExpiresAt = nowMs + OTP_INITIAL_TTL_MS;
+    card.codeExtensionsCount = Number(card.codeExtensionsCount) || 0;
+    changed = true;
+  }
+  if (!card.activated && Number(card.codeExpiresAt) < nowMs) {
+    card.codeExpiresAt = nowMs + OTP_EXTENSION_TTL_MS;
+    card.codeExtensionsCount = Number(card.codeExtensionsCount || 0) + 1;
+    changed = true;
+  }
+  return changed;
+}
+
 function cleanDeviceId(rawId) {
   const v = toAsciiDigits(rawId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
   return v.length >= 8 ? v : '';
@@ -533,6 +577,8 @@ async function handleClientApi({
       numberLength: 8,
       numberPrefix: '88',
       activationCodeLength: 4,
+      otpInitialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
+      otpExtensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000),
       tiers: getTierCatalog(),
       countries: COUNTRY_PRICING_RULES,
       folders: messageFolderService.DEFAULT_FOLDERS,
@@ -545,6 +591,19 @@ async function handleClientApi({
 
   if (pathname === '/api/client/request-number' && method === 'POST') {
     try {
+      const freeGenAllowed =
+        state && state.protocolConfig && state.protocolConfig.freeCodeNumberGenerationEnabled !== undefined
+          ? Boolean(state.protocolConfig.freeCodeNumberGenerationEnabled)
+          : true;
+
+      if (!freeGenAllowed) {
+        return sendJson(403, {
+          ok: false,
+          code: 'FREE_GEN_DISABLED_BY_ADMIN',
+          message: 'تم إيقاف إنتاج الأرقام المجانية مؤقتاً بقرار من الإدارة.'
+        });
+      }
+
       const catalog = getTierCatalog();
       const requestedTier = String((body && body.tier) || 'ESS').trim().toUpperCase();
       const tierInfo = catalog[requestedTier] || catalog.ESS;
@@ -634,11 +693,12 @@ async function handleClientApi({
         });
       }
 
+      const nowMs = Date.now();
       const cardNumber = generateUniqueCardNumber(state.cards); // 8 أرقام (يبدأ بـ 88)
       const code = generateFourDigitCode(); // كود تفعيل من 4 أرقام
       const essInfo = catalog.ESS || DEFAULT_TIER_CATALOG.ESS;
 
-      state.cards[cardNumber] = {
+      const cardRecord = {
         cardNumber,
         code,
         tier: 'ESS',
@@ -653,8 +713,13 @@ async function handleClientApi({
         email: normEmail || null,
         phone: contactCheck.phone || null,
         version: MODULE_VERSION,
-        createdAt: new Date().toISOString()
+        codeIssuedAt: new Date(nowMs).toISOString(),
+        codeExpiresAt: nowMs + OTP_INITIAL_TTL_MS,
+        codeExtensionsCount: 0,
+        createdAt: new Date(nowMs).toISOString()
       };
+
+      state.cards[cardNumber] = cardRecord;
 
       if (normEmail) state.freeClaimsByEmail[normEmail] = cardNumber;
       if (normPhone) state.freeClaimsByPhone[normPhone] = cardNumber;
@@ -668,7 +733,8 @@ async function handleClientApi({
         tier: 'ESS',
         segment,
         country: countryRule,
-        message: 'تم إصدار رقمك القياسي (8 أرقام) مع كود تفعيل من 4 أرقام.',
+        otpPolicy: buildOtpMeta(cardRecord, nowMs),
+        message: 'تم إصدار رقمك القياسي (8 أرقام) مع كود تفعيل من 4 أرقام وصلاحية 5 دقائق قابلة للتمديد 5 دقائق إضافية.',
         card: {
           cardNumber,
           code,
@@ -678,7 +744,8 @@ async function handleClientApi({
           countryCode: countryRule.countryCode,
           countryName: countryRule.countryName,
           priceUsd: 0,
-          currency: countryRule.currency
+          currency: countryRule.currency,
+          codeExpiresAt: cardRecord.codeExpiresAt
         }
       });
     } catch (err) {
@@ -729,6 +796,10 @@ async function handleClientApi({
         });
       }
 
+      if (ensureCardOtpWindow(card, Date.now())) {
+        saveState();
+      }
+
       const contactCheck = safeValidateContact({
         email: body && body.email,
         phone: body && body.phone
@@ -756,18 +827,21 @@ async function handleClientApi({
       card.primaryChannel = contactCheck.primaryChannel;
       card.targetAddress = contactCheck.targetAddress;
 
-      const welcomeDispatch = await sendAutoPbxWelcome({
-        cardNumber: cleanCard,
-        subscriberName: resolvedName,
-        segment: resolvedSegment,
-        email: contactCheck.email,
-        phone: contactCheck.phone,
-        primaryChannel: contactCheck.primaryChannel,
-        targetAddress: contactCheck.targetAddress
-      });
+      const welcomeDispatch =
+        typeof sendAutoPbxWelcome === 'function'
+          ? await sendAutoPbxWelcome({
+              cardNumber: cleanCard,
+              subscriberName: resolvedName,
+              segment: resolvedSegment,
+              email: contactCheck.email,
+              phone: contactCheck.phone,
+              primaryChannel: contactCheck.primaryChannel,
+              targetAddress: contactCheck.targetAddress
+            })
+          : null;
 
       const session =
-        typeof sessionService.createPermanentSession === 'function'
+        sessionService && typeof sessionService.createPermanentSession === 'function'
           ? await sessionService.createPermanentSession({
               cardNumber: cleanCard,
               code: cleanCode,
@@ -882,6 +956,18 @@ async function handleClientApi({
   }
 
   if (pathname === '/api/client/messages' && method === 'POST') {
+    const messagingAllowed =
+      state && state.protocolConfig && state.protocolConfig.messagingEnabled !== undefined
+        ? Boolean(state.protocolConfig.messagingEnabled)
+        : true;
+    if (!messagingAllowed) {
+      return sendJson(403, {
+        ok: false,
+        code: 'MESSAGING_DISABLED_BY_ADMIN',
+        message: 'خدمة المراسلة موقوفة حالياً بقرار من الإدارة.'
+      });
+    }
+
     const token = String((body && body.token) || '').trim();
     const cardNumber = normalizeCardNumber(body && body.cardNumber);
     const rawText = String((body && body.text) || '').trim();

@@ -489,10 +489,12 @@
     </div>
     <div class="top-controls">
       <a class="top-link" href="/" id="tHomeLink">الرئيسية</a>
+      <a class="top-link" href="/client" id="tClientLink">بوابة العملاء</a>
       <select id="langSel" class="lang-sel" aria-label="Language">
         <option value="ar">العربية (AR)</option>
         <option value="en">English (EN)</option>
         <option value="fr">Français (FR)</option>
+        <option value="zh">中文 (ZH)</option>
         <option value="es">Español (ES)</option>
         <option value="tr">Türkçe (TR)</option>
       </select>
@@ -557,7 +559,7 @@
         <div>
           <label for="subFullNameInp" id="tFullNameLbl">الاسم الرباعي للمشترك</label>
           <input id="subFullNameInp" type="text" placeholder="الاسم الأول + الأب + الجد + اللقب" autocomplete="name" />
-          <div class="hint" id="tFullNameHint">يُفضّل إدخال الاسم الرباعي الكامل للتوثيق الرسمي.</div>
+          <div class="hint" id="tFullNameHint">يُفضّل إدخال الاسم الكامل للتوثيق الرسمي.</div>
         </div>
         <div>
           <label for="subCountrySel" id="tCountryLbl">الدولة / النطاق</label>
@@ -605,7 +607,7 @@
       </div>
 
       <div id="autoActivationBanner" class="activation-banner hidden"></div>
-      <div id="activationBox" class="status-box">أدخل الاسم الرباعي والبريد الإلكتروني أو رقم الجوال ثم اضغط "تفعيل الاشتراك وإصدار البطاقة آلياً".</div>
+      <div id="activationBox" class="status-box">أدخل اسمك والبريد الإلكتروني أو رقم الجوال ثم اضغط "تفعيل الاشتراك وإصدار البطاقة آلياً".</div>
 
       <div id="recoverBox" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
         <h3 class="sec-title" id="tRecoverTitle" style="font-size:14px;">استعادة الاشتراك وإصدار رمز تحقق جديد</h3>
@@ -615,8 +617,8 @@
             <input id="recContactInp" class="ltr" type="text" placeholder="name@example.com أو +9677..." />
           </div>
           <div>
-            <label for="recNameInp" id="tRecNameLbl">الاسم الرباعي المسجّل (اختياري)</label>
-            <input id="recNameInp" type="text" placeholder="الاسم الرباعي" />
+            <label for="recNameInp" id="tRecNameLbl">الاسم المسجّل (اختياري)</label>
+            <input id="recNameInp" type="text" placeholder="الاسم الكامل" />
           </div>
         </div>
         <div class="row">
@@ -633,6 +635,7 @@
       const ACC_KEY = 'sanad_v20_acc';
       const CLIENT_SESSION_KEY = 'sanad_client_session_v199';
       const WORKSPACE_STATE_KEY = 'sanad_workspace_state_v19_9';
+      const LANG_STORAGE_KEY = 'sanad_lang';
 
       const COUNTRIES = [
         { code: 'YE', ar: 'اليمن (YE)', en: 'Yemen (YE)' },
@@ -645,6 +648,7 @@
         { code: 'EG', ar: 'مصر (EG)', en: 'Egypt (EG)' },
         { code: 'JO', ar: 'الأردن (JO)', en: 'Jordan (JO)' },
         { code: 'TR', ar: 'تركيا (TR)', en: 'Turkey (TR)' },
+        { code: 'CN', ar: 'الصين (CN)', en: 'China (CN)' },
         { code: 'US', ar: 'الولايات المتحدة (US)', en: 'United States (US)' },
         { code: 'GB', ar: 'المملكة المتحدة (GB)', en: 'United Kingdom (GB)' },
         { code: 'DE', ar: 'ألمانيا (DE)', en: 'Germany (DE)' },
@@ -728,6 +732,7 @@
           ar: 'قياسي / عام',
           en: 'Standard / General',
           fr: 'Standard / Général',
+          zh: '标准 / 通用',
           es: 'Estándar / General',
           tr: 'Standart / Genel'
         },
@@ -735,6 +740,7 @@
           ar: 'سيدات الأعمال والخصوصية (LADY_BIZ)',
           en: 'Ladies Business & Privacy (LADY_BIZ)',
           fr: 'Femmes d’Affaires & Confidentialité (LADY_BIZ)',
+          zh: '女性商务与隐私专区 (LADY_BIZ)',
           es: 'Mujeres de Negocios y Privacidad (LADY_BIZ)',
           tr: 'İş Kadını ve Gizlilik (LADY_BIZ)'
         },
@@ -742,6 +748,7 @@
           ar: 'إدارة وأعمال (EXEC_VIP)',
           en: 'Executive & Business (EXEC_VIP)',
           fr: 'Direction & Affaires (EXEC_VIP)',
+          zh: '高管与商务 (EXEC_VIP)',
           es: 'Dirección y Negocios (EXEC_VIP)',
           tr: 'Yönetim ve İş (EXEC_VIP)'
         }
@@ -751,6 +758,7 @@
         ar: {
           dir: 'rtl',
           homeLink: 'الرئيسية',
+          clientLink: 'بوابة العملاء',
           brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.2)',
           brandSub: 'بروتوكول اشتراك رسمي • إصدار فوري للبطاقة ورمز التحقق',
           liveStatusPill: 'جاهز للتفعيل',
@@ -779,7 +787,7 @@
           step2: '2. بيانات المشترك وبروتوكول التسجيل',
           fullNameLbl: 'الاسم الرباعي للمشترك',
           fullNamePh: 'الاسم الأول + الأب + الجد + اللقب',
-          fullNameHint: 'يُفضّل إدخال الاسم الرباعي الكامل للتوثيق الرسمي.',
+          fullNameHint: 'يُفضّل إدخال الاسم الكامل للتوثيق الرسمي.',
           countryLbl: 'الدولة / النطاق',
           segmentLbl: 'تخصيص الشريحة المهنية / الاجتماعية',
           segmentHint: 'تُحفظ الشريحة ضمن ملف الاشتراك وتظهر بوضوح في البطاقة الرقمية.',
@@ -793,15 +801,16 @@
           pricePrefix: 'الرسوم: ',
           activateBtn: 'تفعيل الاشتراك وإصدار البطاقة آلياً',
           recoverToggleBtn: 'استعادة بطاقة أو كود سابق',
-          activationBoxInit: 'أدخل الاسم الرباعي والبريد الإلكتروني أو رقم الجوال ثم اضغط "تفعيل الاشتراك وإصدار البطاقة آلياً".',
+          activationBoxInit: 'أدخل اسمك والبريد الإلكتروني أو رقم الجوال ثم اضغط "تفعيل الاشتراك وإصدار البطاقة آلياً".',
           recoverTitle: 'استعادة الاشتراك وإصدار رمز تحقق جديد',
           recContactLbl: 'البريد الإلكتروني أو رقم الجوال المسجّل',
-          recNameLbl: 'الاسم الرباعي المسجّل (اختياري)',
+          recNameLbl: 'الاسم المسجّل (اختياري)',
           recoverSubBtn: 'استعادة والدخول'
         },
         en: {
           dir: 'ltr',
           homeLink: 'Home',
+          clientLink: 'Client Portal',
           brandName: 'SANAD -- Digital Card & Subscription Portal (v19.9.2)',
           brandSub: 'Official Protocol • Instant Card Number & Verification Code',
           liveStatusPill: 'Ready to Activate',
@@ -828,9 +837,9 @@
           step1: '1. Choose Your Digital SIM Tier',
           step1Sub: 'Click any digital card tier below to select it, then complete your details to activate.',
           step2: '2. Subscriber Details & Registration Protocol',
-          fullNameLbl: 'Subscriber Full Name (4 Names)',
+          fullNameLbl: 'Subscriber Full Name',
           fullNamePh: 'First + Father + Grandfather + Family Name',
-          fullNameHint: 'Four-part full name is recommended for official registration.',
+          fullNameHint: 'Full name is recommended for official registration.',
           countryLbl: 'Country / Region',
           segmentLbl: 'Professional / Priority Segment',
           segmentHint: 'Saved with your subscriber profile and reflected on your digital card.',
@@ -853,6 +862,7 @@
         fr: {
           dir: 'ltr',
           homeLink: 'Accueil',
+          clientLink: 'Portail Client',
           brandName: 'SANAD -- Portail d’Abonnement et Carte Numérique (v19.9.2)',
           brandSub: 'Protocole Officiel • Numéro de Carte et Code Instantanés',
           liveStatusPill: 'Prêt',
@@ -901,9 +911,62 @@
           recNameLbl: 'Nom Complet Enregistré (Optionnel)',
           recoverSubBtn: 'Récupérer et Continuer'
         },
+        zh: {
+          dir: 'ltr',
+          homeLink: '首页',
+          clientLink: '客户门户',
+          brandName: 'SANAD -- 订阅与数字卡门户 (v19.9.2)',
+          brandSub: '官方协议 • 即时卡号与验证码',
+          liveStatusPill: '准备就绪',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
+          heroTitle: 'SANAD 规范化数字订阅',
+          heroDesc: 'SANAD 为您签发官方数字卡号、即时验证码与欢迎通知，提供频道通信、官方翻译、全天候直播电台、天气与全球市场行情。',
+          ladyHeroTitle: '欢迎进入 SANAD 女性商务与隐私专区',
+          ladyHeroDesc: '高隐私、高优先级、便捷差旅与业务协调以及全天候直播体验。',
+          policyNote: '政策说明：入门激活（如适用）为限时优惠且每位用户限一个号码；付费套餐提供更清晰的号码、更高优先级与一键快捷工具。',
+          perk1: '✓ 即时签发卡号与验证码',
+          perk2: '✓ 含卡号与验证码的官方欢迎通知',
+          perk3: '✓ 直连总机 (88000000)',
+          perk4: '✓ 官方翻译、电台、行情与服务',
+          previewClientBtn: '浏览直播与公共服务 (/client)',
+          copyIssuedBtn: '复制卡号与验证码',
+          ladyPromoTag: '专属通道 • 女性商务与隐私',
+          ladyPromoTitle: '您的女性商务数字卡：高度隐私、更快执行与从容风范',
+          ladyPromoDesc: '专为女性创业者与管理者打造，支持即时签发卡号与验证码、快速官方翻译、黄金与市场简报及差旅协调。',
+          ladyTag1: '✦ 高度隐私与专注',
+          ladyTag2: '✦ 高效执行与翻译',
+          ladyTag3: '✦ 黄金与市场简报',
+          ladyTag4: '✦ 即时卡号与验证码',
+          quickLadyBizBtn: '立即激活女性商务卡',
+          step1: '1. 选择适合您的数字卡套餐',
+          step1Sub: '点击下方任意套餐卡片进行选择，然后填写资料完成激活。',
+          step2: '2. 用户资料与注册协议',
+          fullNameLbl: '用户姓名',
+          fullNamePh: '请输入您的姓名',
+          fullNameHint: '建议使用完整姓名以便官方登记。',
+          countryLbl: '国家 / 地区',
+          segmentLbl: '职业 / 优先类别',
+          segmentHint: '将保存在您的用户档案并显示在数字卡上。',
+          ladyTitle: '女性商务与隐私专属通道 (LADY_BIZ)：',
+          ladyBody: '欢迎加入 SANAD 隐私与商务优先通道，享受独立号码、高通信优先级与便捷的差旅及专属服务协调。',
+          emailLbl: '电子邮箱',
+          emailHint: '填写邮箱后手机号可选；欢迎与卡号验证码通知将发送至该邮箱。',
+          phoneLbl: '手机号码（即时通讯）',
+          phoneHint: '若未填写邮箱，则需填写手机号以接收通知。',
+          selectedTierPrefix: '已选套餐：',
+          pricePrefix: '费用：',
+          activateBtn: '自动激活订阅并签发数字卡',
+          recoverToggleBtn: '找回已有卡号或验证码',
+          activationBoxInit: '请输入姓名及邮箱或手机号，然后点击"自动激活订阅并签发数字卡"。',
+          recoverTitle: '找回订阅并生成新验证码',
+          recContactLbl: '已注册的电子邮箱或手机号',
+          recNameLbl: '已注册姓名（可选）',
+          recoverSubBtn: '找回并进入'
+        },
         es: {
           dir: 'ltr',
           homeLink: 'Inicio',
+          clientLink: 'Portal Cliente',
           brandName: 'SANAD -- Portal de Suscripción y Tarjeta Digital (v19.9.2)',
           brandSub: 'Protocolo Oficial • Número de Tarjeta y Código al Instante',
           liveStatusPill: 'Listo',
@@ -955,6 +1018,7 @@
         tr: {
           dir: 'ltr',
           homeLink: 'Ana Sayfa',
+          clientLink: 'Müşteri Portalı',
           brandName: 'SANAD -- Abonelik ve Dijital Kart Portalı (v19.9.2)',
           brandSub: 'Resmi Protokol • Anında Kart Numarası ve Doğrulama Kodu',
           liveStatusPill: 'Hazır',
@@ -1159,7 +1223,15 @@
         root.dir = d.dir;
         document.body.dir = d.dir;
 
+        try {
+          localStorage.setItem(LANG_STORAGE_KEY, currentLang);
+        } catch (_) {}
+
+        const langSel = document.getElementById('langSel');
+        if (langSel && langSel.value !== currentLang) langSel.value = currentLang;
+
         document.getElementById('tHomeLink').textContent = d.homeLink;
+        document.getElementById('tClientLink').textContent = d.clientLink;
         document.getElementById('tBrandName').textContent = d.brandName;
         document.getElementById('tBrandSub').textContent = d.brandSub;
         if (!maintenanceActive) {
@@ -1338,6 +1410,8 @@
             cardNumber: newLineObj.cardNumber,
             code: newLineObj.code,
             subscriberName: resolvedName,
+            tier: tierKey,
+            segment: segKey,
             authenticated: Boolean(newLineObj.cardNumber)
           }));
           syncWorkspaceStateWithCard(newLineObj.cardNumber, resolvedName);
@@ -1350,7 +1424,7 @@
           `الاسم: ${nextAcc.subscriberName}\n` +
           `رقم البطاقة الرقمية: ${card.cardNumber || '-'} | رمز التحقق: ${card.code || '-'} | الفئة: ${tierKey}\n` +
           `${channelNote}\n` +
-          `جاري فتح بوابة الخدمات...`;
+          `جاري فتح بوابة العملاء...`;
 
         setTimeout(() => {
           location.href = data.targetScreen || '/client';
@@ -1488,9 +1562,14 @@
       });
 
       (async () => {
+        let initialLang = 'ar';
+        try {
+          const saved = localStorage.getItem(LANG_STORAGE_KEY);
+          if (saved && I18N[saved]) initialLang = saved;
+        } catch (_) {}
         populateCountries();
         populateSegments();
-        applyLanguage('ar');
+        applyLanguage(initialLang);
         try {
           const r = await fetch('/api/status', { cache: 'no-store' });
           const d = await r.json();

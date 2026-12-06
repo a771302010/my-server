@@ -4,6 +4,16 @@
   let sessionToken = 0;
   let activeChannelId = null;
 
+  function esc(val) {
+    return String(val ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+  }
+
   function nextSessionToken() {
     sessionToken += 1;
     return sessionToken;
@@ -47,6 +57,10 @@
     chListEl.querySelectorAll('[data-ch-id]').forEach((btn) => {
       const isActive = Boolean(activeChannelId) && btn.getAttribute('data-ch-id') === activeChannelId;
       btn.classList.toggle('is-active', isActive);
+      const chip = btn.querySelector('.play-chip');
+      if (chip) {
+        chip.textContent = isActive ? 'مباشر' : 'تشغيل';
+      }
     });
   }
 
@@ -252,15 +266,18 @@
 
     if (chListEl) {
       const list = data.channels || [];
-      chListEl.innerHTML = list.map((ch) => `
-        <button type="button" class="ch-btn" data-ch-id="${ch.id}">
-          <span>
-            <strong>${ch.name}</strong><br />
-            <small>${ch.sub || 'بث مباشر متواصل'}</small>
-          </span>
-          <span class="play-chip">تشغيل</span>
-        </button>
-      `).join('');
+      chListEl.innerHTML = list.map((ch) => {
+        const isAct = Boolean(activeChannelId) && ch.id === activeChannelId;
+        return `
+          <button type="button" class="ch-btn${isAct ? ' is-active' : ''}" data-ch-id="${esc(ch.id)}">
+            <span>
+              <strong>${esc(ch.name)}</strong><br />
+              <small>${esc(ch.sub || 'بث مباشر متواصل')}</small>
+            </span>
+            <span class="play-chip">${isAct ? 'مباشر' : 'تشغيل'}</span>
+          </button>
+        `;
+      }).join('');
 
       chListEl.querySelectorAll('[data-ch-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -274,8 +291,8 @@
     if (freqListEl) {
       freqListEl.innerHTML = (data.contractedFrequencies || []).map((item) => `
         <div class="freq-row">
-          <div><strong>${item.partnerName}</strong> -- <span>${item.channelLabel}</span></div>
-          <div>الدولة: <strong>${item.country}</strong> | التردد: <strong>${item.frequency}</strong></div>
+          <div><strong>${esc(item.partnerName)}</strong> -- <span>${esc(item.channelLabel)}</span></div>
+          <div>الدولة: <strong>${esc(item.country)}</strong> | التردد: <strong>${esc(item.frequency)}</strong></div>
         </div>
       `).join('');
     }

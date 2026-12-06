@@ -124,7 +124,14 @@
     }
     button.act:hover { opacity: 0.92; }
     .btn-play { background: #0d9488; }
-    .btn-stop-red { background: #dc2626; }
+    .btn-stop-red {
+      background: #dc2626;
+      border: 1px solid #fca5a5;
+      box-shadow: 0 3px 12px rgba(220, 38, 38, 0.35);
+    }
+    .btn-stop-red.is-active-stop {
+      box-shadow: 0 0 0 2px rgba(252, 165, 165, 0.55), 0 4px 16px rgba(220, 38, 38, 0.5);
+    }
     .btn-gold { background: linear-gradient(135deg, #f59e0b, #b45309); }
     .btn-sky { background: #0284c7; }
     .btn-sec { background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.3); color: #e2e8f0; }
@@ -286,7 +293,7 @@
 
     <div class="controls-row">
       <button type="button" class="act btn-play" id="sanadPlayBtn">تشغيل البث المباشر</button>
-      <button type="button" class="act btn-stop-red" id="sanadStopBtn">إيقاف البث</button>
+      <button type="button" class="act btn-stop-red" id="sanadStopBtn">⏹ إيقاف البث</button>
       <button type="button" class="act btn-sky" id="sanadSyncLiveBtn">مزامنة ساعة البث</button>
       <button type="button" class="act btn-sec" id="sanadMuteBtn">كتم الصوت</button>
       <div class="vol-box">
@@ -352,6 +359,8 @@
 
       const STORAGE_KEY = 'sanad_admin_radio_channels_v1';
       const VOL_STORAGE_KEY = 'sanad_radio_volume_v1';
+      const STARTER_IDS = new Set(['sanad-main-wave', 'sanad-quran-makkah', 'sanad-quran-cairo']);
+
       const adminPanelEl = document.getElementById('sanadAdminPanel');
       const headingEl = document.getElementById('sanadWidgetHeading');
       const statusLogEl = document.getElementById('admRadioStatusLog');
@@ -359,6 +368,7 @@
       const listEl = document.getElementById('sanadChannelsList');
       const statusEl = document.getElementById('sanadRadioStatusEl');
       const audioEl = document.getElementById('sanadRadioAudioEl');
+      const stopBtnEl = document.getElementById('sanadStopBtn');
       const liveBadgeEl = document.getElementById('sanadLiveBadge');
       const liveBadgeTextEl = document.getElementById('sanadLiveBadgeText');
       const volRangeEl = document.getElementById('sanadVolRange');
@@ -451,6 +461,9 @@
             ? `مباشر 24/7 • ${formatDuration(elapsedSeconds)}`
             : `جاهز • ${formatDuration(elapsedSeconds)}`;
         }
+        if (stopBtnEl) {
+          stopBtnEl.classList.toggle('is-active-stop', isPlayingLive);
+        }
       }
 
       function startElapsedClock(startSec = 0) {
@@ -528,9 +541,7 @@
           const chLower = String(channelId || '').toLowerCase();
           const scale = chLower.includes('quran')
             ? [220.0, 261.63, 293.66, 329.63]
-            : chLower.includes('songs')
-              ? [261.63, 329.63, 392.0, 493.88]
-              : [246.94, 293.66, 369.99, 440.0];
+            : [246.94, 293.66, 369.99, 440.0];
 
           masterGainNode = synthCtx.createGain();
           masterGainNode.gain.value = (isMuted ? 0 : volumeLevel) * 0.14;
@@ -600,6 +611,30 @@
             mode: 'sanad-loop-sequence',
             continuous24x7: true,
             status: 'live'
+          },
+          {
+            id: 'sanad-quran-makkah',
+            name: 'إذاعة القرآن الكريم -- السعودية (مكة المكرمة)',
+            sub: 'موجات FM/MW حسب المنطقة • بث فضائي نايل سات / عربسات',
+            country: 'السعودية',
+            frequency: 'حسب المدينة والمنطقة (FM / MW) • فضائي نايل سات / عربسات',
+            partnerName: 'إذاعة القرآن الكريم -- السعودية',
+            enabled: true,
+            mode: 'live-stream',
+            continuous24x7: true,
+            status: 'live'
+          },
+          {
+            id: 'sanad-quran-cairo',
+            name: 'إذاعة القرآن الكريم -- القاهرة',
+            sub: 'القاهرة الكبرى 98.2 FM • بث فضائي معتمد',
+            country: 'مصر',
+            frequency: '98.2 FM • بث فضائي معتمد',
+            partnerName: 'إذاعة القرآن الكريم -- مصر',
+            enabled: true,
+            mode: 'live-stream',
+            continuous24x7: true,
+            status: 'live'
           }
         ];
       }
@@ -607,7 +642,12 @@
       let channels = getBaseChannels();
 
       function getActiveChannels() {
-        return channels.filter((ch) => ch && ch.enabled !== false);
+        const active = channels.filter((ch) => ch && ch.enabled !== false);
+        if (isAdminView) return active;
+        const starter = active.filter((ch) =>
+          STARTER_IDS.has(String(ch.id || '')) || /سند|قرآن|quran/i.test(`${ch.name || ''} ${ch.category || ''}`)
+        );
+        return starter.length ? starter : active;
       }
 
       function ensureSelectedChannel() {
@@ -657,14 +697,7 @@
         if (audioEl) {
           audioEl.onended = () => {
             if (!isPlayingLive) return;
-            const list = getActiveChannels();
-            if (!list.length) {
-              stopRadioPlayback(true);
-              return;
-            }
-            const curIdx = list.findIndex((x) => String(x.id) === String(selectedChannelId));
-            const nextIdx = curIdx >= 0 ? (curIdx + 1) % list.length : 0;
-            playChannelById(list[nextIdx].id);
+            playChannelById(target.id);
           };
           audioEl.onerror = () => {
             if (!isPlayingLive) return;

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#06101d" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -27,12 +27,15 @@
       --text: #f8fafc;
       --muted: #94a3b8;
     }
-    *, *::before, *::after { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
-      max-width: 100%;
+      max-width: 100vw;
       min-height: 100%;
       background: var(--bg);
       color: var(--text);
@@ -41,7 +44,7 @@
       -webkit-text-size-adjust: 100%;
     }
     .hidden { display: none !important; }
-    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 
     .topbar {
       position: sticky;
@@ -75,8 +78,8 @@
       flex-shrink: 0;
     }
     .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); }
-    .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
+    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); line-height: 1.35; overflow-wrap: anywhere; }
+    .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; line-height: 1.4; overflow-wrap: anywhere; }
     .suite-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 100%; }
     .suite-link {
       padding: 5px 10px;
@@ -87,6 +90,7 @@
       color: #cffafe;
       background: #102440;
       border: 1px solid var(--border);
+      max-width: 100%;
     }
     .suite-link.active {
       background: rgba(6, 182, 212, 0.24);
@@ -101,6 +105,7 @@
       background: var(--cyan-soft);
       border: 1px solid rgba(103, 232, 249, 0.45);
       color: var(--cyan-glow);
+      max-width: 100%;
     }
     .pill.ok-pill {
       background: rgba(21, 128, 61, 0.22);
@@ -124,7 +129,7 @@
       max-width: 100%;
       overflow-x: hidden;
     }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); overflow-wrap: anywhere; }
     .box-soft {
       background: #06101d;
       border: 1px solid var(--border);
@@ -135,6 +140,7 @@
       color: #cbd5e1;
       line-height: 1.65;
       max-width: 100%;
+      overflow-wrap: anywhere;
     }
     .maint-banner {
       background: rgba(185, 28, 28, 0.18);
@@ -145,15 +151,17 @@
       margin-bottom: 12px;
       font-size: 13px;
       font-weight: 700;
+      max-width: 100%;
     }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; max-width: 100%; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; max-width: 100%; }
 
     .nav-tabs {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 8px;
       margin-bottom: 12px;
+      max-width: 100%;
     }
     .nav-tab {
       background: #102440;
@@ -164,6 +172,7 @@
       font-weight: 800;
       font-size: 12.5px;
       cursor: pointer;
+      max-width: 100%;
     }
     .nav-tab.active {
       background: rgba(6, 182, 212, 0.24);
@@ -180,7 +189,7 @@
       background: #06101d;
       color: var(--text);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 14px;
       margin-top: 6px;
     }
     input:focus, select:focus, textarea:focus {
@@ -220,6 +229,7 @@
       max-height: 320px;
       overflow-y: auto;
       margin-bottom: 10px;
+      max-width: 100%;
     }
     .msg-item {
       background: #0f223d;
@@ -228,6 +238,7 @@
       padding: 8px 10px;
       margin-bottom: 8px;
       font-size: 12.5px;
+      overflow-wrap: anywhere;
     }
     .msg-item.mine {
       background: #0a2d3d;
@@ -236,6 +247,8 @@
     .msg-meta {
       display: flex;
       justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
       font-size: 11px;
       color: #94a3b8;
       margin-bottom: 4px;
@@ -251,6 +264,7 @@
       border-radius: 10px;
       padding: 10px 12px;
       margin-bottom: 8px;
+      max-width: 100%;
     }
     .toast-banner {
       position: fixed;
@@ -267,6 +281,7 @@
       border-radius: 12px;
       font-size: 12.5px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      overflow-wrap: anywhere;
     }
     @media (max-width: 640px) {
       .grid-2, .grid-3, .nav-tabs {
@@ -462,14 +477,19 @@
       'use strict';
 
       const SESSION_STORAGE_KEY = 'sanad_client_session_v199';
+      const ACC_STORAGE_KEY = 'sanad_v20_acc';
 
       let session = {
         cardNumber: '',
         code: '',
         subscriberName: '',
+        tier: '',
+        segment: '',
         authenticated: false
       };
       let latestState = null;
+      let messagingAllowed = true;
+      let callingAllowed = true;
       let ws = null;
       let wsTimer = null;
       let toastTimer = null;
@@ -490,32 +510,69 @@
 
       function saveSessionToStorage() {
         try {
-          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+            cardNumber: session.cardNumber,
+            code: session.code,
+            subscriberName: session.subscriberName,
+            tier: session.tier,
+            segment: session.segment,
+            authenticated: session.authenticated
+          }));
         } catch (_) {}
+      }
+
+      function updateSessionUi() {
+        const badge = document.getElementById('clientSessionBadge');
+        const msgBox = document.getElementById('authStatusMsg');
+        if (session.authenticated && session.cardNumber) {
+          const metaPart = [session.tier, session.segment].filter(Boolean).join(' • ');
+          badge.textContent = metaPart ? `متصل: ${session.cardNumber} (${metaPart})` : `متصل: ${session.cardNumber}`;
+          msgBox.textContent = `✓ جلسة مفعّلة للرقم ${session.cardNumber} (${session.subscriberName || session.cardNumber})${metaPart ? ` -- ${metaPart}` : ''}.`;
+        } else if (session.subscriberName) {
+          badge.textContent = `ضيف: ${session.subscriberName}`;
+          msgBox.textContent = `وضع الضيف (${session.subscriberName}) -- يمكنك المراسلة والاستماع للبث المباشر أو تفعيل بطاقتك أعلاه.`;
+        } else {
+          badge.textContent = 'وضع ضيف / اتصال مباشر';
+          msgBox.textContent = 'يمكنك إدخال رقم البطاقة ورمز التفعيل للدخول الكامل، أو الاستعراض المباشر للراديو والخدمات.';
+        }
       }
 
       function loadSessionFromStorage() {
         try {
           const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-          if (!raw) return;
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            session = {
-              cardNumber: String(parsed.cardNumber || ''),
-              code: String(parsed.code || ''),
-              subscriberName: String(parsed.subscriberName || ''),
-              authenticated: Boolean(parsed.authenticated)
-            };
-            document.getElementById('loginCardInp').value = session.cardNumber;
-            document.getElementById('loginCodeInp').value = session.code;
-            document.getElementById('displayNameInp').value = session.subscriberName;
-            if (session.authenticated && session.cardNumber) {
-              document.getElementById('clientSessionBadge').textContent = `متصل: ${session.cardNumber}`;
-              document.getElementById('authStatusMsg').textContent = `✓ جلسة محفوظة نشطة للرقم ${session.cardNumber} (${session.subscriberName || session.cardNumber}).`;
-            } else if (session.subscriberName) {
-              document.getElementById('clientSessionBadge').textContent = `ضيف: ${session.subscriberName}`;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              session = {
+                cardNumber: String(parsed.cardNumber || ''),
+                code: String(parsed.code || ''),
+                subscriberName: String(parsed.subscriberName || ''),
+                tier: String(parsed.tier || ''),
+                segment: String(parsed.segment || ''),
+                authenticated: Boolean(parsed.authenticated)
+              };
             }
           }
+          if (!session.cardNumber && !session.subscriberName) {
+            const accRaw = localStorage.getItem(ACC_STORAGE_KEY);
+            if (accRaw) {
+              const acc = JSON.parse(accRaw);
+              if (acc && acc.activated && acc.cardNumber) {
+                session = {
+                  cardNumber: String(acc.cardNumber || ''),
+                  code: String(acc.code || ''),
+                  subscriberName: String(acc.subscriberName || ''),
+                  tier: String(acc.tier || ''),
+                  segment: String(acc.segment || ''),
+                  authenticated: true
+                };
+              }
+            }
+          }
+          document.getElementById('loginCardInp').value = session.cardNumber;
+          document.getElementById('loginCodeInp').value = session.code;
+          document.getElementById('displayNameInp').value = session.subscriberName;
+          updateSessionUi();
         } catch (_) {}
       }
 
@@ -575,6 +632,28 @@
         box.scrollTop = box.scrollHeight;
       }
 
+      function applyProtocolFlags(data) {
+        const cfg = (data && data.protocolConfig) || {};
+        messagingAllowed = cfg.messagingEnabled !== false;
+        callingAllowed = cfg.callingEnabled !== false;
+
+        const sendBtn = document.getElementById('sendChatBtn');
+        const chatInp = document.getElementById('chatMessageInp');
+        if (sendBtn) sendBtn.disabled = !messagingAllowed;
+        if (chatInp) {
+          chatInp.placeholder = messagingAllowed
+            ? 'اكتب رسالتك هنا...'
+            : 'خدمة الرسائل متوقفة حالياً بقرار من الإدارة';
+        }
+
+        const startCallBtn = document.getElementById('startCallBtn');
+        const callStatus = document.getElementById('callStatusBox');
+        if (startCallBtn) startCallBtn.disabled = !callingAllowed;
+        if (!callingAllowed && callStatus) {
+          callStatus.textContent = 'حالة المكالمة: خدمة المكالمات متوقفة حالياً بقرار من الإدارة.';
+        }
+      }
+
       function renderMaintenance(data) {
         const banner = document.getElementById('maintenanceBanner');
         if (!banner) return;
@@ -632,6 +711,7 @@
           if (data && data.ok) {
             setServerConnBadge(true);
             latestState = data;
+            applyProtocolFlags(data);
             renderMaintenance(data);
             renderMessages(data.messages || []);
             renderServicesAndPoll(data);
@@ -643,6 +723,10 @@
 
       async function sendChatMessage() {
         if (sendingChat) return;
+        if (!messagingAllowed) {
+          notifyUser('تنبيه', 'خدمة الرسائل الفورية متوقفة حالياً بقرار من الإدارة.');
+          return;
+        }
         const inp = document.getElementById('chatMessageInp');
         const text = (inp.value || '').trim();
         if (!text) return;
@@ -698,7 +782,10 @@
         const cardNumber = (document.getElementById('loginCardInp').value || '').trim();
         const code = (document.getElementById('loginCodeInp').value || '').trim();
         const displayName = (document.getElementById('displayNameInp').value || '').trim();
-        if (!cardNumber) return;
+        if (!cardNumber) {
+          document.getElementById('authStatusMsg').textContent = 'يرجى إدخال رقم البطاقة أولاً.';
+          return;
+        }
 
         try {
           const res = await fetch('/api/cards/verify', {
@@ -708,15 +795,17 @@
           });
           const data = await res.json();
           if (data && data.ok) {
+            const cObj = data.card || {};
             session = {
               cardNumber,
               code,
-              subscriberName: displayName || (data.card && data.card.subscriberName) || cardNumber,
+              subscriberName: displayName || cObj.subscriberName || cardNumber,
+              tier: cObj.tier || session.tier || '',
+              segment: cObj.segment || session.segment || '',
               authenticated: true
             };
             saveSessionToStorage();
-            document.getElementById('clientSessionBadge').textContent = `متصل: ${session.cardNumber}`;
-            document.getElementById('authStatusMsg').textContent = `✓ تم تفعيل الجلسة للرقم ${session.cardNumber} (${session.subscriberName}).`;
+            updateSessionUi();
           } else {
             document.getElementById('authStatusMsg').textContent = (data && data.error) || 'تعذر التحقق من البطاقة أو الرمز.';
           }
@@ -730,18 +819,19 @@
         session.subscriberName = displayName;
         session.authenticated = false;
         saveSessionToStorage();
-        document.getElementById('clientSessionBadge').textContent = `ضيف: ${displayName}`;
-        document.getElementById('authStatusMsg').textContent = `تم الدخول كضيف (${displayName}) -- يمكنك المراسلة والاستماع للبث المباشر.`;
+        updateSessionUi();
       });
 
       document.getElementById('clearSessionBtn').addEventListener('click', () => {
-        session = { cardNumber: '', code: '', subscriberName: '', authenticated: false };
-        try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) {}
+        session = { cardNumber: '', code: '', subscriberName: '', tier: '', segment: '', authenticated: false };
+        try {
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+          localStorage.removeItem(ACC_STORAGE_KEY);
+        } catch (_) {}
         document.getElementById('loginCardInp').value = '';
         document.getElementById('loginCodeInp').value = '';
         document.getElementById('displayNameInp').value = '';
-        document.getElementById('clientSessionBadge').textContent = 'وضع ضيف / اتصال مباشر';
-        document.getElementById('authStatusMsg').textContent = 'تم مسح بيانات الجلسة المحلية.';
+        updateSessionUi();
       });
 
       document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
@@ -754,6 +844,10 @@
       document.getElementById('reloadChatBtn').addEventListener('click', loadState);
 
       document.getElementById('startCallBtn').addEventListener('click', async () => {
+        if (!callingAllowed) {
+          notifyUser('تنبيه', 'خدمة المكالمات متوقفة حالياً بقرار من الإدارة.');
+          return;
+        }
         const targetNumber = (document.getElementById('callTargetInp').value || '').trim();
         const callKind = document.getElementById('callKindSel').value;
         if (!targetNumber) return;
@@ -780,6 +874,10 @@
       });
 
       document.getElementById('sendFlightReqBtn').addEventListener('click', async () => {
+        if (!messagingAllowed) {
+          document.getElementById('flightReqStatus').textContent = 'إرسال الطلبات متوقف حالياً بقرار من الإدارة.';
+          return;
+        }
         const route = (document.getElementById('flightRouteInp').value || '').trim();
         const dateNote = (document.getElementById('flightDateInp').value || '').trim();
         if (!route) return;
@@ -798,7 +896,7 @@
           const data = await res.json();
           document.getElementById('flightReqStatus').textContent = (data && data.ok)
             ? '✓ تم إرسال طلب السفر إلى مكتب السفر والإدارة.'
-            : 'تعذر إرسال طلب السفر.';
+            : (data.error || 'تعذر إرسال طلب السفر.');
           if (data && data.ok) {
             document.getElementById('flightRouteInp').value = '';
             document.getElementById('flightDateInp').value = '';

@@ -1,15 +1,16 @@
 {
   "module": "sanad-radio-frequencies",
   "scope": "client-isolated",
-  "version": "1.0",
+  "version": "1.1",
   "channels": [
     {
       "id": "snd-01",
       "code": "SND-01",
+      "category": "sanad",
       "name": "راديو سند الرئيسي",
       "sub": "بث رقمي / قمر صناعي • بث متواصل عبر المنظومة",
       "country": "INTL / YE",
-      "frequency": "بث رقمي / قمر صناعي",
+      "frequency": "بث رقمي / قمر صناعي معتمد",
       "partner": "منظومة سند",
       "partnerName": "منظومة سند",
       "active": true,
@@ -26,10 +27,11 @@
     {
       "id": "qrn-02",
       "code": "QRN-02",
+      "category": "quran",
       "name": "إذاعة القرآن الكريم المباشرة",
       "sub": "بث مباشر متواصل • قناة متعاقد معها",
       "country": "INTL",
-      "frequency": "Live Stream",
+      "frequency": "بث مباشر / فضائي معتمد",
       "partner": "قناة متعاقد معها",
       "partnerName": "قناة متعاقد معها",
       "active": true,
@@ -38,8 +40,7 @@
       "urls": [
         "https://n01.radiojar.com/8s5u5tpdtwzuv",
         "https://stream.radiojar.com/8s5u5tpdtwzuv",
-        "/api/radio/stream?ch=qrn-02",
-        "/radio/track-01.mp3"
+        "/api/radio/stream?ch=qrn-02"
       ]
     }
   ]

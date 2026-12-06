@@ -125,6 +125,7 @@
       background: #102440;
       border: 1px solid var(--border);
       max-width: 100%;
+      cursor: pointer;
     }
     .suite-link.active {
       background: rgba(6, 182, 212, 0.24);
@@ -135,6 +136,14 @@
       background: linear-gradient(135deg, #0891b2, #0284c7);
       border-color: var(--cyan-glow);
       color: #ffffff;
+    }
+    .suite-link.share-badge {
+      background: rgba(16, 36, 64, 0.95);
+      border-color: rgba(103, 232, 249, 0.55);
+      color: #67e8f9;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
     .lang-select {
       width: auto;
@@ -468,6 +477,10 @@
       </select>
       <span class="pill guest-pill" id="clientSessionBadge">وضع ضيف / استعراض</span>
       <span class="pill" id="serverConnBadge">جاري الاتصال...</span>
+      <button type="button" class="suite-link share-badge" id="shareIconScreenBtn" title="مشاركة الأيقونة وشاشة العملاء">
+        <span aria-hidden="true">⤴</span>
+        <span data-i18n="shareScreenBtn">مشاركة الأيقونة والشاشة</span>
+      </button>
       <a class="suite-link" href="/" data-i18n="navHome">الرئيسية</a>
       <a class="suite-link cta-link" href="/onboarding" id="topSubscribeLink" data-i18n="navSubscribe">اشترك الآن / بطاقة جديدة</a>
       <a class="suite-link active" href="/client" data-i18n="navClient">مساحة البروتوكول</a>
@@ -765,6 +778,8 @@
           navHome: 'الرئيسية',
           navSubscribe: 'اشترك الآن / بطاقة جديدة',
           navClient: 'مساحة البروتوكول',
+          shareScreenBtn: 'مشاركة الأيقونة والشاشة',
+          shareCopiedMsg: 'تم نسخ رابط شاشة العملاء والأيقونة بنجاح.',
           guestBadge: 'وضع ضيف / استعراض',
           authTitle: 'دخول المشترك وتفعيل البطاقة الرقمية',
           cardLabel: 'رقم البطاقة (8 أرقام تبدأ بـ 88 أو رقم خاص)',
@@ -824,6 +839,8 @@
           navHome: 'Home',
           navSubscribe: 'Subscribe Now / New Card',
           navClient: 'Protocol Space',
+          shareScreenBtn: 'Share Icon & Screen',
+          shareCopiedMsg: 'Client screen and icon link copied.',
           guestBadge: 'Guest / Preview Mode',
           authTitle: 'Subscriber Sign-In & Digital Card Activation',
           cardLabel: 'Card Number (8 digits starting with 88 or custom ID)',
@@ -883,6 +900,8 @@
           navHome: 'Accueil',
           navSubscribe: 'S’abonner / Nouvelle carte',
           navClient: 'Espace Protocole',
+          shareScreenBtn: 'Partager Icône & Écran',
+          shareCopiedMsg: 'Lien de l’écran client et de l’icône copié.',
           guestBadge: 'Mode Invité',
           authTitle: 'Connexion Abonné & Activation de Carte',
           cardLabel: 'Numéro de carte (8 chiffres commençant par 88)',
@@ -942,6 +961,8 @@
           navHome: '首页',
           navSubscribe: '立即订阅 / 新卡',
           navClient: '协议空间',
+          shareScreenBtn: '分享图标与屏幕',
+          shareCopiedMsg: '已复制客户端屏幕与图标链接。',
           guestBadge: '访客模式',
           authTitle: '用户登录与数字卡激活',
           cardLabel: '卡号（以 88 开头的 8 位数字或专属号码）',
@@ -1001,6 +1022,8 @@
           navHome: 'Ana Sayfa',
           navSubscribe: 'Abone Ol / Yeni Kart',
           navClient: 'Protokol Alanı',
+          shareScreenBtn: 'Simge ve Ekranı Paylaş',
+          shareCopiedMsg: 'Müşteri ekranı ve simge bağlantısı kopyalandı.',
           guestBadge: 'Misafir Modu',
           authTitle: 'Abone Girişi ve Dijital Kart Aktivasyonu',
           cardLabel: 'Kart Numarası (88 ile başlayan 8 hane veya özel no)',
@@ -1060,6 +1083,8 @@
           navHome: 'Inicio',
           navSubscribe: 'Suscribirse / Nueva tarjeta',
           navClient: 'Espacio de Protocolo',
+          shareScreenBtn: 'Compartir Ícono y Pantalla',
+          shareCopiedMsg: 'Enlace de pantalla de cliente e ícono copiado.',
           guestBadge: 'Modo Invitado',
           authTitle: 'Acceso de Suscriptor y Activación de Tarjeta',
           cardLabel: 'Número de tarjeta (8 dígitos iniciando en 88 o especial)',
@@ -1414,6 +1439,19 @@
         applySmartEntitlementGate();
       }
 
+      function applyUrlScreenParams() {
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          const tabParam = String(params.get('tab') || '').trim();
+          const screenParam = String(params.get('screen') || '').trim();
+          if (tabParam && ['tab-chat', 'tab-calls', 'tab-radio', 'tab-services'].includes(tabParam)) {
+            switchToTab(tabParam);
+          } else if (screenParam === 'client') {
+            switchToTab('tab-chat');
+          }
+        } catch (_) {}
+      }
+
       function loadSessionFromStorage() {
         try {
           const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
@@ -1456,8 +1494,10 @@
           if (session.authenticated && session.cardNumber) {
             switchToTab('tab-chat');
           }
+          applyUrlScreenParams();
         } catch (_) {
           applyLanguage('ar');
+          applyUrlScreenParams();
         }
       }
 
@@ -1471,6 +1511,42 @@
         el.classList.remove('hidden');
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+      }
+
+      function buildClientShareLink() {
+        const url = new URL('/client', window.location.origin);
+        url.searchParams.set('screen', 'client');
+        if (session.cardNumber) {
+          url.searchParams.set('from', session.cardNumber);
+        }
+        return url.toString();
+      }
+
+      async function handleShareIconAndScreen() {
+        const shareUrl = buildClientShareLink();
+        const iconUrl = new URL('/icon.svg', window.location.origin).toString();
+        const title = 'منظومة سند -- شاشة العملاء والأيقونة';
+        const text = `تفضل بالدخول إلى شاشة العملاء في منظومة سند:\n${shareUrl}\nأيقونة النظام: ${iconUrl}`;
+
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title,
+              text,
+              url: shareUrl
+            });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          }
+        } catch (_) {}
+        notifyUser('SANAD', `${tr('shareCopiedMsg')} (${shareUrl})`);
       }
 
       function syncRadioFrameRole() {
@@ -1682,6 +1758,8 @@
           if (sendBtn) sendBtn.disabled = !messagingAllowed;
         }
       }
+
+      document.getElementById('shareIconScreenBtn')?.addEventListener('click', handleShareIconAndScreen);
 
       document.getElementById('aiAssistBtn').addEventListener('click', async () => {
         const prof = getProtocolProfile();

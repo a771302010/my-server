@@ -4,7 +4,7 @@ const path = require('path');
 const { state, saveState } = require('../core/store');
 const sessionService = require('../services/sessionService');
 
-const MODULE_VERSION = '19.9.0';
+const MODULE_VERSION = '19.9.2';
 const DEFAULT_MESSAGES_LIMIT = 50;
 const MAX_MESSAGES_LIMIT = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
@@ -40,6 +40,13 @@ function loadGroupsService() {
 
 const groupsService = loadGroupsService();
 
+function persistStateSafe() {
+  if (typeof saveState !== 'function') return;
+  try {
+    saveState();
+  } catch (_) {}
+}
+
 function pickParam(source, key) {
   if (!source) return '';
   if (typeof source.get === 'function') {
@@ -61,6 +68,12 @@ function resolveActorCard(session, rawCard) {
   const requestedCard = normalizeCard(rawCard);
   if (sessionCard) return sessionCard;
   return requestedCard;
+}
+
+function hasCardMismatch(session, rawCard) {
+  const sessionCard = normalizeCard(session && session.cardNumber);
+  const requestedCard = normalizeCard(rawCard);
+  return Boolean(sessionCard && requestedCard && sessionCard !== requestedCard);
 }
 
 function parseLimit(rawLimit) {
@@ -111,8 +124,13 @@ async function resolveSession({ token, cardNumber, injectedHelper }) {
     }
   }
 
+  if (sessionService && typeof sessionService.resolveSession === 'function') {
+    const resolved = await sessionService.resolveSession(lookupObj);
+    if (resolved) return resolved;
+  }
+
   if (sessionService && typeof sessionService.findSession === 'function') {
-    return sessionService.findSession(lookupObj);
+    return await sessionService.findSession(lookupObj);
   }
 
   return null;
@@ -140,16 +158,22 @@ async function handleGroupsApi({
         return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
       }
 
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
       const memberCard = resolveActorCard(session, cardNumber);
       const listFn =
         typeof groupsService.listGroupsForMember === 'function'
           ? groupsService.listGroupsForMember.bind(groupsService)
           : () => Object.values((state && state.groups) || {});
 
+      const groups = await listFn(state, memberCard);
+
       return sendJson(200, {
         ok: true,
         version: MODULE_VERSION,
-        groups: listFn(state, memberCard)
+        groups: Array.isArray(groups) ? groups : []
       });
     }
 
@@ -162,6 +186,10 @@ async function handleGroupsApi({
         return sendJson(401, { ok: false, message: 'غير مصرح بإنشاء مجموعة قبل التفعيل.' });
       }
 
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
       const ownerCard = resolveActorCard(session, cardNumber);
       if (!isValidSanadCard(ownerCard)) {
         return sendJson(400, {
@@ -170,7 +198,7 @@ async function handleGroupsApi({
         });
       }
 
-      const result = groupsService.createGroup(state, {
+      const result = await groupsService.createGroup(state, {
         name: body && body.name,
         description: body && body.description,
         ownerCard,
@@ -182,7 +210,7 @@ async function handleGroupsApi({
         return sendJson(400, result || { ok: false, message: 'تعذر إنشاء المجموعة.' });
       }
 
-      saveState();
+      persistStateSafe();
       return sendJson(200, {
         ok: true,
         version: MODULE_VERSION,
@@ -199,11 +227,15 @@ async function handleGroupsApi({
         return sendJson(401, { ok: false, message: 'غير مصرح بإضافة أعضاء قبل التفعيل.' });
       }
 
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
       const actorCard = resolveActorCard(session, cardNumber);
       const groupId = String((body && body.groupId) || '').trim();
       const group =
         typeof groupsService.findGroup === 'function'
-          ? groupsService.findGroup(state, groupId)
+          ? await groupsService.findGroup(state, groupId)
           : null;
 
       if (!group) {
@@ -222,7 +254,7 @@ async function handleGroupsApi({
         });
       }
 
-      const result = groupsService.addMemberToGroup(state, {
+      const result = await groupsService.addMemberToGroup(state, {
         groupId,
         memberCard: normalizedMemberCard,
         actorCard
@@ -232,7 +264,7 @@ async function handleGroupsApi({
         return sendJson(400, result || { ok: false, message: 'تعذر إضافة العضو.' });
       }
 
-      saveState();
+      persistStateSafe();
       return sendJson(200, {
         ok: true,
         version: MODULE_VERSION,
@@ -251,9 +283,13 @@ async function handleGroupsApi({
         return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
       }
 
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
       const group =
         typeof groupsService.findGroup === 'function'
-          ? groupsService.findGroup(state, groupId)
+          ? await groupsService.findGroup(state, groupId)
           : null;
       if (!group) {
         return sendJson(404, { ok: false, message: 'المجموعة غير موجودة.' });
@@ -266,18 +302,31 @@ async function handleGroupsApi({
 
       const messages =
         typeof groupsService.getGroupMessages === 'function'
-          ? groupsService.getGroupMessages(state, group.id, limit)
+          ? await groupsService.getGroupMessages(state, group.id, limit)
           : [];
 
       return sendJson(200, {
         ok: true,
         version: MODULE_VERSION,
         groupId: group.id,
-        messages
+        messages: Array.isArray(messages) ? messages : []
       });
     }
 
     if (pathname === '/api/client/groups/messages' && method === 'POST') {
+      const messagingAllowed =
+        state && state.protocolConfig && state.protocolConfig.messagingEnabled !== undefined
+          ? Boolean(state.protocolConfig.messagingEnabled)
+          : true;
+
+      if (!messagingAllowed) {
+        return sendJson(403, {
+          ok: false,
+          code: 'MESSAGING_DISABLED_BY_ADMIN',
+          message: 'خدمة المراسلة موقوفة حالياً بقرار من الإدارة.'
+        });
+      }
+
       const token = pickParam(body, 'token');
       const cardNumber = pickParam(body, 'cardNumber');
       const session = await resolveSession({ token, cardNumber, injectedHelper });
@@ -289,11 +338,15 @@ async function handleGroupsApi({
         });
       }
 
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
       const senderCard = resolveActorCard(session, cardNumber);
       const groupId = String((body && body.groupId) || '').trim();
       const group =
         typeof groupsService.findGroup === 'function'
-          ? groupsService.findGroup(state, groupId)
+          ? await groupsService.findGroup(state, groupId)
           : null;
 
       if (!group) {
@@ -304,7 +357,7 @@ async function handleGroupsApi({
         return sendJson(403, { ok: false, message: 'أنت لست عضواً في هذه المجموعة.' });
       }
 
-      const result = groupsService.postGroupMessage(state, {
+      const result = await groupsService.postGroupMessage(state, {
         groupId: group.id,
         senderCard,
         senderName: session.subscriberName || '',
@@ -321,7 +374,7 @@ async function handleGroupsApi({
         return sendJson(400, result || { ok: false, message: 'تعذر إرسال رسالة المجموعة.' });
       }
 
-      saveState();
+      persistStateSafe();
       return sendJson(200, {
         ok: true,
         version: MODULE_VERSION,

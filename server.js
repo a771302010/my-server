@@ -13,6 +13,7 @@ const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
 const OTP_INITIAL_TTL_MS = 5 * 60 * 1000;
 const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000;
+const MAX_HISTORY_ITEMS = 500;
 
 const PROTOCOL_MANIFEST = Object.freeze({
   protocolName: 'SANAD_UNIFIED_ENGINEERING_OPERATIONAL_PROTOCOL',
@@ -153,6 +154,15 @@ function isSafeSubPath(baseDir, candidatePath) {
   const resolvedBase = path.resolve(baseDir);
   const resolvedTarget = path.resolve(candidatePath);
   return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path.sep);
+}
+
+function appendBounded(arr, item, maxLen = MAX_HISTORY_ITEMS) {
+  if (!Array.isArray(arr)) return [item];
+  arr.push(item);
+  if (arr.length > maxLen) {
+    arr.splice(0, arr.length - maxLen);
+  }
+  return arr;
 }
 
 function safeRequire(candidates) {
@@ -305,6 +315,7 @@ if (!Array.isArray(sharedState.messages)) sharedState.messages = [];
 if (!sharedState.cards || typeof sharedState.cards !== 'object') sharedState.cards = {};
 if (!Array.isArray(sharedState.dispatchLogs)) sharedState.dispatchLogs = [];
 if (!Array.isArray(sharedState.recoveryLogs)) sharedState.recoveryLogs = [];
+if (!Array.isArray(sharedState.voiceCalls)) sharedState.voiceCalls = [];
 
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
@@ -1104,10 +1115,6 @@ function serveStaticFileIfExists(pathname, req, res) {
     if (!isSafeSubPath(__dirname, candidate)) continue;
     try {
       if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-        const ext = path.extname(candidate).toLowerCase();
-        if (ext === '.js' && String(req?.method || 'GET').toUpperCase() !== 'HEAD') {
-          // السماح بتقديم ملفات الواجهة الأمامية مباشرة
-        }
         sendFileSafely(candidate, res);
         return true;
       }
@@ -1312,7 +1319,7 @@ app.post('/api/onboarding/activate', (req, res) => {
       formalBodyAr: `تم إصدار بطاقتك الرقمية (${card.cardNumber}) ورمز التحقق (${card.code}) بنجاح مع مهلة 5 دقائق وتمديد 5 دقائق إضافية.`
     }
   };
-  sharedState.dispatchLogs.push({
+  appendBounded(sharedState.dispatchLogs, {
     id: `disp-${Date.now()}`,
     cardNumber: card.cardNumber,
     contact,
@@ -1372,7 +1379,7 @@ app.post('/api/onboarding/recover', (req, res) => {
     card.activated = true;
     persistState();
   }
-  sharedState.recoveryLogs.push({
+  appendBounded(sharedState.recoveryLogs, {
     id: `rec-${Date.now()}`,
     cardNumber: card.cardNumber,
     contact,
@@ -1470,10 +1477,7 @@ app.post('/api/messages/send', (req, res) => {
     text,
     createdAt: new Date().toISOString()
   };
-  sharedState.messages.push(msg);
-  if (sharedState.messages.length > 500) {
-    sharedState.messages = sharedState.messages.slice(-500);
-  }
+  appendBounded(sharedState.messages, msg);
   persistState();
   broadcastWsEvent({ type: 'new_message', message: msg });
   return res.status(200).json({ ok: true, message: msg });
@@ -1490,8 +1494,7 @@ app.post('/api/calls/signal', (req, res) => {
     action: String(body.action || 'start').trim(),
     timestamp: new Date().toISOString()
   };
-  if (!Array.isArray(sharedState.voiceCalls)) sharedState.voiceCalls = [];
-  sharedState.voiceCalls.push(signal);
+  appendBounded(sharedState.voiceCalls, signal);
   persistState();
   broadcastWsEvent(signal);
   return res.status(200).json({ ok: true, signal });

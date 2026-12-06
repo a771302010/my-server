@@ -1,35 +1,22 @@
 {
-  "module": "sanad-radio-isolated",
-  "scope": "client-only",
-  "supportedMedia": [
-    "mp3",
-    "mp4",
-    "live-stream"
-  ],
-  "frequencies": [
+  "module": "sanad-radio-frequencies",
+  "scope": "client-isolated",
+  "channels": [
     {
       "code": "SND-01",
-      "channelName": "راديو سند الرئيسي",
+      "name": "راديو سند الرئيسي",
       "country": "INTL / YE",
-      "frequency": "بث رقمي / قمر صناعي معتمد",
+      "frequency": "بث رقمي / قمر صناعي",
       "partner": "منظومة سند",
-      "status": "active"
+      "active": true
     },
     {
       "code": "QRN-02",
-      "channelName": "إذاعة القرآن الكريم المباشرة",
+      "name": "إذاعة القرآن الكريم المباشرة",
       "country": "INTL",
-      "frequency": "Stream / Sat-Feed",
+      "frequency": "Live Stream",
       "partner": "قناة متعاقد معها",
-      "status": "active"
-    },
-    {
-      "code": "PRT-03",
-      "channelName": "قناة الشركاء والترددات المعتمدة",
-      "country": "حسب التعاقد",
-      "frequency": "FM / MW / Sat",
-      "partner": "جهة متعاقد معها",
-      "status": "contracted"
+      "active": true
     }
   ]
 }

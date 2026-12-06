@@ -11,6 +11,9 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
+const OTP_INITIAL_TTL_MS = 5 * 60 * 1000; // 5 دقائق أساسية
+const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000; // تمديد 5 دقائق إضافية
+
 const DEFAULT_RADIO_CHANNELS = Object.freeze([
   Object.freeze({
     id: 'sanad-main-wave',
@@ -534,6 +537,19 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
   stream.pipe(res);
 }
 
+function buildOtpPolicyMeta(card, nowMs = Date.now()) {
+  const expiresAtMs = Number(card && card.codeExpiresAt) || (nowMs + OTP_INITIAL_TTL_MS);
+  const remainingSeconds = Math.max(0, Math.floor((expiresAtMs - nowMs) / 1000));
+  return {
+    initialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
+    extensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000),
+    extensionsCount: Number(card && card.codeExtensionsCount) || 0,
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    remainingSeconds,
+    autoExtendOnExpiry: true
+  };
+}
+
 function createSimProtocolEngine(options = {}) {
   const targetState =
     options.state && typeof options.state === 'object' ? options.state : sharedState;
@@ -572,6 +588,7 @@ function createSimProtocolEngine(options = {}) {
     const cleanTier = String(tier || 'POP').trim().toUpperCase();
     const cardNumber = generateCardNumber(cleanTier);
     const code = generateFourDigitCode();
+    const nowMs = Date.now();
     const record = {
       cardNumber,
       code,
@@ -587,11 +604,33 @@ function createSimProtocolEngine(options = {}) {
       permanent: true,
       protocol: 'session-v4',
       version: SERVER_VERSION,
-      createdAt: new Date().toISOString()
+      codeIssuedAt: new Date(nowMs).toISOString(),
+      codeExpiresAt: nowMs + OTP_INITIAL_TTL_MS,
+      codeExtensionsCount: 0,
+      createdAt: new Date(nowMs).toISOString()
     };
     targetState.cards[cardNumber] = record;
     persist();
     return record;
+  }
+
+  function refreshOtpWindow(cardNumber, { regenerateCode = false } = {}) {
+    const cleanCard = normalizeCardNumber(cardNumber);
+    const card = targetState.cards[cleanCard];
+    if (!card) return null;
+    const nowMs = Date.now();
+    if (regenerateCode) {
+      card.code = generateFourDigitCode();
+      card.codeIssuedAt = new Date(nowMs).toISOString();
+      card.codeExpiresAt = nowMs + OTP_INITIAL_TTL_MS;
+      card.codeExtensionsCount = 0;
+    } else {
+      const baseMs = Math.max(nowMs, Number(card.codeExpiresAt) || nowMs);
+      card.codeExpiresAt = baseMs + OTP_EXTENSION_TTL_MS;
+      card.codeExtensionsCount = Number(card.codeExtensionsCount || 0) + 1;
+    }
+    persist();
+    return card;
   }
 
   function verifyActivation({ cardNumber, code } = {}) {
@@ -636,9 +675,12 @@ function createSimProtocolEngine(options = {}) {
     cardNumberLength: 8,
     cardPrefix: '88',
     activationCodeLength: 4,
+    initialOtpTtlMs: OTP_INITIAL_TTL_MS,
+    extensionOtpTtlMs: OTP_EXTENSION_TTL_MS,
     generateCardNumber,
     generateFourDigitCode,
     issueSim,
+    refreshOtpWindow,
     verifyActivation,
     findCardByContact
   };
@@ -1081,7 +1123,6 @@ app.get('/api/radio/stream', (req, res) => {
   streamContinuousFallbackWav(ch, req, res);
 });
 
-// نبض مراقبة ذاتي داخلي لبقاء ساعة البث الموحّدة نشطة ومستقرة دون توقف 24/7
 const radioHeartbeatTimer = setInterval(() => {
   try {
     sharedState.radio.continuousLoop = true;
@@ -1095,7 +1136,7 @@ if (typeof radioHeartbeatTimer.unref === 'function') {
   radioHeartbeatTimer.unref();
 }
 
-// 4. مسارات الاشتراك والتفعيل والحالة والطقس والأسواق والمواقيت
+// 4. مسارات الاشتراك والتفعيل وتمديد الصلاحية والحالة والطقس والأسواق
 app.post('/api/onboarding/activate', (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const email = String(body.email || '').trim();
@@ -1118,7 +1159,7 @@ app.post('/api/onboarding/activate', (req, res) => {
     channelLabelAr,
     emailWelcome: {
       subject: `مرحباً بك في منظومة سند -- البطاقة ${card.cardNumber}`,
-      formalBodyAr: `تم إصدار بطاقتك الرقمية (${card.cardNumber}) ورمز التحقق (${card.code}) بنجاح.`
+      formalBodyAr: `تم إصدار بطاقتك الرقمية (${card.cardNumber}) ورمز التحقق (${card.code}) بنجاح مع مهلة 5 دقائق وتمديد 5 دقائق إضافية.`
     }
   };
   sharedState.dispatchLogs.push({
@@ -1131,9 +1172,24 @@ app.post('/api/onboarding/activate', (req, res) => {
   return res.status(200).json({
     ok: true,
     card,
+    otpPolicy: buildOtpPolicyMeta(card),
     dispatchReceipt,
     emailWelcome: dispatchReceipt.emailWelcome,
     targetScreen: '/client'
+  });
+});
+
+app.post('/api/onboarding/extend-otp', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const regenerateCode = Boolean(body.regenerateCode);
+  const updatedCard = simProtocolEngine.refreshOtpWindow(body.cardNumber, { regenerateCode });
+  if (!updatedCard) {
+    return res.status(404).json({ ok: false, error: 'البطاقة غير موجودة لتمديد مهلة رمز التحقق.' });
+  }
+  return res.status(200).json({
+    ok: true,
+    card: updatedCard,
+    otpPolicy: buildOtpPolicyMeta(updatedCard)
   });
 });
 
@@ -1143,6 +1199,7 @@ app.post('/api/onboarding/recover', (req, res) => {
   if (!contact) {
     return res.status(400).json({ ok: false, error: 'أدخل البريد الإلكتروني أو رقم الجوال للاستعادة.' });
   }
+  const nowMs = Date.now();
   let card = simProtocolEngine.findCardByContact(contact);
   if (!card) {
     card = simProtocolEngine.issueSim({
@@ -1156,6 +1213,9 @@ app.post('/api/onboarding/recover', (req, res) => {
     });
   } else {
     card.code = simProtocolEngine.generateFourDigitCode();
+    card.codeIssuedAt = new Date(nowMs).toISOString();
+    card.codeExpiresAt = nowMs + OTP_INITIAL_TTL_MS;
+    card.codeExtensionsCount = 0;
     if (body.subscriberName) card.subscriberName = String(body.subscriberName).trim();
     card.activated = true;
     persistState();
@@ -1163,6 +1223,7 @@ app.post('/api/onboarding/recover', (req, res) => {
   return res.status(200).json({
     ok: true,
     card,
+    otpPolicy: buildOtpPolicyMeta(card, nowMs),
     targetScreen: '/client'
   });
 });
@@ -1192,7 +1253,9 @@ app.get('/api/status', (req, res) => {
     protocolConfig: {
       exemptCountries: ['YE'],
       hasExemptCountries: true,
-      freeCodeNumberGenerationEnabled: true
+      freeCodeNumberGenerationEnabled: true,
+      otpInitialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
+      otpExtensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000)
     }
   });
 });

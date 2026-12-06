@@ -11,8 +11,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
-const OTP_INITIAL_TTL_MS = 5 * 60 * 1000; // 5 دقائق أساسية
-const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000; // تمديد 5 دقائق إضافية
+const OTP_INITIAL_TTL_MS = 5 * 60 * 1000;
+const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000;
 
 const PROTOCOL_MANIFEST = Object.freeze({
   protocolName: 'SANAD_UNIFIED_ENGINEERING_OPERATIONAL_PROTOCOL',
@@ -103,6 +103,32 @@ const RADIO_CHANNEL_ALIASES = Object.freeze({
   'quran-live': 'sanad-quran-cairo',
   'songs-ar-en-live': 'songs-arabic-english-station'
 });
+
+const MIME_TYPES = Object.freeze({
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8'
+});
+
+function getMimeType(filePath) {
+  const ext = path.extname(String(filePath || '')).toLowerCase();
+  return MIME_TYPES[ext] || 'application/octet-stream';
+}
 
 function resolveCanonicalRadioChannel(rawCh) {
   const clean = String(rawCh || 'sanad-main-wave').trim();
@@ -471,6 +497,7 @@ function buildWavHeader(dataSize = 0x7fffffff, sampleRate = 8000) {
 }
 
 function streamContinuousFallbackWav(channelId, req, res) {
+  if (res.headersSent || res.writableEnded) return;
   const canonicalCh = resolveCanonicalRadioChannel(channelId);
   const sampleRate = 8000;
   res.writeHead(200, {
@@ -511,20 +538,13 @@ function streamContinuousFallbackWav(channelId, req, res) {
 function streamAudioFileWithOffset(filePath, offsetSec, canonicalCh, req, res) {
   const stat = fs.statSync(filePath);
   const totalBytes = stat.size;
-  const ext = path.extname(filePath).toLowerCase();
-  const mime =
-    ext === '.wav'
-      ? 'audio/wav'
-      : ext === '.ogg'
-        ? 'audio/ogg'
-        : ext === '.m4a' || ext === '.aac'
-          ? 'audio/mp4'
-          : 'audio/mpeg';
+  const mime = getMimeType(filePath);
 
   if (totalBytes <= 44) {
     throw new Error('EMPTY_AUDIO_FILE');
   }
 
+  const ext = path.extname(filePath).toLowerCase();
   const approxBytesPerSec = ext === '.wav' ? 176400 : 16000;
   const safeSpan = Math.max(1024, totalBytes - 4096);
   const rawOffsetBytes = Math.max(0, Math.floor((Number(offsetSec) || 0) * approxBytesPerSec));
@@ -538,20 +558,24 @@ function streamAudioFileWithOffset(filePath, offsetSec, canonicalCh, req, res) {
       const start = match[1] ? Math.max(0, Number(match[1])) : startByte;
       const end = match[2] ? Math.min(totalBytes - 1, Math.max(0, Number(match[2]))) : totalBytes - 1;
       if (start >= totalBytes || start > end) {
-        res.writeHead(416, {
-          'Content-Range': `bytes */${totalBytes}`,
-          'Cache-Control': 'no-store'
-        });
-        res.end();
+        if (!res.headersSent && !res.writableEnded) {
+          res.writeHead(416, {
+            'Content-Range': `bytes */${totalBytes}`,
+            'Cache-Control': 'no-store'
+          });
+          res.end();
+        }
         return;
       }
-      res.writeHead(206, {
-        'Content-Type': mime,
-        'Content-Length': end - start + 1,
-        'Content-Range': `bytes ${start}-${end}/${totalBytes}`,
-        'Accept-Ranges': 'bytes',
-        'Cache-Control': 'no-store'
-      });
+      if (!res.headersSent && !res.writableEnded) {
+        res.writeHead(206, {
+          'Content-Type': mime,
+          'Content-Length': end - start + 1,
+          'Content-Range': `bytes ${start}-${end}/${totalBytes}`,
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': 'no-store'
+        });
+      }
       const stream = fs.createReadStream(filePath, { start, end });
       stream.on('error', () => {
         if (!res.headersSent && !res.writableEnded) {
@@ -563,12 +587,14 @@ function streamAudioFileWithOffset(filePath, offsetSec, canonicalCh, req, res) {
     }
   }
 
-  res.writeHead(200, {
-    'Content-Type': mime,
-    'Content-Length': totalBytes - startByte,
-    'Accept-Ranges': 'bytes',
-    'Cache-Control': 'no-store'
-  });
+  if (!res.headersSent && !res.writableEnded) {
+    res.writeHead(200, {
+      'Content-Type': mime,
+      'Content-Length': totalBytes - startByte,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store'
+    });
+  }
   const stream = fs.createReadStream(filePath, { start: startByte });
   stream.on('error', () => {
     if (!res.headersSent && !res.writableEnded) {
@@ -746,6 +772,30 @@ const simProtocolEngine = createSimProtocolEngine({
   saveState: persistState
 });
 
+function sendFileSafely(filePath, res) {
+  if (res.headersSent || res.writableEnded) return;
+  try {
+    const stat = fs.statSync(filePath);
+    res.writeHead(res.statusCode || 200, {
+      'Content-Type': getMimeType(filePath),
+      'Content-Length': stat.size
+    });
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => {
+      if (!res.headersSent && !res.writableEnded) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('تعذر قراءة الملف المطلوب');
+      }
+    });
+    stream.pipe(res);
+  } catch (_) {
+    if (!res.headersSent && !res.writableEnded) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('الملف غير موجود');
+    }
+  }
+}
+
 function registerIconRoutes(targetApp, opts = {}) {
   const rootDir = opts.rootDir || __dirname;
   const fallbackSvg = [
@@ -777,8 +827,7 @@ function registerIconRoutes(targetApp, opts = {}) {
       ];
       for (const file of candidates) {
         if (fs.existsSync(file) && fs.statSync(file).isFile()) {
-          res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
-          fs.createReadStream(file).pipe(res);
+          sendFileSafely(file, res);
           return true;
         }
       }
@@ -807,15 +856,7 @@ function registerIconRoutes(targetApp, opts = {}) {
 
     for (const file of fileCandidates) {
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
-        const ext = path.extname(file).toLowerCase();
-        const mime =
-          ext === '.png'
-            ? 'image/png'
-            : ext === '.ico'
-              ? 'image/x-icon'
-              : 'image/svg+xml; charset=utf-8';
-        res.writeHead(200, { 'Content-Type': mime });
-        fs.createReadStream(file).pipe(res);
+        sendFileSafely(file, res);
         return true;
       }
     }
@@ -915,11 +956,7 @@ function createMicroExpressApp() {
         res.end(String(text ?? ''));
       };
       res.sendFile = (filePath) => {
-        if (res.headersSent || res.writableEnded) return;
-        const ext = path.extname(filePath).toLowerCase();
-        const mime = ext === '.html' ? 'text/html; charset=utf-8' : 'application/octet-stream';
-        res.writeHead(res.statusCode || 200, { 'Content-Type': mime });
-        fs.createReadStream(filePath).pipe(res);
+        sendFileSafely(filePath, res);
       };
 
       const chunks = [];
@@ -999,7 +1036,6 @@ server.headersTimeout = 70000;
 
 app.disable('x-powered-by');
 
-// 1. Middleware أساسي وCORS خفيف بدون اعتماديات إضافية
 app.use((req, res, next) => {
   if (!res.headersSent) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -1042,7 +1078,44 @@ function resolveHtmlTemplate(fileName, subFolder = '') {
   return null;
 }
 
-// 2. خدمة ملفات الواجهة الأمامية والأيقونات والراديو
+function serveStaticFileIfExists(pathname, req, res) {
+  if (res.headersSent || res.writableEnded) return false;
+  const cleanPath = String(pathname || '/');
+  if (cleanPath === '/' || cleanPath.startsWith('/api/')) return false;
+
+  const relParts = cleanPath.replace(/^\/+/, '').split('/').filter(Boolean);
+  if (!relParts.length) return false;
+  const joinedRel = path.join(...relParts);
+
+  const searchBases = [];
+  if (cleanPath.startsWith('/radio/')) {
+    const subRel = path.join(...relParts.slice(1));
+    if (subRel) {
+      searchBases.push(path.join(publicRadioDir, subRel));
+      searchBases.push(path.join(rootRadioDir, subRel));
+    }
+  }
+  searchBases.push(
+    path.join(staticDir, joinedRel),
+    path.join(__dirname, joinedRel)
+  );
+
+  for (const candidate of searchBases) {
+    if (!isSafeSubPath(__dirname, candidate)) continue;
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        const ext = path.extname(candidate).toLowerCase();
+        if (ext === '.js' && String(req?.method || 'GET').toUpperCase() !== 'HEAD') {
+          // السماح بتقديم ملفات الواجهة الأمامية مباشرة
+        }
+        sendFileSafely(candidate, res);
+        return true;
+      }
+    } catch (_) {}
+  }
+  return false;
+}
+
 registerIconRoutes(app, { rootDir: __dirname, state: sharedState, saveState: persistState });
 
 if (expressMod && typeof expressMod.static === 'function') {
@@ -1061,6 +1134,12 @@ if (expressMod && typeof expressMod.static === 'function') {
     }
   }
   app.use(expressMod.static(__dirname));
+} else {
+  app.use((req, res, next) => {
+    const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    if (serveStaticFileIfExists(parsedUrl.pathname, req, res)) return;
+    return next();
+  });
 }
 
 app.get(['/onboarding', '/onboarding.html'], (req, res) => {
@@ -1088,7 +1167,6 @@ app.get('/api/protocol', (req, res) => {
   });
 });
 
-// 3. ربط مسارات راديو سند والأذان الآلي + ساعة البث الموحّدة 24/7
 if (radioServerPatch && typeof radioServerPatch.attachSanadRadioToExpress === 'function') {
   radioServerPatch.attachSanadRadioToExpress(app);
 } else if (radioServerPatch && typeof radioServerPatch.applyRadioServerPatch === 'function') {
@@ -1209,7 +1287,6 @@ if (typeof radioHeartbeatTimer.unref === 'function') {
   radioHeartbeatTimer.unref();
 }
 
-// 4. مسارات الاشتراك والتفعيل وتمديد الصلاحية والاستعادة والحالة والطقس والأسواق
 app.post('/api/onboarding/activate', (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const email = String(body.email || '').trim();
@@ -1504,7 +1581,6 @@ app.get('/api/markets/ticker', (req, res) => {
   });
 });
 
-// 5. مسار الذكاء الاصطناعي والمساعد
 app.post('/api/ai', async (req, res) => {
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -1538,7 +1614,6 @@ app.post('/api/ai', async (req, res) => {
   }
 });
 
-// 6. تفويض وحدات الإدارة والعميل والمجموعات والمكالمات وAPI العام
 app.use(async (req, res, next) => {
   if (res.headersSent || res.writableEnded) return;
 
@@ -1630,7 +1705,6 @@ app.use(async (req, res, next) => {
   return next();
 });
 
-// 7. قناة WebSocket عند / أو /ws
 if (wsMod && typeof wsMod.Server === 'function') {
   const wss = new wsMod.Server({ noServer: true });
   const clientsByUser = new Map();
@@ -1732,7 +1806,6 @@ if (wsMod && typeof wsMod.Server === 'function') {
   });
 }
 
-// 8. Fallback لأي صفحة SPA أو بوابة الاشتراك
 app.get('*', (req, res) => {
   if (res.headersSent || res.writableEnded) return;
   const publicIndex = path.join(staticDir, 'index.html');
@@ -1750,7 +1823,6 @@ app.get('*', (req, res) => {
   return res.status(404).send('index.html غير موجود');
 });
 
-// 9. معالجة الأخطاء غير المتوقعة لضمان استمرار الخادم 24/7
 process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception (kept alive):', err);
 });
@@ -1770,7 +1842,6 @@ function shutdownGracefully() {
 process.on('SIGTERM', shutdownGracefully);
 process.on('SIGINT', shutdownGracefully);
 
-// 10. تشغيل السيرفر على المنفذ المطلوب
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
     console.log(`Server running on port ${PORT} (v${SERVER_VERSION}) -- 24/7 Radio Active`);

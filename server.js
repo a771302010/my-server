@@ -535,8 +535,16 @@ function streamAudioFileWithOffset(filePath, offsetSec, canonicalCh, req, res) {
   if (rangeHeader) {
     const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
     if (match) {
-      const start = match[1] ? Math.min(totalBytes - 1, Math.max(0, Number(match[1]))) : startByte;
-      const end = match[2] ? Math.min(totalBytes - 1, Math.max(start, Number(match[2]))) : totalBytes - 1;
+      const start = match[1] ? Math.max(0, Number(match[1])) : startByte;
+      const end = match[2] ? Math.min(totalBytes - 1, Math.max(0, Number(match[2]))) : totalBytes - 1;
+      if (start >= totalBytes || start > end) {
+        res.writeHead(416, {
+          'Content-Range': `bytes */${totalBytes}`,
+          'Cache-Control': 'no-store'
+        });
+        res.end();
+        return;
+      }
       res.writeHead(206, {
         'Content-Type': mime,
         'Content-Length': end - start + 1,
@@ -1499,7 +1507,8 @@ app.get('/api/markets/ticker', (req, res) => {
 // 5. مسار الذكاء الاصطناعي والمساعد
 app.post('/api/ai', async (req, res) => {
   try {
-    const { prompt, text, lang = 'ar', mode = 'ask', tone = 'ودّي', messages = [] } = req.body || {};
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const { prompt, text, lang = 'ar', mode = 'ask', tone = 'ودّي', messages = [] } = body;
     const inputText = String(prompt || text || '').trim();
     if (!inputText) {
       return res.status(400).json({ ok: false, error: 'النص مطلوب' });
@@ -1523,7 +1532,9 @@ app.post('/api/ai', async (req, res) => {
     });
   } catch (err) {
     console.error('AI route error:', err);
-    return res.status(500).json({ ok: false, error: 'خطأ داخلي في الخادم' });
+    if (!res.headersSent && !res.writableEnded) {
+      return res.status(500).json({ ok: false, error: 'خطأ داخلي في الخادم' });
+    }
   }
 });
 
@@ -1746,6 +1757,18 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection (kept alive):', reason);
 });
+
+function shutdownGracefully() {
+  try {
+    clearInterval(radioHeartbeatTimer);
+  } catch (_) {}
+  try {
+    server.close();
+  } catch (_) {}
+}
+
+process.on('SIGTERM', shutdownGracefully);
+process.on('SIGINT', shutdownGracefully);
 
 // 10. تشغيل السيرفر على المنفذ المطلوب
 if (require.main === module) {

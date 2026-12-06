@@ -206,7 +206,7 @@
             <strong>${ch.name}</strong><br />
             <small>${ch.sub || 'بث مباشر متواصل'}</small>
           </span>
-          <span class="live-tag">مباشر</span>
+          <span class="play-chip">تشغيل</span>
         </button>
       `).join('');
 

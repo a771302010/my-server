@@ -19,6 +19,8 @@ function loadVoiceCallService() {
   const candidates = [
     '../services/voiceCallsService',
     '../services/voiceCallService',
+    path.join(__dirname, '..', 'services', 'voiceCallsService.js'),
+    path.join(__dirname, '..', 'services', 'voiceCallService.js'),
     '../../services/voiceCallsService',
     '../../services/voiceCallService',
     path.join(process.cwd(), 'services', 'voiceCallsService.js'),
@@ -262,12 +264,17 @@ async function handleVoiceCallsApi({
         return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
       }
 
+      const callId = String((body && body.callId) || '').trim();
+      if (!callId) {
+        return sendJson(400, { ok: false, message: 'معرّف المكالمة مطلوب.' });
+      }
+
       if (typeof voiceCallService.updateVoiceCallStatus !== 'function') {
         return sendJson(501, { ok: false, message: 'خدمة تحديث حالة المكالمة غير متاحة.' });
       }
 
       const result = await voiceCallService.updateVoiceCallStatus(state, {
-        callId: body && body.callId,
+        callId,
         status: body && body.status,
         durationSec: parseDurationSec(body && body.durationSec),
         actorCard: resolveActorCard(session, cardNumber)

@@ -1,5 +1,5 @@
 /**
- * sanad-radio-ui-bridge.js (v19.9.0)
+ * sanad-radio-ui-bridge.js (v19.9.1)
  * ربط خدمة راديو سند والأذان الآلي (SanadRadioService) بالواجهة والمدن والأزرار
  * يعتمد على تحديد الموقع الفعلي (GPS / المدينة / المنطقة الزمنية) والمواقيت الحقيقية
  */
@@ -15,6 +15,8 @@
         Object.freeze({ id: 'taiz', label: 'تعز • اليمن', lat: 13.5789, lon: 44.0219, method: 4 }),
         Object.freeze({ id: 'hodeidah', label: 'الحديدة • اليمن', lat: 14.7978, lon: 42.9545, method: 4 }),
         Object.freeze({ id: 'mokha', label: 'المخا • اليمن', lat: 13.3167, lon: 43.2500, method: 4 }),
+        Object.freeze({ id: 'dhu_bab', label: 'ذوباب المندب • اليمن', lat: 12.9500, lon: 43.4333, method: 4 }),
+        Object.freeze({ id: 'bab_al_mandab', label: 'مضيق باب المندب • البحر الأحمر', lat: 12.5833, lon: 43.3333, method: 4 }),
         Object.freeze({ id: 'marib', label: 'مأرب • اليمن', lat: 15.4620, lon: 45.3258, method: 4 }),
         Object.freeze({ id: 'socotra', label: 'سقطرى • اليمن', lat: 12.6485, lon: 54.0180, method: 4 }),
         Object.freeze({ id: 'makkah', label: 'مكة المكرمة • السعودية', lat: 21.3891, lon: 39.8579, method: 4 }),
@@ -194,13 +196,13 @@
                 if (typeof service.playRadioStation !== 'function') return Promise.resolve();
                 return runGuarded(() => service.playRadioStation(stationId, stationName, streamUrl));
             },
-            nextTrack: () => {
+            nextTrack: (opts = { forcedByUser: true }) => {
                 if (typeof service.nextTrack !== 'function') return Promise.resolve();
-                return runGuarded(() => service.nextTrack());
+                return runGuarded(() => service.nextTrack(opts));
             },
-            prevTrack: () => {
+            prevTrack: (opts = { forcedByUser: true }) => {
                 if (typeof service.prevTrack !== 'function') return Promise.resolve();
-                return runGuarded(() => service.prevTrack());
+                return runGuarded(() => service.prevTrack(opts));
             },
             setAutoAdhan: (enabled) => {
                 if (typeof service.setAutoAdhanEnabled === 'function') {

@@ -6,9 +6,7 @@
   let showAllChannelsMode = false;
 
   const STARTER_CHANNEL_IDS = new Set([
-    'sanad-main-wave',
-    'sanad-quran-makkah',
-    'sanad-quran-cairo'
+    'sanad-main-wave'
   ]);
 
   function esc(val) {
@@ -34,11 +32,45 @@
     return token === sessionToken;
   }
 
+  function isQuranChannel(ch) {
+    if (!ch) return false;
+    const cat = norm(ch.category);
+    const id = norm(ch.id);
+    const text = `${ch.name || ''} ${ch.partnerName || ''} ${ch.channelLabel || ''}`;
+    return cat === 'quran' || id.includes('quran') || /قرآن|quran/i.test(text);
+  }
+
+  function isSanadChannel(ch) {
+    if (!ch) return false;
+    const id = norm(ch.id);
+    const mode = norm(ch.mode);
+    const text = `${ch.name || ''} ${ch.partnerName || ''} ${ch.channelLabel || ''}`;
+    return id === 'sanad-main-wave' || mode === 'sanad-loop-sequence' || /راديو سند|سند/i.test(text);
+  }
+
+  function isOnboardingScreenActive() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('onboarding') === '1' || params.get('screen') === 'onboarding') {
+        return true;
+      }
+      if (window.parent && window.parent !== window) {
+        const parentPath = String(window.parent.location.pathname || '').toLowerCase();
+        if (parentPath.includes('onboarding') || parentPath.includes('subscribe') || parentPath.includes('register')) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function isStarterChannel(ch) {
     if (!ch) return false;
+    if (isOnboardingScreenActive()) {
+      return isSanadChannel(ch);
+    }
     if (STARTER_CHANNEL_IDS.has(String(ch.id || '').trim())) return true;
-    const text = `${ch.name || ''} ${ch.category || ''} ${ch.partnerName || ''}`;
-    return /سند|المجد|قرآن|quran/i.test(text);
+    return isSanadChannel(ch);
   }
 
   function getData() {
@@ -50,7 +82,11 @@
       ? activeChannels
       : activeChannels.filter(isStarterChannel);
 
-    const finalChannels = visibleChannels.length ? visibleChannels : activeChannels;
+    const finalChannels = visibleChannels.length
+      ? visibleChannels
+      : activeChannels.filter(isSanadChannel).length
+        ? activeChannels.filter(isSanadChannel)
+        : activeChannels;
 
     const allFreqs = Array.isArray(raw.contractedFrequencies)
       ? raw.contractedFrequencies.filter((item) => {
@@ -70,7 +106,7 @@
       ? allFreqs
       : allFreqs.filter((item) => {
           const joined = `${item.partnerName || ''} ${item.channelLabel || ''}`;
-          return /سند|المجد|قرآن|quran/i.test(joined);
+          return /راديو سند|سند/i.test(joined);
         });
 
     return {
@@ -388,7 +424,10 @@
   async function startSyncedRadio() {
     const token = nextSessionToken();
     const data = getData();
-    const mainCh = (data.channels || []).find((c) => c.mode === 'sanad-loop-sequence') || (data.channels || [])[0];
+    const mainCh =
+      (data.channels || []).find((c) => c.mode === 'sanad-loop-sequence' && !isQuranChannel(c)) ||
+      (data.channels || []).find((c) => !isQuranChannel(c)) ||
+      (data.channels || [])[0];
     const chId = mainCh ? mainCh.id : 'sanad-main-wave';
     highlightActiveChannel(chId);
     setStopButtonVisibility(true);
@@ -403,6 +442,33 @@
 
   function playChannel(ch) {
     if (!ch) return;
+    if (isQuranChannel(ch)) {
+      const token = nextSessionToken();
+      highlightActiveChannel(ch.id);
+      setStopButtonVisibility(true);
+      const urls = Array.isArray(ch.urls)
+        ? ch.urls.filter((u) => typeof u === 'string' && u.trim() && !/track-0[1-4]\.mp3/i.test(u))
+        : [];
+      let idx = 0;
+
+      const tryQuranNext = () => {
+        if (!isCurrentSession(token)) return;
+        if (idx >= urls.length) {
+          stopPlayers();
+          setStopButtonVisibility(false);
+          highlightActiveChannel(null);
+          setStatus(`تعذر الوصول إلى بث القرآن الكريم حالياً (${ch.name}) ولن يتم تشغيل أي مادة بديلة.`);
+          return;
+        }
+        const nextUrl = urls[idx];
+        idx += 1;
+        startMediaElement(token, nextUrl, ch.name, 0, tryQuranNext, tryQuranNext);
+      };
+
+      tryQuranNext();
+      return;
+    }
+
     if (ch.mode === 'sanad-loop-sequence') {
       startSyncedRadio();
       return;
@@ -418,6 +484,9 @@
     const tryNext = () => {
       if (!isCurrentSession(token)) return;
       if (idx >= urls.length) {
+        stopPlayers();
+        setStopButtonVisibility(false);
+        highlightActiveChannel(null);
         setStatus(`تعذر الوصول إلى بث القناة حالياً: ${ch.name}`);
         return;
       }

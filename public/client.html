@@ -97,6 +97,11 @@
       border-color: var(--cyan-bright);
       color: var(--cyan-glow);
     }
+    .suite-link.cta-link {
+      background: linear-gradient(135deg, #0891b2, #0284c7);
+      border-color: var(--cyan-glow);
+      color: #ffffff;
+    }
     .pill {
       padding: 4px 10px;
       border-radius: 999px;
@@ -111,6 +116,11 @@
       background: rgba(21, 128, 61, 0.22);
       border-color: rgba(74, 222, 128, 0.5);
       color: #bbf7d0;
+    }
+    .pill.guest-pill {
+      background: rgba(180, 83, 9, 0.22);
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fde68a;
     }
 
     .wrap {
@@ -129,6 +139,40 @@
       max-width: 100%;
       overflow-x: hidden;
     }
+    .growth-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: linear-gradient(135deg, rgba(8, 145, 178, 0.18), rgba(16, 36, 64, 0.95));
+      border: 1px solid rgba(103, 232, 249, 0.42);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .growth-title { font-size: 14px; font-weight: 800; color: var(--cyan-glow); margin: 0 0 3px; }
+    .growth-desc { font-size: 12px; color: #cbd5e1; line-height: 1.55; margin: 0; }
+    .privilege-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .priv-chip {
+      background: #06101d;
+      border: 1px solid rgba(103, 232, 249, 0.2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .priv-tag-unlocked { color: #4ade80; font-weight: 800; font-size: 11px; }
+    .priv-tag-locked { color: #fbbf24; font-weight: 800; font-size: 11px; }
+
     .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); overflow-wrap: anywhere; }
     .box-soft {
       background: #06101d;
@@ -141,6 +185,21 @@
       line-height: 1.65;
       max-width: 100%;
       overflow-wrap: anywhere;
+    }
+    .gate-notice {
+      background: rgba(180, 83, 9, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.55;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .maint-banner {
       background: rgba(185, 28, 28, 0.18);
@@ -306,16 +365,30 @@
       </div>
     </div>
     <div class="suite-links">
-      <span class="pill" id="clientSessionBadge">وضع ضيف / اتصال مباشر</span>
+      <span class="pill guest-pill" id="clientSessionBadge">وضع ضيف / استعراض</span>
       <span class="pill" id="serverConnBadge">جاري الاتصال...</span>
       <a class="suite-link" href="/">الرئيسية</a>
-      <a class="suite-link" href="/onboarding">الاشتراك والبطاقات</a>
+      <a class="suite-link cta-link" href="/onboarding">اشترك الآن / بطاقة جديدة</a>
       <a class="suite-link active" href="/client">بوابة العملاء</a>
     </div>
   </header>
 
   <main class="wrap">
     <div id="maintenanceBanner" class="maint-banner hidden"></div>
+
+    <!-- شريط التوجيه التسويقي الذكي وبوابة الصلاحيات بعد الاشتراك -->
+    <section class="growth-banner" id="smartGrowthBanner">
+      <div style="max-width:740px;">
+        <h2 class="growth-title" id="growthBannerTitle">مسار الاشتراك والترقية الذكي في منظومة سند</h2>
+        <p class="growth-desc" id="growthBannerDesc">
+          يمكنك استعراض البث والخدمات العامة كضيف، وعند إصدار وتفعيل بطاقتك الرقمية تُفتح لك الصلاحيات الكاملة: الاتصال المباشر، القنوات الخاصة، وحجز السفر والرحلات.
+        </p>
+      </div>
+      <div class="row" style="margin:0;">
+        <a class="suite-link cta-link" id="growthSubscribeBtn" href="/onboarding">احصل على رقمك واشترك</a>
+        <button type="button" class="sec" id="focusAuthBtn">تفعيل بطاقة حالية</button>
+      </div>
+    </section>
 
     <!-- بطاقة الدخول / هوية المشترك -->
     <section class="card" id="sessionAuthCard">
@@ -338,10 +411,26 @@
         <button type="button" class="ok" id="loginCardBtn">دخول وتفعيل الحساب</button>
         <button type="button" class="sec" id="guestModeBtn">متابعة كضيف / استعراض</button>
         <button type="button" class="sec" id="clearSessionBtn">مسح الجلسة</button>
-        <a class="suite-link" href="/onboarding">طلب بطاقة جديدة</a>
+        <a class="suite-link cta-link" href="/onboarding">طلب بطاقة جديدة (/onboarding)</a>
       </div>
+
+      <div class="privilege-strip" id="privilegeStrip">
+        <div class="priv-chip">
+          <span>راديو سند والطقس والبورصة</span>
+          <span class="priv-tag-unlocked" id="privPublicTag">متاح للجميع</span>
+        </div>
+        <div class="priv-chip">
+          <span>المكالمات الصوتية والمرئية</span>
+          <span class="priv-tag-locked" id="privCallsTag">بعد الاشتراك / التفعيل</span>
+        </div>
+        <div class="priv-chip">
+          <span>القنوات المباشرة وطلبات السفر</span>
+          <span class="priv-tag-locked" id="privProTag">بعد الاشتراك / التفعيل</span>
+        </div>
+      </div>
+
       <div id="authStatusMsg" class="box-soft" style="margin-top:10px;margin-bottom:0;color:#67e8f9;">
-        يمكنك إدخال رقم البطاقة ورمز التفعيل للدخول الكامل، أو الاستعراض المباشر للراديو والخدمات.
+        للوصول إلى الصلاحيات الكاملة (المكالمات، المراسلة المباشرة، وحجوزات السفر)، أدخل رقم البطاقة ورمز التفعيل أو اشترك عبر صفحة الاشتراك.
       </div>
     </section>
 
@@ -356,6 +445,10 @@
     <!-- 1. المحادثات والمجموعات -->
     <section id="tab-chat" class="card">
       <h2 class="sec-title">المحادثات الفورية والقنوات والغرف</h2>
+      <div id="chatMemberGateNotice" class="gate-notice hidden">
+        <span><strong>صلاحية المشتركين:</strong> المراسلة الخاصة بالرقم المباشر تتطلب تفعيل البطاقة؛ بينما القناة العامة متاحة للجميع.</span>
+        <a class="suite-link cta-link" href="/onboarding">اشترك الآن</a>
+      </div>
       <div class="grid-2">
         <div>
           <label style="font-size:12px;">القناة أو رقم المستلم</label>
@@ -363,7 +456,7 @@
             <option value="general">القناة العامة (general)</option>
             <option value="grp-travel">مكتب السفر وحجوزات الطيران (grp-travel)</option>
             <option value="support">الدعم (support)</option>
-            <option value="custom">رقم مشترك محدد...</option>
+            <option value="custom">رقم مشترك محدد (للمشتركين)...</option>
           </select>
         </div>
         <div id="customTargetWrap" class="hidden">
@@ -390,6 +483,10 @@
     <!-- 2. المكالمات الصوتية والمرئية -->
     <section id="tab-calls" class="card hidden">
       <h2 class="sec-title">المكالمات الصوتية والمرئية الآمنة</h2>
+      <div id="callsMemberGateNotice" class="gate-notice hidden">
+        <span><strong>ميزة حصرية للمشتركين:</strong> إطلاق المكالمات الصوتية والمرئية متاح بعد تفعيل بطاقة المشترك.</span>
+        <a class="suite-link cta-link" href="/onboarding">احصل على بطاقة</a>
+      </div>
       <div class="box-soft">
         أدخل رقم البطاقة المطلوب الاتصال به واختر نوع المكالمة لإرسال إشارة الاتصال الفورية عبر منظومة سند.
       </div>
@@ -446,6 +543,10 @@
       <div id="bourseListDisplay" style="margin-bottom:12px;"></div>
 
       <h2 class="sec-title">مكتب السفر وحجز الرحلات</h2>
+      <div id="travelMemberGateNotice" class="gate-notice hidden">
+        <span><strong>خدمة المشتركين:</strong> إرسال طلبات السفر وحجز الرحلات مخصص للمشتركين المفعّلين.</span>
+        <a class="suite-link cta-link" href="/onboarding">اشترك الآن</a>
+      </div>
       <div class="box-soft">
         <div class="grid-2">
           <div>
@@ -521,20 +622,84 @@
         } catch (_) {}
       }
 
+      function applySmartEntitlementGate() {
+        const isMember = Boolean(session.authenticated && session.cardNumber);
+        const badge = document.getElementById('clientSessionBadge');
+        const bannerTitle = document.getElementById('growthBannerTitle');
+        const bannerDesc = document.getElementById('growthBannerDesc');
+        const growthBtn = document.getElementById('growthSubscribeBtn');
+
+        const callsTag = document.getElementById('privCallsTag');
+        const proTag = document.getElementById('privProTag');
+
+        const chatGate = document.getElementById('chatMemberGateNotice');
+        const callsGate = document.getElementById('callsMemberGateNotice');
+        const travelGate = document.getElementById('travelMemberGateNotice');
+
+        const startCallBtn = document.getElementById('startCallBtn');
+        const sendFlightBtn = document.getElementById('sendFlightReqBtn');
+        const threadSelect = document.getElementById('threadSelect');
+
+        if (isMember) {
+          badge.classList.remove('guest-pill');
+          badge.classList.add('ok-pill');
+          bannerTitle.textContent = `حساب مشترك مفعّل (${session.cardNumber}) -- الصلاحيات الكاملة نشطة`;
+          bannerDesc.textContent = 'جميع خدمات الاتصال المباشر والمراسلة وطلبات السفر متاحة وفق سياسة المنظومة.';
+          if (growthBtn) growthBtn.textContent = 'إدارة / ترقية البطاقة';
+          if (callsTag) {
+            callsTag.className = 'priv-tag-unlocked';
+            callsTag.textContent = 'مفعّل للمشترك';
+          }
+          if (proTag) {
+            proTag.className = 'priv-tag-unlocked';
+            proTag.textContent = 'مفعّل للمشترك';
+          }
+          if (chatGate) chatGate.classList.add('hidden');
+          if (callsGate) callsGate.classList.add('hidden');
+          if (travelGate) travelGate.classList.add('hidden');
+          if (startCallBtn) startCallBtn.disabled = !callingAllowed;
+          if (sendFlightBtn) sendFlightBtn.disabled = !messagingAllowed;
+        } else {
+          badge.classList.remove('ok-pill');
+          badge.classList.add('guest-pill');
+          bannerTitle.textContent = 'بوابة العملاء الذكية -- اشترك أو فعّل بطاقتك لفتح الصلاحيات الكاملة';
+          bannerDesc.textContent = 'الاستعراض العام والراديو والبورصة متاحة الآن، بينما المكالمات والرسائل المباشرة وطلبات السفر تُفتح فور تفعيل اشتراكك.';
+          if (growthBtn) growthBtn.textContent = 'اشترك وفعّل رقمك الآن';
+          if (callsTag) {
+            callsTag.className = 'priv-tag-locked';
+            callsTag.textContent = 'يتطلب اشتراكاً';
+          }
+          if (proTag) {
+            proTag.className = 'priv-tag-locked';
+            proTag.textContent = 'يتطلب اشتراكاً';
+          }
+          if (chatGate) chatGate.classList.remove('hidden');
+          if (callsGate) callsGate.classList.remove('hidden');
+          if (travelGate) travelGate.classList.remove('hidden');
+          if (startCallBtn) startCallBtn.disabled = true;
+          if (sendFlightBtn) sendFlightBtn.disabled = true;
+          if (threadSelect && threadSelect.value === 'custom') {
+            threadSelect.value = 'general';
+            document.getElementById('customTargetWrap').classList.add('hidden');
+          }
+        }
+      }
+
       function updateSessionUi() {
         const badge = document.getElementById('clientSessionBadge');
         const msgBox = document.getElementById('authStatusMsg');
         if (session.authenticated && session.cardNumber) {
           const metaPart = [session.tier, session.segment].filter(Boolean).join(' • ');
-          badge.textContent = metaPart ? `متصل: ${session.cardNumber} (${metaPart})` : `متصل: ${session.cardNumber}`;
-          msgBox.textContent = `✓ جلسة مفعّلة للرقم ${session.cardNumber} (${session.subscriberName || session.cardNumber})${metaPart ? ` -- ${metaPart}` : ''}.`;
+          badge.textContent = metaPart ? `مشترك: ${session.cardNumber} (${metaPart})` : `مشترك: ${session.cardNumber}`;
+          msgBox.textContent = `✓ جلسة مشترك مفعّلة للرقم ${session.cardNumber} (${session.subscriberName || session.cardNumber})${metaPart ? ` -- ${metaPart}` : ''}.`;
         } else if (session.subscriberName) {
           badge.textContent = `ضيف: ${session.subscriberName}`;
-          msgBox.textContent = `وضع الضيف (${session.subscriberName}) -- يمكنك المراسلة والاستماع للبث المباشر أو تفعيل بطاقتك أعلاه.`;
+          msgBox.textContent = `وضع الضيف (${session.subscriberName}) -- فعّل بطاقتك الرقمية أو اشترك لفتح المكالمات وطلبات السفر والمراسلة المباشرة.`;
         } else {
-          badge.textContent = 'وضع ضيف / اتصال مباشر';
-          msgBox.textContent = 'يمكنك إدخال رقم البطاقة ورمز التفعيل للدخول الكامل، أو الاستعراض المباشر للراديو والخدمات.';
+          badge.textContent = 'وضع ضيف / استعراض';
+          msgBox.textContent = 'للوصول إلى الصلاحيات الكاملة (المكالمات، المراسلة المباشرة، وحجوزات السفر)، أدخل رقم البطاقة ورمز التفعيل أو اشترك عبر صفحة الاشتراك.';
         }
+        applySmartEntitlementGate();
       }
 
       function loadSessionFromStorage() {
@@ -636,21 +801,24 @@
         const cfg = (data && data.protocolConfig) || {};
         messagingAllowed = cfg.messagingEnabled !== false;
         callingAllowed = cfg.callingEnabled !== false;
+        const isMember = Boolean(session.authenticated && session.cardNumber);
 
         const sendBtn = document.getElementById('sendChatBtn');
         const chatInp = document.getElementById('chatMessageInp');
         if (sendBtn) sendBtn.disabled = !messagingAllowed;
         if (chatInp) {
           chatInp.placeholder = messagingAllowed
-            ? 'اكتب رسالتك هنا...'
+            ? (isMember ? 'اكتب رسالتك هنا...' : 'اكتب في القناة العامة أو فعّل اشتراكك للمراسلة المباشرة...')
             : 'خدمة الرسائل متوقفة حالياً بقرار من الإدارة';
         }
 
         const startCallBtn = document.getElementById('startCallBtn');
         const callStatus = document.getElementById('callStatusBox');
-        if (startCallBtn) startCallBtn.disabled = !callingAllowed;
+        if (startCallBtn) startCallBtn.disabled = !callingAllowed || !isMember;
         if (!callingAllowed && callStatus) {
           callStatus.textContent = 'حالة المكالمة: خدمة المكالمات متوقفة حالياً بقرار من الإدارة.';
+        } else if (!isMember && callStatus) {
+          callStatus.textContent = 'حالة المكالمة: يتطلب تفعيل اشتراكك أو بطاقتك الرقمية للاتصال.';
         }
       }
 
@@ -731,8 +899,17 @@
         const text = (inp.value || '').trim();
         if (!text) return;
         const threadId = getCurrentThreadId();
-        const senderName = (document.getElementById('displayNameInp').value || '').trim() || session.subscriberName || session.cardNumber || 'مشترك سند';
-        const senderId = session.cardNumber || 'guest';
+        const isMember = Boolean(session.authenticated && session.cardNumber);
+
+        if (!isMember && threadId !== 'general') {
+          notifyUser('صلاحية المشتركين', 'المراسلة المباشرة أو عبر القنوات الخاصة متاحة بعد تفعيل الاشتراك.');
+          return;
+        }
+
+        const senderName = isMember
+          ? ((document.getElementById('displayNameInp').value || '').trim() || session.subscriberName || session.cardNumber)
+          : `ضيف (${(document.getElementById('displayNameInp').value || '').trim() || 'زائر'})`;
+        const senderId = isMember ? session.cardNumber : 'guest';
 
         sendingChat = true;
         try {
@@ -755,6 +932,14 @@
         }
       }
 
+      document.getElementById('focusAuthBtn').addEventListener('click', () => {
+        const cardSection = document.getElementById('sessionAuthCard');
+        if (cardSection) {
+          cardSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        document.getElementById('loginCardInp')?.focus();
+      });
+
       document.querySelectorAll('#clientTabs .nav-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('#clientTabs .nav-tab').forEach((b) => b.classList.remove('active'));
@@ -770,6 +955,14 @@
       });
 
       document.getElementById('threadSelect').addEventListener('change', (e) => {
+        const isMember = Boolean(session.authenticated && session.cardNumber);
+        if (!isMember && e.target.value !== 'general') {
+          e.target.value = 'general';
+          document.getElementById('customTargetWrap').classList.add('hidden');
+          notifyUser('صلاحية المشتركين', 'فعّل بطاقتك الرقمية أو اشترك للوصول إلى القنوات والمراسلة المباشرة.');
+          if (latestState) renderMessages(latestState.messages || []);
+          return;
+        }
         document.getElementById('customTargetWrap').classList.toggle('hidden', e.target.value !== 'custom');
         if (latestState) renderMessages(latestState.messages || []);
       });
@@ -806,6 +999,7 @@
             };
             saveSessionToStorage();
             updateSessionUi();
+            if (latestState) applyProtocolFlags(latestState);
           } else {
             document.getElementById('authStatusMsg').textContent = (data && data.error) || 'تعذر التحقق من البطاقة أو الرمز.';
           }
@@ -820,6 +1014,7 @@
         session.authenticated = false;
         saveSessionToStorage();
         updateSessionUi();
+        if (latestState) applyProtocolFlags(latestState);
       });
 
       document.getElementById('clearSessionBtn').addEventListener('click', () => {
@@ -832,6 +1027,7 @@
         document.getElementById('loginCodeInp').value = '';
         document.getElementById('displayNameInp').value = '';
         updateSessionUi();
+        if (latestState) applyProtocolFlags(latestState);
       });
 
       document.getElementById('sendChatBtn').addEventListener('click', sendChatMessage);
@@ -844,6 +1040,10 @@
       document.getElementById('reloadChatBtn').addEventListener('click', loadState);
 
       document.getElementById('startCallBtn').addEventListener('click', async () => {
+        if (!(session.authenticated && session.cardNumber)) {
+          notifyUser('صلاحية المشتركين', 'المكالمات الصوتية والمرئية متاحة بعد تفعيل اشتراكك.');
+          return;
+        }
         if (!callingAllowed) {
           notifyUser('تنبيه', 'خدمة المكالمات متوقفة حالياً بقرار من الإدارة.');
           return;
@@ -857,7 +1057,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              from: session.cardNumber || 'guest',
+              from: session.cardNumber,
               to: targetNumber,
               callKind,
               action: 'start'
@@ -874,6 +1074,10 @@
       });
 
       document.getElementById('sendFlightReqBtn').addEventListener('click', async () => {
+        if (!(session.authenticated && session.cardNumber)) {
+          document.getElementById('flightReqStatus').textContent = 'إرسال طلبات السفر متاح بعد تفعيل اشتراكك أو بطاقتك الرقمية.';
+          return;
+        }
         if (!messagingAllowed) {
           document.getElementById('flightReqStatus').textContent = 'إرسال الطلبات متوقف حالياً بقرار من الإدارة.';
           return;
@@ -888,8 +1092,8 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               threadId: 'grp-travel',
-              senderId: session.cardNumber || 'guest',
-              senderName: session.subscriberName || session.cardNumber || 'مسافر',
+              senderId: session.cardNumber,
+              senderName: session.subscriberName || session.cardNumber,
               text
             })
           });

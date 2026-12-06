@@ -107,20 +107,48 @@
     };
   }
 
+  async function fetchServerLiveClock(channelId) {
+    try {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 2500) : null;
+      const res = await fetch(
+        `/api/radio/live-state?ch=${encodeURIComponent(channelId || 'sanad-main-wave')}`,
+        { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }
+      );
+      if (timer) clearTimeout(timer);
+      if (!res.ok) return null;
+      const json = await res.json();
+      if (json && json.ok) return json;
+    } catch (_) {}
+    return null;
+  }
+
   const BroadcastHub = {
     stepIndex: 0,
     pendingOffsetSec: 0,
     activeLabel: 'راديو سند -- البث المتواصل',
 
-    syncFromClock() {
+    syncFromClock(serverSnap = null) {
       const data = getData();
       const queue = Array.isArray(data.sanadProgramQueue) ? data.sanadProgramQueue : [];
+      if (!queue.length) {
+        this.stepIndex = 0;
+        this.pendingOffsetSec = 0;
+        return;
+      }
+      if (serverSnap && Number.isFinite(Number(serverSnap.trackIndex))) {
+        const idx = Math.abs(Number(serverSnap.trackIndex)) % queue.length;
+        const pos = Math.max(0, Number(serverSnap.positionSec) || 0);
+        this.stepIndex = idx;
+        this.pendingOffsetSec = pos;
+        return;
+      }
       const synced = getSyncedStartPosition(queue.length);
       this.stepIndex = synced.index;
       this.pendingOffsetSec = synced.offsetSec;
     },
 
-    playNextStep(token, onPlayFn) {
+    playNextStep(token, onPlayFn, failStreak = 0) {
       if (!isCurrentSession(token)) return;
       const data = getData();
       const queue = Array.isArray(data.sanadProgramQueue) ? data.sanadProgramQueue : [];
@@ -128,8 +156,18 @@
       const title = (mainCh && mainCh.name) || this.activeLabel;
 
       if (!queue.length) {
-        const fallbackUrl = (mainCh && mainCh.urls && mainCh.urls[0]) || '/radio/track-01.mp3';
-        onPlayFn(token, fallbackUrl, title, 0, () => this.playNextStep(token, onPlayFn), () => this.playNextStep(token, onPlayFn));
+        const fallbackUrl = (mainCh && mainCh.urls && mainCh.urls[0]) || '/api/radio/stream?ch=sanad-main-wave';
+        onPlayFn(
+          token,
+          fallbackUrl,
+          title,
+          0,
+          () => this.playNextStep(token, onPlayFn, 0),
+          () => {
+            if (!isCurrentSession(token)) return;
+            setStatus(`تعذر تشغيل البث حالياً: ${title}`);
+          }
+        );
         return;
       }
 
@@ -143,13 +181,38 @@
       this.stepIndex += 1;
       this.pendingOffsetSec = 0;
 
+      const handleFail = () => {
+        if (!isCurrentSession(token)) return;
+        const nextStreak = failStreak + 1;
+        if (nextStreak >= queue.length * 2) {
+          const streamFallback = `/api/radio/stream?ch=${encodeURIComponent((mainCh && mainCh.id) || 'sanad-main-wave')}`;
+          onPlayFn(
+            token,
+            streamFallback,
+            title,
+            0,
+            () => this.playNextStep(token, onPlayFn, 0),
+            () => {
+              if (!isCurrentSession(token)) return;
+              setStatus(`جاهز للبث / بانتظار توفر مصدر الصوت: ${title}`);
+            }
+          );
+          return;
+        }
+        setTimeout(() => {
+          if (isCurrentSession(token)) {
+            this.playNextStep(token, onPlayFn, nextStreak);
+          }
+        }, 350);
+      };
+
       onPlayFn(
         token,
         item.url,
         title,
         offsetToApply,
-        () => this.playNextStep(token, onPlayFn),
-        () => this.playNextStep(token, onPlayFn)
+        () => this.playNextStep(token, onPlayFn, 0),
+        handleFail
       );
     }
   };
@@ -223,13 +286,19 @@
     }
   }
 
-  function startSyncedRadio() {
+  async function startSyncedRadio() {
     const token = nextSessionToken();
     const data = getData();
     const mainCh = (data.channels || []).find((c) => c.mode === 'sanad-loop-sequence') || (data.channels || [])[0];
-    highlightActiveChannel(mainCh ? mainCh.id : 'sanad-main-wave');
-    BroadcastHub.syncFromClock();
-    BroadcastHub.playNextStep(token, startMediaElement);
+    const chId = mainCh ? mainCh.id : 'sanad-main-wave';
+    highlightActiveChannel(chId);
+    setStatus('جاري مزامنة ساعة البث الموحّدة...');
+
+    const serverSnap = await fetchServerLiveClock(chId);
+    if (!isCurrentSession(token)) return;
+
+    BroadcastHub.syncFromClock(serverSnap);
+    BroadcastHub.playNextStep(token, startMediaElement, 0);
   }
 
   function playChannel(ch) {
@@ -298,6 +367,18 @@
     }
   }
 
+  window.SanadRadioClient = {
+    renderUI,
+    startSyncedRadio,
+    playChannel,
+    stopRadio() {
+      nextSessionToken();
+      highlightActiveChannel(null);
+      stopPlayers();
+      setStatus('تم إيقاف البث.');
+    }
+  };
+
   document.addEventListener('DOMContentLoaded', () => {
     renderUI();
 
@@ -309,10 +390,7 @@
     const stopBtn = document.getElementById('sanadStopBtn');
     if (stopBtn) {
       stopBtn.addEventListener('click', () => {
-        nextSessionToken();
-        highlightActiveChannel(null);
-        stopPlayers();
-        setStatus('تم إيقاف البث.');
+        window.SanadRadioClient.stopRadio();
       });
     }
   });

@@ -13,40 +13,73 @@ const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
 const DEFAULT_RADIO_CHANNELS = Object.freeze([
   Object.freeze({
-    id: 'sanad-fm-global',
-    name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)',
-    streamTitle: 'موجة إذاعية متواصلة متزامنة عند الجميع بلا فواصل',
+    id: 'sanad-main-wave',
+    name: 'راديو سند -- البث المتواصل',
+    sub: 'بث إذاعي متواصل يتكرر تلقائياً عبر النظام',
+    country: 'الدولي / اليمن',
+    frequency: 'بث رقمي / قمر صناعي معتمد',
+    partnerName: 'راديو سند -- البث المركزي',
+    enabled: true,
+    mode: 'sanad-loop-sequence',
     continuous24x7: true,
-    autoStartOnLoad: true,
+    autoStartOnLoad: false,
     status: 'live'
   }),
   Object.freeze({
-    id: 'sanad-intl-sat',
-    name: 'راديو سند الدولي -- متابعات وأقمار صناعية',
-    streamTitle: 'بث مباشر عالمي على مدار الساعة',
+    id: 'sanad-quran-makkah',
+    name: 'إذاعة القرآن الكريم -- السعودية (مكة المكرمة)',
+    sub: 'موجات FM/MW حسب المنطقة • بث فضائي نايل سات / عربسات',
+    country: 'السعودية',
+    frequency: 'حسب المدينة والمنطقة (FM / MW) • فضائي نايل سات / عربسات',
+    partnerName: 'إذاعة القرآن الكريم -- السعودية',
+    enabled: true,
+    mode: 'live-stream',
     continuous24x7: true,
-    autoStartOnLoad: true,
+    autoStartOnLoad: false,
     status: 'live'
   }),
   Object.freeze({
-    id: 'sanad-quran-24',
-    name: 'البث القرآني المباشر المتواصل',
-    streamTitle: 'تلاوات مباشرة متصلة عبر منظومة سند',
+    id: 'sanad-quran-cairo',
+    name: 'إذاعة القرآن الكريم -- القاهرة',
+    sub: 'القاهرة الكبرى 98.2 FM • بث فضائي معتمد',
+    country: 'مصر',
+    frequency: '98.2 FM • بث فضائي معتمد',
+    partnerName: 'إذاعة القرآن الكريم -- مصر',
+    enabled: true,
+    mode: 'live-stream',
     continuous24x7: true,
-    autoStartOnLoad: true,
+    autoStartOnLoad: false,
+    status: 'live'
+  }),
+  Object.freeze({
+    id: 'songs-arabic-english-station',
+    name: 'موجة الأغاني العربية والإنجليزية',
+    sub: 'بث متواصل للأغاني والمنوعات عبر النظام',
+    country: 'بث رقمي / دولي',
+    frequency: 'بث متواصل عبر المنظومة',
+    partnerName: 'موجة الأغاني العربية والإنجليزية',
+    enabled: true,
+    mode: 'live-stream',
+    continuous24x7: true,
+    autoStartOnLoad: false,
     status: 'live'
   })
 ]);
 
 const RADIO_CHANNEL_ALIASES = Object.freeze({
-  'sanad-live-main': 'sanad-fm-global',
-  'sanad-live-intl': 'sanad-intl-sat',
-  'quran-live': 'sanad-quran-24'
+  'sanad-live-main': 'sanad-main-wave',
+  'sanad-fm-global': 'sanad-main-wave',
+  'sanad-live-intl': 'sanad-quran-makkah',
+  'sanad-intl-sat': 'sanad-quran-makkah',
+  'quran-makkah': 'sanad-quran-makkah',
+  'quran-cairo': 'sanad-quran-cairo',
+  'quran-live': 'sanad-quran-cairo',
+  'songs-ar-en-live': 'songs-arabic-english-station'
 });
 
 function resolveCanonicalRadioChannel(rawCh) {
-  const clean = String(rawCh || 'sanad-fm-global').trim();
-  return RADIO_CHANNEL_ALIASES[clean] || clean || 'sanad-fm-global';
+  const clean = String(rawCh || 'sanad-main-wave').trim();
+  return RADIO_CHANNEL_ALIASES[clean] || clean || 'sanad-main-wave';
 }
 
 function toAsciiDigits(value) {
@@ -175,7 +208,7 @@ const sharedState =
             status: 'active',
             broadcastAnchorMs: Date.now() - 1000,
             tracks: [],
-            channels: DEFAULT_RADIO_CHANNELS
+            channels: DEFAULT_RADIO_CHANNELS.slice()
           },
           marketAndWeather: {
             weather: 'أحوال جوية مستقرة',
@@ -217,6 +250,41 @@ const persistState =
     : () => {};
 
 let broadcastWsEvent = () => {};
+
+function getPublicClientRadioSnapshot() {
+  const sourceList = Array.isArray(global.SANAD_RADIO_CHANNELS_CACHE) && global.SANAD_RADIO_CHANNELS_CACHE.length
+    ? global.SANAD_RADIO_CHANNELS_CACHE
+    : Array.isArray(sharedState.radio?.channels) && sharedState.radio.channels.length
+      ? sharedState.radio.channels
+      : DEFAULT_RADIO_CHANNELS;
+
+  const activeChannels = sourceList
+    .filter((ch) => ch && ch.enabled !== false)
+    .map((ch) => ({
+      id: ch.id,
+      name: ch.name,
+      sub: ch.sub || '',
+      country: ch.country || '',
+      frequency: ch.frequency || '',
+      partnerName: ch.partnerName || '',
+      enabled: true,
+      mode: ch.mode || 'live-stream',
+      continuous24x7: true,
+      status: ch.status || 'live'
+    }));
+
+  const frequencies = activeChannels.map((ch) => ({
+    partnerName: ch.partnerName || ch.name,
+    channelLabel: ch.name,
+    country: ch.country || 'دولي',
+    frequency: ch.frequency || 'بث مباشر معتمد'
+  }));
+
+  return {
+    channels: activeChannels,
+    contractedFrequencies: frequencies
+  };
+}
 
 function discoverAudioFiles() {
   const dirs = [
@@ -280,7 +348,7 @@ function getActiveRadioTracks() {
   return diskFiles.map((filePath) => ({ filePath, durationSec: 180 }));
 }
 
-function buildRadioLiveSnapshot(rawChannelId = 'sanad-fm-global') {
+function buildRadioLiveSnapshot(rawChannelId = 'sanad-main-wave') {
   const channelId = resolveCanonicalRadioChannel(rawChannelId);
   const anchorMs = Number(sharedState.radio.broadcastAnchorMs) || (Date.now() - 1000);
   const elapsedTotalSec = Math.max(0, Math.floor((Date.now() - anchorMs) / 1000));
@@ -325,11 +393,17 @@ function buildRadioLiveSnapshot(rawChannelId = 'sanad-fm-global') {
   };
 }
 
-function buildPcmSamplesChunk(channelId = 'sanad-fm-global', seconds = 1, sampleRate = 8000, phaseOffset = 0) {
+function buildPcmSamplesChunk(channelId = 'sanad-main-wave', seconds = 1, sampleRate = 8000, phaseOffset = 0) {
   const numSamples = Math.max(8000, Math.floor(seconds * sampleRate));
   const pcmBuf = Buffer.alloc(numSamples * 2);
   const chStr = String(channelId || '').toLowerCase();
-  const baseFreq = chStr.includes('intl') ? 246.94 : chStr.includes('quran') ? 196.0 : 220.0;
+  const baseFreq = chStr.includes('makkah') || chStr.includes('intl')
+    ? 246.94
+    : chStr.includes('cairo') || chStr.includes('quran')
+      ? 196.0
+      : chStr.includes('songs')
+        ? 261.63
+        : 220.0;
 
   for (let i = 0; i < numSamples; i += 1) {
     const t = phaseOffset + (i / sampleRate);
@@ -833,6 +907,7 @@ if (expressMod && typeof expressMod.static === 'function') {
   if (fs.existsSync(staticDir)) {
     app.use(expressMod.static(staticDir));
   }
+  app.use(expressMod.static(__dirname));
 }
 
 app.get(['/onboarding', '/onboarding.html'], (req, res) => {
@@ -871,33 +946,35 @@ if (radioRoutesMod && typeof radioRoutesMod.attachSanadRadioRoutes === 'function
 }
 
 app.get('/api/radio/channels', (req, res) => {
+  const publicRadio = getPublicClientRadioSnapshot();
   res.status(200).json({
     ok: true,
     version: SERVER_VERSION,
     continuous24x7: true,
-    channels: sharedState.radio?.channels || DEFAULT_RADIO_CHANNELS,
-    radio: sharedState.radio
+    channels: publicRadio.channels,
+    contractedFrequencies: publicRadio.contractedFrequencies
   });
 });
 
 app.get('/api/radio/playlist', (req, res) => {
+  const publicRadio = getPublicClientRadioSnapshot();
   const tracks = getActiveRadioTracks().map((t, idx) => ({
     id: `track-${idx + 1}`,
     title: path.basename(t.filePath),
     durationSec: t.durationSec,
-    url: `/api/radio/stream?ch=sanad-fm-global&idx=${idx}`
+    url: `/api/radio/stream?ch=sanad-main-wave&idx=${idx}`
   }));
   res.status(200).json({
     ok: true,
     version: SERVER_VERSION,
     continuous24x7: true,
     tracks,
-    channels: sharedState.radio?.channels || DEFAULT_RADIO_CHANNELS
+    channels: publicRadio.channels
   });
 });
 
 app.get('/api/radio/live-state', (req, res) => {
-  const ch = resolveCanonicalRadioChannel(req.query?.ch || 'sanad-fm-global');
+  const ch = resolveCanonicalRadioChannel(req.query?.ch || 'sanad-main-wave');
   res.status(200).json(buildRadioLiveSnapshot(ch));
 });
 
@@ -906,12 +983,16 @@ app.post('/api/radio/playlist', (req, res) => {
   if (Array.isArray(body.tracks)) {
     sharedState.radio.tracks = body.tracks;
   }
+  if (Array.isArray(body.channels)) {
+    sharedState.radio.channels = body.channels;
+    global.SANAD_RADIO_CHANNELS_CACHE = body.channels;
+  }
   if (body.resetAnchor) {
     sharedState.radio.broadcastAnchorMs = Date.now();
   }
   sharedState.radio.continuousLoop = true;
   persistState();
-  const ch = resolveCanonicalRadioChannel(body.channelId || 'sanad-fm-global');
+  const ch = resolveCanonicalRadioChannel(body.channelId || 'sanad-main-wave');
   res.status(200).json({
     ok: true,
     live: buildRadioLiveSnapshot(ch)
@@ -919,7 +1000,7 @@ app.post('/api/radio/playlist', (req, res) => {
 });
 
 app.get('/api/radio/stream', (req, res) => {
-  const ch = resolveCanonicalRadioChannel(req.query?.ch || 'sanad-fm-global');
+  const ch = resolveCanonicalRadioChannel(req.query?.ch || 'sanad-main-wave');
   const liveSnap = buildRadioLiveSnapshot(ch);
   const requestedPos = Number(req.query?.pos);
   const offsetSec = Number.isFinite(requestedPos) && requestedPos >= 0 ? requestedPos : liveSnap.positionSec;
@@ -982,7 +1063,7 @@ app.get('/api/health', (req, res) => {
     service: 'Sanad AI Server',
     version: SERVER_VERSION,
     radioReady,
-    radioLive: buildRadioLiveSnapshot('sanad-fm-global'),
+    radioLive: buildRadioLiveSnapshot('sanad-main-wave'),
     timestamp: new Date().toISOString()
   });
 });
@@ -1008,7 +1089,7 @@ app.get('/api/state', (req, res) => {
     messages: Array.isArray(sharedState.messages) ? sharedState.messages.slice(-100) : [],
     services: sharedState.services || {},
     smartPoll: sharedState.smartPoll || null,
-    radioLive: buildRadioLiveSnapshot('sanad-fm-global')
+    radioLive: buildRadioLiveSnapshot('sanad-main-wave')
   });
 });
 

@@ -19,6 +19,7 @@ function loadGroupsService() {
   const candidates = [
     '../services/groupsService',
     '../../services/groupsService',
+    path.join(__dirname, '..', 'services', 'groupsService.js'),
     path.join(process.cwd(), 'services', 'groupsService.js')
   ];
 
@@ -177,6 +178,41 @@ async function handleGroupsApi({
       });
     }
 
+    if ((pathname === '/api/client/groups/get' || pathname === '/api/client/groups/detail') && method === 'GET') {
+      const token = pickParam(query, 'token');
+      const cardNumber = pickParam(query, 'cardNumber');
+      const groupId = pickParam(query, 'groupId');
+      const session = await resolveSession({ token, cardNumber, injectedHelper });
+
+      if (!session || !session.activated) {
+        return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
+      }
+
+      if (hasCardMismatch(session, cardNumber)) {
+        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+      }
+
+      const group =
+        typeof groupsService.findGroup === 'function'
+          ? await groupsService.findGroup(state, groupId)
+          : null;
+
+      if (!group) {
+        return sendJson(404, { ok: false, message: 'المجموعة غير موجودة.' });
+      }
+
+      const memberCard = resolveActorCard(session, cardNumber);
+      if (!isMemberOfGroup(group, memberCard)) {
+        return sendJson(403, { ok: false, message: 'أنت لست عضواً في هذه المجموعة.' });
+      }
+
+      return sendJson(200, {
+        ok: true,
+        version: MODULE_VERSION,
+        group
+      });
+    }
+
     if (pathname === '/api/client/groups' && method === 'POST') {
       const token = pickParam(body, 'token');
       const cardNumber = pickParam(body, 'cardNumber');
@@ -255,7 +291,7 @@ async function handleGroupsApi({
       }
 
       const result = await groupsService.addMemberToGroup(state, {
-        groupId,
+        groupId: group.id,
         memberCard: normalizedMemberCard,
         actorCard
       });

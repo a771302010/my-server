@@ -7,7 +7,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>سند -- SANAD | لوحة الإدارة المركزية (/admin) v20.0.0</title>
+  <title>سند -- SANAD | لوحة الإدارة المركزية (/admin) v20.1.0</title>
   <style>
     :root {
       --bg: #06101d;
@@ -183,7 +183,7 @@
     .delta-up { color: #4ade80; font-size: 12px; font-weight: 800; margin-top: 3px; }
     .delta-down { color: #f87171; font-size: 12px; font-weight: 800; margin-top: 3px; }
     .delta-flat { color: #94a3b8; font-size: 12px; font-weight: 700; margin-top: 3px; }
-    .nav-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; max-width: 100%; }
+    .nav-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-bottom: 12px; max-width: 100%; }
     .nav-tab {
       background: #102440;
       border: 1px solid var(--border);
@@ -371,12 +371,12 @@
         <span id="adminLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية v20.0.0</h1>
-        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، البث المباشر، السفر والبورصة</div>
+        <h1 class="brand-name">سند -- SANAD | لوحة الإدارة المركزية v20.1.0</h1>
+        <div class="brand-sub">إدارة الأرقام والبطاقات، الرقابة الحية، الصلاحيات، الحسابات، منظومة الراديو، السفر والبورصة</div>
       </div>
     </div>
     <div class="suite-links">
-      <span class="pill" id="adminLiveBadge">جاهز • v20.0.0</span>
+      <span class="pill" id="adminLiveBadge">جاهز • v20.1.0</span>
       <a class="suite-link" href="/">الرئيسية</a>
       <a class="suite-link" href="/onboarding">الاشتراك</a>
       <a class="suite-link" href="/client">العملاء</a>
@@ -402,7 +402,7 @@
 
       <div id="clientPreviewBox" class="hidden">
         <div class="row" style="justify-content:space-between;">
-          <span style="font-size:12.5px;color:#67e8f9;font-weight:700;">معاينة شاشة العملاء (بدون بيانات أو أرقام افتراضية)</span>
+          <span style="font-size:12.5px;color:#67e8f9;font-weight:700;">معاينة شاشة العملاء (واجهة مستخدم نظيفة بدون صلاحيات إدارية)</span>
           <button type="button" class="sec" id="closePreviewBtn" style="padding:5px 10px;font-size:11.5px;">إغلاق المعاينة</button>
         </div>
         <iframe id="clientPreviewFrame" class="preview-frame" title="معاينة شاشة العملاء"></iframe>
@@ -411,10 +411,11 @@
 
     <nav class="nav-tabs" id="adminTabs">
       <button type="button" class="nav-tab active" data-panel="panel-stats">الإحصاءات والرقابة الحية</button>
+      <button type="button" class="nav-tab" data-panel="panel-radio">منظومة الراديو (مستقل)</button>
       <button type="button" class="nav-tab" data-panel="panel-cards">البطاقات وسيدات الأعمال والأرقام الخاصة</button>
       <button type="button" class="nav-tab" data-panel="panel-permissions">الصلاحيات وإيقاف البنود</button>
       <button type="button" class="nav-tab" data-panel="panel-accounting">الحسابات (نظام محاسبي)</button>
-      <button type="button" class="nav-tab" data-panel="panel-radio-broadcast">البث المباشر والسفر والبورصة والسنترال</button>
+      <button type="button" class="nav-tab" data-panel="panel-broadcast-ops">السفر والبورصة والسنترال والصيانة</button>
       <button type="button" class="nav-tab" data-panel="panel-orders-reports">الطلبات والاستعادة والتقارير</button>
     </nav>
 
@@ -482,7 +483,73 @@
       </div>
     </section>
 
-    <!-- 2. البطاقات والفئات وسيدات الأعمال والأرقام الخاصة -->
+    <!-- 2. تبويب مستقل لمنظومة الراديو (تنظيف، تجهيز، إضافة، رقابة ومتابعة) -->
+    <section id="panel-radio" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h2 class="sec-title" style="margin:0;">منظومة الراديو والبث الإذاعي (إدارة مستقلة ومتكاملة)</h2>
+        <span class="pill" id="radioHealthBadge">حالة البث: متوقف</span>
+      </div>
+
+      <div class="box-soft" style="margin-top:10px;">
+        <strong>الموجة المحددة:</strong> <span id="admCurrentStreamName">راديو سند -- الموجة الرئيسية</span><br />
+        <span style="font-size:11.5px;color:#94a3b8;">المسار / الرابط: <span class="ltr" id="admCurrentStreamUrl">--</span></span>
+        <div id="admRadioNotice" style="font-size:12px;color:#67e8f9;margin-top:6px;">
+          تم إيقاف أي نغمات صفير أو ترددات اصطناعية بالكامل. أدخل رابط بث صوتي حقيقي أو اختر موجة مفعّلة للتشغيل النظيف.
+        </div>
+        <div class="row">
+          <button type="button" class="ok" id="admPlayRadioBtn">تشغيل الموجة</button>
+          <button type="button" class="sky" id="admNextRadioBtn">الموجة التالية</button>
+          <button type="button" class="sec" id="admProbeStreamBtn">فحص صلاحية الرابط</button>
+          <button type="button" class="danger" id="admStopRadioBtn">إيقاف البث</button>
+        </div>
+        <audio id="admAudioPlayer" controls preload="none" style="width:100%;margin-top:10px;"></audio>
+      </div>
+
+      <div class="box-soft">
+        <div style="font-weight:700;color:#fde68a;margin-bottom:8px;">تجهيز وإضافة موجة أو قناة بث جديدة</div>
+        <div class="grid-2">
+          <div>
+            <label style="font-size:12.5px;">اسم الموجة أو القناة</label>
+            <input id="admChNameInp" type="text" placeholder="مثال: راديو سند -- البث المباشر" />
+          </div>
+          <div>
+            <label style="font-size:12.5px;">الدولة أو النطاق الجغرافي</label>
+            <input id="admChCountryInp" type="text" placeholder="مثال: اليمن / دولي / أقمار صناعية" />
+          </div>
+          <div>
+            <label style="font-size:12.5px;">التردد أو التصنيف</label>
+            <input id="admChFreqInp" class="ltr" type="text" placeholder="FM / SAT / STREAM" />
+          </div>
+          <div>
+            <label style="font-size:12.5px;">اسم الشريك أو الجهة المشغلة</label>
+            <input id="admChPartnerInp" type="text" value="منظومة سند العالمية" />
+          </div>
+          <div style="grid-column:1 / -1;">
+            <label style="font-size:12.5px;">رابط البث المباشر أو الملف الصوتي (HTTPS / Stream URL)</label>
+            <input id="admChUrlInp" class="ltr" type="text" placeholder="https://example.com/live-stream.mp3" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="sky" id="admAddChannelBtn">إضافة وحفظ الموجة</button>
+          <button type="button" class="sec" id="admCleanChannelsBtn">تنظيف الموجات غير الصالحة أو الفارغة</button>
+        </div>
+        <div id="admRadioActionMsg" style="font-size:12px;color:#67e8f9;margin-top:8px;"></div>
+      </div>
+
+      <div class="box-soft">
+        <div style="font-weight:700;color:#67e8f9;margin-bottom:6px;">قائمة الموجات والرقابة المباشرة (<span class="ltr" id="admChannelsCount">0</span>)</div>
+        <div id="admChannelsList" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="box-soft">
+        <div style="font-weight:700;color:#67e8f9;margin-bottom:6px;">سجل رقابة ومتابعة الراديو</div>
+        <div id="admRadioAuditBox" class="list-scroll" style="max-height:140px;font-size:12px;">
+          <div style="color:#94a3b8;">لا توجد أحداث مسجلة في هذه الجلسة بعد.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. البطاقات والفئات وسيدات الأعمال والأرقام الخاصة -->
     <section id="panel-cards" class="card hidden">
       <h2 class="sec-title">إصدار البطاقات والفئات وشريحة سيدات الأعمال والأرقام الخاصة</h2>
       <div class="grid-2">
@@ -543,7 +610,7 @@
       </div>
     </section>
 
-    <!-- 3. الصلاحيات وإيقاف البنود -->
+    <!-- 4. الصلاحيات وإيقاف البنود -->
     <section id="panel-permissions" class="card hidden">
       <h2 class="sec-title">صلاحيات الإدارة وإيقاف أو تشغيل أي بند تحت قرار الإدارة</h2>
       <div class="box-soft">
@@ -621,7 +688,7 @@
       <div id="permStatusMsg" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
     </section>
 
-    <!-- 4. تبويب الحسابات المستقل (نظام محاسبي متكامل) -->
+    <!-- 5. تبويب الحسابات المستقل (نظام محاسبي متكامل) -->
     <section id="panel-accounting" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <h2 class="sec-title" style="margin:0;">الحسابات -- نظام محاسبي مستقل متكامل</h2>
@@ -719,45 +786,9 @@
       </div>
     </section>
 
-    <!-- 5. البث المباشر والسفر والبورصة والتصويت والسنترال والصيانة -->
-    <section id="panel-radio-broadcast" class="card hidden">
-      <h2 class="sec-title">راديو سند -- بث مباشر متواصل وموجات البث</h2>
-      <div class="box-soft">
-        <strong>الموجة النشطة:</strong> <span id="admCurrentStreamName">راديو سند -- البث الحي المتواصل (الموجة الرئيسية)</span><br />
-        <span style="font-size:11.5px;color:#94a3b8;">المسار: <span class="ltr" id="admCurrentStreamUrl">/api/radio/stream?ch=sanad-fm-global</span></span>
-        <div id="admRadioNotice" style="font-size:11.5px;color:#67e8f9;margin-top:4px;">جاهز للبث الحي المتواصل 24/7 بلا فواصل.</div>
-        <div class="row">
-          <button type="button" class="ok" id="admPlayRadioBtn">تشغيل البث المباشر</button>
-          <button type="button" class="sky" id="admNextRadioBtn">الموجة التالية</button>
-          <button type="button" class="danger" id="admStopRadioBtn">إيقاف</button>
-        </div>
-        <audio id="admAudioPlayer" controls preload="auto" style="width:100%;margin-top:8px;"></audio>
-      </div>
-
-      <div class="grid-2">
-        <div>
-          <label style="font-size:12.5px;">اسم الموجة أو القناة المباشرة</label>
-          <input id="admChNameInp" type="text" placeholder="مثال: راديو سند الدولي / بث مباشر" />
-        </div>
-        <div>
-          <label style="font-size:12.5px;">التردد أو النطاق</label>
-          <input id="admChFreqInp" class="ltr" type="text" placeholder="LIVE / SAT / INTL" />
-        </div>
-        <div>
-          <label style="font-size:12.5px;">اسم المتعاقد أو الشريك</label>
-          <input id="admChPartnerInp" type="text" value="منظومة سند العالمية" />
-        </div>
-        <div>
-          <label style="font-size:12.5px;">مسار البث المباشر (اختياري؛ الافتراضي /api/radio/stream)</label>
-          <input id="admChUrlInp" class="ltr" type="text" placeholder="/api/radio/stream?ch=sanad-fm-global" />
-        </div>
-      </div>
-      <div class="row">
-        <button type="button" class="sky" id="admAddChannelBtn">إضافة وحفظ الموجة</button>
-      </div>
-      <div id="admChannelsList" style="margin-top:10px;"></div>
-
-      <h2 class="sec-title" style="margin-top:14px;">مكتب السفر ومواعيد الطيران وحجز التذاكر (متابعة العمولات)</h2>
+    <!-- 6. السفر والبورصة والتصويت والسنترال والصيانة -->
+    <section id="panel-broadcast-ops" class="card hidden">
+      <h2 class="sec-title">مكتب السفر ومواعيد الطيران وحجز التذاكر (متابعة العمولات)</h2>
       <div class="box-soft">
         تظهر هنا طلبات الرحلات وحجوزات التذاكر الواردة من العملاء (عبر قسم السفر أو قناة grp-travel)، ويمكنك ترحيل عمولة الخدمة مباشرة إلى النظام المحاسبي بعد تأكيد الحجز.
         <div id="admFlightRequestsBox" style="margin-top:8px;"></div>
@@ -852,7 +883,7 @@
       <div id="broadcastMsgBox" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
     </section>
 
-    <!-- 6. الطلبات والاستعادة والتقارير -->
+    <!-- 7. الطلبات والاستعادة والتقارير -->
     <section id="panel-orders-reports" class="card hidden">
       <h2 class="sec-title">طلبات الاشتراك والاستعادة والتقارير الفورية / 24 ساعة</h2>
       <div class="row">
@@ -875,103 +906,24 @@
     </section>
   </main>
 
-  <script src="./sanad-radio-channels.js"></script>
-  <script src="./sanad-radio-admin.js"></script>
   <script>
     (() => {
       'use strict';
 
       const QUICK_NOTES_KEY = 'sanad_admin_quick_notes_v1';
-      const DEFAULT_LIVE_FEEDS = [
-        { id: 'sanad-fm-global', name: 'راديو سند -- البث الحي المتواصل (الموجة الرئيسية)', country: 'بث مباشر 24/7', frequency: 'LIVE / MAIN', streamUrl: '/api/radio/stream?ch=sanad-fm-global' },
-        { id: 'sanad-intl-sat', name: 'راديو سند الدولي -- متابعات وأقمار صناعية', country: 'بث عالمي متصل', frequency: 'LIVE / SAT', streamUrl: '/api/radio/stream?ch=sanad-intl-sat' },
-        { id: 'sanad-quran-24', name: 'البث القرآني المباشر المتواصل', country: 'بث مباشر متصل', frequency: 'LIVE / QURAN', streamUrl: '/api/radio/stream?ch=sanad-quran-24' }
-      ];
+      const INITIAL_RADIO_CHANNELS = [];
 
       let overview = null;
       let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null, specialPool: null };
       let marketHistory = [];
-      let adminRadioList = DEFAULT_LIVE_FEEDS.slice();
+      let radioAuditLogs = [];
+      let adminRadioList = INITIAL_RADIO_CHANNELS.slice();
       let activeRadioIdx = 0;
       let formsInitialized = false;
       let lastIssuedCardObj = null;
       let ws = null;
       let wsReconnectTimer = null;
       let pollTimer = null;
-
-      let synthCtx = null;
-      let synthPulseTimer = null;
-      let synthActive = false;
-
-      function stopAdminSynth() {
-        synthActive = false;
-        if (synthPulseTimer) {
-          clearInterval(synthPulseTimer);
-          synthPulseTimer = null;
-        }
-        try {
-          if (synthCtx) {
-            synthCtx.close().catch(() => {});
-            synthCtx = null;
-          }
-        } catch (_) {}
-      }
-
-      function startAdminSynth(channelId = 'sanad-fm-global') {
-        try {
-          stopAdminSynth();
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          synthCtx = new AC();
-          if (synthCtx.state === 'suspended') {
-            synthCtx.resume().catch(() => {});
-          }
-          const chStr = String(channelId || '').toLowerCase();
-          const notes = chStr.includes('intl')
-            ? [293.66, 369.99, 440.0, 587.33]
-            : chStr.includes('quran')
-            ? [220.0, 261.63, 329.63, 440.0]
-            : [261.63, 329.63, 392.0, 523.25];
-
-          const masterGain = synthCtx.createGain();
-          masterGain.gain.value = 0.16;
-          masterGain.connect(synthCtx.destination);
-
-          const osc = synthCtx.createOscillator();
-          const oscGain = synthCtx.createGain();
-          osc.type = 'sine';
-          osc.frequency.value = notes[0];
-          oscGain.gain.value = 0.8;
-          osc.connect(oscGain);
-          oscGain.connect(masterGain);
-          osc.start();
-
-          let step = 0;
-          synthPulseTimer = setInterval(() => {
-            if (!synthCtx) return;
-            if (synthCtx.state === 'suspended') synthCtx.resume().catch(() => {});
-            const now = synthCtx.currentTime;
-            const freq = notes[step % notes.length];
-            try {
-              osc.frequency.setTargetAtTime(freq, now, 0.08);
-              masterGain.gain.setTargetAtTime(step % 2 === 0 ? 0.18 : 0.12, now, 0.12);
-            } catch (_) {}
-            step += 1;
-          }, 550);
-          synthActive = true;
-        } catch (_) {
-          synthActive = false;
-        }
-      }
-
-      function clearAdminAudioSrc() {
-        const audio = document.getElementById('admAudioPlayer');
-        try {
-          audio.pause();
-          audio.removeAttribute('src');
-          audio.load();
-        } catch (_) {}
-      }
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -984,6 +936,49 @@
         const h = { 'Content-Type': 'application/json' };
         if (secret) h['x-admin-secret'] = secret;
         return h;
+      }
+
+      function recordRadioAudit(msg) {
+        const t = new Date().toLocaleTimeString('ar-EG', { hour12: false });
+        radioAuditLogs.unshift({ text: msg, time: t });
+        if (radioAuditLogs.length > 30) radioAuditLogs = radioAuditLogs.slice(0, 30);
+        const box = document.getElementById('admRadioAuditBox');
+        if (!box) return;
+        box.innerHTML = radioAuditLogs.map((item) => `
+          <div style="padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.14);display:flex;justify-content:space-between;gap:8px;">
+            <span>${esc(item.text)}</span>
+            <span class="ltr" style="color:#94a3b8;">${esc(item.time)}</span>
+          </div>
+        `).join('');
+      }
+
+      function setRadioHealth(label, tone = 'flat') {
+        const badge = document.getElementById('radioHealthBadge');
+        if (!badge) return;
+        badge.classList.remove('up', 'down');
+        if (tone === 'up') badge.classList.add('up');
+        if (tone === 'down') badge.classList.add('down');
+        badge.textContent = `حالة البث: ${label}`;
+      }
+
+      function clearAdminAudioSrc() {
+        const audio = document.getElementById('admAudioPlayer');
+        if (!audio) return;
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch (_) {}
+      }
+
+      function resolveValidStreamUrl(ch) {
+        if (!ch || typeof ch.streamUrl !== 'string') return '';
+        const u = ch.streamUrl.trim();
+        if (!u) return '';
+        if (u.startsWith('https://') || u.startsWith('http://') || u.startsWith('/')) {
+          return u;
+        }
+        return '';
       }
 
       async function copyText(str) {
@@ -1005,83 +1000,70 @@
         return ok;
       }
 
-      function normalizeRadioUrl(ch, idx) {
-        if (ch && typeof ch.streamUrl === 'string' && ch.streamUrl.trim()) {
-          const u = ch.streamUrl.trim();
-          if (u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/')) return u;
-        }
-        const feedId = (ch && ch.id) || DEFAULT_LIVE_FEEDS[idx % DEFAULT_LIVE_FEEDS.length].id;
-        return `/api/radio/stream?ch=${encodeURIComponent(feedId)}`;
-      }
-
-      async function fetchLivePos(feedId) {
-        try {
-          const r = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(feedId)}`, { cache: 'no-store' });
-          if (!r.ok) return 0;
-          const j = await r.json();
-          const sec = Number(j?.positionSec ?? 0);
-          return Number.isFinite(sec) && sec >= 0 ? sec : 0;
-        } catch (_) {
-          return 0;
-        }
-      }
-
       async function playAdminRadioAt(idx) {
-        if (!adminRadioList.length) adminRadioList = DEFAULT_LIVE_FEEDS.slice();
+        clearAdminAudioSrc();
+        const notice = document.getElementById('admRadioNotice');
+        if (!adminRadioList.length) {
+          document.getElementById('admCurrentStreamName').textContent = 'لا توجد موجات مضافة';
+          document.getElementById('admCurrentStreamUrl').textContent = '--';
+          setRadioHealth('لا توجد موجات', 'down');
+          notice.textContent = 'أضف موجة مع رابط بث صوتي مباشر أو ملف صوتي أولاً.';
+          return;
+        }
+
         activeRadioIdx = ((idx % adminRadioList.length) + adminRadioList.length) % adminRadioList.length;
         const ch = adminRadioList[activeRadioIdx];
-        const baseSrc = normalizeRadioUrl(ch, activeRadioIdx);
+        const validUrl = resolveValidStreamUrl(ch);
         const audio = document.getElementById('admAudioPlayer');
-        const notice = document.getElementById('admRadioNotice');
 
         document.getElementById('admCurrentStreamName').textContent = ch.name || `موجة ${activeRadioIdx + 1}`;
-        document.getElementById('admCurrentStreamUrl').textContent = baseSrc;
-        notice.textContent = `جاري وصل البث الحي المتواصل (24/7): ${ch.name}`;
-
-        startAdminSynth(ch.id || 'sanad-fm-global');
+        document.getElementById('admCurrentStreamUrl').textContent = validUrl || 'غير محدد';
         renderRadioChannels(adminRadioList);
 
-        const posSec = await fetchLivePos(ch.id || 'sanad-fm-global');
-        const sep = baseSrc.includes('?') ? '&' : '?';
-        audio.loop = false;
-        audio.onerror = () => {
-          clearAdminAudioSrc();
-          startAdminSynth(ch.id || 'sanad-fm-global');
-          notice.textContent = `البث المباشر المتواصل شغّال 24/7 على الموجة الحية: ${ch.name}`;
-        };
-        audio.onended = () => {
-          playAdminRadioAt(activeRadioIdx + 1);
-        };
-        audio.src = `${baseSrc}${sep}pos=${Math.floor(posSec)}&t=${Date.now()}`;
+        if (!validUrl) {
+          setRadioHealth('رابط غير محدد', 'down');
+          notice.textContent = `الموجة "${ch.name}" لا تحتوي على رابط بث مباشر صالح. تم منع أي صوت صفير أو تردد وهمي.`;
+          recordRadioAudit(`محاولة تشغيل "${ch.name}" بدون رابط بث صالح`);
+          return;
+        }
 
-        audio.play().then(() => {
-          stopAdminSynth();
-          notice.textContent = `البث المباشر المتواصل نشط الآن (24/7): ${ch.name}`;
-        }).catch(() => {
-          clearAdminAudioSrc();
-          startAdminSynth(ch.id || 'sanad-fm-global');
-          notice.textContent = `البث المباشر المتواصل شغّال 24/7 دون توقف: ${ch.name}`;
+        setRadioHealth('جاري الاتصال...', 'flat');
+        notice.textContent = `جاري وصل البث المباشر: ${ch.name}`;
+
+        audio.onerror = () => {
+          setRadioHealth('تعذر البث', 'down');
+          notice.textContent = `تعذر تشغيل الرابط الصوتي للموجة "${ch.name}". تحقق من توفر المصدر أو رابط البث.`;
+          recordRadioAudit(`فشل تشغيل البث للموجة: ${ch.name}`);
+        };
+        audio.onplaying = () => {
+          setRadioHealth('بث نشط', 'up');
+          notice.textContent = `البث المباشر نشط الآن: ${ch.name}`;
+          recordRadioAudit(`تشغيل البث المباشر للموجة: ${ch.name}`);
+        };
+
+        audio.src = validUrl;
+        audio.play().catch(() => {
+          setRadioHealth('بانتظار التشغيل', 'down');
+          notice.textContent = `تعذر التشغيل التلقائي لـ "${ch.name}"؛ تأكد من صحة رابط البث أو اضغط تشغيل مجدداً.`;
         });
       }
 
-      async function loadAdminPlaylist() {
+      async function probeStreamUrl(url) {
+        const actionMsg = document.getElementById('admRadioActionMsg');
+        const targetUrl = (url || '').trim();
+        if (!targetUrl || !(targetUrl.startsWith('https://') || targetUrl.startsWith('http://') || targetUrl.startsWith('/'))) {
+          actionMsg.textContent = 'يرجى إدخال رابط بث صحيح يبدأ بـ https:// أو http:// أو /.';
+          return;
+        }
+        actionMsg.textContent = 'جاري فحص استجابة رابط البث...';
         try {
-          const res = await fetch('/api/radio/playlist', { cache: 'no-store' });
-          const data = await res.json();
-          if (data && data.ok && Array.isArray(data.tracks) && data.tracks.length) {
-            const fromPlaylist = data.tracks.map((t, i) => ({
-              id: t.id || `live-${i + 1}`,
-              name: t.title || t.name || `موجة بث مباشر ${i + 1}`,
-              country: t.country || 'بث مباشر متواصل',
-              frequency: t.frequency || 'LIVE / STREAM',
-              streamUrl: t.url || `/api/radio/stream?ch=${encodeURIComponent(t.id || 'sanad-fm-global')}`
-            }));
-            adminRadioList = fromPlaylist.concat(
-              DEFAULT_LIVE_FEEDS.filter((dt) => !fromPlaylist.some((p) => p.id === dt.id))
-            );
-            renderRadioChannels(adminRadioList);
-          }
-        } catch (_) {}
+          const r = await fetch(targetUrl, { method: 'HEAD', cache: 'no-store' });
+          actionMsg.textContent = r.ok
+            ? `✓ الرابط متاح ويستجيب (HTTP ${r.status}).`
+            : `⚠ الرابط استجاب بالحالة HTTP ${r.status}.`;
+        } catch (_) {
+          actionMsg.textContent = 'تعذر التحقق المباشر عبر HEAD (قد يمنع المتصفح ذلك لسياسات CORS، جرّب التشغيل المباشر في المشغل).';
+        }
       }
 
       function renderDelta(elId, boxId, current, previous) {
@@ -1277,33 +1259,46 @@
       }
 
       function renderRadioChannels(channels) {
-        const incoming = Array.isArray(channels) ? channels : [];
-        if (incoming.length) {
-          adminRadioList = incoming.concat(
-            DEFAULT_LIVE_FEEDS.filter((dt) => !incoming.some((ic) => ic.id === dt.id))
-          );
-        }
-        const list = adminRadioList.length ? adminRadioList : DEFAULT_LIVE_FEEDS.slice();
-        if (activeRadioIdx >= list.length) activeRadioIdx = 0;
+        adminRadioList = Array.isArray(channels) ? channels.slice() : [];
+        const countEl = document.getElementById('admChannelsCount');
+        if (countEl) countEl.textContent = String(adminRadioList.length);
 
         const box = document.getElementById('admChannelsList');
-        const cur = list[activeRadioIdx];
-        document.getElementById('admCurrentStreamName').textContent = cur.name;
-        document.getElementById('admCurrentStreamUrl').textContent = normalizeRadioUrl(cur, activeRadioIdx);
+        if (!box) return;
 
-        box.innerHTML = list.map((ch, idx) => `
-          <div class="ch-row">
-            <div>
-              <strong>${esc(ch.name)}</strong> ${idx === activeRadioIdx ? '<span class="pill">المحدد حالياً</span>' : ''}
-              <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.country || 'بث مباشر')} • <span class="ltr">${esc(ch.frequency || '')}</span> • <span class="ltr">${esc(normalizeRadioUrl(ch, idx))}</span></div>
+        if (!adminRadioList.length) {
+          document.getElementById('admCurrentStreamName').textContent = 'لا توجد موجات مضافة';
+          document.getElementById('admCurrentStreamUrl').textContent = '--';
+          box.innerHTML = '<div style="font-size:12px;color:#94a3b8;">لم تتم إضافة موجات بعد. استخدم نموذج التجهيز أعلاه لإضافة قناة أو موجة برابط بث صالح.</div>';
+          return;
+        }
+
+        if (activeRadioIdx >= adminRadioList.length) activeRadioIdx = 0;
+        const cur = adminRadioList[activeRadioIdx];
+        document.getElementById('admCurrentStreamName').textContent = cur.name || `موجة ${activeRadioIdx + 1}`;
+        document.getElementById('admCurrentStreamUrl').textContent = resolveValidStreamUrl(cur) || 'غير محدد';
+
+        box.innerHTML = adminRadioList.map((ch, idx) => {
+          const validUrl = resolveValidStreamUrl(ch);
+          return `
+            <div class="ch-row">
+              <div>
+                <strong>${esc(ch.name)}</strong> ${idx === activeRadioIdx ? '<span class="pill">المحدد</span>' : ''}
+                <div style="font-size:11.5px;color:#94a3b8;">
+                  ${esc(ch.country || 'غير محدد')} • <span class="ltr">${esc(ch.frequency || '--')}</span> • ${esc(ch.partner || '')}
+                </div>
+                <div style="font-size:11px;color:${validUrl ? '#67e8f9' : '#fca5a5'};margin-top:2px;">
+                  الرابط: <span class="ltr">${esc(validUrl || 'لا يوجد رابط بث صالح')}</span>
+                </div>
+              </div>
+              <div class="row" style="margin:0;">
+                <button type="button" class="ok" data-play-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">تشغيل</button>
+                ${idx > 0 ? `<button type="button" class="gold" data-first-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">اجعلها الأولى</button>` : ''}
+                <button type="button" class="danger" data-del-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">حذف</button>
+              </div>
             </div>
-            <div class="row" style="margin:0;">
-              <button type="button" class="ok" data-play-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">تشغيل</button>
-              ${idx > 0 ? `<button type="button" class="gold" data-first-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">اجعلها الأولى</button>` : ''}
-              <button type="button" class="danger" data-del-idx="${idx}" style="padding:6px 10px;font-size:11.5px;">حذف</button>
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
 
         box.querySelectorAll('[data-play-idx]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1314,7 +1309,7 @@
         box.querySelectorAll('[data-first-idx]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const idx = Number(btn.getAttribute('data-first-idx'));
-            const next = list.slice();
+            const next = adminRadioList.slice();
             const [picked] = next.splice(idx, 1);
             if (picked) next.unshift(picked);
             activeRadioIdx = 0;
@@ -1323,6 +1318,7 @@
               headers: getHeaders(),
               body: JSON.stringify({ radioChannels: next })
             });
+            recordRadioAudit(`ترقية الموجة "${picked?.name || ''}" إلى المرتبة الأولى`);
             loadOverview(true);
           });
         });
@@ -1330,13 +1326,17 @@
         box.querySelectorAll('[data-del-idx]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const idx = Number(btn.getAttribute('data-del-idx'));
-            const next = list.filter((_, i) => i !== idx);
+            const removed = adminRadioList[idx];
+            const next = adminRadioList.filter((_, i) => i !== idx);
             if (activeRadioIdx >= next.length) activeRadioIdx = 0;
+            clearAdminAudioSrc();
+            setRadioHealth('متوقف');
             await fetch('/api/admin/radio-channels', {
               method: 'POST',
               headers: getHeaders(),
               body: JSON.stringify({ radioChannels: next })
             });
+            recordRadioAudit(`حذف الموجة: ${removed?.name || ''}`);
             loadOverview(true);
           });
         });
@@ -1597,27 +1597,14 @@
           });
           const data = await res.json();
           if (data && data.ok) {
-            document.getElementById('adminLiveBadge').textContent = 'متصل • v20.0.0';
+            document.getElementById('adminLiveBadge').textContent = 'متصل • v20.1.0';
             applyOverview(data, silent);
           } else {
-            document.getElementById('adminLiveBadge').textContent = (data && data.error) || 'تحقق من الرمز';
+            document.getElementById('adminLiveBadge').textContent = (data && data.error) || 'تحقق من رمز الإدارة';
           }
         } catch (_) {
           document.getElementById('adminLiveBadge').textContent = 'إعادة المحاولة';
         }
-      }
-
-      async function syncRadioStateNote(marketNote) {
-        try {
-          await fetch('/api/radio/state', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              event: 'admin_broadcast_update',
-              marketNote: String(marketNote || '').slice(0, 240)
-            })
-          });
-        } catch (_) {}
       }
 
       async function issueCardWithOptions(forceLady = false) {
@@ -1670,7 +1657,7 @@
           document.querySelectorAll('#adminTabs .nav-tab').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
           const target = btn.getAttribute('data-panel');
-          ['panel-stats', 'panel-cards', 'panel-permissions', 'panel-accounting', 'panel-radio-broadcast', 'panel-orders-reports'].forEach((id) => {
+          ['panel-stats', 'panel-radio', 'panel-cards', 'panel-permissions', 'panel-accounting', 'panel-broadcast-ops', 'panel-orders-reports'].forEach((id) => {
             document.getElementById(id).classList.toggle('hidden', id !== target);
           });
         });
@@ -1679,7 +1666,7 @@
       document.getElementById('previewClientBtn').addEventListener('click', () => {
         const box = document.getElementById('clientPreviewBox');
         const frame = document.getElementById('clientPreviewFrame');
-        frame.src = '/client?preview=1&clean=1';
+        frame.src = '/client?clean_user_view=1';
         box.classList.remove('hidden');
       });
       document.getElementById('closePreviewBtn').addEventListener('click', () => {
@@ -1691,14 +1678,12 @@
       });
       document.getElementById('refreshOverviewBtn').addEventListener('click', () => {
         loadOverview(false);
-        loadAdminPlaylist();
       });
 
       document.addEventListener('keydown', (ev) => {
         if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && String(ev.key || '').toLowerCase() === 'r') {
           ev.preventDefault();
           loadOverview(false);
-          loadAdminPlaylist();
         }
       });
 
@@ -1818,27 +1803,38 @@
         playAdminRadioAt(activeRadioIdx + 1);
       });
 
+      document.getElementById('admProbeStreamBtn').addEventListener('click', () => {
+        const cur = adminRadioList[activeRadioIdx];
+        const inpUrl = (document.getElementById('admChUrlInp').value || '').trim();
+        probeStreamUrl(inpUrl || resolveValidStreamUrl(cur));
+      });
+
       document.getElementById('admStopRadioBtn').addEventListener('click', () => {
-        stopAdminSynth();
         clearAdminAudioSrc();
-        document.getElementById('admRadioNotice').textContent = 'تم إيقاف البث المباشر.';
+        setRadioHealth('متوقف');
+        document.getElementById('admRadioNotice').textContent = 'تم إيقاف البث بالكامل.';
+        recordRadioAudit('إيقاف البث الإذاعي يدوياً');
       });
 
       document.getElementById('admAddChannelBtn').addEventListener('click', async () => {
         const name = (document.getElementById('admChNameInp').value || '').trim();
-        if (!name) return;
+        const streamUrl = (document.getElementById('admChUrlInp').value || '').trim();
+        const actionMsg = document.getElementById('admRadioActionMsg');
+        if (!name) {
+          actionMsg.textContent = 'يرجى إدخال اسم الموجة أو القناة.';
+          return;
+        }
         const existing = (overview && overview.services && Array.isArray(overview.services.radioChannels))
           ? overview.services.radioChannels.slice()
-          : [];
-        const feedId = 'live-' + Date.now();
+          : adminRadioList.slice();
+        const chId = 'ch-' + Date.now();
         existing.push({
-          id: feedId,
+          id: chId,
           name,
-          sub: 'موجة بث مباشر مضبوطة من الإدارة',
-          country: 'بث مباشر متواصل',
-          frequency: (document.getElementById('admChFreqInp').value || '').trim() || 'LIVE / SAT / بث مباشر',
+          country: (document.getElementById('admChCountryInp').value || '').trim() || 'دولي',
+          frequency: (document.getElementById('admChFreqInp').value || '').trim() || 'STREAM',
           partner: (document.getElementById('admChPartnerInp').value || '').trim() || 'منظومة سند العالمية',
-          streamUrl: (document.getElementById('admChUrlInp').value || '').trim() || `/api/radio/stream?ch=${encodeURIComponent(feedId)}`
+          streamUrl
         });
         await fetch('/api/admin/radio-channels', {
           method: 'POST',
@@ -1846,8 +1842,27 @@
           body: JSON.stringify({ radioChannels: existing })
         });
         document.getElementById('admChNameInp').value = '';
+        document.getElementById('admChCountryInp').value = '';
         document.getElementById('admChFreqInp').value = '';
         document.getElementById('admChUrlInp').value = '';
+        actionMsg.textContent = `✓ تم حفظ الموجة "${name}".`;
+        recordRadioAudit(`إضافة الموجة: ${name}`);
+        loadOverview(true);
+      });
+
+      document.getElementById('admCleanChannelsBtn').addEventListener('click', async () => {
+        const existing = (overview && overview.services && Array.isArray(overview.services.radioChannels))
+          ? overview.services.radioChannels.slice()
+          : adminRadioList.slice();
+        const cleaned = existing.filter((ch) => ch && String(ch.name || '').trim() && resolveValidStreamUrl(ch));
+        await fetch('/api/admin/radio-channels', {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({ radioChannels: cleaned })
+        });
+        document.getElementById('admRadioActionMsg').textContent =
+          `تم تنظيف القائمة؛ تبقى ${cleaned.length} موجة برابط بث صالح.`;
+        recordRadioAudit(`تنظيف الموجات غير الصالحة (المتبقي: ${cleaned.length})`);
         loadOverview(true);
       });
 
@@ -1939,9 +1954,6 @@
         document.getElementById('broadcastMsgBox').textContent = data.ok
           ? 'تم نشر التحديثات والصيانة بنجاح.'
           : (data.error || 'تعذر النشر');
-        if (data.ok) {
-          syncRadioStateNote(marketNoteVal);
-        }
         loadOverview(false);
       });
 
@@ -1999,7 +2011,6 @@
       }
 
       window.addEventListener('pagehide', () => {
-        stopAdminSynth();
         clearAdminAudioSrc();
         if (pollTimer) clearInterval(pollTimer);
         if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
@@ -2013,8 +2024,7 @@
         if (savedNotes !== null) document.getElementById('admQuickNotesInp').value = savedNotes;
       } catch (_) {}
 
-      renderRadioChannels(DEFAULT_LIVE_FEEDS);
-      loadAdminPlaylist();
+      renderRadioChannels(INITIAL_RADIO_CHANNELS);
       loadOverview(false);
       connectWs();
       if (pollTimer) clearInterval(pollTimer);

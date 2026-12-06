@@ -29,16 +29,16 @@
     }
   }
 
-  // حساب موضع التحاق متزامن مع الوقت الحالي ليبدو البث موحداً للجميع
   function getSyncedStartPosition(queueLength) {
     if (!queueLength || queueLength <= 0) return { index: 0, offsetSec: 0 };
     const nowSec = Math.floor(Date.now() / 1000);
     const segmentSpanSec = 180;
     const totalCycleSec = queueLength * segmentSpanSec;
     const posInCycle = nowSec % totalCycleSec;
-    const index = Math.floor(posInCycle / segmentSpanSec);
-    const offsetSec = posInCycle % segmentSpanSec;
-    return { index, offsetSec };
+    return {
+      index: Math.floor(posInCycle / segmentSpanSec),
+      offsetSec: posInCycle % segmentSpanSec
+    };
   }
 
   const BroadcastHub = {
@@ -54,15 +54,15 @@
       this.pendingOffsetSec = synced.offsetSec;
     },
 
-    getNextLiveStream() {
+    getContinuousLiveSource() {
       const data = getData();
       const channels = Array.isArray(data.channels) ? data.channels : [];
-      const fallback = channels.find((c) => c.id === 'sanad-quran-makkah') || channels[1] || channels[0];
+      const mainCh = channels.find((c) => c.mode === 'sanad-synced-sequence');
       const streamUrl =
-        (fallback && Array.isArray(fallback.urls) && fallback.urls[0]) ||
-        'https://n01.radiojar.com/8s5u5tpdtwzuv';
+        (mainCh && Array.isArray(mainCh.urls) && mainCh.urls[0]) ||
+        '/api/radio/stream?ch=sanad-live-main';
       return {
-        label: (fallback && fallback.name) || 'البث المباشر',
+        label: (mainCh && mainCh.name) || this.activeLabel,
         url: streamUrl
       };
     },
@@ -89,11 +89,21 @@
         return;
       }
 
-      const live = this.getNextLiveStream();
-      onPlayFn(live.url, `${title} • ${live.label}`, 0, null, () => {
-        this.syncFromClock();
-        this.playNextStep(onPlayFn);
-      });
+      // بعد اكتمال الفقرات الأربع ينتقل للبث الحي المستمر ويعود للتدوير تلقائياً عند انتهائه أو تعذره
+      const live = this.getContinuousLiveSource();
+      onPlayFn(
+        live.url,
+        title,
+        0,
+        () => {
+          this.syncFromClock();
+          this.playNextStep(onPlayFn);
+        },
+        () => {
+          this.syncFromClock();
+          this.playNextStep(onPlayFn);
+        }
+      );
     }
   };
 
@@ -112,7 +122,6 @@
     const player = videoMode ? video : audio;
     if (!player) return;
 
-    // إخفاء أشرطة التحكم القياسية القابلة للسحب اليدوي
     player.controls = false;
 
     player.onloadedmetadata = () => {
@@ -142,14 +151,14 @@
       if (promise && typeof promise.then === 'function') {
         promise
           .then(() => {
-            setStatus(`البث شغال الآن: ${displayTitle}`);
+            setStatus(`البث شغّال الآن: ${displayTitle}`);
           })
           .catch(() => {
             if (typeof onErrorCb === 'function') onErrorCb();
             else setStatus(`جاهز للبث: ${displayTitle}`);
           });
       } else {
-        setStatus(`البث شغال الآن: ${displayTitle}`);
+        setStatus(`البث شغّال الآن: ${displayTitle}`);
       }
     } catch (_) {
       if (typeof onErrorCb === 'function') onErrorCb();
@@ -234,7 +243,5 @@
         setStatus('تم إيقاف البث.');
       });
     }
-
-    startSyncedRadio();
   });
 })();

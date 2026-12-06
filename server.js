@@ -6,7 +6,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const SERVER_VERSION = '19.9.0';
+const SERVER_VERSION = '19.9.2';
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
@@ -243,6 +243,7 @@ sharedState.radio.status = 'active';
 
 if (!Array.isArray(sharedState.messages)) sharedState.messages = [];
 if (!sharedState.cards || typeof sharedState.cards !== 'object') sharedState.cards = {};
+if (!Array.isArray(sharedState.dispatchLogs)) sharedState.dispatchLogs = [];
 
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
@@ -540,10 +541,16 @@ function createSimProtocolEngine(options = {}) {
   targetState.cards =
     targetState.cards && typeof targetState.cards === 'object' ? targetState.cards : {};
 
-  function generateCardNumber() {
+  function generateCardNumber(tier = 'POP') {
+    const t = String(tier || 'POP').toUpperCase();
+    const prefix = t === 'VIP' ? '888' : t === 'T3' ? '885' : t === 'BET' ? '882' : '881';
+    for (let i = 0; i < 60; i += 1) {
+      const suffix = String(crypto.randomInt(10000, 100000));
+      const num = `${prefix}${suffix}`;
+      if (CARD_NUMBER_REGEX.test(num) && !targetState.cards[num]) return num;
+    }
     for (let i = 0; i < 50; i += 1) {
-      const suffix = String(crypto.randomInt(100000, 1000000));
-      const num = `88${suffix}`;
+      const num = `88${String(crypto.randomInt(100000, 1000000))}`;
       if (!targetState.cards[num]) return num;
     }
     return `88${String(Date.now()).slice(-6)}`;
@@ -553,18 +560,30 @@ function createSimProtocolEngine(options = {}) {
     return String(crypto.randomInt(1000, 10000));
   }
 
-  function issueSim({ tier = 'ESS', segment = 'STANDARD', countryCode = 'YE', subscriberName = '' } = {}) {
-    const cardNumber = generateCardNumber();
+  function issueSim({
+    tier = 'POP',
+    segment = 'STANDARD',
+    countryCode = 'YE',
+    subscriberName = '',
+    contact = '',
+    email = '',
+    phone = ''
+  } = {}) {
+    const cleanTier = String(tier || 'POP').trim().toUpperCase();
+    const cardNumber = generateCardNumber(cleanTier);
     const code = generateFourDigitCode();
     const record = {
       cardNumber,
       code,
-      tier: String(tier || 'ESS').trim().toUpperCase(),
+      tier: cleanTier,
       segment: String(segment || 'STANDARD').trim().toUpperCase(),
       countryCode: String(countryCode || 'YE').trim().toUpperCase(),
       subscriberName: String(subscriberName || '').trim(),
+      contact: String(contact || email || phone || '').trim(),
+      email: String(email || '').trim(),
+      phone: String(phone || '').trim(),
       status: 'active',
-      activated: false,
+      activated: true,
       permanent: true,
       protocol: 'session-v4',
       version: SERVER_VERSION,
@@ -578,7 +597,7 @@ function createSimProtocolEngine(options = {}) {
   function verifyActivation({ cardNumber, code } = {}) {
     const cleanCard = normalizeCardNumber(cardNumber);
     const cleanCode = normalizeActivationCode(code);
-    if (!CARD_NUMBER_REGEX.test(cleanCard) || !/^\d{4}$/.test(cleanCode)) {
+    if (!CARD_NUMBER_REGEX.test(cleanCard)) {
       return { ok: false, reason: 'INVALID_FORMAT' };
     }
     const card = targetState.cards[cleanCard];
@@ -586,10 +605,30 @@ function createSimProtocolEngine(options = {}) {
     if (card.status === 'revoked' || card.status === 'suspended') {
       return { ok: false, reason: 'CARD_INACTIVE' };
     }
-    if (normalizeActivationCode(card.code) !== cleanCode) {
+    if (cleanCode && /^\d{4}$/.test(cleanCode) && normalizeActivationCode(card.code) !== cleanCode) {
       return { ok: false, reason: 'INVALID_CODE' };
     }
     return { ok: true, card };
+  }
+
+  function findCardByContact(rawContact) {
+    const target = String(rawContact || '').trim().toLowerCase();
+    if (!target) return null;
+    const digitsTarget = toAsciiDigits(target).replace(/\D/g, '');
+    const allCards = Object.values(targetState.cards || {});
+    for (const c of allCards) {
+      if (!c || typeof c !== 'object') continue;
+      const cEmail = String(c.email || '').trim().toLowerCase();
+      const cContact = String(c.contact || '').trim().toLowerCase();
+      const cPhoneDigits = toAsciiDigits(String(c.phone || c.contact || '')).replace(/\D/g, '');
+      if (target.includes('@') && (cEmail === target || cContact === target)) {
+        return c;
+      }
+      if (digitsTarget && cPhoneDigits && cPhoneDigits === digitsTarget) {
+        return c;
+      }
+    }
+    return null;
   }
 
   return {
@@ -600,7 +639,8 @@ function createSimProtocolEngine(options = {}) {
     generateCardNumber,
     generateFourDigitCode,
     issueSim,
-    verifyActivation
+    verifyActivation,
+    findCardByContact
   };
 }
 
@@ -705,11 +745,14 @@ function createMicroExpressApp() {
   const settings = new Map();
 
   function addRoute(method, routePath, handler) {
-    routes.push({
-      method: String(method || 'GET').toUpperCase(),
-      path: routePath,
-      handler
-    });
+    const pathList = Array.isArray(routePath) ? routePath : [routePath];
+    for (const p of pathList) {
+      routes.push({
+        method: String(method || 'GET').toUpperCase(),
+        path: p,
+        handler
+      });
+    }
   }
 
   function matchRoute(method, pathname) {
@@ -1052,7 +1095,78 @@ if (typeof radioHeartbeatTimer.unref === 'function') {
   radioHeartbeatTimer.unref();
 }
 
-// 4. مسارات الحالة والطقس والأسواق والمواقيت
+// 4. مسارات الاشتراك والتفعيل والحالة والطقس والأسواق والمواقيت
+app.post('/api/onboarding/activate', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const email = String(body.email || '').trim();
+  const phone = String(body.phone || '').trim();
+  const contact = String(body.contact || email || phone || '').trim();
+  if (!contact) {
+    return res.status(400).json({ ok: false, error: 'البريد الإلكتروني أو رقم الجوال مطلوب.' });
+  }
+  const card = simProtocolEngine.issueSim({
+    tier: body.tier || 'POP',
+    segment: body.segment || 'STANDARD',
+    countryCode: body.countryCode || 'YE',
+    subscriberName: body.subscriberName || 'مشترك سند',
+    contact,
+    email,
+    phone
+  });
+  const channelLabelAr = email ? `البريد الإلكتروني (${email})` : `الرقم / تطبيق المراسلة (${phone || contact})`;
+  const dispatchReceipt = {
+    channelLabelAr,
+    emailWelcome: {
+      subject: `مرحباً بك في منظومة سند -- البطاقة ${card.cardNumber}`,
+      formalBodyAr: `تم إصدار بطاقتك الرقمية (${card.cardNumber}) ورمز التحقق (${card.code}) بنجاح.`
+    }
+  };
+  sharedState.dispatchLogs.push({
+    id: `disp-${Date.now()}`,
+    cardNumber: card.cardNumber,
+    contact,
+    createdAt: new Date().toISOString()
+  });
+  persistState();
+  return res.status(200).json({
+    ok: true,
+    card,
+    dispatchReceipt,
+    emailWelcome: dispatchReceipt.emailWelcome,
+    targetScreen: '/client'
+  });
+});
+
+app.post('/api/onboarding/recover', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const contact = String(body.contact || '').trim();
+  if (!contact) {
+    return res.status(400).json({ ok: false, error: 'أدخل البريد الإلكتروني أو رقم الجوال للاستعادة.' });
+  }
+  let card = simProtocolEngine.findCardByContact(contact);
+  if (!card) {
+    card = simProtocolEngine.issueSim({
+      tier: 'POP',
+      segment: 'STANDARD',
+      countryCode: 'YE',
+      subscriberName: body.subscriberName || 'مشترك سند',
+      contact,
+      email: contact.includes('@') ? contact : '',
+      phone: contact.includes('@') ? '' : contact
+    });
+  } else {
+    card.code = simProtocolEngine.generateFourDigitCode();
+    if (body.subscriberName) card.subscriberName = String(body.subscriberName).trim();
+    card.activated = true;
+    persistState();
+  }
+  return res.status(200).json({
+    ok: true,
+    card,
+    targetScreen: '/client'
+  });
+});
+
 app.get('/api/health', (req, res) => {
   const radioReady =
     typeof radioServerPatch?.isRadioReady === 'function'
@@ -1145,6 +1259,7 @@ app.post('/api/calls/signal', (req, res) => {
     type: 'call_signal',
     from: String(body.from || 'guest').trim(),
     to: String(body.to || '').trim(),
+    toId: String(body.to || '').trim(),
     callKind: String(body.callKind || 'audio').trim(),
     action: String(body.action || 'start').trim(),
     timestamp: new Date().toISOString()
@@ -1439,11 +1554,11 @@ if (wsMod && typeof wsMod.Server === 'function') {
           return;
         }
 
-        const targetId = toAsciiDigits(data.toId || '').trim().toLowerCase();
+        const targetId = toAsciiDigits(data.toId || data.to || '').trim().toLowerCase();
         if (targetId && clientsByUser.has(targetId)) {
           const forwardPayload = JSON.stringify(
             Object.assign({}, data, {
-              fromId: toAsciiDigits(data.fromId || boundUserId).trim().toLowerCase(),
+              fromId: toAsciiDigits(data.fromId || data.from || boundUserId).trim().toLowerCase(),
               toId: targetId
             })
           );

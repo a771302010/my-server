@@ -1446,6 +1446,7 @@ app.get('/api/status', (req, res) => {
     ok: true,
     version: SERVER_VERSION,
     maintenance: sharedState.maintenance || { enabled: false, messageAr: '' },
+    services: sharedState.services || {},
     protocolConfig: {
       exemptCountries: ['YE'],
       hasExemptCountries: true,
@@ -1610,6 +1611,43 @@ app.get('/api/markets/ticker', (req, res) => {
     version: SERVER_VERSION,
     items: []
   });
+});
+
+app.post('/api/translate', async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const text = String(body.text || '').trim();
+    const targetLang = String(body.targetLang || body.lang || 'ar').trim().toLowerCase();
+    if (!text) {
+      return res.status(400).json({ ok: false, error: 'النص المطلوب ترجمته فارغ.' });
+    }
+    if (supportAgentMod && typeof supportAgentMod.runAssistant === 'function') {
+      const trRes = await supportAgentMod.runAssistant({
+        mode: 'translate',
+        text,
+        targetLang
+      });
+      const translatedText = String(trRes?.translatedText || trRes?.answer || trRes?.reply || '').trim();
+      if (translatedText) {
+        return res.status(200).json({
+          ok: true,
+          targetLang,
+          translatedText
+        });
+      }
+    }
+    return res.status(200).json({
+      ok: true,
+      targetLang,
+      translatedText: text,
+      note: 'fallback-passthrough'
+    });
+  } catch (err) {
+    console.error('Translate route error:', err);
+    if (!res.headersSent && !res.writableEnded) {
+      return res.status(500).json({ ok: false, error: 'تعذر إتمام الترجمة حالياً.' });
+    }
+  }
 });
 
 app.post('/api/ai', async (req, res) => {
@@ -1808,6 +1846,24 @@ if (wsMod && typeof wsMod.Server === 'function') {
                   );
                 } catch (_) {}
               }
+            }
+          }
+          return;
+        }
+
+        if (data.type === 'chat_message' && data.message && typeof data.message === 'object') {
+          const incomingMsg = Object.assign({}, data.message, {
+            id: String(data.message.id || `msg-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`),
+            threadId: String(data.message.threadId || 'general').trim() || 'general',
+            createdAt: String(data.message.createdAt || new Date().toISOString())
+          });
+          appendBounded(sharedState.messages, incomingMsg);
+          persistState();
+          for (const sock of allSockets) {
+            if (sock && sock !== ws && sock.readyState === wsMod.OPEN) {
+              try {
+                sock.send(JSON.stringify({ type: 'chat_message', message: incomingMsg }));
+              } catch (_) {}
             }
           }
           return;

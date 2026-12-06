@@ -1,19 +1,6 @@
 (() => {
   'use strict';
 
-  const SESSION_KEY = 'sanad_client_session_v199';
-
-  function isSubscriberActive() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return false;
-      const parsed = JSON.parse(raw);
-      return Boolean(parsed && (parsed.authenticated || parsed.cardNumber));
-    } catch (_) {
-      return false;
-    }
-  }
-
   function getData() {
     return window.SANAD_RADIO_DATA || {
       sanadProgramQueue: [],
@@ -42,55 +29,75 @@
     }
   }
 
-  // مساعد الذكاء الصناعي لإدارة تسلسل راديو سند (1 -> 2 -> 3 -> 4 ثم الانتقال للبث المباشر/القناة)
-  const SanadAiDirector = {
-    stepIndex: 0,
-    completedCycle: false,
+  // حساب موضع التحاق متزامن مع الوقت الحالي ليبدو البث موحداً للجميع
+  function getSyncedStartPosition(queueLength) {
+    if (!queueLength || queueLength <= 0) return { index: 0, offsetSec: 0 };
+    const nowSec = Math.floor(Date.now() / 1000);
+    const segmentSpanSec = 180;
+    const totalCycleSec = queueLength * segmentSpanSec;
+    const posInCycle = nowSec % totalCycleSec;
+    const index = Math.floor(posInCycle / segmentSpanSec);
+    const offsetSec = posInCycle % segmentSpanSec;
+    return { index, offsetSec };
+  }
 
-    reset() {
-      this.stepIndex = 0;
-      this.completedCycle = false;
+  const BroadcastHub = {
+    stepIndex: 0,
+    pendingOffsetSec: 0,
+    activeLabel: 'راديو سند -- البث المتواصل (24/7)',
+
+    syncFromClock() {
+      const data = getData();
+      const queue = Array.isArray(data.sanadProgramQueue) ? data.sanadProgramQueue : [];
+      const synced = getSyncedStartPosition(queue.length);
+      this.stepIndex = synced.index;
+      this.pendingOffsetSec = synced.offsetSec;
     },
 
-    getNextLiveFallback() {
+    getNextLiveStream() {
       const data = getData();
       const channels = Array.isArray(data.channels) ? data.channels : [];
-      const fallbackChannel = channels.find((c) => c.id === 'sanad-quran-makkah') || channels[1] || channels[0];
+      const fallback = channels.find((c) => c.id === 'sanad-quran-makkah') || channels[1] || channels[0];
       const streamUrl =
-        (fallbackChannel && Array.isArray(fallbackChannel.urls) && fallbackChannel.urls[0]) ||
+        (fallback && Array.isArray(fallback.urls) && fallback.urls[0]) ||
         'https://n01.radiojar.com/8s5u5tpdtwzuv';
       return {
-        label: (fallbackChannel && fallbackChannel.name) || 'البث المباشر -- القرآن الكريم',
+        label: (fallback && fallback.name) || 'البث المباشر',
         url: streamUrl
       };
     },
 
-    advance(onPlaySource) {
+    playNextStep(onPlayFn) {
       const data = getData();
       const queue = Array.isArray(data.sanadProgramQueue) ? data.sanadProgramQueue : [];
+      const mainCh = (data.channels || []).find((c) => c.mode === 'sanad-synced-sequence') || (data.channels || [])[0];
+      const title = (mainCh && mainCh.name) || this.activeLabel;
 
       if (this.stepIndex < queue.length) {
-        const currentItem = queue[this.stepIndex];
+        const item = queue[this.stepIndex];
+        const offsetToApply = this.pendingOffsetSec;
         this.stepIndex += 1;
-        onPlaySource(currentItem.url, 'راديو سند -- البث المتواصل', () => {
-          this.advance(onPlaySource);
-        }, () => {
-          this.advance(onPlaySource);
-        });
+        this.pendingOffsetSec = 0;
+
+        onPlayFn(
+          item.url,
+          title,
+          offsetToApply,
+          () => this.playNextStep(onPlayFn),
+          () => this.playNextStep(onPlayFn)
+        );
         return;
       }
 
-      // بعد اكتمال الرابع، ينتقل ذكياً إلى البث المباشر / القناة المعتمدة
-      this.completedCycle = true;
-      const liveTarget = this.getNextLiveFallback();
-      onPlaySource(liveTarget.url, `راديو سند -- ${liveTarget.label}`, null, () => {
-        this.reset();
-        this.advance(onPlaySource);
+      const live = this.getNextLiveStream();
+      onPlayFn(live.url, `${title} • ${live.label}`, 0, null, () => {
+        this.syncFromClock();
+        this.playNextStep(onPlayFn);
       });
     }
   };
 
-  function startMediaElement(url, displayTitle, onEndedCb, onErrorCb) {
+  function startMediaElement(url, displayTitle, offsetSec, onEndedCb, onErrorCb) {
     const cleanUrl = String(url || '').trim();
     if (!cleanUrl) return;
 
@@ -104,6 +111,22 @@
 
     const player = videoMode ? video : audio;
     if (!player) return;
+
+    // إخفاء أشرطة التحكم القياسية القابلة للسحب اليدوي
+    player.controls = false;
+
+    player.onloadedmetadata = () => {
+      try {
+        if (
+          offsetSec > 0 &&
+          Number.isFinite(player.duration) &&
+          player.duration > 10 &&
+          !/^https?:/i.test(cleanUrl)
+        ) {
+          player.currentTime = offsetSec % player.duration;
+        }
+      } catch (_) {}
+    };
 
     player.onended = () => {
       if (typeof onEndedCb === 'function') onEndedCb();
@@ -119,78 +142,60 @@
       if (promise && typeof promise.then === 'function') {
         promise
           .then(() => {
-            setStatus(`بث مباشر نشط: ${displayTitle}`);
+            setStatus(`البث شغال الآن: ${displayTitle}`);
           })
           .catch(() => {
             if (typeof onErrorCb === 'function') onErrorCb();
             else setStatus(`جاهز للبث: ${displayTitle}`);
           });
       } else {
-        setStatus(`بث مباشر نشط: ${displayTitle}`);
+        setStatus(`البث شغال الآن: ${displayTitle}`);
       }
     } catch (_) {
       if (typeof onErrorCb === 'function') onErrorCb();
     }
   }
 
-  function startSanadMainSequence(restartFromFirst = false) {
-    if (restartFromFirst) {
-      SanadAiDirector.reset();
-    }
-    SanadAiDirector.advance(startMediaElement);
+  function startSyncedRadio() {
+    BroadcastHub.syncFromClock();
+    BroadcastHub.playNextStep(startMediaElement);
   }
 
   function playChannel(ch) {
     if (!ch) return;
-    if (ch.requiresSubscription && !isSubscriberActive()) {
-      setStatus('هذه القناة ضمن باقة المشتركين -- فعّل بطاقتك أو اشتراكك لفتح جميع قنوات راديو سند.');
-      return;
-    }
-
-    if (ch.mode === 'sanad-ai-sequence') {
-      startSanadMainSequence(true);
+    if (ch.mode === 'sanad-synced-sequence') {
+      startSyncedRadio();
       return;
     }
 
     const urls = Array.isArray(ch.urls) ? ch.urls.filter(Boolean) : [];
     let idx = 0;
 
-    const tryPlay = () => {
+    const tryNext = () => {
       if (idx >= urls.length) {
-        const fallback = SanadAiDirector.getNextLiveFallback();
-        startMediaElement(fallback.url, ch.name, null, null);
+        startSyncedRadio();
         return;
       }
-      const currentUrl = urls[idx];
+      const nextUrl = urls[idx];
       idx += 1;
-      startMediaElement(currentUrl, ch.name, tryPlay, tryPlay);
+      startMediaElement(nextUrl, ch.name, 0, tryNext, tryNext);
     };
 
-    tryPlay();
+    tryNext();
   }
 
   function renderUI() {
     const data = getData();
-    const activeSub = isSubscriberActive();
     const chListEl = document.getElementById('sanadChannelsList');
-    const freqPanelEl = document.getElementById('sanadFrequenciesPanel');
     const freqListEl = document.getElementById('sanadFrequenciesTable');
-    const lockNoteEl = document.getElementById('sanadSubLockNote');
-
-    const visibleChannels = activeSub
-      ? (data.channels || [])
-      : (data.channels || []).filter((c) => !c.requiresSubscription);
-
-    if (lockNoteEl) {
-      lockNoteEl.style.display = activeSub ? 'none' : 'block';
-    }
 
     if (chListEl) {
-      chListEl.innerHTML = visibleChannels.map((ch, idx) => `
+      const list = data.channels || [];
+      chListEl.innerHTML = list.map((ch, idx) => `
         <button type="button" class="ch-btn" data-ch-idx="${idx}">
           <span>
             <strong>${ch.name}</strong><br />
-            <small>${ch.sub || 'بث مباشر'}</small>
+            <small>${ch.sub || 'بث مباشر متواصل'}</small>
           </span>
           <span class="live-tag">مباشر</span>
         </button>
@@ -198,17 +203,13 @@
 
       chListEl.querySelectorAll('[data-ch-idx]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const ch = visibleChannels[Number(btn.getAttribute('data-ch-idx'))];
+          const ch = list[Number(btn.getAttribute('data-ch-idx'))];
           playChannel(ch);
         });
       });
     }
 
-    if (freqPanelEl) {
-      freqPanelEl.style.display = activeSub ? 'block' : 'none';
-    }
-
-    if (freqListEl && activeSub) {
+    if (freqListEl) {
       freqListEl.innerHTML = (data.contractedFrequencies || []).map((item) => `
         <div class="freq-row">
           <div><strong>${item.partnerName}</strong> -- <span>${item.channelLabel}</span></div>
@@ -223,7 +224,7 @@
 
     const playBtn = document.getElementById('sanadPlayBtn');
     if (playBtn) {
-      playBtn.addEventListener('click', () => startSanadMainSequence(true));
+      playBtn.addEventListener('click', startSyncedRadio);
     }
 
     const stopBtn = document.getElementById('sanadStopBtn');
@@ -234,28 +235,6 @@
       });
     }
 
-    const customBtn = document.getElementById('sanadCustomPlayBtn');
-    const customInp = document.getElementById('sanadCustomUrlInp');
-    const runCustom = () => {
-      const val = customInp ? String(customInp.value || '').trim() : '';
-      if (!val) {
-        setStatus('أدخل رابط البث المباشر أولاً.');
-        return;
-      }
-      startMediaElement(val, 'بث مباشر', null, null);
-    };
-
-    if (customBtn) customBtn.addEventListener('click', runCustom);
-    if (customInp) {
-      customInp.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          runCustom();
-        }
-      });
-    }
-
-    // البدء التلقائي من الفقرة الأولى في راديو سند
-    startSanadMainSequence(true);
+    startSyncedRadio();
   });
 })();

@@ -14,6 +14,7 @@ const CARD_NUMBER_REGEX = /^88\d{6}$/;
 const OTP_INITIAL_TTL_MS = 5 * 60 * 1000; // 5 دقائق
 const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000; // إعادة / تمديد 5 دقائق
 const MAX_HISTORY_ITEMS = 500;
+const MAX_ATTACHMENT_LEN = 2_500_000;
 
 const PROTOCOL_MANIFEST = Object.freeze({
   protocolName: 'SANAD_UNIFIED_ENGINEERING_OPERATIONAL_PROTOCOL',
@@ -148,6 +149,15 @@ function normalizeCardNumber(rawCard) {
 
 function normalizeActivationCode(rawCode) {
   return toAsciiDigits(rawCode).replace(/\D/g, '').trim().slice(0, 4);
+}
+
+function sanitizeAttachmentUrl(rawUrl) {
+  const clean = String(rawUrl || '').trim();
+  if (!clean || clean.length > MAX_ATTACHMENT_LEN) return '';
+  if (/^(https?:\/\/|\/|data:(image|audio|video|text|application\/pdf|application\/octet-stream)\/)/i.test(clean)) {
+    return clean;
+  }
+  return '';
 }
 
 function isSafeSubPath(baseDir, candidatePath) {
@@ -1434,7 +1444,6 @@ app.post('/api/onboarding/activate', (req, res) => {
   });
 });
 
-// إعادة إرسال كود جديد لمدة 5 دقائق عند انتهاء المدة أو طلب إعادة الإرسال
 app.post('/api/onboarding/resend-code', (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const cardNumber = normalizeCardNumber(body.cardNumber);
@@ -1640,7 +1649,11 @@ app.post('/api/cards/verify', (req, res) => {
 
 app.post('/api/messages/send', (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const text = String(body.text || '').trim();
+  const attachmentUrl = sanitizeAttachmentUrl(body.attachmentUrl || body.fileUrl);
+  const attachmentName = String(body.attachmentName || body.fileName || '').trim().slice(0, 180);
+  const attachmentType = String(body.attachmentType || body.fileType || '').trim().slice(0, 100);
+  const text = String(body.text || '').trim() || (attachmentUrl ? `ملف مرفق: ${attachmentName || 'ملف'}` : '');
+
   if (!text) {
     return res.status(400).json({ ok: false, error: 'نص الرسالة مطلوب.' });
   }
@@ -1650,6 +1663,7 @@ app.post('/api/messages/send', (req, res) => {
     senderId: String(body.senderId || 'guest').trim() || 'guest',
     senderName: String(body.senderName || 'مشترك سند').trim() || 'مشترك سند',
     text,
+    ...(attachmentUrl ? { attachmentUrl, attachmentName, attachmentType } : {}),
     createdAt: new Date().toISOString()
   };
   appendBounded(sharedState.messages, msg);

@@ -63,6 +63,9 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
     window.SANAD_RADIO_DATA = state;
+    if (Array.isArray(state.channels)) {
+      window.SANAD_RADIO_CHANNELS = state.channels.map((ch) => Object.assign({}, ch));
+    }
   }
 
   function buildChannelsFileContent(state) {
@@ -116,6 +119,13 @@
       const currentUrl = String(list[attemptIdx] || '').trim();
       attemptIdx += 1;
 
+      let settled = false;
+      const failOnce = () => {
+        if (settled) return;
+        settled = true;
+        tryPlayAt();
+      };
+
       try {
         audioEl.onerror = null;
         audioEl.pause();
@@ -124,22 +134,20 @@
 
         if (statusEl) statusEl.textContent = `جاري الاتصال بالبث الإداري: ${label}`;
 
-        audioEl.onerror = () => {
-          tryPlayAt();
-        };
+        audioEl.onerror = failOnce;
 
         const playPromise = audioEl.play();
         if (playPromise && typeof playPromise.then === 'function') {
           playPromise
             .then(() => {
+              if (settled) return;
+              settled = true;
               if (statusEl) statusEl.textContent = `البث الإداري شغّال الآن: ${label}`;
             })
-            .catch(() => {
-              tryPlayAt();
-            });
+            .catch(failOnce);
         }
       } catch (_) {
-        tryPlayAt();
+        failOnce();
       }
     };
 
@@ -225,7 +233,11 @@
             playAdminPreview(urls, target.name, statusEl, audioEl);
           } else if (act === 'first') {
             const [moved] = state.channels.splice(idx, 1);
+            moved.mode = 'sanad-loop-sequence';
             state.channels.unshift(moved);
+            state.channels.forEach((c, i) => {
+              if (i > 0 && c.mode === 'sanad-loop-sequence') c.mode = 'live-stream';
+            });
             rebuildFrequenciesFromChannels();
             saveState(state);
             renderList();

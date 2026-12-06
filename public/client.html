@@ -210,14 +210,29 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
-      background: linear-gradient(135deg, rgba(8, 145, 178, 0.18), rgba(16, 36, 64, 0.95));
-      border: 1px solid rgba(103, 232, 249, 0.42);
+      background: linear-gradient(135deg, rgba(8, 145, 178, 0.22), rgba(16, 36, 64, 0.96));
+      border: 1px solid rgba(103, 232, 249, 0.48);
       border-radius: 14px;
-      padding: 12px 14px;
+      padding: 13px 14px;
       margin-bottom: 12px;
     }
-    .growth-title { font-size: 14px; font-weight: 800; color: var(--cyan-glow); margin: 0 0 3px; }
-    .growth-desc { font-size: 12px; color: #cbd5e1; line-height: 1.55; margin: 0; }
+    .growth-title { font-size: 14px; font-weight: 800; color: var(--cyan-glow); margin: 0 0 4px; }
+    .growth-desc { font-size: 12px; color: #cbd5e1; line-height: 1.6; margin: 0; }
+    .step-badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .step-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(6, 16, 29, 0.8);
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      color: #a5f3fc;
+    }
     .privilege-strip {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -335,6 +350,7 @@
       color: #fff;
       background: #0891b2;
       transition: opacity 0.15s ease;
+      touch-action: manipulation;
     }
     button:hover:not(:disabled) { opacity: 0.92; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -475,13 +491,18 @@
 
     <section class="growth-banner" id="smartGrowthBanner">
       <div style="max-width:740px;">
-        <h2 class="growth-title" id="growthBannerTitle">مسار الاشتراك والترقية الذكي في منظومة سند</h2>
+        <h2 class="growth-title" id="growthBannerTitle">بوابة الاشتراك وتفعيل البروتوكول المباشر</h2>
         <p class="growth-desc" id="growthBannerDesc">
-          بعد تفعيل بطاقتك تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك دون ضجيج؛ ولا ترجع لصفحة الاشتراك أو الخدمات إلا لإضافة رقم آخر أو استعراض خدمة محددة.
+          ابدأ بالحصول على رقمك وتفعيله خطوة واحدة، ثم تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك؛ بينما بقية القنوات (المكالمات، الراديو، البورصة والسفر) منظمة في تبويبات واضحة بعد الاشتراك.
         </p>
+        <div class="step-badge-row">
+          <span class="step-chip">1. اطلب رقمك أو فعّل بطاقتك</span>
+          <span class="step-chip">2. ادخل مباشرة إلى البروتوكول والشات</span>
+          <span class="step-chip">3. استعرض القنوات والخدمات عبر التبويبات</span>
+        </div>
       </div>
       <div class="row" style="margin:0;">
-        <a class="suite-link cta-link" id="growthSubscribeBtn" href="/onboarding">احصل على رقمك واشترك</a>
+        <a class="suite-link cta-link" id="growthSubscribeBtn" href="/onboarding">اشترك وفعّل رقمك الآن</a>
         <button type="button" class="sec" id="focusAuthBtn">تفعيل بطاقة حالية</button>
       </div>
     </section>
@@ -626,7 +647,7 @@
       <div class="box-soft" style="padding:0;overflow:hidden;margin-bottom:0;">
         <iframe
           id="sanadRadioWidgetFrame"
-          src="/client/sanad-radio-widget.html"
+          src="/client/sanad-radio-widget.html?view=client&admin=0"
           title="راديو سند المباشر"
           loading="lazy"
           allow="autoplay"
@@ -636,6 +657,16 @@
     </section>
 
     <section id="tab-services" class="card hidden">
+      <div class="gate-notice" id="servicesPromoGuide">
+        <div>
+          <strong>تصفّح الخدمات والعروض بحرية:</strong> الترتيب متجدد تلقائياً في كل زيارة، وعند رغبتك بتفعيل خدمة خاصة أو رقم مباشر يمكنك الاشتراك فوراً.
+        </div>
+        <div class="row" style="margin:0;">
+          <button type="button" class="sec" id="shuffleServicesBtn">تجديد ترتيب العروض</button>
+          <a class="suite-link cta-link" href="/onboarding">اشترك الآن</a>
+        </div>
+      </div>
+
       <h2 class="sec-title" data-i18n="weatherMarketHeading">الطقس والبورصة العالمية</h2>
       <div class="grid-2">
         <div class="box-soft">
@@ -732,7 +763,7 @@
           brandTitle: 'سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0',
           brandSub: 'مراسلات فورية، مساعد سند الذكي، مكالمات، وبروتوكول مخصص حسب الفئة',
           navHome: 'الرئيسية',
-          navSubscribe: 'إضافة رقم / اشتراك',
+          navSubscribe: 'اشترك الآن / بطاقة جديدة',
           navClient: 'مساحة البروتوكول',
           guestBadge: 'وضع ضيف / استعراض',
           authTitle: 'دخول المشترك وتفعيل البطاقة الرقمية',
@@ -776,8 +807,8 @@
           dateLabel: 'التاريخ أو الملاحظات',
           sendFlightBtn: 'إرسال طلب سفر / حجز',
           pollHeading: 'التصويت الذكي',
-          bannerGuestTitle: 'بوابة العملاء الذكية -- بعد الاشتراك تنتقل مباشرة إلى بروتوكول فئتك وشاشة الشات',
-          bannerGuestDesc: 'الاستعراض العام والراديو متاحان للجميع؛ وعند تفعيل بطاقتك تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بك دون ازدحام.',
+          bannerGuestTitle: 'بوابة الاشتراك وتفعيل البروتوكول المباشر',
+          bannerGuestDesc: 'ابدأ بالحصول على رقمك وتفعيله خطوة واحدة، ثم تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك؛ بينما بقية القنوات (المكالمات، الراديو، البورصة والسفر) منظمة في تبويبات واضحة بعد الاشتراك.',
           bannerMemberDesc: 'أنت الآن داخل مساحة البروتوكول والمحادثة الخاصة باشتراكك.',
           focusAuthBtn: 'تفعيل بطاقة حالية',
           subscribeCta: 'اشترك وفعّل رقمك الآن',
@@ -791,7 +822,7 @@
           brandTitle: 'SANAD | Protocol & Chat Workspace (/client) v20.2.0',
           brandSub: 'Instant messaging, SANAD AI assistant, calls & tier-specific protocol',
           navHome: 'Home',
-          navSubscribe: 'Add Line / Subscribe',
+          navSubscribe: 'Subscribe Now / New Card',
           navClient: 'Protocol Space',
           guestBadge: 'Guest / Preview Mode',
           authTitle: 'Subscriber Sign-In & Digital Card Activation',
@@ -835,8 +866,8 @@
           dateLabel: 'Date or Notes',
           sendFlightBtn: 'Submit Travel Request',
           pollHeading: 'Smart Poll',
-          bannerGuestTitle: 'SANAD Smart Portal -- After subscribing, you enter your tier protocol & chat directly',
-          bannerGuestDesc: 'Public preview and radio are open; once activated, you move directly into your protocol messaging workspace.',
+          bannerGuestTitle: 'SANAD Direct Subscription & Protocol Gateway',
+          bannerGuestDesc: 'Get and activate your number in one step to enter your tier chat & protocol directly; other channels are organized cleanly in tabs.',
           bannerMemberDesc: 'You are in your active protocol & chat workspace.',
           focusAuthBtn: 'Activate Existing Card',
           subscribeCta: 'Subscribe & Get Your Number',
@@ -850,7 +881,7 @@
           brandTitle: 'SANAD | Espace Protocole & Messagerie (/client) v20.2.0',
           brandSub: 'Messagerie instantanée, assistant SANAD AI, appels et protocole par forfait',
           navHome: 'Accueil',
-          navSubscribe: 'Ajouter une ligne',
+          navSubscribe: 'S’abonner / Nouvelle carte',
           navClient: 'Espace Protocole',
           guestBadge: 'Mode Invité',
           authTitle: 'Connexion Abonné & Activation de Carte',
@@ -894,8 +925,8 @@
           dateLabel: 'Date ou notes',
           sendFlightBtn: 'Envoyer la demande',
           pollHeading: 'Sondage Intelligent',
-          bannerGuestTitle: 'Portail Client SANAD -- Accès direct à votre protocole après activation',
-          bannerGuestDesc: 'La radio et l’aperçu public sont ouverts ; l’activation ouvre votre espace de messagerie.',
+          bannerGuestTitle: 'Portail Direct d’Abonnement & Protocole SANAD',
+          bannerGuestDesc: 'Activez votre numéro pour accéder directement à votre protocole et chat ; les autres canaux sont organisés par onglets.',
           bannerMemberDesc: 'Vous êtes dans votre espace de protocole actif.',
           focusAuthBtn: 'Activer une carte',
           subscribeCta: 'S’abonner maintenant',
@@ -909,7 +940,7 @@
           brandTitle: 'SANAD | 协议与聊天空间 (/client) v20.2.0',
           brandSub: '即时消息、SANAD AI 助手、音视频通话与分级协议',
           navHome: '首页',
-          navSubscribe: '添加号码 / 订阅',
+          navSubscribe: '立即订阅 / 新卡',
           navClient: '协议空间',
           guestBadge: '访客模式',
           authTitle: '用户登录与数字卡激活',
@@ -953,8 +984,8 @@
           dateLabel: '日期或备注',
           sendFlightBtn: '提交差旅请求',
           pollHeading: '智能投票',
-          bannerGuestTitle: 'SANAD 智能门户 -- 订阅后直接进入所属等级协议与聊天',
-          bannerGuestDesc: '公开浏览与电台已开放；激活后直接进入专属通信空间。',
+          bannerGuestTitle: 'SANAD 直达订阅与协议门户',
+          bannerGuestDesc: '激活号码后直接进入所属等级协议与聊天；其他频道按标签页清晰分组。',
           bannerMemberDesc: '您当前位于已激活的协议与聊天空间。',
           focusAuthBtn: '激活现有卡片',
           subscribeCta: '立即订阅并获取号码',
@@ -968,7 +999,7 @@
           brandTitle: 'SANAD | Protokol ve Sohbet Alanı (/client) v20.2.0',
           brandSub: 'Anlık mesajlaşma, SANAD AI asistanı, aramalar ve kademe protokolü',
           navHome: 'Ana Sayfa',
-          navSubscribe: 'Hat Ekle / Abone Ol',
+          navSubscribe: 'Abone Ol / Yeni Kart',
           navClient: 'Protokol Alanı',
           guestBadge: 'Misafir Modu',
           authTitle: 'Abone Girişi ve Dijital Kart Aktivasyonu',
@@ -1012,8 +1043,8 @@
           dateLabel: 'Tarih veya Notlar',
           sendFlightBtn: 'Seyahat Talebi Gönder',
           pollHeading: 'Akıllı Anket',
-          bannerGuestTitle: 'SANAD Akıllı Portalı -- Abonelik sonrası doğrudan protokolünüze geçersiniz',
-          bannerGuestDesc: 'Genel görünüm ve radyo açıktır; aktivasyon sizi doğrudan sohbet alanına götürür.',
+          bannerGuestTitle: 'SANAD Doğrudan Abonelik ve Protokol Geçidi',
+          bannerGuestDesc: 'Numaranızı aktifleştirerek doğrudan protokol ve sohbet ekranına geçin; diğer kanallar sekmelerde düzenlidir.',
           bannerMemberDesc: 'Aktif protokol ve sohbet alanındasınız.',
           focusAuthBtn: 'Mevcut Kartı Aktifleştir',
           subscribeCta: 'Abone Ol ve Numaranı Al',
@@ -1027,7 +1058,7 @@
           brandTitle: 'SANAD | Espacio de Protocolo y Chat (/client) v20.2.0',
           brandSub: 'Mensajería instantánea, asistente SANAD AI, llamadas y protocolo por nivel',
           navHome: 'Inicio',
-          navSubscribe: 'Añadir línea / Suscribirse',
+          navSubscribe: 'Suscribirse / Nueva tarjeta',
           navClient: 'Espacio de Protocolo',
           guestBadge: 'Modo Invitado',
           authTitle: 'Acceso de Suscriptor y Activación de Tarjeta',
@@ -1071,8 +1102,8 @@
           dateLabel: 'Fecha o notas',
           sendFlightBtn: 'Enviar solicitud de viaje',
           pollHeading: 'Encuesta Inteligente',
-          bannerGuestTitle: 'Portal Inteligente SANAD -- Tras suscribirse pasa directo a su protocolo y chat',
-          bannerGuestDesc: 'La vista pública y la radio están abiertas; al activar entra directo a su espacio.',
+          bannerGuestTitle: 'Portal Directo de Suscripción y Protocolo SANAD',
+          bannerGuestDesc: 'Active su número para pasar directo a su protocolo y chat; los demás canales se ordenan en pestañas.',
           bannerMemberDesc: 'Está en su espacio de protocolo y chat activo.',
           focusAuthBtn: 'Activar tarjeta existente',
           subscribeCta: 'Suscribirse y obtener número',
@@ -1102,6 +1133,22 @@
       let wsTimer = null;
       let toastTimer = null;
       let sendingChat = false;
+      let verifyingCard = false;
+      let bourseShuffleSeed = Math.floor(Math.random() * 1000);
+
+      function shuffleWithSeed(arr, seed) {
+        const copy = arr.slice();
+        let s = (Number(seed) || 1) % 2147483647;
+        if (s <= 0) s += 2147483646;
+        for (let i = copy.length - 1; i > 0; i -= 1) {
+          s = (s * 16807) % 2147483647;
+          const j = s % (i + 1);
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
 
       function renderClientBroadcastList() {
         const box = document.getElementById('clientQuickChannelsList');
@@ -1183,6 +1230,9 @@
         if (targetPanel === 'tab-radio') {
           ensureRadioFrameLoaded();
           renderClientBroadcastList();
+        }
+        if (targetPanel === 'tab-services' && latestState) {
+          renderServicesAndPoll(latestState);
         }
       }
 
@@ -1423,14 +1473,30 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
       }
 
+      function syncRadioFrameRole() {
+        const frame = document.getElementById('sanadRadioWidgetFrame');
+        if (!frame || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage({
+            type: 'SANAD_VIEW_CONTEXT',
+            role: 'client',
+            isAdmin: false
+          }, '*');
+        } catch (_) {}
+      }
+
       function ensureRadioFrameLoaded() {
         const frame = document.getElementById('sanadRadioWidgetFrame');
         if (!frame) return;
         const current = frame.getAttribute('src') || '';
         if (!current) {
-          frame.setAttribute('src', '/client/sanad-radio-widget.html');
+          frame.setAttribute('src', '/client/sanad-radio-widget.html?view=client&admin=0');
+        } else {
+          syncRadioFrameRole();
         }
       }
+
+      document.getElementById('sanadRadioWidgetFrame')?.addEventListener('load', syncRadioFrameRole);
 
       function getCurrentThreadId() {
         const sel = document.getElementById('threadSelect').value;
@@ -1478,7 +1544,7 @@
 
         const sendBtn = document.getElementById('sendChatBtn');
         const chatInp = document.getElementById('chatMessageInp');
-        if (sendBtn) sendBtn.disabled = !messagingAllowed;
+        if (sendBtn) sendBtn.disabled = !messagingAllowed || sendingChat;
         if (chatInp) {
           chatInp.placeholder = messagingAllowed
             ? (isMember ? (currentLang === 'ar' ? 'اكتب رسالتك هنا أو اطلب المساعد الذكي...' : 'Write your message or ask SANAD AI...') : tr('needSubAlert'))
@@ -1515,7 +1581,8 @@
         document.getElementById('marketNoteDisplayBox').textContent = srv.marketNote || (currentLang === 'ar' ? 'متابعة حية للأسواق والمؤشرات.' : 'Live market updates.');
 
         const bItems = Array.isArray(srv.bourseItems) ? srv.bourseItems : [];
-        document.getElementById('bourseListDisplay').innerHTML = bItems.map((b) => `
+        const dynamicBourse = shuffleWithSeed(bItems, bourseShuffleSeed);
+        document.getElementById('bourseListDisplay').innerHTML = dynamicBourse.map((b) => `
           <div class="ch-row">
             <strong>${esc(b.name)}</strong>
             <span class="ltr" style="color:#fde68a;">${esc(b.value)} (${esc(b.status || '')})</span>
@@ -1535,13 +1602,19 @@
           `;
           pollBox.querySelectorAll('[data-vote-id]').forEach((btn) => {
             btn.addEventListener('click', async () => {
+              if (btn.disabled) return;
+              btn.disabled = true;
               const optionId = btn.getAttribute('data-vote-id');
-              await fetch('/api/poll/vote', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ optionId, voterId: session.cardNumber || 'guest' })
-              });
-              loadState();
+              try {
+                await fetch('/api/poll/vote', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ optionId, voterId: session.cardNumber || 'guest' })
+                });
+                await loadState();
+              } finally {
+                btn.disabled = false;
+              }
             });
           });
         }
@@ -1571,6 +1644,7 @@
           return;
         }
         const inp = document.getElementById('chatMessageInp');
+        const sendBtn = document.getElementById('sendChatBtn');
         const text = String(customText || inp.value || '').trim();
         if (!text) return;
         const threadId = getCurrentThreadId();
@@ -1587,6 +1661,7 @@
         const senderId = isMember ? session.cardNumber : 'guest';
 
         sendingChat = true;
+        if (sendBtn) sendBtn.disabled = true;
         try {
           const res = await fetch('/api/messages/send', {
             method: 'POST',
@@ -1596,7 +1671,7 @@
           const data = await res.json();
           if (data && data.ok) {
             if (!customText) inp.value = '';
-            loadState();
+            await loadState();
           } else {
             notifyUser('SANAD', (data && data.error) || (currentLang === 'ar' ? 'تعذر إرسال الرسالة.' : 'Send failed'));
           }
@@ -1604,6 +1679,7 @@
           notifyUser('SANAD', currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error');
         } finally {
           sendingChat = false;
+          if (sendBtn) sendBtn.disabled = !messagingAllowed;
         }
       }
 
@@ -1639,6 +1715,11 @@
       document.getElementById('toggleAllSectionsBtn').addEventListener('click', () => {
         showExtraSectionsForMember = !showExtraSectionsForMember;
         applySmartEntitlementGate();
+      });
+
+      document.getElementById('shuffleServicesBtn')?.addEventListener('click', () => {
+        bourseShuffleSeed = Date.now() + Math.floor(Math.random() * 999);
+        if (latestState) renderServicesAndPoll(latestState);
       });
 
       document.getElementById('quickLogoutBtn').addEventListener('click', () => {
@@ -1679,6 +1760,8 @@
       });
 
       document.getElementById('loginCardBtn').addEventListener('click', async () => {
+        if (verifyingCard) return;
+        const loginBtn = document.getElementById('loginCardBtn');
         const cardNumber = (document.getElementById('loginCardInp').value || '').trim();
         const code = (document.getElementById('loginCodeInp').value || '').trim();
         const displayName = (document.getElementById('displayNameInp').value || '').trim();
@@ -1687,6 +1770,8 @@
           return;
         }
 
+        verifyingCard = true;
+        if (loginBtn) loginBtn.disabled = true;
         try {
           const res = await fetch('/api/cards/verify', {
             method: 'POST',
@@ -1714,6 +1799,9 @@
           }
         } catch (_) {
           document.getElementById('authStatusMsg').textContent = currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error';
+        } finally {
+          verifyingCard = false;
+          if (loginBtn) loginBtn.disabled = false;
         }
       });
 
@@ -1762,12 +1850,14 @@
           notifyUser('SANAD', currentLang === 'ar' ? 'المكالمات متوقفة حالياً.' : 'Calls paused.');
           return;
         }
+        const startBtn = document.getElementById('startCallBtn');
         const targetNumber = (document.getElementById('callTargetInp').value || '').trim();
         const callKind = document.getElementById('callKindSel').value;
         if (!targetNumber) {
           document.getElementById('callStatusBox').textContent = currentLang === 'ar' ? 'يرجى إدخال رقم الطرف الآخر أولاً.' : 'Please enter the recipient card number first.';
           return;
         }
+        if (startBtn) startBtn.disabled = true;
         document.getElementById('callStatusBox').textContent = currentLang === 'ar'
           ? `جاري إرسال إشارة اتصال (${callKind}) إلى ${targetNumber}...`
           : `Sending ${callKind} call signal to ${targetNumber}...`;
@@ -1787,6 +1877,8 @@
             : `✓ Call signal (${callKind}) sent to ${targetNumber}.`;
         } catch (_) {
           document.getElementById('callStatusBox').textContent = currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error';
+        } finally {
+          if (startBtn) startBtn.disabled = !callingAllowed;
         }
       });
 
@@ -1804,12 +1896,14 @@
           document.getElementById('flightReqStatus').textContent = currentLang === 'ar' ? 'الخدمة متوقفة حالياً.' : 'Service paused.';
           return;
         }
+        const flightBtn = document.getElementById('sendFlightReqBtn');
         const route = (document.getElementById('flightRouteInp').value || '').trim();
         const dateNote = (document.getElementById('flightDateInp').value || '').trim();
         if (!route) {
           document.getElementById('flightReqStatus').textContent = currentLang === 'ar' ? 'يرجى إدخال خط الرحلة أو الوجهة.' : 'Please enter a route or destination.';
           return;
         }
+        if (flightBtn) flightBtn.disabled = true;
         const text = `طلب سفر وحجز طيران: ${route}${dateNote ? ` -- ${dateNote}` : ''}`;
         try {
           const res = await fetch('/api/messages/send', {
@@ -1829,10 +1923,12 @@
           if (data && data.ok) {
             document.getElementById('flightRouteInp').value = '';
             document.getElementById('flightDateInp').value = '';
-            loadState();
+            await loadState();
           }
         } catch (_) {
           document.getElementById('flightReqStatus').textContent = currentLang === 'ar' ? 'تعذر الاتصال بالخادم.' : 'Connection error';
+        } finally {
+          if (flightBtn) flightBtn.disabled = !messagingAllowed;
         }
       });
 

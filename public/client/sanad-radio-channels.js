@@ -112,12 +112,15 @@
     ],
 
     resolveChannelStream(channelId, streamIndex = 0) {
-      const list = this.channels.filter((ch) => ch.enabled !== false);
+      const targetId = String(channelId || '').trim();
+      const list = this.channels.filter((ch) => ch && ch.enabled !== false);
       if (!list.length) return null;
-      const ch = list.find((item) => item.id === channelId) || list[0];
-      const urls = Array.isArray(ch.urls) && ch.urls.length ? ch.urls : [];
+      const ch = (targetId && list.find((item) => item.id === targetId)) || list[0];
+      const urls = Array.isArray(ch.urls) ? ch.urls.filter((u) => typeof u === 'string' && u.trim()) : [];
       if (!urls.length) return null;
-      const idx = ((Number(streamIndex) || 0) % urls.length + urls.length) % urls.length;
+      const rawIdx = Number(streamIndex);
+      const safeIdx = Number.isFinite(rawIdx) ? Math.trunc(rawIdx) : 0;
+      const idx = ((safeIdx % urls.length) + urls.length) % urls.length;
       return {
         channel: ch,
         index: idx,
@@ -136,7 +139,12 @@
   Object.freeze(SANAD_RADIO_DATA.sanadProgramQueue);
   Object.freeze(SANAD_RADIO_DATA.channels);
   Object.freeze(SANAD_RADIO_DATA.contractedFrequencies);
+  Object.freeze(SANAD_RADIO_DATA);
 
   window.SANAD_RADIO_DATA = SANAD_RADIO_DATA;
-  window.SANAD_RADIO_CHANNELS = SANAD_RADIO_DATA.channels.map((ch) => Object.assign({}, ch));
+  window.SANAD_RADIO_CHANNELS = SANAD_RADIO_DATA.channels.map((ch) =>
+    Object.assign({}, ch, {
+      urls: Array.isArray(ch.urls) ? ch.urls.slice() : []
+    })
+  );
 })();

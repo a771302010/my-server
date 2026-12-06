@@ -35,10 +35,10 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      margin: 8px 0 10px;
+      margin: 8px 0 12px;
     }
     button.act {
-      padding: 9px 14px;
+      padding: 9px 15px;
       border-radius: 8px;
       border: 0;
       font-family: inherit;
@@ -66,7 +66,7 @@
       cursor: pointer;
       margin-bottom: 8px;
     }
-    .ch-btn small { color: #94a3b8; font-weight: 400; }
+    .ch-btn small { color: #94a3b8; font-weight: 400; line-height: 1.5; display: inline-block; margin-top: 2px; }
     .live-tag {
       background: #0d9488;
       color: #fff;
@@ -74,32 +74,7 @@
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
-    }
-    .lock-note {
-      background: #102440;
-      border: 1px dashed rgba(253, 230, 138, 0.5);
-      color: #fde68a;
-      border-radius: 8px;
-      padding: 9px 11px;
-      font-size: 12px;
-      margin-bottom: 10px;
-      line-height: 1.6;
-    }
-    input {
-      flex: 1 1 200px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: #0b192d;
-      color: #f8fafc;
-      font-family: inherit;
-      font-size: 12.5px;
-      direction: ltr;
-    }
-    audio, video {
-      width: 100%;
-      margin-top: 8px;
-      border-radius: 8px;
+      flex-shrink: 0;
     }
     .status {
       font-size: 12px;
@@ -120,32 +95,23 @@
 </head>
 <body>
   <div class="panel">
-    <div class="title">راديو سند -- البث المباشر</div>
-    <div class="sub">بث إذاعي متواصل وقنوات تابعة لراديو سند دون تداخل مع بقية الشاشات</div>
+    <div class="title">راديو سند -- البث المباشر والقنوات</div>
+    <div class="sub">بث موحد متواصل على مدار الساعة دون تداخل مع بقية الشاشات</div>
 
     <div class="controls-row">
-      <button type="button" class="act btn-play" id="sanadPlayBtn">تشغيل راديو سند</button>
+      <button type="button" class="act btn-play" id="sanadPlayBtn">تشغيل البث المباشر</button>
       <button type="button" class="act btn-stop-red" id="sanadStopBtn">إيقاف البث</button>
-    </div>
-
-    <div id="sanadSubLockNote" class="lock-note">
-      تستمع الآن إلى بث راديو سند المتواصل. فعّل بطاقتك أو اشتراكك لفتح باقي قنوات راديو سند والترددات المعتمدة.
     </div>
 
     <div id="sanadChannelsList"></div>
 
-    <div class="controls-row">
-      <input id="sanadCustomUrlInp" type="text" placeholder="رابط بث مباشر" />
-      <button type="button" class="act btn-play" id="sanadCustomPlayBtn">تشغيل</button>
-    </div>
-
-    <audio id="sanadRadioAudioEl" controls preload="none"></audio>
-    <video id="sanadRadioVideoEl" controls preload="none" playsinline style="display:none;max-height:240px;"></video>
+    <audio id="sanadRadioAudioEl" preload="none" style="display:none;"></audio>
+    <video id="sanadRadioVideoEl" preload="none" playsinline style="display:none;"></video>
     <div id="sanadRadioStatusEl" class="status">جاهز للبث.</div>
   </div>
 
-  <div class="panel" id="sanadFrequenciesPanel" style="display:none;">
-    <div class="title">الترددات والقنوات المعتمدة (حسب الاسم والدولة)</div>
+  <div class="panel">
+    <div class="title">الترددات والتعاقدات (حسب الاسم والدولة)</div>
     <div id="sanadFrequenciesTable"></div>
   </div>
 

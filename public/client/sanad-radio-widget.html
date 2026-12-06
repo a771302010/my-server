@@ -290,6 +290,16 @@
       let synthCtx = null;
       let synthTimer = null;
 
+      function esc(val) {
+        return String(val ?? '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[c]));
+      }
+
       function setLog(msg) {
         if (statusLogEl) statusLogEl.textContent = msg;
       }
@@ -355,11 +365,15 @@
       function stopRadioPlayback(updateUi = true) {
         isPlayingLive = false;
         stopSynthFallback();
-        try {
-          audioEl.pause();
-          audioEl.removeAttribute('src');
-          audioEl.load();
-        } catch (_) {}
+        if (audioEl) {
+          try {
+            audioEl.onended = null;
+            audioEl.onerror = null;
+            audioEl.pause();
+            audioEl.removeAttribute('src');
+            audioEl.load();
+          } catch (_) {}
+        }
         if (updateUi) {
           rerenderClientViews();
           setRadioStatus('تم إيقاف البث المباشر.');
@@ -442,28 +456,34 @@
         const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(target.id)}&pos=${posSec}&t=${Date.now()}`;
 
         stopSynthFallback();
-        audioEl.onended = () => {
-          if (!isPlayingLive) return;
-          const list = getActiveChannels();
-          if (!list.length) return;
-          const curIdx = list.findIndex((x) => String(x.id) === String(selectedChannelId));
-          const nextCh = list[(curIdx + 1) % list.length];
-          playChannelById(nextCh.id);
-        };
-        audioEl.onerror = () => {
-          if (!isPlayingLive) return;
-          startSynthFallback(target.id);
-          setRadioStatus(`البث الحي المتواصل (24/7) نشط على القناة: ${target.name}`);
-        };
-        audioEl.src = streamUrl;
+        if (audioEl) {
+          audioEl.onended = () => {
+            if (!isPlayingLive) return;
+            const list = getActiveChannels();
+            if (!list.length) {
+              stopRadioPlayback(true);
+              return;
+            }
+            const curIdx = list.findIndex((x) => String(x.id) === String(selectedChannelId));
+            const nextIdx = curIdx >= 0 ? (curIdx + 1) % list.length : 0;
+            playChannelById(list[nextIdx].id);
+          };
+          audioEl.onerror = () => {
+            if (!isPlayingLive) return;
+            startSynthFallback(target.id);
+            setRadioStatus(`البث الحي المتواصل (24/7) نشط على القناة: ${target.name}`);
+          };
+          audioEl.src = streamUrl;
 
-        try {
-          await audioEl.play();
-          setRadioStatus(`يبث الآن مباشرة (24/7): ${target.name} (${target.country || 'دولي'})`);
-        } catch (_) {
-          startSynthFallback(target.id);
-          setRadioStatus(`البث الحي المتواصل (24/7) قيد التشغيل على: ${target.name}`);
+          try {
+            await audioEl.play();
+            setRadioStatus(`يبث الآن مباشرة (24/7): ${target.name} (${target.country || 'دولي'})`);
+            return;
+          } catch (_) {}
         }
+
+        startSynthFallback(target.id);
+        setRadioStatus(`البث الحي المتواصل (24/7) قيد التشغيل على: ${target.name}`);
       }
 
       function rerenderClientViews() {
@@ -480,8 +500,8 @@
           freqEl.innerHTML = activeList
             .map((ch) => (
               `<div class="freq-row">` +
-              `<strong>${String(ch.partnerName || ch.name || '')}</strong> -- ${String(ch.country || 'دولي')}<br/>` +
-              `<span style="color:#99f6e4;">${String(ch.frequency || 'بث مباشر معتمد')}</span>` +
+              `<strong>${esc(ch.partnerName || ch.name || '')}</strong> -- ${esc(ch.country || 'دولي')}<br/>` +
+              `<span style="color:#99f6e4;">${esc(ch.frequency || 'بث مباشر معتمد')}</span>` +
               `</div>`
             ))
             .join('');
@@ -494,8 +514,8 @@
               const playingThis = isSelected && isPlayingLive;
               const chipText = playingThis ? 'يبث الآن' : 'تشغيل';
               return (
-                `<button type="button" class="ch-btn ${isSelected ? 'is-active' : ''} ${playingThis ? 'is-playing' : ''}" data-ch-id="${String(ch.id)}">` +
-                `<div><div>${String(ch.name || '')}</div><small>${String(ch.sub || '')}</small></div>` +
+                `<button type="button" class="ch-btn ${isSelected ? 'is-active' : ''} ${playingThis ? 'is-playing' : ''}" data-ch-id="${esc(ch.id)}">` +
+                `<div><div>${esc(ch.name || '')}</div><small>${esc(ch.sub || '')}</small></div>` +
                 `<span class="play-chip">${chipText}</span>` +
                 `</button>`
               );
@@ -537,9 +557,9 @@
             return (
               `<div class="admin-ch-item">` +
               `<div>` +
-              `<strong>${String(ch.name || '')}</strong> ` +
+              `<strong>${esc(ch.name || '')}</strong> ` +
               `<span style="color:${isEnabled ? '#5eead4' : '#fca5a5'};">[${isEnabled ? 'نشطة' : 'متوقفة'}]</span><br/>` +
-              `<span style="color:#94a3b8;">${String(ch.country || '')} • ${String(ch.frequency || '')}</span>` +
+              `<span style="color:#94a3b8;">${esc(ch.country || '')} • ${esc(ch.frequency || '')}</span>` +
               `</div>` +
               `<div class="admin-actions">` +
               `<button type="button" class="mini-btn toggle" data-act="toggle" data-idx="${i}">${isEnabled ? 'تعطيل' : 'تفعيل'}</button>` +

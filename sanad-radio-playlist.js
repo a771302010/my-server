@@ -4,6 +4,59 @@
   const CALM_STYLE_ID = 'sanad-calm-turquoise-style';
   const HUB_CONTAINER_ID = 'sanadCalmServicesHub';
 
+  const SANAD_AI_PLAN = {
+    brandName: 'SANAD AI',
+    brandTitleAr: 'SANAD AI · راديو سند الذكي العالمي',
+    brandTitleEn: 'SANAD AI · Global Smart Audio Broadcast',
+    autoPlayFolderTracks: true,
+    sequentialNoMix: true,
+    preventForcedSkip: true,
+    folderTracks: ['/radio/track-01.mp3'],
+    anthemTracks: [],
+    channels: [
+      {
+        id: 'sanad-fm-global',
+        code: 'SND-AI-01',
+        freq: 'SANAD AI · البث الذكي والمقاطع الصوتية',
+        frequency: 'SANAD AI LIVE',
+        name: 'SANAD AI · راديو سند الذكي العالمي',
+        url: '/radio/track-01.mp3',
+        streamUrl: '/radio/track-01.mp3',
+        enabled: true
+      },
+      {
+        id: 'sanad-quran-24',
+        code: 'QRN-02',
+        freq: 'القناة الثانية · القرآن الكريم (بث مباشر)',
+        frequency: 'LIVE STREAM',
+        name: 'إذاعة القرآن الكريم المباشرة',
+        url: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
+        streamUrl: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
+        enabled: true
+      },
+      {
+        id: 'sanad-partner-03',
+        code: 'PARTNER-03',
+        freq: 'تعاقد إذاعي / تردد معتمد',
+        frequency: '00.0 FM',
+        name: 'قناة الشركاء والترددات · سند',
+        url: '/radio/track-01.mp3',
+        streamUrl: '/radio/track-01.mp3',
+        enabled: true
+      },
+      {
+        id: 'sanad-anthems-03',
+        code: 'NSH-03',
+        freq: 'القناة الثالثة · أناشيد ومقاطع مختارة',
+        frequency: 'AUDIO STREAM',
+        name: 'مقاطع وأناشيد · SANAD AI',
+        url: '/radio/track-01.mp3',
+        streamUrl: '/radio/track-01.mp3',
+        enabled: true
+      }
+    ]
+  };
+
   const DEFAULT_MARKETS = [
     { symbol: 'XAU/USD', name: 'الذهب (الأونصة)', value: 'متابعة حية', change: 'مباشر' },
     { symbol: 'XAG/USD', name: 'الفضة (الأونصة)', value: 'متابعة حية', change: 'مباشر' },
@@ -86,6 +139,27 @@
       .sanad-hub-panel.is-active {
         display: block;
       }
+      .sanad-hub-channels {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .sanad-hub-ch {
+        text-align: right;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        background: #080d18;
+        color: #e2e8f0;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .sanad-hub-ch.is-selected {
+        border-color: #2dd4bf;
+        background: rgba(45, 212, 191, 0.14);
+        color: #99f6e4;
+      }
       .sanad-hub-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -124,6 +198,11 @@
         font-size: 12.5px;
         font-weight: 700;
         cursor: pointer;
+      }
+      .sanad-ai-note {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #fde68a;
       }
       @media (max-width: 520px) {
         .sanad-hub-tabs {
@@ -220,11 +299,25 @@
     });
   }
 
+  function getPlanConfig() {
+    const baseCfg = global.SANAD_RADIO_DEFAULT_CONFIG || SANAD_AI_PLAN;
+    const folderTracks =
+      Array.isArray(baseCfg.folderTracks) && baseCfg.folderTracks.length
+        ? baseCfg.folderTracks
+        : SANAD_AI_PLAN.folderTracks;
+    const channels =
+      Array.isArray(baseCfg.channels) && baseCfg.channels.length
+        ? baseCfg.channels.filter((c) => c && c.enabled !== false)
+        : SANAD_AI_PLAN.channels;
+    return Object.assign({}, SANAD_AI_PLAN, baseCfg, { folderTracks, channels });
+  }
+
   function mountSanadCalmHub() {
     if (typeof document === 'undefined' || document.getElementById(HUB_CONTAINER_ID)) return;
     const targetParent = document.getElementById('workspace-box') || document.querySelector('main');
     if (!targetParent) return;
 
+    const plan = getPlanConfig();
     const hub = document.createElement('section');
     hub.id = HUB_CONTAINER_ID;
     hub.setAttribute('aria-label', 'خدمات سند للراديو والطقس والبورصة ومواقيت الصلاة');
@@ -237,12 +330,14 @@
       </div>
 
       <div class="sanad-hub-panel is-active" id="hub-panel-radio">
-        <div id="calmRadioStatus">إذاعة سند جاهزة بالتسلسل المعتمد.</div>
+        <div id="calmRadioStatus">${plan.brandTitleAr} • بث مباشر 24/7</div>
+        <div class="sanad-hub-channels" id="calmChannelsBar"></div>
         <div class="sanad-hub-controls">
           <button type="button" class="sanad-hub-btn" id="calmRadioPlayBtn">تشغيل</button>
           <button type="button" class="sanad-hub-btn" id="calmRadioNextBtn">المقطع التالي</button>
           <button type="button" class="sanad-hub-btn" id="calmRadioStopBtn">إيقاف</button>
         </div>
+        <div class="sanad-ai-note" id="calmAiAdvisorNote">مساعد SANAD AI: تسلسل بدون خلط • البث المستمر نشط</div>
       </div>
 
       <div class="sanad-hub-panel" id="hub-panel-prayer">
@@ -270,48 +365,108 @@
       });
     });
 
-    const tracks =
-      global.SANAD_RADIO_PLAYLIST && typeof global.SANAD_RADIO_PLAYLIST.getTracks === 'function'
-        ? global.SANAD_RADIO_PLAYLIST.getTracks()
-        : [
-            { title: 'المقطع 01 -- إذاعة سند', url: '/radio/track-01.mp3' },
-            { title: 'المقطع 02 -- إذاعة سند', url: '/radio/track-02.mp3' },
-            { title: 'المقطع 03 -- إذاعة سند', url: '/radio/track-03.mp3' }
-          ];
-
+    const channelsBar = document.getElementById('calmChannelsBar');
+    let currentChannel = plan.channels[0] || SANAD_AI_PLAN.channels[0];
+    let queue = plan.autoPlayFolderTracks ? [...plan.folderTracks] : [currentChannel.streamUrl || currentChannel.url];
     let idx = 0;
+
     let audio = document.getElementById('sanadCalmAudioEl');
     if (!audio) {
       audio = document.createElement('audio');
       audio.id = 'sanadCalmAudioEl';
-      audio.preload = 'none';
+      audio.preload = 'auto';
       hub.appendChild(audio);
     }
 
     const radioStatusEl = document.getElementById('calmRadioStatus');
+    const aiNoteEl = document.getElementById('calmAiAdvisorNote');
 
-    function playAt(nextIdx) {
-      if (!tracks.length) return;
-      idx = ((nextIdx % tracks.length) + tracks.length) % tracks.length;
-      const track = tracks[idx];
-      if (radioStatusEl) {
-        radioStatusEl.textContent = `${idx + 1}/${tracks.length}: ${track.title}`;
+    function buildChannelQueue(ch) {
+      const primary = ch && (ch.streamUrl || ch.url);
+      if (ch && /^https?:\/\//i.test(primary || '')) {
+        return [primary];
       }
-      audio.src = track.url;
-      audio.onended = () => playAt(idx + 1);
-      audio.onerror = () => {
-        if (tracks.length > 1) playAt(idx + 1);
-      };
-      audio.play().catch(() => {});
+      if (plan.autoPlayFolderTracks) {
+        const list = [];
+        if (primary && !plan.folderTracks.includes(primary)) list.push(primary);
+        for (const t of plan.folderTracks) {
+          if (!list.includes(t)) list.push(t);
+        }
+        return list.length ? list : ['/radio/track-01.mp3'];
+      }
+      return primary ? [primary] : ['/radio/track-01.mp3'];
     }
 
-    document.getElementById('calmRadioPlayBtn')?.addEventListener('click', () => playAt(idx));
-    document.getElementById('calmRadioNextBtn')?.addEventListener('click', () => playAt(idx + 1));
+    function renderChannelsButtons() {
+      if (!channelsBar) return;
+      channelsBar.innerHTML = plan.channels
+        .map(
+          (ch) => `
+          <button type="button" class="sanad-hub-ch ${ch.id === currentChannel.id ? 'is-selected' : ''}" data-ch-id="${ch.id}">
+            <strong>${ch.code}</strong> · ${ch.name}
+          </button>`
+        )
+        .join('');
+
+      channelsBar.querySelectorAll('.sanad-hub-ch').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = plan.channels.find((c) => c.id === btn.getAttribute('data-ch-id'));
+          if (!picked) return;
+          currentChannel = picked;
+          queue = buildChannelQueue(picked);
+          idx = 0;
+          renderChannelsButtons();
+          playAt(0, { forcedByUser: false });
+        });
+      });
+    }
+
+    function playAt(nextIdx, { forcedByUser = false } = {}) {
+      if (forcedByUser && plan.preventForcedSkip) {
+        if (aiNoteEl) {
+          aiNoteEl.textContent = 'مساعد SANAD AI: تم الإبقاء على التسلسل الطبيعي للبث وفق قاعدة preventForcedSkip.';
+        }
+        return;
+      }
+      if (!queue.length) return;
+      if (plan.sequentialNoMix) {
+        try {
+          audio.pause();
+        } catch (_) {}
+      }
+      idx = ((nextIdx % queue.length) + queue.length) % queue.length;
+      const trackUrl = queue[idx];
+      if (radioStatusEl) {
+        radioStatusEl.textContent = `${currentChannel.name} (${currentChannel.code}) • ${trackUrl}`;
+      }
+      audio.src = trackUrl;
+      audio.onended = () => playAt(idx + 1, { forcedByUser: false });
+      audio.onerror = () => {
+        const fallbackUrl = plan.folderTracks[0] || '/radio/track-01.mp3';
+        if (trackUrl !== fallbackUrl) {
+          if (aiNoteEl) {
+            aiNoteEl.textContent = `مساعد SANAD AI: تحويل تلقائي إلى المسار المعتمد ${fallbackUrl} دون خلط.`;
+          }
+          queue = [fallbackUrl];
+          playAt(0, { forcedByUser: false });
+        }
+      };
+      audio.play().catch(() => {
+        if (aiNoteEl) {
+          aiNoteEl.textContent = 'مساعد SANAD AI: اضغط تشغيل لتفعيل الصوت الفوري.';
+        }
+      });
+    }
+
+    renderChannelsButtons();
+
+    document.getElementById('calmRadioPlayBtn')?.addEventListener('click', () => playAt(idx, { forcedByUser: false }));
+    document.getElementById('calmRadioNextBtn')?.addEventListener('click', () => playAt(idx + 1, { forcedByUser: true }));
     document.getElementById('calmRadioStopBtn')?.addEventListener('click', () => {
       try {
         audio.pause();
       } catch (_) {}
-      if (radioStatusEl) radioStatusEl.textContent = 'تم إيقاف البث.';
+      if (radioStatusEl) radioStatusEl.textContent = `تم إيقاف ${currentChannel.name} مؤقتاً.`;
     });
 
     loadLivePrayerAndWeather();

@@ -4,10 +4,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#06101d" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="راديو سند • SANAD" />
+  <meta property="og:description" content="راديو سند -- بث دولي متواصل عبر الأقمار الصناعية والذكاء الاصطناعي." />
+  <meta property="og:url" content="https://my-server-t0s5.onrender.com/client?screen=client" />
+  <meta property="og:image" content="https://my-server-t0s5.onrender.com/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:image" content="https://my-server-t0s5.onrender.com/icon-512.png" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0</title>
+  <title>سند -- SANAD | البروتوكول والمحادثات (/client) v20.2.0</title>
   <script id="sanad-client-strict-isolation">
     (() => {
       'use strict';
@@ -145,10 +152,10 @@
       font-weight: 800;
       box-shadow: 0 4px 14px rgba(245, 158, 11, 0.32);
     }
-    .suite-link.share-badge {
-      background: rgba(16, 36, 64, 0.95);
-      border-color: rgba(103, 232, 249, 0.55);
-      color: #67e8f9;
+    .suite-link.wa-badge {
+      background: linear-gradient(135deg, #15803d, #166534);
+      border-color: rgba(134, 239, 172, 0.65);
+      color: #f0fdf4;
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -568,7 +575,7 @@
         <span id="clientLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name" data-i18n="brandTitle">سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0</h1>
+        <h1 class="brand-name" data-i18n="brandTitle">سند -- SANAD | البروتوكول والمحادثات (/client) v20.2.0</h1>
         <div class="brand-sub" data-i18n="brandSub">مراسلات فورية، إرفاق الملفات، مساعد سند الذكي، ومكالمات</div>
       </div>
     </div>
@@ -584,13 +591,13 @@
       <span class="pill guest-pill" id="clientSessionBadge">وضع ضيف / استعراض</span>
       <span class="pill" id="serverConnBadge">جاري الاتصال...</span>
       <a class="suite-link vip-top-btn" href="/onboarding?tier=VIP" id="topVipTriggerBtn">♛ VIP ($10)</a>
-      <button type="button" class="suite-link share-badge" id="shareIconScreenBtn" title="مشاركة الأيقونة وشاشة العملاء">
-        <span aria-hidden="true">⤴</span>
-        <span data-i18n="shareScreenBtn">مشاركة الأيقونة والشاشة</span>
+      <button type="button" class="suite-link wa-badge" id="shareIconScreenBtn" title="تحويل رابط راديو سند إلى واتساب">
+        <span aria-hidden="true">↗</span>
+        <span data-i18n="shareScreenBtn">تحويل إلى واتساب</span>
       </button>
       <a class="suite-link" href="/" data-i18n="navHome">الرئيسية</a>
       <a class="suite-link cta-link" href="/onboarding" id="topSubscribeLink" data-i18n="navSubscribe">اشترك الآن / بطاقة جديدة</a>
-      <a class="suite-link active" href="/client" data-i18n="navClient">مساحة البروتوكول</a>
+      <a class="suite-link active" href="/client" data-i18n="navClient">البروتوكول</a>
     </div>
   </header>
 
@@ -794,6 +801,7 @@
           <button type="button" class="ok" id="clientPlayStreamBtn">بث دولي متواصل</button>
           <button type="button" class="sky" id="clientNextStreamBtn">تحديث المسار</button>
           <button type="button" class="danger" id="clientStopStreamBtn">⏹ إيقاف</button>
+          <button type="button" class="sec" id="radioWhatsappShareBtn">واتساب ↗</button>
         </div>
       </div>
       <audio id="clientContinuousAudio" preload="auto" style="display:none;"></audio>
@@ -815,7 +823,7 @@
     <section id="tab-services" class="card hidden">
       <div class="gate-notice" id="servicesPromoGuide">
         <div>
-          <strong>مساحة الخدمات والرحلات والتصويت:</strong> يمكن تنظيم القنوات والخدمات المتخصصة في البروتوكول الرسمي حسب طلبك.
+          <strong>الخدمات والرحلات والتصويت:</strong> يمكن تنظيم القنوات والخدمات المتخصصة في البروتوكول الرسمي حسب طلبك.
         </div>
         <div class="row" style="margin:0;">
           <button type="button" class="sec" id="shuffleServicesBtn">تجديد العرض</button>
@@ -983,13 +991,13 @@
       const I18N = {
         ar: {
           dir: 'rtl',
-          brandTitle: 'سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0',
+          brandTitle: 'سند -- SANAD | البروتوكول والمحادثات (/client) v20.2.0',
           brandSub: 'مراسلات فورية، إرفاق الملفات، مساعد سند الذكي، ومكالمات',
           navHome: 'الرئيسية',
           navSubscribe: 'اشترك الآن / بطاقة جديدة',
-          navClient: 'مساحة البروتوكول',
-          shareScreenBtn: 'مشاركة الأيقونة والشاشة',
-          shareCopiedMsg: 'تم نسخ رابط شاشة العملاء والأيقونة بنجاح.',
+          navClient: 'البروتوكول',
+          shareScreenBtn: 'تحويل إلى واتساب',
+          shareCopiedMsg: 'تم فتح تحويل راديو سند إلى واتساب.',
           guestBadge: 'وضع ضيف / استعراض',
           authTitle: 'دخول المشترك وتفعيل البطاقة الرقمية',
           cardLabel: 'رقم البطاقة (8 أرقام تبدأ بـ 88 أو رقم خاص)',
@@ -1031,7 +1039,7 @@
           pollHeading: 'التصويت الذكي',
           bannerGuestTitle: 'بوابة الاشتراك وتفعيل البروتوكول المباشر',
           bannerGuestDesc: 'ابدأ بالحصول على رقمك وتفعيله خطوة واحدة، ثم تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك؛ بينما بقية القنوات منظمة في تبويبات واضحة.',
-          bannerMemberDesc: 'أنت الآن داخل مساحة البروتوكول والمحادثة الخاصة باشتراكك.',
+          bannerMemberDesc: 'أنت الآن داخل البروتوكول والمحادثة الخاصة باشتراكك.',
           focusAuthBtn: 'تفعيل بطاقة حالية',
           subscribeCta: 'اشترك وفعّل رقمك الآن',
           manageCardCta: 'إضافة رقم / إدارة الاشتراك',
@@ -1041,13 +1049,13 @@
         },
         en: {
           dir: 'ltr',
-          brandTitle: 'SANAD | Protocol & Chat Workspace (/client) v20.2.0',
+          brandTitle: 'SANAD | Protocol & Chat (/client) v20.2.0',
           brandSub: 'Instant messaging, file sharing, SANAD AI assistant & calls',
           navHome: 'Home',
           navSubscribe: 'Subscribe Now / New Card',
-          navClient: 'Protocol Space',
-          shareScreenBtn: 'Share Icon & Screen',
-          shareCopiedMsg: 'Client screen and icon link copied.',
+          navClient: 'Protocol',
+          shareScreenBtn: 'Share to WhatsApp',
+          shareCopiedMsg: 'Opening SANAD Radio share on WhatsApp.',
           guestBadge: 'Guest / Preview Mode',
           authTitle: 'Subscriber Sign-In & Digital Card Activation',
           cardLabel: 'Card Number (8 digits starting with 88 or custom ID)',
@@ -1354,7 +1362,7 @@
           if (addLineLink) addLineLink.textContent = currentLang === 'ar' ? '+ إضافة رقم / اشتراك ثاني' : '+ Add Second Line';
           if (toggleSectionsBtn) {
             toggleSectionsBtn.textContent = showExtraSectionsForMember
-              ? (currentLang === 'ar' ? 'العودة لشاشة البروتوكول فقط' : 'Protocol Only')
+              ? (currentLang === 'ar' ? 'العودة إلى البروتوكول فقط' : 'Protocol Only')
               : (currentLang === 'ar' ? 'إدارة الحساب والخدمات' : 'Account & Services');
           }
           if (logoutBtn) logoutBtn.textContent = currentLang === 'ar' ? 'خروج' : 'Sign Out';
@@ -1502,40 +1510,26 @@
         toastTimer = setTimeout(() => el.classList.add('hidden'), 5000);
       }
 
-      function buildClientShareLink() {
+      function buildRadioShareLink() {
         const url = new URL('/client', window.location.origin);
-        url.searchParams.set('screen', 'client');
-        if (session.cardNumber) {
-          url.searchParams.set('from', session.cardNumber);
-        }
+        url.searchParams.set('tab', 'tab-radio');
         return url.toString();
       }
 
-      async function handleShareIconAndScreen() {
-        const shareUrl = buildClientShareLink();
-        const iconUrl = new URL('/icon.svg', window.location.origin).toString();
-        const title = 'منظومة سند -- شاشة العملاء والأيقونة';
-        const text = `تفضل بالدخول إلى شاشة العملاء في منظومة سند:\n${shareUrl}\nأيقونة النظام: ${iconUrl}`;
+      function buildOfficialRadioMessage() {
+        const link = buildRadioShareLink();
+        return `راديو سند\nبث إذاعي دولي متواصل عبر الأقمار الصناعية والذكاء الاصطناعي.\n${link}`;
+      }
 
-        if (navigator.share) {
-          try {
-            await navigator.share({
-              title,
-              text,
-              url: shareUrl
-            });
-            return;
-          } catch (err) {
-            if (err && err.name === 'AbortError') return;
-          }
-        }
-
+      function shareRadioDirectlyToWhatsApp() {
+        const text = buildOfficialRadioMessage();
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
         try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(text);
-          }
-        } catch (_) {}
-        notifyUser('SANAD', `${tr('shareCopiedMsg')} (${shareUrl})`);
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+        } catch (_) {
+          window.location.href = waUrl;
+        }
+        notifyUser('راديو سند', tr('shareCopiedMsg'));
       }
 
       function syncRadioFrameRole() {
@@ -1820,7 +1814,8 @@
         }
       }
 
-      document.getElementById('shareIconScreenBtn')?.addEventListener('click', handleShareIconAndScreen);
+      document.getElementById('shareIconScreenBtn')?.addEventListener('click', shareRadioDirectlyToWhatsApp);
+      document.getElementById('radioWhatsappShareBtn')?.addEventListener('click', shareRadioDirectlyToWhatsApp);
 
       document.getElementById('aiAssistBtn').addEventListener('click', async () => {
         const prof = getProtocolProfile();

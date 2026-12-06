@@ -5,7 +5,9 @@
     protocol: {
       name: 'SRCP',
       version: '1.0',
-      segmentSpanSec: 180
+      segmentSpanSec: 180,
+      autoAdvance: true,
+      retryDelayMs: 350
     },
 
     sanadProgramQueue: [
@@ -107,10 +109,34 @@
         country: 'الدولي / اليمن',
         frequency: 'بث رقمي / قمر صناعي معتمد'
       }
-    ]
+    ],
+
+    resolveChannelStream(channelId, streamIndex = 0) {
+      const list = this.channels.filter((ch) => ch.enabled !== false);
+      if (!list.length) return null;
+      const ch = list.find((item) => item.id === channelId) || list[0];
+      const urls = Array.isArray(ch.urls) && ch.urls.length ? ch.urls : [];
+      if (!urls.length) return null;
+      const idx = ((Number(streamIndex) || 0) % urls.length + urls.length) % urls.length;
+      return {
+        channel: ch,
+        index: idx,
+        url: urls[idx]
+      };
+    }
   };
 
   Object.freeze(SANAD_RADIO_DATA.protocol);
+  SANAD_RADIO_DATA.sanadProgramQueue.forEach((item) => Object.freeze(item));
+  SANAD_RADIO_DATA.channels.forEach((ch) => {
+    if (Array.isArray(ch.urls)) Object.freeze(ch.urls);
+    Object.freeze(ch);
+  });
+  SANAD_RADIO_DATA.contractedFrequencies.forEach((freq) => Object.freeze(freq));
+  Object.freeze(SANAD_RADIO_DATA.sanadProgramQueue);
+  Object.freeze(SANAD_RADIO_DATA.channels);
+  Object.freeze(SANAD_RADIO_DATA.contractedFrequencies);
+
   window.SANAD_RADIO_DATA = SANAD_RADIO_DATA;
   window.SANAD_RADIO_CHANNELS = SANAD_RADIO_DATA.channels.map((ch) => Object.assign({}, ch));
 })();

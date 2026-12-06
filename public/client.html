@@ -57,7 +57,7 @@
       --sky: #0284c7;
       --ok: #15803d;
       --warn: #b45309;
-      --danger: #b91c1c;
+      --danger: #dc2626;
       --lady: #be185d;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -221,7 +221,6 @@
     .protocol-bar.lady-mode .protocol-title { color: #fbcfe8; }
     .protocol-meta { font-size: 12px; color: #cbd5e1; margin: 0; line-height: 1.5; }
 
-    /* سُلّم البطاقات والقنوات الذكي في شاشة العملاء */
     .vip-deck-card {
       background: linear-gradient(145deg, rgba(245, 158, 11, 0.14), rgba(11, 25, 45, 0.98) 55%, rgba(6, 182, 212, 0.12));
       border: 1px solid rgba(251, 191, 36, 0.48);
@@ -460,7 +459,7 @@
     button.gold { background: var(--gold); }
     button.sky { background: var(--sky); }
     button.ok { background: var(--ok); }
-    button.danger { background: var(--danger); }
+    button.danger { background: var(--danger); border: 1px solid #fca5a5; }
     button.lady { background: var(--lady); }
 
     .chat-box {
@@ -597,7 +596,6 @@
       </div>
     </section>
 
-    <!-- سُلّم البطاقات والقنوات الذكي في شاشة العملاء -->
     <section class="vip-deck-card" id="smartTierLadderSection" aria-label="سُلّم بطاقات وقنوات سند">
       <div class="vip-deck-header">
         <div>
@@ -767,14 +765,14 @@
       <h2 class="sec-title">SANAD AI · راديو سند المباشر المتواصل والترددات (24/7)</h2>
       <div class="onair-strip">
         <div>
-          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">خط البث الإذاعي المتسلسل (واحد ورا واحد تلقائياً ويعيد من البداية)</div>
-          <div style="font-size:14px;font-weight:800;color:#f8fafc;margin-top:2px;" id="clientActiveStreamName">إذاعة القرآن الكريم من مكة المكرمة -- بث حي</div>
-          <div style="font-size:12px;color:#67e8f9;margin-top:2px;" id="clientActiveStreamMeta">السعودية • SAT 11765 H / LIVE</div>
+          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">خط البث الإذاعي المتسلسل لراديو سند</div>
+          <div style="font-size:14px;font-weight:800;color:#f8fafc;margin-top:2px;" id="clientActiveStreamName">راديو سند -- البث المتواصل</div>
+          <div style="font-size:12px;color:#67e8f9;margin-top:2px;" id="clientActiveStreamMeta">الدولي / اليمن • بث رقمي / قمر صناعي معتمد</div>
         </div>
         <div class="row" style="margin:0;">
           <button type="button" class="ok" id="clientPlayStreamBtn">بث حي متواصل</button>
           <button type="button" class="sky" id="clientNextStreamBtn">الموجة التالية</button>
-          <button type="button" class="sec" id="clientStopStreamBtn">إيقاف</button>
+          <button type="button" class="danger" id="clientStopStreamBtn">⏹ إيقاف</button>
         </div>
       </div>
       <audio id="clientContinuousAudio" preload="auto" style="display:none;"></audio>
@@ -784,7 +782,7 @@
       <div class="box-soft" style="padding:0;overflow:hidden;margin-bottom:0;">
         <iframe
           id="sanadRadioWidgetFrame"
-          src="/client/sanad-radio-widget.html?view=client&admin=0"
+          src="/client/sanad-radio-widget.html?view=client&admin=0&onlySanad=1"
           title="راديو سند المباشر"
           loading="lazy"
           allow="autoplay"
@@ -857,10 +855,42 @@
       const LANG_STORAGE_KEY = 'sanad_lang';
 
       const CLIENT_BROADCAST_QUEUE = [
-        { name: 'إذاعة القرآن الكريم من مكة المكرمة -- بث حي', country: 'السعودية', freq: 'SAT 11765 H / LIVE', url: '/radio/track-01.mp3' },
-        { name: 'القرآن من مكة المكرمة -- البث الحي', country: 'السعودية', freq: 'SAT 12149 H / LIVE', url: '/radio/track-02.mp3' },
-        { name: 'قناة القرآن الكريم، القاهرة -- البث الحي', country: 'مصر', freq: 'NILESAT 11766 H / LIVE', url: '/radio/track-03.mp3' },
-        { name: 'الأغاني العربية الشرقية -- بث متواصل', country: 'دولي / أقمار صناعية', freq: 'SAT / EASTERN', url: '/radio/track-04.mp3' }
+        {
+          id: 'sanad-main-wave',
+          category: 'sanad',
+          name: 'راديو سند -- البث المتواصل (المقطع 01)',
+          country: 'الدولي / اليمن',
+          freq: 'بث رقمي / قمر صناعي معتمد',
+          url: '/radio/track-01.mp3',
+          urls: ['/radio/track-01.mp3', '/radio/track-02.mp3', '/radio/track-03.mp3', '/radio/track-04.mp3']
+        },
+        {
+          id: 'sanad-main-wave-02',
+          category: 'sanad',
+          name: 'راديو سند -- البث المتواصل (المقطع 02)',
+          country: 'الدولي / اليمن',
+          freq: 'بث رقمي / قمر صناعي معتمد',
+          url: '/radio/track-02.mp3',
+          urls: ['/radio/track-02.mp3', '/radio/track-03.mp3', '/radio/track-04.mp3', '/radio/track-01.mp3']
+        },
+        {
+          id: 'sanad-main-wave-03',
+          category: 'sanad',
+          name: 'راديو سند -- البث المتواصل (المقطع 03)',
+          country: 'الدولي / اليمن',
+          freq: 'بث رقمي / قمر صناعي معتمد',
+          url: '/radio/track-03.mp3',
+          urls: ['/radio/track-03.mp3', '/radio/track-04.mp3', '/radio/track-01.mp3', '/radio/track-02.mp3']
+        },
+        {
+          id: 'sanad-main-wave-04',
+          category: 'sanad',
+          name: 'راديو سند -- البث المتواصل (المقطع 04)',
+          country: 'الدولي / اليمن',
+          freq: 'بث رقمي / قمر صناعي معتمد',
+          url: '/radio/track-04.mp3',
+          urls: ['/radio/track-04.mp3', '/radio/track-01.mp3', '/radio/track-02.mp3', '/radio/track-03.mp3']
+        }
       ];
 
       const TIER_LADDER = [
@@ -1150,12 +1180,12 @@
         box.innerHTML = CLIENT_BROADCAST_QUEUE.map((item, i) => `
           <div class="ch-row">
             <div>
-              <strong>${esc(item.name)}</strong> ${i === clientStreamIdx ? '<span class="pill">في البث الآن</span>' : ''}
+              <strong>${esc(item.name)}</strong> ${i === clientStreamIdx && clientStreamPlaying ? '<span class="pill ok-pill">يبث الآن</span>' : ''}
               <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">
                 الدولة: <strong style="color:#e2e8f0;">${esc(item.country)}</strong> • التردد: <span class="ltr" style="color:#67e8f9;">${esc(item.freq)}</span>
               </div>
             </div>
-            <button type="button" class="ok" data-c-play="${i}" style="padding:5px 10px;font-size:11.5px;">بث متواصل</button>
+            <button type="button" class="ok" data-c-play="${i}" style="padding:5px 10px;font-size:11.5px;">تشغيل</button>
           </div>
         `).join('');
         box.querySelectorAll('[data-c-play]').forEach((btn) => {
@@ -1168,20 +1198,19 @@
         const item = CLIENT_BROADCAST_QUEUE[clientStreamIdx];
         document.getElementById('clientActiveStreamName').textContent = item.name;
         document.getElementById('clientActiveStreamMeta').textContent = `${item.country} • ${item.freq}`;
+        clientStreamPlaying = true;
         renderClientBroadcastList();
 
         const audio = document.getElementById('clientContinuousAudio');
-        clientStreamPlaying = true;
         if (!audio) return;
         audio.onended = () => {
           if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
         };
         audio.onerror = () => {
-          if (clientStreamPlaying) {
-            setTimeout(() => {
-              if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
-            }, 350);
-          }
+          if (!clientStreamPlaying) return;
+          setTimeout(() => {
+            if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
+          }, 350);
         };
         try {
           audio.pause();
@@ -1202,6 +1231,7 @@
             audio.load();
           } catch (_) {}
         }
+        renderClientBroadcastList();
       }
 
       function tr(key) {
@@ -1526,7 +1556,9 @@
           frame.contentWindow.postMessage({
             type: 'SANAD_VIEW_CONTEXT',
             role: 'client',
-            isAdmin: false
+            isAdmin: false,
+            isOnboarding: !session.authenticated,
+            onlySanad: !session.authenticated
           }, '*');
         } catch (_) {}
       }
@@ -1536,7 +1568,7 @@
         if (!frame) return;
         const current = frame.getAttribute('src') || '';
         if (!current) {
-          frame.setAttribute('src', '/client/sanad-radio-widget.html?view=client&admin=0');
+          frame.setAttribute('src', '/client/sanad-radio-widget.html?view=client&admin=0&onlySanad=1');
         } else {
           syncRadioFrameRole();
         }

@@ -96,113 +96,22 @@ const DEFAULT_TIER_CATALOG = {
   }
 };
 
-// --- بروتوكول البلدان والأسعار ---
 const COUNTRY_PRICING_RULES = {
-  YE: {
-    countryCode: 'YE',
-    countryName: 'اليمن',
-    freeBasicInCountry: true,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  SA: {
-    countryCode: 'SA',
-    countryName: 'السعودية',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  AE: {
-    countryCode: 'AE',
-    countryName: 'الإمارات',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  QA: {
-    countryCode: 'QA',
-    countryName: 'قطر',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  KW: {
-    countryCode: 'KW',
-    countryName: 'الكويت',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  BH: {
-    countryCode: 'BH',
-    countryName: 'البحرين',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  OM: {
-    countryCode: 'OM',
-    countryName: 'عُمان',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  EG: {
-    countryCode: 'EG',
-    countryName: 'مصر',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  JO: {
-    countryCode: 'JO',
-    countryName: 'الأردن',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  TR: {
-    countryCode: 'TR',
-    countryName: 'تركيا',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  US: {
-    countryCode: 'US',
-    countryName: 'الولايات المتحدة',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  GB: {
-    countryCode: 'GB',
-    countryName: 'المملكة المتحدة',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  DE: {
-    countryCode: 'DE',
-    countryName: 'ألمانيا',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  FR: {
-    countryCode: 'FR',
-    countryName: 'فرنسا',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  },
-  CN: {
-    countryCode: 'CN',
-    countryName: 'الصين',
-    freeBasicInCountry: false,
-    priceMultiplier: 1.0,
-    currency: 'USD'
-  }
+  YE: { countryCode: 'YE', countryName: 'اليمن', freeBasicInCountry: true, priceMultiplier: 1.0, currency: 'USD' },
+  SA: { countryCode: 'SA', countryName: 'السعودية', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  AE: { countryCode: 'AE', countryName: 'الإمارات', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  QA: { countryCode: 'QA', countryName: 'قطر', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  KW: { countryCode: 'KW', countryName: 'الكويت', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  BH: { countryCode: 'BH', countryName: 'البحرين', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  OM: { countryCode: 'OM', countryName: 'عُمان', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  EG: { countryCode: 'EG', countryName: 'مصر', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  JO: { countryCode: 'JO', countryName: 'الأردن', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  TR: { countryCode: 'TR', countryName: 'تركيا', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  US: { countryCode: 'US', countryName: 'الولايات المتحدة', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  GB: { countryCode: 'GB', countryName: 'المملكة المتحدة', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  DE: { countryCode: 'DE', countryName: 'ألمانيا', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  FR: { countryCode: 'FR', countryName: 'فرنسا', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' },
+  CN: { countryCode: 'CN', countryName: 'الصين', freeBasicInCountry: false, priceMultiplier: 1.0, currency: 'USD' }
 };
 
 function resolveCountryPricing(rawCountry) {
@@ -242,7 +151,6 @@ function normalizeSegment(rawSegment) {
   return 'STANDARD';
 }
 
-// --- تحميل المساعدات والتحقق ---
 function normalizeFallbackSession(candidate) {
   if (!candidate || typeof candidate !== 'object') return null;
   return candidate;
@@ -250,19 +158,10 @@ function normalizeFallbackSession(candidate) {
 
 async function fallbackResolveSession(store, lookupKey) {
   if (!lookupKey) return null;
-
-  if (store && typeof store.findSession === 'function') {
-    return normalizeFallbackSession(await store.findSession(lookupKey));
-  }
-  if (store && typeof store.getSession === 'function') {
-    return normalizeFallbackSession(await store.getSession(lookupKey));
-  }
-  if (store && typeof store.findById === 'function') {
-    return normalizeFallbackSession(await store.findById(lookupKey));
-  }
-  if (store instanceof Map) {
-    return normalizeFallbackSession(store.get(lookupKey));
-  }
+  if (store && typeof store.findSession === 'function') return normalizeFallbackSession(await store.findSession(lookupKey));
+  if (store && typeof store.getSession === 'function') return normalizeFallbackSession(await store.getSession(lookupKey));
+  if (store && typeof store.findById === 'function') return normalizeFallbackSession(await store.findById(lookupKey));
+  if (store instanceof Map) return normalizeFallbackSession(store.get(lookupKey));
   if (store && typeof store === 'object' && Object.prototype.hasOwnProperty.call(store, lookupKey)) {
     return normalizeFallbackSession(store[lookupKey]);
   }
@@ -275,24 +174,15 @@ function loadSafeSessionHelper() {
     '../../services/safeSessionHelper',
     path.join(process.cwd(), 'services', 'safeSessionHelper.js')
   ];
-
   for (const modPath of candidates) {
     try {
       const loaded = require(modPath);
-      if (loaded && typeof loaded.resolveSession === 'function') {
-        return loaded;
-      }
+      if (loaded && typeof loaded.resolveSession === 'function') return loaded;
     } catch (err) {
-      if (!err || err.code !== 'MODULE_NOT_FOUND') {
-        throw err;
-      }
+      if (!err || err.code !== 'MODULE_NOT_FOUND') throw err;
     }
   }
-
-  return {
-    resolveSession: fallbackResolveSession,
-    normalizeCandidate: normalizeFallbackSession
-  };
+  return { resolveSession: fallbackResolveSession, normalizeCandidate: normalizeFallbackSession };
 }
 
 function loadMessageFolderService() {
@@ -301,20 +191,14 @@ function loadMessageFolderService() {
     '../../services/messageFolderService',
     path.join(process.cwd(), 'services', 'messageFolderService.js')
   ];
-
   for (const modPath of candidates) {
     try {
       const loaded = require(modPath);
-      if (loaded && typeof loaded.listMessagesByFolder === 'function') {
-        return loaded;
-      }
+      if (loaded && typeof loaded.listMessagesByFolder === 'function') return loaded;
     } catch (err) {
-      if (!err || err.code !== 'MODULE_NOT_FOUND') {
-        throw err;
-      }
+      if (!err || err.code !== 'MODULE_NOT_FOUND') throw err;
     }
   }
-
   return {
     DEFAULT_FOLDERS: ['inbox', 'alerts', 'sent', 'starred', 'archive'],
     normalizeFolder: (f) => {
@@ -333,9 +217,7 @@ function loadMessageFolderService() {
       return 'inbox';
     },
     listMessagesByFolder: (messages = [], folder = 'inbox') => {
-      const target = ['inbox', 'alerts', 'sent', 'starred', 'archive'].includes(
-        String(folder || '').trim().toLowerCase()
-      )
+      const target = ['inbox', 'alerts', 'sent', 'starred', 'archive'].includes(String(folder || '').trim().toLowerCase())
         ? String(folder || '').trim().toLowerCase()
         : 'inbox';
       return (Array.isArray(messages) ? messages : [])
@@ -365,13 +247,8 @@ function fallbackValidateContact({ email, phone }) {
   const phoneValid = digits.length >= 7 && digits.length <= 15;
 
   if (!emailValid && !phoneValid) {
-    return {
-      ok: false,
-      code: 'CONTACT_REQUIRED',
-      message: 'يجب إدخال بريد إلكتروني صحيح أو رقم جوال صحيح.'
-    };
+    return { ok: false, code: 'CONTACT_REQUIRED', message: 'يجب إدخال بريد إلكتروني صحيح أو رقم جوال صحيح.' };
   }
-
   return {
     ok: true,
     email: emailValid ? cleanEmail : '',
@@ -382,17 +259,15 @@ function fallbackValidateContact({ email, phone }) {
 }
 
 function safeNormalizeEmail(email) {
-  if (validators && typeof validators.normalizeEmail === 'function') {
-    return validators.normalizeEmail(email);
-  }
-  return String(email || '').trim().toLowerCase();
+  return validators && typeof validators.normalizeEmail === 'function'
+    ? validators.normalizeEmail(email)
+    : String(email || '').trim().toLowerCase();
 }
 
 function safeNormalizePhone(phone) {
-  if (validators && typeof validators.normalizePhone === 'function') {
-    return validators.normalizePhone(toAsciiDigits(phone));
-  }
-  return toAsciiDigits(phone).trim();
+  return validators && typeof validators.normalizePhone === 'function'
+    ? validators.normalizePhone(toAsciiDigits(phone))
+    : toAsciiDigits(phone).trim();
 }
 
 function safeValidateContact(input) {
@@ -405,7 +280,6 @@ function safeValidateContact(input) {
   return fallbackValidateContact(input || {});
 }
 
-// --- دوال الحالة والأكواد والجلسات ---
 function ensureClientState() {
   state.freeClaimsByEmail = state.freeClaimsByEmail || {};
   state.freeClaimsByPhone = state.freeClaimsByPhone || {};
@@ -419,19 +293,15 @@ function getTierCatalog() {
   return TIER_CATALOG && typeof TIER_CATALOG === 'object' ? TIER_CATALOG : DEFAULT_TIER_CATALOG;
 }
 
-// الرقم من 8 أرقام يبدأ بـ 88 متبوعاً بـ 6 أرقام
 function generateUniqueCardNumber(cardsObj) {
   for (let i = 0; i < MAX_CARD_GENERATION_ATTEMPTS; i += 1) {
     const suffix = String(crypto.randomInt(100000, 1000000));
     const cardNumber = `88${suffix}`;
-    if (!cardsObj || !cardsObj[cardNumber]) {
-      return cardNumber;
-    }
+    if (!cardsObj || !cardsObj[cardNumber]) return cardNumber;
   }
   return `88${String(Date.now()).slice(-6)}`;
 }
 
-// كود التفعيل من 4 أرقام
 function generateFourDigitCode() {
   return String(crypto.randomInt(1000, 10000));
 }
@@ -461,6 +331,7 @@ function ensureCardOtpWindow(card, nowMs = Date.now()) {
   if (!card.activated && Number(card.codeExpiresAt) < nowMs) {
     card.codeExpiresAt = nowMs + OTP_EXTENSION_TTL_MS;
     card.codeExtensionsCount = Number(card.codeExtensionsCount || 0) + 1;
+    card.codeExtendedAt = new Date(nowMs).toISOString();
     changed = true;
   }
   return changed;
@@ -473,9 +344,7 @@ function cleanDeviceId(rawId) {
 
 function readQueryParam(query, key) {
   if (!query) return '';
-  if (typeof query.get === 'function') {
-    return String(query.get(key) || '').trim();
-  }
+  if (typeof query.get === 'function') return String(query.get(key) || '').trim();
   return String(query[key] || '').trim();
 }
 
@@ -487,9 +356,7 @@ function filterMessagesForSubscriber(messages, subscriberCard) {
   return list.filter((m) => {
     if (!m || typeof m !== 'object') return false;
     const senderCard = normalizeCardNumber(m.senderCardNumber || m.senderCard || '');
-    const recipientCard = normalizeCardNumber(
-      m.recipientCardNumber || m.targetCardNumber || m.calleeCard || ''
-    );
+    const recipientCard = normalizeCardNumber(m.recipientCardNumber || m.targetCardNumber || m.calleeCard || '');
     if (!senderCard && !recipientCard) return true;
     return senderCard === cleanCard || recipientCard === cleanCard;
   });
@@ -499,9 +366,7 @@ function sanitizeAudioData(rawAudio) {
   const str = String(rawAudio || '').trim();
   if (!str) return '';
   if (str.length > MAX_AUDIO_DATA_CHARS) return null;
-  if (!/^data:audio\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
-    return '';
-  }
+  if (!/^data:audio\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) return '';
   return str;
 }
 
@@ -509,9 +374,7 @@ function sanitizeAttachmentData(rawData) {
   const str = String(rawData || '').trim();
   if (!str) return '';
   if (str.length > MAX_ATTACHMENT_DATA_CHARS) return null;
-  if (!/^data:[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
-    return '';
-  }
+  if (!/^data:[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) return '';
   return str;
 }
 
@@ -521,10 +384,9 @@ function sanitizeFileName(rawName) {
 }
 
 async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
-  const helper =
-    injectedHelper && typeof injectedHelper.resolveSession === 'function'
-      ? injectedHelper
-      : safeSessionHelper;
+  const helper = injectedHelper && typeof injectedHelper.resolveSession === 'function'
+    ? injectedHelper
+    : safeSessionHelper;
 
   const cleanToken = String(token || '').trim();
   const cleanCard = normalizeCardNumber(cardNumber);
@@ -559,7 +421,6 @@ async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
   return null;
 }
 
-// --- معالج مسارات العميل ---
 async function handleClientApi({
   req,
   pathname,
@@ -586,6 +447,34 @@ async function handleClientApi({
         maxAudioBytesApprox: MAX_AUDIO_DATA_CHARS,
         maxAttachmentBytesApprox: MAX_ATTACHMENT_DATA_CHARS
       }
+    });
+  }
+
+  if (pathname === '/api/client/otp/status' && method === 'GET') {
+    ensureClientState();
+    const cleanCard = normalizeCardNumber(readQueryParam(query, 'cardNumber'));
+    const forceExtend = ['1', 'true', 'yes'].includes(readQueryParam(query, 'extend').toLowerCase());
+    if (!cleanCard || !CARD_NUMBER_REGEX.test(cleanCard)) {
+      return sendJson(400, { ok: false, message: 'رقم البطاقة غير صحيح.' });
+    }
+    const card = state.cards[cleanCard];
+    if (!card) {
+      return sendJson(404, { ok: false, message: 'البطاقة غير موجودة.' });
+    }
+    const nowMs = Date.now();
+    let changed = ensureCardOtpWindow(card, nowMs);
+    if (forceExtend && !card.activated) {
+      card.codeExpiresAt = nowMs + OTP_EXTENSION_TTL_MS;
+      card.codeExtensionsCount = Number(card.codeExtensionsCount || 0) + 1;
+      card.codeExtendedAt = new Date(nowMs).toISOString();
+      changed = true;
+    }
+    if (changed) saveState();
+    return sendJson(200, {
+      ok: true,
+      cardNumber: cleanCard,
+      activated: Boolean(card.activated),
+      otpPolicy: buildOtpMeta(card, nowMs)
     });
   }
 
@@ -694,8 +583,8 @@ async function handleClientApi({
       }
 
       const nowMs = Date.now();
-      const cardNumber = generateUniqueCardNumber(state.cards); // 8 أرقام (يبدأ بـ 88)
-      const code = generateFourDigitCode(); // كود تفعيل من 4 أرقام
+      const cardNumber = generateUniqueCardNumber(state.cards);
+      const code = generateFourDigitCode();
       const essInfo = catalog.ESS || DEFAULT_TIER_CATALOG.ESS;
 
       const cardRecord = {
@@ -712,6 +601,8 @@ async function handleClientApi({
         subscriberName,
         email: normEmail || null,
         phone: contactCheck.phone || null,
+        primaryChannel: contactCheck.primaryChannel,
+        targetAddress: contactCheck.targetAddress,
         version: MODULE_VERSION,
         codeIssuedAt: new Date(nowMs).toISOString(),
         codeExpiresAt: nowMs + OTP_INITIAL_TTL_MS,
@@ -725,6 +616,23 @@ async function handleClientApi({
       if (normPhone) state.freeClaimsByPhone[normPhone] = cardNumber;
       if (deviceId) state.freeClaimsByDevice[deviceId] = cardNumber;
 
+      let dispatchInfo = null;
+      if (typeof sendAutoPbxWelcome === 'function') {
+        try {
+          dispatchInfo = await sendAutoPbxWelcome({
+            cardNumber,
+            code,
+            subscriberName,
+            segment,
+            email: normEmail,
+            phone: contactCheck.phone,
+            primaryChannel: contactCheck.primaryChannel,
+            targetAddress: contactCheck.targetAddress,
+            eventType: 'CODE_ISSUED'
+          });
+        } catch (_) {}
+      }
+
       saveState();
 
       return sendJson(200, {
@@ -734,7 +642,8 @@ async function handleClientApi({
         segment,
         country: countryRule,
         otpPolicy: buildOtpMeta(cardRecord, nowMs),
-        message: 'تم إصدار رقمك القياسي (8 أرقام) مع كود تفعيل من 4 أرقام وصلاحية 5 دقائق قابلة للتمديد 5 دقائق إضافية.',
+        dispatchInfo,
+        message: 'تم إصدار رقمك (8 أرقام) وكود التفعيل (4 أرقام) وصلاحية 5 دقائق مع تمديد تلقائي 5 دقائق إضافية.',
         card: {
           cardNumber,
           code,

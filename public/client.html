@@ -184,6 +184,10 @@
       justify-content: space-between;
       gap: 8px;
     }
+    .plan-card.current-tier {
+      border-color: #2dd4bf;
+      box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.25);
+    }
     .plan-price { font-size: 16px; font-weight: 900; color: #fde68a; }
     .ch-btn {
       display: flex;
@@ -367,12 +371,12 @@
 
     <!-- القسم الثانوي: الباقات والترقيات -->
     <section id="tab-plans" class="card hidden">
-      <h2 class="sec-title" style="color:#fde68a;">الباقات والترقيات (قسم ثانوي)</h2>
+      <h2 class="sec-title" style="color:#fde68a;">الباقات والترقيات (قسم فرعي)</h2>
       <div class="box-soft">
-        اختر الفئة أو الترقية المناسبة لخطك عند الحاجة، بينما تبقى مساحة الشات والبروتوكول هي الواجهة الافتراضية الأساسية.
+        اختر الفئة أو الترقية المناسبة لخطك عند الحاجة، بينما تبقى مساحة الشات والبروتوكول هي الواجهة الرئيسية الأولى.
       </div>
       <div class="grid-4" id="plansGrid">
-        <div class="plan-card">
+        <div class="plan-card" data-plan-card="POP">
           <div>
             <div style="font-weight:800;">الفئة الأساسية • POP</div>
             <div class="plan-price ltr">$1.00</div>
@@ -380,7 +384,7 @@
           </div>
           <button type="button" class="sec" data-select-tier="POP">تفعيل / تحديد POP</button>
         </div>
-        <div class="plan-card">
+        <div class="plan-card" data-plan-card="BET">
           <div>
             <div style="font-weight:800;">قناة الأعمال • BET</div>
             <div class="plan-price ltr">$2.50</div>
@@ -388,7 +392,7 @@
           </div>
           <button type="button" class="sky" data-select-tier="BET">ترقية إلى $2.5</button>
         </div>
-        <div class="plan-card">
+        <div class="plan-card" data-plan-card="T3">
           <div>
             <div style="font-weight:800;">قناة الشركات • T3</div>
             <div class="plan-price ltr">$5.00</div>
@@ -396,7 +400,7 @@
           </div>
           <button type="button" class="sky" data-select-tier="T3">ترقية إلى $5</button>
         </div>
-        <div class="plan-card" style="border-color:rgba(251,191,36,0.45);">
+        <div class="plan-card" data-plan-card="VIP" style="border-color:rgba(251,191,36,0.45);">
           <div>
             <div style="font-weight:800;color:#fde68a;">باقة كبار المشتركين • VIP</div>
             <div class="plan-price ltr">$10.00</div>
@@ -509,6 +513,7 @@
 
       let currentChannel = '';
       let ws = null;
+      const recentlySentIds = new Set();
 
       let account = {
         activated: true,
@@ -593,6 +598,18 @@
         return account.lines[account.activeLineIndex] || account.lines[0] || { cardNumber: '88100001', code: '4019', tier: 'POP' };
       }
 
+      function syncPlansHighlight() {
+        const active = getActiveLine();
+        const currentTier = String(active.tier || 'POP').toUpperCase();
+        document.querySelectorAll('[data-plan-card]').forEach((card) => {
+          card.classList.toggle('current-tier', card.getAttribute('data-plan-card') === currentTier);
+        });
+        const msgEl = document.getElementById('planActionMsg');
+        if (msgEl) {
+          msgEl.textContent = `الفئة الحالية للخط ${active.cardNumber}: ${currentTier}.`;
+        }
+      }
+
       function syncHeader() {
         const active = getActiveLine();
         document.getElementById('hdrName').textContent = account.subscriberName || 'مشترك سند';
@@ -612,6 +629,7 @@
             account.activeLineIndex = Number(ch.getAttribute('data-idx') || 0);
             saveAcc();
             syncHeader();
+            syncPlansHighlight();
             renderMessages();
           });
         });
@@ -630,6 +648,7 @@
         ALL_TABS.forEach((id) => {
           document.getElementById(id).classList.toggle('hidden', id !== validTarget);
         });
+        if (validTarget === 'tab-plans') syncPlansHighlight();
         if (validTarget === 'tab-services' || validTarget === 'tab-business') renderServices();
       }
 
@@ -651,6 +670,7 @@
           active.tier = tier;
           saveAcc();
           syncHeader();
+          syncPlansHighlight();
           document.getElementById('planActionMsg').textContent = `تم تحديث فئة الخط ${active.cardNumber} إلى ${tier}. يمكنك العودة إلى الشات مباشرة.`;
         });
       });
@@ -680,6 +700,7 @@
         document.getElementById('activePeerTitle').textContent = appState.activeThread.title;
         switchToTab('tab-chats');
         syncHeader();
+        syncPlansHighlight();
         renderPeers();
         renderMessages();
         const notice = document.getElementById('resetNoticeBox');
@@ -722,6 +743,7 @@
         document.getElementById('extraNumberInp').value = '';
         document.getElementById('extraLabelInp').value = '';
         syncHeader();
+        syncPlansHighlight();
         renderPeers();
         renderMessages();
       });
@@ -780,7 +802,9 @@
           return;
         }
         feed.innerHTML = list.map((m) => {
-          const trText = m.formalTranslation || localFormalTranslation(m.text, trLang);
+          const trText = m.targetLang === trLang && m.formalTranslation
+            ? m.formalTranslation
+            : localFormalTranslation(m.text, trLang);
           return `
             <div class="bubble ${m.senderId === active.cardNumber ? 'mine' : ''}">
               <div style="font-weight:700;font-size:12px;color:#5eead4;">${esc(m.senderName || m.senderId)}</div>
@@ -813,8 +837,12 @@
           if (d && d.ok && d.translatedText) formalTr = d.translatedText;
         } catch (_) {}
 
+        const msgId = 'msg-' + Date.now();
+        recentlySentIds.add(msgId);
+        setTimeout(() => recentlySentIds.delete(msgId), 10000);
+
         const message = {
-          id: 'msg-' + Date.now(),
+          id: msgId,
           threadId: appState.activeThread.id,
           senderId: active.cardNumber,
           senderName: account.subscriberName || active.cardNumber,
@@ -1005,9 +1033,10 @@
                 renderServices();
               }
               if (pkt.type === 'chat_message' && pkt.message) {
-                const active = getActiveLine();
-                if (pkt.message.senderId !== active.cardNumber) {
-                  appState.messages.push(pkt.message);
+                const msg = pkt.message;
+                const exists = recentlySentIds.has(msg.id) || appState.messages.some((m) => m.id === msg.id);
+                if (!exists) {
+                  appState.messages.push(msg);
                   saveState();
                   renderMessages();
                 }
@@ -1020,9 +1049,12 @@
       async function boot() {
         applyLanguage();
         syncHeader();
+        syncPlansHighlight();
         renderPeers();
         renderMessages();
-        switchToTab('tab-chats');
+        const params = new URLSearchParams(window.location.search || '');
+        const initialTab = params.get('tab') || 'tab-chats';
+        switchToTab(initialTab);
         try {
           const res = await fetch('/api/status', { cache: 'no-store' });
           const data = await res.json();

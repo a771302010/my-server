@@ -1,34 +1,16 @@
 (() => {
   'use strict';
 
-  const FALLBACK_DATA = {
-    mediaFiles: [
-      { id: 'media-01', title: 'مقطع صوتي رئيسي (MP3)', type: 'audio', url: '/radio/track-01.mp3' }
-    ],
-    channels: [
-      {
-        id: 'sanad-live-main',
-        code: 'SND-01',
-        name: 'راديو سند الرئيسي',
-        sub: 'البث الرئيسي المستمر',
-        country: 'INTL / YE',
-        frequency: 'بث رقمي / قمر صناعي معتمد',
-        partner: 'منظومة سند',
-        urls: ['/radio/track-01.mp3', '/api/radio/stream?ch=sanad-live-main']
-      }
-    ]
-  };
-
-  function getStore() {
-    return window.SANAD_RADIO_DATA || FALLBACK_DATA;
+  function getData() {
+    return window.SANAD_RADIO_DATA || { mediaFiles: [], channels: [] };
   }
 
-  function setStatus(text) {
+  function setStatus(msg) {
     const el = document.getElementById('sanadRadioStatusEl');
-    if (el) el.textContent = text;
+    if (el) el.textContent = msg;
   }
 
-  function stopAllMedia() {
+  function stopAll() {
     const audio = document.getElementById('sanadRadioAudioEl');
     const video = document.getElementById('sanadRadioVideoEl');
     if (audio) {
@@ -39,110 +21,103 @@
     }
   }
 
-  function isVideoUrl(url) {
+  function isVideo(url) {
     return /\.(mp4|webm|ogg)(\?|#|$)/i.test(String(url || '').trim());
   }
 
-  function playMediaUrl(url, label, idx = 0, fallbackList = []) {
-    const cleanUrl = String(url || '').trim();
-    if (!cleanUrl) return;
+  function playSource(url, title, list = [], idx = 0) {
+    const clean = String(url || '').trim();
+    if (!clean) return;
+    stopAll();
 
-    stopAllMedia();
-    const useVideo = isVideoUrl(cleanUrl);
+    const videoMode = isVideo(clean);
     const audio = document.getElementById('sanadRadioAudioEl');
     const video = document.getElementById('sanadRadioVideoEl');
-    const player = useVideo ? video : audio;
+    if (video) video.style.display = videoMode ? 'block' : 'none';
+    if (audio) audio.style.display = videoMode ? 'none' : 'block';
 
-    if (video) video.style.display = useVideo ? 'block' : 'none';
-    if (audio) audio.style.display = useVideo ? 'none' : 'block';
+    const player = videoMode ? video : audio;
     if (!player) return;
 
     try {
-      player.src = cleanUrl;
+      player.src = clean;
       player.load();
-      const promise = player.play();
-      if (promise && typeof promise.then === 'function') {
-        promise
-          .then(() => {
-            setStatus(`يعمل الآن: ${label} (${cleanUrl})`);
-          })
-          .catch(() => {
-            if (Array.isArray(fallbackList) && idx + 1 < fallbackList.length) {
-              playMediaUrl(fallbackList[idx + 1], label, idx + 1, fallbackList);
-              return;
-            }
-            setStatus(`تعذر التشغيل التلقائي -- اضغط تشغيل على المشغّل أو تحقق من المسار: ${cleanUrl}`);
-          });
+      const p = player.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          setStatus(`يعمل الآن: ${title} (${clean})`);
+        }).catch(() => {
+          if (Array.isArray(list) && idx + 1 < list.length) {
+            playSource(list[idx + 1], title, list, idx + 1);
+            return;
+          }
+          setStatus(`تعذر التشغيل التلقائي -- اضغط تشغيل أو تحقق من المسار: ${clean}`);
+        });
       } else {
-        setStatus(`تم تحميل المسار: ${label} (${cleanUrl})`);
+        setStatus(`تم تحميل: ${title}`);
       }
     } catch (_) {
-      setStatus(`تعذر تشغيل المسار: ${cleanUrl}`);
+      setStatus(`تعذر تشغيل المسار: ${clean}`);
     }
   }
 
-  function renderChannelsAndMedia() {
-    const store = getStore();
-    const chBox = document.getElementById('sanadChannelsList');
-    const freqBox = document.getElementById('sanadFrequenciesTable');
-    const mediaBox = document.getElementById('sanadMediaList');
+  function renderUI() {
+    const data = getData();
+    const chEl = document.getElementById('sanadChannelsList');
+    const mediaEl = document.getElementById('sanadMediaList');
+    const freqEl = document.getElementById('sanadFrequenciesTable');
 
-    if (chBox) {
-      chBox.innerHTML = (store.channels || []).map((ch, i) => `
-        <button type="button" class="ch-btn" data-ch-index="${i}">
-          <span>
-            <strong>${ch.code ? `[${ch.code}] ` : ''}${ch.name}</strong><br />
-            <small>${ch.sub || ''} • ${ch.country || ''} • ${ch.frequency || ''}</small>
-          </span>
+    if (chEl) {
+      chEl.innerHTML = (data.channels || []).map((c, i) => `
+        <button type="button" class="item-btn" data-ch="${i}">
+          <span><strong>${c.code ? `[${c.code}] ` : ''}${c.name}</strong><br /><small>${c.sub || ''} • ${c.frequency || ''}</small></span>
           <span>تشغيل</span>
         </button>
       `).join('');
-
-      chBox.querySelectorAll('[data-ch-index]').forEach((btn) => {
+      chEl.querySelectorAll('[data-ch]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const ch = (store.channels || [])[Number(btn.getAttribute('data-ch-index'))];
+          const ch = (data.channels || [])[Number(btn.getAttribute('data-ch'))];
           if (!ch) return;
-          const list = Array.isArray(ch.urls) && ch.urls.length ? ch.urls : [ch.url].filter(Boolean);
-          playMediaUrl(list[0], ch.name, 0, list);
+          const urls = Array.isArray(ch.urls) && ch.urls.length ? ch.urls : [ch.url].filter(Boolean);
+          playSource(urls[0], ch.name, urls, 0);
         });
       });
     }
 
-    if (freqBox) {
-      freqBox.innerHTML = (store.channels || []).map((ch) => `
-        <div class="freq-row">
-          <div><strong>${ch.name}</strong> (${ch.code || 'SND'})</div>
-          <div>الدولة: <strong>${ch.country || 'INTL'}</strong> | التردد: <strong>${ch.frequency || '-'}</strong> | الجهة: <strong>${ch.partner || '-'}</strong></div>
+    if (mediaEl) {
+      mediaEl.innerHTML = (data.mediaFiles || []).map((m, i) => `
+        <button type="button" class="item-btn" data-media="${i}">
+          <span><strong>${m.title}</strong><br /><small>${m.url}</small></span>
+          <span>تشغيل</span>
+        </button>
+      `).join('');
+      mediaEl.querySelectorAll('[data-media]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = (data.mediaFiles || [])[Number(btn.getAttribute('data-media'))];
+          if (!item || !item.url) return;
+          playSource(item.url, item.title, [item.url], 0);
+        });
+      });
+    }
+
+    if (freqEl) {
+      freqEl.innerHTML = (data.channels || []).map((c) => `
+        <div class="freq-card">
+          <div><strong>${c.name}</strong> (${c.code || 'SND'})</div>
+          <div>النطاق: <strong>${c.country || 'INTL'}</strong> | التردد: <strong>${c.frequency || '-'}</strong> | الجهة: <strong>${c.partner || '-'}</strong></div>
         </div>
       `).join('');
-    }
-
-    if (mediaBox) {
-      mediaBox.innerHTML = (store.mediaFiles || []).map((m, i) => `
-        <button type="button" class="media-btn" data-media-index="${i}">
-          <span><strong>${m.title}</strong> <small>(${m.url})</small></span>
-          <span>تشغيل</span>
-        </button>
-      `).join('');
-
-      mediaBox.querySelectorAll('[data-media-index]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const item = (store.mediaFiles || [])[Number(btn.getAttribute('data-media-index'))];
-          if (!item || !item.url) return;
-          playMediaUrl(item.url, item.title, 0, [item.url]);
-        });
-      });
     }
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    renderChannelsAndMedia();
+    renderUI();
 
     const stopBtn = document.getElementById('sanadRadioStopBtn');
     if (stopBtn) {
       stopBtn.addEventListener('click', () => {
-        stopAllMedia();
-        setStatus('تم إيقاف البث.');
+        stopAll();
+        setStatus('تم الإيقاف.');
       });
     }
 
@@ -151,10 +126,10 @@
     const runCustom = () => {
       const val = customInp ? String(customInp.value || '').trim() : '';
       if (!val) {
-        setStatus('أدخل رابط أو مسار ملف MP3 / MP4 أو بث مباشر أولاً.');
+        setStatus('أدخل مسار MP3 أو MP4 أو رابط بث أولاً.');
         return;
       }
-      playMediaUrl(val, 'ملف / بث مخصص', 0, [val]);
+      playSource(val, 'بث / ملف مخصص', [val], 0);
     };
 
     if (customBtn) customBtn.addEventListener('click', runCustom);

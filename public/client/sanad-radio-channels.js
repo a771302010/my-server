@@ -33,7 +33,8 @@
         mode: 'live-stream',
         urls: [
           'https://n01.radiojar.com/8s5u5tpdtwzuv',
-          '/api/radio/stream?ch=quran-makkah'
+          '/api/radio/stream?ch=quran-makkah',
+          '/radio/track-01.mp3'
         ]
       },
       {
@@ -43,19 +44,20 @@
         mode: 'live-stream',
         urls: [
           'https://stream.radiojar.com/8s5u5tpdtwzuv',
-          '/api/radio/stream?ch=quran-cairo'
+          '/api/radio/stream?ch=quran-cairo',
+          '/radio/track-02.mp3'
         ]
       },
       {
         id: 'songs-arabic-english-station',
         name: 'موجة الأغاني العربية والإنجليزية',
-        sub: 'منوعات أغاني عربية وإنجليزية • بث متواصل',
+        sub: 'بث متواصل للأغاني والمنوعات عبر النظام',
         mode: 'live-stream',
         urls: [
-          'https://s2.radio.co/s2b2a44c8e/listen',
-          'https://ice1.somafm.com/groovesalad-128-mp3',
-          '/api/radio/stream?ch=songs-ar-en-live',
-          '/radio/track-02.mp3'
+          '/radio/track-02.mp3',
+          '/radio/track-03.mp3',
+          '/radio/track-04.mp3',
+          '/api/radio/stream?ch=songs-ar-en-live'
         ]
       }
     ],
@@ -75,9 +77,9 @@
       },
       {
         partnerName: 'موجة الأغاني العربية والإنجليزية',
-        channelLabel: 'بث منوعات عربي / إنجليزي',
+        channelLabel: 'بث متواصل للأغاني والمنوعات',
         country: 'بث رقمي / دولي',
-        frequency: 'بث مباشر متواصل'
+        frequency: 'بث متواصل عبر المنظومة'
       },
       {
         partnerName: 'راديو سند -- البث المركزي',

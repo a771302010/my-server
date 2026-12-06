@@ -1,14 +1,14 @@
 /**
- * sanad-radio-service.js (v19.9.0)
+ * sanad-radio-service.js (v19.9.1)
  * وحدة راديو سند والأذان الآلي المستقلة والمرتبطة بالسيرفر
- * تعتمد على GPS / المدينة / المنطقة الزمنية ومواقيت حقيقية وبث صوتي حقيقي
+ * تعتمد على GPS / المدينة / المنطقة الزمنية ومواقيت حقيقية وبث صوتي حقيقي + قواعد SANAD AI
  */
 (function (global) {
     'use strict';
 
     const AUTO_ADHAN_STORAGE_KEY = 'sanad_radio_auto_adhan_v19_9';
 
-    function resolveDefaultTracks(customTracks) {
+    function resolveDefaultTracks(customTracks, folderTracks = null) {
         if (Array.isArray(customTracks) && customTracks.length) {
             return customTracks.slice();
         }
@@ -22,24 +22,20 @@
                 return list.slice();
             }
         }
+        if (Array.isArray(folderTracks) && folderTracks.length) {
+            return folderTracks.map((url, i) => ({
+                id: `folder-track-${i + 1}`,
+                title: `مقطع المجلد ${i + 1} -- SANAD AI`,
+                url,
+                fallbackUrl: '/radio/track-01.mp3'
+            }));
+        }
         return [
             {
                 id: 'track-01',
                 title: 'المقطع 01 -- افتتاحية وبرومو إذاعة سند',
                 url: '/radio/track-01.mp3',
                 fallbackUrl: '/sanad-radio-promo.mp3'
-            },
-            {
-                id: 'track-02',
-                title: 'المقطع 02 -- إذاعة سند',
-                url: '/radio/track-02.mp3',
-                fallbackUrl: '/sanad-seg-2.mp3'
-            },
-            {
-                id: 'track-03',
-                title: 'المقطع 03 -- إذاعة سند',
-                url: '/radio/track-03.mp3',
-                fallbackUrl: '/sanad-seg-3.m4a'
             }
         ];
     }
@@ -85,12 +81,15 @@
                 : 'Asia/Aden';
 
             const initialAutoAdhan = readSavedAutoAdhan(options.autoAdhanEnabled !== false);
+            const initialFolderTracks = Array.isArray(options.folderTracks) && options.folderTracks.length
+                ? options.folderTracks.slice()
+                : ['/radio/track-01.mp3'];
 
             this.state = {
                 playing: false,
                 mode: 'idle', // idle | radio | pre_adhan | adhan | quran
-                stationId: 'sanad_main',
-                stationName: 'إذاعة سند',
+                stationId: 'sanad-fm-global',
+                stationName: 'SANAD AI · راديو سند الذكي العالمي',
                 autoAdhanEnabled: initialAutoAdhan,
                 locationSource: 'auto', // gps | city | timezone
                 cityLabel: 'عتق • اليمن',
@@ -106,9 +105,15 @@
             };
 
             this.config = {
+                brandName: options.brandName || 'SANAD AI',
+                autoPlayFolderTracks: options.autoPlayFolderTracks !== false,
+                sequentialNoMix: options.sequentialNoMix !== false,
+                preventForcedSkip: options.preventForcedSkip !== false,
+                folderTracks: initialFolderTracks,
+                anthemTracks: Array.isArray(options.anthemTracks) ? options.anthemTracks.slice() : [],
                 adhanAudioUrl: normalizeMediaUrl(options.adhanAudioUrl || '/sanad-adhan.mp3'),
-                quranStreamUrl: String(options.quranStreamUrl || 'https://stream.radiojar.com/0tpy1h0kxtzuv').trim(),
-                tracks: resolveDefaultTracks(options.tracks)
+                quranStreamUrl: String(options.quranStreamUrl || 'https://n01.radiojar.com/8s5u5tpdtwzuv').trim(),
+                tracks: resolveDefaultTracks(options.tracks, initialFolderTracks)
             };
 
             this._watchTimer = null;
@@ -200,6 +205,24 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 if (data && data.config) {
+                    if (typeof data.config.brandName === 'string' && data.config.brandName.trim()) {
+                        this.config.brandName = data.config.brandName.trim();
+                    }
+                    if (typeof data.config.autoPlayFolderTracks === 'boolean') {
+                        this.config.autoPlayFolderTracks = data.config.autoPlayFolderTracks;
+                    }
+                    if (typeof data.config.sequentialNoMix === 'boolean') {
+                        this.config.sequentialNoMix = data.config.sequentialNoMix;
+                    }
+                    if (typeof data.config.preventForcedSkip === 'boolean') {
+                        this.config.preventForcedSkip = data.config.preventForcedSkip;
+                    }
+                    if (Array.isArray(data.config.folderTracks) && data.config.folderTracks.length) {
+                        this.config.folderTracks = data.config.folderTracks.slice();
+                    }
+                    if (Array.isArray(data.config.anthemTracks)) {
+                        this.config.anthemTracks = data.config.anthemTracks.slice();
+                    }
                     if (typeof data.config.adhanAudioUrl === 'string' && data.config.adhanAudioUrl.trim()) {
                         this.config.adhanAudioUrl = normalizeMediaUrl(data.config.adhanAudioUrl);
                     }
@@ -208,6 +231,8 @@
                     }
                     if (Array.isArray(data.config.tracks) && data.config.tracks.length) {
                         this.config.tracks = data.config.tracks.slice();
+                    } else if (this.config.autoPlayFolderTracks && this.config.folderTracks.length) {
+                        this.config.tracks = resolveDefaultTracks(null, this.config.folderTracks);
                     }
                 }
             } catch (_) {}
@@ -433,16 +458,18 @@
         }
 
         playRadioStation(stationId, stationName, streamUrl) {
-            this.stopAudio();
+            if (this.config.sequentialNoMix) {
+                this.stopAudio();
+            }
             const token = this._sessionToken;
             this.state.playing = true;
             this.state.mode = 'radio';
-            this.state.stationId = stationId || 'sanad_main';
-            this.state.stationName = stationName || 'إذاعة سند';
+            this.state.stationId = stationId || 'sanad-fm-global';
+            this.state.stationName = stationName || this.config.brandName;
             this._emitState();
             this.reportStateToServer('radio_started');
 
-            if (this.state.stationId === 'sanad_main') {
+            if (this.state.stationId === 'sanad-fm-global' || this.state.stationId === 'sanad_main') {
                 this._playSequence(this.state.currentTrackIndex || 0, 0, token, false);
                 return;
             }
@@ -456,7 +483,15 @@
             };
             this.audioEl.onerror = () => {
                 if (token === this._sessionToken) {
-                    this._emitStatus(`تعذر تشغيل «${this.state.stationName}» من المصدر الخارجي.`);
+                    const fallback = normalizeMediaUrl(this.config.folderTracks[0] || '/radio/track-01.mp3');
+                    if (fallback && this.audioEl.src !== new URL(fallback, window.location.origin).href) {
+                        this._emitStatus(`تعذر البث المباشر؛ التحويل التلقائي إلى «${fallback}» دون خلط.`);
+                        this.audioEl.src = fallback;
+                        this.audioEl.load();
+                        this.audioEl.play().catch(() => {});
+                    } else {
+                        this._emitStatus(`تعذر تشغيل «${this.state.stationName}» من المصدر الخارجي.`);
+                    }
                 }
             };
             this.audioEl.muted = false;
@@ -473,18 +508,25 @@
             }
         }
 
-        nextTrack() {
+        nextTrack({ forcedByUser = false } = {}) {
+            if (forcedByUser && this.config.preventForcedSkip) {
+                this._emitStatus('التخطي الإجباري مقيد وفق سياسة البث التسلسلي (preventForcedSkip).');
+                return;
+            }
             const tracks = this.config.tracks || [];
             if (!tracks.length) return;
             this.stopAudio();
             const token = this._sessionToken;
             this.state.playing = true;
             this.state.mode = 'radio';
-            this.state.stationId = 'sanad_main';
             this._playSequence((this.state.currentTrackIndex || 0) + 1, 0, token, false);
         }
 
-        prevTrack() {
+        prevTrack({ forcedByUser = false } = {}) {
+            if (forcedByUser && this.config.preventForcedSkip) {
+                this._emitStatus('الرجوع أو التخطي الإجباري مقيد وفق سياسة البث التسلسلي (preventForcedSkip).');
+                return;
+            }
             const tracks = this.config.tracks || [];
             if (!tracks.length) return;
             this.stopAudio();

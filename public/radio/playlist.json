@@ -1,18 +1,31 @@
 {
-  "version": "1.0",
-  "mediaFolder": "/radio/media/",
+  "module": "sanad-radio-playlist",
+  "scope": "client-isolated",
+  "basePath": "/radio/",
   "items": [
     {
-      "id": "snd-mp3-01",
-      "title": "مقطع سند الصوتي الأول",
+      "id": "track-01",
+      "title": "المقطع الصوتي الأول (track-01.mp3)",
       "type": "audio",
-      "src": "/radio/media/track-01.mp3"
+      "src": "/radio/track-01.mp3"
     },
     {
-      "id": "snd-mp4-01",
-      "title": "مقطع سند المرئي الأول",
-      "type": "video",
-      "src": "/radio/media/clip-01.mp4"
+      "id": "track-02",
+      "title": "المقطع الصوتي الثاني (track-02.mp3)",
+      "type": "audio",
+      "src": "/radio/track-02.mp3"
+    },
+    {
+      "id": "track-03",
+      "title": "المقطع الصوتي الثالث (track-03.mp3)",
+      "type": "audio",
+      "src": "/radio/track-03.mp3"
+    },
+    {
+      "id": "track-04",
+      "title": "المقطع الصوتي الرابع (track-04.mp3)",
+      "type": "audio",
+      "src": "/radio/track-04.mp3"
     }
   ]
 }

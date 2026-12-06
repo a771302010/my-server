@@ -4,6 +4,13 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#06101d" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="راديو سند • SANAD" />
+  <meta property="og:description" content="راديو سند -- بث دولي متواصل عبر الأقمار الصناعية والذكاء الاصطناعي." />
+  <meta property="og:url" content="https://my-server-t0s5.onrender.com/client?tab=tab-radio" />
+  <meta property="og:image" content="https://my-server-t0s5.onrender.com/icon-512.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:image" content="https://my-server-t0s5.onrender.com/icon-512.png" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
@@ -95,8 +102,17 @@
       background: #102440;
       border: 1px solid var(--border);
       max-width: 100%;
+      cursor: pointer;
     }
     .suite-link.active { background: rgba(6, 182, 212, 0.24); border-color: var(--cyan-bright); color: var(--cyan-glow); }
+    .suite-link.wa-badge {
+      background: linear-gradient(135deg, #15803d, #166534);
+      border-color: rgba(134, 239, 172, 0.65);
+      color: #f0fdf4;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
     .pill {
       padding: 4px 10px;
       border-radius: 999px;
@@ -408,6 +424,7 @@
     </div>
     <div class="suite-links">
       <span class="pill" id="adminLiveBadge">جاهز • v20.2.0</span>
+      <button type="button" class="suite-link wa-badge" id="adminTopWhatsappShareBtn">↗ واتساب</button>
       <a class="suite-link" href="/">الرئيسية</a>
       <a class="suite-link" href="/onboarding">الاشتراك</a>
       <a class="suite-link" href="/client">العملاء</a>
@@ -537,6 +554,7 @@
           <button type="button" class="sky" id="admNextRadioBtn">الموجة التالية</button>
           <button type="button" class="sec" id="admSyncPlaylistBtn">مزامنة قائمة البث</button>
           <button type="button" class="danger" id="admStopRadioBtn">إيقاف البث</button>
+          <button type="button" class="ok" id="admRadioWhatsappBtn">واتساب ↗</button>
         </div>
       </div>
       <!-- عنصر الصوت غير ظاهر كمشغل مقطع فردي للحفاظ على تجربة البث الإذاعي الحي -->
@@ -1046,6 +1064,18 @@
         return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+      }
+
+      function shareRadioToWhatsApp() {
+        const shareUrl = new URL('/client', window.location.origin);
+        shareUrl.searchParams.set('tab', 'tab-radio');
+        const text = `راديو سند\nبث إذاعي دولي متواصل عبر الأقمار الصناعية والذكاء الاصطناعي.\n${shareUrl.toString()}`;
+        const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        try {
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+        } catch (_) {
+          window.location.href = waUrl;
+        }
       }
 
       function getHeaders() {
@@ -1793,6 +1823,9 @@
         }
         loadOverview(true);
       }
+
+      document.getElementById('adminTopWhatsappShareBtn')?.addEventListener('click', shareRadioToWhatsApp);
+      document.getElementById('admRadioWhatsappBtn')?.addEventListener('click', shareRadioToWhatsApp);
 
       document.getElementById('cardSearchInp').addEventListener('input', () => {
         if (overview) renderCardsAndSpecial(overview);

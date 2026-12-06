@@ -95,6 +95,15 @@
       background: #111e36;
       border: 1px solid var(--border);
       max-width: 100%;
+      cursor: pointer;
+    }
+    .top-link.share-btn {
+      background: rgba(13, 148, 136, 0.16);
+      border-color: rgba(45, 212, 191, 0.45);
+      color: #99f6e4;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
     .lang-sel {
       width: auto;
@@ -317,7 +326,7 @@
       box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
     }
     .tier-card.selected.tier-pop { background: linear-gradient(155deg, rgba(13, 148, 136, 0.24), #07111f); border-color: #2dd4bf; box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.45); }
-    .tier-card.selected.tier-bet { background: linear-gradient(155deg, rgba(2, 132, 199, 0.25), #07111f); border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 148, 0.45); }
+    .tier-card.selected.tier-bet { background: linear-gradient(155deg, rgba(2, 132, 199, 0.25), #07111f); border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45); }
     .tier-card.selected.tier-t3 { background: linear-gradient(155deg, rgba(37, 99, 235, 0.26), #07111f); border-color: #60a5fa; box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.45); }
     .tier-card.selected.tier-vip { background: linear-gradient(155deg, rgba(217, 119, 6, 0.28), #141109); border-color: #fbbf24; box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.65); }
 
@@ -539,6 +548,10 @@
     <div class="top-controls">
       <a class="top-link" href="/" id="tHomeLink">الرئيسية</a>
       <a class="top-link" href="/client" id="tClientLink">بوابة العملاء</a>
+      <button type="button" class="top-link share-btn" id="shareOnboardingBtn" title="مشاركة رابط الاشتراك">
+        <span aria-hidden="true">⤴</span>
+        <span id="tShareOnboardingBtn">مشاركة رابط الاشتراك</span>
+      </button>
       <select id="langSel" class="lang-sel" aria-label="Language">
         <option value="ar">العربية (AR)</option>
         <option value="en">English (EN)</option>
@@ -816,6 +829,8 @@
           dir: 'rtl',
           homeLink: 'الرئيسية',
           clientLink: 'بوابة العملاء',
+          shareOnboardingBtn: 'مشاركة رابط الاشتراك',
+          shareCopiedMsg: 'تم نسخ رابط صفحة الاشتراك بنجاح.',
           brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v20.0.0)',
           brandSub: 'إصدار منظّم للبطاقة (8 أرقام) وصلاحية 5 دقائق مع تمديد 5 دقائق إضافية',
           liveStatusPill: 'جاهز للتفعيل',
@@ -873,6 +888,8 @@
           dir: 'ltr',
           homeLink: 'Home',
           clientLink: 'Client Portal',
+          shareOnboardingBtn: 'Share Onboarding Link',
+          shareCopiedMsg: 'Onboarding page link copied.',
           brandName: 'SANAD -- Digital Card & Subscription Portal (v20.0.0)',
           brandSub: 'Structured 8-Digit Card • 5-Min Window + 5-Min Extension',
           liveStatusPill: 'Ready to Activate',
@@ -1188,6 +1205,7 @@
 
         document.getElementById('tHomeLink').textContent = d.homeLink;
         document.getElementById('tClientLink').textContent = d.clientLink;
+        document.getElementById('tShareOnboardingBtn').textContent = d.shareOnboardingBtn;
         document.getElementById('tBrandName').textContent = d.brandName;
         document.getElementById('tBrandSub').textContent = d.brandSub;
         if (!maintenanceActive) {
@@ -1251,6 +1269,30 @@
         updateTimerBadge();
       }
 
+      function applyUrlInitialSelections() {
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          const tierParam = String(params.get('tier') || '').toUpperCase().trim();
+          const segParam = String(params.get('segment') || '').toUpperCase().trim();
+          const countryParam = String(params.get('country') || '').toUpperCase().trim();
+
+          if (tierParam && Object.prototype.hasOwnProperty.call(TIER_META, tierParam)) {
+            selectedTier = tierParam;
+          }
+          if (countryParam && COUNTRIES.some((c) => c.code === countryParam)) {
+            const cSel = document.getElementById('subCountrySel');
+            if (cSel) cSel.value = countryParam;
+          }
+          if (segParam && Object.prototype.hasOwnProperty.call(SEGMENT_LABELS, segParam)) {
+            const sSel = document.getElementById('subSegmentSel');
+            if (sSel) sSel.value = segParam;
+          }
+          syncSegmentNotice();
+          updateTierCardsSelection();
+          syncSummary();
+        } catch (_) {}
+      }
+
       async function copyText(str) {
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1268,6 +1310,30 @@
         try { ok = document.execCommand('copy'); } catch (_) {}
         document.body.removeChild(ta);
         return ok;
+      }
+
+      async function handleShareOnboarding() {
+        const urlObj = new URL('/onboarding', window.location.origin);
+        if (selectedTier) urlObj.searchParams.set('tier', selectedTier);
+        const seg = document.getElementById('subSegmentSel')?.value;
+        if (seg && seg !== 'STANDARD') urlObj.searchParams.set('segment', seg);
+        const shareUrl = urlObj.toString();
+
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: 'منظومة سند -- إصدار البطاقة الرقمية',
+              text: `اشترك وأصدر بطاقتك الرقمية عبر سند:\n${shareUrl}`,
+              url: shareUrl
+            });
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        const ok = await copyText(shareUrl);
+        const d = I18N[currentLang] || I18N.ar;
+        setBoxMessage(ok ? `${d.shareCopiedMsg} (${shareUrl})` : shareUrl, false);
       }
 
       function syncWorkspaceStateWithCard(cardNumber, subscriberName) {
@@ -1303,18 +1369,22 @@
       function finalizeAndGoClient(payload) {
         stopOtpTimer();
         const { data, fullName, email, phone, segment } = payload;
-        const card = data.card || {};
+        const rawCard = data.card || {};
         const receipt = data.dispatchReceipt || data.dispatchInfo || {};
         const emailWelcome = data.emailWelcome || receipt.emailWelcome || null;
-        const primaryContact = email || phone || card.contact || '';
-        const tierKey = String(card.tier || selectedTier || 'POP').toUpperCase();
-        const segKey = String(card.segment || segment || 'STANDARD').toUpperCase();
+        const primaryContact = email || phone || rawCard.contact || '';
+        const tierKey = String(rawCard.tier || selectedTier || 'POP').toUpperCase();
+        const segKey = String(rawCard.segment || segment || 'STANDARD').toUpperCase();
         const tMeta = TIER_META[tierKey] || TIER_META.POP;
-        const resolvedName = card.subscriberName || (
+        const resolvedName = rawCard.subscriberName || (
           segKey === 'LADY_BIZ' && fullName && !fullName.includes('سيدات الأعمال')
             ? `[سيدات الأعمال] ${fullName}`
             : (fullName || 'مشترك سند')
         );
+        const card = Object.assign({}, rawCard, {
+          tier: tierKey,
+          segment: segKey
+        });
         lastIssuedCard = card;
 
         const copyBtn = document.getElementById('copyIssuedBtn');
@@ -1406,10 +1476,13 @@
       }
 
       function openVerificationStep(data, fullName, email, phone, segment) {
-        const card = data.card || {};
+        const rawCard = data.card || {};
+        const tierKey = String(rawCard.tier || selectedTier || 'POP').toUpperCase();
+        const segKey = String(rawCard.segment || segment || 'STANDARD').toUpperCase();
+        const card = Object.assign({}, rawCard, { tier: tierKey, segment: segKey });
         const otpPolicy = data.otpPolicy || {};
         lastIssuedCard = card;
-        lastPendingPayload = { data, fullName, email, phone, segment };
+        lastPendingPayload = { data, fullName, email, phone, segment: segKey };
 
         const copyBtn = document.getElementById('copyIssuedBtn');
         if (copyBtn && card.cardNumber) copyBtn.classList.remove('hidden');
@@ -1442,6 +1515,7 @@
       }
 
       document.getElementById('langSel').addEventListener('change', (e) => applyLanguage(e.target.value));
+      document.getElementById('shareOnboardingBtn')?.addEventListener('click', handleShareOnboarding);
       document.getElementById('subCountrySel').addEventListener('change', () => {
         renderTiersGrid();
         syncSummary();
@@ -1466,7 +1540,8 @@
 
       document.getElementById('copyIssuedBtn').addEventListener('click', async () => {
         if (!lastIssuedCard) return;
-        const text = `SANAD Card: ${lastIssuedCard.cardNumber} | Code: ${lastIssuedCard.code} | Tier: ${lastIssuedCard.tier}`;
+        const tierPart = lastIssuedCard.tier ? ` | Tier: ${lastIssuedCard.tier}` : '';
+        const text = `SANAD Card: ${lastIssuedCard.cardNumber} | Code: ${lastIssuedCard.code}${tierPart}`;
         const ok = await copyText(text);
         setBoxMessage(ok ? `تم نسخ بيانات البطاقة (${lastIssuedCard.cardNumber}) والكود (${lastIssuedCard.code}).` : text, false);
       });
@@ -1636,7 +1711,12 @@
         isConfirmingOtp = true;
         if (btn) btn.disabled = true;
         document.getElementById('liveStatusPill').textContent = 'تم التأكيد';
-        finalizeAndGoClient(lastPendingPayload);
+        try {
+          finalizeAndGoClient(lastPendingPayload);
+        } catch (_) {
+          isConfirmingOtp = false;
+          if (btn) btn.disabled = false;
+        }
       }
 
       document.getElementById('confirmOtpBtn').addEventListener('click', submitOtpConfirmation);
@@ -1709,6 +1789,7 @@
         populateCountries();
         populateSegments();
         applyLanguage(initialLang);
+        applyUrlInitialSelections();
         try {
           const r = await fetch('/api/status', { cache: 'no-store' });
           const d = await r.json();

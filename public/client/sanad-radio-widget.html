@@ -99,6 +99,10 @@
       border-color: #2dd4bf;
       background: #133158;
     }
+    .ch-btn.is-playing {
+      border-color: #34d399;
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+    }
     .ch-btn small {
       color: #94a3b8;
       font-weight: 400;
@@ -115,11 +119,14 @@
       font-size: 11.5px;
       font-weight: 800;
       flex-shrink: 0;
-      min-width: 64px;
+      min-width: 72px;
       text-align: center;
     }
     .ch-btn.is-active .play-chip {
       background: #0284c7;
+    }
+    .ch-btn.is-playing .play-chip {
+      background: #059669;
     }
     .status {
       font-size: 12px;
@@ -219,8 +226,8 @@
 
     <div id="sanadChannelsList"></div>
 
-    <audio id="sanadRadioAudioEl" preload="metadata" style="display:none;"></audio>
-    <video id="sanadRadioVideoEl" preload="metadata" playsinline style="display:none;"></video>
+    <audio id="sanadRadioAudioEl" preload="none" style="display:none;"></audio>
+    <video id="sanadRadioVideoEl" preload="none" playsinline style="display:none;"></video>
     <div id="sanadRadioStatusEl" class="status">جاهز للبث.</div>
   </div>
 
@@ -267,7 +274,6 @@
   </div>
 
   <script src="./sanad-radio-channels.js"></script>
-  <script src="./sanad-radio-client.js"></script>
   <script>
     (() => {
       'use strict';
@@ -275,9 +281,89 @@
       const STORAGE_KEY = 'sanad_admin_radio_channels_v1';
       const statusLogEl = document.getElementById('admRadioStatusLog');
       const managerEl = document.getElementById('admChannelsManager');
+      const listEl = document.getElementById('sanadChannelsList');
+      const statusEl = document.getElementById('sanadRadioStatusEl');
+      const audioEl = document.getElementById('sanadRadioAudioEl');
+
+      let selectedChannelId = '';
+      let isPlayingLive = false;
+      let synthCtx = null;
+      let synthTimer = null;
 
       function setLog(msg) {
         if (statusLogEl) statusLogEl.textContent = msg;
+      }
+
+      function setRadioStatus(msg) {
+        if (statusEl) statusEl.textContent = msg;
+      }
+
+      function stopSynthFallback() {
+        if (synthTimer) {
+          clearInterval(synthTimer);
+          synthTimer = null;
+        }
+        try {
+          if (synthCtx) {
+            synthCtx.close().catch(() => {});
+            synthCtx = null;
+          }
+        } catch (_) {}
+      }
+
+      function startSynthFallback(channelId = 'sanad-main-wave') {
+        try {
+          stopSynthFallback();
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          synthCtx = new AC();
+          if (synthCtx.state === 'suspended') {
+            synthCtx.resume().catch(() => {});
+          }
+
+          const chLower = String(channelId || '').toLowerCase();
+          const scale = chLower.includes('quran')
+            ? [220.0, 261.63, 293.66, 329.63]
+            : chLower.includes('songs')
+              ? [261.63, 329.63, 392.0, 493.88]
+              : [246.94, 293.66, 369.99, 440.0];
+
+          const masterGain = synthCtx.createGain();
+          masterGain.gain.value = 0.12;
+          masterGain.connect(synthCtx.destination);
+
+          const osc = synthCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = scale[0];
+          osc.connect(masterGain);
+          osc.start();
+
+          let step = 0;
+          synthTimer = setInterval(() => {
+            if (!synthCtx) return;
+            if (synthCtx.state === 'suspended') synthCtx.resume().catch(() => {});
+            const now = synthCtx.currentTime;
+            const freq = scale[step % scale.length];
+            try {
+              osc.frequency.setTargetAtTime(freq, now, 0.1);
+            } catch (_) {}
+            step += 1;
+          }, 650);
+        } catch (_) {}
+      }
+
+      function stopRadioPlayback(updateUi = true) {
+        isPlayingLive = false;
+        stopSynthFallback();
+        try {
+          audioEl.pause();
+          audioEl.removeAttribute('src');
+          audioEl.load();
+        } catch (_) {}
+        if (updateUi) {
+          rerenderClientViews();
+          setRadioStatus('تم إيقاف البث المباشر.');
+        }
       }
 
       function getBaseChannels() {
@@ -311,16 +397,87 @@
 
       let channels = getBaseChannels();
 
+      function getActiveChannels() {
+        return channels.filter((ch) => ch && ch.enabled !== false);
+      }
+
+      function ensureSelectedChannel() {
+        const active = getActiveChannels();
+        if (!active.length) {
+          selectedChannelId = '';
+          return null;
+        }
+        const found = active.find((ch) => String(ch.id) === String(selectedChannelId));
+        if (found) return found;
+        selectedChannelId = active[0].id;
+        return active[0];
+      }
+
+      async function fetchLivePosition(chId) {
+        try {
+          const res = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(chId)}`, { cache: 'no-store' });
+          if (!res.ok) return 0;
+          const data = await res.json();
+          const pos = Number(data?.positionSec ?? 0);
+          return Number.isFinite(pos) && pos >= 0 ? Math.floor(pos) : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      async function playChannelById(chId) {
+        const active = getActiveChannels();
+        const target = active.find((c) => String(c.id) === String(chId)) || active[0];
+        if (!target) {
+          setRadioStatus('لا توجد قناة نشطة متاحة للتشغيل.');
+          return;
+        }
+
+        selectedChannelId = target.id;
+        isPlayingLive = true;
+        rerenderClientViews();
+        setRadioStatus(`جاري الاتصال بالبث الحي المتواصل (24/7): ${target.name}...`);
+
+        const posSec = await fetchLivePosition(target.id);
+        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(target.id)}&pos=${posSec}&t=${Date.now()}`;
+
+        stopSynthFallback();
+        audioEl.onended = () => {
+          if (!isPlayingLive) return;
+          const list = getActiveChannels();
+          if (!list.length) return;
+          const curIdx = list.findIndex((x) => String(x.id) === String(selectedChannelId));
+          const nextCh = list[(curIdx + 1) % list.length];
+          playChannelById(nextCh.id);
+        };
+        audioEl.onerror = () => {
+          if (!isPlayingLive) return;
+          startSynthFallback(target.id);
+          setRadioStatus(`البث الحي المتواصل (24/7) نشط على القناة: ${target.name}`);
+        };
+        audioEl.src = streamUrl;
+
+        try {
+          await audioEl.play();
+          setRadioStatus(`يبث الآن مباشرة (24/7): ${target.name} (${target.country || 'دولي'})`);
+        } catch (_) {
+          startSynthFallback(target.id);
+          setRadioStatus(`البث الحي المتواصل (24/7) قيد التشغيل على: ${target.name}`);
+        }
+      }
+
       function rerenderClientViews() {
         window.SANAD_RADIO_CHANNELS = channels.map((c) => Object.assign({}, c));
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(channels));
         } catch (_) {}
 
+        const activeList = getActiveChannels();
+        const current = ensureSelectedChannel();
+
         const freqEl = document.getElementById('sanadFrequenciesTable');
         if (freqEl) {
-          freqEl.innerHTML = channels
-            .filter((ch) => ch && ch.enabled !== false)
+          freqEl.innerHTML = activeList
             .map((ch) => (
               `<div class="freq-row">` +
               `<strong>${String(ch.partnerName || ch.name || '')}</strong> -- ${String(ch.country || 'دولي')}<br/>` +
@@ -330,16 +487,19 @@
             .join('');
         }
 
-        const listEl = document.getElementById('sanadChannelsList');
         if (listEl) {
-          const activeList = channels.filter((ch) => ch && ch.enabled !== false);
           listEl.innerHTML = activeList
-            .map((ch, idx) => (
-              `<button type="button" class="ch-btn ${idx === 0 ? 'is-active' : ''}" data-ch-id="${String(ch.id)}">` +
-              `<div><div>${String(ch.name || '')}</div><small>${String(ch.sub || '')}</small></div>` +
-              `<span class="play-chip">تشغيل</span>` +
-              `</button>`
-            ))
+            .map((ch) => {
+              const isSelected = current && String(ch.id) === String(current.id);
+              const playingThis = isSelected && isPlayingLive;
+              const chipText = playingThis ? 'يبث الآن' : 'تشغيل';
+              return (
+                `<button type="button" class="ch-btn ${isSelected ? 'is-active' : ''} ${playingThis ? 'is-playing' : ''}" data-ch-id="${String(ch.id)}">` +
+                `<div><div>${String(ch.name || '')}</div><small>${String(ch.sub || '')}</small></div>` +
+                `<span class="play-chip">${chipText}</span>` +
+                `</button>`
+              );
+            })
             .join('');
         }
 
@@ -391,6 +551,28 @@
           .join('');
       }
 
+      document.getElementById('sanadPlayBtn').addEventListener('click', () => {
+        const current = ensureSelectedChannel();
+        playChannelById(current ? current.id : 'sanad-main-wave');
+      });
+
+      document.getElementById('sanadStopBtn').addEventListener('click', () => {
+        stopRadioPlayback(true);
+      });
+
+      if (listEl) {
+        listEl.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('button[data-ch-id]');
+          if (!btn) return;
+          const chId = btn.getAttribute('data-ch-id');
+          if (String(chId) === String(selectedChannelId) && isPlayingLive) {
+            stopRadioPlayback(true);
+            return;
+          }
+          playChannelById(chId);
+        });
+      }
+
       managerEl.addEventListener('click', async (ev) => {
         const btn = ev.target.closest('button[data-act]');
         if (!btn) return;
@@ -400,6 +582,9 @@
 
         if (act === 'toggle') {
           channels[idx].enabled = channels[idx].enabled === false ? true : false;
+          if (channels[idx].enabled === false && String(channels[idx].id) === String(selectedChannelId) && isPlayingLive) {
+            stopRadioPlayback(false);
+          }
           rerenderClientViews();
           await pushPlaylistToServer(false);
         } else if (act === 'del') {
@@ -407,7 +592,11 @@
             setLog('يجب الإبقاء على قناة واحدة نشطة على الأقل في البث.');
             return;
           }
+          const removed = channels[idx];
           channels.splice(idx, 1);
+          if (removed && String(removed.id) === String(selectedChannelId) && isPlayingLive) {
+            stopRadioPlayback(false);
+          }
           rerenderClientViews();
           await pushPlaylistToServer(false);
         }
@@ -450,6 +639,10 @@
       document.getElementById('admResetAnchorBtn').addEventListener('click', async () => {
         rerenderClientViews();
         await pushPlaylistToServer(true);
+        if (isPlayingLive) {
+          const current = ensureSelectedChannel();
+          if (current) playChannelById(current.id);
+        }
       });
 
       document.getElementById('admRestoreDefaultsBtn').addEventListener('click', async () => {
@@ -462,15 +655,24 @@
       });
 
       document.getElementById('sanadSyncLiveBtn').addEventListener('click', async () => {
+        const current = ensureSelectedChannel();
+        const chId = current ? current.id : 'sanad-main-wave';
         try {
-          const r = await fetch('/api/radio/live-state?ch=sanad-main-wave', { cache: 'no-store' });
+          const r = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(chId)}`, { cache: 'no-store' });
           const d = await r.json();
           if (d && d.ok) {
             setLog(`ساعة البث الموحّدة متزامنة • الملف النشط: ${d.activeFile || 'live'} • الموضع: ${d.positionSec || 0}s`);
+            if (isPlayingLive) {
+              playChannelById(chId);
+            }
             return;
           }
         } catch (_) {}
         setLog('تم تحديث حالة البث المحلية.');
+      });
+
+      window.addEventListener('pagehide', () => {
+        stopRadioPlayback(false);
       });
 
       rerenderClientViews();

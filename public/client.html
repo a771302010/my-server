@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -42,12 +41,15 @@
         } catch (_) {}
       }
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', purgeAdminLeakage);
+        document.addEventListener('DOMContentLoaded', purgeAdminLeakage, { once: true });
       } else {
         purgeAdminLeakage();
       }
       const obs = new MutationObserver(purgeAdminLeakage);
       obs.observe(document.documentElement, { childList: true, subtree: true });
+      window.addEventListener('pagehide', () => {
+        try { obs.disconnect(); } catch (_) {}
+      }, { once: true });
     })();
   </script>
   <style>
@@ -2097,6 +2099,14 @@
         }
       }
 
+      window.addEventListener('pagehide', () => {
+        stopClientStream();
+        if (wsTimer) clearTimeout(wsTimer);
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+          try { ws.close(); } catch (_) {}
+        }
+      });
+
       renderClientBroadcastList();
       loadSessionFromStorage();
       renderClientTierLadder();
@@ -2104,3 +2114,5 @@
       connectWs();
     })();
   </script>
+</body>
+</html>

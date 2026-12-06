@@ -11,8 +11,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
-const OTP_INITIAL_TTL_MS = 5 * 60 * 1000;
-const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000;
+const OTP_INITIAL_TTL_MS = 5 * 60 * 1000; // 5 دقائق
+const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000; // إعادة / تمديد 5 دقائق
 const MAX_HISTORY_ITEMS = 500;
 
 const PROTOCOL_MANIFEST = Object.freeze({
@@ -35,7 +35,7 @@ const PROTOCOL_MANIFEST = Object.freeze({
     digits: 4,
     initialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
     extensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000),
-    autoExtendOnExpiry: true
+    autoExtendOnExpiry: false
   }
 });
 
@@ -320,6 +320,7 @@ if (!Array.isArray(sharedState.messages)) sharedState.messages = [];
 if (!sharedState.cards || typeof sharedState.cards !== 'object') sharedState.cards = {};
 if (!Array.isArray(sharedState.dispatchLogs)) sharedState.dispatchLogs = [];
 if (!Array.isArray(sharedState.recoveryLogs)) sharedState.recoveryLogs = [];
+if (!Array.isArray(sharedState.auditLog)) sharedState.auditLog = [];
 if (!Array.isArray(sharedState.voiceCalls)) sharedState.voiceCalls = [];
 
 const persistState =
@@ -328,6 +329,67 @@ const persistState =
     : () => {};
 
 let broadcastWsEvent = () => {};
+
+function resolveDeliveryChannel(contact, channelHint = 'auto') {
+  const allowed = new Set(['email', 'whatsapp_viber', 'sms', 'central_call']);
+  const hint = String(channelHint || 'auto').trim().toLowerCase();
+  if (allowed.has(hint)) return hint;
+  return String(contact || '').includes('@') ? 'email' : 'whatsapp_viber_or_sms_central';
+}
+
+function getDeliveryChannelLabelAr(channel) {
+  switch (channel) {
+    case 'email':
+      return 'البريد الإلكتروني';
+    case 'whatsapp_viber':
+      return 'تطبيق المراسلة المرتبط بالرقم (واتساب / فايبر)';
+    case 'sms':
+      return 'رسالة SMS من السنترال';
+    case 'central_call':
+      return 'اتصال صوتي من السنترال';
+    default:
+      return 'القناة المرتبطة بالرقم أو البريد الإلكتروني (واتساب / فايبر / SMS / اتصال سنترال)';
+  }
+}
+
+function issueTimedCodeToCard(card, { channelHint = 'auto', ttlMs = OTP_INITIAL_TTL_MS, isExtension = false } = {}) {
+  const nowMs = Date.now();
+  const code = String(crypto.randomInt(1000, 10000));
+  const deliveryChannel = resolveDeliveryChannel(card.contact || card.email || card.phone, channelHint);
+  const safeTtlMs = Number(ttlMs) > 0 ? Number(ttlMs) : OTP_INITIAL_TTL_MS;
+
+  card.code = code;
+  card.codeIssuedAt = new Date(nowMs).toISOString();
+  card.codeExpiresAt = nowMs + safeTtlMs;
+  card.codeTtlSeconds = Math.floor(safeTtlMs / 1000);
+  card.deliveryChannel = deliveryChannel;
+  card.codeExtensionsCount = isExtension ? Number(card.codeExtensionsCount || 0) + 1 : 0;
+
+  return {
+    code,
+    deliveryChannel,
+    channelLabelAr: getDeliveryChannelLabelAr(deliveryChannel),
+    issuedAt: card.codeIssuedAt,
+    expiresAt: new Date(card.codeExpiresAt).toISOString(),
+    ttlSeconds: card.codeTtlSeconds,
+    extensionsCount: card.codeExtensionsCount
+  };
+}
+
+function buildOtpPolicyMeta(card, nowMs = Date.now()) {
+  const expiresAtMs = Number(card && card.codeExpiresAt) || (nowMs + OTP_INITIAL_TTL_MS);
+  const remainingSeconds = Math.max(0, Math.floor((expiresAtMs - nowMs) / 1000));
+  return {
+    initialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
+    extensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000),
+    extensionsCount: Number(card && card.codeExtensionsCount) || 0,
+    deliveryChannel: card?.deliveryChannel || resolveDeliveryChannel(card?.contact),
+    channelLabelAr: getDeliveryChannelLabelAr(card?.deliveryChannel || resolveDeliveryChannel(card?.contact)),
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    remainingSeconds,
+    expired: remainingSeconds === 0
+  };
+}
 
 function getPublicClientRadioSnapshot({ onlySanad = false } = {}) {
   const sourceList = Array.isArray(global.SANAD_RADIO_CHANNELS_CACHE) && global.SANAD_RADIO_CHANNELS_CACHE.length
@@ -637,20 +699,6 @@ function streamAudioFileWithOffset(filePath, offsetSec, canonicalCh, req, res) {
   stream.pipe(res);
 }
 
-function buildOtpPolicyMeta(card, nowMs = Date.now(), autoExtended = false) {
-  const expiresAtMs = Number(card && card.codeExpiresAt) || (nowMs + OTP_INITIAL_TTL_MS);
-  const remainingSeconds = Math.max(0, Math.floor((expiresAtMs - nowMs) / 1000));
-  return {
-    initialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
-    extensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000),
-    extensionsCount: Number(card && card.codeExtensionsCount) || 0,
-    expiresAt: new Date(expiresAtMs).toISOString(),
-    remainingSeconds,
-    autoExtendOnExpiry: true,
-    autoExtended
-  };
-}
-
 function createSimProtocolEngine(options = {}) {
   const targetState =
     options.state && typeof options.state === 'object' ? options.state : sharedState;
@@ -684,52 +732,51 @@ function createSimProtocolEngine(options = {}) {
     subscriberName = '',
     contact = '',
     email = '',
-    phone = ''
+    phone = '',
+    channelHint = 'auto'
   } = {}) {
     const cleanTier = String(tier || 'POP').trim().toUpperCase();
     const cardNumber = generateCardNumber(cleanTier);
-    const code = generateFourDigitCode();
-    const nowMs = Date.now();
+    const cleanContact = String(contact || email || phone || '').trim();
     const record = {
       cardNumber,
-      code,
+      code: '',
       tier: cleanTier,
       segment: String(segment || 'STANDARD').trim().toUpperCase(),
       countryCode: String(countryCode || 'YE').trim().toUpperCase(),
       subscriberName: String(subscriberName || '').trim(),
-      contact: String(contact || email || phone || '').trim(),
+      contact: cleanContact,
       email: String(email || '').trim(),
       phone: String(phone || '').trim(),
       status: 'active',
-      activated: true,
+      activated: false,
       permanent: true,
       protocol: 'session-v20',
       version: SERVER_VERSION,
-      codeIssuedAt: new Date(nowMs).toISOString(),
-      codeExpiresAt: nowMs + OTP_INITIAL_TTL_MS,
+      codeIssuedAt: null,
+      codeExpiresAt: 0,
       codeExtensionsCount: 0,
-      createdAt: new Date(nowMs).toISOString()
+      createdAt: new Date().toISOString()
     };
+    issueTimedCodeToCard(record, {
+      channelHint,
+      ttlMs: OTP_INITIAL_TTL_MS,
+      isExtension: false
+    });
     targetState.cards[cardNumber] = record;
     persist();
     return record;
   }
 
-  function refreshOtpWindow(cardNumber, { regenerateCode = false } = {}) {
+  function refreshOtpWindow(cardNumber, { channelHint = 'auto' } = {}) {
     const cleanCard = normalizeCardNumber(cardNumber);
     const card = targetState.cards[cleanCard];
     if (!card) return null;
-    const nowMs = Date.now();
-    if (regenerateCode) {
-      card.code = generateFourDigitCode();
-      card.codeIssuedAt = new Date(nowMs).toISOString();
-      card.codeExpiresAt = nowMs + OTP_INITIAL_TTL_MS;
-      card.codeExtensionsCount = 0;
-    } else {
-      const baseMs = Math.max(nowMs, Number(card.codeExpiresAt) || nowMs);
-      card.codeExpiresAt = baseMs + OTP_EXTENSION_TTL_MS;
-      card.codeExtensionsCount = Number(card.codeExtensionsCount || 0) + 1;
-    }
+    issueTimedCodeToCard(card, {
+      channelHint,
+      ttlMs: OTP_EXTENSION_TTL_MS,
+      isExtension: true
+    });
     persist();
     return card;
   }
@@ -747,21 +794,29 @@ function createSimProtocolEngine(options = {}) {
     }
 
     const nowMs = Date.now();
-    let autoExtended = false;
     const expiresAtMs = Number(card.codeExpiresAt) || 0;
     if (expiresAtMs > 0 && nowMs > expiresAtMs) {
-      card.codeExpiresAt = nowMs + OTP_EXTENSION_TTL_MS;
-      card.codeExtensionsCount = Number(card.codeExtensionsCount || 0) + 1;
-      autoExtended = true;
-      persist();
+      return {
+        ok: false,
+        reason: 'CODE_EXPIRED',
+        expired: true,
+        otpPolicy: buildOtpPolicyMeta(card, nowMs)
+      };
     }
 
-    if (cleanCode) {
-      if (!/^\d{4}$/.test(cleanCode) || normalizeActivationCode(card.code) !== cleanCode) {
-        return { ok: false, reason: 'INVALID_CODE', otpPolicy: buildOtpPolicyMeta(card, nowMs, autoExtended) };
-      }
+    if (!/^\d{4}$/.test(cleanCode) || normalizeActivationCode(card.code) !== cleanCode) {
+      return {
+        ok: false,
+        reason: 'INVALID_CODE',
+        otpPolicy: buildOtpPolicyMeta(card, nowMs)
+      };
     }
-    return { ok: true, card, otpPolicy: buildOtpPolicyMeta(card, nowMs, autoExtended) };
+
+    return {
+      ok: true,
+      card,
+      otpPolicy: buildOtpPolicyMeta(card, nowMs)
+    };
   }
 
   function findCardByContact(rawContact) {
@@ -1337,44 +1392,119 @@ app.post('/api/onboarding/activate', (req, res) => {
     subscriberName: body.subscriberName || 'مشترك سند',
     contact,
     email,
-    phone
+    phone,
+    channelHint: body.channel || body.deliveryChannel || 'auto'
   });
-  const channelLabelAr = email ? `البريد الإلكتروني (${email})` : `الرقم / تطبيق المراسلة (${phone || contact})`;
+  const otpPolicy = buildOtpPolicyMeta(card);
   const dispatchReceipt = {
-    channelLabelAr,
+    sentTo: contact,
+    channel: otpPolicy.deliveryChannel,
+    channelLabelAr: otpPolicy.channelLabelAr,
+    expiresAt: otpPolicy.expiresAt,
+    ttlSeconds: otpPolicy.initialSeconds,
     emailWelcome: {
       subject: `مرحباً بك في منظومة سند العالمية -- البطاقة ${card.cardNumber}`,
-      formalBodyAr: `تم إصدار بطاقتك الرقمية (${card.cardNumber}) ورمز التحقق (${card.code}) بنجاح مع مهلة 5 دقائق وتمديد 5 دقائق إضافية.`
+      formalBodyAr: `تم إصدار بطاقتك الرقمية (${card.cardNumber}) ورمز التحقق (${card.code}) عبر ${otpPolicy.channelLabelAr} بصلاحية 5 دقائق، مع إمكانية إعادة إصدار كود جديد لمدة 5 دقائق عند الحاجة.`
     }
   };
   appendBounded(sharedState.dispatchLogs, {
     id: `disp-${Date.now()}`,
     cardNumber: card.cardNumber,
     contact,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    expiresAt: otpPolicy.expiresAt,
     createdAt: new Date().toISOString()
+  });
+  appendBounded(sharedState.auditLog, {
+    action: 'ONBOARDING_CODE_ISSUED_5MIN',
+    cardNumber: card.cardNumber,
+    contact,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    expiresAt: otpPolicy.expiresAt,
+    at: new Date().toISOString()
   });
   persistState();
   return res.status(200).json({
     ok: true,
     card,
-    otpPolicy: buildOtpPolicyMeta(card),
+    otpPolicy,
     dispatchReceipt,
     emailWelcome: dispatchReceipt.emailWelcome,
     targetScreen: '/client'
   });
 });
 
+// إعادة إرسال كود جديد لمدة 5 دقائق عند انتهاء المدة أو طلب إعادة الإرسال
+app.post('/api/onboarding/resend-code', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const cardNumber = normalizeCardNumber(body.cardNumber);
+  const contact = String(body.contact || '').trim().toLowerCase();
+  const channelHint = String(body.channel || body.deliveryChannel || 'auto').trim().toLowerCase();
+
+  let card = cardNumber ? sharedState.cards[cardNumber] : null;
+  if (!card && contact) {
+    card = simProtocolEngine.findCardByContact(contact);
+  }
+
+  if (!card) {
+    return res.status(404).json({ ok: false, error: 'لم يتم العثور على اشتراك مطابق لإعادة إرسال الكود.' });
+  }
+
+  const updated = simProtocolEngine.refreshOtpWindow(card.cardNumber, { channelHint });
+  const otpPolicy = buildOtpPolicyMeta(updated);
+
+  appendBounded(sharedState.dispatchLogs, {
+    id: `disp-resend-${Date.now()}`,
+    cardNumber: updated.cardNumber,
+    contact: updated.contact,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    expiresAt: otpPolicy.expiresAt,
+    createdAt: new Date().toISOString()
+  });
+  appendBounded(sharedState.auditLog, {
+    action: 'OTP_REISSUED_5MIN',
+    cardNumber: updated.cardNumber,
+    contact: updated.contact,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    expiresAt: otpPolicy.expiresAt,
+    at: new Date().toISOString()
+  });
+  persistState();
+
+  return res.status(200).json({
+    ok: true,
+    messageAr: `تم إصدار كود تحقق جديد صالح لمدة 5 دقائق عبر ${otpPolicy.channelLabelAr}.`,
+    card: updated,
+    cardNumber: updated.cardNumber,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    channelLabelAr: otpPolicy.channelLabelAr,
+    expiresAt: otpPolicy.expiresAt,
+    ttlSeconds: otpPolicy.extensionSeconds,
+    otpPolicy
+  });
+});
+
 app.post('/api/onboarding/extend-otp', (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const regenerateCode = Boolean(body.regenerateCode);
-  const updatedCard = simProtocolEngine.refreshOtpWindow(body.cardNumber, { regenerateCode });
+  const updatedCard = simProtocolEngine.refreshOtpWindow(body.cardNumber, {
+    channelHint: body.channel || body.deliveryChannel || 'auto'
+  });
   if (!updatedCard) {
     return res.status(404).json({ ok: false, error: 'البطاقة غير موجودة لتمديد مهلة رمز التحقق.' });
   }
+  const otpPolicy = buildOtpPolicyMeta(updatedCard);
+  appendBounded(sharedState.auditLog, {
+    action: 'OTP_EXTENDED_5MIN',
+    cardNumber: updatedCard.cardNumber,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    expiresAt: otpPolicy.expiresAt,
+    at: new Date().toISOString()
+  });
+  persistState();
   return res.status(200).json({
     ok: true,
     card: updatedCard,
-    otpPolicy: buildOtpPolicyMeta(updatedCard)
+    otpPolicy
   });
 });
 
@@ -1396,30 +1526,42 @@ app.post('/api/onboarding/recover', (req, res) => {
       subscriberName: body.subscriberName || 'مشترك سند',
       contact,
       email: contact.includes('@') ? contact : '',
-      phone: contact.includes('@') ? '' : contact
+      phone: contact.includes('@') ? '' : contact,
+      channelHint: body.channel || body.deliveryChannel || 'auto'
     });
   } else {
-    card.code = simProtocolEngine.generateFourDigitCode();
-    card.codeIssuedAt = new Date(nowMs).toISOString();
-    card.codeExpiresAt = nowMs + OTP_INITIAL_TTL_MS;
-    card.codeExtensionsCount = 0;
     if (body.subscriberName) card.subscriberName = String(body.subscriberName).trim();
-    card.activated = true;
+    issueTimedCodeToCard(card, {
+      channelHint: body.channel || body.deliveryChannel || 'auto',
+      ttlMs: OTP_INITIAL_TTL_MS,
+      isExtension: false
+    });
     persistState();
   }
+  const otpPolicy = buildOtpPolicyMeta(card, nowMs);
   appendBounded(sharedState.recoveryLogs, {
     id: `rec-${Date.now()}`,
     cardNumber: card.cardNumber,
     contact,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    expiresAt: otpPolicy.expiresAt,
     recoveredExisting,
     createdAt: new Date(nowMs).toISOString()
+  });
+  appendBounded(sharedState.auditLog, {
+    action: 'NUMBER_RECOVERED_5MIN_OTP',
+    cardNumber: card.cardNumber,
+    contact,
+    deliveryChannel: otpPolicy.deliveryChannel,
+    expiresAt: otpPolicy.expiresAt,
+    at: new Date(nowMs).toISOString()
   });
   persistState();
   return res.status(200).json({
     ok: true,
     recoveredExisting,
     card,
-    otpPolicy: buildOtpPolicyMeta(card, nowMs),
+    otpPolicy,
     targetScreen: '/client'
   });
 });
@@ -1476,11 +1618,15 @@ app.post('/api/cards/verify', (req, res) => {
     code: body.code
   });
   if (!result.ok) {
+    const isExpired = result.reason === 'CODE_EXPIRED' || Boolean(result.expired);
     return res.status(400).json({
       ok: false,
       reason: result.reason,
+      expired: isExpired,
       otpPolicy: result.otpPolicy || null,
-      error: 'رقم البطاقة أو رمز التفعيل غير صحيح أو غير مفعل.'
+      error: isExpired
+        ? 'انتهت صلاحية الكود (5 دقائق). اطلب إعادة إرسال كود جديد لمدة 5 دقائق.'
+        : 'رقم البطاقة أو رمز التفعيل غير صحيح.'
     });
   }
   result.card.activated = true;

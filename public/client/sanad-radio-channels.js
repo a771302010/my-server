@@ -12,7 +12,8 @@
       { step: 1, title: 'راديو سند -- البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
       { step: 2, title: 'راديو سند -- البث المتواصل (المقطع 02)', url: '/radio/track-02.mp3' },
       { step: 3, title: 'راديو سند -- البث المتواصل (المقطع 03)', url: '/radio/track-03.mp3' },
-      { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' }
+      { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' },
+      { step: 5, title: 'راديو سند -- البث المباشر 24/7', url: '/api/radio/stream?ch=sanad-main-wave' }
     ],
 
     channels: [
@@ -111,4 +112,5 @@
 
   Object.freeze(SANAD_RADIO_DATA.protocol);
   window.SANAD_RADIO_DATA = SANAD_RADIO_DATA;
+  window.SANAD_RADIO_CHANNELS = SANAD_RADIO_DATA.channels.map((ch) => Object.assign({}, ch));
 })();

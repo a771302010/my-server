@@ -7,7 +7,41 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v19.9.2</title>
+  <title>سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0</title>
+  <script id="sanad-client-strict-isolation">
+    (() => {
+      'use strict';
+      const FORBIDDEN_ADMIN_SELECTORS = [
+        '[data-admin-only="true"]',
+        '[data-role="admin"]',
+        '#adminDrawer',
+        '#adminPanel',
+        '#adminVault',
+        '#vaultModal',
+        '.admin-only',
+        '.admin-vault',
+        'a[href="/admin"]'
+      ];
+      function purgeAdminLeakage() {
+        FORBIDDEN_ADMIN_SELECTORS.forEach((sel) => {
+          document.querySelectorAll(sel).forEach((el) => {
+            try { el.remove(); } catch (_) { el.style.display = 'none'; }
+          });
+        });
+        try {
+          delete window.SANAD_ADMIN_VAULT;
+          delete window.adminSecret;
+        } catch (_) {}
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', purgeAdminLeakage);
+      } else {
+        purgeAdminLeakage();
+      }
+      const obs = new MutationObserver(purgeAdminLeakage);
+      obs.observe(document.documentElement, { childList: true, subtree: true });
+    })();
+  </script>
   <style>
     :root {
       --bg: #06101d;
@@ -356,6 +390,18 @@
       margin-bottom: 8px;
       max-width: 100%;
     }
+    .onair-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: linear-gradient(135deg, rgba(8, 145, 178, 0.16), rgba(16, 36, 64, 0.94));
+      border: 1px solid rgba(103, 232, 249, 0.36);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+    }
     .toast-banner {
       position: fixed;
       bottom: calc(74px + env(safe-area-inset-bottom, 8px));
@@ -391,7 +437,7 @@
         <span id="clientLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name" data-i18n="brandTitle">سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v19.9.2</h1>
+        <h1 class="brand-name" data-i18n="brandTitle">سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0</h1>
         <div class="brand-sub" data-i18n="brandSub">مراسلات فورية، مساعد سند الذكي، مكالمات، وبروتوكول مخصص حسب الفئة</div>
       </div>
     </div>
@@ -415,7 +461,6 @@
   <main class="wrap">
     <div id="maintenanceBanner" class="maint-banner hidden"></div>
 
-    <!-- شريط البروتوكول النشط للمشترك المفعّل (يغني عن الدوشة بعد الاشتراك) -->
     <section class="protocol-bar hidden" id="activeProtocolBar">
       <div>
         <h2 class="protocol-title" id="protocolTitleText">بروتوكول المشترك النشط</h2>
@@ -428,7 +473,6 @@
       </div>
     </section>
 
-    <!-- بانر الاشتراك والترقية (يظهر للضيف أو عند طلب إدارة الحساب) -->
     <section class="growth-banner" id="smartGrowthBanner">
       <div style="max-width:740px;">
         <h2 class="growth-title" id="growthBannerTitle">مسار الاشتراك والترقية الذكي في منظومة سند</h2>
@@ -442,7 +486,6 @@
       </div>
     </section>
 
-    <!-- صندوق الدخول والتفعيل (يُخفى تلقائياً بمجرد تفعيل المشترك لعدم إزعاجهم) -->
     <section class="card" id="sessionAuthCard">
       <h2 class="sec-title" data-i18n="authTitle">دخول المشترك وتفعيل البطاقة الرقمية</h2>
       <div class="grid-3">
@@ -563,7 +606,23 @@
     </section>
 
     <section id="tab-radio" class="card hidden">
-      <h2 class="sec-title">SANAD AI · راديو سند الذكي العالمي (24/7)</h2>
+      <h2 class="sec-title">SANAD AI · راديو سند المباشر المتواصل والترددات (24/7)</h2>
+      <div class="onair-strip">
+        <div>
+          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">خط البث الإذاعي المتسلسل (واحد ورا واحد تلقائياً)</div>
+          <div style="font-size:14px;font-weight:800;color:#f8fafc;margin-top:2px;" id="clientActiveStreamName">إذاعة القرآن الكريم من مكة المكرمة -- بث حي</div>
+          <div style="font-size:12px;color:#67e8f9;margin-top:2px;" id="clientActiveStreamMeta">السعودية • SAT 11765 H / LIVE</div>
+        </div>
+        <div class="row" style="margin:0;">
+          <button type="button" class="ok" id="clientPlayStreamBtn">بث حي متواصل</button>
+          <button type="button" class="sky" id="clientNextStreamBtn">الموجة التالية</button>
+          <button type="button" class="sec" id="clientStopStreamBtn">إيقاف</button>
+        </div>
+      </div>
+      <audio id="clientContinuousAudio" preload="auto" style="display:none;"></audio>
+
+      <div id="clientQuickChannelsList" style="margin-bottom:10px;"></div>
+
       <div class="box-soft" style="padding:0;overflow:hidden;margin-bottom:0;">
         <iframe
           id="sanadRadioWidgetFrame"
@@ -571,7 +630,7 @@
           title="راديو سند المباشر"
           loading="lazy"
           allow="autoplay"
-          style="width:100%;min-height:540px;border:0;display:block;background:#0b192d;"
+          style="width:100%;min-height:480px;border:0;display:block;background:#0b192d;"
         ></iframe>
       </div>
     </section>
@@ -629,6 +688,13 @@
       const ACC_STORAGE_KEY = 'sanad_v20_acc';
       const LANG_STORAGE_KEY = 'sanad_lang';
 
+      const CLIENT_BROADCAST_QUEUE = [
+        { name: 'إذاعة القرآن الكريم من مكة المكرمة -- بث حي', country: 'السعودية', freq: 'SAT 11765 H / LIVE', url: '/radio/track-01.mp3' },
+        { name: 'القرآن من مكة المكرمة -- البث الحي', country: 'السعودية', freq: 'SAT 12149 H / LIVE', url: '/radio/track-02.mp3' },
+        { name: 'قناة القرآن الكريم، القاهرة -- البث الحي', country: 'مصر', freq: 'NILESAT 11766 H / LIVE', url: '/radio/track-03.mp3' },
+        { name: 'الأغاني العربية الشرقية -- بث متواصل', country: 'دولي / أقمار صناعية', freq: 'SAT / EASTERN', url: '/radio/track-04.mp3' }
+      ];
+
       const PROTOCOL_PROFILES = {
         POP: {
           code: 'PROTO-POP-881',
@@ -663,7 +729,7 @@
       const I18N = {
         ar: {
           dir: 'rtl',
-          brandTitle: 'سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v19.9.2',
+          brandTitle: 'سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0',
           brandSub: 'مراسلات فورية، مساعد سند الذكي، مكالمات، وبروتوكول مخصص حسب الفئة',
           navHome: 'الرئيسية',
           navSubscribe: 'إضافة رقم / اشتراك',
@@ -722,7 +788,7 @@
         },
         en: {
           dir: 'ltr',
-          brandTitle: 'SANAD | Protocol & Chat Workspace (/client) v19.9.2',
+          brandTitle: 'SANAD | Protocol & Chat Workspace (/client) v20.2.0',
           brandSub: 'Instant messaging, SANAD AI assistant, calls & tier-specific protocol',
           navHome: 'Home',
           navSubscribe: 'Add Line / Subscribe',
@@ -778,6 +844,242 @@
           needSubAlert: 'Activate your card or subscribe to unlock this feature.',
           callReadyMsg: 'Call status: Ready to connect.',
           callEndedMsg: 'Call status: Session ended.'
+        },
+        fr: {
+          dir: 'ltr',
+          brandTitle: 'SANAD | Espace Protocole & Messagerie (/client) v20.2.0',
+          brandSub: 'Messagerie instantanée, assistant SANAD AI, appels et protocole par forfait',
+          navHome: 'Accueil',
+          navSubscribe: 'Ajouter une ligne',
+          navClient: 'Espace Protocole',
+          guestBadge: 'Mode Invité',
+          authTitle: 'Connexion Abonné & Activation de Carte',
+          cardLabel: 'Numéro de carte (8 chiffres commençant par 88)',
+          codeLabel: 'Code de vérification (4 chiffres)',
+          nameLabel: 'Nom affiché',
+          activateBtn: 'Activer le compte',
+          guestBtn: 'Continuer en invité',
+          clearBtn: 'Effacer la session',
+          newCardLink: 'Nouvelle carte (/onboarding)',
+          privPublic: 'Radio SANAD, Météo & Marchés',
+          privCalls: 'Appels & Services privés',
+          privPro: 'Canaux directs & Voyages',
+          unlocked: 'Ouvert à tous',
+          memberActive: 'Protocole actif',
+          locked: 'Après abonnement',
+          tabChat: 'Discussions & Protocole',
+          tabCalls: 'Appels Audio & Vidéo',
+          tabRadio: 'Radio SANAD Direct (24/7)',
+          tabServices: 'Marchés, Voyages & Sondage',
+          chatHeading: 'Messagerie Instantanée & SANAD AI',
+          chatGateText: '<strong>Privilège abonné :</strong> La messagerie directe nécessite une carte active.',
+          subscribeNow: 'S’abonner',
+          threadLabel: 'Canal ou destinataire',
+          sendMsgBtn: 'Envoyer',
+          reloadMsgBtn: 'Actualiser',
+          callsHeading: 'Appels Audio & Vidéo Sécurisés',
+          callsGateText: '<strong>Abonnés uniquement :</strong> Les appels s’activent après validation de la carte.',
+          getCardBtn: 'Obtenir une carte',
+          callsHint: 'Saisissez le numéro cible et le type d’appel.',
+          targetCardLabel: 'Numéro du correspondant',
+          callKindLabel: 'Type d’appel',
+          startCallBtn: 'Démarrer l’appel',
+          endCallBtn: 'Raccrocher',
+          weatherMarketHeading: 'Météo & Marchés Mondiaux',
+          weatherTitle: 'Bulletin Météo Officiel',
+          marketTitle: 'Note Marchés & Bourse',
+          travelHeading: 'Bureau des Voyages & Vols',
+          travelGateText: '<strong>Service abonnés :</strong> Réservé aux abonnés actifs.',
+          routeLabel: 'Trajet / Destination',
+          dateLabel: 'Date ou notes',
+          sendFlightBtn: 'Envoyer la demande',
+          pollHeading: 'Sondage Intelligent',
+          bannerGuestTitle: 'Portail Client SANAD -- Accès direct à votre protocole après activation',
+          bannerGuestDesc: 'La radio et l’aperçu public sont ouverts ; l’activation ouvre votre espace de messagerie.',
+          bannerMemberDesc: 'Vous êtes dans votre espace de protocole actif.',
+          focusAuthBtn: 'Activer une carte',
+          subscribeCta: 'S’abonner maintenant',
+          manageCardCta: 'Gérer l’abonnement',
+          needSubAlert: 'Activez votre carte ou abonnez-vous pour débloquer cette fonction.',
+          callReadyMsg: 'État de l’appel : Prêt.',
+          callEndedMsg: 'État de l’appel : Terminé.'
+        },
+        zh: {
+          dir: 'ltr',
+          brandTitle: 'SANAD | 协议与聊天空间 (/client) v20.2.0',
+          brandSub: '即时消息、SANAD AI 助手、音视频通话与分级协议',
+          navHome: '首页',
+          navSubscribe: '添加号码 / 订阅',
+          navClient: '协议空间',
+          guestBadge: '访客模式',
+          authTitle: '用户登录与数字卡激活',
+          cardLabel: '卡号（以 88 开头的 8 位数字或专属号码）',
+          codeLabel: '验证码（4 位数字）',
+          nameLabel: '聊天显示名称',
+          activateBtn: '登录并激活',
+          guestBtn: '以访客继续',
+          clearBtn: '清除会话',
+          newCardLink: '申请新卡 (/onboarding)',
+          privPublic: 'SANAD 电台、天气与行情',
+          privCalls: '通话与专属服务',
+          privPro: '直连频道与差旅预约',
+          unlocked: '全员可用',
+          memberActive: '协议已激活',
+          locked: '订阅后解锁',
+          tabChat: '聊天与协议',
+          tabCalls: '音视频通话',
+          tabRadio: 'SANAD 直播电台 (24/7)',
+          tabServices: '行情、差旅、服务与投票',
+          chatHeading: '即时通讯与 SANAD AI 助手',
+          chatGateText: '<strong>会员特权：</strong> 私聊需激活卡片，公共频道对所有人开放。',
+          subscribeNow: '立即订阅',
+          threadLabel: '频道或接收号码',
+          sendMsgBtn: '发送消息',
+          reloadMsgBtn: '刷新消息',
+          callsHeading: '安全音视频通话',
+          callsGateText: '<strong>仅限会员：</strong> 激活卡片后即可发起通话。',
+          getCardBtn: '获取卡片',
+          callsHint: '输入对方卡号和通话类型以发送呼叫信令。',
+          targetCardLabel: '对方卡号',
+          callKindLabel: '通话类型',
+          startCallBtn: '发起通话',
+          endCallBtn: '结束通话',
+          weatherMarketHeading: '全球天气与市场',
+          weatherTitle: '官方天气简报',
+          marketTitle: '市场与行情提示',
+          travelHeading: '差旅与机票服务',
+          travelGateText: '<strong>会员服务：</strong> 差旅请求仅限已激活会员提交。',
+          routeLabel: '航线 / 目的地',
+          dateLabel: '日期或备注',
+          sendFlightBtn: '提交差旅请求',
+          pollHeading: '智能投票',
+          bannerGuestTitle: 'SANAD 智能门户 -- 订阅后直接进入所属等级协议与聊天',
+          bannerGuestDesc: '公开浏览与电台已开放；激活后直接进入专属通信空间。',
+          bannerMemberDesc: '您当前位于已激活的协议与聊天空间。',
+          focusAuthBtn: '激活现有卡片',
+          subscribeCta: '立即订阅并获取号码',
+          manageCardCta: '管理订阅',
+          needSubAlert: '请先激活卡片或订阅以使用此功能。',
+          callReadyMsg: '通话状态：就绪。',
+          callEndedMsg: '通话状态：已结束。'
+        },
+        tr: {
+          dir: 'ltr',
+          brandTitle: 'SANAD | Protokol ve Sohbet Alanı (/client) v20.2.0',
+          brandSub: 'Anlık mesajlaşma, SANAD AI asistanı, aramalar ve kademe protokolü',
+          navHome: 'Ana Sayfa',
+          navSubscribe: 'Hat Ekle / Abone Ol',
+          navClient: 'Protokol Alanı',
+          guestBadge: 'Misafir Modu',
+          authTitle: 'Abone Girişi ve Dijital Kart Aktivasyonu',
+          cardLabel: 'Kart Numarası (88 ile başlayan 8 hane veya özel no)',
+          codeLabel: 'Doğrulama Kodu (4 hane)',
+          nameLabel: 'Sohbette Görünecek Ad',
+          activateBtn: 'Giriş ve Aktifleştir',
+          guestBtn: 'Misafir Devam Et',
+          clearBtn: 'Oturumu Temizle',
+          newCardLink: 'Yeni Kart İste (/onboarding)',
+          privPublic: 'SANAD Radyo, Hava ve Piyasalar',
+          privCalls: 'Aramalar ve Özel Hizmetler',
+          privPro: 'Doğrudan Kanallar ve Seyahat',
+          unlocked: 'Herkese Açık',
+          memberActive: 'Protokol Aktif',
+          locked: 'Abonelik Sonrası',
+          tabChat: 'Sohbet ve Protokol',
+          tabCalls: 'Sesli ve Görüntülü Arama',
+          tabRadio: 'SANAD Canlı Radyo (24/7)',
+          tabServices: 'Piyasalar, Seyahat ve Anket',
+          chatHeading: 'Anlık Mesajlaşma ve SANAD AI',
+          chatGateText: '<strong>Abone Ayrıcalığı:</strong> Doğrudan mesajlaşma için aktif kart gerekir.',
+          subscribeNow: 'Hemen Abone Ol',
+          threadLabel: 'Kanal veya Alıcı',
+          sendMsgBtn: 'Gönder',
+          reloadMsgBtn: 'Yenile',
+          callsHeading: 'Güvenli Sesli ve Görüntülü Aramalar',
+          callsGateText: '<strong>Yalnızca Aboneler:</strong> Kart aktivasyonundan sonra arama açılır.',
+          getCardBtn: 'Kart Al',
+          callsHint: 'Hedef kart numarasını ve arama türünü girin.',
+          targetCardLabel: 'Karşı Taraf Kart No',
+          callKindLabel: 'Arama Türü',
+          startCallBtn: 'Aramayı Başlat',
+          endCallBtn: 'Aramayı Bitir',
+          weatherMarketHeading: 'Hava Durumu ve Küresel Piyasalar',
+          weatherTitle: 'Resmi Hava Bülteni',
+          marketTitle: 'Piyasa Notu',
+          travelHeading: 'Seyahat Masası ve Uçuş Talepleri',
+          travelGateText: '<strong>Abone Hizmeti:</strong> Seyahat talepleri aktif aboneler içindir.',
+          routeLabel: 'Güzergah / Varış',
+          dateLabel: 'Tarih veya Notlar',
+          sendFlightBtn: 'Seyahat Talebi Gönder',
+          pollHeading: 'Akıllı Anket',
+          bannerGuestTitle: 'SANAD Akıllı Portalı -- Abonelik sonrası doğrudan protokolünüze geçersiniz',
+          bannerGuestDesc: 'Genel görünüm ve radyo açıktır; aktivasyon sizi doğrudan sohbet alanına götürür.',
+          bannerMemberDesc: 'Aktif protokol ve sohbet alanındasınız.',
+          focusAuthBtn: 'Mevcut Kartı Aktifleştir',
+          subscribeCta: 'Abone Ol ve Numaranı Al',
+          manageCardCta: 'Aboneliği Yönet',
+          needSubAlert: 'Bu özelliği açmak için kartınızı aktifleştirin veya abone olun.',
+          callReadyMsg: 'Arama durumu: Hazır.',
+          callEndedMsg: 'Arama durumu: Sonlandırıldı.'
+        },
+        es: {
+          dir: 'ltr',
+          brandTitle: 'SANAD | Espacio de Protocolo y Chat (/client) v20.2.0',
+          brandSub: 'Mensajería instantánea, asistente SANAD AI, llamadas y protocolo por nivel',
+          navHome: 'Inicio',
+          navSubscribe: 'Añadir línea / Suscribirse',
+          navClient: 'Espacio de Protocolo',
+          guestBadge: 'Modo Invitado',
+          authTitle: 'Acceso de Suscriptor y Activación de Tarjeta',
+          cardLabel: 'Número de tarjeta (8 dígitos iniciando en 88 o especial)',
+          codeLabel: 'Código de verificación (4 dígitos)',
+          nameLabel: 'Nombre visible',
+          activateBtn: 'Entrar y Activar',
+          guestBtn: 'Continuar como invitado',
+          clearBtn: 'Limpiar sesión',
+          newCardLink: 'Solicitar tarjeta (/onboarding)',
+          privPublic: 'Radio SANAD, Clima y Mercados',
+          privCalls: 'Llamadas y Servicios privados',
+          privPro: 'Canales directos y Viajes',
+          unlocked: 'Abierto a todos',
+          memberActive: 'Protocolo activo',
+          locked: 'Tras suscribirse',
+          tabChat: 'Chats y Protocolo',
+          tabCalls: 'Llamadas de Voz y Video',
+          tabRadio: 'Radio SANAD en Vivo (24/7)',
+          tabServices: 'Mercados, Viajes y Encuesta',
+          chatHeading: 'Mensajería Instantánea y SANAD AI',
+          chatGateText: '<strong>Privilegio de suscriptor:</strong> El envío directo requiere tarjeta activa.',
+          subscribeNow: 'Suscribirse',
+          threadLabel: 'Canal o destinatario',
+          sendMsgBtn: 'Enviar',
+          reloadMsgBtn: 'Actualizar',
+          callsHeading: 'Llamadas Seguras de Voz y Video',
+          callsGateText: '<strong>Solo suscriptores:</strong> Las llamadas se habilitan al activar la tarjeta.',
+          getCardBtn: 'Obtener tarjeta',
+          callsHint: 'Ingrese el número de tarjeta destino y tipo de llamada.',
+          targetCardLabel: 'Número del destinatario',
+          callKindLabel: 'Tipo de llamada',
+          startCallBtn: 'Iniciar llamada',
+          endCallBtn: 'Finalizar llamada',
+          weatherMarketHeading: 'Clima y Mercados Globales',
+          weatherTitle: 'Boletín Meteorológico Oficial',
+          marketTitle: 'Nota de Mercados y Bolsa',
+          travelHeading: 'Agencia de Viajes y Vuelos',
+          travelGateText: '<strong>Servicio para suscriptores:</strong> Disponible para miembros activos.',
+          routeLabel: 'Ruta / Destino',
+          dateLabel: 'Fecha o notas',
+          sendFlightBtn: 'Enviar solicitud de viaje',
+          pollHeading: 'Encuesta Inteligente',
+          bannerGuestTitle: 'Portal Inteligente SANAD -- Tras suscribirse pasa directo a su protocolo y chat',
+          bannerGuestDesc: 'La vista pública y la radio están abiertas; al activar entra directo a su espacio.',
+          bannerMemberDesc: 'Está en su espacio de protocolo y chat activo.',
+          focusAuthBtn: 'Activar tarjeta existente',
+          subscribeCta: 'Suscribirse y obtener número',
+          manageCardCta: 'Gestionar suscripción',
+          needSubAlert: 'Active su tarjeta o suscríbase para usar esta función.',
+          callReadyMsg: 'Estado de llamada: Listo.',
+          callEndedMsg: 'Estado de llamada: Finalizada.'
         }
       };
 
@@ -794,10 +1096,72 @@
       let latestState = null;
       let messagingAllowed = true;
       let callingAllowed = true;
+      let clientStreamIdx = 0;
+      let clientStreamPlaying = false;
       let ws = null;
       let wsTimer = null;
       let toastTimer = null;
       let sendingChat = false;
+
+      function renderClientBroadcastList() {
+        const box = document.getElementById('clientQuickChannelsList');
+        if (!box) return;
+        box.innerHTML = CLIENT_BROADCAST_QUEUE.map((item, i) => `
+          <div class="ch-row">
+            <div>
+              <strong>${esc(item.name)}</strong> ${i === clientStreamIdx ? '<span class="pill">في البث الآن</span>' : ''}
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">
+                الدولة: <strong style="color:#e2e8f0;">${esc(item.country)}</strong> • التردد: <span class="ltr" style="color:#67e8f9;">${esc(item.freq)}</span>
+              </div>
+            </div>
+            <button type="button" class="ok" data-c-play="${i}" style="padding:5px 10px;font-size:11.5px;">بث متواصل</button>
+          </div>
+        `).join('');
+        box.querySelectorAll('[data-c-play]').forEach((btn) => {
+          btn.addEventListener('click', () => playClientStreamAt(Number(btn.getAttribute('data-c-play'))));
+        });
+      }
+
+      function playClientStreamAt(idx) {
+        clientStreamIdx = ((idx % CLIENT_BROADCAST_QUEUE.length) + CLIENT_BROADCAST_QUEUE.length) % CLIENT_BROADCAST_QUEUE.length;
+        const item = CLIENT_BROADCAST_QUEUE[clientStreamIdx];
+        document.getElementById('clientActiveStreamName').textContent = item.name;
+        document.getElementById('clientActiveStreamMeta').textContent = `${item.country} • ${item.freq}`;
+        renderClientBroadcastList();
+
+        const audio = document.getElementById('clientContinuousAudio');
+        clientStreamPlaying = true;
+        if (!audio) return;
+        audio.onended = () => {
+          if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
+        };
+        audio.onerror = () => {
+          if (clientStreamPlaying) {
+            setTimeout(() => {
+              if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
+            }, 350);
+          }
+        };
+        try {
+          audio.pause();
+          audio.src = item.url;
+          audio.play().catch(() => {});
+        } catch (_) {}
+      }
+
+      function stopClientStream() {
+        clientStreamPlaying = false;
+        const audio = document.getElementById('clientContinuousAudio');
+        if (audio) {
+          try {
+            audio.onended = null;
+            audio.onerror = null;
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+          } catch (_) {}
+        }
+      }
 
       function tr(key) {
         const dict = I18N[currentLang] || I18N.ar;
@@ -818,6 +1182,7 @@
         });
         if (targetPanel === 'tab-radio') {
           ensureRadioFrameLoaded();
+          renderClientBroadcastList();
         }
       }
 
@@ -919,7 +1284,6 @@
             protoMeta.textContent = `${currentLang === 'ar' ? prof.ar : prof.en}${segNote} | البطاقة: ${session.cardNumber}`;
           }
 
-          // إخفاء بانر الترويج وصندوق الدخول تلقائياً ليبقى المشترك مركزاً على البروتوكول والشات
           if (growthBanner) growthBanner.classList.toggle('hidden', !showExtraSectionsForMember);
           if (authCard) authCard.classList.toggle('hidden', !showExtraSectionsForMember);
 
@@ -1385,6 +1749,10 @@
       });
       document.getElementById('reloadChatBtn').addEventListener('click', loadState);
 
+      document.getElementById('clientPlayStreamBtn').addEventListener('click', () => playClientStreamAt(clientStreamIdx));
+      document.getElementById('clientNextStreamBtn').addEventListener('click', () => playClientStreamAt(clientStreamIdx + 1));
+      document.getElementById('clientStopStreamBtn').addEventListener('click', stopClientStream);
+
       document.getElementById('startCallBtn').addEventListener('click', async () => {
         if (!(session.authenticated && session.cardNumber)) {
           notifyUser('SANAD', tr('needSubAlert'), true);
@@ -1499,6 +1867,7 @@
         }
       }
 
+      renderClientBroadcastList();
       loadSessionFromStorage();
       loadState();
       connectWs();

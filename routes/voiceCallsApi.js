@@ -4,7 +4,7 @@ const path = require('path');
 const { state, saveState } = require('../core/store');
 const sessionService = require('../services/sessionService');
 
-const MODULE_VERSION = '19.9.0';
+const MODULE_VERSION = '19.9.2';
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
@@ -127,12 +127,12 @@ async function resolveSession({ token, cardNumber, injectedHelper }) {
   }
 
   if (sessionService && typeof sessionService.resolveSession === 'function') {
-    const resolved = sessionService.resolveSession(lookupObj);
+    const resolved = await sessionService.resolveSession(lookupObj);
     if (resolved) return resolved;
   }
 
   if (sessionService && typeof sessionService.findSession === 'function') {
-    return sessionService.findSession(lookupObj);
+    return await sessionService.findSession(lookupObj);
   }
 
   return null;
@@ -171,14 +171,29 @@ async function handleVoiceCallsApi({
           ? voiceCallService.listVoiceCallsForCard.bind(voiceCallService)
           : () => [];
 
+      const calls = await listFn(state, targetCard, limit);
+
       return sendJson(200, {
         ok: true,
         version: MODULE_VERSION,
-        calls: listFn(state, targetCard, limit)
+        calls: Array.isArray(calls) ? calls : []
       });
     }
 
     if (pathname === '/api/client/calls/start' && method === 'POST') {
+      const callingAllowed =
+        state && state.protocolConfig && state.protocolConfig.callingEnabled !== undefined
+          ? Boolean(state.protocolConfig.callingEnabled)
+          : true;
+
+      if (!callingAllowed) {
+        return sendJson(403, {
+          ok: false,
+          code: 'CALLING_DISABLED_BY_ADMIN',
+          message: 'خدمة المكالمات موقوفة حالياً بقرار من الإدارة.'
+        });
+      }
+
       const token = pickParam(body, 'token');
       const cardNumber = pickParam(body, 'cardNumber');
       const session = await resolveSession({ token, cardNumber, injectedHelper });
@@ -206,7 +221,7 @@ async function handleVoiceCallsApi({
       const calleeCard = isValidSanadCard(rawCalleeCard) ? rawCalleeCard : '';
       const callType = normalizeCallType(body && (body.callType || body.mediaType || body.mode));
 
-      const result = voiceCallService.startVoiceCall(state, {
+      const result = await voiceCallService.startVoiceCall(state, {
         callerCard,
         callerName: session.subscriberName || '',
         calleeCard,
@@ -251,7 +266,7 @@ async function handleVoiceCallsApi({
         return sendJson(501, { ok: false, message: 'خدمة تحديث حالة المكالمة غير متاحة.' });
       }
 
-      const result = voiceCallService.updateVoiceCallStatus(state, {
+      const result = await voiceCallService.updateVoiceCallStatus(state, {
         callId: body && body.callId,
         status: body && body.status,
         durationSec: parseDurationSec(body && body.durationSec),

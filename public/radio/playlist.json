@@ -1,29 +1,32 @@
 {
   "module": "sanad-radio-playlist",
   "scope": "client-isolated",
+  "version": "1.1",
   "basePath": "/radio/",
+  "continuousLoop": true,
+  "channelOwner": "sanad-main-wave",
   "items": [
     {
       "id": "track-01",
-      "title": "المقطع الصوتي الأول (track-01.mp3)",
+      "title": "راديو سند -- المقطع الصوتي الأول (track-01.mp3)",
       "type": "audio",
       "src": "/radio/track-01.mp3"
     },
     {
       "id": "track-02",
-      "title": "المقطع الصوتي الثاني (track-02.mp3)",
+      "title": "راديو سند -- المقطع الصوتي الثاني (track-02.mp3)",
       "type": "audio",
       "src": "/radio/track-02.mp3"
     },
     {
       "id": "track-03",
-      "title": "المقطع الصوتي الثالث (track-03.mp3)",
+      "title": "راديو سند -- المقطع الصوتي الثالث (track-03.mp3)",
       "type": "audio",
       "src": "/radio/track-03.mp3"
     },
     {
       "id": "track-04",
-      "title": "المقطع الصوتي الرابع (track-04.mp3)",
+      "title": "راديو سند -- المقطع الصوتي الرابع (track-04.mp3)",
       "type": "audio",
       "src": "/radio/track-04.mp3"
     }

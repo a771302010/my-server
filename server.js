@@ -6,13 +6,37 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const SERVER_VERSION = '19.9.2';
+const SERVER_VERSION = '20.0.0';
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
 const OTP_INITIAL_TTL_MS = 5 * 60 * 1000; // 5 دقائق أساسية
 const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000; // تمديد 5 دقائق إضافية
+
+const PROTOCOL_MANIFEST = Object.freeze({
+  protocolName: 'SANAD_UNIFIED_ENGINEERING_OPERATIONAL_PROTOCOL',
+  version: SERVER_VERSION,
+  systemRoot: 'sanad-global-digital-telecom-v20',
+  brand: 'SANAD GLOBAL DIGITAL TELECOM -- منظومة سند العالمية',
+  mottoAr: 'عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك',
+  mottoEn: 'Cross-border connectivity uniting Satellite communications, Artificial Intelligence, Sanad, and the World in Your Hands',
+  supportedLanguages: ['ar', 'en', 'zh', 'fr', 'es', 'ru', 'tr', 'hi'],
+  cardDispatchPolicy: {
+    issueOfficialDigitalCard: true,
+    includeCardNumber88: true,
+    includeVerificationCode4: true,
+    includeTierAndSpecs: true,
+    dispatchToEmailAndContact: true,
+    showBrandLogoAndOfficialSeal: true
+  },
+  verificationPolicy: {
+    digits: 4,
+    initialSeconds: Math.floor(OTP_INITIAL_TTL_MS / 1000),
+    extensionSeconds: Math.floor(OTP_EXTENSION_TTL_MS / 1000),
+    autoExtendOnExpiry: true
+  }
+});
 
 const DEFAULT_RADIO_CHANNELS = Object.freeze([
   Object.freeze({
@@ -99,6 +123,12 @@ function normalizeActivationCode(rawCode) {
   return toAsciiDigits(rawCode).replace(/\D/g, '').trim().slice(0, 4);
 }
 
+function isSafeSubPath(baseDir, candidatePath) {
+  const resolvedBase = path.resolve(baseDir);
+  const resolvedTarget = path.resolve(candidatePath);
+  return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path.sep);
+}
+
 function safeRequire(candidates) {
   const list = Array.isArray(candidates) ? candidates : [candidates];
   for (const modPath of list) {
@@ -180,6 +210,7 @@ const sharedState =
           groups: [],
           voiceCalls: [],
           dispatchLogs: [],
+          recoveryLogs: [],
           auditLog: [],
           maintenance: {
             enabled: false,
@@ -247,6 +278,7 @@ sharedState.radio.status = 'active';
 if (!Array.isArray(sharedState.messages)) sharedState.messages = [];
 if (!sharedState.cards || typeof sharedState.cards !== 'object') sharedState.cards = {};
 if (!Array.isArray(sharedState.dispatchLogs)) sharedState.dispatchLogs = [];
+if (!Array.isArray(sharedState.recoveryLogs)) sharedState.recoveryLogs = [];
 
 const persistState =
   storeMod && typeof storeMod.saveState === 'function'
@@ -332,12 +364,13 @@ function getActiveRadioTracks() {
     .map((item) => {
       if (typeof item === 'string') {
         const p = path.isAbsolute(item) ? item : path.join(__dirname, item);
+        if (!isSafeSubPath(__dirname, p)) return null;
         return fs.existsSync(p) && fs.statSync(p).isFile() ? { filePath: p, durationSec: 180 } : null;
       }
       if (item && typeof item === 'object') {
         const rawPath = item.filePath || item.path || item.file || '';
         const p = path.isAbsolute(rawPath) ? rawPath : path.join(__dirname, rawPath);
-        if (rawPath && fs.existsSync(p) && fs.statSync(p).isFile()) {
+        if (rawPath && isSafeSubPath(__dirname, p) && fs.existsSync(p) && fs.statSync(p).isFile()) {
           return {
             filePath: p,
             durationSec: Number(item.durationSec) > 10 ? Number(item.durationSec) : 180
@@ -475,7 +508,7 @@ function streamContinuousFallbackWav(channelId, req, res) {
   res.on('error', cleanup);
 }
 
-function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
+function streamAudioFileWithOffset(filePath, offsetSec, canonicalCh, req, res) {
   const stat = fs.statSync(filePath);
   const totalBytes = stat.size;
   const ext = path.extname(filePath).toLowerCase();
@@ -496,9 +529,9 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
   const safeSpan = Math.max(1024, totalBytes - 4096);
   const rawOffsetBytes = Math.max(0, Math.floor((Number(offsetSec) || 0) * approxBytesPerSec));
   const startByte = rawOffsetBytes % safeSpan;
-  const canonicalCh = resolveCanonicalRadioChannel(req.query?.ch);
+  const safeCh = resolveCanonicalRadioChannel(canonicalCh || req?.query?.ch);
 
-  const rangeHeader = req.headers && req.headers.range;
+  const rangeHeader = req?.headers && req.headers.range;
   if (rangeHeader) {
     const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
     if (match) {
@@ -514,7 +547,7 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
       const stream = fs.createReadStream(filePath, { start, end });
       stream.on('error', () => {
         if (!res.headersSent && !res.writableEnded) {
-          streamContinuousFallbackWav(canonicalCh, req, res);
+          streamContinuousFallbackWav(safeCh, req, res);
         }
       });
       stream.pipe(res);
@@ -531,13 +564,13 @@ function streamAudioFileWithOffset(filePath, offsetSec, req, res) {
   const stream = fs.createReadStream(filePath, { start: startByte });
   stream.on('error', () => {
     if (!res.headersSent && !res.writableEnded) {
-      streamContinuousFallbackWav(canonicalCh, req, res);
+      streamContinuousFallbackWav(safeCh, req, res);
     }
   });
   stream.pipe(res);
 }
 
-function buildOtpPolicyMeta(card, nowMs = Date.now()) {
+function buildOtpPolicyMeta(card, nowMs = Date.now(), autoExtended = false) {
   const expiresAtMs = Number(card && card.codeExpiresAt) || (nowMs + OTP_INITIAL_TTL_MS);
   const remainingSeconds = Math.max(0, Math.floor((expiresAtMs - nowMs) / 1000));
   return {
@@ -546,7 +579,8 @@ function buildOtpPolicyMeta(card, nowMs = Date.now()) {
     extensionsCount: Number(card && card.codeExtensionsCount) || 0,
     expiresAt: new Date(expiresAtMs).toISOString(),
     remainingSeconds,
-    autoExtendOnExpiry: true
+    autoExtendOnExpiry: true,
+    autoExtended
   };
 }
 
@@ -559,7 +593,7 @@ function createSimProtocolEngine(options = {}) {
 
   function generateCardNumber(tier = 'POP') {
     const t = String(tier || 'POP').toUpperCase();
-    const prefix = t === 'VIP' ? '888' : t === 'T3' ? '885' : t === 'BET' ? '882' : '881';
+    const prefix = t === 'VIP' ? '889' : t === 'T3' ? '885' : t === 'BET' ? '882' : '881';
     for (let i = 0; i < 60; i += 1) {
       const suffix = String(crypto.randomInt(10000, 100000));
       const num = `${prefix}${suffix}`;
@@ -602,7 +636,7 @@ function createSimProtocolEngine(options = {}) {
       status: 'active',
       activated: true,
       permanent: true,
-      protocol: 'session-v4',
+      protocol: 'session-v20',
       version: SERVER_VERSION,
       codeIssuedAt: new Date(nowMs).toISOString(),
       codeExpiresAt: nowMs + OTP_INITIAL_TTL_MS,
@@ -644,10 +678,23 @@ function createSimProtocolEngine(options = {}) {
     if (card.status === 'revoked' || card.status === 'suspended') {
       return { ok: false, reason: 'CARD_INACTIVE' };
     }
-    if (cleanCode && /^\d{4}$/.test(cleanCode) && normalizeActivationCode(card.code) !== cleanCode) {
-      return { ok: false, reason: 'INVALID_CODE' };
+
+    const nowMs = Date.now();
+    let autoExtended = false;
+    const expiresAtMs = Number(card.codeExpiresAt) || 0;
+    if (expiresAtMs > 0 && nowMs > expiresAtMs) {
+      card.codeExpiresAt = nowMs + OTP_EXTENSION_TTL_MS;
+      card.codeExtensionsCount = Number(card.codeExtensionsCount || 0) + 1;
+      autoExtended = true;
+      persist();
     }
-    return { ok: true, card };
+
+    if (cleanCode) {
+      if (!/^\d{4}$/.test(cleanCode) || normalizeActivationCode(card.code) !== cleanCode) {
+        return { ok: false, reason: 'INVALID_CODE', otpPolicy: buildOtpPolicyMeta(card, nowMs, autoExtended) };
+      }
+    }
+    return { ok: true, card, otpPolicy: buildOtpPolicyMeta(card, nowMs, autoExtended) };
   }
 
   function findCardByContact(rawContact) {
@@ -730,7 +777,7 @@ function registerIconRoutes(targetApp, opts = {}) {
       res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8' });
       res.end(
         JSON.stringify({
-          name: 'منظومة سند',
+          name: 'منظومة سند العالمية',
           short_name: 'سند',
           start_url: '/',
           display: 'standalone',
@@ -898,17 +945,17 @@ function createMicroExpressApp() {
           const out = mw.fn(req, res, next);
           if (out && typeof out.then === 'function') {
             out.then(() => resolve()).catch(() => resolve());
-          } else if (res.writableEnded || mw.fn.length < 3) {
+          } else if (res.writableEnded || res.headersSent || mw.fn.length < 3) {
             resolve();
           }
         });
-        if (res.writableEnded) return false;
+        if (res.writableEnded || res.headersSent) return false;
         if (!nextCalled) return false;
         return runMiddlewares();
       };
 
       const proceed = await runMiddlewares();
-      if (!proceed || res.writableEnded) return;
+      if (!proceed || res.writableEnded || res.headersSent) return;
 
       const matched = matchRoute(method, pathname);
       if (matched) {
@@ -946,10 +993,12 @@ app.disable('x-powered-by');
 
 // 1. Middleware أساسي وCORS خفيف بدون اعتماديات إضافية
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Admin-Secret');
-  res.setHeader('X-Sanad-Server-Version', SERVER_VERSION);
+  if (!res.headersSent) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Admin-Secret');
+    res.setHeader('X-Sanad-Server-Version', SERVER_VERSION);
+  }
   if (String(req.method || '').toUpperCase() === 'OPTIONS') {
     return res.status(204).end();
   }
@@ -965,17 +1014,20 @@ const staticDir = path.join(__dirname, 'public');
 const publicRadioDir = path.join(staticDir, 'radio');
 const rootRadioDir = path.join(__dirname, 'radio');
 
-function resolveHtmlTemplate(fileName) {
+function resolveHtmlTemplate(fileName, subFolder = '') {
   const safeName = path.basename(String(fileName || ''));
   if (!safeName) return null;
   const candidates = [
+    subFolder ? path.join(__dirname, subFolder, safeName) : null,
+    subFolder ? path.join(__dirname, subFolder, 'index.html') : null,
     path.join(staticDir, safeName),
     path.join(__dirname, safeName),
     path.join(__dirname, 'views', safeName),
     path.join(__dirname, 'pages', safeName)
-  ];
+  ].filter(Boolean);
+
   for (const candidate of candidates) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+    if (isSafeSubPath(__dirname, candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
       return candidate;
     }
   }
@@ -994,25 +1046,38 @@ if (expressMod && typeof expressMod.static === 'function') {
   if (fs.existsSync(staticDir)) {
     app.use(expressMod.static(staticDir));
   }
+  for (const modFolder of ['admin', 'onboarding', 'client', 'protocol']) {
+    const modPath = path.join(__dirname, modFolder);
+    if (fs.existsSync(modPath) && fs.statSync(modPath).isDirectory()) {
+      app.use(`/${modFolder}`, expressMod.static(modPath));
+    }
+  }
   app.use(expressMod.static(__dirname));
 }
 
 app.get(['/onboarding', '/onboarding.html'], (req, res) => {
-  const target = resolveHtmlTemplate('onboarding.html');
+  const target = resolveHtmlTemplate('onboarding.html', 'onboarding');
   if (target) return res.sendFile(target);
   return res.status(404).send('onboarding.html غير موجود');
 });
 
 app.get(['/client', '/client.html'], (req, res) => {
-  const target = resolveHtmlTemplate('client.html');
+  const target = resolveHtmlTemplate('client.html', 'client');
   if (target) return res.sendFile(target);
   return res.status(404).send('client.html غير موجود');
 });
 
 app.get(['/admin', '/admin.html'], (req, res) => {
-  const target = resolveHtmlTemplate('admin.html');
+  const target = resolveHtmlTemplate('admin.html', 'admin');
   if (target) return res.sendFile(target);
   return res.status(404).send('admin.html غير موجود');
+});
+
+app.get('/api/protocol', (req, res) => {
+  res.status(200).json({
+    ok: true,
+    protocol: PROTOCOL_MANIFEST
+  });
 });
 
 // 3. ربط مسارات راديو سند والأذان الآلي + ساعة البث الموحّدة 24/7
@@ -1115,7 +1180,7 @@ app.get('/api/radio/stream', (req, res) => {
     }
 
     try {
-      streamAudioFileWithOffset(selected.filePath, rem, req, res);
+      streamAudioFileWithOffset(selected.filePath, rem, ch, req, res);
       return;
     } catch (_) {}
   }
@@ -1136,7 +1201,7 @@ if (typeof radioHeartbeatTimer.unref === 'function') {
   radioHeartbeatTimer.unref();
 }
 
-// 4. مسارات الاشتراك والتفعيل وتمديد الصلاحية والحالة والطقس والأسواق
+// 4. مسارات الاشتراك والتفعيل وتمديد الصلاحية والاستعادة والحالة والطقس والأسواق
 app.post('/api/onboarding/activate', (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const email = String(body.email || '').trim();
@@ -1158,7 +1223,7 @@ app.post('/api/onboarding/activate', (req, res) => {
   const dispatchReceipt = {
     channelLabelAr,
     emailWelcome: {
-      subject: `مرحباً بك في منظومة سند -- البطاقة ${card.cardNumber}`,
+      subject: `مرحباً بك في منظومة سند العالمية -- البطاقة ${card.cardNumber}`,
       formalBodyAr: `تم إصدار بطاقتك الرقمية (${card.cardNumber}) ورمز التحقق (${card.code}) بنجاح مع مهلة 5 دقائق وتمديد 5 دقائق إضافية.`
     }
   };
@@ -1201,7 +1266,9 @@ app.post('/api/onboarding/recover', (req, res) => {
   }
   const nowMs = Date.now();
   let card = simProtocolEngine.findCardByContact(contact);
+  let recoveredExisting = true;
   if (!card) {
+    recoveredExisting = false;
     card = simProtocolEngine.issueSim({
       tier: 'POP',
       segment: 'STANDARD',
@@ -1220,8 +1287,17 @@ app.post('/api/onboarding/recover', (req, res) => {
     card.activated = true;
     persistState();
   }
+  sharedState.recoveryLogs.push({
+    id: `rec-${Date.now()}`,
+    cardNumber: card.cardNumber,
+    contact,
+    recoveredExisting,
+    createdAt: new Date(nowMs).toISOString()
+  });
+  persistState();
   return res.status(200).json({
     ok: true,
+    recoveredExisting,
     card,
     otpPolicy: buildOtpPolicyMeta(card, nowMs),
     targetScreen: '/client'
@@ -1282,6 +1358,7 @@ app.post('/api/cards/verify', (req, res) => {
     return res.status(400).json({
       ok: false,
       reason: result.reason,
+      otpPolicy: result.otpPolicy || null,
       error: 'رقم البطاقة أو رمز التفعيل غير صحيح أو غير مفعل.'
     });
   }
@@ -1289,7 +1366,8 @@ app.post('/api/cards/verify', (req, res) => {
   persistState();
   return res.status(200).json({
     ok: true,
-    card: result.card
+    card: result.card,
+    otpPolicy: result.otpPolicy || null
   });
 });
 
@@ -1451,6 +1529,8 @@ app.post('/api/ai', async (req, res) => {
 
 // 6. تفويض وحدات الإدارة والعميل والمجموعات والمكالمات وAPI العام
 app.use(async (req, res, next) => {
+  if (res.headersSent || res.writableEnded) return;
+
   const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname || '/';
   const method = String(req.method || 'GET').toUpperCase();
@@ -1473,7 +1553,7 @@ app.use(async (req, res, next) => {
         body,
         sendJson
       });
-      if (handled !== false && res.writableEnded) return;
+      if (res.headersSent || res.writableEnded || handled === true) return;
     }
 
     if (
@@ -1489,7 +1569,7 @@ app.use(async (req, res, next) => {
         body,
         sendJson
       });
-      if (handled !== false && res.writableEnded) return;
+      if (res.headersSent || res.writableEnded || handled === true) return;
     }
 
     if (
@@ -1505,7 +1585,7 @@ app.use(async (req, res, next) => {
         body,
         sendJson
       });
-      if (handled !== false && res.writableEnded) return;
+      if (res.headersSent || res.writableEnded || handled === true) return;
     }
 
     if (
@@ -1521,12 +1601,12 @@ app.use(async (req, res, next) => {
         body,
         sendJson
       });
-      if (handled !== false && res.writableEnded) return;
+      if (res.headersSent || res.writableEnded || handled === true) return;
     }
 
     if (typeof apiRequestMod?.handleApiRequest === 'function') {
       const handled = await apiRequestMod.handleApiRequest(req, res, parsedUrl);
-      if (handled !== false && res.writableEnded) return;
+      if (res.headersSent || res.writableEnded || handled === true) return;
     }
   } catch (err) {
     console.error('[SERVER] Route delegation error:', err);
@@ -1643,9 +1723,10 @@ if (wsMod && typeof wsMod.Server === 'function') {
 
 // 8. Fallback لأي صفحة SPA أو بوابة الاشتراك
 app.get('*', (req, res) => {
+  if (res.headersSent || res.writableEnded) return;
   const publicIndex = path.join(staticDir, 'index.html');
   const rootIndex = path.join(__dirname, 'index.html');
-  const onboardingFile = resolveHtmlTemplate('onboarding.html');
+  const onboardingFile = resolveHtmlTemplate('onboarding.html', 'onboarding');
   const indexPath = fs.existsSync(publicIndex)
     ? publicIndex
     : fs.existsSync(rootIndex)
@@ -1680,5 +1761,6 @@ module.exports = {
   registerIconRoutes,
   buildRadioLiveSnapshot,
   simProtocolEngine,
-  SERVER_VERSION
+  SERVER_VERSION,
+  PROTOCOL_MANIFEST
 };

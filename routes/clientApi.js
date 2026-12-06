@@ -735,6 +735,7 @@ async function handleClientApi({
       card.phone = contactCheck.phone;
       card.primaryChannel = contactCheck.primaryChannel;
       card.targetAddress = contactCheck.targetAddress;
+      state.cards[cleanCard] = card;
 
       const welcomeDispatch =
         typeof sendAutoPbxWelcome === 'function'

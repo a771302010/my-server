@@ -1021,6 +1021,7 @@
 
       function setBoxMessage(msg, isError = false) {
         const box = document.getElementById('activationBox');
+        if (!box) return;
         box.textContent = msg;
         box.classList.toggle('err', Boolean(isError));
         hasActiveResult = true;
@@ -1028,6 +1029,7 @@
 
       function populateCountries() {
         const sel = document.getElementById('subCountrySel');
+        if (!sel) return;
         const prevVal = sel.value || 'YE';
         sel.innerHTML = COUNTRIES.map((c) => {
           const label = currentLang === 'ar' ? c.ar : c.en;
@@ -1038,6 +1040,7 @@
 
       function populateSegments() {
         const sel = document.getElementById('subSegmentSel');
+        if (!sel) return;
         const prevVal = sel.value || 'STANDARD';
         sel.innerHTML = Object.keys(SEGMENT_LABELS).map((key) => {
           const entry = SEGMENT_LABELS[key];
@@ -1055,8 +1058,10 @@
       }
 
       function renderTiersGrid() {
-        const country = document.getElementById('subCountrySel').value;
+        const countrySel = document.getElementById('subCountrySel');
+        const country = countrySel ? countrySel.value : 'YE';
         const grid = document.getElementById('tiersGrid');
+        if (!grid) return;
         grid.innerHTML = Object.keys(TIER_META).map((key) => {
           const t = TIER_META[key];
           const price = getEstimatedPrice(key, country);
@@ -1121,7 +1126,8 @@
       }
 
       function syncSegmentNotice() {
-        const seg = document.getElementById('subSegmentSel').value;
+        const segSel = document.getElementById('subSegmentSel');
+        const seg = segSel ? segSel.value : 'STANDARD';
         const d = I18N[currentLang] || I18N.ar;
         const ladyBox = document.getElementById('ladyBizNotice');
         const heroCard = document.getElementById('heroCard');
@@ -1134,7 +1140,8 @@
       }
 
       function syncSummary() {
-        const country = document.getElementById('subCountrySel').value;
+        const countrySel = document.getElementById('subCountrySel');
+        const country = countrySel ? countrySel.value : 'YE';
         const meta = TIER_META[selectedTier] || TIER_META.POP;
         const price = getEstimatedPrice(selectedTier, country);
         document.getElementById('selectedTierLabel').textContent = currentLang === 'ar' ? meta.nameAr : meta.nameEn;
@@ -1432,7 +1439,7 @@
           } else {
             btn.disabled = false;
             document.getElementById('liveStatusPill').textContent = 'تنبيه';
-            setBoxMessage(data.error || 'تعذر إتمام التفعيل حالياً.', true);
+            setBoxMessage((data && data.error) || 'تعذر إتمام التفعيل حالياً.', true);
           }
         } catch (_) {
           btn.disabled = false;
@@ -1472,7 +1479,7 @@
             );
           } else {
             btn.disabled = false;
-            setBoxMessage(data.error || 'تعذر الاستعادة.', true);
+            setBoxMessage((data && data.error) || 'تعذر الاستعادة.', true);
           }
         } catch (_) {
           btn.disabled = false;
@@ -1481,6 +1488,8 @@
       });
 
       (async () => {
+        populateCountries();
+        populateSegments();
         applyLanguage('ar');
         try {
           const r = await fetch('/api/status', { cache: 'no-store' });

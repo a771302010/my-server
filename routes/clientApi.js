@@ -172,6 +172,7 @@ function loadSafeSessionHelper() {
   const candidates = [
     '../services/safeSessionHelper',
     '../../services/safeSessionHelper',
+    path.join(__dirname, '..', 'services', 'safeSessionHelper.js'),
     path.join(process.cwd(), 'services', 'safeSessionHelper.js')
   ];
   for (const modPath of candidates) {
@@ -189,6 +190,7 @@ function loadMessageFolderService() {
   const candidates = [
     '../services/messageFolderService',
     '../../services/messageFolderService',
+    path.join(__dirname, '..', 'services', 'messageFolderService.js'),
     path.join(process.cwd(), 'services', 'messageFolderService.js')
   ];
   for (const modPath of candidates) {
@@ -705,9 +707,7 @@ async function handleClientApi({
         });
       }
 
-      if (ensureCardOtpWindow(card, Date.now())) {
-        saveState();
-      }
+      ensureCardOtpWindow(card, Date.now());
 
       const contactCheck = safeValidateContact({
         email: body && body.email,

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#06101d" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -27,12 +27,15 @@
       --text: #f8fafc;
       --muted: #94a3b8;
     }
-    *, *::before, *::after { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
-      max-width: 100%;
+      max-width: 100vw;
       min-height: 100%;
       background: var(--bg);
       color: var(--text);
@@ -41,7 +44,7 @@
       -webkit-text-size-adjust: 100%;
     }
     .hidden { display: none !important; }
-    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
     .topbar {
       position: sticky;
       top: 0;
@@ -79,8 +82,8 @@
       object-fit: cover;
       display: block;
     }
-    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); }
-    .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
+    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); line-height: 1.35; overflow-wrap: anywhere; }
+    .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; line-height: 1.4; overflow-wrap: anywhere; }
     .suite-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 100%; }
     .suite-link {
       padding: 5px 10px;
@@ -91,6 +94,7 @@
       color: #cffafe;
       background: #102440;
       border: 1px solid var(--border);
+      max-width: 100%;
     }
     .suite-link.active { background: rgba(6, 182, 212, 0.24); border-color: var(--cyan-bright); color: var(--cyan-glow); }
     .pill {
@@ -101,6 +105,7 @@
       background: var(--cyan-soft);
       border: 1px solid rgba(103, 232, 249, 0.45);
       color: var(--cyan-glow);
+      max-width: 100%;
     }
     .wrap {
       width: 100%;
@@ -119,7 +124,7 @@
       max-width: 100%;
       overflow-x: hidden;
     }
-    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); overflow-wrap: anywhere; }
     .box-soft {
       background: #06101d;
       border: 1px solid var(--border);
@@ -130,21 +135,23 @@
       color: #cbd5e1;
       line-height: 1.6;
       max-width: 100%;
+      overflow-wrap: anywhere;
     }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; max-width: 100%; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; max-width: 100%; }
     .stat-box {
       background: #06101d;
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 11px;
+      max-width: 100%;
     }
     .stat-label { font-size: 12px; color: var(--muted); }
     .stat-val { font-size: 22px; font-weight: 900; color: var(--cyan-glow); margin-top: 4px; }
     .delta-up { color: #4ade80; font-size: 12px; font-weight: 800; }
     .delta-down { color: #f87171; font-size: 12px; font-weight: 800; }
     .delta-flat { color: #94a3b8; font-size: 12px; font-weight: 700; }
-    .nav-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .nav-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; max-width: 100%; }
     .nav-tab {
       background: #102440;
       border: 1px solid var(--border);
@@ -154,6 +161,7 @@
       font-weight: 800;
       font-size: 12.5px;
       cursor: pointer;
+      max-width: 100%;
     }
     .nav-tab.active {
       background: rgba(6, 182, 212, 0.24);
@@ -209,8 +217,9 @@
       border-radius: 10px;
       padding: 9px 11px;
       font-size: 12.5px;
+      max-width: 100%;
     }
-    .perm-item input[type="checkbox"] { width: auto; margin: 0; transform: scale(1.15); cursor: pointer; }
+    .perm-item input[type="checkbox"] { width: auto; margin: 0; transform: scale(1.15); cursor: pointer; flex-shrink: 0; }
     .ch-row {
       display: flex;
       justify-content: space-between;
@@ -222,6 +231,7 @@
       border-radius: 10px;
       padding: 10px 12px;
       margin-bottom: 8px;
+      max-width: 100%;
     }
     .alert-card {
       background: rgba(185, 28, 28, 0.14);
@@ -230,16 +240,19 @@
       padding: 10px 12px;
       margin-bottom: 8px;
       font-size: 12.5px;
+      max-width: 100%;
     }
     .preview-frame {
       width: 100%;
+      max-width: 100%;
       height: 460px;
       border: 1px solid var(--border);
       border-radius: 12px;
       background: #070c16;
       margin-top: 10px;
+      display: block;
     }
-    .list-scroll { max-height: 290px; overflow-y: auto; }
+    .list-scroll { max-height: 290px; overflow-y: auto; max-width: 100%; }
     table.acct-table {
       width: 100%;
       border-collapse: collapse;
@@ -465,6 +478,7 @@
         <button type="button" class="ok" id="issueCardBtn">إصدار البطاقة</button>
         <button type="button" class="lady" id="issueLadyCardBtn">إصدار بطاقة سيدات الأعمال فوراً</button>
         <button type="button" class="sky" id="genSpecialPoolBtn">توليد 100 رقم خاص (نطاق 1–200)</button>
+        <button type="button" class="sec hidden" id="copyLastIssuedBtn">نسخ البطاقة والكود الأخير</button>
       </div>
       <div id="issueResultMsg" class="box-soft" style="margin-top:10px;color:#67e8f9;">جاهز لإصدار البطاقات والأرقام الخاصة.</div>
 
@@ -820,6 +834,7 @@
       let adminRadioList = DEFAULT_LIVE_FEEDS.slice();
       let activeRadioIdx = 0;
       let formsInitialized = false;
+      let lastIssuedCardObj = null;
       let ws = null;
       let wsReconnectTimer = null;
       let pollTimer = null;
@@ -909,6 +924,25 @@
         const h = { 'Content-Type': 'application/json' };
         if (secret) h['x-admin-secret'] = secret;
         return h;
+      }
+
+      async function copyText(str) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(str);
+            return true;
+          }
+        } catch (_) {}
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        return ok;
       }
 
       function normalizeRadioUrl(ch, idx) {
@@ -1440,7 +1474,7 @@
             document.getElementById('adminLiveBadge').textContent = 'متصل • v19.9.0';
             applyOverview(data, silent);
           } else {
-            document.getElementById('adminLiveBadge').textContent = data.error || 'تحقق من الرمز';
+            document.getElementById('adminLiveBadge').textContent = (data && data.error) || 'تحقق من الرمز';
           }
         } catch (_) {
           document.getElementById('adminLiveBadge').textContent = 'إعادة المحاولة';
@@ -1481,11 +1515,25 @@
           body: JSON.stringify({ subscriberName, tier, countryCode, cardNumber, segment })
         });
         const data = await res.json();
-        document.getElementById('issueResultMsg').textContent = data.ok
-          ? `تم إصدار البطاقة ${data.card.cardNumber} (${subscriberName} • الفئة ${data.card.tier} • رمز التحقق ${data.card.code})`
-          : (data.error || 'تعذر الإصدار');
+        if (data && data.ok && data.card) {
+          lastIssuedCardObj = data.card;
+          document.getElementById('copyLastIssuedBtn').classList.remove('hidden');
+          document.getElementById('issueResultMsg').textContent =
+            `تم إصدار البطاقة ${data.card.cardNumber} (${subscriberName} • الفئة ${data.card.tier} • رمز التحقق ${data.card.code})`;
+        } else {
+          document.getElementById('issueResultMsg').textContent = (data && data.error) || 'تعذر الإصدار';
+        }
         loadOverview(true);
       }
+
+      document.getElementById('copyLastIssuedBtn').addEventListener('click', async () => {
+        if (!lastIssuedCardObj) return;
+        const txt = `SANAD Card: ${lastIssuedCardObj.cardNumber} | Code: ${lastIssuedCardObj.code} | Tier: ${lastIssuedCardObj.tier}`;
+        const ok = await copyText(txt);
+        document.getElementById('issueResultMsg').textContent = ok
+          ? `✓ تم نسخ البطاقة (${lastIssuedCardObj.cardNumber}) والرمز (${lastIssuedCardObj.code}).`
+          : txt;
+      });
 
       document.querySelectorAll('#adminTabs .nav-tab').forEach((btn) => {
         btn.addEventListener('click', () => {

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" id="htmlRoot">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#070c16" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
@@ -13,7 +13,7 @@
       --bg: #060b14;
       --panel: #0c1526;
       --card: #111e36;
-      --border: rgba(148, 163, 184, 0.2);
+      --border: rgba(148, 163, 184, 0.22);
       --teal: #0d9488;
       --teal-soft: rgba(20, 184, 166, 0.15);
       --gold: #d97706;
@@ -24,19 +24,27 @@
       --text: #f8fafc;
       --muted: #94a3b8;
     }
-    *, *::before, *::after { box-sizing: border-box; }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
+      max-width: 100vw;
       min-height: 100%;
       background: radial-gradient(circle at top center, #0e1c36 0%, var(--bg) 62%);
       color: var(--text);
       font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
     }
+
     .hidden { display: none !important; }
-    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 
     .topbar {
       position: sticky;
@@ -47,12 +55,15 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px;
+      width: 100%;
+      max-width: 100%;
       padding: 10px 14px;
-      background: rgba(6, 11, 20, 0.94);
+      background: rgba(6, 11, 20, 0.95);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
     }
-    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+
+    .brand-wrap { display: flex; align-items: center; gap: 10px; max-width: 100%; }
     .brand-logo {
       width: 40px;
       height: 40px;
@@ -69,17 +80,13 @@
       overflow: hidden;
       flex-shrink: 0;
     }
-    .brand-logo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; }
-    .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
-    .top-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+    .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; line-height: 1.4; overflow-wrap: anywhere; }
+
+    .top-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 100%; }
     .top-link {
-      padding: 5px 10px;
+      padding: 6px 10px;
       border-radius: 8px;
       font-size: 12px;
       font-weight: 700;
@@ -87,9 +94,11 @@
       color: #cffafe;
       background: #111e36;
       border: 1px solid var(--border);
+      max-width: 100%;
     }
     .lang-sel {
       width: auto;
+      max-width: 100%;
       margin: 0;
       padding: 6px 10px;
       font-size: 12px;
@@ -106,6 +115,7 @@
       background: var(--teal-soft);
       border: 1px solid rgba(45, 212, 191, 0.4);
       color: #99f6e4;
+      max-width: 100%;
     }
     .pill.warn {
       background: rgba(245, 158, 11, 0.16);
@@ -113,7 +123,14 @@
       color: #fde68a;
     }
 
-    .wrap { width: 100%; max-width: 1020px; margin: 0 auto; padding: 14px 12px 96px; }
+    .wrap {
+      width: 100%;
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 14px 12px calc(104px + env(safe-area-inset-bottom, 16px));
+      overflow-x: hidden;
+    }
+
     .maint-banner {
       margin-bottom: 12px;
       padding: 11px 14px;
@@ -124,16 +141,19 @@
       font-size: 13px;
       font-weight: 700;
       line-height: 1.6;
+      max-width: 100%;
     }
 
     .hero-card {
       background: linear-gradient(135deg, rgba(13, 148, 136, 0.22), rgba(12, 21, 38, 0.96) 52%, rgba(217, 119, 6, 0.16));
       border: 1px solid rgba(45, 212, 191, 0.35);
       border-radius: 18px;
-      padding: 20px 18px;
+      padding: 18px 16px;
       margin-bottom: 14px;
       box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
       transition: background 0.2s ease, border-color 0.2s ease;
+      max-width: 100%;
+      overflow-x: hidden;
     }
     .hero-card.lady-hero {
       background: linear-gradient(135deg, rgba(219, 39, 119, 0.24), rgba(14, 19, 36, 0.97) 55%, rgba(245, 158, 11, 0.18));
@@ -149,14 +169,15 @@
       color: #99f6e4;
       border: 1px solid rgba(45, 212, 191, 0.3);
       margin-bottom: 8px;
+      max-width: 100%;
     }
     .lady-hero .hero-eyebrow {
       background: rgba(244, 114, 182, 0.18);
       color: #fbcfe8;
       border-color: rgba(244, 114, 182, 0.45);
     }
-    .hero-title { margin: 0 0 8px; font-size: 20px; font-weight: 900; line-height: 1.4; }
-    .hero-desc { margin: 0; font-size: 13.5px; color: #cbd5e1; line-height: 1.75; }
+    .hero-title { margin: 0 0 8px; font-size: 19px; font-weight: 900; line-height: 1.4; overflow-wrap: anywhere; }
+    .hero-desc { margin: 0; font-size: 13.5px; color: #cbd5e1; line-height: 1.75; overflow-wrap: anywhere; }
     .lady-hero .hero-desc { color: #fce7f3; }
 
     .policy-note {
@@ -168,12 +189,14 @@
       font-size: 12px;
       color: #fde68a;
       line-height: 1.65;
+      overflow-wrap: anywhere;
     }
     .perks-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 8px;
       margin-top: 12px;
+      max-width: 100%;
     }
     .perk-chip {
       background: rgba(6, 11, 20, 0.72);
@@ -183,6 +206,7 @@
       font-size: 12px;
       font-weight: 600;
       color: #e2e8f0;
+      overflow-wrap: anywhere;
     }
 
     .lady-promo-banner {
@@ -190,15 +214,17 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 18px;
+      gap: 14px;
+      padding: 16px;
       margin-bottom: 14px;
       border-radius: 18px;
       background: linear-gradient(125deg, rgba(190, 24, 93, 0.26), rgba(15, 23, 42, 0.96) 55%, rgba(217, 119, 6, 0.2));
       border: 1px solid rgba(244, 114, 182, 0.55);
       box-shadow: 0 12px 28px rgba(190, 24, 93, 0.14);
+      max-width: 100%;
+      overflow-x: hidden;
     }
-    .lady-promo-copy { flex: 1 1 420px; }
+    .lady-promo-copy { flex: 1 1 320px; max-width: 100%; }
     .lady-promo-tag {
       display: inline-block;
       padding: 4px 11px;
@@ -210,18 +236,8 @@
       border: 1px solid rgba(244, 114, 182, 0.45);
       margin-bottom: 8px;
     }
-    .lady-promo-title {
-      margin: 0 0 6px;
-      font-size: 17px;
-      font-weight: 900;
-      color: #fff1f2;
-    }
-    .lady-promo-desc {
-      margin: 0;
-      font-size: 12.8px;
-      color: #fce7f3;
-      line-height: 1.7;
-    }
+    .lady-promo-title { margin: 0 0 6px; font-size: 16.5px; font-weight: 900; color: #fff1f2; overflow-wrap: anywhere; }
+    .lady-promo-desc { margin: 0; font-size: 12.8px; color: #fce7f3; line-height: 1.7; overflow-wrap: anywhere; }
     .lady-promo-tags {
       display: flex;
       flex-wrap: wrap;
@@ -230,12 +246,14 @@
       font-size: 11.5px;
       font-weight: 700;
       color: #fde68a;
+      max-width: 100%;
     }
     .lady-promo-tags span {
       background: rgba(6, 11, 20, 0.55);
       border: 1px solid rgba(251, 191, 36, 0.32);
       padding: 4px 10px;
       border-radius: 999px;
+      max-width: 100%;
     }
     .lady-cta-btn {
       background: linear-gradient(135deg, #db2777, #d97706);
@@ -245,24 +263,27 @@
       font-size: 13.5px;
       font-weight: 800;
       box-shadow: 0 8px 20px rgba(219, 39, 119, 0.3);
-      white-space: nowrap;
+      max-width: 100%;
     }
 
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
+      padding: 15px;
       margin-bottom: 14px;
+      max-width: 100%;
+      overflow-x: hidden;
     }
-    .sec-title { margin: 0 0 10px; font-size: 15.5px; font-weight: 800; color: #99f6e4; }
-    .sec-sub { margin: -4px 0 12px; font-size: 12px; color: var(--muted); }
+    .sec-title { margin: 0 0 10px; font-size: 15.5px; font-weight: 800; color: #99f6e4; overflow-wrap: anywhere; }
+    .sec-sub { margin: -4px 0 12px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 
     .tiers-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
       margin-bottom: 14px;
+      max-width: 100%;
     }
     .tier-card {
       position: relative;
@@ -276,6 +297,7 @@
       justify-content: space-between;
       gap: 8px;
       transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+      max-width: 100%;
     }
     .tier-card::before {
       content: "SANAD SIM";
@@ -290,7 +312,7 @@
       pointer-events: none;
     }
     .tier-card:hover {
-      transform: translateY(-3px);
+      transform: translateY(-2px);
       border-color: rgba(45, 212, 191, 0.65);
       box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
     }
@@ -322,11 +344,11 @@
       color: #fde68a;
       border: 1px solid rgba(251, 191, 36, 0.35);
     }
-    .tier-name { font-weight: 800; font-size: 14px; margin-top: 6px; }
-    .tier-price { font-weight: 900; font-size: 15px; color: #5eead4; }
-    .tier-level { font-size: 11px; color: #7dd3fc; font-weight: 700; }
-    .tier-specs { font-size: 11.5px; color: #cbd5e1; line-height: 1.55; }
-    .tier-pitch { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+    .tier-name { font-weight: 800; font-size: 14px; margin-top: 6px; overflow-wrap: anywhere; }
+    .tier-price { font-weight: 900; font-size: 15px; color: #5eead4; overflow-wrap: anywhere; }
+    .tier-level { font-size: 11px; color: #7dd3fc; font-weight: 700; overflow-wrap: anywhere; }
+    .tier-specs { font-size: 11.5px; color: #cbd5e1; line-height: 1.55; overflow-wrap: anywhere; }
+    .tier-pitch { font-size: 11px; color: #94a3b8; line-height: 1.5; overflow-wrap: anywhere; }
     .tier-select-chip {
       margin-top: 4px;
       padding: 6px 10px;
@@ -344,24 +366,23 @@
       border-color: rgba(45, 212, 191, 0.5);
     }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
-    label { font-size: 12.5px; font-weight: 700; color: #e2e8f0; display: block; }
-    .hint { font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.45; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; max-width: 100%; }
+    label { font-size: 12.5px; font-weight: 700; color: #e2e8f0; display: block; overflow-wrap: anywhere; }
+    .hint { font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.45; overflow-wrap: anywhere; }
     input, select {
       width: 100%;
+      max-width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.28);
       background: #060b14;
       color: var(--text);
       font-family: inherit;
-      font-size: 13.5px;
+      font-size: 14px;
       margin-top: 6px;
     }
-    input:focus, select:focus {
-      outline: none;
-      border-color: #2dd4bf;
-    }
+    input:focus, select:focus { outline: none; border-color: #2dd4bf; }
+
     .lady-notice {
       margin-top: 10px;
       padding: 12px 14px;
@@ -371,6 +392,7 @@
       color: #fbcfe8;
       font-size: 12.5px;
       line-height: 1.65;
+      overflow-wrap: anywhere;
     }
     .summary-bar {
       background: #060b14;
@@ -384,8 +406,9 @@
       flex-wrap: wrap;
       gap: 8px;
       font-size: 13px;
+      max-width: 100%;
     }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; max-width: 100%; }
     button {
       padding: 10px 16px;
       border-radius: 10px;
@@ -397,6 +420,7 @@
       color: #fff;
       background: var(--teal);
       transition: opacity 0.15s ease, transform 0.1s ease;
+      max-width: 100%;
     }
     button:hover:not(:disabled) { opacity: 0.92; }
     button:active:not(:disabled) { transform: scale(0.99); }
@@ -404,6 +428,7 @@
     button.gold { background: linear-gradient(135deg, #f59e0b, #b45309); }
     button.sky { background: linear-gradient(135deg, #0ea5e9, #0369a1); }
     button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
+
     .activation-banner {
       margin-top: 12px;
       padding: 12px 14px;
@@ -414,6 +439,7 @@
       color: #dcfce7;
       line-height: 1.7;
       white-space: pre-line;
+      overflow-wrap: anywhere;
     }
     .status-box {
       margin-top: 10px;
@@ -425,11 +451,27 @@
       color: #99f6e4;
       line-height: 1.65;
       white-space: pre-line;
+      overflow-wrap: anywhere;
     }
     .status-box.err {
       color: #fecaca;
       border-color: rgba(248, 113, 113, 0.45);
       background: rgba(127, 29, 29, 0.18);
+    }
+
+    @media (max-width: 640px) {
+      .perks-grid,
+      .tiers-grid,
+      .grid-2 {
+        grid-template-columns: 1fr !important;
+      }
+      .lady-promo-banner {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .lady-cta-btn {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -477,7 +519,7 @@
         <div class="perk-chip" id="tPerk4">✓ ترجمة رسمية وراديو وبورصة وخدمات متكاملة</div>
       </div>
       <div class="row">
-        <a href="/client" style="text-decoration:none;">
+        <a href="/client" style="text-decoration:none;max-width:100%;">
           <button type="button" class="sky" id="tPreviewClientBtn">استعراض البث والخدمات العامة (/client)</button>
         </a>
         <button type="button" class="sec hidden" id="copyIssuedBtn">نسخ بيانات البطاقة والكود</button>
@@ -969,6 +1011,7 @@
       let freeCodeEnabled = true;
       let maintenanceActive = false;
       let lastIssuedCard = null;
+      let hasActiveResult = false;
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -980,6 +1023,7 @@
         const box = document.getElementById('activationBox');
         box.textContent = msg;
         box.classList.toggle('err', Boolean(isError));
+        hasActiveResult = true;
       }
 
       function populateCountries() {
@@ -1149,7 +1193,11 @@
         document.getElementById('tPricePrefix').textContent = d.pricePrefix;
         document.getElementById('activateSubBtn').textContent = d.activateBtn;
         document.getElementById('toggleRecoverBtn').textContent = d.recoverToggleBtn;
-        setBoxMessage(d.activationBoxInit, false);
+        if (!hasActiveResult) {
+          const box = document.getElementById('activationBox');
+          box.textContent = d.activationBoxInit;
+          box.classList.remove('err');
+        }
         document.getElementById('tRecoverTitle').textContent = d.recoverTitle;
         document.getElementById('tRecContactLbl').textContent = d.recContactLbl;
         document.getElementById('tRecNameLbl').textContent = d.recNameLbl;
@@ -1185,7 +1233,8 @@
         try {
           const raw = localStorage.getItem(WORKSPACE_STATE_KEY);
           const prev = raw ? JSON.parse(raw) : {};
-          const accId = String(cardNumber || prev.activeAccountId || '88888888');
+          const accId = String(cardNumber || prev.activeAccountId || '').trim();
+          if (!accId) return;
           const accounts = Array.isArray(prev.accounts) ? prev.accounts.slice() : [];
           if (!accounts.some((a) => String(a.id) === accId)) {
             accounts.unshift({ id: accId, name: subscriberName || 'مشترك سند' });

@@ -1,6 +1,11 @@
 {
-  "protocolVersion": "20.0.0",
-  "brand": "SANAD GLOBAL DIGITAL TELECOM — منظومة سند العالمية",
+  "$schema": "https://sanad-telecom.protocol/schemas/v20.0.0/sanad-protocol.schema.json",
+  "schemaVersion": "20.0.0",
+  "updatedAt": "2026-12-06T00:00:00Z",
+  "protocolName": "SANAD_UNIFIED_ENGINEERING_OPERATIONAL_PROTOCOL",
+  "version": "20.0.0",
+  "systemRoot": "sanad-global-digital-telecom-v20",
+  "brand": "SANAD GLOBAL DIGITAL TELECOM -- منظومة سند العالمية",
   "mottoAr": "عابر للحدود يجمع بين الأقمار الصناعية والذكاء الاصطناعي وسند والعالم بين يديك",
   "mottoEn": "Cross-border connectivity uniting Satellite communications, Artificial Intelligence, Sanad, and the World in Your Hands",
   "supportedLanguages": [
@@ -20,5 +25,131 @@
     "includeTierAndSpecs": true,
     "dispatchToEmailAndContact": true,
     "showBrandLogoAndOfficialSeal": true
+  },
+  "modules": {
+    "admin": {
+      "route": "/admin",
+      "capabilities": [
+        "live_metrics",
+        "maintenance_and_live_broadcast",
+        "permissions_and_exempt_countries_tier1",
+        "card_88_issuance_and_status",
+        "channels_and_frequencies_management",
+        "instant_and_24h_reports"
+      ],
+      "reports": {
+        "instantReport": true,
+        "intervalHours": 24,
+        "formats": ["json", "summary_text"]
+      }
+    },
+    "onboarding": {
+      "route": "/onboarding",
+      "cardNumber": {
+        "length": 8,
+        "startsWith": "88",
+        "prefixes": [
+          "881",
+          "882",
+          "885",
+          "889"
+        ],
+        "tierPrefixMap": {
+          "POP": "881",
+          "BET": "882",
+          "T3": "885",
+          "VIP": "889"
+        }
+      },
+      "verificationCode": {
+        "digits": 4,
+        "initialWindowSeconds": 300,
+        "extensionWindowSeconds": 300,
+        "autoExtendOnExpiry": true
+      },
+      "deliveryChannels": [
+        "email",
+        "linked_phone_or_messaging"
+      ],
+      "recovery": {
+        "multiStepVerification": true,
+        "issueFreshCode": true,
+        "auditLogRequired": true,
+        "auditFields": ["timestamp", "contactHash", "cardNumber", "status"]
+      },
+      "postActivation": {
+        "autoRedirectTo": "/client",
+        "defaultClientTab": "tab-chat",
+        "hideOnboardingOnActiveSession": true
+      }
+    },
+    "client": {
+      "route": "/client",
+      "defaultTabOnActivation": "tab-chat",
+      "chatsAndGroups": {
+        "bidirectionalTranslation": true,
+        "languages": [
+          "ar",
+          "en",
+          "zh",
+          "fr",
+          "es",
+          "ru",
+          "tr",
+          "hi"
+        ],
+        "formalCoherentStyle": true,
+        "searchEnabled": true,
+        "groupCreationEnabled": true
+      },
+      "screenReset": {
+        "enabled": true,
+        "restoreStandardLayout": true,
+        "resetToDefaultTab": "tab-chat",
+        "syncServerState": true,
+        "preserveAccountAndSubscription": true
+      },
+      "calls": {
+        "audio": true,
+        "video": true
+      },
+      "sanadAi": {
+        "enabled": true,
+        "features": [
+          "summarize",
+          "formal_drafting",
+          "translate"
+        ],
+        "supportsAllProtocolLanguages": true
+      },
+      "radioAndBroadcast": {
+        "channels": [
+          {
+            "id": "quran",
+            "nameAr": "قناة القرآن الكريم",
+            "nameEn": "Holy Quran Channel"
+          },
+          {
+            "id": "ch2",
+            "nameAr": "قناة ثانية",
+            "nameEn": "Channel Two"
+          },
+          {
+            "id": "ch3",
+            "nameAr": "قناة ثالثة",
+            "nameEn": "Channel Three"
+          }
+        ],
+        "frequencyScheduleByCountryAndPartner": true,
+        "frequencySchedule": []
+      },
+      "specializedServices": [
+        "weather",
+        "stock_exchange_and_markets",
+        "prayer_times",
+        "agriculture",
+        "landmarks_and_services"
+      ]
+    }
   }
 }

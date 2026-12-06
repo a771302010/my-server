@@ -32,11 +32,13 @@
       margin: 0;
       padding: 0;
       width: 100%;
+      max-width: 100%;
       min-height: 100%;
       background: var(--bg);
       color: var(--text);
       font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
     }
     .hidden { display: none !important; }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
@@ -53,8 +55,9 @@
       background: linear-gradient(90deg, rgba(6, 16, 29, 0.98), rgba(10, 42, 66, 0.96), rgba(6, 16, 29, 0.98));
       backdrop-filter: blur(8px);
       border-bottom: 1px solid rgba(103, 232, 249, 0.35);
+      max-width: 100%;
     }
-    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; max-width: 100%; }
     .brand-logo {
       width: 36px;
       height: 36px;
@@ -78,7 +81,7 @@
     }
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--cyan-glow); }
     .brand-sub { font-size: 11px; color: #a5f3fc; margin-top: 2px; }
-    .suite-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .suite-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 100%; }
     .suite-link {
       padding: 5px 10px;
       border-radius: 8px;
@@ -99,13 +102,22 @@
       border: 1px solid rgba(103, 232, 249, 0.45);
       color: var(--cyan-glow);
     }
-    .wrap { width: 100%; max-width: 1140px; margin: 0 auto; padding: 12px 12px 72px; }
+    .wrap {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 12px 12px calc(115px + env(safe-area-inset-bottom, 16px));
+      overflow-x: hidden;
+    }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 13px;
       margin-bottom: 12px;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
     }
     .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--cyan-glow); }
     .box-soft {
@@ -117,6 +129,7 @@
       font-size: 12.5px;
       color: #cbd5e1;
       line-height: 1.6;
+      max-width: 100%;
     }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
@@ -149,6 +162,7 @@
     }
     input, select, textarea {
       width: 100%;
+      max-width: 100%;
       padding: 9px 11px;
       border-radius: 10px;
       border: 1px solid rgba(103, 232, 249, 0.25);
@@ -163,11 +177,12 @@
       border-color: var(--cyan-bright);
     }
     textarea { min-height: 70px; resize: vertical; }
-    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; max-width: 100%; }
     button {
       padding: 9px 14px;
       border-radius: 10px;
       border: 0;
+      max-width: 100%;
       font-family: inherit;
       font-size: 12.5px;
       font-weight: 700;
@@ -238,6 +253,70 @@
     }
     table.acct-table th { color: #67e8f9; background: #0c1d34; }
   </style>
+  <style id="sanad-admin-mobile-fix">
+    .admin-shell,
+    .admin-container,
+    .main-content,
+    main,
+    section {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    main,
+    .main-content,
+    .admin-container,
+    .admin-shell,
+    .wrap {
+      padding-bottom: calc(115px + env(safe-area-inset-bottom, 16px));
+    }
+
+    @media (max-width: 640px) {
+      .grid,
+      .cards-grid,
+      .stats-grid,
+      .actions-grid,
+      .two-col,
+      .grid-2,
+      .grid-3,
+      .nav-tabs,
+      .row {
+        display: grid;
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+      }
+
+      .toolbar,
+      .btn-row,
+      .controls-row,
+      .tabs,
+      .suite-links,
+      .row {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        max-width: 100%;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        max-width: 100%;
+        font-size: 14px;
+      }
+
+      .card,
+      .panel,
+      .box,
+      .box-soft {
+        width: 100%;
+        max-width: 100%;
+        padding: 12px;
+        border-radius: 12px;
+      }
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -259,7 +338,7 @@
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="wrap admin-shell">
     <section class="card">
       <div class="grid-2">
         <div>
@@ -723,6 +802,8 @@
     </section>
   </main>
 
+  <script src="./sanad-radio-channels.js"></script>
+  <script src="./sanad-radio-admin.js"></script>
   <script>
     (() => {
       'use strict';

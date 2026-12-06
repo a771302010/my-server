@@ -7,7 +7,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
-  <title>SANAD -- الاشتراك وإصدار البطاقة الرقمية (v19.9.2)</title>
+  <title>SANAD -- الاشتراك وإصدار البطاقة الرقمية (v20.0.0)</title>
   <style>
     :root {
       --bg: #060b14;
@@ -531,7 +531,7 @@
         <span id="onbLogoFallback" style="display:flex;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
       </div>
       <div>
-        <h1 class="brand-name" id="tBrandName">سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.2)</h1>
+        <h1 class="brand-name" id="tBrandName">سند -- بوابة الاشتراك والبطاقة الرقمية (v20.0.0)</h1>
         <div class="brand-sub" id="tBrandSub">إصدار منظّم للبطاقة (8 أرقام) وصلاحية 5 دقائق مع تمديد 5 دقائق إضافية</div>
       </div>
     </div>
@@ -554,7 +554,7 @@
     <div id="maintBanner" class="maint-banner hidden"></div>
 
     <section class="hero-card" id="heroCard">
-      <span class="hero-eyebrow" id="tHeroEyebrow">SANAD DIGITAL SIM & IDENTITY • v19.9.2</span>
+      <span class="hero-eyebrow" id="tHeroEyebrow">SANAD DIGITAL SIM & IDENTITY • v20.0.0</span>
       <h2 class="hero-title" id="tHeroTitle">اشتراك منظم في منظومة سند -- تجربة متكاملة بين يديك</h2>
       <p class="hero-desc" id="tHeroDesc">
         أدخل بريدك الإلكتروني أو رقم جوالك ليصدر السنترال/الخادم بطاقتك الرقمية (8 أرقام) ورمز التحقق (4 أرقام)، وتصلك رسالة الترحيب وتفاصيل البطاقة على البريد الإلكتروني أو عبر الرقم/المراسلة المرتبطة به، مع مهلة 5 دقائق لتأكيد الكود وتمديد 5 دقائق إضافية تلقائياً إذا احتجت وقتاً أطول.
@@ -655,7 +655,11 @@
       </div>
 
       <div id="verifyPanel" class="verify-panel hidden">
-        <div class="timer-badge" id="otpTimerBadge">⏳ المهلة المتاحة لتأكيد الكود: <span class="ltr" id="otpCountdownText">05:00</span></div>
+        <div class="timer-badge" id="otpTimerBadge">
+          <span>⏳</span>
+          <span id="otpTimerPrefix">المهلة المتاحة لتأكيد الكود:</span>
+          <span class="ltr" id="otpCountdownText">05:00</span>
+        </div>
         <div class="verify-meta" id="verifyMetaText"></div>
         <label for="otpCodeInp" id="tOtpLbl">أدخل رمز التحقق المكوّن من 4 أرقام لتأكيد البطاقة والدخول:</label>
         <div class="otp-row">
@@ -775,9 +779,9 @@
         VIP: {
           cssClass: 'tier-vip',
           icon: '♛',
-          badge: 'VIP • 888 • متكاملة',
-          prefixHintAr: 'بادئة 888',
-          prefixHintEn: 'Prefix 888',
+          badge: 'VIP • 889 • متكاملة',
+          prefixHintAr: 'بادئة 889',
+          prefixHintEn: 'Prefix 889',
           priorityRank: 4,
           protocolLevelAr: 'الباقة المتكاملة VIP ($10)',
           protocolLevelEn: 'Complete VIP Package ($10)',
@@ -811,10 +815,10 @@
           dir: 'rtl',
           homeLink: 'الرئيسية',
           clientLink: 'بوابة العملاء',
-          brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v19.9.2)',
+          brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية (v20.0.0)',
           brandSub: 'إصدار منظّم للبطاقة (8 أرقام) وصلاحية 5 دقائق مع تمديد 5 دقائق إضافية',
           liveStatusPill: 'جاهز للتفعيل',
-          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v20.0.0',
           heroTitle: 'اشتراك منظم في منظومة سند -- تجربة متكاملة بين يديك',
           heroDesc: 'أدخل بريدك الإلكتروني أو رقم جوالك ليصدر السنترال/الخادم بطاقتك الرقمية (8 أرقام) ورمز التحقق (4 أرقام)، وتصلك رسالة الترحيب وتفاصيل البطاقة على البريد الإلكتروني أو عبر الرقم/المراسلة المرتبطة به، مع مهلة 5 دقائق لتأكيد الكود وتمديد 5 دقائق إضافية تلقائياً إذا احتجت وقتاً أطول.',
           ladyHeroTitle: 'أهلاً بكِ في مسار سيدات الأعمال والخصوصية في منظومة سند',
@@ -868,10 +872,10 @@
           dir: 'ltr',
           homeLink: 'Home',
           clientLink: 'Client Portal',
-          brandName: 'SANAD -- Digital Card & Subscription Portal (v19.9.2)',
+          brandName: 'SANAD -- Digital Card & Subscription Portal (v20.0.0)',
           brandSub: 'Structured 8-Digit Card • 5-Min Window + 5-Min Extension',
           liveStatusPill: 'Ready to Activate',
-          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v19.9.2',
+          heroEyebrow: 'SANAD DIGITAL SIM & IDENTITY • v20.0.0',
           heroTitle: 'Structured Subscription in SANAD -- Complete Experience in Your Hands',
           heroDesc: 'Enter your email or mobile number so the server/PBX issues your 8-digit card and 4-digit code, delivering your welcome notice to your email or linked messaging/PBX channel, with a 5-minute verification window and automatic 5-minute extension when needed.',
           ladyHeroTitle: 'Welcome to SANAD Ladies Business & Privacy Track',
@@ -951,11 +955,11 @@
 
       function updateTimerBadge() {
         const cdEl = document.getElementById('otpCountdownText');
-        const badgeEl = document.getElementById('otpTimerBadge');
+        const prefixEl = document.getElementById('otpTimerPrefix');
         if (cdEl) cdEl.textContent = formatTimer(otpRemainingSeconds);
-        if (badgeEl) {
+        if (prefixEl) {
           const extNote = otpExtensionsUsed > 0 ? ` (ممدّد +${otpExtensionsUsed * 5} د)` : '';
-          badgeEl.firstChild.nodeValue = `⏳ المهلة المتاحة لتأكيد الكود${extNote}: `;
+          prefixEl.textContent = `المهلة المتاحة لتأكيد الكود${extNote}:`;
         }
       }
 
@@ -981,7 +985,7 @@
         otpExtensionsUsed = Math.max(0, Number(extensionsCount) || 0);
         updateTimerBadge();
 
-        otpIntervalId = setInterval(() => {
+        otpIntervalId = setInterval(async () => {
           if (otpRemainingSeconds > 1) {
             otpRemainingSeconds -= 1;
             updateTimerBadge();
@@ -990,6 +994,16 @@
               EXTENSION_OTP_SECONDS,
               'انتهت المهلة الأولى (5 دقائق)، وتم تمديد مهلة تأكيد الكود 5 دقائق إضافية تلقائياً لتتمكن من إتمام التفعيل.'
             );
+            const cardNum = lastIssuedCard && lastIssuedCard.cardNumber;
+            if (cardNum) {
+              try {
+                await fetch('/api/onboarding/extend-otp', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ cardNumber: cardNum, regenerateCode: false })
+                });
+              } catch (_) {}
+            }
           }
         }, 1000);
       }
@@ -1224,6 +1238,7 @@
         syncSegmentNotice();
         renderTiersGrid();
         syncSummary();
+        updateTimerBadge();
       }
 
       async function copyText(str) {
@@ -1373,7 +1388,7 @@
           `الاسم: ${nextAcc.subscriberName}\n` +
           `رقم البطاقة الرقمية: ${card.cardNumber || '-'} | رمز التحقق: ${card.code || '-'} | الفئة: ${tierKey}\n` +
           `${channelNote}\n` +
-          `جاري فتح بوابة العملاء...`;
+          `جاري فتح مساحة البروتوكول والمحادثات...`;
 
         setTimeout(() => {
           location.href = data.targetScreen || '/client';
@@ -1525,13 +1540,54 @@
         const cardNum = lastIssuedCard && lastIssuedCard.cardNumber;
         if (cardNum) {
           try {
-            await fetch(`/api/client/otp/status?cardNumber=${encodeURIComponent(cardNum)}&extend=1`, { cache: 'no-store' });
+            const res = await fetch('/api/onboarding/extend-otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cardNumber: cardNum, regenerateCode: false })
+            });
+            const d = await res.json();
+            if (d && d.ok && d.otpPolicy && Number.isFinite(Number(d.otpPolicy.remainingSeconds))) {
+              otpRemainingSeconds = Math.max(otpRemainingSeconds, Number(d.otpPolicy.remainingSeconds));
+              updateTimerBadge();
+            }
           } catch (_) {}
         }
       });
 
       document.getElementById('resendOtpBtn').addEventListener('click', async () => {
-        await requestCardIssuance();
+        const cardNum = lastIssuedCard && lastIssuedCard.cardNumber;
+        if (!cardNum || !lastPendingPayload) {
+          await requestCardIssuance();
+          return;
+        }
+        const btn = document.getElementById('resendOtpBtn');
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/onboarding/extend-otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cardNumber: cardNum, regenerateCode: true })
+          });
+          const d = await res.json();
+          if (d && d.ok && d.card) {
+            lastPendingPayload.data.card = d.card;
+            lastPendingPayload.data.otpPolicy = d.otpPolicy || null;
+            openVerificationStep(
+              lastPendingPayload.data,
+              lastPendingPayload.fullName,
+              lastPendingPayload.email,
+              lastPendingPayload.phone,
+              lastPendingPayload.segment
+            );
+            setBoxMessage(`تم إصدار رمز تحقق جديد (${d.card.code}) للبطاقة ${d.card.cardNumber} مع مهلة 5 دقائق.`, false);
+          } else {
+            await requestCardIssuance();
+          }
+        } catch (_) {
+          setBoxMessage('تعذر الاتصال بالخادم لإصدار كود جديد.', true);
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       document.getElementById('editContactBtn').addEventListener('click', () => {

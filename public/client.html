@@ -467,7 +467,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px;
-      max-height: 360px;
+      max-height: 380px;
       overflow-y: auto;
       margin-bottom: 10px;
       max-width: 100%;
@@ -493,6 +493,20 @@
       font-size: 11px;
       color: #94a3b8;
       margin-bottom: 4px;
+    }
+    .attach-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(103, 232, 249, 0.35);
+      color: #a5f3fc;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: none;
     }
     .ch-row {
       display: flex;
@@ -555,7 +569,7 @@
       </div>
       <div>
         <h1 class="brand-name" data-i18n="brandTitle">سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0</h1>
-        <div class="brand-sub" data-i18n="brandSub">مراسلات فورية، مساعد سند الذكي، مكالمات، وبروتوكول مخصص حسب الفئة</div>
+        <div class="brand-sub" data-i18n="brandSub">مراسلات فورية، إرفاق الملفات، مساعد سند الذكي، ومكالمات</div>
       </div>
     </div>
     <div class="suite-links">
@@ -628,12 +642,12 @@
       <div style="max-width:740px;">
         <h2 class="growth-title" id="growthBannerTitle">بوابة الاشتراك وتفعيل البروتوكول المباشر</h2>
         <p class="growth-desc" id="growthBannerDesc">
-          ابدأ بالحصول على رقمك وتفعيله خطوة واحدة، ثم تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك؛ بينما بقية القنوات (المكالمات، الراديو، البورصة والسفر) منظمة في تبويبات واضحة بعد الاشتراك.
+          ابدأ بالحصول على رقمك وتفعيله خطوة واحدة، ثم تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك؛ بينما بقية القنوات منظمة في تبويبات واضحة.
         </p>
         <div class="step-badge-row">
           <span class="step-chip">1. اطلب رقمك أو فعّل بطاقتك</span>
           <span class="step-chip">2. ادخل مباشرة إلى البروتوكول والشات</span>
-          <span class="step-chip">3. استعرض القنوات والخدمات عبر التبويبات</span>
+          <span class="step-chip">3. استعرض القنوات عبر التبويبات</span>
         </div>
       </div>
       <div class="row" style="margin:0;">
@@ -667,7 +681,7 @@
 
       <div class="privilege-strip" id="privilegeStrip">
         <div class="priv-chip">
-          <span data-i18n="privPublic">راديو سند والطقس والبورصة</span>
+          <span data-i18n="privPublic">راديو سند الدولي والخدمات</span>
           <span class="priv-tag-unlocked" id="privPublicTag">متاح للجميع</span>
         </div>
         <div class="priv-chip">
@@ -688,12 +702,12 @@
     <nav class="nav-tabs" id="clientTabs">
       <button type="button" class="nav-tab active" data-panel="tab-chat" data-i18n="tabChat">المحادثات والبروتوكول</button>
       <button type="button" class="nav-tab" data-panel="tab-calls" data-i18n="tabCalls">المكالمات الصوتية والمرئية</button>
-      <button type="button" class="nav-tab" data-panel="tab-radio" data-i18n="tabRadio">راديو سند المباشر (24/7)</button>
-      <button type="button" class="nav-tab" data-panel="tab-services" data-i18n="tabServices">البورصة والسفر والخدمات والتصويت</button>
+      <button type="button" class="nav-tab" data-panel="tab-radio" data-i18n="tabRadio">راديو سند الدولي (24/7)</button>
+      <button type="button" class="nav-tab" data-panel="tab-services" data-i18n="tabServices">الخدمات والرحلات والتصويت</button>
     </nav>
 
     <section id="tab-chat" class="card">
-      <h2 class="sec-title" data-i18n="chatHeading">المحادثات الفورية ومساعد سند الذكي</h2>
+      <h2 class="sec-title" data-i18n="chatHeading">المحادثات الفورية والملفات ومساعد سند الذكي</h2>
       <div id="chatMemberGateNotice" class="gate-notice hidden">
         <span data-i18n="chatGateText"><strong>صلاحية المشتركين:</strong> المراسلة الخاصة بالرقم المباشر تتطلب تفعيل البطاقة؛ بينما القناة العامة متاحة للجميع.</span>
         <a class="suite-link cta-link" href="/onboarding" data-i18n="subscribeNow">اشترك الآن</a>
@@ -718,11 +732,18 @@
         <div style="color:#94a3b8;font-size:12px;">جاري تحميل الرسائل...</div>
       </div>
 
+      <input id="chatFileInput" type="file" class="hidden" />
+      <div id="selectedFilePreview" class="box-soft hidden" style="margin-top:8px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span id="selectedFileLabel"></span>
+        <button type="button" class="sec" id="clearAttachedFileBtn" style="padding:4px 9px;font-size:11px;">إزالة الملف</button>
+      </div>
+
       <div class="grid-2">
         <div>
-          <input id="chatMessageInp" type="text" placeholder="اكتب رسالتك هنا أو اطلب المساعد الذكي..." />
+          <input id="chatMessageInp" type="text" placeholder="اكتب رسالتك أو أرفق ملفاً ليظهر فوراً في المحادثة..." />
         </div>
         <div class="row" style="margin-top:6px;">
+          <button type="button" class="sec" id="attachFileBtn">📎 إرفاق ملف</button>
           <button type="button" class="ok" id="sendChatBtn" data-i18n="sendMsgBtn">إرسال الرسالة</button>
           <button type="button" class="sky" id="aiAssistBtn">مساعد سند الذكي</button>
           <button type="button" class="sec" id="reloadChatBtn" data-i18n="reloadMsgBtn">تحديث الرسائل</button>
@@ -762,16 +783,16 @@
     </section>
 
     <section id="tab-radio" class="card hidden">
-      <h2 class="sec-title">SANAD AI · راديو سند المباشر المتواصل والترددات (24/7)</h2>
+      <h2 class="sec-title">SANAD AI · راديو سند الدولي الذكي عبر الأقمار الصناعية (24/7)</h2>
       <div class="onair-strip">
         <div>
-          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">خط البث الإذاعي المتسلسل لراديو سند</div>
-          <div style="font-size:14px;font-weight:800;color:#f8fafc;margin-top:2px;" id="clientActiveStreamName">راديو سند -- البث المتواصل</div>
-          <div style="font-size:12px;color:#67e8f9;margin-top:2px;" id="clientActiveStreamMeta">الدولي / اليمن • بث رقمي / قمر صناعي معتمد</div>
+          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">بث دولي متواصل مدعوم بالذكاء الاصطناعي وتقنيات الأقمار الصناعية</div>
+          <div style="font-size:14px;font-weight:800;color:#f8fafc;margin-top:2px;" id="clientActiveStreamName">راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية</div>
+          <div style="font-size:12px;color:#67e8f9;margin-top:2px;" id="clientActiveStreamMeta">بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية</div>
         </div>
         <div class="row" style="margin:0;">
-          <button type="button" class="ok" id="clientPlayStreamBtn">بث حي متواصل</button>
-          <button type="button" class="sky" id="clientNextStreamBtn">الموجة التالية</button>
+          <button type="button" class="ok" id="clientPlayStreamBtn">بث دولي متواصل</button>
+          <button type="button" class="sky" id="clientNextStreamBtn">تحديث المسار</button>
           <button type="button" class="danger" id="clientStopStreamBtn">⏹ إيقاف</button>
         </div>
       </div>
@@ -783,7 +804,7 @@
         <iframe
           id="sanadRadioWidgetFrame"
           src="/client/sanad-radio-widget.html?view=client&admin=0&onlySanad=1"
-          title="راديو سند المباشر"
+          title="راديو سند الدولي"
           loading="lazy"
           allow="autoplay"
           style="width:100%;min-height:480px;border:0;display:block;background:#0b192d;"
@@ -794,26 +815,13 @@
     <section id="tab-services" class="card hidden">
       <div class="gate-notice" id="servicesPromoGuide">
         <div>
-          <strong>تصفّح الخدمات والعروض بحرية:</strong> الترتيب متجدد تلقائياً في كل زيارة، وعند رغبتك بتفعيل خدمة خاصة أو رقم مباشر يمكنك الاشتراك فوراً.
+          <strong>مساحة الخدمات والرحلات والتصويت:</strong> يمكن تنظيم القنوات والخدمات المتخصصة في البروتوكول الرسمي حسب طلبك.
         </div>
         <div class="row" style="margin:0;">
-          <button type="button" class="sec" id="shuffleServicesBtn">تجديد ترتيب العروض</button>
+          <button type="button" class="sec" id="shuffleServicesBtn">تجديد العرض</button>
           <a class="suite-link cta-link" href="/onboarding">اشترك الآن</a>
         </div>
       </div>
-
-      <h2 class="sec-title" data-i18n="weatherMarketHeading">الطقس والبورصة العالمية</h2>
-      <div class="grid-2">
-        <div class="box-soft">
-          <div style="font-weight:700;color:#67e8f9;margin-bottom:4px;" data-i18n="weatherTitle">نشرة الطقس الرسمية</div>
-          <div id="weatherDisplayBox">لا توجد نشرة طقس منشورة حالياً.</div>
-        </div>
-        <div class="box-soft">
-          <div style="font-weight:700;color:#fde68a;margin-bottom:4px;" data-i18n="marketTitle">ملاحظة البورصة والأسواق</div>
-          <div id="marketNoteDisplayBox">متابعة حية للأسواق والمؤشرات.</div>
-        </div>
-      </div>
-      <div id="bourseListDisplay" style="margin-bottom:12px;"></div>
 
       <h2 class="sec-title" data-i18n="travelHeading">مكتب السفر وحجز الرحلات</h2>
       <div id="travelMemberGateNotice" class="gate-notice hidden">
@@ -854,40 +862,40 @@
       const ACC_STORAGE_KEY = 'sanad_v20_acc';
       const LANG_STORAGE_KEY = 'sanad_lang';
 
-      const CLIENT_BROADCAST_QUEUE = [
+      const INTERNATIONAL_SANAD_FEED = [
         {
           id: 'sanad-main-wave',
           category: 'sanad',
-          name: 'راديو سند -- البث المتواصل (المقطع 01)',
-          country: 'الدولي / اليمن',
-          freq: 'بث رقمي / قمر صناعي معتمد',
+          name: 'راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية',
+          country: 'بث دولي متواصل',
+          freq: 'ذكاء اصطناعي وأقمار صناعية',
           url: '/radio/track-01.mp3',
           urls: ['/radio/track-01.mp3', '/radio/track-02.mp3', '/radio/track-03.mp3', '/radio/track-04.mp3']
         },
         {
-          id: 'sanad-main-wave-02',
+          id: 'sanad-main-wave-feed-2',
           category: 'sanad',
-          name: 'راديو سند -- البث المتواصل (المقطع 02)',
-          country: 'الدولي / اليمن',
-          freq: 'بث رقمي / قمر صناعي معتمد',
+          name: 'راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية',
+          country: 'بث دولي متواصل',
+          freq: 'ذكاء اصطناعي وأقمار صناعية',
           url: '/radio/track-02.mp3',
           urls: ['/radio/track-02.mp3', '/radio/track-03.mp3', '/radio/track-04.mp3', '/radio/track-01.mp3']
         },
         {
-          id: 'sanad-main-wave-03',
+          id: 'sanad-main-wave-feed-3',
           category: 'sanad',
-          name: 'راديو سند -- البث المتواصل (المقطع 03)',
-          country: 'الدولي / اليمن',
-          freq: 'بث رقمي / قمر صناعي معتمد',
+          name: 'راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية',
+          country: 'بث دولي متواصل',
+          freq: 'ذكاء اصطناعي وأقمار صناعية',
           url: '/radio/track-03.mp3',
           urls: ['/radio/track-03.mp3', '/radio/track-04.mp3', '/radio/track-01.mp3', '/radio/track-02.mp3']
         },
         {
-          id: 'sanad-main-wave-04',
+          id: 'sanad-main-wave-feed-4',
           category: 'sanad',
-          name: 'راديو سند -- البث المتواصل (المقطع 04)',
-          country: 'الدولي / اليمن',
-          freq: 'بث رقمي / قمر صناعي معتمد',
+          name: 'راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية',
+          country: 'بث دولي متواصل',
+          freq: 'ذكاء اصطناعي وأقمار صناعية',
           url: '/radio/track-04.mp3',
           urls: ['/radio/track-04.mp3', '/radio/track-01.mp3', '/radio/track-02.mp3', '/radio/track-03.mp3']
         }
@@ -900,7 +908,7 @@
           code: 'PROTO-POP-881',
           priceLabel: '$1 / الأساسية',
           titleAr: 'الفئة الأساسية ($1)',
-          descAr: 'مراسلة فورية، ترجمة، وراديو سند؛ بوابة الانطلاق نحو القنوات الأعلى.',
+          descAr: 'مراسلة فورية، إرفاق ملفات، ترجمة، وراديو سند الدولي؛ بوابة الانطلاق.',
           ctaAr: 'فتح قناة $1',
           href: '/onboarding?tier=POP'
         },
@@ -910,7 +918,7 @@
           code: 'PROTO-BET-882',
           priceLabel: '$2.5 / الأفضل',
           titleAr: 'قناة $2.5 (BET)',
-          descAr: 'أرقام متناسقة، قوالب سريعة، ومسار أسرع للمحادثات والخدمات.',
+          descAr: 'أرقام متناسقة، قوالب سريعة، ومسار أسرع للمحادثات والملفات.',
           ctaAr: 'ترقية إلى $2.5',
           href: '/onboarding?tier=BET'
         },
@@ -920,7 +928,7 @@
           code: 'PROTO-T3-885',
           priceLabel: '$5 / الأعمال',
           titleAr: 'قناة $5 (T3)',
-          descAr: 'مجموعات أعمال، مؤشرات البورصة والأسواق، وتصدير السجلات.',
+          descAr: 'مجموعات أعمال، مشاركة موسعة، وتصدير السجلات.',
           ctaAr: 'ترقية إلى $5',
           href: '/onboarding?tier=T3'
         },
@@ -941,8 +949,8 @@
         POP: {
           code: 'PROTO-POP-881',
           rank: 1,
-          ar: 'بروتوكول الفئة الأولى (POP • 881) -- مراسلة فورية ومساعد ذكي أساسي',
-          en: 'Tier 1 Protocol (POP • 881) -- Instant Chat & Starter AI Assistant',
+          ar: 'بروتوكول الفئة الأولى (POP • 881) -- مراسلة فورية وملفات ومساعد ذكي أساسي',
+          en: 'Tier 1 Protocol (POP • 881) -- Instant Chat, Files & Starter AI Assistant',
           aiTipAr: 'مساعد سند (POP): جاهز لصياغة رسائلك السريعة والترجمة الفورية. اكتب موضوع الرسالة أو سؤالك.',
           aiTipEn: 'SANAD AI (POP): Ready for quick message drafting and instant translation.'
         },
@@ -959,8 +967,8 @@
           rank: 3,
           ar: 'بروتوكول الفئة الثالثة (T3 • 885) -- أعمال ومجموعات ومساعد تحليلي',
           en: 'Tier 3 Protocol (T3 • 885) -- Business Groups & Analytical Assistant',
-          aiTipAr: 'مساعد سند (T3): تنظيم مراسلات الأعمال، صياغة التقارير، ومتابعة مؤشرات السوق.',
-          aiTipEn: 'SANAD AI (T3): Business messaging, structured notes, and market briefs.'
+          aiTipAr: 'مساعد سند (T3): تنظيم مراسلات الأعمال، صياغة التقارير، ومتابعة القنوات.',
+          aiTipEn: 'SANAD AI (T3): Business messaging, structured notes, and channel briefs.'
         },
         VIP: {
           code: 'PROTO-VIP-888',
@@ -976,7 +984,7 @@
         ar: {
           dir: 'rtl',
           brandTitle: 'سند -- SANAD | مساحة البروتوكول والمحادثات (/client) v20.2.0',
-          brandSub: 'مراسلات فورية، مساعد سند الذكي، مكالمات، وبروتوكول مخصص حسب الفئة',
+          brandSub: 'مراسلات فورية، إرفاق الملفات، مساعد سند الذكي، ومكالمات',
           navHome: 'الرئيسية',
           navSubscribe: 'اشترك الآن / بطاقة جديدة',
           navClient: 'مساحة البروتوكول',
@@ -991,7 +999,7 @@
           guestBtn: 'متابعة كضيف / استعراض',
           clearBtn: 'مسح الجلسة',
           newCardLink: 'طلب بطاقة جديدة (/onboarding)',
-          privPublic: 'راديو سند والطقس والبورصة',
+          privPublic: 'راديو سند الدولي والخدمات',
           privCalls: 'المكالمات والخدمات الخاصة',
           privPro: 'القنوات المباشرة وطلبات السفر',
           unlocked: 'متاح للجميع',
@@ -999,9 +1007,9 @@
           locked: 'بعد الاشتراك / التفعيل',
           tabChat: 'المحادثات والبروتوكول',
           tabCalls: 'المكالمات الصوتية والمرئية',
-          tabRadio: 'راديو سند المباشر (24/7)',
-          tabServices: 'البورصة والسفر والخدمات والتصويت',
-          chatHeading: 'المحادثات الفورية ومساعد سند الذكي',
+          tabRadio: 'راديو سند الدولي (24/7)',
+          tabServices: 'الخدمات والرحلات والتصويت',
+          chatHeading: 'المحادثات الفورية والملفات ومساعد سند الذكي',
           chatGateText: '<strong>صلاحية المشتركين:</strong> المراسلة الخاصة بالرقم المباشر تتطلب تفعيل البطاقة؛ بينما القناة العامة متاحة للجميع.',
           subscribeNow: 'اشترك الآن',
           threadLabel: 'القناة أو رقم المستلم',
@@ -1015,9 +1023,6 @@
           callKindLabel: 'نوع الاتصال',
           startCallBtn: 'بدء الاتصال',
           endCallBtn: 'إنهاء الاتصال',
-          weatherMarketHeading: 'الطقس والبورصة العالمية',
-          weatherTitle: 'نشرة الطقس الرسمية',
-          marketTitle: 'ملاحظة البورصة والأسواق',
           travelHeading: 'مكتب السفر وحجز الرحلات',
           travelGateText: '<strong>خدمة المشتركين:</strong> إرسال طلبات السفر وحجز الرحلات مخصص للمشتركين المفعّلين.',
           routeLabel: 'خط الرحلة / الوجهة',
@@ -1025,7 +1030,7 @@
           sendFlightBtn: 'إرسال طلب سفر / حجز',
           pollHeading: 'التصويت الذكي',
           bannerGuestTitle: 'بوابة الاشتراك وتفعيل البروتوكول المباشر',
-          bannerGuestDesc: 'ابدأ بالحصول على رقمك وتفعيله خطوة واحدة، ثم تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك؛ بينما بقية القنوات (المكالمات، الراديو، البورصة والسفر) منظمة في تبويبات واضحة بعد الاشتراك.',
+          bannerGuestDesc: 'ابدأ بالحصول على رقمك وتفعيله خطوة واحدة، ثم تنتقل مباشرة إلى شاشة المراسلة والبروتوكول الخاص بفئتك؛ بينما بقية القنوات منظمة في تبويبات واضحة.',
           bannerMemberDesc: 'أنت الآن داخل مساحة البروتوكول والمحادثة الخاصة باشتراكك.',
           focusAuthBtn: 'تفعيل بطاقة حالية',
           subscribeCta: 'اشترك وفعّل رقمك الآن',
@@ -1037,7 +1042,7 @@
         en: {
           dir: 'ltr',
           brandTitle: 'SANAD | Protocol & Chat Workspace (/client) v20.2.0',
-          brandSub: 'Instant messaging, SANAD AI assistant, calls & tier-specific protocol',
+          brandSub: 'Instant messaging, file sharing, SANAD AI assistant & calls',
           navHome: 'Home',
           navSubscribe: 'Subscribe Now / New Card',
           navClient: 'Protocol Space',
@@ -1052,7 +1057,7 @@
           guestBtn: 'Continue as Guest',
           clearBtn: 'Clear Session',
           newCardLink: 'Request New Card (/onboarding)',
-          privPublic: 'SANAD Radio, Weather & Markets',
+          privPublic: 'SANAD International Radio & Services',
           privCalls: 'Calls & Private Services',
           privPro: 'Direct Channels & Travel Requests',
           unlocked: 'Open to All',
@@ -1060,9 +1065,9 @@
           locked: 'After Subscription',
           tabChat: 'Chats & Protocol',
           tabCalls: 'Voice & Video Calls',
-          tabRadio: 'SANAD Live Radio (24/7)',
-          tabServices: 'Markets, Travel, Services & Polls',
-          chatHeading: 'Instant Messaging & SANAD AI Assistant',
+          tabRadio: 'SANAD International Radio (24/7)',
+          tabServices: 'Services, Travel & Polls',
+          chatHeading: 'Instant Messaging, Files & SANAD AI Assistant',
           chatGateText: '<strong>Member Privilege:</strong> Direct number messaging requires an active card; General channel is open.',
           subscribeNow: 'Subscribe Now',
           threadLabel: 'Channel or Recipient ID',
@@ -1076,9 +1081,6 @@
           callKindLabel: 'Call Type',
           startCallBtn: 'Start Call',
           endCallBtn: 'End Call',
-          weatherMarketHeading: 'Global Weather & Markets',
-          weatherTitle: 'Official Weather Bulletin',
-          marketTitle: 'Markets & Exchange Note',
           travelHeading: 'Travel Desk & Flight Requests',
           travelGateText: '<strong>Members Service:</strong> Submitting travel and flight requests is available to active members.',
           routeLabel: 'Route / Destination',
@@ -1112,26 +1114,12 @@
       let callingAllowed = true;
       let clientStreamIdx = 0;
       let clientStreamPlaying = false;
+      let attachedFilePayload = null;
       let ws = null;
       let wsTimer = null;
       let toastTimer = null;
       let sendingChat = false;
       let verifyingCard = false;
-      let bourseShuffleSeed = Math.floor(Math.random() * 1000);
-
-      function shuffleWithSeed(arr, seed) {
-        const copy = arr.slice();
-        let s = (Number(seed) || 1) % 2147483647;
-        if (s <= 0) s += 2147483646;
-        for (let i = copy.length - 1; i > 0; i -= 1) {
-          s = (s * 16807) % 2147483647;
-          const j = s % (i + 1);
-          const tmp = copy[i];
-          copy[i] = copy[j];
-          copy[j] = tmp;
-        }
-        return copy;
-      }
 
       function renderClientTierLadder() {
         const grid = document.getElementById('clientTierLadderGrid');
@@ -1177,25 +1165,26 @@
       function renderClientBroadcastList() {
         const box = document.getElementById('clientQuickChannelsList');
         if (!box) return;
-        box.innerHTML = CLIENT_BROADCAST_QUEUE.map((item, i) => `
+        const primaryItem = INTERNATIONAL_SANAD_FEED[0];
+        box.innerHTML = `
           <div class="ch-row">
             <div>
-              <strong>${esc(item.name)}</strong> ${i === clientStreamIdx && clientStreamPlaying ? '<span class="pill ok-pill">يبث الآن</span>' : ''}
+              <strong>${esc(primaryItem.name)}</strong> ${clientStreamPlaying ? '<span class="pill ok-pill">يبث الآن</span>' : ''}
               <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">
-                الدولة: <strong style="color:#e2e8f0;">${esc(item.country)}</strong> • التردد: <span class="ltr" style="color:#67e8f9;">${esc(item.freq)}</span>
+                <strong style="color:#e2e8f0;">${esc(primaryItem.country)}</strong> • <span class="ltr" style="color:#67e8f9;">${esc(primaryItem.freq)}</span>
               </div>
             </div>
-            <button type="button" class="ok" data-c-play="${i}" style="padding:5px 10px;font-size:11.5px;">تشغيل</button>
+            <button type="button" class="ok" id="clientQuickPlayBtn" style="padding:5px 12px;font-size:11.5px;">تشغيل</button>
           </div>
-        `).join('');
-        box.querySelectorAll('[data-c-play]').forEach((btn) => {
-          btn.addEventListener('click', () => playClientStreamAt(Number(btn.getAttribute('data-c-play'))));
+        `;
+        document.getElementById('clientQuickPlayBtn')?.addEventListener('click', () => {
+          playClientStreamAt(clientStreamIdx);
         });
       }
 
       function playClientStreamAt(idx) {
-        clientStreamIdx = ((idx % CLIENT_BROADCAST_QUEUE.length) + CLIENT_BROADCAST_QUEUE.length) % CLIENT_BROADCAST_QUEUE.length;
-        const item = CLIENT_BROADCAST_QUEUE[clientStreamIdx];
+        clientStreamIdx = ((idx % INTERNATIONAL_SANAD_FEED.length) + INTERNATIONAL_SANAD_FEED.length) % INTERNATIONAL_SANAD_FEED.length;
+        const item = INTERNATIONAL_SANAD_FEED[clientStreamIdx];
         document.getElementById('clientActiveStreamName').textContent = item.name;
         document.getElementById('clientActiveStreamMeta').textContent = `${item.country} • ${item.freq}`;
         clientStreamPlaying = true;
@@ -1210,7 +1199,7 @@
           if (!clientStreamPlaying) return;
           setTimeout(() => {
             if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
-          }, 350);
+          }, 300);
         };
         try {
           audio.pause();
@@ -1558,7 +1547,7 @@
             role: 'client',
             isAdmin: false,
             isOnboarding: !session.authenticated,
-            onlySanad: !session.authenticated
+            onlySanad: true
           }, '*');
         } catch (_) {}
       }
@@ -1585,6 +1574,35 @@
         return sel || 'general';
       }
 
+      function renderAttachmentBlock(m) {
+        const url = String(m.attachmentUrl || m.fileUrl || '').trim();
+        const name = String(m.attachmentName || m.fileName || 'ملف مرفق').trim();
+        const mime = String(m.attachmentType || m.fileType || '').trim();
+        if (!url) return '';
+
+        if (/^data:image\/|^https?:\/\/.*\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(url) || mime.startsWith('image/')) {
+          return `
+            <div style="margin-top:6px;">
+              <a class="attach-chip" href="${esc(url)}" download="${esc(name)}" target="_blank" rel="noopener">📎 ${esc(name)}</a>
+              <div style="margin-top:6px;"><img src="${esc(url)}" alt="${esc(name)}" style="max-width:260px;max-height:180px;border-radius:8px;border:1px solid rgba(103,232,249,0.28);display:block;" /></div>
+            </div>
+          `;
+        }
+        if (/^data:audio\/|^https?:\/\/.*\.(mp3|wav|ogg|m4a)(\?|#|$)/i.test(url) || mime.startsWith('audio/')) {
+          return `
+            <div style="margin-top:6px;">
+              <div class="attach-chip">🎧 ${esc(name)}</div>
+              <audio controls preload="metadata" src="${esc(url)}" style="display:block;max-width:100%;margin-top:6px;"></audio>
+            </div>
+          `;
+        }
+        return `
+          <div style="margin-top:6px;">
+            <a class="attach-chip" href="${esc(url)}" download="${esc(name)}" target="_blank" rel="noopener">📎 ${esc(name)}</a>
+          </div>
+        `;
+      }
+
       function renderMessages(messages) {
         const box = document.getElementById('messagesBox');
         if (!box) return;
@@ -1608,6 +1626,7 @@
                 <span class="ltr">${esc(m.threadId || 'general')}</span>
               </div>
               <div style="white-space:pre-line;">${esc(m.text || '')}</div>
+              ${renderAttachmentBlock(m)}
             </div>
           `;
         }).join('');
@@ -1625,7 +1644,7 @@
         if (sendBtn) sendBtn.disabled = !messagingAllowed || sendingChat;
         if (chatInp) {
           chatInp.placeholder = messagingAllowed
-            ? (isMember ? (currentLang === 'ar' ? 'اكتب رسالتك هنا أو اطلب المساعد الذكي...' : 'Write your message or ask SANAD AI...') : tr('needSubAlert'))
+            ? (isMember ? (currentLang === 'ar' ? 'اكتب رسالتك أو أرفق ملفاً ليظهر فوراً في المحادثة...' : 'Write a message or attach a file...') : tr('needSubAlert'))
             : (currentLang === 'ar' ? 'المراسلة متوقفة مؤقتاً من الإدارة' : 'Messaging paused');
         }
 
@@ -1654,19 +1673,6 @@
       }
 
       function renderServicesAndPoll(data) {
-        const srv = (data && data.services) || {};
-        document.getElementById('weatherDisplayBox').textContent = srv.weather || (currentLang === 'ar' ? 'لا توجد نشرة طقس منشورة حالياً.' : 'No weather bulletin published yet.');
-        document.getElementById('marketNoteDisplayBox').textContent = srv.marketNote || (currentLang === 'ar' ? 'متابعة حية للأسواق والمؤشرات.' : 'Live market updates.');
-
-        const bItems = Array.isArray(srv.bourseItems) ? srv.bourseItems : [];
-        const dynamicBourse = shuffleWithSeed(bItems, bourseShuffleSeed);
-        document.getElementById('bourseListDisplay').innerHTML = dynamicBourse.map((b) => `
-          <div class="ch-row">
-            <strong>${esc(b.name)}</strong>
-            <span class="ltr" style="color:#fde68a;">${esc(b.value)} (${esc(b.status || '')})</span>
-          </div>
-        `).join('');
-
         const poll = data && data.smartPoll;
         const pollBox = document.getElementById('pollBoxDisplay');
         if (poll && Array.isArray(poll.options)) {
@@ -1715,6 +1721,43 @@
         }
       }
 
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      document.getElementById('attachFileBtn').addEventListener('click', () => {
+        document.getElementById('chatFileInput')?.click();
+      });
+
+      document.getElementById('chatFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const dataUrl = await readFileAsDataUrl(file);
+        attachedFilePayload = {
+          attachmentName: file.name,
+          attachmentType: file.type || 'application/octet-stream',
+          attachmentUrl: dataUrl
+        };
+        const preview = document.getElementById('selectedFilePreview');
+        const label = document.getElementById('selectedFileLabel');
+        if (preview && label) {
+          label.textContent = `📎 ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
+          preview.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('clearAttachedFileBtn').addEventListener('click', () => {
+        attachedFilePayload = null;
+        const inp = document.getElementById('chatFileInput');
+        if (inp) inp.value = '';
+        document.getElementById('selectedFilePreview')?.classList.add('hidden');
+      });
+
       async function sendChatMessage(customText = '') {
         if (sendingChat) return;
         if (!messagingAllowed) {
@@ -1724,7 +1767,9 @@
         const inp = document.getElementById('chatMessageInp');
         const sendBtn = document.getElementById('sendChatBtn');
         const text = String(customText || inp.value || '').trim();
-        if (!text) return;
+        const fileToSend = customText ? null : attachedFilePayload;
+        if (!text && !fileToSend) return;
+
         const threadId = getCurrentThreadId();
         const isMember = Boolean(session.authenticated && session.cardNumber);
 
@@ -1737,18 +1782,32 @@
           ? ((document.getElementById('displayNameInp').value || '').trim() || session.subscriberName || session.cardNumber)
           : `${tr('guestBadge')} (${(document.getElementById('displayNameInp').value || '').trim() || 'Guest'})`;
         const senderId = isMember ? session.cardNumber : 'guest';
+        const finalText = text || (fileToSend ? `ملف مرفق: ${fileToSend.attachmentName}` : '');
 
         sendingChat = true;
         if (sendBtn) sendBtn.disabled = true;
         try {
+          const payload = {
+            threadId,
+            senderId,
+            senderName,
+            text: finalText,
+            ...(fileToSend || {})
+          };
           const res = await fetch('/api/messages/send', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ threadId, senderId, senderName, text })
+            body: JSON.stringify(payload)
           });
           const data = await res.json();
           if (data && data.ok) {
-            if (!customText) inp.value = '';
+            if (!customText) {
+              inp.value = '';
+              attachedFilePayload = null;
+              const fInp = document.getElementById('chatFileInput');
+              if (fInp) fInp.value = '';
+              document.getElementById('selectedFilePreview')?.classList.add('hidden');
+            }
             await loadState();
           } else {
             notifyUser('SANAD', (data && data.error) || (currentLang === 'ar' ? 'تعذر إرسال الرسالة.' : 'Send failed'));
@@ -1798,7 +1857,6 @@
       });
 
       document.getElementById('shuffleServicesBtn')?.addEventListener('click', () => {
-        bourseShuffleSeed = Date.now() + Math.floor(Math.random() * 999);
         if (latestState) renderServicesAndPoll(latestState);
       });
 

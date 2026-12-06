@@ -1,0 +1,97 @@
+<div id="sanadRadioStandaloneRoot" dir="rtl" style="font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif;background:#0b192d;border:1px solid rgba(45,212,191,0.45);border-radius:12px;padding:12px;margin:10px 0;color:#f8fafc;">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+    <div>
+      <div style="font-weight:800;font-size:14.5px;color:#fde68a;">راديو سند المباشر -- قسم مستقل</div>
+      <div style="font-size:11.5px;color:#99f6e4;">تشغيل مباشر دون مساس بشاشة الإدارة أو بقية التبويبات</div>
+    </div>
+    <button type="button" id="sanadRadioToggleBtn" onclick="sanadToggleRadioWidget()" style="padding:7px 12px;border-radius:8px;border:1px solid rgba(45,212,191,0.5);background:#102440;color:#99f6e4;font-weight:700;cursor:pointer;">
+      إظهار / إخفاء المشغّل
+    </button>
+  </div>
+
+  <div id="sanadRadioBody" style="display:block;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+      <button type="button" onclick="sanadPlayRadioSource('/radio/track-01.mp3','راديو سند - المقطع الأول (track-01)')" style="padding:8px 12px;border-radius:8px;border:0;background:#0d9488;color:#fff;font-weight:700;cursor:pointer;">
+        مقطع سند (track-01)
+      </button>
+      <button type="button" onclick="sanadPlayRadioSource('https://n01.radiojar.com/8s5u5tpdtwzuv','إذاعة القرآن المباشرة')" style="padding:8px 12px;border-radius:8px;border:0;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;">
+        إذاعة القرآن المباشرة
+      </button>
+      <button type="button" onclick="sanadPlayRadioSource('/api/radio/stream?ch=sanad-live-main','موجة سند الرئيسية المباشرة')" style="padding:8px 12px;border-radius:8px;border:0;background:#0891b2;color:#fff;font-weight:700;cursor:pointer;">
+        موجة سند المباشرة
+      </button>
+      <button type="button" onclick="sanadStopRadioSource()" style="padding:8px 12px;border-radius:8px;border:0;background:#b91c1c;color:#fff;font-weight:700;cursor:pointer;">
+        إيقاف
+      </button>
+    </div>
+
+    <div style="margin-bottom:8px;">
+      <label for="sanadCustomStreamInp" style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:4px;">أو أدخل رابط/مسار بث مخصص:</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input id="sanadCustomStreamInp" type="text" placeholder="مثال: /radio/track-01.mp3 أو رابط بث مباشر" style="flex:1 1 220px;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:#06101d;color:#f8fafc;direction:ltr;" />
+        <button type="button" onclick="sanadPlayCustomStream()" style="padding:8px 12px;border-radius:8px;border:1px solid rgba(251,191,36,0.5);background:#b45309;color:#fff;font-weight:700;cursor:pointer;">
+          تشغيل الرابط
+        </button>
+      </div>
+    </div>
+
+    <audio id="sanadRadioPlayerEl" controls preload="none" style="width:100%;margin-top:6px;"></audio>
+    <div id="sanadRadioStatusEl" style="font-size:12px;color:#67e8f9;margin-top:8px;">جاهز للتشغيل.</div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    if (window.__sanadRadioWidgetBound) return;
+    window.__sanadRadioWidgetBound = true;
+
+    window.sanadToggleRadioWidget = function () {
+      var body = document.getElementById('sanadRadioBody');
+      if (!body) return;
+      body.style.display = (body.style.display === 'none') ? 'block' : 'none';
+    };
+
+    window.sanadPlayRadioSource = function (url, label) {
+      var audio = document.getElementById('sanadRadioPlayerEl');
+      var status = document.getElementById('sanadRadioStatusEl');
+      if (!audio || !url) return;
+      try {
+        audio.pause();
+        audio.src = url;
+        audio.load();
+        var p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            if (status) status.textContent = 'يعمل الآن: ' + (label || url);
+          }).catch(function () {
+            if (status) status.textContent = 'تعذر التشغيل التلقائي -- اضغط تشغيل من المشغّل أو تأكد من صحة المسار: ' + url;
+          });
+        } else if (status) {
+          status.textContent = 'تم تحميل المسار: ' + (label || url);
+        }
+      } catch (e) {
+        if (status) status.textContent = 'تعذر تشغيل المسار: ' + url;
+      }
+    };
+
+    window.sanadPlayCustomStream = function () {
+      var inp = document.getElementById('sanadCustomStreamInp');
+      var val = inp ? String(inp.value || '').trim() : '';
+      if (!val) return;
+      window.sanadPlayRadioSource(val, 'بث مخصص');
+    };
+
+    window.sanadStopRadioSource = function () {
+      var audio = document.getElementById('sanadRadioPlayerEl');
+      var status = document.getElementById('sanadRadioStatusEl');
+      if (audio) {
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch (e) {}
+      }
+      if (status) status.textContent = 'تم إيقاف البث.';
+    };
+  })();
+</script>

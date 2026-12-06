@@ -15,15 +15,22 @@
 
   function sanitizeStreamUrl(rawUrl) {
     const u = String(rawUrl || '').trim();
-    if (!u) return '/radio/track-01.mp3';
+    if (!u) return '';
     if (u.startsWith('/') || /^https?:\/\//i.test(u)) return u;
-    return '/radio/track-01.mp3';
+    return '';
+  }
+
+  function inferCategory(name, partnerName) {
+    const joined = `${name || ''} ${partnerName || ''}`;
+    if (/قرآن|quran|مكة|القاهرة/i.test(joined)) return 'quran';
+    if (/أغاني|اغاني|songs|music/i.test(joined)) return 'music';
+    return 'sanad';
   }
 
   function getDefaultData() {
     const base = window.SANAD_RADIO_DATA || {};
     return {
-      protocol: base.protocol || { name: 'SRCP', version: '1.0', segmentSpanSec: 180 },
+      protocol: base.protocol || { name: 'SRCP', version: '1.1', segmentSpanSec: 180 },
       sanadProgramQueue: Array.isArray(base.sanadProgramQueue) && base.sanadProgramQueue.length
         ? base.sanadProgramQueue
         : [
@@ -66,11 +73,16 @@
     if (Array.isArray(state.channels)) {
       window.SANAD_RADIO_CHANNELS = state.channels.map((ch) => Object.assign({}, ch));
     }
+    try {
+      window.dispatchEvent(new CustomEvent('sanad:radio-updated', { detail: state }));
+      window.SanadRadioClient?.renderUI?.();
+    } catch (_) {}
   }
 
   function buildChannelsFileContent(state) {
     const cleanChannels = (state.channels || []).map((ch, index) => ({
       id: ch.id || `ch-${index + 1}`,
+      category: ch.category || inferCategory(ch.name, ch.partnerName),
       name: ch.name,
       sub: ch.sub || `${ch.country || 'دولي'} • ${ch.frequency || 'بث مباشر'}`,
       country: ch.country || 'دولي',
@@ -82,7 +94,7 @@
     }));
 
     const payload = {
-      protocol: state.protocol || { name: 'SRCP', version: '1.0', segmentSpanSec: 180 },
+      protocol: state.protocol || { name: 'SRCP', version: '1.1', segmentSpanSec: 180 },
       sanadProgramQueue: state.sanadProgramQueue || [],
       channels: cleanChannels,
       contractedFrequencies: state.contractedFrequencies || []
@@ -276,14 +288,23 @@
           return;
         }
 
-        const safeUrl = sanitizeStreamUrl(rawStreamUrl);
+        const category = inferCategory(chName, partner);
+        const safeUrl = sanitizeStreamUrl(rawStreamUrl) || (
+          category === 'quran'
+            ? '/api/radio/stream?ch=quran-makkah'
+            : '/radio/track-01.mp3'
+        );
+
         const newId = `ch-${Date.now()}`;
-        const urls = safeUrl === '/radio/track-01.mp3'
-          ? ['/radio/track-01.mp3', '/radio/track-02.mp3']
-          : [safeUrl, '/radio/track-01.mp3'];
+        const urls = category === 'quran'
+          ? [safeUrl]
+          : safeUrl === '/radio/track-01.mp3'
+            ? ['/radio/track-01.mp3', '/radio/track-02.mp3']
+            : [safeUrl, '/radio/track-01.mp3'];
 
         state.channels.push({
           id: newId,
+          category,
           name: chName,
           sub: `${country} • ${freq}`,
           country,

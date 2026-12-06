@@ -1,10 +1,10 @@
 /**
- * sanad-radio-server-patch.js (v19.9.0)
+ * sanad-radio-server-patch.js (v19.9.1)
  * ربط آمن ومعزول لملف السيرفر الأساسي دون التأثير على المسارات والخدمات الأخرى
  */
 'use strict';
 
-const PATCH_VERSION = '19.9.0';
+const PATCH_VERSION = '19.9.1';
 
 let activeHandler = null;
 let radioRuntimeStore = null;
@@ -151,7 +151,8 @@ function attachSanadRadioToExpress(app, customHandler = null) {
             }
         };
 
-        const cleanPath = extractCleanPathname(req, req.originalUrl || req.url);
+        const rawPath = req && req.originalUrl ? req.originalUrl : req && req.url ? req.url : '/';
+        const cleanPath = normalizePathname(rawPath);
         const normalizedPath = isRadioApiPath(cleanPath)
             ? cleanPath
             : normalizePathname(`/api/radio${cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`}`);

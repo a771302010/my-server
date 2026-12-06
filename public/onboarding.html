@@ -317,7 +317,7 @@
       box-shadow: 0 12px 24px rgba(0, 0, 0, 0.35);
     }
     .tier-card.selected.tier-pop { background: linear-gradient(155deg, rgba(13, 148, 136, 0.24), #07111f); border-color: #2dd4bf; box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.45); }
-    .tier-card.selected.tier-bet { background: linear-gradient(155deg, rgba(2, 132, 199, 0.25), #07111f); border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45); }
+    .tier-card.selected.tier-bet { background: linear-gradient(155deg, rgba(2, 132, 199, 0.25), #07111f); border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 148, 0.45); }
     .tier-card.selected.tier-t3 { background: linear-gradient(155deg, rgba(37, 99, 235, 0.26), #07111f); border-color: #60a5fa; box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.45); }
     .tier-card.selected.tier-vip { background: linear-gradient(155deg, rgba(217, 119, 6, 0.28), #141109); border-color: #fbbf24; box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.65); }
 
@@ -421,6 +421,7 @@
       background: var(--teal);
       transition: opacity 0.15s ease, transform 0.1s ease;
       max-width: 100%;
+      touch-action: manipulation;
     }
     button:hover:not(:disabled) { opacity: 0.92; }
     button:active:not(:disabled) { transform: scale(0.99); }
@@ -702,8 +703,8 @@
       const WORKSPACE_STATE_KEY = 'sanad_workspace_state_v19_9';
       const LANG_STORAGE_KEY = 'sanad_lang';
 
-      const INITIAL_OTP_SECONDS = 300; // 5 دقائق أساسية
-      const EXTENSION_OTP_SECONDS = 300; // تمديد 5 دقائق إضافية
+      const INITIAL_OTP_SECONDS = 300;
+      const EXTENSION_OTP_SECONDS = 300;
 
       const COUNTRIES = [
         { code: 'YE', dial: '+967', ar: 'اليمن (YE +967)', en: 'Yemen (YE +967)' },
@@ -935,10 +936,19 @@
       let lastIssuedCard = null;
       let lastPendingPayload = null;
       let hasActiveResult = false;
+      let isIssuingCard = false;
+      let isConfirmingOtp = false;
+      let isRecoveringCard = false;
 
       let otpRemainingSeconds = INITIAL_OTP_SECONDS;
       let otpExtensionsUsed = 0;
       let otpIntervalId = null;
+
+      function toAsciiDigits(val) {
+        return String(val === undefined || val === null ? '' : val)
+          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+      }
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -1017,7 +1027,7 @@
       }
 
       function normalizePhoneInput(rawPhone, countryCode) {
-        const cleaned = String(rawPhone || '').trim().replace(/[^\d+]/g, '');
+        const cleaned = toAsciiDigits(rawPhone).trim().replace(/[^\d+]/g, '');
         if (!cleaned) return '';
         if (cleaned.startsWith('+')) return cleaned;
         if (cleaned.startsWith('00')) return '+' + cleaned.slice(2);
@@ -1462,6 +1472,7 @@
       });
 
       async function requestCardIssuance() {
+        if (isIssuingCard || maintenanceActive) return;
         const btn = document.getElementById('activateSubBtn');
         const fullName = (document.getElementById('subFullNameInp').value || '').trim();
         const email = (document.getElementById('subEmailInp').value || '').trim();
@@ -1496,6 +1507,7 @@
           ? `[سيدات الأعمال] ${fullName}`
           : (fullName || (segment === 'LADY_BIZ' ? '[سيدات الأعمال] عميلة سند' : 'مشترك سند'));
 
+        isIssuingCard = true;
         btn.disabled = true;
         document.getElementById('liveStatusPill').textContent = 'جاري الإرسال وإصدار البطاقة...';
 
@@ -1514,7 +1526,6 @@
             })
           });
           const data = await res.json();
-          btn.disabled = false;
           if (data && data.ok) {
             document.getElementById('liveStatusPill').textContent = 'تم الإرسال • مهلة 5 دقائق';
             setBoxMessage('تم الإرسال وإصدار البطاقة؛ لديك مهلة 5 دقائق لتأكيد الكود (مع تمديد 5 دقائق إضافية تلقائياً إذا انتهت المهلة).', false);
@@ -1524,13 +1535,24 @@
             setBoxMessage((data && data.error) || (data && data.message) || 'تعذر إتمام إصدار البطاقة حالياً.', true);
           }
         } catch (_) {
-          btn.disabled = false;
           document.getElementById('liveStatusPill').textContent = 'إعادة المحاولة';
           setBoxMessage('تعذر الاتصال بالخادم، يرجى التحقق من الشبكة والمحاولة مرة أخرى.', true);
+        } finally {
+          isIssuingCard = false;
+          btn.disabled = maintenanceActive;
         }
       }
 
       document.getElementById('activateSubBtn').addEventListener('click', requestCardIssuance);
+
+      ['subFullNameInp', 'subEmailInp', 'subPhoneInp'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            requestCardIssuance();
+          }
+        });
+      });
 
       document.getElementById('extendOtpBtn').addEventListener('click', async () => {
         extendOtpWindow(
@@ -1597,9 +1619,10 @@
         document.getElementById('subEmailInp')?.focus();
       });
 
-      document.getElementById('confirmOtpBtn').addEventListener('click', () => {
-        if (!lastPendingPayload) return;
-        const enteredOtp = (document.getElementById('otpCodeInp').value || '').trim();
+      function submitOtpConfirmation() {
+        if (isConfirmingOtp || !lastPendingPayload) return;
+        const btn = document.getElementById('confirmOtpBtn');
+        const enteredOtp = toAsciiDigits((document.getElementById('otpCodeInp').value || '')).trim();
         const issuedOtp = String((lastPendingPayload.data.card && lastPendingPayload.data.card.code) || '').trim();
 
         if (!/^\d{4}$/.test(enteredOtp)) {
@@ -1610,15 +1633,26 @@
           setBoxMessage('رمز التحقق المدخل لا يطابق الرمز الصادر للبطاقة؛ راجع الرمز المرسل وأعد المحاولة.', true);
           return;
         }
+        isConfirmingOtp = true;
+        if (btn) btn.disabled = true;
         document.getElementById('liveStatusPill').textContent = 'تم التأكيد';
         finalizeAndGoClient(lastPendingPayload);
+      }
+
+      document.getElementById('confirmOtpBtn').addEventListener('click', submitOtpConfirmation);
+      document.getElementById('otpCodeInp')?.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          submitOtpConfirmation();
+        }
       });
 
       document.getElementById('toggleRecoverBtn').addEventListener('click', () => {
         document.getElementById('recoverBox').classList.toggle('hidden');
       });
 
-      document.getElementById('recoverSubBtn').addEventListener('click', async () => {
+      async function recoverSubscription() {
+        if (isRecoveringCard) return;
         const btn = document.getElementById('recoverSubBtn');
         const contact = (document.getElementById('recContactInp').value || '').trim();
         const subscriberName = (document.getElementById('recNameInp').value || '').trim();
@@ -1626,6 +1660,7 @@
           setBoxMessage('أدخل البريد الإلكتروني أو رقم الجوال المسجّل للاستعادة.', true);
           return;
         }
+        isRecoveringCard = true;
         btn.disabled = true;
         try {
           const res = await fetch('/api/onboarding/recover', {
@@ -1644,13 +1679,25 @@
               segment: recoveredCard.segment || 'STANDARD'
             });
           } else {
+            isRecoveringCard = false;
             btn.disabled = false;
             setBoxMessage((data && data.error) || (data && data.message) || 'تعذر الاستعادة.', true);
           }
         } catch (_) {
+          isRecoveringCard = false;
           btn.disabled = false;
           setBoxMessage('تعذر الاتصال بالخادم.', true);
         }
+      }
+
+      document.getElementById('recoverSubBtn').addEventListener('click', recoverSubscription);
+      ['recContactInp', 'recNameInp'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            recoverSubscription();
+          }
+        });
       });
 
       (async () => {

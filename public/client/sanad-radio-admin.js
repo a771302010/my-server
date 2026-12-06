@@ -1,0 +1,285 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'sanad_radio_admin_state_v1';
+
+  function getDefaultData() {
+    const base = window.SANAD_RADIO_DATA || {};
+    return {
+      protocol: base.protocol || { name: 'SRCP', version: '1.0', segmentSpanSec: 180 },
+      sanadProgramQueue: Array.isArray(base.sanadProgramQueue) && base.sanadProgramQueue.length
+        ? base.sanadProgramQueue
+        : [
+            { step: 1, title: 'راديو سند -- البث المتواصل', url: '/radio/track-01.mp3' },
+            { step: 2, title: 'راديو سند -- البث المتواصل', url: '/radio/track-02.mp3' },
+            { step: 3, title: 'راديو سند -- البث المتواصل', url: '/radio/track-03.mp3' },
+            { step: 4, title: 'راديو سند -- البث المتواصل', url: '/radio/track-04.mp3' }
+          ],
+      channels: Array.isArray(base.channels) ? base.channels : [],
+      contractedFrequencies: Array.isArray(base.contractedFrequencies) ? base.contractedFrequencies : []
+    };
+  }
+
+  function loadState() {
+    const fallback = getDefaultData();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return {
+        protocol: parsed.protocol || fallback.protocol,
+        sanadProgramQueue: Array.isArray(parsed.sanadProgramQueue) && parsed.sanadProgramQueue.length
+          ? parsed.sanadProgramQueue
+          : fallback.sanadProgramQueue,
+        channels: Array.isArray(parsed.channels) ? parsed.channels : fallback.channels,
+        contractedFrequencies: Array.isArray(parsed.contractedFrequencies)
+          ? parsed.contractedFrequencies
+          : fallback.contractedFrequencies
+      };
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveState(state) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+    window.SANAD_RADIO_DATA = state;
+  }
+
+  function buildChannelsFileContent(state) {
+    const cleanChannels = (state.channels || []).map((ch, index) => ({
+      id: ch.id || `ch-${index + 1}`,
+      name: ch.name,
+      sub: ch.sub || `${ch.country || 'دولي'} • ${ch.frequency || 'بث مباشر'}`,
+      country: ch.country || 'دولي',
+      frequency: ch.frequency || 'بث مباشر معتمد',
+      partnerName: ch.partnerName || ch.name,
+      enabled: ch.enabled !== false,
+      mode: ch.mode || (index === 0 ? 'sanad-loop-sequence' : 'live-stream'),
+      urls: Array.isArray(ch.urls) && ch.urls.length ? ch.urls : ['/radio/track-01.mp3']
+    }));
+
+    const payload = {
+      protocol: state.protocol || { name: 'SRCP', version: '1.0', segmentSpanSec: 180 },
+      sanadProgramQueue: state.sanadProgramQueue || [],
+      channels: cleanChannels,
+      contractedFrequencies: state.contractedFrequencies || []
+    };
+
+    return `(() => {\n  'use strict';\n\n  window.SANAD_RADIO_DATA = ${JSON.stringify(payload, null, 2)};\n})();\n`;
+  }
+
+  function playAdminPreview(urls, label, statusEl, audioEl) {
+    const list = Array.isArray(urls) && urls.length ? urls.filter(Boolean) : ['/radio/track-01.mp3'];
+    if (!audioEl) return;
+
+    let attemptIdx = 0;
+
+    const tryPlayAt = () => {
+      if (attemptIdx >= list.length) {
+        if (statusEl) statusEl.textContent = `تعذر تشغيل جميع مسارات البث لقناة "${label}".`;
+        return;
+      }
+      const currentUrl = String(list[attemptIdx] || '').trim();
+      attemptIdx += 1;
+
+      try {
+        audioEl.onerror = null;
+        audioEl.pause();
+        audioEl.src = currentUrl;
+        audioEl.load();
+
+        if (statusEl) statusEl.textContent = `جاري الاتصال بالبث الإداري: ${label}`;
+
+        audioEl.onerror = () => {
+          tryPlayAt();
+        };
+
+        const playPromise = audioEl.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              if (statusEl) statusEl.textContent = `البث الإداري شغّال الآن: ${label}`;
+            })
+            .catch(() => {
+              tryPlayAt();
+            });
+        }
+      } catch (_) {
+        tryPlayAt();
+      }
+    };
+
+    tryPlayAt();
+  }
+
+  function stopAdminPreview(statusEl, audioEl) {
+    if (audioEl) {
+      try {
+        audioEl.onerror = null;
+        audioEl.pause();
+        audioEl.removeAttribute('src');
+        audioEl.load();
+      } catch (_) {}
+    }
+    if (statusEl) statusEl.textContent = 'تم إيقاف البث الإداري.';
+  }
+
+  function initAdminRadioController() {
+    const listContainer = document.getElementById('sanadAdminChannelsContainer');
+    const nameInp = document.getElementById('sanadAdminChNameInp');
+    const countryInp = document.getElementById('sanadAdminCountryInp');
+    const freqInp = document.getElementById('sanadAdminFreqInp');
+    const partnerInp = document.getElementById('sanadAdminPartnerInp');
+    const urlInp = document.getElementById('sanadAdminUrlInp');
+    const addBtn = document.getElementById('sanadAdminAddChBtn');
+    const exportBox = document.getElementById('sanadAdminExportCode');
+    const statusEl = document.getElementById('sanadAdminRadioStatus');
+    const audioEl = document.getElementById('sanadAdminAudioPlayer');
+    const stopBtn = document.getElementById('sanadAdminStopBtn');
+
+    if (!listContainer) return;
+
+    let state = loadState();
+    saveState(state);
+
+    function syncExportCode() {
+      if (exportBox) {
+        exportBox.value = buildChannelsFileContent(state);
+      }
+    }
+
+    function rebuildFrequenciesFromChannels() {
+      state.contractedFrequencies = state.channels.map((ch) => ({
+        partnerName: ch.partnerName || ch.name,
+        channelLabel: ch.name,
+        country: ch.country || 'دولي',
+        frequency: ch.frequency || 'بث مباشر معتمد'
+      }));
+    }
+
+    function renderList() {
+      syncExportCode();
+      if (!state.channels.length) {
+        listContainer.innerHTML = '<div class="admin-empty">لا توجد قنوات مضافة حالياً. أضف قناة جديدة من النموذج أعلاه.</div>';
+        return;
+      }
+
+      listContainer.innerHTML = state.channels.map((ch, idx) => {
+        const isFirst = idx === 0;
+        const isDisabled = ch.enabled === false;
+        const primaryUrl = (Array.isArray(ch.urls) && ch.urls[0]) || '/radio/track-01.mp3';
+        return `
+          <div class="admin-ch-card ${isDisabled ? 'is-disabled' : ''}">
+            <div class="admin-ch-meta">
+              <strong>${ch.name}</strong>
+              ${isFirst ? '<span class="badge-primary">الموجة الأولى</span>' : ''}
+              ${isDisabled ? '<span class="badge-off">موقوفة</span>' : '<span class="badge-on">مفعّلة</span>'}
+              <div>الدولة: <strong>${ch.country || 'غير محدد'}</strong> | التردد: <strong>${ch.frequency || 'بث مباشر'}</strong></div>
+              <div>الجهة المتعاقد معها: <strong>${ch.partnerName || 'منظومة سند'}</strong></div>
+              <div class="url-line">${primaryUrl}</div>
+            </div>
+            <div class="admin-ch-actions">
+              <button type="button" class="btn-play-ch" data-act="play" data-idx="${idx}">تشغيل</button>
+              <button type="button" class="btn-first-ch" data-act="first" data-idx="${idx}">اجعلها الأولى</button>
+              <button type="button" class="btn-toggle-ch" data-act="toggle" data-idx="${idx}">${isDisabled ? 'تفعيل' : 'إيقاف'}</button>
+              <button type="button" class="btn-del-ch" data-act="delete" data-idx="${idx}">حذف</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listContainer.querySelectorAll('button[data-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.getAttribute('data-act');
+          const idx = Number(btn.getAttribute('data-idx'));
+          const target = state.channels[idx];
+          if (!target) return;
+
+          if (act === 'play') {
+            const urls = Array.isArray(target.urls) && target.urls.length
+              ? target.urls
+              : ['/radio/track-01.mp3'];
+            playAdminPreview(urls, target.name, statusEl, audioEl);
+          } else if (act === 'first') {
+            const [moved] = state.channels.splice(idx, 1);
+            state.channels.unshift(moved);
+            rebuildFrequenciesFromChannels();
+            saveState(state);
+            renderList();
+            if (statusEl) statusEl.textContent = `تم تعيين "${moved.name}" كموجة أولى.`;
+          } else if (act === 'toggle') {
+            target.enabled = target.enabled === false ? true : false;
+            saveState(state);
+            renderList();
+            if (statusEl) {
+              statusEl.textContent = target.enabled === false
+                ? `تم إيقاف قناة "${target.name}".`
+                : `تم تفعيل قناة "${target.name}".`;
+            }
+          } else if (act === 'delete') {
+            state.channels.splice(idx, 1);
+            rebuildFrequenciesFromChannels();
+            saveState(state);
+            renderList();
+            if (statusEl) statusEl.textContent = `تم حذف القناة "${target.name}".`;
+          }
+        });
+      });
+    }
+
+    if (addBtn) {
+      addBtn.addEventListener('click', () => {
+        const chName = nameInp ? String(nameInp.value || '').trim() : '';
+        const country = countryInp ? String(countryInp.value || '').trim() : 'دولي';
+        const freq = freqInp ? String(freqInp.value || '').trim() : 'بث مباشر معتمد';
+        const partner = partnerInp ? String(partnerInp.value || '').trim() : chName;
+        const streamUrl = urlInp ? String(urlInp.value || '').trim() : '/radio/track-01.mp3';
+
+        if (!chName) {
+          if (statusEl) statusEl.textContent = 'يرجى إدخال اسم القناة أو الإذاعة أولاً.';
+          return;
+        }
+
+        const newId = `ch-${Date.now()}`;
+        const urls = streamUrl
+          ? [streamUrl, '/radio/track-01.mp3']
+          : ['/radio/track-01.mp3'];
+
+        state.channels.push({
+          id: newId,
+          name: chName,
+          sub: `${country} • ${freq}`,
+          country,
+          frequency: freq,
+          partnerName: partner || chName,
+          enabled: true,
+          mode: 'live-stream',
+          urls
+        });
+
+        rebuildFrequenciesFromChannels();
+        saveState(state);
+        renderList();
+
+        if (nameInp) nameInp.value = '';
+        if (countryInp) countryInp.value = '';
+        if (freqInp) freqInp.value = '';
+        if (partnerInp) partnerInp.value = '';
+        if (urlInp) urlInp.value = '';
+
+        if (statusEl) statusEl.textContent = `تمت إضافة قناة "${chName}" (${country} - ${freq}) بنجاح.`;
+      });
+    }
+
+    if (stopBtn) {
+      stopBtn.addEventListener('click', () => stopAdminPreview(statusEl, audioEl));
+    }
+
+    renderList();
+  }
+
+  document.addEventListener('DOMContentLoaded', initAdminRadioController);
+})();

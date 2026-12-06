@@ -107,6 +107,16 @@
       color: var(--cyan-glow);
       max-width: 100%;
     }
+    .pill.up {
+      background: rgba(21, 128, 61, 0.22);
+      border-color: rgba(74, 222, 128, 0.55);
+      color: #86efac;
+    }
+    .pill.down {
+      background: rgba(185, 28, 28, 0.22);
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fca5a5;
+    }
     .wrap {
       width: 100%;
       max-width: 1140px;
@@ -137,6 +147,25 @@
       max-width: 100%;
       overflow-wrap: anywhere;
     }
+    .bourse-tape {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: #06101d;
+      border: 1px solid rgba(103, 232, 249, 0.24);
+      border-radius: 10px;
+      padding: 8px 11px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .tape-item {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #102440;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      font-weight: 700;
+    }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; max-width: 100%; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; max-width: 100%; }
     .stat-box {
@@ -145,12 +174,15 @@
       border-radius: 12px;
       padding: 11px;
       max-width: 100%;
+      transition: border-color 0.2s ease, transform 0.15s ease;
     }
+    .stat-box.pulse-up { border-color: rgba(74, 222, 128, 0.75); }
+    .stat-box.pulse-down { border-color: rgba(248, 113, 113, 0.75); }
     .stat-label { font-size: 12px; color: var(--muted); }
     .stat-val { font-size: 22px; font-weight: 900; color: var(--cyan-glow); margin-top: 4px; }
-    .delta-up { color: #4ade80; font-size: 12px; font-weight: 800; }
-    .delta-down { color: #f87171; font-size: 12px; font-weight: 800; }
-    .delta-flat { color: #94a3b8; font-size: 12px; font-weight: 700; }
+    .delta-up { color: #4ade80; font-size: 12px; font-weight: 800; margin-top: 3px; }
+    .delta-down { color: #f87171; font-size: 12px; font-weight: 800; margin-top: 3px; }
+    .delta-flat { color: #94a3b8; font-size: 12px; font-weight: 700; margin-top: 3px; }
     .nav-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; max-width: 100%; }
     .nav-tab {
       background: #102440;
@@ -390,39 +422,51 @@
     <section id="panel-stats" class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <h2 class="sec-title" style="margin:0;">الإحصاءات الحية (تزايد / نقصان مثل البورصة)</h2>
-        <span class="pill" id="bourseTickerBadge">مؤشر الحركة: مستقر</span>
+        <span class="pill" id="bourseTickerBadge">مؤشر الحركة: مستقر --</span>
+      </div>
+
+      <div class="bourse-tape" id="bourseFlowTape">
+        <span class="tape-item">بروتوكول البورصة الرقمية نشط</span>
+        <span class="tape-item" id="tapeLastUpdate">آخر تحديث: --:--:--</span>
       </div>
 
       <div class="grid-3" style="margin-top:10px;">
-        <div class="stat-box">
+        <div class="stat-box" id="boxOnline">
           <div class="stat-label">المتواجدون / المتصلون داخل النظام</div>
           <div class="stat-val ltr" id="statOnline">0</div>
           <div class="delta-flat" id="deltaOnline">0 تغير</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box" id="boxWs">
           <div class="stat-label">اتصالات WebSocket النشطة</div>
           <div class="stat-val ltr" id="statWs">0</div>
           <div class="delta-flat" id="deltaWs">0 تغير</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box" id="boxTotalCards">
           <div class="stat-label">إجمالي البطاقات</div>
           <div class="stat-val ltr" id="statTotalCards">0</div>
           <div class="delta-flat" id="deltaTotalCards">0 تغير</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box" id="boxActiveCards">
           <div class="stat-label">البطاقات النشطة</div>
           <div class="stat-val ltr" id="statActiveCards">0</div>
           <div class="delta-flat" id="deltaActiveCards">0 تغير</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box" id="boxSpecialPool">
           <div class="stat-label">الأرقام الخاصة المتاحة</div>
           <div class="stat-val ltr" id="statSpecialPool">0</div>
           <div class="delta-flat" id="deltaSpecialPool">نطاق 1–200</div>
         </div>
-        <div class="stat-box">
+        <div class="stat-box" id="boxOps">
           <div class="stat-label">الطلبات / الاستعادة / الدعم</div>
           <div class="stat-val ltr" id="statOps">0 / 0 / 0</div>
           <div class="delta-flat" id="deltaOps">متابعة فورية</div>
+        </div>
+      </div>
+
+      <div class="box-soft" style="margin-top:12px;">
+        <div style="font-weight:700;color:#67e8f9;margin-bottom:6px;">سجل حركة المشتركين والأرقام (صعود / هبوط)</div>
+        <div id="marketFlowHistoryBox" class="list-scroll" style="max-height:130px;font-size:12px;">
+          <div style="color:#94a3b8;">بانتظار رصد التغيرات اللحظية في المشتركين والبطاقات...</div>
         </div>
       </div>
 
@@ -482,7 +526,12 @@
       </div>
       <div id="issueResultMsg" class="box-soft" style="margin-top:10px;color:#67e8f9;">جاهز لإصدار البطاقات والأرقام الخاصة.</div>
 
-      <div class="grid-2">
+      <div style="margin-top:8px;">
+        <label style="font-size:12px;">بحث سريع في البطاقات الصادرة (بالرقم أو الاسم أو الفئة)</label>
+        <input id="cardSearchInp" type="text" placeholder="ابحث برقم البطاقة أو اسم المشترك..." />
+      </div>
+
+      <div class="grid-2" style="margin-top:10px;">
         <div class="box-soft">
           <div style="font-weight:700;color:#67e8f9;margin-bottom:6px;">مخزون الأرقام الخاصة (<span class="ltr" id="specialPoolCount">0</span>)</div>
           <div id="specialPoolList" class="list-scroll" style="font-size:12px;"></div>
@@ -567,6 +616,7 @@
 
       <div class="row">
         <button type="button" class="ok" id="savePermissionsBtn">حفظ الصلاحيات والإعفاءات</button>
+        <button type="button" class="sec" id="enableAllPermsBtn">تفعيل جميع البنود الأساسية</button>
       </div>
       <div id="permStatusMsg" style="font-size:12.5px;color:#67e8f9;margin-top:8px;"></div>
     </section>
@@ -800,6 +850,7 @@
       <div class="row">
         <button type="button" class="sky" id="genInstantReportBtn">تقرير فوري</button>
         <button type="button" class="gold" id="gen24hReportBtn">تقرير 24 ساعة</button>
+        <button type="button" class="sec" id="copyReportBtn">نسخ التقرير</button>
       </div>
       <pre id="reportOutputBox" class="box-soft ltr" style="margin-top:10px;max-height:220px;overflow:auto;text-align:left;">اضغط "تقرير فوري" أو "تقرير 24 ساعة" لعرض التقرير.</pre>
 
@@ -830,7 +881,8 @@
       ];
 
       let overview = null;
-      let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null };
+      let prevMetrics = { online: null, ws: null, totalCards: null, activeCards: null, specialPool: null };
+      let marketHistory = [];
       let adminRadioList = DEFAULT_LIVE_FEEDS.slice();
       let activeRadioIdx = 0;
       let formsInitialized = false;
@@ -1024,25 +1076,47 @@
         } catch (_) {}
       }
 
-      function renderDelta(elId, current, previous) {
+      function renderDelta(elId, boxId, current, previous) {
         const el = document.getElementById(elId);
+        const box = boxId ? document.getElementById(boxId) : null;
         if (!el) return;
+        if (box) {
+          box.classList.remove('pulse-up', 'pulse-down');
+        }
         if (previous === null || previous === undefined) {
           el.className = 'delta-flat';
           el.textContent = 'مؤشر البورصة: جاهز';
-          return;
+          return 0;
         }
         const diff = Number(current) - Number(previous);
         if (diff > 0) {
           el.className = 'delta-up';
           el.textContent = `▲ +${diff} زيادة`;
+          if (box) box.classList.add('pulse-up');
         } else if (diff < 0) {
           el.className = 'delta-down';
           el.textContent = `▼ ${diff} نقصان`;
+          if (box) box.classList.add('pulse-down');
         } else {
           el.className = 'delta-flat';
           el.textContent = '-- 0 مستقر';
         }
+        return diff;
+      }
+
+      function renderMarketHistory() {
+        const box = document.getElementById('marketFlowHistoryBox');
+        if (!box) return;
+        if (!marketHistory.length) {
+          box.innerHTML = '<div style="color:#94a3b8;">بانتظار رصد التغيرات اللحظية في المشتركين والبطاقات...</div>';
+          return;
+        }
+        box.innerHTML = marketHistory.slice(0, 25).map((item) => `
+          <div style="padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.14);display:flex;justify-content:space-between;gap:8px;">
+            <span><strong class="${esc(item.cls)}">${esc(item.arrow)}</strong> ${esc(item.label)}: <strong class="ltr">${esc(item.deltaText)}</strong></span>
+            <span class="ltr" style="color:#94a3b8;">${esc(item.time)}</span>
+          </div>
+        `).join('');
       }
 
       function computeSuspiciousNumbers(data) {
@@ -1303,9 +1377,18 @@
 
       function renderCardsAndSpecial(data) {
         const special = Array.isArray(data.specialNumbers) ? data.specialNumbers : [];
-        const cards = Array.isArray(data.cards) ? data.cards : [];
+        const allCards = Array.isArray(data.cards) ? data.cards : [];
+        const q = String((document.getElementById('cardSearchInp')?.value || '')).trim().toLowerCase();
+        const cards = q
+          ? allCards.filter((c) =>
+              String(c.cardNumber || '').toLowerCase().includes(q) ||
+              String(c.subscriberName || '').toLowerCase().includes(q) ||
+              String(c.tier || '').toLowerCase().includes(q)
+            )
+          : allCards;
+
         document.getElementById('specialPoolCount').textContent = String(special.length);
-        document.getElementById('issuedCardsCount').textContent = String(cards.length);
+        document.getElementById('issuedCardsCount').textContent = `${cards.length}/${allCards.length}`;
 
         document.getElementById('specialPoolList').innerHTML = special.length
           ? special.slice(0, 60).map((s) => `<div style="padding:3px 0;"><strong>#${esc(s.specialNumber)}</strong> -- ${esc(s.label || s.category)} (${esc(s.status)})</div>`).join('')
@@ -1326,7 +1409,7 @@
               </div>
             </div>
           `).join('')
-          : '<div style="color:#94a3b8;">لا توجد بطاقات صادرة حالياً.</div>';
+          : '<div style="color:#94a3b8;">لا توجد بطاقات مطابقة للعرض حالياً.</div>';
 
         cardsBox.querySelectorAll('[data-card-st]').forEach((btn) => {
           btn.addEventListener('click', async () => {
@@ -1427,30 +1510,65 @@
         const wsNow = Number(st.wsClients || 0);
         const totalCardsNow = Number(st.totalCards || 0);
         const activeCardsNow = Number(st.activeCards || 0);
+        const specialNow = Number(st.specialNumbersCount || 0);
 
         document.getElementById('statOnline').textContent = String(onlineNow);
         document.getElementById('statWs').textContent = String(wsNow);
         document.getElementById('statTotalCards').textContent = String(totalCardsNow);
         document.getElementById('statActiveCards').textContent = String(activeCardsNow);
-        document.getElementById('statSpecialPool').textContent = String(st.specialNumbersCount || 0);
+        document.getElementById('statSpecialPool').textContent = String(specialNow);
         document.getElementById('statOps').textContent = `${st.totalOrders || 0} / ${st.totalRecoveries || 0} / ${st.supportTickets || 0}`;
 
-        renderDelta('deltaOnline', onlineNow, prevMetrics.online);
-        renderDelta('deltaWs', wsNow, prevMetrics.ws);
-        renderDelta('deltaTotalCards', totalCardsNow, prevMetrics.totalCards);
-        renderDelta('deltaActiveCards', activeCardsNow, prevMetrics.activeCards);
+        const dOnline = renderDelta('deltaOnline', 'boxOnline', onlineNow, prevMetrics.online);
+        const dWs = renderDelta('deltaWs', 'boxWs', wsNow, prevMetrics.ws);
+        const dTotal = renderDelta('deltaTotalCards', 'boxTotalCards', totalCardsNow, prevMetrics.totalCards);
+        const dActive = renderDelta('deltaActiveCards', 'boxActiveCards', activeCardsNow, prevMetrics.activeCards);
+        renderDelta('deltaSpecialPool', 'boxSpecialPool', specialNow, prevMetrics.specialPool);
+
+        const nowTime = new Date().toLocaleTimeString('ar-EG', { hour12: false });
+        const tapeEl = document.getElementById('tapeLastUpdate');
+        if (tapeEl) tapeEl.textContent = `آخر تحديث: ${nowTime}`;
+
+        const trackedChanges = [
+          { label: 'المتصلون', diff: dOnline },
+          { label: 'WebSocket', diff: dWs },
+          { label: 'إجمالي البطاقات', diff: dTotal },
+          { label: 'البطاقات النشطة', diff: dActive }
+        ];
+        trackedChanges.forEach((ch) => {
+          if (ch.diff !== 0) {
+            marketHistory.unshift({
+              label: ch.label,
+              arrow: ch.diff > 0 ? '▲' : '▼',
+              cls: ch.diff > 0 ? 'delta-up' : 'delta-down',
+              deltaText: ch.diff > 0 ? `+${ch.diff}` : String(ch.diff),
+              time: nowTime
+            });
+          }
+        });
+        if (marketHistory.length > 50) marketHistory = marketHistory.slice(0, 50);
+        renderMarketHistory();
 
         const netDiff = (onlineNow + wsNow) - ((prevMetrics.online ?? onlineNow) + (prevMetrics.ws ?? wsNow));
         const ticker = document.getElementById('bourseTickerBadge');
+        ticker.classList.remove('up', 'down');
         if (netDiff > 0) {
           ticker.textContent = `مؤشر الحركة: ارتفاع ▲ (+${netDiff})`;
+          ticker.classList.add('up');
         } else if (netDiff < 0) {
           ticker.textContent = `مؤشر الحركة: تراجع ▼ (${netDiff})`;
+          ticker.classList.add('down');
         } else {
           ticker.textContent = 'مؤشر الحركة: مستقر --';
         }
 
-        prevMetrics = { online: onlineNow, ws: wsNow, totalCards: totalCardsNow, activeCards: activeCardsNow };
+        prevMetrics = {
+          online: onlineNow,
+          ws: wsNow,
+          totalCards: totalCardsNow,
+          activeCards: activeCardsNow,
+          specialPool: specialNow
+        };
 
         renderSurveillance(data);
         renderCardsAndSpecial(data);
@@ -1526,6 +1644,10 @@
         loadOverview(true);
       }
 
+      document.getElementById('cardSearchInp').addEventListener('input', () => {
+        if (overview) renderCardsAndSpecial(overview);
+      });
+
       document.getElementById('copyLastIssuedBtn').addEventListener('click', async () => {
         if (!lastIssuedCardObj) return;
         const txt = `SANAD Card: ${lastIssuedCardObj.cardNumber} | Code: ${lastIssuedCardObj.code} | Tier: ${lastIssuedCardObj.tier}`;
@@ -1586,6 +1708,19 @@
           ? `تم توليد ${data.count} رقماً خاصاً ضمن النطاق 1–200.`
           : (data.error || 'تعذر التوليد');
         loadOverview(true);
+      });
+
+      document.getElementById('enableAllPermsBtn').addEventListener('click', () => {
+        [
+          'permMessagingEnabled', 'permCallingEnabled', 'permFreeCodeGen',
+          'permIssueCards', 'permPricingControl', 'permExemptionsControl',
+          'permBroadcast', 'permMaintenanceControl', 'permLiveTranslation',
+          'permReports24h', 'permManageGroups', 'permManageSpecial', 'permAccountingAccess'
+        ].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.checked = true;
+        });
+        document.getElementById('permStatusMsg').textContent = 'تم تحديد جميع البنود الأساسية؛ اضغط "حفظ الصلاحيات والإعفاءات" للاعتماد.';
       });
 
       document.getElementById('savePermissionsBtn').addEventListener('click', async () => {
@@ -1827,6 +1962,14 @@
 
       document.getElementById('genInstantReportBtn').addEventListener('click', () => runReport('instant'));
       document.getElementById('gen24hReportBtn').addEventListener('click', () => runReport('24h'));
+      document.getElementById('copyReportBtn').addEventListener('click', async () => {
+        const txt = document.getElementById('reportOutputBox')?.textContent || '';
+        if (!txt.trim()) return;
+        const ok = await copyText(txt);
+        document.getElementById('reportOutputBox').textContent = ok
+          ? `${txt}\n\n/* ✓ تم نسخ التقرير إلى الحافظة */`
+          : txt;
+      });
 
       function connectWs() {
         if (wsReconnectTimer) {

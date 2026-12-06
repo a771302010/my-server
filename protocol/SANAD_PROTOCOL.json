@@ -40,7 +40,10 @@
       "reports": {
         "instantReport": true,
         "intervalHours": 24,
-        "formats": ["json", "summary_text"]
+        "formats": [
+          "json",
+          "summary_text"
+        ]
       }
     },
     "onboarding": {
@@ -75,7 +78,12 @@
         "multiStepVerification": true,
         "issueFreshCode": true,
         "auditLogRequired": true,
-        "auditFields": ["timestamp", "contactHash", "cardNumber", "status"]
+        "auditFields": [
+          "timestamp",
+          "contactHash",
+          "cardNumber",
+          "status"
+        ]
       },
       "postActivation": {
         "autoRedirectTo": "/client",

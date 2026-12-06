@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>راديو سند المستقل</title>
+  <title>راديو سند</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -13,22 +13,49 @@
       color: #f8fafc;
       font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
     }
-    .box {
+    .panel {
       background: #06101d;
-      border: 1px solid rgba(45, 212, 191, 0.4);
+      border: 1px solid rgba(45, 212, 191, 0.45);
       border-radius: 12px;
       padding: 12px;
       margin-bottom: 12px;
     }
-    .hd { font-weight: 800; font-size: 14px; color: #fde68a; margin-bottom: 4px; }
-    .sub { font-size: 11.5px; color: #99f6e4; margin-bottom: 10px; }
-    .item-btn {
+    .title {
+      font-weight: 800;
+      font-size: 14.5px;
+      color: #fde68a;
+      margin-bottom: 4px;
+    }
+    .sub {
+      font-size: 11.5px;
+      color: #99f6e4;
+      margin-bottom: 10px;
+    }
+    .controls-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 8px 0 10px;
+    }
+    button.act {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 0;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+    .btn-play { background: #0d9488; }
+    .btn-stop-red { background: #dc2626; }
+    .ch-btn {
       width: 100%;
       display: flex;
       justify-content: space-between;
       align-items: center;
       text-align: right;
-      padding: 9px 12px;
+      padding: 10px 12px;
       border-radius: 8px;
       border: 1px solid rgba(148, 163, 184, 0.25);
       background: #102440;
@@ -37,12 +64,29 @@
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
-      margin-bottom: 7px;
+      margin-bottom: 8px;
     }
-    .item-btn small { color: #94a3b8; font-weight: 400; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 10px; }
+    .ch-btn small { color: #94a3b8; font-weight: 400; }
+    .live-tag {
+      background: #0d9488;
+      color: #fff;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .lock-note {
+      background: #102440;
+      border: 1px dashed rgba(253, 230, 138, 0.5);
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12px;
+      margin-bottom: 10px;
+      line-height: 1.6;
+    }
     input {
-      flex: 1 1 220px;
+      flex: 1 1 200px;
       padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid rgba(148, 163, 184, 0.35);
@@ -52,51 +96,56 @@
       font-size: 12.5px;
       direction: ltr;
     }
-    button.act {
-      padding: 8px 13px;
+    audio, video {
+      width: 100%;
+      margin-top: 8px;
       border-radius: 8px;
-      border: 0;
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 700;
-      cursor: pointer;
-      color: #fff;
     }
-    .play { background: #0d9488; }
-    .stop { background: #b91c1c; }
-    audio, video { width: 100%; margin-top: 8px; border-radius: 8px; }
-    .st { font-size: 12px; color: #67e8f9; margin-top: 8px; }
-    .freq-card {
-      padding: 8px 10px;
+    .status {
+      font-size: 12px;
+      color: #67e8f9;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+    .freq-row {
+      padding: 9px 11px;
       border-radius: 8px;
       background: #0b192d;
       border: 1px solid rgba(148, 163, 184, 0.2);
-      margin-bottom: 7px;
+      margin-bottom: 8px;
       font-size: 12px;
       line-height: 1.6;
     }
   </style>
 </head>
 <body>
-  <div class="box">
-    <div class="hd">راديو سند والمقاطع (MP3 / MP4)</div>
-    <div class="sub">قسم مستقل للقنوات والمقاطع دون تداخل مع بقية الشاشات</div>
-    <div id="sanadChannelsList"></div>
-    <div id="sanadMediaList"></div>
+  <div class="panel">
+    <div class="title">راديو سند -- البث المباشر</div>
+    <div class="sub">موجات وقنوات تابعة لراديو سند دون تداخل مع بقية الشاشات</div>
 
-    <div class="row">
-      <input id="sanadCustomUrlInp" type="text" placeholder="/radio/track-01.mp3 أو رابط بث مباشر" />
-      <button type="button" class="act play" id="sanadCustomPlayBtn">تشغيل</button>
-      <button type="button" class="act stop" id="sanadRadioStopBtn">إيقاف</button>
+    <div class="controls-row">
+      <button type="button" class="act btn-play" id="sanadPlayBtn">تشغيل راديو سند</button>
+      <button type="button" class="act btn-stop-red" id="sanadStopBtn">إيقاف البث</button>
+    </div>
+
+    <div id="sanadSubLockNote" class="lock-note">
+      تستمع الآن إلى الموجة الرئيسية لراديو سند. فعّل بطاقتك أو اشتراكك لفتح بقية موجات راديو سند والترددات المعتمدة.
+    </div>
+
+    <div id="sanadChannelsList"></div>
+
+    <div class="controls-row">
+      <input id="sanadCustomUrlInp" type="text" placeholder="رابط بث قناة أو مسار وسائط (MP3 / MP4 / MOV)" />
+      <button type="button" class="act btn-play" id="sanadCustomPlayBtn">تشغيل</button>
     </div>
 
     <audio id="sanadRadioAudioEl" controls preload="none"></audio>
     <video id="sanadRadioVideoEl" controls preload="none" playsinline style="display:none;max-height:240px;"></video>
-    <div id="sanadRadioStatusEl" class="st">جاهز للتشغيل.</div>
+    <div id="sanadRadioStatusEl" class="status">جاهز للبث.</div>
   </div>
 
-  <div class="box">
-    <div class="hd">القنوات والترددات والجهات المتعاقد معها</div>
+  <div class="panel" id="sanadFrequenciesPanel" style="display:none;">
+    <div class="title">الترددات والقنوات التابعة لراديو سند (حسب الاسم والدولة)</div>
     <div id="sanadFrequenciesTable"></div>
   </div>
 

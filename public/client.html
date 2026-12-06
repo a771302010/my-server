@@ -380,10 +380,10 @@
 
     <!-- 3. راديو سند المباشر -->
     <section id="tab-radio" class="card hidden">
-      <h2 class="sec-title">راديو سند -- البث الحي المتواصل (24/7)</h2>
+      <h2 class="sec-title">SANAD AI · راديو سند الذكي العالمي (24/7)</h2>
       <div class="box-soft">
-        <strong id="radioCurrentTitle">راديو سند -- البث الحي المتواصل</strong><br />
-        <span id="radioCurrentSub" style="font-size:12px;color:#67e8f9;">جاهز للبث المباشر المتواصل دون توقف.</span>
+        <strong id="radioCurrentTitle">SANAD AI · راديو سند الذكي العالمي</strong><br />
+        <span id="radioCurrentSub" style="font-size:12px;color:#67e8f9;">جاهز للبث المباشر المتواصل (24/7) دون خلط.</span>
         <div class="row">
           <button type="button" class="ok" id="playRadioBtn">تشغيل البث المباشر</button>
           <button type="button" class="sky" id="nextRadioBtn">الموجة التالية</button>
@@ -442,6 +442,19 @@
 
       const SESSION_STORAGE_KEY = 'sanad_client_session_v199';
 
+      const SANAD_AI_CLIENT_CONFIG = {
+        brandName: 'SANAD AI',
+        brandTitleAr: 'SANAD AI · راديو سند الذكي العالمي',
+        brandTitleEn: 'SANAD AI · Global Smart Audio Broadcast',
+        codeGuideAudioUrl: '/radio/guide-code.mp3',
+        codeGuideAudioUrlEn: '/radio/guide-code-en.mp3',
+        autoPlayFolderTracks: true,
+        sequentialNoMix: true,
+        preventForcedSkip: true,
+        folderTracks: ['/radio/track-01.mp3'],
+        anthemTracks: []
+      };
+
       let synthCtx = null;
       let synthPulseTimer = null;
       let synthActive = false;
@@ -452,21 +465,39 @@
       let liveFeeds = [
         {
           id: 'sanad-fm-global',
-          name: 'راديو سند -- البث الحي المتواصل',
-          sub: 'موجة سند الحية الرئيسية',
-          url: '/api/radio/stream?ch=sanad-fm-global'
-        },
-        {
-          id: 'sanad-intl-sat',
-          name: 'راديو سند الدولي -- متابعات وأقمار صناعية',
-          sub: 'بث عالمي متصل',
-          url: '/api/radio/stream?ch=sanad-intl-sat'
+          code: 'SND-AI-01',
+          name: 'SANAD AI · راديو سند الذكي العالمي',
+          sub: 'SANAD AI · البث الذكي والمقاطع الصوتية',
+          url: '/radio/track-01.mp3',
+          autoQueue: true,
+          loopSingle: true
         },
         {
           id: 'sanad-quran-24',
-          name: 'البث القرآني المباشر المتواصل',
-          sub: 'بث مباشر متصل',
-          url: '/api/radio/stream?ch=sanad-quran-24'
+          code: 'QRN-02',
+          name: 'إذاعة القرآن الكريم المباشرة',
+          sub: 'القناة الثانية · القرآن الكريم (بث مباشر)',
+          url: 'https://n01.radiojar.com/8s5u5tpdtwzuv',
+          autoQueue: false,
+          loopSingle: false
+        },
+        {
+          id: 'sanad-partner-03',
+          code: 'PARTNER-03',
+          name: 'قناة الشركاء والترددات · سند',
+          sub: 'تعاقد إذاعي / تردد معتمد',
+          url: '/radio/track-01.mp3',
+          autoQueue: true,
+          loopSingle: true
+        },
+        {
+          id: 'sanad-anthems-03',
+          code: 'NSH-03',
+          name: 'مقاطع وأناشيد · SANAD AI',
+          sub: 'القناة الثالثة · أناشيد ومقاطع مختارة',
+          url: '/radio/track-01.mp3',
+          autoQueue: true,
+          loopSingle: true
         }
       ];
 
@@ -577,8 +608,9 @@
 
           const chordMap = {
             'sanad-fm-global': [220, 277.18, 329.63],
-            'sanad-intl-sat': [196, 246.94, 293.66],
-            'sanad-quran-24': [174.61, 220, 261.63]
+            'sanad-quran-24': [174.61, 220, 261.63],
+            'sanad-partner-03': [196, 246.94, 293.66],
+            'sanad-anthems-03': [207.65, 261.63, 311.13]
           };
           const freqs = chordMap[channelId] || chordMap['sanad-fm-global'];
 
@@ -618,34 +650,20 @@
       }
 
       function clearAudioErrorState() {
-        const player = typeof audioEl !== 'undefined' ? audioEl : null;
-        if (!player) return;
+        if (!audioEl) return;
         try {
-          player.pause();
-          player.removeAttribute('src');
-          player.load();
+          audioEl.pause();
+          audioEl.removeAttribute('src');
+          audioEl.load();
         } catch (_) {}
       }
 
-      async function fetchLiveOffset(feedId) {
-        try {
-          const res = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(feedId)}`, { cache: 'no-store' });
-          if (!res.ok) return 0;
-          const data = await res.json();
-          const sec = Number(data && data.positionSec != null ? data.positionSec : 0);
-          return Number.isFinite(sec) && sec >= 0 ? sec : 0;
-        } catch (_) {
-          return 0;
+      function compute24x7OffsetSec(feed) {
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (feed && feed.loopSingle) {
+          return nowSec % 240;
         }
-      }
-
-      function applyLiveOffsetToAudio(offsetSec) {
-        if (!audioEl || !Number.isFinite(offsetSec) || offsetSec <= 0) return;
-        try {
-          if (audioEl.duration && Number.isFinite(audioEl.duration) && audioEl.duration > 1) {
-            audioEl.currentTime = offsetSec % audioEl.duration;
-          }
-        } catch (_) {}
+        return 0;
       }
 
       function renderRadioChannels() {
@@ -654,6 +672,7 @@
         box.innerHTML = liveFeeds.map((ch, idx) => `
           <div class="ch-row">
             <div>
+              <span class="pill ltr" style="margin-left:6px;">${esc(ch.code || 'SND-AI')}</span>
               <strong>${esc(ch.name)}</strong> ${idx === feedIdx ? '<span class="pill">الموجة الحالية</span>' : ''}
               <div style="font-size:11.5px;color:#94a3b8;">${esc(ch.sub || 'بث مباشر 24/7')}</div>
             </div>
@@ -664,62 +683,99 @@
         box.querySelectorAll('[data-play-feed]').forEach((btn) => {
           btn.addEventListener('click', () => {
             ensureAndResumeAudioContext();
-            playLiveRadio(Number(btn.getAttribute('data-play-feed')), false);
+            playLiveRadio(Number(btn.getAttribute('data-play-feed')), false, false);
           });
         });
       }
 
-      async function playLiveRadio(index = feedIdx, syncOnly = false) {
+      async function playLiveRadio(index = feedIdx, syncOnly = false, forcedByUser = false) {
+        if (forcedByUser && SANAD_AI_CLIENT_CONFIG.preventForcedSkip) {
+          notifyUser('مساعد SANAD AI', 'تم الحفاظ على التسلسل الطبيعي للبث وفق سياسة preventForcedSkip.');
+          return;
+        }
         if (!Array.isArray(liveFeeds) || !liveFeeds.length) return;
+
+        if (SANAD_AI_CLIENT_CONFIG.sequentialNoMix) {
+          stopLiveRadioSynthFallback();
+          try {
+            if (audioEl) audioEl.pause();
+          } catch (_) {}
+        }
+
         feedIdx = ((index % liveFeeds.length) + liveFeeds.length) % liveFeeds.length;
         const feed = liveFeeds[feedIdx];
 
         const titleEl = document.getElementById('radioCurrentTitle');
         const subEl = document.getElementById('radioCurrentSub');
         if (titleEl) titleEl.textContent = feed.name;
-        if (subEl) subEl.textContent = `${feed.sub} -- التحاق مباشر بالموجة الجارية...`;
+        if (subEl) subEl.textContent = `${feed.sub} -- التحاق مباشر بالموجة الجارية (24/7)...`;
 
-        const player = typeof audioEl !== 'undefined' ? audioEl : null;
-        if (syncOnly && player && player.paused && !synthActive) {
-          if (typeof renderRadioChannels === 'function') renderRadioChannels();
+        if (syncOnly && audioEl && audioEl.paused && !synthActive) {
+          renderRadioChannels();
           return;
         }
 
-        startLiveRadioSynthFallback(feed.id);
-        if (subEl) subEl.textContent = `${feed.sub} -- البث المباشر شغّال 24/7 دون توقف.`;
+        currentLiveOffsetSec = compute24x7OffsetSec(feed);
+        const fallbackUrl = SANAD_AI_CLIENT_CONFIG.folderTracks[0] || '/radio/track-01.mp3';
+        const primaryUrl = feed.url || fallbackUrl;
 
-        currentLiveOffsetSec = typeof fetchLiveOffset === 'function'
-          ? await fetchLiveOffset(feed.id)
-          : 0;
+        if (audioEl) {
+          audioEl.src = primaryUrl;
+          audioEl.loop = Boolean(feed.loopSingle);
+          audioEl.load();
 
-        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(feed.id)}&pos=${Math.floor(currentLiveOffsetSec)}&t=${Date.now()}`;
-        if (player) {
-          player.src = streamUrl;
-          player.loop = false;
+          audioEl.onloadedmetadata = () => {
+            try {
+              if (
+                currentLiveOffsetSec > 0 &&
+                Number.isFinite(audioEl.duration) &&
+                audioEl.duration > 5 &&
+                !String(primaryUrl).startsWith('http')
+              ) {
+                audioEl.currentTime = currentLiveOffsetSec % audioEl.duration;
+              }
+            } catch (_) {}
+          };
+
+          audioEl.onended = () => {
+            if (SANAD_AI_CLIENT_CONFIG.autoPlayFolderTracks) {
+              playLiveRadio(feedIdx, false, false);
+            }
+          };
 
           try {
-            await player.play();
-            if (typeof applyLiveOffsetToAudio === 'function') {
-              applyLiveOffsetToAudio(currentLiveOffsetSec);
-            }
+            await audioEl.play();
             stopLiveRadioSynthFallback();
-            if (subEl) subEl.textContent = `${feed.sub} -- البث الحي نشط ومتزامن (24/7).`;
+            if (subEl) subEl.textContent = `${feed.sub} -- البث الحي نشط ومتزامن (24/7) دون خلط.`;
+            notifyUser('مساعد SANAD AI', `البث شغال الآن على ${feed.name}.`);
+            renderRadioChannels();
+            return;
           } catch (_) {
-            clearAudioErrorState();
-            startLiveRadioSynthFallback(feed.id);
-            if (subEl) subEl.textContent = `${feed.sub} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+            if (primaryUrl !== fallbackUrl) {
+              try {
+                audioEl.src = fallbackUrl;
+                audioEl.loop = true;
+                audioEl.load();
+                await audioEl.play();
+                stopLiveRadioSynthFallback();
+                if (subEl) subEl.textContent = `${feed.sub} -- تم التحويل للمسار المعتمد (${fallbackUrl}) دون خلط.`;
+                renderRadioChannels();
+                return;
+              } catch (__) {}
+            }
           }
         }
 
-        if (typeof notifyUser === 'function') {
-          notifyUser('البث المباشر شغّال', `${feed.name} يعمل باستمرار 24/7.`);
-        }
-        if (typeof renderRadioChannels === 'function') renderRadioChannels();
+        clearAudioErrorState();
+        startLiveRadioSynthFallback(feed.id);
+        if (subEl) subEl.textContent = `${feed.sub} -- موجة بث حية مستمرة نشطة (24/7) دون توقف.`;
+        notifyUser('البث المباشر شغّال', `${feed.name} يعمل باستمرار 24/7.`);
+        renderRadioChannels();
       }
 
-      if (typeof audioEl !== 'undefined' && audioEl) {
+      if (audioEl) {
         audioEl.addEventListener('error', () => {
-          const feed = (Array.isArray(liveFeeds) && liveFeeds[feedIdx]) || (Array.isArray(liveFeeds) && liveFeeds[0]);
+          const feed = liveFeeds[feedIdx] || liveFeeds[0];
           clearAudioErrorState();
           startLiveRadioSynthFallback(feed ? feed.id : 'sanad-fm-global');
           const subEl = document.getElementById('radioCurrentSub');
@@ -785,12 +841,18 @@
         document.getElementById('marketNoteDisplayBox').textContent = srv.marketNote || 'متابعة حية للأسواق والمؤشرات.';
 
         if (Array.isArray(srv.radioChannels) && srv.radioChannels.length) {
-          liveFeeds = srv.radioChannels.map((ch, i) => ({
-            id: ch.id || `feed-${i + 1}`,
-            name: ch.name || `موجة ${i + 1}`,
-            sub: ch.sub || ch.country || 'بث مباشر 24/7',
-            url: ch.streamUrl || `/api/radio/stream?ch=${encodeURIComponent(ch.id || 'sanad-fm-global')}`
-          }));
+          liveFeeds = srv.radioChannels.map((ch, i) => {
+            const baseFeed = liveFeeds[i] || {};
+            return {
+              id: ch.id || baseFeed.id || `feed-${i + 1}`,
+              code: ch.code || baseFeed.code || `SND-0${i + 1}`,
+              name: ch.name || baseFeed.name || `موجة ${i + 1}`,
+              sub: ch.sub || ch.freq || baseFeed.sub || 'بث مباشر 24/7',
+              url: ch.streamUrl || ch.url || baseFeed.url || '/radio/track-01.mp3',
+              autoQueue: ch.autoQueue !== undefined ? Boolean(ch.autoQueue) : Boolean(baseFeed.autoQueue),
+              loopSingle: ch.loopSingle !== undefined ? Boolean(ch.loopSingle) : Boolean(baseFeed.loopSingle)
+            };
+          });
           renderRadioChannels();
         }
 
@@ -980,11 +1042,11 @@
 
       document.getElementById('playRadioBtn').addEventListener('click', () => {
         ensureAndResumeAudioContext();
-        playLiveRadio(feedIdx, false);
+        playLiveRadio(feedIdx, false, false);
       });
       document.getElementById('nextRadioBtn').addEventListener('click', () => {
         ensureAndResumeAudioContext();
-        playLiveRadio(feedIdx + 1, false);
+        playLiveRadio(feedIdx + 1, false, true);
       });
       document.getElementById('stopRadioBtn').addEventListener('click', () => {
         stopLiveRadioSynthFallback();

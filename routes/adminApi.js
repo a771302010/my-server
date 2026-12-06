@@ -410,8 +410,8 @@ async function handleAdminApi({ req, pathname, method, body, sendJson }) {
     recordAudit('BROADCAST_UPDATED', {
       stationName: state.radio.stationName || '',
       streamTitle: state.radio.streamTitle || '',
-      weatherUpdated: Boolean(body && body.weather),
-      marketUpdated: Boolean(body && body.marketNote)
+      weatherUpdated: Boolean(body && typeof body.weather === 'string' && body.weather.trim()),
+      marketUpdated: Boolean(body && typeof body.marketNote === 'string' && body.marketNote.trim())
     });
     saveState();
 

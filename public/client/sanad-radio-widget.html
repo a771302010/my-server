@@ -35,6 +35,14 @@
       border-color: rgba(251, 191, 36, 0.55);
       background: linear-gradient(180deg, rgba(245, 158, 11, 0.06), #06101d 36%);
     }
+    .header-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
     .title {
       font-weight: 800;
       font-size: 14.5px;
@@ -45,16 +53,62 @@
     .sub {
       font-size: 11.5px;
       color: #99f6e4;
-      margin-bottom: 10px;
       line-height: 1.5;
       overflow-wrap: anywhere;
+    }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      white-space: nowrap;
+    }
+    .live-badge.is-live {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .live-badge.is-live .live-dot {
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
     }
     .controls-row {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
       margin: 8px 0 12px;
       max-width: 100%;
+    }
+    .vol-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #0b192d;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+    .vol-box input[type="range"] {
+      width: 86px;
+      margin: 0;
+      padding: 0;
+      accent-color: #2dd4bf;
+      cursor: pointer;
     }
     button.act {
       padding: 9px 15px;
@@ -201,6 +255,7 @@
       color: #fff;
       background: #1e293b;
     }
+    .mini-btn.edit { background: #0284c7; }
     .mini-btn.toggle { background: #0d9488; }
     .mini-btn.del { background: #b91c1c; }
     .admin-log {
@@ -218,13 +273,27 @@
 </head>
 <body>
   <div class="panel">
-    <div class="title" id="sanadWidgetHeading">راديو سند -- البث المباشر والقنوات</div>
-    <div class="sub">بث موحد متواصل على مدار الساعة دون تداخل مع بقية الشاشات</div>
+    <div class="header-meta">
+      <div>
+        <div class="title" id="sanadWidgetHeading">راديو سند -- البث المباشر والقنوات</div>
+        <div class="sub">بث موحد متواصل على مدار الساعة دون تداخل مع بقية الشاشات</div>
+      </div>
+      <span class="live-badge" id="sanadLiveBadge">
+        <span class="live-dot"></span>
+        <span id="sanadLiveBadgeText">جاهز • 00:00</span>
+      </span>
+    </div>
 
     <div class="controls-row">
       <button type="button" class="act btn-play" id="sanadPlayBtn">تشغيل البث المباشر</button>
       <button type="button" class="act btn-stop-red" id="sanadStopBtn">إيقاف البث</button>
       <button type="button" class="act btn-sky" id="sanadSyncLiveBtn">مزامنة ساعة البث</button>
+      <button type="button" class="act btn-sec" id="sanadMuteBtn">كتم الصوت</button>
+      <div class="vol-box">
+        <span>الصوت</span>
+        <input id="sanadVolRange" type="range" min="0" max="100" value="80" aria-label="مستوى الصوت" />
+        <span id="sanadVolLabel">80%</span>
+      </div>
     </div>
 
     <div id="sanadChannelsList"></div>
@@ -282,6 +351,7 @@
       'use strict';
 
       const STORAGE_KEY = 'sanad_admin_radio_channels_v1';
+      const VOL_STORAGE_KEY = 'sanad_radio_volume_v1';
       const adminPanelEl = document.getElementById('sanadAdminPanel');
       const headingEl = document.getElementById('sanadWidgetHeading');
       const statusLogEl = document.getElementById('admRadioStatusLog');
@@ -289,6 +359,11 @@
       const listEl = document.getElementById('sanadChannelsList');
       const statusEl = document.getElementById('sanadRadioStatusEl');
       const audioEl = document.getElementById('sanadRadioAudioEl');
+      const liveBadgeEl = document.getElementById('sanadLiveBadge');
+      const liveBadgeTextEl = document.getElementById('sanadLiveBadgeText');
+      const volRangeEl = document.getElementById('sanadVolRange');
+      const volLabelEl = document.getElementById('sanadVolLabel');
+      const muteBtnEl = document.getElementById('sanadMuteBtn');
 
       function detectAdminMode() {
         try {
@@ -335,12 +410,19 @@
             isAdminView = detectAdminMode() || Boolean(data.allowAdminPanel);
           }
           applyRoleVisibility();
+          rerenderClientViews();
         }
       });
 
       let selectedChannelId = '';
+      let editingChannelIndex = -1;
       let isPlayingLive = false;
+      let isMuted = false;
+      let volumeLevel = 0.8;
+      let elapsedSeconds = 0;
+      let elapsedTimer = null;
       let synthCtx = null;
+      let masterGainNode = null;
       let synthTimer = null;
 
       function esc(val) {
@@ -351,6 +433,64 @@
           '"': '&quot;',
           "'": '&#39;'
         }[c]));
+      }
+
+      function formatDuration(sec) {
+        const safe = Math.max(0, Math.floor(Number(sec) || 0));
+        const mins = String(Math.floor(safe / 60)).padStart(2, '0');
+        const rem = String(safe % 60).padStart(2, '0');
+        return `${mins}:${rem}`;
+      }
+
+      function updateLiveBadge() {
+        if (liveBadgeEl) {
+          liveBadgeEl.classList.toggle('is-live', isPlayingLive);
+        }
+        if (liveBadgeTextEl) {
+          liveBadgeTextEl.textContent = isPlayingLive
+            ? `مباشر 24/7 • ${formatDuration(elapsedSeconds)}`
+            : `جاهز • ${formatDuration(elapsedSeconds)}`;
+        }
+      }
+
+      function startElapsedClock(startSec = 0) {
+        if (elapsedTimer) {
+          clearInterval(elapsedTimer);
+          elapsedTimer = null;
+        }
+        elapsedSeconds = Math.max(0, Math.floor(Number(startSec) || 0));
+        updateLiveBadge();
+        elapsedTimer = setInterval(() => {
+          if (isPlayingLive) {
+            elapsedSeconds += 1;
+            updateLiveBadge();
+          }
+        }, 1000);
+      }
+
+      function applyVolumeToMedia() {
+        const effectiveVol = isMuted ? 0 : volumeLevel;
+        if (audioEl) {
+          try {
+            audioEl.volume = effectiveVol;
+            audioEl.muted = isMuted;
+          } catch (_) {}
+        }
+        if (masterGainNode && synthCtx) {
+          try {
+            masterGainNode.gain.setTargetAtTime(effectiveVol * 0.14, synthCtx.currentTime, 0.05);
+          } catch (_) {}
+        }
+        const pct = Math.round(volumeLevel * 100);
+        if (volRangeEl && Number(volRangeEl.value) !== pct) {
+          volRangeEl.value = String(pct);
+        }
+        if (volLabelEl) {
+          volLabelEl.textContent = isMuted ? 'مكتوم' : `${pct}%`;
+        }
+        if (muteBtnEl) {
+          muteBtnEl.textContent = isMuted ? 'إلغاء الكتم' : 'كتم الصوت';
+        }
       }
 
       function setLog(msg) {
@@ -366,6 +506,7 @@
           clearInterval(synthTimer);
           synthTimer = null;
         }
+        masterGainNode = null;
         try {
           if (synthCtx) {
             synthCtx.close().catch(() => {});
@@ -391,14 +532,14 @@
               ? [261.63, 329.63, 392.0, 493.88]
               : [246.94, 293.66, 369.99, 440.0];
 
-          const masterGain = synthCtx.createGain();
-          masterGain.gain.value = 0.12;
-          masterGain.connect(synthCtx.destination);
+          masterGainNode = synthCtx.createGain();
+          masterGainNode.gain.value = (isMuted ? 0 : volumeLevel) * 0.14;
+          masterGainNode.connect(synthCtx.destination);
 
           const osc = synthCtx.createOscillator();
           osc.type = 'sine';
           osc.frequency.value = scale[0];
-          osc.connect(masterGain);
+          osc.connect(masterGainNode);
           osc.start();
 
           let step = 0;
@@ -417,6 +558,7 @@
 
       function stopRadioPlayback(updateUi = true) {
         isPlayingLive = false;
+        updateLiveBadge();
         stopSynthFallback();
         if (audioEl) {
           try {
@@ -506,6 +648,9 @@
         setRadioStatus(`جاري الاتصال بالبث الحي المتواصل (24/7): ${target.name}...`);
 
         const posSec = await fetchLivePosition(target.id);
+        startElapsedClock(posSec);
+        applyVolumeToMedia();
+
         const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(target.id)}&pos=${posSec}&t=${Date.now()}`;
 
         stopSynthFallback();
@@ -576,6 +721,8 @@
             .join('');
         }
 
+        updateLiveBadge();
+
         if (isAdminView) {
           renderManagerList();
         } else if (managerEl) {
@@ -620,6 +767,7 @@
               `<span style="color:#94a3b8;">${esc(ch.country || '')} • ${esc(ch.frequency || '')}</span>` +
               `</div>` +
               `<div class="admin-actions">` +
+              `<button type="button" class="mini-btn edit" data-act="edit" data-idx="${i}">تعديل</button>` +
               `<button type="button" class="mini-btn toggle" data-act="toggle" data-idx="${i}">${isEnabled ? 'تعطيل' : 'تفعيل'}</button>` +
               `<button type="button" class="mini-btn del" data-act="del" data-idx="${i}">حذف</button>` +
               `</div>` +
@@ -636,6 +784,21 @@
 
       document.getElementById('sanadStopBtn').addEventListener('click', () => {
         stopRadioPlayback(true);
+      });
+
+      muteBtnEl?.addEventListener('click', () => {
+        isMuted = !isMuted;
+        applyVolumeToMedia();
+      });
+
+      volRangeEl?.addEventListener('input', (ev) => {
+        const val = Number(ev.target.value);
+        if (Number.isFinite(val)) {
+          volumeLevel = Math.max(0, Math.min(1, val / 100));
+          if (volumeLevel > 0) isMuted = false;
+          try { localStorage.setItem(VOL_STORAGE_KEY, String(volumeLevel)); } catch (_) {}
+          applyVolumeToMedia();
+        }
       });
 
       if (listEl) {
@@ -659,7 +822,17 @@
         const act = btn.getAttribute('data-act');
         if (!Number.isInteger(idx) || idx < 0 || idx >= channels.length) return;
 
-        if (act === 'toggle') {
+        if (act === 'edit') {
+          const ch = channels[idx];
+          editingChannelIndex = idx;
+          document.getElementById('admChName').value = ch.name || '';
+          document.getElementById('admChCountry').value = ch.country || '';
+          document.getElementById('admChFreq').value = ch.frequency || '';
+          document.getElementById('admChSub').value = ch.sub || '';
+          document.getElementById('admAddChannelBtn').textContent = 'حفظ تعديل القناة';
+          setLog(`جاري تعديل القناة: ${ch.name || ''}`);
+          document.getElementById('admChName').focus();
+        } else if (act === 'toggle') {
           channels[idx].enabled = channels[idx].enabled === false ? true : false;
           if (channels[idx].enabled === false && String(channels[idx].id) === String(selectedChannelId) && isPlayingLive) {
             stopRadioPlayback(false);
@@ -670,6 +843,10 @@
           if (channels.length <= 1) {
             setLog('يجب الإبقاء على قناة واحدة نشطة على الأقل في البث.');
             return;
+          }
+          if (editingChannelIndex === idx) {
+            editingChannelIndex = -1;
+            document.getElementById('admAddChannelBtn').textContent = 'إضافة / حفظ القناة';
           }
           const removed = channels[idx];
           channels.splice(idx, 1);
@@ -689,23 +866,36 @@
         const sub = (document.getElementById('admChSub').value || '').trim() || 'بث مباشر متواصل على مدار الساعة';
 
         if (!name) {
-          setLog('يرجى إدخال اسم القناة قبل الإضافة.');
+          setLog('يرجى إدخال اسم القناة قبل الإضافة أو الحفظ.');
           return;
         }
 
-        const slug = `sanad-ch-${Date.now().toString(36)}`;
-        channels.push({
-          id: slug,
-          name,
-          sub,
-          country,
-          frequency,
-          partnerName: name,
-          enabled: true,
-          mode: 'live-stream',
-          continuous24x7: true,
-          status: 'live'
-        });
+        if (editingChannelIndex >= 0 && editingChannelIndex < channels.length) {
+          const existingCh = channels[editingChannelIndex];
+          channels[editingChannelIndex] = Object.assign({}, existingCh, {
+            name,
+            country,
+            frequency,
+            sub,
+            partnerName: name
+          });
+          editingChannelIndex = -1;
+          document.getElementById('admAddChannelBtn').textContent = 'إضافة / حفظ القناة';
+        } else {
+          const slug = `sanad-ch-${Date.now().toString(36)}`;
+          channels.push({
+            id: slug,
+            name,
+            sub,
+            country,
+            frequency,
+            partnerName: name,
+            enabled: true,
+            mode: 'live-stream',
+            continuous24x7: true,
+            status: 'live'
+          });
+        }
 
         document.getElementById('admChName').value = '';
         document.getElementById('admChCountry').value = '';
@@ -718,6 +908,7 @@
 
       document.getElementById('admResetAnchorBtn').addEventListener('click', async () => {
         if (!isAdminView) return;
+        startElapsedClock(0);
         rerenderClientViews();
         await pushPlaylistToServer(true);
         if (isPlayingLive) {
@@ -728,6 +919,8 @@
 
       document.getElementById('admRestoreDefaultsBtn').addEventListener('click', async () => {
         if (!isAdminView) return;
+        editingChannelIndex = -1;
+        document.getElementById('admAddChannelBtn').textContent = 'إضافة / حفظ القناة';
         try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
         channels = Array.isArray(window.SANAD_RADIO_CHANNELS) && window.SANAD_RADIO_CHANNELS.length
           ? window.SANAD_RADIO_CHANNELS.map((c) => Object.assign({}, c))
@@ -743,6 +936,10 @@
           const r = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(chId)}`, { cache: 'no-store' });
           const d = await r.json();
           if (d && d.ok) {
+            const pos = Number(d.positionSec || 0);
+            if (Number.isFinite(pos) && pos >= 0) {
+              startElapsedClock(pos);
+            }
             if (isAdminView) {
               setLog(`ساعة البث الموحّدة متزامنة • الملف النشط: ${d.activeFile || 'live'} • الموضع: ${d.positionSec || 0}s`);
             } else {
@@ -761,7 +958,16 @@
         stopRadioPlayback(false);
       });
 
+      try {
+        const savedVol = Number(localStorage.getItem(VOL_STORAGE_KEY));
+        if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
+          volumeLevel = savedVol;
+        }
+      } catch (_) {}
+
       applyRoleVisibility();
+      applyVolumeToMedia();
+      updateLiveBadge();
       rerenderClientViews();
     })();
   </script>

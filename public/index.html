@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#07111e" />
-  <title>سند -- SANAD | منظومة سند العالمية</title>
+  <title>سند -- SANAD | Global Protocol</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -335,7 +335,7 @@
       <div class="logo">س</div>
       <div>
         <h1 class="text-[15px] font-extrabold text-cyan-50 m-0" data-i18n="appTitle">سند -- SANAD</h1>
-        <div class="text-[11.5px] text-emerald-300" id="headerStatusLine">منظومة سند • 88...</div>
+        <div class="text-[11.5px] text-emerald-300" id="headerStatusLine">SANAD GLOBAL PROTOCOL • 88...</div>
       </div>
     </div>
     <div class="flex items-center gap-2">
@@ -361,7 +361,7 @@
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h2 class="text-base font-extrabold text-cyan-300 m-0" data-i18n="onboardHeading">تسجيل الاشتراك، رمز التحقق، وإصدار البطاقة (88...)</h2>
-          <p class="text-xs text-slate-300 mt-1 mb-0" data-i18n="onboardSub">أدخل بياناتك واختر الدولة والفئة، ثم اطلب رمز التحقق (4 أرقام لمدة 5 دقائق) وأكّده ليصدر رقم بطاقتك (8 أرقام يبدأ بـ 88).</p>
+          <p class="text-xs text-slate-300 mt-1 mb-0" data-i18n="onboardSub">أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (4 أرقام لمدة 5 دقائق) وأكّده ليصدر رقم بطاقتك (8 أرقام يبدأ بـ 88).</p>
         </div>
         <button type="button" class="btn gold" id="instantEnterSystemBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
       </div>
@@ -373,8 +373,8 @@
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-200">881XXXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
-            <div>• <span class="ltr">881</span> (8 أرقام تبدأ بـ 88)</div>
-            <div>• مراسلات ومجموعات + راديو وطقس وصلاة</div>
+            <div>• <span class="ltr">881</span> (88...)</div>
+            <div data-i18n="tierDollarDesc">• مراسلات ومجموعات + راديو وطقس وصلاة</div>
           </div>
         </div>
 
@@ -384,8 +384,8 @@
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200">882XXXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
-            <div>• <span class="ltr">882</span> (8 أرقام تبدأ بـ 88)</div>
-            <div>• مكالمات + بورصة + سند AI</div>
+            <div>• <span class="ltr">882</span> (88...)</div>
+            <div data-i18n="tierSecondDesc">• مكالمات + بورصة + سند AI</div>
           </div>
         </div>
 
@@ -395,8 +395,8 @@
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-200">888XXXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
-            <div>• ثلاث ثمانيات <span class="ltr">888</span> (8 أرقام)</div>
-            <div>• أعمال + حجز سفر وطيران</div>
+            <div>• <span class="ltr">888</span> (88...)</div>
+            <div data-i18n="tierFiveDesc">• أعمال + حجز سفر وطيران</div>
           </div>
         </div>
 
@@ -406,8 +406,8 @@
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-purple-500/15 text-purple-200">8888XXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
-            <div>• أربع ثمانيات <span class="ltr">8888</span> (8 أرقام)</div>
-            <div>• فويب VOIP + حتى 10 حسابات</div>
+            <div>• <span class="ltr">8888</span> (88...)</div>
+            <div data-i18n="tierVoipDesc">• فويب VOIP + حتى 10 حسابات</div>
           </div>
         </div>
       </div>
@@ -416,19 +416,19 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblFirstName">الاسم</label>
-            <input id="regFirstName" type="text" placeholder="الاسم الأول" />
+            <input id="regFirstName" type="text" data-i18n-ph="phFirstName" placeholder="الاسم الأول" />
           </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblFatherName">الأب</label>
-            <input id="regFatherName" type="text" placeholder="اسم الأب" />
+            <input id="regFatherName" type="text" data-i18n-ph="phFatherName" placeholder="اسم الأب" />
           </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblGrandName">الجد</label>
-            <input id="regGrandName" type="text" placeholder="اسم الجد" />
+            <input id="regGrandName" type="text" data-i18n-ph="phGrandName" placeholder="اسم الجد" />
           </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblLastName">اللقب</label>
-            <input id="regLastName" type="text" placeholder="اللقب" />
+            <input id="regLastName" type="text" data-i18n-ph="phLastName" placeholder="اللقب" />
           </div>
         </div>
 
@@ -439,34 +439,26 @@
           </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblPhone">الرقم</label>
-            <input id="regPhone" class="ltr" type="tel" placeholder="+967 777 000 000" />
+            <input id="regPhone" class="ltr" type="tel" placeholder="+00 000 000 0000" />
           </div>
           <div>
-            <label class="text-xs text-slate-300" data-i18n="lblCountry">الدولة</label>
+            <label class="text-xs text-slate-300" data-i18n="lblCountry">النطاق الدولي</label>
             <select id="regCountry">
-              <option value="YE">اليمن (Yemen)</option>
-              <option value="SA">السعودية (Saudi Arabia)</option>
-              <option value="AE">الإمارات (UAE)</option>
-              <option value="EG">مصر (Egypt)</option>
-              <option value="QA">قطر (Qatar)</option>
-              <option value="KW">الكويت (Kuwait)</option>
-              <option value="TR">تركيا (Turkey)</option>
-              <option value="US">الولايات المتحدة (USA)</option>
-              <option value="GB">المملكة المتحدة (UK)</option>
-              <option value="FR">فرنسا (France)</option>
-              <option value="CN">الصين (China)</option>
-              <option value="RU">روسيا (Russia)</option>
-              <option value="ES">إسبانيا (Spain)</option>
-              <option value="IN">الهند (India)</option>
+              <option value="GLOBAL" data-i18n="optGlobal">نطاق عالمي موحّد (Global)</option>
+              <option value="MENA">الشرق الأوسط وشمال أفريقيا (MENA)</option>
+              <option value="EU">أوروبا (Europe)</option>
+              <option value="NA">أمريكا الشمالية (North America)</option>
+              <option value="APAC">آسيا والمحيط الهادئ (APAC)</option>
+              <option value="LATAM">أمريكا اللاتينية (LATAM)</option>
             </select>
           </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblOtpChannel">قناة وصول الكود</label>
             <select id="regOtpChannel">
-              <option value="email">عبر الإيميل</option>
-              <option value="phone_msg">عبر رسالة على الرقم</option>
-              <option value="sms">رسالة SMS</option>
-              <option value="central_call">اتصال من السنترال</option>
+              <option value="email" data-i18n="chEmail">عبر الإيميل</option>
+              <option value="phone_msg" data-i18n="chPhoneMsg">عبر رسالة على الرقم</option>
+              <option value="sms" data-i18n="chSms">رسالة SMS</option>
+              <option value="central_call" data-i18n="chCentralCall">اتصال من السنترال</option>
             </select>
           </div>
         </div>
@@ -479,7 +471,7 @@
 
       <div class="box border-emerald-400/40 mb-0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <div class="text-xs text-cyan-200" id="otpDispatchBanner">
+          <div class="text-xs text-cyan-200" id="otpDispatchBanner" data-i18n="otpBannerInit">
             اطلب رمز التحقق ليصلك عبر الإيميل أو الرقم أو SMS أو اتصال من السنترال.
           </div>
           <div class="text-xs">
@@ -496,7 +488,7 @@
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblIssuedCardPreview">البطاقة الصادرة بعد التحقق (تبدأ بـ 88)</label>
             <div class="box mt-1.5 mb-0 py-2 px-3 flex items-center justify-between">
-              <strong id="issuedCardDisplay" class="ltr text-emerald-300 font-extrabold">بانتظار تأكيد الكود</strong>
+              <strong id="issuedCardDisplay" class="ltr text-emerald-300 font-extrabold" data-i18n="cardPending">يصدر بعد تأكيد الكود</strong>
               <span id="issuedCardTierTxt" class="text-xs text-cyan-300"></span>
             </div>
           </div>
@@ -520,13 +512,13 @@
         </div>
 
         <div class="mb-2.5">
-          <input id="searchChatsInp" type="search" placeholder="بحث في المحادثات والمجموعات..." class="mt-0" />
+          <input id="searchChatsInp" type="search" data-i18n-ph="phSearchChats" placeholder="بحث في المحادثات والمجموعات..." class="mt-0" />
         </div>
 
         <div id="newGroupBox" class="box hidden">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input id="newGroupNameInp" type="text" placeholder="اسم المجموعة" />
-            <input id="newGroupMembersInp" class="ltr" type="text" placeholder="أرقام الأعضاء (88...)" />
+            <input id="newGroupNameInp" type="text" data-i18n-ph="phGroupName" placeholder="اسم المجموعة" />
+            <input id="newGroupMembersInp" class="ltr" type="text" placeholder="88..." />
           </div>
           <div class="flex gap-2 mt-2.5">
             <button type="button" class="btn ok" id="createGroupBtn" data-i18n="btnCreateGroup">إنشاء المجموعة</button>
@@ -538,8 +530,8 @@
           <div class="list-box" id="peersListBox"></div>
           <div>
             <div class="flex items-center justify-between mb-1.5 text-[13px]">
-              <strong id="activePeerName" class="text-cyan-300">المجموعة العامة لسند</strong>
-              <span class="text-[11px] text-emerald-300" id="activePeerMeta">✓ شخط إرسال • ✓✓ رمادي استلام • ✓✓ أزرق قراءة</span>
+              <strong id="activePeerName" class="text-cyan-300"></strong>
+              <span class="text-[11px] text-emerald-300" id="activePeerMeta"></span>
             </div>
 
             <div class="feed-box" id="chatMessagesBox"></div>
@@ -551,7 +543,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2 mt-2.5">
-              <input id="chatTextInp" type="text" placeholder="اكتب رسالتك..." class="flex-1 min-w-[180px] mt-0" />
+              <input id="chatTextInp" type="text" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..." class="flex-1 min-w-[180px] mt-0" />
               <button type="button" class="btn sec" id="pickChatAttachBtn" data-i18n="btnFile">ملف</button>
               <button type="button" class="btn ok" id="sendChatBtn" data-i18n="btnSend">إرسال</button>
             </div>
@@ -576,9 +568,9 @@
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblCallKind">نوع المكالمة</label>
             <select id="callTypeSel">
-              <option value="صوتية">مكالمة صوتية</option>
-              <option value="مرئية">مكالمة فيديو</option>
-              <option value="فويب VOIP">مكالمة فويب VOIP</option>
+              <option value="audio" data-i18n="callOptAudio">مكالمة صوتية</option>
+              <option value="video" data-i18n="callOptVideo">مكالمة فيديو</option>
+              <option value="voip" data-i18n="callOptVoip">مكالمة فويب VOIP</option>
             </select>
           </div>
         </div>
@@ -590,19 +582,19 @@
         </div>
 
         <div class="box mt-3 text-cyan-300 flex items-center justify-between gap-2">
-          <span id="callStatusBox">جاهز للمكالمات الصوتية والمرئية.</span>
+          <span id="callStatusBox" data-i18n="callReady">جاهز للمكالمات الصوتية والمرئية.</span>
           <span id="callTimerBadge" class="ltr font-extrabold text-emerald-300">00:00</span>
         </div>
 
         <div class="box border-cyan-400/30">
           <div class="flex items-center justify-between gap-2 mb-2">
             <strong class="text-xs text-cyan-300" data-i18n="lblLocalContacts">أسماء جوالك المحلية (محفوظة على جهازك فقط)</strong>
-            <span class="text-[11px] text-slate-400" id="localContactsCount">0 اسم</span>
+            <span class="text-[11px] text-slate-400" id="localContactsCount">0</span>
           </div>
           <div id="localContactsList" class="flex flex-wrap gap-2 text-xs"></div>
         </div>
 
-        <div class="box mb-0" id="callHistoryBox">سجل المكالمات سيظهر هنا.</div>
+        <div class="box mb-0" id="callHistoryBox" data-i18n="callHistoryEmpty">سجل المكالمات سيظهر هنا.</div>
       </section>
 
       <section id="view-business" class="card hidden">
@@ -616,7 +608,7 @@
             </div>
             <button type="button" class="btn gold" id="generateBizReportBtn" data-i18n="btnBizSummary">ملخص الخدمات</button>
           </div>
-          <div id="bizExecutiveBox" class="text-xs text-emerald-200 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800">
+          <div id="bizExecutiveBox" class="text-xs text-emerald-200 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800" data-i18n="bizReady">
             جاهز لعرض ملخص الحسابات والخدمات.
           </div>
         </div>
@@ -634,18 +626,18 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblFrom">من</label>
-              <input id="flightFromInp" type="text" placeholder="عدن / الرياض" />
+              <input id="flightFromInp" type="text" data-i18n-ph="phOrigin" placeholder="Origin" />
             </div>
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblTo">إلى</label>
-              <input id="flightToInp" type="text" placeholder="دبي / القاهرة" />
+              <input id="flightToInp" type="text" data-i18n-ph="phDestination" placeholder="Destination" />
             </div>
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblClass">الدرجة</label>
               <select id="flightClassSel">
-                <option value="رجال الأعمال">رجال الأعمال</option>
-                <option value="السياحية">السياحية</option>
-                <option value="طيران خاص">طيران خاص</option>
+                <option value="business" data-i18n="clsBusiness">رجال الأعمال</option>
+                <option value="economy" data-i18n="clsEconomy">السياحية</option>
+                <option value="private" data-i18n="clsPrivate">طيران خاص</option>
               </select>
             </div>
           </div>
@@ -660,7 +652,7 @@
         <h2 class="text-[15px] font-extrabold text-cyan-300 m-0 mb-2.5" data-i18n="tabAi">سند AI</h2>
         <div class="feed-box" id="aiChatFeed"></div>
         <div class="flex flex-wrap items-center gap-2 mt-2.5">
-          <input id="aiPromptInp" type="text" placeholder="اكتب رسالتك..." class="flex-1 min-w-[180px] mt-0" />
+          <input id="aiPromptInp" type="text" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..." class="flex-1 min-w-[180px] mt-0" />
           <button type="button" class="btn sec" id="translateAiBtn" data-i18n="btnTranslate">ترجمة</button>
           <button type="button" class="btn ok" id="askAiBtn" data-i18n="btnSend">إرسال</button>
         </div>
@@ -680,13 +672,13 @@
           <div class="flex flex-wrap gap-2 mb-3" id="accountsSwitcherBar"></div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input id="addAccNameInp" type="text" placeholder="اسم الحساب أو البطاقة" />
-            <input id="addAccNumInp" class="ltr" type="text" maxlength="8" placeholder="88... أو توليد تلقائي" />
+            <input id="addAccNameInp" type="text" data-i18n-ph="phAccName" placeholder="اسم الحساب أو البطاقة" />
+            <input id="addAccNumInp" class="ltr" type="text" maxlength="8" placeholder="88..." />
             <select id="addAccTierSel">
-              <option value="POP">فئة الدولار ($1 -> 881...)</option>
-              <option value="BET">الفئة الثانية ($2.5 -> 882...)</option>
-              <option value="T3">فئة الخمسة ($5 -> 888...)</option>
-              <option value="VIP">فئة الفويب / VIP ($10 -> 8888...)</option>
+              <option value="POP" data-i18n="optTierPop">$1 (881...)</option>
+              <option value="BET" data-i18n="optTierBet">$2.5 (882...)</option>
+              <option value="T3" data-i18n="optTierT3">$5 (888...)</option>
+              <option value="VIP" data-i18n="optTierVip">$10 VIP (8888...)</option>
             </select>
           </div>
 
@@ -720,7 +712,7 @@
               </div>
             </div>
           </div>
-          <div id="updateShareStatus" class="text-xs text-cyan-200 mt-2.5">
+          <div id="updateShareStatus" class="text-xs text-cyan-200 mt-2.5" data-i18n="updateReadyNote">
             الإصدار الحالي جاهز • رابط المشاركة والأيقونة مفعّل تلقائياً.
           </div>
         </div>
@@ -728,17 +720,18 @@
         <div class="box border-cyan-400/35">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
-              <strong class="text-sm text-cyan-300" id="activeStationTitle">راديو سند -- البث المتواصل</strong>
-              <div class="text-xs text-slate-300 mt-0.5" id="activeStationSub">بث متواصل عبر منظومة سند</div>
+              <strong class="text-sm text-cyan-300" id="activeStationTitle"></strong>
+              <div class="text-xs text-slate-300 mt-0.5" id="activeStationSub"></div>
             </div>
-            <button type="button" class="btn ok" id="toggleRadioBtn">تشغيل البث</button>
+            <button type="button" class="btn ok" id="toggleRadioBtn"></button>
           </div>
           <div class="flex flex-wrap gap-2 mt-2" id="radioStationsBar">
-            <button type="button" class="chip active" data-station="sanad-main-wave">راديو سند</button>
-            <button type="button" class="chip" data-station="sanad-quran-makkah">القرآن -- مكة</button>
-            <button type="button" class="chip" data-station="sanad-quran-cairo">القرآن -- القاهرة</button>
+            <button type="button" class="chip active" data-station="sanad-main-wave" data-i18n="stSanad">راديو سند</button>
+            <button type="button" class="chip" data-station="sanad-quran-makkah" data-i18n="stMakkah">القرآن -- مكة</button>
+            <button type="button" class="chip" data-station="sanad-quran-cairo" data-i18n="stCairo">القرآن -- القاهرة</button>
           </div>
-          <div class="text-xs text-emerald-300 mt-2" id="radioStateText">البث متوقف حالياً</div>
+          <div class="text-xs text-emerald-300 mt-2" id="radioStateText"></div>
+          <audio id="sanadRadioAudio" preload="none"></audio>
         </div>
 
         <div class="box border-emerald-400/35 mb-0">
@@ -746,11 +739,11 @@
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblRegionWeatherPrayer">المنطقة للطقس ومواقيت الصلاة</label>
               <select id="regionSelect">
-                <option value="ye-hadhramaut">وادي العين وحضرموت -- اليمن</option>
-                <option value="ye-sanaa">صنعاء وعدن -- اليمن</option>
-                <option value="sa-riyadh">الرياض وجدة -- السعودية</option>
-                <option value="ae-dubai">دبي وأبوظبي -- الإمارات</option>
-                <option value="eg-cairo">القاهرة -- مصر</option>
+                <option value="global-utc" data-i18n="regGlobal">النطاق العالمي الموحّد (UTC)</option>
+                <option value="mena-east" data-i18n="regMena">الشرق الأوسط (UTC+3)</option>
+                <option value="eu-central" data-i18n="regEu">أوروبا الوسطى (UTC+1)</option>
+                <option value="na-east" data-i18n="regNa">أمريكا الشرقية (UTC-5)</option>
+                <option value="asia-east" data-i18n="regAsia">شرق آسيا (UTC+8)</option>
               </select>
             </div>
             <div>
@@ -767,7 +760,7 @@
     </div>
   </main>
 
-  <nav id="bottomNav" class="bottom-nav" aria-label="التنقل الرئيسي">
+  <nav id="bottomNav" class="bottom-nav" aria-label="Navigation">
     <button type="button" class="tab-btn active" data-view="view-chats" data-i18n="tabChats">المحادثات</button>
     <button type="button" class="tab-btn" data-view="view-calls" data-i18n="tabCalls">المكالمات</button>
     <button type="button" class="tab-btn" data-view="view-business" data-i18n="tabBusiness">الأعمال</button>
@@ -781,35 +774,51 @@
 
       const MAX_ACCOUNTS = 10;
       const OTP_TTL_SEC = 5 * 60;
-      const STORAGE_KEY = 'sanad_unified_system_v22_public';
-      const DEFAULT_MEMBER_NAME = 'مشترك سند';
+      const STORAGE_KEY = 'sanad_unified_system_v22_global';
 
       const I18N = {
         ar: {
           dir: 'rtl',
           appTitle: 'سند -- SANAD',
+          headerProto: 'البروتوكول العالمي • 88...',
+          defaultMemberName: 'مشترك سند',
           btnSubscribe: 'الاشتراك',
           btnDirectEnter: 'دخول مباشر',
           onboardHeading: 'تسجيل الاشتراك، رمز التحقق، وإصدار البطاقة (88...)',
-          onboardSub: 'أدخل بياناتك واختر الدولة والفئة، ثم اطلب رمز التحقق (4 أرقام لمدة 5 دقائق) وأكّده ليصدر رقم بطاقتك (8 أرقام يبدأ بـ 88).',
+          onboardSub: 'أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (4 أرقام لمدة 5 دقائق) وأكّده ليصدر رقم بطاقتك (8 أرقام يبدأ بـ 88).',
           tierDollar: 'فئة الدولار ($1)',
+          tierDollarDesc: '• مراسلات ومجموعات + راديو وطقس وصلاة',
           tierSecond: 'الفئة الثانية ($2.5)',
+          tierSecondDesc: '• مكالمات + بورصة + سند AI',
           tierFive: 'فئة الخمسة ($5)',
+          tierFiveDesc: '• أعمال + حجز سفر وطيران',
           tierVoip: 'فئة الفويب / VIP ($10)',
+          tierVoipDesc: '• فويب VOIP + حتى 10 حسابات',
           lblFirstName: 'الاسم',
           lblFatherName: 'الأب',
           lblGrandName: 'الجد',
           lblLastName: 'اللقب',
+          phFirstName: 'الاسم الأول',
+          phFatherName: 'اسم الأب',
+          phGrandName: 'اسم الجد',
+          phLastName: 'اللقب',
           lblEmail: 'الإيميل',
           lblPhone: 'الرقم',
-          lblCountry: 'الدولة',
+          lblCountry: 'النطاق الدولي',
+          optGlobal: 'نطاق عالمي موحّد (Global)',
           lblOtpChannel: 'قناة وصول الكود',
+          chEmail: 'عبر الإيميل',
+          chPhoneMsg: 'عبر رسالة على الرقم',
+          chSms: 'رسالة SMS',
+          chCentralCall: 'اتصال من السنترال',
           btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
           btnResendOtp: 'إعادة إرسال / تمديد 5 دقائق',
           lblRemaining: 'المتبقي: ',
           lblEnterOtp: 'أدخل رمز التحقق (4 أرقام)',
           lblIssuedCardPreview: 'البطاقة الصادرة بعد التحقق (تبدأ بـ 88)',
+          cardPending: 'يصدر بعد تأكيد الكود',
           btnVerifyIssueEnter: 'تأكيد الكود وإصدار البطاقة والدخول',
+          otpBannerInit: 'اطلب رمز التحقق ليصلك عبر الإيميل أو الرقم أو SMS أو اتصال من السنترال.',
           tabChats: 'المحادثات',
           tabCalls: 'المكالمات',
           tabBusiness: 'الأعمال',
@@ -818,66 +827,125 @@
           btnAudioCall: 'مكالمة صوتية',
           btnVideoCall: 'مكالمة فيديو',
           btnNewGroup: '+ مجموعة',
+          phSearchChats: 'بحث في المحادثات والمجموعات...',
+          phGroupName: 'اسم المجموعة',
           btnCreateGroup: 'إنشاء المجموعة',
           btnCancel: 'إلغاء',
           btnRemove: 'إزالة',
+          phWriteMsg: 'اكتب رسالتك...',
           btnFile: 'ملف',
           btnSend: 'إرسال',
           btnImportDeviceContacts: 'استيراد من أسماء الجوال',
           lblTargetNumber: 'الرقم المطلوب',
           lblCallKind: 'نوع المكالمة',
+          callOptAudio: 'مكالمة صوتية',
+          callOptVideo: 'مكالمة فيديو',
+          callOptVoip: 'مكالمة فويب VOIP',
           btnStartCall: 'بدء المكالمة',
           btnEndCall: 'إنهاء المكالمة',
           btnClearLog: 'مسح السجل',
+          callReady: 'جاهز للمكالمات الصوتية والمرئية.',
           lblLocalContacts: 'أسماء جوالك المحلية (محفوظة على جهازك فقط)',
+          localContactsEmpty: 'يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.',
+          callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
           bizSuiteTitle: 'جناح الأعمال والخدمات',
           bizSuiteSub: 'متابعة الحسابات والفئات والعمليات والخدمات',
           btnBizSummary: 'ملخص الخدمات',
+          bizReady: 'جاهز لعرض ملخص الحسابات والخدمات.',
           bizBourseTitle: 'البورصة والأسواق',
           btnRefresh: 'تحديث',
           bizTravelTitle: 'حجز السفر والطيران',
           lblFrom: 'من',
           lblTo: 'إلى',
+          phOrigin: 'مدينة المغادرة',
+          phDestination: 'مدينة الوصول',
           lblClass: 'الدرجة',
+          clsBusiness: 'رجال الأعمال',
+          clsEconomy: 'السياحية',
+          clsPrivate: 'طيران خاص',
           btnSearchFlight: 'بحث رحلة',
           btnTranslate: 'ترجمة',
           lblLinkedAccounts: 'الحسابات والبطاقات',
           btnNewRegistration: 'تسجيل اشتراك جديد',
+          phAccName: 'اسم الحساب أو البطاقة',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
           btnAddCard: 'إضافة وتفعيل بطاقة',
           btnDeleteCard: 'حذف الحساب المحدد',
           lblLanguage: 'اللغة الدولية للنظام',
           lblUpdatesAndShare: 'التحديثات ومشاركة البرنامج',
           btnCheckUpdate: 'تحديث النظام',
           btnShareApp: 'مشاركة الرابط والأيقونة',
-          lblRegionWeatherPrayer: 'المنطقة للطقس ومواقيت الصلاة',
+          updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والأيقونة مفعّل تلقائياً.',
+          stSanad: 'راديو سند',
+          stMakkah: 'القرآن -- مكة',
+          stCairo: 'القرآن -- القاهرة',
+          radioPlay: 'تشغيل البث',
+          radioStop: 'إيقاف البث',
+          radioStopped: 'البث متوقف حالياً',
+          radioPlayingPrefix: 'البث يعمل',
+          lblRegionWeatherPrayer: 'النطاق للطقس ومواقيت الصلاة',
+          regGlobal: 'النطاق العالمي الموحّد (UTC)',
+          regMena: 'الشرق الأوسط (UTC+3)',
+          regEu: 'أوروبا الوسطى (UTC+1)',
+          regNa: 'أمريكا الشرقية (UTC-5)',
+          regAsia: 'شرق آسيا (UTC+8)',
           lblWeather: 'الطقس',
-          lblPrayerTimes: 'مواقيت الصلاة:'
+          lblPrayerTimes: 'مواقيت الصلاة:',
+          peerGeneralTitle: 'المجموعة العامة لسند',
+          peerGeneralSub: 'قناة مباشرة',
+          peerBizTitle: 'مجموعة الأعمال والتنسيق',
+          peerBizSub: 'مجموعة',
+          peerVipTitle: 'مشترك VIP • 88881234',
+          peerVipSub: 'محادثة مباشرة',
+          welcomeMsg: 'أهلاً بك في منظومة سند العالمية. يمكنك المراسلة أو بدء مكالمة صوتية أو مرئية.',
+          aiWelcome: 'أهلاً بك في سند AI: اكتب أي نص لصياغته أو ترجمته.',
+          nowLabel: 'الآن'
         },
         en: {
           dir: 'ltr',
           appTitle: 'SANAD -- سند',
+          headerProto: 'GLOBAL PROTOCOL • 88...',
+          defaultMemberName: 'SANAD Member',
           btnSubscribe: 'Subscribe',
           btnDirectEnter: 'Direct Enter',
           onboardHeading: 'Registration, OTP Verification & Card Issuance (88...)',
-          onboardSub: 'Enter your details, select country and tier, request your 4-digit OTP (5 minutes), and verify to issue your 8-digit 88-prefixed card.',
+          onboardSub: 'Enter your details, select global zone and tier, request your 4-digit OTP (5 minutes), and verify to issue your 8-digit 88-prefixed card.',
           tierDollar: '$1 Tier',
+          tierDollarDesc: '• Messaging, groups, radio, weather & prayer',
           tierSecond: '$2.5 Tier',
+          tierSecondDesc: '• Calls, bourse & SANAD AI',
           tierFive: '$5 Tier',
+          tierFiveDesc: '• Business & flight booking',
           tierVoip: 'VOIP / VIP ($10)',
+          tierVoipDesc: '• VOIP + up to 10 accounts',
           lblFirstName: 'First Name',
           lblFatherName: 'Father Name',
           lblGrandName: 'Grandfather',
           lblLastName: 'Family Name',
+          phFirstName: 'First name',
+          phFatherName: 'Father name',
+          phGrandName: 'Grandfather name',
+          phLastName: 'Family name',
           lblEmail: 'Email',
-          lblPhone: 'Phone Number',
-          lblCountry: 'Country',
-          lblOtpChannel: 'OTP Delivery Channel',
+          lblPhone: 'Number',
+          lblCountry: 'Global Zone',
+          optGlobal: 'Unified Global Zone',
+          lblOtpChannel: 'OTP Channel',
+          chEmail: 'Via Email',
+          chPhoneMsg: 'Via Number Message',
+          chSms: 'SMS Message',
+          chCentralCall: 'Central Call',
           btnRequestOtp: 'Request OTP (5 min)',
-          btnResendOtp: 'Resend / Extend 5 min',
+          btnResendOtp: 'Resend / +5 min',
           lblRemaining: 'Remaining: ',
           lblEnterOtp: 'Enter 4-digit OTP',
           lblIssuedCardPreview: 'Issued 88 Card After Verification',
+          cardPending: 'Issued after OTP verification',
           btnVerifyIssueEnter: 'Verify OTP, Issue Card & Enter',
+          otpBannerInit: 'Request your OTP via Email, Number Message, SMS, or Central Call.',
           tabChats: 'Chats',
           tabCalls: 'Calls',
           tabBusiness: 'Business',
@@ -886,66 +954,125 @@
           btnAudioCall: 'Voice Call',
           btnVideoCall: 'Video Call',
           btnNewGroup: '+ Group',
+          phSearchChats: 'Search chats and groups...',
+          phGroupName: 'Group name',
           btnCreateGroup: 'Create Group',
           btnCancel: 'Cancel',
           btnRemove: 'Remove',
+          phWriteMsg: 'Write your message...',
           btnFile: 'File',
           btnSend: 'Send',
           btnImportDeviceContacts: 'Import Phone Contacts',
           lblTargetNumber: 'Target Number',
           lblCallKind: 'Call Type',
+          callOptAudio: 'Voice Call',
+          callOptVideo: 'Video Call',
+          callOptVoip: 'VOIP Call',
           btnStartCall: 'Start Call',
           btnEndCall: 'End Call',
           btnClearLog: 'Clear Log',
-          lblLocalContacts: 'Local Device Contacts (Stored locally on your phone)',
+          callReady: 'Ready for voice and video calls.',
+          lblLocalContacts: 'Local Device Contacts (Stored on your device only)',
+          localContactsEmpty: 'Import contacts from your phone file without storing them on the central server.',
+          callHistoryEmpty: 'Call log will appear here.',
           bizSuiteTitle: 'Business & Services Suite',
-          bizSuiteSub: 'Manage accounts, tiers, and commercial operations',
+          bizSuiteSub: 'Accounts, tiers, operations & services',
           btnBizSummary: 'Services Summary',
+          bizReady: 'Ready to display accounts and services summary.',
           bizBourseTitle: 'Bourse & Markets',
           btnRefresh: 'Refresh',
           bizTravelTitle: 'Flight & Travel Booking',
           lblFrom: 'From',
           lblTo: 'To',
+          phOrigin: 'Departure city',
+          phDestination: 'Arrival city',
           lblClass: 'Class',
+          clsBusiness: 'Business',
+          clsEconomy: 'Economy',
+          clsPrivate: 'Private Charter',
           btnSearchFlight: 'Search Flight',
           btnTranslate: 'Translate',
           lblLinkedAccounts: 'Linked Accounts & Cards',
           btnNewRegistration: 'New Registration',
+          phAccName: 'Account or card name',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
           btnAddCard: 'Add & Activate Card',
           btnDeleteCard: 'Remove Account',
           lblLanguage: 'System Language',
           lblUpdatesAndShare: 'Updates & Share',
           btnCheckUpdate: 'Check Update',
           btnShareApp: 'Share Link & Icon',
-          lblRegionWeatherPrayer: 'Region for Weather & Prayer Times',
+          updateReadyNote: 'Current version ready • Share link and icon enabled automatically.',
+          stSanad: 'SANAD Radio',
+          stMakkah: 'Quran -- Makkah',
+          stCairo: 'Quran -- Cairo',
+          radioPlay: 'Play Stream',
+          radioStop: 'Stop Stream',
+          radioStopped: 'Stream stopped',
+          radioPlayingPrefix: 'Streaming live',
+          lblRegionWeatherPrayer: 'Zone for Weather & Prayer Times',
+          regGlobal: 'Unified Global Zone (UTC)',
+          regMena: 'Middle East Zone (UTC+3)',
+          regEu: 'Central Europe (UTC+1)',
+          regNa: 'North America East (UTC-5)',
+          regAsia: 'East Asia (UTC+8)',
           lblWeather: 'Weather',
-          lblPrayerTimes: 'Prayer Times:'
+          lblPrayerTimes: 'Prayer Times:',
+          peerGeneralTitle: 'SANAD General Group',
+          peerGeneralSub: 'Live channel',
+          peerBizTitle: 'Business & Coordination Group',
+          peerBizSub: 'Group',
+          peerVipTitle: 'VIP Member • 88881234',
+          peerVipSub: 'Direct chat',
+          welcomeMsg: 'Welcome to SANAD Global Protocol. Start messaging or place a voice/video call.',
+          aiWelcome: 'Welcome to SANAD AI: enter any text to compose or translate.',
+          nowLabel: 'Now'
         },
         zh: {
           dir: 'ltr',
           appTitle: 'SANAD -- 圣奈德系统',
+          headerProto: '全球协议 • 88...',
+          defaultMemberName: 'SANAD 成员',
           btnSubscribe: '订阅',
           btnDirectEnter: '直接进入',
           onboardHeading: '注册、验证码与发卡（88开头）',
-          onboardSub: '填写信息、国家和等级，获取5分钟4位验证码并核验后生成8位88号卡。',
+          onboardSub: '填写信息、全球分区和等级，获取5分钟4位验证码并核验后生成8位88号卡。',
           tierDollar: '$1 档位',
+          tierDollarDesc: '• 聊天、群组、广播、天气与礼拜',
           tierSecond: '$2.5 档位',
+          tierSecondDesc: '• 通话、行情与 SANAD AI',
           tierFive: '$5 档位',
+          tierFiveDesc: '• 商务与机票预订',
           tierVoip: 'VOIP / VIP ($10)',
+          tierVoipDesc: '• VOIP 语音与最多10个账户',
           lblFirstName: '名',
           lblFatherName: '父名',
           lblGrandName: '祖父名',
           lblLastName: '姓氏',
+          phFirstName: '名',
+          phFatherName: '父名',
+          phGrandName: '祖父名',
+          phLastName: '姓氏',
           lblEmail: '邮箱',
           lblPhone: '号码',
-          lblCountry: '国家',
-          lblOtpChannel: '验证码发送方式',
+          lblCountry: '全球分区',
+          optGlobal: '全球统一分区 (Global)',
+          lblOtpChannel: '验证码通道',
+          chEmail: '通过邮箱',
+          chPhoneMsg: '通过号码消息',
+          chSms: '短信 SMS',
+          chCentralCall: '中心呼叫',
           btnRequestOtp: '请求验证码（5分钟）',
           btnResendOtp: '重发 / 延长5分钟',
           lblRemaining: '剩余时间：',
           lblEnterOtp: '输入4位验证码',
           lblIssuedCardPreview: '验证后签发的88号卡',
+          cardPending: '验证后签发',
           btnVerifyIssueEnter: '验证并发卡进入',
+          otpBannerInit: '通过邮箱、号码消息、短信或中心呼叫获取验证码。',
           tabChats: '聊天',
           tabCalls: '通话',
           tabBusiness: '商务',
@@ -954,66 +1081,125 @@
           btnAudioCall: '语音通话',
           btnVideoCall: '视频通话',
           btnNewGroup: '+ 群组',
+          phSearchChats: '搜索聊天与群组...',
+          phGroupName: '群组名称',
           btnCreateGroup: '创建群组',
           btnCancel: '取消',
           btnRemove: '移除',
+          phWriteMsg: '输入消息...',
           btnFile: '文件',
           btnSend: '发送',
           btnImportDeviceContacts: '导入手机联系人',
           lblTargetNumber: '目标号码',
           lblCallKind: '通话类型',
+          callOptAudio: '语音通话',
+          callOptVideo: '视频通话',
+          callOptVoip: 'VOIP 通话',
           btnStartCall: '开始通话',
           btnEndCall: '结束通话',
           btnClearLog: '清空记录',
+          callReady: '语音与视频通话已就绪。',
           lblLocalContacts: '本地手机联系人（仅保存在本机）',
+          localContactsEmpty: '从手机联系人文件导入，不会保存在中央服务器。',
+          callHistoryEmpty: '通话记录将显示在这里。',
           bizSuiteTitle: '商务与服务中心',
           bizSuiteSub: '管理账户、档位与商业服务',
           btnBizSummary: '服务摘要',
+          bizReady: '已就绪，可查看账户与服务摘要。',
           bizBourseTitle: '行情与市场',
           btnRefresh: '刷新',
           bizTravelTitle: '差旅与机票预订',
           lblFrom: '出发地',
           lblTo: '目的地',
+          phOrigin: '出发城市',
+          phDestination: '到达城市',
           lblClass: '舱位',
+          clsBusiness: '商务舱',
+          clsEconomy: '经济舱',
+          clsPrivate: '包机',
           btnSearchFlight: '查询航班',
           btnTranslate: '翻译',
           lblLinkedAccounts: '已关联账户与号卡',
           btnNewRegistration: '新建注册',
+          phAccName: '账户或号卡名称',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
           btnAddCard: '添加并激活号卡',
           btnDeleteCard: '删除当前账户',
           lblLanguage: '系统语言',
           lblUpdatesAndShare: '更新与分享',
           btnCheckUpdate: '检查更新',
           btnShareApp: '分享链接与图标',
-          lblRegionWeatherPrayer: '天气与礼拜时间地区',
+          updateReadyNote: '当前版本已就绪 • 分享链接与图标已自动启用。',
+          stSanad: 'SANAD 广播',
+          stMakkah: '古兰经 -- 麦加',
+          stCairo: '古兰经 -- 开罗',
+          radioPlay: '播放直播',
+          radioStop: '停止直播',
+          radioStopped: '直播已停止',
+          radioPlayingPrefix: '正在直播',
+          lblRegionWeatherPrayer: '天气与礼拜时间分区',
+          regGlobal: '全球统一分区 (UTC)',
+          regMena: '中东分区 (UTC+3)',
+          regEu: '中欧分区 (UTC+1)',
+          regNa: '北美东部 (UTC-5)',
+          regAsia: '东亚分区 (UTC+8)',
           lblWeather: '天气',
-          lblPrayerTimes: '礼拜时间：'
+          lblPrayerTimes: '礼拜时间：',
+          peerGeneralTitle: 'SANAD 公共群组',
+          peerGeneralSub: '实时频道',
+          peerBizTitle: '商务与协调群组',
+          peerBizSub: '群组',
+          peerVipTitle: 'VIP 成员 • 88881234',
+          peerVipSub: '私聊',
+          welcomeMsg: '欢迎使用 SANAD 全球协议系统，可开始聊天或发起音视频通话。',
+          aiWelcome: '欢迎使用 SANAD AI：输入文本即可撰写或翻译。',
+          nowLabel: '刚刚'
         },
         fr: {
           dir: 'ltr',
           appTitle: 'SANAD -- Système',
+          headerProto: 'PROTOCOLE GLOBAL • 88...',
+          defaultMemberName: 'Membre SANAD',
           btnSubscribe: 'Inscription',
           btnDirectEnter: 'Entrée directe',
           onboardHeading: 'Inscription, Code OTP et Carte (88...)',
-          onboardSub: 'Renseignez vos informations, pays et formule, vérifiez le code OTP (5 min) pour émettre votre carte à 8 chiffres (88...).',
+          onboardSub: 'Saisissez vos coordonnées, zone et formule, vérifiez le code à 4 chiffres (5 min) pour émettre votre carte à 8 chiffres (88...).',
           tierDollar: 'Formule $1',
+          tierDollarDesc: '• Messagerie, groupes, radio, météo & prière',
           tierSecond: 'Formule $2.5',
+          tierSecondDesc: '• Appels, bourse & SANAD AI',
           tierFive: 'Formule $5',
+          tierFiveDesc: '• Affaires & réservation de vols',
           tierVoip: 'VOIP / VIP ($10)',
+          tierVoipDesc: '• VOIP + jusqu’à 10 comptes',
           lblFirstName: 'Prénom',
-          lblFatherName: 'Père',
-          lblGrandName: 'Grand-père',
-          lblLastName: 'Nom',
+          lblFatherName: 'Nom du père',
+          lblGrandName: 'Nom du grand-père',
+          lblLastName: 'Nom de famille',
+          phFirstName: 'Prénom',
+          phFatherName: 'Nom du père',
+          phGrandName: 'Nom du grand-père',
+          phLastName: 'Nom de famille',
           lblEmail: 'E-mail',
           lblPhone: 'Numéro',
-          lblCountry: 'Pays',
-          lblOtpChannel: 'Canal du code',
+          lblCountry: 'Zone globale',
+          optGlobal: 'Zone globale unifiée',
+          lblOtpChannel: 'Canal OTP',
+          chEmail: 'Par e-mail',
+          chPhoneMsg: 'Par message sur numéro',
+          chSms: 'SMS',
+          chCentralCall: 'Appel central',
           btnRequestOtp: 'Demander code (5 min)',
           btnResendOtp: 'Renvoyer / +5 min',
           lblRemaining: 'Restant : ',
           lblEnterOtp: 'Code OTP (4 chiffres)',
           lblIssuedCardPreview: 'Carte 88 émise après vérification',
+          cardPending: 'Émise après vérification OTP',
           btnVerifyIssueEnter: 'Vérifier, émettre et entrer',
+          otpBannerInit: 'Demandez votre code par e-mail, message numéro, SMS ou appel central.',
           tabChats: 'Discussions',
           tabCalls: 'Appels',
           tabBusiness: 'Affaires',
@@ -1022,66 +1208,125 @@
           btnAudioCall: 'Appel audio',
           btnVideoCall: 'Appel vidéo',
           btnNewGroup: '+ Groupe',
+          phSearchChats: 'Rechercher discussions et groupes...',
+          phGroupName: 'Nom du groupe',
           btnCreateGroup: 'Créer groupe',
           btnCancel: 'Annuler',
           btnRemove: 'Retirer',
+          phWriteMsg: 'Écrivez votre message...',
           btnFile: 'Fichier',
           btnSend: 'Envoyer',
-          btnImportDeviceContacts: 'Contacts du téléphone',
+          btnImportDeviceContacts: 'Importer contacts téléphone',
           lblTargetNumber: 'Numéro cible',
           lblCallKind: 'Type d’appel',
+          callOptAudio: 'Appel audio',
+          callOptVideo: 'Appel vidéo',
+          callOptVoip: 'Appel VOIP',
           btnStartCall: 'Démarrer',
           btnEndCall: 'Terminer',
           btnClearLog: 'Effacer',
-          lblLocalContacts: 'Contacts locaux de l’appareil',
+          callReady: 'Prêt pour les appels audio et vidéo.',
+          lblLocalContacts: 'Contacts locaux de l’appareil (stockés sur votre appareil uniquement)',
+          localContactsEmpty: 'Importez vos contacts depuis un fichier sans stockage sur le serveur central.',
+          callHistoryEmpty: 'L’historique des appels s’affichera ici.',
           bizSuiteTitle: 'Espace Affaires & Services',
           bizSuiteSub: 'Comptes, formules et opérations commerciales',
           btnBizSummary: 'Résumé services',
+          bizReady: 'Prêt à afficher le résumé des comptes et services.',
           bizBourseTitle: 'Bourse & Marchés',
           btnRefresh: 'Actualiser',
           bizTravelTitle: 'Voyages & Vols',
           lblFrom: 'De',
           lblTo: 'Vers',
+          phOrigin: 'Ville de départ',
+          phDestination: 'Ville d’arrivée',
           lblClass: 'Classe',
+          clsBusiness: 'Affaires',
+          clsEconomy: 'Économique',
+          clsPrivate: 'Aviation privée',
           btnSearchFlight: 'Rechercher vol',
           btnTranslate: 'Traduire',
           lblLinkedAccounts: 'Comptes & Cartes liés',
           btnNewRegistration: 'Nouvelle inscription',
-          btnAddCard: 'Ajouter carte',
+          phAccName: 'Nom du compte ou de la carte',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
+          btnAddCard: 'Ajouter et activer carte',
           btnDeleteCard: 'Supprimer compte',
           lblLanguage: 'Langue du système',
           lblUpdatesAndShare: 'Mises à jour & Partage',
           btnCheckUpdate: 'Mise à jour',
           btnShareApp: 'Partager lien & icône',
-          lblRegionWeatherPrayer: 'Région météo & prières',
+          updateReadyNote: 'Version prête • Lien de partage et icône activés automatiquement.',
+          stSanad: 'Radio SANAD',
+          stMakkah: 'Coran -- La Mecque',
+          stCairo: 'Coran -- Le Caire',
+          radioPlay: 'Lire le direct',
+          radioStop: 'Arrêter le direct',
+          radioStopped: 'Diffusion arrêtée',
+          radioPlayingPrefix: 'Diffusion en direct',
+          lblRegionWeatherPrayer: 'Zone météo & prières',
+          regGlobal: 'Zone globale unifiée (UTC)',
+          regMena: 'Moyen-Orient (UTC+3)',
+          regEu: 'Europe centrale (UTC+1)',
+          regNa: 'Amérique du Nord Est (UTC-5)',
+          regAsia: 'Asie de l’Est (UTC+8)',
           lblWeather: 'Météo',
-          lblPrayerTimes: 'Heures de prière :'
+          lblPrayerTimes: 'Heures de prière :',
+          peerGeneralTitle: 'Groupe Général SANAD',
+          peerGeneralSub: 'Canal direct',
+          peerBizTitle: 'Groupe Affaires & Coordination',
+          peerBizSub: 'Groupe',
+          peerVipTitle: 'Membre VIP • 88881234',
+          peerVipSub: 'Discussion directe',
+          welcomeMsg: 'Bienvenue sur le protocole mondial SANAD. Commencez à discuter ou lancez un appel.',
+          aiWelcome: 'Bienvenue sur SANAD AI : saisissez un texte pour le rédiger ou le traduire.',
+          nowLabel: 'Maintenant'
         },
         es: {
           dir: 'ltr',
           appTitle: 'SANAD -- Sistema',
+          headerProto: 'PROTOCOLO GLOBAL • 88...',
+          defaultMemberName: 'Miembro SANAD',
           btnSubscribe: 'Registro',
           btnDirectEnter: 'Entrar directo',
           onboardHeading: 'Registro, Código OTP y Tarjeta (88...)',
-          onboardSub: 'Completa tus datos, país y plan, valida el código de 5 minutos y emite tu tarjeta de 8 dígitos iniciada en 88.',
+          onboardSub: 'Completa tus datos, zona y plan, valida el código de 5 minutos y emite tu tarjeta de 8 dígitos iniciada en 88.',
           tierDollar: 'Plan $1',
+          tierDollarDesc: '• Mensajes, grupos, radio, clima y oración',
           tierSecond: 'Plan $2.5',
+          tierSecondDesc: '• Llamadas, bolsa y SANAD AI',
           tierFive: 'Plan $5',
+          tierFiveDesc: '• Negocios y reserva de vuelos',
           tierVoip: 'VOIP / VIP ($10)',
+          tierVoipDesc: '• VOIP + hasta 10 cuentas',
           lblFirstName: 'Nombre',
-          lblFatherName: 'Padre',
-          lblGrandName: 'Abuelo',
+          lblFatherName: 'Nombre del padre',
+          lblGrandName: 'Nombre del abuelo',
           lblLastName: 'Apellido',
+          phFirstName: 'Nombre',
+          phFatherName: 'Nombre del padre',
+          phGrandName: 'Nombre del abuelo',
+          phLastName: 'Apellido',
           lblEmail: 'Correo',
           lblPhone: 'Número',
-          lblCountry: 'País',
-          lblOtpChannel: 'Canal del código',
+          lblCountry: 'Zona global',
+          optGlobal: 'Zona global unificada',
+          lblOtpChannel: 'Canal OTP',
+          chEmail: 'Por correo',
+          chPhoneMsg: 'Por mensaje al número',
+          chSms: 'Mensaje SMS',
+          chCentralCall: 'Llamada central',
           btnRequestOtp: 'Pedir código (5 min)',
           btnResendOtp: 'Reenviar / +5 min',
           lblRemaining: 'Restante: ',
           lblEnterOtp: 'Código OTP (4 dígitos)',
           lblIssuedCardPreview: 'Tarjeta 88 emitida tras verificar',
+          cardPending: 'Emitida tras verificar OTP',
           btnVerifyIssueEnter: 'Verificar, emitir y entrar',
+          otpBannerInit: 'Solicita tu código por correo, mensaje al número, SMS o llamada central.',
           tabChats: 'Chats',
           tabCalls: 'Llamadas',
           tabBusiness: 'Negocios',
@@ -1090,66 +1335,125 @@
           btnAudioCall: 'Llamada voz',
           btnVideoCall: 'Videollamada',
           btnNewGroup: '+ Grupo',
+          phSearchChats: 'Buscar chats y grupos...',
+          phGroupName: 'Nombre del grupo',
           btnCreateGroup: 'Crear grupo',
           btnCancel: 'Cancelar',
           btnRemove: 'Quitar',
+          phWriteMsg: 'Escribe tu mensaje...',
           btnFile: 'Archivo',
           btnSend: 'Enviar',
-          btnImportDeviceContacts: 'Contactos del teléfono',
+          btnImportDeviceContacts: 'Importar contactos teléfono',
           lblTargetNumber: 'Número destino',
           lblCallKind: 'Tipo llamada',
+          callOptAudio: 'Llamada de voz',
+          callOptVideo: 'Videollamada',
+          callOptVoip: 'Llamada VOIP',
           btnStartCall: 'Iniciar',
           btnEndCall: 'Finalizar',
           btnClearLog: 'Limpiar',
-          lblLocalContacts: 'Contactos locales del teléfono',
+          callReady: 'Listo para llamadas de voz y video.',
+          lblLocalContacts: 'Contactos locales del teléfono (guardados solo en tu dispositivo)',
+          localContactsEmpty: 'Importa contactos desde un archivo sin guardarlos en el servidor central.',
+          callHistoryEmpty: 'El historial de llamadas aparecerá aquí.',
           bizSuiteTitle: 'Suite de Negocios y Servicios',
           bizSuiteSub: 'Cuentas, planes y operaciones comerciales',
           btnBizSummary: 'Resumen servicios',
+          bizReady: 'Listo para mostrar el resumen de cuentas y servicios.',
           bizBourseTitle: 'Bolsa y Mercados',
           btnRefresh: 'Actualizar',
           bizTravelTitle: 'Viajes y Vuelos',
           lblFrom: 'Origen',
           lblTo: 'Destino',
+          phOrigin: 'Ciudad de origen',
+          phDestination: 'Ciudad de destino',
           lblClass: 'Clase',
+          clsBusiness: 'Ejecutiva',
+          clsEconomy: 'Turista',
+          clsPrivate: 'Vuelo privado',
           btnSearchFlight: 'Buscar vuelo',
           btnTranslate: 'Traducir',
           lblLinkedAccounts: 'Cuentas y Tarjetas vinculadas',
           btnNewRegistration: 'Nuevo registro',
-          btnAddCard: 'Añadir tarjeta',
+          phAccName: 'Nombre de cuenta o tarjeta',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
+          btnAddCard: 'Añadir y activar tarjeta',
           btnDeleteCard: 'Eliminar cuenta',
           lblLanguage: 'Idioma del sistema',
           lblUpdatesAndShare: 'Actualizaciones y Compartir',
           btnCheckUpdate: 'Actualizar',
           btnShareApp: 'Compartir enlace e ícono',
-          lblRegionWeatherPrayer: 'Región clima y oración',
+          updateReadyNote: 'Versión lista • Enlace e ícono activados automáticamente.',
+          stSanad: 'Radio SANAD',
+          stMakkah: 'Corán -- La Meca',
+          stCairo: 'Corán -- El Cairo',
+          radioPlay: 'Reproducir vivo',
+          radioStop: 'Detener vivo',
+          radioStopped: 'Transmisión detenida',
+          radioPlayingPrefix: 'Transmitiendo en vivo',
+          lblRegionWeatherPrayer: 'Zona clima y oración',
+          regGlobal: 'Zona global unificada (UTC)',
+          regMena: 'Oriente Medio (UTC+3)',
+          regEu: 'Europa Central (UTC+1)',
+          regNa: 'Norteamérica Este (UTC-5)',
+          regAsia: 'Asia Oriental (UTC+8)',
           lblWeather: 'Clima',
-          lblPrayerTimes: 'Horas de oración:'
+          lblPrayerTimes: 'Horas de oración:',
+          peerGeneralTitle: 'Grupo General SANAD',
+          peerGeneralSub: 'Canal en vivo',
+          peerBizTitle: 'Grupo Negocios y Coordinación',
+          peerBizSub: 'Grupo',
+          peerVipTitle: 'Miembro VIP • 88881234',
+          peerVipSub: 'Chat directo',
+          welcomeMsg: 'Bienvenido al protocolo global SANAD. Inicia un chat o una llamada.',
+          aiWelcome: 'Bienvenido a SANAD AI: escribe un texto para redactar o traducir.',
+          nowLabel: 'Ahora'
         },
         ru: {
           dir: 'ltr',
           appTitle: 'SANAD -- Система',
+          headerProto: 'ГЛОБАЛЬНЫЙ ПРОТОКОЛ • 88...',
+          defaultMemberName: 'Участник SANAD',
           btnSubscribe: 'Регистрация',
           btnDirectEnter: 'Вход',
           onboardHeading: 'Регистрация, код OTP и карта (88...)',
-          onboardSub: 'Укажите данные, страну и тариф, подтвердите 4-значный код (5 мин) и получите 8-значную карту на 88.',
+          onboardSub: 'Укажите данные, зону и тариф, подтвердите 4-значный код (5 мин) и получите 8-значную карту на 88.',
           tierDollar: 'Тариф $1',
+          tierDollarDesc: '• Чаты, группы, радио, погода и молитвы',
           tierSecond: 'Тариф $2.5',
+          tierSecondDesc: '• Звонки, биржа и SANAD AI',
           tierFive: 'Тариф $5',
+          tierFiveDesc: '• Бизнес и бронирование рейсов',
           tierVoip: 'VOIP / VIP ($10)',
+          tierVoipDesc: '• VOIP и до 10 аккаунтов',
           lblFirstName: 'Имя',
-          lblFatherName: 'Отчество/Отец',
-          lblGrandName: 'Дед',
+          lblFatherName: 'Имя отца',
+          lblGrandName: 'Имя деда',
           lblLastName: 'Фамилия',
+          phFirstName: 'Имя',
+          phFatherName: 'Имя отца',
+          phGrandName: 'Имя деда',
+          phLastName: 'Фамилия',
           lblEmail: 'Email',
           lblPhone: 'Номер',
-          lblCountry: 'Страна',
-          lblOtpChannel: 'Канал кода',
+          lblCountry: 'Глобальная зона',
+          optGlobal: 'Единая глобальная зона',
+          lblOtpChannel: 'Канал OTP',
+          chEmail: 'По Email',
+          chPhoneMsg: 'Сообщением на номер',
+          chSms: 'SMS',
+          chCentralCall: 'Звонок из центра',
           btnRequestOtp: 'Запросить код (5 мин)',
           btnResendOtp: 'Повтор / +5 мин',
           lblRemaining: 'Осталось: ',
           lblEnterOtp: 'Код OTP (4 цифры)',
           lblIssuedCardPreview: 'Карта 88 после проверки',
+          cardPending: 'Выдаётся после проверки OTP',
           btnVerifyIssueEnter: 'Подтвердить, выдать и войти',
+          otpBannerInit: 'Запросите код через Email, сообщение на номер, SMS или звонок центра.',
           tabChats: 'Чаты',
           tabCalls: 'Звонки',
           tabBusiness: 'Бизнес',
@@ -1158,66 +1462,125 @@
           btnAudioCall: 'Аудиозвонок',
           btnVideoCall: 'Видеозвонок',
           btnNewGroup: '+ Группа',
+          phSearchChats: 'Поиск чатов и групп...',
+          phGroupName: 'Название группы',
           btnCreateGroup: 'Создать группу',
           btnCancel: 'Отмена',
           btnRemove: 'Убрать',
+          phWriteMsg: 'Введите сообщение...',
           btnFile: 'Файл',
           btnSend: 'Отправить',
-          btnImportDeviceContacts: 'Контакты телефона',
+          btnImportDeviceContacts: 'Импорт контактов телефона',
           lblTargetNumber: 'Номер',
           lblCallKind: 'Тип вызова',
+          callOptAudio: 'Аудиозвонок',
+          callOptVideo: 'Видеозвонок',
+          callOptVoip: 'VOIP звонок',
           btnStartCall: 'Позвонить',
           btnEndCall: 'Завершить',
           btnClearLog: 'Очистить',
-          lblLocalContacts: 'Локальные контакты устройства',
+          callReady: 'Готово к аудио- и видеозвонкам.',
+          lblLocalContacts: 'Локальные контакты устройства (хранятся только на устройстве)',
+          localContactsEmpty: 'Импортируйте контакты из файла без хранения на центральном сервере.',
+          callHistoryEmpty: 'История вызовов появится здесь.',
           bizSuiteTitle: 'Бизнес и сервисы',
-          bizSuiteSub: 'Аккаунты, тарифы и деловые сервисы',
+          bizSuiteSub: 'Аккаунты, тарифы и деловые операции',
           btnBizSummary: 'Сводка сервисов',
+          bizReady: 'Готово к отображению сводки по аккаунтам и сервисам.',
           bizBourseTitle: 'Биржа и рынки',
           btnRefresh: 'Обновить',
           bizTravelTitle: 'Поездки и рейсы',
           lblFrom: 'Откуда',
           lblTo: 'Куда',
+          phOrigin: 'Город вылета',
+          phDestination: 'Город прилёта',
           lblClass: 'Класс',
+          clsBusiness: 'Бизнес',
+          clsEconomy: 'Эконом',
+          clsPrivate: 'Частный рейс',
           btnSearchFlight: 'Найти рейс',
           btnTranslate: 'Перевод',
           lblLinkedAccounts: 'Привязанные аккаунты и карты',
           btnNewRegistration: 'Новая регистрация',
-          btnAddCard: 'Добавить карту',
+          phAccName: 'Название аккаунта или карты',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
+          btnAddCard: 'Добавить и активировать карту',
           btnDeleteCard: 'Удалить аккаунт',
           lblLanguage: 'Язык системы',
           lblUpdatesAndShare: 'Обновления и Поделиться',
-          btnCheckUpdate: 'Проверить обновление',
+          btnCheckUpdate: 'Обновить',
           btnShareApp: 'Поделиться ссылкой и иконкой',
-          lblRegionWeatherPrayer: 'Регион погоды и молитв',
+          updateReadyNote: 'Версия готова • Ссылка и иконка включены автоматически.',
+          stSanad: 'Радио SANAD',
+          stMakkah: 'Коран -- Мекка',
+          stCairo: 'Коран -- Каир',
+          radioPlay: 'Включить эфир',
+          radioStop: 'Остановить эфир',
+          radioStopped: 'Эфир остановлен',
+          radioPlayingPrefix: 'В прямом эфире',
+          lblRegionWeatherPrayer: 'Зона погоды и молитв',
+          regGlobal: 'Единая глобальная зона (UTC)',
+          regMena: 'Ближний Восток (UTC+3)',
+          regEu: 'Центральная Европа (UTC+1)',
+          regNa: 'Северная Америка Восток (UTC-5)',
+          regAsia: 'Восточная Азия (UTC+8)',
           lblWeather: 'Погода',
-          lblPrayerTimes: 'Время молитв:'
+          lblPrayerTimes: 'Время молитв:',
+          peerGeneralTitle: 'Общая группа SANAD',
+          peerGeneralSub: 'Прямой канал',
+          peerBizTitle: 'Группа бизнеса и координации',
+          peerBizSub: 'Группа',
+          peerVipTitle: 'VIP участник • 88881234',
+          peerVipSub: 'Личный чат',
+          welcomeMsg: 'Добро пожаловать в глобальный протокол SANAD. Начните чат или звонок.',
+          aiWelcome: 'Добро пожаловать в SANAD AI: введите текст для составления или перевода.',
+          nowLabel: 'Сейчас'
         },
         tr: {
           dir: 'ltr',
           appTitle: 'SANAD -- Sistem',
+          headerProto: 'KÜRESEL PROTOKOL • 88...',
+          defaultMemberName: 'SANAD Üyesi',
           btnSubscribe: 'Kayıt',
           btnDirectEnter: 'Doğrudan Giriş',
           onboardHeading: 'Kayıt, OTP Kodu ve Kart (88...)',
-          onboardSub: 'Bilgilerinizi, ülkeyi ve paketi girin; 5 dakikalık 4 haneli kodu onaylayıp 88 ile başlayan 8 haneli kartınızı alın.',
+          onboardSub: 'Bilgilerinizi, bölge ve paketi girin; 5 dakikalık 4 haneli kodu onaylayıp 88 ile başlayan 8 haneli kartınızı alın.',
           tierDollar: '$1 Paketi',
+          tierDollarDesc: '• Sohbet, gruplar, radyo, hava ve namaz',
           tierSecond: '$2.5 Paketi',
+          tierSecondDesc: '• Aramalar, borsa ve SANAD AI',
           tierFive: '$5 Paketi',
+          tierFiveDesc: '• İş ve uçuş rezervasyonu',
           tierVoip: 'VOIP / VIP ($10)',
+          tierVoipDesc: '• VOIP ve 10 hesaba kadar',
           lblFirstName: 'Ad',
           lblFatherName: 'Baba Adı',
           lblGrandName: 'Dede Adı',
           lblLastName: 'Soyad',
+          phFirstName: 'Ad',
+          phFatherName: 'Baba adı',
+          phGrandName: 'Dede adı',
+          phLastName: 'Soyad',
           lblEmail: 'E-posta',
           lblPhone: 'Numara',
-          lblCountry: 'Ülke',
-          lblOtpChannel: 'Kod Kanalı',
+          lblCountry: 'Küresel Bölge',
+          optGlobal: 'Birleşik Küresel Bölge',
+          lblOtpChannel: 'OTP Kanalı',
+          chEmail: 'E-posta ile',
+          chPhoneMsg: 'Numara mesajı ile',
+          chSms: 'SMS',
+          chCentralCall: 'Santral araması',
           btnRequestOtp: 'Kod İste (5 dk)',
           btnResendOtp: 'Yenile / +5 dk',
           lblRemaining: 'Kalan: ',
           lblEnterOtp: '4 Haneli OTP Kodu',
           lblIssuedCardPreview: 'Doğrulama Sonrası 88 Kartı',
+          cardPending: 'OTP onayı sonrası verilir',
           btnVerifyIssueEnter: 'Doğrula, Kart Ver ve Gir',
+          otpBannerInit: 'Kodunuzu e-posta, numara mesajı, SMS veya santral araması ile isteyin.',
           tabChats: 'Sohbetler',
           tabCalls: 'Aramalar',
           tabBusiness: 'İş Dünyası',
@@ -1226,66 +1589,125 @@
           btnAudioCall: 'Sesli Arama',
           btnVideoCall: 'Görüntülü Arama',
           btnNewGroup: '+ Grup',
+          phSearchChats: 'Sohbet ve gruplarda ara...',
+          phGroupName: 'Grup adı',
           btnCreateGroup: 'Grup Oluştur',
           btnCancel: 'İptal',
           btnRemove: 'Kaldır',
+          phWriteMsg: 'Mesajınızı yazın...',
           btnFile: 'Dosya',
           btnSend: 'Gönder',
           btnImportDeviceContacts: 'Telefon Rehberi',
           lblTargetNumber: 'Hedef Numara',
           lblCallKind: 'Arama Türü',
+          callOptAudio: 'Sesli Arama',
+          callOptVideo: 'Görüntülü Arama',
+          callOptVoip: 'VOIP Arama',
           btnStartCall: 'Aramayı Başlat',
           btnEndCall: 'Bitir',
           btnClearLog: 'Temizle',
-          lblLocalContacts: 'Cihaz Rehberi (Yalnızca telefonunuzda)',
+          callReady: 'Sesli ve görüntülü aramalar için hazır.',
+          lblLocalContacts: 'Cihaz Rehberi (Yalnızca cihazınızda saklanır)',
+          localContactsEmpty: 'Kişilerinizi merkezi sunucuda saklamadan dosyadan içe aktarın.',
+          callHistoryEmpty: 'Arama geçmişi burada görünür.',
           bizSuiteTitle: 'İş ve Hizmet Merkezi',
           bizSuiteSub: 'Hesaplar, paketler ve ticari işlemler',
           btnBizSummary: 'Hizmet Özeti',
+          bizReady: 'Hesap ve hizmet özeti için hazır.',
           bizBourseTitle: 'Borsa ve Piyasalar',
           btnRefresh: 'Yenile',
           bizTravelTitle: 'Seyahat ve Uçuş',
           lblFrom: 'Nereden',
           lblTo: 'Nereye',
+          phOrigin: 'Kalkış şehri',
+          phDestination: 'Varış şehri',
           lblClass: 'Sınıf',
+          clsBusiness: 'Business',
+          clsEconomy: 'Ekonomi',
+          clsPrivate: 'Özel Uçuş',
           btnSearchFlight: 'Uçuş Ara',
           btnTranslate: 'Çevir',
           lblLinkedAccounts: 'Bağlı Hesaplar ve Kartlar',
           btnNewRegistration: 'Yeni Kayıt',
-          btnAddCard: 'Kart Ekle',
+          phAccName: 'Hesap veya kart adı',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
+          btnAddCard: 'Kart Ekle ve Etkinleştir',
           btnDeleteCard: 'Hesabı Sil',
           lblLanguage: 'Sistem Dili',
           lblUpdatesAndShare: 'Güncelleme ve Paylaş',
           btnCheckUpdate: 'Güncelle',
           btnShareApp: 'Bağlantı ve İkon Paylaş',
+          updateReadyNote: 'Sürüm hazır • Paylaşım bağlantısı ve simgesi otomatik etkin.',
+          stSanad: 'SANAD Radyo',
+          stMakkah: 'Kur’an -- Mekke',
+          stCairo: 'Kur’an -- Kahire',
+          radioPlay: 'Yayını Başlat',
+          radioStop: 'Yayını Durdur',
+          radioStopped: 'Yayın durduruldu',
+          radioPlayingPrefix: 'Canlı yayın',
           lblRegionWeatherPrayer: 'Hava ve Namaz Bölgesi',
+          regGlobal: 'Birleşik Küresel Bölge (UTC)',
+          regMena: 'Orta Doğu (UTC+3)',
+          regEu: 'Orta Avrupa (UTC+1)',
+          regNa: 'Kuzey Amerika Doğu (UTC-5)',
+          regAsia: 'Doğu Asya (UTC+8)',
           lblWeather: 'Hava Durumu',
-          lblPrayerTimes: 'Namaz Vakitleri:'
+          lblPrayerTimes: 'Namaz Vakitleri:',
+          peerGeneralTitle: 'SANAD Genel Grubu',
+          peerGeneralSub: 'Canlı kanal',
+          peerBizTitle: 'İş ve Koordinasyon Grubu',
+          peerBizSub: 'Grup',
+          peerVipTitle: 'VIP Üye • 88881234',
+          peerVipSub: 'Doğrudan sohbet',
+          welcomeMsg: 'SANAD Küresel Protokolüne hoş geldiniz. Sohbete veya aramaya başlayın.',
+          aiWelcome: 'SANAD AI’a hoş geldiniz: yazmak veya çevirmek için metin girin.',
+          nowLabel: 'Şimdi'
         },
         hi: {
           dir: 'ltr',
           appTitle: 'SANAD -- सनाद सिस्टम',
+          headerProto: 'वैश्विक प्रोटोकॉल • 88...',
+          defaultMemberName: 'SANAD सदस्य',
           btnSubscribe: 'पंजीकरण',
           btnDirectEnter: 'सीधा प्रवेश',
           onboardHeading: 'पंजीकरण, OTP सत्यापन और 88 कार्ड',
-          onboardSub: 'विवरण, देश और श्रेणी चुनें; 5 मिनट का 4-अंकीय OTP सत्यापित कर 88 से शुरू होने वाला 8-अंकीय कार्ड प्राप्त करें।',
+          onboardSub: 'विवरण, ज़ोन और श्रेणी चुनें; 5 मिनट का 4-अंकीय OTP सत्यापित कर 88 से शुरू होने वाला 8-अंकीय कार्ड प्राप्त करें।',
           tierDollar: '$1 श्रेणी',
+          tierDollarDesc: '• चैट, समूह, रेडियो, मौसम व नमाज़',
           tierSecond: '$2.5 श्रेणी',
+          tierSecondDesc: '• कॉल, बाज़ार व SANAD AI',
           tierFive: '$5 श्रेणी',
+          tierFiveDesc: '• व्यापार व उड़ान बुकिंग',
           tierVoip: 'VOIP / VIP ($10)',
+          tierVoipDesc: '• VOIP व 10 खाते तक',
           lblFirstName: 'नाम',
           lblFatherName: 'पिता का नाम',
           lblGrandName: 'दादा का नाम',
           lblLastName: 'उपनाम',
+          phFirstName: 'नाम',
+          phFatherName: 'पिता का नाम',
+          phGrandName: 'दादा का नाम',
+          phLastName: 'उपनाम',
           lblEmail: 'ईमेल',
           lblPhone: 'नंबर',
-          lblCountry: 'देश',
+          lblCountry: 'वैश्विक ज़ोन',
+          optGlobal: 'एकीकृत वैश्विक ज़ोन',
           lblOtpChannel: 'OTP माध्यम',
+          chEmail: 'ईमेल द्वारा',
+          chPhoneMsg: 'नंबर संदेश द्वारा',
+          chSms: 'SMS संदेश',
+          chCentralCall: 'केंद्रीय कॉल',
           btnRequestOtp: 'OTP मांगें (5 मि)',
           btnResendOtp: 'पुनः भेजें / +5 मि',
           lblRemaining: 'शेष समय: ',
           lblEnterOtp: '4-अंकीय OTP दर्ज करें',
           lblIssuedCardPreview: 'सत्यापन के बाद जारी 88 कार्ड',
+          cardPending: 'OTP सत्यापन के बाद जारी',
           btnVerifyIssueEnter: 'सत्यापित करें और प्रवेश करें',
+          otpBannerInit: 'ईमेल, नंबर संदेश, SMS या केंद्रीय कॉल से OTP प्राप्त करें।',
           tabChats: 'चैट',
           tabCalls: 'कॉल',
           tabBusiness: 'व्यापार',
@@ -1294,97 +1716,130 @@
           btnAudioCall: 'ऑडियो कॉल',
           btnVideoCall: 'वीडियो कॉल',
           btnNewGroup: '+ समूह',
+          phSearchChats: 'चैट व समूह खोजें...',
+          phGroupName: 'समूह का नाम',
           btnCreateGroup: 'समूह बनाएं',
           btnCancel: 'रद्द करें',
           btnRemove: 'हटाएं',
+          phWriteMsg: 'अपना संदेश लिखें...',
           btnFile: 'फ़ाइल',
           btnSend: 'भेजें',
           btnImportDeviceContacts: 'फ़ोन संपर्क आयात',
           lblTargetNumber: 'लक्ष्य नंबर',
           lblCallKind: 'कॉल प्रकार',
+          callOptAudio: 'ऑडियो कॉल',
+          callOptVideo: 'वीडियो कॉल',
+          callOptVoip: 'VOIP कॉल',
           btnStartCall: 'कॉल शुरू करें',
           btnEndCall: 'समाप्त करें',
           btnClearLog: 'लॉग साफ़ करें',
+          callReady: 'ऑडियो और वीडियो कॉल के लिए तैयार।',
           lblLocalContacts: 'फ़ोन के स्थानीय संपर्क (केवल आपके डिवाइस पर)',
+          localContactsEmpty: 'केंद्रीय सर्वर पर सहेजे बिना फ़ाइल से संपर्क आयात करें।',
+          callHistoryEmpty: 'कॉल लॉग यहां दिखेगा।',
           bizSuiteTitle: 'बिज़नेस व सेवा सूट',
           bizSuiteSub: 'खाते, श्रेणियां और व्यावसायिक सेवाएं',
           btnBizSummary: 'सेवा सारांश',
+          bizReady: 'खाते और सेवा सारांश दिखाने के लिए तैयार।',
           bizBourseTitle: 'बाज़ार और एक्सचेंज',
           btnRefresh: 'रीफ़्रेश',
           bizTravelTitle: 'यात्रा और उड़ान बुकिंग',
           lblFrom: 'कहां से',
           lblTo: 'कहां तक',
+          phOrigin: 'प्रस्थान शहर',
+          phDestination: 'गंतव्य शहर',
           lblClass: 'श्रेणी',
+          clsBusiness: 'बिज़नेस',
+          clsEconomy: 'इकॉनमी',
+          clsPrivate: 'प्राइवेट उड़ान',
           btnSearchFlight: 'उड़ान खोजें',
           btnTranslate: 'अनुवाद',
           lblLinkedAccounts: 'जुड़े खाते और कार्ड',
           btnNewRegistration: 'नया पंजीकरण',
-          btnAddCard: 'कार्ड जोड़ें',
+          phAccName: 'खाता या कार्ड नाम',
+          optTierPop: '$1 (881...)',
+          optTierBet: '$2.5 (882...)',
+          optTierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8888...)',
+          btnAddCard: 'कार्ड जोड़ें और सक्रिय करें',
           btnDeleteCard: 'खाता हटाएं',
           lblLanguage: 'सिस्टम भाषा',
           lblUpdatesAndShare: 'अपडेट और साझा करें',
           btnCheckUpdate: 'अपडेट जांचें',
           btnShareApp: 'लिंक और आइकन साझा करें',
-          lblRegionWeatherPrayer: 'मौसम व नमाज़ क्षेत्र',
+          updateReadyNote: 'संस्करण तैयार • साझा लिंक और आइकन स्वतः सक्रिय।',
+          stSanad: 'SANAD रेडियो',
+          stMakkah: 'क़ुरआन -- मक्का',
+          stCairo: 'क़ुरआन -- क़ाहिरा',
+          radioPlay: 'प्रसारण चलाएं',
+          radioStop: 'प्रसारण रोकें',
+          radioStopped: 'प्रसारण बंद है',
+          radioPlayingPrefix: 'सीधा प्रसारण',
+          lblRegionWeatherPrayer: 'मौसम व नमाज़ ज़ोन',
+          regGlobal: 'एकीकृत वैश्विक ज़ोन (UTC)',
+          regMena: 'मध्य पूर्व (UTC+3)',
+          regEu: 'मध्य यूरोप (UTC+1)',
+          regNa: 'उत्तरी अमेरिका पूर्व (UTC-5)',
+          regAsia: 'पूर्वी एशिया (UTC+8)',
           lblWeather: 'मौसम',
-          lblPrayerTimes: 'नमाज़ के समय:'
+          lblPrayerTimes: 'नमाज़ के समय:',
+          peerGeneralTitle: 'SANAD सामान्य समूह',
+          peerGeneralSub: 'सीधा चैनल',
+          peerBizTitle: 'व्यापार व समन्वय समूह',
+          peerBizSub: 'समूह',
+          peerVipTitle: 'VIP सदस्य • 88881234',
+          peerVipSub: 'सीधी चैट',
+          welcomeMsg: 'SANAD वैश्विक प्रोटोकॉल में आपका स्वागत है। चैट या कॉल शुरू करें।',
+          aiWelcome: 'SANAD AI में आपका स्वागत है: लिखने या अनुवाद के लिए टेक्स्ट दर्ज करें।',
+          nowLabel: 'अभी'
         }
       };
 
       const TIER_META = {
-        POP: { label: 'فئة الدولار ($1)', price: '$1', prefix: '881' },
-        BET: { label: 'الفئة الثانية ($2.5)', price: '$2.5', prefix: '882' },
-        T3:  { label: 'فئة الخمسة ($5)', price: '$5', prefix: '888' },
-        VIP: { label: 'فئة الفويب / VIP ($10)', price: '$10 VIP', prefix: '8888' }
+        POP: { price: '$1', prefix: '881', key: 'tierDollar' },
+        BET: { price: '$2.5', prefix: '882', key: 'tierSecond' },
+        T3:  { price: '$5', prefix: '888', key: 'tierFive' },
+        VIP: { price: '$10 VIP', prefix: '8888', key: 'tierVoip' }
       };
 
       const REGION_DATA = {
-        'ye-hadhramaut': {
-          label: 'وادي العين وحضرموت -- اليمن',
-          weather: '27°C • صافٍ إلى غائم جزئياً',
-          prayer: ['الفجر 04:58 ص', 'الظهر 12:06 م', 'العصر 03:24 م', 'المغرب 05:44 م', 'العشاء 07:14 م']
+        'global-utc': {
+          key: 'regGlobal',
+          weather: '24°C • Clear Global Carrier',
+          prayer: ['05:00', '12:00', '15:15', '17:45', '19:15']
         },
-        'ye-sanaa': {
-          label: 'صنعاء وعدن -- اليمن',
-          weather: '22°C • نسيم معتدل',
-          prayer: ['الفجر 05:06 ص', 'الظهر 12:14 م', 'العصر 03:32 م', 'المغرب 05:52 م', 'العشاء 07:22 م']
+        'mena-east': {
+          key: 'regMena',
+          weather: '26°C • Clear Sky',
+          prayer: ['05:02', '12:04', '15:18', '17:42', '19:12']
         },
-        'sa-riyadh': {
-          label: 'الرياض وجدة -- السعودية',
-          weather: '25°C • مشمس معتدل',
-          prayer: ['الفجر 05:04 ص', 'الظهر 11:48 ص', 'العصر 02:56 م', 'المغرب 05:02 م', 'العشاء 06:32 م']
+        'eu-central': {
+          key: 'regEu',
+          weather: '14°C • Partly Cloudy',
+          prayer: ['05:45', '12:25', '15:05', '17:10', '18:50']
         },
-        'ae-dubai': {
-          label: 'دبي وأبوظبي -- الإمارات',
-          weather: '26°C • سماء صافية',
-          prayer: ['الفجر 05:27 ص', 'الظهر 12:14 م', 'العصر 03:22 م', 'المغرب 05:31 م', 'العشاء 06:51 م']
+        'na-east': {
+          key: 'regNa',
+          weather: '12°C • Mild Breeze',
+          prayer: ['05:50', '12:10', '14:55', '16:55', '18:30']
         },
-        'eg-cairo': {
-          label: 'القاهرة -- مصر',
-          weather: '20°C • معتدل',
-          prayer: ['الفجر 05:09 ص', 'الظهر 11:48 ص', 'العصر 02:41 م', 'المغرب 04:55 م', 'العشاء 06:16 م']
+        'asia-east': {
+          key: 'regAsia',
+          weather: '19°C • Clear Horizon',
+          prayer: ['05:15', '12:05', '15:00', '17:15', '18:45']
         }
       };
 
       const STATIONS_META = {
-        'sanad-main-wave': {
-          name: 'راديو سند -- البث المتواصل',
-          sub: 'بث متواصل عبر منظومة سند (24/7)'
-        },
-        'sanad-quran-makkah': {
-          name: 'إذاعة القرآن الكريم -- مكة المكرمة',
-          sub: 'بث مستقل للقرآن الكريم فقط'
-        },
-        'sanad-quran-cairo': {
-          name: 'إذاعة القرآن الكريم -- القاهرة',
-          sub: 'بث مستقل للقرآن الكريم فقط'
-        }
+        'sanad-main-wave': { nameKey: 'stSanad', sub: 'SANAD Continuous Carrier (24/7)' },
+        'sanad-quran-makkah': { nameKey: 'stMakkah', sub: 'Quran Broadcast Stream' },
+        'sanad-quran-cairo': { nameKey: 'stCairo', sub: 'Quran Broadcast Stream' }
       };
 
       const MARKETS_BASE = [
-        { title: 'الذهب (XAU/USD)', val: '$2,745.20', chg: '+0.62%' },
-        { title: 'النفط الخام (WTI)', val: '$74.80', chg: '+0.35%' },
-        { title: 'اليورو / دولار', val: '1.0845', chg: '+0.18%' }
+        { title: 'Gold (XAU/USD)', val: '$2,745.20', chg: '+0.62%' },
+        { title: 'Crude Oil (WTI)', val: '$74.80', chg: '+0.35%' },
+        { title: 'EUR / USD', val: '1.0845', chg: '+0.18%' }
       ];
 
       const state = {
@@ -1398,7 +1853,7 @@
           last: '',
           email: '',
           phone: '',
-          country: 'YE'
+          country: 'GLOBAL'
         },
         otp: {
           requested: false,
@@ -1409,30 +1864,30 @@
         issuedCardNumber: '',
         activeAccountIdx: 0,
         accounts: [
-          { name: DEFAULT_MEMBER_NAME, number: '88142910', tier: 'POP' }
+          { name: '', number: '88142910', tier: 'POP' }
         ],
         peers: [
-          { id: 'general', title: 'المجموعة العامة لسند', sub: 'قناة مباشرة' },
-          { id: 'biz-group', title: 'مجموعة الأعمال والتنسيق', sub: 'مجموعة' },
-          { id: '88881234', title: 'مشترك VIP • 88881234', sub: 'محادثة مباشرة' }
+          { id: 'general', titleKey: 'peerGeneralTitle', subKey: 'peerGeneralSub' },
+          { id: 'biz-group', titleKey: 'peerBizTitle', subKey: 'peerBizSub' },
+          { id: '88881234', titleKey: 'peerVipTitle', subKey: 'peerVipSub' }
         ],
         activePeerId: 'general',
-        region: 'ye-hadhramaut',
+        region: 'global-utc',
         messages: [
           {
             id: '1',
             peerId: 'general',
-            sender: 'سند',
+            senderKey: 'appTitle',
             mine: false,
             delivery: 'read',
-            text: 'أهلاً بك في منظومة سند. اضغط على زر المكالمة الصوتية أو الفيديو في الأعلى أو من تبويب المكالمات.',
-            time: 'الآن'
+            msgKey: 'welcomeMsg',
+            timeKey: 'nowLabel'
           }
         ],
         aiMessages: [
           {
             role: 'ai',
-            text: 'أهلاً بك في سند AI: اكتب أي نص لصياغته أو ترجمته.'
+            msgKey: 'aiWelcome'
           }
         ],
         calls: [],
@@ -1444,6 +1899,15 @@
       let pendingAttachment = null;
       let callTimerId = null;
       let callSec = 0;
+
+      function pack() {
+        return I18N[state.lang] || I18N.ar;
+      }
+
+      function t(key) {
+        const p = pack();
+        return p[key] !== undefined ? p[key] : (I18N.en[key] !== undefined ? I18N.en[key] : key);
+      }
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
@@ -1489,7 +1953,11 @@
         const parts = [state.profile.first, state.profile.father, state.profile.grand, state.profile.last]
           .map((x) => String(x || '').trim())
           .filter(Boolean);
-        return parts.join(' ') || DEFAULT_MEMBER_NAME;
+        return parts.join(' ') || t('defaultMemberName');
+      }
+
+      function getAccountDisplayName(acc) {
+        return (acc && acc.name && String(acc.name).trim()) || t('defaultMemberName');
       }
 
       function saveState() {
@@ -1538,7 +2006,7 @@
           if (Array.isArray(saved.peers) && saved.peers.length) state.peers = saved.peers;
           if (saved.activePeerId) state.activePeerId = saved.activePeerId;
           if (saved.region && REGION_DATA[saved.region]) state.region = saved.region;
-          if (Array.isArray(saved.messages)) state.messages = saved.messages;
+          if (Array.isArray(saved.messages) && saved.messages.length) state.messages = saved.messages;
           if (Array.isArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.aiMessages;
           if (Array.isArray(saved.calls)) state.calls = saved.calls;
           if (Array.isArray(saved.localContacts)) state.localContacts = saved.localContacts;
@@ -1546,23 +2014,46 @@
         } catch (_) {}
       }
 
+      function refreshAllLocalizedViews() {
+        renderOtpAndCardPreview();
+        updateOtpCountdown();
+        renderAccountsSwitcher();
+        renderPeers();
+        renderMessages();
+        renderLocalContacts();
+        renderCallsHistory();
+        renderMarkets(false);
+        renderAiFeed();
+        renderRadioAddon();
+        renderSettingsRegionAddon();
+      }
+
       function applyLanguage(langCode) {
         const code = I18N[langCode] ? langCode : 'ar';
         state.lang = code;
-        const pack = I18N[code];
+        const p = pack();
         document.documentElement.lang = code;
-        document.documentElement.dir = pack.dir;
+        document.documentElement.dir = p.dir;
 
         document.getElementById('headerLangSel').value = code;
         document.getElementById('settingsLangSel').value = code;
 
         document.querySelectorAll('[data-i18n]').forEach((el) => {
           const key = el.getAttribute('data-i18n');
-          if (pack[key] !== undefined) {
-            el.textContent = pack[key];
+          if (p[key] !== undefined) {
+            el.textContent = p[key];
           }
         });
+
+        document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+          const key = el.getAttribute('data-i18n-ph');
+          if (p[key] !== undefined) {
+            el.setAttribute('placeholder', p[key]);
+          }
+        });
+
         updateHeaderLine();
+        refreshAllLocalizedViews();
         saveState();
       }
 
@@ -1573,13 +2064,13 @@
       function updateHeaderLine() {
         const line = document.getElementById('headerStatusLine');
         if (state.showOnboarding) {
-          const t = TIER_META[state.selectedTier] || TIER_META.POP;
-          line.textContent = `${buildMemberName()} • ${t.price} • 88...`;
+          const tm = TIER_META[state.selectedTier] || TIER_META.POP;
+          line.textContent = `${buildMemberName()} • ${tm.price} • 88...`;
           return;
         }
         const acc = getActiveAccount();
-        const t = TIER_META[acc.tier] || TIER_META.POP;
-        line.textContent = `${acc.name} (${acc.number}) • ${t.price}`;
+        const tm = TIER_META[acc.tier] || TIER_META.POP;
+        line.textContent = `${getAccountDisplayName(acc)} (${acc.number}) • ${tm.price}`;
       }
 
       function applyShellVisibility() {
@@ -1628,7 +2119,7 @@
           last: (document.getElementById('regLastName').value || '').trim(),
           email: (document.getElementById('regEmail').value || '').trim(),
           phone: (document.getElementById('regPhone').value || '').trim(),
-          country: document.getElementById('regCountry').value || 'YE'
+          country: document.getElementById('regCountry').value || 'GLOBAL'
         };
       }
 
@@ -1639,7 +2130,7 @@
         document.getElementById('regLastName').value = state.profile.last || '';
         document.getElementById('regEmail').value = state.profile.email || '';
         document.getElementById('regPhone').value = state.profile.phone || '';
-        document.getElementById('regCountry').value = state.profile.country || 'YE';
+        document.getElementById('regCountry').value = REGION_DATA[state.profile.country] ? state.profile.country : 'GLOBAL';
       }
 
       function renderTierCards() {
@@ -1653,20 +2144,20 @@
         const banner = document.getElementById('otpDispatchBanner');
         const cardDisp = document.getElementById('issuedCardDisplay');
         const tierTxt = document.getElementById('issuedCardTierTxt');
-        const tMeta = TIER_META[state.selectedTier] || TIER_META.POP;
+        const tm = TIER_META[state.selectedTier] || TIER_META.POP;
 
         if (state.otp.requested && state.otp.code) {
-          banner.textContent = `تم إرسال رمز التحقق (${state.otp.code}) عبر ${state.otp.channelLabel} -- صالح لمدة 5 دقائق.`;
+          banner.textContent = `${state.otp.code} • ${state.otp.channelLabel || ''}`;
         } else {
-          banner.textContent = 'اطلب رمز التحقق ليصلك عبر الإيميل أو الرقم أو SMS أو اتصال من السنترال.';
+          banner.textContent = t('otpBannerInit');
         }
 
         if (state.issuedCardNumber) {
           cardDisp.textContent = state.issuedCardNumber;
-          tierTxt.textContent = tMeta.label;
+          tierTxt.textContent = t(tm.key);
         } else {
-          cardDisp.textContent = 'يصدر بعد تأكيد الكود';
-          tierTxt.textContent = `(${tMeta.prefix}...)`;
+          cardDisp.textContent = t('cardPending');
+          tierTxt.textContent = `(${tm.prefix}...)`;
         }
       }
 
@@ -1685,11 +2176,11 @@
         el.classList.toggle('text-amber-300', rem > 0);
       }
 
-      function requestOrRenewOtp(isExtend = false) {
+      function requestOrRenewOtp() {
         syncProfileFromInputs();
         const target = state.profile.email || state.profile.phone;
         if (!target) {
-          showToast('أدخل الإيميل أو الرقم أولاً.');
+          showToast(t('lblEmail') + ' / ' + t('lblPhone'));
           return;
         }
         const chSel = document.getElementById('regOtpChannel');
@@ -1706,9 +2197,7 @@
         renderOtpAndCardPreview();
         updateOtpCountdown();
         saveState();
-        showToast(isExtend
-          ? `تم تمديد المهلة 5 دقائق وإصدار الكود (${code})`
-          : `تم إرسال رمز التحقق (${code}) عبر ${channelLabel} لمدة 5 دقائق`);
+        showToast(`${code} • ${channelLabel}`);
       }
 
       function deliveryTickHtml(delivery) {
@@ -1722,12 +2211,12 @@
         document.getElementById('accountsCountLabel').textContent = `${state.accounts.length} / ${MAX_ACCOUNTS}`;
         const bar = document.getElementById('accountsSwitcherBar');
         bar.innerHTML = state.accounts.map((a, idx) => {
-          const tMeta = TIER_META[a.tier] || TIER_META.POP;
+          const tm = TIER_META[a.tier] || TIER_META.POP;
           return `
             <button type="button" class="chip ${idx === state.activeAccountIdx ? 'active' : ''}" data-acc-idx="${idx}">
-              <span>${esc(a.name)}</span>
+              <span>${esc(getAccountDisplayName(a))}</span>
               <span class="ltr">(${esc(a.number)})</span>
-              <span class="text-[10.5px] opacity-80">${esc(tMeta.price)}</span>
+              <span class="text-[10.5px] opacity-80">${esc(tm.price)}</span>
             </button>
           `;
         }).join('');
@@ -1738,26 +2227,36 @@
             saveState();
             renderAccountsSwitcher();
             renderMessages();
-            showToast(`تم التبديل إلى ${getActiveAccount().number}`);
           });
         });
+      }
+
+      function getPeerTitle(p) {
+        return p.titleKey ? t(p.titleKey) : (p.title || p.id);
+      }
+
+      function getPeerSub(p) {
+        return p.subKey ? t(p.subKey) : (p.sub || '');
       }
 
       function renderPeers() {
         const q = (document.getElementById('searchChatsInp').value || '').trim().toLowerCase();
         const box = document.getElementById('peersListBox');
-        const list = state.peers.filter((p) => !q || p.title.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+        const list = state.peers.filter((p) => {
+          const title = getPeerTitle(p).toLowerCase();
+          return !q || title.includes(q) || String(p.id).toLowerCase().includes(q);
+        });
         if (!state.peers.some((p) => p.id === state.activePeerId) && state.peers.length) {
           state.activePeerId = state.peers[0].id;
         }
         const activePeer = state.peers.find((x) => x.id === state.activePeerId);
-        document.getElementById('activePeerName').textContent = activePeer ? activePeer.title : state.activePeerId;
-        document.getElementById('activePeerMeta').textContent = activePeer ? activePeer.sub : '';
+        document.getElementById('activePeerName').textContent = activePeer ? getPeerTitle(activePeer) : state.activePeerId;
+        document.getElementById('activePeerMeta').textContent = activePeer ? getPeerSub(activePeer) : '';
 
         box.innerHTML = list.map((p) => `
           <div class="peer-item ${p.id === state.activePeerId ? 'active' : ''}" data-peer-id="${esc(p.id)}">
-            <div class="font-bold text-[13px]">${esc(p.title)}</div>
-            <div class="text-[11px] text-slate-400">${esc(p.sub)}</div>
+            <div class="font-bold text-[13px]">${esc(getPeerTitle(p))}</div>
+            <div class="text-[11px] text-slate-400">${esc(getPeerSub(p))}</div>
           </div>
         `).join('');
 
@@ -1774,39 +2273,43 @@
       function renderMessages() {
         const q = (document.getElementById('searchChatsInp').value || '').trim().toLowerCase();
         const box = document.getElementById('chatMessagesBox');
-        const list = state.messages.filter((m) =>
-          m.peerId === state.activePeerId &&
-          (!q || m.text.toLowerCase().includes(q) || m.sender.toLowerCase().includes(q))
-        );
+        const list = state.messages.filter((m) => {
+          if (m.peerId !== state.activePeerId) return false;
+          const bodyTxt = m.msgKey ? t(m.msgKey) : (m.text || '');
+          const sndTxt = m.senderKey ? t(m.senderKey) : (m.sender || '');
+          return !q || bodyTxt.toLowerCase().includes(q) || sndTxt.toLowerCase().includes(q);
+        });
 
         if (!list.length) {
-          box.innerHTML = '<div class="text-slate-400 text-center py-6 text-xs">لا توجد رسائل بعد.</div>';
+          box.innerHTML = '<div class="text-slate-400 text-center py-6 text-xs">...</div>';
           return;
         }
 
-        box.innerHTML = list.map((m) => `
-          <div class="bubble ${m.mine ? 'mine' : ''}">
-            <div class="flex items-center justify-between gap-2 text-[11.5px] font-bold text-emerald-300">
-              <span>${esc(m.sender)}</span>
-              <span class="flex items-center gap-1.5 ltr text-slate-300 font-normal">
-                <span>${esc(m.time || '')}</span>
-                ${m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
-              </span>
+        box.innerHTML = list.map((m) => {
+          const senderLabel = m.senderKey ? t(m.senderKey) : (m.sender || '');
+          const bodyLabel = m.msgKey ? t(m.msgKey) : (m.text || '');
+          const timeLabel = m.timeKey ? t(m.timeKey) : (m.time || '');
+          return `
+            <div class="bubble ${m.mine ? 'mine' : ''}">
+              <div class="flex items-center justify-between gap-2 text-[11.5px] font-bold text-emerald-300">
+                <span>${esc(senderLabel)}</span>
+                <span class="flex items-center gap-1.5 ltr text-slate-300 font-normal">
+                  <span>${esc(timeLabel)}</span>
+                  ${m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
+                </span>
+              </div>
+              <div class="mt-0.5">${esc(bodyLabel)}</div>
+              ${m.attachmentName ? `<div class="attach-tag">${esc(m.attachmentName)}</div>` : ''}
             </div>
-            <div class="mt-0.5">${esc(m.text)}</div>
-            ${m.attachmentName ? `<div class="attach-tag">${esc(m.attachmentName)}</div>` : ''}
-          </div>
-        `).join('');
+          `;
+        }).join('');
         box.scrollTop = box.scrollHeight;
       }
 
-      function triggerCallFromChat(kindLabel) {
-        const peer = state.peers.find((p) => p.id === state.activePeerId);
-        const rawTarget = /^88\d{6}$/.test(state.activePeerId)
-          ? state.activePeerId
-          : (peer && peer.title) || '88881234';
+      function triggerCallFromChat(kindCode) {
+        const rawTarget = /^88\d{6}$/.test(state.activePeerId) ? state.activePeerId : '88881234';
         document.getElementById('callTargetInp').value = rawTarget;
-        document.getElementById('callTypeSel').value = kindLabel;
+        document.getElementById('callTypeSel').value = kindCode;
         switchView('view-calls');
         document.getElementById('startCallBtn').click();
       }
@@ -1816,7 +2319,7 @@
         const countEl = document.getElementById('localContactsCount');
         countEl.textContent = `${state.localContacts.length}`;
         if (!state.localContacts.length) {
-          listEl.innerHTML = '<span class="text-slate-400">يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.</span>';
+          listEl.innerHTML = `<span class="text-slate-400">${esc(t('localContactsEmpty'))}</span>`;
           return;
         }
         listEl.innerHTML = state.localContacts.map((c) => `
@@ -1830,7 +2333,6 @@
           btn.addEventListener('click', () => {
             const ph = btn.getAttribute('data-pick-phone') || '';
             document.getElementById('callTargetInp').value = ph;
-            showToast(`تم اختيار ${ph}`);
           });
         });
       }
@@ -1844,14 +2346,10 @@
             currentName = line.split(':').slice(1).join(':').trim();
           } else if (/^TEL[:;]/i.test(line)) {
             const tel = toAsciiDigits(line.split(':').slice(1).join(':')).replace(/[^\d+]/g, '').trim();
-            if (tel) {
-              items.push({ name: currentName || tel, phone: tel });
-            }
+            if (tel) items.push({ name: currentName || tel, phone: tel });
           } else {
             const match = line.match(/([^,;\t]+)[,;\t]\s*(\+?[0-9٠-٩]{6,15})/);
-            if (match) {
-              items.push({ name: match[1].trim(), phone: toAsciiDigits(match[2]).trim() });
-            }
+            if (match) items.push({ name: match[1].trim(), phone: toAsciiDigits(match[2]).trim() });
           }
         }
         return items.slice(0, 50);
@@ -1860,55 +2358,78 @@
       function renderCallsHistory() {
         const box = document.getElementById('callHistoryBox');
         if (!state.calls.length) {
-          box.textContent = 'سجل المكالمات سيظهر هنا.';
+          box.textContent = t('callHistoryEmpty');
           return;
         }
-        box.innerHTML = state.calls.map((c) => `<div class="py-0.5">• ${esc(c)}</div>`).join('');
+        box.innerHTML = state.calls.map((c) => `<div class="py-0.5 ltr">• ${esc(c)}</div>`).join('');
       }
 
-      function renderMarkets(jitter = false) {
+      function renderMarkets(updated = false) {
         const grid = document.getElementById('businessMarketsGrid');
-        grid.innerHTML = MARKETS_BASE.map((m) => {
-          const extra = jitter ? ' • محدث' : '';
-          return `
-            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
-              <div class="text-slate-300 font-bold">${esc(m.title)}</div>
-              <div class="ltr text-cyan-300 font-extrabold text-sm mt-1">${esc(m.val)}</div>
-              <div class="ltr text-emerald-300 text-[11px] mt-0.5">${esc(m.chg)}${esc(extra)}</div>
-            </div>
-          `;
-        }).join('');
+        grid.innerHTML = MARKETS_BASE.map((m) => `
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-slate-300 font-bold">${esc(m.title)}</div>
+            <div class="ltr text-cyan-300 font-extrabold text-sm mt-1">${esc(m.val)}</div>
+            <div class="ltr text-emerald-300 text-[11px] mt-0.5">${esc(m.chg)}${updated ? ' • LIVE' : ''}</div>
+          </div>
+        `).join('');
       }
 
       function renderAiFeed() {
         const feed = document.getElementById('aiChatFeed');
-        feed.innerHTML = state.aiMessages.map((m) => `
-          <div class="bubble ${m.role === 'user' ? 'mine' : ''}">
-            <strong>${m.role === 'user' ? `${esc(buildMemberName())}:` : 'سند AI:'}</strong> ${esc(m.text)}
-          </div>
-        `).join('');
+        const userLabel = buildMemberName();
+        feed.innerHTML = state.aiMessages.map((m) => {
+          const text = m.msgKey ? t(m.msgKey) : (m.text || '');
+          return `
+            <div class="bubble ${m.role === 'user' ? 'mine' : ''}">
+              <strong>${m.role === 'user' ? `${esc(userLabel)}:` : `${esc(t('tabAi'))}:`}</strong> ${esc(text)}
+            </div>
+          `;
+        }).join('');
         feed.scrollTop = feed.scrollHeight;
       }
 
+      function syncRadioAudioElement() {
+        const audio = document.getElementById('sanadRadioAudio');
+        if (!audio) return;
+        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(state.activeStation)}&t=${Date.now()}`;
+        if (state.radioPlaying) {
+          audio.src = streamUrl;
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {});
+          }
+        } else {
+          try {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+          } catch (_) {}
+        }
+      }
+
       function renderRadioAddon() {
-        const st = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
-        document.getElementById('activeStationTitle').textContent = st.name;
-        document.getElementById('activeStationSub').textContent = st.sub;
+        const sm = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
+        const stName = t(sm.nameKey);
+        document.getElementById('activeStationTitle').textContent = stName;
+        document.getElementById('activeStationSub').textContent = sm.sub;
+
         document.querySelectorAll('#radioStationsBar [data-station]').forEach((btn) => {
           btn.classList.toggle('active', btn.getAttribute('data-station') === state.activeStation);
         });
+
         const btn = document.getElementById('toggleRadioBtn');
         const txt = document.getElementById('radioStateText');
         if (state.radioPlaying) {
-          btn.textContent = 'إيقاف البث';
+          btn.textContent = t('radioStop');
           btn.classList.remove('ok');
           btn.classList.add('danger');
-          txt.textContent = `البث يعمل (${st.name})`;
+          txt.textContent = `${t('radioPlayingPrefix')} (${stName})`;
         } else {
-          btn.textContent = 'تشغيل البث';
+          btn.textContent = t('radioPlay');
           btn.classList.remove('danger');
           btn.classList.add('ok');
-          txt.textContent = 'البث متوقف حالياً';
+          txt.textContent = t('radioStopped');
         }
       }
 
@@ -1918,12 +2439,12 @@
           sel.value = state.region;
         }
         const key = sel ? sel.value : state.region;
-        state.region = REGION_DATA[key] ? key : 'ye-hadhramaut';
+        state.region = REGION_DATA[key] ? key : 'global-utc';
         const reg = REGION_DATA[state.region];
 
-        document.getElementById('settingsWeatherBox').textContent = `${reg.label} -- ${reg.weather}`;
+        document.getElementById('settingsWeatherBox').textContent = `${t(reg.key)} • ${reg.weather}`;
         document.getElementById('settingsPrayerBox').innerHTML = reg.prayer
-          .map((p) => `<span class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 text-emerald-200">${esc(p)}</span>`)
+          .map((p) => `<span class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 text-emerald-200 ltr">${esc(p)}</span>`)
           .join('');
       }
 
@@ -1936,22 +2457,22 @@
         });
       });
 
-      document.getElementById('requestOtpBtn').addEventListener('click', () => requestOrRenewOtp(false));
-      document.getElementById('resendOtpBtn').addEventListener('click', () => requestOrRenewOtp(true));
+      document.getElementById('requestOtpBtn').addEventListener('click', () => requestOrRenewOtp());
+      document.getElementById('resendOtpBtn').addEventListener('click', () => requestOrRenewOtp());
 
       document.getElementById('verifyAndIssueCardBtn').addEventListener('click', () => {
         syncProfileFromInputs();
         const enteredCode = toAsciiDigits(document.getElementById('verifyOtpCodeInp').value).replace(/\D/g, '');
         if (!state.otp.requested || !state.otp.code) {
-          showToast('اطلب رمز التحقق أولاً.');
+          showToast(t('btnRequestOtp'));
           return;
         }
         if (Date.now() > (state.otp.expiresAtMs || 0)) {
-          showToast('انتهت مهلة الـ 5 دقائق؛ اضغط على إعادة إرسال / تمديد 5 دقائق.');
+          showToast(t('btnResendOtp'));
           return;
         }
         if (!/^\d{4}$/.test(enteredCode) || enteredCode !== state.otp.code) {
-          showToast('رمز التحقق غير صحيح.');
+          showToast(t('lblEnterOtp'));
           return;
         }
 
@@ -1973,7 +2494,7 @@
 
         renderOtpAndCardPreview();
         saveState();
-        showToast(`تم تأكيد الكود وإصدار البطاقة ${newCardNumber}`);
+        showToast(newCardNumber);
         switchView('view-chats');
         renderAccountsSwitcher();
       });
@@ -1989,8 +2510,8 @@
         btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
       });
 
-      document.getElementById('threadAudioCallBtn').addEventListener('click', () => triggerCallFromChat('صوتية'));
-      document.getElementById('threadVideoCallBtn').addEventListener('click', () => triggerCallFromChat('مرئية'));
+      document.getElementById('threadAudioCallBtn').addEventListener('click', () => triggerCallFromChat('audio'));
+      document.getElementById('threadVideoCallBtn').addEventListener('click', () => triggerCallFromChat('video'));
 
       document.getElementById('toggleNewGroupBtn').addEventListener('click', () => {
         document.getElementById('newGroupBox').classList.toggle('hidden');
@@ -2001,12 +2522,9 @@
       document.getElementById('createGroupBtn').addEventListener('click', () => {
         const name = (document.getElementById('newGroupNameInp').value || '').trim();
         const mem = (document.getElementById('newGroupMembersInp').value || '').trim();
-        if (!name) {
-          showToast('أدخل اسم المجموعة.');
-          return;
-        }
+        if (!name) return;
         const id = 'grp-' + Date.now();
-        state.peers.unshift({ id, title: name, sub: mem ? `أعضاء: ${mem}` : 'مجموعة' });
+        state.peers.unshift({ id, title: name, sub: mem || '88...' });
         state.activePeerId = id;
         document.getElementById('newGroupNameInp').value = '';
         document.getElementById('newGroupMembersInp').value = '';
@@ -2038,15 +2556,15 @@
         if (!text && !pendingAttachment) return;
         const acc = getActiveAccount();
         const msgId = String(Date.now());
-        const timeStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
         state.messages.push({
           id: msgId,
           peerId: state.activePeerId,
-          sender: `${acc.name} (${acc.number})`,
+          sender: `${getAccountDisplayName(acc)} (${acc.number})`,
           mine: true,
           delivery: 'sent',
-          text: text || `مرفق: ${pendingAttachment.name}`,
+          text: text || pendingAttachment.name,
           attachmentName: pendingAttachment ? pendingAttachment.name : '',
           time: timeStr
         });
@@ -2092,13 +2610,13 @@
             const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
             if (Array.isArray(picked) && picked.length) {
               const mapped = picked.map((p) => ({
-                name: (Array.isArray(p.name) ? p.name[0] : p.name) || 'جهة اتصال',
+                name: (Array.isArray(p.name) ? p.name[0] : p.name) || t('defaultMemberName'),
                 phone: (Array.isArray(p.tel) ? p.tel[0] : p.tel) || ''
               })).filter((x) => x.phone);
               state.localContacts = mapped.concat(state.localContacts).slice(0, 100);
               saveState();
               renderLocalContacts();
-              showToast(`تم استيراد ${mapped.length} اسم من الجوال`);
+              showToast(`${mapped.length}`);
               return;
             }
           } catch (_) {}
@@ -2116,9 +2634,7 @@
             state.localContacts = parsed.concat(state.localContacts).slice(0, 100);
             saveState();
             renderLocalContacts();
-            showToast(`تم تحميل ${parsed.length} اسم محلياً`);
-          } else {
-            showToast('تعذر العثور على أرقام في الملف المحدد.');
+            showToast(`${parsed.length}`);
           }
         };
         reader.readAsText(f);
@@ -2134,7 +2650,8 @@
       document.getElementById('startCallBtn').addEventListener('click', () => {
         const rawInp = (document.getElementById('callTargetInp').value || '').trim();
         const target = rawInp || '88881234';
-        const kind = document.getElementById('callTypeSel').value;
+        const kindCode = document.getElementById('callTypeSel').value;
+        const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
         resetCallTimer();
         callTimerId = setInterval(() => {
           callSec += 1;
@@ -2142,15 +2659,15 @@
           const s = String(callSec % 60).padStart(2, '0');
           document.getElementById('callTimerBadge').textContent = `${m}:${s}`;
         }, 1000);
-        state.calls.unshift(`مكالمة ${kind} إلى ${target} -- ${new Date().toLocaleTimeString('ar-EG')}`);
+        state.calls.unshift(`${kindLabel} -> ${target} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`);
         saveState();
-        document.getElementById('callStatusBox').textContent = `جاري الاتصال (${kind}) بالرقم ${target}...`;
+        document.getElementById('callStatusBox').textContent = `${kindLabel} • ${target}`;
         renderCallsHistory();
       });
 
       document.getElementById('endCallBtn').addEventListener('click', () => {
         resetCallTimer();
-        document.getElementById('callStatusBox').textContent = 'تم إنهاء المكالمة.';
+        document.getElementById('callStatusBox').textContent = t('callReady');
       });
 
       document.getElementById('clearCallsBtn').addEventListener('click', () => {
@@ -2158,29 +2675,29 @@
         state.calls = [];
         saveState();
         renderCallsHistory();
-        document.getElementById('callStatusBox').textContent = 'تم مسح سجل المكالمات.';
+        document.getElementById('callStatusBox').textContent = t('callReady');
       });
 
       document.getElementById('generateBizReportBtn').addEventListener('click', () => {
         const acc = getActiveAccount();
-        const t = TIER_META[acc.tier] || TIER_META.POP;
+        const tm = TIER_META[acc.tier] || TIER_META.POP;
         document.getElementById('bizExecutiveBox').innerHTML = `
-          <div>• الحساب النشط: <strong>${esc(acc.name)}</strong> (<span class="ltr font-bold text-cyan-300">${esc(acc.number)}</span> -- ${esc(t.label)})</div>
-          <div>• البطاقات المربوطة: <strong>${state.accounts.length} / ${MAX_ACCOUNTS}</strong> • الرسائل: <strong>${state.messages.length}</strong></div>
+          <div>• <strong>${esc(getAccountDisplayName(acc))}</strong> (<span class="ltr font-bold text-cyan-300">${esc(acc.number)}</span> -- ${esc(t(tm.key))})</div>
+          <div>• ${esc(t('lblLinkedAccounts'))}: <strong>${state.accounts.length} / ${MAX_ACCOUNTS}</strong> • ${esc(t('tabChats'))}: <strong>${state.messages.length}</strong></div>
         `;
       });
 
       document.getElementById('refreshMarketsBtn').addEventListener('click', () => {
         renderMarkets(true);
-        showToast('تم تحديث أسعار البورصة');
+        showToast(t('btnRefresh'));
       });
 
       document.getElementById('searchFlightBtn').addEventListener('click', () => {
-        const from = (document.getElementById('flightFromInp').value || '').trim() || 'عدن';
-        const to = (document.getElementById('flightToInp').value || '').trim() || 'دبي';
-        const cls = document.getElementById('flightClassSel').value;
-        document.getElementById('flightResultBox').textContent =
-          `رحلة متاحة: من (${from}) إلى (${to}) -- ${cls}.`;
+        const from = (document.getElementById('flightFromInp').value || '').trim() || 'GLOBAL-A';
+        const to = (document.getElementById('flightToInp').value || '').trim() || 'GLOBAL-B';
+        const clsSel = document.getElementById('flightClassSel');
+        const clsLabel = clsSel.options[clsSel.selectedIndex].textContent;
+        document.getElementById('flightResultBox').textContent = `${from} -> ${to} • ${clsLabel}`;
       });
 
       function submitAi(translateMode = false) {
@@ -2189,8 +2706,8 @@
         if (!q) return;
         state.aiMessages.push({ role: 'user', text: q });
         const reply = translateMode
-          ? `Translation (${state.lang.toUpperCase()}): ${q}`
-          : `سند AI: ${q}`;
+          ? `[${state.lang.toUpperCase()}] ${q}`
+          : `${t('tabAi')}: ${q}`;
         state.aiMessages.push({ role: 'ai', text: reply });
         inp.value = '';
         saveState();
@@ -2208,10 +2725,10 @@
       document.getElementById('addAccountBtn').addEventListener('click', () => {
         const msgEl = document.getElementById('accountsManageMsg');
         if (state.accounts.length >= MAX_ACCOUNTS) {
-          msgEl.textContent = `الحد الأقصى ${MAX_ACCOUNTS} حسابات.`;
+          msgEl.textContent = `${MAX_ACCOUNTS} / ${MAX_ACCOUNTS}`;
           return;
         }
-        const name = (document.getElementById('addAccNameInp').value || '').trim() || `${DEFAULT_MEMBER_NAME} ${state.accounts.length + 1}`;
+        const name = (document.getElementById('addAccNameInp').value || '').trim() || `${t('defaultMemberName')} ${state.accounts.length + 1}`;
         const tier = document.getElementById('addAccTierSel').value || 'POP';
         const number = normalize88Number(document.getElementById('addAccNumInp').value, tier);
 
@@ -2219,7 +2736,7 @@
         state.activeAccountIdx = state.accounts.length - 1;
         document.getElementById('addAccNameInp').value = '';
         document.getElementById('addAccNumInp').value = '';
-        msgEl.textContent = `تمت إضافة البطاقة ${number} باسم ${name}.`;
+        msgEl.textContent = `${name} (${number})`;
         saveState();
         renderAccountsSwitcher();
         renderMessages();
@@ -2228,7 +2745,7 @@
       document.getElementById('removeCurrentAccBtn').addEventListener('click', () => {
         const msgEl = document.getElementById('accountsManageMsg');
         if (state.accounts.length <= 1) {
-          msgEl.textContent = 'يجب الإبقاء على حساب واحد على الأقل.';
+          msgEl.textContent = '1 / 1';
           return;
         }
         const removed = state.accounts.splice(state.activeAccountIdx, 1)[0];
@@ -2236,18 +2753,18 @@
         saveState();
         renderAccountsSwitcher();
         renderMessages();
-        msgEl.textContent = `تم حذف البطاقة ${removed.number}.`;
+        msgEl.textContent = `${removed.number}`;
       });
 
       document.getElementById('checkUpdateBtn').addEventListener('click', () => {
         document.getElementById('updateShareStatus').textContent =
-          `تم التحقق والتحديث إلى أحدث إصدار لمنظومة سند (${new Date().toLocaleTimeString('ar-EG')}).`;
-        showToast('النظام محدّث وجاهز');
+          `${t('updateReadyNote')} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
+        showToast(t('btnCheckUpdate'));
       });
 
       document.getElementById('shareAppBtn').addEventListener('click', async () => {
         const shareUrl = window.location.href;
-        const shareTitle = 'منظومة سند العالمية -- SANAD';
+        const shareTitle = t('appTitle');
         let shared = false;
         if (navigator.share) {
           try {
@@ -2265,9 +2782,8 @@
             document.body.removeChild(ta);
           } catch (_) {}
         }
-        document.getElementById('updateShareStatus').textContent =
-          `رابط المشاركة وأيقونة سند جاهزان: ${shareUrl}`;
-        showToast('تم تجهيز رابط ومشاركة البرنامج');
+        document.getElementById('updateShareStatus').textContent = `${shareTitle} • ${shareUrl}`;
+        showToast(t('btnShareApp'));
       });
 
       document.querySelectorAll('#radioStationsBar [data-station]').forEach((btn) => {
@@ -2275,12 +2791,16 @@
           state.activeStation = btn.getAttribute('data-station') || 'sanad-main-wave';
           saveState();
           renderRadioAddon();
+          if (state.radioPlaying) {
+            syncRadioAudioElement();
+          }
         });
       });
 
       document.getElementById('toggleRadioBtn').addEventListener('click', () => {
         state.radioPlaying = !state.radioPlaying;
         renderRadioAddon();
+        syncRadioAudioElement();
       });
 
       document.getElementById('regionSelect').addEventListener('change', () => {
@@ -2294,17 +2814,6 @@
       applyShellVisibility();
       populateProfileInputs();
       renderTierCards();
-      renderOtpAndCardPreview();
-      updateOtpCountdown();
-      renderAccountsSwitcher();
-      renderPeers();
-      renderMessages();
-      renderLocalContacts();
-      renderCallsHistory();
-      renderMarkets(false);
-      renderAiFeed();
-      renderRadioAddon();
-      renderSettingsRegionAddon();
 
       setInterval(updateOtpCountdown, 1000);
     })();

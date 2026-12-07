@@ -953,7 +953,7 @@ function sendFileSafely(filePath, res) {
   if (res.headersSent || res.writableEnded) return;
   try {
     const stat = fs.statSync(filePath);
-    res.writeHead(res.statusCode || 200, {
+    res.writeHead(res.statusCode && res.statusCode >= 200 ? res.statusCode : 200, {
       'Content-Type': getMimeType(filePath),
       'Content-Length': stat.size,
       'Cache-Control': 'no-store, must-revalidate'
@@ -1236,6 +1236,22 @@ const publicRadioDir = path.join(staticDir, 'radio');
 const rootRadioDir = path.join(__dirname, 'radio');
 const servicesDir = path.join(__dirname, 'services');
 
+function resolveSanadStudioHtml() {
+  const candidates = [
+    path.join(__dirname, 'sanad-studio.html'),
+    path.join(staticDir, 'sanad-studio.html')
+  ];
+  for (const candidate of candidates) {
+    if (isSafeSubPath(__dirname, candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      const stat = fs.statSync(candidate);
+      if (stat.size > 0) {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
+
 function resolvePrimaryIndexHtml() {
   const candidates = [
     path.join(staticDir, 'index.html'),
@@ -1243,7 +1259,10 @@ function resolvePrimaryIndexHtml() {
   ];
   for (const candidate of candidates) {
     if (isSafeSubPath(__dirname, candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return candidate;
+      const stat = fs.statSync(candidate);
+      if (stat.size > 0) {
+        return candidate;
+      }
     }
   }
   return null;
@@ -1301,12 +1320,26 @@ app.get(['/services/syncApi.js', '/syncApi.js'], (req, res) => {
   return res.status(404).send('syncApi.js غير موجود');
 });
 
+function sendSanadStudioHtml(req, res) {
+  const studioPath = resolveSanadStudioHtml();
+  if (studioPath) {
+    return res.sendFile(studioPath);
+  }
+  return res.status(404).send('sanad-studio.html غير موجود أو فارغ');
+}
+
+app.get(['/sanad-studio.html', '/sanad-studio', '/studio'], sendSanadStudioHtml);
+
 function sendUnifiedClientHtml(req, res) {
   const indexPath = resolvePrimaryIndexHtml();
   if (indexPath) {
     return res.sendFile(indexPath);
   }
-  return res.status(404).send('public/index.html غير موجود');
+  const studioPath = resolveSanadStudioHtml();
+  if (studioPath) {
+    return res.sendFile(studioPath);
+  }
+  return res.status(404).send('لا يوجد ملف واجهة HTML متاح حالياً');
 }
 
 app.get(

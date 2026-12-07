@@ -1,37 +1,25 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#06101d" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="سند • Sanad" />
-  <meta name="description" content="منظومة سند v20.0.0 للاتصالات الآمنة والهوية الرقمية والبث الدولي ومساعد سند AI" />
-
-  <title>منظومة سند • Sanad v20.0.0</title>
-
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#07111e" />
+  <title>سند -- SANAD | منظومة سند العالمية</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
-  <link rel="apple-touch-icon" href="/icon-192.png" />
-
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-main: #06101d;
-      --bg-panel: #0b192d;
-      --bg-card: #102440;
-      --border-soft: rgba(34, 211, 238, 0.28);
-      --accent-cyan: #22d3ee;
-      --accent-glow: #67e8f9;
-      --accent-sky: #0284c7;
-      --accent-gold: #f59e0b;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --ok: #15803d;
-      --warn: #b45309;
-      --danger: #dc2626;
+      --bg: #07111e;
+      --panel: #0d1b2e;
+      --card: #13253e;
+      --border: rgba(56, 189, 248, 0.22);
+      --accent: #10b981;
+      --text: #f8fafc;
+      --muted: #94a3b8;
     }
 
     *, *::before, *::after {
@@ -43,80 +31,154 @@
       margin: 0;
       padding: 0;
       min-height: 100%;
-      max-width: 100vw;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Sans Arabic', 'Inter', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
-      background: radial-gradient(circle at top center, #0c223b 0%, var(--bg-main) 62%);
-      color: var(--text-main);
-      font-family: 'IBM Plex Sans Arabic', 'Cairo', 'Segoe UI', Tahoma, sans-serif;
     }
 
     .hidden {
       display: none !important;
     }
 
-    .sanad-app-shell {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 14px 14px 96px;
+    .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
     }
 
-    .sanad-topbar {
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 10px;
-      padding: 12px 16px;
-      border-radius: 16px;
-      background: rgba(11, 25, 45, 0.96);
-      border: 1px solid rgba(103, 232, 249, 0.35);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-      margin-bottom: 14px;
+      padding: 10px 14px;
+      background: rgba(7, 17, 30, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
     }
 
-    .sanad-brand {
+    .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
-    .sanad-brand-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid rgba(103, 232, 249, 0.55);
-      background: linear-gradient(135deg, #06b6d4, #0284c7);
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #10b981, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 17px;
+      color: #fff;
       flex-shrink: 0;
     }
 
-    .sanad-brand-icon img {
+    .wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 12px 12px 96px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .box {
+      background: #07111e;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .tier-card {
+      background: #07111e;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+
+    .tier-card:hover {
+      transform: translateY(-1px);
+      border-color: rgba(34, 211, 238, 0.45);
+    }
+
+    .tier-card.selected {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    input, select, textarea {
       width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.26);
+      background: #07111e;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      margin-top: 6px;
     }
 
-    .sanad-brand-title {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--accent-glow);
-      line-height: 1.3;
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: #22d3ee;
     }
 
-    .sanad-brand-sub {
-      font-size: 12px;
-      color: var(--text-muted);
+    .btn {
+      padding: 9px 13px;
+      border-radius: 10px;
+      border: 0;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #0284c7;
+      transition: opacity 0.15s ease, transform 0.15s ease;
     }
 
-    .sanad-top-actions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
+    .btn:hover {
+      opacity: 0.94;
     }
 
-    .sanad-status-pill {
+    .btn.ok {
+      background: #059669;
+    }
+
+    .btn.sec {
+      background: #13253e;
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+
+    .btn.gold {
+      background: #d97706;
+      color: #fffbeb;
+    }
+
+    .btn.danger {
+      background: #991b1b;
+      color: #fee2e2;
+    }
+
+    .chip {
       display: inline-flex;
       align-items: center;
       gap: 6px;
@@ -124,828 +186,2127 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      background: rgba(6, 16, 29, 0.9);
-      border: 1px solid var(--border-soft);
-      color: #e2e8f0;
-    }
-
-    .sanad-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--warn);
-    }
-
-    .sanad-dot.connected {
-      background: #22c55e;
-    }
-
-    .sanad-dot.offline {
-      background: #ef4444;
-    }
-
-    .sanad-btn, .sanad-link-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 9px 14px;
-      border-radius: 10px;
-      border: 1px solid rgba(103, 232, 249, 0.45);
-      background: #0891b2;
-      color: #ffffff;
-      text-decoration: none;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 700;
+      background: #07111e;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
       cursor: pointer;
     }
 
-    .sanad-btn.sec, .sanad-link-btn.sec {
-      background: #102440;
-      color: #cffafe;
+    .chip.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: #34d399;
+      color: #a7f3d0;
     }
 
-    .sanad-btn.gold, .sanad-link-btn.gold {
-      background: linear-gradient(135deg, #f59e0b, #b45309);
-      border-color: #fde68a;
-      color: #fffbeb;
-    }
-
-    .sanad-btn.danger {
-      background: var(--danger);
-      border-color: #fca5a5;
-      color: #ffffff;
-    }
-
-    .sanad-card {
-      background: rgba(11, 25, 45, 0.96);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-
-    .sanad-card-title {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--accent-glow);
-      margin: 0 0 8px 0;
-    }
-
-    .sanad-hero-grid {
+    .chat-layout {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
+      grid-template-columns: 270px 1fr;
+      gap: 10px;
     }
 
-    .sanad-route-box {
-      background: #06101d;
-      border: 1px solid var(--border-soft);
+    @media (max-width: 760px) {
+      .chat-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .list-box, .feed-box {
+      background: #07111e;
+      border: 1px solid rgba(148, 163, 184, 0.2);
       border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
+      padding: 8px;
+      max-height: 370px;
+      overflow-y: auto;
     }
 
-    .sanad-radio-strip {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      background: linear-gradient(135deg, rgba(8, 145, 178, 0.16), rgba(16, 36, 64, 0.95));
-      border: 1px solid rgba(103, 232, 249, 0.38);
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-top: 10px;
+    .feed-box {
+      min-height: 245px;
     }
 
-    .sanad-form-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 10px;
-      align-items: center;
+    .peer-item {
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      margin-bottom: 5px;
+      border: 1px solid transparent;
     }
 
-    .sanad-input {
-      flex: 1;
-      min-width: 190px;
-      padding: 10px 12px;
+    .peer-item.active, .peer-item:hover {
+      background: rgba(34, 211, 238, 0.12);
+      border-color: rgba(34, 211, 238, 0.35);
+    }
+
+    .bubble {
+      padding: 9px 11px;
       border-radius: 10px;
-      border: 1px solid var(--border-soft);
-      background: #06101d;
-      color: var(--text-main);
-      font-family: inherit;
-      font-size: 13.5px;
-    }
-
-    .sanad-input:focus {
-      outline: none;
-      border-color: var(--accent-cyan);
-    }
-
-    .sanad-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
-    .sanad-tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 9px 14px;
-      border-radius: 11px;
-      border: 1px solid var(--border-soft);
-      background: #102440;
-      color: #cffafe;
-      font-family: inherit;
+      margin-bottom: 8px;
+      background: #102038;
+      border: 1px solid rgba(148, 163, 184, 0.18);
       font-size: 13px;
-      font-weight: 700;
+      line-height: 1.6;
+    }
+
+    .bubble.mine {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+
+    .tick-single {
+      color: #94a3b8;
+      font-weight: 800;
+    }
+
+    .tick-delivered {
+      color: #cbd5e1;
+      font-weight: 800;
+    }
+
+    .tick-read {
+      color: #38bdf8;
+      font-weight: 800;
+    }
+
+    .attach-tag {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(2, 132, 199, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+      font-size: 11.5px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 8px));
+      background: rgba(7, 17, 30, 0.98);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 4px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
       cursor: pointer;
     }
 
-    .sanad-tab-btn.active {
-      background: rgba(6, 182, 212, 0.25);
-      border-color: var(--accent-cyan);
-      color: var(--accent-glow);
+    .tab-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.35);
     }
 
-    .sanad-pane {
-      display: none;
-    }
-
-    .sanad-pane.active {
-      display: block;
-    }
-
-    .sanad-ai-banner {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      padding: 12px;
-      border-radius: 12px;
-      background: rgba(8, 145, 178, 0.14);
-      border: 1px solid rgba(103, 232, 249, 0.32);
-      margin-bottom: 12px;
-    }
-
-    .sanad-feed-list {
-      max-height: 260px;
-      overflow-y: auto;
-      padding: 10px;
-      border-radius: 12px;
-      background: #06101d;
-      border: 1px solid var(--border-soft);
-      margin-bottom: 10px;
-      font-size: 13px;
-      line-height: 1.65;
-    }
-
-    .sanad-msg-row {
-      padding: 6px 0;
-      border-bottom: 1px dashed rgba(148, 163, 184, 0.16);
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
-    }
-
-    .sanad-msg-time {
-      font-size: 11px;
-      color: var(--text-muted);
-      flex-shrink: 0;
-    }
-
-    .sanad-toast {
+    .toast-banner {
       position: fixed;
-      bottom: 68px;
-      left: 16px;
-      right: 16px;
-      max-width: 540px;
+      top: 64px;
+      left: 14px;
+      right: 14px;
+      max-width: 640px;
       margin: 0 auto;
-      z-index: 9999;
+      z-index: 60;
+      background: rgba(13, 27, 46, 0.98);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #d1fae5;
       padding: 10px 14px;
-      border-radius: 11px;
-      background: #0b243d;
-      border: 1px solid var(--accent-cyan);
-      color: #f8fafc;
+      border-radius: 12px;
       font-size: 12.5px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
     }
   </style>
 </head>
 <body>
-  <div class="sanad-app-shell">
-    <header class="sanad-topbar">
-      <div class="sanad-brand">
-        <div class="sanad-brand-icon">
-          <img src="/icon.svg" alt="شعار منظومة سند" onerror="this.src='/icon-192.png';" />
-        </div>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">س</div>
+      <div>
+        <h1 class="text-[15px] font-extrabold text-cyan-50 m-0" data-i18n="appTitle">سند -- SANAD</h1>
+        <div class="text-[11.5px] text-emerald-300" id="headerStatusLine">منظومة سند • 88...</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="headerLangSel" class="mt-0 py-1 px-2 text-xs w-auto" aria-label="Language">
+        <option value="ar">العربية</option>
+        <option value="en">English</option>
+        <option value="zh">中文</option>
+        <option value="fr">Français</option>
+        <option value="es">Español</option>
+        <option value="ru">Русский</option>
+        <option value="tr">Türkçe</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+      <button type="button" class="btn sec text-[11.5px] py-1.5 px-2.5" id="headerOnboardBtn" data-i18n="btnSubscribe">الاشتراك</button>
+      <button type="button" class="btn ok text-[11.5px] py-1.5 px-2.5" id="headerEnterBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
+    </div>
+  </header>
+
+  <div id="statusToast" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <main class="wrap">
+    <section id="onboardingScreen" class="card hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <div class="sanad-brand-title">منظومة سند • Sanad v20.0.0</div>
-          <div class="sanad-brand-sub">اتصالات آمنة • بث دولي عبر الأقمار الصناعية • مساعد سند AI</div>
+          <h2 class="text-base font-extrabold text-cyan-300 m-0" data-i18n="onboardHeading">تسجيل الاشتراك، رمز التحقق، وإصدار البطاقة (88...)</h2>
+          <p class="text-xs text-slate-300 mt-1 mb-0" data-i18n="onboardSub">أدخل بياناتك واختر الدولة والفئة، ثم اطلب رمز التحقق (4 أرقام لمدة 5 دقائق) وأكّده ليصدر رقم بطاقتك (8 أرقام يبدأ بـ 88).</p>
+        </div>
+        <button type="button" class="btn gold" id="instantEnterSystemBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3" id="tiersGrid">
+        <div class="tier-card selected" data-tier="POP" data-price="$1" data-prefix="881">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm text-emerald-300" data-i18n="tierDollar">فئة الدولار ($1)</strong>
+            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-200">881XXXXX</span>
+          </div>
+          <div class="text-[12px] text-slate-300 mt-2 space-y-1">
+            <div>• <span class="ltr">881</span> (8 أرقام تبدأ بـ 88)</div>
+            <div>• مراسلات ومجموعات + راديو وطقس وصلاة</div>
+          </div>
+        </div>
+
+        <div class="tier-card" data-tier="BET" data-price="$2.5" data-prefix="882">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm text-cyan-300" data-i18n="tierSecond">الفئة الثانية ($2.5)</strong>
+            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200">882XXXXX</span>
+          </div>
+          <div class="text-[12px] text-slate-300 mt-2 space-y-1">
+            <div>• <span class="ltr">882</span> (8 أرقام تبدأ بـ 88)</div>
+            <div>• مكالمات + بورصة + سند AI</div>
+          </div>
+        </div>
+
+        <div class="tier-card" data-tier="T3" data-price="$5" data-prefix="888">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm text-amber-300" data-i18n="tierFive">فئة الخمسة ($5)</strong>
+            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-200">888XXXXX</span>
+          </div>
+          <div class="text-[12px] text-slate-300 mt-2 space-y-1">
+            <div>• ثلاث ثمانيات <span class="ltr">888</span> (8 أرقام)</div>
+            <div>• أعمال + حجز سفر وطيران</div>
+          </div>
+        </div>
+
+        <div class="tier-card" data-tier="VIP" data-price="$10 VIP" data-prefix="8888">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm text-purple-300" data-i18n="tierVoip">فئة الفويب / VIP ($10)</strong>
+            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-purple-500/15 text-purple-200">8888XXXX</span>
+          </div>
+          <div class="text-[12px] text-slate-300 mt-2 space-y-1">
+            <div>• أربع ثمانيات <span class="ltr">8888</span> (8 أرقام)</div>
+            <div>• فويب VOIP + حتى 10 حسابات</div>
+          </div>
         </div>
       </div>
 
-      <div class="sanad-top-actions">
-        <div class="sanad-status-pill" id="sanad-conn-pill">
-          <span class="sanad-dot" id="sanad-conn-dot"></span>
-          <span id="sanad-conn-label">جارٍ الاتصال...</span>
+      <div class="box">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblFirstName">الاسم</label>
+            <input id="regFirstName" type="text" placeholder="الاسم الأول" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblFatherName">الأب</label>
+            <input id="regFatherName" type="text" placeholder="اسم الأب" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblGrandName">الجد</label>
+            <input id="regGrandName" type="text" placeholder="اسم الجد" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblLastName">اللقب</label>
+            <input id="regLastName" type="text" placeholder="اللقب" />
+          </div>
         </div>
-        <a class="sanad-link-btn gold" href="/onboarding">اشترك الآن</a>
-        <a class="sanad-link-btn sec" href="/client">مساحة البروتوكول</a>
-        <button id="lang-toggle-btn" class="sanad-btn sec" type="button">EN</button>
-        <button id="sanad-sync-now-btn" class="sanad-btn" type="button">مزامنة الآن</button>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-2.5">
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblEmail">الإيميل</label>
+            <input id="regEmail" class="ltr" type="email" placeholder="name@example.com" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblPhone">الرقم</label>
+            <input id="regPhone" class="ltr" type="tel" placeholder="+967 777 000 000" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblCountry">الدولة</label>
+            <select id="regCountry">
+              <option value="YE">اليمن (Yemen)</option>
+              <option value="SA">السعودية (Saudi Arabia)</option>
+              <option value="AE">الإمارات (UAE)</option>
+              <option value="EG">مصر (Egypt)</option>
+              <option value="QA">قطر (Qatar)</option>
+              <option value="KW">الكويت (Kuwait)</option>
+              <option value="TR">تركيا (Turkey)</option>
+              <option value="US">الولايات المتحدة (USA)</option>
+              <option value="GB">المملكة المتحدة (UK)</option>
+              <option value="FR">فرنسا (France)</option>
+              <option value="CN">الصين (China)</option>
+              <option value="RU">روسيا (Russia)</option>
+              <option value="ES">إسبانيا (Spain)</option>
+              <option value="IN">الهند (India)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblOtpChannel">قناة وصول الكود</label>
+            <select id="regOtpChannel">
+              <option value="email">عبر الإيميل</option>
+              <option value="phone_msg">عبر رسالة على الرقم</option>
+              <option value="sms">رسالة SMS</option>
+              <option value="central_call">اتصال من السنترال</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 mt-3">
+          <button type="button" class="btn ok" id="requestOtpBtn" data-i18n="btnRequestOtp">طلب رمز التحقق (5 دقائق)</button>
+          <button type="button" class="btn gold" id="resendOtpBtn" data-i18n="btnResendOtp">إعادة إرسال / تمديد 5 دقائق</button>
+        </div>
       </div>
-    </header>
 
-    <!-- المدخل الرئيسي المنظم -->
-    <section id="onboarding-box" class="sanad-card">
-      <h1 class="sanad-card-title">بوابة منظومة سند الدولية</h1>
-      <p style="margin:0;color:var(--text-muted);font-size:13px;line-height:1.7;">
-        منصة اتصالات وهوية رقمية مصممة لحماية التواصل وتوحيد المسار بين الاشتراك وتفعيل البطاقات ومساحة المحادثات والبث الدولي.
-      </p>
+      <div class="box border-emerald-400/40 mb-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-xs text-cyan-200" id="otpDispatchBanner">
+            اطلب رمز التحقق ليصلك عبر الإيميل أو الرقم أو SMS أو اتصال من السنترال.
+          </div>
+          <div class="text-xs">
+            <span data-i18n="lblRemaining">المتبقي: </span>
+            <strong id="otpCountdownTxt" class="ltr text-amber-300 font-extrabold">05:00</strong>
+          </div>
+        </div>
 
-      <div class="sanad-hero-grid">
-        <div class="sanad-route-box">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <strong style="color:#fde68a;font-size:14px;">1. اشتراك وتفعيل رقم جديد</strong>
-            <p style="margin:6px 0 0;font-size:12px;color:var(--text-muted);line-height:1.6;">
-              احصل على رقم هوية سند (8 أرقام تبدأ بـ 88) وفعّله برمز التحقق الرباعي للانتقال المباشر إلى البروتوكول.
-            </p>
+            <label class="text-xs text-slate-300" data-i18n="lblEnterOtp">أدخل رمز التحقق (4 أرقام)</label>
+            <input id="verifyOtpCodeInp" class="ltr" type="text" maxlength="4" placeholder="1234" />
           </div>
           <div>
-            <a class="sanad-link-btn gold" href="/onboarding" style="width:100%;">فتح بوابة الاشتراك (/onboarding)</a>
+            <label class="text-xs text-slate-300" data-i18n="lblIssuedCardPreview">البطاقة الصادرة بعد التحقق (تبدأ بـ 88)</label>
+            <div class="box mt-1.5 mb-0 py-2 px-3 flex items-center justify-between">
+              <strong id="issuedCardDisplay" class="ltr text-emerald-300 font-extrabold">بانتظار تأكيد الكود</strong>
+              <span id="issuedCardTierTxt" class="text-xs text-cyan-300"></span>
+            </div>
           </div>
         </div>
 
-        <div class="sanad-route-box">
-          <div>
-            <strong style="color:var(--accent-glow);font-size:14px;">2. الدخول إلى مساحة البروتوكول</strong>
-            <p style="margin:6px 0 0;font-size:12px;color:var(--text-muted);line-height:1.6;">
-              ادخل مباشرة إلى شاشة المراسلات وإرفاق الملفات ومساعد سند AI أو فتح مساحة العمل الفورية.
-            </p>
-          </div>
-          <div class="sanad-form-row" style="margin-top:0;">
-            <a class="sanad-link-btn" href="/client" style="flex:1;">شاشة البروتوكول (/client)</a>
-            <button id="sanad-enter-workspace-btn" class="sanad-btn sec" type="button">مساحة العمل الفورية</button>
-          </div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn ok" id="verifyAndIssueCardBtn" data-i18n="btnVerifyIssueEnter">تأكيد الكود وإصدار البطاقة والدخول</button>
         </div>
-      </div>
-
-      <div class="sanad-radio-strip">
-        <div>
-          <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;">بث دولي متواصل مدعوم بالذكاء الاصطناعي وتقنيات الأقمار الصناعية</div>
-          <div style="font-size:13.5px;font-weight:800;color:#f8fafc;margin-top:2px;" id="indexRadioName">راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية</div>
-        </div>
-        <div class="sanad-form-row" style="margin-top:0;">
-          <button id="indexRadioPlayBtn" class="sanad-btn" type="button" style="background:var(--ok);">بث دولي متواصل</button>
-          <button id="indexRadioStopBtn" class="sanad-btn danger" type="button">⏹ إيقاف</button>
-        </div>
-        <audio id="indexContinuousAudio" preload="auto" style="display:none;"></audio>
       </div>
     </section>
 
-    <!-- مساحة العمل الفورية -->
-    <main id="workspace-box" class="sanad-card hidden">
-      <div class="sanad-form-row" style="margin-top:0;margin-bottom:12px;">
-        <input id="workspace-search-input" class="sanad-input" type="text" placeholder="بحث سريع في الرسائل والمجموعات والجهات..." />
-        <a class="sanad-link-btn sec" href="/client">الانتقال إلى /client</a>
-      </div>
-
-      <nav class="sanad-tabs" aria-label="أقسام منظومة سند">
-        <button id="btn-chats" class="sanad-tab-btn active" data-pane="chats" type="button">
-          <span>💬</span><span>الدردشة</span>
-        </button>
-        <button id="btn-groups" class="sanad-tab-btn" data-pane="groups" type="button">
-          <span>👥</span><span>المجموعات</span>
-        </button>
-        <button id="btn-accounts" class="sanad-tab-btn" data-pane="accounts" type="button">
-          <span>🪪</span><span>الحسابات</span>
-        </button>
-        <button id="btn-contacts" class="sanad-tab-btn" data-pane="contacts" type="button">
-          <span>📇</span><span>الجهات</span>
-        </button>
-        <button id="btn-calls" class="sanad-tab-btn" data-pane="calls" type="button">
-          <span>📞</span><span>المكالمات</span>
-        </button>
-        <button id="btn-ai" class="sanad-tab-btn" data-pane="ai" type="button">
-          <span>🤖</span><span>الذكاء</span>
-        </button>
-      </nav>
-
-      <!-- تبويب الدردشة -->
-      <section id="pane-chats" class="sanad-pane active">
-        <div id="sanad-chat-feed" class="sanad-feed-list">لا توجد رسائل بعد. ابدأ المحادثة أو انتظر المزامنة الفورية.</div>
-        <div class="sanad-form-row">
-          <input id="msg-box-input" class="sanad-input" type="text" placeholder="اكتب رسالتك (عربي / English)..." />
-          <button id="sanad-send-msg-btn" class="sanad-btn" type="button">إرسال</button>
-        </div>
-      </section>
-
-      <!-- تبويب المجموعات -->
-      <section id="pane-groups" class="sanad-pane">
-        <div class="sanad-form-row">
-          <input id="g-name" class="sanad-input" type="text" placeholder="اسم المجموعة" />
-          <input id="g-members" class="sanad-input" type="text" placeholder="أعضاء إضافيون (أرقام أو أكواد 88... مفصولة بفاصلة)" />
-          <button id="sanad-create-group-btn" class="sanad-btn" type="button">إنشاء مجموعة</button>
-        </div>
-        <div id="sanad-groups-list" class="sanad-feed-list" style="margin-top:10px;">لا توجد مجموعات مسجلة حالياً.</div>
-      </section>
-
-      <!-- تبويب الحسابات -->
-      <section id="pane-accounts" class="sanad-pane">
-        <div class="sanad-form-row">
-          <input id="intl-phone-input" class="sanad-input" type="text" placeholder="رقم الجوال" />
-          <input id="otp-code-input" class="sanad-input" type="text" placeholder="أدخل رمز التفعيل (4 أرقام)" />
-          <button id="btn-gen-88" class="sanad-btn gold" type="button">+ توليد كود 88 (8 أرقام)</button>
-        </div>
-        <div id="sanad-account-info" class="sanad-feed-list" style="margin-top:10px;">الهوية النشطة: جاهزة للربط الفوري.</div>
-      </section>
-
-      <!-- تبويب الجهات -->
-      <section id="pane-contacts" class="sanad-pane">
-        <div class="sanad-form-row">
-          <input id="c-name" class="sanad-input" type="text" placeholder="اسم الشخص" />
-          <input id="c-id" class="sanad-input" type="text" placeholder="كود 88... أو رقم الجوال" />
-          <button id="sanad-add-contact-btn" class="sanad-btn" type="button">حفظ جهة اتصال</button>
-        </div>
-        <div id="sanad-contacts-list" class="sanad-feed-list" style="margin-top:10px;">لا توجد جهات محفوظة بعد.</div>
-      </section>
-
-      <!-- تبويب المكالمات -->
-      <section id="pane-calls" class="sanad-pane">
-        <div class="sanad-form-row">
-          <input id="call-input" class="sanad-input" type="text" placeholder="اكتب الكود أو الرقم أو الاسم..." />
-          <button id="sanad-audio-call-btn" class="sanad-btn" type="button">مكالمة صوتية</button>
-          <button id="sanad-video-call-btn" class="sanad-btn gold" type="button">مكالمة فيديو</button>
-        </div>
-        <div id="sanad-call-log" class="sanad-feed-list" style="margin-top:10px;">سجل المكالمات جاهز.</div>
-      </section>
-
-      <!-- تبويب الذكاء وسند AI -->
-      <section id="pane-ai" class="sanad-pane">
-        <div class="sanad-ai-banner">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="60" height="60" role="img" aria-label="سند AI">
-            <defs>
-              <linearGradient id="sanadAiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#0d8aff"/>
-                <stop offset="100%" stop-color="#004bb8"/>
-              </linearGradient>
-            </defs>
-            <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#sanadAiGrad)"/>
-            <circle cx="256" cy="238" r="124" fill="none" stroke="#ffffff" stroke-width="24"/>
-            <path d="M 194 246 L 238 290 L 322 196" fill="none" stroke="#ffffff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-            <text x="256" y="438" text-anchor="middle" fill="#ffffff" font-family="'IBM Plex Sans Arabic', 'Cairo', sans-serif" font-size="56" font-weight="700">سند AI</text>
-          </svg>
-          <div>
-            <div style="font-weight:800;font-size:14px;color:#e0f2fe;">مساعد سند AI • الإصدار v20.0.0</div>
-            <div style="font-size:12.5px;color:var(--text-muted);">تحسين النصوص، الترجمة الفورية، وتلخيص المحادثات داخل منظومة سند.</div>
+    <div id="clientAppShell">
+      <section id="view-chats" class="card">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabChats">المحادثات</h2>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadAudioCallBtn" data-i18n="btnAudioCall">مكالمة صوتية</button>
+            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadVideoCallBtn" data-i18n="btnVideoCall">مكالمة فيديو</button>
+            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مجموعة</button>
           </div>
         </div>
 
-        <div class="sanad-form-row">
-          <input id="ai-q" class="sanad-input" type="text" placeholder="اسأل أو اكتب نصاً لتحسينه أو ترجمته..." />
-          <button id="sanad-ai-run-btn" class="sanad-btn" type="button">إرسال</button>
+        <div class="mb-2.5">
+          <input id="searchChatsInp" type="search" placeholder="بحث في المحادثات والمجموعات..." class="mt-0" />
         </div>
-        <div id="sanad-ai-output" class="sanad-feed-list" style="margin-top:10px;">مساعد سند AI جاهز لخدمتك.</div>
+
+        <div id="newGroupBox" class="box hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="newGroupNameInp" type="text" placeholder="اسم المجموعة" />
+            <input id="newGroupMembersInp" class="ltr" type="text" placeholder="أرقام الأعضاء (88...)" />
+          </div>
+          <div class="flex gap-2 mt-2.5">
+            <button type="button" class="btn ok" id="createGroupBtn" data-i18n="btnCreateGroup">إنشاء المجموعة</button>
+            <button type="button" class="btn sec" id="cancelGroupBtn" data-i18n="btnCancel">إلغاء</button>
+          </div>
+        </div>
+
+        <div class="chat-layout">
+          <div class="list-box" id="peersListBox"></div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5 text-[13px]">
+              <strong id="activePeerName" class="text-cyan-300">المجموعة العامة لسند</strong>
+              <span class="text-[11px] text-emerald-300" id="activePeerMeta">✓ شخط إرسال • ✓✓ رمادي استلام • ✓✓ أزرق قراءة</span>
+            </div>
+
+            <div class="feed-box" id="chatMessagesBox"></div>
+
+            <input id="chatAttachInput" type="file" class="hidden" />
+            <div id="chatAttachPreview" class="box hidden mt-2 mb-1.5 py-2 px-3 flex items-center justify-between gap-2">
+              <span id="chatAttachLabel" class="text-xs text-cyan-200"></span>
+              <button type="button" class="btn sec text-[11px] py-1 px-2" id="clearChatAttachBtn" data-i18n="btnRemove">إزالة</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 mt-2.5">
+              <input id="chatTextInp" type="text" placeholder="اكتب رسالتك..." class="flex-1 min-w-[180px] mt-0" />
+              <button type="button" class="btn sec" id="pickChatAttachBtn" data-i18n="btnFile">ملف</button>
+              <button type="button" class="btn ok" id="sendChatBtn" data-i18n="btnSend">إرسال</button>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <!-- حاوية رادار سند العالمي -->
-      <div id="sanadGlobalServicesContainer"></div>
-    </main>
-  </div>
+      <section id="view-calls" class="card hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabCalls">المكالمات</h2>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="importPhoneContactsBtn" data-i18n="btnImportDeviceContacts">استيراد من أسماء الجوال</button>
+            <input id="deviceContactsFileInp" type="file" accept=".vcf,text/vcard,text/csv,text/plain" class="hidden" />
+          </div>
+        </div>
 
-  <div id="sanad-toast" class="sanad-toast hidden"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblTargetNumber">الرقم المطلوب</label>
+            <input id="callTargetInp" class="ltr" type="text" placeholder="88..." />
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lblCallKind">نوع المكالمة</label>
+            <select id="callTypeSel">
+              <option value="صوتية">مكالمة صوتية</option>
+              <option value="مرئية">مكالمة فيديو</option>
+              <option value="فويب VOIP">مكالمة فويب VOIP</option>
+            </select>
+          </div>
+        </div>
 
-  <!-- تهيئة حالة سند الأساسية -->
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn ok" id="startCallBtn" data-i18n="btnStartCall">بدء المكالمة</button>
+          <button type="button" class="btn danger" id="endCallBtn" data-i18n="btnEndCall">إنهاء المكالمة</button>
+          <button type="button" class="btn sec" id="clearCallsBtn" data-i18n="btnClearLog">مسح السجل</button>
+        </div>
+
+        <div class="box mt-3 text-cyan-300 flex items-center justify-between gap-2">
+          <span id="callStatusBox">جاهز للمكالمات الصوتية والمرئية.</span>
+          <span id="callTimerBadge" class="ltr font-extrabold text-emerald-300">00:00</span>
+        </div>
+
+        <div class="box border-cyan-400/30">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <strong class="text-xs text-cyan-300" data-i18n="lblLocalContacts">أسماء جوالك المحلية (محفوظة على جهازك فقط)</strong>
+            <span class="text-[11px] text-slate-400" id="localContactsCount">0 اسم</span>
+          </div>
+          <div id="localContactsList" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
+
+        <div class="box mb-0" id="callHistoryBox">سجل المكالمات سيظهر هنا.</div>
+      </section>
+
+      <section id="view-business" class="card hidden">
+        <h2 class="text-[15px] font-extrabold text-amber-300 m-0 mb-2.5" data-i18n="tabBusiness">الأعمال</h2>
+
+        <div class="box border-amber-400/35">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <strong class="text-sm text-amber-300" data-i18n="bizSuiteTitle">جناح الأعمال والخدمات</strong>
+              <div class="text-xs text-slate-300 mt-0.5" data-i18n="bizSuiteSub">متابعة الحسابات والفئات والعمليات والخدمات</div>
+            </div>
+            <button type="button" class="btn gold" id="generateBizReportBtn" data-i18n="btnBizSummary">ملخص الخدمات</button>
+          </div>
+          <div id="bizExecutiveBox" class="text-xs text-emerald-200 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800">
+            جاهز لعرض ملخص الحسابات والخدمات.
+          </div>
+        </div>
+
+        <div class="box border-cyan-400/35">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <strong class="text-sm text-cyan-300" data-i18n="bizBourseTitle">البورصة والأسواق</strong>
+            <button type="button" class="btn sec text-xs py-1 px-2.5" id="refreshMarketsBtn" data-i18n="btnRefresh">تحديث</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs" id="businessMarketsGrid"></div>
+        </div>
+
+        <div class="box border-emerald-400/35 mb-0">
+          <strong class="text-sm text-emerald-300 block mb-2" data-i18n="bizTravelTitle">حجز السفر والطيران</strong>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="text-xs text-slate-300" data-i18n="lblFrom">من</label>
+              <input id="flightFromInp" type="text" placeholder="عدن / الرياض" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300" data-i18n="lblTo">إلى</label>
+              <input id="flightToInp" type="text" placeholder="دبي / القاهرة" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300" data-i18n="lblClass">الدرجة</label>
+              <select id="flightClassSel">
+                <option value="رجال الأعمال">رجال الأعمال</option>
+                <option value="السياحية">السياحية</option>
+                <option value="طيران خاص">طيران خاص</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 mt-3">
+            <button type="button" class="btn ok" id="searchFlightBtn" data-i18n="btnSearchFlight">بحث رحلة</button>
+          </div>
+          <div id="flightResultBox" class="text-xs text-cyan-200 mt-2.5"></div>
+        </div>
+      </section>
+
+      <section id="view-ai" class="card hidden">
+        <h2 class="text-[15px] font-extrabold text-cyan-300 m-0 mb-2.5" data-i18n="tabAi">سند AI</h2>
+        <div class="feed-box" id="aiChatFeed"></div>
+        <div class="flex flex-wrap items-center gap-2 mt-2.5">
+          <input id="aiPromptInp" type="text" placeholder="اكتب رسالتك..." class="flex-1 min-w-[180px] mt-0" />
+          <button type="button" class="btn sec" id="translateAiBtn" data-i18n="btnTranslate">ترجمة</button>
+          <button type="button" class="btn ok" id="askAiBtn" data-i18n="btnSend">إرسال</button>
+        </div>
+      </section>
+
+      <section id="view-settings" class="card hidden">
+        <h2 class="text-[15px] font-extrabold text-cyan-300 m-0 mb-2.5" data-i18n="tabSettings">الإعدادات</h2>
+
+        <div class="box border-amber-400/35">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <strong class="text-sm text-amber-300">
+              <span data-i18n="lblLinkedAccounts">الحسابات والبطاقات</span> (<span id="accountsCountLabel">1 / 10</span>)
+            </strong>
+            <button type="button" class="btn sec text-xs py-1 px-2.5" id="openOnboardingFromSettingsBtn" data-i18n="btnNewRegistration">تسجيل اشتراك جديد</button>
+          </div>
+
+          <div class="flex flex-wrap gap-2 mb-3" id="accountsSwitcherBar"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="addAccNameInp" type="text" placeholder="اسم الحساب أو البطاقة" />
+            <input id="addAccNumInp" class="ltr" type="text" maxlength="8" placeholder="88... أو توليد تلقائي" />
+            <select id="addAccTierSel">
+              <option value="POP">فئة الدولار ($1 -> 881...)</option>
+              <option value="BET">الفئة الثانية ($2.5 -> 882...)</option>
+              <option value="T3">فئة الخمسة ($5 -> 888...)</option>
+              <option value="VIP">فئة الفويب / VIP ($10 -> 8888...)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap gap-2 mt-2.5">
+            <button type="button" class="btn ok" id="addAccountBtn" data-i18n="btnAddCard">إضافة وتفعيل بطاقة</button>
+            <button type="button" class="btn danger" id="removeCurrentAccBtn" data-i18n="btnDeleteCard">حذف الحساب المحدد</button>
+          </div>
+          <div id="accountsManageMsg" class="text-xs text-emerald-300 mt-2"></div>
+        </div>
+
+        <div class="box border-cyan-400/35">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs text-slate-300" data-i18n="lblLanguage">اللغة الدولية للنظام</label>
+              <select id="settingsLangSel">
+                <option value="ar">العربية (Arabic)</option>
+                <option value="en">الإنجليزية (English)</option>
+                <option value="zh">الصينية (中文)</option>
+                <option value="fr">الفرنسية (Français)</option>
+                <option value="es">الإسبانية (Español)</option>
+                <option value="ru">الروسية (Русский)</option>
+                <option value="tr">التركية (Türkçe)</option>
+                <option value="hi">الهندية (हिन्दी)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs text-slate-300" data-i18n="lblUpdatesAndShare">التحديثات ومشاركة البرنامج</label>
+              <div class="flex flex-wrap gap-2 mt-1.5">
+                <button type="button" class="btn sec text-xs" id="checkUpdateBtn" data-i18n="btnCheckUpdate">تحديث النظام</button>
+                <button type="button" class="btn ok text-xs" id="shareAppBtn" data-i18n="btnShareApp">مشاركة الرابط والأيقونة</button>
+              </div>
+            </div>
+          </div>
+          <div id="updateShareStatus" class="text-xs text-cyan-200 mt-2.5">
+            الإصدار الحالي جاهز • رابط المشاركة والأيقونة مفعّل تلقائياً.
+          </div>
+        </div>
+
+        <div class="box border-cyan-400/35">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <strong class="text-sm text-cyan-300" id="activeStationTitle">راديو سند -- البث المتواصل</strong>
+              <div class="text-xs text-slate-300 mt-0.5" id="activeStationSub">بث متواصل عبر منظومة سند</div>
+            </div>
+            <button type="button" class="btn ok" id="toggleRadioBtn">تشغيل البث</button>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-2" id="radioStationsBar">
+            <button type="button" class="chip active" data-station="sanad-main-wave">راديو سند</button>
+            <button type="button" class="chip" data-station="sanad-quran-makkah">القرآن -- مكة</button>
+            <button type="button" class="chip" data-station="sanad-quran-cairo">القرآن -- القاهرة</button>
+          </div>
+          <div class="text-xs text-emerald-300 mt-2" id="radioStateText">البث متوقف حالياً</div>
+        </div>
+
+        <div class="box border-emerald-400/35 mb-0">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+            <div>
+              <label class="text-xs text-slate-300" data-i18n="lblRegionWeatherPrayer">المنطقة للطقس ومواقيت الصلاة</label>
+              <select id="regionSelect">
+                <option value="ye-hadhramaut">وادي العين وحضرموت -- اليمن</option>
+                <option value="ye-sanaa">صنعاء وعدن -- اليمن</option>
+                <option value="sa-riyadh">الرياض وجدة -- السعودية</option>
+                <option value="ae-dubai">دبي وأبوظبي -- الإمارات</option>
+                <option value="eg-cairo">القاهرة -- مصر</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs text-slate-300" data-i18n="lblWeather">الطقس</label>
+              <div class="box mt-1.5 mb-0 text-cyan-200" id="settingsWeatherBox"></div>
+            </div>
+          </div>
+          <div class="text-xs text-slate-300">
+            <strong class="text-emerald-300 block mb-1" data-i18n="lblPrayerTimes">مواقيت الصلاة:</strong>
+            <div id="settingsPrayerBox" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav id="bottomNav" class="bottom-nav" aria-label="التنقل الرئيسي">
+    <button type="button" class="tab-btn active" data-view="view-chats" data-i18n="tabChats">المحادثات</button>
+    <button type="button" class="tab-btn" data-view="view-calls" data-i18n="tabCalls">المكالمات</button>
+    <button type="button" class="tab-btn" data-view="view-business" data-i18n="tabBusiness">الأعمال</button>
+    <button type="button" class="tab-btn" data-view="view-ai" data-i18n="tabAi">سند AI</button>
+    <button type="button" class="tab-btn" data-view="view-settings" data-i18n="tabSettings">الإعدادات</button>
+  </nav>
+
   <script>
     (() => {
       'use strict';
 
-      const STORAGE_STATE_KEY = 'sanad_workspace_state_v20_0';
-      const listeners = new Set();
+      const MAX_ACCOUNTS = 10;
+      const OTP_TTL_SEC = 5 * 60;
+      const STORAGE_KEY = 'sanad_unified_system_v22_public';
+      const DEFAULT_MEMBER_NAME = 'مشترك سند';
 
-      function escapeHtml(raw) {
-        return String(raw === undefined || raw === null ? '' : raw).replace(/[&<>"']/g, (c) => ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;'
+      const I18N = {
+        ar: {
+          dir: 'rtl',
+          appTitle: 'سند -- SANAD',
+          btnSubscribe: 'الاشتراك',
+          btnDirectEnter: 'دخول مباشر',
+          onboardHeading: 'تسجيل الاشتراك، رمز التحقق، وإصدار البطاقة (88...)',
+          onboardSub: 'أدخل بياناتك واختر الدولة والفئة، ثم اطلب رمز التحقق (4 أرقام لمدة 5 دقائق) وأكّده ليصدر رقم بطاقتك (8 أرقام يبدأ بـ 88).',
+          tierDollar: 'فئة الدولار ($1)',
+          tierSecond: 'الفئة الثانية ($2.5)',
+          tierFive: 'فئة الخمسة ($5)',
+          tierVoip: 'فئة الفويب / VIP ($10)',
+          lblFirstName: 'الاسم',
+          lblFatherName: 'الأب',
+          lblGrandName: 'الجد',
+          lblLastName: 'اللقب',
+          lblEmail: 'الإيميل',
+          lblPhone: 'الرقم',
+          lblCountry: 'الدولة',
+          lblOtpChannel: 'قناة وصول الكود',
+          btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
+          btnResendOtp: 'إعادة إرسال / تمديد 5 دقائق',
+          lblRemaining: 'المتبقي: ',
+          lblEnterOtp: 'أدخل رمز التحقق (4 أرقام)',
+          lblIssuedCardPreview: 'البطاقة الصادرة بعد التحقق (تبدأ بـ 88)',
+          btnVerifyIssueEnter: 'تأكيد الكود وإصدار البطاقة والدخول',
+          tabChats: 'المحادثات',
+          tabCalls: 'المكالمات',
+          tabBusiness: 'الأعمال',
+          tabAi: 'سند AI',
+          tabSettings: 'الإعدادات',
+          btnAudioCall: 'مكالمة صوتية',
+          btnVideoCall: 'مكالمة فيديو',
+          btnNewGroup: '+ مجموعة',
+          btnCreateGroup: 'إنشاء المجموعة',
+          btnCancel: 'إلغاء',
+          btnRemove: 'إزالة',
+          btnFile: 'ملف',
+          btnSend: 'إرسال',
+          btnImportDeviceContacts: 'استيراد من أسماء الجوال',
+          lblTargetNumber: 'الرقم المطلوب',
+          lblCallKind: 'نوع المكالمة',
+          btnStartCall: 'بدء المكالمة',
+          btnEndCall: 'إنهاء المكالمة',
+          btnClearLog: 'مسح السجل',
+          lblLocalContacts: 'أسماء جوالك المحلية (محفوظة على جهازك فقط)',
+          bizSuiteTitle: 'جناح الأعمال والخدمات',
+          bizSuiteSub: 'متابعة الحسابات والفئات والعمليات والخدمات',
+          btnBizSummary: 'ملخص الخدمات',
+          bizBourseTitle: 'البورصة والأسواق',
+          btnRefresh: 'تحديث',
+          bizTravelTitle: 'حجز السفر والطيران',
+          lblFrom: 'من',
+          lblTo: 'إلى',
+          lblClass: 'الدرجة',
+          btnSearchFlight: 'بحث رحلة',
+          btnTranslate: 'ترجمة',
+          lblLinkedAccounts: 'الحسابات والبطاقات',
+          btnNewRegistration: 'تسجيل اشتراك جديد',
+          btnAddCard: 'إضافة وتفعيل بطاقة',
+          btnDeleteCard: 'حذف الحساب المحدد',
+          lblLanguage: 'اللغة الدولية للنظام',
+          lblUpdatesAndShare: 'التحديثات ومشاركة البرنامج',
+          btnCheckUpdate: 'تحديث النظام',
+          btnShareApp: 'مشاركة الرابط والأيقونة',
+          lblRegionWeatherPrayer: 'المنطقة للطقس ومواقيت الصلاة',
+          lblWeather: 'الطقس',
+          lblPrayerTimes: 'مواقيت الصلاة:'
+        },
+        en: {
+          dir: 'ltr',
+          appTitle: 'SANAD -- سند',
+          btnSubscribe: 'Subscribe',
+          btnDirectEnter: 'Direct Enter',
+          onboardHeading: 'Registration, OTP Verification & Card Issuance (88...)',
+          onboardSub: 'Enter your details, select country and tier, request your 4-digit OTP (5 minutes), and verify to issue your 8-digit 88-prefixed card.',
+          tierDollar: '$1 Tier',
+          tierSecond: '$2.5 Tier',
+          tierFive: '$5 Tier',
+          tierVoip: 'VOIP / VIP ($10)',
+          lblFirstName: 'First Name',
+          lblFatherName: 'Father Name',
+          lblGrandName: 'Grandfather',
+          lblLastName: 'Family Name',
+          lblEmail: 'Email',
+          lblPhone: 'Phone Number',
+          lblCountry: 'Country',
+          lblOtpChannel: 'OTP Delivery Channel',
+          btnRequestOtp: 'Request OTP (5 min)',
+          btnResendOtp: 'Resend / Extend 5 min',
+          lblRemaining: 'Remaining: ',
+          lblEnterOtp: 'Enter 4-digit OTP',
+          lblIssuedCardPreview: 'Issued 88 Card After Verification',
+          btnVerifyIssueEnter: 'Verify OTP, Issue Card & Enter',
+          tabChats: 'Chats',
+          tabCalls: 'Calls',
+          tabBusiness: 'Business',
+          tabAi: 'Sanad AI',
+          tabSettings: 'Settings',
+          btnAudioCall: 'Voice Call',
+          btnVideoCall: 'Video Call',
+          btnNewGroup: '+ Group',
+          btnCreateGroup: 'Create Group',
+          btnCancel: 'Cancel',
+          btnRemove: 'Remove',
+          btnFile: 'File',
+          btnSend: 'Send',
+          btnImportDeviceContacts: 'Import Phone Contacts',
+          lblTargetNumber: 'Target Number',
+          lblCallKind: 'Call Type',
+          btnStartCall: 'Start Call',
+          btnEndCall: 'End Call',
+          btnClearLog: 'Clear Log',
+          lblLocalContacts: 'Local Device Contacts (Stored locally on your phone)',
+          bizSuiteTitle: 'Business & Services Suite',
+          bizSuiteSub: 'Manage accounts, tiers, and commercial operations',
+          btnBizSummary: 'Services Summary',
+          bizBourseTitle: 'Bourse & Markets',
+          btnRefresh: 'Refresh',
+          bizTravelTitle: 'Flight & Travel Booking',
+          lblFrom: 'From',
+          lblTo: 'To',
+          lblClass: 'Class',
+          btnSearchFlight: 'Search Flight',
+          btnTranslate: 'Translate',
+          lblLinkedAccounts: 'Linked Accounts & Cards',
+          btnNewRegistration: 'New Registration',
+          btnAddCard: 'Add & Activate Card',
+          btnDeleteCard: 'Remove Account',
+          lblLanguage: 'System Language',
+          lblUpdatesAndShare: 'Updates & Share',
+          btnCheckUpdate: 'Check Update',
+          btnShareApp: 'Share Link & Icon',
+          lblRegionWeatherPrayer: 'Region for Weather & Prayer Times',
+          lblWeather: 'Weather',
+          lblPrayerTimes: 'Prayer Times:'
+        },
+        zh: {
+          dir: 'ltr',
+          appTitle: 'SANAD -- 圣奈德系统',
+          btnSubscribe: '订阅',
+          btnDirectEnter: '直接进入',
+          onboardHeading: '注册、验证码与发卡（88开头）',
+          onboardSub: '填写信息、国家和等级，获取5分钟4位验证码并核验后生成8位88号卡。',
+          tierDollar: '$1 档位',
+          tierSecond: '$2.5 档位',
+          tierFive: '$5 档位',
+          tierVoip: 'VOIP / VIP ($10)',
+          lblFirstName: '名',
+          lblFatherName: '父名',
+          lblGrandName: '祖父名',
+          lblLastName: '姓氏',
+          lblEmail: '邮箱',
+          lblPhone: '号码',
+          lblCountry: '国家',
+          lblOtpChannel: '验证码发送方式',
+          btnRequestOtp: '请求验证码（5分钟）',
+          btnResendOtp: '重发 / 延长5分钟',
+          lblRemaining: '剩余时间：',
+          lblEnterOtp: '输入4位验证码',
+          lblIssuedCardPreview: '验证后签发的88号卡',
+          btnVerifyIssueEnter: '验证并发卡进入',
+          tabChats: '聊天',
+          tabCalls: '通话',
+          tabBusiness: '商务',
+          tabAi: 'Sanad AI',
+          tabSettings: '设置',
+          btnAudioCall: '语音通话',
+          btnVideoCall: '视频通话',
+          btnNewGroup: '+ 群组',
+          btnCreateGroup: '创建群组',
+          btnCancel: '取消',
+          btnRemove: '移除',
+          btnFile: '文件',
+          btnSend: '发送',
+          btnImportDeviceContacts: '导入手机联系人',
+          lblTargetNumber: '目标号码',
+          lblCallKind: '通话类型',
+          btnStartCall: '开始通话',
+          btnEndCall: '结束通话',
+          btnClearLog: '清空记录',
+          lblLocalContacts: '本地手机联系人（仅保存在本机）',
+          bizSuiteTitle: '商务与服务中心',
+          bizSuiteSub: '管理账户、档位与商业服务',
+          btnBizSummary: '服务摘要',
+          bizBourseTitle: '行情与市场',
+          btnRefresh: '刷新',
+          bizTravelTitle: '差旅与机票预订',
+          lblFrom: '出发地',
+          lblTo: '目的地',
+          lblClass: '舱位',
+          btnSearchFlight: '查询航班',
+          btnTranslate: '翻译',
+          lblLinkedAccounts: '已关联账户与号卡',
+          btnNewRegistration: '新建注册',
+          btnAddCard: '添加并激活号卡',
+          btnDeleteCard: '删除当前账户',
+          lblLanguage: '系统语言',
+          lblUpdatesAndShare: '更新与分享',
+          btnCheckUpdate: '检查更新',
+          btnShareApp: '分享链接与图标',
+          lblRegionWeatherPrayer: '天气与礼拜时间地区',
+          lblWeather: '天气',
+          lblPrayerTimes: '礼拜时间：'
+        },
+        fr: {
+          dir: 'ltr',
+          appTitle: 'SANAD -- Système',
+          btnSubscribe: 'Inscription',
+          btnDirectEnter: 'Entrée directe',
+          onboardHeading: 'Inscription, Code OTP et Carte (88...)',
+          onboardSub: 'Renseignez vos informations, pays et formule, vérifiez le code OTP (5 min) pour émettre votre carte à 8 chiffres (88...).',
+          tierDollar: 'Formule $1',
+          tierSecond: 'Formule $2.5',
+          tierFive: 'Formule $5',
+          tierVoip: 'VOIP / VIP ($10)',
+          lblFirstName: 'Prénom',
+          lblFatherName: 'Père',
+          lblGrandName: 'Grand-père',
+          lblLastName: 'Nom',
+          lblEmail: 'E-mail',
+          lblPhone: 'Numéro',
+          lblCountry: 'Pays',
+          lblOtpChannel: 'Canal du code',
+          btnRequestOtp: 'Demander code (5 min)',
+          btnResendOtp: 'Renvoyer / +5 min',
+          lblRemaining: 'Restant : ',
+          lblEnterOtp: 'Code OTP (4 chiffres)',
+          lblIssuedCardPreview: 'Carte 88 émise après vérification',
+          btnVerifyIssueEnter: 'Vérifier, émettre et entrer',
+          tabChats: 'Discussions',
+          tabCalls: 'Appels',
+          tabBusiness: 'Affaires',
+          tabAi: 'Sanad AI',
+          tabSettings: 'Paramètres',
+          btnAudioCall: 'Appel audio',
+          btnVideoCall: 'Appel vidéo',
+          btnNewGroup: '+ Groupe',
+          btnCreateGroup: 'Créer groupe',
+          btnCancel: 'Annuler',
+          btnRemove: 'Retirer',
+          btnFile: 'Fichier',
+          btnSend: 'Envoyer',
+          btnImportDeviceContacts: 'Contacts du téléphone',
+          lblTargetNumber: 'Numéro cible',
+          lblCallKind: 'Type d’appel',
+          btnStartCall: 'Démarrer',
+          btnEndCall: 'Terminer',
+          btnClearLog: 'Effacer',
+          lblLocalContacts: 'Contacts locaux de l’appareil',
+          bizSuiteTitle: 'Espace Affaires & Services',
+          bizSuiteSub: 'Comptes, formules et opérations commerciales',
+          btnBizSummary: 'Résumé services',
+          bizBourseTitle: 'Bourse & Marchés',
+          btnRefresh: 'Actualiser',
+          bizTravelTitle: 'Voyages & Vols',
+          lblFrom: 'De',
+          lblTo: 'Vers',
+          lblClass: 'Classe',
+          btnSearchFlight: 'Rechercher vol',
+          btnTranslate: 'Traduire',
+          lblLinkedAccounts: 'Comptes & Cartes liés',
+          btnNewRegistration: 'Nouvelle inscription',
+          btnAddCard: 'Ajouter carte',
+          btnDeleteCard: 'Supprimer compte',
+          lblLanguage: 'Langue du système',
+          lblUpdatesAndShare: 'Mises à jour & Partage',
+          btnCheckUpdate: 'Mise à jour',
+          btnShareApp: 'Partager lien & icône',
+          lblRegionWeatherPrayer: 'Région météo & prières',
+          lblWeather: 'Météo',
+          lblPrayerTimes: 'Heures de prière :'
+        },
+        es: {
+          dir: 'ltr',
+          appTitle: 'SANAD -- Sistema',
+          btnSubscribe: 'Registro',
+          btnDirectEnter: 'Entrar directo',
+          onboardHeading: 'Registro, Código OTP y Tarjeta (88...)',
+          onboardSub: 'Completa tus datos, país y plan, valida el código de 5 minutos y emite tu tarjeta de 8 dígitos iniciada en 88.',
+          tierDollar: 'Plan $1',
+          tierSecond: 'Plan $2.5',
+          tierFive: 'Plan $5',
+          tierVoip: 'VOIP / VIP ($10)',
+          lblFirstName: 'Nombre',
+          lblFatherName: 'Padre',
+          lblGrandName: 'Abuelo',
+          lblLastName: 'Apellido',
+          lblEmail: 'Correo',
+          lblPhone: 'Número',
+          lblCountry: 'País',
+          lblOtpChannel: 'Canal del código',
+          btnRequestOtp: 'Pedir código (5 min)',
+          btnResendOtp: 'Reenviar / +5 min',
+          lblRemaining: 'Restante: ',
+          lblEnterOtp: 'Código OTP (4 dígitos)',
+          lblIssuedCardPreview: 'Tarjeta 88 emitida tras verificar',
+          btnVerifyIssueEnter: 'Verificar, emitir y entrar',
+          tabChats: 'Chats',
+          tabCalls: 'Llamadas',
+          tabBusiness: 'Negocios',
+          tabAi: 'Sanad AI',
+          tabSettings: 'Ajustes',
+          btnAudioCall: 'Llamada voz',
+          btnVideoCall: 'Videollamada',
+          btnNewGroup: '+ Grupo',
+          btnCreateGroup: 'Crear grupo',
+          btnCancel: 'Cancelar',
+          btnRemove: 'Quitar',
+          btnFile: 'Archivo',
+          btnSend: 'Enviar',
+          btnImportDeviceContacts: 'Contactos del teléfono',
+          lblTargetNumber: 'Número destino',
+          lblCallKind: 'Tipo llamada',
+          btnStartCall: 'Iniciar',
+          btnEndCall: 'Finalizar',
+          btnClearLog: 'Limpiar',
+          lblLocalContacts: 'Contactos locales del teléfono',
+          bizSuiteTitle: 'Suite de Negocios y Servicios',
+          bizSuiteSub: 'Cuentas, planes y operaciones comerciales',
+          btnBizSummary: 'Resumen servicios',
+          bizBourseTitle: 'Bolsa y Mercados',
+          btnRefresh: 'Actualizar',
+          bizTravelTitle: 'Viajes y Vuelos',
+          lblFrom: 'Origen',
+          lblTo: 'Destino',
+          lblClass: 'Clase',
+          btnSearchFlight: 'Buscar vuelo',
+          btnTranslate: 'Traducir',
+          lblLinkedAccounts: 'Cuentas y Tarjetas vinculadas',
+          btnNewRegistration: 'Nuevo registro',
+          btnAddCard: 'Añadir tarjeta',
+          btnDeleteCard: 'Eliminar cuenta',
+          lblLanguage: 'Idioma del sistema',
+          lblUpdatesAndShare: 'Actualizaciones y Compartir',
+          btnCheckUpdate: 'Actualizar',
+          btnShareApp: 'Compartir enlace e ícono',
+          lblRegionWeatherPrayer: 'Región clima y oración',
+          lblWeather: 'Clima',
+          lblPrayerTimes: 'Horas de oración:'
+        },
+        ru: {
+          dir: 'ltr',
+          appTitle: 'SANAD -- Система',
+          btnSubscribe: 'Регистрация',
+          btnDirectEnter: 'Вход',
+          onboardHeading: 'Регистрация, код OTP и карта (88...)',
+          onboardSub: 'Укажите данные, страну и тариф, подтвердите 4-значный код (5 мин) и получите 8-значную карту на 88.',
+          tierDollar: 'Тариф $1',
+          tierSecond: 'Тариф $2.5',
+          tierFive: 'Тариф $5',
+          tierVoip: 'VOIP / VIP ($10)',
+          lblFirstName: 'Имя',
+          lblFatherName: 'Отчество/Отец',
+          lblGrandName: 'Дед',
+          lblLastName: 'Фамилия',
+          lblEmail: 'Email',
+          lblPhone: 'Номер',
+          lblCountry: 'Страна',
+          lblOtpChannel: 'Канал кода',
+          btnRequestOtp: 'Запросить код (5 мин)',
+          btnResendOtp: 'Повтор / +5 мин',
+          lblRemaining: 'Осталось: ',
+          lblEnterOtp: 'Код OTP (4 цифры)',
+          lblIssuedCardPreview: 'Карта 88 после проверки',
+          btnVerifyIssueEnter: 'Подтвердить, выдать и войти',
+          tabChats: 'Чаты',
+          tabCalls: 'Звонки',
+          tabBusiness: 'Бизнес',
+          tabAi: 'Sanad AI',
+          tabSettings: 'Настройки',
+          btnAudioCall: 'Аудиозвонок',
+          btnVideoCall: 'Видеозвонок',
+          btnNewGroup: '+ Группа',
+          btnCreateGroup: 'Создать группу',
+          btnCancel: 'Отмена',
+          btnRemove: 'Убрать',
+          btnFile: 'Файл',
+          btnSend: 'Отправить',
+          btnImportDeviceContacts: 'Контакты телефона',
+          lblTargetNumber: 'Номер',
+          lblCallKind: 'Тип вызова',
+          btnStartCall: 'Позвонить',
+          btnEndCall: 'Завершить',
+          btnClearLog: 'Очистить',
+          lblLocalContacts: 'Локальные контакты устройства',
+          bizSuiteTitle: 'Бизнес и сервисы',
+          bizSuiteSub: 'Аккаунты, тарифы и деловые сервисы',
+          btnBizSummary: 'Сводка сервисов',
+          bizBourseTitle: 'Биржа и рынки',
+          btnRefresh: 'Обновить',
+          bizTravelTitle: 'Поездки и рейсы',
+          lblFrom: 'Откуда',
+          lblTo: 'Куда',
+          lblClass: 'Класс',
+          btnSearchFlight: 'Найти рейс',
+          btnTranslate: 'Перевод',
+          lblLinkedAccounts: 'Привязанные аккаунты и карты',
+          btnNewRegistration: 'Новая регистрация',
+          btnAddCard: 'Добавить карту',
+          btnDeleteCard: 'Удалить аккаунт',
+          lblLanguage: 'Язык системы',
+          lblUpdatesAndShare: 'Обновления и Поделиться',
+          btnCheckUpdate: 'Проверить обновление',
+          btnShareApp: 'Поделиться ссылкой и иконкой',
+          lblRegionWeatherPrayer: 'Регион погоды и молитв',
+          lblWeather: 'Погода',
+          lblPrayerTimes: 'Время молитв:'
+        },
+        tr: {
+          dir: 'ltr',
+          appTitle: 'SANAD -- Sistem',
+          btnSubscribe: 'Kayıt',
+          btnDirectEnter: 'Doğrudan Giriş',
+          onboardHeading: 'Kayıt, OTP Kodu ve Kart (88...)',
+          onboardSub: 'Bilgilerinizi, ülkeyi ve paketi girin; 5 dakikalık 4 haneli kodu onaylayıp 88 ile başlayan 8 haneli kartınızı alın.',
+          tierDollar: '$1 Paketi',
+          tierSecond: '$2.5 Paketi',
+          tierFive: '$5 Paketi',
+          tierVoip: 'VOIP / VIP ($10)',
+          lblFirstName: 'Ad',
+          lblFatherName: 'Baba Adı',
+          lblGrandName: 'Dede Adı',
+          lblLastName: 'Soyad',
+          lblEmail: 'E-posta',
+          lblPhone: 'Numara',
+          lblCountry: 'Ülke',
+          lblOtpChannel: 'Kod Kanalı',
+          btnRequestOtp: 'Kod İste (5 dk)',
+          btnResendOtp: 'Yenile / +5 dk',
+          lblRemaining: 'Kalan: ',
+          lblEnterOtp: '4 Haneli OTP Kodu',
+          lblIssuedCardPreview: 'Doğrulama Sonrası 88 Kartı',
+          btnVerifyIssueEnter: 'Doğrula, Kart Ver ve Gir',
+          tabChats: 'Sohbetler',
+          tabCalls: 'Aramalar',
+          tabBusiness: 'İş Dünyası',
+          tabAi: 'Sanad AI',
+          tabSettings: 'Ayarlar',
+          btnAudioCall: 'Sesli Arama',
+          btnVideoCall: 'Görüntülü Arama',
+          btnNewGroup: '+ Grup',
+          btnCreateGroup: 'Grup Oluştur',
+          btnCancel: 'İptal',
+          btnRemove: 'Kaldır',
+          btnFile: 'Dosya',
+          btnSend: 'Gönder',
+          btnImportDeviceContacts: 'Telefon Rehberi',
+          lblTargetNumber: 'Hedef Numara',
+          lblCallKind: 'Arama Türü',
+          btnStartCall: 'Aramayı Başlat',
+          btnEndCall: 'Bitir',
+          btnClearLog: 'Temizle',
+          lblLocalContacts: 'Cihaz Rehberi (Yalnızca telefonunuzda)',
+          bizSuiteTitle: 'İş ve Hizmet Merkezi',
+          bizSuiteSub: 'Hesaplar, paketler ve ticari işlemler',
+          btnBizSummary: 'Hizmet Özeti',
+          bizBourseTitle: 'Borsa ve Piyasalar',
+          btnRefresh: 'Yenile',
+          bizTravelTitle: 'Seyahat ve Uçuş',
+          lblFrom: 'Nereden',
+          lblTo: 'Nereye',
+          lblClass: 'Sınıf',
+          btnSearchFlight: 'Uçuş Ara',
+          btnTranslate: 'Çevir',
+          lblLinkedAccounts: 'Bağlı Hesaplar ve Kartlar',
+          btnNewRegistration: 'Yeni Kayıt',
+          btnAddCard: 'Kart Ekle',
+          btnDeleteCard: 'Hesabı Sil',
+          lblLanguage: 'Sistem Dili',
+          lblUpdatesAndShare: 'Güncelleme ve Paylaş',
+          btnCheckUpdate: 'Güncelle',
+          btnShareApp: 'Bağlantı ve İkon Paylaş',
+          lblRegionWeatherPrayer: 'Hava ve Namaz Bölgesi',
+          lblWeather: 'Hava Durumu',
+          lblPrayerTimes: 'Namaz Vakitleri:'
+        },
+        hi: {
+          dir: 'ltr',
+          appTitle: 'SANAD -- सनाद सिस्टम',
+          btnSubscribe: 'पंजीकरण',
+          btnDirectEnter: 'सीधा प्रवेश',
+          onboardHeading: 'पंजीकरण, OTP सत्यापन और 88 कार्ड',
+          onboardSub: 'विवरण, देश और श्रेणी चुनें; 5 मिनट का 4-अंकीय OTP सत्यापित कर 88 से शुरू होने वाला 8-अंकीय कार्ड प्राप्त करें।',
+          tierDollar: '$1 श्रेणी',
+          tierSecond: '$2.5 श्रेणी',
+          tierFive: '$5 श्रेणी',
+          tierVoip: 'VOIP / VIP ($10)',
+          lblFirstName: 'नाम',
+          lblFatherName: 'पिता का नाम',
+          lblGrandName: 'दादा का नाम',
+          lblLastName: 'उपनाम',
+          lblEmail: 'ईमेल',
+          lblPhone: 'नंबर',
+          lblCountry: 'देश',
+          lblOtpChannel: 'OTP माध्यम',
+          btnRequestOtp: 'OTP मांगें (5 मि)',
+          btnResendOtp: 'पुनः भेजें / +5 मि',
+          lblRemaining: 'शेष समय: ',
+          lblEnterOtp: '4-अंकीय OTP दर्ज करें',
+          lblIssuedCardPreview: 'सत्यापन के बाद जारी 88 कार्ड',
+          btnVerifyIssueEnter: 'सत्यापित करें और प्रवेश करें',
+          tabChats: 'चैट',
+          tabCalls: 'कॉल',
+          tabBusiness: 'व्यापार',
+          tabAi: 'Sanad AI',
+          tabSettings: 'सेटिंग्स',
+          btnAudioCall: 'ऑडियो कॉल',
+          btnVideoCall: 'वीडियो कॉल',
+          btnNewGroup: '+ समूह',
+          btnCreateGroup: 'समूह बनाएं',
+          btnCancel: 'रद्द करें',
+          btnRemove: 'हटाएं',
+          btnFile: 'फ़ाइल',
+          btnSend: 'भेजें',
+          btnImportDeviceContacts: 'फ़ोन संपर्क आयात',
+          lblTargetNumber: 'लक्ष्य नंबर',
+          lblCallKind: 'कॉल प्रकार',
+          btnStartCall: 'कॉल शुरू करें',
+          btnEndCall: 'समाप्त करें',
+          btnClearLog: 'लॉग साफ़ करें',
+          lblLocalContacts: 'फ़ोन के स्थानीय संपर्क (केवल आपके डिवाइस पर)',
+          bizSuiteTitle: 'बिज़नेस व सेवा सूट',
+          bizSuiteSub: 'खाते, श्रेणियां और व्यावसायिक सेवाएं',
+          btnBizSummary: 'सेवा सारांश',
+          bizBourseTitle: 'बाज़ार और एक्सचेंज',
+          btnRefresh: 'रीफ़्रेश',
+          bizTravelTitle: 'यात्रा और उड़ान बुकिंग',
+          lblFrom: 'कहां से',
+          lblTo: 'कहां तक',
+          lblClass: 'श्रेणी',
+          btnSearchFlight: 'उड़ान खोजें',
+          btnTranslate: 'अनुवाद',
+          lblLinkedAccounts: 'जुड़े खाते और कार्ड',
+          btnNewRegistration: 'नया पंजीकरण',
+          btnAddCard: 'कार्ड जोड़ें',
+          btnDeleteCard: 'खाता हटाएं',
+          lblLanguage: 'सिस्टम भाषा',
+          lblUpdatesAndShare: 'अपडेट और साझा करें',
+          btnCheckUpdate: 'अपडेट जांचें',
+          btnShareApp: 'लिंक और आइकन साझा करें',
+          lblRegionWeatherPrayer: 'मौसम व नमाज़ क्षेत्र',
+          lblWeather: 'मौसम',
+          lblPrayerTimes: 'नमाज़ के समय:'
+        }
+      };
+
+      const TIER_META = {
+        POP: { label: 'فئة الدولار ($1)', price: '$1', prefix: '881' },
+        BET: { label: 'الفئة الثانية ($2.5)', price: '$2.5', prefix: '882' },
+        T3:  { label: 'فئة الخمسة ($5)', price: '$5', prefix: '888' },
+        VIP: { label: 'فئة الفويب / VIP ($10)', price: '$10 VIP', prefix: '8888' }
+      };
+
+      const REGION_DATA = {
+        'ye-hadhramaut': {
+          label: 'وادي العين وحضرموت -- اليمن',
+          weather: '27°C • صافٍ إلى غائم جزئياً',
+          prayer: ['الفجر 04:58 ص', 'الظهر 12:06 م', 'العصر 03:24 م', 'المغرب 05:44 م', 'العشاء 07:14 م']
+        },
+        'ye-sanaa': {
+          label: 'صنعاء وعدن -- اليمن',
+          weather: '22°C • نسيم معتدل',
+          prayer: ['الفجر 05:06 ص', 'الظهر 12:14 م', 'العصر 03:32 م', 'المغرب 05:52 م', 'العشاء 07:22 م']
+        },
+        'sa-riyadh': {
+          label: 'الرياض وجدة -- السعودية',
+          weather: '25°C • مشمس معتدل',
+          prayer: ['الفجر 05:04 ص', 'الظهر 11:48 ص', 'العصر 02:56 م', 'المغرب 05:02 م', 'العشاء 06:32 م']
+        },
+        'ae-dubai': {
+          label: 'دبي وأبوظبي -- الإمارات',
+          weather: '26°C • سماء صافية',
+          prayer: ['الفجر 05:27 ص', 'الظهر 12:14 م', 'العصر 03:22 م', 'المغرب 05:31 م', 'العشاء 06:51 م']
+        },
+        'eg-cairo': {
+          label: 'القاهرة -- مصر',
+          weather: '20°C • معتدل',
+          prayer: ['الفجر 05:09 ص', 'الظهر 11:48 ص', 'العصر 02:41 م', 'المغرب 04:55 م', 'العشاء 06:16 م']
+        }
+      };
+
+      const STATIONS_META = {
+        'sanad-main-wave': {
+          name: 'راديو سند -- البث المتواصل',
+          sub: 'بث متواصل عبر منظومة سند (24/7)'
+        },
+        'sanad-quran-makkah': {
+          name: 'إذاعة القرآن الكريم -- مكة المكرمة',
+          sub: 'بث مستقل للقرآن الكريم فقط'
+        },
+        'sanad-quran-cairo': {
+          name: 'إذاعة القرآن الكريم -- القاهرة',
+          sub: 'بث مستقل للقرآن الكريم فقط'
+        }
+      };
+
+      const MARKETS_BASE = [
+        { title: 'الذهب (XAU/USD)', val: '$2,745.20', chg: '+0.62%' },
+        { title: 'النفط الخام (WTI)', val: '$74.80', chg: '+0.35%' },
+        { title: 'اليورو / دولار', val: '1.0845', chg: '+0.18%' }
+      ];
+
+      const state = {
+        lang: 'ar',
+        showOnboarding: false,
+        selectedTier: 'POP',
+        profile: {
+          first: '',
+          father: '',
+          grand: '',
+          last: '',
+          email: '',
+          phone: '',
+          country: 'YE'
+        },
+        otp: {
+          requested: false,
+          code: '',
+          channelLabel: '',
+          expiresAtMs: 0
+        },
+        issuedCardNumber: '',
+        activeAccountIdx: 0,
+        accounts: [
+          { name: DEFAULT_MEMBER_NAME, number: '88142910', tier: 'POP' }
+        ],
+        peers: [
+          { id: 'general', title: 'المجموعة العامة لسند', sub: 'قناة مباشرة' },
+          { id: 'biz-group', title: 'مجموعة الأعمال والتنسيق', sub: 'مجموعة' },
+          { id: '88881234', title: 'مشترك VIP • 88881234', sub: 'محادثة مباشرة' }
+        ],
+        activePeerId: 'general',
+        region: 'ye-hadhramaut',
+        messages: [
+          {
+            id: '1',
+            peerId: 'general',
+            sender: 'سند',
+            mine: false,
+            delivery: 'read',
+            text: 'أهلاً بك في منظومة سند. اضغط على زر المكالمة الصوتية أو الفيديو في الأعلى أو من تبويب المكالمات.',
+            time: 'الآن'
+          }
+        ],
+        aiMessages: [
+          {
+            role: 'ai',
+            text: 'أهلاً بك في سند AI: اكتب أي نص لصياغته أو ترجمته.'
+          }
+        ],
+        calls: [],
+        localContacts: [],
+        radioPlaying: false,
+        activeStation: 'sanad-main-wave'
+      };
+
+      let pendingAttachment = null;
+      let callTimerId = null;
+      let callSec = 0;
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
       }
 
-      function cleanId(raw) {
-        return String(raw === undefined || raw === null ? '' : raw)
-          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
-          .trim();
+      function showToast(msg) {
+        const el = document.getElementById('statusToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
       }
 
-      function computeBackoffMs(attempt) {
-        const exp = Math.min(6, Math.max(1, Number(attempt) || 1));
-        return Math.min(30000, 1000 * Math.pow(2, exp - 1));
+      function toAsciiDigits(val) {
+        return String(val || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
       }
 
-      const defaultState = {
-        activeAccountId: '88888888',
-        activePane: 'chats',
-        connectionState: 'connecting',
-        lastSyncAt: 0,
-        accounts: [{ id: '88888888', name: 'حساب سند الرئيسي' }],
-        contacts: [],
-        groups: [],
-        messages: [],
-        outbox: [],
-        presence: {},
-        typingByPeer: {},
-        unreadByPane: { chats: 0, groups: 0 },
-        workspaceEntered: false
-      };
-
-      let currentState = Object.assign({}, defaultState);
-
-      try {
-        const savedRaw = localStorage.getItem(STORAGE_STATE_KEY) || localStorage.getItem('sanad_workspace_state_v19_9');
-        if (savedRaw) {
-          const parsed = JSON.parse(savedRaw);
-          if (parsed && typeof parsed === 'object') {
-            currentState = Object.assign({}, defaultState, parsed, {
-              unreadByPane: Object.assign({}, defaultState.unreadByPane, parsed.unreadByPane || {})
-            });
-          }
+      function generate88CardNumber(tier) {
+        const meta = TIER_META[tier] || TIER_META.POP;
+        const prefix = meta.prefix;
+        const needed = Math.max(1, 8 - prefix.length);
+        let suffix = '';
+        for (let i = 0; i < needed; i += 1) {
+          suffix += String(Math.floor(Math.random() * 10));
         }
-      } catch (_) {}
+        return `${prefix}${suffix}`.slice(0, 8);
+      }
 
-      function persistState() {
+      function generate4DigitOtp() {
+        return String(Math.floor(1000 + Math.random() * 9000));
+      }
+
+      function normalize88Number(raw, fallbackTier = 'POP') {
+        const digits = toAsciiDigits(raw).replace(/\D/g, '');
+        if (/^88\d{6}$/.test(digits)) return digits;
+        return generate88CardNumber(fallbackTier);
+      }
+
+      function buildMemberName() {
+        const parts = [state.profile.first, state.profile.father, state.profile.grand, state.profile.last]
+          .map((x) => String(x || '').trim())
+          .filter(Boolean);
+        return parts.join(' ') || DEFAULT_MEMBER_NAME;
+      }
+
+      function saveState() {
         try {
-          localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify({
-            activeAccountId: currentState.activeAccountId,
-            activePane: currentState.activePane,
-            accounts: currentState.accounts,
-            contacts: currentState.contacts,
-            groups: currentState.groups,
-            messages: (currentState.messages || []).slice(-200),
-            outbox: (currentState.outbox || []).slice(-100),
-            workspaceEntered: currentState.workspaceEntered
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            lang: state.lang,
+            showOnboarding: state.showOnboarding,
+            selectedTier: state.selectedTier,
+            profile: state.profile,
+            otp: state.otp,
+            issuedCardNumber: state.issuedCardNumber,
+            activeAccountIdx: state.activeAccountIdx,
+            accounts: state.accounts.slice(0, MAX_ACCOUNTS),
+            peers: state.peers,
+            activePeerId: state.activePeerId,
+            region: state.region,
+            messages: state.messages.slice(-150),
+            aiMessages: state.aiMessages.slice(-60),
+            calls: state.calls.slice(-50),
+            localContacts: state.localContacts.slice(-100),
+            activeStation: state.activeStation
           }));
         } catch (_) {}
       }
 
-      function getState() {
-        return currentState;
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || typeof saved !== 'object') return;
+          if (saved.lang && I18N[saved.lang]) state.lang = saved.lang;
+          state.showOnboarding = Boolean(saved.showOnboarding);
+          if (saved.selectedTier && TIER_META[saved.selectedTier]) state.selectedTier = saved.selectedTier;
+          if (saved.profile && typeof saved.profile === 'object') {
+            state.profile = Object.assign({}, state.profile, saved.profile);
+          }
+          if (saved.otp && typeof saved.otp === 'object') {
+            state.otp = Object.assign({}, state.otp, saved.otp);
+          }
+          if (saved.issuedCardNumber) state.issuedCardNumber = String(saved.issuedCardNumber);
+          if (Array.isArray(saved.accounts) && saved.accounts.length) {
+            state.accounts = saved.accounts.slice(0, MAX_ACCOUNTS);
+          }
+          state.activeAccountIdx = Math.min(Math.max(0, Number(saved.activeAccountIdx || 0)), state.accounts.length - 1);
+          if (Array.isArray(saved.peers) && saved.peers.length) state.peers = saved.peers;
+          if (saved.activePeerId) state.activePeerId = saved.activePeerId;
+          if (saved.region && REGION_DATA[saved.region]) state.region = saved.region;
+          if (Array.isArray(saved.messages)) state.messages = saved.messages;
+          if (Array.isArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.aiMessages;
+          if (Array.isArray(saved.calls)) state.calls = saved.calls;
+          if (Array.isArray(saved.localContacts)) state.localContacts = saved.localContacts;
+          if (saved.activeStation && STATIONS_META[saved.activeStation]) state.activeStation = saved.activeStation;
+        } catch (_) {}
+      }
+
+      function applyLanguage(langCode) {
+        const code = I18N[langCode] ? langCode : 'ar';
+        state.lang = code;
+        const pack = I18N[code];
+        document.documentElement.lang = code;
+        document.documentElement.dir = pack.dir;
+
+        document.getElementById('headerLangSel').value = code;
+        document.getElementById('settingsLangSel').value = code;
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const key = el.getAttribute('data-i18n');
+          if (pack[key] !== undefined) {
+            el.textContent = pack[key];
+          }
+        });
+        updateHeaderLine();
+        saveState();
       }
 
       function getActiveAccount() {
-        const id = cleanId(currentState.activeAccountId);
-        const found = (currentState.accounts || []).find((a) => cleanId(a.id) === id);
-        return found || { id: id || '88888888', name: 'مشترك منظومة سند' };
+        return state.accounts[state.activeAccountIdx] || state.accounts[0];
       }
 
-      function setState(updaterOrPatch, reason = 'update') {
-        const next = typeof updaterOrPatch === 'function'
-          ? updaterOrPatch(currentState)
-          : Object.assign({}, currentState, updaterOrPatch || {});
-        if (!next || typeof next !== 'object') return;
-        currentState = next;
-        persistState();
-        listeners.forEach((fn) => {
-          try { fn(currentState, reason); } catch (_) {}
-        });
-      }
-
-      function subscribe(fn) {
-        if (typeof fn !== 'function') return () => {};
-        listeners.add(fn);
-        return () => listeners.delete(fn);
-      }
-
-      window.SanadState = {
-        cleanId,
-        escapeHtml,
-        computeBackoffMs,
-        getState,
-        getActiveAccount,
-        setState,
-        subscribe
-      };
-    })();
-  </script>
-
-  <!-- ملفات البروتوكول -->
-  <script src="/global-services-ui.js" defer></script>
-  <script src="/sanad-audio-media.js" defer></script>
-  <script src="/sanad-sync.js" defer></script>
-  <script src="/sanad-lang-full.js" defer></script>
-  <script src="/sanad-bootstrap-addons.js" defer></script>
-
-  <!-- ربط الواجهة والبث الدولي الذكي -->
-  <script>
-    (() => {
-      'use strict';
-
-      const esc = (s) => (window.SanadState?.escapeHtml ? window.SanadState.escapeHtml(s) : String(s || ''));
-      const SANAD_STREAMS = ['/radio/track-01.mp3', '/radio/track-02.mp3', '/radio/track-03.mp3', '/radio/track-04.mp3'];
-      let streamIdx = 0;
-      let streamPlaying = false;
-      let toastTimer = null;
-
-      function playSanadRadio(idx = streamIdx) {
-        streamIdx = ((idx % SANAD_STREAMS.length) + SANAD_STREAMS.length) % SANAD_STREAMS.length;
-        streamPlaying = true;
-        const audio = document.getElementById('indexContinuousAudio');
-        if (!audio) return;
-        audio.onended = () => {
-          if (streamPlaying) playSanadRadio(streamIdx + 1);
-        };
-        audio.onerror = () => {
-          if (!streamPlaying) return;
-          setTimeout(() => {
-            if (streamPlaying) playSanadRadio(streamIdx + 1);
-          }, 300);
-        };
-        try {
-          audio.pause();
-          audio.src = SANAD_STREAMS[streamIdx];
-          audio.play().catch(() => {});
-        } catch (_) {}
-      }
-
-      function stopSanadRadio() {
-        streamPlaying = false;
-        const audio = document.getElementById('indexContinuousAudio');
-        if (!audio) return;
-        try {
-          audio.onended = null;
-          audio.onerror = null;
-          audio.pause();
-          audio.removeAttribute('src');
-          audio.load();
-        } catch (_) {}
-      }
-
-      function showToast(msg) {
-        const el = document.getElementById('sanad-toast');
-        if (!el || !msg) return;
-        el.textContent = String(msg);
-        el.classList.remove('hidden');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
-      }
-
-      function formatMsgTime(ts) {
-        if (!ts) return '';
-        try {
-          return new Date(ts).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
-        } catch (_) {
-          return '';
+      function updateHeaderLine() {
+        const line = document.getElementById('headerStatusLine');
+        if (state.showOnboarding) {
+          const t = TIER_META[state.selectedTier] || TIER_META.POP;
+          line.textContent = `${buildMemberName()} • ${t.price} • 88...`;
+          return;
         }
+        const acc = getActiveAccount();
+        const t = TIER_META[acc.tier] || TIER_META.POP;
+        line.textContent = `${acc.name} (${acc.number}) • ${t.price}`;
       }
 
-      function switchPane(paneName) {
-        const allowed = ['chats', 'groups', 'accounts', 'contacts', 'calls', 'ai'];
-        const target = allowed.includes(paneName) ? paneName : 'chats';
+      function applyShellVisibility() {
+        const onboardEl = document.getElementById('onboardingScreen');
+        const shellEl = document.getElementById('clientAppShell');
+        const navEl = document.getElementById('bottomNav');
 
-        document.querySelectorAll('.sanad-tab-btn').forEach((btn) => {
-          btn.classList.toggle('active', btn.dataset.pane === target);
-        });
-        document.querySelectorAll('.sanad-pane').forEach((sec) => {
-          sec.classList.toggle('active', sec.id === `pane-${target}`);
-        });
-
-        window.SanadState?.setState((prev) => ({
-          ...prev,
-          activePane: target,
-          unreadByPane: { ...(prev.unreadByPane || { chats: 0, groups: 0 }), [target]: 0 }
-        }), 'pane-switch');
-      }
-
-      function syncWorkspaceGate() {
-        const st = window.SanadState?.getState() || {};
-        const onboarding = document.getElementById('onboarding-box');
-        const workspace = document.getElementById('workspace-box');
-        const entered = Boolean(st.workspaceEntered);
-
-        onboarding?.classList.toggle('hidden', entered);
-        workspace?.classList.toggle('hidden', !entered);
-        switchPane(st.activePane || 'chats');
-      }
-
-      function renderConnectionPill(state) {
-        const dot = document.getElementById('sanad-conn-dot');
-        const label = document.getElementById('sanad-conn-label');
-        if (!dot || !label) return;
-
-        dot.classList.remove('connected', 'offline');
-        const conn = state?.connectionState || 'connecting';
-        if (conn === 'connected') {
-          dot.classList.add('connected');
-          label.textContent = 'متصل • v20.0.0';
-        } else if (conn === 'offline') {
-          dot.classList.add('offline');
-          label.textContent = 'غير متصل';
+        navEl.classList.remove('hidden');
+        if (state.showOnboarding) {
+          onboardEl.classList.remove('hidden');
+          shellEl.classList.add('hidden');
         } else {
-          label.textContent = conn === 'reconnecting' ? 'إعادة اتصال...' : 'جارٍ الاتصال...';
+          onboardEl.classList.add('hidden');
+          shellEl.classList.remove('hidden');
+        }
+        updateHeaderLine();
+      }
+
+      function switchView(viewId) {
+        state.showOnboarding = false;
+        saveState();
+        applyShellVisibility();
+        document.querySelectorAll('#bottomNav .tab-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-view') === viewId);
+        });
+        ['view-chats', 'view-calls', 'view-business', 'view-ai', 'view-settings'].forEach((id) => {
+          document.getElementById(id).classList.toggle('hidden', id !== viewId);
+        });
+      }
+
+      function openOnboardingPanel() {
+        state.showOnboarding = true;
+        saveState();
+        applyShellVisibility();
+        populateProfileInputs();
+        renderTierCards();
+        renderOtpAndCardPreview();
+        updateOtpCountdown();
+      }
+
+      function syncProfileFromInputs() {
+        state.profile = {
+          first: (document.getElementById('regFirstName').value || '').trim(),
+          father: (document.getElementById('regFatherName').value || '').trim(),
+          grand: (document.getElementById('regGrandName').value || '').trim(),
+          last: (document.getElementById('regLastName').value || '').trim(),
+          email: (document.getElementById('regEmail').value || '').trim(),
+          phone: (document.getElementById('regPhone').value || '').trim(),
+          country: document.getElementById('regCountry').value || 'YE'
+        };
+      }
+
+      function populateProfileInputs() {
+        document.getElementById('regFirstName').value = state.profile.first || '';
+        document.getElementById('regFatherName').value = state.profile.father || '';
+        document.getElementById('regGrandName').value = state.profile.grand || '';
+        document.getElementById('regLastName').value = state.profile.last || '';
+        document.getElementById('regEmail').value = state.profile.email || '';
+        document.getElementById('regPhone').value = state.profile.phone || '';
+        document.getElementById('regCountry').value = state.profile.country || 'YE';
+      }
+
+      function renderTierCards() {
+        document.querySelectorAll('#tiersGrid .tier-card').forEach((el) => {
+          el.classList.toggle('selected', el.getAttribute('data-tier') === state.selectedTier);
+        });
+        updateHeaderLine();
+      }
+
+      function renderOtpAndCardPreview() {
+        const banner = document.getElementById('otpDispatchBanner');
+        const cardDisp = document.getElementById('issuedCardDisplay');
+        const tierTxt = document.getElementById('issuedCardTierTxt');
+        const tMeta = TIER_META[state.selectedTier] || TIER_META.POP;
+
+        if (state.otp.requested && state.otp.code) {
+          banner.textContent = `تم إرسال رمز التحقق (${state.otp.code}) عبر ${state.otp.channelLabel} -- صالح لمدة 5 دقائق.`;
+        } else {
+          banner.textContent = 'اطلب رمز التحقق ليصلك عبر الإيميل أو الرقم أو SMS أو اتصال من السنترال.';
+        }
+
+        if (state.issuedCardNumber) {
+          cardDisp.textContent = state.issuedCardNumber;
+          tierTxt.textContent = tMeta.label;
+        } else {
+          cardDisp.textContent = 'يصدر بعد تأكيد الكود';
+          tierTxt.textContent = `(${tMeta.prefix}...)`;
         }
       }
 
-      function renderChatAndLists(state) {
-        const q = String(document.getElementById('workspace-search-input')?.value || '').trim().toLowerCase();
-        const feed = document.getElementById('sanad-chat-feed');
-        if (feed) {
-          const allMsgs = state?.messages || [];
-          const msgs = q
-            ? allMsgs.filter((m) =>
-                String(m.text || '').toLowerCase().includes(q) ||
-                String(m.fromName || m.from || '').toLowerCase().includes(q)
-              )
-            : allMsgs;
+      function updateOtpCountdown() {
+        const el = document.getElementById('otpCountdownTxt');
+        if (!el) return;
+        if (!state.otp.requested || !state.otp.expiresAtMs) {
+          el.textContent = '05:00';
+          return;
+        }
+        const rem = Math.max(0, Math.floor((state.otp.expiresAtMs - Date.now()) / 1000));
+        const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+        const ss = String(rem % 60).padStart(2, '0');
+        el.textContent = rem > 0 ? `${mm}:${ss}` : '00:00';
+        el.classList.toggle('text-rose-400', rem === 0);
+        el.classList.toggle('text-amber-300', rem > 0);
+      }
 
-          if (!msgs.length) {
-            feed.textContent = q ? 'لا توجد رسائل مطابقة للبحث.' : 'لا توجد رسائل بعد. ابدأ المحادثة أو انتظر المزامنة الفورية.';
+      function requestOrRenewOtp(isExtend = false) {
+        syncProfileFromInputs();
+        const target = state.profile.email || state.profile.phone;
+        if (!target) {
+          showToast('أدخل الإيميل أو الرقم أولاً.');
+          return;
+        }
+        const chSel = document.getElementById('regOtpChannel');
+        const channelLabel = chSel.options[chSel.selectedIndex].textContent;
+        const code = generate4DigitOtp();
+
+        state.otp = {
+          requested: true,
+          code,
+          channelLabel,
+          expiresAtMs: Date.now() + OTP_TTL_SEC * 1000
+        };
+        document.getElementById('verifyOtpCodeInp').value = code;
+        renderOtpAndCardPreview();
+        updateOtpCountdown();
+        saveState();
+        showToast(isExtend
+          ? `تم تمديد المهلة 5 دقائق وإصدار الكود (${code})`
+          : `تم إرسال رمز التحقق (${code}) عبر ${channelLabel} لمدة 5 دقائق`);
+      }
+
+      function deliveryTickHtml(delivery) {
+        if (delivery === 'read') return '<span class="tick-read">✓✓</span>';
+        if (delivery === 'delivered') return '<span class="tick-delivered">✓✓</span>';
+        return '<span class="tick-single">✓</span>';
+      }
+
+      function renderAccountsSwitcher() {
+        updateHeaderLine();
+        document.getElementById('accountsCountLabel').textContent = `${state.accounts.length} / ${MAX_ACCOUNTS}`;
+        const bar = document.getElementById('accountsSwitcherBar');
+        bar.innerHTML = state.accounts.map((a, idx) => {
+          const tMeta = TIER_META[a.tier] || TIER_META.POP;
+          return `
+            <button type="button" class="chip ${idx === state.activeAccountIdx ? 'active' : ''}" data-acc-idx="${idx}">
+              <span>${esc(a.name)}</span>
+              <span class="ltr">(${esc(a.number)})</span>
+              <span class="text-[10.5px] opacity-80">${esc(tMeta.price)}</span>
+            </button>
+          `;
+        }).join('');
+
+        bar.querySelectorAll('[data-acc-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeAccountIdx = Number(btn.getAttribute('data-acc-idx') || 0);
+            saveState();
+            renderAccountsSwitcher();
+            renderMessages();
+            showToast(`تم التبديل إلى ${getActiveAccount().number}`);
+          });
+        });
+      }
+
+      function renderPeers() {
+        const q = (document.getElementById('searchChatsInp').value || '').trim().toLowerCase();
+        const box = document.getElementById('peersListBox');
+        const list = state.peers.filter((p) => !q || p.title.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+        if (!state.peers.some((p) => p.id === state.activePeerId) && state.peers.length) {
+          state.activePeerId = state.peers[0].id;
+        }
+        const activePeer = state.peers.find((x) => x.id === state.activePeerId);
+        document.getElementById('activePeerName').textContent = activePeer ? activePeer.title : state.activePeerId;
+        document.getElementById('activePeerMeta').textContent = activePeer ? activePeer.sub : '';
+
+        box.innerHTML = list.map((p) => `
+          <div class="peer-item ${p.id === state.activePeerId ? 'active' : ''}" data-peer-id="${esc(p.id)}">
+            <div class="font-bold text-[13px]">${esc(p.title)}</div>
+            <div class="text-[11px] text-slate-400">${esc(p.sub)}</div>
+          </div>
+        `).join('');
+
+        box.querySelectorAll('[data-peer-id]').forEach((el) => {
+          el.addEventListener('click', () => {
+            state.activePeerId = el.getAttribute('data-peer-id');
+            saveState();
+            renderPeers();
+            renderMessages();
+          });
+        });
+      }
+
+      function renderMessages() {
+        const q = (document.getElementById('searchChatsInp').value || '').trim().toLowerCase();
+        const box = document.getElementById('chatMessagesBox');
+        const list = state.messages.filter((m) =>
+          m.peerId === state.activePeerId &&
+          (!q || m.text.toLowerCase().includes(q) || m.sender.toLowerCase().includes(q))
+        );
+
+        if (!list.length) {
+          box.innerHTML = '<div class="text-slate-400 text-center py-6 text-xs">لا توجد رسائل بعد.</div>';
+          return;
+        }
+
+        box.innerHTML = list.map((m) => `
+          <div class="bubble ${m.mine ? 'mine' : ''}">
+            <div class="flex items-center justify-between gap-2 text-[11.5px] font-bold text-emerald-300">
+              <span>${esc(m.sender)}</span>
+              <span class="flex items-center gap-1.5 ltr text-slate-300 font-normal">
+                <span>${esc(m.time || '')}</span>
+                ${m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
+              </span>
+            </div>
+            <div class="mt-0.5">${esc(m.text)}</div>
+            ${m.attachmentName ? `<div class="attach-tag">${esc(m.attachmentName)}</div>` : ''}
+          </div>
+        `).join('');
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function triggerCallFromChat(kindLabel) {
+        const peer = state.peers.find((p) => p.id === state.activePeerId);
+        const rawTarget = /^88\d{6}$/.test(state.activePeerId)
+          ? state.activePeerId
+          : (peer && peer.title) || '88881234';
+        document.getElementById('callTargetInp').value = rawTarget;
+        document.getElementById('callTypeSel').value = kindLabel;
+        switchView('view-calls');
+        document.getElementById('startCallBtn').click();
+      }
+
+      function renderLocalContacts() {
+        const listEl = document.getElementById('localContactsList');
+        const countEl = document.getElementById('localContactsCount');
+        countEl.textContent = `${state.localContacts.length}`;
+        if (!state.localContacts.length) {
+          listEl.innerHTML = '<span class="text-slate-400">يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.</span>';
+          return;
+        }
+        listEl.innerHTML = state.localContacts.map((c) => `
+          <button type="button" class="chip" data-pick-phone="${esc(c.phone)}">
+            <span>${esc(c.name)}</span>
+            <span class="ltr text-cyan-300">${esc(c.phone)}</span>
+          </button>
+        `).join('');
+
+        listEl.querySelectorAll('[data-pick-phone]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const ph = btn.getAttribute('data-pick-phone') || '';
+            document.getElementById('callTargetInp').value = ph;
+            showToast(`تم اختيار ${ph}`);
+          });
+        });
+      }
+
+      function parseVcfOrTextContacts(content) {
+        const items = [];
+        const lines = String(content || '').split(/\r?\n/);
+        let currentName = '';
+        for (const line of lines) {
+          if (/^FN[:;]/i.test(line)) {
+            currentName = line.split(':').slice(1).join(':').trim();
+          } else if (/^TEL[:;]/i.test(line)) {
+            const tel = toAsciiDigits(line.split(':').slice(1).join(':')).replace(/[^\d+]/g, '').trim();
+            if (tel) {
+              items.push({ name: currentName || tel, phone: tel });
+            }
           } else {
-            feed.innerHTML = msgs.slice(-40).map((m) => {
-              const who = esc(m.fromName || m.from || 'مشارك');
-              const txt = m.deletedForAll ? 'تم حذف هذه الرسالة' : esc(m.text || '');
-              const tm = esc(formatMsgTime(m.timestamp));
-              return `<div class="sanad-msg-row"><div><strong>${who}:</strong> ${txt}</div><span class="sanad-msg-time">${tm}</span></div>`;
-            }).join('');
+            const match = line.match(/([^,;\t]+)[,;\t]\s*(\+?[0-9٠-٩]{6,15})/);
+            if (match) {
+              items.push({ name: match[1].trim(), phone: toAsciiDigits(match[2]).trim() });
+            }
           }
         }
+        return items.slice(0, 50);
+      }
 
-        const groupsBox = document.getElementById('sanad-groups-list');
-        if (groupsBox) {
-          const groups = (state?.groups || []).filter((g) => !q || String(g.name || g.id || '').toLowerCase().includes(q));
-          groupsBox.textContent = groups.length ? groups.map((g) => `• ${g.name || g.id}`).join('  |  ') : 'لا توجد مجموعات مسجلة حالياً.';
+      function renderCallsHistory() {
+        const box = document.getElementById('callHistoryBox');
+        if (!state.calls.length) {
+          box.textContent = 'سجل المكالمات سيظهر هنا.';
+          return;
+        }
+        box.innerHTML = state.calls.map((c) => `<div class="py-0.5">• ${esc(c)}</div>`).join('');
+      }
+
+      function renderMarkets(jitter = false) {
+        const grid = document.getElementById('businessMarketsGrid');
+        grid.innerHTML = MARKETS_BASE.map((m) => {
+          const extra = jitter ? ' • محدث' : '';
+          return `
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+              <div class="text-slate-300 font-bold">${esc(m.title)}</div>
+              <div class="ltr text-cyan-300 font-extrabold text-sm mt-1">${esc(m.val)}</div>
+              <div class="ltr text-emerald-300 text-[11px] mt-0.5">${esc(m.chg)}${esc(extra)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderAiFeed() {
+        const feed = document.getElementById('aiChatFeed');
+        feed.innerHTML = state.aiMessages.map((m) => `
+          <div class="bubble ${m.role === 'user' ? 'mine' : ''}">
+            <strong>${m.role === 'user' ? `${esc(buildMemberName())}:` : 'سند AI:'}</strong> ${esc(m.text)}
+          </div>
+        `).join('');
+        feed.scrollTop = feed.scrollHeight;
+      }
+
+      function renderRadioAddon() {
+        const st = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
+        document.getElementById('activeStationTitle').textContent = st.name;
+        document.getElementById('activeStationSub').textContent = st.sub;
+        document.querySelectorAll('#radioStationsBar [data-station]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-station') === state.activeStation);
+        });
+        const btn = document.getElementById('toggleRadioBtn');
+        const txt = document.getElementById('radioStateText');
+        if (state.radioPlaying) {
+          btn.textContent = 'إيقاف البث';
+          btn.classList.remove('ok');
+          btn.classList.add('danger');
+          txt.textContent = `البث يعمل (${st.name})`;
+        } else {
+          btn.textContent = 'تشغيل البث';
+          btn.classList.remove('danger');
+          btn.classList.add('ok');
+          txt.textContent = 'البث متوقف حالياً';
+        }
+      }
+
+      function renderSettingsRegionAddon() {
+        const sel = document.getElementById('regionSelect');
+        if (sel && sel.value !== state.region && REGION_DATA[state.region]) {
+          sel.value = state.region;
+        }
+        const key = sel ? sel.value : state.region;
+        state.region = REGION_DATA[key] ? key : 'ye-hadhramaut';
+        const reg = REGION_DATA[state.region];
+
+        document.getElementById('settingsWeatherBox').textContent = `${reg.label} -- ${reg.weather}`;
+        document.getElementById('settingsPrayerBox').innerHTML = reg.prayer
+          .map((p) => `<span class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 text-emerald-200">${esc(p)}</span>`)
+          .join('');
+      }
+
+      document.querySelectorAll('#tiersGrid .tier-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          state.selectedTier = card.getAttribute('data-tier') || 'POP';
+          renderTierCards();
+          renderOtpAndCardPreview();
+          saveState();
+        });
+      });
+
+      document.getElementById('requestOtpBtn').addEventListener('click', () => requestOrRenewOtp(false));
+      document.getElementById('resendOtpBtn').addEventListener('click', () => requestOrRenewOtp(true));
+
+      document.getElementById('verifyAndIssueCardBtn').addEventListener('click', () => {
+        syncProfileFromInputs();
+        const enteredCode = toAsciiDigits(document.getElementById('verifyOtpCodeInp').value).replace(/\D/g, '');
+        if (!state.otp.requested || !state.otp.code) {
+          showToast('اطلب رمز التحقق أولاً.');
+          return;
+        }
+        if (Date.now() > (state.otp.expiresAtMs || 0)) {
+          showToast('انتهت مهلة الـ 5 دقائق؛ اضغط على إعادة إرسال / تمديد 5 دقائق.');
+          return;
+        }
+        if (!/^\d{4}$/.test(enteredCode) || enteredCode !== state.otp.code) {
+          showToast('رمز التحقق غير صحيح.');
+          return;
         }
 
-        const contactsBox = document.getElementById('sanad-contacts-list');
-        if (contactsBox) {
-          const contacts = (state?.contacts || []).filter((c) => !q || String(c.name || '').toLowerCase().includes(q) || String(c.id || '').toLowerCase().includes(q));
-          contactsBox.textContent = contacts.length ? contacts.map((c) => `• ${c.name} (${c.id})`).join('  |  ') : 'لا توجد جهات محفوظة بعد.';
+        const newCardNumber = generate88CardNumber(state.selectedTier);
+        state.issuedCardNumber = newCardNumber;
+        const memberName = buildMemberName();
+
+        const existingIdx = state.accounts.findIndex((a) => a.number === newCardNumber);
+        if (existingIdx >= 0) {
+          state.activeAccountIdx = existingIdx;
+        } else if (state.accounts.length < MAX_ACCOUNTS) {
+          state.accounts.push({
+            name: memberName,
+            number: newCardNumber,
+            tier: state.selectedTier
+          });
+          state.activeAccountIdx = state.accounts.length - 1;
         }
-      }
 
-      function sendChatMessage() {
-        const input = document.getElementById('msg-box-input');
-        const text = String(input?.value || '').trim();
-        if (!text) return;
-        const acc = window.SanadState?.getActiveAccount() || { id: '88888888', name: 'سند' };
-        window.SanadRealtime?.enqueueAndSendMessage?.({
-          id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          clientMsgId: `c_${Date.now()}`,
-          from: acc.id,
-          fromName: acc.name,
-          text,
-          timestamp: Date.now(),
-          status: 'pending'
+        renderOtpAndCardPreview();
+        saveState();
+        showToast(`تم تأكيد الكود وإصدار البطاقة ${newCardNumber}`);
+        switchView('view-chats');
+        renderAccountsSwitcher();
+      });
+
+      document.getElementById('instantEnterSystemBtn').addEventListener('click', () => switchView('view-chats'));
+      document.getElementById('headerEnterBtn').addEventListener('click', () => switchView('view-chats'));
+      document.getElementById('headerOnboardBtn').addEventListener('click', openOnboardingPanel);
+
+      document.getElementById('headerLangSel').addEventListener('change', (e) => applyLanguage(e.target.value));
+      document.getElementById('settingsLangSel').addEventListener('change', (e) => applyLanguage(e.target.value));
+
+      document.querySelectorAll('#bottomNav .tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+      });
+
+      document.getElementById('threadAudioCallBtn').addEventListener('click', () => triggerCallFromChat('صوتية'));
+      document.getElementById('threadVideoCallBtn').addEventListener('click', () => triggerCallFromChat('مرئية'));
+
+      document.getElementById('toggleNewGroupBtn').addEventListener('click', () => {
+        document.getElementById('newGroupBox').classList.toggle('hidden');
+      });
+      document.getElementById('cancelGroupBtn').addEventListener('click', () => {
+        document.getElementById('newGroupBox').classList.add('hidden');
+      });
+      document.getElementById('createGroupBtn').addEventListener('click', () => {
+        const name = (document.getElementById('newGroupNameInp').value || '').trim();
+        const mem = (document.getElementById('newGroupMembersInp').value || '').trim();
+        if (!name) {
+          showToast('أدخل اسم المجموعة.');
+          return;
+        }
+        const id = 'grp-' + Date.now();
+        state.peers.unshift({ id, title: name, sub: mem ? `أعضاء: ${mem}` : 'مجموعة' });
+        state.activePeerId = id;
+        document.getElementById('newGroupNameInp').value = '';
+        document.getElementById('newGroupMembersInp').value = '';
+        document.getElementById('newGroupBox').classList.add('hidden');
+        saveState();
+        renderPeers();
+        renderMessages();
+      });
+
+      document.getElementById('pickChatAttachBtn').addEventListener('click', () => {
+        document.getElementById('chatAttachInput').click();
+      });
+      document.getElementById('chatAttachInput').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        pendingAttachment = { name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)) };
+        document.getElementById('chatAttachLabel').textContent = `${pendingAttachment.name} (${pendingAttachment.sizeKb} KB)`;
+        document.getElementById('chatAttachPreview').classList.remove('hidden');
+      });
+      document.getElementById('clearChatAttachBtn').addEventListener('click', () => {
+        pendingAttachment = null;
+        document.getElementById('chatAttachInput').value = '';
+        document.getElementById('chatAttachPreview').classList.add('hidden');
+      });
+
+      function sendChatMsg() {
+        const inp = document.getElementById('chatTextInp');
+        const text = (inp.value || '').trim();
+        if (!text && !pendingAttachment) return;
+        const acc = getActiveAccount();
+        const msgId = String(Date.now());
+        const timeStr = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+
+        state.messages.push({
+          id: msgId,
+          peerId: state.activePeerId,
+          sender: `${acc.name} (${acc.number})`,
+          mine: true,
+          delivery: 'sent',
+          text: text || `مرفق: ${pendingAttachment.name}`,
+          attachmentName: pendingAttachment ? pendingAttachment.name : '',
+          time: timeStr
         });
-        window.SanadAudioMedia?.playNotificationSound?.('message');
-        if (input) input.value = '';
-      }
 
-      function runAiPrompt() {
-        const qEl = document.getElementById('ai-q');
-        const outEl = document.getElementById('sanad-ai-output');
-        const q = String(qEl?.value || '').trim();
-        if (!q || !outEl) return;
-        outEl.textContent = `سند AI: تم استلام طلبك "${q}" -- جاهز للمعالجة الفورية عبر محرك سند.`;
-        if (qEl) qEl.value = '';
-      }
+        inp.value = '';
+        pendingAttachment = null;
+        document.getElementById('chatAttachInput').value = '';
+        document.getElementById('chatAttachPreview').classList.add('hidden');
+        saveState();
+        renderMessages();
 
-      function bindUiEvents() {
-        document.getElementById('indexRadioPlayBtn')?.addEventListener('click', () => playSanadRadio(streamIdx));
-        document.getElementById('indexRadioStopBtn')?.addEventListener('click', stopSanadRadio);
-
-        document.getElementById('sanad-enter-workspace-btn')?.addEventListener('click', () => {
-          window.SanadState?.setState((prev) => ({ ...prev, workspaceEntered: true }), 'enter-workspace');
-          syncWorkspaceGate();
-          window.SanadRealtime?.connectWs?.();
-          window.sanadGlobalServices?.refresh?.();
-          showToast('تم فتح مساحة عمل سند v20.0.0');
-        });
-
-        document.getElementById('workspace-search-input')?.addEventListener('input', () => {
-          renderChatAndLists(window.SanadState?.getState() || {});
-        });
-
-        document.querySelectorAll('.sanad-tab-btn').forEach((btn) => {
-          btn.addEventListener('click', () => switchPane(btn.dataset.pane));
-        });
-
-        document.getElementById('sanad-sync-now-btn')?.addEventListener('click', () => {
-          window.SanadRealtime?.requestSync?.();
-          window.sanadGlobalServices?.refresh?.();
-          showToast('جارٍ مزامنة البيانات...');
-        });
-
-        document.getElementById('sanad-send-msg-btn')?.addEventListener('click', sendChatMessage);
-        document.getElementById('msg-box-input')?.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            sendChatMessage();
+        setTimeout(() => {
+          const item = state.messages.find((m) => m.id === msgId);
+          if (item) {
+            item.delivery = 'delivered';
+            saveState();
+            renderMessages();
           }
-        });
+        }, 700);
 
-        document.getElementById('sanad-create-group-btn')?.addEventListener('click', () => {
-          const nameEl = document.getElementById('g-name');
-          const membersEl = document.getElementById('g-members');
-          const name = String(nameEl?.value || '').trim();
-          if (!name) return;
-          const members = String(membersEl?.value || '').split(',').map((s) => s.trim()).filter(Boolean);
-          const groupObj = { id: `grp_${Date.now()}`, name, members, createdAt: Date.now() };
-          window.SanadState?.setState((prev) => ({ ...prev, groups: [...(prev.groups || []), groupObj] }), 'create-group');
-          window.SanadRealtime?.sendGroupSync?.(groupObj);
-          if (nameEl) nameEl.value = '';
-          if (membersEl) membersEl.value = '';
-          showToast(`تم إنشاء المجموعة: ${name}`);
-        });
-
-        document.getElementById('btn-gen-88')?.addEventListener('click', () => {
-          const code88 = `88${String(Math.floor(100000 + Math.random() * 899999))}`;
-          const infoEl = document.getElementById('sanad-account-info');
-          if (infoEl) infoEl.textContent = `تم توليد كود سند المقترح: ${code88}`;
-          showToast(`كود سند المقترح: ${code88}`);
-        });
-
-        document.getElementById('sanad-add-contact-btn')?.addEventListener('click', () => {
-          const nameEl = document.getElementById('c-name');
-          const idEl = document.getElementById('c-id');
-          const name = String(nameEl?.value || '').trim();
-          const id = window.SanadState?.cleanId(idEl?.value || '');
-          if (!name || !id) return;
-          window.SanadState?.setState((prev) => ({ ...prev, contacts: [...(prev.contacts || []), { id, name }] }), 'add-contact');
-          if (nameEl) nameEl.value = '';
-          if (idEl) idEl.value = '';
-          showToast('تم حفظ جهة الاتصال');
-        });
-
-        document.getElementById('sanad-audio-call-btn')?.addEventListener('click', () => {
-          const target = document.getElementById('call-input')?.value || '';
-          window.SanadAudioMedia?.startCall?.(target, 'audio');
-          const log = document.getElementById('sanad-call-log');
-          if (log) log.textContent = `بدء مكالمة صوتية إلى: ${target || 'النطاق المحدد'}`;
-        });
-
-        document.getElementById('sanad-video-call-btn')?.addEventListener('click', () => {
-          const target = document.getElementById('call-input')?.value || '';
-          window.SanadAudioMedia?.startCall?.(target, 'video');
-          const log = document.getElementById('sanad-call-log');
-          if (log) log.textContent = `بدء مكالمة فيديو إلى: ${target || 'النطاق المحدد'}`;
-        });
-
-        document.getElementById('sanad-ai-run-btn')?.addEventListener('click', runAiPrompt);
-        document.getElementById('ai-q')?.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            runAiPrompt();
+        setTimeout(() => {
+          const item = state.messages.find((m) => m.id === msgId);
+          if (item) {
+            item.delivery = 'read';
+            saveState();
+            renderMessages();
           }
-        });
-
-        window.addEventListener('online', () => {
-          window.SanadRealtime?.connectWs?.();
-          window.SanadRealtime?.requestSync?.();
-          window.sanadGlobalServices?.refresh?.();
-          showToast('تم استعادة الاتصال • جارٍ المزامنة...');
-        });
-
-        window.addEventListener('sanad:language-applied', (ev) => {
-          if (ev?.detail?.toast) showToast(ev.detail.toast);
-        });
+        }, 1700);
       }
 
-      function initApp() {
-        bindUiEvents();
-        const st = window.SanadState?.getState() || {};
-        syncWorkspaceGate();
-        renderConnectionPill(st);
-        renderChatAndLists(st);
+      document.getElementById('sendChatBtn').addEventListener('click', sendChatMsg);
+      document.getElementById('chatTextInp').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') sendChatMsg();
+      });
+      document.getElementById('searchChatsInp').addEventListener('input', () => {
+        renderPeers();
+        renderMessages();
+      });
 
-        window.SanadState?.subscribe((nextState) => {
-          renderConnectionPill(nextState);
-          renderChatAndLists(nextState);
-        });
-
-        if (st.workspaceEntered) {
-          window.SanadRealtime?.connectWs?.();
-          window.sanadGlobalServices?.refresh?.();
+      document.getElementById('importPhoneContactsBtn').addEventListener('click', async () => {
+        if (navigator.contacts && typeof navigator.contacts.select === 'function') {
+          try {
+            const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+            if (Array.isArray(picked) && picked.length) {
+              const mapped = picked.map((p) => ({
+                name: (Array.isArray(p.name) ? p.name[0] : p.name) || 'جهة اتصال',
+                phone: (Array.isArray(p.tel) ? p.tel[0] : p.tel) || ''
+              })).filter((x) => x.phone);
+              state.localContacts = mapped.concat(state.localContacts).slice(0, 100);
+              saveState();
+              renderLocalContacts();
+              showToast(`تم استيراد ${mapped.length} اسم من الجوال`);
+              return;
+            }
+          } catch (_) {}
         }
+        document.getElementById('deviceContactsFileInp').click();
+      });
+
+      document.getElementById('deviceContactsFileInp').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const parsed = parseVcfOrTextContacts(reader.result || '');
+          if (parsed.length) {
+            state.localContacts = parsed.concat(state.localContacts).slice(0, 100);
+            saveState();
+            renderLocalContacts();
+            showToast(`تم تحميل ${parsed.length} اسم محلياً`);
+          } else {
+            showToast('تعذر العثور على أرقام في الملف المحدد.');
+          }
+        };
+        reader.readAsText(f);
+      });
+
+      function resetCallTimer() {
+        clearInterval(callTimerId);
+        callTimerId = null;
+        callSec = 0;
+        document.getElementById('callTimerBadge').textContent = '00:00';
       }
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initApp, { once: true });
-      } else {
-        initApp();
+      document.getElementById('startCallBtn').addEventListener('click', () => {
+        const rawInp = (document.getElementById('callTargetInp').value || '').trim();
+        const target = rawInp || '88881234';
+        const kind = document.getElementById('callTypeSel').value;
+        resetCallTimer();
+        callTimerId = setInterval(() => {
+          callSec += 1;
+          const m = String(Math.floor(callSec / 60)).padStart(2, '0');
+          const s = String(callSec % 60).padStart(2, '0');
+          document.getElementById('callTimerBadge').textContent = `${m}:${s}`;
+        }, 1000);
+        state.calls.unshift(`مكالمة ${kind} إلى ${target} -- ${new Date().toLocaleTimeString('ar-EG')}`);
+        saveState();
+        document.getElementById('callStatusBox').textContent = `جاري الاتصال (${kind}) بالرقم ${target}...`;
+        renderCallsHistory();
+      });
+
+      document.getElementById('endCallBtn').addEventListener('click', () => {
+        resetCallTimer();
+        document.getElementById('callStatusBox').textContent = 'تم إنهاء المكالمة.';
+      });
+
+      document.getElementById('clearCallsBtn').addEventListener('click', () => {
+        resetCallTimer();
+        state.calls = [];
+        saveState();
+        renderCallsHistory();
+        document.getElementById('callStatusBox').textContent = 'تم مسح سجل المكالمات.';
+      });
+
+      document.getElementById('generateBizReportBtn').addEventListener('click', () => {
+        const acc = getActiveAccount();
+        const t = TIER_META[acc.tier] || TIER_META.POP;
+        document.getElementById('bizExecutiveBox').innerHTML = `
+          <div>• الحساب النشط: <strong>${esc(acc.name)}</strong> (<span class="ltr font-bold text-cyan-300">${esc(acc.number)}</span> -- ${esc(t.label)})</div>
+          <div>• البطاقات المربوطة: <strong>${state.accounts.length} / ${MAX_ACCOUNTS}</strong> • الرسائل: <strong>${state.messages.length}</strong></div>
+        `;
+      });
+
+      document.getElementById('refreshMarketsBtn').addEventListener('click', () => {
+        renderMarkets(true);
+        showToast('تم تحديث أسعار البورصة');
+      });
+
+      document.getElementById('searchFlightBtn').addEventListener('click', () => {
+        const from = (document.getElementById('flightFromInp').value || '').trim() || 'عدن';
+        const to = (document.getElementById('flightToInp').value || '').trim() || 'دبي';
+        const cls = document.getElementById('flightClassSel').value;
+        document.getElementById('flightResultBox').textContent =
+          `رحلة متاحة: من (${from}) إلى (${to}) -- ${cls}.`;
+      });
+
+      function submitAi(translateMode = false) {
+        const inp = document.getElementById('aiPromptInp');
+        const q = (inp.value || '').trim();
+        if (!q) return;
+        state.aiMessages.push({ role: 'user', text: q });
+        const reply = translateMode
+          ? `Translation (${state.lang.toUpperCase()}): ${q}`
+          : `سند AI: ${q}`;
+        state.aiMessages.push({ role: 'ai', text: reply });
+        inp.value = '';
+        saveState();
+        renderAiFeed();
       }
+
+      document.getElementById('askAiBtn').addEventListener('click', () => submitAi(false));
+      document.getElementById('translateAiBtn').addEventListener('click', () => submitAi(true));
+      document.getElementById('aiPromptInp').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitAi(false);
+      });
+
+      document.getElementById('openOnboardingFromSettingsBtn').addEventListener('click', openOnboardingPanel);
+
+      document.getElementById('addAccountBtn').addEventListener('click', () => {
+        const msgEl = document.getElementById('accountsManageMsg');
+        if (state.accounts.length >= MAX_ACCOUNTS) {
+          msgEl.textContent = `الحد الأقصى ${MAX_ACCOUNTS} حسابات.`;
+          return;
+        }
+        const name = (document.getElementById('addAccNameInp').value || '').trim() || `${DEFAULT_MEMBER_NAME} ${state.accounts.length + 1}`;
+        const tier = document.getElementById('addAccTierSel').value || 'POP';
+        const number = normalize88Number(document.getElementById('addAccNumInp').value, tier);
+
+        state.accounts.push({ name, number, tier });
+        state.activeAccountIdx = state.accounts.length - 1;
+        document.getElementById('addAccNameInp').value = '';
+        document.getElementById('addAccNumInp').value = '';
+        msgEl.textContent = `تمت إضافة البطاقة ${number} باسم ${name}.`;
+        saveState();
+        renderAccountsSwitcher();
+        renderMessages();
+      });
+
+      document.getElementById('removeCurrentAccBtn').addEventListener('click', () => {
+        const msgEl = document.getElementById('accountsManageMsg');
+        if (state.accounts.length <= 1) {
+          msgEl.textContent = 'يجب الإبقاء على حساب واحد على الأقل.';
+          return;
+        }
+        const removed = state.accounts.splice(state.activeAccountIdx, 1)[0];
+        state.activeAccountIdx = Math.max(0, state.activeAccountIdx - 1);
+        saveState();
+        renderAccountsSwitcher();
+        renderMessages();
+        msgEl.textContent = `تم حذف البطاقة ${removed.number}.`;
+      });
+
+      document.getElementById('checkUpdateBtn').addEventListener('click', () => {
+        document.getElementById('updateShareStatus').textContent =
+          `تم التحقق والتحديث إلى أحدث إصدار لمنظومة سند (${new Date().toLocaleTimeString('ar-EG')}).`;
+        showToast('النظام محدّث وجاهز');
+      });
+
+      document.getElementById('shareAppBtn').addEventListener('click', async () => {
+        const shareUrl = window.location.href;
+        const shareTitle = 'منظومة سند العالمية -- SANAD';
+        let shared = false;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: shareTitle, text: shareTitle, url: shareUrl });
+            shared = true;
+          } catch (_) {}
+        }
+        if (!shared) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = `${shareTitle}\n${shareUrl}`;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          } catch (_) {}
+        }
+        document.getElementById('updateShareStatus').textContent =
+          `رابط المشاركة وأيقونة سند جاهزان: ${shareUrl}`;
+        showToast('تم تجهيز رابط ومشاركة البرنامج');
+      });
+
+      document.querySelectorAll('#radioStationsBar [data-station]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeStation = btn.getAttribute('data-station') || 'sanad-main-wave';
+          saveState();
+          renderRadioAddon();
+        });
+      });
+
+      document.getElementById('toggleRadioBtn').addEventListener('click', () => {
+        state.radioPlaying = !state.radioPlaying;
+        renderRadioAddon();
+      });
+
+      document.getElementById('regionSelect').addEventListener('change', () => {
+        state.region = document.getElementById('regionSelect').value;
+        saveState();
+        renderSettingsRegionAddon();
+      });
+
+      loadState();
+      applyLanguage(state.lang);
+      applyShellVisibility();
+      populateProfileInputs();
+      renderTierCards();
+      renderOtpAndCardPreview();
+      updateOtpCountdown();
+      renderAccountsSwitcher();
+      renderPeers();
+      renderMessages();
+      renderLocalContacts();
+      renderCallsHistory();
+      renderMarkets(false);
+      renderAiFeed();
+      renderRadioAddon();
+      renderSettingsRegionAddon();
+
+      setInterval(updateOtpCountdown, 1000);
     })();
   </script>
 </body>

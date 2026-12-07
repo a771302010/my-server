@@ -1,0 +1,1640 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#07111e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SANAD Studio" />
+  <title>منصة عمل سند -- SANAD Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    /* SANAD Design Tokens: Deep Navy + Emerald + Cyan */
+    :root {
+      --bg-navy: #07111e;
+      --panel-navy: #0d1b2e;
+      --card-navy: #12243c;
+      --border-cyan: rgba(34, 211, 238, 0.24);
+      --emerald: #10b981;
+      --cyan: #22d3ee;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-navy);
+      color: var(--text-main);
+      font-family: 'IBM Plex Sans Arabic', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: rgba(16, 185, 129, 0.2);
+    }
+
+    .code-editor {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      direction: ltr;
+      text-align: left;
+      tab-size: 2;
+      line-height: 1.55;
+    }
+
+    .ltr-box {
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth tactile press for mobile buttons */
+    .btn-sanad {
+      transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .btn-sanad:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="bg-[#07111e] text-slate-50 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#07111e]/95 backdrop-blur-md border-b border-cyan-400/20">
+    <div class="max-w-6xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Dynamic SANAD SVG Icon (س / BAL-1 / Satellite Wave) -->
+        <div class="w-10 h-10 rounded-xl bg-[#0d1b2e] border border-cyan-400/35 flex items-center justify-center shrink-0 shadow-inner">
+          <svg viewBox="0 0 64 64" class="w-8 h-8" aria-label="أيقونة منظومة سند">
+            <defs>
+              <linearGradient id="sanadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#10b981" />
+                <stop offset="100%" stop-color="#22d3ee" />
+              </linearGradient>
+            </defs>
+            <circle cx="32" cy="32" r="27" fill="none" stroke="url(#sanadGrad)" stroke-width="2.2" stroke-dasharray="140 24" />
+            <path d="M14 17 C24 11, 40 11, 50 17" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+            <path d="M19 22 C26 18, 38 18, 45 22" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" opacity="0.9" />
+            <text x="32" y="40" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="800" font-family="IBM Plex Sans Arabic, sans-serif">س</text>
+            <rect x="17" y="45" width="30" height="11" rx="5.5" fill="#10b981" fill-opacity="0.2" stroke="#10b981" stroke-width="1" />
+            <text x="32" y="53" text-anchor="middle" fill="#6ee7b7" font-size="6.8" font-weight="700" font-family="JetBrains Mono, monospace">BAL-1</text>
+          </svg>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-extrabold text-cyan-100 truncate">منصة عمل سند -- SANAD Studio</h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">v22.0.0</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate ltr-box">d. abdullah assedo • a771302010/my-server (main)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="openInstallModalBtn" type="button" class="btn-sanad px-2.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-400/35">
+          أيقونة الشاشة
+        </button>
+        <button id="quickResetAllBtn" type="button" class="btn-sanad px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#12243c] hover:bg-[#1a3354] text-slate-300 border border-slate-600/40">
+          استعادة القوالب
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Workspace Navigation -->
+    <div class="max-w-6xl mx-auto px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <button type="button" data-main-tab="workbench" class="main-tab-btn btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-emerald-500/20 text-emerald-200 border border-emerald-400/45">
+        محرر الملفات والنسخ
+      </button>
+      <button type="button" data-main-tab="conflicts" class="main-tab-btn btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-[#0d1b2e] text-slate-300 border border-cyan-400/20">
+        التعارضات والمزامنة (1)
+      </button>
+      <button type="button" data-main-tab="history" class="main-tab-btn btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-[#0d1b2e] text-slate-300 border border-cyan-400/20">
+        سجل التجهيز والترحيل
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast / Status Notification Banner (replaces alert/confirm) -->
+  <div id="statusToast" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] px-4 py-2.5 rounded-2xl bg-[#12243c] border border-emerald-400/50 text-emerald-100 text-xs font-bold shadow-2xl"></div>
+
+  <main class="max-w-6xl mx-auto px-3 pt-3 pb-16 space-y-3">
+    <!-- ==================== TAB 1: WORKBENCH ==================== -->
+    <section id="tab-workbench" class="space-y-3">
+      <!-- File Selector Strip + New Custom File -->
+      <div class="bg-[#0d1b2e] border border-cyan-400/20 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-bold text-cyan-300">ملفات مستودع <span class="ltr-box text-emerald-300">my-server</span></span>
+          <div class="flex items-center gap-1.5">
+            <span id="activeFileStageBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35">
+              غير مُرحّل (Draft)
+            </span>
+            <button id="toggleNewFileBtn" type="button" class="btn-sanad px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+              + ملف جديد
+            </button>
+          </div>
+        </div>
+
+        <div id="fileTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+        <!-- Add Custom File Drawer -->
+        <div id="newFileForm" class="hidden bg-[#07111e] border border-cyan-400/30 rounded-xl p-3 space-y-2">
+          <div class="text-xs font-bold text-cyan-200">إضافة ملف جديد إلى مساحة العمل</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="newFilePathInput" type="text" placeholder="مثال: public/status.html أو routes/custom.js" class="ltr-box w-full px-3 py-2 rounded-xl bg-[#0d1b2e] border border-slate-600/40 text-xs text-white focus:outline-none focus:border-cyan-400" />
+            <input id="newFileNoteInput" type="text" placeholder="وصف مختصر للملف (اختياري)" class="w-full px-3 py-2 rounded-xl bg-[#0d1b2e] border border-slate-600/40 text-xs text-white focus:outline-none focus:border-cyan-400" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="createCustomFileBtn" type="button" class="btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+              إنشاء وفتح في المحرر
+            </button>
+            <button id="cancelNewFileBtn" type="button" class="btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold bg-[#12243c] text-slate-300 border border-slate-600/40">
+              إلغاء
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editor Card -->
+      <div class="bg-[#0d1b2e] border border-cyan-400/20 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-700/60 pb-2">
+          <div class="min-w-0">
+            <div id="editorFileTitle" class="text-sm font-extrabold text-white ltr-box truncate">public/client.html</div>
+            <div id="editorFileMeta" class="text-[11px] text-slate-400">0 سطر • 0 بايت</div>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="copyCodeBtn" type="button" class="btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+              نسخ الكود
+            </button>
+            <button id="downloadFileBtn" type="button" class="btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white">
+              تنزيل الملف
+            </button>
+            <button id="markStagedBtn" type="button" class="btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold bg-[#12243c] hover:bg-[#19304f] text-emerald-300 border border-emerald-400/35">
+              تسجيل جاهز للترحيل
+            </button>
+            <button id="revertSingleFileBtn" type="button" class="btn-sanad px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#12243c] hover:bg-[#19304f] text-amber-300 border border-amber-400/30">
+              إعادة أصل القالب
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Replace Bar -->
+        <div class="bg-[#07111e] border border-slate-700/60 rounded-xl p-2.5 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="findTextInput" type="text" placeholder="بحث داخل الكود..." class="code-editor w-full px-3 py-2 rounded-xl bg-[#0d1b2e] border border-slate-600/40 text-xs text-white focus:outline-none focus:border-cyan-400" />
+            <input id="replaceTextInput" type="text" placeholder="استبدال بـ..." class="code-editor w-full px-3 py-2 rounded-xl bg-[#0d1b2e] border border-slate-600/40 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="findNextBtn" type="button" class="btn-sanad px-2.5 py-1 rounded-lg text-xs font-bold bg-[#12243c] text-cyan-200 border border-cyan-400/30">
+                بحث عن التالي
+              </button>
+              <button id="replaceFirstBtn" type="button" class="btn-sanad px-2.5 py-1 rounded-lg text-xs font-bold bg-[#12243c] text-emerald-200 border border-emerald-400/30">
+                استبدال أول مطابقة
+              </button>
+              <button id="replaceAllBtn" type="button" class="btn-sanad px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/35">
+                استبدال الكل
+              </button>
+            </div>
+            <span id="searchMatchInfo" class="text-[11px] text-slate-400">جاهز للبحث</span>
+          </div>
+        </div>
+
+        <!-- Main Code Textarea -->
+        <textarea id="mainCodeEditor" rows="18" spellcheck="false" class="code-editor w-full p-3 rounded-xl bg-[#07111e] border border-cyan-400/25 text-xs text-slate-100 focus:outline-none focus:border-emerald-400"></textarea>
+
+        <div class="flex items-center justify-between gap-2 flex-wrap text-[11px] text-slate-400">
+          <span>يُحفظ تلقائياً في ذاكرة الجهاز (<span class="ltr-box text-cyan-300">localStorage</span>) دون فقدان أي تعديل.</span>
+          <span id="lastSavedClock" class="text-emerald-300 font-semibold">محفوظ</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CONFLICTS & SYNC ==================== -->
+    <section id="tab-conflicts" class="hidden space-y-3">
+      <!-- Active Alert Banner for "1 conflicted entry" -->
+      <div class="bg-[#0d1b2e] border border-rose-500/45 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-400 animate-pulse"></span>
+            <h2 class="text-sm font-extrabold text-rose-200">تنبيه تعارض نشط في Working Copy: <span class="ltr-box">1 conflicted entry</span></h2>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35 ltr-box">Auto-Sync: Off</span>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          عند وجود تعارض دمج (<span class="ltr-box text-rose-300">1 conflicted entry</span>) على مستودع <span class="ltr-box text-cyan-300">my-server</span> (فرع <span class="ltr-box text-emerald-300">main</span>)، لا تضغط <span class="ltr-box text-rose-300">Revert changes</span> إلا بعد حفظ نسخة احتياطية كاملة للملفات المعدّلة محلياً حتى لا تضيع التعديلات اليدوية.
+        </p>
+      </div>
+
+      <!-- Checklist Items -->
+      <div class="bg-[#0d1b2e] border border-cyan-400/20 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 class="text-sm font-extrabold text-cyan-300">قائمة التحقق الآمن لحل التعارض والمزامنة</h3>
+          <span id="checklistProgressText" class="text-xs font-bold text-emerald-300">0 / 6 مكتمل</span>
+        </div>
+
+        <div id="conflictChecklistContainer" class="space-y-2"></div>
+      </div>
+
+      <!-- Target Endpoints & Protocol Reference Card -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="bg-[#0d1b2e] border border-cyan-400/20 rounded-2xl p-3 space-y-2">
+          <h3 class="text-xs font-extrabold text-emerald-300">الروابط والبيئات المعتمدة</h3>
+          <div class="bg-[#07111e] border border-slate-700/60 rounded-xl p-2.5 space-y-1.5 text-xs ltr-box">
+            <div><span class="text-slate-400">GitHub Remote:</span> <span class="text-cyan-300">https://a771302010@github.com/a771302010/my-server</span></div>
+            <div><span class="text-slate-400">Branch:</span> <span class="text-emerald-300">main</span></div>
+            <div><span class="text-slate-400">Render Live URL:</span> <span class="text-cyan-300">https://my-server-t0s5.onrender.com</span></div>
+          </div>
+        </div>
+
+        <div class="bg-[#0d1b2e] border border-cyan-400/20 rounded-2xl p-3 space-y-2">
+          <h3 class="text-xs font-extrabold text-cyan-300">طبقات البروتوكول العلمي المعتمدة</h3>
+          <div class="bg-[#07111e] border border-slate-700/60 rounded-xl p-2.5 space-y-1 text-xs">
+            <div><strong class="text-emerald-300 ltr-box">BAL-1 / POP</strong> <span class="ltr-box text-slate-400">(881...)</span> — طبقة النفاذ الأساسي</div>
+            <div><strong class="text-cyan-300 ltr-box">STL-2 / BET</strong> <span class="ltr-box text-slate-400">(882...)</span> — طبقة الإشارات والبيانات</div>
+            <div><strong class="text-amber-300 ltr-box">MTL-3 / T3</strong> <span class="ltr-box text-slate-400">(888...)</span> — طبقة التراسل المتعدد</div>
+            <div><strong class="text-purple-300 ltr-box">RVCL-4 / VIP</strong> <span class="ltr-box text-slate-400">(8888...)</span> — طبقة الإرسال الصوتي الفوري</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: COMMIT / STAGE LOG ==================== -->
+    <section id="tab-history" class="hidden space-y-3">
+      <div class="bg-[#0d1b2e] border border-cyan-400/20 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h2 class="text-sm font-extrabold text-cyan-300">سجل التجهيز والترحيل (Commit / Stage Log)</h2>
+            <p class="text-[11px] text-slate-400">توثيق ما تم تجهيزه أو ترحيله يدوياً إلى GitHub وRender</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="exportLogJsonBtn" type="button" class="btn-sanad px-2.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white">
+              تصدير السجل
+            </button>
+            <button id="clearLogBtn" type="button" class="btn-sanad px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600/80 hover:bg-rose-600 text-white">
+              تفريغ السجل
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2 bg-[#07111e] border border-slate-700/60 rounded-xl p-2.5">
+          <input id="manualLogNoteInput" type="text" placeholder="اكتب ملاحظة ترحيل (مثال: تم تحديث public/client.html على main)" class="flex-1 px-3 py-2 rounded-xl bg-[#0d1b2e] border border-slate-600/40 text-xs text-white focus:outline-none focus:border-emerald-400" />
+          <button id="addManualLogBtn" type="button" class="btn-sanad px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shrink-0">
+            إضافة قيد للسجل
+          </button>
+        </div>
+
+        <div id="stageLogList" class="space-y-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PWA / Home Screen Helper Modal -->
+  <div id="installModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#0d1b2e] border border-cyan-400/35 rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-xl bg-[#07111e] border border-emerald-400/40 flex items-center justify-center">
+            <svg viewBox="0 0 64 64" class="w-9 h-9">
+              <circle cx="32" cy="32" r="27" fill="none" stroke="#10b981" stroke-width="2.2" />
+              <path d="M15 18 C25 12, 39 12, 49 18" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" />
+              <text x="32" y="40" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="800" font-family="IBM Plex Sans Arabic, sans-serif">س</text>
+              <text x="32" y="53" text-anchor="middle" fill="#6ee7b7" font-size="6.8" font-weight="700" font-family="JetBrains Mono, monospace">BAL-1</text>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-extrabold text-white">إضافة SANAD Studio للشاشة الرئيسية</h3>
+            <p class="text-[11px] text-cyan-300">تشغيل سريع كأيقونة مستقلة على الجوال</p>
+          </div>
+        </div>
+        <button id="closeInstallModalBtn" type="button" class="btn-sanad px-2.5 py-1 rounded-lg text-xs font-bold bg-[#12243c] text-slate-300">
+          إغلاق
+        </button>
+      </div>
+
+      <div class="bg-[#07111e] border border-slate-700/60 rounded-xl p-3 space-y-2 text-xs text-slate-200 leading-relaxed">
+        <div><strong class="text-emerald-300">على Safari (iPhone / iPad):</strong> اضغط زر المشاركة <span class="ltr-box text-cyan-300">[Share]</span> ثم اختر <strong>إضافة إلى الشاشة الرئيسية (Add to Home Screen)</strong>.</div>
+        <div><strong class="text-cyan-300">على Chrome / متصفح الجوال:</strong> افتح قائمة المتصفح <span class="ltr-box text-emerald-300">[⋮]</span> واختر <strong>إضافة إلى الشاشة الرئيسية</strong> أو <strong>تثبيت التطبيق</strong>.</div>
+        <div class="pt-1 border-t border-slate-800 text-[11px] text-slate-400">
+          إذا فتحت هذا الملف كملف محلي (<span class="ltr-box">file://</span>)، يمكنك أيضاً تنزيله كملف <span class="ltr-box text-cyan-300">sanad-studio.html</span> ورفعه على خادمك أو مستودعك لتثبيته كـ PWA كامل.
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2">
+        <button id="downloadStudioSelfBtn" type="button" class="btn-sanad px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">
+          تنزيل sanad-studio.html
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STUDIO_STORAGE_KEY = 'sanad_studio_workspace_v22_0';
+
+      // Accurate v22.0.0 client.html template with BAL-1 / POP, STL-2 / BET, MTL-3 / T3, RVCL-4 / VIP and /sanad-server-bridge.js
+      const CLIENT_HTML_V22 = `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#07111e" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <title>سند -- SANAD | بوابة العميل (v22.0.0)</title>
+  <style>
+    :root {
+      --bg: #07111e;
+      --panel: #0d1b2e;
+      --card: #13253e;
+      --border: rgba(56, 189, 248, 0.24);
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.16);
+      --cyan: #22d3ee;
+      --gold: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    *, *::before, *::after { box-sizing: border-box; min-width: 0; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+    .hidden { display: none !important; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(7, 17, 30, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #0284c7);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 17px; color: #fff;
+      overflow: hidden;
+    }
+    .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .title { margin: 0; font-size: 15px; font-weight: 800; color: #ecfeff; }
+    .sub { font-size: 11.5px; color: #6ee7b7; }
+    .pill {
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+      background: var(--accent-soft); border: 1px solid rgba(16, 185, 129, 0.45); color: #a7f3d0;
+    }
+    .top-link {
+      padding: 6px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+      text-decoration: none; color: #bae6fd; background: #13253e; border: 1px solid var(--border);
+    }
+
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 12px 12px 92px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+    .sec-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: #67e8f9; }
+    .box {
+      background: #07111e;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+      line-height: 1.65;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #07111e;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      margin-top: 6px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    button {
+      padding: 9px 13px; border-radius: 10px; border: 0;
+      font-family: inherit; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; color: #fff; background: #0284c7;
+    }
+    button.ok { background: #059669; }
+    button.sec { background: #13253e; border: 1px solid var(--border); color: #e2e8f0; }
+    button.danger { background: #991b1b; color: #fee2e2; }
+
+    .acc-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: #07111e; border: 1px solid rgba(148, 163, 184, 0.25); color: #cbd5e1;
+      cursor: pointer;
+    }
+    .acc-chip.active {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: #34d399;
+      color: #a7f3d0;
+    }
+
+    .chat-layout { display: grid; grid-template-columns: 260px 1fr; gap: 10px; }
+    @media (max-width: 740px) { .chat-layout { grid-template-columns: 1fr; } }
+    .list-box, .feed-box {
+      background: #07111e;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .feed-box { min-height: 240px; }
+    .peer-item {
+      padding: 8px 10px; border-radius: 9px; cursor: pointer; margin-bottom: 5px;
+      border: 1px solid transparent;
+    }
+    .peer-item.active, .peer-item:hover {
+      background: rgba(34, 211, 238, 0.12);
+      border-color: rgba(34, 211, 238, 0.35);
+    }
+    .bubble {
+      padding: 9px 11px; border-radius: 10px; margin-bottom: 8px;
+      background: #102038; border: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 13px; line-height: 1.6;
+    }
+    .bubble.mine {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.4);
+    }
+    .attach-tag {
+      display: inline-block; margin-top: 6px; padding: 4px 8px; border-radius: 7px;
+      background: rgba(2, 132, 199, 0.18); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd; font-size: 11.5px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0; z-index: 40;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 3px;
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 8px));
+      background: rgba(7, 17, 30, 0.97);
+      border-top: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted);
+      padding: 8px 4px; border-radius: 9px; font-size: 11px; font-weight: 800;
+    }
+    .tab-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <img src="/icon.svg" alt="سند" onload="this.nextElementSibling.style.display='none';" onerror="this.style.display='none';" />
+        <span>س</span>
+      </div>
+      <div>
+        <h1 class="title">منظومة سند -- SANAD (v22.0.0)</h1>
+        <div class="sub" id="topActiveSub">88100001 • طبقة النفاذ الأساسي (BAL-1 / POP)</div>
+      </div>
+    </div>
+    <div class="row" style="margin:0;">
+      <a class="top-link" href="/onboarding">بطاقة جديدة</a>
+      <span class="pill" id="liveSyncBadge">نشط</span>
+      <button type="button" class="sec" id="refreshLiveBtn" style="padding:6px 10px;font-size:11.5px;">تحديث</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card" style="padding:10px 13px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+        <strong style="font-size:12.5px;color:#fde68a;">الحسابات (<span id="accountsCountLabel">1 / 10</span>)</strong>
+        <button type="button" class="sec" id="goAccountsTabBtn" style="padding:5px 10px;font-size:11.5px;">+ حساب</button>
+      </div>
+      <div class="row" id="accountsSwitcherBar" style="margin-top:4px;"></div>
+    </section>
+
+    <section id="view-chats" class="card">
+      <h2 class="sec-title">المحادثات والمجموعات</h2>
+      <div class="row" style="margin-top:0;margin-bottom:10px;">
+        <input id="searchChatsInp" type="search" placeholder="بحث في المحادثات أو الرسائل..." style="flex:1 1 200px;margin-top:0;" />
+        <button type="button" class="sec" id="toggleNewGroupBtn">+ مجموعة</button>
+        <button type="button" class="sec" id="copyChatSummaryBtn">نسخ</button>
+      </div>
+
+      <div id="newGroupBox" class="box hidden">
+        <div class="grid-2">
+          <input id="newGroupNameInp" type="text" placeholder="اسم المجموعة" />
+          <input id="newGroupMembersInp" class="ltr" type="text" placeholder="88100002, 88200003" />
+        </div>
+        <div class="row">
+          <button type="button" class="ok" id="createGroupBtn">حفظ</button>
+          <button type="button" class="sec" id="cancelGroupBtn">إلغاء</button>
+        </div>
+      </div>
+
+      <div class="chat-layout">
+        <div class="list-box" id="peersListBox"></div>
+        <div>
+          <div style="margin-bottom:6px;font-size:13px;">
+            <strong id="activePeerName" style="color:#67e8f9;"></strong>
+          </div>
+          <div class="feed-box" id="chatMessagesBox"></div>
+          <input id="chatAttachInput" type="file" class="hidden" />
+          <div id="chatAttachPreview" class="box hidden" style="margin-top:8px;margin-bottom:6px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span id="chatAttachLabel"></span>
+            <button type="button" class="sec" id="clearChatAttachBtn" style="padding:4px 9px;font-size:11px;">إزالة</button>
+          </div>
+          <div class="row">
+            <input id="chatTextInp" type="text" placeholder="اكتب رسالتك..." style="flex:1 1 200px;margin-top:0;" />
+            <button type="button" class="sec" id="pickChatAttachBtn">ملف</button>
+            <button type="button" class="ok" id="sendChatBtn">إرسال</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-calls" class="card hidden">
+      <h2 class="sec-title">المكالمات</h2>
+      <div class="grid-2">
+        <div>
+          <label style="font-size:12px;">رقم البطاقة (8 أرقام تبدأ بـ 88)</label>
+          <input id="callTargetInp" class="ltr" type="text" placeholder="88100002" />
+        </div>
+        <div>
+          <label style="font-size:12px;">النوع</label>
+          <select id="callTypeSel">
+            <option value="صوتية">صوتية</option>
+            <option value="مرئية">مرئية</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <button type="button" class="ok" id="startCallBtn">اتصال</button>
+        <button type="button" class="sec" id="endCallBtn">إنهاء</button>
+        <button type="button" class="sec" id="clearCallsBtn">مسح</button>
+      </div>
+      <div class="box" id="callStatusBox" style="margin-top:10px;color:#67e8f9;"></div>
+      <div class="box" id="callHistoryBox" style="margin-bottom:0;"></div>
+    </section>
+
+    <section id="view-updates" class="card hidden">
+      <h2 class="sec-title">راديو سند والتحديثات</h2>
+      <div class="box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div style="font-weight:800;color:#fde68a;">راديو سند والإذاعات المعتمدة</div>
+          <select id="radioChannelSel" style="width:auto;margin-top:0;padding:6px 10px;font-size:12px;">
+            <option value="sanad-main-wave">راديو سند -- البث المتواصل</option>
+            <option value="sanad-quran-makkah">إذاعة القرآن الكريم -- مكة المكرمة</option>
+            <option value="sanad-quran-cairo">إذاعة القرآن الكريم -- القاهرة</option>
+          </select>
+        </div>
+        <div class="row">
+          <button type="button" class="ok" id="toggleRadioBtn">تشغيل</button>
+          <span id="radioStateText" style="font-size:12px;color:#6ee7b7;"></span>
+        </div>
+        <audio id="radioAudioPlayer" controls preload="none" style="width:100%;margin-top:8px;"></audio>
+      </div>
+      <div class="box" style="margin-bottom:0;">
+        <div id="updatesFeedList"></div>
+      </div>
+    </section>
+
+    <section id="view-ai-live" class="card hidden">
+      <h2 class="sec-title">سند AI • البورصة • الطقس • مواقيت الصلاة</h2>
+
+      <div class="box" style="border-color:rgba(34,211,238,0.4);">
+        <div class="grid-2">
+          <div>
+            <label style="font-size:12px;">المنطقة</label>
+            <select id="regionSelect">
+              <option value="ye-hadhramaut">وادي العين وحضرموت -- اليمن (UTC+3)</option>
+              <option value="ye-sanaa">صنعاء وعدن -- اليمن (UTC+3)</option>
+              <option value="sa-riyadh">الرياض وجدة -- السعودية (UTC+3)</option>
+              <option value="ae-dubai">دبي وأبوظبي -- الإمارات (UTC+4)</option>
+              <option value="eg-cairo">القاهرة -- مصر (UTC+2)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;">التحديث</label>
+            <div class="box" id="lastAutoUpdateBox" style="margin-top:6px;margin-bottom:0;color:#a7f3d0;">--:--:--</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="box">
+          <div style="font-weight:800;color:#fde68a;margin-bottom:6px;">البورصة</div>
+          <div id="liveBourseBox"></div>
+        </div>
+        <div class="box">
+          <div style="font-weight:800;color:#67e8f9;margin-bottom:6px;">الطقس</div>
+          <div id="liveWeatherBox"></div>
+        </div>
+        <div class="box">
+          <div style="font-weight:800;color:#6ee7b7;margin-bottom:6px;">مواقيت الصلاة</div>
+          <div id="livePrayerBox"></div>
+        </div>
+      </div>
+
+      <div class="box" style="margin-bottom:0;">
+        <div style="font-weight:800;color:#67e8f9;margin-bottom:6px;">سند AI</div>
+        <div class="feed-box" id="aiChatFeed" style="min-height:140px;max-height:220px;"></div>
+        <div class="row">
+          <input id="aiPromptInp" type="text" placeholder="اسأل سند AI أو اطلب ترجمة..." style="flex:1 1 200px;margin-top:0;" />
+          <button type="button" class="ok" id="askAiBtn">إرسال</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="card hidden">
+      <h2 class="sec-title">الإعدادات وطبقات البروتوكول (حتى 10 حسابات)</h2>
+
+      <div class="box">
+        <div style="font-weight:800;color:#fde68a;margin-bottom:6px;">إضافة شريحة رقمية (8 أرقام تبدأ بـ 88)</div>
+        <div class="grid-3">
+          <input id="addAccNameInp" type="text" placeholder="اسم المعرّف / المشترك" />
+          <input id="addAccNumInp" class="ltr" type="text" maxlength="8" placeholder="88200002" />
+          <select id="addAccTierSel">
+            <option value="POP">طبقة النفاذ الأساسي (BAL-1 / POP • 881...)</option>
+            <option value="BET">طبقة الإشارات والبيانات (STL-2 / BET • 882...)</option>
+            <option value="T3">طبقة التراسل المتعدد (MTL-3 / T3 • 888...)</option>
+            <option value="VIP">طبقة الإرسال الصوتي الفوري (RVCL-4 / VIP • 8888...)</option>
+          </select>
+        </div>
+        <div class="row">
+          <button type="button" class="ok" id="addAccountBtn">ربط</button>
+          <button type="button" class="danger" id="removeCurrentAccBtn">حذف المحدد</button>
+        </div>
+        <div id="accountsManageMsg" style="font-size:12px;color:#6ee7b7;margin-top:6px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button type="button" class="tab-btn active" data-view="view-chats">المحادثات</button>
+    <button type="button" class="tab-btn" data-view="view-calls">المكالمات</button>
+    <button type="button" class="tab-btn" data-view="view-updates">الراديو</button>
+    <button type="button" class="tab-btn" data-view="view-ai-live">سند AI</button>
+    <button type="button" class="tab-btn" data-view="view-settings">الإعدادات</button>
+  </nav>
+
+  <script src="/services/syncApi.js" onerror="const s=document.createElement('script');s.src='/syncApi.js';document.head.appendChild(s);"></script>
+  <script>
+    (() => {
+      'use strict';
+      const MAX_ACCOUNTS = 10;
+      const STORAGE_KEY = 'sanad_client_workspace_v20_1';
+      const TIERS = {
+        POP: 'طبقة النفاذ الأساسي (BAL-1 / POP)',
+        CORE: 'طبقة النفاذ الأساسي (BAL-1 / POP)',
+        BET: 'طبقة الإشارات والبيانات (STL-2 / BET)',
+        STANDARD: 'طبقة الإشارات والبيانات (STL-2 / BET)',
+        T3: 'طبقة التراسل المتعدد (MTL-3 / T3)',
+        PLUS: 'طبقة التراسل المتعدد (MTL-3 / T3)',
+        VIP: 'طبقة الإرسال الصوتي الفوري (RVCL-4 / VIP)',
+        VOIP: 'طبقة الإرسال الصوتي الفوري (RVCL-4 / VIP)'
+      };
+      const state = {
+        activeAccountIdx: 0,
+        accounts: [{ name: '88100001', number: '88100001', tier: 'POP' }],
+        activePeerId: 'general',
+        messages: []
+      };
+      function getActiveAccount() { return state.accounts[state.activeAccountIdx] || state.accounts[0]; }
+      function renderAccountsBar() {
+        const acc = getActiveAccount();
+        const tierName = TIERS[acc.tier] || TIERS.POP;
+        const sub = document.getElementById('topActiveSub');
+        if (sub) sub.textContent = acc.name + ' (' + acc.number + ') • ' + tierName;
+      }
+      renderAccountsBar();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    })();
+  </script>
+  <script src="/sanad-server-bridge.js"></script>
+</body>
+</html>`;
+
+      const BRIDGE_JS_TEMPLATE = `((function attachSanadServerBridge() {
+  if (!window.SanadSyncApi) return;
+
+  const Sync = window.SanadSyncApi;
+  let syncClient = null;
+
+  function syncUiFromSession() {
+    const sess = Sync.loadSession();
+    if (!sess) return;
+    if (typeof state === 'object' && state) {
+      state.user = Object.assign({}, state.user || {}, {
+        name: sess.subscriberName || (state.user && state.user.name) || 'مشترك سند',
+        cardNumber: sess.cardNumber || (state.user && state.user.cardNumber) || '',
+        tier: sess.tier || (state.user && state.user.tier) || 'POP',
+        activated: Boolean(sess.activated || sess.cardNumber)
+      });
+      if (sess.lang && typeof I18N === 'object' && I18N[sess.lang]) {
+        state.lang = sess.lang;
+      }
+    }
+  }
+
+  async function activateOnServer(payload) {
+    try {
+      const res = await Sync.apiRequest('/api/onboarding/activate', {
+        method: 'POST',
+        body: payload
+      });
+      if (res && res.ok && res.card) {
+        Sync.saveSession({
+          activated: false,
+          subscriberName: res.card.subscriberName || payload.subscriberName,
+          cardNumber: res.card.cardNumber,
+          code: res.card.code,
+          tier: res.card.tier,
+          segment: res.card.segment,
+          contact: res.card.contact
+        });
+        syncUiFromSession();
+      }
+      return res;
+    } catch (_) {
+      return { ok: false, offline: true, error: 'NETWORK_UNAVAILABLE' };
+    }
+  }
+
+  async function verifyCardOnServer(cardNumber, code) {
+    try {
+      const res = await Sync.verifyCard(cardNumber, code);
+      if (res && res.ok && res.card) {
+        Sync.saveSession({
+          activated: true,
+          subscriberName: res.card.subscriberName,
+          cardNumber: res.card.cardNumber,
+          code: Sync.normalizeCode(code),
+          tier: res.card.tier,
+          segment: res.card.segment
+        });
+        syncUiFromSession();
+      }
+      return res;
+    } catch (_) {
+      return { ok: false, offline: true, error: 'NETWORK_UNAVAILABLE' };
+    }
+  }
+
+  async function pushMessageToServer(msgObj) {
+    try {
+      return await Sync.sendMessage({
+        threadId: msgObj.threadId || 'general',
+        senderId: msgObj.senderId || Sync.loadSession().cardNumber || 'guest',
+        senderName: msgObj.senderName || Sync.loadSession().subscriberName || 'مشترك سند',
+        text: msgObj.text || '',
+        attachmentUrl: msgObj.attachmentUrl || '',
+        attachmentName: msgObj.attachmentName || '',
+        attachmentType: msgObj.attachmentType || ''
+      });
+    } catch (_) {
+      return { ok: false, offline: true };
+    }
+  }
+
+  function startRealtimeBridge() {
+    syncUiFromSession();
+    if (syncClient) {
+      try { syncClient.stop(); } catch (_) {}
+    }
+
+    syncClient = Sync.createSanadSyncClient({
+      pollIntervalMs: 15000,
+      onEvent: function (ev) {
+        if (!ev || !ev.type) return;
+        if (ev.type === 'new_message' || ev.type === 'chat_message') {
+          if (typeof handleIncomingServerMessage === 'function' && ev.message) {
+            handleIncomingServerMessage(ev.message);
+          }
+        } else if (ev.type === 'poll_updated' && ev.poll) {
+          if (typeof handleServerPollUpdate === 'function') {
+            handleServerPollUpdate(ev.poll);
+          }
+        } else if (ev.type === 'call_signal') {
+          if (typeof handleServerCallSignal === 'function') {
+            handleServerCallSignal(ev);
+          }
+        }
+      }
+    });
+
+    syncClient.start();
+  }
+
+  window.SanadBridge = {
+    syncUiFromSession,
+    activateOnServer,
+    verifyCardOnServer,
+    pushMessageToServer,
+    startRealtimeBridge,
+    client: () => syncClient
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startRealtimeBridge);
+  } else {
+    startRealtimeBridge();
+  }
+})());`;
+
+      const SERVER_JS_TEMPLATE = `'use strict';
+
+// SANAD Server v22.0.0 Reference Entry
+const http = require('http');
+const path = require('path');
+const fs = require('fs');
+
+const SERVER_VERSION = '22.0.0';
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = String(process.env.HOST || '0.0.0.0').trim() || '0.0.0.0';
+
+const TIER_LEVEL_MAP = Object.freeze({
+  POP: { rank: 1, code: 'BAL-1', labelAr: 'طبقة النفاذ الأساسي (BAL-1 / POP)' },
+  BET: { rank: 2, code: 'STL-2', labelAr: 'طبقة الإشارات والبيانات (STL-2 / BET)' },
+  T3: { rank: 3, code: 'MTL-3', labelAr: 'طبقة التراسل المتعدد (MTL-3 / T3)' },
+  VIP: { rank: 4, code: 'RVCL-4', labelAr: 'طبقة الإرسال الصوتي الفوري (RVCL-4 / VIP)' }
+});
+
+function createBasicServer() {
+  return http.createServer((req, res) => {
+    const cleanUrl = String(req.url || '/').split('?')[0];
+    if (cleanUrl === '/api/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, version: SERVER_VERSION, tiers: TIER_LEVEL_MAP }));
+      return;
+    }
+    const indexCandidate = path.join(__dirname, 'public', 'index.html');
+    if (fs.existsSync(indexCandidate)) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      fs.createReadStream(indexCandidate).pipe(res);
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('SANAD Server v22.0.0');
+  });
+}
+
+if (require.main === module) {
+  const srv = createBasicServer();
+  srv.listen(PORT, HOST, () => {
+    console.log('SANAD Server running on port ' + PORT + ' (v' + SERVER_VERSION + ')');
+  });
+}
+
+module.exports = { SERVER_VERSION, TIER_LEVEL_MAP, createBasicServer };`;
+
+      const SYNC_API_TEMPLATE = `((function attachSanadSyncApi() {
+  'use strict';
+
+  const SYNC_VERSION = '20.1.0';
+  const SESSION_KEY = 'sanad_client_session_v199';
+
+  function normalizeCode(raw) {
+    return String(raw || '').replace(/\\D/g, '').trim().slice(0, 4);
+  }
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveSession(patch) {
+    try {
+      const current = loadSession() || {};
+      const next = Object.assign({}, current, patch || {});
+      localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      return next;
+    } catch (_) {
+      return patch || {};
+    }
+  }
+
+  async function apiRequest(endpoint, options = {}) {
+    const method = options.method || 'GET';
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+    const fetchOpts = { method, headers, cache: 'no-store' };
+    if (options.body !== undefined && method !== 'GET') {
+      fetchOpts.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+    }
+    const resp = await fetch(endpoint, fetchOpts);
+    return await resp.json();
+  }
+
+  async function verifyCard(cardNumber, code) {
+    return await apiRequest('/api/cards/verify', {
+      method: 'POST',
+      body: { cardNumber: String(cardNumber || '').trim(), code: normalizeCode(code) }
+    });
+  }
+
+  async function sendMessage(payload) {
+    return await apiRequest('/api/messages/send', {
+      method: 'POST',
+      body: payload || {}
+    });
+  }
+
+  function createSanadSyncClient(opts = {}) {
+    const pollMs = Number(opts.pollIntervalMs) || 15000;
+    let timerId = null;
+
+    async function pollOnce() {
+      try {
+        const data = await apiRequest('/api/state', { method: 'GET' });
+        if (data && data.ok && Array.isArray(data.messages) && typeof opts.onEvent === 'function') {
+          for (const msg of data.messages.slice(-10)) {
+            opts.onEvent({ type: 'new_message', message: msg });
+          }
+        }
+      } catch (_) {}
+    }
+
+    return {
+      start() {
+        pollOnce();
+        if (timerId) clearInterval(timerId);
+        timerId = setInterval(pollOnce, pollMs);
+      },
+      stop() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+    };
+  }
+
+  window.SanadSyncApi = {
+    version: SYNC_VERSION,
+    normalizeCode,
+    loadSession,
+    saveSession,
+    apiRequest,
+    verifyCard,
+    sendMessage,
+    createSanadSyncClient
+  };
+})());`;
+
+      const PROTOCOL_GUIDE_TEMPLATE = `# دليل بروتوكول وطبقات منظومة سند (SANAD v22.0.0)
+
+## 1. طبقات الشرائح الرقمية العلمية
+- **BAL-1 / POP** (بادئة \`881\`): طبقة النفاذ الأساسي — مراسلات نصية وبث معلوماتي وخدمات مرجعية.
+- **STL-2 / BET** (بادئة \`882\`): طبقة الإشارات والبيانات — بيانات تفاعلية ومتابعة أسواق وخدمات إقليمية.
+- **MTL-3 / T3** (بادئة \`888\`): طبقة التراسل المتعدد — تنسيق جماعي وقنوات متعددة متزامنة.
+- **RVCL-4 / VIP** (بادئة \`8888\`): طبقة الإرسال الصوتي الفوري — أولوية عالية للصوت المباشر والجلسات اللحظية.
+
+## 2. مسارات المزامنة والترحيل
+- المستودع: \`https://a771302010@github.com/a771302010/my-server\` (الفرع \`main\`).
+- الخادم الحي: \`https://my-server-t0s5.onrender.com\`.
+- قاعدة الترحيل الآمن: أخذ نسخة احتياطية قبل حل أي تعارض (\`1 conflicted entry\`) وعدم استخدام \`Revert changes\` إلا بعد تأمين التعديلات المحلية.`;
+
+      const DEFAULT_FILES = [
+        {
+          id: 'client-html',
+          path: 'public/client.html',
+          label: 'client.html (v22.0.0)',
+          description: 'واجهة العميل مع طبقات البروتوكول BAL-1..RVCL-4 وربط sanad-server-bridge.js',
+          content: CLIENT_HTML_V22,
+          staged: false
+        },
+        {
+          id: 'server-js',
+          path: 'server.js',
+          label: 'server.js (v22.0.0)',
+          description: 'نقطة دخول الخادم ومسارات البروتوكول والراديو والـ WebSocket',
+          content: SERVER_JS_TEMPLATE,
+          staged: false
+        },
+        {
+          id: 'bridge-js',
+          path: 'public/sanad-server-bridge.js',
+          label: 'sanad-server-bridge.js',
+          description: 'جسر الربط بين واجهة المتصفح وSanadSyncApi ومسارات الخادم',
+          content: BRIDGE_JS_TEMPLATE,
+          staged: false
+        },
+        {
+          id: 'sync-api-js',
+          path: 'services/syncApi.js',
+          label: 'syncApi.js (v20.1.0)',
+          description: 'مكتبة إدارة الجلسة وطلبات API والمزامنة الدورية',
+          content: SYNC_API_TEMPLATE,
+          staged: false
+        },
+        {
+          id: 'protocol-guide-md',
+          path: 'PROTOCOL_GUIDE.md',
+          label: 'PROTOCOL_GUIDE.md',
+          description: 'مرجع طبقات البروتوكول وخطوات الترحيل الآمن',
+          content: PROTOCOL_GUIDE_TEMPLATE,
+          staged: false
+        }
+      ];
+
+      const DEFAULT_CHECKLIST = [
+        {
+          id: 'chk-backup',
+          text: 'أخذت نسخة احتياطية من الملفات المعدّلة محلياً (نسخ أو تنزيل من المحرر) قبل الضغط على Revert changes.',
+          done: false
+        },
+        {
+          id: 'chk-resolve',
+          text: 'فحصت سبب التعارض الظاهر (1 conflicted entry) في Working Copy واخترت Resolve Conflicts بدلاً من إتلاف التعديلات.',
+          done: false
+        },
+        {
+          id: 'chk-main-branch',
+          text: 'تأكدت أن العمل والترحيل يتم على الفرع main في المستودع a771302010/my-server.',
+          done: false
+        },
+        {
+          id: 'chk-bridge-link',
+          text: 'تأكدت من وجود /sanad-server-bridge.js واستدعائه في نهاية public/client.html بعد syncApi.js.',
+          done: false
+        },
+        {
+          id: 'chk-push-remote',
+          text: 'رفعت التعديلات إلى origin على GitHub وتأكدت من اختفاء حالة التعارض.',
+          done: false
+        },
+        {
+          id: 'chk-render-verify',
+          text: 'تحققت من نشر Render وفحصت /api/health والصفحة الحية على my-server-t0s5.onrender.com.',
+          done: false
+        }
+      ];
+
+      function buildInitialState() {
+        return {
+          activeTab: 'workbench',
+          activeFileId: 'client-html',
+          files: DEFAULT_FILES.map((f) => Object.assign({}, f)),
+          checklist: DEFAULT_CHECKLIST.map((c) => Object.assign({}, c)),
+          stageLogs: [
+            {
+              id: 'log-init-1',
+              filePath: 'public/client.html',
+              action: 'قالب v22.0.0 جاهز للمراجعة والنسخ',
+              timestamp: new Date().toLocaleString('ar-YE')
+            }
+          ]
+        };
+      }
+
+      function loadStudioState() {
+        try {
+          const raw = localStorage.getItem(STUDIO_STORAGE_KEY);
+          if (!raw) return buildInitialState();
+          const parsed = JSON.parse(raw);
+          const base = buildInitialState();
+          if (parsed && Array.isArray(parsed.files) && parsed.files.length) {
+            base.files = parsed.files;
+          }
+          if (parsed && Array.isArray(parsed.checklist) && parsed.checklist.length) {
+            base.checklist = parsed.checklist;
+          }
+          if (parsed && Array.isArray(parsed.stageLogs)) {
+            base.stageLogs = parsed.stageLogs;
+          }
+          if (parsed && typeof parsed.activeFileId === 'string' && base.files.some((f) => f.id === parsed.activeFileId)) {
+            base.activeFileId = parsed.activeFileId;
+          }
+          if (parsed && typeof parsed.activeTab === 'string') {
+            base.activeTab = parsed.activeTab;
+          }
+          return base;
+        } catch (_) {
+          return buildInitialState();
+        }
+      }
+
+      let studioState = loadStudioState();
+      let lastSearchPos = 0;
+      let toastTimer = null;
+
+      function persistStudioState(showClock = true) {
+        try {
+          localStorage.setItem(STUDIO_STORAGE_KEY, JSON.stringify(studioState));
+          if (showClock) {
+            const el = document.getElementById('lastSavedClock');
+            if (el) {
+              el.textContent = 'تم الحفظ ' + new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
+          }
+        } catch (_) {}
+      }
+
+      function showToast(message, tone = 'success') {
+        const toast = document.getElementById('statusToast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('hidden', 'border-emerald-400/50', 'text-emerald-100', 'border-amber-400/50', 'text-amber-100', 'border-rose-400/50', 'text-rose-100');
+        if (tone === 'warn') {
+          toast.classList.add('border-amber-400/50', 'text-amber-100');
+        } else if (tone === 'error') {
+          toast.classList.add('border-rose-400/50', 'text-rose-100');
+        } else {
+          toast.classList.add('border-emerald-400/50', 'text-emerald-100');
+        }
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2800);
+      }
+
+      function getActiveFile() {
+        return studioState.files.find((f) => f.id === studioState.activeFileId) || studioState.files[0];
+      }
+
+      function addStageLog(filePath, action) {
+        studioState.stageLogs.unshift({
+          id: 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          filePath: filePath || 'my-server',
+          action: action || 'تحديث',
+          timestamp: new Date().toLocaleString('ar-YE')
+        });
+        studioState.stageLogs = studioState.stageLogs.slice(0, 80);
+        persistStudioState(true);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      // Main Tab Switching
+      function renderMainTabs() {
+        const tabs = ['workbench', 'conflicts', 'history'];
+        tabs.forEach((t) => {
+          const sec = document.getElementById('tab-' + t);
+          if (sec) sec.classList.toggle('hidden', studioState.activeTab !== t);
+        });
+        document.querySelectorAll('.main-tab-btn').forEach((btn) => {
+          const active = btn.getAttribute('data-main-tab') === studioState.activeTab;
+          btn.classList.toggle('bg-emerald-500/20', active);
+          btn.classList.toggle('text-emerald-200', active);
+          btn.classList.toggle('border-emerald-400/45', active);
+          btn.classList.toggle('bg-[#0d1b2e]', !active);
+          btn.classList.toggle('text-slate-300', !active);
+          btn.classList.toggle('border-cyan-400/20', !active);
+        });
+        if (studioState.activeTab === 'conflicts') renderChecklist();
+        if (studioState.activeTab === 'history') renderStageLogs();
+      }
+
+      // File Tabs Strip
+      function renderFileTabs() {
+        const bar = document.getElementById('fileTabsBar');
+        if (!bar) return;
+        bar.innerHTML = studioState.files.map((f) => {
+          const isCurrent = f.id === studioState.activeFileId;
+          const dotColor = f.staged ? 'bg-emerald-400' : 'bg-cyan-400';
+          return `
+            <button type="button" data-file-id="${escapeHtml(f.id)}" class="btn-sanad px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 ${
+              isCurrent
+                ? 'bg-cyan-500/20 text-cyan-100 border border-cyan-400/50'
+                : 'bg-[#07111e] text-slate-300 border border-slate-700/70'
+            }">
+              <span class="w-2 h-2 rounded-full ${dotColor}"></span>
+              <span class="ltr-box">${escapeHtml(f.path)}</span>
+            </button>
+          `;
+        }).join('');
+
+        bar.querySelectorAll('[data-file-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            studioState.activeFileId = btn.getAttribute('data-file-id');
+            lastSearchPos = 0;
+            persistStudioState(false);
+            renderFileTabs();
+            renderEditor();
+          });
+        });
+      }
+
+      // Render Active File in Editor
+      function renderEditor() {
+        const file = getActiveFile();
+        if (!file) return;
+        const editor = document.getElementById('mainCodeEditor');
+        const titleEl = document.getElementById('editorFileTitle');
+        const metaEl = document.getElementById('editorFileMeta');
+        const stageBadge = document.getElementById('activeFileStageBadge');
+
+        if (titleEl) titleEl.textContent = file.path;
+        if (editor && editor.value !== file.content) {
+          editor.value = file.content;
+        }
+
+        const lineCount = (file.content || '').split('\n').length;
+        const byteCount = new Blob([file.content || '']).size;
+        if (metaEl) {
+          metaEl.textContent = `${lineCount} سطر • ${byteCount.toLocaleString('en-US')} بايت — ${file.description || ''}`;
+        }
+
+        if (stageBadge) {
+          if (file.staged) {
+            stageBadge.textContent = 'جاهز للترحيل (Staged)';
+            stageBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+          } else {
+            stageBadge.textContent = 'غير مُرحّل (Draft)';
+            stageBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/35';
+          }
+        }
+      }
+
+      // Clipboard Copy helper with fallback
+      function copyTextReliable(text, successMsg) {
+        if (!text) {
+          showToast('لا يوجد نص لنسخه', 'warn');
+          return;
+        }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(successMsg || 'تم النسخ إلى الحافظة');
+          }).catch(() => {
+            fallbackCopy(text, successMsg);
+          });
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        try {
+          const temp = document.createElement('textarea');
+          temp.value = text;
+          temp.setAttribute('readonly', '');
+          temp.style.position = 'fixed';
+          temp.style.opacity = '0';
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand('copy');
+          document.body.removeChild(temp);
+          showToast(successMsg || 'تم النسخ إلى الحافظة');
+        } catch (_) {
+          showToast('تعذر النسخ تلقائياً، حدد النص يدوياً', 'error');
+        }
+      }
+
+      // Download File helper
+      function triggerFileDownload(fileName, content) {
+        try {
+          const cleanName = String(fileName || 'sanad-file.txt').split('/').pop() || 'sanad-file.txt';
+          const blob = new Blob([content || ''], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = cleanName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('تم تنزيل الملف: ' + cleanName);
+        } catch (_) {
+          showToast('تعذر تنزيل الملف في هذا المتصفح', 'error');
+        }
+      }
+
+      // Search & Replace inside Editor
+      function runFindNext() {
+        const editor = document.getElementById('mainCodeEditor');
+        const query = (document.getElementById('findTextInput')?.value || '');
+        const info = document.getElementById('searchMatchInfo');
+        if (!editor || !query) {
+          if (info) info.textContent = 'أدخل نص البحث أولاً';
+          return;
+        }
+        const hay = editor.value;
+        let idx = hay.indexOf(query, lastSearchPos);
+        if (idx === -1 && lastSearchPos > 0) {
+          idx = hay.indexOf(query, 0);
+        }
+        if (idx === -1) {
+          if (info) info.textContent = 'لم يتم العثور على مطابقات';
+          showToast('لا توجد مطابقة للنص المطلوب', 'warn');
+          return;
+        }
+        editor.focus();
+        editor.setSelectionRange(idx, idx + query.length);
+        lastSearchPos = idx + query.length;
+        if (info) info.textContent = `تم تحديد مطابقة عند الموضع ${idx}`;
+      }
+
+      function runReplace(replaceAll = false) {
+        const editor = document.getElementById('mainCodeEditor');
+        const findVal = document.getElementById('findTextInput')?.value || '';
+        const replaceVal = document.getElementById('replaceTextInput')?.value ?? '';
+        const info = document.getElementById('searchMatchInfo');
+        const file = getActiveFile();
+        if (!editor || !file || !findVal) {
+          showToast('اكتب النص المراد البحث عنه أولاً', 'warn');
+          return;
+        }
+        const currentText = editor.value;
+        if (!currentText.includes(findVal)) {
+          showToast('النص المبحوث عنه غير موجود', 'warn');
+          return;
+        }
+
+        let updatedText = currentText;
+        let count = 0;
+        if (replaceAll) {
+          const parts = currentText.split(findVal);
+          count = parts.length - 1;
+          updatedText = parts.join(replaceVal);
+        } else {
+          const pos = currentText.indexOf(findVal);
+          if (pos !== -1) {
+            updatedText = currentText.slice(0, pos) + replaceVal + currentText.slice(pos + findVal.length);
+            count = 1;
+          }
+        }
+
+        editor.value = updatedText;
+        file.content = updatedText;
+        file.staged = false;
+        persistStudioState(true);
+        renderEditor();
+        renderFileTabs();
+        if (info) info.textContent = `تم استبدال ${count} موضع`;
+        addStageLog(file.path, `استبدال (${count}) داخل الملف`);
+        showToast(`تم الاستبدال (${count})`);
+      }
+
+      // Checklist Rendering
+      function renderChecklist() {
+        const container = document.getElementById('conflictChecklistContainer');
+        const progressEl = document.getElementById('checklistProgressText');
+        if (!container) return;
+
+        const doneCount = studioState.checklist.filter((c) => c.done).length;
+        if (progressEl) progressEl.textContent = `${doneCount} / ${studioState.checklist.length} مكتمل`;
+
+        container.innerHTML = studioState.checklist.map((item) => `
+          <label class="flex items-start gap-2.5 bg-[#07111e] border ${
+            item.done ? 'border-emerald-500/40' : 'border-slate-700/60'
+          } rounded-xl p-2.5 cursor-pointer select-none">
+            <input type="checkbox" data-chk-id="${escapeHtml(item.id)}" ${item.done ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-emerald-500 shrink-0" />
+            <span class="text-xs leading-relaxed ${item.done ? 'line-through text-slate-400' : 'text-slate-100'}">${escapeHtml(item.text)}</span>
+          </label>
+        `).join('');
+
+        container.querySelectorAll('[data-chk-id]').forEach((box) => {
+          box.addEventListener('change', () => {
+            const id = box.getAttribute('data-chk-id');
+            const target = studioState.checklist.find((c) => c.id === id);
+            if (target) {
+              target.done = box.checked;
+              persistStudioState(true);
+              renderChecklist();
+            }
+          });
+        });
+      }
+
+      // Stage Log Rendering
+      function renderStageLogs() {
+        const list = document.getElementById('stageLogList');
+        if (!list) return;
+        if (!studioState.stageLogs.length) {
+          list.innerHTML = '<div class="bg-[#07111e] border border-slate-700/60 rounded-xl p-3 text-xs text-slate-400">لا توجد قيود مسجلة بعد.</div>';
+          return;
+        }
+        list.innerHTML = studioState.stageLogs.map((log) => `
+          <div class="bg-[#07111e] border border-slate-700/60 rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-emerald-300 ltr-box truncate">${escapeHtml(log.filePath)}</div>
+              <div class="text-xs text-slate-200 mt-0.5">${escapeHtml(log.action)}</div>
+            </div>
+            <span class="text-[11px] text-slate-400 ltr-box shrink-0">${escapeHtml(log.timestamp)}</span>
+          </div>
+        `).join('');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.main-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          studioState.activeTab = btn.getAttribute('data-main-tab') || 'workbench';
+          persistStudioState(false);
+          renderMainTabs();
+        });
+      });
+
+      const editorEl = document.getElementById('mainCodeEditor');
+      if (editorEl) {
+        editorEl.addEventListener('input', () => {
+          const file = getActiveFile();
+          if (!file) return;
+          file.content = editorEl.value;
+          file.staged = false;
+          persistStudioState(true);
+          const lineCount = file.content.split('\n').length;
+          const byteCount = new Blob([file.content]).size;
+          const metaEl = document.getElementById('editorFileMeta');
+          if (metaEl) metaEl.textContent = `${lineCount} سطر • ${byteCount.toLocaleString('en-US')} بايت — ${file.description || ''}`;
+          renderFileTabs();
+        });
+      }
+
+      document.getElementById('copyCodeBtn')?.addEventListener('click', () => {
+        const file = getActiveFile();
+        const code = document.getElementById('mainCodeEditor')?.value ?? (file ? file.content : '');
+        copyTextReliable(code, 'تم نسخ كود ' + (file ? file.path : 'الملف'));
+      });
+
+      document.getElementById('downloadFileBtn')?.addEventListener('click', () => {
+        const file = getActiveFile();
+        if (!file) return;
+        triggerFileDownload(file.path, file.content);
+        addStageLog(file.path, 'تنزيل نسخة احتياطية من الملف');
+      });
+
+      document.getElementById('markStagedBtn')?.addEventListener('click', () => {
+        const file = getActiveFile();
+        if (!file) return;
+        file.staged = true;
+        persistStudioState(true);
+        renderFileTabs();
+        renderEditor();
+        addStageLog(file.path, 'تم تسجيل الملف كجاهز للترحيل إلى main');
+        showToast('تم تسجيل ' + file.path + ' كجاهز للترحيل');
+      });
+
+      document.getElementById('revertSingleFileBtn')?.addEventListener('click', () => {
+        const file = getActiveFile();
+        const defaultTemplate = DEFAULT_FILES.find((d) => d.id === file?.id || d.path === file?.path);
+        if (!file || !defaultTemplate) {
+          showToast('هذا ملف مخصص ولا يملك قالب افتراضي', 'warn');
+          return;
+        }
+        file.content = defaultTemplate.content;
+        file.staged = false;
+        persistStudioState(true);
+        renderEditor();
+        renderFileTabs();
+        addStageLog(file.path, 'استعادة القالب الأصلي للملف');
+        showToast('تمت استعادة القالب الأصلي للملف');
+      });
+
+      document.getElementById('toggleNewFileBtn')?.addEventListener('click', () => {
+        document.getElementById('newFileForm')?.classList.toggle('hidden');
+      });
+
+      document.getElementById('cancelNewFileBtn')?.addEventListener('click', () => {
+        document.getElementById('newFileForm')?.classList.add('hidden');
+      });
+
+      document.getElementById('createCustomFileBtn')?.addEventListener('click', () => {
+        const pathInput = document.getElementById('newFilePathInput');
+        const noteInput = document.getElementById('newFileNoteInput');
+        const cleanPath = String(pathInput?.value || '').trim().replace(/^\/+/, '');
+        if (!cleanPath) {
+          showToast('أدخل اسم أو مسار الملف الجديد أولاً', 'warn');
+          return;
+        }
+        const newId = 'custom-' + Date.now();
+        const newFile = {
+          id: newId,
+          path: cleanPath,
+          label: cleanPath.split('/').pop() || cleanPath,
+          description: String(noteInput?.value || '').trim() || 'ملف مخصص من SANAD Studio',
+          content: `// ${cleanPath} -- SANAD Studio\n`,
+          staged: false
+        };
+        studioState.files.push(newFile);
+        studioState.activeFileId = newId;
+        if (pathInput) pathInput.value = '';
+        if (noteInput) noteInput.value = '';
+        document.getElementById('newFileForm')?.classList.add('hidden');
+        persistStudioState(true);
+        renderFileTabs();
+        renderEditor();
+        addStageLog(cleanPath, 'إنشاء ملف جديد في مساحة العمل');
+        showToast('تم إنشاء الملف ' + cleanPath);
+      });
+
+      document.getElementById('findNextBtn')?.addEventListener('click', runFindNext);
+      document.getElementById('replaceFirstBtn')?.addEventListener('click', () => runReplace(false));
+      document.getElementById('replaceAllBtn')?.addEventListener('click', () => runReplace(true));
+
+      document.getElementById('addManualLogBtn')?.addEventListener('click', () => {
+        const inp = document.getElementById('manualLogNoteInput');
+        const note = String(inp?.value || '').trim();
+        if (!note) {
+          showToast('اكتب ملاحظة قبل إضافتها للسجل', 'warn');
+          return;
+        }
+        const file = getActiveFile();
+        addStageLog(file ? file.path : 'my-server', note);
+        if (inp) inp.value = '';
+        renderStageLogs();
+        showToast('تمت إضافة القيد إلى السجل');
+      });
+
+      document.getElementById('exportLogJsonBtn')?.addEventListener('click', () => {
+        const payload = JSON.stringify({
+          exportedAt: new Date().toISOString(),
+          repository: 'a771302010/my-server',
+          branch: 'main',
+          logs: studioState.stageLogs,
+          checklist: studioState.checklist
+        }, null, 2);
+        triggerFileDownload('sanad-stage-log.json', payload);
+      });
+
+      document.getElementById('clearLogBtn')?.addEventListener('click', () => {
+        studioState.stageLogs = [];
+        persistStudioState(true);
+        renderStageLogs();
+        showToast('تم تفريغ سجل الترحيل', 'warn');
+      });
+
+      document.getElementById('quickResetAllBtn')?.addEventListener('click', () => {
+        studioState = buildInitialState();
+        persistStudioState(true);
+        renderFileTabs();
+        renderEditor();
+        renderChecklist();
+        renderStageLogs();
+        showToast('تمت استعادة قوالب SANAD v22.0.0 الافتراضية');
+      });
+
+      // Install / PWA Modal
+      document.getElementById('openInstallModalBtn')?.addEventListener('click', () => {
+        document.getElementById('installModal')?.classList.remove('hidden');
+      });
+      document.getElementById('closeInstallModalBtn')?.addEventListener('click', () => {
+        document.getElementById('installModal')?.classList.add('hidden');
+      });
+      document.getElementById('downloadStudioSelfBtn')?.addEventListener('click', () => {
+        const fullHtml = '<!doctype html>\n' + document.documentElement.outerHTML;
+        triggerFileDownload('sanad-studio.html', fullHtml);
+      });
+
+      // Initial Boot
+      renderMainTabs();
+      renderFileTabs();
+      renderEditor();
+      renderChecklist();
+      renderStageLogs();
+    })();
+  </script>
+</body>
+</html>

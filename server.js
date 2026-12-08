@@ -16,7 +16,7 @@ const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000;
 const MAX_HISTORY_ITEMS = 500;
 const MAX_ATTACHMENT_LEN = 2_500_000;
 
-const TIER_PREFIX_MAP = Object.freeze({
+const TIER_PREFIX_MAP = Object.freeze({ 
   CORE: '881',
   STANDARD: '882',
   PLUS: '888',
@@ -695,7 +695,7 @@ function streamAudioFileWithOffset(filePath, offsetSec, canonicalCh, req, res) {
   const safeSpan = Math.max(1024, totalBytes - 4096);
   const rawOffsetBytes = Math.max(0, Math.floor((Number(offsetSec) || 0) * approxBytesPerSec));
   const startByte = rawOffsetBytes % safeSpan;
-  const safeCh = resolveCanonicalRadioChannel(canonicalCh);
+  const safeCh = resolveCanonicalRadioChannel(canonicalCh || req?.query?.ch);
 
   const rangeHeader = req?.headers && req.headers.range;
   if (rangeHeader) {
@@ -1253,25 +1253,17 @@ function resolveSanadStudioHtml() {
 }
 
 function resolvePrimaryIndexHtml() {
-  const studioRootDir = path.resolve(__dirname, '..');
   const candidates = [
-    path.join(studioRootDir, 'public', 'index.html'),
-    path.join(studioRootDir, 'index.html'),
     path.join(staticDir, 'index.html'),
     path.join(__dirname, 'index.html')
   ];
   for (const candidate of candidates) {
-    if (!isSafeSubPath(studioRootDir, candidate) && !isSafeSubPath(__dirname, candidate)) {
-      continue;
-    }
-    try {
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-        const stat = fs.statSync(candidate);
-        if (stat.size > 0) {
-          return candidate;
-        }
+    if (isSafeSubPath(__dirname, candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      const stat = fs.statSync(candidate);
+      if (stat.size > 0) {
+        return candidate;
       }
-    } catch (_) {}
+    }
   }
   return null;
 }
@@ -1337,43 +1329,6 @@ function sendSanadStudioHtml(req, res) {
 }
 
 app.get(['/sanad-studio.html', '/sanad-studio', '/studio'], sendSanadStudioHtml);
-
-const unifiedStudioDir = path.join(__dirname, 'sanad-unified-studio');
-const unifiedStudioPublicDir = path.join(unifiedStudioDir, 'public');
-
-function serveUnifiedStudioAsset(req, res, next) {
-  if (res.headersSent || res.writableEnded) return;
-  const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-  const pathname = decodeURIComponent(parsedUrl.pathname || '/');
-  const match = /^\/(?:studio-v28|sanad-unified-studio|unified-studio)(?:\/(.*))?$/.exec(pathname);
-  if (!match) return next();
-
-  const subRel = String(match[1] || '').replace(/^\/+/, '');
-  const cleanRel = subRel || 'index.html';
-
-  const candidates = [
-    path.join(unifiedStudioPublicDir, cleanRel),
-    path.join(unifiedStudioDir, cleanRel)
-  ];
-
-  for (const candidate of candidates) {
-    if (!isSafeSubPath(__dirname, candidate)) continue;
-    try {
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-        return sendFileSafely(candidate, res);
-      }
-    } catch (_) {}
-  }
-
-  const fallbackIndex = path.join(unifiedStudioPublicDir, 'index.html');
-  if (isSafeSubPath(__dirname, fallbackIndex) && fs.existsSync(fallbackIndex) && fs.statSync(fallbackIndex).isFile()) {
-    return sendFileSafely(fallbackIndex, res);
-  }
-
-  return res.status(404).send('منصة عمل سند الموحدة غير متاحة بعد على هذا المسار');
-}
-
-app.get(['/studio-v28', '/studio-v28/*', '/sanad-unified-studio', '/sanad-unified-studio/*', '/unified-studio', '/unified-studio/*'], serveUnifiedStudioAsset);
 
 function sendUnifiedClientHtml(req, res) {
   const indexPath = resolvePrimaryIndexHtml();

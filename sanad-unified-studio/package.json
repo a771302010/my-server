@@ -1,9 +1,9 @@
 {
   "name": "sanad-unified-studio",
   "version": "28.0.0",
-  "main": "server/server.js",
+  "main": "server/studio-v28-server.js",
   "scripts": {
-    "start": "node server/server.js"
+    "start": "node server/studio-v28-server.js"
   },
   "engines": {
     "node": ">=18.0.0"

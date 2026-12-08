@@ -7,6 +7,7 @@ const { URL } = require('url');
 
 const PORT = Number(process.env.PORT) || 3000;
 const STUDIO_ROOT = path.resolve(__dirname, '..');
+const REPO_ROOT = path.resolve(STUDIO_ROOT, '..');
 const WEB_DIR = path.join(STUDIO_ROOT, 'studio-web');
 const ICONS_DIR = path.join(STUDIO_ROOT, 'studio-icons');
 const WORKSPACE_DIR = path.join(STUDIO_ROOT, 'workspace-data');
@@ -44,8 +45,7 @@ const MIME_TYPES = {
 function readActivityLogs() {
   try {
     if (!fs.existsSync(LOGS_FILE)) return [];
-    const raw = fs.readFileSync(LOGS_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(fs.readFileSync(LOGS_FILE, 'utf8'));
     return Array.isArray(parsed) ? parsed : [];
   } catch (_) {
     return [];
@@ -65,14 +65,13 @@ function appendActivityLog(entry) {
 }
 
 function sendJson(res, statusCode, payload) {
-  const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization'
   });
-  res.end(body);
+  res.end(JSON.stringify(payload));
 }
 
 function safeResolvePath(baseDir, relPath) {
@@ -101,7 +100,7 @@ function parseJsonBody(req, maxBytes = 25 * 1024 * 1024) {
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
         resolve(raw ? JSON.parse(raw) : {});
-      } catch (err) {
+      } catch (_) {
         reject(new Error('Invalid JSON body'));
       }
     });
@@ -120,16 +119,21 @@ function serveFile(res, filePath) {
   return true;
 }
 
+function resolveOriginalSanadPublicDir() {
+  const publicDir = path.join(REPO_ROOT, 'public');
+  if (fs.existsSync(publicDir) && fs.statSync(publicDir).isDirectory()) {
+    return publicDir;
+  }
+  return REPO_ROOT;
+}
+
 async function handleProbe(req, res, parsedUrl) {
   let targetUrl = parsedUrl.searchParams.get('url') || '';
   if (req.method === 'POST') {
     const body = await parseJsonBody(req, 1024 * 1024);
     targetUrl = body.url || targetUrl;
   }
-
-  if (!targetUrl) {
-    return sendJson(res, 400, { ok: false, error: 'Missing target url' });
-  }
+  if (!targetUrl) return sendJson(res, 400, { ok: false, error: 'Missing target url' });
 
   let u;
   try {
@@ -137,7 +141,6 @@ async function handleProbe(req, res, parsedUrl) {
   } catch (_) {
     return sendJson(res, 400, { ok: false, error: 'Invalid URL format' });
   }
-
   if (!['http:', 'https:'].includes(u.protocol)) {
     return sendJson(res, 400, { ok: false, error: 'Only HTTP/HTTPS URLs are allowed' });
   }
@@ -155,14 +158,7 @@ async function handleProbe(req, res, parsedUrl) {
     clearTimeout(timeout);
     const latencyMs = Date.now() - started;
     const textPreview = (await response.text()).slice(0, 400);
-
-    appendActivityLog({
-      type: 'probe',
-      target: u.toString(),
-      status: response.status,
-      latencyMs
-    });
-
+    appendActivityLog({ type: 'probe', target: u.toString(), status: response.status, latencyMs });
     return sendJson(res, 200, {
       ok: response.ok,
       status: response.status,
@@ -174,12 +170,7 @@ async function handleProbe(req, res, parsedUrl) {
   } catch (err) {
     clearTimeout(timeout);
     const latencyMs = Date.now() - started;
-    appendActivityLog({
-      type: 'probe_error',
-      target: u.toString(),
-      latencyMs,
-      error: err.message
-    });
+    appendActivityLog({ type: 'probe_error', target: u.toString(), latencyMs, error: err.message });
     return sendJson(res, 200, {
       ok: false,
       status: 0,
@@ -201,14 +192,10 @@ async function handleWorkspaceSave(req, res) {
   }
 
   const targetFile = safeResolvePath(WORKSPACE_DIR, relPath);
-  if (!targetFile) {
-    return sendJson(res, 403, { ok: false, error: 'Forbidden path' });
-  }
+  if (!targetFile) return sendJson(res, 403, { ok: false, error: 'Forbidden path' });
 
   const targetDir = path.dirname(targetFile);
-  if (!fs.existsSync(targetDir)) {
-    fs.mkdirSync(targetDir, { recursive: true });
-  }
+  if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
 
   let backupPath = null;
   if (fs.existsSync(targetFile)) {
@@ -223,13 +210,7 @@ async function handleWorkspaceSave(req, res) {
     : Buffer.from(content, 'utf8');
 
   fs.writeFileSync(targetFile, dataBuffer);
-
-  appendActivityLog({
-    type: 'workspace_save',
-    path: relPath,
-    bytes: dataBuffer.length,
-    backedUp: Boolean(backupPath)
-  });
+  appendActivityLog({ type: 'workspace_save', path: relPath, bytes: dataBuffer.length, backedUp: Boolean(backupPath) });
 
   return sendJson(res, 200, {
     ok: true,
@@ -242,10 +223,7 @@ async function handleWorkspaceSave(req, res) {
 async function handleRenderDeploy(req, res) {
   const body = await parseJsonBody(req, 64 * 1024);
   const hookUrl = String(body.deployHook || process.env.RENDER_DEPLOY_HOOK || '').trim();
-
-  if (!hookUrl) {
-    return sendJson(res, 400, { ok: false, error: 'Deploy Hook URL is not configured' });
-  }
+  if (!hookUrl) return sendJson(res, 400, { ok: false, error: 'Deploy Hook URL is not configured' });
 
   let parsedHook;
   try {
@@ -257,25 +235,11 @@ async function handleRenderDeploy(req, res) {
   try {
     const resp = await fetch(parsedHook.toString(), { method: 'POST' });
     const txt = (await resp.text()).slice(0, 300);
-    appendActivityLog({
-      type: 'render_deploy',
-      status: resp.status,
-      ok: resp.ok
-    });
-    return sendJson(res, 200, {
-      ok: resp.ok,
-      status: resp.status,
-      response: txt
-    });
+    appendActivityLog({ type: 'render_deploy', status: resp.status, ok: resp.ok });
+    return sendJson(res, 200, { ok: resp.ok, status: resp.status, response: txt });
   } catch (err) {
-    appendActivityLog({
-      type: 'render_deploy_error',
-      error: err.message
-    });
-    return sendJson(res, 200, {
-      ok: false,
-      error: err.message || 'Failed to trigger deploy hook'
-    });
+    appendActivityLog({ type: 'render_deploy_error', error: err.message });
+    return sendJson(res, 200, { ok: false, error: err.message || 'Failed to trigger deploy hook' });
   }
 }
 
@@ -293,49 +257,57 @@ const server = http.createServer(async (req, res) => {
   const pathname = parsedUrl.pathname;
 
   try {
+    // 1. مسارات API المشتركة
     if (pathname === '/api/health') {
       return sendJson(res, 200, {
         ok: true,
-        service: 'SANAD Unified Studio Server (V28)',
+        service: 'SANAD Platform + Isolated Studio (/studio)',
         uptimeSec: Math.round(process.uptime()),
         timestamp: new Date().toISOString()
       });
     }
-
-    if (pathname === '/api/probe') {
-      return await handleProbe(req, res, parsedUrl);
-    }
-
-    if (pathname === '/api/workspace/save' && req.method === 'POST') {
-      return await handleWorkspaceSave(req, res);
-    }
-
+    if (pathname === '/api/probe') return await handleProbe(req, res, parsedUrl);
+    if (pathname === '/api/workspace/save' && req.method === 'POST') return await handleWorkspaceSave(req, res);
     if (pathname === '/api/workspace/logs' && req.method === 'GET') {
       return sendJson(res, 200, { ok: true, logs: readActivityLogs() });
     }
+    if (pathname === '/api/render/deploy' && req.method === 'POST') return await handleRenderDeploy(req, res);
 
-    if (pathname === '/api/render/deploy' && req.method === 'POST') {
-      return await handleRenderDeploy(req, res);
+    // 2. رابط الاستوديو المستقل (/studio) بدون المساس برابط سند الأصلي
+    if (pathname === '/studio' || pathname === '/studio/' || pathname === '/studio-v28-index.html') {
+      const studioIdx = path.join(WEB_DIR, 'studio-v28-index.html');
+      if (serveFile(res, studioIdx)) return;
     }
-
-    if (pathname === '/' || pathname === '/studio-v28-index.html') {
-      const idx = path.join(WEB_DIR, 'studio-v28-index.html');
-      if (serveFile(res, idx)) return;
-    }
-
-    if (pathname === '/studio-v28-manifest.json') {
+    if (pathname === '/studio/studio-v28-manifest.json' || pathname === '/studio-v28-manifest.json') {
       const manifest = path.join(WEB_DIR, 'studio-v28-manifest.json');
       if (serveFile(res, manifest)) return;
     }
-
-    if (pathname.startsWith('/studio-icons/')) {
-      const iconRel = pathname.replace('/studio-icons/', '');
+    if (pathname.startsWith('/studio/studio-icons/') || pathname.startsWith('/studio-icons/')) {
+      const iconRel = pathname.replace(/^\/studio\/studio-icons\//, '').replace(/^\/studio-icons\//, '');
       const iconPath = safeResolvePath(ICONS_DIR, iconRel);
       if (serveFile(res, iconPath)) return;
     }
+    if (pathname.startsWith('/studio/')) {
+      const studioAssetRel = pathname.replace(/^\/studio\//, '');
+      const studioAsset = safeResolvePath(WEB_DIR, studioAssetRel);
+      if (serveFile(res, studioAsset)) return;
+    }
 
-    const webAsset = safeResolvePath(WEB_DIR, pathname);
-    if (serveFile(res, webAsset)) return;
+    // 3. مسارات البرامج المحفوظة في workspace-data (مثل /apps/sanad-v2/index.html)
+    if (pathname.startsWith('/apps/')) {
+      const appRel = pathname.replace(/^\/apps\//, '');
+      const appFile = safeResolvePath(WORKSPACE_DIR, appRel);
+      if (serveFile(res, appFile)) return;
+    }
+
+    // 4. الرابط الرئيسي (/) وجميع ملفاته تبقى لمنصة سند الأصلية كما هي
+    const sanadPublicDir = resolveOriginalSanadPublicDir();
+    if (pathname === '/') {
+      const mainIndex = path.join(sanadPublicDir, 'index.html');
+      if (serveFile(res, mainIndex)) return;
+    }
+    const sanadAsset = safeResolvePath(sanadPublicDir, pathname);
+    if (serveFile(res, sanadAsset)) return;
 
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Not Found');
@@ -345,5 +317,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`[SANAD Unified Studio V28] Listening on port ${PORT}`);
+  console.log(`[SANAD Platform on / | Isolated Studio on /studio] Port ${PORT}`);
 });

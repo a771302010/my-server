@@ -1253,17 +1253,25 @@ function resolveSanadStudioHtml() {
 }
 
 function resolvePrimaryIndexHtml() {
+  const studioRootDir = path.resolve(__dirname, '..');
   const candidates = [
+    path.join(studioRootDir, 'public', 'index.html'),
+    path.join(studioRootDir, 'index.html'),
     path.join(staticDir, 'index.html'),
     path.join(__dirname, 'index.html')
   ];
   for (const candidate of candidates) {
-    if (isSafeSubPath(__dirname, candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      const stat = fs.statSync(candidate);
-      if (stat.size > 0) {
-        return candidate;
-      }
+    if (!isSafeSubPath(studioRootDir, candidate) && !isSafeSubPath(__dirname, candidate)) {
+      continue;
     }
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        const stat = fs.statSync(candidate);
+        if (stat.size > 0) {
+          return candidate;
+        }
+      }
+    } catch (_) {}
   }
   return null;
 }

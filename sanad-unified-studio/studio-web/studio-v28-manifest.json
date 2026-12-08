@@ -1,15 +1,17 @@
 {
-  "name": "SANAD Unified Studio V28",
-  "short_name": "SANAD V28",
-  "start_url": "/",
+  "name": "SANAD Unified Studio",
+  "short_name": "SANAD Studio",
+  "start_url": "/studio",
+  "scope": "/studio",
   "display": "standalone",
-  "background_color": "#0b0f17",
-  "theme_color": "#0b0f17",
+  "background_color": "#0b111a",
+  "theme_color": "#0b111a",
   "icons": [
     {
-      "src": "/studio-icons/studio-v28-icon.svg",
+      "src": "/studio/studio-icons/studio-v28-icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }

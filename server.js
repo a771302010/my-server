@@ -1330,6 +1330,43 @@ function sendSanadStudioHtml(req, res) {
 
 app.get(['/sanad-studio.html', '/sanad-studio', '/studio'], sendSanadStudioHtml);
 
+const unifiedStudioDir = path.join(__dirname, 'sanad-unified-studio');
+const unifiedStudioPublicDir = path.join(unifiedStudioDir, 'public');
+
+function serveUnifiedStudioAsset(req, res, next) {
+  if (res.headersSent || res.writableEnded) return;
+  const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const pathname = decodeURIComponent(parsedUrl.pathname || '/');
+  const match = /^\/(?:studio-v28|sanad-unified-studio|unified-studio)(?:\/(.*))?$/.exec(pathname);
+  if (!match) return next();
+
+  const subRel = String(match[1] || '').replace(/^\/+/, '');
+  const cleanRel = subRel || 'index.html';
+
+  const candidates = [
+    path.join(unifiedStudioPublicDir, cleanRel),
+    path.join(unifiedStudioDir, cleanRel)
+  ];
+
+  for (const candidate of candidates) {
+    if (!isSafeSubPath(__dirname, candidate)) continue;
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return sendFileSafely(candidate, res);
+      }
+    } catch (_) {}
+  }
+
+  const fallbackIndex = path.join(unifiedStudioPublicDir, 'index.html');
+  if (isSafeSubPath(__dirname, fallbackIndex) && fs.existsSync(fallbackIndex) && fs.statSync(fallbackIndex).isFile()) {
+    return sendFileSafely(fallbackIndex, res);
+  }
+
+  return res.status(404).send('منصة عمل سند الموحدة غير متاحة بعد على هذا المسار');
+}
+
+app.get(['/studio-v28', '/studio-v28/*', '/sanad-unified-studio', '/sanad-unified-studio/*', '/unified-studio', '/unified-studio/*'], serveUnifiedStudioAsset);
+
 function sendUnifiedClientHtml(req, res) {
   const indexPath = resolvePrimaryIndexHtml();
   if (indexPath) {

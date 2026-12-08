@@ -1,1 +1,238 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>استوديو سند الموحد — V28</title>
+  <link rel="manifest" href="/studio-v28-manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/studio-icons/studio-v28-icon.svg" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #111827;
+      --card: #182234;
+      --border: #263349;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    .bar, .box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 42px; height: 42px; border-radius: 10px; }
+    .title { font-size: 16px; font-weight: 800; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .badge {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, textarea {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .primary { background: var(--accent); color: #05121d; }
+    .secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .drop {
+      border: 1.5px dashed #3b5275;
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 12px;
+      background: rgba(24, 34, 52, 0.55);
+    }
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    pre {
+      background: #070b12;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      color: #cbd5e1;
+      max-height: 190px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="bar">
+      <div class="brand">
+        <img src="/studio-icons/studio-v28-icon.svg" alt="شعار V28" />
+        <div>
+          <div class="title">استوديو سند الموحد — V28</div>
+          <div class="sub">مسار مستقل داخل sanad-unified-studio/studio-web</div>
+        </div>
+      </div>
+      <div class="badge">معزول ومستقل</div>
+    </header>
 
+    <div class="grid">
+      <section class="box">
+        <label for="docTitle">عنوان العمل</label>
+        <input id="docTitle" type="text" value="جلسة مستقلة V28" />
+
+        <label for="docBody">المحتوى أو النص</label>
+        <textarea id="docBody">مساحة عمل مستقلة مرتبطة بملفات studio-v28-manifest.json و studio-v28-icon.svg.</textarea>
+
+        <div class="btns">
+          <button class="primary" id="saveBtn">حفظ محلي مستقل</button>
+          <button class="secondary" id="resetBtn">تفريغ</button>
+        </div>
+      </section>
+
+      <aside style="display: grid; gap: 16px;">
+        <section class="box">
+          <div class="drop" id="pickBox">
+            <div style="font-weight: 700;">إضافة مرفقات</div>
+            <div class="sub">اضغط لاختيار ملفات أو مرفقات</div>
+            <input type="file" id="filePicker" multiple hidden />
+          </div>
+          <div id="filesList"></div>
+        </section>
+
+        <section class="box">
+          <div style="font-weight: 700; margin-bottom: 8px; font-size: 13px;">السجل</div>
+          <pre id="logView"></pre>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const NS = "studio_v28_isolated_";
+    const files = [];
+    const docTitle = document.getElementById("docTitle");
+    const docBody = document.getElementById("docBody");
+    const filesList = document.getElementById("filesList");
+    const filePicker = document.getElementById("filePicker");
+    const logView = document.getElementById("logView");
+
+    function log(msg) {
+      const t = new Date().toLocaleTimeString("ar-EG");
+      logView.textContent += `[${t}] ${msg}\n`;
+      logView.scrollTop = logView.scrollHeight;
+    }
+
+    function renderFiles() {
+      filesList.innerHTML = "";
+      if (!files.length) {
+        filesList.innerHTML = `<div class="sub" style="text-align:center;">لا توجد مرفقات بعد</div>`;
+        return;
+      }
+      files.forEach((f, idx) => {
+        const div = document.createElement("div");
+        div.className = "file-row";
+        div.innerHTML = `
+          <span>${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB)</span>
+          <button class="danger" data-i="${idx}">حذف</button>
+        `;
+        filesList.appendChild(div);
+      });
+      filesList.querySelectorAll("[data-i]").forEach(btn => {
+        btn.onclick = () => {
+          const removed = files.splice(Number(btn.dataset.i), 1)[0];
+          log(`تم حذف المرفق: ${removed.name}`);
+          renderFiles();
+        };
+      });
+    }
+
+    document.getElementById("pickBox").onclick = () => filePicker.click();
+    filePicker.onchange = () => {
+      if (filePicker.files?.length) {
+        files.push(...Array.from(filePicker.files));
+        log(`تمت إضافة ${filePicker.files.length} ملف`);
+        renderFiles();
+        filePicker.value = "";
+      }
+    };
+
+    document.getElementById("saveBtn").onclick = () => {
+      localStorage.setItem(NS + "state", JSON.stringify({
+        title: docTitle.value,
+        body: docBody.value
+      }));
+      log("تم حفظ البيانات في التخزين المستقل studio_v28_isolated_");
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      docTitle.value = "";
+      docBody.value = "";
+      localStorage.removeItem(NS + "state");
+      log("تم تفريغ الحقول");
+    };
+
+    const saved = localStorage.getItem(NS + "state");
+    if (saved) {
+      try {
+        const s = JSON.parse(saved);
+        if (s.title !== undefined) docTitle.value = s.title;
+        if (s.body !== undefined) docBody.value = s.body;
+      } catch (_) {}
+    }
+
+    renderFiles();
+    log("تم تشغيل استوديو سند الموحد V28 بنجاح.");
+  </script>
+</body>
+</html>

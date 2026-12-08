@@ -212,10 +212,11 @@ async function handleWorkspaceSave(req, res) {
   fs.writeFileSync(targetFile, dataBuffer);
   appendActivityLog({ type: 'workspace_save', path: relPath, bytes: dataBuffer.length, backedUp: Boolean(backupPath) });
 
+  const cleanRel = relPath.replace(/^\/+/, '');
   return sendJson(res, 200, {
     ok: true,
-    path: relPath,
-    publicAppUrl: `/apps/${relPath.replace(/^\/+/, '')}`,
+    path: cleanRel,
+    publicAppUrl: `/apps/${cleanRel}`,
     bytes: dataBuffer.length,
     backedUp: Boolean(backupPath)
   });
@@ -256,12 +257,13 @@ const server = http.createServer(async (req, res) => {
 
   const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
+  const sanadPublicDir = resolveOriginalSanadPublicDir();
 
   try {
     if (pathname === '/api/health') {
       return sendJson(res, 200, {
         ok: true,
-        service: 'SANAD Platform (/) + Isolated Studio (/studio)',
+        service: 'SANAD Platform (/) + Isolated Studio (/studio) + Admin (/admin)',
         uptimeSec: Math.round(process.uptime()),
         timestamp: new Date().toISOString()
       });
@@ -272,6 +274,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, logs: readActivityLogs() });
     }
     if (pathname === '/api/render/deploy' && req.method === 'POST') return await handleRenderDeploy(req, res);
+
+    if (pathname === '/admin' || pathname === '/admin/') {
+      const adminInStudio = safeResolvePath(WEB_DIR, 'admin.html');
+      const adminInPublic = safeResolvePath(sanadPublicDir, 'admin.html');
+      if (serveFile(res, adminInStudio) || serveFile(res, adminInPublic)) return;
+      res.writeHead(302, { Location: '/studio' });
+      return res.end();
+    }
 
     if (pathname === '/studio' || pathname === '/studio/' || pathname === '/studio-v28-index.html') {
       const studioIdx = path.join(WEB_DIR, 'studio-v28-index.html');
@@ -298,7 +308,6 @@ const server = http.createServer(async (req, res) => {
       if (serveFile(res, appFile)) return;
     }
 
-    const sanadPublicDir = resolveOriginalSanadPublicDir();
     if (pathname === '/') {
       const mainIndex = path.join(sanadPublicDir, 'index.html');
       if (serveFile(res, mainIndex)) return;
@@ -314,5 +323,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`[SANAD Platform on / | Isolated Studio on /studio] Port ${PORT}`);
+  console.log(`[SANAD Platform on / | Studio on /studio | Admin on /admin] Port ${PORT}`);
 });

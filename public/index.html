@@ -364,8 +364,7 @@
         <div class="text-[11px] text-emerald-300" id="headerStatusLine">SANAD SAT &amp; AI • 88...</div>
       </div>
     </div>
-    <div class="flex items-center gap-1.5 flex-wrap">
-      <span id="srvHealthBadge" class="ltr text-[10.5px] font-bold px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300">API...</span>
+    <div class="flex items-center gap-1.5">
       <select id="headerLangSel" class="mt-0 py-1 px-2 text-xs w-auto" aria-label="Language">
         <option value="ar">العربية</option>
         <option value="en">English</option>
@@ -2295,20 +2294,6 @@
         showToast._t = setTimeout(() => el.classList.add('hidden'), 3400);
       }
 
-      async function checkServerHealth() {
-        const badge = document.getElementById('srvHealthBadge');
-        if (!badge) return;
-        try {
-          const res = await fetch('/api/health');
-          const data = await res.json();
-          badge.textContent = data && data.ok ? `API OK${data.version ? ' v' + data.version : ''}` : 'API OFF';
-          badge.className = 'ltr text-[10.5px] font-bold px-2 py-1 rounded-lg bg-emerald-950/80 border border-emerald-500/40 text-emerald-300';
-        } catch (_) {
-          badge.textContent = 'LOCAL';
-          badge.className = 'ltr text-[10.5px] font-bold px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-400';
-        }
-      }
-
       function toAsciiDigits(val) {
         return String(val || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
       }
@@ -3408,7 +3393,6 @@
       });
 
       document.getElementById('checkUpdateBtn').addEventListener('click', () => {
-        checkServerHealth();
         document.getElementById('updateShareStatus').textContent =
           `${t('updateReadyNote')} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
         showToast(t('btnCheckUpdate'));
@@ -3475,7 +3459,6 @@
       renderTierCards();
       autoResizeComposer(chatComposerEl);
       autoResizeComposer(aiComposerEl);
-      checkServerHealth();
 
       setInterval(updateOtpCountdown, 1000);
       setInterval(() => {

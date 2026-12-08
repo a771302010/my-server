@@ -16,7 +16,7 @@ const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000;
 const MAX_HISTORY_ITEMS = 500;
 const MAX_ATTACHMENT_LEN = 2_500_000;
 
-const TIER_PREFIX_MAP = Object.freeze({
+const TIER_PREFIX_MAP = Object.freeze({ 
   CORE: '881',
   STANDARD: '882',
   PLUS: '888',

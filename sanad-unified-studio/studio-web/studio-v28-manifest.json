@@ -1,1 +1,15 @@
-
+{
+  "name": "SANAD Unified Studio V28",
+  "short_name": "SANAD V28",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "icons": [
+    {
+      "src": "/studio-icons/studio-v28-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

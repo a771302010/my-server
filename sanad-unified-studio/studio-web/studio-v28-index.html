@@ -2,13 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#0b111a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SANAD Studio" />
-  <link rel="manifest" href="./studio-v28-manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./studio-icons/studio-v28-icon.svg" />
+  <link rel="manifest" href="/studio/studio-v28-manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/studio/studio-icons/studio-v28-icon.svg" />
   <title>منظومة سند الموحدة — SANAD Unified Studio</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -21,7 +21,6 @@
       --card-official: #172231;
       --border-official: rgba(148, 163, 184, 0.24);
       --accent-primary: #38bdf8;
-      --accent-secondary: #60a5fa;
       --accent-warn: #f59e0b;
       --accent-danger: #ef4444;
       --text-official: #f1f5f9;
@@ -39,9 +38,11 @@
       background-color: var(--bg-official);
       color: var(--text-official);
       font-family: 'Cairo', 'IBM Plex Sans Arabic', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 15px;
-      line-height: 1.65;
+      font-size: 15.5px;
+      line-height: 1.7;
       overflow-x: hidden;
+      overscroll-behavior-y: none;
+      -webkit-text-size-adjust: 100%;
     }
 
     html[dir="ltr"], html[dir="ltr"] body {
@@ -50,12 +51,20 @@
 
     .code-editor {
       font-family: 'JetBrains Mono', 'Inter', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 13.5px;
-      line-height: 1.7;
+      font-size: 14px;
+      line-height: 1.72;
       tab-size: 2;
       direction: ltr;
       unicode-bidi: isolate;
       text-align: left;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    input, textarea, select {
+      user-select: text;
+      -webkit-user-select: text;
+      font-size: 15px;
     }
 
     .ltr-box {
@@ -84,7 +93,7 @@
     }
 
     .btn-official {
-      transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease;
       font-size: 13.5px;
       font-weight: 700;
       line-height: 1.35;
@@ -95,6 +104,7 @@
       justify-content: center;
       gap: 6px;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .btn-official:active {
       transform: scale(0.98);
@@ -104,7 +114,7 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(11, 17, 26, 0.96);
+      background: rgba(11, 17, 26, 0.97);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border-official);
       padding-top: env(safe-area-inset-top, 0px);
@@ -127,7 +137,7 @@
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-11 h-11 rounded-xl bg-[#111924] border border-sky-400/35 flex items-center justify-center shrink-0">
-          <img src="./studio-icons/studio-v28-icon.svg" alt="SANAD" class="w-8 h-8 rounded-lg" onerror="this.style.display='none'" />
+          <img src="/studio/studio-icons/studio-v28-icon.svg" alt="SANAD" class="w-8 h-8 rounded-lg" onerror="this.style.display='none'" />
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
@@ -181,14 +191,14 @@
 
   <div id="statusToast" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] px-4 py-2.5 rounded-xl bg-[#172231] border border-sky-400/50 text-sky-100 text-sm font-bold shadow-2xl"></div>
 
-  <main class="max-w-6xl mx-auto px-4 pt-4 pb-24 space-y-4">
-    <!-- 1. SANAD HUB -->
+  <main class="max-w-6xl mx-auto px-4 pt-4 pb-28 space-y-4">
+    <!-- 1. SANAD HUB (INTERACTIVE EXCHANGE + QUICK ACTIONS) -->
     <section id="tab-sanad" class="space-y-4">
       <div class="bg-[#111924] border border-slate-700/80 rounded-2xl p-4 space-y-4">
         <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-800 pb-3">
           <div>
-            <h2 id="sanadHubTitle" class="text-lg font-extrabold text-sky-300" data-i18n="sanadHubTitle">منظومة سند — الاتصالات والقنوات الموحدة</h2>
-            <p id="sanadHubSubtitle" class="text-sm text-slate-300 mt-0.5" data-i18n="sanadHubSubtitle">إدارة الجلسات والرسائل والقنوات وملفات سند ضمن بيئة عمل رسمية مستقلة</p>
+            <h2 class="text-lg font-extrabold text-sky-300" data-i18n="sanadHubTitle">منظومة سند — الاتصالات والأخذ والعطاء</h2>
+            <p class="text-sm text-slate-300 mt-0.5" data-i18n="sanadHubSubtitle">إدارة الجلسات، تدوين الملاحظات والأوامر واللصق السريع، وفتح ملفات سند أو ربط السيرفر</p>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
             <button id="sanadOpenStudioBtn" type="button" class="btn-official px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white">
@@ -203,15 +213,15 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-200 mb-1" data-i18n="lblSubscriberNo">رقم المشترك / المعرّف</label>
-            <input id="sanadSubscriberInput" type="text" value="88001024" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
+            <input id="sanadSubscriberInput" type="text" value="88001024" class="code-editor w-full px-3 py-2.5 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-200 mb-1" data-i18n="lblChannelName">اسم القناة أو الغرفة</label>
-            <input id="sanadRoomInput" type="text" value="sanad-core-ops" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
+            <input id="sanadRoomInput" type="text" value="sanad-core-ops" class="code-editor w-full px-3 py-2.5 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-200 mb-1" data-i18n="lblCommMode">نمط الاتصال</label>
-            <select id="sanadCommModeSel" class="w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-sm text-white">
+            <select id="sanadCommModeSel" class="w-full px-3 py-2.5 rounded-xl bg-[#0b111a] border border-slate-600/60 text-sm text-white">
               <option value="secure-msg">مراسلة نصية مشفرة / Secure Messaging</option>
               <option value="voice-room">غرفة صوتية / Voice Room</option>
               <option value="video-room">بث مرئي / Video Room</option>
@@ -219,13 +229,24 @@
           </div>
         </div>
 
-        <div id="sanadFeedBox" class="bg-[#0b111a] border border-slate-800 rounded-xl p-3.5 space-y-2 max-h-60 overflow-y-auto"></div>
+        <div id="sanadFeedBox" class="bg-[#0b111a] border border-slate-800 rounded-xl p-3.5 space-y-2.5 max-h-72 overflow-y-auto"></div>
 
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input id="sanadMsgInput" type="text" placeholder="اكتب رسالة أو إشارة تشغيلية داخل منظومة سند..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-[#0b111a] border border-sky-400/35 text-sm text-white focus:outline-none focus:border-sky-400" />
-          <button id="sanadSendMsgBtn" type="button" class="btn-official px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white">
-            <span data-i18n="sendBtn">إرسال</span>
-          </button>
+        <!-- Comfortable Writing & Paste Area (Take & Give) -->
+        <div class="bg-[#0b111a] border border-sky-400/30 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-bold text-sky-300" data-i18n="exchangeBoxTitle">مساحة الكتابة واللصق والأخذ والعطاء (مريحة للجوال)</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="sanadMoveToEditorBtn" type="button" class="btn-official px-3 py-1 rounded-lg bg-[#172231] hover:bg-[#1e2c40] text-amber-200 border border-amber-400/35 text-xs" data-i18n="moveToEditorBtn">نقل للمحرر</button>
+              <button id="sanadClearDraftBtn" type="button" class="btn-official px-3 py-1 rounded-lg bg-[#172231] hover:bg-[#1e2c40] text-slate-300 border border-slate-700 text-xs" data-i18n="clearDraftBtn">مسح</button>
+            </div>
+          </div>
+          <textarea id="sanadMsgInput" rows="4" placeholder="اكتب أو الصق هنا براحة تامة (رسالة، أمر، ملاحظة، أو كود)..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#111924] border border-slate-700/80 text-white focus:outline-none focus:border-sky-400"></textarea>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs text-slate-400" data-i18n="enterHint">اضغط إرسال أو Enter للإضافة الفورية</span>
+            <button id="sanadSendMsgBtn" type="button" class="btn-official px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white">
+              <span data-i18n="sendBtn">إرسال</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -260,10 +281,10 @@
         <div id="instantNameBar" class="bg-[#0b111a] border border-slate-700/80 rounded-xl p-3 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-xs sm:text-sm font-bold text-sky-300" data-i18n="instantCreateHint">إنشاء ملف أو مسار جديد وفتحه فوراً:</span>
-            <span class="text-xs text-slate-400 ltr-box">e.g. studio-icons/logo.svg, audio/intro.mp3, video/clip.mp4</span>
+            <span class="text-xs text-slate-400 ltr-box">e.g. sanad-v2/index.html, studio-icons/logo.svg, audio/intro.mp3</span>
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
-            <input id="instantFileNameInput" type="text" placeholder="routes/sanad.js" class="code-editor flex-1 px-3.5 py-2.5 rounded-xl bg-[#111924] border border-slate-600/60 text-white focus:outline-none focus:border-sky-400" />
+            <input id="instantFileNameInput" type="text" placeholder="sanad-v2/index.html" class="code-editor flex-1 px-3.5 py-2.5 rounded-xl bg-[#111924] border border-slate-600/60 text-white focus:outline-none focus:border-sky-400" />
             <button id="instantCreateOpenBtn" type="button" class="btn-official px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white" data-i18n="createOpenNowBtn">إنشاء وفتح الآن</button>
           </div>
         </div>
@@ -282,11 +303,11 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             <div>
               <label class="block text-xs text-slate-300 mb-1" data-i18n="lblFolderPath">المجلد</label>
-              <input id="newFolderPrefixInput" type="text" placeholder="studio-icons" class="code-editor w-full px-3 py-2 rounded-xl bg-[#111924] border border-slate-600/60 text-white" />
+              <input id="newFolderPrefixInput" type="text" placeholder="sanad-v2" class="code-editor w-full px-3 py-2 rounded-xl bg-[#111924] border border-slate-600/60 text-white" />
             </div>
             <div>
               <label class="block text-xs text-slate-300 mb-1" data-i18n="lblFileName">اسم الملف</label>
-              <input id="newFilePathInput" type="text" placeholder="icon.svg" class="code-editor w-full px-3 py-2 rounded-xl bg-[#111924] border border-slate-600/60 text-white" />
+              <input id="newFilePathInput" type="text" placeholder="index.html" class="code-editor w-full px-3 py-2 rounded-xl bg-[#111924] border border-slate-600/60 text-white" />
             </div>
             <div>
               <label class="block text-xs text-slate-300 mb-1" data-i18n="lblFileNote">وصف مختصر</label>
@@ -323,7 +344,7 @@
       <div class="bg-[#111924] border border-slate-700/80 rounded-2xl p-4 space-y-3.5">
         <div class="flex items-center justify-between gap-2.5 flex-wrap border-b border-slate-800 pb-3">
           <div class="min-w-0">
-            <div id="editorFileTitle" class="text-base sm:text-lg font-extrabold text-white ltr-box truncate">public/client.html</div>
+            <div id="editorFileTitle" class="text-base sm:text-lg font-extrabold text-white ltr-box truncate">sanad-v2/index.html</div>
             <div id="editorFileMeta" class="text-xs sm:text-sm text-slate-300 mt-0.5 ltr-box"></div>
           </div>
 
@@ -361,7 +382,7 @@
           </div>
         </div>
 
-        <textarea id="mainCodeEditor" rows="17" spellcheck="false" class="code-editor w-full p-4 rounded-2xl bg-[#0b111a] border border-slate-700/80 text-slate-100 focus:outline-none focus:border-sky-400"></textarea>
+        <textarea id="mainCodeEditor" rows="18" spellcheck="false" class="code-editor w-full p-4 rounded-2xl bg-[#0b111a] border border-slate-700/80 text-slate-100 focus:outline-none focus:border-sky-400"></textarea>
 
         <div class="flex items-center justify-between gap-2 flex-wrap text-xs sm:text-sm text-slate-300">
           <span data-i18n="autosaveNote">حفظ تلقائي محلي + لقطات استرجاع قبل التعديل والاستبدال</span>
@@ -372,7 +393,6 @@
 
     <!-- 3. SYNC, SANAD TARGET, PROBE & RENDER DEPLOY -->
     <section id="tab-protocol" class="hidden space-y-4">
-      <!-- Staging Queue -->
       <div class="bg-[#111924] border border-slate-700/80 rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
@@ -384,7 +404,6 @@
         <div id="stagedFilesList" class="space-y-2"></div>
       </div>
 
-      <!-- SANAD Target & Render Deploy -->
       <div class="bg-[#111924] border border-slate-700/80 rounded-2xl p-4 space-y-3.5">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
@@ -401,7 +420,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-200 mb-1" data-i18n="lblSanadTargetUrl">رابط سيرفر منظومة سند (SANAD Server URL)</label>
-            <input id="sanadTargetUrlInp" type="text" placeholder="https://your-sanad-server.onrender.com" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
+            <input id="sanadTargetUrlInp" type="text" placeholder="https://my-server-t0s5.onrender.com" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-200 mb-1" data-i18n="lblSanadIngestPath">مسار الاستقبال على سيرفر سند</label>
@@ -420,11 +439,11 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-200 mb-1" data-i18n="lblStudioBaseUrl">رابط الاستوديو الحالي</label>
-            <input id="probeBaseUrlInp" type="text" placeholder="https://my-server-t0s5.onrender.com" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
+            <input id="probeBaseUrlInp" type="text" placeholder="https://my-server-t0s5.onrender.com/studio" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-200 mb-1" data-i18n="lblHealthPaths">مسارات الفحص (Health Paths)</label>
-            <input id="probeHealthPathInp" type="text" placeholder="/, /api/health" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
+            <input id="probeHealthPathInp" type="text" placeholder="/, /studio, /api/health" class="code-editor w-full px-3 py-2 rounded-xl bg-[#0b111a] border border-slate-600/60 text-white" />
           </div>
         </div>
 
@@ -443,7 +462,6 @@
         </div>
       </div>
 
-      <!-- Repo Pull -->
       <div class="bg-[#111924] border border-slate-700/80 rounded-2xl p-4 space-y-3.5">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
@@ -587,7 +605,6 @@
     </section>
   </main>
 
-  <!-- Tree Modal -->
   <div id="treeModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3.5">
     <div class="bg-[#111924] border border-sky-400/35 rounded-2xl max-w-2xl w-full p-4 space-y-3 shadow-2xl">
       <div class="flex items-center justify-between gap-2">
@@ -601,7 +618,6 @@
     </div>
   </div>
 
-  <!-- Install Modal -->
   <div id="installModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3.5">
     <div class="bg-[#111924] border border-sky-400/35 rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl">
       <div class="flex items-center justify-between gap-2">
@@ -623,7 +639,7 @@
     (function () {
       'use strict';
 
-      var STORAGE_KEY = 'sanad_unified_studio_v28_official';
+      var STORAGE_KEY = 'sanad_unified_studio_v28_official_v2';
       var AUTHOR_AR = 'المهندس دكتور عبد الله عسيدو';
       var AUTHOR_EN = 'Dr. Eng. Abdullah Assedo';
 
@@ -639,13 +655,17 @@
           modRecovery: 'اللقطات والسلة',
           modBlueprint: 'المخطط والمولّد',
           modMedia: 'الوسائط والسجل',
-          sanadHubTitle: 'منظومة سند — الاتصالات والقنوات الموحدة',
-          sanadHubSubtitle: 'إدارة الجلسات والرسائل والقنوات وملفات سند ضمن بيئة عمل رسمية مستقلة',
+          sanadHubTitle: 'منظومة سند — الاتصالات والأخذ والعطاء',
+          sanadHubSubtitle: 'إدارة الجلسات، تدوين الملاحظات والأوامر واللصق السريع، وفتح ملفات سند أو ربط السيرفر',
           sanadEditCode: 'تحرير ملفات سند',
           sanadGoSync: 'الربط والسبر والإرسال',
           lblSubscriberNo: 'رقم المشترك / المعرّف',
           lblChannelName: 'اسم القناة أو الغرفة',
           lblCommMode: 'نمط الاتصال',
+          exchangeBoxTitle: 'مساحة الكتابة واللصق والأخذ والعطاء (مريحة للجوال)',
+          moveToEditorBtn: 'نقل للمحرر',
+          clearDraftBtn: 'مسح',
+          enterHint: 'اضغط إرسال أو Enter للإضافة الفورية',
           sendBtn: 'إرسال',
           fileMgmtTitle: 'إدارة الملفات والمجلدات والوسائط',
           saveServerBtn: 'حفظ في الخادم',
@@ -732,13 +752,17 @@
           modRecovery: 'Snapshots & Trash',
           modBlueprint: 'Generator',
           modMedia: 'Media & Log',
-          sanadHubTitle: 'SANAD — Unified Communications & Channels Hub',
-          sanadHubSubtitle: 'Manage sessions, messages, channels, and SANAD files in an isolated official workspace',
+          sanadHubTitle: 'SANAD — Communications & Interactive Exchange',
+          sanadHubSubtitle: 'Manage sessions, write or paste notes/commands comfortably, and open SANAD files or server sync',
           sanadEditCode: 'Edit SANAD Files',
           sanadGoSync: 'Sync, Probe & Push',
           lblSubscriberNo: 'Subscriber ID',
           lblChannelName: 'Channel / Room',
           lblCommMode: 'Communication Mode',
+          exchangeBoxTitle: 'Writing, Paste & Exchange Box (Mobile Friendly)',
+          moveToEditorBtn: 'Move to Editor',
+          clearDraftBtn: 'Clear',
+          enterHint: 'Click Send or press Enter to post immediately',
           sendBtn: 'Send',
           fileMgmtTitle: 'Files, Folders & Media Manager',
           saveServerBtn: 'Save to Server',
@@ -819,12 +843,12 @@
       function defaultFiles() {
         return [
           {
-            id: 'client-html',
-            path: 'public/client.html',
-            description: 'SANAD Client Interface',
+            id: 'sanad-v2-index',
+            path: 'sanad-v2/index.html',
+            description: 'SANAD V2 Sub-App Entry',
             kind: 'text',
             mime: 'text/html',
-            content: '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="utf-8" />\n  <title>SANAD</title>\n</head>\n<body>\n  <div id="app">SANAD Unified Client</div>\n</body>\n</html>',
+            content: '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="utf-8" />\n  <title>SANAD V2</title>\n</head>\n<body>\n  <div id="app">SANAD V2 Workspace File</div>\n</body>\n</html>',
             staged: false
           },
           {
@@ -874,7 +898,7 @@
                 sender: '88001024',
                 room: 'sanad-core-ops',
                 mode: 'secure-msg',
-                text: 'SANAD Unified Studio V28 Official ready.',
+                text: 'SANAD Unified Studio (/studio) ready — Original SANAD platform stays on (/).',
                 time: new Date().toLocaleTimeString()
               }
             ]
@@ -888,7 +912,7 @@
           deletedFiles: [],
           protocol: {
             baseUrl: 'https://my-server-t0s5.onrender.com',
-            healthPaths: '/, /api/health',
+            healthPaths: '/, /studio, /api/health',
             sanadTargetUrl: '',
             sanadIngestPath: '/api/workspace/save',
             sanadAuthToken: '',
@@ -903,7 +927,7 @@
           logs: [
             {
               id: 'log-init',
-              filePath: 'SANAD Unified Studio V28 Official',
+              filePath: 'SANAD Unified Studio (/studio)',
               action: 'Initialized — ' + AUTHOR_AR + ' (' + AUTHOR_EN + ')',
               timestamp: new Date().toLocaleString('en-GB')
             }
@@ -963,7 +987,7 @@
         else if (tone === 'error') toast.classList.add('border-rose-400/50', 'text-rose-100');
         else toast.classList.add('border-sky-400/50', 'text-sky-100');
         if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 3000);
+        toastTimer = setTimeout(function () { toast.classList.add('hidden'); }, 3200);
       }
 
       function escapeHtml(s) {
@@ -989,8 +1013,8 @@
         var metaEl = document.getElementById('headerWorkspaceMeta');
         if (metaEl) {
           metaEl.textContent = isEn
-            ? ('Official Workspace • SANAD • Render | ' + AUTHOR_EN)
-            : ('بيئة عمل رسمية • سند • Render | ' + AUTHOR_AR);
+            ? ('/studio • Original SANAD on (/) • /apps/... | ' + AUTHOR_EN)
+            : ('المسار /studio • سند الأصلية على (/) • الملفات على /apps/... | ' + AUTHOR_AR);
         }
 
         document.querySelectorAll('[data-i18n]').forEach(function (el) {
@@ -1034,10 +1058,6 @@
       function getActiveFile() {
         if (!Array.isArray(state.files) || !state.files.length) return null;
         return state.files.find(function (f) { return f.id === state.activeFileId; }) || state.files[0];
-      }
-
-      function isMediaExtension(filePath) {
-        return /\.(png|jpg|jpeg|webp|gif|svg|mp3|m4a|wav|ogg|mp4|mov|webm)$/i.test(String(filePath || ''));
       }
 
       function starterTemplateForPath(filePath) {
@@ -1158,6 +1178,26 @@
         });
       }
 
+      function postSanadMessage() {
+        var msgInp = document.getElementById('sanadMsgInput');
+        var txt = String(msgInp ? msgInp.value : '').trim();
+        if (!txt) return;
+        state.sanad.subscriber = String((document.getElementById('sanadSubscriberInput') || {}).value || '88001024').trim();
+        state.sanad.room = String((document.getElementById('sanadRoomInput') || {}).value || 'sanad-core-ops').trim();
+        state.sanad.mode = (document.getElementById('sanadCommModeSel') || {}).value || 'secure-msg';
+        state.sanad.messages.push({
+          sender: state.sanad.subscriber,
+          room: state.sanad.room,
+          mode: state.sanad.mode,
+          text: txt,
+          time: new Date().toLocaleTimeString()
+        });
+        state.sanad.messages = state.sanad.messages.slice(-80);
+        if (msgInp) msgInp.value = '';
+        saveState(false);
+        renderSanadHub();
+      }
+
       function renderSanadHub() {
         var subInp = document.getElementById('sanadSubscriberInput');
         var roomInp = document.getElementById('sanadRoomInput');
@@ -1169,13 +1209,39 @@
         if (!feedBox) return;
 
         var msgs = state.sanad.messages || [];
-        feedBox.innerHTML = msgs.map(function (m) {
-          return '<div class="bg-[#111924] border border-slate-800 rounded-xl p-2.5 flex items-start justify-between gap-2">' +
+        feedBox.innerHTML = msgs.map(function (m, idx) {
+          return '<div class="bg-[#111924] border border-slate-800 rounded-xl p-3 space-y-1.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
             '<div><span class="text-xs font-bold text-sky-300 ltr-box">[' + escapeHtml(m.room) + ' • ' + escapeHtml(m.sender) + ']</span> ' +
-            '<span class="text-xs text-amber-200 ltr-box">(' + escapeHtml(m.mode) + ')</span>' +
-            '<div class="text-sm text-slate-100 mt-0.5">' + escapeHtml(m.text) + '</div></div>' +
-            '<span class="text-xs text-slate-400 ltr-box shrink-0">' + escapeHtml(m.time) + '</span></div>';
+            '<span class="text-xs text-amber-200 ltr-box">(' + escapeHtml(m.mode) + ')</span></div>' +
+            '<span class="text-xs text-slate-400 ltr-box">' + escapeHtml(m.time) + '</span></div>' +
+            '<div class="text-sm text-slate-100 whitespace-pre-wrap break-words">' + escapeHtml(m.text) + '</div>' +
+            '<div class="flex items-center justify-end gap-2">' +
+            '<button type="button" data-copy-msg="' + idx + '" class="btn-official px-2.5 py-1 rounded-lg bg-[#0b111a] text-sky-200 border border-slate-700 text-xs">Copy</button>' +
+            '<button type="button" data-to-editor="' + idx + '" class="btn-official px-2.5 py-1 rounded-lg bg-[#0b111a] text-amber-200 border border-slate-700 text-xs">To Editor</button></div></div>';
         }).join('');
+        feedBox.scrollTop = feedBox.scrollHeight;
+
+        feedBox.querySelectorAll('[data-copy-msg]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var item = msgs[Number(btn.getAttribute('data-copy-msg'))];
+            if (item) copyText(item.text, state.lang === 'en' ? 'Copied' : 'تم النسخ');
+          });
+        });
+
+        feedBox.querySelectorAll('[data-to-editor]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var item = msgs[Number(btn.getAttribute('data-to-editor'))];
+            var file = getActiveFile();
+            if (!item || !file || file.kind === 'binary') return;
+            recordSnapshot(file, 'Before Exchange Append', true);
+            file.content = (file.content ? file.content + '\n' : '') + item.text;
+            state.activeTab = 'workbench';
+            saveState(true);
+            renderTabs();
+            showToast(state.lang === 'en' ? 'Appended to active file' : 'تمت الإضافة للملف النشط');
+          });
+        });
       }
 
       function renderExplorerAndFiles() {
@@ -1315,7 +1381,7 @@
         var rawContent = file.content || '';
         var bytes = new Blob([rawContent]).size;
         var lines = isBinary ? 1 : rawContent.split('\n').length;
-        if (metaEl) metaEl.textContent = (isBinary ? 'Binary / Media' : (lines + ' lines')) + ' • ' + bytes + ' bytes';
+        if (metaEl) metaEl.textContent = (isBinary ? 'Binary / Media' : (lines + ' lines')) + ' • ' + bytes + ' bytes • /apps/' + file.path.replace(/^\/+/, '');
 
         if (editor) {
           if (isBinary) {
@@ -1418,7 +1484,7 @@
         setVal('sanadAuthTokenInp', p.sanadAuthToken || '');
         setVal('probeDeployHookInp', p.deployHook || '');
         setVal('probeBaseUrlInp', p.baseUrl || 'https://my-server-t0s5.onrender.com');
-        setVal('probeHealthPathInp', p.healthPaths || '/, /api/health');
+        setVal('probeHealthPathInp', p.healthPaths || '/, /studio, /api/health');
         setVal('repoProviderSel', r.provider || 'github');
         setVal('repoSlugInp', r.slug || 'a771302010/my-server');
         setVal('repoBranchInp', r.branch || 'main');
@@ -1457,7 +1523,7 @@
         state.protocol.sanadAuthToken = getVal('sanadAuthTokenInp', '');
         state.protocol.deployHook = getVal('probeDeployHookInp', '');
         state.protocol.baseUrl = (getVal('probeBaseUrlInp', 'https://my-server-t0s5.onrender.com') || 'https://my-server-t0s5.onrender.com').replace(/\/+$/, '');
-        state.protocol.healthPaths = getVal('probeHealthPathInp', '/, /api/health');
+        state.protocol.healthPaths = getVal('probeHealthPathInp', '/, /studio, /api/health');
         state.protocol.repo = {
           provider: getVal('repoProviderSel', 'github') || 'github',
           slug: getVal('repoSlugInp', 'a771302010/my-server'),
@@ -1545,10 +1611,12 @@
       async function runProbeNow() {
         saveProtocolSettings(true);
         var targets = [];
-        if (state.protocol.baseUrl) targets.push({ label: 'Studio', url: state.protocol.baseUrl });
-        if (state.protocol.sanadTargetUrl) targets.push({ label: 'SANAD Server', url: state.protocol.sanadTargetUrl });
+        if (state.protocol.baseUrl) targets.push({ label: 'Server', url: state.protocol.baseUrl });
+        if (state.protocol.sanadTargetUrl && state.protocol.sanadTargetUrl !== state.protocol.baseUrl) {
+          targets.push({ label: 'SANAD Target', url: state.protocol.sanadTargetUrl });
+        }
 
-        var paths = String(state.protocol.healthPaths || '/, /api/health').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        var paths = String(state.protocol.healthPaths || '/, /studio, /api/health').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
         var outArea = document.getElementById('probeOutputArea');
         var diagCard = document.getElementById('diagnosisSummaryCard');
         var badge = document.getElementById('probeBadge');
@@ -1588,7 +1656,7 @@
 
         if (badge) badge.textContent = anyOk ? 'ONLINE' : 'CHECK';
         if (timing) timing.textContent = maxMs + ' ms';
-        if (diagCard) diagCard.textContent = anyOk ? 'Target server responded successfully.' : 'Probe completed with warnings/errors — inspect log below.';
+        if (diagCard) diagCard.textContent = anyOk ? 'Target server responded successfully.' : 'Probe completed — check details below.';
         if (outArea) outArea.value = lines.join('\n') || 'No target URL configured.';
         addLog('Probe', anyOk ? 'ONLINE' : 'CHECK');
       }
@@ -1602,10 +1670,7 @@
 
         var isBinary = file.kind === 'binary';
         var payloadContent = file.content || '';
-        var isBase64 = false;
-        if (isBinary && payloadContent.startsWith('data:')) {
-          isBase64 = true;
-        }
+        var isBase64 = isBinary && payloadContent.startsWith('data:');
 
         var headers = { 'Content-Type': 'application/json' };
         if (state.protocol.sanadAuthToken) {
@@ -1636,8 +1701,9 @@
         }
         try {
           var res = await pushFilePayloadToSanad(file);
-          addLog(file.path, 'Pushed to SANAD' + (res.backedUp ? ' (Backed up)' : ''));
-          showToast((state.lang === 'en' ? 'Pushed: ' : 'تم الإرسال: ') + file.path);
+          var appUrl = res.publicAppUrl || ('/apps/' + String(file.path || '').replace(/^\/+/, ''));
+          addLog(file.path, 'Pushed -> ' + appUrl + (res.backedUp ? ' (Backed up)' : ''));
+          showToast((state.lang === 'en' ? 'Pushed: ' : 'تم الإرسال: ') + appUrl);
         } catch (err) {
           var msg = (err && err.message) || 'Push failed';
           addLog(file.path, 'Push error: ' + msg);
@@ -1907,24 +1973,28 @@
         renderTabs();
       });
 
-      document.getElementById('sanadSendMsgBtn').addEventListener('click', function () {
-        var msgInp = document.getElementById('sanadMsgInput');
-        var txt = String(msgInp ? msgInp.value : '').trim();
-        if (!txt) return;
-        state.sanad.subscriber = String((document.getElementById('sanadSubscriberInput') || {}).value || '88001024').trim();
-        state.sanad.room = String((document.getElementById('sanadRoomInput') || {}).value || 'sanad-core-ops').trim();
-        state.sanad.mode = (document.getElementById('sanadCommModeSel') || {}).value || 'secure-msg';
-        state.sanad.messages.push({
-          sender: state.sanad.subscriber,
-          room: state.sanad.room,
-          mode: state.sanad.mode,
-          text: txt,
-          time: new Date().toLocaleTimeString()
-        });
-        state.sanad.messages = state.sanad.messages.slice(-60);
-        if (msgInp) msgInp.value = '';
-        saveState(false);
-        renderSanadHub();
+      document.getElementById('sanadSendMsgBtn').addEventListener('click', postSanadMessage);
+      document.getElementById('sanadMsgInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          postSanadMessage();
+        }
+      });
+      document.getElementById('sanadClearDraftBtn').addEventListener('click', function () {
+        var inp = document.getElementById('sanadMsgInput');
+        if (inp) inp.value = '';
+      });
+      document.getElementById('sanadMoveToEditorBtn').addEventListener('click', function () {
+        var inp = document.getElementById('sanadMsgInput');
+        var file = getActiveFile();
+        if (!inp || !inp.value.trim() || !file || file.kind === 'binary') return;
+        recordSnapshot(file, 'Before Draft Move', true);
+        file.content = (file.content ? file.content + '\n' : '') + inp.value.trim();
+        inp.value = '';
+        state.activeTab = 'workbench';
+        saveState(true);
+        renderTabs();
+        showToast(state.lang === 'en' ? 'Moved to editor' : 'تم النقل إلى المحرر');
       });
 
       document.getElementById('uploadMultiFilesInput').addEventListener('change', function (e) {
@@ -2064,8 +2134,9 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ path: file.path, content: file.content || '', isBase64: isBase64 })
         }).then(function (r) { return r.json(); }).then(function (d) {
-          addLog(file.path, d.ok ? ('Saved to server' + (d.backedUp ? ' (Backed up)' : '')) : 'Server save error');
-          showToast(d.ok ? ('Saved: ' + file.path) : (d.error || 'Error'), d.ok ? 'ok' : 'error');
+          var appUrl = d.publicAppUrl || ('/apps/' + String(file.path || '').replace(/^\/+/, ''));
+          addLog(file.path, d.ok ? ('Saved -> ' + appUrl + (d.backedUp ? ' (Backed up)' : '')) : 'Server save error');
+          showToast(d.ok ? ((state.lang === 'en' ? 'Saved: ' : 'تم الحفظ: ') + appUrl) : (d.error || 'Error'), d.ok ? 'ok' : 'error');
         }).catch(function () {
           showToast('Saved locally', 'warn');
         });
@@ -2178,7 +2249,7 @@
       });
 
       function buildTreeString() {
-        return 'SANAD Unified Studio V28\n' + (state.files || []).map(function (f) { return '  - ' + f.path; }).join('\n');
+        return 'SANAD Unified Studio (/studio)\n' + (state.files || []).map(function (f) { return '  - ' + f.path + ' -> /apps/' + f.path; }).join('\n');
       }
       document.getElementById('treeSummaryBtn').addEventListener('click', function () {
         document.getElementById('treeSummaryTextarea').value = buildTreeString();

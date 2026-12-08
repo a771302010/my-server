@@ -1,1 +1,7 @@
-
+services:
+  - type: web
+    name: sanad-unified-studio-v28
+    env: node
+    rootDir: sanad-unified-studio
+    buildCommand: npm install
+    startCommand: npm start

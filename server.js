@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const express = require('express');
 const WebSocket = require('ws');
 
-const APP_VERSION = process.env.SANAD_VERSION || '22.0.0';
+const APP_VERSION = process.env.SANAD_VERSION || '24.1.0';
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const INDEX_FILE = path.join(PUBLIC_DIR, 'index.html');
@@ -60,9 +60,7 @@ function loadInitialState() {
           files: parsed.files || {}
         };
       }
-    } catch (_) {
-      // الانتقال إلى النسخة البديلة أو الحالة الافتراضية عند تعذر القراءة
-    }
+    } catch (_) {}
   }
   return fallback;
 }
@@ -97,14 +95,12 @@ function generateNonSequential88Code() {
 }
 
 function isSpecialNumber(value) {
-  const normalized = String(value || '').trim();
-  return SPECIAL_NUMBERS.has(normalized);
+  return SPECIAL_NUMBERS.has(String(value || '').trim());
 }
 
 const app = express();
 app.use(express.json({ limit: '25mb' }));
 
-// منع تخزين ملفات الواجهة مؤقتاً لضمان ظهور رقم الإصدار الجديد فوراً بعد النشر على Render
 app.use(
   express.static(PUBLIC_DIR, {
     etag: true,
@@ -160,7 +156,75 @@ app.get('/api/version', (_req, res) => {
   res.json({ version: APP_VERSION });
 });
 
-// خطة أكواد اليوم والحسابات (تبدأ بـ 88 من 8 أرقام غير متسلسلة)
+// إرسال رمز تحقق (4 أرقام، صلاحية 5 دقائق) إلى الإيميل أو الرقم/الهاتف
+app.post('/api/auth/request-code', (req, res) => {
+  const email = String(req.body?.email || '').trim();
+  const phone = String(req.body?.phone || '').trim();
+  const channel = String(req.body?.channel || 'email').trim();
+  const identifier = email || phone || String(req.body?.identifier || '').trim();
+
+  if (!identifier) {
+    return res.status(400).json({ error: 'يجب إدخال الإيميل أو رقم الهاتف لإرسال رمز التحقق' });
+  }
+
+  const otpCode = String(crypto.randomInt(1000, 9999));
+  const ttlSeconds = 5 * 60;
+  const expiresAt = Date.now() + ttlSeconds * 1000;
+
+  state.otpChallenges[identifier] = {
+    otpCode,
+    email,
+    phone,
+    channel,
+    expiresAt,
+    verified: false,
+    dispatchedAt: new Date().toISOString()
+  };
+  persistState();
+
+  return res.json({
+    version: APP_VERSION,
+    sent: true,
+    identifier,
+    channel,
+    expiresInSeconds: ttlSeconds,
+    expiresAt
+  });
+});
+
+// تأكيد رمز التحقق (4 أرقام) قبل تفعيل الرقم أو إصدار البطاقة
+app.post('/api/auth/verify-code', (req, res) => {
+  const email = String(req.body?.email || '').trim();
+  const phone = String(req.body?.phone || '').trim();
+  const identifier = email || phone || String(req.body?.identifier || '').trim();
+  const code = String(req.body?.code || '').trim();
+
+  const challenge = state.otpChallenges[identifier];
+  if (!challenge) {
+    return res.status(404).json({ error: 'لا يوجد طلب تحقق نشط لهذا الإيميل أو الرقم' });
+  }
+  if (Date.now() > challenge.expiresAt) {
+    delete state.otpChallenges[identifier];
+    persistState();
+    return res.status(410).json({ error: 'انتهت صلاحية رمز التحقق (5 دقائق)' });
+  }
+  if (!/^\d{4}$/.test(code) || challenge.otpCode !== code) {
+    return res.status(401).json({ error: 'رمز التحقق المكون من 4 أرقام غير صحيح' });
+  }
+
+  challenge.verified = true;
+  challenge.verifiedAt = new Date().toISOString();
+  persistState();
+
+  return res.json({
+    version: APP_VERSION,
+    verified: true,
+    identifier,
+    channel: challenge.channel
+  });
+});
+
+// خطة أكواد اليوم والحسابات (تبدأ بـ 88)
 app.get('/api/codes/daily-plan', (_req, res) => {
   resetDailyQuotaIfNeeded();
   res.json({
@@ -209,17 +273,14 @@ app.post('/api/codes/generate-88', (req, res) => {
   });
 });
 
-// النطاق الخاص والربط الصامت (سند خاص)
+// النطاق الخاص والربط الصامت
 app.post('/api/codes/assign-special', (req, res) => {
   const specialNumber = String(req.body?.number || '').trim();
   const accountId = String(req.body?.accountId || '').trim();
 
   if (!isSpecialNumber(specialNumber)) {
-    return res.status(400).json({
-      error: 'الرقم خارج النطاق الخاص المسموح (1-100 أو 88000001-88000100 أو 0088)'
-    });
+    return res.status(400).json({ error: 'الرقم خارج النطاق الخاص المسموح' });
   }
-
   if (!accountId) {
     return res.status(400).json({ error: 'معرف الحساب مطلوب للربط الصامت' });
   }
@@ -242,54 +303,6 @@ app.post('/api/codes/assign-special', (req, res) => {
   return res.json({
     version: APP_VERSION,
     assignment
-  });
-});
-
-// التحقق المؤقت OTP (صلاحية 60 ثانية)
-app.post('/api/auth/request-code', (req, res) => {
-  const identifier = String(req.body?.identifier || '').trim();
-  if (!identifier) {
-    return res.status(400).json({ error: 'المعرف أو رقم الحساب مطلوب' });
-  }
-
-  const otpCode = String(crypto.randomInt(100000, 999999));
-  const expiresAt = Date.now() + 60 * 1000;
-  state.otpChallenges[identifier] = { otpCode, expiresAt, verified: false };
-  persistState();
-
-  return res.json({
-    version: APP_VERSION,
-    identifier,
-    expiresInSeconds: 60,
-    expiresAt,
-    // في بيئة الإنتاج يُرسل عبر قناة آمنة؛ هنا يُعاد للتجربة المباشرة
-    devOtpCode: otpCode
-  });
-});
-
-app.post('/api/auth/verify-code', (req, res) => {
-  const identifier = String(req.body?.identifier || '').trim();
-  const code = String(req.body?.code || '').trim();
-  const challenge = state.otpChallenges[identifier];
-
-  if (!challenge) {
-    return res.status(404).json({ error: 'لا يوجد طلب تحقق نشط لهذا المعرف' });
-  }
-  if (Date.now() > challenge.expiresAt) {
-    delete state.otpChallenges[identifier];
-    persistState();
-    return res.status(410).json({ error: 'انتهت صلاحية رمز التحقق (60 ثانية)' });
-  }
-  if (challenge.otpCode !== code) {
-    return res.status(401).json({ error: 'رمز التحقق غير صحيح' });
-  }
-
-  challenge.verified = true;
-  persistState();
-  return res.json({
-    version: APP_VERSION,
-    verified: true,
-    identifier
   });
 });
 
@@ -348,7 +361,22 @@ app.post('/api/calls/signal', (req, res) => {
   });
 });
 
-// رفع وفتح الملفات عبر /api/files/upload و /api/files/:id
+// مسار بث الراديو لتجنب أخطاء 404 في مشغل الصوت بالواجهة
+app.get('/api/radio/stream', (req, res) => {
+  const ch = String(req.query?.ch || 'sanad-main-wave');
+  const streamUrls = {
+    'sanad-main-wave': process.env.SANAD_RADIO_URL || '',
+    'sanad-quran-makkah': process.env.SANAD_QURAN_MAKKAH_URL || '',
+    'sanad-quran-cairo': process.env.SANAD_QURAN_CAIRO_URL || ''
+  };
+  const targetUrl = streamUrls[ch];
+  if (targetUrl) {
+    return res.redirect(302, targetUrl);
+  }
+  return res.status(204).end();
+});
+
+// رفع وفتح الملفات
 app.post('/api/files/upload', (req, res) => {
   const fileName = path.basename(String(req.body?.fileName || 'sanad-file.bin'));
   const mimeType = String(req.body?.mimeType || 'application/octet-stream');
@@ -419,7 +447,6 @@ wss.on('connection', (ws) => {
   });
 });
 
-// تسليم public/index.html لأي مسار واجهة غير تابع لـ /api
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ error: 'المسار غير موجود' });

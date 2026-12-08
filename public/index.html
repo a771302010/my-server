@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#07111e" />
-  <title>سند • SANAD | منظومة الاتصالات الذكية والأقمار الصناعية</title>
+  <title>سند • SANAD | منظومة الاتصالات الذكية والأقمار الصناعية — منظومة سند</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
@@ -36,7 +36,7 @@
       min-height: 100%;
       background: var(--bg);
       color: var(--text);
-      font-family: 'IBM Plex Sans Arabic', 'Inter', "Segoe UI", Tahoma, Arial, sans-serif;
+      font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       font-variant-numeric: tabular-nums;
       overflow-x: hidden;
       line-height: 1.6;
@@ -70,6 +70,13 @@
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: #34d399;
+      margin: 0;
     }
 
     .logo-mark {
@@ -360,8 +367,9 @@
         </svg>
       </div>
       <div>
-        <h1 class="text-[14.5px] font-extrabold text-cyan-50 m-0" data-i18n="appTitle">سند • SANAD</h1>
+        <h1 class="brand-title text-[14.5px] font-extrabold text-cyan-50 m-0" data-i18n="appTitle">سند • SANAD</h1>
         <div class="text-[11px] text-emerald-300" id="headerStatusLine">SANAD SAT &amp; AI • 88...</div>
+        <div class="text-[11px] text-slate-400" id="srvStatus">جاري التحقق من الاتصال...</div>
       </div>
     </div>
     <div class="flex items-center gap-1.5">
@@ -382,7 +390,7 @@
 
   <div id="statusToast" class="toast-banner hidden" role="status" aria-live="polite"></div>
 
-  <main class="wrap">
+  <main class="wrap" id="viewContainer">
     <!-- شاشة التسجيل وإصدار البطاقة -->
     <section id="onboardingScreen" class="card hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -641,10 +649,8 @@
       <section id="view-business" class="card hidden">
         <h2 class="text-[15px] font-extrabold text-amber-300 m-0 mb-2.5" data-i18n="tabBusiness">الأعمال</h2>
 
-        <!-- شريط المؤشرات الهادي -->
         <div class="calm-ticker" id="calmMarketTicker"></div>
 
-        <!-- موجّه الترقية التدرجي والتصويت المؤسسي -->
         <div class="box border-amber-400/40">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300" data-i18n="upgradeCadenceNote">موجّه ترقية مرحلي • دورة كل 30 دقيقة</span>
@@ -1018,7 +1024,11 @@
           medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات سند AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
           bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
           aiWelcome: 'أهلاً بك في سند AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
-          nowLabel: 'الآن'
+          nowLabel: 'الآن',
+          srvChecking: 'جاري التحقق من الاتصال...',
+          srvConnected: 'متصل',
+          srvDisconnected: 'غير متصل',
+          srvUnreachable: 'تعذر الاتصال'
         },
         en: {
           dir: 'ltr',
@@ -1061,7 +1071,7 @@
           lblIssuedCardPreview: 'Issued 88 Card After Verification',
           cardPending: 'Issued after code verification',
           btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
-          otpBannerInit: 'Request your verification code via the selected channel without displaying it on screen.',
+          otpBannerInit: 'Request your code via the selected channel without displaying it on screen.',
           otpSentEmail: 'Verification code dispatched to your email; valid for 5 minutes.',
           otpSentActiveApp: 'Verification code dispatched to your number; please check your active messaging app or messages; valid for 5 minutes.',
           otpSentCentral: 'Verification request routed via SANAD switchboard to your number; valid for 5 minutes.',
@@ -1177,7 +1187,11 @@
           medBriefMsg: 'Verified Briefing: Physicians and patients can use SANAD AI tracks to structure notes, translate terms, and organize care questions.',
           bizBriefMsg: 'Verified Markets Briefing: Periodic tracking for gold, energy, and currencies with directional indicators.',
           aiWelcome: 'Welcome to SANAD AI: select Physicians, Patients, or Executive track, or enter text to compose and translate.',
-          nowLabel: 'Now'
+          nowLabel: 'Now',
+          srvChecking: 'Checking connection...',
+          srvConnected: 'Connected',
+          srvDisconnected: 'Disconnected',
+          srvUnreachable: 'Connection failed'
         },
         zh: {
           dir: 'ltr',
@@ -1336,7 +1350,11 @@
           medBriefMsg: '认证简报：医生与患者可使用 SANAD AI 专题模式整理医疗笔记、翻译术语并梳理复诊问题。',
           bizBriefMsg: '市场认证简报：定期追踪黄金、能源与外汇指标及涨跌方向。',
           aiWelcome: '欢迎使用 SANAD AI：选择医生、患者或商务模式，或直接输入文本撰写与翻译。',
-          nowLabel: '刚刚'
+          nowLabel: '刚刚',
+          srvChecking: '正在检查连接...',
+          srvConnected: '已连接',
+          srvDisconnected: '未连接',
+          srvUnreachable: '连接失败'
         },
         fr: {
           dir: 'ltr',
@@ -1495,7 +1513,11 @@
           medBriefMsg: 'Note certifiée : médecins et patients peuvent utiliser SANAD AI pour structurer et traduire leurs notes.',
           bizBriefMsg: 'Note marchés certifiée : suivi périodique de l’or, de l’énergie et des devises avec indicateurs de tendance.',
           aiWelcome: 'Bienvenue sur SANAD AI : choisissez un parcours Médecins, Patients ou Affaires, ou saisissez un texte.',
-          nowLabel: 'Maintenant'
+          nowLabel: 'Maintenant',
+          srvChecking: 'Vérification de la connexion...',
+          srvConnected: 'Connecté',
+          srvDisconnected: 'Déconnecté',
+          srvUnreachable: 'Connexion impossible'
         },
         es: {
           dir: 'ltr',
@@ -1654,7 +1676,11 @@
           medBriefMsg: 'Boletín verificado: médicos y pacientes pueden usar las rutas de SANAD AI para organizar y traducir notas.',
           bizBriefMsg: 'Boletín de mercados verificado: seguimiento periódico de oro, energía y divisas con indicadores de tendencia.',
           aiWelcome: 'Bienvenido a SANAD AI: elige la ruta Médicos, Pacientes o Negocios, o escribe un texto.',
-          nowLabel: 'Ahora'
+          nowLabel: 'Ahora',
+          srvChecking: 'Comprobando conexión...',
+          srvConnected: 'Conectado',
+          srvDisconnected: 'Desconectado',
+          srvUnreachable: 'Error de conexión'
         },
         ru: {
           dir: 'ltr',
@@ -1813,7 +1839,11 @@
           medBriefMsg: 'Профильная сводка: врачи и пациенты могут использовать режимы SANAD AI для структурирования и перевода заметок.',
           bizBriefMsg: 'Сводка рынков: периодическое отслеживание золота, нефти и валют с индикаторами динамики.',
           aiWelcome: 'Добро пожаловать в SANAD AI: выберите профиль врачей, пациентов или бизнеса либо введите текст.',
-          nowLabel: 'Сейчас'
+          nowLabel: 'Сейчас',
+          srvChecking: 'Проверка подключения...',
+          srvConnected: 'Подключено',
+          srvDisconnected: 'Не подключено',
+          srvUnreachable: 'Ошибка подключения'
         },
         tr: {
           dir: 'ltr',
@@ -1972,7 +2002,11 @@
           medBriefMsg: 'Onaylı bülten: hekimler ve hastalar notlarını düzenlemek ve çevirmek için SANAD AI modlarını kullanabilir.',
           bizBriefMsg: 'Onaylı piyasa bülteni: altın, enerji ve döviz göstergeleri yön işaretleriyle periyodik izlenir.',
           aiWelcome: 'SANAD AI’a hoş geldiniz: Hekim, Hasta veya İş modunu seçin ya da metin girin.',
-          nowLabel: 'Şimdi'
+          nowLabel: 'Şimdi',
+          srvChecking: 'Bağlantı kontrol ediliyor...',
+          srvConnected: 'Bağlı',
+          srvDisconnected: 'Bağlı değil',
+          srvUnreachable: 'Bağlantı kurulamadı'
         },
         hi: {
           dir: 'ltr',
@@ -2131,7 +2165,11 @@
           medBriefMsg: 'प्रमाणित बुलेटिन: चिकित्सक और रोगी नोट्स व्यवस्थित व अनुवाद करने के लिए SANAD AI मोड का उपयोग कर सकते हैं।',
           bizBriefMsg: 'प्रमाणित बाज़ार बुलेटिन: दिशा संकेतकों के साथ सोना, ऊर्जा और मुद्राओं की आवधिक निगरानी।',
           aiWelcome: 'SANAD AI में आपका स्वागत है: चिकित्सक, रोगी या व्यवसाय मोड चुनें, या पाठ दर्ज करें।',
-          nowLabel: 'अभी'
+          nowLabel: 'अभी',
+          srvChecking: 'कनेक्शन जांच रहा है...',
+          srvConnected: 'जुड़ा हुआ',
+          srvDisconnected: 'डिस्कनेक्ट',
+          srvUnreachable: 'कनेक्शन विफल'
         }
       };
 
@@ -2271,6 +2309,8 @@
       let pendingAttachment = null;
       let callTimerId = null;
       let callSec = 0;
+      let lastHealthOk = null;
+      let lastHealthVersion = '';
 
       function pack() {
         return I18N[state.lang] || I18N.ar;
@@ -2294,6 +2334,36 @@
         el.classList.remove('hidden');
         clearTimeout(showToast._t);
         showToast._t = setTimeout(() => el.classList.add('hidden'), 3400);
+      }
+
+      function renderServerHealthStatus() {
+        const el = document.getElementById('srvStatus');
+        if (!el) return;
+        if (lastHealthOk === null) {
+          el.textContent = t('srvChecking');
+          return;
+        }
+        if (lastHealthOk) {
+          const verStr = lastHealthVersion ? ` (v${lastHealthVersion})` : '';
+          el.textContent = `${t('srvConnected')}${verStr}`;
+        } else {
+          el.textContent = t('srvDisconnected');
+        }
+      }
+
+      async function checkHealth() {
+        const el = document.getElementById('srvStatus');
+        try {
+          const res = await fetch('/api/health');
+          const data = await res.json();
+          lastHealthOk = Boolean(data && data.ok);
+          lastHealthVersion = data && data.version ? String(data.version) : '';
+          renderServerHealthStatus();
+        } catch (_) {
+          if (el) {
+            el.textContent = t('srvUnreachable');
+          }
+        }
       }
 
       function toAsciiDigits(val) {
@@ -2909,6 +2979,7 @@
           }
         });
 
+        renderServerHealthStatus();
         updateHeaderLine();
         refreshAllLocalizedViews();
         saveState();
@@ -3396,6 +3467,7 @@
       });
 
       document.getElementById('checkUpdateBtn').addEventListener('click', () => {
+        checkHealth();
         document.getElementById('updateShareStatus').textContent =
           `${t('updateReadyNote')} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
         showToast(t('btnCheckUpdate'));
@@ -3462,8 +3534,10 @@
       renderTierCards();
       autoResizeComposer(chatComposerEl);
       autoResizeComposer(aiComposerEl);
+      checkHealth();
 
       setInterval(updateOtpCountdown, 1000);
+      setInterval(checkHealth, 30000);
       setInterval(() => {
         state.upgradeStepIdx = (state.upgradeStepIdx + 1) % UPGRADE_STEPS.length;
         saveState();

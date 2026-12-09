@@ -2,27 +2,20 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Sanad Unified Studio | استوديو سند الموحد</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>استوديو سند الموحد — Sanad Unified Studio</title>
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #131c31;
-      --surface-2: #192540;
-      --border: rgba(148, 163, 184, 0.24);
-      --text: #f8fafc;
-      --text-soft: #94a3b8;
-      --primary: #2563eb;
-      --primary-glow: 0 0 18px rgba(59, 130, 246, 0.65), 0 0 34px rgba(37, 99, 235, 0.35);
-      --success: #16a34a;
-      --success-glow: 0 0 16px rgba(34, 197, 94, 0.55);
-      --warn: #d97706;
-      --warn-glow: 0 0 16px rgba(245, 158, 11, 0.55);
-      --danger: #dc2626;
-      --radius: 14px;
+      --bg: #0b1020;
+      --panel: #121a30;
+      --panel-2: #18223e;
+      --border: #2a3963;
+      --text: #eef3ff;
+      --muted: #9fb0d6;
+      --accent: #3b82f6;
+      --accent-2: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
     }
 
     * {
@@ -33,44 +26,46 @@
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: "IBM Plex Sans Arabic", "Cairo", system-ui, -apple-system, sans-serif;
-      font-size: 16px;
-      line-height: 1.7;
-      padding-bottom: env(safe-area-inset-bottom);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      line-height: 1.6;
     }
 
-    .wrap {
-      max-width: 1140px;
+    .container {
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    .topbar {
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .header-top {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      margin-bottom: 14px;
+      align-items: center;
+      gap: 12px;
     }
 
     .title-group h1 {
       margin: 0;
-      font-size: 1.2rem;
-      font-weight: 800;
+      font-size: 1.25rem;
     }
 
     .title-group p {
-      margin: 2px 0 0;
-      font-size: 0.85rem;
-      color: var(--text-soft);
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
     }
 
-    .top-actions {
+    .status-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -78,690 +73,772 @@
     }
 
     .badge {
-      font-size: 0.84rem;
-      font-weight: 700;
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(22, 163, 74, 0.16);
-      color: #86efac;
-      border: 1px solid rgba(22, 163, 74, 0.4);
-      box-shadow: var(--success-glow);
-    }
-
-    /* إضاءة واضحة للأزرار عند الضغط أو التفعيل */
-    .btn {
-      font-family: inherit;
-      font-size: 0.94rem;
-      font-weight: 700;
-      padding: 10px 15px;
-      border-radius: 11px;
+      font-size: 0.8rem;
       border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      cursor: pointer;
-      transition: transform 0.14s ease, box-shadow 0.2s ease, background-color 0.2s ease;
-      touch-action: manipulation;
+      background: var(--panel-2);
+      color: var(--muted);
     }
 
-    .btn:hover,
-    .btn:focus-visible {
-      box-shadow: 0 0 14px rgba(148, 163, 184, 0.35);
-      outline: none;
+    .badge.ok {
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.45);
     }
 
-    .btn:active {
-      transform: scale(0.97);
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      border-color: #60a5fa;
-      color: #fff;
-      box-shadow: var(--primary-glow);
-    }
-
-    .btn-primary:hover,
-    .btn-primary:focus-visible {
-      box-shadow: 0 0 24px rgba(96, 165, 250, 0.85), 0 0 42px rgba(37, 99, 235, 0.5);
-    }
-
-    .btn-success {
-      background: var(--success);
-      border-color: #4ade80;
-      color: #fff;
-      box-shadow: var(--success-glow);
-    }
-
-    .btn-warn {
-      background: var(--warn);
-      border-color: #fbbf24;
-      color: #fff;
-      box-shadow: var(--warn-glow);
-    }
-
-    .btn-danger {
-      background: rgba(220, 38, 38, 0.2);
-      border-color: rgba(248, 113, 113, 0.5);
-      color: #fecaca;
+    .badge.err {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
     }
 
     .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .tabs {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .tab-btn {
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
     }
 
     .tab-btn.active {
-      background: var(--primary);
-      border-color: #93c5fd;
+      background: var(--accent);
+      border-color: var(--accent);
       color: #fff;
-      box-shadow: var(--primary-glow);
     }
 
-    .panel {
+    .tab-panel {
       display: none;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
     }
 
-    .panel.active {
-      display: block;
-    }
-
-    .row {
+    .tab-panel.active {
       display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      margin-bottom: 12px;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.88rem;
+      color: var(--muted);
     }
 
     input[type="text"],
-    input[type="password"] {
-      font-family: inherit;
-      font-size: 0.96rem;
-      background: #0d1526;
+    input[type="password"],
+    textarea {
+      width: 100%;
+      background: #0b1224;
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 11px 14px;
-      flex: 1;
-      min-width: 190px;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      outline: none;
     }
 
     input:focus,
     textarea:focus {
-      outline: none;
-      border-color: #60a5fa;
-      box-shadow: 0 0 14px rgba(96, 165, 250, 0.35);
+      border-color: var(--accent);
     }
 
-    /* مربع كتابة ومحرر يتمدد تلقائياً مع المحتوى دون تضييق */
-    textarea.auto-grow {
-      width: 100%;
-      min-height: 150px;
-      max-height: none;
-      overflow-y: hidden;
+    .code-box {
+      min-height: 240px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.55;
       resize: vertical;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: #0a101d;
-      color: #f8fafc;
-      padding: 14px 16px;
-      font-size: 0.98rem;
-      line-height: 1.75;
-    }
-
-    textarea.code-area {
-      font-family: "JetBrains Mono", "IBM Plex Sans Arabic", monospace;
       direction: ltr;
       text-align: left;
-      min-height: 280px;
-      tab-size: 2;
     }
 
-    .editor-fullscreen {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: var(--bg);
-      padding: 14px;
-      overflow-y: auto;
+    .prompt-box {
+      min-height: 110px;
+      resize: vertical;
+      direction: auto;
+      text-align: start;
+    }
+
+    .btn-row {
       display: flex;
-      flex-direction: column;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
     }
 
-    .editor-fullscreen textarea.code-area {
-      flex: 1;
-      min-height: 75vh;
-    }
-
-    /* شريط تقدم واضح عند الرفع والتحميل والحفظ */
-    .progress-box {
-      width: 100%;
-      height: 10px;
-      border-radius: 999px;
-      background: #0a101d;
-      border: 1px solid var(--border);
-      overflow: hidden;
-      margin: 10px 0 6px;
-    }
-
-    .progress-bar {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #2563eb, #22c55e);
-      box-shadow: 0 0 14px rgba(34, 197, 94, 0.6);
-      transition: width 0.25s ease;
-    }
-
-    .status-line {
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
       font-size: 0.9rem;
-      color: #cbd5e1;
-      min-height: 24px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+    }
+
+    button.secondary {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    button.success {
+      background: var(--accent-2);
+      color: #062116;
+    }
+
+    button.warn {
+      background: var(--warn);
+      color: #1f1400;
+    }
+
+    button.danger {
+      background: var(--danger);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
 
     .file-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 10px;
     }
 
     .file-item {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 11px;
-      background: var(--surface-2);
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--panel-2);
       border: 1px solid var(--border);
     }
 
-    .file-name {
-      font-weight: 700;
-      cursor: pointer;
+    .file-path {
+      font-family: monospace;
+      font-size: 0.88rem;
+      direction: ltr;
+      text-align: left;
+      word-break: break-all;
     }
 
-    .chat-box {
+    .chat-log {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 10px;
+      max-height: 460px;
+      overflow-y: auto;
+      padding: 10px;
+      border-radius: 10px;
+      background: #0b1224;
+      border: 1px solid var(--border);
     }
 
-    .bubble {
-      padding: 13px 16px;
-      border-radius: 13px;
+    .msg {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .msg.user {
+      background: rgba(59, 130, 246, 0.14);
+    }
+
+    .msg.assistant {
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .msg-role {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .msg-content {
       white-space: pre-wrap;
       word-break: break-word;
+      font-size: 0.92rem;
     }
 
-    .bubble-user {
-      background: #1d4ed8;
-      color: #fff;
-      align-self: flex-start;
-      max-width: 92%;
+    .toast {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--accent);
+      font-size: 0.9rem;
+      display: none;
     }
 
-    .bubble-ai {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      align-self: stretch;
-    }
-
-    @media (max-width: 640px) {
-      .wrap {
-        padding: 10px;
-      }
-      .panel {
-        padding: 13px;
-      }
-      .tabs .tab-btn {
-        flex: 1 1 46%;
-        text-align: center;
-      }
+    .toast.show {
+      display: block;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="topbar">
-      <div class="title-group">
-        <h1 id="appTitle">استوديو سند الموحد</h1>
-        <p id="appSubtitle">إدارة الملفات والمجلدات والمرفقات والترحيل ومحادثة Gemini في مكان واحد</p>
-      </div>
-      <div class="top-actions">
-        <span class="badge" id="healthBadge">جاري الفحص...</span>
-        <button type="button" class="btn" id="langToggleBtn">English / العربية</button>
-      </div>
-    </header>
-
-    <nav class="tabs">
-      <button type="button" class="btn tab-btn active" data-tab="filesPanel" id="tabFiles">الملفات والمرفقات</button>
-      <button type="button" class="btn tab-btn" data-tab="editorPanel" id="tabEditor">المحرر والترحيل</button>
-      <button type="button" class="btn tab-btn" data-tab="geminiPanel" id="tabGemini">Gemini داخل الاستوديو</button>
-    </nav>
-
-    <!-- 1. إدارة الملفات والمجلدات والمرفقات والصور من الجوال -->
-    <section class="panel active" id="filesPanel">
-      <div class="row">
-        <input type="text" id="dirInput" placeholder="المسار داخل مساحة العمل (مثال: server أو uploads)" />
-        <button type="button" class="btn btn-primary" id="listFilesBtn">عرض المحتويات</button>
+  <div class="container">
+    <div class="card">
+      <div class="header-top">
+        <div class="title-group">
+          <h1 id="appTitle">استوديو سند الموحد</h1>
+          <p id="appSub">إدارة الملفات، تحرير الأكواد، الترحيل إلى GitHub، ومحادثة Gemini مباشرة</p>
+        </div>
+        <div class="status-bar">
+          <span id="healthBadge" class="badge">جاري الفحص...</span>
+          <span id="geminiBadge" class="badge">Gemini: ...</span>
+          <button id="langBtn" class="secondary" type="button">English / العربية</button>
+        </div>
       </div>
 
-      <div class="row">
-        <input type="text" id="folderNameInput" placeholder="اسم المجلد الجديد" />
-        <button type="button" class="btn btn-success" id="makeFolderBtn">إنشاء مجلد</button>
+      <div id="toast" class="toast" role="status"></div>
+
+      <div class="tabs" style="margin-top: 14px;">
+        <button class="tab-btn active" data-tab="files" type="button">1. الملفات والمرفقات</button>
+        <button class="tab-btn" data-tab="editor" type="button">2. المحرر والترحيل</button>
+        <button class="tab-btn" data-tab="gemini" type="button">3. Gemini داخل الاستوديو</button>
       </div>
+    </div>
 
-      <div class="row">
-        <input type="file" id="pickFilesInput" multiple style="display: none;" />
-        <input type="file" id="pickFolderInput" webkitdirectory directory multiple style="display: none;" />
-        <input type="file" id="pickImageInput" accept="image/*" style="display: none;" />
+    <!-- التبويب الأول: الملفات والمرفقات -->
+    <section id="tab-files" class="tab-panel active">
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label for="dirInput">المسار داخل مساحة العمل</label>
+            <input id="dirInput" type="text" placeholder="مثال: src أو فارغ للجذر" dir="ltr" />
+            <div class="btn-row">
+              <button id="loadFilesBtn" type="button">عرض المحتويات</button>
+              <button id="rootFilesBtn" class="secondary" type="button">الجذر</button>
+            </div>
+          </div>
 
-        <button type="button" class="btn btn-primary" id="pickFilesBtn">رفع ملفات / مرفقات</button>
-        <button type="button" class="btn btn-warn" id="pickFolderBtn">رفع مجلد كامل</button>
-        <button type="button" class="btn btn-success" id="pickImageBtn">إرفاق صورة</button>
-      </div>
-
-      <div class="progress-box">
-        <div class="progress-bar" id="uploadProgressBar"></div>
-      </div>
-      <div class="status-line" id="filesStatus">جاهز لرفع الملفات والمجلدات والصور من الجوال أو الكمبيوتر.</div>
-
-      <div class="file-list" id="fileList"></div>
-    </section>
-
-    <!-- 2. محرر الأكواد والترحيل -->
-    <section class="panel" id="editorPanel">
-      <div id="editorBox">
-        <div class="row">
-          <input type="text" id="filePathInput" placeholder="مسار الملف (مثال: sanad-unified-studio/server/server.js)" />
-          <button type="button" class="btn" id="fullscreenBtn">ملء الشاشة</button>
+          <div>
+            <label for="newFolderInput">اسم المجلد الجديد</label>
+            <input id="newFolderInput" type="text" placeholder="مثال: notes أو modules" dir="ltr" />
+            <div class="btn-row">
+              <button id="createFolderBtn" class="success" type="button">إنشاء مجلد</button>
+            </div>
+          </div>
         </div>
 
-        <textarea
-          id="codeEditor"
-          class="auto-grow code-area"
-          placeholder="اكتب أو الصق الكود هنا — يتمدد المحرر تلقائياً حسب طول الكود..."
-        ></textarea>
-
-        <div class="row" style="margin-top: 12px;">
-          <button type="button" class="btn btn-success" id="saveCodeBtn">حفظ الملف</button>
-          <button type="button" class="btn" id="copyCodeBtn">نسخ الكود</button>
-          <button type="button" class="btn" id="downloadCodeBtn">تنزيل الملف</button>
+        <div class="btn-row" style="margin-top: 14px;">
+          <button id="pickFilesBtn" type="button">رفع ملفات / مرفقات</button>
+          <button id="pickFolderBtn" class="warn" type="button">رفع مجلد كامل</button>
+          <button id="pickImageBtn" class="success" type="button">إرفاق صورة</button>
+          <input id="filePicker" type="file" multiple hidden />
+          <input id="folderPicker" type="file" webkitdirectory directory multiple hidden />
+          <input id="imagePicker" type="file" accept="image/*" hidden />
         </div>
 
-        <hr style="border: 0; border-top: 1px solid var(--border); margin: 14px 0;" />
-
-        <div class="row">
-          <input type="text" id="ghOwner" value="a771302010" placeholder="Owner" />
-          <input type="text" id="ghRepo" value="my-server" placeholder="Repository" />
-          <input type="text" id="ghBranch" value="main" placeholder="Branch" />
-        </div>
-        <div class="row">
-          <input type="password" id="ghToken" placeholder="GitHub Token" />
-          <input type="text" id="ghCommit" placeholder="Commit message" />
-          <button type="button" class="btn btn-primary" id="pushGithubBtn">ترحيل إلى المستودع</button>
-        </div>
-        <div class="status-line" id="editorStatus">جاهز للحفظ والترحيل.</div>
+        <div id="fileList" class="file-list"></div>
       </div>
     </section>
 
-    <!-- 3. خانة Gemini المباشرة داخل نفس صفحة الاستوديو -->
-    <section class="panel" id="geminiPanel">
-      <div class="chat-box" id="geminiChatBox">
-        <div class="bubble bubble-ai">أهلاً بك. يمكنك هنا مخاطبة Gemini مباشرة داخل الاستوديو أو إرفاق صورة لفحصها وتعديل الأكواد في نفس المكان.</div>
+    <!-- التبويب الثاني: المحرر والترحيل -->
+    <section id="tab-editor" class="tab-panel">
+      <div class="card">
+        <div class="grid-2">
+          <div>
+            <label for="editPathInput">مسار الملف في مساحة العمل</label>
+            <input id="editPathInput" type="text" placeholder="مثال: server/app.js" dir="ltr" />
+          </div>
+          <div>
+            <label for="commitMsgInput">رسالة الالتزام (Commit Message)</label>
+            <input id="commitMsgInput" type="text" placeholder="تحديث ملف عبر استوديو سند الموحد" />
+          </div>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <label for="codeEditor">محرر الأكواد والنصوص (نسخ / لصق / كتابة مباشرة)</label>
+          <textarea
+            id="codeEditor"
+            class="code-box"
+            spellcheck="false"
+            placeholder="// اكتب أو الصق الكود هنا..."
+          ></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button id="saveWorkspaceBtn" class="success" type="button">حفظ في مساحة العمل</button>
+          <button id="copyEditorBtn" class="secondary" type="button">نسخ الكود</button>
+          <button id="clearEditorBtn" class="secondary" type="button">تفريغ المحرر</button>
+        </div>
       </div>
 
-      <div class="row">
-        <input type="file" id="geminiImageInput" accept="image/*" style="display: none;" />
-        <button type="button" class="btn btn-warn" id="attachGeminiImgBtn">إرفاق صورة لـ Gemini</button>
-        <span class="status-line" id="geminiAttachName" style="flex: 1;">لم يتم إرفاق صورة</span>
-      </div>
+      <div class="card">
+        <h3 style="margin-top: 0;">الترحيل المباشر إلى GitHub</h3>
+        <div class="grid-2">
+          <div>
+            <label for="ghOwner">مالك المستودع (Owner)</label>
+            <input id="ghOwner" type="text" value="a771302010" dir="ltr" />
+          </div>
+          <div>
+            <label for="ghRepo">اسم المستودع (Repo)</label>
+            <input id="ghRepo" type="text" value="my-server" dir="ltr" />
+          </div>
+          <div>
+            <label for="ghBranch">الفرع (Branch)</label>
+            <input id="ghBranch" type="text" value="main" dir="ltr" />
+          </div>
+          <div>
+            <label for="ghFilePath">مسار الملف داخل المستودع</label>
+            <input
+              id="ghFilePath"
+              type="text"
+              placeholder="مثال: sanad-unified-studio/studio-web/studio.html"
+              dir="ltr"
+            />
+          </div>
+        </div>
 
-      <textarea
-        id="geminiPrompt"
-        class="auto-grow"
-        placeholder="اكتب رسالتك أو الصق الكود هنا / Write your message or paste code here..."
-      ></textarea>
+        <div style="margin-top: 12px;">
+          <label for="ghToken">GitHub Token (اختياري إذا كان مضبوطاً في متغيرات السيرفر)</label>
+          <input id="ghToken" type="password" placeholder="ghp_..." dir="ltr" />
+        </div>
 
-      <div class="row" style="margin-top: 10px;">
-        <button type="button" class="btn btn-primary" id="sendGeminiBtn">إرسال إلى Gemini</button>
-        <button type="button" class="btn" id="clearGeminiBtn">محادثة جديدة</button>
+        <div class="btn-row">
+          <button id="deployGithubBtn" type="button">ترحيل إلى GitHub</button>
+        </div>
       </div>
-      <div class="status-line" id="geminiStatus">جاهز للتخاطب مع Gemini.</div>
+    </section>
+
+    <!-- التبويب الثالث: Gemini داخل الاستوديو -->
+    <section id="tab-gemini" class="tab-panel">
+      <div class="card">
+        <div class="header-top" style="margin-bottom: 10px;">
+          <div>
+            <h3 style="margin: 0;">المساعد الذكي Gemini داخل الاستوديو</h3>
+            <small style="color: var(--muted);">حلّل الكود أو الصورة، اطلب كتابة ملف جديد، ثم انقله مباشرة إلى المحرر</small>
+          </div>
+          <button id="clearChatBtn" class="secondary" type="button">مسح المحادثة</button>
+        </div>
+
+        <div id="chatLog" class="chat-log"></div>
+
+        <div style="margin-top: 12px;">
+          <label for="geminiPrompt">رسالتك إلى Gemini (عربي أو إنجليزي)</label>
+          <textarea
+            id="geminiPrompt"
+            class="prompt-box"
+            placeholder="مثال: راجع هذا الكود واكتب لي نسخة محسّنة، أو اشرح الخطأ الظاهر في الصورة..."
+          ></textarea>
+        </div>
+
+        <div class="btn-row">
+          <button id="sendGeminiBtn" type="button">إرسال إلى Gemini</button>
+          <button id="attachCodeToPromptBtn" class="secondary" type="button">إرفاق كود المحرر</button>
+          <button id="attachImageToPromptBtn" class="success" type="button">إرفاق صورة للتحليل</button>
+          <button id="moveLastReplyToEditorBtn" class="warn" type="button">نقل آخر رد إلى المحرر</button>
+          <input id="geminiImagePicker" type="file" accept="image/*" hidden />
+        </div>
+        <div id="geminiImagePreviewText" style="margin-top: 8px; color: var(--muted); font-size: 0.85rem;"></div>
+      </div>
     </section>
   </div>
 
   <script>
-    let currentLang = "ar";
-    let attachedGeminiBase64 = "";
-    let attachedGeminiMime = "image/jpeg";
-
-    const I18N = {
-      ar: {
-        dir: "rtl",
-        title: "استوديو سند الموحد",
-        subtitle: "إدارة الملفات والمجلدات والمرفقات والترحيل ومحادثة Gemini في مكان واحد",
-        tabFiles: "الملفات والمرفقات",
-        tabEditor: "المحرر والترحيل",
-        tabGemini: "Gemini داخل الاستوديو",
-      },
-      en: {
-        dir: "ltr",
-        title: "Sanad Unified Studio",
-        subtitle: "Manage files, folders, attachments, repo push, and Gemini chat in one place",
-        tabFiles: "Files & Attachments",
-        tabEditor: "Editor & Push",
-        tabGemini: "Gemini In Studio",
-      },
+    const state = {
+      lang: "ar",
+      history: [],
+      lastReply: "",
+      attachedImageBase64: "",
+      attachedImageMime: "image/jpeg",
     };
 
-    function applyLang(lang) {
-      currentLang = lang;
-      const d = I18N[lang];
-      document.documentElement.lang = lang;
-      document.documentElement.dir = d.dir;
-      document.getElementById("appTitle").textContent = d.title;
-      document.getElementById("appSubtitle").textContent = d.subtitle;
-      document.getElementById("tabFiles").textContent = d.tabFiles;
-      document.getElementById("tabEditor").textContent = d.tabEditor;
-      document.getElementById("tabGemini").textContent = d.tabGemini;
+    const toastEl = document.getElementById("toast");
+    function notify(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(notify._t);
+      notify._t = setTimeout(() => toastEl.classList.remove("show"), 3500);
     }
 
-    document.getElementById("langToggleBtn").addEventListener("click", () => {
-      applyLang(currentLang === "ar" ? "en" : "ar");
-    });
-
-    function autoGrow(el) {
-      if (!el) return;
-      el.style.height = "auto";
-      el.style.height = el.scrollHeight + "px";
-    }
-
-    document.querySelectorAll("textarea.auto-grow").forEach((ta) => {
-      ta.addEventListener("input", () => autoGrow(ta));
-      autoGrow(ta);
-    });
-
+    // التبديل بين التبويبات
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
-        const panel = document.getElementById(btn.dataset.tab);
-        if (panel) {
-          panel.classList.add("active");
-          panel.querySelectorAll("textarea.auto-grow").forEach(autoGrow);
-        }
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
       });
     });
 
-    function setProgress(pct, statusText, targetId = "filesStatus") {
-      const bar = document.getElementById("uploadProgressBar");
-      if (bar) bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-      const el = document.getElementById(targetId);
-      if (el && statusText) el.textContent = statusText;
+    function switchToTab(tabName) {
+      const targetBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+      if (targetBtn) targetBtn.click();
     }
 
+    // تبديل الاتجاه واللغة
+    document.getElementById("langBtn").addEventListener("click", () => {
+      state.lang = state.lang === "ar" ? "en" : "ar";
+      const isAr = state.lang === "ar";
+      document.documentElement.lang = isAr ? "ar" : "en";
+      document.documentElement.dir = isAr ? "rtl" : "ltr";
+      document.getElementById("appTitle").textContent = isAr
+        ? "استوديو سند الموحد"
+        : "Sanad Unified Studio";
+      document.getElementById("appSub").textContent = isAr
+        ? "إدارة الملفات، تحرير الأكواد، الترحيل إلى GitHub، ومحادثة Gemini مباشرة"
+        : "File management, code editing, GitHub deploy, and direct Gemini chat";
+    });
+
+    // فحص الحالة
     async function checkHealth() {
-      const badge = document.getElementById("healthBadge");
+      const healthBadge = document.getElementById("healthBadge");
+      const geminiBadge = document.getElementById("geminiBadge");
       try {
         const res = await fetch("/api/health");
         const data = await res.json();
-        badge.textContent = data.ok ? "متصل وجاهز" : "تحقق من الحالة";
-      } catch (_) {
-        badge.textContent = "وضع محلي";
+        if (data.ok) {
+          healthBadge.textContent = "السيرفر متصل";
+          healthBadge.className = "badge ok";
+        } else {
+          healthBadge.textContent = "تنبيه في السيرفر";
+          healthBadge.className = "badge err";
+        }
+        if (data.geminiConfigured) {
+          geminiBadge.textContent = "Gemini جاهز";
+          geminiBadge.className = "badge ok";
+        } else {
+          geminiBadge.textContent = "Gemini يحتاج مفتاح";
+          geminiBadge.className = "badge err";
+        }
+      } catch {
+        healthBadge.textContent = "تعذر الاتصال";
+        healthBadge.className = "badge err";
       }
     }
 
-    const dirInput = document.getElementById("dirInput");
-    const fileListEl = document.getElementById("fileList");
-
-    async function refreshFiles() {
-      const dir = dirInput.value.trim();
+    // إدارة الملفات
+    async function loadFiles(dir = "") {
+      const listEl = document.getElementById("fileList");
+      listEl.innerHTML = `<div style="color: var(--muted);">جاري تحميل المحتويات...</div>`;
       try {
         const res = await fetch(`/api/studio/files?dir=${encodeURIComponent(dir)}`);
         const data = await res.json();
-        fileListEl.innerHTML = "";
-        if (!data.ok || !data.items.length) {
-          setProgress(0, "لا توجد عناصر في هذا المسار حالياً.", "filesStatus");
+        if (!data.ok) {
+          listEl.innerHTML = `<div style="color:#fca5a5;">${data.error || "خطأ في القراءة"}</div>`;
           return;
         }
-        setProgress(100, `تم تحميل ${data.items.length} عنصر.`, "filesStatus");
+        if (!data.items || data.items.length === 0) {
+          listEl.innerHTML = `<div style="color: var(--muted);">المجلد فارغ حالياً.</div>`;
+          return;
+        }
+        listEl.innerHTML = "";
         data.items.forEach((item) => {
           const row = document.createElement("div");
           row.className = "file-item";
+          const left = document.createElement("div");
+          left.className = "file-path";
+          left.textContent = `${item.type === "folder" ? "[DIR]" : "[FILE]"} ${item.path}`;
 
-          const nameEl = document.createElement("span");
-          nameEl.className = "file-name";
-          nameEl.textContent = `${item.type === "folder" ? "📁" : "📄"} ${item.name}`;
-          nameEl.addEventListener("click", () => {
-            if (item.type === "folder") {
-              dirInput.value = item.path;
-              refreshFiles();
-            } else {
-              loadFileToEditor(item.path);
-            }
-          });
+          const actions = document.createElement("div");
+          actions.className = "btn-row";
+          actions.style.marginTop = "0";
 
-          const btns = document.createElement("div");
-          btns.style.display = "flex";
-          btns.style.gap = "8px";
-
-          if (item.type === "file") {
-            const openBtn = document.createElement("button");
-            openBtn.className = "btn";
-            openBtn.textContent = "فتح";
-            openBtn.addEventListener("click", () => loadFileToEditor(item.path));
-            btns.appendChild(openBtn);
+          if (item.type === "folder") {
+            const openDirBtn = document.createElement("button");
+            openDirBtn.textContent = "فتح";
+            openDirBtn.onclick = () => {
+              document.getElementById("dirInput").value = item.path;
+              loadFiles(item.path);
+            };
+            actions.appendChild(openDirBtn);
+          } else {
+            const openFileBtn = document.createElement("button");
+            openFileBtn.textContent = "تحرير";
+            openFileBtn.onclick = () => openFileInEditor(item.path);
+            actions.appendChild(openFileBtn);
           }
 
           const delBtn = document.createElement("button");
-          delBtn.className = "btn btn-danger";
+          delBtn.className = "danger";
           delBtn.textContent = "حذف";
-          delBtn.addEventListener("click", async () => {
-            await fetch(`/api/studio/delete?path=${encodeURIComponent(item.path)}`, { method: "DELETE" });
-            refreshFiles();
-          });
-          btns.appendChild(delBtn);
+          delBtn.onclick = async () => {
+            const dRes = await fetch(`/api/studio/delete?path=${encodeURIComponent(item.path)}`, {
+              method: "DELETE",
+            });
+            const dData = await dRes.json();
+            notify(dData.message || dData.error || "تم");
+            loadFiles(document.getElementById("dirInput").value.trim());
+          };
+          actions.appendChild(delBtn);
 
-          row.appendChild(nameEl);
-          row.appendChild(btns);
-          fileListEl.appendChild(row);
+          row.appendChild(left);
+          row.appendChild(actions);
+          listEl.appendChild(row);
         });
-      } catch (_) {
-        setProgress(0, "تعذر تحميل قائمة الملفات.", "filesStatus");
+      } catch {
+        listEl.innerHTML = `<div style="color:#fca5a5;">تعذر جلب الملفات.</div>`;
       }
     }
 
-    async function loadFileToEditor(relPath) {
-      const res = await fetch(`/api/studio/file?path=${encodeURIComponent(relPath)}`);
-      const data = await res.json();
-      if (data.ok) {
-        document.getElementById("filePathInput").value = data.path;
-        const editor = document.getElementById("codeEditor");
-        editor.value = data.content;
-        document.querySelector('[data-tab="editorPanel"]').click();
-        autoGrow(editor);
+    async function openFileInEditor(filePath) {
+      try {
+        const res = await fetch(`/api/studio/file?path=${encodeURIComponent(filePath)}`);
+        const data = await res.json();
+        if (!data.ok) {
+          notify(data.error || "تعذر فتح الملف");
+          return;
+        }
+        document.getElementById("editPathInput").value = filePath;
+        document.getElementById("ghFilePath").value = filePath;
+        document.getElementById("codeEditor").value = data.content || "";
+        switchToTab("editor");
+        notify(`تم فتح ${filePath} في المحرر`);
+      } catch {
+        notify("حدث خطأ أثناء قراءة الملف");
       }
     }
 
-    document.getElementById("listFilesBtn").addEventListener("click", refreshFiles);
+    document.getElementById("loadFilesBtn").addEventListener("click", () => {
+      loadFiles(document.getElementById("dirInput").value.trim());
+    });
 
-    document.getElementById("makeFolderBtn").addEventListener("click", async () => {
-      const folderVal = document.getElementById("folderNameInput").value.trim();
-      if (!folderVal) return;
-      const base = dirInput.value.trim();
-      const targetPath = base ? `${base.replace(/\/+$/, "")}/${folderVal}` : folderVal;
-      setProgress(50, "جاري إنشاء المجلد...", "filesStatus");
+    document.getElementById("rootFilesBtn").addEventListener("click", () => {
+      document.getElementById("dirInput").value = "";
+      loadFiles("");
+    });
+
+    document.getElementById("createFolderBtn").addEventListener("click", async () => {
+      const folderName = document.getElementById("newFolderInput").value.trim();
+      const baseDir = document.getElementById("dirInput").value.trim();
+      if (!folderName) return notify("اكتب اسم المجلد أولاً");
+      const fullPath = baseDir ? `${baseDir}/${folderName}` : folderName;
       const res = await fetch("/api/studio/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "folder", path: targetPath }),
+        body: JSON.stringify({ type: "folder", path: fullPath }),
       });
       const data = await res.json();
-      document.getElementById("folderNameInput").value = "";
-      setProgress(100, data.message || data.error || "تم.", "filesStatus");
-      refreshFiles();
+      notify(data.message || data.error || "تم");
+      document.getElementById("newFolderInput").value = "";
+      loadFiles(baseDir);
     });
 
-    function readFileAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
+    // رفع الملفات والصور والمجلدات
+    const filePicker = document.getElementById("filePicker");
+    const folderPicker = document.getElementById("folderPicker");
+    const imagePicker = document.getElementById("imagePicker");
 
-    async function uploadFileList(fileList) {
-      const files = Array.from(fileList || []);
-      if (!files.length) return;
-      const baseDir = dirInput.value.trim().replace(/\/+$/, "");
+    document.getElementById("pickFilesBtn").addEventListener("click", () => filePicker.click());
+    document.getElementById("pickFolderBtn").addEventListener("click", () => folderPicker.click());
+    document.getElementById("pickImageBtn").addEventListener("click", () => imagePicker.click());
 
-      for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        const rel = f.webkitRelativePath ? f.webkitRelativePath : f.name;
-        const savePath = baseDir ? `${baseDir}/${rel}` : rel;
-        const pct = Math.round(((i + 0.5) / files.length) * 100);
-        setProgress(pct, `جاري رفع (${i + 1}/${files.length}): ${f.name}`, "filesStatus");
-
-        const isTextLike = /\.(js|json|html|css|md|txt|svg|xml|yml|yaml|ts|jsx|tsx)$/i.test(f.name) || f.size < 120000;
-        if (isTextLike && !f.type.startsWith("image/")) {
-          const textContent = await f.text();
-          await fetch("/api/studio/save", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ type: "file", path: savePath, content: textContent }),
-          });
-        } else {
-          const dataUrl = await readFileAsDataUrl(f);
-          await fetch("/api/studio/save", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ type: "file", path: savePath, base64Data: dataUrl, encoding: "base64" }),
-          });
-        }
+    async function uploadSelectedFiles(fileList) {
+      const baseDir = document.getElementById("dirInput").value.trim();
+      for (const file of Array.from(fileList || [])) {
+        const relName = file.webkitRelativePath || file.name;
+        const targetPath = baseDir ? `${baseDir}/${relName}` : relName;
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        await fetch("/api/studio/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "file",
+            path: targetPath,
+            encoding: "base64",
+            base64Data,
+          }),
+        });
       }
-
-      setProgress(100, `تم التحميل والحفظ بنجاح (${files.length} ملف).`, "filesStatus");
-      refreshFiles();
+      notify("تم رفع العناصر بنجاح");
+      loadFiles(baseDir);
     }
 
-    const pickFilesInput = document.getElementById("pickFilesInput");
-    const pickFolderInput = document.getElementById("pickFolderInput");
-    const pickImageInput = document.getElementById("pickImageInput");
-
-    document.getElementById("pickFilesBtn").addEventListener("click", () => pickFilesInput.click());
-    document.getElementById("pickFolderBtn").addEventListener("click", () => pickFolderInput.click());
-    document.getElementById("pickImageBtn").addEventListener("click", () => pickImageInput.click());
-
-    pickFilesInput.addEventListener("change", (e) => uploadFileList(e.target.files));
-    pickFolderInput.addEventListener("change", (e) => uploadFileList(e.target.files));
-    pickImageInput.addEventListener("change", (e) => uploadFileList(e.target.files));
+    filePicker.addEventListener("change", (e) => uploadSelectedFiles(e.target.files));
+    folderPicker.addEventListener("change", (e) => uploadSelectedFiles(e.target.files));
+    imagePicker.addEventListener("change", (e) => uploadSelectedFiles(e.target.files));
 
     // المحرر والترحيل
-    const editorBox = document.getElementById("editorBox");
-    document.getElementById("fullscreenBtn").addEventListener("click", (e) => {
-      const full = editorBox.classList.toggle("editor-fullscreen");
-      e.target.textContent = full ? "تصغير المحرر" : "ملء الشاشة";
-      autoGrow(document.getElementById("codeEditor"));
-    });
-
-    document.getElementById("saveCodeBtn").addEventListener("click", async () => {
-      const p = document.getElementById("filePathInput").value.trim();
-      const c = document.getElementById("codeEditor").value;
-      if (!p) {
-        document.getElementById("editorStatus").textContent = "يرجى كتابة مسار الملف أولاً.";
-        return;
-      }
-      document.getElementById("editorStatus").textContent = "جاري الحفظ...";
+    document.getElementById("saveWorkspaceBtn").addEventListener("click", async () => {
+      const filePath = document.getElementById("editPathInput").value.trim();
+      const content = document.getElementById("codeEditor").value;
+      if (!filePath) return notify("حدد مسار الملف أولاً");
       const res = await fetch("/api/studio/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "file", path: p, content: c }),
+        body: JSON.stringify({ type: "file", path: filePath, content }),
       });
       const data = await res.json();
-      document.getElementById("editorStatus").textContent = data.message || data.error || "تم الحفظ.";
-      refreshFiles();
+      notify(data.message || data.error || "تم الحفظ");
+      loadFiles(document.getElementById("dirInput").value.trim());
     });
 
-    document.getElementById("copyCodeBtn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(document.getElementById("codeEditor").value);
-      document.getElementById("editorStatus").textContent = "تم نسخ الكود بالكامل.";
+    document.getElementById("copyEditorBtn").addEventListener("click", async () => {
+      const txt = document.getElementById("codeEditor").value;
+      await navigator.clipboard?.writeText(txt);
+      notify("تم نسخ محتوى المحرر");
     });
 
-    document.getElementById("downloadCodeBtn").addEventListener("click", () => {
-      const p = document.getElementById("filePathInput").value.trim() || "code.txt";
-      const blob = new Blob([document.getElementById("codeEditor").value], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = p.split("/").pop();
-      a.click();
-      URL.revokeObjectURL(url);
-      document.getElementById("editorStatus").textContent = "تم تنزيل الملف.";
+    document.getElementById("clearEditorBtn").addEventListener("click", () => {
+      document.getElementById("codeEditor").value = "";
+      notify("تم تفريغ المحرر");
     });
 
-    document.getElementById("pushGithubBtn").addEventListener("click", async () => {
-      document.getElementById("editorStatus").textContent = "جاري الترحيل إلى المستودع...";
+    document.getElementById("deployGithubBtn").addEventListener("click", async () => {
+      const owner = document.getElementById("ghOwner").value.trim();
+      const repo = document.getElementById("ghRepo").value.trim();
+      const branch = document.getElementById("ghBranch").value.trim() || "main";
+      const filePath =
+        document.getElementById("ghFilePath").value.trim() ||
+        document.getElementById("editPathInput").value.trim();
+      const token = document.getElementById("ghToken").value.trim();
+      const commitMessage = document.getElementById("commitMsgInput").value.trim();
+      const content = document.getElementById("codeEditor").value;
+
+      if (!filePath) return notify("حدد مسار الملف داخل المستودع");
+      notify("جاري الترحيل إلى GitHub...");
       const res = await fetch("/api/studio/deploy-github", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          owner: document.getElementById("ghOwner").value.trim(),
-          repo: document.getElementById("ghRepo").value.trim(),
-          branch: document.getElementById("ghBranch").value.trim() || "main",
-          token: document.getElementById("ghToken").value.trim(),
-          filePath: document.getElementById("filePathInput").value.trim(),
-          content: document.getElementById("codeEditor").value,
-          commitMessage: document.getElementById("ghCommit").value.trim(),
-        }),
+        body: JSON.stringify({ owner, repo, branch, filePath, token, commitMessage, content }),
       });
       const data = await res.json();
-      document.getElementById("editorStatus").textContent = data.message || data.error || "انتهى.";
+      notify(data.message || data.error || "انتهت العملية");
     });
 
-    // Gemini داخل الاستوديو
-    const geminiImageInput = document.getElementById("geminiImageInput");
-    document.getElementById("attachGeminiImgBtn").addEventListener("click", () => geminiImageInput.click());
+    // محادثة Gemini داخل الاستوديو
+    const chatLog = document.getElementById("chatLog");
+    const geminiImagePicker = document.getElementById("geminiImagePicker");
 
-    geminiImageInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      attachedGeminiMime = file.type || "image/jpeg";
-      attachedGeminiBase64 = await readFileAsDataUrl(file);
-      document.getElementById("geminiAttachName").textContent = `مرفق: ${file.name}`;
-    });
-
-    const geminiChatBox = document.getElementById("geminiChatBox");
-    const geminiPrompt = document.getElementById("geminiPrompt");
-
-    function addBubble(text, role) {
+    function appendChatMessage(role, text) {
       const div = document.createElement("div");
-      div.className = `bubble bubble-${role}`;
-      div.textContent = text;
-      geminiChatBox.appendChild(div);
-      div.scrollIntoView({ behavior: "smooth", block: "end" });
+      div.className = `msg ${role}`;
+      const roleLabel = document.createElement("div");
+      roleLabel.className = "msg-role";
+      roleLabel.textContent = role === "user" ? "أنت" : "Gemini";
+      const contentDiv = document.createElement("div");
+      contentDiv.className = "msg-content";
+      contentDiv.textContent = text;
+      div.appendChild(roleLabel);
+      div.appendChild(contentDiv);
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
     }
 
+    document.getElementById("attachCodeToPromptBtn").addEventListener("click", () => {
+      const editorCode = document.getElementById("codeEditor").value;
+      if (!editorCode.trim()) return notify("المحرر فارغ حالياً");
+      const promptEl = document.getElementById("geminiPrompt");
+      promptEl.value = `${promptEl.value ? promptEl.value + "\n\n" : ""}\`\`\`\n${editorCode}\n\`\`\``;
+      notify("تم إرفاق كود المحرر إلى الرسالة");
+    });
+
+    document.getElementById("attachImageToPromptBtn").addEventListener("click", () => {
+      geminiImagePicker.click();
+    });
+
+    geminiImagePicker.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      state.attachedImageMime = file.type || "image/jpeg";
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.attachedImageBase64 = String(reader.result || "");
+        document.getElementById("geminiImagePreviewText").textContent = `صورة مرفقة: ${file.name}`;
+        notify("تم إرفاق الصورة للتحليل");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("moveLastReplyToEditorBtn").addEventListener("click", () => {
+      if (!state.lastReply) return notify("لا يوجد رد من Gemini لنقله بعد");
+      const codeMatch = state.lastReply.match(/```(?:\w+)?\n([\s\S]*?)```/);
+      document.getElementById("codeEditor").value = codeMatch ? codeMatch[1].trim() : state.lastReply;
+      switchToTab("editor");
+      notify("تم نقل الرد إلى المحرر لتعديله وحفظه");
+    });
+
+    document.getElementById("clearChatBtn").addEventListener("click", () => {
+      state.history = [];
+      state.lastReply = "";
+      state.attachedImageBase64 = "";
+      document.getElementById("geminiImagePreviewText").textContent = "";
+      chatLog.innerHTML = "";
+      notify("تم مسح المحادثة");
+    });
+
     document.getElementById("sendGeminiBtn").addEventListener("click", async () => {
-      const msg = geminiPrompt.value.trim();
-      if (!msg && !attachedGeminiBase64) return;
+      const promptEl = document.getElementById("geminiPrompt");
+      const message = promptEl.value.trim();
+      if (!message && !state.attachedImageBase64) {
+        return notify("اكتب رسالة أو أرفق صورة أولاً");
+      }
 
-      const history = Array.from(geminiChatBox.querySelectorAll(".bubble")).slice(-6).map((el) => ({
-        role: el.classList.contains("bubble-user") ? "user" : "assistant",
-        text: el.textContent,
-      }));
+      const sendBtn = document.getElementById("sendGeminiBtn");
+      sendBtn.disabled = true;
+      sendBtn.textContent = "جاري التحليل...";
 
-      addBubble(msg || "[صورة م
+      appendChatMessage("user", message || "[صورة مرفقة للتحليل]");
+      promptEl.value = "";
+
+      try {
+        const res = await fetch("/api/gemini/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message,
+            history: state.history,
+            imageBase64: state.attachedImageBase64,
+            imageMimeType: state.attachedImageMime,
+          }),
+        });
+        const data = await res.json();
+        const reply = data.reply || data.error || "لم يصل رد واضح.";
+        appendChatMessage("assistant", reply);
+        state.lastReply = reply;
+        state.history.push({ role: "user", text: message }, { role: "assistant", text: reply });
+        state.attachedImageBase64 = "";
+        document.getElementById("geminiImagePreviewText").textContent = "";
+      } catch {
+        appendChatMessage("assistant", "تعذر الاتصال بخدمة Gemini حالياً.");
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "إرسال إلى Gemini";
+      }
+    });
+
+    checkHealth();
+    loadFiles("");
+  </script>
+</body>
+</html>

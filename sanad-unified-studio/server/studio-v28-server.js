@@ -1,3 +1,24 @@
+const express = require("express");
+const path = require("path");
+
+const app = express();
+
+// إخفاء هوية Express وتطبيق رؤوس أمان أساسية لمنع الاستغلال الشائع
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+
+app.use(express.json({ limit: "256kb" }));
+
+// خدمة ملفات واجهة الاستوديو الثابتة
+const publicDir = path.join(__dirname, "..", "public");
+app.use("/studio", express.static(publicDir));
+
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const MAX_PROMPT_CHARS = 4000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -31,6 +52,17 @@ function sanitizeText(input) {
   return input.replace(/\0/g, "").trim();
 }
 
+// فحص صحة وسلامة الخدمة
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    ok: true,
+    service: "sanad-unified-studio",
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length >= 15),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// مسار الدردشة الآمن مع Gemini
 app.post("/api/gemini/chat", async (req, res) => {
   try {
     const clientIp =
@@ -72,7 +104,7 @@ app.post("/api/gemini/chat", async (req, res) => {
 
     const systemInstruction = sanitizeText(
       req.body?.systemInstruction ||
-        "أنت مساعد ذكي داخل منظومة سند. أجب بوضوح ودقة واحترام، وباللغة العربية الفصحى الميسرة عندما تكون الرسالة بالعربية."
+        "أنت مساعد ذكي رسمي داخل استوديو ومنظومة سند. أجب بدقة ووضوح واحترام وباللغة العربية الفصحى الميسرة عندما يكتب المستخدم بالعربية."
     ).slice(0, 1000);
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -144,4 +176,17 @@ app.post("/api/gemini/chat", async (req, res) => {
         : "حدث خطأ داخلي أثناء معالجة الطلب.",
     });
   }
+});
+
+// معالجة الأخطاء غير المتوقعة دون كشف تفاصيل حساسة
+app.use((err, req, res, next) => {
+  res.status(err?.status || 500).json({
+    ok: false,
+    error: "تعذر إتمام الطلب بشكل آمن.",
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Sanad Unified Studio server running on port ${PORT}`);
 });

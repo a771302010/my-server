@@ -1,102 +1,666 @@
-const path = require("path");
-const fs = require("fs");
-const express = require("express");
-
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-// قراءة JSON في الطلبات القادمة
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true }));
-
-// تحديد مسار مجلد الاستوديو وملف studio.html بدقة على Linux / Render
-const studioDir = path.resolve(process.cwd(), "studio");
-const studioHtmlPath = path.join(studioDir, "studio.html");
-
-// دالة مساعدة لإرسال صفحة الاستوديو بأمان
-function sendStudioHtml(req, res) {
-  if (!fs.existsSync(studioHtmlPath)) {
-    return res.status(404).json({
-      ok: false,
-      error: "ملف studio.html غير موجود على السيرفر.",
-      expectedPath: studioHtmlPath,
-    });
-  }
-
-  return res.sendFile(studioHtmlPath, (err) => {
-    if (err && !res.headersSent) {
-      res.status(500).json({
-        ok: false,
-        error: "تعذر إرسال صفحة الاستوديو.",
-      });
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>استوديو راديو سند — منظومة سند</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0e1626;
+      --panel-2: #131f35;
+      --text: #f3f6fc;
+      --muted: #94a3b8;
+      --accent: #0ea5e9;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.16);
+      --radius: 14px;
     }
-  });
-}
 
-// خدمة الملفات الثابتة داخل مجلد studio (مثل CSS و JS والصور)
-app.use("/studio", express.static(studioDir));
+    * {
+      box-sizing: border-box;
+    }
 
-// مسارات الاستوديو المباشرة
-app.get(["/studio", "/studio/studio.html"], sendStudioHtml);
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(14, 165, 233, 0.14), transparent 35%),
+        radial-gradient(circle at bottom left, rgba(34, 197, 94, 0.1), transparent 35%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
 
-// المسارات الأساسية للسيرفر
-app.get("/", (req, res) => {
-  res.json({
-    ok: true,
-    service: "sanad-studio-server",
-    studioUrl: "/studio/studio.html",
-  });
-});
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
 
-app.get("/admin", (req, res) => {
-  res.json({
-    ok: true,
-    route: "/admin",
-  });
-});
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(14, 22, 38, 0.9);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      margin-bottom: 18px;
+    }
 
-app.get("/api/health", (req, res) => {
-  res.json({
-    ok: true,
-    status: "healthy",
-    uptime: process.uptime(),
-  });
-});
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
 
-app.post("/api/gemini/chat", async (req, res) => {
-  const { message } = req.body || {};
+    .logo-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0284c7, #16a34a);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 18px;
+      color: #fff;
+      flex-shrink: 0;
+    }
 
-  if (!message || typeof message !== "string") {
-    return res.status(400).json({
-      ok: false,
-      error: "حقل message مطلوب.",
-    });
-  }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
 
-  return res.json({
-    ok: true,
-    reply: `تم استلام الرسالة: ${message}`,
-  });
-});
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
 
-// معالج المسارات غير الموجودة (يجب أن يبقى في النهاية بعد كل المسارات)
-app.use((req, res) => {
-  res.status(404).json({
-    ok: false,
-    error: "المسار المطلوب غير متوفر على السيرفر.",
-    availableRoutes: [
-      "/",
-      "/admin",
-      "/api/health",
-      "/api/gemini/chat",
-      "/studio",
-      "/studio/studio.html",
-    ],
-  });
-});
+    .status-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
 
-// بدء تشغيل السيرفر
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  console.log(`Studio path: ${studioHtmlPath}`);
-});
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+
+    .dot.live {
+      background: var(--accent-2);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+    }
+
+    .dot.err {
+      background: var(--danger);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+
+    .card {
+      background: rgba(14, 22, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .col-7 { grid-column: span 7; }
+    .col-5 { grid-column: span 5; }
+    .col-12 { grid-column: span 12; }
+
+    @media (max-width: 900px) {
+      .col-7, .col-5 {
+        grid-column: span 12;
+      }
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .timer-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .timer-digits {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #38bdf8;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+    }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--panel-2);
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      opacity: 0.92;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary { background: var(--accent); color: #04101d; }
+    .btn-success { background: var(--accent-2); color: #051b0c; }
+    .btn-warn { background: var(--warn); color: #1c1202; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text);
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      margin-bottom: 12px;
+    }
+
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+    }
+
+    audio {
+      width: 100%;
+      margin-top: 8px;
+      border-radius: 10px;
+    }
+
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 0.85rem;
+    }
+
+    .log-item {
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    }
+
+    .log-item:last-child {
+      border-bottom: none;
+    }
+
+    .badge-ok {
+      color: #4ade80;
+      font-weight: 700;
+    }
+
+    .badge-err {
+      color: #f87171;
+      font-weight: 700;
+    }
+
+    .ai-reply {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      min-height: 76px;
+      white-space: pre-wrap;
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+
+    .quick-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .quick-links a {
+      text-decoration: none;
+      font-size: 0.84rem;
+      padding: 7px 12px;
+      border-radius: 9px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: #7dd3fc;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-badge">سند</div>
+        <div>
+          <h1>استوديو راديو سند</h1>
+          <p>لوحة الإنتاج والبث الرقمي — منظومة سند للاتصالات والخدمات الذكية</p>
+        </div>
+      </div>
+
+      <div class="status-group">
+        <div class="pill" id="serverStatusPill">
+          <span class="dot" id="serverDot"></span>
+          <span id="serverStatusText">جارٍ فحص السيرفر...</span>
+        </div>
+        <button class="btn-ghost" type="button" onclick="checkHealth()">تحديث الحالة</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- التحكم بالبث والمشغل الصوتي -->
+      <section class="card col-7">
+        <h2>
+          <span>غرفة التحكم والمشغل الصوتي</span>
+          <span class="muted" id="broadcastModeLabel">وضع التحضير</span>
+        </h2>
+
+        <div class="timer-box">
+          <div>
+            <div class="muted">مدة الحلقة / البث الحالي</div>
+            <div class="timer-digits" id="timerDisplay">00:00:00</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn-success" type="button" onclick="startTimer()">بدء البث / المؤقت</button>
+            <button class="btn-warn" type="button" onclick="pauseTimer()">إيقاف مؤقت</button>
+            <button class="btn-danger" type="button" onclick="resetTimer()">تصفير</button>
+          </div>
+        </div>
+
+        <label for="streamUrlInput">رابط بث صوتي مباشر أو ملف صوتي (MP3 / M3U8 / Stream)</label>
+        <div class="btn-row" style="margin-bottom: 10px;">
+          <input
+            id="streamUrlInput"
+            type="url"
+            placeholder="https://example.com/stream.mp3"
+            style="flex: 1; margin-bottom: 0;"
+          />
+          <button class="btn-primary" type="button" onclick="loadAudioSource()">تحميل المصدر</button>
+        </div>
+
+        <audio id="studioAudio" controls preload="none"></audio>
+
+        <div class="btn-row" style="margin-top: 12px;">
+          <button class="btn-ghost" type="button" onclick="insertCue('[فاصل إذاعي — راديو سند]')">إدراج فاصل إذاعي</button>
+          <button class="btn-ghost" type="button" onclick="insertCue('[مقدمة موسيقية — نشيد سند]')">إدراج موسيقى / نشيد</button>
+          <button class="btn-ghost" type="button" onclick="insertCue('[فقرة أخبار واتصالات فضائية]')">إدراج فقرة أخبار</button>
+        </div>
+      </section>
+
+      <!-- حالة السيرفر والروابط السريعة -->
+      <section class="card col-5">
+        <h2>
+          <span>حالة السيرفر والروابط</span>
+        </h2>
+
+        <p class="muted">
+          التحقق المباشر من استجابة السيرفر ومسارات النظام والانتقال السريع بين الصفحات.
+        </p>
+
+        <div class="quick-links">
+          <a href="/">الصفحة الرئيسية (/)</a>
+          <a href="/admin">لوحة الإدارة (/admin)</a>
+          <a href="/api/health" target="_blank" rel="noopener">فحص الصحة (/api/health)</a>
+          <a href="/studio/studio.html">مسار الاستوديو المباشر</a>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <label>سجل الأحداث المباشر</label>
+          <div class="log-box" id="eventLog"></div>
+        </div>
+      </section>
+
+      <!-- دفتر السكربت والفقرات -->
+      <section class="card col-7">
+        <h2>
+          <span>دفتر السكربت والفقرات الإذاعية</span>
+          <span class="muted" id="saveStateText">محفوظ محلياً</span>
+        </h2>
+
+        <label for="episodeTitle">عنوان الحلقة أو الفقرة</label>
+        <input
+          id="episodeTitle"
+          type="text"
+          placeholder="مثال: الافتتاحية — راديو سند والاتصالات الفضائية"
+        />
+
+        <label for="scriptEditor">نص السكربت والإشارات</label>
+        <textarea
+          id="scriptEditor"
+          placeholder="اكتب نص الحلقة، المقدمة، الفقرات، وإشارات الإخراج هنا..."
+        ></textarea>
+
+        <div class="btn-row">
+          <button class="btn-primary" type="button" onclick="saveScript(true)">حفظ السكربت</button>
+          <button class="btn-ghost" type="button" onclick="downloadScript()">تحميل كملف TXT</button>
+          <button class="btn-ghost" type="button" onclick="clearScript()">مسح النص</button>
+        </div>
+      </section>
+
+      <!-- المساعد الذكي لإعداد الفقرات -->
+      <section class="card col-5">
+        <h2>
+          <span>مساعد إعداد الفقرات</span>
+        </h2>
+
+        <label for="aiPromptInput">اطلب صياغة مقدمة، فاصل، أو فقرة إذاعية</label>
+        <textarea
+          id="aiPromptInput"
+          style="min-height: 105px;"
+          placeholder="مثال: اكتب مقدمة إذاعية قصيرة وحماسية لافتتاح راديو سند بأسلوب واضح ومؤثر."
+        ></textarea>
+
+        <div class="btn-row">
+          <button class="btn-success" type="button" onclick="askStudioAssistant()">إرسال إلى المساعد</button>
+          <button class="btn-ghost" type="button" onclick="copyAiReplyToScript()">نقل الرد إلى السكربت</button>
+        </div>
+
+        <div class="ai-reply" id="aiReplyBox">بانتظار طلبك لإعداد النص أو الفكرة الإذاعية...</div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "sanad_studio_v28_state";
+
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+
+    const timerDisplay = document.getElementById("timerDisplay");
+    const broadcastModeLabel = document.getElementById("broadcastModeLabel");
+    const streamUrlInput = document.getElementById("streamUrlInput");
+    const studioAudio = document.getElementById("studioAudio");
+    const episodeTitle = document.getElementById("episodeTitle");
+    const scriptEditor = document.getElementById("scriptEditor");
+    const saveStateText = document.getElementById("saveStateText");
+    const eventLog = document.getElementById("eventLog");
+    const serverDot = document.getElementById("serverDot");
+    const serverStatusText = document.getElementById("serverStatusText");
+    const aiPromptInput = document.getElementById("aiPromptInput");
+    const aiReplyBox = document.getElementById("aiReplyBox");
+
+    function addLog(message, type = "ok") {
+      const now = new Date().toLocaleTimeString("ar-EG");
+      const item = document.createElement("div");
+      item.className = "log-item";
+      const badgeClass = type === "err" ? "badge-err" : "badge-ok";
+      const badgeLabel = type === "err" ? "تنبيه" : "تم";
+      item.innerHTML = `<span class="${badgeClass}">[${badgeLabel}]</span> <span class="muted">${now}</span> — ${escapeHtml(message)}`;
+      eventLog.prepend(item);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatTime(totalSec) {
+      const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const secs = String(totalSec % 60).padStart(2, "0");
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function renderTimer() {
+      timerDisplay.textContent = formatTime(elapsedSeconds);
+    }
+
+    function startTimer() {
+      if (timerInterval) return;
+      broadcastModeLabel.textContent = "بث / تسجيل نشط";
+      timerInterval = setInterval(() => {
+        elapsedSeconds += 1;
+        renderTimer();
+      }, 1000);
+      addLog("بدأ مؤقت البث / الحلقة.");
+    }
+
+    function pauseTimer() {
+      if (!timerInterval) return;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      broadcastModeLabel.textContent = "متوقف مؤقتاً";
+      addLog("تم إيقاف المؤقت مؤقتاً.");
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      elapsedSeconds = 0;
+      renderTimer();
+      broadcastModeLabel.textContent = "وضع التحضير";
+      addLog("تمت إعادة ضبط المؤقت إلى 00:00:00.");
+    }
+
+    function loadAudioSource() {
+      const url = streamUrlInput.value.trim();
+      if (!url) {
+        addLog("أدخل رابط بث صوتي أو ملف صوتي أولاً.", "err");
+        return;
+      }
+      studioAudio.src = url;
+      studioAudio.play().catch(() => {});
+      saveScript(false);
+      addLog(`تم تحميل المصدر الصوتي: ${url}`);
+    }
+
+    function insertCue(cueText) {
+      const start = scriptEditor.selectionStart ?? scriptEditor.value.length;
+      const end = scriptEditor.selectionEnd ?? scriptEditor.value.length;
+      const current = scriptEditor.value;
+      const insertion = `${current && !current.endsWith("\n") ? "\n" : ""}${cueText}\n`;
+      scriptEditor.value = current.slice(0, start) + insertion + current.slice(end);
+      scriptEditor.focus();
+      saveScript(false);
+      addLog(`أُدرجت إشارة: ${cueText}`);
+    }
+
+    function saveScript(showToast = false) {
+      const payload = {
+        title: episodeTitle.value,
+        script: scriptEditor.value,
+        streamUrl: streamUrlInput.value,
+        elapsedSeconds,
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        saveStateText.textContent = "تم الحفظ محلياً";
+        if (showToast) {
+          addLog("تم حفظ عنوان الحلقة والسكربت في المتصفح.");
+        }
+      } catch (e) {
+        saveStateText.textContent = "تعذر الحفظ المحلي";
+      }
+    }
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (typeof data.title === "string") episodeTitle.value = data.title;
+        if (typeof data.script === "string") scriptEditor.value = data.script;
+        if (typeof data.streamUrl === "string") {
+          streamUrlInput.value = data.streamUrl;
+          if (data.streamUrl) studioAudio.src = data.streamUrl;
+        }
+        if (typeof data.elapsedSeconds === "number") {
+          elapsedSeconds = data.elapsedSeconds;
+          renderTimer();
+        }
+      } catch (e) {
+        // تجاهل أخطاء التخزين المحلي
+      }
+    }
+
+    function downloadScript() {
+      const title = (episodeTitle.value || "sanad-studio-script").trim();
+      const content = `العنوان: ${episodeTitle.value || "بدون عنوان"}\nالمدة المسجلة: ${formatTime(elapsedSeconds)}\n\n${scriptEditor.value}`;
+      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title.replace(/[^\w\u0600-\u06FF-]+/g, "_")}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      addLog("تم تصدير السكربت كملف TXT.");
+    }
+
+    function clearScript() {
+      scriptEditor.value = "";
+      saveScript(false);
+      addLog("تم مسح نص السكربت.");
+    }
+
+    async function checkHealth() {
+      serverDot.className = "dot";
+      serverStatusText.textContent = "جارٍ فحص السيرفر...";
+      try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        const data = await res.json();
+        if (res.ok && data && data.ok) {
+          serverDot.className = "dot live";
+          serverStatusText.textContent = "السيرفر متصل ونشط";
+          addLog("فحص /api/health ناجح والسيرفر يعمل.");
+        } else {
+          serverDot.className = "dot err";
+          serverStatusText.textContent = "استجابة غير مكتملة";
+          addLog("عاد /api/health باستجابة غير متوقعة.", "err");
+        }
+      } catch (err) {
+        serverDot.className = "dot err";
+        serverStatusText.textContent = "تعذر الاتصال بالسيرفر";
+        addLog("فشل الاتصال بـ /api/health.", "err");
+      }
+    }
+
+    async function askStudioAssistant() {
+      const message = aiPromptInput.value.trim();
+      if (!message) {
+        aiReplyBox.textContent = "اكتب سؤالاً أو فكرة للفقرة أولاً.";
+        return;
+      }
+
+      aiReplyBox.textContent = "جارٍ إرسال الطلب إلى السيرفر...";
+      try {
+        const res = await fetch("/api/gemini/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message }),
+        });
+        const data = await res.json();
+        if (res.ok && data) {
+          const replyText = data.reply || data.message || JSON.stringify(data, null, 2);
+          aiReplyBox.textContent = replyText;
+          addLog("تم استلام رد من /api/gemini/chat.");
+        } else {
+          aiReplyBox.textContent = data?.error || "تعذر الحصول على رد من المسار.";
+          addLog("أعاد /api/gemini/chat رسالة خطأ.", "err");
+        }
+      } catch (err) {
+        aiReplyBox.textContent = "حدث خطأ أثناء الاتصال بـ /api/gemini/chat.";
+        addLog("فشل طلب /api/gemini/chat.", "err");
+      }
+    }
+
+    function copyAiReplyToScript() {
+      const text = aiReplyBox.textContent.trim();
+      if (!text || text.startsWith("بانتظار") || text.startsWith("جارٍ")) return;
+      const current = scriptEditor.value;
+      scriptEditor.value = `${current}${current ? "\n\n" : ""}${text}`;
+      saveScript(false);
+      addLog("تم نقل رد المساعد إلى دفتر السكربت.");
+    }
+
+    episodeTitle.addEventListener("input", () => saveScript(false));
+    scriptEditor.addEventListener("input", () => saveScript(false));
+
+    loadSavedState();
+    renderTimer();
+    addLog("تم تحميل واجهة استوديو راديو سند.");
+    checkHealth();
+  </script>
+</body>
+</html>

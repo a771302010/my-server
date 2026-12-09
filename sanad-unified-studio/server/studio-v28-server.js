@@ -5,15 +5,21 @@ const express = require("express");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// قراءة JSON في الطلبات القادمة
+// إعدادات قراءة البيانات
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-// تحديد مسار مجلد الاستوديو وملف studio.html بدقة على Linux / Render
-const studioDir = path.resolve(process.cwd(), "studio");
-const studioHtmlPath = path.join(studioDir, "studio.html");
+// المسار الحقيقي لملف studio.html ومجلد الاستوديو
+const studioHtmlPath = path.resolve(
+  process.cwd(),
+  "sanad-unified-studio",
+  "sanad-unified-studio",
+  "studio-web",
+  "studio.html"
+);
+const studioWebDir = path.dirname(studioHtmlPath);
 
-// دالة مساعدة لإرسال صفحة الاستوديو بأمان
+// دالة إرسال صفحة الاستوديو
 function sendStudioHtml(req, res) {
   if (!fs.existsSync(studioHtmlPath)) {
     return res.status(404).json({
@@ -33,13 +39,11 @@ function sendStudioHtml(req, res) {
   });
 }
 
-// خدمة الملفات الثابتة داخل مجلد studio (مثل CSS و JS والصور)
-app.use("/studio", express.static(studioDir));
-
-// مسارات الاستوديو المباشرة
+// خدمة الملفات الثابتة ومسارات الاستوديو
+app.use("/studio", express.static(studioWebDir));
 app.get(["/studio", "/studio/studio.html"], sendStudioHtml);
 
-// المسارات الأساسية للسيرفر
+// المسارات الأساسية
 app.get("/", (req, res) => {
   res.json({
     ok: true,
@@ -63,7 +67,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.post("/api/gemini/chat", async (req, res) => {
+app.post("/api/gemini/chat", (req, res) => {
   const { message } = req.body || {};
 
   if (!message || typeof message !== "string") {
@@ -79,7 +83,7 @@ app.post("/api/gemini/chat", async (req, res) => {
   });
 });
 
-// معالج المسارات غير الموجودة (يجب أن يبقى في النهاية بعد كل المسارات)
+// معالج المسارات غير الموجودة (يبقى في النهاية)
 app.use((req, res) => {
   res.status(404).json({
     ok: false,
@@ -95,8 +99,8 @@ app.use((req, res) => {
   });
 });
 
-// بدء تشغيل السيرفر
+// تشغيل السيرفر
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
-  console.log(`Studio path: ${studioHtmlPath}`);
+  console.log(`Studio HTML path: ${studioHtmlPath}`);
 });

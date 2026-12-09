@@ -4,7 +4,6 @@ const path = require("path");
 
 const app = express();
 
-// عزل تام لاستوديو سند ومنع أي تداخل مع التطبيقات والأنظمة الأخرى
 app.disable("x-powered-by");
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -15,7 +14,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// قبول نصوص وملفات/مرفقات ضمن حد آمن ومناسب للجوال والاتصالات
 app.use(express.json({ limit: "8mb" }));
 
 const studioRootDir = path.join(__dirname, "..");
@@ -27,6 +25,7 @@ if (!fs.existsSync(workspaceDir)) {
 }
 
 if (fs.existsSync(studioWebDir)) {
+  app.use("/studio", express.static(studioWebDir));
   app.use(express.static(studioWebDir));
 }
 
@@ -37,7 +36,7 @@ function resolveSafeWorkspacePath(relPath = "") {
   const resolved = path.resolve(workspaceDir, cleaned);
   const rootResolved = path.resolve(workspaceDir);
   if (resolved !== rootResolved && !resolved.startsWith(rootResolved + path.sep)) {
-    throw new Error("مسار غير مسموح به خارج مساحة عمل الاستوديو.");
+    throw new Error("مسار غير مسموح به خارج نطاق مساحة عمل الاستوديو.");
   }
   return resolved;
 }
@@ -56,7 +55,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// استعراض الملفات والمجلدات داخل مساحة عمل الاستوديو
 app.get("/api/studio/files", (req, res) => {
   try {
     const dirRel = String(req.query.dir || "");
@@ -88,7 +86,6 @@ app.get("/api/studio/files", (req, res) => {
   }
 });
 
-// قراءة محتوى ملف نصي أو كود داخل مساحة عمل الاستوديو
 app.get("/api/studio/file", (req, res) => {
   try {
     const fileRel = String(req.query.path || "");
@@ -106,7 +103,6 @@ app.get("/api/studio/file", (req, res) => {
   }
 });
 
-// إنشاء مجلد أو حفظ/تعديل ملف نصي أو مرفق (Base64 أو نص)
 app.post("/api/studio/save", (req, res) => {
   try {
     const { type, path: relPath, content, base64Data, encoding } = req.body || {};
@@ -136,7 +132,6 @@ app.post("/api/studio/save", (req, res) => {
   }
 });
 
-// حذف ملف أو مجلد داخل مساحة عمل الاستوديو
 app.delete("/api/studio/delete", (req, res) => {
   try {
     const relPath = String(req.query.path || "");
@@ -154,7 +149,6 @@ app.delete("/api/studio/delete", (req, res) => {
   }
 });
 
-// ترحيل ملف إلى GitHub عبر API
 app.post("/api/studio/deploy-github", async (req, res) => {
   try {
     const { owner, repo, branch = "main", filePath, content, commitMessage } = req.body || {};
@@ -223,7 +217,6 @@ app.post("/api/studio/deploy-github", async (req, res) => {
   }
 });
 
-// محادثة Gemini داخل الاستوديو مع دعم النص والصورة المرفقة إن وُجدت
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 app.post("/api/gemini/chat", async (req, res) => {
@@ -305,7 +298,6 @@ app.post("/api/gemini/chat", async (req, res) => {
   }
 });
 
-// خدمة واجهة الاستوديو (تقبل studio.html أو index.html أيهما وُجد داخل studio-web)
 app.get("*", (req, res) => {
   const candidates = [
     path.join(studioWebDir, "studio.html"),
@@ -318,7 +310,7 @@ app.get("*", (req, res) => {
   }
   return res.status(404).json({
     ok: false,
-    error: "ضع ملف الواجهة في sanad-unified-studio/studio-web/studio.html أو index.html",
+    error: "ملف الواجهة غير موجود في sanad-unified-studio/studio-web/studio.html",
   });
 });
 

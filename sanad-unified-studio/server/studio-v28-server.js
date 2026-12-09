@@ -1,4 +1,5 @@
 const express = require("express");
+const fs = require("fs");
 const path = require("path");
 
 const app = express();
@@ -13,12 +14,73 @@ app.use((req, res, next) => {
   next();
 });
 
-// تحديد حجم الطلب لحماية الذاكرة والشبكات الضعيفة
+// تحديد حجم الطلب لحماية الذاكرة والاتصالات الضعيفة
 app.use(express.json({ limit: "256kb" }));
 
-// خدمة واجهة استوديو سند الثابتة
-const publicDir = path.join(__dirname, "..", "public");
-app.use("/studio", express.static(publicDir));
+// تحديد المسارات الثابتة لمشروع سند
+const studioRootDir = path.join(__dirname, "..");
+const studioWebDir = path.join(studioRootDir, "studio-web");
+const repoRootDir = path.join(studioRootDir, "..");
+
+if (fs.existsSync(studioWebDir)) {
+  app.use("/studio", express.static(studioWebDir));
+}
+if (fs.existsSync(studioRootDir)) {
+  app.use("/sanad-studio", express.static(studioRootDir));
+}
+if (fs.existsSync(repoRootDir)) {
+  app.use(express.static(repoRootDir));
+}
+
+function sendFirstExistingFile(res, candidatePaths) {
+  for (const filePath of candidatePaths) {
+    if (filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      return res.sendFile(filePath);
+    }
+  }
+  return null;
+}
+
+// دعم المسار الرئيسي / بأمان دون تركه مفقوداً
+app.get("/", (req, res) => {
+  const sent = sendFirstExistingFile(res, [
+    path.join(repoRootDir, "index.html"),
+    path.join(studioWebDir, "studio-v28-index.html"),
+    path.join(studioWebDir, "studio.html"),
+    path.join(studioRootDir, "index.html"),
+  ]);
+  if (!sent) {
+    res.status(200).json({
+      ok: true,
+      service: "sanad-unified-studio",
+      message: "سيرفر منظومة سند يعمل بحالة مستقرة.",
+      routes: {
+        health: "/api/health",
+        chat: "/api/gemini/chat",
+        studio: "/studio/studio.html",
+      },
+    });
+  }
+});
+
+// دعم مسار /admin إذا وُجد ملف إدارة أو توجيه واضح
+app.get("/admin", (req, res) => {
+  const sent = sendFirstExistingFile(res, [
+    path.join(repoRootDir, "admin.html"),
+    path.join(repoRootDir, "public", "admin.html"),
+    path.join(studioWebDir, "admin.html"),
+    path.join(studioWebDir, "studio.html"),
+  ]);
+  if (!sent) {
+    res.status(200).json({
+      ok: true,
+      service: "sanad-unified-studio",
+      adminAvailable: false,
+      message: "صفحة الإدارة المستقلة غير مضافة في هذا المسار حالياً، والاستوديو متاح عبر /studio/studio.html",
+      studioUrl: "/studio/studio.html",
+    });
+  }
+});
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const MAX_PROMPT_CHARS = 4000;
@@ -242,6 +304,15 @@ app.post("/api/gemini/chat", async (req, res) => {
         : "حدث خطأ أثناء معالجة الطلب، يرجى المحاولة مرة أخرى.",
     });
   }
+});
+
+// معالجة المسارات غير الموجودة والخطأ العام بأمان
+app.use((req, res) => {
+  res.status(404).json({
+    ok: false,
+    error: "المسار المطلوب غير متوفر على السيرفر.",
+    availableRoutes: ["/", "/admin", "/api/health", "/api/gemini/chat", "/studio/studio.html"],
+  });
 });
 
 app.use((err, req, res, next) => {

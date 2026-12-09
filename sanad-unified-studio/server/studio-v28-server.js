@@ -3,7 +3,7 @@ const path = require("path");
 
 const app = express();
 
-// إخفاء هوية Express وتطبيق رؤوس أمان أساسية لمنع الاستغلال الشائع
+// رؤوس حماية أساسية وإخفاء هوية الإطار
 app.disable("x-powered-by");
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -13,18 +13,35 @@ app.use((req, res, next) => {
   next();
 });
 
+// تحديد حجم الطلب لحماية الذاكرة والشبكات الضعيفة
 app.use(express.json({ limit: "256kb" }));
 
-// خدمة ملفات واجهة الاستوديو الثابتة
+// خدمة واجهة استوديو سند الثابتة
 const publicDir = path.join(__dirname, "..", "public");
 app.use("/studio", express.static(publicDir));
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const MAX_PROMPT_CHARS = 4000;
+const MAX_HISTORY_ITEMS = 6;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 
 const geminiRateMap = new Map();
+
+const DOMAIN_PROMPTS = {
+  general:
+    "أنت المساعد الذكي الرسمي لمنظومة سند. أجب بدقة ووضوح واحترام وباللغة العربية الفصحى الميسرة عندما يكتب المستخدم بالعربية، مع مراعاة الإيجاز المفيد عند الحاجة.",
+  messaging:
+    "أنت مساعد الرسائل والمراسلات في منظومة سند. ساعد في صياغة الرسائل بوضوح وإيجاز، وتلخيص المحادثات، وتقديم ردود عملية خفيفة تناسب مختلف سرعات الإنترنت.",
+  calls:
+    "أنت مساعد المكالمات والتواصل الصوتي في منظومة سند. ساعد في تجهيز نقاط المكالمة، وتلخيص المكالمات والملاحظات، واقتراح صياغات واضحة ومباشرة.",
+  radio:
+    "أنت مساعد راديو سند للإنتاج الإذاعي والمحتوى. ساعد في كتابة نصوص البث، والفقرات الإذاعية، والفواصل، والأفكار الإبداعية بأسلوب عربي رصين وجذاب.",
+  security:
+    "أنت مساعد الأمن والحماية الفنية لمنظومة سند. قدّم إرشادات أمنية دقيقة وعملية حول حماية البيانات، ومنع إساءة الاستخدام، وأفضل الممارسات دون كشف أسرار.",
+  operations:
+    "أنت مساعد الإدارة والتشغيل لمنظومة سند. ساعد في تنظيم الخطط، وصياغة التقارير الإدارية، ومتابعة الأولويات بوضوح ومنهجية.",
+};
 
 function isRateLimited(clientIp) {
   const now = Date.now();
@@ -52,17 +69,77 @@ function sanitizeText(input) {
   return input.replace(/\0/g, "").trim();
 }
 
-// فحص صحة وسلامة الخدمة
+function buildContents(prompt, historyInput) {
+  const contents = [];
+
+  if (Array.isArray(historyInput)) {
+    const sliced = historyInput.slice(-MAX_HISTORY_ITEMS);
+    for (const item of sliced) {
+      if (!item || typeof item !== "object") continue;
+      const role = item.role === "assistant" || item.role === "model" ? "model" : "user";
+      const text = sanitizeText(item.text || item.content || "").slice(0, 1200);
+      if (text) {
+        contents.push({
+          role,
+          parts: [{ text }],
+        });
+      }
+    }
+  }
+
+  contents.push({
+    role: "user",
+    parts: [{ text: prompt }],
+  });
+
+  return contents;
+}
+
+async function callGeminiWithRetry(endpoint, payload, retries = 1) {
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25000);
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+
+      const isTransientStatus = [429, 502, 503, 504].includes(response.status);
+      if (!response.ok && isTransientStatus && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 700));
+        continue;
+      }
+
+      return response;
+    } catch (err) {
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 700));
+        continue;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+}
+
 app.get("/api/health", (req, res) => {
+  const keyReady = Boolean(
+    process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length >= 15
+  );
   res.status(200).json({
     ok: true,
     service: "sanad-unified-studio",
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length >= 15),
+    geminiConfigured: keyReady,
+    domains: Object.keys(DOMAIN_PROMPTS),
     timestamp: new Date().toISOString(),
   });
 });
 
-// مسار الدردشة الآمن مع Gemini
 app.post("/api/gemini/chat", async (req, res) => {
   try {
     const clientIp =
@@ -81,7 +158,7 @@ app.post("/api/gemini/chat", async (req, res) => {
     if (!apiKey || apiKey.trim().length < 15) {
       return res.status(500).json({
         ok: false,
-        error: "مفتاح Gemini غير مهيأ على السيرفر.",
+        error: "إعداد خدمة المساعد الذكي غير مكتمل على السيرفر حالياً.",
       });
     }
 
@@ -102,50 +179,38 @@ app.post("/api/gemini/chat", async (req, res) => {
       });
     }
 
-    const systemInstruction = sanitizeText(
-      req.body?.systemInstruction ||
-        "أنت مساعد ذكي رسمي داخل استوديو ومنظومة سند. أجب بدقة ووضوح واحترام وباللغة العربية الفصحى الميسرة عندما يكتب المستخدم بالعربية."
-    ).slice(0, 1000);
+    const requestedDomain = sanitizeText(req.body?.domain || "general").toLowerCase();
+    const domainKey = Object.prototype.hasOwnProperty.call(DOMAIN_PROMPTS, requestedDomain)
+      ? requestedDomain
+      : "general";
+
+    const customInstruction = sanitizeText(req.body?.systemInstruction || "").slice(0, 600);
+    const systemText = customInstruction
+      ? `${DOMAIN_PROMPTS[domainKey]}\nتوجيه إضافي: ${customInstruction}`
+      : DOMAIN_PROMPTS[domainKey];
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       GEMINI_MODEL
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 25000);
+    const payload = {
+      systemInstruction: {
+        parts: [{ text: systemText }],
+      },
+      contents: buildContents(prompt, req.body?.history),
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 1500,
+      },
+    };
 
-    let geminiResponse;
-    try {
-      geminiResponse = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: prompt }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 1500,
-          },
-        }),
-      });
-    } finally {
-      clearTimeout(timeoutId);
-    }
-
+    const geminiResponse = await callGeminiWithRetry(endpoint, payload, 1);
     const data = await geminiResponse.json().catch(() => ({}));
 
     if (!geminiResponse.ok) {
       return res.status(geminiResponse.status || 502).json({
         ok: false,
-        error: data?.error?.message || "تعذر الحصول على رد من خدمة Gemini.",
+        error: "تعذر الحصول على رد من خدمة الذكاء الاصطناعي حالياً.",
       });
     }
 
@@ -158,12 +223,13 @@ app.post("/api/gemini/chat", async (req, res) => {
     if (!replyText) {
       return res.status(502).json({
         ok: false,
-        error: "لم يُرجع النموذج نصاً قابلاً للعرض.",
+        error: "لم يتم استلام نص رد واضح، يرجى إعادة المحاولة بصياغة مختلفة.",
       });
     }
 
     return res.status(200).json({
       ok: true,
+      domain: domainKey,
       model: GEMINI_MODEL,
       reply: replyText,
     });
@@ -172,13 +238,12 @@ app.post("/api/gemini/chat", async (req, res) => {
     return res.status(isTimeout ? 504 : 500).json({
       ok: false,
       error: isTimeout
-        ? "انتهت مهلة الاتصال بخدمة Gemini."
-        : "حدث خطأ داخلي أثناء معالجة الطلب.",
+        ? "استغرق الاتصال وقتاً أطول من المعتاد بسبب الشبكة، يرجى إعادة المحاولة."
+        : "حدث خطأ أثناء معالجة الطلب، يرجى المحاولة مرة أخرى.",
     });
   }
 });
 
-// معالجة الأخطاء غير المتوقعة دون كشف تفاصيل حساسة
 app.use((err, req, res, next) => {
   res.status(err?.status || 500).json({
     ok: false,

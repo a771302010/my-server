@@ -4,307 +4,280 @@ const path = require("path");
 
 const app = express();
 
+// عزل تام لاستوديو سند ومنع أي تداخل مع تطبيق سند الأساسي
 app.disable("x-powered-by");
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
   next();
 });
 
-app.use(express.json({ limit: "512kb" }));
+app.use(express.json({ limit: "2mb" }));
 
-const studioRootDir = path.join(__dirname, "..");
-const studioWebDir = path.join(studioRootDir, "studio-web");
-const repoRootDir = path.join(studioRootDir, "..");
-const publicDir = path.join(repoRootDir, "public");
+const publicDir = path.join(__dirname, "..", "public");
+const workspaceDir = path.join(__dirname, "..", "workspace");
 
-// خدمة ملفات الاستوديو عند طلب مسار /studio فقط
-if (fs.existsSync(studioWebDir)) {
-  app.use("/studio", express.static(studioWebDir));
+if (!fs.existsSync(workspaceDir)) {
+  fs.mkdirSync(workspaceDir, { recursive: true });
 }
 
-// خدمة ملفات المنظومة العامة إذا وجدت (مع استبعاد ملفات الاستوديو الخاصة من الفهرسة العامة)
 if (fs.existsSync(publicDir)) {
-  app.use(
-    express.static(publicDir, {
-      index: false,
-      setHeaders: (res, filePath) => {
-        if (filePath.includes("studio")) {
-          res.setHeader("X-Robots-Tag", "noindex, nofollow");
-        }
-      },
-    })
-  );
+  app.use(express.static(publicDir));
 }
 
-function sendFirstExistingFile(res, candidatePaths) {
-  for (const filePath of candidatePaths) {
-    if (filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-      return res.sendFile(filePath);
-    }
+// مسار أمان لمنع الخروج خارج مجلد عمل الاستوديو
+function resolveSafeWorkspacePath(relPath = "") {
+  const cleaned = String(relPath || "")
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "");
+  const resolved = path.resolve(workspaceDir, cleaned);
+  if (!resolved.startsWith(path.resolve(workspaceDir))) {
+    throw new Error("مسار غير مسموح به خارج نطاق الاستوديو.");
   }
-  return false;
+  return resolved;
 }
 
-// الصفحة الرئيسية للمنظومة (تفضّل واجهة العملاء إن وُجدت دون كشف أدوات الاستوديو للعملاء)
-app.get("/", (req, res) => {
-  const sent = sendFirstExistingFile(res, [
-    path.join(publicDir, "client.html"),
-    path.join(publicDir, "index.html"),
-    path.join(repoRootDir, "index.html"),
-  ]);
-
-  if (!sent) {
-    res.status(200).json({
-      ok: true,
-      service: "sanad-platform",
-      message: "سيرفر منظومة سند يعمل. أضف واجهة العملاء في public/client.html أو public/index.html لعرضها على /.",
-      healthUrl: "/api/health",
-    });
-  }
-});
-
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-const MAX_PROMPT_CHARS = 4000;
-const MAX_HISTORY_ITEMS = 6;
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX_REQUESTS = 20;
-
-const geminiRateMap = new Map();
-
-const DOMAIN_PROMPTS = {
-  general:
-    "أنت المساعد الذكي الرسمي لمنظومة سند. أجب بدقة ووضوح واحترام وباللغة العربية الفصحى الميسرة عندما يكتب المستخدم بالعربية.",
-  messaging:
-    "أنت مساعد الرسائل والمراسلات في منظومة سند. ساعد في صياغة الرسائل بوضوح وإيجاز وتلخيص المحادثات وتقديم ردود خفيفة تناسب مختلف سرعات الإنترنت.",
-  calls:
-    "أنت مساعد المكالمات والتواصل الصوتي في منظومة سند. ساعد في تجهيز نقاط المكالمة وتلخيص المخرجات وصياغة تنبيهات واضحة عند ضعف الشبكة.",
-  radio:
-    "أنت مساعد راديو سند للإنتاج الإذاعي والمحتوى. ساعد في كتابة نصوص البث والفقرات الإذاعية والفواصل بأسلوب عربي رصين ومناسب للإلقاء.",
-  security:
-    "أنت مساعد الأمن والحماية الفنية لمنظومة سند. قدّم إرشادات أمنية دقيقة وعملية حول حماية البيانات وأفضل الممارسات دون كشف أسرار.",
-  operations:
-    "أنت مساعد الإدارة والتشغيل لمنظومة سند. ساعد في تنظيم الخطط وصياغة التقارير ومتابعة الجاهزية بوضوح ومنهجية.",
-};
-
-function isRateLimited(clientIp) {
-  const now = Date.now();
-  const entry = geminiRateMap.get(clientIp) || { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
-
-  if (now > entry.resetAt) {
-    entry.count = 0;
-    entry.resetAt = now + RATE_LIMIT_WINDOW_MS;
-  }
-
-  entry.count += 1;
-  geminiRateMap.set(clientIp, entry);
-
-  if (geminiRateMap.size > 5000) {
-    for (const [key, val] of geminiRateMap.entries()) {
-      if (now > val.resetAt) geminiRateMap.delete(key);
-    }
-  }
-
-  return entry.count > RATE_LIMIT_MAX_REQUESTS;
-}
-
-function sanitizeText(input) {
-  if (typeof input !== "string") return "";
-  return input.replace(/\0/g, "").trim();
-}
-
-function buildContents(prompt, historyInput) {
-  const contents = [];
-
-  if (Array.isArray(historyInput)) {
-    const sliced = historyInput.slice(-MAX_HISTORY_ITEMS);
-    for (const item of sliced) {
-      if (!item || typeof item !== "object") continue;
-      const role = item.role === "assistant" || item.role === "model" ? "model" : "user";
-      const text = sanitizeText(item.text || item.content || "").slice(0, 1200);
-      if (text) {
-        contents.push({
-          role,
-          parts: [{ text }],
-        });
-      }
-    }
-  }
-
-  contents.push({
-    role: "user",
-    parts: [{ text: prompt }],
-  });
-
-  return contents;
-}
-
-async function callGeminiWithRetry(endpoint, payload, retries = 1) {
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 25000);
-
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify(payload),
-      });
-
-      const isTransientStatus = [429, 502, 503, 504].includes(response.status);
-      if (!response.ok && isTransientStatus && attempt < retries) {
-        await new Promise((r) => setTimeout(r, 700));
-        continue;
-      }
-
-      return response;
-    } catch (err) {
-      if (attempt < retries) {
-        await new Promise((r) => setTimeout(r, 700));
-        continue;
-      }
-      throw err;
-    } finally {
-      clearTimeout(timeoutId);
-    }
-  }
-}
-
+// فحص صحة سيرفر الاستوديو المستقل
 app.get("/api/health", (req, res) => {
-  const keyReady = Boolean(
+  const geminiReady = Boolean(
     process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length >= 15
   );
   res.status(200).json({
     ok: true,
-    service: "sanad-platform",
-    geminiConfigured: keyReady,
-    uptime: process.uptime(),
+    app: "sanad-unified-studio",
+    isolated: true,
+    geminiConfigured: geminiReady,
     timestamp: new Date().toISOString(),
   });
 });
 
-app.post("/api/gemini/chat", async (req, res) => {
+// استعراض المجلدات والملفات داخل مساحة عمل الاستوديو
+app.get("/api/studio/files", (req, res) => {
   try {
-    const clientIp =
-      req.headers["x-forwarded-for"]?.toString().split(",")[0].trim() ||
-      req.socket?.remoteAddress ||
-      "unknown";
-
-    if (isRateLimited(clientIp)) {
-      return res.status(429).json({
-        ok: false,
-        error: "تم تجاوز الحد المسموح للطلبات مؤقتاً، يرجى المحاولة بعد دقيقة.",
-      });
+    const dirRel = req.query.dir || "";
+    const targetDir = resolveSafeWorkspacePath(dirRel);
+    if (!fs.existsSync(targetDir)) {
+      return res.status(200).json({ ok: true, dir: dirRel, items: [] });
     }
+    const entries = fs.readdirSync(targetDir, { withFileTypes: true });
+    const items = entries
+      .map((entry) => {
+        const full = path.join(targetDir, entry.name);
+        const stat = fs.statSync(full);
+        return {
+          name: entry.name,
+          path: path.posix.join(String(dirRel || "").replace(/\\/g, "/"), entry.name),
+          type: entry.isDirectory() ? "folder" : "file",
+          size: entry.isDirectory() ? 0 : stat.size,
+          updatedAt: stat.mtime.toISOString(),
+        };
+      })
+      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1));
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey.trim().length < 15) {
-      return res.status(500).json({
-        ok: false,
-        error: "إعداد خدمة المساعد الذكي غير مكتمل على السيرفر حالياً.",
-      });
+    res.status(200).json({ ok: true, dir: dirRel, items });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// قراءة محتوى ملف داخل الاستوديو
+app.get("/api/studio/file", (req, res) => {
+  try {
+    const fileRel = req.query.path || "";
+    if (!fileRel) return res.status(400).json({ ok: false, error: "يرجى تحديد مسار الملف." });
+    const targetFile = resolveSafeWorkspacePath(fileRel);
+    if (!fs.existsSync(targetFile) || fs.statSync(targetFile).isDirectory()) {
+      return res.status(404).json({ ok: false, error: "الملف غير موجود." });
     }
+    const content = fs.readFileSync(targetFile, "utf8");
+    res.status(200).json({ ok: true, path: fileRel, content });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
 
-    const rawPrompt = req.body?.message ?? req.body?.prompt ?? "";
-    const prompt = sanitizeText(rawPrompt);
+// إنشاء مجلد أو حفظ/تعديل ملف داخل الاستوديو
+app.post("/api/studio/save", (req, res) => {
+  try {
+    const { type, path: relPath, content } = req.body || {};
+    if (!relPath || typeof relPath !== "string") {
+      return res.status(400).json({ ok: false, error: "يرجى كتابة اسم ومسار الملف أو المجلد." });
+    }
+    const target = resolveSafeWorkspacePath(relPath);
+    if (type === "folder") {
+      fs.mkdirSync(target, { recursive: true });
+      return res.status(200).json({ ok: true, message: "تم إنشاء المجلد بنجاح.", path: relPath });
+    }
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, typeof content === "string" ? content : "", "utf8");
+    return res.status(200).json({ ok: true, message: "تم حفظ الملف بنجاح.", path: relPath });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
 
-    if (!prompt) {
+// حذف ملف أو مجلد داخل مساحة عمل الاستوديو
+app.delete("/api/studio/delete", (req, res) => {
+  try {
+    const relPath = req.query.path || "";
+    if (!relPath) return res.status(400).json({ ok: false, error: "يرجى تحديد المسار." });
+    const target = resolveSafeWorkspacePath(relPath);
+    if (!fs.existsSync(target)) {
+      return res.status(404).json({ ok: false, error: "العنصر غير موجود." });
+    }
+    fs.rmSync(target, { recursive: true, force: true });
+    res.status(200).json({ ok: true, message: "تم الحذف بنجاح." });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// ترحيل ملف مباشرة إلى GitHub عبر API (اختياري عند ضبط GITHUB_TOKEN)
+app.post("/api/studio/deploy-github", async (req, res) => {
+  try {
+    const { owner, repo, branch = "main", filePath, content, commitMessage } = req.body || {};
+    const token = (req.body?.token || process.env.GITHUB_TOKEN || "").trim();
+
+    if (!token) {
       return res.status(400).json({
         ok: false,
-        error: "يرجى إدخال نص الرسالة أولاً.",
+        error: "يرجى إدخال رمز GitHub Token أو ضبط GITHUB_TOKEN في إعدادات السيرفر.",
       });
     }
-
-    if (prompt.length > MAX_PROMPT_CHARS) {
-      return res.status(413).json({
+    if (!owner || !repo || !filePath) {
+      return res.status(400).json({
         ok: false,
-        error: `حجم الرسالة يتجاوز الحد المسموح (${MAX_PROMPT_CHARS} حرفاً).`,
+        error: "يرجى تحديد اسم المستخدم والمستودع ومسار الملف المستهدف.",
       });
     }
 
-    const requestedDomain = sanitizeText(req.body?.domain || "general").toLowerCase();
-    const domainKey = Object.prototype.hasOwnProperty.call(DOMAIN_PROMPTS, requestedDomain)
-      ? requestedDomain
-      : "general";
+    const cleanPath = String(filePath).replace(/^\/+/, "");
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+      repo
+    )}/contents/${cleanPath.split("/").map(encodeURIComponent).join("/")}`;
 
-    const customInstruction = sanitizeText(req.body?.systemInstruction || "").slice(0, 600);
-    const systemText = customInstruction
-      ? `${DOMAIN_PROMPTS[domainKey]}\nتوجيه إضافي: ${customInstruction}`
-      : DOMAIN_PROMPTS[domainKey];
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      GEMINI_MODEL
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const payload = {
-      systemInstruction: {
-        parts: [{ text: systemText }],
+    let existingSha = undefined;
+    const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
       },
-      contents: buildContents(prompt, req.body?.history),
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 1500,
-      },
-    };
-
-    const geminiResponse = await callGeminiWithRetry(endpoint, payload, 1);
-    const data = await geminiResponse.json().catch(() => ({}));
-
-    if (!geminiResponse.ok) {
-      return res.status(geminiResponse.status || 502).json({
-        ok: false,
-        error: "تعذر الحصول على رد من خدمة الذكاء الاصطناعي حالياً.",
-      });
+    });
+    if (checkRes.ok) {
+      const existingData = await checkRes.json();
+      existingSha = existingData.sha;
     }
 
-    const replyText =
-      data?.candidates?.[0]?.content?.parts
-        ?.map((part) => (typeof part?.text === "string" ? part.text : ""))
-        .join("")
-        .trim() || "";
+    const putRes = await fetch(apiUrl, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: commitMessage || `Update ${cleanPath} via Sanad Unified Studio`,
+        content: Buffer.from(String(content || ""), "utf8").toString("base64"),
+        branch,
+        ...(existingSha ? { sha: existingSha } : {}),
+      }),
+    });
 
-    if (!replyText) {
-      return res.status(502).json({
+    const putData = await putRes.json().catch(() => ({}));
+    if (!putRes.ok) {
+      return res.status(putRes.status).json({
         ok: false,
-        error: "لم يتم استلام نص رد واضح، يرجى إعادة المحاولة بصياغة مختلفة.",
+        error: putData.message || "فشل الترحيل إلى GitHub.",
       });
     }
 
     return res.status(200).json({
       ok: true,
-      domain: domainKey,
-      model: GEMINI_MODEL,
-      reply: replyText,
+      message: "تم ترحيل الملف إلى المستودع بنجاح.",
+      commitSha: putData?.commit?.sha || "",
     });
   } catch (err) {
-    const isTimeout = err?.name === "AbortError";
-    return res.status(isTimeout ? 504 : 500).json({
-      ok: false,
-      error: isTimeout
-        ? "استغرق الاتصال وقتاً أطول من المعتاد بسبب الشبكة، يرجى إعادة المحاولة."
-        : "حدث خطأ أثناء معالجة الطلب، يرجى المحاولة مرة أخرى.",
-    });
+    return res.status(500).json({ ok: false, error: "تعذر إتمام الترحيل حالياً." });
   }
 });
 
-app.use((req, res) => {
-  res.status(404).json({
-    ok: false,
-    error: "المسار المطلوب غير متوفر.",
-  });
+// مساعد الذكاء الاصطناعي المدمج داخل الاستوديو (كتابة ومراجعة الأكواد والملفات)
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+app.post("/api/gemini/chat", async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey.trim().length < 15) {
+      return res.status(500).json({
+        ok: false,
+        error: "مفتاح GEMINI_API_KEY غير مضبوط في إعدادات السيرفر.",
+      });
+    }
+
+    const prompt = String(req.body?.message || "").trim();
+    if (!prompt) {
+      return res.status(400).json({ ok: false, error: "يرجى كتابة الرسالة أولاً." });
+    }
+
+    const history = Array.isArray(req.body?.history)
+      ? req.body.history.slice(-6).map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: String(m.text || "").slice(0, 1500) }],
+        }))
+      : [];
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      GEMINI_MODEL
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [
+            {
+              text: "أنت المساعد التقني داخل استوديو سند الموحد. ساعد في كتابة ومراجعة وتنظيم الأكواد والملفات والوثائق بدقة ووضوح وباللغة العربية.",
+            },
+          ],
+        },
+        contents: [...history, { role: "user", parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.5, maxOutputTokens: 2048 },
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return res.status(response.status).json({
+        ok: false,
+        error: "تعذر الحصول على رد من خدمة الذكاء الاصطناعي حالياً.",
+      });
+    }
+
+    const reply =
+      data?.candidates?.[0]?.content?.parts
+        ?.map((p) => (typeof p.text === "string" ? p.text : ""))
+        .join("")
+        .trim() || "";
+
+    return res.status(200).json({ ok: true, reply });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: "حدث خطأ أثناء الاتصال بالمساعد." });
+  }
 });
 
-app.use((err, req, res, next) => {
-  res.status(err?.status || 500).json({
-    ok: false,
-    error: "تعذر إتمام الطلب بشكل آمن.",
-  });
+// أي مسار آخر غير معروف يعيد واجهة الاستوديو نفسها دون المساس بأي تطبيق خارجي
+app.get("*", (req, res) => {
+  const indexFile = path.join(publicDir, "index.html");
+  if (fs.existsSync(indexFile)) {
+    return res.sendFile(indexFile);
+  }
+  res.status(404).json({ ok: false, error: "واجهة الاستوديو غير موجودة في public/index.html" });
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Sanad server running on port ${PORT}`);
+  console.log(`Sanad Unified Studio (Isolated) running on port ${PORT}`);
 });

@@ -1,1 +1,15 @@
-
+services:
+  - type: web
+    name: my-server
+    runtime: node
+    plan: free
+    buildCommand: yarn install
+    startCommand: node sanad-unified-studio/server/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_API_KEY
+        sync: false

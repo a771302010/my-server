@@ -10,36 +10,37 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   next();
 });
 
 app.use(express.json({ limit: "2mb" }));
 
-const publicDir = path.join(__dirname, "..", "public");
-const workspaceDir = path.join(__dirname, "..", "workspace");
+const studioRootDir = path.join(__dirname, "..");
+const studioWebDir = path.join(studioRootDir, "studio-web");
+const workspaceDir = path.join(studioRootDir, "workspace");
 
 if (!fs.existsSync(workspaceDir)) {
   fs.mkdirSync(workspaceDir, { recursive: true });
 }
 
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
+if (fs.existsSync(studioWebDir)) {
+  app.use(express.static(studioWebDir));
 }
 
-// مسار أمان لمنع الخروج خارج مجلد عمل الاستوديو
 function resolveSafeWorkspacePath(relPath = "") {
   const cleaned = String(relPath || "")
     .replace(/\\/g, "/")
     .replace(/^\/+/, "");
   const resolved = path.resolve(workspaceDir, cleaned);
-  if (!resolved.startsWith(path.resolve(workspaceDir))) {
-    throw new Error("مسار غير مسموح به خارج نطاق الاستوديو.");
+  const rootResolved = path.resolve(workspaceDir);
+  if (resolved !== rootResolved && !resolved.startsWith(rootResolved + path.sep)) {
+    throw new Error("مسار غير مسموح به خارج نطاق مساحة عمل الاستوديو.");
   }
   return resolved;
 }
 
-// فحص صحة سيرفر الاستوديو المستقل
 app.get("/api/health", (req, res) => {
   const geminiReady = Boolean(
     process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length >= 15
@@ -49,18 +50,19 @@ app.get("/api/health", (req, res) => {
     app: "sanad-unified-studio",
     isolated: true,
     geminiConfigured: geminiReady,
+    uptime: process.uptime(),
     timestamp: new Date().toISOString(),
   });
 });
 
-// استعراض المجلدات والملفات داخل مساحة عمل الاستوديو
 app.get("/api/studio/files", (req, res) => {
   try {
-    const dirRel = req.query.dir || "";
+    const dirRel = String(req.query.dir || "");
     const targetDir = resolveSafeWorkspacePath(dirRel);
     if (!fs.existsSync(targetDir)) {
       return res.status(200).json({ ok: true, dir: dirRel, items: [] });
     }
+
     const entries = fs.readdirSync(targetDir, { withFileTypes: true });
     const items = entries
       .map((entry) => {
@@ -68,42 +70,44 @@ app.get("/api/studio/files", (req, res) => {
         const stat = fs.statSync(full);
         return {
           name: entry.name,
-          path: path.posix.join(String(dirRel || "").replace(/\\/g, "/"), entry.name),
+          path: path.posix.join(dirRel.replace(/\\/g, "/"), entry.name),
           type: entry.isDirectory() ? "folder" : "file",
           size: entry.isDirectory() ? 0 : stat.size,
           updatedAt: stat.mtime.toISOString(),
         };
       })
-      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1));
+      .sort((a, b) =>
+        a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1
+      );
 
-    res.status(200).json({ ok: true, dir: dirRel, items });
+    return res.status(200).json({ ok: true, dir: dirRel, items });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-// قراءة محتوى ملف داخل الاستوديو
 app.get("/api/studio/file", (req, res) => {
   try {
-    const fileRel = req.query.path || "";
-    if (!fileRel) return res.status(400).json({ ok: false, error: "يرجى تحديد مسار الملف." });
+    const fileRel = String(req.query.path || "");
+    if (!fileRel) {
+      return res.status(400).json({ ok: false, error: "يرجى تحديد مسار الملف." });
+    }
     const targetFile = resolveSafeWorkspacePath(fileRel);
     if (!fs.existsSync(targetFile) || fs.statSync(targetFile).isDirectory()) {
       return res.status(404).json({ ok: false, error: "الملف غير موجود." });
     }
     const content = fs.readFileSync(targetFile, "utf8");
-    res.status(200).json({ ok: true, path: fileRel, content });
+    return res.status(200).json({ ok: true, path: fileRel, content });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-// إنشاء مجلد أو حفظ/تعديل ملف داخل الاستوديو
 app.post("/api/studio/save", (req, res) => {
   try {
     const { type, path: relPath, content } = req.body || {};
     if (!relPath || typeof relPath !== "string") {
-      return res.status(400).json({ ok: false, error: "يرجى كتابة اسم ومسار الملف أو المجلد." });
+      return res.status(400).json({ ok: false, error: "يرجى تحديد اسم ومسار الملف أو المجلد." });
     }
     const target = resolveSafeWorkspacePath(relPath);
     if (type === "folder") {
@@ -114,42 +118,42 @@ app.post("/api/studio/save", (req, res) => {
     fs.writeFileSync(target, typeof content === "string" ? content : "", "utf8");
     return res.status(200).json({ ok: true, message: "تم حفظ الملف بنجاح.", path: relPath });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-// حذف ملف أو مجلد داخل مساحة عمل الاستوديو
 app.delete("/api/studio/delete", (req, res) => {
   try {
-    const relPath = req.query.path || "";
-    if (!relPath) return res.status(400).json({ ok: false, error: "يرجى تحديد المسار." });
+    const relPath = String(req.query.path || "");
+    if (!relPath) {
+      return res.status(400).json({ ok: false, error: "يرجى تحديد المسار." });
+    }
     const target = resolveSafeWorkspacePath(relPath);
     if (!fs.existsSync(target)) {
       return res.status(404).json({ ok: false, error: "العنصر غير موجود." });
     }
     fs.rmSync(target, { recursive: true, force: true });
-    res.status(200).json({ ok: true, message: "تم الحذف بنجاح." });
+    return res.status(200).json({ ok: true, message: "تم الحذف بنجاح." });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    return res.status(400).json({ ok: false, error: err.message });
   }
 });
 
-// ترحيل ملف مباشرة إلى GitHub عبر API (اختياري عند ضبط GITHUB_TOKEN)
 app.post("/api/studio/deploy-github", async (req, res) => {
   try {
     const { owner, repo, branch = "main", filePath, content, commitMessage } = req.body || {};
-    const token = (req.body?.token || process.env.GITHUB_TOKEN || "").trim();
+    const token = String(req.body?.token || process.env.GITHUB_TOKEN || "").trim();
 
     if (!token) {
       return res.status(400).json({
         ok: false,
-        error: "يرجى إدخال رمز GitHub Token أو ضبط GITHUB_TOKEN في إعدادات السيرفر.",
+        error: "يرجى إدخال رمز GitHub Token أو ضبط GITHUB_TOKEN في متغيرات السيرفر.",
       });
     }
     if (!owner || !repo || !filePath) {
       return res.status(400).json({
         ok: false,
-        error: "يرجى تحديد اسم المستخدم والمستودع ومسار الملف المستهدف.",
+        error: "يرجى تحديد مالك المستودع واسم المستودع ومسار الملف.",
       });
     }
 
@@ -203,7 +207,6 @@ app.post("/api/studio/deploy-github", async (req, res) => {
   }
 });
 
-// مساعد الذكاء الاصطناعي المدمج داخل الاستوديو (كتابة ومراجعة الأكواد والملفات)
 const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
 app.post("/api/gemini/chat", async (req, res) => {
@@ -212,7 +215,7 @@ app.post("/api/gemini/chat", async (req, res) => {
     if (!apiKey || apiKey.trim().length < 15) {
       return res.status(500).json({
         ok: false,
-        error: "مفتاح GEMINI_API_KEY غير مضبوط في إعدادات السيرفر.",
+        error: "مفتاح GEMINI_API_KEY غير مضبوط في متغيرات السيرفر.",
       });
     }
 
@@ -268,16 +271,25 @@ app.post("/api/gemini/chat", async (req, res) => {
   }
 });
 
-// أي مسار آخر غير معروف يعيد واجهة الاستوديو نفسها دون المساس بأي تطبيق خارجي
 app.get("*", (req, res) => {
-  const indexFile = path.join(publicDir, "index.html");
+  const indexFile = path.join(studioWebDir, "index.html");
   if (fs.existsSync(indexFile)) {
     return res.sendFile(indexFile);
   }
-  res.status(404).json({ ok: false, error: "واجهة الاستوديو غير موجودة في public/index.html" });
+  return res.status(404).json({
+    ok: false,
+    error: "واجهة الاستوديو غير موجودة في sanad-unified-studio/studio-web/index.html",
+  });
+});
+
+app.use((err, req, res, next) => {
+  return res.status(err?.status || 500).json({
+    ok: false,
+    error: "تعذر إتمام الطلب بشكل آمن.",
+  });
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Sanad Unified Studio (Isolated) running on port ${PORT}`);
+  console.log(`Sanad Unified Studio server running on port ${PORT}`);
 });

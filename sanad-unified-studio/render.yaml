@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: my-server
+    name: sanad-unified-studio
     runtime: node
     plan: free
     buildCommand: yarn install

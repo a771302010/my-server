@@ -1,548 +1,102 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>استوديو سند الموحد — منصة الذكاء الاصطناعي وVIP</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg-main: #080d17;
-      --bg-panel: #101827;
-      --bg-bubble-user: #1d4ed8;
-      --bg-bubble-ai: #172238;
-      --border-soft: rgba(148, 163, 184, 0.22);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent: #38bdf8;
-      --vip-gold: #f59e0b;
-      --success: #22c55e;
-      --glow-primary: 0 0 18px rgba(56, 189, 248, 0.48), 0 0 36px rgba(2, 132, 199, 0.28);
-      --glow-vip: 0 0 20px rgba(245, 158, 11, 0.55), 0 0 40px rgba(217, 119, 6, 0.3);
-      --glow-success: 0 0 16px rgba(34, 197, 94, 0.38);
-    }
+const path = require("path");
+const fs = require("fs");
+const express = require("express");
 
-    * {
-      box-sizing: border-box;
-    }
+const app = express();
+const PORT = process.env.PORT || 3000;
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: radial-gradient(circle at top, #13233c 0%, var(--bg-main) 62%);
-      color: var(--text-main);
-      font-family: "Cairo", "Tajawal", system-ui, -apple-system, sans-serif;
-      line-height: 1.7;
-      padding: 18px 14px;
-    }
+// قراءة JSON في الطلبات القادمة
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true }));
 
-    body.vip-mode {
-      background: radial-gradient(circle at top, #281d0b 0%, var(--bg-main) 65%);
-    }
+// تحديد مسار مجلد الاستوديو وملف studio.html بدقة على Linux / Render
+const studioDir = path.resolve(process.cwd(), "studio");
+const studioHtmlPath = path.join(studioDir, "studio.html");
 
-    .studio-shell {
-      max-width: 980px;
-      margin: 0 auto;
-      background: rgba(16, 24, 39, 0.94);
-      border: 1px solid var(--border-soft);
-      border-radius: 22px;
-      padding: 22px;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
-    }
-
-    body.vip-mode .studio-shell {
-      border-color: rgba(245, 158, 11, 0.5);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), 0 0 28px rgba(245, 158, 11, 0.14);
-    }
-
-    .top-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border-soft);
-      margin-bottom: 16px;
-    }
-
-    .brand-box h1 {
-      margin: 0;
-      font-size: 1.45rem;
-      font-weight: 800;
-    }
-
-    .brand-box p {
-      margin: 4px 0 0;
-      font-size: 0.9rem;
-      color: var(--text-muted);
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 14px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 700;
-      background: rgba(34, 197, 94, 0.14);
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      color: #86efac;
-      box-shadow: var(--glow-success);
-    }
-
-    .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--success);
-    }
-
-    .controls-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    select {
-      font-family: "Cairo", "Tajawal", sans-serif;
-      font-size: 0.92rem;
-      font-weight: 700;
-      background: #0b1120;
-      color: var(--text-main);
-      border: 1px solid var(--border-soft);
-      border-radius: 12px;
-      padding: 9px 14px;
-      cursor: pointer;
-    }
-
-    select:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
-    }
-
-    .btn {
-      font-family: "Cairo", "Tajawal", sans-serif;
-      font-size: 0.94rem;
-      font-weight: 700;
-      border: 1px solid transparent;
-      border-radius: 12px;
-      padding: 10px 18px;
-      cursor: pointer;
-      transition: transform 0.16s ease, box-shadow 0.22s ease, background-color 0.2s ease, border-color 0.2s ease;
-    }
-
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, #0ea5e9, #2563eb);
-      color: #ffffff;
-      box-shadow: var(--glow-primary);
-    }
-
-    .btn-primary:hover,
-    .btn-primary:focus-visible {
-      box-shadow: 0 0 24px rgba(56, 189, 248, 0.78), 0 0 44px rgba(37, 99, 235, 0.45);
-      transform: translateY(-1px);
-      outline: none;
-    }
-
-    .btn-vip {
-      background: rgba(245, 158, 11, 0.16);
-      color: #fde68a;
-      border-color: rgba(245, 158, 11, 0.5);
-    }
-
-    .btn-vip:hover,
-    .btn-vip:focus-visible,
-    .btn-vip.active {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #090d16;
-      box-shadow: var(--glow-vip);
-      transform: translateY(-1px);
-      outline: none;
-    }
-
-    .btn-save {
-      background: rgba(34, 197, 94, 0.16);
-      color: #bbf7d0;
-      border-color: rgba(34, 197, 94, 0.45);
-    }
-
-    .btn-save:hover,
-    .btn-save:focus-visible {
-      background: rgba(34, 197, 94, 0.26);
-      box-shadow: var(--glow-success);
-      transform: translateY(-1px);
-      outline: none;
-    }
-
-    .btn-ghost {
-      background: rgba(30, 41, 59, 0.78);
-      color: var(--text-main);
-      border-color: var(--border-soft);
-    }
-
-    .btn-ghost:hover,
-    .btn-ghost:focus-visible {
-      border-color: var(--accent);
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
-      outline: none;
-    }
-
-    .vip-presets {
-      display: none;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 12px;
-      margin-bottom: 14px;
-      border-radius: 14px;
-      background: rgba(245, 158, 11, 0.08);
-      border: 1px solid rgba(245, 158, 11, 0.32);
-    }
-
-    .vip-presets.visible {
-      display: flex;
-    }
-
-    .preset-chip {
-      font-family: "Cairo", "Tajawal", sans-serif;
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 7px 12px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.9);
-      color: #fde68a;
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      cursor: pointer;
-    }
-
-    .preset-chip:hover {
-      box-shadow: 0 0 14px rgba(245, 158, 11, 0.4);
-    }
-
-    .chat-box {
-      background: rgba(8, 13, 23, 0.82);
-      border: 1px solid var(--border-soft);
-      border-radius: 16px;
-      padding: 16px;
-      min-height: 310px;
-      max-height: 450px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .msg {
-      max-width: 85%;
-      padding: 12px 16px;
-      border-radius: 14px;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-      font-size: 0.98rem;
-    }
-
-    .msg-user {
-      align-self: flex-start;
-      background: var(--bg-bubble-user);
-      color: #ffffff;
-      border-bottom-right-radius: 4px;
-    }
-
-    .msg-ai {
-      align-self: flex-end;
-      background: var(--bg-bubble-ai);
-      border: 1px solid var(--border-soft);
-      color: var(--text-main);
-      border-bottom-left-radius: 4px;
-    }
-
-    .msg-error {
-      align-self: center;
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.45);
-      color: #fecaca;
-    }
-
-    .composer {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    textarea {
-      width: 100%;
-      min-height: 105px;
-      resize: vertical;
-      border-radius: 14px;
-      border: 1px solid var(--border-soft);
-      background: #0b1120;
-      color: var(--text-main);
-      font-family: "Cairo", "Tajawal", sans-serif;
-      font-size: 1rem;
-      padding: 13px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    textarea:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
-    }
-
-    .footer-bar {
-      margin-top: 10px;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-  </style>
-</head>
-<body>
-  <div class="studio-shell">
-    <header class="top-bar">
-      <div class="brand-box">
-        <h1>استوديو سند الموحد</h1>
-        <p>منظومة سند — مساعدات الذكاء الاصطناعي، الرسائل، المكالمات، الراديو، وخدمة VIP</p>
-      </div>
-      <div class="status-pill">
-        <span class="status-dot"></span>
-        <span id="statusText">جاهز للتشغيل</span>
-      </div>
-    </header>
-
-    <div class="controls-bar">
-      <label for="domainSelect" style="font-weight: 700; color: var(--text-muted);">المجال:</label>
-      <select id="domainSelect">
-        <option value="general">المساعد العام لمنظومة سند</option>
-        <option value="messaging">الرسائل والمراسلات</option>
-        <option value="calls">المكالمات والصوتيات</option>
-        <option value="radio">راديو سند والإنتاج الإذاعي</option>
-        <option value="security">الأمن والحماية الفنية</option>
-        <option value="operations">الإدارة والتشغيل</option>
-      </select>
-
-      <button type="button" class="btn btn-vip" id="vipToggleBtn">وضع VIP</button>
-      <button type="button" class="btn btn-save" id="saveSessionBtn">حفظ المحادثة</button>
-      <button type="button" class="btn btn-ghost" id="exportBtn">تصدير نصي</button>
-      <button type="button" class="btn btn-ghost" id="clearChatBtn">مسح المحادثة</button>
-    </div>
-
-    <div class="vip-presets" id="vipPresets">
-      <button type="button" class="preset-chip" data-prompt="لخّص الموقف التشغيلي لمنظومة سند في نقاط تنفيذية واضحة ومباشرة.">ملخص تنفيذي VIP</button>
-      <button type="button" class="preset-chip" data-prompt="صِغ رسالة رسمية مختصرة وعالية الوضوح تناسب الإرسال على الشبكات الضعيفة.">رسالة عالية الوضوح</button>
-      <button type="button" class="preset-chip" data-prompt="أعدّ محاور مكالمة مركّزة مع نقاط متابعة واضحة ومحددة.">محاور مكالمة مركّزة</button>
-      <button type="button" class="preset-chip" data-prompt="اقترح خطة تحسين سريعة للسرعة والأمان والاستقرار في استوديو سند.">تحسين السرعة والأمان</button>
-    </div>
-
-    <div class="chat-box" id="chatBox" aria-live="polite">
-      <div class="msg msg-ai">أهلاً بك في استوديو سند الموحد. اختر المجال المناسب أو فعّل وضع VIP ثم اكتب رسالتك في الأسفل.</div>
-    </div>
-
-    <form class="composer" id="chatForm">
-      <textarea
-        id="promptInput"
-        placeholder="اكتب رسالتك أو مهمتك هنا..."
-        maxlength="4000"
-        required
-      ></textarea>
-      <div class="controls-bar" style="margin-bottom: 0;">
-        <button type="submit" class="btn btn-primary" id="sendBtn">إرسال إلى المساعد</button>
-      </div>
-    </form>
-
-    <div class="footer-bar">
-      <span id="netHint">وضع متوازن للسرعة والاتصالات الضعيفة</span>
-      <span id="saveIndicator">لم يتم حفظ نسخة حديثة بعد</span>
-    </div>
-  </div>
-
-  <script>
-    const STORAGE_KEY = "sanad_studio_vip_chat_v3";
-    const chatBox = document.getElementById("chatBox");
-    const chatForm = document.getElementById("chatForm");
-    const promptInput = document.getElementById("promptInput");
-    const domainSelect = document.getElementById("domainSelect");
-    const vipToggleBtn = document.getElementById("vipToggleBtn");
-    const vipPresets = document.getElementById("vipPresets");
-    const sendBtn = document.getElementById("sendBtn");
-    const saveSessionBtn = document.getElementById("saveSessionBtn");
-    const exportBtn = document.getElementById("exportBtn");
-    const clearChatBtn = document.getElementById("clearChatBtn");
-    const saveIndicator = document.getElementById("saveIndicator");
-    const statusText = document.getElementById("statusText");
-    const netHint = document.getElementById("netHint");
-
-    let vipActive = false;
-
-    function setVipMode(enabled) {
-      vipActive = Boolean(enabled);
-      document.body.classList.toggle("vip-mode", vipActive);
-      vipToggleBtn.classList.toggle("active", vipActive);
-      vipPresets.classList.toggle("visible", vipActive);
-      vipToggleBtn.textContent = vipActive ? "وضع VIP مفعّل" : "وضع VIP";
-    }
-
-    function updateNetworkHint() {
-      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      if (navigator.onLine === false) {
-        netHint.textContent = "لا يوجد اتصال حالي بالإنترنت";
-        return;
-      }
-      if (conn && conn.effectiveType && (conn.effectiveType.includes("2g") || conn.effectiveType === "slow-2g")) {
-        netHint.textContent = "اتصال منخفض السرعة — تم تفعيل الوضع الخفيف";
-      } else {
-        netHint.textContent = "وضع متوازن للسرعة والاتصالات الضعيفة";
-      }
-    }
-
-    function appendMessage(text, type = "ai") {
-      const div = document.createElement("div");
-      div.className = `msg msg-${type}`;
-      div.textContent = text;
-      chatBox.appendChild(div);
-      chatBox.scrollTop = chatBox.scrollHeight;
-    }
-
-    function getRecentHistory() {
-      const nodes = Array.from(chatBox.querySelectorAll(".msg-user, .msg-ai")).slice(-6);
-      return nodes.map((el) => ({
-        role: el.classList.contains("msg-user") ? "user" : "assistant",
-        text: el.textContent.slice(0, 1000),
-      }));
-    }
-
-    function loadSavedChat() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.messages) && parsed.messages.length > 0) {
-          chatBox.innerHTML = "";
-          parsed.messages.forEach((item) => {
-            if (item && typeof item.text === "string") {
-              appendMessage(item.text, item.type || "ai");
-            }
-          });
-          if (parsed.domain) {
-            domainSelect.value = parsed.domain;
-          }
-          if (typeof parsed.vip === "boolean") {
-            setVipMode(parsed.vip);
-          }
-          saveIndicator.textContent = "تم استعادة المحادثة المحفوظة";
-        }
-      } catch (_) {}
-    }
-
-    vipToggleBtn.addEventListener("click", () => {
-      setVipMode(!vipActive);
+// دالة مساعدة لإرسال صفحة الاستوديو بأمان
+function sendStudioHtml(req, res) {
+  if (!fs.existsSync(studioHtmlPath)) {
+    return res.status(404).json({
+      ok: false,
+      error: "ملف studio.html غير موجود على السيرفر.",
+      expectedPath: studioHtmlPath,
     });
+  }
 
-    vipPresets.querySelectorAll(".preset-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        promptInput.value = chip.getAttribute("data-prompt") || "";
-        promptInput.focus();
+  return res.sendFile(studioHtmlPath, (err) => {
+    if (err && !res.headersSent) {
+      res.status(500).json({
+        ok: false,
+        error: "تعذر إرسال صفحة الاستوديو.",
       });
+    }
+  });
+}
+
+// خدمة الملفات الثابتة داخل مجلد studio (مثل CSS و JS والصور)
+app.use("/studio", express.static(studioDir));
+
+// مسارات الاستوديو المباشرة
+app.get(["/studio", "/studio/studio.html"], sendStudioHtml);
+
+// المسارات الأساسية للسيرفر
+app.get("/", (req, res) => {
+  res.json({
+    ok: true,
+    service: "sanad-studio-server",
+    studioUrl: "/studio/studio.html",
+  });
+});
+
+app.get("/admin", (req, res) => {
+  res.json({
+    ok: true,
+    route: "/admin",
+  });
+});
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    ok: true,
+    status: "healthy",
+    uptime: process.uptime(),
+  });
+});
+
+app.post("/api/gemini/chat", async (req, res) => {
+  const { message } = req.body || {};
+
+  if (!message || typeof message !== "string") {
+    return res.status(400).json({
+      ok: false,
+      error: "حقل message مطلوب.",
     });
+  }
 
-    saveSessionBtn.addEventListener("click", () => {
-      const messages = Array.from(chatBox.querySelectorAll(".msg")).map((el) => ({
-        text: el.textContent,
-        type: el.classList.contains("msg-user")
-          ? "user"
-          : el.classList.contains("msg-error")
-          ? "error"
-          : "ai",
-      }));
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({ domain: domainSelect.value, vip: vipActive, messages })
-      );
-      saveIndicator.textContent = "تم حفظ المحادثة بنجاح";
-    });
+  return res.json({
+    ok: true,
+    reply: `تم استلام الرسالة: ${message}`,
+  });
+});
 
-    exportBtn.addEventListener("click", () => {
-      const lines = Array.from(chatBox.querySelectorAll(".msg")).map((el) => {
-        const sender = el.classList.contains("msg-user") ? "أنت" : "المساعد";
-        return `${sender}: ${el.textContent}`;
-      });
-      const blob = new Blob([lines.join("\n\n")], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "sanad-studio-session.txt";
-      a.click();
-      URL.revokeObjectURL(url);
-      saveIndicator.textContent = "تم تصدير نسخة نصية من الجلسة";
-    });
+// معالج المسارات غير الموجودة (يجب أن يبقى في النهاية بعد كل المسارات)
+app.use((req, res) => {
+  res.status(404).json({
+    ok: false,
+    error: "المسار المطلوب غير متوفر على السيرفر.",
+    availableRoutes: [
+      "/",
+      "/admin",
+      "/api/health",
+      "/api/gemini/chat",
+      "/studio",
+      "/studio/studio.html",
+    ],
+  });
+});
 
-    clearChatBtn.addEventListener("click", () => {
-      localStorage.removeItem(STORAGE_KEY);
-      chatBox.innerHTML = "";
-      appendMessage("تم مسح المحادثة. يمكنك البدء من جديد في أي مجال.", "ai");
-      saveIndicator.textContent = "تم مسح النسخة المحفوظة";
-    });
-
-    chatForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const message = promptInput.value.trim();
-      if (!message) return;
-
-      const history = getRecentHistory();
-      const systemInstruction = vipActive
-        ? "وضع VIP نشط: قدّم إجابة دقيقة ومنظمة وعالية الأولوية بنقاط واضحة وخلاصة عملية مباشرة."
-        : "";
-
-      appendMessage(message, "user");
-      promptInput.value = "";
-      sendBtn.disabled = true;
-      statusText.textContent = vipActive ? "جاري المعالجة (VIP)..." : "جاري المعالجة...";
-
-      try {
-        const res = await fetch("/api/gemini/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message,
-            domain: domainSelect.value,
-            history,
-            systemInstruction,
-          }),
-        });
-
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          appendMessage(data.error || "تعذر إتمام الطلب من السيرفر.", "error");
-        } else {
-          appendMessage(data.reply, "ai");
-        }
-      } catch (_) {
-        appendMessage("تعذر الاتصال بالسيرفر، يرجى التحقق من الشبكة والمحاولة مرة أخرى.", "error");
-      } finally {
-        sendBtn.disabled = false;
-        statusText.textContent = "جاهز للتشغيل";
-        updateNetworkHint();
-      }
-    });
-
-    window.addEventListener("online", updateNetworkHint);
-    window.addEventListener("offline", updateNetworkHint);
-    updateNetworkHint();
-    loadSavedChat();
-  </script>
-</body>
-</html>
+// بدء تشغيل السيرفر
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+  console.log(`Studio path: ${studioHtmlPath}`);
+});

@@ -1,6 +1,7 @@
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const app = express();
 
@@ -15,6 +16,125 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: "8mb" }));
+
+const STUDIO_ADMIN_PASSCODE = String(process.env.STUDIO_ADMIN_PASSCODE || "").trim();
+const STUDIO_AUTH_COOKIE = "sanad_studio_auth";
+
+function getExpectedAuthToken() {
+  if (!STUDIO_ADMIN_PASSCODE) return "";
+  return crypto
+    .createHmac("sha256", STUDIO_ADMIN_PASSCODE)
+    .update("sanad-unified-studio-session-v1")
+    .digest("hex");
+}
+
+function parseCookies(req) {
+  const header = String(req.headers?.cookie || "");
+  const out = {};
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      out[k] = decodeURIComponent(v);
+    }
+  }
+  return out;
+}
+
+function safeEqualText(a, b) {
+  const bufA = Buffer.from(String(a || ""), "utf8");
+  const bufB = Buffer.from(String(b || ""), "utf8");
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function isStudioAuthenticated(req) {
+  if (!STUDIO_ADMIN_PASSCODE) return true;
+  const cookies = parseCookies(req);
+  const expected = getExpectedAuthToken();
+  if (safeEqualText(cookies[STUDIO_AUTH_COOKIE], expected)) {
+    return true;
+  }
+  const headerCode = String(
+    req.headers["x-studio-passcode"] || req.body?.passcode || ""
+  ).trim();
+  return safeEqualText(headerCode, STUDIO_ADMIN_PASSCODE);
+}
+
+app.post("/api/studio/auth", (req, res) => {
+  if (!STUDIO_ADMIN_PASSCODE) {
+    return res.status(200).json({ ok: true, protected: false });
+  }
+  const passcode = String(req.body?.passcode || "").trim();
+  if (!safeEqualText(passcode, STUDIO_ADMIN_PASSCODE)) {
+    return res.status(401).json({ ok: false, error: "رمز الدخول غير صحيح." });
+  }
+  const token = getExpectedAuthToken();
+  res.setHeader(
+    "Set-Cookie",
+    `${STUDIO_AUTH_COOKIE}=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400`
+  );
+  return res.status(200).json({ ok: true, protected: true });
+});
+
+app.use((req, res, next) => {
+  if (!STUDIO_ADMIN_PASSCODE) return next();
+  if (req.path === "/api/health" || req.path === "/api/studio/auth") {
+    return next();
+  }
+  if (isStudioAuthenticated(req)) {
+    return next();
+  }
+  if (req.path.startsWith("/api/")) {
+    return res.status(401).json({ ok: false, error: "يتطلب رمز دخول الاستوديو." });
+  }
+  return res.status(401).type("text/html; charset=utf-8").send(`<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>دخول استوديو سند الموحد</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}
+    .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:24px;width:100%;max-width:380px}
+    h2{margin:0 0 12px;font-size:18px}
+    p{margin:0 0 16px;color:#9fb2cc;font-size:14px;line-height:1.5}
+    input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #2d4268;background:#0b1220;color:#fff;font-size:15px;margin-bottom:12px}
+    button{width:100%;padding:10px 14px;border-radius:8px;border:0;background:#1d6fe8;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+    .err{color:#ff7b7b;font-size:13px;margin-top:10px;min-height:18px}
+  </style>
+</head>
+<body>
+  <form class="card" id="loginForm">
+    <h2>استوديو سند الموحد</h2>
+    <p>أدخل رمز الدخول الإداري لفتح الاستوديو.</p>
+    <input type="password" id="passcode" placeholder="رمز الدخول" autocomplete="current-password" required />
+    <button type="submit">دخول</button>
+    <div class="err" id="errMsg"></div>
+  </form>
+  <script>
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById("errMsg");
+      errEl.textContent = "";
+      const passcode = document.getElementById("passcode").value;
+      const r = await fetch("/api/studio/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passcode })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok && data.ok) {
+        location.reload();
+      } else {
+        errEl.textContent = data.error || "تعذر التحقق من الرمز.";
+      }
+    });
+  </script>
+</body>
+</html>`);
+});
 
 const studioRootDir = path.join(__dirname, "..");
 const studioWebDir = path.join(studioRootDir, "studio-web");
@@ -49,6 +169,7 @@ app.get("/api/health", (req, res) => {
     ok: true,
     app: "sanad-unified-studio",
     isolated: true,
+    passcodeProtected: Boolean(STUDIO_ADMIN_PASSCODE),
     geminiConfigured: geminiReady,
     uptime: process.uptime(),
     timestamp: new Date().toISOString(),

@@ -21,9 +21,10 @@ const ROOT_DIR = resolveRepoRoot();
 const PUBLIC_DIR = path.join(ROOT_DIR, 'studio-web');
 const CLIENT_DIR = path.join(ROOT_DIR, 'client-web');
 const WORKSPACE_DIR = path.join(ROOT_DIR, 'workspace');
+const STUDIO_SNAPSHOTS_DIR = path.join(WORKSPACE_DIR, 'studio-snapshots');
 const BACKUPS_DIR = path.join(ROOT_DIR, 'sanad-backups');
 const STUDIO_STATE_FILE = path.join(WORKSPACE_DIR, 'sanad-studio-state.json');
-const MAX_BACKUPS_TO_KEEP = 25;
+const MAX_BACKUPS_TO_KEEP = 30;
 
 const guardPathCandidates = [
   path.join(ROOT_DIR, 'sanad-guard', 'guard-core.js'),
@@ -32,6 +33,32 @@ const guardPathCandidates = [
 ];
 const resolvedGuardPath = guardPathCandidates.find((p) => fs.existsSync(p));
 const { createGuardCore } = require(resolvedGuardPath || guardPathCandidates[0]);
+
+const selfTestCandidates = [
+  path.join(ROOT_DIR, 'sanad-guard', 'self-test.js'),
+  path.join(__dirname, 'sanad-guard', 'self-test.js'),
+  path.join(path.resolve(__dirname, '..'), 'sanad-guard', 'self-test.js')
+];
+const resolvedSelfTestPath = selfTestCandidates.find((p) => fs.existsSync(p));
+let runSanadSelfTestFn = null;
+if (resolvedSelfTestPath) {
+  try {
+    ({ runSanadSelfTest: runSanadSelfTestFn } = require(resolvedSelfTestPath));
+  } catch (_) {}
+}
+
+const repoAuditCandidates = [
+  path.join(ROOT_DIR, 'sanad-guard', 'repo-audit.js'),
+  path.join(__dirname, 'sanad-guard', 'repo-audit.js'),
+  path.join(path.resolve(__dirname, '..'), 'sanad-guard', 'repo-audit.js')
+];
+const resolvedRepoAuditPath = repoAuditCandidates.find((p) => fs.existsSync(p));
+let buildRepoAuditReportFn = null;
+if (resolvedRepoAuditPath) {
+  try {
+    ({ buildRepoAuditReport: buildRepoAuditReportFn } = require(resolvedRepoAuditPath));
+  } catch (_) {}
+}
 
 const sanadGuard = createGuardCore({
   baseDir: ROOT_DIR,
@@ -58,31 +85,44 @@ function ensureDir(dirPath) {
 }
 
 ensureDir(WORKSPACE_DIR);
+ensureDir(STUDIO_SNAPSHOTS_DIR);
 ensureDir(BACKUPS_DIR);
+ensureDir(CLIENT_DIR);
+
+function pruneOldFiles(dirPath, keepCount) {
+  try {
+    const files = fs.readdirSync(dirPath)
+      .filter((f) => !f.startsWith('.'))
+      .sort();
+    if (files.length > keepCount) {
+      const toRemove = files.slice(0, files.length - keepCount);
+      for (const oldFile of toRemove) {
+        try {
+          fs.unlinkSync(path.join(dirPath, oldFile));
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+}
 
 function createAutoBackup(tagName, dataObjOrText, ext = '.json') {
   try {
     ensureDir(BACKUPS_DIR);
+    ensureDir(STUDIO_SNAPSHOTS_DIR);
     const safeTag = String(tagName || 'snapshot').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const backupFile = path.join(BACKUPS_DIR, `${stamp}_${safeTag}${ext}`);
+    const fileName = `${stamp}_${safeTag}${ext}`;
+    const backupFile = path.join(BACKUPS_DIR, fileName);
+    const studioCopyFile = path.join(STUDIO_SNAPSHOTS_DIR, fileName);
     const payload = typeof dataObjOrText === 'string'
       ? dataObjOrText
       : JSON.stringify(dataObjOrText, null, 2);
 
     fs.writeFileSync(backupFile, payload, 'utf8');
+    fs.writeFileSync(studioCopyFile, payload, 'utf8');
 
-    const allFiles = fs.readdirSync(BACKUPS_DIR)
-      .filter((f) => !f.startsWith('.'))
-      .sort();
-    if (allFiles.length > MAX_BACKUPS_TO_KEEP) {
-      const toRemove = allFiles.slice(0, allFiles.length - MAX_BACKUPS_TO_KEEP);
-      for (const oldFile of toRemove) {
-        try {
-          fs.unlinkSync(path.join(BACKUPS_DIR, oldFile));
-        } catch (_) {}
-      }
-    }
+    pruneOldFiles(BACKUPS_DIR, MAX_BACKUPS_TO_KEEP);
+    pruneOldFiles(STUDIO_SNAPSHOTS_DIR, MAX_BACKUPS_TO_KEEP);
     return backupFile;
   } catch (err) {
     console.warn('Auto backup warning:', err && err.message ? err.message : err);
@@ -122,7 +162,7 @@ function serveStaticFile(filePath, res) {
   });
 }
 
-function readBody(req, maxBytes = 1048576) {
+function readBody(req, maxBytes = 2097152) {
   return new Promise((resolve, reject) => {
     let total = 0;
     const chunks = [];
@@ -151,18 +191,62 @@ function buildAdminHtml() {
 <body style="font-family:sans-serif;background:#0e161c;color:#e6eff2;margin:0;padding:16px;">
   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#17242d;padding:14px;border-radius:12px;">
     <div>
-      <strong>شاشة الإدارة المعزولة</strong> — معاينة العملاء وإدارة الصلاحيات دون المساس بالعملاء المباشرين
+      <strong>شاشة الإدارة المعزولة</strong> — معاينة العملاء والفحص الآلي ومطابقة الملفات والترحيل الآمن دون تعطيل العملاء
     </div>
-    <div style="display:flex;gap:8px;">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
       <a href="/studio" style="background:#237a69;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;">الاستوديو</a>
       <a href="/preview/client" target="_blank" rel="noopener" style="background:#1d5b69;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;">معاينة شاشة العملاء</a>
       <a href="/client" target="_blank" rel="noopener" style="background:#293c49;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;">شاشة العملاء الحية</a>
     </div>
   </div>
+
+  <div style="margin-top:14px;background:#17242d;padding:14px;border-radius:12px;">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+      <input id="adm-pin" type="password" placeholder="رمز الإدارة" style="background:#111b22;color:#fff;border:1px solid #2b404e;padding:8px 10px;border-radius:8px;">
+      <button onclick="runSelfTestNow()" style="background:#237a69;color:#fff;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;">فحص آلي شامل الآن</button>
+      <button onclick="loadRepoAuditNow()" style="background:#1d5b69;color:#fff;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;">تقرير مطابقة الملفات والمجلدات</button>
+    </div>
+    <pre id="adm-test-out" style="background:#0e161c;color:#8fd8c7;padding:10px;border-radius:8px;font-size:12px;overflow:auto;max-height:200px;">جاهز لتشغيل الفحص الآلي أو عرض تقرير مطابقة المستودع...</pre>
+  </div>
+
   <div style="margin-top:16px;background:#17242d;padding:12px;border-radius:12px;">
     <div style="margin-bottom:8px;font-size:14px;color:#8fd8c7;">معاينة شاشة العملاء في إطار اختبار معزول (Sandbox Preview):</div>
-    <iframe src="/preview/client" style="width:100%;height:560px;border:1px solid #2b404e;border-radius:10px;background:#111b22;"></iframe>
+    <iframe src="/preview/client" style="width:100%;height:540px;border:1px solid #2b404e;border-radius:10px;background:#111b22;"></iframe>
   </div>
+
+  <script>
+    async function runSelfTestNow() {
+      const adminPin = document.getElementById('adm-pin').value.trim();
+      const out = document.getElementById('adm-test-out');
+      out.textContent = 'جاري تنفيذ الفحص الآلي...';
+      try {
+        const res = await fetch('/api/admin/run-self-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ adminPin })
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        out.textContent = 'تعذر إتمام الفحص: ' + e.message;
+      }
+    }
+
+    async function loadRepoAuditNow() {
+      const adminPin = document.getElementById('adm-pin').value.trim();
+      const out = document.getElementById('adm-test-out');
+      out.textContent = 'جاري إعداد تقرير مطابقة الملفات والمجلدات...';
+      try {
+        const headers = {};
+        if (adminPin) headers['x-sanad-admin-pin'] = adminPin;
+        const res = await fetch('/api/admin/repo-audit', { headers });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        out.textContent = 'تعذر جلب تقرير المطابقة: ' + e.message;
+      }
+    }
+  </script>
 </body>
 </html>`;
 }
@@ -218,13 +302,15 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/health' || pathname === '/health') {
     const backupFiles = fs.existsSync(BACKUPS_DIR) ? fs.readdirSync(BACKUPS_DIR) : [];
+    const snapshotFiles = fs.existsSync(STUDIO_SNAPSHOTS_DIR) ? fs.readdirSync(STUDIO_SNAPSHOTS_DIR) : [];
     sendJson(res, 200, {
       ok: true,
       service: 'SANAD Unified Studio & Guarded Server',
-      version: '28.1.0',
+      version: '28.3.0',
       author: 'Dr. Eng. Abdullah Assedo',
       guardLoaded: Boolean(sanadGuard),
       backupsCount: backupFiles.length,
+      studioSnapshotsCount: snapshotFiles.length,
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString()
     });
@@ -264,6 +350,50 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       sendJson(res, 400, { ok: false, error: err.message });
     }
+    return;
+  }
+
+  if (pathname === '/api/admin/run-self-test' && req.method === 'POST') {
+    try {
+      const raw = await readBody(req);
+      const body = JSON.parse(raw || '{}');
+      const auth = sanadGuard.authorize(req, body, ['admin']);
+      if (!auth.ok) {
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لتشغيل الفحص الآلي' });
+        return;
+      }
+      const pinToUse = String(body.adminPin || process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088').trim();
+      const originUrl = `http://127.0.0.1:${PORT}`;
+      const result = typeof runSanadSelfTestFn === 'function'
+        ? await runSanadSelfTestFn({ baseUrl: originUrl, adminPin: pinToUse })
+        : {
+            ok: true,
+            checks: [
+              { name: 'Guard Core Active', ok: Boolean(sanadGuard) },
+              { name: 'Backups Dir Ready', ok: fs.existsSync(BACKUPS_DIR) }
+            ]
+          };
+      createAutoBackup('self-test-report', result, '.json');
+      sendJson(res, 200, Object.assign({ ok: true }, result));
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/admin/repo-audit' && req.method === 'GET') {
+    const auth = sanadGuard.authorize(req, null, ['admin']);
+    if (!auth.ok) {
+      sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لعرض تقرير مطابقة المستودع' });
+      return;
+    }
+    if (typeof buildRepoAuditReportFn !== 'function') {
+      sendJson(res, 500, { ok: false, error: 'تعذر تحميل sanad-guard/repo-audit.js' });
+      return;
+    }
+    const auditReport = buildRepoAuditReportFn(ROOT_DIR);
+    createAutoBackup('repo-audit-report', auditReport, '.json');
+    sendJson(res, 200, auditReport);
     return;
   }
 
@@ -325,6 +455,55 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(fullPath, contentStr, 'utf8');
       createAutoBackup(`ws-${path.basename(relPath)}`, contentStr, '.txt');
       sendJson(res, 200, { ok: true, savedPath: relPath });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/client/promote' && req.method === 'POST') {
+    try {
+      const raw = await readBody(req);
+      const body = JSON.parse(raw || '{}');
+      const auth = sanadGuard.authorize(req, body, ['admin']);
+      if (!auth.ok) {
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة المعتمدة مطلوبة للترحيل إلى شاشة العملاء' });
+        return;
+      }
+
+      const liveClientFile = path.join(CLIENT_DIR, 'index.html');
+      if (fs.existsSync(liveClientFile)) {
+        createAutoBackup('client-before-promote', fs.readFileSync(liveClientFile, 'utf8'), '.html');
+      }
+
+      let nextHtml = '';
+      if (typeof body.html === 'string' && body.html.trim()) {
+        const htmlSafety = sanadGuard.inspectPayloadSafety(body.html);
+        if (!htmlSafety.safe) {
+          sendJson(res, 400, { ok: false, error: htmlSafety.reason });
+          return;
+        }
+        nextHtml = body.html;
+      } else if (typeof body.workspaceFile === 'string' && body.workspaceFile.trim()) {
+        const safeRel = String(body.workspaceFile).replace(/^\/+/, '').replace(/\.\./g, '');
+        const candidatePath = path.join(WORKSPACE_DIR, safeRel);
+        if (!candidatePath.startsWith(WORKSPACE_DIR) || !fs.existsSync(candidatePath)) {
+          sendJson(res, 404, { ok: false, error: 'الملف المحدد في مساحة العمل غير موجود' });
+          return;
+        }
+        nextHtml = fs.readFileSync(candidatePath, 'utf8');
+      } else {
+        sendJson(res, 400, { ok: false, error: 'يجب تحديد html أو workspaceFile معتمد للترحيل' });
+        return;
+      }
+
+      fs.writeFileSync(liveClientFile, nextHtml, 'utf8');
+      createAutoBackup('client-after-promote', nextHtml, '.html');
+      sendJson(res, 200, {
+        ok: true,
+        promotedAt: new Date().toISOString(),
+        target: '/client'
+      });
     } catch (err) {
       sendJson(res, 500, { ok: false, error: err.message });
     }
@@ -440,5 +619,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[SANAD Unified Studio v28.1.0] Running on port ${PORT}`);
+  console.log(`[SANAD Unified Studio v28.3.0] Running on port ${PORT}`);
 });

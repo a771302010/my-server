@@ -5,8 +5,24 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
-const PUBLIC_DIR = path.join(__dirname, '..', 'studio-web');
-const WORKSPACE_DIR = path.join(__dirname, '..', 'workspace');
+const ROOT_DIR = path.resolve(__dirname, '..');
+const PUBLIC_DIR = path.join(ROOT_DIR, 'studio-web');
+const CLIENT_DIR = path.join(ROOT_DIR, 'client-web');
+const WORKSPACE_DIR = path.join(ROOT_DIR, 'workspace');
+const STUDIO_STATE_FILE = path.join(WORKSPACE_DIR, 'sanad-studio-state.json');
+
+const guardPathCandidates = [
+  path.join(ROOT_DIR, 'sanad-guard', 'guard-core.js'),
+  path.join(__dirname, 'sanad-guard', 'guard-core.js')
+];
+const resolvedGuardPath = guardPathCandidates.find((p) => fs.existsSync(p));
+const { createGuardCore } = require(resolvedGuardPath || guardPathCandidates[0]);
+
+const sanadGuard = createGuardCore({
+  baseDir: ROOT_DIR,
+  adminPin: process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088',
+  studioStatePath: STUDIO_STATE_FILE
+});
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -33,9 +49,17 @@ function sendJson(res, statusCode, payload) {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sanad-Admin-Pin, X-Sanad-Admin-Token'
   });
   res.end(JSON.stringify(payload, null, 2));
+}
+
+function sendHtml(res, statusCode, htmlStr) {
+  res.writeHead(statusCode, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(htmlStr);
 }
 
 function serveStaticFile(filePath, res) {
@@ -70,6 +94,59 @@ function readBody(req, maxBytes = 1048576) {
   });
 }
 
+function buildAdminHtml() {
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>شاشة الإدارة المعزولة - منظومة سند</title>
+</head>
+<body style="font-family:sans-serif;background:#0e161c;color:#e6eff2;margin:0;padding:16px;">
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#17242d;padding:14px;border-radius:12px;">
+    <div>
+      <strong>شاشة الإدارة المعزولة</strong> — معاينة العملاء وإدارة الصلاحيات دون المساس بالعملاء المباشرين
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a href="/studio" style="background:#237a69;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;">الاستوديو</a>
+      <a href="/preview/client" target="_blank" rel="noopener" style="background:#1d5b69;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;">معاينة شاشة العملاء</a>
+      <a href="/client" target="_blank" rel="noopener" style="background:#293c49;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;">شاشة العملاء الحية</a>
+    </div>
+  </div>
+  <div style="margin-top:16px;background:#17242d;padding:12px;border-radius:12px;">
+    <div style="margin-bottom:8px;font-size:14px;color:#8fd8c7;">معاينة شاشة العملاء في إطار اختبار معزول (Sandbox Preview):</div>
+    <iframe src="/preview/client" style="width:100%;height:560px;border:1px solid #2b404e;border-radius:10px;background:#111b22;"></iframe>
+  </div>
+</body>
+</html>`;
+}
+
+function buildClientPreviewHtml(isLiveClient = false) {
+  const liveClientFile = path.join(CLIENT_DIR, 'index.html');
+  if (fs.existsSync(liveClientFile)) {
+    return fs.readFileSync(liveClientFile, 'utf8');
+  }
+  const badgeText = isLiveClient
+    ? 'شاشة العملاء • تشغيل مستمر معزول عن تجارب الاستوديو والإدارة'
+    : 'وضع معاينة شاشة العملاء (قبل الترحيل النهائي)';
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${badgeText}</title>
+</head>
+<body style="font-family:sans-serif;background:#111b22;color:#e6eff2;margin:0;padding:20px;">
+  <div style="background:#17242d;border:1px solid #253845;padding:16px;border-radius:12px;">
+    <h2 style="margin:0 0 8px 0;color:#7ad7be;">${badgeText}</h2>
+    <p style="margin:0;color:#9eb3be;line-height:1.7;">
+      هذه الواجهة معزولة عن تعديلات الاستوديو والريسيفرات والإدارة؛ لا تتوقف أثناء التطوير أو التجربة، ولا يتم ترحيل أي تحديث إليها إلا بعد الفحص والمراجعة.
+    </p>
+  </div>
+</body>
+</html>`;
+}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(reqUrl.pathname);
@@ -78,7 +155,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sanad-Admin-Pin, X-Sanad-Admin-Token'
     });
     res.end();
     return;
@@ -87,9 +164,10 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/health' || pathname === '/health') {
     sendJson(res, 200, {
       ok: true,
-      service: 'SANAD Unified Studio',
+      service: 'SANAD Unified Studio & Guarded Server',
       version: '28.0.0',
       author: 'Dr. Eng. Abdullah Assedo',
+      guardLoaded: Boolean(sanadGuard),
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString()
     });
@@ -101,6 +179,7 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 200, {
       ok: true,
       workspaceFilesCount: files.length,
+      studioState: sanadGuard.getStudioState(),
       hasGithubTokenConfigured: Boolean(process.env.GITHUB_TOKEN),
       hasRenderHookConfigured: Boolean(process.env.RENDER_DEPLOY_HOOK_URL),
       timestamp: new Date().toISOString()
@@ -108,10 +187,58 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pathname === '/api/admin/login' && req.method === 'POST') {
+    try {
+      const raw = await readBody(req);
+      const body = JSON.parse(raw || '{}');
+      const session = sanadGuard.createSession(body.adminPin, body.role || 'admin');
+      if (!session) {
+        sendJson(res, 403, { ok: false, error: 'رمز الصلاحية غير صحيح' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, token: session.token, role: session.role, expiresAt: session.expiresAt });
+    } catch (err) {
+      sendJson(res, 400, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/studio/state' && req.method === 'GET') {
+    sendJson(res, 200, { ok: true, state: sanadGuard.getStudioState() });
+    return;
+  }
+
+  if (pathname === '/api/studio/state' && req.method === 'POST') {
+    try {
+      const raw = await readBody(req);
+      const body = JSON.parse(raw || '{}');
+      const auth = sanadGuard.authorize(req, body, ['admin', 'studio']);
+      if (!auth.ok) {
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الاستوديو أو الإدارة مطلوبة' });
+        return;
+      }
+      const nextState = sanadGuard.updateStudioState({
+        liveMode: body.liveMode,
+        activeStationId: body.activeStationId,
+        activeTrackIndex: body.activeTrackIndex,
+        notes: body.notes
+      });
+      sendJson(res, 200, { ok: true, state: nextState });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: err.message });
+    }
+    return;
+  }
+
   if (pathname === '/api/workspace/save' && req.method === 'POST') {
     try {
       const raw = await readBody(req);
       const body = JSON.parse(raw || '{}');
+      const auth = sanadGuard.authorize(req, body, ['admin', 'studio']);
+      if (!auth.ok) {
+        sendJson(res, auth.status, { ok: false, error: 'غير مصرح بحفظ ملفات مساحة العمل للعملاء' });
+        return;
+      }
       const relPath = String(body.path || '').replace(/^\/+/, '').replace(/\.\./g, '');
       if (!relPath) {
         sendJson(res, 400, { ok: false, error: 'Missing file path' });
@@ -127,8 +254,36 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pathname === '/client') {
+    sendHtml(res, 200, buildClientPreviewHtml(true));
+    return;
+  }
+
+  if (pathname === '/preview/client') {
+    sendHtml(res, 200, buildClientPreviewHtml(false));
+    return;
+  }
+
+  if (pathname === '/admin') {
+    const auth = sanadGuard.authorize(req, null, ['admin']);
+    if (!auth.ok && reqUrl.searchParams.get('preview') !== '1') {
+      sendHtml(res, 403, '<h3 style="font-family:sans-serif;direction:rtl;">مقيد بصلاحية الإدارة المعتمدة</h3>');
+      return;
+    }
+    sendHtml(res, 200, buildAdminHtml());
+    return;
+  }
+
+  if (pathname === '/studio') {
+    const studioIndex = path.join(PUBLIC_DIR, 'studio-v28-index.html');
+    if (fs.existsSync(studioIndex)) {
+      serveStaticFile(studioIndex, res);
+      return;
+    }
+  }
+
   const targetRel = pathname === '/' ? 'studio-v28-index.html' : pathname.replace(/^\/+/, '');
-  const safePath = path.normalize(targetRel).replace(/^(\.\.[/\])+/, '');
+  const safePath = path.normalize(targetRel).replace(/^(\.\.[\/\\])+/, '');
   const fullFilePath = path.join(PUBLIC_DIR, safePath);
 
   if (!fullFilePath.startsWith(PUBLIC_DIR)) {

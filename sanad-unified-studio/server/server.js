@@ -134,7 +134,8 @@ function buildSanadBrandHtml() {
   <style>
     :root{--bg:#070d18;--border:#22385e;--gold:#d9b36c;--accent:#2ec4b6;--text:#f1f5f9;--muted:#9fb2cc}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 15%,rgba(46,196,182,0.14),transparent 55%),radial-gradient(circle at 80% 85%,rgba(217,179,108,0.12),transparent 50%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
+    html,body{margin:0;padding:0;overflow-x:hidden;min-height:100vh}
+    body{display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 15%,rgba(46,196,182,0.14),transparent 55%),radial-gradient(circle at 80% 85%,rgba(217,179,108,0.12),transparent 50%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
     .shell{width:100%;max-width:460px;background:linear-gradient(180deg,rgba(16,29,52,0.96),rgba(10,19,36,0.98));border:1px solid var(--border);border-radius:20px;padding:30px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45)}
     .emblem{display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid rgba(217,179,108,0.45);background:rgba(217,179,108,0.08);color:var(--gold);font-size:30px;font-weight:800}
     .brand-title{margin:0;font-size:34px;font-weight:900;color:#f8fafc}
@@ -166,8 +167,8 @@ function buildStudioShellHtml() {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>استوديو سند الموحد — Sanad Unified Studio</title>
   <style>
-    body{font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb;margin:0;padding:24px}
-    .box{max-width:680px;margin:0 auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:24px}
+    html,body{margin:0;padding:0;overflow-x:hidden;font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb}
+    .box{max-width:680px;margin:24px auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:24px}
     h1{margin:0 0 8px;font-size:22px;color:#f8fafc}
     .en{color:#d9b36c;font-size:12px;letter-spacing:2px;margin-bottom:14px}
     p{color:#a8bdd6;line-height:1.7;margin:0 0 16px}
@@ -191,6 +192,7 @@ app.get("/api/health", (req, res) => {
     studioRouteReady: true,
     studioFilesApiReady: true,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
@@ -211,6 +213,7 @@ app.get("/api/admin/status", (req, res) => {
     port: Number(process.env.PORT || 3000),
     uptimeSeconds: Math.floor(process.uptime()),
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
@@ -226,6 +229,11 @@ async function callGeminiApi({ message, history, imageBase64, imageMimeType, api
   if (typeof fetch !== "function") {
     return { ok: false, status: 500, error: "بيئة Node لا تدعم fetch المباشر." };
   }
+
+  const hasArabic = /[\u0600-\u06FF]/.test(String(message || ""));
+  const systemInstructionText = hasArabic
+    ? "أنت مساعد تقني وهندسي لمنظومة سند. أجب دائماً باللغة العربية الفصحى الواضحة والدقيقة عندما يكتب المستخدم بالعربية."
+    : "You are a technical and engineering assistant for Sanad System. Reply clearly and concisely.";
 
   const parts = [];
   if (message) {
@@ -262,7 +270,10 @@ async function callGeminiApi({ message, history, imageBase64, imageMimeType, api
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents }),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstructionText }] },
+      contents,
+    }),
   });
   const data = await response.json();
   if (!response.ok) {
@@ -583,11 +594,12 @@ app.get("/admin", (req, res) => {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>الإدارة المركزية — منظومة سند</title>
   <style>
-    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8;margin:0;padding:16px}
+    html,body{margin:0;padding:0;overflow-x:hidden;font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8}
+    body{padding:16px}
     .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:18px;max-width:800px;margin:0 auto}
     h1{margin:0 0 8px;font-size:20px}
     p{margin:0 0 14px;color:#9fb2cc;font-size:14px;line-height:1.6}
-    .signals{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:12px;color:#cbd5e1}
+    .signals{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;font-size:12px;color:#cbd5e1}
     .sig{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #233859;border-radius:999px;padding:5px 10px}
     .dot-on{width:8px;height:8px;border-radius:50%;background:#22c55e}
     .nav-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}

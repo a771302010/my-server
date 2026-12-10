@@ -16,7 +16,7 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "8mb" }));
 
-// Block direct studio asset leaks while keeping /admin and admin audit/test endpoints active.
+// Block direct internal studio asset leaks while keeping /studio, /admin, and admin audit/test endpoints active.
 const blockedStudioPaths = [
   "/studio/studio.html",
   "/studio.html",
@@ -48,6 +48,13 @@ const onboardingCandidates = [
   path.join(rootDir, "onboarding.html"),
   path.join(publicDir, "index.html"),
   path.join(rootDir, "index.html"),
+];
+
+const studioCandidates = [
+  path.join(rootDir, "..", "studio-web", "studio.html"),
+  path.join(rootDir, "..", "studio-web", "studio-v28-index.html"),
+  path.join(repoRoot, "Sanad-studio-v27", "index.html"),
+  path.join(repoRoot, "sanad-studio.html"),
 ];
 
 function ensureDir(dirPath) {
@@ -126,6 +133,124 @@ function isAuthorizedAdmin(req, body = {}) {
   return Boolean(providedPin && providedPin === activeAdminPin);
 }
 
+function buildSanadBrandLandingHtml() {
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>سند — منظومة اتصال رقمية ذكية</title>
+  <style>
+    :root{
+      --bg:#070d18;
+      --border:#22385e;
+      --gold:#d9b36c;
+      --accent:#2ec4b6;
+      --text:#f1f5f9;
+      --muted:#9fb2cc;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+      background:
+        radial-gradient(circle at 50% 15%, rgba(46,196,182,0.14), transparent 55%),
+        radial-gradient(circle at 80% 85%, rgba(217,179,108,0.12), transparent 50%),
+        var(--bg);
+      color:var(--text);
+      font-family:system-ui,-apple-system,sans-serif;
+    }
+    .shell{
+      width:100%;
+      max-width:460px;
+      background:linear-gradient(180deg, rgba(16,29,52,0.96), rgba(10,19,36,0.98));
+      border:1px solid var(--border);
+      border-radius:20px;
+      padding:30px 24px;
+      text-align:center;
+      box-shadow:0 24px 60px rgba(0,0,0,0.45);
+    }
+    .emblem{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      width:68px;
+      height:68px;
+      border-radius:18px;
+      margin-bottom:14px;
+      border:1px solid rgba(217,179,108,0.45);
+      background:rgba(217,179,108,0.08);
+      color:var(--gold);
+      font-size:30px;
+      font-weight:800;
+    }
+    .brand-title{
+      margin:0;
+      font-size:34px;
+      font-weight:900;
+      color:#f8fafc;
+    }
+    .brand-en{
+      margin-top:4px;
+      font-size:12px;
+      letter-spacing:3px;
+      text-transform:uppercase;
+      color:var(--gold);
+      font-weight:700;
+    }
+    .tagline{
+      margin:14px 0 12px;
+      font-size:15px;
+      line-height:1.75;
+      color:var(--text);
+      font-weight:600;
+    }
+    .sub{
+      margin:0;
+      font-size:13px;
+      line-height:1.7;
+      color:var(--muted);
+    }
+    .status-pill{
+      margin-top:20px;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:7px 14px;
+      border-radius:999px;
+      font-size:12px;
+      color:#9ef3ea;
+      background:rgba(46,196,182,0.1);
+      border:1px solid rgba(46,196,182,0.28);
+    }
+    .dot{
+      width:8px;
+      height:8px;
+      border-radius:50%;
+      background:var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="emblem" aria-hidden="true">س</div>
+    <h1 class="brand-title">سند</h1>
+    <div class="brand-en">SANAD SYSTEM</div>
+    <p class="tagline">منظومة اتصال رقمية ذكية عابرة للحدود</p>
+    <p class="sub">اتصال آمن ومستقر عبر الفضاء الرقمي والأقمار الصناعية بهوية موحدة بلا حدود.</p>
+    <div class="status-pill">
+      <span class="dot"></span>
+      <span>المنظومة نشطة وجاهزة</span>
+    </div>
+  </main>
+</body>
+</html>`;
+}
+
 if (fs.existsSync(publicDir)) {
   app.use(express.static(publicDir, { index: false }));
 }
@@ -133,8 +258,9 @@ if (fs.existsSync(publicDir)) {
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     ok: true,
-    service: "sanad-client",
+    service: "sanad-system",
     adminRouteReady: true,
+    studioRouteReady: true,
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
@@ -146,7 +272,7 @@ app.get("/api/admin/repo-audit", (req, res) => {
   if (!isAuthorizedAdmin(req)) {
     return res.status(401).json({
       ok: false,
-      error: "صلاحية الإدارة مطلوبة لعرض تقرير المطابقة.",
+      error: "صلاحية الإدارة المركزية مطلوبة لعرض تقرير المطابقة.",
     });
   }
   if (typeof buildRepoAuditReportFn !== "function") {
@@ -165,7 +291,7 @@ app.post("/api/admin/run-self-test", async (req, res) => {
   if (!isAuthorizedAdmin(req, body)) {
     return res.status(401).json({
       ok: false,
-      error: "صلاحية الإدارة مطلوبة لتشغيل الفحص التلقائي.",
+      error: "صلاحية الإدارة المركزية مطلوبة لتشغيل الفحص التلقائي.",
     });
   }
   try {
@@ -197,7 +323,7 @@ app.get("/admin", (req, res) => {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>إدارة منظومة سند</title>
+  <title>الإدارة المركزية — منظومة سند</title>
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8;margin:0;padding:16px}
     .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:18px;max-width:760px;margin:0 auto}
@@ -212,7 +338,7 @@ app.get("/admin", (req, res) => {
 </head>
 <body>
   <div class="card">
-    <h1>لوحة إدارة سند — التحقق والمطابقة</h1>
+    <h1>الإدارة المركزية — منظومة سند</h1>
     <p>أدخل رمز الإدارة للتجربة ثم نفّذ تقرير المطابقة أو الفحص التلقائي بعد استقرار الاستوديو.</p>
     <div class="row">
       <input id="adminPinInput" type="password" placeholder="رمز الإدارة (مثلاً sanad أثناء التجربة)" />
@@ -258,32 +384,41 @@ app.get("/admin", (req, res) => {
 </html>`);
 });
 
-app.get(["/", "/onboarding", "/onboarding/*"], (req, res) => {
-  for (const candidate of onboardingCandidates) {
+app.get("/studio", (req, res) => {
+  for (const candidate of studioCandidates) {
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
       return res.sendFile(candidate);
     }
   }
-  return res.status(200).type("text/html; charset=utf-8").send(`<!doctype html>
+  return res.status(200).type("html; charset=utf-8").send(`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>سند — بوابة العملاء</title>
+  <title>استوديو سند الموحد</title>
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}
-    .box{background:#121c30;border:1px solid #243554;border-radius:14px;padding:24px;max-width:420px;width:100%;text-align:center}
+    .box{background:#121c30;border:1px solid #243554;border-radius:14px;padding:24px;max-width:460px;width:100%;text-align:center}
     h1{margin:0 0 10px;font-size:20px}
     p{margin:0;color:#9fb2cc;font-size:14px;line-height:1.6}
   </style>
 </head>
 <body>
   <div class="box">
-    <h1>تطبيق سند للعملاء</h1>
-    <p>بوابة العملاء جاهزة وتعمل بشكل مستقل عن الاستوديو.</p>
+    <h1>استوديو سند الموحد</h1>
+    <p>بيئة الاستوديو جاهزة لربط وتفعيل ملفات الإنتاج والمعاينة بشكل مستقل عن واجهة المستخدم.</p>
   </div>
 </body>
 </html>`);
+});
+
+app.get(["/", "/onboarding", "/onboarding/*"], (req, res) => {
+  for (const candidate of onboardingCandidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return res.sendFile(candidate);
+    }
+  }
+  return res.status(200).type("html; charset=utf-8").send(buildSanadBrandLandingHtml());
 });
 
 app.use((err, req, res, next) => {
@@ -295,5 +430,5 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Sanad client server running on port ${PORT}`);
+  console.log(`Sanad system server running on port ${PORT}`);
 });

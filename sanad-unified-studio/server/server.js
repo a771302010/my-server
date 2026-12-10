@@ -16,28 +16,6 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "8mb" }));
 
-// Block direct internal studio asset leaks while keeping /studio, /admin, and admin audit/test endpoints active.
-const blockedStudioPaths = [
-  "/studio/studio.html",
-  "/studio.html",
-  "/sanad-unified-studio/studio-web/studio.html",
-  "/api/studio",
-];
-
-app.use((req, res, next) => {
-  const reqPath = String(req.path || "").toLowerCase();
-  const isBlocked = blockedStudioPaths.some(
-    (blocked) => reqPath === blocked || reqPath.startsWith(blocked + "/")
-  );
-  if (isBlocked) {
-    return res.status(404).json({
-      ok: false,
-      error: "Not found",
-    });
-  }
-  return next();
-});
-
 const rootDir = __dirname;
 const repoRoot = path.resolve(rootDir, "..", "..");
 const publicDir = path.join(rootDir, "public");
@@ -133,7 +111,7 @@ function isAuthorizedAdmin(req, body = {}) {
   return Boolean(providedPin && providedPin === activeAdminPin);
 }
 
-function buildSanadBrandLandingHtml() {
+function buildSanadBrandHtml() {
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -141,98 +119,17 @@ function buildSanadBrandLandingHtml() {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>سند — منظومة اتصال رقمية ذكية</title>
   <style>
-    :root{
-      --bg:#070d18;
-      --border:#22385e;
-      --gold:#d9b36c;
-      --accent:#2ec4b6;
-      --text:#f1f5f9;
-      --muted:#9fb2cc;
-    }
+    :root{--bg:#070d18;--border:#22385e;--gold:#d9b36c;--accent:#2ec4b6;--text:#f1f5f9;--muted:#9fb2cc}
     *{box-sizing:border-box}
-    body{
-      margin:0;
-      min-height:100vh;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      padding:20px;
-      background:
-        radial-gradient(circle at 50% 15%, rgba(46,196,182,0.14), transparent 55%),
-        radial-gradient(circle at 80% 85%, rgba(217,179,108,0.12), transparent 50%),
-        var(--bg);
-      color:var(--text);
-      font-family:system-ui,-apple-system,sans-serif;
-    }
-    .shell{
-      width:100%;
-      max-width:460px;
-      background:linear-gradient(180deg, rgba(16,29,52,0.96), rgba(10,19,36,0.98));
-      border:1px solid var(--border);
-      border-radius:20px;
-      padding:30px 24px;
-      text-align:center;
-      box-shadow:0 24px 60px rgba(0,0,0,0.45);
-    }
-    .emblem{
-      display:inline-flex;
-      align-items:center;
-      justify-content:center;
-      width:68px;
-      height:68px;
-      border-radius:18px;
-      margin-bottom:14px;
-      border:1px solid rgba(217,179,108,0.45);
-      background:rgba(217,179,108,0.08);
-      color:var(--gold);
-      font-size:30px;
-      font-weight:800;
-    }
-    .brand-title{
-      margin:0;
-      font-size:34px;
-      font-weight:900;
-      color:#f8fafc;
-    }
-    .brand-en{
-      margin-top:4px;
-      font-size:12px;
-      letter-spacing:3px;
-      text-transform:uppercase;
-      color:var(--gold);
-      font-weight:700;
-    }
-    .tagline{
-      margin:14px 0 12px;
-      font-size:15px;
-      line-height:1.75;
-      color:var(--text);
-      font-weight:600;
-    }
-    .sub{
-      margin:0;
-      font-size:13px;
-      line-height:1.7;
-      color:var(--muted);
-    }
-    .status-pill{
-      margin-top:20px;
-      display:inline-flex;
-      align-items:center;
-      gap:8px;
-      padding:7px 14px;
-      border-radius:999px;
-      font-size:12px;
-      color:#9ef3ea;
-      background:rgba(46,196,182,0.1);
-      border:1px solid rgba(46,196,182,0.28);
-    }
-    .dot{
-      width:8px;
-      height:8px;
-      border-radius:50%;
-      background:var(--accent);
-    }
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 15%,rgba(46,196,182,0.14),transparent 55%),radial-gradient(circle at 80% 85%,rgba(217,179,108,0.12),transparent 50%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
+    .shell{width:100%;max-width:460px;background:linear-gradient(180deg,rgba(16,29,52,0.96),rgba(10,19,36,0.98));border:1px solid var(--border);border-radius:20px;padding:30px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45)}
+    .emblem{display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid rgba(217,179,108,0.45);background:rgba(217,179,108,0.08);color:var(--gold);font-size:30px;font-weight:800}
+    .brand-title{margin:0;font-size:34px;font-weight:900;color:#f8fafc}
+    .brand-en{margin-top:4px;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-weight:700}
+    .tagline{margin:14px 0 12px;font-size:15px;line-height:1.75;color:var(--text);font-weight:600}
+    .sub{margin:0;font-size:13px;line-height:1.7;color:var(--muted)}
+    .status-pill{margin-top:20px;display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:12px;color:#9ef3ea;background:rgba(46,196,182,0.1);border:1px solid rgba(46,196,182,0.28)}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
   </style>
 </head>
 <body>
@@ -242,17 +139,42 @@ function buildSanadBrandLandingHtml() {
     <div class="brand-en">SANAD SYSTEM</div>
     <p class="tagline">منظومة اتصال رقمية ذكية عابرة للحدود</p>
     <p class="sub">اتصال آمن ومستقر عبر الفضاء الرقمي والأقمار الصناعية بهوية موحدة بلا حدود.</p>
-    <div class="status-pill">
-      <span class="dot"></span>
-      <span>المنظومة نشطة وجاهزة</span>
-    </div>
+    <div class="status-pill"><span class="dot"></span><span>المنظومة نشطة وجاهزة</span></div>
   </main>
 </body>
 </html>`;
 }
 
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir, { index: false }));
+function buildStudioShellHtml() {
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>استوديو سند الموحد — Sanad Unified Studio</title>
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb;margin:0;padding:24px}
+    .box{max-width:680px;margin:0 auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:24px}
+    h1{margin:0 0 8px;font-size:22px;color:#f8fafc}
+    .en{color:#d9b36c;font-size:12px;letter-spacing:2px;margin-bottom:14px}
+    p{color:#a8bdd6;line-height:1.7;margin:0 0 16px}
+    .links{display:flex;flex-wrap:wrap;gap:10px}
+    a{background:#1b5c52;color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px;font-size:14px}
+    a.alt{background:#1f3e5e}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>استوديو سند الموحد</h1>
+    <div class="en">SANAD UNIFIED STUDIO</div>
+    <p>بيئة الإنتاج والمعاينة والاختبار المعزولة لمنظومة سند، جاهزة لربط وتفعيل المكونات دون التأثير المباشر على واجهة المستخدم.</p>
+    <div class="links">
+      <a href="/">واجهة سند الرئيسية</a>
+      <a class="alt" href="/admin">الإدارة المركزية</a>
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 app.get("/api/health", (req, res) => {
@@ -318,7 +240,8 @@ app.post("/api/admin/run-self-test", async (req, res) => {
 });
 
 app.get("/admin", (req, res) => {
-  return res.status(200).type("html; charset=utf-8").send(`<!doctype html>
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  return res.status(200).send(`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
@@ -385,41 +308,28 @@ app.get("/admin", (req, res) => {
 });
 
 app.get("/studio", (req, res) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
   for (const candidate of studioCandidates) {
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
       return res.sendFile(candidate);
     }
   }
-  return res.status(200).type("html; charset=utf-8").send(`<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>استوديو سند الموحد</title>
-  <style>
-    body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}
-    .box{background:#121c30;border:1px solid #243554;border-radius:14px;padding:24px;max-width:460px;width:100%;text-align:center}
-    h1{margin:0 0 10px;font-size:20px}
-    p{margin:0;color:#9fb2cc;font-size:14px;line-height:1.6}
-  </style>
-</head>
-<body>
-  <div class="box">
-    <h1>استوديو سند الموحد</h1>
-    <p>بيئة الاستوديو جاهزة لربط وتفعيل ملفات الإنتاج والمعاينة بشكل مستقل عن واجهة المستخدم.</p>
-  </div>
-</body>
-</html>`);
+  return res.status(200).send(buildStudioShellHtml());
 });
 
 app.get(["/", "/onboarding", "/onboarding/*"], (req, res) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
   for (const candidate of onboardingCandidates) {
     if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
       return res.sendFile(candidate);
     }
   }
-  return res.status(200).type("html; charset=utf-8").send(buildSanadBrandLandingHtml());
+  return res.status(200).send(buildSanadBrandHtml());
 });
+
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir, { index: false }));
+}
 
 app.use((err, req, res, next) => {
   return res.status(err?.status || 500).json({

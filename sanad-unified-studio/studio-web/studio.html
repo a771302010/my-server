@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl"> 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -233,6 +233,9 @@
       flex-direction: column;
       gap: 8px;
       margin-top: 10px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding-left: 4px;
     }
 
     .file-item {
@@ -342,6 +345,7 @@
             <div class="btn-row">
               <button id="loadFilesBtn" type="button">عرض المحتويات</button>
               <button id="rootFilesBtn" class="secondary" type="button">الجذر</button>
+              <button id="collapseFilesBtn" class="secondary" type="button">طي القائمة</button>
             </div>
           </div>
 
@@ -486,7 +490,6 @@
       notify._t = setTimeout(() => toastEl.classList.remove("show"), 3500);
     }
 
-    // التبديل بين التبويبات
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -501,7 +504,6 @@
       if (targetBtn) targetBtn.click();
     }
 
-    // تبديل الاتجاه واللغة
     document.getElementById("langBtn").addEventListener("click", () => {
       state.lang = state.lang === "ar" ? "en" : "ar";
       const isAr = state.lang === "ar";
@@ -515,7 +517,6 @@
         : "File management, code editing, GitHub deploy, and direct Gemini chat";
     });
 
-    // فحص الحالة
     async function checkHealth() {
       const healthBadge = document.getElementById("healthBadge");
       const geminiBadge = document.getElementById("geminiBadge");
@@ -542,7 +543,6 @@
       }
     }
 
-    // إدارة الملفات
     async function loadFiles(dir = "") {
       const listEl = document.getElementById("fileList");
       listEl.innerHTML = `<div style="color: var(--muted);">جاري تحميل المحتويات...</div>`;
@@ -633,6 +633,11 @@
       loadFiles("");
     });
 
+    document.getElementById("collapseFilesBtn").addEventListener("click", () => {
+      document.getElementById("fileList").innerHTML = "";
+      notify("تم طي قائمة الملفات");
+    });
+
     document.getElementById("createFolderBtn").addEventListener("click", async () => {
       const folderName = document.getElementById("newFolderInput").value.trim();
       const baseDir = document.getElementById("dirInput").value.trim();
@@ -649,7 +654,6 @@
       loadFiles(baseDir);
     });
 
-    // رفع الملفات والصور والمجلدات
     const filePicker = document.getElementById("filePicker");
     const folderPicker = document.getElementById("folderPicker");
     const imagePicker = document.getElementById("imagePicker");
@@ -688,7 +692,6 @@
     folderPicker.addEventListener("change", (e) => uploadSelectedFiles(e.target.files));
     imagePicker.addEventListener("change", (e) => uploadSelectedFiles(e.target.files));
 
-    // المحرر والترحيل
     document.getElementById("saveWorkspaceBtn").addEventListener("click", async () => {
       const filePath = document.getElementById("editPathInput").value.trim();
       const content = document.getElementById("codeEditor").value;
@@ -736,7 +739,6 @@
       notify(data.message || data.error || "انتهت العملية");
     });
 
-    // محادثة Gemini داخل الاستوديو
     const chatLog = document.getElementById("chatLog");
     const geminiImagePicker = document.getElementById("geminiImagePicker");
 

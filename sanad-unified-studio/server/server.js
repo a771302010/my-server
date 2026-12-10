@@ -336,6 +336,30 @@ app.post("/api/admin/run-self-test", async (req, res) => {
   }
 });
 
+app.post("/api/admin/backup-snapshot", (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  if (!isAuthorizedAdmin(req, body)) {
+    return res.status(401).json({
+      ok: false,
+      error: "صلاحية الإدارة المركزية مطلوبة لأخذ نسخة احتياطية.",
+    });
+  }
+  const snapshot = {
+    ok: true,
+    createdAt: new Date().toISOString(),
+    repoRoot,
+    adminRouteReady: true,
+    studioRouteReady: true,
+    studioFilesApiReady: true,
+  };
+  const savedPath = saveAuditBackup("admin-snapshot", snapshot);
+  return res.status(200).json({
+    ok: true,
+    saved: Boolean(savedPath),
+    snapshot,
+  });
+});
+
 app.get("/admin", (req, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   return res.status(200).send(`<!doctype html>
@@ -346,24 +370,32 @@ app.get("/admin", (req, res) => {
   <title>الإدارة المركزية — منظومة سند</title>
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8;margin:0;padding:16px}
-    .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:18px;max-width:760px;margin:0 auto}
+    .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:18px;max-width:780px;margin:0 auto}
     h1{margin:0 0 8px;font-size:20px}
     p{margin:0 0 14px;color:#9fb2cc;font-size:14px;line-height:1.6}
+    .nav-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    .nav-btn{background:#192b47;color:#e6eef8;text-decoration:none;border:1px solid #2c4770;border-radius:8px;padding:8px 12px;font-size:13px}
     .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
     input{flex:1;min-width:180px;background:#0b1220;color:#fff;border:1px solid #2d4268;border-radius:8px;padding:10px}
     button{background:#1d6f5c;color:#fff;border:none;border-radius:8px;padding:10px 14px;cursor:pointer}
     button.sec{background:#214b69}
+    button.warn{background:#5d471d}
     pre{background:#090f1a;color:#8fd8c7;border:1px solid #1e2e4a;border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:360px}
   </style>
 </head>
 <body>
   <div class="card">
     <h1>الإدارة المركزية — منظومة سند</h1>
-    <p>أدخل رمز الإدارة للتجربة ثم نفّذ تقرير المطابقة أو الفحص التلقائي بعد استقرار الاستوديو.</p>
+    <p>تنقل سريع بين واجهات المنظومة، وأدخل رمز الإدارة لإجراء المطابقة أو الفحص أو النسخة الاحتياطية.</p>
+    <div class="nav-row">
+      <a class="nav-btn" href="/">واجهة سند (/)</a>
+      <a class="nav-btn" href="/studio">استوديو سند (/studio)</a>
+    </div>
     <div class="row">
       <input id="adminPinInput" type="password" placeholder="رمز الإدارة (مثلاً sanad أثناء التجربة)" />
       <button class="sec" onclick="fetchAudit()">تقرير المطابقة</button>
       <button onclick="runSelfTest()">فحص تلقائي</button>
+      <button class="warn" onclick="runBackupSnapshot()">نسخة احتياطية</button>
     </div>
     <pre id="outBox">جاهز...</pre>
   </div>
@@ -389,6 +421,21 @@ app.get("/admin", (req, res) => {
       out.textContent = "جاري تشغيل الفحص التلقائي...";
       try {
         const res = await fetch("/api/admin/run-self-test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ adminPin: getPin() })
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        out.textContent = "خطأ: " + e.message;
+      }
+    }
+    async function runBackupSnapshot() {
+      const out = document.getElementById("outBox");
+      out.textContent = "جاري أخذ نسخة احتياطية...";
+      try {
+        const res = await fetch("/api/admin/backup-snapshot", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ adminPin: getPin() })

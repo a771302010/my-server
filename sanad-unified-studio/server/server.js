@@ -136,6 +136,19 @@ function isAuthorizedAdmin(req, body = {}) {
   return false;
 }
 
+function getRuntimeFlags() {
+  const hasGithubEnv = Boolean(String(process.env.GITHUB_TOKEN || "").trim());
+  const hasGeminiEnv = Boolean(String(process.env.GEMINI_API_KEY || "").trim());
+  return {
+    geminiConfigured: hasGeminiEnv,
+    githubConfigured: hasGithubEnv,
+    githubAuthSource: hasGithubEnv ? "env" : "none",
+    guardLoaded: Boolean(sanadGuard),
+    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
+    selfTestLoaded: typeof runSanadSelfTestFn === "function",
+  };
+}
+
 // ============================================================================
 // 3. قوالب HTML الاحتياطية
 // ============================================================================
@@ -641,6 +654,7 @@ app.post("/api/studio/deploy-github", async (req, res) => {
     return res.status(200).json({
       ok: true,
       message: "تم الترحيل إلى GitHub بنجاح.",
+      branch,
       commitSha: putData && putData.commit && putData.commit.sha ? putData.commit.sha : undefined,
     });
   } catch (err) {
@@ -661,11 +675,7 @@ app.get("/api/health", (req, res) => {
     adminRouteReady: true,
     studioRouteReady: true,
     studioFilesApiReady: true,
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
-    guardLoaded: Boolean(sanadGuard),
-    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
-    selfTestLoaded: typeof runSanadSelfTestFn === "function",
+    ...getRuntimeFlags(),
     timestamp: new Date().toISOString(),
   });
 });
@@ -683,11 +693,7 @@ app.get("/api/admin/status", (req, res) => {
     service: "sanad-system",
     port: Number(process.env.PORT || 3000),
     uptimeSeconds: Math.floor(process.uptime()),
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
-    guardLoaded: Boolean(sanadGuard),
-    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
-    selfTestLoaded: typeof runSanadSelfTestFn === "function",
+    ...getRuntimeFlags(),
     timestamp: new Date().toISOString(),
   });
 });

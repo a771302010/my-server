@@ -166,26 +166,94 @@ function buildStudioShellHtml() {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>استوديو سند الموحد — Sanad Unified Studio</title>
   <style>
-    body{font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb;margin:0;padding:24px}
-    .box{max-width:680px;margin:0 auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:24px}
-    h1{margin:0 0 8px;font-size:22px;color:#f8fafc}
-    .en{color:#d9b36c;font-size:12px;letter-spacing:2px;margin-bottom:14px}
-    p{color:#a8bdd6;line-height:1.7;margin:0 0 16px}
-    .links{display:flex;flex-wrap:wrap;gap:10px}
-    a{background:#1b5c52;color:#fff;text-decoration:none;padding:10px 14px;border-radius:10px;font-size:14px}
-    a.alt{background:#1f3e5e}
+    body{font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb;margin:0;padding:16px}
+    .box{max-width:820px;margin:0 auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:20px}
+    h1{margin:0 0 6px;font-size:22px;color:#f8fafc}
+    .en{color:#d9b36c;font-size:12px;letter-spacing:2px;margin-bottom:12px}
+    p{color:#a8bdd6;line-height:1.6;margin:0 0 14px;font-size:14px}
+    .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    .tab-btn{background:#192b47;color:#e6eef8;border:1px solid #2c4770;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
+    .tab-btn.active{background:#1b5c52;border-color:#2ec4b6}
+    .panel{display:none;background:#0b1322;border:1px solid #1e3152;border-radius:12px;padding:14px}
+    .panel.active{display:block}
+    .file-list{max-height:280px;overflow-y:auto;border:1px solid #1e3152;border-radius:10px;padding:8px;margin-top:10px;background:#080e1a}
+    .file-item{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid #152238;font-size:13px}
+    .file-item:last-child{border-bottom:none}
+    .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+    a.nav{background:#1f3e5e;color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:13px}
+    button.act{background:#1d6f5c;color:#fff;border:none;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
+    input,textarea{width:100%;box-sizing:border-box;background:#080e1a;color:#fff;border:1px solid #273e63;border-radius:8px;padding:8px;margin-bottom:8px;font-size:13px}
   </style>
 </head>
 <body>
   <div class="box">
     <h1>استوديو سند الموحد</h1>
     <div class="en">SANAD UNIFIED STUDIO</div>
-    <p>بيئة الإنتاج والمعاينة والاختبار المعزولة لمنظومة سند، جاهزة لربط وتفعيل المكونات دون التأثير المباشر على واجهة المستخدم.</p>
+    <p>بيئة الإنتاج والمعاينة والاختبار المعزولة لمنظومة سند.</p>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('filesTab', this)">الملفات والجذر</button>
+      <button class="tab-btn" onclick="switchTab('geminiTab', this)">مساعد Gemini</button>
+      <button class="tab-btn" onclick="closePanels()">طي / رجوع</button>
+    </div>
+    <div id="filesTab" class="panel active">
+      <input id="dirInput" placeholder="مسار المجلد (اتركه فارغاً للجذر أو اكتب src)" />
+      <button class="act" onclick="loadFiles()">عرض المحتويات</button>
+      <div id="fileList" class="file-list">جاهز لعرض الملفات...</div>
+    </div>
+    <div id="geminiTab" class="panel">
+      <textarea id="gemPrompt" rows="3" placeholder="اكتب رسالتك أو الكود لتحليله..."></textarea>
+      <button class="act" onclick="askGemini()">إرسال</button>
+      <div id="gemReply" class="file-list">بانتظار الإرسال...</div>
+    </div>
     <div class="links">
-      <a href="/">واجهة سند الرئيسية</a>
-      <a class="alt" href="/admin">الإدارة المركزية</a>
+      <a class="nav" href="/">واجهة سند (/)</a>
+      <a class="nav" href="/admin">الإدارة المركزية (/admin)</a>
     </div>
   </div>
+  <script>
+    function switchTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const target = document.getElementById(id);
+      if (target) target.classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+    function closePanels() {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    }
+    async function loadFiles() {
+      const box = document.getElementById('fileList');
+      const p = encodeURIComponent(document.getElementById('dirInput').value.trim());
+      box.textContent = 'جاري التحميل...';
+      try {
+        const res = await fetch('/api/studio/files?path=' + p);
+        const data = await res.json();
+        if (!data.ok) { box.textContent = data.error || 'تعذر جلب الملفات.'; return; }
+        box.innerHTML = data.items.map(it =>
+          '<div class="file-item"><span>' + (it.type === 'dir' ? '[DIR] ' : '[FILE] ') + it.name + '</span><span>' + it.path + '</span></div>'
+        ).join('') || 'المجلد فارغ';
+      } catch (e) {
+        box.textContent = 'خطأ: ' + e.message;
+      }
+    }
+    async function askGemini() {
+      const out = document.getElementById('gemReply');
+      const prompt = document.getElementById('gemPrompt').value.trim();
+      out.textContent = 'جاري الإرسال...';
+      try {
+        const res = await fetch('/api/studio/gemini', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt })
+        });
+        const data = await res.json();
+        out.textContent = data.ok ? (data.reply || 'تم الاستلام') : (data.error || 'تعذر الاتصال');
+      } catch (e) {
+        out.textContent = 'خطأ: ' + e.message;
+      }
+    }
+  </script>
 </body>
 </html>`;
 }
@@ -453,11 +521,15 @@ app.get("/admin", (req, res) => {
   <title>الإدارة المركزية — منظومة سند</title>
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8;margin:0;padding:16px}
-    .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:18px;max-width:780px;margin:0 auto}
+    .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:18px;max-width:800px;margin:0 auto}
     h1{margin:0 0 8px;font-size:20px}
     p{margin:0 0 14px;color:#9fb2cc;font-size:14px;line-height:1.6}
+    .signals{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:12px;color:#cbd5e1}
+    .sig{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #233859;border-radius:999px;padding:5px 10px}
+    .dot-on{width:8px;height:8px;border-radius:50%;background:#22c55e}
     .nav-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
     .nav-btn{background:#192b47;color:#e6eef8;text-decoration:none;border:1px solid #2c4770;border-radius:8px;padding:8px 12px;font-size:13px}
+    .nav-btn.render{background:#1b365d;border-color:#3869ad}
     .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
     input{flex:1;min-width:180px;background:#0b1220;color:#fff;border:1px solid #2d4268;border-radius:8px;padding:10px}
     button{background:#1d6f5c;color:#fff;border:none;border-radius:8px;padding:10px 14px;cursor:pointer}
@@ -471,9 +543,15 @@ app.get("/admin", (req, res) => {
   <div class="card">
     <h1>الإدارة المركزية — منظومة سند</h1>
     <p>تنقل سريع بين واجهات المنظومة، وأدخل رمز الإدارة لإجراء المطابقة أو الفحص أو النسخة الاحتياطية أو فحص الحالة.</p>
+    <div class="signals">
+      <span class="sig"><span class="dot-on"></span>واجهة سند نشطة</span>
+      <span class="sig"><span class="dot-on"></span>استوديو سند نشط</span>
+      <span class="sig"><span class="dot-on"></span>الإدارة المركزية نشطة</span>
+    </div>
     <div class="nav-row">
       <a class="nav-btn" href="/">واجهة سند (/)</a>
       <a class="nav-btn" href="/studio">استوديو سند (/studio)</a>
+      <a class="nav-btn render" href="https://dashboard.render.com" target="_blank" rel="noopener noreferrer">لوحة Render</a>
     </div>
     <div class="row">
       <input id="adminPinInput" type="password" placeholder="رمز الإدارة (مطابق لـ SANAD_ADMIN_PIN)" />

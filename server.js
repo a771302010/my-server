@@ -5,15 +5,30 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
-const ROOT_DIR = path.resolve(__dirname, '..');
+
+function resolveRepoRoot() {
+  const parentRoot = path.resolve(__dirname, '..');
+  const hasGuardInParent = fs.existsSync(path.join(parentRoot, 'sanad-guard', 'guard-core.js'));
+  const hasStudioInParent = fs.existsSync(path.join(parentRoot, 'studio-web'));
+  const hasWorkspaceInParent = fs.existsSync(path.join(parentRoot, 'workspace'));
+  if (hasGuardInParent || hasStudioInParent || hasWorkspaceInParent) {
+    return parentRoot;
+  }
+  return __dirname;
+}
+
+const ROOT_DIR = resolveRepoRoot();
 const PUBLIC_DIR = path.join(ROOT_DIR, 'studio-web');
 const CLIENT_DIR = path.join(ROOT_DIR, 'client-web');
 const WORKSPACE_DIR = path.join(ROOT_DIR, 'workspace');
+const BACKUPS_DIR = path.join(ROOT_DIR, 'sanad-backups');
 const STUDIO_STATE_FILE = path.join(WORKSPACE_DIR, 'sanad-studio-state.json');
+const MAX_BACKUPS_TO_KEEP = 25;
 
 const guardPathCandidates = [
   path.join(ROOT_DIR, 'sanad-guard', 'guard-core.js'),
-  path.join(__dirname, 'sanad-guard', 'guard-core.js')
+  path.join(__dirname, 'sanad-guard', 'guard-core.js'),
+  path.join(path.resolve(__dirname, '..'), 'sanad-guard', 'guard-core.js')
 ];
 const resolvedGuardPath = guardPathCandidates.find((p) => fs.existsSync(p));
 const { createGuardCore } = require(resolvedGuardPath || guardPathCandidates[0]);
@@ -43,6 +58,37 @@ function ensureDir(dirPath) {
 }
 
 ensureDir(WORKSPACE_DIR);
+ensureDir(BACKUPS_DIR);
+
+function createAutoBackup(tagName, dataObjOrText, ext = '.json') {
+  try {
+    ensureDir(BACKUPS_DIR);
+    const safeTag = String(tagName || 'snapshot').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupFile = path.join(BACKUPS_DIR, `${stamp}_${safeTag}${ext}`);
+    const payload = typeof dataObjOrText === 'string'
+      ? dataObjOrText
+      : JSON.stringify(dataObjOrText, null, 2);
+
+    fs.writeFileSync(backupFile, payload, 'utf8');
+
+    const allFiles = fs.readdirSync(BACKUPS_DIR)
+      .filter((f) => !f.startsWith('.'))
+      .sort();
+    if (allFiles.length > MAX_BACKUPS_TO_KEEP) {
+      const toRemove = allFiles.slice(0, allFiles.length - MAX_BACKUPS_TO_KEEP);
+      for (const oldFile of toRemove) {
+        try {
+          fs.unlinkSync(path.join(BACKUPS_DIR, oldFile));
+        } catch (_) {}
+      }
+    }
+    return backupFile;
+  } catch (err) {
+    console.warn('Auto backup warning:', err && err.message ? err.message : err);
+    return null;
+  }
+}
 
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
@@ -162,12 +208,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health' || pathname === '/health') {
+    const backupFiles = fs.existsSync(BACKUPS_DIR) ? fs.readdirSync(BACKUPS_DIR) : [];
     sendJson(res, 200, {
       ok: true,
       service: 'SANAD Unified Studio & Guarded Server',
       version: '28.0.0',
       author: 'Dr. Eng. Abdullah Assedo',
       guardLoaded: Boolean(sanadGuard),
+      backupsCount: backupFiles.length,
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString()
     });
@@ -176,9 +224,11 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/status') {
     const files = fs.existsSync(WORKSPACE_DIR) ? fs.readdirSync(WORKSPACE_DIR) : [];
+    const backupFiles = fs.existsSync(BACKUPS_DIR) ? fs.readdirSync(BACKUPS_DIR) : [];
     sendJson(res, 200, {
       ok: true,
       workspaceFilesCount: files.length,
+      backupsCount: backupFiles.length,
       studioState: sanadGuard.getStudioState(),
       hasGithubTokenConfigured: Boolean(process.env.GITHUB_TOKEN),
       hasRenderHookConfigured: Boolean(process.env.RENDER_DEPLOY_HOOK_URL),
@@ -223,6 +273,7 @@ const server = http.createServer(async (req, res) => {
         activeTrackIndex: body.activeTrackIndex,
         notes: body.notes
       });
+      createAutoBackup('studio-state', nextState, '.json');
       sendJson(res, 200, { ok: true, state: nextState });
     } catch (err) {
       sendJson(res, 500, { ok: false, error: err.message });
@@ -246,7 +297,9 @@ const server = http.createServer(async (req, res) => {
       }
       const fullPath = path.join(WORKSPACE_DIR, relPath);
       ensureDir(path.dirname(fullPath));
-      fs.writeFileSync(fullPath, String(body.content || ''), 'utf8');
+      const contentStr = String(body.content || '');
+      fs.writeFileSync(fullPath, contentStr, 'utf8');
+      createAutoBackup(`ws-${path.basename(relPath)}`, contentStr, '.txt');
       sendJson(res, 200, { ok: true, savedPath: relPath });
     } catch (err) {
       sendJson(res, 500, { ok: false, error: err.message });

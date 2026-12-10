@@ -4,7 +4,11 @@ const path = require("path");
 
 const app = express();
 
+// ============================================================================
+// 1. إعدادات الأمان والطلبات الأساسية
+// ============================================================================
 app.disable("x-powered-by");
+
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
@@ -16,6 +20,9 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: "25mb" }));
 
+// ============================================================================
+// 2. المسارات والوحدات الاختيارية والتهيئة
+// ============================================================================
 const rootDir = __dirname;
 const repoRoot = path.resolve(rootDir, "..", "..");
 const publicDir = path.join(rootDir, "public");
@@ -33,6 +40,21 @@ const studioCandidates = [
   path.join(rootDir, "..", "studio-web", "studio-v28-index.html"),
   path.join(repoRoot, "Sanad-studio-v27", "index.html"),
   path.join(repoRoot, "sanad-studio.html"),
+];
+
+const guardCandidates = [
+  path.join(repoRoot, "sanad-guard", "guard-core.js"),
+  path.join(rootDir, "sanad-guard", "guard-core.js"),
+];
+
+const repoAuditCandidates = [
+  path.join(repoRoot, "sanad-guard", "repo-audit.js"),
+  path.join(rootDir, "sanad-guard", "repo-audit.js"),
+];
+
+const selfTestCandidates = [
+  path.join(repoRoot, "sanad-guard", "self-test.js"),
+  path.join(rootDir, "sanad-guard", "self-test.js"),
 ];
 
 function ensureDir(dirPath) {
@@ -81,19 +103,6 @@ function loadOptionalModule(relCandidates, exportName) {
   return null;
 }
 
-const guardCandidates = [
-  path.join(repoRoot, "sanad-guard", "guard-core.js"),
-  path.join(rootDir, "sanad-guard", "guard-core.js"),
-];
-const repoAuditCandidates = [
-  path.join(repoRoot, "sanad-guard", "repo-audit.js"),
-  path.join(rootDir, "sanad-guard", "repo-audit.js"),
-];
-const selfTestCandidates = [
-  path.join(repoRoot, "sanad-guard", "self-test.js"),
-  path.join(rootDir, "sanad-guard", "self-test.js"),
-];
-
 const createGuardCoreFn = loadOptionalModule(guardCandidates, "createGuardCore");
 const buildRepoAuditReportFn = loadOptionalModule(repoAuditCandidates, "buildRepoAuditReport");
 const runSanadSelfTestFn = loadOptionalModule(selfTestCandidates, "runSanadSelfTest");
@@ -114,16 +123,22 @@ function isAuthorizedAdmin(req, body = {}) {
       (req.headers.authorization || "").replace(/^Bearer\s+/i, "") ||
       ""
   ).trim();
+
   if (providedPin && providedPin === activeAdminPin) {
     return true;
   }
+
   if (sanadGuard && typeof sanadGuard.authorize === "function") {
     const guarded = sanadGuard.authorize(req, body, ["admin"]);
     if (guarded && guarded.ok) return true;
   }
+
   return false;
 }
 
+// ============================================================================
+// 3. قوالب HTML الاحتياطية
+// ============================================================================
 function buildSanadBrandHtml() {
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -184,410 +199,8 @@ function buildStudioShellHtml() {
 </html>`;
 }
 
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    ok: true,
-    service: "sanad-system",
-    adminRouteReady: true,
-    studioRouteReady: true,
-    studioFilesApiReady: true,
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
-    guardLoaded: Boolean(sanadGuard),
-    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
-    selfTestLoaded: typeof runSanadSelfTestFn === "function",
-    timestamp: new Date().toISOString(),
-  });
-});
-
-app.get("/api/admin/status", (req, res) => {
-  if (!isAuthorizedAdmin(req)) {
-    return res.status(401).json({
-      ok: false,
-      error: "صلاحية الإدارة المركزية مطلوبة لعرض حالة النظام.",
-    });
-  }
-  return res.status(200).json({
-    ok: true,
-    service: "sanad-system",
-    port: Number(process.env.PORT || 3000),
-    uptimeSeconds: Math.floor(process.uptime()),
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
-    guardLoaded: Boolean(sanadGuard),
-    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
-    selfTestLoaded: typeof runSanadSelfTestFn === "function",
-    timestamp: new Date().toISOString(),
-  });
-});
-
-async function callGeminiApi({ message, history, imageBase64, imageMimeType, apiKey }) {
-  const key = String(apiKey || process.env.GEMINI_API_KEY || "").trim();
-  if (!key) {
-    return { ok: false, status: 400, error: "مفتاح GEMINI_API_KEY غير مضبوط في متغيرات البيئة على الخادم." };
-  }
-  if (typeof fetch !== "function") {
-    return { ok: false, status: 500, error: "بيئة Node لا تدعم fetch المباشر." };
-  }
-
-  const hasArabic = /[\u0600-\u06FF]/.test(String(message || ""));
-  const systemInstructionText = hasArabic
-    ? "أنت مساعد تقني وهندسي لمنظومة سند. أجب دائماً باللغة العربية الفصحى الواضحة والدقيقة عندما يكتب المستخدم بالعربية."
-    : "You are a technical and engineering assistant for Sanad System. Reply clearly and concisely.";
-
-  const parts = [];
-  if (message) {
-    parts.push({ text: message });
-  }
-  if (imageBase64) {
-    const match = String(imageBase64).match(/^data:([^;]+);base64,(.+)$/);
-    const mimeType = match ? match[1] : imageMimeType || "image/jpeg";
-    const base64Data = match ? match[2] : String(imageBase64);
-    parts.push({
-      inlineData: {
-        mimeType,
-        data: base64Data,
-      },
-    });
-  }
-
-  const contents = [];
-  if (Array.isArray(history)) {
-    for (const item of history.slice(-8)) {
-      if (item && typeof item.text === "string" && item.text.trim()) {
-        contents.push({
-          role: item.role === "assistant" ? "model" : "user",
-          parts: [{ text: item.text }],
-        });
-      }
-    }
-  }
-  contents.push({ role: "user", parts });
-
-  const modelName = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstructionText }] },
-      contents,
-    }),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    return {
-      ok: false,
-      status: response.status,
-      error: (data && data.error && data.error.message) || "تعذر الاتصال بخدمة Gemini حالياً.",
-    };
-  }
-  const reply =
-    data &&
-    data.candidates &&
-    data.candidates[0] &&
-    data.candidates[0].content &&
-    data.candidates[0].content.parts &&
-    data.candidates[0].content.parts[0] &&
-    data.candidates[0].content.parts[0].text
-      ? data.candidates[0].content.parts[0].text
-      : "";
-  return { ok: true, status: 200, reply };
-}
-
-app.post("/api/gemini/chat", async (req, res) => {
-  const body = req.body && typeof req.body === "object" ? req.body : {};
-  const message = String(body.message || body.prompt || "").trim();
-  const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
-  const imageMimeType = typeof body.imageMimeType === "string" ? body.imageMimeType : "image/jpeg";
-  const history = Array.isArray(body.history) ? body.history : [];
-
-  if (!message && !imageBase64) {
-    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو إرفاق صورة." });
-  }
-  try {
-    const out = await callGeminiApi({ message, history, imageBase64, imageMimeType });
-    if (!out.ok) {
-      return res.status(out.status || 500).json({ ok: false, error: out.error });
-    }
-    return res.status(200).json({ ok: true, reply: out.reply });
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : "تعذر الاتصال بخدمة Gemini حالياً.",
-    });
-  }
-});
-
-app.post("/api/studio/gemini", async (req, res) => {
-  const body = req.body && typeof req.body === "object" ? req.body : {};
-  const prompt = String(body.prompt || body.message || "").trim();
-  const codeContext = typeof body.code === "string" ? body.code : "";
-  const combined = codeContext
-    ? `${prompt || "راجع هذا الكود وقدّم تحليلاً دقيقاً:"}\n\n\`\`\`\n${codeContext.slice(0, 12000)}\n\`\`\``
-    : prompt;
-  if (!combined) {
-    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو كود للتحليل." });
-  }
-  try {
-    const out = await callGeminiApi({ message: combined, apiKey: body.apiKey });
-    if (!out.ok) {
-      return res.status(out.status || 500).json({ ok: false, error: out.error });
-    }
-    return res.status(200).json({ ok: true, reply: out.reply });
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : "تعذر الاتصال بخدمة Gemini حالياً.",
-    });
-  }
-});
-
-app.get("/api/studio/files", (req, res) => {
-  const relPath = String(req.query.dir || req.query.path || "").trim();
-  const targetDir = resolveSafeRepoPath(relPath);
-  if (!targetDir) {
-    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
-  }
-  try {
-    if (!fs.existsSync(targetDir)) {
-      return res.status(404).json({ ok: false, error: "المسار غير موجود." });
-    }
-    const stat = fs.statSync(targetDir);
-    if (!stat.isDirectory()) {
-      return res.status(400).json({ ok: false, error: "المسار المحدد ليس مجلداً." });
-    }
-    const entries = fs.readdirSync(targetDir, { withFileTypes: true });
-    const items = entries
-      .filter((entry) => entry.name !== ".git" && entry.name !== "node_modules")
-      .map((entry) => {
-        const isDir = entry.isDirectory();
-        const entryRel = relPath ? path.posix.join(relPath.replace(/\\/g, "/"), entry.name) : entry.name;
-        return {
-          name: entry.name,
-          path: entryRel,
-          type: isDir ? "folder" : "file",
-        };
-      })
-      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1));
-
-    return res.status(200).json({ ok: true, dir: relPath, items });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: "تعذر قراءة محتويات المجلد." });
-  }
-});
-
-app.get("/api/studio/file", (req, res) => {
-  const relPath = String(req.query.path || "").trim();
-  if (!relPath) {
-    return res.status(400).json({ ok: false, error: "مسار الملف مطلوب." });
-  }
-  const targetFile = resolveSafeRepoPath(relPath);
-  if (!targetFile) {
-    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
-  }
-  try {
-    if (!fs.existsSync(targetFile) || !fs.statSync(targetFile).isFile()) {
-      return res.status(404).json({ ok: false, error: "الملف غير موجود." });
-    }
-    const content = fs.readFileSync(targetFile, "utf8");
-    return res.status(200).json({ ok: true, path: relPath, content });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: "تعذر قراءة الملف." });
-  }
-});
-
-app.post("/api/studio/save", (req, res) => {
-  const body = req.body && typeof req.body === "object" ? req.body : {};
-  const itemType = String(body.type || "file").trim();
-  const relPath = String(body.path || "").trim();
-  if (!relPath) {
-    return res.status(400).json({ ok: false, error: "المسار مطلوب." });
-  }
-  const targetPath = resolveSafeRepoPath(relPath);
-  if (!targetPath) {
-    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
-  }
-  try {
-    if (itemType === "folder") {
-      fs.mkdirSync(targetPath, { recursive: true });
-      return res.status(200).json({ ok: true, message: "تم إنشاء المجلد بنجاح." });
-    }
-    ensureDir(path.dirname(targetPath));
-    if (body.encoding === "base64" && typeof body.base64Data === "string") {
-      const match = body.base64Data.match(/^data:[^;]+;base64,(.+)$/);
-      const raw = match ? match[1] : body.base64Data;
-      fs.writeFileSync(targetPath, Buffer.from(raw, "base64"));
-    } else {
-      fs.writeFileSync(targetPath, typeof body.content === "string" ? body.content : "", "utf8");
-    }
-    return res.status(200).json({ ok: true, message: "تم حفظ الملف بنجاح." });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: "تعذر حفظ العنصر." });
-  }
-});
-
-app.delete("/api/studio/delete", (req, res) => {
-  const relPath = String(req.query.path || "").trim();
-  if (!relPath) {
-    return res.status(400).json({ ok: false, error: "المسار مطلوب." });
-  }
-  const targetPath = resolveSafeRepoPath(relPath);
-  if (!targetPath || targetPath === repoRoot) {
-    return res.status(403).json({ ok: false, error: "لا يمكن حذف هذا المسار." });
-  }
-  try {
-    if (!fs.existsSync(targetPath)) {
-      return res.status(404).json({ ok: false, error: "العنصر غير موجود." });
-    }
-    fs.rmSync(targetPath, { recursive: true, force: true });
-    return res.status(200).json({ ok: true, message: "تم الحذف بنجاح." });
-  } catch (err) {
-    return res.status(500).json({ ok: false, error: "تعذر حذف العنصر." });
-  }
-});
-
-app.post("/api/studio/deploy-github", async (req, res) => {
-  const body = req.body && typeof req.body === "object" ? req.body : {};
-  const owner = String(body.owner || "a771302010").trim();
-  const repo = String(body.repo || "my-server").trim();
-  const branch = String(body.branch || "main").trim() || "main";
-  const filePath = String(body.filePath || "").trim().replace(/^[/\\]+/, "");
-  const commitMessage = String(body.commitMessage || "تحديث ملف عبر استوديو سند الموحد").trim();
-  const content = typeof body.content === "string" ? body.content : "";
-  const token = String(body.token || process.env.GITHUB_TOKEN || "").trim();
-
-  if (!owner || !repo || !filePath) {
-    return res.status(400).json({ ok: false, error: "يرجى تحديد المالك والمستودع ومسار الملف." });
-  }
-  if (!token) {
-    return res.status(400).json({ ok: false, error: "GitHub Token غير متوفر في الطلب أو بيئة السيرفر." });
-  }
-  if (typeof fetch !== "function") {
-    return res.status(500).json({ ok: false, error: "بيئة Node لا تدعم fetch المباشر." });
-  }
-
-  try {
-    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}`;
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: "application/vnd.github+json",
-      "Content-Type": "application/json",
-      "User-Agent": "Sanad-Unified-Studio",
-    };
-
-    let sha = undefined;
-    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
-    if (getRes.ok) {
-      const existing = await getRes.json();
-      if (existing && existing.sha) sha = existing.sha;
-    }
-
-    const putBody = {
-      message: commitMessage,
-      content: Buffer.from(content, "utf8").toString("base64"),
-      branch,
-    };
-    if (sha) putBody.sha = sha;
-
-    const putRes = await fetch(apiUrl, {
-      method: "PUT",
-      headers,
-      body: JSON.stringify(putBody),
-    });
-    const putData = await putRes.json();
-    if (!putRes.ok) {
-      return res.status(putRes.status).json({
-        ok: false,
-        error: (putData && putData.message) || "تعذر الترحيل إلى GitHub.",
-      });
-    }
-    return res.status(200).json({ ok: true, message: "تم الترحيل إلى GitHub بنجاح." });
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : "حدث خطأ أثناء الترحيل إلى GitHub.",
-    });
-  }
-});
-
-app.get("/api/admin/repo-audit", (req, res) => {
-  if (!isAuthorizedAdmin(req)) {
-    return res.status(401).json({
-      ok: false,
-      error: "صلاحية الإدارة المركزية مطلوبة لعرض تقرير المطابقة.",
-    });
-  }
-  if (typeof buildRepoAuditReportFn !== "function") {
-    return res.status(500).json({
-      ok: false,
-      error: "ملف sanad-guard/repo-audit.js غير متاح على المسار المحدد.",
-    });
-  }
-  const report = buildRepoAuditReportFn(repoRoot);
-  saveAuditBackup("repo-audit", report);
-  return res.status(200).json(report);
-});
-
-app.post("/api/admin/run-self-test", async (req, res) => {
-  const body = req.body && typeof req.body === "object" ? req.body : {};
-  if (!isAuthorizedAdmin(req, body)) {
-    return res.status(401).json({
-      ok: false,
-      error: "صلاحية الإدارة المركزية مطلوبة لتشغيل الفحص التلقائي.",
-    });
-  }
-  try {
-    const port = process.env.PORT || 3000;
-    const pinToUse = String(body.adminPin || activeAdminPin).trim();
-    const result =
-      typeof runSanadSelfTestFn === "function"
-        ? await runSanadSelfTestFn({ baseUrl: `http://127.0.0.1:${port}`, adminPin: pinToUse })
-        : {
-            ok: true,
-            checks: [
-              { name: "Guard Core", ok: Boolean(sanadGuard) },
-              { name: "Repo Audit Module", ok: typeof buildRepoAuditReportFn === "function" },
-            ],
-          };
-    saveAuditBackup("self-test", result);
-    return res.status(200).json(Object.assign({ ok: true }, result));
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : "تعذر إتمام الفحص التلقائي.",
-    });
-  }
-});
-
-app.post("/api/admin/backup-snapshot", (req, res) => {
-  const body = req.body && typeof req.body === "object" ? req.body : {};
-  if (!isAuthorizedAdmin(req, body)) {
-    return res.status(401).json({
-      ok: false,
-      error: "صلاحية الإدارة المركزية مطلوبة لأخذ نسخة احتياطية.",
-    });
-  }
-  const snapshot = {
-    ok: true,
-    createdAt: new Date().toISOString(),
-    repoRoot,
-    adminRouteReady: true,
-    studioRouteReady: true,
-    studioFilesApiReady: true,
-  };
-  const savedPath = saveAuditBackup("admin-snapshot", snapshot);
-  return res.status(200).json({
-    ok: true,
-    saved: Boolean(savedPath),
-    snapshot,
-  });
-});
-
-app.get("/admin", (req, res) => {
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
-  return res.status(200).send(`<!doctype html>
+function buildAdminHtml() {
+  return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
@@ -641,6 +254,7 @@ app.get("/admin", (req, res) => {
     function getPin() {
       return document.getElementById("adminPinInput").value.trim();
     }
+
     async function fetchStatus() {
       const out = document.getElementById("outBox");
       out.textContent = "جاري جلب حالة الخادم...";
@@ -654,6 +268,7 @@ app.get("/admin", (req, res) => {
         out.textContent = "خطأ: " + e.message;
       }
     }
+
     async function fetchAudit() {
       const out = document.getElementById("outBox");
       out.textContent = "جاري جلب تقرير المطابقة...";
@@ -667,6 +282,7 @@ app.get("/admin", (req, res) => {
         out.textContent = "خطأ: " + e.message;
       }
     }
+
     async function runSelfTest() {
       const out = document.getElementById("outBox");
       out.textContent = "جاري تشغيل الفحص التلقائي...";
@@ -682,6 +298,7 @@ app.get("/admin", (req, res) => {
         out.textContent = "خطأ: " + e.message;
       }
     }
+
     async function runBackupSnapshot() {
       const out = document.getElementById("outBox");
       out.textContent = "جاري أخذ نسخة احتياطية...";
@@ -699,7 +316,467 @@ app.get("/admin", (req, res) => {
     }
   </script>
 </body>
-</html>`);
+</html>`;
+}
+
+// ============================================================================
+// 4. خدمات الذكاء الاصطناعي (Gemini)
+// ============================================================================
+async function callGeminiApi({ message, history, imageBase64, imageMimeType, apiKey }) {
+  const key = String(apiKey || process.env.GEMINI_API_KEY || "").trim();
+  if (!key) {
+    return {
+      ok: false,
+      status: 400,
+      error: "مفتاح GEMINI_API_KEY غير مضبوط في متغيرات البيئة على الخادم.",
+    };
+  }
+
+  if (typeof fetch !== "function") {
+    return {
+      ok: false,
+      status: 500,
+      error: "بيئة Node لا تدعم fetch المباشر.",
+    };
+  }
+
+  const hasArabic = /[\u0600-\u06FF]/.test(String(message || ""));
+  const systemInstructionText = hasArabic
+    ? "أنت مساعد تقني وهندسي لمنظومة سند. أجب دائماً باللغة العربية الفصحى الواضحة والدقيقة عندما يكتب المستخدم بالعربية."
+    : "You are a technical and engineering assistant for Sanad System. Reply clearly and concisely.";
+
+  const parts = [];
+  if (message) {
+    parts.push({ text: message });
+  }
+
+  if (imageBase64) {
+    const match = String(imageBase64).match(/^data:([^;]+);base64,(.+)$/);
+    const mimeType = match ? match[1] : imageMimeType || "image/jpeg";
+    const base64Data = match ? match[2] : String(imageBase64);
+    parts.push({
+      inlineData: {
+        mimeType,
+        data: base64Data,
+      },
+    });
+  }
+
+  const contents = [];
+  if (Array.isArray(history)) {
+    for (const item of history.slice(-8)) {
+      if (item && typeof item.text === "string" && item.text.trim()) {
+        contents.push({
+          role: item.role === "assistant" ? "model" : "user",
+          parts: [{ text: item.text }],
+        });
+      }
+    }
+  }
+  contents.push({ role: "user", parts });
+
+  const modelName = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: systemInstructionText }] },
+      contents,
+    }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      error: (data && data.error && data.error.message) || "تعذر الاتصال بخدمة Gemini حالياً.",
+    };
+  }
+
+  const reply =
+    data &&
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    data.candidates[0].content.parts &&
+    data.candidates[0].content.parts[0] &&
+    data.candidates[0].content.parts[0].text
+      ? data.candidates[0].content.parts[0].text
+      : "";
+
+  return { ok: true, status: 200, reply };
+}
+
+app.post("/api/gemini/chat", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const message = String(body.message || body.prompt || "").trim();
+  const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+  const imageMimeType = typeof body.imageMimeType === "string" ? body.imageMimeType : "image/jpeg";
+  const history = Array.isArray(body.history) ? body.history : [];
+
+  if (!message && !imageBase64) {
+    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو إرفاق صورة." });
+  }
+
+  try {
+    const out = await callGeminiApi({ message, history, imageBase64, imageMimeType });
+    if (!out.ok) {
+      return res.status(out.status || 500).json({ ok: false, error: out.error });
+    }
+    return res.status(200).json({ ok: true, reply: out.reply });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err && err.message ? err.message : "تعذر الاتصال بخدمة Gemini حالياً.",
+    });
+  }
+});
+
+app.post("/api/studio/gemini", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const prompt = String(body.prompt || body.message || "").trim();
+  const codeContext = typeof body.code === "string" ? body.code : "";
+  const combined = codeContext
+    ? `${prompt || "راجع هذا الكود وقدّم تحليلاً دقيقاً:"}\n\n\`\`\`\n${codeContext.slice(0, 12000)}\n\`\`\``
+    : prompt;
+
+  if (!combined) {
+    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو كود للتحليل." });
+  }
+
+  try {
+    const out = await callGeminiApi({ message: combined, apiKey: body.apiKey });
+    if (!out.ok) {
+      return res.status(out.status || 500).json({ ok: false, error: out.error });
+    }
+    return res.status(200).json({ ok: true, reply: out.reply });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err && err.message ? err.message : "تعذر الاتصال بخدمة Gemini حالياً.",
+    });
+  }
+});
+
+// ============================================================================
+// 5. واجهات الاستوديو والملفات والترحيل إلى GitHub
+// ============================================================================
+app.get("/api/studio/files", (req, res) => {
+  const relPath = String(req.query.dir || req.query.path || "").trim();
+  const targetDir = resolveSafeRepoPath(relPath);
+  if (!targetDir) {
+    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
+  }
+
+  try {
+    if (!fs.existsSync(targetDir)) {
+      return res.status(404).json({ ok: false, error: "المسار غير موجود." });
+    }
+
+    const stat = fs.statSync(targetDir);
+    if (!stat.isDirectory()) {
+      return res.status(400).json({ ok: false, error: "المسار المحدد ليس مجلداً." });
+    }
+
+    const entries = fs.readdirSync(targetDir, { withFileTypes: true });
+    const items = entries
+      .filter((entry) => entry.name !== ".git" && entry.name !== "node_modules")
+      .map((entry) => {
+        const isDir = entry.isDirectory();
+        const entryRel = relPath ? path.posix.join(relPath.replace(/\\/g, "/"), entry.name) : entry.name;
+        return {
+          name: entry.name,
+          path: entryRel,
+          type: isDir ? "folder" : "file",
+        };
+      })
+      .sort((a, b) =>
+        a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1
+      );
+
+    return res.status(200).json({ ok: true, dir: relPath, items });
+  } catch (_) {
+    return res.status(500).json({ ok: false, error: "تعذر قراءة محتويات المجلد." });
+  }
+});
+
+app.get("/api/studio/file", (req, res) => {
+  const relPath = String(req.query.path || "").trim();
+  if (!relPath) {
+    return res.status(400).json({ ok: false, error: "مسار الملف مطلوب." });
+  }
+
+  const targetFile = resolveSafeRepoPath(relPath);
+  if (!targetFile) {
+    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
+  }
+
+  try {
+    if (!fs.existsSync(targetFile) || !fs.statSync(targetFile).isFile()) {
+      return res.status(404).json({ ok: false, error: "الملف غير موجود." });
+    }
+    const content = fs.readFileSync(targetFile, "utf8");
+    return res.status(200).json({ ok: true, path: relPath, content });
+  } catch (_) {
+    return res.status(500).json({ ok: false, error: "تعذر قراءة الملف." });
+  }
+});
+
+app.post("/api/studio/save", (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const itemType = String(body.type || "file").trim();
+  const relPath = String(body.path || "").trim();
+  if (!relPath) {
+    return res.status(400).json({ ok: false, error: "المسار مطلوب." });
+  }
+
+  const targetPath = resolveSafeRepoPath(relPath);
+  if (!targetPath) {
+    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
+  }
+
+  try {
+    if (itemType === "folder") {
+      fs.mkdirSync(targetPath, { recursive: true });
+      return res.status(200).json({ ok: true, message: "تم إنشاء المجلد بنجاح." });
+    }
+
+    ensureDir(path.dirname(targetPath));
+    if (body.encoding === "base64" && typeof body.base64Data === "string") {
+      const match = body.base64Data.match(/^data:[^;]+;base64,(.+)$/);
+      const raw = match ? match[1] : body.base64Data;
+      fs.writeFileSync(targetPath, Buffer.from(raw, "base64"));
+    } else {
+      fs.writeFileSync(targetPath, typeof body.content === "string" ? body.content : "", "utf8");
+    }
+    return res.status(200).json({ ok: true, message: "تم حفظ الملف بنجاح." });
+  } catch (_) {
+    return res.status(500).json({ ok: false, error: "تعذر حفظ العنصر." });
+  }
+});
+
+app.delete("/api/studio/delete", (req, res) => {
+  const relPath = String(req.query.path || "").trim();
+  if (!relPath) {
+    return res.status(400).json({ ok: false, error: "المسار مطلوب." });
+  }
+
+  const targetPath = resolveSafeRepoPath(relPath);
+  if (!targetPath || targetPath === repoRoot) {
+    return res.status(403).json({ ok: false, error: "لا يمكن حذف هذا المسار." });
+  }
+
+  try {
+    if (!fs.existsSync(targetPath)) {
+      return res.status(404).json({ ok: false, error: "العنصر غير موجود." });
+    }
+    fs.rmSync(targetPath, { recursive: true, force: true });
+    return res.status(200).json({ ok: true, message: "تم الحذف بنجاح." });
+  } catch (_) {
+    return res.status(500).json({ ok: false, error: "تعذر حذف العنصر." });
+  }
+});
+
+app.post("/api/studio/deploy-github", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const owner = String(body.owner || "a771302010").trim();
+  const repo = String(body.repo || "my-server").trim();
+  const branch = String(body.branch || "main").trim() || "main";
+  const filePath = String(body.filePath || "").trim().replace(/^[/\\]+/, "");
+  const commitMessage = String(body.commitMessage || "تحديث ملف عبر استوديو سند الموحد").trim();
+  const content = typeof body.content === "string" ? body.content : "";
+  const token = String(body.token || process.env.GITHUB_TOKEN || "").trim();
+
+  if (!owner || !repo || !filePath) {
+    return res.status(400).json({ ok: false, error: "يرجى تحديد المالك والمستودع ومسار الملف." });
+  }
+  if (!token) {
+    return res.status(400).json({ ok: false, error: "GitHub Token غير متوفر في الطلب أو بيئة السيرفر." });
+  }
+  if (typeof fetch !== "function") {
+    return res.status(500).json({ ok: false, error: "بيئة Node لا تدعم fetch المباشر." });
+  }
+
+  try {
+    const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "Sanad-Unified-Studio",
+    };
+
+    let sha;
+    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      if (existing && existing.sha) sha = existing.sha;
+    }
+
+    const putBody = {
+      message: commitMessage,
+      content: Buffer.from(content, "utf8").toString("base64"),
+      branch,
+    };
+    if (sha) putBody.sha = sha;
+
+    const putRes = await fetch(apiUrl, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(putBody),
+    });
+    const putData = await putRes.json();
+
+    if (!putRes.ok) {
+      return res.status(putRes.status).json({
+        ok: false,
+        error: (putData && putData.message) || "تعذر الترحيل إلى GitHub.",
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      message: "تم الترحيل إلى GitHub بنجاح.",
+      commitSha: putData && putData.commit && putData.commit.sha ? putData.commit.sha : undefined,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err && err.message ? err.message : "حدث خطأ أثناء الترحيل إلى GitHub.",
+    });
+  }
+});
+
+// ============================================================================
+// 6. الحالة والإدارة المركزية والفحوصات
+// ============================================================================
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    ok: true,
+    service: "sanad-system",
+    adminRouteReady: true,
+    studioRouteReady: true,
+    studioFilesApiReady: true,
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
+    guardLoaded: Boolean(sanadGuard),
+    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
+    selfTestLoaded: typeof runSanadSelfTestFn === "function",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get("/api/admin/status", (req, res) => {
+  if (!isAuthorizedAdmin(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: "صلاحية الإدارة المركزية مطلوبة لعرض حالة النظام.",
+    });
+  }
+
+  return res.status(200).json({
+    ok: true,
+    service: "sanad-system",
+    port: Number(process.env.PORT || 3000),
+    uptimeSeconds: Math.floor(process.uptime()),
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    githubConfigured: Boolean(process.env.GITHUB_TOKEN),
+    guardLoaded: Boolean(sanadGuard),
+    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
+    selfTestLoaded: typeof runSanadSelfTestFn === "function",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get("/api/admin/repo-audit", (req, res) => {
+  if (!isAuthorizedAdmin(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: "صلاحية الإدارة المركزية مطلوبة لعرض تقرير المطابقة.",
+    });
+  }
+
+  if (typeof buildRepoAuditReportFn !== "function") {
+    return res.status(500).json({
+      ok: false,
+      error: "ملف sanad-guard/repo-audit.js غير متاح على المسار المحدد.",
+    });
+  }
+
+  const report = buildRepoAuditReportFn(repoRoot);
+  saveAuditBackup("repo-audit", report);
+  return res.status(200).json(report);
+});
+
+app.post("/api/admin/run-self-test", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  if (!isAuthorizedAdmin(req, body)) {
+    return res.status(401).json({
+      ok: false,
+      error: "صلاحية الإدارة المركزية مطلوبة لتشغيل الفحص التلقائي.",
+    });
+  }
+
+  try {
+    const port = process.env.PORT || 3000;
+    const pinToUse = String(body.adminPin || activeAdminPin).trim();
+    const result =
+      typeof runSanadSelfTestFn === "function"
+        ? await runSanadSelfTestFn({ baseUrl: `http://127.0.0.1:${port}`, adminPin: pinToUse })
+        : {
+            ok: true,
+            checks: [
+              { name: "Guard Core", ok: Boolean(sanadGuard) },
+              { name: "Repo Audit Module", ok: typeof buildRepoAuditReportFn === "function" },
+            ],
+          };
+
+    saveAuditBackup("self-test", result);
+    return res.status(200).json(Object.assign({ ok: true }, result));
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err && err.message ? err.message : "تعذر إتمام الفحص التلقائي.",
+    });
+  }
+});
+
+app.post("/api/admin/backup-snapshot", (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  if (!isAuthorizedAdmin(req, body)) {
+    return res.status(401).json({
+      ok: false,
+      error: "صلاحية الإدارة المركزية مطلوبة لأخذ نسخة احتياطية.",
+    });
+  }
+
+  const snapshot = {
+    ok: true,
+    createdAt: new Date().toISOString(),
+    repoRoot,
+    adminRouteReady: true,
+    studioRouteReady: true,
+    studioFilesApiReady: true,
+  };
+  const savedPath = saveAuditBackup("admin-snapshot", snapshot);
+
+  return res.status(200).json({
+    ok: true,
+    saved: Boolean(savedPath),
+    snapshot,
+  });
+});
+
+// ============================================================================
+// 7. مسارات الواجهات والملفات الثابتة ومعالجة الأخطاء والتشغيل
+// ============================================================================
+app.get("/admin", (req, res) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  return res.status(200).send(buildAdminHtml());
 });
 
 app.get("/studio", (req, res) => {

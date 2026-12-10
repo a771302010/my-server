@@ -14,7 +14,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "25mb" }));
 
 const rootDir = __dirname;
 const repoRoot = path.resolve(rootDir, "..", "..");
@@ -108,17 +108,20 @@ const sanadGuard =
     : null;
 
 function isAuthorizedAdmin(req, body = {}) {
-  if (sanadGuard && typeof sanadGuard.authorize === "function") {
-    const guarded = sanadGuard.authorize(req, body, ["admin"]);
-    if (guarded && guarded.ok) return true;
-  }
   const providedPin = String(
     (body && body.adminPin) ||
       req.headers["x-sanad-admin-pin"] ||
       (req.headers.authorization || "").replace(/^Bearer\s+/i, "") ||
       ""
   ).trim();
-  return Boolean(providedPin && providedPin === activeAdminPin);
+  if (providedPin && providedPin === activeAdminPin) {
+    return true;
+  }
+  if (sanadGuard && typeof sanadGuard.authorize === "function") {
+    const guarded = sanadGuard.authorize(req, body, ["admin"]);
+    if (guarded && guarded.ok) return true;
+  }
+  return false;
 }
 
 function buildSanadBrandHtml() {
@@ -194,11 +197,91 @@ app.get("/api/health", (req, res) => {
     adminRouteReady: true,
     studioRouteReady: true,
     studioFilesApiReady: true,
+    geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get("/api/admin/status", (req, res) => {
+  if (!isAuthorizedAdmin(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: "صلاحية الإدارة المركزية مطلوبة لعرض حالة النظام.",
+    });
+  }
+  return res.status(200).json({
+    ok: true,
+    service: "sanad-system",
+    port: Number(process.env.PORT || 3000),
+    uptimeSeconds: Math.floor(process.uptime()),
+    geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+    guardLoaded: Boolean(sanadGuard),
+    repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
+    selfTestLoaded: typeof runSanadSelfTestFn === "function",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.post("/api/studio/gemini", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const prompt = String(body.prompt || body.message || "").trim();
+  const codeContext = typeof body.code === "string" ? body.code : "";
+  const apiKey = String(body.apiKey || process.env.GEMINI_API_KEY || "").trim();
+
+  if (!prompt && !codeContext) {
+    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو كود للتحليل." });
+  }
+  if (!apiKey) {
+    return res.status(400).json({
+      ok: false,
+      error: "مفتاح GEMINI_API_KEY غير مضبوط في متغيرات البيئة على الخادم.",
+    });
+  }
+  if (typeof fetch !== "function") {
+    return res.status(500).json({ ok: false, error: "بيئة Node لا تدعم fetch المباشر." });
+  }
+
+  const combinedText = codeContext
+    ? `${prompt || "راجع هذا الكود وقدّم تحليلاً دقيقاً:"}\n\n\`\`\`\n${codeContext.slice(0, 12000)}\n\`\`\``
+    : prompt;
+
+  try {
+    const modelName = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: combinedText }] }],
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      return res.status(response.status).json({
+        ok: false,
+        error: (data && data.error && data.error.message) || "تعذر الاتصال بخدمة Gemini حالياً.",
+      });
+    }
+    const textReply =
+      data &&
+      data.candidates &&
+      data.candidates[0] &&
+      data.candidates[0].content &&
+      data.candidates[0].content.parts &&
+      data.candidates[0].content.parts[0] &&
+      data.candidates[0].content.parts[0].text
+        ? data.candidates[0].content.parts[0].text
+        : "";
+    return res.status(200).json({ ok: true, reply: textReply });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err && err.message ? err.message : "تعذر الاتصال بخدمة Gemini حالياً.",
+    });
+  }
 });
 
 app.get("/api/studio/files", (req, res) => {
@@ -380,19 +463,21 @@ app.get("/admin", (req, res) => {
     button{background:#1d6f5c;color:#fff;border:none;border-radius:8px;padding:10px 14px;cursor:pointer}
     button.sec{background:#214b69}
     button.warn{background:#5d471d}
+    button.info{background:#342d66}
     pre{background:#090f1a;color:#8fd8c7;border:1px solid #1e2e4a;border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:360px}
   </style>
 </head>
 <body>
   <div class="card">
     <h1>الإدارة المركزية — منظومة سند</h1>
-    <p>تنقل سريع بين واجهات المنظومة، وأدخل رمز الإدارة لإجراء المطابقة أو الفحص أو النسخة الاحتياطية.</p>
+    <p>تنقل سريع بين واجهات المنظومة، وأدخل رمز الإدارة لإجراء المطابقة أو الفحص أو النسخة الاحتياطية أو فحص الحالة.</p>
     <div class="nav-row">
       <a class="nav-btn" href="/">واجهة سند (/)</a>
       <a class="nav-btn" href="/studio">استوديو سند (/studio)</a>
     </div>
     <div class="row">
-      <input id="adminPinInput" type="password" placeholder="رمز الإدارة (مثلاً sanad أثناء التجربة)" />
+      <input id="adminPinInput" type="password" placeholder="رمز الإدارة (مطابق لـ SANAD_ADMIN_PIN)" />
+      <button class="info" onclick="fetchStatus()">حالة الخادم</button>
       <button class="sec" onclick="fetchAudit()">تقرير المطابقة</button>
       <button onclick="runSelfTest()">فحص تلقائي</button>
       <button class="warn" onclick="runBackupSnapshot()">نسخة احتياطية</button>
@@ -402,6 +487,19 @@ app.get("/admin", (req, res) => {
   <script>
     function getPin() {
       return document.getElementById("adminPinInput").value.trim();
+    }
+    async function fetchStatus() {
+      const out = document.getElementById("outBox");
+      out.textContent = "جاري جلب حالة الخادم...";
+      try {
+        const res = await fetch("/api/admin/status", {
+          headers: { "x-sanad-admin-pin": getPin() }
+        });
+        const data = await res.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        out.textContent = "خطأ: " + e.message;
+      }
     }
     async function fetchAudit() {
       const out = document.getElementById("outBox");

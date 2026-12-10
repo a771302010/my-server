@@ -207,12 +207,21 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  const secCheck = sanadGuard.checkRequestSecurity(req, pathname);
+  if (!secCheck.ok) {
+    sendJson(res, secCheck.status, {
+      ok: false,
+      error: secCheck.reason
+    });
+    return;
+  }
+
   if (pathname === '/api/health' || pathname === '/health') {
     const backupFiles = fs.existsSync(BACKUPS_DIR) ? fs.readdirSync(BACKUPS_DIR) : [];
     sendJson(res, 200, {
       ok: true,
       service: 'SANAD Unified Studio & Guarded Server',
-      version: '28.0.0',
+      version: '28.1.0',
       author: 'Dr. Eng. Abdullah Assedo',
       guardLoaded: Boolean(sanadGuard),
       backupsCount: backupFiles.length,
@@ -240,10 +249,15 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/admin/login' && req.method === 'POST') {
     try {
       const raw = await readBody(req);
+      const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
+      if (!payloadCheck.safe) {
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        return;
+      }
       const body = JSON.parse(raw || '{}');
-      const session = sanadGuard.createSession(body.adminPin, body.role || 'admin');
+      const session = sanadGuard.createSession(body.adminPin, body.role || 'admin', secCheck.clientKey);
       if (!session) {
-        sendJson(res, 403, { ok: false, error: 'رمز الصلاحية غير صحيح' });
+        sendJson(res, 403, { ok: false, error: 'رمز الصلاحية غير صحيح أو تم الحظر المؤقت' });
         return;
       }
       sendJson(res, 200, { ok: true, token: session.token, role: session.role, expiresAt: session.expiresAt });
@@ -261,6 +275,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/studio/state' && req.method === 'POST') {
     try {
       const raw = await readBody(req);
+      const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
+      if (!payloadCheck.safe) {
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        return;
+      }
       const body = JSON.parse(raw || '{}');
       const auth = sanadGuard.authorize(req, body, ['admin', 'studio']);
       if (!auth.ok) {
@@ -284,6 +303,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/workspace/save' && req.method === 'POST') {
     try {
       const raw = await readBody(req);
+      const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
+      if (!payloadCheck.safe) {
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        return;
+      }
       const body = JSON.parse(raw || '{}');
       const auth = sanadGuard.authorize(req, body, ['admin', 'studio']);
       if (!auth.ok) {
@@ -301,6 +325,61 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(fullPath, contentStr, 'utf8');
       createAutoBackup(`ws-${path.basename(relPath)}`, contentStr, '.txt');
       sendJson(res, 200, { ok: true, savedPath: relPath });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: err.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/security/status' && req.method === 'GET') {
+    const auth = sanadGuard.authorize(req, null, ['admin']);
+    if (!auth.ok) {
+      sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لعرض حالة الحماية' });
+      return;
+    }
+    sendJson(res, 200, {
+      ok: true,
+      security: sanadGuard.getSecuritySummary(),
+      timestamp: new Date().toISOString()
+    });
+    return;
+  }
+
+  if (pathname === '/api/security/sync-feed' && req.method === 'POST') {
+    try {
+      const raw = await readBody(req);
+      const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
+      if (!payloadCheck.safe) {
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        return;
+      }
+      const body = JSON.parse(raw || '{}');
+      const auth = sanadGuard.authorize(req, body, ['admin']);
+      if (!auth.ok) {
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لتحديث مؤشرات الحماية' });
+        return;
+      }
+
+      createAutoBackup('threat-feed-before-sync', sanadGuard.getSecuritySummary(), '.json');
+
+      const patterns = Array.isArray(body.patterns) ? body.patterns : [];
+      const blockedIps = Array.isArray(body.blockedIps) ? body.blockedIps : [];
+      const synced = sanadGuard.syncThreatDefinitions(patterns, blockedIps);
+
+      if (body.note) {
+        sanadGuard.recordAiGuardAlert('security-sync', String(body.note), {
+          addedPatterns: patterns.length,
+          addedIps: blockedIps.length
+        });
+      }
+
+      createAutoBackup('threat-feed-after-sync', synced, '.json');
+
+      sendJson(res, 200, {
+        ok: true,
+        synced,
+        security: sanadGuard.getSecuritySummary()
+      });
     } catch (err) {
       sendJson(res, 500, { ok: false, error: err.message });
     }
@@ -361,5 +440,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[SANAD Unified Studio v28.0.0] Running on port ${PORT}`);
+  console.log(`[SANAD Unified Studio v28.1.0] Running on port ${PORT}`);
 });

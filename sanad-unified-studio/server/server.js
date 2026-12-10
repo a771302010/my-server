@@ -166,94 +166,19 @@ function buildStudioShellHtml() {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>استوديو سند الموحد — Sanad Unified Studio</title>
   <style>
-    body{font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb;margin:0;padding:16px}
-    .box{max-width:820px;margin:0 auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:20px}
-    h1{margin:0 0 6px;font-size:22px;color:#f8fafc}
-    .en{color:#d9b36c;font-size:12px;letter-spacing:2px;margin-bottom:12px}
-    p{color:#a8bdd6;line-height:1.6;margin:0 0 14px;font-size:14px}
-    .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-    .tab-btn{background:#192b47;color:#e6eef8;border:1px solid #2c4770;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
-    .tab-btn.active{background:#1b5c52;border-color:#2ec4b6}
-    .panel{display:none;background:#0b1322;border:1px solid #1e3152;border-radius:12px;padding:14px}
-    .panel.active{display:block}
-    .file-list{max-height:280px;overflow-y:auto;border:1px solid #1e3152;border-radius:10px;padding:8px;margin-top:10px;background:#080e1a}
-    .file-item{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid #152238;font-size:13px}
-    .file-item:last-child{border-bottom:none}
-    .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-    a.nav{background:#1f3e5e;color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:13px}
-    button.act{background:#1d6f5c;color:#fff;border:none;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px}
-    input,textarea{width:100%;box-sizing:border-box;background:#080e1a;color:#fff;border:1px solid #273e63;border-radius:8px;padding:8px;margin-bottom:8px;font-size:13px}
+    body{font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb;margin:0;padding:24px}
+    .box{max-width:680px;margin:0 auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:24px}
+    h1{margin:0 0 8px;font-size:22px;color:#f8fafc}
+    .en{color:#d9b36c;font-size:12px;letter-spacing:2px;margin-bottom:14px}
+    p{color:#a8bdd6;line-height:1.7;margin:0 0 16px}
   </style>
 </head>
 <body>
   <div class="box">
     <h1>استوديو سند الموحد</h1>
     <div class="en">SANAD UNIFIED STUDIO</div>
-    <p>بيئة الإنتاج والمعاينة والاختبار المعزولة لمنظومة سند.</p>
-    <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('filesTab', this)">الملفات والجذر</button>
-      <button class="tab-btn" onclick="switchTab('geminiTab', this)">مساعد Gemini</button>
-      <button class="tab-btn" onclick="closePanels()">طي / رجوع</button>
-    </div>
-    <div id="filesTab" class="panel active">
-      <input id="dirInput" placeholder="مسار المجلد (اتركه فارغاً للجذر أو اكتب src)" />
-      <button class="act" onclick="loadFiles()">عرض المحتويات</button>
-      <div id="fileList" class="file-list">جاهز لعرض الملفات...</div>
-    </div>
-    <div id="geminiTab" class="panel">
-      <textarea id="gemPrompt" rows="3" placeholder="اكتب رسالتك أو الكود لتحليله..."></textarea>
-      <button class="act" onclick="askGemini()">إرسال</button>
-      <div id="gemReply" class="file-list">بانتظار الإرسال...</div>
-    </div>
-    <div class="links">
-      <a class="nav" href="/">واجهة سند (/)</a>
-      <a class="nav" href="/admin">الإدارة المركزية (/admin)</a>
-    </div>
+    <p>تعذر العثور على ملف studio.html المرجعي؛ تأكد من وجوده في sanad-unified-studio/studio-web/studio.html.</p>
   </div>
-  <script>
-    function switchTab(id, btn) {
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      const target = document.getElementById(id);
-      if (target) target.classList.add('active');
-      if (btn) btn.classList.add('active');
-    }
-    function closePanels() {
-      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    }
-    async function loadFiles() {
-      const box = document.getElementById('fileList');
-      const p = encodeURIComponent(document.getElementById('dirInput').value.trim());
-      box.textContent = 'جاري التحميل...';
-      try {
-        const res = await fetch('/api/studio/files?path=' + p);
-        const data = await res.json();
-        if (!data.ok) { box.textContent = data.error || 'تعذر جلب الملفات.'; return; }
-        box.innerHTML = data.items.map(it =>
-          '<div class="file-item"><span>' + (it.type === 'dir' ? '[DIR] ' : '[FILE] ') + it.name + '</span><span>' + it.path + '</span></div>'
-        ).join('') || 'المجلد فارغ';
-      } catch (e) {
-        box.textContent = 'خطأ: ' + e.message;
-      }
-    }
-    async function askGemini() {
-      const out = document.getElementById('gemReply');
-      const prompt = document.getElementById('gemPrompt').value.trim();
-      out.textContent = 'جاري الإرسال...';
-      try {
-        const res = await fetch('/api/studio/gemini', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt })
-        });
-        const data = await res.json();
-        out.textContent = data.ok ? (data.reply || 'تم الاستلام') : (data.error || 'تعذر الاتصال');
-      } catch (e) {
-        out.textContent = 'خطأ: ' + e.message;
-      }
-    }
-  </script>
 </body>
 </html>`;
 }
@@ -265,7 +190,7 @@ app.get("/api/health", (req, res) => {
     adminRouteReady: true,
     studioRouteReady: true,
     studioFilesApiReady: true,
-    geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
@@ -285,7 +210,7 @@ app.get("/api/admin/status", (req, res) => {
     service: "sanad-system",
     port: Number(process.env.PORT || 3000),
     uptimeSeconds: Math.floor(process.uptime()),
-    geminiKeyConfigured: Boolean(process.env.GEMINI_API_KEY),
+    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
@@ -293,57 +218,113 @@ app.get("/api/admin/status", (req, res) => {
   });
 });
 
+async function callGeminiApi({ message, history, imageBase64, imageMimeType, apiKey }) {
+  const key = String(apiKey || process.env.GEMINI_API_KEY || "").trim();
+  if (!key) {
+    return { ok: false, status: 400, error: "مفتاح GEMINI_API_KEY غير مضبوط في متغيرات البيئة على الخادم." };
+  }
+  if (typeof fetch !== "function") {
+    return { ok: false, status: 500, error: "بيئة Node لا تدعم fetch المباشر." };
+  }
+
+  const parts = [];
+  if (message) {
+    parts.push({ text: message });
+  }
+  if (imageBase64) {
+    const match = String(imageBase64).match(/^data:([^;]+);base64,(.+)$/);
+    const mimeType = match ? match[1] : imageMimeType || "image/jpeg";
+    const base64Data = match ? match[2] : String(imageBase64);
+    parts.push({
+      inlineData: {
+        mimeType,
+        data: base64Data,
+      },
+    });
+  }
+
+  const contents = [];
+  if (Array.isArray(history)) {
+    for (const item of history.slice(-8)) {
+      if (item && typeof item.text === "string" && item.text.trim()) {
+        contents.push({
+          role: item.role === "assistant" ? "model" : "user",
+          parts: [{ text: item.text }],
+        });
+      }
+    }
+  }
+  contents.push({ role: "user", parts });
+
+  const modelName = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      error: (data && data.error && data.error.message) || "تعذر الاتصال بخدمة Gemini حالياً.",
+    };
+  }
+  const reply =
+    data &&
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    data.candidates[0].content.parts &&
+    data.candidates[0].content.parts[0] &&
+    data.candidates[0].content.parts[0].text
+      ? data.candidates[0].content.parts[0].text
+      : "";
+  return { ok: true, status: 200, reply };
+}
+
+app.post("/api/gemini/chat", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const message = String(body.message || body.prompt || "").trim();
+  const imageBase64 = typeof body.imageBase64 === "string" ? body.imageBase64 : "";
+  const imageMimeType = typeof body.imageMimeType === "string" ? body.imageMimeType : "image/jpeg";
+  const history = Array.isArray(body.history) ? body.history : [];
+
+  if (!message && !imageBase64) {
+    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو إرفاق صورة." });
+  }
+  try {
+    const out = await callGeminiApi({ message, history, imageBase64, imageMimeType });
+    if (!out.ok) {
+      return res.status(out.status || 500).json({ ok: false, error: out.error });
+    }
+    return res.status(200).json({ ok: true, reply: out.reply });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err && err.message ? err.message : "تعذر الاتصال بخدمة Gemini حالياً.",
+    });
+  }
+});
+
 app.post("/api/studio/gemini", async (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const prompt = String(body.prompt || body.message || "").trim();
   const codeContext = typeof body.code === "string" ? body.code : "";
-  const apiKey = String(body.apiKey || process.env.GEMINI_API_KEY || "").trim();
-
-  if (!prompt && !codeContext) {
-    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو كود للتحليل." });
-  }
-  if (!apiKey) {
-    return res.status(400).json({
-      ok: false,
-      error: "مفتاح GEMINI_API_KEY غير مضبوط في متغيرات البيئة على الخادم.",
-    });
-  }
-  if (typeof fetch !== "function") {
-    return res.status(500).json({ ok: false, error: "بيئة Node لا تدعم fetch المباشر." });
-  }
-
-  const combinedText = codeContext
+  const combined = codeContext
     ? `${prompt || "راجع هذا الكود وقدّم تحليلاً دقيقاً:"}\n\n\`\`\`\n${codeContext.slice(0, 12000)}\n\`\`\``
     : prompt;
-
+  if (!combined) {
+    return res.status(400).json({ ok: false, error: "يرجى إدخال رسالة أو كود للتحليل." });
+  }
   try {
-    const modelName = String(process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: combinedText }] }],
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      return res.status(response.status).json({
-        ok: false,
-        error: (data && data.error && data.error.message) || "تعذر الاتصال بخدمة Gemini حالياً.",
-      });
+    const out = await callGeminiApi({ message: combined, apiKey: body.apiKey });
+    if (!out.ok) {
+      return res.status(out.status || 500).json({ ok: false, error: out.error });
     }
-    const textReply =
-      data &&
-      data.candidates &&
-      data.candidates[0] &&
-      data.candidates[0].content &&
-      data.candidates[0].content.parts &&
-      data.candidates[0].content.parts[0] &&
-      data.candidates[0].content.parts[0].text
-        ? data.candidates[0].content.parts[0].text
-        : "";
-    return res.status(200).json({ ok: true, reply: textReply });
+    return res.status(200).json({ ok: true, reply: out.reply });
   } catch (err) {
     return res.status(500).json({
       ok: false,
@@ -353,7 +334,7 @@ app.post("/api/studio/gemini", async (req, res) => {
 });
 
 app.get("/api/studio/files", (req, res) => {
-  const relPath = String(req.query.path || "").trim();
+  const relPath = String(req.query.dir || req.query.path || "").trim();
   const targetDir = resolveSafeRepoPath(relPath);
   if (!targetDir) {
     return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
@@ -370,71 +351,153 @@ app.get("/api/studio/files", (req, res) => {
     const items = entries
       .filter((entry) => entry.name !== ".git" && entry.name !== "node_modules")
       .map((entry) => {
+        const isDir = entry.isDirectory();
         const entryRel = relPath ? path.posix.join(relPath.replace(/\\/g, "/"), entry.name) : entry.name;
         return {
           name: entry.name,
           path: entryRel,
-          type: entry.isDirectory() ? "dir" : "file",
+          type: isDir ? "folder" : "file",
         };
       })
-      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1));
+      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1));
 
-    return res.status(200).json({ ok: true, path: relPath, items });
+    return res.status(200).json({ ok: true, dir: relPath, items });
   } catch (err) {
     return res.status(500).json({ ok: false, error: "تعذر قراءة محتويات المجلد." });
   }
 });
 
-app.post("/api/studio/mkdir", (req, res) => {
-  const body = req.body && typeof req.body === "object" ? req.body : {};
-  const parentRel = String(body.path || body.dirPath || "").trim();
-  const folderName = String(body.name || body.folderName || "").trim();
-  if (!folderName || /[\/\\]/.test(folderName)) {
-    return res.status(400).json({ ok: false, error: "اسم المجلد غير صالح." });
+app.get("/api/studio/file", (req, res) => {
+  const relPath = String(req.query.path || "").trim();
+  if (!relPath) {
+    return res.status(400).json({ ok: false, error: "مسار الملف مطلوب." });
   }
-  const parentDir = resolveSafeRepoPath(parentRel);
-  if (!parentDir) {
+  const targetFile = resolveSafeRepoPath(relPath);
+  if (!targetFile) {
     return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
   }
-  const newFolderPath = resolveSafeRepoPath(path.posix.join(parentRel || ".", folderName));
-  if (!newFolderPath) {
-    return res.status(403).json({ ok: false, error: "مسار المجلد غير مسموح به." });
-  }
   try {
-    fs.mkdirSync(newFolderPath, { recursive: true });
-    return res.status(200).json({ ok: true, created: folderName });
+    if (!fs.existsSync(targetFile) || !fs.statSync(targetFile).isFile()) {
+      return res.status(404).json({ ok: false, error: "الملف غير موجود." });
+    }
+    const content = fs.readFileSync(targetFile, "utf8");
+    return res.status(200).json({ ok: true, path: relPath, content });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: "تعذر إنشاء المجلد." });
+    return res.status(500).json({ ok: false, error: "تعذر قراءة الملف." });
   }
 });
 
-app.post("/api/studio/upload", (req, res) => {
+app.post("/api/studio/save", (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
-  const targetRelDir = String(body.path || body.dirPath || "").trim();
-  const fileName = String(body.fileName || body.name || "").trim();
-  const content = typeof body.content === "string" ? body.content : "";
-  if (!fileName || /[\/\\]/.test(fileName)) {
-    return res.status(400).json({ ok: false, error: "اسم الملف غير صالح." });
+  const itemType = String(body.type || "file").trim();
+  const relPath = String(body.path || "").trim();
+  if (!relPath) {
+    return res.status(400).json({ ok: false, error: "المسار مطلوب." });
   }
-  const targetDir = resolveSafeRepoPath(targetRelDir);
-  if (!targetDir) {
+  const targetPath = resolveSafeRepoPath(relPath);
+  if (!targetPath) {
     return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
   }
-  const targetFile = resolveSafeRepoPath(path.posix.join(targetRelDir || ".", fileName));
-  if (!targetFile) {
-    return res.status(403).json({ ok: false, error: "مسار الملف غير مسموح به." });
+  try {
+    if (itemType === "folder") {
+      fs.mkdirSync(targetPath, { recursive: true });
+      return res.status(200).json({ ok: true, message: "تم إنشاء المجلد بنجاح." });
+    }
+    ensureDir(path.dirname(targetPath));
+    if (body.encoding === "base64" && typeof body.base64Data === "string") {
+      const match = body.base64Data.match(/^data:[^;]+;base64,(.+)$/);
+      const raw = match ? match[1] : body.base64Data;
+      fs.writeFileSync(targetPath, Buffer.from(raw, "base64"));
+    } else {
+      fs.writeFileSync(targetPath, typeof body.content === "string" ? body.content : "", "utf8");
+    }
+    return res.status(200).json({ ok: true, message: "تم حفظ الملف بنجاح." });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: "تعذر حفظ العنصر." });
+  }
+});
+
+app.delete("/api/studio/delete", (req, res) => {
+  const relPath = String(req.query.path || "").trim();
+  if (!relPath) {
+    return res.status(400).json({ ok: false, error: "المسار مطلوب." });
+  }
+  const targetPath = resolveSafeRepoPath(relPath);
+  if (!targetPath || targetPath === repoRoot) {
+    return res.status(403).json({ ok: false, error: "لا يمكن حذف هذا المسار." });
   }
   try {
-    ensureDir(targetDir);
-    const base64Match = content.match(/^data:[^;]+;base64,(.+)$/);
-    if (base64Match) {
-      fs.writeFileSync(targetFile, Buffer.from(base64Match[1], "base64"));
-    } else {
-      fs.writeFileSync(targetFile, content, "utf8");
+    if (!fs.existsSync(targetPath)) {
+      return res.status(404).json({ ok: false, error: "العنصر غير موجود." });
     }
-    return res.status(200).json({ ok: true, fileName });
+    fs.rmSync(targetPath, { recursive: true, force: true });
+    return res.status(200).json({ ok: true, message: "تم الحذف بنجاح." });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: "تعذر حفظ الملف." });
+    return res.status(500).json({ ok: false, error: "تعذر حذف العنصر." });
+  }
+});
+
+app.post("/api/studio/deploy-github", async (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const owner = String(body.owner || "a771302010").trim();
+  const repo = String(body.repo || "my-server").trim();
+  const branch = String(body.branch || "main").trim() || "main";
+  const filePath = String(body.filePath || "").trim().replace(/^[/\\]+/, "");
+  const commitMessage = String(body.commitMessage || "تحديث ملف عبر استوديو سند الموحد").trim();
+  const content = typeof body.content === "string" ? body.content : "";
+  const token = String(body.token || process.env.GITHUB_TOKEN || "").trim();
+
+  if (!owner || !repo || !filePath) {
+    return res.status(400).json({ ok: false, error: "يرجى تحديد المالك والمستودع ومسار الملف." });
+  }
+  if (!token) {
+    return res.status(400).json({ ok: false, error: "GitHub Token غير متوفر في الطلب أو بيئة السيرفر." });
+  }
+  if (typeof fetch !== "function") {
+    return res.status(500).json({ ok: false, error: "بيئة Node لا تدعم fetch المباشر." });
+  }
+
+  try {
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath.split("/").map(encodeURIComponent).join("/")}`;
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "Sanad-Unified-Studio",
+    };
+
+    let sha = undefined;
+    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      if (existing && existing.sha) sha = existing.sha;
+    }
+
+    const putBody = {
+      message: commitMessage,
+      content: Buffer.from(content, "utf8").toString("base64"),
+      branch,
+    };
+    if (sha) putBody.sha = sha;
+
+    const putRes = await fetch(apiUrl, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify(putBody),
+    });
+    const putData = await putRes.json();
+    if (!putRes.ok) {
+      return res.status(putRes.status).json({
+        ok: false,
+        error: (putData && putData.message) || "تعذر الترحيل إلى GitHub.",
+      });
+    }
+    return res.status(200).json({ ok: true, message: "تم الترحيل إلى GitHub بنجاح." });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: err && err.message ? err.message : "حدث خطأ أثناء الترحيل إلى GitHub.",
+    });
   }
 });
 

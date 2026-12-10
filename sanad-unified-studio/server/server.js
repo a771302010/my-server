@@ -43,6 +43,16 @@ function ensureDir(dirPath) {
   } catch (_) {}
 }
 
+function resolveSafeRepoPath(relPath = "") {
+  const cleaned = String(relPath || "").replace(/^[/\\]+/, "");
+  const resolved = path.resolve(repoRoot, cleaned);
+  const rootWithSep = repoRoot.endsWith(path.sep) ? repoRoot : repoRoot + path.sep;
+  if (resolved !== repoRoot && !resolved.startsWith(rootWithSep)) {
+    return null;
+  }
+  return resolved;
+}
+
 function saveAuditBackup(tagName, dataObj) {
   try {
     ensureDir(backupsDir);
@@ -183,11 +193,98 @@ app.get("/api/health", (req, res) => {
     service: "sanad-system",
     adminRouteReady: true,
     studioRouteReady: true,
+    studioFilesApiReady: true,
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get("/api/studio/files", (req, res) => {
+  const relPath = String(req.query.path || "").trim();
+  const targetDir = resolveSafeRepoPath(relPath);
+  if (!targetDir) {
+    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
+  }
+  try {
+    if (!fs.existsSync(targetDir)) {
+      return res.status(404).json({ ok: false, error: "المسار غير موجود." });
+    }
+    const stat = fs.statSync(targetDir);
+    if (!stat.isDirectory()) {
+      return res.status(400).json({ ok: false, error: "المسار المحدد ليس مجلداً." });
+    }
+    const entries = fs.readdirSync(targetDir, { withFileTypes: true });
+    const items = entries
+      .filter((entry) => entry.name !== ".git" && entry.name !== "node_modules")
+      .map((entry) => {
+        const entryRel = relPath ? path.posix.join(relPath.replace(/\\/g, "/"), entry.name) : entry.name;
+        return {
+          name: entry.name,
+          path: entryRel,
+          type: entry.isDirectory() ? "dir" : "file",
+        };
+      })
+      .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1));
+
+    return res.status(200).json({ ok: true, path: relPath, items });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: "تعذر قراءة محتويات المجلد." });
+  }
+});
+
+app.post("/api/studio/mkdir", (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const parentRel = String(body.path || body.dirPath || "").trim();
+  const folderName = String(body.name || body.folderName || "").trim();
+  if (!folderName || /[\/\\]/.test(folderName)) {
+    return res.status(400).json({ ok: false, error: "اسم المجلد غير صالح." });
+  }
+  const parentDir = resolveSafeRepoPath(parentRel);
+  if (!parentDir) {
+    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
+  }
+  const newFolderPath = resolveSafeRepoPath(path.posix.join(parentRel || ".", folderName));
+  if (!newFolderPath) {
+    return res.status(403).json({ ok: false, error: "مسار المجلد غير مسموح به." });
+  }
+  try {
+    fs.mkdirSync(newFolderPath, { recursive: true });
+    return res.status(200).json({ ok: true, created: folderName });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: "تعذر إنشاء المجلد." });
+  }
+});
+
+app.post("/api/studio/upload", (req, res) => {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const targetRelDir = String(body.path || body.dirPath || "").trim();
+  const fileName = String(body.fileName || body.name || "").trim();
+  const content = typeof body.content === "string" ? body.content : "";
+  if (!fileName || /[\/\\]/.test(fileName)) {
+    return res.status(400).json({ ok: false, error: "اسم الملف غير صالح." });
+  }
+  const targetDir = resolveSafeRepoPath(targetRelDir);
+  if (!targetDir) {
+    return res.status(403).json({ ok: false, error: "مسار غير مسموح به." });
+  }
+  const targetFile = resolveSafeRepoPath(path.posix.join(targetRelDir || ".", fileName));
+  if (!targetFile) {
+    return res.status(403).json({ ok: false, error: "مسار الملف غير مسموح به." });
+  }
+  try {
+    ensureDir(targetDir);
+    const base64Match = content.match(/^data:[^;]+;base64,(.+)$/);
+    if (base64Match) {
+      fs.writeFileSync(targetFile, Buffer.from(base64Match[1], "base64"));
+    } else {
+      fs.writeFileSync(targetFile, content, "utf8");
+    }
+    return res.status(200).json({ ok: true, fileName });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: "تعذر حفظ الملف." });
+  }
 });
 
 app.get("/api/admin/repo-audit", (req, res) => {

@@ -628,7 +628,7 @@ if (fs.existsSync(PUBLIC_DIR)) {
 app.use(express.static(ROOT_DIR, { index: false }));
 
 // مسارات مباشرة لصفحة العملاء إذا كانت متوفرة
-app.get('/client', (req, res) => {
+app.get(['/client', '/client/'], (req, res) => {
   const clientFile = resolveHtmlFile('client.html') || resolveHtmlFile('index.html');
   if (clientFile) return sendHtmlNoCache(res, clientFile);
   return res.status(404).send('Client page not found');

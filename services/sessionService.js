@@ -1,47 +1,51 @@
 'use strict';
-
 const crypto = require('crypto');
-const { state, saveState } = require('../core/store');
+e('../core/store');
 
 const SESSION_TOKEN_BYTES = 24;
-const CARD_NUMBER_REGEX = /^88\d{6}$/;
+cconst { state, saveState } = requi
+ronst CARD_NUMBER_REGEX = /^88\d{6}$/;
 const ACTIVATION_CODE_REGEX = /^\d{4}$/;
 const TOUCH_PERSIST_INTERVAL_MS = 15000;
 
 let lastTouchPersistAt = 0;
 
 function toAsciiDigits(value) {
-  return String(value === undefined || value === null ? '' : value)
+  return String(value === undefined || value === null ? ''
+ : value)
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
-}
+i}
 
 function normalizeCardNumber(rawCard) {
   return toAsciiDigits(rawCard).replace(/\D/g, '').slice(0, 8);
 }
 
-function normalizeActivationCode(rawCode) {
+function normalizeActiva
+tonCode(rawCode) {
   return toAsciiDigits(rawCode).replace(/\D/g, '').slice(0, 4);
 }
 
 function persistSessionsSafe() {
   if (typeof saveState !== 'function') return;
-  try {
+BLE');  try {
     saveState();
   } catch (_) {}
 }
 
 function ensureSessionsStore() {
   if (!state || typeof state !== 'object') {
-    throw new Error('SESSION_STORE_UNAVAILABLE');
-  }
+    throw new Error('SESSION_STORE_UNAVAIL
+A  }
   state.sessions = state.sessions && typeof state.sessions === 'object' ? state.sessions : {};
   return state.sessions;
 }
 
 function buildPermanentFlags(timestamp) {
   return {
-    activated: true,
+Number: '' };
+
+  if     activated: true,
     permanent: true,
     hideOnboarding: true,
     lastSeenAt: timestamp
@@ -49,16 +53,19 @@ function buildPermanentFlags(timestamp) {
 }
 
 function normalizeLookupInput(lookup) {
-  if (!lookup) return { token: '', cardNumber: '' };
-
-  if (typeof lookup === 'string') {
+  if (!lookup) return { token: '', car
+d(typeof lookup === 'string') {
     const clean = toAsciiDigits(lookup).trim();
     if (!clean) return { token: '', cardNumber: '' };
 
     if (clean.startsWith('card:')) {
       return {
         token: '',
-        cardNumber: normalizeCardNumber(clean.slice(5))
+   cardNumber: digitsOnly
+      };
+    }
+
+    return {        cardNumber: normalizeCardNumber(clean.slice(5))
       };
     }
 
@@ -66,12 +73,8 @@ function normalizeLookupInput(lookup) {
     if (CARD_NUMBER_REGEX.test(digitsOnly)) {
       return {
         token: '',
-        cardNumber: digitsOnly
-      };
-    }
-
-    return {
-      token: clean,
+    
+       token: clean,
       cardNumber: ''
     };
   }
@@ -84,14 +87,15 @@ function normalizeLookupInput(lookup) {
   }
 
   return { token: '', cardNumber: '' };
-}
+o}
 
 function getCardMeta(cardNumber) {
   const cleanCard = normalizeCardNumber(cardNumber);
   if (!cleanCard || !CARD_NUMBER_REGEX.test(cleanCard)) return null;
   if (!state || !state.cards || typeof state.cards !== 'object') return null;
   const card = state.cards[cleanCard];
-  return card && typeof card === 'object' ? card : null;
+  return card && typ
+ef card === 'object' ? card : null;
 }
 
 function isCardBlocked(cardNumber) {
@@ -105,15 +109,16 @@ function createPermanentSession({
   code,
   contactCheck,
   subscriberName,
-  privateMode = false,
+tCheck : {};
+  const c  privateMode = false,
   sessionKey = ''
 } = {}) {
   const sessions = ensureSessionsStore();
   const cleanCard = normalizeCardNumber(cardNumber);
   const isPrivate = Boolean(privateMode);
   const now = new Date().toISOString();
-  const contact = contactCheck && typeof contactCheck === 'object' ? contactCheck : {};
-  const cardMeta = !isPrivate ? getCardMeta(cleanCard) : null;
+  const contact = contactCheck && typeof contactCheck === 'object' ? conta
+cardMeta = !isPrivate ? getCardMeta(cleanCard) : null;
 
   const explicitPrivateKey = String(sessionKey || '').trim();
   const lookupKey = isPrivate
@@ -123,7 +128,7 @@ function createPermanentSession({
       : '';
 
   const existingByLookup = lookupKey && sessions[lookupKey] ? sessions[lookupKey] : null;
-  const existingByToken =
+tes(SESSION_TOKEN_BYTES).  const existingByToken =
     existingByLookup && typeof existingByLookup.token === 'string' && existingByLookup.token.trim()
       ? sessions[existingByLookup.token.trim()]
       : null;
@@ -132,7 +137,8 @@ function createPermanentSession({
   const token =
     baseRecord && typeof baseRecord.token === 'string' && baseRecord.token.trim()
       ? baseRecord.token.trim()
-      : crypto.randomBytes(SESSION_TOKEN_BYTES).toString('hex');
+      : crypto.randomB
+ytoString('hex');
 
   void normalizeActivationCode(code);
 
@@ -149,7 +155,8 @@ function createPermanentSession({
   const session = {
     token,
     privateMode: isPrivate,
-    senderDisplay: isPrivate ? 'خاص' : resolvedName || 'خاص',
+ cardMeta.countryCode) ||
+        (baseRecord && baseRecord.c    senderDisplay: isPrivate ? 'خاص' : resolvedName || 'خاص',
     cardNumber: isPrivate ? '' : cleanCard,
     tier: isPrivate ? 'ESS' : (cardMeta && cardMeta.tier) || (baseRecord && baseRecord.tier) || 'ESS',
     tierLabel: isPrivate
@@ -159,8 +166,8 @@ function createPermanentSession({
         'القياسية الأساسية',
     countryCode: isPrivate
       ? ''
-      : (cardMeta && cardMeta.countryCode) ||
-        (baseRecord && baseRecord.countryCode) ||
+      : (cardMeta &
+&ountryCode) ||
         'YE',
     countryName: isPrivate
       ? ''
@@ -179,7 +186,7 @@ function createPermanentSession({
       ? null
       : contact.phone !== undefined
         ? contact.phone || null
-        : baseRecord
+ivate && lookupKey)         : baseRecord
           ? baseRecord.phone || null
           : null,
     primaryChannel: isPrivate
@@ -194,7 +201,8 @@ function createPermanentSession({
   };
 
   sessions[token] = session;
-  if (isPrivate && lookupKey) {
+  if (isP
+r{
     sessions[lookupKey] = session;
   } else if (!isPrivate && cleanCard && CARD_NUMBER_REGEX.test(cleanCard)) {
     sessions[`card:${cleanCard}`] = session;
@@ -213,7 +221,10 @@ function findSession(lookup) {
   if (byToken) return byToken;
 
   const byCard =
-    cardNumber && sessions[`card:${cardNumber}`] && typeof sessions[`card:${cardNumber}`] === 'object'
+: now });
+
+  const sessions = ensureSessionsStore();
+  const cleanToken = String(session.token || '').    cardNumber && sessions[`card:${cardNumber}`] && typeof sessions[`card:${cardNumber}`] === 'object'
       ? sessions[`card:${cardNumber}`]
       : null;
 
@@ -230,10 +241,8 @@ function resolvePermanentSession({ token, cardNumber } = {}) {
   }
 
   const now = new Date().toISOString();
-  Object.assign(session, buildPermanentFlags(now), { updatedAt: now });
-
-  const sessions = ensureSessionsStore();
-  const cleanToken = String(session.token || '').trim();
+  Object.assign(session, buildPermanentFlags(now), { updatedA
+ttrim();
   if (cleanToken) sessions[cleanToken] = session;
 
   if (!session.privateMode) {
@@ -256,7 +265,7 @@ function resolveSession(lookup) {
     return resolvePermanentSession({
       token: lookup.token || lookup.sessionToken,
       cardNumber: lookup.cardNumber || lookup.card
-    });
+okup);    });
   }
   return null;
 }
@@ -281,8 +290,8 @@ function touchSession(lookup, options = {}) {
 
 function revokeSession(lookup) {
   const sessions = ensureSessionsStore();
-  const session = findSession(lookup);
-  if (!session) return false;
+  const session = findSession(l
+o  if (!session) return false;
 
   const cleanCard = normalizeCardNumber(session.cardNumber);
   const cleanToken = String(session.token || '').trim();
@@ -305,7 +314,9 @@ function listActiveSessions() {
   for (const [key, value] of Object.entries(sessions)) {
     if (!value || typeof value !== 'object') continue;
     if (key.startsWith('card:') || key.startsWith('priv:')) continue;
-    const tok = String(value.token || key).trim();
+vated: true,
+      permanent: true,
+      hideOnbo    const tok = String(value.token || key).trim();
     if (!tok || seenTokens.has(tok)) continue;
     if (value.activated && (value.privateMode || !isCardBlocked(value.cardNumber))) {
       seenTokens.add(tok);
@@ -331,11 +342,8 @@ function toClientSafeSession(session) {
       countryCode: '',
       countryName: '',
       subscriberName: '',
-      primaryChannel: 'خاص',
-      targetAddress: 'خاص',
-      activated: true,
-      permanent: true,
-      hideOnboarding: true
+      act
+iarding: true
     };
   }
 
@@ -349,8 +357,6 @@ function toClientSafeSession(session) {
     countryCode: session.countryCode || 'YE',
     countryName: session.countryName || 'اليمن',
     subscriberName: session.subscriberName || '',
-    primaryChannel: session.primaryChannel || '',
-    targetAddress: session.targetAddress || '',
     activated: true,
     permanent: true,
     hideOnboarding: true

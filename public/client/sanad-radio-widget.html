@@ -1,27 +1,29 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
+<!doctype html><html lang="ar" dir="rtl">
+-8" /><head>
+  <meta charset="ut
+f
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <title>راديو سند -- البث المباشر والقنوات والترددات</title>
-  <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
+x-sizing: border-box;
       min-width: 0;
     }
-    html, body {
+    html, bod  <title>راديو سند -- البث المباشر والقنوات والترددات</title>
+  <style>
+    *, *::before, *::after {
+      b
+oy {
       margin: 0;
       padding: 12px;
       padding-bottom: calc(24px + env(safe-area-inset-bottom, 12px));
       width: 100%;
       max-width: 100vw;
       background: #0b192d;
-      color: #f8fafc;
+en { display: none !i      color: #f8fafc;
       font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
       overflow-x: hidden;
       -webkit-text-size-adjust: 100%;
     }
-    .hidden { display: none !important; }
+    .hid
+dmportant; }
     .panel {
       background: #06101d;
       border: 1px solid rgba(45, 212, 191, 0.45);
@@ -30,14 +32,15 @@
       margin-bottom: 12px;
       max-width: 100%;
       overflow-x: hidden;
-    }
+ spac    }
     .panel.admin-panel {
       border-color: rgba(251, 191, 36, 0.55);
       background: linear-gradient(180deg, rgba(245, 158, 11, 0.06), #06101d 36%);
     }
     .header-meta {
       display: flex;
-      justify-content: space-between;
+      justify-content
+:e-between;
       align-items: flex-start;
       flex-wrap: wrap;
       gap: 8px;
@@ -49,7 +52,7 @@
       color: #fde68a;
       margin-bottom: 4px;
       overflow-wrap: anywhere;
-    }
+ius:     }
     .sub {
       font-size: 11.5px;
       color: #99f6e4;
@@ -61,7 +64,8 @@
       align-items: center;
       gap: 6px;
       padding: 4px 10px;
-      border-radius: 999px;
+      border-ra
+d999px;
       font-size: 11px;
       font-weight: 800;
       background: rgba(148, 163, 184, 0.14);
@@ -71,7 +75,9 @@
     }
     .live-badge.is-live {
       background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
+#34d399;
+    }
+    .c      color: #6ee7b7;
       border-color: rgba(52, 211, 153, 0.55);
     }
     .live-dot {
@@ -82,9 +88,8 @@
     }
     .live-badge.is-live .live-dot {
       background: #34d399;
-      box-shadow: 0 0 8px #34d399;
-    }
-    .controls-row {
+      box-shadow: 0 0 8px
+ ontrols-row {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
@@ -99,7 +104,9 @@
       padding: 6px 10px;
       border-radius: 8px;
       background: #0b192d;
-      border: 1px solid rgba(148, 163, 184, 0.25);
+    border: 0;
+      font-family: inherit;
+      f      border: 1px solid rgba(148, 163, 184, 0.25);
       font-size: 11.5px;
       color: #cbd5e1;
     }
@@ -113,9 +120,8 @@
     button.act {
       padding: 9px 15px;
       border-radius: 8px;
-      border: 0;
-      font-family: inherit;
-      font-size: 12.5px;
+ 
+ ont-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       color: #fff;
@@ -130,7 +136,11 @@
       box-shadow: 0 3px 12px rgba(220, 38, 38, 0.35);
     }
     .btn-stop-red.is-active-stop {
-      box-shadow: 0 0 0 2px rgba(252, 165, 165, 0.55), 0 4px 16px rgba(220, 38, 38, 0.55);
+ent: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+         box-shadow: 0 0 0 2px rgba(252, 165, 165, 0.55), 0 4px 16px rgba(220, 38, 38, 0.55);
     }
     .btn-gold { background: linear-gradient(135deg, #f59e0b, #b45309); }
     .btn-sky { background: #0284c7; }
@@ -140,11 +150,8 @@
       width: 100%;
       max-width: 100%;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-      text-align: right;
+      justify-con
+t   text-align: right;
       padding: 11px 12px;
       border-radius: 8px;
       border: 1px solid rgba(148, 163, 184, 0.25);
@@ -161,7 +168,8 @@
     }
     .ch-btn.is-active {
       border-color: #2dd4bf;
-      background: #133158;
+ex-shrink: 0;
+      min-wi      background: #133158;
     }
     .ch-btn.is-playing {
       border-color: #34d399;
@@ -182,8 +190,8 @@
       border-radius: 7px;
       font-size: 11.5px;
       font-weight: 800;
-      flex-shrink: 0;
-      min-width: 72px;
+      f
+ldth: 72px;
       text-align: center;
     }
     .ch-btn.is-active .play-chip {
@@ -207,7 +215,7 @@
       margin-bottom: 8px;
       font-size: 12px;
       line-height: 1.6;
-      max-width: 100%;
+font-family: inherit;      max-width: 100%;
       overflow-wrap: anywhere;
     }
     .grid-2 {
@@ -230,8 +238,8 @@
       border: 1px solid rgba(148, 163, 184, 0.28);
       background: #0b192d;
       color: #f8fafc;
-      font-family: inherit;
-      font-size: 12.5px;
+     
+       font-size: 12.5px;
     }
     .admin-ch-item {
       display: flex;
@@ -257,7 +265,9 @@
       border: 0;
       font-family: inherit;
       font-size: 11px;
-      font-weight: 700;
+
+      <div>
+        <d      font-weight: 700;
       cursor: pointer;
       color: #fff;
       background: #1e293b;
@@ -280,9 +290,8 @@
 </head>
 <body>
   <div class="panel">
-    <div class="header-meta">
-      <div>
-        <div class="title" id="sanadWidgetHeading">راديو سند -- البث المباشر والقنوات</div>
+    <div class="header-meta"
+>iv class="title" id="sanadWidgetHeading">راديو سند -- البث المباشر والقنوات</div>
         <div class="sub">بث موحد متواصل على مدار الساعة دون تداخل مع بقية الشاشات</div>
       </div>
       <span class="live-badge" id="sanadLiveBadge">
@@ -295,7 +304,8 @@
       <button type="button" class="act btn-play" id="sanadPlayBtn">تشغيل البث المباشر</button>
       <button type="button" class="act btn-stop-red" id="sanadStopBtn">⏹ إيقاف البث</button>
       <button type="button" class="act btn-sky" id="sanadSyncLiveBtn">مزامنة ساعة البث</button>
-      <button type="button" class="act btn-sec" id="sanadMuteBtn">كتم الصوت</button>
+ss="title">صلاحيات الإدارة -- التحكم بالقنوات والترددات والبث 24/7</div>
+    <div cl      <button type="button" class="act btn-sec" id="sanadMuteBtn">كتم الصوت</button>
       <div class="vol-box">
         <span>الصوت</span>
         <input id="sanadVolRange" type="range" min="0" max="100" value="80" aria-label="مستوى الصوت" />
@@ -311,8 +321,8 @@
   </div>
 
   <div class="panel admin-panel hidden" id="sanadAdminPanel">
-    <div class="title">صلاحيات الإدارة -- التحكم بالقنوات والترددات والبث 24/7</div>
-    <div class="sub">أي تعديل أو إضافة أو إعادة ضبط لبث الراديو ينعكس على الخادم والقنوات الموحّدة</div>
+    <div cl
+aass="sub">أي تعديل أو إضافة أو إعادة ضبط لبث الراديو ينعكس على الخادم والقنوات الموحّدة</div>
 
     <div class="grid-2">
       <div>
@@ -333,7 +343,7 @@
       <div>
         <label for="admChSub">وصف مختصر للقناة
           <input id="admChSub" type="text" placeholder="بث متواصل على مدار الساعة" />
-        </label>
+TORAGE_KEY = 'sa        </label>
       </div>
     </div>
 
@@ -357,7 +367,8 @@
     (() => {
       'use strict';
 
-      const STORAGE_KEY = 'sanad_admin_radio_channels_v2';
+      const 
+Snad_admin_radio_channels_v2';
       const VOL_STORAGE_KEY = 'sanad_radio_volume_v1';
 
       const adminPanelEl = document.getElementById('sanadAdminPanel');
@@ -371,7 +382,8 @@
       const liveBadgeEl = document.getElementById('sanadLiveBadge');
       const liveBadgeTextEl = document.getElementById('sanadLiveBadgeText');
       const volRangeEl = document.getElementById('sanadVolRange');
-      const volLabelEl = document.getElementById('sanadVolLabel');
+.location.search || '');
+          if (params.get('onboarding') ==      const volLabelEl = document.getElementById('sanadVolLabel');
       const muteBtnEl = document.getElementById('sanadMuteBtn');
 
       function isQuranChannel(ch) {
@@ -391,8 +403,8 @@
 
       function detectOnboardingOrClientScreen() {
         try {
-          const params = new URLSearchParams(window.location.search || '');
-          if (params.get('onboarding') === '1' || params.get('screen') === 'onboarding') {
+          const params = new URLSearchParams(windo
+w= '1' || params.get('screen') === 'onboarding') {
             return true;
           }
           if (window.parent && window.parent !== window) {
@@ -415,7 +427,7 @@
             const parentPath = String(window.parent.location.pathname || '');
             if (parentPath.includes('/admin')) {
               return true;
-            }
+'SANAD_VIEW_C            }
           }
         } catch (_) {}
         return false;
@@ -444,7 +456,8 @@
       window.addEventListener('message', (ev) => {
         const data = ev && ev.data;
         if (!data || typeof data !== 'object') return;
-        if (data.type === 'SANAD_VIEW_CONTEXT') {
+        if (data.type ===
+ ONTEXT') {
           if (typeof data.isOnboarding === 'boolean') {
             isOnboardingContext = data.isOnboarding;
           }
@@ -474,7 +487,7 @@
           '"': '&quot;',
           "'": '&#39;'
         }[c]));
-      }
+ Math.f      }
 
       function formatDuration(sec) {
         const safe = Math.max(0, Math.floor(Number(sec) || 0));
@@ -502,7 +515,8 @@
           clearInterval(elapsedTimer);
           elapsedTimer = null;
         }
-        elapsedSeconds = Math.max(0, Math.floor(Number(startSec) || 0));
+        elapsedSeconds = Math.max(0
+,loor(Number(startSec) || 0));
         updateLiveBadge();
         elapsedTimer = setInterval(() => {
           if (isPlayingLive) {
@@ -534,7 +548,7 @@
 
       function setLog(msg) {
         if (statusLogEl && isAdminView) statusLogEl.textContent = msg;
-      }
+ البث ا      }
 
       function setRadioStatus(msg) {
         if (statusEl) statusEl.textContent = msg;
@@ -567,7 +581,8 @@
             sub: 'بث إذاعي متواصل يتكرر تلقائياً عبر النظام',
             country: 'الدولي / اليمن',
             frequency: 'بث رقمي / قمر صناعي معتمد',
-            partnerName: 'راديو سند -- البث المركزي',
+            partnerName: 'راديو سند -
+-لمركزي',
             enabled: true,
             mode: 'sanad-loop-sequence',
             continuous24x7: true,
@@ -599,7 +614,10 @@
         const active = channels.filter((ch) => ch && ch.enabled !== false);
         if (isAdminView) return active;
         if (isOnboardingContext) {
-          const sanadOnly = active.filter(isSanadChannel);
+loor(pos) : 0;
+        } catch (_) {
+          return 0;
+           const sanadOnly = active.filter(isSanadChannel);
           return sanadOnly.length ? sanadOnly : getDefaultSanadOnlyList();
         }
         const sanadOnly = active.filter(isSanadChannel);
@@ -624,10 +642,8 @@
           if (!res.ok) return 0;
           const data = await res.json();
           const pos = Number(data?.positionSec ?? 0);
-          return Number.isFinite(pos) && pos >= 0 ? Math.floor(pos) : 0;
-        } catch (_) {
-          return 0;
-        }
+          return Number.isFinite(pos) && pos >= 0 ? Math.
+f       }
       }
 
       function resolveIsolatedStreamUrl(target, posSec) {
@@ -655,7 +671,9 @@
 
         const posSec = quranMode ? 0 : await fetchLivePosition(target.id);
         startElapsedClock(posSec);
-        applyVolumeToMedia();
+hannel();
+
+        const freq        applyVolumeToMedia();
 
         const streamUrl = resolveIsolatedStreamUrl(target, posSec);
 
@@ -666,8 +684,7 @@
           };
           audioEl.onerror = () => {
             if (!isPlayingLive) return;
-            isPlayingLive = false;
-            updateLiveBadge();
+            stopRadioPlayback(false);
             rerenderClientViews();
             setRadioStatus(
               quranMode
@@ -688,9 +705,8 @@
 
       function rerenderClientViews() {
         const activeList = getActiveChannels();
-        const current = ensureSelectedChannel();
-
-        const freqEl = document.getElementById('sanadFrequenciesTable');
+        const current = ensureSelected
+CEl = document.getElementById('sanadFrequenciesTable');
         if (freqEl) {
           freqEl.innerHTML = activeList
             .map((ch) => (
@@ -713,7 +729,7 @@
                 `<div><div>${esc(ch.name || '')}</div><small>${esc(ch.sub || '')}</small></div>` +
                 `<span class="play-chip">${chipText}</span>` +
                 `</button>`
-              );
+(!managerEl || !              );
             })
             .join('');
         }
@@ -752,7 +768,8 @@
       }
 
       function renderManagerList() {
-        if (!managerEl || !isAdminView) return;
+        if
+ isAdminView) return;
         managerEl.innerHTML = channels
           .map((ch, i) => {
             const isEnabled = ch.enabled !== false;
@@ -776,7 +793,9 @@
 
       document.getElementById('sanadPlayBtn').addEventListener('click', () => {
         const current = ensureSelectedChannel();
-        playChannelById(current ? current.id : 'sanad-main-wave');
+> {
+        if (!isAdminView) return;
+        const btn = ev.targe        playChannelById(current ? current.id : 'sanad-main-wave');
       });
 
       document.getElementById('sanadStopBtn').addEventListener('click', () => {
@@ -811,9 +830,8 @@
         });
       }
 
-      managerEl.addEventListener('click', async (ev) => {
-        if (!isAdminView) return;
-        const btn = ev.target.closest('button[data-act]');
+      managerEl.addEventListener('click', async (ev) 
+=t.closest('button[data-act]');
         if (!btn) return;
         const idx = Number(btn.getAttribute('data-idx'));
         const act = btn.getAttribute('data-act');
@@ -836,7 +854,7 @@
           }
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(channels)); } catch (_) {}
           rerenderClientViews();
-          await pushPlaylistToServer(false);
+ocument.getElementById('admChSub').value ||           await pushPlaylistToServer(false);
         } else if (act === 'del') {
           if (channels.length <= 1) {
             setLog('يجب الإبقاء على قناة واحدة نشطة على الأقل في البث.');
@@ -862,7 +880,8 @@
         const name = (document.getElementById('admChName').value || '').trim();
         const country = (document.getElementById('admChCountry').value || '').trim() || 'دولي';
         const frequency = (document.getElementById('admChFreq').value || '').trim() || 'بث رقمي / قمر صناعي معتمد';
-        const sub = (document.getElementById('admChSub').value || '').trim() || 'بث مباشر متواصل على مدار الساعة';
+        const sub = (
+d'').trim() || 'بث مباشر متواصل على مدار الساعة';
 
         if (!name) {
           setLog('يرجى إدخال اسم القناة قبل الإضافة أو الحفظ.');
@@ -900,7 +919,9 @@
         }
 
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(channels)); } catch (_) {}
-        document.getElementById('admChName').value = '';
+ad-main-wave';
+        try {
+          const r = await f        document.getElementById('admChName').value = '';
         document.getElementById('admChCountry').value = '';
         document.getElementById('admChFreq').value = '';
         document.getElementById('admChSub').value = '';
@@ -932,9 +953,8 @@
 
       document.getElementById('sanadSyncLiveBtn').addEventListener('click', async () => {
         const current = ensureSelectedChannel();
-        const chId = current ? current.id : 'sanad-main-wave';
-        try {
-          const r = await fetch(`/api/radio/live-state?ch=${encodeURIComponent(chId)}`, { cache: 'no-store' });
+        const chId = current ? current.id : 'sa
+netch(`/api/radio/live-state?ch=${encodeURIComponent(chId)}`, { cache: 'no-store' });
           const d = await r.json();
           if (d && d.ok) {
             const pos = Number(d.positionSec || 0);

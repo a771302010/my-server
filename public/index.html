@@ -621,14 +621,15 @@ name@example.com          </div>
           <span class="text-slate-400" data-i18n="activeCardBadgeLabel">البطاقة النشطة:</span>
           <strong id="activeCardNumberBadge" class="ltr text-emerald-300 font-extrabold">88142910</strong>
           <span id="activeCardMetaBadge" class="text-cyan-300"></span>
+          <span id="liveContextMini" class="text-slate-400 ltr"></span>
         </div>
         <button type="button" class="composer-quick-btn" id="copyActiveCardBtn" data-i18n="btnCopyCard">نسخ البطاقة</button>
       </div>
 
-      <!-- التبويب 1: المحادثات والغرف التخصصية -->
+      <!-- التبويب 1: المحادثات والغرف التخصصية --
+>
       <section id="view-chats" class="card">
-        <div class="flex 
-flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div>
             <h2 class="text-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabChats">المحادثات</h2>
             <div class="text-[11px] text-emerald-300 mt-0.5" id="e2eSecurityBadge" data-i18n="e2eBadge">تشفير طرف لطرف (E2E) • غرف ونشرات تخصصية موثّقة</div>
@@ -641,11 +642,11 @@ flex-wrap items-center justify-between gap-2 mb-2.5">
             </select>
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="summarizeRoomBtn" data-i18n="btnSmartDigest">خلاصة ذكية</button>
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadAudioCallBtn" data-i18n="btnAudioCall">مكالمة صوتية</button>
-            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadVideoCallBtn" data-i18n="btnVideoCall">مكالمة فيديو</button>
-="peersListBox"></div>
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-1.5 text-[12.5px]">
-                      <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مجموعة</button>
+tton>
+            <button type="button" class="btn sec" id="cancelGroupBtn" data-i18n="btnCancel">إلغاء</button>
+          </div>
+        </di            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadVideoCallBtn" data-i18n="btnVideoCall">مكالمة فيديو</button>
+            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مجموعة</button>
           </div>
         </div>
 
@@ -661,14 +662,14 @@ flex-wrap items-center justify-between gap-2 mb-2.5">
             <input id="newGroupMembersInp" class="ltr" type="text" inputmode="numeric" placeholder="88..." />
           </div>
           <div class="flex gap-2 mt-2.5">
-            <button type="button" class="btn ok" id="createGroupBtn" data-i18n="btnCreateGroup">إنشاء المجموعة</button>
-            <button type="button" class="btn sec" id="cancelGroupBtn" data-i18n="btnCancel">إلغاء</button>
-          </div>
-        </div>
+            <button type="button" class="btn ok" id="createGroupBtn" data-i18n="btnCreateGroup">إنشاء المجموعة</b
+uv>
 
         <div class="chat-layout">
-          <div class="list-box" i
-d    <strong id="activePeerName" class="text-cyan-300"></strong>
+          <div class="list-box" id="peersListBox"></div>
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5 text-[12.5px]">
+              <strong id="activePeerName" class="text-cyan-300"></strong>
               <span class="text-[11px] text-emerald-300" id="activePeerMeta"></span>
             </div>
 
@@ -685,9 +686,10 @@ d    <strong id="activePeerName" class="text-cyan-300"></strong>
                 <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" class="composer-quick-btn" id="insertFormalHeaderBtn" data-i18n="quickFormal">تحية رسمية</button>
                   <button type="button" class="composer-quick-btn" id="insertE2eStampBtn" data-i18n="quickE2e">ختم E2E</button>
-                  <button type="button" class="composer-quick-btn" id="cleanDraftBtn" data-i18n="quickClean">تنسيق النص</button>
+portDeviceContacts">استيراد من أسماء الجوال</button>
+            <input id="deviceContactsFileInp" type="file" accept=".vcf,text                  <button type="button" class="composer-quick-btn" id="cleanDraftBtn" data-i18n="quickClean">تنسيق النص</button>
                   <button type="button" class="composer-quick-btn" id="voiceDictateBtn" data-i18n="quickVoice">إملاء صوتي</button>
-ext-xs text-slate-300"                </div>
+                </div>
                 <span class="text-[11px] text-slate-400" data-i18n="composerHint">Enter للإرسال • Shift+Enter سطر جديد</span>
               </div>
               <div class="flex items-end gap-2">
@@ -705,15 +707,14 @@ ext-xs text-slate-300"                </div>
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <h2 class="text-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabCalls">المكالمات</h2>
           <div class="flex flex-wrap gap-2">
-            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="importPhoneContactsBtn" data-i18n="btnImportDeviceContacts">استيراد من أسماء الجوال</button>
-            <input id="deviceContactsFileInp" type="file" accept=".vcf,text/vcard,text/csv,text/plain" class="hidden" />
+            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="importPhoneContactsBtn" data-i18n="btnI
+m/vcard,text/csv,text/plain" class="hidden" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label class="
-t data-i18n="lblTargetNumber">الرقم المطلوب</label>
+            <label class="text-xs text-slate-300" data-i18n="lblTargetNumber">الرقم المطلوب</label>
             <input id="callTargetInp" class="ltr" type="text" inputmode="tel" placeholder="88..." />
           </div>
           <div>
@@ -735,12 +736,13 @@ t data-i18n="lblTargetNumber">الرقم المطلوب</label>
         <div class="box mt-3 text-cyan-300 flex items-center justify-between gap-2">
           <span id="callStatusBox" data-i18n="callReady">جاهز للمكالمات الصوتية والمرئية وVOIP.</span>
           <span id="callTimerBadge" class="ltr font-extrabold text-emerald-300">00:00</span>
-        </div>
+
+          </d        </div>
 
         <div class="box border-cyan-400/30">
           <div class="flex items-center justify-between gap-2 mb-2">
             <strong class="text-xs text-cyan-300" data-i18n="lblLocalContacts">أسماء جوالك المحلية (محفوظة على جهازك فقط)</strong>
-button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id="vot            <span class="text-[11px] text-slate-400" id="localContactsCount">0</span>
+            <span class="text-[11px] text-slate-400" id="localContactsCount">0</span>
           </div>
           <div id="localContactsList" class="flex flex-wrap gap-2 text-xs"></div>
         </div>
@@ -748,7 +750,7 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
         <div class="box mb-0" id="callHistoryBox" data-i18n="callHistoryEmpty">سجل المكالمات سيظهر هنا.</div>
       </section>
 
-      <!-- التبويب 3: الأعمال -->
+      <!-- التبويب 3: الأعمال والخدمات المرتبطة بالرقم -->
       <section id="view-business" class="card hidden">
         <h2 class="text-[15px] font-extrabold text-amber-300 m-0 mb-2.5" data-i18n="tabBusiness">الأعمال</h2>
 
@@ -760,13 +762,12 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
             <div class="flex items-center gap-1.5">
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="prevUpgradeStepBtn" aria-label="Previous">‹</button>
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="nextUpgradeStepBtn" aria-label="Next">›</button>
-            </div>
-          </div>
+            </div
+>iv>
           <div id="upgradeCadenceContent" class="text-xs text-slate-200 mt-1.5"></div>
           <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800">
             <span class="text-[11px] text-slate-400" data-i18n="lblUpgradeVote">تصويت الترقية المستهدفة:</span>
-            <button type=
-"eCountBET">0</span>)</button>
+            <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id="voteCountBET">0</span>)</button>
             <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="T3">$5 (<span id="voteCountT3">0</span>)</button>
             <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="VIP">$10 VIP (<span id="voteCountVIP">0</span>)</button>
           </div>
@@ -785,17 +786,54 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
           </div>
         </div>
 
+        <!-- خدمة السيارات والتوصيل + بوابة التعاقد والمردودات للأعمال -->
+        <div class="box border-sky-400/35">
+          <strong class="text-sm text-sky-300 block mb-2">خدمة السيارات والتوصيل وبوابة الشركاء (مردودات على الرقم)</strong>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="text-xs text-slate-300">نوع الخدمة</label>
+              <select id="rideServiceTypeSel">
+                <option value="taxi">سيارة / تكسي في مدينتك</option>
+                <option value="delivery">توصيل طلبات / طرود</option>
+                <option value="partner_contract">تعاقد سائق / شريك أعمال</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">نقطة الانطلاق / المدينة الحالية</label>
+              <input id="ridePickupInp" type="text" placeholder="يتحدّد آلياً من موقعك أو اكتب المدينة" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">الوجهة أو تفاصيل التعاقد</label>
+              <input id="rideDropoffInp" type="text" placeholder="المطار / السوق / نطاق التغطية" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 mt-3">
+            <button type="button" class="btn ok" id="dispatchRideOrPartnerBtn">تنفيذ وإرسال رد للرقم</button>
+          </div>
+          <div id="ridePartnerResultBox" class="text-xs text-cyan-200 mt-2.5"></div>
+        </div>
+
         <div class="box border-cyan-400/35">
-          <div class="flex items-center justify-between gap-2 mb-2">
+       
+   <div class="flex items-center justify-between gap-2 mb-2">
             <strong class="text-sm text-cyan-300" data-i18n="bizBourseTitle">البورصة والأسواق</strong>
             <button type="button" class="btn sec text-xs py-1 px-2.5" id="refreshMarketsBtn" data-i18n="btnRefresh">تحديث</button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs" id="businessMarketsGrid"></div>
         </div>
 
+        <!-- حجز السفر والطيران والحج والعمرة -->
         <div class="box border-emerald-400/35 mb-0">
-          <strong class="text-sm text-emerald-300 block mb-2" data-i18n="bizTravelTitle">حجز السفر والطيران</strong>
-       <button type="button" class="chip text-[11px] py-1 px-2.          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <strong class="text-sm text-emerald-300 block mb-2" data-i18n="bizTravelTitle">حجز السفر والطيران والحج والعمرة</strong>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="text-xs text-slate-300">نوع الرحلة</label>
+              <select id="tripKindSel">
+                <option value="flight">طيران ورحلات</option>
+                <option value="umrah">عمرة</option>
+                <option value="hajj">حج</option>
+              </select>
+            </div>
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblFrom">من</label>
               <input id="flightFromInp" type="text" data-i18n-ph="phOrigin" placeholder="مدينة المغادرة" />
@@ -805,7 +843,8 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
               <input id="flightToInp" type="text" data-i18n-ph="phDestination" placeholder="مدينة الوصول" />
             </div>
             <div>
-              <label class="text-xs text-slate-300" data-i18n="lblClass">الدرجة</label>
+ات والأسئلة</button>
+          <button type="button" class="chip text-[11px] py-1 px-2.              <label class="text-xs text-slate-300" data-i18n="lblClass">الدرجة</label>
               <select id="flightClassSel">
                 <option value="business" data-i18n="clsBusiness">رجال الأعمال</option>
                 <option value="economy" data-i18n="clsEconomy">السياحية</option>
@@ -828,10 +867,9 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
         </div>
 
         <div class="flex flex-wrap gap-1.5 mb-2">
-  
- 5" data-ai-preset="doctor" data-i18n="aiPresetDoctor">مسار الأطباء: تنظيم ملاحظة حالة</button>
-          <button type="button" class="chip text-[11px] py-1 px-2.5" data-ai-preset="patient" data-i18n="aiPresetPatient">مسار المرضى: تبسيط التعليمات والأسئلة</button>
-          <button type="button" class="chip text-[11px] py-1 px-2.5" data-ai-preset="executive" data-i18n="aiPresetExec">مسار الأعمال: صياغة ملخص رسمي</button>
+          <button type="button" class="chip text-[11px] py-1 px-2.5" data-ai-preset="doctor" data-i18n="aiPresetDoctor">مسار الأطباء: تنظيم ملاحظة حالة</button>
+          <button type="button" class="chip text-[11px] py-1 px-2.5" data-ai-preset="patient" data-i18n="aiPresetPatient">مسار المرضى: تبسيط التعلي
+م5" data-ai-preset="executive" data-i18n="aiPresetExec">مسار الأعمال: صياغة ملخص رسمي</button>
         </div>
 
         <div class="text-[11px] text-slate-400 mb-2" data-i18n="aiMedicalNotice">
@@ -859,7 +897,7 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
               <span data-i18n="lblLinkedAccounts">الحسابات والبطاقات</span> (<span id="accountsCountLabel">1 / 10</span>)
             </strong>
             <button type="button" class="btn sec text-xs py-1 px-2.5" id="openOnboardingFromSettingsBtn" data-i18n="btnNewRegistration">تسجيل اشتراك جديد</button>
-ندية (हिन्दी)</o          </div>
+<option value="z          </div>
 
           <div class="flex flex-wrap gap-2 mb-3" id="accountsSwitcherBar"></div>
 
@@ -888,13 +926,13 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
               <select id="settingsLangSel">
                 <option value="ar">العربية (Arabic)</option>
                 <option value="en">الإنجليزية (English)</option>
-                <option value="zh">الصينية (中文)</option>
+               
+ h">الصينية (中文)</option>
                 <option value="fr">الفرنسية (Français)</option>
                 <option value="es">الإسبانية (Español)</option>
                 <option value="ru">الروسية (Русский)</option>
                 <option value="tr">التركية (Türkçe)</option>
-                <option value="hi">ال
-هption>
+                <option value="hi">الهندية (हिन्दी)</option>
               </select>
             </div>
             <div>
@@ -920,7 +958,9 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
           </div>
           <div class="flex flex-wrap gap-2 mt-2" id="radioStationsBar">
             <button type="button" class="chip active" data-station="sanad-main-wave" data-i18n="stSanad">راديو سند</button>
-            <button type="button" class="chip" data-station="sanad-quran-makkah" data-i18n="stMakkah">القرآن -- مكة</button>
+her">الطقس</label>
+              <div class="box mt-1.5 mb-0 text-cyan-200" id="settingsWeatherBox"></div>
+            </div            <button type="button" class="chip" data-station="sanad-quran-makkah" data-i18n="stMakkah">القرآن -- مكة</button>
             <button type="button" class="chip" data-station="sanad-quran-cairo" data-i18n="stCairo">القرآن -- القاهرة</button>
           </div>
           <div class="text-xs text-emerald-300 mt-2" id="radioStateText"></div>
@@ -930,13 +970,7 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
         <div class="box border-emerald-400/35 mb-0">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <strong class="text-xs text-emerald-300" data-i18n="lblAutoGeoSync">تحديث آلي للطقس والمواقيت حسب موقع وساعة الجهاز</strong>
->
-    (() => {
-      'use strict';
-
-      const MAX_ACCOUNTS = 10;
-      const OTP_TTL_SEC = 5 * 60;
-      const CADENCE_INTERVAL_MS = 30 * 60 * 100            <button type="button" class="btn sec text-[11px] py-1 px-2.5" id="detectGeoBtn" data-i18n="btnAutoDetect">تحديد الموقع تلقائياً</button>
+            <button type="button" class="btn sec text-[11px] py-1 px-2.5" id="detectGeoBtn" data-i18n="btnAutoDetect">تحديد الموقع تلقائياً</button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
             <div>
@@ -950,9 +984,8 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
               </select>
             </div>
             <div>
-              <label class="text-xs text-slate-300" data-i18n="lblWeather">الطقس</label>
-              <div class="box mt-1.5 mb-0 text-cyan-200" id="settingsWeatherBox"></div>
-            </div>
+              <label class="text-xs text-slate-300" data-i18n="lblWea
+t>
           </div>
           <div class="text-xs text-slate-300">
             <strong class="text-emerald-300 block mb-1" data-i18n="lblPrayerTimes">مواقيت الصلاة:</strong>
@@ -971,9 +1004,14 @@ button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id
     <button type="button" class="tab-btn" data-view="view-settings" data-i18n="tabSettings">الإعدادات</button>
   </nav>
 
-  <scrip
-t0;
-      const STORAGE_KEY = 'sanad_unified_system_v26_hybrid_fetch';
+  <script>
+    (() => {
+      'use strict';
+
+      const MAX_ACCOUNTS = 10;
+      const OTP_TTL_SEC = 5 * 60;
+      const CADENCE_INTERVAL_MS = 30 * 60 * 1000;
+      const STORAGE_KEY = 'sanad_unified_system_v27_live_geo_services';
       const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v1';
 
       const I18N = {
@@ -991,7 +1029,7 @@ t0;
           btnDirectEnter: 'دخول مباشر',
           onboardHeading: 'تسجيل العضوية، رمز التحقق، وإصدار البطاقة (88...)',
           onboardSub: 'أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (5 دقائق) وأكّده ليصدر رقم بطاقتك المكون من 8 خانات ببدء 88.',
-          tierDollar: 'فئة الدولار ($1)',
+      otpErrExpired: 'انتهت صلاحية رمز ال          tierDollar: 'فئة الدولار ($1)',
           tierDollarDesc: '• مراسلات وغرف تخصصية + راديو وطقس ومواقيت',
           tierSecond: 'الفئة الثانية ($2.5)',
           tierSecondDesc: '• مكالمات + بورصة + سند AI',
@@ -1023,14 +1061,13 @@ t0;
           lblIssuedCardPreview: 'البطاقة الصادرة بعد التحقق (تبدأ بـ 88)',
           cardPending: 'يصدر بعد تأكيد الكود',
           btnVerifyIssueEnter: 'تأكيد الكود وإصدار البطاقة والدخول',
-: 'مسح السجل',
-          callReady: 'جاهز للمكالمات الصوتية والمرئية وVOIP.',
-          lblL          otpBannerInit: 'اطلب رمز التحقق ليُرسل عبر القناة المختارة دون عرضه داخل الشاشة.',
+          otpBannerInit: 'اطلب رمز التحقق ليُرسل عبر القناة المختارة دون عرضه داخل الشاشة.',
           otpSentEmail: 'تم إرسال رمز التحقق إلى بريدك الإلكتروني؛ الرمز سارٍ لمدة 5 دقائق.',
           otpSentActiveApp: 'تم إرسال رمز التحقق إلى رقمك؛ يُرجى مراجعة تطبيق المراسلة النشط لديك أو الرسائل؛ الرمز سارٍ لمدة 5 دقائق.',
           otpSentCentral: 'تم توجيه طلب التحقق عبر سنترال المنظومة إلى رقمك؛ الرمز سارٍ لمدة 5 دقائق.',
           otpErrInvalid: 'رمز التحقق غير صحيح (4 أرقام).',
-          otpErrExpired: 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.',
+   
+ تحقق، يرجى طلب رمز جديد.',
           cardNumDuplicate: 'هذا الرقم مستخدم مسبقاً، تم توليد رقم متاح تلقائياً.',
           tabChats: 'المحادثات',
           tabCalls: 'المكالمات',
@@ -1069,10 +1106,12 @@ t0;
           callOptVoip: 'مكالمة فويب VOIP',
           btnStartCall: 'بدء المكالمة',
           btnEndCall: 'إنهاء المكالمة',
-          btnClearLo
-gocalContacts: 'أسماء جوالك المحلية (محفوظة على جهازك فقط)',
+          btnClearLog: 'مسح السجل',
+          callReady: 'جاهز للمكالمات الصوتية والمرئية وVOIP.',
+          lblLocalContacts: 'أسماء جوالك المحلية (محفوظة على جهازك فقط)',
           localContactsEmpty: 'يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.',
-          callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
+ierT3: '$5 (888...)',
+          optTierVip: '$10 VIP (8          callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
           upgradeCadenceNote: 'موجّه ترقية مرحلي • دورة كل 30 دقيقة',
           lblUpgradeVote: 'تصويت الترقية المستهدفة:',
           step1Title: 'تهيئة الترقية من فئة $1 إلى $2.5 (نطاق 882XXXXX)',
@@ -1087,7 +1126,7 @@ gocalContacts: 'أسماء جوالك المحلية (محفوظة على جها
           bizReady: 'جاهز لعرض ملخص الحسابات والخدمات.',
           bizBourseTitle: 'البورصة والأسواق',
           btnRefresh: 'تحديث',
-          bizTravelTitle: 'حجز السفر والطيران',
+          bizTravelTitle: 'حجز السفر والطيران والحج والعمرة',
           lblFrom: 'من',
           lblTo: 'إلى',
           phOrigin: 'مدينة المغادرة',
@@ -1108,14 +1147,12 @@ gocalContacts: 'أسماء جوالك المحلية (محفوظة على جها
           phAccName: 'اسم الحساب أو البطاقة',
           optTierPop: '$1 (881...)',
           optTierBet: '$2.5 (882...)',
-          optTierT3: '$5 (888...)',
-          optTierVip: '$10 VIP (8888...)',
+          opt
+T888...)',
           btnAddCard: 'إضافة وتفعيل بطاقة',
           btnDeleteCard: 'حذف الحساب المحدد',
           lblLanguage: 'اللغة الدولية للنظام',
-l: 'Active Card:',
-          btnCopyCard: 'Copy Card',
-              lblUpdatesAndShare: 'التحديثات ومشاركة المنظومة',
+          lblUpdatesAndShare: 'التحديثات ومشاركة المنظومة',
           btnCheckUpdate: 'تحديث النظام',
           btnShareApp: 'مشاركة الرابط',
           updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والهوية مفعّلان.',
@@ -1149,7 +1186,9 @@ l: 'Active Card:',
           welcomeMsg: 'أهلاً بك في منظومة سند للاتصالات الذكية والأقمار الصناعية. جميع المحادثات مؤمّنة بتشفير طرف لطرف (E2E).',
           medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات سند AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
           bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
-          aiWelcome: 'أهلاً بك في سند AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
+rification Code',
+          lblIssuedCardPreview: 'Issued 88 Card After Verification',
+          cardPending: 'Iss          aiWelcome: 'أهلاً بك في سند AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
           nowLabel: 'الآن'
         },
         en: {
@@ -1159,8 +1198,9 @@ l: 'Active Card:',
           defaultMemberName: 'SANAD Member',
           hubOnline: 'HUB ONLINE',
           hubLocal: 'LOCAL MODE',
-          activeCardBadgeLab
-e      copiedCardToast: 'Card number copied',
+          activeCardBadgeLabel: 'Active Card:',
+          btnCopyCard: 'Copy Card',
+          copiedCardToast: 'Card number copied',
           btnSubscribe: 'Subscribe',
           btnDirectEnter: 'Direct Enter',
           onboardHeading: 'Membership Registration, Verification & 88 Card Issuance',
@@ -1193,9 +1233,8 @@ e      copiedCardToast: 'Card number copied',
           btnRequestOtp: 'Request Code (5 min)',
           btnResendOtp: 'Resend / Extend 5 min',
           lblRemaining: 'Remaining: ',
-          lblEnterOtp: 'Enter 4-digit Verification Code',
-          lblIssuedCardPreview: 'Issued 88 Card After Verification',
-          cardPending: 'Issued after code verification',
+          lblEnterOtp: 'Enter 4-digit V
+eued after code verification',
           btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
           otpBannerInit: 'Request your verification code via the selected channel without displaying it on screen.',
           otpSentEmail: 'Verification code dispatched to your email; valid for 5 minutes.',
@@ -1203,8 +1242,7 @@ e      copiedCardToast: 'Card number copied',
           otpSentCentral: 'Verification request routed via SANAD switchboard to your number; valid for 5 minutes.',
           otpErrInvalid: 'Invalid 4-digit verification code.',
           otpErrExpired: 'Verification code expired; please request a new code.',
-   step2Body: 'Add business coordination tools and flight and travel booking services.',
-                   cardNumDuplicate: 'This number is already reserved; an available number was generated.',
+          cardNumDuplicate: 'This number is already reserved; an available number was generated.',
           tabChats: 'Chats',
           tabCalls: 'Calls',
           tabBusiness: 'Business',
@@ -1237,7 +1275,7 @@ e      copiedCardToast: 'Card number copied',
           btnImportDeviceContacts: 'Import Phone Contacts',
           lblTargetNumber: 'Target Number',
           lblCallKind: 'Call Type',
-          callOptAudio: 'Voice Call',
+tion, drafting, and informational tra          callOptAudio: 'Voice Call',
           callOptVideo: 'Video Call',
           callOptVoip: 'VOIP Call',
           btnStartCall: 'Start Call',
@@ -1252,8 +1290,8 @@ e      copiedCardToast: 'Card number copied',
           step1Title: 'Upgrade Readiness from $1 to $2.5 (882XXXXX Range)',
           step1Body: 'Expand access to calls, bourse tracking, and SANAD AI while preserving your card history.',
           step2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
-      
-  step3Title: 'Upgrade Readiness to $10 VIP / VOIP (8888XXXX Range)',
+          step2Body: 'Add business coordination tools and flight and travel booking services.',
+          step3Title: 'Upgrade Readiness to $10 VIP / VOIP (8888XXXX Range)',
           step3Body: 'Priority VOIP channels and management of up to 10 accounts and cards under one system.',
           bizSuiteTitle: 'Business & Services Suite',
           bizSuiteSub: 'Accounts, tiers, operations & services',
@@ -1261,7 +1299,7 @@ e      copiedCardToast: 'Card number copied',
           bizReady: 'Ready to display accounts and services summary.',
           bizBourseTitle: 'Bourse & Markets',
           btnRefresh: 'Refresh',
-          bizTravelTitle: 'Flight & Travel Booking',
+          bizTravelTitle: 'Flight, Travel, Umrah & Hajj Booking',
           lblFrom: 'From',
           lblTo: 'To',
           phOrigin: 'Departure city',
@@ -1275,7 +1313,8 @@ e      copiedCardToast: 'Card number copied',
           aiPresetDoctor: 'Physicians Track: Structure Case Note',
           aiPresetPatient: 'Patients Track: Simplify Care Instructions',
           aiPresetExec: 'Executive Track: Draft Official Brief',
-          aiMedicalNotice: 'Professional Notice: AI assistance supports organization, drafting, and informational translation; it does not replace direct medical diagnosis or consultation.',
+          aiMedicalNotice: 'Professional Notice: AI assistance supports organiz
+anslation; it does not replace direct medical diagnosis or consultation.',
           btnTranslate: 'Translate',
           lblLinkedAccounts: 'Linked Accounts & Cards',
           btnNewRegistration: 'New Registration',
@@ -1303,8 +1342,7 @@ e      copiedCardToast: 'Card number copied',
           lblAutoGeoSync: 'Auto-update weather & prayer times by device location and clock',
           btnAutoDetect: 'Auto-Detect Location',
           lblRegionWeatherPrayer: 'Time Zone for Weather & Prayer Times',
-8:30'] },
-        'asia-east': { key: 'regAsia',           regGlobal: 'Unified Global Zone (UTC)',
+          regGlobal: 'Unified Global Zone (UTC)',
           regMena: 'Middle East (UTC+3)',
           regEu: 'Central Europe (UTC+1)',
           regNa: 'North America East (UTC-5)',
@@ -1321,7 +1359,11 @@ e      copiedCardToast: 'Card number copied',
           peerVipSub: 'E2E direct chat',
           welcomeMsg: 'Welcome to SANAD Satellite & AI Communications System. All conversations use end-to-end encryption (E2E).',
           medBriefMsg: 'Verified Briefing: Physicians and patients can use SANAD AI tracks to structure notes, translate terms, and organize care questions.',
-          bizBriefMsg: 'Verified Markets Briefing: Periodic tracking for gold, energy, and currencies with directional indicators.',
+dTier: 'POP',
+        presence: 'online',
+        lowBandwidthAi: false,
+        upgradeStepIdx: 0,
+        upgradeVotes: { BET: 0,           bizBriefMsg: 'Verified Markets Briefing: Periodic tracking for gold, energy, and currencies with directional indicators.',
           aiWelcome: 'Welcome to SANAD AI: select Physicians, Patients, or Executive track, or enter text to compose and translate.',
           nowLabel: 'Now'
         }
@@ -1346,11 +1388,11 @@ e      copiedCardToast: 'Card number copied',
       ];
 
       const REGION_DATA = {
-        'global-utc': { key: 'regGlobal', weather: '24°C • Clear Global Carrier', prayer: ['05:00', '12:00', '15:15', '17:45', '19:15'] },
-        'mena-east': { key: 'regMena', weather: '26°C • Clear Sky', prayer: ['05:02', '12:04', '15:18', '17:42', '19:12'] },
-        'eu-central': { key: 'regEu', weather: '14°C • Partly Cloudy', prayer: ['05:45', '12:25', '15:05', '17:10', '18:50'] },
-        'na-east': { key: 'regNa', weather: '12°C • Mild Breeze', prayer: ['05:50', '12:10', '14:55', '16:55', '
-1weather: '19°C • Clear Horizon', prayer: ['05:15', '12:05', '15:00', '17:15', '18:45'] }
+        'global-utc': { key: 'regGlobal', offset: 0, weather: '24°C • Clear Global Carrier', prayer: ['05:00', '12:00', '15:15', '17:45', '19:15'] },
+        'mena-east': { key: 'regMena', offset: 3, weather: '26°C • Clear Sky', prayer: ['05:02', '12:04', '15:18', '17:42', '19:12'] },
+        'eu-central': { key: 'regEu', offset: 1, weather: '14°C • Partly Cloudy', prayer: ['05:45', '12:25', '15:05', '17:10', '18:50'] },
+        'na-east': { key: 'regNa', offset: -5, weather: '12°C • Mild Breeze', prayer: ['05:50', '12:10', '14:55', '16:55', '18:30'] },
+        'asia-east': { key: 'regAsia', offset: 8, weather: '19°C • Clear Horizon', prayer: ['05:15', '12:05', '15:00', '17:15', '18:45'] }
       };
 
       const STATIONS_META = {
@@ -1368,11 +1410,8 @@ e      copiedCardToast: 'Card number copied',
       const state = {
         lang: 'ar',
         showOnboarding: false,
-        selectedTier: 'POP',
-        presence: 'online',
-        lowBandwidthAi: false,
-        upgradeStepIdx: 0,
-        upgradeVotes: { BET: 0, T3: 0, VIP: 0 },
+        select
+eT3: 0, VIP: 0 },
         profile: { first: '', father: '', grand: '', last: '', email: '', phone: '', country: 'GLOBAL' },
         otp: { requested: false, code: '', channelKey: 'email', expiresAtMs: 0 },
         issuedCardNumber: '',
@@ -1385,7 +1424,9 @@ e      copiedCardToast: 'Card number copied',
           { id: '88881234', titleKey: 'peerVipTitle', subKey: 'peerVipSub', verified: false }
         ],
         activePeerId: 'verified-med',
-        region: 'global-utc',
+        region: 'mena-east',
+        geoCoords: null,
+        liveWeatherText: '',
         messages: [
           { id: '101', peerId: 'verified-med', senderKey: 'appTitle', mine: false, verified: true, delivery: 'read', msgKey: 'medBriefMsg', timeKey: 'nowLabel' },
           { id: '102', peerId: 'verified-biz', senderKey: 'appTitle', mine: false, verified: true, delivery: 'read', msgKey: 'bizBriefMsg', timeKey: 'nowLabel' },
@@ -1408,7 +1449,7 @@ e      copiedCardToast: 'Card number copied',
       }
 
       function t(key) {
-igits = toAsciiDigits(raw        const p = pack();
+        const p = pack();
         return p[key] !== undefined ? p[key] : (I18N.en[key] !== undefined ? I18N.en[key] : key);
       }
 
@@ -1429,7 +1470,7 @@ igits = toAsciiDigits(raw        const p = pack();
 
       function toAsciiDigits(val) {
         return String(val || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
-      }
+.trim()      }
 
       function loadReservedNumbers() {
         const set = new Set(['88142910', '88881234']);
@@ -1485,8 +1526,7 @@ igits = toAsciiDigits(raw        const p = pack();
       }
 
       function normalize88Number(raw, fallbackTier = 'POP') {
-        const 
-d).replace(/\D/g, '');
+        const digits = toAsciiDigits(raw).replace(/\D/g, '');
         const reserved = loadReservedNumbers();
         if (/^88\d{6}$/.test(digits)) {
           if (!reserved.has(digits)) {
@@ -1500,7 +1540,8 @@ d).replace(/\D/g, '');
 
       function buildMemberName() {
         const parts = [state.profile.first, state.profile.father, state.profile.grand, state.profile.last]
-          .map((x) => String(x || '').trim())
+          .map((x) => String(x || ''
+))
           .filter(Boolean);
         return parts.join(' ') || t('defaultMemberName');
       }
@@ -1552,18 +1593,20 @@ d).replace(/\D/g, '');
             upgradeStepIdx: state.upgradeStepIdx,
             upgradeVotes: state.upgradeVotes,
             profile: state.profile,
-ved.aiMessages.length) stat            otp: state.otp,
+            otp: state.otp,
             issuedCardNumber: state.issuedCardNumber,
             activeAccountIdx: state.activeAccountIdx,
             accounts: state.accounts.slice(0, MAX_ACCOUNTS),
             peers: state.peers,
             activePeerId: state.activePeerId,
             region: state.region,
+            geoCoords: state.geoCoords,
             messages: state.messages.slice(-150),
             aiMessages: state.aiMessages.slice(-60),
             calls: state.calls.slice(-50),
             localContacts: state.localContacts.slice(-100),
-            activeStation: state.activeStation
+on = saved.activeStation;
+        } catch (_)             activeStation: state.activeStation
           }));
         } catch (_) {}
       }
@@ -1599,13 +1642,13 @@ ved.aiMessages.length) stat            otp: state.otp,
           if (Array.isArray(saved.peers) && saved.peers.length) state.peers = saved.peers;
           if (saved.activePeerId) state.activePeerId = saved.activePeerId;
           if (saved.region && REGION_DATA[saved.region]) state.region = saved.region;
+          if (saved.geoCoords && typeof saved.geoCoords === 'object') state.geoCoords = saved.geoCoords;
           if (Array.isArray(saved.messages) && saved.messages.length) state.messages = saved.messages;
-          if (Array.isArray(saved.aiMessages) && s
-ae.aiMessages = saved.aiMessages;
+          if (Array.isArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.aiMessages;
           if (Array.isArray(saved.calls)) state.calls = saved.calls;
           if (Array.isArray(saved.localContacts)) state.localContacts = saved.localContacts;
-          if (saved.activeStation && STATIONS_META[saved.activeStation]) state.activeStation = saved.activeStation;
-        } catch (_) {}
+          if (saved.activeStation && STATIONS_META[saved.activeStation]) state.activeStat
+i{}
       }
 
       function autoResizeComposer(el) {
@@ -1667,7 +1710,7 @@ ae.aiMessages = saved.aiMessages;
 
         if (chKey === 'email' && !hasEmail && !hasPhone) {
           showToast(t('lblEmail') + ' / ' + t('lblPhone'));
-existingIdx >= 0)          return;
+          return;
         }
         if (chKey !== 'email' && !hasPhone && !hasEmail) {
           showToast(t('lblPhone') + ' / ' + t('lblEmail'));
@@ -1675,7 +1718,8 @@ existingIdx >= 0)          return;
         }
 
         const effectiveChannel = (chKey === 'email' && !hasEmail && hasPhone) ? 'phone_msg' : chKey;
-        const localCode = generate4DigitOtp();
+            tier: state.selectedTier
+                 const localCode = generate4DigitOtp();
         let expiresAtMs = Date.now() + OTP_TTL_SEC * 1000;
 
         const apiRes = await apiFetchJson('/api/auth/request-otp', {
@@ -1748,17 +1792,15 @@ existingIdx >= 0)          return;
         const memberName = buildMemberName();
         const existingIdx = state.accounts.findIndex((a) => a.number === issuedNumber);
 
-        if 
-( {
+        if (existingIdx >= 0) {
           state.activeAccountIdx = existingIdx;
         } else if (state.accounts.length < MAX_ACCOUNTS) {
           state.accounts.push({
             name: memberName,
             number: issuedNumber,
-            tier: state.selectedTier
-          });
+ });
           state.activeAccountIdx = state.accounts.length - 1;
-        }
+ctivePeer        }
 
         document.getElementById('verifyOtpCodeInp').value = '';
         renderOtpAndCardPreview();
@@ -1819,14 +1861,13 @@ existingIdx >= 0)          return;
         const box = document.getElementById('peersListBox');
         const list = state.peers.filter((p) => {
           const title = getPeerTitle(p).toLowerCase();
-m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
-                </span>
-               return !q || title.includes(q) || String(p.id).toLowerCase().includes(q);
+          return !q || title.includes(q) || String(p.id).toLowerCase().includes(q);
         });
         if (!state.peers.some((p) => p.id === state.activePeerId) && state.peers.length) {
           state.activePeerId = state.peers[0].id;
         }
-        const activePeer = state.peers.find((x) => x.id === state.activePeerId);
+        const 
+a = state.peers.find((x) => x.id === state.activePeerId);
         document.getElementById('activePeerName').textContent = activePeer ? getPeerTitle(activePeer) : state.activePeerId;
         document.getElementById('activePeerMeta').textContent = activePeer ? getPeerSub(activePeer) : '';
 
@@ -1874,14 +1915,34 @@ m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
                 <span>${esc(senderLabel)}</span>
                 <span class="flex items-center gap-1.5 ltr text-slate-300 font-normal">
                   <span>${esc(timeLabel)}</span>
-                  $
-{         </div>
+                  ${m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
+                </span>
+              </div>
               <div class="mt-0.5 whitespace-pre-line">${esc(bodyLabel)}</div>
               ${m.attachmentName ? `<div class="attach-tag">${esc(m.attachmentName)}</div>` : ''}
-            </div>
+     }
+        }
+             </div>
           `;
         }).join('');
         box.scrollTop = box.scrollHeight;
+      }
+
+      function postServiceReplyToActiveAccount(serviceTitle, summaryText) {
+        const acc = getActiveAccount();
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        state.messages.push({
+          id: `svc-${Date.now()}`,
+          peerId: state.activePeerId,
+          senderKey: 'appTitle',
+          mine: false,
+          verified: true,
+          delivery: 'read',
+          text: `[${serviceTitle} • البطاقة ${acc.number}]\n${summaryText}`,
+          time: timeStr
+        });
+        saveState();
+        renderMessages();
       }
 
       function triggerCallFromChat(kindCode) {
@@ -1928,8 +1989,7 @@ m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
           } else {
             const match = line.match(/([^,;\t]+)[,;\t]\s*(\+?[0-9٠-٩]{6,15})/);
             if (match) items.push({ name: match[1].trim(), phone: toAsciiDigits(match[2]).trim() });
-          }
-        }
+    
         return items.slice(0, 50);
       }
 
@@ -1944,8 +2004,7 @@ m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
 
       function renderUpgradeCadence() {
         const step = UPGRADE_STEPS[state.upgradeStepIdx] || UPGRADE_STEPS[0];
-xt = document.getElementById('radioStateText');
-          if (txt) tx        const box = document.getElementById('upgradeCadenceContent');
+        const box = document.getElementById('upgradeCadenceContent');
         if (box) {
           box.innerHTML = `
             <div class="font-extrabold text-cyan-200">${esc(t(step.titleKey))}</div>
@@ -1995,7 +2054,8 @@ xt = document.getElementById('radioStateText');
         feed.scrollTop = feed.scrollHeight;
 
         const bwBtn = document.getElementById('lowBandwidthModeBtn');
-        if (bwBtn) {
+fset() / 60;
+               if (bwBtn) {
           bwBtn.classList.toggle('active', Boolean(state.lowBandwidthAi));
         }
       }
@@ -2008,8 +2068,8 @@ xt = document.getElementById('radioStateText');
         audio.addEventListener('playing', () => {
           if (!state.radioPlaying) return;
           const sm = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
-          const 
-tt.textContent = `${t('radioPlayingPrefix')} (${t(sm.nameKey)})`;
+          const txt = document.getElementById('radioStateText');
+          if (txt) txt.textContent = `${t('radioPlayingPrefix')} (${t(sm.nameKey)})`;
         });
 
         audio.addEventListener('error', () => {
@@ -2069,8 +2129,8 @@ tt.textContent = `${t('radioPlayingPrefix')} (${t(sm.nameKey)})`;
 
       function inferRegionFromDeviceClock() {
         try {
-          const offsetHours = -new Date().getTimezoneOffset() / 60;
-          if (offsetHours >= 2 && offsetHours <= 4.5) return 'mena-east';
+          const offsetHours = -new Date().getTimezoneO
+f   if (offsetHours >= 2 && offsetHours <= 4.5) return 'mena-east';
           if (offsetHours >= 0.5 && offsetHours < 2) return 'eu-central';
           if (offsetHours >= -6 && offsetHours <= -4) return 'na-east';
           if (offsetHours >= 6.5 && offsetHours <= 9.5) return 'asia-east';
@@ -2080,6 +2140,39 @@ tt.textContent = `${t('radioPlayingPrefix')} (${t(sm.nameKey)})`;
         }
       }
 
+      function computeDynamicPrayerTimes(lat, lon, offsetHours) {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), 0, 0);
+        const dayOfYear = Math.floor((now - start) / 86400000);
+        const eqTime = 229.18 * (0.000075 + 0.001868 * Math.cos(dayOfYear * 0.0172) - 0.032077 * Math.sin(dayOfYear * 0.0172));
+        const solarNoonMin = 720 - 4 * lon - eqTime + offsetHours * 60;
+        const fmt = (mins) => {
+          const mNorm = ((Math.round(mins) % 1440) + 1440) % 1440;
+          const hh = String(Math.floor(mNorm / 60)).padStart(2, '0');
+          const mm = String(mNorm % 60).padStart(2, '0');
+          return `${hh}:${mm}`;
+        };
+        return [
+          fmt(solarNoonMin - 410),
+          fmt(solarNoonMin + 5),
+          fmt(solarNoonMin + 205),
+          fmt(solarNoonMin + 345),
+          fmt(solarNoonMin + 435)
+        ];
+      }
+
+      async function fetchLiveWeatherForCoords(lat, lon) {
+        try {
+          const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.current_weather && typeof data.current_weather.temperature === 'number') {
+            state.liveWeatherText = `${data.current_weather.temperature}°C • Wind ${data.current_weather.windspeed ?? 0} km/h`;
+            renderSettingsRegionAddon();
+          }
+        } catch (_) {}
+      }
+
       function detectDeviceGeoRegion(notify = false) {
         const byClock = inferRegionFromDeviceClock();
         state.region = REGION_DATA[byClock] ? byClock : 'global-utc';
@@ -2087,9 +2180,11 @@ tt.textContent = `${t('radioPlayingPrefix')} (${t(sm.nameKey)})`;
         renderSettingsRegionAddon();
 
         if (navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
-LocalizedViews(          try {
+          try {
             navigator.geolocation.getCurrentPosition((pos) => {
+              const lat = pos && pos.coords ? Number(pos.coords.latitude) : 0;
               const lon = pos && pos.coords ? Number(pos.coords.longitude) : 0;
+              state.geoCoords = { lat, lon, updatedAt: Date.now() };
               if (lon >= 25 && lon <= 65) state.region = 'mena-east';
               else if (lon > -10 && lon < 25) state.region = 'eu-central';
               else if (lon >= -105 && lon <= -55) state.region = 'na-east';
@@ -2097,10 +2192,12 @@ LocalizedViews(          try {
               else state.region = 'global-utc';
               saveState();
               renderSettingsRegionAddon();
-              if (notify) showToast(t(REGION_DATA[state.region].key));
+('[data-i18n]').forEach((el) => {
+          const               fetchLiveWeatherForCoords(lat, lon);
+              if (notify) showToast(`${t(REGION_DATA[state.region].key)} (${lat.toFixed(2)}, ${lon.toFixed(2)})`);
             }, () => {
               if (notify) showToast(t(REGION_DATA[state.region].key));
-            }, { timeout: 3500, maximumAge: 600000 });
+            }, { enableHighAccuracy: true, timeout: 6000, maximumAge: 300000 });
             return;
           } catch (_) {}
         }
@@ -2115,9 +2212,24 @@ LocalizedViews(          try {
         const key = sel ? sel.value : state.region;
         state.region = REGION_DATA[key] ? key : 'global-utc';
         const reg = REGION_DATA[state.region];
+        const localTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-        document.getElementById('settingsWeatherBox').textContent = `${t(reg.key)} • ${reg.weather}`;
-        document.getElementById('settingsPrayerBox').innerHTML = reg.prayer
+        const coordLabel = state.geoCoords
+          ? ` • (${Number(state.geoCoords.lat).toFixed(2)}, ${Number(state.geoCoords.lon).toFixed(2)})`
+          : '';
+        const weatherDisp = state.liveWeatherText || reg.weather;
+        document.getElementById('settingsWeatherBox').textContent = `${t(reg.key)} • ${localTimeStr} • ${weatherDisp}${coordLabel}`;
+
+        const miniEl = document.getElementById('liveContextMini');
+        if (miniEl) {
+          miniEl.textContent = `• ${localTimeStr}${state.geoCoords ? ` (${Number(state.geoCoords.lat).toFixed(2)}, ${Number(state.geoCoords.lon).toFixed(2)})` : ''}`;
+        }
+
+        const prayerTimes = state.geoCoords
+          ? computeDynamicPrayerTimes(Number(state.geoCoords.lat), Number(state.geoCoords.lon), reg.offset)
+          : reg.prayer;
+
+        document.getElementById('settingsPrayerBox').innerHTML = prayerTimes
           .map((p) => `<span class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-slate-800 text-emerald-200 ltr">${esc(p)}</span>`)
           .join('');
       }
@@ -2149,8 +2261,8 @@ LocalizedViews(          try {
         document.getElementById('settingsLangSel').value = code;
         document.getElementById('presenceModeSel').value = state.presence;
 
-        document.querySelectorAll('[data-i18n]').forEach((el) => {
-          const key = el.getAttribute('data-i18n');
+        document.querySelectorAl
+lkey = el.getAttribute('data-i18n');
           if (p[key] !== undefined) {
             el.textContent = p[key];
           }
@@ -2164,8 +2276,7 @@ LocalizedViews(          try {
         });
 
         updateHeaderLine();
-        refreshAl
-l);
+        refreshAllLocalizedViews();
         saveState();
       }
 
@@ -2236,7 +2347,7 @@ l);
           father: (document.getElementById('regFatherName').value || '').trim(),
           grand: (document.getElementById('regGrandName').value || '').trim(),
           last: (document.getElementById('regLastName').value || '').trim(),
-          email: (document.getElementById('regEmail').value || '').trim(),
+('settingsLangSel').addEventListener('change', (e) => applyLanguage(e.targ          email: (document.getElementById('regEmail').value || '').trim(),
           phone: (document.getElementById('regPhone').value || '').trim(),
           country: document.getElementById('regCountry').value || 'GLOBAL'
         };
@@ -2245,8 +2356,7 @@ l);
       function populateProfileInputs() {
         document.getElementById('regFirstName').value = state.profile.first || '';
         document.getElementById('regFatherName').value = state.profile.father || '';
-entListener('click', () => {
-        const digestBox = document.getElementById('sm        document.getElementById('regGrandName').value = state.profile.grand || '';
+        document.getElementById('regGrandName').value = state.profile.grand || '';
         document.getElementById('regLastName').value = state.profile.last || '';
         document.getElementById('regEmail').value = state.profile.email || '';
         document.getElementById('regPhone').value = state.profile.phone || '';
@@ -2302,7 +2412,8 @@ entListener('click', () => {
       document.getElementById('headerOnboardBtn').addEventListener('click', openOnboardingPanel);
 
       document.getElementById('headerLangSel').addEventListener('change', (e) => applyLanguage(e.target.value));
-      document.getElementById('settingsLangSel').addEventListener('change', (e) => applyLanguage(e.target.value));
+      document.getElementByI
+det.value));
 
       document.getElementById('presenceModeSel').addEventListener('change', (e) => {
         const val = e.target.value;
@@ -2314,8 +2425,8 @@ entListener('click', () => {
         }
       });
 
-      document.getElementById('summarizeRoomBtn').addE
-vartDigestBox');
+      document.getElementById('summarizeRoomBtn').addEventListener('click', () => {
+        const digestBox = document.getElementById('smartDigestBox');
         const activePeer = state.peers.find((x) => x.id === state.activePeerId);
         const roomMessages = state.messages.filter((m) => m.peerId === state.activePeerId);
         const latest = roomMessages.slice(-2).map((m) => (m.msgKey ? t(m.msgKey) : (m.text || ''))).join(' | ');
@@ -2363,7 +2474,10 @@ vartDigestBox');
       });
       document.getElementById('clearChatAttachBtn').addEventListener('click', () => {
         pendingAttachment = null;
-        document.getElementById('chatAttachInput').value = '';
+});
+
+        inp.value = '';
+        autoResizeComposer(inp);        document.getElementById('chatAttachInput').value = '';
         document.getElementById('chatAttachPreview').classList.add('hidden');
       });
 
@@ -2375,7 +2489,7 @@ vartDigestBox');
           chatComposerEl.value = prefix + chatComposerEl.value;
         }
         autoResizeComposer(chatComposerEl);
-= state.messages.find((m) => m.        chatComposerEl.focus();
+        chatComposerEl.focus();
       });
 
       document.getElementById('insertE2eStampBtn').addEventListener('click', () => {
@@ -2442,11 +2556,8 @@ vartDigestBox');
           text: text || pendingAttachment.name,
           attachmentName: pendingAttachment ? pendingAttachment.name : '',
           time: timeStr
-        });
-
-        inp.value = '';
-        autoResizeComposer(inp);
-        pendingAttachment = null;
+       
+         pendingAttachment = null;
         document.getElementById('chatAttachInput').value = '';
         document.getElementById('chatAttachPreview').classList.add('hidden');
         saveState();
@@ -2462,8 +2573,7 @@ vartDigestBox');
         }, 700);
 
         setTimeout(() => {
-          const item
- id === msgId);
+          const item = state.messages.find((m) => m.id === msgId);
           if (item) {
             item.delivery = 'read';
             state.messages.push({
@@ -2534,7 +2644,7 @@ vartDigestBox');
 
       function resetCallTimer() {
         clearInterval(callTimerId);
-        callTimerId = null;
+addEventListener('click', (        callTimerId = null;
         callSec = 0;
         document.getElementById('callTimerBadge').textContent = '00:00';
       }
@@ -2545,10 +2655,7 @@ vartDigestBox');
         const kindCode = document.getElementById('callTypeSel').value;
         const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
         resetCallTimer();
-${to} • ${clsLabel}`;
-      });
-
-      do        callTimerId = setInterval(() => {
+        callTimerId = setInterval(() => {
           callSec += 1;
           const m = String(Math.floor(callSec / 60)).padStart(2, '0');
           const s = String(callSec % 60).padStart(2, '0');
@@ -2606,18 +2713,47 @@ ${to} • ${clsLabel}`;
         `;
       });
 
+      document.getElementById('dispatchRideOrPartnerBtn')
+.) => {
+        const svcType = document.getElementById('rideServiceTypeSel').value;
+        const pickup = (document.getElementById('ridePickupInp').value || '').trim() ||
+          (state.geoCoords ? `${Number(state.geoCoords.lat).toFixed(3)}, ${Number(state.geoCoords.lon).toFixed(3)}` : 'الموقع الحالي');
+        const dropoff = (document.getElementById('rideDropoffInp').value || '').trim() || 'نطاق التغطية المحدد';
+        const acc = getActiveAccount();
+
+        let summary = '';
+        if (svcType === 'partner_contract') {
+          summary = `تم تسجيل طلب تعاقد شريك/سائق على الرقم ${acc.number} في نطاق (${pickup}) — الوجهة/النطاق: ${dropoff}. بانتظار اعتماد المردودات والعمولات في بوابة الأعمال.`;
+        } else if (svcType === 'delivery') {
+          summary = `تم فتح طلب توصيل من (${pickup}) إلى (${dropoff}) ومرتبط بالبطاقة ${acc.number}. ستصلك تحديثات المسار والرد الفوري على الرقم.`;
+        } else {
+          summary = `تم تسجيل طلب سيارة/تكسي في (${pickup}) إلى (${dropoff}) للبطاقة ${acc.number} مع إشعار فوري بحالة الطلب ومردوده على الرقم.`;
+        }
+
+        document.getElementById('ridePartnerResultBox').textContent = summary;
+        postServiceReplyToActiveAccount('السيارات والأعمال', summary);
+        showToast(summary);
+      });
+
       document.getElementById('refreshMarketsBtn').addEventListener('click', () => {
         renderMarkets(true);
         showToast(t('btnRefresh'));
       });
 
       document.getElementById('searchFlightBtn').addEventListener('click', () => {
+        const tripKindSel = document.getElementById('tripKindSel');
+        const tripKindLabel = tripKindSel ? tripKindSel.options[tripKindSel.selectedIndex].textContent : 'رحلة';
         const from = (document.getElementById('flightFromInp').value || '').trim() || 'GLOBAL-A';
         const to = (document.getElementById('flightToInp').value || '').trim() || 'GLOBAL-B';
         const clsSel = document.getElementById('flightClassSel');
         const clsLabel = clsSel.options[clsSel.selectedIndex].textContent;
-        document.getElementById('flightResultBox').textContent = `${from} ->
- cument.getElementById('lowBandwidthModeBtn').addEventListener('click', () => {
+        const acc = getActiveAccount();
+        const msg = `[${tripKindLabel}] ${from} -> ${to} • ${clsLabel} (مرتبط بالبطاقة ${acc.number})`;
+        document.getElementById('flightResultBox').textContent = msg;
+        postServiceReplyToActiveAccount('السفر والحج والعمرة', msg);
+      });
+
+      document.getElementById('lowBandwidthModeBtn').addEventListener('click', () => {
         state.lowBandwidthAi = !state.lowBandwidthAi;
         saveState();
         renderAiFeed();
@@ -2640,7 +2776,8 @@ ${to} • ${clsLabel}`;
         const inp = document.getElementById('aiPromptInp');
         const q = (inp.value || '').trim();
         if (!q) return;
-        state.aiMessages.push({ role: 'user', text: q });
+Title')} — ${t('headerProto')}`;
+        let shared = fal        state.aiMessages.push({ role: 'user', text: q });
         const modeTag = state.lowBandwidthAi ? ' [LOCAL]' : '';
         const reply = translateMode
           ? `[${state.lang.toUpperCase()}${modeTag}] ${q}`
@@ -2692,9 +2829,7 @@ ${to} • ${clsLabel}`;
       document.getElementById('removeCurrentAccBtn').addEventListener('click', () => {
         const msgEl = document.getElementById('accountsManageMsg');
         if (state.accounts.length <= 1) {
-t>
-</body>
-</html>          msgEl.textContent = '1 / 1';
+          msgEl.textContent = '1 / 1';
           return;
         }
         const removed = state.accounts.splice(state.activeAccountIdx, 1)[0];
@@ -2714,8 +2849,8 @@ t>
 
       document.getElementById('shareAppBtn').addEventListener('click', async () => {
         const shareUrl = window.location.href;
-        const shareTitle = `${t('appTitle')} — ${t('headerProto')}`;
-        let shared = false;
+        const shareTitle = `${t('ap
+pse;
         if (navigator.share) {
           try {
             await navigator.share({ title: shareTitle, text: shareTitle, url: shareUrl });
@@ -2777,13 +2912,18 @@ t>
       autoResizeComposer(chatComposerEl);
       autoResizeComposer(aiComposerEl);
       probeHubHealth();
+      detectDeviceGeoRegion(false);
 
       setInterval(updateOtpCountdown, 1000);
+      setInterval(() => {
+        renderSettingsRegionAddon();
+      }, 30000);
       setInterval(() => {
         state.upgradeStepIdx = (state.upgradeStepIdx + 1) % UPGRADE_STEPS.length;
         saveState();
         renderUpgradeCadence();
       }, CADENCE_INTERVAL_MS);
     })();
-  </scri
-p
+  </script>
+</body>
+</html>

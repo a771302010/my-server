@@ -130,12 +130,22 @@ function createAutoBackup(tagName, dataObjOrText, ext = '.json') {
   }
 }
 
-function sendJson(res, statusCode, payload) {
+function resolveCorsOrigin(req) {
+  const origin = req && req.headers ? req.headers.origin : '';
+  const allowedOrigin = process.env.SANAD_ALLOWED_ORIGIN || '';
+  if (allowedOrigin) {
+    return origin === allowedOrigin ? allowedOrigin : allowedOrigin;
+  }
+  return origin || '*';
+}
+
+function sendJson(res, statusCode, payload, req = null) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': resolveCorsOrigin(req),
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sanad-Admin-Pin, X-Sanad-Admin-Token'
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sanad-Admin-Pin, X-Sanad-Admin-Token',
+    'Vary': 'Origin'
   });
   res.end(JSON.stringify(payload, null, 2));
 }
@@ -227,8 +237,8 @@ function buildAdminHtml() {
         });
         const data = await res.json();
         out.textContent = JSON.stringify(data, null, 2);
-      } catch (e) {
-        out.textContent = 'تعذر إتمام الفحص: ' + e.message;
+      } catch (_) {
+        out.textContent = 'تعذر إتمام الفحص حالياً، تحقق من اتصال السيرفر.';
       }
     }
 
@@ -242,8 +252,8 @@ function buildAdminHtml() {
         const res = await fetch('/api/admin/repo-audit', { headers });
         const data = await res.json();
         out.textContent = JSON.stringify(data, null, 2);
-      } catch (e) {
-        out.textContent = 'تعذر جلب تقرير المطابقة: ' + e.message;
+      } catch (_) {
+        out.textContent = 'تعذر جلب تقرير المطابقة حالياً، تحقق من اتصال السيرفر.';
       }
     }
   </script>
@@ -283,9 +293,10 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': resolveCorsOrigin(req),
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sanad-Admin-Pin, X-Sanad-Admin-Token'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sanad-Admin-Pin, X-Sanad-Admin-Token',
+      'Vary': 'Origin'
     });
     res.end();
     return;
@@ -296,7 +307,7 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, secCheck.status, {
       ok: false,
       error: secCheck.reason
-    });
+    }, req);
     return;
   }
 
@@ -306,14 +317,14 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 200, {
       ok: true,
       service: 'SANAD Unified Studio & Guarded Server',
-      version: '28.3.0',
+      version: '28.3.1',
       author: 'Dr. Eng. Abdullah Assedo',
       guardLoaded: Boolean(sanadGuard),
       backupsCount: backupFiles.length,
       studioSnapshotsCount: snapshotFiles.length,
       uptimeSeconds: Math.floor(process.uptime()),
       timestamp: new Date().toISOString()
-    });
+    }, req);
     return;
   }
 
@@ -328,7 +339,7 @@ const server = http.createServer(async (req, res) => {
       hasGithubTokenConfigured: Boolean(process.env.GITHUB_TOKEN),
       hasRenderHookConfigured: Boolean(process.env.RENDER_DEPLOY_HOOK_URL),
       timestamp: new Date().toISOString()
-    });
+    }, req);
     return;
   }
 
@@ -337,18 +348,18 @@ const server = http.createServer(async (req, res) => {
       const raw = await readBody(req);
       const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
       if (!payloadCheck.safe) {
-        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason }, req);
         return;
       }
       const body = JSON.parse(raw || '{}');
       const session = sanadGuard.createSession(body.adminPin, body.role || 'admin', secCheck.clientKey);
       if (!session) {
-        sendJson(res, 403, { ok: false, error: 'رمز الصلاحية غير صحيح أو تم الحظر المؤقت' });
+        sendJson(res, 403, { ok: false, error: 'رمز الصلاحية غير صحيح أو تم الحظر المؤقت' }, req);
         return;
       }
-      sendJson(res, 200, { ok: true, token: session.token, role: session.role, expiresAt: session.expiresAt });
+      sendJson(res, 200, { ok: true, token: session.token, role: session.role, expiresAt: session.expiresAt }, req);
     } catch (err) {
-      sendJson(res, 400, { ok: false, error: err.message });
+      sendJson(res, 400, { ok: false, error: err.message }, req);
     }
     return;
   }
@@ -359,7 +370,7 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse(raw || '{}');
       const auth = sanadGuard.authorize(req, body, ['admin']);
       if (!auth.ok) {
-        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لتشغيل الفحص الآلي' });
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لتشغيل الفحص الآلي' }, req);
         return;
       }
       const pinToUse = String(body.adminPin || process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088').trim();
@@ -374,9 +385,9 @@ const server = http.createServer(async (req, res) => {
             ]
           };
       createAutoBackup('self-test-report', result, '.json');
-      sendJson(res, 200, Object.assign({ ok: true }, result));
+      sendJson(res, 200, Object.assign({ ok: true }, result), req);
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: err.message });
+      sendJson(res, 500, { ok: false, error: err.message }, req);
     }
     return;
   }
@@ -384,21 +395,21 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/admin/repo-audit' && req.method === 'GET') {
     const auth = sanadGuard.authorize(req, null, ['admin']);
     if (!auth.ok) {
-      sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لعرض تقرير مطابقة المستودع' });
+      sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لعرض تقرير مطابقة المستودع' }, req);
       return;
     }
     if (typeof buildRepoAuditReportFn !== 'function') {
-      sendJson(res, 500, { ok: false, error: 'تعذر تحميل sanad-guard/repo-audit.js' });
+      sendJson(res, 500, { ok: false, error: 'تعذر تحميل sanad-guard/repo-audit.js' }, req);
       return;
     }
     const auditReport = buildRepoAuditReportFn(ROOT_DIR);
     createAutoBackup('repo-audit-report', auditReport, '.json');
-    sendJson(res, 200, auditReport);
+    sendJson(res, 200, auditReport, req);
     return;
   }
 
   if (pathname === '/api/studio/state' && req.method === 'GET') {
-    sendJson(res, 200, { ok: true, state: sanadGuard.getStudioState() });
+    sendJson(res, 200, { ok: true, state: sanadGuard.getStudioState() }, req);
     return;
   }
 
@@ -407,13 +418,13 @@ const server = http.createServer(async (req, res) => {
       const raw = await readBody(req);
       const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
       if (!payloadCheck.safe) {
-        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason }, req);
         return;
       }
       const body = JSON.parse(raw || '{}');
       const auth = sanadGuard.authorize(req, body, ['admin', 'studio']);
       if (!auth.ok) {
-        sendJson(res, auth.status, { ok: false, error: 'صلاحية الاستوديو أو الإدارة مطلوبة' });
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الاستوديو أو الإدارة مطلوبة' }, req);
         return;
       }
       const nextState = sanadGuard.updateStudioState({
@@ -423,9 +434,9 @@ const server = http.createServer(async (req, res) => {
         notes: body.notes
       });
       createAutoBackup('studio-state', nextState, '.json');
-      sendJson(res, 200, { ok: true, state: nextState });
+      sendJson(res, 200, { ok: true, state: nextState }, req);
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: err.message });
+      sendJson(res, 500, { ok: false, error: err.message }, req);
     }
     return;
   }
@@ -435,18 +446,18 @@ const server = http.createServer(async (req, res) => {
       const raw = await readBody(req);
       const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
       if (!payloadCheck.safe) {
-        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason }, req);
         return;
       }
       const body = JSON.parse(raw || '{}');
       const auth = sanadGuard.authorize(req, body, ['admin', 'studio']);
       if (!auth.ok) {
-        sendJson(res, auth.status, { ok: false, error: 'غير مصرح بحفظ ملفات مساحة العمل للعملاء' });
+        sendJson(res, auth.status, { ok: false, error: 'غير مصرح بحفظ ملفات مساحة العمل للعملاء' }, req);
         return;
       }
       const relPath = String(body.path || '').replace(/^\/+/, '').replace(/\.\./g, '');
       if (!relPath) {
-        sendJson(res, 400, { ok: false, error: 'Missing file path' });
+        sendJson(res, 400, { ok: false, error: 'Missing file path' }, req);
         return;
       }
       const fullPath = path.join(WORKSPACE_DIR, relPath);
@@ -454,9 +465,9 @@ const server = http.createServer(async (req, res) => {
       const contentStr = String(body.content || '');
       fs.writeFileSync(fullPath, contentStr, 'utf8');
       createAutoBackup(`ws-${path.basename(relPath)}`, contentStr, '.txt');
-      sendJson(res, 200, { ok: true, savedPath: relPath });
+      sendJson(res, 200, { ok: true, savedPath: relPath }, req);
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: err.message });
+      sendJson(res, 500, { ok: false, error: err.message }, req);
     }
     return;
   }
@@ -467,7 +478,7 @@ const server = http.createServer(async (req, res) => {
       const body = JSON.parse(raw || '{}');
       const auth = sanadGuard.authorize(req, body, ['admin']);
       if (!auth.ok) {
-        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة المعتمدة مطلوبة للترحيل إلى شاشة العملاء' });
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة المعتمدة مطلوبة للترحيل إلى شاشة العملاء' }, req);
         return;
       }
 
@@ -480,7 +491,7 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.html === 'string' && body.html.trim()) {
         const htmlSafety = sanadGuard.inspectPayloadSafety(body.html);
         if (!htmlSafety.safe) {
-          sendJson(res, 400, { ok: false, error: htmlSafety.reason });
+          sendJson(res, 400, { ok: false, error: htmlSafety.reason }, req);
           return;
         }
         nextHtml = body.html;
@@ -488,12 +499,12 @@ const server = http.createServer(async (req, res) => {
         const safeRel = String(body.workspaceFile).replace(/^\/+/, '').replace(/\.\./g, '');
         const candidatePath = path.join(WORKSPACE_DIR, safeRel);
         if (!candidatePath.startsWith(WORKSPACE_DIR) || !fs.existsSync(candidatePath)) {
-          sendJson(res, 404, { ok: false, error: 'الملف المحدد في مساحة العمل غير موجود' });
+          sendJson(res, 404, { ok: false, error: 'الملف المحدد في مساحة العمل غير موجود' }, req);
           return;
         }
         nextHtml = fs.readFileSync(candidatePath, 'utf8');
       } else {
-        sendJson(res, 400, { ok: false, error: 'يجب تحديد html أو workspaceFile معتمد للترحيل' });
+        sendJson(res, 400, { ok: false, error: 'يجب تحديد html أو workspaceFile معتمد للترحيل' }, req);
         return;
       }
 
@@ -503,9 +514,9 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         promotedAt: new Date().toISOString(),
         target: '/client'
-      });
+      }, req);
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: err.message });
+      sendJson(res, 500, { ok: false, error: err.message }, req);
     }
     return;
   }
@@ -513,14 +524,14 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/security/status' && req.method === 'GET') {
     const auth = sanadGuard.authorize(req, null, ['admin']);
     if (!auth.ok) {
-      sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لعرض حالة الحماية' });
+      sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لعرض حالة الحماية' }, req);
       return;
     }
     sendJson(res, 200, {
       ok: true,
       security: sanadGuard.getSecuritySummary(),
       timestamp: new Date().toISOString()
-    });
+    }, req);
     return;
   }
 
@@ -529,13 +540,13 @@ const server = http.createServer(async (req, res) => {
       const raw = await readBody(req);
       const payloadCheck = sanadGuard.inspectPayloadSafety(raw);
       if (!payloadCheck.safe) {
-        sendJson(res, 400, { ok: false, error: payloadCheck.reason });
+        sendJson(res, 400, { ok: false, error: payloadCheck.reason }, req);
         return;
       }
       const body = JSON.parse(raw || '{}');
       const auth = sanadGuard.authorize(req, body, ['admin']);
       if (!auth.ok) {
-        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لتحديث مؤشرات الحماية' });
+        sendJson(res, auth.status, { ok: false, error: 'صلاحية الإدارة مطلوبة لتحديث مؤشرات الحماية' }, req);
         return;
       }
 
@@ -558,9 +569,9 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         synced,
         security: sanadGuard.getSecuritySummary()
-      });
+      }, req);
     } catch (err) {
-      sendJson(res, 500, { ok: false, error: err.message });
+      sendJson(res, 500, { ok: false, error: err.message }, req);
     }
     return;
   }
@@ -619,5 +630,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[SANAD Unified Studio v28.3.0] Running on port ${PORT}`);
+  console.log(`[SANAD Unified Studio v28.3.1] Running on port ${PORT}`);
 });

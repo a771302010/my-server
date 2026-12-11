@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
+
   <style>
     :root {
       --sanad-bg: #07121a;
@@ -45,6 +46,7 @@
     .hidden { display: none !important; }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
+    /* الشريط العلوي */
     .topbar {
       position: sticky;
       top: 0;
@@ -92,6 +94,7 @@
       color: #fde68a;
     }
 
+    /* الحاويات والبطاقات */
     .wrap {
       max-width: 1080px;
       margin: 0 auto;
@@ -115,6 +118,7 @@
       font-size: 13px;
     }
 
+    /* الحقول والأزرار */
     input, select, textarea {
       width: 100%;
       padding: 9px 11px;
@@ -145,13 +149,16 @@
     }
 
     .btn.ok { background: #0f766e; }
+
     .btn.sec {
       background: var(--sanad-card);
       border: 1px solid var(--sanad-border);
       color: #e2e8f0;
     }
+
     .btn.danger { background: #991b1b; color: #fee2e2; }
 
+    /* المحادثات */
     .feed-box {
       display: flex;
       flex-direction: column;
@@ -184,6 +191,7 @@
       border-color: rgba(45, 212, 191, 0.38);
     }
 
+    /* شرائح القنوات */
     .chip {
       display: inline-flex;
       align-items: center;
@@ -204,6 +212,7 @@
       color: #99f6e4;
     }
 
+    /* شريط التنقل السفلي والتنبيهات */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -255,13 +264,14 @@
     }
   </style>
 </head>
+
 <body>
   <header class="topbar">
     <div class="brand">
       <div class="logo-mark" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-          <path d="M12 3L4 7v5c0 5.2 3.4 9.8 8 11 4.6-1.2 8-5.8 8-11V7l-8-4z" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="12" cy="12" r="2.6" fill="#ffffff"/>
+          <path d="M12 3L4 7v5c0 5.2 3.4 9.8 8 11 4.6-1.2 8-5.8 8-11V7l-8-4z" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
+          <circle cx="12" cy="12" r="2.6" fill="#ffffff" />
         </svg>
       </div>
       <div>
@@ -272,6 +282,7 @@
         <div class="text-[11px] text-teal-300" id="headerSubLine">بطاقة 88142910 • متصل</div>
       </div>
     </div>
+
     <div class="flex items-center gap-1.5 flex-wrap">
       <a href="/" class="btn sec text-[11px] py-1.5 px-2.5 no-underline">الرئيسية</a>
       <button type="button" class="btn ok text-[11px] py-1.5 px-2.5" id="shareBtn">مشاركة الرابط</button>
@@ -378,7 +389,10 @@
   <script>
     (() => {
       'use strict';
+
       const STORAGE_KEY = 'sanad_client_sync_v1';
+      const PANES = ['pane-chat', 'pane-calls', 'pane-radio', 'pane-poll'];
+
       const state = {
         cardNumber: '88142910',
         subscriberName: 'مشترك سند 88142910',
@@ -399,6 +413,7 @@
       let ws = null;
       let wsTimer = null;
 
+      /* أدوات مساعدة وعرض */
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -414,11 +429,12 @@
       }
 
       function setHubBadge(online) {
-        const b = document.getElementById('hubBadge');
-        b.textContent = online ? 'HUB متصل' : 'وضع محلي';
-        b.classList.toggle('offline', !online);
+        const badge = document.getElementById('hubBadge');
+        badge.textContent = online ? 'HUB متصل' : 'وضع محلي';
+        badge.classList.toggle('offline', !online);
       }
 
+      /* التخزين المحلي */
       function saveLocal() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -444,6 +460,7 @@
         } catch (_) {}
       }
 
+      /* صيرورة الواجهة */
       function renderHeaderAndForm() {
         document.getElementById('headerSubLine').textContent = `${state.subscriberName} (${state.cardNumber})`;
         document.getElementById('cardInp').value = state.cardNumber;
@@ -476,6 +493,7 @@
         const box = document.getElementById('pollContainer');
         const poll = state.smartPoll;
         if (!poll || !Array.isArray(poll.options)) return;
+
         box.innerHTML = `
           <div class="font-bold text-cyan-200 mb-2.5">${esc(poll.questionAr)}</div>
           <div class="flex flex-wrap gap-2">
@@ -484,6 +502,7 @@
             `).join('')}
           </div>
         `;
+
         box.querySelectorAll('[data-opt]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const optionId = btn.getAttribute('data-opt');
@@ -502,6 +521,7 @@
                 }
               }
             } catch (_) {}
+
             const target = state.smartPoll.options.find((x) => x.id === optionId);
             if (target) target.votes = Number(target.votes || 0) + 1;
             renderPoll();
@@ -509,6 +529,7 @@
         });
       }
 
+      /* مزامنة الخادم والراديو وWebSocket */
       async function syncServerState() {
         try {
           const r = await fetch('/api/state', { cache: 'no-store' });
@@ -535,6 +556,7 @@
             return;
           }
         } catch (_) {}
+
         setHubBadge(false);
         renderMessages();
         renderPoll();
@@ -544,9 +566,11 @@
         const audio = document.getElementById('radioAudioEl');
         const statusTxt = document.getElementById('radioStatusTxt');
         const btn = document.getElementById('radioToggleBtn');
+
         document.querySelectorAll('#radioChBar [data-ch]').forEach((b) => {
           b.classList.toggle('active', b.getAttribute('data-ch') === state.radioCh);
         });
+
         if (radioPlaying) {
           btn.textContent = 'إيقاف البث';
           btn.classList.remove('ok');
@@ -589,134 +613,145 @@
         }
       }
 
-      document.querySelectorAll('.bottom-nav .tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const pane = btn.getAttribute('data-pane');
-          document.querySelectorAll('.bottom-nav .tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
-          ['pane-chat', 'pane-calls', 'pane-radio', 'pane-poll'].forEach((id) => {
-            document.getElementById(id).classList.toggle('hidden', id !== pane);
+      /* أحداث الواجهة */
+      function bindEvents() {
+        document.querySelectorAll('.bottom-nav .tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pane = btn.getAttribute('data-pane');
+            document.querySelectorAll('.bottom-nav .tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            PANES.forEach((id) => {
+              document.getElementById(id).classList.toggle('hidden', id !== pane);
+            });
           });
         });
-      });
 
-      document.getElementById('verifyCardBtn').addEventListener('click', async () => {
-        const cardNumber = (document.getElementById('cardInp').value || '').trim();
-        const customName = (document.getElementById('nameInp').value || '').trim();
-        if (!cardNumber) return;
-        try {
-          const r = await fetch('/api/cards/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cardNumber })
-          });
-          if (r.ok) {
-            const d = await r.json();
-            state.cardNumber = cardNumber;
-            state.subscriberName = customName || (d.card && d.card.subscriberName) || `مشترك ${cardNumber}`;
+        document.getElementById('verifyCardBtn').addEventListener('click', async () => {
+          const cardNumber = (document.getElementById('cardInp').value || '').trim();
+          const customName = (document.getElementById('nameInp').value || '').trim();
+          if (!cardNumber) return;
+
+          try {
+            const r = await fetch('/api/cards/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cardNumber })
+            });
+            if (r.ok) {
+              const d = await r.json();
+              state.cardNumber = cardNumber;
+              state.subscriberName = customName || (d.card && d.card.subscriberName) || `مشترك ${cardNumber}`;
+              saveLocal();
+              renderHeaderAndForm();
+              toast(`تم تفعيل البطاقة ${state.cardNumber}`);
+              return;
+            }
+          } catch (_) {}
+
+          state.cardNumber = cardNumber;
+          state.subscriberName = customName || `مشترك ${cardNumber}`;
+          saveLocal();
+          renderHeaderAndForm();
+          toast(`تم حفظ الهوية ${state.cardNumber}`);
+        });
+
+        document.getElementById('threadSel').addEventListener('change', (e) => {
+          state.threadId = e.target.value;
+          saveLocal();
+          renderMessages();
+        });
+
+        async function sendChat() {
+          const inp = document.getElementById('msgInp');
+          const text = (inp.value || '').trim();
+          if (!text) return;
+
+          const payload = {
+            threadId: state.threadId,
+            senderId: state.cardNumber,
+            senderName: `${state.subscriberName} (${state.cardNumber})`,
+            text
+          };
+          inp.value = '';
+
+          try {
+            const r = await fetch('/api/messages/send', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (r.ok) {
+              await syncServerState();
+              return;
+            }
+          } catch (_) {}
+
+          state.messages.push(Object.assign({ id: String(Date.now()) }, payload));
+          saveLocal();
+          renderMessages();
+        }
+
+        document.getElementById('sendMsgBtn').addEventListener('click', sendChat);
+        document.getElementById('msgInp').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendChat();
+          }
+        });
+
+        document.getElementById('startCallBtn').addEventListener('click', async () => {
+          const to = (document.getElementById('callTargetInp').value || '').trim() || '88881234';
+          const callKind = document.getElementById('callKindSel').value;
+          document.getElementById('callStatusTxt').textContent = `جاري إرسال إشارة (${callKind}) إلى ${to}...`;
+          try {
+            await fetch('/api/calls/signal', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ from: state.cardNumber, to, callKind, action: 'start' })
+            });
+          } catch (_) {}
+          document.getElementById('callStatusTxt').textContent = `تم إرسال إشارة (${callKind}) إلى ${to}.`;
+        });
+
+        document.getElementById('endCallBtn').addEventListener('click', () => {
+          document.getElementById('callStatusTxt').textContent = 'تم إنهاء الاتصال.';
+        });
+
+        document.querySelectorAll('#radioChBar [data-ch]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.radioCh = btn.getAttribute('data-ch') || 'sanad-main-wave';
+            document.getElementById('radioChTitle').textContent = btn.textContent;
             saveLocal();
-            renderHeaderAndForm();
-            toast(`تم تفعيل البطاقة ${state.cardNumber}`);
-            return;
-          }
-        } catch (_) {}
-        state.cardNumber = cardNumber;
-        state.subscriberName = customName || `مشترك ${cardNumber}`;
-        saveLocal();
-        renderHeaderAndForm();
-        toast(`تم حفظ الهوية ${state.cardNumber}`);
-      });
-
-      document.getElementById('threadSel').addEventListener('change', (e) => {
-        state.threadId = e.target.value;
-        saveLocal();
-        renderMessages();
-      });
-
-      async function sendChat() {
-        const inp = document.getElementById('msgInp');
-        const text = (inp.value || '').trim();
-        if (!text) return;
-        const payload = {
-          threadId: state.threadId,
-          senderId: state.cardNumber,
-          senderName: `${state.subscriberName} (${state.cardNumber})`,
-          text
-        };
-        inp.value = '';
-        try {
-          const r = await fetch('/api/messages/send', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            if (radioPlaying) {
+              syncRadio();
+            } else {
+              document.querySelectorAll('#radioChBar [data-ch]').forEach((b) => b.classList.toggle('active', b === btn));
+            }
           });
-          if (r.ok) {
-            await syncServerState();
-            return;
-          }
-        } catch (_) {}
-        state.messages.push(Object.assign({ id: String(Date.now()) }, payload));
-        saveLocal();
-        renderMessages();
+        });
+
+        document.getElementById('radioToggleBtn').addEventListener('click', () => {
+          radioPlaying = !radioPlaying;
+          syncRadio();
+        });
+
+        document.getElementById('shareBtn').addEventListener('click', async () => {
+          const url = window.location.href;
+          try {
+            if (navigator.share) {
+              await navigator.share({ title: 'SANAD Client', url });
+              return;
+            }
+          } catch (_) {}
+          toast(url);
+        });
       }
 
-      document.getElementById('sendMsgBtn').addEventListener('click', sendChat);
-      document.getElementById('msgInp').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          sendChat();
-        }
-      });
-
-      document.getElementById('startCallBtn').addEventListener('click', async () => {
-        const to = (document.getElementById('callTargetInp').value || '').trim() || '88881234';
-        const callKind = document.getElementById('callKindSel').value;
-        document.getElementById('callStatusTxt').textContent = `جاري إرسال إشارة (${callKind}) إلى ${to}...`;
-        try {
-          await fetch('/api/calls/signal', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ from: state.cardNumber, to, callKind, action: 'start' })
-          });
-        } catch (_) {}
-        document.getElementById('callStatusTxt').textContent = `تم إرسال إشارة (${callKind}) إلى ${to}.`;
-      });
-
-      document.getElementById('endCallBtn').addEventListener('click', () => {
-        document.getElementById('callStatusTxt').textContent = 'تم إنهاء الاتصال.';
-      });
-
-      document.querySelectorAll('#radioChBar [data-ch]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.radioCh = btn.getAttribute('data-ch') || 'sanad-main-wave';
-          document.getElementById('radioChTitle').textContent = btn.textContent;
-          saveLocal();
-          if (radioPlaying) syncRadio();
-          else {
-            document.querySelectorAll('#radioChBar [data-ch]').forEach((b) => b.classList.toggle('active', b === btn));
-          }
-        });
-      });
-
-      document.getElementById('radioToggleBtn').addEventListener('click', () => {
-        radioPlaying = !radioPlaying;
-        syncRadio();
-      });
-
-      document.getElementById('shareBtn').addEventListener('click', async () => {
-        const url = window.location.href;
-        try {
-          if (navigator.share) {
-            await navigator.share({ title: 'SANAD Client', url });
-            return;
-          }
-        } catch (_) {}
-        toast(url);
-      });
-
+      /* التهيئة الأولية */
       loadLocal();
       renderHeaderAndForm();
       renderMessages();
       renderPoll();
+      bindEvents();
       syncServerState();
       connectWs();
     })();

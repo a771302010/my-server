@@ -1,21 +1,25 @@
+"use strict";
 const express = require("express");
-const fs = require("fs");
-const path = require("path");
+= require("path");
 
-const app = express();
+constconst fs = require("fs");
+const path
+  app = express();
 
 // ============================================================================
-// 1. إعدادات الأمان والطلبات الأساسية
-// ============================================================================
-app.disable("x-powered-by");
+==================
+app.disable("x-powe// 1. إعدادات الأمان والطلبات الأساسية
+// =========================================================
+=red-by");
 
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+n=()");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
-  next();
+  next()  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocati
+o;
 });
 
 app.use(express.json({ limit: "25mb" }));
@@ -23,13 +27,25 @@ app.use(express.json({ limit: "25mb" }));
 // ============================================================================
 // 2. المسارات والوحدات الاختيارية والتهيئة
 // ============================================================================
-const rootDir = __dirname;
+th.join(repoRoot, "public"const rootDir = __dirname;
 const repoRoot = path.resolve(rootDir, "..", "..");
 const publicDir = path.join(rootDir, "public");
 const backupsDir = path.join(repoRoot, "sanad-backups");
 
+const clientCandidates = [
+  path.join(publicDir, "client.html"),
+  p
+a, "client.html"),
+  path.join(rootDir, "..", "public", "client.html"),
+  path.join(rootDir, "client.html"),
+  path.join(repoRoot, "client.html"),
+  path.join(rootDir, "..", "studio-web", "client.html"),
+  path.join(repoRoot, "studio-web", "client.html"),
+];
+
 const onboardingCandidates = [
-  path.join(publicDir, "onboarding.html"),
+dio-v28-index.html"),
+  path.join(repoRoot  path.join(publicDir, "onboarding.html"),
   path.join(rootDir, "onboarding.html"),
   path.join(publicDir, "index.html"),
   path.join(rootDir, "index.html"),
@@ -37,8 +53,8 @@ const onboardingCandidates = [
 
 const studioCandidates = [
   path.join(rootDir, "..", "studio-web", "studio.html"),
-  path.join(rootDir, "..", "studio-web", "studio-v28-index.html"),
-  path.join(repoRoot, "Sanad-studio-v27", "index.html"),
+  path.join(rootDir, "..", "studio-web", "st
+u, "Sanad-studio-v27", "index.html"),
   path.join(repoRoot, "sanad-studio.html"),
 ];
 
@@ -50,7 +66,7 @@ const guardCandidates = [
 const repoAuditCandidates = [
   path.join(repoRoot, "sanad-guard", "repo-audit.js"),
   path.join(rootDir, "sanad-guard", "repo-audit.js"),
-];
+el];
 
 const selfTestCandidates = [
   path.join(repoRoot, "sanad-guard", "self-test.js"),
@@ -66,7 +82,8 @@ function ensureDir(dirPath) {
 }
 
 function resolveSafeRepoPath(relPath = "") {
-  const cleaned = String(relPath || "").replace(/^[/\\]+/, "");
+  const cleaned = String(
+rPath || "").replace(/^[/\\]+/, "");
   const resolved = path.resolve(repoRoot, cleaned);
   const rootWithSep = repoRoot.endsWith(path.sep) ? repoRoot : repoRoot + path.sep;
   if (resolved !== repoRoot && !resolved.startsWith(rootWithSep)) {
@@ -75,13 +92,36 @@ function resolveSafeRepoPath(relPath = "") {
   return resolved;
 }
 
+function findFirstExistingFile(candidates = []) {
+  for (const candidate of candidates) {
+"0");
+  r    try {
+      if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+function sendNoCacheHtmlFile(res, filePath) {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires",
+ es.setHeader("Content-Type", "text/html; charset=utf-8");
+  return res.sendFile(filePath);
+}
+
 function saveAuditBackup(tagName, dataObj) {
   try {
     ensureDir(backupsDir);
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const safeTag = String(tagName || "audit").replace(/[^a-zA-Z0-9_-]/g, "_");
     const filePath = path.join(backupsDir, `${stamp}_${safeTag}.json`);
-    fs.writeFileSync(filePath, JSON.stringify(dataObj, null, 2), "utf8");
+       return mod[exportName];
+        }
+        return mod;
+      } catc    fs.writeFileSync(filePath, JSON.stringify(dataObj, null, 2), "utf8");
     return filePath;
   } catch (_) {
     return null;
@@ -94,10 +134,8 @@ function loadOptionalModule(relCandidates, exportName) {
       try {
         const mod = require(candidate);
         if (exportName && typeof mod[exportName] === "function") {
-          return mod[exportName];
-        }
-        return mod;
-      } catch (_) {}
+  
+ h (_) {}
     }
   }
   return null;
@@ -111,7 +149,7 @@ const activeAdminPin = String(process.env.SANAD_ADMIN_PIN || "SANAD-ADMIN-0088")
 const sanadGuard =
   typeof createGuardCoreFn === "function"
     ? createGuardCoreFn({
-        baseDir: repoRoot,
+ded = sanadGuard.authorize        baseDir: repoRoot,
         adminPin: activeAdminPin,
       })
     : null;
@@ -129,31 +167,34 @@ function isAuthorizedAdmin(req, body = {}) {
   }
 
   if (sanadGuard && typeof sanadGuard.authorize === "function") {
-    const guarded = sanadGuard.authorize(req, body, ["admin"]);
+    const gua
+r(req, body, ["admin"]);
     if (guarded && guarded.ok) return true;
   }
 
   return false;
 }
 
+function getResolvedClientPath() {
+  return findFirstExistingFile(clientCandidates);
+}
+
 function getResolvedStudioPath() {
-  for (const candidate of studioCandidates) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return candidate;
-    }
-  }
-  return null;
+  return findFirstExistingFile(studioCandidates);
 }
 
 function getRuntimeFlags() {
   const hasGithubEnv = Boolean(String(process.env.GITHUB_TOKEN || "").trim());
   const hasGeminiEnv = Boolean(String(process.env.GEMINI_API_KEY || "").trim());
   const resolvedStudio = getResolvedStudioPath();
+=========================
+// 3. قوالب HTML الاحتي  const resolvedClient = getResolvedClientPath();
 
   return {
     geminiConfigured: hasGeminiEnv,
     githubConfigured: hasGithubEnv,
     githubAuthSource: hasGithubEnv ? "env" : "none",
+    clientHtmlFound: Boolean(resolvedClient),
     studioHtmlFound: Boolean(resolvedStudio),
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
@@ -161,8 +202,8 @@ function getRuntimeFlags() {
   };
 }
 
-// ============================================================================
-// 3. قوالب HTML الاحتياطية وواجهة الإدارة المركزية
+// ==================================================
+=اطية وواجهة الإدارة المركزية
 // ============================================================================
 function buildSanadBrandHtml() {
   return `<!doctype html>
@@ -175,10 +216,11 @@ function buildSanadBrandHtml() {
     :root{--bg:#070d18;--border:#22385e;--gold:#d9b36c;--accent:#2ec4b6;--text:#f1f5f9;--muted:#9fb2cc}
     *{box-sizing:border-box}
     html,body{margin:0;padding:0;overflow-x:hidden;min-height:100vh}
-    body{display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 15%,rgba(46,196,182,0.14),transparent 55%),radial-gradient(circle at 80% 85%,rgba(217,179,108,0.12),transparent 50%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
+m{display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid rgba(217,179,108,0.45);background:rgba(217,179,108,0.08);color:var(--gold);font-size:30px;font-weight:800}
+    .brand-title{margin:0;font-size:34px;font-weight:900;colo    body{display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 15%,rgba(46,196,182,0.14),transparent 55%),radial-gradient(circle at 80% 85%,rgba(217,179,108,0.12),transparent 50%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
     .shell{width:100%;max-width:460px;background:linear-gradient(180deg,rgba(16,29,52,0.96),rgba(10,19,36,0.98));border:1px solid var(--border);border-radius:20px;padding:30px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45)}
-    .emblem{display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid rgba(217,179,108,0.45);background:rgba(217,179,108,0.08);color:var(--gold);font-size:30px;font-weight:800}
-    .brand-title{margin:0;font-size:34px;font-weight:900;color:#f8fafc}
+    .embl
+er:#f8fafc}
     .brand-en{margin-top:4px;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-weight:700}
     .tagline{margin:14px 0 12px;font-size:15px;line-height:1.75;color:var(--text);font-weight:600}
     .sub{margin:0;font-size:13px;line-height:1.7;color:var(--muted)}
@@ -193,7 +235,8 @@ function buildSanadBrandHtml() {
     <div class="brand-en">SANAD SYSTEM</div>
     <p class="tagline">منظومة اتصال رقمية ذكية عابرة للحدود</p>
     <p class="sub">اتصال آمن ومستقر عبر الفضاء الرقمي والأقمار الصناعية بهوية موحدة بلا حدود.</p>
-    <div class="status-pill"><span class="dot"></span><span>المنظومة نشطة وجاهزة</span></div>
+div>
+    <p>تعذر العثور على ملف studio.html المرجعي؛ تأكد من وجوده في sanad-unified-studio/st    <div class="status-pill"><span class="dot"></span><span>المنظومة نشطة وجاهزة</span></div>
   </main>
 </body>
 </html>`;
@@ -217,8 +260,8 @@ function buildStudioShellHtml() {
 <body>
   <div class="box">
     <h1>استوديو سند الموحد</h1>
-    <div class="en">SANAD UNIFIED STUDIO</div>
-    <p>تعذر العثور على ملف studio.html المرجعي؛ تأكد من وجوده في sanad-unified-studio/studio-web/studio.html.</p>
+    <div class="en">SANAD UNIFIED STUDIO<
+/udio-web/studio.html.</p>
   </div>
 </body>
 </html>`;
@@ -241,7 +284,7 @@ function buildAdminHtml() {
     .sig{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #233859;border-radius:999px;padding:5px 10px;font-weight:600}
     .sig .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
     .sig.ok{color:#6ee7b7;border-color:rgba(34,197,94,0.45)}
-    .sig.ok .dot{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.8)}
+c7;border:1px solid #1e2e4a;border-radius:10px;padding:12px;font-size:12px;    .sig.ok .dot{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.8)}
     .sig.warn{color:#fcd34d;border-color:rgba(245,158,11,0.45)}
     .sig.warn .dot{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,0.8)}
     .sig.err{color:#fca5a5;border-color:rgba(239,68,68,0.45)}
@@ -255,7 +298,8 @@ function buildAdminHtml() {
     button.sec{background:#214b69}
     button.warn{background:#5d471d}
     button.info{background:#342d66}
-    pre{background:#090f1a;color:#8fd8c7;border:1px solid #1e2e4a;border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:360px}
+    pre{background:#090f1a;color:#8fd
+8overflow:auto;max-height:360px}
   </style>
 </head>
 <body>
@@ -269,13 +313,17 @@ function buildAdminHtml() {
     </div>
     <div class="nav-row">
       <a class="nav-btn" href="/">واجهة سند (/)</a>
+      <a class="nav-btn" href="/client">شاشة العملاء (/client)</a>
       <a class="nav-btn" href="/studio">استوديو سند (/studio)</a>
       <a class="nav-btn render" href="https://dashboard.render.com" target="_blank" rel="noopener noreferrer">لوحة Render</a>
     </div>
     <div class="row">
       <input id="adminPinInput" type="password" placeholder="رمز الإدارة (مطابق لـ SANAD_ADMIN_PIN)" />
       <button class="info" onclick="fetchStatus()">حالة الخادم</button>
-      <button class="sec" onclick="fetchAudit()">تقرير المطابقة</button>
+ignal(
+          "sigStudio",
+          "sigStudioTxt",
+          data.s      <button class="sec" onclick="fetchAudit()">تقرير المطابقة</button>
       <button onclick="runSelfTest()">فحص تلقائي</button>
       <button class="warn" onclick="runBackupSnapshot()">نسخة احتياطية</button>
     </div>
@@ -306,10 +354,8 @@ function buildAdminHtml() {
         const res = await fetch("/api/health");
         const data = await res.json();
         setSignal("sigServer", "sigServerTxt", data.ok ? "ok" : "err", data.ok ? "السيرفر متصل" : "تنبيه في السيرفر");
-        setSignal(
-          "sigStudio",
-          "sigStudioTxt",
-          data.studioHtmlFound ? "ok" : "err",
+        set
+StudioHtmlFound ? "ok" : "err",
           data.studioHtmlFound ? "ملف الاستوديو جاهز" : "ملف الاستوديو غير موجود"
         );
         setSignal(
@@ -346,7 +392,7 @@ function buildAdminHtml() {
     async function fetchAudit() {
       const out = document.getElementById("outBox");
       out.textContent = "جاري جلب تقرير المطابقة...";
-      try {
+.textConten      try {
         const res = await fetch("/api/admin/repo-audit", {
           headers: { "x-sanad-admin-pin": getPin() },
         });
@@ -383,7 +429,8 @@ function buildAdminHtml() {
           body: JSON.stringify({ adminPin: getPin() }),
         });
         const data = await res.json();
-        out.textContent = JSON.stringify(data, null, 2);
+        ou
+tt = JSON.stringify(data, null, 2);
       } catch (e) {
         out.textContent = "خطأ: " + e.message;
       }
@@ -428,7 +475,9 @@ async function callGeminiApi({ message, history, imageBase64, imageMimeType, api
 
   if (imageBase64) {
     const match = String(imageBase64).match(/^data:([^;]+);base64,(.+)$/);
-    const mimeType = match ? match[1] : imageMimeType || "image/jpeg";
+data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].co    const mimeType = match ? match[1] : imageMimeType || "image/jpeg";
     const base64Data = match ? match[2] : String(imageBase64);
     parts.push({
       inlineData: {
@@ -474,9 +523,8 @@ async function callGeminiApi({ message, history, imageBase64, imageMimeType, api
 
   const reply =
     data &&
-    data.candidates &&
-    data.candidates[0] &&
-    data.candidates[0].content &&
+   
+ ntent &&
     data.candidates[0].content.parts &&
     data.candidates[0].content.parts[0] &&
     data.candidates[0].content.parts[0].text
@@ -514,7 +562,8 @@ app.post("/api/gemini/chat", async (req, res) => {
 app.post("/api/studio/gemini", async (req, res) => {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const prompt = String(body.prompt || body.message || "").trim();
-  const codeContext = typeof body.code === "string" ? body.code : "";
+()) {
+      return res.status(400).json({ ok: false, error: "المسار ا  const codeContext = typeof body.code === "string" ? body.code : "";
   const combined = codeContext
     ? `${prompt || "راجع هذا الكود وقدّم تحليلاً دقيقاً:"}\n\n\`\`\`\n${codeContext.slice(0, 12000)}\n\`\`\``
     : prompt;
@@ -553,8 +602,8 @@ app.get("/api/studio/files", (req, res) => {
     }
 
     const stat = fs.statSync(targetDir);
-    if (!stat.isDirectory()) {
-      return res.status(400).json({ ok: false, error: "المسار المحدد ليس مجلداً." });
+    if (!stat.isDirector
+yلمحدد ليس مجلداً." });
     }
 
     const entries = fs.readdirSync(targetDir, { withFileTypes: true });
@@ -598,7 +647,7 @@ app.get("/api/studio/file", (req, res) => {
     return res.status(200).json({ ok: true, path: relPath, content });
   } catch (_) {
     return res.status(500).json({ ok: false, error: "تعذر قراءة الملف." });
-  }
+= r  }
 });
 
 app.post("/api/studio/save", (req, res) => {
@@ -641,7 +690,8 @@ app.delete("/api/studio/delete", (req, res) => {
   }
 
   const targetPath = resolveSafeRepoPath(relPath);
-  if (!targetPath || targetPath === repoRoot) {
+  if (!targetPath || targetPath =
+=epoRoot) {
     return res.status(403).json({ ok: false, error: "لا يمكن حذف هذا المسار." });
   }
 
@@ -678,7 +728,9 @@ app.post("/api/studio/deploy-github", async (req, res) => {
 
   try {
     const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
-    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
+ ============================================================================
+app.get("/api/health", (req, res) => {
+  res.status(2    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
@@ -730,11 +782,11 @@ app.post("/api/studio/deploy-github", async (req, res) => {
 
 // ============================================================================
 // 6. الحالة والإدارة المركزية والفحوصات
-// ============================================================================
-app.get("/api/health", (req, res) => {
-  res.status(200).json({
+/
+/00).json({
     ok: true,
     service: "sanad-system",
+    clientRouteReady: true,
     adminRouteReady: true,
     studioRouteReady: true,
     studioFilesApiReady: true,
@@ -795,7 +847,11 @@ app.post("/api/admin/run-self-test", async (req, res) => {
     const pinToUse = String(body.adminPin || activeAdminPin).trim();
     const result =
       typeof runSanadSelfTestFn === "function"
-        ? await runSanadSelfTestFn({ baseUrl: `http://127.0.0.1:${port}`, adminPin: pinToUse })
+in; charset=utf-8").send("client.html not found");
+});
+
+app.get("/admin", (req, res) => {
+  res        ? await runSanadSelfTestFn({ baseUrl: `http://127.0.0.1:${port}`, adminPin: pinToUse })
         : {
             ok: true,
             checks: [
@@ -827,6 +883,7 @@ app.post("/api/admin/backup-snapshot", (req, res) => {
     ok: true,
     createdAt: new Date().toISOString(),
     repoRoot,
+    clientRouteReady: true,
     adminRouteReady: true,
     studioRouteReady: true,
     studioFilesApiReady: true,
@@ -843,8 +900,13 @@ app.post("/api/admin/backup-snapshot", (req, res) => {
 // ============================================================================
 // 7. مسارات الواجهات والملفات الثابتة ومعالجة الأخطاء والتشغيل
 // ============================================================================
-app.get("/admin", (req, res) => {
-  res.setHeader("Content-Type", "text/html; charset=utf-8");
+app.get(["/client", "/client/"], (req, res) => {
+  const resolvedClient = getResolvedClientPath();
+  if (resolvedClient) {
+    return sendNoCacheHtmlFile(res, resolvedClient);
+  }
+  return res.status(404).type("text/pl
+a.setHeader("Content-Type", "text/html; charset=utf-8");
   return res.status(200).send(buildAdminHtml());
 });
 
@@ -859,10 +921,9 @@ app.get("/studio", (req, res) => {
 
 app.get(["/", "/onboarding", "/onboarding/*"], (req, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  for (const candidate of onboardingCandidates) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return res.sendFile(candidate);
-    }
+  const resolvedOnboarding = findFirstExistingFile(onboardingCandidates);
+  if (resolvedOnboarding) {
+    return res.sendFile(resolvedOnboarding);
   }
   return res.status(200).send(buildSanadBrandHtml());
 });

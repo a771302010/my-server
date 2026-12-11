@@ -1,29 +1,23 @@
-<!doctype html><html lang="ar" dir="rtl">
--8" /><head>
-  <meta charset="ut
-f
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#07121a" />
+  <meta name="theme-color" content="#07121a" />
   <title>SANAD • سند | العميل والبروتوكول المباشر</title>
-  
-<<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
-.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=I  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://font
-sBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --sanad-bg: #07121a;
       --sanad-panel: #0c1d28;
       --sanad-card: #102634;
-er-box;
-      min-width: 0;
-    }
-
-    html, bo      --sanad-border: rgba(45, 212, 191, 0.24);
+      --sanad-border: rgba(45, 212, 191, 0.24);
       --sanad-petrol: #0f766e;
       --sanad-teal: #14b8a6;
       --sanad-cyan: #22d3ee;
@@ -32,8 +26,11 @@ er-box;
     }
 
     *, *::before, *::after {
-      box-sizing: bor
-ddy {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    html, body {
       margin: 0;
       padding: 0;
       min-height: 100%;
@@ -42,8 +39,7 @@ ddy {
       font-family: 'IBM Plex Sans Arabic', 'Cairo', 'Tajawal', 'Inter', "Segoe UI", Tahoma, Arial, sans-serif;
       font-variant-numeric: tabular-nums;
       overflow-x: hidden;
- gap: 10px;
-      paddi      line-height: 1.6;
+      line-height: 1.6;
     }
 
     .hidden { display: none !important; }
@@ -56,8 +52,8 @@ ddy {
       display: flex;
       align-items: center;
       justify-content: space-between;
-    
- ng: 10px 14px;
+      gap: 10px;
+      padding: 10px 14px;
       background: rgba(7, 18, 26, 0.96);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--sanad-border);
@@ -70,8 +66,7 @@ ddy {
       height: 38px;
       border-radius: 12px;
       background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%);
-gba(15, 118, 110, 0.22);
-      border: 1px solid       border: 1px solid rgba(94, 234, 212, 0.28);
+      border: 1px solid rgba(94, 234, 212, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -86,8 +81,8 @@ gba(15, 118, 110, 0.22);
       border-radius: 999px;
       font-size: 10.5px;
       font-weight: 700;
-      background: 
-rrgba(45, 212, 191, 0.34);
+      background: rgba(15, 118, 110, 0.22);
+      border: 1px solid rgba(45, 212, 191, 0.34);
       color: #99f6e4;
     }
 
@@ -107,7 +102,7 @@ rrgba(45, 212, 191, 0.34);
       background: var(--sanad-panel);
       border: 1px solid var(--sanad-border);
       border-radius: 16px;
-  background: var(--      padding: 14px;
+      padding: 14px;
       margin-bottom: 12px;
     }
 
@@ -125,8 +120,7 @@ rrgba(45, 212, 191, 0.34);
       padding: 9px 11px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.26);
-   
- sanad-bg);
+      background: var(--sanad-bg);
       color: var(--sanad-text);
       font-family: inherit;
       font-size: 13.5px;
@@ -148,7 +142,7 @@ rrgba(45, 212, 191, 0.34);
       cursor: pointer;
       color: #fff;
       background: #0e7490;
-ad-bg    }
+    }
 
     .btn.ok { background: #0f766e; }
     .btn.sec {
@@ -167,8 +161,7 @@ ad-bg    }
       overflow-y: auto;
       padding: 10px;
       border-radius: 12px;
-      background: var(--sa
-n);
+      background: var(--sanad-bg);
       border: 1px solid var(--sanad-border);
     }
 
@@ -188,9 +181,7 @@ n);
 
     .msg-row.out .bubble {
       background: rgba(15, 118, 110, 0.26);
--nav {
-      position: fixed;
-      bottom: 0      border-color: rgba(45, 212, 191, 0.38);
+      border-color: rgba(45, 212, 191, 0.38);
     }
 
     .chip {
@@ -213,8 +204,9 @@ n);
       color: #99f6e4;
     }
 
-    .botto
-m;
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
       left: 0;
       right: 0;
       z-index: 40;
@@ -234,8 +226,7 @@ m;
       border-radius: 11px;
       border: 1px solid rgba(148, 163, 184, 0.16);
       font-family: inherit;
- font-size: 12.5px;
-        font-size: 11px;
+      font-size: 11px;
       font-weight: 800;
       cursor: pointer;
     }
@@ -259,8 +250,8 @@ m;
       color: #ccfbf1;
       padding: 10px 14px;
       border-radius: 12px;
-    
-     font-weight: 700;
+      font-size: 12.5px;
+      font-weight: 700;
     }
   </style>
 </head>
@@ -276,9 +267,7 @@ m;
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-[14.5px] font-extrabold text-teal-100 m-0">SANAD • العميل</h1>
-ss="toast-banner hidden" role="status" aria-live="polite"></div>
-
-  <ma          <span id="hubBadge" class="link-pill offline">وضع محلي</span>
+          <span id="hubBadge" class="link-pill offline">وضع محلي</span>
         </div>
         <div class="text-[11px] text-teal-300" id="headerSubLine">بطاقة 88142910 • متصل</div>
       </div>
@@ -290,8 +279,9 @@ ss="toast-banner hidden" role="status" aria-live="polite"></div>
   </header>
 
   <div id="maintBanner" class="toast-banner hidden" style="border-color:#f87171;color:#fecaca;"></div>
-  <div id="toastBanner" cl
-ain class="wrap">
+  <div id="toastBanner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
+  <main class="wrap">
     <!-- تفعيل البطاقة والهوية -->
     <section class="card">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -307,7 +297,7 @@ ain class="wrap">
           <button type="button" class="btn ok w-full" id="verifyCardBtn">تفعيل / تحديث البطاقة</button>
         </div>
       </div>
-     <textarea    </section>
+    </section>
 
     <!-- المحادثات -->
     <section id="pane-chat" class="card">
@@ -323,8 +313,7 @@ ain class="wrap">
       <div id="messagesFeed" class="feed-box mb-3" role="log" aria-live="polite"></div>
 
       <div class="flex items-end gap-2">
-  
-  id="msgInp" rows="2" placeholder="اكتب رسالتك هنا..." class="mt-0 flex-1"></textarea>
+        <textarea id="msgInp" rows="2" placeholder="اكتب رسالتك هنا..." class="mt-0 flex-1"></textarea>
         <button type="button" class="btn ok shrink-0" id="sendMsgBtn">إرسال</button>
       </div>
     </section>
@@ -340,9 +329,7 @@ ain class="wrap">
         <div>
           <label class="text-xs text-slate-300">نوع المكالمة</label>
           <select id="callKindSel">
-ween gap-2">
-          <div>
-            <strong class=            <option value="audio">مكالمة صوتية</option>
+            <option value="audio">مكالمة صوتية</option>
             <option value="video">مكالمة فيديو</option>
           </select>
         </div>
@@ -358,8 +345,9 @@ ween gap-2">
     <section id="pane-radio" class="card hidden">
       <h2 class="text-[15px] font-extrabold text-cyan-300 m-0 mb-2.5">راديو SANAD</h2>
       <div class="box">
-        <div class="flex flex-wrap items-center justify-be
-t"text-sm text-teal-300 block" id="radioChTitle">راديو سند -- البث المتواصل</strong>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <strong class="text-sm text-teal-300 block" id="radioChTitle">راديو سند -- البث المتواصل</strong>
             <span class="text-xs text-slate-300" id="radioStatusTxt">متوقف حالياً</span>
           </div>
           <button type="button" class="btn ok" id="radioToggleBtn">تشغيل البث</button>
@@ -375,10 +363,7 @@ t"text-sm text-teal-300 block" id="radioChTitle">راديو سند -- البث �
 
     <!-- التصويت -->
     <section id="pane-poll" class="card hidden">
-wave',
-        messages: [],
-        smartPoll: {
-          questionAr: 'ما القناة أو ال      <h2 class="text-[15px] font-extrabold text-cyan-300 m-0 mb-2.5">التصويت الذكي</h2>
+      <h2 class="text-[15px] font-extrabold text-cyan-300 m-0 mb-2.5">التصويت الذكي</h2>
       <div id="pollContainer" class="box mb-0"></div>
     </section>
   </main>
@@ -398,8 +383,10 @@ wave',
         cardNumber: '88142910',
         subscriberName: 'مشترك سند 88142910',
         threadId: 'general',
-        radioCh: 'sanad-main
--خدمة التي تفضل تطويرها أولاً في منظومة سند؟',
+        radioCh: 'sanad-main-wave',
+        messages: [],
+        smartPoll: {
+          questionAr: 'ما القناة أو الخدمة التي تفضل تطويرها أولاً في منظومة سند؟',
           options: [
             { id: 'opt-radio', labelAr: 'راديو سند الدولي (24/7)', votes: 12 },
             { id: 'opt-chat', labelAr: 'المحادثات والمكالمات المشفرة', votes: 18 },
@@ -427,7 +414,7 @@ wave',
       }
 
       function setHubBadge(online) {
-     if (p.radioCh) state.radioCh = String(p.radioCh);        const b = document.getElementById('hubBadge');
+        const b = document.getElementById('hubBadge');
         b.textContent = online ? 'HUB متصل' : 'وضع محلي';
         b.classList.toggle('offline', !online);
       }
@@ -452,8 +439,7 @@ wave',
           if (p.cardNumber) state.cardNumber = String(p.cardNumber);
           if (p.subscriberName) state.subscriberName = String(p.subscriberName);
           if (p.threadId) state.threadId = String(p.threadId);
-    
- 
+          if (p.radioCh) state.radioCh = String(p.radioCh);
           if (Array.isArray(p.messages)) state.messages = p.messages;
         } catch (_) {}
       }
@@ -475,7 +461,7 @@ wave',
         feed.innerHTML = list.map((m) => {
           const mine = String(m.senderId || '') === String(state.cardNumber);
           return `
-    box.querySelectorAll('[data-opt]').forEach((btn) =>             <div class="msg-row ${mine ? 'out' : 'in'}">
+            <div class="msg-row ${mine ? 'out' : 'in'}">
               <div class="bubble">
                 <div class="text-[11px] font-bold text-teal-300 mb-0.5">${esc(m.senderName || m.senderId || 'SANAD')}</div>
                 <div class="whitespace-pre-line">${esc(m.text || '')}</div>
@@ -498,8 +484,7 @@ wave',
             `).join('')}
           </div>
         `;
-   
- {
+        box.querySelectorAll('[data-opt]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const optionId = btn.getAttribute('data-opt');
             try {
@@ -529,7 +514,7 @@ wave',
           const r = await fetch('/api/state', { cache: 'no-store' });
           if (!r.ok) throw new Error('HTTP');
           const d = await r.json();
-      document.querySelect          if (d && d.ok) {
+          if (d && d.ok) {
             setHubBadge(true);
             const maint = document.getElementById('maintBanner');
             if (d.maintenance && d.maintenance.enabled) {
@@ -559,8 +544,7 @@ wave',
         const audio = document.getElementById('radioAudioEl');
         const statusTxt = document.getElementById('radioStatusTxt');
         const btn = document.getElementById('radioToggleBtn');
- 
- orAll('#radioChBar [data-ch]').forEach((b) => {
+        document.querySelectorAll('#radioChBar [data-ch]').forEach((b) => {
           b.classList.toggle('active', b.getAttribute('data-ch') === state.radioCh);
         });
         if (radioPlaying) {
@@ -588,7 +572,7 @@ wave',
           ws.onopen = () => setHubBadge(true);
           ws.onmessage = (ev) => {
             try {
-entById('verifyCardBtn').addEventListener('clic              const data = JSON.parse(ev.data);
+              const data = JSON.parse(ev.data);
               if (data && data.type === 'call_signal' && String(data.to) === String(state.cardNumber)) {
                 toast(`إشارة اتصال (${data.callKind}) من ${data.from || 'SANAD'}`);
               }
@@ -615,8 +599,7 @@ entById('verifyCardBtn').addEventListener('clic              const data = JSON.p
         });
       });
 
-      document.getEle
-mk', async () => {
+      document.getElementById('verifyCardBtn').addEventListener('click', async () => {
         const cardNumber = (document.getElementById('cardInp').value || '').trim();
         const customName = (document.getElementById('nameInp').value || '').trim();
         if (!cardNumber) return;
@@ -645,10 +628,7 @@ mk', async () => {
 
       document.getElementById('threadSel').addEventListener('change', (e) => {
         state.threadId = e.target.value;
-     }
-      });
-
-          saveLocal();
+        saveLocal();
         renderMessages();
       });
 
@@ -684,8 +664,10 @@ mk', async () => {
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           sendChat();
-  
-     document.getElementById('startCallBtn').addEventListener('click', async () => {
+        }
+      });
+
+      document.getElementById('startCallBtn').addEventListener('click', async () => {
         const to = (document.getElementById('callTargetInp').value || '').trim() || '88881234';
         const callKind = document.getElementById('callKindSel').value;
         document.getElementById('callStatusTxt').textContent = `جاري إرسال إشارة (${callKind}) إلى ${to}...`;

@@ -136,13 +136,25 @@ function isAuthorizedAdmin(req, body = {}) {
   return false;
 }
 
+function getResolvedStudioPath() {
+  for (const candidate of studioCandidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function getRuntimeFlags() {
   const hasGithubEnv = Boolean(String(process.env.GITHUB_TOKEN || "").trim());
   const hasGeminiEnv = Boolean(String(process.env.GEMINI_API_KEY || "").trim());
+  const resolvedStudio = getResolvedStudioPath();
+
   return {
     geminiConfigured: hasGeminiEnv,
     githubConfigured: hasGithubEnv,
     githubAuthSource: hasGithubEnv ? "env" : "none",
+    studioHtmlFound: Boolean(resolvedStudio),
     guardLoaded: Boolean(sanadGuard),
     repoAuditLoaded: typeof buildRepoAuditReportFn === "function",
     selfTestLoaded: typeof runSanadSelfTestFn === "function",
@@ -150,7 +162,7 @@ function getRuntimeFlags() {
 }
 
 // ============================================================================
-// 3. قوالب HTML الاحتياطية
+// 3. قوالب HTML الاحتياطية وواجهة الإدارة المركزية
 // ============================================================================
 function buildSanadBrandHtml() {
   return `<!doctype html>
@@ -226,8 +238,14 @@ function buildAdminHtml() {
     h1{margin:0 0 8px;font-size:20px}
     p{margin:0 0 14px;color:#9fb2cc;font-size:14px;line-height:1.6}
     .signals{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;font-size:12px;color:#cbd5e1}
-    .sig{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #233859;border-radius:999px;padding:5px 10px}
-    .dot-on{width:8px;height:8px;border-radius:50%;background:#22c55e}
+    .sig{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #233859;border-radius:999px;padding:5px 10px;font-weight:600}
+    .sig .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
+    .sig.ok{color:#6ee7b7;border-color:rgba(34,197,94,0.45)}
+    .sig.ok .dot{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.8)}
+    .sig.warn{color:#fcd34d;border-color:rgba(245,158,11,0.45)}
+    .sig.warn .dot{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,0.8)}
+    .sig.err{color:#fca5a5;border-color:rgba(239,68,68,0.45)}
+    .sig.err .dot{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,0.8)}
     .nav-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
     .nav-btn{background:#192b47;color:#e6eef8;text-decoration:none;border:1px solid #2c4770;border-radius:8px;padding:8px 12px;font-size:13px}
     .nav-btn.render{background:#1b365d;border-color:#3869ad}
@@ -245,9 +263,9 @@ function buildAdminHtml() {
     <h1>الإدارة المركزية — منظومة سند</h1>
     <p>تنقل سريع بين واجهات المنظومة، وأدخل رمز الإدارة لإجراء المطابقة أو الفحص أو النسخة الاحتياطية أو فحص الحالة.</p>
     <div class="signals">
-      <span class="sig"><span class="dot-on"></span>واجهة سند نشطة</span>
-      <span class="sig"><span class="dot-on"></span>استوديو سند نشط</span>
-      <span class="sig"><span class="dot-on"></span>الإدارة المركزية نشطة</span>
+      <span id="sigServer" class="sig"><span class="dot"></span><span id="sigServerTxt">السيرفر: جاري الفحص...</span></span>
+      <span id="sigStudio" class="sig"><span class="dot"></span><span id="sigStudioTxt">الاستوديو: جاري الفحص...</span></span>
+      <span id="sigGithub" class="sig"><span class="dot"></span><span id="sigGithubTxt">GitHub: جاري الفحص...</span></span>
     </div>
     <div class="nav-row">
       <a class="nav-btn" href="/">واجهة سند (/)</a>
@@ -264,6 +282,49 @@ function buildAdminHtml() {
     <pre id="outBox">جاهز...</pre>
   </div>
   <script>
+    const PIN_STORAGE_KEY = "sanad_admin_pin_v1";
+    const pinInput = document.getElementById("adminPinInput");
+    try {
+      const savedPin = localStorage.getItem(PIN_STORAGE_KEY);
+      if (savedPin && pinInput) pinInput.value = savedPin;
+    } catch (_) {}
+    pinInput?.addEventListener("input", () => {
+      try {
+        localStorage.setItem(PIN_STORAGE_KEY, pinInput.value);
+      } catch (_) {}
+    });
+
+    function setSignal(elId, txtId, mode, text) {
+      const el = document.getElementById(elId);
+      const txt = document.getElementById(txtId);
+      if (el) el.className = "sig " + mode;
+      if (txt) txt.textContent = text;
+    }
+
+    async function refreshLiveSignals() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        setSignal("sigServer", "sigServerTxt", data.ok ? "ok" : "err", data.ok ? "السيرفر متصل" : "تنبيه في السيرفر");
+        setSignal(
+          "sigStudio",
+          "sigStudioTxt",
+          data.studioHtmlFound ? "ok" : "err",
+          data.studioHtmlFound ? "ملف الاستوديو جاهز" : "ملف الاستوديو غير موجود"
+        );
+        setSignal(
+          "sigGithub",
+          "sigGithubTxt",
+          data.githubConfigured ? "ok" : "warn",
+          data.githubConfigured ? "توكن GitHub جاهز" : "توكن GitHub غير مضبوط"
+        );
+      } catch (_) {
+        setSignal("sigServer", "sigServerTxt", "err", "تعذر الاتصال بالسيرفر");
+        setSignal("sigStudio", "sigStudioTxt", "err", "الاستوديو: غير متاح");
+        setSignal("sigGithub", "sigGithubTxt", "err", "GitHub: غير متاح");
+      }
+    }
+
     function getPin() {
       return document.getElementById("adminPinInput").value.trim();
     }
@@ -273,7 +334,7 @@ function buildAdminHtml() {
       out.textContent = "جاري جلب حالة الخادم...";
       try {
         const res = await fetch("/api/admin/status", {
-          headers: { "x-sanad-admin-pin": getPin() }
+          headers: { "x-sanad-admin-pin": getPin() },
         });
         const data = await res.json();
         out.textContent = JSON.stringify(data, null, 2);
@@ -287,7 +348,7 @@ function buildAdminHtml() {
       out.textContent = "جاري جلب تقرير المطابقة...";
       try {
         const res = await fetch("/api/admin/repo-audit", {
-          headers: { "x-sanad-admin-pin": getPin() }
+          headers: { "x-sanad-admin-pin": getPin() },
         });
         const data = await res.json();
         out.textContent = JSON.stringify(data, null, 2);
@@ -303,7 +364,7 @@ function buildAdminHtml() {
         const res = await fetch("/api/admin/run-self-test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminPin: getPin() })
+          body: JSON.stringify({ adminPin: getPin() }),
         });
         const data = await res.json();
         out.textContent = JSON.stringify(data, null, 2);
@@ -319,7 +380,7 @@ function buildAdminHtml() {
         const res = await fetch("/api/admin/backup-snapshot", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminPin: getPin() })
+          body: JSON.stringify({ adminPin: getPin() }),
         });
         const data = await res.json();
         out.textContent = JSON.stringify(data, null, 2);
@@ -327,6 +388,8 @@ function buildAdminHtml() {
         out.textContent = "خطأ: " + e.message;
       }
     }
+
+    refreshLiveSignals();
   </script>
 </body>
 </html>`;
@@ -787,10 +850,9 @@ app.get("/admin", (req, res) => {
 
 app.get("/studio", (req, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  for (const candidate of studioCandidates) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return res.sendFile(candidate);
-    }
+  const resolvedStudio = getResolvedStudioPath();
+  if (resolvedStudio) {
+    return res.sendFile(resolvedStudio);
   }
   return res.status(200).send(buildStudioShellHtml());
 });

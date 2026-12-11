@@ -1,24 +1,25 @@
-{
-  "id": "/admin?source=owner-pwa",
-  "name": "سند – لوحة الإدارة",
-  "short_name": "إدارة سند",
-  "description": "لوحة إدارة منظومة سند للتحكم بالبطاقات والمشتركين والطلبات والعمليات والحسابات.",
-  "lang": "ar",
+{  "id": "/admin?source=owner-pwa",
+short_name": "إدارة سند",
+  "de  "name": "سند – لوحة الإدارة",
+  
+"scription": "لوحة إدارة منظومة سند للتحكم بالبطاقات والمشتركين والطلبات والعمليات والحسابات.",
+ "display": "st  "lang": "ar",
   "dir": "rtl",
   "start_url": "/admin?source=owner-pwa",
   "scope": "/admin",
-  "display": "standalone",
+ andalone",
   "display_override": [
-    "window-controls-overlay",
+ting",
+      "auto"
+    ]
+  },    "window-controls-overlay",
     "standalone",
     "minimal-ui"
   ],
   "launch_handler": {
     "client_mode": [
-      "focus-existing",
-      "auto"
-    ]
-  },
+      "focus-exi
+s
   "orientation": "portrait-primary",
   "background_color": "#090d16",
   "theme_color": "#D4AF37",
@@ -26,14 +27,15 @@
     "business",
     "productivity",
     "utilities"
-  ],
+ "pu  ],
   "prefer_related_applications": false,
   "icons": [
     {
       "src": "/icons/admin-icon.jpg?v=19.9.0",
       "sizes": "512x512",
       "type": "image/jpeg",
-      "purpose": "any"
+    
+ rpose": "any"
     },
     {
       "src": "/icons/admin-icon.jpg?v=19.9.0",
@@ -43,12 +45,13 @@
     }
   ],
   "shortcuts": [
-    {
+ons":    {
       "name": "لوحة الإدارة (/admin)",
       "short_name": "الإدارة",
       "description": "فتح الواجهة الرئيسية للوحة تحكم سند",
       "url": "/admin?source=owner-pwa",
-      "icons": [
+      "i
+c [
         {
           "src": "/icons/admin-icon.jpg?v=19.9.0",
           "sizes": "512x512",
@@ -59,12 +62,13 @@
     },
     {
       "name": "المشتركون والبطاقات",
-      "short_name": "المشتركون",
+: "/icons/admin-icon.jpg?v=19.9.      "short_name": "المشتركون",
       "description": "إدارة حسابات المشتركين وفئات البطاقات والأرقام الخاصة والأكواد",
       "url": "/admin?section=subscribers&source=owner-pwa",
       "icons": [
         {
-          "src": "/icons/admin-icon.jpg?v=19.9.0",
+          "src
+"0",
           "sizes": "512x512",
           "type": "image/jpeg",
           "purpose": "any"
@@ -75,7 +79,8 @@
       "name": "الحسابات والقيود",
       "short_name": "الحسابات",
       "description": "متابعة القيود المحاسبية والعمولات والمصروفات والمركز المالي",
-      "url": "/admin?section=accounting&source=owner-pwa",
+لبات والعمليات والرقابة",
+      "short_name": "العمليات",      "url": "/admin?section=accounting&source=owner-pwa",
       "icons": [
         {
           "src": "/icons/admin-icon.jpg?v=19.9.0",
@@ -86,9 +91,8 @@
       ]
     },
     {
-      "name": "الطلبات والعمليات والرقابة",
-      "short_name": "العمليات",
-      "description": "متابعة الطلبات الفورية وسجل العمليات والرقابة والأعطال",
+      "name": "ال
+ط      "description": "متابعة الطلبات الفورية وسجل العمليات والرقابة والأعطال",
       "url": "/admin?section=operations&source=owner-pwa",
       "icons": [
         {

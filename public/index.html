@@ -601,8 +601,9 @@ v>اللقب</label>
             <label class="text-xs text-slate-300" data-i18n="lblIssuedCardPreview">البطاقة الصادرة بعد التحقق (تبدأ بـ 88)</label>
             <div class="box mt-1.5 mb-0 py-2 px-3 flex items-center justify-between">
               <strong id="issuedCardDisplay" class="ltr text-emerald-300 font-extrabold" data-i18n="cardPending">يصدر بعد تأكيد الكود</strong>
-s" class="card">
-        <div class="flex flex-wrap items-center justify-between              <span id="issuedCardTierTxt" class="text-xs text-cyan-300"></span>
+s-center justify-between gap-2 mb-2.5">
+          <div>
+            <h2 class="t              <span id="issuedCardTierTxt" class="text-xs text-cyan-300"></span>
             </div>
           </div>
         </div>
@@ -613,9 +614,8 @@ s" class="card">
       </div>
     </section>
 
-    <!-- الواجهة الرئيسية للمنظومة -->
+    <!-- شاشة العملاء الموحدة -->
     <div id="clientAppShell">
-      <!-- شريط البطاقة الرقمية الفورية المميز -->
       <div class="box border-cyan-400/30 py-2 px-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <span class="text-slate-400" data-i18n="activeCardBadgeLabel">البطاقة النشطة:</span>
@@ -627,10 +627,9 @@ s" class="card">
       </div>
 
       <!-- التبويب 1: المحادثات والغرف التخصصية -->
-      <section id="view-cha
-t gap-2 mb-2.5">
-          <div>
-            <h2 class="text-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabChats">المحادثات</h2>
+      <section id="view-chats" class="card">
+        <div class="flex flex-wrap ite
+mext-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabChats">المحادثات</h2>
             <div class="text-[11px] text-emerald-300 mt-0.5" id="e2eSecurityBadge" data-i18n="e2eBadge">تشفير طرف لطرف (E2E) • غرف ونشرات تخصصية موثّقة</div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -646,11 +645,7 @@ t gap-2 mb-2.5">
           </div>
         </div>
 
-
-
-            <div class="feed-box" id="chatMessagesBox"></div>
-
-            <input id="chatAttachI        <div id="smartDigestBox" class="box border-cyan-400/35 hidden text-xs text-cyan-100"></div>
+        <div id="smartDigestBox" class="box border-cyan-400/35 hidden text-xs text-cyan-100"></div>
 
         <div class="mb-2.5">
           <input id="searchChatsInp" type="search" data-i18n-ph="phSearchChats" placeholder="بحث في المحادثات والغرف التخصصية..." class="mt-0" />
@@ -673,8 +668,12 @@ t gap-2 mb-2.5">
             <div class="flex items-center justify-between gap-2 mb-1.5 text-[12.5px]">
               <strong id="activePeerName" class="text-cyan-300"></strong>
               <span class="text-[11px] text-emerald-300" id="activePeerMeta"></span>
-            </div
->nput" type="file" accept="audio/*,image/*,.pdf,.doc,.docx,.txt,.zip" class="hidden" />
+            </div>
+
+            <div class="feed-box" id="chatMessagesBox"></div>
+
+            <input id="chatAttachInput" type="file" accept="audio/*,image/*,.p
+df,.doc,.docx,.txt,.zip" class="hidden" />
             <div id="chatAttachPreview" class="box hidden mt-2 mb-1.5 py-2 px-3 flex items-center justify-between gap-2">
               <span id="chatAttachLabel" class="text-xs text-cyan-200"></span>
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="clearChatAttachBtn" data-i18n="btnRemove">إزالة</button>
@@ -692,8 +691,9 @@ t gap-2 mb-2.5">
               </div>
               <div class="flex items-end gap-2">
                 <textarea id="chatTextInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
-8n="callOptVideo">مكالمة فيديو</option>
-              <option value="voip" data-i18n="callOptVoip">مكالمة فويب VOIP</o                <button type="button" class="btn sec shrink-0" id="pickChatAttachBtn" data-i18n="btnFile">ملف</button>
+>
+              <option value="video" data-i18n="callOptVideo">مكالمة فيديو</option>
+              <option value="voip                <button type="button" class="btn sec shrink-0" id="pickChatAttachBtn" data-i18n="btnFile">ملف</button>
                 <button type="button" class="btn ok shrink-0" id="sendChatBtn" data-i18n="btnSend">إرسال</button>
               </div>
             </div>
@@ -719,9 +719,8 @@ t gap-2 mb-2.5">
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblCallKind">نوع المكالمة</label>
             <select id="callTypeSel">
-              <option value="audio" data-i18n="callOptAudio">مكالمة صوتية</option>
-              <option value="video" data-i
-1ption>
+              <option value="audio" data-i18n="callOptAudio">مكالمة صوتية</optio
+n" data-i18n="callOptVoip">مكالمة فويب VOIP</option>
             </select>
           </div>
         </div>
@@ -755,8 +754,7 @@ t gap-2 mb-2.5">
         <div class="calm-ticker" id="calmMarketTicker"></div>
 
         <div class="box border-amber-400/40">
-data-i18n="bizSuiteSub">متابعة الحسابات والفئات والعمليات والخدمات</div>
-                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300" data-i18n="upgradeCadenceNote">موجّه ترقية مرحلي • دورة كل 30 دقيقة</span>
             <div class="flex items-center gap-1.5">
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="prevUpgradeStepBtn" aria-label="Previous">‹</button>
@@ -776,8 +774,9 @@ data-i18n="bizSuiteSub">متابعة الحسابات والفئات والعم�
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
               <strong class="text-sm text-amber-300" data-i18n="bizSuiteTitle">جناح الأعمال والخدمات</strong>
-              <div class="text-xs text-slate-300 mt-0.5"
-      </div>
+       
+       <div class="text-xs text-slate-300 mt-0.5" data-i18n="bizSuiteSub">متابعة الحسابات والفئات والعمليات والخدمات</div>
+            </div>
             <button type="button" class="btn gold" id="generateBizReportBtn" data-i18n="btnBizSummary">ملخص الخدمات</button>
           </div>
           <div id="bizExecutiveBox" class="text-xs text-emerald-200 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800" data-i18n="bizReady">
@@ -785,7 +784,6 @@ data-i18n="bizSuiteSub">متابعة الحسابات والفئات والعم�
           </div>
         </div>
 
-        <!-- خدمة السيارات والتوصيل + بوابة التعاقد والمردودات للأعمال -->
         <div class="box border-sky-400/35">
           <strong class="text-sm text-sky-300 block mb-2">خدمة السيارات والتوصيل وبوابة الشركاء (مردودات على الرقم)</strong>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -807,11 +805,12 @@ data-i18n="bizSuiteSub">متابعة الحسابات والفئات والعم�
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 mt-3">
-            <button type="button" class="btn ok" id="dispatchRideOrPartnerBtn">تنفيذ وإرسال رد للرقم</button>
+Destination" placeholder="مدينة الوصول" />
+            </div>
+            <div>
+              <label class="t            <button type="button" class="btn ok" id="dispatchRideOrPartnerBtn">تنفيذ وإرسال رد للرقم</button>
           </div>
-s">الدرجة</label>
-              <select id="flightClassSel">
-                <option          <div id="ridePartnerResultBox" class="text-xs text-cyan-200 mt-2.5"></div>
+          <div id="ridePartnerResultBox" class="text-xs text-cyan-200 mt-2.5"></div>
         </div>
 
         <div class="box border-cyan-400/35">
@@ -822,7 +821,6 @@ s">الدرجة</label>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs" id="businessMarketsGrid"></div>
         </div>
 
-        <!-- حجز السفر والطيران والحج والعمرة -->
         <div class="box border-emerald-400/35">
           <strong class="text-sm text-emerald-300 block mb-2" data-i18n="bizTravelTitle">حجز السفر والطيران والحج والعمرة</strong>
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
@@ -840,11 +838,10 @@ s">الدرجة</label>
             </div>
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblTo">إلى</label>
-              <input id="flightToInp" type="text" data-i18n-ph="phDestination" placeholder="مدينة الوصول" />
-            </div>
-            <div>
-              <label class="text-xs text-slate-300" data-i18n="lblCla
-s value="business" data-i18n="clsBusiness">رجال الأعمال</option>
+              <input id="flightToInp" type="text" data-i18n-ph="p
+hext-xs text-slate-300" data-i18n="lblClass">الدرجة</label>
+              <select id="flightClassSel">
+                <option value="business" data-i18n="clsBusiness">رجال الأعمال</option>
                 <option value="economy" data-i18n="clsEconomy">السياحية</option>
                 <option value="private" data-i18n="clsPrivate">طيران خاص</option>
               </select>
@@ -856,8 +853,8 @@ s value="business" data-i18n="clsBusiness">رجال الأعمال</option>
           <div id="flightResultBox" class="text-xs text-cyan-200 mt-2.5"></div>
         </div>
 
-        <!-- سجل المردودات والرحلات المرتبط بالرقم -->
-        <div class="box border-amber-400/35 mb-0">
+        <!-- سجل المردودات والرحلات المرتبطة بالرقم -->
+        <div class="box border-amber-400/35 mt-3 mb-0">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
               <strong class="text-sm text-amber-300">سجل المردودات والرحلات المرتبط بالرقم</strong>
@@ -874,9 +871,9 @@ s value="business" data-i18n="clsBusiness">رجال الأعمال</option>
             <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
               <div class="text-slate-400">إجمالي المردود التقديري</div>
               <div id="bizLedgerTotalYield" class="ltr text-emerald-300 font-extrabold text-sm mt-0.5">$0.00</div>
-            </div>
+     <div class="f            </div>
             <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
-romptInp" rows="1" class="msg-composer flex-1" data-i18n-ph="ph              <div class="text-slate-400">البطاقة الحالية</div>
+              <div class="text-slate-400">البطاقة الحالية</div>
               <div id="bizLedgerActiveCard" class="ltr text-amber-300 font-extrabold text-sm mt-0.5">88142910</div>
             </div>
           </div>
@@ -907,9 +904,9 @@ romptInp" rows="1" class="msg-composer flex-1" data-i18n-ph="ph              <di
         <div class="feed-box" id="aiChatFeed"></div>
 
         <div class="composer-shell" role="region" aria-label="Sanad AI Composer">
-          <div class="flex items-end gap-2">
-            <textarea id="ai
-PWriteMsg" placeholder="اكتب رسالتك..."></textarea>
+    
+ lex items-end gap-2">
+            <textarea id="aiPromptInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
             <button type="button" class="btn sec shrink-0" id="translateAiBtn" data-i18n="btnTranslate">ترجمة</button>
             <button type="button" class="btn ok shrink-0" id="askAiBtn" data-i18n="btnSend">إرسال</button>
           </div>
@@ -942,11 +939,10 @@ PWriteMsg" placeholder="اكتب رسالتك..."></textarea>
           </div>
 
           <div class="flex flex-wrap gap-2 mt-2.5">
-            <button type="button" class="btn ok" id="addAccountBtn" data-i18n="btnAddCard">إضافة وتفعيل بطاقة</button>
-itle"></strong>
-              <div class="text-xs text-slate-300 mt-0.5" id="activeStationSub"></div>
-            </div>
-                     <button type="button" class="btn danger" id="removeCurrentAccBtn" data-i18n="btnDeleteCard">حذف الحساب المحدد</button>
+center justify-between gap-2 mb-2">
+            <div>
+              <strong class="text-sm text-cyan-300" id="activeSt            <button type="button" class="btn ok" id="addAccountBtn" data-i18n="btnAddCard">إضافة وتفعيل بطاقة</button>
+            <button type="button" class="btn danger" id="removeCurrentAccBtn" data-i18n="btnDeleteCard">حذف الحساب المحدد</button>
           </div>
           <div id="accountsManageMsg" class="text-xs text-emerald-300 mt-2"></div>
         </div>
@@ -980,10 +976,11 @@ itle"></strong>
         </div>
 
         <div class="box border-cyan-400/35">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div>
-              <strong class="text-sm text-cyan-300" id="activeStation
-T   <button type="button" class="btn ok" id="toggleRadioBtn"></button>
+          <div class="flex flex-wrap items
+-ationTitle"></strong>
+              <div class="text-xs text-slate-300 mt-0.5" id="activeStationSub"></div>
+            </div>
+            <button type="button" class="btn ok" id="toggleRadioBtn"></button>
           </div>
           <div class="flex flex-wrap gap-2 mt-2" id="radioStationsBar">
             <button type="button" class="chip active" data-station="sanad-main-wave" data-i18n="stSanad">راديو سند</button>
@@ -1012,10 +1009,10 @@ T   <button type="button" class="btn ok" id="toggleRadioBtn"></button>
             </div>
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblWeather">الطقس</label>
-              <div class="box mt-1.5 mb-0 text-cyan-200" id="settingsWeatherBox"></div>
+اسلات وغرف تخصصية + راديو وطقس ومواقيت',
+          tierSecond: 'الفئة الثانية ($2.5)',              <div class="box mt-1.5 mb-0 text-cyan-200" id="settingsWeatherBox"></div>
             </div>
-ثانية ($2.5)',
-           </div>
+          </div>
           <div class="text-xs text-slate-300">
             <strong class="text-emerald-300 block mb-1" data-i18n="lblPrayerTimes">مواقيت الصلاة:</strong>
             <div id="settingsPrayerBox" class="flex flex-wrap gap-2"></div>
@@ -1040,7 +1037,7 @@ T   <button type="button" class="btn ok" id="toggleRadioBtn"></button>
       const MAX_ACCOUNTS = 10;
       const OTP_TTL_SEC = 5 * 60;
       const CADENCE_INTERVAL_MS = 30 * 60 * 1000;
-      const STORAGE_KEY = 'sanad_unified_system_v27_live_geo_services';
+      const STORAGE_KEY = 'sanad_unified_system_v28_client_live';
       const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v1';
       const BIZ_LEDGER_KEY = 'sanad_biz_ledger_v1';
 
@@ -1060,9 +1057,8 @@ T   <button type="button" class="btn ok" id="toggleRadioBtn"></button>
           onboardHeading: 'تسجيل العضوية، رمز التحقق، وإصدار البطاقة (88...)',
           onboardSub: 'أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (5 دقائق) وأكّده ليصدر رقم بطاقتك المكون من 8 خانات ببدء 88.',
           tierDollar: 'فئة الدولار ($1)',
-          tierDollarDesc: '• مراسلات وغرف تخصصية + راديو وطقس ومواقيت',
-          tierSecond: 'الفئة ا
-ل         tierSecondDesc: '• مكالمات + بورصة + سند AI',
+          tierDollarDesc: '• م
+ر          tierSecondDesc: '• مكالمات + بورصة + سند AI',
           tierFive: 'فئة الخمسة ($5)',
           tierFiveDesc: '• أعمال وتنسيق + حجز سفر وطيران',
           tierVoip: 'فئة الفويب / VIP ($10)',
@@ -1104,10 +1100,11 @@ T   <button type="button" class="btn ok" id="toggleRadioBtn"></button>
           tabAi: 'سند AI',
           tabSettings: 'الإعدادات',
           e2eBadge: 'تشفير طرف لطرف (E2E) • غرف ونشرات تخصصية موثّقة',
-ؤسسي وخدمات حجز السفر والطيرا          presOnline: 'متصل',
+          presOnline: 'متصل',
           presHidden: 'مخفي',
           presOffline: 'غير متصل',
-          btnSmartDigest: 'خلاصة ذكية',
+ واحدة.',
+          bizSuiteTitle: 'جنا          btnSmartDigest: 'خلاصة ذكية',
           btnAudioCall: 'مكالمة صوتية',
           btnVideoCall: 'مكالمة فيديو',
           btnNewGroup: '+ مجموعة',
@@ -1145,11 +1142,10 @@ T   <button type="button" class="btn ok" id="toggleRadioBtn"></button>
           step1Title: 'تهيئة الترقية من فئة $1 إلى $2.5 (نطاق 882XXXXX)',
           step1Body: 'توسيع الصلاحيات لتشمل المكالمات، متابعة البورصة، ومساعد سند AI مع الحفاظ على سجل بطاقتك.',
           step2Title: 'تهيئة الترقية إلى فئة $5 (نطاق 888XXXXX)',
-          step2Body: 'إضافة أدوات الأعمال والتنسيق ال
-من.',
+          step2Body: 'إضافة أدوات الأعمال والتنسيق المؤسسي وخدمات حجز السفر والطيران.',
           step3Title: 'تهيئة الترقية إلى فئة $10 VIP / VOIP (نطاق 8888XXXX)',
-          step3Body: 'أولوية قنوات VOIP وإدارة حتى 10 حسابات وبطاقات ضمن منظومة واحدة.',
-          bizSuiteTitle: 'جناح الأعمال والخدمات',
+          step3Body: 'أولوية قنوات VOIP وإدارة حتى 10 حسابات وبطاقات ضمن منظوم
+ةح الأعمال والخدمات',
           bizSuiteSub: 'متابعة الحسابات والفئات والعمليات والخدمات',
           btnBizSummary: 'ملخص الخدمات',
           bizReady: 'جاهز لعرض ملخص الحسابات والخدمات.',
@@ -1192,13 +1188,14 @@ T   <button type="button" class="btn ok" id="toggleRadioBtn"></button>
           radioStop: 'إيقاف البث',
           radioStopped: 'البث متوقف حالياً',
           radioPlayingPrefix: 'البث يعمل',
-tails, select global zone and tier, request your          radioConnecting: 'جارٍ الاتصال بالبث',
+          radioConnecting: 'جارٍ الاتصال بالبث',
           radioError: 'تعذّر الاتصال بالبث حالياً',
           lblAutoGeoSync: 'تحديث آلي للطقس والمواقيت حسب موقع وساعة الجهاز',
           btnAutoDetect: 'تحديد الموقع تلقائياً',
           lblRegionWeatherPrayer: 'النطاق الزمني للطقس والمواقيت',
           regGlobal: 'النطاق العالمي الموحّد (UTC)',
-          regMena: 'الشرق الأوسط (UTC+3)',
+IP + up to 10 accounts',
+          lblFirs          regMena: 'الشرق الأوسط (UTC+3)',
           regEu: 'أوروبا الوسطى (UTC+1)',
           regNa: 'أمريكا الشرقية (UTC-5)',
           regAsia: 'شرق آسيا (UTC+8)',
@@ -1231,8 +1228,7 @@ tails, select global zone and tier, request your          radioConnecting: 'جا
           btnSubscribe: 'Subscribe',
           btnDirectEnter: 'Direct Enter',
           onboardHeading: 'Membership Registration, Verification & 88 Card Issuance',
-          onboardSub: 'Enter your d
-e 5-minute verification code, and verify to issue your 8-digit 88 card.',
+          onboardSub: 'Enter your details, select global zone and tier, request your 5-minute verification code, and verify to issue your 8-digit 88 card.',
           tierDollar: '$1 Tier',
           tierDollarDesc: '• Messaging, verified rooms, radio, weather & prayer',
           tierSecond: '$2.5 Tier',
@@ -1240,8 +1236,8 @@ e 5-minute verification code, and verify to issue your 8-digit 88 card.',
           tierFive: '$5 Tier',
           tierFiveDesc: '• Business coordination & flight booking',
           tierVoip: 'VOIP / VIP ($10)',
-          tierVoipDesc: '• VOIP + up to 10 accounts',
-          lblFirstName: 'First Name',
+          tierVoipDesc: '• V
+OtName: 'First Name',
           lblFatherName: 'Father Name',
           lblGrandName: 'Grandfather',
           lblLastName: 'Family Name',
@@ -1272,8 +1268,7 @@ e 5-minute verification code, and verify to issue your 8-digit 88 card.',
           otpErrInvalid: 'Invalid 4-digit verification code.',
           otpErrExpired: 'Verification code expired; please request a new code.',
           cardNumDuplicate: 'This number is already reserved; an available number was generated.',
-r card history.',
-                    tabChats: 'Chats',
+          tabChats: 'Chats',
           tabCalls: 'Calls',
           tabBusiness: 'Business',
           tabAi: 'Sanad AI',
@@ -1289,7 +1284,8 @@ r card history.',
           phSearchChats: 'Search chats and specialized rooms...',
           phGroupName: 'Private group name',
           btnCreateGroup: 'Create Group',
-          btnCancel: 'Cancel',
+  lblTo: 'To',
+          phOri          btnCancel: 'Cancel',
           btnRemove: 'Remove',
           phWriteMsg: 'Write a structured, official message...',
           btnFile: 'File',
@@ -1318,8 +1314,8 @@ r card history.',
           upgradeCadenceNote: 'Staged Upgrade Guide • 30-Minute Cycle',
           lblUpgradeVote: 'Target upgrade vote:',
           step1Title: 'Upgrade Readiness from $1 to $2.5 (882XXXXX Range)',
-          step1Body: 'Expand access to calls, bourse tracking, and SANAD AI while preserving yo
-ustep2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
+          step1Body: 'Expand access to calls, bourse tracking, and SANAD AI while preserving your card history.',
+          step2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
           step2Body: 'Add business coordination tools and flight and travel booking services.',
           step3Title: 'Upgrade Readiness to $10 VIP / VOIP (8888XXXX Range)',
           step3Body: 'Priority VOIP channels and management of up to 10 accounts and cards under one system.',
@@ -1331,8 +1327,8 @@ ustep2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
           btnRefresh: 'Refresh',
           bizTravelTitle: 'Flight, Travel, Umrah & Hajj Booking',
           lblFrom: 'From',
-          lblTo: 'To',
-          phOrigin: 'Departure city',
+       
+ gin: 'Departure city',
           phDestination: 'Arrival city',
           lblClass: 'Class',
           clsBusiness: 'Business',
@@ -1362,8 +1358,7 @@ ustep2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
           stSanad: 'SANAD Radio',
           stMakkah: 'Quran -- Makkah',
           stCairo: 'Quran -- Cairo',
-fix: '8888', key: 'tierVoip' }
-              radioPlay: 'Play Stream',
+          radioPlay: 'Play Stream',
           radioStop: 'Stop Stream',
           radioStopped: 'Stream stopped',
           radioPlayingPrefix: 'Streaming live',
@@ -1382,7 +1377,8 @@ fix: '8888', key: 'tierVoip' }
           peerVerifiedMedTitle: 'Verified Medical Briefings Room',
           peerVerifiedMedSub: 'Verified Room • System Managed',
           peerVerifiedBizTitle: 'Verified Markets & Coordination Room',
-          peerVerifiedBizSub: 'Verified Room • System Managed',
+Broadcast Stream' },
+        'sanad-quran-cairo': { nameKey: 's          peerVerifiedBizSub: 'Verified Room • System Managed',
           peerGeneralTitle: 'SANAD General Group',
           peerGeneralSub: 'E2E encrypted channel',
           peerVipTitle: 'VIP Member • 88881234',
@@ -1404,8 +1400,8 @@ fix: '8888', key: 'tierVoip' }
         POP: { price: '$1', prefix: '881', key: 'tierDollar' },
         BET: { price: '$2.5', prefix: '882', key: 'tierSecond' },
         T3:  { price: '$5', prefix: '888', key: 'tierFive' },
-        VIP: { price: '$10 VIP', pr
-e  };
+        VIP: { price: '$10 VIP', prefix: '8888', key: 'tierVoip' }
+      };
 
       const UPGRADE_STEPS = [
         { titleKey: 'step1Title', bodyKey: 'step1Body' },
@@ -1423,8 +1419,8 @@ e  };
 
       const STATIONS_META = {
         'sanad-main-wave': { nameKey: 'stSanad', sub: 'SANAD Continuous Carrier (24/7)' },
-        'sanad-quran-makkah': { nameKey: 'stMakkah', sub: 'Quran Broadcast Stream' },
-        'sanad-quran-cairo': { nameKey: 'stCairo', sub: 'Quran Broadcast Stream' }
+        'sanad-quran-makkah': { nameKey: 'stMakkah', sub: 'Quran
+ tCairo', sub: 'Quran Broadcast Stream' }
       };
 
       const MARKETS_BASE = [
@@ -1450,12 +1446,7 @@ e  };
           { id: 'verified-med', titleKey: 'peerVerifiedMedTitle', subKey: 'peerVerifiedMedSub', verified: true },
           { id: 'verified-biz', titleKey: 'peerVerifiedBizTitle', subKey: 'peerVerifiedBizSub', verified: true },
           { id: 'general', titleKey: 'peerGeneralTitle', subKey: 'peerGeneralSub', verified: false },
-) set.add(String(n));
-              });
-            }
-          }
-        } catch (_) {}
-              { id: '88881234', titleKey: 'peerVipTitle', subKey: 'peerVipSub', verified: false }
+          { id: '88881234', titleKey: 'peerVipTitle', subKey: 'peerVipSub', verified: false }
         ],
         activePeerId: 'verified-med',
         region: 'mena-east',
@@ -1489,7 +1480,8 @@ e  };
       }
 
       function esc(s) {
-        return String(s || '').replace(/[&<>"']/g, (c) => ({
+ackTier = 'POP') {
+        const digits = toAsciiDigits(raw)        return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
       }
@@ -1504,7 +1496,9 @@ e  };
       }
 
       function toAsciiDigits(val) {
-        return String(val || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+        return String(val || '')
+          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
       }
 
       function loadReservedNumbers() {
@@ -1518,8 +1512,12 @@ e  };
             const arr = JSON.parse(raw);
             if (Array.isArray(arr)) {
               arr.forEach((n) => {
-                if (/^88\d{6}$/.test(String(n)
-)    return set;
+                if (/^88\d{6}$/.test(String(n))) set.add(String(n));
+              });
+            }
+          }
+        } catch (_) {}
+        return set;
       }
 
       function persistReservedNumber(num) {
@@ -1556,8 +1554,8 @@ e  };
         return String(Math.floor(1000 + Math.random() * 9000));
       }
 
-      function normalize88Number(raw, fallbackTier = 'POP') {
-        const digits = toAsciiDigits(raw).replace(/\D/g, '');
+      function normalize88Number(raw, fall
+b.replace(/\D/g, '');
         const reserved = loadReservedNumbers();
         if (/^88\d{6}$/.test(digits)) {
           if (!reserved.has(digits)) {
@@ -1580,13 +1578,17 @@ e  };
         return (acc && acc.name && String(acc.name).trim()) || t('defaultMemberName');
       }
 
+      function getActiveAccount() {
+        return state.accounts[state.activeAccountIdx] || state.accounts[0];
+      }
+
       function setHubStatus(online) {
         hubOnline = Boolean(online);
         const badge = document.getElementById('serverLinkBadge');
         if (!badge) return;
         badge.textContent = hubOnline ? t('hubOnline') : t('hubLocal');
         badge.classList.toggle('offline', !hubOnline);
-ate().t      }
+      }
 
       async function apiFetchJson(url, options = {}) {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -1618,7 +1620,7 @@ ate().t      }
           const parsed = raw ? JSON.parse(raw) : [];
           bizLedger = Array.isArray(parsed) ? parsed.slice(-150) : [];
         } catch (_) {
-          bizLedger = [];
+ocument.getElementById('b          bizLedger = [];
         }
       }
 
@@ -1654,13 +1656,37 @@ ate().t      }
           routeText,
           yieldUsd,
           statusText,
-          timeStr: new 
-DoLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          timeStr: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         };
         bizLedger.unshift(entry);
         saveBizLedger();
         renderBizLedger();
+
+        apiFetchJson('/api/business/ledger', {
+          method: 'POST',
+          body: JSON.stringify(entry)
+        }).catch(() => {});
+
         return entry;
+      }
+
+      async function syncRemoteBizLedgerForCard(cardNumber) {
+        if (!cardNumber) return;
+        const res = await apiFetchJson(`/api/business/ledger?cardNumber=${encodeURIComponent(cardNumber)}&limit=100`, {
+          method: 'GET',
+          headers: {}
+        });
+        if (res.ok && res.data && Array.isArray(res.data.operations) && res.data.operations.length) {
+          const byId = new Map(bizLedger.map((x) => [x.id, x]));
+          res.data.operations.forEach((op) => {
+            if (op && op.id && !byId.has(op.id)) {
+              bizLedger.unshift(op);
+            }
+          });
+          bizLedger = bizLedger.slice(0, 150);
+          saveBizLedger();
+          renderBizLedger();
+        }
       }
 
       function renderBizLedger() {
@@ -1669,7 +1695,8 @@ DoLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         const totalYield = cardEntries.reduce((sum, item) => sum + Number(item.yieldUsd || 0), 0);
 
         const countEl = document.getElementById('bizLedgerCount');
-        const totalEl = document.getElementById('bizLedgerTotalYield');
+        const totalEl = 
+dizLedgerTotalYield');
         const cardEl = document.getElementById('bizLedgerActiveCard');
         const listEl = document.getElementById('bizLedgerList');
 
@@ -1699,9 +1726,9 @@ DoLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
       function saveState() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          const payload = JSON.stringify({
             lang: state.lang,
-            showOnboarding: state.showOnboarding,
+            showOnboarding: false,
             selectedTier: state.selectedTier,
             presence: state.presence,
             lowBandwidthAi: state.lowBandwidthAi,
@@ -1713,8 +1740,7 @@ DoLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             activeAccountIdx: state.activeAccountIdx,
             accounts: state.accounts.slice(0, MAX_ACCOUNTS),
             peers: state.peers,
-sages = saved.messages;
-          if (Array.i            activePeerId: state.activePeerId,
+            activePeerId: state.activePeerId,
             region: state.region,
             geoCoords: state.geoCoords,
             messages: state.messages.slice(-150),
@@ -1722,7 +1748,8 @@ sages = saved.messages;
             calls: state.calls.slice(-50),
             localContacts: state.localContacts.slice(-100),
             activeStation: state.activeStation
-          }));
+          });
+          localStorage.setItem(STORAGE_KEY, payload);
         } catch (_) {}
       }
 
@@ -1733,7 +1760,8 @@ sages = saved.messages;
           const saved = JSON.parse(raw);
           if (!saved || typeof saved !== 'object') return;
           if (saved.lang && I18N[saved.lang]) state.lang = saved.lang;
-          state.showOnboarding = Boolean(saved.showOnboarding);
+OtpAndCardPreview() {
+        const ban          state.showOnboarding = false;
           if (saved.selectedTier && TIER_META[saved.selectedTier]) state.selectedTier = saved.selectedTier;
           if (['online', 'hidden', 'offline'].includes(saved.presence)) state.presence = saved.presence;
           state.lowBandwidthAi = Boolean(saved.lowBandwidthAi);
@@ -1758,8 +1786,8 @@ sages = saved.messages;
           if (saved.activePeerId) state.activePeerId = saved.activePeerId;
           if (saved.region && REGION_DATA[saved.region]) state.region = saved.region;
           if (saved.geoCoords && typeof saved.geoCoords === 'object') state.geoCoords = saved.geoCoords;
-          if (Array.isArray(saved.messages) && saved.messages.length) state.me
-ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.aiMessages;
+          if (Array.isArray(saved.messages) && saved.messages.length) state.messages = saved.messages;
+          if (Array.isArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.aiMessages;
           if (Array.isArray(saved.calls)) state.calls = saved.calls;
           if (Array.isArray(saved.localContacts)) state.localContacts = saved.localContacts;
           if (saved.activeStation && STATIONS_META[saved.activeStation]) state.activeStation = saved.activeStation;
@@ -1779,8 +1807,8 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
         return t('otpSentActiveApp');
       }
 
-      function renderOtpAndCardPreview() {
-        const banner = document.getElementById('otpDispatchBanner');
+      function rende
+rner = document.getElementById('otpDispatchBanner');
         const cardDisp = document.getElementById('issuedCardDisplay');
         const tierTxt = document.getElementById('issuedCardTierTxt');
         const tm = TIER_META[state.selectedTier] || TIER_META.POP;
@@ -1821,9 +1849,7 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
         syncProfileFromInputs();
         const chKey = document.getElementById('regOtpChannel').value || 'email';
         const hasEmail = Boolean(state.profile.email);
- return;
-          }
-          issuedNumber = generate        const hasPhone = Boolean(state.profile.phone);
+        const hasPhone = Boolean(state.profile.phone);
 
         if (chKey === 'email' && !hasEmail && !hasPhone) {
           showToast(t('lblEmail') + ' / ' + t('lblPhone'));
@@ -1855,7 +1881,7 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
           requested: true,
           code: localCode,
           channelKey: effectiveChannel,
-          expiresAtMs
+        const tm = TI          expiresAtMs
         };
         renderOtpAndCardPreview();
         updateOtpCountdown();
@@ -1899,8 +1925,9 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
         } else {
           if (enteredCode !== state.otp.code) {
             showToast(t('otpErrInvalid'));
-          
- 88CardNumber(state.selectedTier);
+            return;
+          }
+          issuedNumber = generate88CardNumber(state.selectedTier);
         }
 
         state.issuedCardNumber = issuedNumber;
@@ -1935,8 +1962,10 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
       function renderAccountsSwitcher() {
         updateHeaderLine();
         const acc = getActiveAccount();
-        const tm = TIER_META[acc.tier] || TIER_META.POP;
-        const badgeNum = document.getElementById('activeCardNumberBadge');
+ER_META[acc.tier] || TIER_META.POP;
+0' : 'text-slate-400'}">${esc(getPeerSub(p))}</div>
+          </div>
+             const badgeNum = document.getElementById('activeCardNumberBadge');
         const badgeMeta = document.getElementById('activeCardMetaBadge');
         if (badgeNum) badgeNum.textContent = acc.number;
         if (badgeMeta) badgeMeta.textContent = `${getAccountDisplayName(acc)} • ${t(tm.key)}`;
@@ -1961,6 +1990,7 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
             renderAccountsSwitcher();
             renderMessages();
             renderBizLedger();
+            syncRemoteBizLedgerForCard(getActiveAccount().number);
           });
         });
 
@@ -1969,7 +1999,7 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
 
       function getPeerTitle(p) {
         return p.titleKey ? t(p.titleKey) : (p.title || p.id);
-     co      }
+      }
 
       function getPeerSub(p) {
         return p.subKey ? t(p.subKey) : (p.sub || '');
@@ -1992,9 +2022,8 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
         box.innerHTML = list.map((p) => `
           <div class="peer-item ${p.id === state.activePeerId ? 'active' : ''}" data-peer-id="${esc(p.id)}">
             <div class="font-bold text-[13px] ${p.verified ? 'text-cyan-200' : ''}">${esc(getPeerTitle(p))}</div>
-            <div class="text-[11px] ${p.verified ? 'text-emerald-300' : 'text-slate-400'}">${esc(getPeerSub(p))}</div>
-          </div>
-        `).join('');
+            <div class="text-[11px] ${p.verified ? 'text-emerald-3
+0   `).join('');
 
         box.querySelectorAll('[data-peer-id]').forEach((el) => {
           el.addEventListener('click', () => {
@@ -2026,8 +2055,7 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
           const senderLabel = m.senderKey ? t(m.senderKey) : (m.sender || '');
           const bodyLabel = m.msgKey ? t(m.msgKey) : (m.text || '');
           const timeLabel = m.timeKey ? t(m.timeKey) : (m.time || '');
-    
- nst cls = m.mine ? 'mine' : (m.verified ? 'verified' : '');
+          const cls = m.mine ? 'mine' : (m.verified ? 'verified' : '');
           return `
             <div class="bubble ${cls}">
               <div class="flex items-center justify-between gap-2 text-[11.5px] font-bold ${m.verified ? 'text-cyan-300' : 'text-emerald-300'}">
@@ -2064,7 +2092,7 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
 
       function triggerCallFromChat(kindCode) {
         const rawTarget = /^88\d{6}$/.test(state.activePeerId) ? state.activePeerId : '88881234';
-        document.getElementById('callTargetInp').value = rawTarget;
+ if (vBet) vBet.textContent = String(state.upgradeVotes.BET || 0);        document.getElementById('callTargetInp').value = rawTarget;
         document.getElementById('callTypeSel').value = kindCode;
         switchView('view-calls');
         document.getElementById('startCallBtn').click();
@@ -2089,7 +2117,7 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
           btn.addEventListener('click', () => {
             const ph = btn.getAttribute('data-pick-phone') || '';
             document.getElementById('callTargetInp').value = ph;
-           <d          });
+          });
         });
       }
 
@@ -2132,8 +2160,8 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
         const vBet = document.getElementById('voteCountBET');
         const vT3 = document.getElementById('voteCountT3');
         const vVip = document.getElementById('voteCountVIP');
-        if (vBet) vBet.textContent = String(state.upgradeVotes.BET || 0);
-        if (vT3) vT3.textContent = String(state.upgradeVotes.T3 || 0);
+      
+         if (vT3) vT3.textContent = String(state.upgradeVotes.T3 || 0);
         if (vVip) vVip.textContent = String(state.upgradeVotes.VIP || 0);
       }
 
@@ -2151,9 +2179,8 @@ ssArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.a
           <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
             <div class="text-slate-300 font-bold">${esc(m.title)}</div>
             <div class="ltr text-cyan-300 font-extrabold text-sm mt-1">${esc(m.val)}</div>
- iv class="ltr ${m.up ? 'text-emerald-300' : 'text-amber-300'} text-[11px] mt-0.5">
-tationsBar [data-station]').forEach((btn) => {
-          btn.classList.tog              ${m.up ? '▲' : '▼'} ${esc(m.chg)}${updated ? ' • SYNC' : ''}
+            <div class="ltr ${m.up ? 'text-emerald-300' : 'text-amber-300'} text-[11px] mt-0.5">
+              ${m.up ? '▲' : '▼'} ${esc(m.chg)}${updated ? ' • SYNC' : ''}
             </div>
           </div>
         `).join('');
@@ -2203,7 +2230,9 @@ tationsBar [data-station]').forEach((btn) => {
         initRadioAudioListeners();
         const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(state.activeStation)}&t=${Date.now()}`;
         if (state.radioPlaying) {
-          audio.src = streamUrl;
+lat, lon) {
+        try {
+                audio.src = streamUrl;
           const p = audio.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {
@@ -2226,8 +2255,8 @@ tationsBar [data-station]').forEach((btn) => {
         document.getElementById('activeStationTitle').textContent = stName;
         document.getElementById('activeStationSub').textContent = sm.sub;
 
-        document.querySelectorAll('#radio
-Sgle('active', btn.getAttribute('data-station') === state.activeStation);
+        document.querySelectorAll('#radioStationsBar [data-station]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-station') === state.activeStation);
         });
 
         const btn = document.getElementById('toggleRadioBtn');
@@ -2279,9 +2308,8 @@ Sgle('active', btn.getAttribute('data-station') === state.activeStation);
         ];
       }
 
-      async function fetchLiveWeatherForCoords(lat, lon) {
-        try {
-          const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+      async function fetchLiveWeatherForCoords
+(    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
           if (!res.ok) return;
           const data = await res.json();
           if (data && data.current_weather && typeof data.current_weather.temperature === 'number') {
@@ -2298,7 +2326,7 @@ Sgle('active', btn.getAttribute('data-station') === state.activeStation);
         renderSettingsRegionAddon();
 
         if (navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
-       renderCa          try {
+          try {
             navigator.geolocation.getCurrentPosition((pos) => {
               const lat = pos && pos.coords ? Number(pos.coords.latitude) : 0;
               const lon = pos && pos.coords ? Number(pos.coords.longitude) : 0;
@@ -2340,7 +2368,7 @@ Sgle('active', btn.getAttribute('data-station') === state.activeStation);
         const miniEl = document.getElementById('liveContextMini');
         if (miniEl) {
           miniEl.textContent = `• ${localTimeStr}${state.geoCoords ? ` (${Number(state.geoCoords.lat).toFixed(2)}, ${Number(state.geoCoords.lon).toFixed(2)})` : ''}`;
-        }
+l.classLi        }
 
         const prayerTimes = state.geoCoords
           ? computeDynamicPrayerTimes(Number(state.geoCoords.lat), Number(state.geoCoords.lon), reg.offset)
@@ -2359,9 +2387,9 @@ Sgle('active', btn.getAttribute('data-station') === state.activeStation);
         renderPeers();
         renderMessages();
         renderLocalContacts();
- llsHistory();
+        renderCallsHistory();
         renderUpgradeCadence();
-t.toggle('hidden', id !== vie        renderMarkets(false);
+        renderMarkets(false);
         renderAiFeed();
         renderRadioAddon();
         renderSettingsRegionAddon();
@@ -2398,10 +2426,6 @@ t.toggle('hidden', id !== vie        renderMarkets(false);
         saveState();
       }
 
-      function getActiveAccount() {
-        return state.accounts[state.activeAccountIdx] || state.accounts[0];
-      }
-
       function getPresenceLabel() {
         if (state.presence === 'hidden') return t('presHidden');
         if (state.presence === 'offline') return t('presOffline');
@@ -2432,7 +2456,8 @@ t.toggle('hidden', id !== vie        renderMarkets(false);
           shellEl.classList.add('hidden');
         } else {
           onboardEl.classList.add('hidden');
-          shellEl.classList.remove('hidden');
+          shell
+Est.remove('hidden');
         }
         updateHeaderLine();
       }
@@ -2445,11 +2470,11 @@ t.toggle('hidden', id !== vie        renderMarkets(false);
           b.classList.toggle('active', b.getAttribute('data-view') === viewId);
         });
         ['view-chats', 'view-calls', 'view-business', 'view-ai', 'view-settings'].forEach((id) => {
-          document.getElementById(id).classLi
-swId);
+          document.getElementById(id).classList.toggle('hidden', id !== viewId);
         });
         if (viewId === 'view-business') {
           renderBizLedger();
+          syncRemoteBizLedgerForCard(getActiveAccount().number);
         }
       }
 
@@ -2492,7 +2517,6 @@ swId);
         updateHeaderLine();
       }
 
-      // أحداث التفاعل
       document.querySelectorAll('#tiersGrid .tier-card').forEach((card) => {
         card.addEventListener('click', () => {
           state.selectedTier = card.getAttribute('data-tier') || 'POP';
@@ -2507,7 +2531,8 @@ swId);
       document.getElementById('verifyAndIssueCardBtn').addEventListener('click', () => verifyAndIssueCard());
 
       document.getElementById('copyActiveCardBtn').addEventListener('click', async () => {
-        const acc = getActiveAccount();
+
+        state.peers.push({ id, title:         const acc = getActiveAccount();
         const num = acc.number;
         let copied = false;
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -2519,7 +2544,7 @@ swId);
         if (!copied) {
           try {
             const ta = document.createElement('textarea');
-nt.getElementById('newGroup            ta.value = num;
+            ta.value = num;
             document.body.appendChild(ta);
             ta.select();
             document.execCommand('copy');
@@ -2572,13 +2597,12 @@ nt.getElementById('newGroup            ta.value = num;
         const name = (document.getElementById('newGroupNameInp').value || '').trim();
         const mem = (document.getElementById('newGroupMembersInp').value || '').trim();
         if (!name) return;
-        const id = 'grp-' + Date.now();
-        state.peers.push({ id, title: name, sub: mem || '88...', verified: false });
+        const id = 'grp-' + Date.now()
+;name, sub: mem || '88...', verified: false });
         state.activePeerId = id;
         document.getElementById('newGroupNameInp').value = '';
         document.getElementById('newGroupMembersInp').value = '';
-        docum
-eBox').classList.add('hidden');
+        document.getElementById('newGroupBox').classList.add('hidden');
         saveState();
         renderPeers();
         renderMessages();
@@ -2649,10 +2673,10 @@ eBox').classList.add('hidden');
               chatComposerEl.value = (chatComposerEl.value ? chatComposerEl.value + ' ' : '') + spoken;
               autoResizeComposer(chatComposerEl);
             }
-          };
+        stat          };
           rec.onend = () => btn.classList.remove('active');
           rec.onerror = () => btn.classList.remove('active');
-ontacts = mapped.conca          rec.start();
+          rec.start();
         } catch (_) {}
       });
 
@@ -2737,8 +2761,8 @@ ontacts = mapped.conca          rec.start();
                 name: (Array.isArray(p.name) ? p.name[0] : p.name) || t('defaultMemberName'),
                 phone: (Array.isArray(p.tel) ? p.tel[0] : p.tel) || ''
               })).filter((x) => x.phone);
-              state.local
-Ct(state.localContacts).slice(0, 100);
+     
+ e.localContacts = mapped.concat(state.localContacts).slice(0, 100);
               saveState();
               renderLocalContacts();
               showToast(`${mapped.length}`);
@@ -2817,9 +2841,10 @@ Ct(state.localContacts).slice(0, 100);
 
       document.querySelectorAll('[data-vote-tier]').forEach((btn) => {
         btn.addEventListener('click', () => {
-Sel ? tripKindSel.options[tripKindSel.selectedIndex].tex          const vt = btn.getAttribute('data-vote-tier');
+          const vt = btn.getAttribute('data-vote-tier');
           if (vt && state.upgradeVotes[vt] !== undefined) {
-            state.upgradeVotes[vt] += 1;
+';
+        const clsSel = document.getEl            state.upgradeVotes[vt] += 1;
             saveState();
             renderUpgradeCadence();
             showToast(`${t('lblUpgradeVote')} ${TIER_META[vt].price}`);
@@ -2876,11 +2901,10 @@ Sel ? tripKindSel.options[tripKindSel.selectedIndex].tex          const vt = btn
       document.getElementById('searchFlightBtn').addEventListener('click', () => {
         const tripKindSel = document.getElementById('tripKindSel');
         const tripKindCode = tripKindSel ? tripKindSel.value : 'flight';
-        const tripKindLabel = tripKin
-dtContent : 'رحلة';
+        const tripKindLabel = tripKindSel ? tripKindSel.options[tripKindSel.selectedIndex].textContent : 'رحلة';
         const from = (document.getElementById('flightFromInp').value || '').trim() || 'GLOBAL-A';
-        const to = (document.getElementById('flightToInp').value || '').trim() || 'GLOBAL-B';
-        const clsSel = document.getElementById('flightClassSel');
+        const to = (document.getElementById('flightToInp').value || '').trim() || 'GLOBAL-
+BementById('flightClassSel');
         const clsLabel = clsSel.options[clsSel.selectedIndex].textContent;
         const acc = getActiveAccount();
         const msg = `[${tripKindLabel}] ${from} -> ${to} • ${clsLabel} (مرتبط بالبطاقة ${acc.number})`;
@@ -2952,16 +2976,14 @@ dtContent : 'رحلة';
       document.getElementById('addAccountBtn').addEventListener('click', () => {
         const msgEl = document.getElementById('accountsManageMsg');
         if (state.accounts.length >= MAX_ACCOUNTS) {
-oAudioElement();
-      });
-
-      document.getElementById('regionS          msgEl.textContent = `${MAX_ACCOUNTS} / ${MAX_ACCOUNTS}`;
+          msgEl.textContent = `${MAX_ACCOUNTS} / ${MAX_ACCOUNTS}`;
           return;
         }
         const name = (document.getElementById('addAccNameInp').value || '').trim() || `${t('defaultMemberName')} ${state.accounts.length + 1}`;
         const tier = document.getElementById('addAccTierSel').value || 'POP';
         const res = normalize88Number(document.getElementById('addAccNumInp').value, tier);
-        const number = res.number;
+nboarding = false;
+      if (!loca        const number = res.number;
 
         state.accounts.push({ name, number, tier });
         state.activeAccountIdx = state.accounts.length - 1;
@@ -3034,8 +3056,10 @@ oAudioElement();
       document.getElementById('toggleRadioBtn').addEventListener('click', () => {
         state.radioPlaying = !state.radioPlaying;
         renderRadioAddon();
-        syncRad
-ielect').addEventListener('change', () => {
+        syncRadioAudioElement();
+      });
+
+      document.getElementById('regionSelect').addEventListener('change', () => {
         state.region = document.getElementById('regionSelect').value;
         saveState();
         renderSettingsRegionAddon();
@@ -3050,7 +3074,8 @@ ielect').addEventListener('change', () => {
 
       loadState();
       loadBizLedger();
-      if (!localStorage.getItem(STORAGE_KEY)) {
+      state.show
+OlStorage.getItem(STORAGE_KEY)) {
         state.region = inferRegionFromDeviceClock();
       }
       applyLanguage(state.lang);
@@ -3061,6 +3086,7 @@ ielect').addEventListener('change', () => {
       autoResizeComposer(aiComposerEl);
       probeHubHealth();
       detectDeviceGeoRegion(false);
+      syncRemoteBizLedgerForCard(getActiveAccount().number);
 
       setInterval(updateOtpCountdown, 1000);
       setInterval(() => {

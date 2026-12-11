@@ -1,24 +1,27 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
+<!doctype html><html lang="ar" dir="rtl">
+-8" /><head>
+  <meta charset="ut
+f
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#07111e" />
-  <title>سند • SANAD | منظومة الاتصالات الذكية والأقمار الصناعية</title>
-  <link rel="manifest" href="/manifest.json" />
+عية</title>
+  <link rel="manifest" href="/manif  <meta name="theme-color" content="#07111e" />
+  <title>سند • SANAD | منظومة الاتصالات الذكية والأقمار الصن
+اest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
+/css2?family=Cairo:wght@500;600;700;800&family=IBM+Plex+Sans+Ar  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.co
+mabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #07111e;
       --panel: #0d1b2e;
       --card: #12243c;
       --border: rgba(56, 189, 248, 0.22);
-      --accent: #10b981;
+     min-height: 100%;
+       --accent: #10b981;
       --sky: #38bdf8;
       --gold: #eab308;
       --text: #f8fafc;
@@ -33,10 +36,10 @@
     html, body {
       margin: 0;
       padding: 0;
-      min-height: 100%;
       background: var(--bg);
-      color: var(--text);
-      font-family: 'IBM Plex Sans Arabic', 'Inter', "Segoe UI", Tahoma, Arial, sans-serif;
+  .ltr {
+      direction:      color: var(--text);
+      font-family: 'IBM Plex Sans Arabic', 'Cairo', 'Tajawal', 'Inter', "Segoe UI", Tahoma, Arial, sans-serif;
       font-variant-numeric: tabular-nums;
       overflow-x: hidden;
       line-height: 1.6;
@@ -46,8 +49,8 @@
       display: none !important;
     }
 
-    .ltr {
-      direction: ltr;
+ 
+  ltr;
       unicode-bidi: isolate;
       display: inline-block;
     }
@@ -63,7 +66,9 @@
       padding: 10px 14px;
       background: rgba(7, 17, 30, 0.96);
       backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
+isplay: flex;
+      align-items: center;
+          border-bottom: 1px solid var(--border);
     }
 
     .brand {
@@ -78,9 +83,8 @@
       border-radius: 12px;
       background: linear-gradient(135deg, #10b981 0%, #0284c7 100%);
       border: 1px solid rgba(255, 255, 255, 0.16);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      
+d  justify-content: center;
       flex-shrink: 0;
       box-shadow: 0 6px 18px rgba(2, 132, 199, 0.22);
     }
@@ -101,7 +105,9 @@
 
     .box {
       background: #07111e;
-      border: 1px solid rgba(148, 163, 184, 0.2);
+d:hover {
+      transform: translateY(-1px);
+          border: 1px solid rgba(148, 163, 184, 0.2);
       border-radius: 12px;
       padding: 11px 12px;
       margin-bottom: 10px;
@@ -117,9 +123,8 @@
       transition: border-color 0.16s ease, transform 0.16s ease;
     }
 
-    .tier-card:hover {
-      transform: translateY(-1px);
-      border-color: rgba(56, 189, 248, 0.45);
+    .tier-ca
+r  border-color: rgba(56, 189, 248, 0.45);
     }
 
     .tier-card.selected {
@@ -139,13 +144,63 @@
       margin-top: 6px;
     }
 
+    .composer-shell {
+nt: space-between;
+          margin-top: 10px;
+      background: #07111e;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      border-radius: 14px;
+      padding: 8px 10px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .composer-shell:focus-within {
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15);
+    }
+
+    .composer-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-cont
+e  gap: 6px;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .composer-quick-btn {
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      background: rgba(13, 27, 46, 0.9);
+      color: #bae6fd;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .composer-quick-btn:hover {
+      border-color: #34d399;
+      color: #a7f3d0;
+    }
+
     .msg-composer {
-      margin-top: 0;
-      min-height: 44px;
-      max-height: 132px;
+ font-size: 12.5px;      margin-top: 0;
+      padding: 6px 4px;
+      border: 0;
+      background: transparent;
+      min-height: 42px;
+      max-height: 136px;
       resize: none;
       overflow-y: auto;
-      line-height: 1.5;
+      line-height: 1.55;
+    }
+
+    .msg-composer:focus {
+      outline: none;
+      border: 0;
     }
 
     input:focus, select:focus, textarea:focus {
@@ -158,8 +213,8 @@
       border-radius: 10px;
       border: 0;
       font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 700;
+    
+       font-weight: 700;
       cursor: pointer;
       color: #fff;
       background: #0284c7;
@@ -192,7 +247,7 @@
 
     .chip {
       display: inline-flex;
-      align-items: center;
+        grid-template-colu      align-items: center;
       gap: 6px;
       padding: 6px 11px;
       border-radius: 999px;
@@ -218,12 +273,13 @@
 
     @media (max-width: 760px) {
       .chat-layout {
-        grid-template-columns: 1fr;
+mns: 1fr;
       }
     }
 
     .list-box, .feed-box {
-      background: #07111e;
+rgin-bottom: 8px;
+      ba      background: #07111e;
       border: 1px solid rgba(148, 163, 184, 0.2);
       border-radius: 12px;
       padding: 8px;
@@ -251,8 +307,8 @@
     .bubble {
       padding: 9px 11px;
       border-radius: 10px;
-      margin-bottom: 8px;
-      background: #102038;
+      m
+ackground: #102038;
       border: 1px solid rgba(148, 163, 184, 0.18);
       font-size: 13px;
       line-height: 1.6;
@@ -277,7 +333,9 @@
       margin-top: 6px;
       padding: 4px 8px;
       border-radius: 7px;
-      background: rgba(2, 132, 199, 0.18);
+ 1fr);
+      gap: 5px;
+      padding: 6px       background: rgba(2, 132, 199, 0.18);
       border: 1px solid rgba(56, 189, 248, 0.35);
       color: #bae6fd;
       font-size: 11.5px;
@@ -304,9 +362,8 @@
       right: 0;
       z-index: 40;
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 5px;
-      padding: 6px 8px calc(7px + env(safe-area-inset-bottom, 8px));
+      grid-template-columns: repeat(5
+,8px calc(7px + env(safe-area-inset-bottom, 8px));
       background: rgba(7, 17, 30, 0.98);
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
@@ -335,7 +392,7 @@
       position: fixed;
       top: 66px;
       left: 14px;
-      right: 14px;
+e cx="12" cy="12"       right: 14px;
       max-width: 640px;
       margin: 0 auto;
       z-index: 60;
@@ -356,7 +413,8 @@
       <div class="logo-mark" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
           <path d="M12 3L4 7v5c0 5.2 3.4 9.8 8 11 4.6-1.2 8-5.8 8-11V7l-8-4z" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="12" cy="12" r="2.6" fill="#ffffff"/>
+          <circ
+lr="2.6" fill="#ffffff"/>
         </svg>
       </div>
       <div>
@@ -373,7 +431,7 @@
         <option value="es">Español</option>
         <option value="ru">Русский</option>
         <option value="tr">Türkçe</option>
-        <option value="hi">हिन्दी</option>
+ading">تسجيل العضوية، رمز التحقق، وإصدار ا        <option value="hi">हिन्दी</option>
       </select>
       <button type="button" class="btn sec text-[11px] py-1.5 px-2.5" id="headerOnboardBtn" data-i18n="btnSubscribe">الاشتراك</button>
       <button type="button" class="btn ok text-[11px] py-1.5 px-2.5" id="headerEnterBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
@@ -387,7 +445,8 @@
     <section id="onboardingScreen" class="card hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h2 class="text-base font-extrabold text-cyan-300 m-0" data-i18n="onboardHeading">تسجيل العضوية، رمز التحقق، وإصدار البطاقة (88...)</h2>
+          <h2 class="text-base font-extrabold text-cyan-300 m-0" data-i18n="onboardH
+eلبطاقة (88...)</h2>
           <p class="text-xs text-slate-300 mt-1 mb-0" data-i18n="onboardSub">أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (5 دقائق) وأكّده ليصدر رقم بطاقتك المكون من 8 خانات ببدء 88.</p>
         </div>
         <button type="button" class="btn gold" id="instantEnterSystemBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
@@ -398,7 +457,7 @@
           <div class="flex items-center justify-between">
             <strong class="text-sm text-emerald-300" data-i18n="tierDollar">فئة الدولار ($1)</strong>
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-200">881XXXXX</span>
-          </div>
+ورصة + سند AI</d          </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
             <div>• <span class="ltr">881</span> (88...)</div>
             <div data-i18n="tierDollarDesc">• مراسلات وغرف تخصصية + راديو وطقس ومواقيت</div>
@@ -412,7 +471,8 @@
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
             <div>• <span class="ltr">882</span> (88...)</div>
-            <div data-i18n="tierSecondDesc">• مكالمات + بورصة + سند AI</div>
+            <div data-i18n="tierSecondDesc">• مكالمات + 
+بiv>
           </div>
         </div>
 
@@ -430,7 +490,10 @@
         <div class="tier-card" data-tier="VIP" data-price="$10 VIP" data-prefix="8888">
           <div class="flex items-center justify-between">
             <strong class="text-sm text-purple-300" data-i18n="tierVoip">فئة الفويب / VIP ($10)</strong>
-            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-purple-500/15 text-purple-200">8888XXXX</span>
+aceholder="اسم الأب" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-300" data-i18n="lbl            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-purple-500/15 text-purple-200">8888XXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
             <div>• <span class="ltr">8888</span> (88...)</div>
@@ -447,10 +510,8 @@
           </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblFatherName">الأب</label>
-            <input id="regFatherName" type="text" data-i18n-ph="phFatherName" placeholder="اسم الأب" />
-          </div>
-          <div>
-            <label class="text-xs text-slate-300" data-i18n="lblGrandName">الجد</label>
+            <input id="regFatherName" type="text" data-i18n-ph="phFatherName" p
+lGrandName">الجد</label>
             <input id="regGrandName" type="text" data-i18n-ph="phGrandName" placeholder="اسم الجد" />
           </div>
           <div>
@@ -471,7 +532,8 @@
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblCountry">النطاق الدولي</label>
             <select id="regCountry">
-              <option value="GLOBAL" data-i18n="optGlobal">نطاق عالمي موحّد (Global)</option>
+      <div class="flex flex-wrap items-center gap-2 mt-3">
+          <button type="button" cl              <option value="GLOBAL" data-i18n="optGlobal">نطاق عالمي موحّد (Global)</option>
               <option value="MENA" data-i18n="regMena">الشرق الأوسط (UTC+3)</option>
               <option value="EU" data-i18n="regEu">أوروبا الوسطى (UTC+1)</option>
               <option value="NA" data-i18n="regNa">أمريكا الشرقية (UTC-5)</option>
@@ -489,8 +551,8 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 mt-3">
-          <button type="button" class="btn ok" id="requestOtpBtn" data-i18n="btnRequestOtp">طلب رمز التحقق (5 دقائق)</button>
+ 
+ ass="btn ok" id="requestOtpBtn" data-i18n="btnRequestOtp">طلب رمز التحقق (5 دقائق)</button>
           <button type="button" class="btn gold" id="resendOtpBtn" data-i18n="btnResendOtp">إعادة إرسال / تمديد 5 دقائق</button>
         </div>
       </div>
@@ -510,7 +572,8 @@
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblEnterOtp">أدخل رمز التحقق (4 أرقام)</label>
             <input id="verifyOtpCodeInp" class="ltr" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" />
-          </div>
+ت</h2>
+                   </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblIssuedCardPreview">البطاقة الصادرة بعد التحقق (تبدأ بـ 88)</label>
             <div class="box mt-1.5 mb-0 py-2 px-3 flex items-center justify-between">
@@ -532,8 +595,8 @@
       <section id="view-chats" class="card">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div>
-            <h2 class="text-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabChats">المحادثات</h2>
-            <div class="text-[11px] text-emerald-300 mt-0.5" id="e2eSecurityBadge" data-i18n="e2eBadge">تشفير طرف لطرف (E2E) • غرف ونشرات تخصصية موثّقة</div>
+            <h2 class="text-[15px] font-extrabold text-cyan-300 m-0" data-i18n="tabChats">المحادث
+ا   <div class="text-[11px] text-emerald-300 mt-0.5" id="e2eSecurityBadge" data-i18n="e2eBadge">تشفير طرف لطرف (E2E) • غرف ونشرات تخصصية موثّقة</div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <select id="presenceModeSel" class="mt-0 py-1 px-2 text-xs w-auto" aria-label="Presence">
@@ -546,7 +609,8 @@
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadVideoCallBtn" data-i18n="btnVideoCall">مكالمة فيديو</button>
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مجموعة</button>
           </div>
-        </div>
+
+                     </div>
 
         <div id="smartDigestBox" class="box border-cyan-400/35 hidden text-xs text-cyan-100"></div>
 
@@ -568,8 +632,8 @@
         <div class="chat-layout">
           <div class="list-box" id="peersListBox"></div>
           <div>
-            <div class="flex items-center justify-between gap-2 mb-1.5 text-[12.5px]">
-              <strong id="activePeerName" class="text-cyan-300"></strong>
+            <div class="flex items-center justify-between gap-2 mb-1.5 text-[12.5px]"
+> <strong id="activePeerName" class="text-cyan-300"></strong>
               <span class="text-[11px] text-emerald-300" id="activePeerMeta"></span>
             </div>
 
@@ -581,10 +645,21 @@
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="clearChatAttachBtn" data-i18n="btnRemove">إزالة</button>
             </div>
 
-            <div class="flex items-end gap-2 mt-2.5">
-              <textarea id="chatTextInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
-              <button type="button" class="btn sec shrink-0" id="pickChatAttachBtn" data-i18n="btnFile">ملف</button>
-              <button type="button" class="btn ok shrink-0" id="sendChatBtn" data-i18n="btnSend">إرسال</button>
+            <div class="composer-shell" role="region" aria-label="Message Composer">
+              <div class="composer-toolbar">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button type="button" class="composer-quick-btn" id="insertFormalHeaderBtn" data-i18n="quickFormal">تحية رسمية</button>
+                  <button type="button" class="composer-quick-btn" id="insertE2eStampBtn" data-i18n="quickE2e">ختم E2E</button>
+                  <button type="button" class="composer-quick-btn" id="cleanDraftBtn" data-i18n="quickClean">تنسيق النص</button>
+      </div>
+        <                </div>
+                <span class="text-[11px] text-slate-400" data-i18n="composerHint">Enter للإرسال • Shift+Enter سطر جديد</span>
+              </div>
+              <div class="flex items-end gap-2">
+                <textarea id="chatTextInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
+                <button type="button" class="btn sec shrink-0" id="pickChatAttachBtn" data-i18n="btnFile">ملف</button>
+                <button type="button" class="btn ok shrink-0" id="sendChatBtn" data-i18n="btnSend">إرسال</button>
+              </div>
             </div>
           </div>
         </div>
@@ -597,8 +672,8 @@
           <div class="flex flex-wrap gap-2">
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="importPhoneContactsBtn" data-i18n="btnImportDeviceContacts">استيراد من أسماء الجوال</button>
             <input id="deviceContactsFileInp" type="file" accept=".vcf,text/vcard,text/csv,text/plain" class="hidden" />
-          </div>
-        </div>
+   
+ /div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
@@ -623,7 +698,8 @@
 
         <div class="box mt-3 text-cyan-300 flex items-center justify-between gap-2">
           <span id="callStatusBox" data-i18n="callReady">جاهز للمكالمات الصوتية والمرئية وVOIP.</span>
-          <span id="callTimerBadge" class="ltr font-extrabold text-emerald-300">00:00</span>
+           <div class="flex items-center gap-1.5">
+              <button type="button" class          <span id="callTimerBadge" class="ltr font-extrabold text-emerald-300">00:00</span>
         </div>
 
         <div class="box border-cyan-400/30">
@@ -648,10 +724,9 @@
         <div class="box border-amber-400/40">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300" data-i18n="upgradeCadenceNote">موجّه ترقية مرحلي • دورة كل 30 دقيقة</span>
-            <div class="flex items-center gap-1.5">
-              <button type="button" class="btn sec text-[11px] py-1 px-2" id="prevUpgradeStepBtn" aria-label="Previous">‹</button>
+ ="btn sec text-[11px] py-1 px-2" id="prevUpgradeStepBtn" aria-label="Previous">‹</button>
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="nextUpgradeStepBtn" aria-label="Next">›</button>
-            </div>
+   <div class="box            </div>
           </div>
           <div id="upgradeCadenceContent" class="text-xs text-slate-200 mt-1.5"></div>
           <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800">
@@ -675,7 +750,8 @@
           </div>
         </div>
 
-        <div class="box border-cyan-400/35">
+    
+  border-cyan-400/35">
           <div class="flex items-center justify-between gap-2 mb-2">
             <strong class="text-sm text-cyan-300" data-i18n="bizBourseTitle">البورصة والأسواق</strong>
             <button type="button" class="btn sec text-xs py-1 px-2.5" id="refreshMarketsBtn" data-i18n="btnRefresh">تحديث</button>
@@ -702,7 +778,9 @@
                 <option value="private" data-i18n="clsPrivate">طيران خاص</option>
               </select>
             </div>
-          </div>
+>
+
+        <div           </div>
           <div class="flex flex-wrap items-center gap-2 mt-3">
             <button type="button" class="btn ok" id="searchFlightBtn" data-i18n="btnSearchFlight">بحث رحلة</button>
           </div>
@@ -727,11 +805,13 @@
           تنويه مهني: المساعدة الذكية للتنظيم والصياغة والترجمة المعلوماتية، ولا تُعد بديلاً عن التشخيص أو الاستشارة الطبية المباشرة.
         </div>
 
-        <div class="feed-box" id="aiChatFeed"></div>
-        <div class="flex items-end gap-2 mt-2.5">
-          <textarea id="aiPromptInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
-          <button type="button" class="btn sec shrink-0" id="translateAiBtn" data-i18n="btnTranslate">ترجمة</button>
-          <button type="button" class="btn ok shrink-0" id="askAiBtn" data-i18n="btnSend">إرسال</button>
+        <div class="feed-box" id="aiChatFeed"></di
+vclass="composer-shell" role="region" aria-label="Sanad AI Composer">
+          <div class="flex items-end gap-2">
+            <textarea id="aiPromptInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
+            <button type="button" class="btn sec shrink-0" id="translateAiBtn" data-i18n="btnTranslate">ترجمة</button>
+            <button type="button" class="btn ok shrink-0" id="askAiBtn" data-i18n="btnSend">إرسال</button>
+          </div>
         </div>
       </section>
 
@@ -752,7 +832,9 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input id="addAccNameInp" type="text" data-i18n-ph="phAccName" placeholder="اسم الحساب أو البطاقة" />
             <input id="addAccNumInp" class="ltr" type="text" inputmode="numeric" maxlength="8" placeholder="88..." />
-            <select id="addAccTierSel">
+      </div>
+            <div>
+                    <select id="addAccTierSel">
               <option value="POP" data-i18n="optTierPop">$1 (881...)</option>
               <option value="BET" data-i18n="optTierBet">$2.5 (882...)</option>
               <option value="T3" data-i18n="optTierT3">$5 (888...)</option>
@@ -781,9 +863,8 @@
                 <option value="tr">التركية (Türkçe)</option>
                 <option value="hi">الهندية (हिन्दी)</option>
               </select>
-            </div>
-            <div>
-              <label class="text-xs text-slate-300" data-i18n="lblUpdatesAndShare">التحديثات ومشاركة المنظومة</label>
+     
+       <label class="text-xs text-slate-300" data-i18n="lblUpdatesAndShare">التحديثات ومشاركة المنظومة</label>
               <div class="flex flex-wrap gap-2 mt-1.5">
                 <button type="button" class="btn sec text-xs" id="checkUpdateBtn" data-i18n="btnCheckUpdate">تحديث النظام</button>
                 <button type="button" class="btn ok text-xs" id="shareAppBtn" data-i18n="btnShareApp">مشاركة الرابط</button>
@@ -810,7 +891,8 @@
           </div>
           <div class="text-xs text-emerald-300 mt-2" id="radioStateText"></div>
           <audio id="sanadRadioAudio" preload="none"></audio>
-        </div>
+tion>
+    </di        </div>
 
         <div class="box border-emerald-400/35 mb-0">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -838,8 +920,8 @@
             <div id="settingsPrayerBox" class="flex flex-wrap gap-2"></div>
           </div>
         </div>
-      </section>
-    </div>
+      </se
+cv>
   </main>
 
   <nav id="bottomNav" class="bottom-nav" aria-label="Navigation">
@@ -857,7 +939,7 @@
       const MAX_ACCOUNTS = 10;
       const OTP_TTL_SEC = 5 * 60;
       const CADENCE_INTERVAL_MS = 30 * 60 * 1000;
-      const STORAGE_KEY = 'sanad_unified_system_v24_verified_rooms';
+      const STORAGE_KEY = 'sanad_unified_system_v25_formal_composer';
       const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v1';
 
       const I18N = {
@@ -877,7 +959,9 @@
           tierFive: 'فئة الخمسة ($5)',
           tierFiveDesc: '• أعمال وتنسيق + حجز سفر وطيران',
           tierVoip: 'فئة الفويب / VIP ($10)',
-          tierVoipDesc: '• فويب VOIP + حتى 10 حسابات',
+كالمات',
+          tabBusiness: 'الأعمال',
+          t          tierVoipDesc: '• فويب VOIP + حتى 10 حسابات',
           lblFirstName: 'الاسم',
           lblFatherName: 'الأب',
           lblGrandName: 'الجد',
@@ -910,9 +994,8 @@
           otpErrExpired: 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.',
           cardNumDuplicate: 'هذا الرقم مستخدم مسبقاً، تم توليد رقم متاح تلقائياً.',
           tabChats: 'المحادثات',
-          tabCalls: 'المكالمات',
-          tabBusiness: 'الأعمال',
-          tabAi: 'سند AI',
+          tabCalls: 'ال
+مabAi: 'سند AI',
           tabSettings: 'الإعدادات',
           e2eBadge: 'تشفير طرف لطرف (E2E) • غرف ونشرات تخصصية موثّقة',
           presOnline: 'متصل',
@@ -927,9 +1010,16 @@
           btnCreateGroup: 'إنشاء المجموعة',
           btnCancel: 'إلغاء',
           btnRemove: 'إزالة',
-          phWriteMsg: 'اكتب رسالتك...',
+          phWriteMsg: 'اكتب رسالتك بنظام رسمي ومنظّم...',
           btnFile: 'ملف',
           btnSend: 'إرسال',
+          quickFormal: 'تحية رسمية',
+          quickE2e: 'ختم E2E',
+          quickClean: 'تنسيق النص',
+          composerHint: 'Enter للإرسال • Shift+Enter سطر جديد',
+          formalPrefix: 'السلام عليكم ورحمة الله وبركاته، إفادة رسمية عبر منظومة سند:\n',
+          e2eSuffix: '\n[مؤمّن بتشفير طرف لطرف SANAD-E2E]',
+          systemAckPrefix: 'تأكيد نظامي مسجّل (SANAD-HUB): تم استلام الإفادة وتوثيقها ضمن القناة.',
           btnImportDeviceContacts: 'استيراد من أسماء الجوال',
           lblTargetNumber: 'الرقم المطلوب',
           lblCallKind: 'نوع المكالمة',
@@ -944,7 +1034,8 @@
           localContactsEmpty: 'يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.',
           callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
           upgradeCadenceNote: 'موجّه ترقية مرحلي • دورة كل 30 دقيقة',
-          lblUpgradeVote: 'تصويت الترقية المستهدفة:',
+$5 (888...)',
+          optTierVip: '$10 VIP (8888...          lblUpgradeVote: 'تصويت الترقية المستهدفة:',
           step1Title: 'تهيئة الترقية من فئة $1 إلى $2.5 (نطاق 882XXXXX)',
           step1Body: 'توسيع الصلاحيات لتشمل المكالمات، متابعة البورصة، ومساعد سند AI مع الحفاظ على سجل بطاقتك.',
           step2Title: 'تهيئة الترقية إلى فئة $5 (نطاق 888XXXXX)',
@@ -978,8 +1069,8 @@
           phAccName: 'اسم الحساب أو البطاقة',
           optTierPop: '$1 (881...)',
           optTierBet: '$2.5 (882...)',
-          optTierT3: '$5 (888...)',
-          optTierVip: '$10 VIP (8888...)',
+          optTierT3: 
+')',
           btnAddCard: 'إضافة وتفعيل بطاقة',
           btnDeleteCard: 'حذف الحساب المحدد',
           lblLanguage: 'اللغة الدولية للنظام',
@@ -1016,7 +1107,9 @@
           peerVipSub: 'محادثة مباشرة مشفّرة (E2E)',
           welcomeMsg: 'أهلاً بك في منظومة سند للاتصالات الذكية والأقمار الصناعية. جميع المحادثات مؤمّنة بتشفير طرف لطرف (E2E).',
           medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات سند AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
-          bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
+       lblRemaining: 'Remaining: ',
+          lblEnterOtp: 'Enter 4-digit Verification Code',
+          lblIssuedCardPreview: 'Issued 8          bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
           aiWelcome: 'أهلاً بك في سند AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
           nowLabel: 'الآن'
         },
@@ -1056,9 +1149,8 @@
           chCentralCall: 'Central Switchboard Call',
           btnRequestOtp: 'Request Code (5 min)',
           btnResendOtp: 'Resend / Extend 5 min',
-          lblRemaining: 'Remaining: ',
-          lblEnterOtp: 'Enter 4-digit Verification Code',
-          lblIssuedCardPreview: 'Issued 88 Card After Verification',
+  
+ 8 Card After Verification',
           cardPending: 'Issued after code verification',
           btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
           otpBannerInit: 'Request your verification code via the selected channel without displaying it on screen.',
@@ -1086,10 +1178,18 @@
           btnCreateGroup: 'Create Group',
           btnCancel: 'Cancel',
           btnRemove: 'Remove',
-          phWriteMsg: 'Write your message...',
+          phWriteMsg: 'Write a structured, official message...',
           btnFile: 'File',
           btnSend: 'Send',
-          btnImportDeviceContacts: 'Import Phone Contacts',
+          quickFormal: 'Official Salutation',
+          quickE2e: 'E2E Stamp',
+          quickClean: 'Format Text',
+          composerHint: 'Enter to send • Shift+Enter for new line',
+          formalPrefix: 'Official dispatch via SANAD System:\n',
+          e2eSuffix: '\n[End-to-End Encrypted • SANAD-E2E]',
+          systemAckPrefix: 'System acknowledgement (SANAD-HUB): message logged and verified on this channel.',
+ans Track: Structure Case Note',
+          aiPresetPatient:          btnImportDeviceContacts: 'Import Phone Contacts',
           lblTargetNumber: 'Target Number',
           lblCallKind: 'Call Type',
           callOptAudio: 'Voice Call',
@@ -1127,8 +1227,8 @@
           clsPrivate: 'Private Charter',
           btnSearchFlight: 'Search Flight',
           btnLowNetAi: 'Low-Bandwidth / Local Mode',
-          aiPresetDoctor: 'Physicians Track: Structure Case Note',
-          aiPresetPatient: 'Patients Track: Simplify Care Instructions',
+          aiPresetDoctor: 'Physic
+i 'Patients Track: Simplify Care Instructions',
           aiPresetExec: 'Executive Track: Draft Official Brief',
           aiMedicalNotice: 'Professional Notice: AI assistance supports organization, drafting, and informational translation; it does not replace direct medical diagnosis or consultation.',
           btnTranslate: 'Translate',
@@ -1170,7 +1270,8 @@
           peerVerifiedBizTitle: 'Verified Markets & Coordination Room',
           peerVerifiedBizSub: 'Verified Room • System Managed',
           peerGeneralTitle: 'SANAD General Group',
-          peerGeneralSub: 'E2E encrypted channel',
+         otpSentEmail: '验证码已发送至您的邮箱，5分钟内有效。',
+              peerGeneralSub: 'E2E encrypted channel',
           peerVipTitle: 'VIP Member • 88881234',
           peerVipSub: 'E2E direct chat',
           welcomeMsg: 'Welcome to SANAD Satellite & AI Communications System. All conversations use end-to-end encryption (E2E).',
@@ -1221,9 +1322,11 @@
           cardPending: '验证后签发',
           btnVerifyIssueEnter: '验证并发卡进入',
           otpBannerInit: '通过所选通道获取验证码，屏幕不直接明文显示验证码。',
-          otpSentEmail: '验证码已发送至您的邮箱，5分钟内有效。',
-          otpSentActiveApp: '验证码已发送至您的号码，请查看当前活跃的通信应用或信息，5分钟内有效。',
-          otpSentCentral: '验证请求已通过系统总机发往您的号码，5分钟内有效。',
+       otpSentActiveApp: '验证码已发送至您的号码，请查看当前活跃的通信应用或信息，5分钟内有效。',
+,
+          lblFrom: '出发地',
+          lblTo: '目的地',
+            otpSentCentral: '验证请求已通过系统总机发往您的号码，5分钟内有效。',
           otpErrInvalid: '4位验证码不正确。',
           otpErrExpired: '验证码已过期，请重新获取。',
           cardNumDuplicate: '该号码已被占用，已自动生成可用号码。',
@@ -1245,9 +1348,16 @@
           btnCreateGroup: '创建群组',
           btnCancel: '取消',
           btnRemove: '移除',
-          phWriteMsg: '输入消息...',
+          phWriteMsg: '输入规范消息...',
           btnFile: '文件',
           btnSend: '发送',
+          quickFormal: '正式抬头',
+          quickE2e: 'E2E 印记',
+          quickClean: '整理文本',
+          composerHint: 'Enter 发送 • Shift+Enter 换行',
+          formalPrefix: 'SANAD 系统正式函件：\n',
+          e2eSuffix: '\n[端到端加密 • SANAD-E2E]',
+          systemAckPrefix: '系统回执 (SANAD-HUB)：消息已记录并归档至当前频道。',
           btnImportDeviceContacts: '导入手机联系人',
           lblTargetNumber: '目标号码',
           lblCallKind: '通话类型',
@@ -1275,10 +1385,8 @@
           bizReady: '已就绪，可查看账户与服务摘要。',
           bizBourseTitle: '行情与市场',
           btnRefresh: '刷新',
-          bizTravelTitle: '差旅与机票预订',
-          lblFrom: '出发地',
-          lblTo: '目的地',
-          phOrigin: '出发城市',
+          bizTravelTitle: '差旅与机票预订
+'        phOrigin: '出发城市',
           phDestination: '到达城市',
           lblClass: '舱位',
           clsBusiness: '商务舱',
@@ -1341,7 +1449,8 @@
         fr: {
           dir: 'ltr',
           appTitle: 'SANAD • سند',
-          headerProto: 'PROTOCOLE SAT & AI • 88...',
+tion à 4 chiffres invalide.',
+          otpErrExpire          headerProto: 'PROTOCOLE SAT & AI • 88...',
           defaultMemberName: 'Membre SANAD',
           btnSubscribe: 'Inscription',
           btnDirectEnter: 'Entrée directe',
@@ -1383,8 +1492,8 @@
           otpSentEmail: 'Code envoyé à votre adresse e-mail ; valable 5 minutes.',
           otpSentActiveApp: 'Code envoyé vers votre numéro ; veuillez consulter votre application de messagerie active ou messages ; valable 5 minutes.',
           otpSentCentral: 'Demande transmise via le standard SANAD vers votre numéro ; valable 5 minutes.',
-          otpErrInvalid: 'Code de vérification à 4 chiffres invalide.',
-          otpErrExpired: 'Code expiré ; veuillez en demander un nouveau.',
+          otpErrInvalid: 'Code de vérific
+ad: 'Code expiré ; veuillez en demander un nouveau.',
           cardNumDuplicate: 'Ce numéro est déjà attribué ; un numéro disponible a été généré.',
           tabChats: 'Discussions',
           tabCalls: 'Appels',
@@ -1404,9 +1513,16 @@
           btnCreateGroup: 'Créer groupe',
           btnCancel: 'Annuler',
           btnRemove: 'Retirer',
-          phWriteMsg: 'Écrivez votre message...',
+          phWriteMsg: 'Écrivez un message structuré et officiel...',
           btnFile: 'Fichier',
           btnSend: 'Envoyer',
+          quickFormal: 'Formule officielle',
+          quickE2e: 'Sceau E2E',
+          quickClean: 'Mise en forme',
+          composerHint: 'Entrée pour envoyer • Maj+Entrée nouvelle ligne',
+          formalPrefix: 'Communication officielle via SANAD :\n',
+          e2eSuffix: '\n[Chiffré de bout en bout • SANAD-E2E]',
+          systemAckPrefix: 'Accusé système (SANAD-HUB) : message enregistré sur ce canal.',
           btnImportDeviceContacts: 'Importer contacts téléphone',
           lblTargetNumber: 'Numéro cible',
           lblCallKind: 'Type d’appel',
@@ -1424,7 +1540,9 @@
           lblUpgradeVote: 'Vote de montée en gamme :',
           step1Title: 'Préparation vers Formule $2.5 (Plage 882XXXXX)',
           step1Body: 'Accès aux appels, au suivi boursier et à SANAD AI tout en conservant votre carte.',
-          step2Title: 'Préparation vers Formule $5 (Plage 888XXXXX)',
+n direct',
+          radioConnecting: 'Connexion au flux',
+                    step2Title: 'Préparation vers Formule $5 (Plage 888XXXXX)',
           step2Body: 'Outils de coordination professionnelle et réservation de vols.',
           step3Title: 'Préparation vers Formule $10 VIP / VOIP (Plage 8888XXXX)',
           step3Body: 'Canaux VOIP prioritaires et gestion jusqu’à 10 comptes et cartes.',
@@ -1470,9 +1588,8 @@
           radioPlay: 'Lire le direct',
           radioStop: 'Arrêter le direct',
           radioStopped: 'Diffusion arrêtée',
-          radioPlayingPrefix: 'Diffusion en direct',
-          radioConnecting: 'Connexion au flux',
-          radioError: 'Flux indisponible actuellement',
+          radioPlayingPrefix: 'Diffusion 
+eradioError: 'Flux indisponible actuellement',
           lblAutoGeoSync: 'Mise à jour auto météo et prières selon position et horloge de l’appareil',
           btnAutoDetect: 'Détection auto',
           lblRegionWeatherPrayer: 'Fuseau météo & prières',
@@ -1516,7 +1633,9 @@
           tierVoipDesc: '• VOIP + hasta 10 cuentas',
           lblFirstName: 'Nombre',
           lblFatherName: 'Nombre del padre',
-          lblGrandName: 'Nombre del abuelo',
+ormal',
+          quickE2e: 'Sello E2E',
+             lblGrandName: 'Nombre del abuelo',
           lblLastName: 'Apellido',
           phFirstName: 'Nombre',
           phFatherName: 'Nombre del padre',
@@ -1563,9 +1682,15 @@
           btnCreateGroup: 'Crear grupo',
           btnCancel: 'Cancelar',
           btnRemove: 'Quitar',
-          phWriteMsg: 'Escribe tu mensaje...',
+          phWriteMsg: 'Escribe un mensaje formal y estructurado...',
           btnFile: 'Archivo',
           btnSend: 'Enviar',
+          quickFormal: 'Saludo 
+f       quickClean: 'Formatear',
+          composerHint: 'Enter para enviar • Shift+Enter salto de línea',
+          formalPrefix: 'Comunicación oficial vía SANAD:\n',
+          e2eSuffix: '\n[Cifrado de extremo a extremo • SANAD-E2E]',
+          systemAckPrefix: 'Confirmación del sistema (SANAD-HUB): mensaje registrado en este canal.',
           btnImportDeviceContacts: 'Importar contactos teléfono',
           lblTargetNumber: 'Número destino',
           lblCallKind: 'Tipo llamada',
@@ -1607,7 +1732,10 @@
           aiPresetDoctor: 'Ruta Médicos: Estructurar nota clínica',
           aiPresetPatient: 'Ruta Pacientes: Simplificar indicaciones',
           aiPresetExec: 'Ruta Negocios: Redactar informe oficial',
-          aiMedicalNotice: 'Aviso profesional: la asistencia inteligente apoya la organización, redacción y traducción informativa; no sustituye la consulta médica directa.',
+dicadores de tendencia.',
+          aiWelcome: 'Bienvenido a SANAD AI: elige la ruta Médicos, Pacientes o Negocios, o escribe un texto.',
+          nowLabel: 'Ahora'
+                  aiMedicalNotice: 'Aviso profesional: la asistencia inteligente apoya la organización, redacción y traducción informativa; no sustituye la consulta médica directa.',
           btnTranslate: 'Traducir',
           lblLinkedAccounts: 'Cuentas y Tarjetas vinculadas',
           btnNewRegistration: 'Nuevo registro',
@@ -1652,10 +1780,8 @@
           peerVipSub: 'Chat directo E2E',
           welcomeMsg: 'Bienvenido a SANAD Sat & AI. Todas las conversaciones cuentan con cifrado de extremo a extremo (E2E).',
           medBriefMsg: 'Boletín verificado: médicos y pacientes pueden usar las rutas de SANAD AI para organizar y traducir notas.',
-          bizBriefMsg: 'Boletín de mercados verificado: seguimiento periódico de oro, energía y divisas con indicadores de tendencia.',
-          aiWelcome: 'Bienvenido a SANAD AI: elige la ruta Médicos, Pacientes o Negocios, o escribe un texto.',
-          nowLabel: 'Ahora'
-        },
+          bizBriefMsg: 'Boletín de mercados verificado: seguimiento periódico de oro, energía y divisas con i
+n},
         ru: {
           dir: 'ltr',
           appTitle: 'SANAD • سند',
@@ -1714,7 +1840,7 @@
           presHidden: 'Скрыт',
           presOffline: 'Не в сети',
           btnSmartDigest: 'Сводка ИИ',
-          btnAudioCall: 'Аудиозвонок',
+    btnLowNetAi: 'Слабая сеть / локаль          btnAudioCall: 'Аудиозвонок',
           btnVideoCall: 'Видеозвонок',
           btnNewGroup: '+ Группа',
           phSearchChats: 'Поиск чатов и профильных комнат...',
@@ -1722,9 +1848,16 @@
           btnCreateGroup: 'Создать группу',
           btnCancel: 'Отмена',
           btnRemove: 'Убрать',
-          phWriteMsg: 'Введите сообщение...',
+          phWriteMsg: 'Введите структурированное сообщение...',
           btnFile: 'Файл',
           btnSend: 'Отправить',
+          quickFormal: 'Официально',
+          quickE2e: 'Метка E2E',
+          quickClean: 'Формат',
+          composerHint: 'Enter отправить • Shift+Enter новая строка',
+          formalPrefix: 'Официальное уведомление SANAD:\n',
+          e2eSuffix: '\n[Сквозное шифрование • SANAD-E2E]',
+          systemAckPrefix: 'Подтверждение системы (SANAD-HUB): сообщение зафиксировано в канале.',
           btnImportDeviceContacts: 'Импорт контактов телефона',
           lblTargetNumber: 'Номер',
           lblCallKind: 'Тип вызова',
@@ -1762,7 +1895,8 @@
           clsEconomy: 'Эконом',
           clsPrivate: 'Частный рейс',
           btnSearchFlight: 'Найти рейс',
-          btnLowNetAi: 'Слабая сеть / локальный режим',
+     
+ ный режим',
           aiPresetDoctor: 'Профиль Врачей: структурировать заметку',
           aiPresetPatient: 'Профиль Пациентов: упростить рекомендации',
           aiPresetExec: 'Профиль Бизнеса: оформить сводку',
@@ -1813,7 +1947,7 @@
           medBriefMsg: 'Профильная сводка: врачи и пациенты могут использовать режимы SANAD AI для структурирования и перевода заметок.',
           bizBriefMsg: 'Сводка рынков: периодическое отслеживание золота, нефти и валют с индикаторами динамики.',
           aiWelcome: 'Добро пожаловать в SANAD AI: выберите профиль врачей, пациентов или бизнеса либо введите текст.',
-          nowLabel: 'Сейчас'
+     btnAudioCall: 'Sesli Ar          nowLabel: 'Сейчас'
         },
         tr: {
           dir: 'ltr',
@@ -1873,7 +2007,8 @@
           presHidden: 'Gizli',
           presOffline: 'Çevrimdışı',
           btnSmartDigest: 'Akıllı Özet',
-          btnAudioCall: 'Sesli Arama',
+    
+ ama',
           btnVideoCall: 'Görüntülü Arama',
           btnNewGroup: '+ Grup',
           phSearchChats: 'Sohbet ve uzmanlık odalarında ara...',
@@ -1881,9 +2016,16 @@
           btnCreateGroup: 'Grup Oluştur',
           btnCancel: 'İptal',
           btnRemove: 'Kaldır',
-          phWriteMsg: 'Mesajınızı yazın...',
+          phWriteMsg: 'Resmi ve düzenli mesajınızı yazın...',
           btnFile: 'Dosya',
           btnSend: 'Gönder',
+          quickFormal: 'Resmi Hitap',
+          quickE2e: 'E2E Damga',
+          quickClean: 'Biçimlendir',
+          composerHint: 'Gönder için Enter • Yeni satır Shift+Enter',
+          formalPrefix: 'SANAD Sistemi Resmi Bildirimi:\n',
+          e2eSuffix: '\n[Uçtan Uca Şifreli • SANAD-E2E]',
+          systemAckPrefix: 'Sistem onayı (SANAD-HUB): ileti bu kanalda kaydedildi.',
           btnImportDeviceContacts: 'Telefon Rehberi',
           lblTargetNumber: 'Hedef Numara',
           lblCallKind: 'Arama Türü',
@@ -1926,7 +2068,7 @@
           aiPresetPatient: 'Hasta Modu: Talimatları Sadeleştir',
           aiPresetExec: 'İş Modu: Resmi Özet Hazırla',
           aiMedicalNotice: 'Mesleki Bilgilendirme: Yapay zeka desteği düzenleme, metin oluşturma ve çeviri içindir; doğrudan tıbbi muayene yerine geçmez.',
-          btnTranslate: 'Çevir',
+        tierSecondDesc: '• कॉल,           btnTranslate: 'Çevir',
           lblLinkedAccounts: 'Bağlı Hesaplar ve Kartlar',
           btnNewRegistration: 'Yeni Kayıt',
           phAccName: 'Hesap veya kart adı',
@@ -1986,7 +2128,8 @@
           tierDollar: '$1 श्रेणी',
           tierDollarDesc: '• चैट, प्रमाणित कक्ष, रेडियो, मौसम व नमाज़',
           tierSecond: '$2.5 श्रेणी',
-          tierSecondDesc: '• कॉल, बाज़ार व SANAD AI',
+ 
+ बाज़ार व SANAD AI',
           tierFive: '$5 श्रेणी',
           tierFiveDesc: '• व्यापार समन्वय व उड़ान बुकिंग',
           tierVoip: 'VOIP / VIP ($10)',
@@ -2040,12 +2183,20 @@
           btnCreateGroup: 'समूह बनाएं',
           btnCancel: 'रद्द करें',
           btnRemove: 'हटाएं',
-          phWriteMsg: 'अपना संदेश लिखें...',
+          phWriteMsg: 'व्यवस्थित संदेश लिखें...',
           btnFile: 'फ़ाइल',
           btnSend: 'भेजें',
+          quickFormal: 'औपचारिक अभिवादन',
+          quickE2e: 'E2E मुहर',
+          quickClean: 'फ़ॉर्मेट करें',
+          composerHint: 'भेजने के लिए Enter • नई पंक्ति Shift+Enter',
+          formalPrefix: 'SANAD प्रणाली की औपचारिक सूचना:\n',
+          e2eSuffix: '\n[एंड-टू-एंड एन्क्रिप्टेड • SANAD-E2E]',
+          systemAckPrefix: 'सिस्टम पुष्टि (SANAD-HUB): संदेश इस चैनल पर दर्ज कर लिया गया है।',
           btnImportDeviceContacts: 'फ़ोन संपर्क आयात',
           lblTargetNumber: 'लक्ष्य नंबर',
-          lblCallKind: 'कॉल प्रकार',
+,
+          radioConnecting: 'प्रसार          lblCallKind: 'कॉल प्रकार',
           callOptAudio: 'ऑडियो कॉल',
           callOptVideo: 'वीडियो कॉल',
           callOptVoip: 'VOIP कॉल',
@@ -2106,8 +2257,8 @@
           radioPlay: 'प्रसारण चलाएं',
           radioStop: 'प्रसारण रोकें',
           radioStopped: 'प्रसारण बंद है',
-          radioPlayingPrefix: 'सीधा प्रसारण',
-          radioConnecting: 'प्रसारण से जुड़ रहा है',
+          radioPlayingPrefix: 'सीधा प्रसारण
+'ण से जुड़ रहा है',
           radioError: 'अभी प्रसारण उपलब्ध नहीं है',
           lblAutoGeoSync: 'डिवाइस स्थान और घड़ी के अनुसार मौसम व नमाज़ समय स्वतः अपडेट',
           btnAutoDetect: 'स्वतः स्थान पहचानें',
@@ -2290,7 +2441,8 @@
       function showToast(msg) {
         const el = document.getElementById('statusToast');
         if (!el) return;
-        el.textContent = msg;
+       
+ el.textContent = msg;
         el.classList.remove('hidden');
         clearTimeout(showToast._t);
         showToast._t = setTimeout(() => el.classList.add('hidden'), 3400);
@@ -2380,7 +2532,7 @@
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            lang: state.lang,
+localContacts = saved.localCo            lang: state.lang,
             showOnboarding: state.showOnboarding,
             selectedTier: state.selectedTier,
             presence: state.presence,
@@ -2438,7 +2590,8 @@
           if (Array.isArray(saved.messages) && saved.messages.length) state.messages = saved.messages;
           if (Array.isArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.aiMessages;
           if (Array.isArray(saved.calls)) state.calls = saved.calls;
-          if (Array.isArray(saved.localContacts)) state.localContacts = saved.localContacts;
+          if (Array.isArray(saved.localContacts)) state
+.ntacts;
           if (saved.activeStation && STATIONS_META[saved.activeStation]) state.activeStation = saved.activeStation;
         } catch (_) {}
       }
@@ -2446,7 +2599,7 @@
       function autoResizeComposer(el) {
         if (!el) return;
         el.style.height = 'auto';
-        const nextH = Math.min(132, Math.max(44, el.scrollHeight));
+        const nextH = Math.min(136, Math.max(42, el.scrollHeight));
         el.style.height = `${nextH}px`;
       }
 
@@ -2526,7 +2679,9 @@
 
       function deliveryTickHtml(delivery) {
         if (delivery === 'read') return '<span class="tick-read">✓✓</span>';
-        if (delivery === 'delivered') return '<span class="tick-delivered">✓✓</span>';
+ages.filter((m) => {
+          if (m.peerId !== state.activePeerId) return false;
+            if (delivery === 'delivered') return '<span class="tick-delivered">✓✓</span>';
         return '<span class="tick-single">✓</span>';
       }
 
@@ -2598,9 +2753,8 @@
       function renderMessages() {
         const q = (document.getElementById('searchChatsInp').value || '').trim().toLowerCase();
         const box = document.getElementById('chatMessagesBox');
-        const list = state.messages.filter((m) => {
-          if (m.peerId !== state.activePeerId) return false;
-          const bodyTxt = m.msgKey ? t(m.msgKey) : (m.text || '');
+        const list = state.mes
+s      const bodyTxt = m.msgKey ? t(m.msgKey) : (m.text || '');
           const sndTxt = m.senderKey ? t(m.senderKey) : (m.sender || '');
           return !q || bodyTxt.toLowerCase().includes(q) || sndTxt.toLowerCase().includes(q);
         });
@@ -2624,7 +2778,7 @@
                   ${m.mine ? deliveryTickHtml(m.delivery || 'sent') : ''}
                 </span>
               </div>
-              <div class="mt-0.5">${esc(bodyLabel)}</div>
+              <div class="mt-0.5 whitespace-pre-line">${esc(bodyLabel)}</div>
               ${m.attachmentName ? `<div class="attach-tag">${esc(m.attachmentName)}</div>` : ''}
             </div>
           `;
@@ -2673,7 +2827,7 @@
           } else if (/^TEL[:;]/i.test(line)) {
             const tel = toAsciiDigits(line.split(':').slice(1).join(':')).replace(/[^\d+]/g, '').trim();
             if (tel) items.push({ name: currentName || tel, phone: tel });
-          } else {
+      audio.addEve          } else {
             const match = line.match(/([^,;\t]+)[,;\t]\s*(\+?[0-9٠-٩]{6,15})/);
             if (match) items.push({ name: match[1].trim(), phone: toAsciiDigits(match[2]).trim() });
           }
@@ -2735,7 +2889,7 @@
           const text = m.msgKey ? t(m.msgKey) : (m.text || '');
           return `
             <div class="bubble ${m.role === 'user' ? 'mine' : ''}">
-              <strong>${m.role === 'user' ? `${esc(userLabel)}:` : `${esc(t('tabAi'))}:`}</strong> ${esc(text)}
+              <strong>${m.role === 'user' ? `${esc(userLabel)}:` : `${esc(t('tabAi'))}:`}</strong> <span class="whitespace-pre-line">${esc(text)}</span>
             </div>
           `;
         }).join('');
@@ -2752,7 +2906,8 @@
         if (!audio || audio._sanadBound) return;
         audio._sanadBound = true;
 
-        audio.addEventListener('playing', () => {
+ 
+ ntListener('playing', () => {
           if (!state.radioPlaying) return;
           const sm = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
           const txt = document.getElementById('radioStateText');
@@ -2837,7 +2992,8 @@
           try {
             navigator.geolocation.getCurrentPosition((pos) => {
               const lon = pos && pos.coords ? Number(pos.coords.longitude) : 0;
-              if (lon >= 25 && lon <= 65) state.region = 'mena-east';
+r] || TIER_META.POP;
+          line.textContent = `${buildMemberName(              if (lon >= 25 && lon <= 65) state.region = 'mena-east';
               else if (lon > -10 && lon < 25) state.region = 'eu-central';
               else if (lon >= -105 && lon <= -55) state.region = 'na-east';
               else if (lon > 65 && lon <= 145) state.region = 'asia-east';
@@ -2928,8 +3084,8 @@
         const line = document.getElementById('headerStatusLine');
         const pres = getPresenceLabel();
         if (state.showOnboarding) {
-          const tm = TIER_META[state.selectedTier] || TIER_META.POP;
-          line.textContent = `${buildMemberName()} • ${tm.price} • ${pres}`;
+          const tm = TIER_META[state.selectedTi
+e)} • ${tm.price} • ${pres}`;
           return;
         }
         const acc = getActiveAccount();
@@ -3015,7 +3171,9 @@
       });
 
       document.getElementById('requestOtpBtn').addEventListener('click', () => requestOrRenewOtp());
-      document.getElementById('resendOtpBtn').addEventListener('click', () => requestOrRenewOtp());
+ementById('newGroupBox').classList.toggle('hidden');
+      });
+      document.getElementById('cance      document.getElementById('resendOtpBtn').addEventListener('click', () => requestOrRenewOtp());
 
       document.getElementById('verifyAndIssueCardBtn').addEventListener('click', () => {
         syncProfileFromInputs();
@@ -3091,9 +3249,8 @@
       document.getElementById('threadVideoCallBtn').addEventListener('click', () => triggerCallFromChat('video'));
 
       document.getElementById('toggleNewGroupBtn').addEventListener('click', () => {
-        document.getElementById('newGroupBox').classList.toggle('hidden');
-      });
-      document.getElementById('cancelGroupBtn').addEventListener('click', () => {
+        document.getE
+llGroupBtn').addEventListener('click', () => {
         document.getElementById('newGroupBox').classList.add('hidden');
       });
       document.getElementById('createGroupBtn').addEventListener('click', () => {
@@ -3127,24 +3284,56 @@
         document.getElementById('chatAttachPreview').classList.add('hidden');
       });
 
+      const chatComposerEl = document.getElementById('chatTextInp');
+
+      document.getElementById('insertFormalHeaderBtn').addEventListener('click', () => {
+        const prefix = t('formalPrefix');
+        if (!chatComposerEl.value.startsWith(prefix)) {
+          chatComposerEl.value = prefix + chatComposerEl.value;
+        }
+        autoResizeComposer(chatComposerEl);
+        chatComposerEl.focus();
+      });
+
+      document.getElementById('insertE2eStampBtn').addEventListener('click', () => {
+        const suffix = t('e2eSuffix');
+        if (!chatComposerEl.value.endsWith(suffix)) {
+          chatComposerEl.value = chatComposerEl.value.trimEnd() + suffix;
+        }
+        autoResizeComposer(chatComposerEl);
+        chatComposerEl.focus();
+      });
+
+      document.getElementById('cleanDraftBtn').addEventListener('click', () => {
+        chatComposerEl.value = chatComposerEl.value
+          .split('\n')
+          .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        autoResizeComposer(chatComposerEl);
+        chatComposerEl.focus();
+      });
+
       function sendChatMsg() {
         const inp = document.getElementById('chatTextInp');
         const text = (inp.value || '').trim();
         if (!text && !pendingAttachment) return;
         const acc = getActiveAccount();
+        const targetPeer = state.activePeerId;
         const msgId = String(Date.now());
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
         state.messages.push({
           id: msgId,
-          peerId: state.activePeerId,
+          peerId: targetPeer,
           sender: `${getAccountDisplayName(acc)} (${acc.number})`,
           mine: true,
           verified: false,
           delivery: 'sent',
           text: text || pendingAttachment.name,
           attachmentName: pendingAttachment ? pendingAttachment.name : '',
-          time: timeStr
+  const kindCode = docu          time: timeStr
         });
 
         inp.value = '';
@@ -3168,13 +3357,22 @@
           const item = state.messages.find((m) => m.id === msgId);
           if (item) {
             item.delivery = 'read';
+            state.messages.push({
+              id: `${msgId}-sys`,
+              peerId: targetPeer,
+              senderKey: 'appTitle',
+              mine: false,
+              verified: true,
+              delivery: 'read',
+              text: `${t('systemAckPrefix')} [${acc.number}]`,
+              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
             saveState();
             renderMessages();
           }
         }, 1700);
       }
 
-      const chatComposerEl = document.getElementById('chatTextInp');
       chatComposerEl.addEventListener('input', () => autoResizeComposer(chatComposerEl));
       chatComposerEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -3235,7 +3433,8 @@
       document.getElementById('startCallBtn').addEventListener('click', () => {
         const rawInp = (document.getElementById('callTargetInp').value || '').trim();
         const target = rawInp || '88881234';
-        const kindCode = document.getElementById('callTypeSel').value;
+     
+ ment.getElementById('callTypeSel').value;
         const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
         resetCallTimer();
         callTimerId = setInterval(() => {
@@ -3314,7 +3513,8 @@
         saveState();
         renderAiFeed();
         showToast(t('btnLowNetAi'));
-      });
+;
+             });
 
       document.querySelectorAll('[data-ai-preset]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -3397,8 +3597,8 @@
 
       document.getElementById('checkUpdateBtn').addEventListener('click', () => {
         document.getElementById('updateShareStatus').textContent =
-          `${t('updateReadyNote')} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
-        showToast(t('btnCheckUpdate'));
+          `${t('updateReadyNote')} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})
+` showToast(t('btnCheckUpdate'));
       });
 
       document.getElementById('shareAppBtn').addEventListener('click', async () => {

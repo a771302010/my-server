@@ -27,11 +27,8 @@ E T3: '888',
 // مخزن مؤقت في الذاكرة (قابل للربط بقاعدة بيانات خارجية لاحقاً)
 const otpSessions = new Map();
 const reservedCards = new Set(['88142910', '88881234']);
-tive: true
-    }
-  ],
-  [
-   const activeCards = new Map([
+
+const activeCards = new Map([
   [
     '88142910',
     {
@@ -39,8 +36,12 @@ tive: true
       subscriberName: 'مشترك سند 88142910',
       tier: 'POP',
       segment: 'STANDARD',
-      a
-c '88881234',
+      
+active: true
+    }
+  ],
+  [
+    '88881234',
     {
       cardNumber: '88881234',
       subscriberName: 'VIP SANAD',
@@ -49,33 +50,35 @@ c '88881234',
       active: true
     }
   ]
-]);
+nne]);
+
 const rateBuckets = new Map();
 
 // حالة البث الإذاعي الموحّد وساعة البث (24/7)
-ل يتكرر تلقائياً عبر النظام',const radioBroadcastState = {
+const radioBroadcastState = {
   anchorStartedAt: Date.now(),
   activeFile: 'sanad-live-stream',
-  channels: [
+  ch
+als: [
     {
       id: 'sanad-main-wave',
       category: 'sanad',
       name: 'راديو سند -- البث المتواصل',
-      sub: 'بث إذاعي متوا
-ص
+      sub: 'بث إذاعي متواصل يتكرر تلقائياً عبر النظام',
       country: 'الدولي / اليمن',
-      frequency: 'بث رقمي / قمر صناعي معتمد',
-      partnerName: 'راديو سند -- البث المركزي',
-      enabled: true,
-      mode: 'sanad-loop-sequence',
-      continuous24x7: true,
-      status: 'live'
+
     }
   ]
 };
 
-// حالة البروتوكول والرسائل والمكالمات والاستطلاع لصفحة العملاء (/client)
-روتوكول سند للتواصل الآمconst clientHubState = {
+// حالة البروتوكول والرسائل وا      frequency: 'بث رقمي / قمر صناعي معتمد',
+      partnerName: 'راديو سند -- البث المركزي',
+      enabled: true,
+      mode: 'sanad-loop-sequence',
+      continuous24x7: true,
+      status: 'live
+'لمكالمات والاستطلاع لصفحة العملاء (/client)
+const clientHubState = {
   protocolConfig: {
     messagingEnabled: true,
     callingEnabled: true
@@ -87,28 +90,23 @@ const rateBuckets = new Map();
   messages: [
     {
       id: 'msg-init-1',
-      threadId: 'general',
+d: 'poll-sanad-1',
+    que      threadId: 'general',
       senderId: 'SANAD-HUB',
       senderName: 'منظومة سند',
-      text: 'مرحباً بك في 
-بن والراديو الدولي.',
+      text: 'مرحباً بك في بروتوكول سند للتواصل الآمن والراديو الدولي.',
       createdAt: new Date().toISOString()
     }
   ],
   callSignals: [],
   smartPoll: {
-    id: 'poll-sanad-1',
-    questionAr: 'ما القناة أو الخدمة التي تفضل تطويرها أولاً في منظومة سند؟',
+    
+istionAr: 'ما القناة أو الخدمة التي تفضل تطويرها أولاً في منظومة سند؟',
     options: [
       { id: 'opt-radio', labelAr: 'راديو سند الدولي (24/7)', votes: 12 },
       { id: 'opt-chat', labelAr: 'المحادثات والمكالمات المشفرة', votes: 18 },
-igin');
-  next();
-});
-
-function getClientIp(req) {
-  const fwd = req.header      { id: 'opt-travel', labelAr: 'مكتب السفر والخدمات الذكية', votes: 7 }
-    ]
+      { id: 'opt-travel', labelAr: 'مكتب السفر والخدمات الذكية', votes: 7 }
+t();    ]
   }
 };
 
@@ -119,8 +117,12 @@ app.use(express.json({ limit: '5mb' }));
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-o
-rs['x-forwarded-for'];
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  ne
+x});
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.trim()) {
     return fwd.split(',')[0].trim();
   }
@@ -135,7 +137,7 @@ function isRateLimited(req, res, next) {
   if (now > current.resetAt) {
     current.count = 0;
     current.resetAt = now + RATE_LIMIT_WINDOW_MS;
-ing  }
+  }
 
   current.count += 1;
   rateBuckets.set(ip, current);
@@ -150,11 +152,11 @@ ing  }
   return next();
 }
 
-function toAsciiDigits(input) {
+fu
+nction toAsciiDigits(input) {
   return String(input || '')
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => St
-r(d.charCodeAt(0) - 1776));
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
 }
 
 function generateOtpCode() {
@@ -165,26 +167,26 @@ function safeCodeEquals(a, b) {
   const bufA = Buffer.from(String(a || ''), 'utf8');
   const bufB = Buffer.from(String(b || ''), 'utf8');
   if (bufA.length !== bufB.length || bufA.length === 0) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+)) {
+      reservedCards.add(candidate);
+     return crypto.timingSafeEqual(bufA, bufB);
 }
 
 function generate88CardNumber(tier) {
   const prefix = TIER_PREFIXES[tier] || TIER_PREFIXES.POP;
-uffixLen)}`.slice(0, 8);
-  reservedCards.add(fallba  const suffixLen = Math.max(1, 8 - prefix.length);
+  const suffixLen = Math.max(1, 8 - prefix.length);
 
   for (let i = 0; i < 300; i += 1) {
     const maxVal = 10 ** suffixLen;
     const suffix = String(crypto.randomInt(0, maxVal)).padStart(suffixLen, '0');
     const candidate = `${prefix}${suffix}`.slice(0, 8);
-    if (/^88\d{6}$/.test(candidate) && !reservedCards.has(candidate)) {
-      reservedCards.add(candidate);
-      return candidate;
+    if (/^88\d{6}$/.test(candidate) && !reservedCards.has(candidat
+e   return candidate;
     }
   }
 
-  const fallback = `${prefix}${String(Date.now()).slice(-
-sck);
+  const fallback = `${prefix}${String(Date.now()).slice(-suffixLen)}`.slice(0, 8);
+  reservedCards.add(fallback);
   return fallback;
 }
 
@@ -203,8 +205,7 @@ function resolveHtmlFile(filename) {
     ROOT_DIR,
     path.resolve(ROOT_DIR, 'studio-web'),
     path.resolve(ROOT_DIR, '..', 'public'),
-eader('Expires', '0');
-  return r    path.resolve(ROOT_DIR, '..'),
+    path.resolve(ROOT_DIR, '..'),
     path.resolve(ROOT_DIR, '..', 'studio-web')
   ];
 
@@ -218,11 +219,12 @@ eader('Expires', '0');
   return null;
 }
 
-function sendHtmlNoCache(res, filePath) {
+function sendHtmlNoCache(res, filePa
+th) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
-  res.set
-Hes.sendFile(filePath);
+  res.setHeader('Expires', '0');
+  return res.sendFile(filePath);
 }
 
 // فحص جاهزية الخادم
@@ -238,14 +240,14 @@ app.get(['/api/health', '/healthz'], (req, res) => {
 // طلب أو تجديد رمز تحقق لمدة 5 دقائق
 app.post('/api/auth/request-otp', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const email = String(body.email || '').trim();
+   expiresAt,
+    attempts: 0
+  });
+
+  // في الإ  const email = String(body.email || '').trim();
   const phone = toAsciiDigits(body.phone || '').trim();
   const channel = ['email', 'phone_msg', 'sms', 'central_call'].includes(body.channel)
-sAt
-  });
-});
-
-//     ? body.channel
+    ? body.channel
     : 'email';
 
   if (!email && !phone) {
@@ -263,17 +265,17 @@ sAt
   otpSessions.set(sessionKey, {
     code,
     channel,
-    expiresAt,
-    attempts: 0
-  });
-
-  // في الإنتاج يُرسل الكود عبر مزود بريد أو رسالة أو سنترال، ولا يُعاد في جسم الاستجابة
-  return res.json({
+ نتاج يُرسل الكود عبر مزود بريد أو رسالة أو سنترال، ولا يُعاد في جسم الاستجابة
+  ok: false,
+        return res.json({
     ok: true,
     channel,
     expiresInSec: 300,
-    expir
-eالتحقق من الكود وإصدار بطاقة 88 المكونة من 8 خانات
+    expiresAt
+  });
+});
+
+// التحقق من الكود وإصدار بطاقة 88 المكونة من 8 خانات
 app.post('/api/auth/verify-card', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const email = String(body.email || '').trim();
@@ -286,10 +288,10 @@ app.post('/api/auth/verify-card', isRateLimited, (req, res) => {
 
   if (!session) {
     return res.status(400).json({
-      ok: false,
-      error: 'OTP_NOT_FOUND',
+   
+ error: 'OTP_NOT_FOUND',
       message: 'يرجى طلب رمز التحقق أولاً.'
-: 'رمز     });
+    });
   }
 
   if (Date.now() > session.expiresAt) {
@@ -315,8 +317,8 @@ app.post('/api/auth/verify-card', isRateLimited, (req, res) => {
     return res.status(400).json({
       ok: false,
       error: 'INVALID_OTP',
-      messag
-eالتحقق غير صحيح.'
+      ok: false,
+      error: 'MISSIN      message: 'رمز التحقق غير صحيح.'
     });
   }
 
@@ -345,11 +347,9 @@ app.post('/api/cards/verify', isRateLimited, (req, res) => {
 
   if (!cardNumber) {
     return res.status(400).json({
-RD_NOT_FOUND',
-       ok: false,
-      error: 'MISSING_CARD',
+G_CARD',
       message: 'يرجى إدخال رقم البطاقة.'
-    });
+ول والر    });
   }
 
   let card = activeCards.get(cardNumber);
@@ -371,8 +371,8 @@ RD_NOT_FOUND',
   if (!card) {
     return res.status(404).json({
       ok: false,
-      error: 'C
-A     message: 'رقم البطاقة غير مسجل أو غير مفعّل.'
+      error: 'CARD_NOT_FOUND',
+      message: 'رقم البطاقة غير مسجل أو غير مفعّل.'
     });
   }
 
@@ -382,7 +382,8 @@ A     message: 'رقم البطاقة غير مسجل أو غير مفعّل.'
   });
 });
 
-// قراءة حالة البروتوكول والرسائل والاستطلاع
+// قراءة حالة البروتو
+كسائل والاستطلاع
 app.get('/api/state', (req, res) => {
   return res.json({
     ok: true,
@@ -400,13 +401,14 @@ app.post('/api/messages/send', isRateLimited, (req, res) => {
       ok: false,
       error: 'MESSAGING_DISABLED',
       message: 'المراسلة متوقفة مؤقتاً من الإدارة.'
- const     });
+    });
   }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const threadId = String(body.threadId || 'general').trim() || 'general';
   const senderId = String(body.senderId || 'guest').trim() || 'guest';
-  const senderName = String(body.senderName || senderId).trim() || senderId;
+ages.length > 300) {
+    clientHubState.messages.splice(0, clientHubState.me  const senderName = String(body.senderName || senderId).trim() || senderId;
   const text = String(body.text || '').trim();
   const attachmentUrl = String(body.attachmentUrl || '').trim();
   const attachmentName = String(body.attachmentName || '').trim();
@@ -420,12 +422,8 @@ app.post('/api/messages/send', isRateLimited, (req, res) => {
     });
   }
 
- msg = {
-لإدارة.'
-    });
-  }
-
-  const body = req.body && typeof re    id: `msg-${Date.now()}-${crypto.randomInt(100, 999)}`,
+  const msg = {
+    id: `msg-${Date.now()}-${crypto.randomInt(100, 999)}`,
     threadId,
     senderId,
     senderName,
@@ -435,8 +433,8 @@ app.post('/api/messages/send', isRateLimited, (req, res) => {
   };
 
   clientHubState.messages.push(msg);
-  if (clientHubState.messages.length > 300) {
-    clientHubState.messages.splice(0, clientHubState.messages.length - 300);
+  if (clientHubState.mes
+sssages.length - 300);
   }
 
   return res.json({
@@ -451,8 +449,11 @@ app.post('/api/calls/signal', isRateLimited, (req, res) => {
     return res.status(403).json({
       ok: false,
       error: 'CALLING_DISABLED',
-      message: 'المكالمات متوقفة مؤقتاً من 
-اq.body === 'object' ? req.body : {};
+      message: 'المكالمات متوقفة مؤقتاً من الإدارة.'
+    });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
   const signal = {
     id: `call-${Date.now()}`,
     from: String(body.from || '').trim(),
@@ -465,7 +466,8 @@ app.post('/api/calls/signal', isRateLimited, (req, res) => {
   clientHubState.callSignals.push(signal);
   if (clientHubState.callSignals.length > 100) {
     clientHubState.callSignals.splice(0, clientHubState.callSignals.length - 100);
-  }
+
+    }
 
   return res.json({
     ok: true,
@@ -478,7 +480,8 @@ app.post('/api/poll/vote', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const optionId = String(body.optionId || '').trim();
   const target = clientHubState.smartPoll.options.find((o) => o.id === optionId);
-post('/api/radio  if (!target) {
+
+  if (!target) {
     return res.status(404).json({
       ok: false,
       error: 'OPTION_NOT_FOUND',
@@ -492,8 +495,8 @@ post('/api/radio  if (!target) {
 // قراءة ساعة البث الموحّدة وحالة القناة
 app.get('/api/radio/live-state', (req, res) => {
   const ch = String(req.query.ch || 'sanad-main-wave').trim() || 'sanad-main-wave';
-  const elapsedSec = Math.max(0, Math.floor((Date.now() - radioBroadcastState.anchorStartedAt) / 1000));
-  return res.json({
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - radioBroadcastState.anchorStartedAt) / 1000))
+;return res.json({
     ok: true,
     ch,
     positionSec: elapsedSec,
@@ -504,8 +507,7 @@ app.get('/api/radio/live-state', (req, res) => {
 });
 
 // حفظ قائمة القنوات وإعادة ضبط ساعة البث الموحّدة (24/7)
-app
-./playlist', isRateLimited, (req, res) => {
+app.post('/api/radio/playlist', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const incomingChannels = Array.isArray(body.channels) ? body.channels : null;
   const resetAnchor = Boolean(body.resetAnchor);
@@ -518,13 +520,14 @@ app
       sub: String(ch?.sub || ''),
       country: String(ch?.country || 'دولي'),
       frequency: String(ch?.frequency || 'بث مباشر معتمد'),
-      partnerName: String(ch?.partnerName || ch?.name || 'منظومة سند'),
+e('WAVE', 8);
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16      partnerName: String(ch?.partnerName || ch?.name || 'منظومة سند'),
       enabled: ch?.enabled !== false,
       mode: String(ch?.mode || 'live-stream'),
       continuous24x7: ch?.continuous24x7 !== false,
       status: String(ch?.status || 'live')
- 24);
-      }));
+    }));
   }
 
   if (resetAnchor) {
@@ -549,13 +552,12 @@ function createFallbackWavBuffer(seconds = 2, sampleRate = 8000) {
 
   buffer.write('RIFF', 0);
   buffer.writeUInt32LE(36 + dataSize, 4);
-  buffer.write('WAVE', 8);
-  buffer.write('fmt ', 12);
-  buffer.writeUInt32LE(16, 16);
+  buffer.wri
+t);
   buffer.writeUInt16LE(1, 20); // PCM
   buffer.writeUInt16LE(1, 22); // Mono
-  buffer.writeUInt32LE(sampleRate
-,buffer.writeUInt32LE(sampleRate, 28);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate, 28);
   buffer.writeUInt16LE(1, 32);
   buffer.writeUInt16LE(8, 34); // 8-bit unsigned PCM
   buffer.write('data', 36);
@@ -580,8 +582,8 @@ app.get('/api/radio/stream', async (req, res) => {
     'sanad-quran-makkah': process.env.MAKKAH_QURAN_URL || '',
     'quran-makkah': process.env.MAKKAH_QURAN_URL || '',
     'qrn-02': process.env.MAKKAH_QURAN_URL || process.env.QURAN_LIVE_URL || '',
- !res.writableEnded) {
-            res.write(Buffer.from(va    'sanad-quran-cairo': process.env.CAIRO_QURAN_URL || '',
+    } catch (_) {
+      // الانتقال للموجة الاحتياطية عند ت    'sanad-quran-cairo': process.env.CAIRO_QURAN_URL || '',
     'quran-cairo': process.env.CAIRO_QURAN_URL || ''
   };
 
@@ -605,19 +607,22 @@ app.get('/api/radio/stream', async (req, res) => {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          if (value &
-&lue));
+          if (value && !res.writableEnded) {
+            res.write(Buffer.from(value));
           }
         }
         return res.end();
       }
-    } catch (_) {
-      // الانتقال للموجة الاحتياطية عند تعذّر الوصول للمصدر الخارجي
+عذّر الوصول للمصدر الخارجي
     }
   }
 
   res.setHeader('Content-Type', 'audio/wav');
-  res.setHeader('Cache-Control', 'no-store');
+e: 'حدث خطأ داخلي في الخادم.'
+  });
+});
+
+app.  res.setHeader('Cache-Control', 'no-store');
   return res.send(FALLBACK_WAV);
 });
 
@@ -651,10 +656,7 @@ app.use((err, req, res, next) => {
   return res.status(500).json({
     ok: false,
     error: 'INTERNAL_SERVER_ERROR',
-    message: 'حدث خطأ داخلي في الخادم.'
-  });
-});
-
-app.listen(PORT, () => {
+    messa
+glisten(PORT, () => {
   console.log(`SANAD server listening on port ${PORT}`);
 });

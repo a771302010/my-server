@@ -3,11 +3,11 @@
   <meta charset="ut
 f
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-rty="og:title" content="راديو سند • SANAD" />
+<meta property="og:type" content="website" />
    <meta name="theme-color" content="#06101d" />
-  <meta property="og:type" content="website" />
-  <meta prop
-e <meta property="og:description" content="راديو سند -- بث دولي متواصل عبر الأقمار الصناعية والذكاء الاصطناعي." />
+  <meta property="og:title" content="راديو سند • SANAD" />
+ 
+  <meta property="og:description" content="راديو سند -- بث دولي متواصل عبر الأقمار الصناعية والذكاء الاصطناعي." />
   <meta property="og:url" content="https://my-server-t0s5.onrender.com/client?screen=client" />
 m/icon-512.png" />
   <link rel="manifest" href="/manifest.json" />
@@ -671,8 +671,9 @@ eلذكي:</strong> إذا كنت على الفئة الأساسية ($1)، يم
         </div>
       </div>
       <div class="row" style="margin:0;">
->
-        <button type="button" class="sec" id="guestModeBtn" data-i18n="guestBtn">متابعة كضيف / استعراض</b        <a class="suite-link cta-link" id="growthSubscribeBtn" href="/onboarding">اشترك وفعّل رقمك الآن</a>
+">
+        <button type="button" class="ok" id="loginCardBtn" data-i18n="activateBtn">دخول وتفعيل الحساب</b        <a class="suite-link cta-link" id="growthSubscribeBtn" href="/onboarding">اشترك وفعّل رقمك الآن</a>
+        <button type="button" class="sec" id="guestModeBtn" data-i18n="guestBtn">متابعة كضيف / استعراض</button>
         <button type="button" class="sec" id="focusAuthBtn">تفعيل بطاقة حالية</button>
       </div>
     </section>
@@ -693,9 +694,8 @@ eلذكي:</strong> إذا كنت على الفئة الأساسية ($1)، يم
           <input id="displayNameInp" type="text" placeholder="اسمك أو لقبك" />
         </div>
       </div>
-      <div class="row">
-        <button type="button" class="ok" id="loginCardBtn" data-i18n="activateBtn">دخول وتفعيل الحساب</butto
-nutton>
+      <div class="ro
+wutton>
         <button type="button" class="sec" id="clearSessionBtn" data-i18n="clearBtn">مسح الجلسة</button>
         <a class="suite-link cta-link" href="/onboarding" data-i18n="newCardLink">طلب بطاقة جديدة (/onboarding)</a>
       </div>
@@ -1000,7 +1000,7 @@ l       </div>
           code: 'PROTO-VIP-888',
           rank: 4,
           ar: 'بروتوكول VIP المتكامل ($10 • 888) -- أولوية قصوى وخصوصية ومساعد ذكي متكامل'
-,tocol ($10 • 888) -- Top Priority, Privacy & Full AI Suite',
+, Protocol ($10 • 888) -- Top Priority, Privacy & Full AI Suite',
           aiTipAr: 'مساعد سند (VIP): مسار متكامل للخصوصية، صياغة فورية متعددة اللغات، وتنسيق الأعمال والرحلات.',
           aiTipEn: 'SANAD AI (VIP): Priority privacy track, multilingual drafting, and executive coordination.'
         }
@@ -1040,8 +1040,7 @@ l       </div>
           subscribeNow: 'اشترك الآن',
           threadLabel: 'القناة أو رقم المستلم',
           sendMsgBtn: 'إرسال الرسالة',
-,
-          authTitle: 'Subscriber Sign-          reloadMsgBtn: 'تحديث الرسائل',
+        authTitle: 'Subscriber Sign-In &          reloadMsgBtn: 'تحديث الرسائل',
           callsHeading: 'المكالمات الصوتية والمرئية الآمنة',
           callsGateText: '<strong>ميزة حصرية للمشتركين:</strong> إطلاق المكالمات متاح بعد تفعيل بطاقة المشترك.',
           getCardBtn: 'احصل على بطاقة',
@@ -1075,8 +1074,9 @@ l       </div>
           navClient: 'Protocol',
           shareScreenBtn: 'Share to WhatsApp',
           shareCopiedMsg: 'Opening SANAD Radio share on WhatsApp.',
-          guestBadge: 'Guest / Preview Mode
-'In & Digital Card Activation',
+          guestBadge: 'Guest / Preview Mode',
+ 
+  Digital Card Activation',
           cardLabel: 'Card Number (8 digits starting with 88 or custom ID)',
           codeLabel: 'Activation / Verification Code (4 digits)',
           nameLabel: 'Display Name in Chats',
@@ -1113,8 +1113,12 @@ l       </div>
           routeLabel: 'Route / Destination',
           dateLabel: 'Date or Notes',
           sendFlightBtn: 'Submit Travel Request',
-.from(child.attributes).forEach((att          pollHeading: 'Smart Poll',
-          bannerGuestTitle: 'SANAD Direct Subscription & Protocol Gateway',
+          pollHeading: 'Smart Poll',
+ame));
+                sanitize(child);
+              }
+            }
+               bannerGuestTitle: 'SANAD Direct Subscription & Protocol Gateway',
           bannerGuestDesc: 'Get and activate your number in one step to enter your tier chat & protocol directly; other channels are organized cleanly in tabs.',
           bannerMemberDesc: 'You are in your active protocol & chat workspace.',
           focusAuthBtn: 'Activate Existing Card',
@@ -1164,12 +1168,8 @@ l       </div>
               if (!allowed.has(child.tagName)) {
                 child.replaceWith(document.createTextNode(child.textContent || ''));
               } else {
-                Arra
-yr) => child.removeAttribute(attr.name));
-                sanitize(child);
-              }
-            }
-          });
+                Array.from(child.attributes).forEach((attr) => child.removeAttribute(attr.
+n     });
         };
         sanitize(tpl.content);
         el.replaceChildren(tpl.content);
@@ -1208,10 +1208,10 @@ yr) => child.removeAttribute(attr.name));
         if (radar) {
           if (!session.authenticated || activeTier === 'POP') {
             setSafeHtmlNotice(radar, '<strong>مسار الترقية الذكي:</strong> أنت الآن على مسار الفئة الأساسية ($1) -- يمكنك الانتقال فوراً إلى قناة <strong>$2.5</strong> أو <strong>$5</strong> أو باقة <strong>$10 VIP</strong> لاكتشاف المزايا الكاملة.');
- = () => {
-          if (!clientStreamPlayin          } else if (activeTier === 'VIP') {
+          } else if (activeTier === 'VIP') {
             setSafeHtmlNotice(radar, '<strong>بروتوكول VIP ($10) نشط:</strong> أنت على أعلى مستوى في منظومة سند مع الأولوية القصوى والخصوصية الكاملة.');
-          } else {
+atch(() => {});
+            } else {
             setSafeHtmlNotice(radar, `<strong>مسار الترقية الذكي:</strong> فئتك الحالية (${esc(activeTier)}) مفعّلة -- يمكنك الترقية إلى مستوى أعلى وصولاً إلى <strong>$10 VIP</strong> متى شئت.`);
           }
         }
@@ -1250,8 +1250,8 @@ yr) => child.removeAttribute(attr.name));
         audio.onended = () => {
           if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
         };
-        audio.onerro
-rg) return;
+        audio.onerror = () => {
+          if (!clientStreamPlaying) return;
           setTimeout(() => {
             if (clientStreamPlaying) playClientStreamAt(clientStreamIdx + 1);
           }, 300);
@@ -1259,8 +1259,8 @@ rg) return;
         try {
           audio.pause();
           audio.src = item.url;
-          audio.play().catch(() => {});
-        } catch (_) {}
+          audio.play().
+c      } catch (_) {}
       }
 
       function stopClientStream() {
@@ -1317,14 +1317,14 @@ rg) return;
         if (sel && sel.value !== currentLang) sel.value = currentLang;
 
         document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const logoutBtn = document.getElementById('qu          const key = el.getAttribute('data-i18n');
+          const key = el.getAttribute('data-i18n');
           if (!key || dict[key] === undefined) return;
           if (key === 'chatGateText' || key === 'callsGateText' || key === 'travelGateText') {
             setSafeHtmlNotice(el, dict[key]);
           } else {
             el.textContent = dict[key];
           }
-        });
+ument.getEl        });
 
         const pubTag = document.getElementById('privPublicTag');
         if (pubTag) pubTag.textContent = tr('unlocked');
@@ -1368,15 +1368,15 @@ rg) return;
         const topSubLink = document.getElementById('topSubscribeLink');
         const addLineLink = document.getElementById('addAnotherLineLink');
         const toggleSectionsBtn = document.getElementById('toggleAllSectionsBtn');
- 
- ickLogoutBtn');
+        const logoutBtn = document.getElementById('quickLogoutBtn');
 
         const callsTag = document.getElementById('privCallsTag');
         const proTag = document.getElementById('privProTag');
 
         const chatGate = document.getElementById('chatMemberGateNotice');
         const callsGate = document.getElementById('callsMemberGateNotice');
-        const travelGate = document.getElementById('travelMemberGateNotice');
+        const travelGate = do
+cementById('travelMemberGateNotice');
 
         const startCallBtn = document.getElementById('startCallBtn');
         const sendFlightBtn = document.getElementById('sendFlightReqBtn');
@@ -1416,15 +1416,14 @@ rg) return;
           }
           if (proTag) {
             proTag.className = 'priv-tag-unlocked';
-('clientSessionBadge');
-        const msgBox = docum            proTag.textContent = tr('memberActive');
+            proTag.textContent = tr('memberActive');
           }
           if (chatGate) chatGate.classList.add('hidden');
           if (callsGate) callsGate.classList.add('hidden');
           if (travelGate) travelGate.classList.add('hidden');
           if (startCallBtn) startCallBtn.disabled = !callingAllowed;
           if (sendFlightBtn) sendFlightBtn.disabled = !messagingAllowed;
-        } else {
+| session.cardNu        } else {
           showExtraSectionsForMember = false;
           badge.classList.remove('ok-pill');
           badge.classList.add('guest-pill');
@@ -1464,12 +1463,13 @@ rg) return;
       }
 
       function updateSessionUi() {
-        const badge = document.getElementByI
-dent.getElementById('authStatusMsg');
+        const badge = document.getElementById('clientSessionBadge');
+        const msgBox = document.getElementById('authStatusMsg');
         if (session.authenticated && session.cardNumber) {
           const metaPart = [session.tier, session.segment].filter(Boolean).join(' • ');
           badge.textContent = metaPart ? `${session.cardNumber} (${metaPart})` : `${session.cardNumber}`;
-          if (msgBox) msgBox.textContent = `✓ ${session.cardNumber} (${session.subscriberName || session.cardNumber})${metaPart ? ` -- ${metaPart}` : ''}`;
+          if (msgBox) msgBox.textContent = `✓ ${session.cardNumber} (${session.subscriberName 
+|mber})${metaPart ? ` -- ${metaPart}` : ''}`;
         } else if (session.subscriberName) {
           badge.textContent = `${session.subscriberName}`;
           if (msgBox) msgBox.textContent = `${tr('guestBadge')} (${session.subscriberName}) -- ${tr('needSubAlert')}`;
@@ -1516,7 +1516,7 @@ dent.getElementById('authStatusMsg');
             if (accRaw) {
               const acc = JSON.parse(accRaw);
               if (acc && acc.activated && acc.cardNumber) {
-otifyUser('راديو سند', tr('                session = {
+                session = {
                   cardNumber: String(acc.cardNumber || ''),
                   subscriberName: String(acc.subscriberName || ''),
                   tier: String(acc.tier || ''),
@@ -1527,7 +1527,11 @@ otifyUser('راديو سند', tr('                session = {
             }
           }
           document.getElementById('loginCardInp').value = session.cardNumber;
-          document.getElementById('displayNameInp').value = session.subscriberName;
+location.origin);
+        } catch (_) {}
+      }
+
+      function ensureRadioFrameLo          document.getElementById('displayNameInp').value = session.subscriberName;
           applyLanguage(currentLang);
           if (session.authenticated && session.cardNumber) {
             switchToTab('tab-chat');
@@ -1580,8 +1584,7 @@ otifyUser('راديو سند', tr('                session = {
         } catch (_) {
           window.location.href = waUrl;
         }
-        
-nshareCopiedMsg'));
+        notifyUser('راديو سند', tr('shareCopiedMsg'));
       }
 
       function syncRadioFrameRole() {
@@ -1594,11 +1597,8 @@ nshareCopiedMsg'));
             isAdmin: false,
             isOnboarding: !session.authenticated,
             onlySanad: true
-          }, window.location.origin);
-        } catch (_) {}
-      }
-
-      function ensureRadioFrameLoaded() {
+          }, window
+.aded() {
         const frame = document.getElementById('sanadRadioWidgetFrame');
         if (!frame) return;
         const current = frame.getAttribute('src') || '';
@@ -1639,7 +1639,7 @@ nshareCopiedMsg'));
             <div style="margin-top:6px;">
               <div class="attach-chip">🎧 ${esc(name)}</div>
               <audio controls preload="metadata" src="${esc(url)}" style="display:block;max-width:100%;margin-top:6px;"></audio>
-       const callS            </div>
+            </div>
           `;
         }
         return `
@@ -1655,7 +1655,10 @@ nshareCopiedMsg'));
         const threadId = getCurrentThreadId();
         const all = Array.isArray(messages) ? messages : [];
         const list = threadId === 'general'
-          ? all.filter((m) => !m.threadId || m.threadId === 'general')
+      }
+
+      function renderMaintenance(data) {
+        const banner          ? all.filter((m) => !m.threadId || m.threadId === 'general')
           : all.filter((m) => m.threadId === threadId);
 
         if (!list.length) {
@@ -1697,10 +1700,8 @@ nshareCopiedMsg'));
         }
 
         const startCallBtn = document.getElementById('startCallBtn');
- tatus = document.getElementById('callStatusBox');
-enderMaintenance(data);
-            renderMessages(data.messages || []);
-              if (startCallBtn) startCallBtn.disabled = !callingAllowed || !isMember;
+        const callStatus = document.getElementById('callStatusBox');
+        if (startCallBtn) startCallBtn.disabled = !callingAllowed || !isMember;
         if (!callingAllowed && callStatus) {
           callStatus.textContent = currentLang === 'ar' ? 'المكالمات متوقفة مؤقتاً من الإدارة.' : 'Calls paused by administration.';
         } else if (!isMember && callStatus) {
@@ -1708,12 +1709,9 @@ enderMaintenance(data);
         } else if (callStatus && callStatus.textContent.trim() === '') {
           callStatus.textContent = tr('callReadyMsg');
         }
-      }
-
-      function renderMaintenance(data) {
-        const banner = document.getElementById('maintenanceBanner');
+ = document.getElementById('maintenanceBanner');
         if (!banner) return;
-        const maint = data && data.maintenance;
+nput').addEventListener('change', async (e) =>         const maint = data && data.maintenance;
         if (maint && maint.enabled) {
           banner.textContent = `${maint.messageAr || 'Scheduled maintenance.'}`;
           banner.classList.remove('hidden');
@@ -1762,8 +1760,9 @@ enderMaintenance(data);
             setServerConnBadge(true);
             latestState = data;
             applyProtocolFlags(data);
-            
-r      renderServicesAndPoll(data);
+            renderMaintenance(data);
+            renderMessages(data.messages || []);
+            renderServicesAndPoll(data);
           }
         } catch (_) {
           setServerConnBadge(false);
@@ -1783,7 +1782,8 @@ r      renderServicesAndPoll(data);
         document.getElementById('chatFileInput')?.click();
       });
 
-      document.getElementById('chatFileInput').addEventListener('change', async (e) => {
+      document.getElementById('chatFile
+I{
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         const dataUrl = await readFileAsDataUrl(file);
@@ -1830,9 +1830,7 @@ r      renderServicesAndPoll(data);
         const senderName = isMember
           ? ((document.getElementById('displayNameInp').value || '').trim() || session.subscriberName || session.cardNumber)
           : `${tr('guestBadge')} (${(document.getElementById('displayNameInp').value || '').trim() || 'Guest'})`;
-rd');
-        if (cardSection) {
-          cardSection.scrollInto        const senderId = isMember ? session.cardNumber : 'guest';
+        const senderId = isMember ? session.cardNumber : 'guest';
         const finalText = text || (fileToSend ? `ملف مرفق: ${fileToSend.attachmentName}` : '');
 
         sendingChat = true;
@@ -1849,7 +1847,7 @@ rd');
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
-          });
+ent.getElemen          });
           const data = await res.json();
           if (data && data.ok) {
             if (!customText) {
@@ -1896,8 +1894,9 @@ rd');
       document.getElementById('focusAuthBtn').addEventListener('click', () => {
         showExtraSectionsForMember = true;
         applySmartEntitlementGate();
-        const cardSection = document.getElementById('sessionAuthC
-aView({ behavior: 'smooth', block: 'center' });
+        const cardSection = document.getElementById('sessionAuthCard');
+        if (cardSection) {
+          cardSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         document.getElementById('loginCardInp')?.focus();
       });
@@ -1911,7 +1910,8 @@ aView({ behavior: 'smooth', block: 'center' });
         if (latestState) renderServicesAndPoll(latestState);
       });
 
-      document.getElementById('quickLogoutBtn').addEventListener('click', () => {
+      docu
+mtById('quickLogoutBtn').addEventListener('click', () => {
         session = { cardNumber: '', subscriberName: '', tier: '', segment: '', authenticated: false };
         showExtraSectionsForMember = false;
         try {
@@ -1956,7 +1956,7 @@ aView({ behavior: 'smooth', block: 'center' });
         const displayName = (document.getElementById('displayNameInp').value || '').trim();
         if (!cardNumber) {
           document.getElementById('authStatusMsg').textContent = currentLang === 'ar' ? 'يرجى إدخال رقم البطاقة أولاً.' : 'Please enter your card number first.';
-== 'Enter' && !ev          return;
+          return;
         }
 
         verifyingCard = true;
@@ -1969,7 +1969,8 @@ aView({ behavior: 'smooth', block: 'center' });
           });
           const data = await res.json();
           if (data && data.ok) {
-            const cObj = data.card || {};
+eamIdx));
+      document.getElementById('            const cObj = data.card || {};
             session = {
               cardNumber,
               subscriberName: displayName || cObj.subscriberName || cardNumber,
@@ -2019,16 +2020,15 @@ aView({ behavior: 'smooth', block: 'center' });
 
       document.getElementById('sendChatBtn').addEventListener('click', () => sendChatMessage());
       document.getElementById('chatMessageInp').addEventListener('keydown', (ev) => {
-        if (ev.key 
-=.shiftKey) {
+        if (ev.key === 'Enter' && !ev.shiftKey) {
           ev.preventDefault();
           sendChatMessage();
         }
       });
       document.getElementById('reloadChatBtn').addEventListener('click', loadState);
 
-      document.getElementById('clientPlayStreamBtn').addEventListener('click', () => playClientStreamAt(clientStreamIdx));
-      document.getElementById('clientNextStreamBtn').addEventListener('click', () => playClientStreamAt(clientStreamIdx + 1));
+      document.getElementById('clientPlayStreamBtn').addEventListener('click', () => playClientStreamAt(clientSt
+rclientNextStreamBtn').addEventListener('click', () => playClientStreamAt(clientStreamIdx + 1));
       document.getElementById('clientStopStreamBtn').addEventListener('click', stopClientStream);
 
       document.getElementById('startCallBtn').addEventListener('click', async () => {
@@ -2079,16 +2079,12 @@ aView({ behavior: 'smooth', block: 'center' });
       document.getElementById('sendFlightReqBtn').addEventListener('click', async () => {
         if (!(session.authenticated && session.cardNumber)) {
           notifyUser('SANAD', tr('needSubAlert'), true);
-        }
-            } catch (_) {}
-            loadState();
-          };
-          w          document.getElementById('flightReqStatus').textContent = tr('needSubAlert');
+          document.getElementById('flightReqStatus').textContent = tr('needSubAlert');
           return;
         }
         if (!messagingAllowed) {
           document.getElementById('flightReqStatus').textContent = currentLang === 'ar' ? 'الخدمة متوقفة حالياً.' : 'Service paused.';
-          return;
+) => setServerCon          return;
         }
         const flightBtn = document.getElementById('sendFlightReqBtn');
         const route = (document.getElementById('flightRouteInp').value || '').trim();
@@ -2143,12 +2139,16 @@ aView({ behavior: 'smooth', block: 'center' });
                   currentLang === 'ar' ? 'إشارة اتصال واردة' : 'Incoming Call',
                   `${payload.callKind || 'audio'} <- ${payload.from || 'SANAD'}`
                 );
-     
- s.onclose = () => {
+              }
+            } catch (_) {}
+            loadState();
+          };
+          ws.onclose = () => {
             setServerConnBadge(false);
             wsTimer = setTimeout(connectWs, 3500);
           };
-          ws.onerror = () => setServerConnBadge(false);
+          ws.onerror = 
+(nBadge(false);
         } catch (_) {
           setServerConnBadge(false);
         }

@@ -1,72 +1,110 @@
 'use strict';
 const fs = require('fs');
-);
-const crypto = require('crconst path = require('path
-'ypto');
+pto');
+const path = require('pathconst crypto = require('cr
+y');
 const express = require('express');
 
 const app = express();
-name;
-const PUBLIC_DIR = path.join(ROOT_DIR, 'const PORT = Number(process.env.PORT || 3000);
-const ROOT_DIR = __di
-rpublic');
+
+const PORT = Number(process.env.PORT || 3000);
+const ROOT_DIR =
+ __dirname;
+const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
 const OTP_TTL_MS = 5 * 60 * 1000;
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX_PER_WINDOW = 25;
-
-const TIER_PREFIXES = {
+S = {
   POP: '881',
   BET: '882',
-  T3: '888',
+  T3:const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_PER_WINDOW = 40;
+
+const TIER_PREFIX
+E '888',
   VIP: '8888'
 };
 
-// مخزن مؤقت للرموز والبطاقات المحجوزة 
-في الذاكرة (قابل للربط بقاعدة بيانات خارجية لاحقاً)
+// مخزن مؤقت في الذاكرة (قابل للربط بقاعدة بيانات خارجية لاحقاً)
 const otpSessions = new Map();
 const reservedCards = new Set(['88142910', '88881234']);
-activeFile: 'sanad-live-streamconst rateBuckets = new Map();
+er: '88881234', subscriberNamconst activeCards = new Map([
+  ['88142910', { cardNumber: '88142910', subscriberName: 'مشترك سند 881', tier: 'POP', segment: 'STANDARD', active: true }],
+  ['88881234', { cardNum
+be: 'VIP SANAD', tier: 'VIP', segment: 'VIP', active: true }]
+]);
+const rateBuckets = new Map();
 
 // حالة البث الإذاعي الموحّد وساعة البث (24/7)
-let radioBroadcastState = {
+const radioBroadcastState = {
   anchorStartedAt: Date.now(),
- 
- ',
-  channels: [
+  activeFile: 'sanad-live-stream',
+ي معتمد',
+     channels: [
     {
       id: 'sanad-main-wave',
       category: 'sanad',
       name: 'راديو سند -- البث المتواصل',
       sub: 'بث إذاعي متواصل يتكرر تلقائياً عبر النظام',
-ence',
-      continuous24x7: tru      country: 'الدولي / اليمن',
-      frequency: 'بث رقمي / قمر صناعي معتمد',
-      partnerName: 'راديو سند -- البث المركزي',
+      country: 'الدولي / اليمن',
+      frequency: 'بث رقمي / قمر صنا
+ع   partnerName: 'راديو سند -- البث المركزي',
       enabled: true,
-      mode: 'sanad-loop-seq
-ue,
+      mode: 'sanad-loop-sequence',
+      continuous24x7: true,
       status: 'live'
     }
   ]
 };
 
+// حالة البروتوكول والرسائل والمكالمات والاستطلاع لصفحة العملاء (/client)
+const clientHubState = {
+سند',
+      text: '  protocolConfig: {
+    messagingEnabled: true,
+    callingEnabled: true
+  },
+  maintenance: {
+    enabled: false,
+    messageAr: ''
+  },
+  messages: [
+    {
+      id: 'msg-init-1',
+      threadId: 'general',
+      senderId: 'SANAD-HUB',
+      senderName: 'منظومة
+ مرحباً بك في بروتوكول سند للتواصل الآمن والراديو الدولي.',
+      createdAt: new Date().toISOString()
+    }
+  ],
+  callSignals: [],
+  smartPoll: {
+    id: 'poll-sanad-1',
+    questionAr: 'ما القناة أو الخدمة التي تفضل تطويرها أولاً في منظومة سند؟',
+    options: [
+      { id: 'opt-radio', labelAr: 'راديو سند الدولي (24/7)', votes: 12 },
+f');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Refer      { id: 'opt-chat', labelAr: 'المحادثات والمكالمات المشفرة', votes: 18 },
+      { id: 'opt-travel', labelAr: 'مكتب السفر والخدمات الذكية', votes: 7 }
+    ]
+  }
+};
+
 app.disable('x-powered-by');
-app.use(express.json({ limit: '512kb' }));
+app.use(express.json({ limit: '5mb' }));
 
 // رؤوس أمان أساسية
 app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-typeof fwd === 'string' && fwd.trim()) {
-    retu  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Content-Type-Options', 'nosni
+frer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
 
 function getClientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
-  if 
-(rn fwd.split(',')[0].trim();
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
   }
   return req.socket?.remoteAddress || 'unknown';
 }
@@ -87,8 +125,7 @@ function isRateLimited(req, res, next) {
   if (current.count > RATE_LIMIT_MAX_PER_WINDOW) {
     return res.status(429).json({
       ok: false,
-      er
-ror: 'RATE_LIMITED',
+      error: 'RATE_LIMITED',
       message: 'تم تجاوز الحد المسموح للطلبات مؤقتاً، يرجى المحاولة بعد قليل.'
     });
   }
@@ -96,11 +133,12 @@ ror: 'RATE_LIMITED',
 }
 
 function toAsciiDigits(input) {
-  return String(input || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+  return String(input || '').
+replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
 }
 
 function generateOtpCode() {
- suffix = String(crypto.randomInt(0, maxVal)).p  return String(crypto.randomInt(1000, 10000));
+  return String(crypto.randomInt(1000, 10000));
 }
 
 function generate88CardNumber(tier) {
@@ -109,10 +147,10 @@ function generate88CardNumber(tier) {
 
   for (let i = 0; i < 300; i += 1) {
     const maxVal = 10 ** suffixLen;
-    cons
-tadStart(suffixLen, '0');
+    const suffix = String(crypto.randomInt(0, maxVal)).padStart(suffixLen, '0');
     const candidate = `${prefix}${suffix}`.slice(0, 8);
-    if (/^88\d{6}$/.test(candidate) && !reservedCards.has(candidate)) {
+ction resolveHtmlFile(filename) {
+  const publicCandidate = path.join(P    if (/^88\d{6}$/.test(candidate) && !reservedCards.has(candidate)) {
       reservedCards.add(candidate);
       return candidate;
     }
@@ -120,8 +158,7 @@ tadStart(suffixLen, '0');
 
   const fallback = `${prefix}${String(Date.now()).slice(-suffixLen)}`.slice(0, 8);
   reservedCards.add(fallback);
-: 'SANAD-HUB',
-     return fallback;
+  return fallback;
 }
 
 function buildSessionKey(email, phone) {
@@ -130,12 +167,20 @@ function buildSessionKey(email, phone) {
   return `${cleanEmail}|${cleanPhone}`;
 }
 
+fu
+nUBLIC_DIR, filename);
+  const rootCandidate = path.join(ROOT_DIR, filename);
+  if (fs.existsSync(publicCandidate)) return publicCandidate;
+  if (fs.existsSync(rootCandidate)) return rootCandidate;
+  return null;
+}
+
 // فحص جاهزية الخادم
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
-    servic
-e timestamp: new Date().toISOString(),
+    service: 'SANAD-HUB',
+    timestamp: new Date().toISOString(),
     reservedCount: reservedCards.size
   });
 });
@@ -143,12 +188,14 @@ e timestamp: new Date().toISOString(),
 // طلب أو تجديد رمز تحقق لمدة 5 دقائق
 app.post('/api/auth/request-otp', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const email = String(body.email || '').trim();
-  const phone = toAsciiDigits(body.phone || '').trim();
- = generateOtpCode();
-  const expiresAt = Date.now() + OTP_TTL_MS;
+,
+    expiresAt,
+    attempts: 0
+  });
 
-  otpSessions.set(  const channel = ['email', 'phone_msg', 'sms', 'central_call'].includes(body.channel)
+  // ملا  const email = String(body.email || '').trim();
+  const phone = toAsciiDigits(body.phone || '').trim();
+  const channel = ['email', 'phone_msg', 'sms', 'central_call'].includes(body.channel)
     ? body.channel
     : 'email';
 
@@ -161,15 +208,13 @@ app.post('/api/auth/request-otp', isRateLimited, (req, res) => {
   }
 
   const sessionKey = buildSessionKey(email, phone);
-  const cod
-esessionKey, {
-    code,
-    channel,
-    expiresAt,
-    attempts: 0
-  });
+  const code = generateOtpCode();
+  const expiresAt = Date.now() + OTP_TTL_MS;
 
-  // ملاحظة: في الإنتاج يُرسل الكود عبر مزود بريد أو رسالة أو سنترال، ولا يُعاد في جسم الاستجابة
+  otpSessions.set(sessionKey, {
+    code,
+    channe
+lحظة: في الإنتاج يُرسل الكود عبر مزود بريد أو رسالة أو سنترال، ولا يُعاد في جسم الاستجابة
   return res.json({
     ok: true,
     channel,
@@ -181,24 +226,26 @@ esessionKey, {
 // التحقق من الكود وإصدار بطاقة 88 المكونة من 8 خانات
 app.post('/api/auth/verify-card', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
- التحقق أولاً.'
-    });
-  }
-
-  if (Date.now() >   const email = String(body.email || '').trim();
+  const email = String(body.email || '').trim();
   const phone = toAsciiDigits(body.phone || '').trim();
   const code = toAsciiDigits(body.code || '').replace(/\D/g, '');
   const tier = TIER_PREFIXES[body.tier] ? body.tier : 'POP';
 
   const sessionKey = buildSessionKey(email, phone);
-  const session = otpSessions.get(sessionKey);
+
+  }
+
+  if (!/^\d{4}$/.test(code) || code !==   const session = otpSessions.get(sessionKey);
 
   if (!session) {
     return res.status(400).json({
       ok: false,
       error: 'OTP_NOT_FOUND',
-      message: 'يرجى طلب رم
-زsession.expiresAt) {
+      message: 'يرجى طلب رمز التحقق أولاً.'
+    });
+  }
+
+  if (Date.now() > session.expiresAt) {
     otpSessions.delete(sessionKey);
     return res.status(400).json({
       ok: false,
@@ -213,12 +260,10 @@ app.post('/api/auth/verify-card', isRateLimited, (req, res) => {
       ok: false,
       error: 'TOO_MANY_ATTEMPTS',
       message: 'تم تجاوز محاولات التحقق المسموحة، يرجى طلب رمز جديد.'
-    });
-  }
-
-  if (!/^\d{4}$/.test(code) || code !== session.code) {
+    })
+;session.code) {
     session.attempts += 1;
-floor((Date.now() - radioBroadcas    return res.status(400).json({
+    return res.status(400).json({
       ok: false,
       error: 'INVALID_OTP',
       message: 'رمز التحقق غير صحيح.'
@@ -227,6 +272,13 @@ floor((Date.now() - radioBroadcas    return res.status(400).json({
 
   otpSessions.delete(sessionKey);
   const cardNumber = generate88CardNumber(tier);
+  activeCards.set(cardNumber, {
+    cardNumber,
+    subscriberName: `مشترك ${cardNumber}`,
+    tier,
+    segment: tier === 'VIP' ? 'VIP' : 'STANDARD',
+    active: true
+  });
 
   return res.json({
     ok: true,
@@ -236,16 +288,158 @@ floor((Date.now() - radioBroadcas    return res.status(400).json({
   });
 });
 
+// التحقق من بطاقة المشترك في واجهة العملاء (/client)
+app.post('/api/cards/verify', isRateLimited, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+) {
+    return res.status(404).json({
+      ok: false,
+      erro  const cardNumber = toAsciiDigits(body.cardNumber || '').trim();
+
+  if (!cardNumber) {
+    return res.status(400).json({
+      ok: false,
+      error: 'يرجى إدخال رقم البطاقة.'
+    });
+  }
+
+  let card = activeCards.get(cardNumber);
+  if (!card && /^88\d{6}$/.test(cardNumber)) {
+    const inferredTier = cardNumber.startsWith('8888')
+      ? 'VIP'
+      : (cardNumber.startsWith('888') ? 'T3' : (cardNumber.startsWith('882') ? 'BET' : 'POP'));
+    card = {
+      cardNumber,
+      subscriberName: `مشترك ${cardNumber}`,
+      tier: inferredTier,
+      segment: inferredTier === 'VIP' ? 'VIP' : 'STANDARD',
+      active: true
+    };
+    activeCards.set(cardNumber, card);
+    reservedCards.add(cardNumber);
+  }
+
+  if (!car
+dr: 'رقم البطاقة غير مسجل أو غير مفعّل.'
+    });
+  }
+
+  return res.json({
+    ok: true,
+    card
+  });
+});
+
+// قراءة حالة البروتوكول والرسائل والاستطلاع
+app.get('/api/state', (req, res) => {
+  return res.json({
+    ok: true,
+    protocolConfig: clientHubState.protocolConfig,
+    maintenance: clientHubState.maintenance,
+    messages: clientHubState.messages.slice(-120),
+    smartPoll: clientHubState.smartPoll
+  });
+});
+
+// إرسال رسالة أو مرفق أو طلب سفر
+app.post('/api/messages/send', isRateLimited, (req, res) => {
+  if (!clientHubState.protocolConfig.messagingEnabled) {
+    return res.status(403).json({
+      ok: false,
+      error: 'المراسلة متوقفة مؤقتاً من الإدارة.'
+    });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const threadId = String(body.threadId || 'general').trim() || 'general';
+bState.messages.length > 300) {
+    clientHubState.messages.splice(0,   const senderId = String(body.senderId || 'guest').trim() || 'guest';
+  const senderName = String(body.senderName || senderId).trim() || senderId;
+  const text = String(body.text || '').trim();
+  const attachmentUrl = String(body.attachmentUrl || '').trim();
+  const attachmentName = String(body.attachmentName || '').trim();
+  const attachmentType = String(body.attachmentType || '').trim();
+
+  if (!text && !attachmentUrl) {
+    return res.status(400).json({
+      ok: false,
+      error: 'الرسالة أو المرفق فارغ.'
+    });
+  }
+
+  const msg = {
+    id: `msg-${Date.now()}-${crypto.randomInt(100, 999)}`,
+    threadId,
+    senderId,
+    senderName,
+    text,
+    ...(attachmentUrl ? { attachmentUrl, attachmentName, attachmentType } : {}),
+    createdAt: new Date().toISOString()
+  };
+
+  clientHubState.messages.push(msg);
+  if (clientH
+uclientHubState.messages.length - 300);
+  }
+
+  return res.json({
+    ok: true,
+    message: msg
+  });
+});
+
+// إرسال إشارة مكالمة
+app.post('/api/calls/signal', isRateLimited, (req, res) => {
+  if (!clientHubState.protocolConfig.callingEnabled) {
+    return res.status(403).json({
+      ok: false,
+      error: 'المكالمات متوقفة مؤقتاً من الإدارة.'
+    });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const signal = {
+    id: `call-${Date.now()}`,
+    from: String(body.from || '').trim(),
+    to: String(body.to || '').trim(),
+    callKind: body.callKind === 'video' ? 'video' : 'audio',
+    action: body.action === 'end' ? 'end' : 'start',
+    createdAt: new Date().toISOString()
+  };
+
+  clientHubState.callSignals.push(signal);
+  if (clientHubState.callSignals.length > 100) {
+    clientHubState.callSignals.splice(0, clientHubState.callSignals.length - 100);
+  }
+
+  return res.json({
+le: radioBroa    ok: true,
+    signal
+  });
+});
+
+// التصويت في الاستطلاع الذكي
+app.post('/api/poll/vote', isRateLimited, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const optionId = String(body.optionId || '').trim();
+  const target = clientHubState.smartPoll.options.find((o) => o.id === optionId);
+  if (!target) {
+    return res.status(404).json({ ok: false, error: 'خيار التصويت غير موجود.' });
+  }
+  target.votes = Number(target.votes || 0) + 1;
+  return res.json({ ok: true, smartPoll: clientHubState.smartPoll });
+});
+
 // قراءة ساعة البث الموحّدة وحالة القناة
 app.get('/api/radio/live-state', (req, res) => {
   const ch = String(req.query.ch || 'sanad-main-wave').trim() || 'sanad-main-wave';
-  const elapsedSec = Math.max(0, Math
-.tState.anchorStartedAt) / 1000));
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - radioBroadcastState.anchorStartedAt) / 1000));
   return res.json({
     ok: true,
     ch,
     positionSec: elapsedSec,
-    activeFile: radioBroadcastState.activeFile,
+    activeF
+idcastState.activeFile,
     anchorStartedAt: radioBroadcastState.anchorStartedAt,
     channelsCount: radioBroadcastState.channels.length
   });
@@ -266,10 +460,10 @@ app.post('/api/radio/playlist', isRateLimited, (req, res) => {
       country: String(ch?.country || 'دولي'),
       frequency: String(ch?.frequency || 'بث مباشر معتمد'),
       partnerName: String(ch?.partnerName || ch?.name || 'منظومة سند'),
-      enabled: ch?.enabled !== false,
+.writeUInt32LE(16, 16);
+  buffer.writ      enabled: ch?.enabled !== false,
       mode: String(ch?.mode || 'live-stream'),
-      continuous24x7: ch?.continuous24x7 !== 
-false,
+      continuous24x7: ch?.continuous24x7 !== false,
       status: String(ch?.status || 'live')
     }));
   }
@@ -292,15 +486,14 @@ false,
 function createFallbackWavBuffer(seconds = 2, sampleRate = 8000) {
   const numSamples = seconds * sampleRate;
   const dataSize = numSamples;
-eRate;
-    const tone = Math.sin(2 * Math.PI   const buffer = Buffer.alloc(44 + dataSize);
+  const buffer = Buffer.alloc(44 + dataSize);
 
   buffer.write('RIFF', 0);
   buffer.writeUInt32LE(36 + dataSize, 4);
   buffer.write('WAVE', 8);
   buffer.write('fmt ', 12);
-  buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
+  buffe
+reUInt16LE(1, 20); // PCM
   buffer.writeUInt16LE(1, 22); // Mono
   buffer.writeUInt32LE(sampleRate, 24);
   buffer.writeUInt32LE(sampleRate, 28);
@@ -310,9 +503,8 @@ eRate;
   buffer.writeUInt32LE(dataSize, 40);
 
   for (let i = 0; i < numSamples; i += 1) {
-    // نغمة هادئة جداً منخفضة المستوى لأغراض الاختبار
-    const t = i / samp
-l* 440 * t) * 6;
+    const t = i / sampleRate;
+    const tone = Math.sin(2 * Math.PI * 440 * t) * 6;
     buffer.writeUInt8(Math.max(0, Math.min(255, Math.round(128 + tone))), 44 + i);
   }
   return buffer;
@@ -328,10 +520,12 @@ app.get('/api/radio/stream', async (req, res) => {
     'snd-01': process.env.SANAD_RADIO_URL || '',
     'sanad-quran-makkah': process.env.MAKKAH_QURAN_URL || '',
     'quran-makkah': process.env.MAKKAH_QURAN_URL || '',
-    'qrn-02': process.env.MAKKAH_QURAN_URL || process.env.QURAN_LIVE_URL || '',
+d();
+          if (done) break;
+          if (value && !res.writableEnded) {
+      'qrn-02': process.env.MAKKAH_QURAN_URL || process.env.QURAN_LIVE_URL || '',
     'sanad-quran-cairo': process.env.CAIRO_QURAN_URL || '',
-   try { reader.cancel(); } catch (_) {}
-        });    'quran-cairo': process.env.CAIRO_QURAN_URL || ''
+    'quran-cairo': process.env.CAIRO_QURAN_URL || ''
   };
 
   const upstreamUrl = upstreamMap[ch] || '';
@@ -348,13 +542,12 @@ app.get('/api/radio/stream', async (req, res) => {
         res.setHeader('Cache-Control', 'no-store');
         const reader = upstreamRes.body.getReader();
         req.on('close', () => {
-      
- 
+          try { reader.cancel(); } catch (_) {}
+        });
+
         while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (value && !res.writableEnded) {
-            res.write(Buffer.from(value));
+          const { done, value } = await reader.re
+a          res.write(Buffer.from(value));
           }
         }
         return res.end();
@@ -375,19 +568,20 @@ if (fs.existsSync(PUBLIC_DIR)) {
 }
 app.use(express.static(ROOT_DIR, { index: false }));
 
-function resolveIndexHtml() {
-  const publicIndex = path.join(PUBLIC_DIR, 'index.html');
-  const rootIndex = path.join(ROOT_DIR, 'index.html');
-  if (fs.existsSync(publicIndex)) return publicIndex;
-  if (fs.existsSync(rootIndex)) return rootIndex;
-  return null;
-}
+// مسارات مباشرة لصفحة العملاء إذا كانت متوفرة
+app.get('/client', (req, res) => {
+  const clientFile = resolveHtmlFile('client.html');
+  if (clientFile) return res.sendFile(clientFile);
+  const indexFile = resolveHtmlFile('index.html');
+  if (indexFile) return res.sendFile(indexFile);
+  return res.status(404).send('Client page not found');
+});
 
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
   }
-  const indexFile = resolveIndexHtml();
+  const indexFile = resolveHtmlFile('index.html');
   if (!indexFile) {
     return res.status(404).send('SANAD index.html not found');
   }
@@ -406,5 +600,4 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`SANAD server listening on port ${PORT}`);
-})
-;
+});

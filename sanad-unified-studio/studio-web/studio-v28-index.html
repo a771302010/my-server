@@ -1,13 +1,15 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
+<!DOCTYPE html><html lang="ar" dir="rtl">
+-8" /><head>
+  <meta charset="UT
+F
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>استوديو سند الموحد</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+nts.googleapis.com" />
+  <link rel=  <title>استوديو سند الموحد</title>
+  <link rel="preconnect" href="https://f
+o"preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <style>
+8;
+        <style>
     :root {
       --bg: #0f172a;
       --surface: #1e293b;
@@ -16,13 +18,13 @@
       --text: #f1f5f9;
       --text-soft: #94a3b8;
       --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --success: #16a34a;
+      --primary-hover: #1d4e
+d--success: #16a34a;
       --danger: #dc2626;
       --radius: 14px;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
     }
 
@@ -31,8 +33,10 @@
       background: var(--bg);
       color: var(--text);
       font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
-      line-height: 1.75;
+ 12px;
+      background:      line-height: 1.75;
       font-size: 16px;
+      overflow-x: hidden;
     }
 
     .app-wrap {
@@ -46,8 +50,8 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      background: var(--surface);
+      gap
+: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 14px 18px;
@@ -64,6 +68,13 @@
       display: block;
       font-size: 0.85rem;
       color: var(--text-soft);
+22, 1    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     .status-chip {
@@ -73,7 +84,14 @@
       border-radius: 999px;
       background: rgba(22, 163, 74, 0.15);
       color: #86efac;
-      border: 1px solid rgba(22, 163, 74, 0.35);
+      border: 1px solid rgba
+(63, 74, 0.35);
+    }
+
+    .status-chip.warn {
+      background: rgba(217, 119, 6, 0.16);
+      color: #fde68a;
+      border-color: rgba(217, 119, 6, 0.4);
     }
 
     .tabs {
@@ -87,7 +105,8 @@
       font-family: inherit;
       font-size: 0.95rem;
       font-weight: 600;
-      padding: 10px 16px;
+r(--surface);
+      borde      padding: 10px 16px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -103,8 +122,8 @@
 
     .panel {
       display: none;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      background: v
+ar: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 18px;
     }
@@ -126,7 +145,8 @@
       font-family: inherit;
       font-size: 0.95rem;
       background: var(--surface-2);
-      color: var(--text);
+ 10px;
+      border: 1px       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 14px;
@@ -145,11 +165,21 @@
       font-size: 0.94rem;
       font-weight: 600;
       padding: 10px 16px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
+      border-radius
+:solid var(--border);
       background: var(--surface-2);
       color: var(--text);
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 0.85rem;
     }
 
     .btn-primary {
@@ -159,7 +189,8 @@
     }
 
     .btn-primary:hover {
-      background: var(--primary-hover);
+us: 12px;
+      border: 1px solid var(-      background: var(--primary-hover);
     }
 
     .btn-success {
@@ -180,8 +211,8 @@
       max-height: none;
       overflow-y: hidden;
       resize: vertical;
-      border-radius: 12px;
-      border: 1px solid var(--border);
+      border-rad
+i-border);
       background: #0b1220;
       color: #f8fafc;
       padding: 14px 16px;
@@ -202,7 +233,7 @@
       direction: rtl;
       text-align: right;
       min-height: 120px;
-    }
+rap;    }
 
     .editor-fullscreen {
       position: fixed;
@@ -230,8 +261,8 @@
 
     .file-item {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+      flex-wrap: 
+w      align-items: center;
       justify-content: space-between;
       gap: 10px;
       padding: 10px 14px;
@@ -257,7 +288,7 @@
       border-radius: 14px;
       white-space: pre-wrap;
       word-break: break-word;
-      font-size: 1rem;
+      .topbar-actions       font-size: 1rem;
     }
 
     .bubble-user {
@@ -287,7 +318,13 @@
       .panel {
         padding: 14px;
       }
-      .btn {
+{
+        width: 100%;
+لعملاء<      }
+      .topbar-actions .btn {
+        flex: 1;
+      }
+      .row .btn {
         width: 100%;
       }
       .tabs .tab-btn {
@@ -304,7 +341,12 @@
         <h1>استوديو سند الموحد</h1>
         <span>بيئة مستقلة لإدارة الملفات والأكواد والترحيل والمساعد الذكي</span>
       </div>
-      <div class="status-chip" id="serverStatus">جاري فحص السيرفر...</div>
+      <div class="topbar-actions">
+        <a class="btn btn-sm btn-success" href="/client" target="_blank" rel="noopener">فتح شاشة 
+ا/a>
+        <a class="btn btn-sm" href="/?nocache=1" target="_blank" rel="noopener">فحص الواجهة (/)</a>
+        <div class="status-chip" id="serverStatus">جاري فحص السيرفر...</div>
+      </div>
     </header>
 
     <nav class="tabs">
@@ -314,7 +356,7 @@
     </nav>
 
     <section class="panel active" id="filesTab">
-      <div class="row">
+احة عمل الاستوديو.</div      <div class="row">
         <input type="text" id="currentDirInput" placeholder="المسار الحالي (مثال: server أو studio-web)" />
         <button type="button" class="btn btn-primary" id="refreshFilesBtn">عرض المحتويات</button>
       </div>
@@ -323,7 +365,8 @@
         <button type="button" class="btn btn-success" id="createFolderBtn">إنشاء مجلد</button>
       </div>
       <div class="file-list" id="fileList"></div>
-      <div class="notice" id="filesNotice">إدارة ملفات ومجلدات مساحة عمل الاستوديو.</div>
+      <div class="notice" id="filesNotice">إدارة ملفات ومجلدات م
+س>
     </section>
 
     <section class="panel" id="editorTab">
@@ -340,7 +383,9 @@
         ></textarea>
 
         <div class="row" style="margin-top: 12px;">
-          <button type="button" class="btn btn-success" id="saveFileBtn">حفظ الملف</button>
+xt" id="ghBranchInput" placeholder="الفرع" value="main" />
+        </div>
+        <div clas          <button type="button" class="btn btn-success" id="saveFileBtn">حفظ الملف</button>
           <button type="button" class="btn" id="copyCodeBtn">نسخ الكود كاملاً</button>
           <button type="button" class="btn" id="downloadFileBtn">تنزيل الملف</button>
         </div>
@@ -350,9 +395,8 @@
         <div class="row">
           <input type="text" id="ghOwnerInput" placeholder="مالك المستودع" value="a771302010" />
           <input type="text" id="ghRepoInput" placeholder="اسم المستودع" value="my-server" />
-          <input type="text" id="ghBranchInput" placeholder="الفرع" value="main" />
-        </div>
-        <div class="row">
+          <input type="t
+es="row">
           <input type="password" id="ghTokenInput" placeholder="GitHub Token" />
           <input type="text" id="ghCommitInput" placeholder="وصف التحديث (Commit message)" />
           <button type="button" class="btn btn-primary" id="deployGithubBtn">ترحيل إلى المستودع</button>
@@ -368,7 +412,11 @@
 
       <textarea
         id="aiPromptInput"
-        class="auto-grow arabic-area"
+s}` };
+      }
+    }
+
+    document.qu        class="auto-grow arabic-area"
         placeholder="اكتب رسالتك أو الصق الكود هنا..."
       ></textarea>
 
@@ -386,7 +434,13 @@
       el.style.height = el.scrollHeight + "px";
     }
 
-    document.querySelectorAll("textarea.auto-grow").forEach((ta) => {
+    async function safeJson(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (_) {
+        return { ok: false, error: text || `HTTP ${res.stat
+uerySelectorAll("textarea.auto-grow").forEach((ta) => {
       ta.addEventListener("input", () => autoGrow(ta));
       autoGrow(ta);
     });
@@ -406,12 +460,19 @@
 
     async function checkHealth() {
       const chip = document.getElementById("serverStatus");
-      try {
-        const res = await fetch("/api/health");
-        const data = await res.json();
-        chip.textContent = data.ok ? "الاستوديو متصل ومستقل" : "تحقق من السيرفر";
+     const       try {
+        const res = await fetch("/api/health", { cache: "no-store" });
+        const data = await safeJson(res);
+        if (res.ok && data.ok) {
+          chip.textContent = "الاستوديو متصل ومستقل";
+          chip.classList.remove("warn");
+        } else {
+          chip.textContent = "تحقق من السيرفر";
+          chip.classList.add("warn");
+        }
       } catch (_) {
         chip.textContent = "وضع محلي / غير متصل بالسيرفر";
+        chip.classList.add("warn");
       }
     }
 
@@ -422,11 +483,12 @@
     async function loadFiles() {
       const dir = currentDirInput.value.trim();
       try {
-        const res = await fetch(`/api/studio/files?dir=${encodeURIComponent(dir)}`);
-        const data = await res.json();
+  
+ res = await fetch(`/api/studio/files?dir=${encodeURIComponent(dir)}`, { cache: "no-store" });
+        const data = await safeJson(res);
         fileListEl.innerHTML = "";
-        if (!data.ok || !data.items.length) {
-          filesNotice.textContent = "لا توجد ملفات أو مجلدات في هذا المسار بعد.";
+        if (!data.ok || !Array.isArray(data.items) || !data.items.length) {
+          filesNotice.textContent = data.error || "لا توجد ملفات أو مجلدات في هذا المسار بعد.";
           return;
         }
         filesNotice.textContent = `عدد العناصر: ${data.items.length}`;
@@ -438,7 +500,7 @@
           title.className = "file-name";
           title.textContent = `${item.type === "folder" ? "📁" : "📄"} ${item.name}`;
           title.addEventListener("click", () => {
-            if (item.type === "folder") {
+    delBtn.className = "btn btn-danger";            if (item.type === "folder") {
               currentDirInput.value = item.path;
               loadFiles();
             } else {
@@ -452,6 +514,7 @@
 
           if (item.type === "file") {
             const editBtn = document.createElement("button");
+            editBtn.type = "button";
             editBtn.className = "btn";
             editBtn.textContent = "فتح وتعديل";
             editBtn.addEventListener("click", () => openFileInEditor(item.path));
@@ -459,11 +522,16 @@
           }
 
           const delBtn = document.createElement("button");
-          delBtn.className = "btn btn-danger";
-          delBtn.textContent = "حذف";
+          delBtn.type = "button";
+     
+           delBtn.textContent = "حذف";
           delBtn.addEventListener("click", async () => {
-            await fetch(`/api/studio/delete?path=${encodeURIComponent(item.path)}`, { method: "DELETE" });
-            loadFiles();
+            try {
+              await fetch(`/api/studio/delete?path=${encodeURIComponent(item.path)}`, { method: "DELETE" });
+              loadFiles();
+            } catch (_) {
+              filesNotice.textContent = "تعذر حذف العنصر.";
+            }
           });
           actions.appendChild(delBtn);
 
@@ -477,14 +545,21 @@
     }
 
     async function openFileInEditor(filePath) {
-      const res = await fetch(`/api/studio/file?path=${encodeURIComponent(filePath)}`);
-      const data = await res.json();
-      if (data.ok) {
-        document.getElementById("filePathInput").value = data.path;
-        const editor = document.getElementById("codeEditor");
-        editor.value = data.content;
-        document.querySelector('[data-tab="editorTab"]').click();
-        autoGrow(editor);
+      try {
+        const res = await fetch(`/api/studio/file?path=${encodeURIComponent(filePath)}`, { cache: "no-store" });
+        const data = await safeJson(res);
+        if (data.ok) {
+eaders: { "Content-Type": "application/json" },
+          body: JSON.          document.getElementById("filePathInput").value = data.path;
+          const editor = document.getElementById("codeEditor");
+          editor.value = data.content || "";
+          document.querySelector('[data-tab="editorTab"]').click();
+          autoGrow(editor);
+        } else {
+          editorNotice.textContent = data.error || "تعذر فتح الملف.";
+        }
+      } catch (_) {
+        editorNotice.textContent = "تعذر قراءة الملف من الخادم.";
       }
     }
 
@@ -493,15 +568,19 @@
     document.getElementById("createFolderBtn").addEventListener("click", async () => {
       const folderPath = document.getElementById("newFolderInput").value.trim();
       if (!folderPath) return;
-      const res = await fetch("/api/studio/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "folder", path: folderPath }),
-      });
-      const data = await res.json();
-      filesNotice.textContent = data.message || data.error;
-      document.getElementById("newFolderInput").value = "";
-      loadFiles();
+      try {
+        const res = await fetch("/api/studio/save", {
+          method: "POST",
+          
+hstringify({ type: "folder", path: folderPath }),
+        });
+        const data = await safeJson(res);
+        filesNotice.textContent = data.message || data.error || "تم التنفيذ.";
+        document.getElementById("newFolderInput").value = "";
+        loadFiles();
+      } catch (_) {
+        filesNotice.textContent = "تعذر إنشاء المجلد.";
+      }
     });
 
     const editorContainer = document.getElementById("editorContainer");
@@ -514,32 +593,50 @@
       autoGrow(document.getElementById("codeEditor"));
     });
 
-    document.getElementById("saveFileBtn").addEventListener("click", async () => {
+    async function saveCurrentFile() {
       const pathVal = document.getElementById("filePathInput").value.trim();
-      const contentVal = document.getElementById("codeEditor").value;
+eBtn").addEventListener("click", async () => {
+      const code = doc      const contentVal = document.getElementById("codeEditor").value;
       if (!pathVal) {
         editorNotice.textContent = "يرجى كتابة اسم ومسار الملف أولاً.";
         return;
       }
-      const res = await fetch("/api/studio/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "file", path: pathVal, content: contentVal }),
-      });
-      const data = await res.json();
-      editorNotice.textContent = data.message || data.error;
-      loadFiles();
+      try {
+        const res = await fetch("/api/studio/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "file", path: pathVal, content: contentVal }),
+        });
+        const data = await safeJson(res);
+        editorNotice.textContent = data.message || data.error || "تم حفظ الملف.";
+        loadFiles();
+      } catch (_) {
+        editorNotice.textContent = "تعذر حفظ الملف.";
+      }
+    }
+
+    document.getElementById("saveFileBtn").addEventListener("click", saveCurrentFile);
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveCurrentFile();
+      }
     });
 
-    document.getElementById("copyCodeBtn").addEventListener("click", async () => {
-      const code = document.getElementById("codeEditor").value;
-      await navigator.clipboard.writeText(code);
-      editorNotice.textContent = "تم نسخ الكود كاملاً إلى الحافظة.";
+    document.getElementById("copyCo
+dument.getElementById("codeEditor").value;
+      try {
+        await navigator.clipboard.writeText(code);
+        editorNotice.textContent = "تم نسخ الكود كاملاً إلى الحافظة.";
+      } catch (_) {
+        editorNotice.textContent = "تعذر النسخ التلقائي؛ يمكنك التحديد والنسخ يدوياً.";
+      }
     });
 
     document.getElementById("downloadFileBtn").addEventListener("click", () => {
       const pathVal = document.getElementById("filePathInput").value.trim() || "file.txt";
-      const fileName = pathVal.split("/").pop();
+      const fileName = pathVal.split("/").pop() || "file.txt";
       const blob = new Blob([document.getElementById("codeEditor").value], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -552,7 +649,10 @@
     document.getElementById("deployGithubBtn").addEventListener("click", async () => {
       const owner = document.getElementById("ghOwnerInput").value.trim();
       const repo = document.getElementById("ghRepoInput").value.trim();
-      const branch = document.getElementById("ghBranchInput").value.trim() || "main";
+"aiPromptInput");
+    const sendAiBtn = document.getElementById("sendAiBtn");
+
+    fu      const branch = document.getElementById("ghBranchInput").value.trim() || "main";
       const token = document.getElementById("ghTokenInput").value.trim();
       const filePath = document.getElementById("filePathInput").value.trim();
       const content = document.getElementById("codeEditor").value;
@@ -565,18 +665,16 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ owner, repo, branch, token, filePath, content, commitMessage }),
         });
-        const data = await res.json();
-        editorNotice.textContent = data.message || data.error;
+        const data = await safeJson(res);
+        editorNotice.textContent = data.message || data.error || "اكتملت عملية الترحيل.";
       } catch (_) {
         editorNotice.textContent = "تعذر الاتصال بالسيرفر لإتمام الترحيل.";
       }
     });
 
     const chatStream = document.getElementById("chatStream");
-    const aiPromptInput = document.getElementById("aiPromptInput");
-    const sendAiBtn = document.getElementById("sendAiBtn");
-
-    function appendBubble(text, who) {
+    const aiPromptInput = document.getElementById
+(nction appendBubble(text, who) {
       const div = document.createElement("div");
       div.className = `bubble bubble-${who}`;
       div.textContent = text;
@@ -604,8 +702,8 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ message: msg, history }),
         });
-        const data = await res.json();
-        appendBubble(data.ok ? data.reply : data.error || "تعذر الرد حالياً.", "ai");
+        const data = await safeJson(res);
+        appendBubble(data.ok ? data.reply : (data.error || "تعذر الرد حالياً."), "ai");
       } catch (_) {
         appendBubble("تعذر الاتصال بالسيرفر.", "ai");
       } finally {

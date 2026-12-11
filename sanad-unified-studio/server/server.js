@@ -1,4 +1,5 @@
 'use strict';
+
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -13,6 +14,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const ROOT_DIR = __dirname;
 const REPO_ROOT = path.resolve(ROOT_DIR, '..', '..');
+const REPO_PUBLIC_DIR = path.join(REPO_ROOT, 'public');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const BACKUPS_DIR = path.join(REPO_ROOT, 'sanad-backups');
 const STORE_FILE_PATH = path.resolve(
@@ -262,10 +264,15 @@ loadStoreFromDisk();
 // 3. الوحدات الاختيارية والصلاحيات وحالة التشغيل
 // ============================================================================
 const onboardingCandidates = [
+  path.join(REPO_PUBLIC_DIR, 'client.html'),
+  path.join(REPO_ROOT, 'client.html'),
   path.join(PUBLIC_DIR, 'client.html'),
   path.join(ROOT_DIR, 'client.html'),
+  path.join(REPO_PUBLIC_DIR, 'onboarding.html'),
   path.join(PUBLIC_DIR, 'onboarding.html'),
   path.join(ROOT_DIR, 'onboarding.html'),
+  path.join(REPO_PUBLIC_DIR, 'index.html'),
+  path.join(REPO_ROOT, 'index.html'),
   path.join(PUBLIC_DIR, 'index.html'),
   path.join(ROOT_DIR, 'index.html')
 ];
@@ -291,6 +298,15 @@ const selfTestCandidates = [
   path.join(REPO_ROOT, 'sanad-guard', 'self-test.js'),
   path.join(ROOT_DIR, 'sanad-guard', 'self-test.js')
 ];
+
+function findFirstExistingFile(candidates) {
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
 
 function loadOptionalModule(relCandidates, exportName) {
   for (const candidate of relCandidates) {
@@ -341,12 +357,7 @@ function isAuthorizedAdmin(req, body = {}) {
 }
 
 function getResolvedStudioPath() {
-  for (const candidate of studioCandidates) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return candidate;
-    }
-  }
-  return null;
+  return findFirstExistingFile(studioCandidates);
 }
 
 function getRuntimeFlags() {
@@ -529,12 +540,14 @@ function resolveHtmlFile(filename) {
   if (!safeName || safeName !== filename) return null;
 
   const candidateDirs = [
+    REPO_PUBLIC_DIR,
     PUBLIC_DIR,
     ROOT_DIR,
     path.resolve(ROOT_DIR, 'studio-web'),
     path.resolve(ROOT_DIR, '..', 'public'),
     path.resolve(ROOT_DIR, '..'),
-    path.resolve(ROOT_DIR, '..', 'studio-web')
+    path.resolve(ROOT_DIR, '..', 'studio-web'),
+    REPO_ROOT
   ];
 
   for (const dir of candidateDirs) {
@@ -1636,21 +1649,31 @@ app.get('/studio', (req, res) => {
 });
 
 app.get(['/client', '/client/'], (req, res) => {
-  const clientFile = resolveHtmlFile('client.html') || resolveHtmlFile('index.html');
+  const clientFile = findFirstExistingFile([
+    path.join(REPO_PUBLIC_DIR, 'client.html'),
+    path.join(REPO_ROOT, 'client.html'),
+    path.join(PUBLIC_DIR, 'client.html'),
+    path.join(ROOT_DIR, 'client.html'),
+    path.join(REPO_PUBLIC_DIR, 'index.html'),
+    path.join(PUBLIC_DIR, 'index.html'),
+    path.join(ROOT_DIR, 'index.html')
+  ]);
   if (clientFile) return sendHtmlNoCache(res, clientFile);
   return res.status(200).type('html').send(buildSanadBrandHtml());
 });
 
 app.get(['/', '/onboarding', '/onboarding/*'], (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  for (const candidate of onboardingCandidates) {
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return res.sendFile(candidate);
-    }
+  const targetFile = findFirstExistingFile(onboardingCandidates);
+  if (targetFile) {
+    return sendHtmlNoCache(res, targetFile);
   }
   return res.status(200).send(buildSanadBrandHtml());
 });
 
+if (fs.existsSync(REPO_PUBLIC_DIR)) {
+  app.use(express.static(REPO_PUBLIC_DIR, { index: false }));
+}
 if (fs.existsSync(PUBLIC_DIR)) {
   app.use(express.static(PUBLIC_DIR, { index: false }));
 }
@@ -1660,7 +1683,14 @@ app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
   }
-  const indexFile = resolveHtmlFile('client.html') || resolveHtmlFile('index.html');
+  const indexFile = findFirstExistingFile([
+    path.join(REPO_PUBLIC_DIR, 'client.html'),
+    path.join(PUBLIC_DIR, 'client.html'),
+    path.join(ROOT_DIR, 'client.html'),
+    path.join(REPO_PUBLIC_DIR, 'index.html'),
+    path.join(PUBLIC_DIR, 'index.html'),
+    path.join(ROOT_DIR, 'index.html')
+  ]);
   if (!indexFile) {
     return res.status(200).type('html').send(buildSanadBrandHtml());
   }

@@ -137,7 +137,8 @@
     }
 
     input[type="text"],
-    input[type="password"] {
+    input[type="password"],
+    select {
       font-family: inherit;
       font-size: 0.95rem;
       background: var(--surface-2);
@@ -150,7 +151,8 @@
     }
 
     input:focus,
-    textarea:focus {
+    textarea:focus,
+    select:focus {
       outline: 2px solid var(--primary);
       border-color: transparent;
     }
@@ -353,10 +355,11 @@
     <header class="topbar">
       <div class="brand">
         <h1>استوديو سند الموحد</h1>
-        <span>بيئة مستقلة لإدارة الملفات والأكواد والترحيل والمساعد الذكي</span>
+        <span>بيئة مستقلة لإدارة ملفات الاستوديو ونظام سند الأساسي (Index / Client) والترحيل</span>
       </div>
       <div class="topbar-actions">
-        <a class="btn btn-sm btn-success" href="/client" target="_blank" rel="noopener">فتح شاشة العملاء</a>
+        <a class="btn btn-sm btn-success" href="/sanad" target="_blank" rel="noopener">فتح نظام سند (Index)</a>
+        <a class="btn btn-sm btn-success" href="/client" target="_blank" rel="noopener">فتح شاشة العملاء (Client)</a>
         <a class="btn btn-sm" href="/?nocache=1" target="_blank" rel="noopener">فحص الواجهة (/)</a>
         <div class="status-chip" id="serverStatus">جاري فحص السيرفر...</div>
       </div>
@@ -370,8 +373,13 @@
 
     <section class="panel active" id="filesTab">
       <div class="row">
-        <input type="text" id="currentDirInput" placeholder="المسار الحالي (مثال: server أو studio-web أو public)" />
+        <select id="storageScopeSelect" aria-label="وجهة التخزين">
+          <option value="studio" selected>ملفات الاستوديو (Studio Workspace)</option>
+          <option value="sanad">النظام الأساسي لسند (Sanad Core — Index / Client)</option>
+        </select>
+        <input type="text" id="currentDirInput" placeholder="المسار الحالي (مثال: public أو components أو اتركه فارغاً)" />
         <button type="button" class="btn btn-primary" id="refreshFilesBtn">عرض المحتويات</button>
+        <button type="button" class="btn btn-success" id="publishCoreBtn">تجهيز رفع Index و Client للنظام الأساسي</button>
       </div>
 
       <div class="row">
@@ -388,13 +396,17 @@
 
       <div class="queue-box" id="pickedQueue"></div>
       <div class="file-list" id="fileList"></div>
-      <div class="notice" id="filesNotice">إدارة ملفات ومجلدات مساحة عمل الاستوديو.</div>
+      <div class="notice" id="filesNotice">اختر الوجهة: «ملفات الاستوديو» لحفظ ملفات الاستوديو، أو «النظام الأساسي لسند» لرفع index.html و client.html.</div>
     </section>
 
     <section class="panel" id="editorTab">
       <div id="editorContainer">
         <div class="row">
-          <input type="text" id="filePathInput" placeholder="اسم ومسار الملف (مثال: sanad-unified-studio/server/server.js)" />
+          <select id="editorScopeSelect" aria-label="وجهة الملف في المحرر">
+            <option value="studio" selected>ملفات الاستوديو (Studio Workspace)</option>
+            <option value="sanad">النظام الأساسي لسند (Sanad Core — index.html / client.html)</option>
+          </select>
+          <input type="text" id="filePathInput" placeholder="اسم ومسار الملف (مثال: index.html أو client.html)" />
           <button type="button" class="btn" id="toggleFullscreenBtn">تكبير المحرر لملء الشاشة</button>
         </div>
 
@@ -497,6 +509,8 @@
     }
 
     const fileListEl = document.getElementById("fileList");
+    const storageScopeSelect = document.getElementById("storageScopeSelect");
+    const editorScopeSelect = document.getElementById("editorScopeSelect");
     const currentDirInput = document.getElementById("currentDirInput");
     const filesNotice = document.getElementById("filesNotice");
     const pickedQueueEl = document.getElementById("pickedQueue");
@@ -504,6 +518,10 @@
     const dirFileInput = document.getElementById("dirFileInput");
 
     let pickedEntries = [];
+
+    function getActiveScope() {
+      return storageScopeSelect.value === "sanad" ? "sanad" : "studio";
+    }
 
     function joinCleanPath(baseDir, relPath) {
       const cleanBase = String(baseDir || "").trim().replace(/^\/+|\/+$/g, "");
@@ -540,7 +558,7 @@
         const info = document.createElement("div");
         const nameSpan = document.createElement("div");
         nameSpan.className = "file-name";
-        nameSpan.textContent = `📄 ${entry.targetPath}`;
+        nameSpan.textContent = `📄 [${entry.scope === "sanad" ? "نظام سند" : "الاستوديو"}] ${entry.targetPath}`;
 
         const metaSpan = document.createElement("div");
         metaSpan.className = "file-meta";
@@ -567,6 +585,7 @@
     function queueSelectedFiles(fileList, isFolder) {
       const files = Array.from(fileList || []);
       if (!files.length) return;
+      const scope = getActiveScope();
       const baseDir = currentDirInput.value.trim();
 
       files.forEach((file) => {
@@ -576,13 +595,14 @@
 
         pickedEntries.push({
           file,
+          scope,
           targetPath,
           size: Number(file.size || 0)
         });
       });
 
       renderPickedQueue();
-      filesNotice.textContent = `تمت إضافة ${files.length} ملف إلى قائمة الرفع. اضغط «رفع المحدد إلى الخادم» للتنفيذ.`;
+      filesNotice.textContent = `تمت إضافة ${files.length} ملف إلى قائمة الرفع (${scope === "sanad" ? "النظام الأساسي لسند" : "ملفات الاستوديو"}). اضغط «رفع المحدد إلى الخادم».`;
     }
 
     document.getElementById("pickFilesBtn").addEventListener("click", () => {
@@ -625,6 +645,7 @@
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              scope: entry.scope,
               type: "file",
               path: entry.targetPath,
               encoding: "base64",
@@ -649,16 +670,17 @@
     });
 
     async function loadFiles() {
+      const scope = getActiveScope();
       const dir = currentDirInput.value.trim();
       try {
-        const res = await fetch(`/api/studio/files?dir=${encodeURIComponent(dir)}`, { cache: "no-store" });
+        const res = await fetch(`/api/studio/files?scope=${encodeURIComponent(scope)}&dir=${encodeURIComponent(dir)}`, { cache: "no-store" });
         const data = await safeJson(res);
         fileListEl.innerHTML = "";
         if (!data.ok || !Array.isArray(data.items) || !data.items.length) {
-          filesNotice.textContent = data.error || "لا توجد ملفات أو مجلدات في هذا المسار بعد.";
+          filesNotice.textContent = data.error || `لا توجد ملفات أو مجلدات في ${scope === "sanad" ? "النظام الأساسي لسند" : "ملفات الاستوديو"} حالياً.`;
           return;
         }
-        filesNotice.textContent = `عدد العناصر: ${data.items.length}`;
+        filesNotice.textContent = `الوجهة: ${scope === "sanad" ? "النظام الأساسي لسند" : "ملفات الاستوديو"} — عدد العناصر: ${data.items.length}`;
         data.items.forEach((item) => {
           const row = document.createElement("div");
           row.className = "file-item";
@@ -671,7 +693,7 @@
               currentDirInput.value = item.path;
               loadFiles();
             } else {
-              openFileInEditor(item.path);
+              openFileInEditor(item.path, scope);
             }
           });
 
@@ -684,7 +706,7 @@
             editBtn.type = "button";
             editBtn.className = "btn btn-sm";
             editBtn.textContent = "فتح وتعديل";
-            editBtn.addEventListener("click", () => openFileInEditor(item.path));
+            editBtn.addEventListener("click", () => openFileInEditor(item.path, scope));
             actions.appendChild(editBtn);
           }
 
@@ -694,7 +716,7 @@
           delBtn.textContent = "حذف";
           delBtn.addEventListener("click", async () => {
             try {
-              await fetch(`/api/studio/delete?path=${encodeURIComponent(item.path)}`, { method: "DELETE" });
+              await fetch(`/api/studio/delete?scope=${encodeURIComponent(scope)}&path=${encodeURIComponent(item.path)}`, { method: "DELETE" });
               loadFiles();
             } catch (_) {
               filesNotice.textContent = "تعذر حذف العنصر.";
@@ -711,11 +733,13 @@
       }
     }
 
-    async function openFileInEditor(filePath) {
+    async function openFileInEditor(filePath, scope) {
+      const targetScope = scope || getActiveScope();
       try {
-        const res = await fetch(`/api/studio/file?path=${encodeURIComponent(filePath)}`, { cache: "no-store" });
+        const res = await fetch(`/api/studio/file?scope=${encodeURIComponent(targetScope)}&path=${encodeURIComponent(filePath)}`, { cache: "no-store" });
         const data = await safeJson(res);
         if (data.ok) {
+          editorScopeSelect.value = targetScope;
           document.getElementById("filePathInput").value = data.path;
           const editor = document.getElementById("codeEditor");
           editor.value = data.content || "";
@@ -729,16 +753,28 @@
       }
     }
 
+    storageScopeSelect.addEventListener("change", loadFiles);
     document.getElementById("refreshFilesBtn").addEventListener("click", loadFiles);
 
+    document.getElementById("publishCoreBtn").addEventListener("click", () => {
+      storageScopeSelect.value = "sanad";
+      editorScopeSelect.value = "sanad";
+      currentDirInput.value = "";
+      document.getElementById("filePathInput").value = "index.html";
+      loadFiles();
+      document.querySelector('[data-tab="editorTab"]').click();
+      editorNotice.textContent = "تمت تهيئة المحرر للنظام الأساسي لسند (sanad-core/index.html) — ويمكنك حفظ index.html أو client.html مباشرة أو ترحيلهما إلى GitHub.";
+    });
+
     document.getElementById("createFolderBtn").addEventListener("click", async () => {
+      const scope = getActiveScope();
       const folderPath = document.getElementById("newFolderInput").value.trim();
       if (!folderPath) return;
       try {
         const res = await fetch("/api/studio/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "folder", path: folderPath }),
+          body: JSON.stringify({ scope, type: "folder", path: folderPath }),
         });
         const data = await safeJson(res);
         filesNotice.textContent = data.message || data.error || "تم التنفيذ.";
@@ -760,21 +796,24 @@
     });
 
     async function saveCurrentFile() {
+      const scope = editorScopeSelect.value === "sanad" ? "sanad" : "studio";
       const pathVal = document.getElementById("filePathInput").value.trim();
       const contentVal = document.getElementById("codeEditor").value;
       if (!pathVal) {
-        editorNotice.textContent = "يرجى كتابة اسم ومسار الملف أولاً.";
+        editorNotice.textContent = "يرجى كتابة اسم ومسار الملف أولاً (مثال: index.html أو client.html).";
         return;
       }
       try {
         const res = await fetch("/api/studio/save", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "file", path: pathVal, content: contentVal }),
+          body: JSON.stringify({ scope, type: "file", path: pathVal, content: contentVal }),
         });
         const data = await safeJson(res);
         editorNotice.textContent = data.message || data.error || "تم حفظ الملف.";
-        loadFiles();
+        if (storageScopeSelect.value === scope) {
+          loadFiles();
+        }
       } catch (_) {
         editorNotice.textContent = "تعذر حفظ الملف.";
       }

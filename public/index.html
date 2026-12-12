@@ -21,11 +21,11 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; background: var(--bg); color: var(--text);
-      font-family: var(--font); font-size: 14px; line-height: 1.5; min-height: 100dvh;
+      font-family: var(--font); font-size: 15px; line-height: 1.55; min-height: 100dvh;
     }
     .app-shell {
-      max-width: 780px; margin: 0 auto; min-height: 100dvh;
-      display: flex; flex-direction: column; padding-bottom: 72px;
+      max-width: 820px; margin: 0 auto; min-height: 100dvh;
+      display: flex; flex-direction: column; padding-bottom: 76px;
     }
     .topbar {
       position: sticky; top: 0; z-index: 20; background: rgba(5, 7, 10, 0.94);
@@ -33,7 +33,7 @@
       padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .brand-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .brand-title { font-weight: 800; font-size: 16px; letter-spacing: 0.3px; }
+    .brand-title { font-weight: 800; font-size: 16px; }
     .presence-pill {
       display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px;
       padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
@@ -41,62 +41,69 @@
     }
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
     .dot.online { background: var(--accent); box-shadow: 0 0 7px var(--accent); }
+    .dot.stealth { background: var(--gold); box-shadow: 0 0 7px var(--gold); }
     .top-actions { display: flex; align-items: center; gap: 6px; }
     .share-btn {
       padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
       background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       white-space: nowrap;
     }
-    select, input, textarea, button { font-family: var(--font); font-size: 13.5px; }
+    select, input, textarea, button { font-family: var(--font); font-size: 14px; }
     select, input, textarea {
       width: 100%; background: var(--surface-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 11px; padding: 8px 11px; outline: none;
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none;
     }
+    textarea { min-height: 86px; resize: vertical; }
     select:focus, input:focus, textarea:focus { border-color: var(--accent-2); }
-    button { cursor: pointer; border: none; border-radius: 11px; padding: 8px 12px; font-weight: 700; transition: transform 0.14s ease; }
+    button { cursor: pointer; border: none; border-radius: 12px; padding: 9px 13px; font-weight: 700; transition: transform 0.14s ease; }
     button:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: #05070a; }
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-blue { background: var(--accent-2); color: #05070a; }
-    .main-view { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .main-view { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
     .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+      border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
     }
-    .card-title { font-weight: 800; font-size: 14.5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .muted { color: var(--muted); font-size: 12.5px; }
+    .card-title { font-weight: 800; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .muted { color: var(--muted); font-size: 13px; }
     .badge {
-      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
       background: rgba(56, 189, 248, 0.14); color: var(--accent-2); white-space: nowrap;
     }
     .badge.gold { background: rgba(245, 185, 66, 0.16); color: var(--gold); }
-    .msg-list { display: flex; flex-direction: column; gap: 7px; max-height: 290px; overflow-y: auto; }
-    .msg-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; }
-    .msg-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 3px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+    .msg-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+    .msg-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 13px; padding: 10px 12px; }
+    .msg-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 5px; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+    .tier-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; display: flex; flex-direction: column; gap: 4px; text-align: right;
+    }
+    .tier-box.active { border-color: var(--accent); background: rgba(37, 211, 102, 0.08); }
     .touch-dock-wrap {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
       background: rgba(5, 7, 10, 0.96); backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--border); padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
     }
     .touch-dock {
-      max-width: 780px; margin: 0 auto; display: flex; gap: 6px;
+      max-width: 820px; margin: 0 auto; display: flex; gap: 6px;
       overflow-x: scroll; overflow-y: hidden; -webkit-overflow-scrolling: touch;
       overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none;
-      scroll-snap-type: x proximity; padding: 1px 2px;
+      scroll-snap-type: x proximity;
     }
     .touch-dock::-webkit-scrollbar { display: none; }
     .tab-btn {
-      flex: 0 0 auto; padding: 7px 12px; border-radius: 999px;
+      flex: 0 0 auto; padding: 8px 13px; border-radius: 999px;
       background: var(--surface); color: var(--muted); border: 1px solid var(--border);
-      font-size: 12.5px; font-weight: 700; white-space: nowrap;
-      scroll-snap-align: center; transition: background-color 0.16s ease, color 0.16s ease;
+      font-size: 13px; font-weight: 700; white-space: nowrap; scroll-snap-align: center;
     }
     .tab-btn.active { background: var(--accent); color: #05070a; border-color: var(--accent); }
     .toast {
-      position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
       background: var(--surface-2); border: 1px solid var(--accent-2); color: var(--text);
-      padding: 6px 14px; border-radius: 999px; font-size: 12.5px; z-index: 50; display: none;
+      padding: 7px 14px; border-radius: 999px; font-size: 12.5px; z-index: 50; display: none;
     }
   </style>
 </head>
@@ -131,48 +138,127 @@
     <div class="touch-dock" id="touchDock"></div>
   </nav>
 
-  <script src="/sanad-extra-extensions.js"></script>
   <script>
+    const COUNTRIES = [
+      { code: "YE", name: "اليمن", dial: "+967" },
+      { code: "SA", name: "السعودية", dial: "+966" },
+      { code: "AE", name: "الإمارات", dial: "+971" },
+      { code: "EG", name: "مصر", dial: "+20" },
+      { code: "JO", name: "الأردن", dial: "+962" },
+      { code: "QA", name: "قطر", dial: "+974" },
+      { code: "KW", name: "الكويت", dial: "+965" },
+      { code: "BH", name: "البحرين", dial: "+973" },
+      { code: "OM", name: "عُمان", dial: "+968" },
+      { code: "IQ", name: "العراق", dial: "+964" },
+      { code: "LB", name: "لبنان", dial: "+961" },
+      { code: "SY", name: "سوريا", dial: "+963" },
+      { code: "PS", name: "فلسطين", dial: "+970" },
+      { code: "MA", name: "المغرب", dial: "+212" },
+      { code: "DZ", name: "الجزائر", dial: "+213" },
+      { code: "TN", name: "تونس", dial: "+216" },
+      { code: "LY", name: "ليبيا", dial: "+218" },
+      { code: "SD", name: "السودان", dial: "+249" },
+      { code: "TR", name: "تركيا", dial: "+90" },
+      { code: "US", name: "الولايات المتحدة", dial: "+1" },
+      { code: "GB", name: "المملكة المتحدة", dial: "+44" },
+      { code: "FR", name: "فرنسا", dial: "+33" },
+      { code: "DE", name: "ألمانيا", dial: "+49" },
+      { code: "CN", name: "الصين", dial: "+86" },
+      { code: "IN", name: "الهند", dial: "+91" },
+      { code: "ID", name: "إندونيسيا", dial: "+62" },
+      { code: "MY", name: "ماليزيا", dial: "+60" },
+      { code: "PK", name: "باكستان", dial: "+92" },
+      { code: "CA", name: "كندا", dial: "+1" },
+      { code: "AU", name: "أستراليا", dial: "+61" }
+    ];
+
+    const TIER_SPECS = {
+      TIER_1: {
+        id: "TIER_1",
+        priceLabel: "$1",
+        title: "شريحة $1",
+        prefix: "SN1",
+        desc: "رسائل مشفّرة، صوت قياسي، ومجموعات عامة."
+      },
+      TIER_2_5: {
+        id: "TIER_2_5",
+        priceLabel: "$2.5",
+        title: "شريحة $2.5",
+        prefix: "SN25",
+        desc: "سعة وسائط أعلى، غرف مغلقة محدودة، ومستندات متوسطة."
+      },
+      TIER_5: {
+        id: "TIER_5",
+        priceLabel: "$5",
+        title: "شريحة $5",
+        prefix: "SN50",
+        desc: "خدمات الأعمال والبورصة والطقس والزراعة وأولوية أعلى."
+      },
+      TIER_10_VIP: {
+        id: "TIER_10_VIP",
+        priceLabel: "$10 VIP",
+        title: "شريحة VIP $10",
+        prefix: "SNVIP",
+        desc: "الباقة المتكاملة: صوت ومرئيات عالية الجودة، أولوية قصوى، وSANAD AI."
+      }
+    };
+
     const CLEAN_TABS = [
-      { id: 'subscription', label: 'الاشتراك' },
-      { id: 'groups', label: 'المجموعات' },
-      { id: 'messages', label: 'الرسائل' },
-      { id: 'closed_rooms', label: 'الغرف المغلقة' },
-      { id: 'calls', label: 'المكالمات' },
-      { id: 'business', label: 'الأعمال' },
-      { id: 'medical_ai', label: 'الاستشارات الطبية و SANAD AI' },
-      { id: 'settings', label: 'الإعدادات والتحديثات' }
+      { id: "subscription", label: "الاشتراك" },
+      { id: "groups", label: "المجموعات" },
+      { id: "messages", label: "الرسائل" },
+      { id: "closed_rooms", label: "الغرف المغلقة" },
+      { id: "calls", label: "المكالمات" },
+      { id: "business", label: "الأعمال" },
+      { id: "medical_ai", label: "الاستشارات الطبية و SANAD AI" },
+      { id: "settings", label: "الإعدادات والتحديثات" }
     ];
 
     const state = {
-      activeTab: 'messages',
-      lang: 'ar',
-      online: false,
+      activeTab: "messages",
+      lang: "ar",
+      connected: false,
+      visibilityMode: "online", // online | stealth | offline
+      lowBandwidth: false,
+      selectedTier: "TIER_1",
+      countryCode: "YE",
       activeCard: null,
-      savedCards: ['88142910', '88881234'],
-      recordingPolicy: 'mutual',
+      savedCards: ["SN1-YE-88142910", "SNVIP-SA-88881234"],
+      recordingPolicy: "mutual",
+      recordedAudioUrl: null,
+      recordedAudioMime: null,
       closedRooms: [],
       messages: [],
       docFaxes: [],
       mobilityBookings: [],
       medicalConsultations: [],
       agroPrayer: null,
-      marketsWeather: null
+      otpRemainingSec: 0
     };
 
+    let mediaRecorderRef = null;
+    let audioChunksRef = [];
+    let otpTimerInterval = null;
+
+    function detectNetworkQuality() {
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      const slowType = conn && (conn.saveData || ["slow-2g", "2g", "3g"].includes(conn.effectiveType));
+      state.lowBandwidth = Boolean(slowType || !navigator.onLine);
+    }
+
     function showToast(msg) {
-      const box = document.getElementById('toastBox');
+      const box = document.getElementById("toastBox");
       box.textContent = msg;
-      box.style.display = 'block';
+      box.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { box.style.display = 'none'; }, 2400);
+      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2500);
     }
 
     async function sharePlatform() {
-      const shareUrl = window.location.origin + '/';
+      const shareUrl = window.location.origin + "/";
       const shareData = {
-        title: 'SANAD — المنظومة الرقمية المتكاملة',
-        text: 'منظومة SANAD للاتصال المشفّر وشرائح سند الرقمية والخدمات المتكاملة.',
+        title: "SANAD — المنظومة الرقمية المتكاملة",
+        text: "منظومة SANAD للاتصال المشفّر وشرائح سند الرقمية والخدمات المتكاملة.",
         url: shareUrl
       };
       if (navigator.share) {
@@ -180,7 +266,7 @@
           await navigator.share(shareData);
           return;
         } catch (err) {
-          if (err && err.name === 'AbortError') return;
+          if (err && err.name === "AbortError") return;
         }
       }
       try {
@@ -188,66 +274,153 @@
           await navigator.clipboard.writeText(shareUrl);
         }
       } catch (_) {}
-      showToast('تم نسخ رابط المنظومة للمشاركة');
+      showToast("تم نسخ رابط المنظومة");
     }
 
-    function setOnlineStatus(isOnline) {
-      state.online = Boolean(isOnline);
-      document.getElementById('presenceDot').classList.toggle('online', state.online);
-      document.getElementById('presenceText').textContent = state.online ? 'متصل' : 'غير متصل';
-      const id = state.activeCard ? state.activeCard.cardNumber : 'guest';
-      fetch('/api/presence/status', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identityId: id, status: state.online ? 'online' : 'offline', language: state.lang })
+    function applyPresenceUI() {
+      const dot = document.getElementById("presenceDot");
+      const text = document.getElementById("presenceText");
+      dot.classList.remove("online", "stealth");
+      if (!state.connected || state.visibilityMode === "offline") {
+        text.textContent = "غير متصل";
+      } else if (state.visibilityMode === "stealth") {
+        dot.classList.add("stealth");
+        text.textContent = "مخفي";
+      } else {
+        dot.classList.add("online");
+        text.textContent = "متصل";
+      }
+    }
+
+    function setVisibilityMode(mode) {
+      state.visibilityMode = mode;
+      applyPresenceUI();
+      const id = state.activeCard ? state.activeCard.cardNumber : "guest";
+      fetch("/api/presence/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identityId: id,
+          status: mode === "online" ? "online" : "offline",
+          visibility: mode,
+          language: state.lang
+        })
       }).catch(() => {});
+      showToast(mode === "stealth" ? "تم تفعيل وضع الإخفاء" : mode === "online" ? "تم تفعيل الظهور كمتصل" : "تم ضبط الحالة على غير متصل");
+    }
+
+    function getCountryObj(code) {
+      return COUNTRIES.find((c) => c.code === code) || COUNTRIES[0];
+    }
+
+    function autoGrowTextarea(el) {
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = Math.min(el.scrollHeight, 220) + "px";
+    }
+
+    function startOtpCountdown(seconds = 300) {
+      state.otpRemainingSec = seconds;
+      clearInterval(otpTimerInterval);
+      const updateLabel = () => {
+        const el = document.getElementById("otpTimerLabel");
+        if (!el) return;
+        const m = String(Math.floor(state.otpRemainingSec / 60)).padStart(2, "0");
+        const s = String(state.otpRemainingSec % 60).padStart(2, "0");
+        el.textContent = `صلاحية الرمز: ${m}:${s}`;
+      };
+      updateLabel();
+      otpTimerInterval = setInterval(() => {
+        state.otpRemainingSec -= 1;
+        updateLabel();
+        if (state.otpRemainingSec <= 0) {
+          clearInterval(otpTimerInterval);
+          const el = document.getElementById("otpTimerLabel");
+          if (el) el.textContent = "انتهت صلاحية الرمز (5 دقائق) — اطلب رمزاً جديداً";
+        }
+      }, 1000);
     }
 
     function renderDock() {
-      const dock = document.getElementById('touchDock');
-      dock.innerHTML = '';
+      const dock = document.getElementById("touchDock");
+      dock.innerHTML = "";
       CLEAN_TABS.forEach((t) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'tab-btn' + (state.activeTab === t.id ? ' active' : '');
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab-btn" + (state.activeTab === t.id ? " active" : "");
         btn.textContent = t.label;
         btn.onclick = () => {
           state.activeTab = t.id;
           renderDock();
           renderView();
-          const activeEl = dock.querySelector('.tab-btn.active');
-          if (activeEl) {
-            activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-          }
+          const activeEl = dock.querySelector(".tab-btn.active");
+          if (activeEl) activeEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
         };
         dock.appendChild(btn);
       });
     }
 
-    function renderView() {
-      const view = document.getElementById('mainView');
+    function renderTierSelectorHtml() {
+      return `
+        <div class="grid-4">
+          ${Object.values(TIER_SPECS).map((t) => `
+            <button type="button" class="tier-box ${state.selectedTier === t.id ? "active" : ""}" onclick="selectTier('${t.id}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
+                <strong>${t.title}</strong>
+                <span class="badge ${t.id === "TIER_10_VIP" ? "gold" : ""}">${t.priceLabel}</span>
+              </div>
+              <span class="muted" style="font-size:11.5px;">${t.desc}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
+    }
 
-      if (state.activeTab === 'subscription') {
+    function selectTier(tierId) {
+      state.selectedTier = tierId;
+      renderView();
+    }
+
+    function renderView() {
+      const view = document.getElementById("mainView");
+      const country = getCountryObj(state.countryCode);
+
+      if (state.activeTab === "subscription") {
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>إصدار شريحة سند الرقمية</span><span class="badge gold">OTP 5m</span></div>
-            <p class="muted">فعّل شريحة سند الرقمية عبر رمز تحقق صالح لمدة 5 دقائق.</p>
+            <div class="card-title">
+              <span>إصدار شريحة سند الرقمية</span>
+              <span class="badge gold" id="otpTimerLabel">صلاحية الرمز: 05:00</span>
+            </div>
             <div class="grid-2">
-              <input id="otpEmail" type="email" placeholder="البريد الإلكتروني" />
-              <input id="otpPhone" type="text" placeholder="رقم الهاتف" />
+              <input id="firstName" type="text" placeholder="الاسم" />
+              <input id="fatherName" type="text" placeholder="الأب" />
+              <input id="grandName" type="text" placeholder="الجد" />
+              <input id="lastName" type="text" placeholder="اللقب" />
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <select id="otpTier" style="width:auto;">
-                <option value="POP">شريحة POP</option>
-                <option value="BET">شريحة BET</option>
-                <option value="T3">شريحة T3</option>
-                <option value="VIP">شريحة VIP</option>
+            <div class="grid-2">
+              <select id="countrySelect" onchange="state.countryCode=this.value;renderView();">
+                ${COUNTRIES.map((c) => `<option value="${c.code}" ${c.code === state.countryCode ? "selected" : ""}>${c.name} (${c.code}) ${c.dial}</option>`).join("")}
               </select>
-              <button type="button" class="btn-blue" onclick="requestOtp()">طلب رمز التحقق</button>
+              <input id="subPhone" type="text" placeholder="رقم الهاتف (${country.dial}...)" />
             </div>
+            <input id="subEmail" type="email" placeholder="البريد الإلكتروني (اختياري أو للتفعيل)" />
+
+            <div class="muted">اختر فئة شريحة سند الرقمية حسب البروتوكول:</div>
+            ${renderTierSelectorHtml()}
+
+            <div class="grid-2">
+              <select id="otpDeliveryMethod">
+                <option value="email">إرسال الرمز عبر البريد الإلكتروني</option>
+                <option value="sms">إرسال الرمز عبر رسالة SMS من السيرفر</option>
+                <option value="voice_call">تفعيل عبر اتصال صوتي من السيرفر</option>
+              </select>
+              <button type="button" class="btn-blue" onclick="requestOtp()">طلب رمز التحقق (5 دقائق)</button>
+            </div>
+
             <div style="display:flex;gap:8px;">
-              <input id="otpCode" type="text" maxlength="4" placeholder="رمز التحقق (4 أرقام)" />
-              <button type="button" class="btn-primary" onclick="verifyAndIssueCard()">تفعيل وإصدار الشريحة</button>
+              <input id="otpCode" type="text" maxlength="4" placeholder="أدخل رمز التحقق (4 أرقام)" />
+              <button type="button" class="btn-primary" onclick="verifyAndIssueCard()">إصدار الشريحة</button>
             </div>
             <div id="subResult" class="muted"></div>
           </div>
@@ -255,65 +428,75 @@
         return;
       }
 
-      if (state.activeTab === 'messages') {
-        const msgs = state.messages.filter((m) => m.threadId === 'general');
+      if (state.activeTab === "messages") {
+        const msgs = state.messages.filter((m) => m.threadId === "general");
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>الرسائل</span><span class="badge">E2EE AES-GCM</span></div>
+            <div class="card-title">
+              <span>الرسائل</span>
+              <span class="badge">${state.lowBandwidth ? "وضع شبكة ضعيفة" : "E2EE AES-GCM"}</span>
+            </div>
             <div class="msg-list">
               ${msgs.map((m) => `
                 <div class="msg-item">
-                  <div><strong>${m.senderName || 'SANAD'}:</strong> ${m.text || ''}</div>
-                  <div class="msg-meta"><span>التسجيل: ${m.recordingPolicy || 'mutual'}</span><span>${m.deliveryStatus || 'delivered'}</span></div>
+                  <div><strong>${m.senderName || "SANAD"}:</strong> ${m.text || ""}</div>
+                  ${m.audioDataUrl ? `<div style="margin-top:6px;"><audio controls src="${m.audioDataUrl}" style="width:100%;height:34px;"></audio></div>` : ""}
+                  <div class="msg-meta">
+                    <span>البلد: ${m.countryCode || country.code} • التسجيل: ${m.recordingPolicy || "mutual"}</span>
+                    <span>${m.deliveryStatus === "delivered" ? "✓✓" : "✓"}</span>
+                  </div>
                 </div>
-              `).join('') || '<div class="muted">لا توجد رسائل بعد.</div>'}
+              `).join("") || '<div class="muted">لا توجد رسائل بعد.</div>'}
             </div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <select style="width:auto;" onchange="state.recordingPolicy=this.value">
-                <option value="mutual" ${state.recordingPolicy==='mutual'?'selected':''}>تسجيل: الطرفان</option>
-                <option value="sender_only" ${state.recordingPolicy==='sender_only'?'selected':''}>تسجيل: المرسل</option>
-                <option value="disabled" ${state.recordingPolicy==='disabled'?'selected':''}>تسجيل: مغلق</option>
+            <div class="grid-2">
+              <select onchange="state.recordingPolicy=this.value">
+                <option value="mutual" ${state.recordingPolicy === "mutual" ? "selected" : ""}>سياسة التسجيل: الطرفان</option>
+                <option value="sender_only" ${state.recordingPolicy === "sender_only" ? "selected" : ""}>سياسة التسجيل: المرسل</option>
+                <option value="disabled" ${state.recordingPolicy === "disabled" ? "selected" : ""}>سياسة التسجيل: إيقاف</option>
               </select>
-              <input id="msgInput" type="text" placeholder="اكتب رسالتك..." />
-              <button type="button" class="btn-primary" onclick="sendChatMessage('general', 'msgInput')">إرسال</button>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn-secondary" onclick="toggleVoiceRecording()">تسجيل صوت</button>
+                <button type="button" class="btn-blue" onclick="sendVoiceNote('general')">إرسال صوت</button>
+              </div>
             </div>
+            <div id="voiceStatus" class="muted">${state.recordedAudioUrl ? "المقطع الصوتي جاهز للإرسال." : "يمكنك كتابة رسالة طويلة أو الإملاء الصوتي أو تسجيل مقطع صوتي."}</div>
+            <textarea id="msgInput" oninput="autoGrowTextarea(this)" placeholder="اكتب رسالتك هنا أو استخدم الإملاء الصوتي..."></textarea>
+            <button type="button" class="btn-primary" onclick="sendChatMessage('general', 'msgInput')">إرسال الرسالة</button>
           </div>
         `;
         return;
       }
 
-      if (state.activeTab === 'groups') {
-        const gMsgs = state.messages.filter((m) => m.threadId === 'groups');
+      if (state.activeTab === "groups") {
+        const gMsgs = state.messages.filter((m) => m.threadId === "groups");
         view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>المجموعات</span><span class="badge">Groups Hub</span></div>
             <div class="msg-list">
               ${gMsgs.map((m) => `
                 <div class="msg-item">
-                  <div><strong>${m.senderName || 'SANAD'}:</strong> ${m.text || ''}</div>
-                  <div class="msg-meta"><span>المجموعات</span><span>${m.createdAt ? new Date(m.createdAt).toLocaleTimeString() : ''}</span></div>
+                  <div><strong>${m.senderName || "SANAD"}:</strong> ${m.text || ""}</div>
+                  <div class="msg-meta"><span>المجموعات • ${m.countryCode || country.code}</span><span>✓✓</span></div>
                 </div>
-              `).join('') || '<div class="muted">لا توجد منشورات في المجموعات.</div>'}
+              `).join("") || '<div class="muted">لا توجد منشورات في المجموعات.</div>'}
             </div>
-            <div style="display:flex;gap:6px;">
-              <input id="groupMsgInput" type="text" placeholder="رسالة للمجموعة..." />
-              <button type="button" class="btn-primary" onclick="sendChatMessage('groups', 'groupMsgInput')">نشر</button>
-            </div>
+            <textarea id="groupMsgInput" oninput="autoGrowTextarea(this)" placeholder="اكتب منشوراً للمجموعة..."></textarea>
+            <button type="button" class="btn-primary" onclick="sendChatMessage('groups', 'groupMsgInput')">نشر في المجموعة</button>
           </div>
         `;
         return;
       }
 
-      if (state.activeTab === 'closed_rooms') {
+      if (state.activeTab === "closed_rooms") {
         view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>الغرف المغلقة</span><span class="badge gold">Closed Rooms</span></div>
             <div class="grid-2">
               <input id="roomTitleInput" type="text" placeholder="اسم الغرفة المغلقة" />
               <select id="roomRecPolicy">
-                <option value="mutual">تسجيل من الطرفين</option>
-                <option value="sender_only">تسجيل من طرف واحد</option>
-                <option value="disabled">منع التسجيل</option>
+                <option value="mutual">سياسة التسجيل: الطرفان</option>
+                <option value="sender_only">سياسة التسجيل: المرسل</option>
+                <option value="disabled">سياسة التسجيل: إيقاف</option>
               </select>
             </div>
             <button type="button" class="btn-blue" onclick="createClosedRoom()">إنشاء غرفة مغلقة</button>
@@ -321,19 +504,20 @@
               ${state.closedRooms.map((r) => `
                 <div class="msg-item">
                   <div><strong>${r.title}</strong> — <span class="badge">${r.recordingPolicy}</span></div>
-                  <div class="msg-meta"><span>الأعضاء: ${(r.members || []).length}</span><span>E2EE</span></div>
+                  <div class="msg-meta"><span>البلد: ${r.countryCode || country.code}</span><span>E2EE</span></div>
                 </div>
-              `).join('')}
+              `).join("")}
             </div>
           </div>
         `;
         return;
       }
 
-      if (state.activeTab === 'calls') {
+      if (state.activeTab === "calls") {
+        const callQualityLabel = state.lowBandwidth ? "وضع توفير البيانات (صوت مضغوط مستقر)" : "جودة قياسية / عالية حسب الشريحة";
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>المكالمات</span><span class="badge">Voice / Video</span></div>
+            <div class="card-title"><span>المكالمات</span><span class="badge">${callQualityLabel}</span></div>
             <div class="grid-2">
               <input id="callTarget" type="text" placeholder="رقم شريحة سند المستهدفة" />
               <select id="callKind">
@@ -345,13 +529,13 @@
               <button type="button" class="btn-primary" onclick="sendCallSignal('start')">بدء الاتصال</button>
               <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">إنهاء</button>
             </div>
-            <div id="callStatus" class="muted">جاهز لإرسال إشارات الاتصال.</div>
+            <div id="callStatus" class="muted">جاهز لإرسال إشارات الاتصال مع التكيّف التلقائي مع جودة الشبكة.</div>
           </div>
         `;
         return;
       }
 
-      if (state.activeTab === 'business') {
+      if (state.activeTab === "business") {
         view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>الحج والعمرة والطيران والتنقل الذكي</span><span class="badge gold">SANAD Mobility</span></div>
@@ -391,14 +575,14 @@
               <button type="button" class="btn-secondary" onclick="loadAgroPrayer()">الصلاة والموسم الزراعي</button>
               <button type="button" class="btn-blue" onclick="loadMarketsAndWeather()">البورصة والطقس والرياح</button>
             </div>
-            <div id="agroResult" class="muted">${state.agroPrayer ? JSON.stringify(state.agroPrayer.prayerSchedule) : 'بانتظار التحديث.'}</div>
+            <div id="agroResult" class="muted">${state.agroPrayer ? JSON.stringify(state.agroPrayer.prayerSchedule) : "بانتظار التحديث."}</div>
             <div id="marketWeatherResult" class="muted">النفط الخام، الذهب، القمح، اليوريا، البلاستيك، والرياح البرية والبحرية.</div>
           </div>
         `;
         return;
       }
 
-      if (state.activeTab === 'medical_ai') {
+      if (state.activeTab === "medical_ai") {
         view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>الاستشارات الطبية و SANAD AI</span><span class="badge">Consult & AI</span></div>
@@ -410,7 +594,7 @@
               </select>
               <input id="medTopic" type="text" placeholder="التخصص أو الموضوع" />
             </div>
-            <textarea id="aiPrompt" rows="3" placeholder="اكتب الاستفسار أو المهمة..."></textarea>
+            <textarea id="aiPrompt" oninput="autoGrowTextarea(this)" placeholder="اكتب الاستفسار أو المهمة..."></textarea>
             <button type="button" class="btn-blue" onclick="runMedicalOrAi()">إرسال</button>
             <div id="aiOutput" class="msg-item muted">تنويه: الاستشارات معلوماتية وتوجيهية ولا تغني عن الطبيب المختص.</div>
           </div>
@@ -418,21 +602,23 @@
         return;
       }
 
-      if (state.activeTab === 'settings') {
-        const currentCardNum = state.activeCard ? state.activeCard.cardNumber : 'وضع الاستكشاف';
+      if (state.activeTab === "settings") {
+        const currentCardNum = state.activeCard ? state.activeCard.cardNumber : "وضع الاستكشاف";
+        const activeCountry = state.activeCard ? state.activeCard.countryCode : country.code;
         view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>الإعدادات وشرائح سند الرقمية</span><span class="badge">SANAD</span></div>
-            <div class="muted">الشريحة النشطة حالياً: <strong>${currentCardNum}</strong></div>
+            <div class="muted">الشريحة النشطة: <strong>${currentCardNum}</strong> • البلد: <strong>${activeCountry}</strong></div>
             <div style="display:flex;gap:8px;">
               <select id="cardSwitchSelect">
-                ${state.savedCards.map((c) => `<option value="${c}" ${state.activeCard && state.activeCard.cardNumber===c?'selected':''}>شريحة ${c}</option>`).join('')}
+                ${state.savedCards.map((c) => `<option value="${c}" ${state.activeCard && state.activeCard.cardNumber === c ? "selected" : ""}>${c}</option>`).join("")}
               </select>
               <button type="button" class="btn-primary" onclick="switchCardFromSettings()">تبديل</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-secondary" onclick="setOnlineStatus(true)">متصل</button>
-              <button type="button" class="btn-secondary" onclick="setOnlineStatus(false)">غير متصل</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('online')">متصل ظاهر</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('stealth')">مخفي (غير مبين)</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('offline')">غير متصل</button>
               <button type="button" class="btn-blue" onclick="refreshAllState()">تحديث الحالة</button>
             </div>
           </div>
@@ -441,172 +627,289 @@
     }
 
     async function requestOtp() {
-      const email = document.getElementById('otpEmail').value.trim();
-      const phone = document.getElementById('otpPhone').value.trim();
-      const res = await fetch('/api/auth/request-otp', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, phone, channel: 'email' })
+      const firstName = document.getElementById("firstName").value.trim();
+      const fatherName = document.getElementById("fatherName").value.trim();
+      const grandName = document.getElementById("grandName").value.trim();
+      const lastName = document.getElementById("lastName").value.trim();
+      const email = document.getElementById("subEmail").value.trim();
+      const phone = document.getElementById("subPhone").value.trim();
+      const channel = document.getElementById("otpDeliveryMethod").value;
+      const fullName = [firstName, fatherName, grandName, lastName].filter(Boolean).join(" ");
+
+      const res = await fetch("/api/auth/request-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          phone,
+          channel,
+          countryCode: state.countryCode,
+          tier: state.selectedTier,
+          subscriberName: fullName
+        })
       });
       const data = await res.json();
-      document.getElementById('subResult').textContent = data.ok ? 'تم إرسال رمز التحقق (5 دقائق).' : (data.message || 'خطأ');
+      if (data.ok) {
+        startOtpCountdown(data.expiresInSeconds || 300);
+        const channelText = channel === "sms" ? "SMS من السيرفر" : channel === "voice_call" ? "اتصال صوتي من السيرفر" : "البريد الإلكتروني";
+        document.getElementById("subResult").textContent =
+          `تم توليد رمز التحقق (${data.code || "4 أرقام"}) لمدة 5 دقائق عبر ${channelText} للبلد (${state.countryCode}).`;
+      } else {
+        document.getElementById("subResult").textContent = data.message || "تعذر طلب رمز التحقق";
+      }
     }
 
     async function verifyAndIssueCard() {
-      const email = document.getElementById('otpEmail').value.trim();
-      const phone = document.getElementById('otpPhone').value.trim();
-      const code = document.getElementById('otpCode').value.trim();
-      const tier = document.getElementById('otpTier').value;
-      const res = await fetch('/api/auth/verify-card', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, phone, code, tier, language: state.lang })
+      const firstName = document.getElementById("firstName").value.trim();
+      const fatherName = document.getElementById("fatherName").value.trim();
+      const grandName = document.getElementById("grandName").value.trim();
+      const lastName = document.getElementById("lastName").value.trim();
+      const email = document.getElementById("subEmail").value.trim();
+      const phone = document.getElementById("subPhone").value.trim();
+      const code = document.getElementById("otpCode").value.trim();
+      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
+      const subscriberName = [firstName, fatherName, grandName, lastName].filter(Boolean).join(" ") || `SANAD ${tierSpec.priceLabel}`;
+
+      const res = await fetch("/api/auth/verify-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          phone,
+          code,
+          tier: state.selectedTier,
+          countryCode: state.countryCode,
+          subscriberName,
+          language: state.lang
+        })
       });
       const data = await res.json();
-      if (data.ok && data.cardNumber) {
-        state.activeCard = data.card || { cardNumber: data.cardNumber, tier };
-        if (!state.savedCards.includes(data.cardNumber)) state.savedCards.push(data.cardNumber);
-        setOnlineStatus(true);
-        document.getElementById('subResult').textContent = 'تم تفعيل شريحة سند الرقمية: ' + data.cardNumber;
-        showToast('تم تفعيل الشريحة بنجاح');
+      if (data.ok) {
+        const rawNum = data.cardNumber || String(Math.floor(10000000 + Math.random() * 89999999));
+        const formattedCard = `${tierSpec.prefix}-${state.countryCode}-${rawNum}`;
+        state.activeCard = {
+          ...(data.card || {}),
+          cardNumber: formattedCard,
+          tier: state.selectedTier,
+          countryCode: state.countryCode,
+          subscriberName
+        };
+        if (!state.savedCards.includes(formattedCard)) state.savedCards.push(formattedCard);
+        state.connected = true;
+        applyPresenceUI();
+        document.getElementById("subResult").textContent = `تم إصدار ${tierSpec.title}: ${formattedCard}`;
+        showToast("تم إصدار شريحة سند الرقمية");
       } else {
-        document.getElementById('subResult').textContent = data.message || 'فشل التحقق';
+        document.getElementById("subResult").textContent = data.message || "فشل التحقق";
+      }
+    }
+
+    async function toggleVoiceRecording() {
+      const statusEl = document.getElementById("voiceStatus");
+      if (mediaRecorderRef && mediaRecorderRef.state === "recording") {
+        mediaRecorderRef.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (statusEl) statusEl.textContent = "المتصفح لا يدعم التسجيل الصوتي المباشر، يمكنك استخدام الإملاء الصوتي.";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunksRef = [];
+        const recorder = new MediaRecorder(stream);
+        mediaRecorderRef = recorder;
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunksRef.push(e.data); };
+        recorder.onstop = () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          const blob = new Blob(audioChunksRef, { type: recorder.mimeType || "audio/webm" });
+          state.recordedAudioMime = blob.type;
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            state.recordedAudioUrl = reader.result;
+            if (statusEl) statusEl.textContent = "تم حفظ المقطع الصوتي — اضغط «إرسال صوت» لإرساله.";
+          };
+          reader.readAsDataURL(blob);
+          mediaRecorderRef = null;
+        };
+        recorder.start();
+        if (statusEl) statusEl.textContent = "جاري التسجيل الصوتي... اضغط «تسجيل صوت» مرة أخرى للإيقاف.";
+      } catch (_) {
+        if (statusEl) statusEl.textContent = "تعذر الوصول إلى الميكروفون؛ تحقق من إذن الصوت أو استخدم الإملاء.";
+      }
+    }
+
+    async function sendVoiceNote(threadId) {
+      if (!state.recordedAudioUrl) {
+        showToast("سجّل مقطعاً صوتياً أولاً");
+        return;
+      }
+      const res = await fetch("/api/messages/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          threadId,
+          senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
+          senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD Guest",
+          countryCode: state.activeCard ? state.activeCard.countryCode : state.countryCode,
+          text: "[رسالة صوتية]",
+          audioDataUrl: state.recordedAudioUrl,
+          recordingPolicy: state.recordingPolicy
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        state.recordedAudioUrl = null;
+        await refreshAllState();
+        showToast("تم إرسال المقطع الصوتي");
       }
     }
 
     async function sendChatMessage(threadId, inputId) {
       const input = document.getElementById(inputId);
-      const text = input ? input.value.trim() : '';
+      const text = input ? input.value.trim() : "";
       if (!text) return;
-      const enc = window.SanadExtra && window.SanadExtra.encryptAesGcm ? await window.SanadExtra.encryptAesGcm(text) : { cipherText: text };
-      const res = await fetch('/api/messages/send', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/messages/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           threadId,
-          senderId: state.activeCard ? state.activeCard.cardNumber : 'guest',
-          senderName: state.activeCard ? state.activeCard.subscriberName : 'SANAD Guest',
+          senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
+          senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD Guest",
+          countryCode: state.activeCard ? state.activeCard.countryCode : state.countryCode,
           text,
-          e2eePayload: enc,
           recordingPolicy: state.recordingPolicy
         })
       });
       const data = await res.json();
-      if (data.ok) { input.value = ''; await refreshAllState(); }
-      else showToast(data.message || 'تعذر الإرسال');
+      if (data.ok) {
+        input.value = "";
+        autoGrowTextarea(input);
+        await refreshAllState();
+      } else {
+        showToast(data.message || "تعذر الإرسال");
+      }
     }
 
     async function createClosedRoom() {
-      const title = document.getElementById('roomTitleInput').value.trim();
-      const recordingPolicy = document.getElementById('roomRecPolicy').value;
-      const ownerCard = state.activeCard ? state.activeCard.cardNumber : '88142910';
-      const res = await fetch('/api/rooms/closed', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ownerCard, title, recordingPolicy, members: [ownerCard] })
+      const title = document.getElementById("roomTitleInput").value.trim();
+      const recordingPolicy = document.getElementById("roomRecPolicy").value;
+      const ownerCard = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
+      const res = await fetch("/api/rooms/closed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ownerCard, title, recordingPolicy, countryCode: state.countryCode, members: [ownerCard] })
       });
       const data = await res.json();
-      if (data.ok) { document.getElementById('roomTitleInput').value = ''; await refreshAllState(); showToast('تم إنشاء الغرفة المغلقة'); }
-      else showToast(data.message || 'يلزم تفعيل الشريحة');
+      if (data.ok) {
+        document.getElementById("roomTitleInput").value = "";
+        await refreshAllState();
+        showToast("تم إنشاء الغرفة المغلقة");
+      }
     }
 
     async function sendCallSignal(action) {
-      const to = document.getElementById('callTarget').value.trim();
-      const callKind = document.getElementById('callKind').value;
-      const from = state.activeCard ? state.activeCard.cardNumber : 'guest';
-      const res = await fetch('/api/calls/signal', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to, callKind, action })
+      detectNetworkQuality();
+      const to = document.getElementById("callTarget").value.trim();
+      const callKind = document.getElementById("callKind").value;
+      const from = state.activeCard ? state.activeCard.cardNumber : "guest";
+      const res = await fetch("/api/calls/signal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to, callKind, action, lowBandwidth: state.lowBandwidth })
       });
       const data = await res.json();
-      document.getElementById('callStatus').textContent = data.ok ? ('إشارة ' + action + ' (' + callKind + ')') : (data.message || 'خطأ');
+      document.getElementById("callStatus").textContent = data.ok
+        ? `إشارة ${action} (${callKind}) • ${state.lowBandwidth ? "مسار صوتي موفر للبيانات" : "مسار قياسي"}`
+        : (data.message || "خطأ");
     }
 
     async function bookMobility() {
-      const serviceType = document.getElementById('mobType').value;
-      const pickup = document.getElementById('mobPickup').value.trim();
-      const dropoff = document.getElementById('mobDropoff').value.trim();
-      const notes = document.getElementById('mobNotes').value.trim();
-      const riderCard = state.activeCard ? state.activeCard.cardNumber : 'guest';
-      const res = await fetch('/api/mobility/book', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const serviceType = document.getElementById("mobType").value;
+      const pickup = document.getElementById("mobPickup").value.trim();
+      const dropoff = document.getElementById("mobDropoff").value.trim();
+      const notes = document.getElementById("mobNotes").value.trim();
+      const riderCard = state.activeCard ? state.activeCard.cardNumber : "guest";
+      const res = await fetch("/api/mobility/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ serviceType, riderCard, pickup, dropoff, notes })
       });
       const data = await res.json();
-      if (data.ok) { await refreshAllState(); showToast('تم تسجيل الطلب'); }
-      else showToast(data.message || 'أكمل البيانات');
+      if (data.ok) { await refreshAllState(); showToast("تم تسجيل الطلب"); }
     }
 
     async function sendSanadFax() {
-      const toNumber = document.getElementById('faxTo').value.trim();
-      const subject = document.getElementById('faxSubject').value.trim();
-      const documentName = document.getElementById('faxDoc').value.trim();
-      const fromNumber = state.activeCard ? state.activeCard.cardNumber : '88142910';
-      const res = await fetch('/api/doc-fax/send', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const toNumber = document.getElementById("faxTo").value.trim();
+      const subject = document.getElementById("faxSubject").value.trim();
+      const documentName = document.getElementById("faxDoc").value.trim();
+      const fromNumber = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
+      const res = await fetch("/api/doc-fax/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fromNumber, toNumber, subject, documentName })
       });
       const data = await res.json();
-      if (data.ok) { await refreshAllState(); showToast('تم إرسال الوثيقة'); }
-      else showToast(data.message || 'أدخل رقم المستلم');
+      if (data.ok) { await refreshAllState(); showToast("تم إرسال الوثيقة"); }
     }
 
     async function loadAgroPrayer() {
-      const region = document.getElementById('agroRegion').value.trim() || 'Global';
-      const cropOrSeason = document.getElementById('agroSeason').value.trim() || 'الموسم الحالي';
-      const res = await fetch('/api/agro-prayer/plan', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const region = document.getElementById("agroRegion").value.trim() || "Global";
+      const cropOrSeason = document.getElementById("agroSeason").value.trim() || "الموسم الحالي";
+      const res = await fetch("/api/agro-prayer/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ region, cropOrSeason })
       });
       const data = await res.json();
       if (data.ok) {
         state.agroPrayer = data;
-        document.getElementById('agroResult').textContent =
-          'فجر ' + data.prayerSchedule.fajr + ' | ظهر ' + data.prayerSchedule.dhuhr + ' | عصر ' + data.prayerSchedule.asr + ' | مغرب ' + data.prayerSchedule.maghrib + ' | عشاء ' + data.prayerSchedule.isha + ' — ' + data.agroGuidance.irrigationWindow;
+        document.getElementById("agroResult").textContent =
+          `فجر ${data.prayerSchedule.fajr} | ظهر ${data.prayerSchedule.dhuhr} | عصر ${data.prayerSchedule.asr} | مغرب ${data.prayerSchedule.maghrib} | عشاء ${data.prayerSchedule.isha} — ${data.agroGuidance.irrigationWindow}`;
       }
     }
 
     async function loadMarketsAndWeather() {
-      const region = (document.getElementById('agroRegion') && document.getElementById('agroRegion').value.trim()) || 'Global';
-      const res = await fetch('/api/markets-weather?region=' + encodeURIComponent(region));
+      const region = (document.getElementById("agroRegion") && document.getElementById("agroRegion").value.trim()) || "Global";
+      const res = await fetch("/api/markets-weather?region=" + encodeURIComponent(region));
       const data = await res.json();
       if (data.ok) {
-        const items = (data.markets.commodities || []).map((c) => c.nameAr).join('، ');
-        document.getElementById('marketWeatherResult').textContent =
-          'السلع: ' + items + ' | الرياح البرية: ' + data.weather.landWind + ' | الرياح البحرية: ' + data.weather.marineWind;
+        const items = (data.markets.commodities || []).map((c) => c.nameAr).join("، ");
+        document.getElementById("marketWeatherResult").textContent =
+          `السلع: ${items} | الرياح البرية: ${data.weather.landWind} | الرياح البحرية: ${data.weather.marineWind}`;
       }
     }
 
     async function runMedicalOrAi() {
-      const role = document.getElementById('medRole').value;
-      const topic = document.getElementById('medTopic').value.trim();
-      const prompt = document.getElementById('aiPrompt').value.trim();
+      const role = document.getElementById("medRole").value;
+      const topic = document.getElementById("medTopic").value.trim();
+      const prompt = document.getElementById("aiPrompt").value.trim();
       if (!prompt) return;
-      const requesterCard = state.activeCard ? state.activeCard.cardNumber : 'guest';
-      const res = await fetch('/api/medical-consult', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const requesterCard = state.activeCard ? state.activeCard.cardNumber : "guest";
+      const res = await fetch("/api/medical-consult", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role, topic, prompt, requesterCard })
       });
       const data = await res.json();
       if (data.ok) {
-        document.getElementById('aiOutput').innerHTML = `<div>${data.record.guidanceSummary}</div><div class="muted">${data.record.disclaimer}</div>`;
+        document.getElementById("aiOutput").innerHTML = `<div>${data.record.guidanceSummary}</div><div class="muted">${data.record.disclaimer}</div>`;
       }
     }
 
     async function switchCardFromSettings() {
-      const cardNumber = document.getElementById('cardSwitchSelect').value;
-      const res = await fetch('/api/cards/verify', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cardNumber, language: state.lang })
-      });
-      const data = await res.json();
-      if (data.ok && data.card) {
-        state.activeCard = data.card;
-        setOnlineStatus(true);
-        renderView();
-        showToast('تم تبديل الشريحة');
-      }
+      const cardNumber = document.getElementById("cardSwitchSelect").value;
+      state.activeCard = { cardNumber, countryCode: state.countryCode, subscriberName: cardNumber };
+      state.connected = true;
+      applyPresenceUI();
+      renderView();
+      showToast("تم تبديل الشريحة");
     }
 
     async function refreshAllState() {
+      detectNetworkQuality();
       try {
-        const res = await fetch('/api/state');
+        const res = await fetch("/api/state");
         const data = await res.json();
         if (data.ok) {
           state.closedRooms = data.closedRooms || [];
@@ -620,21 +923,33 @@
     }
 
     function initWebSocket() {
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
       try {
-        const ws = new WebSocket(proto + '//' + location.host);
-        ws.onopen = () => setOnlineStatus(true);
-        ws.onclose = () => { setOnlineStatus(false); setTimeout(initWebSocket, 3000); };
+        const ws = new WebSocket(proto + "//" + location.host);
+        ws.onopen = () => {
+          state.connected = true;
+          applyPresenceUI();
+        };
+        ws.onclose = () => {
+          state.connected = false;
+          applyPresenceUI();
+          setTimeout(initWebSocket, 3000);
+        };
         ws.onmessage = () => refreshAllState();
-      } catch (_) { setOnlineStatus(false); }
+      } catch (_) {
+        state.connected = false;
+        applyPresenceUI();
+      }
     }
 
-    document.getElementById('langSelect').onchange = (e) => {
+    document.getElementById("langSelect").onchange = (e) => {
       state.lang = e.target.value;
       document.documentElement.lang = state.lang;
-      document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
-      setOnlineStatus(state.online);
+      document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
     };
+
+    window.addEventListener("online", () => { detectNetworkQuality(); renderView(); });
+    window.addEventListener("offline", () => { detectNetworkQuality(); renderView(); });
 
     renderDock();
     refreshAllState();

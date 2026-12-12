@@ -18,6 +18,9 @@ const STUDIO_WEB_DIR = path.join(REPO_ROOT, 'studio-web');
 const WORKSPACE_ROOT = path.resolve(
   process.env.SANAD_STUDIO_WORKSPACE || path.join(REPO_ROOT, 'studio-workspace')
 );
+const SANAD_SYSTEM_ROOT = path.resolve(
+  process.env.SANAD_SYSTEM_ROOT || path.join(REPO_ROOT, 'sanad-core')
+);
 const STORE_FILE_PATH = path.resolve(
   process.env.SANAD_STORE_PATH || path.join(REPO_ROOT, 'sanad-store.json')
 );
@@ -29,7 +32,7 @@ const STUDIO_META = {
   brand: 'SANAD STUDIO',
   nameAr: 'استوديو سند الموحد',
   protocol: 'SANAD-STUDIO-UPLOAD-PROTOCOL',
-  version: '2026.12-UNIFIED'
+  version: '2026.12-UNIFIED-CORE'
 };
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -100,6 +103,7 @@ function loadSnapshot() {
 
 loadSnapshot();
 fs.mkdirSync(WORKSPACE_ROOT, { recursive: true });
+fs.mkdirSync(SANAD_SYSTEM_ROOT, { recursive: true });
 fs.mkdirSync(STUDIO_STORAGE_ROOT, { recursive: true });
 
 function appendLog(level, message, meta = {}) {
@@ -236,6 +240,10 @@ function resolveInside(baseRoot, relPath) {
   return { rootResolved, target, clean };
 }
 
+function getStorageRootByScope(scope) {
+  return scope === 'sanad' ? SANAD_SYSTEM_ROOT : WORKSPACE_ROOT;
+}
+
 function findStudioIndexFile() {
   const candidates = [
     path.join(STUDIO_WEB_DIR, 'studio-v28-index.html'),
@@ -243,8 +251,38 @@ function findStudioIndexFile() {
     path.join(STUDIO_WEB_DIR, 'studio.html'),
     path.join(ROOT_DIR, 'studio-v28-index.html'),
     path.join(ROOT_DIR, 'index.html'),
+    path.join(SANAD_SYSTEM_ROOT, 'index.html'),
     path.join(REPO_ROOT, 'public', 'index.html'),
     path.join(REPO_ROOT, 'index.html')
+  ];
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function findSanadCoreIndexFile() {
+  const candidates = [
+    path.join(SANAD_SYSTEM_ROOT, 'index.html'),
+    path.join(SANAD_SYSTEM_ROOT, 'public', 'index.html'),
+    path.join(REPO_ROOT, 'sanad-core', 'index.html')
+  ];
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function findSanadClientFile() {
+  const candidates = [
+    path.join(SANAD_SYSTEM_ROOT, 'client.html'),
+    path.join(SANAD_SYSTEM_ROOT, 'client', 'index.html'),
+    path.join(SANAD_SYSTEM_ROOT, 'public', 'client.html'),
+    path.join(REPO_ROOT, 'sanad-core', 'client.html')
   ];
   for (const candidate of candidates) {
     if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
@@ -306,12 +344,16 @@ function writeUploadedFileToDisk(folderName, fileName, content) {
 
 app.get(['/api/health', '/healthz', '/api/studio/health'], (req, res) => {
   const idxPath = findStudioIndexFile();
+  const coreIdx = findSanadCoreIndexFile();
+  const clientIdx = findSanadClientFile();
   res.json({
     ok: true,
     service: STUDIO_META.brand,
     meta: STUDIO_META,
     studioHtmlFound: Boolean(idxPath),
     studioHtmlPath: idxPath ? path.relative(REPO_ROOT, idxPath).replace(/\\/g, '/') : null,
+    sanadCoreIndexFound: Boolean(coreIdx),
+    sanadClientFound: Boolean(clientIdx),
     activeTarget: studioState.activeTarget,
     uploadsCount: studioState.uploads.length,
     timestamp: new Date().toISOString()
@@ -330,10 +372,36 @@ app.get(['/', '/studio', '/studio/upload'], (req, res) => {
   );
 });
 
+app.get('/sanad', (req, res) => {
+  const coreIdx = findSanadCoreIndexFile();
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  if (coreIdx) {
+    return res.sendFile(coreIdx);
+  }
+  return res.status(200).send(
+    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><title>نظام سند الأساسي</title></head><body style="background:#05070c;color:#f1f5f9;font-family:Tahoma,sans-serif;padding:24px;"><h2>نظام سند الأساسي (Index)</h2><p>ارفع ملف <code>index.html</code> إلى <code>sanad-core/index.html</code> من داخل الاستوديو أو المستودع.</p></body></html>'
+  );
+});
+
+app.get('/client', (req, res) => {
+  const clientIdx = findSanadClientFile();
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  if (clientIdx) {
+    return res.sendFile(clientIdx);
+  }
+  return res.status(200).send(
+    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><title>شاشة عملاء سند</title></head><body style="background:#05070c;color:#f1f5f9;font-family:Tahoma,sans-serif;padding:24px;"><h2>شاشة عملاء سند (Client)</h2><p>ارفع ملف <code>client.html</code> إلى <code>sanad-core/client.html</code> من داخل الاستوديو أو المستودع.</p></body></html>'
+  );
+});
+
 app.get('/api/studio/files', (req, res) => {
   try {
+    const scope = req.query.scope === 'sanad' ? 'sanad' : 'studio';
+    const baseRoot = getStorageRootByScope(scope);
     const dirParam = String(req.query.dir || '').trim();
-    const { target, clean } = resolveInside(WORKSPACE_ROOT, dirParam);
+    const { target, clean } = resolveInside(baseRoot, dirParam);
     fs.mkdirSync(target, { recursive: true });
     const entries = fs.readdirSync(target, { withFileTypes: true });
     const items = entries
@@ -342,6 +410,7 @@ app.get('/api/studio/files', (req, res) => {
         return {
           name: ent.name,
           path: itemRel,
+          scope,
           type: ent.isDirectory() ? 'folder' : 'file'
         };
       })
@@ -350,7 +419,7 @@ app.get('/api/studio/files', (req, res) => {
         return a.name.localeCompare(b.name, 'ar');
       });
 
-    return res.json({ ok: true, dir: clean, items });
+    return res.json({ ok: true, scope, dir: clean, items });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message || 'INVALID_PATH', items: [] });
   }
@@ -358,16 +427,18 @@ app.get('/api/studio/files', (req, res) => {
 
 app.get('/api/studio/file', (req, res) => {
   try {
+    const scope = req.query.scope === 'sanad' ? 'sanad' : 'studio';
+    const baseRoot = getStorageRootByScope(scope);
     const fileParam = String(req.query.path || '').trim();
     if (!fileParam) {
       return res.status(400).json({ ok: false, error: 'PATH_REQUIRED' });
     }
-    const { target, clean } = resolveInside(WORKSPACE_ROOT, fileParam);
+    const { target, clean } = resolveInside(baseRoot, fileParam);
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
       return res.status(404).json({ ok: false, error: 'FILE_NOT_FOUND' });
     }
     const content = fs.readFileSync(target, 'utf8');
-    return res.json({ ok: true, path: clean, content });
+    return res.json({ ok: true, scope, path: clean, content });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message || 'READ_FAILED' });
   }
@@ -376,18 +447,20 @@ app.get('/api/studio/file', (req, res) => {
 app.post('/api/studio/save', isRateLimited, (req, res) => {
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const scope = body.scope === 'sanad' ? 'sanad' : 'studio';
+    const baseRoot = getStorageRootByScope(scope);
     const type = body.type === 'folder' ? 'folder' : 'file';
     const rawPath = String(body.path || '').trim();
     if (!rawPath) {
       return res.status(400).json({ ok: false, error: 'PATH_REQUIRED', message: 'يرجى تحديد المسار.' });
     }
 
-    const { target, clean } = resolveInside(WORKSPACE_ROOT, rawPath);
+    const { target, clean } = resolveInside(baseRoot, rawPath);
     if (type === 'folder') {
       fs.mkdirSync(target, { recursive: true });
-      appendLog('info', `Created folder ${clean}`);
+      appendLog('info', `Created ${scope} folder ${clean}`);
       scheduleSave();
-      return res.json({ ok: true, type: 'folder', path: clean, message: `تم إنشاء المجلد: ${clean}` });
+      return res.json({ ok: true, scope, type: 'folder', path: clean, message: `تم إنشاء المجلد: ${clean}` });
     }
 
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -397,33 +470,43 @@ app.post('/api/studio/save', isRateLimited, (req, res) => {
       fs.writeFileSync(target, String(body.content ?? ''), 'utf8');
     }
 
-    appendLog('info', `Saved file ${clean}`);
+    appendLog('info', `Saved ${scope} file ${clean}`);
     scheduleSave();
-    broadcastStudioEvent({ type: 'studio_file_saved', path: clean });
-    return res.json({ ok: true, type: 'file', path: clean, message: `تم حفظ الملف: ${clean}` });
+    broadcastStudioEvent({ type: 'studio_file_saved', scope, path: clean });
+    return res.json({
+      ok: true,
+      scope,
+      type: 'file',
+      path: clean,
+      message: scope === 'sanad'
+        ? `تم حفظ الملف في نظام سند الأساسي: ${clean}`
+        : `تم حفظ الملف في ملفات الاستوديو: ${clean}`
+    });
   } catch (err) {
     return res.status(400).json({
       ok: false,
       error: err.message || 'SAVE_FAILED',
-      message: 'تعذر حفظ العنصر في مساحة عمل الاستوديو.'
+      message: 'تعذر حفظ العنصر.'
     });
   }
 });
 
 app.delete('/api/studio/delete', isRateLimited, (req, res) => {
   try {
+    const scope = req.query.scope === 'sanad' ? 'sanad' : 'studio';
+    const baseRoot = getStorageRootByScope(scope);
     const rawPath = String(req.query.path || '').trim();
     if (!rawPath) {
       return res.status(400).json({ ok: false, error: 'PATH_REQUIRED' });
     }
-    const { rootResolved, target, clean } = resolveInside(WORKSPACE_ROOT, rawPath);
+    const { rootResolved, target, clean } = resolveInside(baseRoot, rawPath);
     if (target === rootResolved || !fs.existsSync(target)) {
       return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
     }
     fs.rmSync(target, { recursive: true, force: true });
-    appendLog('info', `Deleted ${clean}`);
+    appendLog('info', `Deleted ${scope} ${clean}`);
     scheduleSave();
-    return res.json({ ok: true, path: clean, message: `تم حذف: ${clean}` });
+    return res.json({ ok: true, scope, path: clean, message: `تم حذف: ${clean}` });
   } catch (err) {
     return res.status(400).json({ ok: false, error: err.message || 'DELETE_FAILED' });
   }

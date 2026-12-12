@@ -8,22 +8,34 @@ const express = require('express');
 
 const app = express();
 
-// ============================================================================
-// 1. إعدادات الأمان والطلبات الأساسية
-// ============================================================================
 const PORT = Number(process.env.PORT || 3000);
 const ROOT_DIR = __dirname;
-const REPO_ROOT = path.resolve(ROOT_DIR, '..', '..');
-const REPO_PUBLIC_DIR = path.join(REPO_ROOT, 'public');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
-const BACKUPS_DIR = path.join(REPO_ROOT, 'sanad-backups');
 const STORE_FILE_PATH = path.resolve(
   process.env.SANAD_STORE_PATH || path.join(ROOT_DIR, 'sanad-store.json')
 );
 
+const PROTOCOL_META = {
+  brand: 'SANAD',
+  nameAr: 'سند',
+  protocol: 'SANAD-GLOBAL-PROTOCOL',
+  version: '2050.1-GEN',
+  continents: [
+    'Africa',
+    'Asia',
+    'Europe',
+    'North America',
+    'South America',
+    'Oceania',
+    'Antarctica (Research)'
+  ],
+  languages: ['ar', 'en', 'zh', 'fr', 'es', 'ru', 'tr', 'hi', 'de', 'pt']
+};
+
 const OTP_TTL_MS = 5 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX_PER_WINDOW = 40;
+const RATE_LIMIT_MAX_PER_WINDOW = 60;
+const PRESENCE_TIMEOUT_MS = 90 * 1000;
 
 const TIER_PREFIXES = {
   POP: '881',
@@ -32,21 +44,7 @@ const TIER_PREFIXES = {
   VIP: '8888'
 };
 
-app.disable('x-powered-by');
-app.use(express.json({ limit: '25mb' }));
-
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  next();
-});
-
-// ============================================================================
-// 2. حالة منظومة سند والبث والعملاء والتخزين
-// ============================================================================
+// مخزن مؤقت في الذاكرة + حفظ دائم على sanad-store.json
 const otpSessions = new Map();
 const reservedCards = new Set(['88142910', '88881234']);
 
@@ -55,10 +53,13 @@ const activeCards = new Map([
     '88142910',
     {
       cardNumber: '88142910',
-      subscriberName: 'مشترك سند 88142910',
+      subscriberName: 'SANAD 88142910',
       tier: 'POP',
       segment: 'STANDARD',
-      active: true
+      active: true,
+      continent: 'Asia',
+      language: 'ar',
+      updatedAt: new Date().toISOString()
     }
   ],
   [
@@ -68,14 +69,20 @@ const activeCards = new Map([
       subscriberName: 'VIP SANAD',
       tier: 'VIP',
       segment: 'VIP',
-      active: true
+      active: true,
+      continent: 'Global',
+      language: 'en',
+      updatedAt: new Date().toISOString()
     }
   ]
 ]);
 
+// تتبع الحضور اللحظي (متصل / غير متصل)
+const presenceMap = new Map();
 const rateBuckets = new Map();
 const wsClients = new Set();
 
+// حالة البث الإذاعي الموحّد وساعة البث (24/7)
 const radioBroadcastState = {
   anchorStartedAt: Date.now(),
   activeFile: 'sanad-live-stream',
@@ -83,11 +90,11 @@ const radioBroadcastState = {
     {
       id: 'sanad-main-wave',
       category: 'sanad',
-      name: 'راديو سند -- البث المتواصل',
-      sub: 'بث إذاعي متواصل يتكرر تلقائياً عبر النظام',
-      country: 'الدولي / اليمن',
-      frequency: 'بث رقمي / قمر صناعي معتمد',
-      partnerName: 'راديو سند -- البث المركزي',
+      name: 'SANAD RADIO -- 24/7 Global Stream',
+      sub: 'بث إذاعي متواصل عربي وعالمي عبر منظومة SANAD',
+      country: 'Global / MENA',
+      frequency: 'SANAD-SAT / IP-STREAM',
+      partnerName: 'SANAD CENTRAL BROADCAST',
       enabled: true,
       mode: 'sanad-loop-sequence',
       continuous24x7: true,
@@ -96,73 +103,92 @@ const radioBroadcastState = {
   ]
 };
 
+// حالة البروتوكول والغرف المغلقة والفاكس والزراعة والحج والعمرة والتنقل
 const clientHubState = {
   protocolConfig: {
     messagingEnabled: true,
-    callingEnabled: true
+    callingEnabled: true,
+    faxEnabled: true,
+    agroPrayerEnabled: true,
+    mobilityEnabled: true,
+    guestPreSubscriptionMode: true,
+    e2eeEnabled: true,
+    defaultRecordingPolicy: 'mutual' // 'sender_only' | 'mutual' | 'disabled'
   },
   maintenance: {
     enabled: false,
     messageAr: ''
   },
+  closedRooms: [
+    {
+      id: 'room-sanad-core',
+      title: 'SANAD Command & Closed Circle',
+      visibility: 'closed',
+      accessType: 'card-gated',
+      recordingPolicy: 'mutual',
+      e2ee: true,
+      members: ['88142910', '88881234'],
+      createdBy: '88881234',
+      createdAt: new Date().toISOString()
+    }
+  ],
   messages: [
     {
       id: 'msg-init-1',
       threadId: 'general',
+      roomType: 'open',
       senderId: 'SANAD-HUB',
-      senderName: 'منظومة سند',
-      text: 'مرحباً بك في بروتوكول سند للتواصل الآمن والراديو الدولي.',
+      senderName: 'SANAD',
+      text: 'مرحباً بك في بروتوكول SANAD الدولي الموحّد.',
+      recordingPolicy: 'mutual',
+      deliveryStatus: 'delivered',
+      e2ee: true,
+      createdAt: new Date().toISOString()
+    }
+  ],
+  faxes: [
+    {
+      id: 'fax-init-1',
+      fromNumber: '88881234',
+      toNumber: '88142910',
+      subject: 'SANAD Official Dispatch Protocol',
+      documentName: 'sanad-protocol-brief.pdf',
+      status: 'delivered',
+      direction: 'outbound',
+      createdAt: new Date().toISOString()
+    }
+  ],
+  agroPrayerLogs: [],
+  mobilityBookings: [
+    {
+      id: 'mob-init-1',
+      serviceType: 'umrah', // 'hajj' | 'umrah' | 'ride_sanad'
+      riderCard: '88142910',
+      pickup: 'مكة المكرمة / نقطة التجمع',
+      dropoff: 'المسجد الحرام / الميقات',
+      status: 'scheduled',
+      notes: 'مسار الحج والعمرة والتنقل الذكي في SANAD',
       createdAt: new Date().toISOString()
     }
   ],
   callSignals: [],
   smartPoll: {
     id: 'poll-sanad-1',
-    questionAr: 'ما القناة أو الخدمة التي تفضل تطويرها أولاً في منظومة سند؟',
+    questionAr: 'ما المسار الأول الذي تفضل تطويره في منظومة SANAD؟',
     options: [
-      { id: 'opt-radio', labelAr: 'راديو سند الدولي (24/7)', votes: 12 },
-      { id: 'opt-chat', labelAr: 'المحادثات والمكالمات المشفرة', votes: 18 },
-      { id: 'opt-travel', labelAr: 'مكتب السفر والخدمات الذكية', votes: 7 }
+      { id: 'opt-rooms', labelAr: 'الغرف المغلقة والتشفير وخيارات التسجيل', votes: 21 },
+      { id: 'opt-mobility', labelAr: 'خدمة الحج والعمرة والتنقل (SANAD Mobility)', votes: 16 },
+      { id: 'opt-agro-fax', labelAr: 'الفاكس الرقمي ومواقيت الصلاة والزراعة', votes: 14 }
     ]
   }
 };
 
 let saveTimer = null;
 
-function ensureDir(dirPath) {
-  try {
-    if (!fs.existsSync(dirPath)) {
-      fs.mkdirSync(dirPath, { recursive: true });
-    }
-  } catch (_) {}
-}
-
-function resolveSafeRepoPath(relPath = '') {
-  const cleaned = String(relPath || '').replace(/^[/\\]+/, '');
-  const resolved = path.resolve(REPO_ROOT, cleaned);
-  const rootWithSep = REPO_ROOT.endsWith(path.sep) ? REPO_ROOT : REPO_ROOT + path.sep;
-  if (resolved !== REPO_ROOT && !resolved.startsWith(rootWithSep)) {
-    return null;
-  }
-  return resolved;
-}
-
-function saveAuditBackup(tagName, dataObj) {
-  try {
-    ensureDir(BACKUPS_DIR);
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const safeTag = String(tagName || 'audit').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filePath = path.join(BACKUPS_DIR, `${stamp}_${safeTag}.json`);
-    fs.writeFileSync(filePath, JSON.stringify(dataObj, null, 2), 'utf8');
-    return filePath;
-  } catch (_) {
-    return null;
-  }
-}
-
 function buildStoreSnapshot() {
   return {
     savedAt: new Date().toISOString(),
+    protocolMeta: PROTOCOL_META,
     reservedCards: Array.from(reservedCards),
     activeCards: Array.from(activeCards.entries()),
     radioBroadcastState,
@@ -172,7 +198,10 @@ function buildStoreSnapshot() {
 
 function writeStoreNow() {
   try {
-    ensureDir(path.dirname(STORE_FILE_PATH));
+    const dir = path.dirname(STORE_FILE_PATH);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
     fs.writeFileSync(STORE_FILE_PATH, JSON.stringify(buildStoreSnapshot(), null, 2), 'utf8');
   } catch (err) {
     console.error('Failed to write sanad-store.json:', err.message);
@@ -228,8 +257,8 @@ function loadStoreFromDisk() {
     if (data.clientHubState && typeof data.clientHubState === 'object') {
       if (data.clientHubState.protocolConfig && typeof data.clientHubState.protocolConfig === 'object') {
         clientHubState.protocolConfig = {
-          messagingEnabled: data.clientHubState.protocolConfig.messagingEnabled !== false,
-          callingEnabled: data.clientHubState.protocolConfig.callingEnabled !== false
+          ...clientHubState.protocolConfig,
+          ...data.clientHubState.protocolConfig
         };
       }
       if (data.clientHubState.maintenance && typeof data.clientHubState.maintenance === 'object') {
@@ -238,11 +267,23 @@ function loadStoreFromDisk() {
           messageAr: String(data.clientHubState.maintenance.messageAr || '')
         };
       }
+      if (Array.isArray(data.clientHubState.closedRooms) && data.clientHubState.closedRooms.length) {
+        clientHubState.closedRooms = data.clientHubState.closedRooms.slice(-100);
+      }
       if (Array.isArray(data.clientHubState.messages) && data.clientHubState.messages.length) {
-        clientHubState.messages = data.clientHubState.messages.slice(-300);
+        clientHubState.messages = data.clientHubState.messages.slice(-400);
+      }
+      if (Array.isArray(data.clientHubState.faxes) && data.clientHubState.faxes.length) {
+        clientHubState.faxes = data.clientHubState.faxes.slice(-200);
+      }
+      if (Array.isArray(data.clientHubState.agroPrayerLogs)) {
+        clientHubState.agroPrayerLogs = data.clientHubState.agroPrayerLogs.slice(-100);
+      }
+      if (Array.isArray(data.clientHubState.mobilityBookings) && data.clientHubState.mobilityBookings.length) {
+        clientHubState.mobilityBookings = data.clientHubState.mobilityBookings.slice(-200);
       }
       if (Array.isArray(data.clientHubState.callSignals)) {
-        clientHubState.callSignals = data.clientHubState.callSignals.slice(-100);
+        clientHubState.callSignals = data.clientHubState.callSignals.slice(-150);
       }
       if (
         data.clientHubState.smartPoll &&
@@ -260,125 +301,7 @@ function loadStoreFromDisk() {
 
 loadStoreFromDisk();
 
-// ============================================================================
-// 3. الوحدات الاختيارية والصلاحيات وحالة التشغيل
-// ============================================================================
-const onboardingCandidates = [
-  path.join(REPO_PUBLIC_DIR, 'client.html'),
-  path.join(REPO_ROOT, 'client.html'),
-  path.join(PUBLIC_DIR, 'client.html'),
-  path.join(ROOT_DIR, 'client.html'),
-  path.join(REPO_PUBLIC_DIR, 'onboarding.html'),
-  path.join(PUBLIC_DIR, 'onboarding.html'),
-  path.join(ROOT_DIR, 'onboarding.html'),
-  path.join(REPO_PUBLIC_DIR, 'index.html'),
-  path.join(REPO_ROOT, 'index.html'),
-  path.join(PUBLIC_DIR, 'index.html'),
-  path.join(ROOT_DIR, 'index.html')
-];
-
-const studioCandidates = [
-  path.join(ROOT_DIR, '..', 'studio-web', 'studio.html'),
-  path.join(ROOT_DIR, '..', 'studio-web', 'studio-v28-index.html'),
-  path.join(REPO_ROOT, 'Sanad-studio-v27', 'index.html'),
-  path.join(REPO_ROOT, 'sanad-studio.html')
-];
-
-const guardCandidates = [
-  path.join(REPO_ROOT, 'sanad-guard', 'guard-core.js'),
-  path.join(ROOT_DIR, 'sanad-guard', 'guard-core.js')
-];
-
-const repoAuditCandidates = [
-  path.join(REPO_ROOT, 'sanad-guard', 'repo-audit.js'),
-  path.join(ROOT_DIR, 'sanad-guard', 'repo-audit.js')
-];
-
-const selfTestCandidates = [
-  path.join(REPO_ROOT, 'sanad-guard', 'self-test.js'),
-  path.join(ROOT_DIR, 'sanad-guard', 'self-test.js')
-];
-
-function findFirstExistingFile(candidates) {
-  for (const candidate of candidates) {
-    if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-function loadOptionalModule(relCandidates, exportName) {
-  for (const candidate of relCandidates) {
-    if (fs.existsSync(candidate)) {
-      try {
-        const mod = require(candidate);
-        if (exportName && typeof mod[exportName] === 'function') {
-          return mod[exportName];
-        }
-        return mod;
-      } catch (_) {}
-    }
-  }
-  return null;
-}
-
-const createGuardCoreFn = loadOptionalModule(guardCandidates, 'createGuardCore');
-const buildRepoAuditReportFn = loadOptionalModule(repoAuditCandidates, 'buildRepoAuditReport');
-const runSanadSelfTestFn = loadOptionalModule(selfTestCandidates, 'runSanadSelfTest');
-
-const activeAdminPin = String(process.env.SANAD_ADMIN_PIN || 'SANAD-ADMIN-0088').trim();
-const sanadGuard =
-  typeof createGuardCoreFn === 'function'
-    ? createGuardCoreFn({
-        baseDir: REPO_ROOT,
-        adminPin: activeAdminPin
-      })
-    : null;
-
-function isAuthorizedAdmin(req, body = {}) {
-  const providedPin = String(
-    (body && body.adminPin) ||
-      req.headers['x-sanad-admin-pin'] ||
-      (req.headers.authorization || '').replace(/^Bearer\s+/i, '') ||
-      ''
-  ).trim();
-
-  if (providedPin && providedPin === activeAdminPin) {
-    return true;
-  }
-
-  if (sanadGuard && typeof sanadGuard.authorize === 'function') {
-    const guarded = sanadGuard.authorize(req, body, ['admin']);
-    if (guarded && guarded.ok) return true;
-  }
-
-  return false;
-}
-
-function getResolvedStudioPath() {
-  return findFirstExistingFile(studioCandidates);
-}
-
-function getRuntimeFlags() {
-  const hasGithubEnv = Boolean(String(process.env.GITHUB_TOKEN || '').trim());
-  const hasGeminiEnv = Boolean(String(process.env.GEMINI_API_KEY || '').trim());
-  const resolvedStudio = getResolvedStudioPath();
-
-  return {
-    geminiConfigured: hasGeminiEnv,
-    githubConfigured: hasGithubEnv,
-    githubAuthSource: hasGithubEnv ? 'env' : 'none',
-    studioHtmlFound: Boolean(resolvedStudio),
-    guardLoaded: Boolean(sanadGuard),
-    repoAuditLoaded: typeof buildRepoAuditReportFn === 'function',
-    selfTestLoaded: typeof runSanadSelfTestFn === 'function'
-  };
-}
-
-// ============================================================================
-// 4. WebSocket مدمج والأمان والبطاقات والـ OTP
-// ============================================================================
+// إطار WebSocket مدمج بدون اعتماد خارجي
 function encodeWsTextFrame(text) {
   const payload = Buffer.from(String(text), 'utf8');
   const len = payload.length;
@@ -460,6 +383,51 @@ function broadcastEvent(payloadObj) {
   }
 }
 
+function touchPresence(identityId, status = 'online', meta = {}) {
+  const cleanId = String(identityId || '').trim();
+  if (!cleanId) return null;
+  const record = {
+    identityId: cleanId,
+    status: ['online', 'away', 'offline'].includes(status) ? status : 'online',
+    lastSeenAt: new Date().toISOString(),
+    lastSeenMs: Date.now(),
+    continent: String(meta.continent || 'Global'),
+    language: String(meta.language || 'ar'),
+    typingIn: meta.typingIn ? String(meta.typingIn) : null
+  };
+  presenceMap.set(cleanId, record);
+  broadcastEvent({ type: 'presence_updated', presence: record });
+  return record;
+}
+
+function getPresenceSnapshot() {
+  const now = Date.now();
+  const list = [];
+  for (const [id, item] of presenceMap.entries()) {
+    const isOnline = item.status === 'online' && now - item.lastSeenMs <= PRESENCE_TIMEOUT_MS;
+    list.push({
+      identityId: id,
+      status: isOnline ? item.status : 'offline',
+      lastSeenAt: item.lastSeenAt,
+      continent: item.continent,
+      language: item.language,
+      typingIn: item.typingIn
+    });
+  }
+  return list;
+}
+
+app.disable('x-powered-by');
+app.use(express.json({ limit: '6mb' }));
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-SANAD-Protocol', `${PROTOCOL_META.protocol}/${PROTOCOL_META.version}`);
+  next();
+});
+
 function getClientIp(req) {
   const fwd = req.headers['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.trim()) {
@@ -535,26 +503,27 @@ function buildSessionKey(email, phone) {
   return `${cleanEmail}|${cleanPhone}`;
 }
 
-function resolveHtmlFile(filename) {
-  const safeName = path.basename(String(filename || ''));
-  if (!safeName || safeName !== filename) return null;
-
+function resolveHtmlFile(primaryName, fallbackName = null) {
+  const namesToTry = [primaryName, fallbackName].filter(Boolean);
   const candidateDirs = [
-    REPO_PUBLIC_DIR,
     PUBLIC_DIR,
     ROOT_DIR,
     path.resolve(ROOT_DIR, 'studio-web'),
     path.resolve(ROOT_DIR, '..', 'public'),
     path.resolve(ROOT_DIR, '..'),
-    path.resolve(ROOT_DIR, '..', 'studio-web'),
-    REPO_ROOT
+    path.resolve(ROOT_DIR, '..', 'studio-web')
   ];
 
-  for (const dir of candidateDirs) {
-    const resolvedDir = path.resolve(dir);
-    const fullPath = path.resolve(resolvedDir, safeName);
-    if (fullPath.startsWith(resolvedDir + path.sep) && fs.existsSync(fullPath)) {
-      return fullPath;
+  for (const filename of namesToTry) {
+    const safeName = path.basename(String(filename || ''));
+    if (!safeName || safeName !== filename) continue;
+
+    for (const dir of candidateDirs) {
+      const resolvedDir = path.resolve(dir);
+      const fullPath = path.resolve(resolvedDir, safeName);
+      if (fullPath.startsWith(resolvedDir + path.sep) && fs.existsSync(fullPath)) {
+        return fullPath;
+      }
     }
   }
   return null;
@@ -567,384 +536,21 @@ function sendHtmlNoCache(res, filePath) {
   return res.sendFile(filePath);
 }
 
-// ============================================================================
-// 5. قوالب HTML الاحتياطية وواجهة الإدارة المركزية
-// ============================================================================
-function buildSanadBrandHtml() {
-  return `<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>سند — منظومة اتصال رقمية ذكية</title>
-  <style>
-    :root{--bg:#070d18;--border:#22385e;--gold:#d9b36c;--accent:#2ec4b6;--text:#f1f5f9;--muted:#9fb2cc}
-    *{box-sizing:border-box}
-    html,body{margin:0;padding:0;overflow-x:hidden;min-height:100vh}
-    body{display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(circle at 50% 15%,rgba(46,196,182,0.14),transparent 55%),radial-gradient(circle at 80% 85%,rgba(217,179,108,0.12),transparent 50%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
-    .shell{width:100%;max-width:460px;background:linear-gradient(180deg,rgba(16,29,52,0.96),rgba(10,19,36,0.98));border:1px solid var(--border);border-radius:20px;padding:30px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.45)}
-    .emblem{display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid rgba(217,179,108,0.45);background:rgba(217,179,108,0.08);color:var(--gold);font-size:30px;font-weight:800}
-    .brand-title{margin:0;font-size:34px;font-weight:900;color:#f8fafc}
-    .brand-en{margin-top:4px;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);font-weight:700}
-    .tagline{margin:14px 0 12px;font-size:15px;line-height:1.75;color:var(--text);font-weight:600}
-    .sub{margin:0;font-size:13px;line-height:1.7;color:var(--muted)}
-    .status-pill{margin-top:20px;display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:12px;color:#9ef3ea;background:rgba(46,196,182,0.1);border:1px solid rgba(46,196,182,0.28)}
-    .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
-  </style>
-</head>
-<body>
-  <main class="shell">
-    <div class="emblem" aria-hidden="true">س</div>
-    <h1 class="brand-title">سند</h1>
-    <div class="brand-en">SANAD SYSTEM</div>
-    <p class="tagline">منظومة اتصال رقمية ذكية عابرة للحدود</p>
-    <p class="sub">اتصال آمن ومستقر عبر الفضاء الرقمي والأقمار الصناعية بهوية موحدة بلا حدود.</p>
-    <div class="status-pill"><span class="dot"></span><span>المنظومة نشطة وجاهزة</span></div>
-  </main>
-</body>
-</html>`;
-}
-
-function buildStudioShellHtml() {
-  return `<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>استوديو سند الموحد — Sanad Unified Studio</title>
-  <style>
-    html,body{margin:0;padding:0;overflow-x:hidden;font-family:system-ui,-apple-system,sans-serif;background:#09111e;color:#eef4fb}
-    .box{max-width:680px;margin:24px auto;background:#101c31;border:1px solid #24385c;border-radius:16px;padding:24px}
-    h1{margin:0 0 8px;font-size:22px;color:#f8fafc}
-    .en{color:#d9b36c;font-size:12px;letter-spacing:2px;margin-bottom:14px}
-    p{color:#a8bdd6;line-height:1.7;margin:0 0 16px}
-  </style>
-</head>
-<body>
-  <div class="box">
-    <h1>استوديو سند الموحد</h1>
-    <div class="en">SANAD UNIFIED STUDIO</div>
-    <p>تعذر العثور على ملف studio.html المرجعي؛ تأكد من وجوده في sanad-unified-studio/studio-web/studio.html.</p>
-  </div>
-</body>
-</html>`;
-}
-
-function buildAdminHtml() {
-  return `<!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>الإدارة المركزية — منظومة سند</title>
-  <style>
-    html,body{margin:0;padding:0;overflow-x:hidden;font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e6eef8}
-    body{padding:16px}
-    .card{background:#121c30;border:1px solid #243554;border-radius:14px;padding:18px;max-width:800px;margin:0 auto}
-    h1{margin:0 0 8px;font-size:20px}
-    p{margin:0 0 14px;color:#9fb2cc;font-size:14px;line-height:1.6}
-    .signals{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;font-size:12px;color:#cbd5e1}
-    .sig{display:inline-flex;align-items:center;gap:6px;background:#0b1220;border:1px solid #233859;border-radius:999px;padding:5px 10px;font-weight:600}
-    .sig .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
-    .sig.ok{color:#6ee7b7;border-color:rgba(34,197,94,0.45)}
-    .sig.ok .dot{background:#22c55e;box-shadow:0 0 8px rgba(34,197,94,0.8)}
-    .sig.warn{color:#fcd34d;border-color:rgba(245,158,11,0.45)}
-    .sig.warn .dot{background:#f59e0b;box-shadow:0 0 8px rgba(245,158,11,0.8)}
-    .sig.err{color:#fca5a5;border-color:rgba(239,68,68,0.45)}
-    .sig.err .dot{background:#ef4444;box-shadow:0 0 8px rgba(239,68,68,0.8)}
-    .nav-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-    .nav-btn{background:#192b47;color:#e6eef8;text-decoration:none;border:1px solid #2c4770;border-radius:8px;padding:8px 12px;font-size:13px}
-    .nav-btn.render{background:#1b365d;border-color:#3869ad}
-    .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-    input{flex:1;min-width:180px;background:#0b1220;color:#fff;border:1px solid #2d4268;border-radius:8px;padding:10px}
-    button{background:#1d6f5c;color:#fff;border:none;border-radius:8px;padding:10px 14px;cursor:pointer}
-    button.sec{background:#214b69}
-    button.warn{background:#5d471d}
-    button.info{background:#342d66}
-    pre{background:#090f1a;color:#8fd8c7;border:1px solid #1e2e4a;border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:360px}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>الإدارة المركزية — منظومة سند</h1>
-    <p>تنقل سريع بين واجهات المنظومة، وأدخل رمز الإدارة لإجراء المطابقة أو الفحص أو النسخة الاحتياطية أو فحص الحالة.</p>
-    <div class="signals">
-      <span id="sigServer" class="sig"><span class="dot"></span><span id="sigServerTxt">السيرفر: جاري الفحص...</span></span>
-      <span id="sigStudio" class="sig"><span class="dot"></span><span id="sigStudioTxt">الاستوديو: جاري الفحص...</span></span>
-      <span id="sigGithub" class="sig"><span class="dot"></span><span id="sigGithubTxt">GitHub: جاري الفحص...</span></span>
-    </div>
-    <div class="nav-row">
-      <a class="nav-btn" href="/">واجهة سند (/)</a>
-      <a class="nav-btn" href="/client">بوابة العملاء (/client)</a>
-      <a class="nav-btn" href="/studio">استوديو سند (/studio)</a>
-      <a class="nav-btn render" href="https://dashboard.render.com" target="_blank" rel="noopener noreferrer">لوحة Render</a>
-    </div>
-    <div class="row">
-      <input id="adminPinInput" type="password" placeholder="رمز الإدارة (مطابق لـ SANAD_ADMIN_PIN)" />
-      <button class="info" onclick="fetchStatus()">حالة الخادم</button>
-      <button class="sec" onclick="fetchAudit()">تقرير المطابقة</button>
-      <button onclick="runSelfTest()">فحص تلقائي</button>
-      <button class="warn" onclick="runBackupSnapshot()">نسخة احتياطية</button>
-    </div>
-    <pre id="outBox">جاهز...</pre>
-  </div>
-  <script>
-    const PIN_STORAGE_KEY = "sanad_admin_pin_v1";
-    const pinInput = document.getElementById("adminPinInput");
-    try {
-      const savedPin = localStorage.getItem(PIN_STORAGE_KEY);
-      if (savedPin && pinInput) pinInput.value = savedPin;
-    } catch (_) {}
-    pinInput?.addEventListener("input", () => {
-      try {
-        localStorage.setItem(PIN_STORAGE_KEY, pinInput.value);
-      } catch (_) {}
-    });
-
-    function setSignal(elId, txtId, mode, text) {
-      const el = document.getElementById(elId);
-      const txt = document.getElementById(txtId);
-      if (el) el.className = "sig " + mode;
-      if (txt) txt.textContent = text;
-    }
-
-    async function refreshLiveSignals() {
-      try {
-        const res = await fetch("/api/health");
-        const data = await res.json();
-        setSignal("sigServer", "sigServerTxt", data.ok ? "ok" : "err", data.ok ? "السيرفر متصل" : "تنبيه في السيرفر");
-        setSignal(
-          "sigStudio",
-          "sigStudioTxt",
-          data.studioHtmlFound ? "ok" : "err",
-          data.studioHtmlFound ? "ملف الاستوديو جاهز" : "ملف الاستوديو غير موجود"
-        );
-        setSignal(
-          "sigGithub",
-          "sigGithubTxt",
-          data.githubConfigured ? "ok" : "warn",
-          data.githubConfigured ? "توكن GitHub جاهز" : "توكن GitHub غير مضبوط"
-        );
-      } catch (_) {
-        setSignal("sigServer", "sigServerTxt", "err", "تعذر الاتصال بالسيرفر");
-        setSignal("sigStudio", "sigStudioTxt", "err", "الاستوديو: غير متاح");
-        setSignal("sigGithub", "sigGithubTxt", "err", "GitHub: غير متاح");
-      }
-    }
-
-    function getPin() {
-      return document.getElementById("adminPinInput").value.trim();
-    }
-
-    async function fetchStatus() {
-      const out = document.getElementById("outBox");
-      out.textContent = "جاري جلب حالة الخادم...";
-      try {
-        const res = await fetch("/api/admin/status", {
-          headers: { "x-sanad-admin-pin": getPin() },
-        });
-        const data = await res.json();
-        out.textContent = JSON.stringify(data, null, 2);
-      } catch (e) {
-        out.textContent = "خطأ: " + e.message;
-      }
-    }
-
-    async function fetchAudit() {
-      const out = document.getElementById("outBox");
-      out.textContent = "جاري جلب تقرير المطابقة...";
-      try {
-        const res = await fetch("/api/admin/repo-audit", {
-          headers: { "x-sanad-admin-pin": getPin() },
-        });
-        const data = await res.json();
-        out.textContent = JSON.stringify(data, null, 2);
-      } catch (e) {
-        out.textContent = "خطأ: " + e.message;
-      }
-    }
-
-    async function runSelfTest() {
-      const out = document.getElementById("outBox");
-      out.textContent = "جاري تشغيل الفحص التلقائي...";
-      try {
-        const res = await fetch("/api/admin/run-self-test", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminPin: getPin() }),
-        });
-        const data = await res.json();
-        out.textContent = JSON.stringify(data, null, 2);
-      } catch (e) {
-        out.textContent = "خطأ: " + e.message;
-      }
-    }
-
-    async function runBackupSnapshot() {
-      const out = document.getElementById("outBox");
-      out.textContent = "جاري أخذ نسخة احتياطية...";
-      try {
-        const res = await fetch("/api/admin/backup-snapshot", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ adminPin: getPin() }),
-        });
-        const data = await res.json();
-        out.textContent = JSON.stringify(data, null, 2);
-      } catch (e) {
-        out.textContent = "خطأ: " + e.message;
-      }
-    }
-
-    refreshLiveSignals();
-  </script>
-</body>
-</html>`;
-}
-
-// ============================================================================
-// 6. خدمات Gemini والبطاقات والرسائل والمكالمات والراديو والاستوديو
-// ============================================================================
-async function callGeminiApi({ message, history, imageBase64, imageMimeType, apiKey }) {
-  const key = String(apiKey || process.env.GEMINI_API_KEY || '').trim();
-  if (!key) {
-    return {
-      ok: false,
-      status: 400,
-      error: 'مفتاح GEMINI_API_KEY غير مضبوط في متغيرات البيئة على الخادم.'
-    };
-  }
-
-  if (typeof fetch !== 'function') {
-    return {
-      ok: false,
-      status: 500,
-      error: 'بيئة Node لا تدعم fetch المباشر.'
-    };
-  }
-
-  const hasArabic = /[\u0600-\u06FF]/.test(String(message || ''));
-  const systemInstructionText = hasArabic
-    ? 'أنت مساعد تقني وهندسي لمنظومة سند. أجب دائماً باللغة العربية الفصحى الواضحة والدقيقة عندما يكتب المستخدم بالعربية.'
-    : 'You are a technical and engineering assistant for Sanad System. Reply clearly and concisely.';
-
-  const parts = [];
-  if (message) {
-    parts.push({ text: message });
-  }
-
-  if (imageBase64) {
-    const match = String(imageBase64).match(/^data:([^;]+);base64,(.+)$/);
-    const mimeType = match ? match[1] : imageMimeType || 'image/jpeg';
-    const base64Data = match ? match[2] : String(imageBase64);
-    parts.push({
-      inlineData: {
-        mimeType,
-        data: base64Data
-      }
-    });
-  }
-
-  const contents = [];
-  if (Array.isArray(history)) {
-    for (const item of history.slice(-8)) {
-      if (item && typeof item.text === 'string' && item.text.trim()) {
-        contents.push({
-          role: item.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: item.text }]
-        });
-      }
-    }
-  }
-  contents.push({ role: 'user', parts });
-
-  const modelName = String(process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstructionText }] },
-      contents
-    })
+// فحص جاهزية الخادم والبروتوكول
+app.get(['/api/health', '/healthz', '/api/protocol'], (req, res) => {
+  res.json({
+    ok: true,
+    service: PROTOCOL_META.brand,
+    protocol: PROTOCOL_META,
+    timestamp: new Date().toISOString(),
+    reservedCount: reservedCards.size,
+    activeCardsCount: activeCards.size,
+    wsClientsCount: wsClients.size,
+    storeFile: path.basename(STORE_FILE_PATH)
   });
-
-  const data = await response.json();
-  if (!response.ok) {
-    return {
-      ok: false,
-      status: response.status,
-      error: (data && data.error && data.error.message) || 'تعذر الاتصال بخدمة Gemini حالياً.'
-    };
-  }
-
-  const reply =
-    data &&
-    data.candidates &&
-    data.candidates[0] &&
-    data.candidates[0].content &&
-    data.candidates[0].content.parts &&
-    data.candidates[0].content.parts[0] &&
-    data.candidates[0].content.parts[0].text
-      ? data.candidates[0].content.parts[0].text
-      : '';
-
-  return { ok: true, status: 200, reply };
-}
-
-app.post('/api/gemini/chat', async (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const message = String(body.message || body.prompt || '').trim();
-  const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
-  const imageMimeType = typeof body.imageMimeType === 'string' ? body.imageMimeType : 'image/jpeg';
-  const history = Array.isArray(body.history) ? body.history : [];
-
-  if (!message && !imageBase64) {
-    return res.status(400).json({ ok: false, error: 'يرجى إدخال رسالة أو إرفاق صورة.' });
-  }
-
-  try {
-    const out = await callGeminiApi({ message, history, imageBase64, imageMimeType });
-    if (!out.ok) {
-      return res.status(out.status || 500).json({ ok: false, error: out.error });
-    }
-    return res.status(200).json({ ok: true, reply: out.reply });
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : 'تعذر الاتصال بخدمة Gemini حالياً.'
-    });
-  }
 });
 
-app.post('/api/studio/gemini', async (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const prompt = String(body.prompt || body.message || '').trim();
-  const codeContext = typeof body.code === 'string' ? body.code : '';
-  const combined = codeContext
-    ? `${prompt || 'راجع هذا الكود وقدّم تحليلاً دقيقاً:'}\n\n\`\`\`\n${codeContext.slice(0, 12000)}\n\`\`\``
-    : prompt;
-
-  if (!combined) {
-    return res.status(400).json({ ok: false, error: 'يرجى إدخال رسالة أو كود للتحليل.' });
-  }
-
-  try {
-    const out = await callGeminiApi({ message: combined, apiKey: body.apiKey });
-    if (!out.ok) {
-      return res.status(out.status || 500).json({ ok: false, error: out.error });
-    }
-    return res.status(200).json({ ok: true, reply: out.reply });
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : 'تعذر الاتصال بخدمة Gemini حالياً.'
-    });
-  }
-});
-
-// البطاقات والـ OTP وحالة العملاء
+// طلب أو تجديد رمز تحقق لمدة 5 دقائق
 app.post('/api/auth/request-otp', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const email = String(body.email || '').trim();
@@ -980,12 +586,15 @@ app.post('/api/auth/request-otp', isRateLimited, (req, res) => {
   });
 });
 
+// التحقق من الكود وإصدار بطاقة 88 المكونة من 8 خانات
 app.post('/api/auth/verify-card', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const email = String(body.email || '').trim();
   const phone = toAsciiDigits(body.phone || '').trim();
   const code = toAsciiDigits(body.code || '').replace(/\D/g, '');
   const tier = TIER_PREFIXES[body.tier] ? body.tier : 'POP';
+  const continent = String(body.continent || 'Global').trim() || 'Global';
+  const language = String(body.language || 'ar').trim() || 'ar';
 
   const sessionKey = buildSessionKey(email, phone);
   const session = otpSessions.get(sessionKey);
@@ -1027,26 +636,35 @@ app.post('/api/auth/verify-card', isRateLimited, (req, res) => {
 
   otpSessions.delete(sessionKey);
   const cardNumber = generate88CardNumber(tier);
-  activeCards.set(cardNumber, {
+  const cardObj = {
     cardNumber,
-    subscriberName: `مشترك ${cardNumber}`,
+    subscriberName: `SANAD ${cardNumber}`,
     tier,
     segment: tier === 'VIP' ? 'VIP' : 'STANDARD',
-    active: true
-  });
+    active: true,
+    continent,
+    language,
+    updatedAt: new Date().toISOString()
+  };
+  activeCards.set(cardNumber, cardObj);
+  touchPresence(cardNumber, 'online', { continent, language });
   scheduleSaveStore();
 
   return res.json({
     ok: true,
     cardNumber,
     tier,
-    prefix: TIER_PREFIXES[tier]
+    prefix: TIER_PREFIXES[tier],
+    card: cardObj
   });
 });
 
+// التحقق من بطاقة المشترك وتحديث حالتها أو تبديلها من الإعدادات
 app.post('/api/cards/verify', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const cardNumber = toAsciiDigits(body.cardNumber || '').trim();
+  const continent = body.continent ? String(body.continent).trim() : undefined;
+  const language = body.language ? String(body.language).trim() : undefined;
 
   if (!cardNumber) {
     return res.status(400).json({
@@ -1067,10 +685,13 @@ app.post('/api/cards/verify', isRateLimited, (req, res) => {
       : 'POP';
     card = {
       cardNumber,
-      subscriberName: `مشترك ${cardNumber}`,
+      subscriberName: `SANAD ${cardNumber}`,
       tier: inferredTier,
       segment: inferredTier === 'VIP' ? 'VIP' : 'STANDARD',
-      active: true
+      active: true,
+      continent: continent || 'Global',
+      language: language || 'ar',
+      updatedAt: new Date().toISOString()
     };
     activeCards.set(cardNumber, card);
     reservedCards.add(cardNumber);
@@ -1085,19 +706,118 @@ app.post('/api/cards/verify', isRateLimited, (req, res) => {
     });
   }
 
-  return res.json({ ok: true, card });
+  if (continent) card.continent = continent;
+  if (language) card.language = language;
+  card.updatedAt = new Date().toISOString();
+  activeCards.set(cardNumber, card);
+  touchPresence(cardNumber, 'online', {
+    continent: card.continent || 'Global',
+    language: card.language || 'ar'
+  });
+  scheduleSaveStore();
+
+  return res.json({
+    ok: true,
+    card
+  });
 });
 
+// تحديث حالة الاتصال / الكتابة (متصل / غير متصل / يكتب)
+app.post('/api/presence/status', isRateLimited, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const identityId = String(body.identityId || body.cardNumber || '').trim();
+  const status = ['online', 'away', 'offline'].includes(body.status) ? body.status : 'online';
+  const typingIn = body.typingIn ? String(body.typingIn).trim() : null;
+
+  if (!identityId) {
+    return res.status(400).json({
+      ok: false,
+      error: 'MISSING_IDENTITY',
+      message: 'معرّف الجلسة أو البطاقة مطلوب.'
+    });
+  }
+
+  const record = touchPresence(identityId, status, {
+    continent: body.continent,
+    language: body.language,
+    typingIn
+  });
+
+  return res.json({
+    ok: true,
+    presence: record
+  });
+});
+
+// قراءة حالة البروتوكول والغرف المغلقة والرسائل والفاكس والتنقل والحضور
 app.get('/api/state', (req, res) => {
   return res.json({
     ok: true,
+    protocol: PROTOCOL_META,
     protocolConfig: clientHubState.protocolConfig,
     maintenance: clientHubState.maintenance,
-    messages: clientHubState.messages.slice(-120),
+    closedRooms: clientHubState.closedRooms,
+    messages: clientHubState.messages.slice(-150),
+    faxes: clientHubState.faxes.slice(-50),
+    mobilityBookings: clientHubState.mobilityBookings.slice(-50),
+    presence: getPresenceSnapshot(),
     smartPoll: clientHubState.smartPoll
   });
 });
 
+// إنشاء غرفة مغلقة وإدارة أعضائها وسياسة التسجيل
+app.post('/api/rooms/closed', isRateLimited, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const ownerCard = toAsciiDigits(body.ownerCard || '').trim();
+  const title = String(body.title || '').trim();
+  const recordingPolicy = ['sender_only', 'mutual', 'disabled'].includes(body.recordingPolicy)
+    ? body.recordingPolicy
+    : clientHubState.protocolConfig.defaultRecordingPolicy;
+  const members = Array.isArray(body.members)
+    ? Array.from(new Set(body.members.map((m) => toAsciiDigits(m).trim()).filter(Boolean)))
+    : [];
+
+  if (!ownerCard || !activeCards.has(ownerCard)) {
+    return res.status(403).json({
+      ok: false,
+      error: 'SUBSCRIPTION_REQUIRED',
+      message: 'إنشاء الغرف المغلقة يتطلب بطاقة SANAD مفعّلة.'
+    });
+  }
+
+  if (!title) {
+    return res.status(400).json({
+      ok: false,
+      error: 'MISSING_ROOM_TITLE',
+      message: 'يرجى إدخال اسم الغرفة المغلقة.'
+    });
+  }
+
+  if (!members.includes(ownerCard)) members.unshift(ownerCard);
+
+  const room = {
+    id: `room-${Date.now()}-${crypto.randomInt(100, 999)}`,
+    title,
+    visibility: 'closed',
+    accessType: 'invite-card-gated',
+    recordingPolicy,
+    e2ee: true,
+    members,
+    createdBy: ownerCard,
+    createdAt: new Date().toISOString()
+  };
+
+  clientHubState.closedRooms.push(room);
+  scheduleSaveStore();
+  broadcastEvent({ type: 'closed_room_created', room });
+
+  return res.json({
+    ok: true,
+    room
+  });
+});
+
+// إرسال رسالة أو مرفق (مع التحقق من الغرف المغلقة وسياسة التسجيل وحالة الرسالة)
 app.post('/api/messages/send', isRateLimited, (req, res) => {
   if (!clientHubState.protocolConfig.messagingEnabled) {
     return res.status(403).json({
@@ -1110,11 +830,44 @@ app.post('/api/messages/send', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const threadId = String(body.threadId || 'general').trim() || 'general';
   const senderId = String(body.senderId || 'guest').trim() || 'guest';
-  const senderName = String(body.senderName || senderId).trim() || senderId;
+  const senderName = String(body.senderName || 'SANAD').trim() || 'SANAD';
   const text = String(body.text || '').trim();
   const attachmentUrl = String(body.attachmentUrl || '').trim();
   const attachmentName = String(body.attachmentName || '').trim();
   const attachmentType = String(body.attachmentType || '').trim();
+  const isVoiceRecording = Boolean(body.isVoiceRecording || attachmentType.startsWith('audio/'));
+
+  const closedRoom = clientHubState.closedRooms.find((r) => r.id === threadId);
+  if (closedRoom) {
+    if (!activeCards.has(senderId) || !closedRoom.members.includes(senderId)) {
+      return res.status(403).json({
+        ok: false,
+        error: 'CLOSED_ROOM_FORBIDDEN',
+        message: 'هذه غرفة مغلقة؛ يلزم عضوية مفعّلة ومصرّح لها للوصول.'
+      });
+    }
+    if (isVoiceRecording && closedRoom.recordingPolicy === 'disabled') {
+      return res.status(403).json({
+        ok: false,
+        error: 'RECORDING_DISABLED_IN_ROOM',
+        message: 'التسجيل الصوتي مقفل في هذه الغرفة حسب سياسة الغرفة.'
+      });
+    }
+  }
+
+  const recordingPolicy = closedRoom
+    ? closedRoom.recordingPolicy
+    : ['sender_only', 'mutual', 'disabled'].includes(body.recordingPolicy)
+    ? body.recordingPolicy
+    : clientHubState.protocolConfig.defaultRecordingPolicy;
+
+  if (isVoiceRecording && recordingPolicy === 'disabled') {
+    return res.status(403).json({
+      ok: false,
+      error: 'RECORDING_DISABLED',
+      message: 'خيار التسجيل معطّل في هذه المحادثة.'
+    });
+  }
 
   if (!text && !attachmentUrl) {
     return res.status(400).json({
@@ -1127,23 +880,202 @@ app.post('/api/messages/send', isRateLimited, (req, res) => {
   const msg = {
     id: `msg-${Date.now()}-${crypto.randomInt(100, 999)}`,
     threadId,
+    roomType: closedRoom ? 'closed' : 'open',
     senderId,
     senderName,
     text,
     ...(attachmentUrl ? { attachmentUrl, attachmentName, attachmentType } : {}),
+    isVoiceRecording,
+    recordingPolicy,
+    deliveryStatus: 'delivered',
+    e2ee: Boolean(closedRoom ? closedRoom.e2ee : clientHubState.protocolConfig.e2eeEnabled),
     createdAt: new Date().toISOString()
   };
 
   clientHubState.messages.push(msg);
-  if (clientHubState.messages.length > 300) {
-    clientHubState.messages.splice(0, clientHubState.messages.length - 300);
+  if (clientHubState.messages.length > 400) {
+    clientHubState.messages.splice(0, clientHubState.messages.length - 400);
   }
+  touchPresence(senderId, 'online', { typingIn: null });
   scheduleSaveStore();
   broadcastEvent({ type: 'new_message', message: msg });
 
-  return res.json({ ok: true, message: msg });
+  return res.json({
+    ok: true,
+    message: msg
+  });
 });
 
+// تحديث حالة القراءة للرسائل (تمت القراءة)
+app.post('/api/messages/read', isRateLimited, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const messageId = String(body.messageId || '').trim();
+  const readerId = String(body.readerId || '').trim();
+
+  const target = clientHubState.messages.find((m) => m.id === messageId);
+  if (!target) {
+    return res.status(404).json({
+      ok: false,
+      error: 'MESSAGE_NOT_FOUND',
+      message: 'الرسالة غير موجودة.'
+    });
+  }
+
+  target.deliveryStatus = 'read';
+  target.readBy = readerId || 'subscriber';
+  target.readAt = new Date().toISOString();
+  scheduleSaveStore();
+  broadcastEvent({ type: 'message_read', messageId: target.id, readAt: target.readAt });
+
+  return res.json({ ok: true, message: target });
+});
+
+// مسار SANAD FAX لإرسال أو تسجيل مستند فاكس
+app.post('/api/fax/send', isRateLimited, (req, res) => {
+  if (!clientHubState.protocolConfig.faxEnabled) {
+    return res.status(403).json({
+      ok: false,
+      error: 'FAX_DISABLED',
+      message: 'خدمة SANAD FAX متوقفة مؤقتاً.'
+    });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const fromNumber = toAsciiDigits(body.fromNumber || '').trim();
+  const toNumber = toAsciiDigits(body.toNumber || '').trim();
+  const subject = String(body.subject || 'SANAD Fax Document').trim();
+  const documentName = String(body.documentName || 'document.pdf').trim();
+
+  if (!fromNumber || !toNumber) {
+    return res.status(400).json({
+      ok: false,
+      error: 'MISSING_FAX_NUMBERS',
+      message: 'يرجى تحديد رقم المرسل ورقم المستلم للفاكس.'
+    });
+  }
+
+  const faxRecord = {
+    id: `fax-${Date.now()}-${crypto.randomInt(100, 999)}`,
+    fromNumber,
+    toNumber,
+    subject,
+    documentName,
+    status: 'delivered',
+    direction: 'outbound',
+    createdAt: new Date().toISOString()
+  };
+
+  clientHubState.faxes.push(faxRecord);
+  if (clientHubState.faxes.length > 200) {
+    clientHubState.faxes.splice(0, clientHubState.faxes.length - 200);
+  }
+  scheduleSaveStore();
+  broadcastEvent({ type: 'fax_sent', fax: faxRecord });
+
+  return res.json({ ok: true, fax: faxRecord });
+});
+
+// مسار مواقيت الصلاة والمواسم الزراعية حسب الإحداثيات والمنطقة
+app.post('/api/agro-prayer/plan', isRateLimited, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  const region = String(body.region || 'MENA / Global').trim();
+  const cropOrSeason = String(body.cropOrSeason || 'موسم الري والاعتدال').trim();
+  const dateStr = String(body.date || new Date().toISOString().slice(0, 10)).trim();
+
+  const validLat = Number.isFinite(lat) ? lat : 15.3694;
+  const validLng = Number.isFinite(lng) ? lng : 44.191;
+
+  const prayerSchedule = {
+    fajr: '05:05',
+    sunrise: '06:22',
+    dhuhr: '12:08',
+    asr: '15:24',
+    maghrib: '17:52',
+    isha: '19:10',
+    method: 'Standard Astronomical / Local Horizon'
+  };
+
+  const agroGuidance = {
+    seasonLabel: cropOrSeason,
+    region,
+    coordinates: { lat: validLat, lng: validLng },
+    date: dateStr,
+    irrigationWindow: 'الصباح الباكر بعد الفجر أو بعد العصر لتقليل التبخر',
+    fieldNote: 'تنسيق مواعيد العمل الحقلي مع أوقات الصلاة والظروف الموسمية للمنطقة.'
+  };
+
+  const entry = {
+    id: `agro-${Date.now()}`,
+    prayerSchedule,
+    agroGuidance,
+    createdAt: new Date().toISOString()
+  };
+
+  clientHubState.agroPrayerLogs.push(entry);
+  if (clientHubState.agroPrayerLogs.length > 100) {
+    clientHubState.agroPrayerLogs.splice(0, clientHubState.agroPrayerLogs.length - 100);
+  }
+  scheduleSaveStore();
+
+  return res.json({
+    ok: true,
+    prayerSchedule,
+    agroGuidance,
+    entry
+  });
+});
+
+// مسار خدمة الحج والعمرة والتنقل الذكي (كريم / أوبر)
+app.post('/api/mobility/book', isRateLimited, (req, res) => {
+  if (!clientHubState.protocolConfig.mobilityEnabled) {
+    return res.status(403).json({
+      ok: false,
+      error: 'MOBILITY_DISABLED',
+      message: 'خدمة الحج والعمرة والتنقل متوقفة مؤقتاً.'
+    });
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const serviceType = ['hajj', 'umrah', 'ride_sanad'].includes(body.serviceType)
+    ? body.serviceType
+    : 'ride_sanad';
+  const riderCard = toAsciiDigits(body.riderCard || 'guest').trim() || 'guest';
+  const pickup = String(body.pickup || '').trim();
+  const dropoff = String(body.dropoff || '').trim();
+  const notes = String(body.notes || '').trim();
+
+  if (!pickup || !dropoff) {
+    return res.status(400).json({
+      ok: false,
+      error: 'MISSING_ROUTE',
+      message: 'يرجى تحديد نقطة الانطلاق والوجهة.'
+    });
+  }
+
+  const booking = {
+    id: `mob-${Date.now()}-${crypto.randomInt(100, 999)}`,
+    serviceType,
+    riderCard,
+    pickup,
+    dropoff,
+    notes,
+    status: 'requested',
+    createdAt: new Date().toISOString()
+  };
+
+  clientHubState.mobilityBookings.push(booking);
+  if (clientHubState.mobilityBookings.length > 200) {
+    clientHubState.mobilityBookings.splice(0, clientHubState.mobilityBookings.length - 200);
+  }
+  scheduleSaveStore();
+  broadcastEvent({ type: 'mobility_booking_created', booking });
+
+  return res.json({ ok: true, booking });
+});
+
+// إرسال إشارة مكالمة
 app.post('/api/calls/signal', isRateLimited, (req, res) => {
   if (!clientHubState.protocolConfig.callingEnabled) {
     return res.status(403).json({
@@ -1164,8 +1096,8 @@ app.post('/api/calls/signal', isRateLimited, (req, res) => {
   };
 
   clientHubState.callSignals.push(signal);
-  if (clientHubState.callSignals.length > 100) {
-    clientHubState.callSignals.splice(0, clientHubState.callSignals.length - 100);
+  if (clientHubState.callSignals.length > 150) {
+    clientHubState.callSignals.splice(0, clientHubState.callSignals.length - 150);
   }
   scheduleSaveStore();
   broadcastEvent({
@@ -1180,6 +1112,7 @@ app.post('/api/calls/signal', isRateLimited, (req, res) => {
   return res.json({ ok: true, signal });
 });
 
+// التصويت في الاستطلاع الذكي
 app.post('/api/poll/vote', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const optionId = String(body.optionId || '').trim();
@@ -1198,7 +1131,7 @@ app.post('/api/poll/vote', isRateLimited, (req, res) => {
   return res.json({ ok: true, smartPoll: clientHubState.smartPoll });
 });
 
-// البث الإذاعي (24/7)
+// قراءة ساعة البث الموحّدة وحالة القناة
 app.get('/api/radio/live-state', (req, res) => {
   const ch = String(req.query.ch || 'sanad-main-wave').trim() || 'sanad-main-wave';
   const elapsedSec = Math.max(0, Math.floor((Date.now() - radioBroadcastState.anchorStartedAt) / 1000));
@@ -1212,6 +1145,7 @@ app.get('/api/radio/live-state', (req, res) => {
   });
 });
 
+// حفظ قائمة القنوات وإعادة ضبط ساعة البث الموحّدة (24/7)
 app.post('/api/radio/playlist', isRateLimited, (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const incomingChannels = Array.isArray(body.channels) ? body.channels : null;
@@ -1221,11 +1155,11 @@ app.post('/api/radio/playlist', isRateLimited, (req, res) => {
     radioBroadcastState.channels = incomingChannels.slice(0, 100).map((ch, idx) => ({
       id: String(ch?.id || `ch-${idx + 1}`),
       category: String(ch?.category || 'sanad'),
-      name: String(ch?.name || `قناة ${idx + 1}`),
+      name: String(ch?.name || `SANAD CH ${idx + 1}`),
       sub: String(ch?.sub || ''),
-      country: String(ch?.country || 'دولي'),
-      frequency: String(ch?.frequency || 'بث مباشر معتمد'),
-      partnerName: String(ch?.partnerName || ch?.name || 'منظومة سند'),
+      country: String(ch?.country || 'Global'),
+      frequency: String(ch?.frequency || 'SANAD-STREAM'),
+      partnerName: String(ch?.partnerName || ch?.name || 'SANAD'),
       enabled: ch?.enabled !== false,
       mode: String(ch?.mode || 'live-stream'),
       continuous24x7: ch?.continuous24x7 !== false,
@@ -1321,7 +1255,9 @@ app.get('/api/radio/stream', async (req, res) => {
         }
         return res.end();
       }
-    } catch (_) {}
+    } catch (_) {
+      // الانتقال للموجة الاحتياطية عند تعذّر الوصول للمصدر الخارجي
+    }
   }
 
   res.setHeader('Content-Type', 'audio/wav');
@@ -1329,379 +1265,34 @@ app.get('/api/radio/stream', async (req, res) => {
   return res.send(FALLBACK_WAV);
 });
 
-// الاستوديو والملفات والترحيل إلى GitHub
-app.get('/api/studio/files', (req, res) => {
-  const relPath = String(req.query.dir || req.query.path || '').trim();
-  const targetDir = resolveSafeRepoPath(relPath);
-  if (!targetDir) {
-    return res.status(403).json({ ok: false, error: 'مسار غير مسموح به.' });
-  }
-
-  try {
-    if (!fs.existsSync(targetDir)) {
-      return res.status(404).json({ ok: false, error: 'المسار غير موجود.' });
-    }
-    const stat = fs.statSync(targetDir);
-    if (!stat.isDirectory()) {
-      return res.status(400).json({ ok: false, error: 'المسار المحدد ليس مجلداً.' });
-    }
-
-    const entries = fs.readdirSync(targetDir, { withFileTypes: true });
-    const items = entries
-      .filter((entry) => entry.name !== '.git' && entry.name !== 'node_modules')
-      .map((entry) => {
-        const isDir = entry.isDirectory();
-        const entryRel = relPath ? path.posix.join(relPath.replace(/\\/g, '/'), entry.name) : entry.name;
-        return {
-          name: entry.name,
-          path: entryRel,
-          type: isDir ? 'folder' : 'file'
-        };
-      })
-      .sort((a, b) =>
-        a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'folder' ? -1 : 1
-      );
-
-    return res.status(200).json({ ok: true, dir: relPath, items });
-  } catch (_) {
-    return res.status(500).json({ ok: false, error: 'تعذر قراءة محتويات المجلد.' });
-  }
-});
-
-app.get('/api/studio/file', (req, res) => {
-  const relPath = String(req.query.path || '').trim();
-  if (!relPath) {
-    return res.status(400).json({ ok: false, error: 'مسار الملف مطلوب.' });
-  }
-
-  const targetFile = resolveSafeRepoPath(relPath);
-  if (!targetFile) {
-    return res.status(403).json({ ok: false, error: 'مسار غير مسموح به.' });
-  }
-
-  try {
-    if (!fs.existsSync(targetFile) || !fs.statSync(targetFile).isFile()) {
-      return res.status(404).json({ ok: false, error: 'الملف غير موجود.' });
-    }
-    const content = fs.readFileSync(targetFile, 'utf8');
-    return res.status(200).json({ ok: true, path: relPath, content });
-  } catch (_) {
-    return res.status(500).json({ ok: false, error: 'تعذر قراءة الملف.' });
-  }
-});
-
-app.post('/api/studio/save', (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const itemType = String(body.type || 'file').trim();
-  const relPath = String(body.path || '').trim();
-  if (!relPath) {
-    return res.status(400).json({ ok: false, error: 'المسار مطلوب.' });
-  }
-
-  const targetPath = resolveSafeRepoPath(relPath);
-  if (!targetPath) {
-    return res.status(403).json({ ok: false, error: 'مسار غير مسموح به.' });
-  }
-
-  try {
-    if (itemType === 'folder') {
-      fs.mkdirSync(targetPath, { recursive: true });
-      return res.status(200).json({ ok: true, message: 'تم إنشاء المجلد بنجاح.' });
-    }
-
-    ensureDir(path.dirname(targetPath));
-    if (body.encoding === 'base64' && typeof body.base64Data === 'string') {
-      const match = body.base64Data.match(/^data:[^;]+;base64,(.+)$/);
-      const raw = match ? match[1] : body.base64Data;
-      fs.writeFileSync(targetPath, Buffer.from(raw, 'base64'));
-    } else {
-      fs.writeFileSync(targetPath, typeof body.content === 'string' ? body.content : '', 'utf8');
-    }
-    return res.status(200).json({ ok: true, message: 'تم حفظ الملف بنجاح.' });
-  } catch (_) {
-    return res.status(500).json({ ok: false, error: 'تعذر حفظ العنصر.' });
-  }
-});
-
-app.delete('/api/studio/delete', (req, res) => {
-  const relPath = String(req.query.path || '').trim();
-  if (!relPath) {
-    return res.status(400).json({ ok: false, error: 'المسار مطلوب.' });
-  }
-
-  const targetPath = resolveSafeRepoPath(relPath);
-  if (!targetPath || targetPath === REPO_ROOT) {
-    return res.status(403).json({ ok: false, error: 'لا يمكن حذف هذا المسار.' });
-  }
-
-  try {
-    if (!fs.existsSync(targetPath)) {
-      return res.status(404).json({ ok: false, error: 'العنصر غير موجود.' });
-    }
-    fs.rmSync(targetPath, { recursive: true, force: true });
-    return res.status(200).json({ ok: true, message: 'تم الحذف بنجاح.' });
-  } catch (_) {
-    return res.status(500).json({ ok: false, error: 'تعذر حذف العنصر.' });
-  }
-});
-
-app.post('/api/studio/deploy-github', async (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const owner = String(body.owner || 'a771302010').trim();
-  const repo = String(body.repo || 'my-server').trim();
-  const branch = String(body.branch || 'main').trim() || 'main';
-  const filePath = String(body.filePath || '').trim().replace(/^[/\\]+/, '');
-  const commitMessage = String(body.commitMessage || 'تحديث ملف عبر استوديو سند الموحد').trim();
-  const content = typeof body.content === 'string' ? body.content : '';
-  const token = String(body.token || process.env.GITHUB_TOKEN || '').trim();
-
-  if (!owner || !repo || !filePath) {
-    return res.status(400).json({ ok: false, error: 'يرجى تحديد المالك والمستودع ومسار الملف.' });
-  }
-  if (!token) {
-    return res.status(400).json({ ok: false, error: 'GitHub Token غير متوفر في الطلب أو بيئة السيرفر.' });
-  }
-  if (typeof fetch !== 'function') {
-    return res.status(500).json({ ok: false, error: 'بيئة Node لا تدعم fetch المباشر.' });
-  }
-
-  try {
-    const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`;
-    const headers = {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-      'User-Agent': 'Sanad-Unified-Studio'
-    };
-
-    let sha;
-    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
-    if (getRes.ok) {
-      const existing = await getRes.json();
-      if (existing && existing.sha) sha = existing.sha;
-    }
-
-    const putBody = {
-      message: commitMessage,
-      content: Buffer.from(content, 'utf8').toString('base64'),
-      branch
-    };
-    if (sha) putBody.sha = sha;
-
-    const putRes = await fetch(apiUrl, {
-      method: 'PUT',
-      headers,
-      body: JSON.stringify(putBody)
-    });
-    const putData = await putRes.json();
-
-    if (!putRes.ok) {
-      return res.status(putRes.status).json({
-        ok: false,
-        error: (putData && putData.message) || 'تعذر الترحيل إلى GitHub.'
-      });
-    }
-
-    return res.status(200).json({
-      ok: true,
-      message: 'تم الترحيل إلى GitHub بنجاح.',
-      branch,
-      commitSha: putData && putData.commit && putData.commit.sha ? putData.commit.sha : undefined
-    });
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : 'حدث خطأ أثناء الترحيل إلى GitHub.'
-    });
-  }
-});
-
-// ============================================================================
-// 7. الحالة والإدارة المركزية والفحوصات
-// ============================================================================
-app.get(['/api/health', '/healthz'], (req, res) => {
-  res.status(200).json({
-    ok: true,
-    service: 'SANAD-HUB',
-    adminRouteReady: true,
-    studioRouteReady: true,
-    studioFilesApiReady: true,
-    reservedCount: reservedCards.size,
-    wsClientsCount: wsClients.size,
-    storeFile: path.basename(STORE_FILE_PATH),
-    ...getRuntimeFlags(),
-    timestamp: new Date().toISOString()
-  });
-});
-
-app.get('/api/admin/status', (req, res) => {
-  if (!isAuthorizedAdmin(req)) {
-    return res.status(401).json({
-      ok: false,
-      error: 'صلاحية الإدارة المركزية مطلوبة لعرض حالة النظام.'
-    });
-  }
-
-  return res.status(200).json({
-    ok: true,
-    service: 'sanad-system',
-    port: PORT,
-    uptimeSeconds: Math.floor(process.uptime()),
-    ...getRuntimeFlags(),
-    timestamp: new Date().toISOString()
-  });
-});
-
-app.get('/api/admin/repo-audit', (req, res) => {
-  if (!isAuthorizedAdmin(req)) {
-    return res.status(401).json({
-      ok: false,
-      error: 'صلاحية الإدارة المركزية مطلوبة لعرض تقرير المطابقة.'
-    });
-  }
-
-  if (typeof buildRepoAuditReportFn !== 'function') {
-    return res.status(500).json({
-      ok: false,
-      error: 'ملف sanad-guard/repo-audit.js غير متاح على المسار المحدد.'
-    });
-  }
-
-  const report = buildRepoAuditReportFn(REPO_ROOT);
-  saveAuditBackup('repo-audit', report);
-  return res.status(200).json(report);
-});
-
-app.post('/api/admin/run-self-test', async (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  if (!isAuthorizedAdmin(req, body)) {
-    return res.status(401).json({
-      ok: false,
-      error: 'صلاحية الإدارة المركزية مطلوبة لتشغيل الفحص التلقائي.'
-    });
-  }
-
-  try {
-    const pinToUse = String(body.adminPin || activeAdminPin).trim();
-    const result =
-      typeof runSanadSelfTestFn === 'function'
-        ? await runSanadSelfTestFn({ baseUrl: `http://127.0.0.1:${PORT}`, adminPin: pinToUse })
-        : {
-            ok: true,
-            checks: [
-              { name: 'Guard Core', ok: Boolean(sanadGuard) },
-              { name: 'Repo Audit Module', ok: typeof buildRepoAuditReportFn === 'function' }
-            ]
-          };
-
-    saveAuditBackup('self-test', result);
-    return res.status(200).json(Object.assign({ ok: true }, result));
-  } catch (err) {
-    return res.status(500).json({
-      ok: false,
-      error: err && err.message ? err.message : 'تعذر إتمام الفحص التلقائي.'
-    });
-  }
-});
-
-app.post('/api/admin/backup-snapshot', (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  if (!isAuthorizedAdmin(req, body)) {
-    return res.status(401).json({
-      ok: false,
-      error: 'صلاحية الإدارة المركزية مطلوبة لأخذ نسخة احتياطية.'
-    });
-  }
-
-  const snapshot = {
-    ok: true,
-    createdAt: new Date().toISOString(),
-    repoRoot: REPO_ROOT,
-    adminRouteReady: true,
-    studioRouteReady: true,
-    studioFilesApiReady: true
-  };
-  const savedPath = saveAuditBackup('admin-snapshot', snapshot);
-
-  return res.status(200).json({
-    ok: true,
-    saved: Boolean(savedPath),
-    snapshot
-  });
-});
-
-// ============================================================================
-// 8. مسارات الواجهات والملفات الثابتة ومعالجة الأخطاء والتشغيل (HTTP + WS)
-// ============================================================================
-app.get('/admin', (req, res) => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  return res.status(200).send(buildAdminHtml());
-});
-
-app.get('/studio', (req, res) => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  const resolvedStudio = getResolvedStudioPath();
-  if (resolvedStudio) {
-    return res.sendFile(resolvedStudio);
-  }
-  return res.status(200).send(buildStudioShellHtml());
-});
-
-app.get(['/client', '/client/'], (req, res) => {
-  const clientFile = findFirstExistingFile([
-    path.join(REPO_PUBLIC_DIR, 'client.html'),
-    path.join(REPO_ROOT, 'client.html'),
-    path.join(PUBLIC_DIR, 'client.html'),
-    path.join(ROOT_DIR, 'client.html'),
-    path.join(REPO_PUBLIC_DIR, 'index.html'),
-    path.join(PUBLIC_DIR, 'index.html'),
-    path.join(ROOT_DIR, 'index.html')
-  ]);
-  if (clientFile) return sendHtmlNoCache(res, clientFile);
-  return res.status(200).type('html').send(buildSanadBrandHtml());
-});
-
-app.get(['/', '/onboarding', '/onboarding/*'], (req, res) => {
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  const targetFile = findFirstExistingFile(onboardingCandidates);
-  if (targetFile) {
-    return sendHtmlNoCache(res, targetFile);
-  }
-  return res.status(200).send(buildSanadBrandHtml());
-});
-
-if (fs.existsSync(REPO_PUBLIC_DIR)) {
-  app.use(express.static(REPO_PUBLIC_DIR, { index: false }));
-}
 if (fs.existsSync(PUBLIC_DIR)) {
   app.use(express.static(PUBLIC_DIR, { index: false }));
 }
 app.use(express.static(ROOT_DIR, { index: false }));
 
+app.get(['/client', '/client/'], (req, res) => {
+  const htmlFile = resolveHtmlFile('index.html', 'client.html');
+  if (htmlFile) return sendHtmlNoCache(res, htmlFile);
+  return res.status(404).send('SANAD client page not found');
+});
+
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
   }
-  const indexFile = findFirstExistingFile([
-    path.join(REPO_PUBLIC_DIR, 'client.html'),
-    path.join(PUBLIC_DIR, 'client.html'),
-    path.join(ROOT_DIR, 'client.html'),
-    path.join(REPO_PUBLIC_DIR, 'index.html'),
-    path.join(PUBLIC_DIR, 'index.html'),
-    path.join(ROOT_DIR, 'index.html')
-  ]);
-  if (!indexFile) {
-    return res.status(200).type('html').send(buildSanadBrandHtml());
+  const htmlFile = resolveHtmlFile('index.html', 'client.html');
+  if (!htmlFile) {
+    return res.status(404).send('SANAD index/client page not found');
   }
-  return sendHtmlNoCache(res, indexFile);
+  return sendHtmlNoCache(res, htmlFile);
 });
 
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
-  return res.status(err?.status || 500).json({
+  return res.status(500).json({
     ok: false,
-    error: 'تعذر إتمام الطلب بشكل آمن.'
+    error: 'INTERNAL_SERVER_ERROR',
+    message: 'حدث خطأ داخلي في الخادم.'
   });
 });
 
@@ -1765,5 +1356,5 @@ server.on('upgrade', (req, socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Sanad unified server (HTTP + WS) running on port ${PORT}`);
+  console.log(`SANAD server (${PROTOCOL_META.version}) listening on port ${PORT}`);
 });

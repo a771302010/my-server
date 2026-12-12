@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SANAD Studio — ترحيل سريع</title>
+  <title>SANAD Studio — إرفاق وترحيل مباشر</title>
   <style>
     :root {
       --bg: #0b1018;
@@ -11,7 +11,6 @@
       --input: #182334;
       --border: rgba(255, 255, 255, 0.12);
       --text: #f3f6fb;
-      --muted: #9fb0c7;
       --green: #22c55e;
       --blue: #38bdf8;
       --gold: #f5b942;
@@ -27,7 +26,7 @@
       background: var(--card); border: 1px solid var(--border);
       border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
     }
-    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 8px; }
     .btns { display: flex; flex-wrap: wrap; gap: 8px; }
     input, textarea, button {
       width: 100%; font-family: var(--font); font-size: 14px; border-radius: 12px;
@@ -36,7 +35,7 @@
       background: var(--input); color: var(--text);
       border: 1px solid var(--border); padding: 10px 12px; outline: none;
     }
-    textarea { min-height: 220px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+    textarea { min-height: 170px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
     button {
       cursor: pointer; border: none; padding: 11px 14px; font-weight: 800; width: auto; flex: 1 1 auto;
     }
@@ -55,8 +54,8 @@
   <div class="wrap">
     <div class="card">
       <div class="title">
-        <span>استوديو سند — ترحيل مباشر</span>
-        <span class="tag">Main Branch</span>
+        <span>استوديو سند — إرفاق وترحيل الملفات</span>
+        <span class="tag">مباشر</span>
       </div>
       <div class="btns">
         <button class="btn-green" onclick="window.open('/', '_blank')">فتح واجهة العملاء (/)</button>
@@ -66,11 +65,19 @@
     </div>
 
     <div class="card">
-      <label>اسم ومسار الملف في المستودع (مثال: public/index.html أو index.html أو server.js)</label>
+      <label>المجلد في المستودع (اتركه فارغاً للجذر، أو اكتب public أو sanad-unified-studio/public)</label>
+      <input id="folderPath" type="text" placeholder="مثال: public أو اتركه فارغاً" />
+
+      <input id="filePicker" type="file" style="display:none;" onchange="handleFilePicked(event)" />
+      <div class="btns">
+        <button class="btn-blue" onclick="document.getElementById('filePicker').click()">إرفاق ملف من الجهاز وترحيله</button>
+      </div>
+
+      <label>اسم ومسار الملف النهائي في المستودع</label>
       <input id="filePath" type="text" value="public/index.html" />
 
-      <label>الكود</label>
-      <textarea id="codeArea" placeholder="الصق الكود هنا..."></textarea>
+      <label>محتوى الملف (يُحمّل تلقائياً عند إرفاق الملف)</label>
+      <textarea id="codeArea" placeholder="اختر ملفاً من زر الإرفاق بالأعلى..."></textarea>
 
       <div class="row">
         <div>
@@ -99,11 +106,11 @@
       </div>
 
       <div class="btns">
-        <button class="btn-green" onclick="saveAndPush()">حفظ وترحيل الآن إلى المستودع</button>
-        <button class="btn-dark" onclick="clearCode()">تفريغ المحرر</button>
+        <button class="btn-green" onclick="pushFile()">ترحيل الملف الآن إلى المستودع</button>
+        <button class="btn-dark" onclick="clearEditor()">مسح</button>
       </div>
 
-      <div id="statusBox" class="status">جاهز للترحيل المباشر.</div>
+      <div id="statusBox" class="status">جاهز لإرفاق الملف وترحيله مباشرة.</div>
     </div>
   </div>
 
@@ -112,7 +119,9 @@
     const OWNER_KEY = "sanad_studio_gh_owner_v1";
     const REPO_KEY = "sanad_studio_gh_repo_v1";
     const BRANCH_KEY = "sanad_studio_gh_branch_v1";
+    const FOLDER_KEY = "sanad_studio_gh_folder_v1";
 
+    const elFolder = document.getElementById("folderPath");
     const elPath = document.getElementById("filePath");
     const elCode = document.getElementById("codeArea");
     const elOwner = document.getElementById("ghOwner");
@@ -122,17 +131,21 @@
     const elCommit = document.getElementById("commitMsg");
     const elStatus = document.getElementById("statusBox");
 
+    let pickedBinaryBytes = null;
+
     elToken.value = localStorage.getItem(TOKEN_KEY) || "";
     elOwner.value = localStorage.getItem(OWNER_KEY) || "a771302010";
     elRepo.value = localStorage.getItem(REPO_KEY) || "my-server";
     elBranch.value = localStorage.getItem(BRANCH_KEY) || "main";
+    elFolder.value = localStorage.getItem(FOLDER_KEY) || "";
 
-    [elToken, elOwner, elRepo, elBranch].forEach((input) => {
+    [elToken, elOwner, elRepo, elBranch, elFolder].forEach((input) => {
       input.addEventListener("input", () => {
         localStorage.setItem(TOKEN_KEY, elToken.value.trim());
         localStorage.setItem(OWNER_KEY, elOwner.value.trim() || "a771302010");
         localStorage.setItem(REPO_KEY, elRepo.value.trim() || "my-server");
         localStorage.setItem(BRANCH_KEY, elBranch.value.trim() || "main");
+        localStorage.setItem(FOLDER_KEY, elFolder.value.trim());
       });
     });
 
@@ -141,9 +154,11 @@
       elStatus.style.color = isError ? "#f87171" : "#4ade80";
     }
 
-    function clearCode() {
+    function clearEditor() {
       elCode.value = "";
-      setStatus("تم تفريغ المحرر.");
+      pickedBinaryBytes = null;
+      document.getElementById("filePicker").value = "";
+      setStatus("تم تفريغ الحقول.");
     }
 
     async function checkHealth() {
@@ -157,25 +172,55 @@
       }
     }
 
-    function toBase64Utf8(str) {
-      const bytes = new TextEncoder().encode(str);
+    function bytesToBase64(bytes) {
       let bin = "";
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       return btoa(bin);
     }
 
-    async function saveAndPush() {
+    async function handleFilePicked(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const folder = elFolder.value.trim().replace(/^\/+|\/+$/g, "");
+      const targetPath = folder ? `${folder}/${file.name}` : file.name;
+      elPath.value = targetPath;
+
+      const buf = await file.arrayBuffer();
+      pickedBinaryBytes = new Uint8Array(buf);
+
+      try {
+        elCode.value = new TextDecoder("utf-8").decode(pickedBinaryBytes);
+      } catch (_) {
+        elCode.value = `[ملف ثنائي: ${file.name} — الحجم: ${file.size} بايت]`;
+      }
+
+      if (elToken.value.trim()) {
+        await pushFile();
+      } else {
+        setStatus(`تم إرفاق الملف (${targetPath}). أدخل GitHub Token ثم اضغط ترحيل الملف الآن.`);
+      }
+    }
+
+    async function pushFile() {
       const filePath = elPath.value.trim().replace(/^\/+/, "");
-      const content = elCode.value;
       const owner = elOwner.value.trim() || "a771302010";
       const repo = elRepo.value.trim() || "my-server";
       const branch = elBranch.value.trim() || "main";
       const token = elToken.value.trim();
-      const message = elCommit.value.trim() || `Update ${filePath} via SANAD Studio`;
+      const message = elCommit.value.trim() || `Upload ${filePath} via SANAD Studio`;
 
-      if (!filePath) return setStatus("اكتب اسم ومسار الملف أولاً.", true);
-      if (!content) return setStatus("الصق الكود في مربع الكود أولاً.", true);
+      if (!filePath) return setStatus("حدد اسم ومسار الملف أولاً.", true);
       if (!token) return setStatus("أدخل GitHub Token أولاً.", true);
+
+      let base64Content = "";
+      if (pickedBinaryBytes) {
+        base64Content = bytesToBase64(pickedBinaryBytes);
+      } else if (elCode.value) {
+        base64Content = bytesToBase64(new TextEncoder().encode(elCode.value));
+      } else {
+        return setStatus("أرفق ملفاً من الجهاز أولاً.", true);
+      }
 
       setStatus(`جاري ترحيل ${filePath} إلى ${owner}/${repo} (${branch})...`);
 
@@ -199,7 +244,7 @@
           headers,
           body: JSON.stringify({
             message,
-            content: toBase64Utf8(content),
+            content: base64Content,
             branch,
             ...(sha ? { sha } : {})
           })
@@ -211,7 +256,7 @@
         }
 
         elCommit.value = "";
-        setStatus(`تم الترحيل بنجاح: ${filePath} إلى ${owner}/${repo} على فرع (${branch}).`);
+        setStatus(`تم ترحيل ${filePath} بنجاح إلى ${owner}/${repo} على فرع (${branch}).`);
       } catch (err) {
         setStatus("حدث خطأ أثناء الترحيل: " + err.message, true);
       }

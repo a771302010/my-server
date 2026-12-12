@@ -1,15 +1,13 @@
-<!DOCTYPE html><html lang="ar" dir="rtl">
--8" /><head>
-  <meta charset="UT
-F
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-nts.googleapis.com" />
-  <link rel=  <title>استوديو سند الموحد</title>
-  <link rel="preconnect" href="https://f
-o"preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <title>استوديو سند الموحد</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-8;
-        <style>
+  <style>
     :root {
       --bg: #05070c;
       --surface: #0d121d;
@@ -18,8 +16,8 @@ o"preconnect" href="https://fonts.gstatic.com" crossorigin />
       --text: #f1f5f9;
       --text-soft: #94a3b8;
       --primary: #2563eb;
-      --primary-hover: #1d4e
-d--success: #16a34a;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
       --warn: #d97706;
       --danger: #dc2626;
       --radius: 14px;
@@ -33,12 +31,7 @@ d--success: #16a34a;
       margin: 0;
       background: var(--bg);
       color: var(--text);
-   }
-
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-item      font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+      font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
       line-height: 1.75;
       font-size: 16px;
       overflow-x: hidden;
@@ -48,13 +41,16 @@ d--success: #16a34a;
       max-width: 1140px;
       margin: 0 auto;
       padding: 16px;
- s: center;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
       background: var(--surface);
- {
-      display: flex;
-      flex-wra      border: 1px solid var(--border);
+      border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 14px 18px;
       margin-bottom: 16px;
@@ -72,8 +68,9 @@ d--success: #16a34a;
       color: var(--text-soft);
     }
 
-    .topbar-action
-sp: wrap;
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
@@ -91,9 +88,7 @@ sp: wrap;
     .status-chip.warn {
       background: rgba(217, 119, 6, 0.16);
       color: #fde68a;
-r(--text-soft);
-      cursor: pointer;
-    }      border-color: rgba(217, 119, 6, 0.45);
+      border-color: rgba(217, 119, 6, 0.45);
     }
 
     .tabs {
@@ -111,8 +106,9 @@ r(--text-soft);
       border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
-      color: v
-a
+      color: var(--text-soft);
+      cursor: pointer;
+    }
 
     .tab-btn.active {
       background: var(--primary);
@@ -137,8 +133,7 @@ a
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
-mary);
-      border-color:      margin-bottom: 12px;
+      margin-bottom: 12px;
     }
 
     input[type="text"],
@@ -158,8 +153,8 @@ mary);
     input:focus,
     textarea:focus,
     select:focus {
-      outline: 2px solid var(--pr
-i transparent;
+      outline: 2px solid var(--primary);
+      border-color: transparent;
     }
 
     .btn {
@@ -182,7 +177,7 @@ i transparent;
     .btn-sm {
       padding: 7px 12px;
       font-size: 0.85rem;
- 38,     }
+    }
 
     .btn-primary {
       background: var(--primary);
@@ -207,8 +202,7 @@ i transparent;
     }
 
     .btn-danger {
-      background: rgba(220
-,38, 0.16);
+      background: rgba(220, 38, 38, 0.16);
       border-color: rgba(220, 38, 38, 0.45);
       color: #fecaca;
     }
@@ -230,7 +224,7 @@ i transparent;
 
     textarea.code-area {
       font-family: "JetBrains Mono", "IBM Plex Sans Arabic", monospace;
-een textarea.code-are      direction: ltr;
+      direction: ltr;
       text-align: left;
       min-height: 360px;
       tab-size: 2;
@@ -255,8 +249,7 @@ een textarea.code-are      direction: ltr;
       gap: 12px;
     }
 
-    .editor-fullsc
-ra {
+    .editor-fullscreen textarea.code-area {
       flex: 1;
       min-height: 75vh;
     }
@@ -285,8 +278,7 @@ ra {
       font-weight: 600;
       cursor: pointer;
       word-break: break-all;
-{
-       }
+    }
 
     .file-meta {
       font-size: 0.82rem;
@@ -317,8 +309,8 @@ ra {
       max-width: 90%;
     }
 
-    .bubble-ai
-    background: var(--surface-2);
+    .bubble-ai {
+      background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--text);
       align-self: stretch;
@@ -349,7 +341,7 @@ ra {
         flex: 1;
       }
       .row .btn {
-ient" target="_blank        width: 100%;
+        width: 100%;
       }
       .tabs .tab-btn {
         flex: 1;
@@ -367,8 +359,7 @@ ient" target="_blank        width: 100%;
       </div>
       <div class="topbar-actions">
         <a class="btn btn-sm btn-success" href="/sanad" target="_blank" rel="noopener">فتح نظام سند (Index)</a>
-        <a class="btn btn-sm btn-success" href="/c
-l" rel="noopener">فتح شاشة العملاء (Client)</a>
+        <a class="btn btn-sm btn-success" href="/client" target="_blank" rel="noopener">فتح شاشة العملاء (Client)</a>
         <a class="btn btn-sm" href="/?nocache=1" target="_blank" rel="noopener">فحص الواجهة (/)</a>
         <div class="status-chip" id="serverStatus">جاري فحص السيرفر...</div>
       </div>
@@ -381,16 +372,15 @@ l" rel="noopener">فتح شاشة العملاء (Client)</a>
     </nav>
 
     <section class="panel active" id="filesTab">
-لأساسي</button>
-      <      <div class="row">
+      <div class="row">
         <select id="storageScopeSelect" aria-label="وجهة التخزين">
           <option value="studio" selected>ملفات الاستوديو (Studio Workspace)</option>
           <option value="sanad">النظام الأساسي لسند (Sanad Core — Index / Client)</option>
         </select>
         <input type="text" id="currentDirInput" placeholder="المسار الحالي (مثال: public أو components أو اتركه فارغاً)" />
         <button type="button" class="btn btn-primary" id="refreshFilesBtn">عرض المحتويات</button>
-        <button type="button" class="btn btn-success" id="publishCoreBtn">تجهيز رفع Index و Client للنظام 
-ا/div>
+        <button type="button" class="btn btn-success" id="publishCoreBtn">تجهيز رفع Index و Client للنظام الأساسي</button>
+      </div>
 
       <div class="row">
         <input type="text" id="newFolderInput" placeholder="اسم المجلد الجديد" />
@@ -402,9 +392,7 @@ l" rel="noopener">فتح شاشة العملاء (Client)</a>
       </div>
 
       <input type="file" id="multiFileInput" class="hidden-input" multiple />
-="sanad">النظام الأساسي لسند (Sanad Core — index.html / client.html)</option>
-          </select>
-         <input type="file" id="dirFileInput" class="hidden-input" webkitdirectory directory multiple />
+      <input type="file" id="dirFileInput" class="hidden-input" webkitdirectory directory multiple />
 
       <div class="queue-box" id="pickedQueue"></div>
       <div class="file-list" id="fileList"></div>
@@ -416,8 +404,9 @@ l" rel="noopener">فتح شاشة العملاء (Client)</a>
         <div class="row">
           <select id="editorScopeSelect" aria-label="وجهة الملف في المحرر">
             <option value="studio" selected>ملفات الاستوديو (Studio Workspace)</option>
-            <option valu
-e       <input type="text" id="filePathInput" placeholder="اسم ومسار الملف (مثال: index.html أو client.html)" />
+            <option value="sanad">النظام الأساسي لسند (Sanad Core — index.html / client.html)</option>
+          </select>
+          <input type="text" id="filePathInput" placeholder="اسم ومسار الملف (مثال: index.html أو client.html)" />
           <button type="button" class="btn" id="toggleFullscreenBtn">تكبير المحرر لملء الشاشة</button>
         </div>
 
@@ -451,8 +440,7 @@ e       <input type="text" id="filePathInput" placeholder="اسم ومسار ا�
 
     <section class="panel" id="aiTab">
       <div class="chat-stream" id="chatStream">
-     
-   <div class="bubble bubble-ai">أهلاً بك في استوديو سند الموحد. اكتب رسالتك أو الصق الكود هنا، وسيتمدد مربع الكتابة تلقائياً مع المحتوى.</div>
+        <div class="bubble bubble-ai">أهلاً بك في استوديو سند الموحد. اكتب رسالتك أو الصق الكود هنا، وسيتمدد مربع الكتابة تلقائياً مع المحتوى.</div>
       </div>
 
       <textarea
@@ -477,10 +465,7 @@ e       <input type="text" id="filePathInput" placeholder="اسم ومسار ا�
 
     async function safeJson(res) {
       const text = await res.text();
-
-    });
-
-       try {
+      try {
         return JSON.parse(text);
       } catch (_) {
         return { ok: false, error: text || `HTTP ${res.status}` };
@@ -502,8 +487,10 @@ e       <input type="text" id="filePathInput" placeholder="اسم ومسار ا�
           panel.classList.add("active");
           panel.querySelectorAll("textarea.auto-grow").forEach(autoGrow);
         }
-      })
-;   async function checkHealth() {
+      });
+    });
+
+    async function checkHealth() {
       const chip = document.getElementById("serverStatus");
       try {
         const res = await fetch("/api/health", { cache: "no-store" });
@@ -525,8 +512,7 @@ e       <input type="text" id="filePathInput" placeholder="اسم ومسار ا�
     const storageScopeSelect = document.getElementById("storageScopeSelect");
     const editorScopeSelect = document.getElementById("editorScopeSelect");
     const currentDirInput = document.getElementById("currentDirInput");
-ader.result || "");
-          const idx = result.indexOf(",");    const filesNotice = document.getElementById("filesNotice");
+    const filesNotice = document.getElementById("filesNotice");
     const pickedQueueEl = document.getElementById("pickedQueue");
     const multiFileInput = document.getElementById("multiFileInput");
     const dirFileInput = document.getElementById("dirFileInput");
@@ -547,8 +533,9 @@ ader.result || "");
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
-          const result = String(r
-e          resolve(idx >= 0 ? result.slice(idx + 1) : "");
+          const result = String(reader.result || "");
+          const idx = result.indexOf(",");
+          resolve(idx >= 0 ? result.slice(idx + 1) : "");
         };
         reader.onerror = () => reject(new Error("READ_ERROR"));
         reader.readAsDataURL(file);
@@ -574,8 +561,7 @@ e          resolve(idx >= 0 ? result.slice(idx + 1) : "");
         nameSpan.textContent = `📄 [${entry.scope === "sanad" ? "نظام سند" : "الاستوديو"}] ${entry.targetPath}`;
 
         const metaSpan = document.createElement("div");
-.name;
-        const targetPath = joinCle        metaSpan.className = "file-meta";
+        metaSpan.className = "file-meta";
         metaSpan.textContent = `${entry.size} bytes`;
 
         info.appendChild(nameSpan);
@@ -603,8 +589,8 @@ e          resolve(idx >= 0 ? result.slice(idx + 1) : "");
       const baseDir = currentDirInput.value.trim();
 
       files.forEach((file) => {
-        const rel = isFolder && file.webkitRelativePath ? file.webkitRelativePath : fil
-eanPath(baseDir, rel);
+        const rel = isFolder && file.webkitRelativePath ? file.webkitRelativePath : file.name;
+        const targetPath = joinCleanPath(baseDir, rel);
         if (!targetPath) return;
 
         pickedEntries.push({
@@ -634,8 +620,7 @@ eanPath(baseDir, rel);
 
     document.getElementById("clearPickedBtn").addEventListener("click", () => {
       pickedEntries = [];
-th,
-              encoding      renderPickedQueue();
+      renderPickedQueue();
       filesNotice.textContent = "تم تفريغ قائمة العناصر المحددة.";
     });
 
@@ -662,8 +647,8 @@ th,
             body: JSON.stringify({
               scope: entry.scope,
               type: "file",
-              path: entry.targetP
-a: "base64",
+              path: entry.targetPath,
+              encoding: "base64",
               content: base64Content
             })
           });
@@ -693,8 +678,7 @@ a: "base64",
         fileListEl.innerHTML = "";
         if (!data.ok || !Array.isArray(data.items) || !data.items.length) {
           filesNotice.textContent = data.error || `لا توجد ملفات أو مجلدات في ${scope === "sanad" ? "النظام الأساسي لسند" : "ملفات الاستوديو"} حالياً.`;
-وتعديل";
-                  return;
+          return;
         }
         filesNotice.textContent = `الوجهة: ${scope === "sanad" ? "النظام الأساسي لسند" : "ملفات الاستوديو"} — عدد العناصر: ${data.items.length}`;
         data.items.forEach((item) => {
@@ -721,8 +705,8 @@ a: "base64",
             const editBtn = document.createElement("button");
             editBtn.type = "button";
             editBtn.className = "btn btn-sm";
-            editBtn.textContent = "فتح
-     editBtn.addEventListener("click", () => openFileInEditor(item.path, scope));
+            editBtn.textContent = "فتح وتعديل";
+            editBtn.addEventListener("click", () => openFileInEditor(item.path, scope));
             actions.appendChild(editBtn);
           }
 
@@ -753,8 +737,7 @@ a: "base64",
       const targetScope = scope || getActiveScope();
       try {
         const res = await fetch(`/api/studio/file?scope=${encodeURIComponent(targetScope)}&path=${encodeURIComponent(filePath)}`, { cache: "no-store" });
-ml مباشرة أو ترحيلهما إلى GitHub.";
-    }        const data = await safeJson(res);
+        const data = await safeJson(res);
         if (data.ok) {
           editorScopeSelect.value = targetScope;
           document.getElementById("filePathInput").value = data.path;
@@ -780,8 +763,8 @@ ml مباشرة أو ترحيلهما إلى GitHub.";
       document.getElementById("filePathInput").value = "index.html";
       loadFiles();
       document.querySelector('[data-tab="editorTab"]').click();
-      editorNotice.textContent = "تمت تهيئة المحرر للنظام الأساسي لسند (sanad-core/index.html) — ويمكنك حفظ index.html أو client.h
-t);
+      editorNotice.textContent = "تمت تهيئة المحرر للنظام الأساسي لسند (sanad-core/index.html) — ويمكنك حفظ index.html أو client.html مباشرة أو ترحيلهما إلى GitHub.";
+    });
 
     document.getElementById("createFolderBtn").addEventListener("click", async () => {
       const scope = getActiveScope();
@@ -810,7 +793,7 @@ t);
       const full = editorContainer.classList.toggle("editor-fullscreen");
       toggleFullscreenBtn.textContent = full ? "إنهاء ملء الشاشة" : "تكبير المحرر لملء الشاشة";
       autoGrow(document.getElementById("codeEditor"));
-Id("cop    });
+    });
 
     async function saveCurrentFile() {
       const scope = editorScopeSelect.value === "sanad" ? "sanad" : "studio";
@@ -845,8 +828,7 @@ Id("cop    });
       }
     });
 
-    document.getElementB
-yyCodeBtn").addEventListener("click", async () => {
+    document.getElementById("copyCodeBtn").addEventListener("click", async () => {
       const code = document.getElementById("codeEditor").value;
       try {
         await navigator.clipboard.writeText(code);
@@ -873,9 +855,7 @@ yyCodeBtn").addEventListener("click", async () => {
       const repo = document.getElementById("ghRepoInput").value.trim();
       const branch = document.getElementById("ghBranchInput").value.trim() || "main";
       const token = document.getElementById("ghTokenInput").value.trim();
-c () => {
-      const msg = aiPromptInput.value.trim();
-      if (!msg) retur      const filePath = document.getElementById("filePathInput").value.trim();
+      const filePath = document.getElementById("filePathInput").value.trim();
       const content = document.getElementById("codeEditor").value;
       const commitMessage = document.getElementById("ghCommitInput").value.trim();
 
@@ -905,8 +885,9 @@ c () => {
       div.scrollIntoView({ behavior: "smooth", block: "end" });
     }
 
-    sendAiBtn.addEventListener("click", asy
-nn;
+    sendAiBtn.addEventListener("click", async () => {
+      const msg = aiPromptInput.value.trim();
+      if (!msg) return;
 
       const history = Array.from(chatStream.querySelectorAll(".bubble")).slice(-6).map((el) => ({
         role: el.classList.contains("bubble-user") ? "user" : "assistant",

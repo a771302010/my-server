@@ -381,10 +381,8 @@ function buildSessionKey(email, phone) {
   return `${cleanEmail}|${cleanPhone}`;
 }
 
-function resolveHtmlFile(filename) {
-  const safeName = path.basename(String(filename || ''));
-  if (!safeName || safeName !== filename) return null;
-
+function resolveHtmlFile(primaryName, fallbackName = null) {
+  const namesToTry = [primaryName, fallbackName].filter(Boolean);
   const candidateDirs = [
     PUBLIC_DIR,
     ROOT_DIR,
@@ -394,11 +392,16 @@ function resolveHtmlFile(filename) {
     path.resolve(ROOT_DIR, '..', 'studio-web')
   ];
 
-  for (const dir of candidateDirs) {
-    const resolvedDir = path.resolve(dir);
-    const fullPath = path.resolve(resolvedDir, safeName);
-    if (fullPath.startsWith(resolvedDir + path.sep) && fs.existsSync(fullPath)) {
-      return fullPath;
+  for (const filename of namesToTry) {
+    const safeName = path.basename(String(filename || ''));
+    if (!safeName || safeName !== filename) continue;
+
+    for (const dir of candidateDirs) {
+      const resolvedDir = path.resolve(dir);
+      const fullPath = path.resolve(resolvedDir, safeName);
+      if (fullPath.startsWith(resolvedDir + path.sep) && fs.existsSync(fullPath)) {
+        return fullPath;
+      }
     }
   }
   return null;
@@ -831,10 +834,10 @@ if (fs.existsSync(PUBLIC_DIR)) {
 }
 app.use(express.static(ROOT_DIR, { index: false }));
 
-// مسارات مباشرة لصفحة العملاء إذا كانت متوفرة
+// مسارات مباشرة لصفحة العملاء مع تفضيل index.html أولاً ثم client.html
 app.get(['/client', '/client/'], (req, res) => {
-  const clientFile = resolveHtmlFile('client.html') || resolveHtmlFile('index.html');
-  if (clientFile) return sendHtmlNoCache(res, clientFile);
+  const htmlFile = resolveHtmlFile('index.html', 'client.html');
+  if (htmlFile) return sendHtmlNoCache(res, htmlFile);
   return res.status(404).send('Client page not found');
 });
 
@@ -842,11 +845,11 @@ app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
   }
-  const indexFile = resolveHtmlFile('client.html') || resolveHtmlFile('index.html');
-  if (!indexFile) {
-    return res.status(404).send('SANAD client/index page not found');
+  const htmlFile = resolveHtmlFile('index.html', 'client.html');
+  if (!htmlFile) {
+    return res.status(404).send('SANAD index/client page not found');
   }
-  return sendHtmlNoCache(res, indexFile);
+  return sendHtmlNoCache(res, htmlFile);
 });
 
 // معالج أخطاء عام لمنع تسريب تفاصيل داخلية

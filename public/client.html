@@ -1,29 +1,24 @@
-<!doctype html><html lang="ar" dir="rtl">
--8" /><head>
-  <meta charset="ut
-f
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-اعية</title>
-  <link rel="manifest" href="/mani  <meta name="theme-color" content="#07121a" />
-  <title>SANAD • سند | منظومة الاتصالات والذكاء والأقمار الص
-نfest.json" />
+  <meta name="theme-color" content="#07121a" />
+  <title>SANAD • سند | منظومة الاتصالات والذكاء والأقمار الصناعية</title>
+  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
-css2?family=Cairo:wght@500;600;700;800&family=IBM+Plex+Sans+Ara  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com
-/bic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@500;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --sanad-bg: #07121a;
       --sanad-panel: #0c1d28;
       --sanad-card: #102634;
       --sanad-border: rgba(45, 212, 191, 0.24);
-dth: 0;
-    }
-
-    html, body       --sanad-petrol: #0f766e;
+      --sanad-petrol: #0f766e;
       --sanad-teal: #14b8a6;
       --sanad-cyan: #22d3ee;
       --sanad-gold: #d97706;
@@ -34,8 +29,10 @@ dth: 0;
 
     *, *::before, *::after {
       box-sizing: border-box;
-      min-w
-i{
+      min-width: 0;
+    }
+
+    html, body {
       margin: 0;
       padding: 0;
       min-height: 100%;
@@ -45,7 +42,7 @@ i{
       font-variant-numeric: tabular-nums;
       overflow-x: hidden;
       line-height: 1.6;
-         }
+    }
 
     .hidden {
       display: none !important;
@@ -65,9 +62,8 @@ i{
       align-items: center;
       justify-content: space-between;
       gap: 10px;
- padding: 10px 14px;
-0%, #0e7490 100%);
-      border: 1px sol      background: rgba(7, 18, 26, 0.96);
+      padding: 10px 14px;
+      background: rgba(7, 18, 26, 0.96);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--sanad-border);
     }
@@ -82,8 +78,8 @@ i{
       width: 38px;
       height: 38px;
       border-radius: 12px;
-      background: linear-gradient(135deg, #0f766e
- id rgba(94, 234, 212, 0.28);
+      background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%);
+      border: 1px solid rgba(94, 234, 212, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -100,8 +96,7 @@ i{
       border-radius: 999px;
       font-size: 10.5px;
       font-weight: 700;
-panel);
-      border: 1px solid var(--sanad      background: rgba(15, 118, 110, 0.22);
+      background: rgba(15, 118, 110, 0.22);
       border: 1px solid rgba(45, 212, 191, 0.34);
       color: #99f6e4;
     }
@@ -119,8 +114,8 @@ panel);
     }
 
     .card {
-      background: var(--sanad
---border);
+      background: var(--sanad-panel);
+      border: 1px solid var(--sanad-border);
       border-radius: 16px;
       padding: 14px;
       margin-bottom: 12px;
@@ -140,7 +135,7 @@ panel);
       border: 1px solid rgba(148, 163, 184, 0.22);
       border-radius: 14px;
       padding: 12px;
-px solid rgba(148, 163      cursor: pointer;
+      cursor: pointer;
       transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
     }
 
@@ -158,8 +153,7 @@ px solid rgba(148, 163      cursor: pointer;
       width: 100%;
       padding: 9px 11px;
       border-radius: 10px;
-      border: 
-1, 184, 0.26);
+      border: 1px solid rgba(148, 163, 184, 0.26);
       background: var(--sanad-bg);
       color: var(--sanad-text);
       font-family: inherit;
@@ -179,11 +173,7 @@ px solid rgba(148, 163      cursor: pointer;
       border-radius: 14px;
       background: var(--sanad-bg);
       border: 1px solid rgba(34, 211, 238, 0.32);
- 163, 184, 0.14);
-    }
-
-    .composer-quick-btn {
-      padding:      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
 
     .sanad-composer:focus-within,
@@ -200,8 +190,11 @@ px solid rgba(148, 163      cursor: pointer;
       gap: 6px;
       padding-bottom: 6px;
       margin-bottom: 6px;
-      border-bottom: 1px solid rgba(148
-, 4px 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .composer-quick-btn {
+      padding: 4px 8px;
       border-radius: 7px;
       border: 1px solid rgba(45, 212, 191, 0.26);
       background: var(--sanad-panel);
@@ -224,7 +217,7 @@ px solid rgba(148, 163      cursor: pointer;
       padding: 6px 4px;
       border: 0;
       background: transparent;
- transition: opacity 0.15s ease      color: var(--sanad-text);
+      color: var(--sanad-text);
       font-family: inherit;
       font-size: 13.5px;
       min-height: 42px;
@@ -250,8 +243,7 @@ px solid rgba(148, 163      cursor: pointer;
       cursor: pointer;
       color: #fff;
       background: #0e7490;
-    
- , transform 0.15s ease;
+      transition: opacity 0.15s ease, transform 0.15s ease;
     }
 
     .btn:hover {
@@ -286,8 +278,7 @@ px solid rgba(148, 163      cursor: pointer;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
--radius: 12px;
-      padding: 8px;      background: var(--sanad-bg);
+      background: var(--sanad-bg);
       border: 1px solid rgba(148, 163, 184, 0.25);
       color: #cbd5e1;
       cursor: pointer;
@@ -314,8 +305,8 @@ px solid rgba(148, 163      cursor: pointer;
     .list-box {
       background: var(--sanad-bg);
       border: 1px solid rgba(148, 163, 184, 0.2);
-      borde
-r
+      border-radius: 12px;
+      padding: 8px;
       max-height: 55vh;
       overflow-y: auto;
     }
@@ -345,7 +336,7 @@ r
     .peer-item.active, .peer-item:hover {
       background: rgba(20, 184, 166, 0.14);
       border-color: rgba(45, 212, 191, 0.36);
-: rgb    }
+    }
 
     .sanad-msg-row {
       display: flex;
@@ -376,8 +367,7 @@ r
     .sanad-msg-row.outgoing .sanad-msg-bubble,
     .bubble.mine {
       background: rgba(15, 118, 110, 0.26);
-      border-colo
-ra(45, 212, 191, 0.38);
+      border-color: rgba(45, 212, 191, 0.38);
     }
 
     .bubble.verified {
@@ -408,7 +398,7 @@ ra(45, 212, 191, 0.38);
     .msg-del-btn:hover {
       border-color: #2dd4bf;
       color: #fff;
-         }
+    }
 
     .msg-del-btn.all:hover {
       border-color: #f87171;
@@ -436,9 +426,8 @@ ra(45, 212, 191, 0.38);
       align-items: center;
       justify-content: space-between;
       gap: 8px;
- padding: 7px 10px;
-
-      border: 1px solid r      border-radius: 10px;
+      padding: 7px 10px;
+      border-radius: 10px;
       background: var(--sanad-bg);
       border: 1px solid var(--sanad-border);
       font-size: 11.5px;
@@ -464,8 +453,8 @@ ra(45, 212, 191, 0.38);
       background: var(--sanad-panel);
       color: var(--sanad-muted);
       padding: 8px 4px;
-      border-radius: 11px
-;gba(148, 163, 184, 0.16);
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
       font-family: inherit;
       font-size: 11px;
       font-weight: 800;
@@ -495,7 +484,7 @@ ra(45, 212, 191, 0.38);
       font-size: 12.5px;
       font-weight: 700;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-al-30    }
+    }
   </style>
 </head>
 <body>
@@ -512,8 +501,7 @@ al-30    }
           <h1 class="text-[14.5px] font-extrabold text-teal-100 m-0" data-i18n="appTitle">SANAD</h1>
           <span id="serverLinkBadge" class="sanad-pill-calm link-pill">SANAD-HUB</span>
         </div>
-        <div class="text-[11px] text-t
-e0" id="headerStatusLine">SANAD • 88...</div>
+        <div class="text-[11px] text-teal-300" id="headerStatusLine">SANAD • 88...</div>
       </div>
     </div>
     <div class="flex items-center gap-1.5 flex-wrap">
@@ -529,10 +517,7 @@ e0" id="headerStatusLine">SANAD • 88...</div>
       </select>
       <button type="button" class="btn sec text-[11px] py-1.5 px-2.5" id="headerShareBtn" data-i18n="btnShareApp">مشاركة الرابط</button>
       <button type="button" class="btn sec text-[11px] py-1.5 px-2.5" id="headerOnboardBtn" data-i18n="btnSubscribe">الاشتراك</button>
-ata-i18n="btnDirectEnter">دخول مباشر</button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mb      <button type="button" class="btn ok text-[11px] py-1.5 px-2.5" id="headerEnterBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
+      <button type="button" class="btn ok text-[11px] py-1.5 px-2.5" id="headerEnterBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
     </div>
   </header>
 
@@ -545,8 +530,10 @@ ata-i18n="btnDirectEnter">دخول مباشر</button>
           <h2 class="text-base font-extrabold text-cyan-300 m-0" data-i18n="onboardHeading">تسجيل العضوية، رمز التحقق، وإصدار البطاقة (88...)</h2>
           <p class="text-xs text-slate-300 mt-1 mb-0" data-i18n="onboardSub">أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (5 دقائق) وأكّده ليصدر رقم بطاقتك المكون من 8 خانات ببدء 88.</p>
         </div>
-        <button type="button" class="btn gold" id="instantEnterSystemBtn" 
-d-3" id="tiersGrid">
+        <button type="button" class="btn gold" id="instantEnterSystemBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3" id="tiersGrid">
         <div class="tier-card selected" data-tier="POP" data-price="$1" data-prefix="881">
           <div class="flex items-center justify-between">
             <strong class="text-sm text-teal-300" data-i18n="tierDollar">فئة الدولار ($1)</strong>
@@ -562,7 +549,7 @@ d-3" id="tiersGrid">
           <div class="flex items-center justify-between">
             <strong class="text-sm text-cyan-300" data-i18n="tierSecond">الفئة الثانية ($2.5)</strong>
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200">882XXXXX</span>
-        <strong           </div>
+          </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
             <div>• <span class="ltr">882</span> (88...)</div>
             <div data-i18n="tierSecondDesc">• مكالمات + بورصة + SANAD AI</div>
@@ -582,8 +569,7 @@ d-3" id="tiersGrid">
 
         <div class="tier-card" data-tier="VIP" data-price="$10 VIP" data-prefix="8888">
           <div class="flex items-center justify-between">
-   
- class="text-sm text-purple-300" data-i18n="tierVoip">فئة الفويب / VIP ($10)</strong>
+            <strong class="text-sm text-purple-300" data-i18n="tierVoip">فئة الفويب / VIP ($10)</strong>
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-purple-500/15 text-purple-200">8888XXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
@@ -604,9 +590,7 @@ d-3" id="tiersGrid">
             <input id="regFatherName" type="text" data-i18n-ph="phFatherName" placeholder="اسم الأب" />
           </div>
           <div>
-ي</label>
-            <select id="regCountry">
-              <option value="GLOBAL" dat            <label class="text-xs text-slate-300" data-i18n="lblGrandName">الجد</label>
+            <label class="text-xs text-slate-300" data-i18n="lblGrandName">الجد</label>
             <input id="regGrandName" type="text" data-i18n-ph="phGrandName" placeholder="اسم الجد" />
           </div>
           <div>
@@ -625,8 +609,9 @@ d-3" id="tiersGrid">
             <input id="regPhone" class="ltr" type="tel" placeholder="+00 000 000 0000" />
           </div>
           <div>
-            <label class="text-xs text-slate-300" data-i18n="lblCountry">النطاق الدو
-لa-i18n="optGlobal">نطاق عالمي موحّد (Global)</option>
+            <label class="text-xs text-slate-300" data-i18n="lblCountry">النطاق الدولي</label>
+            <select id="regCountry">
+              <option value="GLOBAL" data-i18n="optGlobal">نطاق عالمي موحّد (Global)</option>
               <option value="MENA" data-i18n="regMena">الشرق الأوسط (UTC+3)</option>
               <option value="EU" data-i18n="regEu">أوروبا الوسطى (UTC+1)</option>
               <option value="NA" data-i18n="regNa">أمريكا الشرقية (UTC-5)</option>
@@ -646,9 +631,7 @@ d-3" id="tiersGrid">
 
         <div class="flex flex-wrap items-center gap-2 mt-3">
           <button type="button" class="btn ok" id="requestOtpBtn" data-i18n="btnRequestOtp">طلب رمز التحقق (5 دقائق)</button>
-بدأ بـ 88)</label>
-            <div class="box mt-1.5 mb-0 py-2 px-3 flex items-center justify-between">
-              <strong i          <button type="button" class="btn gold" id="resendOtpBtn" data-i18n="btnResendOtp">إعادة إرسال / تمديد 5 دقائق</button>
+          <button type="button" class="btn gold" id="resendOtpBtn" data-i18n="btnResendOtp">إعادة إرسال / تمديد 5 دقائق</button>
         </div>
       </div>
 
@@ -669,8 +652,9 @@ d-3" id="tiersGrid">
             <input id="verifyOtpCodeInp" class="ltr" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" />
           </div>
           <div>
-            <label class="text-xs text-slate-300" data-i18n="lblIssuedCardPreview">البطاقة الصادرة بعد التحقق (
-تd="issuedCardDisplay" class="ltr text-teal-300 font-extrabold" data-i18n="cardPending">يصدر بعد تأكيد الكود</strong>
+            <label class="text-xs text-slate-300" data-i18n="lblIssuedCardPreview">البطاقة الصادرة بعد التحقق (تبدأ بـ 88)</label>
+            <div class="box mt-1.5 mb-0 py-2 px-3 flex items-center justify-between">
+              <strong id="issuedCardDisplay" class="ltr text-teal-300 font-extrabold" data-i18n="cardPending">يصدر بعد تأكيد الكود</strong>
               <span id="issuedCardTierTxt" class="text-xs text-cyan-300"></span>
             </div>
           </div>
@@ -693,7 +677,7 @@ d-3" id="tiersGrid">
           <button type="button" class="composer-quick-btn" id="copyActiveCardBtn" data-i18n="btnCopyCard">نسخ البطاقة</button>
           <button type="button" class="composer-quick-btn" id="shareCardInviteBtn" data-i18n="btnShareApp">مشاركة الرابط</button>
         </div>
-lass="btn se      </div>
+      </div>
 
       <section id="view-chats" class="card">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
@@ -710,8 +694,7 @@ lass="btn se      </div>
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="summarizeRoomBtn" data-i18n="btnSmartDigest">خلاصة ذكية</button>
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadAudioCallBtn" data-i18n="btnAudioCall">مكالمة صوتية</button>
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="threadVideoCallBtn" data-i18n="btnVideoCall">مكالمة فيديو</button>
-            <button type="button" 
-cc text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مجموعة</button>
+            <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مجموعة</button>
           </div>
         </div>
 
@@ -737,7 +720,7 @@ cc text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مج�
           <div>
             <div class="flex items-center justify-between gap-2 mb-1.5 text-[12.5px]">
               <strong id="activePeerName" class="text-cyan-300"></strong>
-"composer-quick-btn" id="voiceRecordBtn" data-i18n="quickRecord">تسجيل صوتي</butt              <span class="text-[11px] text-teal-300" id="activePeerMeta"></span>
+              <span class="text-[11px] text-teal-300" id="activePeerMeta"></span>
             </div>
 
             <div class="sanad-feed feed-box" id="chatMessagesBox" role="log" aria-live="polite"></div>
@@ -754,8 +737,7 @@ cc text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مج�
                   <button type="button" class="composer-quick-btn" id="insertFormalHeaderBtn" data-i18n="quickFormal">تحية رسمية</button>
                   <button type="button" class="composer-quick-btn" id="insertE2eStampBtn" data-i18n="quickE2e">ختم E2E</button>
                   <button type="button" class="composer-quick-btn" id="cleanDraftBtn" data-i18n="quickClean">تنسيق النص</button>
-                  <button type="button" class
-=on>
+                  <button type="button" class="composer-quick-btn" id="voiceRecordBtn" data-i18n="quickRecord">تسجيل صوتي</button>
                   <button type="button" class="composer-quick-btn" id="voiceDictateBtn" data-i18n="quickVoice">إملاء صوتي</button>
                 </div>
                 <span class="text-[11px] text-slate-400" data-i18n="composerHint">Enter للإرسال • Shift+Enter سطر جديد</span>
@@ -776,7 +758,7 @@ cc text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مج�
           <div class="flex flex-wrap gap-2">
             <button type="button" class="btn sec text-xs py-1.5 px-2.5" id="importPhoneContactsBtn" data-i18n="btnImportDeviceContacts">استيراد من أسماء الجوال</button>
             <input id="deviceContactsFileInp" type="file" accept=".vcf,text/vcard,text/csv,text/plain" class="hidden" />
- text-teal-300">          </div>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -802,8 +784,7 @@ cc text-xs py-1.5 px-2.5" id="toggleNewGroupBtn" data-i18n="btnNewGroup">+ مج�
 
         <div class="box mt-3 text-cyan-300 flex items-center justify-between gap-2">
           <span id="callStatusBox" data-i18n="callReady">جاهز للمكالمات الصوتية والمرئية وVOIP.</span>
-          <span id="callTimerBadge" class="ltr font-extrabol
-d00:00</span>
+          <span id="callTimerBadge" class="ltr font-extrabold text-teal-300">00:00</span>
         </div>
 
         <div class="box border-cyan-400/30">
@@ -829,7 +810,7 @@ d00:00</span>
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="prevUpgradeStepBtn" aria-label="Previous">‹</button>
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="nextUpgradeStepBtn" aria-label="Next">›</button>
             </div>
-  جاهز لعرض ملخص          </div>
+          </div>
           <div id="upgradeCadenceContent" class="text-xs text-slate-200 mt-1.5"></div>
           <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800">
             <span class="text-[11px] text-slate-400" data-i18n="lblUpgradeVote">تصويت الترقية المستهدفة:</span>
@@ -848,8 +829,7 @@ d00:00</span>
             <button type="button" class="btn gold" id="generateBizReportBtn" data-i18n="btnBizSummary">ملخص الخدمات</button>
           </div>
           <div id="bizExecutiveBox" class="text-xs text-teal-200 bg-slate-950/80 p-2.5 rounded-lg border border-slate-800" data-i18n="bizReady">
-         
-  الحسابات والخدمات.
+            جاهز لعرض ملخص الحسابات والخدمات.
           </div>
         </div>
 
@@ -877,7 +857,7 @@ d00:00</span>
               <select id="flightClassSel">
                 <option value="business" data-i18n="clsBusiness">رجال الأعمال</option>
                 <option value="economy" data-i18n="clsEconomy">السياحية</option>
-غة والترجمة المعلوماتية، ولا تُعد بديلاً عن التشخيص أو الاستشارة الطبية المباشرة.                <option value="private" data-i18n="clsPrivate">طيران خاص</option>
+                <option value="private" data-i18n="clsPrivate">طيران خاص</option>
               </select>
             </div>
           </div>
@@ -901,8 +881,7 @@ d00:00</span>
         </div>
 
         <div class="text-[11px] text-slate-400 mb-2" data-i18n="aiMedicalNotice">
-          تنويه مهني: المساعدة الذكية للتنظيم والصي
-ا
+          تنويه مهني: المساعدة الذكية للتنظيم والصياغة والترجمة المعلوماتية، ولا تُعد بديلاً عن التشخيص أو الاستشارة الطبية المباشرة.
         </div>
 
         <div class="sanad-feed feed-box" id="aiChatFeed" role="log" aria-live="polite"></div>
@@ -927,7 +906,7 @@ d00:00</span>
           <button type="button" class="chip" data-stab="stab-system" data-i18n="stabSystem">اللغة والمشاركة والتحديث</button>
           <button type="button" class="chip" data-stab="stab-radio" data-i18n="stabRadio">البث الإذاعي</button>
           <button type="button" class="chip" data-stab="stab-geo" data-i18n="stabGeo">الطقس والمواقيت</button>
- id="accountsM        </div>
+        </div>
 
         <div id="stab-accounts" class="box border-amber-400/35 mb-0">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -954,8 +933,7 @@ d00:00</span>
             <button type="button" class="btn ok" id="addAccountBtn" data-i18n="btnAddCard">إضافة وتفعيل بطاقة</button>
             <button type="button" class="btn danger" id="removeCurrentAccBtn" data-i18n="btnDeleteCard">حذف الحساب المحدد</button>
           </div>
-          <di
-vanageMsg" class="text-xs text-teal-300 mt-2"></div>
+          <div id="accountsManageMsg" class="text-xs text-teal-300 mt-2"></div>
         </div>
 
         <div id="stab-system" class="box border-cyan-400/35 mb-0 hidden">
@@ -987,8 +965,7 @@ vanageMsg" class="text-xs text-teal-300 mt-2"></div>
         </div>
 
         <div id="stab-radio" class="box border-cyan-400/35 mb-0 hidden">
-="regionSelect">
-                <option value="global-utc" data-i18n="regGlob          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
               <strong class="text-sm text-cyan-300" id="activeStationTitle"></strong>
               <div class="text-xs text-slate-300 mt-0.5" id="activeStationSub"></div>
@@ -1012,8 +989,8 @@ vanageMsg" class="text-xs text-teal-300 mt-2"></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
             <div>
               <label class="text-xs text-slate-300" data-i18n="lblRegionWeatherPrayer">النطاق الزمني للطقس والمواقيت</label>
-              <select i
-dal">النطاق العالمي الموحّد (UTC)</option>
+              <select id="regionSelect">
+                <option value="global-utc" data-i18n="regGlobal">النطاق العالمي الموحّد (UTC)</option>
                 <option value="mena-east" data-i18n="regMena">الشرق الأوسط (UTC+3)</option>
                 <option value="eu-central" data-i18n="regEu">أوروبا الوسطى (UTC+1)</option>
                 <option value="na-east" data-i18n="regNa">أمريكا الشرقية (UTC-5)</option>
@@ -1050,8 +1027,7 @@ dal">النطاق العالمي الموحّد (UTC)</option>
       const OTP_TTL_SEC = 5 * 60;
       const CADENCE_INTERVAL_MS = 30 * 60 * 1000;
       const STORAGE_KEY = 'sanad_unified_system_v28_petrol_pro';
-btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
-          btnResendOtp:       const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v1';
+      const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v1';
 
       const I18N = {
         ar: {
@@ -1093,8 +1069,8 @@ btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
           chPhoneMsg: 'عبر الرقم / التطبيق النشط',
           chSms: 'رسالة نصية من النظام',
           chCentralCall: 'اتصال من السنترال',
-         
- 'إعادة إرسال / تمديد 5 دقائق',
+          btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
+          btnResendOtp: 'إعادة إرسال / تمديد 5 دقائق',
           lblRemaining: 'المتبقي: ',
           lblEnterOtp: 'أدخل رمز التحقق (4 أرقام)',
           lblIssuedCardPreview: 'البطاقة الصادرة بعد التحقق (تبدأ بـ 88)',
@@ -1132,8 +1108,7 @@ btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
           quickE2e: 'ختم E2E',
           quickClean: 'تنسيق النص',
           quickRecord: 'تسجيل صوتي',
-ات وبطاقات ضمن منظومة واحدة.',
-              quickVoice: 'إملاء صوتي',
+          quickVoice: 'إملاء صوتي',
           composerHint: 'Enter للإرسال • Shift+Enter سطر جديد',
           formalPrefix: 'إفادة رسمية عبر منظومة SANAD:\n',
           e2eSuffix: '\n[مؤمّن بتشفير طرف لطرف SANAD-E2E]',
@@ -1164,8 +1139,8 @@ btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
           step2Title: 'تهيئة الترقية إلى فئة $5 (نطاق 888XXXXX)',
           step2Body: 'إضافة أدوات الأعمال والتنسيق المؤسسي وخدمات حجز السفر والطيران.',
           step3Title: 'تهيئة الترقية إلى فئة $10 VIP / VOIP (نطاق 8888XXXX)',
-          step3Body: 'أولوية قنوات VOIP وإدارة حتى 10 حسا
-ب      bizSuiteTitle: 'جناح الأعمال والخدمات',
+          step3Body: 'أولوية قنوات VOIP وإدارة حتى 10 حسابات وبطاقات ضمن منظومة واحدة.',
+          bizSuiteTitle: 'جناح الأعمال والخدمات',
           bizSuiteSub: 'متابعة الحسابات والفئات والعمليات والخدمات',
           btnBizSummary: 'ملخص الخدمات',
           bizReady: 'جاهز لعرض ملخص الحسابات والخدمات.',
@@ -1206,11 +1181,7 @@ btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
           btnCheckUpdate: 'تحديث النظام',
           btnShareApp: 'مشاركة الرابط',
           shareCopiedToast: 'تم تجهيز رابط دعوة SANAD',
-  nowLabel: 'الآن'
-        },
-        en: {
-          dir: 'ltr',
-          appTit          updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والهوية مفعّلان.',
+          updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والهوية مفعّلان.',
           stSanad: 'راديو SANAD',
           stMakkah: 'القرآن -- مكة',
           stCairo: 'القرآن -- القاهرة',
@@ -1242,8 +1213,11 @@ btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
           medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات SANAD AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
           bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
           aiWelcome: 'أهلاً بك في SANAD AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
-       
- le: 'SANAD',
+          nowLabel: 'الآن'
+        },
+        en: {
+          dir: 'ltr',
+          appTitle: 'SANAD',
           headerProto: 'SANAD UNIFIED PROTOCOL • 88...',
           defaultMemberName: 'SANAD Member',
           hubOnline: 'HUB ONLINE',
@@ -1286,7 +1260,7 @@ btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
           lblEnterOtp: 'Enter 4-digit Verification Code',
           lblIssuedCardPreview: 'Issued 88 Card After Verification',
           cardPending: 'Issued after code verification',
-dgement (SANAD-HUB): message logged and verified on this channel.          btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
+          btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
           otpBannerInit: 'Request your verification code via the selected channel without displaying it on screen.',
           otpSentEmail: 'Verification code dispatched to your email; valid for 5 minutes.',
           otpSentActiveApp: 'Verification code dispatched to your number; please check your active messaging app or messages; valid for 5 minutes.',
@@ -1323,8 +1297,7 @@ dgement (SANAD-HUB): message logged and verified on this channel.          btnVe
           composerHint: 'Enter to send • Shift+Enter for new line',
           formalPrefix: 'Official dispatch via SANAD System:\n',
           e2eSuffix: '\n[End-to-End Encrypted • SANAD-E2E]',
-          systemAckPrefix: 'System acknowl
-e',
+          systemAckPrefix: 'System acknowledgement (SANAD-HUB): message logged and verified on this channel.',
           delForMe: 'Delete for Me',
           delForEveryone: 'Delete for Everyone',
           msgDeletedMeToast: 'Message deleted on your device',
@@ -1361,7 +1334,7 @@ e',
           bizTravelTitle: 'Flight & Travel Booking',
           lblFrom: 'From',
           lblTo: 'To',
-ync: 'Auto-update weather & prayer ti          phOrigin: 'Departure city',
+          phOrigin: 'Departure city',
           phDestination: 'Arrival city',
           lblClass: 'Class',
           clsBusiness: 'Business',
@@ -1403,8 +1376,7 @@ ync: 'Auto-update weather & prayer ti          phOrigin: 'Departure city',
           radioPlayingPrefix: 'Streaming live',
           radioConnecting: 'Connecting to stream',
           radioError: 'Stream unavailable right now',
-          lblAutoGeo
-Smes by device location and clock',
+          lblAutoGeoSync: 'Auto-update weather & prayer times by device location and clock',
           btnAutoDetect: 'Auto-Detect Location',
           lblRegionWeatherPrayer: 'Time Zone for Weather & Prayer Times',
           regGlobal: 'Unified Global Zone (UTC)',
@@ -1445,8 +1417,7 @@ Smes by device location and clock',
       const UPGRADE_STEPS = [
         { titleKey: 'step1Title', bodyKey: 'step1Body' },
         { titleKey: 'step2Title', bodyKey: 'step2Body' },
- },
-          { id: 'general', titleKey: 'peerGeneralTit        { titleKey: 'step3Title', bodyKey: 'step3Body' }
+        { titleKey: 'step3Title', bodyKey: 'step3Body' }
       ];
 
       const REGION_DATA = {
@@ -1485,8 +1456,8 @@ Smes by device location and clock',
         accounts: [{ name: '', number: '88142910', tier: 'POP' }],
         peers: [
           { id: 'verified-med', titleKey: 'peerVerifiedMedTitle', subKey: 'peerVerifiedMedSub', verified: true },
-          { id: 'verified-biz', titleKey: 'peerVerifiedBizTitle', subKey: 'peerVerifiedBizSub', verified: tru
-ele', subKey: 'peerGeneralSub', verified: false },
+          { id: 'verified-biz', titleKey: 'peerVerifiedBizTitle', subKey: 'peerVerifiedBizSub', verified: true },
+          { id: 'general', titleKey: 'peerGeneralTitle', subKey: 'peerGeneralSub', verified: false },
           { id: '88881234', titleKey: 'peerVipTitle', subKey: 'peerVipSub', verified: false }
         ],
         activePeerId: 'verified-med',
@@ -1543,7 +1514,7 @@ ele', subKey: 'peerGeneralSub', verified: false },
         const set = new Set(['88142910', '88881234']);
         state.accounts.forEach((a) => {
           if (/^88\d{6}$/.test(String(a.number || ''))) set.add(String(a.number));
-s = [state.        });
+        });
         try {
           const raw = localStorage.getItem(RESERVED_NUMBERS_KEY);
           if (raw) {
@@ -1606,8 +1577,7 @@ s = [state.        });
       }
 
       function buildMemberName() {
-        const par
-tprofile.first, state.profile.father, state.profile.grand, state.profile.last]
+        const parts = [state.profile.first, state.profile.father, state.profile.grand, state.profile.last]
           .map((x) => String(x || '').trim())
           .filter(Boolean);
         return parts.join(' ') || t('defaultMemberName');
@@ -1662,7 +1632,7 @@ tprofile.first, state.profile.father, state.profile.grand, state.profile.last]
             upgradeVotes: state.upgradeVotes,
             profile: state.profile,
             otp: state.otp,
-iveAccountIdx = Math.min(Math.max(0, Number(saved.act            issuedCardNumber: state.issuedCardNumber,
+            issuedCardNumber: state.issuedCardNumber,
             activeAccountIdx: state.activeAccountIdx,
             accounts: state.accounts.slice(0, MAX_ACCOUNTS),
             peers: state.peers,
@@ -1705,8 +1675,7 @@ iveAccountIdx = Math.min(Math.max(0, Number(saved.act            issuedCardNumbe
           if (Array.isArray(saved.accounts) && saved.accounts.length) {
             state.accounts = saved.accounts.slice(0, MAX_ACCOUNTS);
           }
-          state.ac
-tiveAccountIdx || 0)), state.accounts.length - 1);
+          state.activeAccountIdx = Math.min(Math.max(0, Number(saved.activeAccountIdx || 0)), state.accounts.length - 1);
           if (Array.isArray(saved.peers) && saved.peers.length) state.peers = saved.peers;
           if (saved.activePeerId) state.activePeerId = saved.activePeerId;
           if (saved.region && REGION_DATA[saved.region]) state.region = saved.region;
@@ -1757,9 +1726,7 @@ tiveAccountIdx || 0)), state.accounts.length - 1);
         if (!el) return;
         el.style.height = 'auto';
         const nextH = Math.min(136, Math.max(42, el.scrollHeight));
-lblEmail'));
-          return;
-                el.style.height = `${nextH}px`;
+        el.style.height = `${nextH}px`;
       }
 
       function getOtpDispatchNotice(channelKey) {
@@ -1817,8 +1784,9 @@ lblEmail'));
           return;
         }
         if (chKey !== 'email' && !hasPhone && !hasEmail) {
-          showToast(t('lblPhone') + ' / ' + t(
-'}
+          showToast(t('lblPhone') + ' / ' + t('lblEmail'));
+          return;
+        }
 
         const effectiveChannel = (chKey === 'email' && !hasEmail && hasPhone) ? 'phone_msg' : chKey;
         const localCode = generate4DigitOtp();
@@ -1891,9 +1859,7 @@ lblEmail'));
         }
 
         state.issuedCardNumber = issuedNumber;
-        renderMessages();
-          });
-             const memberName = buildMemberName();
+        const memberName = buildMemberName();
         const existingIdx = state.accounts.findIndex((a) => a.number === issuedNumber);
 
         if (existingIdx >= 0) {
@@ -1948,8 +1914,9 @@ lblEmail'));
             state.activeAccountIdx = Number(btn.getAttribute('data-acc-idx') || 0);
             saveState();
             renderAccountsSwitcher();
-   
-    });
+            renderMessages();
+          });
+        });
       }
 
       function getPeerTitle(p) {
@@ -2010,7 +1977,7 @@ lblEmail'));
         saveState();
         renderMessages();
         showToast(t('msgDeletedAllToast'));
-leteAll      }
+      }
 
       function renderMessages() {
         const q = (document.getElementById('searchChatsInp').value || '').trim().toLowerCase();
@@ -2050,8 +2017,7 @@ leteAll      }
                 ${m.attachmentName && !m.deletedForAll ? `<div class="attach-tag">${esc(m.attachmentName)}</div>` : ''}
                 <div class="msg-actions">
                   <button type="button" class="msg-del-btn" data-del-me="${esc(m.id)}">${esc(t('delForMe'))}</button>
-                  ${canD
-e ? `<button type="button" class="msg-del-btn all" data-del-all="${esc(m.id)}">${esc(t('delForEveryone'))}</button>` : ''}
+                  ${canDeleteAll ? `<button type="button" class="msg-del-btn all" data-del-all="${esc(m.id)}">${esc(t('delForEveryone'))}</button>` : ''}
                 </div>
               </div>
             </div>
@@ -2108,7 +2074,7 @@ e ? `<button type="button" class="msg-del-btn all" data-del-all="${esc(m.id)}">$
           } else if (/^TEL[:;]/i.test(line)) {
             const tel = toAsciiDigits(line.split(':').slice(1).join(':')).replace(/[^\d+]/g, '').trim();
             if (tel) items.push({ name: currentName || tel, phone: tel });
-  const userLabel           } else {
+          } else {
             const match = line.match(/([^,;\t]+)[,;\t]\s*(\+?[0-9٠-٩]{6,15})/);
             if (match) items.push({ name: match[1].trim(), phone: toAsciiDigits(match[2]).trim() });
           }
@@ -2165,8 +2131,7 @@ e ? `<button type="button" class="msg-del-btn all" data-del-all="${esc(m.id)}">$
 
       function renderAiFeed() {
         const feed = document.getElementById('aiChatFeed');
-     
- = buildMemberName();
+        const userLabel = buildMemberName();
         feed.innerHTML = state.aiMessages.map((m) => {
           const text = m.msgKey ? t(m.msgKey) : (m.text || '');
           const sideClass = m.role === 'user' ? 'outgoing' : 'incoming';
@@ -2232,9 +2197,7 @@ e ? `<button type="button" class="msg-del-btn all" data-del-all="${esc(m.id)}">$
 
       function renderRadioAddon() {
         const sm = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
-600000 });
-            return;
-              const stName = t(sm.nameKey);
+        const stName = t(sm.nameKey);
         document.getElementById('activeStationTitle').textContent = stName;
         document.getElementById('activeStationSub').textContent = sm.sub;
 
@@ -2290,8 +2253,9 @@ e ? `<button type="button" class="msg-del-btn all" data-del-all="${esc(m.id)}">$
               if (notify) showToast(t(REGION_DATA[state.region].key));
             }, () => {
               if (notify) showToast(t(REGION_DATA[state.region].key));
-            }, { timeout: 3500, maximumAge:
-     } catch (_) {}
+            }, { timeout: 3500, maximumAge: 600000 });
+            return;
+          } catch (_) {}
         }
         if (notify) showToast(t(REGION_DATA[state.region].key));
       }
@@ -2435,8 +2399,7 @@ e ? `<button type="button" class="msg-del-btn all" data-del-all="${esc(m.id)}">$
 
       function syncProfileFromInputs() {
         state.profile = {
-          first: (document.
-getElementById('regFirstName').value || '').trim(),
+          first: (document.getElementById('regFirstName').value || '').trim(),
           father: (document.getElementById('regFatherName').value || '').trim(),
           grand: (document.getElementById('regGrandName').value || '').trim(),
           last: (document.getElementById('regLastName').value || '').trim(),
@@ -2491,7 +2454,7 @@ getElementById('regFirstName').value || '').trim(),
             const ta = document.createElement('textarea');
             ta.value = num;
             document.body.appendChild(ta);
-Listener('click', () =>             ta.select();
+            ta.select();
             document.execCommand('copy');
             document.body.removeChild(ta);
           } catch (_) {}
@@ -2540,8 +2503,7 @@ Listener('click', () =>             ta.select();
       document.getElementById('threadAudioCallBtn').addEventListener('click', () => triggerCallFromChat('audio'));
       document.getElementById('threadVideoCallBtn').addEventListener('click', () => triggerCallFromChat('video'));
 
-      document.getElementById('toggleNewGroupBtn').addEven
-t{
+      document.getElementById('toggleNewGroupBtn').addEventListener('click', () => {
         document.getElementById('newGroupBox').classList.toggle('hidden');
       });
       document.getElementById('cancelGroupBtn').addEventListener('click', () => {
@@ -2598,7 +2560,7 @@ t{
         }
         autoResizeComposer(chatComposerEl);
         chatComposerEl.focus();
-     cons      });
+      });
 
       document.getElementById('cleanDraftBtn').addEventListener('click', () => {
         chatComposerEl.value = chatComposerEl.value
@@ -2659,8 +2621,7 @@ t{
           const rec = new SpeechRec();
           rec.lang = state.lang === 'ar' ? 'ar-SA' : 'en-US';
           rec.interimResults = false;
-    
- t btn = document.getElementById('voiceDictateBtn');
+          const btn = document.getElementById('voiceDictateBtn');
           btn.classList.add('active');
           rec.onresult = (ev) => {
             const spoken = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
@@ -2733,8 +2694,7 @@ t{
 
         setTimeout(() => {
           const item = state.messages.find((m) => m.id === msgId);
-lContacts();
-            showToast(`${parsed          if (item && !item.deletedForAll) {
+          if (item && !item.deletedForAll) {
             item.delivery = 'delivered';
             saveState();
             renderMessages();
@@ -2804,8 +2764,8 @@ lContacts();
           if (parsed.length) {
             state.localContacts = parsed.concat(state.localContacts).slice(0, 100);
             saveState();
-            renderLoc
-a.length}`);
+            renderLocalContacts();
+            showToast(`${parsed.length}`);
           }
         };
         reader.readAsText(f);
@@ -2875,10 +2835,7 @@ a.length}`);
 
       document.getElementById('generateBizReportBtn').addEventListener('click', () => {
         const acc = getActiveAccount();
-fault();
-          submitAi(false);
-        }
-      });        const tm = TIER_META[acc.tier] || TIER_META.POP;
+        const tm = TIER_META[acc.tier] || TIER_META.POP;
         document.getElementById('bizExecutiveBox').innerHTML = `
           <div>• <strong>${esc(getAccountDisplayName(acc))}</strong> (<span class="ltr font-bold text-cyan-300">${esc(acc.number)}</span> -- ${esc(t(tm.key))})</div>
           <div>• ${esc(t('lblLinkedAccounts'))}: <strong>${state.accounts.length} / ${MAX_ACCOUNTS}</strong> • ${esc(t('tabChats'))}: <strong>${state.messages.length}</strong></div>
@@ -2937,8 +2894,11 @@ fault();
       aiComposerEl.addEventListener('input', () => autoResizeComposer(aiComposerEl));
       aiComposerEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventD
-e
+          e.preventDefault();
+          submitAi(false);
+        }
+      });
+
       document.getElementById('askAiBtn').addEventListener('click', () => submitAi(false));
       document.getElementById('translateAiBtn').addEventListener('click', () => submitAi(true));
 
@@ -3003,7 +2963,7 @@ e
         state.radioPlaying = !state.radioPlaying;
         renderRadioAddon();
         syncRadioAudioElement();
-State();      });
+      });
 
       document.getElementById('regionSelect').addEventListener('change', () => {
         state.region = document.getElementById('regionSelect').value;
@@ -3079,8 +3039,8 @@ State();      });
       setInterval(updateOtpCountdown, 1000);
       setInterval(() => {
         state.upgradeStepIdx = (state.upgradeStepIdx + 1) % UPGRADE_STEPS.length;
-        sav
-e        renderUpgradeCadence();
+        saveState();
+        renderUpgradeCadence();
       }, CADENCE_INTERVAL_MS);
     })();
   </script>

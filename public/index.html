@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SANAD — المنظومة العالمية المتكاملة</title>
+  <title>SANAD — المنظومة الرقمية المتكاملة</title>
   <style>
     :root {
       --bg: #05070a;
@@ -21,60 +21,82 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; background: var(--bg); color: var(--text);
-      font-family: var(--font); font-size: 15px; line-height: 1.55; min-height: 100vh;
+      font-family: var(--font); font-size: 14px; line-height: 1.5; min-height: 100dvh;
     }
-    .app-shell { max-width: 780px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 94px; }
+    .app-shell {
+      max-width: 780px; margin: 0 auto; min-height: 100dvh;
+      display: flex; flex-direction: column; padding-bottom: 72px;
+    }
     .topbar {
       position: sticky; top: 0; z-index: 20; background: rgba(5, 7, 10, 0.94);
       backdrop-filter: blur(14px); border-bottom: 1px solid var(--border);
-      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .brand-group { display: flex; align-items: center; gap: 10px; }
-    .brand-title { font-weight: 800; font-size: 18px; }
+    .brand-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand-title { font-weight: 800; font-size: 16px; letter-spacing: 0.3px; }
     .presence-pill {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
-      padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px;
+      padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+      white-space: nowrap;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
-    .dot.online { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-    select, input, textarea, button { font-family: var(--font); font-size: 14px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
+    .dot.online { background: var(--accent); box-shadow: 0 0 7px var(--accent); }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .share-btn {
+      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    select, input, textarea, button { font-family: var(--font); font-size: 13.5px; }
     select, input, textarea {
       width: 100%; background: var(--surface-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none;
+      border: 1px solid var(--border); border-radius: 11px; padding: 8px 11px; outline: none;
     }
     select:focus, input:focus, textarea:focus { border-color: var(--accent-2); }
-    button { cursor: pointer; border: none; border-radius: 12px; padding: 10px 14px; font-weight: 700; transition: transform 0.14s ease; }
+    button { cursor: pointer; border: none; border-radius: 11px; padding: 8px 12px; font-weight: 700; transition: transform 0.14s ease; }
     button:active { transform: scale(0.97); }
     .btn-primary { background: var(--accent); color: #05070a; }
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-blue { background: var(--accent-2); color: #05070a; }
-    .main-view { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .card-title { font-weight: 800; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(56, 189, 248, 0.14); color: var(--accent-2); }
+    .main-view { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card-title { font-weight: 800; font-size: 14.5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: rgba(56, 189, 248, 0.14); color: var(--accent-2); white-space: nowrap;
+    }
     .badge.gold { background: rgba(245, 185, 66, 0.16); color: var(--gold); }
-    .msg-list { display: flex; flex-direction: column; gap: 8px; max-height: 350px; overflow-y: auto; }
-    .msg-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
-    .msg-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .msg-list { display: flex; flex-direction: column; gap: 7px; max-height: 290px; overflow-y: auto; }
+    .msg-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 9px 11px; }
+    .msg-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
     .touch-dock-wrap {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
-      background: rgba(5, 7, 10, 0.96); backdrop-filter: blur(16px);
-      border-top: 1px solid var(--border); padding: 8px 10px 12px;
+      background: rgba(5, 7, 10, 0.96); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border); padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
     }
-    .touch-dock { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; }
+    .touch-dock {
+      max-width: 780px; margin: 0 auto; display: flex; gap: 6px;
+      overflow-x: scroll; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none;
+      scroll-snap-type: x proximity; padding: 1px 2px;
+    }
     .touch-dock::-webkit-scrollbar { display: none; }
     .tab-btn {
-      flex: 0 0 auto; padding: 9px 14px; border-radius: 999px;
+      flex: 0 0 auto; padding: 7px 12px; border-radius: 999px;
       background: var(--surface); color: var(--muted); border: 1px solid var(--border);
-      font-size: 13px; font-weight: 700; white-space: nowrap; transition: all 0.2s ease;
+      font-size: 12.5px; font-weight: 700; white-space: nowrap;
+      scroll-snap-align: center; transition: background-color 0.16s ease, color 0.16s ease;
     }
-    .tab-btn.active { background: var(--accent); color: #05070a; border-color: var(--accent); transform: translateY(-2px); }
+    .tab-btn.active { background: var(--accent); color: #05070a; border-color: var(--accent); }
     .toast {
-      position: fixed; top: 66px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
       background: var(--surface-2); border: 1px solid var(--accent-2); color: var(--text);
-      padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 50; display: none;
+      padding: 6px 14px; border-radius: 999px; font-size: 12.5px; z-index: 50; display: none;
     }
   </style>
 </head>
@@ -88,21 +110,24 @@
           <span id="presenceText">غير متصل</span>
         </span>
       </div>
-      <select id="langSelect" style="width:auto;padding:6px 10px;border-radius:999px;font-size:12px;">
-        <option value="ar">العربية</option>
-        <option value="en">English</option>
-        <option value="fr">Français</option>
-        <option value="es">Español</option>
-        <option value="tr">Türkçe</option>
-        <option value="zh">中文</option>
-      </select>
+      <div class="top-actions">
+        <button type="button" class="share-btn" onclick="sharePlatform()">مشاركة</button>
+        <select id="langSelect" style="width:auto;padding:5px 8px;border-radius:999px;font-size:12px;">
+          <option value="ar">العربية</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="es">Español</option>
+          <option value="tr">Türkçe</option>
+          <option value="zh">中文</option>
+        </select>
+      </div>
     </header>
 
     <div class="toast" id="toastBox"></div>
     <main class="main-view" id="mainView"></main>
   </div>
 
-  <nav class="touch-dock-wrap" aria-label="SANAD Clean Touch Dock">
+  <nav class="touch-dock-wrap" aria-label="SANAD Navigation Dock">
     <div class="touch-dock" id="touchDock"></div>
   </nav>
 
@@ -140,7 +165,30 @@
       box.textContent = msg;
       box.style.display = 'block';
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { box.style.display = 'none'; }, 2600);
+      showToast._t = setTimeout(() => { box.style.display = 'none'; }, 2400);
+    }
+
+    async function sharePlatform() {
+      const shareUrl = window.location.origin + '/';
+      const shareData = {
+        title: 'SANAD — المنظومة الرقمية المتكاملة',
+        text: 'منظومة SANAD للاتصال المشفّر وشرائح سند الرقمية والخدمات المتكاملة.',
+        url: shareUrl
+      };
+      if (navigator.share) {
+        try {
+          await navigator.share(shareData);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+        }
+      } catch (_) {}
+      showToast('تم نسخ رابط المنظومة للمشاركة');
     }
 
     function setOnlineStatus(isOnline) {
@@ -160,13 +208,17 @@
       dock.innerHTML = '';
       CLEAN_TABS.forEach((t) => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'tab-btn' + (state.activeTab === t.id ? ' active' : '');
         btn.textContent = t.label;
         btn.onclick = () => {
           state.activeTab = t.id;
           renderDock();
           renderView();
-          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          const activeEl = dock.querySelector('.tab-btn.active');
+          if (activeEl) {
+            activeEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
         };
         dock.appendChild(btn);
       });
@@ -178,24 +230,24 @@
       if (state.activeTab === 'subscription') {
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>الاشتراك وإصدار بطاقة SANAD (88)</span><span class="badge gold">OTP 5m</span></div>
-            <p class="muted">استكشف المنظومة بحرية قبل الاشتراك، أو فعّل بطاقة SANAD عبر رمز التحقق (5 دقائق).</p>
+            <div class="card-title"><span>إصدار شريحة سند الرقمية</span><span class="badge gold">OTP 5m</span></div>
+            <p class="muted">فعّل شريحة سند الرقمية عبر رمز تحقق صالح لمدة 5 دقائق.</p>
             <div class="grid-2">
               <input id="otpEmail" type="email" placeholder="البريد الإلكتروني" />
               <input id="otpPhone" type="text" placeholder="رقم الهاتف" />
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <select id="otpTier" style="width:auto;">
-                <option value="POP">فئة POP (881)</option>
-                <option value="BET">فئة BET (882)</option>
-                <option value="T3">فئة T3 (888)</option>
-                <option value="VIP">فئة VIP (8888)</option>
+                <option value="POP">شريحة POP</option>
+                <option value="BET">شريحة BET</option>
+                <option value="T3">شريحة T3</option>
+                <option value="VIP">شريحة VIP</option>
               </select>
-              <button class="btn-blue" onclick="requestOtp()">طلب رمز التحقق</button>
+              <button type="button" class="btn-blue" onclick="requestOtp()">طلب رمز التحقق</button>
             </div>
             <div style="display:flex;gap:8px;">
               <input id="otpCode" type="text" maxlength="4" placeholder="رمز التحقق (4 أرقام)" />
-              <button class="btn-primary" onclick="verifyAndIssueCard()">تفعيل وإصدار البطاقة</button>
+              <button type="button" class="btn-primary" onclick="verifyAndIssueCard()">تفعيل وإصدار الشريحة</button>
             </div>
             <div id="subResult" class="muted"></div>
           </div>
@@ -212,18 +264,18 @@
               ${msgs.map((m) => `
                 <div class="msg-item">
                   <div><strong>${m.senderName || 'SANAD'}:</strong> ${m.text || ''}</div>
-                  <div class="msg-meta"><span>تسجيل: ${m.recordingPolicy || 'mutual'}</span><span>${m.deliveryStatus || 'delivered'}</span></div>
+                  <div class="msg-meta"><span>التسجيل: ${m.recordingPolicy || 'mutual'}</span><span>${m.deliveryStatus || 'delivered'}</span></div>
                 </div>
               `).join('') || '<div class="muted">لا توجد رسائل بعد.</div>'}
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
+            <div style="display:flex;gap:6px;align-items:center;">
               <select style="width:auto;" onchange="state.recordingPolicy=this.value">
-                <option value="mutual" ${state.recordingPolicy==='mutual'?'selected':''}>تسجيل: من الطرفين</option>
-                <option value="sender_only" ${state.recordingPolicy==='sender_only'?'selected':''}>تسجيل: من طرف المرسل</option>
-                <option value="disabled" ${state.recordingPolicy==='disabled'?'selected':''}>تسجيل: مقفل</option>
+                <option value="mutual" ${state.recordingPolicy==='mutual'?'selected':''}>تسجيل: الطرفان</option>
+                <option value="sender_only" ${state.recordingPolicy==='sender_only'?'selected':''}>تسجيل: المرسل</option>
+                <option value="disabled" ${state.recordingPolicy==='disabled'?'selected':''}>تسجيل: مغلق</option>
               </select>
               <input id="msgInput" type="text" placeholder="اكتب رسالتك..." />
-              <button class="btn-primary" onclick="sendChatMessage('general', 'msgInput')">إرسال</button>
+              <button type="button" class="btn-primary" onclick="sendChatMessage('general', 'msgInput')">إرسال</button>
             </div>
           </div>
         `;
@@ -243,9 +295,9 @@
                 </div>
               `).join('') || '<div class="muted">لا توجد منشورات في المجموعات.</div>'}
             </div>
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:6px;">
               <input id="groupMsgInput" type="text" placeholder="رسالة للمجموعة..." />
-              <button class="btn-primary" onclick="sendChatMessage('groups', 'groupMsgInput')">نشر</button>
+              <button type="button" class="btn-primary" onclick="sendChatMessage('groups', 'groupMsgInput')">نشر</button>
             </div>
           </div>
         `;
@@ -264,12 +316,12 @@
                 <option value="disabled">منع التسجيل</option>
               </select>
             </div>
-            <button class="btn-blue" onclick="createClosedRoom()">إنشاء غرفة مغلقة</button>
+            <button type="button" class="btn-blue" onclick="createClosedRoom()">إنشاء غرفة مغلقة</button>
             <div class="msg-list">
               ${state.closedRooms.map((r) => `
                 <div class="msg-item">
                   <div><strong>${r.title}</strong> — <span class="badge">${r.recordingPolicy}</span></div>
-                  <div class="msg-meta"><span>أعضاء: ${(r.members || []).length}</span><span>E2EE</span></div>
+                  <div class="msg-meta"><span>الأعضاء: ${(r.members || []).length}</span><span>E2EE</span></div>
                 </div>
               `).join('')}
             </div>
@@ -283,15 +335,15 @@
           <div class="card">
             <div class="card-title"><span>المكالمات</span><span class="badge">Voice / Video</span></div>
             <div class="grid-2">
-              <input id="callTarget" type="text" placeholder="رقم البطاقة المستهدفة" />
+              <input id="callTarget" type="text" placeholder="رقم شريحة سند المستهدفة" />
               <select id="callKind">
                 <option value="audio">مكالمة صوتية</option>
                 <option value="video">مكالمة مرئية</option>
               </select>
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="btn-primary" onclick="sendCallSignal('start')">بدء الاتصال</button>
-              <button class="btn-secondary" onclick="sendCallSignal('end')">إنهاء</button>
+              <button type="button" class="btn-primary" onclick="sendCallSignal('start')">بدء الاتصال</button>
+              <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">إنهاء</button>
             </div>
             <div id="callStatus" class="muted">جاهز لإرسال إشارات الاتصال.</div>
           </div>
@@ -308,24 +360,24 @@
                 <option value="hajj">الحج</option>
                 <option value="umrah">العمرة</option>
                 <option value="flight">الطيران</option>
-                <option value="ride_sanad">التنقل والطلبات (كريم / أوبر / طلبات)</option>
+                <option value="ride_sanad">التنقل والطلبات الذكية</option>
               </select>
               <input id="mobPickup" type="text" placeholder="نقطة الانطلاق" />
               <input id="mobDropoff" type="text" placeholder="الوجهة" />
               <input id="mobNotes" type="text" placeholder="تفاصيل الرحلة أو الطلب" />
             </div>
-            <button class="btn-primary" onclick="bookMobility()">تسجيل الطلب</button>
+            <button type="button" class="btn-primary" onclick="bookMobility()">تسجيل الطلب</button>
             <div class="muted">إجمالي السجلات: ${state.mobilityBookings.length}</div>
           </div>
 
           <div class="card">
             <div class="card-title"><span>المراسلات المستندية الرقمية</span><span class="badge">SANAD Doc-Fax</span></div>
             <div class="grid-2">
-              <input id="faxTo" type="text" placeholder="رقم المستلم" />
+              <input id="faxTo" type="text" placeholder="رقم شريحة المستلم" />
               <input id="faxSubject" type="text" placeholder="موضوع الوثيقة" />
               <input id="faxDoc" type="text" placeholder="اسم الملف (مثال doc.pdf)" />
             </div>
-            <button class="btn-blue" onclick="sendSanadFax()">إرسال وثيقة</button>
+            <button type="button" class="btn-blue" onclick="sendSanadFax()">إرسال وثيقة</button>
             <div class="muted">إجمالي الوثائق: ${state.docFaxes.length}</div>
           </div>
 
@@ -336,8 +388,8 @@
               <input id="agroSeason" type="text" placeholder="المحصول أو الموسم الزراعي" />
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn-secondary" onclick="loadAgroPrayer()">الصلاة والموسم الزراعي</button>
-              <button class="btn-blue" onclick="loadMarketsAndWeather()">البورصة والطقس والرياح</button>
+              <button type="button" class="btn-secondary" onclick="loadAgroPrayer()">الصلاة والموسم الزراعي</button>
+              <button type="button" class="btn-blue" onclick="loadMarketsAndWeather()">البورصة والطقس والرياح</button>
             </div>
             <div id="agroResult" class="muted">${state.agroPrayer ? JSON.stringify(state.agroPrayer.prayerSchedule) : 'بانتظار التحديث.'}</div>
             <div id="marketWeatherResult" class="muted">النفط الخام، الذهب، القمح، اليوريا، البلاستيك، والرياح البرية والبحرية.</div>
@@ -359,7 +411,7 @@
               <input id="medTopic" type="text" placeholder="التخصص أو الموضوع" />
             </div>
             <textarea id="aiPrompt" rows="3" placeholder="اكتب الاستفسار أو المهمة..."></textarea>
-            <button class="btn-blue" onclick="runMedicalOrAi()">إرسال</button>
+            <button type="button" class="btn-blue" onclick="runMedicalOrAi()">إرسال</button>
             <div id="aiOutput" class="msg-item muted">تنويه: الاستشارات معلوماتية وتوجيهية ولا تغني عن الطبيب المختص.</div>
           </div>
         `;
@@ -367,21 +419,21 @@
       }
 
       if (state.activeTab === 'settings') {
-        const currentCardNum = state.activeCard ? state.activeCard.cardNumber : 'غير مفعّلة (استكشاف)';
+        const currentCardNum = state.activeCard ? state.activeCard.cardNumber : 'وضع الاستكشاف';
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>الإعدادات والبطاقة والتحديثات</span><span class="badge">SANAD Clean</span></div>
-            <div class="muted">البطاقة النشطة حالياً: <strong>${currentCardNum}</strong></div>
+            <div class="card-title"><span>الإعدادات وشرائح سند الرقمية</span><span class="badge">SANAD</span></div>
+            <div class="muted">الشريحة النشطة حالياً: <strong>${currentCardNum}</strong></div>
             <div style="display:flex;gap:8px;">
               <select id="cardSwitchSelect">
-                ${state.savedCards.map((c) => `<option value="${c}" ${state.activeCard && state.activeCard.cardNumber===c?'selected':''}>بطاقة ${c}</option>`).join('')}
+                ${state.savedCards.map((c) => `<option value="${c}" ${state.activeCard && state.activeCard.cardNumber===c?'selected':''}>شريحة ${c}</option>`).join('')}
               </select>
-              <button class="btn-primary" onclick="switchCardFromSettings()">تبديل</button>
+              <button type="button" class="btn-primary" onclick="switchCardFromSettings()">تبديل</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn-secondary" onclick="setOnlineStatus(true)">متصل</button>
-              <button class="btn-secondary" onclick="setOnlineStatus(false)">غير متصل</button>
-              <button class="btn-blue" onclick="refreshAllState()">تحديث الحالة</button>
+              <button type="button" class="btn-secondary" onclick="setOnlineStatus(true)">متصل</button>
+              <button type="button" class="btn-secondary" onclick="setOnlineStatus(false)">غير متصل</button>
+              <button type="button" class="btn-blue" onclick="refreshAllState()">تحديث الحالة</button>
             </div>
           </div>
         `;
@@ -413,8 +465,8 @@
         state.activeCard = data.card || { cardNumber: data.cardNumber, tier };
         if (!state.savedCards.includes(data.cardNumber)) state.savedCards.push(data.cardNumber);
         setOnlineStatus(true);
-        document.getElementById('subResult').textContent = 'تم تفعيل البطاقة: ' + data.cardNumber;
-        showToast('تم تفعيل البطاقة بنجاح');
+        document.getElementById('subResult').textContent = 'تم تفعيل شريحة سند الرقمية: ' + data.cardNumber;
+        showToast('تم تفعيل الشريحة بنجاح');
       } else {
         document.getElementById('subResult').textContent = data.message || 'فشل التحقق';
       }
@@ -451,7 +503,7 @@
       });
       const data = await res.json();
       if (data.ok) { document.getElementById('roomTitleInput').value = ''; await refreshAllState(); showToast('تم إنشاء الغرفة المغلقة'); }
-      else showToast(data.message || 'يلزم تفعيل البطاقة');
+      else showToast(data.message || 'يلزم تفعيل الشريحة');
     }
 
     async function sendCallSignal(action) {
@@ -548,7 +600,7 @@
         state.activeCard = data.card;
         setOnlineStatus(true);
         renderView();
-        showToast('تم تبديل البطاقة');
+        showToast('تم تبديل الشريحة');
       }
     }
 

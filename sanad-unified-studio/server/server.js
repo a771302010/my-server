@@ -10,22 +10,30 @@ const app = express();
 
 const PORT = Number(process.env.PORT || 3000);
 const ROOT_DIR = __dirname;
+const REPO_ROOT = fs.existsSync(path.join(ROOT_DIR, 'studio-web'))
+  ? ROOT_DIR
+  : path.resolve(ROOT_DIR, '..');
+
+const STUDIO_WEB_DIR = path.join(REPO_ROOT, 'studio-web');
+const WORKSPACE_ROOT = path.resolve(
+  process.env.SANAD_STUDIO_WORKSPACE || path.join(REPO_ROOT, 'studio-workspace')
+);
 const STORE_FILE_PATH = path.resolve(
-  process.env.SANAD_STORE_PATH || path.join(ROOT_DIR, 'sanad-store.json')
+  process.env.SANAD_STORE_PATH || path.join(REPO_ROOT, 'sanad-store.json')
 );
 const STUDIO_STORAGE_ROOT = path.resolve(
-  process.env.SANAD_STUDIO_STORAGE || path.join(ROOT_DIR, 'studio-uploads')
+  process.env.SANAD_STUDIO_STORAGE || path.join(REPO_ROOT, 'studio-uploads')
 );
 
 const STUDIO_META = {
   brand: 'SANAD STUDIO',
-  nameAr: 'استوديو سند',
+  nameAr: 'استوديو سند الموحد',
   protocol: 'SANAD-STUDIO-UPLOAD-PROTOCOL',
-  version: '2026.12-STUDIO'
+  version: '2026.12-UNIFIED'
 };
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX_PER_WINDOW = 120;
+const RATE_LIMIT_MAX_PER_WINDOW = 180;
 const rateBuckets = new Map();
 const wsClients = new Set();
 
@@ -91,6 +99,8 @@ function loadSnapshot() {
 }
 
 loadSnapshot();
+fs.mkdirSync(WORKSPACE_ROOT, { recursive: true });
+fs.mkdirSync(STUDIO_STORAGE_ROOT, { recursive: true });
 
 function appendLog(level, message, meta = {}) {
   studioState.logs.push({
@@ -216,6 +226,34 @@ function isRateLimited(req, res, next) {
   return next();
 }
 
+function resolveInside(baseRoot, relPath) {
+  const clean = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  const rootResolved = path.resolve(baseRoot);
+  const target = path.resolve(rootResolved, clean);
+  if (target !== rootResolved && !target.startsWith(rootResolved + path.sep)) {
+    throw new Error('PATH_TRAVERSAL_BLOCKED');
+  }
+  return { rootResolved, target, clean };
+}
+
+function findStudioIndexFile() {
+  const candidates = [
+    path.join(STUDIO_WEB_DIR, 'studio-v28-index.html'),
+    path.join(STUDIO_WEB_DIR, 'index.html'),
+    path.join(STUDIO_WEB_DIR, 'studio.html'),
+    path.join(ROOT_DIR, 'studio-v28-index.html'),
+    path.join(ROOT_DIR, 'index.html'),
+    path.join(REPO_ROOT, 'public', 'index.html'),
+    path.join(REPO_ROOT, 'index.html')
+  ];
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 function sanitizeSegment(seg) {
   return String(seg || '')
     .replace(/\\/g, '/')
@@ -263,400 +301,132 @@ function writeUploadedFileToDisk(folderName, fileName, content) {
     fs.writeFileSync(targetFile, '', 'utf8');
   }
 
-  return path.relative(ROOT_DIR, targetFile).replace(/\\/g, '/');
-}
-
-function renderStudioHtml() {
-  return `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>استوديو سند — مركز الرفع والمحرر الكامل</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 16px;
-      background: #0b1018;
-      color: #f3f6fb;
-      font-family: Tahoma, Arial, sans-serif;
-      line-height: 1.6;
-    }
-    .wrap {
-      max-width: 1020px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .card {
-      background: #121a26;
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 14px;
-      padding: 16px;
-    }
-    h1, h2, h3 { margin: 0 0 8px; }
-    .muted { color: #9fb0c7; font-size: 13px; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    label {
-      display: block;
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 5px;
-    }
-    input[type="text"], textarea {
-      width: 100%;
-      border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.15);
-      background: #182334;
-      color: #ffffff;
-      padding: 10px 12px;
-      font-family: inherit;
-      font-size: 14px;
-    }
-    textarea.code-editor {
-      min-height: 360px;
-      resize: vertical;
-      font-family: Consolas, Monaco, monospace;
-      font-size: 13px;
-      line-height: 1.5;
-      direction: ltr;
-      text-align: left;
-    }
-    .btns {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 10px;
-    }
-    button {
-      border: none;
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .btn-folder { background: #f5b942; color: #181103; }
-    .btn-file { background: #38bdf8; color: #06141d; }
-    .btn-add-text { background: #a78bfa; color: #140b29; }
-    .btn-save { background: #25d366; color: #06130b; }
-    .btn-clear { background: #334155; color: #f8fafc; }
-    .status {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(56,189,248,0.15);
-      border: 1px solid rgba(56,189,248,0.35);
-      font-size: 13px;
-    }
-    .queue {
-      margin-top: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .item {
-      background: #182334;
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 13px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .item button {
-      padding: 6px 10px;
-      font-size: 12px;
-      background: #ef4444;
-      color: #fff;
-    }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="card">
-      <h1>استوديو سند — مركز رفع المجلدات والملفات والمحرر الكامل</h1>
-      <div class="muted">مساحة إدخال ولصق واسعة بدون اقتطاع مع إرفاق المجلدات والملفات وحفظها مباشرة على الخادم.</div>
-    </div>
-
-    <div class="card">
-      <div class="grid">
-        <div>
-          <label for="folderName">اسم المجلد</label>
-          <input id="folderName" type="text" value="public" placeholder="مثال: public أو server أو src" />
-        </div>
-        <div>
-          <label for="fileName">اسم الملف</label>
-          <input id="fileName" type="text" value="index.html" placeholder="مثال: index.html أو app.js" />
-        </div>
-        <div>
-          <label for="targetBranch">الفرع / المسار المستهدف</label>
-          <input id="targetBranch" type="text" value="main / sanad-unified-studio" />
-        </div>
-      </div>
-
-      <div class="btns">
-        <button type="button" class="btn-folder" id="btnFolder">📁 إرفاق مجلد</button>
-        <button type="button" class="btn-file" id="btnFile">📄 إرفاق ملف</button>
-        <button type="button" class="btn-add-text" id="btnAddEditor">➕ إضافة محتوى المحرر إلى القائمة</button>
-        <button type="button" class="btn-save" id="btnSave">🚀 اعتماد وحفظ الحزمة</button>
-        <button type="button" class="btn-clear" id="btnClear">🧹 تفريغ القائمة</button>
-      </div>
-
-      <input type="file" id="inpFolder" webkitdirectory directory multiple style="display:none" />
-      <input type="file" id="inpFile" multiple style="display:none" />
-
-      <div style="margin-top:14px">
-        <label for="codeArea">مساحة النسخ واللصق والتحرير الكامل (بدون تصغير أو قص)</label>
-        <textarea id="codeArea" class="code-editor" placeholder="الصق أو اكتب الكود أو النص الكامل هنا بدون تقطّع..."></textarea>
-      </div>
-
-      <div class="status" id="statusBox">جاهز لاستقبال المجلدات والملفات والنصوص الكاملة.</div>
-      <div class="queue" id="queueBox"></div>
-    </div>
-
-    <div class="card">
-      <h3>آخر الحزم المحفوظة على الخادم</h3>
-      <div class="queue" id="savedBox">جاري التحميل...</div>
-    </div>
-  </div>
-
-  <script>
-    (function () {
-      const queue = [];
-      const folderNameEl = document.getElementById('folderName');
-      const fileNameEl = document.getElementById('fileName');
-      const targetBranchEl = document.getElementById('targetBranch');
-      const codeAreaEl = document.getElementById('codeArea');
-      const inpFolder = document.getElementById('inpFolder');
-      const inpFile = document.getElementById('inpFile');
-      const statusBox = document.getElementById('statusBox');
-      const queueBox = document.getElementById('queueBox');
-      const savedBox = document.getElementById('savedBox');
-
-      function setStatus(msg) {
-        statusBox.textContent = msg;
-      }
-
-      function readFileContent(file) {
-        return new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ''));
-          reader.onerror = () => resolve('');
-          if (file.size <= 12 * 1024 * 1024) {
-            reader.readAsDataURL(file);
-          } else {
-            resolve('');
-          }
-        });
-      }
-
-      async function handleFiles(fileList, isFolder) {
-        const files = Array.from(fileList || []);
-        if (!files.length) return;
-        const baseFolder = (folderNameEl.value || '').trim() || 'root';
-        const customFileName = (fileNameEl.value || '').trim();
-
-        for (let i = 0; i < files.length; i += 1) {
-          const f = files[i];
-          const rel = isFolder && f.webkitRelativePath ? f.webkitRelativePath : f.name;
-          const parts = rel.split('/').filter(Boolean);
-          const subFolder = parts.length > 1 ? parts.slice(0, -1).join('/') : '';
-          const finalFolder = isFolder
-            ? (subFolder ? `${baseFolder}/${subFolder}` : baseFolder)
-            : baseFolder;
-          const rawName = parts[parts.length - 1] || f.name;
-          const finalName = !isFolder && files.length === 1 && customFileName ? customFileName : rawName;
-          const contentDataUrl = await readFileContent(f);
-
-          queue.push({
-            id: `q-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
-            sourceType: isFolder ? 'folder' : 'file',
-            folderName: finalFolder,
-            fileName: finalName,
-            logicalPath: `${finalFolder}/${finalName}`.replace(/\/+/g, '/'),
-            sizeBytes: Number(f.size || 0),
-            contentDataUrl
-          });
-
-          if (!isFolder && files.length === 1 && f.size <= 2 * 1024 * 1024) {
-            try {
-              codeAreaEl.value = await f.text();
-            } catch (_) {}
-          }
-        }
-
-        renderQueue();
-        setStatus(`تمت إضافة ${files.length} عنصر إلى القائمة.`);
-      }
-
-      function renderQueue() {
-        if (!queue.length) {
-          queueBox.innerHTML = '<div class="muted">لا توجد عناصر في قائمة الرفع حالياً.</div>';
-          return;
-        }
-        queueBox.innerHTML = queue.map((item, idx) => (
-          `<div class="item">
-            <div>
-              <strong>${item.sourceType === 'folder' ? '📁' : '📄'} ${item.fileName}</strong>
-              <span class="muted"> — مجلد: <b>${item.folderName}</b> — مسار: <code>${item.logicalPath}</code> (${item.sizeBytes} بايت)</span>
-            </div>
-            <button type="button" data-del="${idx}">حذف</button>
-          </div>`
-        )).join('');
-
-        queueBox.querySelectorAll('button[data-del]').forEach((btn) => {
-          btn.onclick = () => {
-            const index = Number(btn.getAttribute('data-del'));
-            queue.splice(index, 1);
-            renderQueue();
-          };
-        });
-      }
-
-      async function refreshSavedUploads() {
-        try {
-          const r = await fetch('/api/studio/uploads');
-          const d = await r.json();
-          if (r.ok && d.ok && Array.isArray(d.uploads) && d.uploads.length) {
-            savedBox.innerHTML = d.uploads.slice(-15).reverse().map((b) => (
-              `<div class="item">
-                <div>
-                  <strong>حزمة: ${b.id}</strong>
-                  <span class="muted"> — الهدف: <code>${b.target}</code> — عدد العناصر: <b>${b.savedCount}</b> — الوقت: ${b.createdAt}</span>
-                </div>
-              </div>`
-            )).join('');
-          } else {
-            savedBox.innerHTML = '<div class="muted">لم يتم حفظ أي حزم بعد.</div>';
-          }
-        } catch (_) {
-          savedBox.innerHTML = '<div class="muted">تعذر قراءة سجل الحزم.</div>';
-        }
-      }
-
-      document.getElementById('btnFolder').onclick = () => {
-        inpFolder.value = '';
-        inpFolder.click();
-      };
-
-      document.getElementById('btnFile').onclick = () => {
-        inpFile.value = '';
-        inpFile.click();
-      };
-
-      inpFolder.onchange = (e) => handleFiles(e.target.files, true);
-      inpFile.onchange = (e) => handleFiles(e.target.files, false);
-
-      document.getElementById('btnAddEditor').onclick = () => {
-        const folderName = (folderNameEl.value || '').trim() || 'root';
-        const fileName = (fileNameEl.value || '').trim() || 'snippet.txt';
-        const content = codeAreaEl.value || '';
-        if (!content.trim()) {
-          setStatus('اكتب أو الصق محتوى في المحرر أولاً.');
-          return;
-        }
-        const byteLen = new Blob([content]).size;
-        queue.push({
-          id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          sourceType: 'file',
-          folderName,
-          fileName,
-          logicalPath: `${folderName}/${fileName}`.replace(/\/+/g, '/'),
-          sizeBytes: byteLen,
-          content
-        });
-        renderQueue();
-        setStatus(`تمت إضافة الملف "${fileName}" من محتوى المحرر (${byteLen} بايت).`);
-      };
-
-      document.getElementById('btnClear').onclick = () => {
-        queue.length = 0;
-        renderQueue();
-        setStatus('تم تفريغ القائمة.');
-      };
-
-      document.getElementById('btnSave').onclick = async () => {
-        if (!queue.length && !(codeAreaEl.value || '').trim()) {
-          setStatus('أرفق مجلداً أو ملفاً أو أضف محتوى المحرر أولاً.');
-          return;
-        }
-
-        const payloadItems = queue.slice();
-        if (!payloadItems.length && (codeAreaEl.value || '').trim()) {
-          const folderName = (folderNameEl.value || '').trim() || 'root';
-          const fileName = (fileNameEl.value || '').trim() || 'snippet.txt';
-          const content = codeAreaEl.value;
-          payloadItems.push({
-            id: `q-${Date.now()}`,
-            sourceType: 'file',
-            folderName,
-            fileName,
-            logicalPath: `${folderName}/${fileName}`.replace(/\/+/g, '/'),
-            sizeBytes: new Blob([content]).size,
-            content
-          });
-        }
-
-        try {
-          setStatus('جاري حفظ واعتماد الحزمة على الخادم...');
-          const res = await fetch('/api/studio/upload-manifest', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              target: (targetBranchEl.value || '').trim() || 'main / sanad-unified-studio',
-              items: payloadItems
-            })
-          });
-          const data = await res.json();
-          if (res.ok && data.ok) {
-            queue.length = 0;
-            renderQueue();
-            setStatus(`تم حفظ واعتماد ${data.savedCount} عنصر بنجاح على الخادم.`);
-            refreshSavedUploads();
-          } else {
-            setStatus(data.message || 'تعذر حفظ الحزمة.');
-          }
-        } catch (_) {
-          setStatus('خطأ في الاتصال بالخادم أثناء الحفظ.');
-        }
-      };
-
-      renderQueue();
-      refreshSavedUploads();
-    })();
-  </script>
-</body>
-</html>`;
+  return path.relative(REPO_ROOT, targetFile).replace(/\\/g, '/');
 }
 
 app.get(['/api/health', '/healthz', '/api/studio/health'], (req, res) => {
+  const idxPath = findStudioIndexFile();
   res.json({
     ok: true,
     service: STUDIO_META.brand,
     meta: STUDIO_META,
+    studioHtmlFound: Boolean(idxPath),
+    studioHtmlPath: idxPath ? path.relative(REPO_ROOT, idxPath).replace(/\\/g, '/') : null,
     activeTarget: studioState.activeTarget,
     uploadsCount: studioState.uploads.length,
-    logsCount: studioState.logs.length,
-    wsClientsCount: wsClients.size,
     timestamp: new Date().toISOString()
   });
 });
 
 app.get(['/', '/studio', '/studio/upload'], (req, res) => {
+  const idxPath = findStudioIndexFile();
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  return res.send(renderStudioHtml());
+  if (idxPath) {
+    return res.sendFile(idxPath);
+  }
+  return res.status(200).send(
+    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8" /><title>استوديو سند الموحد</title></head><body style="background:#05070c;color:#f1f5f9;font-family:Tahoma,sans-serif;padding:24px;"><h2>استوديو سند الموحد يعمل</h2><p>ضع ملف الواجهة في <code>sanad-unified-studio/studio-web/studio-v28-index.html</code> أو <code>studio-web/index.html</code>.</p></body></html>'
+  );
+});
+
+app.get('/api/studio/files', (req, res) => {
+  try {
+    const dirParam = String(req.query.dir || '').trim();
+    const { target, clean } = resolveInside(WORKSPACE_ROOT, dirParam);
+    fs.mkdirSync(target, { recursive: true });
+    const entries = fs.readdirSync(target, { withFileTypes: true });
+    const items = entries
+      .map((ent) => {
+        const itemRel = clean ? `${clean}/${ent.name}` : ent.name;
+        return {
+          name: ent.name,
+          path: itemRel,
+          type: ent.isDirectory() ? 'folder' : 'file'
+        };
+      })
+      .sort((a, b) => {
+        if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+        return a.name.localeCompare(b.name, 'ar');
+      });
+
+    return res.json({ ok: true, dir: clean, items });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message || 'INVALID_PATH', items: [] });
+  }
+});
+
+app.get('/api/studio/file', (req, res) => {
+  try {
+    const fileParam = String(req.query.path || '').trim();
+    if (!fileParam) {
+      return res.status(400).json({ ok: false, error: 'PATH_REQUIRED' });
+    }
+    const { target, clean } = resolveInside(WORKSPACE_ROOT, fileParam);
+    if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      return res.status(404).json({ ok: false, error: 'FILE_NOT_FOUND' });
+    }
+    const content = fs.readFileSync(target, 'utf8');
+    return res.json({ ok: true, path: clean, content });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message || 'READ_FAILED' });
+  }
+});
+
+app.post('/api/studio/save', isRateLimited, (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const type = body.type === 'folder' ? 'folder' : 'file';
+    const rawPath = String(body.path || '').trim();
+    if (!rawPath) {
+      return res.status(400).json({ ok: false, error: 'PATH_REQUIRED', message: 'يرجى تحديد المسار.' });
+    }
+
+    const { target, clean } = resolveInside(WORKSPACE_ROOT, rawPath);
+    if (type === 'folder') {
+      fs.mkdirSync(target, { recursive: true });
+      appendLog('info', `Created folder ${clean}`);
+      scheduleSave();
+      return res.json({ ok: true, type: 'folder', path: clean, message: `تم إنشاء المجلد: ${clean}` });
+    }
+
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    if (body.encoding === 'base64') {
+      fs.writeFileSync(target, Buffer.from(String(body.content || ''), 'base64'));
+    } else {
+      fs.writeFileSync(target, String(body.content ?? ''), 'utf8');
+    }
+
+    appendLog('info', `Saved file ${clean}`);
+    scheduleSave();
+    broadcastStudioEvent({ type: 'studio_file_saved', path: clean });
+    return res.json({ ok: true, type: 'file', path: clean, message: `تم حفظ الملف: ${clean}` });
+  } catch (err) {
+    return res.status(400).json({
+      ok: false,
+      error: err.message || 'SAVE_FAILED',
+      message: 'تعذر حفظ العنصر في مساحة عمل الاستوديو.'
+    });
+  }
+});
+
+app.delete('/api/studio/delete', isRateLimited, (req, res) => {
+  try {
+    const rawPath = String(req.query.path || '').trim();
+    if (!rawPath) {
+      return res.status(400).json({ ok: false, error: 'PATH_REQUIRED' });
+    }
+    const { rootResolved, target, clean } = resolveInside(WORKSPACE_ROOT, rawPath);
+    if (target === rootResolved || !fs.existsSync(target)) {
+      return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
+    }
+    fs.rmSync(target, { recursive: true, force: true });
+    appendLog('info', `Deleted ${clean}`);
+    scheduleSave();
+    return res.json({ ok: true, path: clean, message: `تم حذف: ${clean}` });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message || 'DELETE_FAILED' });
+  }
 });
 
 app.post('/api/studio/upload-manifest', isRateLimited, (req, res) => {
@@ -734,13 +504,127 @@ app.get('/api/studio/uploads', (req, res) => {
   });
 });
 
+app.post('/api/studio/deploy-github', isRateLimited, async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const owner = String(body.owner || '').trim();
+    const repo = String(body.repo || '').trim();
+    const branch = String(body.branch || 'main').trim();
+    const token = String(body.token || '').trim();
+    const filePath = String(body.filePath || '').trim().replace(/^\/+/, '');
+    const content = String(body.content ?? '');
+    const commitMessage = String(body.commitMessage || `Update ${filePath} via SANAD STUDIO`).trim();
+
+    if (!owner || !repo || !token || !filePath) {
+      return res.status(400).json({
+        ok: false,
+        error: 'MISSING_FIELDS',
+        message: 'يرجى إدخال (مالك المستودع، اسم المستودع، GitHub Token، ومسار الملف).'
+      });
+    }
+
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${filePath
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/')}`;
+
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'User-Agent': 'SANAD-UNIFIED-STUDIO'
+    };
+
+    let existingSha = undefined;
+    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (getRes.ok) {
+      const existingJson = await getRes.json();
+      if (existingJson && existingJson.sha) {
+        existingSha = existingJson.sha;
+      }
+    }
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: commitMessage,
+        content: Buffer.from(content, 'utf8').toString('base64'),
+        branch,
+        ...(existingSha ? { sha: existingSha } : {})
+      })
+    });
+
+    const putJson = await putRes.json();
+    if (!putRes.ok) {
+      return res.status(putRes.status).json({
+        ok: false,
+        error: 'GITHUB_API_ERROR',
+        message: putJson.message || `فشل الترحيل إلى GitHub (${putRes.status})`
+      });
+    }
+
+    appendLog('info', `Deployed ${filePath} to ${owner}/${repo}@${branch}`);
+    scheduleSave();
+    return res.json({
+      ok: true,
+      message: `تم ترحيل ${filePath} بنجاح إلى ${owner}/${repo} (${branch}).`,
+      commit: putJson.commit?.sha || null
+    });
+  } catch (err) {
+    return res.status(500).json({
+      ok: false,
+      error: 'DEPLOY_ERROR',
+      message: err.message || 'تعذر إتمام الترحيل إلى GitHub.'
+    });
+  }
+});
+
+app.post('/api/gemini/chat', isRateLimited, async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+    const message = String(req.body?.message || '').trim();
+    if (!message) {
+      return res.status(400).json({ ok: false, error: 'EMPTY_MESSAGE' });
+    }
+    if (!apiKey) {
+      return res.json({
+        ok: true,
+        reply: 'تم استلام رسالتك في استوديو سند الموحد. أضف متغير البيئة GEMINI_API_KEY في إعدادات السيرفر لتفعيل الرد المباشر من Gemini.'
+      });
+    }
+
+    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const ghRes = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: message }] }]
+      })
+    });
+    const ghData = await ghRes.json();
+    const reply =
+      ghData?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      ghData?.error?.message ||
+      'تعذر استخراج رد من النموذج.';
+    return res.json({ ok: ghRes.ok, reply });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message || 'AI_REQUEST_FAILED' });
+  }
+});
+
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ ok: false, error: 'NOT_FOUND' });
   }
+  const idxPath = findStudioIndexFile();
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  return res.send(renderStudioHtml());
+  if (idxPath) {
+    return res.sendFile(idxPath);
+  }
+  return res.status(404).send('SANAD index/client page not found');
 });
 
 app.use((err, req, res, next) => {

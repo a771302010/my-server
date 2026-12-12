@@ -14,6 +14,9 @@ const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const STORE_FILE_PATH = path.resolve(
   process.env.SANAD_STORE_PATH || path.join(ROOT_DIR, 'sanad-store.json')
 );
+const STUDIO_STORAGE_ROOT = path.resolve(
+  process.env.SANAD_STUDIO_STORAGE || path.join(ROOT_DIR, 'studio-uploads')
+);
 
 const PROTOCOL_META = {
   brand: 'SANAD',
@@ -103,7 +106,7 @@ const radioBroadcastState = {
   ]
 };
 
-// حالة البروتوكول والغرف المغلقة والفاكس والزراعة والحج والعمرة والتنقل
+// حالة البروتوكول والغرف المغلقة والفاكس والزراعة والحج والعمرة والتنقل وسجل رفع استوديو سند
 const clientHubState = {
   protocolConfig: {
     messagingEnabled: true,
@@ -172,6 +175,7 @@ const clientHubState = {
     }
   ],
   callSignals: [],
+  studioUploads: [],
   smartPoll: {
     id: 'poll-sanad-1',
     questionAr: 'ما المسار الأول الذي تفضل تطويره في منظومة SANAD؟',
@@ -284,6 +288,9 @@ function loadStoreFromDisk() {
       }
       if (Array.isArray(data.clientHubState.callSignals)) {
         clientHubState.callSignals = data.clientHubState.callSignals.slice(-150);
+      }
+      if (Array.isArray(data.clientHubState.studioUploads)) {
+        clientHubState.studioUploads = data.clientHubState.studioUploads.slice(-200);
       }
       if (
         data.clientHubState.smartPoll &&
@@ -418,7 +425,7 @@ function getPresenceSnapshot() {
 }
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '6mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -503,6 +510,55 @@ function buildSessionKey(email, phone) {
   return `${cleanEmail}|${cleanPhone}`;
 }
 
+function sanitizeSegment(seg) {
+  return String(seg || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((p) => p.trim().replace(/[^a-zA-Z0-9._\-\u0600-\u06FF]/g, '_'))
+    .filter((p) => p && p !== '.' && p !== '..')
+    .join('/');
+}
+
+function writeStudioItemToDisk(folderName, fileName, content) {
+  const safeFolder = sanitizeSegment(folderName || 'root') || 'root';
+  const safeFile = path.basename(String(fileName || 'unnamed-file'));
+  if (!safeFile || safeFile === '.' || safeFile === '..') {
+    throw new Error('INVALID_FILE_NAME');
+  }
+
+  const baseDir = path.resolve(STUDIO_STORAGE_ROOT, safeFolder);
+  if (!baseDir.startsWith(path.resolve(STUDIO_STORAGE_ROOT))) {
+    throw new Error('PATH_TRAVERSAL_BLOCKED');
+  }
+
+  fs.mkdirSync(baseDir, { recursive: true });
+  const targetFile = path.resolve(baseDir, safeFile);
+  if (!targetFile.startsWith(baseDir + path.sep)) {
+    throw new Error('PATH_TRAVERSAL_BLOCKED');
+  }
+
+  if (typeof content === 'string') {
+    if (content.startsWith('data:')) {
+      const commaIdx = content.indexOf(',');
+      const metaPart = commaIdx >= 0 ? content.slice(0, commaIdx) : '';
+      const rawBody = commaIdx >= 0 ? content.slice(commaIdx + 1) : '';
+      if (metaPart.includes(';base64')) {
+        fs.writeFileSync(targetFile, Buffer.from(rawBody, 'base64'));
+      } else {
+        fs.writeFileSync(targetFile, decodeURIComponent(rawBody), 'utf8');
+      }
+    } else {
+      fs.writeFileSync(targetFile, content, 'utf8');
+    }
+  } else if (content && typeof content === 'object') {
+    fs.writeFileSync(targetFile, JSON.stringify(content, null, 2), 'utf8');
+  } else {
+    fs.writeFileSync(targetFile, '', 'utf8');
+  }
+
+  return path.relative(ROOT_DIR, targetFile).replace(/\\/g, '/');
+}
+
 function resolveHtmlFile(primaryName, fallbackName = null) {
   const namesToTry = [primaryName, fallbackName].filter(Boolean);
   const candidateDirs = [
@@ -546,7 +602,240 @@ app.get(['/api/health', '/healthz', '/api/protocol'], (req, res) => {
     reservedCount: reservedCards.size,
     activeCardsCount: activeCards.size,
     wsClientsCount: wsClients.size,
+    studioUploadsCount: clientHubState.studioUploads.length,
     storeFile: path.basename(STORE_FILE_PATH)
+  });
+});
+
+// صفحة مركز الرفع الهندسي في استوديو سند (إرفاق مجلد / إرفاق ملف)
+app.get('/studio/upload', (req, res) => {
+  const uploadPage = resolveHtmlFile('sanad-studio-upload-hub.html', 'upload-hub.html');
+  if (uploadPage) return sendHtmlNoCache(res, uploadPage);
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.send(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>استوديو سند — مركز الرفع الهندسي</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; background: #0b1018; color: #f3f6fb; font-family: Tahoma, Arial, sans-serif; line-height: 1.6; }
+    .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card { background: #121a26; border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    input, select { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: #182334; color: #fff; }
+    .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    button { border: none; border-radius: 10px; padding: 10px 16px; font-weight: 700; cursor: pointer; }
+    .b-folder { background: #f5b942; color: #181103; }
+    .b-file { background: #38bdf8; color: #06141d; }
+    .b-save { background: #25d366; color: #06130b; }
+    .list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .item { background: #182334; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px; font-size: 13px; }
+    .status { margin-top: 10px; padding: 10px; border-radius: 10px; background: rgba(56,189,248,0.14); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h2 style="margin:0 0 6px">استوديو سند — مركز الرفع الهندسي للمجلدات والملفات</h2>
+      <div style="color:#9fb0c7;font-size:13px">تسمية واضحة باسم المجلد واسم الملف عبر «إرفاق مجلد» و«إرفاق ملف» وحفظ آمن على الخادم.</div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="folderName">اسم المجلد</label>
+          <input id="folderName" type="text" value="public" placeholder="مثال: public أو server" />
+        </div>
+        <div>
+          <label for="fileName">اسم الملف الواضح</label>
+          <input id="fileName" type="text" placeholder="مثال: index.html أو server.js" />
+        </div>
+        <div>
+          <label for="targetPath">الفرع / المسار المستهدف</label>
+          <input id="targetPath" type="text" value="main / sanad-unified-studio" />
+        </div>
+      </div>
+      <div class="btns">
+        <button type="button" class="b-folder" id="btnFolder">📁 إرفاق مجلد</button>
+        <button type="button" class="b-file" id="btnFile">📄 إرفاق ملف</button>
+        <button type="button" class="b-save" id="btnSave">🚀 اعتماد وحفظ الحزمة</button>
+      </div>
+      <input type="file" id="inpFolder" webkitdirectory directory multiple style="display:none" />
+      <input type="file" id="inpFile" multiple style="display:none" />
+      <div class="status" id="statusBox">اختر «إرفاق مجلد» أو «إرفاق ملف» لبدء التجهيز.</div>
+      <div class="list" id="queueBox"></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const queue = [];
+      const inpFolder = document.getElementById('inpFolder');
+      const inpFile = document.getElementById('inpFile');
+      const folderNameEl = document.getElementById('folderName');
+      const fileNameEl = document.getElementById('fileName');
+      const targetPathEl = document.getElementById('targetPath');
+      const queueBox = document.getElementById('queueBox');
+      const statusBox = document.getElementById('statusBox');
+
+      function readAsDataUrl(file) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function addFiles(fileList, isFolder) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        const baseFolder = (folderNameEl.value || '').trim() || 'root';
+        const customFile = (fileNameEl.value || '').trim();
+
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const rel = isFolder && f.webkitRelativePath ? f.webkitRelativePath : f.name;
+          const parts = rel.split('/').filter(Boolean);
+          const detectedFolder = parts.length > 1 ? parts.slice(0, -1).join('/') : baseFolder;
+          const finalFolder = isFolder ? (baseFolder ? `${baseFolder}/${detectedFolder}` : detectedFolder) : baseFolder;
+          const origName = parts[parts.length - 1] || f.name;
+          const finalName = !isFolder && customFile && files.length === 1 ? customFile : origName;
+          const contentDataUrl = f.size <= 4 * 1024 * 1024 ? await readAsDataUrl(f) : '';
+
+          queue.push({
+            id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            sourceType: isFolder ? 'folder' : 'file',
+            folderName: finalFolder,
+            fileName: finalName,
+            logicalPath: `${finalFolder}/${finalName}`.replace(/\/+/g, '/'),
+            sizeBytes: Number(f.size || 0),
+            contentDataUrl
+          });
+        }
+        renderQueue();
+        statusBox.textContent = `تمت إضافة ${files.length} عنصر باسم المجلد واسم الملف.`;
+      }
+
+      function renderQueue() {
+        if (!queue.length) {
+          queueBox.innerHTML = '<div style="color:#9fb0c7;font-size:13px">لا توجد عناصر في القائمة حالياً.</div>';
+          return;
+        }
+        queueBox.innerHTML = queue.map((q) => (
+          `<div class="item"><strong>${q.sourceType === 'folder' ? '📁' : '📄'} ${q.fileName}</strong> — مجلد: <b>${q.folderName}</b> — مسار: <code>${q.logicalPath}</code> (${q.sizeBytes} بايت)</div>`
+        )).join('');
+      }
+
+      document.getElementById('btnFolder').onclick = () => { inpFolder.value = ''; inpFolder.click(); };
+      document.getElementById('btnFile').onclick = () => { inpFile.value = ''; inpFile.click(); };
+      inpFolder.onchange = (e) => addFiles(e.target.files, true);
+      inpFile.onchange = (e) => addFiles(e.target.files, false);
+
+      document.getElementById('btnSave').onclick = async () => {
+        if (!queue.length) {
+          statusBox.textContent = 'أرفق مجلداً أو ملفاً أولاً.';
+          return;
+        }
+        try {
+          const res = await fetch('/api/studio/upload-manifest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              target: (targetPathEl.value || '').trim() || 'main',
+              items: queue
+            })
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            statusBox.textContent = `تم حفظ واعتماد ${data.savedCount} عنصر على الخادم بنجاح.`;
+          } else {
+            statusBox.textContent = data.message || 'تعذر حفظ الحزمة.';
+          }
+        } catch (err) {
+          statusBox.textContent = 'خطأ في الاتصال بخادم الاستوديو أثناء الحفظ.';
+        }
+      };
+
+      renderQueue();
+    })();
+  </script>
+</body>
+</html>`);
+});
+
+// مسار اعتماد وحفظ حزم المجلدات والملفات من استوديو سند دون تقطّع
+app.post('/api/studio/upload-manifest', isRateLimited, (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const target = String(body.target || 'main / sanad-unified-studio').trim();
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+
+  if (!rawItems.length) {
+    return res.status(400).json({
+      ok: false,
+      error: 'EMPTY_MANIFEST',
+      message: 'قائمة المجلدات والملفات فارغة.'
+    });
+  }
+
+  const normalizedItems = [];
+  for (let i = 0; i < Math.min(rawItems.length, 250); i += 1) {
+    const it = rawItems[i] || {};
+    const folderName = String(it.folderName || 'root').trim() || 'root';
+    const fileName = path.basename(String(it.fileName || `file-${i + 1}`).trim()) || `file-${i + 1}`;
+    const logicalPath = String(it.logicalPath || `${folderName}/${fileName}`).replace(/\/+/g, '/');
+    const sizeBytes = Number(it.sizeBytes || 0);
+    const sourceType = it.sourceType === 'folder' ? 'folder' : 'file';
+
+    let storedRelativePath = null;
+    if (typeof it.contentDataUrl === 'string' && it.contentDataUrl.length > 0) {
+      storedRelativePath = writeStudioItemToDisk(folderName, fileName, it.contentDataUrl);
+    } else if (typeof it.content === 'string') {
+      storedRelativePath = writeStudioItemToDisk(folderName, fileName, it.content);
+    }
+
+    normalizedItems.push({
+      id: String(it.id || `item-${Date.now()}-${i}`),
+      sourceType,
+      folderName,
+      fileName,
+      logicalPath,
+      sizeBytes,
+      storedRelativePath
+    });
+  }
+
+  const batchRecord = {
+    id: `batch-${Date.now()}-${crypto.randomInt(100, 999)}`,
+    target,
+    savedCount: normalizedItems.length,
+    totalBytes: normalizedItems.reduce((sum, x) => sum + (Number(x.sizeBytes) || 0), 0),
+    items: normalizedItems,
+    createdAt: new Date().toISOString()
+  };
+
+  clientHubState.studioUploads.push(batchRecord);
+  if (clientHubState.studioUploads.length > 200) {
+    clientHubState.studioUploads.splice(0, clientHubState.studioUploads.length - 200);
+  }
+  scheduleSaveStore();
+  broadcastEvent({ type: 'studio_manifest_saved', batch: batchRecord });
+
+  return res.json({
+    ok: true,
+    savedCount: normalizedItems.length,
+    batch: batchRecord
+  });
+});
+
+// استعراض سجل حزم الرفع المحفوظة في استوديو سند
+app.get('/api/studio/uploads', (req, res) => {
+  return res.json({
+    ok: true,
+    totalBatches: clientHubState.studioUploads.length,
+    uploads: clientHubState.studioUploads.slice(-50)
   });
 });
 
@@ -760,6 +1049,7 @@ app.get('/api/state', (req, res) => {
     messages: clientHubState.messages.slice(-150),
     faxes: clientHubState.faxes.slice(-50),
     mobilityBookings: clientHubState.mobilityBookings.slice(-50),
+    studioUploads: clientHubState.studioUploads.slice(-30),
     presence: getPresenceSnapshot(),
     smartPoll: clientHubState.smartPoll
   });

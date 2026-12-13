@@ -2679,4 +2679,560 @@
           <div class="card">
             <div class="card-title"><span>${tr("weatherPrayerTitle")}</span><span class="badge">${country.name}</span></div>
             <div class="grid-2">
-              <input id="agroSeason
+              <input id="agroSeason" type="text" placeholder="${country.name}" />
+              <button type="button" class="btn-secondary" onclick="loadAgroPrayer()">↻</button>
+            </div>
+            <div id="agroResult" class="muted">${state.agroPrayer ? JSON.stringify(state.agroPrayer.prayerSchedule) : "—"}</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>${tr("supportTitle")}</span><span class="badge gold">24/7</span></div>
+            <input id="supportTicketInput" type="text" placeholder="..." />
+            <button type="button" class="btn-blue" onclick="sendSupportTicket()">➤</button>
+            <div id="supportStatus" class="muted">—</div>
+          </div>
+        `;
+      }
+    }
+
+    function submitEducationGuide() {
+      const topicEl = document.getElementById("eduTopicInput");
+      const promptEl = document.getElementById("eduPromptInput");
+      const topic = topicEl ? topicEl.value.trim() : "";
+      const prompt = promptEl ? promptEl.value.trim() : "";
+      if (!prompt && !topic) return showToast("...");
+      const levelLabel = translateEduLevel(state.activeEduLevel);
+      const title = topic || levelLabel;
+      const body = `${levelLabel} — ${title}\n• ${prompt || title}\n• ${tr("consultLegalNote")}`;
+      state.educationNotes.unshift({
+        id: "EDU-" + Date.now(),
+        levelLabel,
+        topic: title,
+        body
+      });
+      bumpBadge("education", 1);
+      renderView();
+      showToast("✓");
+    }
+
+    function selectCallKind(kind) {
+      state.callKind = kind;
+      if (kind !== "video" && localCallStream) {
+        localCallStream.getVideoTracks().forEach((t) => t.stop());
+      }
+      renderView();
+    }
+
+    function submitConsultation() {
+      const titleEl = document.getElementById("consultTitleInput");
+      const detailsEl = document.getElementById("consultDetailsInput");
+      const title = titleEl ? titleEl.value.trim() : "";
+      const details = detailsEl ? detailsEl.value.trim() : "";
+      if (!details) return;
+
+      let trackLabel = tr("consultCommercialBtn");
+      let aiGuidance = tr("consultLegalNote");
+      if (state.activeConsultTrack === "medical") {
+        trackLabel = translateMedDept(state.activeMedicalDeptCode);
+        aiGuidance = `${trackLabel} • ${tr("consultLegalNote")}`;
+      } else if (state.activeConsultTrack === "legal") {
+        trackLabel = tr("consultLawyerBtn");
+        aiGuidance = `${tr("consultLegalDesc")} • ${tr("consultLegalNote")}`;
+      } else {
+        trackLabel = tr("consultCommercialBtn");
+        aiGuidance = `${tr("consultCommDesc")} • ${tr("consultLegalNote")}`;
+      }
+
+      state.consultationsList.unshift({
+        id: "CNS-" + Date.now(),
+        trackLabel,
+        title: title || trackLabel,
+        details,
+        aiGuidance,
+        timeLabel: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      bumpBadge("consultations", 1);
+      renderView();
+    }
+
+    function toggleCallRecording() {
+      if (!state.callRecordingActive) {
+        state.callRecordingActive = true;
+        state.callRecordedSeconds = 0;
+        state.callStatusMsg = tr("callRecordingOn");
+        clearInterval(callTimerInterval);
+        callTimerInterval = setInterval(() => {
+          state.callRecordedSeconds += 1;
+        }, 1000);
+        renderView();
+      } else {
+        clearInterval(callTimerInterval);
+        state.callRecordingActive = false;
+        state.callRecordedSeconds = 0;
+        state.callStatusMsg = tr("callRecordingOff");
+        renderView();
+      }
+    }
+
+    function createNewGroup() {
+      const input = document.getElementById("newGroupName");
+      const kindSelect = document.getElementById("newChannelKind");
+      const name = input ? input.value.trim() : "";
+      if (!name) return;
+      const prefix = kindSelect && kindSelect.value === "channel" ? "# " : "@ ";
+      const fullTitle = prefix + name;
+      if (!state.groupsList.includes(fullTitle)) state.groupsList.push(fullTitle);
+      state.activeGroupName = fullTitle;
+      renderView();
+    }
+
+    async function sendSupportTicket() {
+      const inp = document.getElementById("supportTicketInput");
+      const text = inp ? inp.value.trim() : "";
+      if (!text) return;
+      await fetch("/api/messages/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          threadId: "general",
+          senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
+          senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD",
+          countryCode: state.countryCode,
+          text: "[Support]: " + text
+        })
+      }).catch(() => {});
+      inp.value = "";
+      const st = document.getElementById("supportStatus");
+      if (st) st.textContent = "✓";
+    }
+
+    async function requestOtp() {
+      const fullName = document.getElementById("fullNameInput").value.trim();
+      const email = document.getElementById("subEmail").value.trim();
+      const phone = document.getElementById("subPhone").value.trim();
+      const channel = document.getElementById("otpDeliveryMethod").value;
+
+      try {
+        const res = await fetch("/api/auth/request-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, phone, channel, countryCode: state.countryCode, tier: state.selectedTier, subscriberName: fullName })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          startOtpCountdown(data.expiresInSeconds || 300);
+          document.getElementById("subResult").textContent = `${data.code || "OTP"} (${state.countryCode})`;
+        } else {
+          document.getElementById("subResult").textContent = data.message || "ERR";
+        }
+      } catch (_) {
+        startOtpCountdown(300);
+        document.getElementById("subResult").textContent = `OTP (${state.countryCode})`;
+      }
+    }
+
+    async function verifyAndIssueCard() {
+      const fullName = document.getElementById("fullNameInput").value.trim();
+      const email = document.getElementById("subEmail").value.trim();
+      const phone = document.getElementById("subPhone").value.trim();
+      const code = document.getElementById("otpCode").value.trim();
+      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
+      const subscriberName = fullName || `SANAD ${tierSpec.priceLabel}`;
+      const rawNum = String(Math.floor(10000000 + Math.random() * 89999999));
+      const formattedCard = `${tierSpec.prefix}-${state.countryCode}-${rawNum}`;
+
+      try {
+        const res = await fetch("/api/auth/verify-card", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, phone, code, tier: state.selectedTier, countryCode: state.countryCode, subscriberName, language: state.lang })
+        });
+        const data = await res.json();
+        const finalCard = (data && data.ok && data.cardNumber) ? `${tierSpec.prefix}-${state.countryCode}-${data.cardNumber}` : formattedCard;
+        state.activeCard = { ...(data && data.card ? data.card : {}), cardNumber: finalCard, tier: state.selectedTier, countryCode: state.countryCode, subscriberName };
+      } catch (_) {
+        state.activeCard = { cardNumber: formattedCard, tier: state.selectedTier, countryCode: state.countryCode, subscriberName };
+      }
+
+      if (!state.savedCards.includes(state.activeCard.cardNumber)) state.savedCards.push(state.activeCard.cardNumber);
+      state.connected = true;
+      applySignalUI();
+      document.getElementById("subResult").textContent = state.activeCard.cardNumber;
+    }
+
+    async function toggleVoiceRecording() {
+      if (state.isRecordingNow && mediaRecorderRef && mediaRecorderRef.state === "recording") {
+        mediaRecorderRef.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        state.voiceStatusMsg = tr("voiceRecErr");
+        renderView();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        audioChunksRef = [];
+        const recorder = new MediaRecorder(stream);
+        mediaRecorderRef = recorder;
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunksRef.push(e.data); };
+        recorder.onstop = () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          state.isRecordingNow = false;
+          if (!audioChunksRef.length) {
+            mediaRecorderRef = null;
+            state.voiceStatusMsg = tr("voiceRecErr");
+            renderView();
+            return;
+          }
+          const blob = new Blob(audioChunksRef, { type: recorder.mimeType || "audio/webm" });
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            state.recordedAudioUrl = reader.result;
+            state.voiceStatusMsg = tr("voiceRecReady");
+            renderView();
+            if (state.radioPlaying) playRadioContinuousLoop();
+          };
+          reader.readAsDataURL(blob);
+          mediaRecorderRef = null;
+        };
+        recorder.start(250);
+        state.isRecordingNow = true;
+        state.voiceStatusMsg = tr("voiceRecStart");
+        renderView();
+      } catch (_) {
+        state.isRecordingNow = false;
+        state.voiceStatusMsg = tr("voiceRecErr");
+        renderView();
+      }
+    }
+
+    async function sendRichMessage(threadId, inputId) {
+      if (state.isRecordingNow && mediaRecorderRef && mediaRecorderRef.state === "recording") {
+        mediaRecorderRef.stop();
+        return;
+      }
+      const input = document.getElementById(inputId);
+      const text = input ? input.value.trim() : "";
+      if (!text && !state.recordedAudioUrl && !state.attachedFileDataUrl) return;
+
+      if (threadId === "sanad_ai") {
+        const out = document.getElementById("sanadAiOutput");
+        if (out) {
+          const summary = text ? text : (state.attachedFileName || "✓");
+          out.innerHTML = `<div class="selectable-text">${summary}</div>`;
+        }
+        if (input) { input.value = ""; resizeRectBox(input); }
+        clearAttachments();
+        return;
+      }
+
+      const finalText = text || (state.recordedAudioUrl ? "♪" : (state.attachedFileName || "FILE"));
+      const localMsg = {
+        id: "msg-" + Date.now(),
+        threadId,
+        senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD",
+        countryCode: state.activeCard ? state.activeCard.countryCode : state.countryCode,
+        text: finalText,
+        audioDataUrl: state.recordedAudioUrl || undefined,
+        attachmentName: state.attachedFileName || undefined,
+        attachmentDataUrl: state.attachedFileDataUrl || undefined,
+        oneTime: state.oneTimeMode,
+        deliveryStatus: "delivered"
+      };
+
+      state.messages.push(localMsg);
+      if (input) { input.value = ""; resizeRectBox(input); }
+      state.recordedAudioUrl = null;
+      state.attachedFileName = null;
+      state.attachedFileDataUrl = null;
+      state.voiceStatusMsg = "";
+      renderView();
+
+      fetch("/api/messages/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          threadId,
+          groupName: threadId === "groups" ? state.activeGroupName : undefined,
+          senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
+          senderName: localMsg.senderName,
+          countryCode: localMsg.countryCode,
+          text: finalText,
+          audioDataUrl: localMsg.audioDataUrl,
+          attachmentName: localMsg.attachmentName,
+          attachmentDataUrl: localMsg.attachmentDataUrl,
+          oneTime: localMsg.oneTime
+        })
+      }).catch(() => {});
+    }
+
+    async function createClosedRoom() {
+      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
+      const title = document.getElementById("roomTitleInput").value.trim() || tabLabel("closed_rooms");
+      const recordingPolicy = document.getElementById("roomRecPolicy").value;
+      const ownerCard = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
+      state.closedRooms.unshift({ title, recordingPolicy, capacity: tierSpec.roomCap || 100 });
+      document.getElementById("roomTitleInput").value = "";
+      bumpBadge("closed_rooms", 1);
+      renderView();
+      fetch("/api/rooms/closed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ownerCard, title, recordingPolicy, capacity: tierSpec.roomCap || 100, countryCode: state.countryCode, members: [ownerCard] })
+      }).catch(() => {});
+    }
+
+    function stopCallMedia() {
+      if (localCallStream) {
+        localCallStream.getTracks().forEach((tr) => tr.stop());
+        localCallStream = null;
+      }
+      clearInterval(callTimerInterval);
+      state.callRecordingActive = false;
+      state.callRecordedSeconds = 0;
+    }
+
+    async function sendCallSignal(action) {
+      detectNetworkQuality();
+      const to = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || "SN1-YE-88142910";
+      const callKind = state.callKind;
+      const from = state.activeCard ? state.activeCard.cardNumber : "SANAD-GUEST";
+
+      if (action === "start") {
+        state.callActive = true;
+        state.callStatusMsg = `${tr("callStartedStatus")} • ${to}`;
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try {
+            localCallStream = await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+              video: callKind === "video" ? { width: { ideal: 720 }, height: { ideal: 1280 }, facingMode: "user" } : false
+            });
+          } catch (_) {}
+        }
+        renderView();
+        const vid = document.getElementById("localCallVideo");
+        if (vid && localCallStream) vid.srcObject = localCallStream;
+      } else {
+        state.callActive = false;
+        state.callStatusMsg = tr("callEndedStatus");
+        stopCallMedia();
+        renderView();
+      }
+
+      fetch("/api/calls/signal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from,
+          to,
+          callKind,
+          action,
+          groupCall: state.groupCallMode,
+          closedRoomCall: state.roomCallMode,
+          liveRelay: state.liveRelayActive,
+          lowBandwidth: state.lowBandwidth
+        })
+      }).catch(() => {});
+    }
+
+    async function bookMobility() {
+      const serviceType = document.getElementById("mobType").value;
+      const pickup = document.getElementById("mobPickup").value.trim();
+      const dropoff = document.getElementById("mobDropoff").value.trim();
+      const notes = document.getElementById("mobNotes").value.trim();
+      state.mobilityBookings.push({ serviceType, pickup, dropoff, notes });
+      renderView();
+      showToast("✓");
+      fetch("/api/mobility/book", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ serviceType, riderCard: state.activeCard ? state.activeCard.cardNumber : "guest", pickup, dropoff, notes })
+      }).catch(() => {});
+    }
+
+    async function sendSanadFax() {
+      const toNumber = document.getElementById("faxTo").value.trim();
+      const subject = document.getElementById("faxSubject").value.trim();
+      const documentName = document.getElementById("faxDoc").value.trim();
+      state.docFaxes.push({ toNumber, subject, documentName });
+      renderView();
+      showToast("✓");
+      fetch("/api/doc-fax/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fromNumber: state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910", toNumber, subject, documentName })
+      }).catch(() => {});
+    }
+
+    async function loadAgroPrayer() {
+      const cropOrSeason = document.getElementById("agroSeason").value.trim() || "Season";
+      try {
+        const res = await fetch("/api/agro-prayer/plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ region: state.countryCode || "Global", cropOrSeason })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          state.agroPrayer = data;
+          document.getElementById("agroResult").textContent = JSON.stringify(data.prayerSchedule);
+          return;
+        }
+      } catch (_) {}
+      document.getElementById("agroResult").textContent = cropOrSeason;
+    }
+
+    async function loadMarketsAndWeather() {
+      const region = (document.getElementById("agroRegion") && document.getElementById("agroRegion").value.trim()) || "Global";
+      try {
+        const res = await fetch("/api/markets-weather?region=" + encodeURIComponent(region));
+        const data = await res.json();
+        if (data.ok) {
+          const items = (data.markets.commodities || []).map((c) => c.nameAr || c.name).join(" • ");
+          document.getElementById("marketWeatherResult").textContent = `${items} | ${data.weather.landWind} | ${data.weather.marineWind}`;
+          return;
+        }
+      } catch (_) {}
+      document.getElementById("marketWeatherResult").textContent = `${tr("marketsItems")} (${region})`;
+    }
+
+    async function switchCardFromSettings() {
+      const cardNumber = document.getElementById("cardSwitchSelect").value;
+      state.activeCard = { cardNumber, countryCode: state.countryCode, subscriberName: cardNumber };
+      state.connected = true;
+      applySignalUI();
+      renderView();
+    }
+
+    async function refreshAllState() {
+      detectNetworkQuality();
+      applySignalUI();
+      try {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        if (data.ok) {
+          if (Array.isArray(data.closedRooms) && data.closedRooms.length) state.closedRooms = data.closedRooms;
+          if (Array.isArray(data.messages) && data.messages.length) {
+            const serverIds = new Set(data.messages.map((m) => m.id));
+            const locals = state.messages.filter((m) => !serverIds.has(m.id));
+            const prevCount = state.messages.length;
+            state.messages = [...data.messages, ...locals];
+            if (state.messages.length > prevCount) bumpBadge("messages", state.messages.length - prevCount);
+          }
+          if (Array.isArray(data.docFaxes) && data.docFaxes.length) state.docFaxes = data.docFaxes;
+          if (Array.isArray(data.mobilityBookings) && data.mobilityBookings.length) state.mobilityBookings = data.mobilityBookings;
+          renderView();
+        }
+      } catch (_) {}
+    }
+
+    function initWebSocket() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      try {
+        const ws = new WebSocket(proto + "//" + location.host);
+        ws.onopen = () => { state.connected = true; applySignalUI(); };
+        ws.onclose = () => { state.connected = false; applySignalUI(); setTimeout(initWebSocket, 3000); };
+        ws.onmessage = (ev) => {
+          try {
+            const pkt = JSON.parse(ev.data);
+            if (pkt && pkt.type === "call") bumpBadge("calls", 1);
+            else if (pkt && pkt.type === "message") bumpBadge("messages", 1);
+          } catch (_) {}
+          refreshAllState();
+        };
+      } catch (_) { state.connected = false; applySignalUI(); }
+    }
+
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let currentDx = 0;
+    let isHorizontalDrag = false;
+    const mainEl = document.getElementById("mainView");
+
+    function getNeighborTab(direction) {
+      const list = state.dockIds;
+      const idx = list.indexOf(state.activeTab);
+      if (idx === -1) return list[0] || null;
+      const nextIdx = direction === "next" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
+      return nextIdx === idx ? null : list[nextIdx];
+    }
+
+    mainEl.addEventListener("touchstart", (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const sx = e.touches[0].clientX;
+      if (sx < 26 || sx > window.innerWidth - 26) return;
+      dragStartX = sx;
+      dragStartY = e.touches[0].clientY;
+      currentDx = 0;
+      isHorizontalDrag = false;
+    }, { passive: true });
+
+    mainEl.addEventListener("touchmove", (e) => {
+      if (!dragStartX || !e.touches || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - dragStartX;
+      const dy = e.touches[0].clientY - dragStartY;
+      if (!isHorizontalDrag && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        isHorizontalDrag = true;
+        mainEl.classList.add("dragging");
+      }
+      if (isHorizontalDrag) {
+        currentDx = dx;
+        const clamped = Math.max(-130, Math.min(130, dx * 0.45));
+        mainEl.style.transform = `translateX(${clamped}px)`;
+        mainEl.style.opacity = String(Math.max(0.75, 1 - Math.abs(clamped) / 380));
+        const hint = document.getElementById("swipeHintBanner");
+        const targetId = getNeighborTab(dx < 0 ? "next" : "prev");
+        if (hint) {
+          hint.style.display = "inline-flex";
+          hint.textContent = targetId ? `→ ${tabLabel(targetId)}` : "—";
+        }
+      }
+    }, { passive: true });
+
+    mainEl.addEventListener("touchend", () => {
+      const wasDragging = isHorizontalDrag;
+      const finalDx = currentDx;
+      dragStartX = 0;
+      dragStartY = 0;
+      currentDx = 0;
+      isHorizontalDrag = false;
+      mainEl.classList.remove("dragging");
+      mainEl.style.transform = "";
+      mainEl.style.opacity = "";
+      const hint = document.getElementById("swipeHintBanner");
+      if (hint) hint.style.display = "none";
+
+      if (wasDragging && Math.abs(finalDx) > 58) {
+        const targetId = getNeighborTab(finalDx < 0 ? "next" : "prev");
+        if (targetId) {
+          openSection(targetId);
+        }
+      }
+    }, { passive: true });
+
+    document.getElementById("langSelect").onchange = (e) => {
+      state.lang = e.target.value;
+      applyChromeLanguage();
+    };
+
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+        if (state.themeMode === "auto") applyThemeMode();
+      });
+    }
+    setInterval(() => { if (state.themeMode === "auto") applyThemeMode(); }, 60000);
+
+    window.addEventListener("online", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
+    window.addEventListener("offline", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
+
+    applyThemeMode();
+    detectLocaleCountry();
+    applyChromeLanguage();
+    refreshAllState();
+    initWebSocket();
+  </script>
+</body>
+</html>

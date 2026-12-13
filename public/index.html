@@ -126,7 +126,7 @@
     .msg-item.pinned { border-color: var(--gold); }
     .msg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .msg-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); margin-top: 7px; gap: 8px; flex-wrap: wrap; }
-    .msg-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .msg-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -295,6 +295,15 @@
       border-radius: 12px;
       padding: 8px 10px;
     }
+    .musnad-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 20px;
+      letter-spacing: 2px;
+      word-break: break-word;
+    }
   </style>
 </head>
 <body>
@@ -341,6 +350,34 @@
     const MIC_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`;
     const CAM_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
     const STOP_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
+
+    const MUSNAD_MAP = {
+      "ا": "𐩠", "أ": "𐩠", "إ": "𐩠", "آ": "𐩠", "ى": "𐩺",
+      "ب": "𐩨", "ت": "𐩩", "ث": "𐩻", "ج": "XC".replace("XC", "𐩴"), "ح": "𐩢", "خ": "𐩭",
+      "د": "𐩵", "ذ": "𐩹", "ر": "𐩧", "ز": "𐩸", "س": "𐩯",
+      "ش": "𐩪", "ص": "𐩮", "ض": "𐩲", "ط": "𐩷", "ظ": "𐩼",
+      "ع": "𐩲".replace("𐩲", "𐩲"), "غ": "𐩶", "ف": "𐩰", "ق": "𐩤",
+      "ك": "𐩫", "ل": "𐩡", "م": "𐩣", "ن": "𐩬", "ه": "𐩠".replace("𐩠", "𐩠"),
+      "ة": "𐩠", "و": "𐩥", "ي": "𐩺"
+    };
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function toMusnadScript(text) {
+      const clean = String(text || "").trim();
+      if (!clean) return "";
+      return Array.from(clean).map((ch) => {
+        if (ch === " ") return " / ";
+        return MUSNAD_MAP[ch] || ch;
+      }).join("");
+    }
 
     const I18N = {
       ar: {
@@ -405,7 +442,7 @@
         consultDetailsPh: "اشرح التفاصيل والوقائع بوضوح ليساعدك النظام في ترتيب النقاط والخيارات...",
         sendConsultBtn: "إرسال الاستشارة",
         eduTitle: "قسم التعليم — أستاذ سند",
-        eduDesc: "مساعدة الطلاب والباحثين (الأساسي، الإعدادي، الثانوي، الجامعي، والبحوث العلمية) في شرح الدروس، خطط البحث، المنهجية، وتلخيص المواد.",
+        eduDesc: "مساعدة الطلاب والباحثين (الأساسي، الإعدادي، الثانوي، الجامعي، والبحوث العلمية) في شرح الدروس، خطط البحث، المنهجية، وتلخيص المواد، مع أداة تحويل النص إلى حروف المسند.",
         eduLevelBasic: "المرحلة الأساسية",
         eduLevelPrep: "المرحلة الإعدادية",
         eduLevelSec: "المرحلة الثانوية",
@@ -414,6 +451,8 @@
         eduTopicPh: "عنوان الدرس أو المادة أو موضوع البحث...",
         eduPromptPh: "اكتب سؤالك الدراسي أو خطة البحث أو النقاط المطلوب شرحها وتبسيطها...",
         eduSubmitBtn: "إعداد الشرح / خطة البحث",
+        musnadTitle: "أداة حروف المسند (تحويل ومعاينة)",
+        musnadPh: "اكتب نصاً عربياً لتحويله إلى حروف المسند...",
         docLegalNote: "أداة توثيق ومطابقة إلكترونية ومحاسبية فقط وليست وسيطاً مالياً يحتجز الأموال أو يضمن السداد.",
         aiDocPromptPh: "إدخال ذكي: مثل فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150 أو توريد بضاعة",
         docAmountPh: "المبلغ أو القيمة (مثال: 500)",
@@ -421,6 +460,10 @@
         docCounterPh: "الطرف الثاني (مثال: SND-204-5519)",
         docCurrencyPh: "العملة (USD / SAR / EUR)",
         docIncotermPh: "البيان أو شرط التسليم",
+        approveDocBtn: "اعتماد",
+        payDocBtn: "سداد",
+        creditDocBtn: "خصم/مرتجع",
+        refundDocBtn: "استرداد",
         voiceRecStart: "جاري التسجيل الصوتي... اضغط للإيقاف عند الانتهاء",
         voiceRecReady: "تم تجهيز المقطع الصوتي بنجاح",
         voiceRecErr: "تعذر الوصول إلى الميكروفون أو تم رفض الإذن",
@@ -512,7 +555,7 @@
         consultDetailsPh: "Describe facts and details clearly so points and options can be organized...",
         sendConsultBtn: "Submit Consultation",
         eduTitle: "Education — Professor Sanad",
-        eduDesc: "Support students and researchers (Elementary, Middle, High School, University, and Scientific Research) with lessons, research outlines, methodology, and summaries.",
+        eduDesc: "Support students and researchers (Elementary, Middle, High School, University, and Scientific Research) plus Musnad script preview.",
         eduLevelBasic: "Elementary Level",
         eduLevelPrep: "Middle School",
         eduLevelSec: "High School",
@@ -521,6 +564,8 @@
         eduTopicPh: "Lesson, subject, or research topic...",
         eduPromptPh: "Write your study question, research outline, or points to explain and simplify...",
         eduSubmitBtn: "Generate Study / Research Guide",
+        musnadTitle: "Musnad Script Preview Tool",
+        musnadPh: "Type Arabic text to preview in Musnad characters...",
         docLegalNote: "Electronic documentation and accounting tool only; not a financial intermediary holding funds or guaranteeing payment.",
         aiDocPromptPh: "Smart fill: e.g., Invoice 1200, Receipt 400, Voucher 150, or Stock",
         docAmountPh: "Amount / Value (e.g., 500)",
@@ -528,6 +573,10 @@
         docCounterPh: "Party B (e.g., SND-204-5519)",
         docCurrencyPh: "Currency (USD / SAR / EUR)",
         docIncotermPh: "Notes / Delivery Terms",
+        approveDocBtn: "Approve",
+        payDocBtn: "Pay",
+        creditDocBtn: "Credit/Return",
+        refundDocBtn: "Refund",
         voiceRecStart: "Recording audio... Tap stop when finished",
         voiceRecReady: "Audio clip ready",
         voiceRecErr: "Microphone unavailable or permission denied",
@@ -619,7 +668,7 @@
         consultDetailsPh: "Décrivez les faits et détails clairement pour structurer les options...",
         sendConsultBtn: "Envoyer la consultation",
         eduTitle: "Éducation — Professeur Sanad",
-        eduDesc: "Accompagnement des élèves, étudiants et chercheurs (primaire, collège, lycée, université et recherche scientifique).",
+        eduDesc: "Accompagnement des élèves, étudiants et chercheurs et aperçu de l'écriture Musnad.",
         eduLevelBasic: "Primaire",
         eduLevelPrep: "Collège",
         eduLevelSec: "Lycée",
@@ -628,6 +677,8 @@
         eduTopicPh: "Sujet de cours ou de recherche...",
         eduPromptPh: "Rédigez votre question, plan de recherche ou points à expliquer...",
         eduSubmitBtn: "Préparer le guide d'étude / recherche",
+        musnadTitle: "Aperçu écriture Musnad",
+        musnadPh: "Saisissez un texte arabe en caractères Musnad...",
         docLegalNote: "Outil de documentation et de comptabilité uniquement ; pas un intermédiaire financier.",
         aiDocPromptPh: "Auto : ex. Facture 1200, Reçu 400, Bon 150 ou Stock",
         docAmountPh: "Montant / Valeur (ex. 500)",
@@ -635,6 +686,10 @@
         docCounterPh: "Partie 2 (ex. SND-204-5519)",
         docCurrencyPh: "Devise (USD / SAR / EUR)",
         docIncotermPh: "Mentions / Conditions",
+        approveDocBtn: "Approuver",
+        payDocBtn: "Payer",
+        creditDocBtn: "Avoir/Retour",
+        refundDocBtn: "Rembourser",
         voiceRecStart: "Enregistrement audio... Appuyez pour arrêter",
         voiceRecReady: "Audio prêt",
         voiceRecErr: "Microphone indisponible ou accès refusé",
@@ -726,7 +781,7 @@
         consultDetailsPh: "Describe los hechos y detalles con claridad para ordenar las opciones...",
         sendConsultBtn: "Enviar consulta",
         eduTitle: "Educación — Profesor Sanad",
-        eduDesc: "Apoyo a estudiantes e investigadores (primaria, secundaria, bachillerato, universidad e investigación científica).",
+        eduDesc: "Apoyo a estudiantes e investigadores y vista previa de escritura Musnad.",
         eduLevelBasic: "Primaria",
         eduLevelPrep: "Secundaria",
         eduLevelSec: "Bachillerato",
@@ -735,6 +790,8 @@
         eduTopicPh: "Tema de clase o investigación...",
         eduPromptPh: "Escribe tu pregunta, esquema de investigación o puntos a explicar...",
         eduSubmitBtn: "Generar guía de estudio / investigación",
+        musnadTitle: "Vista previa escritura Musnad",
+        musnadPh: "Escribe texto árabe en caracteres Musnad...",
         docLegalNote: "Herramienta de documentación y contabilidad únicamente; no es intermediario financiero.",
         aiDocPromptPh: "Auto: ej. Factura 1200, Recibo 400, Vale 150 o Stock",
         docAmountPh: "Monto / Valor (ej. 500)",
@@ -742,6 +799,10 @@
         docCounterPh: "Parte 2 (ej. SND-204-5519)",
         docCurrencyPh: "Moneda (USD / SAR / EUR)",
         docIncotermPh: "Notas / Condiciones",
+        approveDocBtn: "Aprobar",
+        payDocBtn: "Pagar",
+        creditDocBtn: "Crédito/Dev.",
+        refundDocBtn: "Reembolsar",
         voiceRecStart: "Grabando audio... Pulsa detener al terminar",
         voiceRecReady: "Audio listo",
         voiceRecErr: "Micrófono no disponible o permiso denegado",
@@ -833,7 +894,7 @@
         consultDetailsPh: "Detayları ve olguları net yazın ki noktalar ve seçenekler düzenlensin...",
         sendConsultBtn: "Danışmanlık Gönder",
         eduTitle: "Eğitim — Profesör Sanad",
-        eduDesc: "Öğrencilere ve araştırmacılara (ilkokul, ortaokul, lise, üniversite ve bilimsel araştırma) destek.",
+        eduDesc: "Öğrencilere ve araştırmacılara destek ve Musnad yazı önizlemesi.",
         eduLevelBasic: "İlkokul",
         eduLevelPrep: "Ortaokul",
         eduLevelSec: "Lise",
@@ -842,6 +903,8 @@
         eduTopicPh: "Ders veya araştırma konusu...",
         eduPromptPh: "Sorunuzu, araştırma planını veya açıklanacak noktaları yazın...",
         eduSubmitBtn: "Çalışma / Araştırma Rehberi Hazırla",
+        musnadTitle: "Musnad Yazı Önizleme",
+        musnadPh: "Musnad harfleri için Arapça metin yazın...",
         docLegalNote: "Yalnızca belgeleme ve muhasebe aracıdır; finansal aracı değildir.",
         aiDocPromptPh: "Akıllı doldur: örn. Fatura 1200, Makbuz 400, Fiş 150 veya Stok",
         docAmountPh: "Tutar / Değer (örn. 500)",
@@ -849,6 +912,10 @@
         docCounterPh: "Taraf 2 (örn. SND-204-5519)",
         docCurrencyPh: "Para Birimi (USD / SAR / EUR)",
         docIncotermPh: "Açıklama / Koşullar",
+        approveDocBtn: "Onayla",
+        payDocBtn: "Öde",
+        creditDocBtn: "İade/İnd.",
+        refundDocBtn: "Geri Öde",
         voiceRecStart: "Ses kaydediliyor... Bitince durdurun",
         voiceRecReady: "Ses kaydı hazır",
         voiceRecErr: "Mikrofon erişilemiyor veya izin verilmedi",
@@ -940,7 +1007,7 @@
         consultDetailsPh: "清晰描述事实与细节，便于梳理要点与方案...",
         sendConsultBtn: "提交咨询",
         eduTitle: "教育 — 桑纳德教授",
-        eduDesc: "为学生与研究人员（小学、初中、高中、大学及科学研究）提供课程讲解、研究大纲、方法与总结。",
+        eduDesc: "为学生与研究人员提供支持及古南阿拉伯字母预览。",
         eduLevelBasic: "小学阶段",
         eduLevelPrep: "初中阶段",
         eduLevelSec: "高中阶段",
@@ -949,6 +1016,8 @@
         eduTopicPh: "课程主题或研究课题...",
         eduPromptPh: "输入学习问题、研究大纲或需要讲解的要点...",
         eduSubmitBtn: "生成学习/研究指南",
+        musnadTitle: "古南阿拉伯字母预览",
+        musnadPh: "输入阿拉伯文本预览字母...",
         docLegalNote: "仅用于电子单据与账务记录工具，并非资金中介。",
         aiDocPromptPh: "智能填单：如 发票 1200、收款单 400、付款单 150 或 入库",
         docAmountPh: "金额/数值（如：500）",
@@ -956,6 +1025,10 @@
         docCounterPh: "乙方（如：SND-204-5519）",
         docCurrencyPh: "币种（USD / SAR / EUR）",
         docIncotermPh: "说明/条款",
+        approveDocBtn: "核准",
+        payDocBtn: "付款",
+        creditDocBtn: "贷项/退货",
+        refundDocBtn: "退款",
         voiceRecStart: "正在录音... 完成后点击停止",
         voiceRecReady: "语音片段已就绪",
         voiceRecErr: "无法访问麦克风或未授予权限",
@@ -1272,7 +1345,7 @@
 
     function loadSavedDockIds() {
       try {
-        const raw = localStorage.getItem("sanad_dock_ids_v13");
+        const raw = localStorage.getItem("sanad_dock_ids_v14");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length >= 2) {
@@ -1283,10 +1356,49 @@
       return [...DEFAULT_DOCK_IDS];
     }
 
+    const DEFAULT_DOCS = [
+      {
+        docId: "SND-INV-2026-0001",
+        docType: "INVOICE",
+        isProvisional: false,
+        issuerId: "SND-100-8821",
+        counterpartyId: "SND-204-5519",
+        currency: "USD",
+        incoterm: "FOB • ميناء الشحن",
+        originalAmount: 1000.0,
+        paidAmount: 400.0,
+        creditAmount: 200.0,
+        refundAmount: 0.0,
+        remainingBalance: 400.0,
+        approvalStatus: "APPROVED",
+        lifecycleStatus: "مسوّى جزئياً",
+        locked: true,
+        issuedAt: "2026-12-13T08:00:00Z"
+      },
+      {
+        docId: "SND-RCV-2026-0001",
+        docType: "RECEIPT_VOUCHER",
+        isProvisional: false,
+        issuerId: "SND-100-8821",
+        counterpartyId: "SND-204-5519",
+        currency: "USD",
+        incoterm: "سند قبض نقدي/تحويل",
+        originalAmount: 400.0,
+        paidAmount: 400.0,
+        creditAmount: 0.0,
+        refundAmount: 0.0,
+        remainingBalance: 0.0,
+        approvalStatus: "APPROVED",
+        lifecycleStatus: "مسوّى بالكامل / مردود",
+        locked: true,
+        issuedAt: "2026-12-13T08:15:00Z"
+      }
+    ];
+
     const state = {
       activeTab: "messages",
       dockIds: loadSavedDockIds(),
-      lang: "ar",
+      lang: localStorage.getItem("sanad_lang_v14") || "ar",
       themeMode: localStorage.getItem("sanad_theme_mode") || "auto",
       radioPlaying: false,
       radioTrackIndex: 0,
@@ -1356,50 +1468,54 @@
       activeConsultTrack: "medical",
       activeMedicalDeptCode: "general",
       activeEduLevel: "university",
+      musnadInputText: "سند",
       educationNotes: [],
       docFaxes: [],
       mobilityBookings: [],
       agroPrayer: null,
       otpRemainingSec: 0,
-      ledgerDocs: [
-        {
-          docId: "SND-INV-2026-0001",
-          docType: "INVOICE",
-          isProvisional: false,
-          issuerId: "SND-100-8821",
-          counterpartyId: "SND-204-5519",
-          currency: "USD",
-          incoterm: "FOB • ميناء الشحن",
-          originalAmount: 1000.0,
-          paidAmount: 400.0,
-          creditAmount: 200.0,
-          refundAmount: 0.0,
-          remainingBalance: 400.0,
-          approvalStatus: "APPROVED",
-          lifecycleStatus: "مسوّى جزئياً",
-          locked: true,
-          issuedAt: "2026-12-13T08:00:00Z"
-        },
-        {
-          docId: "SND-RCV-2026-0001",
-          docType: "RECEIPT_VOUCHER",
-          isProvisional: false,
-          issuerId: "SND-100-8821",
-          counterpartyId: "SND-204-5519",
-          currency: "USD",
-          incoterm: "سند قبض نقدي/تحويل",
-          originalAmount: 400.0,
-          paidAmount: 400.0,
-          creditAmount: 0.0,
-          refundAmount: 0.0,
-          remainingBalance: 0.0,
-          approvalStatus: "APPROVED",
-          lifecycleStatus: "مسوّى بالكامل / مردود",
-          locked: true,
-          issuedAt: "2026-12-13T08:15:00Z"
-        }
-      ]
+      ledgerDocs: DEFAULT_DOCS
     };
+
+    function savePersistentState() {
+      try {
+        localStorage.setItem("sanad_lang_v14", state.lang);
+        localStorage.setItem("sanad_state_v14", JSON.stringify({
+          messages: state.messages.slice(-120),
+          ledgerDocs: state.ledgerDocs,
+          inventoryItems: state.inventoryItems,
+          familyRequests: state.familyRequests,
+          consultationsList: state.consultationsList,
+          educationNotes: state.educationNotes,
+          closedRooms: state.closedRooms,
+          savedCards: state.savedCards,
+          activeCard: state.activeCard,
+          countryCode: state.countryCode,
+          selectedTier: state.selectedTier,
+          musnadInputText: state.musnadInputText
+        }));
+      } catch (_) {}
+    }
+
+    function loadPersistentState() {
+      try {
+        const raw = localStorage.getItem("sanad_state_v14");
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (Array.isArray(p.messages) && p.messages.length) state.messages = p.messages;
+        if (Array.isArray(p.ledgerDocs) && p.ledgerDocs.length) state.ledgerDocs = p.ledgerDocs;
+        if (Array.isArray(p.inventoryItems) && p.inventoryItems.length) state.inventoryItems = p.inventoryItems;
+        if (Array.isArray(p.familyRequests) && p.familyRequests.length) state.familyRequests = p.familyRequests;
+        if (Array.isArray(p.consultationsList)) state.consultationsList = p.consultationsList;
+        if (Array.isArray(p.educationNotes)) state.educationNotes = p.educationNotes;
+        if (Array.isArray(p.closedRooms)) state.closedRooms = p.closedRooms;
+        if (Array.isArray(p.savedCards) && p.savedCards.length) state.savedCards = p.savedCards;
+        if (p.activeCard) state.activeCard = p.activeCard;
+        if (p.countryCode) state.countryCode = p.countryCode;
+        if (p.selectedTier) state.selectedTier = p.selectedTier;
+        if (typeof p.musnadInputText === "string") state.musnadInputText = p.musnadInputText;
+      } catch (_) {}
+    }
 
     let mediaRecorderRef = null;
     let audioChunksRef = [];
@@ -1537,6 +1653,8 @@
     function applyChromeLanguage() {
       document.documentElement.lang = state.lang;
       document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+      const langSel = document.getElementById("langSelect");
+      if (langSel && langSel.value !== state.lang) langSel.value = state.lang;
       const rBtn = document.getElementById("radioQuickBtn");
       if (rBtn) rBtn.textContent = state.radioPlaying ? tr("radioOn") : tr("radio");
       const sBtn = document.getElementById("shareTopBtn");
@@ -1546,6 +1664,7 @@
       const hBtn = document.getElementById("hideMenuBtn");
       if (hBtn) hBtn.textContent = tr("hide");
       applySignalUI();
+      savePersistentState();
       renderDock();
       renderView();
     }
@@ -1559,7 +1678,7 @@
       const [moved] = copy.splice(idx, 1);
       copy.splice(targetIdx, 0, moved);
       state.dockIds = copy;
-      try { localStorage.setItem("sanad_dock_ids_v13", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v14", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
     }
@@ -1572,7 +1691,7 @@
         if (state.dockIds.length >= 7) return showToast("7 max");
         state.dockIds.push(secId);
       }
-      try { localStorage.setItem("sanad_dock_ids_v13", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v14", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
       showToast("✓");
@@ -1580,7 +1699,7 @@
 
     function resetDefaultDock() {
       state.dockIds = [...DEFAULT_DOCK_IDS];
-      try { localStorage.setItem("sanad_dock_ids_v13", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v14", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
       showToast("↻");
@@ -1653,6 +1772,7 @@
         unitPrice,
         currency: "USD"
       });
+      savePersistentState();
       renderView();
       showToast("✓");
     }
@@ -1671,6 +1791,7 @@
         status: "جديد",
         createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       });
+      savePersistentState();
       bumpBadge("business", 1);
       renderView();
       showToast("✓");
@@ -1681,6 +1802,7 @@
       if (!req) return;
       if (req.status === "جديد") req.status = "قيد التجهيز";
       else if (req.status === "قيد التجهيز") req.status = "تم التوفير";
+      savePersistentState();
       renderView();
       showToast(translateStatus(req.status));
     }
@@ -1690,7 +1812,8 @@
       if (!req) return;
       const w = window.open("", "_blank");
       if (!w) return;
-      w.document.write(`<html lang="${state.lang}" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><head><title>${req.familyName}</title><style>body{font-family:sans-serif;padding:24px;line-height:1.7}.box{border:1px solid #888;border-radius:12px;padding:16px}</style></head><body><h2>${req.familyName}</h2><div class="box"><p><strong>${req.requestedBy}</strong> — ${translateStatus(req.status)}</p><p>${req.itemsText}</p></div><script>window.print();<\/script></body></html>`);
+      const dir = state.lang === "ar" ? "rtl" : "ltr";
+      w.document.write(`<html lang="${escapeHtml(state.lang)}" dir="${dir}"><head><title>${escapeHtml(req.familyName)}</title><style>body{font-family:sans-serif;padding:24px;line-height:1.7}.box{border:1px solid #888;border-radius:12px;padding:16px}</style></head><body><h2>${escapeHtml(req.familyName)}</h2><div class="box"><p><strong>${escapeHtml(req.requestedBy)}</strong> — ${escapeHtml(translateStatus(req.status))}</p><p>${escapeHtml(req.itemsText)}</p></div><script>window.print();<\/script></body></html>`);
       w.document.close();
     }
 
@@ -1790,13 +1913,14 @@
       if (!panel || !grid) return;
       const hiddenSections = ALL_SECTION_IDS.filter((id) => !state.dockIds.includes(id));
       grid.innerHTML = hiddenSections.map((id) => `
-        <button type="button" class="btn-secondary" onclick="openSection('${id}')">${tabLabel(id)}</button>
+        <button type="button" class="btn-secondary" onclick="openSection('${escapeHtml(id)}')">${escapeHtml(tabLabel(id))}</button>
       `).join("");
       const shouldOpen = typeof forceState === "boolean" ? forceState : panel.style.display !== "block";
       panel.style.display = shouldOpen ? "block" : "none";
     }
 
     function openSection(tabId) {
+      if (!ALL_SECTION_IDS.includes(tabId)) return;
       toggleTouchMenu(false);
       state.activeTab = tabId;
       state.selectedMsgId = null;
@@ -1890,6 +2014,7 @@
         issuedAt: new Date().toISOString()
       };
       state.ledgerDocs.unshift(doc);
+      savePersistentState();
       bumpBadge("accounting_docs", 1);
       renderView();
       showToast(doc.docId);
@@ -1908,6 +2033,7 @@
       } else {
         doc.lifecycleStatus = "مفتوح";
       }
+      savePersistentState();
       renderView();
       showToast(docId);
     }
@@ -1918,8 +2044,8 @@
       if (doc.isProvisional) return;
       const amtInput = document.getElementById(`settleAmt_${docId}`);
       const amt = Math.max(0, parseFloat(amtInput ? amtInput.value : "0") || 0);
-      if (amt <= 0) return;
-      if (doc.approvalStatus !== "APPROVED") return;
+      if (amt <= 0) return showToast("0.00");
+      if (doc.approvalStatus !== "APPROVED") return showToast(translateStatus("بانتظار الاعتماد"));
 
       if (actionType === "PAYMENT") doc.paidAmount = Number((doc.paidAmount + amt).toFixed(2));
       if (actionType === "CREDIT_NOTE") doc.creditAmount = Number((doc.creditAmount + amt).toFixed(2));
@@ -1934,6 +2060,7 @@
       } else {
         doc.lifecycleStatus = "مفتوح";
       }
+      savePersistentState();
       renderView();
       showToast(docId);
     }
@@ -1956,7 +2083,7 @@
       const acc = computeAccountingSummary();
       const payload = {
         platform: "SANAD",
-        suite: "V13_UNIFIED_DOCS_INVENTORY_VOUCHERS",
+        suite: "V14_UNIFIED_DOCS_INVENTORY_VOUCHERS",
         role: "DOCUMENTATION_AND_ACCOUNTING_NO_FINANCIAL_INTERMEDIATION",
         exportedAt: new Date().toISOString(),
         summary: acc,
@@ -1976,11 +2103,12 @@
     function printOneClickReportPdf() {
       const acc = computeAccountingSummary();
       const rows = state.ledgerDocs.map((d) =>
-        `<tr><td>${d.docId}</td><td>${translateDocType(d.docType)}</td><td>${d.issuerId} ↔ ${d.counterpartyId}</td><td>${d.originalAmount.toFixed(2)} ${d.currency}</td><td>${d.remainingBalance.toFixed(2)} ${d.currency}</td><td>${translateStatus(d.lifecycleStatus)}</td></tr>`
+        `<tr><td>${escapeHtml(d.docId)}</td><td>${escapeHtml(translateDocType(d.docType))}</td><td>${escapeHtml(d.issuerId)} ↔ ${escapeHtml(d.counterpartyId)}</td><td>${escapeHtml(d.originalAmount.toFixed(2))} ${escapeHtml(d.currency)}</td><td>${escapeHtml(d.remainingBalance.toFixed(2))} ${escapeHtml(d.currency)}</td><td>${escapeHtml(translateStatus(d.lifecycleStatus))}</td></tr>`
       ).join("");
       const w = window.open("", "_blank");
       if (!w) return;
-      w.document.write(`<html lang="${state.lang}" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><head><title>SANAD</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:inherit}</style></head><body><h2>SANAD</h2><p>${acc.netRevenue.toFixed(2)} | ${acc.receiptsTotal.toFixed(2)} | ${acc.paymentsVoucherTotal.toFixed(2)} | ${acc.inventoryValue.toFixed(2)}</p><table><thead><tr><th>#</th><th>DOC</th><th>PARTIES</th><th>AMOUNT</th><th>BALANCE</th><th>STATUS</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();<\/script></body></html>`);
+      const dir = state.lang === "ar" ? "rtl" : "ltr";
+      w.document.write(`<html lang="${escapeHtml(state.lang)}" dir="${dir}"><head><title>SANAD</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:inherit}</style></head><body><h2>SANAD</h2><p>${acc.netRevenue.toFixed(2)} | ${acc.receiptsTotal.toFixed(2)} | ${acc.paymentsVoucherTotal.toFixed(2)} | ${acc.receivables.toFixed(2)}</p><table><thead><tr><th>#</th><th>DOC</th><th>PARTIES</th><th>AMOUNT</th><th>BALANCE</th><th>STATUS</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();<\/script></body></html>`);
       w.document.close();
     }
 
@@ -1988,12 +2116,12 @@
       return `
         <div class="grid-4">
           ${Object.values(TIER_SPECS).map((t) => `
-            <button type="button" class="tier-box ${state.selectedTier === t.id ? "active" : ""}" onclick="selectTier('${t.id}')">
+            <button type="button" class="tier-box ${state.selectedTier === t.id ? "active" : ""}" onclick="selectTier('${escapeHtml(t.id)}')">
               <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
-                <strong>${t.title}</strong>
-                <span class="badge ${t.id === "TIER_10_VIP" ? "gold" : ""}">${t.priceLabel}</span>
+                <strong>${escapeHtml(t.title)}</strong>
+                <span class="badge ${t.id === "TIER_10_VIP" ? "gold" : ""}">${escapeHtml(t.priceLabel)}</span>
               </div>
-              <span class="muted" style="font-size:11.5px;">${t.desc}</span>
+              <span class="muted" style="font-size:11.5px;">${escapeHtml(t.desc)}</span>
             </button>
           `).join("")}
         </div>
@@ -2002,6 +2130,7 @@
 
     function selectTier(tierId) {
       state.selectedTier = tierId;
+      savePersistentState();
       renderView();
     }
 
@@ -2018,12 +2147,14 @@
     function deleteMessageFromMe(id) {
       state.messages = state.messages.filter((m) => m.id !== id);
       state.selectedMsgId = null;
+      savePersistentState();
       renderView();
     }
 
     function deleteMessageForBoth(id) {
       state.messages = state.messages.filter((m) => m.id !== id);
       state.selectedMsgId = null;
+      savePersistentState();
       renderView();
     }
 
@@ -2071,20 +2202,20 @@
       const statusNote = state.voiceStatusMsg || (state.attachedFileName ? state.attachedFileName : "");
 
       return `
-        ${statusNote ? `<div class="muted" style="display:flex;justify-content:space-between;align-items:center;"><span>${statusNote}</span>${hasMedia ? `<button type="button" class="btn-secondary" style="padding:3px 8px;font-size:11px;" onclick="clearAttachments()">×</button>` : ""}</div>` : ""}
+        ${statusNote ? `<div class="muted" style="display:flex;justify-content:space-between;align-items:center;"><span>${escapeHtml(statusNote)}</span>${hasMedia ? `<button type="button" class="btn-secondary" style="padding:3px 8px;font-size:11px;" onclick="clearAttachments()">×</button>` : ""}</div>` : ""}
         <div class="composer-rect">
-          <textarea id="${textareaId}" class="rect-box" oninput="resizeRectBox(this)" placeholder="${placeholderText}"></textarea>
+          <textarea id="${escapeHtml(textareaId)}" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(placeholderText)}"></textarea>
           <div class="composer-toolbar">
             <div class="toolbar-tools">
-              <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('filePicker_${threadId}').click()">+</button>
-              <input id="filePicker_${threadId}" type="file" accept="image/*,.pdf,.doc,.docx,.txt" style="display:none;" onchange="handleAttachmentChosen(this)" />
-              <input id="camPicker_${threadId}" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleAttachmentChosen(this)" />
-              <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('camPicker_${threadId}').click()">${CAM_SVG}</button>
+              <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('filePicker_${escapeHtml(threadId)}').click()">+</button>
+              <input id="filePicker_${escapeHtml(threadId)}" type="file" accept="image/*,.pdf,.doc,.docx,.txt" style="display:none;" onchange="handleAttachmentChosen(this)" />
+              <input id="camPicker_${escapeHtml(threadId)}" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleAttachmentChosen(this)" />
+              <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('camPicker_${escapeHtml(threadId)}').click()">${CAM_SVG}</button>
               <button type="button" class="btn-secondary icon-btn ${state.isRecordingNow ? "recording" : ""}" onclick="toggleVoiceRecording()">${state.isRecordingNow ? STOP_SVG : MIC_SVG}</button>
               <button type="button" class="chip-toggle ${state.oneTimeMode ? "active" : ""}" onclick="state.oneTimeMode=!state.oneTimeMode;renderView();">1x ${state.oneTimeMode ? "✓" : ""}</button>
-              <button type="button" class="chip-toggle" onclick="polishComposerText('${textareaId}')">AI ✨</button>
+              <button type="button" class="chip-toggle" onclick="polishComposerText('${escapeHtml(textareaId)}')">AI ✨</button>
             </div>
-            <button type="button" class="btn-primary" style="padding:8px 16px;" onclick="sendRichMessage('${threadId}', '${textareaId}')">➤</button>
+            <button type="button" class="btn-primary" style="padding:8px 16px;" onclick="sendRichMessage('${escapeHtml(threadId)}', '${escapeHtml(textareaId)}')">➤</button>
           </div>
         </div>
       `;
@@ -2110,30 +2241,30 @@
           if (!alreadyConsumed) {
             mediaBlock = `
               <div style="margin-top:6px;">
-                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="event.stopPropagation();consumeOneTimeMsg('${m.id}')">1x</button>
+                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="event.stopPropagation();consumeOneTimeMsg('${escapeHtml(m.id)}')">1x</button>
               </div>
             `;
           }
         } else {
-          if (m.audioDataUrl) {
-            mediaBlock += `<div style="margin-top:6px;"><audio controls src="${m.audioDataUrl}" style="width:100%;height:34px;"></audio></div>`;
+          if (m.audioDataUrl && String(m.audioDataUrl).startsWith("data:audio")) {
+            mediaBlock += `<div style="margin-top:6px;"><audio controls src="${escapeHtml(m.audioDataUrl)}" style="width:100%;height:34px;"></audio></div>`;
           }
-          if (m.attachmentDataUrl && m.attachmentDataUrl.startsWith("data:image/")) {
-            mediaBlock += `<div style="margin-top:6px;"><img src="${m.attachmentDataUrl}" alt="${m.attachmentName || ""}" style="max-width:100%;border-radius:10px;max-height:200px;" /></div>`;
+          if (m.attachmentDataUrl && String(m.attachmentDataUrl).startsWith("data:image/")) {
+            mediaBlock += `<div style="margin-top:6px;"><img src="${escapeHtml(m.attachmentDataUrl)}" alt="${escapeHtml(m.attachmentName || "")}" style="max-width:100%;border-radius:10px;max-height:200px;" /></div>`;
           }
-          if (m.attachmentName && (!m.attachmentDataUrl || !m.attachmentDataUrl.startsWith("data:image/"))) {
-            mediaBlock += `<div class="muted" style="margin-top:4px;">${m.attachmentName}</div>`;
+          if (m.attachmentName && (!m.attachmentDataUrl || !String(m.attachmentDataUrl).startsWith("data:image/"))) {
+            mediaBlock += `<div class="muted" style="margin-top:4px;">${escapeHtml(m.attachmentName)}</div>`;
           }
         }
 
         return `
-          <div class="msg-item ${isPinned ? "pinned" : ""}" onclick="toggleSelectMsg('${m.id}')">
+          <div class="msg-item ${isPinned ? "pinned" : ""}" onclick="toggleSelectMsg('${escapeHtml(m.id)}')">
             <div class="msg-top">
               <div class="selectable-text">
                 ${isPinned ? '<span class="badge gold" style="margin-inline-end:6px;">PIN</span>' : ""}
                 ${isStarred ? '<span class="badge" style="margin-inline-end:6px;">★</span>' : ""}
                 ${isOneTime ? '<span class="badge gold" style="margin-inline-end:6px;">1x</span>' : ""}
-                <strong>${m.senderName || "SANAD"}:</strong> ${displayText}
+                <strong>${escapeHtml(m.senderName || "SANAD")}:</strong> ${escapeHtml(displayText)}
               </div>
               <span>${m.deliveryStatus === "delivered" ? "✓✓" : "✓"}</span>
             </div>
@@ -2141,17 +2272,17 @@
             <div class="msg-meta" onclick="event.stopPropagation()">
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="speakText(${JSON.stringify(displayText)})">🔊</button>
-                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(displayText)})">${tr("copyBtn")}</button>
+                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(displayText)})">${escapeHtml(tr("copyBtn"))}</button>
                 <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="showToast((${JSON.stringify(displayText)}).slice(0, 65))">AI</button>
               </div>
-              <span>${m.countryCode || state.countryCode}</span>
+              <span>${escapeHtml(m.countryCode || state.countryCode)}</span>
             </div>
             ${isSelected ? `
               <div class="msg-actions" onclick="event.stopPropagation()">
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="togglePinMsg('${m.id}')">PIN</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="toggleStarMsg('${m.id}')">★</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="deleteMessageFromMe('${m.id}')">×</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;color:var(--danger);" onclick="deleteMessageForBoth('${m.id}')">✕✕</button>
+                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="togglePinMsg('${escapeHtml(m.id)}')">PIN</button>
+                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="toggleStarMsg('${escapeHtml(m.id)}')">★</button>
+                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="deleteMessageFromMe('${escapeHtml(m.id)}')">×</button>
+                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;color:var(--danger);" onclick="deleteMessageForBoth('${escapeHtml(m.id)}')">✕✕</button>
               </div>
             ` : ""}
           </div>
@@ -2167,31 +2298,42 @@
 
       if (state.activeTab === "education") {
         const levels = ["basic", "prep", "secondary", "university", "research"];
+        const musnadConverted = toMusnadScript(state.musnadInputText);
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>${tr("eduTitle")}</span>
-              <span class="badge gold">${translateEduLevel(state.activeEduLevel)}</span>
+              <span>${escapeHtml(tr("eduTitle"))}</span>
+              <span class="badge gold">${escapeHtml(translateEduLevel(state.activeEduLevel))}</span>
             </div>
-            <div class="muted">${tr("eduDesc")}</div>
+            <div class="muted">${escapeHtml(tr("eduDesc"))}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               ${levels.map((lvl) => `
-                <button type="button" class="chip-toggle ${state.activeEduLevel === lvl ? "active" : ""}" onclick="state.activeEduLevel='${lvl}';renderView();">${translateEduLevel(lvl)}</button>
+                <button type="button" class="chip-toggle ${state.activeEduLevel === lvl ? "active" : ""}" onclick="state.activeEduLevel='${escapeHtml(lvl)}';renderView();">${escapeHtml(translateEduLevel(lvl))}</button>
               `).join("")}
             </div>
-            <input id="eduTopicInput" type="text" placeholder="${tr("eduTopicPh")}" />
+            <input id="eduTopicInput" type="text" placeholder="${escapeHtml(tr("eduTopicPh"))}" />
             <div class="composer-rect">
-              <textarea id="eduPromptInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${tr("eduPromptPh")}"></textarea>
+              <textarea id="eduPromptInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("eduPromptPh"))}"></textarea>
             </div>
-            <button type="button" class="btn-primary" onclick="submitEducationGuide()">${tr("eduSubmitBtn")}</button>
+            <button type="button" class="btn-primary" onclick="submitEducationGuide()">${escapeHtml(tr("eduSubmitBtn"))}</button>
+
+            <div class="card" style="background:var(--surface-2);box-shadow:none;margin-top:4px;">
+              <div class="card-title">
+                <span>${escapeHtml(tr("musnadTitle"))}</span>
+                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(musnadConverted)})">${escapeHtml(tr("copyBtn"))}</button>
+              </div>
+              <input type="text" value="${escapeHtml(state.musnadInputText)}" oninput="state.musnadInputText=this.value;document.getElementById('musnadPreviewOut').textContent=toMusnadScript(this.value)||'—';savePersistentState();" placeholder="${escapeHtml(tr("musnadPh"))}" />
+              <div id="musnadPreviewOut" class="musnad-box selectable-text">${escapeHtml(musnadConverted || "—")}</div>
+            </div>
+
             <div class="msg-list">
               ${state.educationNotes.map((n) => `
                 <div class="msg-item">
                   <div class="msg-top">
-                    <div><span class="badge">${n.levelLabel}</span> <strong>${n.topic}</strong></div>
-                    <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(n.body)})">${tr("copyBtn")}</button>
+                    <div><span class="badge">${escapeHtml(n.levelLabel)}</span> <strong>${escapeHtml(n.topic)}</strong></div>
+                    <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(n.body)})">${escapeHtml(tr("copyBtn"))}</button>
                   </div>
-                  <div class="selectable-text" style="margin-top:6px;white-space:pre-line;">${n.body}</div>
+                  <div class="selectable-text" style="margin-top:6px;white-space:pre-line;">${escapeHtml(n.body)}</div>
                 </div>
               `).join("") || '<div class="muted">—</div>'}
             </div>
@@ -2205,53 +2347,53 @@
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>${tabLabel("accounting_docs")}</span>
+              <span>${escapeHtml(tabLabel("accounting_docs"))}</span>
               <span class="badge gold">SHA-256</span>
             </div>
-            <div class="legal-note">${tr("docLegalNote")}</div>
+            <div class="legal-note">${escapeHtml(tr("docLegalNote"))}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="aiDocPrompt" type="text" placeholder="${tr("aiDocPromptPh")}" style="flex:1;min-width:200px;" />
-              <button type="button" class="btn-blue" onclick="autoFillDocumentWithAI()">${tr("aiAutoFill")}</button>
+              <input id="aiDocPrompt" type="text" placeholder="${escapeHtml(tr("aiDocPromptPh"))}" style="flex:1;min-width:200px;" />
+              <button type="button" class="btn-blue" onclick="autoFillDocumentWithAI()">${escapeHtml(tr("aiAutoFill"))}</button>
             </div>
             <div class="grid-2">
               <select id="docTypeSelect">
-                <option value="INVOICE">${translateDocType("INVOICE")}</option>
-                <option value="RECEIPT_VOUCHER">${translateDocType("RECEIPT_VOUCHER")}</option>
-                <option value="PAYMENT_VOUCHER">${translateDocType("PAYMENT_VOUCHER")}</option>
-                <option value="STOCK_RECEIPT">${translateDocType("STOCK_RECEIPT")}</option>
-                <option value="DEBT_NOTE">${translateDocType("DEBT_NOTE")}</option>
-                <option value="ORDER_DISPATCH">${translateDocType("ORDER_DISPATCH")}</option>
-                <option value="QUOTATION">${translateDocType("QUOTATION")}</option>
-                <option value="PROFORMA_INVOICE">${translateDocType("PROFORMA_INVOICE")}</option>
+                <option value="INVOICE">${escapeHtml(translateDocType("INVOICE"))}</option>
+                <option value="RECEIPT_VOUCHER">${escapeHtml(translateDocType("RECEIPT_VOUCHER"))}</option>
+                <option value="PAYMENT_VOUCHER">${escapeHtml(translateDocType("PAYMENT_VOUCHER"))}</option>
+                <option value="STOCK_RECEIPT">${escapeHtml(translateDocType("STOCK_RECEIPT"))}</option>
+                <option value="DEBT_NOTE">${escapeHtml(translateDocType("DEBT_NOTE"))}</option>
+                <option value="ORDER_DISPATCH">${escapeHtml(translateDocType("ORDER_DISPATCH"))}</option>
+                <option value="QUOTATION">${escapeHtml(translateDocType("QUOTATION"))}</option>
+                <option value="PROFORMA_INVOICE">${escapeHtml(translateDocType("PROFORMA_INVOICE"))}</option>
               </select>
-              <input id="docAmountInput" type="number" step="0.01" placeholder="${tr("docAmountPh")}" />
-              <input id="docIssuerInput" type="text" placeholder="${tr("docIssuerPh")}" />
-              <input id="docCounterInput" type="text" placeholder="${tr("docCounterPh")}" />
-              <input id="docCurrencyInput" type="text" value="USD" placeholder="${tr("docCurrencyPh")}" />
-              <input id="docIncotermInput" type="text" placeholder="${tr("docIncotermPh")}" />
+              <input id="docAmountInput" type="number" step="0.01" placeholder="${escapeHtml(tr("docAmountPh"))}" />
+              <input id="docIssuerInput" type="text" value="${escapeHtml(state.activeCard ? state.activeCard.cardNumber : "SND-100-8821")}" placeholder="${escapeHtml(tr("docIssuerPh"))}" />
+              <input id="docCounterInput" type="text" placeholder="${escapeHtml(tr("docCounterPh"))}" />
+              <input id="docCurrencyInput" type="text" value="USD" placeholder="${escapeHtml(tr("docCurrencyPh"))}" />
+              <input id="docIncotermInput" type="text" placeholder="${escapeHtml(tr("docIncotermPh"))}" />
             </div>
-            <button type="button" class="btn-primary" onclick="createLedgerDocument()">${tr("issueDoc")}</button>
+            <button type="button" class="btn-primary" onclick="createLedgerDocument()">${escapeHtml(tr("issueDoc"))}</button>
           </div>
 
           <div class="card">
             <div class="card-title">
-              <span>${tr("inventoryTitle")}</span>
-              <span class="badge">${tr("invValuePrefix")}: ${acc.inventoryValue.toFixed(2)} USD</span>
+              <span>${escapeHtml(tr("inventoryTitle"))}</span>
+              <span class="badge">${escapeHtml(tr("invValuePrefix"))}: ${acc.inventoryValue.toFixed(2)} USD</span>
             </div>
             <div class="grid-3">
-              <input id="invNameInput" type="text" placeholder="${tr("invNamePh")}" />
-              <input id="invQtyInput" type="number" step="1" placeholder="${tr("invQtyPh")}" />
-              <input id="invPriceInput" type="number" step="0.01" placeholder="${tr("invPricePh")}" />
+              <input id="invNameInput" type="text" placeholder="${escapeHtml(tr("invNamePh"))}" />
+              <input id="invQtyInput" type="number" step="1" placeholder="${escapeHtml(tr("invQtyPh"))}" />
+              <input id="invPriceInput" type="number" step="0.01" placeholder="${escapeHtml(tr("invPricePh"))}" />
             </div>
-            <button type="button" class="btn-blue" onclick="addInventoryItem()">${tr("addItemBtn")}</button>
+            <button type="button" class="btn-blue" onclick="addInventoryItem()">${escapeHtml(tr("addItemBtn"))}</button>
             <div class="msg-list">
               ${state.inventoryItems.map((it) => `
                 <div class="msg-item">
                   <div class="msg-top">
-                    <div><strong>${it.sku}</strong> — ${it.name}</div>
-                    <span class="badge">${it.qty}</span>
+                    <div><strong>${escapeHtml(it.sku)}</strong> — ${escapeHtml(it.name)}</div>
+                    <span class="badge">${escapeHtml(it.qty)}</span>
                   </div>
-                  <div class="muted" style="margin-top:4px;">${it.unitPrice.toFixed(2)} ${it.currency} • ${(it.qty * it.unitPrice).toFixed(2)} ${it.currency}</div>
+                  <div class="muted" style="margin-top:4px;">${it.unitPrice.toFixed(2)} ${escapeHtml(it.currency)} • ${(it.qty * it.unitPrice).toFixed(2)} ${escapeHtml(it.currency)}</div>
                 </div>
               `).join("")}
             </div>
@@ -2259,10 +2401,10 @@
 
           <div class="card">
             <div class="card-title">
-              <span>${tabLabel("accounting_docs")}</span>
+              <span>${escapeHtml(tabLabel("accounting_docs"))}</span>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="exportOneClickBundleJson()">${tr("exportJson")}</button>
-                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="printOneClickReportPdf()">${tr("exportPdf")}</button>
+                <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="exportOneClickBundleJson()">${escapeHtml(tr("exportJson"))}</button>
+                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="printOneClickReportPdf()">${escapeHtml(tr("exportPdf"))}</button>
               </div>
             </div>
             <div class="muted">
@@ -2273,22 +2415,22 @@
                 <div class="msg-item">
                   <div class="msg-top">
                     <div>
-                      <strong>${d.docId}</strong> — <span class="badge">${translateDocType(d.docType)}</span>
-                      <span class="badge gold">${translateStatus(d.lifecycleStatus)}</span>
+                      <strong>${escapeHtml(d.docId)}</strong> — <span class="badge">${escapeHtml(translateDocType(d.docType))}</span>
+                      <span class="badge gold">${escapeHtml(translateStatus(d.lifecycleStatus))}</span>
                     </div>
-                    <strong>${d.remainingBalance.toFixed(2)} ${d.currency}</strong>
+                    <strong>${d.remainingBalance.toFixed(2)} ${escapeHtml(d.currency)}</strong>
                   </div>
                   <div class="muted" style="margin-top:4px;">
-                    ${d.issuerId} ↔ ${d.counterpartyId} | ${d.incoterm} | ${d.originalAmount.toFixed(2)} | ${d.paidAmount.toFixed(2)} | ${d.creditAmount.toFixed(2)} | ${d.refundAmount.toFixed(2)}
+                    ${escapeHtml(d.issuerId)} ↔ ${escapeHtml(d.counterpartyId)} | ${escapeHtml(d.incoterm)} | ${d.originalAmount.toFixed(2)} | ${d.paidAmount.toFixed(2)} | ${d.creditAmount.toFixed(2)} | ${d.refundAmount.toFixed(2)}
                   </div>
                   <div class="msg-actions">
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${d.docId} | ${translateDocType(d.docType)} | ${d.remainingBalance.toFixed(2)} ${d.currency}`)})">${tr("copyBtn")}</button>
-                    ${d.approvalStatus !== "APPROVED" ? `<button type="button" class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="approveLedgerDoc('${d.docId}')">✓</button>` : ""}
+                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${d.docId} | ${translateDocType(d.docType)} | ${d.remainingBalance.toFixed(2)} ${d.currency}`)})">${escapeHtml(tr("copyBtn"))}</button>
+                    ${d.approvalStatus !== "APPROVED" ? `<button type="button" class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="approveLedgerDoc('${escapeHtml(d.docId)}')">✓ ${escapeHtml(tr("approveDocBtn"))}</button>` : ""}
                     ${!d.isProvisional ? `
-                      <input id="settleAmt_${d.docId}" type="number" step="0.01" placeholder="0.00" style="width:110px;padding:5px 8px;font-size:12px;" />
-                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'PAYMENT')">+</button>
-                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'CREDIT_NOTE')">-</button>
-                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'REFUND')">↩</button>
+                      <input id="settleAmt_${escapeHtml(d.docId)}" type="number" step="0.01" placeholder="0.00" style="width:110px;padding:5px 8px;font-size:12px;" />
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${escapeHtml(d.docId)}', 'PAYMENT')">+ ${escapeHtml(tr("payDocBtn"))}</button>
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${escapeHtml(d.docId)}', 'CREDIT_NOTE')">- ${escapeHtml(tr("creditDocBtn"))}</button>
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${escapeHtml(d.docId)}', 'REFUND')">↩ ${escapeHtml(tr("refundDocBtn"))}</button>
                     ` : ""}
                   </div>
                 </div>
@@ -2309,43 +2451,43 @@
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>${tabLabel("consultations")}</span>
+              <span>${escapeHtml(tabLabel("consultations"))}</span>
               <span class="badge gold">AI</span>
             </div>
-            <div class="legal-note">${tr("consultLegalNote")}</div>
+            <div class="legal-note">${escapeHtml(tr("consultLegalNote"))}</div>
             <div class="grid-3">
-              <button type="button" class="${isMedical ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='medical';renderView();">${tr("consultDoctorBtn")}</button>
-              <button type="button" class="${isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='legal';renderView();">${tr("consultLawyerBtn")}</button>
-              <button type="button" class="${isCommercial ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">${tr("consultCommercialBtn")}</button>
+              <button type="button" class="${isMedical ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='medical';renderView();">${escapeHtml(tr("consultDoctorBtn"))}</button>
+              <button type="button" class="${isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='legal';renderView();">${escapeHtml(tr("consultLawyerBtn"))}</button>
+              <button type="button" class="${isCommercial ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">${escapeHtml(tr("consultCommercialBtn"))}</button>
             </div>
 
             ${isMedical ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${medDeptCodes.map((code) => `
-                  <button type="button" class="chip-toggle ${state.activeMedicalDeptCode === code ? "active" : ""}" onclick="state.activeMedicalDeptCode='${code}';renderView();">${translateMedDept(code)}</button>
+                  <button type="button" class="chip-toggle ${state.activeMedicalDeptCode === code ? "active" : ""}" onclick="state.activeMedicalDeptCode='${escapeHtml(code)}';renderView();">${escapeHtml(translateMedDept(code))}</button>
                 `).join("")}
               </div>
             ` : isLegal ? `
-              <div class="muted">${tr("consultLegalDesc")}</div>
+              <div class="muted">${escapeHtml(tr("consultLegalDesc"))}</div>
             ` : `
-              <div class="muted">${tr("consultCommDesc")}</div>
+              <div class="muted">${escapeHtml(tr("consultCommDesc"))}</div>
             `}
 
-            <input id="consultTitleInput" type="text" placeholder="${isMedical ? currentDeptLabel : isLegal ? tr("consultLawyerBtn") : tr("consultCommercialBtn")}" />
+            <input id="consultTitleInput" type="text" placeholder="${escapeHtml(isMedical ? currentDeptLabel : isLegal ? tr("consultLawyerBtn") : tr("consultCommercialBtn"))}" />
             <div class="composer-rect">
-              <textarea id="consultDetailsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${tr("consultDetailsPh")}"></textarea>
+              <textarea id="consultDetailsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("consultDetailsPh"))}"></textarea>
             </div>
-            <button type="button" class="btn-blue" onclick="submitConsultation()">${tr("sendConsultBtn")}</button>
+            <button type="button" class="btn-blue" onclick="submitConsultation()">${escapeHtml(tr("sendConsultBtn"))}</button>
 
             <div class="msg-list">
               ${state.consultationsList.map((c) => `
                 <div class="msg-item">
                   <div class="msg-top">
-                    <div><span class="badge">${c.trackLabel}</span> <strong>${c.title}</strong></div>
-                    <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${c.title}\n${c.details}\n${c.aiGuidance}`)})">${tr("copyBtn")}</button>
+                    <div><span class="badge">${escapeHtml(c.trackLabel)}</span> <strong>${escapeHtml(c.title)}</strong></div>
+                    <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${c.title}\n${c.details}\n${c.aiGuidance}`)})">${escapeHtml(tr("copyBtn"))}</button>
                   </div>
-                  <div class="selectable-text" style="margin-top:6px;">${c.details}</div>
-                  <div class="muted selectable-text" style="margin-top:6px;">${c.aiGuidance}</div>
+                  <div class="selectable-text" style="margin-top:6px;">${escapeHtml(c.details)}</div>
+                  <div class="muted selectable-text" style="margin-top:6px;">${escapeHtml(c.aiGuidance)}</div>
                 </div>
               `).join("") || '<div class="muted">—</div>'}
             </div>
@@ -2358,31 +2500,31 @@
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>${tr("householdTitle")}</span>
-              <span class="badge gold">${tabLabel("business")}</span>
+              <span>${escapeHtml(tr("householdTitle"))}</span>
+              <span class="badge gold">${escapeHtml(tabLabel("business"))}</span>
             </div>
-            <div class="muted">${tr("householdDesc")}</div>
+            <div class="muted">${escapeHtml(tr("householdDesc"))}</div>
             <div class="grid-2">
-              <input id="famNameInput" type="text" placeholder="${tr("householdNamePh")}" />
-              <input id="famByInput" type="text" placeholder="${tr("householdByPh")}" />
+              <input id="famNameInput" type="text" placeholder="${escapeHtml(tr("householdNamePh"))}" />
+              <input id="famByInput" type="text" placeholder="${escapeHtml(tr("householdByPh"))}" />
             </div>
             <div class="composer-rect">
-              <textarea id="famItemsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${tr("householdItemsPh")}"></textarea>
+              <textarea id="famItemsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("householdItemsPh"))}"></textarea>
             </div>
-            <button type="button" class="btn-primary" onclick="addFamilyRequest()">${tr("addFamilyReqBtn")}</button>
+            <button type="button" class="btn-primary" onclick="addFamilyRequest()">${escapeHtml(tr("addFamilyReqBtn"))}</button>
             <div class="msg-list">
               ${state.familyRequests.map((r) => `
                 <div class="msg-item">
                   <div class="msg-top">
-                    <div><strong>${r.familyName}</strong> — <span class="badge">${r.requestedBy}</span></div>
-                    <span class="badge gold">${translateStatus(r.status)}</span>
+                    <div><strong>${escapeHtml(r.familyName)}</strong> — <span class="badge">${escapeHtml(r.requestedBy)}</span></div>
+                    <span class="badge gold">${escapeHtml(translateStatus(r.status))}</span>
                   </div>
-                  <div class="selectable-text" style="margin-top:6px;">${r.itemsText}</div>
+                  <div class="selectable-text" style="margin-top:6px;">${escapeHtml(r.itemsText)}</div>
                   <div class="msg-actions">
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="advanceFamilyRequestStatus('${r.id}')">${tr("updateStatusBtn")}</button>
-                    <button type="button" class="btn-blue" style="padding:4px 9px;font-size:11.5px;" onclick="exportHouseholdPdf('${r.id}')">${tr("exportHouseholdPdfBtn")}</button>
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="shareHouseholdList('${r.id}')">${tr("shareHouseholdBtn")}</button>
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${r.familyName}: ${r.itemsText}`)})">${tr("copyBtn")}</button>
+                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="advanceFamilyRequestStatus('${escapeHtml(r.id)}')">${escapeHtml(tr("updateStatusBtn"))}</button>
+                    <button type="button" class="btn-blue" style="padding:4px 9px;font-size:11.5px;" onclick="exportHouseholdPdf('${escapeHtml(r.id)}')">${escapeHtml(tr("exportHouseholdPdfBtn"))}</button>
+                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="shareHouseholdList('${escapeHtml(r.id)}')">${escapeHtml(tr("shareHouseholdBtn"))}</button>
+                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${r.familyName}: ${r.itemsText}`)})">${escapeHtml(tr("copyBtn"))}</button>
                   </div>
                 </div>
               `).join("")}
@@ -2390,39 +2532,39 @@
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${tr("marketsTitle")}</span><span class="badge gold">${tr("marketsTitle")}</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("marketsTitle"))}</span><span class="badge gold">${escapeHtml(tr("marketsTitle"))}</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="agroRegion" type="text" placeholder="${country.name}" style="flex:1;min-width:160px;" />
+              <input id="agroRegion" type="text" placeholder="${escapeHtml(country.name)}" style="flex:1;min-width:160px;" />
               <button type="button" class="btn-blue" onclick="loadMarketsAndWeather()">↻</button>
             </div>
-            <div id="marketWeatherResult" class="msg-item muted selectable-text">${tr("marketsItems")}</div>
+            <div id="marketWeatherResult" class="msg-item muted selectable-text">${escapeHtml(tr("marketsItems"))}</div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${tr("mobilityTitle")}</span><span class="badge">${tr("mobTypeFlight")}</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("mobilityTitle"))}</span><span class="badge">${escapeHtml(tr("mobTypeFlight"))}</span></div>
             <div class="grid-2">
               <select id="mobType">
-                <option value="flight">${tr("mobTypeFlight")}</option>
-                <option value="hajj">${tr("mobTypeHajj")}</option>
-                <option value="umrah">${tr("mobTypeUmrah")}</option>
-                <option value="ride_sanad">${tr("mobTypeRide")}</option>
+                <option value="flight">${escapeHtml(tr("mobTypeFlight"))}</option>
+                <option value="hajj">${escapeHtml(tr("mobTypeHajj"))}</option>
+                <option value="umrah">${escapeHtml(tr("mobTypeUmrah"))}</option>
+                <option value="ride_sanad">${escapeHtml(tr("mobTypeRide"))}</option>
               </select>
-              <input id="mobPickup" type="text" placeholder="${tr("mobFromPh")}" />
-              <input id="mobDropoff" type="text" placeholder="${tr("mobToPh")}" />
-              <input id="mobNotes" type="text" placeholder="${tr("mobNotesPh")}" />
+              <input id="mobPickup" type="text" placeholder="${escapeHtml(tr("mobFromPh"))}" />
+              <input id="mobDropoff" type="text" placeholder="${escapeHtml(tr("mobToPh"))}" />
+              <input id="mobNotes" type="text" placeholder="${escapeHtml(tr("mobNotesPh"))}" />
             </div>
-            <button type="button" class="btn-primary" onclick="bookMobility()">${tr("mobSendBtn")}</button>
+            <button type="button" class="btn-primary" onclick="bookMobility()">${escapeHtml(tr("mobSendBtn"))}</button>
             <div class="muted">${state.mobilityBookings.length}</div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${tr("faxTitle")}</span><span class="badge">PDF</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("faxTitle"))}</span><span class="badge">PDF</span></div>
             <div class="grid-2">
-              <input id="faxTo" type="text" placeholder="${tr("faxToPh")}" />
-              <input id="faxSubject" type="text" placeholder="${tr("faxSubjectPh")}" />
-              <input id="faxDoc" type="text" placeholder="${tr("faxFilePh")}" />
+              <input id="faxTo" type="text" placeholder="${escapeHtml(tr("faxToPh"))}" />
+              <input id="faxSubject" type="text" placeholder="${escapeHtml(tr("faxSubjectPh"))}" />
+              <input id="faxDoc" type="text" placeholder="${escapeHtml(tr("faxFilePh"))}" />
             </div>
-            <button type="button" class="btn-blue" onclick="sendSanadFax()">${tr("faxSendBtn")}</button>
+            <button type="button" class="btn-blue" onclick="sendSanadFax()">${escapeHtml(tr("faxSendBtn"))}</button>
             <div class="muted">${state.docFaxes.length}</div>
           </div>
         `;
@@ -2437,15 +2579,15 @@
 
           <div class="card">
             <div class="card-title">
-              <span>${tabLabel("subscription")}</span>
+              <span>${escapeHtml(tabLabel("subscription"))}</span>
               <span class="badge gold" id="otpTimerLabel">05:00</span>
             </div>
             <input id="fullNameInput" type="text" placeholder="..." />
             <div class="grid-2">
-              <select id="countrySelect" onchange="state.countryCode=this.value;renderView();">
-                ${COUNTRIES.map((c) => `<option value="${c.code}" ${c.code === state.countryCode ? "selected" : ""}>${c.name} (${c.code}) ${c.dial}</option>`).join("")}
+              <select id="countrySelect" onchange="state.countryCode=this.value;savePersistentState();renderView();">
+                ${COUNTRIES.map((c) => `<option value="${escapeHtml(c.code)}" ${c.code === state.countryCode ? "selected" : ""}>${escapeHtml(c.name)} (${escapeHtml(c.code)}) ${escapeHtml(c.dial)}</option>`).join("")}
               </select>
-              <input id="subPhone" type="text" placeholder="${country.dial}..." />
+              <input id="subPhone" type="text" placeholder="${escapeHtml(country.dial)}..." />
             </div>
             <input id="subEmail" type="email" placeholder="email@example.com" />
             ${renderTierSelectorHtml()}
@@ -2473,7 +2615,7 @@
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>${tabLabel("messages")}</span>
+              <span>${escapeHtml(tabLabel("messages"))}</span>
               <div style="display:flex;gap:6px;align-items:center;">
                 <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="quickJumpCall('audio')">📞</button>
                 <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="quickJumpCall('video')">🎥</button>
@@ -2492,17 +2634,17 @@
         const gMsgs = state.messages.filter((m) => m.threadId === "groups");
         view.innerHTML = hintHtml + `
           <div class="card">
-            <div class="card-title"><span>${tabLabel("groups")}</span><span class="badge">E2EE</span></div>
+            <div class="card-title"><span>${escapeHtml(tabLabel("groups"))}</span><span class="badge">E2EE</span></div>
             <div class="grid-2">
               <input id="newGroupName" type="text" placeholder="..." />
               <select id="newChannelKind">
-                <option value="group">${tabLabel("groups")}</option>
-                <option value="channel">${tabLabel("groups")}</option>
+                <option value="group">${escapeHtml(tabLabel("groups"))}</option>
+                <option value="channel">${escapeHtml(tabLabel("groups"))}</option>
               </select>
             </div>
             <button type="button" class="btn-blue" onclick="createNewGroup()">+</button>
             <select id="groupSelect" onchange="state.activeGroupName=this.value;renderView();">
-              ${state.groupsList.map((g) => `<option value="${g}" ${g === state.activeGroupName ? "selected" : ""}>${g}</option>`).join("")}
+              ${state.groupsList.map((g) => `<option value="${escapeHtml(g)}" ${g === state.activeGroupName ? "selected" : ""}>${escapeHtml(g)}</option>`).join("")}
             </select>
             <div class="msg-list">${renderMessagesListHtml(gMsgs)}</div>
             ${renderComposerHtml("groups", "groupMsgInput", tr("groupPlaceholder"))}
@@ -2515,7 +2657,7 @@
         const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
         view.innerHTML = hintHtml + `
           <div class="card">
-            <div class="card-title"><span>${tabLabel("closed_rooms")}</span><span class="badge gold">${tierSpec.roomCap || 100}</span></div>
+            <div class="card-title"><span>${escapeHtml(tabLabel("closed_rooms"))}</span><span class="badge gold">${escapeHtml(tierSpec.roomCap || 100)}</span></div>
             <div class="grid-2">
               <input id="roomTitleInput" type="text" placeholder="..." />
               <select id="roomRecPolicy">
@@ -2528,8 +2670,8 @@
             <div class="msg-list">
               ${state.closedRooms.map((r) => `
                 <div class="msg-item">
-                  <div><strong>${r.title}</strong> — <span class="badge">${r.recordingPolicy}</span></div>
-                  <div class="msg-meta"><span>${r.capacity || 100}</span><span>E2EE</span></div>
+                  <div><strong>${escapeHtml(r.title)}</strong> — <span class="badge">${escapeHtml(r.recordingPolicy)}</span></div>
+                  <div class="msg-meta"><span>${escapeHtml(r.capacity || 100)}</span><span>E2EE</span></div>
                 </div>
               `).join("") || '<div class="muted">—</div>'}
             </div>
@@ -2542,42 +2684,46 @@
         const isVideo = state.callKind === "video";
         const targetVal = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || "SN1-YE-88142910";
         const showStage = isVideo && state.callActive;
+        const recBadgeText = state.callRecordingActive
+          ? `${tr("stopRecordBtn")} (${String(Math.floor(state.callRecordedSeconds / 60)).padStart(2, "0")}:${String(state.callRecordedSeconds % 60).padStart(2, "0")})`
+          : tr("recordCallBtn");
+
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>${tabLabel("calls")}</span>
+              <span>${escapeHtml(tabLabel("calls"))}</span>
               <span class="badge">9:16</span>
             </div>
 
             <div class="call-mode-bar">
               <button type="button" class="call-mode-btn ${!isVideo ? "selected" : ""}" onclick="selectCallKind('audio')">
                 <span>📞</span>
-                <span>${tr("voiceCallBtn")}</span>
+                <span>${escapeHtml(tr("voiceCallBtn"))}</span>
               </button>
               <button type="button" class="call-mode-btn ${isVideo ? "selected" : ""}" onclick="selectCallKind('video')">
                 <span>🎥</span>
-                <span>${tr("videoCallBtn")}</span>
+                <span>${escapeHtml(tr("videoCallBtn"))}</span>
               </button>
             </div>
 
             <div class="grid-3">
               <button type="button" class="chip-toggle ${state.groupCallMode ? "active" : ""}" onclick="state.groupCallMode=!state.groupCallMode;renderView();">
-                ${tr("groupCallBtn")} ${state.groupCallMode ? "✓" : ""}
+                ${escapeHtml(tr("groupCallBtn"))} ${state.groupCallMode ? "✓" : ""}
               </button>
               <button type="button" class="chip-toggle ${state.roomCallMode ? "active" : ""}" onclick="state.roomCallMode=!state.roomCallMode;renderView();">
-                ${tr("roomCallBtn")} ${state.roomCallMode ? "✓" : ""}
+                ${escapeHtml(tr("roomCallBtn"))} ${state.roomCallMode ? "✓" : ""}
               </button>
               <button type="button" class="chip-toggle ${state.liveRelayActive ? "active" : ""}" onclick="state.liveRelayActive=!state.liveRelayActive;renderView();">
-                ${tr("liveRelayBtn")} ${state.liveRelayActive ? "✓" : ""}
+                ${escapeHtml(tr("liveRelayBtn"))} ${state.liveRelayActive ? "✓" : ""}
               </button>
             </div>
 
-            <input id="callTarget" type="text" value="${targetVal}" placeholder="SN1-YE-88142910" />
+            <input id="callTarget" type="text" value="${escapeHtml(targetVal)}" placeholder="SN1-YE-88142910" />
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-primary" onclick="sendCallSignal('start')">${tr("startCallBtn")}</button>
-              <button type="button" class="btn-secondary" onclick="toggleCallRecording()">${state.callRecordingActive ? tr("stopRecordBtn") : tr("recordCallBtn")}</button>
-              <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">${tr("endCallBtn")}</button>
+              <button type="button" class="btn-primary" onclick="sendCallSignal('start')">${escapeHtml(tr("startCallBtn"))}</button>
+              <button type="button" class="btn-secondary" onclick="toggleCallRecording()">${escapeHtml(recBadgeText)}</button>
+              <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">${escapeHtml(tr("endCallBtn"))}</button>
             </div>
 
             ${showStage ? `
@@ -2586,12 +2732,12 @@
                 <div class="call-stage-overlay">
                   <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                     <span class="call-stage-pill">9:16</span>
-                    ${state.liveRelayActive ? `<span class="call-stage-pill">${tr("liveRelayBtn")}</span>` : ""}
+                    ${state.liveRelayActive ? `<span class="call-stage-pill">${escapeHtml(tr("liveRelayBtn"))}</span>` : ""}
                   </div>
                   <div class="call-stage-center">
-                    <div style="font-weight:900;font-size:15px;">${targetVal}</div>
+                    <div style="font-weight:900;font-size:15px;">${escapeHtml(targetVal)}</div>
                     <div style="font-size:12px;opacity:0.92;margin-top:3px;">
-                      ${state.roomCallMode ? tr("roomCallBtn") : state.groupCallMode ? tr("groupCallBtn") : tr("videoCallBtn")}
+                      ${escapeHtml(state.roomCallMode ? tr("roomCallBtn") : state.groupCallMode ? tr("groupCallBtn") : tr("videoCallBtn"))}
                     </div>
                   </div>
                   <div></div>
@@ -2600,7 +2746,7 @@
             ` : ""}
 
             <div id="callStatus" class="msg-item muted">
-              ${state.callStatusMsg || (state.callActive ? tr("callStartedStatus") : "—")}
+              ${escapeHtml(state.callStatusMsg || (state.callActive ? tr("callStartedStatus") : "—"))}
             </div>
           </div>
         `;
@@ -2614,8 +2760,8 @@
       if (state.activeTab === "sanad_ai") {
         view.innerHTML = hintHtml + `
           <div class="card">
-            <div class="card-title"><span>${tabLabel("sanad_ai")}</span><span class="badge gold">AI</span></div>
-            <div id="sanadAiOutput" class="msg-item muted selectable-text">${tabLabel("sanad_ai")}</div>
+            <div class="card-title"><span>${escapeHtml(tabLabel("sanad_ai"))}</span><span class="badge gold">AI</span></div>
+            <div id="sanadAiOutput" class="msg-item muted selectable-text">${escapeHtml(tabLabel("sanad_ai"))}</div>
             ${renderComposerHtml("sanad_ai", "sanadAiInput", tr("aiPlaceholder"))}
           </div>
         `;
@@ -2627,66 +2773,66 @@
         const activeCountry = state.activeCard ? state.activeCard.countryCode : country.code;
         view.innerHTML = hintHtml + `
           <div class="card">
-            <div class="card-title"><span>${tr("dockOrderTitle")}</span><span class="badge gold">${state.dockIds.length}</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("dockOrderTitle"))}</span><span class="badge gold">${state.dockIds.length}/7</span></div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               ${state.dockIds.map((id, i) => `
                 <div class="dock-order-row">
-                  <strong>${i + 1}. ${tabLabel(id)}</strong>
+                  <strong>${i + 1}. ${escapeHtml(tabLabel(id))}</strong>
                   <div style="display:flex;gap:5px;">
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveDockSection('${id}', -1)">↑</button>
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveDockSection('${id}', 1)">↓</button>
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="toggleDockSection('${id}')">×</button>
+                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveDockSection('${escapeHtml(id)}', -1)">↑</button>
+                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveDockSection('${escapeHtml(id)}', 1)">↓</button>
+                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="toggleDockSection('${escapeHtml(id)}')">×</button>
                   </div>
                 </div>
               `).join("")}
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
               ${ALL_SECTION_IDS.filter((id) => !state.dockIds.includes(id)).map((id) => `
-                <button type="button" class="chip-toggle" onclick="toggleDockSection('${id}')">+ ${tabLabel(id)}</button>
+                <button type="button" class="chip-toggle" onclick="toggleDockSection('${escapeHtml(id)}')">+ ${escapeHtml(tabLabel(id))}</button>
               `).join("")}
             </div>
             <div>
-              <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="resetDefaultDock()">${tr("dockResetBtn")}</button>
+              <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="resetDefaultDock()">${escapeHtml(tr("dockResetBtn"))}</button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${tr("themeTitle")}</span><span class="badge">${state.themeMode}</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("themeTitle"))}</span><span class="badge">${escapeHtml(state.themeMode)}</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="${state.themeMode === "auto" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('auto')">${tr("themeAuto")}</button>
-              <button type="button" class="${state.themeMode === "light" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('light')">${tr("themeLight")}</button>
-              <button type="button" class="${state.themeMode === "dark" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('dark')">${tr("themeDark")}</button>
+              <button type="button" class="${state.themeMode === "auto" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('auto')">${escapeHtml(tr("themeAuto"))}</button>
+              <button type="button" class="${state.themeMode === "light" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('light')">${escapeHtml(tr("themeLight"))}</button>
+              <button type="button" class="${state.themeMode === "dark" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('dark')">${escapeHtml(tr("themeDark"))}</button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${tr("simTitle")}</span><span class="badge">${activeCountry}</span></div>
-            <div class="muted"><strong>${currentCardNum}</strong></div>
+            <div class="card-title"><span>${escapeHtml(tr("simTitle"))}</span><span class="badge">${escapeHtml(activeCountry)}</span></div>
+            <div class="muted"><strong>${escapeHtml(currentCardNum)}</strong></div>
             <div style="display:flex;gap:8px;">
               <select id="cardSwitchSelect">
-                ${state.savedCards.map((c) => `<option value="${c}" ${state.activeCard && state.activeCard.cardNumber === c ? "selected" : ""}>${c}</option>`).join("")}
+                ${state.savedCards.map((c) => `<option value="${escapeHtml(c)}" ${state.activeCard && state.activeCard.cardNumber === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
               </select>
               <button type="button" class="btn-primary" onclick="switchCardFromSettings()">✓</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('online')">${tr("online")}</button>
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('stealth')">${tr("stealth")}</button>
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('offline')">${tr("offline")}</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('online')">${escapeHtml(tr("online"))}</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('stealth')">${escapeHtml(tr("stealth"))}</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('offline')">${escapeHtml(tr("offline"))}</button>
               <button type="button" class="btn-blue" onclick="refreshAllState()">↻</button>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${tr("weatherPrayerTitle")}</span><span class="badge">${country.name}</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("weatherPrayerTitle"))}</span><span class="badge">${escapeHtml(country.name)}</span></div>
             <div class="grid-2">
-              <input id="agroSeason" type="text" placeholder="${country.name}" />
+              <input id="agroSeason" type="text" placeholder="${escapeHtml(country.name)}" />
               <button type="button" class="btn-secondary" onclick="loadAgroPrayer()">↻</button>
             </div>
-            <div id="agroResult" class="muted">${state.agroPrayer ? JSON.stringify(state.agroPrayer.prayerSchedule) : "—"}</div>
+            <div id="agroResult" class="muted">${escapeHtml(state.agroPrayer ? JSON.stringify(state.agroPrayer.prayerSchedule) : "—")}</div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${tr("supportTitle")}</span><span class="badge gold">24/7</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("supportTitle"))}</span><span class="badge gold">24/7</span></div>
             <input id="supportTicketInput" type="text" placeholder="..." />
             <button type="button" class="btn-blue" onclick="sendSupportTicket()">➤</button>
             <div id="supportStatus" class="muted">—</div>
@@ -2710,6 +2856,7 @@
         topic: title,
         body
       });
+      savePersistentState();
       bumpBadge("education", 1);
       renderView();
       showToast("✓");
@@ -2751,6 +2898,7 @@
         aiGuidance,
         timeLabel: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       });
+      savePersistentState();
       bumpBadge("consultations", 1);
       renderView();
     }
@@ -2763,6 +2911,7 @@
         clearInterval(callTimerInterval);
         callTimerInterval = setInterval(() => {
           state.callRecordedSeconds += 1;
+          if (state.activeTab === "calls") renderView();
         }, 1000);
         renderView();
       } else {
@@ -2857,6 +3006,7 @@
       if (!state.savedCards.includes(state.activeCard.cardNumber)) state.savedCards.push(state.activeCard.cardNumber);
       state.connected = true;
       applySignalUI();
+      savePersistentState();
       document.getElementById("subResult").textContent = state.activeCard.cardNumber;
     }
 
@@ -2922,7 +3072,7 @@
         const out = document.getElementById("sanadAiOutput");
         if (out) {
           const summary = text ? text : (state.attachedFileName || "✓");
-          out.innerHTML = `<div class="selectable-text">${summary}</div>`;
+          out.innerHTML = `<div class="selectable-text">${escapeHtml(summary)}</div>`;
         }
         if (input) { input.value = ""; resizeRectBox(input); }
         clearAttachments();
@@ -2944,6 +3094,7 @@
       };
 
       state.messages.push(localMsg);
+      savePersistentState();
       if (input) { input.value = ""; resizeRectBox(input); }
       state.recordedAudioUrl = null;
       state.attachedFileName = null;
@@ -2975,6 +3126,7 @@
       const recordingPolicy = document.getElementById("roomRecPolicy").value;
       const ownerCard = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
       state.closedRooms.unshift({ title, recordingPolicy, capacity: tierSpec.roomCap || 100 });
+      savePersistentState();
       document.getElementById("roomTitleInput").value = "";
       bumpBadge("closed_rooms", 1);
       renderView();
@@ -3104,6 +3256,7 @@
       state.activeCard = { cardNumber, countryCode: state.countryCode, subscriberName: cardNumber };
       state.connected = true;
       applySignalUI();
+      savePersistentState();
       renderView();
     }
 
@@ -3116,11 +3269,16 @@
         if (data.ok) {
           if (Array.isArray(data.closedRooms) && data.closedRooms.length) state.closedRooms = data.closedRooms;
           if (Array.isArray(data.messages) && data.messages.length) {
+            const existingIds = new Set(state.messages.map((m) => m.id));
+            let newlyAddedFromServer = 0;
+            data.messages.forEach((m) => {
+              if (!existingIds.has(m.id)) newlyAddedFromServer += 1;
+            });
             const serverIds = new Set(data.messages.map((m) => m.id));
             const locals = state.messages.filter((m) => !serverIds.has(m.id));
-            const prevCount = state.messages.length;
             state.messages = [...data.messages, ...locals];
-            if (state.messages.length > prevCount) bumpBadge("messages", state.messages.length - prevCount);
+            savePersistentState();
+            if (newlyAddedFromServer > 0) bumpBadge("messages", newlyAddedFromServer);
           }
           if (Array.isArray(data.docFaxes) && data.docFaxes.length) state.docFaxes = data.docFaxes;
           if (Array.isArray(data.mobilityBookings) && data.mobilityBookings.length) state.mobilityBookings = data.mobilityBookings;
@@ -3228,6 +3386,7 @@
     window.addEventListener("online", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
     window.addEventListener("offline", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
 
+    loadPersistentState();
     applyThemeMode();
     detectLocaleCountry();
     applyChromeLanguage();

@@ -17,8 +17,8 @@
       --accent-soft: rgba(11, 122, 133, 0.13);
       --accent-2: #176699;
       --gold: #a66b0e;
-      --danger: #b83737;
-      --live-green: #169c4b;
+      --danger: #c62828;
+      --live-green: #15803d;
       --shadow: 0 5px 18px rgba(9, 29, 40, 0.06);
       --font: "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
@@ -34,7 +34,7 @@
       --accent-soft: rgba(33, 168, 181, 0.18);
       --accent-2: #4da6df;
       --gold: #e6ae47;
-      --danger: #e56a6a;
+      --danger: #ef4444;
       --live-green: #22c55e;
       --shadow: 0 6px 22px rgba(0, 0, 0, 0.38);
     }
@@ -61,7 +61,7 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 106px;
+      padding-bottom: 92px;
     }
     .topbar {
       position: sticky;
@@ -70,22 +70,22 @@
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       box-shadow: var(--shadow);
-      padding: 7px 10px;
+      padding: 8px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 5px;
+      gap: 6px;
     }
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       min-width: 0;
       flex: 1 1 auto;
     }
     .brand-title {
       font-weight: 900;
-      font-size: 15.5px;
+      font-size: 16px;
       color: var(--accent);
       letter-spacing: 0.3px;
       flex-shrink: 0;
@@ -93,17 +93,17 @@
     .signal-pill {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      font-size: 10.5px;
+      gap: 5px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 2px 8px;
+      padding: 3px 8px;
       border-radius: 999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 150px;
+      max-width: 145px;
     }
     .dot {
       width: 7px;
@@ -123,82 +123,53 @@
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 5px;
       flex-shrink: 0;
     }
     .pill-btn {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 4px 8px;
+      padding: 4px 9px;
       border-radius: 999px;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 700;
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       white-space: nowrap;
     }
-    /* زر راديو صغير مدمج: أخضر عند التشغيل وأحمر عند الإيقاف دون أي عنصر عائم */
+    /* علامة راديو مدمجة صغيرة: حمراء عند الإيقاف وخضراء عند التشغيل دون نافذة كبيرة */
     .radio-mini-btn {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 3px 7px;
+      gap: 5px;
+      padding: 4px 8px;
       border-radius: 999px;
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 800;
       line-height: 1.2;
-      border: 1px solid rgba(184, 55, 55, 0.45);
-      background: rgba(184, 55, 55, 0.12);
+      border: 1px solid rgba(198, 40, 40, 0.45);
+      background: rgba(198, 40, 40, 0.12);
       color: var(--danger);
       white-space: nowrap;
     }
     .radio-mini-btn.active-radio {
-      background: rgba(22, 156, 75, 0.16);
+      background: rgba(21, 128, 61, 0.15);
       color: var(--live-green);
-      border-color: rgba(22, 156, 75, 0.55);
+      border-color: rgba(21, 128, 61, 0.55);
     }
     .radio-led {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--danger);
-      box-shadow: 0 0 4px var(--danger);
+      box-shadow: 0 0 5px var(--danger);
       flex-shrink: 0;
     }
     .radio-mini-btn.active-radio .radio-led {
       background: var(--live-green);
-      box-shadow: 0 0 5px var(--live-green);
-    }
-
-    .instant-strip {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      padding: 7px 12px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-    }
-    .instant-strip::-webkit-scrollbar { display: none; }
-    .jump-chip {
-      flex: 0 0 auto;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    .jump-chip.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      border-color: var(--accent);
+      box-shadow: 0 0 6px var(--live-green);
     }
 
     select, input, textarea, button { font-family: var(--font); font-size: 14px; }
@@ -235,23 +206,6 @@
       flex-direction: column;
       gap: 12px;
       touch-action: pan-y;
-      will-change: transform, opacity;
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-    }
-    .main-view.dragging { transition: none; }
-    .swipe-hint-banner {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      background: var(--accent);
-      color: #ffffff;
-      font-size: 12px;
-      font-weight: 800;
-      padding: 5px 12px;
-      border-radius: 999px;
-      align-self: center;
-      box-shadow: var(--shadow);
     }
     .card {
       background: var(--surface);
@@ -308,7 +262,7 @@
       white-space: nowrap;
     }
     .badge.gold { background: rgba(166, 107, 14, 0.16); color: var(--gold); }
-    .badge.green { background: rgba(22, 156, 75, 0.15); color: var(--live-green); }
+    .badge.green { background: rgba(21, 128, 61, 0.15); color: var(--live-green); }
 
     .msg-list {
       display: flex;
@@ -384,7 +338,6 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .composer-rect:focus-within {
       border-color: var(--accent);
@@ -433,14 +386,14 @@
       font-size: 16px;
     }
     .icon-btn.recording {
-      background: rgba(184, 55, 55, 0.18);
+      background: rgba(198, 40, 40, 0.18);
       border-color: var(--danger);
       color: var(--danger);
     }
     .chip-toggle {
-      padding: 5px 9px;
+      padding: 5px 10px;
       border-radius: 10px;
-      font-size: 11.5px;
+      font-size: 12px;
       font-weight: 700;
       background: var(--surface);
       color: var(--muted);
@@ -454,7 +407,7 @@
 
     .touch-menu-panel {
       position: fixed;
-      bottom: 76px;
+      bottom: 72px;
       left: 10px;
       right: 10px;
       max-width: 800px;
@@ -481,7 +434,7 @@
       z-index: 30;
       background: var(--surface);
       border-top: 1px solid var(--border);
-      padding: 10px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      padding: 9px 8px calc(8px + env(safe-area-inset-bottom, 0px));
       width: 100%;
     }
     .touch-dock {
@@ -491,10 +444,8 @@
       display: flex;
       gap: 7px;
       overflow-x: auto;
-      overflow-y: visible;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
-      padding-top: 4px;
     }
     .touch-dock::-webkit-scrollbar { display: none; }
     .tab-btn {
@@ -516,24 +467,23 @@
     }
     .notif-badge {
       position: absolute;
-      top: -6px;
-      inset-inline-end: -3px;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
+      top: -5px;
+      inset-inline-end: -2px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
       border-radius: 999px;
       background: var(--danger);
       color: #ffffff;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 800;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
     }
     .toast {
       position: fixed;
-      top: 96px;
+      top: 64px;
       left: 50%;
       transform: translateX(-50%);
       background: var(--surface);
@@ -547,57 +497,36 @@
       z-index: 50;
       display: none;
     }
-    .call-stage-916 {
+    /* عرض فيديو نظيف بدون تغطية الوجه */
+    .call-stage-clean {
       position: relative;
       width: 100%;
       max-width: 340px;
       aspect-ratio: 9 / 16;
-      max-height: 460px;
+      max-height: 450px;
       margin: 0 auto;
-      border-radius: 22px;
+      border-radius: 20px;
       overflow: hidden;
-      background: linear-gradient(160deg, #0c3949 0%, #13586c 55%, #092633 100%);
+      background: #0d2b36;
       border: 2px solid var(--accent);
       box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 14px;
-      color: #ffffff;
     }
-    video.call-preview-916 {
-      position: absolute;
-      inset: 0;
+    video.call-preview-clean {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      z-index: 1;
+      display: block;
     }
-    .call-stage-overlay {
-      position: relative;
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      height: 100%;
-      pointer-events: none;
-    }
-    .call-stage-pill {
-      align-self: flex-start;
+    .call-corner-tag {
+      position: absolute;
+      top: 10px;
+      inset-inline-start: 10px;
       background: rgba(9, 29, 40, 0.72);
-      backdrop-filter: blur(6px);
-      padding: 4px 10px;
+      color: #ffffff;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
-    }
-    .call-stage-center {
-      text-align: center;
-      background: rgba(9, 29, 40, 0.62);
-      backdrop-filter: blur(6px);
-      padding: 12px 14px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
     }
     .call-mode-bar {
       display: grid;
@@ -691,9 +620,9 @@
           <span class="dot" id="signalDot"></span>
           <span id="signalText">غير متصل</span>
         </span>
-        <button type="button" class="radio-mini-btn" id="radioQuickBtn" onclick="toggleRadioQuick()" title="تشغيل أو إيقاف الراديو">
+        <button type="button" class="radio-mini-btn" id="radioQuickBtn" onclick="toggleRadioQuick()" aria-label="Radio Status">
           <span class="radio-led"></span>
-          <span id="radioBtnLabel">راديو • متوقف</span>
+          <span id="radioBtnLabel">الراديو • متوقف</span>
         </button>
       </div>
       <div class="top-actions">
@@ -709,14 +638,13 @@
       </div>
     </header>
 
-    <div class="instant-strip" id="instantJumpStrip" aria-label="Quick Section Jump"></div>
     <div class="toast" id="toastBox"></div>
     <main class="main-view" id="mainView"></main>
   </div>
 
   <div class="touch-menu-panel" id="touchMenuPanel">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:13.5px;" id="touchMenuTitle">اللمس السحري — بقية أقسام المنظومة</strong>
+      <strong style="font-size:13.5px;" id="touchMenuTitle">اللمس السحري — بقية الأقسام</strong>
       <button type="button" class="btn-secondary" id="hideMenuBtn" style="padding:3px 9px;font-size:12px;" onclick="toggleTouchMenu(false)">إخفاء</button>
     </div>
     <div class="touch-menu-grid" id="touchMenuGrid"></div>
@@ -731,12 +659,12 @@
     const CAM_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
     const STOP_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
 
-    const ROOT_RADIO_TRACKS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
+    const PUBLIC_RADIO_ENDPOINTS = ["./radio", "./public/radio", "./radio-1.mp3", "./radio.mp3"];
 
     const CALL_QUALITY_PROFILES = {
-      q144: { id: "q144", label: "144p (أقل جودة / شبكة ضعيفة جداً)", width: 256, height: 144, fps: 10, audioOnlyFallback: true },
-      q180: { id: "q180", label: "180p (منخفضة جداً / أقمار صناعية)", width: 320, height: 180, fps: 12, audioOnlyFallback: true },
-      q240: { id: "q240", label: "240p (اقتصادية / تمشي على الشبكة)", width: 426, height: 240, fps: 15, audioOnlyFallback: true },
+      q144: { id: "q144", label: "144p (شبكة ضعيفة جداً)", width: 256, height: 144, fps: 10, audioOnlyFallback: true },
+      q180: { id: "q180", label: "180p (أقمار صناعية / خفيفة)", width: 320, height: 180, fps: 12, audioOnlyFallback: true },
+      q240: { id: "q240", label: "240p (اقتصادية متوازنة)", width: 426, height: 240, fps: 15, audioOnlyFallback: true },
       q480: { id: "q480", label: "480p (قياسية)", width: 854, height: 480, fps: 24, audioOnlyFallback: false }
     };
 
@@ -807,132 +735,82 @@
     const I18N = {
       ar: {
         offline: "غير متصل", stealth: "مخفي", online: "متصل", slowNet: " • شبكة خفيفة",
-        radioPlay: "راديو • متوقف", radioStop: "راديو • يعمل",
-        share: "مشاركة", touchMenu: "اللمس السحري", menuTitle: "اللمس السحري — بقية أقسام المنظومة", hide: "إخفاء",
-        copyBtn: "نسخ", copiedToast: "تم النسخ",
-        issueDoc: "إصدار وقفل المستند",
-        exportJson: "تصدير JSON",
-        exportPdf: "تقرير PDF",
-        aiAutoFill: "إدخال تلقائي ذكي",
-        addItemBtn: "إضافة صنف للمخزون",
-        addFamilyReqBtn: "حفظ قائمة المنزل والأسرة",
-        exportHouseholdPdfBtn: "تصدير القائمة PDF / ورقة طلب",
-        shareHouseholdBtn: "مشاركة القائمة",
+        radioPlay: "الراديو • متوقف", radioStop: "الراديو • يعمل",
+        share: "مشاركة", touchMenu: "اللمس السحري", menuTitle: "اللمس السحري — بقية الأقسام", hide: "إخفاء",
+        copyBtn: "نسخ", forwardBtn: "إعادة توجيه", selectDeleteBtn: "حذف اختياري", bulkDeleteBtn: "حذف جماعي",
+        forwardedTag: "(إعادة توجيه)", copiedToast: "تم النسخ", forwardedToast: "تمت إعادة التوجيه للرسائل",
+        issueDoc: "إصدار وقفل المستند", exportJson: "تصدير JSON", exportPdf: "تقرير PDF", aiAutoFill: "إدخال تلقائي ذكي",
+        addItemBtn: "إضافة صنف للمخزون", addFamilyReqBtn: "حفظ قائمة المنزل والأسرة",
+        exportHouseholdPdfBtn: "تصدير PDF", shareHouseholdBtn: "مشاركة",
         householdTitle: "قائمة المنزل والأسرة والمقاضي",
-        householdDesc: "تبويب مخصص للأسرة والمنزل والمقاضي داخل قسم الأعمال دون أن يطغى على الخدمات التجارية والتنقل والرحلات.",
+        householdDesc: "تبويب منظم للأسرة والمنزل والمقاضي داخل الأعمال والرحلات.",
         householdNamePh: "عنوان القائمة أو المنزل (مثال: قائمة الأسرة)",
         householdByPh: "المرسل / المرسل إليه (مثال: الأسرة)",
-        householdItemsPh: "اكتب نواقص المنزل أو المقاضي أو الخضروات (مثال: خضروات طازجة، أرز، زيت، خبز، مستلزمات منزلية)...",
-        updateStatusBtn: "تحديث حالة القائمة",
-        inventoryTitle: "المخزون والمنتجات والمتجر",
-        invValuePrefix: "قيمة المخزون",
-        invNamePh: "اسم المنتج أو الصنف",
-        invQtyPh: "الكمية المتاحة",
-        invPricePh: "سعر الوحدة",
-        marketplaceTitle: "سوق المنتجات بالعمولات وآلية البيع والطلب",
-        marketplaceDesc: "يُتيح للتاجر نشر المنتج وتحديد السعر ونسبة العمولة، وللمشتري إرسال طلب شراء موثّق محاسبياً مع احتساب العمولة بوضوح.",
-        mktSellerPh: "اسم التاجر أو المتجر",
-        mktProductPh: "اسم المنتج المعروض للتسويق",
-        mktPricePh: "السعر (USD)",
-        mktCommPh: "نسبة العمولة % (مثال: 5)",
-        mktDescPh: "وصف المنتج وشروط التسليم أو التوصيل...",
-        mktPublishBtn: "نشر المنتج في السوق",
-        mktOrderBtn: "إرسال طلب شراء",
+        householdItemsPh: "اكتب نواقص المنزل أو المقاضي أو الخضروات...",
+        updateStatusBtn: "تحديث الحالة",
+        inventoryTitle: "المخزون والمنتجات", invValuePrefix: "قيمة المخزون",
+        invNamePh: "اسم المنتج أو الصنف", invQtyPh: "الكمية", invPricePh: "سعر الوحدة",
+        marketplaceTitle: "سوق المنتجات بالعمولات", marketplaceDesc: "نشر المنتجات بالعمولة وإرسال طلبات الشراء الموثقة.",
+        mktSellerPh: "اسم التاجر أو المتجر", mktProductPh: "اسم المنتج", mktPricePh: "السعر (USD)",
+        mktCommPh: "نسبة العمولة %", mktDescPh: "وصف المنتج وشروط التوصيل...",
+        mktPublishBtn: "نشر المنتج", mktOrderBtn: "إرسال طلب شراء",
         marketsTitle: "البورصة والأسواق والسلع",
         marketsItems: "النفط الخام • الذهب • القمح • اليوريا • البوليمرات والمواد الخام",
-        mobilityTitle: "الرحلات الجوية والطيران والحج والعمرة والتوصيل",
-        mobTypeFlight: "رحلة جوية وطيران",
-        mobTypeHajj: "حج",
-        mobTypeUmrah: "عمرة",
-        mobTypeRide: "تنقل وتوصيل سَنَد (سيارات وطلبات)",
-        mobFromPh: "من (مدينة / مطار / نقطة انطلاق)",
-        mobToPh: "إلى (مدينة / مطار / سوبر ماركت أو وجهة)",
-        mobNotesPh: "ملاحظات الرحلة أو العمرة أو طلب التوصيل",
-        mobSendBtn: "تأكيد وحفظ طلب الرحلة / التوصيل",
-        faxTitle: "المراسلات والوثائق الرسمية",
-        faxToPh: "رقم المستلم (مثال: SN1-...)",
-        faxSubjectPh: "موضوع المراسلة",
-        faxFilePh: "اسم الملف أو المستند",
-        faxSendBtn: "إرسال الوثيقة",
-        voiceCallBtn: "مكالمة صوتية",
-        videoCallBtn: "مكالمة فيديو",
-        groupCallBtn: "مكالمة جماعية",
-        roomCallBtn: "مكالمة غرفة مغلقة",
-        liveRelayBtn: "بث / إرسال مباشر للغرفة",
-        startCallBtn: "بدء المكالمة",
-        recordCallBtn: "تسجيل المكالمة",
-        stopRecordBtn: "إيقاف التسجيل",
-        endCallBtn: "إنهاء المكالمة",
-        callStartedStatus: "المكالمة نشطة الآن",
-        callEndedStatus: "تم إنهاء المكالمة",
-        callRecordingOn: "جاري تسجيل المكالمة وحفظها بأمان",
-        callRecordingOff: "تم حفظ تسجيل المكالمة",
-        aiCallAssistantTitle: "مساعد الذكاء الصناعي للاتصال والمكالمات",
-        aiCallAssistantDesc: "يراقب توفر جهة الاتصال تلقائياً ويُفعّل الاتصال الصوتي أو الفيديو فور حضورها، مع ضبط الجودة إلى 240p أو 180p / 144p أو صوتي عند ضعف الشبكة.",
-        aiAutoCallToggle: "تفعيل تلقائي عند حضور جهة الاتصال",
-        aiCheckContactBtn: "فحص وتشغيل بمساعدة AI الآن",
-        contactStatusOnline: "جهة الاتصال متاحة الآن",
-        contactStatusWaiting: "بانتظار توفر جهة الاتصال للتشغيل التلقائي",
-        localContactsTitle: "جهات الاتصال المحفوظة في الجوال",
-        localContactNamePh: "اسم جهة الاتصال",
-        localContactNumPh: "الرقم أو معرّف سَنَد",
-        saveLocalContactBtn: "حفظ جهة الاتصال في الجوال",
-        importVcfBtn: "رفع ملف جهات اتصال (.vcf)",
-        localOnlyBadge: "الجوال فقط",
-        cloudPaidBadge: "الجوال + سحاب (فئة مدفوعة)",
-        consultDoctorBtn: "استشارة طبيب",
-        consultLawyerBtn: "المحامي المسند",
-        consultCommercialBtn: "استشارات تجارية ومالية",
-        consultLegalNote: "تنويه مهني: الاستشارات الذكية أداة تنظيم وصياغة وتوجيه معلوماتية ولا تغني عن الطبيب أو المحامي أو المستشار المرخّص.",
-        consultLegalDesc: "المحامي المسند: تنظيم وقائع القضية، العقود، المطالبات والمديونيات، وحقوق الأطراف مع إعداد نقاط جاهزة للعرض القانوني.",
-        consultCommDesc: "الاستشارات التجارية والمالية والمهنية: تحليل الصفقات، شروط التجارة الدولية، التسعير، ومراجعة كشوف الحساب والمخزون.",
-        consultDetailsPh: "اشرح التفاصيل والوقائع بوضوح ليساعدك النظام في ترتيب النقاط والخيارات...",
-        sendConsultBtn: "إرسال الاستشارة",
+        mobilityTitle: "الرحلات الجوية والحج والعمرة والتوصيل",
+        mobTypeFlight: "رحلة جوية وطيران", mobTypeHajj: "حج", mobTypeUmrah: "عمرة", mobTypeRide: "تنقل وتوصيل سَنَد",
+        mobFromPh: "من (مدينة / مطار / نقطة انطلاق)", mobToPh: "إلى (مدينة / مطار / وجهة)",
+        mobNotesPh: "ملاحظات الرحلة أو التوصيل", mobSendBtn: "حفظ الطلب",
+        faxTitle: "المراسلات والوثائق الرسمية", faxToPh: "رقم المستلم (مثال: SN1-...)",
+        faxSubjectPh: "موضوع المراسلة", faxFilePh: "اسم الملف أو المستند", faxSendBtn: "إرسال الوثيقة",
+        voiceCallBtn: "مكالمة صوتية", videoCallBtn: "مكالمة فيديو", groupCallBtn: "مكالمة جماعية",
+        roomCallBtn: "مكالمة غرفة", liveRelayBtn: "بث مباشر للغرفة",
+        startCallBtn: "بدء المكالمة", recordCallBtn: "تسجيل المكالمة", stopRecordBtn: "إيقاف التسجيل", endCallBtn: "إنهاء المكالمة",
+        callStartedStatus: "المكالمة نشطة الآن", callEndedStatus: "تم إنهاء المكالمة",
+        callRecordingOn: "جاري تسجيل المكالمة", callRecordingOff: "تم حفظ تسجيل المكالمة",
+        aiCallAssistantTitle: "مساعد الاتصال والاتصال التلقائي",
+        aiCallAssistantDesc: "يراقب توفر جهة الاتصال المحفوظة ويضبط الجودة تلقائياً (240p / 180p / 144p أو صوتي) عند ضعف الشبكة.",
+        aiAutoCallToggle: "اتصال تلقائي عند توفر جهة الاتصال",
+        aiCheckContactBtn: "فحص وتشغيل الآن",
+        contactStatusOnline: "جهة الاتصال متاحة", contactStatusWaiting: "بانتظار جهة الاتصال",
+        localContactsTitle: "جهات الاتصال وحالة التواجد",
+        localContactNamePh: "اسم جهة الاتصال", localContactNumPh: "الرقم أو معرّف سَنَد",
+        saveLocalContactBtn: "حفظ جهة الاتصال", importVcfBtn: "رفع ملف (.vcf)",
+        localOnlyBadge: "حفظ محلي", cloudPaidBadge: "سحاب (اشتراك مفعل)",
+        consultDoctorBtn: "استشارة طبيب", consultLawyerBtn: "المحامي المسند", consultCommercialBtn: "استشارات تجارية ومالية",
+        consultLegalNote: "تنويه مهني: أداة تنظيم ومعلومات ولا تغني عن المختص المرخّص.",
+        consultLegalDesc: "المحامي المسند: ترتيب الوقائع والعقود والمطالبات والحقوق.",
+        consultCommDesc: "الاستشارات التجارية والمالية: تحليل الصفقات والتسعير والكشوف والمخزون.",
+        consultDetailsPh: "اشرح التفاصيل والوقائع بوضوح...", sendConsultBtn: "إرسال الاستشارة",
         eduTitle: "قسم التعليم — أستاذ سند وحروف المسند",
-        eduDesc: "مساعدة الطلاب والباحثين وتنظيم جدول الحروف المسندية للطلاب مع نبذة تاريخية عن الحضارة اليمنية القديمة والآثار.",
-        eduLevelBasic: "المرحلة الأساسية",
-        eduLevelPrep: "المرحلة الإعدادية",
-        eduLevelSec: "المرحلة الثانوية",
-        eduLevelUni: "المرحلة الجامعية",
-        eduLevelResearch: "البحوث العلمية",
-        eduTopicPh: "عنوان الدرس أو المادة أو موضوع البحث...",
-        eduPromptPh: "اكتب سؤالك الدراسي أو خطة البحث أو النقاط المطلوب شرحها وتبسيطها...",
+        eduDesc: "مساعدة الطلاب والباحثين، وحروف المسند داخل تبويبها الخاص مع نبذة الحضارة اليمنية القديمة.",
+        eduLevelBasic: "المرحلة الأساسية", eduLevelPrep: "المرحلة الإعدادية", eduLevelSec: "المرحلة الثانوية",
+        eduLevelUni: "المرحلة الجامعية", eduLevelResearch: "البحوث العلمية",
+        eduTopicPh: "عنوان الدرس أو موضوع البحث...", eduPromptPh: "اكتب سؤالك أو خطة البحث أو النقاط المطلوب شرحها...",
         eduSubmitBtn: "إعداد الشرح / خطة البحث",
-        musnadTitle: "حروف المسند ونبذة الحضارة اليمنية القديمة",
+        musnadTabBtn: "تبويب حروف المسند",
+        musnadTitle: "حروف المسند والحضارة اليمنية القديمة",
         musnadPh: "اكتب نصاً عربياً لتحويله إلى حروف المسند...",
         musnadHeritageBtn: "إدراج نبذة الحضارة اليمنية القديمة والآثار",
         musnadAlphabetTitle: "جدول حروف المسند للطلاب",
-        docLegalNote: "يتم الحفظ الافتراضي داخل جهاز المستخدم الشخصي، ولا يتم الحفظ السحابي إلا بعد سداد الرسوم المقررة للفئة. المنظومة أداة توثيق ومحاسبة إلكترونية وليست وسيطاً مالياً يحتجز الأموال.",
-        aiDocPromptPh: "إدخال ذكي: مثل فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150 أو توريد بضاعة",
-        docAmountPh: "المبلغ أو القيمة (مثال: 500)",
-        docIssuerPh: "الطرف الأول / الصندوق (مثال: SND-100-8821)",
-        docCounterPh: "الطرف الثاني / اسم العميل (مثال: عميل / SND-204-5519)",
-        docCurrencyPh: "العملة (USD / SAR / EUR)",
-        docIncotermPh: "البيان / الحركة / شرط التسليم",
-        approveDocBtn: "اعتماد",
-        payDocBtn: "سداد",
-        creditDocBtn: "خصم/مرتجع",
-        refundDocBtn: "استرداد",
-        voiceRecStart: "جاري التسجيل الصوتي... اضغط للإيقاف عند الانتهاء",
-        voiceRecReady: "تم تجهيز المقطع الصوتي بنجاح",
-        voiceRecErr: "تعذر الوصول إلى الميكروفون أو تم رفض الإذن",
-        dockOrderTitle: "ترتيب وتحريك التبويبات",
-        dockResetBtn: "استعادة الترتيب الافتراضي",
-        themeTitle: "المظهر وراحة العين",
-        themeAuto: "تلقائي (ليل/نهار)",
-        themeLight: "نهاري مريح",
-        themeDark: "ليلي",
-        simTitle: "الشريحة والهوية الرقمية",
-        weatherPrayerTitle: "الطقس ومواقيت الصلاة",
-        supportTitle: "الدعم والمساعدة",
-        msgPlaceholder: "اكتب رسالتك هنا...",
-        groupPlaceholder: "اكتب رسالة للمجموعة أو القناة...",
-        aiPlaceholder: "اسأل سَنَد الذكي أو الصق نصاً للتحليل والترتيب...",
-        tiersBannerTitle: "باقات سَنَد الذكية — حفظ محلي مجاني وحفظ سحابي برسوم فئوية واضحة",
-        tiersBannerDesc: "الحفظ على جهازك الشخصي متاح دائماً، بينما يُفعّل الحفظ السحابي وتوسيع السعات بعد سداد رسوم الفئة المختارة ($1، $2.5، $5، $10 VIP).",
-        roomMonitorTitle: "مراقب نظام الغرف وإدارة الملكية المنضبطة",
-        roomMonitorDesc: "السعة الهندسية المثالية للغرف المغلقة في الشبكات الخفيفة والمتوسطة هي 250 عضواً لتوازن زمن الاستجابة والتشفير، مع إمكانية التوسع حتى 1000 عضو في الفئات العليا ومنح ملكية الغرفة المنضبطة للمشترك المؤهل.",
-        claimRoomBtn: "تفعيل غرفة مملوكة ومنضبطة",
+        docLegalNote: "الحفظ الافتراضي محلي على جهازك، والحفظ السحابي يفعّل حسب باقة الاشتراك.",
+        aiDocPromptPh: "إدخال ذكي: مثل فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150",
+        docAmountPh: "المبلغ أو القيمة", docIssuerPh: "الطرف الأول / الصندوق",
+        docCounterPh: "الطرف الثاني / العميل", docCurrencyPh: "العملة (USD / SAR / EUR)",
+        docIncotermPh: "البيان / الحركة / الشرط",
+        approveDocBtn: "اعتماد", payDocBtn: "سداد", creditDocBtn: "خصم/مرتجع", refundDocBtn: "استرداد",
+        voiceRecStart: "جاري التسجيل الصوتي... اضغط للإيقاف", voiceRecReady: "المقطع الصوتي جاهز",
+        voiceRecErr: "تعذر الوصول إلى الميكروفون",
+        dockOrderTitle: "ترتيب وتحريك التبويبات", dockResetBtn: "استعادة الترتيب الافتراضي",
+        themeTitle: "المظهر وراحة العين", themeAuto: "تلقائي (ليل/نهار)", themeLight: "نهاري مريح", themeDark: "ليلي",
+        simTitle: "الشريحة والهوية الرقمية", weatherPrayerTitle: "الطقس ومواقيت الصلاة", supportTitle: "الدعم والمساعدة",
+        msgPlaceholder: "اكتب رسالتك هنا...", groupPlaceholder: "اكتب رسالة للمجموعة أو القناة...",
+        aiPlaceholder: "اسأل سَنَد الذكي أو الصق نصاً للتحليل...",
+        subPageTitle: "الاشتراك والباقات",
+        tiersBannerTitle: "الاشتراك والباقات — حفظ محلي وحفظ سحابي بحسب الباقة",
+        tiersBannerDesc: "الحفظ المحلي متاح على جهازك، ويُفعّل الحفظ السحابي وسعات الغرف عند تفعيل الباقة المختارة ($1، $2.5، $5، $10 VIP).",
+        roomMonitorTitle: "الغرف وإدارة الملكية المنضبطة",
+        roomMonitorDesc: "السعة المتوازنة للغرف 250 عضواً وحتى 1000 عضو في الفئات العليا مع ملكية غرفة منضبطة.",
+        claimRoomBtn: "تفعيل غرفة مملوكة",
         tabs: {
           messages: "الرسائل",
           calls: "المكالمات",
@@ -943,7 +821,7 @@
           sanad_ai: "سَنَد الذكي",
           consultations: "الاستشارات",
           closed_rooms: "الغرف المغلقة",
-          subscription: "الفئات والسحاب",
+          subscription: "الاشتراك والباقات",
           settings: "الإعدادات"
         }
       },
@@ -951,133 +829,81 @@
         offline: "Offline", stealth: "Stealth", online: "Online", slowNet: " • Lite Net",
         radioPlay: "Radio • Off", radioStop: "Radio • On",
         share: "Share", touchMenu: "Sections", menuTitle: "Sections Menu", hide: "Hide",
-        copyBtn: "Copy", copiedToast: "Copied",
-        issueDoc: "Issue & Lock Document",
-        exportJson: "Export JSON",
-        exportPdf: "PDF Report",
-        aiAutoFill: "Smart Auto-Fill",
-        addItemBtn: "Add Inventory Item",
-        addFamilyReqBtn: "Save Home & Family List",
-        exportHouseholdPdfBtn: "Export PDF / Order Sheet",
-        shareHouseholdBtn: "Share List",
-        householdTitle: "Home, Family & Grocery List",
-        householdDesc: "Dedicated family & grocery tab inside Business without dominating flights, mobility, and commerce.",
-        householdNamePh: "List / Home Title (e.g., Family List)",
-        householdByPh: "Sender / Recipient (e.g., Household)",
+        copyBtn: "Copy", forwardBtn: "Forward", selectDeleteBtn: "Delete", bulkDeleteBtn: "Clear All",
+        forwardedTag: "(Forwarded)", copiedToast: "Copied", forwardedToast: "Forwarded to Messages",
+        issueDoc: "Issue & Lock Document", exportJson: "Export JSON", exportPdf: "PDF Report", aiAutoFill: "Smart Fill",
+        addItemBtn: "Add Inventory Item", addFamilyReqBtn: "Save Household List",
+        exportHouseholdPdfBtn: "Export PDF", shareHouseholdBtn: "Share",
+        householdTitle: "Home & Family List",
+        householdDesc: "Dedicated household & grocery tab inside Business & Travel.",
+        householdNamePh: "List / Home title", householdByPh: "Sender / Recipient",
         householdItemsPh: "Write home needs, groceries, or produce...",
         updateStatusBtn: "Update Status",
-        inventoryTitle: "Inventory & Store Items",
-        invValuePrefix: "Inventory Value",
-        invNamePh: "Item / Product Name",
-        invQtyPh: "Quantity",
-        invPricePh: "Unit Price",
-        marketplaceTitle: "Commission Marketplace & Product Sales",
-        marketplaceDesc: "Merchants publish products with price & commission rate; buyers place documented orders.",
-        mktSellerPh: "Merchant / Store Name",
-        mktProductPh: "Product Title",
-        mktPricePh: "Price (USD)",
-        mktCommPh: "Commission % (e.g., 5)",
-        mktDescPh: "Product description & delivery terms...",
-        mktPublishBtn: "Publish Product",
-        mktOrderBtn: "Submit Order",
+        inventoryTitle: "Inventory & Items", invValuePrefix: "Inventory Value",
+        invNamePh: "Item name", invQtyPh: "Quantity", invPricePh: "Unit price",
+        marketplaceTitle: "Commission Marketplace", marketplaceDesc: "Publish items with commission and place orders.",
+        mktSellerPh: "Merchant / Store", mktProductPh: "Product name", mktPricePh: "Price (USD)",
+        mktCommPh: "Commission %", mktDescPh: "Description & delivery...",
+        mktPublishBtn: "Publish Item", mktOrderBtn: "Order Now",
         marketsTitle: "Markets & Commodities",
         marketsItems: "Crude Oil • Gold • Wheat • Urea • Polymers & Raw Materials",
-        mobilityTitle: "Flights, Hajj, Umrah & Sanad Delivery/Ride",
-        mobTypeFlight: "Flight Booking",
-        mobTypeHajj: "Hajj",
-        mobTypeUmrah: "Umrah",
-        mobTypeRide: "Sanad Ride & Delivery",
-        mobFromPh: "From (City / Airport / Pickup)",
-        mobToPh: "To (City / Airport / Store / Destination)",
-        mobNotesPh: "Trip, Umrah, or delivery notes",
-        mobSendBtn: "Save Trip / Delivery Request",
-        faxTitle: "Official Documents & Dispatch",
-        faxToPh: "Recipient ID (e.g., SN1-...)",
-        faxSubjectPh: "Subject",
-        faxFilePh: "File or Document Name",
-        faxSendBtn: "Send Document",
-        voiceCallBtn: "Voice Call",
-        videoCallBtn: "Video Call",
-        groupCallBtn: "Group Call",
-        roomCallBtn: "Closed Room Call",
-        liveRelayBtn: "Live Room Broadcast",
-        startCallBtn: "Start Call",
-        recordCallBtn: "Record Call",
-        stopRecordBtn: "Stop Recording",
-        endCallBtn: "End Call",
-        callStartedStatus: "Call is active",
-        callEndedStatus: "Call ended",
-        callRecordingOn: "Recording call securely",
-        callRecordingOff: "Call recording saved",
-        aiCallAssistantTitle: "AI Call & Contact Assistant",
-        aiCallAssistantDesc: "Monitors contact availability and starts audio/video calls automatically when present, tuning quality down to 240p, 180p, 144p, or audio on weak networks.",
+        mobilityTitle: "Flights, Hajj, Umrah & Sanad Delivery",
+        mobTypeFlight: "Flight", mobTypeHajj: "Hajj", mobTypeUmrah: "Umrah", mobTypeRide: "Sanad Ride & Delivery",
+        mobFromPh: "From", mobToPh: "To", mobNotesPh: "Notes", mobSendBtn: "Save Request",
+        faxTitle: "Official Documents", faxToPh: "Recipient ID (e.g. SN1-...)",
+        faxSubjectPh: "Subject", faxFilePh: "File or document name", faxSendBtn: "Send Document",
+        voiceCallBtn: "Voice Call", videoCallBtn: "Video Call", groupCallBtn: "Group Call",
+        roomCallBtn: "Room Call", liveRelayBtn: "Live Room Broadcast",
+        startCallBtn: "Start Call", recordCallBtn: "Record Call", stopRecordBtn: "Stop Recording", endCallBtn: "End Call",
+        callStartedStatus: "Call active", callEndedStatus: "Call ended",
+        callRecordingOn: "Recording call", callRecordingOff: "Recording saved",
+        aiCallAssistantTitle: "Call & Auto-Connect Assistant",
+        aiCallAssistantDesc: "Monitors saved contact availability and adapts quality (240p / 180p / 144p or audio) on weak links.",
         aiAutoCallToggle: "Auto-connect when contact is available",
-        aiCheckContactBtn: "Check & Connect with AI Now",
-        contactStatusOnline: "Contact available now",
-        contactStatusWaiting: "Waiting for contact to auto-connect",
-        localContactsTitle: "Contacts Saved on Device",
-        localContactNamePh: "Contact name",
-        localContactNumPh: "Phone or SANAD ID",
-        saveLocalContactBtn: "Save Contact on Device",
-        importVcfBtn: "Import Contacts (.vcf)",
-        localOnlyBadge: "Device Only",
-        cloudPaidBadge: "Device + Cloud (Paid Tier)",
-        consultDoctorBtn: "Doctor Consultation",
-        consultLawyerBtn: "Assigned Counsel",
-        consultCommercialBtn: "Commercial & Financial",
-        consultLegalNote: "Professional notice: AI guidance organizes points and does not replace a licensed doctor, lawyer, or advisor.",
-        consultLegalDesc: "Assigned Counsel: organize case facts, contracts, claims, debts, and party rights for legal review.",
-        consultCommDesc: "Commercial & Financial Advisory: analyze deals, trade terms, pricing, statements, and inventory.",
-        consultDetailsPh: "Describe facts and details clearly so points and options can be organized...",
-        sendConsultBtn: "Submit Consultation",
-        eduTitle: "Education — Professor Sanad & Musnad Script",
-        eduDesc: "Student & researcher support, student Musnad alphabet grid, and ancient Yemeni heritage overview.",
-        eduLevelBasic: "Elementary Level",
-        eduLevelPrep: "Middle School",
-        eduLevelSec: "High School",
-        eduLevelUni: "University Level",
-        eduLevelResearch: "Scientific Research",
-        eduTopicPh: "Lesson, subject, or research topic...",
-        eduPromptPh: "Write your study question, research outline, or points to explain and simplify...",
-        eduSubmitBtn: "Generate Study / Research Guide",
+        aiCheckContactBtn: "Check & Connect Now",
+        contactStatusOnline: "Contact online", contactStatusWaiting: "Waiting for contact",
+        localContactsTitle: "Contacts & Presence",
+        localContactNamePh: "Contact name", localContactNumPh: "Phone or SANAD ID",
+        saveLocalContactBtn: "Save Contact", importVcfBtn: "Import (.vcf)",
+        localOnlyBadge: "Local Storage", cloudPaidBadge: "Cloud (Subscription Active)",
+        consultDoctorBtn: "Doctor Advice", consultLawyerBtn: "Assigned Counsel", consultCommercialBtn: "Business & Finance",
+        consultLegalNote: "Notice: informational organization only; does not replace licensed professionals.",
+        consultLegalDesc: "Assigned Counsel: organize facts, contracts, claims, and rights.",
+        consultCommDesc: "Business & Finance: review deals, pricing, statements, and stock.",
+        consultDetailsPh: "Describe facts and details clearly...", sendConsultBtn: "Send Consultation",
+        eduTitle: "Education & Musnad",
+        eduDesc: "Student & research support, with Musnad letters inside a dedicated sub-tab and ancient Yemeni heritage.",
+        eduLevelBasic: "Elementary", eduLevelPrep: "Middle School", eduLevelSec: "High School",
+        eduLevelUni: "University", eduLevelResearch: "Scientific Research",
+        eduTopicPh: "Lesson or research topic...", eduPromptPh: "Write your question or research outline...",
+        eduSubmitBtn: "Prepare Study / Research Guide",
+        musnadTabBtn: "Musnad Letters Tab",
         musnadTitle: "Musnad Script & Ancient Yemeni Heritage",
-        musnadPh: "Type Arabic text to preview in Musnad characters...",
+        musnadPh: "Type Arabic text to convert to Musnad...",
         musnadHeritageBtn: "Insert Ancient Yemeni Heritage & Antiquities",
-        musnadAlphabetTitle: "Student Musnad Alphabet Chart",
-        docLegalNote: "Default storage stays on the user's personal device; cloud storage is enabled only after tier fee payment. Documentation & accounting tool only.",
-        aiDocPromptPh: "Smart fill: e.g., Invoice 1200, Receipt 400, Voucher 150, or Stock",
-        docAmountPh: "Amount / Value (e.g., 500)",
-        docIssuerPh: "Party A / Cashbox (e.g., SND-100-8821)",
-        docCounterPh: "Party B / Client Name (e.g., Client / SND-204-5519)",
-        docCurrencyPh: "Currency (USD / SAR / EUR)",
-        docIncotermPh: "Movement / Notes / Delivery Terms",
-        approveDocBtn: "Approve",
-        payDocBtn: "Pay",
-        creditDocBtn: "Credit/Return",
-        refundDocBtn: "Refund",
-        voiceRecStart: "Recording audio... Tap stop when finished",
-        voiceRecReady: "Audio clip ready",
-        voiceRecErr: "Microphone unavailable or permission denied",
-        dockOrderTitle: "Arrange & Move Tabs",
-        dockResetBtn: "Reset Default Order",
-        themeTitle: "Appearance & Eye Comfort",
-        themeAuto: "Auto (Day/Night)",
-        themeLight: "Light Comfort",
-        themeDark: "Dark",
-        simTitle: "SIM & Digital Identity",
-        weatherPrayerTitle: "Weather & Prayer Times",
-        supportTitle: "Support & Help",
-        msgPlaceholder: "Write your message here...",
-        groupPlaceholder: "Write a message to the group or channel...",
-        aiPlaceholder: "Ask Sanad AI or paste text to analyze and structure...",
-        tiersBannerTitle: "SANAD Tiers — Local Device Storage & Paid Tier Cloud Storage",
-        tiersBannerDesc: "Local device storage is always available; cloud persistence and room capacity scale according to paid tier ($1, $2.5, $5, $10 VIP).",
-        roomMonitorTitle: "Room System Monitor & Governed Room Ownership",
-        roomMonitorDesc: "Optimal balanced room capacity for low/medium networks is 250 members, scaling up to 1000 in higher tiers with governed room ownership.",
-        claimRoomBtn: "Activate Governed Owned Room",
+        musnadAlphabetTitle: "Musnad Alphabet Table",
+        docLegalNote: "Default storage is local on your device; cloud storage follows active subscription.",
+        aiDocPromptPh: "Smart fill: e.g. Invoice 1200, Receipt 400, Voucher 150",
+        docAmountPh: "Amount / Value", docIssuerPh: "Party A / Cashbox",
+        docCounterPh: "Party B / Client", docCurrencyPh: "Currency (USD / SAR / EUR)",
+        docIncotermPh: "Notes / Terms",
+        approveDocBtn: "Approve", payDocBtn: "Pay", creditDocBtn: "Credit/Return", refundDocBtn: "Refund",
+        voiceRecStart: "Recording audio... Tap stop", voiceRecReady: "Audio clip ready",
+        voiceRecErr: "Microphone unavailable",
+        dockOrderTitle: "Arrange & Move Tabs", dockResetBtn: "Reset Default Order",
+        themeTitle: "Appearance & Eye Comfort", themeAuto: "Auto (Day/Night)", themeLight: "Light Comfort", themeDark: "Dark",
+        simTitle: "SIM & Digital Identity", weatherPrayerTitle: "Weather & Prayer Times", supportTitle: "Support & Help",
+        msgPlaceholder: "Write your message here...", groupPlaceholder: "Write to group or channel...",
+        aiPlaceholder: "Ask Sanad AI or paste text to analyze...",
+        subPageTitle: "Subscription & Plans",
+        tiersBannerTitle: "Subscription & Plans — Local & Tiered Cloud Storage",
+        tiersBannerDesc: "Local storage is always available on your device; cloud storage and room capacity scale with your active subscription ($1, $2.5, $5, $10 VIP).",
+        roomMonitorTitle: "Rooms & Governed Ownership",
+        roomMonitorDesc: "Balanced room capacity is 250 members, up to 1000 in higher tiers with governed ownership.",
+        claimRoomBtn: "Activate Owned Room",
         tabs: {
           messages: "Messages",
-          calls: "Calls & Contacts",
+          calls: "Calls",
           groups: "Groups & Channels",
           business: "Business & Travel",
           accounting_docs: "Accounts & Docs",
@@ -1085,7 +911,7 @@
           sanad_ai: "Sanad AI",
           consultations: "Consultations",
           closed_rooms: "Closed Rooms",
-          subscription: "Tiers & Cloud",
+          subscription: "Subscription & Plans",
           settings: "Settings"
         }
       },
@@ -1093,133 +919,81 @@
         offline: "Hors ligne", stealth: "Furtif", online: "En ligne", slowNet: " • Réseau léger",
         radioPlay: "Radio • Arrêt", radioStop: "Radio • Actif",
         share: "Partager", touchMenu: "Sections", menuTitle: "Menu des Sections", hide: "Masquer",
-        copyBtn: "Copier", copiedToast: "Copié",
-        issueDoc: "Émettre et verrouiller",
-        exportJson: "Exporter JSON",
-        exportPdf: "Rapport PDF",
-        aiAutoFill: "Remplissage auto",
-        addItemBtn: "Ajouter au stock",
-        addFamilyReqBtn: "Enregistrer liste maison",
-        exportHouseholdPdfBtn: "Exporter PDF / Bon de liste",
-        shareHouseholdBtn: "Partager la liste",
-        householdTitle: "Liste Maison, Famille & Courses",
-        householdDesc: "Onglet dédié à la famille et aux courses dans Affaires.",
-        householdNamePh: "Titre de la liste / du foyer",
-        householdByPh: "Expéditeur / Destinataire",
-        householdItemsPh: "Saisissez les besoins du foyer, courses ou produits frais...",
-        updateStatusBtn: "Mettre à jour l'état",
-        inventoryTitle: "Stock et Catalogue",
-        invValuePrefix: "Valeur du stock",
-        invNamePh: "Nom de l'article",
-        invQtyPh: "Quantité",
-        invPricePh: "Prix unitaire",
-        marketplaceTitle: "Marché à commission & Ventes",
-        marketplaceDesc: "Publiez des produits avec commission et validez les commandes.",
-        mktSellerPh: "Vendeur / Boutique",
-        mktProductPh: "Produit",
-        mktPricePh: "Prix (USD)",
-        mktCommPh: "Commission % (ex. 5)",
-        mktDescPh: "Description et livraison...",
-        mktPublishBtn: "Publier le produit",
-        mktOrderBtn: "Commander",
+        copyBtn: "Copier", forwardBtn: "Transférer", selectDeleteBtn: "Supprimer", bulkDeleteBtn: "Tout effacer",
+        forwardedTag: "(Transféré)", copiedToast: "Copié", forwardedToast: "Transféré vers Messages",
+        issueDoc: "Émettre et verrouiller", exportJson: "Exporter JSON", exportPdf: "Rapport PDF", aiAutoFill: "Remplissage auto",
+        addItemBtn: "Ajouter au stock", addFamilyReqBtn: "Enregistrer liste foyer",
+        exportHouseholdPdfBtn: "Exporter PDF", shareHouseholdBtn: "Partager",
+        householdTitle: "Liste Foyer & Courses",
+        householdDesc: "Onglet dédié au foyer et aux courses dans Affaires & Voyages.",
+        householdNamePh: "Titre de la liste / foyer", householdByPh: "Expéditeur / Destinataire",
+        householdItemsPh: "Saisissez les besoins du foyer ou courses...",
+        updateStatusBtn: "Mettre à jour",
+        inventoryTitle: "Stock et Articles", invValuePrefix: "Valeur du stock",
+        invNamePh: "Nom de l'article", invQtyPh: "Quantité", invPricePh: "Prix unitaire",
+        marketplaceTitle: "Marché à commission", marketplaceDesc: "Publiez avec commission et passez commande.",
+        mktSellerPh: "Vendeur / Boutique", mktProductPh: "Produit", mktPricePh: "Prix (USD)",
+        mktCommPh: "Commission %", mktDescPh: "Description et livraison...",
+        mktPublishBtn: "Publier", mktOrderBtn: "Commander",
         marketsTitle: "Marchés et Matières Premières",
         marketsItems: "Pétrole brut • Or • Blé • Urée • Polymères",
         mobilityTitle: "Vols, Hajj, Omra & Livraison Sanad",
-        mobTypeFlight: "Vol aérien",
-        mobTypeHajj: "Hajj",
-        mobTypeUmrah: "Omra",
-        mobTypeRide: "Transport & Livraison Sanad",
-        mobFromPh: "Départ",
-        mobToPh: "Arrivée",
-        mobNotesPh: "Notes ou horaires",
-        mobSendBtn: "Envoyer la demande",
-        faxTitle: "Documents et Envois",
-        faxToPh: "Identifiant destinataire (ex. SN1-...)",
-        faxSubjectPh: "Objet",
-        faxFilePh: "Nom du fichier ou document",
-        faxSendBtn: "Envoyer le document",
-        voiceCallBtn: "Appel vocal",
-        videoCallBtn: "Appel vidéo",
-        groupCallBtn: "Appel de groupe",
-        roomCallBtn: "Appel salon privé",
-        liveRelayBtn: "Diffusion directe salon",
-        startCallBtn: "Démarrer l'appel",
-        recordCallBtn: "Enregistrer l'appel",
-        stopRecordBtn: "Arrêter l'enregistrement",
-        endCallBtn: "Terminer l'appel",
-        callStartedStatus: "Appel en cours",
-        callEndedStatus: "Appel terminé",
-        callRecordingOn: "Enregistrement sécurisé en cours",
-        callRecordingOff: "Enregistrement sauvegardé",
-        aiCallAssistantTitle: "Assistant IA d'appel et contact",
-        aiCallAssistantDesc: "Surveille la disponibilité du contact et lance l'appel audio/vidéo automatiquement, avec adaptation 240p / 180p / 144p / audio.",
-        aiAutoCallToggle: "Connexion auto quand le contact est présent",
-        aiCheckContactBtn: "Vérifier et lancer avec IA",
-        contactStatusOnline: "Contact disponible",
-        contactStatusWaiting: "En attente du contact",
-        localContactsTitle: "Contacts enregistrés sur l'appareil",
-        localContactNamePh: "Nom du contact",
-        localContactNumPh: "Numéro ou ID SANAD",
-        saveLocalContactBtn: "Enregistrer sur l'appareil",
-        importVcfBtn: "Importer des contacts (.vcf)",
-        localOnlyBadge: "Appareil uniquement",
-        cloudPaidBadge: "Appareil + Cloud (Payant)",
-        consultDoctorBtn: "Avis médical",
-        consultLawyerBtn: "Avocat référent",
-        consultCommercialBtn: "Commercial & financier",
-        consultLegalNote: "Avis professionnel : l'assistance organise les points et ne remplace pas un professionnel agréé.",
-        consultLegalDesc: "Avocat référent : structurer les faits, contrats, créances et droits pour revue juridique.",
-        consultCommDesc: "Conseil commercial et financier : analyser les offres, conditions, prix, comptes et stock.",
-        consultDetailsPh: "Décrivez les faits et détails clairement pour structurer les options...",
-        sendConsultBtn: "Envoyer la consultation",
-        eduTitle: "Éducation — Professeur Sanad & Musnad",
-        eduDesc: "Soutien scolaire, alphabet Musnad et patrimoine ancien du Yémen.",
-        eduLevelBasic: "Primaire",
-        eduLevelPrep: "Collège",
-        eduLevelSec: "Lycée",
-        eduLevelUni: "Université",
-        eduLevelResearch: "Recherche scientifique",
-        eduTopicPh: "Sujet de cours ou de recherche...",
-        eduPromptPh: "Rédigez votre question, plan de recherche ou points à expliquer...",
-        eduSubmitBtn: "Préparer le guide d'étude / recherche",
+        mobTypeFlight: "Vol", mobTypeHajj: "Hajj", mobTypeUmrah: "Omra", mobTypeRide: "Transport & Livraison Sanad",
+        mobFromPh: "Départ", mobToPh: "Arrivée", mobNotesPh: "Notes", mobSendBtn: "Envoyer",
+        faxTitle: "Documents Officiels", faxToPh: "ID destinataire (ex. SN1-...)",
+        faxSubjectPh: "Objet", faxFilePh: "Nom du document", faxSendBtn: "Envoyer",
+        voiceCallBtn: "Appel vocal", videoCallBtn: "Appel vidéo", groupCallBtn: "Appel groupe",
+        roomCallBtn: "Appel salon", liveRelayBtn: "Diffusion directe",
+        startCallBtn: "Démarrer", recordCallBtn: "Enregistrer", stopRecordBtn: "Arrêter", endCallBtn: "Terminer",
+        callStartedStatus: "Appel actif", callEndedStatus: "Appel terminé",
+        callRecordingOn: "Enregistrement en cours", callRecordingOff: "Enregistrement sauvegardé",
+        aiCallAssistantTitle: "Assistant d'appel et présence",
+        aiCallAssistantDesc: "Surveille la disponibilité du contact et ajuste la qualité (240p / 180p / 144p ou audio).",
+        aiAutoCallToggle: "Connexion auto si contact disponible",
+        aiCheckContactBtn: "Vérifier et lancer",
+        contactStatusOnline: "Contact en ligne", contactStatusWaiting: "En attente du contact",
+        localContactsTitle: "Contacts et Présence",
+        localContactNamePh: "Nom du contact", localContactNumPh: "Numéro ou ID SANAD",
+        saveLocalContactBtn: "Enregistrer", importVcfBtn: "Importer (.vcf)",
+        localOnlyBadge: "Stockage local", cloudPaidBadge: "Cloud (Abonnement actif)",
+        consultDoctorBtn: "Avis médical", consultLawyerBtn: "Avocat référent", consultCommercialBtn: "Affaires & Finance",
+        consultLegalNote: "Avis : organisation informative uniquement ; ne remplace pas un professionnel agréé.",
+        consultLegalDesc: "Avocat référent : structurer faits, contrats, créances et droits.",
+        consultCommDesc: "Affaires & Finance : analyser opérations, prix, comptes et stock.",
+        consultDetailsPh: "Décrivez les faits et détails clairement...", sendConsultBtn: "Envoyer",
+        eduTitle: "Éducation & Musnad",
+        eduDesc: "Soutien aux études et recherche, avec l'onglet lettres Musnad et le patrimoine yéménite ancien.",
+        eduLevelBasic: "Primaire", eduLevelPrep: "Collège", eduLevelSec: "Lycée",
+        eduLevelUni: "Université", eduLevelResearch: "Recherche scientifique",
+        eduTopicPh: "Sujet de cours ou recherche...", eduPromptPh: "Écrivez votre question ou plan de recherche...",
+        eduSubmitBtn: "Préparer le guide",
+        musnadTabBtn: "Onglet Lettres Musnad",
         musnadTitle: "Écriture Musnad & Patrimoine Yéménite",
-        musnadPh: "Saisissez un texte arabe en caractères Musnad...",
+        musnadPh: "Saisissez un texte arabe pour aperçu Musnad...",
         musnadHeritageBtn: "Insérer l'aperçu du patrimoine yéménite ancien",
-        musnadAlphabetTitle: "Alphabet Musnad pour étudiants",
-        docLegalNote: "Stockage local par défaut sur l'appareil ; stockage cloud activé après règlement des frais de formule. Documentation et comptabilité uniquement.",
-        aiDocPromptPh: "Auto : ex. Facture 1200, Reçu 400, Bon 150 ou Stock",
-        docAmountPh: "Montant / Valeur (ex. 500)",
-        docIssuerPh: "Partie 1 / Caisse",
-        docCounterPh: "Partie 2 / Client",
-        docCurrencyPh: "Devise (USD / SAR / EUR)",
-        docIncotermPh: "Mouvement / Mentions / Conditions",
-        approveDocBtn: "Approuver",
-        payDocBtn: "Payer",
-        creditDocBtn: "Avoir/Retour",
-        refundDocBtn: "Rembourser",
-        voiceRecStart: "Enregistrement audio... Appuyez pour arrêter",
-        voiceRecReady: "Audio prêt",
-        voiceRecErr: "Microphone indisponible ou accès refusé",
-        dockOrderTitle: "Organiser et déplacer les onglets",
-        dockResetBtn: "Réinitialiser l'ordre",
-        themeTitle: "Affichage et confort visuel",
-        themeAuto: "Auto (Jour/Nuit)",
-        themeLight: "Clair",
-        themeDark: "Sombre",
-        simTitle: "SIM et Identité numérique",
-        weatherPrayerTitle: "Météo et Prières",
-        supportTitle: "Support et Aide",
-        msgPlaceholder: "Écrivez votre message ici...",
-        groupPlaceholder: "Écrivez au groupe ou à la chaîne...",
-        aiPlaceholder: "Demandez à Sanad ou collez un texte à analyser...",
-        tiersBannerTitle: "Formules SANAD — Stockage local & Stockage cloud selon formule",
-        tiersBannerDesc: "Le stockage local reste actif ; le stockage cloud et la capacité des salons suivent la formule réglée ($1, $2.5, $5, $10 VIP).",
-        roomMonitorTitle: "Moniteur des salons & Propriété encadrée",
-        roomMonitorDesc: "Capacité équilibrée recommandée : 250 membres, extensible jusqu'à 1000 selon formule avec propriété encadrée.",
+        musnadAlphabetTitle: "Tableau des lettres Musnad",
+        docLegalNote: "Stockage local par défaut sur l'appareil ; cloud selon l'abonnement actif.",
+        aiDocPromptPh: "Auto : ex. Facture 1200, Reçu 400, Bon 150",
+        docAmountPh: "Montant / Valeur", docIssuerPh: "Partie 1 / Caisse",
+        docCounterPh: "Partie 2 / Client", docCurrencyPh: "Devise (USD / SAR / EUR)",
+        docIncotermPh: "Notes / Conditions",
+        approveDocBtn: "Approuver", payDocBtn: "Payer", creditDocBtn: "Avoir/Retour", refundDocBtn: "Rembourser",
+        voiceRecStart: "Enregistrement audio...", voiceRecReady: "Audio prêt",
+        voiceRecErr: "Microphone indisponible",
+        dockOrderTitle: "Organiser et déplacer les onglets", dockResetBtn: "Réinitialiser",
+        themeTitle: "Affichage et confort visuel", themeAuto: "Auto (Jour/Nuit)", themeLight: "Clair", themeDark: "Sombre",
+        simTitle: "SIM et Identité numérique", weatherPrayerTitle: "Météo et Prières", supportTitle: "Support et Aide",
+        msgPlaceholder: "Écrivez votre message ici...", groupPlaceholder: "Écrivez au groupe ou canal...",
+        aiPlaceholder: "Demandez à Sanad ou collez un texte...",
+        subPageTitle: "Abonnement et Offres",
+        tiersBannerTitle: "Abonnement et Offres — Local & Cloud selon formule",
+        tiersBannerDesc: "Le stockage local est actif sur votre appareil ; le cloud et les salons suivent l'abonnement ($1, $2.5, $5, $10 VIP).",
+        roomMonitorTitle: "Salons & Propriété encadrée",
+        roomMonitorDesc: "Capacité équilibrée recommandée : 250 membres, jusqu'à 1000 selon l'offre.",
         claimRoomBtn: "Activer un salon encadré",
         tabs: {
           messages: "Messages",
-          calls: "Appels & Contacts",
+          calls: "Appels",
           groups: "Groupes & Canaux",
           business: "Affaires & Voyages",
           accounting_docs: "Comptes & Docs",
@@ -1227,434 +1001,8 @@
           sanad_ai: "Sanad IA",
           consultations: "Consultations",
           closed_rooms: "Salons Privés",
-          subscription: "Formules & Cloud",
+          subscription: "Abonnement et Offres",
           settings: "Paramètres"
-        }
-      },
-      es: {
-        offline: "Desconectado", stealth: "Oculto", online: "En línea", slowNet: " • Red ligera",
-        radioPlay: "Radio • Off", radioStop: "Radio • On",
-        share: "Compartir", touchMenu: "Secciones", menuTitle: "Menú de Secciones", hide: "Ocultar",
-        copyBtn: "Copiar", copiedToast: "Copiado",
-        issueDoc: "Emitir y bloquear",
-        exportJson: "Exportar JSON",
-        exportPdf: "Informe PDF",
-        aiAutoFill: "Autocompletar",
-        addItemBtn: "Añadir al inventario",
-        addFamilyReqBtn: "Guardar lista del hogar",
-        exportHouseholdPdfBtn: "Exportar PDF / Hoja de pedido",
-        shareHouseholdBtn: "Compartir lista",
-        householdTitle: "Lista del Hogar y Compras",
-        householdDesc: "Pestaña dedicada al hogar y compras dentro de Negocios.",
-        householdNamePh: "Título de la lista / hogar",
-        householdByPh: "Remitente / Destinatario",
-        householdItemsPh: "Escribe compras, frutas, verduras o artículos del hogar...",
-        updateStatusBtn: "Actualizar estado",
-        inventoryTitle: "Inventario y Catálogo",
-        invValuePrefix: "Valor de inventario",
-        invNamePh: "Nombre del artículo",
-        invQtyPh: "Cantidad",
-        invPricePh: "Precio unitario",
-        marketplaceTitle: "Mercado por Comisión y Ventas",
-        marketplaceDesc: "Publica productos con comisión y registra pedidos documentados.",
-        mktSellerPh: "Vendedor / Tienda",
-        mktProductPh: "Producto",
-        mktPricePh: "Precio (USD)",
-        mktCommPh: "Comisión % (ej. 5)",
-        mktDescPh: "Descripción y entrega...",
-        mktPublishBtn: "Publicar producto",
-        mktOrderBtn: "Pedir ahora",
-        marketsTitle: "Mercados y Materias Primas",
-        marketsItems: "Crudo • Oro • Trigo • Urea • Polímeros",
-        mobilityTitle: "Vuelos, Hajj, Umrah y Envíos/Transporte Sanad",
-        mobTypeFlight: "Vuelo",
-        mobTypeHajj: "Hajj",
-        mobTypeUmrah: "Umrah",
-        mobTypeRide: "Transporte y Entrega Sanad",
-        mobFromPh: "Origen",
-        mobToPh: "Destino",
-        mobNotesPh: "Notas o horarios",
-        mobSendBtn: "Enviar solicitud",
-        faxTitle: "Documentos y Envíos",
-        faxToPh: "ID destinatario (ej. SN1-...)",
-        faxSubjectPh: "Asunto",
-        faxFilePh: "Nombre de archivo o documento",
-        faxSendBtn: "Enviar documento",
-        voiceCallBtn: "Llamada de voz",
-        videoCallBtn: "Videollamada",
-        groupCallBtn: "Llamada grupal",
-        roomCallBtn: "Llamada sala privada",
-        liveRelayBtn: "Transmisión directa a sala",
-        startCallBtn: "Iniciar llamada",
-        recordCallBtn: "Grabar llamada",
-        stopRecordBtn: "Detener grabación",
-        endCallBtn: "Finalizar llamada",
-        callStartedStatus: "Llamada activa",
-        callEndedStatus: "Llamada finalizada",
-        callRecordingOn: "Grabando llamada de forma segura",
-        callRecordingOff: "Grabación guardada",
-        aiCallAssistantTitle: "Asistente IA de llamadas y contacto",
-        aiCallAssistantDesc: "Detecta disponibilidad del contacto e inicia voz/vídeo automáticamente, ajustando a 240p, 180p, 144p o audio.",
-        aiAutoCallToggle: "Conectar al detectar contacto",
-        aiCheckContactBtn: "Comprobar y llamar con IA",
-        contactStatusOnline: "Contacto disponible",
-        contactStatusWaiting: "Esperando contacto",
-        localContactsTitle: "Contactos guardados en el dispositivo",
-        localContactNamePh: "Nombre del contacto",
-        localContactNumPh: "Número o ID SANAD",
-        saveLocalContactBtn: "Guardar en el dispositivo",
-        importVcfBtn: "Importar contactos (.vcf)",
-        localOnlyBadge: "Solo dispositivo",
-        cloudPaidBadge: "Dispositivo + Nube (Plan pago)",
-        consultDoctorBtn: "Consulta médica",
-        consultLawyerBtn: "Abogado asignado",
-        consultCommercialBtn: "Comercial y financiero",
-        consultLegalNote: "Aviso profesional: la guía organiza puntos y no sustituye a un profesional habilitado.",
-        consultLegalDesc: "Abogado asignado: ordenar hechos, contratos, deudas y derechos para revisión legal.",
-        consultCommDesc: "Asesoría comercial y financiera: analizar operaciones, condiciones, precios, cuentas y stock.",
-        consultDetailsPh: "Describe los hechos y detalles con claridad para ordenar las opciones...",
-        sendConsultBtn: "Enviar consulta",
-        eduTitle: "Educación — Profesor Sanad y Musnad",
-        eduDesc: "Apoyo educativo, alfabeto Musnad y patrimonio antiguo de Yemen.",
-        eduLevelBasic: "Primaria",
-        eduLevelPrep: "Secundaria",
-        eduLevelSec: "Bachillerato",
-        eduLevelUni: "Universidad",
-        eduLevelResearch: "Investigación científica",
-        eduTopicPh: "Tema de clase o investigación...",
-        eduPromptPh: "Escribe tu pregunta, esquema de investigación o puntos a explicar...",
-        eduSubmitBtn: "Generar guía de estudio / investigación",
-        musnadTitle: "Escritura Musnad y Patrimonio Yemení",
-        musnadPh: "Escribe texto árabe en caracteres Musnad...",
-        musnadHeritageBtn: "Insertar reseña del patrimonio yemení antiguo",
-        musnadAlphabetTitle: "Alfabeto Musnad para estudiantes",
-        docLegalNote: "Almacenamiento local por defecto en el dispositivo; nube tras abonar la tarifa del plan. Solo documentación y contabilidad.",
-        aiDocPromptPh: "Auto: ej. Factura 1200, Recibo 400, Vale 150 o Stock",
-        docAmountPh: "Monto / Valor (ej. 500)",
-        docIssuerPh: "Parte 1 / Caja",
-        docCounterPh: "Parte 2 / Cliente",
-        docCurrencyPh: "Moneda (USD / SAR / EUR)",
-        docIncotermPh: "Movimiento / Notas / Condiciones",
-        approveDocBtn: "Aprobar",
-        payDocBtn: "Pagar",
-        creditDocBtn: "Crédito/Dev.",
-        refundDocBtn: "Reembolsar",
-        voiceRecStart: "Grabando audio... Pulsa detener al terminar",
-        voiceRecReady: "Audio listo",
-        voiceRecErr: "Micrófono no disponible o permiso denegado",
-        dockOrderTitle: "Ordenar y mover pestañas",
-        dockResetBtn: "Restaurar orden",
-        themeTitle: "Apariencia y confort visual",
-        themeAuto: "Auto (Día/Noche)",
-        themeLight: "Claro",
-        themeDark: "Oscuro",
-        simTitle: "SIM e Identidad digital",
-        weatherPrayerTitle: "Clima y Oración",
-        supportTitle: "Soporte y Ayuda",
-        msgPlaceholder: "Escribe tu mensaje aquí...",
-        groupPlaceholder: "Escribe al grupo o canal...",
-        aiPlaceholder: "Pregunta a Sanad o pega texto para analizar...",
-        tiersBannerTitle: "Planes SANAD — Guardado local y guardado en nube según plan",
-        tiersBannerDesc: "El guardado local está siempre disponible; la nube y capacidad de salas dependen del plan ($1, $2.5, $5, $10 VIP).",
-        roomMonitorTitle: "Monitor de salas y titularidad regulada",
-        roomMonitorDesc: "Capacidad equilibrada recomendada: 250 miembros, hasta 1000 según plan con titularidad regulada.",
-        claimRoomBtn: "Activar sala regulada",
-        tabs: {
-          messages: "Mensajes",
-          calls: "Llamadas y Contactos",
-          groups: "Grupos y Canales",
-          business: "Negocios y Viajes",
-          accounting_docs: "Cuentas y Docs",
-          education: "Educación y Musnad",
-          sanad_ai: "Sanad IA",
-          consultations: "Consultorías",
-          closed_rooms: "Salas Privadas",
-          subscription: "Planes y Nube",
-          settings: "Ajustes"
-        }
-      },
-      tr: {
-        offline: "Çevrimdışı", stealth: "Gizli", online: "Çevrimiçi", slowNet: " • Düşük Ağ",
-        radioPlay: "Radyo • Kapalı", radioStop: "Radyo • Açık",
-        share: "Paylaş", touchMenu: "Bölümler", menuTitle: "Bölüm Menüsü", hide: "Gizle",
-        copyBtn: "Kopyala", copiedToast: "Kopyalandı",
-        issueDoc: "Belge Oluştur ve Kilitle",
-        exportJson: "JSON Aktar",
-        exportPdf: "PDF Rapor",
-        aiAutoFill: "Akıllı Doldur",
-        addItemBtn: "Stok Kalemi Ekle",
-        addFamilyReqBtn: "Ev ve Aile Listesini Kaydet",
-        exportHouseholdPdfBtn: "PDF / Sipariş Kağıdı Aktar",
-        shareHouseholdBtn: "Listeyi Paylaş",
-        householdTitle: "Ev, Aile ve Alışveriş Listesi",
-        householdDesc: "İş bölümünde aile ve alışveriş için özel sekme.",
-        householdNamePh: "Liste / Ev başlığı",
-        householdByPh: "Gönderen / Alıcı",
-        householdItemsPh: "Ev ihtiyaçlarını, sebze/meyve veya alışveriş listesini yazın...",
-        updateStatusBtn: "Durumu Güncelle",
-        inventoryTitle: "Stok ve Ürün Kataloğu",
-        invValuePrefix: "Stok Değeri",
-        invNamePh: "Ürün / Kalem Adı",
-        invQtyPh: "Miktar",
-        invPricePh: "Birim Fiyat",
-        marketplaceTitle: "Komisyonlu Ürün Pazarı ve Satış",
-        marketplaceDesc: "Komisyon oranı ile ürün yayınlayın ve belgeli sipariş oluşturun.",
-        mktSellerPh: "Satıcı / Mağaza",
-        mktProductPh: "Ürün Adı",
-        mktPricePh: "Fiyat (USD)",
-        mktCommPh: "Komisyon % (örn. 5)",
-        mktDescPh: "Açıklama ve teslimat...",
-        mktPublishBtn: "Ürünü Yayınla",
-        mktOrderBtn: "Sipariş Ver",
-        marketsTitle: "Piyasalar ve Emtia",
-        marketsItems: "Ham Petrol • Altın • Buğday • Üre • Polimerler",
-        mobilityTitle: "Uçuş, Hac, Umre ve Sanad Teslimat/Ulaşım",
-        mobTypeFlight: "Uçuş",
-        mobTypeHajj: "Hac",
-        mobTypeUmrah: "Umre",
-        mobTypeRide: "Sanad Ulaşım ve Teslimat",
-        mobFromPh: "Nereden",
-        mobToPh: "Nereye",
-        mobNotesPh: "Notlar veya saatler",
-        mobSendBtn: "Ulaşım Talebi Gönder",
-        faxTitle: "Resmi Belgeler ve Gönderim",
-        faxToPh: "Alıcı ID (örn. SN1-...)",
-        faxSubjectPh: "Konu",
-        faxFilePh: "Dosya veya Belge Adı",
-        faxSendBtn: "Belge Gönder",
-        voiceCallBtn: "Sesli Arama",
-        videoCallBtn: "Görüntülü Arama",
-        groupCallBtn: "Grup Araması",
-        roomCallBtn: "Kapalı Oda Araması",
-        liveRelayBtn: "Odaya Canlı Aktarım",
-        startCallBtn: "Aramayı Başlat",
-        recordCallBtn: "Aramayı Kaydet",
-        stopRecordBtn: "Kaydı Durdur",
-        endCallBtn: "Aramayı Bitir",
-        callStartedStatus: "Arama aktif",
-        callEndedStatus: "Arama sonlandı",
-        callRecordingOn: "Arama güvenli kaydediliyor",
-        callRecordingOff: "Arama kaydı saklandı",
-        aiCallAssistantTitle: "AI Arama ve Kişi Asistanı",
-        aiCallAssistantDesc: "Kişinin uygunluğunu izler ve otomatik arama başlatır; düşük ağda 240p, 180p, 144p veya sese ayarlar.",
-        aiAutoCallToggle: "Kişi aktif olunca otomatik bağlan",
-        aiCheckContactBtn: "AI ile Kontrol Et ve Ara",
-        contactStatusOnline: "Kişi müsait",
-        contactStatusWaiting: "Kişi bekleniyor",
-        localContactsTitle: "Cihazda Kayıtlı Kişiler",
-        localContactNamePh: "Kişi adı",
-        localContactNumPh: "Numara veya SANAD ID",
-        saveLocalContactBtn: "Cihaza Kaydet",
-        importVcfBtn: "Kişi Dosyası Yükle (.vcf)",
-        localOnlyBadge: "Yalnızca Cihaz",
-        cloudPaidBadge: "Cihaz + Bulut (Ücretli)",
-        consultDoctorBtn: "Doktor Danışmanlığı",
-        consultLawyerBtn: "Görevli Avukat",
-        consultCommercialBtn: "Ticari ve Mali",
-        consultLegalNote: "Mesleki uyarı: rehberlik noktaları düzenler ve yetkili uzmanın yerine geçmez.",
-        consultLegalDesc: "Görevli Avukat: dava olgularını, sözleşmeleri, alacakları ve hakları düzenleyin.",
-        consultCommDesc: "Ticari ve Mali Danışmanlık: işlemleri, koşulları, fiyatlandırma, hesap ve stoku inceleyin.",
-        consultDetailsPh: "Detayları ve olguları net yazın ki noktalar ve seçenekler düzenlensin...",
-        sendConsultBtn: "Danışmanlık Gönder",
-        eduTitle: "Eğitim — Profesör Sanad ve Musnad",
-        eduDesc: "Öğrenci desteği, Musnad alfabesi ve antik Yemen mirası.",
-        eduLevelBasic: "İlkokul",
-        eduLevelPrep: "Ortaokul",
-        eduLevelSec: "Lise",
-        eduLevelUni: "Üniversite",
-        eduLevelResearch: "Bilimsel Araştırma",
-        eduTopicPh: "Ders veya araştırma konusu...",
-        eduPromptPh: "Sorunuzu, araştırma planını veya açıklanacak noktaları yazın...",
-        eduSubmitBtn: "Çalışma / Araştırma Rehberi Hazırla",
-        musnadTitle: "Musnad Yazısı ve Antik Yemen Mirası",
-        musnadPh: "Musnad harfleri için Arapça metin yazın...",
-        musnadHeritageBtn: "Antik Yemen mirası özetini ekle",
-        musnadAlphabetTitle: "Öğrenciler İçin Musnad Alfabesi",
-        docLegalNote: "Varsayılan kayıt cihazdadır; bulut kayıt paket ücreti sonrası açılır. Yalnızca belgeleme ve muhasebe aracıdır.",
-        aiDocPromptPh: "Akıllı doldur: örn. Fatura 1200, Makbuz 400, Fiş 150 veya Stock",
-        docAmountPh: "Tutar / Değer (örn. 500)",
-        docIssuerPh: "Taraf 1 / Kasa",
-        docCounterPh: "Taraf 2 / Müşteri",
-        docCurrencyPh: "Para Birimi (USD / SAR / EUR)",
-        docIncotermPh: "Hareket / Açıklama / Koşullar",
-        approveDocBtn: "Onayla",
-        payDocBtn: "Öde",
-        creditDocBtn: "İade/İnd.",
-        refundDocBtn: "Geri Öde",
-        voiceRecStart: "Ses kaydediliyor... Bitince durdurun",
-        voiceRecReady: "Ses kaydı hazır",
-        voiceRecErr: "Mikrofon erişilemiyor veya izin verilmedi",
-        dockOrderTitle: "Sekmeleri Sırala ve Taşı",
-        dockResetBtn: "Varsayılan Sıra",
-        themeTitle: "Görünüm ve Göz Konforu",
-        themeAuto: "Oto (Gündüz/Gece)",
-        themeLight: "Açık",
-        themeDark: "Koyu",
-        simTitle: "SIM ve Dijital Kimlik",
-        weatherPrayerTitle: "Hava Durumu ve Namaz",
-        supportTitle: "Destek ve Yardım",
-        msgPlaceholder: "Mesajınızı buraya yazın...",
-        groupPlaceholder: "Gruba veya kanala yazın...",
-        aiPlaceholder: "Sanad'a sorun veya analiz için metin yapıştırın...",
-        tiersBannerTitle: "SANAD Paketleri — Cihaz içi kayıt ve ücretli bulut kayıt",
-        tiersBannerDesc: "Cihaz içi kayıt açıktır; bulut kayıt ve oda kapasitesi seçilen pakete ($1, $2.5, $5, $10 VIP) göre çalışır.",
-        roomMonitorTitle: "Oda İzleme ve Düzenli Sahiplik",
-        roomMonitorDesc: "Dengeli kapasite 250 üyedir; paketlere göre 1000 üyeye çıkar ve düzenli sahiplik sağlanır.",
-        claimRoomBtn: "Düzenli Oda Sahipliği Aktif Et",
-        tabs: {
-          messages: "Mesajlar",
-          calls: "Aramalar ve Kişiler",
-          groups: "Gruplar ve Kanallar",
-          business: "İş ve Seyahat",
-          accounting_docs: "Hesap ve Belge",
-          education: "Eğitim ve Musnad",
-          sanad_ai: "Sanad AI",
-          consultations: "Danışmanlık",
-          closed_rooms: "Kapalı Odalar",
-          subscription: "Paket ve Bulut",
-          settings: "Ayarlar"
-        }
-      },
-      zh: {
-        offline: "离线", stealth: "隐身", online: "在线", slowNet: " • 弱网模式",
-        radioPlay: "电台 • 关闭", radioStop: "电台 • 播放",
-        share: "分享", touchMenu: "分区", menuTitle: "分区菜单", hide: "隐藏",
-        copyBtn: "复制", copiedToast: "已复制",
-        issueDoc: "签发并锁定单据",
-        exportJson: "导出 JSON",
-        exportPdf: "PDF 报表",
-        aiAutoFill: "智能填单",
-        addItemBtn: "添加库存商品",
-        addFamilyReqBtn: "保存家庭与采购清单",
-        exportHouseholdPdfBtn: "导出 PDF / 采购单",
-        shareHouseholdBtn: "分享清单",
-        householdTitle: "家庭日常与采购清单",
-        householdDesc: "商业板块内的家庭与采购子标签，不影响出行与商贸。",
-        householdNamePh: "清单/居家标题",
-        householdByPh: "发送方/接收方",
-        householdItemsPh: "输入居家物品、生鲜果蔬或采购清单...",
-        updateStatusBtn: "更新状态",
-        inventoryTitle: "库存与商品目录",
-        invValuePrefix: "库存总值",
-        invNamePh: "商品名称",
-        invQtyPh: "数量",
-        invPricePh: "单价",
-        marketplaceTitle: "佣金营销与商品下单",
-        marketplaceDesc: "商家设置佣金发布商品，买家提交订单并关联账务单据。",
-        mktSellerPh: "商家/店铺名称",
-        mktProductPh: "商品名称",
-        mktPricePh: "价格 (USD)",
-        mktCommPh: "佣金比例 %（如：5）",
-        mktDescPh: "商品说明与配送...",
-        mktPublishBtn: "发布商品",
-        mktOrderBtn: "立即下单",
-        marketsTitle: "市场与大宗商品",
-        marketsItems: "原油 • 黄金 • 小麦 • 尿素 • 聚合物",
-        mobilityTitle: "航班、朝觐、副朝与 Sanad 出行配送",
-        mobTypeFlight: "航班预订",
-        mobTypeHajj: "朝觐",
-        mobTypeUmrah: "副朝",
-        mobTypeRide: "Sanad 出行与配送",
-        mobFromPh: "出发地",
-        mobToPh: "目的地",
-        mobNotesPh: "行程说明或时间",
-        mobSendBtn: "提交出行申请",
-        faxTitle: "公文与单据传递",
-        faxToPh: "接收方编号（如 SN1-...）",
-        faxSubjectPh: "主题",
-        faxFilePh: "文件或单据名称",
-        faxSendBtn: "发送文件",
-        voiceCallBtn: "语音通话",
-        videoCallBtn: "视频通话",
-        groupCallBtn: "群组通话",
-        roomCallBtn: "私密房间通话",
-        liveRelayBtn: "房间实时转播",
-        startCallBtn: "开始通话",
-        recordCallBtn: "录制通话",
-        stopRecordBtn: "停止录制",
-        endCallBtn: "结束通话",
-        callStartedStatus: "通话进行中",
-        callEndedStatus: "通话已结束",
-        callRecordingOn: "正在安全录制通话",
-        callRecordingOff: "通话录音已保存",
-        aiCallAssistantTitle: "AI 通话与联系人助手",
-        aiCallAssistantDesc: "检测联系人上线后自动发起音视频通话，弱网自动降至 240p / 180p / 144p 或语音。",
-        aiAutoCallToggle: "联系人在线时自动接通",
-        aiCheckContactBtn: "AI 立即检测并通话",
-        contactStatusOnline: "联系人当前在线",
-        contactStatusWaiting: "等待联系人在线",
-        localContactsTitle: "本机保存的联系人",
-        localContactNamePh: "联系人姓名",
-        localContactNumPh: "号码或 SANAD 编号",
-        saveLocalContactBtn: "保存到本机",
-        importVcfBtn: "导入联系人文件 (.vcf)",
-        localOnlyBadge: "仅本机",
-        cloudPaidBadge: "本机 + 云端（付费）",
-        consultDoctorBtn: "医生咨询",
-        consultLawyerBtn: "指定律师",
-        consultCommercialBtn: "商业与财务咨询",
-        consultLegalNote: "专业提示：指导仅用于梳理要点与参考，不能替代持牌医生、律师或顾问。",
-        consultLegalDesc: "指定律师：梳理案情事实、合同、债权债务与各方权利，便于法律审核。",
-        consultCommDesc: "商业与财务咨询：分析交易、条款、定价、账目与库存。",
-        consultDetailsPh: "清晰描述事实与细节，便于梳理要点与方案...",
-        sendConsultBtn: "提交咨询",
-        eduTitle: "教育 — 桑纳德教授与古南文字",
-        eduDesc: "学习支持、古南字母表与古代也门文明简介。",
-        eduLevelBasic: "小学阶段",
-        eduLevelPrep: "初中阶段",
-        eduLevelSec: "高中阶段",
-        eduLevelUni: "大学阶段",
-        eduLevelResearch: "科学研究",
-        eduTopicPh: "课程主题或研究课题...",
-        eduPromptPh: "输入学习问题、研究大纲或需要讲解的要点...",
-        eduSubmitBtn: "生成学习/研究指南",
-        musnadTitle: "古南字母与古代也门文明简介",
-        musnadPh: "输入阿拉伯文本预览字母...",
-        musnadHeritageBtn: "插入古代也门文明与文物简介",
-        musnadAlphabetTitle: "学生古南字母对照表",
-        docLegalNote: "默认保存在本机；付费开通对应套餐后启用云端保存。仅用于单据与账务记录。",
-        aiDocPromptPh: "智能填单：如 发票 1200、收款单 400、付款单 150 或 入库",
-        docAmountPh: "金额/数值（如：500）",
-        docIssuerPh: "甲方/资金账户",
-        docCounterPh: "乙方/客户名称",
-        docCurrencyPh: "币种（USD / SAR / EUR）",
-        docIncotermPh: "账务说明/条款",
-        approveDocBtn: "核准",
-        payDocBtn: "付款",
-        creditDocBtn: "贷项/退货",
-        refundDocBtn: "退款",
-        voiceRecStart: "正在录音... 完成后点击停止",
-        voiceRecReady: "语音片段已就绪",
-        voiceRecErr: "无法访问麦克风或未授予权限",
-        dockOrderTitle: "排列与移动标签",
-        dockResetBtn: "恢复默认顺序",
-        themeTitle: "外观与护眼模式",
-        themeAuto: "自动（昼夜）",
-        themeLight: "明亮护眼",
-        themeDark: "深色",
-        simTitle: "SIM 与数字身份",
-        weatherPrayerTitle: "天气与礼拜时间",
-        supportTitle: "支持与帮助",
-        msgPlaceholder: "在这里输入消息...",
-        groupPlaceholder: "发送到群组或频道...",
-        aiPlaceholder: "向 Sanad 提问或粘贴文本进行分析...",
-        tiersBannerTitle: "SANAD 套餐 — 本机保存与付费云端保存",
-        tiersBannerDesc: "本机保存始终可用；云端保存与房间上限按已付费套餐（$1、$2.5、$5、$10 VIP）生效。",
-        roomMonitorTitle: "房间监控与规范归属",
-        roomMonitorDesc: "建议均衡房间容量为 250 人，高阶套餐最高 1000 人并支持规范归属。",
-        claimRoomBtn: "启用规范房间归属",
-        tabs: {
-          messages: "消息",
-          calls: "通话与联系人",
-          groups: "群组与频道",
-          business: "商业与出行",
-          accounting_docs: "账务与单据",
-          education: "教育与穆斯奈德",
-          sanad_ai: "Sanad 智能",
-          consultations: "专业咨询",
-          closed_rooms: "私密房间",
-          subscription: "套餐与云端",
-          settings: "设置"
         }
       }
     };
@@ -1692,67 +1040,49 @@
       } catch (_) {}
     }
 
+    function forwardMessageToGeneral(msg) {
+      if (!msg) return;
+      state.messages.push({
+        id: "fwd-" + Date.now(),
+        threadId: "general",
+        senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD",
+        countryCode: state.countryCode,
+        text: `${tr("forwardedTag")} ${msg.text || ""}`.trim(),
+        audioDataUrl: msg.audioDataUrl,
+        attachmentName: msg.attachmentName,
+        attachmentDataUrl: msg.attachmentDataUrl,
+        deliveryStatus: "delivered"
+      });
+      savePersistentState();
+      showToast(tr("forwardedToast"));
+      if (state.activeTab !== "messages") openSection("messages");
+      else renderView();
+    }
+
+    function bulkDeleteThreadMessages(threadId) {
+      state.messages = state.messages.filter((m) => m.threadId !== threadId);
+      state.selectedMsgId = null;
+      savePersistentState();
+      renderView();
+      showToast(tr("bulkDeleteBtn"));
+    }
+
     function translateDocType(code) {
       const map = {
         ar: {
-          INVOICE: "فاتورة بيع",
-          DEBT_NOTE: "سند مديونية",
-          ORDER_DISPATCH: "طلب / مرسالية",
-          RECEIPT_VOUCHER: "سند قبض",
-          PAYMENT_VOUCHER: "سند صرف",
-          STOCK_RECEIPT: "توريد مخزني",
-          QUOTATION: "عرض سعر (تمهيدي)",
-          PROFORMA_INVOICE: "فاتورة مبدئية (تمهيدي)"
+          INVOICE: "فاتورة بيع", DEBT_NOTE: "سند مديونية", ORDER_DISPATCH: "طلب / مرسالية",
+          RECEIPT_VOUCHER: "سند قبض", PAYMENT_VOUCHER: "سند صرف", STOCK_RECEIPT: "توريد مخزني",
+          QUOTATION: "عرض سعر (تمهيدي)", PROFORMA_INVOICE: "فاتورة مبدئية (تمهيدي)"
         },
         en: {
-          INVOICE: "Sales Invoice",
-          DEBT_NOTE: "Debt Note",
-          ORDER_DISPATCH: "Order / Dispatch",
-          RECEIPT_VOUCHER: "Receipt Voucher",
-          PAYMENT_VOUCHER: "Payment Voucher",
-          STOCK_RECEIPT: "Stock Receipt",
-          QUOTATION: "Quotation (Provisional)",
-          PROFORMA_INVOICE: "Proforma Invoice (Provisional)"
+          INVOICE: "Sales Invoice", DEBT_NOTE: "Debt Note", ORDER_DISPATCH: "Order / Dispatch",
+          RECEIPT_VOUCHER: "Receipt Voucher", PAYMENT_VOUCHER: "Payment Voucher", STOCK_RECEIPT: "Stock Receipt",
+          QUOTATION: "Quotation (Provisional)", PROFORMA_INVOICE: "Proforma Invoice (Provisional)"
         },
         fr: {
-          INVOICE: "Facture de vente",
-          DEBT_NOTE: "Note de créance",
-          ORDER_DISPATCH: "Commande / Expédition",
-          RECEIPT_VOUCHER: "Reçu d'encaissement",
-          PAYMENT_VOUCHER: "Bon de paiement",
-          STOCK_RECEIPT: "Entrée en stock",
-          QUOTATION: "Devis (Provisoire)",
-          PROFORMA_INVOICE: "Facture proforma"
-        },
-        es: {
-          INVOICE: "Factura de venta",
-          DEBT_NOTE: "Nota de deuda",
-          ORDER_DISPATCH: "Pedido / Despacho",
-          RECEIPT_VOUCHER: "Comprobante de cobro",
-          PAYMENT_VOUCHER: "Comprobante de pago",
-          STOCK_RECEIPT: "Ingreso de inventario",
-          QUOTATION: "Cotización (Provisional)",
-          PROFORMA_INVOICE: "Factura proforma"
-        },
-        tr: {
-          INVOICE: "Satış Faturası",
-          DEBT_NOTE: "Borç Dekontu",
-          ORDER_DISPATCH: "Sipariş / Sevk",
-          RECEIPT_VOUCHER: "Tahsilat Makbuzu",
-          PAYMENT_VOUCHER: "Ödeme Makbuzu",
-          STOCK_RECEIPT: "Stok Girişi",
-          QUOTATION: "Teklif (Ön)",
-          PROFORMA_INVOICE: "Proforma Fatura"
-        },
-        zh: {
-          INVOICE: "销售发票",
-          DEBT_NOTE: "欠款单据",
-          ORDER_DISPATCH: "订单/发货单",
-          RECEIPT_VOUCHER: "收款凭证",
-          PAYMENT_VOUCHER: "付款凭证",
-          STOCK_RECEIPT: "入库单",
-          QUOTATION: "报价单（初步）",
-          PROFORMA_INVOICE: "形式发票"
+          INVOICE: "Facture de vente", DEBT_NOTE: "Note de créance", ORDER_DISPATCH: "Commande / Expédition",
+          RECEIPT_VOUCHER: "Reçu d'encaissement", PAYMENT_VOUCHER: "Bon de paiement", STOCK_RECEIPT: "Entrée en stock",
+          QUOTATION: "Devis (Provisoire)", PROFORMA_INVOICE: "Facture proforma"
         }
       };
       const langMap = map[state.lang] || map.ar;
@@ -1762,64 +1092,22 @@
     function translateStatus(st) {
       const m = {
         ar: {
-          "بانتظار الاعتماد": "بانتظار الاعتماد",
-          "مفتوح": "مفتوح",
-          "مسوّى جزئياً": "مسوّى جزئياً",
-          "مسوّى بالكامل / مردود": "مسوّى بالكامل / مردود",
-          "معتمد (تمهيدي)": "معتمد (تمهيدي)",
-          "جديد": "جديد",
-          "قيد التجهيز": "قيد التجهيز",
-          "تم التوفير": "تم التوفير"
+          "بانتظار الاعتماد": "بانتظار الاعتماد", "مفتوح": "مفتوح",
+          "مسوّى جزئياً": "مسوّى جزئياً", "مسوّى بالكامل / مردود": "مسوّى بالكامل / مردود",
+          "معتمد (تمهيدي)": "معتمد (تمهيدي)", "جديد": "جديد",
+          "قيد التجهيز": "قيد التجهيز", "تم التوفير": "تم التوفير"
         },
         en: {
-          "بانتظار الاعتماد": "Pending Approval",
-          "مفتوح": "Open",
-          "مسوّى جزئياً": "Partially Settled",
-          "مسوّى بالكامل / مردود": "Settled / Refunded",
-          "معتمد (تمهيدي)": "Approved (Provisional)",
-          "جديد": "New",
-          "قيد التجهيز": "Preparing",
-          "تم التوفير": "Fulfilled"
+          "بانتظار الاعتماد": "Pending Approval", "مفتوح": "Open",
+          "مسوّى جزئياً": "Partially Settled", "مسوّى بالكامل / مردود": "Settled / Refunded",
+          "معتمد (تمهيدي)": "Approved (Provisional)", "جديد": "New",
+          "قيد التجهيز": "Preparing", "تم التوفير": "Fulfilled"
         },
         fr: {
-          "بانتظار الاعتماد": "En attente",
-          "مفتوح": "Ouvert",
-          "مسوّى جزئياً": "Partiellement réglé",
-          "مسوّى بالكامل / مردود": "Réglé / Remboursé",
-          "معتمد (تمهيدي)": "Approuvé",
-          "جديد": "Nouveau",
-          "قيد التجهيز": "En préparation",
-          "تم التوفير": "Fourni"
-        },
-        es: {
-          "بانتظار الاعتماد": "Pendiente",
-          "مفتوح": "Abierto",
-          "مسوّى جزئياً": "Liquidado parcialmente",
-          "مسوّى بالكامل / مردود": "Liquidado / Reembolsado",
-          "معتمد (تمهيدي)": "Aprobado",
-          "جديد": "Nuevo",
-          "قيد التجهيز": "En preparación",
-          "تم التوفير": "Completado"
-        },
-        tr: {
-          "بانتظار الاعتماد": "Onay Bekliyor",
-          "مفتوح": "Açık",
-          "مسوّى جزئياً": "Kısmi Kapalı",
-          "مسوّى بالكامل / مردود": "Kapalı / İade",
-          "معتمد (تمهيدي)": "Onaylandı",
-          "جديد": "Yeni",
-          "قيد التجهيز": "Hazırlanıyor",
-          "تم التوفير": "Sağlandı"
-        },
-        zh: {
-          "بانتظار الاعتماد": "待审批",
-          "مفتوح": "进行中",
-          "مسوّى جزئياً": "部分结算",
-          "مسوّى بالكامل / مردود": "已结清/已退",
-          "معتمد (تمهيدي)": "已核准",
-          "جديد": "新建",
-          "قيد التجهيز": "准备中",
-          "تم التوفير": "已备齐"
+          "بانتظار الاعتماد": "En attente", "مفتوح": "Ouvert",
+          "مسوّى جزئياً": "Partiellement réglé", "مسوّى بالكامل / مردود": "Réglé / Remboursé",
+          "معتمد (تمهيدي)": "Approuvé", "جديد": "Nouveau",
+          "قيد التجهيز": "En préparation", "تم التوفير": "Fourni"
         }
       };
       const dict = m[state.lang] || m.ar;
@@ -1829,46 +1117,16 @@
     function translateMedDept(deptCode) {
       const d = {
         ar: {
-          general: "الطب العام والباطنية",
-          pediatrics: "طب الأطفال والأسرة",
-          women: "صحة المرأة والحمل",
-          nutrition: "التغذية والصحة الوقائية",
-          urgent: "الإسعاف والتوجيه العاجل"
+          general: "الطب العام والباطنية", pediatrics: "طب الأطفال والأسرة",
+          women: "صحة المرأة والحمل", nutrition: "التغذية والصحة الوقائية", urgent: "الإسعاف والتوجيه العاجل"
         },
         en: {
-          general: "General & Internal Medicine",
-          pediatrics: "Pediatrics & Family",
-          women: "Women & Maternity Health",
-          nutrition: "Nutrition & Preventive Care",
-          urgent: "Urgent Triage Guidance"
+          general: "General & Internal Medicine", pediatrics: "Pediatrics & Family",
+          women: "Women & Maternity Health", nutrition: "Nutrition & Preventive Care", urgent: "Urgent Triage Guidance"
         },
         fr: {
-          general: "Médecine générale & interne",
-          pediatrics: "Pédiatrie & famille",
-          women: "Santé de la femme & grossesse",
-          nutrition: "Nutrition & prévention",
-          urgent: "Orientation urgente"
-        },
-        es: {
-          general: "Medicina general e interna",
-          pediatrics: "Pediatría y familia",
-          women: "Salud de la mujer y embarazo",
-          nutrition: "Nutrición y prevención",
-          urgent: "Orientación urgente"
-        },
-        tr: {
-          general: "Genel ve İç Hastalıkları",
-          pediatrics: "Pediatri ve Aile",
-          women: "Kadın ve Gebelik Sağlığı",
-          nutrition: "Beslenme ve Koruyucu Sağlık",
-          urgent: "Acil Yönlendirme"
-        },
-        zh: {
-          general: "全科与内科",
-          pediatrics: "儿科与家庭医学",
-          women: "女性与孕产健康",
-          nutrition: "营养与预防保健",
-          urgent: "紧急分诊引导"
+          general: "Médecine générale & interne", pediatrics: "Pédiatrie & famille",
+          women: "Santé de la femme & grossesse", nutrition: "Nutrition & prévention", urgent: "Orientation urgente"
         }
       };
       const langD = d[state.lang] || d.ar;
@@ -1877,76 +1135,46 @@
 
     function translateEduLevel(lvl) {
       const map = {
-        basic: tr("eduLevelBasic"),
-        prep: tr("eduLevelPrep"),
-        secondary: tr("eduLevelSec"),
-        university: tr("eduLevelUni"),
-        research: tr("eduLevelResearch")
+        basic: tr("eduLevelBasic"), prep: tr("eduLevelPrep"), secondary: tr("eduLevelSec"),
+        university: tr("eduLevelUni"), research: tr("eduLevelResearch")
       };
       return map[lvl] || tr("eduLevelUni");
     }
 
     const COUNTRIES = [
-      { code: "YE", name: "اليمن", dial: "+967" },
-      { code: "SA", name: "السعودية", dial: "+966" },
-      { code: "AE", name: "الإمارات", dial: "+971" },
-      { code: "EG", name: "مصر", dial: "+20" },
-      { code: "JO", name: "الأردن", dial: "+962" },
-      { code: "QA", name: "قطر", dial: "+974" },
-      { code: "KW", name: "الكويت", dial: "+965" },
-      { code: "BH", name: "البحرين", dial: "+973" },
-      { code: "OM", name: "عُمان", dial: "+968" },
-      { code: "IQ", name: "العراق", dial: "+964" },
-      { code: "LB", name: "لبنان", dial: "+961" },
-      { code: "SY", name: "سوريا", dial: "+963" },
-      { code: "PS", name: "فلسطين", dial: "+970" },
-      { code: "MA", name: "المغرب", dial: "+212" },
-      { code: "DZ", name: "الجزائر", dial: "+213" },
-      { code: "TN", name: "تونس", dial: "+216" },
-      { code: "LY", name: "ليبيا", dial: "+218" },
-      { code: "SD", name: "السودان", dial: "+249" },
-      { code: "TR", name: "تركيا", dial: "+90" },
-      { code: "US", name: "الولايات المتحدة", dial: "+1" },
-      { code: "GB", name: "المملكة المتحدة", dial: "+44" },
-      { code: "FR", name: "فرنسا", dial: "+33" },
-      { code: "DE", name: "ألمانيا", dial: "+49" },
-      { code: "CN", name: "الصين", dial: "+86" },
-      { code: "IN", name: "الهند", dial: "+91" },
-      { code: "ID", name: "إندونيسيا", dial: "+62" },
-      { code: "MY", name: "ماليزيا", dial: "+60" },
-      { code: "PK", name: "باكستان", dial: "+92" },
-      { code: "CA", name: "كندا", dial: "+1" },
-      { code: "AU", name: "أستراليا", dial: "+61" }
+      { code: "YE", name: "اليمن", dial: "+967" }, { code: "SA", name: "السعودية", dial: "+966" },
+      { code: "AE", name: "الإمارات", dial: "+971" }, { code: "EG", name: "مصر", dial: "+20" },
+      { code: "JO", name: "الأردن", dial: "+962" }, { code: "QA", name: "قطر", dial: "+974" },
+      { code: "KW", name: "الكويت", dial: "+965" }, { code: "BH", name: "البحرين", dial: "+973" },
+      { code: "OM", name: "عُمان", dial: "+968" }, { code: "IQ", name: "العراق", dial: "+964" },
+      { code: "LB", name: "لبنان", dial: "+961" }, { code: "SY", name: "سوريا", dial: "+963" },
+      { code: "PS", name: "فلسطين", dial: "+970" }, { code: "MA", name: "المغرب", dial: "+212" },
+      { code: "DZ", name: "الجزائر", dial: "+213" }, { code: "TN", name: "تونس", dial: "+216" },
+      { code: "LY", name: "ليبيا", dial: "+218" }, { code: "SD", name: "السودان", dial: "+249" },
+      { code: "TR", name: "تركيا", dial: "+90" }, { code: "US", name: "الولايات المتحدة", dial: "+1" },
+      { code: "GB", name: "المملكة المتحدة", dial: "+44" }, { code: "FR", name: "فرنسا", dial: "+33" },
+      { code: "DE", name: "ألمانيا", dial: "+49" }, { code: "CN", name: "الصين", dial: "+86" }
     ];
 
     const TIER_SPECS = {
-      TIER_1: { id: "TIER_1", priceLabel: "$1", title: "الفئة 1 ($1)", prefix: "SN1", roomCap: 0, cloudPaid: false, desc: "حفظ محلي على الجهاز + مراسلات ومجموعات وقنوات أساسية." },
-      TIER_2: { id: "TIER_2", priceLabel: "$2", title: "الفئة 2 ($2)", prefix: "SN2", roomCap: 150, cloudPaid: true, desc: "حفظ محلي + نسخة سحابية مدفوعة + غرف حتى 150 عضواً." },
-      TIER_2_5: { id: "TIER_2_5", priceLabel: "$2.5", title: "الفئة 2.5 ($2.5)", prefix: "SN25", roomCap: 250, cloudPaid: true, desc: "سعة متوازنة 250 عضواً ومزامنة سحابية مدفوعة وأولوية جيدة." },
-      TIER_5: { id: "TIER_5", priceLabel: "$5", title: "الفئة 5 ($5)", prefix: "SN50", roomCap: 500, cloudPaid: true, desc: "غرف حتى 500 عضو وأدوات أعمال وتقارير متقدمة." },
-      TIER_10_VIP: { id: "TIER_10_VIP", priceLabel: "$10 VIP", title: "الفئة 10 VIP ($10)", prefix: "SNVIP", roomCap: 1000, cloudPaid: true, desc: "غرف حتى 1000 عضو وملكية غرفة منضبطة وأولوية قصوى." }
+      TIER_1: { id: "TIER_1", priceLabel: "$1", title: "الباقة 1 ($1)", prefix: "SN1", roomCap: 0, cloudPaid: false, desc: "حفظ محلي على الجهاز + مراسلات ومجموعات وقنوات أساسية." },
+      TIER_2: { id: "TIER_2", priceLabel: "$2", title: "الباقة 2 ($2)", prefix: "SN2", roomCap: 150, cloudPaid: true, desc: "حفظ محلي + نسخة سحابية + غرف حتى 150 عضواً." },
+      TIER_2_5: { id: "TIER_2_5", priceLabel: "$2.5", title: "الباقة 2.5 ($2.5)", prefix: "SN25", roomCap: 250, cloudPaid: true, desc: "سعة متوازنة 250 عضواً ومزامنة سحابية." },
+      TIER_5: { id: "TIER_5", priceLabel: "$5", title: "الباقة 5 ($5)", prefix: "SN50", roomCap: 500, cloudPaid: true, desc: "غرف حتى 500 عضو وأدوات أعمال وتقارير متقدمة." },
+      TIER_10_VIP: { id: "TIER_10_VIP", priceLabel: "$10 VIP", title: "الباقة 10 VIP ($10)", prefix: "SNVIP", roomCap: 1000, cloudPaid: true, desc: "غرف حتى 1000 عضو وملكية غرفة منضبطة وأولوية قصوى." }
     };
 
     const ALL_SECTION_IDS = [
-      "messages",
-      "calls",
-      "groups",
-      "business",
-      "accounting_docs",
-      "education",
-      "sanad_ai",
-      "consultations",
-      "closed_rooms",
-      "subscription",
-      "settings"
+      "messages", "calls", "groups", "business", "accounting_docs",
+      "education", "sanad_ai", "consultations", "closed_rooms", "subscription", "settings"
     ];
 
-    /* ترتيب علمي: الرسائل، المكالمات، المجموعات، الأعمال، الحسابات، التعليم والمسند، ثم اللمس السحري لبقية الأقسام */
+    /* ترتيب علمي بدون تكرار */
     const DEFAULT_DOCK_IDS = ["messages", "calls", "groups", "business", "accounting_docs", "education"];
 
     function loadSavedDockIds() {
       try {
-        const raw = localStorage.getItem("sanad_dock_ids_v16");
+        const raw = localStorage.getItem("sanad_dock_ids_v17");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length >= 2) {
@@ -1959,47 +1187,18 @@
 
     const DEFAULT_DOCS = [
       {
-        docId: "SND-INV-2026-0001",
-        docType: "INVOICE",
-        isProvisional: false,
-        issuerId: "الصندوق الرئيسي • SND-100-8821",
-        counterpartyId: "العميل: مؤسسة الأفق",
-        currency: "USD",
-        incoterm: "حركة مبيعات • FOB",
-        originalAmount: 1000.0,
-        paidAmount: 400.0,
-        creditAmount: 200.0,
-        refundAmount: 0.0,
-        remainingBalance: 400.0,
-        approvalStatus: "APPROVED",
-        lifecycleStatus: "مسوّى جزئياً",
-        locked: true,
-        issuedAt: "2026-12-13T08:00:00Z"
-      },
-      {
-        docId: "SND-RCV-2026-0001",
-        docType: "RECEIPT_VOUCHER",
-        isProvisional: false,
-        issuerId: "الصندوق الرئيسي • SND-100-8821",
-        counterpartyId: "العميل: مؤسسة الأفق",
-        currency: "USD",
-        incoterm: "سند قبض وتوريد إلى الصندوق",
-        originalAmount: 400.0,
-        paidAmount: 400.0,
-        creditAmount: 0.0,
-        refundAmount: 0.0,
-        remainingBalance: 0.0,
-        approvalStatus: "APPROVED",
-        lifecycleStatus: "مسوّى بالكامل / مردود",
-        locked: true,
-        issuedAt: "2026-12-13T08:15:00Z"
+        docId: "SND-INV-2026-0001", docType: "INVOICE", isProvisional: false,
+        issuerId: "الصندوق الرئيسي • SND-100-8821", counterpartyId: "العميل: مؤسسة الأفق",
+        currency: "USD", incoterm: "حركة مبيعات • FOB", originalAmount: 1000.0,
+        paidAmount: 400.0, creditAmount: 200.0, refundAmount: 0.0, remainingBalance: 400.0,
+        approvalStatus: "APPROVED", lifecycleStatus: "مسوّى جزئياً", locked: true
       }
     ];
 
     const state = {
       activeTab: "messages",
       dockIds: loadSavedDockIds(),
-      lang: localStorage.getItem("sanad_lang_v16") || "ar",
+      lang: localStorage.getItem("sanad_lang_v17") || "ar",
       themeMode: localStorage.getItem("sanad_theme_mode") || "auto",
       radioPlaying: false,
       radioTrackIndex: 0,
@@ -2010,13 +1209,12 @@
       countryCode: "YE",
       activeCard: null,
       savedCards: ["SN1-YE-88142910", "SNVIP-SA-88881234"],
-      stealthCallRecording: true,
       callActive: false,
       callKind: "video",
       callQuality: "q240",
       callTarget: "SN1-YE-88142910",
-      aiCallAssistEnabled: true,
-      aiCallAssistStatus: "جاهز: يفعل الاتصال عند حضور جهة الاتصال بجودة 240p أو أقل عند ضعف الشبكة",
+      aiCallAssistEnabled: false,
+      aiCallAssistStatus: "جاهز: يفعل الاتصال عند حضور جهة الاتصال أو عند الضغط الفوري",
       contactAvailable: true,
       groupCallMode: false,
       roomCallMode: false,
@@ -2040,63 +1238,46 @@
         { title: "غرفة التنسيق المعتمدة (سعة مثالية 250)", recordingPolicy: "sender_only", capacity: 250, ownerLabel: "إدارة سَنَد" }
       ],
       contacts: [
-        { id: "c-1", name: "جهة اتصال محلية 1", number: "SN1-YE-88142910", storage: "الجوال فقط" }
+        { id: "c-1", name: "جهة اتصال محلية 1", number: "SN1-YE-88142910", storage: "حفظ محلي", online: true }
       ],
       unreadCounts: {
-        messages: 1,
-        accounting_docs: 0,
-        consultations: 0,
-        education: 0,
-        calls: 0,
-        closed_rooms: 0,
-        business: 0
+        messages: 0, accounting_docs: 0, consultations: 0,
+        education: 0, calls: 0, closed_rooms: 0, business: 0
       },
       messages: [
         {
-          id: "demo-welcome-1",
-          threadId: "general",
-          senderName: "SANAD System",
-          countryCode: "YE",
-          text: "مرحباً بك في منظومة SANAD — جميع البيانات محفوظة محلياً على جهازك ويمكن إدارتها وتصديرها بكل سلاسة.",
+          id: "demo-welcome-1", threadId: "general", senderName: "SANAD",
+          countryCode: "YE", text: "مرحباً بك في منظومة SANAD — مراسلة مباشرة وواجهة منظمة.",
           deliveryStatus: "delivered"
         }
       ],
       inventoryItems: [
-        { sku: "ITM-001", name: "زيت نباتي ممتاز", qty: 45, unitPrice: 18.0, currency: "USD" },
-        { sku: "ITM-002", name: "أرز بسمتي فاخر", qty: 120, unitPrice: 14.5, currency: "USD" }
+        { sku: "ITM-001", name: "زيت نباتي ممتاز", qty: 45, unitPrice: 18.0, currency: "USD" }
       ],
       marketplaceProducts: [
         {
-          id: "PRD-01",
-          seller: "متجر الوادي للتجارة",
-          title: "عسل سدر طبيعي فاخر (1 كجم)",
-          price: 45.0,
-          commissionRate: 5.0,
-          currency: "USD",
-          desc: "تعبئة محكمة مع إمكانية التوصيل المباشر أو توثيق الفاتورة والعمولة.",
-          ordersCount: 0
+          id: "PRD-01", seller: "متجر الوادي للتجارة", title: "عسل سدر طبيعي فاخر (1 كجم)",
+          price: 45.0, commissionRate: 5.0, currency: "USD",
+          desc: "تعبئة محكمة مع إمكانية التوصيل المباشر أو توثيق الفاتورة والعمولة.", ordersCount: 0
         }
       ],
       familyRequests: [
         {
-          id: "FAM-01",
-          familyName: "قائمة الأسرة والمنزل",
-          requestedBy: "الأسرة",
-          itemsText: "خضروات طازجة، أرز، زيت، خبز، مستلزمات منزلية",
-          status: "جديد",
-          createdAt: "اليوم"
+          id: "FAM-01", familyName: "قائمة الأسرة والمنزل", requestedBy: "الأسرة",
+          itemsText: "خضروات طازجة، أرز، زيت، خبز، مستلزمات منزلية", status: "جديد", createdAt: "اليوم"
         }
       ],
       consultationsList: [],
       activeConsultTrack: "medical",
       activeMedicalDeptCode: "general",
       activeEduLevel: "university",
-      musnadInputText: "حضارة سبأ والمسند",
+      showMusnadSubTab: false,
+      musnadInputText: "سبأ حمير معين حضرموت المسند",
       educationNotes: [],
       docFaxes: [],
       mobilityBookings: [],
       agroPrayer: null,
-      otpRemainingSec: 0,
+      otpRemainingSec: 300,
       ledgerDocs: DEFAULT_DOCS
     };
 
@@ -2107,9 +1288,9 @@
 
     function savePersistentState() {
       try {
-        localStorage.setItem("sanad_lang_v16", state.lang);
-        localStorage.setItem("sanad_contacts_v16", JSON.stringify(state.contacts));
-        localStorage.setItem("sanad_state_v16", JSON.stringify({
+        localStorage.setItem("sanad_lang_v17", state.lang);
+        localStorage.setItem("sanad_contacts_v17", JSON.stringify(state.contacts));
+        localStorage.setItem("sanad_state_v17", JSON.stringify({
           messages: state.messages.slice(-120),
           ledgerDocs: state.ledgerDocs,
           inventoryItems: state.inventoryItems,
@@ -2131,12 +1312,12 @@
 
     function loadPersistentState() {
       try {
-        const rawContacts = localStorage.getItem("sanad_contacts_v16");
+        const rawContacts = localStorage.getItem("sanad_contacts_v17");
         if (rawContacts) {
           const parsedC = JSON.parse(rawContacts);
           if (Array.isArray(parsedC) && parsedC.length) state.contacts = parsedC;
         }
-        const raw = localStorage.getItem("sanad_state_v16");
+        const raw = localStorage.getItem("sanad_state_v17");
         if (!raw) return;
         const p = JSON.parse(raw);
         if (Array.isArray(p.messages) && p.messages.length) state.messages = p.messages;
@@ -2167,7 +1348,8 @@
         id: "c-" + Date.now(),
         name,
         number,
-        storage: isPaidCloudTier() ? tr("cloudPaidBadge") : tr("localOnlyBadge")
+        storage: isPaidCloudTier() ? tr("cloudPaidBadge") : tr("localOnlyBadge"),
+        online: true
       });
       state.callTarget = number;
       savePersistentState();
@@ -2193,7 +1375,8 @@
                 id: "vcf-" + Date.now() + "-" + added,
                 name: currentName || tel,
                 number: tel,
-                storage: isPaidCloudTier() ? tr("cloudPaidBadge") : tr("localOnlyBadge")
+                storage: isPaidCloudTier() ? tr("cloudPaidBadge") : tr("localOnlyBadge"),
+                online: false
               });
               added++;
             }
@@ -2224,25 +1407,8 @@
     let radioOscRef = null;
     let radioGainRef = null;
     let radioAudioEl = null;
-    let radioLoopTimer = null;
-
-    function collectRadioPlaylist() {
-      const sources = [...ROOT_RADIO_TRACKS];
-      state.messages
-        .map((m) => m.audioDataUrl)
-        .filter((u) => typeof u === "string" && u.startsWith("data:audio"))
-        .forEach((u) => { if (!sources.includes(u)) sources.push(u); });
-      if (state.recordedAudioUrl && !sources.includes(state.recordedAudioUrl)) {
-        sources.push(state.recordedAudioUrl);
-      }
-      return sources;
-    }
 
     function stopRadioStream() {
-      if (radioLoopTimer) {
-        clearTimeout(radioLoopTimer);
-        radioLoopTimer = null;
-      }
       if (radioAudioEl) {
         try {
           radioAudioEl.pause();
@@ -2274,7 +1440,7 @@
         const gain = audioCtxRef.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(220, audioCtxRef.currentTime);
-        gain.gain.setValueAtTime(0.015, audioCtxRef.currentTime);
+        gain.gain.setValueAtTime(0.012, audioCtxRef.currentTime);
         osc.connect(gain);
         gain.connect(audioCtxRef.destination);
         osc.start();
@@ -2283,31 +1449,30 @@
       } catch (_) {}
     }
 
-    function playRadioContinuousLoop(attemptOffset = 0) {
+    function playRadioFromPublic(offset = 0) {
       stopRadioStream();
       if (!state.radioPlaying) return;
-      const playlist = collectRadioPlaylist();
-      if (attemptOffset >= playlist.length) {
+      if (offset >= PUBLIC_RADIO_ENDPOINTS.length) {
         startAmbientRadioTone();
         return;
       }
-      const idx = (state.radioTrackIndex + attemptOffset) % playlist.length;
-      const src = playlist[idx];
+      const idx = (state.radioTrackIndex + offset) % PUBLIC_RADIO_ENDPOINTS.length;
+      const src = PUBLIC_RADIO_ENDPOINTS[idx];
       radioAudioEl = new Audio(src);
       radioAudioEl.preload = "auto";
       radioAudioEl.onended = () => {
         if (!state.radioPlaying) return;
-        state.radioTrackIndex = (idx + 1) % playlist.length;
-        playRadioContinuousLoop(0);
+        state.radioTrackIndex = (idx + 1) % PUBLIC_RADIO_ENDPOINTS.length;
+        playRadioFromPublic(0);
       };
       radioAudioEl.onerror = () => {
         if (!state.radioPlaying) return;
-        playRadioContinuousLoop(attemptOffset + 1);
+        playRadioFromPublic(offset + 1);
       };
       radioAudioEl.play().then(() => {
-        state.radioTrackIndex = (idx + 1) % playlist.length;
+        state.radioTrackIndex = idx;
       }).catch(() => {
-        if (state.radioPlaying) playRadioContinuousLoop(attemptOffset + 1);
+        if (state.radioPlaying) playRadioFromPublic(offset + 1);
       });
     }
 
@@ -2318,16 +1483,45 @@
       if (lbl) lbl.textContent = state.radioPlaying ? tr("radioStop") : tr("radioPlay");
     }
 
+    /* أوامر الراديو العامة لربط الاندكس بببليك راديو */
+    function setRadioCommand(action) {
+      if (action === "play" || action === "start" || action === "on") {
+        state.radioPlaying = true;
+        updateRadioButtonUI();
+        playRadioFromPublic(0);
+      } else if (action === "stop" || action === "pause" || action === "off") {
+        state.radioPlaying = false;
+        updateRadioButtonUI();
+        stopRadioStream();
+      } else {
+        toggleRadioQuick();
+      }
+      document.dispatchEvent(new CustomEvent("sanad:radio:command", { detail: { action: state.radioPlaying ? "play" : "stop", playing: state.radioPlaying } }));
+    }
+
+    window.SanadRadio = {
+      play: () => setRadioCommand("play"),
+      stop: () => setRadioCommand("stop"),
+      toggle: () => setRadioCommand("toggle"),
+      isPlaying: () => state.radioPlaying
+    };
+
+    document.addEventListener("sanad:radio:exec", (ev) => {
+      const cmd = ev && ev.detail && ev.detail.command;
+      if (cmd) setRadioCommand(cmd);
+    });
+
     function toggleRadioQuick() {
       state.radioPlaying = !state.radioPlaying;
       updateRadioButtonUI();
       if (state.radioPlaying) {
-        playRadioContinuousLoop(0);
-        showToast("الراديو يعمل (أخضر)");
+        playRadioFromPublic(0);
+        showToast(tr("radioStop"));
       } else {
         stopRadioStream();
-        showToast("الراديو متوقف (أحمر)");
+        showToast(tr("radioPlay"));
       }
+      document.dispatchEvent(new CustomEvent("sanad:radio:command", { detail: { action: state.radioPlaying ? "play" : "stop", playing: state.radioPlaying } }));
     }
 
     function bumpBadge(tabId, delta = 1) {
@@ -2360,15 +1554,6 @@
       showToast(mode);
     }
 
-    function renderInstantJumpStrip() {
-      const strip = document.getElementById("instantJumpStrip");
-      if (!strip) return;
-      const quickIds = ["messages", "calls", "groups", "business", "accounting_docs", "education", "closed_rooms", "subscription", "settings"];
-      strip.innerHTML = quickIds.map((id) => `
-        <button type="button" class="jump-chip ${state.activeTab === id ? "active" : ""}" onclick="openSection('${escapeHtml(id)}')">${escapeHtml(tabLabel(id))}</button>
-      `).join("");
-    }
-
     function applyChromeLanguage() {
       document.documentElement.lang = state.lang;
       document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
@@ -2383,7 +1568,6 @@
       if (hBtn) hBtn.textContent = tr("hide");
       applySignalUI();
       savePersistentState();
-      renderInstantJumpStrip();
       renderDock();
       renderView();
     }
@@ -2397,7 +1581,7 @@
       const [moved] = copy.splice(idx, 1);
       copy.splice(targetIdx, 0, moved);
       state.dockIds = copy;
-      try { localStorage.setItem("sanad_dock_ids_v16", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v17", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
     }
@@ -2410,7 +1594,7 @@
         if (state.dockIds.length >= 7) return showToast("7 max");
         state.dockIds.push(secId);
       }
-      try { localStorage.setItem("sanad_dock_ids_v16", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v17", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
       showToast("✓");
@@ -2418,7 +1602,7 @@
 
     function resetDefaultDock() {
       state.dockIds = [...DEFAULT_DOCK_IDS];
-      try { localStorage.setItem("sanad_dock_ids_v16", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v17", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
       showToast("↻");
@@ -2460,9 +1644,9 @@
         if (prompt.includes("قبض") || prompt.toLowerCase().includes("receipt")) docTypeEl.value = "RECEIPT_VOUCHER";
         else if (prompt.includes("صرف") || prompt.toLowerCase().includes("voucher")) docTypeEl.value = "PAYMENT_VOUCHER";
         else if (prompt.includes("توريد") || prompt.includes("مخزون") || prompt.toLowerCase().includes("stock")) docTypeEl.value = "STOCK_RECEIPT";
-        else if (prompt.includes("مديونية") || prompt.includes("دين") || prompt.toLowerCase().includes("debt")) docTypeEl.value = "DEBT_NOTE";
+        else if (prompt.includes("مديونية") || prompt.toLowerCase().includes("debt")) docTypeEl.value = "DEBT_NOTE";
         else if (prompt.includes("عرض") || prompt.toLowerCase().includes("quote")) docTypeEl.value = "QUOTATION";
-        else if (prompt.includes("طلب") || prompt.includes("مرسالية") || prompt.toLowerCase().includes("order")) docTypeEl.value = "ORDER_DISPATCH";
+        else if (prompt.includes("طلب") || prompt.toLowerCase().includes("order")) docTypeEl.value = "ORDER_DISPATCH";
         else docTypeEl.value = "INVOICE";
       }
       if (amountEl) amountEl.value = amountMatch ? amountMatch[1] : "750";
@@ -2489,12 +1673,8 @@
       state.marketplaceProducts.unshift({
         id: "PRD-" + String(state.marketplaceProducts.length + 1).padStart(2, "0"),
         seller: (sellerEl && sellerEl.value.trim()) || (state.activeCard ? state.activeCard.subscriberName : "متجر سند"),
-        title,
-        price,
-        commissionRate,
-        currency: "USD",
-        desc: (descEl && descEl.value.trim()) || "منتج متاح للتسويق والطلب المباشر.",
-        ordersCount: 0
+        title, price, commissionRate, currency: "USD",
+        desc: (descEl && descEl.value.trim()) || "منتج متاح للتسويق والطلب المباشر.", ordersCount: 0
       });
       savePersistentState();
       renderView();
@@ -2509,21 +1689,14 @@
       const commVal = Number(((prod.price * rate) / 100).toFixed(2));
       const doc = {
         docId: `SND-ORD-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
-        docType: "ORDER_DISPATCH",
-        isProvisional: false,
+        docType: "ORDER_DISPATCH", isProvisional: false,
         issuerId: state.activeCard ? state.activeCard.cardNumber : "الصندوق • SND-BUYER-01",
         counterpartyId: `العميل / البائع: ${prod.seller}`,
         currency: prod.currency || "USD",
         incoterm: `طلب شراء: ${prod.title} (عمولة ${rate}% = ${commVal.toFixed(2)} ${prod.currency})`,
-        originalAmount: Number(prod.price.toFixed(2)),
-        paidAmount: 0,
-        creditAmount: 0,
-        refundAmount: 0,
+        originalAmount: Number(prod.price.toFixed(2)), paidAmount: 0, creditAmount: 0, refundAmount: 0,
         remainingBalance: Number(prod.price.toFixed(2)),
-        approvalStatus: "PENDING_APPROVAL",
-        lifecycleStatus: "بانتظار الاعتماد",
-        locked: true,
-        issuedAt: new Date().toISOString()
+        approvalStatus: "PENDING_APPROVAL", lifecycleStatus: "بانتظار الاعتماد", locked: true
       };
       state.ledgerDocs.unshift(doc);
       savePersistentState();
@@ -2542,10 +1715,7 @@
       if (!name || qty <= 0) return showToast("0");
       state.inventoryItems.unshift({
         sku: `ITM-${String(state.inventoryItems.length + 1).padStart(3, "0")}`,
-        name,
-        qty,
-        unitPrice,
-        currency: "USD"
+        name, qty, unitPrice, currency: "USD"
       });
       savePersistentState();
       renderView();
@@ -2562,8 +1732,7 @@
         id: `FAM-${String(state.familyRequests.length + 1).padStart(2, "0")}`,
         familyName: (famNameEl && famNameEl.value.trim()) || tr("householdTitle"),
         requestedBy: (byEl && byEl.value.trim()) || (state.lang === "ar" ? "الأسرة" : "Household"),
-        itemsText,
-        status: "جديد",
+        itemsText, status: "جديد",
         createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       });
       savePersistentState();
@@ -2629,7 +1798,7 @@
       box.textContent = msg;
       box.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2500);
+      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2400);
     }
 
     async function sharePlatform() {
@@ -2666,12 +1835,6 @@
       state.visibilityMode = mode;
       state.connected = mode !== "offline";
       applySignalUI();
-      const id = state.activeCard ? state.activeCard.cardNumber : "guest";
-      fetch("/api/presence/status", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identityId: id, status: mode === "online" ? "online" : "offline", visibility: mode, language: state.lang })
-      }).catch(() => {});
       showToast(mode === "stealth" ? tr("stealth") : mode === "online" ? tr("online") : tr("offline"));
     }
 
@@ -2703,7 +1866,6 @@
       state.activeTab = tabId;
       state.selectedMsgId = null;
       clearBadge(tabId);
-      renderInstantJumpStrip();
       renderDock();
       renderView();
     }
@@ -2776,21 +1938,16 @@
       const isVoucherPaid = docType === "RECEIPT_VOUCHER" || docType === "PAYMENT_VOUCHER";
       const doc = {
         docId: `SND-DOC-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
-        docType,
-        isProvisional,
+        docType, isProvisional,
         issuerId: (issuerEl && issuerEl.value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "الصندوق الرئيسي • SND-100-8821"),
         counterpartyId: (counterEl && counterEl.value.trim()) || "العميل • SND-204-5519",
         currency: ((currEl && currEl.value.trim()) || "USD").toUpperCase(),
         incoterm: (incoEl && incoEl.value.trim()) || "حركة الصندوق • FOB",
         originalAmount: Number(amount.toFixed(2)),
         paidAmount: isVoucherPaid ? Number(amount.toFixed(2)) : 0,
-        creditAmount: 0,
-        refundAmount: 0,
+        creditAmount: 0, refundAmount: 0,
         remainingBalance: (isProvisional || isVoucherPaid) ? 0 : Number(amount.toFixed(2)),
-        approvalStatus: "PENDING_APPROVAL",
-        lifecycleStatus: "بانتظار الاعتماد",
-        locked: true,
-        issuedAt: new Date().toISOString()
+        approvalStatus: "PENDING_APPROVAL", lifecycleStatus: "بانتظار الاعتماد", locked: true
       };
       state.ledgerDocs.unshift(doc);
       savePersistentState();
@@ -2803,15 +1960,10 @@
       const doc = state.ledgerDocs.find((d) => d.docId === docId);
       if (!doc) return;
       doc.approvalStatus = "APPROVED";
-      if (doc.isProvisional) {
-        doc.lifecycleStatus = "معتمد (تمهيدي)";
-      } else if (doc.remainingBalance === 0 && (doc.paidAmount > 0 || doc.creditAmount > 0 || doc.refundAmount > 0)) {
-        doc.lifecycleStatus = "مسوّى بالكامل / مردود";
-      } else if (doc.remainingBalance < doc.originalAmount) {
-        doc.lifecycleStatus = "مسوّى جزئياً";
-      } else {
-        doc.lifecycleStatus = "مفتوح";
-      }
+      if (doc.isProvisional) doc.lifecycleStatus = "معتمد (تمهيدي)";
+      else if (doc.remainingBalance === 0 && (doc.paidAmount > 0 || doc.creditAmount > 0 || doc.refundAmount > 0)) doc.lifecycleStatus = "مسوّى بالكامل / مردود";
+      else if (doc.remainingBalance < doc.originalAmount) doc.lifecycleStatus = "مسوّى جزئياً";
+      else doc.lifecycleStatus = "مفتوح";
       savePersistentState();
       renderView();
       showToast(docId);
@@ -2819,8 +1971,7 @@
 
     function applySettlementAction(docId, actionType) {
       const doc = state.ledgerDocs.find((d) => d.docId === docId);
-      if (!doc) return;
-      if (doc.isProvisional) return;
+      if (!doc || doc.isProvisional) return;
       const amtInput = document.getElementById(`settleAmt_${docId}`);
       const amt = Math.max(0, parseFloat(amtInput ? amtInput.value : "0") || 0);
       if (amt <= 0) return showToast("0.00");
@@ -2832,13 +1983,9 @@
 
       doc.remainingBalance = Math.max(0, Number((doc.originalAmount - doc.paidAmount - doc.creditAmount).toFixed(2)));
       const settledAny = doc.paidAmount > 0 || doc.creditAmount > 0 || doc.refundAmount > 0;
-      if (doc.remainingBalance === 0 && settledAny) {
-        doc.lifecycleStatus = "مسوّى بالكامل / مردود";
-      } else if (settledAny) {
-        doc.lifecycleStatus = "مسوّى جزئياً";
-      } else {
-        doc.lifecycleStatus = "مفتوح";
-      }
+      if (doc.remainingBalance === 0 && settledAny) doc.lifecycleStatus = "مسوّى بالكامل / مردود";
+      else if (settledAny) doc.lifecycleStatus = "مسوّى جزئياً";
+      else doc.lifecycleStatus = "مفتوح";
       savePersistentState();
       renderView();
       showToast(docId);
@@ -2861,21 +2008,15 @@
     function exportOneClickBundleJson() {
       const acc = computeAccountingSummary();
       const payload = {
-        platform: "SANAD",
-        suite: "V16_UNIFIED_DOCS_INVENTORY_VOUCHERS_COMMISSION_MARKET",
-        role: "DOCUMENTATION_AND_ACCOUNTING_NO_FINANCIAL_INTERMEDIATION",
-        exportedAt: new Date().toISOString(),
-        summary: acc,
-        contacts: state.contacts,
-        inventory: state.inventoryItems,
-        marketplaceProducts: state.marketplaceProducts,
-        documents: state.ledgerDocs
+        platform: "SANAD", exportedAt: new Date().toISOString(),
+        summary: acc, contacts: state.contacts, inventory: state.inventoryItems,
+        marketplaceProducts: state.marketplaceProducts, documents: state.ledgerDocs
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "sanad-docs-accounting-bundle.json";
+      a.download = "sanad-bundle.json";
       a.click();
       URL.revokeObjectURL(url);
       showToast(tr("exportJson"));
@@ -3002,7 +2143,7 @@
       `;
     }
 
-    function renderMessagesListHtml(list) {
+    function renderMessagesListHtml(list, threadId) {
       if (!list.length) return '<div class="muted">—</div>';
       const sorted = [...list].sort((a, b) => {
         const ap = state.pinnedIds.includes(a.id) ? 1 : 0;
@@ -3018,15 +2159,13 @@
         const displayText = alreadyConsumed ? "[1x]" : (m.text || "");
 
         let mediaBlock = "";
-        if (isOneTime) {
-          if (!alreadyConsumed) {
-            mediaBlock = `
-              <div style="margin-top:6px;">
-                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="event.stopPropagation();consumeOneTimeMsg('${escapeHtml(m.id)}')">1x</button>
-              </div>
-            `;
-          }
-        } else {
+        if (isOneTime && !alreadyConsumed) {
+          mediaBlock = `
+            <div style="margin-top:6px;">
+              <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="event.stopPropagation();consumeOneTimeMsg('${escapeHtml(m.id)}')">1x</button>
+            </div>
+          `;
+        } else if (!isOneTime) {
           if (m.audioDataUrl && String(m.audioDataUrl).startsWith("data:audio")) {
             mediaBlock += `<div style="margin-top:6px;"><audio controls src="${escapeHtml(m.audioDataUrl)}" style="width:100%;height:34px;"></audio></div>`;
           }
@@ -3054,7 +2193,8 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="speakText(${JSON.stringify(displayText)})">🔊</button>
                 <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(displayText)})">${escapeHtml(tr("copyBtn"))}</button>
-                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="showToast((${JSON.stringify(displayText)}).slice(0, 65))">AI</button>
+                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick='forwardMessageToGeneral(${JSON.stringify(m)})'>${escapeHtml(tr("forwardBtn"))}</button>
+                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="toggleSelectMsg('${escapeHtml(m.id)}')">${escapeHtml(tr("selectDeleteBtn"))}</button>
               </div>
               <span>${escapeHtml(m.countryCode || state.countryCode)}</span>
             </div>
@@ -3062,8 +2202,9 @@
               <div class="msg-actions" onclick="event.stopPropagation()">
                 <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="togglePinMsg('${escapeHtml(m.id)}')">PIN</button>
                 <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="toggleStarMsg('${escapeHtml(m.id)}')">★</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="deleteMessageFromMe('${escapeHtml(m.id)}')">×</button>
+                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="deleteMessageFromMe('${escapeHtml(m.id)}')">${escapeHtml(tr("selectDeleteBtn"))}</button>
                 <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;color:var(--danger);" onclick="deleteMessageForBoth('${escapeHtml(m.id)}')">✕✕</button>
+                ${threadId ? `<button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;color:var(--danger);" onclick="bulkDeleteThreadMessages('${escapeHtml(threadId)}')">${escapeHtml(tr("bulkDeleteBtn"))}</button>` : ""}
               </div>
             ` : ""}
           </div>
@@ -3087,63 +2228,67 @@
       const view = document.getElementById("mainView");
       if (!view) return;
       const country = getCountryObj(state.countryCode);
-      const hintHtml = `<div class="swipe-hint-banner" id="swipeHintBanner"></div>`;
 
       if (state.activeTab === "education") {
         const levels = ["basic", "prep", "secondary", "university", "research"];
         const musnadConverted = toMusnadScript(state.musnadInputText);
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("eduTitle"))}</span>
-              <span class="badge gold">${escapeHtml(translateEduLevel(state.activeEduLevel))}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="chip-toggle ${!state.showMusnadSubTab ? "active" : ""}" onclick="state.showMusnadSubTab=false;renderView();">${escapeHtml(tabLabel("education"))}</button>
+                <button type="button" class="chip-toggle ${state.showMusnadSubTab ? "active" : ""}" onclick="state.showMusnadSubTab=true;renderView();">${escapeHtml(tr("musnadTabBtn"))}</button>
+              </div>
             </div>
             <div class="muted">${escapeHtml(tr("eduDesc"))}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${levels.map((lvl) => `
-                <button type="button" class="chip-toggle ${state.activeEduLevel === lvl ? "active" : ""}" onclick="state.activeEduLevel='${escapeHtml(lvl)}';renderView();">${escapeHtml(translateEduLevel(lvl))}</button>
-              `).join("")}
-            </div>
-            <input id="eduTopicInput" type="text" placeholder="${escapeHtml(tr("eduTopicPh"))}" />
-            <div class="composer-rect">
-              <textarea id="eduPromptInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("eduPromptPh"))}"></textarea>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-primary" style="flex:1;min-width:180px;" onclick="submitEducationGuide()">${escapeHtml(tr("eduSubmitBtn"))}</button>
-              <button type="button" class="btn-blue" onclick="insertMusnadHeritageNote()">${escapeHtml(tr("musnadHeritageBtn"))}</button>
-            </div>
 
-            <div class="card" style="background:var(--surface-2);box-shadow:none;margin-top:4px;">
-              <div class="card-title">
-                <span>${escapeHtml(tr("musnadTitle"))}</span>
-                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(musnadConverted)})">${escapeHtml(tr("copyBtn"))}</button>
-              </div>
-              <div class="legal-note selectable-text" style="white-space:pre-line;">${escapeHtml(MUSNAD_HERITAGE_TEXT)}</div>
-              <input type="text" value="${escapeHtml(state.musnadInputText)}" oninput="state.musnadInputText=this.value;document.getElementById('musnadPreviewOut').textContent=toMusnadScript(this.value)||'—';savePersistentState();" placeholder="${escapeHtml(tr("musnadPh"))}" />
-              <div id="musnadPreviewOut" class="musnad-box selectable-text">${escapeHtml(musnadConverted || "—")}</div>
-              <div class="muted"><strong>${escapeHtml(tr("musnadAlphabetTitle"))}</strong></div>
-              <div class="musnad-grid">
-                ${MUSNAD_ALPHABET.map((item) => `
-                  <div class="musnad-tile" onclick="state.musnadInputText=(state.musnadInputText+' '+${JSON.stringify(item.ar.split('/')[0].trim())}).trim();savePersistentState();renderView();">
-                    <span class="musnad-glyph">${escapeHtml(item.glyph)}</span>
-                    <strong style="font-size:12px;">${escapeHtml(item.ar)}</strong>
-                    <span class="muted" style="font-size:10.5px;">${escapeHtml(item.name)}</span>
-                  </div>
+            ${!state.showMusnadSubTab ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${levels.map((lvl) => `
+                  <button type="button" class="chip-toggle ${state.activeEduLevel === lvl ? "active" : ""}" onclick="state.activeEduLevel='${escapeHtml(lvl)}';renderView();">${escapeHtml(translateEduLevel(lvl))}</button>
                 `).join("")}
               </div>
-            </div>
-
-            <div class="msg-list">
-              ${state.educationNotes.map((n) => `
-                <div class="msg-item">
-                  <div class="msg-top">
-                    <div><span class="badge">${escapeHtml(n.levelLabel)}</span> <strong>${escapeHtml(n.topic)}</strong></div>
-                    <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(n.body)})">${escapeHtml(tr("copyBtn"))}</button>
+              <input id="eduTopicInput" type="text" placeholder="${escapeHtml(tr("eduTopicPh"))}" />
+              <div class="composer-rect">
+                <textarea id="eduPromptInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("eduPromptPh"))}"></textarea>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-primary" style="flex:1;min-width:180px;" onclick="submitEducationGuide()">${escapeHtml(tr("eduSubmitBtn"))}</button>
+                <button type="button" class="btn-blue" onclick="insertMusnadHeritageNote()">${escapeHtml(tr("musnadHeritageBtn"))}</button>
+              </div>
+              <div class="msg-list">
+                ${state.educationNotes.map((n) => `
+                  <div class="msg-item">
+                    <div class="msg-top">
+                      <div><span class="badge">${escapeHtml(n.levelLabel)}</span> <strong>${escapeHtml(n.topic)}</strong></div>
+                      <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(n.body)})">${escapeHtml(tr("copyBtn"))}</button>
+                    </div>
+                    <div class="selectable-text" style="margin-top:6px;white-space:pre-line;">${escapeHtml(n.body)}</div>
                   </div>
-                  <div class="selectable-text" style="margin-top:6px;white-space:pre-line;">${escapeHtml(n.body)}</div>
+                `).join("") || '<div class="muted">—</div>'}
+              </div>
+            ` : `
+              <div class="card" style="background:var(--surface-2);box-shadow:none;">
+                <div class="card-title">
+                  <span>${escapeHtml(tr("musnadTitle"))}</span>
+                  <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(musnadConverted)})">${escapeHtml(tr("copyBtn"))}</button>
                 </div>
-              `).join("") || '<div class="muted">—</div>'}
-            </div>
+                <div class="legal-note selectable-text" style="white-space:pre-line;">${escapeHtml(MUSNAD_HERITAGE_TEXT)}</div>
+                <input type="text" value="${escapeHtml(state.musnadInputText)}" oninput="state.musnadInputText=this.value;document.getElementById('musnadPreviewOut').textContent=toMusnadScript(this.value)||'—';savePersistentState();" placeholder="${escapeHtml(tr("musnadPh"))}" />
+                <div id="musnadPreviewOut" class="musnad-box selectable-text">${escapeHtml(musnadConverted || "—")}</div>
+                <div class="muted"><strong>${escapeHtml(tr("musnadAlphabetTitle"))}</strong></div>
+                <div class="musnad-grid">
+                  ${MUSNAD_ALPHABET.map((item) => `
+                    <div class="musnad-tile" onclick="state.musnadInputText=(state.musnadInputText+' '+${JSON.stringify(item.ar.split('/')[0].trim())}).trim();savePersistentState();renderView();">
+                      <span class="musnad-glyph">${escapeHtml(item.glyph)}</span>
+                      <strong style="font-size:12px;">${escapeHtml(item.ar)}</strong>
+                      <span class="muted" style="font-size:10.5px;">${escapeHtml(item.name)}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `}
           </div>
         `;
         return;
@@ -3151,7 +2296,7 @@
 
       if (state.activeTab === "accounting_docs") {
         const acc = computeAccountingSummary();
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("accounting_docs"))}</span>
@@ -3251,11 +2396,10 @@
       if (state.activeTab === "consultations") {
         const isMedical = state.activeConsultTrack === "medical";
         const isLegal = state.activeConsultTrack === "legal";
-        const isCommercial = state.activeConsultTrack === "commercial";
         const medDeptCodes = ["general", "pediatrics", "women", "nutrition", "urgent"];
         const currentDeptLabel = translateMedDept(state.activeMedicalDeptCode);
 
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("consultations"))}</span>
@@ -3265,7 +2409,7 @@
             <div class="grid-3">
               <button type="button" class="${isMedical ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='medical';renderView();">${escapeHtml(tr("consultDoctorBtn"))}</button>
               <button type="button" class="${isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='legal';renderView();">${escapeHtml(tr("consultLawyerBtn"))}</button>
-              <button type="button" class="${isCommercial ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">${escapeHtml(tr("consultCommercialBtn"))}</button>
+              <button type="button" class="${!isMedical && !isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">${escapeHtml(tr("consultCommercialBtn"))}</button>
             </div>
 
             ${isMedical ? `
@@ -3304,7 +2448,7 @@
       }
 
       if (state.activeTab === "business") {
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("marketsTitle"))}</span><span class="badge gold">${escapeHtml(tr("marketsTitle"))}</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -3418,7 +2562,7 @@
       }
 
       if (state.activeTab === "subscription") {
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="promo-banner">
             <div style="font-weight:800;font-size:14.5px;">${escapeHtml(tr("tiersBannerTitle"))}</div>
             <div class="muted" style="margin-top:4px;">${escapeHtml(tr("tiersBannerDesc"))}</div>
@@ -3426,7 +2570,7 @@
 
           <div class="card">
             <div class="card-title">
-              <span>${escapeHtml(tabLabel("subscription"))}</span>
+              <span>${escapeHtml(tr("subPageTitle"))}</span>
               <span class="badge gold" id="otpTimerLabel">05:00</span>
             </div>
             <input id="fullNameInput" type="text" placeholder="..." />
@@ -3459,7 +2603,8 @@
 
       if (state.activeTab === "messages") {
         const msgs = state.messages.filter((m) => m.threadId === "general");
-        view.innerHTML = hintHtml + `
+        const onlineContacts = state.contacts.filter((c) => c.online);
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("messages"))}</span>
@@ -3469,8 +2614,8 @@
                 <span class="badge">E2EE</span>
               </div>
             </div>
-            <div class="e2ee-note">E2EE • ${escapeHtml(isPaidCloudTier() ? tr("cloudPaidBadge") : tr("localOnlyBadge"))}</div>
-            <div class="msg-list">${renderMessagesListHtml(msgs)}</div>
+            <div class="e2ee-note">E2EE • ${escapeHtml(isPaidCloudTier() ? tr("cloudPaidBadge") : tr("localOnlyBadge"))} • ${onlineContacts.length} ${escapeHtml(tr("contactStatusOnline"))}</div>
+            <div class="msg-list">${renderMessagesListHtml(msgs, "general")}</div>
             ${renderComposerHtml("general", "msgInput", tr("msgPlaceholder"))}
           </div>
         `;
@@ -3479,7 +2624,7 @@
 
       if (state.activeTab === "groups") {
         const gMsgs = state.messages.filter((m) => m.threadId === "groups");
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("groups"))}</span>
@@ -3496,7 +2641,7 @@
             <select id="groupSelect" onchange="state.activeGroupName=this.value;renderView();">
               ${state.groupsList.map((g) => `<option value="${escapeHtml(g)}" ${g === state.activeGroupName ? "selected" : ""}>${escapeHtml(g)}</option>`).join("")}
             </select>
-            <div class="msg-list">${renderMessagesListHtml(gMsgs)}</div>
+            <div class="msg-list">${renderMessagesListHtml(gMsgs, "groups")}</div>
             ${renderComposerHtml("groups", "groupMsgInput", tr("groupPlaceholder"))}
           </div>
         `;
@@ -3506,7 +2651,7 @@
       if (state.activeTab === "closed_rooms") {
         const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
         const optimalCap = tierSpec.roomCap > 0 ? tierSpec.roomCap : 250;
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("roomMonitorTitle"))}</span>
@@ -3547,7 +2692,7 @@
           ? `${tr("stopRecordBtn")} (${String(Math.floor(state.callRecordedSeconds / 60)).padStart(2, "0")}:${String(state.callRecordedSeconds % 60).padStart(2, "0")})`
           : tr("recordCallBtn");
 
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("calls"))}</span>
@@ -3607,21 +2752,9 @@
             </div>
 
             ${showStage ? `
-              <div class="call-stage-916">
-                <video id="localCallVideo" class="call-preview-916" autoplay playsinline muted></video>
-                <div class="call-stage-overlay">
-                  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                    <span class="call-stage-pill">9:16 • ${escapeHtml(qProfile.id.replace("q", ""))}p</span>
-                    ${state.liveRelayActive ? `<span class="call-stage-pill">${escapeHtml(tr("liveRelayBtn"))}</span>` : ""}
-                  </div>
-                  <div class="call-stage-center">
-                    <div style="font-weight:900;font-size:15px;">${escapeHtml(targetVal)}</div>
-                    <div style="font-size:12px;opacity:0.92;margin-top:3px;">
-                      ${escapeHtml(state.roomCallMode ? tr("roomCallBtn") : state.groupCallMode ? tr("groupCallBtn") : tr("videoCallBtn"))}
-                    </div>
-                  </div>
-                  <div></div>
-                </div>
+              <div class="call-stage-clean">
+                <video id="localCallVideo" class="call-preview-clean" autoplay playsinline muted></video>
+                <span class="call-corner-tag">${escapeHtml(qProfile.id.replace("q", ""))}p</span>
               </div>
             ` : ""}
 
@@ -3646,7 +2779,7 @@
                 <div class="contact-row">
                   <div>
                     <strong>${escapeHtml(c.name)}</strong>
-                    <div class="muted">${escapeHtml(c.number)} • <span class="badge">${escapeHtml(c.storage)}</span></div>
+                    <div class="muted">${escapeHtml(c.number)} • <span class="badge ${c.online ? "green" : ""}">${escapeHtml(c.online ? tr("contactStatusOnline") : tr("contactStatusWaiting"))}</span> • <span class="badge">${escapeHtml(c.storage)}</span></div>
                   </div>
                   <button type="button" class="btn-blue" style="padding:6px 12px;font-size:12px;" onclick="dialContact('${escapeHtml(c.number)}')">📞</button>
                 </div>
@@ -3662,7 +2795,7 @@
       }
 
       if (state.activeTab === "sanad_ai") {
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tabLabel("sanad_ai"))}</span><span class="badge gold">AI</span></div>
             <div id="sanadAiOutput" class="msg-item muted selectable-text">${escapeHtml(tabLabel("sanad_ai"))}</div>
@@ -3675,7 +2808,7 @@
       if (state.activeTab === "settings") {
         const currentCardNum = state.activeCard ? state.activeCard.cardNumber : "SANAD";
         const activeCountry = state.activeCard ? state.activeCard.countryCode : country.code;
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("dockOrderTitle"))}</span><span class="badge gold">${state.dockIds.length}/7</span></div>
             <div style="display:flex;flex-direction:column;gap:6px;">
@@ -3754,12 +2887,7 @@
       const levelLabel = translateEduLevel(state.activeEduLevel);
       const title = topic || levelLabel;
       const body = `${levelLabel} — ${title}\n• ${prompt || title}\n• ${tr("consultLegalNote")}`;
-      state.educationNotes.unshift({
-        id: "EDU-" + Date.now(),
-        levelLabel,
-        topic: title,
-        body
-      });
+      state.educationNotes.unshift({ id: "EDU-" + Date.now(), levelLabel, topic: title, body });
       savePersistentState();
       bumpBadge("education", 1);
       renderView();
@@ -3770,11 +2898,8 @@
       if (!CALL_QUALITY_PROFILES[qId]) return;
       state.callQuality = qId;
       savePersistentState();
-      if (state.callActive) {
-        sendCallSignal("start");
-      } else {
-        renderView();
-      }
+      if (state.callActive) sendCallSignal("start");
+      else renderView();
       showToast(qId.replace("q", "") + "p");
     }
 
@@ -3783,19 +2908,13 @@
       savePersistentState();
       startContactPresenceWatcher();
       renderView();
-      showToast(state.aiCallAssistEnabled ? "AI Call ON" : "AI Call OFF");
+      showToast(state.aiCallAssistEnabled ? tr("aiAutoCallToggle") : "OFF");
     }
 
     async function checkTargetContactAvailability(targetId) {
-      try {
-        const res = await fetch("/api/presence/status?identityId=" + encodeURIComponent(targetId));
-        if (res.ok) {
-          const data = await res.json();
-          if (typeof data.online === "boolean") return data.online;
-          if (data.status === "online") return true;
-        }
-      } catch (_) {}
-      return state.connected || state.contactAvailable;
+      const localMatch = state.contacts.find((c) => c.number === targetId || c.name === targetId);
+      if (localMatch && typeof localMatch.online === "boolean") return localMatch.online;
+      return Boolean(state.contactAvailable);
     }
 
     async function triggerAiAssistedCallNow() {
@@ -3804,17 +2923,15 @@
       const available = await checkTargetContactAvailability(target);
       state.contactAvailable = available;
 
-      if (state.lowBandwidth || !CALL_QUALITY_PROFILES[state.callQuality]) {
-        state.callQuality = "q144";
-      } else if (state.callQuality === "q480") {
-        state.callQuality = "q240";
+      if (state.lowBandwidth && state.callQuality === "q240") {
+        state.callQuality = "q180";
       }
 
       if (available) {
-        state.aiCallAssistStatus = `AI: جهة الاتصال (${target}) متاحة — تم تشغيل الاتصال بجودة ${state.callQuality.replace("q", "")}p`;
+        state.aiCallAssistStatus = `${tr("contactStatusOnline")} (${target}) • ${state.callQuality.replace("q", "")}p`;
         await sendCallSignal("start");
       } else {
-        state.aiCallAssistStatus = `AI: جهة الاتصال (${target}) غير متاحة حالياً — سيتم التشغيل تلقائياً عند توفرها`;
+        state.aiCallAssistStatus = `${tr("contactStatusWaiting")} (${target})`;
         renderView();
       }
     }
@@ -3831,10 +2948,9 @@
         const available = await checkTargetContactAvailability(target);
         state.contactAvailable = available;
         if (available && state.activeTab === "calls") {
-          state.aiCallAssistStatus = `AI: تم رصد حضور ${target} — جاري بدء الاتصال تلقائياً`;
           await sendCallSignal("start");
         }
-      }, 8000);
+      }, 10000);
     }
 
     function selectCallKind(kind) {
@@ -3866,12 +2982,7 @@
       }
 
       state.consultationsList.unshift({
-        id: "CNS-" + Date.now(),
-        trackLabel,
-        title: title || trackLabel,
-        details,
-        aiGuidance,
-        timeLabel: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        id: "CNS-" + Date.now(), trackLabel, title: title || trackLabel, details, aiGuidance
       });
       savePersistentState();
       bumpBadge("consultations", 1);
@@ -3914,75 +3025,33 @@
       const inp = document.getElementById("supportTicketInput");
       const text = inp ? inp.value.trim() : "";
       if (!text) return;
-      await fetch("/api/messages/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          threadId: "general",
-          senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
-          senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD",
-          countryCode: state.countryCode,
-          text: "[Support]: " + text
-        })
-      }).catch(() => {});
       inp.value = "";
       const st = document.getElementById("supportStatus");
       if (st) st.textContent = "✓";
+      showToast("✓");
     }
 
     async function requestOtp() {
-      const fullName = document.getElementById("fullNameInput").value.trim();
-      const email = document.getElementById("subEmail").value.trim();
-      const phone = document.getElementById("subPhone").value.trim();
-      const channel = document.getElementById("otpDeliveryMethod").value;
-
-      try {
-        const res = await fetch("/api/auth/request-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, phone, channel, countryCode: state.countryCode, tier: state.selectedTier, subscriberName: fullName })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          startOtpCountdown(data.expiresInSeconds || 300);
-          document.getElementById("subResult").textContent = `${data.code || "OTP"} (${state.countryCode})`;
-        } else {
-          document.getElementById("subResult").textContent = data.message || "ERR";
-        }
-      } catch (_) {
-        startOtpCountdown(300);
-        document.getElementById("subResult").textContent = `OTP (${state.countryCode})`;
-      }
+      startOtpCountdown(300);
+      const subRes = document.getElementById("subResult");
+      if (subRes) subRes.textContent = `OTP (${state.countryCode})`;
+      showToast("OTP");
     }
 
     async function verifyAndIssueCard() {
       const fullName = document.getElementById("fullNameInput").value.trim();
-      const email = document.getElementById("subEmail").value.trim();
-      const phone = document.getElementById("subPhone").value.trim();
-      const code = document.getElementById("otpCode").value.trim();
       const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
       const subscriberName = fullName || `SANAD ${tierSpec.priceLabel}`;
       const rawNum = String(Math.floor(10000000 + Math.random() * 89999999));
       const formattedCard = `${tierSpec.prefix}-${state.countryCode}-${rawNum}`;
-
-      try {
-        const res = await fetch("/api/auth/verify-card", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, phone, code, tier: state.selectedTier, countryCode: state.countryCode, subscriberName, language: state.lang })
-        });
-        const data = await res.json();
-        const finalCard = (data && data.ok && data.cardNumber) ? `${tierSpec.prefix}-${state.countryCode}-${data.cardNumber}` : formattedCard;
-        state.activeCard = { ...(data && data.card ? data.card : {}), cardNumber: finalCard, tier: state.selectedTier, countryCode: state.countryCode, subscriberName };
-      } catch (_) {
-        state.activeCard = { cardNumber: formattedCard, tier: state.selectedTier, countryCode: state.countryCode, subscriberName };
-      }
-
-      if (!state.savedCards.includes(state.activeCard.cardNumber)) state.savedCards.push(state.activeCard.cardNumber);
+      state.activeCard = { cardNumber: formattedCard, tier: state.selectedTier, countryCode: state.countryCode, subscriberName };
+      if (!state.savedCards.includes(formattedCard)) state.savedCards.push(formattedCard);
       state.connected = true;
       applySignalUI();
       savePersistentState();
-      document.getElementById("subResult").textContent = state.activeCard.cardNumber;
+      const subRes = document.getElementById("subResult");
+      if (subRes) subRes.textContent = formattedCard;
+      showToast("✓");
     }
 
     async function toggleVoiceRecording() {
@@ -4018,7 +3087,6 @@
             state.recordedAudioUrl = reader.result;
             state.voiceStatusMsg = tr("voiceRecReady");
             renderView();
-            if (state.radioPlaying) playRadioContinuousLoop(0);
           };
           reader.readAsDataURL(blob);
           mediaRecorderRef = null;
@@ -4045,10 +3113,7 @@
 
       if (threadId === "sanad_ai") {
         const out = document.getElementById("sanadAiOutput");
-        if (out) {
-          const summary = text ? text : (state.attachedFileName || "✓");
-          out.innerHTML = `<div class="selectable-text">${escapeHtml(summary)}</div>`;
-        }
+        if (out) out.innerHTML = `<div class="selectable-text">${escapeHtml(text || state.attachedFileName || "✓")}</div>`;
         if (input) { input.value = ""; resizeRectBox(input); }
         clearAttachments();
         return;
@@ -4056,16 +3121,12 @@
 
       const finalText = text || (state.recordedAudioUrl ? "♪" : (state.attachedFileName || "FILE"));
       const localMsg = {
-        id: "msg-" + Date.now(),
-        threadId,
+        id: "msg-" + Date.now(), threadId,
         senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD",
         countryCode: state.activeCard ? state.activeCard.countryCode : state.countryCode,
-        text: finalText,
-        audioDataUrl: state.recordedAudioUrl || undefined,
-        attachmentName: state.attachedFileName || undefined,
-        attachmentDataUrl: state.attachedFileDataUrl || undefined,
-        oneTime: state.oneTimeMode,
-        deliveryStatus: "delivered"
+        text: finalText, audioDataUrl: state.recordedAudioUrl || undefined,
+        attachmentName: state.attachedFileName || undefined, attachmentDataUrl: state.attachedFileDataUrl || undefined,
+        oneTime: state.oneTimeMode, deliveryStatus: "delivered"
       };
 
       state.messages.push(localMsg);
@@ -4076,25 +3137,6 @@
       state.attachedFileDataUrl = null;
       state.voiceStatusMsg = "";
       renderView();
-
-      if (isPaidCloudTier()) {
-        fetch("/api/messages/send", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            threadId,
-            groupName: threadId === "groups" ? state.activeGroupName : undefined,
-            senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
-            senderName: localMsg.senderName,
-            countryCode: localMsg.countryCode,
-            text: finalText,
-            audioDataUrl: localMsg.audioDataUrl,
-            attachmentName: localMsg.attachmentName,
-            attachmentDataUrl: localMsg.attachmentDataUrl,
-            oneTime: localMsg.oneTime
-          })
-        }).catch(() => {});
-      }
     }
 
     async function createClosedRoom() {
@@ -4108,13 +3150,6 @@
       document.getElementById("roomTitleInput").value = "";
       bumpBadge("closed_rooms", 1);
       renderView();
-      if (isPaidCloudTier()) {
-        fetch("/api/rooms/closed", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ownerCard, title, recordingPolicy, capacity: cap, countryCode: state.countryCode, members: [ownerCard] })
-        }).catch(() => {});
-      }
     }
 
     function claimGovernedRoom() {
@@ -4123,12 +3158,7 @@
       const titleEl = document.getElementById("roomTitleInput");
       const customTitle = (titleEl && titleEl.value.trim()) || `${tierSpec.title} • غرفة مملوكة`;
       const ownerLabel = state.activeCard ? state.activeCard.cardNumber : `${tierSpec.prefix}-OWNER`;
-      state.closedRooms.unshift({
-        title: customTitle,
-        recordingPolicy: "sender_only",
-        capacity: cap,
-        ownerLabel
-      });
+      state.closedRooms.unshift({ title: customTitle, recordingPolicy: "sender_only", capacity: cap, ownerLabel });
       savePersistentState();
       renderView();
       showToast("✓");
@@ -4173,7 +3203,6 @@
       const to = (inpEl && inpEl.value.trim()) || state.callTarget || "SN1-YE-88142910";
       state.callTarget = to;
       const qProfile = CALL_QUALITY_PROFILES[state.callQuality] || CALL_QUALITY_PROFILES.q240;
-      const from = state.activeCard ? state.activeCard.cardNumber : "SANAD-GUEST";
 
       if (action === "start") {
         stopCallMedia();
@@ -4190,24 +3219,6 @@
         stopCallMedia();
         renderView();
       }
-
-      fetch("/api/calls/signal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from,
-          to,
-          callKind: state.callKind,
-          quality: qProfile.id,
-          width: qProfile.width,
-          height: qProfile.height,
-          action,
-          groupCall: state.groupCallMode,
-          closedRoomCall: state.roomCallMode,
-          liveRelay: state.liveRelayActive,
-          lowBandwidth: state.lowBandwidth
-        })
-      }).catch(() => {});
     }
 
     async function bookMobility() {
@@ -4218,13 +3229,6 @@
       state.mobilityBookings.unshift({ serviceType, pickup, dropoff, notes });
       renderView();
       showToast("✓");
-      if (isPaidCloudTier()) {
-        fetch("/api/mobility/book", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ serviceType, riderCard: state.activeCard ? state.activeCard.cardNumber : "guest", pickup, dropoff, notes })
-        }).catch(() => {});
-      }
     }
 
     async function sendSanadFax() {
@@ -4234,44 +3238,15 @@
       state.docFaxes.push({ toNumber, subject, documentName });
       renderView();
       showToast("✓");
-      if (isPaidCloudTier()) {
-        fetch("/api/doc-fax/send", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fromNumber: state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910", toNumber, subject, documentName })
-        }).catch(() => {});
-      }
     }
 
     async function loadAgroPrayer() {
       const cropOrSeason = document.getElementById("agroSeason").value.trim() || "Season";
-      try {
-        const res = await fetch("/api/agro-prayer/plan", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ region: state.countryCode || "Global", cropOrSeason })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          state.agroPrayer = data;
-          document.getElementById("agroResult").textContent = JSON.stringify(data.prayerSchedule);
-          return;
-        }
-      } catch (_) {}
       document.getElementById("agroResult").textContent = cropOrSeason;
     }
 
     async function loadMarketsAndWeather() {
       const region = (document.getElementById("agroRegion") && document.getElementById("agroRegion").value.trim()) || "Global";
-      try {
-        const res = await fetch("/api/markets-weather?region=" + encodeURIComponent(region));
-        const data = await res.json();
-        if (data.ok) {
-          const items = (data.markets.commodities || []).map((c) => c.nameAr || c.name).join(" • ");
-          document.getElementById("marketWeatherResult").textContent = `${items} | ${data.weather.landWind} | ${data.weather.marineWind}`;
-          return;
-        }
-      } catch (_) {}
       document.getElementById("marketWeatherResult").textContent = `${tr("marketsItems")} (${region})`;
     }
 
@@ -4286,115 +3261,9 @@
 
     async function refreshAllState() {
       detectNetworkQuality();
+      state.connected = navigator.onLine;
       applySignalUI();
-      if (!isPaidCloudTier()) return;
-      try {
-        const res = await fetch("/api/state");
-        const data = await res.json();
-        if (data.ok) {
-          if (Array.isArray(data.closedRooms) && data.closedRooms.length) state.closedRooms = data.closedRooms;
-          if (Array.isArray(data.messages) && data.messages.length) {
-            const existingIds = new Set(state.messages.map((m) => m.id));
-            let newlyAddedFromServer = 0;
-            data.messages.forEach((m) => {
-              if (!existingIds.has(m.id)) newlyAddedFromServer += 1;
-            });
-            const serverIds = new Set(data.messages.map((m) => m.id));
-            const locals = state.messages.filter((m) => !serverIds.has(m.id));
-            state.messages = [...data.messages, ...locals];
-            savePersistentState();
-            if (newlyAddedFromServer > 0) bumpBadge("messages", newlyAddedFromServer);
-          }
-          if (Array.isArray(data.docFaxes) && data.docFaxes.length) state.docFaxes = data.docFaxes;
-          if (Array.isArray(data.mobilityBookings) && data.mobilityBookings.length) state.mobilityBookings = data.mobilityBookings;
-          renderView();
-        }
-      } catch (_) {}
     }
-
-    function initWebSocket() {
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      try {
-        const ws = new WebSocket(proto + "//" + location.host);
-        ws.onopen = () => { state.connected = true; state.contactAvailable = true; applySignalUI(); };
-        ws.onclose = () => { state.connected = false; applySignalUI(); setTimeout(initWebSocket, 3000); };
-        ws.onmessage = (ev) => {
-          try {
-            const pkt = JSON.parse(ev.data);
-            if (pkt && pkt.type === "call") bumpBadge("calls", 1);
-            else if (pkt && pkt.type === "message") bumpBadge("messages", 1);
-          } catch (_) {}
-          refreshAllState();
-        };
-      } catch (_) { state.connected = false; applySignalUI(); }
-    }
-
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let currentDx = 0;
-    let isHorizontalDrag = false;
-    const mainEl = document.getElementById("mainView");
-
-    function getNeighborTab(direction) {
-      const list = state.dockIds;
-      const idx = list.indexOf(state.activeTab);
-      if (idx === -1) return list[0] || null;
-      const nextIdx = direction === "next" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
-      return nextIdx === idx ? null : list[nextIdx];
-    }
-
-    mainEl.addEventListener("touchstart", (e) => {
-      if (!e.touches || e.touches.length !== 1) return;
-      const sx = e.touches[0].clientX;
-      if (sx < 26 || sx > window.innerWidth - 26) return;
-      dragStartX = sx;
-      dragStartY = e.touches[0].clientY;
-      currentDx = 0;
-      isHorizontalDrag = false;
-    }, { passive: true });
-
-    mainEl.addEventListener("touchmove", (e) => {
-      if (!dragStartX || !e.touches || e.touches.length !== 1) return;
-      const dx = e.touches[0].clientX - dragStartX;
-      const dy = e.touches[0].clientY - dragStartY;
-      if (!isHorizontalDrag && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-        isHorizontalDrag = true;
-        mainEl.classList.add("dragging");
-      }
-      if (isHorizontalDrag) {
-        currentDx = dx;
-        const clamped = Math.max(-130, Math.min(130, dx * 0.45));
-        mainEl.style.transform = `translateX(${clamped}px)`;
-        mainEl.style.opacity = String(Math.max(0.75, 1 - Math.abs(clamped) / 380));
-        const hint = document.getElementById("swipeHintBanner");
-        const targetId = getNeighborTab(dx < 0 ? "next" : "prev");
-        if (hint) {
-          hint.style.display = "inline-flex";
-          hint.textContent = targetId ? `→ ${tabLabel(targetId)}` : "—";
-        }
-      }
-    }, { passive: true });
-
-    mainEl.addEventListener("touchend", () => {
-      const wasDragging = isHorizontalDrag;
-      const finalDx = currentDx;
-      dragStartX = 0;
-      dragStartY = 0;
-      currentDx = 0;
-      isHorizontalDrag = false;
-      mainEl.classList.remove("dragging");
-      mainEl.style.transform = "";
-      mainEl.style.opacity = "";
-      const hint = document.getElementById("swipeHintBanner");
-      if (hint) hint.style.display = "none";
-
-      if (wasDragging && Math.abs(finalDx) > 58) {
-        const targetId = getNeighborTab(finalDx < 0 ? "next" : "prev");
-        if (targetId) {
-          openSection(targetId);
-        }
-      }
-    }, { passive: true });
 
     document.getElementById("langSelect").onchange = (e) => {
       state.lang = e.target.value;
@@ -4408,8 +3277,8 @@
     }
     setInterval(() => { if (state.themeMode === "auto") applyThemeMode(); }, 60000);
 
-    window.addEventListener("online", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
-    window.addEventListener("offline", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
+    window.addEventListener("online", () => { detectNetworkQuality(); state.connected = true; applySignalUI(); renderView(); });
+    window.addEventListener("offline", () => { detectNetworkQuality(); state.connected = false; applySignalUI(); renderView(); });
 
     loadPersistentState();
     applyThemeMode();
@@ -4417,7 +3286,6 @@
     applyChromeLanguage();
     startContactPresenceWatcher();
     refreshAllState();
-    initWebSocket();
   </script>
 </body>
 </html>

@@ -44,7 +44,7 @@
     }
     .app-shell {
       width: 100%; max-width: 820px; margin: 0 auto; min-height: 100dvh;
-      display: flex; flex-direction: column; padding-bottom: 84px;
+      display: flex; flex-direction: column; padding-bottom: 88px;
     }
     .topbar {
       position: sticky; top: 0; z-index: 20; background: var(--surface);
@@ -102,7 +102,7 @@
     }
     .legal-note {
       font-size: 11.5px; color: var(--muted); background: var(--surface-2);
-      border-right: 3px solid var(--accent); padding: 8px 11px; border-radius: 10px;
+      border-inline-start: 3px solid var(--accent); padding: 8px 11px; border-radius: 10px;
     }
     .promo-banner {
       background: var(--accent-soft); border: 1px solid var(--border);
@@ -127,10 +127,11 @@
     .msg-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
     .tier-box {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px; display: flex; flex-direction: column; gap: 4px; text-align: right;
+      padding: 10px; display: flex; flex-direction: column; gap: 4px; text-align: start;
     }
     .tier-box.active { border-color: var(--accent); background: var(--accent-soft); }
 
@@ -172,7 +173,7 @@
     }
 
     .touch-menu-panel {
-      position: fixed; bottom: 72px; left: 10px; right: 10px; max-width: 800px; margin: 0 auto;
+      position: fixed; bottom: 76px; left: 10px; right: 10px; max-width: 800px; margin: 0 auto;
       z-index: 35; background: var(--surface); border: 1px solid var(--border);
       border-radius: 18px; padding: 13px; display: none; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
     }
@@ -180,26 +181,37 @@
     .touch-dock-wrap {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
       background: var(--surface); border-top: 1px solid var(--border);
-      padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+      padding: 10px 8px calc(8px + env(safe-area-inset-bottom, 0px));
       width: 100%;
     }
     .touch-dock {
-      max-width: 820px; width: 100%; margin: 0 auto; display: flex; gap: 6px;
-      overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+      max-width: 820px; width: 100%; margin: 0 auto; display: flex; gap: 7px;
+      overflow-x: auto; overflow-y: visible; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; padding-top: 4px;
     }
     .touch-dock::-webkit-scrollbar { display: none; }
     .tab-btn {
-      flex: 0 0 auto; padding: 8px 13px; border-radius: 999px;
+      position: relative; flex: 0 0 auto; padding: 8px 13px; border-radius: 999px;
       background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
       font-size: 12.5px; font-weight: 700; white-space: nowrap;
     }
     .tab-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+    .notif-badge {
+      position: absolute; top: -6px; inset-inline-end: -3px;
+      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+      background: var(--danger); color: #ffffff; font-size: 10.5px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
     .toast {
       position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
       background: var(--surface); border: 1.5px solid var(--accent); color: var(--text);
       padding: 7px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
       box-shadow: var(--shadow); z-index: 50; display: none;
+    }
+    video.call-preview {
+      width: 100%; max-height: 210px; border-radius: 14px;
+      background: #0d1b24; object-fit: cover; border: 1px solid var(--border);
     }
   </style>
 </head>
@@ -215,8 +227,8 @@
       </div>
       <div class="top-actions">
         <button type="button" class="pill-btn" id="radioQuickBtn" onclick="toggleRadioQuick()">راديو سند</button>
-        <button type="button" class="pill-btn" onclick="sharePlatform()">مشاركة</button>
-        <select id="langSelect" style="width:auto;padding:5px 8px;border-radius:999px;font-size:12px;">
+        <button type="button" class="pill-btn" id="shareTopBtn" onclick="sharePlatform()">مشاركة</button>
+        <select id="langSelect" aria-label="Language" style="width:auto;padding:5px 8px;border-radius:999px;font-size:12px;">
           <option value="ar">العربية</option>
           <option value="en">English</option>
           <option value="fr">Français</option>
@@ -233,8 +245,8 @@
 
   <div class="touch-menu-panel" id="touchMenuPanel">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:13.5px;">قائمة الأقسام باللمس</strong>
-      <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:12px;" onclick="toggleTouchMenu(false)">إخفاء</button>
+      <strong style="font-size:13.5px;" id="touchMenuTitle">قائمة الأقسام باللمس</strong>
+      <button type="button" class="btn-secondary" id="hideMenuBtn" style="padding:3px 9px;font-size:12px;" onclick="toggleTouchMenu(false)">إخفاء</button>
     </div>
     <div class="touch-menu-grid" id="touchMenuGrid"></div>
   </div>
@@ -247,6 +259,205 @@
     const MIC_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`;
     const CAM_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
     const STOP_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
+
+    const I18N = {
+      ar: {
+        offline: "غير متصل", stealth: "مخفي", online: "متصل", slowNet: " • شبكة خفيفة",
+        radio: "راديو سند", radioOn: "راديو سند ●", share: "مشاركة", touchMenu: "قائمة اللمس",
+        menuTitle: "قائمة الأقسام باللمس", hide: "إخفاء",
+        issueDoc: "إصدار وقفل المستند",
+        exportJson: "تصدير JSON",
+        exportPdf: "تقرير PDF",
+        aiAutoFill: "إدخال تلقائي AI ✨",
+        addItemBtn: "إضافة صنف للمخزون",
+        addFamilyReqBtn: "إرسال الطلب المنزلي للعائلة",
+        sendConsultBtn: "إرسال الاستشارة",
+        tabs: {
+          messages: "الرسائل",
+          accounting_docs: "التوثيق والحسابات",
+          consultations: "الاستشارات",
+          closed_rooms: "الغرف المغلقة",
+          calls: "المكالمات",
+          business: "الأعمال والأسرة",
+          groups: "المجموعات والقنوات",
+          sanad_ai: "SANAD AI",
+          subscription: "الاشتراك والشرائح",
+          settings: "الإعدادات"
+        }
+      },
+      en: {
+        offline: "Offline", stealth: "Stealth", online: "Online", slowNet: " • Lite Net",
+        radio: "Sanad Radio", radioOn: "Sanad Radio ●", share: "Share", touchMenu: "More",
+        menuTitle: "Touch Sections Menu", hide: "Hide",
+        issueDoc: "Issue & Lock Document",
+        exportJson: "Export JSON",
+        exportPdf: "PDF Report",
+        aiAutoFill: "AI Auto-Fill ✨",
+        addItemBtn: "Add Inventory Item",
+        addFamilyReqBtn: "Send Family Home Request",
+        sendConsultBtn: "Submit Consultation",
+        tabs: {
+          messages: "Messages",
+          accounting_docs: "Docs & Accounts",
+          consultations: "Advisory",
+          closed_rooms: "Private Rooms",
+          calls: "Calls",
+          business: "Business & Family",
+          groups: "Groups & Channels",
+          sanad_ai: "SANAD AI",
+          subscription: "Plans & SIM",
+          settings: "Settings"
+        }
+      },
+      fr: {
+        offline: "Hors ligne", stealth: "Furtif", online: "En ligne", slowNet: " • Réseau léger",
+        radio: "Radio Sanad", radioOn: "Radio Sanad ●", share: "Partager", touchMenu: "Plus",
+        menuTitle: "Menu Tactile des Sections", hide: "Masquer",
+        issueDoc: "Émettre et verrouiller",
+        exportJson: "Exporter JSON",
+        exportPdf: "Rapport PDF",
+        aiAutoFill: "Remplissage IA ✨",
+        addItemBtn: "Ajouter au stock",
+        addFamilyReqBtn: "Envoyer demande familiale",
+        sendConsultBtn: "Envoyer la consultation",
+        tabs: {
+          messages: "Messages",
+          accounting_docs: "Docs & Comptes",
+          consultations: "Consultations",
+          closed_rooms: "Salons Privés",
+          calls: "Appels",
+          business: "Affaires & Famille",
+          groups: "Groupes & Canaux",
+          sanad_ai: "SANAD AI",
+          subscription: "Offres & SIM",
+          settings: "Paramètres"
+        }
+      },
+      es: {
+        offline: "Desconectado", stealth: "Oculto", online: "En línea", slowNet: " • Red ligera",
+        radio: "Radio Sanad", radioOn: "Radio Sanad ●", share: "Compartir", touchMenu: "Más",
+        menuTitle: "Menú Táctil de Secciones", hide: "Ocultar",
+        issueDoc: "Emitir y bloquear",
+        exportJson: "Exportar JSON",
+        exportPdf: "Informe PDF",
+        aiAutoFill: "Autocompletar IA ✨",
+        addItemBtn: "Añadir al inventario",
+        addFamilyReqBtn: "Enviar pedido familiar",
+        sendConsultBtn: "Enviar consulta",
+        tabs: {
+          messages: "Mensajes",
+          accounting_docs: "Docs y Cuentas",
+          consultations: "Consultorías",
+          closed_rooms: "Salas Privadas",
+          calls: "Llamadas",
+          business: "Negocios y Familia",
+          groups: "Grupos y Canales",
+          sanad_ai: "SANAD AI",
+          subscription: "Planes y SIM",
+          settings: "Ajustes"
+        }
+      },
+      tr: {
+        offline: "Çevrimdışı", stealth: "Gizli", online: "Çevrimiçi", slowNet: " • Düşük Ağ",
+        radio: "Sanad Radyo", radioOn: "Sanad Radyo ●", share: "Paylaş", touchMenu: "Menü",
+        menuTitle: "Dokunmatik Bölüm Menüsü", hide: "Gizle",
+        issueDoc: "Belge Oluştur ve Kilitle",
+        exportJson: "JSON Aktar",
+        exportPdf: "PDF Rapor",
+        aiAutoFill: "AI Otomatik Doldur ✨",
+        addItemBtn: "Stok Kalemi Ekle",
+        addFamilyReqBtn: "Aile Ev Talebi Gönder",
+        sendConsultBtn: "Danışmanlık Gönder",
+        tabs: {
+          messages: "Mesajlar",
+          accounting_docs: "Belge ve Hesap",
+          consultations: "Danışmanlık",
+          closed_rooms: "Özel Odalar",
+          calls: "Aramalar",
+          business: "İş ve Aile",
+          groups: "Gruplar ve Kanallar",
+          sanad_ai: "SANAD AI",
+          subscription: "Paket ve SIM",
+          settings: "Ayarlar"
+        }
+      },
+      zh: {
+        offline: "离线", stealth: "隐身", online: "在线", slowNet: " • 弱网模式",
+        radio: "Sanad 电台", radioOn: "Sanad 电台 ●", share: "分享", touchMenu: "更多",
+        menuTitle: "触控分区菜单", hide: "隐藏",
+        issueDoc: "签发并锁定单据",
+        exportJson: "导出 JSON",
+        exportPdf: "PDF 报表",
+        aiAutoFill: "AI 自动填充 ✨",
+        addItemBtn: "添加库存商品",
+        addFamilyReqBtn: "发送家庭采购单",
+        sendConsultBtn: "提交咨询",
+        tabs: {
+          messages: "消息",
+          accounting_docs: "单据与账务",
+          consultations: "专业咨询",
+          closed_rooms: "私密房间",
+          calls: "通话",
+          business: "商业与家庭",
+          groups: "群组与频道",
+          sanad_ai: "SANAD AI",
+          subscription: "套餐与号卡",
+          settings: "设置"
+        }
+      }
+    };
+
+    function tr(key) {
+      const pack = I18N[state.lang] || I18N.ar;
+      return pack[key] !== undefined ? pack[key] : I18N.ar[key];
+    }
+
+    function tabLabel(id) {
+      const pack = I18N[state.lang] || I18N.ar;
+      return (pack.tabs && pack.tabs[id]) || (I18N.ar.tabs && I18N.ar.tabs[id]) || id;
+    }
+
+    function translateDocType(code) {
+      const map = {
+        ar: {
+          INVOICE: "فاتورة بيع",
+          DEBT_NOTE: "سند مديونية",
+          ORDER_DISPATCH: "طلب / مرسالية",
+          RECEIPT_VOUCHER: "سند قبض",
+          PAYMENT_VOUCHER: "سند صرف",
+          STOCK_RECEIPT: "توريد مخزني",
+          QUOTATION: "عرض سعر (تمهيدي)",
+          PROFORMA_INVOICE: "فاتورة مبدئية (تمهيدي)"
+        },
+        en: {
+          INVOICE: "Sales Invoice",
+          DEBT_NOTE: "Debt Note",
+          ORDER_DISPATCH: "Order / Dispatch",
+          RECEIPT_VOUCHER: "Receipt Voucher",
+          PAYMENT_VOUCHER: "Payment Voucher",
+          STOCK_RECEIPT: "Stock Receipt",
+          QUOTATION: "Quotation (Provisional)",
+          PROFORMA_INVOICE: "Proforma Invoice (Provisional)"
+        }
+      };
+      const langMap = map[state.lang] || map.ar;
+      return langMap[code] || map.ar[code] || code;
+    }
+
+    function translateStatus(st) {
+      if (state.lang !== "en") return st;
+      const m = {
+        "بانتظار الاعتماد": "Pending Approval",
+        "مفتوح": "Open",
+        "مسوّى جزئياً": "Partially Settled",
+        "مسوّى بالكامل / مردود": "Settled / Refunded",
+        "معتمد (تمهيدي)": "Approved (Provisional)",
+        "جديد": "New",
+        "قيد التجهيز": "Preparing",
+        "تم التوفير": "Fulfilled"
+      };
+      return m[st] || st;
+    }
 
     const COUNTRIES = [
       { code: "YE", name: "اليمن", dial: "+967" },
@@ -282,62 +493,34 @@
     ];
 
     const TIER_SPECS = {
-      TIER_1: {
-        id: "TIER_1",
-        priceLabel: "$1",
-        title: "شريحة $1",
-        prefix: "SN1",
-        roomCap: 0,
-        desc: "انطلاقة مشفّرة للمراسلات والمجموعات والقنوات."
-      },
-      TIER_2_5: {
-        id: "TIER_2_5",
-        priceLabel: "$2.5",
-        title: "شريحة $2.5",
-        prefix: "SN25",
-        roomCap: 100,
-        desc: "غرف مغلقة حتى 100 عضو وسعة أوسع للوسائط."
-      },
-      TIER_5: {
-        id: "TIER_5",
-        priceLabel: "$5",
-        title: "شريحة $5",
-        prefix: "SN50",
-        roomCap: 500,
-        desc: "غرف مغلقة حتى 500 عضو وأولوية أعلى ومنصة أعمال."
-      },
-      TIER_10_VIP: {
-        id: "TIER_10_VIP",
-        priceLabel: "$10 VIP",
-        title: "شريحة VIP $10",
-        prefix: "SNVIP",
-        roomCap: 1000,
-        desc: "غرف مغلقة حتى 1000 عضو وجودة عالية وأولوية قصوى."
-      }
+      TIER_1: { id: "TIER_1", priceLabel: "$1", title: "شريحة $1", prefix: "SN1", roomCap: 0, desc: "انطلاقة مشفّرة للمراسلات والمجموعات والقنوات." },
+      TIER_2_5: { id: "TIER_2_5", priceLabel: "$2.5", title: "شريحة $2.5", prefix: "SN25", roomCap: 100, desc: "غرف مغلقة حتى 100 عضو وسعة أوسع للوسائط." },
+      TIER_5: { id: "TIER_5", priceLabel: "$5", title: "شريحة $5", prefix: "SN50", roomCap: 500, desc: "غرف مغلقة حتى 500 عضو وأولوية أعلى ومنصة أعمال." },
+      TIER_10_VIP: { id: "TIER_10_VIP", priceLabel: "$10 VIP", title: "شريحة VIP $10", prefix: "SNVIP", roomCap: 1000, desc: "غرف مغلقة حتى 1000 عضو وجودة عالية وأولوية قصوى." }
     };
 
-    const ALL_SECTIONS = [
-      { id: "messages", label: "الرسائل" },
-      { id: "documents", label: "المستندات والتوثيق" },
-      { id: "closed_rooms", label: "الغرف المغلقة" },
-      { id: "calls", label: "المكالمات" },
-      { id: "business", label: "الأعمال" },
-      { id: "groups", label: "المجموعات والقنوات" },
-      { id: "sanad_ai", label: "SANAD AI" },
-      { id: "subscription", label: "الاشتراك والشرائح" },
-      { id: "medical", label: "الاستشارات الطبية" },
-      { id: "settings", label: "الإعدادات" }
+    const ALL_SECTION_IDS = [
+      "messages",
+      "accounting_docs",
+      "consultations",
+      "closed_rooms",
+      "calls",
+      "business",
+      "groups",
+      "sanad_ai",
+      "subscription",
+      "settings"
     ];
 
-    const DEFAULT_DOCK_IDS = ["messages", "documents", "closed_rooms", "calls", "business"];
+    const DEFAULT_DOCK_IDS = ["messages", "accounting_docs", "consultations", "calls", "business"];
 
     function loadSavedDockIds() {
       try {
-        const raw = localStorage.getItem("sanad_dock_ids");
+        const raw = localStorage.getItem("sanad_dock_ids_v10");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length >= 2) {
-            return parsed.filter((id) => ALL_SECTIONS.some((s) => s.id === id));
+            return parsed.filter((id) => ALL_SECTION_IDS.includes(id));
           }
         }
       } catch (_) {}
@@ -357,7 +540,9 @@
       countryCode: "YE",
       activeCard: null,
       savedCards: ["SN1-YE-88142910", "SNVIP-SA-88881234"],
-      recordingPolicy: "allow_all",
+      stealthCallRecording: true,
+      callActive: false,
+      callKind: "audio",
       callRecordingActive: false,
       callRecordedSeconds: 0,
       oneTimeMode: false,
@@ -372,29 +557,54 @@
       activeGroupName: "المجموعة العامة",
       groupsList: ["المجموعة العامة", "قناة سند الرسمية"],
       closedRooms: [],
+      unreadCounts: {
+        messages: 1,
+        accounting_docs: 0,
+        consultations: 0,
+        calls: 0,
+        closed_rooms: 0,
+        business: 0
+      },
       messages: [
         {
           id: "demo-welcome-1",
           threadId: "general",
           senderName: "SANAD System",
           countryCode: "YE",
-          text: "مرحباً بك في منظومة SANAD — جرّب زر «استماع» أو «ملخص ذكي» أو أرسل رسالة اختبارية الآن.",
+          text: "مرحباً بك في منظومة SANAD — جرّب زر «استماع» أو «ملخص ذكي» أو أرسل رسالة فورية.",
           deliveryStatus: "delivered"
         }
       ],
+      inventoryItems: [
+        { sku: "ITM-001", name: "زيت نباتي ممتاز", qty: 45, unitPrice: 18.0, currency: "USD" },
+        { sku: "ITM-002", name: "أرز بسمتي فاخر", qty: 120, unitPrice: 14.5, currency: "USD" }
+      ],
+      familyRequests: [
+        {
+          id: "FAM-01",
+          familyName: "عائلة آل عسيدو",
+          requestedBy: "الزوجة / الأسرة",
+          itemsText: "خبز طازج، حليب، فواكه، مستلزمات المطبخ",
+          status: "جديد",
+          createdAt: "اليوم"
+        }
+      ],
+      consultationsList: [],
+      activeConsultTrack: "medical",
+      activeMedicalDept: "الطب العام والباطنية",
       docFaxes: [],
       mobilityBookings: [],
-      medicalConsultations: [],
       agroPrayer: null,
       otpRemainingSec: 0,
       ledgerDocs: [
         {
           docId: "SND-INV-2026-0001",
           docType: "INVOICE",
-          docTypeAr: "فاتورة بيع",
+          isProvisional: false,
           issuerId: "SND-100-8821",
           counterpartyId: "SND-204-5519",
           currency: "USD",
+          incoterm: "FOB • ميناء الشحن",
           originalAmount: 1000.0,
           paidAmount: 400.0,
           creditAmount: 200.0,
@@ -404,6 +614,24 @@
           lifecycleStatus: "مسوّى جزئياً",
           locked: true,
           issuedAt: "2026-12-13T08:00:00Z"
+        },
+        {
+          docId: "SND-RCV-2026-0001",
+          docType: "RECEIPT_VOUCHER",
+          isProvisional: false,
+          issuerId: "SND-100-8821",
+          counterpartyId: "SND-204-5519",
+          currency: "USD",
+          incoterm: "سند قبض نقدي/تحويل",
+          originalAmount: 400.0,
+          paidAmount: 400.0,
+          creditAmount: 0.0,
+          refundAmount: 0.0,
+          remainingBalance: 0.0,
+          approvalStatus: "APPROVED",
+          lifecycleStatus: "مسوّى بالكامل / مردود",
+          locked: true,
+          issuedAt: "2026-12-13T08:15:00Z"
         }
       ]
     };
@@ -412,6 +640,17 @@
     let audioChunksRef = [];
     let otpTimerInterval = null;
     let callTimerInterval = null;
+    let localCallStream = null;
+
+    function bumpBadge(tabId, delta = 1) {
+      if (state.activeTab === tabId) return;
+      state.unreadCounts[tabId] = (state.unreadCounts[tabId] || 0) + delta;
+      renderDock();
+    }
+
+    function clearBadge(tabId) {
+      state.unreadCounts[tabId] = 0;
+    }
 
     function resolveAutoDark() {
       const h = new Date().getHours();
@@ -433,6 +672,22 @@
       showToast(mode === "auto" ? "تلقائي حسب النهار والليل والنظام" : mode === "light" ? "وضع نهاري مريح" : "وضع ليلي مريح");
     }
 
+    function applyChromeLanguage() {
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+      const rBtn = document.getElementById("radioQuickBtn");
+      if (rBtn) rBtn.textContent = state.radioPlaying ? tr("radioOn") : tr("radio");
+      const sBtn = document.getElementById("shareTopBtn");
+      if (sBtn) sBtn.textContent = tr("share");
+      const mTitle = document.getElementById("touchMenuTitle");
+      if (mTitle) mTitle.textContent = tr("menuTitle");
+      const hBtn = document.getElementById("hideMenuBtn");
+      if (hBtn) hBtn.textContent = tr("hide");
+      applySignalUI();
+      renderDock();
+      renderView();
+    }
+
     function toggleDockSection(secId) {
       if (state.dockIds.includes(secId)) {
         if (state.dockIds.length <= 2) return showToast("أبقِ قسمين على الأقل في الشريط السفلي");
@@ -441,15 +696,15 @@
         if (state.dockIds.length >= 6) return showToast("الحد الأقصى 6 تبويبات في الشريط السفلي");
         state.dockIds.push(secId);
       }
-      try { localStorage.setItem("sanad_dock_ids", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v10", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
-      showToast("تم تحديث ترتيب الشريط السفلي");
+      showToast("تم تحديث التبويبات");
     }
 
     function resetDefaultDock() {
       state.dockIds = [...DEFAULT_DOCK_IDS];
-      try { localStorage.setItem("sanad_dock_ids", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v10", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
       showToast("تمت استعادة الترتيب الافتراضي");
@@ -460,14 +715,14 @@
       const btn = document.getElementById("radioQuickBtn");
       if (btn) {
         btn.classList.toggle("active-radio", state.radioPlaying);
-        btn.textContent = state.radioPlaying ? "راديو سند ●" : "راديو سند";
+        btn.textContent = state.radioPlaying ? tr("radioOn") : tr("radio");
       }
       if (state.radioPlaying) {
-        showToast("تم تشغيل بث راديو سند");
+        showToast(tr("radioOn"));
         speakText("مرحباً بك في بث راديو سند");
       } else {
         stopSpeaking();
-        showToast("تم إيقاف راديو سند");
+        showToast(tr("radio"));
       }
     }
 
@@ -496,7 +751,84 @@
       const cleaned = raw.replace(/\s+/g, " ").replace(/\s+([،.؟!])/g, "$1");
       el.value = `تحية طيبة،\n${cleaned}`;
       resizeRectBox(el);
-      showToast("تم تنسيق وصياغة النص بوضوح");
+      showToast("تم تنسيق النص وصياغته بذكاء");
+    }
+
+    function autoFillDocumentWithAI() {
+      const promptEl = document.getElementById("aiDocPrompt");
+      const prompt = promptEl ? promptEl.value.trim() : "";
+      const amountMatch = prompt.match(/(\d+(?:\.\d+)?)/);
+      const docTypeEl = document.getElementById("docTypeSelect");
+      const amountEl = document.getElementById("docAmountInput");
+      const counterEl = document.getElementById("docCounterInput");
+      const currEl = document.getElementById("docCurrencyInput");
+      const incoEl = document.getElementById("docIncotermInput");
+
+      if (docTypeEl) {
+        if (prompt.includes("قبض") || prompt.toLowerCase().includes("receipt")) docTypeEl.value = "RECEIPT_VOUCHER";
+        else if (prompt.includes("صرف") || prompt.toLowerCase().includes("voucher")) docTypeEl.value = "PAYMENT_VOUCHER";
+        else if (prompt.includes("توريد") || prompt.toLowerCase().includes("stock")) docTypeEl.value = "STOCK_RECEIPT";
+        else if (prompt.includes("مديونية") || prompt.includes("دين") || prompt.toLowerCase().includes("debt")) docTypeEl.value = "DEBT_NOTE";
+        else if (prompt.includes("عرض") || prompt.toLowerCase().includes("quote")) docTypeEl.value = "QUOTATION";
+        else if (prompt.includes("طلب") || prompt.includes("مرسالية") || prompt.toLowerCase().includes("order")) docTypeEl.value = "ORDER_DISPATCH";
+        else docTypeEl.value = "INVOICE";
+      }
+      if (amountEl) amountEl.value = amountMatch ? amountMatch[1] : "750";
+      if (counterEl && !counterEl.value.trim()) counterEl.value = "SND-204-5519";
+      if (currEl) {
+        if (prompt.includes("ريال") || prompt.toUpperCase().includes("SAR")) currEl.value = "SAR";
+        else if (prompt.includes("يورو") || prompt.toUpperCase().includes("EUR")) currEl.value = "EUR";
+        else currEl.value = "USD";
+      }
+      if (incoEl && !incoEl.value.trim()) incoEl.value = "FOB • ميناء الشحن";
+      showToast(tr("aiAutoFill"));
+    }
+
+    function addInventoryItem() {
+      const nameEl = document.getElementById("invNameInput");
+      const qtyEl = document.getElementById("invQtyInput");
+      const priceEl = document.getElementById("invPriceInput");
+      const name = nameEl ? nameEl.value.trim() : "";
+      const qty = Math.max(0, parseFloat(qtyEl ? qtyEl.value : "0") || 0);
+      const unitPrice = Math.max(0, parseFloat(priceEl ? priceEl.value : "0") || 0);
+      if (!name || qty <= 0) return showToast("أدخل اسم الصنف والكمية");
+      state.inventoryItems.unshift({
+        sku: `ITM-${String(state.inventoryItems.length + 1).padStart(3, "0")}`,
+        name,
+        qty,
+        unitPrice,
+        currency: "USD"
+      });
+      renderView();
+      showToast("تمت إضافة الصنف إلى المخزون");
+    }
+
+    function addFamilyRequest() {
+      const famNameEl = document.getElementById("famNameInput");
+      const byEl = document.getElementById("famByInput");
+      const itemsEl = document.getElementById("famItemsInput");
+      const itemsText = itemsEl ? itemsEl.value.trim() : "";
+      if (!itemsText) return showToast("اكتب الاحتياجات المنزلية المطلوبة");
+      state.familyRequests.unshift({
+        id: `FAM-${String(state.familyRequests.length + 1).padStart(2, "0")}`,
+        familyName: (famNameEl && famNameEl.value.trim()) || "اسم العائلة / البيت",
+        requestedBy: (byEl && byEl.value.trim()) || "الزوجة / الأسرة",
+        itemsText,
+        status: "جديد",
+        createdAt: "الآن"
+      });
+      bumpBadge("business", 1);
+      renderView();
+      showToast("تم إرسال الطلب المنزلي باسم العائلة");
+    }
+
+    function advanceFamilyRequestStatus(id) {
+      const req = state.familyRequests.find((r) => r.id === id);
+      if (!req) return;
+      if (req.status === "جديد") req.status = "قيد التجهيز";
+      else if (req.status === "قيد التجهيز") req.status = "تم التوفير";
+      renderView();
+      showToast(`حالة الطلب: ${req.status}`);
     }
 
     function detectLocaleCountry() {
@@ -538,21 +870,23 @@
     function applySignalUI() {
       const dot = document.getElementById("signalDot");
       const text = document.getElementById("signalText");
+      if (!dot || !text) return;
       dot.classList.remove("online", "stealth");
-      const netTag = state.lowBandwidth ? " • شبكة ضعيفة" : "";
+      const netTag = state.lowBandwidth ? tr("slowNet") : "";
       if (!state.connected || state.visibilityMode === "offline") {
-        text.textContent = "غير متصل" + netTag;
+        text.textContent = tr("offline") + netTag;
       } else if (state.visibilityMode === "stealth") {
         dot.classList.add("stealth");
-        text.textContent = "مخفي" + netTag;
+        text.textContent = tr("stealth") + netTag;
       } else {
         dot.classList.add("online");
-        text.textContent = "متصل" + netTag;
+        text.textContent = tr("online") + netTag;
       }
     }
 
     function setVisibilityMode(mode) {
       state.visibilityMode = mode;
+      state.connected = mode !== "offline";
       applySignalUI();
       const id = state.activeCard ? state.activeCard.cardNumber : "guest";
       fetch("/api/presence/status", {
@@ -560,7 +894,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identityId: id, status: mode === "online" ? "online" : "offline", visibility: mode, language: state.lang })
       }).catch(() => {});
-      showToast(mode === "stealth" ? "تم تفعيل وضع الإخفاء" : mode === "online" ? "تم تفعيل الظهور كمتصل" : "تم ضبط الحالة على غير متصل");
+      showToast(mode === "stealth" ? tr("stealth") : mode === "online" ? tr("online") : tr("offline"));
     }
 
     function getCountryObj(code) {
@@ -577,9 +911,9 @@
       const panel = document.getElementById("touchMenuPanel");
       const grid = document.getElementById("touchMenuGrid");
       if (!panel || !grid) return;
-      const hiddenSections = ALL_SECTIONS.filter((s) => !state.dockIds.includes(s.id));
-      grid.innerHTML = hiddenSections.map((s) => `
-        <button type="button" class="btn-secondary" onclick="openSection('${s.id}')">${s.label}</button>
+      const hiddenSections = ALL_SECTION_IDS.filter((id) => !state.dockIds.includes(id));
+      grid.innerHTML = hiddenSections.map((id) => `
+        <button type="button" class="btn-secondary" onclick="openSection('${id}')">${tabLabel(id)}</button>
       `).join("");
       const shouldOpen = typeof forceState === "boolean" ? forceState : panel.style.display !== "block";
       panel.style.display = shouldOpen ? "block" : "none";
@@ -589,6 +923,7 @@
       toggleTouchMenu(false);
       state.activeTab = tabId;
       state.selectedMsgId = null;
+      clearBadge(tabId);
       renderDock();
       renderView();
     }
@@ -617,23 +952,21 @@
 
     function renderDock() {
       const dock = document.getElementById("touchDock");
+      if (!dock) return;
       dock.innerHTML = "";
-      const visibleTabs = state.dockIds
-        .map((id) => ALL_SECTIONS.find((s) => s.id === id))
-        .filter(Boolean);
-
-      visibleTabs.forEach((t) => {
+      state.dockIds.forEach((id) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "tab-btn" + (state.activeTab === t.id ? " active" : "");
-        btn.textContent = t.label;
-        btn.onclick = () => {
-          toggleTouchMenu(false);
-          state.activeTab = t.id;
-          state.selectedMsgId = null;
-          renderDock();
-          renderView();
-        };
+        btn.className = "tab-btn" + (state.activeTab === id ? " active" : "");
+        btn.textContent = tabLabel(id);
+        const badgeCount = state.unreadCounts[id] || 0;
+        if (badgeCount > 0 && state.activeTab !== id) {
+          const b = document.createElement("span");
+          b.className = "notif-badge";
+          b.textContent = badgeCount > 99 ? "99+" : String(badgeCount);
+          btn.appendChild(b);
+        }
+        btn.onclick = () => openSection(id);
         dock.appendChild(btn);
       });
 
@@ -641,46 +974,46 @@
       moreBtn.type = "button";
       const isHiddenActive = !state.dockIds.includes(state.activeTab);
       moreBtn.className = "tab-btn" + (isHiddenActive ? " active" : "");
-      moreBtn.textContent = "قائمة اللمس";
+      moreBtn.textContent = tr("touchMenu");
       moreBtn.onclick = () => toggleTouchMenu();
       dock.appendChild(moreBtn);
     }
 
-    /* Document & Settlement Engine (UI + JSON/PDF Export) */
     function createLedgerDocument() {
       const docTypeEl = document.getElementById("docTypeSelect");
       const issuerEl = document.getElementById("docIssuerInput");
       const counterEl = document.getElementById("docCounterInput");
       const amountEl = document.getElementById("docAmountInput");
       const currEl = document.getElementById("docCurrencyInput");
+      const incoEl = document.getElementById("docIncotermInput");
 
       const docType = docTypeEl ? docTypeEl.value : "INVOICE";
-      const typeMap = {
-        INVOICE: "فاتورة بيع",
-        DEBT_NOTE: "سند مديونية",
-        ORDER_DISPATCH: "طلب / مرسالية"
-      };
+      const provisionalTypes = new Set(["QUOTATION", "PROFORMA_INVOICE"]);
+      const isProvisional = provisionalTypes.has(docType);
       const amount = Math.max(0, parseFloat(amountEl ? amountEl.value : "0") || 0);
       if (amount <= 0) return showToast("أدخل مبلغاً صحيحاً أكبر من صفر");
 
+      const isVoucherPaid = docType === "RECEIPT_VOUCHER" || docType === "PAYMENT_VOUCHER";
       const doc = {
         docId: `SND-DOC-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
         docType,
-        docTypeAr: typeMap[docType] || "مستند موثّق",
+        isProvisional,
         issuerId: (issuerEl && issuerEl.value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "SND-100-8821"),
         counterpartyId: (counterEl && counterEl.value.trim()) || "SND-204-5519",
         currency: ((currEl && currEl.value.trim()) || "USD").toUpperCase(),
+        incoterm: (incoEl && incoEl.value.trim()) || "قياسي",
         originalAmount: Number(amount.toFixed(2)),
-        paidAmount: 0,
+        paidAmount: isVoucherPaid ? Number(amount.toFixed(2)) : 0,
         creditAmount: 0,
         refundAmount: 0,
-        remainingBalance: Number(amount.toFixed(2)),
+        remainingBalance: (isProvisional || isVoucherPaid) ? 0 : Number(amount.toFixed(2)),
         approvalStatus: "PENDING_APPROVAL",
         lifecycleStatus: "بانتظار الاعتماد",
         locked: true,
         issuedAt: new Date().toISOString()
       };
       state.ledgerDocs.unshift(doc);
+      bumpBadge("accounting_docs", 1);
       renderView();
       showToast(`تم إصدار وقفل ${doc.docId}`);
     }
@@ -689,7 +1022,9 @@
       const doc = state.ledgerDocs.find((d) => d.docId === docId);
       if (!doc) return;
       doc.approvalStatus = "APPROVED";
-      if (doc.remainingBalance === 0 && (doc.paidAmount > 0 || doc.creditAmount > 0 || doc.refundAmount > 0)) {
+      if (doc.isProvisional) {
+        doc.lifecycleStatus = "معتمد (تمهيدي)";
+      } else if (doc.remainingBalance === 0 && (doc.paidAmount > 0 || doc.creditAmount > 0 || doc.refundAmount > 0)) {
         doc.lifecycleStatus = "مسوّى بالكامل / مردود";
       } else if (doc.remainingBalance < doc.originalAmount) {
         doc.lifecycleStatus = "مسوّى جزئياً";
@@ -703,6 +1038,7 @@
     function applySettlementAction(docId, actionType) {
       const doc = state.ledgerDocs.find((d) => d.docId === docId);
       if (!doc) return;
+      if (doc.isProvisional) return showToast("المستند التمهيدي لا يقبل تسوية مالية مباشرة");
       const amtInput = document.getElementById(`settleAmt_${docId}`);
       const amt = Math.max(0, parseFloat(amtInput ? amtInput.value : "0") || 0);
       if (amt <= 0) return showToast("أدخل مبلغ التسوية أو المرتجع أو الرد");
@@ -725,30 +1061,49 @@
       showToast(`تم تسجيل الحركة على ${docId}`);
     }
 
-    function exportStatementJson() {
+    function computeAccountingSummary() {
+      const activeDocs = state.ledgerDocs.filter((d) => !d.isProvisional && d.approvalStatus === "APPROVED");
+      const grossSales = activeDocs.filter((d) => d.docType === "INVOICE").reduce((s, d) => s + d.originalAmount, 0);
+      const receiptsTotal = activeDocs.filter((d) => d.docType === "RECEIPT_VOUCHER").reduce((s, d) => s + d.originalAmount, 0);
+      const paymentsVoucherTotal = activeDocs.filter((d) => d.docType === "PAYMENT_VOUCHER").reduce((s, d) => s + d.originalAmount, 0);
+      const returns = activeDocs.reduce((s, d) => s + d.creditAmount, 0);
+      const refunds = activeDocs.reduce((s, d) => s + d.refundAmount, 0);
+      const paid = activeDocs.reduce((s, d) => s + d.paidAmount, 0);
+      const receivables = activeDocs.reduce((s, d) => s + d.remainingBalance, 0);
+      const netRevenue = Math.max(0, grossSales - returns);
+      const inventoryValue = state.inventoryItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
+      return { grossSales, receiptsTotal, paymentsVoucherTotal, returns, refunds, paid, receivables, netRevenue, inventoryValue };
+    }
+
+    function exportOneClickBundleJson() {
+      const acc = computeAccountingSummary();
       const payload = {
         platform: "SANAD",
-        role: "DOCUMENTATION_ONLY_NO_FINANCIAL_INTERMEDIATION",
+        suite: "V8_UNIFIED_DOCS_INVENTORY_VOUCHERS",
+        role: "DOCUMENTATION_AND_ACCOUNTING_NO_FINANCIAL_INTERMEDIATION",
         exportedAt: new Date().toISOString(),
+        summary: acc,
+        inventory: state.inventoryItems,
         documents: state.ledgerDocs
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "sanad-account-statement.json";
+      a.download = "sanad-docs-accounting-bundle.json";
       a.click();
       URL.revokeObjectURL(url);
-      showToast("تم تصدير كشف الحساب JSON");
+      showToast(tr("exportJson"));
     }
 
-    function printStatementPdf() {
+    function printOneClickReportPdf() {
+      const acc = computeAccountingSummary();
       const rows = state.ledgerDocs.map((d) =>
-        `<tr><td>${d.docId}</td><td>${d.docTypeAr}</td><td>${d.issuerId} → ${d.counterpartyId}</td><td>${d.originalAmount} ${d.currency}</td><td>${d.remainingBalance} ${d.currency}</td><td>${d.lifecycleStatus}</td></tr>`
+        `<tr><td>${d.docId}</td><td>${translateDocType(d.docType)}</td><td>${d.issuerId} ↔ ${d.counterpartyId}</td><td>${d.originalAmount.toFixed(2)} ${d.currency}</td><td>${d.remainingBalance.toFixed(2)} ${d.currency}</td><td>${translateStatus(d.lifecycleStatus)}</td></tr>`
       ).join("");
       const w = window.open("", "_blank");
       if (!w) return showToast("اسمح بفتح نافذة الطباعة لتصدير PDF");
-      w.document.write(`<html lang="ar" dir="rtl"><head><title>كشف حساب SANAD</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:8px;text-align:right}</style></head><body><h2>كشف حساب وتوثيق — منظومة SANAD</h2><p>أداة توثيق ومطابقة إلكترونية فقط وليست وسيطاً مالياً.</p><table><thead><tr><th>الرقم</th><th>النوع</th><th>الطرفان</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();<\/script></body></html>`);
+      w.document.write(`<html lang="ar" dir="rtl"><head><title>SANAD Report</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:right}</style></head><body><h2>SANAD — التوثيق والحسابات والمخزون</h2><p>صافي الإيرادات: <strong>${acc.netRevenue.toFixed(2)}</strong> | سندات القبض: <strong>${acc.receiptsTotal.toFixed(2)}</strong> | سندات الصرف: <strong>${acc.paymentsVoucherTotal.toFixed(2)}</strong> | قيمة المخزون: <strong>${acc.inventoryValue.toFixed(2)}</strong></p><table><thead><tr><th>الرقم</th><th>النوع</th><th>الطرفان</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();<\/script></body></html>`);
       w.document.close();
     }
 
@@ -774,9 +1129,8 @@
     }
 
     function quickJumpCall(kind) {
-      state.activeTab = "calls";
-      renderDock();
-      renderView();
+      state.callKind = kind;
+      openSection("calls");
       const sel = document.getElementById("callKind");
       if (sel) sel.value = kind;
     }
@@ -942,64 +1296,239 @@
 
     function renderView() {
       const view = document.getElementById("mainView");
+      if (!view) return;
       const country = getCountryObj(state.countryCode);
-      const hintHtml = `<div class="swipe-hint-banner" id="swipeHintBanner">اسحب للتنقل بين التبويبات</div>`;
+      const hintHtml = `<div class="swipe-hint-banner" id="swipeHintBanner"></div>`;
 
-      if (state.activeTab === "documents") {
+      if (state.activeTab === "accounting_docs") {
+        const acc = computeAccountingSummary();
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>المستندات والتوثيق المقفلة</span>
-              <span class="badge gold">SHA-256 • غير قابلة للتعديل الخفي</span>
+              <span>${tabLabel("accounting_docs")}</span>
+              <span class="badge gold">SHA-256 • إدخال ذكي وسندات وتوريدات</span>
             </div>
             <div class="legal-note">
-              تنويه تشغيلي: المنصة أداة تنظيم وتوثيق ومطابقة إلكترونية فقط وليست وسيطاً مالياً يحتجز الأموال أو يضمن السداد.
+              أداة توثيق ومطابقة إلكترونية ومحاسبية فقط وليست وسيطاً مالياً يحتجز الأموال أو يضمن السداد.
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="aiDocPrompt" type="text" placeholder="إدخال ذكي AI: مثل فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150 أو توريد بضاعة" style="flex:1;min-width:200px;" />
+              <button type="button" class="btn-blue" onclick="autoFillDocumentWithAI()">${tr("aiAutoFill")}</button>
             </div>
             <div class="grid-2">
               <select id="docTypeSelect">
-                <option value="INVOICE">فاتورة بيع موثّقة</option>
-                <option value="DEBT_NOTE">سند مديونية / إقرار دين</option>
-                <option value="ORDER_DISPATCH">طلب توريد / مرسالية</option>
+                <option value="INVOICE">${translateDocType("INVOICE")}</option>
+                <option value="RECEIPT_VOUCHER">${translateDocType("RECEIPT_VOUCHER")}</option>
+                <option value="PAYMENT_VOUCHER">${translateDocType("PAYMENT_VOUCHER")}</option>
+                <option value="STOCK_RECEIPT">${translateDocType("STOCK_RECEIPT")}</option>
+                <option value="DEBT_NOTE">${translateDocType("DEBT_NOTE")}</option>
+                <option value="ORDER_DISPATCH">${translateDocType("ORDER_DISPATCH")}</option>
+                <option value="QUOTATION">${translateDocType("QUOTATION")}</option>
+                <option value="PROFORMA_INVOICE">${translateDocType("PROFORMA_INVOICE")}</option>
               </select>
-              <input id="docAmountInput" type="number" step="0.01" placeholder="المبلغ الإجمالي (مثال 500)" />
-              <input id="docIssuerInput" type="text" placeholder="معرّف الطرف الأول (مثال SND-100-8821)" />
-              <input id="docCounterInput" type="text" placeholder="معرّف الطرف الثاني (مثال SND-204-5519)" />
-              <input id="docCurrencyInput" type="text" value="USD" placeholder="العملة (USD / SAR / YER)" />
+              <input id="docAmountInput" type="number" step="0.01" placeholder="المبلغ / القيمة (مثال 500)" />
+              <input id="docIssuerInput" type="text" placeholder="الطرف الأول (مثال SND-100-8821)" />
+              <input id="docCounterInput" type="text" placeholder="الطرف الثاني (مثال SND-204-5519)" />
+              <input id="docCurrencyInput" type="text" value="USD" placeholder="العملة (USD / SAR / EUR)" />
+              <input id="docIncotermInput" type="text" placeholder="البيان / شرط التسليم (مثال FOB ميناء الشحن)" />
             </div>
-            <button type="button" class="btn-primary" onclick="createLedgerDocument()">إصدار وقفل المستند</button>
+            <button type="button" class="btn-primary" onclick="createLedgerDocument()">${tr("issueDoc")}</button>
           </div>
 
           <div class="card">
             <div class="card-title">
-              <span>سجل المستندات والتسويات وكشف الحساب</span>
+              <span>المخزون وقائمة الأصناف</span>
+              <span class="badge">قيمة المخزون: ${acc.inventoryValue.toFixed(2)} USD</span>
+            </div>
+            <div class="grid-3">
+              <input id="invNameInput" type="text" placeholder="اسم الصنف / المنتج" />
+              <input id="invQtyInput" type="number" step="1" placeholder="الكمية" />
+              <input id="invPriceInput" type="number" step="0.01" placeholder="سعر الوحدة" />
+            </div>
+            <button type="button" class="btn-blue" onclick="addInventoryItem()">${tr("addItemBtn")}</button>
+            <div class="msg-list">
+              ${state.inventoryItems.map((it) => `
+                <div class="msg-item">
+                  <div class="msg-top">
+                    <div><strong>${it.sku}</strong> — ${it.name}</div>
+                    <span class="badge">الكمية: ${it.qty}</span>
+                  </div>
+                  <div class="muted" style="margin-top:4px;">سعر الوحدة: ${it.unitPrice.toFixed(2)} ${it.currency} • الإجمالي: ${(it.qty * it.unitPrice).toFixed(2)} ${it.currency}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>التقارير وكشف الحساب بضغطة زر</span>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="exportStatementJson()">تصدير JSON</button>
-                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="printStatementPdf()">تقرير PDF</button>
+                <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="exportOneClickBundleJson()">${tr("exportJson")}</button>
+                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="printOneClickReportPdf()">${tr("exportPdf")}</button>
               </div>
+            </div>
+            <div class="muted">
+              صافي الإيرادات: <strong>${acc.netRevenue.toFixed(2)}</strong> • سندات القبض: <strong>${acc.receiptsTotal.toFixed(2)}</strong> • سندات الصرف: <strong>${acc.paymentsVoucherTotal.toFixed(2)}</strong> • الرصيد المتبقي: <strong>${acc.receivables.toFixed(2)}</strong>
             </div>
             <div class="msg-list">
               ${state.ledgerDocs.map((d) => `
                 <div class="msg-item">
                   <div class="msg-top">
                     <div>
-                      <strong>${d.docId}</strong> — <span class="badge">${d.docTypeAr}</span>
-                      <span class="badge gold">${d.lifecycleStatus}</span>
+                      <strong>${d.docId}</strong> — <span class="badge">${translateDocType(d.docType)}</span>
+                      <span class="badge gold">${translateStatus(d.lifecycleStatus)}</span>
                     </div>
                     <strong>${d.remainingBalance.toFixed(2)} ${d.currency}</strong>
                   </div>
                   <div class="muted" style="margin-top:4px;">
-                    الطرفان: ${d.issuerId} ↔ ${d.counterpartyId} | الأصل: ${d.originalAmount.toFixed(2)} | مسدّد: ${d.paidAmount.toFixed(2)} | خصم/مرتجع: ${d.creditAmount.toFixed(2)} | مردود: ${d.refundAmount.toFixed(2)}
+                    ${d.issuerId} ↔ ${d.counterpartyId} | ${d.incoterm} | الأصل: ${d.originalAmount.toFixed(2)} | مسدّد/مقبوض: ${d.paidAmount.toFixed(2)} | مرتجع/خصم: ${d.creditAmount.toFixed(2)} | مردود: ${d.refundAmount.toFixed(2)}
                   </div>
                   <div class="msg-actions">
-                    ${d.approvalStatus !== "APPROVED" ? `<button type="button" class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="approveLedgerDoc('${d.docId}')">اعتماد المستند</button>` : ""}
-                    <input id="settleAmt_${d.docId}" type="number" step="0.01" placeholder="قيمة الحركة" style="width:120px;padding:5px 8px;font-size:12px;" />
-                    <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'PAYMENT')">سداد</button>
-                    <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'CREDIT_NOTE')">مرتجع/خصم</button>
-                    <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'REFUND')">رد مبلغ</button>
+                    ${d.approvalStatus !== "APPROVED" ? `<button type="button" class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="approveLedgerDoc('${d.docId}')">اعتماد</button>` : ""}
+                    ${!d.isProvisional ? `
+                      <input id="settleAmt_${d.docId}" type="number" step="0.01" placeholder="قيمة الحركة" style="width:115px;padding:5px 8px;font-size:12px;" />
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'PAYMENT')">سداد</button>
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'CREDIT_NOTE')">مرتجع</button>
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'REFUND')">رد مبلغ</button>
+                    ` : ""}
                   </div>
                 </div>
               `).join("")}
             </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.activeTab === "consultations") {
+        const isMedical = state.activeConsultTrack === "medical";
+        const isLegal = state.activeConsultTrack === "legal";
+        const isCommercial = state.activeConsultTrack === "commercial";
+        const medDepts = ["الطب العام والباطنية", "طب الأطفال والأسرة", "صحة المرأة والحمل", "التغذية والصحة الوقائية", "الإسعاف والتوجيه العاجل"];
+
+        view.innerHTML = hintHtml + `
+          <div class="card">
+            <div class="card-title">
+              <span>${tabLabel("consultations")}</span>
+              <span class="badge gold">مساعد ذكي منظّم • توجيهي وموثّق</span>
+            </div>
+            <div class="legal-note">
+              تنويه مهني: الاستشارات الذكية أداة تنظيم وصياغة وتوجيه معلوماتية ولا تغني عن الطبيب أو المحامي أو المستشار المرخّص.
+            </div>
+            <div class="grid-3">
+              <button type="button" class="${isMedical ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='medical';renderView();">استشارة طبيب</button>
+              <button type="button" class="${isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='legal';renderView();">المحامي المسند</button>
+              <button type="button" class="${isCommercial ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">استشارات تجارية ومالية</button>
+            </div>
+
+            ${isMedical ? `
+              <div class="muted">اختر القسم الطبي التخصصي:</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${medDepts.map((dept) => `
+                  <button type="button" class="chip-toggle ${state.activeMedicalDept === dept ? "active" : ""}" onclick="state.activeMedicalDept=${JSON.stringify(dept)};renderView();">${dept}</button>
+                `).join("")}
+              </div>
+            ` : ""}
+
+            ${isLegal ? `
+              <div class="muted">المحامي المسند: تنظيم وقائع القضية، العقود، المطالبات والمديونيات، وحقوق الأطراف مع إعداد نقاط جاهزة للعرض القانوني.</div>
+            ` : ""}
+
+            ${isCommercial ? `
+              <div class="muted">الاستشارات التجارية والمالية والمهنية: تحليل الصفقات، شروط التجارة الدولية (Incoterms 2020)، التسعير، ومراجعة كشوف الحساب والمخزون.</div>
+            ` : ""}
+
+            <input id="consultTitleInput" type="text" placeholder="${isMedical ? `العنوان / الأعراض (${state.activeMedicalDept})` : isLegal ? "موضوع القضية أو العقد أو المطالبة" : "موضوع الصفقة أو الحساب أو الخطة التجارية"}" />
+            <div class="composer-rect">
+              <textarea id="consultDetailsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="اشرح التفاصيل والوقائع بوضوح ليساعدك الذكاء الصناعي في ترتيب النقاط والخيارات..."></textarea>
+            </div>
+            <button type="button" class="btn-blue" onclick="submitConsultation()">${tr("sendConsultBtn")}</button>
+
+            <div class="msg-list">
+              ${state.consultationsList.map((c) => `
+                <div class="msg-item">
+                  <div class="msg-top">
+                    <div><span class="badge">${c.trackLabel}</span> <strong>${c.title}</strong></div>
+                    <span class="muted">${c.timeLabel}</span>
+                  </div>
+                  <div style="margin-top:6px;">${c.details}</div>
+                  <div class="muted" style="margin-top:6px;"><strong>إفادة AI منظّمة:</strong> ${c.aiGuidance}</div>
+                </div>
+              `).join("") || '<div class="muted">لا توجد استشارات مسجلة في هذه الجلسة بعد.</div>'}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.activeTab === "business") {
+        view.innerHTML = hintHtml + `
+          <div class="card">
+            <div class="card-title">
+              <span>الطلب المنزلي للعائلة</span>
+              <span class="badge gold">اسم العائلة / البيت</span>
+            </div>
+            <div class="muted">لإرسال طلبات البيت والأسرة بوضوح عندما تكون بالخارج أو في العمل.</div>
+            <div class="grid-2">
+              <input id="famNameInput" type="text" placeholder="اسم العائلة / البيت (مثال عائلة آل عسيدو)" />
+              <input id="famByInput" type="text" placeholder="مقدّم الطلب (مثال الزوجة / الأسرة)" />
+            </div>
+            <div class="composer-rect">
+              <textarea id="famItemsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="اكتب قائمة الطلب المنزلي (مثال: أرز، زيت، حليب، خضار، مستلزمات منزلية)..."></textarea>
+            </div>
+            <button type="button" class="btn-primary" onclick="addFamilyRequest()">${tr("addFamilyReqBtn")}</button>
+            <div class="msg-list">
+              ${state.familyRequests.map((r) => `
+                <div class="msg-item">
+                  <div class="msg-top">
+                    <div><strong>${r.familyName}</strong> — <span class="badge">${r.requestedBy}</span></div>
+                    <span class="badge gold">${translateStatus(r.status)}</span>
+                  </div>
+                  <div style="margin-top:6px;">${r.itemsText}</div>
+                  <div class="msg-actions">
+                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="advanceFamilyRequestStatus('${r.id}')">تحديث حالة الطلب</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>الأعمال والبورصة</span><span class="badge gold">Markets</span></div>
+            <div class="muted">متابعة البورصة والسلع: النفط الخام، الذهب، القمح، اليوريا، والبلاستيك.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="agroRegion" type="text" placeholder="المنطقة / المدينة (اختياري)" style="flex:1;min-width:160px;" />
+              <button type="button" class="btn-blue" onclick="loadMarketsAndWeather()">تحديث البورصة والطقس</button>
+            </div>
+            <div id="marketWeatherResult" class="msg-item muted">السلع: النفط الخام، الذهب، القمح، اليوريا، والبلاستيك.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>الرحلات الجوية والحج والعمرة والتنقل</span><span class="badge">Flights & Mobility</span></div>
+            <div class="grid-2">
+              <select id="mobType">
+                <option value="flight">رحلات جوية وطيران</option>
+                <option value="hajj">الحج</option>
+                <option value="umrah">العمرة</option>
+                <option value="ride_sanad">التنقل والطلبات</option>
+              </select>
+              <input id="mobPickup" type="text" placeholder="نقطة الانطلاق" />
+              <input id="mobDropoff" type="text" placeholder="الوجهة" />
+              <input id="mobNotes" type="text" placeholder="تفاصيل الرحلة أو الموعد" />
+            </div>
+            <button type="button" class="btn-primary" onclick="bookMobility()">تسجيل الطلب</button>
+            <div class="muted">إجمالي السجلات: ${state.mobilityBookings.length}</div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>المراسلات المستندية</span><span class="badge">Doc-Fax</span></div>
+            <div class="grid-2">
+              <input id="faxTo" type="text" placeholder="رقم شريحة المستلم" />
+              <input id="faxSubject" type="text" placeholder="موضوع الوثيقة" />
+              <input id="faxDoc" type="text" placeholder="اسم الملف (مثال doc.pdf)" />
+            </div>
+            <button type="button" class="btn-blue" onclick="sendSanadFax()">إرسال وثيقة</button>
+            <div class="muted">إجمالي الوثائق: ${state.docFaxes.length}</div>
           </div>
         `;
         return;
@@ -1052,11 +1581,11 @@
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
-              <span>الرسائل</span>
+              <span>${tabLabel("messages")}</span>
               <div style="display:flex;gap:6px;align-items:center;">
                 <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="quickJumpCall('audio')">صوت</button>
                 <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="quickJumpCall('video')">فيديو</button>
-                <span class="badge">${state.lowBandwidth ? "شبكة ضعيفة" : "جاهز"}</span>
+                <span class="badge">${state.lowBandwidth ? tr("slowNet").replace(" • ", "") : "E2EE"}</span>
               </div>
             </div>
             <div class="e2ee-note">مشفّر بين الطرفين • اسحب من منتصف الشاشة يميناً أو يساراً للتنقل</div>
@@ -1071,7 +1600,7 @@
         const gMsgs = state.messages.filter((m) => m.threadId === "groups");
         view.innerHTML = hintHtml + `
           <div class="card">
-            <div class="card-title"><span>المجموعات والقنوات الرسمية</span><span class="badge">Groups & Channels</span></div>
+            <div class="card-title"><span>${tabLabel("groups")}</span><span class="badge">Groups & Channels</span></div>
             <div class="e2ee-note">مشفّر بين الطرفين</div>
             <div class="grid-2">
               <input id="newGroupName" type="text" placeholder="اسم مجموعة أو قناة جديدة..." />
@@ -1095,7 +1624,7 @@
         const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
         view.innerHTML = hintHtml + `
           <div class="card">
-            <div class="card-title"><span>الغرف المغلقة</span><span class="badge gold">سعة فئتك: ${tierSpec.roomCap || "غير متاح في $1"}</span></div>
+            <div class="card-title"><span>${tabLabel("closed_rooms")}</span><span class="badge gold">سعة فئتك: ${tierSpec.roomCap || "غير متاح في $1"}</span></div>
             <div class="muted">السعات: شريحة $2.5 حتى 100 عضو • شريحة $5 حتى 500 عضو • شريحة VIP $10 حتى 1000 عضو.</div>
             <div class="grid-2">
               <input id="roomTitleInput" type="text" placeholder="عنوان الغرفة المغلقة" />
@@ -1120,90 +1649,38 @@
       }
 
       if (state.activeTab === "calls") {
-        const netLabel = state.lowBandwidth ? "مسار صوتي موفر للبيانات" : "اتصال مشفّر بين الطرفين";
+        const netLabel = state.lowBandwidth ? "مسار صوتي سريع موفر للبيانات" : "اتصال مباشر سريع ومشفّر";
         view.innerHTML = hintHtml + `
           <div class="card">
-            <div class="card-title"><span>المكالمات</span><span class="badge">${netLabel}</span></div>
-            <div class="e2ee-note">مشفّر بين الطرفين</div>
+            <div class="card-title"><span>${tabLabel("calls")}</span><span class="badge">${netLabel}</span></div>
+            <div class="e2ee-note">صوت وفيديو فوري • تسجيل اختياري مخفي</div>
             <input id="callTarget" type="text" placeholder="رقم شريحة سند المستهدفة (مثال SN1-YE-88142910)" />
             <div class="grid-2">
-              <select id="callKind">
-                <option value="audio">مكالمة صوتية</option>
-                <option value="video">مكالمة فيديو</option>
+              <select id="callKind" onchange="state.callKind=this.value;renderView();">
+                <option value="audio" ${state.callKind === "audio" ? "selected" : ""}>مكالمة صوتية سريعة</option>
+                <option value="video" ${state.callKind === "video" ? "selected" : ""}>مكالمة فيديو سريعة</option>
               </select>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn-primary" onclick="sendCallSignal('start')">بدء الاتصال</button>
-                <button type="button" class="btn-secondary" onclick="toggleCallRecording()">${state.callRecordingActive ? "إيقاف التسجيل" : "تسجيل المكالمة"}</button>
-                <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">إنهاء</button>
-              </div>
+              <button type="button" class="chip-toggle ${state.stealthCallRecording ? "active" : ""}" onclick="state.stealthCallRecording=!state.stealthCallRecording;renderView();">
+                ${state.stealthCallRecording ? "التسجيل عند التفعيل: مخفي ✓" : "التسجيل عند التفعيل: قياسي"}
+              </button>
             </div>
-            <div id="callStatus" class="msg-item muted">${state.callRecordingActive ? `جاري تسجيل المكالمة (${state.callRecordedSeconds} ثانية)...` : "جاهز للاتصال المشفّر المباشر بين الطرفين."}</div>
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "business") {
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title"><span>الأعمال والبورصة</span><span class="badge gold">Markets</span></div>
-            <div class="muted">متابعة البورصة والسلع: النفط الخام، الذهب، القمح، اليوريا، والبلاستيك.</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="agroRegion" type="text" placeholder="المنطقة / المدينة (اختياري)" style="flex:1;min-width:160px;" />
-              <button type="button" class="btn-blue" onclick="loadMarketsAndWeather()">تحديث البورصة والطقس</button>
+              <button type="button" class="btn-primary" onclick="sendCallSignal('start')">بدء الاتصال</button>
+              <button type="button" class="btn-secondary" onclick="toggleCallRecording()">${state.callRecordingActive ? "إيقاف التسجيل" : "تسجيل المكالمة"}</button>
+              <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">إنهاء</button>
             </div>
-            <div id="marketWeatherResult" class="msg-item muted">السلع: النفط الخام، الذهب، القمح، اليوريا، والبلاستيك.</div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>الرحلات الجوية والحج والعمرة والتنقل</span><span class="badge">Flights & Mobility</span></div>
-            <div class="grid-2">
-              <select id="mobType">
-                <option value="flight">رحلات جوية وطيران</option>
-                <option value="hajj">الحج</option>
-                <option value="umrah">العمرة</option>
-                <option value="ride_sanad">التنقل والطلبات</option>
-              </select>
-              <input id="mobPickup" type="text" placeholder="نقطة الانطلاق" />
-              <input id="mobDropoff" type="text" placeholder="الوجهة" />
-              <input id="mobNotes" type="text" placeholder="تفاصيل الرحلة أو الموعد" />
+            ${state.callKind === "video" ? `<video id="localCallVideo" class="call-preview" autoplay playsinline muted></video>` : ""}
+            <div id="callStatus" class="msg-item muted">
+              ${state.callActive
+                ? `المكالمة (${state.callKind === "video" ? "فيديو" : "صوت"}) نشطة وسريعة.`
+                : "جاهز للاتصال الصوتي والمرئي السريع."}
             </div>
-            <button type="button" class="btn-primary" onclick="bookMobility()">تسجيل الطلب</button>
-            <div class="muted">إجمالي السجلات: ${state.mobilityBookings.length}</div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>المراسلات المستندية</span><span class="badge">Doc-Fax</span></div>
-            <div class="grid-2">
-              <input id="faxTo" type="text" placeholder="رقم شريحة المستلم" />
-              <input id="faxSubject" type="text" placeholder="موضوع الوثيقة" />
-              <input id="faxDoc" type="text" placeholder="اسم الملف (مثال doc.pdf)" />
-            </div>
-            <button type="button" class="btn-blue" onclick="sendSanadFax()">إرسال وثيقة</button>
-            <div class="muted">إجمالي الوثائق: ${state.docFaxes.length}</div>
           </div>
         `;
-        return;
-      }
-
-      if (state.activeTab === "medical") {
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title"><span>الاستشارات الطبية</span><span class="badge">Medical Consult</span></div>
-            <div class="grid-2">
-              <select id="medRole">
-                <option value="patient">استشارة طبية معلوماتية</option>
-                <option value="doctor">مراجعة سريرية وتوثيق</option>
-              </select>
-              <input id="medTopic" type="text" placeholder="التخصص الطبي أو الأعراض" />
-            </div>
-            <div class="composer-rect">
-              <textarea id="medPrompt" class="rect-box" oninput="resizeRectBox(this)" placeholder="اكتب تفاصيل الاستشارة الطبية بوضوح..."></textarea>
-            </div>
-            <button type="button" class="btn-blue" onclick="runMedicalConsult()">إرسال الاستشارة</button>
-            <div id="medOutput" class="msg-item muted">تنويه: الاستشارات معلوماتية وتوجيهية ولا تغني عن الطبيب المختص.</div>
-          </div>
-        `;
+        if (state.callKind === "video" && localCallStream) {
+          const vid = document.getElementById("localCallVideo");
+          if (vid) vid.srcObject = localCallStream;
+        }
         return;
       }
 
@@ -1226,9 +1703,9 @@
             <div class="card-title"><span>تخصيص شريط التبويبات السفلي</span><span class="badge gold">حسب عملك</span></div>
             <div class="muted">اختر الأقسام التي تستخدمها بكثرة لتظهر مباشرة في الشريط السفلي (من 2 إلى 6 تبويبات).</div>
             <div style="display:flex;gap:7px;flex-wrap:wrap;">
-              ${ALL_SECTIONS.map((s) => {
-                const active = state.dockIds.includes(s.id);
-                return `<button type="button" class="chip-toggle ${active ? "active" : ""}" onclick="toggleDockSection('${s.id}')">${s.label} ${active ? "✓" : "+"}</button>`;
+              ${ALL_SECTION_IDS.map((id) => {
+                const active = state.dockIds.includes(id);
+                return `<button type="button" class="chip-toggle ${active ? "active" : ""}" onclick="toggleDockSection('${id}')">${tabLabel(id)} ${active ? "✓" : "+"}</button>`;
               }).join("")}
             </div>
             <div>
@@ -1256,9 +1733,9 @@
               <button type="button" class="btn-primary" onclick="switchCardFromSettings()">تبديل</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('online')">متصل ظاهر</button>
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('stealth')">مخفي (غير مبين)</button>
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('offline')">غير متصل</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('online')">${tr("online")}</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('stealth')">${tr("stealth")}</button>
+              <button type="button" class="btn-secondary" onclick="setVisibilityMode('offline')">${tr("offline")}</button>
               <button type="button" class="btn-blue" onclick="refreshAllState()">تحديث الحالة</button>
             </div>
           </div>
@@ -1282,6 +1759,39 @@
       }
     }
 
+    function submitConsultation() {
+      const titleEl = document.getElementById("consultTitleInput");
+      const detailsEl = document.getElementById("consultDetailsInput");
+      const title = titleEl ? titleEl.value.trim() : "";
+      const details = detailsEl ? detailsEl.value.trim() : "";
+      if (!details) return showToast("اكتب تفاصيل الاستشارة أولاً");
+
+      let trackLabel = "استشارة عامة";
+      let aiGuidance = "تم ترتيب النقاط وتجهيز الخطوات المقترحة.";
+      if (state.activeConsultTrack === "medical") {
+        trackLabel = `طبي • ${state.activeMedicalDept}`;
+        aiGuidance = `تم تصنيف الحالة ضمن (${state.activeMedicalDept}). يُنصح بتدوين مدة الأعراض وأي أدوية حالية ومراجعة طبيب مختص للتشخيص الدقيق.`;
+      } else if (state.activeConsultTrack === "legal") {
+        trackLabel = "المحامي المسند";
+        aiGuidance = "تم تنظيم الوقائع والمستندات الداعمة وتحديد نقاط المطالبة والالتزامات لتسهيل مراجعتها مع محامٍ مختص.";
+      } else {
+        trackLabel = "استشارة تجارية ومالية";
+        aiGuidance = "تمت مراجعة المعطيات التجارية والمحاسبية واقتراح خطوات التحقق من الشروط والرصيد والمخزون.";
+      }
+
+      state.consultationsList.unshift({
+        id: "CNS-" + Date.now(),
+        trackLabel,
+        title: title || trackLabel,
+        details,
+        aiGuidance,
+        timeLabel: "الآن"
+      });
+      bumpBadge("consultations", 1);
+      renderView();
+      showToast("تم إعداد الاستشارة وتنظيم نقاطها");
+    }
+
     function toggleCallRecording() {
       if (!state.callRecordingActive) {
         state.callRecordingActive = true;
@@ -1289,13 +1799,13 @@
         clearInterval(callTimerInterval);
         callTimerInterval = setInterval(() => {
           state.callRecordedSeconds += 1;
-          const el = document.getElementById("callStatus");
-          if (el && state.callRecordingActive) {
-            el.textContent = `جاري تسجيل المكالمة (${state.callRecordedSeconds} ثانية)...`;
+          if (!state.stealthCallRecording) {
+            const el = document.getElementById("callStatus");
+            if (el) el.textContent = `جاري تسجيل المكالمة (${state.callRecordedSeconds} ث)...`;
           }
         }, 1000);
-        renderView();
-        showToast("بدأ تسجيل المكالمة");
+        if (!state.stealthCallRecording) renderView();
+        showToast(state.stealthCallRecording ? "التسجيل مفعّل بهدوء" : "بدأ تسجيل المكالمة");
       } else {
         clearInterval(callTimerInterval);
         const secs = state.callRecordedSeconds;
@@ -1303,8 +1813,8 @@
         state.callRecordedSeconds = 0;
         renderView();
         const el = document.getElementById("callStatus");
-        if (el) el.textContent = secs > 0 ? `تم إيقاف وحفظ تسجيل المكالمة (${secs} ثانية).` : "تم إيقاف التسجيل ولم يتم تسجيل أي مقطع.";
-        showToast("تم إيقاف تسجيل المكالمة");
+        if (el) el.textContent = secs > 0 ? `تم حفظ المقطع المسجل (${secs} ث).` : "تم إيقاف التسجيل.";
+        showToast("تم إيقاف التسجيل");
       }
     }
 
@@ -1333,8 +1843,7 @@
           senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
           senderName: state.activeCard ? state.activeCard.subscriberName : "مستخدم SANAD",
           countryCode: state.countryCode,
-          text: "[الدعم]: " + text,
-          recordingPolicy: state.recordingPolicy
+          text: "[الدعم]: " + text
         })
       }).catch(() => {});
       inp.value = "";
@@ -1507,8 +2016,7 @@
           audioDataUrl: localMsg.audioDataUrl,
           attachmentName: localMsg.attachmentName,
           attachmentDataUrl: localMsg.attachmentDataUrl,
-          oneTime: localMsg.oneTime,
-          recordingPolicy: state.recordingPolicy
+          oneTime: localMsg.oneTime
         })
       }).catch(() => {});
     }
@@ -1520,6 +2028,7 @@
       const ownerCard = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
       state.closedRooms.unshift({ title, recordingPolicy, capacity: tierSpec.roomCap || 100 });
       document.getElementById("roomTitleInput").value = "";
+      bumpBadge("closed_rooms", 1);
       renderView();
       showToast("تم إنشاء الغرفة المغلقة");
       fetch("/api/rooms/closed", {
@@ -1529,14 +2038,45 @@
       }).catch(() => {});
     }
 
+    function stopCallMedia() {
+      if (localCallStream) {
+        localCallStream.getTracks().forEach((tr) => tr.stop());
+        localCallStream = null;
+      }
+      clearInterval(callTimerInterval);
+      state.callRecordingActive = false;
+      state.callRecordedSeconds = 0;
+    }
+
     async function sendCallSignal(action) {
       detectNetworkQuality();
-      const to = document.getElementById("callTarget").value.trim() || "SN1-YE-88142910";
-      const callKind = document.getElementById("callKind").value;
+      const to = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || "SN1-YE-88142910";
+      const callKind = (document.getElementById("callKind") && document.getElementById("callKind").value) || state.callKind;
+      state.callKind = callKind;
       const from = state.activeCard ? state.activeCard.cardNumber : "SANAD-GUEST";
       const kindAr = callKind === "video" ? "فيديو" : "صوتية";
-      const actAr = action === "start" ? "بدء مكالمة" : "إنهاء مكالمة";
-      const msg = `${actAr} (${kindAr}) مع ${to} • ${state.lowBandwidth ? "مسار صوتي موفر للبيانات" : "اتصال مشفّر بين الطرفين"}`;
+
+      if (action === "start") {
+        state.callActive = true;
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try {
+            localCallStream = await navigator.mediaDevices.getUserMedia({
+              audio: { echoCancellation: true, noiseSuppression: true },
+              video: callKind === "video" && !state.lowBandwidth ? { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: "user" } : false
+            });
+          } catch (_) {}
+        }
+        renderView();
+        const vid = document.getElementById("localCallVideo");
+        if (vid && localCallStream) vid.srcObject = localCallStream;
+      } else {
+        state.callActive = false;
+        stopCallMedia();
+        renderView();
+      }
+
+      const actAr = action === "start" ? "اتصال نشط" : "تم الإنهاء";
+      const msg = `${actAr} (${kindAr}) مع ${to}`;
       const box = document.getElementById("callStatus");
       if (box) box.textContent = msg;
       showToast(msg);
@@ -1612,13 +2152,6 @@
         `السلع (${region}): النفط الخام، الذهب، القمح، اليوريا، والبلاستيك • متابعة الطقس والرياح نشطة.`;
     }
 
-    async function runMedicalConsult() {
-      const topic = document.getElementById("medTopic").value.trim() || "استشارة عامة";
-      const prompt = document.getElementById("medPrompt").value.trim();
-      if (!prompt) return showToast("اكتب تفاصيل الاستشارة أولاً");
-      document.getElementById("medOutput").innerHTML = `<div><strong>الموضوع (${topic}):</strong> تم تسجيل الاستشارة وتحضير الإرشادات التوضيحية.</div><div class="muted">تنويه: الاستشارات معلوماتية وتوجيهية ولا تغني عن الطبيب المختص.</div>`;
-    }
-
     async function switchCardFromSettings() {
       const cardNumber = document.getElementById("cardSwitchSelect").value;
       state.activeCard = { cardNumber, countryCode: state.countryCode, subscriberName: cardNumber };
@@ -1639,11 +2172,12 @@
           if (Array.isArray(data.messages) && data.messages.length) {
             const serverIds = new Set(data.messages.map((m) => m.id));
             const locals = state.messages.filter((m) => !serverIds.has(m.id));
+            const prevCount = state.messages.length;
             state.messages = [...data.messages, ...locals];
+            if (state.messages.length > prevCount) bumpBadge("messages", state.messages.length - prevCount);
           }
           if (Array.isArray(data.docFaxes) && data.docFaxes.length) state.docFaxes = data.docFaxes;
           if (Array.isArray(data.mobilityBookings) && data.mobilityBookings.length) state.mobilityBookings = data.mobilityBookings;
-          if (Array.isArray(data.medicalConsultations) && data.medicalConsultations.length) state.medicalConsultations = data.medicalConsultations;
           renderView();
         }
       } catch (_) {}
@@ -1655,7 +2189,14 @@
         const ws = new WebSocket(proto + "//" + location.host);
         ws.onopen = () => { state.connected = true; applySignalUI(); };
         ws.onclose = () => { state.connected = false; applySignalUI(); setTimeout(initWebSocket, 3000); };
-        ws.onmessage = () => refreshAllState();
+        ws.onmessage = (ev) => {
+          try {
+            const pkt = JSON.parse(ev.data);
+            if (pkt && pkt.type === "call") bumpBadge("calls", 1);
+            else if (pkt && pkt.type === "message") bumpBadge("messages", 1);
+          } catch (_) {}
+          refreshAllState();
+        };
       } catch (_) { state.connected = false; applySignalUI(); }
     }
 
@@ -1669,16 +2210,14 @@
     function getNeighborTab(direction) {
       const list = state.dockIds;
       const idx = list.indexOf(state.activeTab);
-      if (idx === -1) return ALL_SECTIONS.find((s) => s.id === list[0]) || null;
+      if (idx === -1) return list[0] || null;
       const nextIdx = direction === "next" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
-      if (nextIdx === idx) return null;
-      return ALL_SECTIONS.find((s) => s.id === list[nextIdx]) || null;
+      return nextIdx === idx ? null : list[nextIdx];
     }
 
     mainEl.addEventListener("touchstart", (e) => {
       if (!e.touches || e.touches.length !== 1) return;
       const sx = e.touches[0].clientX;
-      // Avoid extreme screen edges reserved by iOS/Android system back swipe
       if (sx < 26 || sx > window.innerWidth - 26) return;
       dragStartX = sx;
       dragStartY = e.touches[0].clientY;
@@ -1700,12 +2239,10 @@
         mainEl.style.transform = `translateX(${clamped}px)`;
         mainEl.style.opacity = String(Math.max(0.75, 1 - Math.abs(clamped) / 380));
         const hint = document.getElementById("swipeHintBanner");
-        const targetTab = getNeighborTab(dx < 0 ? "next" : "prev");
+        const targetId = getNeighborTab(dx < 0 ? "next" : "prev");
         if (hint) {
           hint.style.display = "inline-flex";
-          hint.textContent = targetTab
-            ? `اسحب للانتقال إلى: ${targetTab.label}`
-            : "نهاية التبويبات المثبتة";
+          hint.textContent = targetId ? `→ ${tabLabel(targetId)}` : "—";
         }
       }
     }, { passive: true });
@@ -1724,18 +2261,17 @@
       if (hint) hint.style.display = "none";
 
       if (wasDragging && Math.abs(finalDx) > 58) {
-        const targetTab = getNeighborTab(finalDx < 0 ? "next" : "prev");
-        if (targetTab) {
-          openSection(targetTab.id);
-          showToast(`التبويب: ${targetTab.label}`);
+        const targetId = getNeighborTab(finalDx < 0 ? "next" : "prev");
+        if (targetId) {
+          openSection(targetId);
+          showToast(tabLabel(targetId));
         }
       }
     }, { passive: true });
 
     document.getElementById("langSelect").onchange = (e) => {
       state.lang = e.target.value;
-      document.documentElement.lang = state.lang;
-      document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+      applyChromeLanguage();
     };
 
     if (window.matchMedia) {
@@ -1750,8 +2286,7 @@
 
     applyThemeMode();
     detectLocaleCountry();
-    renderDock();
-    renderView();
+    applyChromeLanguage();
     refreshAllState();
     initWebSocket();
   </script>

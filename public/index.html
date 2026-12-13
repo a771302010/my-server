@@ -209,18 +209,57 @@
       padding: 7px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
       box-shadow: var(--shadow); z-index: 50; display: none;
     }
-    video.call-preview-916 {
+    .call-stage-916 {
+      position: relative;
       width: 100%;
-      max-width: 310px;
+      max-width: 320px;
       aspect-ratio: 9 / 16;
       max-height: 440px;
       margin: 0 auto;
-      display: block;
-      border-radius: 18px;
-      background: #09151e;
-      object-fit: cover;
+      border-radius: 20px;
+      overflow: hidden;
+      background: linear-gradient(160deg, #0d3b4c 0%, #145a6e 52%, #0a2836 100%);
       border: 2px solid var(--accent);
       box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+      color: #ffffff;
+    }
+    video.call-preview-916 {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+    .call-stage-overlay {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      pointer-events: none;
+    }
+    .call-stage-pill {
+      align-self: flex-start;
+      background: rgba(9, 29, 40, 0.65);
+      backdrop-filter: blur(6px);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .call-stage-center {
+      text-align: center;
+      background: rgba(9, 29, 40, 0.55);
+      backdrop-filter: blur(6px);
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
     }
     .call-mode-bar {
       display: grid;
@@ -301,13 +340,13 @@
         exportPdf: "تقرير PDF",
         aiAutoFill: "إدخال تلقائي AI ✨",
         addItemBtn: "إضافة صنف للمخزون",
-        addFamilyReqBtn: "إرسال الطلب المنزلي",
+        addFamilyReqBtn: "إرسال الطلب المنزلي للعائلة",
         sendConsultBtn: "إرسال الاستشارة",
-        householdTitle: "الطلبات المنزلية — Household & Family",
-        householdDesc: "لإرسال احتياجات البيت والأسرة بوضوح عند التواجد خارج المنزل.",
-        householdNamePh: "اسم العائلة / البيت (اختياري)",
-        householdByPh: "مقدّم الطلب (مثال: الأسرة / المنزل)",
-        householdItemsPh: "اكتب قائمة الطلب المنزلي (مثال: مواد غذائية، حليب، فواكه، مستلزمات منزلية)...",
+        householdTitle: "الطلب المنزلي للعائلة",
+        householdDesc: "لإرسال طلبات البيت والأسرة بوضوح عندما تكون بالخارج أو في العمل.",
+        householdNamePh: "اسم العائلة / البيت (مثال: عائلة آل عسيدو)",
+        householdByPh: "مقدّم الطلب (مثال: الزوجة / الأسرة)",
+        householdItemsPh: "اكتب قائمة الطلب المنزلي (مثال: خبز طازج، حليب، فواكه، مستلزمات المطبخ)...",
         updateStatusBtn: "تحديث حالة الطلب",
         inventoryTitle: "المخزون وقائمة الأصناف",
         invValuePrefix: "قيمة المخزون",
@@ -322,6 +361,20 @@
         recordCallBtn: "تسجيل المكالمة",
         stopRecordBtn: "إيقاف التسجيل",
         endCallBtn: "إنهاء",
+        consultDoctorBtn: "استشارة طبيب",
+        consultLawyerBtn: "المحامي المسند",
+        consultCommercialBtn: "استشارات تجارية ومالية",
+        consultLegalNote: "تنويه مهني: الاستشارات الذكية أداة تنظيم وصياغة وتوجيه معلوماتية ولا تغني عن الطبيب أو المحامي أو المستشار المرخّص.",
+        consultLegalDesc: "المحامي المسند: تنظيم وقائع القضية، العقود، المطالبات والمديونيات، وحقوق الأطراف مع إعداد نقاط جاهزة للعرض القانوني.",
+        consultCommDesc: "الاستشارات التجارية والمالية والمهنية: تحليل الصفقات، شروط التجارة الدولية (Incoterms 2020)، التسعير، ومراجعة كشوف الحساب والمخزون.",
+        consultDetailsPh: "اشرح التفاصيل والوقائع بوضوح ليساعدك الذكاء الصناعي في ترتيب النقاط والخيارات...",
+        docLegalNote: "أداة توثيق ومطابقة إلكترونية ومحاسبية فقط وليست وسيطاً مالياً يحتجز الأموال أو يضمن السداد.",
+        aiDocPromptPh: "إدخال ذكي AI: مثل فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150 أو توريد بضاعة",
+        docAmountPh: "المبلغ / القيمة (مثال: 500)",
+        docIssuerPh: "الطرف الأول (مثال: SND-100-8821)",
+        docCounterPh: "الطرف الثاني (مثال: SND-204-5519)",
+        docCurrencyPh: "العملة (USD / SAR / EUR)",
+        docIncotermPh: "البيان / شرط التسليم (مثال: FOB ميناء الشحن)",
         tabs: {
           messages: "الرسائل",
           accounting_docs: "التوثيق والحسابات",
@@ -344,14 +397,14 @@
         exportPdf: "PDF Report",
         aiAutoFill: "AI Auto-Fill ✨",
         addItemBtn: "Add Inventory Item",
-        addFamilyReqBtn: "Send Household Request",
+        addFamilyReqBtn: "Send Family Request",
         sendConsultBtn: "Submit Consultation",
-        householdTitle: "Household & Family Requests",
-        householdDesc: "Send household and family supply lists clearly when away from home.",
-        householdNamePh: "Household / Family Label (optional)",
-        householdByPh: "Requested By (e.g., Household)",
-        householdItemsPh: "Enter household items (e.g., groceries, milk, fruit, kitchen supplies)...",
-        updateStatusBtn: "Update Status",
+        householdTitle: "Family Household Requests",
+        householdDesc: "Send home and family supply lists clearly when you are away.",
+        householdNamePh: "Family / Home Name (e.g., Al-Asido Family)",
+        householdByPh: "Requested By (e.g., Spouse / Family)",
+        householdItemsPh: "Write household list (e.g., fresh bread, milk, fruit, kitchen supplies)...",
+        updateStatusBtn: "Update Request Status",
         inventoryTitle: "Inventory & Items Catalog",
         invValuePrefix: "Inventory Value",
         invNamePh: "Item / Product Name",
@@ -364,14 +417,28 @@
         startCallBtn: "Start Call",
         recordCallBtn: "Record Call",
         stopRecordBtn: "Stop Recording",
-        endCallBtn: "End",
+        endCallBtn: "End Call",
+        consultDoctorBtn: "Doctor Consultation",
+        consultLawyerBtn: "Assigned Counsel",
+        consultCommercialBtn: "Commercial & Financial",
+        consultLegalNote: "Professional notice: AI advisory organizes points and guidance and does not replace a licensed doctor, lawyer, or advisor.",
+        consultLegalDesc: "Assigned Counsel: organize case facts, contracts, claims, debts, and party rights for legal review.",
+        consultCommDesc: "Commercial & Financial Advisory: analyze deals, Incoterms 2020, pricing, account statements, and stock.",
+        consultDetailsPh: "Describe details and facts clearly so AI can organize points and options...",
+        docLegalNote: "Electronic documentation and accounting tool only; not a financial intermediary holding funds or guaranteeing payment.",
+        aiDocPromptPh: "AI Auto-Fill: e.g., Invoice 1200, Receipt 400, Voucher 150, or Stock Receipt",
+        docAmountPh: "Amount / Value (e.g., 500)",
+        docIssuerPh: "Party A (e.g., SND-100-8821)",
+        docCounterPh: "Party B (e.g., SND-204-5519)",
+        docCurrencyPh: "Currency (USD / SAR / EUR)",
+        docIncotermPh: "Notes / Incoterms (e.g., FOB Shipping Port)",
         tabs: {
           messages: "Messages",
           accounting_docs: "Docs & Accounts",
-          consultations: "Advisory",
+          consultations: "Consultations",
           closed_rooms: "Private Rooms",
           calls: "Calls",
-          business: "Business & Household",
+          business: "Business & Family",
           groups: "Groups & Channels",
           sanad_ai: "SANAD AI",
           subscription: "Plans & SIM",
@@ -387,14 +454,14 @@
         exportPdf: "Rapport PDF",
         aiAutoFill: "Remplissage IA ✨",
         addItemBtn: "Ajouter au stock",
-        addFamilyReqBtn: "Envoyer demande foyer",
+        addFamilyReqBtn: "Envoyer demande familiale",
         sendConsultBtn: "Envoyer la consultation",
-        householdTitle: "Demandes du Foyer & Famille",
-        householdDesc: "Envoyez facilement la liste des besoins du foyer lorsque vous êtes absent.",
-        householdNamePh: "Nom du foyer / famille (optionnel)",
-        householdByPh: "Demandé par (ex. Foyer)",
-        householdItemsPh: "Saisissez les besoins du foyer (pain, lait, fruits, maison)...",
-        updateStatusBtn: "Mettre à jour",
+        householdTitle: "Demandes Familiales du Foyer",
+        householdDesc: "Envoyez clairement la liste des besoins du foyer lorsque vous êtes absent.",
+        householdNamePh: "Nom de la famille / du foyer",
+        householdByPh: "Demandeur (ex. Conjoint / Famille)",
+        householdItemsPh: "Saisissez la liste du foyer (pain, lait, fruits, maison)...",
+        updateStatusBtn: "Mettre à jour l'état",
         inventoryTitle: "Stock et Catalogue Articles",
         invValuePrefix: "Valeur du stock",
         invNamePh: "Nom de l'article",
@@ -408,13 +475,27 @@
         recordCallBtn: "Enregistrer l'appel",
         stopRecordBtn: "Arrêter l'enregistrement",
         endCallBtn: "Terminer",
+        consultDoctorBtn: "Avis médical",
+        consultLawyerBtn: "Avocat référent",
+        consultCommercialBtn: "Conseil commercial & financier",
+        consultLegalNote: "Avis professionnel : l'assistance IA organise les points et ne remplace pas un professionnel agréé.",
+        consultLegalDesc: "Avocat référent : structurer les faits, contrats, créances et droits des parties pour revue juridique.",
+        consultCommDesc: "Conseil commercial et financier : analyser les offres, Incoterms 2020, prix, comptes et stock.",
+        consultDetailsPh: "Décrivez les faits et détails clairement pour structurer les points...",
+        docLegalNote: "Outil de documentation et de comptabilité uniquement ; pas un intermédiaire financier.",
+        aiDocPromptPh: "IA auto : ex. Facture 1200, Reçu 400, Bon 150 ou Stock",
+        docAmountPh: "Montant / Valeur (ex. 500)",
+        docIssuerPh: "Partie 1 (ex. SND-100-8821)",
+        docCounterPh: "Partie 2 (ex. SND-204-5519)",
+        docCurrencyPh: "Devise (USD / SAR / EUR)",
+        docIncotermPh: "Mentions / Incoterms (ex. FOB)",
         tabs: {
           messages: "Messages",
           accounting_docs: "Docs & Comptes",
           consultations: "Consultations",
           closed_rooms: "Salons Privés",
           calls: "Appels",
-          business: "Affaires & Foyer",
+          business: "Affaires & Famille",
           groups: "Groupes & Canaux",
           sanad_ai: "SANAD AI",
           subscription: "Offres & SIM",
@@ -430,13 +511,13 @@
         exportPdf: "Informe PDF",
         aiAutoFill: "Autocompletar IA ✨",
         addItemBtn: "Añadir al inventario",
-        addFamilyReqBtn: "Enviar pedido del hogar",
+        addFamilyReqBtn: "Enviar pedido familiar",
         sendConsultBtn: "Enviar consulta",
-        householdTitle: "Pedidos del Hogar y Familia",
-        householdDesc: "Envía listas de compras del hogar con claridad cuando estés fuera.",
-        householdNamePh: "Nombre del hogar / familia (opcional)",
-        householdByPh: "Solicitado por (ej. Hogar)",
-        householdItemsPh: "Escribe los artículos del hogar (pan, leche, frutas, insumos)...",
+        householdTitle: "Pedidos Familiares del Hogar",
+        householdDesc: "Envía listas del hogar con claridad cuando estés fuera.",
+        householdNamePh: "Nombre de la familia / hogar",
+        householdByPh: "Solicitado por (ej. Familia)",
+        householdItemsPh: "Escribe la lista del hogar (pan, leche, frutas, hogar)...",
         updateStatusBtn: "Actualizar estado",
         inventoryTitle: "Inventario y Catálogo",
         invValuePrefix: "Valor de inventario",
@@ -451,13 +532,27 @@
         recordCallBtn: "Grabar llamada",
         stopRecordBtn: "Detener grabación",
         endCallBtn: "Finalizar",
+        consultDoctorBtn: "Consulta médica",
+        consultLawyerBtn: "Abogado asignado",
+        consultCommercialBtn: "Comercial y financiero",
+        consultLegalNote: "Aviso profesional: la asistencia IA organiza puntos y no sustituye a un profesional habilitado.",
+        consultLegalDesc: "Abogado asignado: ordenar hechos, contratos, deudas y derechos para revisión legal.",
+        consultCommDesc: "Asesoría comercial y financiera: analizar operaciones, Incoterms 2020, precios, cuentas y stock.",
+        consultDetailsPh: "Describe los detalles y hechos con claridad para organizar las opciones...",
+        docLegalNote: "Herramienta de documentación y contabilidad únicamente; no es intermediario financiero.",
+        aiDocPromptPh: "IA auto: ej. Factura 1200, Recibo 400, Vale 150 o Stock",
+        docAmountPh: "Monto / Valor (ej. 500)",
+        docIssuerPh: "Parte 1 (ej. SND-100-8821)",
+        docCounterPh: "Parte 2 (ej. SND-204-5519)",
+        docCurrencyPh: "Moneda (USD / SAR / EUR)",
+        docIncotermPh: "Notas / Incoterms (ej. FOB)",
         tabs: {
           messages: "Mensajes",
           accounting_docs: "Docs y Cuentas",
           consultations: "Consultorías",
           closed_rooms: "Salas Privadas",
           calls: "Llamadas",
-          business: "Negocios y Hogar",
+          business: "Negocios y Familia",
           groups: "Grupos y Canales",
           sanad_ai: "SANAD AI",
           subscription: "Planes y SIM",
@@ -473,12 +568,12 @@
         exportPdf: "PDF Rapor",
         aiAutoFill: "AI Otomatik Doldur ✨",
         addItemBtn: "Stok Kalemi Ekle",
-        addFamilyReqBtn: "Ev İhtiyaç Talebi Gönder",
+        addFamilyReqBtn: "Aile Ev Talebi Gönder",
         sendConsultBtn: "Danışmanlık Gönder",
-        householdTitle: "Hane ve Aile İhtiyaç Talepleri",
+        householdTitle: "Aile Ev İhtiyaç Talepleri",
         householdDesc: "Dışarıdayken ev ve aile ihtiyaç listelerini net şekilde gönderin.",
-        householdNamePh: "Hane / Aile adı (isteğe bağlı)",
-        householdByPh: "Talep eden (örn. Hane)",
+        householdNamePh: "Aile / Ev adı",
+        householdByPh: "Talep eden (örn. Aile)",
         householdItemsPh: "Ev ihtiyaçlarını yazın (ekmek, süt, meyve, mutfak)...",
         updateStatusBtn: "Durumu Güncelle",
         inventoryTitle: "Stok ve Ürün Kataloğu",
@@ -494,13 +589,27 @@
         recordCallBtn: "Aramayı Kaydet",
         stopRecordBtn: "Kaydı Durdur",
         endCallBtn: "Bitir",
+        consultDoctorBtn: "Doktor Danışmanlığı",
+        consultLawyerBtn: "Görevli Avukat",
+        consultCommercialBtn: "Ticari ve Mali",
+        consultLegalNote: "Mesleki uyarı: AI rehberliği noktaları düzenler ve yetkili uzmanın yerine geçmez.",
+        consultLegalDesc: "Görevli Avukat: dava olgularını, sözleşmeleri, alacakları ve hakları düzenleyin.",
+        consultCommDesc: "Ticari ve Mali Danışmanlık: işlemleri, Incoterms 2020, fiyatlandırma, hesap ve stoku inceleyin.",
+        consultDetailsPh: "Detayları ve olguları net yazın ki noktalar ve seçenekler düzenlensin...",
+        docLegalNote: "Yalnızca belgeleme ve muhasebe aracıdır; finansal aracı değildir.",
+        aiDocPromptPh: "AI doldur: örn. Fatura 1200, Makbuz 400, Fiş 150 veya Stok",
+        docAmountPh: "Tutar / Değer (örn. 500)",
+        docIssuerPh: "Taraf 1 (örn. SND-100-8821)",
+        docCounterPh: "Taraf 2 (örn. SND-204-5519)",
+        docCurrencyPh: "Para Birimi (USD / SAR / EUR)",
+        docIncotermPh: "Açıklama / Incoterms (örn. FOB)",
         tabs: {
           messages: "Mesajlar",
           accounting_docs: "Belge ve Hesap",
           consultations: "Danışmanlık",
           closed_rooms: "Özel Odalar",
           calls: "Aramalar",
-          business: "İş ve Hane",
+          business: "İş ve Aile",
           groups: "Gruplar ve Kanallar",
           sanad_ai: "SANAD AI",
           subscription: "Paket ve SIM",
@@ -518,9 +627,9 @@
         addItemBtn: "添加库存商品",
         addFamilyReqBtn: "发送家庭采购单",
         sendConsultBtn: "提交咨询",
-        householdTitle: "家庭与日常采购清单",
+        householdTitle: "家庭日常采购清单",
         householdDesc: "外出时清晰提交家庭与日常所需物品清单。",
-        householdNamePh: "家庭/居所名称（可选）",
+        householdNamePh: "家庭/居所名称",
         householdByPh: "提交人（如：家庭成员）",
         householdItemsPh: "输入家庭所需物品（如：面包、牛奶、水果、日用品）...",
         updateStatusBtn: "更新状态",
@@ -537,6 +646,20 @@
         recordCallBtn: "录制通话",
         stopRecordBtn: "停止录制",
         endCallBtn: "结束",
+        consultDoctorBtn: "医生咨询",
+        consultLawyerBtn: "指定律师",
+        consultCommercialBtn: "商业与财务咨询",
+        consultLegalNote: "专业提示：AI 咨询仅用于梳理要点与参考，不能替代持牌医生、律师或顾问。",
+        consultLegalDesc: "指定律师：梳理案情事实、合同、债权债务与各方权利，便于法律审核。",
+        consultCommDesc: "商业与财务咨询：分析交易、Incoterms 2020、定价、账目与库存。",
+        consultDetailsPh: "清晰描述事实与细节，便于 AI 梳理要点与方案...",
+        docLegalNote: "仅用于电子单据与账务记录工具，并非资金中介。",
+        aiDocPromptPh: "AI 自动填单：如 发票 1200、收款单 400、付款单 150 或 入库",
+        docAmountPh: "金额/数值（如：500）",
+        docIssuerPh: "甲方（如：SND-100-8821）",
+        docCounterPh: "乙方（如：SND-204-5519）",
+        docCurrencyPh: "币种（USD / SAR / EUR）",
+        docIncotermPh: "说明/贸易条款（如：FOB）",
         tabs: {
           messages: "消息",
           accounting_docs: "单据与账务",
@@ -696,6 +819,55 @@
       return dict[st] || st;
     }
 
+    function translateMedDept(deptCode) {
+      const d = {
+        ar: {
+          general: "الطب العام والباطنية",
+          pediatrics: "طب الأطفال والأسرة",
+          women: "صحة المرأة والحمل",
+          nutrition: "التغذية والصحة الوقائية",
+          urgent: "الإسعاف والتوجيه العاجل"
+        },
+        en: {
+          general: "General & Internal Medicine",
+          pediatrics: "Pediatrics & Family",
+          women: "Women & Maternity Health",
+          nutrition: "Nutrition & Preventive Care",
+          urgent: "Urgent Triage Guidance"
+        },
+        fr: {
+          general: "Médecine générale & interne",
+          pediatrics: "Pédiatrie & famille",
+          women: "Santé de la femme & grossesse",
+          nutrition: "Nutrition & prévention",
+          urgent: "Orientation urgente"
+        },
+        es: {
+          general: "Medicina general e interna",
+          pediatrics: "Pediatría y familia",
+          women: "Salud de la mujer y embarazo",
+          nutrition: "Nutrición y prevención",
+          urgent: "Orientación urgente"
+        },
+        tr: {
+          general: "Genel ve İç Hastalıkları",
+          pediatrics: "Pediatri ve Aile",
+          women: "Kadın ve Gebelik Sağlığı",
+          nutrition: "Beslenme ve Koruyucu Sağlık",
+          urgent: "Acil Yönlendirme"
+        },
+        zh: {
+          general: "全科与内科",
+          pediatrics: "儿科与家庭医学",
+          women: "女性与孕产健康",
+          nutrition: "营养与预防保健",
+          urgent: "紧急分诊引导"
+        }
+      };
+      const langD = d[state.lang] || d.ar;
+      return langD[deptCode] || d.ar[deptCode] || deptCode;
+    }
+
     const COUNTRIES = [
       { code: "YE", name: "اليمن", dial: "+967" },
       { code: "SA", name: "السعودية", dial: "+966" },
@@ -753,7 +925,7 @@
 
     function loadSavedDockIds() {
       try {
-        const raw = localStorage.getItem("sanad_dock_ids_v11");
+        const raw = localStorage.getItem("sanad_dock_ids_v12");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length >= 2) {
@@ -822,8 +994,8 @@
       familyRequests: [
         {
           id: "FAM-01",
-          familyName: "عائلة سند — Household",
-          requestedBy: "الأسرة / المنزل",
+          familyName: "عائلة آل عسيدو",
+          requestedBy: "الزوجة / الأسرة",
           itemsText: "خبز طازج، حليب، فواكه، مستلزمات المطبخ",
           status: "جديد",
           createdAt: "اليوم"
@@ -831,7 +1003,7 @@
       ],
       consultationsList: [],
       activeConsultTrack: "medical",
-      activeMedicalDept: "الطب العام والباطنية",
+      activeMedicalDeptCode: "general",
       docFaxes: [],
       mobilityBookings: [],
       agroPrayer: null,
@@ -928,7 +1100,6 @@
           radioLoopTimer = setTimeout(playRadioContinuousLoop, 1500);
         });
       } else {
-        // بث مستمر متكرر حتى عند عدم وجود مقطع مسجل بعد
         radioLoopTimer = setTimeout(() => {
           if (state.radioPlaying) playRadioContinuousLoop();
         }, 4000);
@@ -978,7 +1149,7 @@
       try { localStorage.setItem("sanad_theme_mode", mode); } catch (_) {}
       applyThemeMode();
       renderView();
-      showToast(mode === "auto" ? "تلقائي حسب النهار والليل والنظام" : mode === "light" ? "وضع نهاري مريح" : "وضع ليلي مريح");
+      showToast(mode);
     }
 
     function applyChromeLanguage() {
@@ -999,34 +1170,34 @@
 
     function toggleDockSection(secId) {
       if (state.dockIds.includes(secId)) {
-        if (state.dockIds.length <= 2) return showToast("أبقِ قسمين على الأقل في الشريط السفلي");
+        if (state.dockIds.length <= 2) return showToast("2+");
         state.dockIds = state.dockIds.filter((x) => x !== secId);
       } else {
-        if (state.dockIds.length >= 6) return showToast("الحد الأقصى 6 تبويبات في الشريط السفلي");
+        if (state.dockIds.length >= 6) return showToast("6 max");
         state.dockIds.push(secId);
       }
-      try { localStorage.setItem("sanad_dock_ids_v11", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v12", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
-      showToast("تم تحديث التبويبات");
+      showToast("✓");
     }
 
     function resetDefaultDock() {
       state.dockIds = [...DEFAULT_DOCK_IDS];
-      try { localStorage.setItem("sanad_dock_ids_v11", JSON.stringify(state.dockIds)); } catch (_) {}
+      try { localStorage.setItem("sanad_dock_ids_v12", JSON.stringify(state.dockIds)); } catch (_) {}
       renderDock();
       renderView();
-      showToast("تمت استعادة الترتيب الافتراضي");
+      showToast("↻");
     }
 
     function speakText(text) {
-      if (!text || !("speechSynthesis" in window)) return showToast("جاري تشغيل الاستماع الصوتي");
+      if (!text || !("speechSynthesis" in window)) return showToast("🔊");
       try {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = state.lang === "ar" ? "ar-SA" : state.lang;
         window.speechSynthesis.speak(utter);
-        showToast("جاري قراءة الرسالة صوتياً");
+        showToast("🔊");
       } catch (_) {}
     }
 
@@ -1034,11 +1205,11 @@
       const el = document.getElementById(textareaId);
       if (!el) return;
       const raw = el.value.trim();
-      if (!raw) return showToast("اكتب نصاً أولاً لتحسين صياغته");
+      if (!raw) return showToast("...");
       const cleaned = raw.replace(/\s+/g, " ").replace(/\s+([،.؟!])/g, "$1");
-      el.value = `تحية طيبة،\n${cleaned}`;
+      el.value = cleaned;
       resizeRectBox(el);
-      showToast("تم تنسيق النص وصياغته بذكاء");
+      showToast("AI ✨");
     }
 
     function autoFillDocumentWithAI() {
@@ -1067,7 +1238,7 @@
         else if (prompt.includes("يورو") || prompt.toUpperCase().includes("EUR")) currEl.value = "EUR";
         else currEl.value = "USD";
       }
-      if (incoEl && !incoEl.value.trim()) incoEl.value = "FOB • ميناء الشحن";
+      if (incoEl && !incoEl.value.trim()) incoEl.value = "FOB";
       showToast(tr("aiAutoFill"));
     }
 
@@ -1078,7 +1249,7 @@
       const name = nameEl ? nameEl.value.trim() : "";
       const qty = Math.max(0, parseFloat(qtyEl ? qtyEl.value : "0") || 0);
       const unitPrice = Math.max(0, parseFloat(priceEl ? priceEl.value : "0") || 0);
-      if (!name || qty <= 0) return showToast("أدخل اسم الصنف والكمية");
+      if (!name || qty <= 0) return showToast("0");
       state.inventoryItems.unshift({
         sku: `ITM-${String(state.inventoryItems.length + 1).padStart(3, "0")}`,
         name,
@@ -1087,7 +1258,7 @@
         currency: "USD"
       });
       renderView();
-      showToast("تمت إضافة الصنف إلى المخزون");
+      showToast("✓");
     }
 
     function addFamilyRequest() {
@@ -1095,18 +1266,18 @@
       const byEl = document.getElementById("famByInput");
       const itemsEl = document.getElementById("famItemsInput");
       const itemsText = itemsEl ? itemsEl.value.trim() : "";
-      if (!itemsText) return showToast("اكتب الاحتياجات المنزلية المطلوبة");
+      if (!itemsText) return showToast("...");
       state.familyRequests.unshift({
         id: `FAM-${String(state.familyRequests.length + 1).padStart(2, "0")}`,
-        familyName: (famNameEl && famNameEl.value.trim()) || "عائلة سند — Household",
-        requestedBy: (byEl && byEl.value.trim()) || "الأسرة / المنزل",
+        familyName: (famNameEl && famNameEl.value.trim()) || "عائلة آل عسيدو",
+        requestedBy: (byEl && byEl.value.trim()) || "الزوجة / الأسرة",
         itemsText,
         status: "جديد",
         createdAt: "الآن"
       });
       bumpBadge("business", 1);
       renderView();
-      showToast("تم إرسال الطلب المنزلي");
+      showToast("✓");
     }
 
     function advanceFamilyRequestStatus(id) {
@@ -1144,14 +1315,14 @@
       const shareUrl = window.location.origin + "/";
       if (navigator.share) {
         try {
-          await navigator.share({ title: "SANAD", text: "منظومة SANAD الرقمية", url: shareUrl });
+          await navigator.share({ title: "SANAD", text: "SANAD", url: shareUrl });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;
         }
       }
       try { if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(shareUrl); } catch (_) {}
-      showToast("تم نسخ رابط المنظومة");
+      showToast("✓");
     }
 
     function applySignalUI() {
@@ -1366,7 +1537,7 @@
       const acc = computeAccountingSummary();
       const payload = {
         platform: "SANAD",
-        suite: "V11_UNIFIED_DOCS_INVENTORY_VOUCHERS",
+        suite: "V12_UNIFIED_DOCS_INVENTORY_VOUCHERS",
         role: "DOCUMENTATION_AND_ACCOUNTING_NO_FINANCIAL_INTERMEDIATION",
         exportedAt: new Date().toISOString(),
         summary: acc,
@@ -1390,7 +1561,7 @@
       ).join("");
       const w = window.open("", "_blank");
       if (!w) return;
-      w.document.write(`<html lang="${state.lang}" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><head><title>SANAD Report</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:inherit}</style></head><body><h2>SANAD</h2><p>${acc.netRevenue.toFixed(2)} | ${acc.receiptsTotal.toFixed(2)} | ${acc.paymentsVoucherTotal.toFixed(2)} | ${acc.inventoryValue.toFixed(2)}</p><table><thead><tr><th>ID</th><th>Type</th><th>Parties</th><th>Amount</th><th>Balance</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();<\/script></body></html>`);
+      w.document.write(`<html lang="${state.lang}" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><head><title>SANAD</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:inherit}</style></head><body><h2>SANAD</h2><p>${acc.netRevenue.toFixed(2)} | ${acc.receiptsTotal.toFixed(2)} | ${acc.paymentsVoucherTotal.toFixed(2)} | ${acc.inventoryValue.toFixed(2)}</p><table><thead><tr><th>#</th><th>DOC</th><th>PARTIES</th><th>AMOUNT</th><th>BALANCE</th><th>STATUS</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();<\/script></body></html>`);
       w.document.close();
     }
 
@@ -1587,11 +1758,9 @@
               <span>${tabLabel("accounting_docs")}</span>
               <span class="badge gold">SHA-256</span>
             </div>
-            <div class="legal-note">
-              ${state.lang === "en" ? "Documentation & accounting records only; not a financial intermediary." : "أداة توثيق ومطابقة إلكترونية ومحاسبية فقط وليست وسيطاً مالياً."}
-            </div>
+            <div class="legal-note">${tr("docLegalNote")}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="aiDocPrompt" type="text" placeholder="AI: Invoice 1200 / Receipt 400 / Voucher 150 / Stock" style="flex:1;min-width:200px;" />
+              <input id="aiDocPrompt" type="text" placeholder="${tr("aiDocPromptPh")}" style="flex:1;min-width:200px;" />
               <button type="button" class="btn-blue" onclick="autoFillDocumentWithAI()">${tr("aiAutoFill")}</button>
             </div>
             <div class="grid-2">
@@ -1605,11 +1774,11 @@
                 <option value="QUOTATION">${translateDocType("QUOTATION")}</option>
                 <option value="PROFORMA_INVOICE">${translateDocType("PROFORMA_INVOICE")}</option>
               </select>
-              <input id="docAmountInput" type="number" step="0.01" placeholder="0.00" />
-              <input id="docIssuerInput" type="text" placeholder="SND-100-8821" />
-              <input id="docCounterInput" type="text" placeholder="SND-204-5519" />
-              <input id="docCurrencyInput" type="text" value="USD" placeholder="USD / SAR / EUR" />
-              <input id="docIncotermInput" type="text" placeholder="FOB / Incoterms" />
+              <input id="docAmountInput" type="number" step="0.01" placeholder="${tr("docAmountPh")}" />
+              <input id="docIssuerInput" type="text" placeholder="${tr("docIssuerPh")}" />
+              <input id="docCounterInput" type="text" placeholder="${tr("docCounterPh")}" />
+              <input id="docCurrencyInput" type="text" value="USD" placeholder="${tr("docCurrencyPh")}" />
+              <input id="docIncotermInput" type="text" placeholder="${tr("docIncotermPh")}" />
             </div>
             <button type="button" class="btn-primary" onclick="createLedgerDocument()">${tr("issueDoc")}</button>
           </div>
@@ -1683,13 +1852,8 @@
         const isMedical = state.activeConsultTrack === "medical";
         const isLegal = state.activeConsultTrack === "legal";
         const isCommercial = state.activeConsultTrack === "commercial";
-        const medDepts = [
-          "الطب العام والباطنية",
-          "طب الأطفال والأسرة",
-          "صحة المرأة والحمل",
-          "التغذية والصحة الوقائية",
-          "الإسعاف والتوجيه العاجل"
-        ];
+        const medDeptCodes = ["general", "pediatrics", "women", "nutrition", "urgent"];
+        const currentDeptLabel = translateMedDept(state.activeMedicalDeptCode);
 
         view.innerHTML = hintHtml + `
           <div class="card">
@@ -1697,23 +1861,28 @@
               <span>${tabLabel("consultations")}</span>
               <span class="badge gold">AI</span>
             </div>
+            <div class="legal-note">${tr("consultLegalNote")}</div>
             <div class="grid-3">
-              <button type="button" class="${isMedical ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='medical';renderView();">Medical</button>
-              <button type="button" class="${isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='legal';renderView();">Legal / Counsel</button>
-              <button type="button" class="${isCommercial ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">Commercial</button>
+              <button type="button" class="${isMedical ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='medical';renderView();">${tr("consultDoctorBtn")}</button>
+              <button type="button" class="${isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='legal';renderView();">${tr("consultLawyerBtn")}</button>
+              <button type="button" class="${isCommercial ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">${tr("consultCommercialBtn")}</button>
             </div>
 
             ${isMedical ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${medDepts.map((dept) => `
-                  <button type="button" class="chip-toggle ${state.activeMedicalDept === dept ? "active" : ""}" onclick="state.activeMedicalDept=${JSON.stringify(dept)};renderView();">${dept}</button>
+                ${medDeptCodes.map((code) => `
+                  <button type="button" class="chip-toggle ${state.activeMedicalDeptCode === code ? "active" : ""}" onclick="state.activeMedicalDeptCode='${code}';renderView();">${translateMedDept(code)}</button>
                 `).join("")}
               </div>
-            ` : ""}
+            ` : isLegal ? `
+              <div class="muted">${tr("consultLegalDesc")}</div>
+            ` : `
+              <div class="muted">${tr("consultCommDesc")}</div>
+            `}
 
-            <input id="consultTitleInput" type="text" placeholder="${isMedical ? state.activeMedicalDept : isLegal ? "Legal / Counsel" : "Commercial"}" />
+            <input id="consultTitleInput" type="text" placeholder="${isMedical ? currentDeptLabel : isLegal ? tr("consultLawyerBtn") : tr("consultCommercialBtn")}" />
             <div class="composer-rect">
-              <textarea id="consultDetailsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="..."></textarea>
+              <textarea id="consultDetailsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${tr("consultDetailsPh")}"></textarea>
             </div>
             <button type="button" class="btn-blue" onclick="submitConsultation()">${tr("sendConsultBtn")}</button>
 
@@ -1739,7 +1908,7 @@
           <div class="card">
             <div class="card-title">
               <span>${tr("householdTitle")}</span>
-              <span class="badge gold">Household</span>
+              <span class="badge gold">${tabLabel("business")}</span>
             </div>
             <div class="muted">${tr("householdDesc")}</div>
             <div class="grid-2">
@@ -1817,7 +1986,7 @@
               <span>${tabLabel("subscription")}</span>
               <span class="badge gold" id="otpTimerLabel">05:00</span>
             </div>
-            <input id="fullNameInput" type="text" placeholder="Full Name" />
+            <input id="fullNameInput" type="text" placeholder="..." />
             <div class="grid-2">
               <select id="countrySelect" onchange="state.countryCode=this.value;renderView();">
                 ${COUNTRIES.map((c) => `<option value="${c.code}" ${c.code === state.countryCode ? "selected" : ""}>${c.name} (${c.code}) ${c.dial}</option>`).join("")}
@@ -1917,6 +2086,8 @@
 
       if (state.activeTab === "calls") {
         const isVideo = state.callKind === "video";
+        const targetVal = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || "SN1-YE-88142910";
+        const showStage = isVideo || state.callActive || state.liveRelayActive;
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
@@ -1944,7 +2115,7 @@
               </button>
             </div>
 
-            <input id="callTarget" type="text" placeholder="SN1-YE-88142910" />
+            <input id="callTarget" type="text" value="${targetVal}" placeholder="SN1-YE-88142910" />
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn-primary" onclick="sendCallSignal('start')">${tr("startCallBtn")}</button>
@@ -1952,7 +2123,24 @@
               <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">${tr("endCallBtn")}</button>
             </div>
 
-            ${isVideo ? `<video id="localCallVideo" class="call-preview-916" autoplay playsinline muted></video>` : ""}
+            ${showStage ? `
+              <div class="call-stage-916">
+                <video id="localCallVideo" class="call-preview-916" autoplay playsinline muted></video>
+                <div class="call-stage-overlay">
+                  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                    <span class="call-stage-pill">${state.callActive ? "● LIVE 9:16" : "9:16 READY"}</span>
+                    ${state.liveRelayActive ? '<span class="call-stage-pill">RELAY</span>' : ""}
+                  </div>
+                  <div class="call-stage-center">
+                    <div style="font-weight:900;font-size:15px;">${targetVal}</div>
+                    <div style="font-size:12px;opacity:0.9;margin-top:3px;">
+                      ${state.groupCallMode ? tr("groupCallBtn") : isVideo ? tr("videoCallBtn") : tr("voiceCallBtn")}
+                    </div>
+                  </div>
+                  <div></div>
+                </div>
+              </div>
+            ` : ""}
 
             <div id="callStatus" class="msg-item muted">
               ${state.callActive ? `${isVideo ? "9:16" : "VOICE"} • ${state.groupCallMode ? "GROUP " : ""}${state.liveRelayActive ? "LIVE" : ""}` : "—"}
@@ -2054,17 +2242,17 @@
       const details = detailsEl ? detailsEl.value.trim() : "";
       if (!details) return;
 
-      let trackLabel = "Advisory";
-      let aiGuidance = "Structured points prepared.";
+      let trackLabel = tr("consultCommercialBtn");
+      let aiGuidance = "✓";
       if (state.activeConsultTrack === "medical") {
-        trackLabel = state.activeMedicalDept;
-        aiGuidance = `${state.activeMedicalDept} • Consult a licensed physician for clinical diagnosis.`;
+        trackLabel = translateMedDept(state.activeMedicalDeptCode);
+        aiGuidance = `${trackLabel} • ${tr("consultLegalNote")}`;
       } else if (state.activeConsultTrack === "legal") {
-        trackLabel = "Counsel";
-        aiGuidance = "Facts, claims, and documents organized for counsel review.";
+        trackLabel = tr("consultLawyerBtn");
+        aiGuidance = `${tr("consultLegalDesc")} • ${tr("consultLegalNote")}`;
       } else {
-        trackLabel = "Commercial";
-        aiGuidance = "Terms, pricing, stock, and settlement points structured.";
+        trackLabel = tr("consultCommercialBtn");
+        aiGuidance = `${tr("consultCommDesc")} • ${tr("consultLegalNote")}`;
       }
 
       state.consultationsList.unshift({
@@ -2458,7 +2646,6 @@
       } catch (_) { state.connected = false; applySignalUI(); }
     }
 
-    /* Live Drag + Swipe Navigation across Tabs */
     let dragStartX = 0;
     let dragStartY = 0;
     let currentDx = 0;

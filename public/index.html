@@ -61,7 +61,7 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      padding-bottom: 92px;
+      padding-bottom: 102px;
     }
     .topbar {
       position: sticky;
@@ -103,7 +103,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 150px;
+      max-width: 165px;
     }
     .dot {
       width: 7px;
@@ -142,14 +142,14 @@
     .radio-mini-btn {
       display: none;
       align-items: center;
-      gap: 5px;
-      padding: 3px 8px;
+      gap: 6px;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 10.5px;
       font-weight: 800;
       line-height: 1.2;
-      border: 1px solid rgba(184, 55, 55, 0.45);
-      background: rgba(184, 55, 55, 0.12);
+      border: 1px solid rgba(184, 55, 55, 0.55);
+      background: rgba(184, 55, 55, 0.14);
       color: var(--danger);
       white-space: nowrap;
     }
@@ -157,21 +157,21 @@
       display: inline-flex;
     }
     .radio-mini-btn.active-radio {
-      background: rgba(22, 156, 75, 0.16);
+      background: rgba(22, 156, 75, 0.18);
       color: var(--live-green);
-      border-color: rgba(22, 156, 75, 0.55);
+      border-color: rgba(22, 156, 75, 0.65);
     }
     .radio-led {
-      width: 7px;
-      height: 7px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: var(--danger);
-      box-shadow: 0 0 4px var(--danger);
+      box-shadow: 0 0 5px var(--danger);
       flex-shrink: 0;
     }
     .radio-mini-btn.active-radio .radio-led {
       background: var(--live-green);
-      box-shadow: 0 0 6px var(--live-green);
+      box-shadow: 0 0 7px var(--live-green);
     }
 
     select, input, textarea, button { font-family: var(--font); font-size: 14px; }
@@ -208,6 +208,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
+      transition: transform 0.18s ease, opacity 0.18s ease;
     }
     .card {
       background: var(--surface);
@@ -356,6 +357,18 @@
     }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 9px; }
+    .prayer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 8px;
+    }
+    .prayer-cell {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
     .tier-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -367,6 +380,10 @@
       text-align: start;
     }
     .tier-box.active { border-color: var(--accent); background: var(--accent-soft); }
+    .tier-box.tier-card-1 { border-inline-start: 4px solid #0b7a85; }
+    .tier-box.tier-card-2_5 { border-inline-start: 4px solid #176699; }
+    .tier-box.tier-card-5 { border-inline-start: 4px solid #169c4b; }
+    .tier-box.tier-card-10_vip { border-inline-start: 4px solid #a66b0e; }
 
     .composer-rect {
       background: var(--surface-2);
@@ -439,7 +456,7 @@
 
     .touch-menu-panel {
       position: fixed;
-      bottom: 74px;
+      bottom: 78px;
       left: 10px;
       right: 10px;
       max-width: 800px;
@@ -478,11 +495,12 @@
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
+      scroll-behavior: smooth;
     }
     .touch-dock::-webkit-scrollbar { display: none; }
     .tab-btn {
       flex: 0 0 auto;
-      padding: 8px 13px;
+      padding: 8px 14px;
       border-radius: 999px;
       background: var(--surface-2);
       color: var(--muted);
@@ -490,6 +508,7 @@
       font-size: 12.5px;
       font-weight: 700;
       white-space: nowrap;
+      touch-action: manipulation;
     }
     .tab-btn.active {
       background: var(--accent);
@@ -589,8 +608,7 @@
       padding: 10px 12px;
       touch-action: manipulation;
     }
-    .dock-order-row.dragging {
-      opacity: 0.65;
+    .dock-order-row.drag-over {
       border-color: var(--accent);
       background: var(--accent-soft);
     }
@@ -600,6 +618,7 @@
       cursor: grab;
       padding: 0 4px;
       user-select: none;
+      touch-action: none;
     }
   </style>
 </head>
@@ -612,7 +631,7 @@
           <span class="dot" id="signalDot"></span>
           <span id="signalText">غير متصل</span>
         </span>
-        <button type="button" class="radio-mini-btn" id="radioQuickBtn" onclick="toggleRadioFromIndex()" title="الراديو">
+        <button type="button" class="radio-mini-btn" id="radioQuickBtn" onclick="toggleRadioFromIndex()" title="الراديو (اختياري)">
           <span class="radio-led"></span>
           <span id="radioBtnLabel">الراديو • متوقف</span>
         </button>
@@ -708,7 +727,7 @@
 
     const GUIDE_INSTRUCTIONS_TEXT = `دليل الاستخدام والتفعيل في منظومة SANAD:
 • التفعيل والرموز: عند توليد رقم جديد أو طلب تفعيل، يتم إصدار رمز تفعيل (4 أرقام) ويمكن إرساله أو عرضه عبر البريد الإلكتروني أو رسالة SMS أو مكالمة/تنبيه فوري.
-• تجربة الأرقام: تم ضبط مولّد الأرقام للتجربة بحيث كل 8 محاولات من سلسلة 881 يظهر رقم مفعّل والباقي غير مفعّل (مع إمكانية إعادة التوليد أو التفعيل للتجربة).
+• تجربة الأرقام: لا يتم تشغيل أي رقم فعّال تلقائياً عند البدء، وفي تجربة توليد الأرقام يظهر رقم مفعّل واحد ضمن كل دورة 8 محاولات (مع إمكانية التفعيل اليدوي للتجربة).
 • الخزن المحلي مقابل السحابي: الخزن المحلي يحفظ بياناتك ورسائلك مباشرة على جهازك بسرعة وخصوصية، بينما الخزن السحابي بالاشتراك يوفّر مزامنة وحفظاً إضافياً حسب الباقة المختارة.`;
 
     function escapeHtml(val) {
@@ -724,6 +743,56 @@
       const clean = String(text || "").trim();
       if (!clean) return "";
       return Array.from(clean).map((ch) => (ch === " " ? " / " : (MUSNAD_MAP[ch] || ch))).join("");
+    }
+
+    function computeLocalPrayerTimes(cityOrRegion) {
+      const q = String(cityOrRegion || "").toLowerCase();
+      let offsetHours = 3;
+      if (q.includes("makkah") || q.includes("مكة") || q.includes("riyadh") || q.includes("الرياض") || q.includes("sana") || q.includes("صنعاء") || q.includes("aden") || q.includes("عدن") || q.includes("yemen") || q.includes("اليمن")) offsetHours = 3;
+      else if (q.includes("cairo") || q.includes("القاهرة") || q.includes("egypt") || q.includes("مصر")) offsetHours = 2;
+      else if (q.includes("dubai") || q.includes("دبي") || q.includes("abu dhabi") || q.includes("أبوظبي")) offsetHours = 4;
+      else if (q.includes("istanbul") || q.includes("اسطنبول") || q.includes("turkey") || q.includes("تركيا")) offsetHours = 3;
+      else if (q.includes("london") || q.includes("لندن")) offsetHours = 0;
+      else if (q.includes("beijing") || q.includes("بكين") || q.includes("china") || q.includes("الصين")) offsetHours = 8;
+
+      const fmt = (hDecimal) => {
+        const norm = ((hDecimal % 24) + 24) % 24;
+        const hh = Math.floor(norm);
+        const mm = Math.round((norm - hh) * 60) % 60;
+        return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      };
+      const baseFajrUtc = 2.05;
+      return {
+        Fajr: fmt(baseFajrUtc + offsetHours),
+        Sunrise: fmt(baseFajrUtc + offsetHours + 1.15),
+        Dhuhr: fmt(9.1 + offsetHours),
+        Asr: fmt(12.35 + offsetHours),
+        Maghrib: fmt(14.85 + offsetHours),
+        Isha: fmt(16.15 + offsetHours)
+      };
+    }
+
+    function computeGlobalWeatherSnapshot(regionName) {
+      const r = String(regionName || "Global").trim();
+      const lower = r.toLowerCase();
+      if (lower.includes("cairo") || lower.includes("مصر")) {
+        return { city: r, tempC: "22°C", sky: "صحو ومعتدل", wind: "شمالية غربية 16 كم/س • بحرية هادئة" };
+      }
+      if (lower.includes("dubai") || lower.includes("دبي") || lower.includes("gulf") || lower.includes("الخليج")) {
+        return { city: r, tempC: "25°C", sky: "صافي مشمس", wind: "شمالية 18 كم/س • الخليج معتدل" };
+      }
+      if (lower.includes("london") || lower.includes("لندن") || lower.includes("europe") || lower.includes("أوروبا")) {
+        return { city: r, tempC: "9°C", sky: "غائم جزئياً", wind: "غربية 21 كم/س • رطوبة متوسطة" };
+      }
+      if (lower.includes("beijing") || lower.includes("بكين") || lower.includes("asia") || lower.includes("آسيا")) {
+        return { city: r, tempC: "14°C", sky: "نسيم معتدل", wind: "شرقية 14 كم/س • رؤية واضحة" };
+      }
+      return {
+        city: r || "عالمي",
+        tempC: "24°C",
+        sky: "متابعة جوية عالمية نشطة",
+        wind: "رياح برية 15 كم/س • رياح بحرية 19 كم/س"
+      };
     }
 
     const I18N = {
@@ -743,10 +812,10 @@
         aiCallAssistLabel: "إشعار فوري عند اتصال الرقم عبر الشبكة (بدون فتح تلقائي للكاميرا)",
         aiWaitingMsg: "بانتظار اتصال الرقم أو بدء المكالمة يدوياً.",
         aiReadyMsg: "الرقم متصل الآن — يمكنك مراسلته أو بدء المكالمة مباشرة.",
-        localContactsTitle: "جهات الاتصال والأرقام المفعّلة",
+        localContactsTitle: "جهات الاتصال والأرقام",
         localContactNamePh: "اسم جهة الاتصال", localContactNumPh: "الرقم (مثال: 88100001)",
         saveLocalContactBtn: "إضافة رقم / جهة اتصال",
-        numGenTitle: "توليد رقم جديد وتجربة التفعيل (نظام جديد 🆕)",
+        numGenTitle: "توليد رقم جديد وتجربة التفعيل (دورة كل 8 محاولات)",
         numGenBtn: "توليد رقم جديد",
         numVerifyChannelLbl: "قناة إرسال رمز التفعيل:",
         chEmail: "البريد الإلكتروني", chSms: "رسالة SMS من السنترال", chCall: "مكالمة / تنبيه فوري",
@@ -769,14 +838,33 @@
         musnadPh: "اكتب نصاً عربياً لتحويله إلى حروف المسند...",
         heritageBriefBtn: "باختصار الحضارة اليمنية القديمة",
         musnadAlphabetTitle: "جدول حروف المسند",
-        subscriptionsTitle: "الباقات والاشتراكات",
-        subscriptionsPromo: "خطط اتصال واشتراك مصممة لتمنحك استقراراً وموثوقية عالية: اختر الباقة المناسبة لاحتياجك من الحفظ المحلي السريع أو المزايا السحابية والأولوية.",
-        subscriptionsDesc: "اختر فئة الاشتراك المناسبة وفعّلها بوضوح.",
-        radioSectionTitle: "الراديو (اختياري)",
-        radioShowToggle: "إظهار مؤشر الراديو في الشريط العلوي",
-        radioTogglePlayBtn: "تشغيل / إيقاف الراديو",
-        dockOrderTitle: "ترتيب التبويبات اللمسي الحديث",
-        dockOrderHint: "اسحب التبويب أو استخدم الأسهم لإعادة الترتيب باللمس.",
+        subscriptionsTitle: "الفئات والباقات والاشتراكات",
+        subscriptionsPromo: "فئات منظومة SANAD: حفظ محلي فوري على جهازك، وخزن سحابي ومزايا إضافية حسب الباقة المختارة بوضوح.",
+        subscriptionsDesc: "اختر الفئة المناسبة واطّلع على شرحها الكامل.",
+        marketsTitle: "البورصة والأسواق والطقس العالمي",
+        marketsItems: "النفط الخام • الذهب • القمح • اليوريا • البوليمرات والمواد الخام",
+        weatherCityPh: "اكتب مدينة أو دولة للطقس العالمي والبورصة (مثال: القاهرة، دبي، لندن، صنعاء)...",
+        refreshWeatherMarketBtn: "تحديث الطقس والبورصة",
+        marketplaceTitle: "سوق المنتجات بالعمولات",
+        mktSellerPh: "اسم التاجر أو المتجر", mktProductPh: "اسم المنتج",
+        mktPricePh: "السعر (USD)", mktCommPh: "العمولة % (مثال: 5)",
+        mktPublishBtn: "نشر المنتج", mktOrderBtn: "إرسال طلب شراء",
+        householdTitle: "قائمة المنزل والأسرة والمقاضي",
+        householdNamePh: "عنوان القائمة (مثال: مقاضي المنزل)",
+        householdItemsPh: "اكتب نواقص المنزل أو المقاضي...",
+        addFamilyReqBtn: "حفظ قائمة المنزل",
+        mobilityTitle: "الرحلات والوثائق الرسمية",
+        mobFromPh: "من (مدينة / مطار)", mobToPh: "إلى (مدينة / مطار)",
+        mobSendBtn: "حفظ طلب الرحلة",
+        prayerTitle: "مواقيت الصلاة",
+        prayerCityPh: "المدينة أو الدولة لمواقيت الصلاة...",
+        refreshPrayerBtn: "تحديث مواقيت الصلاة",
+        radioSectionTitle: "الراديو (اختياري — زر أخضر تشغيل / أحمر إيقاف)",
+        radioShowToggle: "إظهار زر الراديو الاختياري في الشريط العلوي",
+        radioGreenBtn: "تشغيل الراديو (أخضر)",
+        radioRedBtn: "إيقاف الراديو (أحمر)",
+        dockOrderTitle: "ترتيب التبويبات اللمسي السلس",
+        dockOrderHint: "اسحب التبويب أو استخدم الأسهم أو أخفِ/أظهر أي قسم باللمس بدون قيود.",
         dockResetBtn: "الترتيب الافتراضي",
         themeTitle: "المظهر", themeAuto: "تلقائي", themeLight: "نهاري", themeDark: "ليلي",
         simTitle: "حالة الاتصال والظهور",
@@ -789,7 +877,7 @@
           business: "الأعمال",
           accounting_docs: "الحسابات",
           education: "التعليم والمسند",
-          subscriptions: "الاشتراكات",
+          subscriptions: "الفئات والاشتراكات",
           settings: "الإعدادات"
         }
       },
@@ -809,10 +897,10 @@
         aiCallAssistLabel: "Instant alert when number comes online (no auto-camera)",
         aiWaitingMsg: "Waiting for number to come online or manual call.",
         aiReadyMsg: "Number is online — you can message or call directly.",
-        localContactsTitle: "Contacts & Active Numbers",
+        localContactsTitle: "Contacts & Numbers",
         localContactNamePh: "Contact name", localContactNumPh: "Number (e.g. 88100001)",
         saveLocalContactBtn: "Add Number / Contact",
-        numGenTitle: "Generate New Number & Activation Test (New 🆕)",
+        numGenTitle: "Generate New Number & Activation Test (1 in 8 cycle)",
         numGenBtn: "Generate New Number",
         numVerifyChannelLbl: "Verification code delivery:",
         chEmail: "Email", chSms: "Central SMS", chCall: "Call / Instant Alert",
@@ -835,14 +923,33 @@
         musnadPh: "Type Arabic text to preview in Musnad...",
         heritageBriefBtn: "Brief on Ancient Yemeni Civilization",
         musnadAlphabetTitle: "Musnad Alphabet Table",
-        subscriptionsTitle: "Plans & Subscriptions",
-        subscriptionsPromo: "Carrier-grade plans built for reliability and clarity: choose between fast local storage or cloud & priority features.",
-        subscriptionsDesc: "Select your subscription tier and activate clearly.",
-        radioSectionTitle: "Radio (Optional)",
-        radioShowToggle: "Show radio indicator in top bar",
-        radioTogglePlayBtn: "Toggle Radio",
-        dockOrderTitle: "Modern Touch Tab Order",
-        dockOrderHint: "Drag or use arrows to reorder tabs by touch.",
+        subscriptionsTitle: "Tiers & Subscriptions",
+        subscriptionsPromo: "SANAD Tiers: free local storage on your device, plus cloud & extra features according to the chosen tier.",
+        subscriptionsDesc: "Choose your tier and review its full details.",
+        marketsTitle: "Markets & Global Weather",
+        marketsItems: "Crude Oil • Gold • Wheat • Urea • Polymers & Raw Materials",
+        weatherCityPh: "City or country for global weather & markets (e.g. Cairo, Dubai, London)...",
+        refreshWeatherMarketBtn: "Refresh Weather & Markets",
+        marketplaceTitle: "Commission Marketplace",
+        mktSellerPh: "Merchant / Store", mktProductPh: "Product Name",
+        mktPricePh: "Price (USD)", mktCommPh: "Commission % (e.g. 5)",
+        mktPublishBtn: "Publish Product", mktOrderBtn: "Submit Order",
+        householdTitle: "Home, Family & Grocery List",
+        householdNamePh: "List title (e.g. Home Groceries)",
+        householdItemsPh: "Write home & grocery items...",
+        addFamilyReqBtn: "Save Home List",
+        mobilityTitle: "Trips & Official Documents",
+        mobFromPh: "From (City / Airport)", mobToPh: "To (City / Airport)",
+        mobSendBtn: "Save Trip Request",
+        prayerTitle: "Prayer Times",
+        prayerCityPh: "City or country for prayer times...",
+        refreshPrayerBtn: "Refresh Prayer Times",
+        radioSectionTitle: "Radio (Optional — Green Start / Red Stop)",
+        radioShowToggle: "Show optional radio button in top bar",
+        radioGreenBtn: "Start Radio (Green)",
+        radioRedBtn: "Stop Radio (Red)",
+        dockOrderTitle: "Smooth Touch Tab Order",
+        dockOrderHint: "Drag, use arrows, or toggle visibility by touch with no lock.",
         dockResetBtn: "Default Order",
         themeTitle: "Theme", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark",
         simTitle: "Connection & Presence",
@@ -855,272 +962,8 @@
           business: "Business",
           accounting_docs: "Accounts",
           education: "Education & Musnad",
-          subscriptions: "Subscriptions",
+          subscriptions: "Tiers & Plans",
           settings: "Settings"
-        }
-      },
-      fr: {
-        offline: "Hors ligne", stealth: "Furtif", online: "En ligne",
-        radioPlay: "Radio • Arrêt", radioStop: "Radio • Actif",
-        share: "Partager", touchMenu: "Plus", menuTitle: "Autres sections", hide: "Masquer",
-        copyBtn: "Copier", copiedToast: "Copié",
-        selectModeBtn: "Sélection", cancelSelectBtn: "Annuler",
-        selectedCountLabel: "Sélectionnés", bulkCopyBtn: "Copier sélection", bulkForwardBtn: "Transférer sélection", bulkDeleteBtn: "Supprimer sélection",
-        forwardDoneToast: "Transféré",
-        voiceCallBtn: "Appel vocal", videoCallBtn: "Appel vidéo",
-        startCallBtn: "Démarrer", endCallBtn: "Terminer",
-        callStartedStatus: "Appel actif", callEndedStatus: "Appel terminé",
-        contactOnlineBadge: "En ligne", contactOfflineBadge: "Hors ligne",
-        refreshPresenceBtn: "Actualiser",
-        aiCallAssistLabel: "Alerte instantanée si le numéro est en ligne (sans caméra auto)",
-        aiWaitingMsg: "En attente de connexion ou appel manuel.",
-        aiReadyMsg: "Numéro en ligne — message ou appel direct disponible.",
-        localContactsTitle: "Contacts & Numéros actifs",
-        localContactNamePh: "Nom du contact", localContactNumPh: "Numéro (ex. 88100001)",
-        saveLocalContactBtn: "Ajouter numéro / contact",
-        numGenTitle: "Générer un nouveau numéro & test d'activation (Nouveau 🆕)",
-        numGenBtn: "Générer un numéro",
-        numVerifyChannelLbl: "Envoi du code d'activation :",
-        chEmail: "E-mail", chSms: "SMS central", chCall: "Appel / Alerte directe",
-        numGenResultPrefix: "Numéro généré",
-        numCodePrefix: "Code d'activation",
-        numStatusActive: "Actif (cycle 1 sur 8)",
-        numStatusPending: "Inactif — Activation requise",
-        activateNumBtn: "Activer maintenant",
-        clearAllNumbersBtn: "Effacer tous les numéros",
-        eduTitle: "Éducation, Musnad & Guide",
-        eduSubLessons: "Cours & Recherche",
-        eduSubMusnad: "Musnad & Patrimoine yéménite",
-        eduSubGuide: "Instructions & Stockage",
-        eduLevelBasic: "Primaire", eduLevelPrep: "Collège", eduLevelSec: "Lycée",
-        eduLevelUni: "Université", eduLevelResearch: "Recherche",
-        eduTopicPh: "Sujet du cours ou recherche...",
-        eduPromptPh: "Écrivez votre question ou points...",
-        eduSubmitBtn: "Préparer",
-        musnadTitle: "Écriture Musnad",
-        musnadPh: "Saisissez du texte arabe en Musnad...",
-        heritageBriefBtn: "Aperçu de la civilisation yéménite ancienne",
-        musnadAlphabetTitle: "Tableau Musnad",
-        subscriptionsTitle: "Offres & Abonnements",
-        subscriptionsPromo: "Des formules conçues pour la clarté et la stabilité : choisissez entre stockage local rapide ou fonctions cloud et priorité.",
-        subscriptionsDesc: "Choisissez votre formule d'abonnement.",
-        radioSectionTitle: "Radio (Optionnel)",
-        radioShowToggle: "Afficher l'indicateur radio en haut",
-        radioTogglePlayBtn: "Activer / Arrêter la radio",
-        dockOrderTitle: "Ordre tactile moderne des onglets",
-        dockOrderHint: "Glissez ou utilisez les flèches pour réordonner.",
-        dockResetBtn: "Ordre par défaut",
-        themeTitle: "Thème", themeAuto: "Auto", themeLight: "Clair", themeDark: "Sombre",
-        simTitle: "Connexion & Présence",
-        msgPlaceholder: "Écrivez votre message...",
-        groupPlaceholder: "Écrire au groupe ou canal...",
-        tabs: {
-          messages: "Messages",
-          calls: "Appels",
-          groups: "Groupes",
-          business: "Affaires",
-          accounting_docs: "Comptes",
-          education: "Éducation & Musnad",
-          subscriptions: "Abonnements",
-          settings: "Paramètres"
-        }
-      },
-      es: {
-        offline: "Sin conexión", stealth: "Sigilo", online: "En línea",
-        radioPlay: "Radio • Apagada", radioStop: "Radio • Activa",
-        share: "Compartir", touchMenu: "Más", menuTitle: "Más secciones", hide: "Ocultar",
-        copyBtn: "Copiar", copiedToast: "Copiado",
-        selectModeBtn: "Seleccionar", cancelSelectBtn: "Cancelar",
-        selectedCountLabel: "Seleccionados", bulkCopyBtn: "Copiar selección", bulkForwardBtn: "Reenviar selección", bulkDeleteBtn: "Eliminar selección",
-        forwardDoneToast: "Reenviado",
-        voiceCallBtn: "Llamada de voz", videoCallBtn: "Videollamada",
-        startCallBtn: "Iniciar llamada", endCallBtn: "Finalizar llamada",
-        callStartedStatus: "Llamada activa", callEndedStatus: "Llamada finalizada",
-        contactOnlineBadge: "En línea", contactOfflineBadge: "Sin conexión",
-        refreshPresenceBtn: "Actualizar estado",
-        aiCallAssistLabel: "Alerta al conectarse el número (sin cámara automática)",
-        aiWaitingMsg: "Esperando conexión del número o llamada manual.",
-        aiReadyMsg: "Número en línea — puedes enviar mensaje o llamar.",
-        localContactsTitle: "Contactos y números activos",
-        localContactNamePh: "Nombre del contacto", localContactNumPh: "Número (ej. 88100001)",
-        saveLocalContactBtn: "Añadir número / contacto",
-        numGenTitle: "Generar número nuevo y prueba de activación (Nuevo 🆕)",
-        numGenBtn: "Generar número nuevo",
-        numVerifyChannelLbl: "Envío de código de activación:",
-        chEmail: "Correo electrónico", chSms: "SMS central", chCall: "Llamada / Alerta directa",
-        numGenResultPrefix: "Número generado",
-        numCodePrefix: "Código de activación",
-        numStatusActive: "Activo (ciclo 1 de 8)",
-        numStatusPending: "Inactivo — Requiere activación",
-        activateNumBtn: "Activar número ahora",
-        clearAllNumbersBtn: "Borrar números generados",
-        eduTitle: "Educación, Musnad y Guía",
-        eduSubLessons: "Lecciones e Investigación",
-        eduSubMusnad: "Musnad y Patrimonio yemení",
-        eduSubGuide: "Instrucciones y Almacenamiento",
-        eduLevelBasic: "Primaria", eduLevelPrep: "Secundaria baja", eduLevelSec: "Bachillerato",
-        eduLevelUni: "Universidad", eduLevelResearch: "Investigación",
-        eduTopicPh: "Tema de lección o investigación...",
-        eduPromptPh: "Escribe tu pregunta o puntos...",
-        eduSubmitBtn: "Generar guía",
-        musnadTitle: "Escritura Musnad",
-        musnadPh: "Escribe texto árabe para ver en Musnad...",
-        heritageBriefBtn: "Resumen de la civilización yemení antigua",
-        musnadAlphabetTitle: "Tabla del alfabeto Musnad",
-        subscriptionsTitle: "Planes y Suscripciones",
-        subscriptionsPromo: "Planes diseñados para estabilidad y claridad: elige entre almacenamiento local rápido o funciones en la nube y prioridad.",
-        subscriptionsDesc: "Elige tu plan de suscripción.",
-        radioSectionTitle: "Radio (Opcional)",
-        radioShowToggle: "Mostrar indicador de radio arriba",
-        radioTogglePlayBtn: "Activar / Detener radio",
-        dockOrderTitle: "Orden táctil de pestañas",
-        dockOrderHint: "Arrastra o usa las flechas para ordenar.",
-        dockResetBtn: "Orden predeterminado",
-        themeTitle: "Tema", themeAuto: "Auto", themeLight: "Claro", themeDark: "Oscuro",
-        simTitle: "Conexión y Presencia",
-        msgPlaceholder: "Escribe tu mensaje...",
-        groupPlaceholder: "Escribir al grupo o canal...",
-        tabs: {
-          messages: "Mensajes",
-          calls: "Llamadas",
-          groups: "Grupos",
-          business: "Negocios",
-          accounting_docs: "Cuentas",
-          education: "Educación y Musnad",
-          subscriptions: "Suscripciones",
-          settings: "Ajustes"
-        }
-      },
-      tr: {
-        offline: "Çevrimdışı", stealth: "Gizli", online: "Çevrimiçi",
-        radioPlay: "Radyo • Kapalı", radioStop: "Radyo • Açık",
-        share: "Paylaş", touchMenu: "Diğer", menuTitle: "Diğer Bölümler", hide: "Gizle",
-        copyBtn: "Kopyala", copiedToast: "Kopyalandı",
-        selectModeBtn: "Seç", cancelSelectBtn: "İptal",
-        selectedCountLabel: "Seçili", bulkCopyBtn: "Seçileni Kopyala", bulkForwardBtn: "Seçileni İlet", bulkDeleteBtn: "Seçileni Sil",
-        forwardDoneToast: "İletildi",
-        voiceCallBtn: "Sesli Arama", videoCallBtn: "Görüntülü Arama",
-        startCallBtn: "Aramayı Başlat", endCallBtn: "Aramayı Bitir",
-        callStartedStatus: "Arama aktif", callEndedStatus: "Arama bitti",
-        contactOnlineBadge: "Çevrimiçi", contactOfflineBadge: "Çevrimdışı",
-        refreshPresenceBtn: "Durumu Yenile",
-        aiCallAssistLabel: "Numara çevrimiçi olunca anında uyar (otomatik kamera yok)",
-        aiWaitingMsg: "Numaranın çevrimiçi olması veya manuel arama bekleniyor.",
-        aiReadyMsg: "Numara çevrimiçi — doğrudan mesaj veya arama yapabilirsiniz.",
-        localContactsTitle: "Kişiler ve Aktif Numaralar",
-        localContactNamePh: "Kişi adı", localContactNumPh: "Numara (ör. 88100001)",
-        saveLocalContactBtn: "Numara / Kişi Ekle",
-        numGenTitle: "Yeni Numara Üret ve Etkinleştirme Testi (Yeni 🆕)",
-        numGenBtn: "Yeni Numara Üret",
-        numVerifyChannelLbl: "Etkinleştirme kodu gönderimi:",
-        chEmail: "E-posta", chSms: "Santral SMS", chCall: "Arama / Anlık Uyarı",
-        numGenResultPrefix: "Üretilen Numara",
-        numCodePrefix: "Etkinleştirme Kodu",
-        numStatusActive: "Aktif (8 denemede 1)",
-        numStatusPending: "Pasif — Etkinleştirme gerekli",
-        activateNumBtn: "Şimdi Etkinleştir",
-        clearAllNumbersBtn: "Üretilen Numaraları Sil",
-        eduTitle: "Eğitim, Müsned ve Rehber",
-        eduSubLessons: "Dersler ve Araştırma",
-        eduSubMusnad: "Müsned ve Yemen Mirası",
-        eduSubGuide: "Talimatlar ve Depolama",
-        eduLevelBasic: "İlkokul", eduLevelPrep: "Ortaokul", eduLevelSec: "Lise",
-        eduLevelUni: "Üniversite", eduLevelResearch: "Araştırma",
-        eduTopicPh: "Ders veya araştırma konusu...",
-        eduPromptPh: "Sorunuzu veya notlarınızı yazın...",
-        eduSubmitBtn: "Rehber Hazırla",
-        musnadTitle: "Müsned Yazısı",
-        musnadPh: "Müsned önizlemesi için Arapça metin yazın...",
-        heritageBriefBtn: "Antik Yemen Medeniyeti Özeti",
-        musnadAlphabetTitle: "Müsned Alfabe Tablosu",
-        subscriptionsTitle: "Planlar ve Abonelikler",
-        subscriptionsPromo: "Kararlılık ve netlik için tasarlanan paketler: hızlı yerel depolama veya bulut ve öncelik avantajlarını seçin.",
-        subscriptionsDesc: "Abonelik kategorinizi seçin.",
-        radioSectionTitle: "Radyo (İsteğe Bağlı)",
-        radioShowToggle: "Üst çubukta radyo göstergesini göster",
-        radioTogglePlayBtn: "Radyoyu Aç / Kapat",
-        dockOrderTitle: "Dokunmatik Sekme Sıralaması",
-        dockOrderHint: "Sürükleyin veya oklarla sıralayın.",
-        dockResetBtn: "Varsayılan Sıra",
-        themeTitle: "Tema", themeAuto: "Otomatik", themeLight: "Açık", themeDark: "Koyu",
-        simTitle: "Bağlantı ve Durum",
-        msgPlaceholder: "Mesajınızı yazın...",
-        groupPlaceholder: "Gruba veya kanala yazın...",
-        tabs: {
-          messages: "Mesajlar",
-          calls: "Aramalar",
-          groups: "Gruplar",
-          business: "İş",
-          accounting_docs: "Hesaplar",
-          education: "Eğitim ve Müsned",
-          subscriptions: "Abonelikler",
-          settings: "Ayarlar"
-        }
-      },
-      zh: {
-        offline: "离线", stealth: "隐身", online: "在线",
-        radioPlay: "广播 • 已停", radioStop: "广播 • 播放中",
-        share: "分享", touchMenu: "更多", menuTitle: "更多板块", hide: "隐藏",
-        copyBtn: "复制", copiedToast: "已复制",
-        selectModeBtn: "多选", cancelSelectBtn: "取消",
-        selectedCountLabel: "已选", bulkCopyBtn: "复制所选", bulkForwardBtn: "转发所选", bulkDeleteBtn: "删除所选",
-        forwardDoneToast: "已转发",
-        voiceCallBtn: "语音通话", videoCallBtn: "视频通话",
-        startCallBtn: "开始通话", endCallBtn: "结束通话",
-        callStartedStatus: "通话中", callEndedStatus: "通话已结束",
-        contactOnlineBadge: "在线", contactOfflineBadge: "离线",
-        refreshPresenceBtn: "刷新状态",
-        aiCallAssistLabel: "号码上线即时提醒（不自动开启摄像头）",
-        aiWaitingMsg: "等待号码上线或手动发起通话。",
-        aiReadyMsg: "号码已上线 — 可直接发消息或通话。",
-        localContactsTitle: "联系人与已激活号码",
-        localContactNamePh: "联系人名称", localContactNumPh: "号码（如 88100001）",
-        saveLocalContactBtn: "添加号码 / 联系人",
-        numGenTitle: "生成新号码与激活测试（全新 🆕）",
-        numGenBtn: "生成新号码",
-        numVerifyChannelLbl: "激活码发送方式：",
-        chEmail: "电子邮件", chSms: "中心短信 SMS", chCall: "通话 / 即时提醒",
-        numGenResultPrefix: "生成号码",
-        numCodePrefix: "激活码",
-        numStatusActive: "已激活（8次周期内有效）",
-        numStatusPending: "未激活 — 需要激活",
-        activateNumBtn: "立即激活",
-        clearAllNumbersBtn: "清空已生成号码",
-        eduTitle: "教育、穆斯奈德与指南",
-        eduSubLessons: "课程与研究",
-        eduSubMusnad: "穆斯奈德与也门文明",
-        eduSubGuide: "使用说明与存储",
-        eduLevelBasic: "小学", eduLevelPrep: "初中", eduLevelSec: "高中",
-        eduLevelUni: "大学", eduLevelResearch: "科研",
-        eduTopicPh: "课程或研究主题...",
-        eduPromptPh: "输入问题或要点...",
-        eduSubmitBtn: "生成说明",
-        musnadTitle: "穆斯奈德文字",
-        musnadPh: "输入阿拉伯语转换为穆斯奈德...",
-        heritageBriefBtn: "古代也门文明简介",
-        musnadAlphabetTitle: "穆斯奈德字母表",
-        subscriptionsTitle: "套餐与订阅",
-        subscriptionsPromo: "高可靠通信与订阅套餐：按需选择本地存储或云端与优先服务。",
-        subscriptionsDesc: "选择适合您的订阅套餐。",
-        radioSectionTitle: "广播（可选）",
-        radioShowToggle: "在顶部栏显示广播指示灯",
-        radioTogglePlayBtn: "开启 / 关闭广播",
-        dockOrderTitle: "现代触控标签排序",
-        dockOrderHint: "拖动或使用箭头调整标签顺序。",
-        dockResetBtn: "默认顺序",
-        themeTitle: "主题", themeAuto: "自动", themeLight: "浅色", themeDark: "深色",
-        simTitle: "连接与在线状态",
-        msgPlaceholder: "输入消息...",
-        groupPlaceholder: "发送到群组或频道...",
-        tabs: {
-          messages: "消息",
-          calls: "通话",
-          groups: "群组",
-          business: "商务",
-          accounting_docs: "账目",
-          education: "教育与穆斯奈德",
-          subscriptions: "订阅",
-          settings: "设置"
         }
       }
     };
@@ -1174,6 +1017,7 @@
     const SUBSCRIPTION_PLANS = [
       {
         id: "PLAN_1",
+        cardClass: "tier-card-1",
         price: "$1",
         nameAr: "SANAD Start — باقة الانطلاقة الاقتصادية ($1)",
         nameEn: "SANAD Start — Economy Plan ($1)",
@@ -1182,6 +1026,7 @@
       },
       {
         id: "PLAN_2_5",
+        cardClass: "tier-card-2_5",
         price: "$2.5",
         nameAr: "SANAD Connect Pro — باقة التميز والاتصال ($2.5)",
         nameEn: "SANAD Connect Pro — Plus Plan ($2.5)",
@@ -1190,6 +1035,7 @@
       },
       {
         id: "PLAN_5",
+        cardClass: "tier-card-5",
         price: "$5",
         nameAr: "SANAD Business Plus — باقة الأعمال والسرعة ($5)",
         nameEn: "SANAD Business Plus — Business Plan ($5)",
@@ -1198,6 +1044,7 @@
       },
       {
         id: "PLAN_10_VIP",
+        cardClass: "tier-card-10_vip",
         price: "$10 VIP",
         nameAr: "SANAD VIP Elite — باقة النخبة والأولوية ($10 VIP)",
         nameEn: "SANAD VIP Elite — VIP Plan ($10 VIP)",
@@ -1209,8 +1056,8 @@
     const state = {
       activeTab: "messages",
       dockIds: [...DEFAULT_DOCK_IDS],
-      lang: localStorage.getItem("sanad_lang_v2") || "ar",
-      themeMode: localStorage.getItem("sanad_theme_v2") || "auto",
+      lang: localStorage.getItem("sanad_lang_v3") || "ar",
+      themeMode: localStorage.getItem("sanad_theme_v3") || "auto",
       radioEnabledInHeader: false,
       radioPlaying: false,
       radioTrackIndex: 0,
@@ -1240,26 +1087,32 @@
       contacts: [],
       messages: [
         {
-          id: "m-new-1",
+          id: "m-init-1",
           threadId: "general",
           senderName: "SANAD",
-          text: "منظومة SANAD الجديدة جاهزة للتجربة — تم تصفير الأرقام القديمة وتفعيل التوليد والحضور الفوري.",
+          text: "مرحباً بك في منظومة SANAD — جميع الأقسام متكاملة وتعمل بسلاسة مع الحفظ المحلي.",
           deliveryStatus: "delivered"
         }
       ],
+      weatherCityQuery: "صنعاء / دبي / القاهرة",
+      weatherMarketSummary: "",
+      prayerCityQuery: "مكة / صنعاء",
+      prayerTimes: computeLocalPrayerTimes("sana"),
+      marketplaceProducts: [
+        { id: "PRD-01", seller: "متجر سند", title: "منتج تجريبي", price: 100, commissionRate: 5, currency: "USD" }
+      ],
+      familyRequests: [],
+      mobilityBookings: [],
       ledgerDocs: [
         { docId: "DOC-01", title: "مستند / قيد جديد", amount: "0.00 USD", status: "جاهز للتسجيل" }
-      ],
-      businessNotes: [
-        { id: "b-01", title: "إدارة الأعمال والعمليات", details: "سجل جديد جاهز لإضافة المهام والرحلات والطلبات." }
       ]
     };
 
     function saveLocal() {
       try {
-        localStorage.setItem("sanad_lang_v2", state.lang);
-        localStorage.setItem("sanad_theme_v2", state.themeMode);
-        localStorage.setItem("sanad_data_v2", JSON.stringify({
+        localStorage.setItem("sanad_lang_v3", state.lang);
+        localStorage.setItem("sanad_theme_v3", state.themeMode);
+        localStorage.setItem("sanad_data_v3", JSON.stringify({
           messages: state.messages.slice(-100),
           contacts: state.contacts,
           generatedNumbers: state.generatedNumbers,
@@ -1268,14 +1121,19 @@
           radioEnabledInHeader: state.radioEnabledInHeader,
           educationNotes: state.educationNotes,
           musnadInputText: state.musnadInputText,
-          dockIds: state.dockIds
+          dockIds: state.dockIds,
+          marketplaceProducts: state.marketplaceProducts,
+          familyRequests: state.familyRequests,
+          mobilityBookings: state.mobilityBookings,
+          weatherCityQuery: state.weatherCityQuery,
+          prayerCityQuery: state.prayerCityQuery
         }));
       } catch (_) {}
     }
 
     function loadLocal() {
       try {
-        const raw = localStorage.getItem("sanad_data_v2");
+        const raw = localStorage.getItem("sanad_data_v3");
         if (!raw) return;
         const d = JSON.parse(raw);
         if (Array.isArray(d.messages) && d.messages.length) state.messages = d.messages;
@@ -1289,6 +1147,14 @@
         if (Array.isArray(d.dockIds) && d.dockIds.length >= 2) {
           state.dockIds = d.dockIds.filter((id) => ALL_SECTION_IDS.includes(id));
         }
+        if (Array.isArray(d.marketplaceProducts) && d.marketplaceProducts.length) state.marketplaceProducts = d.marketplaceProducts;
+        if (Array.isArray(d.familyRequests)) state.familyRequests = d.familyRequests;
+        if (Array.isArray(d.mobilityBookings)) state.mobilityBookings = d.mobilityBookings;
+        if (typeof d.weatherCityQuery === "string") state.weatherCityQuery = d.weatherCityQuery;
+        if (typeof d.prayerCityQuery === "string") {
+          state.prayerCityQuery = d.prayerCityQuery;
+          state.prayerTimes = computeLocalPrayerTimes(d.prayerCityQuery);
+        }
       } catch (_) {}
     }
 
@@ -1299,6 +1165,112 @@
       box.style.display = "block";
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => { box.style.display = "none"; }, 2300);
+    }
+
+    async function refreshWeatherAndMarkets() {
+      const inp = document.getElementById("weatherCityInput");
+      const q = (inp && inp.value.trim()) || state.weatherCityQuery || "Global";
+      state.weatherCityQuery = q;
+      try {
+        const res = await fetch("/api/markets-weather?region=" + encodeURIComponent(q));
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok) {
+            const items = (data.markets && data.markets.commodities ? data.markets.commodities.map((c) => c.nameAr || c.name).join(" • ") : tr("marketsItems"));
+            const wText = data.weather ? `${data.weather.landWind || ""} • ${data.weather.marineWind || ""}` : "";
+            state.weatherMarketSummary = `${q}: ${items}${wText ? " | " + wText : ""}`;
+            saveLocal();
+            renderView();
+            showToast("✓");
+            return;
+          }
+        }
+      } catch (_) {}
+      const snap = computeGlobalWeatherSnapshot(q);
+      state.weatherMarketSummary = `${snap.city} (${snap.tempC} — ${snap.sky} • ${snap.wind}) | ${tr("marketsItems")}`;
+      saveLocal();
+      renderView();
+      showToast("✓");
+    }
+
+    async function refreshPrayerSchedule() {
+      const inp = document.getElementById("prayerCityInput");
+      const q = (inp && inp.value.trim()) || state.prayerCityQuery || "sana";
+      state.prayerCityQuery = q;
+      try {
+        const res = await fetch("/api/agro-prayer/plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ region: q, cropOrSeason: "prayer" })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ok && data.prayerSchedule) {
+            state.prayerTimes = data.prayerSchedule;
+            saveLocal();
+            renderView();
+            showToast("✓");
+            return;
+          }
+        }
+      } catch (_) {}
+      state.prayerTimes = computeLocalPrayerTimes(q);
+      saveLocal();
+      renderView();
+      showToast("✓");
+    }
+
+    function publishMarketplaceProduct() {
+      const sEl = document.getElementById("mktSellerInput");
+      const tEl = document.getElementById("mktProductInput");
+      const pEl = document.getElementById("mktPriceInput");
+      const cEl = document.getElementById("mktCommInput");
+      const title = tEl ? tEl.value.trim() : "";
+      const price = Math.max(0, parseFloat(pEl ? pEl.value : "0") || 0);
+      const commissionRate = Math.max(0, Math.min(100, parseFloat(cEl ? cEl.value : "5") || 5));
+      if (!title || price <= 0) return;
+      state.marketplaceProducts.unshift({
+        id: "PRD-" + Date.now().toString().slice(-4),
+        seller: (sEl && sEl.value.trim()) || "متجر سند",
+        title,
+        price,
+        commissionRate,
+        currency: "USD"
+      });
+      saveLocal();
+      renderView();
+      showToast("✓");
+    }
+
+    function saveHouseholdList() {
+      const nEl = document.getElementById("famNameInput");
+      const iEl = document.getElementById("famItemsInput");
+      const itemsText = iEl ? iEl.value.trim() : "";
+      if (!itemsText) return;
+      state.familyRequests.unshift({
+        id: "FAM-" + Date.now().toString().slice(-4),
+        familyName: (nEl && nEl.value.trim()) || tr("householdTitle"),
+        itemsText
+      });
+      saveLocal();
+      renderView();
+      showToast("✓");
+    }
+
+    function saveMobilityRequest() {
+      const fEl = document.getElementById("mobFromInput");
+      const tEl = document.getElementById("mobToInput");
+      const pickup = fEl ? fEl.value.trim() : "";
+      const dropoff = tEl ? tEl.value.trim() : "";
+      if (!pickup && !dropoff) return;
+      state.mobilityBookings.unshift({
+        id: "TR-" + Date.now().toString().slice(-4),
+        pickup: pickup || "—",
+        dropoff: dropoff || "—"
+      });
+      saveLocal();
+      renderView();
+      showToast("✓");
     }
 
     let presenceSocket = null;
@@ -1404,7 +1376,7 @@
       state.contactOnlineMap = {};
       saveLocal();
       renderView();
-      showToast("🆕");
+      showToast("✓");
     }
 
     function addContactEntry() {
@@ -1484,8 +1456,8 @@
       if (lbl) lbl.textContent = state.radioPlaying ? tr("radioStop") : tr("radioPlay");
     }
 
-    function toggleRadioFromIndex() {
-      state.radioPlaying = !state.radioPlaying;
+    function setRadioState(play) {
+      state.radioPlaying = Boolean(play);
       updateRadioIndicator();
       if (state.radioPlaying) {
         dispatchIndexRadioCommand("PLAY");
@@ -1499,12 +1471,15 @@
       renderView();
     }
 
+    function toggleRadioFromIndex() {
+      setRadioState(!state.radioPlaying);
+    }
+
     function setRadioHeaderVisibility(enabled) {
       state.radioEnabledInHeader = Boolean(enabled);
       if (!state.radioEnabledInHeader && state.radioPlaying) {
-        state.radioPlaying = false;
-        dispatchIndexRadioCommand("STOP");
-        stopRadioPlayer();
+        setRadioState(false);
+        return;
       }
       updateRadioIndicator();
       saveLocal();
@@ -1568,7 +1543,10 @@
         btn.type = "button";
         btn.className = "tab-btn" + (state.activeTab === id ? " active" : "");
         btn.textContent = tabLabel(id);
-        btn.onclick = () => openSection(id);
+        btn.onclick = () => {
+          openSection(id);
+          btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        };
         dock.appendChild(btn);
       });
       const moreBtn = document.createElement("button");
@@ -1857,6 +1835,39 @@
       renderDock();
       renderView();
     }
+    function toggleTabInDock(secId) {
+      if (state.dockIds.includes(secId)) {
+        if (state.dockIds.length <= 2) return showToast("2+");
+        state.dockIds = state.dockIds.filter((x) => x !== secId);
+      } else {
+        state.dockIds.push(secId);
+      }
+      saveLocal();
+      renderDock();
+      renderView();
+      showToast("✓");
+    }
+
+    function renderPrayerBlockHtml() {
+      const p = state.prayerTimes || computeLocalPrayerTimes(state.prayerCityQuery);
+      return `
+        <div class="card">
+          <div class="card-title"><span>${escapeHtml(tr("prayerTitle"))}</span><span class="badge">${escapeHtml(state.prayerCityQuery)}</span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="prayerCityInput" type="text" value="${escapeHtml(state.prayerCityQuery)}" placeholder="${escapeHtml(tr("prayerCityPh"))}" style="flex:1;min-width:170px;" />
+            <button type="button" class="btn-blue" onclick="refreshPrayerSchedule()">${escapeHtml(tr("refreshPrayerBtn"))}</button>
+          </div>
+          <div class="prayer-grid">
+            <div class="prayer-cell"><div class="muted">الفجر</div><strong>${escapeHtml(p.Fajr || "—")}</strong></div>
+            <div class="prayer-cell"><div class="muted">الشروق</div><strong>${escapeHtml(p.Sunrise || "—")}</strong></div>
+            <div class="prayer-cell"><div class="muted">الظهر</div><strong>${escapeHtml(p.Dhuhr || "—")}</strong></div>
+            <div class="prayer-cell"><div class="muted">العصر</div><strong>${escapeHtml(p.Asr || "—")}</strong></div>
+            <div class="prayer-cell"><div class="muted">المغرب</div><strong>${escapeHtml(p.Maghrib || "—")}</strong></div>
+            <div class="prayer-cell"><div class="muted">العشاء</div><strong>${escapeHtml(p.Isha || "—")}</strong></div>
+          </div>
+        </div>
+      `;
+    }
 
     function renderView() {
       const view = document.getElementById("mainView");
@@ -1867,7 +1878,7 @@
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("messages"))}</span>
-              <span class="badge">E2EE • 🆕</span>
+              <span class="badge">E2EE • Local</span>
             </div>
             ${renderMessagesBlock("general", "mainMsgInput", tr("msgPlaceholder"))}
           </div>
@@ -1897,7 +1908,7 @@
         view.innerHTML = `
           <div class="card">
             <div class="card-title">
-              <span>${escapeHtml(tabLabel("calls"))}</span>
+              <span>${escapeHtml(tabLabel("calls"))} • تفعيل رسمي</span>
               <span class="badge ${targetOnline ? "green" : "offline"}">${escapeHtml(targetOnline ? tr("contactOnlineBadge") : tr("contactOfflineBadge"))}</span>
             </div>
 
@@ -2032,19 +2043,24 @@
       }
 
       if (state.activeTab === "subscriptions") {
+        const activePlanObj = SUBSCRIPTION_PLANS.find((x) => x.id === state.selectedPlan) || SUBSCRIPTION_PLANS[0];
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("subscriptionsTitle"))}</span></div>
+            <div class="card-title"><span>${escapeHtml(tr("subscriptionsTitle"))} • شرح رسمي لكل فئة</span><span class="badge gold">${escapeHtml(activePlanObj.price)}</span></div>
             <div class="promo-banner selectable-text">
               <strong>${escapeHtml(tr("subscriptionsPromo"))}</strong>
               <div class="muted" style="margin-top:4px;">${escapeHtml(tr("subscriptionsDesc"))}</div>
+            </div>
+            <div class="legal-note selectable-text">
+              <strong>${escapeHtml(state.lang === "ar" ? activePlanObj.nameAr : activePlanObj.nameEn)}:</strong>
+              ${escapeHtml(state.lang === "ar" ? activePlanObj.descAr : activePlanObj.descEn)}
             </div>
             <div class="grid-2">
               ${SUBSCRIPTION_PLANS.map((p) => {
                 const name = state.lang === "ar" ? p.nameAr : p.nameEn;
                 const desc = state.lang === "ar" ? p.descAr : p.descEn;
                 return `
-                  <button type="button" class="tier-box ${state.selectedPlan === p.id ? "active" : ""}" onclick="state.selectedPlan='${escapeHtml(p.id)}';saveLocal();renderView();showToast('${escapeHtml(p.price)}');">
+                  <button type="button" class="tier-box ${escapeHtml(p.cardClass || "")} ${state.selectedPlan === p.id ? "active" : ""}" onclick="state.selectedPlan='${escapeHtml(p.id)}';saveLocal();renderView();showToast('${escapeHtml(p.price)}');">
                     <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:6px;">
                       <strong>${escapeHtml(name)}</strong>
                       <span class="badge">${escapeHtml(p.price)}</span>
@@ -2060,16 +2076,72 @@
       }
 
       if (state.activeTab === "business") {
+        const snap = computeGlobalWeatherSnapshot(state.weatherCityQuery);
+        const marketText = state.weatherMarketSummary || `${snap.city} (${snap.tempC} — ${snap.sky} • ${snap.wind}) | ${tr("marketsItems")}`;
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tabLabel("business"))}</span><span class="badge">🆕</span></div>
-            ${state.businessNotes.map((b) => `
-              <div class="msg-item">
-                <strong>${escapeHtml(b.title)}</strong>
-                <div class="muted">${escapeHtml(b.details)}</div>
-              </div>
-            `).join("")}
+            <div class="card-title"><span>${escapeHtml(tr("marketsTitle"))}</span><span class="badge gold">${escapeHtml(snap.tempC)}</span></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="weatherCityInput" type="text" value="${escapeHtml(state.weatherCityQuery)}" placeholder="${escapeHtml(tr("weatherCityPh"))}" style="flex:1;min-width:170px;" />
+              <button type="button" class="btn-blue" onclick="refreshWeatherAndMarkets()">${escapeHtml(tr("refreshWeatherMarketBtn"))}</button>
+            </div>
+            <div class="msg-item muted selectable-text">${escapeHtml(marketText)}</div>
           </div>
+
+          <div class="card">
+            <div class="card-title"><span>${escapeHtml(tr("marketplaceTitle"))}</span><span class="badge">${state.marketplaceProducts.length}</span></div>
+            <div class="grid-2">
+              <input id="mktSellerInput" type="text" placeholder="${escapeHtml(tr("mktSellerPh"))}" />
+              <input id="mktProductInput" type="text" placeholder="${escapeHtml(tr("mktProductPh"))}" />
+              <input id="mktPriceInput" type="number" step="0.01" placeholder="${escapeHtml(tr("mktPricePh"))}" />
+              <input id="mktCommInput" type="number" step="0.1" placeholder="${escapeHtml(tr("mktCommPh"))}" />
+            </div>
+            <button type="button" class="btn-primary" onclick="publishMarketplaceProduct()">${escapeHtml(tr("mktPublishBtn"))}</button>
+            <div class="msg-list">
+              ${state.marketplaceProducts.map((p) => {
+                const commVal = ((p.price * (p.commissionRate || 0)) / 100).toFixed(2);
+                return `
+                  <div class="msg-item">
+                    <div class="msg-top"><strong>${escapeHtml(p.title)}</strong><strong>${Number(p.price).toFixed(2)} ${escapeHtml(p.currency || "USD")}</strong></div>
+                    <div class="muted">${escapeHtml(p.seller)} • عمولة ${escapeHtml(p.commissionRate || 0)}% (${escapeHtml(commVal)})</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>${escapeHtml(tr("householdTitle"))}</span></div>
+            <input id="famNameInput" type="text" placeholder="${escapeHtml(tr("householdNamePh"))}" />
+            <div class="composer-rect">
+              <textarea id="famItemsInput" class="rect-box" oninput="resizeBox(this)" placeholder="${escapeHtml(tr("householdItemsPh"))}"></textarea>
+            </div>
+            <button type="button" class="btn-blue" onclick="saveHouseholdList()">${escapeHtml(tr("addFamilyReqBtn"))}</button>
+            <div class="msg-list">
+              ${state.familyRequests.map((r) => `
+                <div class="msg-item">
+                  <strong>${escapeHtml(r.familyName)}</strong>
+                  <div class="selectable-text">${escapeHtml(r.itemsText)}</div>
+                </div>
+              `).join("") || '<div class="muted">—</div>'}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>${escapeHtml(tr("mobilityTitle"))}</span></div>
+            <div class="grid-2">
+              <input id="mobFromInput" type="text" placeholder="${escapeHtml(tr("mobFromPh"))}" />
+              <input id="mobToInput" type="text" placeholder="${escapeHtml(tr("mobToPh"))}" />
+            </div>
+            <button type="button" class="btn-secondary" onclick="saveMobilityRequest()">${escapeHtml(tr("mobSendBtn"))}</button>
+            <div class="msg-list">
+              ${state.mobilityBookings.map((b) => `
+                <div class="msg-item">${escapeHtml(b.pickup)} → ${escapeHtml(b.dropoff)}</div>
+              `).join("") || '<div class="muted">—</div>'}
+            </div>
+          </div>
+
+          ${renderPrayerBlockHtml()}
         `;
         return;
       }
@@ -2077,7 +2149,7 @@
       if (state.activeTab === "accounting_docs") {
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tabLabel("accounting_docs"))}</span><span class="badge">🆕</span></div>
+            <div class="card-title"><span>${escapeHtml(tabLabel("accounting_docs"))}</span><span class="badge">SANAD</span></div>
             ${state.ledgerDocs.map((d) => `
               <div class="msg-item">
                 <div class="msg-top"><strong>${escapeHtml(d.title)}</strong><span>${escapeHtml(d.amount)}</span></div>
@@ -2098,7 +2170,7 @@
             </div>
             <div class="muted">${escapeHtml(tr("dockOrderHint"))}</div>
             ${state.dockIds.map((id, idx) => `
-              <div class="dock-order-row" draggable="true" ondragstart="onDockDragStart(${idx})" ondragover="event.preventDefault()" ondrop="onDockDrop(${idx})">
+              <div class="dock-order-row" draggable="true" ondragstart="onDockDragStart(${idx})" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="this.classList.remove('drag-over');onDockDrop(${idx})">
                 <div style="display:flex;align-items:center;gap:6px;">
                   <span class="grip-handle">⋮⋮</span>
                   <strong>${idx + 1}. ${escapeHtml(tabLabel(id))}</strong>
@@ -2106,15 +2178,23 @@
                 <div style="display:flex;gap:5px;">
                   <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveTabDirect(${idx},${idx - 1})">↑</button>
                   <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveTabDirect(${idx},${idx + 1})">↓</button>
+                  <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="toggleTabInDock('${escapeHtml(id)}')">×</button>
                 </div>
               </div>
             `).join("")}
             <div class="subtabs-bar" style="margin-top:4px;">
-              ${ALL_SECTION_IDS.filter((x) => x !== "settings").map((secId) => `
-                <button type="button" class="subtab-btn" onclick="openSection('${escapeHtml(secId)}')">${escapeHtml(tabLabel(secId))}</button>
-              `).join("")}
+              ${ALL_SECTION_IDS.map((secId) => {
+                const inDock = state.dockIds.includes(secId);
+                return `
+                  <button type="button" class="subtab-btn ${inDock ? "active" : ""}" onclick="toggleTabInDock('${escapeHtml(secId)}')">
+                    ${inDock ? "✓ " : "+ "}${escapeHtml(tabLabel(secId))}
+                  </button>
+                `;
+              }).join("")}
             </div>
           </div>
+
+          ${renderPrayerBlockHtml()}
 
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("numGenTitle"))}</span><span class="badge green">#${state.genAttemptCount}</span></div>
@@ -2161,7 +2241,8 @@
               <span>${escapeHtml(tr("radioShowToggle"))}</span>
             </label>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-secondary" onclick="toggleRadioFromIndex()">${escapeHtml(tr("radioTogglePlayBtn"))}</button>
+              <button type="button" class="btn-green" onclick="setRadioState(true)">${escapeHtml(tr("radioGreenBtn"))}</button>
+              <button type="button" class="btn-danger" onclick="setRadioState(false)">${escapeHtml(tr("radioRedBtn"))}</button>
               <span class="badge ${state.radioPlaying ? "green" : "offline"}">${escapeHtml(state.radioPlaying ? tr("radioStop") : tr("radioPlay"))}</span>
             </div>
           </div>

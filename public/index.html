@@ -103,7 +103,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 145px;
+      max-width: 150px;
     }
     .dot {
       width: 7px;
@@ -120,39 +120,6 @@
       background: var(--gold);
       box-shadow: 0 0 6px var(--gold);
     }
-    /* لمبة راديو صغيرة جداً وأنيقة في الشريط العلوي */
-    .radio-beacon {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 3px 7px;
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 800;
-      line-height: 1.1;
-      border: 1px solid rgba(184, 55, 55, 0.45);
-      background: rgba(184, 55, 55, 0.12);
-      color: var(--danger);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .radio-beacon.is-on {
-      border-color: rgba(22, 156, 75, 0.55);
-      background: rgba(22, 156, 75, 0.15);
-      color: var(--live-green);
-    }
-    .radio-beacon .led {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--danger);
-      box-shadow: 0 0 4px var(--danger);
-    }
-    .radio-beacon.is-on .led {
-      background: var(--live-green);
-      box-shadow: 0 0 6px var(--live-green);
-    }
-
     .top-actions {
       display: flex;
       align-items: center;
@@ -171,6 +138,40 @@
       color: var(--text);
       border: 1px solid var(--border);
       white-space: nowrap;
+    }
+    .radio-mini-btn {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.2;
+      border: 1px solid rgba(184, 55, 55, 0.45);
+      background: rgba(184, 55, 55, 0.12);
+      color: var(--danger);
+      white-space: nowrap;
+    }
+    .radio-mini-btn.visible-radio {
+      display: inline-flex;
+    }
+    .radio-mini-btn.active-radio {
+      background: rgba(22, 156, 75, 0.16);
+      color: var(--live-green);
+      border-color: rgba(22, 156, 75, 0.55);
+    }
+    .radio-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 4px var(--danger);
+      flex-shrink: 0;
+    }
+    .radio-mini-btn.active-radio .radio-led {
+      background: var(--live-green);
+      box-shadow: 0 0 6px var(--live-green);
     }
 
     select, input, textarea, button { font-family: var(--font); font-size: 14px; }
@@ -218,12 +219,6 @@
       flex-direction: column;
       gap: 10px;
     }
-    .promo-banner {
-      background: linear-gradient(135deg, var(--accent-soft), rgba(23, 102, 153, 0.12));
-      border: 1px solid var(--accent);
-      border-radius: 16px;
-      padding: 12px 14px;
-    }
     .subtabs-bar {
       display: flex;
       gap: 6px;
@@ -246,11 +241,17 @@
     .selectable-text { user-select: text; -webkit-user-select: text; }
     .legal-note {
       font-size: 12.5px;
-      color: var(--text);
+      color: var(--muted);
       background: var(--surface-2);
       border-inline-start: 3px solid var(--accent);
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+    }
+    .promo-banner {
+      background: linear-gradient(135deg, var(--accent-soft), rgba(23, 102, 153, 0.12));
+      border: 1px solid var(--accent);
+      border-radius: 15px;
+      padding: 12px 14px;
     }
     .card-title {
       font-weight: 800;
@@ -291,7 +292,7 @@
       display: flex;
       flex-direction: column;
       gap: 9px;
-      max-height: 350px;
+      max-height: 360px;
       overflow-y: auto;
     }
     .msg-item {
@@ -337,8 +338,8 @@
       gap: 8px;
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 12px;
+      border-radius: 13px;
+      padding: 9px 11px;
       flex-wrap: wrap;
     }
     .presence-dot {
@@ -351,18 +352,18 @@
     }
     .presence-dot.is-online {
       background: var(--live-green);
-      box-shadow: 0 0 6px var(--live-green);
+      box-shadow: 0 0 5px var(--live-green);
     }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 9px; }
     .tier-box {
       background: var(--surface-2);
-      border: 1.5px solid var(--border);
-      border-radius: 16px;
-      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 5px;
       text-align: start;
     }
     .tier-box.active { border-color: var(--accent); background: var(--accent-soft); }
@@ -577,50 +578,28 @@
       color: var(--accent);
       line-height: 1.2;
     }
-    /* ترتيب التبويبات اللمسي الحديث داخل الإعدادات */
-    .dock-tactile-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: var(--surface-2);
-      border: 1.5px solid var(--border);
-      border-radius: 16px;
-      padding: 10px 12px;
-      touch-action: manipulation;
-    }
-    .dock-tactile-card.pinned-core {
-      border-color: var(--accent);
-    }
-    .tactile-step-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .tactile-btn {
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      border-radius: 12px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 15px;
-      font-weight: 800;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .code-box {
-      background: var(--surface-2);
-      border: 1px dashed var(--accent);
-      border-radius: 14px;
-      padding: 10px 12px;
+    .dock-order-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      flex-wrap: wrap;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      touch-action: manipulation;
+    }
+    .dock-order-row.dragging {
+      opacity: 0.65;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .grip-handle {
+      font-size: 16px;
+      color: var(--muted);
+      cursor: grab;
+      padding: 0 4px;
+      user-select: none;
     }
   </style>
 </head>
@@ -633,9 +612,9 @@
           <span class="dot" id="signalDot"></span>
           <span id="signalText">غير متصل</span>
         </span>
-        <button type="button" class="radio-beacon" id="radioBeaconBtn" onclick="toggleRadioFromIndex()" title="الراديو">
-          <span class="led"></span>
-          <span id="radioBeaconText">راديو</span>
+        <button type="button" class="radio-mini-btn" id="radioQuickBtn" onclick="toggleRadioFromIndex()" title="الراديو">
+          <span class="radio-led"></span>
+          <span id="radioBtnLabel">الراديو • متوقف</span>
         </button>
       </div>
       <div class="top-actions">
@@ -657,7 +636,7 @@
 
   <div class="touch-menu-panel" id="touchMenuPanel">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:13.5px;" id="touchMenuTitle">بقية الأقسام</strong>
+      <strong style="font-size:13.5px;" id="touchMenuTitle">الأقسام</strong>
       <button type="button" class="btn-secondary" id="hideMenuBtn" style="padding:3px 9px;font-size:12px;" onclick="toggleTouchMenu(false)">إخفاء</button>
     </div>
     <div class="touch-menu-grid" id="touchMenuGrid"></div>
@@ -677,10 +656,10 @@
     };
 
     const CALL_QUALITY_PROFILES = {
-      q144: { id: "q144", label: "144p", width: 256, height: 144 },
-      q180: { id: "q180", label: "180p", width: 320, height: 180 },
-      q240: { id: "q240", label: "240p", width: 426, height: 240 },
-      q480: { id: "q480", label: "480p", width: 854, height: 480 }
+      q144: { id: "q144", label: "144p", width: 256, height: 144, fps: 10 },
+      q180: { id: "q180", label: "180p", width: 320, height: 180, fps: 12 },
+      q240: { id: "q240", label: "240p", width: 426, height: 240, fps: 15 },
+      q480: { id: "q480", label: "480p", width: 854, height: 480, fps: 24 }
     };
 
     const MUSNAD_ALPHABET = [
@@ -724,9 +703,13 @@
       "ة": "𐩠", "و": "𐩥", "ي": "𐩺"
     };
 
-    const YEMEN_BRIEF_HERITAGE = `باختصار — الحضارة اليمنية وحروف المسند:
-ازدهرت في اليمن القديم ممالك سبأ ومعين وقتبان وحضرموت وحمأ، واشتهرت بالسدود والمدرجات الزراعية والمدن الحصينة والتجارة العابرة للقارات.
-وخط المسند هو أبجديتها الهندسية العريقة التي كُتبت بها النقوش التاريخية، وتُدرّس اليوم كرمز حضاري ومعرفي للأجيال.`;
+    const YEMEN_HERITAGE_BRIEF = `باختصار — الحضارة اليمنية القديمة:
+نشأت في اليمن القديم ممالك وحضارات عريقة مثل سبأ ومعين وقتبان وحضرموت وحمأ، وتميّزت بالريّ والسدود والزراعة والمدن المعمارية والنقوش بخط المسند والآثار التاريخية التي تشهد على عراقة الإنسان اليمني.`;
+
+    const GUIDE_INSTRUCTIONS_TEXT = `دليل الاستخدام والتفعيل في منظومة SANAD:
+• التفعيل والرموز: عند توليد رقم جديد أو طلب تفعيل، يتم إصدار رمز تفعيل (4 أرقام) ويمكن إرساله أو عرضه عبر البريد الإلكتروني أو رسالة SMS أو مكالمة/تنبيه فوري.
+• تجربة الأرقام: تم ضبط مولّد الأرقام للتجربة بحيث كل 8 محاولات من سلسلة 881 يظهر رقم مفعّل والباقي غير مفعّل (مع إمكانية إعادة التوليد أو التفعيل للتجربة).
+• الخزن المحلي مقابل السحابي: الخزن المحلي يحفظ بياناتك ورسائلك مباشرة على جهازك بسرعة وخصوصية، بينما الخزن السحابي بالاشتراك يوفّر مزامنة وحفظاً إضافياً حسب الباقة المختارة.`;
 
     function escapeHtml(val) {
       return String(val ?? "")
@@ -745,12 +728,9 @@
 
     const I18N = {
       ar: {
-        offline: "غير متصل", stealth: "مخفي", online: "متصل", slowNet: " • شبكة خفيفة",
-        radioShort: "راديو", radioOnToast: "تم تشغيل الراديو", radioOffToast: "تم إيقاف الراديو",
-        radioSectionTitle: "الراديو والتحكم الصوتي",
-        radioSectionDesc: "يمكنك تشغيل أو إيقاف الراديو من هنا، مع مؤشر ضوئي صغير في الأعلى يعكس الحالة (أخضر يعمل / أحمر متوقف).",
-        radioStartBtn: "تشغيل الراديو", radioStopBtn: "إيقاف الراديو",
-        share: "مشاركة", touchMenu: "بقية الأقسام", menuTitle: "بقية الأقسام", hide: "إخفاء",
+        offline: "غير متصل", stealth: "مخفي", online: "متصل",
+        radioPlay: "الراديو • متوقف", radioStop: "الراديو • يعمل",
+        share: "مشاركة", touchMenu: "الأقسام", menuTitle: "بقية الأقسام", hide: "إخفاء",
         copyBtn: "نسخ", copiedToast: "تم النسخ",
         selectModeBtn: "تحديد رسائل", cancelSelectBtn: "إلغاء التحديد",
         selectedCountLabel: "محدد", bulkCopyBtn: "نسخ المحدد", bulkForwardBtn: "إعادة توجيه المحدد", bulkDeleteBtn: "حذف المحدد",
@@ -758,22 +738,28 @@
         voiceCallBtn: "مكالمة صوتية", videoCallBtn: "مكالمة فيديو",
         startCallBtn: "بدء المكالمة", endCallBtn: "إنهاء المكالمة",
         callStartedStatus: "المكالمة نشطة", callEndedStatus: "تم إنهاء المكالمة",
-        contactOnlineBadge: "متصل الآن", contactOfflineBadge: "غير متصل",
-        refreshPresenceBtn: "تحديث الحضور", msgContactBtn: "مراسلة",
-        wsLiveBadge: "WebSocket لحظي",
-        aiCallAssistLabel: "إشعار فوري عند اتصال الرقم عبر WebSocket دون فتح كاميرا تلقائياً",
-        aiWaitingMsg: "بانتظار اتصال الرقم المفعّل عبر WebSocket أو بدء المكالمة يدوياً.",
+        contactOnlineBadge: "متصل", contactOfflineBadge: "غير متصل",
+        refreshPresenceBtn: "تحديث الحالة",
+        aiCallAssistLabel: "إشعار فوري عند اتصال الرقم عبر الشبكة (بدون فتح تلقائي للكاميرا)",
+        aiWaitingMsg: "بانتظار اتصال الرقم أو بدء المكالمة يدوياً.",
         aiReadyMsg: "الرقم متصل الآن — يمكنك مراسلته أو بدء المكالمة مباشرة.",
-        localContactsTitle: "الأرقام وجهات الاتصال المفعّلة",
-        localContactNamePh: "الاسم أو الوصف", localContactNumPh: "رقم 88... أو معرّف سَنَد",
-        saveLocalContactBtn: "حفظ ومتابعة الحضور",
-        genNumberTitle: "توليد رقم جديد (سلسلة 88) وتأكيد الكود",
-        genNumberDesc: "لا يتم تفعيل أرقام عشوائية تلقائياً؛ كل 8 محاولات توليد من 881 يظهر رقم مفعّل جاهز للتجربة، وتصلك رسالة الكود (بريد/SMS/سنترال) للتفعيل.",
-        genNumberBtn: "توليد رقم 88 وإرسال الكود",
-        otpChannelEmail: "عبر البريد الإلكتروني", otpChannelSms: "رسالة SMS / سنترال", otpChannelCall: "إشعار صوتي / مكالمة",
-        verifyCodePh: "أدخل كود التحقق (4 أرقام)", verifyCodeBtn: "تأكيد تفعيل الرقم",
-        eduTitle: "التعليم وحروف المسند",
-        eduSubLessons: "الدروس والبحوث", eduSubMusnad: "حروف المسند والحضارة",
+        localContactsTitle: "جهات الاتصال والأرقام المفعّلة",
+        localContactNamePh: "اسم جهة الاتصال", localContactNumPh: "الرقم (مثال: 88100001)",
+        saveLocalContactBtn: "إضافة رقم / جهة اتصال",
+        numGenTitle: "توليد رقم جديد وتجربة التفعيل (نظام جديد 🆕)",
+        numGenBtn: "توليد رقم جديد",
+        numVerifyChannelLbl: "قناة إرسال رمز التفعيل:",
+        chEmail: "البريد الإلكتروني", chSms: "رسالة SMS من السنترال", chCall: "مكالمة / تنبيه فوري",
+        numGenResultPrefix: "الرقم المولّد",
+        numCodePrefix: "رمز التفعيل",
+        numStatusActive: "مفعّل (ضمن دورة 8 محاولات)",
+        numStatusPending: "غير مفعّل — يحتاج تفعيل",
+        activateNumBtn: "تفعيل الرقم الآن",
+        clearAllNumbersBtn: "مسح جميع الأرقام المولّدة",
+        eduTitle: "التعليم والمسند والتعليمات",
+        eduSubLessons: "الدروس والبحوث",
+        eduSubMusnad: "حروف المسند والحضارة اليمنية",
+        eduSubGuide: "التعليمات والخزن",
         eduLevelBasic: "الأساسية", eduLevelPrep: "الإعدادية", eduLevelSec: "الثانوية",
         eduLevelUni: "الجامعية", eduLevelResearch: "البحوث العلمية",
         eduTopicPh: "عنوان الدرس أو البحث...",
@@ -781,22 +767,19 @@
         eduSubmitBtn: "إعداد الشرح",
         musnadTitle: "حروف المسند",
         musnadPh: "اكتب نصاً عربياً لتحويله إلى حروف المسند...",
+        heritageBriefBtn: "باختصار الحضارة اليمنية القديمة",
         musnadAlphabetTitle: "جدول حروف المسند",
-        subscriptionsTitle: "الاشتراكات",
-        subscriptionsPromo: "تواصل أسرع، حضور لحظي، وخيارات حفظ مرنة تناسب استخدامك اليومي والأعمال.",
-        subscriptionsDesc: "اختر الباقة المناسبة وفعّل اشتراكك بوضوح.",
-        guidesTitle: "التعليمات: التفعيل والخزن المحلي والسحابي",
-        guideActivateTitle: "1. طريقة التفعيل",
-        guideActivateBody: "ولّد رقماً يبدأ بـ 88، ثم أدخل كود التحقق المرسل عبر البريد الإلكتروني أو رسالة SMS/السنترال لتفعيل الرقم واستخدام المراسلة والمكالمات.",
-        guideLocalTitle: "2. الخزن على الجوال (محلي)",
-        guideLocalBody: "يتم حفظ الرسائل وجهات الاتصال والترتيب المفضل مباشرة على جهازك لسرعة الوصول وتقليل استهلاك البيانات.",
-        guideCloudTitle: "3. الخزن السحابي بالاشتراكات",
-        guideCloudBody: "عند تفعيل اشتراك ($1 أو $2.5) يمكنك مزامنة النسخ الاحتياطي والبيانات السحابية والخصائص الإضافية بسهولة.",
-        dockOrderTitle: "ترتيب التبويبات اللمسي",
-        dockOrderHint: "التبويبات الأساسية الرسمية ثابتة في البداية، ويمكنك إعادة ترتيب البقية باللمس المباشر (↑ / ↓) أو إظهارها/إخفائها.",
-        dockResetBtn: "استعادة الترتيب",
+        subscriptionsTitle: "الباقات والاشتراكات",
+        subscriptionsPromo: "خطط اتصال واشتراك مصممة لتمنحك استقراراً وموثوقية عالية: اختر الباقة المناسبة لاحتياجك من الحفظ المحلي السريع أو المزايا السحابية والأولوية.",
+        subscriptionsDesc: "اختر فئة الاشتراك المناسبة وفعّلها بوضوح.",
+        radioSectionTitle: "الراديو (اختياري)",
+        radioShowToggle: "إظهار مؤشر الراديو في الشريط العلوي",
+        radioTogglePlayBtn: "تشغيل / إيقاف الراديو",
+        dockOrderTitle: "ترتيب التبويبات اللمسي الحديث",
+        dockOrderHint: "اسحب التبويب أو استخدم الأسهم لإعادة الترتيب باللمس.",
+        dockResetBtn: "الترتيب الافتراضي",
         themeTitle: "المظهر", themeAuto: "تلقائي", themeLight: "نهاري", themeDark: "ليلي",
-        simTitle: "حالة وجودي على الشبكة",
+        simTitle: "حالة الاتصال والظهور",
         msgPlaceholder: "اكتب رسالتك هنا...",
         groupPlaceholder: "اكتب رسالة للمجموعة أو القناة...",
         tabs: {
@@ -811,12 +794,9 @@
         }
       },
       en: {
-        offline: "Offline", stealth: "Stealth", online: "Online", slowNet: " • Lite",
-        radioShort: "Radio", radioOnToast: "Radio started", radioOffToast: "Radio stopped",
-        radioSectionTitle: "Radio & Audio Control",
-        radioSectionDesc: "Toggle the radio here; a compact top beacon shows live state (green active / red stopped).",
-        radioStartBtn: "Start Radio", radioStopBtn: "Stop Radio",
-        share: "Share", touchMenu: "More Sections", menuTitle: "More Sections", hide: "Hide",
+        offline: "Offline", stealth: "Stealth", online: "Online",
+        radioPlay: "Radio • Off", radioStop: "Radio • On",
+        share: "Share", touchMenu: "More", menuTitle: "More Sections", hide: "Hide",
         copyBtn: "Copy", copiedToast: "Copied",
         selectModeBtn: "Select", cancelSelectBtn: "Cancel",
         selectedCountLabel: "Selected", bulkCopyBtn: "Copy Selected", bulkForwardBtn: "Forward Selected", bulkDeleteBtn: "Delete Selected",
@@ -824,45 +804,48 @@
         voiceCallBtn: "Voice Call", videoCallBtn: "Video Call",
         startCallBtn: "Start Call", endCallBtn: "End Call",
         callStartedStatus: "Call active", callEndedStatus: "Call ended",
-        contactOnlineBadge: "Online now", contactOfflineBadge: "Offline",
-        refreshPresenceBtn: "Refresh", msgContactBtn: "Message",
-        wsLiveBadge: "Live WebSocket",
-        aiCallAssistLabel: "Instant WebSocket online alert (no auto camera)",
-        aiWaitingMsg: "Waiting for active number presence via WebSocket or manual call.",
-        aiReadyMsg: "Number is online now — you can message or call directly.",
-        localContactsTitle: "Active Numbers & Contacts",
-        localContactNamePh: "Name or label", localContactNumPh: "88... number or SANAD ID",
-        saveLocalContactBtn: "Save & Watch Presence",
-        genNumberTitle: "Generate 88 Number & Verification Code",
-        genNumberDesc: "No pre-activated dummy numbers; every 8th 881 generation yields an active test number, with a 4-digit code via Email/SMS/Switchboard.",
-        genNumberBtn: "Generate 88 Number & Code",
-        otpChannelEmail: "Via Email", otpChannelSms: "SMS / Switchboard", otpChannelCall: "Voice / Call Notice",
-        verifyCodePh: "Enter 4-digit code", verifyCodeBtn: "Confirm Activation",
-        eduTitle: "Education & Musnad",
-        eduSubLessons: "Lessons & Research", eduSubMusnad: "Musnad & Heritage",
+        contactOnlineBadge: "Online", contactOfflineBadge: "Offline",
+        refreshPresenceBtn: "Refresh Status",
+        aiCallAssistLabel: "Instant alert when number comes online (no auto-camera)",
+        aiWaitingMsg: "Waiting for number to come online or manual call.",
+        aiReadyMsg: "Number is online — you can message or call directly.",
+        localContactsTitle: "Contacts & Active Numbers",
+        localContactNamePh: "Contact name", localContactNumPh: "Number (e.g. 88100001)",
+        saveLocalContactBtn: "Add Number / Contact",
+        numGenTitle: "Generate New Number & Activation Test (New 🆕)",
+        numGenBtn: "Generate New Number",
+        numVerifyChannelLbl: "Verification code delivery:",
+        chEmail: "Email", chSms: "Central SMS", chCall: "Call / Instant Alert",
+        numGenResultPrefix: "Generated Number",
+        numCodePrefix: "Activation Code",
+        numStatusActive: "Active (1 in 8 cycle)",
+        numStatusPending: "Inactive — Needs activation",
+        activateNumBtn: "Activate Number Now",
+        clearAllNumbersBtn: "Clear All Generated Numbers",
+        eduTitle: "Education, Musnad & Guide",
+        eduSubLessons: "Lessons & Research",
+        eduSubMusnad: "Musnad & Yemeni Heritage",
+        eduSubGuide: "Instructions & Storage",
         eduLevelBasic: "Elementary", eduLevelPrep: "Middle", eduLevelSec: "High School",
         eduLevelUni: "University", eduLevelResearch: "Research",
         eduTopicPh: "Lesson or research topic...",
-        eduPromptPh: "Write your question or points...",
-        eduSubmitBtn: "Prepare Guide",
+        eduPromptPh: "Write your question or study points...",
+        eduSubmitBtn: "Generate Guide",
         musnadTitle: "Musnad Script",
-        musnadPh: "Type Arabic text to convert to Musnad...",
+        musnadPh: "Type Arabic text to preview in Musnad...",
+        heritageBriefBtn: "Brief on Ancient Yemeni Civilization",
         musnadAlphabetTitle: "Musnad Alphabet Table",
-        subscriptionsTitle: "Subscriptions",
-        subscriptionsPromo: "Faster connection, instant presence, and flexible local & cloud storage options.",
-        subscriptionsDesc: "Pick the plan that fits you best.",
-        guidesTitle: "Guide: Activation, Local Storage & Cloud",
-        guideActivateTitle: "1. Activation",
-        guideActivateBody: "Generate an 88 number and enter the verification code sent via Email or SMS/Switchboard to activate messaging and calls.",
-        guideLocalTitle: "2. Local Device Storage",
-        guideLocalBody: "Messages, contacts, and preferences are stored locally on your device for speed and low data use.",
-        guideCloudTitle: "3. Cloud Storage with Subscriptions",
-        guideCloudBody: "With a subscription ($1 or $2.5), sync cloud backups and extra features seamlessly.",
-        dockOrderTitle: "Tactile Tab Order",
-        dockOrderHint: "Core official tabs stay first; reorder remaining tabs with tactile controls (↑ / ↓).",
-        dockResetBtn: "Reset Order",
+        subscriptionsTitle: "Plans & Subscriptions",
+        subscriptionsPromo: "Carrier-grade plans built for reliability and clarity: choose between fast local storage or cloud & priority features.",
+        subscriptionsDesc: "Select your subscription tier and activate clearly.",
+        radioSectionTitle: "Radio (Optional)",
+        radioShowToggle: "Show radio indicator in top bar",
+        radioTogglePlayBtn: "Toggle Radio",
+        dockOrderTitle: "Modern Touch Tab Order",
+        dockOrderHint: "Drag or use arrows to reorder tabs by touch.",
+        dockResetBtn: "Default Order",
         themeTitle: "Theme", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark",
-        simTitle: "My Network Presence",
+        simTitle: "Connection & Presence",
         msgPlaceholder: "Write your message...",
         groupPlaceholder: "Write to group or channel...",
         tabs: {
@@ -877,12 +860,9 @@
         }
       },
       fr: {
-        offline: "Hors ligne", stealth: "Furtif", online: "En ligne", slowNet: " • Léger",
-        radioShort: "Radio", radioOnToast: "Radio activée", radioOffToast: "Radio arrêtée",
-        radioSectionTitle: "Radio & Audio",
-        radioSectionDesc: "Activez ou coupez la radio ici ; un petit témoin en haut indique l'état (vert actif / rouge arrêt).",
-        radioStartBtn: "Démarrer la radio", radioStopBtn: "Arrêter la radio",
-        share: "Partager", touchMenu: "Autres sections", menuTitle: "Autres sections", hide: "Masquer",
+        offline: "Hors ligne", stealth: "Furtif", online: "En ligne",
+        radioPlay: "Radio • Arrêt", radioStop: "Radio • Actif",
+        share: "Partager", touchMenu: "Plus", menuTitle: "Autres sections", hide: "Masquer",
         copyBtn: "Copier", copiedToast: "Copié",
         selectModeBtn: "Sélection", cancelSelectBtn: "Annuler",
         selectedCountLabel: "Sélectionnés", bulkCopyBtn: "Copier sélection", bulkForwardBtn: "Transférer sélection", bulkDeleteBtn: "Supprimer sélection",
@@ -891,53 +871,64 @@
         startCallBtn: "Démarrer", endCallBtn: "Terminer",
         callStartedStatus: "Appel actif", callEndedStatus: "Appel terminé",
         contactOnlineBadge: "En ligne", contactOfflineBadge: "Hors ligne",
-        refreshPresenceBtn: "Actualiser", msgContactBtn: "Message",
-        wsLiveBadge: "WebSocket direct",
-        aiCallAssistLabel: "Alerte WebSocket en ligne (sans caméra auto)",
-        aiWaitingMsg: "En attente de présence du numéro via WebSocket ou appel manuel.",
-        aiReadyMsg: "Numéro en ligne — vous pouvez envoyer un message ou appeler.",
-        localContactsTitle: "Numéros actifs & Contacts",
-        localContactNamePh: "Nom ou libellé", localContactNumPh: "Numéro 88... ou ID SANAD",
-        saveLocalContactBtn: "Enregistrer & Suivre",
-        genNumberTitle: "Générer un numéro 88 & Code",
-        genNumberDesc: "Aucun numéro fictif préactivé ; chaque 8e génération 881 active un numéro de test, avec code à 4 chiffres par E-mail/SMS/Standard.",
-        genNumberBtn: "Générer numéro 88 & Code",
-        otpChannelEmail: "Par E-mail", otpChannelSms: "SMS / Standard", otpChannelCall: "Alerte / Appel",
-        verifyCodePh: "Code à 4 chiffres", verifyCodeBtn: "Confirmer l'activation",
-        eduTitle: "Éducation & Musnad",
-        eduSubLessons: "Cours & Recherche", eduSubMusnad: "Musnad & Patrimoine",
+        refreshPresenceBtn: "Actualiser",
+        aiCallAssistLabel: "Alerte instantanée si le numéro est en ligne (sans caméra auto)",
+        aiWaitingMsg: "En attente de connexion ou appel manuel.",
+        aiReadyMsg: "Numéro en ligne — message ou appel direct disponible.",
+        localContactsTitle: "Contacts & Numéros actifs",
+        localContactNamePh: "Nom du contact", localContactNumPh: "Numéro (ex. 88100001)",
+        saveLocalContactBtn: "Ajouter numéro / contact",
+        numGenTitle: "Générer un nouveau numéro & test d'activation (Nouveau 🆕)",
+        numGenBtn: "Générer un numéro",
+        numVerifyChannelLbl: "Envoi du code d'activation :",
+        chEmail: "E-mail", chSms: "SMS central", chCall: "Appel / Alerte directe",
+        numGenResultPrefix: "Numéro généré",
+        numCodePrefix: "Code d'activation",
+        numStatusActive: "Actif (cycle 1 sur 8)",
+        numStatusPending: "Inactif — Activation requise",
+        activateNumBtn: "Activer maintenant",
+        clearAllNumbersBtn: "Effacer tous les numéros",
+        eduTitle: "Éducation, Musnad & Guide",
+        eduSubLessons: "Cours & Recherche",
+        eduSubMusnad: "Musnad & Patrimoine yéménite",
+        eduSubGuide: "Instructions & Stockage",
         eduLevelBasic: "Primaire", eduLevelPrep: "Collège", eduLevelSec: "Lycée",
         eduLevelUni: "Université", eduLevelResearch: "Recherche",
-        eduTopicPh: "Sujet...", eduPromptPh: "Question ou points...", eduSubmitBtn: "Préparer",
-        musnadTitle: "Écriture Musnad", musnadPh: "Texte arabe vers Musnad...", musnadAlphabetTitle: "Alphabet Musnad",
-        subscriptionsTitle: "Abonnements",
-        subscriptionsPromo: "Connexion fluide, présence instantanée et stockage local ou cloud selon vos besoins.",
-        subscriptionsDesc: "Choisissez votre formule.",
-        guidesTitle: "Guide : Activation, Stockage local & Cloud",
-        guideActivateTitle: "1. Activation",
-        guideActivateBody: "Générez un numéro 88 et saisissez le code reçu par E-mail ou SMS/Standard pour activer messages et appels.",
-        guideLocalTitle: "2. Stockage local sur téléphone",
-        guideLocalBody: "Messages, contacts et préférences restent enregistrés sur l'appareil pour plus de rapidité.",
-        guideCloudTitle: "3. Stockage cloud avec abonnement",
-        guideCloudBody: "Avec un abonnement ($1 ou $2.5), synchronisez vos sauvegardes cloud et options avancées.",
-        dockOrderTitle: "Ordre tactile des onglets",
-        dockOrderHint: "Les onglets officiels principaux restent en tête ; réorganisez les autres par toucher (↑ / ↓).",
-        dockResetBtn: "Réinitialiser",
+        eduTopicPh: "Sujet du cours ou recherche...",
+        eduPromptPh: "Écrivez votre question ou points...",
+        eduSubmitBtn: "Préparer",
+        musnadTitle: "Écriture Musnad",
+        musnadPh: "Saisissez du texte arabe en Musnad...",
+        heritageBriefBtn: "Aperçu de la civilisation yéménite ancienne",
+        musnadAlphabetTitle: "Tableau Musnad",
+        subscriptionsTitle: "Offres & Abonnements",
+        subscriptionsPromo: "Des formules conçues pour la clarté et la stabilité : choisissez entre stockage local rapide ou fonctions cloud et priorité.",
+        subscriptionsDesc: "Choisissez votre formule d'abonnement.",
+        radioSectionTitle: "Radio (Optionnel)",
+        radioShowToggle: "Afficher l'indicateur radio en haut",
+        radioTogglePlayBtn: "Activer / Arrêter la radio",
+        dockOrderTitle: "Ordre tactile moderne des onglets",
+        dockOrderHint: "Glissez ou utilisez les flèches pour réordonner.",
+        dockResetBtn: "Ordre par défaut",
         themeTitle: "Thème", themeAuto: "Auto", themeLight: "Clair", themeDark: "Sombre",
-        simTitle: "Ma présence réseau",
-        msgPlaceholder: "Écrivez votre message...", groupPlaceholder: "Écrire au groupe...",
+        simTitle: "Connexion & Présence",
+        msgPlaceholder: "Écrivez votre message...",
+        groupPlaceholder: "Écrire au groupe ou canal...",
         tabs: {
-          messages: "Messages", calls: "Appels", groups: "Groupes", business: "Affaires",
-          accounting_docs: "Comptes", education: "Éducation & Musnad", subscriptions: "Abonnements", settings: "Paramètres"
+          messages: "Messages",
+          calls: "Appels",
+          groups: "Groupes",
+          business: "Affaires",
+          accounting_docs: "Comptes",
+          education: "Éducation & Musnad",
+          subscriptions: "Abonnements",
+          settings: "Paramètres"
         }
       },
       es: {
-        offline: "Desconectado", stealth: "Oculto", online: "En línea", slowNet: " • Ligero",
-        radioShort: "Radio", radioOnToast: "Radio encendida", radioOffToast: "Radio detenida",
-        radioSectionTitle: "Radio y control de audio",
-        radioSectionDesc: "Activa o detén la radio aquí; un indicador pequeño arriba muestra su estado (verde activo / rojo apagado).",
-        radioStartBtn: "Iniciar radio", radioStopBtn: "Detener radio",
-        share: "Compartir", touchMenu: "Más secciones", menuTitle: "Más secciones", hide: "Ocultar",
+        offline: "Sin conexión", stealth: "Sigilo", online: "En línea",
+        radioPlay: "Radio • Apagada", radioStop: "Radio • Activa",
+        share: "Compartir", touchMenu: "Más", menuTitle: "Más secciones", hide: "Ocultar",
         copyBtn: "Copiar", copiedToast: "Copiado",
         selectModeBtn: "Seleccionar", cancelSelectBtn: "Cancelar",
         selectedCountLabel: "Seleccionados", bulkCopyBtn: "Copiar selección", bulkForwardBtn: "Reenviar selección", bulkDeleteBtn: "Eliminar selección",
@@ -945,54 +936,65 @@
         voiceCallBtn: "Llamada de voz", videoCallBtn: "Videollamada",
         startCallBtn: "Iniciar llamada", endCallBtn: "Finalizar llamada",
         callStartedStatus: "Llamada activa", callEndedStatus: "Llamada finalizada",
-        contactOnlineBadge: "En línea", contactOfflineBadge: "Desconectado",
-        refreshPresenceBtn: "Actualizar", msgContactBtn: "Mensaje",
-        wsLiveBadge: "WebSocket en vivo",
-        aiCallAssistLabel: "Alerta en línea por WebSocket (sin cámara automática)",
-        aiWaitingMsg: "Esperando presencia del número por WebSocket o inicio manual.",
-        aiReadyMsg: "El número está en línea — puedes enviar un mensaje o llamar.",
-        localContactsTitle: "Números activos y contactos",
-        localContactNamePh: "Nombre o etiqueta", localContactNumPh: "Número 88... o ID SANAD",
-        saveLocalContactBtn: "Guardar y observar",
-        genNumberTitle: "Generar número 88 y código",
-        genNumberDesc: "Sin números falsos preactivados; cada 8 intentos 881 activa un número de prueba, con código de 4 dígitos por Correo/SMS/Central.",
-        genNumberBtn: "Generar número 88 y código",
-        otpChannelEmail: "Por correo electrónico", otpChannelSms: "SMS / Central", otpChannelCall: "Aviso de llamada",
-        verifyCodePh: "Código de 4 dígitos", verifyCodeBtn: "Confirmar activación",
-        eduTitle: "Educación y Musnad",
-        eduSubLessons: "Lecciones e investigación", eduSubMusnad: "Musnad y patrimonio",
+        contactOnlineBadge: "En línea", contactOfflineBadge: "Sin conexión",
+        refreshPresenceBtn: "Actualizar estado",
+        aiCallAssistLabel: "Alerta al conectarse el número (sin cámara automática)",
+        aiWaitingMsg: "Esperando conexión del número o llamada manual.",
+        aiReadyMsg: "Número en línea — puedes enviar mensaje o llamar.",
+        localContactsTitle: "Contactos y números activos",
+        localContactNamePh: "Nombre del contacto", localContactNumPh: "Número (ej. 88100001)",
+        saveLocalContactBtn: "Añadir número / contacto",
+        numGenTitle: "Generar número nuevo y prueba de activación (Nuevo 🆕)",
+        numGenBtn: "Generar número nuevo",
+        numVerifyChannelLbl: "Envío de código de activación:",
+        chEmail: "Correo electrónico", chSms: "SMS central", chCall: "Llamada / Alerta directa",
+        numGenResultPrefix: "Número generado",
+        numCodePrefix: "Código de activación",
+        numStatusActive: "Activo (ciclo 1 de 8)",
+        numStatusPending: "Inactivo — Requiere activación",
+        activateNumBtn: "Activar número ahora",
+        clearAllNumbersBtn: "Borrar números generados",
+        eduTitle: "Educación, Musnad y Guía",
+        eduSubLessons: "Lecciones e Investigación",
+        eduSubMusnad: "Musnad y Patrimonio yemení",
+        eduSubGuide: "Instrucciones y Almacenamiento",
         eduLevelBasic: "Primaria", eduLevelPrep: "Secundaria baja", eduLevelSec: "Bachillerato",
         eduLevelUni: "Universidad", eduLevelResearch: "Investigación",
-        eduTopicPh: "Tema...", eduPromptPh: "Escribe tu pregunta o puntos...", eduSubmitBtn: "Preparar guía",
-        musnadTitle: "Escritura Musnad", musnadPh: "Escribe texto árabe para convertir a Musnad...", musnadAlphabetTitle: "Tabla del alfabeto Musnad",
-        subscriptionsTitle: "Suscripciones",
-        subscriptionsPromo: "Conexión ágil, presencia al instante y almacenamiento local o en la nube según tu plan.",
+        eduTopicPh: "Tema de lección o investigación...",
+        eduPromptPh: "Escribe tu pregunta o puntos...",
+        eduSubmitBtn: "Generar guía",
+        musnadTitle: "Escritura Musnad",
+        musnadPh: "Escribe texto árabe para ver en Musnad...",
+        heritageBriefBtn: "Resumen de la civilización yemení antigua",
+        musnadAlphabetTitle: "Tabla del alfabeto Musnad",
+        subscriptionsTitle: "Planes y Suscripciones",
+        subscriptionsPromo: "Planes diseñados para estabilidad y claridad: elige entre almacenamiento local rápido o funciones en la nube y prioridad.",
         subscriptionsDesc: "Elige tu plan de suscripción.",
-        guidesTitle: "Guía: Activación, almacenamiento local y nube",
-        guideActivateTitle: "1. Activación",
-        guideActivateBody: "Genera un número 88 e ingresa el código enviado por correo o SMS/Central para activar mensajes y llamadas.",
-        guideLocalTitle: "2. Almacenamiento local en el móvil",
-        guideLocalBody: "Mensajes, contactos y ajustes se guardan en tu dispositivo para mayor rapidez y menor consumo.",
-        guideCloudTitle: "3. Nube con suscripciones",
-        guideCloudBody: "Con suscripción ($1 o $2.5), sincroniza copias en la nube y funciones adicionales.",
+        radioSectionTitle: "Radio (Opcional)",
+        radioShowToggle: "Mostrar indicador de radio arriba",
+        radioTogglePlayBtn: "Activar / Detener radio",
         dockOrderTitle: "Orden táctil de pestañas",
-        dockOrderHint: "Las pestañas principales van primero; ordena las demás con toque directo (↑ / ↓).",
-        dockResetBtn: "Restablecer orden",
+        dockOrderHint: "Arrastra o usa las flechas para ordenar.",
+        dockResetBtn: "Orden predeterminado",
         themeTitle: "Tema", themeAuto: "Auto", themeLight: "Claro", themeDark: "Oscuro",
-        simTitle: "Mi presencia en red",
-        msgPlaceholder: "Escribe tu mensaje...", groupPlaceholder: "Escribir al grupo...",
+        simTitle: "Conexión y Presencia",
+        msgPlaceholder: "Escribe tu mensaje...",
+        groupPlaceholder: "Escribir al grupo o canal...",
         tabs: {
-          messages: "Mensajes", calls: "Llamadas", groups: "Grupos", business: "Negocios",
-          accounting_docs: "Cuentas", education: "Educación y Musnad", subscriptions: "Suscripciones", settings: "Ajustes"
+          messages: "Mensajes",
+          calls: "Llamadas",
+          groups: "Grupos",
+          business: "Negocios",
+          accounting_docs: "Cuentas",
+          education: "Educación y Musnad",
+          subscriptions: "Suscripciones",
+          settings: "Ajustes"
         }
       },
       tr: {
-        offline: "Çevrimdışı", stealth: "Gizli", online: "Çevrimiçi", slowNet: " • Hafif",
-        radioShort: "Radyo", radioOnToast: "Radyo açıldı", radioOffToast: "Radyo durduruldu",
-        radioSectionTitle: "Radyo ve Ses Kontrolü",
-        radioSectionDesc: "Radyoyu buradan açıp kapatabilirsiniz; üstteki küçük gösterge durumu yansıtır.",
-        radioStartBtn: "Radyoyu Başlat", radioStopBtn: "Radyoyu Durdur",
-        share: "Paylaş", touchMenu: "Diğer Bölümler", menuTitle: "Diğer Bölümler", hide: "Gizle",
+        offline: "Çevrimdışı", stealth: "Gizli", online: "Çevrimiçi",
+        radioPlay: "Radyo • Kapalı", radioStop: "Radyo • Açık",
+        share: "Paylaş", touchMenu: "Diğer", menuTitle: "Diğer Bölümler", hide: "Gizle",
         copyBtn: "Kopyala", copiedToast: "Kopyalandı",
         selectModeBtn: "Seç", cancelSelectBtn: "İptal",
         selectedCountLabel: "Seçili", bulkCopyBtn: "Seçileni Kopyala", bulkForwardBtn: "Seçileni İlet", bulkDeleteBtn: "Seçileni Sil",
@@ -1001,53 +1003,64 @@
         startCallBtn: "Aramayı Başlat", endCallBtn: "Aramayı Bitir",
         callStartedStatus: "Arama aktif", callEndedStatus: "Arama bitti",
         contactOnlineBadge: "Çevrimiçi", contactOfflineBadge: "Çevrimdışı",
-        refreshPresenceBtn: "Yenile", msgContactBtn: "Mesaj",
-        wsLiveBadge: "Canlı WebSocket",
-        aiCallAssistLabel: "WebSocket çevrimiçi uyarısı (otomatik kamera yok)",
-        aiWaitingMsg: "WebSocket üzerinden numara durumu veya manuel arama bekleniyor.",
-        aiReadyMsg: "Numara çevrimiçi — mesaj gönderebilir veya arayabilirsiniz.",
-        localContactsTitle: "Aktif Numaralar ve Kişiler",
-        localContactNamePh: "Ad veya etiket", localContactNumPh: "88... numarası veya SANAD ID",
-        saveLocalContactBtn: "Kaydet ve İzle",
-        genNumberTitle: "88 Numarası ve Doğrulama Kodu Üret",
-        genNumberDesc: "Önceden aktif sahte numara yoktur; her 8 üretimde bir test numarası aktif olur ve 4 haneli kod E-posta/SMS ile gelir.",
-        genNumberBtn: "88 Numarası ve Kod Üret",
-        otpChannelEmail: "E-posta ile", otpChannelSms: "SMS / Santral", otpChannelCall: "Sesli / Arama",
-        verifyCodePh: "4 haneli kodu girin", verifyCodeBtn: "Etkinleştirmeyi Onayla",
-        eduTitle: "Eğitim ve Müsned",
-        eduSubLessons: "Dersler ve Araştırma", eduSubMusnad: "Müsned ve Miras",
+        refreshPresenceBtn: "Durumu Yenile",
+        aiCallAssistLabel: "Numara çevrimiçi olunca anında uyar (otomatik kamera yok)",
+        aiWaitingMsg: "Numaranın çevrimiçi olması veya manuel arama bekleniyor.",
+        aiReadyMsg: "Numara çevrimiçi — doğrudan mesaj veya arama yapabilirsiniz.",
+        localContactsTitle: "Kişiler ve Aktif Numaralar",
+        localContactNamePh: "Kişi adı", localContactNumPh: "Numara (ör. 88100001)",
+        saveLocalContactBtn: "Numara / Kişi Ekle",
+        numGenTitle: "Yeni Numara Üret ve Etkinleştirme Testi (Yeni 🆕)",
+        numGenBtn: "Yeni Numara Üret",
+        numVerifyChannelLbl: "Etkinleştirme kodu gönderimi:",
+        chEmail: "E-posta", chSms: "Santral SMS", chCall: "Arama / Anlık Uyarı",
+        numGenResultPrefix: "Üretilen Numara",
+        numCodePrefix: "Etkinleştirme Kodu",
+        numStatusActive: "Aktif (8 denemede 1)",
+        numStatusPending: "Pasif — Etkinleştirme gerekli",
+        activateNumBtn: "Şimdi Etkinleştir",
+        clearAllNumbersBtn: "Üretilen Numaraları Sil",
+        eduTitle: "Eğitim, Müsned ve Rehber",
+        eduSubLessons: "Dersler ve Araştırma",
+        eduSubMusnad: "Müsned ve Yemen Mirası",
+        eduSubGuide: "Talimatlar ve Depolama",
         eduLevelBasic: "İlkokul", eduLevelPrep: "Ortaokul", eduLevelSec: "Lise",
         eduLevelUni: "Üniversite", eduLevelResearch: "Araştırma",
-        eduTopicPh: "Konu...", eduPromptPh: "Soru veya notlar...", eduSubmitBtn: "Hazırla",
-        musnadTitle: "Müsned Yazısı", musnadPh: "Arapça metni Müsned'e çevir...", musnadAlphabetTitle: "Müsned Alfabe Tablosu",
-        subscriptionsTitle: "Abonelikler",
-        subscriptionsPromo: "Hızlı bağlantı, anlık durum ve esnek yerel/bulut saklama seçenekleri.",
-        subscriptionsDesc: "Abonelik planınızı seçin.",
-        guidesTitle: "Rehber: Etkinleştirme, Yerel ve Bulut Depolama",
-        guideActivateTitle: "1. Etkinleştirme",
-        guideActivateBody: "88 numarası üretin ve E-posta veya SMS ile gelen kodu girerek mesaj ve aramaları açın.",
-        guideLocalTitle: "2. Cihazda Yerel Depolama",
-        guideLocalBody: "Mesajlar ve kişiler hız ve düşük veri tüketimi için cihazınızda saklanır.",
-        guideCloudTitle: "3. Abonelikle Bulut Depolama",
-        guideCloudBody: "$1 veya $2.5 abonelikle bulut yedekleme ve ek özellikleri kullanın.",
-        dockOrderTitle: "Dokunmatik Sekme Sırası",
-        dockOrderHint: "Temel sekmeler önde kalır; diğerlerini (↑ / ↓) ile sıralayın.",
-        dockResetBtn: "Varsayılana Dön",
+        eduTopicPh: "Ders veya araştırma konusu...",
+        eduPromptPh: "Sorunuzu veya notlarınızı yazın...",
+        eduSubmitBtn: "Rehber Hazırla",
+        musnadTitle: "Müsned Yazısı",
+        musnadPh: "Müsned önizlemesi için Arapça metin yazın...",
+        heritageBriefBtn: "Antik Yemen Medeniyeti Özeti",
+        musnadAlphabetTitle: "Müsned Alfabe Tablosu",
+        subscriptionsTitle: "Planlar ve Abonelikler",
+        subscriptionsPromo: "Kararlılık ve netlik için tasarlanan paketler: hızlı yerel depolama veya bulut ve öncelik avantajlarını seçin.",
+        subscriptionsDesc: "Abonelik kategorinizi seçin.",
+        radioSectionTitle: "Radyo (İsteğe Bağlı)",
+        radioShowToggle: "Üst çubukta radyo göstergesini göster",
+        radioTogglePlayBtn: "Radyoyu Aç / Kapat",
+        dockOrderTitle: "Dokunmatik Sekme Sıralaması",
+        dockOrderHint: "Sürükleyin veya oklarla sıralayın.",
+        dockResetBtn: "Varsayılan Sıra",
         themeTitle: "Tema", themeAuto: "Otomatik", themeLight: "Açık", themeDark: "Koyu",
-        simTitle: "Ağ Durumum",
-        msgPlaceholder: "Mesajınızı yazın...", groupPlaceholder: "Gruba yazın...",
+        simTitle: "Bağlantı ve Durum",
+        msgPlaceholder: "Mesajınızı yazın...",
+        groupPlaceholder: "Gruba veya kanala yazın...",
         tabs: {
-          messages: "Mesajlar", calls: "Aramalar", groups: "Gruplar", business: "İş",
-          accounting_docs: "Hesaplar", education: "Eğitim ve Müsned", subscriptions: "Abonelikler", settings: "Ayarlar"
+          messages: "Mesajlar",
+          calls: "Aramalar",
+          groups: "Gruplar",
+          business: "İş",
+          accounting_docs: "Hesaplar",
+          education: "Eğitim ve Müsned",
+          subscriptions: "Abonelikler",
+          settings: "Ayarlar"
         }
       },
       zh: {
-        offline: "离线", stealth: "隐身", online: "在线", slowNet: " • 省流",
-        radioShort: "广播", radioOnToast: "广播已开启", radioOffToast: "广播已停止",
-        radioSectionTitle: "广播与音频控制",
-        radioSectionDesc: "可在此开启或关闭广播；顶部指示灯显示状态（绿色运行 / 红色停止）。",
-        radioStartBtn: "开启广播", radioStopBtn: "停止广播",
-        share: "分享", touchMenu: "更多分区", menuTitle: "更多分区", hide: "隐藏",
+        offline: "离线", stealth: "隐身", online: "在线",
+        radioPlay: "广播 • 已停", radioStop: "广播 • 播放中",
+        share: "分享", touchMenu: "更多", menuTitle: "更多板块", hide: "隐藏",
         copyBtn: "复制", copiedToast: "已复制",
         selectModeBtn: "多选", cancelSelectBtn: "取消",
         selectedCountLabel: "已选", bulkCopyBtn: "复制所选", bulkForwardBtn: "转发所选", bulkDeleteBtn: "删除所选",
@@ -1056,44 +1069,58 @@
         startCallBtn: "开始通话", endCallBtn: "结束通话",
         callStartedStatus: "通话中", callEndedStatus: "通话已结束",
         contactOnlineBadge: "在线", contactOfflineBadge: "离线",
-        refreshPresenceBtn: "刷新状态", msgContactBtn: "发消息",
-        wsLiveBadge: "WebSocket 实时",
-        aiCallAssistLabel: "WebSocket 实时在线提醒（不自动开摄像头）",
-        aiWaitingMsg: "等待通过 WebSocket 获取号码在线状态或手动发起通话。",
-        aiReadyMsg: "号码当前在线 — 可直接发消息或发起通话。",
-        localContactsTitle: "已激活号码与联系人",
-        localContactNamePh: "名称或备注", localContactNumPh: "88... 号码或 SANAD ID",
-        saveLocalContactBtn: "保存并监听",
-        genNumberTitle: "生成 88 号码与验证码",
-        genNumberDesc: "不预置默认号码；每 8 次 881 生成会激活一个测试号码，并通过邮箱/短信/总机发送 4 位验证码。",
-        genNumberBtn: "生成 88 号码与验证码",
-        otpChannelEmail: "通过电子邮件", otpChannelSms: "短信 / 总机", otpChannelCall: "语音 / 来电提醒",
-        verifyCodePh: "输入 4 位验证码", verifyCodeBtn: "确认激活号码",
-        eduTitle: "教育与穆斯奈德文",
-        eduSubLessons: "课程与研究", eduSubMusnad: "穆斯奈德与古文明",
+        refreshPresenceBtn: "刷新状态",
+        aiCallAssistLabel: "号码上线即时提醒（不自动开启摄像头）",
+        aiWaitingMsg: "等待号码上线或手动发起通话。",
+        aiReadyMsg: "号码已上线 — 可直接发消息或通话。",
+        localContactsTitle: "联系人与已激活号码",
+        localContactNamePh: "联系人名称", localContactNumPh: "号码（如 88100001）",
+        saveLocalContactBtn: "添加号码 / 联系人",
+        numGenTitle: "生成新号码与激活测试（全新 🆕）",
+        numGenBtn: "生成新号码",
+        numVerifyChannelLbl: "激活码发送方式：",
+        chEmail: "电子邮件", chSms: "中心短信 SMS", chCall: "通话 / 即时提醒",
+        numGenResultPrefix: "生成号码",
+        numCodePrefix: "激活码",
+        numStatusActive: "已激活（8次周期内有效）",
+        numStatusPending: "未激活 — 需要激活",
+        activateNumBtn: "立即激活",
+        clearAllNumbersBtn: "清空已生成号码",
+        eduTitle: "教育、穆斯奈德与指南",
+        eduSubLessons: "课程与研究",
+        eduSubMusnad: "穆斯奈德与也门文明",
+        eduSubGuide: "使用说明与存储",
         eduLevelBasic: "小学", eduLevelPrep: "初中", eduLevelSec: "高中",
         eduLevelUni: "大学", eduLevelResearch: "科研",
-        eduTopicPh: "课题...", eduPromptPh: "输入问题或要点...", eduSubmitBtn: "生成说明",
-        musnadTitle: "穆斯奈德文", musnadPh: "输入阿拉伯语转换为穆斯奈德文...", musnadAlphabetTitle: "穆斯奈德字母表",
-        subscriptionsTitle: "订阅方案",
-        subscriptionsPromo: "更顺畅的连接、实时在线状态，以及灵活的本地与云端存储方案。",
-        subscriptionsDesc: "选择适合您的订阅方案。",
-        guidesTitle: "指南：激活、本地存储与云端存储",
-        guideActivateTitle: "1. 号码激活",
-        guideActivateBody: "生成 88 号码并输入邮箱或短信/总机收到的验证码即可启用消息与通话。",
-        guideLocalTitle: "2. 手机本地存储",
-        guideLocalBody: "消息、联系人和偏好保存在本地设备，访问更快、更省流量。",
-        guideCloudTitle: "3. 订阅云端存储",
-        guideCloudBody: "开通订阅（$1 或 $2.5）即可同步云端备份与扩展功能。",
-        dockOrderTitle: "触控标签排序",
-        dockOrderHint: "核心标签保持靠前，其余标签可通过（↑ / ↓）触控调整。",
-        dockResetBtn: "恢复默认",
-        themeTitle: "外观主题", themeAuto: "自动", themeLight: "日间", themeDark: "夜间",
-        simTitle: "我的网络状态",
-        msgPlaceholder: "输入消息...", groupPlaceholder: "发送到群组或频道...",
+        eduTopicPh: "课程或研究主题...",
+        eduPromptPh: "输入问题或要点...",
+        eduSubmitBtn: "生成说明",
+        musnadTitle: "穆斯奈德文字",
+        musnadPh: "输入阿拉伯语转换为穆斯奈德...",
+        heritageBriefBtn: "古代也门文明简介",
+        musnadAlphabetTitle: "穆斯奈德字母表",
+        subscriptionsTitle: "套餐与订阅",
+        subscriptionsPromo: "高可靠通信与订阅套餐：按需选择本地存储或云端与优先服务。",
+        subscriptionsDesc: "选择适合您的订阅套餐。",
+        radioSectionTitle: "广播（可选）",
+        radioShowToggle: "在顶部栏显示广播指示灯",
+        radioTogglePlayBtn: "开启 / 关闭广播",
+        dockOrderTitle: "现代触控标签排序",
+        dockOrderHint: "拖动或使用箭头调整标签顺序。",
+        dockResetBtn: "默认顺序",
+        themeTitle: "主题", themeAuto: "自动", themeLight: "浅色", themeDark: "深色",
+        simTitle: "连接与在线状态",
+        msgPlaceholder: "输入消息...",
+        groupPlaceholder: "发送到群组或频道...",
         tabs: {
-          messages: "消息", calls: "通话", groups: "群组", business: "商务",
-          accounting_docs: "账目", education: "教育与穆斯奈德", subscriptions: "订阅", settings: "设置"
+          messages: "消息",
+          calls: "通话",
+          groups: "群组",
+          business: "商务",
+          accounting_docs: "账目",
+          education: "教育与穆斯奈德",
+          subscriptions: "订阅",
+          settings: "设置"
         }
       }
     };
@@ -1142,69 +1169,67 @@
       "settings"
     ];
 
-    /* التبويبات الأساسية الرسمية تظهر تلقائياً، والبقية قابلة للترتيب اللمسي داخل الإعدادات */
-    const CORE_DOCK_IDS = ["messages", "calls", "groups", "subscriptions"];
-    const DEFAULT_EXTRA_DOCK_IDS = ["business", "accounting_docs", "education"];
+    const DEFAULT_DOCK_IDS = ["messages", "calls", "groups", "business", "subscriptions"];
 
     const SUBSCRIPTION_PLANS = [
       {
         id: "PLAN_1",
         price: "$1",
-        titleAr: "الباقة الأساسية ($1)",
-        titleEn: "Starter Plan ($1)",
-        titleFr: "Offre Essentielle ($1)",
-        titleEs: "Plan Básico ($1)",
-        titleTr: "Başlangıç Planı ($1)",
-        titleZh: "基础方案 ($1)",
-        descAr: "مراسلة ومكالمات وحفظ محلي سريع على الجهاز مع إمكانية بدء النسخ السحابي.",
-        descEn: "Messaging, calls & fast local device storage with cloud backup option.",
-        descFr: "Messages, appels et stockage local rapide avec option cloud.",
-        descEs: "Mensajes, llamadas y guardado local ágil con opción en la nube.",
-        descTr: "Mesaj, arama ve hızlı yerel depolama; bulut seçeneği.",
-        descZh: "消息、通话与快速本地存储，支持云端备份选项。"
+        nameAr: "SANAD Start — باقة الانطلاقة الاقتصادية ($1)",
+        nameEn: "SANAD Start — Economy Plan ($1)",
+        descAr: "مراسلات واتصال أساسي سريع مع حفظ محلي آمن على جهازك لتجربة مرنة واقتصادية.",
+        descEn: "Fast core messaging & calls with secure local storage on your device."
       },
       {
         id: "PLAN_2_5",
         price: "$2.5",
-        titleAr: "باقة الأعمال والسحاب ($2.5)",
-        titleEn: "Pro & Cloud Plan ($2.5)",
-        titleFr: "Offre Pro & Cloud ($2.5)",
-        titleEs: "Plan Pro y Nube ($2.5)",
-        titleTr: "Pro ve Bulut Planı ($2.5)",
-        titleZh: "进阶与云端方案 ($2.5)",
-        descAr: "مزايا موسعة للأعمال والمجموعات والنسخ السحابي المستمر وتعدد الأرقام.",
-        descEn: "Expanded business tools, groups, ongoing cloud backup & multi-number support.",
-        descFr: "Outils pros, groupes, sauvegarde cloud continue et multi-numéros.",
-        descEs: "Herramientas de negocio, grupos, respaldo en la nube y multilingüe.",
-        descTr: "İş araçları, gruplar, sürekli bulut yedekleme ve ek özellikler.",
-        descZh: "扩展商务工具、群组、持续云端备份与多号码支持。"
+        nameAr: "SANAD Connect Pro — باقة التميز والاتصال ($2.5)",
+        nameEn: "SANAD Connect Pro — Plus Plan ($2.5)",
+        descAr: "مزايا اتصال متطورة، مجموعات أوسع، ودعم مزامنة ونسخ احتياطي لحماية بياناتك.",
+        descEn: "Enhanced connectivity, wider groups & backup support for peace of mind."
+      },
+      {
+        id: "PLAN_5",
+        price: "$5",
+        nameAr: "SANAD Business Plus — باقة الأعمال والسرعة ($5)",
+        nameEn: "SANAD Business Plus — Business Plan ($5)",
+        descAr: "مصممة للأعمال والفرق النشطة مع سعة أعلى، متابعة مستندات، وأداء مستقر.",
+        descEn: "Built for business & active teams with higher capacity and steady performance."
+      },
+      {
+        id: "PLAN_10_VIP",
+        price: "$10 VIP",
+        nameAr: "SANAD VIP Elite — باقة النخبة والأولوية ($10 VIP)",
+        nameEn: "SANAD VIP Elite — VIP Plan ($10 VIP)",
+        descAr: "أولوية قصوى في الخدمة، إدارة متقدمة للأرقام والغرف، وتجربة اتصال متكاملة لكبار العملاء.",
+        descEn: "Top service priority, advanced number/room control & premium experience."
       }
     ];
 
     const state = {
       activeTab: "messages",
-      coreDockIds: [...CORE_DOCK_IDS],
-      extraDockIds: [...DEFAULT_EXTRA_DOCK_IDS],
+      dockIds: [...DEFAULT_DOCK_IDS],
       lang: localStorage.getItem("sanad_lang_v2") || "ar",
       themeMode: localStorage.getItem("sanad_theme_v2") || "auto",
+      radioEnabledInHeader: false,
       radioPlaying: false,
       radioTrackIndex: 0,
       connected: false,
       visibilityMode: "online",
-      lowBandwidth: false,
       selectedPlan: "PLAN_1",
       activeEduSubtab: "lessons",
       activeEduLevel: "university",
       musnadInputText: "حضارة سبأ والمسند",
       educationNotes: [],
+      genAttemptCount: 0,
+      genChannel: "email",
+      generatedNumbers: [],
       callActive: false,
       callKind: "video",
       callQuality: "q240",
       callTarget: "",
-      activeChatTarget: "",
       notifyOnContactOnline: true,
       contactOnlineMap: {},
-      wsStatusText: "WebSocket",
       callStatusMsg: "",
       selectMode: false,
       selectedMsgIds: [],
@@ -1213,33 +1238,22 @@
       activeGroupName: "المجموعة العامة",
       groupsList: ["المجموعة العامة", "قناة سند الرسمية", "مجموعة التجار والأعمال"],
       contacts: [],
-      genAttemptCount: 0,
-      pendingNumber: "",
-      pendingCode: "",
-      pendingChannel: "email",
-      pendingActivated: false,
-      genNoticeMsg: "",
       messages: [
         {
-          id: "m-1",
+          id: "m-new-1",
           threadId: "general",
           senderName: "SANAD",
-          text: "مرحباً بك في منظومة SANAD — ولّد رقم 88 أو راسل أي رقم مفعّل متصل مباشرة.",
+          text: "منظومة SANAD الجديدة جاهزة للتجربة — تم تصفير الأرقام القديمة وتفعيل التوليد والحضور الفوري.",
           deliveryStatus: "delivered"
         }
       ],
       ledgerDocs: [
-        { docId: "DOC-001", title: "كشف / مستند #1", amount: "500.00 USD", status: "معتمد" }
+        { docId: "DOC-01", title: "مستند / قيد جديد", amount: "0.00 USD", status: "جاهز للتسجيل" }
       ],
       businessNotes: [
-        { id: "b-1", title: "متابعة الأعمال والعمليات", details: "تنظيم المهام والطلبات والرحلات بشكل واضح." }
+        { id: "b-01", title: "إدارة الأعمال والعمليات", details: "سجل جديد جاهز لإضافة المهام والرحلات والطلبات." }
       ]
     };
-
-    function getOrderedDockIds() {
-      const merged = [...state.coreDockIds, ...state.extraDockIds.filter((id) => !state.coreDockIds.includes(id))];
-      return merged.filter((id) => ALL_SECTION_IDS.includes(id) && id !== "settings");
-    }
 
     function saveLocal() {
       try {
@@ -1248,12 +1262,13 @@
         localStorage.setItem("sanad_data_v2", JSON.stringify({
           messages: state.messages.slice(-100),
           contacts: state.contacts,
+          generatedNumbers: state.generatedNumbers,
+          genAttemptCount: state.genAttemptCount,
           selectedPlan: state.selectedPlan,
+          radioEnabledInHeader: state.radioEnabledInHeader,
           educationNotes: state.educationNotes,
           musnadInputText: state.musnadInputText,
-          coreDockIds: state.coreDockIds,
-          extraDockIds: state.extraDockIds,
-          genAttemptCount: state.genAttemptCount
+          dockIds: state.dockIds
         }));
       } catch (_) {}
     }
@@ -1265,16 +1280,15 @@
         const d = JSON.parse(raw);
         if (Array.isArray(d.messages) && d.messages.length) state.messages = d.messages;
         if (Array.isArray(d.contacts)) state.contacts = d.contacts;
+        if (Array.isArray(d.generatedNumbers)) state.generatedNumbers = d.generatedNumbers;
+        if (typeof d.genAttemptCount === "number") state.genAttemptCount = d.genAttemptCount;
         if (d.selectedPlan) state.selectedPlan = d.selectedPlan;
+        if (typeof d.radioEnabledInHeader === "boolean") state.radioEnabledInHeader = d.radioEnabledInHeader;
         if (Array.isArray(d.educationNotes)) state.educationNotes = d.educationNotes;
         if (typeof d.musnadInputText === "string") state.musnadInputText = d.musnadInputText;
-        if (Array.isArray(d.coreDockIds) && d.coreDockIds.length) {
-          state.coreDockIds = d.coreDockIds.filter((id) => ALL_SECTION_IDS.includes(id));
+        if (Array.isArray(d.dockIds) && d.dockIds.length >= 2) {
+          state.dockIds = d.dockIds.filter((id) => ALL_SECTION_IDS.includes(id));
         }
-        if (Array.isArray(d.extraDockIds)) {
-          state.extraDockIds = d.extraDockIds.filter((id) => ALL_SECTION_IDS.includes(id) && !state.coreDockIds.includes(id));
-        }
-        if (typeof d.genAttemptCount === "number") state.genAttemptCount = d.genAttemptCount;
       } catch (_) {}
     }
 
@@ -1284,10 +1298,144 @@
       box.textContent = msg;
       box.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2200);
+      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2300);
     }
 
-    /* الراديو: تحكم من الإعدادات ومؤشر ضوئي صغير في الأعلى */
+    let presenceSocket = null;
+    let presenceChannel = null;
+
+    function initRealtimePresence() {
+      try {
+        if ("BroadcastChannel" in window) {
+          presenceChannel = new BroadcastChannel("SANAD_PRESENCE_CHANNEL");
+          presenceChannel.onmessage = (ev) => {
+            if (!ev || !ev.data) return;
+            if (ev.data.type === "PRESENCE_UPDATE" && ev.data.number) {
+              state.contactOnlineMap[ev.data.number] = Boolean(ev.data.online);
+              if (ev.data.online && state.notifyOnContactOnline && ev.data.number === state.callTarget) {
+                state.callStatusMsg = tr("aiReadyMsg");
+              }
+              renderView();
+            }
+          };
+        }
+      } catch (_) {}
+
+      try {
+        const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const wsUrl = `${proto}//${window.location.host}/ws/presence`;
+        presenceSocket = new WebSocket(wsUrl);
+        presenceSocket.onopen = () => {
+          state.connected = true;
+          applySignalUI();
+          broadcastMyPresence(true);
+        };
+        presenceSocket.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg && msg.number) {
+              state.contactOnlineMap[msg.number] = Boolean(msg.online);
+              if (msg.online && state.notifyOnContactOnline && msg.number === state.callTarget) {
+                state.callStatusMsg = tr("aiReadyMsg");
+              }
+              renderView();
+            }
+          } catch (_) {}
+        };
+        presenceSocket.onclose = () => {
+          presenceSocket = null;
+        };
+      } catch (_) {}
+    }
+
+    function broadcastMyPresence(online) {
+      const myNum = (state.generatedNumbers.find((x) => x.active) || {}).number || "";
+      if (!myNum) return;
+      state.contactOnlineMap[myNum] = online;
+      if (presenceChannel) {
+        try { presenceChannel.postMessage({ type: "PRESENCE_UPDATE", number: myNum, online }); } catch (_) {}
+      }
+      if (presenceSocket && presenceSocket.readyState === WebSocket.OPEN) {
+        try { presenceSocket.send(JSON.stringify({ type: "presence", number: myNum, online })); } catch (_) {}
+      }
+    }
+
+    function generateNewTestNumber() {
+      state.genAttemptCount += 1;
+      const isCycleActive = (state.genAttemptCount % 8) === 1;
+      const suffix = String(Math.floor(10000 + Math.random() * 89999));
+      const number = "881" + suffix;
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const entry = {
+        id: "num-" + Date.now(),
+        number,
+        code,
+        channel: state.genChannel,
+        active: isCycleActive,
+        attempt: state.genAttemptCount
+      };
+      state.generatedNumbers.unshift(entry);
+      if (!state.callTarget) state.callTarget = number;
+      if (isCycleActive) {
+        state.contactOnlineMap[number] = true;
+      }
+      saveLocal();
+      renderView();
+      const chLabel = state.genChannel === "email" ? tr("chEmail") : state.genChannel === "sms" ? tr("chSms") : tr("chCall");
+      showToast(`${tr("numGenResultPrefix")}: ${number} (${chLabel})`);
+    }
+
+    function activateGeneratedNumber(id) {
+      const item = state.generatedNumbers.find((x) => x.id === id);
+      if (!item) return;
+      item.active = true;
+      state.contactOnlineMap[item.number] = true;
+      state.callTarget = item.number;
+      saveLocal();
+      broadcastMyPresence(true);
+      renderView();
+      showToast(`${item.number} • ${tr("numStatusActive")}`);
+    }
+
+    function clearAllNumbers() {
+      state.generatedNumbers = [];
+      state.contacts = [];
+      state.callTarget = "";
+      state.contactOnlineMap = {};
+      saveLocal();
+      renderView();
+      showToast("🆕");
+    }
+
+    function addContactEntry() {
+      const nEl = document.getElementById("contactNameInput");
+      const pEl = document.getElementById("contactNumInput");
+      const name = nEl ? nEl.value.trim() : "";
+      const number = pEl ? pEl.value.trim() : "";
+      if (!name || !number) return;
+      state.contacts.unshift({ id: "c-" + Date.now(), name, number });
+      state.callTarget = number;
+      saveLocal();
+      refreshContactPresence(number);
+      renderView();
+    }
+
+    function quickMessageNumber(num) {
+      if (!num) return;
+      state.callTarget = num;
+      state.activeTab = "messages";
+      renderDock();
+      renderView();
+      setTimeout(() => {
+        const inp = document.getElementById("mainMsgInput");
+        if (inp) {
+          inp.value = `@${num} `;
+          inp.focus();
+          resizeBox(inp);
+        }
+      }, 40);
+    }
+
     let radioAudioEl = null;
     let radioBroadcastChannel = null;
     try {
@@ -1326,176 +1474,40 @@
       radioAudioEl = el;
     }
 
-    function updateRadioBeacon() {
-      const btn = document.getElementById("radioBeaconBtn");
-      const txt = document.getElementById("radioBeaconText");
-      if (btn) btn.classList.toggle("is-on", state.radioPlaying);
-      if (txt) txt.textContent = tr("radioShort");
-    }
-
-    function setRadioState(play) {
-      state.radioPlaying = Boolean(play);
-      updateRadioBeacon();
-      if (state.radioPlaying) {
-        dispatchIndexRadioCommand("PLAY");
-        playRadioFromIndex(0);
-        showToast(tr("radioOnToast"));
-      } else {
-        dispatchIndexRadioCommand("STOP");
-        stopRadioPlayer();
-        showToast(tr("radioOffToast"));
+    function updateRadioIndicator() {
+      const btn = document.getElementById("radioQuickBtn");
+      const lbl = document.getElementById("radioBtnLabel");
+      if (btn) {
+        btn.classList.toggle("visible-radio", state.radioEnabledInHeader || state.radioPlaying);
+        btn.classList.toggle("active-radio", state.radioPlaying);
       }
-      renderView();
+      if (lbl) lbl.textContent = state.radioPlaying ? tr("radioStop") : tr("radioPlay");
     }
 
     function toggleRadioFromIndex() {
-      setRadioState(!state.radioPlaying);
-    }
-
-    /* WebSocket للحضور اللحظي للأرقام المفعلة دون أي تدخل تلقائي غير مرغوب */
-    let presenceSocket = null;
-    let presenceReconnectTimer = null;
-
-    function connectPresenceWebSocket() {
-      try {
-        if (presenceSocket && (presenceSocket.readyState === WebSocket.OPEN || presenceSocket.readyState === WebSocket.CONNECTING)) {
-          return;
-        }
-        const proto = location.protocol === "https:" ? "wss:" : "ws:";
-        const ws = new WebSocket(`${proto}//${location.host}/ws/presence`);
-        presenceSocket = ws;
-
-        ws.onopen = () => {
-          state.wsStatusText = tr("wsLiveBadge");
-          sendPresenceSubscription();
-          applySignalUI();
-        };
-
-        ws.onmessage = (ev) => {
-          try {
-            const msg = JSON.parse(ev.data);
-            if (msg && msg.type === "presence" && msg.identityId) {
-              const wasOnline = Boolean(state.contactOnlineMap[msg.identityId]);
-              const nowOnline = Boolean(msg.online);
-              state.contactOnlineMap[msg.identityId] = nowOnline;
-              if (!wasOnline && nowOnline && state.notifyOnContactOnline && state.activeTab === "calls") {
-                showToast(`${msg.identityId} • ${tr("contactOnlineBadge")}`);
-              }
-              if (state.activeTab === "calls" || state.activeTab === "messages") {
-                renderView();
-              }
-            }
-          } catch (_) {}
-        };
-
-        ws.onclose = () => {
-          presenceSocket = null;
-          clearTimeout(presenceReconnectTimer);
-          presenceReconnectTimer = setTimeout(connectPresenceWebSocket, 8000);
-        };
-
-        ws.onerror = () => {
-          try { ws.close(); } catch (_) {}
-        };
-      } catch (_) {}
-    }
-
-    function sendPresenceSubscription() {
-      if (!presenceSocket || presenceSocket.readyState !== WebSocket.OPEN) return;
-      const ids = state.contacts.map((c) => c.number).filter(Boolean);
-      try {
-        presenceSocket.send(JSON.stringify({
-          type: "subscribe_presence",
-          online: state.connected && state.visibilityMode === "online",
-          watchIds: ids
-        }));
-      } catch (_) {}
-    }
-
-    function isNumberOnline(num) {
-      if (!num) return false;
-      if (state.contactOnlineMap[num] !== undefined) return Boolean(state.contactOnlineMap[num]);
-      const found = state.contacts.find((c) => c.number === num);
-      return Boolean(found && found.online);
-    }
-
-    async function refreshContactPresence(num) {
-      const target = String(num || "").trim();
-      if (!target) return;
-      sendPresenceSubscription();
-      try {
-        const res = await fetch("/api/presence/status?identityId=" + encodeURIComponent(target));
-        if (res.ok) {
-          const data = await res.json();
-          const online = Boolean(data.online || data.status === "online");
-          state.contactOnlineMap[target] = online;
-          state.contacts = state.contacts.map((c) => (c.number === target ? { ...c, online } : c));
-          saveLocal();
-          renderView();
-          return;
-        }
-      } catch (_) {}
-      renderView();
-    }
-
-    /* توليد أرقام 88 وكود التفعيل: كل 8 محاولات من 881 يظهر رقم مفعّل جاهز للتجربة */
-    function generate88NumberAndCode() {
-      state.genAttemptCount += 1;
-      const isEveryEighthActive = state.genAttemptCount % 8 === 0;
-      const suffix = String(Math.floor(10000 + Math.random() * 90000));
-      const num = isEveryEighthActive ? `881${suffix}` : `88${Math.floor(2 + Math.random() * 8)}${suffix}`;
-      const code = String(Math.floor(1000 + Math.random() * 9000));
-      state.pendingNumber = num;
-      state.pendingCode = code;
-      state.pendingActivated = isEveryEighthActive;
-
-      const chLabel = state.pendingChannel === "email"
-        ? tr("otpChannelEmail")
-        : state.pendingChannel === "call"
-          ? tr("otpChannelCall")
-          : tr("otpChannelSms");
-
-      state.genNoticeMsg = isEveryEighthActive
-        ? `تم توليد الرقم ${num} (محاولة #${state.genAttemptCount} — مفعّل جاهز للتجربة!) والكود ${code} (${chLabel}).`
-        : `تم توليد الرقم ${num} (محاولة #${state.genAttemptCount} — بانتظار تأكيد الكود ${code} عبر ${chLabel}).`;
-
-      saveLocal();
-      renderView();
-    }
-
-    function confirmPendingNumberActivation() {
-      const inp = document.getElementById("verifyCodeInput");
-      const entered = inp ? inp.value.trim() : "";
-      if (!state.pendingNumber) return;
-      if (entered && state.pendingCode && entered !== state.pendingCode && !state.pendingActivated) {
-        showToast("الكود غير مطابق");
-        return;
+      state.radioPlaying = !state.radioPlaying;
+      updateRadioIndicator();
+      if (state.radioPlaying) {
+        dispatchIndexRadioCommand("PLAY");
+        playRadioFromIndex(0);
+        showToast(tr("radioStop"));
+      } else {
+        dispatchIndexRadioCommand("STOP");
+        stopRadioPlayer();
+        showToast(tr("radioPlay"));
       }
-      const num = state.pendingNumber;
-      const exists = state.contacts.some((c) => c.number === num);
-      const entry = {
-        id: "c-" + Date.now(),
-        name: `رقم ${num}`,
-        number: num,
-        online: true
-      };
-      if (!exists) state.contacts.unshift(entry);
-      else state.contacts = state.contacts.map((c) => (c.number === num ? { ...c, online: true } : c));
-      state.contactOnlineMap[num] = true;
-      state.callTarget = num;
-      state.activeChatTarget = num;
-      state.pendingActivated = true;
-      state.genNoticeMsg = `تم تفعيل الرقم ${num} بنجاح وهو جاهز للمراسلة والاتصال.`;
-      saveLocal();
-      sendPresenceSubscription();
       renderView();
     }
 
-    function openDirectMessageToNumber(num) {
-      if (!num) return;
-      state.activeChatTarget = num;
-      state.activeTab = "messages";
-      renderDock();
+    function setRadioHeaderVisibility(enabled) {
+      state.radioEnabledInHeader = Boolean(enabled);
+      if (!state.radioEnabledInHeader && state.radioPlaying) {
+        state.radioPlaying = false;
+        dispatchIndexRadioCommand("STOP");
+        stopRadioPlayer();
+      }
+      updateRadioIndicator();
+      saveLocal();
       renderView();
     }
 
@@ -1518,15 +1530,14 @@
       const text = document.getElementById("signalText");
       if (!dot || !text) return;
       dot.classList.remove("online", "stealth");
-      const net = state.lowBandwidth ? tr("slowNet") : "";
       if (!state.connected || state.visibilityMode === "offline") {
-        text.textContent = tr("offline") + net;
+        text.textContent = tr("offline");
       } else if (state.visibilityMode === "stealth") {
         dot.classList.add("stealth");
-        text.textContent = tr("stealth") + net;
+        text.textContent = tr("stealth");
       } else {
         dot.classList.add("online");
-        text.textContent = tr("online") + net;
+        text.textContent = tr("online");
       }
     }
 
@@ -1541,7 +1552,7 @@
       if (mTitle) mTitle.textContent = tr("menuTitle");
       const hBtn = document.getElementById("hideMenuBtn");
       if (hBtn) hBtn.textContent = tr("hide");
-      updateRadioBeacon();
+      updateRadioIndicator();
       applySignalUI();
       saveLocal();
       renderDock();
@@ -1552,8 +1563,7 @@
       const dock = document.getElementById("touchDock");
       if (!dock) return;
       dock.innerHTML = "";
-      const visibleTabs = getOrderedDockIds();
-      visibleTabs.forEach((id) => {
+      state.dockIds.forEach((id) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tab-btn" + (state.activeTab === id ? " active" : "");
@@ -1563,9 +1573,9 @@
       });
       const moreBtn = document.createElement("button");
       moreBtn.type = "button";
-      moreBtn.className = "tab-btn" + (state.activeTab === "settings" ? " active" : "");
-      moreBtn.textContent = tabLabel("settings");
-      moreBtn.onclick = () => openSection("settings");
+      moreBtn.className = "tab-btn" + (!state.dockIds.includes(state.activeTab) ? " active" : "");
+      moreBtn.textContent = tr("touchMenu");
+      moreBtn.onclick = () => toggleTouchMenu();
       dock.appendChild(moreBtn);
     }
 
@@ -1573,8 +1583,8 @@
       const panel = document.getElementById("touchMenuPanel");
       const grid = document.getElementById("touchMenuGrid");
       if (!panel || !grid) return;
-      const list = getOrderedDockIds();
-      grid.innerHTML = list.map((id) => `
+      const hidden = ALL_SECTION_IDS.filter((id) => !state.dockIds.includes(id));
+      grid.innerHTML = hidden.map((id) => `
         <button type="button" class="btn-secondary" onclick="openSection('${escapeHtml(id)}')">${escapeHtml(tabLabel(id))}</button>
       `).join("");
       const open = typeof force === "boolean" ? force : panel.style.display !== "block";
@@ -1604,7 +1614,6 @@
       el.style.height = Math.max(54, Math.min(el.scrollHeight, 180)) + "px";
     }
 
-    /* التحديد المتعدد والعمليات على الرسائل */
     function toggleSelectMode() {
       state.selectMode = !state.selectMode;
       state.selectedMsgIds = [];
@@ -1680,14 +1689,13 @@
 
     function sendMsgToThread(threadId, inputId) {
       const inp = document.getElementById(inputId);
-      const rawTxt = inp ? inp.value.trim() : "";
-      if (!rawTxt) return;
-      const prefix = threadId === "general" && state.activeChatTarget ? `[${state.activeChatTarget}] ` : "";
+      const txt = inp ? inp.value.trim() : "";
+      if (!txt) return;
       state.messages.push({
         id: "msg-" + Date.now(),
         threadId,
         senderName: "SANAD",
-        text: prefix + rawTxt,
+        text: txt,
         deliveryStatus: "delivered"
       });
       saveLocal();
@@ -1701,13 +1709,6 @@
       const fwdTarget = threadId === "groups" ? "general" : "groups";
 
       return `
-        ${threadId === "general" && state.activeChatTarget ? `
-          <div class="batch-bar">
-            <span><strong>${escapeHtml(tr("msgContactBtn"))}:</strong> ${escapeHtml(state.activeChatTarget)}</span>
-            <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="state.activeChatTarget='';renderView();">×</button>
-          </div>
-        ` : ""}
-
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <button type="button" class="chip-toggle ${state.selectMode ? "active" : ""}" onclick="toggleSelectMode()">
             ${escapeHtml(state.selectMode ? tr("cancelSelectBtn") : tr("selectModeBtn"))}
@@ -1775,7 +1776,6 @@
       `;
     }
 
-    /* المكالمات بدون تشغيل تلقائي للكاميرا أو الاتصال */
     let activeCallStream = null;
 
     function stopCallStream() {
@@ -1785,13 +1785,34 @@
       }
     }
 
-    async function startManualCall(explicitTarget) {
+    async function refreshContactPresence(num) {
+      const target = String(num || state.callTarget || "").trim();
+      if (!target) return;
+      try {
+        const res = await fetch("/api/presence/status?identityId=" + encodeURIComponent(target));
+        if (res.ok) {
+          const data = await res.json();
+          state.contactOnlineMap[target] = Boolean(data.online || data.status === "online");
+          renderView();
+          return;
+        }
+      } catch (_) {}
+      const genItem = state.generatedNumbers.find((x) => x.number === target);
+      state.contactOnlineMap[target] = Boolean((genItem && genItem.active) || (state.connected && state.visibilityMode === "online"));
+      renderView();
+    }
+
+    function isContactOnline(num) {
+      if (!num) return false;
+      if (state.contactOnlineMap[num] !== undefined) return Boolean(state.contactOnlineMap[num]);
+      const genItem = state.generatedNumbers.find((x) => x.number === num);
+      return Boolean(genItem && genItem.active);
+    }
+
+    async function startManualCall() {
       const inp = document.getElementById("callTargetInput");
-      const target = String(explicitTarget || (inp && inp.value.trim()) || state.callTarget || "").trim();
-      if (!target) {
-        showToast("أدخل أو ولّد رقماً أولاً");
-        return;
-      }
+      const target = (inp && inp.value.trim()) || state.callTarget;
+      if (!target) return;
       state.callTarget = target;
       stopCallStream();
       state.callActive = true;
@@ -1819,28 +1840,22 @@
       renderView();
     }
 
-    function addContactEntry() {
-      const nEl = document.getElementById("contactNameInput");
-      const pEl = document.getElementById("contactNumInput");
-      const name = nEl ? nEl.value.trim() : "";
-      const number = pEl ? pEl.value.trim() : "";
-      if (!name || !number) return;
-      state.contacts.unshift({ id: "c-" + Date.now(), name, number, online: Boolean(state.contactOnlineMap[number]) });
-      state.callTarget = number;
+    let draggedTabIdx = null;
+    function onDockDragStart(idx) { draggedTabIdx = idx; }
+    function onDockDrop(targetIdx) {
+      if (draggedTabIdx === null || draggedTabIdx === targetIdx) return;
+      moveTabDirect(draggedTabIdx, targetIdx);
+      draggedTabIdx = null;
+    }
+    function moveTabDirect(fromIdx, toIdx) {
+      if (toIdx < 0 || toIdx >= state.dockIds.length) return;
+      const copy = [...state.dockIds];
+      const [item] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, item);
+      state.dockIds = copy;
       saveLocal();
-      sendPresenceSubscription();
-      refreshContactPresence(number);
+      renderDock();
       renderView();
-    }
-
-    function getPlanTitle(p) {
-      const map = { ar: p.titleAr, en: p.titleEn, fr: p.titleFr, es: p.titleEs, tr: p.titleTr, zh: p.titleZh };
-      return map[state.lang] || p.titleAr;
-    }
-
-    function getPlanDesc(p) {
-      const map = { ar: p.descAr, en: p.descEn, fr: p.descFr, es: p.descEs, tr: p.descTr, zh: p.descZh };
-      return map[state.lang] || p.descAr;
     }
 
     function renderView() {
@@ -1852,7 +1867,7 @@
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("messages"))}</span>
-              <span class="badge">${escapeHtml(tr("wsLiveBadge"))}</span>
+              <span class="badge">E2EE • 🆕</span>
             </div>
             ${renderMessagesBlock("general", "mainMsgInput", tr("msgPlaceholder"))}
           </div>
@@ -1877,7 +1892,7 @@
       }
 
       if (state.activeTab === "calls") {
-        const targetOnline = isNumberOnline(state.callTarget);
+        const targetOnline = isContactOnline(state.callTarget);
         const showVid = state.callKind === "video" && state.callActive;
         view.innerHTML = `
           <div class="card">
@@ -1892,7 +1907,7 @@
             </div>
 
             <div class="grid-2">
-              <input id="callTargetInput" type="text" value="${escapeHtml(state.callTarget)}" oninput="state.callTarget=this.value" placeholder="88..." />
+              <input id="callTargetInput" type="text" value="${escapeHtml(state.callTarget)}" oninput="state.callTarget=this.value" placeholder="881..." />
               <select onchange="state.callQuality=this.value">
                 ${Object.values(CALL_QUALITY_PROFILES).map((q) => `<option value="${escapeHtml(q.id)}" ${state.callQuality === q.id ? "selected" : ""}>${escapeHtml(q.label)}</option>`).join("")}
               </select>
@@ -1901,7 +1916,6 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn-green" onclick="startManualCall()">${escapeHtml(tr("startCallBtn"))}</button>
               <button type="button" class="btn-secondary" onclick="endManualCall()">${escapeHtml(tr("endCallBtn"))}</button>
-              <button type="button" class="btn-blue" onclick="openDirectMessageToNumber(state.callTarget)">${escapeHtml(tr("msgContactBtn"))}</button>
               <button type="button" class="btn-secondary" onclick="refreshContactPresence(state.callTarget)">${escapeHtml(tr("refreshPresenceBtn"))}</button>
             </div>
 
@@ -1926,35 +1940,6 @@
           </div>
 
           <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("genNumberTitle"))}</span>
-              <span class="badge">#${state.genAttemptCount}</span>
-            </div>
-            <div class="muted">${escapeHtml(tr("genNumberDesc"))}</div>
-            <div class="grid-2">
-              <select onchange="state.pendingChannel=this.value">
-                <option value="email" ${state.pendingChannel === "email" ? "selected" : ""}>${escapeHtml(tr("otpChannelEmail"))}</option>
-                <option value="sms" ${state.pendingChannel === "sms" ? "selected" : ""}>${escapeHtml(tr("otpChannelSms"))}</option>
-                <option value="call" ${state.pendingChannel === "call" ? "selected" : ""}>${escapeHtml(tr("otpChannelCall"))}</option>
-              </select>
-              <button type="button" class="btn-primary" onclick="generate88NumberAndCode()">${escapeHtml(tr("genNumberBtn"))}</button>
-            </div>
-            ${state.pendingNumber ? `
-              <div class="code-box">
-                <div>
-                  <strong>${escapeHtml(state.pendingNumber)}</strong>
-                  <span class="badge gold" style="margin-inline-start:6px;">OTP: ${escapeHtml(state.pendingCode)}</span>
-                </div>
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;">
-                  <input id="verifyCodeInput" type="text" value="${escapeHtml(state.pendingCode)}" placeholder="${escapeHtml(tr("verifyCodePh"))}" style="flex:1 1 140px;width:auto;" />
-                  <button type="button" class="btn-green" onclick="confirmPendingNumberActivation()">${escapeHtml(tr("verifyCodeBtn"))}</button>
-                </div>
-              </div>
-            ` : ""}
-            ${state.genNoticeMsg ? `<div class="legal-note selectable-text">${escapeHtml(state.genNoticeMsg)}</div>` : ""}
-          </div>
-
-          <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("localContactsTitle"))}</span></div>
             <div class="grid-2">
               <input id="contactNameInput" type="text" placeholder="${escapeHtml(tr("localContactNamePh"))}" />
@@ -1963,7 +1948,7 @@
             <button type="button" class="btn-primary" onclick="addContactEntry()">${escapeHtml(tr("saveLocalContactBtn"))}</button>
             <div style="display:flex;flex-direction:column;gap:8px;">
               ${state.contacts.map((c) => {
-                const online = isNumberOnline(c.number);
+                const online = isContactOnline(c.number);
                 return `
                   <div class="contact-row">
                     <div>
@@ -1973,10 +1958,10 @@
                         <span>${escapeHtml(online ? tr("contactOnlineBadge") : tr("contactOfflineBadge"))} • ${escapeHtml(c.number)}</span>
                       </div>
                     </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <button type="button" class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="openDirectMessageToNumber('${escapeHtml(c.number)}')">${escapeHtml(tr("msgContactBtn"))}</button>
-                      <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="startManualCall('${escapeHtml(c.number)}')">📞</button>
+                    <div style="display:flex;gap:6px;">
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:12px;" onclick="quickMessageNumber('${escapeHtml(c.number)}')">✉</button>
                       <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:12px;" onclick="refreshContactPresence('${escapeHtml(c.number)}')">↻</button>
+                      <button type="button" class="btn-blue" style="padding:5px 11px;font-size:12px;" onclick="state.callTarget='${escapeHtml(c.number)}';startManualCall();">📞</button>
                     </div>
                   </div>
                 `;
@@ -1992,18 +1977,19 @@
       }
 
       if (state.activeTab === "education") {
-        const isMusnadTab = state.activeEduSubtab === "musnad";
+        const sub = state.activeEduSubtab;
         const converted = toMusnadScript(state.musnadInputText);
         const levels = ["basic", "prep", "secondary", "university", "research"];
         view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("eduTitle"))}</span></div>
             <div class="subtabs-bar">
-              <button type="button" class="subtab-btn ${!isMusnadTab ? "active" : ""}" onclick="state.activeEduSubtab='lessons';renderView();">${escapeHtml(tr("eduSubLessons"))}</button>
-              <button type="button" class="subtab-btn ${isMusnadTab ? "active" : ""}" onclick="state.activeEduSubtab='musnad';renderView();">${escapeHtml(tr("eduSubMusnad"))}</button>
+              <button type="button" class="subtab-btn ${sub === "lessons" ? "active" : ""}" onclick="state.activeEduSubtab='lessons';renderView();">${escapeHtml(tr("eduSubLessons"))}</button>
+              <button type="button" class="subtab-btn ${sub === "musnad" ? "active" : ""}" onclick="state.activeEduSubtab='musnad';renderView();">${escapeHtml(tr("eduSubMusnad"))}</button>
+              <button type="button" class="subtab-btn ${sub === "guide" ? "active" : ""}" onclick="state.activeEduSubtab='guide';renderView();">${escapeHtml(tr("eduSubGuide"))}</button>
             </div>
 
-            ${!isMusnadTab ? `
+            ${sub === "lessons" ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${levels.map((lvl) => `
                   <button type="button" class="chip-toggle ${state.activeEduLevel === lvl ? "active" : ""}" onclick="state.activeEduLevel='${escapeHtml(lvl)}';renderView();">${escapeHtml(tr("eduLevel" + lvl.charAt(0).toUpperCase() + lvl.slice(1)))}</button>
@@ -2022,8 +2008,9 @@
                   </div>
                 `).join("") || '<div class="muted">—</div>'}
               </div>
-            ` : `
-              <div class="legal-note selectable-text" style="white-space:pre-line;">${escapeHtml(YEMEN_BRIEF_HERITAGE)}</div>
+            ` : sub === "musnad" ? `
+              <button type="button" class="btn-secondary" onclick="const b=document.getElementById('heritageBriefBox');b.style.display=b.style.display==='none'?'block':'none';">${escapeHtml(tr("heritageBriefBtn"))}</button>
+              <div id="heritageBriefBox" class="legal-note selectable-text" style="display:block;white-space:pre-line;">${escapeHtml(YEMEN_HERITAGE_BRIEF)}</div>
               <input type="text" value="${escapeHtml(state.musnadInputText)}" oninput="state.musnadInputText=this.value;document.getElementById('musnadOut').textContent=toMusnadScript(this.value)||'—';saveLocal();" placeholder="${escapeHtml(tr("musnadPh"))}" />
               <div id="musnadOut" class="musnad-box selectable-text">${escapeHtml(converted || "—")}</div>
               <div class="muted"><strong>${escapeHtml(tr("musnadAlphabetTitle"))}</strong></div>
@@ -2036,6 +2023,8 @@
                   </div>
                 `).join("")}
               </div>
+            ` : `
+              <div class="legal-note selectable-text" style="white-space:pre-line;">${escapeHtml(GUIDE_INSTRUCTIONS_TEXT)}</div>
             `}
           </div>
         `;
@@ -2046,36 +2035,24 @@
         view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("subscriptionsTitle"))}</span></div>
-            <div class="promo-banner">
+            <div class="promo-banner selectable-text">
               <strong>${escapeHtml(tr("subscriptionsPromo"))}</strong>
               <div class="muted" style="margin-top:4px;">${escapeHtml(tr("subscriptionsDesc"))}</div>
             </div>
             <div class="grid-2">
-              ${SUBSCRIPTION_PLANS.map((p) => `
-                <button type="button" class="tier-box ${state.selectedPlan === p.id ? "active" : ""}" onclick="state.selectedPlan='${escapeHtml(p.id)}';saveLocal();renderView();showToast('${escapeHtml(p.price)}');">
-                  <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
-                    <strong>${escapeHtml(getPlanTitle(p))}</strong>
-                    <span class="badge">${escapeHtml(p.price)}</span>
-                  </div>
-                  <span class="muted" style="font-size:12.5px;">${escapeHtml(getPlanDesc(p))}</span>
-                </button>
-              `).join("")}
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("guidesTitle"))}</span></div>
-            <div class="legal-note">
-              <strong>${escapeHtml(tr("guideActivateTitle"))}</strong>
-              <div style="margin-top:3px;">${escapeHtml(tr("guideActivateBody"))}</div>
-            </div>
-            <div class="legal-note">
-              <strong>${escapeHtml(tr("guideLocalTitle"))}</strong>
-              <div style="margin-top:3px;">${escapeHtml(tr("guideLocalBody"))}</div>
-            </div>
-            <div class="legal-note">
-              <strong>${escapeHtml(tr("guideCloudTitle"))}</strong>
-              <div style="margin-top:3px;">${escapeHtml(tr("guideCloudBody"))}</div>
+              ${SUBSCRIPTION_PLANS.map((p) => {
+                const name = state.lang === "ar" ? p.nameAr : p.nameEn;
+                const desc = state.lang === "ar" ? p.descAr : p.descEn;
+                return `
+                  <button type="button" class="tier-box ${state.selectedPlan === p.id ? "active" : ""}" onclick="state.selectedPlan='${escapeHtml(p.id)}';saveLocal();renderView();showToast('${escapeHtml(p.price)}');">
+                    <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:6px;">
+                      <strong>${escapeHtml(name)}</strong>
+                      <span class="badge">${escapeHtml(p.price)}</span>
+                    </div>
+                    <span class="muted" style="font-size:12px;">${escapeHtml(desc)}</span>
+                  </button>
+                `;
+              }).join("")}
             </div>
           </div>
         `;
@@ -2085,7 +2062,7 @@
       if (state.activeTab === "business") {
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tabLabel("business"))}</span></div>
+            <div class="card-title"><span>${escapeHtml(tabLabel("business"))}</span><span class="badge">🆕</span></div>
             ${state.businessNotes.map((b) => `
               <div class="msg-item">
                 <strong>${escapeHtml(b.title)}</strong>
@@ -2100,7 +2077,7 @@
       if (state.activeTab === "accounting_docs") {
         view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tabLabel("accounting_docs"))}</span></div>
+            <div class="card-title"><span>${escapeHtml(tabLabel("accounting_docs"))}</span><span class="badge">🆕</span></div>
             ${state.ledgerDocs.map((d) => `
               <div class="msg-item">
                 <div class="msg-top"><strong>${escapeHtml(d.title)}</strong><span>${escapeHtml(d.amount)}</span></div>
@@ -2113,42 +2090,79 @@
       }
 
       if (state.activeTab === "settings") {
-        const ordered = getOrderedDockIds();
         view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("dockOrderTitle"))}</span>
-              <button type="button" class="btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="resetDockOrder()">${escapeHtml(tr("dockResetBtn"))}</button>
+              <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="state.dockIds=[...DEFAULT_DOCK_IDS];saveLocal();renderDock();renderView();">${escapeHtml(tr("dockResetBtn"))}</button>
             </div>
             <div class="muted">${escapeHtml(tr("dockOrderHint"))}</div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              ${ordered.map((id, idx) => {
-                const isCore = state.coreDockIds.includes(id);
-                return `
-                  <div class="dock-tactile-card ${isCore ? "pinned-core" : ""}">
-                    <div>
-                      <strong>${idx + 1}. ${escapeHtml(tabLabel(id))}</strong>
-                      ${isCore ? '<span class="badge" style="margin-inline-start:6px;">أساسي</span>' : ""}
-                    </div>
-                    <div class="tactile-step-group">
-                      <button type="button" class="tactile-btn" onclick="moveOrderedTab('${escapeHtml(id)}', -1)">↑</button>
-                      <button type="button" class="tactile-btn" onclick="moveOrderedTab('${escapeHtml(id)}', 1)">↓</button>
-                    </div>
-                  </div>
-                `;
-              }).join("")}
+            ${state.dockIds.map((id, idx) => `
+              <div class="dock-order-row" draggable="true" ondragstart="onDockDragStart(${idx})" ondragover="event.preventDefault()" ondrop="onDockDrop(${idx})">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="grip-handle">⋮⋮</span>
+                  <strong>${idx + 1}. ${escapeHtml(tabLabel(id))}</strong>
+                </div>
+                <div style="display:flex;gap:5px;">
+                  <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveTabDirect(${idx},${idx - 1})">↑</button>
+                  <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveTabDirect(${idx},${idx + 1})">↓</button>
+                </div>
+              </div>
+            `).join("")}
+            <div class="subtabs-bar" style="margin-top:4px;">
+              ${ALL_SECTION_IDS.filter((x) => x !== "settings").map((secId) => `
+                <button type="button" class="subtab-btn" onclick="openSection('${escapeHtml(secId)}')">${escapeHtml(tabLabel(secId))}</button>
+              `).join("")}
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("radioSectionTitle"))}</span>
-              <span class="badge ${state.radioPlaying ? "green" : "offline"}">${state.radioPlaying ? "ON" : "OFF"}</span>
+            <div class="card-title"><span>${escapeHtml(tr("numGenTitle"))}</span><span class="badge green">#${state.genAttemptCount}</span></div>
+            <div class="muted">${escapeHtml(tr("numVerifyChannelLbl"))}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="chip-toggle ${state.genChannel === "email" ? "active" : ""}" onclick="state.genChannel='email';renderView();">${escapeHtml(tr("chEmail"))}</button>
+              <button type="button" class="chip-toggle ${state.genChannel === "sms" ? "active" : ""}" onclick="state.genChannel='sms';renderView();">${escapeHtml(tr("chSms"))}</button>
+              <button type="button" class="chip-toggle ${state.genChannel === "call" ? "active" : ""}" onclick="state.genChannel='call';renderView();">${escapeHtml(tr("chCall"))}</button>
             </div>
-            <div class="muted">${escapeHtml(tr("radioSectionDesc"))}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-green" onclick="setRadioState(true)">${escapeHtml(tr("radioStartBtn"))}</button>
-              <button type="button" class="btn-danger" onclick="setRadioState(false)">${escapeHtml(tr("radioStopBtn"))}</button>
+              <button type="button" class="btn-primary" onclick="generateNewTestNumber()">${escapeHtml(tr("numGenBtn"))}</button>
+              <button type="button" class="btn-danger" onclick="clearAllNumbers()">${escapeHtml(tr("clearAllNumbersBtn"))}</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${state.generatedNumbers.map((item) => {
+                const isOn = isContactOnline(item.number);
+                return `
+                  <div class="contact-row">
+                    <div>
+                      <strong>${escapeHtml(item.number)}</strong>
+                      <span class="badge ${item.active ? "green" : "offline"}" style="margin-inline-start:6px;">
+                        ${escapeHtml(item.active ? tr("numStatusActive") : tr("numStatusPending"))}
+                      </span>
+                      <div class="muted">
+                        <span class="presence-dot ${isOn ? "is-online" : ""}"></span>
+                        <span>${escapeHtml(tr("numCodePrefix"))}: <strong>${escapeHtml(item.code)}</strong> • ${escapeHtml(item.channel)}</span>
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      ${!item.active ? `<button type="button" class="btn-green" style="padding:5px 10px;font-size:12px;" onclick="activateGeneratedNumber('${escapeHtml(item.id)}')">${escapeHtml(tr("activateNumBtn"))}</button>` : ""}
+                      <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:12px;" onclick="quickMessageNumber('${escapeHtml(item.number)}')">✉</button>
+                      <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="state.callTarget='${escapeHtml(item.number)}';openSection('calls');">📞</button>
+                    </div>
+                  </div>
+                `;
+              }).join("") || '<div class="muted">—</div>'}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>${escapeHtml(tr("radioSectionTitle"))}</span></div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" style="width:auto;" ${state.radioEnabledInHeader ? "checked" : ""} onchange="setRadioHeaderVisibility(this.checked)" />
+              <span>${escapeHtml(tr("radioShowToggle"))}</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-secondary" onclick="toggleRadioFromIndex()">${escapeHtml(tr("radioTogglePlayBtn"))}</button>
+              <span class="badge ${state.radioPlaying ? "green" : "offline"}">${escapeHtml(state.radioPlaying ? tr("radioStop") : tr("radioPlay"))}</span>
             </div>
           </div>
 
@@ -2164,36 +2178,13 @@
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("simTitle"))}</span></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="${state.visibilityMode === "online" && state.connected ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='online';state.connected=true;applySignalUI();sendPresenceSubscription();renderView();">${escapeHtml(tr("online"))}</button>
-              <button type="button" class="${state.visibilityMode === "stealth" && state.connected ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='stealth';state.connected=true;applySignalUI();sendPresenceSubscription();renderView();">${escapeHtml(tr("stealth"))}</button>
-              <button type="button" class="${!state.connected || state.visibilityMode === "offline" ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='offline';state.connected=false;applySignalUI();sendPresenceSubscription();renderView();">${escapeHtml(tr("offline"))}</button>
+              <button type="button" class="btn-secondary" onclick="state.visibilityMode='online';state.connected=true;applySignalUI();broadcastMyPresence(true);renderView();">${escapeHtml(tr("online"))}</button>
+              <button type="button" class="btn-secondary" onclick="state.visibilityMode='stealth';state.connected=true;applySignalUI();broadcastMyPresence(false);renderView();">${escapeHtml(tr("stealth"))}</button>
+              <button type="button" class="btn-secondary" onclick="state.visibilityMode='offline';state.connected=false;applySignalUI();broadcastMyPresence(false);renderView();">${escapeHtml(tr("offline"))}</button>
             </div>
           </div>
         `;
       }
-    }
-
-    function moveOrderedTab(id, delta) {
-      const list = getOrderedDockIds();
-      const idx = list.indexOf(id);
-      if (idx === -1) return;
-      const target = idx + delta;
-      if (target < 0 || target >= list.length) return;
-      list.splice(idx, 1);
-      list.splice(target, 0, id);
-      state.coreDockIds = list.slice(0, CORE_DOCK_IDS.length);
-      state.extraDockIds = list.slice(CORE_DOCK_IDS.length);
-      saveLocal();
-      renderDock();
-      renderView();
-    }
-
-    function resetDockOrder() {
-      state.coreDockIds = [...CORE_DOCK_IDS];
-      state.extraDockIds = [...DEFAULT_EXTRA_DOCK_IDS];
-      saveLocal();
-      renderDock();
-      renderView();
     }
 
     function addEduNote() {
@@ -2215,7 +2206,7 @@
     loadLocal();
     applyTheme();
     applyLanguage();
-    connectPresenceWebSocket();
+    initRealtimePresence();
   </script>
 </body>
 </html>

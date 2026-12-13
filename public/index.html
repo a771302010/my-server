@@ -6,394 +6,217 @@
   <title>SANAD — المنظومة الرقمية الذكية</title>
   <style>
     :root {
-      --bg: #eef4f7;
+      --bg: #f1f6f9;
       --surface: #ffffff;
-      --surface-2: #e3eef4;
-      --border: rgba(12, 66, 84, 0.16);
-      --text: #091d28;
-      --muted: #3c5b6b;
-      --accent: #0b7a85;
-      --accent-hover: #086069;
-      --accent-soft: rgba(11, 122, 133, 0.13);
-      --accent-2: #176699;
-      --gold: #a66b0e;
-      --danger: #b83737;
-      --led-on: #159947;
-      --led-off: #c93838;
-      --shadow: 0 5px 18px rgba(9, 29, 40, 0.06);
+      --surface-2: #e6eff5;
+      --border: rgba(15, 58, 82, 0.15);
+      --text: #0b2230;
+      --muted: #466375;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --accent-soft: rgba(15, 118, 110, 0.12);
+      --blue: #155e75;
+      --up: #15803d;
+      --up-bg: rgba(21, 128, 61, 0.13);
+      --down: #b91c1c;
+      --down-bg: rgba(185, 28, 28, 0.13);
+      --spiritual-bg: #eef7f4;
+      --spiritual-border: rgba(15, 118, 110, 0.25);
+      --shadow: 0 4px 16px rgba(11, 34, 48, 0.06);
       --font: "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+
     body.theme-dark {
-      --bg: #070e14;
-      --surface: #0e1923;
-      --surface-2: #152534;
-      --border: rgba(82, 192, 206, 0.18);
-      --text: #eef6f9;
-      --muted: #93aebd;
-      --accent: #21a8b5;
-      --accent-hover: #2bc5d4;
-      --accent-soft: rgba(33, 168, 181, 0.18);
-      --accent-2: #4da6df;
-      --gold: #e6ae47;
-      --danger: #e56a6a;
-      --led-on: #24c462;
-      --led-off: #e05252;
-      --shadow: 0 6px 22px rgba(0, 0, 0, 0.38);
+      --bg: #081218;
+      --surface: #0f1d26;
+      --surface-2: #172b38;
+      --border: rgba(56, 189, 248, 0.18);
+      --text: #edf6fa;
+      --muted: #94b0c2;
+      --accent: #2dd4bf;
+      --accent-hover: #5eead4;
+      --accent-soft: rgba(45, 212, 191, 0.16);
+      --blue: #38bdf8;
+      --up: #4ade80;
+      --up-bg: rgba(74, 222, 128, 0.15);
+      --down: #f87171;
+      --down-bg: rgba(248, 113, 113, 0.15);
+      --spiritual-bg: #0d2220;
+      --spiritual-border: rgba(45, 212, 191, 0.26);
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
     }
+
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
     html, body {
-      margin: 0; padding: 0; background: var(--bg); color: var(--text);
-      font-family: var(--font); font-size: 15px; line-height: 1.6; min-height: 100dvh;
-      overflow-x: hidden; transition: background-color 0.22s ease, color 0.22s ease;
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: var(--font); font-size: 15px; line-height: 1.65;
+      min-height: 100dvh; overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
+
     .app-shell {
-      width: 100%; max-width: 820px; margin: 0 auto; min-height: 100dvh;
-      display: flex; flex-direction: column; padding-bottom: 106px;
+      width: 100%; max-width: 840px; margin: 0 auto;
+      min-height: 100dvh; display: flex; flex-direction: column;
+      padding-bottom: 92px;
     }
+
     .topbar {
-      position: sticky; top: 0; z-index: 20; background: var(--surface);
-      border-bottom: 1px solid var(--border); box-shadow: var(--shadow);
-      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    }
-    .brand-group { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .brand-title { font-weight: 900; font-size: 16.5px; color: var(--accent); letter-spacing: 0.4px; }
-    .signal-pill {
-      display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700;
-      padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
-    .dot.online { background: var(--led-on); box-shadow: 0 0 7px var(--led-on); }
-    .dot.stealth { background: var(--gold); box-shadow: 0 0 7px var(--gold); }
-    .top-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-    .pill-btn {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    .pill-btn.active-radio { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-    .radio-led {
-      width: 8px; height: 8px; border-radius: 50%; background: var(--led-off);
-    }
-    .pill-btn.active-radio .radio-led {
-      background: #4ef088; box-shadow: 0 0 7px #4ef088;
+      position: sticky; top: 0; z-index: 25;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow); padding: 8px 12px;
+      display: flex; flex-direction: column; gap: 8px;
     }
 
-    .instant-strip {
-      display: flex; align-items: center; gap: 6px; overflow-x: auto;
-      padding: 7px 12px; background: var(--surface); border-bottom: 1px solid var(--border);
-      scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    }
-    .instant-strip::-webkit-scrollbar { display: none; }
-    .jump-chip {
-      flex: 0 0 auto; padding: 5px 11px; border-radius: 999px;
-      font-size: 12px; font-weight: 800; background: var(--surface-2);
-      color: var(--text); border: 1px solid var(--border); white-space: nowrap;
-    }
-    .jump-chip.active {
-      background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+    .topbar-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap;
     }
 
-    select, input, textarea, button { font-family: var(--font); font-size: 14px; }
-    select, input, textarea {
+    .brand-group { display: flex; align-items: center; gap: 8px; }
+    .brand-title { font-weight: 900; font-size: 17px; color: var(--accent); letter-spacing: 0.5px; }
+
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    }
+    .status-pill.online { background: var(--up-bg); color: var(--up); border-color: rgba(21, 128, 61, 0.3); }
+    .status-pill.offline { background: var(--down-bg); color: var(--down); border-color: rgba(185, 28, 28, 0.28); }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--down); }
+    .status-pill.online .dot { background: var(--up); }
+
+    .radio-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      cursor: pointer; border: 1.5px solid transparent;
+    }
+    .radio-btn.on { background: var(--up); color: #ffffff; }
+    .radio-btn.off { background: var(--down); color: #ffffff; }
+    .radio-led { width: 8px; height: 8px; border-radius: 50%; background: #ffffff; }
+
+    .search-lang-row { display: flex; align-items: center; gap: 8px; }
+
+    input, select, textarea, button { font-family: var(--font); font-size: 14px; }
+    input, select, textarea {
       width: 100%; background: var(--surface-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; outline: none;
-      user-select: text; -webkit-user-select: text;
     }
-    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
-    button { cursor: pointer; border: none; border-radius: 12px; padding: 9px 13px; font-weight: 700; transition: transform 0.12s ease, background-color 0.2s ease; }
-    button:active { transform: scale(0.97); }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); background: var(--surface); }
+
+    button {
+      cursor: pointer; border: none; border-radius: 12px; padding: 9px 14px;
+      font-weight: 800; transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+
     .btn-primary { background: var(--accent); color: #ffffff; }
+    .btn-blue { background: var(--blue); color: #ffffff; }
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .btn-blue { background: var(--accent-2); color: #ffffff; }
 
-    .switch-pair {
-      display: inline-flex; align-items: center; gap: 6px;
-    }
-    .led-btn {
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
-      border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
-    }
-    .led-btn.on.is-active {
-      background: var(--led-on); color: #ffffff; border-color: var(--led-on);
-    }
-    .led-btn.off.is-active {
-      background: var(--led-off); color: #ffffff; border-color: var(--led-off);
-    }
+    .main-view { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
 
-    .main-view {
-      flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 12px;
-      touch-action: pan-y; will-change: transform, opacity;
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
-    }
-    .main-view.dragging { transition: none; }
-    .swipe-hint-banner {
-      display: none; align-items: center; justify-content: center; gap: 6px;
-      background: var(--accent); color: #ffffff; font-size: 12px; font-weight: 800;
-      padding: 5px 12px; border-radius: 999px; align-self: center;
-      box-shadow: var(--shadow);
-    }
     .card {
-      background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
-      border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 14px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 10px;
     }
-    .selectable-text { user-select: text; -webkit-user-select: text; }
-    .e2ee-note {
-      font-size: 11.5px; color: var(--accent); font-weight: 700; padding: 4px 10px;
-      border-radius: 999px; background: var(--accent-soft); align-self: flex-start;
+
+    .spiritual-card {
+      background: var(--spiritual-bg); border: 1.5px solid var(--spiritual-border);
+      border-radius: 18px; padding: 14px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 10px;
     }
-    .legal-note {
-      font-size: 11.5px; color: var(--muted); background: var(--surface-2);
-      border-inline-start: 3px solid var(--accent); padding: 8px 11px; border-radius: 10px;
+
+    .card-title {
+      font-weight: 800; font-size: 15.5px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap;
     }
-    .promo-banner {
-      background: var(--accent-soft); border: 1px solid var(--border);
-      border-radius: 14px; padding: 12px 14px;
-    }
-    .card-title { font-weight: 800; font-size: 15.5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
     .muted { color: var(--muted); font-size: 13px; }
     .badge {
-      display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-      background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800; background: var(--accent-soft); color: var(--accent);
     }
-    .badge.gold { background: rgba(166, 107, 14, 0.16); color: var(--gold); }
 
-    .msg-list { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; }
-    .msg-item {
-      background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 14px; padding: 11px 13px; cursor: pointer;
-    }
-    .msg-item.pinned { border-color: var(--gold); }
-    .msg-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .msg-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); margin-top: 7px; gap: 8px; flex-wrap: wrap; }
-    .msg-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 9px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
-    .tier-box {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px; display: flex; flex-direction: column; gap: 4px; text-align: start;
-    }
-    .tier-box.active { border-color: var(--accent); background: var(--accent-soft); }
 
-    .composer-rect {
-      background: var(--surface-2); border: 1.5px solid var(--border);
-      border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .composer-rect:focus-within {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-    textarea.rect-box {
-      width: 100%; min-height: 54px; max-height: 190px; height: 54px;
-      background: transparent; border: none; border-radius: 8px;
-      padding: 2px 4px; resize: none; overflow-y: auto;
-      font-size: 15px; line-height: 1.6; color: var(--text);
-    }
-    textarea.rect-box:focus { border: none; }
-    .composer-toolbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      border-top: 1px solid var(--border); padding-top: 7px; flex-wrap: wrap;
-    }
-    .toolbar-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .icon-btn {
-      flex: 0 0 auto; width: 36px; height: 36px; padding: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      border-radius: 10px; font-size: 16px;
-    }
-    .icon-btn.recording {
-      background: rgba(184, 55, 55, 0.18); border-color: var(--danger); color: var(--danger);
-    }
-    .chip-toggle {
-      padding: 5px 9px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
-      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
-    }
-    .chip-toggle.active {
-      background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
+    .list-box { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; }
+    .row-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     }
 
-    .touch-menu-panel {
-      position: fixed; bottom: 76px; left: 10px; right: 10px; max-width: 800px; margin: 0 auto;
-      z-index: 35; background: var(--surface); border: 1px solid var(--border);
-      border-radius: 18px; padding: 13px; display: none; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+    .ticker-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      cursor: pointer; border: 1px solid transparent;
     }
-    .touch-menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
-    .touch-dock-wrap {
+    .ticker-chip.up { background: var(--up-bg); color: var(--up); border-color: rgba(21, 128, 61, 0.28); }
+    .ticker-chip.down { background: var(--down-bg); color: var(--down); border-color: rgba(185, 28, 28, 0.28); }
+
+    video.call-video {
+      width: 100%; max-width: 320px; aspect-ratio: 9 / 16; max-height: 360px;
+      object-fit: cover; border-radius: 16px; margin: 0 auto;
+      background: var(--surface-2); border: 2px solid var(--accent);
+    }
+
+    .bottom-dock {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
       background: var(--surface); border-top: 1px solid var(--border);
-      padding: 10px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-      width: 100%;
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -4px 16px rgba(11, 34, 48, 0.08);
     }
-    .touch-dock {
-      max-width: 820px; width: 100%; margin: 0 auto; display: flex; gap: 7px;
-      overflow-x: auto; overflow-y: visible; -webkit-overflow-scrolling: touch;
-      scrollbar-width: none; padding-top: 4px;
+
+    .dock-grid {
+      max-width: 840px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
     }
-    .touch-dock::-webkit-scrollbar { display: none; }
-    .tab-btn {
-      position: relative; flex: 0 0 auto; padding: 8px 13px; border-radius: 999px;
-      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-      font-size: 12.5px; font-weight: 700; white-space: nowrap;
+
+    .dock-btn {
+      background: transparent; color: var(--muted); border-radius: 12px;
+      padding: 6px 2px; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 2px; font-size: 11px; font-weight: 800; line-height: 1.25;
     }
-    .tab-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
-    .notif-badge {
-      position: absolute; top: -6px; inset-inline-end: -3px;
-      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-      background: var(--danger); color: #ffffff; font-size: 10.5px; font-weight: 800;
-      display: inline-flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-    }
+    .dock-btn.active { background: var(--accent-soft); color: var(--accent); }
+    .dock-icon { font-size: 16px; }
+
     .toast {
       position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
       background: var(--surface); border: 1.5px solid var(--accent); color: var(--text);
-      padding: 7px 15px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      padding: 7px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
       box-shadow: var(--shadow); z-index: 50; display: none;
-    }
-    .call-stage-916 {
-      position: relative;
-      width: 100%;
-      max-width: 340px;
-      aspect-ratio: 9 / 16;
-      max-height: 480px;
-      margin: 0 auto;
-      border-radius: 22px;
-      overflow: hidden;
-      background: linear-gradient(160deg, #0c3949 0%, #13586c 55%, #092633 100%);
-      border: 2px solid var(--accent);
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 14px;
-      color: #ffffff;
-    }
-    video.call-preview-916 {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      z-index: 1;
-    }
-    .call-stage-overlay {
-      position: relative;
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      height: 100%;
-      pointer-events: none;
-    }
-    .call-stage-pill {
-      align-self: flex-start;
-      background: rgba(9, 29, 40, 0.68);
-      backdrop-filter: blur(6px);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 800;
-    }
-    .call-stage-center {
-      text-align: center;
-      background: rgba(9, 29, 40, 0.58);
-      backdrop-filter: blur(6px);
-      padding: 12px 14px;
-      border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-    }
-    .call-mode-bar {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .call-mode-btn {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      padding: 10px 12px;
-      border-radius: 14px;
-      font-weight: 800;
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1.5px solid var(--border);
-    }
-    .call-mode-btn.selected {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
-    .dock-order-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px 10px;
-    }
-    .musnad-box {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 12px;
-      font-size: 21px;
-      letter-spacing: 2px;
-      word-break: break-word;
-    }
-    .musnad-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-      gap: 6px;
-    }
-    .musnad-tile {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 7px 6px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .musnad-glyph {
-      font-size: 19px;
-      font-weight: 800;
-      color: var(--accent);
-      line-height: 1.2;
-    }
-    .product-card {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 11px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand-group">
-        <span class="brand-title">SANAD</span>
-        <span class="signal-pill" id="signalBadge">
-          <span class="dot" id="signalDot"></span>
-          <span id="signalText">غير متصل</span>
-        </span>
+      <div class="topbar-row">
+        <div class="brand-group">
+          <span class="brand-title">SANAD</span>
+          <button type="button" id="presenceBtn" class="status-pill online" onclick="toggleSelfOnline()">
+            <span class="dot"></span>
+            <span id="presenceLabel">متصل الآن</span>
+          </button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="radioBtn" class="radio-btn off" onclick="toggleRadio()">
+            <span class="radio-led"></span>
+            <span id="radioLabel">راديو سند • إيقاف</span>
+          </button>
+          <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="toggleTheme()" id="themeBtn">المظهر</button>
+        </div>
       </div>
-      <div class="top-actions">
-        <button type="button" class="pill-btn" id="radioQuickBtn" onclick="toggleRadioQuick()">
-          <span class="radio-led"></span>
-          <span id="radioBtnLabel">راديو سند • تشغيل</span>
-        </button>
-        <button type="button" class="pill-btn" id="shareTopBtn" onclick="sharePlatform()">مشاركة</button>
-        <select id="langSelect" aria-label="Language" style="width:auto;padding:5px 8px;border-radius:999px;font-size:12px;">
+
+      <div class="search-lang-row">
+        <input type="search" id="searchInput" oninput="state.searchQuery=this.value.trim();renderView();" placeholder="بحث سريع في الرسائل والجهات والبورصة والخدمات..." />
+        <select id="langSelect" aria-label="Language" style="width:auto;padding:7px 10px;font-size:12.5px;font-weight:800;" onchange="setLanguage(this.value)">
           <option value="ar">العربية</option>
           <option value="en">English</option>
           <option value="fr">Français</option>
@@ -404,1983 +227,596 @@
       </div>
     </header>
 
-    <div class="instant-strip" id="instantJumpStrip" aria-label="Quick Section Jump"></div>
-
-    <div class="toast" id="toastBox"></div>
-    <main class="main-view" id="mainView"></main>
+    <div id="toast" class="toast"></div>
+    <main id="mainView" class="main-view"></main>
   </div>
 
-  <div class="touch-menu-panel" id="touchMenuPanel">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:13.5px;" id="touchMenuTitle">قائمة الأقسام باللمس</strong>
-      <button type="button" class="btn-secondary" id="hideMenuBtn" style="padding:3px 9px;font-size:12px;" onclick="toggleTouchMenu(false)">إخفاء</button>
-    </div>
-    <div class="touch-menu-grid" id="touchMenuGrid"></div>
-  </div>
-
-  <nav class="touch-dock-wrap" aria-label="SANAD Navigation Dock">
-    <div class="touch-dock" id="touchDock"></div>
+  <nav class="bottom-dock" aria-label="التنقل الرئيسي">
+    <div id="dockGrid" class="dock-grid"></div>
   </nav>
 
   <script>
-    const MIC_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`;
-    const CAM_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
-    const STOP_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
-
-    const ROOT_RADIO_TRACKS = [
-      "./radio-1.mp3",
-      "./radio-2.mp3",
-      "./radio.mp3",
-      "./sanad-radio.mp3"
-    ];
-
-    const MUSNAD_ALPHABET = [
-      { ar: "ا / أ / إ / آ", name: "ألف", glyph: "𐩠" },
-      { ar: "ب", name: "باء", glyph: "𐩨" },
-      { ar: "ت", name: "تاء", glyph: "𐩩" },
-      { ar: "ث", name: "ثاء", glyph: "𐩻" },
-      { ar: "ج", name: "جيم", glyph: "𐩴" },
-      { ar: "ح", name: "حاء", glyph: "𐩢" },
-      { ar: "خ", name: "خاء", glyph: "𐩭" },
-      { ar: "د", name: "دال", glyph: "𐩵" },
-      { ar: "ذ", name: "ذال", glyph: "𐩹" },
-      { ar: "ر", name: "راء", glyph: "𐩧" },
-      { ar: "ز", name: "زاي", glyph: "𐩸" },
-      { ar: "س", name: "سين", glyph: "𐩯" },
-      { ar: "ش", name: "شين", glyph: "𐩪" },
-      { ar: "ص", name: "صاد", glyph: "𐩮" },
-      { ar: "ض", name: "ضاد", glyph: "𐩲" },
-      { ar: "ط", name: "طاء", glyph: "𐩷" },
-      { ar: "ظ", name: "ظاء", glyph: "𐩼" },
-      { ar: "ع", name: "عين", glyph: "𐩲" },
-      { ar: "غ", name: "غين", glyph: "𐩶" },
-      { ar: "ف", name: "فاء", glyph: "𐩰" },
-      { ar: "ق", name: "قاف", glyph: "𐩤" },
-      { ar: "ك", name: "كاف", glyph: "𐩫" },
-      { ar: "ل", name: "لام", glyph: "𐩡" },
-      { ar: "م", name: "ميم", glyph: "𐩣" },
-      { ar: "ن", name: "نون", glyph: "𐩬" },
-      { ar: "هـ / ة", name: "هاء", glyph: "𐩠" },
-      { ar: "و", name: "واو", glyph: "𐩥" },
-      { ar: "ي / ى", name: "ياء", glyph: "𐩺" }
-    ];
-
-    const MUSNAD_MAP = {
-      "ا": "𐩠", "أ": "𐩠", "إ": "𐩠", "آ": "𐩠", "ى": "𐩺",
-      "ب": "𐩨", "ت": "𐩩", "ث": "𐩻", "ج": "𐩴", "ح": "𐩢", "خ": "𐩭",
-      "د": "𐩵", "ذ": "𐩹", "ر": "𐩧", "ز": "𐩸", "س": "𐩯",
-      "ش": "𐩪", "ص": "𐩮", "ض": "𐩲", "ط": "𐩷", "ظ": "𐩼",
-      "ع": "𐩲", "غ": "𐩶", "ف": "𐩰", "ق": "𐩤",
-      "ك": "𐩫", "ل": "𐩡", "م": "𐩣", "ن": "𐩬", "ه": "𐩠",
-      "ة": "𐩠", "و": "𐩥", "ي": "𐩺"
-    };
-
-    const MUSNAD_HERITAGE_TEXT = `نبذة عن خط المسند والحضارة اليمنية القديمة:
-يُعدّ خط المسند (الخط العربي الجنوبي القديم) أحد أبرز أنظمة الكتابة الأبجدية التاريخية في الجزيرة العربية، وقد دوّنت به نقوش الحضارات اليمنية القديمة (سبأ، معين، قتبان، حضرموت، وحمأ) على الحجر والبرونز والخشب.
-• خصائص الحروف: يكتب غالباً من اليمين إلى اليسار (وأحياناً بأسلوب المحراث المتعاقب)، وتتميز حروفه بالاستقامة والهندسية الواضحة والفصل بين الكلمات بعلامة فاصلة رأسية أو خطية.
-• المضمون التاريخي والآثار: وثّقت نقوش المسند القوانين، عقود الري والسدود (مثل سد مأرب)، البعثات التجارية، والآثار العمرانية والزراعية، مما يجعله مرجعاً علمياً وتاريخياً يربط الطالب والباحث بجذور الحضارة القديمة.`;
-
-    function escapeHtml(val) {
-      return String(val ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    }
-
-    function toMusnadScript(text) {
-      const clean = String(text || "").trim();
-      if (!clean) return "";
-      return Array.from(clean).map((ch) => {
-        if (ch === " ") return " / ";
-        return MUSNAD_MAP[ch] || ch;
-      }).join("");
-    }
-
-    const I18N = {
+    const LANGS = {
       ar: {
-        offline: "غير متصل", stealth: "مخفي", online: "متصل", slowNet: " • شبكة خفيفة",
-        radioPlay: "راديو سند • تشغيل", radioStop: "راديو سند • إيقاف",
-        share: "مشاركة", touchMenu: "قائمة الأقسام", menuTitle: "قائمة الأقسام باللمس", hide: "إخفاء",
-        copyBtn: "نسخ", copiedToast: "تم النسخ",
-        issueDoc: "إصدار وقفل المستند",
-        exportJson: "تصدير JSON",
-        exportPdf: "تقرير PDF",
-        aiAutoFill: "إدخال تلقائي ذكي",
-        addItemBtn: "إضافة صنف للمخزون",
-        addFamilyReqBtn: "حفظ قائمة المنزل والأسرة",
-        exportHouseholdPdfBtn: "تصدير القائمة PDF / ورقة طلب",
-        shareHouseholdBtn: "مشاركة القائمة",
-        householdTitle: "قائمة المنزل والأسرة والمقاضي",
-        householdDesc: "تبويب مخصص للأسرة والمنزل والمقاضي داخل قسم الأعمال دون أن يطغى على الخدمات التجارية والتنقل والرحلات.",
-        householdNamePh: "عنوان القائمة أو المنزل (مثال: قائمة الأسرة)",
-        householdByPh: "المرسل / المرسل إليه (مثال: الأسرة)",
-        householdItemsPh: "اكتب نواقص المنزل أو المقاضي أو الخضروات (مثال: خضروات طازجة، أرز، زيت، خبز، مستلزمات منزلية)...",
-        updateStatusBtn: "تحديث حالة القائمة",
-        inventoryTitle: "المخزون والمنتجات والمتجر",
-        invValuePrefix: "قيمة المخزون",
-        invNamePh: "اسم المنتج أو الصنف",
-        invQtyPh: "الكمية المتاحة",
-        invPricePh: "سعر الوحدة",
-        marketplaceTitle: "سوق المنتجات بالعمولات وآلية البيع والطلب",
-        marketplaceDesc: "يُتيح للتاجر نشر المنتج وتحديد السعر ونسبة العمولة، وللمشتري إرسال طلب شراء موثّق محاسبياً مع احتساب العمولة بوضوح.",
-        mktSellerPh: "اسم التاجر أو المتجر",
-        mktProductPh: "اسم المنتج المعروض للتسويق",
-        mktPricePh: "السعر (USD)",
-        mktCommPh: "نسبة العمولة % (مثال: 5)",
-        mktDescPh: "وصف المنتج وشروط التسليم أو التوصيل...",
-        mktPublishBtn: "نشر المنتج في السوق",
-        mktOrderBtn: "إرسال طلب شراء",
-        marketsTitle: "البورصة والأسواق والسلع",
-        marketsItems: "النفط الخام • الذهب • القمح • اليوريا • البوليمرات والمواد الخام",
-        mobilityTitle: "الرحلات الجوية والطيران والحج والعمرة والتوصيل",
-        mobTypeFlight: "رحلة جوية وطيران",
-        mobTypeHajj: "حج",
-        mobTypeUmrah: "عمرة",
-        mobTypeRide: "تنقل وتوصيل سَنَد (سيارات وطلبات)",
-        mobFromPh: "من (مدينة / مطار / نقطة انطلاق)",
-        mobToPh: "إلى (مدينة / مطار / سوبر ماركت أو وجهة)",
-        mobNotesPh: "ملاحظات الرحلة أو العمرة أو طلب التوصيل",
-        mobSendBtn: "تأكيد وحفظ طلب الرحلة / التوصيل",
-        faxTitle: "المراسلات والوثائق الرسمية",
-        faxToPh: "رقم المستلم (مثال: SN1-...)",
-        faxSubjectPh: "موضوع المراسلة",
-        faxFilePh: "اسم الملف أو المستند",
-        faxSendBtn: "إرسال الوثيقة",
-        voiceCallBtn: "مكالمة صوتية",
-        videoCallBtn: "مكالمة فيديو (9:16)",
-        groupCallBtn: "مكالمة جماعية",
-        roomCallBtn: "مكالمة غرفة مغلقة",
-        liveRelayBtn: "بث / إرسال مباشر للغرفة",
-        startCallBtn: "بدء المكالمة",
-        recordCallBtn: "تسجيل المكالمة",
-        stopRecordBtn: "إيقاف التسجيل",
-        endCallBtn: "إنهاء المكالمة",
-        callStartedStatus: "المكالمة نشطة الآن",
-        callEndedStatus: "تم إنهاء المكالمة",
-        callRecordingOn: "جاري تسجيل المكالمة وحفظها بأمان",
-        callRecordingOff: "تم حفظ تسجيل المكالمة",
-        consultDoctorBtn: "استشارة طبيب",
-        consultLawyerBtn: "المحامي المسند",
-        consultCommercialBtn: "استشارات تجارية ومالية",
-        consultLegalNote: "تنويه مهني: الاستشارات الذكية أداة تنظيم وصياغة وتوجيه معلوماتية ولا تغني عن الطبيب أو المحامي أو المستشار المرخّص.",
-        consultLegalDesc: "المحامي المسند: تنظيم وقائع القضية، العقود، المطالبات والمديونيات، وحقوق الأطراف مع إعداد نقاط جاهزة للعرض القانوني.",
-        consultCommDesc: "الاستشارات التجارية والمالية والمهنية: تحليل الصفقات، شروط التجارة الدولية، التسعير، ومراجعة كشوف الحساب والمخزون.",
-        consultDetailsPh: "اشرح التفاصيل والوقائع بوضوح ليساعدك النظام في ترتيب النقاط والخيارات...",
-        sendConsultBtn: "إرسال الاستشارة",
-        eduTitle: "قسم التعليم — أستاذ سند وحروف المسند",
-        eduDesc: "مساعدة الطلاب والباحثين وتنظيم جدول الحروف المسندية للطلاب مع نبذة تاريخية عن الحضارة اليمنية القديمة والآثار.",
-        eduLevelBasic: "المرحلة الأساسية",
-        eduLevelPrep: "المرحلة الإعدادية",
-        eduLevelSec: "المرحلة الثانوية",
-        eduLevelUni: "المرحلة الجامعية",
-        eduLevelResearch: "البحوث العلمية",
-        eduTopicPh: "عنوان الدرس أو المادة أو موضوع البحث...",
-        eduPromptPh: "اكتب سؤالك الدراسي أو خطة البحث أو النقاط المطلوب شرحها وتبسيطها...",
-        eduSubmitBtn: "إعداد الشرح / خطة البحث",
-        musnadTitle: "حروف المسند ونبذة الحضارة اليمنية القديمة",
-        musnadPh: "اكتب نصاً عربياً لتحويله إلى حروف المسند...",
-        musnadHeritageBtn: "إدراج نبذة الحضارة اليمنية القديمة والآثار",
-        musnadAlphabetTitle: "جدول حروف المسند للطلاب",
-        docLegalNote: "يتم الحفظ الافتراضي داخل جهاز المستخدم الشخصي، ولا يتم الحفظ السحابي إلا بعد سداد الرسوم المقررة للفئة. المنظومة أداة توثيق ومحاسبة إلكترونية وليست وسيطاً مالياً يحتجز الأموال.",
-        aiDocPromptPh: "إدخال ذكي: مثل فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150 أو توريد بضاعة",
-        docAmountPh: "المبلغ أو القيمة (مثال: 500)",
-        docIssuerPh: "الطرف الأول / الصندوق (مثال: SND-100-8821)",
-        docCounterPh: "الطرف الثاني / اسم العميل (مثال: عميل / SND-204-5519)",
-        docCurrencyPh: "العملة (USD / SAR / EUR)",
-        docIncotermPh: "البيان / الحركة / شرط التسليم",
-        approveDocBtn: "اعتماد",
-        payDocBtn: "سداد",
-        creditDocBtn: "خصم/مرتجع",
-        refundDocBtn: "استرداد",
-        voiceRecStart: "جاري التسجيل الصوتي... اضغط للإيقاف عند الانتهاء",
-        voiceRecReady: "تم تجهيز المقطع الصوتي بنجاح",
-        voiceRecErr: "تعذر الوصول إلى الميكروفون أو تم رفض الإذن",
-        dockOrderTitle: "ترتيب وتحريك التبويبات",
-        dockResetBtn: "استعادة الترتيب الافتراضي",
-        themeTitle: "المظهر وراحة العين",
-        themeAuto: "تلقائي (ليل/نهار)",
-        themeLight: "نهاري مريح",
-        themeDark: "ليلي",
-        simTitle: "الشريحة والهوية الرقمية",
-        weatherPrayerTitle: "الطقس ومواقيت الصلاة",
-        supportTitle: "الدعم والمساعدة",
-        msgPlaceholder: "اكتب رسالتك هنا...",
-        groupPlaceholder: "اكتب رسالة للمجموعة أو القناة...",
-        aiPlaceholder: "اسأل سَنَد الذكي أو الصق نصاً للتحليل والترتيب...",
-        tiersBannerTitle: "باقات سَنَد الذكية — حفظ محلي مجاني وحفظ سحابي برسوم فئوية واضحة",
-        tiersBannerDesc: "الحفظ على جهازك الشخصي متاح دائماً، بينما يُفعّل الحفظ السحابي وتوسيع السعات بعد سداد رسوم الفئة المختارة ($1، $2.5، $5، $10 VIP).",
-        roomMonitorTitle: "مراقب نظام الغرف وإدارة الملكية المنضبطة",
-        roomMonitorDesc: "السعة الهندسية المثالية للغرف المغلقة في الشبكات الخفيفة والمتوسطة هي 250 عضواً لتوازن زمن الاستجابة والتشفير، مع إمكانية التوسع حتى 1000 عضو في الفئات العليا ومنح ملكية الغرفة المنضبطة للمشترك المؤهل.",
-        claimRoomBtn: "تفعيل غرفة مملوكة ومنضبطة",
-        radioSettingTitle: "راديو سند (اختياري في الإعدادات)",
-        radioSettingDesc: "فعّل أو أوقف راديو سند بلمسة واحدة: أخضر للتشغيل وأحمر للإيقاف، مع إمكانية إظهار أو إخفاء زر الراديو في الشريط العلوي.",
-        radioOnBtn: "تشغيل (أخضر)",
-        radioOffBtn: "إيقاف (أحمر)",
-        radioTopToggleBtn: "زر الشريط العلوي",
-        contactsBtn: "جهات اتصال الجوال",
+        online: "متصل الآن", offline: "غير متصل",
+        radioOn: "راديو سند • تشغيل", radioOff: "راديو سند • إيقاف",
+        searchPh: "بحث سريع في الرسائل والجهات والبورصة والخدمات...",
         tabs: {
           messages: "الرسائل",
-          accounting_docs: "الحسابات والتوثيق",
-          consultations: "الاستشارات",
-          education: "التعليم والمسند",
-          closed_rooms: "الغرف المغلقة",
           calls: "المكالمات",
-          business: "الأعمال والرحلات",
-          groups: "المجموعات والقنوات",
-          sanad_ai: "سَنَد الذكي",
-          subscription: "الفئات والشرائح",
-          settings: "الإعدادات"
-        }
+          groups: "المجموعات",
+          services: "الخدمات والرحلات",
+          accounts: "الحسابات والتوثيق",
+          education: "التعليم"
+        },
+        contactsTitle: "جهات الاتصال وحفظ الأرقام محلياً",
+        contactsDesc: "احفظ رقم جهة الاتصال على جهازك أو استورده مباشرة لمتابعة حالته ومراسلته أو الاتصال به.",
+        namePh: "اسم جهة الاتصال",
+        phonePh: "رقم الجوال أو معرّف سَنَد",
+        saveContactBtn: "حفظ جهة الاتصال",
+        importContactBtn: "استيراد من الهاتف",
+        msgTitle: "المراسلة الفورية",
+        msgPh: "اكتب رسالتك هنا...",
+        sendBtn: "إرسال",
+        callTitle: "الاتصال الصوتي ومكالمة الفيديو والغرف",
+        voiceBtn: "اتصال صوتي",
+        videoBtn: "مكالمة فيديو",
+        endCallBtn: "إنهاء المكالمة",
+        groupsTitle: "المجموعات والقنوات",
+        groupPh: "اسم المجموعة أو القناة...",
+        createGroupBtn: "إنشاء",
+        marketsTitle: "البورصة العالمية والأسواق بالإشارات",
+        weatherTitle: "الطقس ومواقيت الصلاة بحسب الموقع",
+        flightsTitle: "الرحلات الجوية والتنقل والتوصيل",
+        hajjTitle: "قسم الحج والعمرة (مستقل)",
+        accountsTitle: "الحسابات والصندوق والتوثيق",
+        eduTitle: "التعليم وخط المسند"
       },
       en: {
-        offline: "Offline", stealth: "Stealth", online: "Online", slowNet: " • Lite Net",
-        radioPlay: "Sanad Radio • Play", radioStop: "Sanad Radio • Stop",
-        share: "Share", touchMenu: "Sections", menuTitle: "Sections Menu", hide: "Hide",
-        copyBtn: "Copy", copiedToast: "Copied",
-        issueDoc: "Issue & Lock Document",
-        exportJson: "Export JSON",
-        exportPdf: "PDF Report",
-        aiAutoFill: "Smart Auto-Fill",
-        addItemBtn: "Add Inventory Item",
-        addFamilyReqBtn: "Save Home & Family List",
-        exportHouseholdPdfBtn: "Export PDF / Order Sheet",
-        shareHouseholdBtn: "Share List",
-        householdTitle: "Home, Family & Grocery List",
-        householdDesc: "Dedicated family & grocery tab inside Business without dominating flights, mobility, and commerce.",
-        householdNamePh: "List / Home Title (e.g., Family List)",
-        householdByPh: "Sender / Recipient (e.g., Household)",
-        householdItemsPh: "Write home needs, groceries, or produce...",
-        updateStatusBtn: "Update Status",
-        inventoryTitle: "Inventory & Store Items",
-        invValuePrefix: "Inventory Value",
-        invNamePh: "Item / Product Name",
-        invQtyPh: "Quantity",
-        invPricePh: "Unit Price",
-        marketplaceTitle: "Commission Marketplace & Product Sales",
-        marketplaceDesc: "Merchants publish products with price & commission rate; buyers place documented orders.",
-        mktSellerPh: "Merchant / Store Name",
-        mktProductPh: "Product Title",
-        mktPricePh: "Price (USD)",
-        mktCommPh: "Commission % (e.g., 5)",
-        mktDescPh: "Product description & delivery terms...",
-        mktPublishBtn: "Publish Product",
-        mktOrderBtn: "Submit Order",
-        marketsTitle: "Markets & Commodities",
-        marketsItems: "Crude Oil • Gold • Wheat • Urea • Polymers & Raw Materials",
-        mobilityTitle: "Flights, Hajj, Umrah & Sanad Delivery/Ride",
-        mobTypeFlight: "Flight Booking",
-        mobTypeHajj: "Hajj",
-        mobTypeUmrah: "Umrah",
-        mobTypeRide: "Sanad Ride & Delivery",
-        mobFromPh: "From (City / Airport / Pickup)",
-        mobToPh: "To (City / Airport / Store / Destination)",
-        mobNotesPh: "Trip, Umrah, or delivery notes",
-        mobSendBtn: "Save Trip / Delivery Request",
-        faxTitle: "Official Documents & Dispatch",
-        faxToPh: "Recipient ID (e.g., SN1-...)",
-        faxSubjectPh: "Subject",
-        faxFilePh: "File or Document Name",
-        faxSendBtn: "Send Document",
-        voiceCallBtn: "Voice Call",
-        videoCallBtn: "Video Call (9:16)",
-        groupCallBtn: "Group Call",
-        roomCallBtn: "Closed Room Call",
-        liveRelayBtn: "Live Room Broadcast",
-        startCallBtn: "Start Call",
-        recordCallBtn: "Record Call",
-        stopRecordBtn: "Stop Recording",
-        endCallBtn: "End Call",
-        callStartedStatus: "Call is active",
-        callEndedStatus: "Call ended",
-        callRecordingOn: "Recording call securely",
-        callRecordingOff: "Call recording saved",
-        consultDoctorBtn: "Doctor Consultation",
-        consultLawyerBtn: "Assigned Counsel",
-        consultCommercialBtn: "Commercial & Financial",
-        consultLegalNote: "Professional notice: AI guidance organizes points and does not replace a licensed doctor, lawyer, or advisor.",
-        consultLegalDesc: "Assigned Counsel: organize case facts, contracts, claims, debts, and party rights for legal review.",
-        consultCommDesc: "Commercial & Financial Advisory: analyze deals, trade terms, pricing, statements, and inventory.",
-        consultDetailsPh: "Describe facts and details clearly so points and options can be organized...",
-        sendConsultBtn: "Submit Consultation",
-        eduTitle: "Education — Professor Sanad & Musnad Script",
-        eduDesc: "Student & researcher support, student Musnad alphabet grid, and ancient Yemeni heritage overview.",
-        eduLevelBasic: "Elementary Level",
-        eduLevelPrep: "Middle School",
-        eduLevelSec: "High School",
-        eduLevelUni: "University Level",
-        eduLevelResearch: "Scientific Research",
-        eduTopicPh: "Lesson, subject, or research topic...",
-        eduPromptPh: "Write your study question, research outline, or points to explain and simplify...",
-        eduSubmitBtn: "Generate Study / Research Guide",
-        musnadTitle: "Musnad Script & Ancient Yemeni Heritage",
-        musnadPh: "Type Arabic text to preview in Musnad characters...",
-        musnadHeritageBtn: "Insert Ancient Yemeni Heritage & Antiquities",
-        musnadAlphabetTitle: "Student Musnad Alphabet Chart",
-        docLegalNote: "Default storage stays on the user's personal device; cloud storage is enabled only after tier fee payment. Documentation & accounting tool only.",
-        aiDocPromptPh: "Smart fill: e.g., Invoice 1200, Receipt 400, Voucher 150, or Stock",
-        docAmountPh: "Amount / Value (e.g., 500)",
-        docIssuerPh: "Party A / Cashbox (e.g., SND-100-8821)",
-        docCounterPh: "Party B / Client Name (e.g., Client / SND-204-5519)",
-        docCurrencyPh: "Currency (USD / SAR / EUR)",
-        docIncotermPh: "Movement / Notes / Delivery Terms",
-        approveDocBtn: "Approve",
-        payDocBtn: "Pay",
-        creditDocBtn: "Credit/Return",
-        refundDocBtn: "Refund",
-        voiceRecStart: "Recording audio... Tap stop when finished",
-        voiceRecReady: "Audio clip ready",
-        voiceRecErr: "Microphone unavailable or permission denied",
-        dockOrderTitle: "Arrange & Move Tabs",
-        dockResetBtn: "Reset Default Order",
-        themeTitle: "Appearance & Eye Comfort",
-        themeAuto: "Auto (Day/Night)",
-        themeLight: "Light Comfort",
-        themeDark: "Dark",
-        simTitle: "SIM & Digital Identity",
-        weatherPrayerTitle: "Weather & Prayer Times",
-        supportTitle: "Support & Help",
-        msgPlaceholder: "Write your message here...",
-        groupPlaceholder: "Write a message to the group or channel...",
-        aiPlaceholder: "Ask Sanad AI or paste text to analyze and structure...",
-        tiersBannerTitle: "SANAD Tiers — Local Device Storage & Paid Tier Cloud Storage",
-        tiersBannerDesc: "Local device storage is always available; cloud persistence and room capacity scale according to paid tier ($1, $2.5, $5, $10 VIP).",
-        roomMonitorTitle: "Room System Monitor & Governed Room Ownership",
-        roomMonitorDesc: "Optimal balanced room capacity for low/medium networks is 250 members, scaling up to 1000 in higher tiers with governed room ownership.",
-        claimRoomBtn: "Activate Governed Owned Room",
-        radioSettingTitle: "Sanad Radio (Optional in Settings)",
-        radioSettingDesc: "Toggle Sanad Radio with green (Play) and red (Stop) buttons, and optionally show or hide the top bar radio pill.",
-        radioOnBtn: "Play (Green)",
-        radioOffBtn: "Stop (Red)",
-        radioTopToggleBtn: "Top Bar Pill",
-        contactsBtn: "Phone Contacts",
+        online: "Online Now", offline: "Offline",
+        radioOn: "Sanad Radio • ON", radioOff: "Sanad Radio • OFF",
+        searchPh: "Quick search across messages, contacts, markets & services...",
         tabs: {
           messages: "Messages",
-          accounting_docs: "Accounts & Docs",
-          consultations: "Consultations",
-          education: "Education & Musnad",
-          closed_rooms: "Closed Rooms",
           calls: "Calls",
-          business: "Business & Travel",
-          groups: "Groups & Channels",
-          sanad_ai: "Sanad AI",
-          subscription: "Tiers & SIM",
-          settings: "Settings"
-        }
+          groups: "Groups",
+          services: "Services & Travel",
+          accounts: "Accounts & Docs",
+          education: "Education"
+        },
+        contactsTitle: "Contacts & Local Storage",
+        contactsDesc: "Save a contact locally on your device or import it to check status, message, or call.",
+        namePh: "Contact name",
+        phonePh: "Phone number or Sanad ID",
+        saveContactBtn: "Save Contact",
+        importContactBtn: "Import from Phone",
+        msgTitle: "Instant Messaging",
+        msgPh: "Write your message...",
+        sendBtn: "Send",
+        callTitle: "Voice, Video & Room Calls",
+        voiceBtn: "Voice Call",
+        videoBtn: "Video Call",
+        endCallBtn: "End Call",
+        groupsTitle: "Groups & Channels",
+        groupPh: "Group or channel name...",
+        createGroupBtn: "Create",
+        marketsTitle: "Global Markets & Signals",
+        weatherTitle: "Weather & Prayer Times by Location",
+        flightsTitle: "Flights, Mobility & Delivery",
+        hajjTitle: "Hajj & Umrah (Dedicated Section)",
+        accountsTitle: "Accounts, Cashbox & Docs",
+        eduTitle: "Education & Musnad"
+      },
+      fr: {
+        online: "En ligne", offline: "Hors ligne",
+        radioOn: "Radio Sanad • ACTIF", radioOff: "Radio Sanad • ARRÊT",
+        searchPh: "Recherche rapide...",
+        tabs: {
+          messages: "Messages",
+          calls: "Appels",
+          groups: "Groupes",
+          services: "Services & Voyages",
+          accounts: "Comptes & Docs",
+          education: "Éducation"
+        },
+        contactsTitle: "Contacts et stockage local",
+        contactsDesc: "Enregistrez un contact sur votre appareil ou importez-le pour appeler ou envoyer un message.",
+        namePh: "Nom du contact",
+        phonePh: "Numéro ou identifiant Sanad",
+        saveContactBtn: "Enregistrer",
+        importContactBtn: "Importer du téléphone",
+        msgTitle: "Messagerie instantanée",
+        msgPh: "Écrivez votre message...",
+        sendBtn: "Envoyer",
+        callTitle: "Appels audio, vidéo et salons",
+        voiceBtn: "Appel vocal",
+        videoBtn: "Appel vidéo",
+        endCallBtn: "Terminer",
+        groupsTitle: "Groupes et Canaux",
+        groupPh: "Nom du groupe ou canal...",
+        createGroupBtn: "Créer",
+        marketsTitle: "Marchés mondiaux et signaux",
+        weatherTitle: "Météo et horaires de prière",
+        flightsTitle: "Vols, mobilité et livraison",
+        hajjTitle: "Hajj et Omra (Section dédiée)",
+        accountsTitle: "Comptes, caisse et documents",
+        eduTitle: "Éducation et Musnad"
+      },
+      es: {
+        online: "En línea", offline: "Desconectado",
+        radioOn: "Radio Sanad • ACTIVA", radioOff: "Radio Sanad • APAGADA",
+        searchPh: "Buscar en mensajes, contactos y servicios...",
+        tabs: {
+          messages: "Mensajes",
+          calls: "Llamadas",
+          groups: "Grupos",
+          services: "Servicios y Viajes",
+          accounts: "Cuentas y Docs",
+          education: "Educación"
+        },
+        contactsTitle: "Contactos y guardado local",
+        contactsDesc: "Guarda o importa un contacto en tu dispositivo para chatear o llamar.",
+        namePh: "Nombre del contacto",
+        phonePh: "Teléfono o ID de Sanad",
+        saveContactBtn: "Guardar",
+        importContactBtn: "Importar del teléfono",
+        msgTitle: "Mensajería instantánea",
+        msgPh: "Escribe tu mensaje...",
+        sendBtn: "Enviar",
+        callTitle: "Llamadas de voz, video y salas",
+        voiceBtn: "Llamada de voz",
+        videoBtn: "Videollamada",
+        endCallBtn: "Finalizar",
+        groupsTitle: "Grupos y Canales",
+        groupPh: "Nombre de grupo o canal...",
+        createGroupBtn: "Crear",
+        marketsTitle: "Mercados globales y señales",
+        weatherTitle: "Clima y horarios de oración",
+        flightsTitle: "Vuelos, movilidad y entregas",
+        hajjTitle: "Hajj y Umrah (Sección dedicada)",
+        accountsTitle: "Cuentas, caja y documentos",
+        eduTitle: "Educación y Musnad"
+      },
+      tr: {
+        online: "Çevrimiçi", offline: "Çevrimdışı",
+        radioOn: "Sanad Radyo • AÇIK", radioOff: "Sanad Radyo • KAPALI",
+        searchPh: "Mesaj, kişi ve hizmetlerde ara...",
+        tabs: {
+          messages: "Mesajlar",
+          calls: "Aramalar",
+          groups: "Gruplar",
+          services: "Hizmet ve Seyahat",
+          accounts: "Hesap ve Belge",
+          education: "Eğitim"
+        },
+        contactsTitle: "Kişiler ve yerel kayıt",
+        contactsDesc: "Kişiyi cihazınızda saklayın veya içe aktarın; arama yapın ya da mesaj gönderin.",
+        namePh: "Kişi adı",
+        phonePh: "Telefon veya Sanad ID",
+        saveContactBtn: "Kaydet",
+        importContactBtn: "Rehberden Aktar",
+        msgTitle: "Anlık Mesajlaşma",
+        msgPh: "Mesajınızı yazın...",
+        sendBtn: "Gönder",
+        callTitle: "Sesli, Görüntülü ve Oda Aramaları",
+        voiceBtn: "Sesli Arama",
+        videoBtn: "Görüntülü Arama",
+        endCallBtn: "Aramayı Bitir",
+        groupsTitle: "Gruplar ve Kanallar",
+        groupPh: "Grup veya kanal adı...",
+        createGroupBtn: "Oluştur",
+        marketsTitle: "Küresel Piyasalar ve Sinyaller",
+        weatherTitle: "Hava Durumu ve Namaz Vakitleri",
+        flightsTitle: "Uçuş, Ulaşım ve Teslimat",
+        hajjTitle: "Hac ve Umre (Ayrı Bölüm)",
+        accountsTitle: "Hesap, Kasa ve Belgeler",
+        eduTitle: "Eğitim ve Musnad"
+      },
+      zh: {
+        online: "在线", offline: "离线",
+        radioOn: "Sanad 电台 • 开启", radioOff: "Sanad 电台 • 关闭",
+        searchPh: "搜索消息、联系人与服务...",
+        tabs: {
+          messages: "消息",
+          calls: "通话",
+          groups: "群组",
+          services: "服务与出行",
+          accounts: "账务与单据",
+          education: "教育"
+        },
+        contactsTitle: "联系人与本地存储",
+        contactsDesc: "在本机保存或导入联系人，随时查看状态、发消息或通话。",
+        namePh: "联系人姓名",
+        phonePh: "手机号或 Sanad 编号",
+        saveContactBtn: "保存",
+        importContactBtn: "从手机导入",
+        msgTitle: "即时消息",
+        msgPh: "输入消息...",
+        sendBtn: "发送",
+        callTitle: "语音、视频与房间通话",
+        voiceBtn: "语音通话",
+        videoBtn: "视频通话",
+        endCallBtn: "结束通话",
+        groupsTitle: "群组与频道",
+        groupPh: "群组或频道名称...",
+        createGroupBtn: "创建",
+        marketsTitle: "全球市场与涨跌信号",
+        weatherTitle: "天气与礼拜时间",
+        flightsTitle: "航班、出行与配送",
+        hajjTitle: "朝觐与副朝（独立专区）",
+        accountsTitle: "账务、资金与单据",
+        eduTitle: "教育与穆斯奈德"
       }
     };
 
-    function tr(key) {
-      const pack = I18N[state.lang] || I18N.ar;
-      return pack[key] !== undefined ? pack[key] : (I18N.ar[key] !== undefined ? I18N.ar[key] : key);
-    }
+    const RADIO_SOURCES = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
 
-    function tabLabel(id) {
-      const pack = I18N[state.lang] || I18N.ar;
-      return (pack.tabs && pack.tabs[id]) || (I18N.ar.tabs && I18N.ar.tabs[id]) || id;
-    }
+    const MARKETS = [
+      { sym: "TASI", name: "تداول السعودي", val: "12,184.40", chg: "+1.42%", up: true, note: "مؤشر السوق السعودي الرئيسي" },
+      { sym: "S&P 500", name: "ستاندرد آند بورز 500", val: "5,942.15", chg: "+0.86%", up: true, note: "مؤشر الأسهم الأمريكية" },
+      { sym: "NASDAQ", name: "ناسداك 100", val: "21,118.90", chg: "-0.34%", up: false, note: "مؤشر قطاع التكنولوجيا" },
+      { sym: "XAU/USD", name: "الذهب الفوري", val: "$2,684.50", chg: "+1.15%", up: true, note: "سعر الأونصة بالدولار" },
+      { sym: "BRENT", name: "خام برنت", val: "$76.40", chg: "-0.62%", up: false, note: "النفط الخام القياسي" },
+      { sym: "EUR/USD", name: "اليورو / دولار", val: "1.0845", chg: "+0.28%", up: true, note: "سوق العملات الأجنبية" }
+    ];
 
-    function copyTextToClipboard(text) {
-      if (!text) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(tr("copiedToast"))).catch(() => fallbackCopy(text));
-      } else {
-        fallbackCopy(text);
+    const LOCATIONS = {
+      "وادي العين": {
+        weather: "17°C • صافية ليلاً • الرطوبة 45% • الرياح شرق 5 mph • الأمطار 0%",
+        prayer: "الفجر 04:37 ص • الظهر 11:35 ص • العصر 02:47 م • المغرب 05:10 م • العشاء 06:25 م"
+      },
+      "الرياض": {
+        weather: "أجواء مستقرة • متابعة لحظية بحسب الموقع",
+        prayer: "مواقيت الرياض المحلية حسب التاريخ الهجري والميلادي"
+      },
+      "مكة المكرمة": {
+        weather: "أجواء معتدلة إلى دافئة • تنبيهات الحرارة والرطوبة",
+        prayer: "مواقيت مكة المكرمة حسب التقويم المعتمد"
       }
-    }
-
-    function fallbackCopy(text) {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-        showToast(tr("copiedToast"));
-      } catch (_) {}
-    }
-
-    function translateDocType(code) {
-      const map = {
-        ar: {
-          INVOICE: "فاتورة بيع",
-          DEBT_NOTE: "سند مديونية",
-          ORDER_DISPATCH: "طلب / مرسالية",
-          RECEIPT_VOUCHER: "سند قبض",
-          PAYMENT_VOUCHER: "سند صرف",
-          STOCK_RECEIPT: "توريد مخزني",
-          QUOTATION: "عرض سعر (تمهيدي)",
-          PROFORMA_INVOICE: "فاتورة مبدئية (تمهيدي)"
-        },
-        en: {
-          INVOICE: "Sales Invoice",
-          DEBT_NOTE: "Debt Note",
-          ORDER_DISPATCH: "Order / Dispatch",
-          RECEIPT_VOUCHER: "Receipt Voucher",
-          PAYMENT_VOUCHER: "Payment Voucher",
-          STOCK_RECEIPT: "Stock Receipt",
-          QUOTATION: "Quotation (Provisional)",
-          PROFORMA_INVOICE: "Proforma Invoice (Provisional)"
-        }
-      };
-      const langMap = map[state.lang] || map.ar;
-      return langMap[code] || map.ar[code] || code;
-    }
-
-    function translateStatus(st) {
-      const m = {
-        ar: {
-          "بانتظار الاعتماد": "بانتظار الاعتماد",
-          "مفتوح": "مفتوح",
-          "مسوّى جزئياً": "مسوّى جزئياً",
-          "مسوّى بالكامل / مردود": "مسوّى بالكامل / مردود",
-          "معتمد (تمهيدي)": "معتمد (تمهيدي)",
-          "جديد": "جديد",
-          "قيد التجهيز": "قيد التجهيز",
-          "تم التوفير": "تم التوفير"
-        },
-        en: {
-          "بانتظار الاعتماد": "Pending Approval",
-          "مفتوح": "Open",
-          "مسوّى جزئياً": "Partially Settled",
-          "مسوّى بالكامل / مردود": "Settled / Refunded",
-          "معتمد (تمهيدي)": "Approved (Provisional)",
-          "جديد": "New",
-          "قيد التجهيز": "Preparing",
-          "تم التوفير": "Fulfilled"
-        }
-      };
-      const dict = m[state.lang] || m.ar;
-      return dict[st] || st;
-    }
-
-    function translateMedDept(deptCode) {
-      const d = {
-        ar: {
-          general: "الطب العام والباطنية",
-          pediatrics: "طب الأطفال والأسرة",
-          women: "صحة المرأة والحمل",
-          nutrition: "التغذية والصحة الوقائية",
-          urgent: "الإسعاف والتوجيه العاجل"
-        },
-        en: {
-          general: "General & Internal Medicine",
-          pediatrics: "Pediatrics & Family",
-          women: "Women & Maternity Health",
-          nutrition: "Nutrition & Preventive Care",
-          urgent: "Urgent Triage Guidance"
-        }
-      };
-      const langD = d[state.lang] || d.ar;
-      return langD[deptCode] || d.ar[deptCode] || deptCode;
-    }
-
-    function translateEduLevel(lvl) {
-      const map = {
-        basic: tr("eduLevelBasic"),
-        prep: tr("eduLevelPrep"),
-        secondary: tr("eduLevelSec"),
-        university: tr("eduLevelUni"),
-        research: tr("eduLevelResearch")
-      };
-      return map[lvl] || tr("eduLevelUni");
-    }
-
-    const COUNTRIES = [
-      { code: "YE", name: "اليمن", dial: "+967" },
-      { code: "SA", name: "السعودية", dial: "+966" },
-      { code: "AE", name: "الإمارات", dial: "+971" },
-      { code: "EG", name: "مصر", dial: "+20" },
-      { code: "JO", name: "الأردن", dial: "+962" },
-      { code: "QA", name: "قطر", dial: "+974" },
-      { code: "KW", name: "الكويت", dial: "+965" },
-      { code: "BH", name: "البحرين", dial: "+973" },
-      { code: "OM", name: "عُمان", dial: "+968" },
-      { code: "IQ", name: "العراق", dial: "+964" },
-      { code: "LB", name: "لبنان", dial: "+961" },
-      { code: "SY", name: "سوريا", dial: "+963" },
-      { code: "PS", name: "فلسطين", dial: "+970" },
-      { code: "MA", name: "المغرب", dial: "+212" },
-      { code: "DZ", name: "الجزائر", dial: "+213" },
-      { code: "TN", name: "تونس", dial: "+216" },
-      { code: "LY", name: "ليبيا", dial: "+218" },
-      { code: "SD", name: "السودان", dial: "+249" },
-      { code: "TR", name: "تركيا", dial: "+90" },
-      { code: "US", name: "الولايات المتحدة", dial: "+1" },
-      { code: "GB", name: "المملكة المتحدة", dial: "+44" },
-      { code: "FR", name: "فرنسا", dial: "+33" },
-      { code: "DE", name: "ألمانيا", dial: "+49" },
-      { code: "CN", name: "الصين", dial: "+86" },
-      { code: "IN", name: "الهند", dial: "+91" },
-      { code: "ID", name: "إندونيسيا", dial: "+62" },
-      { code: "MY", name: "ماليزيا", dial: "+60" },
-      { code: "PK", name: "باكستان", dial: "+92" },
-      { code: "CA", name: "كندا", dial: "+1" },
-      { code: "AU", name: "أستراليا", dial: "+61" }
-    ];
-
-    const TIER_SPECS = {
-      TIER_1: { id: "TIER_1", priceLabel: "$1", title: "شريحة $1", prefix: "SN1", roomCap: 250, desc: "حفظ محلي مجاني ومراسلات مشفرة وسعة غرف حتى 250 عضواً." },
-      TIER_2_5: { id: "TIER_2_5", priceLabel: "$2.5", title: "شريحة $2.5", prefix: "SN25", roomCap: 250, desc: "توسيع السعة والوسائط وخيارات حفظ سحابي إضافية بعد السداد." },
-      TIER_5: { id: "TIER_5", priceLabel: "$5", title: "شريحة $5", prefix: "SN50", roomCap: 500, desc: "غرف حتى 500 عضو وأولوية أعلى وحفظ سحابي للأعمال." },
-      TIER_10_VIP: { id: "TIER_10_VIP", priceLabel: "$10 VIP", title: "شريحة VIP $10", prefix: "SNVIP", roomCap: 1000, desc: "غرف حتى 1000 عضو وحفظ سحابي متقدم وأولوية قصوى." }
     };
-
-    const ALL_SECTION_IDS = [
-      "messages",
-      "accounting_docs",
-      "consultations",
-      "education",
-      "closed_rooms",
-      "calls",
-      "business",
-      "groups",
-      "sanad_ai",
-      "subscription",
-      "settings"
-    ];
-
-    const DEFAULT_DOCK_IDS = ["messages", "accounting_docs", "consultations", "education", "calls", "business"];
-
-    function loadSavedDockIds() {
-      try {
-        const raw = localStorage.getItem("sanad_dock_ids_v14");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length >= 2) {
-            return parsed.filter((id) => ALL_SECTION_IDS.includes(id));
-          }
-        }
-      } catch (_) {}
-      return [...DEFAULT_DOCK_IDS];
-    }
 
     const state = {
-      activeTab: "messages",
-      dockIds: loadSavedDockIds(),
       lang: "ar",
-      themeMode: localStorage.getItem("sanad_theme_mode") || "auto",
+      dark: false,
+      activeTab: "messages",
+      searchQuery: "",
+      selfOnline: true,
       radioPlaying: false,
-      showTopRadioPill: localStorage.getItem("sanad_show_top_radio") !== "false",
-      radioTrackIndex: 0,
-      connected: false,
-      visibilityMode: "online",
-      lowBandwidth: false,
-      selectedTier: "TIER_1",
-      countryCode: "YE",
-      activeCard: null,
-      savedCards: ["SN1-YE-88142910", "SNVIP-SA-88881234"],
-      stealthCallRecording: true,
+      radioIdx: 0,
+      selectedMarket: "TASI",
+      selectedLoc: "وادي العين",
+      selectedContactId: "c1",
       callActive: false,
-      callKind: "video",
-      groupCallMode: false,
-      roomCallMode: false,
-      liveRelayActive: false,
-      callStatusMsg: "",
-      callRecordingActive: false,
-      callRecordedSeconds: 0,
-      oneTimeMode: false,
-      openedOneTimeIds: [],
-      selectedMsgId: null,
-      pinnedIds: [],
-      starredIds: [],
-      attachedFileName: null,
-      attachedFileDataUrl: null,
-      recordedAudioUrl: null,
-      voiceStatusMsg: "",
-      isRecordingNow: false,
-      activeGroupName: "المجموعة العامة",
-      groupsList: ["المجموعة العامة", "قناة سند الرسمية"],
-      closedRooms: [],
-      unreadCounts: {
-        messages: 1,
-        accounting_docs: 0,
-        consultations: 0,
-        education: 0,
-        calls: 0,
-        closed_rooms: 0,
-        business: 0
-      },
+      callKind: "audio",
+      callNote: "",
+      contacts: [
+        { id: "c1", name: "سالم باوزير", phone: "+967771234567", online: true },
+        { id: "c2", name: "منصور العامري", phone: "+966509876543", online: true }
+      ],
       messages: [
-        {
-          id: "demo-welcome-1",
-          threadId: "general",
-          senderName: "SANAD System",
-          countryCode: "YE",
-          text: "مرحباً بك في منظومة SANAD — جرّب زر الاستماع أو النسخ أو أرسل رسالة فورية.",
-          deliveryStatus: "delivered"
-        }
+        { id: "m1", from: "SANAD", to: "سالم باوزير", text: "تم تفعيل المنظومة مع حفظ البيانات محلياً على جهازك.", time: "الآن" }
       ],
-      inventoryItems: [
-        { sku: "ITM-001", name: "زيت نباتي ممتاز", qty: 45, unitPrice: 18.0, currency: "USD" },
-        { sku: "ITM-002", name: "أرز بسمتي فاخر", qty: 120, unitPrice: 14.5, currency: "USD" }
+      groups: [
+        { id: "g1", name: "مجموعة التنسيق والمتابعة", info: "غرفة ومنظومة عمل منظمة" }
       ],
-      marketplaceProducts: [
-        {
-          id: "MKT-101",
-          sellerName: "متجر سَنَد التجاري",
-          title: "قهوة يمنية مختصرة (كيلو)",
-          price: 24.0,
-          commissionPct: 5,
-          description: "محصول مختار وتغليف محكم وشحن مباشر.",
-          ordersCount: 0
-        }
+      flights: [
+        { id: "f1", title: "رحلة طيران وتنقل", route: "عدن ← الرياض", note: "حجز وترتيب رحلة" }
       ],
-      familyRequests: [
-        {
-          id: "FAM-01",
-          familyName: "قائمة المنزل والأسرة",
-          requestedBy: "الأسرة",
-          itemsText: "خضروات طازجة، أرز، زيت، خبز، مستلزمات المنزل",
-          status: "جديد",
-          createdAt: "اليوم"
-        }
+      hajj: [
+        { id: "h1", title: "ترتيب حج وعمرة", info: "قسم مستقل ومخصص للحج والعمرة" }
       ],
-      consultationsList: [],
-      activeConsultTrack: "medical",
-      activeMedicalDeptCode: "general",
-      activeEduLevel: "university",
-      educationNotes: [],
-      musnadSampleText: "سبأ وحضرموت ومأرب",
-      docFaxes: [],
-      mobilityBookings: [],
-      agroPrayer: null,
-      otpRemainingSec: 0,
-      ledgerDocs: [
-        {
-          docId: "SND-INV-2026-0001",
-          docType: "INVOICE",
-          isProvisional: false,
-          issuerId: "SND-100-8821",
-          counterpartyId: "SND-204-5519",
-          currency: "USD",
-          incoterm: "FOB • ميناء الشحن",
-          originalAmount: 1000.0,
-          paidAmount: 400.0,
-          creditAmount: 200.0,
-          refundAmount: 0.0,
-          remainingBalance: 400.0,
-          approvalStatus: "APPROVED",
-          lifecycleStatus: "مسوّى جزئياً",
-          locked: true,
-          issuedAt: "2026-12-13T08:00:00Z"
-        },
-        {
-          docId: "SND-RCV-2026-0001",
-          docType: "RECEIPT_VOUCHER",
-          isProvisional: false,
-          issuerId: "SND-100-8821",
-          counterpartyId: "SND-204-5519",
-          currency: "USD",
-          incoterm: "سند قبض نقدي/تحويل",
-          originalAmount: 400.0,
-          paidAmount: 400.0,
-          creditAmount: 0.0,
-          refundAmount: 0.0,
-          remainingBalance: 0.0,
-          approvalStatus: "APPROVED",
-          lifecycleStatus: "مسوّى بالكامل / مردود",
-          locked: true,
-          issuedAt: "2026-12-13T08:15:00Z"
-        }
+      accounts: [
+        { id: "a1", label: "فاتورة توريد", party: "مؤسسة الأفق", amount: 1250, cur: "USD" }
       ]
     };
 
-    let mediaRecorderRef = null;
-    let audioChunksRef = [];
-    let otpTimerInterval = null;
-    let callTimerInterval = null;
-    let localCallStream = null;
-    let audioCtxRef = null;
-    let radioOscRef = null;
-    let radioGainRef = null;
-    let radioAudioEl = null;
-
-    function collectRadioPlaylist() {
-      const clips = state.messages
-        .map((m) => m.audioDataUrl)
-        .filter((u) => typeof u === "string" && u.startsWith("data:audio"));
-      if (state.recordedAudioUrl && !clips.includes(state.recordedAudioUrl)) {
-        clips.push(state.recordedAudioUrl);
-      }
-      return [...ROOT_RADIO_TRACKS, ...clips];
+    function tr(key) {
+      const pack = LANGS[state.lang] || LANGS.ar;
+      return pack[key] !== undefined ? pack[key] : LANGS.ar[key];
     }
 
-    function stopRadioStream() {
-      if (radioAudioEl) {
-        try {
-          radioAudioEl.pause();
-          radioAudioEl.src = "";
-        } catch (_) {}
-        radioAudioEl = null;
-      }
-      try {
-        if (radioOscRef) {
-          radioOscRef.stop();
-          radioOscRef.disconnect();
-          radioOscRef = null;
-        }
-        if (radioGainRef) {
-          radioGainRef.disconnect();
-          radioGainRef = null;
-        }
-      } catch (_) {}
+    function tabTitle(key) {
+      const pack = LANGS[state.lang] || LANGS.ar;
+      return (pack.tabs && pack.tabs[key]) || (LANGS.ar.tabs && LANGS.ar.tabs[key]) || key;
     }
 
-    function startAmbientRadioTone() {
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!audioCtxRef) audioCtxRef = new AudioContextClass();
-        if (audioCtxRef.state === "suspended") audioCtxRef.resume();
-        const osc = audioCtxRef.createOscillator();
-        const gain = audioCtxRef.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(220, audioCtxRef.currentTime);
-        gain.gain.setValueAtTime(0.015, audioCtxRef.currentTime);
-        osc.connect(gain);
-        gain.connect(audioCtxRef.destination);
-        osc.start();
-        radioOscRef = osc;
-        radioGainRef = gain;
-      } catch (_) {}
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    function playRadioContinuousLoop() {
-      stopRadioStream();
-      if (!state.radioPlaying) return;
-      const clips = collectRadioPlaylist();
-      if (clips.length > 0) {
-        const idx = state.radioTrackIndex % clips.length;
-        state.radioTrackIndex = (idx + 1) % clips.length;
-        radioAudioEl = new Audio(clips[idx]);
-        radioAudioEl.onended = () => {
-          if (state.radioPlaying) playRadioContinuousLoop();
-        };
-        radioAudioEl.onerror = () => {
-          if (state.radioPlaying) startAmbientRadioTone();
-        };
-        radioAudioEl.play().catch(() => {
-          if (state.radioPlaying) startAmbientRadioTone();
-        });
-      } else {
-        startAmbientRadioTone();
-      }
-    }
-
-    function syncRadioButtonsUI() {
-      const btn = document.getElementById("radioQuickBtn");
-      const lbl = document.getElementById("radioBtnLabel");
-      if (btn) {
-        btn.style.display = state.showTopRadioPill ? "inline-flex" : "none";
-        btn.classList.toggle("active-radio", state.radioPlaying);
-      }
-      if (lbl) {
-        lbl.textContent = state.radioPlaying ? tr("radioStop") : tr("radioPlay");
-      }
-    }
-
-    function setRadioActive(active) {
-      state.radioPlaying = Boolean(active);
-      syncRadioButtonsUI();
-      if (state.radioPlaying) {
-        playRadioContinuousLoop();
-        showToast(tr("radioPlay"));
-      } else {
-        stopRadioStream();
-        showToast(tr("radioStop"));
-      }
-      if (state.activeTab === "settings") renderView();
-    }
-
-    function toggleRadioQuick() {
-      setRadioActive(!state.radioPlaying);
-    }
-
-    function toggleTopRadioPill() {
-      state.showTopRadioPill = !state.showTopRadioPill;
-      try { localStorage.setItem("sanad_show_top_radio", String(state.showTopRadioPill)); } catch (_) {}
-      syncRadioButtonsUI();
-      renderView();
-    }
-
-    function bumpBadge(tabId, delta = 1) {
-      if (state.activeTab === tabId) return;
-      state.unreadCounts[tabId] = (state.unreadCounts[tabId] || 0) + delta;
-      renderDock();
-    }
-
-    function clearBadge(tabId) {
-      state.unreadCounts[tabId] = 0;
-    }
-
-    function resolveAutoDark() {
-      const h = new Date().getHours();
-      const byHour = h >= 18 || h < 6;
-      const bySystem = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      return bySystem || byHour;
-    }
-
-    function applyThemeMode() {
-      const useDark = state.themeMode === "dark" ? true : state.themeMode === "light" ? false : resolveAutoDark();
-      document.body.classList.toggle("theme-dark", useDark);
-    }
-
-    function setThemeMode(mode) {
-      state.themeMode = mode;
-      try { localStorage.setItem("sanad_theme_mode", mode); } catch (_) {}
-      applyThemeMode();
-      renderView();
-      showToast(mode);
-    }
-
-    function applyChromeLanguage() {
-      document.documentElement.lang = state.lang;
-      document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
-      syncRadioButtonsUI();
-      const sBtn = document.getElementById("shareTopBtn");
-      if (sBtn) sBtn.textContent = tr("share");
-      const mTitle = document.getElementById("touchMenuTitle");
-      if (mTitle) mTitle.textContent = tr("menuTitle");
-      const hBtn = document.getElementById("hideMenuBtn");
-      if (hBtn) hBtn.textContent = tr("hide");
-      applySignalUI();
-      renderInstantStrip();
-      renderDock();
-      renderView();
-    }
-
-    function renderInstantStrip() {
-      const strip = document.getElementById("instantJumpStrip");
-      if (!strip) return;
-      strip.innerHTML = ALL_SECTION_IDS.map((id) => `
-        <button type="button" class="jump-chip ${state.activeTab === id ? "active" : ""}" onclick="openSection('${id}')">${escapeHtml(tabLabel(id))}</button>
-      `).join("");
-    }
-
-    function moveDockSection(secId, delta) {
-      const idx = state.dockIds.indexOf(secId);
-      if (idx === -1) return;
-      const targetIdx = idx + delta;
-      if (targetIdx < 0 || targetIdx >= state.dockIds.length) return;
-      const copy = [...state.dockIds];
-      const [moved] = copy.splice(idx, 1);
-      copy.splice(targetIdx, 0, moved);
-      state.dockIds = copy;
-      try { localStorage.setItem("sanad_dock_ids_v14", JSON.stringify(state.dockIds)); } catch (_) {}
-      renderDock();
-      renderView();
-    }
-
-    function toggleDockSection(secId) {
-      if (state.dockIds.includes(secId)) {
-        if (state.dockIds.length <= 2) return showToast("2+");
-        state.dockIds = state.dockIds.filter((x) => x !== secId);
-      } else {
-        if (state.dockIds.length >= 7) return showToast("7 max");
-        state.dockIds.push(secId);
-      }
-      try { localStorage.setItem("sanad_dock_ids_v14", JSON.stringify(state.dockIds)); } catch (_) {}
-      renderDock();
-      renderView();
-      showToast("✓");
-    }
-
-    function resetDefaultDock() {
-      state.dockIds = [...DEFAULT_DOCK_IDS];
-      try { localStorage.setItem("sanad_dock_ids_v14", JSON.stringify(state.dockIds)); } catch (_) {}
-      renderDock();
-      renderView();
-      showToast("↻");
-    }
-
-    function speakText(text) {
-      if (!text || !("speechSynthesis" in window)) return showToast("🔊");
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = state.lang === "ar" ? "ar-SA" : state.lang;
-        window.speechSynthesis.speak(utter);
-        showToast("🔊");
-      } catch (_) {}
-    }
-
-    function polishComposerText(textareaId) {
-      const el = document.getElementById(textareaId);
+    function toast(msg) {
+      const el = document.getElementById("toast");
       if (!el) return;
-      const raw = el.value.trim();
-      if (!raw) return showToast("...");
-      const cleaned = raw.replace(/\s+/g, " ").replace(/\s+([،.؟!])/g, "$1");
-      el.value = cleaned;
-      resizeRectBox(el);
-      showToast("AI ✨");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = "none"; }, 2200);
     }
 
-    function autoFillDocumentWithAI() {
-      const promptEl = document.getElementById("aiDocPrompt");
-      const prompt = promptEl ? promptEl.value.trim() : "";
-      const amountMatch = prompt.match(/(\d+(?:\.\d+)?)/);
-      const docTypeEl = document.getElementById("docTypeSelect");
-      const amountEl = document.getElementById("docAmountInput");
-      const counterEl = document.getElementById("docCounterInput");
-      const currEl = document.getElementById("docCurrencyInput");
-      const incoEl = document.getElementById("docIncotermInput");
+    let radioEl = null;
+    let audioCtx = null;
+    let radioOsc = null;
+    let radioGain = null;
 
-      if (docTypeEl) {
-        if (prompt.includes("قبض") || prompt.toLowerCase().includes("receipt")) docTypeEl.value = "RECEIPT_VOUCHER";
-        else if (prompt.includes("صرف") || prompt.toLowerCase().includes("voucher")) docTypeEl.value = "PAYMENT_VOUCHER";
-        else if (prompt.includes("توريد") || prompt.includes("مخزون") || prompt.toLowerCase().includes("stock")) docTypeEl.value = "STOCK_RECEIPT";
-        else if (prompt.includes("مديونية") || prompt.includes("دين") || prompt.toLowerCase().includes("debt")) docTypeEl.value = "DEBT_NOTE";
-        else if (prompt.includes("عرض") || prompt.toLowerCase().includes("quote")) docTypeEl.value = "QUOTATION";
-        else if (prompt.includes("طلب") || prompt.includes("مرسالية") || prompt.toLowerCase().includes("order")) docTypeEl.value = "ORDER_DISPATCH";
-        else docTypeEl.value = "INVOICE";
+    function stopRadio() {
+      if (radioEl) {
+        try { radioEl.pause(); radioEl.removeAttribute("src"); radioEl.load(); } catch (_) {}
+        radioEl = null;
       }
-      if (amountEl) amountEl.value = amountMatch ? amountMatch[1] : "750";
-      if (counterEl && !counterEl.value.trim()) counterEl.value = "SND-204-5519";
-      if (currEl) {
-        if (prompt.includes("ريال") || prompt.toUpperCase().includes("SAR")) currEl.value = "SAR";
-        else if (prompt.includes("يورو") || prompt.toUpperCase().includes("EUR")) currEl.value = "EUR";
-        else currEl.value = "USD";
-      }
-      if (incoEl && !incoEl.value.trim()) incoEl.value = "FOB";
-      showToast(tr("aiAutoFill"));
-    }
-
-    function addInventoryItem() {
-      const nameEl = document.getElementById("invNameInput");
-      const qtyEl = document.getElementById("invQtyInput");
-      const priceEl = document.getElementById("invPriceInput");
-      const name = nameEl ? nameEl.value.trim() : "";
-      const qty = Math.max(0, parseFloat(qtyEl ? qtyEl.value : "0") || 0);
-      const unitPrice = Math.max(0, parseFloat(priceEl ? priceEl.value : "0") || 0);
-      if (!name || qty <= 0) return showToast("0");
-      state.inventoryItems.unshift({
-        sku: `ITM-${String(state.inventoryItems.length + 1).padStart(3, "0")}`,
-        name,
-        qty,
-        unitPrice,
-        currency: "USD"
-      });
-      renderView();
-      showToast("✓");
-    }
-
-    function publishMarketplaceProduct() {
-      const sellerEl = document.getElementById("mktSellerInput");
-      const titleEl = document.getElementById("mktProductInput");
-      const priceEl = document.getElementById("mktPriceInput");
-      const commEl = document.getElementById("mktCommInput");
-      const descEl = document.getElementById("mktDescInput");
-      const title = titleEl ? titleEl.value.trim() : "";
-      const price = Math.max(0, parseFloat(priceEl ? priceEl.value : "0") || 0);
-      const commissionPct = Math.max(0, Math.min(100, parseFloat(commEl ? commEl.value : "5") || 0));
-      if (!title || price <= 0) return showToast("0");
-      state.marketplaceProducts.unshift({
-        id: `MKT-${String(state.marketplaceProducts.length + 101)}`,
-        sellerName: (sellerEl && sellerEl.value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "SANAD Merchant"),
-        title,
-        price,
-        commissionPct,
-        description: (descEl && descEl.value.trim()) || "تسليم منسّق عبر المنظومة",
-        ordersCount: 0
-      });
-      renderView();
-      showToast("✓");
-    }
-
-    function orderMarketplaceProduct(prodId) {
-      const prod = state.marketplaceProducts.find((p) => p.id === prodId);
-      if (!prod) return;
-      prod.ordersCount = (prod.ordersCount || 0) + 1;
-      const commAmt = Number(((prod.price * prod.commissionPct) / 100).toFixed(2));
-      state.ledgerDocs.unshift({
-        docId: `SND-ORD-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
-        docType: "ORDER_DISPATCH",
-        isProvisional: false,
-        issuerId: prod.sellerName,
-        counterpartyId: state.activeCard ? state.activeCard.cardNumber : "SND-BUYER",
-        currency: "USD",
-        incoterm: `عمولة ${prod.commissionPct}% (${commAmt.toFixed(2)} USD) • ${prod.title}`,
-        originalAmount: Number(prod.price.toFixed(2)),
-        paidAmount: 0,
-        creditAmount: 0,
-        refundAmount: 0,
-        remainingBalance: Number(prod.price.toFixed(2)),
-        approvalStatus: "PENDING_APPROVAL",
-        lifecycleStatus: "بانتظار الاعتماد",
-        locked: true,
-        issuedAt: new Date().toISOString()
-      });
-      bumpBadge("accounting_docs", 1);
-      renderView();
-      showToast(`${prod.title} ✓`);
-    }
-
-    function addFamilyRequest() {
-      const famNameEl = document.getElementById("famNameInput");
-      const byEl = document.getElementById("famByInput");
-      const itemsEl = document.getElementById("famItemsInput");
-      const itemsText = itemsEl ? itemsEl.value.trim() : "";
-      if (!itemsText) return showToast("...");
-      state.familyRequests.unshift({
-        id: `FAM-${String(state.familyRequests.length + 1).padStart(2, "0")}`,
-        familyName: (famNameEl && famNameEl.value.trim()) || tr("householdTitle"),
-        requestedBy: (byEl && byEl.value.trim()) || (state.lang === "ar" ? "الأسرة" : "Household"),
-        itemsText,
-        status: "جديد",
-        createdAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      });
-      bumpBadge("business", 1);
-      renderView();
-      showToast("✓");
-    }
-
-    function advanceFamilyRequestStatus(id) {
-      const req = state.familyRequests.find((r) => r.id === id);
-      if (!req) return;
-      if (req.status === "جديد") req.status = "قيد التجهيز";
-      else if (req.status === "قيد التجهيز") req.status = "تم التوفير";
-      renderView();
-      showToast(translateStatus(req.status));
-    }
-
-    function exportHouseholdPdf(reqId) {
-      const req = (reqId ? state.familyRequests.find((r) => r.id === reqId) : state.familyRequests[0]) || state.familyRequests[0];
-      if (!req) return;
-      const w = window.open("", "_blank");
-      if (!w) return;
-      w.document.write(`<html lang="${escapeHtml(state.lang)}" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><head><title>${escapeHtml(req.familyName)}</title><style>body{font-family:sans-serif;padding:24px;line-height:1.7}.box{border:1px solid #888;border-radius:12px;padding:16px}</style></head><body><h2>${escapeHtml(req.familyName)}</h2><div class="box"><p><strong>${escapeHtml(req.requestedBy)}</strong> — ${escapeHtml(translateStatus(req.status))}</p><p>${escapeHtml(req.itemsText)}</p></div><script>window.print();<\/script></body></html>`);
-      w.document.close();
-    }
-
-    async function shareHouseholdList(reqId) {
-      const req = (reqId ? state.familyRequests.find((r) => r.id === reqId) : state.familyRequests[0]) || state.familyRequests[0];
-      if (!req) return;
-      const text = `${req.familyName} (${req.requestedBy}):\n${req.itemsText}`;
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: req.familyName, text });
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-        }
-      }
-      copyTextToClipboard(text);
-    }
-
-    async function pickPhoneContact(targetInputId) {
       try {
-        if (navigator.contacts && typeof navigator.contacts.select === "function") {
+        if (radioOsc) { radioOsc.stop(); radioOsc.disconnect(); radioOsc = null; }
+        if (radioGain) { radioGain.disconnect(); radioGain = null; }
+      } catch (_) {}
+    }
+
+    function playFallbackTone() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        radioOsc = osc;
+        radioGain = gain;
+      } catch (_) {}
+    }
+
+    function playRadioTrack(offset = 0) {
+      stopRadio();
+      if (!state.radioPlaying) return;
+      if (offset >= RADIO_SOURCES.length) {
+        playFallbackTone();
+        return;
+      }
+      const idx = (state.radioIdx + offset) % RADIO_SOURCES.length;
+      const a = new Audio(RADIO_SOURCES[idx]);
+      a.preload = "auto";
+      radioEl = a;
+      a.onended = () => {
+        if (!state.radioPlaying) return;
+        state.radioIdx = (idx + 1) % RADIO_SOURCES.length;
+        playRadioTrack(0);
+      };
+      a.onerror = () => {
+        if (state.radioPlaying) playRadioTrack(offset + 1);
+      };
+      a.play().then(() => {
+        state.radioIdx = (idx + 1) % RADIO_SOURCES.length;
+      }).catch(() => {
+        if (state.radioPlaying) playRadioTrack(offset + 1);
+      });
+    }
+
+    function updateRadioUI() {
+      const btn = document.getElementById("radioBtn");
+      const lbl = document.getElementById("radioLabel");
+      if (!btn || !lbl) return;
+      btn.classList.toggle("on", state.radioPlaying);
+      btn.classList.toggle("off", !state.radioPlaying);
+      lbl.textContent = state.radioPlaying ? tr("radioOn") : tr("radioOff");
+    }
+
+    function toggleRadio() {
+      state.radioPlaying = !state.radioPlaying;
+      updateRadioUI();
+      if (state.radioPlaying) playRadioTrack(0);
+      else stopRadio();
+      toast(state.radioPlaying ? tr("radioOn") : tr("radioOff"));
+    }
+
+    function updatePresenceUI() {
+      const btn = document.getElementById("presenceBtn");
+      const lbl = document.getElementById("presenceLabel");
+      if (!btn || !lbl) return;
+      btn.classList.toggle("online", state.selfOnline);
+      btn.classList.toggle("offline", !state.selfOnline);
+      lbl.textContent = state.selfOnline ? tr("online") : tr("offline");
+    }
+
+    function toggleSelfOnline() {
+      state.selfOnline = !state.selfOnline;
+      updatePresenceUI();
+      toast(state.selfOnline ? tr("online") : tr("offline"));
+    }
+
+    function toggleTheme() {
+      state.dark = !state.dark;
+      document.body.classList.toggle("theme-dark", state.dark);
+    }
+
+    function setLanguage(lang) {
+      state.lang = lang;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      const s = document.getElementById("searchInput");
+      if (s) s.placeholder = tr("searchPh");
+      updatePresenceUI();
+      updateRadioUI();
+      renderDock();
+      renderView();
+    }
+
+    let mediaStream = null;
+    function stopMedia() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((tr) => tr.stop());
+        mediaStream = null;
+      }
+    }
+
+    function saveContact() {
+      const n = document.getElementById("cName");
+      const p = document.getElementById("cPhone");
+      const name = (n && n.value.trim()) || "";
+      const phone = (p && p.value.trim()) || "";
+      if (!name || !phone) return;
+      const item = { id: "c-" + Date.now(), name, phone, online: true };
+      state.contacts.unshift(item);
+      state.selectedContactId = item.id;
+      if (n) n.value = "";
+      if (p) p.value = "";
+      renderView();
+      toast("✓ " + name);
+    }
+
+    async function importContact() {
+      if (navigator.contacts && typeof navigator.contacts.select === "function") {
+        try {
           const picked = await navigator.contacts.select(["name", "tel"], { multiple: false });
-          if (picked && picked.length > 0) {
-            const c = picked[0];
-            const tel = (c.tel && c.tel[0]) || "";
-            const name = (c.name && c.name[0]) || "";
-            const target = document.getElementById(targetInputId);
-            if (target) {
-              target.value = tel ? `${name ? name + " • " : ""}${tel}` : name;
-            }
-            showToast(name || tel || "✓");
+          if (picked && picked.length) {
+            const p = picked[0];
+            const item = {
+              id: "c-" + Date.now(),
+              name: (p.name && p.name[0]) || "جهة اتصال",
+              phone: (p.tel && p.tel[0]) || "",
+              online: true
+            };
+            state.contacts.unshift(item);
+            state.selectedContactId = item.id;
+            renderView();
+            toast("✓ " + item.name);
             return;
           }
-        }
-      } catch (_) {}
-      showToast(state.lang === "ar" ? "أدخل الرقم أو الاسم مباشرة من لوحة الجوال" : "Enter phone or contact directly");
-    }
-
-    function detectLocaleCountry() {
-      try {
-        const parts = (navigator.language || "").split("-");
-        const region = (parts[1] || "").toUpperCase();
-        if (COUNTRIES.some((c) => c.code === region)) state.countryCode = region;
-      } catch (_) {}
-    }
-
-    function detectNetworkQuality() {
-      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-      const slow = conn && (conn.saveData || ["slow-2g", "2g", "3g"].includes(conn.effectiveType));
-      state.lowBandwidth = Boolean(slow || !navigator.onLine);
-    }
-
-    function showToast(msg) {
-      const box = document.getElementById("toastBox");
-      if (!box) return;
-      box.textContent = msg;
-      box.style.display = "block";
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2500);
-    }
-
-    async function sharePlatform() {
-      const shareUrl = window.location.origin + "/";
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: "SANAD", text: "SANAD", url: shareUrl });
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-        }
+        } catch (_) {}
       }
-      copyTextToClipboard(shareUrl);
+      toast("ⓘ");
     }
 
-    function applySignalUI() {
-      const dot = document.getElementById("signalDot");
-      const text = document.getElementById("signalText");
-      if (!dot || !text) return;
-      dot.classList.remove("online", "stealth");
-      const netTag = state.lowBandwidth ? tr("slowNet") : "";
-      if (!state.connected || state.visibilityMode === "offline") {
-        text.textContent = tr("offline") + netTag;
-      } else if (state.visibilityMode === "stealth") {
-        dot.classList.add("stealth");
-        text.textContent = tr("stealth") + netTag;
-      } else {
-        dot.classList.add("online");
-        text.textContent = tr("online") + netTag;
-      }
-    }
-
-    function setVisibilityMode(mode) {
-      state.visibilityMode = mode;
-      state.connected = mode !== "offline";
-      applySignalUI();
-      const id = state.activeCard ? state.activeCard.cardNumber : "guest";
-      fetch("/api/presence/status", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identityId: id, status: mode === "online" ? "online" : "offline", visibility: mode, language: state.lang })
-      }).catch(() => {});
-      showToast(mode === "stealth" ? tr("stealth") : mode === "online" ? tr("online") : tr("offline"));
-    }
-
-    function getCountryObj(code) {
-      return COUNTRIES.find((c) => c.code === code) || COUNTRIES[0];
-    }
-
-    function resizeRectBox(el) {
-      if (!el) return;
-      el.style.height = "54px";
-      el.style.height = Math.max(54, Math.min(el.scrollHeight, 190)) + "px";
-    }
-
-    function toggleTouchMenu(forceState) {
-      const panel = document.getElementById("touchMenuPanel");
-      const grid = document.getElementById("touchMenuGrid");
-      if (!panel || !grid) return;
-      const hiddenSections = ALL_SECTION_IDS.filter((id) => !state.dockIds.includes(id));
-      grid.innerHTML = hiddenSections.map((id) => `
-        <button type="button" class="btn-secondary" onclick="openSection('${id}')">${escapeHtml(tabLabel(id))}</button>
-      `).join("");
-      const shouldOpen = typeof forceState === "boolean" ? forceState : panel.style.display !== "block";
-      panel.style.display = shouldOpen ? "block" : "none";
-    }
-
-    function openSection(tabId) {
-      toggleTouchMenu(false);
-      state.activeTab = tabId;
-      state.selectedMsgId = null;
-      clearBadge(tabId);
-      renderInstantStrip();
-      renderDock();
+    function sendMsg() {
+      const inp = document.getElementById("msgText");
+      const text = (inp && inp.value.trim()) || "";
+      if (!text) return;
+      const target = state.contacts.find((c) => c.id === state.selectedContactId) || { name: "SANAD" };
+      state.messages.push({
+        id: "m-" + Date.now(),
+        from: state.selfOnline ? tr("online") : "SANAD",
+        to: target.name,
+        text,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      if (inp) inp.value = "";
       renderView();
     }
 
-    function startOtpCountdown(seconds = 300) {
-      state.otpRemainingSec = seconds;
-      clearInterval(otpTimerInterval);
-      const updateLabel = () => {
-        const el = document.getElementById("otpTimerLabel");
-        if (!el) return;
-        const m = String(Math.floor(state.otpRemainingSec / 60)).padStart(2, "0");
-        const s = String(state.otpRemainingSec % 60).padStart(2, "0");
-        el.textContent = `${m}:${s}`;
-      };
-      updateLabel();
-      otpTimerInterval = setInterval(() => {
-        state.otpRemainingSec -= 1;
-        updateLabel();
-        if (state.otpRemainingSec <= 0) {
-          clearInterval(otpTimerInterval);
-          const el = document.getElementById("otpTimerLabel");
-          if (el) el.textContent = "00:00";
+    async function startCall(kind) {
+      state.callKind = kind;
+      state.callActive = true;
+      state.callNote = "";
+      stopMedia();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        state.callNote = "المتصفح لا يوفر واجهة الوسائط المباشرة في هذا السياق.";
+        renderView();
+        return;
+      }
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+          video: kind === "video" ? { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } } : false
+        });
+        renderView();
+        if (kind === "video") {
+          const v = document.getElementById("callVideo");
+          if (v) v.srcObject = mediaStream;
         }
-      }, 1000);
+      } catch (_) {
+        state.callNote = "يرجى السماح بإذن الميكروفون/الكاميرا عبر اتصال آمن (HTTPS) لبدء البث المباشر.";
+        renderView();
+      }
+    }
+
+    function endCall() {
+      state.callActive = false;
+      state.callNote = "";
+      stopMedia();
+      renderView();
     }
 
     function renderDock() {
-      const dock = document.getElementById("touchDock");
-      if (!dock) return;
-      dock.innerHTML = "";
-      state.dockIds.forEach((id) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "tab-btn" + (state.activeTab === id ? " active" : "");
-        btn.textContent = tabLabel(id);
-        const badgeCount = state.unreadCounts[id] || 0;
-        if (badgeCount > 0 && state.activeTab !== id) {
-          const b = document.createElement("span");
-          b.className = "notif-badge";
-          b.textContent = badgeCount > 99 ? "99+" : String(badgeCount);
-          btn.appendChild(b);
-        }
-        btn.onclick = () => openSection(id);
-        dock.appendChild(btn);
-      });
-
-      const moreBtn = document.createElement("button");
-      moreBtn.type = "button";
-      const isHiddenActive = !state.dockIds.includes(state.activeTab);
-      moreBtn.className = "tab-btn" + (isHiddenActive ? " active" : "");
-      moreBtn.textContent = tr("touchMenu");
-      moreBtn.onclick = () => toggleTouchMenu();
-      dock.appendChild(moreBtn);
+      const grid = document.getElementById("dockGrid");
+      if (!grid) return;
+      const items = [
+        { id: "messages", icon: "💬" },
+        { id: "calls", icon: "📞" },
+        { id: "groups", icon: "👥" },
+        { id: "services", icon: "🌐" },
+        { id: "accounts", icon: "📒" },
+        { id: "education", icon: "🎓" }
+      ];
+      grid.innerHTML = items.map((it) => `
+        <button type="button" class="dock-btn ${state.activeTab === it.id ? "active" : ""}" onclick="state.activeTab='${it.id}';renderDock();renderView();">
+          <span class="dock-icon">${it.icon}</span>
+          <span>${esc(tabTitle(it.id))}</span>
+        </button>
+      `).join("");
     }
 
-    function createLedgerDocument() {
-      const docTypeEl = document.getElementById("docTypeSelect");
-      const issuerEl = document.getElementById("docIssuerInput");
-      const counterEl = document.getElementById("docCounterInput");
-      const amountEl = document.getElementById("docAmountInput");
-      const currEl = document.getElementById("docCurrencyInput");
-      const incoEl = document.getElementById("docIncotermInput");
-
-      const docType = docTypeEl ? docTypeEl.value : "INVOICE";
-      const provisionalTypes = new Set(["QUOTATION", "PROFORMA_INVOICE"]);
-      const isProvisional = provisionalTypes.has(docType);
-      const amount = Math.max(0, parseFloat(amountEl ? amountEl.value : "0") || 0);
-      if (amount <= 0) return showToast("0.00");
-
-      const isVoucherPaid = docType === "RECEIPT_VOUCHER" || docType === "PAYMENT_VOUCHER";
-      const doc = {
-        docId: `SND-DOC-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
-        docType,
-        isProvisional,
-        issuerId: (issuerEl && issuerEl.value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "SND-100-8821"),
-        counterpartyId: (counterEl && counterEl.value.trim()) || "SND-204-5519",
-        currency: ((currEl && currEl.value.trim()) || "USD").toUpperCase(),
-        incoterm: (incoEl && incoEl.value.trim()) || "FOB",
-        originalAmount: Number(amount.toFixed(2)),
-        paidAmount: isVoucherPaid ? Number(amount.toFixed(2)) : 0,
-        creditAmount: 0,
-        refundAmount: 0,
-        remainingBalance: (isProvisional || isVoucherPaid) ? 0 : Number(amount.toFixed(2)),
-        approvalStatus: "PENDING_APPROVAL",
-        lifecycleStatus: "بانتظار الاعتماد",
-        locked: true,
-        issuedAt: new Date().toISOString()
-      };
-      state.ledgerDocs.unshift(doc);
-      bumpBadge("accounting_docs", 1);
-      renderView();
-      showToast(doc.docId);
-    }
-
-    function approveLedgerDoc(docId) {
-      const doc = state.ledgerDocs.find((d) => d.docId === docId);
-      if (!doc) return;
-      doc.approvalStatus = "APPROVED";
-      if (doc.isProvisional) {
-        doc.lifecycleStatus = "معتمد (تمهيدي)";
-      } else if (doc.remainingBalance === 0 && (doc.paidAmount > 0 || doc.creditAmount > 0 || doc.refundAmount > 0)) {
-        doc.lifecycleStatus = "مسوّى بالكامل / مردود";
-      } else if (doc.remainingBalance < doc.originalAmount) {
-        doc.lifecycleStatus = "مسوّى جزئياً";
-      } else {
-        doc.lifecycleStatus = "مفتوح";
-      }
-      renderView();
-      showToast(docId);
-    }
-
-    function applySettlementAction(docId, actionType) {
-      const doc = state.ledgerDocs.find((d) => d.docId === docId);
-      if (!doc) return;
-      if (doc.isProvisional) return;
-      const amtInput = document.getElementById(`settleAmt_${docId}`);
-      const amt = Math.max(0, parseFloat(amtInput ? amtInput.value : "0") || 0);
-      if (amt <= 0) return;
-      if (doc.approvalStatus !== "APPROVED") return;
-
-      if (actionType === "PAYMENT") doc.paidAmount = Number((doc.paidAmount + amt).toFixed(2));
-      if (actionType === "CREDIT_NOTE") doc.creditAmount = Number((doc.creditAmount + amt).toFixed(2));
-      if (actionType === "REFUND") doc.refundAmount = Number((doc.refundAmount + amt).toFixed(2));
-
-      doc.remainingBalance = Math.max(0, Number((doc.originalAmount - doc.paidAmount - doc.creditAmount).toFixed(2)));
-      const settledAny = doc.paidAmount > 0 || doc.creditAmount > 0 || doc.refundAmount > 0;
-      if (doc.remainingBalance === 0 && settledAny) {
-        doc.lifecycleStatus = "مسوّى بالكامل / مردود";
-      } else if (settledAny) {
-        doc.lifecycleStatus = "مسوّى جزئياً";
-      } else {
-        doc.lifecycleStatus = "مفتوح";
-      }
-      renderView();
-      showToast(docId);
-    }
-
-    function computeAccountingSummary() {
-      const activeDocs = state.ledgerDocs.filter((d) => !d.isProvisional && d.approvalStatus === "APPROVED");
-      const grossSales = activeDocs.filter((d) => d.docType === "INVOICE").reduce((s, d) => s + d.originalAmount, 0);
-      const receiptsTotal = activeDocs.filter((d) => d.docType === "RECEIPT_VOUCHER").reduce((s, d) => s + d.originalAmount, 0);
-      const paymentsVoucherTotal = activeDocs.filter((d) => d.docType === "PAYMENT_VOUCHER").reduce((s, d) => s + d.originalAmount, 0);
-      const returns = activeDocs.reduce((s, d) => s + d.creditAmount, 0);
-      const refunds = activeDocs.reduce((s, d) => s + d.refundAmount, 0);
-      const paid = activeDocs.reduce((s, d) => s + d.paidAmount, 0);
-      const receivables = activeDocs.reduce((s, d) => s + d.remainingBalance, 0);
-      const netRevenue = Math.max(0, grossSales - returns);
-      const inventoryValue = state.inventoryItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
-      return { grossSales, receiptsTotal, paymentsVoucherTotal, returns, refunds, paid, receivables, netRevenue, inventoryValue };
-    }
-
-    function exportOneClickBundleJson() {
-      const acc = computeAccountingSummary();
-      const payload = {
-        platform: "SANAD",
-        suite: "V14_UNIFIED_DOCS_INVENTORY_VOUCHERS",
-        role: "DOCUMENTATION_AND_ACCOUNTING_NO_FINANCIAL_INTERMEDIATION",
-        exportedAt: new Date().toISOString(),
-        summary: acc,
-        inventory: state.inventoryItems,
-        marketplace: state.marketplaceProducts,
-        documents: state.ledgerDocs
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "sanad-docs-accounting-bundle.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(tr("exportJson"));
-    }
-
-    function printOneClickReportPdf() {
-      const acc = computeAccountingSummary();
-      const rows = state.ledgerDocs.map((d) =>
-        `<tr><td>${escapeHtml(d.docId)}</td><td>${escapeHtml(translateDocType(d.docType))}</td><td>${escapeHtml(d.issuerId)} ↔ ${escapeHtml(d.counterpartyId)}</td><td>${d.originalAmount.toFixed(2)} ${escapeHtml(d.currency)}</td><td>${d.remainingBalance.toFixed(2)} ${escapeHtml(d.currency)}</td><td>${escapeHtml(translateStatus(d.lifecycleStatus))}</td></tr>`
-      ).join("");
-      const w = window.open("", "_blank");
-      if (!w) return;
-      w.document.write(`<html lang="${escapeHtml(state.lang)}" dir="${state.lang === "ar" ? "rtl" : "ltr"}"><head><title>SANAD</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #ccc;padding:8px;text-align:inherit}</style></head><body><h2>SANAD</h2><p>${acc.netRevenue.toFixed(2)} | ${acc.receiptsTotal.toFixed(2)} | ${acc.paymentsVoucherTotal.toFixed(2)} | ${acc.inventoryValue.toFixed(2)}</p><table><thead><tr><th>#</th><th>DOC</th><th>PARTIES</th><th>AMOUNT</th><th>BALANCE</th><th>STATUS</th></tr></thead><tbody>${rows}</tbody></table><script>window.print();<\/script></body></html>`);
-      w.document.close();
-    }
-
-    function renderTierSelectorHtml() {
+    function renderContactsBox() {
+      const q = state.searchQuery.toLowerCase();
+      const list = state.contacts.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q));
       return `
-        <div class="grid-4">
-          ${Object.values(TIER_SPECS).map((t) => `
-            <button type="button" class="tier-box ${state.selectedTier === t.id ? "active" : ""}" onclick="selectTier('${t.id}')">
-              <div style="display:flex;justify-content:space-between;align-items:center;width:100%;">
-                <strong>${escapeHtml(t.title)}</strong>
-                <span class="badge ${t.id === "TIER_10_VIP" ? "gold" : ""}">${escapeHtml(t.priceLabel)}</span>
+        <div class="card">
+          <div class="card-title">
+            <span>${esc(tr("contactsTitle"))}</span>
+            <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="importContact()">${esc(tr("importContactBtn"))}</button>
+          </div>
+          <div class="muted">${esc(tr("contactsDesc"))}</div>
+          <div class="grid-2">
+            <input id="cName" type="text" placeholder="${esc(tr("namePh"))}" />
+            <input id="cPhone" type="text" placeholder="${esc(tr("phonePh"))}" />
+          </div>
+          <button type="button" class="btn-primary" onclick="saveContact()">${esc(tr("saveContactBtn"))}</button>
+          <div class="list-box">
+            ${list.map((c) => `
+              <div class="row-item">
+                <div>
+                  <strong>${esc(c.name)}</strong>
+                  <div class="muted">${esc(c.phone)}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="status-pill ${c.online ? "online" : "offline"}"><span class="dot"></span>${esc(c.online ? tr("online") : tr("offline"))}</span>
+                  <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:12px;" onclick="state.selectedContactId='${esc(c.id)}';state.activeTab='messages';renderDock();renderView();">✉️</button>
+                  <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:12px;" onclick="state.selectedContactId='${esc(c.id)}';state.activeTab='calls';renderDock();renderView();startCall('audio');">📞</button>
+                  <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:12px;" onclick="state.selectedContactId='${esc(c.id)}';state.activeTab='calls';renderDock();renderView();startCall('video');">🎥</button>
+                </div>
               </div>
-              <span class="muted" style="font-size:11.5px;">${escapeHtml(t.desc)}</span>
-            </button>
-          `).join("")}
-        </div>
-      `;
-    }
-
-    function selectTier(tierId) {
-      state.selectedTier = tierId;
-      renderView();
-    }
-
-    function quickJumpCall(kind) {
-      state.callKind = kind;
-      openSection("calls");
-    }
-
-    function toggleSelectMsg(id) {
-      state.selectedMsgId = state.selectedMsgId === id ? null : id;
-      renderView();
-    }
-
-    function deleteMessageFromMe(id) {
-      state.messages = state.messages.filter((m) => m.id !== id);
-      state.selectedMsgId = null;
-      renderView();
-    }
-
-    function deleteMessageForBoth(id) {
-      state.messages = state.messages.filter((m) => m.id !== id);
-      state.selectedMsgId = null;
-      renderView();
-    }
-
-    function togglePinMsg(id) {
-      if (state.pinnedIds.includes(id)) state.pinnedIds = state.pinnedIds.filter((x) => x !== id);
-      else state.pinnedIds.push(id);
-      renderView();
-    }
-
-    function toggleStarMsg(id) {
-      if (state.starredIds.includes(id)) state.starredIds = state.starredIds.filter((x) => x !== id);
-      else state.starredIds.push(id);
-      renderView();
-    }
-
-    function consumeOneTimeMsg(id) {
-      if (!state.openedOneTimeIds.includes(id)) {
-        state.openedOneTimeIds.push(id);
-        renderView();
-      }
-    }
-
-    function handleAttachmentChosen(fileInput) {
-      const file = fileInput && fileInput.files && fileInput.files[0];
-      if (!file) return;
-      state.attachedFileName = file.name;
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        state.attachedFileDataUrl = reader.result;
-        renderView();
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearAttachments() {
-      state.attachedFileName = null;
-      state.attachedFileDataUrl = null;
-      state.recordedAudioUrl = null;
-      state.voiceStatusMsg = "";
-      renderView();
-    }
-
-    function renderComposerHtml(threadId, textareaId, placeholderText) {
-      const hasMedia = Boolean(state.attachedFileName || state.recordedAudioUrl);
-      const statusNote = state.voiceStatusMsg || (state.attachedFileName ? state.attachedFileName : "");
-
-      return `
-        ${statusNote ? `<div class="muted" style="display:flex;justify-content:space-between;align-items:center;"><span>${escapeHtml(statusNote)}</span>${hasMedia ? `<button type="button" class="btn-secondary" style="padding:3px 8px;font-size:11px;" onclick="clearAttachments()">×</button>` : ""}</div>` : ""}
-        <div class="composer-rect">
-          <textarea id="${textareaId}" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(placeholderText)}"></textarea>
-          <div class="composer-toolbar">
-            <div class="toolbar-tools">
-              <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('filePicker_${threadId}').click()">+</button>
-              <input id="filePicker_${threadId}" type="file" accept="image/*,.pdf,.doc,.docx,.txt" style="display:none;" onchange="handleAttachmentChosen(this)" />
-              <input id="camPicker_${threadId}" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleAttachmentChosen(this)" />
-              <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('camPicker_${threadId}').click()">${CAM_SVG}</button>
-              <button type="button" class="btn-secondary icon-btn ${state.isRecordingNow ? "recording" : ""}" onclick="toggleVoiceRecording()">${state.isRecordingNow ? STOP_SVG : MIC_SVG}</button>
-              <button type="button" class="chip-toggle ${state.oneTimeMode ? "active" : ""}" onclick="state.oneTimeMode=!state.oneTimeMode;renderView();">1x ${state.oneTimeMode ? "✓" : ""}</button>
-              <button type="button" class="chip-toggle" onclick="polishComposerText('${textareaId}')">AI ✨</button>
-            </div>
-            <button type="button" class="btn-primary" style="padding:8px 16px;" onclick="sendRichMessage('${threadId}', '${textareaId}')">➤</button>
+            `).join("")}
           </div>
         </div>
       `;
-    }
-
-    function renderMessagesListHtml(list) {
-      if (!list.length) return '<div class="muted">—</div>';
-      const sorted = [...list].sort((a, b) => {
-        const ap = state.pinnedIds.includes(a.id) ? 1 : 0;
-        const bp = state.pinnedIds.includes(b.id) ? 1 : 0;
-        return bp - ap;
-      });
-      return sorted.map((m) => {
-        const isPinned = state.pinnedIds.includes(m.id);
-        const isStarred = state.starredIds.includes(m.id);
-        const isSelected = state.selectedMsgId === m.id;
-        const isOneTime = Boolean(m.oneTime);
-        const alreadyConsumed = isOneTime && state.openedOneTimeIds.includes(m.id);
-        const displayText = alreadyConsumed ? "[1x]" : (m.text || "");
-
-        let mediaBlock = "";
-        if (isOneTime) {
-          if (!alreadyConsumed) {
-            mediaBlock = `
-              <div style="margin-top:6px;">
-                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="event.stopPropagation();consumeOneTimeMsg('${m.id}')">1x</button>
-              </div>
-            `;
-          }
-        } else {
-          if (m.audioDataUrl) {
-            mediaBlock += `<div style="margin-top:6px;"><audio controls src="${escapeHtml(m.audioDataUrl)}" style="width:100%;height:34px;"></audio></div>`;
-          }
-          if (m.attachmentDataUrl && m.attachmentDataUrl.startsWith("data:image/")) {
-            mediaBlock += `<div style="margin-top:6px;"><img src="${escapeHtml(m.attachmentDataUrl)}" alt="${escapeHtml(m.attachmentName || "")}" style="max-width:100%;border-radius:10px;max-height:200px;" /></div>`;
-          }
-          if (m.attachmentName && (!m.attachmentDataUrl || !m.attachmentDataUrl.startsWith("data:image/"))) {
-            mediaBlock += `<div class="muted" style="margin-top:4px;">${escapeHtml(m.attachmentName)}</div>`;
-          }
-        }
-
-        return `
-          <div class="msg-item ${isPinned ? "pinned" : ""}" onclick="toggleSelectMsg('${m.id}')">
-            <div class="msg-top">
-              <div class="selectable-text">
-                ${isPinned ? '<span class="badge gold" style="margin-inline-end:6px;">PIN</span>' : ""}
-                ${isStarred ? '<span class="badge" style="margin-inline-end:6px;">★</span>' : ""}
-                ${isOneTime ? '<span class="badge gold" style="margin-inline-end:6px;">1x</span>' : ""}
-                <strong>${escapeHtml(m.senderName || "SANAD")}:</strong> ${escapeHtml(displayText)}
-              </div>
-              <span>${m.deliveryStatus === "delivered" ? "✓✓" : "✓"}</span>
-            </div>
-            ${mediaBlock}
-            <div class="msg-meta" onclick="event.stopPropagation()">
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="speakText(${JSON.stringify(displayText)})">🔊</button>
-                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(displayText)})">${escapeHtml(tr("copyBtn"))}</button>
-                <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="showToast((${JSON.stringify(displayText)}).slice(0, 65))">AI</button>
-              </div>
-              <span>${escapeHtml(m.countryCode || state.countryCode)}</span>
-            </div>
-            ${isSelected ? `
-              <div class="msg-actions" onclick="event.stopPropagation()">
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="togglePinMsg('${m.id}')">PIN</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="toggleStarMsg('${m.id}')">★</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="deleteMessageFromMe('${m.id}')">×</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;color:var(--danger);" onclick="deleteMessageForBoth('${m.id}')">✕✕</button>
-              </div>
-            ` : ""}
-          </div>
-        `;
-      }).join("");
     }
 
     function renderView() {
       const view = document.getElementById("mainView");
       if (!view) return;
-      const country = getCountryObj(state.countryCode);
-      const hintHtml = `<div class="swipe-hint-banner" id="swipeHintBanner"></div>`;
-
-      if (state.activeTab === "education") {
-        const levels = ["basic", "prep", "secondary", "university", "research"];
-        const musnadConverted = toMusnadScript(state.musnadSampleText);
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("eduTitle"))}</span>
-              <span class="badge gold">${escapeHtml(translateEduLevel(state.activeEduLevel))}</span>
-            </div>
-            <div class="muted">${escapeHtml(tr("eduDesc"))}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${levels.map((lvl) => `
-                <button type="button" class="chip-toggle ${state.activeEduLevel === lvl ? "active" : ""}" onclick="state.activeEduLevel='${lvl}';renderView();">${escapeHtml(translateEduLevel(lvl))}</button>
-              `).join("")}
-            </div>
-            <input id="eduTopicInput" type="text" placeholder="${escapeHtml(tr("eduTopicPh"))}" />
-            <div class="composer-rect">
-              <textarea id="eduPromptInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("eduPromptPh"))}"></textarea>
-            </div>
-            <button type="button" class="btn-primary" onclick="submitEducationGuide()">${escapeHtml(tr("eduSubmitBtn"))}</button>
-            <div class="msg-list">
-              ${state.educationNotes.map((n) => `
-                <div class="msg-item">
-                  <div class="msg-top">
-                    <div><span class="badge">${escapeHtml(n.levelLabel)}</span> <strong>${escapeHtml(n.topic)}</strong></div>
-                    <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(n.body)})">${escapeHtml(tr("copyBtn"))}</button>
-                  </div>
-                  <div class="selectable-text" style="margin-top:6px;white-space:pre-line;">${escapeHtml(n.body)}</div>
-                </div>
-              `).join("") || '<div class="muted">—</div>'}
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("musnadTitle"))}</span>
-              <span class="badge">𐩱𐩬𐩵</span>
-            </div>
-            <input id="musnadLiveInput" type="text" value="${escapeHtml(state.musnadSampleText)}" oninput="state.musnadSampleText=this.value;renderView();" placeholder="${escapeHtml(tr("musnadPh"))}" />
-            <div class="musnad-box selectable-text">${escapeHtml(musnadConverted || "—")}</div>
-            <div class="msg-actions">
-              <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="copyTextToClipboard(${JSON.stringify(musnadConverted)})">${escapeHtml(tr("copyBtn"))}</button>
-              <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="insertMusnadHeritageNote()">${escapeHtml(tr("musnadHeritageBtn"))}</button>
-            </div>
-            <div class="muted"><strong>${escapeHtml(tr("musnadAlphabetTitle"))}</strong></div>
-            <div class="musnad-grid">
-              ${MUSNAD_ALPHABET.map((item) => `
-                <div class="musnad-tile" onclick="state.musnadSampleText=(state.musnadSampleText+' '+${JSON.stringify(item.ar.split('/')[0].trim())}).trim();renderView();">
-                  <span class="musnad-glyph">${escapeHtml(item.glyph)}</span>
-                  <strong style="font-size:12.5px;">${escapeHtml(item.ar)}</strong>
-                  <span class="muted" style="font-size:11px;">${escapeHtml(item.name)}</span>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "accounting_docs") {
-        const acc = computeAccountingSummary();
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tabLabel("accounting_docs"))}</span>
-              <span class="badge gold">SHA-256</span>
-            </div>
-            <div class="legal-note">${escapeHtml(tr("docLegalNote"))}</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="aiDocPrompt" type="text" placeholder="${escapeHtml(tr("aiDocPromptPh"))}" style="flex:1;min-width:200px;" />
-              <button type="button" class="btn-blue" onclick="autoFillDocumentWithAI()">${escapeHtml(tr("aiAutoFill"))}</button>
-            </div>
-            <div class="grid-2">
-              <select id="docTypeSelect">
-                <option value="INVOICE">${escapeHtml(translateDocType("INVOICE"))}</option>
-                <option value="RECEIPT_VOUCHER">${escapeHtml(translateDocType("RECEIPT_VOUCHER"))}</option>
-                <option value="PAYMENT_VOUCHER">${escapeHtml(translateDocType("PAYMENT_VOUCHER"))}</option>
-                <option value="STOCK_RECEIPT">${escapeHtml(translateDocType("STOCK_RECEIPT"))}</option>
-                <option value="DEBT_NOTE">${escapeHtml(translateDocType("DEBT_NOTE"))}</option>
-                <option value="ORDER_DISPATCH">${escapeHtml(translateDocType("ORDER_DISPATCH"))}</option>
-                <option value="QUOTATION">${escapeHtml(translateDocType("QUOTATION"))}</option>
-                <option value="PROFORMA_INVOICE">${escapeHtml(translateDocType("PROFORMA_INVOICE"))}</option>
-              </select>
-              <input id="docAmountInput" type="number" step="0.01" placeholder="${escapeHtml(tr("docAmountPh"))}" />
-              <input id="docIssuerInput" type="text" placeholder="${escapeHtml(tr("docIssuerPh"))}" />
-              <input id="docCounterInput" type="text" placeholder="${escapeHtml(tr("docCounterPh"))}" />
-              <input id="docCurrencyInput" type="text" value="USD" placeholder="${escapeHtml(tr("docCurrencyPh"))}" />
-              <input id="docIncotermInput" type="text" placeholder="${escapeHtml(tr("docIncotermPh"))}" />
-            </div>
-            <button type="button" class="btn-primary" onclick="createLedgerDocument()">${escapeHtml(tr("issueDoc"))}</button>
-          </div>
-
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("inventoryTitle"))}</span>
-              <span class="badge">${escapeHtml(tr("invValuePrefix"))}: ${acc.inventoryValue.toFixed(2)} USD</span>
-            </div>
-            <div class="grid-3">
-              <input id="invNameInput" type="text" placeholder="${escapeHtml(tr("invNamePh"))}" />
-              <input id="invQtyInput" type="number" step="1" placeholder="${escapeHtml(tr("invQtyPh"))}" />
-              <input id="invPriceInput" type="number" step="0.01" placeholder="${escapeHtml(tr("invPricePh"))}" />
-            </div>
-            <button type="button" class="btn-blue" onclick="addInventoryItem()">${escapeHtml(tr("addItemBtn"))}</button>
-            <div class="msg-list">
-              ${state.inventoryItems.map((it) => `
-                <div class="msg-item">
-                  <div class="msg-top">
-                    <div><strong>${escapeHtml(it.sku)}</strong> — ${escapeHtml(it.name)}</div>
-                    <span class="badge">${escapeHtml(String(it.qty))}</span>
-                  </div>
-                  <div class="muted" style="margin-top:4px;">${it.unitPrice.toFixed(2)} ${escapeHtml(it.currency)} • ${(it.qty * it.unitPrice).toFixed(2)} ${escapeHtml(it.currency)}</div>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tabLabel("accounting_docs"))}</span>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="exportOneClickBundleJson()">${escapeHtml(tr("exportJson"))}</button>
-                <button type="button" class="btn-blue" style="padding:5px 10px;font-size:12px;" onclick="printOneClickReportPdf()">${escapeHtml(tr("exportPdf"))}</button>
-              </div>
-            </div>
-            <div class="muted">
-              <strong>${acc.netRevenue.toFixed(2)}</strong> • <strong>${acc.receiptsTotal.toFixed(2)}</strong> • <strong>${acc.paymentsVoucherTotal.toFixed(2)}</strong> • <strong>${acc.receivables.toFixed(2)}</strong>
-            </div>
-            <div class="msg-list">
-              ${state.ledgerDocs.map((d) => `
-                <div class="msg-item">
-                  <div class="msg-top">
-                    <div>
-                      <strong>${escapeHtml(d.docId)}</strong> — <span class="badge">${escapeHtml(translateDocType(d.docType))}</span>
-                      <span class="badge gold">${escapeHtml(translateStatus(d.lifecycleStatus))}</span>
-                    </div>
-                    <strong>${d.remainingBalance.toFixed(2)} ${escapeHtml(d.currency)}</strong>
-                  </div>
-                  <div class="muted" style="margin-top:4px;">
-                    ${escapeHtml(d.issuerId)} ↔ ${escapeHtml(d.counterpartyId)} | ${escapeHtml(d.incoterm)} | ${d.originalAmount.toFixed(2)} | ${d.paidAmount.toFixed(2)} | ${d.creditAmount.toFixed(2)} | ${d.refundAmount.toFixed(2)}
-                  </div>
-                  <div class="msg-actions">
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${d.docId} | ${translateDocType(d.docType)} | ${d.remainingBalance.toFixed(2)} ${d.currency}`)})">${escapeHtml(tr("copyBtn"))}</button>
-                    ${d.approvalStatus !== "APPROVED" ? `<button type="button" class="btn-primary" style="padding:5px 10px;font-size:12px;" onclick="approveLedgerDoc('${d.docId}')">${escapeHtml(tr("approveDocBtn"))}</button>` : ""}
-                    ${!d.isProvisional ? `
-                      <input id="settleAmt_${d.docId}" type="number" step="0.01" placeholder="0.00" style="width:110px;padding:5px 8px;font-size:12px;" />
-                      <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'PAYMENT')">${escapeHtml(tr("payDocBtn"))}</button>
-                      <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'CREDIT_NOTE')">${escapeHtml(tr("creditDocBtn"))}</button>
-                      <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="applySettlementAction('${d.docId}', 'REFUND')">${escapeHtml(tr("refundDocBtn"))}</button>
-                    ` : ""}
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "consultations") {
-        const isMedical = state.activeConsultTrack === "medical";
-        const isLegal = state.activeConsultTrack === "legal";
-        const isCommercial = state.activeConsultTrack === "commercial";
-        const medDeptCodes = ["general", "pediatrics", "women", "nutrition", "urgent"];
-        const currentDeptLabel = translateMedDept(state.activeMedicalDeptCode);
-
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tabLabel("consultations"))}</span>
-              <span class="badge gold">AI</span>
-            </div>
-            <div class="legal-note">${escapeHtml(tr("consultLegalNote"))}</div>
-            <div class="grid-3">
-              <button type="button" class="${isMedical ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='medical';renderView();">${escapeHtml(tr("consultDoctorBtn"))}</button>
-              <button type="button" class="${isLegal ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='legal';renderView();">${escapeHtml(tr("consultLawyerBtn"))}</button>
-              <button type="button" class="${isCommercial ? "btn-primary" : "btn-secondary"}" onclick="state.activeConsultTrack='commercial';renderView();">${escapeHtml(tr("consultCommercialBtn"))}</button>
-            </div>
-
-            ${isMedical ? `
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${medDeptCodes.map((code) => `
-                  <button type="button" class="chip-toggle ${state.activeMedicalDeptCode === code ? "active" : ""}" onclick="state.activeMedicalDeptCode='${code}';renderView();">${escapeHtml(translateMedDept(code))}</button>
-                `).join("")}
-              </div>
-            ` : isLegal ? `
-              <div class="muted">${escapeHtml(tr("consultLegalDesc"))}</div>
-            ` : `
-              <div class="muted">${escapeHtml(tr("consultCommDesc"))}</div>
-            `}
-
-            <input id="consultTitleInput" type="text" placeholder="${escapeHtml(isMedical ? currentDeptLabel : isLegal ? tr("consultLawyerBtn") : tr("consultCommercialBtn"))}" />
-            <div class="composer-rect">
-              <textarea id="consultDetailsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("consultDetailsPh"))}"></textarea>
-            </div>
-            <button type="button" class="btn-blue" onclick="submitConsultation()">${escapeHtml(tr("sendConsultBtn"))}</button>
-
-            <div class="msg-list">
-              ${state.consultationsList.map((c) => `
-                <div class="msg-item">
-                  <div class="msg-top">
-                    <div><span class="badge">${escapeHtml(c.trackLabel)}</span> <strong>${escapeHtml(c.title)}</strong></div>
-                    <button type="button" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${c.title}\n${c.details}\n${c.aiGuidance}`)})">${escapeHtml(tr("copyBtn"))}</button>
-                  </div>
-                  <div class="selectable-text" style="margin-top:6px;">${escapeHtml(c.details)}</div>
-                  <div class="muted selectable-text" style="margin-top:6px;">${escapeHtml(c.aiGuidance)}</div>
-                </div>
-              `).join("") || '<div class="muted">—</div>'}
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "business") {
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("mobilityTitle"))}</span><span class="badge">${escapeHtml(tr("mobTypeFlight"))}</span></div>
-            <div class="grid-2">
-              <select id="mobType">
-                <option value="flight">${escapeHtml(tr("mobTypeFlight"))}</option>
-                <option value="hajj">${escapeHtml(tr("mobTypeHajj"))}</option>
-                <option value="umrah">${escapeHtml(tr("mobTypeUmrah"))}</option>
-                <option value="ride_sanad">${escapeHtml(tr("mobTypeRide"))}</option>
-              </select>
-              <input id="mobPickup" type="text" placeholder="${escapeHtml(tr("mobFromPh"))}" />
-              <input id="mobDropoff" type="text" placeholder="${escapeHtml(tr("mobToPh"))}" />
-              <input id="mobNotes" type="text" placeholder="${escapeHtml(tr("mobNotesPh"))}" />
-            </div>
-            <button type="button" class="btn-primary" onclick="bookMobility()">${escapeHtml(tr("mobSendBtn"))}</button>
-            <div class="muted">${escapeHtml(String(state.mobilityBookings.length))}</div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("marketplaceTitle"))}</span><span class="badge gold">${escapeHtml(String(state.marketplaceProducts.length))}</span></div>
-            <div class="muted">${escapeHtml(tr("marketplaceDesc"))}</div>
-            <div class="grid-2">
-              <input id="mktSellerInput" type="text" placeholder="${escapeHtml(tr("mktSellerPh"))}" />
-              <input id="mktProductInput" type="text" placeholder="${escapeHtml(tr("mktProductPh"))}" />
-              <input id="mktPriceInput" type="number" step="0.01" placeholder="${escapeHtml(tr("mktPricePh"))}" />
-              <input id="mktCommInput" type="number" step="0.1" value="5" placeholder="${escapeHtml(tr("mktCommPh"))}" />
-            </div>
-            <input id="mktDescInput" type="text" placeholder="${escapeHtml(tr("mktDescPh"))}" />
-            <button type="button" class="btn-blue" onclick="publishMarketplaceProduct()">${escapeHtml(tr("mktPublishBtn"))}</button>
-            <div class="msg-list">
-              ${state.marketplaceProducts.map((p) => {
-                const commVal = ((p.price * p.commissionPct) / 100).toFixed(2);
-                return `
-                  <div class="product-card">
-                    <div class="msg-top">
-                      <div><strong>${escapeHtml(p.title)}</strong> — <span class="muted">${escapeHtml(p.sellerName)}</span></div>
-                      <span class="badge gold">${p.price.toFixed(2)} USD</span>
-                    </div>
-                    <div class="muted">${escapeHtml(p.description)} • عمولة ${escapeHtml(String(p.commissionPct))}% (${escapeHtml(commVal)} USD) • طلبات: ${escapeHtml(String(p.ordersCount || 0))}</div>
-                    <div class="msg-actions">
-                      <button type="button" class="btn-primary" style="padding:5px 11px;font-size:12px;" onclick="orderMarketplaceProduct('${p.id}')">${escapeHtml(tr("mktOrderBtn"))}</button>
-                    </div>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("marketsTitle"))}</span><span class="badge gold">${escapeHtml(tr("marketsTitle"))}</span></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="agroRegion" type="text" placeholder="${escapeHtml(country.name)}" style="flex:1;min-width:160px;" />
-              <button type="button" class="btn-blue" onclick="loadMarketsAndWeather()">↻</button>
-            </div>
-            <div id="marketWeatherResult" class="msg-item muted selectable-text">${escapeHtml(tr("marketsItems"))}</div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("householdTitle"))}</span>
-              <span class="badge gold">${escapeHtml(tabLabel("business"))}</span>
-            </div>
-            <div class="muted">${escapeHtml(tr("householdDesc"))}</div>
-            <div class="grid-2">
-              <input id="famNameInput" type="text" placeholder="${escapeHtml(tr("householdNamePh"))}" />
-              <input id="famByInput" type="text" placeholder="${escapeHtml(tr("householdByPh"))}" />
-            </div>
-            <div class="composer-rect">
-              <textarea id="famItemsInput" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(tr("householdItemsPh"))}"></textarea>
-            </div>
-            <button type="button" class="btn-primary" onclick="addFamilyRequest()">${escapeHtml(tr("addFamilyReqBtn"))}</button>
-            <div class="msg-list">
-              ${state.familyRequests.map((r) => `
-                <div class="msg-item">
-                  <div class="msg-top">
-                    <div><strong>${escapeHtml(r.familyName)}</strong> — <span class="badge">${escapeHtml(r.requestedBy)}</span></div>
-                    <span class="badge gold">${escapeHtml(translateStatus(r.status))}</span>
-                  </div>
-                  <div class="selectable-text" style="margin-top:6px;">${escapeHtml(r.itemsText)}</div>
-                  <div class="msg-actions">
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="advanceFamilyRequestStatus('${r.id}')">${escapeHtml(tr("updateStatusBtn"))}</button>
-                    <button type="button" class="btn-blue" style="padding:4px 9px;font-size:11.5px;" onclick="exportHouseholdPdf('${r.id}')">${escapeHtml(tr("exportHouseholdPdfBtn"))}</button>
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="shareHouseholdList('${r.id}')">${escapeHtml(tr("shareHouseholdBtn"))}</button>
-                    <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:11.5px;" onclick="copyTextToClipboard(${JSON.stringify(`${r.familyName}: ${r.itemsText}`)})">${escapeHtml(tr("copyBtn"))}</button>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("faxTitle"))}</span><span class="badge">PDF</span></div>
-            <div class="grid-2">
-              <input id="faxTo" type="text" placeholder="${escapeHtml(tr("faxToPh"))}" />
-              <input id="faxSubject" type="text" placeholder="${escapeHtml(tr("faxSubjectPh"))}" />
-              <input id="faxDoc" type="text" placeholder="${escapeHtml(tr("faxFilePh"))}" />
-            </div>
-            <button type="button" class="btn-blue" onclick="sendSanadFax()">${escapeHtml(tr("faxSendBtn"))}</button>
-            <div class="muted">${escapeHtml(String(state.docFaxes.length))}</div>
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "subscription") {
-        view.innerHTML = hintHtml + `
-          <div class="promo-banner">
-            <div style="font-weight:800;font-size:14.5px;">${escapeHtml(tr("tiersBannerTitle"))}</div>
-            <div class="muted" style="margin-top:4px;">${escapeHtml(tr("tiersBannerDesc"))}</div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tabLabel("subscription"))}</span>
-              <span class="badge gold" id="otpTimerLabel">05:00</span>
-            </div>
-            <input id="fullNameInput" type="text" placeholder="..." />
-            <div class="grid-2">
-              <select id="countrySelect" onchange="state.countryCode=this.value;renderView();">
-                ${COUNTRIES.map((c) => `<option value="${c.code}" ${c.code === state.countryCode ? "selected" : ""}>${escapeHtml(c.name)} (${escapeHtml(c.code)}) ${escapeHtml(c.dial)}</option>`).join("")}
-              </select>
-              <div style="display:flex;gap:6px;">
-                <input id="subPhone" type="text" placeholder="${escapeHtml(country.dial)}..." />
-                <button type="button" class="btn-secondary" style="padding:6px 10px;font-size:12px;white-space:nowrap;" onclick="pickPhoneContact('subPhone')">${escapeHtml(tr("contactsBtn"))}</button>
-              </div>
-            </div>
-            <input id="subEmail" type="email" placeholder="email@example.com" />
-            ${renderTierSelectorHtml()}
-            <div class="grid-2">
-              <select id="otpDeliveryMethod">
-                <option value="email">OTP • Email</option>
-                <option value="sms">OTP • SMS</option>
-                <option value="voice_call">OTP • Voice</option>
-                <option value="direct_channel">OTP • Channel</option>
-              </select>
-              <button type="button" class="btn-blue" onclick="requestOtp()">OTP</button>
-            </div>
-            <div style="display:flex;gap:8px;">
-              <input id="otpCode" type="text" maxlength="4" placeholder="0000" />
-              <button type="button" class="btn-primary" onclick="verifyAndIssueCard()">✓</button>
-            </div>
-            <div id="subResult" class="muted"></div>
-          </div>
-        `;
-        return;
-      }
+      const q = state.searchQuery.toLowerCase();
 
       if (state.activeTab === "messages") {
-        const msgs = state.messages.filter((m) => m.threadId === "general");
-        view.innerHTML = hintHtml + `
+        const target = state.contacts.find((c) => c.id === state.selectedContactId) || { name: "SANAD" };
+        const msgs = state.messages.filter((m) => !q || m.text.toLowerCase().includes(q) || m.from.toLowerCase().includes(q));
+        view.innerHTML = `
+          ${renderContactsBox()}
           <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tabLabel("messages"))}</span>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="quickJumpCall('audio')">📞</button>
-                <button type="button" class="btn-secondary" style="padding:4px 9px;font-size:12px;" onclick="quickJumpCall('video')">🎥</button>
-                <span class="badge">E2EE</span>
-              </div>
-            </div>
-            <div class="e2ee-note">E2EE</div>
-            <div class="msg-list">${renderMessagesListHtml(msgs)}</div>
-            ${renderComposerHtml("general", "msgInput", tr("msgPlaceholder"))}
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "groups") {
-        const gMsgs = state.messages.filter((m) => m.threadId === "groups");
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tabLabel("groups"))}</span><span class="badge">E2EE</span></div>
-            <div class="grid-2">
-              <input id="newGroupName" type="text" placeholder="..." />
-              <select id="newChannelKind">
-                <option value="group">${escapeHtml(tabLabel("groups"))}</option>
-                <option value="channel">${escapeHtml(tabLabel("groups"))}</option>
-              </select>
-            </div>
-            <button type="button" class="btn-blue" onclick="createNewGroup()">+</button>
-            <select id="groupSelect" onchange="state.activeGroupName=this.value;renderView();">
-              ${state.groupsList.map((g) => `<option value="${escapeHtml(g)}" ${g === state.activeGroupName ? "selected" : ""}>${escapeHtml(g)}</option>`).join("")}
-            </select>
-            <div class="msg-list">${renderMessagesListHtml(gMsgs)}</div>
-            ${renderComposerHtml("groups", "groupMsgInput", tr("groupPlaceholder"))}
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "closed_rooms") {
-        const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
-        const capVal = state.lowBandwidth ? 250 : (tierSpec.roomCap || 250);
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("roomMonitorTitle"))}</span><span class="badge gold">${escapeHtml(String(capVal))}</span></div>
-            <div class="muted">${escapeHtml(tr("roomMonitorDesc"))}</div>
-            <div class="grid-2">
-              <input id="roomTitleInput" type="text" placeholder="..." />
-              <select id="roomRecPolicy">
-                <option value="allow_all">ALL</option>
-                <option value="sender_only">SENDER</option>
-                <option value="disabled">OFF</option>
-              </select>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-blue" onclick="createClosedRoom()">+</button>
-              <button type="button" class="btn-primary" onclick="claimGovernedRoom()">${escapeHtml(tr("claimRoomBtn"))}</button>
-            </div>
-            <div class="msg-list">
-              ${state.closedRooms.map((r) => `
-                <div class="msg-item">
-                  <div><strong>${escapeHtml(r.title)}</strong> — <span class="badge">${escapeHtml(r.recordingPolicy)}</span></div>
-                  <div class="msg-meta"><span>${escapeHtml(String(r.capacity || 250))}</span><span>E2EE</span></div>
+            <div class="card-title"><span>${esc(tr("msgTitle"))} — ${esc(target.name)}</span></div>
+            <div class="list-box">
+              ${msgs.map((m) => `
+                <div class="row-item">
+                  <div><strong>${esc(m.from)} → ${esc(m.to)}:</strong> ${esc(m.text)}</div>
+                  <span class="muted">${esc(m.time)}</span>
                 </div>
-              `).join("") || '<div class="muted">—</div>'}
+              `).join("")}
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input id="msgText" type="text" placeholder="${esc(tr("msgPh"))}" />
+              <button type="button" class="btn-primary" onclick="sendMsg()">${esc(tr("sendBtn"))}</button>
             </div>
           </div>
         `;
@@ -2388,746 +824,132 @@
       }
 
       if (state.activeTab === "calls") {
-        const isVideo = state.callKind === "video";
-        const targetVal = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || "SN1-YE-88142910";
-        const showStage = isVideo && state.callActive;
-        view.innerHTML = hintHtml + `
+        const target = state.contacts.find((c) => c.id === state.selectedContactId) || { name: "SANAD", phone: "" };
+        view.innerHTML = `
           <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tabLabel("calls"))}</span>
-              <span class="badge">9:16</span>
-            </div>
-
-            <div class="call-mode-bar">
-              <button type="button" class="call-mode-btn ${!isVideo ? "selected" : ""}" onclick="selectCallKind('audio')">
-                <span>📞</span>
-                <span>${escapeHtml(tr("voiceCallBtn"))}</span>
-              </button>
-              <button type="button" class="call-mode-btn ${isVideo ? "selected" : ""}" onclick="selectCallKind('video')">
-                <span>🎥</span>
-                <span>${escapeHtml(tr("videoCallBtn"))}</span>
-              </button>
-            </div>
-
+            <div class="card-title"><span>${esc(tr("callTitle"))}</span><span class="badge">${esc(target.name)}</span></div>
             <div class="grid-3">
-              <button type="button" class="chip-toggle ${state.groupCallMode ? "active" : ""}" onclick="state.groupCallMode=!state.groupCallMode;renderView();">
-                ${escapeHtml(tr("groupCallBtn"))} ${state.groupCallMode ? "✓" : ""}
-              </button>
-              <button type="button" class="chip-toggle ${state.roomCallMode ? "active" : ""}" onclick="state.roomCallMode=!state.roomCallMode;renderView();">
-                ${escapeHtml(tr("roomCallBtn"))} ${state.roomCallMode ? "✓" : ""}
-              </button>
-              <button type="button" class="chip-toggle ${state.liveRelayActive ? "active" : ""}" onclick="state.liveRelayActive=!state.liveRelayActive;renderView();">
-                ${escapeHtml(tr("liveRelayBtn"))} ${state.liveRelayActive ? "✓" : ""}
-              </button>
+              <button type="button" class="btn-primary" onclick="startCall('audio')">📞 ${esc(tr("voiceBtn"))}</button>
+              <button type="button" class="btn-blue" onclick="startCall('video')">🎥 ${esc(tr("videoBtn"))}</button>
+              <button type="button" class="btn-secondary" onclick="endCall()">${esc(tr("endCallBtn"))}</button>
             </div>
-
-            <div style="display:flex;gap:6px;">
-              <input id="callTarget" type="text" value="${escapeHtml(targetVal)}" placeholder="SN1-YE-88142910" />
-              <button type="button" class="btn-secondary" style="padding:6px 10px;font-size:12px;white-space:nowrap;" onclick="pickPhoneContact('callTarget')">${escapeHtml(tr("contactsBtn"))}</button>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-primary" onclick="sendCallSignal('start')">${escapeHtml(tr("startCallBtn"))}</button>
-              <button type="button" class="btn-secondary" onclick="toggleCallRecording()">${escapeHtml(state.callRecordingActive ? tr("stopRecordBtn") : tr("recordCallBtn"))}</button>
-              <button type="button" class="btn-secondary" onclick="sendCallSignal('end')">${escapeHtml(tr("endCallBtn"))}</button>
-            </div>
-
-            ${showStage ? `
-              <div class="call-stage-916">
-                <video id="localCallVideo" class="call-preview-916" autoplay playsinline muted></video>
-                <div class="call-stage-overlay">
-                  <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-                    <span class="call-stage-pill">9:16</span>
-                    ${state.liveRelayActive ? `<span class="call-stage-pill">${escapeHtml(tr("liveRelayBtn"))}</span>` : ""}
-                  </div>
-                  <div class="call-stage-center">
-                    <div style="font-weight:900;font-size:15px;">${escapeHtml(targetVal)}</div>
-                    <div style="font-size:12px;opacity:0.92;margin-top:3px;">
-                      ${escapeHtml(state.roomCallMode ? tr("roomCallBtn") : state.groupCallMode ? tr("groupCallBtn") : tr("videoCallBtn"))}
-                    </div>
-                  </div>
-                  <div></div>
-                </div>
-              </div>
-            ` : ""}
-
-            <div id="callStatus" class="msg-item muted">
-              ${escapeHtml(state.callStatusMsg || (state.callActive ? tr("callStartedStatus") : "—"))}
-            </div>
+            ${state.callNote ? `<div class="muted">${esc(state.callNote)}</div>` : ""}
+            ${state.callActive && state.callKind === "video" ? `<video id="callVideo" class="call-video" autoplay playsinline muted></video>` : ""}
           </div>
+          ${renderContactsBox()}
         `;
-        if (showStage && localCallStream) {
-          const vid = document.getElementById("localCallVideo");
-          if (vid) vid.srcObject = localCallStream;
+        if (state.callActive && state.callKind === "video" && mediaStream) {
+          const v = document.getElementById("callVideo");
+          if (v) v.srcObject = mediaStream;
         }
         return;
       }
 
-      if (state.activeTab === "sanad_ai") {
-        view.innerHTML = hintHtml + `
+      if (state.activeTab === "groups") {
+        const gs = state.groups.filter((g) => !q || g.name.toLowerCase().includes(q));
+        view.innerHTML = `
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tabLabel("sanad_ai"))}</span><span class="badge gold">AI</span></div>
-            <div id="sanadAiOutput" class="msg-item muted selectable-text">${escapeHtml(tabLabel("sanad_ai"))}</div>
-            ${renderComposerHtml("sanad_ai", "sanadAiInput", tr("aiPlaceholder"))}
-          </div>
-        `;
-        return;
-      }
-
-      if (state.activeTab === "settings") {
-        const currentCardNum = state.activeCard ? state.activeCard.cardNumber : "SANAD";
-        const activeCountry = state.activeCard ? state.activeCard.countryCode : country.code;
-        view.innerHTML = hintHtml + `
-          <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("radioSettingTitle"))}</span>
-              <span class="badge ${state.radioPlaying ? "" : "gold"}">${escapeHtml(state.radioPlaying ? tr("radioPlay") : tr("radioStop"))}</span>
-            </div>
-            <div class="muted">${escapeHtml(tr("radioSettingDesc"))}</div>
-            <div class="msg-actions">
-              <div class="switch-pair">
-                <button type="button" class="led-btn on ${state.radioPlaying ? "is-active" : ""}" onclick="setRadioActive(true)">${escapeHtml(tr("radioOnBtn"))}</button>
-                <button type="button" class="led-btn off ${!state.radioPlaying ? "is-active" : ""}" onclick="setRadioActive(false)">${escapeHtml(tr("radioOffBtn"))}</button>
-              </div>
-              <button type="button" class="chip-toggle ${state.showTopRadioPill ? "active" : ""}" onclick="toggleTopRadioPill()">
-                ${escapeHtml(tr("radioTopToggleBtn"))} ${state.showTopRadioPill ? "✓" : ""}
-              </button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("dockOrderTitle"))}</span><span class="badge gold">${escapeHtml(String(state.dockIds.length))}</span></div>
-            <div style="display:flex;flex-direction:column;gap:6px;">
-              ${state.dockIds.map((id, i) => `
-                <div class="dock-order-row">
-                  <strong>${i + 1}. ${escapeHtml(tabLabel(id))}</strong>
-                  <div style="display:flex;gap:5px;">
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveDockSection('${id}', -1)">↑</button>
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="moveDockSection('${id}', 1)">↓</button>
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="toggleDockSection('${id}')">×</button>
-                  </div>
-                </div>
-              `).join("")}
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-              ${ALL_SECTION_IDS.filter((id) => !state.dockIds.includes(id)).map((id) => `
-                <button type="button" class="chip-toggle" onclick="toggleDockSection('${id}')">+ ${escapeHtml(tabLabel(id))}</button>
-              `).join("")}
-            </div>
-            <div>
-              <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;" onclick="resetDefaultDock()">${escapeHtml(tr("dockResetBtn"))}</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("themeTitle"))}</span><span class="badge">${escapeHtml(state.themeMode)}</span></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="${state.themeMode === "auto" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('auto')">${escapeHtml(tr("themeAuto"))}</button>
-              <button type="button" class="${state.themeMode === "light" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('light')">${escapeHtml(tr("themeLight"))}</button>
-              <button type="button" class="${state.themeMode === "dark" ? "btn-primary" : "btn-secondary"}" onclick="setThemeMode('dark')">${escapeHtml(tr("themeDark"))}</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("simTitle"))}</span><span class="badge">${escapeHtml(activeCountry)}</span></div>
-            <div class="muted"><strong>${escapeHtml(currentCardNum)}</strong></div>
+            <div class="card-title"><span>${esc(tr("groupsTitle"))}</span></div>
             <div style="display:flex;gap:8px;">
-              <select id="cardSwitchSelect">
-                ${state.savedCards.map((c) => `<option value="${escapeHtml(c)}" ${state.activeCard && state.activeCard.cardNumber === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
-              </select>
-              <button type="button" class="btn-primary" onclick="switchCardFromSettings()">✓</button>
+              <input id="gName" type="text" placeholder="${esc(tr("groupPh"))}" />
+              <button type="button" class="btn-primary" onclick="const el=document.getElementById('gName');if(el&&el.value.trim()){state.groups.unshift({id:'g-'+Date.now(),name:el.value.trim(),info:'مجموعة منظمة'});el.value='';renderView();}">${esc(tr("createGroupBtn"))}</button>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('online')">${escapeHtml(tr("online"))}</button>
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('stealth')">${escapeHtml(tr("stealth"))}</button>
-              <button type="button" class="btn-secondary" onclick="setVisibilityMode('offline')">${escapeHtml(tr("offline"))}</button>
-              <button type="button" class="btn-blue" onclick="refreshAllState()">↻</button>
+            <div class="list-box">
+              ${gs.map((g) => `
+                <div class="row-item">
+                  <div><strong>${esc(g.name)}</strong><div class="muted">${esc(g.info)}</div></div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.activeTab === "services") {
+        const activeMkt = MARKETS.find((m) => m.sym === state.selectedMarket) || MARKETS[0];
+        const locInfo = LOCATIONS[state.selectedLoc] || LOCATIONS["وادي العين"];
+        view.innerHTML = `
+          <div class="card">
+            <div class="card-title"><span>${esc(tr("marketsTitle"))}</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${MARKETS.map((m) => `
+                <button type="button" class="ticker-chip ${m.up ? "up" : "down"}" onclick="state.selectedMarket='${esc(m.sym)}';renderView();">
+                  <span>${m.up ? "▲" : "▼"}</span>
+                  <strong>${esc(m.sym)}</strong>
+                  <span>${esc(m.val)}</span>
+                  <span>(${esc(m.chg)})</span>
+                </button>
+              `).join("")}
+            </div>
+            <div class="row-item">
+              <div><strong>${esc(activeMkt.name)} (${esc(activeMkt.sym)})</strong><div class="muted">${esc(activeMkt.note)}</div></div>
+              <span class="ticker-chip ${activeMkt.up ? "up" : "down"}">${esc(activeMkt.val)} • ${esc(activeMkt.chg)}</span>
             </div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("weatherPrayerTitle"))}</span><span class="badge">${escapeHtml(country.name)}</span></div>
-            <div class="grid-2">
-              <input id="agroSeason" type="text" placeholder="${escapeHtml(country.name)}" />
-              <button type="button" class="btn-secondary" onclick="loadAgroPrayer()">↻</button>
-            </div>
-            <div id="agroResult" class="muted">${escapeHtml(state.agroPrayer ? JSON.stringify(state.agroPrayer.prayerSchedule) : "—")}</div>
+            <div class="card-title"><span>${esc(tr("weatherTitle"))}</span></div>
+            <select onchange="state.selectedLoc=this.value;renderView();">
+              ${Object.keys(LOCATIONS).map((k) => `<option value="${esc(k)}" ${k === state.selectedLoc ? "selected" : ""}>${esc(k)}</option>`).join("")}
+            </select>
+            <div class="row-item"><div><strong>الطقس:</strong> ${esc(locInfo.weather)}</div></div>
+            <div class="row-item"><div><strong>مواقيت الصلاة:</strong> ${esc(locInfo.prayer)}</div></div>
           </div>
 
           <div class="card">
-            <div class="card-title"><span>${escapeHtml(tr("supportTitle"))}</span><span class="badge gold">24/7</span></div>
-            <input id="supportTicketInput" type="text" placeholder="..." />
-            <button type="button" class="btn-blue" onclick="sendSupportTicket()">➤</button>
-            <div id="supportStatus" class="muted">—</div>
+            <div class="card-title"><span>${esc(tr("flightsTitle"))}</span></div>
+            <div class="list-box">
+              ${state.flights.map((f) => `
+                <div class="row-item"><div><strong>${esc(f.title)}</strong> • ${esc(f.route)}<div class="muted">${esc(f.note)}</div></div></div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="spiritual-card">
+            <div class="card-title"><span>${esc(tr("hajjTitle"))}</span></div>
+            <div class="list-box">
+              ${state.hajj.map((h) => `
+                <div class="row-item"><div><strong>${esc(h.title)}</strong><div class="muted">${esc(h.info)}</div></div></div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.activeTab === "accounts") {
+        const total = state.accounts.reduce((s, a) => s + Number(a.amount || 0), 0);
+        view.innerHTML = `
+          <div class="card">
+            <div class="card-title"><span>${esc(tr("accountsTitle"))}</span><span class="badge">${total.toFixed(2)} USD</span></div>
+            <div class="list-box">
+              ${state.accounts.map((a) => `
+                <div class="row-item">
+                  <div><strong>${esc(a.label)}</strong> — ${esc(a.party)}</div>
+                  <strong>${Number(a.amount).toFixed(2)} ${esc(a.cur)}</strong>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.activeTab === "education") {
+        view.innerHTML = `
+          <div class="card">
+            <div class="card-title"><span>${esc(tr("eduTitle"))}</span></div>
+            <div class="muted">متابعة الدروس والمراجع وخط المسند اليمني القديم ضمن قسم تعليمي مستقل.</div>
           </div>
         `;
       }
     }
 
-    function insertMusnadHeritageNote() {
-      state.educationNotes.unshift({
-        id: "MUSNAD-" + Date.now(),
-        levelLabel: tr("musnadTitle"),
-        topic: tr("musnadAlphabetTitle"),
-        body: MUSNAD_HERITAGE_TEXT
-      });
-      bumpBadge("education", 1);
-      renderView();
-      showToast("✓");
-    }
-
-    function submitEducationGuide() {
-      const topicEl = document.getElementById("eduTopicInput");
-      const promptEl = document.getElementById("eduPromptInput");
-      const topic = topicEl ? topicEl.value.trim() : "";
-      const prompt = promptEl ? promptEl.value.trim() : "";
-      if (!prompt && !topic) return showToast("...");
-      const levelLabel = translateEduLevel(state.activeEduLevel);
-      const title = topic || levelLabel;
-      const body = `${levelLabel} — ${title}\n• ${prompt || title}\n• ${tr("consultLegalNote")}`;
-      state.educationNotes.unshift({
-        id: "EDU-" + Date.now(),
-        levelLabel,
-        topic: title,
-        body
-      });
-      bumpBadge("education", 1);
-      renderView();
-      showToast("✓");
-    }
-
-    function selectCallKind(kind) {
-      state.callKind = kind;
-      if (kind !== "video" && localCallStream) {
-        localCallStream.getVideoTracks().forEach((t) => t.stop());
-      }
-      renderView();
-    }
-
-    function submitConsultation() {
-      const titleEl = document.getElementById("consultTitleInput");
-      const detailsEl = document.getElementById("consultDetailsInput");
-      const title = titleEl ? titleEl.value.trim() : "";
-      const details = detailsEl ? detailsEl.value.trim() : "";
-      if (!details) return;
-
-      let trackLabel = tr("consultCommercialBtn");
-      let aiGuidance = tr("consultLegalNote");
-      if (state.activeConsultTrack === "medical") {
-        trackLabel = translateMedDept(state.activeMedicalDeptCode);
-        aiGuidance = `${trackLabel} • ${tr("consultLegalNote")}`;
-      } else if (state.activeConsultTrack === "legal") {
-        trackLabel = tr("consultLawyerBtn");
-        aiGuidance = `${tr("consultLegalDesc")} • ${tr("consultLegalNote")}`;
-      } else {
-        trackLabel = tr("consultCommercialBtn");
-        aiGuidance = `${tr("consultCommDesc")} • ${tr("consultLegalNote")}`;
-      }
-
-      state.consultationsList.unshift({
-        id: "CNS-" + Date.now(),
-        trackLabel,
-        title: title || trackLabel,
-        details,
-        aiGuidance,
-        timeLabel: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      });
-      bumpBadge("consultations", 1);
-      renderView();
-    }
-
-    function toggleCallRecording() {
-      if (!state.callRecordingActive) {
-        state.callRecordingActive = true;
-        state.callRecordedSeconds = 0;
-        state.callStatusMsg = tr("callRecordingOn");
-        clearInterval(callTimerInterval);
-        callTimerInterval = setInterval(() => {
-          state.callRecordedSeconds += 1;
-        }, 1000);
-        renderView();
-      } else {
-        clearInterval(callTimerInterval);
-        state.callRecordingActive = false;
-        state.callRecordedSeconds = 0;
-        state.callStatusMsg = tr("callRecordingOff");
-        renderView();
-      }
-    }
-
-    function createNewGroup() {
-      const input = document.getElementById("newGroupName");
-      const kindSelect = document.getElementById("newChannelKind");
-      const name = input ? input.value.trim() : "";
-      if (!name) return;
-      const prefix = kindSelect && kindSelect.value === "channel" ? "# " : "@ ";
-      const fullTitle = prefix + name;
-      if (!state.groupsList.includes(fullTitle)) state.groupsList.push(fullTitle);
-      state.activeGroupName = fullTitle;
-      renderView();
-    }
-
-    async function sendSupportTicket() {
-      const inp = document.getElementById("supportTicketInput");
-      const text = inp ? inp.value.trim() : "";
-      if (!text) return;
-      await fetch("/api/messages/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          threadId: "general",
-          senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
-          senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD",
-          countryCode: state.countryCode,
-          text: "[Support]: " + text
-        })
-      }).catch(() => {});
-      inp.value = "";
-      const st = document.getElementById("supportStatus");
-      if (st) st.textContent = "✓";
-    }
-
-    async function requestOtp() {
-      const fullName = document.getElementById("fullNameInput").value.trim();
-      const email = document.getElementById("subEmail").value.trim();
-      const phone = document.getElementById("subPhone").value.trim();
-      const channel = document.getElementById("otpDeliveryMethod").value;
-
-      try {
-        const res = await fetch("/api/auth/request-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, phone, channel, countryCode: state.countryCode, tier: state.selectedTier, subscriberName: fullName })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          startOtpCountdown(data.expiresInSeconds || 300);
-          document.getElementById("subResult").textContent = `${data.code || "OTP"} (${state.countryCode})`;
-        } else {
-          document.getElementById("subResult").textContent = data.message || "ERR";
-        }
-      } catch (_) {
-        startOtpCountdown(300);
-        document.getElementById("subResult").textContent = `OTP (${state.countryCode})`;
-      }
-    }
-
-    async function verifyAndIssueCard() {
-      const fullName = document.getElementById("fullNameInput").value.trim();
-      const email = document.getElementById("subEmail").value.trim();
-      const phone = document.getElementById("subPhone").value.trim();
-      const code = document.getElementById("otpCode").value.trim();
-      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
-      const subscriberName = fullName || `SANAD ${tierSpec.priceLabel}`;
-      const rawNum = String(Math.floor(10000000 + Math.random() * 89999999));
-      const formattedCard = `${tierSpec.prefix}-${state.countryCode}-${rawNum}`;
-
-      try {
-        const res = await fetch("/api/auth/verify-card", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, phone, code, tier: state.selectedTier, countryCode: state.countryCode, subscriberName, language: state.lang })
-        });
-        const data = await res.json();
-        const finalCard = (data && data.ok && data.cardNumber) ? `${tierSpec.prefix}-${state.countryCode}-${data.cardNumber}` : formattedCard;
-        state.activeCard = { ...(data && data.card ? data.card : {}), cardNumber: finalCard, tier: state.selectedTier, countryCode: state.countryCode, subscriberName };
-      } catch (_) {
-        state.activeCard = { cardNumber: formattedCard, tier: state.selectedTier, countryCode: state.countryCode, subscriberName };
-      }
-
-      if (!state.savedCards.includes(state.activeCard.cardNumber)) state.savedCards.push(state.activeCard.cardNumber);
-      state.connected = true;
-      applySignalUI();
-      document.getElementById("subResult").textContent = state.activeCard.cardNumber;
-    }
-
-    async function toggleVoiceRecording() {
-      if (state.isRecordingNow && mediaRecorderRef && mediaRecorderRef.state === "recording") {
-        mediaRecorderRef.stop();
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        state.voiceStatusMsg = tr("voiceRecErr");
-        renderView();
-        return;
-      }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        });
-        audioChunksRef = [];
-        const recorder = new MediaRecorder(stream);
-        mediaRecorderRef = recorder;
-        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunksRef.push(e.data); };
-        recorder.onstop = () => {
-          stream.getTracks().forEach((tr) => tr.stop());
-          state.isRecordingNow = false;
-          if (!audioChunksRef.length) {
-            mediaRecorderRef = null;
-            state.voiceStatusMsg = tr("voiceRecErr");
-            renderView();
-            return;
-          }
-          const blob = new Blob(audioChunksRef, { type: recorder.mimeType || "audio/webm" });
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            state.recordedAudioUrl = reader.result;
-            state.voiceStatusMsg = tr("voiceRecReady");
-            renderView();
-            if (state.radioPlaying) playRadioContinuousLoop();
-          };
-          reader.readAsDataURL(blob);
-          mediaRecorderRef = null;
-        };
-        recorder.start(250);
-        state.isRecordingNow = true;
-        state.voiceStatusMsg = tr("voiceRecStart");
-        renderView();
-      } catch (_) {
-        state.isRecordingNow = false;
-        state.voiceStatusMsg = tr("voiceRecErr");
-        renderView();
-      }
-    }
-
-    async function sendRichMessage(threadId, inputId) {
-      if (state.isRecordingNow && mediaRecorderRef && mediaRecorderRef.state === "recording") {
-        mediaRecorderRef.stop();
-        return;
-      }
-      const input = document.getElementById(inputId);
-      const text = input ? input.value.trim() : "";
-      if (!text && !state.recordedAudioUrl && !state.attachedFileDataUrl) return;
-
-      if (threadId === "sanad_ai") {
-        const out = document.getElementById("sanadAiOutput");
-        if (out) {
-          const summary = text ? text : (state.attachedFileName || "✓");
-          out.innerHTML = `<div class="selectable-text">${escapeHtml(summary)}</div>`;
-        }
-        if (input) { input.value = ""; resizeRectBox(input); }
-        clearAttachments();
-        return;
-      }
-
-      const finalText = text || (state.recordedAudioUrl ? "♪" : (state.attachedFileName || "FILE"));
-      const localMsg = {
-        id: "msg-" + Date.now(),
-        threadId,
-        senderName: state.activeCard ? state.activeCard.subscriberName : "SANAD",
-        countryCode: state.activeCard ? state.activeCard.countryCode : state.countryCode,
-        text: finalText,
-        audioDataUrl: state.recordedAudioUrl || undefined,
-        attachmentName: state.attachedFileName || undefined,
-        attachmentDataUrl: state.attachedFileDataUrl || undefined,
-        oneTime: state.oneTimeMode,
-        deliveryStatus: "delivered"
-      };
-
-      state.messages.push(localMsg);
-      if (input) { input.value = ""; resizeRectBox(input); }
-      state.recordedAudioUrl = null;
-      state.attachedFileName = null;
-      state.attachedFileDataUrl = null;
-      state.voiceStatusMsg = "";
-      renderView();
-
-      fetch("/api/messages/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          threadId,
-          groupName: threadId === "groups" ? state.activeGroupName : undefined,
-          senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
-          senderName: localMsg.senderName,
-          countryCode: localMsg.countryCode,
-          text: finalText,
-          audioDataUrl: localMsg.audioDataUrl,
-          attachmentName: localMsg.attachmentName,
-          attachmentDataUrl: localMsg.attachmentDataUrl,
-          oneTime: localMsg.oneTime
-        })
-      }).catch(() => {});
-    }
-
-    function claimGovernedRoom() {
-      const ownerCard = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
-      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
-      const cap = state.lowBandwidth ? 250 : (tierSpec.roomCap || 250);
-      state.closedRooms.unshift({
-        title: `${ownerCard} (${tr("claimRoomBtn")})`,
-        recordingPolicy: "sender_only",
-        capacity: cap
-      });
-      renderView();
-      showToast("✓");
-    }
-
-    async function createClosedRoom() {
-      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
-      const cap = state.lowBandwidth ? 250 : (tierSpec.roomCap || 250);
-      const title = document.getElementById("roomTitleInput").value.trim() || tabLabel("closed_rooms");
-      const recordingPolicy = document.getElementById("roomRecPolicy").value;
-      const ownerCard = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
-      state.closedRooms.unshift({ title, recordingPolicy, capacity: cap });
-      document.getElementById("roomTitleInput").value = "";
-      bumpBadge("closed_rooms", 1);
-      renderView();
-      fetch("/api/rooms/closed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ownerCard, title, recordingPolicy, capacity: cap, countryCode: state.countryCode, members: [ownerCard] })
-      }).catch(() => {});
-    }
-
-    function stopCallMedia() {
-      if (localCallStream) {
-        localCallStream.getTracks().forEach((tr) => tr.stop());
-        localCallStream = null;
-      }
-      clearInterval(callTimerInterval);
-      state.callRecordingActive = false;
-      state.callRecordedSeconds = 0;
-    }
-
-    async function sendCallSignal(action) {
-      detectNetworkQuality();
-      const to = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || "SN1-YE-88142910";
-      const callKind = state.callKind;
-      const from = state.activeCard ? state.activeCard.cardNumber : "SANAD-GUEST";
-
-      if (action === "start") {
-        state.callActive = true;
-        state.callStatusMsg = `${tr("callStartedStatus")} • ${to}`;
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          try {
-            localCallStream = await navigator.mediaDevices.getUserMedia({
-              audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-              video: callKind === "video" ? { width: { ideal: 720 }, height: { ideal: 1280 }, facingMode: "user" } : false
-            });
-          } catch (_) {}
-        }
-        renderView();
-        const vid = document.getElementById("localCallVideo");
-        if (vid && localCallStream) vid.srcObject = localCallStream;
-      } else {
-        state.callActive = false;
-        state.callStatusMsg = tr("callEndedStatus");
-        stopCallMedia();
-        renderView();
-      }
-
-      fetch("/api/calls/signal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          from,
-          to,
-          callKind,
-          action,
-          groupCall: state.groupCallMode,
-          closedRoomCall: state.roomCallMode,
-          liveRelay: state.liveRelayActive,
-          lowBandwidth: state.lowBandwidth
-        })
-      }).catch(() => {});
-    }
-
-    async function bookMobility() {
-      const serviceType = document.getElementById("mobType").value;
-      const pickup = document.getElementById("mobPickup").value.trim();
-      const dropoff = document.getElementById("mobDropoff").value.trim();
-      const notes = document.getElementById("mobNotes").value.trim();
-      state.mobilityBookings.push({ serviceType, pickup, dropoff, notes });
-      renderView();
-      showToast("✓");
-      fetch("/api/mobility/book", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ serviceType, riderCard: state.activeCard ? state.activeCard.cardNumber : "guest", pickup, dropoff, notes })
-      }).catch(() => {});
-    }
-
-    async function sendSanadFax() {
-      const toNumber = document.getElementById("faxTo").value.trim();
-      const subject = document.getElementById("faxSubject").value.trim();
-      const documentName = document.getElementById("faxDoc").value.trim();
-      state.docFaxes.push({ toNumber, subject, documentName });
-      renderView();
-      showToast("✓");
-      fetch("/api/doc-fax/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fromNumber: state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910", toNumber, subject, documentName })
-      }).catch(() => {});
-    }
-
-    async function loadAgroPrayer() {
-      const cropOrSeason = document.getElementById("agroSeason").value.trim() || "Season";
-      try {
-        const res = await fetch("/api/agro-prayer/plan", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ region: state.countryCode || "Global", cropOrSeason })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          state.agroPrayer = data;
-          document.getElementById("agroResult").textContent = JSON.stringify(data.prayerSchedule);
-          return;
-        }
-      } catch (_) {}
-      document.getElementById("agroResult").textContent = cropOrSeason;
-    }
-
-    async function loadMarketsAndWeather() {
-      const region = (document.getElementById("agroRegion") && document.getElementById("agroRegion").value.trim()) || "Global";
-      try {
-        const res = await fetch("/api/markets-weather?region=" + encodeURIComponent(region));
-        const data = await res.json();
-        if (data.ok) {
-          const items = (data.markets.commodities || []).map((c) => c.nameAr || c.name).join(" • ");
-          document.getElementById("marketWeatherResult").textContent = `${items} | ${data.weather.landWind} | ${data.weather.marineWind}`;
-          return;
-        }
-      } catch (_) {}
-      document.getElementById("marketWeatherResult").textContent = `${tr("marketsItems")} (${region})`;
-    }
-
-    async function switchCardFromSettings() {
-      const cardNumber = document.getElementById("cardSwitchSelect").value;
-      state.activeCard = { cardNumber, countryCode: state.countryCode, subscriberName: cardNumber };
-      state.connected = true;
-      applySignalUI();
-      renderView();
-    }
-
-    async function refreshAllState() {
-      detectNetworkQuality();
-      applySignalUI();
-      try {
-        const res = await fetch("/api/state");
-        const data = await res.json();
-        if (data.ok) {
-          if (Array.isArray(data.closedRooms) && data.closedRooms.length) state.closedRooms = data.closedRooms;
-          if (Array.isArray(data.messages) && data.messages.length) {
-            const serverIds = new Set(data.messages.map((m) => m.id));
-            const locals = state.messages.filter((m) => !serverIds.has(m.id));
-            const prevCount = state.messages.length;
-            state.messages = [...data.messages, ...locals];
-            if (state.messages.length > prevCount) bumpBadge("messages", state.messages.length - prevCount);
-          }
-          if (Array.isArray(data.docFaxes) && data.docFaxes.length) state.docFaxes = data.docFaxes;
-          if (Array.isArray(data.mobilityBookings) && data.mobilityBookings.length) state.mobilityBookings = data.mobilityBookings;
-          renderView();
-        }
-      } catch (_) {}
-    }
-
-    function initWebSocket() {
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      try {
-        const ws = new WebSocket(proto + "//" + location.host);
-        ws.onopen = () => { state.connected = true; applySignalUI(); };
-        ws.onclose = () => { state.connected = false; applySignalUI(); setTimeout(initWebSocket, 3000); };
-        ws.onmessage = (ev) => {
-          try {
-            const pkt = JSON.parse(ev.data);
-            if (pkt && pkt.type === "call") bumpBadge("calls", 1);
-            else if (pkt && pkt.type === "message") bumpBadge("messages", 1);
-          } catch (_) {}
-          refreshAllState();
-        };
-      } catch (_) { state.connected = false; applySignalUI(); }
-    }
-
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let currentDx = 0;
-    let isHorizontalDrag = false;
-    const mainEl = document.getElementById("mainView");
-
-    function getNeighborTab(direction) {
-      const list = state.dockIds;
-      const idx = list.indexOf(state.activeTab);
-      if (idx === -1) return list[0] || null;
-      const nextIdx = direction === "next" ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx - 1);
-      return nextIdx === idx ? null : list[nextIdx];
-    }
-
-    mainEl.addEventListener("touchstart", (e) => {
-      if (!e.touches || e.touches.length !== 1) return;
-      const sx = e.touches[0].clientX;
-      if (sx < 26 || sx > window.innerWidth - 26) return;
-      dragStartX = sx;
-      dragStartY = e.touches[0].clientY;
-      currentDx = 0;
-      isHorizontalDrag = false;
-    }, { passive: true });
-
-    mainEl.addEventListener("touchmove", (e) => {
-      if (!dragStartX || !e.touches || e.touches.length !== 1) return;
-      const dx = e.touches[0].clientX - dragStartX;
-      const dy = e.touches[0].clientY - dragStartY;
-      if (!isHorizontalDrag && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-        isHorizontalDrag = true;
-        mainEl.classList.add("dragging");
-      }
-      if (isHorizontalDrag) {
-        currentDx = dx;
-        const clamped = Math.max(-130, Math.min(130, dx * 0.45));
-        mainEl.style.transform = `translateX(${clamped}px)`;
-        mainEl.style.opacity = String(Math.max(0.75, 1 - Math.abs(clamped) / 380));
-        const hint = document.getElementById("swipeHintBanner");
-        const targetId = getNeighborTab(dx < 0 ? "next" : "prev");
-        if (hint) {
-          hint.style.display = "inline-flex";
-          hint.textContent = targetId ? `→ ${tabLabel(targetId)}` : "—";
-        }
-      }
-    }, { passive: true });
-
-    mainEl.addEventListener("touchend", () => {
-      const wasDragging = isHorizontalDrag;
-      const finalDx = currentDx;
-      dragStartX = 0;
-      dragStartY = 0;
-      currentDx = 0;
-      isHorizontalDrag = false;
-      mainEl.classList.remove("dragging");
-      mainEl.style.transform = "";
-      mainEl.style.opacity = "";
-      const hint = document.getElementById("swipeHintBanner");
-      if (hint) hint.style.display = "none";
-
-      if (wasDragging && Math.abs(finalDx) > 58) {
-        const targetId = getNeighborTab(finalDx < 0 ? "next" : "prev");
-        if (targetId) {
-          openSection(targetId);
-        }
-      }
-    }, { passive: true });
-
-    document.getElementById("langSelect").onchange = (e) => {
-      state.lang = e.target.value;
-      applyChromeLanguage();
-    };
-
-    if (window.matchMedia) {
-      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-        if (state.themeMode === "auto") applyThemeMode();
-      });
-    }
-    setInterval(() => { if (state.themeMode === "auto") applyThemeMode(); }, 60000);
-
-    window.addEventListener("online", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
-    window.addEventListener("offline", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
-
-    applyThemeMode();
-    detectLocaleCountry();
-    applyChromeLanguage();
-    refreshAllState();
-    initWebSocket();
+    updatePresenceUI();
+    updateRadioUI();
+    renderDock();
+    renderView();
   </script>
 </body>
 </html>

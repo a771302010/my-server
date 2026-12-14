@@ -2,7 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b7a85" />
   <title>SANAD — المنظومة الرقمية الذكية</title>
   <style>
     :root {
@@ -50,20 +51,18 @@
     }
     .app-shell {
       width: 100%; max-width: 820px; margin: 0 auto; min-height: 100dvh;
-      display: flex; flex-direction: column; padding-bottom: 108px;
+      display: flex; flex-direction: column; padding-bottom: 112px;
     }
     .topbar {
-      position: sticky; top: 0; z-index: 20; background: var(--surface);
+      position: sticky; top: 0; z-index: 25; background: var(--surface);
       border-bottom: 1px solid var(--border); box-shadow: var(--shadow);
       padding: 9px 12px; display: flex; align-items: center; justify-content: space-between;
       gap: 8px; width: 100%;
     }
-    .brand-group {
-      display: flex; align-items: center; gap: 7px; flex-shrink: 0;
-    }
+    .brand-group { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
     .brand-title {
       font-weight: 900; font-size: 17px; color: var(--accent); letter-spacing: 0.5px;
-      white-space: nowrap;
+      white-space: nowrap; cursor: pointer;
     }
     .signal-pill {
       display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800;
@@ -73,9 +72,7 @@
     .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); flex-shrink: 0; }
     .dot.online { background: var(--ok); box-shadow: 0 0 7px var(--ok); }
     .dot.stealth { background: var(--gold); box-shadow: 0 0 7px var(--gold); }
-    .top-actions {
-      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
-    }
+    .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .pill-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 5px;
       padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
@@ -83,12 +80,8 @@
       white-space: nowrap; transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease;
     }
     .pill-btn:active { transform: scale(0.96); }
-    .pill-btn.contacts-pill {
-      background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
-    }
-    .pill-btn.contacts-pill.active {
-      background: var(--accent); color: #ffffff; border-color: var(--accent);
-    }
+    .pill-btn.contacts-pill { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+    .pill-btn.contacts-pill.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
 
     .instant-strip {
       display: flex; align-items: center; gap: 6px; overflow-x: auto;
@@ -103,9 +96,7 @@
       transition: transform 0.15s ease, background-color 0.2s ease;
     }
     .jump-chip:active { transform: scale(0.95); }
-    .jump-chip.active {
-      background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
-    }
+    .jump-chip.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
     select, input, textarea, button { font-family: var(--font); font-size: 14px; }
     select, input, textarea {
@@ -124,30 +115,22 @@
     .btn-blue { background: var(--accent-2); color: #ffffff; }
     .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(198, 40, 40, 0.35); }
 
-    .radio-ctrl-row {
-      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
-    }
+    .radio-ctrl-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .btn-radio-start {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       padding: 10px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 800;
       background: var(--ok); color: #ffffff; border: 2px solid var(--ok);
       box-shadow: 0 3px 10px rgba(19, 138, 90, 0.25);
     }
-    .btn-radio-start.inactive {
-      background: var(--ok-soft); color: var(--ok); box-shadow: none;
-    }
+    .btn-radio-start.inactive { background: var(--ok-soft); color: var(--ok); box-shadow: none; }
     .btn-radio-stop {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       padding: 10px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 800;
       background: var(--danger); color: #ffffff; border: 2px solid var(--danger);
       box-shadow: 0 3px 10px rgba(198, 40, 40, 0.25);
     }
-    .btn-radio-stop.inactive {
-      background: var(--danger-soft); color: var(--danger); box-shadow: none;
-    }
-    .led-dot {
-      width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: currentColor;
-    }
+    .btn-radio-stop.inactive { background: var(--danger-soft); color: var(--danger); box-shadow: none; }
+    .led-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: currentColor; }
 
     .main-view {
       flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 12px;
@@ -170,7 +153,7 @@
       border-radius: 999px; background: var(--accent-soft); align-self: flex-start;
     }
     .legal-note {
-      font-size: 11.5px; color: var(--muted); background: var(--surface-2);
+      font-size: 12px; color: var(--muted); background: var(--surface-2);
       border-inline-start: 3px solid var(--accent); padding: 8px 11px; border-radius: 10px;
     }
     .promo-banner {
@@ -190,7 +173,7 @@
     .badge.ok { background: var(--ok-soft); color: var(--ok); }
     .badge.warn { background: var(--danger-soft); color: var(--danger); }
 
-    .msg-list { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; }
+    .msg-list { display: flex; flex-direction: column; gap: 9px; max-height: 390px; overflow-y: auto; }
     .msg-item {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 14px; padding: 11px 13px; cursor: pointer;
@@ -238,19 +221,15 @@
       display: inline-flex; align-items: center; justify-content: center;
       border-radius: 10px; font-size: 16px;
     }
-    .icon-btn.recording {
-      background: var(--danger-soft); border-color: var(--danger); color: var(--danger);
-    }
+    .icon-btn.recording { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
     .chip-toggle {
       padding: 5px 9px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
       background: var(--surface); color: var(--muted); border: 1px solid var(--border);
     }
-    .chip-toggle.active {
-      background: var(--accent-soft); color: var(--accent); border-color: var(--accent);
-    }
+    .chip-toggle.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 
     .touch-menu-panel {
-      position: fixed; bottom: 76px; left: 10px; right: 10px; max-width: 800px; margin: 0 auto;
+      position: fixed; bottom: 78px; left: 10px; right: 10px; max-width: 800px; margin: 0 auto;
       z-index: 35; background: var(--surface); border: 1px solid var(--border);
       border-radius: 18px; padding: 13px; display: none; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
     }
@@ -330,9 +309,7 @@
       border-radius: 14px; padding: 10px 12px; font-size: 21px;
       letter-spacing: 2px; word-break: break-word;
     }
-    .musnad-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px;
-    }
+    .musnad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
     .musnad-tile {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 11px; padding: 7px 6px; text-align: center;
@@ -368,7 +345,7 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand-group">
-        <span class="brand-title">SANAD</span>
+        <span class="brand-title" onclick="openSection('messages')">SANAD</span>
         <span class="signal-pill" id="signalBadge">
           <span class="dot" id="signalDot"></span>
           <span id="signalText">متصل</span>
@@ -413,10 +390,8 @@
 
     const ROOT_RADIO_TRACKS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
 
-    // شبكة الخوادم السريعة والحديثة (Multi-Server Fast Failover)
     const SANAD_SERVER_NODES = [
       { id: "render-primary", url: "https://my-server-t0s5.onrender.com", role: "primary" },
-      { id: "render-fast-edge", url: "https://my-server-t0s5.onrender.com", role: "fast-edge" },
       { id: "current-origin", url: window.location.origin, role: "origin" }
     ];
 
@@ -438,19 +413,28 @@
 
     async function sanadMultiServerFetch(path, options = {}) {
       const cleanPath = path.startsWith("/") ? path : "/" + path;
-      const ordered = [
-        ...SANAD_SERVER_NODES.filter((n) => n.url === state.activeNodeUrl),
-        ...SANAD_SERVER_NODES.filter((n) => n.url !== state.activeNodeUrl)
-      ];
+      const seen = new Set();
+      const ordered = [];
+      for (const node of SANAD_SERVER_NODES) {
+        const b = normalizeNodeBase(node.url);
+        if (b && !seen.has(b)) {
+          seen.add(b);
+          ordered.push(b);
+        }
+      }
+      if (state.activeNodeUrl && ordered.includes(state.activeNodeUrl)) {
+        ordered.splice(ordered.indexOf(state.activeNodeUrl), 1);
+        ordered.unshift(state.activeNodeUrl);
+      }
+
       let lastErr = null;
-      for (const node of ordered) {
-        const base = normalizeNodeBase(node.url);
-        if (!base) continue;
+      for (const base of ordered) {
         try {
           const res = await fastFetchWithTimeout(base + cleanPath, options, 4500);
           if (res && (res.ok || res.status < 500)) {
             if (state.activeNodeUrl !== base) {
               state.activeNodeUrl = base;
+              initWebSocket();
             }
             return res;
           }
@@ -462,7 +446,6 @@
       throw lastErr || new Error("No server node available");
     }
 
-    // توليد نظامي للعملاء وإرسال الأكواد/الطلبات إلى مسار العميل دون إظهارها في نفس الصفحة
     function issueClientCredentialsSystematically({ fullName, email, phone, countryCode, tierId, channel }) {
       const tierSpec = TIER_SPECS[tierId] || TIER_SPECS.TIER_1;
       const rawSeq = String(Math.floor(10000000 + Math.random() * 89999999));
@@ -482,7 +465,6 @@
     }
 
     function dispatchToClientTarget(packet) {
-      // إرسال الكود والبيانات إلى العميل عبر الخوادم أو قناة العميل المنفصلة دون عرض الكود في نفس الصفحة
       try {
         if (wsInstance && wsInstance.readyState === WebSocket.OPEN) {
           wsInstance.send(JSON.stringify({
@@ -589,7 +571,7 @@
         radioSettingsDesc: "تحكم كامل واختياري في بث راديو سند عبر زر التشغيل الأخضر وزر الإيقاف الأحمر دون إشغال الشريط العلوي.",
         radioNextBtn: "المسار التالي",
         share: "مشاركة", touchMenu: "قائمة الأقسام", menuTitle: "قائمة الأقسام باللمس", hide: "إخفاء",
-        copyBtn: "نسخ", copiedToast: "تم النسخ",
+        copyBtn: "نسخ", copiedToast: "تم النسخ", deleteBtn: "حذف",
         issueDoc: "إصدار وقفل المستند",
         exportJson: "تصدير JSON",
         exportPdf: "تقرير PDF",
@@ -695,10 +677,14 @@
         resetNumbersBtn: "تصفير بيانات الأرقام الموجودة",
         diagTitle: "فحص شامل للاتصالات والمنظومة",
         runDiagBtn: "إجراء فحص شامل الآن",
+        backupTitle: "النسخ الاحتياطي والاستعادة الكاملة",
+        backupExportBtn: "حفظ نسخة احتياطية JSON",
+        backupImportBtn: "استعادة من ملف JSON",
         weatherPrayerTitle: "الطقس ومواقيت الصلاة",
         supportTitle: "الدعم والمساعدة",
-        msgPlaceholder: "اكتب رسالتك هنا...",
+        msgPlaceholder: "اكتب رسالتك هنا (Enter للإرسال)...",
         groupPlaceholder: "اكتب رسالة للمجموعة أو القناة...",
+        roomPlaceholder: "اكتب رسالة داخل الغرفة المغلقة...",
         aiPlaceholder: "اسأل سَنَد الذكي أو الصق نصاً للتحليل والترتيب والتلخيص...",
         tiersBannerTitle: "باقات سَنَد الذكية — حفظ محلي مجاني وحفظ سحابي برسوم فئوية واضحة",
         tiersBannerDesc: "الحفظ على جهازك الشخصي متاح دائماً، بينما يُفعّل الحفظ السحابي وتوسيع السعات بعد سداد رسوم الفئة المختارة ($1، $2.5، $5، $10 VIP).",
@@ -733,7 +719,7 @@
         radioSettingsDesc: "Optional control for Sanad Radio with green Start and red Stop buttons inside Settings without crowding the top bar.",
         radioNextBtn: "Next Track",
         share: "Share", touchMenu: "Sections", menuTitle: "Sections Menu", hide: "Hide",
-        copyBtn: "Copy", copiedToast: "Copied",
+        copyBtn: "Copy", copiedToast: "Copied", deleteBtn: "Delete",
         issueDoc: "Issue & Lock Document",
         exportJson: "Export JSON",
         exportPdf: "PDF Report",
@@ -839,10 +825,14 @@
         resetNumbersBtn: "Reset Existing Numbers Data",
         diagTitle: "Full Connectivity & System Diagnostics",
         runDiagBtn: "Run Full Diagnostics",
+        backupTitle: "Full Backup & Restore",
+        backupExportBtn: "Download JSON Backup",
+        backupImportBtn: "Restore from JSON",
         weatherPrayerTitle: "Weather & Prayer Times",
         supportTitle: "Support & Help",
         msgPlaceholder: "Write your message here...",
         groupPlaceholder: "Write a message to the group or channel...",
+        roomPlaceholder: "Write a message inside the closed room...",
         aiPlaceholder: "Ask Sanad AI or paste text to analyze, summarize, and structure...",
         tiersBannerTitle: "SANAD Tiers — Local Device Storage & Paid Tier Cloud Storage",
         tiersBannerDesc: "Local device storage is always available; cloud persistence and room capacity scale according to paid tier ($1, $2.5, $5, $10 VIP).",
@@ -869,17 +859,67 @@
           subscription: "Tiers & SIM",
           settings: "Settings"
         }
+      },
+      fr: {
+        offline: "Hors ligne", stealth: "Furtif", online: "En ligne", slowNet: " • Réseau léger",
+        radioPlay: "Démarrer Radio", radioStop: "Arrêter Radio",
+        share: "Partager", touchMenu: "Sections", menuTitle: "Menu des sections", hide: "Masquer",
+        copyBtn: "Copier", copiedToast: "Copié", deleteBtn: "Supprimer",
+        tabs: {
+          messages: "Messages", contacts: "Contacts", accounting_docs: "Comptabilité",
+          consultations: "Consultations", education: "Éducation", closed_rooms: "Salles fermées",
+          calls: "Appels", business: "Affaires & Voyages", groups: "Groupes",
+          sanad_ai: "Sanad IA", subscription: "Forfaits & SIM", settings: "Paramètres"
+        }
+      },
+      es: {
+        offline: "Desconectado", stealth: "Oculto", online: "En línea", slowNet: " • Red ligera",
+        radioPlay: "Iniciar Radio", radioStop: "Detener Radio",
+        share: "Compartir", touchMenu: "Secciones", menuTitle: "Menú de secciones", hide: "Ocultar",
+        copyBtn: "Copiar", copiedToast: "Copiado", deleteBtn: "Eliminar",
+        tabs: {
+          messages: "Mensajes", contacts: "Contactos", accounting_docs: "Contabilidad",
+          consultations: "Consultas", education: "Educación", closed_rooms: "Salas cerradas",
+          calls: "Llamadas", business: "Negocios y Viajes", groups: "Grupos",
+          sanad_ai: "Sanad IA", subscription: "Planes y SIM", settings: "Ajustes"
+        }
+      },
+      tr: {
+        offline: "Çevrimdışı", stealth: "Gizli", online: "Çevrimiçi", slowNet: " • Hafif Ağ",
+        radioPlay: "Radyoyu Başlat", radioStop: "Radyoyu Durdur",
+        share: "Paylaş", touchMenu: "Bölümler", menuTitle: "Bölümler Menüsü", hide: "Gizle",
+        copyBtn: "Kopyala", copiedToast: "Kopyalandı", deleteBtn: "Sil",
+        tabs: {
+          messages: "Mesajlar", contacts: "Kişiler", accounting_docs: "Muhasebe",
+          consultations: "Danışmanlık", education: "Eğitim", closed_rooms: "Kapalı Odalar",
+          calls: "Aramalar", business: "İş ve Seyahat", groups: "Gruplar",
+          sanad_ai: "Sanad YZ", subscription: "Paketler & SIM", settings: "Ayarlar"
+        }
+      },
+      zh: {
+        offline: "离线", stealth: "隐身", online: "在线", slowNet: " • 弱网模式",
+        radioPlay: "开启电台", radioStop: "停止电台",
+        share: "分享", touchMenu: "功能板块", menuTitle: "板块菜单", hide: "隐藏",
+        copyBtn: "复制", copiedToast: "已复制", deleteBtn: "删除",
+        tabs: {
+          messages: "消息", contacts: "联系人", accounting_docs: "财务与单据",
+          consultations: "智能咨询", education: "教育与古文字", closed_rooms: "私密房间",
+          calls: "音视频通话", business: "商务与出行", groups: "群组与频道",
+          sanad_ai: "Sanad 助手", subscription: "套餐与号码", settings: "设置"
+        }
       }
     };
 
     function tr(key) {
       const pack = I18N[state.lang] || I18N.ar;
-      return pack[key] !== undefined ? pack[key] : I18N.ar[key];
+      if (pack[key] !== undefined) return pack[key];
+      if (I18N.en[key] !== undefined && state.lang !== "ar") return I18N.en[key];
+      return I18N.ar[key] !== undefined ? I18N.ar[key] : key;
     }
 
     function tabLabel(id) {
       const pack = I18N[state.lang] || I18N.ar;
-      return (pack.tabs && pack.tabs[id]) || (I18N.ar.tabs && I18N.ar.tabs[id]) || id;
+      return (pack.tabs && pack.tabs[id]) || (I18N.en.tabs && state.lang !== "ar" && I18N.en.tabs[id]) || (I18N.ar.tabs && I18N.ar.tabs[id]) || id;
     }
 
     function copyTextToClipboard(text) {
@@ -908,120 +948,81 @@
     function translateDocType(code) {
       const map = {
         ar: {
-          INVOICE: "فاتورة بيع",
-          DEBT_NOTE: "سند مديونية",
-          ORDER_DISPATCH: "طلب / مرسالية",
-          RECEIPT_VOUCHER: "سند قبض",
-          PAYMENT_VOUCHER: "سند صرف",
-          STOCK_RECEIPT: "توريد مخزني",
-          QUOTATION: "عرض سعر (تمهيدي)",
-          PROFORMA_INVOICE: "فاتورة مبدئية (تمهيدي)"
+          INVOICE: "فاتورة بيع", DEBT_NOTE: "سند مديونية", ORDER_DISPATCH: "طلب / مرسالية",
+          RECEIPT_VOUCHER: "سند قبض", PAYMENT_VOUCHER: "سند صرف", STOCK_RECEIPT: "توريد مخزني",
+          QUOTATION: "عرض سعر (تمهيدي)", PROFORMA_INVOICE: "فاتورة مبدئية (تمهيدي)"
         },
         en: {
-          INVOICE: "Sales Invoice",
-          DEBT_NOTE: "Debt Note",
-          ORDER_DISPATCH: "Order / Dispatch",
-          RECEIPT_VOUCHER: "Receipt Voucher",
-          PAYMENT_VOUCHER: "Payment Voucher",
-          STOCK_RECEIPT: "Stock Receipt",
-          QUOTATION: "Quotation (Provisional)",
-          PROFORMA_INVOICE: "Proforma Invoice (Provisional)"
+          INVOICE: "Sales Invoice", DEBT_NOTE: "Debt Note", ORDER_DISPATCH: "Order / Dispatch",
+          RECEIPT_VOUCHER: "Receipt Voucher", PAYMENT_VOUCHER: "Payment Voucher", STOCK_RECEIPT: "Stock Receipt",
+          QUOTATION: "Quotation (Provisional)", PROFORMA_INVOICE: "Proforma Invoice (Provisional)"
         }
       };
-      const langMap = map[state.lang] || map.ar;
+      const langMap = state.lang === "ar" ? map.ar : map.en;
       return langMap[code] || map.ar[code] || code;
     }
 
     function translateStatus(st) {
       const m = {
         ar: {
-          "بانتظار الاعتماد": "بانتظار الاعتماد",
-          "مفتوح": "مفتوح",
-          "مسوّى جزئياً": "مسوّى جزئياً",
-          "مسوّى بالكامل / مردود": "مسوّى بالكامل / مردود",
-          "معتمد (تمهيدي)": "معتمد (تمهيدي)",
-          "جديد": "جديد",
-          "قيد التجهيز": "قيد التجهيز",
-          "تم التوفير": "تم التوفير"
+          "بانتظار الاعتماد": "بانتظار الاعتماد", "مفتوح": "مفتوح",
+          "مسوّى جزئياً": "مسوّى جزئياً", "مسوّى بالكامل / مردود": "مسوّى بالكامل / مردود",
+          "معتمد (تمهيدي)": "معتمد (تمهيدي)", "جديد": "جديد",
+          "قيد التجهيز": "قيد التجهيز", "تم التوفير": "تم التوفير"
         },
         en: {
-          "بانتظار الاعتماد": "Pending Approval",
-          "مفتوح": "Open",
-          "مسوّى جزئياً": "Partially Settled",
-          "مسوّى بالكامل / مردود": "Settled / Refunded",
-          "معتمد (تمهيدي)": "Approved (Provisional)",
-          "جديد": "New",
-          "قيد التجهيز": "Preparing",
-          "تم التوفير": "Fulfilled"
+          "بانتظار الاعتماد": "Pending Approval", "مفتوح": "Open",
+          "مسوّى جزئياً": "Partially Settled", "مسوّى بالكامل / مردود": "Settled / Refunded",
+          "معتمد (تمهيدي)": "Approved (Provisional)", "جديد": "New",
+          "قيد التجهيز": "Preparing", "تم التوفير": "Fulfilled"
         }
       };
-      const dict = m[state.lang] || m.ar;
+      const dict = state.lang === "ar" ? m.ar : m.en;
       return dict[st] || st;
     }
 
     function translateMedDept(deptCode) {
       const d = {
         ar: {
-          general: "الطب العام والباطنية",
-          pediatrics: "طب الأطفال والأسرة",
-          women: "صحة المرأة والحمل",
-          nutrition: "التغذية والصحة الوقائية",
+          general: "الطب العام والباطنية", pediatrics: "طب الأطفال والأسرة",
+          women: "صحة المرأة والحمل", nutrition: "التغذية والصحة الوقائية",
           urgent: "الإسعاف والتوجيه العاجل"
         },
         en: {
-          general: "General & Internal Medicine",
-          pediatrics: "Pediatrics & Family",
-          women: "Women & Maternity Health",
-          nutrition: "Nutrition & Preventive Care",
+          general: "General & Internal Medicine", pediatrics: "Pediatrics & Family",
+          women: "Women & Maternity Health", nutrition: "Nutrition & Preventive Care",
           urgent: "Urgent Triage Guidance"
         }
       };
-      const langD = d[state.lang] || d.ar;
+      const langD = state.lang === "ar" ? d.ar : d.en;
       return langD[deptCode] || d.ar[deptCode] || deptCode;
     }
 
     function translateEduLevel(lvl) {
       const map = {
-        basic: tr("eduLevelBasic"),
-        prep: tr("eduLevelPrep"),
-        secondary: tr("eduLevelSec"),
-        university: tr("eduLevelUni"),
+        basic: tr("eduLevelBasic"), prep: tr("eduLevelPrep"),
+        secondary: tr("eduLevelSec"), university: tr("eduLevelUni"),
         research: tr("eduLevelResearch")
       };
       return map[lvl] || tr("eduLevelUni");
     }
 
     const COUNTRIES = [
-      { code: "YE", name: "اليمن", dial: "+967" },
-      { code: "SA", name: "السعودية", dial: "+966" },
-      { code: "AE", name: "الإمارات", dial: "+971" },
-      { code: "EG", name: "مصر", dial: "+20" },
-      { code: "JO", name: "الأردن", dial: "+962" },
-      { code: "QA", name: "قطر", dial: "+974" },
-      { code: "KW", name: "الكويت", dial: "+965" },
-      { code: "BH", name: "البحرين", dial: "+973" },
-      { code: "OM", name: "عُمان", dial: "+968" },
-      { code: "IQ", name: "العراق", dial: "+964" },
-      { code: "LB", name: "لبنان", dial: "+961" },
-      { code: "SY", name: "سوريا", dial: "+963" },
-      { code: "PS", name: "فلسطين", dial: "+970" },
-      { code: "MA", name: "المغرب", dial: "+212" },
-      { code: "DZ", name: "الجزائر", dial: "+213" },
-      { code: "TN", name: "تونس", dial: "+216" },
-      { code: "LY", name: "ليبيا", dial: "+218" },
-      { code: "SD", name: "السودان", dial: "+249" },
-      { code: "TR", name: "تركيا", dial: "+90" },
-      { code: "US", name: "الولايات المتحدة", dial: "+1" },
-      { code: "GB", name: "المملكة المتحدة", dial: "+44" },
-      { code: "FR", name: "فرنسا", dial: "+33" },
-      { code: "DE", name: "ألمانيا", dial: "+49" },
-      { code: "CN", name: "الصين", dial: "+86" },
-      { code: "IN", name: "الهند", dial: "+91" },
-      { code: "ID", name: "إندونيسيا", dial: "+62" },
-      { code: "MY", name: "ماليزيا", dial: "+60" },
-      { code: "PK", name: "باكستان", dial: "+92" },
-      { code: "CA", name: "كندا", dial: "+1" },
-      { code: "AU", name: "أستراليا", dial: "+61" }
+      { code: "YE", name: "اليمن", dial: "+967" }, { code: "SA", name: "السعودية", dial: "+966" },
+      { code: "AE", name: "الإمارات", dial: "+971" }, { code: "EG", name: "مصر", dial: "+20" },
+      { code: "JO", name: "الأردن", dial: "+962" }, { code: "QA", name: "قطر", dial: "+974" },
+      { code: "KW", name: "الكويت", dial: "+965" }, { code: "BH", name: "البحرين", dial: "+973" },
+      { code: "OM", name: "عُمان", dial: "+968" }, { code: "IQ", name: "العراق", dial: "+964" },
+      { code: "LB", name: "لبنان", dial: "+961" }, { code: "SY", name: "سوريا", dial: "+963" },
+      { code: "PS", name: "فلسطين", dial: "+970" }, { code: "MA", name: "المغرب", dial: "+212" },
+      { code: "DZ", name: "الجزائر", dial: "+213" }, { code: "TN", name: "تونس", dial: "+216" },
+      { code: "LY", name: "ليبيا", dial: "+218" }, { code: "SD", name: "السودان", dial: "+249" },
+      { code: "TR", name: "تركيا", dial: "+90" }, { code: "US", name: "الولايات المتحدة", dial: "+1" },
+      { code: "GB", name: "المملكة المتحدة", dial: "+44" }, { code: "FR", name: "فرنسا", dial: "+33" },
+      { code: "DE", name: "ألمانيا", dial: "+49" }, { code: "CN", name: "الصين", dial: "+86" },
+      { code: "IN", name: "الهند", dial: "+91" }, { code: "ID", name: "إندونيسيا", dial: "+62" },
+      { code: "MY", name: "ماليزيا", dial: "+60" }, { code: "PK", name: "باكستان", dial: "+92" },
+      { code: "CA", name: "كندا", dial: "+1" }, { code: "AU", name: "أستراليا", dial: "+61" }
     ];
 
     const TIER_SPECS = {
@@ -1033,25 +1034,16 @@
     };
 
     const ALL_SECTION_IDS = [
-      "messages",
-      "contacts",
-      "accounting_docs",
-      "consultations",
-      "education",
-      "closed_rooms",
-      "calls",
-      "business",
-      "groups",
-      "sanad_ai",
-      "subscription",
-      "settings"
+      "messages", "contacts", "accounting_docs", "consultations",
+      "education", "closed_rooms", "calls", "business",
+      "groups", "sanad_ai", "subscription", "settings"
     ];
 
     const DEFAULT_DOCK_IDS = ["messages", "contacts", "business", "accounting_docs", "education", "calls", "closed_rooms"];
 
     function loadSavedDockIds() {
       try {
-        const raw = localStorage.getItem("sanad_dock_ids_v19");
+        const raw = localStorage.getItem("sanad_dock_ids_v20") || localStorage.getItem("sanad_dock_ids_v19");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length >= 2) {
@@ -1064,40 +1056,18 @@
 
     const DEFAULT_DOCS = [
       {
-        docId: "SND-INV-2026-0001",
-        docType: "INVOICE",
-        isProvisional: false,
-        issuerId: "الصندوق الرئيسي • SND-100-8821",
-        counterpartyId: "العميل: مؤسسة الأفق",
-        currency: "USD",
-        incoterm: "حركة مبيعات • FOB",
-        originalAmount: 1000.0,
-        paidAmount: 400.0,
-        creditAmount: 200.0,
-        refundAmount: 0.0,
-        remainingBalance: 400.0,
-        approvalStatus: "APPROVED",
-        lifecycleStatus: "مسوّى جزئياً",
-        locked: true,
-        issuedAt: "2026-12-13T08:00:00Z"
+        docId: "SND-INV-2026-0001", docType: "INVOICE", isProvisional: false,
+        issuerId: "الصندوق الرئيسي • SND-100-8821", counterpartyId: "العميل: مؤسسة الأفق",
+        currency: "USD", incoterm: "حركة مبيعات • FOB",
+        originalAmount: 1000.0, paidAmount: 400.0, creditAmount: 200.0, refundAmount: 0.0, remainingBalance: 400.0,
+        approvalStatus: "APPROVED", lifecycleStatus: "مسوّى جزئياً", locked: true, issuedAt: "2026-12-13T08:00:00Z"
       },
       {
-        docId: "SND-RCV-2026-0001",
-        docType: "RECEIPT_VOUCHER",
-        isProvisional: false,
-        issuerId: "الصندوق الرئيسي • SND-100-8821",
-        counterpartyId: "العميل: مؤسسة الأفق",
-        currency: "USD",
-        incoterm: "سند قبض وتوريد إلى الصندوق",
-        originalAmount: 400.0,
-        paidAmount: 400.0,
-        creditAmount: 0.0,
-        refundAmount: 0.0,
-        remainingBalance: 0.0,
-        approvalStatus: "APPROVED",
-        lifecycleStatus: "مسوّى بالكامل / مردود",
-        locked: true,
-        issuedAt: "2026-12-13T08:15:00Z"
+        docId: "SND-RCV-2026-0001", docType: "RECEIPT_VOUCHER", isProvisional: false,
+        issuerId: "الصندوق الرئيسي • SND-100-8821", counterpartyId: "العميل: مؤسسة الأفق",
+        currency: "USD", incoterm: "سند قبض وتوريد إلى الصندوق",
+        originalAmount: 400.0, paidAmount: 400.0, creditAmount: 0.0, refundAmount: 0.0, remainingBalance: 0.0,
+        approvalStatus: "APPROVED", lifecycleStatus: "مسوّى بالكامل / مردود", locked: true, issuedAt: "2026-12-13T08:15:00Z"
       }
     ];
 
@@ -1105,8 +1075,8 @@
       activeNodeUrl: "https://my-server-t0s5.onrender.com",
       activeTab: "messages",
       dockIds: loadSavedDockIds(),
-      lang: localStorage.getItem("sanad_lang_v19") || "ar",
-      themeMode: localStorage.getItem("sanad_theme_mode_v19") || "auto",
+      lang: localStorage.getItem("sanad_lang_v20") || localStorage.getItem("sanad_lang_v19") || "ar",
+      themeMode: localStorage.getItem("sanad_theme_mode_v20") || localStorage.getItem("sanad_theme_mode_v19") || "auto",
       radioPlaying: false,
       radioTrackIndex: 0,
       radioContinuousTone: true,
@@ -1134,8 +1104,10 @@
       roomEmailOtpSent: "",
       roomEmailVerified: false,
       roomSupportTickets: [],
+      activeRoomTitle: "غرفة التنسيق المعتمدة (سعة مثالية 250)",
       callActive: false,
       callKind: "video",
+      callTargetNumber: "SN1-YE-88142910",
       groupCallMode: false,
       roomCallMode: false,
       liveRelayActive: false,
@@ -1158,14 +1130,8 @@
         { title: "غرفة التنسيق المعتمدة (سعة مثالية 250)", recordingPolicy: "sender_only", capacity: 250, ownerLabel: "إدارة سَنَد" }
       ],
       unreadCounts: {
-        messages: 0,
-        contacts: 0,
-        accounting_docs: 0,
-        consultations: 0,
-        education: 0,
-        calls: 0,
-        closed_rooms: 0,
-        business: 0
+        messages: 0, contacts: 0, accounting_docs: 0, consultations: 0,
+        education: 0, calls: 0, closed_rooms: 0, business: 0
       },
       messages: [
         {
@@ -1230,9 +1196,7 @@
       const creditAmount = sanitizeNumber(d && d.creditAmount, 0, 0);
       const refundAmount = sanitizeNumber(d && d.refundAmount, 0, 0);
       const isProvisional = Boolean(d && d.isProvisional);
-      const computedBalance = isProvisional
-        ? 0
-        : Math.max(0, Number((originalAmount - paidAmount - creditAmount).toFixed(2)));
+      const computedBalance = isProvisional ? 0 : Math.max(0, Number((originalAmount - paidAmount - creditAmount).toFixed(2)));
       return {
         docId: String((d && d.docId) || `SND-DOC-${String(idx + 1).padStart(4, "0")}`),
         docType: String((d && d.docType) || "INVOICE"),
@@ -1241,10 +1205,7 @@
         counterpartyId: String((d && d.counterpartyId) || "العميل"),
         currency: String((d && d.currency) || "USD").toUpperCase(),
         incoterm: String((d && d.incoterm) || "حركة مالية"),
-        originalAmount,
-        paidAmount,
-        creditAmount,
-        refundAmount,
+        originalAmount, paidAmount, creditAmount, refundAmount,
         remainingBalance: computedBalance,
         approvalStatus: (d && d.approvalStatus) === "APPROVED" ? "APPROVED" : "PENDING_APPROVAL",
         lifecycleStatus: String((d && d.lifecycleStatus) || "مفتوح"),
@@ -1313,43 +1274,79 @@
       }
     }
 
+    function getFullSerializableSnapshot() {
+      return {
+        version: "SANAD_V20",
+        exportedAt: new Date().toISOString(),
+        messages: state.messages.slice(-150),
+        contacts: state.contacts,
+        ledgerDocs: state.ledgerDocs,
+        inventoryItems: state.inventoryItems,
+        marketplaceProducts: state.marketplaceProducts,
+        familyRequests: state.familyRequests,
+        consultationsList: state.consultationsList,
+        educationNotes: state.educationNotes,
+        closedRooms: state.closedRooms,
+        savedCards: state.savedCards,
+        activeCard: state.activeCard,
+        countryCode: state.countryCode,
+        selectedTier: state.selectedTier,
+        musnadInputText: state.musnadInputText,
+        lastGeneratedCode: state.lastGeneratedCode,
+        roomAutoReplyEnabled: state.roomAutoReplyEnabled,
+        roomAutoReplyMessage: state.roomAutoReplyMessage,
+        roomEmailInput: state.roomEmailInput,
+        roomEmailVerified: state.roomEmailVerified,
+        roomSupportTickets: state.roomSupportTickets,
+        visibilityMode: state.visibilityMode
+      };
+    }
+
     function savePersistentState() {
       try {
-        localStorage.setItem("sanad_lang_v19", state.lang);
-        localStorage.setItem("sanad_theme_mode_v19", state.themeMode);
-        localStorage.setItem("sanad_dock_ids_v19", JSON.stringify(state.dockIds));
-        localStorage.setItem("sanad_state_v19", JSON.stringify({
-          messages: state.messages.slice(-150),
-          contacts: state.contacts,
-          ledgerDocs: state.ledgerDocs,
-          inventoryItems: state.inventoryItems,
-          marketplaceProducts: state.marketplaceProducts,
-          familyRequests: state.familyRequests,
-          consultationsList: state.consultationsList,
-          educationNotes: state.educationNotes,
-          closedRooms: state.closedRooms,
-          savedCards: state.savedCards,
-          activeCard: state.activeCard,
-          countryCode: state.countryCode,
-          selectedTier: state.selectedTier,
-          musnadInputText: state.musnadInputText,
-          lastGeneratedCode: state.lastGeneratedCode,
-          roomAutoReplyEnabled: state.roomAutoReplyEnabled,
-          roomAutoReplyMessage: state.roomAutoReplyMessage,
-          roomEmailInput: state.roomEmailInput,
-          roomEmailVerified: state.roomEmailVerified,
-          roomSupportTickets: state.roomSupportTickets,
-          visibilityMode: state.visibilityMode
-        }));
+        localStorage.setItem("sanad_lang_v20", state.lang);
+        localStorage.setItem("sanad_theme_mode_v20", state.themeMode);
+        localStorage.setItem("sanad_dock_ids_v20", JSON.stringify(state.dockIds));
+        localStorage.setItem("sanad_state_v20", JSON.stringify(getFullSerializableSnapshot()));
       } catch (_) {}
     }
 
     function loadPersistentState() {
       try {
-        const raw = localStorage.getItem("sanad_state_v19") || localStorage.getItem("sanad_state_v16");
+        const raw = localStorage.getItem("sanad_state_v20") || localStorage.getItem("sanad_state_v19") || localStorage.getItem("sanad_state_v16");
         if (!raw) return;
         normalizeLoadedState(JSON.parse(raw));
       } catch (_) {}
+    }
+
+    function exportFullSystemBackup() {
+      const blob = new Blob([JSON.stringify(getFullSerializableSnapshot(), null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sanad-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("✓ JSON");
+    }
+
+    function importFullSystemBackup(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          normalizeLoadedState(parsed);
+          savePersistentState();
+          applySignalUI();
+          renderView();
+          showToast("✓");
+        } catch (_) {
+          showToast("!");
+        }
+      };
+      reader.readAsText(file);
     }
 
     let mediaRecorderRef = null;
@@ -1485,9 +1482,7 @@
       const cleanName = String(name || "").trim();
       const cleanId = String(phoneOrId || "").trim();
       if (!cleanName && !cleanId) return;
-      const exists = state.contacts.some(
-        (c) => c.phoneOrId === cleanId || (cleanName && c.name === cleanName)
-      );
+      const exists = state.contacts.some((c) => c.phoneOrId === cleanId || (cleanName && c.name === cleanName));
       if (!exists) {
         state.contacts.unshift({
           id: "cnt-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
@@ -1498,18 +1493,24 @@
       }
     }
 
+    function deleteContact(id) {
+      state.contacts = state.contacts.filter((c) => c.id !== id);
+      savePersistentState();
+      renderView();
+    }
+
     function saveContactManual() {
       const nameEl = document.getElementById("cntNameInput");
       const phoneEl = document.getElementById("cntPhoneInput");
       const name = nameEl ? nameEl.value.trim() : "";
       const phoneOrId = phoneEl ? phoneEl.value.trim() : "";
-      if (!name || !phoneOrId) return showToast("أدخل الاسم والرقم أو المعرّف");
+      if (!name || !phoneOrId) return showToast("...");
       autoRegisterContact(name, phoneOrId);
       if (nameEl) nameEl.value = "";
       if (phoneEl) phoneEl.value = "";
       savePersistentState();
       renderView();
-      showToast("تم حفظ جهة الاتصال تلقائياً");
+      showToast("✓");
     }
 
     async function importContactsSmart() {
@@ -1524,7 +1525,7 @@
             });
             savePersistentState();
             renderView();
-            showToast(`تم حفظ ${picked.length} جهة اتصال`);
+            showToast(`✓ (${picked.length})`);
             return;
           }
         } catch (_) {}
@@ -1559,12 +1560,10 @@
             }
           }
         });
-        if (!imported) {
-          autoRegisterContact(file.name, `FILE-${Date.now().toString().slice(-6)}`);
-        }
+        if (!imported) autoRegisterContact(file.name, `FILE-${Date.now().toString().slice(-6)}`);
         savePersistentState();
         renderView();
-        showToast("تم حفظ جهات الاتصال محلياً");
+        showToast("✓");
       };
       reader.readAsText(file);
     }
@@ -1583,37 +1582,34 @@
 
     function quickCallContact(targetId, kind = "audio") {
       state.callKind = kind;
+      state.callTargetNumber = targetId;
       openSection("calls");
-      setTimeout(() => {
-        const targetEl = document.getElementById("callTarget");
-        if (targetEl) targetEl.value = targetId;
-      }, 50);
     }
 
     function sendRoomActivationEmailCode() {
       const inp = document.getElementById("roomEmailInput");
       const email = inp ? inp.value.trim() : "";
-      if (!email || !email.includes("@")) return showToast("أدخل بريداً إلكترونياً صحيحاً");
+      if (!email || !email.includes("@")) return showToast("!");
       state.roomEmailInput = email;
       const code = String(Math.floor(100000 + Math.random() * 900000));
       state.roomEmailOtpSent = code;
       state.roomEmailVerified = false;
       savePersistentState();
       renderView();
-      showToast(`تم إرسال كود التفعيل: ${code}`);
+      showToast(`OTP: ${code}`);
     }
 
     function verifyRoomEmailCode() {
       const codeInp = document.getElementById("roomOtpCodeInput");
       const val = codeInp ? codeInp.value.trim() : "";
-      if (!state.roomEmailOtpSent) return showToast("أرسل كود التفعيل أولاً");
+      if (!state.roomEmailOtpSent) return showToast("!");
       if (val && val === state.roomEmailOtpSent) {
         state.roomEmailVerified = true;
         savePersistentState();
         renderView();
-        showToast("تم تفعيل الغرفة المغلقة بنجاح");
+        showToast("✓");
       } else {
-        showToast("رمز التحقق غير صحيح");
+        showToast("!");
       }
     }
 
@@ -1622,13 +1618,13 @@
       if (txtEl && txtEl.value.trim()) state.roomAutoReplyMessage = txtEl.value.trim();
       savePersistentState();
       renderView();
-      showToast("تم حفظ إعداد الرد الآلي");
+      showToast("✓");
     }
 
     function addRoomSupportTicket() {
       const inp = document.getElementById("roomSupportInput");
       const txt = inp ? inp.value.trim() : "";
-      if (!txt) return showToast("اكتب رسالة الدعم");
+      if (!txt) return;
       state.roomSupportTickets.unshift({
         text: txt,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -1636,10 +1632,9 @@
       if (inp) inp.value = "";
       savePersistentState();
       renderView();
-      showToast("تم تسجيل طلب الدعم");
+      showToast("✓");
     }
 
-    // توليد نظامي للعميل وإرسال الكود والبيانات إلى العميل وليس عرضها في نفس الصفحة
     function generateNumberCode() {
       const fullName = (document.getElementById("fullNameInput") && document.getElementById("fullNameInput").value.trim()) || "";
       const phone = (document.getElementById("subPhone") && document.getElementById("subPhone").value.trim()) || "";
@@ -1647,9 +1642,7 @@
       const channel = (document.getElementById("otpDeliveryMethod") && document.getElementById("otpDeliveryMethod").value) || "direct_channel";
 
       const packet = issueClientCredentialsSystematically({
-        fullName,
-        email,
-        phone,
+        fullName, email, phone,
         countryCode: state.countryCode,
         tierId: state.selectedTier,
         channel
@@ -1913,10 +1906,7 @@
       state.marketplaceProducts.unshift({
         id: "PRD-" + String(state.marketplaceProducts.length + 1).padStart(2, "0"),
         seller: (sellerEl && sellerEl.value.trim()) || (state.activeCard ? state.activeCard.subscriberName : "متجر سند"),
-        title,
-        price,
-        commissionRate,
-        currency: "USD",
+        title, price, commissionRate, currency: "USD",
         desc: (descEl && descEl.value.trim()) || "منتج متاح للتسويق والطلب المباشر.",
         ordersCount: 0
       });
@@ -1939,15 +1929,9 @@
         counterpartyId: `العميل / البائع: ${prod.seller}`,
         currency: prod.currency || "USD",
         incoterm: `طلب شراء: ${prod.title} (عمولة ${rate}% = ${commVal.toFixed(2)} ${prod.currency})`,
-        originalAmount: prod.price,
-        paidAmount: 0,
-        creditAmount: 0,
-        refundAmount: 0,
-        remainingBalance: prod.price,
-        approvalStatus: "PENDING_APPROVAL",
-        lifecycleStatus: "بانتظار الاعتماد",
-        locked: true,
-        issuedAt: new Date().toISOString()
+        originalAmount: prod.price, paidAmount: 0, creditAmount: 0, refundAmount: 0, remainingBalance: prod.price,
+        approvalStatus: "PENDING_APPROVAL", lifecycleStatus: "بانتظار الاعتماد",
+        locked: true, issuedAt: new Date().toISOString()
       }, state.ledgerDocs.length);
       state.ledgerDocs.unshift(doc);
       savePersistentState();
@@ -1966,14 +1950,17 @@
       if (!name || qty <= 0) return showToast("0");
       state.inventoryItems.unshift({
         sku: `ITM-${String(state.inventoryItems.length + 1).padStart(3, "0")}`,
-        name,
-        qty,
-        unitPrice,
-        currency: "USD"
+        name, qty, unitPrice, currency: "USD"
       });
       savePersistentState();
       renderView();
       showToast("✓");
+    }
+
+    function removeInventoryItem(sku) {
+      state.inventoryItems = state.inventoryItems.filter((it) => it.sku !== sku);
+      savePersistentState();
+      renderView();
     }
 
     function addFamilyRequest() {
@@ -2001,6 +1988,7 @@
       if (!req) return;
       if (req.status === "جديد") req.status = "قيد التجهيز";
       else if (req.status === "قيد التجهيز") req.status = "تم التوفير";
+      else req.status = "جديد";
       savePersistentState();
       renderView();
       showToast(translateStatus(req.status));
@@ -2201,16 +2189,14 @@
       const counterName = (counterEl && counterEl.value.trim()) || "العميل • SND-204-5519";
       const doc = normalizeDocRecord({
         docId: `SND-DOC-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
-        docType,
-        isProvisional,
+        docType, isProvisional,
         issuerId: (issuerEl && issuerEl.value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "الصندوق الرئيسي • SND-100-8821"),
         counterpartyId: counterName,
         currency: ((currEl && currEl.value.trim()) || "USD").toUpperCase(),
         incoterm: (incoEl && incoEl.value.trim()) || "حركة الصندوق • FOB",
         originalAmount: amount,
         paidAmount: isVoucherPaid ? amount : 0,
-        creditAmount: 0,
-        refundAmount: 0,
+        creditAmount: 0, refundAmount: 0,
         remainingBalance: (isProvisional || isVoucherPaid) ? 0 : amount,
         approvalStatus: "PENDING_APPROVAL",
         lifecycleStatus: "بانتظار الاعتماد",
@@ -2288,7 +2274,7 @@
       const acc = computeAccountingSummary();
       const payload = {
         platform: "SANAD",
-        suite: "V19_UNIFIED_DOCS_CONTACTS_INVENTORY_VOUCHERS_COMMISSION_MARKET",
+        suite: "V20_UNIFIED_DOCS_CONTACTS_INVENTORY_VOUCHERS_COMMISSION_MARKET",
         role: "DOCUMENTATION_AND_ACCOUNTING_NO_FINANCIAL_INTERMEDIATION",
         exportedAt: new Date().toISOString(),
         summary: acc,
@@ -2404,6 +2390,13 @@
       renderView();
     }
 
+    function handleComposerKeyDown(e, threadId, textareaId) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendRichMessage(threadId, textareaId);
+      }
+    }
+
     function renderComposerHtml(threadId, textareaId, placeholderText) {
       const hasMedia = Boolean(state.attachedFileName || state.recordedAudioUrl);
       const statusNote = state.voiceStatusMsg || (state.attachedFileName ? state.attachedFileName : "");
@@ -2411,7 +2404,7 @@
       return `
         ${statusNote ? `<div class="muted" style="display:flex;justify-content:space-between;align-items:center;"><span>${escapeHtml(statusNote)}</span>${hasMedia ? `<button type="button" class="btn-secondary" style="padding:3px 8px;font-size:11px;" onclick="clearAttachments()">×</button>` : ""}</div>` : ""}
         <div class="composer-rect">
-          <textarea id="${escapeHtml(textareaId)}" class="rect-box" oninput="resizeRectBox(this)" placeholder="${escapeHtml(placeholderText)}"></textarea>
+          <textarea id="${escapeHtml(textareaId)}" class="rect-box" oninput="resizeRectBox(this)" onkeydown="handleComposerKeyDown(event, '${escapeHtml(threadId)}', '${escapeHtml(textareaId)}')" placeholder="${escapeHtml(placeholderText)}"></textarea>
           <div class="composer-toolbar">
             <div class="toolbar-tools">
               <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('filePicker_${escapeHtml(threadId)}').click()">+</button>
@@ -2534,6 +2527,7 @@
                     <button type="button" class="btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="quickMessageContact(${JSON.stringify(c.name)}, ${JSON.stringify(c.phoneOrId)})">${escapeHtml(tabLabel("messages"))}</button>
                     <button type="button" class="btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="quickCallContact(${JSON.stringify(c.phoneOrId)}, 'audio')">${escapeHtml(tr("voiceCallBtn"))}</button>
                     <button type="button" class="btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="copyTextToClipboard(${JSON.stringify(c.phoneOrId)})">${escapeHtml(tr("copyBtn"))}</button>
+                    <button type="button" class="btn-danger" style="padding:4px 10px;font-size:12px;" onclick="deleteContact('${escapeHtml(c.id)}')">${escapeHtml(tr("deleteBtn"))}</button>
                   </div>
                 </div>
               `).join("")}
@@ -2658,7 +2652,10 @@
                 <div class="msg-item">
                   <div class="msg-top">
                     <div><strong>${escapeHtml(it.sku)}</strong> — ${escapeHtml(it.name)}</div>
-                    <span class="badge">${escapeHtml(it.qty)}</span>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      <span class="badge">${escapeHtml(it.qty)}</span>
+                      <button type="button" class="btn-danger" style="padding:2px 7px;font-size:11px;" onclick="removeInventoryItem('${escapeHtml(it.sku)}')">×</button>
+                    </div>
                   </div>
                   <div class="muted" style="margin-top:4px;">${it.unitPrice.toFixed(2)} ${escapeHtml(it.currency)} • ${(it.qty * it.unitPrice).toFixed(2)} ${escapeHtml(it.currency)}</div>
                 </div>
@@ -2970,6 +2967,7 @@
       if (state.activeTab === "closed_rooms") {
         const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
         const optimalCap = tierSpec.roomCap > 0 ? tierSpec.roomCap : 250;
+        const roomMsgs = state.messages.filter((m) => m.threadId === "closed_rooms");
         view.innerHTML = hintHtml + `
           <div class="card">
             <div class="card-title">
@@ -3025,12 +3023,21 @@
             </div>
             <div class="msg-list">
               ${state.closedRooms.map((r) => `
-                <div class="msg-item">
+                <div class="msg-item" onclick="state.activeRoomTitle=${JSON.stringify(r.title)};renderView();">
                   <div><strong>${escapeHtml(r.title)}</strong> — <span class="badge">${escapeHtml(r.recordingPolicy)}</span> <span class="badge gold">${escapeHtml(r.ownerLabel || "SANAD")}</span></div>
                   <div class="msg-meta"><span>${escapeHtml(r.capacity || 250)}</span><span>E2EE</span></div>
                 </div>
               `).join("") || '<div class="muted">—</div>'}
             </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>${escapeHtml(state.activeRoomTitle)}</span>
+              <span class="badge ok">E2EE</span>
+            </div>
+            <div class="msg-list">${renderMessagesListHtml(roomMsgs)}</div>
+            ${renderComposerHtml("closed_rooms", "roomMsgInput", tr("roomPlaceholder"))}
           </div>
         `;
         return;
@@ -3038,7 +3045,7 @@
 
       if (state.activeTab === "calls") {
         const isVideo = state.callKind === "video";
-        const targetVal = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910");
+        const targetVal = state.callTargetNumber || (state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910");
         const showStage = isVideo && state.callActive;
         const recBadgeText = state.callRecordingActive
           ? `${tr("stopRecordBtn")} (${String(Math.floor(state.callRecordedSeconds / 60)).padStart(2, "0")}:${String(state.callRecordedSeconds % 60).padStart(2, "0")})`
@@ -3074,7 +3081,7 @@
               </button>
             </div>
 
-            <input id="callTarget" type="text" value="${escapeHtml(targetVal)}" placeholder="SN1-YE-88142910" />
+            <input id="callTarget" type="text" value="${escapeHtml(targetVal)}" oninput="state.callTargetNumber=this.value" placeholder="SN1-YE-88142910" />
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn-primary" onclick="sendCallSignal('start')">${escapeHtml(tr("startCallBtn"))}</button>
@@ -3174,6 +3181,15 @@
           </div>
 
           <div class="card">
+            <div class="card-title"><span>${escapeHtml(tr("backupTitle"))}</span><span class="badge gold">JSON</span></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-blue" onclick="exportFullSystemBackup()">${escapeHtml(tr("backupExportBtn"))}</button>
+              <button type="button" class="btn-secondary" onclick="document.getElementById('backupRestorePicker').click()">${escapeHtml(tr("backupImportBtn"))}</button>
+              <input id="backupRestorePicker" type="file" accept=".json" style="display:none;" onchange="importFullSystemBackup(this)" />
+            </div>
+          </div>
+
+          <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("dockOrderTitle"))}</span><span class="badge gold">${state.dockIds.length}/7</span></div>
             <div style="display:flex;flex-direction:column;gap:6px;">
               ${state.dockIds.map((id, i) => `
@@ -3259,9 +3275,7 @@
       const body = `${levelLabel} — ${title}\n• الملخص والترتيب الأكاديمي: ${cleanBody}\n• المقابل بالمسند: ${musnadSample || "—"}\n• ${tr("consultLegalNote")}`;
       state.educationNotes.unshift({
         id: "EDU-" + Date.now(),
-        levelLabel,
-        topic: title,
-        body
+        levelLabel, topic: title, body
       });
       savePersistentState();
       bumpBadge("education", 1);
@@ -3301,8 +3315,7 @@
         id: "CNS-" + Date.now(),
         trackLabel,
         title: title || trackLabel,
-        details,
-        aiGuidance,
+        details, aiGuidance,
         timeLabel: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       });
       savePersistentState();
@@ -3369,9 +3382,7 @@
       const channel = document.getElementById("otpDeliveryMethod").value;
 
       const packet = issueClientCredentialsSystematically({
-        fullName,
-        email,
-        phone,
+        fullName, email, phone,
         countryCode: state.countryCode,
         tierId: state.selectedTier,
         channel
@@ -3428,17 +3439,10 @@
       }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
         audioChunksRef = [];
-        const recOptions = state.lowBandwidth
-          ? { audioBitsPerSecond: 24000 }
-          : { audioBitsPerSecond: 48000 };
+        const recOptions = state.lowBandwidth ? { audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 48000 };
         let recorder;
         try {
           recorder = new MediaRecorder(stream, recOptions);
@@ -3538,7 +3542,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           threadId,
-          groupName: threadId === "groups" ? state.activeGroupName : undefined,
+          groupName: threadId === "groups" ? state.activeGroupName : (threadId === "closed_rooms" ? state.activeRoomTitle : undefined),
           senderId: state.activeCard ? state.activeCard.cardNumber : "guest",
           senderName: localMsg.senderName,
           countryCode: localMsg.countryCode,
@@ -3558,6 +3562,7 @@
       const recordingPolicy = document.getElementById("roomRecPolicy").value;
       const ownerCard = state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910";
       state.closedRooms.unshift({ title, recordingPolicy, capacity: cap, ownerLabel: ownerCard });
+      state.activeRoomTitle = title;
       savePersistentState();
       document.getElementById("roomTitleInput").value = "";
       bumpBadge("closed_rooms", 1);
@@ -3581,6 +3586,7 @@
         capacity: cap,
         ownerLabel
       });
+      state.activeRoomTitle = customTitle;
       savePersistentState();
       renderView();
       showToast("✓");
@@ -3598,7 +3604,9 @@
 
     async function sendCallSignal(action) {
       detectNetworkQuality();
-      const to = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910");
+      const targetInput = document.getElementById("callTarget");
+      const to = (targetInput && targetInput.value.trim()) || state.callTargetNumber || (state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910");
+      state.callTargetNumber = to;
       const callKind = state.callKind;
       const from = state.activeCard ? state.activeCard.cardNumber : "SANAD-GUEST";
 
@@ -3612,12 +3620,7 @@
         if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
           try {
             localCallStream = await navigator.mediaDevices.getUserMedia({
-              audio: {
-                channelCount: 1,
-                echoCancellation: true,
-                noiseSuppression: true,
-                autoGainControl: true
-              },
+              audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
               video: callKind === "video" ? videoConstraints : false
             });
           } catch (_) {}
@@ -3636,10 +3639,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          from,
-          to,
-          callKind,
-          action,
+          from, to, callKind, action,
           groupCall: state.groupCallMode,
           closedRoomCall: state.roomCallMode,
           liveRelay: state.liveRelayActive,
@@ -3751,6 +3751,10 @@
         clearInterval(wsHeartbeatTimer);
         wsHeartbeatTimer = null;
       }
+      if (wsInstance) {
+        try { wsInstance.onclose = null; wsInstance.close(); } catch (_) {}
+        wsInstance = null;
+      }
       const targetBase = normalizeNodeBase(state.activeNodeUrl) || window.location.origin;
       const wsProto = targetBase.startsWith("https:") ? "wss:" : "ws:";
       const wsHost = targetBase.replace(/^https?:\/\//i, "");
@@ -3828,7 +3832,9 @@
         mainEl.style.transform = `translateX(${clamped}px)`;
         mainEl.style.opacity = String(Math.max(0.75, 1 - Math.abs(clamped) / 380));
         const hint = document.getElementById("swipeHintBanner");
-        const targetId = getNeighborTab(dx < 0 ? "next" : "prev");
+        const isRtl = state.lang === "ar";
+        const dir = isRtl ? (dx > 0 ? "next" : "prev") : (dx < 0 ? "next" : "prev");
+        const targetId = getNeighborTab(dir);
         if (hint) {
           hint.style.display = "inline-flex";
           hint.textContent = targetId ? `→ ${tabLabel(targetId)}` : "—";
@@ -3850,10 +3856,10 @@
       if (hint) hint.style.display = "none";
 
       if (wasDragging && Math.abs(finalDx) > 58) {
-        const targetId = getNeighborTab(finalDx < 0 ? "next" : "prev");
-        if (targetId) {
-          openSection(targetId);
-        }
+        const isRtl = state.lang === "ar";
+        const dir = isRtl ? (finalDx > 0 ? "next" : "prev") : (finalDx < 0 ? "next" : "prev");
+        const targetId = getNeighborTab(dir);
+        if (targetId) openSection(targetId);
       }
     }, { passive: true });
 
@@ -3871,9 +3877,6 @@
 
     window.addEventListener("online", () => { detectNetworkQuality(); applySignalUI(); renderView(); refreshAllState(); });
     window.addEventListener("offline", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
-
-    window.addEventListener("error", () => {});
-    window.addEventListener("unhandledrejection", () => {});
 
     loadPersistentState();
     applyThemeMode();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"> 
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
@@ -21,8 +21,6 @@
       --sanad-petrol: #0f766e;
       --sanad-teal: #14b8a6;
       --sanad-cyan: #22d3ee;
-      --sanad-gold: #d97706;
-      --sanad-danger: #991b1b;
       --sanad-text: #f1f5f9;
       --sanad-muted: #94a3b8;
     }
@@ -87,7 +85,6 @@
       box-shadow: 0 6px 18px rgba(15, 118, 110, 0.24);
     }
 
-    .sanad-pill-calm,
     .link-pill {
       display: inline-flex;
       align-items: center;
@@ -166,7 +163,6 @@
       border-color: #22d3ee;
     }
 
-    .sanad-composer,
     .composer-shell {
       margin-top: 10px;
       padding: 8px 10px;
@@ -176,7 +172,6 @@
       transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
 
-    .sanad-composer:focus-within,
     .composer-shell:focus-within {
       border-color: #2dd4bf;
       box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.16);
@@ -211,7 +206,6 @@
       color: #ccfbf1;
     }
 
-    .sanad-composer-input,
     .msg-composer {
       width: 100%;
       margin-top: 0;
@@ -228,7 +222,6 @@
       line-height: 1.55;
     }
 
-    .sanad-composer-input:focus,
     .msg-composer:focus {
       outline: none;
       border: 0;
@@ -312,7 +305,6 @@
       overflow-y: auto;
     }
 
-    .sanad-feed,
     .feed-box {
       display: flex;
       flex-direction: column;
@@ -353,7 +345,6 @@
       justify-content: flex-end;
     }
 
-    .sanad-msg-bubble,
     .bubble {
       max-width: 78%;
       padding: 9px 12px;
@@ -366,7 +357,7 @@
       border: 1px solid rgba(148, 163, 184, 0.2);
     }
 
-    .sanad-msg-row.outgoing .sanad-msg-bubble,
+    .sanad-msg-row.outgoing .bubble,
     .bubble.mine {
       background: rgba(15, 118, 110, 0.26);
       border-color: rgba(45, 212, 191, 0.38);
@@ -508,7 +499,7 @@
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-[14.5px] font-extrabold text-teal-100 m-0" data-i18n="appTitle">SANAD</h1>
-          <span id="serverLinkBadge" class="sanad-pill-calm link-pill">SANAD-HUB</span>
+          <span id="serverLinkBadge" class="link-pill">SANAD-HUB</span>
         </div>
         <div class="text-[11px] text-teal-300" id="headerStatusLine">SANAD • 88...</div>
       </div>
@@ -732,7 +723,7 @@
               <span class="text-[11px] text-teal-300" id="activePeerMeta"></span>
             </div>
 
-            <div class="sanad-feed feed-box" id="chatMessagesBox" role="log" aria-live="polite"></div>
+            <div class="feed-box" id="chatMessagesBox" role="log" aria-live="polite"></div>
 
             <input id="chatAttachInput" type="file" accept="audio/*,video/*,image/*,.pdf,.doc,.docx,.txt,.zip" class="hidden" />
             <div id="chatAttachPreview" class="box hidden mt-2 mb-1.5 py-2 px-3 flex items-center justify-between gap-2">
@@ -740,7 +731,7 @@
               <button type="button" class="btn sec text-[11px] py-1 px-2" id="clearChatAttachBtn" data-i18n="btnRemove">إزالة</button>
             </div>
 
-            <div class="sanad-composer composer-shell" role="region" aria-label="Message Composer">
+            <div class="composer-shell" role="region" aria-label="Message Composer">
               <div class="composer-toolbar">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" class="composer-quick-btn" id="insertFormalHeaderBtn" data-i18n="quickFormal">تحية رسمية</button>
@@ -752,7 +743,7 @@
                 <span class="text-[11px] text-slate-400" data-i18n="composerHint">Enter للإرسال • Shift+Enter سطر جديد</span>
               </div>
               <div class="flex items-end gap-2">
-                <textarea id="chatTextInp" rows="1" class="sanad-composer-input msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك بنظام رسمي ومنظّم..."></textarea>
+                <textarea id="chatTextInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك بنظام رسمي ومنظّم..."></textarea>
                 <button type="button" class="btn sec shrink-0" id="pickChatAttachBtn" data-i18n="btnFile">ملف</button>
                 <button type="button" class="btn ok shrink-0" id="sendChatBtn" data-i18n="btnSend">إرسال</button>
               </div>
@@ -893,11 +884,11 @@
           تنويه مهني: المساعدة الذكية للتنظيم والصياغة والترجمة المعلوماتية، ولا تُعد بديلاً عن التشخيص أو الاستشارة الطبية المباشرة.
         </div>
 
-        <div class="sanad-feed feed-box" id="aiChatFeed" role="log" aria-live="polite"></div>
+        <div class="feed-box" id="aiChatFeed" role="log" aria-live="polite"></div>
 
-        <div class="sanad-composer composer-shell" role="region" aria-label="SANAD AI Composer">
+        <div class="composer-shell" role="region" aria-label="SANAD AI Composer">
           <div class="flex items-end gap-2">
-            <textarea id="aiPromptInp" rows="1" class="sanad-composer-input msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
+            <textarea id="aiPromptInp" rows="1" class="msg-composer flex-1" data-i18n-ph="phWriteMsg" placeholder="اكتب رسالتك..."></textarea>
             <button type="button" class="btn sec shrink-0" id="translateAiBtn" data-i18n="btnTranslate">ترجمة</button>
             <button type="button" class="btn ok shrink-0" id="askAiBtn" data-i18n="btnSend">إرسال</button>
           </div>
@@ -987,7 +978,7 @@
             <button type="button" class="chip" data-station="sanad-quran-cairo" data-i18n="stCairo">القرآن -- القاهرة</button>
           </div>
           <div class="text-xs text-teal-300 mt-2" id="radioStateText"></div>
-          <audio id="sanadRadioAudio" preload="auto"></audio>
+          <audio id="sanadRadioAudio" preload="none"></audio>
         </div>
 
         <div id="stab-geo" class="box border-teal-400/35 mb-0 hidden">
@@ -1418,82 +1409,28 @@
         ar: BASE_AR,
         en: BASE_EN,
         zh: Object.assign({}, BASE_EN, {
-          tabChats: '会话',
-          tabCalls: '通话',
-          tabBusiness: '商务',
-          tabAi: 'SANAD AI',
-          tabSettings: '设置',
-          btnDirectEnter: '直接进入',
-          btnSubscribe: '订阅',
-          btnShareApp: '分享链接',
-          btnSend: '发送',
-          btnCancel: '取消',
-          btnRemove: '移除'
+          tabChats: '会话', tabCalls: '通话', tabBusiness: '商务', tabAi: 'SANAD AI', tabSettings: '设置',
+          btnDirectEnter: '直接进入', btnSubscribe: '订阅', btnShareApp: '分享链接', btnSend: '发送', btnCancel: '取消', btnRemove: '移除'
         }),
         fr: Object.assign({}, BASE_EN, {
-          tabChats: 'Discussions',
-          tabCalls: 'Appels',
-          tabBusiness: 'Entreprise',
-          tabAi: 'SANAD AI',
-          tabSettings: 'Paramètres',
-          btnDirectEnter: 'Entrée directe',
-          btnSubscribe: 'S’abonner',
-          btnShareApp: 'Partager le lien',
-          btnSend: 'Envoyer',
-          btnCancel: 'Annuler',
-          btnRemove: 'Retirer'
+          tabChats: 'Discussions', tabCalls: 'Appels', tabBusiness: 'Entreprise', tabAi: 'SANAD AI', tabSettings: 'Paramètres',
+          btnDirectEnter: 'Entrée directe', btnSubscribe: 'S’abonner', btnShareApp: 'Partager le lien', btnSend: 'Envoyer', btnCancel: 'Annuler', btnRemove: 'Retirer'
         }),
         es: Object.assign({}, BASE_EN, {
-          tabChats: 'Chats',
-          tabCalls: 'Llamadas',
-          tabBusiness: 'Negocios',
-          tabAi: 'SANAD AI',
-          tabSettings: 'Ajustes',
-          btnDirectEnter: 'Entrada directa',
-          btnSubscribe: 'Suscribirse',
-          btnShareApp: 'Compartir enlace',
-          btnSend: 'Enviar',
-          btnCancel: 'Cancelar',
-          btnRemove: 'Quitar'
+          tabChats: 'Chats', tabCalls: 'Llamadas', tabBusiness: 'Negocios', tabAi: 'SANAD AI', tabSettings: 'Ajustes',
+          btnDirectEnter: 'Entrada directa', btnSubscribe: 'Suscribirse', btnShareApp: 'Compartir enlace', btnSend: 'Enviar', btnCancel: 'Cancelar', btnRemove: 'Quitar'
         }),
         ru: Object.assign({}, BASE_EN, {
-          tabChats: 'Чаты',
-          tabCalls: 'Звонки',
-          tabBusiness: 'Бизнес',
-          tabAi: 'SANAD AI',
-          tabSettings: 'Настройки',
-          btnDirectEnter: 'Прямой вход',
-          btnSubscribe: 'Подписка',
-          btnShareApp: 'Поделиться ссылкой',
-          btnSend: 'Отправить',
-          btnCancel: 'Отмена',
-          btnRemove: 'Удалить'
+          tabChats: 'Чаты', tabCalls: 'Звонки', tabBusiness: 'Бизнес', tabAi: 'SANAD AI', tabSettings: 'Настройки',
+          btnDirectEnter: 'Прямой вход', btnSubscribe: 'Подписка', btnShareApp: 'Поделиться ссылкой', btnSend: 'Отправить', btnCancel: 'Отмена', btnRemove: 'Удалить'
         }),
         tr: Object.assign({}, BASE_EN, {
-          tabChats: 'Sohbetler',
-          tabCalls: 'Aramalar',
-          tabBusiness: 'İş',
-          tabAi: 'SANAD AI',
-          tabSettings: 'Ayarlar',
-          btnDirectEnter: 'Doğrudan Giriş',
-          btnSubscribe: 'Abone Ol',
-          btnShareApp: 'Bağlantıyı Paylaş',
-          btnSend: 'Gönder',
-          btnCancel: 'İptal',
-          btnRemove: 'Kaldır'
+          tabChats: 'Sohbetler', tabCalls: 'Aramalar', tabBusiness: 'İş', tabAi: 'SANAD AI', tabSettings: 'Ayarlar',
+          btnDirectEnter: 'Doğrudan Giriş', btnSubscribe: 'Abone Ol', btnShareApp: 'Bağlantıyı Paylaş', btnSend: 'Gönder', btnCancel: 'İptal', btnRemove: 'Kaldır'
         }),
         hi: Object.assign({}, BASE_EN, {
-          tabChats: 'चैट',
-          tabCalls: 'कॉल',
-          tabBusiness: 'व्यवसाय',
-          tabAi: 'SANAD AI',
-          tabSettings: 'सेटिंग्स',
-          btnDirectEnter: 'सीधा प्रवेश',
-          btnSubscribe: 'सदस्यता',
-          btnShareApp: 'लिंक साझा करें',
-          btnSend: 'भेजें',
-          btnCancel: 'रद्द करें',
-          btnRemove: 'हटाएँ'
+          tabChats: 'चैट', tabCalls: 'कॉल', tabBusiness: 'व्यवसाय', tabAi: 'SANAD AI', tabSettings: 'सेटिंग्स',
+          btnDirectEnter: 'सीधा प्रवेश', btnSubscribe: 'सदस्यता', btnShareApp: 'लिंक साझा करें', btnSend: 'भेजें', btnCancel: 'रद्द करें', btnRemove: 'हटाएँ'
         })
       };
 
@@ -1560,7 +1497,7 @@
         aiMessages: [{ role: 'ai', msgKey: 'aiWelcome' }],
         calls: [],
         localContacts: [],
-        radioPlaying: true,
+        radioPlaying: false,
         activeStation: 'sanad-main-wave'
       };
 
@@ -2162,7 +2099,7 @@
 
           return `
             <div class="sanad-msg-row ${rowSideClass}">
-              <div class="sanad-msg-bubble bubble ${bubbleExtra}">
+              <div class="bubble ${bubbleExtra}">
                 <div class="flex items-center justify-between gap-2 text-[11.5px] font-bold ${m.verified ? 'text-cyan-300' : 'text-teal-300'}">
                   <span>${esc(senderLabel)}</span>
                   <span class="flex items-center gap-1.5 ltr text-slate-300 font-normal">
@@ -2297,7 +2234,7 @@
           const mineClass = m.role === 'user' ? 'mine' : '';
           return `
             <div class="sanad-msg-row ${sideClass}">
-              <div class="sanad-msg-bubble bubble ${mineClass}">
+              <div class="bubble ${mineClass}">
                 <strong>${m.role === 'user' ? `${esc(userLabel)}:` : `${esc(t('tabAi'))}:`}</strong>
                 <span class="whitespace-pre-line">${esc(text)}</span>
               </div>
@@ -3207,18 +3144,6 @@
         }
       }
 
-      function enableGestureLiveRadioUnlock() {
-        if (!state.radioPlaying) return;
-        syncRadioAudioElement();
-        const unlock = () => {
-          if (state.radioPlaying) syncRadioAudioElement();
-          document.removeEventListener('pointerdown', unlock);
-          document.removeEventListener('keydown', unlock);
-        };
-        document.addEventListener('pointerdown', unlock, { once: true });
-        document.addEventListener('keydown', unlock, { once: true });
-      }
-
       window.addEventListener('online', () => {
         probeHubHealth();
         if (!wsSocket || wsSocket.readyState > 1) connectSanadWs();
@@ -3241,7 +3166,9 @@
       autoResizeComposer(aiComposerEl);
       probeHubHealth();
       connectSanadWs();
-      enableGestureLiveRadioUnlock();
+      if (state.radioPlaying) {
+        syncRadioAudioElement();
+      }
 
       setInterval(updateOtpCountdown, 1000);
       setInterval(() => {

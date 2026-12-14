@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v20.0.0';
+const CACHE_NAME = 'sanad-ai-v20.1.0';
 const NETWORK_TIMEOUT_MS = 6000;
 
 const CORE_ASSETS = [
@@ -18,6 +18,8 @@ const CORE_ASSETS = [
   './icons/icon-32.png',
   './icons/icon-192.png',
   './icons/apple-touch-icon.png',
+  './sanad-sync-api.js',
+  './sanad-server-bridge.js',
   './sanad-radio-playlist.js',
   './sanad-sync.js',
   './sanad-audio-media.js',
@@ -62,8 +64,6 @@ async function precacheCoreAssets(cache) {
         const res = await fetchWithTimeout(asset, NETWORK_TIMEOUT_MS);
         if (isCacheableResponse(res)) {
           await cache.put(asset, res);
-        } else {
-          await cache.add(asset);
         }
       } catch (_) {
         // تجاهل الملف غير المتاح مؤقتاً حتى لا يتعطل التثبيت الكامل

@@ -181,6 +181,7 @@ function createInitialStore() {
     otps: {},
     dispatches: [],
     syncEvents: [],
+    deletedForMe: {},
     messages: [
       {
         id: "msg-init-1",
@@ -223,6 +224,7 @@ function sanitizeStoreData(raw) {
     otps: raw.otps && typeof raw.otps === "object" ? raw.otps : {},
     dispatches: Array.isArray(raw.dispatches) ? raw.dispatches.slice(-500) : [],
     syncEvents: Array.isArray(raw.syncEvents) ? raw.syncEvents.slice(-300) : [],
+    deletedForMe: raw.deletedForMe && typeof raw.deletedForMe === "object" ? raw.deletedForMe : {},
     messages: Array.isArray(raw.messages) ? raw.messages.slice(-500) : base.messages,
     closedRooms: Array.isArray(raw.closedRooms) ? raw.closedRooms.slice(-300) : [],
     activeCalls: raw.activeCalls && typeof raw.activeCalls === "object" ? raw.activeCalls : {},
@@ -537,8 +539,8 @@ function buildAiTechnicalSupportReply({ question, section, networkMode }) {
   const secLabel = section || "general";
   const netLabel = networkMode || "standard";
   const steps = [
-    `1. الفئة والرمز والتحقق (${secLabel}): يختار العميل الفئة أولاً، ثم يطلب رمز التحقق الرباعي، ولا يتم إصدار أو إظهار رقم البطاقة الذكية إلا بعد إدخال الرمز الصحيح، مع حجز 8888 لخدمة العملاء فقط.`,
-    `2. الاتصال والوسائط والراديو (${netLabel}): يتم تشغيل بث الراديو عبر /radio و /api/radio/stream، وإدارة المكالمات عبر WebSocket مع إيقاف الكاميرا والميكروفون وتصفير حالة الأزرار عند إنهاء المكالمة أو إغلاق الصور.`,
+    `1. الفئة والرمز والتحقق (${secLabel}): يختار العميل الفئة أولاً مع مؤشر الإشارة الضوئية، ثم يطلب رمز التحقق الرباعي، ولا يتم إصدار أو إظهار رقم البطاقة الذكية إلا بعد إدخال الرمز الصحيح، مع حجز 8888 لخدمة العملاء فقط.`,
+    `2. الرسائل والحذف والوسائط (${netLabel}): يدعم نظام المراسلة حذف الرسالة لدى المرسل فقط أو من الطرفين فوراً، مع ضبط أبعاد الرسائل الصوتية والنصية لمنع تمدد الصفحة.`,
     "3. اللغات وجهات الاتصال: تبديل اللغة يحافظ على جميع المدخلات والبيانات دون حذف، ويدعم دفتر جهات الاتصال الحفظ إلى الجهاز والاستيراد منه ببروتوكول واضح."
   ];
   return `المساعد الذكي والتقني الدائم لمنظومة SANAD:\n${cleanQ ? `الاستفسار: ${cleanQ}\n` : ""}${steps.join("\n")}`;
@@ -573,6 +575,44 @@ function issueTierCard({ tier, countryCode, subscriberName, email, phone, segmen
   if (store.cards.length > 500) store.cards = store.cards.slice(-500);
   saveStore(store);
   return card;
+}
+
+function filterMessagesForUser(messagesList, viewerId) {
+  const hiddenSet = new Set(
+    viewerId && Array.isArray(store.deletedForMe[viewerId]) ? store.deletedForMe[viewerId].map(String) : []
+  );
+  return (messagesList || []).filter((m) => m && !hiddenSet.has(String(m.id)));
+}
+
+function performMessageDeletion({ messageId, scope = "both", userId = "" }) {
+  const cleanId = String(messageId || "").trim();
+  if (!cleanId) return { ok: false, message: "معرّف الرسالة مطلوب." };
+
+  const cleanScope = scope === "me" || scope === "sender_only" ? "me" : "both";
+
+  if (cleanScope === "me" && userId) {
+    if (!Array.isArray(store.deletedForMe[userId])) {
+      store.deletedForMe[userId] = [];
+    }
+    if (!store.deletedForMe[userId].includes(cleanId)) {
+      store.deletedForMe[userId].push(cleanId);
+      if (store.deletedForMe[userId].length > 1000) {
+        store.deletedForMe[userId] = store.deletedForMe[userId].slice(-1000);
+      }
+    }
+    saveStore(store);
+    return { ok: true, deleted: true, scope: "me", messageId: cleanId };
+  }
+
+  const beforeLen = store.messages.length;
+  store.messages = store.messages.filter((m) => String(m.id) !== cleanId);
+  const removed = store.messages.length !== beforeLen;
+
+  recordSyncEvent({ type: "message_deleted", messageId: cleanId, scope: "both" });
+  saveStore(store);
+  broadcastEvent({ type: "message_deleted", messageId: cleanId, scope: "both" });
+
+  return { ok: true, deleted: true, removedFromStore: removed, scope: "both", messageId: cleanId };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -615,15 +655,16 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // مسار المزامنة الدورية المتوافق مع sanad-sync-api.js و sanad-server-bridge.js
   if (pathname === "/api/sync/events" && req.method === "GET") {
     const sinceRaw = String(parsedUrl.searchParams.get("since") || "").trim();
+    const viewerId = String(parsedUrl.searchParams.get("viewerId") || "").trim();
     const sinceNum = sinceRaw && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : 0;
 
     const recentEvents = (store.syncEvents || []).filter((ev) => Number(ev.seq || 0) > sinceNum);
-    const recentMessages = sinceNum
+    const rawRecentMessages = sinceNum
       ? (store.messages || []).filter((m) => Date.parse(m.createdAt || 0) > sinceNum)
-      : (store.messages || []).slice(-25);
+      : (store.messages || []).slice(-40);
+    const recentMessages = filterMessagesForUser(rawRecentMessages, viewerId);
 
     const nextCursor = String(Date.now());
     return sendJson(res, 200, {
@@ -675,6 +716,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === "/api/state" && req.method === "GET") {
+    const viewerId = String(parsedUrl.searchParams.get("viewerId") || "").trim();
     const safeCards = (store.cards || []).filter((c) => c && !isForbiddenGeneratedNumber(c.cardNumber));
     return sendJson(res, 200, {
       ok: true,
@@ -683,7 +725,7 @@ const server = http.createServer(async (req, res) => {
       ledgerDocs: store.ledgerDocs,
       closedRooms: store.closedRooms,
       activeCalls: store.activeCalls,
-      messages: store.messages,
+      messages: filterMessagesForUser(store.messages, viewerId),
       docFaxes: store.docFaxes,
       mobilityBookings: store.mobilityBookings,
       medicalConsultations: store.medicalConsultations,
@@ -788,7 +830,6 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
-  // مسار التفعيل المبدئي المتوافق مع activateOnServer في sanad-server-bridge.js
   if (pathname === "/api/onboarding/activate" && req.method === "POST") {
     const data = await readBody(req);
     const tierKey = resolveTierKey(data.tier);
@@ -1117,6 +1158,29 @@ const server = http.createServer(async (req, res) => {
       relayToPeerNodes("/api/messages/send", { ...msg, relayed: true }).catch(() => {});
     }
     return sendJson(res, 200, { ok: true, message: msg });
+  }
+
+  // حذف الرسالة (لديّ فقط أو من الطرفين)
+  if ((pathname === "/api/messages/delete" || pathname === "/api/messages/remove") && req.method === "POST") {
+    const data = await readBody(req);
+    const messageId = data.messageId || data.id || "";
+    const scope = data.scope || (data.forEveryone === false ? "me" : "both");
+    const userId = String(data.userId || data.senderId || "").trim();
+    const result = performMessageDeletion({ messageId, scope, userId });
+    if (!result.ok) return sendJson(res, 400, result);
+    if (!req.headers["x-sanad-relay"] && result.scope === "both") {
+      relayToPeerNodes("/api/messages/delete", { messageId, scope: "both", relayed: true }).catch(() => {});
+    }
+    return sendJson(res, 200, result);
+  }
+
+  if (pathname.startsWith("/api/messages/") && req.method === "DELETE") {
+    const msgId = pathname.slice("/api/messages/".length);
+    const scope = parsedUrl.searchParams.get("scope") || "both";
+    const userId = parsedUrl.searchParams.get("userId") || "";
+    const result = performMessageDeletion({ messageId: msgId, scope, userId });
+    if (!result.ok) return sendJson(res, 400, result);
+    return sendJson(res, 200, result);
   }
 
   if (pathname === "/api/rooms/closed" && req.method === "POST") {

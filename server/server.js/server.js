@@ -10,6 +10,41 @@ const CORE_PUBLIC_DIR = path.join(ROOT_DIR, "public");
 const SANAD_CORE_DIR = path.join(ROOT_DIR, "sanad-core");
 const STORE_PATH = path.join(ROOT_DIR, "sanad-store.json");
 
+const RADIO_PLAYLIST = {
+  module: "sanad-radio-playlist",
+  scope: "client-isolated",
+  version: "1.1",
+  basePath: "/radio/",
+  continuousLoop: true,
+  channelOwner: "sanad-main-wave",
+  items: [
+    {
+      id: "track-01",
+      title: "راديو سند -- المقطع الصوتي الأول (track-01.mp3)",
+      type: "audio",
+      src: "/radio/track-01.mp3"
+    },
+    {
+      id: "track-02",
+      title: "راديو سند -- المقطع الصوتي الثاني (track-02.mp3)",
+      type: "audio",
+      src: "/radio/track-02.mp3"
+    },
+    {
+      id: "track-03",
+      title: "راديو سند -- المقطع الصوتي الثالث (track-03.mp3)",
+      type: "audio",
+      src: "/radio/track-03.mp3"
+    },
+    {
+      id: "track-04",
+      title: "راديو سند -- المقطع الصوتي الرابع (track-04.mp3)",
+      type: "audio",
+      src: "/radio/track-04.mp3"
+    }
+  ]
+};
+
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
@@ -93,13 +128,36 @@ function sendJson(res, statusCode, payload) {
   res.end(JSON.stringify(payload));
 }
 
-function serveFile(res, filePath) {
+function serveFile(req, res, filePath) {
   if (!filePath || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
     return false;
   }
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
-  res.writeHead(200, { "Content-Type": contentType });
+  const stat = fs.statSync(filePath);
+  const range = req && req.headers && req.headers.range;
+
+  if (range && /^bytes=\d*-\d*$/.test(range)) {
+    const parts = range.replace(/bytes=/, "").split("-");
+    const start = parts[0] ? parseInt(parts[0], 10) : 0;
+    const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
+    if (start <= end && end < stat.size) {
+      res.writeHead(206, {
+        "Content-Range": `bytes ${start}-${end}/${stat.size}`,
+        "Accept-Ranges": "bytes",
+        "Content-Length": end - start + 1,
+        "Content-Type": contentType
+      });
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return true;
+    }
+  }
+
+  res.writeHead(200, {
+    "Content-Type": contentType,
+    "Content-Length": stat.size,
+    "Accept-Ranges": "bytes"
+  });
   fs.createReadStream(filePath).pipe(res);
   return true;
 }
@@ -154,6 +212,18 @@ function resolveStudioHtml() {
   return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
 }
 
+function resolveRadioTrackFile(trackFileName) {
+  const safeName = path.basename(String(trackFileName || "")).replace(/[^a-zA-Z0-9._-]/g, "");
+  if (!safeName) return null;
+  const candidates = [
+    path.join(ROOT_DIR, "radio", safeName),
+    path.join(CORE_PUBLIC_DIR, "radio", safeName),
+    path.join(SANAD_CORE_DIR, "radio", safeName),
+    path.join(STUDIO_PUBLIC_DIR, "radio", safeName)
+  ];
+  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+}
+
 function generateUnique88Card(tier) {
   const prefixes = { POP: "881", BET: "882", T3: "888", VIP: "8888" };
   const prefix = prefixes[tier] || "881";
@@ -170,7 +240,6 @@ function generateUnique88Card(tier) {
   return `${prefix}${String(Date.now()).slice(-suffixLen)}`.slice(0, 8);
 }
 
-// توليد إطار صوتي WAV صامت قصير كبديل آمن عندما لا يوجد بث خارجي مباشر
 function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
   const numSamples = Math.max(800, Math.floor(durationSec * sampleRate));
   const dataSize = numSamples;
@@ -180,8 +249,8 @@ function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
   buf.write("WAVE", 8);
   buf.write("fmt ", 12);
   buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20); // PCM
-  buf.writeUInt16LE(1, 22); // Mono
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
   buf.writeUInt32LE(sampleRate, 24);
   buf.writeUInt32LE(sampleRate, 28);
   buf.writeUInt16LE(1, 32);
@@ -212,8 +281,42 @@ const server = http.createServer(async (req, res) => {
       timestamp: new Date().toISOString(),
       clientReady: Boolean(resolveClientHtml()),
       rootClientReady: Boolean(resolveClientRootHtml()),
-      studioReady: Boolean(resolveStudioHtml())
+      studioReady: Boolean(resolveStudioHtml()),
+      radioPlaylistModule: RADIO_PLAYLIST.module
     });
+  }
+
+  if (pathname === "/api/radio/playlist" && req.method === "GET") {
+    return sendJson(res, 200, { ok: true, playlist: RADIO_PLAYLIST });
+  }
+
+  if (pathname.startsWith(RADIO_PLAYLIST.basePath) && req.method === "GET") {
+    const fileName = pathname.slice(RADIO_PLAYLIST.basePath.length);
+    const localTrackFile = resolveRadioTrackFile(fileName);
+    if (localTrackFile && serveFile(req, res, localTrackFile)) return;
+    const wav = createSilentWavBuffer(1, 8000);
+    res.writeHead(200, {
+      "Content-Type": "audio/wav",
+      "Cache-Control": "no-store",
+      "X-Sanad-Track": encodeURIComponent(fileName || "track")
+    });
+    return res.end(wav);
+  }
+
+  if (pathname === "/api/radio/stream" && req.method === "GET") {
+    const ch = String(parsedUrl.searchParams.get("ch") || "sanad-main-wave");
+    const track = String(parsedUrl.searchParams.get("track") || "");
+    if (track) {
+      const localTrackFile = resolveRadioTrackFile(track);
+      if (localTrackFile && serveFile(req, res, localTrackFile)) return;
+    }
+    const wav = createSilentWavBuffer(1, 8000);
+    res.writeHead(200, {
+      "Content-Type": "audio/wav",
+      "Cache-Control": "no-store",
+      "X-Sanad-Channel": encodeURIComponent(ch)
+    });
+    return res.end(wav);
   }
 
   if (pathname === "/api/state" && req.method === "GET") {
@@ -322,17 +425,6 @@ const server = http.createServer(async (req, res) => {
     saveStore(store);
     broadcastEvent({ type: "new_message", message: msg });
     return sendJson(res, 200, { ok: true, message: msg });
-  }
-
-  if (pathname === "/api/radio/stream" && req.method === "GET") {
-    const ch = String(parsedUrl.searchParams.get("ch") || "sanad-main-wave");
-    const wav = createSilentWavBuffer(1, 8000);
-    res.writeHead(200, {
-      "Content-Type": "audio/wav",
-      "Cache-Control": "no-store",
-      "X-Sanad-Channel": encodeURIComponent(ch)
-    });
-    return res.end(wav);
   }
 
   if (pathname === "/api/rooms/closed" && req.method === "POST") {
@@ -456,21 +548,21 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/client" || pathname === "/client/") {
     const clientFile = resolveClientHtml();
-    if (clientFile && serveFile(res, clientFile)) return;
+    if (clientFile && serveFile(req, res, clientFile)) return;
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("client.html not found.");
   }
 
   if (pathname === "/studio" || pathname === "/studio/") {
     const studioFile = resolveStudioHtml();
-    if (studioFile && serveFile(res, studioFile)) return;
+    if (studioFile && serveFile(req, res, studioFile)) return;
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Studio UI not found.");
   }
 
   if (pathname === "/" || pathname === "") {
     const rootClientFile = resolveClientRootHtml();
-    if (rootClientFile && serveFile(res, rootClientFile)) return;
+    if (rootClientFile && serveFile(req, res, rootClientFile)) return;
   }
 
   const relativeName = pathname.replace(/^\/+/, "");
@@ -482,7 +574,7 @@ const server = http.createServer(async (req, res) => {
   ];
 
   for (const candidate of staticCandidates) {
-    if (serveFile(res, candidate)) return;
+    if (serveFile(req, res, candidate)) return;
   }
 
   res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });

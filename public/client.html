@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl"> 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
@@ -1574,6 +1574,7 @@
       let callSec = 0;
       let wsSocket = null;
       let wsReconnectTimer = null;
+      let radioSessionId = 0;
 
       function pack() {
         return I18N[state.lang] || I18N.ar;
@@ -2311,6 +2312,22 @@
         }
       }
 
+      function nextRadioSession() {
+        radioSessionId += 1;
+        return radioSessionId;
+      }
+
+      function stopRadioAudioHard() {
+        nextRadioSession();
+        const audio = document.getElementById('sanadRadioAudio');
+        if (!audio) return;
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch (_) {}
+      }
+
       function initRadioAudioListeners() {
         const audio = document.getElementById('sanadRadioAudio');
         if (!audio || audio._sanadBound) return;
@@ -2334,24 +2351,30 @@
         const audio = document.getElementById('sanadRadioAudio');
         if (!audio) return;
         initRadioAudioListeners();
-        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(state.activeStation)}&live=1&carrier=${Date.now()}`;
-        if (state.radioPlaying) {
-          audio.src = streamUrl;
+
+        if (!state.radioPlaying) {
+          stopRadioAudioHard();
+          return;
+        }
+
+        const currentSession = nextRadioSession();
+        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(state.activeStation)}&live=1`;
+
+        try {
+          if (audio.getAttribute('src') !== streamUrl) {
+            audio.src = streamUrl;
+            audio.load();
+          }
           const p = audio.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {
+              if (!state.radioPlaying || currentSession !== radioSessionId) return;
               const sm = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
               const txt = document.getElementById('radioStateText');
-              if (txt && state.radioPlaying) txt.textContent = `${t('radioConnecting')} (${t(sm.nameKey)})`;
+              if (txt) txt.textContent = `${t('radioConnecting')} (${t(sm.nameKey)})`;
             });
           }
-        } else {
-          try {
-            audio.pause();
-            audio.removeAttribute('src');
-            audio.load();
-          } catch (_) {}
-        }
+        } catch (_) {}
       }
 
       function renderRadioAddon() {
@@ -2366,11 +2389,15 @@
 
         const btn = document.getElementById('toggleRadioBtn');
         const txt = document.getElementById('radioStateText');
+        const audio = document.getElementById('sanadRadioAudio');
         if (state.radioPlaying) {
           btn.textContent = t('radioStop');
           btn.classList.remove('ok');
           btn.classList.add('danger');
-          txt.textContent = `${t('radioConnecting')} (${stName})...`;
+          const isActivePlaying = Boolean(audio && !audio.paused && audio.currentTime >= 0 && audio.readyState >= 2);
+          txt.textContent = isActivePlaying
+            ? `${t('radioPlayingPrefix')} (${stName})`
+            : `${t('radioConnecting')} (${stName})...`;
         } else {
           btn.textContent = t('radioPlay');
           btn.classList.remove('danger');
@@ -3198,6 +3225,9 @@
         if (state.radioPlaying) syncRadioAudioElement();
       });
       window.addEventListener('offline', () => setHubStatus(false));
+      window.addEventListener('pagehide', () => {
+        stopRadioAudioHard();
+      });
 
       loadState();
       if (!localStorage.getItem(STORAGE_KEY)) {

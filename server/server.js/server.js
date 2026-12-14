@@ -23,6 +23,7 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
   ".mp4": "video/mp4"
 };
 
@@ -55,7 +56,18 @@ function loadStore() {
   try {
     if (fs.existsSync(STORE_PATH)) {
       const raw = JSON.parse(fs.readFileSync(STORE_PATH, "utf8"));
-      return { ...initial, ...raw };
+      return {
+        ...initial,
+        ...raw,
+        cards: Array.isArray(raw.cards) ? raw.cards : initial.cards,
+        otps: raw.otps && typeof raw.otps === "object" ? raw.otps : {},
+        messages: Array.isArray(raw.messages) ? raw.messages : initial.messages,
+        closedRooms: Array.isArray(raw.closedRooms) ? raw.closedRooms : [],
+        docFaxes: Array.isArray(raw.docFaxes) ? raw.docFaxes : [],
+        mobilityBookings: Array.isArray(raw.mobilityBookings) ? raw.mobilityBookings : [],
+        medicalConsultations: Array.isArray(raw.medicalConsultations) ? raw.medicalConsultations : [],
+        presence: raw.presence && typeof raw.presence === "object" ? raw.presence : {}
+      };
     }
   } catch (_) {}
 
@@ -116,17 +128,18 @@ function resolveClientHtml() {
     path.join(SANAD_CORE_DIR, "client.html"),
     path.join(CORE_PUBLIC_DIR, "client.html"),
     path.join(STUDIO_PUBLIC_DIR, "client.html"),
-    path.join(ROOT_DIR, "client.html")
+    path.join(ROOT_DIR, "client.html"),
+    path.join(ROOT_DIR, "index.html")
   ];
   return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
 }
 
 function resolveClientRootHtml() {
   const candidates = [
+    path.join(ROOT_DIR, "index.html"),
     path.join(CORE_PUBLIC_DIR, "index.html"),
     path.join(SANAD_CORE_DIR, "client.html"),
     path.join(CORE_PUBLIC_DIR, "client.html"),
-    path.join(ROOT_DIR, "index.html"),
     path.join(ROOT_DIR, "client.html")
   ];
   return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
@@ -139,6 +152,44 @@ function resolveStudioHtml() {
     path.join(ROOT_DIR, "studio-v28-index.html")
   ];
   return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+}
+
+function generateUnique88Card(tier) {
+  const prefixes = { POP: "881", BET: "882", T3: "888", VIP: "8888" };
+  const prefix = prefixes[tier] || "881";
+  const suffixLen = Math.max(1, 8 - prefix.length);
+  const existing = new Set((store.cards || []).map((c) => String(c.cardNumber)));
+
+  for (let i = 0; i < 200; i += 1) {
+    const randomPart = String(Math.floor(Math.random() * Math.pow(10, suffixLen))).padStart(suffixLen, "0");
+    const candidate = `${prefix}${randomPart}`.slice(0, 8);
+    if (/^88\d{6}$/.test(candidate) && !existing.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `${prefix}${String(Date.now()).slice(-suffixLen)}`.slice(0, 8);
+}
+
+// توليد إطار صوتي WAV صامت قصير كبديل آمن عندما لا يوجد بث خارجي مباشر
+function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
+  const numSamples = Math.max(800, Math.floor(durationSec * sampleRate));
+  const dataSize = numSamples;
+  const buf = Buffer.alloc(44 + dataSize);
+  buf.write("RIFF", 0);
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write("WAVE", 8);
+  buf.write("fmt ", 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); // PCM
+  buf.writeUInt16LE(1, 22); // Mono
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate, 28);
+  buf.writeUInt16LE(1, 32);
+  buf.writeUInt16LE(8, 34);
+  buf.write("data", 36);
+  buf.writeUInt32LE(dataSize, 40);
+  buf.fill(128, 44);
+  return buf;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -180,8 +231,9 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/api/presence/status" && req.method === "POST") {
     const data = await readBody(req);
     const identityId = String(data.identityId || "guest");
+    const allowedStatus = ["online", "hidden", "offline"].includes(data.status) ? data.status : "online";
     store.presence[identityId] = {
-      status: data.status === "online" ? "online" : "offline",
+      status: allowedStatus,
       language: data.language || "ar",
       updatedAt: new Date().toISOString()
     };
@@ -193,22 +245,43 @@ const server = http.createServer(async (req, res) => {
     const data = await readBody(req);
     const key = String(data.email || data.phone || "default").trim();
     const code = String(Math.floor(1000 + Math.random() * 9000));
-    store.otps[key] = { code, expiresAt: Date.now() + 5 * 60 * 1000 };
+    const expiresAt = Date.now() + 5 * 60 * 1000;
+    store.otps[key] = {
+      code,
+      channel: data.channel || "email",
+      expiresAt
+    };
     saveStore(store);
-    return sendJson(res, 200, { ok: true, code, expiresInSeconds: 300 });
+    return sendJson(res, 200, {
+      ok: true,
+      channel: data.channel || "email",
+      expiresAt,
+      expiresInSeconds: 300
+    });
   }
 
   if (pathname === "/api/auth/verify-card" && req.method === "POST") {
     const data = await readBody(req);
-    const prefixes = { POP: "881", BET: "882", T3: "888", VIP: "8888" };
-    const prefix = prefixes[data.tier] || "881";
-    const suffixLen = Math.max(1, 8 - prefix.length);
-    const randomPart = String(Math.floor(Math.random() * Math.pow(10, suffixLen))).padStart(suffixLen, "0");
-    const cardNumber = `${prefix}${randomPart}`;
+    const key = String(data.email || data.phone || "").trim();
+    const code = String(data.code || "").trim();
+
+    if (key && store.otps[key]) {
+      const otpEntry = store.otps[key];
+      if (Date.now() > Number(otpEntry.expiresAt || 0)) {
+        return sendJson(res, 400, { ok: false, message: "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد." });
+      }
+      if (code && code !== String(otpEntry.code)) {
+        return sendJson(res, 400, { ok: false, message: "رمز التحقق غير صحيح (4 أرقام)." });
+      }
+      delete store.otps[key];
+    }
+
+    const tier = ["POP", "BET", "T3", "VIP"].includes(data.tier) ? data.tier : "POP";
+    const cardNumber = generateUnique88Card(tier);
     const card = {
       cardNumber,
-      tier: data.tier || "POP",
-      subscriberName: data.subscriberName || `SANAD ${data.tier || "POP"}`,
+      tier,
+      subscriberName: data.subscriberName || `SANAD ${tier}`,
       email: data.email || "",
       phone: data.phone || "",
       status: "active",
@@ -232,18 +305,34 @@ const server = http.createServer(async (req, res) => {
     const data = await readBody(req);
     const msg = {
       id: `msg-${Date.now()}`,
-      threadId: data.threadId || "general",
-      senderId: data.senderId || "guest",
-      senderName: data.senderName || "SANAD Guest",
+      threadId: String(data.threadId || "general"),
+      senderId: String(data.senderId || "guest"),
+      senderName: String(data.senderName || "SANAD Guest"),
       text: String(data.text || "").trim(),
+      attachmentName: String(data.attachmentName || "").trim(),
+      attachmentType: String(data.attachmentType || "").trim(),
       recordingPolicy: data.recordingPolicy || "mutual",
       deliveryStatus: "delivered",
       createdAt: new Date().toISOString()
     };
     store.messages.push(msg);
+    if (store.messages.length > 500) {
+      store.messages = store.messages.slice(-500);
+    }
     saveStore(store);
-    broadcastEvent({ type: "message", payload: msg });
+    broadcastEvent({ type: "new_message", message: msg });
     return sendJson(res, 200, { ok: true, message: msg });
+  }
+
+  if (pathname === "/api/radio/stream" && req.method === "GET") {
+    const ch = String(parsedUrl.searchParams.get("ch") || "sanad-main-wave");
+    const wav = createSilentWavBuffer(1, 8000);
+    res.writeHead(200, {
+      "Content-Type": "audio/wav",
+      "Cache-Control": "no-store",
+      "X-Sanad-Channel": encodeURIComponent(ch)
+    });
+    return res.end(wav);
   }
 
   if (pathname === "/api/rooms/closed" && req.method === "POST") {
@@ -365,7 +454,6 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, record });
   }
 
-  // Dedicated client screen route (/client)
   if (pathname === "/client" || pathname === "/client/") {
     const clientFile = resolveClientHtml();
     if (clientFile && serveFile(res, clientFile)) return;
@@ -373,7 +461,6 @@ const server = http.createServer(async (req, res) => {
     return res.end("client.html not found.");
   }
 
-  // Dedicated studio route (/studio) — studio/admin interface only
   if (pathname === "/studio" || pathname === "/studio/") {
     const studioFile = resolveStudioHtml();
     if (studioFile && serveFile(res, studioFile)) return;
@@ -381,7 +468,6 @@ const server = http.createServer(async (req, res) => {
     return res.end("Studio UI not found.");
   }
 
-  // Root route (/) -> serve formal client interface without studio/admin upload panels
   if (pathname === "/" || pathname === "") {
     const rootClientFile = resolveClientRootHtml();
     if (rootClientFile && serveFile(res, rootClientFile)) return;

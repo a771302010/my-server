@@ -124,7 +124,6 @@
     .btn-blue { background: var(--accent-2); color: #ffffff; }
     .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(198, 40, 40, 0.35); }
 
-    /* أزرار الراديو الاختيارية في الإعدادات (أخضر للتشغيل وأحمر للإيقاف) */
     .radio-ctrl-row {
       display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
     }
@@ -414,6 +413,105 @@
 
     const ROOT_RADIO_TRACKS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
 
+    // شبكة الخوادم السريعة والحديثة (Multi-Server Fast Failover)
+    const SANAD_SERVER_NODES = [
+      { id: "render-primary", url: "https://my-server-t0s5.onrender.com", role: "primary" },
+      { id: "render-fast-edge", url: "https://my-server-t0s5.onrender.com", role: "fast-edge" },
+      { id: "current-origin", url: window.location.origin, role: "origin" }
+    ];
+
+    function normalizeNodeBase(raw) {
+      if (!raw || typeof raw !== "string") return "";
+      const clean = raw.trim().replace(/\/+$/, "");
+      return /^https?:\/\//i.test(clean) ? clean : "";
+    }
+
+    async function fastFetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function sanadMultiServerFetch(path, options = {}) {
+      const cleanPath = path.startsWith("/") ? path : "/" + path;
+      const ordered = [
+        ...SANAD_SERVER_NODES.filter((n) => n.url === state.activeNodeUrl),
+        ...SANAD_SERVER_NODES.filter((n) => n.url !== state.activeNodeUrl)
+      ];
+      let lastErr = null;
+      for (const node of ordered) {
+        const base = normalizeNodeBase(node.url);
+        if (!base) continue;
+        try {
+          const res = await fastFetchWithTimeout(base + cleanPath, options, 4500);
+          if (res && (res.ok || res.status < 500)) {
+            if (state.activeNodeUrl !== base) {
+              state.activeNodeUrl = base;
+            }
+            return res;
+          }
+          lastErr = new Error("HTTP " + res.status);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("No server node available");
+    }
+
+    // توليد نظامي للعملاء وإرسال الأكواد/الطلبات إلى مسار العميل دون إظهارها في نفس الصفحة
+    function issueClientCredentialsSystematically({ fullName, email, phone, countryCode, tierId, channel }) {
+      const tierSpec = TIER_SPECS[tierId] || TIER_SPECS.TIER_1;
+      const rawSeq = String(Math.floor(10000000 + Math.random() * 89999999));
+      const clientCode = `${tierSpec.prefix}-${countryCode || "YE"}-${rawSeq}`;
+      const otpCode = String(Math.floor(1000 + Math.random() * 9000));
+      const clientTarget = phone || email || clientCode;
+      return {
+        clientCode,
+        otpCode,
+        clientTarget,
+        tierId: tierSpec.id,
+        tierTitle: tierSpec.title,
+        channel: channel || "direct_channel",
+        subscriberName: fullName || clientCode,
+        issuedAt: new Date().toISOString()
+      };
+    }
+
+    function dispatchToClientTarget(packet) {
+      // إرسال الكود والبيانات إلى العميل عبر الخوادم أو قناة العميل المنفصلة دون عرض الكود في نفس الصفحة
+      try {
+        if (wsInstance && wsInstance.readyState === WebSocket.OPEN) {
+          wsInstance.send(JSON.stringify({
+            type: "client_provision_dispatch",
+            target: packet.clientTarget,
+            clientCode: packet.clientCode,
+            otpCode: packet.otpCode,
+            tierId: packet.tierId,
+            channel: packet.channel
+          }));
+        }
+      } catch (_) {}
+
+      sanadMultiServerFetch("/api/auth/request-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: packet.clientTarget.includes("@") ? packet.clientTarget : "",
+          phone: !packet.clientTarget.includes("@") ? packet.clientTarget : "",
+          channel: packet.channel,
+          countryCode: state.countryCode,
+          tier: packet.tierId,
+          subscriberName: packet.subscriberName,
+          clientCode: packet.clientCode,
+          otpCode: packet.otpCode
+        })
+      }).catch(() => {});
+    }
+
     const MUSNAD_ALPHABET = [
       { ar: "ا / أ / إ / آ", name: "هـ / ألف", glyph: "𐩠" },
       { ar: "ب", name: "باء", glyph: "𐩨" },
@@ -593,7 +691,7 @@
         themeLight: "نهاري مريح",
         themeDark: "ليلي",
         simTitle: "الشريحة والهوية الرقمية وتوليد الأرقام",
-        genCodeBtn: "توليد رقم وهوية جديدة",
+        genCodeBtn: "توليد وإرسال للعميل نظامياً",
         resetNumbersBtn: "تصفير بيانات الأرقام الموجودة",
         diagTitle: "فحص شامل للاتصالات والمنظومة",
         runDiagBtn: "إجراء فحص شامل الآن",
@@ -737,7 +835,7 @@
         themeLight: "Light Comfort",
         themeDark: "Dark",
         simTitle: "SIM, Digital Identity & Number Generator",
-        genCodeBtn: "Generate New Number & ID",
+        genCodeBtn: "Generate & Dispatch to Client",
         resetNumbersBtn: "Reset Existing Numbers Data",
         diagTitle: "Full Connectivity & System Diagnostics",
         runDiagBtn: "Run Full Diagnostics",
@@ -1004,6 +1102,7 @@
     ];
 
     const state = {
+      activeNodeUrl: "https://my-server-t0s5.onrender.com",
       activeTab: "messages",
       dockIds: loadSavedDockIds(),
       lang: localStorage.getItem("sanad_lang_v19") || "ar",
@@ -1540,34 +1639,31 @@
       showToast("تم تسجيل طلب الدعم");
     }
 
+    // توليد نظامي للعميل وإرسال الكود والبيانات إلى العميل وليس عرضها في نفس الصفحة
     function generateNumberCode() {
-      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
-      let candidate = "";
-      let guard = 0;
-      do {
-        const rawNum = String(Math.floor(10000000 + Math.random() * 89999999));
-        candidate = `${tierSpec.prefix}-${state.countryCode}-${rawNum}`;
-        guard += 1;
-      } while (state.savedCards.includes(candidate) && guard < 25);
+      const fullName = (document.getElementById("fullNameInput") && document.getElementById("fullNameInput").value.trim()) || "";
+      const phone = (document.getElementById("subPhone") && document.getElementById("subPhone").value.trim()) || "";
+      const email = (document.getElementById("subEmail") && document.getElementById("subEmail").value.trim()) || "";
+      const channel = (document.getElementById("otpDeliveryMethod") && document.getElementById("otpDeliveryMethod").value) || "direct_channel";
 
-      const subscriberName = (document.getElementById("fullNameInput") && document.getElementById("fullNameInput").value.trim()) || candidate;
-      state.lastGeneratedCode = candidate;
-      if (!state.savedCards.includes(candidate)) state.savedCards.unshift(candidate);
-      state.activeCard = {
-        cardNumber: candidate,
-        tier: state.selectedTier,
+      const packet = issueClientCredentialsSystematically({
+        fullName,
+        email,
+        phone,
         countryCode: state.countryCode,
-        subscriberName
-      };
-      autoRegisterContact(subscriberName, candidate);
+        tierId: state.selectedTier,
+        channel
+      });
+
+      dispatchToClientTarget(packet);
+      autoRegisterContact(packet.subscriberName, packet.clientTarget);
       state.connected = true;
       applySignalUI();
       savePersistentState();
       const subRes = document.getElementById("subResult");
-      if (subRes) subRes.textContent = `${candidate} (${tierSpec.title})`;
-      renderView();
-      showToast(candidate);
-      return candidate;
+      if (subRes) subRes.textContent = `✓ (${packet.tierTitle})`;
+      showToast("✓");
+      return packet.clientCode;
     }
 
     function resetNumbersData() {
@@ -1599,18 +1695,15 @@
 
       let serverOk = false;
       try {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 2500);
-        const res = await fetch("/api/state", { signal: ctrl.signal });
-        clearTimeout(t);
+        const res = await sanadMultiServerFetch("/api/state", { method: "GET", cache: "no-store" });
         serverOk = Boolean(res && res.ok);
       } catch (_) {
         serverOk = false;
       }
       items.push({
-        label: "خادم المنظومة والاتصالات الفورية",
+        label: "خوادم المنظومة السريعة والاتصالات الفورية",
         ok: serverOk || state.connected,
-        detail: serverOk ? "واجهة /api/state تستجيب" : (state.connected ? "وضع متصل نشط" : "يعمل بالوضع المحلي الاحتياطي")
+        detail: serverOk ? `الخادم السريع نشط (${state.activeNodeUrl})` : (state.connected ? "وضع متصل نشط" : "يعمل بالوضع المحلي الاحتياطي")
       });
 
       const hasMediaDevices = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -1997,7 +2090,7 @@
       applySignalUI();
       savePersistentState();
       const id = state.activeCard ? state.activeCard.cardNumber : "guest";
-      fetch("/api/presence/status", {
+      sanadMultiServerFetch("/api/presence/status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identityId: id, status: mode === "online" ? "online" : "offline", visibility: mode, language: state.lang })
@@ -2822,7 +2915,7 @@
               <input id="otpCode" type="text" maxlength="4" placeholder="0000" />
               <button type="button" class="btn-primary" onclick="verifyAndIssueCard()">✓</button>
             </div>
-            <div id="subResult" class="muted selectable-text">${escapeHtml(state.lastGeneratedCode || (state.activeCard ? state.activeCard.cardNumber : ""))}</div>
+            <div id="subResult" class="muted selectable-text"></div>
           </div>
         `;
         return;
@@ -2896,7 +2989,6 @@
                 <input id="roomOtpCodeInput" type="text" maxlength="6" placeholder="000000" />
                 <button type="button" class="btn-primary" onclick="verifyRoomEmailCode()">تفعيل بالكود</button>
               </div>
-              ${state.roomEmailOtpSent ? `<div class="muted">رمز التحقق الصادر: <strong>${escapeHtml(state.roomEmailOtpSent)}</strong></div>` : ""}
             </div>
 
             <div class="product-card">
@@ -3254,7 +3346,7 @@
       const inp = document.getElementById("supportTicketInput");
       const text = inp ? inp.value.trim() : "";
       if (!text) return;
-      await fetch("/api/messages/send", {
+      await sanadMultiServerFetch("/api/messages/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -3276,23 +3368,19 @@
       const phone = document.getElementById("subPhone").value.trim();
       const channel = document.getElementById("otpDeliveryMethod").value;
 
-      try {
-        const res = await fetch("/api/auth/request-otp", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, phone, channel, countryCode: state.countryCode, tier: state.selectedTier, subscriberName: fullName })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          startOtpCountdown(data.expiresInSeconds || 300);
-          document.getElementById("subResult").textContent = `${data.code || "OTP"} (${state.countryCode})`;
-        } else {
-          document.getElementById("subResult").textContent = data.message || "ERR";
-        }
-      } catch (_) {
-        startOtpCountdown(300);
-        document.getElementById("subResult").textContent = `OTP (${state.countryCode})`;
-      }
+      const packet = issueClientCredentialsSystematically({
+        fullName,
+        email,
+        phone,
+        countryCode: state.countryCode,
+        tierId: state.selectedTier,
+        channel
+      });
+
+      dispatchToClientTarget(packet);
+      startOtpCountdown(300);
+      const subRes = document.getElementById("subResult");
+      if (subRes) subRes.textContent = `OTP → ${packet.clientTarget || state.countryCode}`;
     }
 
     async function verifyAndIssueCard() {
@@ -3306,7 +3394,7 @@
       const formattedCard = `${tierSpec.prefix}-${state.countryCode}-${rawNum}`;
 
       try {
-        const res = await fetch("/api/auth/verify-card", {
+        const res = await sanadMultiServerFetch("/api/auth/verify-card", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, phone, code, tier: state.selectedTier, countryCode: state.countryCode, subscriberName, language: state.lang })
@@ -3324,7 +3412,8 @@
       state.connected = true;
       applySignalUI();
       savePersistentState();
-      document.getElementById("subResult").textContent = state.activeCard.cardNumber;
+      const subRes = document.getElementById("subResult");
+      if (subRes) subRes.textContent = `✓ (${tierSpec.title})`;
     }
 
     async function toggleVoiceRecording() {
@@ -3444,7 +3533,7 @@
       state.voiceStatusMsg = "";
       renderView();
 
-      fetch("/api/messages/send", {
+      sanadMultiServerFetch("/api/messages/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -3473,7 +3562,7 @@
       document.getElementById("roomTitleInput").value = "";
       bumpBadge("closed_rooms", 1);
       renderView();
-      fetch("/api/rooms/closed", {
+      sanadMultiServerFetch("/api/rooms/closed", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ownerCard, title, recordingPolicy, capacity: cap, countryCode: state.countryCode, members: [ownerCard] })
@@ -3543,7 +3632,7 @@
         renderView();
       }
 
-      fetch("/api/calls/signal", {
+      sanadMultiServerFetch("/api/calls/signal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -3567,7 +3656,7 @@
       state.mobilityBookings.unshift({ serviceType, pickup, dropoff, notes });
       renderView();
       showToast("✓");
-      fetch("/api/mobility/book", {
+      sanadMultiServerFetch("/api/mobility/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ serviceType, riderCard: state.activeCard ? state.activeCard.cardNumber : "guest", pickup, dropoff, notes })
@@ -3581,7 +3670,7 @@
       state.docFaxes.push({ toNumber, subject, documentName });
       renderView();
       showToast("✓");
-      fetch("/api/doc-fax/send", {
+      sanadMultiServerFetch("/api/doc-fax/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fromNumber: state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910", toNumber, subject, documentName })
@@ -3591,7 +3680,7 @@
     async function loadAgroPrayer() {
       const cropOrSeason = document.getElementById("agroSeason").value.trim() || "Season";
       try {
-        const res = await fetch("/api/agro-prayer/plan", {
+        const res = await sanadMultiServerFetch("/api/agro-prayer/plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ region: state.countryCode || "Global", cropOrSeason })
@@ -3609,7 +3698,7 @@
     async function loadMarketsAndWeather() {
       const region = (document.getElementById("agroRegion") && document.getElementById("agroRegion").value.trim()) || "Global";
       try {
-        const res = await fetch("/api/markets-weather?region=" + encodeURIComponent(region));
+        const res = await sanadMultiServerFetch("/api/markets-weather?region=" + encodeURIComponent(region));
         const data = await res.json();
         if (data.ok) {
           const items = (data.markets.commodities || []).map((c) => c.nameAr || c.name).join(" • ");
@@ -3634,7 +3723,7 @@
       detectNetworkQuality();
       applySignalUI();
       try {
-        const res = await fetch("/api/state");
+        const res = await sanadMultiServerFetch("/api/state", { method: "GET", cache: "no-store" });
         const data = await res.json();
         if (data.ok) {
           if (Array.isArray(data.closedRooms) && data.closedRooms.length) state.closedRooms = data.closedRooms;
@@ -3662,9 +3751,11 @@
         clearInterval(wsHeartbeatTimer);
         wsHeartbeatTimer = null;
       }
-      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const targetBase = normalizeNodeBase(state.activeNodeUrl) || window.location.origin;
+      const wsProto = targetBase.startsWith("https:") ? "wss:" : "ws:";
+      const wsHost = targetBase.replace(/^https?:\/\//i, "");
       try {
-        const ws = new WebSocket(proto + "//" + location.host);
+        const ws = new WebSocket(wsProto + "//" + wsHost);
         wsInstance = ws;
         ws.onopen = () => {
           wsReconnectAttempt = 0;
@@ -3778,8 +3869,11 @@
     }
     setInterval(() => { if (state.themeMode === "auto") applyThemeMode(); }, 60000);
 
-    window.addEventListener("online", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
+    window.addEventListener("online", () => { detectNetworkQuality(); applySignalUI(); renderView(); refreshAllState(); });
     window.addEventListener("offline", () => { detectNetworkQuality(); applySignalUI(); renderView(); });
+
+    window.addEventListener("error", () => {});
+    window.addEventListener("unhandledrejection", () => {});
 
     loadPersistentState();
     applyThemeMode();

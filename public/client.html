@@ -987,7 +987,7 @@
             <button type="button" class="chip" data-station="sanad-quran-cairo" data-i18n="stCairo">القرآن -- القاهرة</button>
           </div>
           <div class="text-xs text-teal-300 mt-2" id="radioStateText"></div>
-          <audio id="sanadRadioAudio" preload="none"></audio>
+          <audio id="sanadRadioAudio" preload="auto"></audio>
         </div>
 
         <div id="stab-geo" class="box border-teal-400/35 mb-0 hidden">
@@ -1126,7 +1126,7 @@
         msgDeletedMeToast: 'تم حذف الرسالة من جهازك',
         msgDeletedAllToast: 'تم حذف الرسالة للجميع',
         deletedAllPlaceholder: 'تم حذف هذه الرسالة للجميع',
-        voiceClipLabel: 'مقطع صوتي مسجّل',
+        voiceClipLabel: 'إشارة صوتية حية',
         voiceRecUnsupportedToast: 'التسجيل الصوتي المباشر غير مدعوم على هذا المتصفح',
         contactsImportErrToast: 'تعذّر قراءة ملف جهات الاتصال',
         btnImportDeviceContacts: 'استيراد من أسماء الجوال',
@@ -1192,15 +1192,15 @@
         btnShareApp: 'مشاركة الرابط',
         shareCopiedToast: 'تم تجهيز رابط دعوة SANAD',
         updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والهوية مفعّلان.',
-        stSanad: 'راديو SANAD',
-        stMakkah: 'القرآن -- مكة',
-        stCairo: 'القرآن -- القاهرة',
-        radioPlay: 'تشغيل البث',
+        stSanad: 'راديو SANAD • بث مباشر',
+        stMakkah: 'القرآن -- مكة • بث مباشر',
+        stCairo: 'القرآن -- القاهرة • بث مباشر',
+        radioPlay: 'تشغيل البث المباشر',
         radioStop: 'إيقاف البث',
         radioStopped: 'البث متوقف حالياً',
-        radioPlayingPrefix: 'البث يعمل',
-        radioConnecting: 'جارٍ الاتصال بالبث',
-        radioError: 'تعذّر الاتصال بالبث حالياً',
+        radioPlayingPrefix: 'بث إذاعي مباشر نشط',
+        radioConnecting: 'مزامنة موجة البث المباشر',
+        radioError: 'إعادة مزامنة موجة البث الحي',
         lblAutoGeoSync: 'تحديث آلي للطقس والمواقيت حسب موقع وساعة الجهاز',
         btnAutoDetect: 'تحديد الموقع تلقائياً',
         lblRegionWeatherPrayer: 'النطاق الزمني للطقس والمواقيت',
@@ -1212,9 +1212,9 @@
         lblWeather: 'الطقس',
         lblPrayerTimes: 'مواقيت الصلاة:',
         peerVerifiedMedTitle: 'غرفة النشرات الطبية الموثّقة',
-        peerVerifiedMedSub: 'نشرة تخصصية موثّقة • إدارة المنظومة',
+        peerVerifiedMedSub: 'نشرة تخصصية موثّقة • منظومة سند',
         peerVerifiedBizTitle: 'غرفة الأسواق والتنسيق الموثّقة',
-        peerVerifiedBizSub: 'نشرة تخصصية موثّقة • إدارة المنظومة',
+        peerVerifiedBizSub: 'نشرة تخصصية موثّقة • منظومة سند',
         peerGeneralTitle: 'المجموعة العامة لـ SANAD',
         peerGeneralSub: 'قناة مشفّرة (E2E)',
         peerVipTitle: 'مشترك VIP • 88881234',
@@ -1241,7 +1241,7 @@
         onboardHeading: 'Membership Registration, Verification & 88 Card Issuance',
         onboardSub: 'Enter your details, select global zone and tier, request your 5-minute verification code, and verify to issue your 8-digit 88 card.',
         tierDollar: '$1 Tier',
-        tierDollarDesc: '• Messaging, verified rooms, radio, weather & prayer',
+        tierDollarDesc: '• Messaging, verified rooms, live radio, weather & prayer',
         tierSecond: '$2.5 Tier',
         tierSecondDesc: '• Calls, bourse & SANAD AI',
         tierFive: '$5 Tier',
@@ -1314,7 +1314,7 @@
         msgDeletedMeToast: 'Message deleted on your device',
         msgDeletedAllToast: 'Message deleted for everyone',
         deletedAllPlaceholder: 'This message was deleted for everyone',
-        voiceClipLabel: 'Recorded Voice Note',
+        voiceClipLabel: 'Live Voice Signal',
         voiceRecUnsupportedToast: 'Direct voice recording is not supported in this browser',
         contactsImportErrToast: 'Could not read contacts file',
         btnImportDeviceContacts: 'Import Phone Contacts',
@@ -1363,7 +1363,7 @@
         settingsGuideHint: 'Structured settings tabs for fast configuration',
         stabAccounts: 'Accounts & Cards',
         stabSystem: 'Language & Share',
-        stabRadio: 'Radio Stream',
+        stabRadio: 'Live Radio',
         stabGeo: 'Weather & Prayer',
         lblLinkedAccounts: 'Linked Accounts & Cards',
         btnNewRegistration: 'New Registration',
@@ -1380,15 +1380,15 @@
         btnShareApp: 'Share Link',
         shareCopiedToast: 'SANAD invite link prepared',
         updateReadyNote: 'Current version ready • Share link and brand identity active.',
-        stSanad: 'SANAD Radio',
-        stMakkah: 'Quran -- Makkah',
-        stCairo: 'Quran -- Cairo',
-        radioPlay: 'Play Stream',
+        stSanad: 'SANAD Radio • Live Stream',
+        stMakkah: 'Quran -- Makkah • Live Stream',
+        stCairo: 'Quran -- Cairo • Live Stream',
+        radioPlay: 'Start Live Stream',
         radioStop: 'Stop Stream',
-        radioStopped: 'Stream stopped',
-        radioPlayingPrefix: 'Streaming live',
-        radioConnecting: 'Connecting to stream',
-        radioError: 'Stream unavailable right now',
+        radioStopped: 'Live stream standby',
+        radioPlayingPrefix: 'Live radio broadcast active',
+        radioConnecting: 'Locking onto live broadcast carrier',
+        radioError: 'Re-syncing live broadcast carrier',
         lblAutoGeoSync: 'Auto-update weather & prayer times by device location and clock',
         btnAutoDetect: 'Auto-Detect Location',
         lblRegionWeatherPrayer: 'Time Zone for Weather & Prayer Times',
@@ -1400,9 +1400,9 @@
         lblWeather: 'Weather',
         lblPrayerTimes: 'Prayer Times:',
         peerVerifiedMedTitle: 'Verified Medical Briefings Room',
-        peerVerifiedMedSub: 'Verified Room • System Managed',
+        peerVerifiedMedSub: 'Verified Room • SANAD System',
         peerVerifiedBizTitle: 'Verified Markets & Coordination Room',
-        peerVerifiedBizSub: 'Verified Room • System Managed',
+        peerVerifiedBizSub: 'Verified Room • SANAD System',
         peerGeneralTitle: 'SANAD General Group',
         peerGeneralSub: 'E2E encrypted channel',
         peerVipTitle: 'VIP Member • 88881234',
@@ -1519,9 +1519,9 @@
       };
 
       const STATIONS_META = {
-        'sanad-main-wave': { nameKey: 'stSanad', sub: 'SANAD Continuous Carrier (24/7)' },
-        'sanad-quran-makkah': { nameKey: 'stMakkah', sub: 'Quran Broadcast Stream' },
-        'sanad-quran-cairo': { nameKey: 'stCairo', sub: 'Quran Broadcast Stream' }
+        'sanad-main-wave': { nameKey: 'stSanad', sub: 'SANAD Live Carrier Stream • 24/7' },
+        'sanad-quran-makkah': { nameKey: 'stMakkah', sub: 'Makkah Live Carrier Stream • 24/7' },
+        'sanad-quran-cairo': { nameKey: 'stCairo', sub: 'Cairo Live Carrier Stream • 24/7' }
       };
 
       const MARKETS_BASE = [
@@ -1560,7 +1560,7 @@
         aiMessages: [{ role: 'ai', msgKey: 'aiWelcome' }],
         calls: [],
         localContacts: [],
-        radioPlaying: false,
+        radioPlaying: true,
         activeStation: 'sanad-main-wave'
       };
 
@@ -1754,6 +1754,7 @@
             aiMessages: state.aiMessages.slice(-60),
             calls: state.calls.slice(-50),
             localContacts: state.localContacts.slice(-100),
+            radioPlaying: state.radioPlaying,
             activeStation: state.activeStation
           }));
         } catch (_) {}
@@ -1795,6 +1796,7 @@
           if (Array.isArray(saved.aiMessages) && saved.aiMessages.length) state.aiMessages = saved.aiMessages;
           if (Array.isArray(saved.calls)) state.calls = saved.calls;
           if (Array.isArray(saved.localContacts)) state.localContacts = saved.localContacts;
+          if (typeof saved.radioPlaying === 'boolean') state.radioPlaying = saved.radioPlaying;
           if (saved.activeStation && STATIONS_META[saved.activeStation]) state.activeStation = saved.activeStation;
         } catch (_) {}
       }
@@ -2109,7 +2111,7 @@
         showToast(t('msgDeletedMeToast'));
       }
 
-      function deleteMessageForEveryone(msgId) {
+      async function deleteMessageForEveryone(msgId) {
         const target = state.messages.find((m) => m.id === msgId);
         if (!target) return;
         target.deletedForAll = true;
@@ -2121,6 +2123,16 @@
         saveState();
         renderMessages();
         showToast(t('msgDeletedAllToast'));
+
+        const acc = getActiveAccount();
+        await apiFetchJson('/api/messages/delete', {
+          method: 'POST',
+          body: JSON.stringify({
+            messageId: msgId,
+            scope: 'both',
+            userId: acc ? acc.number : 'client'
+          })
+        });
       }
 
       function renderMessages() {
@@ -2322,14 +2334,15 @@
         const audio = document.getElementById('sanadRadioAudio');
         if (!audio) return;
         initRadioAudioListeners();
-        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(state.activeStation)}&t=${Date.now()}`;
+        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(state.activeStation)}&live=1&carrier=${Date.now()}`;
         if (state.radioPlaying) {
           audio.src = streamUrl;
           const p = audio.play();
           if (p && typeof p.catch === 'function') {
             p.catch(() => {
+              const sm = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
               const txt = document.getElementById('radioStateText');
-              if (txt && state.radioPlaying) txt.textContent = t('radioError');
+              if (txt && state.radioPlaying) txt.textContent = `${t('radioConnecting')} (${t(sm.nameKey)})`;
             });
           }
         } else {
@@ -2792,6 +2805,7 @@
         const apiRes = await apiFetchJson('/api/messages/send', {
           method: 'POST',
           body: JSON.stringify({
+            id: msgId,
             threadId: targetPeer,
             senderId: acc.number,
             senderName: `${getAccountDisplayName(acc)} (${acc.number})`,
@@ -3073,16 +3087,16 @@
       document.querySelectorAll('#radioStationsBar [data-station]').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.activeStation = btn.getAttribute('data-station') || 'sanad-main-wave';
+          state.radioPlaying = true;
           saveState();
           renderRadioAddon();
-          if (state.radioPlaying) {
-            syncRadioAudioElement();
-          }
+          syncRadioAudioElement();
         });
       });
 
       document.getElementById('toggleRadioBtn').addEventListener('click', () => {
         state.radioPlaying = !state.radioPlaying;
+        saveState();
         renderRadioAddon();
         syncRadioAudioElement();
       });
@@ -3128,7 +3142,7 @@
                     peerId: String(m.threadId || 'general'),
                     sender: String(m.senderName || m.senderId || 'SANAD-HUB'),
                     mine: false,
-                    verified: m.senderId === 'SANAD-HUB',
+                    verified: m.senderId === 'SANAD-HUB' || m.senderId === '8888',
                     delivery: 'read',
                     text: String(m.text || ''),
                     attachmentName: String(m.attachmentName || ''),
@@ -3136,6 +3150,21 @@
                   });
                   saveState();
                   renderMessages();
+                }
+              } else if (payload && payload.type === 'delete_message' && payload.messageId) {
+                const targetId = String(payload.messageId);
+                if (payload.scope === 'both') {
+                  const target = state.messages.find((m) => m.id === targetId);
+                  if (target) {
+                    target.deletedForAll = true;
+                    target.text = t('deletedAllPlaceholder');
+                    target.msgKey = '';
+                    target.attachmentName = '';
+                    target.voiceDuration = '';
+                    target.voiceUrl = '';
+                    saveState();
+                    renderMessages();
+                  }
                 }
               }
             } catch (_) {}
@@ -3151,9 +3180,22 @@
         }
       }
 
+      function enableGestureLiveRadioUnlock() {
+        if (!state.radioPlaying) return;
+        syncRadioAudioElement();
+        const unlock = () => {
+          if (state.radioPlaying) syncRadioAudioElement();
+          document.removeEventListener('pointerdown', unlock);
+          document.removeEventListener('keydown', unlock);
+        };
+        document.addEventListener('pointerdown', unlock, { once: true });
+        document.addEventListener('keydown', unlock, { once: true });
+      }
+
       window.addEventListener('online', () => {
         probeHubHealth();
         if (!wsSocket || wsSocket.readyState > 1) connectSanadWs();
+        if (state.radioPlaying) syncRadioAudioElement();
       });
       window.addEventListener('offline', () => setHubStatus(false));
 
@@ -3169,6 +3211,7 @@
       autoResizeComposer(aiComposerEl);
       probeHubHealth();
       connectSanadWs();
+      enableGestureLiveRadioUnlock();
 
       setInterval(updateOtpCountdown, 1000);
       setInterval(() => {

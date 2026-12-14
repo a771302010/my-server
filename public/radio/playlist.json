@@ -1,33 +1,46 @@
 {
   "module": "sanad-radio-playlist",
   "scope": "client-isolated",
-  "version": "1.1",
+  "version": "1.2",
   "basePath": "/radio/",
   "continuousLoop": true,
+  "liveSimulation": true,
+  "hideSegments": true,
+  "displayMode": "live-stream",
   "channelOwner": "sanad-main-wave",
+  "liveTitle": "راديو سند -- بث دولي مباشر عبر الذكاء الاصطناعي والأقمار الصناعية",
+  "liveSubtitle": "بث مباشر متواصل على مدار الساعة • SANAD LIVE STREAM",
   "items": [
     {
-      "id": "track-01",
-      "title": "راديو سند -- المقطع الصوتي الأول (track-01.mp3)",
+      "id": "live-feed-a",
+      "title": "راديو سند -- البث المباشر المستمر",
+      "label": "بث مباشر 24/7",
       "type": "audio",
+      "live": true,
       "src": "/radio/track-01.mp3"
     },
     {
-      "id": "track-02",
-      "title": "راديو سند -- المقطع الصوتي الثاني (track-02.mp3)",
+      "id": "live-feed-b",
+      "title": "راديو سند -- البث المباشر المستمر",
+      "label": "بث مباشر 24/7",
       "type": "audio",
+      "live": true,
       "src": "/radio/track-02.mp3"
     },
     {
-      "id": "track-03",
-      "title": "راديو سند -- المقطع الصوتي الثالث (track-03.mp3)",
+      "id": "live-feed-c",
+      "title": "راديو سند -- البث المباشر المستمر",
+      "label": "بث مباشر 24/7",
       "type": "audio",
+      "live": true,
       "src": "/radio/track-03.mp3"
     },
     {
-      "id": "track-04",
-      "title": "راديو سند -- المقطع الصوتي الرابع (track-04.mp3)",
+      "id": "live-feed-d",
+      "title": "راديو سند -- البث المباشر المستمر",
+      "label": "بث مباشر 24/7",
       "type": "audio",
+      "live": true,
       "src": "/radio/track-04.mp3"
     }
   ]

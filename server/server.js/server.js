@@ -30,11 +30,12 @@ const PEER_NODES = String(
 const OTP_WEBHOOK_URL = String(process.env.SANAD_OTP_WEBHOOK_URL || "").trim();
 const OTP_SMS_WEBHOOK_URL = String(process.env.SANAD_SMS_WEBHOOK_URL || "").trim();
 const OTP_EMAIL_WEBHOOK_URL = String(process.env.SANAD_EMAIL_WEBHOOK_URL || "").trim();
+const OTP_VOICE_WEBHOOK_URL = String(process.env.SANAD_VOICE_WEBHOOK_URL || "").trim();
 
 const RADIO_PLAYLIST = {
   module: "sanad-radio-playlist",
   scope: "client-isolated",
-  version: "2.1",
+  version: "2.2",
   basePath: "/radio/",
   continuousLoop: true,
   channelOwner: "sanad-main-wave",
@@ -86,16 +87,108 @@ const MIME_TYPES = {
 };
 
 const TIER_CONFIG = {
-  TIER_1: { prefix: "SN1", roomCapacity: 0, cloudEnabled: false },
-  TIER_2: { prefix: "SN2", roomCapacity: 150, cloudEnabled: true },
-  TIER_2_5: { prefix: "SN25", roomCapacity: 250, cloudEnabled: true },
-  TIER_5: { prefix: "SN50", roomCapacity: 500, cloudEnabled: true },
-  TIER_10_VIP: { prefix: "SNVIP", roomCapacity: 1000, cloudEnabled: true },
-  POP: { prefix: "881", roomCapacity: 150, cloudEnabled: false },
-  BET: { prefix: "882", roomCapacity: 250, cloudEnabled: true },
-  T3: { prefix: "888", roomCapacity: 500, cloudEnabled: true },
-  VIP: { prefix: "8888", roomCapacity: 1000, cloudEnabled: true }
+  TIER_1: {
+    key: "TIER_1",
+    priceUsd: 1,
+    labelAr: "الفئة 1 (1$)",
+    prefix: "SN1",
+    roomCapacity: 0,
+    cloudEnabled: false,
+    encryptedCalls: true,
+    groupVideoCalls: false
+  },
+  TIER_2: {
+    key: "TIER_2",
+    priceUsd: 2,
+    labelAr: "الفئة 2 (2$)",
+    prefix: "SN2",
+    roomCapacity: 150,
+    cloudEnabled: true,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  },
+  TIER_2_5: {
+    key: "TIER_2_5",
+    priceUsd: 2.5,
+    labelAr: "الفئة 2.5 (2.5$)",
+    prefix: "SN25",
+    roomCapacity: 250,
+    cloudEnabled: true,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  },
+  TIER_5: {
+    key: "TIER_5",
+    priceUsd: 5,
+    labelAr: "الفئة 5 (5$)",
+    prefix: "SN50",
+    roomCapacity: 500,
+    cloudEnabled: true,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  },
+  TIER_10_VIP: {
+    key: "TIER_10_VIP",
+    priceUsd: 10,
+    labelAr: "الفئة 10 VIP (10$)",
+    prefix: "SNVIP",
+    roomCapacity: 1000,
+    cloudEnabled: true,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  },
+  POP: {
+    key: "POP",
+    priceUsd: 1,
+    labelAr: "الفئة 1 (1$)",
+    prefix: "881",
+    roomCapacity: 150,
+    cloudEnabled: false,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  },
+  BET: {
+    key: "BET",
+    priceUsd: 2.5,
+    labelAr: "الفئة 2.5 (2.5$)",
+    prefix: "882",
+    roomCapacity: 250,
+    cloudEnabled: true,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  },
+  T3: {
+    key: "T3",
+    priceUsd: 5,
+    labelAr: "الفئة 5 (5$)",
+    prefix: "888",
+    roomCapacity: 500,
+    cloudEnabled: true,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  },
+  VIP: {
+    key: "VIP",
+    priceUsd: 10,
+    labelAr: "الفئة 10 VIP (10$)",
+    prefix: "8888",
+    roomCapacity: 1000,
+    cloudEnabled: true,
+    encryptedCalls: true,
+    groupVideoCalls: true
+  }
 };
+
+function resolveTierKey(rawTier) {
+  const input = String(rawTier || "").trim().toUpperCase();
+  if (TIER_CONFIG[input]) return input;
+  if (input === "1" || input === "$1" || input === "1$") return "TIER_1";
+  if (input === "2" || input === "$2" || input === "2$") return "TIER_2";
+  if (input === "2.5" || input === "$2.5" || input === "2.5$") return "TIER_2_5";
+  if (input === "5" || input === "$5" || input === "5$") return "TIER_5";
+  if (input === "10" || input === "$10" || input === "10$" || input === "10_VIP") return "TIER_10_VIP";
+  return "TIER_1";
+}
 
 function createInitialStore() {
   return {
@@ -105,6 +198,7 @@ function createInitialStore() {
         tier: "TIER_1",
         countryCode: "YE",
         subscriberName: "SANAD User",
+        activationMode: "trial_system_active",
         status: "active",
         issuedAt: new Date().toISOString()
       }
@@ -127,6 +221,7 @@ function createInitialStore() {
       }
     ],
     closedRooms: [],
+    activeCalls: {},
     docFaxes: [],
     mobilityBookings: [],
     medicalConsultations: [],
@@ -146,6 +241,7 @@ function sanitizeStoreData(raw) {
     dispatches: Array.isArray(raw.dispatches) ? raw.dispatches.slice(-500) : [],
     messages: Array.isArray(raw.messages) ? raw.messages.slice(-500) : base.messages,
     closedRooms: Array.isArray(raw.closedRooms) ? raw.closedRooms.slice(-300) : [],
+    activeCalls: raw.activeCalls && typeof raw.activeCalls === "object" ? raw.activeCalls : {},
     docFaxes: Array.isArray(raw.docFaxes) ? raw.docFaxes.slice(-300) : [],
     mobilityBookings: Array.isArray(raw.mobilityBookings) ? raw.mobilityBookings.slice(-300) : [],
     medicalConsultations: Array.isArray(raw.medicalConsultations) ? raw.medicalConsultations.slice(-300) : [],
@@ -252,7 +348,7 @@ function readBody(req) {
   });
 }
 
-function postJsonWebhook(targetUrl, bodyObj, timeoutMs = 4000) {
+function postJsonWebhook(targetUrl, bodyObj, timeoutMs = 3500) {
   return new Promise((resolve) => {
     if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) return resolve(false);
     try {
@@ -304,8 +400,11 @@ async function dispatchOtpToGateway({ target, channel, code, tier, countryCode, 
   if (channel === "email" && OTP_EMAIL_WEBHOOK_URL) {
     return postJsonWebhook(OTP_EMAIL_WEBHOOK_URL, payload);
   }
-  if ((channel === "sms" || channel === "voice_call") && OTP_SMS_WEBHOOK_URL) {
+  if (channel === "sms" && OTP_SMS_WEBHOOK_URL) {
     return postJsonWebhook(OTP_SMS_WEBHOOK_URL, payload);
+  }
+  if ((channel === "voice_call" || channel === "call") && OTP_VOICE_WEBHOOK_URL) {
+    return postJsonWebhook(OTP_VOICE_WEBHOOK_URL, payload);
   }
   if (OTP_WEBHOOK_URL) {
     return postJsonWebhook(OTP_WEBHOOK_URL, payload);
@@ -411,7 +510,7 @@ async function relayToPeerNodes(relPath, payload) {
   await Promise.allSettled(
     PEER_NODES.map(async (baseUrl) => {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const timer = setTimeout(() => ctrl.abort(), 2500);
       try {
         await fetch(`${baseUrl}${cleanPath}`, {
           method: "POST",
@@ -432,11 +531,39 @@ function buildAiTechnicalSupportReply({ question, section, networkMode }) {
   const secLabel = section || "general";
   const netLabel = networkMode || "standard";
   const steps = [
-    `1. تشخيص القسم (${secLabel}) ووضع الشبكة (${netLabel}): تأكد من استقرار الاتصال بالخادم الرئيسي ${PRIMARY_SERVER_URL} ومزامنة sanad-store.json مع التخزين المحلي.`,
-    "2. التحقق من الهوية والرموز: يتم توليد أرقام العملاء وإرسال رمز التحقق (OTP) إلى الجوال أو البريد الإلكتروني المحدد للعميل بشكل نظامي.",
-    "3. جهات الاتصال والراديو: تُحفظ جهات الاتصال محلياً مع دعم الرفع والاستيراد، ويبقى راديو سند اختيارياً عبر أزرار التشغيل والإيقاف في الإعدادات."
+    `1. الفئة والتفعيل التجريبي (${secLabel}): يتم تفعيل الفئة المختارة نظامياً فوراً في وضع التجربة مع إصدار رقم البطاقة وتحديث الصلاحيات دون تعطيل.`,
+    `2. الاتصال والمكالمات (${netLabel}): يعتمد المسار على إشارات فورية عبر WebSocket مع تفريغ حالة الكاميرا والميكروفون والأزرار عند إنهاء المكالمة أو إلغائها.`,
+    "3. الذكاء الصناعي المساعد: يعمل مساعد سند الذكي كمساعد دائم داخل الأقسام لتشخيص الأخطاء، تنظيم النصوص والبيانات، ومزامنة التخزين المحلي مع الخادم."
   ];
-  return `الدعم الفني والتقني بالذكاء الصناعي لمنظومة SANAD:\n${cleanQ ? `الموضوع: ${cleanQ}\n` : ""}${steps.join("\n")}`;
+  return `المساعد الذكي والتقني الدائم لمنظومة SANAD:\n${cleanQ ? `الاستفسار: ${cleanQ}\n` : ""}${steps.join("\n")}`;
+}
+
+function issueTierCard({ tier, countryCode, subscriberName, email, phone }) {
+  const tierKey = resolveTierKey(tier);
+  const cfg = TIER_CONFIG[tierKey] || TIER_CONFIG.TIER_1;
+  const cc = normalizeCountryCode(countryCode);
+  const cardNumber = generateSystemCardNumber(tierKey, cc);
+  const card = {
+    cardNumber,
+    tier: tierKey,
+    priceUsd: cfg.priceUsd,
+    tierLabelAr: cfg.labelAr,
+    roomCapacity: cfg.roomCapacity,
+    cloudEnabled: cfg.cloudEnabled,
+    encryptedCalls: cfg.encryptedCalls,
+    groupVideoCalls: cfg.groupVideoCalls,
+    countryCode: cc,
+    subscriberName: String(subscriberName || `SANAD ${cfg.labelAr}`).trim(),
+    email: String(email || "").trim(),
+    phone: String(phone || "").trim(),
+    activationMode: "trial_system_active",
+    status: "active",
+    issuedAt: new Date().toISOString()
+  };
+  store.cards.push(card);
+  if (store.cards.length > 500) store.cards = store.cards.slice(-500);
+  saveStore(store);
+  return card;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -473,6 +600,7 @@ const server = http.createServer(async (req, res) => {
       primaryServer: PRIMARY_SERVER_URL,
       peerNodes: PEER_NODES,
       activeConnections: wss.clients.size,
+      activeCallsCount: Object.keys(store.activeCalls || {}).length,
       checkedAt: new Date().toISOString()
     });
   }
@@ -518,6 +646,7 @@ const server = http.createServer(async (req, res) => {
       contacts: store.contacts,
       ledgerDocs: store.ledgerDocs,
       closedRooms: store.closedRooms,
+      activeCalls: store.activeCalls,
       messages: store.messages,
       docFaxes: store.docFaxes,
       mobilityBookings: store.mobilityBookings,
@@ -586,11 +715,34 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, presence: store.presence[identityId] });
   }
 
+  if (pathname === "/api/tiers/activate" && req.method === "POST") {
+    const data = await readBody(req);
+    const card = issueTierCard({
+      tier: data.tier || data.tierKey || data.selectedTier,
+      countryCode: data.countryCode,
+      subscriberName: data.subscriberName,
+      email: data.email,
+      phone: data.phone
+    });
+    broadcastEvent({ type: "tier_activated", cardNumber: card.cardNumber, tier: card.tier });
+    return sendJson(res, 200, {
+      ok: true,
+      activated: true,
+      mode: "trial_system_active",
+      cardNumber: card.cardNumber,
+      card
+    });
+  }
+
   if (pathname === "/api/auth/request-otp" && req.method === "POST") {
     const data = await readBody(req);
-    const target = String(data.email || data.phone || data.clientCode || "client-channel").trim();
-    const channel = String(data.channel || (target.includes("@") ? "email" : "sms")).trim();
-    const tier = String(data.tier || "TIER_1").trim();
+    const tierKey = resolveTierKey(data.tier);
+    const emailTarget = String(data.email || "").trim();
+    const phoneTarget = String(data.phone || "").trim();
+    const requestedChannel = String(data.channel || "").trim().toLowerCase();
+    const channel = requestedChannel
+      || (emailTarget && !phoneTarget ? "email" : phoneTarget ? "sms" : "system_instant");
+    const target = emailTarget || phoneTarget || String(data.clientCode || "client-channel").trim();
     const countryCode = normalizeCountryCode(data.countryCode);
     const subscriberName = String(data.subscriberName || "SANAD Client").trim();
     const code = String(
@@ -603,7 +755,7 @@ const server = http.createServer(async (req, res) => {
     store.otps[target] = {
       code,
       channel,
-      tier,
+      tier: tierKey,
       countryCode,
       expiresAt
     };
@@ -612,7 +764,7 @@ const server = http.createServer(async (req, res) => {
       target,
       channel,
       code,
-      tier,
+      tier: tierKey,
       countryCode,
       subscriberName
     });
@@ -621,10 +773,10 @@ const server = http.createServer(async (req, res) => {
       dispatchId: `DSP-${Date.now()}`,
       targetMasked: maskRecipientTarget(target),
       channel,
-      tier,
+      tier: tierKey,
       countryCode,
       gatewayDelivered,
-      status: gatewayDelivered ? "delivered_via_gateway" : "dispatched_to_client",
+      status: gatewayDelivered ? "delivered_via_gateway" : "dispatched_system_ready",
       createdAt: new Date().toISOString()
     };
     store.dispatches.unshift(dispatchRecord);
@@ -635,7 +787,8 @@ const server = http.createServer(async (req, res) => {
       type: "client_dispatch",
       dispatchId: dispatchRecord.dispatchId,
       channel,
-      targetMasked: dispatchRecord.targetMasked
+      targetMasked: dispatchRecord.targetMasked,
+      tier: tierKey
     });
 
     return sendJson(res, 200, {
@@ -643,6 +796,7 @@ const server = http.createServer(async (req, res) => {
       dispatched: true,
       gatewayDelivered,
       channel,
+      tier: tierKey,
       targetMasked: dispatchRecord.targetMasked,
       expiresAt,
       expiresInSeconds: 300
@@ -667,22 +821,20 @@ const server = http.createServer(async (req, res) => {
       delete store.otps[key];
     }
 
-    const tier = Object.prototype.hasOwnProperty.call(TIER_CONFIG, data.tier) ? data.tier : "TIER_1";
-    const countryCode = normalizeCountryCode(data.countryCode);
-    const cardNumber = generateSystemCardNumber(tier, countryCode);
-    const card = {
-      cardNumber,
-      tier,
-      countryCode,
-      subscriberName: String(data.subscriberName || `SANAD ${tier}`).trim(),
-      email: String(data.email || "").trim(),
-      phone: String(data.phone || "").trim(),
-      status: "active",
-      issuedAt: new Date().toISOString()
-    };
-    store.cards.push(card);
-    saveStore(store);
-    return sendJson(res, 200, { ok: true, cardNumber, card });
+    const card = issueTierCard({
+      tier: data.tier,
+      countryCode: data.countryCode,
+      subscriberName: data.subscriberName,
+      email: data.email,
+      phone: data.phone
+    });
+    return sendJson(res, 200, {
+      ok: true,
+      activated: true,
+      mode: "trial_system_active",
+      cardNumber: card.cardNumber,
+      card
+    });
   }
 
   if (pathname === "/api/cards/verify" && req.method === "POST") {
@@ -734,9 +886,10 @@ const server = http.createServer(async (req, res) => {
     const room = {
       id: `room-${Date.now()}`,
       ownerCard: String(data.ownerCard || "SN1-YE-88142910"),
-      title: String(data.title || "غرفة مغلقة").trim(),
+      title: String(data.title || "غرفة مشفرة").trim(),
+      encryptionMode: data.encryptionMode === "individual" ? "individual" : "group_encrypted",
       recordingPolicy: data.recordingPolicy || "sender_only",
-      capacity: Math.min(1000, Math.max(50, Number(data.capacity) || 250)),
+      capacity: Math.min(1000, Math.max(2, Number(data.capacity) || 250)),
       countryCode: normalizeCountryCode(data.countryCode),
       members: Array.isArray(data.members) ? data.members : [String(data.ownerCard || "SN1-YE-88142910")],
       createdAt: new Date().toISOString()
@@ -748,20 +901,33 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, room });
   }
 
-  if (pathname === "/api/calls/signal" && req.method === "POST") {
+  if ((pathname === "/api/calls/signal" || pathname === "/api/calls/end") && req.method === "POST") {
     const data = await readBody(req);
+    const callId = String(data.callId || data.roomId || data.threadId || "default-call").trim();
+    const isEnd = pathname === "/api/calls/end" || data.action === "end" || data.action === "hangup";
     const signal = {
+      callId,
       from: String(data.from || "guest"),
       to: String(data.to || ""),
       callKind: data.callKind === "video" ? "video" : "audio",
-      action: data.action === "end" ? "end" : "start",
+      roomScope: String(data.roomScope || (data.groupCall ? "group" : "direct")),
+      encrypted: data.encrypted !== false,
+      action: isEnd ? "end" : "start",
+      releaseMedia: Boolean(isEnd || data.releaseMedia),
       groupCall: Boolean(data.groupCall),
       closedRoomCall: Boolean(data.closedRoomCall),
       liveRelay: Boolean(data.liveRelay),
       at: new Date().toISOString()
     };
-    broadcastEvent({ type: "call", signal });
-    return sendJson(res, 200, { ok: true, signal });
+
+    if (isEnd) {
+      delete store.activeCalls[callId];
+    } else {
+      store.activeCalls[callId] = signal;
+    }
+    saveStore(store);
+    broadcastEvent({ type: isEnd ? "call_ended" : "call", signal });
+    return sendJson(res, 200, { ok: true, signal, activeCallsCount: Object.keys(store.activeCalls).length });
   }
 
   if (pathname === "/api/mobility/book" && req.method === "POST") {
@@ -858,7 +1024,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, record });
   }
 
-  if (pathname === "/api/ai/support" && req.method === "POST") {
+  if ((pathname === "/api/ai/support" || pathname === "/api/ai/copilot") && req.method === "POST") {
     const data = await readBody(req);
     const reply = buildAiTechnicalSupportReply({
       question: data.question || data.prompt || "",

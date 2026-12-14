@@ -1,25 +1,22 @@
-(() => {  'use strict';
+(() => {
+  'use strict';
 
-  const SANAD_
-RADIO_DATA = {
+  const SANAD_RADIO_DATA = {
     protocol: {
-on: '1.1',
-      se      name: 'SRCP',
-      vers
-igmentSpanSec: 180,
+      name: 'SRCP',
+      version: '1.1',
+      segmentSpanSec: 180,
       autoAdvance: true,
       retryDelayMs: 350,
-    { step: 1, title: 'راديو سند -      strictChannelIsolation: true
+      strictChannelIsolation: true
     },
 
     sanadProgramQueue: [
- 
- - البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
+      { step: 1, title: 'راديو سند -- البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
       { step: 2, title: 'راديو سند -- البث المتواصل (المقطع 02)', url: '/radio/track-02.mp3' },
-4)', url: '/radio/track-04.mp3' },
-      { step: 5, title: 'راديو سند -- البث المباشر 24/7', ur      { step: 3, title: 'راديو سند -- البث المتواصل (المقطع 03)', url: '/radio/track-03.mp3' },
-      { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 
-0l: '/api/radio/stream?ch=sanad-main-wave' }
+      { step: 3, title: 'راديو سند -- البث المتواصل (المقطع 03)', url: '/radio/track-03.mp3' },
+      { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' },
+      { step: 5, title: 'راديو سند -- البث المباشر 24/7', url: '/api/radio/stream?ch=sanad-main-wave' }
     ],
 
     channels: [
@@ -29,8 +26,7 @@ igmentSpanSec: 180,
         name: 'راديو سند -- البث المتواصل',
         sub: 'بث إذاعي متواصل خاص براديو سند عبر المنظومة',
         country: 'الدولي / اليمن',
-         '/radio/track-04.mp3',
-          '/api        frequency: 'بث رقمي / قمر صناعي معتمد',
+        frequency: 'بث رقمي / قمر صناعي معتمد',
         partnerName: 'راديو سند -- البث المركزي',
         enabled: true,
         mode: 'sanad-loop-sequence',
@@ -38,18 +34,18 @@ igmentSpanSec: 180,
           '/radio/track-01.mp3',
           '/radio/track-02.mp3',
           '/radio/track-03.mp3',
- /radio/stream?ch=sanad-main-wave'
+          '/radio/track-04.mp3',
+          '/api/radio/stream?ch=sanad-main-wave'
         ]
       },
-e: 'إذا      {
+      {
         id: 'sanad-quran-makkah',
         category: 'quran',
         name: 'إذاعة القرآن الكريم -- السعودية (مكة المكرمة)',
         sub: 'موجات FM/MW حسب المنطقة • بث فضائي نايل سات / عربسات',
         country: 'السعودية',
         frequency: 'حسب المدينة والمنطقة (FM / MW) • فضائي نايل سات / عربسات',
-        partnerNa
-mعة القرآن الكريم -- السعودية',
+        partnerName: 'إذاعة القرآن الكريم -- السعودية',
         enabled: true,
         mode: 'live-stream',
         urls: [
@@ -61,7 +57,7 @@ mعة القرآن الكريم -- السعودية',
         category: 'quran',
         name: 'إذاعة القرآن الكريم -- القاهرة',
         sub: 'القاهرة الكبرى 98.2 FM • بث فضائي معتمد',
-    name: 'موجة الأغاني        country: 'مصر',
+        country: 'مصر',
         frequency: '98.2 FM • بث فضائي معتمد',
         partnerName: 'إذاعة القرآن الكريم -- مصر',
         enabled: true,
@@ -73,8 +69,7 @@ mعة القرآن الكريم -- السعودية',
       {
         id: 'songs-arabic-english-station',
         category: 'music',
-   
-  العربية والإنجليزية',
+        name: 'موجة الأغاني العربية والإنجليزية',
         sub: 'بث متواصل للأغاني والمنوعات عبر النظام',
         country: 'بث رقمي / دولي',
         frequency: 'بث متواصل عبر المنظومة',
@@ -88,7 +83,7 @@ mعة القرآن الكريم -- السعودية',
     ],
 
     contractedFrequencies: [
-ث فضائي      {
+      {
         partnerName: 'إذاعة القرآن الكريم -- السعودية',
         channelLabel: 'مكة المكرمة / المنطقة الغربية',
         country: 'السعودية',
@@ -98,8 +93,7 @@ mعة القرآن الكريم -- السعودية',
         partnerName: 'إذاعة القرآن الكريم -- مصر',
         channelLabel: 'القاهرة الكبرى',
         country: 'مصر',
-        frequency: '98.2 FM • 
-ب معتمد'
+        frequency: '98.2 FM • بث فضائي معتمد'
       },
       {
         partnerName: 'موجة الأغاني العربية والإنجليزية',
@@ -112,7 +106,7 @@ mعة القرآن الكريم -- السعودية',
         channelLabel: 'البث المتواصل',
         country: 'الدولي / اليمن',
         frequency: 'بث رقمي / قمر صناعي معتمد'
-=== 'st      }
+      }
     ],
 
     resolveChannelStream(channelId, streamIndex = 0) {
@@ -120,8 +114,9 @@ mعة القرآن الكريم -- السعودية',
       const list = this.channels.filter((ch) => ch && ch.enabled !== false);
       if (!list.length) return null;
       const ch = (targetId && list.find((item) => item.id === targetId)) || list[0];
-      const urls = Array.isArray(ch.urls) ? ch.urls.filter((u) => typeof u
- ring' && u.trim()) : [];
+      const urls = Array.isArray(ch.urls)
+        ? ch.urls.filter((u) => typeof u === 'string' && u.trim())
+        : [];
       if (!urls.length) return null;
       const rawIdx = Number(streamIndex);
       const safeIdx = Number.isFinite(rawIdx) ? Math.trunc(rawIdx) : 0;
@@ -136,7 +131,7 @@ mعة القرآن الكريم -- السعودية',
 
   Object.freeze(SANAD_RADIO_DATA.protocol);
   SANAD_RADIO_DATA.sanadProgramQueue.forEach((item) => Object.freeze(item));
-ANNELS = SANAD_RADIO_DATA.channels.map((ch) =  SANAD_RADIO_DATA.channels.forEach((ch) => {
+  SANAD_RADIO_DATA.channels.forEach((ch) => {
     if (Array.isArray(ch.urls)) Object.freeze(ch.urls);
     Object.freeze(ch);
   });
@@ -146,11 +141,51 @@ ANNELS = SANAD_RADIO_DATA.channels.map((ch) =  SANAD_RADIO_DATA.channels.forEach
   Object.freeze(SANAD_RADIO_DATA.contractedFrequencies);
   Object.freeze(SANAD_RADIO_DATA);
 
-  window.SANAD_RADIO_DATA = SANAD_RADIO_DATA;
-  window.SANAD_RADIO_C
-H>
+  const SANAD_RADIO_CHANNELS = SANAD_RADIO_DATA.channels.map((ch) =>
     Object.assign({}, ch, {
       urls: Array.isArray(ch.urls) ? ch.urls.slice() : []
     })
   );
+
+  function selectChannelAndPlay(channelId, streamIndex = 0) {
+    const resolved = SANAD_RADIO_DATA.resolveChannelStream(channelId, streamIndex);
+    if (!resolved) return null;
+
+    window.SANAD_RADIO_RUNTIME = window.SANAD_RADIO_RUNTIME || {};
+    window.SANAD_RADIO_RUNTIME.activeChannelId = resolved.channel.id;
+    window.SANAD_RADIO_RUNTIME.sanadProgramQueue = Array.isArray(resolved.channel.urls)
+      ? resolved.channel.urls.map((url, idx) => ({
+          step: idx + 1,
+          title: `${resolved.channel.name} (${idx + 1})`,
+          url
+        }))
+      : [];
+
+    if (window.SanadRadioClient && typeof window.SanadRadioClient.playChannel === 'function') {
+      window.SanadRadioClient.playChannel(resolved.channel.id, resolved.index);
+    }
+
+    try {
+      window.dispatchEvent(
+        new CustomEvent('sanad:radio-updated', {
+          detail: {
+            channelId: resolved.channel.id,
+            index: resolved.index,
+            url: resolved.url
+          }
+        })
+      );
+    } catch (_) {}
+
+    return resolved;
+  }
+
+  window.SANAD_RADIO_DATA = SANAD_RADIO_DATA;
+  window.SANAD_RADIO_CHANNELS = SANAD_RADIO_CHANNELS;
+  window.SanadRadioChannelsAPI = {
+    getAll: () => SANAD_RADIO_CHANNELS.slice(),
+    getById: (id) => SANAD_RADIO_CHANNELS.find((c) => c.id === String(id || '').trim()) || null,
+    resolve: (id, idx = 0) => SANAD_RADIO_DATA.resolveChannelStream(id, idx),
+    selectAndPlay: selectChannelAndPlay
+  };
 })();

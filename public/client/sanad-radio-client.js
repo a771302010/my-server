@@ -1,30 +1,28 @@
-(() => {  'use strict';
+(() => {
+  'use strict';
 
-  const DEFAUL
-T_BROADCAST_FEED = [
-ack-01.mp3' },
-    { url: '/radio/t    { url: '/radio/t
-rrack-02.mp3' },
+  const DEFAULT_BROADCAST_FEED = [
+    { url: '/radio/track-01.mp3' },
+    { url: '/radio/track-02.mp3' },
     { url: '/radio/track-03.mp3' },
     { url: '/radio/track-04.mp3' },
-ي الذكي عبر الأقمار الصناعية';
-  c    { url: '/radio/track-05.mp3' }
+    { url: '/radio/track-05.mp3' }
   ];
 
-  const CHANNEL_TITLE = 'راديو سند -- البث الدو
-لonst CHANNEL_SUB = 'بث دولي متواصل مدعوم بالذكاء الاصطناعي وتقنيات الأقمار الصناعية';
+  const CHANNEL_TITLE = 'راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية';
+  const CHANNEL_SUB = 'بث دولي متواصل مدعوم بالذكاء الاصطناعي وتقنيات الأقمار الصناعية';
   const LIVE_LABEL = 'راديو سند -- بث دولي مباشر عبر الذكاء الاصطناعي والأقمار الصناعية';
-e = '';
-
-  function nextToken() {
-    sessionToken += 1;  const STOPPED_LABEL = 'راديو سند -- البث متوقف مؤقتاً';
+  const STOPPED_LABEL = 'راديو سند -- البث متوقف مؤقتاً';
 
   let sessionToken = 0;
   let isPlaying = false;
   let feedIndex = 0;
   let retryTimer = null;
-  let lastKnownSignatu
-r    return sessionToken;
+  let lastKnownSignature = '';
+
+  function nextToken() {
+    sessionToken += 1;
+    return sessionToken;
   }
 
   function isActiveToken(token) {
@@ -43,17 +41,43 @@ r    return sessionToken;
     if (el) el.textContent = text;
   }
 
+  function ensureMediaElements() {
+    let audio = document.getElementById('sanadRadioAudioEl');
+    let video = document.getElementById('sanadRadioVideoEl');
+    const host =
+      document.getElementById('sanadRadioMediaHost') ||
+      document.getElementById('sanadRadioStatusEl')?.parentNode ||
+      document.body;
+
+    if (!audio && host) {
+      audio = document.createElement('audio');
+      audio.id = 'sanadRadioAudioEl';
+      audio.preload = 'none';
+      audio.style.display = 'none';
+      host.appendChild(audio);
+    }
+
+    if (!video && host) {
+      video = document.createElement('video');
+      video.id = 'sanadRadioVideoEl';
+      video.preload = 'none';
+      video.playsInline = true;
+      video.style.display = 'none';
+      host.appendChild(video);
+    }
+
+    return { audio, video };
+  }
+
   function ensureStopButton() {
     let stopBtn = document.getElementById('sanadStopBtn');
-    const play
-Btn = document.getElementById('sanadPlayBtn');
+    const playBtn = document.getElementById('sanadPlayBtn');
     const statusEl = document.getElementById('sanadRadioStatusEl');
     const anchor = stopBtn || playBtn || statusEl;
 
     if (!stopBtn && anchor && anchor.parentNode) {
       stopBtn = document.createElement('button');
-lay = 'inline-flex';
-      sto      stopBtn.type = 'button';
+      stopBtn.type = 'button';
       stopBtn.id = 'sanadStopBtn';
       anchor.insertAdjacentElement('afterend', stopBtn);
     }
@@ -61,8 +85,8 @@ lay = 'inline-flex';
     if (stopBtn) {
       stopBtn.textContent = '⏹ إيقاف';
       stopBtn.setAttribute('aria-label', 'إيقاف البث');
-      stopBtn.style.dis
-ppBtn.style.alignItems = 'center';
+      stopBtn.style.display = 'inline-flex';
+      stopBtn.style.alignItems = 'center';
       stopBtn.style.justifyContent = 'center';
       stopBtn.style.gap = '6px';
       stopBtn.style.padding = '8px 16px';
@@ -70,9 +94,7 @@ ppBtn.style.alignItems = 'center';
       stopBtn.style.border = '1px solid #fca5a5';
       stopBtn.style.background = '#dc2626';
       stopBtn.style.color = '#ffffff';
-
-  function collectFeedItems() {
-    co      stopBtn.style.fontWeight = '700';
+      stopBtn.style.fontWeight = '700';
       stopBtn.style.fontSize = '13px';
       stopBtn.style.cursor = 'pointer';
       stopBtn.onclick = () => stopRadio();
@@ -83,19 +105,20 @@ ppBtn.style.alignItems = 'center';
       duplicateStop.remove();
     }
   }
-nst raw = window.SANAD_RADIO_DATA || {};
-teUrl)) {
-        seen.add(candidateUrl);
-        items.push({ url: candidateUrl });    const queue = Array.isArray(raw.sanadProgramQueue) ? raw.sanadProgramQueue : [];
+
+  function collectFeedItems() {
+    const raw = window.SANAD_RADIO_DATA || {};
+    const queue = Array.isArray(raw.sanadProgramQueue) ? raw.sanadProgramQueue : [];
     const items = [];
     const seen = new Set();
 
     for (const entry of queue) {
       const candidateUrl = typeof entry === 'string'
         ? entry.trim()
-        : (entry && typeof entry === 'object' ? String(entry.url || '').trim() : '');
-      if (candidateUrl && !seen.has(candid
-a
+        : (entry && typeof entry === 'object' ? String(entry.url || entry.src || '').trim() : '');
+      if (candidateUrl && !seen.has(candidateUrl)) {
+        seen.add(candidateUrl);
+        items.push({ url: candidateUrl });
       }
     }
 
@@ -116,8 +139,7 @@ a
     const signature = items.map((x) => x.url).join('|');
     if (signature && signature !== lastKnownSignature) {
       const prevCount = lastKnownSignature ? lastKnownSignature.split('|').length : 0;
-dio.onerror = null;
-        audio.pau      lastKnownSignature = signature;
+      lastKnownSignature = signature;
       if (isPlaying && prevCount > 0 && items.length > prevCount) {
         feedIndex = prevCount;
         if (isActiveToken(token)) {
@@ -131,13 +153,12 @@ dio.onerror = null;
 
   function stopPlayers() {
     clearRetryTimer();
-    const audio = document.getElementById('sanadRadioAudioEl');
-    const video = document.getElementById('sanadRadioVideoEl');
+    const { audio, video } = ensureMediaElements();
     if (audio) {
       try {
         audio.onended = null;
-        a
-use();
+        audio.onerror = null;
+        audio.pause();
         audio.removeAttribute('src');
         audio.load();
       } catch (_) {}
@@ -163,11 +184,9 @@ use();
     clearRetryTimer();
 
     const items = collectFeedItems();
-er = videoMode ? video : audio;
-    if (!player) return;
-
-     lastKnownSignature = items.map((x) => x.url).join('|');
     if (!items.length) return;
+
+    lastKnownSignature = items.map((x) => x.url).join('|');
 
     if (feedIndex >= items.length) {
       feedIndex = 0;
@@ -179,13 +198,14 @@ er = videoMode ? video : audio;
     stopPlayers();
 
     const videoMode = isVideoSource(currentItem.url);
-    const audio = document.getElementById('sanadRadioAudioEl');
-    const video = document.getElementById('sanadRadioVideoEl');
+    const { audio, video } = ensureMediaElements();
     if (video) video.style.display = videoMode ? 'block' : 'none';
     if (audio) audio.style.display = videoMode ? 'none' : 'block';
 
-    const pla
-y   let handled = false;
+    const player = videoMode ? video : audio;
+    if (!player) return;
+
+    let handled = false;
     const stepForward = (isError) => {
       if (handled || !isActiveToken(token)) return;
       handled = true;
@@ -200,12 +220,13 @@ y   let handled = false;
           feedIndex = 0;
           retryTimer = setTimeout(() => {
             if (isActiveToken(token)) playContinuousFeed(token, 0);
-          }, 800);
+          }, 1200);
           return;
         }
+        const delayMs = Math.min(2000, 300 * nextFails);
         retryTimer = setTimeout(() => {
           if (isActiveToken(token)) playContinuousFeed(token, nextFails);
-        }, 250);
+        }, delayMs);
         return;
       }
 
@@ -235,8 +256,7 @@ y   let handled = false;
       }
     } catch (_) {
       stepForward(true);
- 
-   }
+    }
   }
 
   function startRadio() {
@@ -263,16 +283,27 @@ y   let handled = false;
     if (!Array.isArray(window.SANAD_RADIO_DATA.sanadProgramQueue)) {
       window.SANAD_RADIO_DATA.sanadProgramQueue = [];
     }
-    const url = typeof entry === 'string' ? entry.trim() : String(entry.url || '').trim();
-hip">${isPlaying ? 'م    if (!url) return;
-    window.SANAD_RADIO_DATA.sanadProgramQueue.push({ url });
+    const url = typeof entry === 'string'
+      ? entry.trim()
+      : String((entry && (entry.url || entry.src)) || '').trim();
+    if (!url) return;
+
+    const alreadyInQueue = window.SANAD_RADIO_DATA.sanadProgramQueue.some((item) => {
+      const u = typeof item === 'string' ? item.trim() : String((item && (item.url || item.src)) || '').trim();
+      return u === url;
+    });
+
+    if (!alreadyInQueue) {
+      window.SANAD_RADIO_DATA.sanadProgramQueue.push({ url });
+    }
 
     const items = collectFeedItems();
-    feedIndex = Math.max(0, items.length - 1);
+    const foundIdx = items.findIndex((x) => x.url === url);
+    feedIndex = foundIdx >= 0 ? foundIdx : Math.max(0, items.length - 1);
     lastKnownSignature = items.map((x) => x.url).join('|');
 
     if (isPlaying) {
-      playContinuousFeed(sessionToken, 0);
+      playContinuousFeed(nextToken(), 0);
     }
   }
 
@@ -286,15 +317,35 @@ hip">${isPlaying ? 'م    if (!url) return;
             <strong>${CHANNEL_TITLE}</strong><br />
             <small>${CHANNEL_SUB}</small>
           </span>
-          <span class="play-
-cباشر' : 'تشغيل'}</span>
+          <span class="play-chip">${isPlaying ? 'مباشر' : 'تشغيل'}</span>
         </button>
       `;
       const btn = document.getElementById('sanadDiplomaticWaveBtn');
       if (btn) {
-        btn.onclick = startRadio;
+        btn.onclick = () => {
+          if (isPlaying) stopRadio();
+          else startRadio();
+        };
       }
     }
+  }
+
+  async function hydratePlaylistQuietly() {
+    try {
+      if (typeof fetch !== 'function') return;
+      const res = await fetch('/api/radio/playlist', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const items = Array.isArray(data?.playlist?.items) ? data.playlist.items : [];
+      if (!items.length) return;
+
+      window.SANAD_RADIO_DATA = window.SANAD_RADIO_DATA || {};
+      if (!Array.isArray(window.SANAD_RADIO_DATA.sanadProgramQueue) || !window.SANAD_RADIO_DATA.sanadProgramQueue.length) {
+        window.SANAD_RADIO_DATA.sanadProgramQueue = items
+          .map((it) => ({ url: String(it.src || it.url || '').trim() }))
+          .filter((it) => Boolean(it.url));
+      }
+    } catch (_) {}
   }
 
   window.SanadRadioClient = {
@@ -310,14 +361,33 @@ cباشر' : 'تشغيل'}</span>
     renderSanadChannel();
   });
 
+  window.addEventListener('message', (ev) => {
+    if (ev.origin && ev.origin !== window.location.origin) return;
+    const data = ev.data || {};
+    if (data.type === 'SANAD_RADIO_CONTROL') {
+      if (data.action === 'play') startRadio();
+      else if (data.action === 'stop') stopRadio();
+      else if (data.action === 'next') {
+        const items = collectFeedItems();
+        if (items.length) {
+          feedIndex = (feedIndex + 1) % items.length;
+          if (isPlaying) playContinuousFeed(nextToken(), 0);
+        }
+      }
+    }
+  });
+
+  window.addEventListener('pagehide', stopRadio);
+
   document.addEventListener('DOMContentLoaded', () => {
+    ensureMediaElements();
     ensureStopButton();
     renderSanadChannel();
+    hydratePlaylistQuietly();
 
     const playBtn = document.getElementById('sanadPlayBtn');
     if (playBtn) {
       playBtn.onclick = startRadio;
     }
   });
-})()
-;
+})();

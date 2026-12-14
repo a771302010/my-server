@@ -204,7 +204,8 @@
       cursor: pointer;
     }
 
-    .composer-quick-btn:hover, .composer-quick-btn.active {
+    .composer-quick-btn:hover,
+    .composer-quick-btn.active {
       border-color: #2dd4bf;
       background: rgba(15, 118, 110, 0.25);
       color: #ccfbf1;
@@ -333,7 +334,8 @@
       border: 1px solid transparent;
     }
 
-    .peer-item.active, .peer-item:hover {
+    .peer-item.active,
+    .peer-item:hover {
       background: rgba(20, 184, 166, 0.14);
       border-color: rgba(45, 212, 191, 0.36);
     }
@@ -1036,383 +1038,464 @@
       const STORAGE_KEY = 'sanad_unified_system_v28_petrol_pro';
       const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v1';
 
-      const I18N = {
-        ar: {
-          dir: 'rtl',
-          appTitle: 'SANAD',
-          headerProto: 'بروتوكول SANAD الموحّد • 88...',
-          defaultMemberName: 'عضو SANAD',
-          hubOnline: 'HUB متصل',
-          hubLocal: 'وضع محلي',
-          activeCardBadgeLabel: 'البطاقة النشطة:',
-          btnCopyCard: 'نسخ البطاقة',
-          copiedCardToast: 'تم نسخ رقم البطاقة',
-          btnSubscribe: 'الاشتراك',
-          btnDirectEnter: 'دخول مباشر',
-          onboardHeading: 'تسجيل العضوية، رمز التحقق، وإصدار البطاقة (88...)',
-          onboardSub: 'أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (5 دقائق) وأكّده ليصدر رقم بطاقتك المكون من 8 خانات ببدء 88.',
-          tierDollar: 'فئة الدولار ($1)',
-          tierDollarDesc: '• مراسلات وغرف تخصصية + راديو وطقس ومواقيت',
-          tierSecond: 'الفئة الثانية ($2.5)',
-          tierSecondDesc: '• مكالمات + بورصة + SANAD AI',
-          tierFive: 'فئة الخمسة ($5)',
-          tierFiveDesc: '• أعمال وتنسيق + حجز سفر وطيران',
-          tierVoip: 'فئة الفويب / VIP ($10)',
-          tierVoipDesc: '• فويب VOIP + حتى 10 حسابات',
-          lblFirstName: 'الاسم',
-          lblFatherName: 'الأب',
-          lblGrandName: 'الجد',
-          lblLastName: 'اللقب',
-          phFirstName: 'الاسم الأول',
-          phFatherName: 'اسم الأب',
-          phGrandName: 'اسم الجد',
-          phLastName: 'اللقب',
-          lblEmail: 'الإيميل',
-          lblPhone: 'الرقم',
-          lblCountry: 'النطاق الدولي',
-          optGlobal: 'نطاق عالمي موحّد (Global)',
-          lblOtpChannel: 'قناة وصول الكود',
-          chEmail: 'عبر الإيميل',
-          chPhoneMsg: 'عبر الرقم / التطبيق النشط',
-          chSms: 'رسالة نصية من النظام',
-          chCentralCall: 'اتصال من السنترال',
-          btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
-          btnResendOtp: 'إعادة إرسال / تمديد 5 دقائق',
-          lblRemaining: 'المتبقي: ',
-          lblEnterOtp: 'أدخل رمز التحقق (4 أرقام)',
-          lblIssuedCardPreview: 'البطاقة الصادرة بعد التحقق (تبدأ بـ 88)',
-          cardPending: 'يصدر بعد تأكيد الكود',
-          btnVerifyIssueEnter: 'تأكيد الكود وإصدار البطاقة والدخول',
-          otpBannerInit: 'اطلب رمز التحقق ليُرسل عبر القناة المختارة دون عرضه داخل الشاشة.',
-          otpSentEmail: 'تم إرسال رمز التحقق إلى بريدك الإلكتروني؛ الرمز سارٍ لمدة 5 دقائق.',
-          otpSentActiveApp: 'تم إرسال رمز التحقق إلى رقمك؛ يُرجى مراجعة تطبيق المراسلة النشط لديك أو الرسائل؛ الرمز سارٍ لمدة 5 دقائق.',
-          otpSentCentral: 'تم توجيه طلب التحقق عبر سنترال المنظومة إلى رقمك؛ الرمز سارٍ لمدة 5 دقائق.',
-          otpErrInvalid: 'رمز التحقق غير صحيح (4 أرقام).',
-          otpErrExpired: 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.',
-          cardNumDuplicate: 'هذا الرقم مستخدم مسبقاً، تم توليد رقم متاح تلقائياً.',
-          tabChats: 'المحادثات',
-          tabCalls: 'المكالمات',
-          tabBusiness: 'الأعمال',
-          tabAi: 'SANAD AI',
-          tabSettings: 'الإعدادات',
-          e2eBadge: 'تشفير طرف لطرف (E2E) • اصطفاف منضبط وحذف مرن',
-          presOnline: 'متصل',
-          presHidden: 'مخفي',
-          presOffline: 'غير متصل',
-          btnSmartDigest: 'خلاصة ذكية',
-          btnAudioCall: 'مكالمة صوتية',
-          btnVideoCall: 'مكالمة فيديو',
-          btnNewGroup: '+ مجموعة',
-          phSearchChats: 'بحث في المحادثات والغرف التخصصية...',
-          phGroupName: 'اسم المجموعة الخاصة',
-          btnCreateGroup: 'إنشاء المجموعة',
-          btnCancel: 'إلغاء',
-          btnRemove: 'إزالة',
-          phWriteMsg: 'اكتب رسالتك بنظام رسمي ومنظّم...',
-          btnFile: 'ملف',
-          btnSend: 'إرسال',
-          quickFormal: 'تحية رسمية',
-          quickE2e: 'ختم E2E',
-          quickClean: 'تنسيق النص',
-          quickRecord: 'تسجيل صوتي',
-          quickVoice: 'إملاء صوتي',
-          composerHint: 'Enter للإرسال • Shift+Enter سطر جديد',
-          formalPrefix: 'إفادة رسمية عبر منظومة SANAD:\n',
-          e2eSuffix: '\n[مؤمّن بتشفير طرف لطرف SANAD-E2E]',
-          systemAckPrefix: 'تأكيد نظامي مسجّل (SANAD-HUB): تم استلام الإفادة وتوثيقها ضمن القناة.',
-          delForMe: 'حذف لدي',
-          delForEveryone: 'حذف للجميع',
-          msgDeletedMeToast: 'تم حذف الرسالة من جهازك',
-          msgDeletedAllToast: 'تم حذف الرسالة للجميع',
-          deletedAllPlaceholder: 'تم حذف هذه الرسالة للجميع',
-          voiceClipLabel: 'مقطع صوتي مسجّل',
-          btnImportDeviceContacts: 'استيراد من أسماء الجوال',
-          lblTargetNumber: 'الرقم المطلوب',
-          lblCallKind: 'نوع المكالمة',
-          callOptAudio: 'مكالمة صوتية',
-          callOptVideo: 'مكالمة فيديو',
-          callOptVoip: 'مكالمة فويب VOIP',
-          btnStartCall: 'بدء المكالمة',
-          btnEndCall: 'إنهاء المكالمة',
-          btnClearLog: 'مسح السجل',
-          callReady: 'جاهز للمكالمات الصوتية والمرئية وVOIP.',
-          lblLocalContacts: 'أسماء جوالك المحلية (محفوظة على جهازك فقط)',
-          localContactsEmpty: 'يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.',
-          callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
-          upgradeCadenceNote: 'موجّه ترقية مرحلي • دورة كل 30 دقيقة',
-          lblUpgradeVote: 'تصويت الترقية المستهدفة:',
-          step1Title: 'تهيئة الترقية من فئة $1 إلى $2.5 (نطاق 882XXXXX)',
-          step1Body: 'توسيع الصلاحيات لتشمل المكالمات، متابعة البورصة، ومساعد SANAD AI مع الحفاظ على سجل بطاقتك.',
-          step2Title: 'تهيئة الترقية إلى فئة $5 (نطاق 888XXXXX)',
-          step2Body: 'إضافة أدوات الأعمال والتنسيق المؤسسي وخدمات حجز السفر والطيران.',
-          step3Title: 'تهيئة الترقية إلى فئة $10 VIP / VOIP (نطاق 8888XXXX)',
-          step3Body: 'أولوية قنوات VOIP وإدارة حتى 10 حسابات وبطاقات ضمن منظومة واحدة.',
-          bizSuiteTitle: 'جناح الأعمال والخدمات',
-          bizSuiteSub: 'متابعة الحسابات والفئات والعمليات والخدمات',
-          btnBizSummary: 'ملخص الخدمات',
-          bizReady: 'جاهز لعرض ملخص الحسابات والخدمات.',
-          bizBourseTitle: 'البورصة والأسواق',
-          btnRefresh: 'تحديث',
-          bizTravelTitle: 'حجز السفر والطيران',
-          lblFrom: 'من',
-          lblTo: 'إلى',
-          phOrigin: 'مدينة المغادرة',
-          phDestination: 'مدينة الوصول',
-          lblClass: 'الدرجة',
-          clsBusiness: 'رجال الأعمال',
-          clsEconomy: 'السياحية',
-          clsPrivate: 'طيران خاص',
-          btnSearchFlight: 'بحث رحلة',
-          btnLowNetAi: 'وضع الاتصال الضعيف / المحلي',
-          aiPresetDoctor: 'مسار الأطباء: تنظيم ملاحظة حالة',
-          aiPresetPatient: 'مسار المرضى: تبسيط التعليمات والأسئلة',
-          aiPresetExec: 'مسار الأعمال: صياغة ملخص رسمي',
-          aiMedicalNotice: 'تنويه مهني: المساعدة الذكية للتنظيم والصياغة والترجمة المعلوماتية، ولا تُعد بديلاً عن التشخيص أو الاستشارة الطبية المباشرة.',
-          btnTranslate: 'ترجمة',
-          settingsGuideHint: 'تبويبات منظّمة لتنفيذ الإعدادات بسرعة ووضوح',
-          stabAccounts: 'الحسابات والبطاقات',
-          stabSystem: 'اللغة والمشاركة',
-          stabRadio: 'البث الإذاعي',
-          stabGeo: 'الطقس والمواقيت',
-          lblLinkedAccounts: 'الحسابات والبطاقات',
-          btnNewRegistration: 'تسجيل اشتراك جديد',
-          phAccName: 'اسم الحساب أو البطاقة',
-          optTierPop: '$1 (881...)',
-          optTierBet: '$2.5 (882...)',
-          optTierT3: '$5 (888...)',
-          optTierVip: '$10 VIP (8888...)',
-          btnAddCard: 'إضافة وتفعيل بطاقة',
-          btnDeleteCard: 'حذف الحساب المحدد',
-          lblLanguage: 'اللغة الدولية للنظام',
-          lblUpdatesAndShare: 'التحديثات ومشاركة المنظومة',
-          btnCheckUpdate: 'تحديث النظام',
-          btnShareApp: 'مشاركة الرابط',
-          shareCopiedToast: 'تم تجهيز رابط دعوة SANAD',
-          updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والهوية مفعّلان.',
-          stSanad: 'راديو SANAD',
-          stMakkah: 'القرآن -- مكة',
-          stCairo: 'القرآن -- القاهرة',
-          radioPlay: 'تشغيل البث',
-          radioStop: 'إيقاف البث',
-          radioStopped: 'البث متوقف حالياً',
-          radioPlayingPrefix: 'البث يعمل',
-          radioConnecting: 'جارٍ الاتصال بالبث',
-          radioError: 'تعذّر الاتصال بالبث حالياً',
-          lblAutoGeoSync: 'تحديث آلي للطقس والمواقيت حسب موقع وساعة الجهاز',
-          btnAutoDetect: 'تحديد الموقع تلقائياً',
-          lblRegionWeatherPrayer: 'النطاق الزمني للطقس والمواقيت',
-          regGlobal: 'النطاق العالمي الموحّد (UTC)',
-          regMena: 'الشرق الأوسط (UTC+3)',
-          regEu: 'أوروبا الوسطى (UTC+1)',
-          regNa: 'أمريكا الشرقية (UTC-5)',
-          regAsia: 'شرق آسيا (UTC+8)',
-          lblWeather: 'الطقس',
-          lblPrayerTimes: 'مواقيت الصلاة:',
-          peerVerifiedMedTitle: 'غرفة النشرات الطبية الموثّقة',
-          peerVerifiedMedSub: 'نشرة تخصصية موثّقة • إدارة المنظومة',
-          peerVerifiedBizTitle: 'غرفة الأسواق والتنسيق الموثّقة',
-          peerVerifiedBizSub: 'نشرة تخصصية موثّقة • إدارة المنظومة',
-          peerGeneralTitle: 'المجموعة العامة لـ SANAD',
-          peerGeneralSub: 'قناة مشفّرة (E2E)',
-          peerVipTitle: 'مشترك VIP • 88881234',
-          peerVipSub: 'محادثة مباشرة مشفّرة (E2E)',
-          welcomeMsg: 'أهلاً بك في منظومة SANAD للاتصالات الذكية والأقمار الصناعية. جميع المحادثات مؤمّنة بتشفير طرف لطرف (E2E).',
-          medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات SANAD AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
-          bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
-          aiWelcome: 'أهلاً بك في SANAD AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
-          nowLabel: 'الآن'
-        },
-        en: {
-          dir: 'ltr',
-          appTitle: 'SANAD',
-          headerProto: 'SANAD UNIFIED PROTOCOL • 88...',
-          defaultMemberName: 'SANAD Member',
-          hubOnline: 'HUB ONLINE',
-          hubLocal: 'LOCAL MODE',
-          activeCardBadgeLabel: 'Active Card:',
-          btnCopyCard: 'Copy Card',
-          copiedCardToast: 'Card number copied',
-          btnSubscribe: 'Subscribe',
-          btnDirectEnter: 'Direct Enter',
-          onboardHeading: 'Membership Registration, Verification & 88 Card Issuance',
-          onboardSub: 'Enter your details, select global zone and tier, request your 5-minute verification code, and verify to issue your 8-digit 88 card.',
-          tierDollar: '$1 Tier',
-          tierDollarDesc: '• Messaging, verified rooms, radio, weather & prayer',
-          tierSecond: '$2.5 Tier',
-          tierSecondDesc: '• Calls, bourse & SANAD AI',
-          tierFive: '$5 Tier',
-          tierFiveDesc: '• Business coordination & flight booking',
-          tierVoip: 'VOIP / VIP ($10)',
-          tierVoipDesc: '• VOIP + up to 10 accounts',
-          lblFirstName: 'First Name',
-          lblFatherName: 'Father Name',
-          lblGrandName: 'Grandfather',
-          lblLastName: 'Family Name',
-          phFirstName: 'First name',
-          phFatherName: 'Father name',
-          phGrandName: 'Grandfather name',
-          phLastName: 'Family name',
-          lblEmail: 'Email',
-          lblPhone: 'Number',
-          lblCountry: 'Global Zone',
-          optGlobal: 'Unified Global Zone',
-          lblOtpChannel: 'Verification Channel',
-          chEmail: 'Via Email',
-          chPhoneMsg: 'Via Number / Active App',
-          chSms: 'System Text Message',
-          chCentralCall: 'Central Switchboard Call',
-          btnRequestOtp: 'Request Code (5 min)',
-          btnResendOtp: 'Resend / Extend 5 min',
-          lblRemaining: 'Remaining: ',
-          lblEnterOtp: 'Enter 4-digit Verification Code',
-          lblIssuedCardPreview: 'Issued 88 Card After Verification',
-          cardPending: 'Issued after code verification',
-          btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
-          otpBannerInit: 'Request your verification code via the selected channel without displaying it on screen.',
-          otpSentEmail: 'Verification code dispatched to your email; valid for 5 minutes.',
-          otpSentActiveApp: 'Verification code dispatched to your number; please check your active messaging app or messages; valid for 5 minutes.',
-          otpSentCentral: 'Verification request routed via SANAD switchboard to your number; valid for 5 minutes.',
-          otpErrInvalid: 'Invalid 4-digit verification code.',
-          otpErrExpired: 'Verification code expired; please request a new code.',
-          cardNumDuplicate: 'This number is already reserved; an available number was generated.',
-          tabChats: 'Chats',
-          tabCalls: 'Calls',
-          tabBusiness: 'Business',
-          tabAi: 'SANAD AI',
-          tabSettings: 'Settings',
-          e2eBadge: 'End-to-End Encrypted (E2E) • Balanced Alignment & Flexible Delete',
-          presOnline: 'Online',
-          presHidden: 'Hidden',
-          presOffline: 'Offline',
-          btnSmartDigest: 'Smart Digest',
-          btnAudioCall: 'Voice Call',
-          btnVideoCall: 'Video Call',
-          btnNewGroup: '+ Group',
-          phSearchChats: 'Search chats and specialized rooms...',
-          phGroupName: 'Private group name',
-          btnCreateGroup: 'Create Group',
-          btnCancel: 'Cancel',
-          btnRemove: 'Remove',
-          phWriteMsg: 'Write a structured, official message...',
-          btnFile: 'File',
-          btnSend: 'Send',
-          quickFormal: 'Official Header',
-          quickE2e: 'E2E Stamp',
-          quickClean: 'Clean Text',
-          quickRecord: 'Voice Record',
-          quickVoice: 'Dictate',
-          composerHint: 'Enter to send • Shift+Enter for new line',
-          formalPrefix: 'Official dispatch via SANAD System:\n',
-          e2eSuffix: '\n[End-to-End Encrypted • SANAD-E2E]',
-          systemAckPrefix: 'System acknowledgement (SANAD-HUB): message logged and verified on this channel.',
-          delForMe: 'Delete for Me',
-          delForEveryone: 'Delete for Everyone',
-          msgDeletedMeToast: 'Message deleted on your device',
-          msgDeletedAllToast: 'Message deleted for everyone',
-          deletedAllPlaceholder: 'This message was deleted for everyone',
-          voiceClipLabel: 'Recorded Voice Note',
-          btnImportDeviceContacts: 'Import Phone Contacts',
-          lblTargetNumber: 'Target Number',
-          lblCallKind: 'Call Type',
-          callOptAudio: 'Voice Call',
-          callOptVideo: 'Video Call',
-          callOptVoip: 'VOIP Call',
-          btnStartCall: 'Start Call',
-          btnEndCall: 'End Call',
-          btnClearLog: 'Clear Log',
-          callReady: 'Ready for voice, video, and VOIP calls.',
-          lblLocalContacts: 'Local Device Contacts (Stored on your device only)',
-          localContactsEmpty: 'Import contacts from your phone file without storing them on the central server.',
-          callHistoryEmpty: 'Call log will appear here.',
-          upgradeCadenceNote: 'Staged Upgrade Guide • 30-Minute Cycle',
-          lblUpgradeVote: 'Target upgrade vote:',
-          step1Title: 'Upgrade Readiness from $1 to $2.5 (882XXXXX Range)',
-          step1Body: 'Expand access to calls, bourse tracking, and SANAD AI while preserving your card history.',
-          step2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
-          step2Body: 'Add business coordination tools and flight and travel booking services.',
-          step3Title: 'Upgrade Readiness to $10 VIP / VOIP (8888XXXX Range)',
-          step3Body: 'Priority VOIP channels and management of up to 10 accounts and cards under one system.',
-          bizSuiteTitle: 'Business & Services Suite',
-          bizSuiteSub: 'Accounts, tiers, operations & services',
-          btnBizSummary: 'Services Summary',
-          bizReady: 'Ready to display accounts and services summary.',
-          bizBourseTitle: 'Bourse & Markets',
-          btnRefresh: 'Refresh',
-          bizTravelTitle: 'Flight & Travel Booking',
-          lblFrom: 'From',
-          lblTo: 'To',
-          phOrigin: 'Departure city',
-          phDestination: 'Arrival city',
-          lblClass: 'Class',
-          clsBusiness: 'Business',
-          clsEconomy: 'Economy',
-          clsPrivate: 'Private Charter',
-          btnSearchFlight: 'Search Flight',
-          btnLowNetAi: 'Low-Bandwidth / Local Mode',
-          aiPresetDoctor: 'Physicians Track: Structure Case Note',
-          aiPresetPatient: 'Patients Track: Simplify Care Instructions',
-          aiPresetExec: 'Executive Track: Draft Official Brief',
-          aiMedicalNotice: 'Professional Notice: AI assistance supports organization, drafting, and informational translation; it does not replace direct medical diagnosis or consultation.',
-          btnTranslate: 'Translate',
-          settingsGuideHint: 'Structured settings tabs for fast configuration',
-          stabAccounts: 'Accounts & Cards',
-          stabSystem: 'Language & Share',
-          stabRadio: 'Radio Stream',
-          stabGeo: 'Weather & Prayer',
-          lblLinkedAccounts: 'Linked Accounts & Cards',
-          btnNewRegistration: 'New Registration',
-          phAccName: 'Account or card name',
-          optTierPop: '$1 (881...)',
-          optTierBet: '$2.5 (882...)',
-          optTierT3: '$5 (888...)',
-          optTierVip: '$10 VIP (8888...)',
-          btnAddCard: 'Add & Activate Card',
-          btnDeleteCard: 'Remove Account',
-          lblLanguage: 'System Language',
-          lblUpdatesAndShare: 'Updates & Share',
-          btnCheckUpdate: 'Check Update',
-          btnShareApp: 'Share Link',
-          shareCopiedToast: 'SANAD invite link prepared',
-          updateReadyNote: 'Current version ready • Share link and brand identity active.',
-          stSanad: 'SANAD Radio',
-          stMakkah: 'Quran -- Makkah',
-          stCairo: 'Quran -- Cairo',
-          radioPlay: 'Play Stream',
-          radioStop: 'Stop Stream',
-          radioStopped: 'Stream stopped',
-          radioPlayingPrefix: 'Streaming live',
-          radioConnecting: 'Connecting to stream',
-          radioError: 'Stream unavailable right now',
-          lblAutoGeoSync: 'Auto-update weather & prayer times by device location and clock',
-          btnAutoDetect: 'Auto-Detect Location',
-          lblRegionWeatherPrayer: 'Time Zone for Weather & Prayer Times',
-          regGlobal: 'Unified Global Zone (UTC)',
-          regMena: 'Middle East (UTC+3)',
-          regEu: 'Central Europe (UTC+1)',
-          regNa: 'North America East (UTC-5)',
-          regAsia: 'East Asia (UTC+8)',
-          lblWeather: 'Weather',
-          lblPrayerTimes: 'Prayer Times:',
-          peerVerifiedMedTitle: 'Verified Medical Briefings Room',
-          peerVerifiedMedSub: 'Verified Room • System Managed',
-          peerVerifiedBizTitle: 'Verified Markets & Coordination Room',
-          peerVerifiedBizSub: 'Verified Room • System Managed',
-          peerGeneralTitle: 'SANAD General Group',
-          peerGeneralSub: 'E2E encrypted channel',
-          peerVipTitle: 'VIP Member • 88881234',
-          peerVipSub: 'E2E direct chat',
-          welcomeMsg: 'Welcome to SANAD Satellite & AI Communications System. All conversations use end-to-end encryption (E2E).',
-          medBriefMsg: 'Verified Briefing: Physicians and patients can use SANAD AI tracks to structure notes, translate terms, and organize care questions.',
-          bizBriefMsg: 'Verified Markets Briefing: Periodic tracking for gold, energy, and currencies with directional indicators.',
-          aiWelcome: 'Welcome to SANAD AI: select Physicians, Patients, or Executive track, or enter text to compose and translate.',
-          nowLabel: 'Now'
-        }
+      const BASE_AR = {
+        dir: 'rtl',
+        appTitle: 'SANAD',
+        headerProto: 'بروتوكول SANAD الموحّد • 88...',
+        defaultMemberName: 'عضو SANAD',
+        hubOnline: 'HUB متصل',
+        hubLocal: 'وضع محلي',
+        activeCardBadgeLabel: 'البطاقة النشطة:',
+        btnCopyCard: 'نسخ البطاقة',
+        copiedCardToast: 'تم نسخ رقم البطاقة',
+        btnSubscribe: 'الاشتراك',
+        btnDirectEnter: 'دخول مباشر',
+        onboardHeading: 'تسجيل العضوية، رمز التحقق، وإصدار البطاقة (88...)',
+        onboardSub: 'أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (5 دقائق) وأكّده ليصدر رقم بطاقتك المكون من 8 خانات ببدء 88.',
+        tierDollar: 'فئة الدولار ($1)',
+        tierDollarDesc: '• مراسلات وغرف تخصصية + راديو وطقس ومواقيت',
+        tierSecond: 'الفئة الثانية ($2.5)',
+        tierSecondDesc: '• مكالمات + بورصة + SANAD AI',
+        tierFive: 'فئة الخمسة ($5)',
+        tierFiveDesc: '• أعمال وتنسيق + حجز سفر وطيران',
+        tierVoip: 'فئة الفويب / VIP ($10)',
+        tierVoipDesc: '• فويب VOIP + حتى 10 حسابات',
+        lblFirstName: 'الاسم',
+        lblFatherName: 'الأب',
+        lblGrandName: 'الجد',
+        lblLastName: 'اللقب',
+        phFirstName: 'الاسم الأول',
+        phFatherName: 'اسم الأب',
+        phGrandName: 'اسم الجد',
+        phLastName: 'اللقب',
+        lblEmail: 'الإيميل',
+        lblPhone: 'الرقم',
+        lblCountry: 'النطاق الدولي',
+        optGlobal: 'نطاق عالمي موحّد (Global)',
+        lblOtpChannel: 'قناة وصول الكود',
+        chEmail: 'عبر الإيميل',
+        chPhoneMsg: 'عبر الرقم / التطبيق النشط',
+        chSms: 'رسالة نصية من النظام',
+        chCentralCall: 'اتصال من السنترال',
+        btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
+        btnResendOtp: 'إعادة إرسال / تمديد 5 دقائق',
+        lblRemaining: 'المتبقي: ',
+        lblEnterOtp: 'أدخل رمز التحقق (4 أرقام)',
+        lblIssuedCardPreview: 'البطاقة الصادرة بعد التحقق (تبدأ بـ 88)',
+        cardPending: 'يصدر بعد تأكيد الكود',
+        btnVerifyIssueEnter: 'تأكيد الكود وإصدار البطاقة والدخول',
+        otpBannerInit: 'اطلب رمز التحقق ليُرسل عبر القناة المختارة دون عرضه داخل الشاشة.',
+        otpSentEmail: 'تم إرسال رمز التحقق إلى بريدك الإلكتروني؛ الرمز سارٍ لمدة 5 دقائق.',
+        otpSentActiveApp: 'تم إرسال رمز التحقق إلى رقمك؛ يُرجى مراجعة تطبيق المراسلة النشط لديك أو الرسائل؛ الرمز سارٍ لمدة 5 دقائق.',
+        otpSentCentral: 'تم توجيه طلب التحقق عبر سنترال المنظومة إلى رقمك؛ الرمز سارٍ لمدة 5 دقائق.',
+        otpErrInvalid: 'رمز التحقق غير صحيح (4 أرقام).',
+        otpErrExpired: 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.',
+        cardNumDuplicate: 'هذا الرقم مستخدم مسبقاً، تم توليد رقم متاح تلقائياً.',
+        tabChats: 'المحادثات',
+        tabCalls: 'المكالمات',
+        tabBusiness: 'الأعمال',
+        tabAi: 'SANAD AI',
+        tabSettings: 'الإعدادات',
+        e2eBadge: 'تشفير طرف لطرف (E2E) • اصطفاف منضبط وحذف مرن',
+        presOnline: 'متصل',
+        presHidden: 'مخفي',
+        presOffline: 'غير متصل',
+        btnSmartDigest: 'خلاصة ذكية',
+        btnAudioCall: 'مكالمة صوتية',
+        btnVideoCall: 'مكالمة فيديو',
+        btnNewGroup: '+ مجموعة',
+        phSearchChats: 'بحث في المحادثات والغرف التخصصية...',
+        phGroupName: 'اسم المجموعة الخاصة',
+        btnCreateGroup: 'إنشاء المجموعة',
+        btnCancel: 'إلغاء',
+        btnRemove: 'إزالة',
+        phWriteMsg: 'اكتب رسالتك بنظام رسمي ومنظّم...',
+        btnFile: 'ملف',
+        btnSend: 'إرسال',
+        quickFormal: 'تحية رسمية',
+        quickE2e: 'ختم E2E',
+        quickClean: 'تنسيق النص',
+        quickRecord: 'تسجيل صوتي',
+        quickVoice: 'إملاء صوتي',
+        composerHint: 'Enter للإرسال • Shift+Enter سطر جديد',
+        formalPrefix: 'إفادة رسمية عبر منظومة SANAD:\n',
+        e2eSuffix: '\n[مؤمّن بتشفير طرف لطرف SANAD-E2E]',
+        systemAckPrefix: 'تأكيد نظامي مسجّل (SANAD-HUB): تم استلام الإفادة وتوثيقها ضمن القناة.',
+        delForMe: 'حذف لدي',
+        delForEveryone: 'حذف للجميع',
+        msgDeletedMeToast: 'تم حذف الرسالة من جهازك',
+        msgDeletedAllToast: 'تم حذف الرسالة للجميع',
+        deletedAllPlaceholder: 'تم حذف هذه الرسالة للجميع',
+        voiceClipLabel: 'مقطع صوتي مسجّل',
+        voiceRecUnsupportedToast: 'التسجيل الصوتي المباشر غير مدعوم على هذا المتصفح',
+        contactsImportErrToast: 'تعذّر قراءة ملف جهات الاتصال',
+        btnImportDeviceContacts: 'استيراد من أسماء الجوال',
+        lblTargetNumber: 'الرقم المطلوب',
+        lblCallKind: 'نوع المكالمة',
+        callOptAudio: 'مكالمة صوتية',
+        callOptVideo: 'مكالمة فيديو',
+        callOptVoip: 'مكالمة فويب VOIP',
+        btnStartCall: 'بدء المكالمة',
+        btnEndCall: 'إنهاء المكالمة',
+        btnClearLog: 'مسح السجل',
+        callReady: 'جاهز للمكالمات الصوتية والمرئية وVOIP.',
+        lblLocalContacts: 'أسماء جوالك المحلية (محفوظة على جهازك فقط)',
+        localContactsEmpty: 'يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.',
+        callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
+        upgradeCadenceNote: 'موجّه ترقية مرحلي • دورة كل 30 دقيقة',
+        lblUpgradeVote: 'تصويت الترقية المستهدفة:',
+        step1Title: 'تهيئة الترقية من فئة $1 إلى $2.5 (نطاق 882XXXXX)',
+        step1Body: 'توسيع الصلاحيات لتشمل المكالمات، متابعة البورصة، ومساعد SANAD AI مع الحفاظ على سجل بطاقتك.',
+        step2Title: 'تهيئة الترقية إلى فئة $5 (نطاق 888XXXXX)',
+        step2Body: 'إضافة أدوات الأعمال والتنسيق المؤسسي وخدمات حجز السفر والطيران.',
+        step3Title: 'تهيئة الترقية إلى فئة $10 VIP / VOIP (نطاق 8888XXXX)',
+        step3Body: 'أولوية قنوات VOIP وإدارة حتى 10 حسابات وبطاقات ضمن منظومة واحدة.',
+        bizSuiteTitle: 'جناح الأعمال والخدمات',
+        bizSuiteSub: 'متابعة الحسابات والفئات والعمليات والخدمات',
+        btnBizSummary: 'ملخص الخدمات',
+        bizReady: 'جاهز لعرض ملخص الحسابات والخدمات.',
+        bizBourseTitle: 'البورصة والأسواق',
+        btnRefresh: 'تحديث',
+        bizTravelTitle: 'حجز السفر والطيران',
+        lblFrom: 'من',
+        lblTo: 'إلى',
+        phOrigin: 'مدينة المغادرة',
+        phDestination: 'مدينة الوصول',
+        lblClass: 'الدرجة',
+        clsBusiness: 'رجال الأعمال',
+        clsEconomy: 'السياحية',
+        clsPrivate: 'طيران خاص',
+        btnSearchFlight: 'بحث رحلة',
+        btnLowNetAi: 'وضع الاتصال الضعيف / المحلي',
+        aiPresetDoctor: 'مسار الأطباء: تنظيم ملاحظة حالة',
+        aiPresetPatient: 'مسار المرضى: تبسيط التعليمات والأسئلة',
+        aiPresetExec: 'مسار الأعمال: صياغة ملخص رسمي',
+        aiMedicalNotice: 'تنويه مهني: المساعدة الذكية للتنظيم والصياغة والترجمة المعلوماتية، ولا تُعد بديلاً عن التشخيص أو الاستشارة الطبية المباشرة.',
+        btnTranslate: 'ترجمة',
+        settingsGuideHint: 'تبويبات منظّمة لتنفيذ الإعدادات بسرعة ووضوح',
+        stabAccounts: 'الحسابات والبطاقات',
+        stabSystem: 'اللغة والمشاركة',
+        stabRadio: 'البث الإذاعي',
+        stabGeo: 'الطقس والمواقيت',
+        lblLinkedAccounts: 'الحسابات والبطاقات',
+        btnNewRegistration: 'تسجيل اشتراك جديد',
+        phAccName: 'اسم الحساب أو البطاقة',
+        optTierPop: '$1 (881...)',
+        optTierBet: '$2.5 (882...)',
+        optTierT3: '$5 (888...)',
+        optTierVip: '$10 VIP (8888...)',
+        btnAddCard: 'إضافة وتفعيل بطاقة',
+        btnDeleteCard: 'حذف الحساب المحدد',
+        lblLanguage: 'اللغة الدولية للنظام',
+        lblUpdatesAndShare: 'التحديثات ومشاركة المنظومة',
+        btnCheckUpdate: 'تحديث النظام',
+        btnShareApp: 'مشاركة الرابط',
+        shareCopiedToast: 'تم تجهيز رابط دعوة SANAD',
+        updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والهوية مفعّلان.',
+        stSanad: 'راديو SANAD',
+        stMakkah: 'القرآن -- مكة',
+        stCairo: 'القرآن -- القاهرة',
+        radioPlay: 'تشغيل البث',
+        radioStop: 'إيقاف البث',
+        radioStopped: 'البث متوقف حالياً',
+        radioPlayingPrefix: 'البث يعمل',
+        radioConnecting: 'جارٍ الاتصال بالبث',
+        radioError: 'تعذّر الاتصال بالبث حالياً',
+        lblAutoGeoSync: 'تحديث آلي للطقس والمواقيت حسب موقع وساعة الجهاز',
+        btnAutoDetect: 'تحديد الموقع تلقائياً',
+        lblRegionWeatherPrayer: 'النطاق الزمني للطقس والمواقيت',
+        regGlobal: 'النطاق العالمي الموحّد (UTC)',
+        regMena: 'الشرق الأوسط (UTC+3)',
+        regEu: 'أوروبا الوسطى (UTC+1)',
+        regNa: 'أمريكا الشرقية (UTC-5)',
+        regAsia: 'شرق آسيا (UTC+8)',
+        lblWeather: 'الطقس',
+        lblPrayerTimes: 'مواقيت الصلاة:',
+        peerVerifiedMedTitle: 'غرفة النشرات الطبية الموثّقة',
+        peerVerifiedMedSub: 'نشرة تخصصية موثّقة • إدارة المنظومة',
+        peerVerifiedBizTitle: 'غرفة الأسواق والتنسيق الموثّقة',
+        peerVerifiedBizSub: 'نشرة تخصصية موثّقة • إدارة المنظومة',
+        peerGeneralTitle: 'المجموعة العامة لـ SANAD',
+        peerGeneralSub: 'قناة مشفّرة (E2E)',
+        peerVipTitle: 'مشترك VIP • 88881234',
+        peerVipSub: 'محادثة مباشرة مشفّرة (E2E)',
+        welcomeMsg: 'أهلاً بك في منظومة SANAD للاتصالات الذكية والأقمار الصناعية. جميع المحادثات مؤمّنة بتشفير طرف لطرف (E2E).',
+        medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات SANAD AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
+        bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
+        aiWelcome: 'أهلاً بك في SANAD AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
+        nowLabel: 'الآن'
       };
 
-      const FALLBACK_LANG_KEYS = ['zh', 'fr', 'es', 'ru', 'tr', 'hi'];
-      FALLBACK_LANG_KEYS.forEach((code) => {
-        if (!I18N[code]) I18N[code] = Object.assign({}, I18N.en);
-      });
+      const BASE_EN = {
+        dir: 'ltr',
+        appTitle: 'SANAD',
+        headerProto: 'SANAD UNIFIED PROTOCOL • 88...',
+        defaultMemberName: 'SANAD Member',
+        hubOnline: 'HUB ONLINE',
+        hubLocal: 'LOCAL MODE',
+        activeCardBadgeLabel: 'Active Card:',
+        btnCopyCard: 'Copy Card',
+        copiedCardToast: 'Card number copied',
+        btnSubscribe: 'Subscribe',
+        btnDirectEnter: 'Direct Enter',
+        onboardHeading: 'Membership Registration, Verification & 88 Card Issuance',
+        onboardSub: 'Enter your details, select global zone and tier, request your 5-minute verification code, and verify to issue your 8-digit 88 card.',
+        tierDollar: '$1 Tier',
+        tierDollarDesc: '• Messaging, verified rooms, radio, weather & prayer',
+        tierSecond: '$2.5 Tier',
+        tierSecondDesc: '• Calls, bourse & SANAD AI',
+        tierFive: '$5 Tier',
+        tierFiveDesc: '• Business coordination & flight booking',
+        tierVoip: 'VOIP / VIP ($10)',
+        tierVoipDesc: '• VOIP + up to 10 accounts',
+        lblFirstName: 'First Name',
+        lblFatherName: 'Father Name',
+        lblGrandName: 'Grandfather',
+        lblLastName: 'Family Name',
+        phFirstName: 'First name',
+        phFatherName: 'Father name',
+        phGrandName: 'Grandfather name',
+        phLastName: 'Family name',
+        lblEmail: 'Email',
+        lblPhone: 'Number',
+        lblCountry: 'Global Zone',
+        optGlobal: 'Unified Global Zone',
+        lblOtpChannel: 'Verification Channel',
+        chEmail: 'Via Email',
+        chPhoneMsg: 'Via Number / Active App',
+        chSms: 'System Text Message',
+        chCentralCall: 'Central Switchboard Call',
+        btnRequestOtp: 'Request Code (5 min)',
+        btnResendOtp: 'Resend / Extend 5 min',
+        lblRemaining: 'Remaining: ',
+        lblEnterOtp: 'Enter 4-digit Verification Code',
+        lblIssuedCardPreview: 'Issued 88 Card After Verification',
+        cardPending: 'Issued after code verification',
+        btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
+        otpBannerInit: 'Request your verification code via the selected channel without displaying it on screen.',
+        otpSentEmail: 'Verification code dispatched to your email; valid for 5 minutes.',
+        otpSentActiveApp: 'Verification code dispatched to your number; please check your active messaging app or messages; valid for 5 minutes.',
+        otpSentCentral: 'Verification request routed via SANAD switchboard to your number; valid for 5 minutes.',
+        otpErrInvalid: 'Invalid 4-digit verification code.',
+        otpErrExpired: 'Verification code expired; please request a new code.',
+        cardNumDuplicate: 'This number is already reserved; an available number was generated.',
+        tabChats: 'Chats',
+        tabCalls: 'Calls',
+        tabBusiness: 'Business',
+        tabAi: 'SANAD AI',
+        tabSettings: 'Settings',
+        e2eBadge: 'End-to-End Encrypted (E2E) • Balanced Alignment & Flexible Delete',
+        presOnline: 'Online',
+        presHidden: 'Hidden',
+        presOffline: 'Offline',
+        btnSmartDigest: 'Smart Digest',
+        btnAudioCall: 'Voice Call',
+        btnVideoCall: 'Video Call',
+        btnNewGroup: '+ Group',
+        phSearchChats: 'Search chats and specialized rooms...',
+        phGroupName: 'Private group name',
+        btnCreateGroup: 'Create Group',
+        btnCancel: 'Cancel',
+        btnRemove: 'Remove',
+        phWriteMsg: 'Write a structured, official message...',
+        btnFile: 'File',
+        btnSend: 'Send',
+        quickFormal: 'Official Header',
+        quickE2e: 'E2E Stamp',
+        quickClean: 'Clean Text',
+        quickRecord: 'Voice Record',
+        quickVoice: 'Dictate',
+        composerHint: 'Enter to send • Shift+Enter for new line',
+        formalPrefix: 'Official dispatch via SANAD System:\n',
+        e2eSuffix: '\n[End-to-End Encrypted • SANAD-E2E]',
+        systemAckPrefix: 'System acknowledgement (SANAD-HUB): message logged and verified on this channel.',
+        delForMe: 'Delete for Me',
+        delForEveryone: 'Delete for Everyone',
+        msgDeletedMeToast: 'Message deleted on your device',
+        msgDeletedAllToast: 'Message deleted for everyone',
+        deletedAllPlaceholder: 'This message was deleted for everyone',
+        voiceClipLabel: 'Recorded Voice Note',
+        voiceRecUnsupportedToast: 'Direct voice recording is not supported in this browser',
+        contactsImportErrToast: 'Could not read contacts file',
+        btnImportDeviceContacts: 'Import Phone Contacts',
+        lblTargetNumber: 'Target Number',
+        lblCallKind: 'Call Type',
+        callOptAudio: 'Voice Call',
+        callOptVideo: 'Video Call',
+        callOptVoip: 'VOIP Call',
+        btnStartCall: 'Start Call',
+        btnEndCall: 'End Call',
+        btnClearLog: 'Clear Log',
+        callReady: 'Ready for voice, video, and VOIP calls.',
+        lblLocalContacts: 'Local Device Contacts (Stored on your device only)',
+        localContactsEmpty: 'Import contacts from your phone file without storing them on the central server.',
+        callHistoryEmpty: 'Call log will appear here.',
+        upgradeCadenceNote: 'Staged Upgrade Guide • 30-Minute Cycle',
+        lblUpgradeVote: 'Target upgrade vote:',
+        step1Title: 'Upgrade Readiness from $1 to $2.5 (882XXXXX Range)',
+        step1Body: 'Expand access to calls, bourse tracking, and SANAD AI while preserving your card history.',
+        step2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
+        step2Body: 'Add business coordination tools and flight and travel booking services.',
+        step3Title: 'Upgrade Readiness to $10 VIP / VOIP (8888XXXX Range)',
+        step3Body: 'Priority VOIP channels and management of up to 10 accounts and cards under one system.',
+        bizSuiteTitle: 'Business & Services Suite',
+        bizSuiteSub: 'Accounts, tiers, operations & services',
+        btnBizSummary: 'Services Summary',
+        bizReady: 'Ready to display accounts and services summary.',
+        bizBourseTitle: 'Bourse & Markets',
+        btnRefresh: 'Refresh',
+        bizTravelTitle: 'Flight & Travel Booking',
+        lblFrom: 'From',
+        lblTo: 'To',
+        phOrigin: 'Departure city',
+        phDestination: 'Arrival city',
+        lblClass: 'Class',
+        clsBusiness: 'Business',
+        clsEconomy: 'Economy',
+        clsPrivate: 'Private Charter',
+        btnSearchFlight: 'Search Flight',
+        btnLowNetAi: 'Low-Bandwidth / Local Mode',
+        aiPresetDoctor: 'Physicians Track: Structure Case Note',
+        aiPresetPatient: 'Patients Track: Simplify Care Instructions',
+        aiPresetExec: 'Executive Track: Draft Official Brief',
+        aiMedicalNotice: 'Professional Notice: AI assistance supports organization, drafting, and informational translation; it does not replace direct medical diagnosis or consultation.',
+        btnTranslate: 'Translate',
+        settingsGuideHint: 'Structured settings tabs for fast configuration',
+        stabAccounts: 'Accounts & Cards',
+        stabSystem: 'Language & Share',
+        stabRadio: 'Radio Stream',
+        stabGeo: 'Weather & Prayer',
+        lblLinkedAccounts: 'Linked Accounts & Cards',
+        btnNewRegistration: 'New Registration',
+        phAccName: 'Account or card name',
+        optTierPop: '$1 (881...)',
+        optTierBet: '$2.5 (882...)',
+        optTierT3: '$5 (888...)',
+        optTierVip: '$10 VIP (8888...)',
+        btnAddCard: 'Add & Activate Card',
+        btnDeleteCard: 'Remove Account',
+        lblLanguage: 'System Language',
+        lblUpdatesAndShare: 'Updates & Share',
+        btnCheckUpdate: 'Check Update',
+        btnShareApp: 'Share Link',
+        shareCopiedToast: 'SANAD invite link prepared',
+        updateReadyNote: 'Current version ready • Share link and brand identity active.',
+        stSanad: 'SANAD Radio',
+        stMakkah: 'Quran -- Makkah',
+        stCairo: 'Quran -- Cairo',
+        radioPlay: 'Play Stream',
+        radioStop: 'Stop Stream',
+        radioStopped: 'Stream stopped',
+        radioPlayingPrefix: 'Streaming live',
+        radioConnecting: 'Connecting to stream',
+        radioError: 'Stream unavailable right now',
+        lblAutoGeoSync: 'Auto-update weather & prayer times by device location and clock',
+        btnAutoDetect: 'Auto-Detect Location',
+        lblRegionWeatherPrayer: 'Time Zone for Weather & Prayer Times',
+        regGlobal: 'Unified Global Zone (UTC)',
+        regMena: 'Middle East (UTC+3)',
+        regEu: 'Central Europe (UTC+1)',
+        regNa: 'North America East (UTC-5)',
+        regAsia: 'East Asia (UTC+8)',
+        lblWeather: 'Weather',
+        lblPrayerTimes: 'Prayer Times:',
+        peerVerifiedMedTitle: 'Verified Medical Briefings Room',
+        peerVerifiedMedSub: 'Verified Room • System Managed',
+        peerVerifiedBizTitle: 'Verified Markets & Coordination Room',
+        peerVerifiedBizSub: 'Verified Room • System Managed',
+        peerGeneralTitle: 'SANAD General Group',
+        peerGeneralSub: 'E2E encrypted channel',
+        peerVipTitle: 'VIP Member • 88881234',
+        peerVipSub: 'E2E direct chat',
+        welcomeMsg: 'Welcome to SANAD Satellite & AI Communications System. All conversations use end-to-end encryption (E2E).',
+        medBriefMsg: 'Verified Briefing: Physicians and patients can use SANAD AI tracks to structure notes, translate terms, and organize care questions.',
+        bizBriefMsg: 'Verified Markets Briefing: Periodic tracking for gold, energy, and currencies with directional indicators.',
+        aiWelcome: 'Welcome to SANAD AI: select Physicians, Patients, or Executive track, or enter text to compose and translate.',
+        nowLabel: 'Now'
+      };
+
+      const I18N = {
+        ar: BASE_AR,
+        en: BASE_EN,
+        zh: Object.assign({}, BASE_EN, {
+          tabChats: '会话',
+          tabCalls: '通话',
+          tabBusiness: '商务',
+          tabAi: 'SANAD AI',
+          tabSettings: '设置',
+          btnDirectEnter: '直接进入',
+          btnSubscribe: '订阅',
+          btnShareApp: '分享链接',
+          btnSend: '发送',
+          btnCancel: '取消',
+          btnRemove: '移除'
+        }),
+        fr: Object.assign({}, BASE_EN, {
+          tabChats: 'Discussions',
+          tabCalls: 'Appels',
+          tabBusiness: 'Entreprise',
+          tabAi: 'SANAD AI',
+          tabSettings: 'Paramètres',
+          btnDirectEnter: 'Entrée directe',
+          btnSubscribe: 'S’abonner',
+          btnShareApp: 'Partager le lien',
+          btnSend: 'Envoyer',
+          btnCancel: 'Annuler',
+          btnRemove: 'Retirer'
+        }),
+        es: Object.assign({}, BASE_EN, {
+          tabChats: 'Chats',
+          tabCalls: 'Llamadas',
+          tabBusiness: 'Negocios',
+          tabAi: 'SANAD AI',
+          tabSettings: 'Ajustes',
+          btnDirectEnter: 'Entrada directa',
+          btnSubscribe: 'Suscribirse',
+          btnShareApp: 'Compartir enlace',
+          btnSend: 'Enviar',
+          btnCancel: 'Cancelar',
+          btnRemove: 'Quitar'
+        }),
+        ru: Object.assign({}, BASE_EN, {
+          tabChats: 'Чаты',
+          tabCalls: 'Звонки',
+          tabBusiness: 'Бизнес',
+          tabAi: 'SANAD AI',
+          tabSettings: 'Настройки',
+          btnDirectEnter: 'Прямой вход',
+          btnSubscribe: 'Подписка',
+          btnShareApp: 'Поделиться ссылкой',
+          btnSend: 'Отправить',
+          btnCancel: 'Отмена',
+          btnRemove: 'Удалить'
+        }),
+        tr: Object.assign({}, BASE_EN, {
+          tabChats: 'Sohbetler',
+          tabCalls: 'Aramalar',
+          tabBusiness: 'İş',
+          tabAi: 'SANAD AI',
+          tabSettings: 'Ayarlar',
+          btnDirectEnter: 'Doğrudan Giriş',
+          btnSubscribe: 'Abone Ol',
+          btnShareApp: 'Bağlantıyı Paylaş',
+          btnSend: 'Gönder',
+          btnCancel: 'İptal',
+          btnRemove: 'Kaldır'
+        }),
+        hi: Object.assign({}, BASE_EN, {
+          tabChats: 'चैट',
+          tabCalls: 'कॉल',
+          tabBusiness: 'व्यवसाय',
+          tabAi: 'SANAD AI',
+          tabSettings: 'सेटिंग्स',
+          btnDirectEnter: 'सीधा प्रवेश',
+          btnSubscribe: 'सदस्यता',
+          btnShareApp: 'लिंक साझा करें',
+          btnSend: 'भेजें',
+          btnCancel: 'रद्द करें',
+          btnRemove: 'हटाएँ'
+        })
+      };
 
       const TIER_META = {
         POP: { price: '$1', prefix: '881', key: 'tierDollar' },
@@ -1603,6 +1686,10 @@
 
       function getAccountDisplayName(acc) {
         return (acc && acc.name && String(acc.name).trim()) || t('defaultMemberName');
+      }
+
+      function getActiveAccount() {
+        return state.accounts[state.activeAccountIdx] || state.accounts[0];
       }
 
       function setHubStatus(online) {
@@ -1798,6 +1885,18 @@
         el.classList.toggle('text-amber-300', rem > 0);
       }
 
+      function syncProfileFromInputs() {
+        state.profile = {
+          first: (document.getElementById('regFirstName').value || '').trim(),
+          father: (document.getElementById('regFatherName').value || '').trim(),
+          grand: (document.getElementById('regGrandName').value || '').trim(),
+          last: (document.getElementById('regLastName').value || '').trim(),
+          email: (document.getElementById('regEmail').value || '').trim(),
+          phone: (document.getElementById('regPhone').value || '').trim(),
+          country: document.getElementById('regCountry').value || 'GLOBAL'
+        };
+      }
+
       async function requestOrRenewOtp() {
         syncProfileFromInputs();
         const chKey = document.getElementById('regOtpChannel').value || 'email';
@@ -1805,11 +1904,11 @@
         const hasPhone = Boolean(state.profile.phone);
 
         if (chKey === 'email' && !hasEmail && !hasPhone) {
-          showToast(t('lblEmail') + ' / ' + t('lblPhone'));
+          showToast(`${t('lblEmail')} / ${t('lblPhone')}`);
           return;
         }
         if (chKey !== 'email' && !hasPhone && !hasEmail) {
-          showToast(t('lblPhone') + ' / ' + t('lblEmail'));
+          showToast(`${t('lblPhone')} / ${t('lblEmail')}`);
           return;
         }
 
@@ -1910,6 +2009,25 @@
         if (delivery === 'read') return '<span class="tick-read">✓✓</span>';
         if (delivery === 'delivered') return '<span class="tick-delivered">✓✓</span>';
         return '<span class="tick-single">✓</span>';
+      }
+
+      function getPresenceLabel() {
+        if (state.presence === 'hidden') return t('presHidden');
+        if (state.presence === 'offline') return t('presOffline');
+        return t('presOnline');
+      }
+
+      function updateHeaderLine() {
+        const line = document.getElementById('headerStatusLine');
+        const pres = getPresenceLabel();
+        if (state.showOnboarding) {
+          const tm = TIER_META[state.selectedTier] || TIER_META.POP;
+          line.textContent = `${buildMemberName()} • ${tm.price} • ${pres}`;
+          return;
+        }
+        const acc = getActiveAccount();
+        const tm = TIER_META[acc.tier] || TIER_META.POP;
+        line.textContent = `${getAccountDisplayName(acc)} (${acc.number}) • ${tm.price} • ${pres}`;
       }
 
       function renderAccountsSwitcher() {
@@ -2364,29 +2482,6 @@
         saveState();
       }
 
-      function getActiveAccount() {
-        return state.accounts[state.activeAccountIdx] || state.accounts[0];
-      }
-
-      function getPresenceLabel() {
-        if (state.presence === 'hidden') return t('presHidden');
-        if (state.presence === 'offline') return t('presOffline');
-        return t('presOnline');
-      }
-
-      function updateHeaderLine() {
-        const line = document.getElementById('headerStatusLine');
-        const pres = getPresenceLabel();
-        if (state.showOnboarding) {
-          const tm = TIER_META[state.selectedTier] || TIER_META.POP;
-          line.textContent = `${buildMemberName()} • ${tm.price} • ${pres}`;
-          return;
-        }
-        const acc = getActiveAccount();
-        const tm = TIER_META[acc.tier] || TIER_META.POP;
-        line.textContent = `${getAccountDisplayName(acc)} (${acc.number}) • ${tm.price} • ${pres}`;
-      }
-
       function applyShellVisibility() {
         const onboardEl = document.getElementById('onboardingScreen');
         const shellEl = document.getElementById('clientAppShell');
@@ -2415,28 +2510,6 @@
         });
       }
 
-      function openOnboardingPanel() {
-        state.showOnboarding = true;
-        saveState();
-        applyShellVisibility();
-        populateProfileInputs();
-        renderTierCards();
-        renderOtpAndCardPreview();
-        updateOtpCountdown();
-      }
-
-      function syncProfileFromInputs() {
-        state.profile = {
-          first: (document.getElementById('regFirstName').value || '').trim(),
-          father: (document.getElementById('regFatherName').value || '').trim(),
-          grand: (document.getElementById('regGrandName').value || '').trim(),
-          last: (document.getElementById('regLastName').value || '').trim(),
-          email: (document.getElementById('regEmail').value || '').trim(),
-          phone: (document.getElementById('regPhone').value || '').trim(),
-          country: document.getElementById('regCountry').value || 'GLOBAL'
-        };
-      }
-
       function populateProfileInputs() {
         document.getElementById('regFirstName').value = state.profile.first || '';
         document.getElementById('regFatherName').value = state.profile.father || '';
@@ -2452,6 +2525,16 @@
           el.classList.toggle('selected', el.getAttribute('data-tier') === state.selectedTier);
         });
         updateHeaderLine();
+      }
+
+      function openOnboardingPanel() {
+        state.showOnboarding = true;
+        saveState();
+        applyShellVisibility();
+        populateProfileInputs();
+        renderTierCards();
+        renderOtpAndCardPreview();
+        updateOtpCountdown();
       }
 
       document.querySelectorAll('#tiersGrid .tier-card').forEach((card) => {
@@ -2520,7 +2603,7 @@
         const activePeer = state.peers.find((x) => x.id === state.activePeerId);
         const roomMessages = state.messages.filter((m) => m.peerId === state.activePeerId);
         const latest = roomMessages.slice(-2).map((m) => (m.msgKey ? t(m.msgKey) : (m.text || ''))).join(' | ');
-        digestBox.textContent = `${getPeerTitle(activePeer)} (${roomMessages.length}): ${latest}`;
+        digestBox.textContent = `${activePeer ? getPeerTitle(activePeer) : state.activePeerId} (${roomMessages.length}): ${latest}`;
         digestBox.classList.toggle('hidden');
       });
 
@@ -2637,13 +2720,11 @@
             };
             rec.start();
             return;
-          } catch (_) {}
+          } catch (_) {
+            recBtn.classList.remove('active');
+          }
         }
-        pendingVoiceDuration = '00:05';
-        pendingVoiceUrl = '';
-        document.getElementById('chatAttachLabel').textContent = `${t('voiceClipLabel')} (${pendingVoiceDuration})`;
-        document.getElementById('chatAttachPreview').classList.remove('hidden');
-        showToast(t('voiceClipLabel'));
+        showToast(t('voiceRecUnsupportedToast'));
       });
 
       document.getElementById('voiceDictateBtn').addEventListener('click', () => {
@@ -2804,8 +2885,11 @@
             saveState();
             renderLocalContacts();
             showToast(`${parsed.length}`);
+          } else {
+            showToast(t('contactsImportErrToast'));
           }
         };
+        reader.onerror = () => showToast(t('contactsImportErrToast'));
         reader.readAsText(f);
       });
 
@@ -2904,9 +2988,9 @@
         btn.addEventListener('click', () => {
           const mode = btn.getAttribute('data-ai-preset');
           const inp = document.getElementById('aiPromptInp');
-          if (mode === 'doctor') inp.value = t('aiPresetDoctor') + ': ';
-          else if (mode === 'patient') inp.value = t('aiPresetPatient') + ': ';
-          else inp.value = t('aiPresetExec') + ': ';
+          if (mode === 'doctor') inp.value = `${t('aiPresetDoctor')}: `;
+          else if (mode === 'patient') inp.value = `${t('aiPresetPatient')}: `;
+          else inp.value = `${t('aiPresetExec')}: `;
           autoResizeComposer(inp);
           inp.focus();
         });

@@ -1,222 +1,659 @@
-<!-- === شريط الإشارات الضوئية الموحد للإدارة ومشاركة منظومة سند === --><style>
-  .admin-signal-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-l {
-    display: inline-    align-items: center;
-    margin-bottom: 10px;
-    direction: rtl;
-  }
-  .led-pi
-lflex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 11px;
-    border-radius: 999px;
-    font-size: 11.5px;
- transition: all 0.2s    font-weight: 800;
-    background: #06101d;
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    color: #cbd5e1;
-  
-  ease;
-  }
-  .led-dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: #64748b;
-    flex-shrink: 0;
-  }
-  .led-pill.green {
-: #22c55e;
-    box-    color: #86efac;
-    border-color: rgba(74, 222, 128, 0.55);
-    background: rgba(21, 128, 61, 0.2);
-  }
-  .led-pill.green .led-dot {
-    backgroun
-dshadow: 0 0 9px rgba(34, 197, 94, 0.9);
-  }
-  .led-pill.amber {
-    color: #fde68a;
-    border-color: rgba(245, 158, 11, 0.55);
-    background: rgba(180, 83, 9, 0.22);
-  }
-113, 113, 0.55);
-    backgro  .led-pill.amber .led-dot {
-    background: #f59e0b;
-    box-shadow: 0 0 9px rgba(245, 158, 11, 0.9);
-  }
-  .led-pill.red {
-    color: #fca5a5;
-    border-color: rgba(248,
- und: rgba(185, 28, 28, 0.22);
-  }
-  .led-pill.red .led-dot {
-    background: #ef4444;
-    box-shadow: 0 0 9px rgba(239, 68, 68, 0.9);
-  }
-  .suite-link {
-    display: inline-flex;
-    align-items: center;
-rm 0.15s ease    gap: 7px;
-    padding: 5px 11px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 800;
-    text-decoration: none;
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    transition: transf
-o, filter 0.2s ease, box-shadow 0.2s ease;
-  }
-  .suite-link:hover {
-    filter: brightness(1.12);
-    transform: translateY(-1px);
-  }
-  .suite-link.studio {
-    background: rgba(6, 182, 212, 0.18);
-    border-color: rgba(34, 211, 238, 0.55);
-gba(52, 211, 153, 0    color: #67e8f9;
-  }
-  .suite-link.render {
-    background: rgba(2, 132, 199, 0.2);
-    border-color: rgba(56, 189, 199, 0.55);
-    color: #bae6fd;
-  }
-  .suite-link.sanad-share {
-    background: rgba(16, 185, 129, 0.18);
-    border-color: 
-r.55);
-    color: #6ee7b7;
-    cursor: pointer;
-    user-select: none;
-  }
-  .suite-link.sanad-share:hover {
-    box-shadow: 0 0 11px rgba(16, 185, 129, 0.32);
-  }
-  .suite-link.sanad-share.is-shared {
-    background: rgba(21, 128, 61, 0.32);
-    border-color: rgba(74, 222, 128, 0.85);
-pan class="led-pill    color: #86efac;
-  }
-</style>
+<!doctype html>
+<html lang="ar" dir="rtl" id="adminHtmlRoot">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#070c16" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <title>SANAD -- لوحة إدارة المنظومة والصلاحيات الكاملة</title>
+  <style>
+    :root {
+      --bg: #060b14;
+      --panel: #0c1526;
+      --card: #111e36;
+      --border: rgba(148, 163, 184, 0.22);
+      --teal: #0d9488;
+      --gold: #d97706;
+      --sky: #0284c7;
+      --danger: #dc2626;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
 
-<div class="admin-signal-bar" role="region" aria-label="شريط الإشارات الضوئية ومشاركة منظومة سند">
-  <span class="led-pill amber" id="led-server-status">
-    <span class="led-dot"></span>
-    <span class="led-label">فحص السيرفر...</span>
-  </span>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
 
-  <
-s amber" id="led-sync-status">
-    <span class="led-dot"></span>
-    <span class="led-label">مزامنة البروتوكول</span>
-  </span>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100vw;
+      min-height: 100%;
+      background: radial-gradient(circle at top center, #0e1c36 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
+      overflow-x: hidden;
+    }
 
-  <a href="#studio" class="suite-link studio">استوديو سند</a>
-  <a href="https://my-server-t0s5.onrender.com" target="_blank" rel="noopener" class="suite-link render">سحابة التشغيل</a>
+    .hidden { display: none !important; }
+    .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 
-  <a
-    href="https://my-server-t0s5.onrender.com"
-    class="suite-link sanad-share"
-    data-sanad-share
-    data-share-title="منظومة سند"
-    data-share-text="تواصل بأمان عبر منظومة سند"
-    aria-label="مشاركة رابط منظومة سند"
-  >
-    <span class="share-icon" aria-hidden="true">
-      <svg viewBox="0 0 24 2
-4" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="18" cy="5" r="3"></circle>
-        <circle cx="6" cy="12" r="3"></circle>
-        <circle cx="18" cy="19" r="3"></circle>
-        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
-lass);
-      const lbl = el.querySelector(".led-label");
-              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
-      </svg>
-    </span>
-    <span class="sanad-share-label">مشاركة سند</span>
-  </a>
-</div>
+    /* شريط الإشارات الضوئية الموحد للإدارة ومشاركة منظومة سند */
+    .admin-signal-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      direction: rtl;
+    }
 
-<script>
-  (() => {
-    const setLed = (el, stateClass, labelText) => {
-      if (!el) return;
-      el.classList.remove("green", "amber", "red");
-      el.classList.add(state
-Cif (lbl) lbl.textContent = labelText;
-    };
+    .led-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      background: #06101d;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #cbd5e1;
+      transition: all 0.2s ease;
+    }
 
-    const probeServer = async () => {
-      const serverEl = document.getElementById("led-server-status");
-      const syncEl = document.getElementById("led-sync-status");
-      try {
-        const res = await fetch("/api/state", { cache: "no-store" });
-        if (!res.ok) throw new Error("bad status");
-        const data = await res.json();
-        setLed(serverEl, "green", "خادم سند نشط");
- async (event) => {
-        const shareLink = event.target.closest("[data-sanad-share]");
-        if (!shareLink) re        setLed(syncEl, data && data.ok ? "green" : "amber", data && data.ok ? "البروتوكول متزامن" : "مزامنة جزئية");
-      } catch (_) {
-        setLed(serverEl, "red", "السيرفر غير متاح");
-        setLed(syncEl, "amber", "بانتظار السيرفر");
-      }
-    };
+    .led-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
 
-    probeServer();
-    setInterval(probeServer, 15000);
+    .led-pill.green {
+      color: #86efac;
+      border-color: rgba(74, 222, 128, 0.55);
+      background: rgba(21, 128, 61, 0.2);
+    }
+    .led-pill.green .led-dot {
+      background: #22c55e;
+      box-shadow: 0 0 9px rgba(34, 197, 94, 0.9);
+    }
 
-    if (!window.__sanadShareInitialized) {
-      window.__sanadShareInitialized = true;
-      document.addEventListener("click"
-,turn;
-        event.preventDefault();
+    .led-pill.amber {
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(180, 83, 9, 0.22);
+    }
+    .led-pill.amber .led-dot {
+      background: #f59e0b;
+      box-shadow: 0 0 9px rgba(245, 158, 11, 0.9);
+    }
 
-        const shareUrl = shareLink.href || window.location.href;
-        const shareTitle = shareLink.dataset.shareTitle || "منظومة سند";
-        const shareText = shareLink.dataset.shareText || "تواصل بأمان عبر منظومة سند";
-        const labelNode = shareLink.querySelector(".sanad-share-label");
-        const defaultLabel = labelNode ? labelNode.textContent : "مشاركة سند";
+    .led-pill.red {
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(185, 28, 28, 0.22);
+    }
+    .led-pill.red .led-dot {
+      background: #ef4444;
+      box-shadow: 0 0 9px rgba(239, 68, 68, 0.9);
+    }
 
-        const markShared = (msg) => {
-          shareLink.classList.add("is-shared");
-          if (labelNode) labelNode.textContent = msg;
-          clearTimeout(shareLink._resetTimer);
-نسخ رابط سند");
-        } catch (_) {
-          cons          shareLink._resetTimer = setTimeout(() => {
-            shareLink.classList.remove("is-shared");
-            if (labelNode) labelNode.textContent = defaultLabel;
-          }, 2200);
-        };
+    .suite-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-decoration: none;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      transition: transform 0.15s ease, filter 0.2s ease, box-shadow 0.2s ease;
+    }
+    .suite-link:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+    .suite-link.studio {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: rgba(34, 211, 238, 0.55);
+      color: #67e8f9;
+    }
+    .suite-link.render {
+      background: rgba(2, 132, 199, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+    }
+    .suite-link.sanad-share {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #6ee7b7;
+      cursor: pointer;
+      user-select: none;
+    }
+    .suite-link.sanad-share:hover {
+      box-shadow: 0 0 11px rgba(16, 185, 129, 0.32);
+    }
+    .suite-link.sanad-share.is-shared {
+      background: rgba(21, 128, 61, 0.32);
+      border-color: rgba(74, 222, 128, 0.85);
+      color: #86efac;
+    }
 
-        if (navigator.share) {
-          try {
-            await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
-            markShared("تمت مشاركة سند");
-            return;
-          } catch (err) {
-            if (err && err.name === "AbortError") return;
-          }
-        }
+    /* الترويسة والهيكل */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(6, 11, 20, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
 
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #0d9488, #0284c7, #d97706);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #fff;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-title { margin: 0; font-size: 15px; font-weight: 900; }
+    .brand-sub { font-size: 11.5px; color: #5eead4; margin-top: 2px; }
+
+    .nav-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .nav-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      color: #e2e8f0;
+      background: #111e36;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 12px 72px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 11.5px; color: var(--muted); }
+    .stat-val { font-size: 18px; font-weight: 900; color: #5eead4; margin-top: 4px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title { margin: 0 0 10px; font-size: 14.5px; font-weight: 800; color: #99f6e4; }
+
+    label { display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-top: 8px; }
+    input, textarea, select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #060b14;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      margin-top: 5px;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    button {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 0;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      background: var(--teal);
+    }
+    button.sky { background: var(--sky); }
+    button.gold { background: var(--gold); }
+    button.danger { background: var(--danger); }
+    button.sec { background: #1e293b; border: 1px solid var(--border); color: #e2e8f0; }
+
+    .list-box {
+      max-height: 260px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .item-row {
+      background: #060b14;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .log-output {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #060b14;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: #99f6e4;
+      white-space: pre-wrap;
+      line-height: 1.65;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <div class="brand-logo">
+        <img src="/icon.svg" alt="سند" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+        <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
+      </div>
+      <div>
+        <h1 class="brand-title">لوحة إدارة منظومة سند (صلاحية كاملة)</h1>
+        <div class="brand-sub">إدارة البطاقات، الرسائل، المزامنة الحية، وحالة العُقد</div>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <a href="/" class="nav-btn">الرئيسية</a>
+      <a href="/onboarding" class="nav-btn">الاشتراك</a>
+      <a href="/client" class="nav-btn">بوابة العملاء</a>
+      <button type="button" class="nav-btn" id="refreshAllBtn">تحديث فوري</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- شريط الإشارات الضوئية الموحد للإدارة ومشاركة منظومة سند -->
+    <div class="admin-signal-bar" role="region" aria-label="شريط الإشارات الضوئية ومشاركة منظومة سند">
+      <span class="led-pill amber" id="led-server-status">
+        <span class="led-dot"></span>
+        <span class="led-label">فحص السيرفر...</span>
+      </span>
+
+      <span class="led-pill amber" id="led-sync-status">
+        <span class="led-dot"></span>
+        <span class="led-label">مزامنة البروتوكول</span>
+      </span>
+
+      <a href="/studio" class="suite-link studio">استوديو سند</a>
+      <a href="https://my-server-t0s5.onrender.com" target="_blank" rel="noopener" class="suite-link render">سحابة التشغيل</a>
+
+      <a
+        href="https://my-server-t0s5.onrender.com"
+        class="suite-link sanad-share"
+        data-sanad-share
+        data-share-title="منظومة سند"
+        data-share-text="تواصل بأمان عبر منظومة سند"
+        aria-label="مشاركة رابط منظومة سند"
+      >
+        <span class="share-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+        </span>
+        <span class="sanad-share-label">مشاركة سند</span>
+      </a>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">البطاقات الصادرة</div>
+        <div class="stat-val" id="statCards">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">الرسائل المسجلة</div>
+        <div class="stat-val" id="statMessages">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">الاتصالات النشطة (WS)</div>
+        <div class="stat-val" id="statWs">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">المكالمات الجارية</div>
+        <div class="stat-val" id="statCalls">0</div>
+      </div>
+    </section>
+
+    <div class="grid-2">
+      <!-- إدارة البطاقات والصلاحيات -->
+      <section class="card">
+        <h2 class="card-title">إدارة البطاقات الرقمية والتحقق</h2>
+        <label for="verifyCardInp">فحص رقم بطاقة أو رقم الدعم (8888)</label>
+        <input id="verifyCardInp" class="ltr" type="text" placeholder="881-YE-20000001 أو 8888" />
+        <div class="row">
+          <button type="button" class="sky" id="verifyCardBtn">تحقق من البطاقة</button>
+          <button type="button" class="danger" id="resetCardsBtn">تصفير البطاقات والإرسالات</button>
+        </div>
+        <div class="list-box" id="cardsListBox"></div>
+      </section>
+
+      <!-- النشر الإداري وحذف الرسائل -->
+      <section class="card">
+        <h2 class="card-title">النشر الإداري والرقابة على الرسائل</h2>
+        <label for="adminMsgInp">إرسال رسالة أو تنبيه رسمي إلى المحادثة العامة</label>
+        <textarea id="adminMsgInp" placeholder="اكتب إشعاراً أو رسالة إدارية للمشتركين..."></textarea>
+        <div class="row">
+          <button type="button" id="sendAdminMsgBtn">إرسال رسالة إدارية</button>
+          <button type="button" class="sec" id="loadMessagesBtn">تحديث قائمة الرسائل</button>
+        </div>
+        <div class="list-box" id="messagesListBox"></div>
+      </section>
+    </div>
+
+    <!-- المساعد التقني التشغيلي -->
+    <section class="card">
+      <h2 class="card-title">المساعد التقني والتشغيلي للمنظومة</h2>
+      <label for="aiPromptInp">استفسار تقني أو تشغيلي (البروتوكول، المزامنة، الحذف، الراديو)</label>
+      <input id="aiPromptInp" type="text" placeholder="مثال: تحقق من جاهزية مسارات التحقق والرسائل والمزامنة" />
+      <div class="row">
+        <button type="button" class="gold" id="runAiSupportBtn">تشغيل الفحص التقني</button>
+      </div>
+      <div class="log-output" id="adminLogBox">جاهز لإدارة المنظومة وتنفيذ الأوامر بصلاحية كاملة.</div>
+    </section>
+  </main>
+
+  <script src="/sanad-sync-api.js"></script>
+  <script src="/sanad-server-bridge.js"></script>
+  <script>
+    (() => {
+      'use strict';
+
+      const setLed = (el, stateClass, labelText) => {
+        if (!el) return;
+        el.classList.remove('green', 'amber', 'red');
+        el.classList.add(stateClass);
+        const lbl = el.querySelector('.led-label');
+        if (lbl) lbl.textContent = labelText;
+      };
+
+      const setLog = (txt) => {
+        const box = document.getElementById('adminLogBox');
+        if (box) box.textContent = String(txt || '');
+      };
+
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+
+      const probeServer = async () => {
+        const serverEl = document.getElementById('led-server-status');
+        const syncEl = document.getElementById('led-sync-status');
         try {
-          await navigator.clipboard.writeText(shareUrl);
-          markShared("تم
- t tempInput = document.createElement("input");
-          tempInput.value = shareUrl;
-          document.body.appendChild(tempInput);
-          tempInput.select();
-          document.execCommand("copy");
-          document.body.removeChild(tempInput);
-          markShared("تم نسخ رابط سند");
+          const [stateRes, nodesRes] = await Promise.all([
+            fetch('/api/state?viewerId=admin', { cache: 'no-store' }),
+            fetch('/api/nodes/status', { cache: 'no-store' }).catch(() => null)
+          ]);
+          if (!stateRes.ok) throw new Error('bad status');
+          const stateData = await stateRes.json();
+          const nodesData = nodesRes && nodesRes.ok ? await nodesRes.json() : {};
+
+          setLed(serverEl, 'green', 'خادم سند نشط');
+          setLed(
+            syncEl,
+            stateData && stateData.ok ? 'green' : 'amber',
+            stateData && stateData.ok ? 'البروتوكول متزامن' : 'مزامنة جزئية'
+          );
+
+          const cards = Array.isArray(stateData.cards) ? stateData.cards : [];
+          const messages = Array.isArray(stateData.messages) ? stateData.messages : [];
+          const activeCalls = stateData.activeCalls && typeof stateData.activeCalls === 'object'
+            ? Object.keys(stateData.activeCalls).length
+            : 0;
+
+          document.getElementById('statCards').textContent = String(cards.length);
+          document.getElementById('statMessages').textContent = String(messages.length);
+          document.getElementById('statWs').textContent = String(nodesData.activeConnections ?? 0);
+          document.getElementById('statCalls').textContent = String(activeCalls);
+
+          renderCards(cards);
+          renderMessages(messages);
+        } catch (_) {
+          setLed(serverEl, 'red', 'السيرفر غير متاح');
+          setLed(syncEl, 'amber', 'بانتظار السيرفر');
+        }
+      };
+
+      const renderCards = (cards) => {
+        const box = document.getElementById('cardsListBox');
+        if (!box) return;
+        if (!cards.length) {
+          box.innerHTML = '<div class="item-row">لا توجد بطاقات صادرة حالياً.</div>';
+          return;
+        }
+        box.innerHTML = cards.slice(-20).reverse().map((c) => `
+          <div class="item-row">
+            <div>
+              <strong class="ltr">${esc(c.cardNumber)}</strong> • <span>${esc(c.subscriberName || '')}</span>
+              <div style="color:#94a3b8;font-size:11px;">${esc(c.tierLabelAr || c.tier || '')} (${esc(c.countryCode || '')})</div>
+            </div>
+            <span style="color:#5eead4;font-weight:700;">${esc(c.status || 'active')}</span>
+          </div>
+        `).join('');
+      };
+
+      const deleteMessageFromBoth = async (msgId) => {
+        if (!msgId) return;
+        try {
+          const res = await fetch('/api/messages/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messageId: msgId, scope: 'both', userId: 'admin' })
+          });
+          const data = await res.json();
+          if (res.ok && data && data.ok) {
+            setLog(`تم حذف الرسالة (${msgId}) من الطرفين بنجاح.`);
+            await probeServer();
+          } else {
+            setLog((data && data.message) || 'تعذر حذف الرسالة.');
+          }
+        } catch (_) {
+          setLog('تعذر الاتصال بالخادم أثناء حذف الرسالة.');
+        }
+      };
+
+      const renderMessages = (messages) => {
+        const box = document.getElementById('messagesListBox');
+        if (!box) return;
+        if (!messages.length) {
+          box.innerHTML = '<div class="item-row">لا توجد رسائل حالياً.</div>';
+          return;
+        }
+        box.innerHTML = messages.slice(-25).reverse().map((m) => `
+          <div class="item-row">
+            <div style="min-width:0;flex:1;">
+              <strong>${esc(m.senderName || m.senderId || 'مستخدم')}</strong>:
+              <span>${esc(m.text || (m.audioDataUrl ? '[رسالة صوتية]' : '[مرفق]'))}</span>
+            </div>
+            <button type="button" class="danger" data-del-msg="${esc(m.id)}" style="padding:5px 10px;font-size:11px;">حذف من الطرفين</button>
+          </div>
+        `).join('');
+
+        box.querySelectorAll('[data-del-msg]').forEach((btn) => {
+          btn.addEventListener('click', () => deleteMessageFromBoth(btn.getAttribute('data-del-msg')));
+        });
+      };
+
+      document.getElementById('refreshAllBtn')?.addEventListener('click', probeServer);
+      document.getElementById('loadMessagesBtn')?.addEventListener('click', probeServer);
+
+      document.getElementById('verifyCardBtn')?.addEventListener('click', async () => {
+        const cardNumber = (document.getElementById('verifyCardInp')?.value || '').trim();
+        if (!cardNumber) return;
+        try {
+          const res = await fetch('/api/cards/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cardNumber })
+          });
+          const data = await res.json();
+          setLog(JSON.stringify(data, null, 2));
+        } catch (_) {
+          setLog('تعذر التحقق من البطاقة.');
         }
       });
-    }
-  })();
-</script>
+
+      document.getElementById('resetCardsBtn')?.addEventListener('click', async () => {
+        try {
+          const res = await fetch('/api/cards/reset', { method: 'POST' });
+          const data = await res.json();
+          setLog(JSON.stringify(data, null, 2));
+          await probeServer();
+        } catch (_) {
+          setLog('تعذر تصفير البطاقات.');
+        }
+      });
+
+      document.getElementById('sendAdminMsgBtn')?.addEventListener('click', async () => {
+        const inp = document.getElementById('adminMsgInp');
+        const text = (inp && inp.value ? inp.value : '').trim();
+        if (!text) return;
+        try {
+          const res = await fetch('/api/messages/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              threadId: 'general',
+              senderId: '8888',
+              senderName: 'إدارة منظومة سند',
+              text
+            })
+          });
+          const data = await res.json();
+          if (res.ok && data && data.ok) {
+            if (inp) inp.value = '';
+            setLog('تم إرسال الرسالة الإدارية بنجاح.');
+            await probeServer();
+          } else {
+            setLog((data && data.message) || 'تعذر إرسال الرسالة.');
+          }
+        } catch (_) {
+          setLog('تعذر الاتصال بالخادم أثناء إرسال الرسالة.');
+        }
+      });
+
+      document.getElementById('runAiSupportBtn')?.addEventListener('click', async () => {
+        const question = (document.getElementById('aiPromptInp')?.value || '').trim() ||
+          'فحص الجاهزية الكاملة لصفحة الإدارة والبروتوكول';
+        try {
+          const res = await fetch('/api/ai/support', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question, section: 'admin', networkMode: 'full_access' })
+          });
+          const data = await res.json();
+          setLog(data && data.reply ? data.reply : JSON.stringify(data, null, 2));
+        } catch (_) {
+          setLog('تعذر تشغيل الفحص التقني.');
+        }
+      });
+
+      if (!window.__sanadShareInitialized) {
+        window.__sanadShareInitialized = true;
+        document.addEventListener('click', async (event) => {
+          const shareLink = event.target.closest('[data-sanad-share]');
+          if (!shareLink) return;
+          event.preventDefault();
+
+          const shareUrl = shareLink.href || window.location.href;
+          const shareTitle = shareLink.dataset.shareTitle || 'منظومة سند';
+          const shareText = shareLink.dataset.shareText || 'تواصل بأمان عبر منظومة سند';
+          const labelNode = shareLink.querySelector('.sanad-share-label');
+          const defaultLabel = labelNode ? labelNode.textContent : 'مشاركة سند';
+
+          const markShared = (msg) => {
+            shareLink.classList.add('is-shared');
+            if (labelNode) labelNode.textContent = msg;
+            clearTimeout(shareLink._resetTimer);
+            shareLink._resetTimer = setTimeout(() => {
+              shareLink.classList.remove('is-shared');
+              if (labelNode) labelNode.textContent = defaultLabel;
+            }, 2200);
+          };
+
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: shareTitle, text: shareText, url: shareUrl });
+              markShared('تمت مشاركة سند');
+              return;
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+            }
+          }
+
+          try {
+            await navigator.clipboard.writeText(shareUrl);
+            markShared('تم نسخ رابط سند');
+          } catch (_) {
+            const tempInput = document.createElement('input');
+            tempInput.value = shareUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            markShared('تم نسخ رابط سند');
+          }
+        });
+      }
+
+      probeServer();
+      setInterval(probeServer, 15000);
+    })();
+  </script>
+</body>
+</html>

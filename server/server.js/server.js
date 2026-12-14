@@ -18,8 +18,10 @@ const STORE_PATH = path.join(ROOT_DIR, "sanad-store.json");
 const RESERVED_SUPPORT_NUMBER = "8888";
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
-const MAX_BODY_BYTES = 5 * 60 * 1024;
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const SAVE_DEBOUNCE_MS = 250;
+const WS_HEARTBEAT_MS = 30 * 1000;
+const OTP_SWEEP_MS = 60 * 1000;
 
 const SUPPORTED_TABS = [
   "messages",
@@ -408,6 +410,26 @@ function flushStore() {
   saveStoreNow(store);
 }
 
+// تنظيف دوري لرموز التحقق المنتهية الصلاحية لمنع تضخم ملف التخزين
+function sweepExpiredOtps() {
+  if (!store.otps || typeof store.otps !== "object") return;
+  const now = Date.now();
+  let removed = 0;
+  for (const key of Object.keys(store.otps)) {
+    const entry = store.otps[key];
+    if (!entry || now > Number(entry.expiresAt || 0)) {
+      delete store.otps[key];
+      removed += 1;
+    }
+  }
+  if (removed > 0) {
+    scheduleSaveStore();
+  }
+}
+
+const otpSweepInterval = setInterval(sweepExpiredOtps, OTP_SWEEP_MS);
+if (otpSweepInterval.unref) otpSweepInterval.unref();
+
 const seenRelayIds = new Set();
 function markRelaySeen(relayId) {
   if (!relayId) return false;
@@ -420,11 +442,23 @@ function markRelaySeen(relayId) {
   return false;
 }
 
+// عداد تسلسل تصاعدي صارم لا يتراجع أبداً لضمان دقة المزامنة
+let lastSyncSeq = Math.max(
+  Date.now(),
+  ...(store.syncEvents || []).map((e) => Number(e && e.seq ? e.seq : 0))
+);
+
+function nextMonotonicSeq() {
+  const now = Date.now();
+  lastSyncSeq = now > lastSyncSeq ? now : lastSyncSeq + 1;
+  return lastSyncSeq;
+}
+
 function recordSyncEvent(ev) {
   if (!ev || typeof ev !== "object") return;
   const entry = Object.assign(
     {
-      seq: Date.now() + Math.floor(Math.random() * 1000),
+      seq: nextMonotonicSeq(),
       at: new Date().toISOString()
     },
     ev
@@ -448,6 +482,7 @@ function setSecurityAndCorsHeaders(res) {
 }
 
 function sendJson(res, statusCode, payload) {
+  if (res.headersSent) return;
   setSecurityAndCorsHeaders(res);
   res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(payload));
@@ -505,24 +540,33 @@ function serveFile(req, res, filePath) {
 
 function readBody(req) {
   return new Promise((resolve) => {
-    let body = "";
+    const chunks = [];
+    let totalBytes = 0;
     let tooLarge = false;
+
     req.on("data", (chunk) => {
       if (tooLarge) return;
-      body += chunk.toString("utf8");
-      if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) {
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_BODY_BYTES) {
         tooLarge = true;
-        req.destroy();
+        chunks.length = 0;
+        req.resume();
+        return;
       }
+      chunks.push(chunk);
     });
+
     req.on("end", () => {
-      if (tooLarge || !body) return resolve({});
+      if (tooLarge) return resolve({ __payloadTooLarge: true });
+      if (!chunks.length) return resolve({});
       try {
-        resolve(JSON.parse(body));
+        const raw = Buffer.concat(chunks).toString("utf8");
+        resolve(JSON.parse(raw));
       } catch (_) {
         resolve({});
       }
     });
+
     req.on("error", () => resolve({}));
   });
 }
@@ -917,7 +961,7 @@ const server = http.createServer(async (req, res) => {
       : (store.messages || []).slice(-40);
     const recentMessages = filterMessagesForUser(rawRecentMessages, viewerId);
 
-    const nextCursor = String(Date.now());
+    const nextCursor = String(lastSyncSeq);
     return sendJson(res, 200, {
       ok: true,
       cursor: nextCursor,
@@ -1001,6 +1045,9 @@ const server = http.createServer(async (req, res) => {
     req.method === "POST"
   ) {
     const data = await readBody(req);
+    if (data.__payloadTooLarge) {
+      return sendJson(res, 413, { ok: false, message: "حجم البيانات يتجاوز الحد المسموح (5MB)." });
+    }
     const current = store.preferences || createInitialStore().preferences;
     const nextPrefs = { ...current };
 
@@ -1046,6 +1093,9 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/api/ledger/sync" && req.method === "POST") {
     const data = await readBody(req);
+    if (data.__payloadTooLarge) {
+      return sendJson(res, 413, { ok: false, message: "حجم البيانات يتجاوز الحد المسموح (5MB)." });
+    }
     const incomingDocs = Array.isArray(data.ledgerDocs) ? data.ledgerDocs : [];
     if (incomingDocs.length) {
       const byId = new Map((store.ledgerDocs || []).map((d) => [String(d.docId), d]));
@@ -1064,6 +1114,9 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/api/contacts/sync" && req.method === "POST") {
     const data = await readBody(req);
+    if (data.__payloadTooLarge) {
+      return sendJson(res, 413, { ok: false, message: "حجم البيانات يتجاوز الحد المسموح (5MB)." });
+    }
     const incoming = Array.isArray(data.contacts) ? data.contacts : [];
     const seen = new Set(store.contacts.map((c) => `${c.name}|${c.phoneOrId}`));
     let added = 0;
@@ -1170,7 +1223,7 @@ const server = http.createServer(async (req, res) => {
       : "direct_channel";
 
     const target = contact || `onboarding-${Date.now()}`;
-    const code = normalizeCode(data.otpCode || "") || String(crypto.randomInt(1000, 9999));
+    const code = normalizeCode(data.otpCode || "") || String(crypto.randomInt(1000, 10000));
     const expiresAt = Date.now() + OTP_TTL_MS;
 
     const otpRecord = {
@@ -1263,7 +1316,7 @@ const server = http.createServer(async (req, res) => {
     const subscriberName = String(data.subscriberName || "مستخدم سَنَد").trim();
     const segment = String(data.segment || "").trim();
     const clientCode = String(data.clientCode || "").trim();
-    const code = normalizeCode(data.otpCode || "") || String(crypto.randomInt(1000, 9999));
+    const code = normalizeCode(data.otpCode || "") || String(crypto.randomInt(1000, 10000));
     const expiresAt = Date.now() + OTP_TTL_MS;
 
     const otpRecord = {
@@ -1545,6 +1598,9 @@ const server = http.createServer(async (req, res) => {
     req.method === "POST"
   ) {
     const data = await readBody(req);
+    if (data.__payloadTooLarge) {
+      return sendJson(res, 413, { ok: false, message: "حجم الرسالة أو المرفق يتجاوز 5MB." });
+    }
     const incomingRelayId = String(
       req.headers["x-sanad-relay-id"] || data.relayId || ""
     ).trim();
@@ -1891,10 +1947,17 @@ function broadcastEvent(eventObj) {
 }
 
 wss.on("connection", (ws) => {
+  ws.isAlive = true;
+  ws.on("pong", () => {
+    ws.isAlive = true;
+  });
+
   try {
     ws.send(JSON.stringify({ type: "connected", at: new Date().toISOString() }));
   } catch (_) {}
+
   ws.on("message", (rawMsg) => {
+    ws.isAlive = true;
     try {
       const parsed = JSON.parse(rawMsg.toString("utf8"));
       if (parsed && parsed.type === "ping") {
@@ -1902,6 +1965,27 @@ wss.on("connection", (ws) => {
       }
     } catch (_) {}
   });
+});
+
+// فحص دوري لاتصالات WebSocket وإغلاق الميتة تلقائياً
+const wsHeartbeatInterval = setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (ws.isAlive === false) {
+      try {
+        ws.terminate();
+      } catch (_) {}
+      return;
+    }
+    ws.isAlive = false;
+    try {
+      ws.ping();
+    } catch (_) {}
+  });
+}, WS_HEARTBEAT_MS);
+if (wsHeartbeatInterval.unref) wsHeartbeatInterval.unref();
+
+wss.on("close", () => {
+  clearInterval(wsHeartbeatInterval);
 });
 
 server.on("error", (err) => {
@@ -1913,6 +1997,8 @@ server.on("error", (err) => {
 
 function gracefulShutdown(signal) {
   console.log(`Received ${signal}, flushing SANAD store...`);
+  clearInterval(otpSweepInterval);
+  clearInterval(wsHeartbeatInterval);
   flushStore();
   server.close(() => {
     process.exit(0);

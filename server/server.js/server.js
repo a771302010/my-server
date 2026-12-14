@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT || 3000);
+const HOST = String(process.env.HOST || "0.0.0.0").trim();
 const ROOT_DIR = process.cwd();
 const STUDIO_PUBLIC_DIR = path.join(ROOT_DIR, "sanad-unified-studio", "public");
 const CORE_PUBLIC_DIR = path.join(ROOT_DIR, "public");
@@ -16,6 +17,7 @@ const STORE_PATH = path.join(ROOT_DIR, "sanad-store.json");
 
 const RESERVED_SUPPORT_NUMBER = "8888";
 const OTP_TTL_MS = 10 * 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 const SAVE_DEBOUNCE_MS = 250;
 
@@ -35,6 +37,8 @@ const PRIMARY_SERVER_URL = String(
   .trim()
   .replace(/\/+$/, "");
 
+const SELF_PUBLIC_URL = String(process.env.SANAD_SELF_URL || "").trim().replace(/\/+$/, "");
+
 const PEER_NODES = Array.from(
   new Set(
     String(process.env.SANAD_PEER_NODES || PRIMARY_SERVER_URL)
@@ -52,7 +56,7 @@ const OTP_VOICE_WEBHOOK_URL = String(process.env.SANAD_VOICE_WEBHOOK_URL || "").
 const RADIO_PLAYLIST = {
   module: "sanad-radio-playlist",
   scope: "client-isolated",
-  version: "2.5",
+  version: "2.6",
   basePath: "/radio/",
   continuousLoop: true,
   channelOwner: "sanad-main-wave",
@@ -191,6 +195,16 @@ function isForbiddenGeneratedNumber(numStr) {
   return false;
 }
 
+function safeStatFile(filePath) {
+  try {
+    if (!filePath) return null;
+    const st = fs.statSync(filePath);
+    return st.isFile() ? st : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function createInitialStore() {
   return {
     cards: [],
@@ -268,7 +282,7 @@ function sanitizeStoreData(raw) {
 
 function loadStore() {
   try {
-    if (fs.existsSync(STORE_PATH)) {
+    if (safeStatFile(STORE_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(STORE_PATH, "utf8"));
       return sanitizeStoreData(parsed);
     }
@@ -336,7 +350,7 @@ function recordSyncEvent(ev) {
   }
 }
 
-function setCorsHeaders(res) {
+function setSecurityAndCorsHeaders(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
   res.setHeader(
@@ -344,18 +358,20 @@ function setCorsHeaders(res) {
     "Content-Type, Authorization, X-Sanad-Relay, X-Sanad-Relay-Id"
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
 }
 
 function sendJson(res, statusCode, payload) {
-  setCorsHeaders(res);
+  setSecurityAndCorsHeaders(res);
   res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(payload));
 }
 
 function serveFile(req, res, filePath) {
-  if (!filePath || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-    return false;
-  }
+  const stat = safeStatFile(filePath);
+  if (!stat) return false;
+
   const baseName = path.basename(filePath).toLowerCase();
   if (BLOCKED_STATIC_FILES.has(baseName)) {
     return false;
@@ -363,23 +379,27 @@ function serveFile(req, res, filePath) {
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
-  const stat = fs.statSync(filePath);
   const range = req && req.headers && req.headers.range;
 
-  setCorsHeaders(res);
+  setSecurityAndCorsHeaders(res);
 
   if (range && /^bytes=\d*-\d*$/.test(range)) {
     const parts = range.replace(/bytes=/, "").split("-");
     const start = parts[0] ? parseInt(parts[0], 10) : 0;
     const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
-    if (start <= end && end < stat.size) {
+    if (!Number.isNaN(start) && !Number.isNaN(end) && start <= end && end < stat.size) {
       res.writeHead(206, {
         "Content-Range": `bytes ${start}-${end}/${stat.size}`,
         "Accept-Ranges": "bytes",
         "Content-Length": end - start + 1,
         "Content-Type": contentType
       });
-      fs.createReadStream(filePath, { start, end }).pipe(res);
+      const stream = fs.createReadStream(filePath, { start, end });
+      stream.on("error", () => {
+        if (!res.headersSent) res.writeHead(500);
+        res.end();
+      });
+      stream.pipe(res);
       return true;
     }
   }
@@ -389,7 +409,12 @@ function serveFile(req, res, filePath) {
     "Content-Length": stat.size,
     "Accept-Ranges": "bytes"
   });
-  fs.createReadStream(filePath).pipe(res);
+  const stream = fs.createReadStream(filePath);
+  stream.on("error", () => {
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
+  });
+  stream.pipe(res);
   return true;
 }
 
@@ -499,7 +524,7 @@ function resolveClientHtml() {
     path.join(ROOT_DIR, "client.html"),
     path.join(ROOT_DIR, "index.html")
   ];
-  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+  return candidates.find((p) => Boolean(safeStatFile(p))) || null;
 }
 
 function resolveClientRootHtml() {
@@ -510,7 +535,7 @@ function resolveClientRootHtml() {
     path.join(CORE_PUBLIC_DIR, "client.html"),
     path.join(ROOT_DIR, "client.html")
   ];
-  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+  return candidates.find((p) => Boolean(safeStatFile(p))) || null;
 }
 
 function resolveStudioHtml() {
@@ -519,7 +544,7 @@ function resolveStudioHtml() {
     path.join(STUDIO_PUBLIC_DIR, "index.html"),
     path.join(ROOT_DIR, "studio-v28-index.html")
   ];
-  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+  return candidates.find((p) => Boolean(safeStatFile(p))) || null;
 }
 
 function resolveRadioTrackFile(trackFileName) {
@@ -533,7 +558,7 @@ function resolveRadioTrackFile(trackFileName) {
     path.join(SANAD_CORE_DIR, "radio", safeName),
     path.join(STUDIO_PUBLIC_DIR, "radio", safeName)
   ];
-  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+  return candidates.find((p) => Boolean(safeStatFile(p))) || null;
 }
 
 function normalizeCountryCode(rawCode) {
@@ -593,6 +618,22 @@ function maskRecipientTarget(target) {
   return `${s.slice(0, 4)}***${s.slice(-2)}`;
 }
 
+function isSelfPeerUrl(urlStr) {
+  try {
+    const target = new URL(urlStr);
+    if (SELF_PUBLIC_URL) {
+      const selfUrl = new URL(SELF_PUBLIC_URL);
+      if (target.origin === selfUrl.origin) return true;
+    }
+    if (target.hostname === "localhost" || target.hostname === "127.0.0.1") {
+      return Number(target.port || 80) === PORT;
+    }
+    return false;
+  } catch (_) {
+    return false;
+  }
+}
+
 async function relayToPeerNodes(relPath, payload) {
   if (!PEER_NODES.length || typeof fetch !== "function") return;
   const cleanPath = relPath.startsWith("/") ? relPath : `/${relPath}`;
@@ -603,7 +644,7 @@ async function relayToPeerNodes(relPath, payload) {
   const bodyToSend = Object.assign({}, payload, { relayId, relayed: true });
 
   await Promise.allSettled(
-    PEER_NODES.map(async (baseUrl) => {
+    PEER_NODES.filter((baseUrl) => !isSelfPeerUrl(baseUrl)).map(async (baseUrl) => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 2500);
       try {
@@ -725,7 +766,7 @@ const server = http.createServer(async (req, res) => {
   } catch (_) {}
 
   if (req.method === "OPTIONS") {
-    setCorsHeaders(res);
+    setSecurityAndCorsHeaders(res);
     res.writeHead(204);
     return res.end();
   }
@@ -766,7 +807,10 @@ const server = http.createServer(async (req, res) => {
       (ev) => Number(ev.seq || 0) > sinceNum
     );
     const rawRecentMessages = sinceNum
-      ? (store.messages || []).filter((m) => Date.parse(m.createdAt || 0) > sinceNum)
+      ? (store.messages || []).filter((m) => {
+          const ts = Date.parse(m.createdAt || 0);
+          return !Number.isNaN(ts) && ts > sinceNum;
+        })
       : (store.messages || []).slice(-40);
     const recentMessages = filterMessagesForUser(rawRecentMessages, viewerId);
 
@@ -791,7 +835,7 @@ const server = http.createServer(async (req, res) => {
     const localTrackFile = resolveRadioTrackFile(fileName);
     if (localTrackFile && serveFile(req, res, localTrackFile)) return;
     const wav = createRadioToneWavBuffer(2, 8000);
-    setCorsHeaders(res);
+    setSecurityAndCorsHeaders(res);
     res.writeHead(200, {
       "Content-Type": "audio/wav",
       "Content-Length": wav.length,
@@ -808,7 +852,7 @@ const server = http.createServer(async (req, res) => {
     const localTrackFile = resolveRadioTrackFile(track);
     if (localTrackFile && serveFile(req, res, localTrackFile)) return;
     const wav = createRadioToneWavBuffer(2, 8000);
-    setCorsHeaders(res);
+    setSecurityAndCorsHeaders(res);
     res.writeHead(200, {
       "Content-Type": "audio/wav",
       "Content-Length": wav.length,
@@ -821,9 +865,9 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/api/state" && req.method === "GET") {
     const viewerId = String(parsedUrl.searchParams.get("viewerId") || "").trim();
-    const safeCards = (store.cards || []).filter(
-      (c) => c && !isForbiddenGeneratedNumber(c.cardNumber)
-    );
+    const safeCards = (store.cards || [])
+      .filter((c) => c && !isForbiddenGeneratedNumber(c.cardNumber))
+      .map(({ code, ...rest }) => rest);
     return sendJson(res, 200, {
       ok: true,
       cards: safeCards,
@@ -980,6 +1024,7 @@ const server = http.createServer(async (req, res) => {
 
     const otpRecord = {
       code,
+      attempts: 0,
       channel,
       tier: tierKey,
       segment,
@@ -1079,6 +1124,7 @@ const server = http.createServer(async (req, res) => {
 
     const otpRecord = {
       code,
+      attempts: 0,
       channel,
       tier: tierKey,
       segment,
@@ -1172,12 +1218,13 @@ const server = http.createServer(async (req, res) => {
           !isForbiddenGeneratedNumber(c.cardNumber)
       );
       if (existingCard && (!code || !existingCard.code || existingCard.code === code)) {
+        const { code: _hiddenCode, ...safeExisting } = existingCard;
         return sendJson(res, 200, {
           ok: true,
           verified: true,
           activated: true,
           cardNumber: existingCard.cardNumber,
-          card: existingCard
+          card: safeExisting
         });
       }
     }
@@ -1194,27 +1241,20 @@ const server = http.createServer(async (req, res) => {
     const phoneTarget = String(data.phone || "").trim();
     const key = String(data.target || emailTarget || phoneTarget || "").trim();
 
-    const matchedKey =
-      [key, emailTarget, phoneTarget].find((k) => k && store.otps[k]) ||
-      Object.keys(store.otps).find((k) => {
-        const entry = store.otps[k];
-        return (
-          entry &&
-          String(entry.code) === code &&
-          Date.now() <= Number(entry.expiresAt || 0)
-        );
-      });
+    const matchedKey = [key, emailTarget, phoneTarget].find((k) => k && store.otps[k]);
 
     if (!matchedKey || !store.otps[matchedKey]) {
       return sendJson(res, 400, {
         ok: false,
-        message: "لم يتم إصدار رمز تحقق نشط لهذا الطلب، يرجى طلب الكود أولاً."
+        message: "لم يتم العثور على طلب تحقق نشط لهذا الحساب، يرجى طلب الكود أولاً."
       });
     }
 
     const otpEntry = store.otps[matchedKey];
     if (Date.now() > Number(otpEntry.expiresAt || 0)) {
-      delete store.otps[matchedKey];
+      Object.keys(store.otps).forEach((k) => {
+        if (store.otps[k] === otpEntry) delete store.otps[k];
+      });
       scheduleSaveStore();
       return sendJson(res, 400, {
         ok: false,
@@ -1222,7 +1262,20 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (Number(otpEntry.attempts || 0) >= MAX_OTP_ATTEMPTS) {
+      Object.keys(store.otps).forEach((k) => {
+        if (store.otps[k] === otpEntry) delete store.otps[k];
+      });
+      scheduleSaveStore();
+      return sendJson(res, 429, {
+        ok: false,
+        message: "تم تجاوز الحد الأقصى لمحاولات التحقق، يرجى طلب رمز جديد."
+      });
+    }
+
     if (code !== String(otpEntry.code)) {
+      otpEntry.attempts = Number(otpEntry.attempts || 0) + 1;
+      scheduleSaveStore();
       return sendJson(res, 400, {
         ok: false,
         message: "رمز التحقق غير صحيح، أدخل الرمز الصحيح المكون من 4 أرقام."
@@ -1254,6 +1307,8 @@ const server = http.createServer(async (req, res) => {
       code
     });
 
+    const { code: _issuedCode, ...safeCard } = card;
+
     broadcastEvent({
       type: "card_issued",
       cardNumber: card.cardNumber,
@@ -1266,7 +1321,7 @@ const server = http.createServer(async (req, res) => {
       activated: true,
       mode: "trial_system_active",
       cardNumber: card.cardNumber,
-      card
+      card: safeCard
     });
   }
 
@@ -1298,7 +1353,8 @@ const server = http.createServer(async (req, res) => {
     if (!found) {
       return sendJson(res, 404, { ok: false, message: "البطاقة غير موجودة" });
     }
-    return sendJson(res, 200, { ok: true, card: found });
+    const { code: _c, ...safeFound } = found;
+    return sendJson(res, 200, { ok: true, card: safeFound });
   }
 
   if ((pathname === "/api/messages/send" || pathname === "/api/messages") && req.method === "POST") {
@@ -1651,6 +1707,13 @@ wss.on("connection", (ws) => {
   });
 });
 
+server.on("error", (err) => {
+  console.error("SANAD Server error:", err && err.message ? err.message : err);
+  if (err && err.code === "EADDRINUSE") {
+    console.error(`Port ${PORT} is already in use.`);
+  }
+});
+
 function gracefulShutdown(signal) {
   console.log(`Received ${signal}, flushing SANAD store...`);
   flushStore();
@@ -1663,6 +1726,6 @@ function gracefulShutdown(signal) {
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server listening on port ${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`SANAD Unified Server listening on http://${HOST}:${PORT}`);
 });

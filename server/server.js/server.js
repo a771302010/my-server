@@ -15,6 +15,7 @@ const SANAD_CORE_DIR = path.join(ROOT_DIR, "sanad-core");
 const STORE_PATH = path.join(ROOT_DIR, "sanad-store.json");
 
 const RESERVED_SUPPORT_NUMBER = "8888";
+const OTP_TTL_MS = 10 * 60 * 1000;
 
 const PRIMARY_SERVER_URL = String(
   process.env.SANAD_PRIMARY_URL || "https://my-server-t0s5.onrender.com"
@@ -37,7 +38,7 @@ const OTP_VOICE_WEBHOOK_URL = String(process.env.SANAD_VOICE_WEBHOOK_URL || "").
 const RADIO_PLAYLIST = {
   module: "sanad-radio-playlist",
   scope: "client-isolated",
-  version: "2.3",
+  version: "2.4",
   basePath: "/radio/",
   continuousLoop: true,
   channelOwner: "sanad-main-wave",
@@ -152,6 +153,14 @@ function resolveTierKey(rawTier) {
   return "TIER_1";
 }
 
+function isForbiddenGeneratedNumber(numStr) {
+  const s = String(numStr || "").trim();
+  if (!s) return true;
+  if (s === RESERVED_SUPPORT_NUMBER) return true;
+  if (/10{5,}1/.test(s)) return true;
+  return false;
+}
+
 function createInitialStore() {
   return {
     cards: [],
@@ -190,7 +199,7 @@ function sanitizeStoreData(raw) {
   if (!raw || typeof raw !== "object") return base;
   const filteredCards = Array.isArray(raw.cards)
     ? raw.cards
-        .filter((c) => c && String(c.cardNumber || "").trim() !== RESERVED_SUPPORT_NUMBER)
+        .filter((c) => c && !isForbiddenGeneratedNumber(c.cardNumber))
         .slice(-500)
     : base.cards;
 
@@ -427,18 +436,18 @@ function generateSystemCardNumber(tierKey, countryCode) {
   const cc = normalizeCountryCode(countryCode);
   const existing = new Set((store.cards || []).map((c) => String(c.cardNumber)));
 
-  for (let i = 0; i < 300; i += 1) {
-    const seq = String(crypto.randomInt(10000000, 99999999));
+  for (let i = 0; i < 400; i += 1) {
+    const seq = String(crypto.randomInt(20000001, 99999999));
     const candidate = `${cfg.prefix}-${cc}-${seq}`;
-    if (candidate !== RESERVED_SUPPORT_NUMBER && !existing.has(candidate)) {
+    if (!isForbiddenGeneratedNumber(candidate) && !existing.has(candidate)) {
       return candidate;
     }
   }
-  return `${cfg.prefix}-${cc}-${String(Date.now()).slice(-8)}`;
+  return `${cfg.prefix}-${cc}-${String(crypto.randomInt(20000001, 99999999))}`;
 }
 
-function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
-  const numSamples = Math.max(800, Math.floor(durationSec * sampleRate));
+function createRadioToneWavBuffer(durationSec = 2, sampleRate = 8000) {
+  const numSamples = Math.max(1600, Math.floor(durationSec * sampleRate));
   const dataSize = numSamples;
   const buf = Buffer.alloc(44 + dataSize);
   buf.write("RIFF", 0);
@@ -454,7 +463,11 @@ function createSilentWavBuffer(durationSec = 1, sampleRate = 8000) {
   buf.writeUInt16LE(8, 34);
   buf.write("data", 36);
   buf.writeUInt32LE(dataSize, 40);
-  buf.fill(128, 44);
+  for (let i = 0; i < numSamples; i += 1) {
+    const t = i / sampleRate;
+    const sample = Math.round(128 + 18 * Math.sin(2 * Math.PI * 440 * t) * Math.sin(Math.PI * (t / durationSec)));
+    buf[44 + i] = Math.max(0, Math.min(255, sample));
+  }
   return buf;
 }
 
@@ -495,9 +508,9 @@ function buildAiTechnicalSupportReply({ question, section, networkMode }) {
   const secLabel = section || "general";
   const netLabel = networkMode || "standard";
   const steps = [
-    `1. الفئة والرمز (${secLabel}): يتم اختيار الفئة أولاً، ثم إرسال رمز التحقق الرباعي عبر القناة المختارة، ولا يُظهر رقم العميل النهائي إلا بعد إرسال/تأكيد الكود، مع حجز الرقم 8888 لخدمة العملاء فقط.`,
-    `2. الاتصال والوسائط (${netLabel}): يعمل الاتصال الصوتي والمرئي الفردي والجماعي والمشفر عبر WebSocket مع تفريغ الكاميرا والميكروفون والأزرار فور إنهاء المكالمة أو إغلاق المعاينة.`,
-    "3. اللغات وجهات الاتصال: تبديل اللغة يحافظ على جميع البيانات دون حذف، ودفتر جهات الاتصال يدعم الحفظ إلى الجهاز والاستيراد منه بشكل منظم."
+    `1. الفئة والرمز والتحقق (${secLabel}): يختار العميل الفئة أولاً، ثم يطلب رمز التحقق الرباعي، ولا يتم إصدار أو إظهار رقم البطاقة الذكية إلا بعد إدخال الرمز الصحيح، مع حجز 8888 لخدمة العملاء فقط.`,
+    `2. الاتصال والوسائط والراديو (${netLabel}): يتم تشغيل بث الراديو عبر /radio و /api/radio/stream، وإدارة المكالمات عبر WebSocket مع إيقاف الكاميرا والميكروفون وتصفير حالة الأزرار عند إنهاء المكالمة أو إغلاق الصور.`,
+    "3. اللغات وجهات الاتصال: تبديل اللغة يحافظ على جميع المدخلات والبيانات دون حذف، ويدعم دفتر جهات الاتصال الحفظ إلى الجهاز والاستيراد منه ببروتوكول واضح."
   ];
   return `المساعد الذكي والتقني الدائم لمنظومة SANAD:\n${cleanQ ? `الاستفسار: ${cleanQ}\n` : ""}${steps.join("\n")}`;
 }
@@ -578,10 +591,12 @@ const server = http.createServer(async (req, res) => {
     const fileName = pathname.slice(RADIO_PLAYLIST.basePath.length);
     const localTrackFile = resolveRadioTrackFile(fileName);
     if (localTrackFile && serveFile(req, res, localTrackFile)) return;
-    const wav = createSilentWavBuffer(1, 8000);
+    const wav = createRadioToneWavBuffer(2, 8000);
     setCorsHeaders(res);
     res.writeHead(200, {
       "Content-Type": "audio/wav",
+      "Content-Length": wav.length,
+      "Accept-Ranges": "bytes",
       "Cache-Control": "no-store",
       "X-Sanad-Track": encodeURIComponent(fileName || "track")
     });
@@ -590,15 +605,15 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/api/radio/stream" && req.method === "GET") {
     const ch = String(parsedUrl.searchParams.get("ch") || "sanad-main-wave");
-    const track = String(parsedUrl.searchParams.get("track") || "");
-    if (track) {
-      const localTrackFile = resolveRadioTrackFile(track);
-      if (localTrackFile && serveFile(req, res, localTrackFile)) return;
-    }
-    const wav = createSilentWavBuffer(1, 8000);
+    const track = String(parsedUrl.searchParams.get("track") || "track-01.mp3");
+    const localTrackFile = resolveRadioTrackFile(track);
+    if (localTrackFile && serveFile(req, res, localTrackFile)) return;
+    const wav = createRadioToneWavBuffer(2, 8000);
     setCorsHeaders(res);
     res.writeHead(200, {
       "Content-Type": "audio/wav",
+      "Content-Length": wav.length,
+      "Accept-Ranges": "bytes",
       "Cache-Control": "no-store",
       "X-Sanad-Channel": encodeURIComponent(ch)
     });
@@ -606,8 +621,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === "/api/state" && req.method === "GET") {
+    const safeCards = (store.cards || []).filter((c) => c && !isForbiddenGeneratedNumber(c.cardNumber));
     return sendJson(res, 200, {
       ok: true,
+      cards: safeCards,
       contacts: store.contacts,
       ledgerDocs: store.ledgerDocs,
       closedRooms: store.closedRooms,
@@ -697,39 +714,23 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/api/cards/reset" && req.method === "POST") {
     store.cards = [];
     store.otps = {};
+    store.dispatches = [];
     saveStore(store);
     broadcastEvent({ type: "cards_reset", reservedSupportNumber: RESERVED_SUPPORT_NUMBER });
     return sendJson(res, 200, {
       ok: true,
       reset: true,
       reservedSupportNumber: RESERVED_SUPPORT_NUMBER,
+      cards: [],
       cardsCount: 0
     });
   }
 
   if (pathname === "/api/tiers/activate" && req.method === "POST") {
-    const data = await readBody(req);
-    if (!data.otpDispatched && !data.otpVerified) {
-      return sendJson(res, 400, {
-        ok: false,
-        requiresOtpFirst: true,
-        message: "يجب إرسال رمز التحقق أولاً قبل إظهار أو تفعيل رقم الفئة."
-      });
-    }
-    const card = issueTierCard({
-      tier: data.tier || data.tierKey || data.selectedTier,
-      countryCode: data.countryCode,
-      subscriberName: data.subscriberName,
-      email: data.email,
-      phone: data.phone
-    });
-    broadcastEvent({ type: "tier_activated", cardNumber: card.cardNumber, tier: card.tier });
-    return sendJson(res, 200, {
-      ok: true,
-      activated: true,
-      mode: "trial_system_active",
-      cardNumber: card.cardNumber,
-      card
+    return sendJson(res, 400, {
+      ok: false,
+      requiresOtpVerification: true,
+      message: "يجب إرسال رمز التحقق الرباعي ثم إدخال الرمز وتأكيده قبل إصدار البطاقة الرقمية الذكية."
     });
   }
 
@@ -745,17 +746,20 @@ const server = http.createServer(async (req, res) => {
       ? requestedChannel
       : (emailTarget && !phoneTarget ? "email" : phoneTarget ? "sms" : "client_channel");
 
-    const target = customChannelTarget || emailTarget || phoneTarget || String(data.clientCode || "client-channel").trim();
+    const target = customChannelTarget || emailTarget || phoneTarget;
+    if (!target) {
+      return sendJson(res, 400, {
+        ok: false,
+        message: "يرجى تحديد وسيلة الإرسال وإدخال البريد الإلكتروني أو الرقم أو القناة المطلوبة."
+      });
+    }
+
     const countryCode = normalizeCountryCode(data.countryCode);
     const subscriberName = String(data.subscriberName || "SANAD Client").trim();
-    const code = String(
-      data.otpCode && /^\d{4}$/.test(String(data.otpCode))
-        ? data.otpCode
-        : crypto.randomInt(1000, 9999)
-    );
-    const expiresAt = Date.now() + 5 * 60 * 1000;
+    const code = String(crypto.randomInt(1000, 9999));
+    const expiresAt = Date.now() + OTP_TTL_MS;
 
-    store.otps[target] = {
+    const otpRecord = {
       code,
       channel,
       tier: tierKey,
@@ -763,8 +767,13 @@ const server = http.createServer(async (req, res) => {
       subscriberName,
       email: emailTarget,
       phone: phoneTarget,
+      target,
       expiresAt
     };
+
+    store.otps[target] = otpRecord;
+    if (emailTarget) store.otps[emailTarget] = otpRecord;
+    if (phoneTarget) store.otps[phoneTarget] = otpRecord;
 
     const gatewayDelivered = await dispatchOtpToGateway({
       target,
@@ -801,50 +810,79 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       dispatched: true,
       otpSent: true,
-      revealNumberAllowed: true,
+      cardIssued: false,
       gatewayDelivered,
       channel,
       tier: tierKey,
       targetMasked: dispatchRecord.targetMasked,
       expiresAt,
-      expiresInSeconds: 300
+      expiresInSeconds: Math.floor(OTP_TTL_MS / 1000)
     });
   }
 
   if (pathname === "/api/auth/verify-card" && req.method === "POST") {
     const data = await readBody(req);
-    const key = String(data.target || data.email || data.phone || "").trim();
     const code = String(data.code || "").trim();
-
-    const matchedKey = key && store.otps[key]
-      ? key
-      : Object.keys(store.otps).find((k) => {
-          const entry = store.otps[k];
-          return entry && ((data.email && entry.email === data.email) || (data.phone && entry.phone === data.phone));
-        });
-
-    if (matchedKey) {
-      const otpEntry = store.otps[matchedKey];
-      if (Date.now() > Number(otpEntry.expiresAt || 0)) {
-        delete store.otps[matchedKey];
-        saveStore(store);
-        return sendJson(res, 400, { ok: false, message: "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد." });
-      }
-      if (code && code !== String(otpEntry.code)) {
-        return sendJson(res, 400, { ok: false, message: "رمز التحقق غير صحيح." });
-      }
-      delete store.otps[matchedKey];
+    if (!/^\d{4}$/.test(code)) {
+      return sendJson(res, 400, {
+        ok: false,
+        message: "يجب إدخال رمز التحقق المكون من 4 أرقام لإصدار البطاقة الرقمية الذكية."
+      });
     }
 
-    const card = issueTierCard({
-      tier: data.tier,
-      countryCode: data.countryCode,
-      subscriberName: data.subscriberName,
-      email: data.email,
-      phone: data.phone
+    const emailTarget = String(data.email || "").trim();
+    const phoneTarget = String(data.phone || "").trim();
+    const key = String(data.target || emailTarget || phoneTarget || "").trim();
+
+    const matchedKey = [key, emailTarget, phoneTarget].find((k) => k && store.otps[k])
+      || Object.keys(store.otps).find((k) => {
+        const entry = store.otps[k];
+        return entry && String(entry.code) === code && Date.now() <= Number(entry.expiresAt || 0);
+      });
+
+    if (!matchedKey || !store.otps[matchedKey]) {
+      return sendJson(res, 400, {
+        ok: false,
+        message: "لم يتم إصدار رمز تحقق نشط لهذا الطلب، يرجى طلب الكود أولاً."
+      });
+    }
+
+    const otpEntry = store.otps[matchedKey];
+    if (Date.now() > Number(otpEntry.expiresAt || 0)) {
+      delete store.otps[matchedKey];
+      saveStore(store);
+      return sendJson(res, 400, { ok: false, message: "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد." });
+    }
+
+    if (code !== String(otpEntry.code)) {
+      return sendJson(res, 400, { ok: false, message: "رمز التحقق غير صحيح، أدخل الرمز الصحيح المكون من 4 أرقام." });
+    }
+
+    Object.keys(store.otps).forEach((k) => {
+      if (store.otps[k] === otpEntry || k === matchedKey) {
+        delete store.otps[k];
+      }
     });
+
+    const effectiveTier = data.tier ? resolveTierKey(data.tier) : resolveTierKey(otpEntry.tier);
+    const effectiveCountry = data.countryCode || otpEntry.countryCode;
+    const effectiveName = data.subscriberName || otpEntry.subscriberName;
+    const effectiveEmail = emailTarget || otpEntry.email || "";
+    const effectivePhone = phoneTarget || otpEntry.phone || "";
+
+    const card = issueTierCard({
+      tier: effectiveTier,
+      countryCode: effectiveCountry,
+      subscriberName: effectiveName,
+      email: effectiveEmail,
+      phone: effectivePhone
+    });
+
+    broadcastEvent({ type: "card_issued", cardNumber: card.cardNumber, tier: card.tier });
     return sendJson(res, 200, {
       ok: true,
+      verified: true,
+      cardIssued: true,
       activated: true,
       mode: "trial_system_active",
       cardNumber: card.cardNumber,
@@ -865,7 +903,7 @@ const server = http.createServer(async (req, res) => {
         }
       });
     }
-    const found = store.cards.find((c) => c.cardNumber === targetCode);
+    const found = store.cards.find((c) => c.cardNumber === targetCode && !isForbiddenGeneratedNumber(c.cardNumber));
     if (!found) {
       return sendJson(res, 404, { ok: false, message: "البطاقة غير موجودة" });
     }

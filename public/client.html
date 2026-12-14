@@ -420,6 +420,13 @@
       font-size: 11.5px;
     }
 
+    .voice-player {
+      margin-top: 6px;
+      width: 100%;
+      max-width: 260px;
+      height: 32px;
+    }
+
     .calm-ticker {
       display: flex;
       flex-wrap: wrap;
@@ -1477,10 +1484,13 @@
       let hubOnline = false;
       let pendingAttachment = null;
       let pendingVoiceDuration = '';
+      let pendingVoiceUrl = '';
       let mediaRecorderRef = null;
       let recordedChunks = [];
       let callTimerId = null;
       let callSec = 0;
+      let wsSocket = null;
+      let wsReconnectTimer = null;
 
       function pack() {
         return I18N[state.lang] || I18N.ar;
@@ -1495,6 +1505,14 @@
         return String(s || '').replace(/[&<>"']/g, (c) => ({
           '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
         }[c]));
+      }
+
+      function safeMediaUrl(u) {
+        const str = String(u || '').trim();
+        if (/^(blob:|data:audio\/|https?:\/\/|\/)/i.test(str)) {
+          return str;
+        }
+        return '';
       }
 
       function showToast(msg) {
@@ -1621,6 +1639,13 @@
 
       function saveState() {
         try {
+          const persistableMessages = state.messages.slice(-150).map((m) => {
+            const copy = Object.assign({}, m);
+            if (copy.voiceUrl && copy.voiceUrl.startsWith('blob:')) {
+              delete copy.voiceUrl;
+            }
+            return copy;
+          });
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
             lang: state.lang,
             showOnboarding: state.showOnboarding,
@@ -1638,7 +1663,7 @@
             peers: state.peers,
             activePeerId: state.activePeerId,
             region: state.region,
-            messages: state.messages.slice(-150),
+            messages: persistableMessages,
             aiMessages: state.aiMessages.slice(-60),
             calls: state.calls.slice(-50),
             localContacts: state.localContacts.slice(-100),
@@ -1974,6 +1999,7 @@
         target.msgKey = '';
         target.attachmentName = '';
         target.voiceDuration = '';
+        target.voiceUrl = '';
         saveState();
         renderMessages();
         showToast(t('msgDeletedAllToast'));
@@ -2001,6 +2027,7 @@
           const rowSideClass = m.mine ? 'outgoing' : 'incoming';
           const bubbleExtra = m.mine ? 'mine' : (m.verified ? 'verified' : '');
           const canDeleteAll = Boolean(m.mine) && !m.deletedForAll;
+          const safeVoice = !m.deletedForAll ? safeMediaUrl(m.voiceUrl) : '';
 
           return `
             <div class="sanad-msg-row ${rowSideClass}">
@@ -2014,6 +2041,7 @@
                 </div>
                 <div class="mt-0.5 whitespace-pre-line ${m.deletedForAll ? 'italic text-slate-400' : ''}">${esc(bodyLabel)}</div>
                 ${m.voiceDuration && !m.deletedForAll ? `<div class="attach-tag">${esc(t('voiceClipLabel'))} • <span class="ltr">${esc(m.voiceDuration)}</span></div>` : ''}
+                ${safeVoice ? `<audio class="voice-player block" controls preload="metadata" src="${esc(safeVoice)}"></audio>` : ''}
                 ${m.attachmentName && !m.deletedForAll ? `<div class="attach-tag">${esc(m.attachmentName)}</div>` : ''}
                 <div class="msg-actions">
                   <button type="button" class="msg-del-btn" data-del-me="${esc(m.id)}">${esc(t('delForMe'))}</button>
@@ -2532,12 +2560,14 @@
         if (!f) return;
         pendingAttachment = { name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)) };
         pendingVoiceDuration = '';
+        pendingVoiceUrl = '';
         document.getElementById('chatAttachLabel').textContent = `${pendingAttachment.name} (${pendingAttachment.sizeKb} KB)`;
         document.getElementById('chatAttachPreview').classList.remove('hidden');
       });
       document.getElementById('clearChatAttachBtn').addEventListener('click', () => {
         pendingAttachment = null;
         pendingVoiceDuration = '';
+        pendingVoiceUrl = '';
         document.getElementById('chatAttachInput').value = '';
         document.getElementById('chatAttachPreview').classList.add('hidden');
       });
@@ -2596,6 +2626,10 @@
               const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
               const ss = String(elapsed % 60).padStart(2, '0');
               pendingVoiceDuration = `${mm}:${ss}`;
+              if (recordedChunks.length) {
+                const blob = new Blob(recordedChunks, { type: rec.mimeType || 'audio/webm' });
+                pendingVoiceUrl = URL.createObjectURL(blob);
+              }
               document.getElementById('chatAttachLabel').textContent = `${t('voiceClipLabel')} (${pendingVoiceDuration})`;
               document.getElementById('chatAttachPreview').classList.remove('hidden');
               recBtn.classList.remove('active');
@@ -2606,6 +2640,7 @@
           } catch (_) {}
         }
         pendingVoiceDuration = '00:05';
+        pendingVoiceUrl = '';
         document.getElementById('chatAttachLabel').textContent = `${t('voiceClipLabel')} (${pendingVoiceDuration})`;
         document.getElementById('chatAttachPreview').classList.remove('hidden');
         showToast(t('voiceClipLabel'));
@@ -2647,6 +2682,7 @@
         const finalText = text || (pendingVoiceDuration ? t('voiceClipLabel') : pendingAttachment.name);
         const attachLabel = pendingAttachment ? pendingAttachment.name : '';
         const voiceDur = pendingVoiceDuration || '';
+        const voiceSrc = pendingVoiceUrl || '';
 
         state.messages.push({
           id: msgId,
@@ -2658,6 +2694,7 @@
           text: finalText,
           attachmentName: attachLabel,
           voiceDuration: voiceDur,
+          voiceUrl: voiceSrc,
           time: timeStr
         });
 
@@ -2665,6 +2702,7 @@
         autoResizeComposer(inp);
         pendingAttachment = null;
         pendingVoiceDuration = '';
+        pendingVoiceUrl = '';
         document.getElementById('chatAttachInput').value = '';
         document.getElementById('chatAttachPreview').classList.add('hidden');
         saveState();
@@ -2975,9 +3013,19 @@
         detectDeviceGeoRegion(true);
       });
 
-      let wsSocket = null;
+      function scheduleWsReconnect() {
+        if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = setTimeout(() => {
+          wsReconnectTimer = null;
+          connectSanadWs();
+        }, 5000);
+      }
+
       function connectSanadWs() {
         try {
+          if (wsSocket && (wsSocket.readyState === WebSocket.OPEN || wsSocket.readyState === WebSocket.CONNECTING)) {
+            return;
+          }
           const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
           const wsUrl = `${proto}//${window.location.host}/ws`;
           wsSocket = new WebSocket(wsUrl);
@@ -2989,7 +3037,7 @@
                 const m = payload.message;
                 const myNum = (getActiveAccount() || {}).number;
                 if (m.senderId && m.senderId === myNum) return;
-                const exists = state.messages.some((x) => x.id === m.id);
+                const exists = state.messages.some((x) => x.id === String(m.id));
                 if (!exists) {
                   state.messages.push({
                     id: String(m.id),
@@ -3009,12 +3057,14 @@
             } catch (_) {}
           };
           wsSocket.onclose = () => {
-            setTimeout(connectSanadWs, 5000);
+            scheduleWsReconnect();
           };
           wsSocket.onerror = () => {
             try { wsSocket.close(); } catch (_) {}
           };
-        } catch (_) {}
+        } catch (_) {
+          scheduleWsReconnect();
+        }
       }
 
       window.addEventListener('online', () => {

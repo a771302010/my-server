@@ -16,6 +16,18 @@ const STORE_PATH = path.join(ROOT_DIR, "sanad-store.json");
 
 const RESERVED_SUPPORT_NUMBER = "8888";
 const OTP_TTL_MS = 10 * 60 * 1000;
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
+const SAVE_DEBOUNCE_MS = 250;
+
+const BLOCKED_STATIC_FILES = new Set([
+  ".env",
+  ".env.local",
+  ".env.production",
+  "sanad-store.json",
+  "package.json",
+  "package-lock.json",
+  "server.js"
+]);
 
 const PRIMARY_SERVER_URL = String(
   process.env.SANAD_PRIMARY_URL || "https://my-server-t0s5.onrender.com"
@@ -23,12 +35,14 @@ const PRIMARY_SERVER_URL = String(
   .trim()
   .replace(/\/+$/, "");
 
-const PEER_NODES = String(
-  process.env.SANAD_PEER_NODES || PRIMARY_SERVER_URL
-)
-  .split(",")
-  .map((u) => u.trim().replace(/\/+$/, ""))
-  .filter((u) => /^https?:\/\//i.test(u));
+const PEER_NODES = Array.from(
+  new Set(
+    String(process.env.SANAD_PEER_NODES || PRIMARY_SERVER_URL)
+      .split(",")
+      .map((u) => u.trim().replace(/\/+$/, ""))
+      .filter((u) => /^https?:\/\//i.test(u))
+  )
+);
 
 const OTP_WEBHOOK_URL = String(process.env.SANAD_OTP_WEBHOOK_URL || "").trim();
 const OTP_SMS_WEBHOOK_URL = String(process.env.SANAD_SMS_WEBHOOK_URL || "").trim();
@@ -38,7 +52,7 @@ const OTP_VOICE_WEBHOOK_URL = String(process.env.SANAD_VOICE_WEBHOOK_URL || "").
 const RADIO_PLAYLIST = {
   module: "sanad-radio-playlist",
   scope: "client-isolated",
-  version: "2.4",
+  version: "2.5",
   basePath: "/radio/",
   continuousLoop: true,
   channelOwner: "sanad-main-wave",
@@ -143,7 +157,9 @@ const TIER_CONFIG = {
 };
 
 function toAsciiDigits(input) {
-  return String(input || "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+  return String(input || "").replace(/[٠-٩]/g, (d) =>
+    String(d.charCodeAt(0) - 1632)
+  );
 }
 
 function normalizeCode(code) {
@@ -161,7 +177,9 @@ function resolveTierKey(rawTier) {
   if (input === "2" || input === "$2" || input === "2$") return "TIER_2";
   if (input === "2.5" || input === "$2.5" || input === "2.5$" || input === "BET") return "TIER_2_5";
   if (input === "5" || input === "$5" || input === "5$" || input === "T3") return "TIER_5";
-  if (input === "10" || input === "$10" || input === "10$" || input === "10_VIP" || input === "VIP") return "TIER_10_VIP";
+  if (input === "10" || input === "$10" || input === "10$" || input === "10_VIP" || input === "VIP") {
+    return "TIER_10_VIP";
+  }
   return "TIER_1";
 }
 
@@ -224,15 +242,26 @@ function sanitizeStoreData(raw) {
     otps: raw.otps && typeof raw.otps === "object" ? raw.otps : {},
     dispatches: Array.isArray(raw.dispatches) ? raw.dispatches.slice(-500) : [],
     syncEvents: Array.isArray(raw.syncEvents) ? raw.syncEvents.slice(-300) : [],
-    deletedForMe: raw.deletedForMe && typeof raw.deletedForMe === "object" ? raw.deletedForMe : {},
+    deletedForMe:
+      raw.deletedForMe && typeof raw.deletedForMe === "object" ? raw.deletedForMe : {},
     messages: Array.isArray(raw.messages) ? raw.messages.slice(-500) : base.messages,
     closedRooms: Array.isArray(raw.closedRooms) ? raw.closedRooms.slice(-300) : [],
-    activeCalls: raw.activeCalls && typeof raw.activeCalls === "object" ? raw.activeCalls : {},
+    activeCalls:
+      raw.activeCalls && typeof raw.activeCalls === "object" ? raw.activeCalls : {},
     docFaxes: Array.isArray(raw.docFaxes) ? raw.docFaxes.slice(-300) : [],
-    mobilityBookings: Array.isArray(raw.mobilityBookings) ? raw.mobilityBookings.slice(-300) : [],
-    medicalConsultations: Array.isArray(raw.medicalConsultations) ? raw.medicalConsultations.slice(-300) : [],
-    aiSupportLogs: Array.isArray(raw.aiSupportLogs) ? raw.aiSupportLogs.slice(-300) : [],
-    preferences: raw.preferences && typeof raw.preferences === "object" ? raw.preferences : base.preferences,
+    mobilityBookings: Array.isArray(raw.mobilityBookings)
+      ? raw.mobilityBookings.slice(-300)
+      : [],
+    medicalConsultations: Array.isArray(raw.medicalConsultations)
+      ? raw.medicalConsultations.slice(-300)
+      : [],
+    aiSupportLogs: Array.isArray(raw.aiSupportLogs)
+      ? raw.aiSupportLogs.slice(-300)
+      : [],
+    preferences:
+      raw.preferences && typeof raw.preferences === "object"
+        ? { ...base.preferences, ...raw.preferences }
+        : base.preferences,
     presence: raw.presence && typeof raw.presence === "object" ? raw.presence : {}
   };
 }
@@ -245,13 +274,13 @@ function loadStore() {
     }
   } catch (_) {}
   const initial = createInitialStore();
-  saveStore(initial);
+  saveStoreNow(initial);
   return initial;
 }
 
-function saveStore(targetStore) {
+function saveStoreNow(targetStore) {
   try {
-    const tmpPath = `${STORE_PATH}.tmp.${process.pid}`;
+    const tmpPath = `${STORE_PATH}.tmp.${process.pid}.${Date.now()}`;
     fs.writeFileSync(tmpPath, JSON.stringify(targetStore, null, 2), "utf8");
     fs.renameSync(tmpPath, STORE_PATH);
   } catch (_) {
@@ -262,6 +291,35 @@ function saveStore(targetStore) {
 }
 
 const store = loadStore();
+let saveTimer = null;
+
+function scheduleSaveStore() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    saveStoreNow(store);
+  }, SAVE_DEBOUNCE_MS);
+}
+
+function flushStore() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  saveStoreNow(store);
+}
+
+const seenRelayIds = new Set();
+function markRelaySeen(relayId) {
+  if (!relayId) return false;
+  if (seenRelayIds.has(relayId)) return true;
+  seenRelayIds.add(relayId);
+  if (seenRelayIds.size > 1000) {
+    const first = seenRelayIds.values().next().value;
+    seenRelayIds.delete(first);
+  }
+  return false;
+}
 
 function recordSyncEvent(ev) {
   if (!ev || typeof ev !== "object") return;
@@ -281,7 +339,11 @@ function recordSyncEvent(ev) {
 function setCorsHeaders(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Sanad-Relay");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, X-Sanad-Relay, X-Sanad-Relay-Id"
+  );
+  res.setHeader("X-Content-Type-Options", "nosniff");
 }
 
 function sendJson(res, statusCode, payload) {
@@ -294,6 +356,11 @@ function serveFile(req, res, filePath) {
   if (!filePath || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
     return false;
   }
+  const baseName = path.basename(filePath).toLowerCase();
+  if (BLOCKED_STATIC_FILES.has(baseName)) {
+    return false;
+  }
+
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
   const stat = fs.statSync(filePath);
@@ -333,7 +400,7 @@ function readBody(req) {
     req.on("data", (chunk) => {
       if (tooLarge) return;
       body += chunk.toString("utf8");
-      if (body.length > 5 * 1024 * 1024) {
+      if (Buffer.byteLength(body, "utf8") > MAX_BODY_BYTES) {
         tooLarge = true;
         req.destroy();
       }
@@ -387,7 +454,14 @@ function postJsonWebhook(targetUrl, bodyObj, timeoutMs = 3500) {
   });
 }
 
-async function dispatchOtpToGateway({ target, channel, code, tier, countryCode, subscriberName }) {
+async function dispatchOtpToGateway({
+  target,
+  channel,
+  code,
+  tier,
+  countryCode,
+  subscriberName
+}) {
   const payload = {
     platform: "SANAD",
     target,
@@ -405,7 +479,10 @@ async function dispatchOtpToGateway({ target, channel, code, tier, countryCode, 
   if (channel === "sms" && OTP_SMS_WEBHOOK_URL) {
     return postJsonWebhook(OTP_SMS_WEBHOOK_URL, payload);
   }
-  if ((channel === "voice_call" || channel === "server_call" || channel === "call") && OTP_VOICE_WEBHOOK_URL) {
+  if (
+    (channel === "voice_call" || channel === "server_call" || channel === "call") &&
+    OTP_VOICE_WEBHOOK_URL
+  ) {
     return postJsonWebhook(OTP_VOICE_WEBHOOK_URL, payload);
   }
   if (OTP_WEBHOOK_URL) {
@@ -446,7 +523,9 @@ function resolveStudioHtml() {
 }
 
 function resolveRadioTrackFile(trackFileName) {
-  const safeName = path.basename(String(trackFileName || "")).replace(/[^a-zA-Z0-9._-]/g, "");
+  const safeName = path
+    .basename(String(trackFileName || ""))
+    .replace(/[^a-zA-Z0-9._-]/g, "");
   if (!safeName) return null;
   const candidates = [
     path.join(CORE_PUBLIC_DIR, "radio", safeName),
@@ -496,7 +575,9 @@ function createRadioToneWavBuffer(durationSec = 2, sampleRate = 8000) {
   buf.writeUInt32LE(dataSize, 40);
   for (let i = 0; i < numSamples; i += 1) {
     const t = i / sampleRate;
-    const sample = Math.round(128 + 18 * Math.sin(2 * Math.PI * 440 * t) * Math.sin(Math.PI * (t / durationSec)));
+    const sample = Math.round(
+      128 + 18 * Math.sin(2 * Math.PI * 440 * t) * Math.sin(Math.PI * (t / durationSec))
+    );
     buf[44 + i] = Math.max(0, Math.min(255, sample));
   }
   return buf;
@@ -515,6 +596,12 @@ function maskRecipientTarget(target) {
 async function relayToPeerNodes(relPath, payload) {
   if (!PEER_NODES.length || typeof fetch !== "function") return;
   const cleanPath = relPath.startsWith("/") ? relPath : `/${relPath}`;
+  const relayId =
+    payload && payload.relayId
+      ? String(payload.relayId)
+      : `rel-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+  const bodyToSend = Object.assign({}, payload, { relayId, relayed: true });
+
   await Promise.allSettled(
     PEER_NODES.map(async (baseUrl) => {
       const ctrl = new AbortController();
@@ -522,8 +609,12 @@ async function relayToPeerNodes(relPath, payload) {
       try {
         await fetch(`${baseUrl}${cleanPath}`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Sanad-Relay": "1" },
-          body: JSON.stringify(payload),
+          headers: {
+            "Content-Type": "application/json",
+            "X-Sanad-Relay": "1",
+            "X-Sanad-Relay-Id": relayId
+          },
+          body: JSON.stringify(bodyToSend),
           signal: ctrl.signal
         });
       } catch (_) {
@@ -573,13 +664,15 @@ function issueTierCard({ tier, countryCode, subscriberName, email, phone, segmen
   };
   store.cards.push(card);
   if (store.cards.length > 500) store.cards = store.cards.slice(-500);
-  saveStore(store);
+  flushStore();
   return card;
 }
 
 function filterMessagesForUser(messagesList, viewerId) {
   const hiddenSet = new Set(
-    viewerId && Array.isArray(store.deletedForMe[viewerId]) ? store.deletedForMe[viewerId].map(String) : []
+    viewerId && Array.isArray(store.deletedForMe[viewerId])
+      ? store.deletedForMe[viewerId].map(String)
+      : []
   );
   return (messagesList || []).filter((m) => m && !hiddenSet.has(String(m.id)));
 }
@@ -600,7 +693,7 @@ function performMessageDeletion({ messageId, scope = "both", userId = "" }) {
         store.deletedForMe[userId] = store.deletedForMe[userId].slice(-1000);
       }
     }
-    saveStore(store);
+    scheduleSaveStore();
     return { ok: true, deleted: true, scope: "me", messageId: cleanId };
   }
 
@@ -609,14 +702,23 @@ function performMessageDeletion({ messageId, scope = "both", userId = "" }) {
   const removed = store.messages.length !== beforeLen;
 
   recordSyncEvent({ type: "message_deleted", messageId: cleanId, scope: "both" });
-  saveStore(store);
+  scheduleSaveStore();
   broadcastEvent({ type: "message_deleted", messageId: cleanId, scope: "both" });
 
-  return { ok: true, deleted: true, removedFromStore: removed, scope: "both", messageId: cleanId };
+  return {
+    ok: true,
+    deleted: true,
+    removedFromStore: removed,
+    scope: "both",
+    messageId: cleanId
+  };
 }
 
 const server = http.createServer(async (req, res) => {
-  const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const parsedUrl = new URL(
+    req.url || "/",
+    `http://${req.headers.host || "localhost"}`
+  );
   let pathname = parsedUrl.pathname;
   try {
     pathname = decodeURIComponent(pathname);
@@ -660,7 +762,9 @@ const server = http.createServer(async (req, res) => {
     const viewerId = String(parsedUrl.searchParams.get("viewerId") || "").trim();
     const sinceNum = sinceRaw && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : 0;
 
-    const recentEvents = (store.syncEvents || []).filter((ev) => Number(ev.seq || 0) > sinceNum);
+    const recentEvents = (store.syncEvents || []).filter(
+      (ev) => Number(ev.seq || 0) > sinceNum
+    );
     const rawRecentMessages = sinceNum
       ? (store.messages || []).filter((m) => Date.parse(m.createdAt || 0) > sinceNum)
       : (store.messages || []).slice(-40);
@@ -717,7 +821,9 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/api/state" && req.method === "GET") {
     const viewerId = String(parsedUrl.searchParams.get("viewerId") || "").trim();
-    const safeCards = (store.cards || []).filter((c) => c && !isForbiddenGeneratedNumber(c.cardNumber));
+    const safeCards = (store.cards || []).filter(
+      (c) => c && !isForbiddenGeneratedNumber(c.cardNumber)
+    );
     return sendJson(res, 200, {
       ok: true,
       cards: safeCards,
@@ -742,7 +848,7 @@ const server = http.createServer(async (req, res) => {
       language: lang || "ar",
       updatedAt: new Date().toISOString()
     };
-    saveStore(store);
+    scheduleSaveStore();
     return sendJson(res, 200, { ok: true, preferences: store.preferences });
   }
 
@@ -755,7 +861,7 @@ const server = http.createServer(async (req, res) => {
         if (doc && doc.docId) byId.set(String(doc.docId), doc);
       });
       store.ledgerDocs = Array.from(byId.values()).slice(-1000);
-      saveStore(store);
+      scheduleSaveStore();
     }
     return sendJson(res, 200, {
       ok: true,
@@ -789,21 +895,30 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (store.contacts.length > 1000) store.contacts = store.contacts.slice(0, 1000);
-    saveStore(store);
-    return sendJson(res, 200, { ok: true, added, total: store.contacts.length, contacts: store.contacts });
+    scheduleSaveStore();
+    return sendJson(res, 200, {
+      ok: true,
+      added,
+      total: store.contacts.length,
+      contacts: store.contacts
+    });
   }
 
   if (pathname === "/api/presence/status" && req.method === "POST") {
     const data = await readBody(req);
     const identityId = String(data.identityId || "guest").trim();
     const rawVis = String(data.visibility || data.status || "online");
-    const allowedStatus = ["online", "stealth", "hidden", "offline"].includes(rawVis) ? rawVis : "online";
+    const allowedStatus = ["online", "stealth", "hidden", "offline"].includes(rawVis)
+      ? rawVis
+      : "online";
     store.presence[identityId] = {
       status: allowedStatus,
-      language: String(data.language || (store.preferences && store.preferences.language) || "ar"),
+      language: String(
+        data.language || (store.preferences && store.preferences.language) || "ar"
+      ),
       updatedAt: new Date().toISOString()
     };
-    saveStore(store);
+    scheduleSaveStore();
     return sendJson(res, 200, { ok: true, presence: store.presence[identityId] });
   }
 
@@ -811,8 +926,11 @@ const server = http.createServer(async (req, res) => {
     store.cards = [];
     store.otps = {};
     store.dispatches = [];
-    saveStore(store);
-    broadcastEvent({ type: "cards_reset", reservedSupportNumber: RESERVED_SUPPORT_NUMBER });
+    flushStore();
+    broadcastEvent({
+      type: "cards_reset",
+      reservedSupportNumber: RESERVED_SUPPORT_NUMBER
+    });
     return sendJson(res, 200, {
       ok: true,
       reset: true,
@@ -826,21 +944,35 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 400, {
       ok: false,
       requiresOtpVerification: true,
-      message: "يجب إرسال رمز التحقق الرباعي ثم إدخال الرمز وتأكيده قبل إصدار البطاقة الرقمية الذكية."
+      message:
+        "يجب إرسال رمز التحقق الرباعي ثم إدخال الرمز وتأكيده قبل إصدار البطاقة الرقمية الذكية."
     });
   }
 
   if (pathname === "/api/onboarding/activate" && req.method === "POST") {
     const data = await readBody(req);
     const tierKey = resolveTierKey(data.tier);
-    const subscriberName = String(data.subscriberName || data.name || "مشترك سند").trim();
+    const subscriberName = String(
+      data.subscriberName || data.name || "مشترك سند"
+    ).trim();
     const segment = String(data.segment || "").trim();
     const contact = String(data.contact || data.phone || data.email || "").trim();
     const countryCode = normalizeCountryCode(data.countryCode);
     const requestedChannel = String(data.channel || "").trim().toLowerCase();
-    const channel = ["email", "sms", "server_call", "voice_call", "client_channel", "social"].includes(requestedChannel)
+    const channel = [
+      "email",
+      "sms",
+      "server_call",
+      "voice_call",
+      "client_channel",
+      "social"
+    ].includes(requestedChannel)
       ? requestedChannel
-      : (contact.includes("@") ? "email" : contact ? "sms" : "client_channel");
+      : contact.includes("@")
+      ? "email"
+      : contact
+      ? "sms"
+      : "client_channel";
 
     const target = contact || `onboarding-${Date.now()}`;
     const code = String(crypto.randomInt(1000, 9999));
@@ -876,12 +1008,16 @@ const server = http.createServer(async (req, res) => {
       tier: tierKey,
       countryCode,
       gatewayDelivered,
-      status: gatewayDelivered ? "delivered_via_gateway" : "dispatched_to_selected_channel",
+      status: gatewayDelivered
+        ? "delivered_via_gateway"
+        : "dispatched_to_selected_channel",
       createdAt: new Date().toISOString()
     };
     store.dispatches.unshift(dispatchRecord);
-    if (store.dispatches.length > 500) store.dispatches = store.dispatches.slice(0, 500);
-    saveStore(store);
+    if (store.dispatches.length > 500) {
+      store.dispatches = store.dispatches.slice(0, 500);
+    }
+    scheduleSaveStore();
 
     return sendJson(res, 200, {
       ok: true,
@@ -906,18 +1042,32 @@ const server = http.createServer(async (req, res) => {
     const tierKey = resolveTierKey(data.tier);
     const emailTarget = String(data.email || "").trim();
     const phoneTarget = String(data.phone || "").trim();
-    const customChannelTarget = String(data.channelTarget || data.socialTarget || "").trim();
+    const customChannelTarget = String(
+      data.channelTarget || data.socialTarget || ""
+    ).trim();
     const requestedChannel = String(data.channel || "").trim().toLowerCase();
-    const allowedChannels = ["email", "sms", "server_call", "voice_call", "client_channel", "social"];
+    const allowedChannels = [
+      "email",
+      "sms",
+      "server_call",
+      "voice_call",
+      "client_channel",
+      "social"
+    ];
     const channel = allowedChannels.includes(requestedChannel)
       ? requestedChannel
-      : (emailTarget && !phoneTarget ? "email" : phoneTarget ? "sms" : "client_channel");
+      : emailTarget && !phoneTarget
+      ? "email"
+      : phoneTarget
+      ? "sms"
+      : "client_channel";
 
     const target = customChannelTarget || emailTarget || phoneTarget;
     if (!target) {
       return sendJson(res, 400, {
         ok: false,
-        message: "يرجى تحديد وسيلة الإرسال وإدخال البريد الإلكتروني أو الرقم أو القناة المطلوبة."
+        message:
+          "يرجى تحديد وسيلة الإرسال وإدخال البريد الإلكتروني أو الرقم أو القناة المطلوبة."
       });
     }
 
@@ -960,12 +1110,16 @@ const server = http.createServer(async (req, res) => {
       tier: tierKey,
       countryCode,
       gatewayDelivered,
-      status: gatewayDelivered ? "delivered_via_gateway" : "dispatched_to_selected_channel",
+      status: gatewayDelivered
+        ? "delivered_via_gateway"
+        : "dispatched_to_selected_channel",
       createdAt: new Date().toISOString()
     };
     store.dispatches.unshift(dispatchRecord);
-    if (store.dispatches.length > 500) store.dispatches = store.dispatches.slice(0, 500);
-    saveStore(store);
+    if (store.dispatches.length > 500) {
+      store.dispatches = store.dispatches.slice(0, 500);
+    }
+    scheduleSaveStore();
 
     broadcastEvent({
       type: "client_dispatch",
@@ -1013,7 +1167,9 @@ const server = http.createServer(async (req, res) => {
 
     if (requestedCardNumber) {
       const existingCard = (store.cards || []).find(
-        (c) => normalizeCardNumber(c.cardNumber) === requestedCardNumber && !isForbiddenGeneratedNumber(c.cardNumber)
+        (c) =>
+          normalizeCardNumber(c.cardNumber) === requestedCardNumber &&
+          !isForbiddenGeneratedNumber(c.cardNumber)
       );
       if (existingCard && (!code || !existingCard.code || existingCard.code === code)) {
         return sendJson(res, 200, {
@@ -1029,7 +1185,8 @@ const server = http.createServer(async (req, res) => {
     if (!/^\d{4}$/.test(code)) {
       return sendJson(res, 400, {
         ok: false,
-        message: "يجب إدخال رمز التحقق المكون من 4 أرقام لإصدار البطاقة الرقمية الذكية."
+        message:
+          "يجب إدخال رمز التحقق المكون من 4 أرقام لإصدار البطاقة الرقمية الذكية."
       });
     }
 
@@ -1037,10 +1194,15 @@ const server = http.createServer(async (req, res) => {
     const phoneTarget = String(data.phone || "").trim();
     const key = String(data.target || emailTarget || phoneTarget || "").trim();
 
-    const matchedKey = [key, emailTarget, phoneTarget].find((k) => k && store.otps[k])
-      || Object.keys(store.otps).find((k) => {
+    const matchedKey =
+      [key, emailTarget, phoneTarget].find((k) => k && store.otps[k]) ||
+      Object.keys(store.otps).find((k) => {
         const entry = store.otps[k];
-        return entry && String(entry.code) === code && Date.now() <= Number(entry.expiresAt || 0);
+        return (
+          entry &&
+          String(entry.code) === code &&
+          Date.now() <= Number(entry.expiresAt || 0)
+        );
       });
 
     if (!matchedKey || !store.otps[matchedKey]) {
@@ -1053,12 +1215,18 @@ const server = http.createServer(async (req, res) => {
     const otpEntry = store.otps[matchedKey];
     if (Date.now() > Number(otpEntry.expiresAt || 0)) {
       delete store.otps[matchedKey];
-      saveStore(store);
-      return sendJson(res, 400, { ok: false, message: "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد." });
+      scheduleSaveStore();
+      return sendJson(res, 400, {
+        ok: false,
+        message: "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد."
+      });
     }
 
     if (code !== String(otpEntry.code)) {
-      return sendJson(res, 400, { ok: false, message: "رمز التحقق غير صحيح، أدخل الرمز الصحيح المكون من 4 أرقام." });
+      return sendJson(res, 400, {
+        ok: false,
+        message: "رمز التحقق غير صحيح، أدخل الرمز الصحيح المكون من 4 أرقام."
+      });
     }
 
     Object.keys(store.otps).forEach((k) => {
@@ -1067,7 +1235,9 @@ const server = http.createServer(async (req, res) => {
       }
     });
 
-    const effectiveTier = data.tier ? resolveTierKey(data.tier) : resolveTierKey(otpEntry.tier);
+    const effectiveTier = data.tier
+      ? resolveTierKey(data.tier)
+      : resolveTierKey(otpEntry.tier);
     const effectiveCountry = data.countryCode || otpEntry.countryCode;
     const effectiveName = data.subscriberName || otpEntry.subscriberName;
     const effectiveSegment = data.segment || otpEntry.segment || "";
@@ -1084,7 +1254,11 @@ const server = http.createServer(async (req, res) => {
       code
     });
 
-    broadcastEvent({ type: "card_issued", cardNumber: card.cardNumber, tier: card.tier });
+    broadcastEvent({
+      type: "card_issued",
+      cardNumber: card.cardNumber,
+      tier: card.tier
+    });
     return sendJson(res, 200, {
       ok: true,
       verified: true,
@@ -1100,7 +1274,10 @@ const server = http.createServer(async (req, res) => {
     const data = await readBody(req);
     const targetCode = String(data.cardNumber || "").trim();
     const normalizedTarget = normalizeCardNumber(targetCode);
-    if (targetCode === RESERVED_SUPPORT_NUMBER || normalizedTarget === RESERVED_SUPPORT_NUMBER) {
+    if (
+      targetCode === RESERVED_SUPPORT_NUMBER ||
+      normalizedTarget === RESERVED_SUPPORT_NUMBER
+    ) {
       return sendJson(res, 200, {
         ok: true,
         card: {
@@ -1114,7 +1291,8 @@ const server = http.createServer(async (req, res) => {
     }
     const found = store.cards.find(
       (c) =>
-        (c.cardNumber === targetCode || normalizeCardNumber(c.cardNumber) === normalizedTarget) &&
+        (c.cardNumber === targetCode ||
+          normalizeCardNumber(c.cardNumber) === normalizedTarget) &&
         !isForbiddenGeneratedNumber(c.cardNumber)
     );
     if (!found) {
@@ -1125,51 +1303,85 @@ const server = http.createServer(async (req, res) => {
 
   if ((pathname === "/api/messages/send" || pathname === "/api/messages") && req.method === "POST") {
     const data = await readBody(req);
+    const incomingRelayId = String(
+      req.headers["x-sanad-relay-id"] || data.relayId || ""
+    ).trim();
+    if (req.headers["x-sanad-relay"] && markRelaySeen(incomingRelayId)) {
+      return sendJson(res, 200, { ok: true, deduplicated: true });
+    }
+
+    const msgId =
+      data.id && typeof data.id === "string"
+        ? data.id
+        : `msg-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`;
+
+    const alreadyExists = (store.messages || []).some((m) => String(m.id) === String(msgId));
     const msg = {
-      id: `msg-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`,
+      id: msgId,
       threadId: String(data.threadId || "general"),
       groupName: data.groupName ? String(data.groupName) : undefined,
       senderId: String(data.senderId || "guest"),
       senderName: String(data.senderName || "SANAD"),
       countryCode: normalizeCountryCode(data.countryCode),
       text: String(data.text || "").trim(),
-      audioDataUrl: typeof data.audioDataUrl === "string" && data.audioDataUrl.startsWith("data:audio")
-        ? data.audioDataUrl
-        : undefined,
+      audioDataUrl:
+        typeof data.audioDataUrl === "string" &&
+        data.audioDataUrl.startsWith("data:audio")
+          ? data.audioDataUrl
+          : undefined,
       attachmentUrl: String(data.attachmentUrl || "").trim(),
       attachmentName: String(data.attachmentName || "").trim(),
       attachmentType: String(data.attachmentType || "").trim(),
-      attachmentDataUrl: typeof data.attachmentDataUrl === "string" && data.attachmentDataUrl.startsWith("data:")
-        ? data.attachmentDataUrl
-        : undefined,
+      attachmentDataUrl:
+        typeof data.attachmentDataUrl === "string" &&
+        data.attachmentDataUrl.startsWith("data:")
+          ? data.attachmentDataUrl
+          : undefined,
       oneTime: Boolean(data.oneTime),
       recordingPolicy: data.recordingPolicy || "sender_only",
       deliveryStatus: "delivered",
-      createdAt: new Date().toISOString()
+      createdAt: data.createdAt ? String(data.createdAt) : new Date().toISOString()
     };
-    store.messages.push(msg);
-    if (store.messages.length > 500) {
-      store.messages = store.messages.slice(-500);
+
+    if (!alreadyExists) {
+      store.messages.push(msg);
+      if (store.messages.length > 500) {
+        store.messages = store.messages.slice(-500);
+      }
+      recordSyncEvent({ type: "new_message", message: msg });
+      scheduleSaveStore();
+      broadcastEvent({ type: "new_message", message: msg });
     }
-    recordSyncEvent({ type: "new_message", message: msg });
-    saveStore(store);
-    broadcastEvent({ type: "new_message", message: msg });
+
     if (!req.headers["x-sanad-relay"]) {
-      relayToPeerNodes("/api/messages/send", { ...msg, relayed: true }).catch(() => {});
+      relayToPeerNodes("/api/messages/send", { ...msg, relayId: msg.id }).catch(() => {});
     }
     return sendJson(res, 200, { ok: true, message: msg });
   }
 
-  // حذف الرسالة (لديّ فقط أو من الطرفين)
-  if ((pathname === "/api/messages/delete" || pathname === "/api/messages/remove") && req.method === "POST") {
+  if (
+    (pathname === "/api/messages/delete" || pathname === "/api/messages/remove") &&
+    req.method === "POST"
+  ) {
     const data = await readBody(req);
+    const incomingRelayId = String(
+      req.headers["x-sanad-relay-id"] || data.relayId || ""
+    ).trim();
+    if (req.headers["x-sanad-relay"] && markRelaySeen(incomingRelayId)) {
+      return sendJson(res, 200, { ok: true, deduplicated: true });
+    }
+
     const messageId = data.messageId || data.id || "";
     const scope = data.scope || (data.forEveryone === false ? "me" : "both");
     const userId = String(data.userId || data.senderId || "").trim();
     const result = performMessageDeletion({ messageId, scope, userId });
     if (!result.ok) return sendJson(res, 400, result);
     if (!req.headers["x-sanad-relay"] && result.scope === "both") {
-      relayToPeerNodes("/api/messages/delete", { messageId, scope: "both", relayed: true }).catch(() => {});
+      relayToPeerNodes("/api/messages/delete", {
+        messageId,
+        scope: "both",
+        relayId: `del-${messageId}`
+      }).catch(() => {});
     }
     return sendJson(res, 200, result);
   }
@@ -1189,7 +1401,8 @@ const server = http.createServer(async (req, res) => {
       id: `room-${Date.now()}`,
       ownerCard: String(data.ownerCard || "guest"),
       title: String(data.title || "غرفة مشفرة").trim(),
-      encryptionMode: data.encryptionMode === "individual" ? "individual" : "group_encrypted",
+      encryptionMode:
+        data.encryptionMode === "individual" ? "individual" : "group_encrypted",
       recordingPolicy: data.recordingPolicy || "sender_only",
       capacity: Math.min(1000, Math.max(2, Number(data.capacity) || 250)),
       countryCode: normalizeCountryCode(data.countryCode),
@@ -1197,17 +1410,24 @@ const server = http.createServer(async (req, res) => {
       createdAt: new Date().toISOString()
     };
     store.closedRooms.unshift(room);
-    if (store.closedRooms.length > 300) store.closedRooms = store.closedRooms.slice(0, 300);
+    if (store.closedRooms.length > 300) {
+      store.closedRooms = store.closedRooms.slice(0, 300);
+    }
     recordSyncEvent({ type: "room_created", room });
-    saveStore(store);
+    scheduleSaveStore();
     broadcastEvent({ type: "room_created", room });
     return sendJson(res, 200, { ok: true, room });
   }
 
   if ((pathname === "/api/calls/signal" || pathname === "/api/calls/end") && req.method === "POST") {
     const data = await readBody(req);
-    const callId = String(data.callId || data.roomId || data.threadId || "default-call").trim();
-    const isEnd = pathname === "/api/calls/end" || data.action === "end" || data.action === "hangup";
+    const callId = String(
+      data.callId || data.roomId || data.threadId || "default-call"
+    ).trim();
+    const isEnd =
+      pathname === "/api/calls/end" ||
+      data.action === "end" ||
+      data.action === "hangup";
     const signal = {
       callId,
       from: String(data.from || "guest"),
@@ -1228,10 +1448,22 @@ const server = http.createServer(async (req, res) => {
     } else {
       store.activeCalls[callId] = signal;
     }
-    recordSyncEvent({ type: "call_signal", eventType: isEnd ? "call_ended" : "call", signal });
-    saveStore(store);
-    broadcastEvent({ type: "call_signal", eventType: isEnd ? "call_ended" : "call", signal });
-    return sendJson(res, 200, { ok: true, signal, activeCallsCount: Object.keys(store.activeCalls).length });
+    recordSyncEvent({
+      type: "call_signal",
+      eventType: isEnd ? "call_ended" : "call",
+      signal
+    });
+    scheduleSaveStore();
+    broadcastEvent({
+      type: "call_signal",
+      eventType: isEnd ? "call_ended" : "call",
+      signal
+    });
+    return sendJson(res, 200, {
+      ok: true,
+      signal,
+      activeCallsCount: Object.keys(store.activeCalls).length
+    });
   }
 
   if (pathname === "/api/mobility/book" && req.method === "POST") {
@@ -1246,8 +1478,10 @@ const server = http.createServer(async (req, res) => {
       createdAt: new Date().toISOString()
     };
     store.mobilityBookings.unshift(booking);
-    if (store.mobilityBookings.length > 300) store.mobilityBookings = store.mobilityBookings.slice(0, 300);
-    saveStore(store);
+    if (store.mobilityBookings.length > 300) {
+      store.mobilityBookings = store.mobilityBookings.slice(0, 300);
+    }
+    scheduleSaveStore();
     return sendJson(res, 200, { ok: true, booking });
   }
 
@@ -1265,8 +1499,10 @@ const server = http.createServer(async (req, res) => {
       createdAt: new Date().toISOString()
     };
     store.docFaxes.unshift(fax);
-    if (store.docFaxes.length > 300) store.docFaxes = store.docFaxes.slice(0, 300);
-    saveStore(store);
+    if (store.docFaxes.length > 300) {
+      store.docFaxes = store.docFaxes.slice(0, 300);
+    }
+    scheduleSaveStore();
     return sendJson(res, 200, { ok: true, fax });
   }
 
@@ -1319,12 +1555,15 @@ const server = http.createServer(async (req, res) => {
       topic: String(data.topic || "استشارة عامة"),
       prompt: String(data.prompt || ""),
       guidanceSummary: `تم استلام طلبك (${String(data.topic || "عام")}) ومعالجته ضمن منظومة SANAD AI.`,
-      disclaimer: "تنويه: الاستشارات معلوماتية وتوجيهية ولا تغني عن الطبيب أو المستشار المرخّص.",
+      disclaimer:
+        "تنويه: الاستشارات معلوماتية وتوجيهية ولا تغني عن الطبيب أو المستشار المرخّص.",
       createdAt: new Date().toISOString()
     };
     store.medicalConsultations.unshift(record);
-    if (store.medicalConsultations.length > 300) store.medicalConsultations = store.medicalConsultations.slice(0, 300);
-    saveStore(store);
+    if (store.medicalConsultations.length > 300) {
+      store.medicalConsultations = store.medicalConsultations.slice(0, 300);
+    }
+    scheduleSaveStore();
     return sendJson(res, 200, { ok: true, record });
   }
 
@@ -1343,8 +1582,10 @@ const server = http.createServer(async (req, res) => {
       createdAt: new Date().toISOString()
     };
     store.aiSupportLogs.unshift(entry);
-    if (store.aiSupportLogs.length > 300) store.aiSupportLogs = store.aiSupportLogs.slice(0, 300);
-    saveStore(store);
+    if (store.aiSupportLogs.length > 300) {
+      store.aiSupportLogs = store.aiSupportLogs.slice(0, 300);
+    }
+    scheduleSaveStore();
     return sendJson(res, 200, { ok: true, reply, entry });
   }
 
@@ -1409,6 +1650,18 @@ wss.on("connection", (ws) => {
     } catch (_) {}
   });
 });
+
+function gracefulShutdown(signal) {
+  console.log(`Received ${signal}, flushing SANAD store...`);
+  flushStore();
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 2000);
+}
+
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);

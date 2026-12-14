@@ -142,6 +142,18 @@ const TIER_CONFIG = {
   }
 };
 
+function toAsciiDigits(input) {
+  return String(input || "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+}
+
+function normalizeCode(code) {
+  return toAsciiDigits(code).replace(/\D/g, "").slice(0, 8).trim();
+}
+
+function normalizeCardNumber(cardNumber) {
+  return toAsciiDigits(cardNumber).replace(/\D/g, "").trim();
+}
+
 function resolveTierKey(rawTier) {
   const input = String(rawTier || "").trim().toUpperCase();
   if (TIER_CONFIG[input]) return input;
@@ -168,6 +180,7 @@ function createInitialStore() {
     ledgerDocs: [],
     otps: {},
     dispatches: [],
+    syncEvents: [],
     messages: [
       {
         id: "msg-init-1",
@@ -209,6 +222,7 @@ function sanitizeStoreData(raw) {
     ledgerDocs: Array.isArray(raw.ledgerDocs) ? raw.ledgerDocs.slice(-1000) : [],
     otps: raw.otps && typeof raw.otps === "object" ? raw.otps : {},
     dispatches: Array.isArray(raw.dispatches) ? raw.dispatches.slice(-500) : [],
+    syncEvents: Array.isArray(raw.syncEvents) ? raw.syncEvents.slice(-300) : [],
     messages: Array.isArray(raw.messages) ? raw.messages.slice(-500) : base.messages,
     closedRooms: Array.isArray(raw.closedRooms) ? raw.closedRooms.slice(-300) : [],
     activeCalls: raw.activeCalls && typeof raw.activeCalls === "object" ? raw.activeCalls : {},
@@ -246,6 +260,21 @@ function saveStore(targetStore) {
 }
 
 const store = loadStore();
+
+function recordSyncEvent(ev) {
+  if (!ev || typeof ev !== "object") return;
+  const entry = Object.assign(
+    {
+      seq: Date.now() + Math.floor(Math.random() * 1000),
+      at: new Date().toISOString()
+    },
+    ev
+  );
+  store.syncEvents.push(entry);
+  if (store.syncEvents.length > 300) {
+    store.syncEvents = store.syncEvents.slice(-300);
+  }
+}
 
 function setCorsHeaders(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -385,8 +414,8 @@ async function dispatchOtpToGateway({ target, channel, code, tier, countryCode, 
 
 function resolveClientHtml() {
   const candidates = [
-    path.join(SANAD_CORE_DIR, "client.html"),
     path.join(CORE_PUBLIC_DIR, "client.html"),
+    path.join(SANAD_CORE_DIR, "client.html"),
     path.join(STUDIO_PUBLIC_DIR, "client.html"),
     path.join(ROOT_DIR, "client.html"),
     path.join(ROOT_DIR, "index.html")
@@ -396,8 +425,8 @@ function resolveClientHtml() {
 
 function resolveClientRootHtml() {
   const candidates = [
-    path.join(ROOT_DIR, "index.html"),
     path.join(CORE_PUBLIC_DIR, "index.html"),
+    path.join(ROOT_DIR, "index.html"),
     path.join(SANAD_CORE_DIR, "client.html"),
     path.join(CORE_PUBLIC_DIR, "client.html"),
     path.join(ROOT_DIR, "client.html")
@@ -418,8 +447,8 @@ function resolveRadioTrackFile(trackFileName) {
   const safeName = path.basename(String(trackFileName || "")).replace(/[^a-zA-Z0-9._-]/g, "");
   if (!safeName) return null;
   const candidates = [
-    path.join(ROOT_DIR, "radio", safeName),
     path.join(CORE_PUBLIC_DIR, "radio", safeName),
+    path.join(ROOT_DIR, "radio", safeName),
     path.join(SANAD_CORE_DIR, "radio", safeName),
     path.join(STUDIO_PUBLIC_DIR, "radio", safeName)
   ];
@@ -515,14 +544,16 @@ function buildAiTechnicalSupportReply({ question, section, networkMode }) {
   return `المساعد الذكي والتقني الدائم لمنظومة SANAD:\n${cleanQ ? `الاستفسار: ${cleanQ}\n` : ""}${steps.join("\n")}`;
 }
 
-function issueTierCard({ tier, countryCode, subscriberName, email, phone }) {
+function issueTierCard({ tier, countryCode, subscriberName, email, phone, segment, code }) {
   const tierKey = resolveTierKey(tier);
   const cfg = TIER_CONFIG[tierKey] || TIER_CONFIG.TIER_1;
   const cc = normalizeCountryCode(countryCode);
   const cardNumber = generateSystemCardNumber(tierKey, cc);
   const card = {
     cardNumber,
+    code: normalizeCode(code || ""),
     tier: tierKey,
+    segment: String(segment || "").trim(),
     priceUsd: cfg.priceUsd,
     tierLabelAr: cfg.labelAr,
     roomCapacity: cfg.roomCapacity,
@@ -533,6 +564,7 @@ function issueTierCard({ tier, countryCode, subscriberName, email, phone }) {
     subscriberName: String(subscriberName || `SANAD ${cfg.labelAr}`).trim(),
     email: String(email || "").trim(),
     phone: String(phone || "").trim(),
+    contact: String(phone || email || "").trim(),
     activationMode: "trial_system_active",
     status: "active",
     issuedAt: new Date().toISOString()
@@ -580,6 +612,28 @@ const server = http.createServer(async (req, res) => {
       activeConnections: wss.clients.size,
       activeCallsCount: Object.keys(store.activeCalls || {}).length,
       checkedAt: new Date().toISOString()
+    });
+  }
+
+  // مسار المزامنة الدورية المتوافق مع sanad-sync-api.js و sanad-server-bridge.js
+  if (pathname === "/api/sync/events" && req.method === "GET") {
+    const sinceRaw = String(parsedUrl.searchParams.get("since") || "").trim();
+    const sinceNum = sinceRaw && /^\d+$/.test(sinceRaw) ? Number(sinceRaw) : 0;
+
+    const recentEvents = (store.syncEvents || []).filter((ev) => Number(ev.seq || 0) > sinceNum);
+    const recentMessages = sinceNum
+      ? (store.messages || []).filter((m) => Date.parse(m.createdAt || 0) > sinceNum)
+      : (store.messages || []).slice(-25);
+
+    const nextCursor = String(Date.now());
+    return sendJson(res, 200, {
+      ok: true,
+      cursor: nextCursor,
+      nextSince: nextCursor,
+      events: recentEvents.slice(-50),
+      messages: recentMessages.slice(-50),
+      activeCalls: store.activeCalls || {},
+      serverTime: new Date().toISOString()
     });
   }
 
@@ -734,6 +788,78 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  // مسار التفعيل المبدئي المتوافق مع activateOnServer في sanad-server-bridge.js
+  if (pathname === "/api/onboarding/activate" && req.method === "POST") {
+    const data = await readBody(req);
+    const tierKey = resolveTierKey(data.tier);
+    const subscriberName = String(data.subscriberName || data.name || "مشترك سند").trim();
+    const segment = String(data.segment || "").trim();
+    const contact = String(data.contact || data.phone || data.email || "").trim();
+    const countryCode = normalizeCountryCode(data.countryCode);
+    const requestedChannel = String(data.channel || "").trim().toLowerCase();
+    const channel = ["email", "sms", "server_call", "voice_call", "client_channel", "social"].includes(requestedChannel)
+      ? requestedChannel
+      : (contact.includes("@") ? "email" : contact ? "sms" : "client_channel");
+
+    const target = contact || `onboarding-${Date.now()}`;
+    const code = String(crypto.randomInt(1000, 9999));
+    const expiresAt = Date.now() + OTP_TTL_MS;
+
+    const otpRecord = {
+      code,
+      channel,
+      tier: tierKey,
+      segment,
+      countryCode,
+      subscriberName,
+      email: contact.includes("@") ? contact : String(data.email || "").trim(),
+      phone: !contact.includes("@") ? contact : String(data.phone || "").trim(),
+      target,
+      expiresAt
+    };
+
+    store.otps[target] = otpRecord;
+    const gatewayDelivered = await dispatchOtpToGateway({
+      target,
+      channel,
+      code,
+      tier: tierKey,
+      countryCode,
+      subscriberName
+    });
+
+    const dispatchRecord = {
+      dispatchId: `DSP-${Date.now()}`,
+      targetMasked: maskRecipientTarget(target),
+      channel,
+      tier: tierKey,
+      countryCode,
+      gatewayDelivered,
+      status: gatewayDelivered ? "delivered_via_gateway" : "dispatched_to_selected_channel",
+      createdAt: new Date().toISOString()
+    };
+    store.dispatches.unshift(dispatchRecord);
+    if (store.dispatches.length > 500) store.dispatches = store.dispatches.slice(0, 500);
+    saveStore(store);
+
+    return sendJson(res, 200, {
+      ok: true,
+      requiresOtpVerification: true,
+      otpSent: true,
+      gatewayDelivered,
+      expiresAt,
+      card: {
+        activated: false,
+        subscriberName,
+        cardNumber: "",
+        code: "",
+        tier: tierKey,
+        segment,
+        contact
+      }
+    });
+  }
+
   if (pathname === "/api/auth/request-otp" && req.method === "POST") {
     const data = await readBody(req);
     const tierKey = resolveTierKey(data.tier);
@@ -756,6 +882,7 @@ const server = http.createServer(async (req, res) => {
 
     const countryCode = normalizeCountryCode(data.countryCode);
     const subscriberName = String(data.subscriberName || "SANAD Client").trim();
+    const segment = String(data.segment || "").trim();
     const code = String(crypto.randomInt(1000, 9999));
     const expiresAt = Date.now() + OTP_TTL_MS;
 
@@ -763,6 +890,7 @@ const server = http.createServer(async (req, res) => {
       code,
       channel,
       tier: tierKey,
+      segment,
       countryCode,
       subscriberName,
       email: emailTarget,
@@ -822,7 +950,41 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === "/api/auth/verify-card" && req.method === "POST") {
     const data = await readBody(req);
-    const code = String(data.code || "").trim();
+    const code = normalizeCode(data.code || "");
+    const requestedCardNumber = normalizeCardNumber(data.cardNumber || "");
+
+    if (requestedCardNumber === RESERVED_SUPPORT_NUMBER) {
+      return sendJson(res, 200, {
+        ok: true,
+        verified: true,
+        activated: true,
+        cardNumber: RESERVED_SUPPORT_NUMBER,
+        card: {
+          cardNumber: RESERVED_SUPPORT_NUMBER,
+          subscriberName: "SANAD Support",
+          tier: "TIER_10_VIP",
+          segment: "support",
+          role: "customer_support",
+          status: "reserved_support"
+        }
+      });
+    }
+
+    if (requestedCardNumber) {
+      const existingCard = (store.cards || []).find(
+        (c) => normalizeCardNumber(c.cardNumber) === requestedCardNumber && !isForbiddenGeneratedNumber(c.cardNumber)
+      );
+      if (existingCard && (!code || !existingCard.code || existingCard.code === code)) {
+        return sendJson(res, 200, {
+          ok: true,
+          verified: true,
+          activated: true,
+          cardNumber: existingCard.cardNumber,
+          card: existingCard
+        });
+      }
+    }
+
     if (!/^\d{4}$/.test(code)) {
       return sendJson(res, 400, {
         ok: false,
@@ -867,6 +1029,7 @@ const server = http.createServer(async (req, res) => {
     const effectiveTier = data.tier ? resolveTierKey(data.tier) : resolveTierKey(otpEntry.tier);
     const effectiveCountry = data.countryCode || otpEntry.countryCode;
     const effectiveName = data.subscriberName || otpEntry.subscriberName;
+    const effectiveSegment = data.segment || otpEntry.segment || "";
     const effectiveEmail = emailTarget || otpEntry.email || "";
     const effectivePhone = phoneTarget || otpEntry.phone || "";
 
@@ -874,8 +1037,10 @@ const server = http.createServer(async (req, res) => {
       tier: effectiveTier,
       countryCode: effectiveCountry,
       subscriberName: effectiveName,
+      segment: effectiveSegment,
       email: effectiveEmail,
-      phone: effectivePhone
+      phone: effectivePhone,
+      code
     });
 
     broadcastEvent({ type: "card_issued", cardNumber: card.cardNumber, tier: card.tier });
@@ -893,24 +1058,31 @@ const server = http.createServer(async (req, res) => {
   if (pathname === "/api/cards/verify" && req.method === "POST") {
     const data = await readBody(req);
     const targetCode = String(data.cardNumber || "").trim();
-    if (targetCode === RESERVED_SUPPORT_NUMBER) {
+    const normalizedTarget = normalizeCardNumber(targetCode);
+    if (targetCode === RESERVED_SUPPORT_NUMBER || normalizedTarget === RESERVED_SUPPORT_NUMBER) {
       return sendJson(res, 200, {
         ok: true,
         card: {
           cardNumber: RESERVED_SUPPORT_NUMBER,
+          subscriberName: "SANAD Support",
+          tier: "TIER_10_VIP",
           role: "customer_support",
           status: "reserved_support"
         }
       });
     }
-    const found = store.cards.find((c) => c.cardNumber === targetCode && !isForbiddenGeneratedNumber(c.cardNumber));
+    const found = store.cards.find(
+      (c) =>
+        (c.cardNumber === targetCode || normalizeCardNumber(c.cardNumber) === normalizedTarget) &&
+        !isForbiddenGeneratedNumber(c.cardNumber)
+    );
     if (!found) {
       return sendJson(res, 404, { ok: false, message: "البطاقة غير موجودة" });
     }
     return sendJson(res, 200, { ok: true, card: found });
   }
 
-  if (pathname === "/api/messages/send" && req.method === "POST") {
+  if ((pathname === "/api/messages/send" || pathname === "/api/messages") && req.method === "POST") {
     const data = await readBody(req);
     const msg = {
       id: `msg-${Date.now()}-${crypto.randomBytes(2).toString("hex")}`,
@@ -923,7 +1095,9 @@ const server = http.createServer(async (req, res) => {
       audioDataUrl: typeof data.audioDataUrl === "string" && data.audioDataUrl.startsWith("data:audio")
         ? data.audioDataUrl
         : undefined,
+      attachmentUrl: String(data.attachmentUrl || "").trim(),
       attachmentName: String(data.attachmentName || "").trim(),
+      attachmentType: String(data.attachmentType || "").trim(),
       attachmentDataUrl: typeof data.attachmentDataUrl === "string" && data.attachmentDataUrl.startsWith("data:")
         ? data.attachmentDataUrl
         : undefined,
@@ -936,8 +1110,9 @@ const server = http.createServer(async (req, res) => {
     if (store.messages.length > 500) {
       store.messages = store.messages.slice(-500);
     }
+    recordSyncEvent({ type: "new_message", message: msg });
     saveStore(store);
-    broadcastEvent({ type: "message", message: msg });
+    broadcastEvent({ type: "new_message", message: msg });
     if (!req.headers["x-sanad-relay"]) {
       relayToPeerNodes("/api/messages/send", { ...msg, relayed: true }).catch(() => {});
     }
@@ -959,6 +1134,7 @@ const server = http.createServer(async (req, res) => {
     };
     store.closedRooms.unshift(room);
     if (store.closedRooms.length > 300) store.closedRooms = store.closedRooms.slice(0, 300);
+    recordSyncEvent({ type: "room_created", room });
     saveStore(store);
     broadcastEvent({ type: "room_created", room });
     return sendJson(res, 200, { ok: true, room });
@@ -988,8 +1164,9 @@ const server = http.createServer(async (req, res) => {
     } else {
       store.activeCalls[callId] = signal;
     }
+    recordSyncEvent({ type: "call_signal", eventType: isEnd ? "call_ended" : "call", signal });
     saveStore(store);
-    broadcastEvent({ type: isEnd ? "call_ended" : "call", signal });
+    broadcastEvent({ type: "call_signal", eventType: isEnd ? "call_ended" : "call", signal });
     return sendJson(res, 200, { ok: true, signal, activeCallsCount: Object.keys(store.activeCalls).length });
   }
 
@@ -1128,14 +1305,13 @@ const server = http.createServer(async (req, res) => {
 
   const relativeName = pathname.replace(/^\/+/, "");
   const safeRel = path.normalize(relativeName).replace(/^(\.\.[/\\])+/, "");
-  if (safeRel && !safeRel.startsWith("..")) {
-    const staticCandidates = [
-      path.join(SANAD_CORE_DIR, safeRel),
-      path.join(CORE_PUBLIC_DIR, safeRel),
-      path.join(ROOT_DIR, safeRel)
-    ];
-    for (const candidate of staticCandidates) {
-      if (serveFile(req, res, candidate)) return;
+  if (safeRel && !safeRel.startsWith("..") && !path.isAbsolute(safeRel)) {
+    const staticBaseDirs = [CORE_PUBLIC_DIR, SANAD_CORE_DIR, STUDIO_PUBLIC_DIR, ROOT_DIR];
+    for (const baseDir of staticBaseDirs) {
+      const candidate = path.resolve(baseDir, safeRel);
+      if (candidate.startsWith(baseDir + path.sep) && serveFile(req, res, candidate)) {
+        return;
+      }
     }
   }
 

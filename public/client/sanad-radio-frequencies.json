@@ -1,27 +1,76 @@
-{  "module": "sanad-radio-frequencies",
-n": "1.1",
+{
+  "module": "sanad-radio-frequencies",
+  "scope": "client-isolated",
+  "version": "1.1",
+  "protocol": {
+    "name": "SRCP",
+    "version": "1.1",
+    "segmentSpanSec": 180,
+    "autoAdvance": true,
+    "retryDelayMs": 350,
+    "strictChannelIsolation": true
+  },
+  "programQueue": [
+    {
+      "step": 1,
+      "id": "track-01",
+      "title": "راديو سند -- البث المتواصل (المقطع 01)",
+      "meta": "بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية",
+      "freq": "SND-01 • SAT/IP",
+      "url": "/radio/track-01.mp3"
+    },
+    {
+      "step": 2,
+      "id": "track-02",
+      "title": "راديو سند -- البث المتواصل (المقطع 02)",
+      "meta": "بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية",
+      "freq": "SND-01 • SAT/IP",
+      "url": "/radio/track-02.mp3"
+    },
+    {
+      "step": 3,
+      "id": "track-03",
+      "title": "راديو سند -- البث المتواصل (المقطع 03)",
+      "meta": "بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية",
+      "freq": "SND-01 • SAT/IP",
+      "url": "/radio/track-03.mp3"
+    },
+    {
+      "step": 4,
+      "id": "track-04",
+      "title": "راديو سند -- البث المتواصل (المقطع 04)",
+      "meta": "بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية",
+      "freq": "SND-01 • SAT/IP",
+      "url": "/radio/track-04.mp3"
+    },
+    {
+      "step": 5,
+      "id": "live-stream",
+      "title": "راديو سند -- البث المباشر 24/7",
+      "meta": "بث مباشر متواصل عبر منظومة سند",
+      "freq": "SND-01 • LIVE",
+      "url": "/api/radio/stream?ch=snd-01"
+    }
+  ],
   "channels": [
-    "scope": "client-isolated",
-  "versi
-o  {
+    {
       "id": "snd-01",
       "code": "SND-01",
       "category": "sanad",
-صل عبر المنظومة",
-      "country":      "name": "راديو سند الرئيسي",
-      "sub": "بث رقمي / قمر صناعي • بث متو
-ا "INTL / YE",
+      "name": "راديو سند الرئيسي",
+      "sub": "بث رقمي / قمر صناعي • بث متواصل عبر المنظومة",
+      "country": "INTL / YE",
       "frequency": "بث رقمي / قمر صناعي معتمد",
       "partner": "منظومة سند",
       "partnerName": "منظومة سند",
-        "/radio/track      "active": true,
+      "active": true,
       "enabled": true,
       "mode": "sanad-loop-sequence",
       "urls": [
         "/radio/track-01.mp3",
--02.mp3",
+        "/radio/track-02.mp3",
         "/radio/track-03.mp3",
-name": "إذاعة القرآن الكريم ال        "/radio/track-04.mp3",
+        "/radio/track-04.mp3",
         "/api/radio/stream?ch=snd-01"
       ]
     },
@@ -29,22 +78,103 @@ name": "إذاعة القرآن الكريم ال        "/radio/track-04.mp3",
       "id": "qrn-02",
       "code": "QRN-02",
       "category": "quran",
-      
-"مباشرة",
+      "name": "إذاعة القرآن الكريم المباشرة",
       "sub": "بث مباشر متواصل • قناة متعاقد معها",
       "country": "INTL",
       "frequency": "بث مباشر / فضائي معتمد",
       "partner": "قناة متعاقد معها",
       "partnerName": "قناة متعاقد معها",
-dio/stream?ch=qrn-02"      "active": true,
+      "active": true,
       "enabled": true,
       "mode": "live-stream",
       "urls": [
         "https://n01.radiojar.com/8s5u5tpdtwzuv",
         "https://stream.radiojar.com/8s5u5tpdtwzuv",
-        "/api/r
-a
+        "/api/radio/stream?ch=qrn-02"
       ]
+    },
+    {
+      "id": "sanad-quran-makkah",
+      "code": "QRN-MKH",
+      "category": "quran",
+      "name": "إذاعة القرآن الكريم -- السعودية (مكة المكرمة)",
+      "sub": "موجات FM/MW حسب المنطقة • بث فضائي نايل سات / عربسات",
+      "country": "SA",
+      "frequency": "حسب المدينة والمنطقة (FM / MW) • فضائي نايل سات / عربسات",
+      "partner": "إذاعة القرآن الكريم -- السعودية",
+      "partnerName": "إذاعة القرآن الكريم -- السعودية",
+      "active": true,
+      "enabled": true,
+      "mode": "live-stream",
+      "urls": [
+        "/api/radio/stream?ch=quran-makkah"
+      ]
+    },
+    {
+      "id": "sanad-quran-cairo",
+      "code": "QRN-CAI",
+      "category": "quran",
+      "name": "إذاعة القرآن الكريم -- القاهرة",
+      "sub": "القاهرة الكبرى 98.2 FM • بث فضائي معتمد",
+      "country": "EG",
+      "frequency": "98.2 FM • بث فضائي معتمد",
+      "partner": "إذاعة القرآن الكريم -- مصر",
+      "partnerName": "إذاعة القرآن الكريم -- مصر",
+      "active": true,
+      "enabled": true,
+      "mode": "live-stream",
+      "urls": [
+        "/api/radio/stream?ch=quran-cairo"
+      ]
+    },
+    {
+      "id": "songs-arabic-english-station",
+      "code": "MUS-INTL",
+      "category": "music",
+      "name": "موجة الأغاني العربية والإنجليزية",
+      "sub": "بث متواصل للأغاني والمنوعات عبر النظام",
+      "country": "INTL",
+      "frequency": "بث متواصل عبر المنظومة",
+      "partner": "موجة الأغاني العربية والإنجليزية",
+      "partnerName": "موجة الأغاني العربية والإنجليزية",
+      "active": true,
+      "enabled": true,
+      "mode": "live-stream",
+      "urls": [
+        "/api/radio/stream?ch=songs-ar-en-live"
+      ]
+    }
+  ],
+  "contractedFrequencies": [
+    {
+      "partnerName": "منظومة سند",
+      "channelLabel": "راديو سند الرئيسي",
+      "country": "INTL / YE",
+      "frequency": "بث رقمي / قمر صناعي معتمد"
+    },
+    {
+      "partnerName": "قناة متعاقد معها",
+      "channelLabel": "إذاعة القرآن الكريم المباشرة",
+      "country": "INTL",
+      "frequency": "بث مباشر / فضائي معتمد"
+    },
+    {
+      "partnerName": "إذاعة القرآن الكريم -- السعودية",
+      "channelLabel": "مكة المكرمة / المنطقة الغربية",
+      "country": "SA",
+      "frequency": "حسب المدينة والمنطقة (FM / MW) • فضائي نايل سات / عربسات"
+    },
+    {
+      "partnerName": "إذاعة القرآن الكريم -- مصر",
+      "channelLabel": "القاهرة الكبرى",
+      "country": "EG",
+      "frequency": "98.2 FM • بث فضائي معتمد"
+    },
+    {
+      "partnerName": "موجة الأغاني العربية والإنجليزية",
+      "channelLabel": "بث منوعات عربي / إنجليزي",
+      "country": "INTL",
+      "frequency": "بث متواصل عبر المنظومة"
     }
   ]
 }

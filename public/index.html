@@ -109,17 +109,7 @@
     .btn-radio-stop.inactive { background: var(--danger-soft); color: var(--danger); }
     .led-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: currentColor; }
 
-    .main-view {
-      flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 12px;
-      touch-action: pan-y; will-change: transform, opacity;
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
-    }
-    .main-view.dragging { transition: none; }
-    .swipe-hint-banner {
-      display: none; align-items: center; justify-content: center; gap: 6px;
-      background: var(--accent); color: #ffffff; font-size: 12px; font-weight: 800;
-      padding: 5px 12px; border-radius: 999px; align-self: center; box-shadow: var(--shadow);
-    }
+    .main-view { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
     .card {
       background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
       border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
@@ -364,6 +354,21 @@
       { id: "sanad-edge-node", url: window.location.origin, role: "edge-node" }
     ];
 
+    function getOrCreateClientId() {
+      try {
+        let id = localStorage.getItem("sanad_client_id_v23");
+        if (!id) {
+          id = "cli_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+          localStorage.setItem("sanad_client_id_v23", id);
+        }
+        return id;
+      } catch (_) {
+        return "cli_local_session";
+      }
+    }
+
+    const CLIENT_ID = getOrCreateClientId();
+
     function normalizeNodeBase(raw) {
       if (!raw || typeof raw !== "string") return "";
       const clean = raw.trim().replace(/\/+$/, "");
@@ -376,6 +381,7 @@
       try {
         const mergedHeaders = {
           "X-Sanad-Client": "SANAD-OFFICIAL-SUITE",
+          "X-Sanad-Client-Id": CLIENT_ID,
           ...(options.headers || {})
         };
         return await fetch(url, { ...options, headers: mergedHeaders, signal: ctrl.signal });
@@ -385,7 +391,7 @@
     }
 
     function hasPaidCloudTier() {
-      return state.selectedTier && state.selectedTier !== "TIER_1";
+      return Boolean(state.selectedTier && state.selectedTier !== "TIER_1");
     }
 
     async function sanadMultiServerFetch(path, options = {}) {
@@ -415,53 +421,25 @@
       throw lastErr || new Error("Gateway unavailable");
     }
 
-    function issueClientCredentialsSystematically({ fullName, email, phone, countryCode, tierId, channel }) {
-      const tierSpec = TIER_SPECS[tierId] || TIER_SPECS.TIER_1;
-      const rawSeq = String(Math.floor(10000000 + Math.random() * 89999999));
-      const clientCode = `${tierSpec.prefix}-${countryCode || "YE"}-${rawSeq}`;
-      const otpCode = String(Math.floor(1000 + Math.random() * 9000));
-      const clientTarget = phone || email || clientCode;
-      return {
-        clientCode,
-        otpCode,
-        clientTarget,
-        tierId: tierSpec.id,
-        tierTitle: tierSpec.title,
-        channel: channel || "direct_channel",
-        subscriberName: (fullName && fullName.trim()) || "مستخدم سَنَد",
-        issuedAt: new Date().toISOString()
-      };
-    }
+    const TIER_SPECS = {
+      TIER_1: { id: "TIER_1", priceLabel: "$1", title: "الفئة 1 ($1)", prefix: "881", digitsLen: 8, roomCap: 0, cloudUpload: false, desc: "حفظ محلي مجاني على جهاز العميل + أرقام 8 أرقام تبدأ بـ 881." },
+      TIER_2_5: { id: "TIER_2_5", priceLabel: "$2.5", title: "الفئة 2.5 ($2.5)", prefix: "8825", digitsLen: 8, roomCap: 250, cloudUpload: true, desc: "أرقام 8 أرقام تبدأ بـ 8825 + سعة 250 عضواً + رفع سحابي مدفوع." },
+      TIER_5: { id: "TIER_5", priceLabel: "$5", title: "الفئة 5 ($5)", prefix: "88555", digitsLen: 8, roomCap: 500, cloudUpload: true, desc: "أرقام 8 أرقام تبدأ بـ 88555 + سعة 500 عضو + رفع سحابي مدفوع." },
+      TIER_10_VIP: { id: "TIER_10_VIP", priceLabel: "$10 VIP", title: "الفئة 10 VIP ($10)", prefix: "8888", digitsLen: 8, roomCap: 1000, cloudUpload: true, desc: "أرقام 8 أرقام مميزة تبدأ بـ 8888 + سعة 1000 عضو + رفع سحابي." }
+    };
 
-    function dispatchToClientTarget(packet) {
-      if (!hasPaidCloudTier()) return;
-      try {
-        if (wsInstance && wsInstance.readyState === WebSocket.OPEN) {
-          wsInstance.send(JSON.stringify({
-            type: "client_provision_dispatch",
-            target: packet.clientTarget,
-            clientCode: packet.clientCode,
-            otpCode: packet.otpCode,
-            tierId: packet.tierId,
-            channel: packet.channel
-          }));
-        }
-      } catch (_) {}
-
-      sanadMultiServerFetch("/api/auth/request-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: packet.clientTarget.includes("@") ? packet.clientTarget : "",
-          phone: !packet.clientTarget.includes("@") ? packet.clientTarget : "",
-          channel: packet.channel,
-          countryCode: state.countryCode,
-          tier: packet.tierId,
-          subscriberName: packet.subscriberName,
-          clientCode: packet.clientCode,
-          otpCode: packet.otpCode
-        })
-      }).catch(() => {});
+    function buildTierNumberLocal(tierId, existingList = []) {
+      const spec = TIER_SPECS[tierId] || TIER_SPECS.TIER_1;
+      const rem = Math.max(1, spec.digitsLen - spec.prefix.length);
+      const maxVal = Math.pow(10, rem) - 1;
+      const minVal = Math.pow(10, rem - 1);
+      const used = new Set(existingList.map(String));
+      for (let i = 0; i < 100; i++) {
+        const rand = Math.floor(minVal + Math.random() * (maxVal - minVal + 1));
+        const candidate = `${spec.prefix}${String(rand).padStart(rem, "0")}`;
+        if (!used.has(candidate)) return candidate;
+      }
+      return `${spec.prefix}${String(Date.now()).slice(-rem).padStart(rem, "0")}`;
     }
 
     const MUSNAD_ALPHABET = [
@@ -511,10 +489,10 @@
 • المضمون التاريخي والآثار: وثّقت نقوش المسند القوانين، عقود الري والسدود (مثل سد مأرب)، البعثات التجارية، والآثار العمرانية والزراعية.`;
 
     const FULL_INSTRUCTIONS_GUIDE = `دليل التعليمات الكامل لمنظومة سَنَد (من وإلى):
-1. الحفظ المحلي على جهاز كل عميل والرفع السحابي بالرسوم: تُحفظ الرسائل والأقسام والبطاقات والبيانات محلياً على جهاز كل عميل مجاناً وتظل متاحة عند انقطاع الإنترنت، بينما يُفعّل الرفع السحابي عند الاشتراك في الباقات السحابية المدفوعة ($2، $2.5، $5، $10 VIP).
-2. السكرتارية الرسمية والمستندات: متاحة في قسم (الأعمال والرحلات) لتحرير الرسائل والمذكرات والخطابات الرسمية وتصديرها بصيغة وورد (.doc) أو طباعتها بصياغة رسمية موحدة.
-3. الغرف المغلقة: تُدار الغرف المغلقة بسعة متوازنة 250 عضواً وحتى 1000 عضو في الفئات العليا، مع إمكانية التفعيل عبر رمز التحقق للبريد الإلكتروني وتخصيص الرد الآلي ومتابعة طلبات الدعم.
-4. البطاقة والرمز والكود: عند إصدار البطاقة من قسم الفئات والشرائح تظهر البطاقة الرسمية من سَنَد متضمنة الاسم والرقم والكود، مع مهلة 5 دقائق للرمز وفي حال انتهاء المدة تُتاح محاولة ثانية لمدة 5 دقائق إضافية بإرسال كود جديد.
+1. نطاق تصفير الأرقام: تصفير الأرقام في واجهة العميل يخص أرقام حسابك وجهازك فقط دون المساس بأرقام بقية المستخدمين؛ أما التصفير الإداري العام على الخادم فمحمي بصلاحية إدارية عليا.
+2. الحفظ المحلي على جهاز كل عميل والرفع السحابي بالرسوم: تُحفظ الرسائل والأقسام والبطاقات والبيانات محلياً على جهاز كل عميل مجاناً وتظل متاحة عند انقطاع الإنترنت، بينما يُفعّل الرفع السحابي عند الاشتراك في الباقات السحابية المدفوعة ($2.5، $5، $10 VIP).
+3. السكرتارية الرسمية والمستندات: متاحة في قسم (الأعمال والرحلات) لتحرير الرسائل والمذكرات والخطابات الرسمية وتصديرها بصيغة وورد (.doc) أو طباعتها بصياغة رسمية موحدة.
+4. الغرف المغلقة: تُدار الغرف المغلقة بسعة متوازنة 250 عضواً وحتى 1000 عضو في الفئات العليا، مع إمكانية التفعيل عبر رمز التحقق وتخصيص الرد الآلي ومتابعة طلبات الدعم.
 5. طلبات المنزل والأسرة: متاحة في قسم (الإعدادات) لإرسال طلبات المنزل والأسرة للزوج بوضوح وحفظها وتحديث حالتها.`;
 
     function escapeHtml(val) {
@@ -551,7 +529,6 @@
         addItemBtn: "إضافة صنف للمخزون",
         secretariatTitle: "السكرتارية الرسمية وتحرير المراسلات والمذكرات",
         secretariatDesc: "تحرير المراسلات والمذكرات والخطابات الرسمية وتصديرها بصيغة وورد (.doc) أو طباعتها بصياغة مؤسسية موحدة.",
-        secDocTypeLabel: "تصنيف الوثيقة الرسمية",
         secMsgKind: "مراسلة رسمية",
         secMemoKind: "مذكرة رسمية",
         secReportKind: "خطاب / إفادة رسمية",
@@ -562,7 +539,7 @@
         secSaveBtn: "حفظ في السجل المحلي",
         secExportWordBtn: "تصدير مستند وورد (.doc)",
         secPrintBtn: "طباعة / حفظ رسمي",
-        cloudUploadNotice: "الحفظ الافتراضي محفوظ محلياً على جهاز العميل مجاناً؛ الرفع السحابي متاح للباقات السحابية المدفوعة ($2 فأعلى) برسوم الباقة.",
+        cloudUploadNotice: "الحفظ الافتراضي محفوظ محلياً على جهاز العميل مجاناً؛ الرفع السحابي متاح للباقات المدفوعة ($2.5 فأعلى) برسوم الباقة.",
         householdSettingsTitle: "إعدادات المنزل والأسرة (إرسال الطلبات للزوج)",
         householdSettingsDesc: "تخصيص وإرسال طلبات الأسرة والمنزل للزوج ومتابعة حالتها مباشرة من الإعدادات.",
         husbandNamePh: "اسم الزوج أو معرّفه (مثال: الزوج)",
@@ -597,7 +574,7 @@
         mobNotesPh: "ملاحظات الرحلة أو العمرة أو التوصيل",
         mobSendBtn: "تأكيد وحفظ الطلب",
         faxTitle: "المراسلات والوثائق الرسمية",
-        faxToPh: "معرّف الجهة المستلمة (مثال: SN1-...)",
+        faxToPh: "معرّف الجهة المستلمة (مثال: 881...)",
         faxSubjectPh: "موضوع المراسلة",
         faxFilePh: "اسم الملف أو الوثيقة",
         faxSendBtn: "إرسال الوثيقة",
@@ -637,10 +614,10 @@
         musnadHeritageBtn: "نبذة الحضارة اليمنية القديمة",
         musnadTableBtn: "جدول حروف المسند",
         musnadAlphabetTitle: "جدول حروف المسند للطلاب",
-        docLegalNote: "يتم الحفظ الافتراضي داخل جهاز كل عميل مجاناً، ويُفعّل الرفع السحابي للباقات السحابية المدفوعة ($2 فأعلى) برسوم الباقة. المنظومة أداة توثيق ومحاسبة إلكترونية وليست وسيطاً مالياً يحتجز الأموال.",
+        docLegalNote: "يتم الحفظ الافتراضي داخل جهاز كل عميل مجاناً، ويُفعّل الرفع السحابي للباقات المدفوعة ($2.5 فأعلى) برسوم الباقة. المنظومة أداة توثيق ومحاسبة إلكترونية وليست وسيطاً مالياً يحتجز الأموال.",
         aiDocPromptPh: "صياغة ذكية: مثل فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150 أو توريد بضاعة",
         docAmountPh: "المبلغ أو القيمة (مثال: 500)",
-        docIssuerPh: "الجهة المصدرة / الصندوق (مثال: SND-100-8821)",
+        docIssuerPh: "الجهة المصدرة / الصندوق (مثال: 88100001)",
         docCounterPh: "الجهة المقابلة / العميل (مثال: مؤسسة الأفق)",
         docCurrencyPh: "العملة (USD / SAR / EUR)",
         docIncotermPh: "المرجع / البيان / شرط التسليم",
@@ -659,10 +636,10 @@
         themeDark: "ليلي",
         simTitle: "الشريحة والهوية الرقمية وتوليد الأرقام",
         genCodeBtn: "توليد وإصدار البطاقة",
-        resetNumbersBtn: "تصفير بيانات الأرقام الموجودة",
+        resetNumbersBtn: "تصفير أرقامي وإصدار رقم جديد",
+        resetScopeNote: "تنبيه أمني: تصفير الأرقام هنا يخص أرقام حسابك وجهازك فقط ولا يصفّر أرقام بقية المستخدمين في المنظومة.",
         diagTitle: "فحص شامل للاتصالات والمنظومة",
         runDiagBtn: "إجراء فحص شامل الآن",
-        weatherPrayerTitle: "الطقس ومواقيت الصلاة",
         supportTitle: "الدعم والمساعدة",
         instructionsTitle: "التعليمات الكاملة للمنظومة",
         openInstructionsFromSettings: "فتح التعليمات الكاملة",
@@ -670,14 +647,14 @@
         groupPlaceholder: "اكتب رسالة للمجموعة أو القناة...",
         aiPlaceholder: "اسأل سَنَد الذكي أو الصق نصاً للتحليل والترتيب والتلخيص...",
         tiersBannerTitle: "باقات سَنَد — حفظ محلي مجاني على جهاز العميل ورفع سحابي برسوم فئوية واضحة",
-        tiersBannerDesc: "الحفظ المحلي على جهاز العميل متاح دائماً حتى بدون إنترنت، بينما يُفعّل الرفع السحابي وتوسيع السعات برسوم الباقات ($2، $2.5، $5، $10 VIP).",
+        tiersBannerDesc: "الحفظ المحلي على جهاز العميل متاح دائماً حتى بدون إنترنت، بينما يُفعّل الرفع السحابي وتوسيع السعات برسوم الباقات ($1، $2.5، $5، $10 VIP).",
         roomMonitorTitle: "مراقب نظام الغرف وإدارة الملكية المنضبطة",
         roomMonitorDesc: "السعة الهندسية المثالية للغرف المغلقة في الشبكات الخفيفة والمتوسطة هي 250 عضواً لتوازن زمن الاستجابة والتشفير، مع إمكانية التوسع حتى 1000 عضو في الفئات العليا ومنح ملكية الغرفة المنضبطة للمشترك المؤهل.",
         claimRoomBtn: "تفعيل غرفة مملوكة ومنضبطة",
         contactsTitle: "جهات الاتصال وحفظ الأرقام",
         contactsDesc: "احفظ أرقامك وأسماءك على جهازك واستوردها من الجوال أو الملفات مباشرة للوصول السريع.",
         cntNamePh: "اسم جهة الاتصال",
-        cntPhonePh: "رقم الهاتف أو المعرّف (مثال: +967... أو SN1-...)",
+        cntPhonePh: "رقم الهاتف أو المعرّف (مثال: +967... أو 881...)",
         cntSaveBtn: "حفظ الرقم والاسم",
         cntImportBtn: "رفع / استيراد من الجوال أو ملف",
         tabs: {
@@ -711,7 +688,6 @@
         addItemBtn: "Add Inventory Item",
         secretariatTitle: "Official Secretariat & Formal Correspondence",
         secretariatDesc: "Draft official correspondence and memos and export as Word (.doc) or print with formal institutional layout.",
-        secDocTypeLabel: "Official Document Classification",
         secMsgKind: "Official Correspondence",
         secMemoKind: "Official Memorandum",
         secReportKind: "Official Letter / Statement",
@@ -722,7 +698,7 @@
         secSaveBtn: "Save to Local Vault",
         secExportWordBtn: "Export Word (.doc)",
         secPrintBtn: "Print / Official Copy",
-        cloudUploadNotice: "Default storage is saved locally on each client device for free; cloud upload is available on paid cloud tiers ($2+) for a tier fee.",
+        cloudUploadNotice: "Default storage is saved locally on each client device for free; cloud upload is available on paid cloud tiers ($2.5+) for a tier fee.",
         householdSettingsTitle: "Household & Family Requests (To Husband)",
         householdSettingsDesc: "Configure and send household and family requests to the husband directly from Settings.",
         husbandNamePh: "Husband Name or ID",
@@ -757,7 +733,7 @@
         mobNotesPh: "Trip, Umrah, or delivery notes",
         mobSendBtn: "Confirm & Save Request",
         faxTitle: "Official Documents & Dispatch",
-        faxToPh: "Recipient ID (e.g., SN1-...)",
+        faxToPh: "Recipient ID (e.g., 881...)",
         faxSubjectPh: "Subject",
         faxFilePh: "File or Document Name",
         faxSendBtn: "Send Document",
@@ -797,10 +773,10 @@
         musnadHeritageBtn: "Ancient Yemeni Heritage",
         musnadTableBtn: "Musnad Alphabet Table",
         musnadAlphabetTitle: "Student Musnad Alphabet Chart",
-        docLegalNote: "Default storage stays on each client device for free; cloud upload requires a paid cloud tier ($2+).",
+        docLegalNote: "Default storage stays on each client device for free; cloud upload requires a paid cloud tier ($2.5+).",
         aiDocPromptPh: "Smart fill: e.g., Invoice 1200, Receipt 400, Voucher 150, or Stock",
         docAmountPh: "Amount / Value (e.g., 500)",
-        docIssuerPh: "Issuing Entity / Treasury (e.g., SND-100-8821)",
+        docIssuerPh: "Issuing Entity / Treasury (e.g., 88100001)",
         docCounterPh: "Counterparty / Client",
         docCurrencyPh: "Currency (USD / SAR / EUR)",
         docIncotermPh: "Reference / Movement / Terms",
@@ -819,10 +795,10 @@
         themeDark: "Dark",
         simTitle: "SIM, Digital Identity & Official Card",
         genCodeBtn: "Generate & Issue Official Card",
-        resetNumbersBtn: "Reset Existing Numbers Data",
+        resetNumbersBtn: "Reset My Numbers & Issue New",
+        resetScopeNote: "Security note: Resetting here affects only your own client account/device numbers and never wipes other users' numbers.",
         diagTitle: "Full Connectivity & System Diagnostics",
         runDiagBtn: "Run Full Diagnostics",
-        weatherPrayerTitle: "Weather & Prayer Times",
         supportTitle: "Support & Help",
         instructionsTitle: "Complete System Instructions",
         openInstructionsFromSettings: "Open Full Instructions",
@@ -830,7 +806,7 @@
         groupPlaceholder: "Write a message to the group or channel...",
         aiPlaceholder: "Ask Sanad AI or paste text to analyze, summarize, and structure...",
         tiersBannerTitle: "SANAD Tiers — Free Client Device Vault & Paid Cloud Upload Tiers",
-        tiersBannerDesc: "Local device storage works offline; cloud upload and room capacity scale by paid tier ($2, $2.5, $5, $10 VIP).",
+        tiersBannerDesc: "Local device storage works offline; cloud upload and room capacity scale by paid tier ($1, $2.5, $5, $10 VIP).",
         roomMonitorTitle: "Room System Monitor & Governed Room Ownership",
         roomMonitorDesc: "Balanced room capacity for low/medium networks is 250 members, scaling up to 1000 in higher tiers.",
         claimRoomBtn: "Activate Governed Owned Room",
@@ -1010,14 +986,6 @@
       { code: "AU", name: "أستراليا", dial: "+61" }
     ];
 
-    const TIER_SPECS = {
-      TIER_1: { id: "TIER_1", priceLabel: "$1", title: "الفئة 1 ($1)", prefix: "SN1", roomCap: 0, cloudUpload: false, desc: "حفظ محلي مجاني على جهاز العميل + مراسلات ومجموعات وقنوات أساسية." },
-      TIER_2: { id: "TIER_2", priceLabel: "$2", title: "الفئة 2 ($2)", prefix: "SN2", roomCap: 150, cloudUpload: true, desc: "حفظ محلي + رفع سحابي مدفوع برسوم الفئة + غرف حتى 150 عضواً." },
-      TIER_2_5: { id: "TIER_2_5", priceLabel: "$2.5", title: "الفئة 2.5 ($2.5)", prefix: "SN25", roomCap: 250, cloudUpload: true, desc: "سعة متوازنة 250 عضواً ورفع سحابي مدفوع وأولوية جيدة." },
-      TIER_5: { id: "TIER_5", priceLabel: "$5", title: "الفئة 5 ($5)", prefix: "SN50", roomCap: 500, cloudUpload: true, desc: "غرف حتى 500 عضو وأدوات أعمال وتقارير متقدمة + رفع سحابي." },
-      TIER_10_VIP: { id: "TIER_10_VIP", priceLabel: "$10 VIP", title: "الفئة 10 VIP ($10)", prefix: "SNVIP", roomCap: 1000, cloudUpload: true, desc: "غرف حتى 1000 عضو وملكية غرفة منضبطة وأولوية قصوى + رفع سحابي." }
-    };
-
     const ALL_SECTION_IDS = [
       "messages",
       "contacts",
@@ -1038,7 +1006,7 @@
 
     function loadSavedDockIds() {
       try {
-        const raw = localStorage.getItem("sanad_dock_ids_v22");
+        const raw = localStorage.getItem("sanad_dock_ids_v23");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length >= 2) {
@@ -1054,7 +1022,7 @@
         docId: "SND-INV-2026-0001",
         docType: "INVOICE",
         isProvisional: false,
-        issuerId: "الصندوق الرئيسي • SND-100-8821",
+        issuerId: "الصندوق الرئيسي • 88100001",
         counterpartyId: "الجهة المقابلة: مؤسسة الأفق",
         currency: "USD",
         incoterm: "حركة مبيعات • FOB",
@@ -1072,7 +1040,7 @@
         docId: "SND-RCV-2026-0001",
         docType: "RECEIPT_VOUCHER",
         isProvisional: false,
-        issuerId: "الصندوق الرئيسي • SND-100-8821",
+        issuerId: "الصندوق الرئيسي • 88100001",
         counterpartyId: "الجهة المقابلة: مؤسسة الأفق",
         currency: "USD",
         incoterm: "سند قبض وتوريد إلى الصندوق",
@@ -1092,8 +1060,8 @@
       activeNodeUrl: "https://my-server-t0s5.onrender.com",
       activeTab: "messages",
       dockIds: loadSavedDockIds(),
-      lang: localStorage.getItem("sanad_lang_v22") || "ar",
-      themeMode: localStorage.getItem("sanad_theme_mode_v22") || "auto",
+      lang: localStorage.getItem("sanad_lang_v23") || "ar",
+      themeMode: localStorage.getItem("sanad_theme_mode_v23") || "auto",
       radioPlaying: false,
       radioTrackIndex: 0,
       radioContinuousTone: true,
@@ -1103,16 +1071,16 @@
       selectedTier: "TIER_1",
       countryCode: "YE",
       activeCard: {
-        cardNumber: "SN1-YE-88142910",
-        cardCode: "SND-8814",
+        cardNumber: "88100001",
+        cardCode: "1001",
         tier: "TIER_1",
         countryCode: "YE",
         subscriberName: "مستخدم سَنَد"
       },
-      savedCards: ["SN1-YE-88142910", "SNVIP-SA-88881234"],
+      savedCards: ["88100001"],
       contacts: [
         { id: "cnt-auto-1", name: "الزوج", phoneOrId: "+967770000000" },
-        { id: "cnt-auto-2", name: "مكتب المتابعة", phoneOrId: "SN2-YE-44210987" }
+        { id: "cnt-auto-2", name: "مكتب المتابعة", phoneOrId: "88250001" }
       ],
       showHeritageBrief: false,
       showMusnadTable: false,
@@ -1203,11 +1171,10 @@
       educationNotes: [],
       docFaxes: [],
       mobilityBookings: [],
-      agroPrayer: null,
       otpRemainingSec: 300,
       otpAttemptNumber: 1,
       ledgerDocs: DEFAULT_DOCS,
-      lastGeneratedCode: "SND-8814",
+      lastGeneratedCode: "1001",
       diagnosticsReport: []
     };
 
@@ -1323,10 +1290,10 @@
 
     function savePersistentState() {
       try {
-        localStorage.setItem("sanad_lang_v22", state.lang);
-        localStorage.setItem("sanad_theme_mode_v22", state.themeMode);
-        localStorage.setItem("sanad_dock_ids_v22", JSON.stringify(state.dockIds));
-        localStorage.setItem("sanad_state_v22", JSON.stringify({
+        localStorage.setItem("sanad_lang_v23", state.lang);
+        localStorage.setItem("sanad_theme_mode_v23", state.themeMode);
+        localStorage.setItem("sanad_dock_ids_v23", JSON.stringify(state.dockIds));
+        localStorage.setItem("sanad_state_v23", JSON.stringify({
           messages: state.messages.slice(-200),
           contacts: state.contacts,
           ledgerDocs: state.ledgerDocs,
@@ -1358,7 +1325,7 @@
 
     function loadPersistentState() {
       try {
-        const raw = localStorage.getItem("sanad_state_v22");
+        const raw = localStorage.getItem("sanad_state_v23");
         if (!raw) return;
         normalizeLoadedState(JSON.parse(raw));
       } catch (_) {}
@@ -1759,9 +1726,10 @@
       if (entered && state.lastGeneratedCode && entered !== state.lastGeneratedCode) {
         return showToast("رمز التحقق غير مطابق");
       }
-      const cardNum = generateNumberCode();
+      const cardNum = state.activeCard ? state.activeCard.cardNumber : buildTierNumberLocal(state.selectedTier, state.savedCards);
       const resEl = document.getElementById("subResult");
-      if (resEl) resEl.textContent = `تم تأكيد وإصدار البطاقة: ${cardNum}`;
+      if (resEl) resEl.textContent = `تم تأكيد البطاقة: ${cardNum}`;
+      showToast(`تم تأكيد البطاقة: ${cardNum}`);
     }
 
     function collectRadioPlaylist() {
@@ -2019,56 +1987,92 @@
       showToast("تم تسجيل طلب الدعم محلياً");
     }
 
-    function generateNumberCode() {
-      const fullName = (document.getElementById("fullNameInput") && document.getElementById("fullNameInput").value.trim()) || "";
+    async function generateNumberCode() {
+      const fullName = (document.getElementById("fullNameInput") && document.getElementById("fullNameInput").value.trim()) || "مستخدم سَنَد";
       const phone = (document.getElementById("subPhone") && document.getElementById("subPhone").value.trim()) || "";
       const email = (document.getElementById("subEmail") && document.getElementById("subEmail").value.trim()) || "";
       const channel = (document.getElementById("otpDeliveryMethod") && document.getElementById("otpDeliveryMethod").value) || "direct_channel";
 
-      const packet = issueClientCredentialsSystematically({
-        fullName,
-        email,
-        phone,
-        countryCode: state.countryCode,
-        tierId: state.selectedTier,
-        channel
-      });
+      let cardNum = buildTierNumberLocal(state.selectedTier, state.savedCards);
+      let otpCode = String(Math.floor(1000 + Math.random() * 9000));
+
+      try {
+        const res = await sanadMultiServerFetch("/api/numbers/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tier: state.selectedTier,
+            countryCode: state.countryCode,
+            subscriberName: fullName,
+            phone,
+            email,
+            channel
+          })
+        });
+        if (res && res.ok) {
+          const data = await res.json();
+          if (data && data.number) cardNum = data.number;
+          if (data && data.otpCode) otpCode = data.otpCode;
+        }
+      } catch (_) {}
 
       state.activeCard = {
-        cardNumber: packet.clientCode,
-        cardCode: packet.otpCode,
-        tier: packet.tierId,
+        cardNumber: cardNum,
+        cardCode: otpCode,
+        tier: state.selectedTier,
         countryCode: state.countryCode,
-        subscriberName: packet.subscriberName
+        subscriberName: fullName
       };
-      state.lastGeneratedCode = packet.otpCode;
-      if (!state.savedCards.includes(packet.clientCode)) state.savedCards.unshift(packet.clientCode);
+      state.lastGeneratedCode = otpCode;
+      if (!state.savedCards.includes(cardNum)) state.savedCards.unshift(cardNum);
+      autoRegisterContact(fullName, cardNum);
 
-      dispatchToClientTarget(packet);
-      autoRegisterContact(packet.subscriberName, packet.clientCode);
       state.connected = true;
       applySignalUI();
       savePersistentState();
       renderView();
-      showToast(`تم إصدار البطاقة: ${packet.clientCode}`);
-      return packet.clientCode;
+      showToast(`تم إصدار الرقم: ${cardNum}`);
+      return cardNum;
     }
 
-    function resetNumbersData() {
-      const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
-      const freshDefault = `${tierSpec.prefix}-${state.countryCode}-10000001`;
-      state.savedCards = [freshDefault];
-      state.lastGeneratedCode = "1001";
+    // تصفير أرقام حساب المستخدم الحالي فقط وإصدار رقم جديد له دون المساس بالآخرين
+    async function resetNumbersData() {
+      const fullName = (document.getElementById("fullNameInput") && document.getElementById("fullNameInput").value.trim())
+        || (state.activeCard && state.activeCard.subscriberName)
+        || "مستخدم سَنَد";
+
+      let freshNumber = buildTierNumberLocal(state.selectedTier, []);
+      let freshOtp = String(Math.floor(1000 + Math.random() * 9000));
+
+      try {
+        const res = await sanadMultiServerFetch("/api/numbers/reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tier: state.selectedTier,
+            countryCode: state.countryCode,
+            subscriberName: fullName
+          })
+        });
+        if (res && res.ok) {
+          const data = await res.json();
+          if (data && data.number) freshNumber = data.number;
+          if (data && data.otpCode) freshOtp = data.otpCode;
+        }
+      } catch (_) {}
+
+      state.savedCards = [freshNumber];
+      state.lastGeneratedCode = freshOtp;
       state.activeCard = {
-        cardNumber: freshDefault,
-        cardCode: "1001",
+        cardNumber: freshNumber,
+        cardCode: freshOtp,
         tier: state.selectedTier,
         countryCode: state.countryCode,
-        subscriberName: "مستخدم سَنَد"
+        subscriberName: fullName
       };
       savePersistentState();
       renderView();
-      showToast("تم التصفير");
+      showToast(`تم تصفير أرقامك وإصدار: ${freshNumber}`);
     }
 
     async function runFullDiagnostics() {
@@ -2087,7 +2091,7 @@
       let serverOk = false;
       if (navigator.onLine) {
         try {
-          const res = await sanadMultiServerFetch("/api/state", { method: "GET", cache: "no-store" });
+          const res = await sanadMultiServerFetch("/api/health", { method: "GET", cache: "no-store" });
           serverOk = Boolean(res && res.ok);
         } catch (_) {
           serverOk = false;
@@ -2267,7 +2271,7 @@
         else docTypeEl.value = "INVOICE";
       }
       if (amountEl) amountEl.value = amountMatch ? amountMatch[1] : "750";
-      if (counterEl && !counterEl.value.trim()) counterEl.value = "الجهة المقابلة • SND-204-5519";
+      if (counterEl && !counterEl.value.trim()) counterEl.value = "الجهة المقابلة • 88250002";
       if (currEl) {
         if (prompt.includes("ريال") || prompt.toUpperCase().includes("SAR")) currEl.value = "SAR";
         else if (prompt.includes("يورو") || prompt.toUpperCase().includes("EUR")) currEl.value = "EUR";
@@ -2365,7 +2369,7 @@
         docId: `SND-ORD-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
         docType: "ORDER_DISPATCH",
         isProvisional: false,
-        issuerId: state.activeCard ? state.activeCard.cardNumber : "الصندوق • SND-BUYER-01",
+        issuerId: state.activeCard ? state.activeCard.cardNumber : "الصندوق • 88100001",
         counterpartyId: `الجهة المقابلة / المورد: ${prod.seller}`,
         currency: prod.currency || "USD",
         incoterm: `طلب شراء: ${prod.title} (عمولة ${rate}% = ${commVal.toFixed(2)} ${prod.currency})`,
@@ -2634,12 +2638,12 @@
       if (amount <= 0) return showToast("0.00");
 
       const isVoucherPaid = docType === "RECEIPT_VOUCHER" || docType === "PAYMENT_VOUCHER";
-      const counterName = (counterEl && counterEl.value.trim()) || "الجهة المقابلة • SND-204-5519";
+      const counterName = (counterEl && counterEl.value.trim()) || "الجهة المقابلة • 88250002";
       const doc = normalizeDocRecord({
         docId: `SND-DOC-${String(state.ledgerDocs.length + 1).padStart(4, "0")}`,
         docType,
         isProvisional,
-        issuerId: (issuerEl && issuerEl.value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "الصندوق الرئيسي • SND-100-8821"),
+        issuerId: (issuerEl && issuerEl.value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "الصندوق الرئيسي • 88100001"),
         counterpartyId: counterName,
         currency: ((currEl && currEl.value.trim()) || "USD").toUpperCase(),
         incoterm: (incoEl && incoEl.value.trim()) || "حركة الصندوق • FOB",
@@ -2947,10 +2951,9 @@
       const view = document.getElementById("mainView");
       if (!view) return;
       const country = getCountryObj(state.countryCode);
-      const hintHtml = `<div class="swipe-hint-banner" id="swipeHintBanner"></div>`;
 
       if (state.activeTab === "contacts") {
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("contactsTitle"))}</span>
@@ -2988,7 +2991,7 @@
       }
 
       if (state.activeTab === "instructions") {
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("instructionsTitle"))}</span>
@@ -3004,7 +3007,7 @@
       if (state.activeTab === "education") {
         const levels = ["basic", "prep", "secondary", "university", "research"];
         const musnadConverted = toMusnadScript(state.musnadInputText);
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("eduTitle"))}</span>
@@ -3069,7 +3072,7 @@
 
       if (state.activeTab === "accounting_docs") {
         const acc = computeAccountingSummary();
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("accounting_docs"))}</span>
@@ -3092,7 +3095,7 @@
                 <option value="PROFORMA_INVOICE">${escapeHtml(translateDocType("PROFORMA_INVOICE"))}</option>
               </select>
               <input id="docAmountInput" type="number" step="0.01" placeholder="${escapeHtml(tr("docAmountPh"))}" />
-              <input id="docIssuerInput" type="text" value="${escapeHtml(state.activeCard ? state.activeCard.cardNumber : "الصندوق الرئيسي • SND-100-8821")}" placeholder="${escapeHtml(tr("docIssuerPh"))}" />
+              <input id="docIssuerInput" type="text" value="${escapeHtml(state.activeCard ? state.activeCard.cardNumber : "الصندوق الرئيسي • 88100001")}" placeholder="${escapeHtml(tr("docIssuerPh"))}" />
               <input id="docCounterInput" type="text" placeholder="${escapeHtml(tr("docCounterPh"))}" />
               <input id="docCurrencyInput" type="text" value="USD" placeholder="${escapeHtml(tr("docCurrencyPh"))}" />
               <input id="docIncotermInput" type="text" placeholder="${escapeHtml(tr("docIncotermPh"))}" />
@@ -3172,7 +3175,7 @@
         const medDeptCodes = ["general", "pediatrics", "women", "nutrition", "urgent"];
         const currentDeptLabel = translateMedDept(state.activeMedicalDeptCode);
 
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("consultations"))}</span>
@@ -3221,7 +3224,7 @@
       }
 
       if (state.activeTab === "business") {
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("secretariatTitle"))}</span>
@@ -3343,12 +3346,12 @@
       }
 
       if (state.activeTab === "subscription") {
-        const cardNum = (state.activeCard && state.activeCard.cardNumber) || "SN1-YE-88142910";
-        const cardCode = (state.activeCard && state.activeCard.cardCode) || state.lastGeneratedCode || "SND-8814";
+        const cardNum = (state.activeCard && state.activeCard.cardNumber) || "88100001";
+        const cardCode = (state.activeCard && state.activeCard.cardCode) || state.lastGeneratedCode || "1001";
         const cardName = (state.activeCard && state.activeCard.subscriberName) || "مستخدم سَنَد";
         const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
 
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="promo-banner">
             <div style="font-weight:800;font-size:14.5px;">${escapeHtml(tr("tiersBannerTitle"))}</div>
             <div class="muted" style="margin-top:4px;">${escapeHtml(tr("tiersBannerDesc"))}</div>
@@ -3360,9 +3363,9 @@
               <span class="badge gold">${escapeHtml(tierSpec.title)}</span>
             </div>
             <div class="selectable-text"><strong>الاسم:</strong> ${escapeHtml(cardName)}</div>
-            <div class="selectable-text"><strong>الرقم:</strong> ${escapeHtml(cardNum)}</div>
+            <div class="selectable-text"><strong>الرقم (8 أرقام):</strong> ${escapeHtml(cardNum)}</div>
             <div class="selectable-text"><strong>الكود:</strong> ${escapeHtml(cardCode)}</div>
-            <div class="muted"><strong>التخزين:</strong> ${escapeHtml(tierSpec.cloudUpload ? "حفظ محلي + رفع سحابي مفعّل" : "حفظ محلي مجاني على الجهاز (الرفع السحابي لباقات $2 فأعلى)")}</div>
+            <div class="muted"><strong>التخزين:</strong> ${escapeHtml(tierSpec.cloudUpload ? "حفظ محلي + رفع سحابي مفعّل" : "حفظ محلي مجاني على الجهاز (الرفع السحابي لباقات $2.5 فأعلى)")}</div>
           </div>
 
           <div class="card">
@@ -3370,6 +3373,7 @@
               <span>${escapeHtml(tabLabel("subscription"))}</span>
               <span class="badge gold" id="otpTimerLabel">05:00 • محاولة ${state.otpAttemptNumber}/2</span>
             </div>
+            <div class="legal-note">${escapeHtml(tr("resetScopeNote"))}</div>
             <input id="fullNameInput" type="text" placeholder="الاسم (اختياري — ليس شرطاً أن يكون رباعياً)" />
             <div class="grid-2">
               <select id="countrySelect" onchange="state.countryCode=this.value;savePersistentState();renderView();">
@@ -3404,7 +3408,7 @@
 
       if (state.activeTab === "messages") {
         const msgs = state.messages.filter((m) => m.threadId === "general");
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("messages"))}</span>
@@ -3424,7 +3428,7 @@
 
       if (state.activeTab === "groups") {
         const gMsgs = state.messages.filter((m) => m.threadId === "groups");
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("groups"))}</span>
@@ -3451,7 +3455,7 @@
       if (state.activeTab === "closed_rooms") {
         const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
         const optimalCap = tierSpec.roomCap > 0 ? tierSpec.roomCap : 250;
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("roomMonitorTitle"))}</span>
@@ -3518,13 +3522,13 @@
 
       if (state.activeTab === "calls") {
         const isVideo = state.callKind === "video";
-        const targetVal = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "SN1-YE-88142910");
+        const targetVal = (document.getElementById("callTarget") && document.getElementById("callTarget").value.trim()) || (state.activeCard ? state.activeCard.cardNumber : "88100001");
         const showStage = isVideo && state.callActive;
         const recBadgeText = state.callRecordingActive
           ? `${tr("stopRecordBtn")} (${String(Math.floor(state.callRecordedSeconds / 60)).padStart(2, "0")}:${String(state.callRecordedSeconds % 60).padStart(2, "0")})`
           : tr("recordCallBtn");
 
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("calls"))}</span>
@@ -3554,7 +3558,7 @@
               </button>
             </div>
 
-            <input id="callTarget" type="text" value="${escapeHtml(targetVal)}" placeholder="SN1-YE-88142910" />
+            <input id="callTarget" type="text" value="${escapeHtml(targetVal)}" placeholder="88100001" />
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn-primary" onclick="sendCallSignal('start')">${escapeHtml(tr("startCallBtn"))}</button>
@@ -3594,7 +3598,7 @@
       }
 
       if (state.activeTab === "sanad_ai") {
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tabLabel("sanad_ai"))}</span><span class="badge gold">AI</span></div>
             <div id="sanadAiOutput" class="msg-item muted selectable-text">${escapeHtml(tabLabel("sanad_ai"))}</div>
@@ -3607,7 +3611,7 @@
       if (state.activeTab === "settings") {
         const currentCardNum = state.activeCard ? state.activeCard.cardNumber : "SANAD";
         const activeCountry = state.activeCard ? state.activeCard.countryCode : country.code;
-        view.innerHTML = hintHtml + `
+        view.innerHTML = `
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("householdSettingsTitle"))}</span>
@@ -3735,8 +3739,10 @@
               <span class="badge gold">${escapeHtml(currentCardNum)}</span>
             </div>
             <div class="muted">${escapeHtml(activeCountry)} • ${escapeHtml((state.activeCard && state.activeCard.subscriberName) || "مستخدم سَنَد")}</div>
+            <div class="legal-note">${escapeHtml(tr("resetScopeNote"))}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn-primary" onclick="openSection('subscription')">${escapeHtml(tabLabel("subscription"))}</button>
+              <button type="button" class="btn-danger" onclick="resetNumbersData()">${escapeHtml(tr("resetNumbersBtn"))}</button>
               <button type="button" class="btn-secondary" onclick="setVisibilityMode('online')">${escapeHtml(tr("online"))}</button>
               <button type="button" class="btn-secondary" onclick="setVisibilityMode('stealth')">${escapeHtml(tr("stealth"))}</button>
               <button type="button" class="btn-secondary" onclick="setVisibilityMode('offline')">${escapeHtml(tr("offline"))}</button>

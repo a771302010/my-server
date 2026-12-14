@@ -1,79 +1,117 @@
-<!doctype html><html lang="ar" dir="rtl">
--8" /><head>
-  <meta charset="ut
-f
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-c1d34;
-      --card: #122846;
-      --border: rg  <title>راديو سند الدولي -- SANAD RADIO</title>
+  <title>راديو سند الدولي -- SANAD RADIO</title>
   <style>
     :root {
       --bg: #071222;
-      --panel: #
-0ba(34, 211, 238, 0.28);
+      --panel: #0c1d34;
+      --card: #122846;
+      --border: rgba(34, 211, 238, 0.28);
       --cyan: #06b6d4;
       --cyan-bright: #22d3ee;
       --cyan-glow: #67e8f9;
       --gold: #f59e0b;
       --ok: #15803d;
       --danger: #dc2626;
-     width: 100%;
-          --text: #f8fafc;
+      --text: #f8fafc;
       --muted: #94a3b8;
     }
-    *, *::before, *::after { box-sizing: border-box; min-width: 0; }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
-   min-height: 100%;
+      min-height: 100%;
+      width: 100%;
       background: radial-gradient(circle at top center, #0d2542 0%, var(--bg) 70%);
-2, 212, 0.18), rgba(12, 2      color: var(--text);
+      color: var(--text);
       font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
       overflow-x: hidden;
     }
+
     .widget-wrap {
       padding: 12px;
       max-width: 100%;
     }
+
     .radio-hero {
-      background: linear-gradient(135deg, rgba(6, 1
-89, 52, 0.96) 60%, rgba(245, 158, 11, 0.12));
+      background: linear-gradient(
+        135deg,
+        rgba(6, 182, 212, 0.18),
+        rgba(12, 29, 52, 0.96) 60%,
+        rgba(245, 158, 11, 0.12)
+      );
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 14px;
       margin-bottom: 12px;
     }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .live-badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
-in: 8px 0 4px;
-      f      font-size: 11px;
+      font-size: 11px;
       font-weight: 800;
       background: rgba(21, 128, 61, 0.22);
       border: 1px solid rgba(74, 222, 128, 0.5);
       color: #bbf7d0;
     }
+
+    .live-badge.paused {
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+    }
+
     .live-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       background: #4ade80;
     }
+
+    .live-badge.paused .live-dot {
+      background: #94a3b8;
+    }
+
+    .mode-label {
+      font-size: 11px;
+      color: #fde68a;
+      font-weight: 700;
+    }
+
     .radio-title {
-      mar
-gont-size: 16px;
+      margin: 8px 0 4px;
+      font-size: 16px;
       font-weight: 900;
       color: var(--cyan-glow);
     }
+
     .radio-sub {
       margin: 0;
       font-size: 12px;
       color: #cbd5e1;
       line-height: 1.6;
     }
+
     .controls-row {
       display: flex;
       flex-wrap: wrap;
@@ -81,8 +119,9 @@ gont-size: 16px;
       margin-top: 12px;
       align-items: center;
     }
+
     button {
- var(--card); border: 1p      padding: 8px 13px;
+      padding: 8px 13px;
       border-radius: 10px;
       border: 0;
       font-family: inherit;
@@ -91,16 +130,33 @@ gont-size: 16px;
       cursor: pointer;
       color: #fff;
       background: #0891b2;
+      transition: transform 0.14s ease, opacity 0.14s ease;
     }
-    button.ok { background: var(--ok); }
-    button.danger { background: var(--danger); }
-    button.sec { background
-:x solid var(--border); color: #cffafe; }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.ok {
+      background: var(--ok);
+    }
+
+    button.danger {
+      background: var(--danger);
+    }
+
+    button.sec {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: #cffafe;
+    }
+
     .channels-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 10px;
     }
+
     .channel-card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -108,38 +164,61 @@ gont-size: 16px;
       padding: 11px;
       display: flex;
       flex-direction: column;
-size: 11.5px;
-      color: #a5f3fc;
-       justify-content: space-between;
+      justify-content: space-between;
       gap: 8px;
     }
+
     .channel-card.active {
       border-color: var(--cyan-bright);
       background: #102847;
     }
-    .channel-name { font-size: 13px; font-weight: 800; color: #f8fafc; }
-    .channel-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .channel-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .channel-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .channel-freq {
+      font-size: 11px;
+      color: #a5f3fc;
+      margin-top: 4px;
+      font-weight: 700;
+    }
+
     .status-line {
       margin-top: 10px;
-      font
--   }
+      font-size: 11.5px;
+      color: #a5f3fc;
+    }
   </style>
 </head>
 <body>
   <div class="widget-wrap">
     <section class="radio-hero">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span class="live-badge"><span class="live-dot"></span><span>SANAD SATELLITE &amp; AI RADIO · 24/7</span></span>
-        <span style="font-size:11px;color:#fde68a;font-weight:700;" id="widgetModeLabel">وضع البث الرسمي</span>
-button type=      </div>
+      <div class="hero-top">
+        <span class="live-badge paused" id="widgetLiveBadge">
+          <span class="live-dot"></span>
+          <span>SANAD SATELLITE &amp; AI RADIO · 24/7</span>
+        </span>
+        <span class="mode-label" id="widgetModeLabel">وضع البث الرسمي</span>
+      </div>
+
       <h1 class="radio-title" id="currentTrackTitle">راديو سند -- المسار الدولي الأول</h1>
       <p class="radio-sub" id="currentTrackDesc">بث دولي متواصل مدعوم بالذكاء الاصطناعي وتقنيات الأقمار الصناعية.</p>
+
       <div class="controls-row">
         <button type="button" class="ok" id="widgetPlayBtn">▶ تشغيل البث</button>
         <button type="button" class="sec" id="widgetNextBtn">⏭ المسار التالي</button>
-        
-<"button" class="danger" id="widgetStopBtn">⏹ إيقاف</button>
+        <button type="button" class="danger" id="widgetStopBtn">⏹ إيقاف</button>
       </div>
+
       <div class="status-line" id="widgetStatusText">جاهز للتشغيل الفوري.</div>
       <audio id="widgetAudioEl" preload="none" style="display:none;"></audio>
     </section>
@@ -151,30 +230,33 @@ button type=      </div>
     (() => {
       'use strict';
 
-      const TRACKS = [
+      let tracks = [
         {
           id: 'track-01',
           title: 'راديو سند -- البث الدولي (الموجة 01)',
-adio/track-03.mp3'
-        },
-        {
-          id: 'track-0          meta: 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية',
+          meta: 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية',
+          freq: 'SAT-CH 01 • 108.0 MHz',
           url: '/radio/track-01.mp3'
         },
         {
           id: 'track-02',
           title: 'راديو سند -- البث الدولي (الموجة 02)',
           meta: 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية',
+          freq: 'SAT-CH 02 • 104.5 MHz',
           url: '/radio/track-02.mp3'
         },
         {
           id: 'track-03',
           title: 'راديو سند -- البث الدولي (الموجة 03)',
           meta: 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية',
-          url: '/
-r4',
+          freq: 'SAT-CH 03 • 98.5 MHz',
+          url: '/radio/track-03.mp3'
+        },
+        {
+          id: 'track-04',
           title: 'راديو سند -- البث الدولي (الموجة 04)',
           meta: 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية',
+          freq: 'SAT-CH 04 • 92.0 MHz',
           url: '/radio/track-04.mp3'
         }
       ];
@@ -182,35 +264,70 @@ r4',
       let currentIndex = 0;
       let isPlaying = false;
       const audioEl = document.getElementById('widgetAudioEl');
+      const liveBadge = document.getElementById('widgetLiveBadge');
+      const titleEl = document.getElementById('currentTrackTitle');
+      const descEl = document.getElementById('currentTrackDesc');
+      const statusEl = document.getElementById('widgetStatusText');
+      const channelsListEl = document.getElementById('widgetChannelsList');
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, (c) => ({
-          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
         }[c]));
       }
 
+      function emitParentState() {
+        try {
+          if (window.parent && window.parent !== window) {
+            const trk = tracks[currentIndex] || {};
+            window.parent.postMessage({
+              type: 'SANAD_RADIO_STATE',
+              playing: isPlaying,
+              index: currentIndex,
+              trackId: trk.id || '',
+              title: trk.title || ''
+            }, window.location.origin);
+          }
+        } catch (_) {}
+      }
+
+      function updateHeroHeader() {
+        const trk = tracks[currentIndex] || tracks[0];
+        if (!trk) return;
+        if (titleEl) titleEl.textContent = trk.title;
+        if (descEl) descEl.textContent = trk.meta;
+        if (liveBadge) {
+          liveBadge.classList.toggle('paused', !isPlaying);
+        }
+      }
+
       function renderChannels() {
-        const list = document.getElementById('widgetChannelsList');
-}
-                </button        if (!list) return;
-        list.innerHTML = TRACKS.map((trk, idx) => {
+        updateHeroHeader();
+        if (!channelsListEl) return;
+        channelsListEl.innerHTML = tracks.map((trk, idx) => {
           const active = idx === currentIndex;
+          const btnActive = active && isPlaying;
           return `
             <div class="channel-card ${active ? 'active' : ''}">
               <div>
                 <div class="channel-name">${esc(trk.title)}</div>
                 <div class="channel-meta">${esc(trk.meta)}</div>
+                ${trk.freq ? `<div class="channel-freq">${esc(trk.freq)}</div>` : ''}
               </div>
               <div>
-                <button type="button" class="${active && isPlaying ? 'ok' : 'sec'}" data-idx="${idx}" style="width:100%;">
-                  ${active && isPlaying ? 'يبث الآن' : 'تشغيل الموجة
-'>
+                <button type="button" class="${btnActive ? 'ok' : 'sec'}" data-idx="${idx}" style="width:100%;">
+                  ${btnActive ? 'يبث الآن' : 'تشغيل الموجة'}
+                </button>
               </div>
             </div>
           `;
         }).join('');
 
-        list.querySelectorAll('[data-idx]').forEach((btn) => {
+        channelsListEl.querySelectorAll('[data-idx]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const targetIdx = Number(btn.getAttribute('data-idx') || 0);
             playTrack(targetIdx);
@@ -219,44 +336,101 @@ r4',
       }
 
       function playTrack(idx) {
-        currentIndex = ((idx % TRACKS.length) + TRACKS.length) % TRACKS.length;
-        const trk = TRACKS[currentIndex];
+        if (!tracks.length) return;
+        currentIndex = ((idx % tracks.length) + tracks.length) % tracks.length;
+        const trk = tracks[currentIndex];
         isPlaying = true;
-        document.getElementById('currentTrackTitle').textContent = trk.title;
-        document.getElementById('currentTrackDesc').textContent = trk.meta;
-ack() {
-        isPlaying = false;
-        if (audioEl) {
-          try {
-            audioEl        document.getElementById('widgetStatusText').textContent = `جاري تشغيل: ${trk.title}`;
+        if (statusEl) {
+          statusEl.textContent = `جاري تشغيل: ${trk.title}`;
+        }
         renderChannels();
+        emitParentState();
 
         if (!audioEl) return;
         audioEl.onended = () => {
-          if (isPlaying) playTrack(currentIndex + 1);
+          if (isPlaying) {
+            playTrack(currentIndex + 1);
+          }
         };
         audioEl.onerror = () => {
           if (!isPlaying) return;
-          document.getElementById('widgetStatusText').textContent =
-            'ملف البث الصوتي غير متاح حالياً على الخادم -- تم إبقاء واجهة البث في وضع الاستعداد.';
+          if (statusEl) {
+            statusEl.textContent =
+              'ملف البث الصوتي غير متاح حالياً على الخادم -- تم إبقاء واجهة البث في وضع الاستعداد.';
+          }
         };
+
         try {
           audioEl.pause();
           audioEl.src = trk.url;
-          audioEl.play().catch(() => {});
+          const playPromise = audioEl.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              if (statusEl && isPlaying) {
+                statusEl.textContent = `الموجة محددة (${trk.title}) -- اضغط تشغيل لتأكيد الصوت.`;
+              }
+            });
+          }
         } catch (_) {}
       }
 
-      function stopT
-r.onended = null;
+      function stopTrack() {
+        isPlaying = false;
+        if (audioEl) {
+          try {
+            audioEl.onended = null;
             audioEl.onerror = null;
             audioEl.pause();
             audioEl.removeAttribute('src');
             audioEl.load();
           } catch (_) {}
         }
-        document.getElementById('widgetStatusText').textContent = 'تم إيقاف البث.';
+        if (statusEl) {
+          statusEl.textContent = 'تم إيقاف البث.';
+        }
         renderChannels();
+        emitParentState();
+      }
+
+      async function hydrateTracksFromManifest() {
+        const sources = ['/api/radio/playlist', './sanad-radio-frequencies.json'];
+        for (const endpoint of sources) {
+          try {
+            const res = await fetch(endpoint, { cache: 'no-store' });
+            if (!res.ok) continue;
+            const data = await res.json();
+            const rawItems = Array.isArray(data)
+              ? data
+              : Array.isArray(data?.playlist?.items)
+              ? data.playlist.items
+              : Array.isArray(data?.channels)
+              ? data.channels
+              : Array.isArray(data?.frequencies)
+              ? data.frequencies
+              : [];
+
+            const mapped = rawItems
+              .map((item, i) => {
+                const url = String(item.src || item.url || item.streamUrl || '').trim();
+                if (!url) return null;
+                return {
+                  id: String(item.id || `track-${String(i + 1).padStart(2, '0')}`),
+                  title: String(item.title || item.name || `راديو سند -- الموجة ${i + 1}`),
+                  meta: String(item.meta || item.description || 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية'),
+                  freq: String(item.freq || item.frequency || ''),
+                  url
+                };
+              })
+              .filter(Boolean);
+
+            if (mapped.length) {
+              tracks = mapped;
+              currentIndex = Math.min(currentIndex, tracks.length - 1);
+              renderChannels();
+              return;
+            }
+          } catch (_) {}
+        }
       }
 
       document.getElementById('widgetPlayBtn')?.addEventListener('click', () => playTrack(currentIndex));
@@ -271,11 +445,16 @@ r.onended = null;
           if (lbl) {
             lbl.textContent = data.onlySanad ? 'وضع البث الرسمي المخصص' : 'وضع البث العام';
           }
+        } else if (data.type === 'SANAD_RADIO_CONTROL') {
+          if (data.action === 'play') playTrack(typeof data.index === 'number' ? data.index : currentIndex);
+          else if (data.action === 'next') playTrack(currentIndex + 1);
+          else if (data.action === 'stop') stopTrack();
         }
       });
 
       window.addEventListener('pagehide', stopTrack);
       renderChannels();
+      hydrateTracksFromManifest();
     })();
   </script>
 </body>

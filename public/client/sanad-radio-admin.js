@@ -1,37 +1,37 @@
-(() => {  'use strict';
+(() => {
+  'use strict';
 
-  const STORAG
-E_KEY = 'sanad_radio_admin_state_v1';
+  const STORAGE_KEY = 'sanad_radio_admin_state_v1';
 
   function esc(val) {
-    return Str
-ing(val ?? '').replace(/[&<>"']/g, (c) => ({
-'>': '&gt;',
-            '&': '&amp;',
+    return String(val ?? '').replace(/[&<>"']/g, (c) => ({
+      '>': '&gt;',
+      '&': '&amp;',
       '<': '&lt;',
-     
- '"': '&quot;',
+      '"': '&quot;',
       "'": '&#39;'
     }[c]));
   }
 
   function sanitizeStreamUrl(rawUrl) {
- || /^https?:\/\//i.test(u)) return u;
-       const u = String(rawUrl || '').trim();
+    const u = String(rawUrl || '').trim();
     if (!u) return '';
-    if (u.startsWith('/'
-) return '';
+    if (/^javascript:/i.test(u) || /^data:/i.test(u) || /^blob:/i.test(u)) return '';
+    if (u.startsWith('/') || /^https?:\/\//i.test(u)) {
+      return u;
+    }
+    return '';
   }
 
   function sanitizeUrlsList(urls, fallbackUrl = '/radio/track-01.mp3') {
-    const rawList = Array.isArray(urls) ? urls : [fallbackUrl];
-erCategory(name, partnerName) {
-    const joined = `${name || ''}    const clean = rawList.map(sanitizeStreamUrl).filter(Boolean);
-    return clean.length ? Array.from(new Set(clean)) : [fallbackUrl];
+    const safeFallback = sanitizeStreamUrl(fallbackUrl) || '/radio/track-01.mp3';
+    const rawList = Array.isArray(urls) ? urls : [safeFallback];
+    const clean = rawList.map(sanitizeStreamUrl).filter(Boolean);
+    return clean.length ? Array.from(new Set(clean)) : [safeFallback];
   }
 
-  function in
-f ${partnerName || ''}`;
+  function inferCategory(name, partnerName) {
+    const joined = `${name || ''} ${partnerName || ''}`;
     if (/قرآن|quran|مكة|القاهرة/i.test(joined)) return 'quran';
     if (/أغاني|اغاني|songs|music/i.test(joined)) return 'music';
     return 'sanad';
@@ -39,27 +39,27 @@ f ${partnerName || ''}`;
 
   function getDefaultData() {
     const base = window.SANAD_RADIO_DATA || {};
-tep: 1, titl    return {
+    return {
       protocol: base.protocol || { name: 'SRCP', version: '1.1', segmentSpanSec: 180 },
       sanadProgramQueue: Array.isArray(base.sanadProgramQueue) && base.sanadProgramQueue.length
-        ? base.sanadProgramQueue
+        ? base.sanadProgramQueue.slice()
         : [
-            { 
-se: 'راديو سند -- البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
+            { step: 1, title: 'راديو سند -- البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
             { step: 2, title: 'راديو سند -- البث المتواصل (المقطع 02)', url: '/radio/track-02.mp3' },
             { step: 3, title: 'راديو سند -- البث المتواصل (المقطع 03)', url: '/radio/track-03.mp3' },
- : []
+            { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' }
+          ],
+      channels: Array.isArray(base.channels) ? base.channels.slice() : [],
+      contractedFrequencies: Array.isArray(base.contractedFrequencies)
+        ? base.contractedFrequencies.slice()
+        : []
     };
   }
 
   function loadState() {
     const fallback = getDefaultData();
     try {
-      co            { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' }
-          ],
-      channels: Array.isArray(base.channels) ? base.channels : [],
-      contractedFrequencies: Array.isArray(base.contractedFrequencies) ? base.contractedFrequencie
-snst raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return {
@@ -68,10 +68,7 @@ snst raw = localStorage.getItem(STORAGE_KEY);
           ? parsed.sanadProgramQueue
           : fallback.sanadProgramQueue,
         channels: Array.isArray(parsed.channels) ? parsed.channels : fallback.channels,
-= state.channels.map((ch) => Object.assign({}, ch));
-    }
-    try {
-             contractedFrequencies: Array.isArray(parsed.contractedFrequencies)
+        contractedFrequencies: Array.isArray(parsed.contractedFrequencies)
           ? parsed.contractedFrequencies
           : fallback.contractedFrequencies
       };
@@ -80,14 +77,34 @@ snst raw = localStorage.getItem(STORAGE_KEY);
     }
   }
 
+  function syncQueueFromPrimaryChannel(state) {
+    if (!state || !Array.isArray(state.channels) || !state.channels.length) return;
+    const primary = state.channels.find((c) => c && c.enabled !== false) || state.channels[0];
+    if (!primary) return;
+    const urls = sanitizeUrlsList(primary.urls, '/radio/track-01.mp3');
+    state.sanadProgramQueue = urls.map((url, idx) => ({
+      step: idx + 1,
+      title: `${primary.name || 'راديو سند'} -- المسار ${idx + 1}`,
+      url
+    }));
+  }
+
   function saveState(state) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
+
     window.SANAD_RADIO_DATA = state;
     if (Array.isArray(state.channels)) {
-      window.SANAD_RADIO_CHANNELS
-  window.dispatchEvent(new CustomEvent('sanad:radio-updated', { detail: state }));
+      window.SANAD_RADIO_CHANNELS = state.channels.map((ch) =>
+        Object.assign({}, ch, {
+          urls: Array.isArray(ch.urls) ? ch.urls.slice() : []
+        })
+      );
+    }
+
+    try {
+      window.dispatchEvent(new CustomEvent('sanad:radio-updated', { detail: state }));
       window.SanadRadioClient?.renderUI?.();
     } catch (_) {}
   }
@@ -100,7 +117,7 @@ snst raw = localStorage.getItem(STORAGE_KEY);
       return {
         id: ch.id || `ch-${index + 1}`,
         category: ch.category || inferCategory(ch.name, partnerName),
-requencies: state.cont        name: ch.name,
+        name: ch.name,
         sub: ch.sub || `${country} • ${frequency}`,
         country,
         frequency,
@@ -115,8 +132,7 @@ requencies: state.cont        name: ch.name,
       protocol: state.protocol || { name: 'SRCP', version: '1.1', segmentSpanSec: 180 },
       sanadProgramQueue: state.sanadProgramQueue || [],
       channels: cleanChannels,
-      contracted
-FractedFrequencies || []
+      contractedFrequencies: state.contractedFrequencies || []
     };
 
     return `(() => {\n  'use strict';\n\n  window.SANAD_RADIO_DATA = ${JSON.stringify(payload, null, 2)};\n})();\n`;
@@ -136,11 +152,7 @@ FractedFrequencies || []
   }
 
   function playAdminPreview(urls, label, statusEl, audioEl) {
-};
-
-      try {
-        audioEl.onerror = null;
-        audioEl    const list = sanitizeUrlsList(urls, '/radio/track-01.mp3');
+    const list = sanitizeUrlsList(urls, '/radio/track-01.mp3');
     if (!audioEl) return;
 
     stopAdminPreview(statusEl, audioEl, true);
@@ -148,9 +160,12 @@ FractedFrequencies || []
 
     const tryPlayAt = () => {
       if (attemptIdx >= list.length) {
-        if (statusEl) statusEl.textContent = `تعذر تشغيل جميع مسارات البث لقناة "${label}".`;
+        if (statusEl) {
+          statusEl.textContent = `تعذر تشغيل جميع مسارات البث لقناة "${label}".`;
+        }
         return;
       }
+
       const currentUrl = String(list[attemptIdx] || '').trim();
       attemptIdx += 1;
 
@@ -159,12 +174,18 @@ FractedFrequencies || []
         if (settled) return;
         settled = true;
         tryPlayAt();
-     
- .pause();
+      };
+
+      try {
+        audioEl.onerror = null;
+        audioEl.onended = null;
+        audioEl.pause();
         audioEl.src = currentUrl;
         audioEl.load();
 
-        if (statusEl) statusEl.textContent = `جاري الاتصال بالبث الإداري: ${label}`;
+        if (statusEl) {
+          statusEl.textContent = `جاري الاتصال بالبث الإداري: ${label}`;
+        }
 
         audioEl.onerror = failOnce;
 
@@ -174,7 +195,9 @@ FractedFrequencies || []
             .then(() => {
               if (settled) return;
               settled = true;
-              if (statusEl) statusEl.textContent = `البث الإداري شغّال الآن: ${label}`;
+              if (statusEl) {
+                statusEl.textContent = `البث الإداري شغّال الآن: ${label}`;
+              }
             })
             .catch(failOnce);
         }
@@ -186,7 +209,7 @@ FractedFrequencies || []
     tryPlayAt();
   }
 
-lementById('sanadAdminCopyExportBtn');  function initAdminRadioController() {
+  function initAdminRadioController() {
     const listContainer = document.getElementById('sanadAdminChannelsContainer');
     const nameInp = document.getElementById('sanadAdminChNameInp');
     const countryInp = document.getElementById('sanadAdminCountryInp');
@@ -195,14 +218,14 @@ lementById('sanadAdminCopyExportBtn');  function initAdminRadioController() {
     const urlInp = document.getElementById('sanadAdminUrlInp');
     const addBtn = document.getElementById('sanadAdminAddChBtn');
     const exportBox = document.getElementById('sanadAdminExportCode');
-    const copyExportBtn = document.get
-E    const statusEl = document.getElementById('sanadAdminRadioStatus');
+    const copyExportBtn = document.getElementById('sanadAdminCopyExportBtn');
+    const statusEl = document.getElementById('sanadAdminRadioStatus');
     const audioEl = document.getElementById('sanadAdminAudioPlayer');
     const stopBtn = document.getElementById('sanadAdminStopBtn');
 
     if (!listContainer) return;
 
-    let state = loadState();
+    const state = loadState();
     saveState(state);
 
     function syncExportCode() {
@@ -217,13 +240,68 @@ E    const statusEl = document.getElementById('sanadAdminRadioStatus');
         channelLabel: ch.name,
         country: ch.country || 'دولي',
         frequency: ch.frequency || 'بث مباشر معتمد'
-span class      }));
+      }));
+    }
+
+    function addChannelFromForm() {
+      const chName = nameInp ? String(nameInp.value || '').trim() : '';
+      const country = countryInp ? String(countryInp.value || '').trim() || 'دولي' : 'دولي';
+      const freq = freqInp ? String(freqInp.value || '').trim() || 'بث مباشر معتمد' : 'بث مباشر معتمد';
+      const partner = partnerInp ? String(partnerInp.value || '').trim() || chName : chName;
+      const rawStreamUrl = urlInp ? String(urlInp.value || '').trim() : '';
+
+      if (!chName) {
+        if (statusEl) statusEl.textContent = 'يرجى إدخال اسم القناة أو الإذاعة أولاً.';
+        return;
+      }
+
+      const category = inferCategory(chName, partner);
+      const safeUrl = sanitizeStreamUrl(rawStreamUrl) || (
+        category === 'quran'
+          ? '/api/radio/stream?ch=quran-makkah'
+          : '/radio/track-01.mp3'
+      );
+
+      const newId = `ch-${Date.now()}`;
+      const urls = category === 'quran'
+        ? sanitizeUrlsList([safeUrl], '/api/radio/stream?ch=quran-makkah')
+        : safeUrl === '/radio/track-01.mp3'
+          ? sanitizeUrlsList(['/radio/track-01.mp3', '/radio/track-02.mp3'])
+          : sanitizeUrlsList([safeUrl, '/radio/track-01.mp3']);
+
+      state.channels.push({
+        id: newId,
+        category,
+        name: chName,
+        sub: `${country} • ${freq}`,
+        country,
+        frequency: freq,
+        partnerName: partner || chName,
+        enabled: true,
+        mode: 'live-stream',
+        urls
+      });
+
+      rebuildFrequenciesFromChannels();
+      saveState(state);
+      renderList();
+
+      if (nameInp) nameInp.value = '';
+      if (countryInp) countryInp.value = '';
+      if (freqInp) freqInp.value = '';
+      if (partnerInp) partnerInp.value = '';
+      if (urlInp) urlInp.value = '';
+
+      if (statusEl) {
+        statusEl.textContent = `تمت إضافة قناة "${chName}" (${country} - ${freq}) بنجاح.`;
+      }
     }
 
     function renderList() {
       syncExportCode();
       if (!state.channels.length) {
-        listContainer.innerHTML = '<div class="admin-empty">لا توجد قنوات مضافة حالياً. أضف قناة جديدة من النموذج أعلاه.</div>';
+        listContainer.innerHTML =
+          '<div class="admin-empty">لا توجد قنوات مضافة حالياً. أضف قناة جديدة من النموذج أعلاه.</div>';
         return;
       }
 
@@ -235,8 +313,7 @@ span class      }));
           <div class="admin-ch-card ${isDisabled ? 'is-disabled' : ''}">
             <div class="admin-ch-meta">
               <strong>${esc(ch.name)}</strong>
-              ${isFirst ? '
-<="badge-primary">الموجة الأولى</span>' : ''}
+              ${isFirst ? '<span class="badge-primary">الموجة الأولى</span>' : ''}
               ${isDisabled ? '<span class="badge-off">موقوفة</span>' : '<span class="badge-on">مفعّلة</span>'}
               <div>الدولة: <strong>${esc(ch.country || 'غير محدد')}</strong> | التردد: <strong>${esc(ch.frequency || 'بث مباشر')}</strong></div>
               <div>الجهة المتعاقد معها: <strong>${esc(ch.partnerName || 'منظومة سند')}</strong></div>
@@ -245,9 +322,7 @@ span class      }));
             <div class="admin-ch-actions">
               <button type="button" class="btn-play-ch" data-act="play" data-idx="${idx}">تشغيل</button>
               <button type="button" class="btn-first-ch" data-act="first" data-idx="${idx}">اجعلها الأولى</button>
-AdminPreview(urls, target.name, statusEl, audioEl);
-          } else if (act === 'first') {
-            const [moved] = state.channels.s              <button type="button" class="btn-toggle-ch" data-act="toggle" data-idx="${idx}">${isDisabled ? 'تفعيل' : 'إيقاف'}</button>
+              <button type="button" class="btn-toggle-ch" data-act="toggle" data-idx="${idx}">${isDisabled ? 'تفعيل' : 'إيقاف'}</button>
               <button type="button" class="btn-del-ch" data-act="delete" data-idx="${idx}">حذف</button>
             </div>
           </div>
@@ -263,17 +338,23 @@ AdminPreview(urls, target.name, statusEl, audioEl);
 
           if (act === 'play') {
             const urls = sanitizeUrlsList(target.urls, '/radio/track-01.mp3');
-            pla
-yplice(idx, 1);
+            playAdminPreview(urls, target.name, statusEl, audioEl);
+          } else if (act === 'first') {
+            const [moved] = state.channels.splice(idx, 1);
+            if (!moved) return;
             moved.mode = 'sanad-loop-sequence';
+            moved.enabled = true;
             state.channels.unshift(moved);
             state.channels.forEach((c, i) => {
               if (i > 0 && c.mode === 'sanad-loop-sequence') c.mode = 'live-stream';
             });
+            syncQueueFromPrimaryChannel(state);
             rebuildFrequenciesFromChannels();
             saveState(state);
             renderList();
-            if (statusEl) statusEl.textContent = `تم تعيين "${moved.name}" كموجة أولى.`;
+            if (statusEl) {
+              statusEl.textContent = `تم تعيين "${moved.name}" كموجة أولى.`;
+            }
           } else if (act === 'toggle') {
             target.enabled = target.enabled === false ? true : false;
             saveState(state);
@@ -285,71 +366,32 @@ yplice(idx, 1);
             }
           } else if (act === 'delete') {
             stopAdminPreview(statusEl, audioEl, true);
-tegory(chName, partner);
-        const saf            state.channels.splice(idx, 1);
+            state.channels.splice(idx, 1);
+            syncQueueFromPrimaryChannel(state);
             rebuildFrequenciesFromChannels();
             saveState(state);
             renderList();
-            if (statusEl) statusEl.textContent = `تم حذف القناة "${target.name}".`;
+            if (statusEl) {
+              statusEl.textContent = `تم حذف القناة "${target.name}".`;
+            }
           }
         });
       });
     }
 
     if (addBtn) {
-      addBtn.addEventListener('click', () => {
-        const chName = nameInp ? String(nameInp.value || '').trim() : '';
-        const country = countryInp ? String(countryInp.value || '').trim() : 'دولي';
-        const freq = freqInp ? String(freqInp.value || '').trim() : 'بث مباشر معتمد';
-        const partner = partnerInp ? String(partnerInp.value || '').trim() : chName;
-        const rawStreamUrl = urlInp ? String(urlInp.value || '').trim() : '';
-
-        if (!chName) {
-          if (statusEl) statusEl.textContent = 'يرجى إدخال اسم القناة أو الإذاعة أولاً.';
-          return;
-        }
-
-        const category = inferC
-aeUrl = sanitizeStreamUrl(rawStreamUrl) || (
-          category === 'quran'
-            ? '/api/radio/stream?ch=quran-makkah'
-            : '/radio/track-01.mp3'
-        );
-
-        const newId = `ch-${Date.now()}`;
-        const urls = category === 'quran'
-          ? sanitizeUrlsList([safeUrl], '/api/radio/stream?ch=quran-makkah')
-          : safeUrl === '/radio/track-01.mp3'
-            ? sanitizeUrlsList(['/radio/track-01.mp3', '/radio/track-02.mp3'])
-            : sanitizeUrlsList([safeUrl, '/radio/track-01.mp3']);
-
-        state.channels.push({
-          id: newId,
-          category,
-          name: chName,
-          sub: `${country} • ${freq}`,
-          country,
-          frequency: freq,
-          partnerName: partner || chName,
-          enabled: true,
-          mode: 'live-stream',
-          urls
-        });
-
-        rebuildFrequenciesFromChannels();
-        saveState(state);
-        renderList();
-
-        if (nameInp) nameInp.value = '';
-stopBtn) {
-      stopBtn.addEventListener('cli        if (countryInp) countryInp.value = '';
-        if (freqInp) freqInp.value = '';
-        if (partnerInp) partnerInp.value = '';
-        if (urlInp) urlInp.value = '';
-
-        if (statusEl) statusEl.textContent = `تمت إضافة قناة "${chName}" (${country} - ${freq}) بنجاح.`;
-      });
+      addBtn.addEventListener('click', addChannelFromForm);
     }
+
+    [nameInp, countryInp, freqInp, partnerInp, urlInp].forEach((inp) => {
+      if (!inp) return;
+      inp.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          addChannelFromForm();
+        }
+      });
+    });
 
     if (copyExportBtn && exportBox) {
       copyExportBtn.addEventListener('click', async () => {
@@ -361,17 +403,22 @@ stopBtn) {
             exportBox.select();
             document.execCommand('copy');
           }
-          if (statusEl) statusEl.textContent = '✓ تم نسخ كود التصدير لملف public/client/sanad-radio-channels.js.';
+          if (statusEl) {
+            statusEl.textContent = '✓ تم نسخ كود التصدير لملف public/client/sanad-radio-channels.js.';
+          }
         } catch (_) {
-          if (statusEl) statusEl.textContent = 'تعذر النسخ التلقائي؛ يمكنك نسخ النص من مربع التصدير مباشرة.';
+          if (statusEl) {
+            statusEl.textContent = 'تعذر النسخ التلقائي؛ يمكنك نسخ النص من مربع التصدير مباشرة.';
+          }
         }
       });
     }
 
-    if 
-(ck', () => stopAdminPreview(statusEl, audioEl, false));
+    if (stopBtn) {
+      stopBtn.addEventListener('click', () => stopAdminPreview(statusEl, audioEl, false));
     }
 
+    window.addEventListener('pagehide', () => stopAdminPreview(statusEl, audioEl, true));
     renderList();
   }
 

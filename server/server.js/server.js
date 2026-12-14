@@ -18,8 +18,30 @@ const STORE_PATH = path.join(ROOT_DIR, "sanad-store.json");
 const RESERVED_SUPPORT_NUMBER = "8888";
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
-const MAX_BODY_BYTES = 5 * 1024 * 1024;
+const MAX_BODY_BYTES = 5 * 60 * 1024;
 const SAVE_DEBOUNCE_MS = 250;
+
+const SUPPORTED_TABS = [
+  "messages",
+  "contacts",
+  "accounts",
+  "consultations",
+  "education",
+  "closed_rooms",
+  "calls",
+  "mobility",
+  "groups_channels",
+  "sanad_ai",
+  "tiers",
+  "settings"
+];
+
+const SUPPORTED_NAV_MODES = [
+  "user_choice",
+  "touch_swipe_dock",
+  "settings_selector",
+  "compact_bar"
+];
 
 const BLOCKED_STATIC_FILES = new Set([
   ".env",
@@ -37,7 +59,9 @@ const PRIMARY_SERVER_URL = String(
   .trim()
   .replace(/\/+$/, "");
 
-const SELF_PUBLIC_URL = String(process.env.SANAD_SELF_URL || "").trim().replace(/\/+$/, "");
+const SELF_PUBLIC_URL = String(process.env.SANAD_SELF_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
 
 const PEER_NODES = Array.from(
   new Set(
@@ -187,6 +211,16 @@ function resolveTierKey(rawTier) {
   return "TIER_1";
 }
 
+function normalizeTabKey(rawTab) {
+  const tab = String(rawTab || "").trim().toLowerCase();
+  return SUPPORTED_TABS.includes(tab) ? tab : "messages";
+}
+
+function normalizeNavMode(rawMode) {
+  const mode = String(rawMode || "").trim().toLowerCase();
+  return SUPPORTED_NAV_MODES.includes(mode) ? mode : "user_choice";
+}
+
 function isForbiddenGeneratedNumber(numStr) {
   const s = String(numStr || "").trim();
   if (!s) return true;
@@ -234,7 +268,13 @@ function createInitialStore() {
     medicalConsultations: [],
     aiSupportLogs: [],
     preferences: {
-      language: "ar"
+      language: "ar",
+      preferredTab: "messages",
+      navMode: "user_choice",
+      showTopStatusDetails: false,
+      autoPlayRadio: false,
+      customTabsOrder: SUPPORTED_TABS.slice(),
+      userTabChoices: {}
     },
     presence: {}
   };
@@ -248,6 +288,22 @@ function sanitizeStoreData(raw) {
         .filter((c) => c && !isForbiddenGeneratedNumber(c.cardNumber))
         .slice(-500)
     : base.cards;
+
+  const mergedPrefs =
+    raw.preferences && typeof raw.preferences === "object"
+      ? { ...base.preferences, ...raw.preferences }
+      : base.preferences;
+  mergedPrefs.preferredTab = normalizeTabKey(mergedPrefs.preferredTab);
+  mergedPrefs.navMode = normalizeNavMode(mergedPrefs.navMode);
+  mergedPrefs.showTopStatusDetails = Boolean(mergedPrefs.showTopStatusDetails);
+  mergedPrefs.autoPlayRadio = Boolean(mergedPrefs.autoPlayRadio);
+  mergedPrefs.customTabsOrder = Array.isArray(mergedPrefs.customTabsOrder)
+    ? mergedPrefs.customTabsOrder.map(normalizeTabKey).filter((v, i, a) => a.indexOf(v) === i)
+    : SUPPORTED_TABS.slice();
+  mergedPrefs.userTabChoices =
+    mergedPrefs.userTabChoices && typeof mergedPrefs.userTabChoices === "object"
+      ? mergedPrefs.userTabChoices
+      : {};
 
   return {
     cards: filteredCards,
@@ -272,10 +328,7 @@ function sanitizeStoreData(raw) {
     aiSupportLogs: Array.isArray(raw.aiSupportLogs)
       ? raw.aiSupportLogs.slice(-300)
       : [],
-    preferences:
-      raw.preferences && typeof raw.preferences === "object"
-        ? { ...base.preferences, ...raw.preferences }
-        : base.preferences,
+    preferences: mergedPrefs,
     presence: raw.presence && typeof raw.presence === "object" ? raw.presence : {}
   };
 }
@@ -671,9 +724,9 @@ function buildAiTechnicalSupportReply({ question, section, networkMode }) {
   const secLabel = section || "general";
   const netLabel = networkMode || "standard";
   const steps = [
-    `1. الفئة والرمز والتحقق (${secLabel}): يختار العميل الفئة أولاً مع مؤشر الإشارة الضوئية، ثم يطلب رمز التحقق الرباعي، ولا يتم إصدار أو إظهار رقم البطاقة الذكية إلا بعد إدخال الرمز الصحيح، مع حجز 8888 لخدمة العملاء فقط.`,
+    `1. الفئة والرمز والتحقق (${secLabel}): يختار العميل الفئة أولاً، ثم يطلب رمز التحقق الرباعي عبر القناة المختارة، ولا يتم إصدار أو إظهار رقم البطاقة الذكية إلا بعد إدخال الرمز الصحيح، مع حجز 8888 لخدمة العملاء فقط.`,
     `2. الرسائل والحذف والوسائط (${netLabel}): يدعم نظام المراسلة حذف الرسالة لدى المرسل فقط أو من الطرفين فوراً، مع ضبط أبعاد الرسائل الصوتية والنصية لمنع تمدد الصفحة.`,
-    "3. اللغات وجهات الاتصال: تبديل اللغة يحافظ على جميع المدخلات والبيانات دون حذف، ويدعم دفتر جهات الاتصال الحفظ إلى الجهاز والاستيراد منه ببروتوكول واضح."
+    "3. التبويبات واللغات وجهات الاتصال: يمكن للمستخدم اختيار التبويب المفضل ونمط التنقل من الإعدادات بحرية، وتبديل اللغة يحافظ على جميع المدخلات والبيانات دون حذف."
   ];
   return `المساعد الذكي والتقني الدائم لمنظومة SANAD:\n${cleanQ ? `الاستفسار: ${cleanQ}\n` : ""}${steps.join("\n")}`;
 }
@@ -777,6 +830,8 @@ const server = http.createServer(async (req, res) => {
       service: "SANAD Unified Server",
       primaryServer: PRIMARY_SERVER_URL,
       reservedSupportNumber: RESERVED_SUPPORT_NUMBER,
+      supportedTabs: SUPPORTED_TABS,
+      supportedNavModes: SUPPORTED_NAV_MODES,
       uptimeSec: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
       peerNodes: PEER_NODES,
@@ -822,6 +877,7 @@ const server = http.createServer(async (req, res) => {
       events: recentEvents.slice(-50),
       messages: recentMessages.slice(-50),
       activeCalls: store.activeCalls || {},
+      preferences: store.preferences,
       serverTime: new Date().toISOString()
     });
   }
@@ -880,19 +936,59 @@ const server = http.createServer(async (req, res) => {
       mobilityBookings: store.mobilityBookings,
       medicalConsultations: store.medicalConsultations,
       preferences: store.preferences,
-      presence: store.presence
+      presence: store.presence,
+      supportedTabs: SUPPORTED_TABS,
+      supportedNavModes: SUPPORTED_NAV_MODES
     });
   }
 
-  if (pathname === "/api/preferences/language" && req.method === "POST") {
+  if (
+    (pathname === "/api/preferences/language" ||
+      pathname === "/api/preferences" ||
+      pathname === "/api/preferences/tabs") &&
+    req.method === "POST"
+  ) {
     const data = await readBody(req);
-    const lang = String(data.language || "ar").trim().toLowerCase();
-    store.preferences = {
-      ...(store.preferences || {}),
-      language: lang || "ar",
-      updatedAt: new Date().toISOString()
-    };
+    const current = store.preferences || createInitialStore().preferences;
+    const nextPrefs = { ...current };
+
+    if (data.language !== undefined) {
+      nextPrefs.language = String(data.language || "ar").trim().toLowerCase() || "ar";
+    }
+    if (data.preferredTab !== undefined || data.tab !== undefined) {
+      nextPrefs.preferredTab = normalizeTabKey(data.preferredTab || data.tab);
+    }
+    if (data.navMode !== undefined) {
+      nextPrefs.navMode = normalizeNavMode(data.navMode);
+    }
+    if (data.showTopStatusDetails !== undefined) {
+      nextPrefs.showTopStatusDetails = Boolean(data.showTopStatusDetails);
+    }
+    if (data.autoPlayRadio !== undefined) {
+      nextPrefs.autoPlayRadio = Boolean(data.autoPlayRadio);
+    }
+    if (Array.isArray(data.customTabsOrder)) {
+      const cleaned = data.customTabsOrder
+        .map(normalizeTabKey)
+        .filter((v, i, a) => a.indexOf(v) === i);
+      SUPPORTED_TABS.forEach((t) => {
+        if (!cleaned.includes(t)) cleaned.push(t);
+      });
+      nextPrefs.customTabsOrder = cleaned;
+    }
+    if (data.userId && (data.preferredTab !== undefined || data.tab !== undefined)) {
+      nextPrefs.userTabChoices = {
+        ...(nextPrefs.userTabChoices || {}),
+        [String(data.userId).trim()]: normalizeTabKey(data.preferredTab || data.tab)
+      };
+    }
+
+    nextPrefs.updatedAt = new Date().toISOString();
+    store.preferences = nextPrefs;
+    recordSyncEvent({ type: "preferences_updated", preferences: nextPrefs });
     scheduleSaveStore();
+    broadcastEvent({ type: "preferences_updated", preferences: nextPrefs });
+
     return sendJson(res, 200, { ok: true, preferences: store.preferences });
   }
 

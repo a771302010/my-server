@@ -52,7 +52,7 @@ const store = {
   activeRooms: new Map(),
   connectedClients: new Map(),
   radioState: {
-    live: false,
+    live: true,
     activeIndex: 0,
     updatedAt: null
   }
@@ -64,9 +64,24 @@ function ensureDirs() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(RADIO_DIR)) fs.mkdirSync(RADIO_DIR, { recursive: true });
+
     const playlistPath = path.join(RADIO_DIR, "playlist.json");
     if (!fs.existsSync(playlistPath)) {
-      fs.writeFileSync(playlistPath, JSON.stringify({ tracks: [] }, null, 2), "utf8");
+      const existingAudio = fs
+        .readdirSync(RADIO_DIR)
+        .filter((f) => /\.(mp3|wav|ogg|m4a|webm)$/i.test(f))
+        .sort()
+        .map((f, idx) => ({
+          id: `sanad-track-${idx + 1}`,
+          title: `راديو سَنَد — ${f.replace(/\.[^.]+$/, "")}`,
+          url: `/radio/${encodeURIComponent(f)}`
+        }));
+
+      fs.writeFileSync(
+        playlistPath,
+        JSON.stringify({ tracks: existingAudio }, null, 2),
+        "utf8"
+      );
     }
   } catch (err) {
     console.error("Directory init error:", err.message);
@@ -99,7 +114,7 @@ function loadStore() {
     if (Array.isArray(raw.messages)) store.messages = raw.messages.slice(-MAX_STORED_MESSAGES);
     if (raw.radioState && typeof raw.radioState === "object") {
       store.radioState = {
-        live: Boolean(raw.radioState.live),
+        live: raw.radioState.live !== undefined ? Boolean(raw.radioState.live) : true,
         activeIndex: Math.max(0, Number(raw.radioState.activeIndex) || 0),
         updatedAt: raw.radioState.updatedAt || null
       };
@@ -122,7 +137,11 @@ function isServerIssued88(rawCode = "") {
   const entry = store.contacts.get(clean);
   if (!entry) return false;
   if (entry.status === "suspended") return false;
-  return entry.source === "server_issued_88" || entry.source === "admin_issued" || entry.source === "card_verified_auto";
+  return (
+    entry.source === "server_issued_88" ||
+    entry.source === "admin_issued" ||
+    entry.source === "card_verified_auto"
+  );
 }
 
 function build88Code(tier = "TIER_2_5") {
@@ -169,25 +188,29 @@ function upsertIssued88Contact({ sanadCode, name, tier = "TIER_2_5", source = "s
 function readRadioCatalog() {
   let tracks = [];
   const playlistPath = path.join(RADIO_DIR, "playlist.json");
+
   if (fs.existsSync(playlistPath)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(playlistPath, "utf8"));
       const rawList = Array.isArray(parsed)
         ? parsed
         : (Array.isArray(parsed?.tracks) ? parsed.tracks : (Array.isArray(parsed?.items) ? parsed.items : []));
-      tracks = rawList.map((item, idx) => {
-        if (typeof item === "string") {
-          const u = item.startsWith("/") ? item : `/radio/${item.replace(/^\/+/, "")}`;
-          return { id: `pl-${idx + 1}`, title: u.split("/").pop() || `Track ${idx + 1}`, url: u };
-        }
-        const rawUrl = String(item.url || item.src || item.file || "");
-        const u = rawUrl ? (rawUrl.startsWith("/") ? rawUrl : `/radio/${rawUrl.replace(/^\/+/, "")}`) : "";
-        return {
-          id: item.id || `pl-${idx + 1}`,
-          title: item.title || item.name || item.file || `Track ${idx + 1}`,
-          url: u
-        };
-      }).filter((x) => Boolean(x.url));
+
+      tracks = rawList
+        .map((item, idx) => {
+          if (typeof item === "string") {
+            const u = item.startsWith("/") ? item : `/radio/${item.replace(/^\/+/, "")}`;
+            return { id: `pl-${idx + 1}`, title: u.split("/").pop() || `Track ${idx + 1}`, url: u };
+          }
+          const rawUrl = String(item.url || item.src || item.file || "");
+          const u = rawUrl ? (rawUrl.startsWith("/") ? rawUrl : `/radio/${rawUrl.replace(/^\/+/, "")}`) : "";
+          return {
+            id: item.id || `pl-${idx + 1}`,
+            title: item.title || item.name || item.file || `Track ${idx + 1}`,
+            url: u
+          };
+        })
+        .filter((x) => Boolean(x.url));
     } catch (_) {}
   }
 
@@ -199,9 +222,10 @@ function readRadioCatalog() {
         .sort()
         .map((f, idx) => ({
           id: `tr-${idx + 1}`,
-          title: f.replace(/\.[^.]+$/, ""),
+          title: `راديو سَنَد — ${f.replace(/\.[^.]+$/, "")}`,
           url: `/radio/${encodeURIComponent(f)}`
         }));
+
       const seenUrls = new Set(tracks.map((x) => x.url));
       for (const dt of diskTracks) {
         if (!seenUrls.has(dt.url)) {
@@ -350,7 +374,7 @@ function serveFile(res, filePath) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-    const pathname = url.pathname;
+    const pathname = decodeURIComponent(url.pathname);
 
     if (req.method === "OPTIONS") {
       baseHeaders(res);

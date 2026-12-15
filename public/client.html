@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl"> 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
@@ -420,6 +420,22 @@
       height: 32px;
     }
 
+    .media-stage {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .media-frame {
+      width: 100%;
+      max-height: 220px;
+      border-radius: 12px;
+      background: #04090e;
+      border: 1px solid rgba(45, 212, 191, 0.28);
+      object-fit: cover;
+    }
+
     .calm-ticker {
       display: flex;
       flex-wrap: wrap;
@@ -500,6 +516,7 @@
         <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-[14.5px] font-extrabold text-teal-100 m-0" data-i18n="appTitle">SANAD</h1>
           <span id="serverLinkBadge" class="link-pill">SANAD-HUB</span>
+          <span id="serverLatencyBadge" class="text-[10.5px] text-cyan-300 ltr"></span>
         </div>
         <div class="text-[11px] text-teal-300" id="headerStatusLine">SANAD • 88...</div>
       </div>
@@ -638,7 +655,7 @@
       <div class="box border-teal-400/40 mb-0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="text-xs text-cyan-200" id="otpDispatchBanner" data-i18n="otpBannerInit">
-            اطلب رمز التحقق ليُرسل عبر القناة المختارة دون عرضه داخل الشاشة.
+            اطلب رمز التحقق ليُرسل عبر القناة المختارة.
           </div>
           <div class="text-xs">
             <span data-i18n="lblRemaining">المتبقي: </span>
@@ -648,8 +665,8 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label class="text-xs text-slate-300" data-i18n="lblEnterOtp">أدخل رمز التحقق (4 أرقام)</label>
-            <input id="verifyOtpCodeInp" class="ltr" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="••••" />
+            <label class="text-xs text-slate-300" data-i18n="lblEnterOtp">أدخل رمز التحقق (6 أرقام)</label>
+            <input id="verifyOtpCodeInp" class="ltr" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" />
           </div>
           <div>
             <label class="text-xs text-slate-300" data-i18n="lblIssuedCardPreview">البطاقة الصادرة بعد التحقق (تبدأ بـ 88)</label>
@@ -787,7 +804,18 @@
           <span id="callTimerBadge" class="ltr font-extrabold text-teal-300">00:00</span>
         </div>
 
-        <div class="box border-cyan-400/30">
+        <div id="webrtcMediaStage" class="media-stage hidden">
+          <div>
+            <div class="text-[11px] text-teal-300 mb-1" data-i18n="lblLocalStream">البث المحلي (صوت/فيديو)</div>
+            <video id="localCallVideo" class="media-frame" autoplay muted playsinline></video>
+          </div>
+          <div>
+            <div class="text-[11px] text-cyan-300 mb-1" data-i18n="lblRemoteStream">القناة الصوتية / المرئية</div>
+            <video id="remoteCallVideo" class="media-frame" autoplay playsinline></video>
+          </div>
+        </div>
+
+        <div class="box border-cyan-400/30 mt-2.5">
           <div class="flex items-center justify-between gap-2 mb-2">
             <strong class="text-xs text-cyan-300" data-i18n="lblLocalContacts">أسماء جوالك المحلية (محفوظة على جهازك فقط)</strong>
             <span class="text-[11px] text-slate-400" id="localContactsCount">0</span>
@@ -978,7 +1006,7 @@
             <button type="button" class="chip" data-station="sanad-quran-cairo" data-i18n="stCairo">القرآن -- القاهرة</button>
           </div>
           <div class="text-xs text-teal-300 mt-2" id="radioStateText"></div>
-          <audio id="sanadRadioAudio" preload="none"></audio>
+          <audio id="sanadRadioAudio" controls preload="none" class="voice-player mt-2 max-w-full"></audio>
         </div>
 
         <div id="stab-geo" class="box border-teal-400/35 mb-0 hidden">
@@ -1071,15 +1099,15 @@
         btnRequestOtp: 'طلب رمز التحقق (5 دقائق)',
         btnResendOtp: 'إعادة إرسال / تمديد 5 دقائق',
         lblRemaining: 'المتبقي: ',
-        lblEnterOtp: 'أدخل رمز التحقق (4 أرقام)',
+        lblEnterOtp: 'أدخل رمز التحقق (6 أرقام)',
         lblIssuedCardPreview: 'البطاقة الصادرة بعد التحقق (تبدأ بـ 88)',
         cardPending: 'يصدر بعد تأكيد الكود',
         btnVerifyIssueEnter: 'تأكيد الكود وإصدار البطاقة والدخول',
-        otpBannerInit: 'اطلب رمز التحقق ليُرسل عبر القناة المختارة دون عرضه داخل الشاشة.',
-        otpSentEmail: 'تم إرسال رمز التحقق إلى بريدك الإلكتروني؛ الرمز سارٍ لمدة 5 دقائق.',
-        otpSentActiveApp: 'تم إرسال رمز التحقق إلى رقمك؛ يُرجى مراجعة تطبيق المراسلة النشط لديك أو الرسائل؛ الرمز سارٍ لمدة 5 دقائق.',
+        otpBannerInit: 'اطلب رمز التحقق ليُرسل عبر القناة المختارة.',
+        otpSentEmail: 'تم إرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني؛ الرمز سارٍ لمدة 5 دقائق.',
+        otpSentActiveApp: 'تم إرسال رمز التحقق (6 أرقام) إلى رقمك؛ يُرجى مراجعة تطبيق المراسلة النشط لديك أو الرسائل؛ الرمز سارٍ لمدة 5 دقائق.',
         otpSentCentral: 'تم توجيه طلب التحقق عبر سنترال المنظومة إلى رقمك؛ الرمز سارٍ لمدة 5 دقائق.',
-        otpErrInvalid: 'رمز التحقق غير صحيح (4 أرقام).',
+        otpErrInvalid: 'رمز التحقق غير صحيح (6 أرقام).',
         otpErrExpired: 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.',
         cardNumDuplicate: 'هذا الرقم مستخدم مسبقاً، تم توليد رقم متاح تلقائياً.',
         tabChats: 'المحادثات',
@@ -1130,6 +1158,8 @@
         btnEndCall: 'إنهاء المكالمة',
         btnClearLog: 'مسح السجل',
         callReady: 'جاهز للمكالمات الصوتية والمرئية وVOIP.',
+        lblLocalStream: 'البث المحلي (صوت/فيديو)',
+        lblRemoteStream: 'القناة الصوتية / المرئية',
         lblLocalContacts: 'أسماء جوالك المحلية (محفوظة على جهازك فقط)',
         localContactsEmpty: 'يمكنك استيراد الأسماء من ملف جهات الاتصال على هاتفك دون تخزينها على الخادم المركزي.',
         callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
@@ -1191,7 +1221,7 @@
         radioStopped: 'البث متوقف حالياً',
         radioPlayingPrefix: 'بث إذاعي مباشر نشط',
         radioConnecting: 'مزامنة موجة البث المباشر',
-        radioError: 'إعادة مزامنة موجة البث الحي',
+        radioError: 'تعذّر تشغيل مقطع صوتي على الخادم، تحقق من ملفات /radio',
         lblAutoGeoSync: 'تحديث آلي للطقس والمواقيت حسب موقع وساعة الجهاز',
         btnAutoDetect: 'تحديد الموقع تلقائياً',
         lblRegionWeatherPrayer: 'النطاق الزمني للطقس والمواقيت',
@@ -1259,15 +1289,15 @@
         btnRequestOtp: 'Request Code (5 min)',
         btnResendOtp: 'Resend / Extend 5 min',
         lblRemaining: 'Remaining: ',
-        lblEnterOtp: 'Enter 4-digit Verification Code',
+        lblEnterOtp: 'Enter 6-digit Verification Code',
         lblIssuedCardPreview: 'Issued 88 Card After Verification',
         cardPending: 'Issued after code verification',
         btnVerifyIssueEnter: 'Verify Code, Issue Card & Enter',
-        otpBannerInit: 'Request your verification code via the selected channel without displaying it on screen.',
-        otpSentEmail: 'Verification code dispatched to your email; valid for 5 minutes.',
-        otpSentActiveApp: 'Verification code dispatched to your number; please check your active messaging app or messages; valid for 5 minutes.',
+        otpBannerInit: 'Request your verification code via the selected channel.',
+        otpSentEmail: '6-digit verification code dispatched to your email; valid for 5 minutes.',
+        otpSentActiveApp: '6-digit verification code dispatched to your number; please check your active messaging app or messages; valid for 5 minutes.',
         otpSentCentral: 'Verification request routed via SANAD switchboard to your number; valid for 5 minutes.',
-        otpErrInvalid: 'Invalid 4-digit verification code.',
+        otpErrInvalid: 'Invalid 6-digit verification code.',
         otpErrExpired: 'Verification code expired; please request a new code.',
         cardNumDuplicate: 'This number is already reserved; an available number was generated.',
         tabChats: 'Chats',
@@ -1318,6 +1348,8 @@
         btnEndCall: 'End Call',
         btnClearLog: 'Clear Log',
         callReady: 'Ready for voice, video, and VOIP calls.',
+        lblLocalStream: 'Local Stream (Audio/Video)',
+        lblRemoteStream: 'Audio / Video Channel',
         lblLocalContacts: 'Local Device Contacts (Stored on your device only)',
         localContactsEmpty: 'Import contacts from your phone file without storing them on the central server.',
         callHistoryEmpty: 'Call log will appear here.',
@@ -1379,7 +1411,7 @@
         radioStopped: 'Live stream standby',
         radioPlayingPrefix: 'Live radio broadcast active',
         radioConnecting: 'Locking onto live broadcast carrier',
-        radioError: 'Re-syncing live broadcast carrier',
+        radioError: 'Unable to play audio stream; check /radio files',
         lblAutoGeoSync: 'Auto-update weather & prayer times by device location and clock',
         btnAutoDetect: 'Auto-Detect Location',
         lblRegionWeatherPrayer: 'Time Zone for Weather & Prayer Times',
@@ -1502,7 +1534,10 @@
       };
 
       let hubOnline = false;
+      let serverRadioTracks = [];
+      let serverRadioActiveIndex = 0;
       let pendingAttachment = null;
+      let pendingAttachmentDataUrl = '';
       let pendingVoiceDuration = '';
       let pendingVoiceUrl = '';
       let mediaRecorderRef = null;
@@ -1512,6 +1547,12 @@
       let wsSocket = null;
       let wsReconnectTimer = null;
       let radioSessionId = 0;
+
+      let localMediaStream = null;
+      let peerConnectionRef = null;
+      let activeCallSessionId = '';
+      let activeCallTarget = '';
+      let activeCallKind = 'audio';
 
       function pack() {
         return I18N[state.lang] || I18N.ar;
@@ -1546,7 +1587,9 @@
       }
 
       function toAsciiDigits(val) {
-        return String(val || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632));
+        return String(val || '')
+          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
       }
 
       function loadReservedNumbers() {
@@ -1598,8 +1641,8 @@
         return fallback;
       }
 
-      function generate4DigitOtp() {
-        return String(Math.floor(1000 + Math.random() * 9000));
+      function generate6DigitOtp() {
+        return String(Math.floor(100000 + Math.random() * 900000));
       }
 
       function normalize88Number(raw, fallbackTier = 'POP') {
@@ -1630,25 +1673,30 @@
         return state.accounts[state.activeAccountIdx] || state.accounts[0];
       }
 
-      function setHubStatus(online) {
+      function setHubStatus(online, latencyMs = null) {
         hubOnline = Boolean(online);
         const badge = document.getElementById('serverLinkBadge');
-        if (!badge) return;
-        badge.textContent = hubOnline ? t('hubOnline') : t('hubLocal');
-        badge.classList.toggle('offline', !hubOnline);
+        const latEl = document.getElementById('serverLatencyBadge');
+        if (badge) {
+          badge.textContent = hubOnline ? t('hubOnline') : t('hubLocal');
+          badge.classList.toggle('offline', !hubOnline);
+        }
+        if (latEl) {
+          latEl.textContent = hubOnline && typeof latencyMs === 'number' ? `${latencyMs}ms` : '';
+        }
       }
 
       async function apiFetchJson(url, options = {}) {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 4500) : null;
         try {
           const res = await fetch(url, Object.assign({}, options, {
             signal: controller ? controller.signal : undefined,
             headers: Object.assign({ 'Content-Type': 'application/json' }, options.headers || {})
           }));
           if (timeoutId) clearTimeout(timeoutId);
-          const data = await res.json();
-          setHubStatus(true);
+          const data = await res.json().catch(() => null);
+          setHubStatus(true, typeof data?.latencyMs === 'number' ? data.latencyMs : null);
           return { ok: res.ok, status: res.status, data };
         } catch (_) {
           if (timeoutId) clearTimeout(timeoutId);
@@ -1657,9 +1705,26 @@
         }
       }
 
+      function applyServerRadioCatalog(radio) {
+        if (!radio || typeof radio !== 'object') return;
+        if (Array.isArray(radio.tracks)) {
+          serverRadioTracks = radio.tracks.filter((tr) => tr && tr.url);
+        }
+        if (typeof radio.activeIndex === 'number') {
+          serverRadioActiveIndex = Math.max(0, radio.activeIndex);
+        }
+      }
+
       async function probeHubHealth() {
         const res = await apiFetchJson('/api/health', { method: 'GET', headers: {} });
-        if (!res.ok) setHubStatus(false);
+        if (!res.ok) {
+          setHubStatus(false);
+          return;
+        }
+        if (res.data && res.data.radio) {
+          applyServerRadioCatalog(res.data.radio);
+          renderRadioAddon();
+        }
       }
 
       function saveState() {
@@ -1853,14 +1918,18 @@
         }
 
         const effectiveChannel = (chKey === 'email' && !hasEmail && hasPhone) ? 'phone_msg' : chKey;
-        const localCode = generate4DigitOtp();
+        const localCode = generate6DigitOtp();
         let expiresAtMs = Date.now() + OTP_TTL_SEC * 1000;
 
         const apiRes = await apiFetchJson('/api/auth/request-otp', {
           method: 'POST',
           body: JSON.stringify({
+            target: state.profile.email || state.profile.phone,
             email: state.profile.email,
             phone: state.profile.phone,
+            subscriberName: buildMemberName(),
+            tier: state.selectedTier,
+            countryCode: state.profile.country,
             channel: effectiveChannel
           })
         });
@@ -1878,7 +1947,12 @@
         renderOtpAndCardPreview();
         updateOtpCountdown();
         saveState();
-        showToast(getOtpDispatchNotice(effectiveChannel));
+
+        if (apiRes.ok && apiRes.data && apiRes.data.message) {
+          showToast(apiRes.data.message);
+        } else {
+          showToast(getOtpDispatchNotice(effectiveChannel));
+        }
       }
 
       async function verifyAndIssueCard() {
@@ -1892,7 +1966,7 @@
           showToast(t('otpErrExpired'));
           return;
         }
-        if (!/^\d{4}$/.test(enteredCode)) {
+        if (!/^\d{6}$/.test(enteredCode)) {
           showToast(t('otpErrInvalid'));
           return;
         }
@@ -1901,18 +1975,21 @@
         const apiRes = await apiFetchJson('/api/auth/verify-card', {
           method: 'POST',
           body: JSON.stringify({
+            target: state.profile.email || state.profile.phone,
             email: state.profile.email,
             phone: state.profile.phone,
             code: enteredCode,
-            tier: state.selectedTier
+            tier: state.selectedTier,
+            countryCode: state.profile.country,
+            subscriberName: buildMemberName()
           })
         });
 
-        if (apiRes.ok && apiRes.data && /^88\d{6}$/.test(String(apiRes.data.cardNumber || ''))) {
-          issuedNumber = String(apiRes.data.cardNumber);
+        if (apiRes.ok && apiRes.data && (apiRes.data.cardNumber || apiRes.data.protocolCode)) {
+          issuedNumber = String(apiRes.data.cardNumber || apiRes.data.protocolCode);
           persistReservedNumber(issuedNumber);
-        } else if (!apiRes.networkError && apiRes.data && apiRes.data.message) {
-          showToast(apiRes.data.message);
+        } else if (!apiRes.networkError && apiRes.data && (apiRes.data.message || apiRes.data.error)) {
+          showToast(apiRes.data.message || apiRes.data.error);
           return;
         } else {
           if (enteredCode !== state.otp.code) {
@@ -1943,6 +2020,7 @@
         showToast(issuedNumber);
         switchView('view-chats');
         renderAccountsSwitcher();
+        registerSocketIdentity();
       }
 
       function deliveryTickHtml(delivery) {
@@ -1998,6 +2076,7 @@
             saveState();
             renderAccountsSwitcher();
             renderMessages();
+            registerSocketIdentity();
           });
         });
       }
@@ -2063,11 +2142,11 @@
         showToast(t('msgDeletedAllToast'));
 
         const acc = getActiveAccount();
-        await apiFetchJson('/api/messages/delete', {
+        await apiFetchJson('/api/messages/action', {
           method: 'POST',
           body: JSON.stringify({
             messageId: msgId,
-            scope: 'both',
+            action: 'delete_both',
             userId: acc ? acc.number : 'client'
           })
         });
@@ -2134,7 +2213,7 @@
         document.getElementById('callTargetInp').value = rawTarget;
         document.getElementById('callTypeSel').value = kindCode;
         switchView('view-calls');
-        document.getElementById('startCallBtn').click();
+        startCallSession();
       }
 
       function renderLocalContacts() {
@@ -2249,6 +2328,14 @@
         }
       }
 
+      function resolveActiveRadioUrl() {
+        if (serverRadioTracks.length > 0) {
+          const idx = Math.max(0, Number(serverRadioActiveIndex || 0)) % serverRadioTracks.length;
+          return serverRadioTracks[idx]?.url || '';
+        }
+        return '';
+      }
+
       function nextRadioSession() {
         radioSessionId += 1;
         return radioSessionId;
@@ -2277,6 +2364,13 @@
           if (txt) txt.textContent = `${t('radioPlayingPrefix')} (${t(sm.nameKey)})`;
         });
 
+        audio.addEventListener('pause', () => {
+          if (!state.radioPlaying) {
+            const txt = document.getElementById('radioStateText');
+            if (txt) txt.textContent = t('radioStopped');
+          }
+        });
+
         audio.addEventListener('error', () => {
           if (!state.radioPlaying) return;
           const txt = document.getElementById('radioStateText');
@@ -2284,7 +2378,7 @@
         });
       }
 
-      function syncRadioAudioElement() {
+      async function syncRadioAudioElement() {
         const audio = document.getElementById('sanadRadioAudio');
         if (!audio) return;
         initRadioAudioListeners();
@@ -2295,7 +2389,19 @@
         }
 
         const currentSession = nextRadioSession();
-        const streamUrl = `/api/radio/stream?ch=${encodeURIComponent(state.activeStation)}&live=1`;
+        let streamUrl = resolveActiveRadioUrl();
+
+        if (!streamUrl) {
+          await probeHubHealth();
+          if (!state.radioPlaying || currentSession !== radioSessionId) return;
+          streamUrl = resolveActiveRadioUrl();
+        }
+
+        if (!streamUrl) {
+          const txt = document.getElementById('radioStateText');
+          if (txt) txt.textContent = t('radioError');
+          return;
+        }
 
         try {
           if (audio.getAttribute('src') !== streamUrl) {
@@ -2317,8 +2423,14 @@
       function renderRadioAddon() {
         const sm = STATIONS_META[state.activeStation] || STATIONS_META['sanad-main-wave'];
         const stName = t(sm.nameKey);
+        const currentTrack = serverRadioTracks.length > 0
+          ? serverRadioTracks[Math.max(0, serverRadioActiveIndex) % serverRadioTracks.length]
+          : null;
+
         document.getElementById('activeStationTitle').textContent = stName;
-        document.getElementById('activeStationSub').textContent = sm.sub;
+        document.getElementById('activeStationSub').textContent = currentTrack
+          ? `${sm.sub} • ${currentTrack.title}`
+          : sm.sub;
 
         document.querySelectorAll('#radioStationsBar [data-station]').forEach((btn) => {
           btn.classList.toggle('active', btn.getAttribute('data-station') === state.activeStation);
@@ -2340,6 +2452,152 @@
           btn.classList.remove('danger');
           btn.classList.add('ok');
           txt.textContent = t('radioStopped');
+        }
+      }
+
+      function cleanupMediaCall() {
+        if (localMediaStream) {
+          try {
+            localMediaStream.getTracks().forEach((tr) => tr.stop());
+          } catch (_) {}
+          localMediaStream = null;
+        }
+        if (peerConnectionRef) {
+          try {
+            peerConnectionRef.close();
+          } catch (_) {}
+          peerConnectionRef = null;
+        }
+        const stage = document.getElementById('webrtcMediaStage');
+        const localVid = document.getElementById('localCallVideo');
+        const remoteVid = document.getElementById('remoteCallVideo');
+        if (localVid) localVid.srcObject = null;
+        if (remoteVid) remoteVid.srcObject = null;
+        if (stage) stage.classList.add('hidden');
+      }
+
+      async function setupPeerConnection(sessionId, target, kindCode, isCaller) {
+        if (typeof RTCPeerConnection === 'undefined') return null;
+        const pc = new RTCPeerConnection({
+          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+        });
+        peerConnectionRef = pc;
+
+        const remoteVid = document.getElementById('remoteCallVideo');
+        pc.ontrack = (ev) => {
+          if (remoteVid && ev.streams && ev.streams[0]) {
+            remoteVid.srcObject = ev.streams[0];
+          }
+        };
+
+        pc.onicecandidate = (ev) => {
+          if (!ev.candidate) return;
+          const acc = getActiveAccount();
+          if (wsSocket && wsSocket.readyState === WebSocket.OPEN) {
+            wsSocket.send(JSON.stringify({
+              type: 'ice_candidate',
+              from: acc ? acc.number : 'guest',
+              to: target,
+              roomId: sessionId,
+              candidate: ev.candidate
+            }));
+          }
+        };
+
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio: true,
+              video: kindCode === 'video'
+            });
+            localMediaStream = stream;
+            const stage = document.getElementById('webrtcMediaStage');
+            const localVid = document.getElementById('localCallVideo');
+            if (stage) stage.classList.remove('hidden');
+            if (localVid) localVid.srcObject = stream;
+            stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+          } catch (_) {}
+        }
+
+        if (isCaller) {
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            const acc = getActiveAccount();
+            await apiFetchJson('/api/calls/signal', {
+              method: 'POST',
+              body: JSON.stringify({
+                action: 'start',
+                mode: 'direct',
+                callKind: kindCode,
+                from: acc ? acc.number : 'guest',
+                to: target,
+                sessionId,
+                sdp: pc.localDescription
+              })
+            });
+          } catch (_) {}
+        }
+
+        return pc;
+      }
+
+      function resetCallTimer() {
+        clearInterval(callTimerId);
+        callTimerId = null;
+        callSec = 0;
+        document.getElementById('callTimerBadge').textContent = '00:00';
+      }
+
+      async function startCallSession() {
+        const rawInp = (document.getElementById('callTargetInp').value || '').trim();
+        const target = rawInp || '88881234';
+        const kindCode = document.getElementById('callTypeSel').value;
+        const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
+
+        cleanupMediaCall();
+        resetCallTimer();
+        activeCallTarget = target;
+        activeCallKind = kindCode;
+        activeCallSessionId = `call-${Date.now()}`;
+
+        callTimerId = setInterval(() => {
+          callSec += 1;
+          const m = String(Math.floor(callSec / 60)).padStart(2, '0');
+          const s = String(callSec % 60).padStart(2, '0');
+          document.getElementById('callTimerBadge').textContent = `${m}:${s}`;
+        }, 1000);
+
+        state.calls.unshift(`${kindLabel} -> ${target} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`);
+        saveState();
+        document.getElementById('callStatusBox').textContent = `${kindLabel} • ${target}`;
+        renderCallsHistory();
+
+        await setupPeerConnection(activeCallSessionId, target, kindCode, true);
+      }
+
+      async function endCallSession() {
+        const prevSession = activeCallSessionId;
+        const prevTarget = activeCallTarget;
+        const acc = getActiveAccount();
+
+        resetCallTimer();
+        cleanupMediaCall();
+        activeCallSessionId = '';
+        activeCallTarget = '';
+        document.getElementById('callStatusBox').textContent = t('callReady');
+
+        if (prevSession) {
+          await apiFetchJson('/api/calls/signal', {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'end',
+              mode: 'direct',
+              from: acc ? acc.number : 'guest',
+              to: prevTarget || 'SANAD',
+              sessionId: prevSession
+            })
+          });
         }
       }
 
@@ -2618,14 +2876,25 @@
       document.getElementById('chatAttachInput').addEventListener('change', (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
-        pendingAttachment = { name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)) };
+        pendingAttachment = { name: f.name, sizeKb: Math.max(1, Math.round(f.size / 1024)), type: f.type || '' };
         pendingVoiceDuration = '';
         pendingVoiceUrl = '';
+        pendingAttachmentDataUrl = '';
+
+        if (f.size <= 2 * 1024 * 1024 && typeof FileReader !== 'undefined') {
+          const reader = new FileReader();
+          reader.onload = () => {
+            pendingAttachmentDataUrl = typeof reader.result === 'string' ? reader.result : '';
+          };
+          reader.readAsDataURL(f);
+        }
+
         document.getElementById('chatAttachLabel').textContent = `${pendingAttachment.name} (${pendingAttachment.sizeKb} KB)`;
         document.getElementById('chatAttachPreview').classList.remove('hidden');
       });
       document.getElementById('clearChatAttachBtn').addEventListener('click', () => {
         pendingAttachment = null;
+        pendingAttachmentDataUrl = '';
         pendingVoiceDuration = '';
         pendingVoiceUrl = '';
         document.getElementById('chatAttachInput').value = '';
@@ -2689,6 +2958,13 @@
               if (recordedChunks.length) {
                 const blob = new Blob(recordedChunks, { type: rec.mimeType || 'audio/webm' });
                 pendingVoiceUrl = URL.createObjectURL(blob);
+                if (blob.size <= 2 * 1024 * 1024 && typeof FileReader !== 'undefined') {
+                  const r = new FileReader();
+                  r.onload = () => {
+                    pendingAttachmentDataUrl = typeof r.result === 'string' ? r.result : '';
+                  };
+                  r.readAsDataURL(blob);
+                }
               }
               document.getElementById('chatAttachLabel').textContent = `${t('voiceClipLabel')} (${pendingVoiceDuration})`;
               document.getElementById('chatAttachPreview').classList.remove('hidden');
@@ -2739,6 +3015,7 @@
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const finalText = text || (pendingVoiceDuration ? t('voiceClipLabel') : pendingAttachment.name);
         const attachLabel = pendingAttachment ? pendingAttachment.name : '';
+        const attachData = pendingAttachmentDataUrl || '';
         const voiceDur = pendingVoiceDuration || '';
         const voiceSrc = pendingVoiceUrl || '';
 
@@ -2759,6 +3036,7 @@
         inp.value = '';
         autoResizeComposer(inp);
         pendingAttachment = null;
+        pendingAttachmentDataUrl = '';
         pendingVoiceDuration = '';
         pendingVoiceUrl = '';
         document.getElementById('chatAttachInput').value = '';
@@ -2775,7 +3053,9 @@
             senderName: `${getAccountDisplayName(acc)} (${acc.number})`,
             text: finalText,
             attachmentName: attachLabel,
-            attachmentType: voiceDur ? 'audio/voice' : ''
+            attachmentType: voiceDur ? 'audio/voice' : (pendingAttachment?.type || ''),
+            audioDataUrl: voiceDur ? attachData : undefined,
+            attachmentDataUrl: !voiceDur ? attachData : undefined
           })
         });
 
@@ -2871,42 +3151,13 @@
         reader.readAsText(f);
       });
 
-      function resetCallTimer() {
-        clearInterval(callTimerId);
-        callTimerId = null;
-        callSec = 0;
-        document.getElementById('callTimerBadge').textContent = '00:00';
-      }
-
-      document.getElementById('startCallBtn').addEventListener('click', () => {
-        const rawInp = (document.getElementById('callTargetInp').value || '').trim();
-        const target = rawInp || '88881234';
-        const kindCode = document.getElementById('callTypeSel').value;
-        const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
-        resetCallTimer();
-        callTimerId = setInterval(() => {
-          callSec += 1;
-          const m = String(Math.floor(callSec / 60)).padStart(2, '0');
-          const s = String(callSec % 60).padStart(2, '0');
-          document.getElementById('callTimerBadge').textContent = `${m}:${s}`;
-        }, 1000);
-        state.calls.unshift(`${kindLabel} -> ${target} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`);
-        saveState();
-        document.getElementById('callStatusBox').textContent = `${kindLabel} • ${target}`;
-        renderCallsHistory();
-      });
-
-      document.getElementById('endCallBtn').addEventListener('click', () => {
-        resetCallTimer();
-        document.getElementById('callStatusBox').textContent = t('callReady');
-      });
-
-      document.getElementById('clearCallsBtn').addEventListener('click', () => {
-        resetCallTimer();
+      document.getElementById('startCallBtn').addEventListener('click', () => startCallSession());
+      document.getElementById('endCallBtn').addEventListener('click', () => endCallSession());
+      document.getElementById('clearCallsBtn').addEventListener('click', async () => {
+        await endCallSession();
         state.calls = [];
         saveState();
         renderCallsHistory();
-        document.getElementById('callStatusBox').textContent = t('callReady');
       });
 
       document.getElementById('prevUpgradeStepBtn').addEventListener('click', () => {
@@ -2974,18 +3225,44 @@
         });
       });
 
-      function submitAi(translateMode = false) {
+      async function submitAi(translateMode = false) {
         const inp = document.getElementById('aiPromptInp');
         const q = (inp.value || '').trim();
         if (!q) return;
         state.aiMessages.push({ role: 'user', text: q });
-        const modeTag = state.lowBandwidthAi ? ' [LOCAL]' : '';
-        const reply = translateMode
-          ? `[${state.lang.toUpperCase()}${modeTag}] ${q}`
-          : `${t('tabAi')}${modeTag}: ${q}`;
-        state.aiMessages.push({ role: 'ai', text: reply });
         inp.value = '';
         autoResizeComposer(inp);
+        renderAiFeed();
+
+        const promptText = translateMode
+          ? `ترجم النص التالي إلى (${state.lang.toUpperCase()}) بدقة ووضوح:\n${q}`
+          : q;
+
+        let reply = '';
+        if (!state.lowBandwidthAi) {
+          const apiRes = await apiFetchJson('/api/ai/assist', {
+            method: 'POST',
+            body: JSON.stringify({
+              prompt: promptText,
+              context: {
+                lang: state.lang,
+                accountNumber: getActiveAccount()?.number || ''
+              }
+            })
+          });
+          if (apiRes.ok && apiRes.data && apiRes.data.reply) {
+            reply = String(apiRes.data.reply);
+          }
+        }
+
+        if (!reply) {
+          const modeTag = state.lowBandwidthAi ? ' [LOCAL]' : '';
+          reply = translateMode
+            ? `[${state.lang.toUpperCase()}${modeTag}] ${q}`
+            : `${t('tabAi')}${modeTag}: ${q}`;
+        }
+
+        state.aiMessages.push({ role: 'ai', text: reply });
         saveState();
         renderAiFeed();
       }
@@ -3025,6 +3302,7 @@
         saveState();
         renderAccountsSwitcher();
         renderMessages();
+        registerSocketIdentity();
       });
 
       document.getElementById('removeCurrentAccBtn').addEventListener('click', () => {
@@ -3038,6 +3316,7 @@
         saveState();
         renderAccountsSwitcher();
         renderMessages();
+        registerSocketIdentity();
         msgEl.textContent = `${removed.number}`;
       });
 
@@ -3075,6 +3354,18 @@
         detectDeviceGeoRegion(true);
       });
 
+      function registerSocketIdentity() {
+        if (!wsSocket || wsSocket.readyState !== WebSocket.OPEN) return;
+        const acc = getActiveAccount();
+        try {
+          wsSocket.send(JSON.stringify({
+            type: 'register_sanad',
+            sanadId: acc ? acc.number : null,
+            roomId: state.activePeerId || 'SANAD-MAIN'
+          }));
+        } catch (_) {}
+      }
+
       function scheduleWsReconnect() {
         if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
         wsReconnectTimer = setTimeout(() => {
@@ -3091,11 +3382,26 @@
           const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
           const wsUrl = `${proto}//${window.location.host}/ws`;
           wsSocket = new WebSocket(wsUrl);
-          wsSocket.onopen = () => setHubStatus(true);
-          wsSocket.onmessage = (ev) => {
+          wsSocket.onopen = () => {
+            setHubStatus(true);
+            registerSocketIdentity();
+          };
+          wsSocket.onmessage = async (ev) => {
             try {
               const payload = JSON.parse(ev.data || '{}');
-              if (payload && payload.type === 'new_message' && payload.message) {
+              if (!payload || typeof payload !== 'object') return;
+
+              if (payload.type === 'connected' && payload.radio) {
+                applyServerRadioCatalog(payload.radio);
+                renderRadioAddon();
+              } else if (payload.type === 'radio_state' && payload.radio) {
+                applyServerRadioCatalog(payload.radio);
+                if (typeof payload.radio.live === 'boolean' && !payload.radio.live && state.radioPlaying) {
+                  state.radioPlaying = false;
+                  stopRadioAudioHard();
+                }
+                renderRadioAddon();
+              } else if (payload.type === 'new_message' && payload.message) {
                 const m = payload.message;
                 const myNum = (getActiveAccount() || {}).number;
                 if (m.senderId && m.senderId === myNum) return;
@@ -3110,14 +3416,15 @@
                     delivery: 'read',
                     text: String(m.text || ''),
                     attachmentName: String(m.attachmentName || ''),
+                    voiceUrl: safeMediaUrl(m.audioDataUrl || ''),
                     time: new Date(m.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                   });
                   saveState();
                   renderMessages();
                 }
-              } else if (payload && payload.type === 'delete_message' && payload.messageId) {
+              } else if ((payload.type === 'message_action' || payload.type === 'delete_message') && payload.messageId) {
                 const targetId = String(payload.messageId);
-                if (payload.scope === 'both') {
+                if (payload.action === 'delete_both' || payload.scope === 'both') {
                   const target = state.messages.find((m) => m.id === targetId);
                   if (target) {
                     target.deletedForAll = true;
@@ -3130,6 +3437,21 @@
                     renderMessages();
                   }
                 }
+              } else if (payload.type === 'webrtc_offer' && payload.sdp && peerConnectionRef) {
+                await peerConnectionRef.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+                const answer = await peerConnectionRef.createAnswer();
+                await peerConnectionRef.setLocalDescription(answer);
+                wsSocket.send(JSON.stringify({
+                  type: 'webrtc_answer',
+                  from: (getActiveAccount() || {}).number || 'guest',
+                  to: payload.from || null,
+                  roomId: payload.roomId || activeCallSessionId,
+                  sdp: peerConnectionRef.localDescription
+                }));
+              } else if (payload.type === 'webrtc_answer' && payload.sdp && peerConnectionRef) {
+                await peerConnectionRef.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+              } else if (payload.type === 'ice_candidate' && payload.candidate && peerConnectionRef) {
+                await peerConnectionRef.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => {});
               }
             } catch (_) {}
           };
@@ -3152,6 +3474,7 @@
       window.addEventListener('offline', () => setHubStatus(false));
       window.addEventListener('pagehide', () => {
         stopRadioAudioHard();
+        cleanupMediaCall();
       });
 
       loadState();

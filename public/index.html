@@ -50,7 +50,7 @@
     }
     .app-shell {
       width: 100%; max-width: 820px; margin: 0 auto; min-height: 100dvh;
-      display: flex; flex-direction: column; padding-bottom: 92px;
+      display: flex; flex-direction: column; padding-bottom: 94px;
     }
     .topbar {
       position: sticky; top: 0; z-index: 20; background: var(--surface);
@@ -109,6 +109,10 @@
       font-size: 12px; color: var(--muted); background: var(--surface-2);
       border-inline-start: 3px solid var(--accent); padding: 8px 11px; border-radius: 10px;
     }
+    .otp-banner {
+      background: var(--accent-soft); border: 1px solid var(--accent);
+      border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+    }
     .badge {
       display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
       background: var(--accent-soft); color: var(--accent); white-space: nowrap;
@@ -132,7 +136,7 @@
     }
     .tier-box.active { border-color: var(--accent); background: var(--accent-soft); }
 
-    .list-box { display: flex; flex-direction: column; gap: 9px; max-height: 380px; overflow-y: auto; }
+    .list-box { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; }
     .item-row {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
@@ -213,15 +217,16 @@
       direction: ltr; text-align: center; padding: 8px; border-radius: 10px;
       background: rgba(255,255,255,0.12);
     }
-    .call-stage-916 {
-      position: relative; width: 100%; max-width: 340px; aspect-ratio: 9 / 16;
-      max-height: 460px; margin: 0 auto; border-radius: 20px; overflow: hidden;
-      background: linear-gradient(160deg, #0c3949 0%, #13586c 55%, #092633 100%);
-      border: 2px solid var(--accent); display: flex; flex-direction: column;
-      justify-content: space-between; padding: 14px; color: #ffffff;
+    /* مقاس اتصال عمودي مناسب للهواتف مع مساحة رؤية واضحة للشخص */
+    .phone-call-frame {
+      position: relative; width: 100%; max-width: 280px; aspect-ratio: 9 / 16;
+      max-height: 390px; margin: 0 auto; border-radius: 22px; overflow: hidden;
+      background: linear-gradient(165deg, #0b3948 0%, #146378 58%, #07222e 100%);
+      border: 2px solid var(--accent); box-shadow: var(--shadow);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 12px; color: #ffffff;
     }
-    video.call-preview-916 { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
-    .call-stage-overlay { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
+    video.phone-call-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+    .phone-call-hud { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
     .musnad-box {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 12px; padding: 10px 12px; font-size: 20px; letter-spacing: 2px; word-break: break-word;
@@ -266,10 +271,6 @@
         <select id="langSelect" aria-label="Language" style="width:auto;padding:4px 10px;border-radius:999px;min-height:36px;font-size:12.5px;">
           <option value="ar">العربية</option>
           <option value="en">English</option>
-          <option value="fr">Français</option>
-          <option value="es">Español</option>
-          <option value="tr">Türkçe</option>
-          <option value="zh">中文</option>
         </select>
       </div>
     </header>
@@ -285,19 +286,21 @@
   <script>
     const MIC_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>`;
     const CAM_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
+    const PHONE_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+    const VIDEO_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`;
     const STOP_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
 
     const ROOT_RADIO_TRACKS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
 
     const SANAD_SERVER_NODES = [
-      { id: "sanad-primary", url: "https://my-server-t0s5.onrender.com" },
-      { id: "sanad-origin", url: window.location.origin }
+      { id: "render-fast", label: "Render Fast", url: "https://my-server-t0s5.onrender.com" },
+      { id: "current-origin", label: "Local / Origin", url: window.location.origin }
     ];
 
     const COUNTRIES = [
+      { code: "YE", name: "اليمن", dial: "+967" },
       { code: "SA", name: "السعودية", dial: "+966" },
       { code: "AE", name: "الإمارات", dial: "+971" },
-      { code: "YE", name: "اليمن", dial: "+967" },
       { code: "EG", name: "مصر", dial: "+20" },
       { code: "JO", name: "الأردن", dial: "+962" },
       { code: "QA", name: "قطر", dial: "+974" },
@@ -305,20 +308,8 @@
       { code: "BH", name: "البحرين", dial: "+973" },
       { code: "OM", name: "عُمان", dial: "+968" },
       { code: "IQ", name: "العراق", dial: "+964" },
-      { code: "LB", name: "لبنان", dial: "+961" },
-      { code: "MA", name: "المغرب", dial: "+212" },
-      { code: "DZ", name: "الجزائر", dial: "+213" },
-      { code: "TN", name: "تونس", dial: "+216" },
       { code: "TR", name: "تركيا", dial: "+90" },
-      { code: "US", name: "الولايات المتحدة", dial: "+1" },
-      { code: "GB", name: "المملكة المتحدة", dial: "+44" },
-      { code: "FR", name: "فرنسا", dial: "+33" },
-      { code: "DE", name: "ألمانيا", dial: "+49" },
-      { code: "ES", name: "إسبانيا", dial: "+34" },
-      { code: "CN", name: "الصين", dial: "+86" },
-      { code: "IN", name: "الهند", dial: "+91" },
-      { code: "ID", name: "إندونيسيا", dial: "+62" },
-      { code: "MY", name: "ماليزيا", dial: "+60" }
+      { code: "US", name: "الولايات المتحدة", dial: "+1" }
     ];
 
     const TIER_SPECS = {
@@ -329,38 +320,24 @@
       TIER_10_VIP: { id: "TIER_10_VIP", price: "$10 VIP", prefix: "SNVIP", roomCap: 1000 }
     };
 
-    const PRIMARY_5_TABS = ["messages", "contacts", "accounting_docs", "business", "settings"];
-    const EXTRA_MODULES = ["subscription", "calls", "closed_rooms", "groups", "consultations", "education", "sanad_ai"];
+    const ALL_MODULES = [
+      "messages", "contacts", "closed_rooms", "business", "settings",
+      "accounting_docs", "groups", "calls", "subscription", "consultations", "education", "sanad_ai"
+    ];
+
+    const DEFAULT_BOTTOM_TABS = ["messages", "contacts", "closed_rooms", "business", "settings"];
 
     const MUSNAD_ALPHABET = [
-      { ar: "ا / أ / إ / آ", name: "هـ / ألف", glyph: "𐩠" },
-      { ar: "ب", name: "باء", glyph: "𐩨" },
-      { ar: "ت", name: "تاء", glyph: "𐩩" },
-      { ar: "ث", name: "ثاء", glyph: "𐩻" },
-      { ar: "ج", name: "جيم", glyph: "𐩴" },
-      { ar: "ح", name: "حاء", glyph: "𐩢" },
-      { ar: "خ", name: "خاء", glyph: "𐩭" },
-      { ar: "د", name: "دال", glyph: "𐩵" },
-      { ar: "ذ", name: "ذال", glyph: "𐩹" },
-      { ar: "ر", name: "راء", glyph: "𐩧" },
-      { ar: "ز", name: "زاي", glyph: "𐩸" },
-      { ar: "س", name: "سين", glyph: "𐩯" },
-      { ar: "ش", name: "شين", glyph: "𐩪" },
-      { ar: "ص", name: "صاد", glyph: "𐩮" },
-      { ar: "ض", name: "ضاد", glyph: "𐩲" },
-      { ar: "ط", name: "طاء", glyph: "𐩷" },
-      { ar: "ظ", name: "ظاء", glyph: "𐩼" },
-      { ar: "ع", name: "عين", glyph: "𐩲" },
-      { ar: "غ", name: "غين", glyph: "𐩶" },
-      { ar: "ف", name: "فاء", glyph: "𐩰" },
-      { ar: "ق", name: "قاف", glyph: "𐩤" },
-      { ar: "ك", name: "كاف", glyph: "𐩫" },
-      { ar: "ل", name: "لام", glyph: "𐩡" },
-      { ar: "م", name: "ميم", glyph: "𐩣" },
-      { ar: "ن", name: "نون", glyph: "𐩬" },
-      { ar: "هـ / ة", name: "هاء", glyph: "𐩠" },
-      { ar: "و", name: "واو", glyph: "𐩥" },
-      { ar: "ي / ى", name: "ياء", glyph: "𐩺" }
+      { ar: "ا / أ / إ / آ", glyph: "𐩠" }, { ar: "ب", glyph: "𐩨" }, { ar: "ت", glyph: "𐩩" },
+      { ar: "ث", glyph: "𐩻" }, { ar: "ج", glyph: "𐩴" }, { ar: "ح", glyph: "𐩢" },
+      { ar: "خ", glyph: "𐩭" }, { ar: "د", glyph: "𐩵" }, { ar: "ذ", glyph: "𐩹" },
+      { ar: "ر", glyph: "𐩧" }, { ar: "ز", glyph: "𐩸" }, { ar: "س", glyph: "𐩯" },
+      { ar: "ش", glyph: "𐩪" }, { ar: "ص", glyph: "𐩮" }, { ar: "ض", glyph: "𐩲" },
+      { ar: "ط", glyph: "𐩷" }, { ar: "ظ", glyph: "𐩼" }, { ar: "ع", glyph: "𐩲" },
+      { ar: "غ", glyph: "𐩶" }, { ar: "ف", glyph: "𐩰" }, { ar: "ق", glyph: "𐩤" },
+      { ar: "ك", glyph: "𐩫" }, { ar: "ل", glyph: "𐩡" }, { ar: "م", glyph: "𐩣" },
+      { ar: "ن", glyph: "𐩬" }, { ar: "هـ / ة", glyph: "𐩠" }, { ar: "و", glyph: "𐩥" },
+      { ar: "ي / ى", glyph: "𐩺" }
     ];
 
     const MUSNAD_MAP = {
@@ -379,23 +356,35 @@
         copy: "نسخ", copied: "تم النسخ", saved: "تم الحفظ", empty: "لا توجد بيانات مسجلة بعد",
         backSettings: "الإعدادات",
         tabs: {
-          messages: "الرسائل", contacts: "جهات الاتصال", accounting_docs: "الحسابات", business: "الأعمال", settings: "الإعدادات",
-          subscription: "إصدار البطاقة", calls: "المكالمات", closed_rooms: "الغرف المغلقة", groups: "المجموعات", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
+          messages: "الرسائل", contacts: "جهات الاتصال", closed_rooms: "الغرف المغلقة", business: "الأعمال", settings: "الإعدادات",
+          accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "إصدار البطاقة", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
         },
-        msgPlaceholder: "اكتب رسالتك...", sendBtn: "إرسال", voiceRecStart: "جاري التسجيل الصوتي...", voiceRecReady: "تم تجهيز المقطع الصوتي", voiceRecErr: "تعذر الوصول للميكروفون",
+        msgPlaceholder: "اكتب رسالتك...", sendBtn: "إرسال",
+        voiceRecStart: "جاري التسجيل الصوتي...", voiceRecReady: "تم تجهيز المقطع الصوتي", voiceRecErr: "تعذر الوصول للميكروفون",
         contactsTitle: "جهات الاتصال (حفظ محلي على جهاز العميل)",
         contactsDesc: "تُحفظ جهات اتصال كل عميل داخل جواله تلقائياً، مع إمكانية الاستيراد من الهاتف أو الإضافة اليدوية.",
         cntNamePh: "الاسم", cntTargetPh: "رقم الهاتف / البريد / رقم البطاقة", cntSaveBtn: "حفظ في الجوال", cntImportBtn: "استيراد من الجوال",
+
         cardGateTitle: "إصدار البطاقة الرقمية (8 أرقام بعد التحقق)",
-        cardGateDesc: "لا يظهر أو يُصدر رقم البطاقة المكون من 8 أرقام إلا بعد تحديد الفئة وإرسال كود التحقق الآلي من السيرفر وتأكيده.",
+        cardGateDesc: "يُرسل كود التحقق عبر السيرفر؛ وإذا لم يكن بريد/واتساب السيرفر مفعّلاً بعد، يظهر لك رمز التحقق مباشرة هنا لتتمكن من إكمال التفعيل فوراً.",
         selectTierLabel: "1. حدد الفئة المطلوبة", subscriberNamePh: "الاسم الكامل أو اسم الجهة", targetChannelPh: "البريد الإلكتروني أو رقم الجوال / التواصل الاجتماعي",
-        channelEmail: "كود عبر البريد الإلكتروني (Email)", channelSms: "كود عبر رسالة نصية (SMS)", channelVoice: "كود عبر اتصال صوتي آلي (Voice Call)", channelSocial: "كود عبر تطبيقات التواصل الاجتماعي الفعّالة",
-        sendOtpBtn: "2. إرسال كود التحقق الآلي", otpInputPh: "أدخل كود التحقق المستلم", verifyIssueBtn: "3. تأكيد الكود وإصدار البطاقة",
-        lockedCardHint: "البطاقة مقفلة: أكمل التحقق لإصدار رقمك المكون من 8 أرقام", resetSystemBtn: "تصفير جميع الأرقام والبيانات", resetDone: "تم تصفير المنظومة بالكامل",
+        channelEmail: "كود عبر البريد الإلكتروني (Email)", channelSms: "كود عبر رسالة نصية (SMS)", channelVoice: "كود عبر اتصال صوتي آلي (Voice Call)", channelSocial: "كود عبر تطبيقات التواصل الاجتماعي / واتساب",
+        sendOtpBtn: "2. إرسال كود التحقق", otpInputPh: "أدخل كود التحقق المستلم", verifyIssueBtn: "3. تأكيد الكود وإصدار البطاقة",
+        otpSentServer: "تم إرسال الكود عبر السيرفر إلى",
+        otpFallbackNotice: "السيرفر لم يرسل بريداً/واتساب خارجياً بعد؛ استخدم رمز التحقق المباشر التالي للتفعيل الفوري:",
+        lockedCardHint: "البطاقة مقفلة: أكمل التحقق لإصدار رقمك المكون من 8 أرقام",
+        resetSystemBtn: "تصفير جميع الأرقام والبيانات", resetDone: "تم تصفير المنظومة بالكامل",
+
+        dockCustomTitle: "تخصيص الشريط السفلي حسب الاستخدام (5 تبويبات)",
+        dockCustomDesc: "اختر الأقسام التي تريد تثبيتها في الشريط السفلي مباشرة (مع إبقاء الإعدادات لتسهيل الوصول لكل المنظومة).",
+        resetDockBtn: "استعادة الترتيب الافتراضي",
+
+        serverTitle: "اختيار وسرعة الخوادم والسيرفرات",
+        pingServerBtn: "قياس سرعة السيرفرات",
 
         docTitle: "التوثيق والحسابات الإلكترونية المتقدمة",
         docLegalNote: "الحفظ الافتراضي داخل جهاز المستخدم؛ المنظومة أداة توثيق ومحاسبة إلكترونية وليست وسيطاً مالياً يحتجز الأموال.",
-        aiSmartFillPh: "إدخال ذكي: مثال فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150 أو توريد",
+        aiSmartFillPh: "إدخال ذكي: مثال فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150",
         aiSmartFillBtn: "إدخال تلقائي ذكي",
         docAmountPh: "المبلغ", docPartyPh: "اسم العميل أو الجهة", docNotePh: "البيان / الحركة / شرط التسليم", issueDocBtn: "إصدار وتوثيق المستند",
         approveBtn: "اعتماد", payBtn: "سداد", creditBtn: "خصم/مرتجع", refundBtn: "استرداد",
@@ -412,13 +401,15 @@
         mktPublishBtn: "نشر المنتج", mktOrderBtn: "إرسال طلب شراء",
 
         bizTitle: "الأعمال والطلبات المرنة", customListTitle: "قائمة طلبات مخصصة (قابلة للتسمية والتعديل)",
-        customListNamePh: "عنوان القائمة (مثال: طلبات العمل / المنزل / التوريد)", customListItemsPh: "اكتب البنود أو الطلبات بحرية...",
+        customListNamePh: "عنوان القائمة", customListItemsPh: "اكتب البنود أو الطلبات بحرية...",
         saveListBtn: "حفظ القائمة", editListBtn: "تعديل", deleteListBtn: "حذف",
         mobTitle: "الرحلات والتوصيل", mobFromPh: "من", mobToPh: "إلى", mobNotesPh: "ملاحظات", mobSendBtn: "حفظ الطلب",
-        callsTitle: "المكالمات الصوتية والمرئية", voiceCallBtn: "مكالمة صوتية", videoCallBtn: "مكالمة فيديو (9:16)", startCallBtn: "بدء المكالمة", endCallBtn: "إنهاء المكالمة",
+
+        callsTitle: "الاتصال الصوتي والمرئي (مقاس الهاتف 9:16)",
+        voiceCallBtn: "اتصال صوتي", videoCallBtn: "اتصال فيديو", startCallBtn: "بدء الاتصال", endCallBtn: "إنهاء الاتصال",
 
         roomsTitle: "الغرف المغلقة وتفاصيل الإدارة والتفعيل",
-        roomsDesc: "السعة المتوازنة للشبكات الخفيفة والمتوسطة 250 عضواً مع إمكانية التوسع حتى 1000 عضو، وتفعيل الغرفة عبر البريد الإلكتروني والرد الآلي وتذاكر الدعم.",
+        roomsDesc: "السعة المتوازنة 250 عضواً (وحتى 1000 عضو في الفئات الأعلى) مع تفعيل الغرفة والرد الآلي وتذاكر الدعم.",
         roomNamePh: "اسم الغرفة", createRoomBtn: "إنشاء غرفة",
         roomEmailPh: "البريد الإلكتروني لتفعيل الغرفة", roomSendCodeBtn: "إرسال رمز التحقق", roomOtpPh: "رمز التحقق", roomVerifyBtn: "تفعيل الغرفة",
         roomAutoReplyTitle: "الرد الآلي داخل الغرفة المغلقة", roomAutoReplyDefault: "شكراً لتواصلكم داخل الغرفة المغلقة؛ تم استلام رسالتكم وجارٍ المتابعة.", saveAutoReplyBtn: "حفظ الرد الآلي",
@@ -434,7 +425,7 @@
 
         eduTitle: "التعليم وخط المسند", eduPh: "اكتب نصاً عربياً لتحويله إلى حروف المسند...", musnadTableBtn: "جدول حروف المسند",
         aiTitle: "سَنَد الذكي", aiPh: "اسأل سَنَد الذكي أو الصق نصاً للتحليل والترتيب...",
-        settingsModulesTitle: "بقية القوائم والوحدات (افتح أو بدّل من هنا)", themeTitle: "المظهر", themeAuto: "تلقائي", themeLight: "نهاري", themeDark: "ليلي", presenceTitle: "حالة الظهور",
+        settingsModulesTitle: "أقسام ووحدات المنظومة", themeTitle: "المظهر", themeAuto: "تلقائي", themeLight: "نهاري", themeDark: "ليلي", presenceTitle: "حالة الظهور",
         radioTitle: "راديو سند (اختياري)", radioPlay: "تشغيل الراديو", radioStop: "إيقاف الراديو", radioNext: "المسار التالي", diagTitle: "فحص الاتصال والمنظومة", runDiagBtn: "فحص الآن",
         tierNames: { TIER_1: "الفئة الأساسية ($1)", TIER_2: "الفئة القياسية ($2)", TIER_2_5: "فئة الأعمال ($2.5)", TIER_5: "الفئة المتقدمة ($5)", TIER_10_VIP: "فئة كبار الشخصيات ($10 VIP)" }
       },
@@ -443,62 +434,52 @@
         copy: "Copy", copied: "Copied", saved: "Saved", empty: "No records yet",
         backSettings: "Settings",
         tabs: {
-          messages: "Messages", contacts: "Contacts", accounting_docs: "Ledger", business: "Business", settings: "Settings",
-          subscription: "Card Issue", calls: "Calls", closed_rooms: "Rooms", groups: "Groups", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
+          messages: "Messages", contacts: "Contacts", closed_rooms: "Rooms", business: "Business", settings: "Settings",
+          accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Card Issue", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
         },
-        msgPlaceholder: "Write your message...", sendBtn: "Send", voiceRecStart: "Recording audio...", voiceRecReady: "Audio ready", voiceRecErr: "Microphone unavailable",
+        msgPlaceholder: "Write your message...", sendBtn: "Send",
+        voiceRecStart: "Recording audio...", voiceRecReady: "Audio ready", voiceRecErr: "Microphone unavailable",
         contactsTitle: "Contacts (Local Device Storage)",
         contactsDesc: "Each client's contacts are stored natively on their own device with phone import or manual entry.",
         cntNamePh: "Contact Name", cntTargetPh: "Phone / Email / Card Number", cntSaveBtn: "Save to Device", cntImportBtn: "Import from Phone",
         cardGateTitle: "Digital Card Issuance (8-Digit OTP Verified)",
-        cardGateDesc: "The 8-digit card number is generated and revealed only after selecting a tier and verifying the server-dispatched OTP code.",
-        selectTierLabel: "1. Select Tier", subscriberNamePh: "Full Name or Entity", targetChannelPh: "Email, Mobile, or Social Handle",
-        channelEmail: "OTP via Email", channelSms: "OTP via SMS", channelVoice: "OTP via Automated Voice Call", channelSocial: "OTP via Active Social Messaging",
-        sendOtpBtn: "2. Send Automated OTP", otpInputPh: "Enter received OTP code", verifyIssueBtn: "3. Verify & Issue 8-Digit Card",
-        lockedCardHint: "Card Locked: Verify OTP to generate your 8-digit number", resetSystemBtn: "Reset All Numbers & Data", resetDone: "System reset to zero",
-
-        docTitle: "Advanced Documentation & Electronic Ledger",
-        docLegalNote: "Default storage is local to the user's device; electronic documentation & accounting tool only.",
-        aiSmartFillPh: "Smart fill: e.g. Invoice 1200, Receipt 400, Payment 150, or Stock",
-        aiSmartFillBtn: "Smart Auto-Fill",
+        cardGateDesc: "OTP is requested from the server; if external mail/WhatsApp delivery is not configured yet, a direct verification code is shown for immediate activation.",
+        selectTierLabel: "1. Select Tier", subscriberNamePh: "Full Name or Entity", targetChannelPh: "Email, Mobile, or WhatsApp / Social",
+        channelEmail: "OTP via Email", channelSms: "OTP via SMS", channelVoice: "OTP via Automated Voice Call", channelSocial: "OTP via Social / WhatsApp",
+        sendOtpBtn: "2. Send Verification Code", otpInputPh: "Enter OTP code", verifyIssueBtn: "3. Verify & Issue 8-Digit Card",
+        otpSentServer: "Verification code dispatched via server to",
+        otpFallbackNotice: "External mail/WhatsApp is not active on the server yet; use this direct code to verify now:",
+        lockedCardHint: "Card Locked: Verify OTP to generate your 8-digit number",
+        resetSystemBtn: "Reset All Numbers & Data", resetDone: "System reset to zero",
+        dockCustomTitle: "Customize Bottom Bar (5 Tabs)", dockCustomDesc: "Choose which sections appear in the bottom navigation bar.", resetDockBtn: "Reset Default Bar",
+        serverTitle: "Server Nodes & Latency", pingServerBtn: "Test Latency",
+        docTitle: "Advanced Documentation & Electronic Ledger", docLegalNote: "Default local storage; electronic documentation & accounting tool only.",
+        aiSmartFillPh: "Smart fill: e.g. Invoice 1200, Receipt 400, Payment 150", aiSmartFillBtn: "Smart Auto-Fill",
         docAmountPh: "Amount", docPartyPh: "Client or Counterparty", docNotePh: "Description / Movement / Terms", issueDocBtn: "Issue & Lock Document",
         approveBtn: "Approve", payBtn: "Pay", creditBtn: "Credit/Return", refundBtn: "Refund",
         exportJsonBtn: "Export JSON", exportPdfBtn: "PDF Report",
         kpiSales: "Net Sales", kpiReceipts: "Receipts", kpiPayments: "Payments", kpiReceivables: "Receivables", kpiStock: "Stock Value",
         docTypes: { INVOICE: "Invoice", RECEIPT: "Receipt Voucher", PAYMENT: "Payment Voucher", CONTRACT: "Contract", QUOTATION: "Quotation (Provisional)" },
-
-        invTitle: "Inventory & Store Items",
-        invNamePh: "Item Name", invQtyPh: "Quantity", invPricePh: "Unit Price", addInvBtn: "Add to Inventory",
-
-        mktTitle: "Commission Marketplace, Sales & Orders",
-        mktDesc: "Publish products with price and commission %; placing an order creates a documented ledger entry with calculated commission.",
+        invTitle: "Inventory & Store Items", invNamePh: "Item Name", invQtyPh: "Quantity", invPricePh: "Unit Price", addInvBtn: "Add to Inventory",
+        mktTitle: "Commission Marketplace, Sales & Orders", mktDesc: "Publish products with price and commission %; placing an order creates a ledger entry.",
         mktSellerPh: "Merchant / Store", mktProdPh: "Product Title", mktPricePh: "Price", mktCommPh: "Commission %",
         mktPublishBtn: "Publish Product", mktOrderBtn: "Submit Order",
-
-        bizTitle: "Business & Flexible Lists", customListTitle: "Custom Request List (Editable Title & Items)",
-        customListNamePh: "List Title", customListItemsPh: "Write items or requests freely...",
+        bizTitle: "Business & Flexible Lists", customListTitle: "Custom Request List", customListNamePh: "List Title", customListItemsPh: "Write items freely...",
         saveListBtn: "Save List", editListBtn: "Edit", deleteListBtn: "Delete",
         mobTitle: "Travel & Delivery", mobFromPh: "From", mobToPh: "To", mobNotesPh: "Notes", mobSendBtn: "Save Request",
-        callsTitle: "Voice & Video Calls", voiceCallBtn: "Voice Call", videoCallBtn: "Video Call (9:16)", startCallBtn: "Start Call", endCallBtn: "End Call",
-
-        roomsTitle: "Closed Rooms, Governance & Verification",
-        roomsDesc: "Balanced capacity is 250 members (up to 1000 in higher tiers) with email code activation, auto-reply, and room support tickets.",
-        roomNamePh: "Room Name", createRoomBtn: "Create Room",
-        roomEmailPh: "Email for room verification", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
+        callsTitle: "Voice & Video Calls (Phone 9:16)", voiceCallBtn: "Voice Call", videoCallBtn: "Video Call", startCallBtn: "Start Call", endCallBtn: "End Call",
+        roomsTitle: "Closed Rooms, Governance & Verification", roomsDesc: "Balanced capacity is 250 members (up to 1000 in higher tiers) with verification, auto-reply, and support.",
+        roomNamePh: "Room Name", createRoomBtn: "Create Room", roomEmailPh: "Email for room verification", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
         roomAutoReplyTitle: "Closed Room Auto-Reply", roomAutoReplyDefault: "Thank you for contacting the closed room; your message has been received.", saveAutoReplyBtn: "Save Auto-Reply",
         roomSupportPh: "Write a room support note or issue...", roomSupportBtn: "Send to Support",
-
         groupsTitle: "Groups & Channels", groupPh: "Write to group...",
-
-        consultTitle: "Specialized & Structured Consultations",
-        consultLegalNote: "Professional notice: AI guidance organizes points and does not replace a licensed doctor, lawyer, or advisor.",
+        consultTitle: "Specialized & Structured Consultations", consultLegalNote: "Professional notice: AI guidance organizes points and does not replace a licensed specialist.",
         consultTracks: { medical: "Doctor Consultation", legal: "Assigned Counsel", commercial: "Commercial & Financial" },
         consultMedDepts: { general: "General & Internal", pediatrics: "Pediatrics & Family", women: "Women Health", nutrition: "Nutrition & Prevention" },
         consultSubPh: "Topic or Subject", consultPh: "Describe facts and details clearly...", sendConsultBtn: "Submit Consultation",
-
         eduTitle: "Education & Musnad", eduPh: "Type Arabic text to convert to Musnad...", musnadTableBtn: "Musnad Alphabet Table",
         aiTitle: "Sanad AI", aiPh: "Ask Sanad AI or paste text to analyze...",
-        settingsModulesTitle: "Additional Modules & Menus", themeTitle: "Theme", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark", presenceTitle: "Visibility",
+        settingsModulesTitle: "Platform Modules", themeTitle: "Theme", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark", presenceTitle: "Visibility",
         radioTitle: "Sanad Radio (Optional)", radioPlay: "Start Radio", radioStop: "Stop Radio", radioNext: "Next Track", diagTitle: "System Diagnostics", runDiagBtn: "Run Check",
         tierNames: { TIER_1: "Basic Tier ($1)", TIER_2: "Standard Tier ($2)", TIER_2_5: "Business Tier ($2.5)", TIER_5: "Pro Tier ($5)", TIER_10_VIP: "VIP Tier ($10 VIP)" }
       }
@@ -506,13 +487,17 @@
 
     const state = {
       activeTab: "messages",
-      lang: localStorage.getItem("sanad_unified_lang") || "ar",
-      themeMode: localStorage.getItem("sanad_unified_theme") || "auto",
+      bottomTabs: [...DEFAULT_BOTTOM_TABS],
+      selectedServerIdx: 0,
+      serverPings: {},
+      lang: localStorage.getItem("sanad_v3_lang") || "ar",
+      themeMode: localStorage.getItem("sanad_v3_theme") || "auto",
       visibilityMode: "online",
-      countryCode: "SA",
+      countryCode: "YE",
       selectedTier: "TIER_1",
       pendingOtpCode: "",
       pendingOtpTarget: "",
+      otpDeliveryNote: "",
       activeCard: null,
       contacts: [],
       messages: [],
@@ -532,7 +517,6 @@
       consultationsList: [],
       activeConsultTrack: "medical",
       activeMedDept: "general",
-      educationNotes: [],
       musnadInputText: "",
       showMusnadTable: false,
       callActive: false,
@@ -548,7 +532,7 @@
       radioPlaying: false,
       radioTrackIndex: 0,
       diagReport: [],
-      unreadCounts: { messages: 0, contacts: 0, accounting_docs: 0, business: 0, settings: 0 }
+      unreadCounts: {}
     };
 
     let mediaRecorderRef = null;
@@ -580,7 +564,7 @@
       box.textContent = msg;
       box.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2500);
+      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2600);
     }
 
     function copyText(text) {
@@ -601,11 +585,39 @@
       return Number.isFinite(n) ? Math.max(0, Number(n.toFixed(2))) : fb;
     }
 
+    function normalizeBottomTabs(arr) {
+      const valid = Array.isArray(arr) ? arr.filter((id) => ALL_MODULES.includes(id)) : [];
+      const unique = Array.from(new Set(valid)).slice(0, 5);
+      if (!unique.includes("settings")) {
+        if (unique.length < 5) unique.push("settings");
+        else unique[4] = "settings";
+      }
+      return unique.length === 5 ? unique : [...DEFAULT_BOTTOM_TABS];
+    }
+
+    function toggleBottomTab(modId) {
+      if (modId === "settings") return;
+      const cur = [...state.bottomTabs];
+      if (cur.includes(modId)) {
+        if (cur.length <= 2) return;
+        state.bottomTabs = normalizeBottomTabs(cur.filter((x) => x !== modId));
+      } else {
+        const idx = cur.findIndex((x) => x !== "settings");
+        if (idx >= 0) cur[idx] = modId;
+        state.bottomTabs = normalizeBottomTabs(cur);
+      }
+      saveState();
+      renderDock();
+      renderView();
+    }
+
     function saveState() {
       try {
-        localStorage.setItem("sanad_unified_lang", state.lang);
-        localStorage.setItem("sanad_unified_theme", state.themeMode);
-        localStorage.setItem("sanad_unified_data_v2", JSON.stringify({
+        localStorage.setItem("sanad_v3_lang", state.lang);
+        localStorage.setItem("sanad_v3_theme", state.themeMode);
+        localStorage.setItem("sanad_v3_data", JSON.stringify({
+          bottomTabs: state.bottomTabs,
+          selectedServerIdx: state.selectedServerIdx,
           countryCode: state.countryCode,
           selectedTier: state.selectedTier,
           activeCard: state.activeCard,
@@ -623,7 +635,6 @@
           roomAutoReplyMessage: state.roomAutoReplyMessage,
           roomSupportTickets: state.roomSupportTickets,
           consultationsList: state.consultationsList,
-          educationNotes: state.educationNotes,
           musnadInputText: state.musnadInputText
         }));
       } catch (_) {}
@@ -631,9 +642,11 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem("sanad_unified_data_v2") || localStorage.getItem("sanad_unified_data_v1");
+        const raw = localStorage.getItem("sanad_v3_data") || localStorage.getItem("sanad_unified_data_v2");
         if (!raw) return;
         const p = JSON.parse(raw);
+        if (Array.isArray(p.bottomTabs)) state.bottomTabs = normalizeBottomTabs(p.bottomTabs);
+        if (typeof p.selectedServerIdx === "number" && SANAD_SERVER_NODES[p.selectedServerIdx]) state.selectedServerIdx = p.selectedServerIdx;
         if (p.countryCode && COUNTRIES.some((c) => c.code === p.countryCode)) state.countryCode = p.countryCode;
         if (p.selectedTier && TIER_SPECS[p.selectedTier]) state.selectedTier = p.selectedTier;
         if (p.activeCard && p.activeCard.digits8) state.activeCard = p.activeCard;
@@ -651,7 +664,6 @@
         if (typeof p.roomAutoReplyMessage === "string") state.roomAutoReplyMessage = p.roomAutoReplyMessage;
         if (Array.isArray(p.roomSupportTickets)) state.roomSupportTickets = p.roomSupportTickets;
         if (Array.isArray(p.consultationsList)) state.consultationsList = p.consultationsList;
-        if (Array.isArray(p.educationNotes)) state.educationNotes = p.educationNotes;
         if (typeof p.musnadInputText === "string") state.musnadInputText = p.musnadInputText;
       } catch (_) {}
     }
@@ -659,6 +671,7 @@
     function resetAllNumbersAndData() {
       state.pendingOtpCode = "";
       state.pendingOtpTarget = "";
+      state.otpDeliveryNote = "";
       state.activeCard = null;
       state.contacts = [];
       state.messages = [];
@@ -674,19 +687,39 @@
       state.roomEmailVerified = false;
       state.roomSupportTickets = [];
       state.consultationsList = [];
-      state.educationNotes = [];
       state.musnadInputText = "";
-      localStorage.removeItem("sanad_unified_data_v2");
-      localStorage.removeItem("sanad_unified_data_v1");
+      localStorage.removeItem("sanad_v3_data");
       renderView();
       showToast(tr("resetDone"));
     }
 
-    async function apiDispatch(path, payload) {
+    function getOrderedServers() {
+      const primary = SANAD_SERVER_NODES[state.selectedServerIdx] || SANAD_SERVER_NODES[0];
+      return [primary, ...SANAD_SERVER_NODES.filter((s) => s !== primary)];
+    }
+
+    async function pingAllServers() {
       for (const node of SANAD_SERVER_NODES) {
+        const t0 = performance.now();
         try {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 4500);
+          const timer = setTimeout(() => ctrl.abort(), 3000);
+          const res = await fetch(node.url.replace(/\/+$/, "") + "/api/state", { cache: "no-store", signal: ctrl.signal });
+          clearTimeout(timer);
+          const ms = Math.round(performance.now() - t0);
+          state.serverPings[node.id] = res && res.ok ? `${ms} ms` : "HTTP ERR";
+        } catch (_) {
+          state.serverPings[node.id] = "LOCAL";
+        }
+      }
+      renderView();
+    }
+
+    async function apiDispatch(path, payload) {
+      for (const node of getOrderedServers()) {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3500);
           const res = await fetch(node.url.replace(/\/+$/, "") + path, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -714,10 +747,20 @@
       const serverRes = await apiDispatch("/api/auth/request-otp", {
         target, channel, countryCode: state.countryCode, tier: state.selectedTier, lang: state.lang
       });
-      if (serverRes && serverRes.otpCode) state.pendingOtpCode = String(serverRes.otpCode);
+
+      if (serverRes && serverRes.otpCode) {
+        state.pendingOtpCode = String(serverRes.otpCode);
+      }
+
+      if (serverRes && (serverRes.delivered === true || serverRes.sent === true)) {
+        state.otpDeliveryNote = `${tr("otpSentServer")} ${target}`;
+        showToast(`${tr("sendOtpBtn")} ✓`);
+      } else {
+        state.otpDeliveryNote = `${tr("otpFallbackNotice")} ${state.pendingOtpCode}`;
+        showToast(`${state.pendingOtpCode}`);
+      }
 
       renderView();
-      showToast(`${tr("sendOtpBtn")} → ${target}`);
     }
 
     async function verifyOtpAndIssue8DigitCard() {
@@ -749,6 +792,7 @@
         digits8, fullCardId, tier: state.selectedTier, countryCode: state.countryCode, holderName, verifiedTarget: state.pendingOtpTarget
       };
       state.pendingOtpCode = "";
+      state.otpDeliveryNote = "";
       saveContactLocal(holderName, fullCardId);
       saveState();
       renderView();
@@ -929,7 +973,7 @@
       }).catch(() => {});
     }
 
-    function renderComposer(threadId, inputId, placeholder) {
+    function renderComposer(threadId, inputId, placeholder, includeCallActions = false) {
       return `
         ${state.voiceStatusMsg || state.attachedFileName ? `<div class="muted">${escapeHtml(state.voiceStatusMsg || state.attachedFileName)}</div>` : ""}
         <div class="composer-rect">
@@ -941,6 +985,10 @@
               <input id="c_${escapeHtml(threadId)}" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleAttachmentChosen(this)" />
               <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('c_${escapeHtml(threadId)}').click()">${CAM_SVG}</button>
               <button type="button" class="btn-secondary icon-btn ${state.isRecordingNow ? "recording" : ""}" onclick="toggleVoiceRecording()">${state.isRecordingNow ? STOP_SVG : MIC_SVG}</button>
+              ${includeCallActions ? `
+                <button type="button" class="btn-secondary icon-btn" title="${escapeHtml(tr("voiceCallBtn"))}" onclick="openSection('calls');startCall('audio');">${PHONE_SVG}</button>
+                <button type="button" class="btn-secondary icon-btn" title="${escapeHtml(tr("videoCallBtn"))}" onclick="openSection('calls');startCall('video');">${VIDEO_SVG}</button>
+              ` : ""}
               <button type="button" class="chip-toggle ${state.oneTimeMode ? "active" : ""}" onclick="state.oneTimeMode=!state.oneTimeMode;renderView();">1x ${state.oneTimeMode ? "✓" : ""}</button>
             </div>
             <button type="button" class="btn-primary" onclick="sendMessage('${escapeHtml(threadId)}', '${escapeHtml(inputId)}')">${escapeHtml(tr("sendBtn"))}</button>
@@ -957,7 +1005,7 @@
         return `
           <div class="item-row">
             <div class="row-top">
-              <strong>${escapeHtml(m.sender)}</strong>
+              <strong>${escapeHtml(m.sender)} <span class="badge ok">✓✓</span></strong>
               <span class="muted">${escapeHtml(m.time || "")}</span>
             </div>
             <div class="selectable-text">${escapeHtml(bodyText)}</div>
@@ -998,16 +1046,9 @@
       const isProvisional = type === "QUOTATION";
       state.ledgerDocs.unshift({
         id: "DOC-" + String(state.ledgerDocs.length + 1).padStart(4, "0"),
-        type,
-        amount,
-        paid: isInstantSettled ? amount : 0,
-        credit: 0,
-        refund: 0,
+        type, amount, paid: isInstantSettled ? amount : 0, credit: 0, refund: 0,
         balance: (isInstantSettled || isProvisional) ? 0 : amount,
-        approved: false,
-        provisional: isProvisional,
-        party,
-        note
+        approved: false, provisional: isProvisional, party, note
       });
       saveContactLocal(party, party);
       saveState();
@@ -1053,18 +1094,13 @@
 
     function exportBundleJson() {
       const blob = new Blob([JSON.stringify({
-        platform: "SANAD",
-        exportedAt: new Date().toISOString(),
-        metrics: computeLedgerMetrics(),
-        ledgerDocs: state.ledgerDocs,
-        inventoryItems: state.inventoryItems,
-        marketplaceProducts: state.marketplaceProducts
+        platform: "SANAD", exportedAt: new Date().toISOString(),
+        metrics: computeLedgerMetrics(), ledgerDocs: state.ledgerDocs,
+        inventoryItems: state.inventoryItems, marketplaceProducts: state.marketplaceProducts
       }, null, 2)], { type: "application/json;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = "sanad-ledger-stock.json";
-      a.click();
+      a.href = url; a.download = "sanad-ledger-stock.json"; a.click();
       URL.revokeObjectURL(url);
       showToast(tr("exportJsonBtn"));
     }
@@ -1086,13 +1122,8 @@
       const qty = sanitizeNum(document.getElementById("invQtyInp").value, 0);
       const price = sanitizeNum(document.getElementById("invPriceInp").value, 0);
       if (!name || qty <= 0) return;
-      state.inventoryItems.unshift({
-        id: "STK-" + String(state.inventoryItems.length + 1).padStart(3, "0"),
-        name, qty, price
-      });
-      saveState();
-      renderView();
-      showToast(tr("saved"));
+      state.inventoryItems.unshift({ id: "STK-" + String(state.inventoryItems.length + 1).padStart(3, "0"), name, qty, price });
+      saveState(); renderView(); showToast(tr("saved"));
     }
 
     function publishProduct() {
@@ -1101,13 +1132,8 @@
       const price = sanitizeNum(document.getElementById("mktPriceInp").value, 0);
       const commRate = Math.min(100, sanitizeNum(document.getElementById("mktCommInp").value, 5));
       if (!title || price <= 0) return;
-      state.marketplaceProducts.unshift({
-        id: "PRD-" + String(state.marketplaceProducts.length + 1).padStart(2, "0"),
-        seller, title, price, commRate, orders: 0
-      });
-      saveState();
-      renderView();
-      showToast(tr("saved"));
+      state.marketplaceProducts.unshift({ id: "PRD-" + String(state.marketplaceProducts.length + 1).padStart(2, "0"), seller, title, price, commRate, orders: 0 });
+      saveState(); renderView(); showToast(tr("saved"));
     }
 
     function orderProductWithCommission(prodId) {
@@ -1117,21 +1143,12 @@
       const commAmount = sanitizeNum((p.price * p.commRate) / 100, 0);
       state.ledgerDocs.unshift({
         id: "ORD-" + String(state.ledgerDocs.length + 1).padStart(4, "0"),
-        type: "INVOICE",
-        amount: p.price,
-        paid: 0,
-        credit: 0,
-        refund: 0,
-        balance: p.price,
-        approved: false,
-        provisional: false,
-        party: p.seller,
+        type: "INVOICE", amount: p.price, paid: 0, credit: 0, refund: 0, balance: p.price,
+        approved: false, provisional: false, party: p.seller,
         note: `${p.title} • ${p.commRate}% (${commAmount.toFixed(2)})`
       });
       saveContactLocal(p.seller, p.seller);
-      saveState();
-      renderView();
-      showToast(`${p.title} • ${commAmount.toFixed(2)}`);
+      saveState(); renderView(); showToast(`${p.title} • ${commAmount.toFixed(2)}`);
     }
 
     function saveOrUpdateCustomList() {
@@ -1140,24 +1157,14 @@
       const title = titleInp ? titleInp.value.trim() : "";
       const items = itemsInp ? itemsInp.value.trim() : "";
       if (!items) return;
-
       if (state.editingListId) {
         const target = state.customLists.find((x) => x.id === state.editingListId);
-        if (target) {
-          target.title = title || tr("customListTitle");
-          target.items = items;
-        }
+        if (target) { target.title = title || tr("customListTitle"); target.items = items; }
         state.editingListId = null;
       } else {
-        state.customLists.unshift({
-          id: "LST-" + Date.now(),
-          title: title || tr("customListTitle"),
-          items
-        });
+        state.customLists.unshift({ id: "LST-" + Date.now(), title: title || tr("customListTitle"), items });
       }
-      saveState();
-      renderView();
-      showToast(tr("saved"));
+      saveState(); renderView(); showToast(tr("saved"));
     }
 
     function saveMobility() {
@@ -1166,9 +1173,7 @@
       const notes = document.getElementById("mobNotes").value.trim();
       if (!from && !to) return;
       state.mobilityBookings.unshift({ id: "TR-" + Date.now(), from, to, notes });
-      saveState();
-      renderView();
-      showToast(tr("saved"));
+      saveState(); renderView(); showToast(tr("saved"));
     }
 
     function sendRoomVerificationCode() {
@@ -1177,8 +1182,7 @@
       state.roomEmailInput = em;
       state.roomOtpSent = String(Math.floor(100000 + Math.random() * 900000));
       state.roomEmailVerified = false;
-      saveState();
-      renderView();
+      saveState(); renderView();
       showToast(`${tr("roomSendCodeBtn")}: ${state.roomOtpSent}`);
     }
 
@@ -1186,9 +1190,7 @@
       const code = (document.getElementById("roomOtpInp") && document.getElementById("roomOtpInp").value.trim()) || "";
       if (state.roomOtpSent && code === state.roomOtpSent) {
         state.roomEmailVerified = true;
-        saveState();
-        renderView();
-        showToast(tr("saved"));
+        saveState(); renderView(); showToast(tr("saved"));
       } else {
         showToast(tr("roomOtpPh"));
       }
@@ -1198,14 +1200,8 @@
       const inp = document.getElementById("roomSupportInp");
       const txt = inp ? inp.value.trim() : "";
       if (!txt) return;
-      state.roomSupportTickets.unshift({
-        id: "SUP-" + Date.now(),
-        text: txt,
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      });
-      saveState();
-      renderView();
-      showToast(tr("saved"));
+      state.roomSupportTickets.unshift({ id: "SUP-" + Date.now(), text: txt, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+      saveState(); renderView(); showToast(tr("saved"));
     }
 
     function submitStructuredConsultation() {
@@ -1219,14 +1215,8 @@
       const trackLabel = tracks[state.activeConsultTrack] || tracks.medical;
       const deptLabel = state.activeConsultTrack === "medical" ? ` • ${depts[state.activeMedDept] || depts.general}` : "";
       const points = body.split(/[.،؟!\n]+/).map((s) => s.trim()).filter(Boolean).map((s, i) => `${i + 1}. ${s}`).join("\n");
-      state.consultationsList.unshift({
-        id: "CN-" + Date.now(),
-        header: `${trackLabel}${deptLabel}${sub ? " — " + sub : ""}`,
-        text: `${points || body}\n\n${tr("consultLegalNote")}`
-      });
-      saveState();
-      renderView();
-      showToast(tr("saved"));
+      state.consultationsList.unshift({ id: "CN-" + Date.now(), header: `${trackLabel}${deptLabel}${sub ? " — " + sub : ""}`, text: `${points || body}\n\n${tr("consultLegalNote")}` });
+      saveState(); renderView(); showToast(tr("saved"));
     }
 
     async function startCall(kind) {
@@ -1238,7 +1228,7 @@
         try {
           localCallStream = await navigator.mediaDevices.getUserMedia({
             audio: true,
-            video: kind === "video" ? { width: { ideal: 720 }, height: { ideal: 1280 }, facingMode: "user" } : false
+            video: kind === "video" ? { width: { ideal: 540 }, height: { ideal: 960 }, facingMode: "user" } : false
           });
         } catch (_) {}
       }
@@ -1260,10 +1250,7 @@
 
     function toggleRadio(play) {
       state.radioPlaying = play;
-      if (radioAudioEl) {
-        try { radioAudioEl.pause(); } catch (_) {}
-        radioAudioEl = null;
-      }
+      if (radioAudioEl) { try { radioAudioEl.pause(); } catch (_) {} radioAudioEl = null; }
       if (play) {
         const src = ROOT_RADIO_TRACKS[state.radioTrackIndex % ROOT_RADIO_TRACKS.length];
         radioAudioEl = new Audio(src);
@@ -1279,15 +1266,17 @@
     }
 
     async function runDiagnostics() {
+      await pingAllServers();
+      const primary = getOrderedServers()[0];
       let serverReachable = false;
       try {
-        const res = await fetch(SANAD_SERVER_NODES[0].url + "/api/state", { cache: "no-store" });
+        const res = await fetch(primary.url.replace(/\/+$/, "") + "/api/state", { cache: "no-store" });
         serverReachable = Boolean(res && res.ok);
       } catch (_) {}
       const m = computeLedgerMetrics();
       state.diagReport = [
         { label: "الشبكة", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل" },
-        { label: "السيرفر الفوري", ok: serverReachable || state.visibilityMode !== "offline", detail: serverReachable ? "نشط" : "وضع محلي" },
+        { label: `السيرفر (${primary.label})`, ok: serverReachable || state.visibilityMode !== "offline", detail: serverReachable ? "نشط" : "وضع محلي / احتياطي" },
         { label: "الحفظ المحلي", ok: true, detail: `${state.contacts.length} جهة اتصال • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
       ];
       renderView();
@@ -1295,7 +1284,7 @@
 
     function openSection(tabId) {
       state.activeTab = tabId;
-      if (state.unreadCounts[tabId] !== undefined) state.unreadCounts[tabId] = 0;
+      state.unreadCounts[tabId] = 0;
       renderDock();
       renderView();
     }
@@ -1303,8 +1292,9 @@
     function renderDock() {
       const dock = document.getElementById("touchDock");
       if (!dock) return;
-      dock.innerHTML = PRIMARY_5_TABS.map((id) => {
-        const isActive = state.activeTab === id || (id === "settings" && EXTRA_MODULES.includes(state.activeTab));
+      const tabs = normalizeBottomTabs(state.bottomTabs);
+      dock.innerHTML = tabs.map((id) => {
+        const isActive = state.activeTab === id || (id === "settings" && !tabs.includes(state.activeTab));
         const badge = state.unreadCounts[id] || 0;
         return `
           <button type="button" class="tab-btn ${isActive ? "active" : ""}" onclick="openSection('${id}')">
@@ -1343,7 +1333,7 @@
     }
 
     function initWebSocket() {
-      const base = SANAD_SERVER_NODES[0].url;
+      const base = getOrderedServers()[0].url;
       const wsProto = base.startsWith("https:") ? "wss:" : "ws:";
       const wsHost = base.replace(/^https?:\/\//i, "");
       try {
@@ -1359,15 +1349,14 @@
           try {
             const pkt = JSON.parse(ev.data);
             if (pkt && pkt.type === "message" && pkt.text) {
+              const tid = pkt.threadId || "general";
               state.messages.push({
-                id: "ws-" + Date.now(),
-                threadId: pkt.threadId || "general",
-                sender: pkt.senderName || "SANAD",
-                text: pkt.text,
+                id: "ws-" + Date.now(), threadId: tid,
+                sender: pkt.senderName || "SANAD", text: pkt.text,
                 time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
               });
               saveState();
-              if (state.activeTab !== "messages") state.unreadCounts.messages = (state.unreadCounts.messages || 0) + 1;
+              if (state.activeTab !== tid) state.unreadCounts[tid] = (state.unreadCounts[tid] || 0) + 1;
               renderDock();
               renderView();
             }
@@ -1387,10 +1376,13 @@
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tabLabel("messages"))}</span>
-              <span class="badge ok">E2EE</span>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('calls');startCall('audio');">${PHONE_SVG}</button>
+                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('calls');startCall('video');">${VIDEO_SVG}</button>
+              </div>
             </div>
             <div class="list-box">${renderMessagesList(list)}</div>
-            ${renderComposer("general", "msgBox", tr("msgPlaceholder"))}
+            ${renderComposer("general", "msgBox", tr("msgPlaceholder"), true)}
           </div>
         `;
         return;
@@ -1439,10 +1431,10 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportBundleJson()">${escapeHtml(tr("exportJsonBtn"))}</button>
                 <button type="button" class="btn-blue" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="printLedgerReportPdf()">${escapeHtml(tr("exportPdfBtn"))}</button>
+                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="openSection('settings')">← ${escapeHtml(tr("backSettings"))}</button>
               </div>
             </div>
             <div class="legal-note">${escapeHtml(tr("docLegalNote"))}</div>
-
             <div class="kpi-grid">
               <div class="kpi-box"><span class="muted">${escapeHtml(tr("kpiSales"))}</span><strong>${m.netSales.toFixed(2)}</strong></div>
               <div class="kpi-box"><span class="muted">${escapeHtml(tr("kpiReceipts"))}</span><strong>${m.receipts.toFixed(2)}</strong></div>
@@ -1450,12 +1442,10 @@
               <div class="kpi-box"><span class="muted">${escapeHtml(tr("kpiReceivables"))}</span><strong>${m.receivables.toFixed(2)}</strong></div>
               <div class="kpi-box"><span class="muted">${escapeHtml(tr("kpiStock"))}</span><strong>${m.stockValue.toFixed(2)}</strong></div>
             </div>
-
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <input id="aiDocPromptInp" type="text" placeholder="${escapeHtml(tr("aiSmartFillPh"))}" style="flex:1;min-width:190px;" />
               <button type="button" class="btn-blue" onclick="smartAutoFillDoc()">${escapeHtml(tr("aiSmartFillBtn"))}</button>
             </div>
-
             <div class="grid-2">
               <select id="docTypeSel">
                 <option value="INVOICE">${escapeHtml(dt.INVOICE)}</option>
@@ -1469,15 +1459,11 @@
               <input id="docNoteInp" type="text" placeholder="${escapeHtml(tr("docNotePh"))}" />
             </div>
             <button type="button" class="btn-primary" onclick="createDocument()">${escapeHtml(tr("issueDocBtn"))}</button>
-
             <div class="list-box">
               ${state.ledgerDocs.length ? state.ledgerDocs.map((d) => `
                 <div class="item-row">
                   <div class="row-top">
-                    <div>
-                      <strong>${escapeHtml(d.id)} • ${escapeHtml(dt[d.type] || d.type)}</strong>
-                      <span class="badge ${d.approved ? "ok" : "gold"}">${d.approved ? "✓" : "PENDING"}</span>
-                    </div>
+                    <div><strong>${escapeHtml(d.id)} • ${escapeHtml(dt[d.type] || d.type)}</strong> <span class="badge ${d.approved ? "ok" : "gold"}">${d.approved ? "✓" : "PENDING"}</span></div>
                     <span class="badge ok">${Number(d.balance ?? d.amount).toFixed(2)}</span>
                   </div>
                   <div class="muted">${escapeHtml(d.party)} ${d.note ? "— " + escapeHtml(d.note) : ""}</div>
@@ -1496,10 +1482,7 @@
           </div>
 
           <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("invTitle"))}</span>
-              <span class="badge">${m.stockValue.toFixed(2)}</span>
-            </div>
+            <div class="card-title"><span>${escapeHtml(tr("invTitle"))}</span><span class="badge">${m.stockValue.toFixed(2)}</span></div>
             <div class="grid-3">
               <input id="invNameInp" type="text" placeholder="${escapeHtml(tr("invNamePh"))}" />
               <input id="invQtyInp" type="number" step="1" placeholder="${escapeHtml(tr("invQtyPh"))}" />
@@ -1508,12 +1491,7 @@
             <button type="button" class="btn-blue" onclick="addInventoryItem()">${escapeHtml(tr("addInvBtn"))}</button>
             <div class="list-box">
               ${state.inventoryItems.length ? state.inventoryItems.map((it) => `
-                <div class="item-row">
-                  <div class="row-top">
-                    <strong>${escapeHtml(it.id)} • ${escapeHtml(it.name)}</strong>
-                    <span class="badge">${escapeHtml(it.qty)} × ${Number(it.price).toFixed(2)} = ${(it.qty * it.price).toFixed(2)}</span>
-                  </div>
-                </div>
+                <div class="item-row"><div class="row-top"><strong>${escapeHtml(it.id)} • ${escapeHtml(it.name)}</strong><span class="badge">${escapeHtml(it.qty)} × ${Number(it.price).toFixed(2)} = ${(it.qty * it.price).toFixed(2)}</span></div></div>
               `).join("") : `<div class="muted">${escapeHtml(tr("empty"))}</div>`}
             </div>
           </div>
@@ -1525,10 +1503,7 @@
         const editingItem = state.editingListId ? state.customLists.find((x) => x.id === state.editingListId) : null;
         view.innerHTML = `
           <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("mktTitle"))}</span>
-              <span class="badge gold">${state.marketplaceProducts.length}</span>
-            </div>
+            <div class="card-title"><span>${escapeHtml(tr("mktTitle"))}</span><span class="badge gold">${state.marketplaceProducts.length}</span></div>
             <div class="muted">${escapeHtml(tr("mktDesc"))}</div>
             <div class="grid-4">
               <input id="mktSellerInp" type="text" placeholder="${escapeHtml(tr("mktSellerPh"))}" />
@@ -1557,10 +1532,7 @@
           </div>
 
           <div class="card">
-            <div class="card-title">
-              <span>${escapeHtml(tr("bizTitle"))}</span>
-              <span class="badge">${state.customLists.length}</span>
-            </div>
+            <div class="card-title"><span>${escapeHtml(tr("bizTitle"))}</span><span class="badge">${state.customLists.length}</span></div>
             <div class="muted">${escapeHtml(tr("customListTitle"))}</div>
             <input id="customListTitleInp" type="text" value="${escapeHtml(editingItem ? editingItem.title : "")}" placeholder="${escapeHtml(tr("customListNamePh"))}" />
             <textarea id="customListItemsInp" rows="3" placeholder="${escapeHtml(tr("customListItemsPh"))}">${escapeHtml(editingItem ? editingItem.items : "")}</textarea>
@@ -1623,9 +1595,7 @@
                 </div>
               </div>
             ` : `
-              <div class="item-row" style="text-align:center;">
-                <strong>🔒 ${escapeHtml(tr("lockedCardHint"))}</strong>
-              </div>
+              <div class="item-row" style="text-align:center;"><strong>🔒 ${escapeHtml(tr("lockedCardHint"))}</strong></div>
             `}
 
             <strong>${escapeHtml(tr("selectTierLabel"))}</strong>
@@ -1648,14 +1618,21 @@
             <div class="grid-2">
               <select id="otpChannelSelect">
                 <option value="email">${escapeHtml(tr("channelEmail"))}</option>
+                <option value="social">${escapeHtml(tr("channelSocial"))}</option>
                 <option value="sms">${escapeHtml(tr("channelSms"))}</option>
                 <option value="voice">${escapeHtml(tr("channelVoice"))}</option>
-                <option value="social">${escapeHtml(tr("channelSocial"))}</option>
               </select>
               <input id="otpTargetInput" type="text" value="${escapeHtml(state.pendingOtpTarget)}" placeholder="${escapeHtml(tr("targetChannelPh"))}" />
             </div>
 
             <button type="button" class="btn-blue" onclick="dispatchVerificationOtp()">${escapeHtml(tr("sendOtpBtn"))}</button>
+
+            ${state.otpDeliveryNote ? `
+              <div class="otp-banner">
+                <span class="muted" style="color:var(--text);font-weight:700;">${escapeHtml(state.otpDeliveryNote)}</span>
+                ${state.pendingOtpCode ? `<button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;align-self:flex-start;" onclick="document.getElementById('otpVerifyInput').value='${escapeHtml(state.pendingOtpCode)}';">${escapeHtml(state.pendingOtpCode)}</button>` : ""}
+              </div>
+            ` : ""}
 
             <div class="grid-2">
               <input id="otpVerifyInput" type="text" maxlength="6" placeholder="${escapeHtml(tr("otpInputPh"))}" />
@@ -1674,21 +1651,32 @@
               <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('settings')">← ${escapeHtml(tr("backSettings"))}</button>
             </div>
             <div class="grid-2">
-              <button type="button" class="${state.callKind === "audio" ? "btn-primary" : "btn-secondary"}" onclick="state.callKind='audio';renderView();">${escapeHtml(tr("voiceCallBtn"))}</button>
-              <button type="button" class="${state.callKind === "video" ? "btn-primary" : "btn-secondary"}" onclick="state.callKind='video';renderView();">${escapeHtml(tr("videoCallBtn"))}</button>
+              <button type="button" class="${state.callKind === "audio" ? "btn-primary" : "btn-secondary"}" onclick="state.callKind='audio';renderView();">${PHONE_SVG} <span>${escapeHtml(tr("voiceCallBtn"))}</span></button>
+              <button type="button" class="${state.callKind === "video" ? "btn-primary" : "btn-secondary"}" onclick="state.callKind='video';renderView();">${VIDEO_SVG} <span>${escapeHtml(tr("videoCallBtn"))}</span></button>
             </div>
             <input id="callTargetInp" type="text" placeholder="${escapeHtml(tr("cntTargetPh"))}" />
             <div style="display:flex;gap:8px;">
               <button type="button" class="btn-primary" onclick="startCall(state.callKind)">${escapeHtml(tr("startCallBtn"))}</button>
               <button type="button" class="btn-danger" onclick="endCall()">${escapeHtml(tr("endCallBtn"))}</button>
             </div>
-            ${state.callActive && state.callKind === "video" ? `
-              <div class="call-stage-916">
-                <video id="callVidEl" class="call-preview-916" autoplay playsinline muted></video>
-                <div class="call-stage-overlay"><span class="badge">9:16</span></div>
+
+            <div class="phone-call-frame">
+              ${state.callActive && state.callKind === "video" ? `<video id="callVidEl" class="phone-call-video" autoplay playsinline muted></video>` : ""}
+              <div class="phone-call-hud">
+                <div class="row-top">
+                  <span class="badge">${state.callKind === "video" ? VIDEO_SVG + " 9:16" : PHONE_SVG + " AUDIO"}</span>
+                  <span class="badge ok">${state.callActive ? "LIVE" : "READY"}</span>
+                </div>
+                <div style="text-align:center;">
+                  <strong>${escapeHtml(state.callStatusMsg || tr("callsTitle"))}</strong>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:center;">
+                  <button type="button" class="btn-primary" style="padding:6px 12px;min-height:36px;" onclick="startCall('audio')">${PHONE_SVG}</button>
+                  <button type="button" class="btn-blue" style="padding:6px 12px;min-height:36px;" onclick="startCall('video')">${VIDEO_SVG}</button>
+                  <button type="button" class="btn-danger" style="padding:6px 12px;min-height:36px;" onclick="endCall()">${STOP_SVG}</button>
+                </div>
               </div>
-            ` : ""}
-            <div class="muted">${escapeHtml(state.callStatusMsg || tr("empty"))}</div>
+            </div>
           </div>
         `;
         return;
@@ -1702,13 +1690,9 @@
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("roomsTitle"))}</span>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <span class="badge ${state.roomEmailVerified ? "ok" : "gold"}">${state.roomEmailVerified ? "✓" : cap}</span>
-                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('settings')">← ${escapeHtml(tr("backSettings"))}</button>
-              </div>
+              <span class="badge ${state.roomEmailVerified ? "ok" : "gold"}">${state.roomEmailVerified ? "✓" : cap}</span>
             </div>
             <div class="muted">${escapeHtml(tr("roomsDesc"))}</div>
-
             <div class="item-row">
               <div class="grid-2">
                 <input id="roomEmailInp" type="email" value="${escapeHtml(state.roomEmailInput)}" placeholder="${escapeHtml(tr("roomEmailPh"))}" />
@@ -1719,16 +1703,14 @@
                 <button type="button" class="btn-primary" onclick="verifyRoomCode()">${escapeHtml(tr("roomVerifyBtn"))}</button>
               </div>
             </div>
-
             <div class="item-row">
               <div class="row-top">
                 <strong>${escapeHtml(tr("roomAutoReplyTitle"))}</strong>
                 <button type="button" class="power-pill ${state.roomAutoReplyEnabled ? "on" : "off"}" onclick="state.roomAutoReplyEnabled=!state.roomAutoReplyEnabled;saveState();renderView();">${state.roomAutoReplyEnabled ? "ON" : "OFF"}</button>
               </div>
-              <input id="roomAutoReplyInp" type="text" value="${escapeHtml(state.roomAutoReplyMessage || tr("roomAutoReplyDefault"))}" placeholder="${escapeHtml(tr("roomAutoReplyDefault"))}" />
+              <input id="roomAutoReplyInp" type="text" value="${escapeHtml(state.roomAutoReplyMessage || tr("roomAutoReplyDefault"))}" />
               <button type="button" class="btn-secondary" onclick="state.roomAutoReplyMessage=document.getElementById('roomAutoReplyInp').value.trim();saveState();showToast(tr('saved'));">${escapeHtml(tr("saveAutoReplyBtn"))}</button>
             </div>
-
             <div style="display:flex;gap:8px;">
               <input id="roomTitleInp" type="text" placeholder="${escapeHtml(tr("roomNamePh"))}" />
               <button type="button" class="btn-primary" onclick="const v=document.getElementById('roomTitleInp').value.trim();if(v){state.closedRooms.unshift({id:'RM-'+Date.now(),title:v,cap});saveState();renderView();}">${escapeHtml(tr("createRoomBtn"))}</button>
@@ -1736,10 +1718,8 @@
             <div class="list-box">
               ${state.closedRooms.length ? state.closedRooms.map((r) => `<div class="item-row"><div class="row-top"><strong>${escapeHtml(r.title)}</strong><span class="badge">${escapeHtml(r.cap || cap)}</span></div><span class="muted">E2EE</span></div>`).join("") : `<div class="muted">${escapeHtml(tr("empty"))}</div>`}
             </div>
-
             <div class="list-box">${renderMessagesList(roomMsgs)}</div>
-            ${renderComposer("closed_rooms", "roomMsgBox", tr("msgPlaceholder"))}
-
+            ${renderComposer("closed_rooms", "roomMsgBox", tr("msgPlaceholder"), false)}
             <div class="item-row">
               <div class="row-actions">
                 <input id="roomSupportInp" type="text" placeholder="${escapeHtml(tr("roomSupportPh"))}" style="flex:1;min-width:180px;" />
@@ -1761,7 +1741,7 @@
               <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('settings')">← ${escapeHtml(tr("backSettings"))}</button>
             </div>
             <div class="list-box">${renderMessagesList(gList)}</div>
-            ${renderComposer("groups", "groupBox", tr("groupPh"))}
+            ${renderComposer("groups", "groupBox", tr("groupPh"), false)}
           </div>
         `;
         return;
@@ -1794,10 +1774,7 @@
             <button type="button" class="btn-blue" onclick="submitStructuredConsultation()">${escapeHtml(tr("sendConsultBtn"))}</button>
             <div class="list-box">
               ${state.consultationsList.length ? state.consultationsList.map((c) => `
-                <div class="item-row selectable-text">
-                  <strong>${escapeHtml(c.header || tr("consultTitle"))}</strong>
-                  <div style="white-space:pre-line;">${escapeHtml(c.text)}</div>
-                </div>
+                <div class="item-row selectable-text"><strong>${escapeHtml(c.header || tr("consultTitle"))}</strong><div style="white-space:pre-line;">${escapeHtml(c.text)}</div></div>
               `).join("") : `<div class="muted">${escapeHtml(tr("empty"))}</div>`}
             </div>
           </div>
@@ -1855,16 +1832,45 @@
         return;
       }
 
+      const dockSet = normalizeBottomTabs(state.bottomTabs);
+      const secondaryMods = ALL_MODULES.filter((id) => id !== "settings");
+
       view.innerHTML = `
         <div class="card">
-          <div class="card-title">
-            <span>${escapeHtml(tr("settingsModulesTitle"))}</span>
-            <span class="badge gold">${EXTRA_MODULES.length}</span>
-          </div>
+          <div class="card-title"><span>${escapeHtml(tr("settingsModulesTitle"))}</span><span class="badge gold">${secondaryMods.length}</span></div>
           <div class="module-grid">
-            ${EXTRA_MODULES.map((modId) => `
+            ${secondaryMods.map((modId) => `
               <button type="button" class="module-tile ${state.activeTab === modId ? "active" : ""}" onclick="openSection('${modId}')">
                 ${escapeHtml(tabLabel(modId))}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>${escapeHtml(tr("dockCustomTitle"))}</span>
+            <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="state.bottomTabs=[...DEFAULT_BOTTOM_TABS];saveState();renderDock();renderView();">${escapeHtml(tr("resetDockBtn"))}</button>
+          </div>
+          <div class="muted">${escapeHtml(tr("dockCustomDesc"))}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${secondaryMods.map((modId) => {
+              const pinned = dockSet.includes(modId);
+              return `<button type="button" class="chip-toggle ${pinned ? "active" : ""}" onclick="toggleBottomTab('${modId}')">${escapeHtml(tabLabel(modId))} ${pinned ? "↓" : ""}</button>`;
+            }).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>${escapeHtml(tr("serverTitle"))}</span>
+            <button type="button" class="btn-blue" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="pingAllServers()">${escapeHtml(tr("pingServerBtn"))}</button>
+          </div>
+          <div class="grid-2">
+            ${SANAD_SERVER_NODES.map((srv, idx) => `
+              <button type="button" class="tier-box ${state.selectedServerIdx === idx ? "active" : ""}" onclick="state.selectedServerIdx=${idx};saveState();initWebSocket();renderView();">
+                <strong>${escapeHtml(srv.label)}</strong>
+                <span class="badge">${escapeHtml(state.serverPings[srv.id] || srv.url)}</span>
               </button>
             `).join("")}
           </div>

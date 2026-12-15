@@ -19,8 +19,6 @@
       --gold: #d97706;
       --gold-soft: rgba(245, 158, 11, 0.16);
       --sky: #0284c7;
-      --lady: #be185d;
-      --lady-soft: rgba(219, 39, 119, 0.18);
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -187,7 +185,7 @@
       box-shadow: 0 0 0 1px rgba(45, 212, 191, 0.55), 0 10px 24px rgba(13, 148, 136, 0.22);
     }
     .tier-card.selected::after {
-      content: "● مفعّل للاختيار";
+      content: "● مفعّل";
       position: absolute;
       top: 10px;
       inset-inline-end: 10px;
@@ -200,7 +198,7 @@
       border: 1px solid rgba(45, 212, 191, 0.5);
     }
 
-    .tier-name { font-weight: 800; font-size: 14px; padding-inline-end: 78px; }
+    .tier-name { font-weight: 800; font-size: 14px; padding-inline-end: 64px; }
     .tier-price { font-weight: 900; font-size: 15px; color: #5eead4; }
     .tier-specs { font-size: 11.5px; color: #cbd5e1; line-height: 1.55; }
 
@@ -216,6 +214,10 @@
       font-family: inherit;
       font-size: 14px;
       margin-top: 6px;
+    }
+    input:focus, select:focus {
+      outline: 2px solid rgba(45, 212, 191, 0.55);
+      border-color: #2dd4bf;
     }
 
     .summary-bar {
@@ -257,7 +259,7 @@
     }
     .otp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
     .otp-input {
-      width: 150px !important;
+      width: 185px !important;
       margin-top: 0 !important;
       text-align: center;
       letter-spacing: 6px;
@@ -281,6 +283,11 @@
       border-color: rgba(248, 113, 113, 0.45);
       background: rgba(127, 29, 29, 0.18);
     }
+    .status-box.warn {
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.5);
+      background: rgba(120, 53, 15, 0.22);
+    }
 
     @media (max-width: 640px) {
       .tiers-grid, .grid-2 { grid-template-columns: 1fr !important; }
@@ -297,7 +304,7 @@
       </div>
       <div>
         <h1 class="brand-name" id="brandNameEl">سند -- بوابة الاشتراك والبطاقة الرقمية</h1>
-        <div class="brand-sub" id="brandSubEl">اختيار الفئة ← إرسال رمز التحقق الرباعي ← تأكيد الرمز وإصدار البطاقة</div>
+        <div class="brand-sub" id="brandSubEl">اختيار الفئة ← إرسال رمز التحقق السداسي ← تأكيد الرمز وإصدار البطاقة</div>
       </div>
     </div>
     <div class="top-controls">
@@ -316,7 +323,7 @@
     <section class="hero-card" id="heroCard">
       <h2 class="hero-title" id="heroTitleEl">بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية</h2>
       <p class="hero-desc" id="heroDescEl">
-        1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (`OTP • Email` / `SMS` / `Voice` / `Channel`). 3) أدخل رمز التحقق المكوّن من 4 أرقام لإصدار البطاقة وتفعيل الجلسة.
+        1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (`OTP • Email` / `SMS` / `Voice` / `Channel`). 3) أدخل رمز التحقق المكوّن من 6 أرقام لإصدار البطاقة وتفعيل الجلسة.
       </p>
     </section>
 
@@ -329,7 +336,7 @@
       <div class="grid-2">
         <div>
           <label for="subFullNameInp" id="nameLblEl">الاسم (اختياري)</label>
-          <input id="subFullNameInp" type="text" placeholder="الاسم الكامل (اختياري)" />
+          <input id="subFullNameInp" type="text" autocomplete="name" placeholder="الاسم الكامل (اختياري)" />
         </div>
         <div>
           <label for="subCountrySel" id="countryLblEl">الدولة</label>
@@ -343,11 +350,11 @@
         </div>
         <div>
           <label for="subEmailInp" id="emailLblEl">البريد الإلكتروني</label>
-          <input id="subEmailInp" class="ltr" type="email" placeholder="name@example.com" />
+          <input id="subEmailInp" class="ltr" type="email" autocomplete="email" placeholder="name@example.com" />
         </div>
         <div>
           <label for="subPhoneInp" id="phoneLblEl">رقم الجوال</label>
-          <input id="subPhoneInp" class="ltr" type="tel" placeholder="+9677xxxxxxxx" />
+          <input id="subPhoneInp" class="ltr" type="tel" autocomplete="tel" placeholder="+9677xxxxxxxx" />
         </div>
         <div>
           <label for="channelSel" id="channelLblEl">قناة إرسال الرمز</label>
@@ -371,15 +378,15 @@
 
       <div id="verifyPanel" class="verify-panel hidden">
         <div id="verifyMetaText" style="font-size:12.5px;margin-bottom:8px;"></div>
-        <label for="otpCodeInp" id="otpLblEl">أدخل رمز التحقق (4 أرقام):</label>
+        <label for="otpCodeInp" id="otpLblEl">أدخل رمز التحقق (6 أرقام):</label>
         <div class="otp-row">
-          <input id="otpCodeInp" class="ltr otp-input" type="text" inputmode="numeric" maxlength="4" placeholder="0000" />
+          <input id="otpCodeInp" class="ltr otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" />
           <button type="button" id="confirmOtpBtn">✓ تأكيد وإصدار البطاقة</button>
           <button type="button" class="sec" id="resendOtpBtn">إعادة إرسال الرمز</button>
         </div>
       </div>
 
-      <div id="activationBox" class="status-box">اختر الفئة ثم أدخل البريد أو الجوال واضغط "طلب رمز التحقق (OTP)".</div>
+      <div id="activationBox" class="status-box" aria-live="polite">اختر الفئة ثم أدخل البريد أو الجوال واضغط "طلب رمز التحقق (OTP)".</div>
     </section>
   </main>
 
@@ -388,6 +395,9 @@
   <script>
     (() => {
       'use strict';
+
+      const OTP_DIGITS = 6;
+      const OTP_REGEX = /^\d{6}$/;
 
       const TIERS = [
         {
@@ -440,12 +450,12 @@
       const UI_TEXT = {
         ar: {
           brandName: 'سند -- بوابة الاشتراك والبطاقة الرقمية',
-          brandSub: 'اختيار الفئة ← إرسال رمز التحقق الرباعي ← تأكيد الرمز وإصدار البطاقة',
+          brandSub: 'اختيار الفئة ← إرسال رمز التحقق السداسي ← تأكيد الرمز وإصدار البطاقة',
           homeLink: 'الرئيسية',
           clientLink: 'بوابة العملاء',
           readyPill: 'جاهز للتفعيل',
           heroTitle: 'بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية',
-          heroDesc: '1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP • Email / SMS / Voice / Channel). 3) أدخل رمز التحقق المكوّن من 4 أرقام لإصدار البطاقة وتفعيل الجلسة.',
+          heroDesc: '1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP • Email / SMS / Voice / Channel). 3) أدخل رمز التحقق المكوّن من 6 أرقام لإصدار البطاقة وتفعيل الجلسة.',
           sec1Title: '1. اختر فئة الاشتراك',
           sec1Sub: 'اضغط على أي فئة لتحديدها ثم أكمل البيانات لإرسال رمز التحقق.',
           sec2Title: '2. بيانات المشترك وقناة التحقق',
@@ -458,28 +468,30 @@
           summaryTierPrefix: 'الفئة المختارة:',
           summaryFeePrefix: 'الرسوم:',
           activateBtn: 'طلب رمز التحقق (OTP)',
-          otpLbl: 'أدخل رمز التحقق (4 أرقام):',
+          otpLbl: 'أدخل رمز التحقق (6 أرقام):',
           confirmOtpBtn: '✓ تأكيد وإصدار البطاقة',
           resendOtpBtn: 'إعادة إرسال الرمز',
           initialStatus: 'اختر الفئة ثم أدخل البريد أو الجوال واضغط "طلب رمز التحقق (OTP)".',
           missingContactErr: 'أدخل البريد الإلكتروني أو رقم الجوال أولاً.',
+          invalidEmailErr: 'صيغة البريد الإلكتروني غير صحيحة.',
           sendingOtpPill: 'جاري إرسال الرمز...',
-          waitingOtpPill: 'بانتظار الرمز (4 أرقام)',
-          otpSentOk: 'تم إرسال رمز التحقق بنجاح؛ أدخل الرمز لتأكيد البطاقة.',
+          waitingOtpPill: 'بانتظار الرمز (6 أرقام)',
+          otpSentOk: 'تم إرسال رمز التحقق المكوّن من 6 أرقام؛ راجع بريدك أو قناتك ثم أدخل الرمز.',
+          otpGatewayWarn: 'تم إنشاء رمز التحقق (6 أرقام) على الخادم؛ إذا لم يصلك بريد خارجي فتأكد من ضبط بوابة الإرسال (RESEND_API_KEY) في السيرفر.',
           otpSentErr: 'تعذر إرسال رمز التحقق.',
           networkErr: 'تعذر الاتصال بالخادم.',
-          invalidOtpFormatErr: 'أدخل رمز التحقق المكوّن من 4 أرقام.',
+          invalidOtpFormatErr: 'أدخل رمز التحقق المكوّن من 6 أرقام.',
           verifyFailedErr: 'رمز التحقق غير صحيح.',
           issuedOkPrefix: '✓ تم إصدار وتفعيل البطاقة بنجاح:'
         },
         en: {
           brandName: 'SANAD -- Subscription & Digital Card Portal',
-          brandSub: 'Select Tier ← Send 4-Digit OTP ← Verify Code & Issue Card',
+          brandSub: 'Select Tier ← Send 6-Digit OTP ← Verify Code & Issue Card',
           homeLink: 'Home',
           clientLink: 'Client Portal',
           readyPill: 'Ready to Activate',
           heroTitle: 'Tier Selection & Digital Card Activation Protocol',
-          heroDesc: '1) Pick a tier below to highlight your selection. 2) Enter your email or phone and choose a channel (OTP • Email / SMS / Voice / Channel). 3) Enter the 4-digit OTP code to issue your card and activate the session.',
+          heroDesc: '1) Pick a tier below to highlight your selection. 2) Enter your email or phone and choose a channel (OTP • Email / SMS / Voice / Channel). 3) Enter the 6-digit OTP code to issue your card and activate the session.',
           sec1Title: '1. Select Subscription Tier',
           sec1Sub: 'Tap any tier to select it, then complete your details to request an OTP.',
           sec2Title: '2. Subscriber Details & Verification Channel',
@@ -492,17 +504,19 @@
           summaryTierPrefix: 'Selected Tier:',
           summaryFeePrefix: 'Fee:',
           activateBtn: 'Request OTP Code',
-          otpLbl: 'Enter Verification Code (4 digits):',
+          otpLbl: 'Enter Verification Code (6 digits):',
           confirmOtpBtn: '✓ Verify & Issue Card',
           resendOtpBtn: 'Resend Code',
           initialStatus: 'Select a tier, enter your email or phone, and click "Request OTP Code".',
           missingContactErr: 'Please enter an email address or mobile number first.',
+          invalidEmailErr: 'Please enter a valid email address.',
           sendingOtpPill: 'Sending OTP...',
-          waitingOtpPill: 'Awaiting 4-Digit OTP',
-          otpSentOk: 'Verification code sent; enter the 4-digit code to issue your card.',
+          waitingOtpPill: 'Awaiting 6-Digit OTP',
+          otpSentOk: '6-digit verification code sent; check your inbox/channel and enter the code.',
+          otpGatewayWarn: '6-digit code generated on server; if external delivery did not arrive, check mail gateway settings (RESEND_API_KEY).',
           otpSentErr: 'Failed to send verification code.',
           networkErr: 'Unable to reach the server.',
-          invalidOtpFormatErr: 'Please enter a valid 4-digit verification code.',
+          invalidOtpFormatErr: 'Please enter a valid 6-digit verification code.',
           verifyFailedErr: 'Invalid verification code.',
           issuedOkPrefix: '✓ Card issued and activated:'
         }
@@ -517,14 +531,19 @@
       }
 
       function normalizeDigits(val) {
-        return String(val || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).trim();
+        return String(val || '')
+          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+          .trim();
       }
 
-      function setStatus(msg, isErr = false) {
+      function setStatus(msg, mode = 'ok') {
         const box = document.getElementById('activationBox');
         if (!box) return;
         box.textContent = msg;
-        box.classList.toggle('err', Boolean(isErr));
+        box.classList.remove('err', 'warn');
+        if (mode === 'err') box.classList.add('err');
+        else if (mode === 'warn') box.classList.add('warn');
       }
 
       function persistFallbackSession(payload) {
@@ -533,6 +552,19 @@
             ...payload,
             savedAt: new Date().toISOString()
           }));
+
+          const accountKey = String(payload.email || payload.phone || '').trim().toLowerCase();
+          if (accountKey && payload.cardNumber) {
+            const rawWallet = localStorage.getItem('sanad_identities_wallet');
+            const wallet = rawWallet ? JSON.parse(rawWallet) : {};
+            const entry = wallet[accountKey] || { activeCode: null, codes: [] };
+            if (!entry.codes.includes(payload.cardNumber)) {
+              entry.codes.push(payload.cardNumber);
+            }
+            entry.activeCode = payload.cardNumber;
+            wallet[accountKey] = entry;
+            localStorage.setItem('sanad_identities_wallet', JSON.stringify(wallet));
+          }
         } catch (_) {}
       }
 
@@ -566,7 +598,7 @@
 
         if (!pendingData) {
           document.getElementById('liveStatusPill').textContent = dict.readyPill;
-          setStatus(dict.initialStatus, false);
+          setStatus(dict.initialStatus, 'ok');
         }
         renderTiers();
         selectTier(selectedKey);
@@ -623,7 +655,11 @@
         const channel = document.getElementById('channelSel').value || 'email';
 
         if (!email && !phone) {
-          setStatus(dict.missingContactErr, true);
+          setStatus(dict.missingContactErr, 'err');
+          return;
+        }
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          setStatus(dict.invalidEmailErr, 'err');
           return;
         }
 
@@ -634,6 +670,7 @@
         document.getElementById('liveStatusPill').textContent = dict.sendingOtpPill;
 
         try {
+          const target = email || phone;
           const res = await fetch('/api/auth/request-otp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -641,6 +678,7 @@
               tier: selectedKey,
               countryCode,
               subscriberName: name,
+              target,
               email,
               phone,
               channel,
@@ -653,20 +691,28 @@
           try { data = await res.json(); } catch (_) {}
 
           if (res.ok && data && data.ok) {
-            pendingData = { name, countryCode, email, phone, channel, tier: selectedKey };
+            pendingData = { name, countryCode, email, phone, target, channel, tier: selectedKey };
             document.getElementById('verifyPanel').classList.remove('hidden');
+            document.getElementById('otpCodeInp').focus();
             document.getElementById('verifyMetaText').textContent = currentLang === 'en'
-              ? `Verification code sent via (${channel}) for (${selectedKey}). Enter the 4-digit code to issue your card.`
-              : `تم إرسال رمز التحقق عبر (${channel}) للفئة (${selectedKey}). أدخل الرمز الرباعي لتأكيد الإصدار.`;
+              ? `Verification code (${OTP_DIGITS} digits) requested via (${channel}) for (${selectedKey}).`
+              : `تم طلب رمز التحقق (${OTP_DIGITS} أرقام) عبر (${channel}) للفئة (${selectedKey}).`;
             document.getElementById('liveStatusPill').textContent = dict.waitingOtpPill;
-            setStatus(data.message || dict.otpSentOk, false);
+
+            const isDelivered = Boolean(data.delivered || data.gatewayDelivered);
+            if (isDelivered) {
+              setStatus(data.message || dict.otpSentOk, 'ok');
+            } else {
+              const detail = data.deliveryDetail ? ` (${data.deliveryDetail})` : '';
+              setStatus(`${data.message || dict.otpGatewayWarn}${detail}`, 'warn');
+            }
           } else {
             document.getElementById('liveStatusPill').textContent = dict.readyPill;
-            setStatus((data && data.message) || dict.otpSentErr, true);
+            setStatus((data && (data.message || data.error)) || dict.otpSentErr, 'err');
           }
         } catch (_) {
           document.getElementById('liveStatusPill').textContent = dict.readyPill;
-          setStatus(dict.networkErr, true);
+          setStatus(dict.networkErr, 'err');
         } finally {
           activateBtn.disabled = false;
           resendBtn.disabled = false;
@@ -676,13 +722,13 @@
       async function confirmOtp() {
         const dict = t();
         if (!pendingData) {
-          setStatus(dict.missingContactErr, true);
+          setStatus(dict.missingContactErr, 'err');
           return;
         }
 
         const rawCode = normalizeDigits(document.getElementById('otpCodeInp').value || '');
-        if (!/^\d{4}$/.test(rawCode)) {
-          setStatus(dict.invalidOtpFormatErr, true);
+        if (!OTP_REGEX.test(rawCode)) {
+          setStatus(dict.invalidOtpFormatErr, 'err');
           return;
         }
 
@@ -694,6 +740,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              target: pendingData.target || pendingData.email || pendingData.phone,
               email: pendingData.email,
               phone: pendingData.phone,
               code: rawCode,
@@ -711,6 +758,9 @@
               activated: true,
               subscriberName: (data.card && data.card.subscriberName) || pendingData.name,
               cardNumber: data.cardNumber,
+              protocolCode: data.protocolCode || data.cardNumber,
+              email: pendingData.email,
+              phone: pendingData.phone,
               code: rawCode,
               tier: data.tier || pendingData.tier,
               countryCode: pendingData.countryCode
@@ -721,13 +771,13 @@
             }
             persistFallbackSession(sessionPayload);
 
-            setStatus(`${dict.issuedOkPrefix} ${data.cardNumber}`, false);
+            setStatus(`${dict.issuedOkPrefix} ${data.cardNumber}`, 'ok');
             setTimeout(() => { location.href = '/client'; }, 550);
           } else {
-            setStatus((data && data.message) || dict.verifyFailedErr, true);
+            setStatus((data && (data.message || data.error)) || dict.verifyFailedErr, 'err');
           }
         } catch (_) {
-          setStatus(dict.networkErr, true);
+          setStatus(dict.networkErr, 'err');
         } finally {
           confirmBtn.disabled = false;
         }

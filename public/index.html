@@ -133,6 +133,32 @@
     .badge.read { background: rgba(29, 78, 216, 0.16); color: var(--royal); }
     .badge.warn { background: var(--danger-soft); color: var(--danger); }
 
+    .chat-list-wa { display: flex; flex-direction: column; gap: 8px; }
+    .chat-thread-tile {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 15px;
+      padding: 11px 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .chat-thread-tile:hover { border-color: var(--accent); }
+    .chat-avatar-circle {
+      width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+      background: var(--accent-soft); color: var(--accent); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px;
+    }
+    .chat-thread-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .chat-thread-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .chat-thread-name { font-weight: 800; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-thread-time { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+    .chat-thread-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .chat-thread-preview {
+      font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .unread-pill-wa {
+      min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+      background: var(--ok); color: #ffffff; font-size: 11px; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
     .chat-header-wa {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;
@@ -522,7 +548,7 @@
         ],
         tabsTitle: "دليل استخدام التبويبات والوحدات",
         tabsGuide: [
-          { tab: "الرسائل", desc: "المراسلة المباشرة بالمعرّف النظامي لسَنَد مع الرد المقتبس، حالة الاتصال والكتابة، إرفاق الوسائط، التسجيل الصوتي، رسائل العرض لمرة واحدة (1x)، وإجراءات النسخ والتثبيت والحذف." },
+          { tab: "الرسائل", desc: "عرض الدردشات المرتبة مثل واتساب، المراسلة المباشرة بالمعرّف النظامي لسَنَد مع الرد المقتبس، حالة الاتصال والكتابة، إرفاق الوسائط، التسجيل الصوتي، رسائل العرض لمرة واحدة (1x)، وإجراءات النسخ والتثبيت والحذف." },
           { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة داخل الأيقونة مع الاستيراد والحذف والاتصال والمراسلة المباشرة." },
           { tab: "الغرف", desc: "إدارة الغرف المغلقة، تفعيلها برمز التحقق، ضبط الرد الآلي، متابعة تذاكر الدعم، وبدء البث المباشر للغرفة." },
           { tab: "الأعمال", desc: "سوق المنتجات بالعمولات، قوائم الطلبات المخصصة، وتنظيم طلبات التنقل والتوصيل." },
@@ -548,7 +574,7 @@
         ],
         tabsTitle: "Tabs & Modules Guide",
         tabsGuide: [
-          { tab: "Messages", desc: "Direct messaging via SANAD ID with quote reply, live presence & typing indicators, attachments, voice recording, one-time view (1x), copy, pin, and delete actions." },
+          { tab: "Messages", desc: "WhatsApp-style sorted conversations, direct messaging via SANAD ID with quote reply, live presence & typing indicators, attachments, voice recording, one-time view (1x), copy, pin, and delete actions." },
           { tab: "Contacts", desc: "Unified contact directory stored inside the app icon with import, delete, and direct call/message actions." },
           { tab: "Rooms", desc: "Closed room governance, verification, auto-reply configuration, room support tickets, and live room broadcast." },
           { tab: "Business", desc: "Commission marketplace, customizable request lists, and travel/delivery coordination." },
@@ -593,9 +619,14 @@
         msgPlaceholder: "اكتب رسالتك هنا...", sendBtn: "إرسال",
         voiceRecStart: "جاري التسجيل", voiceRecPaused: "متوقف مؤقتاً", voiceResumeBtn: "مواصلة", voicePauseBtn: "إيقاف مؤقت", voiceStopBtn: "إنهاء التسجيل",
         voiceRecReady: "الصوت جاهز للإرسال السريع", voiceRecErr: "تعذر الوصول للميكروفون",
-        friendDirectLabel: "مراسلة صديق أو جهة اتصال محفوظة:",
-        friendDirectPh: "اختر جهة اتصال أو اكتب الاسم / رقم بطاقة سَنَد...",
-        allChatsChip: "الكل",
+        friendDirectLabel: "الدردشات والرسائل المباشرة:",
+        friendDirectPh: "ابحث أو اكتب الاسم / رقم بطاقة سَنَد لفتح أو بدء محادثة...",
+        openChatBtn: "فتح المحادثة",
+        allChatsTitle: "الدردشات المرتبة",
+        backToThreadsBtn: "← كل الدردشات",
+        voiceMsgPreview: "رسالة صوتية",
+        attachmentPreview: "مرفق",
+        oneTimePreview: "رسالة عرض لمرة واحدة (1x)",
         peerOnlineNow: "متصل الآن",
         peerLastSeenPrefix: "آخر ظهور",
         peerOfflineText: "غير متصل حالياً",
@@ -683,7 +714,7 @@
 
         callsTitle: "مركز الاتصال برقم سَنَد والبث المباشر",
         callModes: { direct: "اتصال برقم سَنَد", group: "مكالمة جماعية", broadcast: "بث مباشر للغرفة" },
-        voiceCallBtn: "صوتي", videoCallBtn: "فيديو", startCallBtn: "بدء", endCallBtn: "إنهاء",
+        voiceCallBtn: "صوتي", videoCallBtn: "فيديو", startCallBtn: "بدء الاتصال", endCallBtn: "إنهاء",
         groupCallRoomPh: "اسم الغرفة أو رمز المكالمة الجماعية...",
         broadcastTitlePh: "عنوان البث المباشر للغرفة...",
         startBroadcastBtn: "بدء البث المباشر", stopBroadcastBtn: "إيقاف البث",
@@ -711,7 +742,7 @@
         settingsModulesTitle: "أقسام ووحدات المنظومة", themeTitle: "المظهر", themeAuto: "تلقائي", themeLight: "نهاري", themeDark: "ليلي", presenceTitle: "حالة الظهور",
         radioTitle: "بث راديو سَنَد المباشر", radioLiveTag: "بث مباشر", radioStandbyTag: "جاهز للبث", radioPlay: "بدء البث", radioStop: "إيقاف البث",
         diagTitle: "فحص الاتصال والتحديثات", runDiagBtn: "فحص الآن",
-        tierNames: { TIER_1: "فئة البداية", TIER_2: "الفئة القياسية", TIER_2_5: "فئة الأعمال", TIER_5: "الفئة المتقدمة", TIER_10_VIP: "فئة كبار الشخصيات" },
+        tierNames: { TIER_1: "فئة البداية", TIER_2: "الفئة القياسية", TIER_2_5: "الفئة الأعمال", TIER_5: "الفئة المتقدمة", TIER_10_VIP: "فئة كبار الشخصيات" },
 
         msgMenu: {
           reply: "رد", copy: "نسخ", star: "تمييز بنجمة", unstar: "إزالة النجمة",
@@ -746,9 +777,14 @@
         msgPlaceholder: "Write your message...", sendBtn: "Send",
         voiceRecStart: "Recording", voiceRecPaused: "Paused", voiceResumeBtn: "Resume", voicePauseBtn: "Pause", voiceStopBtn: "Finish",
         voiceRecReady: "Voice ready for fast send", voiceRecErr: "Microphone unavailable",
-        friendDirectLabel: "Message saved contact or SANAD number:",
-        friendDirectPh: "Select contact or type name / SANAD card number...",
-        allChatsChip: "All",
+        friendDirectLabel: "Chats & Direct Messages:",
+        friendDirectPh: "Search or enter name / SANAD number to open or start a chat...",
+        openChatBtn: "Open Chat",
+        allChatsTitle: "Sorted Chats",
+        backToThreadsBtn: "← All Chats",
+        voiceMsgPreview: "Voice message",
+        attachmentPreview: "Attachment",
+        oneTimePreview: "One-time message (1x)",
         peerOnlineNow: "Online now",
         peerLastSeenPrefix: "Last seen",
         peerOfflineText: "Offline",
@@ -829,7 +865,7 @@
 
         callsTitle: "SANAD Number Calls & Live Room Broadcast",
         callModes: { direct: "SANAD Call", group: "Group Call", broadcast: "Room Live Stream" },
-        voiceCallBtn: "Voice", videoCallBtn: "Video", startCallBtn: "Start", endCallBtn: "End",
+        voiceCallBtn: "Voice", videoCallBtn: "Video", startCallBtn: "Start Call", endCallBtn: "End",
         groupCallRoomPh: "Group room name or call code...",
         broadcastTitlePh: "Live room stream title...",
         startBroadcastBtn: "Go Live", stopBroadcastBtn: "Stop Stream",
@@ -864,7 +900,8 @@
     const STATUS_RANK = { sending: 1, sent: 2, delivered: 3, read: 4 };
 
     const state = {
-      activeTab: "subscription",
+      activeTab: "messages",
+      chatFilterQuery: "",
       bottomTabs: [...DEFAULT_BOTTOM_TABS],
       selectedDockSlotIdx: 1,
       selectedServerIdx: 0,
@@ -1044,17 +1081,20 @@
       };
     }
 
-    function selectPeerImmediately(rawValue, focusComposer = false) {
+    function getCanonicalThreadKey(rawIdentifier) {
+      const desc = resolvePeerDescriptor(rawIdentifier);
+      return normalizeIdentityKey(desc.targetCode || desc.displayName || rawIdentifier);
+    }
+
+    function openThreadByQuery(rawValue, focusComposer = true) {
       const trimmed = String(rawValue || "").trim();
-      if (!trimmed) {
-        state.activePeerTarget = "";
-        renderView();
-        return;
-      }
+      if (!trimmed) return;
       const desc = resolvePeerDescriptor(trimmed);
-      state.activePeerTarget = desc.targetCode || trimmed;
-      const fInp = document.getElementById("friendTargetInp");
-      if (fInp) fInp.value = state.activePeerTarget;
+      const canonical = desc.targetCode || trimmed;
+      saveContactLocal(desc.displayName || canonical, canonical);
+      saveState();
+      state.activePeerTarget = canonical;
+      state.chatFilterQuery = "";
       renderView();
       if (focusComposer) {
         setTimeout(() => {
@@ -1063,8 +1103,78 @@
             autoGrowTextarea(box);
             box.focus();
           }
-        }, 30);
+        }, 40);
       }
+    }
+
+    function backToChatThreadsList() {
+      state.activePeerTarget = "";
+      state.replyToMsg = null;
+      state.activeMenuMsgId = null;
+      renderView();
+    }
+
+    function buildWhatsAppThreadsList(generalMsgs) {
+      const myCode = getActiveSenderCode();
+      const myName = (getActiveNumberItem() && getActiveNumberItem().label) || "";
+      const threadMap = new Map();
+
+      state.contacts.forEach((c) => {
+        const idKey = getCanonicalThreadKey(c.target || c.name);
+        if (!idKey || idKey === normalizeIdentityKey(myCode)) return;
+        threadMap.set(idKey, {
+          key: idKey,
+          displayName: c.name || c.target,
+          targetCode: c.target || c.name,
+          lastText: tr("empty"),
+          lastTime: "",
+          lastIndex: -1,
+          unread: 0
+        });
+      });
+
+      generalMsgs.forEach((m, idx) => {
+        const isMine = (m.senderId && m.senderId === myCode) || (myName && m.sender === myName && !m.recipientPhone);
+        const peerRaw = isMine ? (m.recipientPhone || m.sender || "") : (m.senderId || m.sender || "");
+        const peerKey = getCanonicalThreadKey(peerRaw);
+        if (!peerKey || peerKey === normalizeIdentityKey(myCode)) return;
+
+        const desc = resolvePeerDescriptor(peerRaw);
+        let preview = m.text || "";
+        if (m.oneTime) preview = "1x • " + tr("oneTimePreview");
+        else if (m.audioDataUrl) preview = "🎤 " + tr("voiceMsgPreview");
+        else if (m.attachmentName) preview = "📎 " + m.attachmentName;
+
+        const existing = threadMap.get(peerKey);
+        if (!existing) {
+          threadMap.set(peerKey, {
+            key: peerKey,
+            displayName: desc.displayName || peerRaw,
+            targetCode: desc.targetCode || peerRaw,
+            lastText: preview,
+            lastTime: m.time || "",
+            lastIndex: idx,
+            unread: isMine ? 0 : (m.deliveryStatus === "read" ? 0 : 1)
+          });
+        } else {
+          existing.displayName = desc.displayName || existing.displayName;
+          existing.targetCode = desc.targetCode || existing.targetCode;
+          existing.lastText = preview;
+          existing.lastTime = m.time || existing.lastTime;
+          existing.lastIndex = idx;
+          if (!isMine && m.deliveryStatus !== "read") {
+            existing.unread += 1;
+          }
+        }
+      });
+
+      const q = normalizeIdentityKey(state.chatFilterQuery);
+      return Array.from(threadMap.values())
+        .filter((t) => {
+          if (!q) return true;
+          return normalizeIdentityKey(t.displayName).includes(q) || normalizeIdentityKey(t.targetCode).includes(q) || normalizeIdentityKey(t.lastText).includes(q);
+        })
+        .sort((a, b) => b.lastIndex - a.lastIndex);
     }
 
     function deleteContactEntry(contactId, targetCode) {
@@ -1772,8 +1882,6 @@
       }
       openSection("messages");
       setTimeout(() => {
-        const fInp = document.getElementById("friendTargetInp");
-        if (fInp) fInp.value = state.activePeerTarget;
         const box = document.getElementById("msgBox");
         if (box) {
           autoGrowTextarea(box);
@@ -1989,8 +2097,7 @@
     }
 
     function resolveFriendTarget(rawText, threadId) {
-      const friendInp = document.getElementById("friendTargetInp");
-      const explicitFriend = (friendInp ? friendInp.value.trim() : "") || (threadId === "general" ? state.activePeerTarget : "");
+      const explicitFriend = threadId === "general" ? String(state.activePeerTarget || "").trim() : "";
       if (explicitFriend) {
         const desc = resolvePeerDescriptor(explicitFriend);
         return { recipientPhone: desc.targetCode || explicitFriend, cleanText: String(rawText || "").trim() };
@@ -3180,20 +3287,62 @@
 
       if (state.activeTab === "messages") {
         const baseList = state.messages.filter((m) => (m.threadId || "general") === "general");
-        const activeDesc = state.activePeerTarget ? resolvePeerDescriptor(state.activePeerTarget) : null;
-        const filterAliases = activeDesc
-          ? Array.from(new Set([state.activePeerTarget, ...activeDesc.aliases].map(normalizeIdentityKey).filter(Boolean)))
-          : [];
 
-        const list = state.activePeerTarget
-          ? baseList.filter((m) => {
-              const fields = [m.recipientPhone, m.sender, m.senderId].map(normalizeIdentityKey).filter(Boolean);
-              return fields.some((f) => filterAliases.includes(f));
-            })
-          : baseList;
+        if (!state.activePeerTarget) {
+          const threads = buildWhatsAppThreadsList(baseList);
+          view.innerHTML = `
+            ${incomingBannerHtml}
+            <div class="card">
+              <div class="card-title">
+                <div>
+                  <span>${escapeHtml(tr("allChatsTitle"))}</span>
+                  <span class="badge gold">${escapeHtml(tr("activeNumPrefix"))} ${escapeHtml(getActiveSenderCode())}</span>
+                </div>
+                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="openSection('contacts')">${escapeHtml(tabLabel("contacts"))}</button>
+              </div>
 
-        const peerPresence = state.activePeerTarget ? getPeerPresenceLabel(state.activePeerTarget) : null;
-        const headerPeerTitle = activeDesc ? (activeDesc.displayName || state.activePeerTarget) : tabLabel("messages");
+              <div class="grid-2">
+                ${wrapClearableInput(`<input id="chatQuickTargetInp" type="text" value="${escapeHtml(state.chatFilterQuery)}" oninput="state.chatFilterQuery=this.value;renderView();" placeholder="${escapeHtml(tr("friendDirectPh"))}" />`, "chatQuickTargetInp")}
+                <button type="button" class="btn-primary" onclick="const v=(document.getElementById('chatQuickTargetInp')&&document.getElementById('chatQuickTargetInp').value.trim())||state.chatFilterQuery.trim();if(v)openThreadByQuery(v,true);">${escapeHtml(tr("openChatBtn"))}</button>
+              </div>
+
+              <div class="chat-list-wa">
+                ${threads.length ? threads.map((th) => {
+                  const pres = getPeerPresenceLabel(th.targetCode || th.displayName);
+                  const initial = Array.from(String(th.displayName || "س").trim())[0] || "س";
+                  return `
+                    <div class="chat-thread-tile" onclick="openThreadByQuery(${JSON.stringify(th.targetCode || th.displayName)}, true);">
+                      <div class="chat-avatar-circle">${escapeHtml(initial)}</div>
+                      <div class="chat-thread-main">
+                        <div class="chat-thread-top">
+                          <span class="chat-thread-name">${escapeHtml(th.displayName)}</span>
+                          <span class="chat-thread-time">${escapeHtml(th.lastTime || "")}</span>
+                        </div>
+                        <div class="chat-thread-sub">
+                          <span class="chat-thread-preview">${escapeHtml(th.lastText || "")}</span>
+                          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                            ${pres.online ? `<span class="badge ok">${escapeHtml(tr("peerOnlineNow"))}</span>` : ""}
+                            ${th.unread > 0 ? `<span class="unread-pill-wa">${th.unread}</span>` : ""}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join("") : `<div class="muted">${escapeHtml(tr("empty"))}</div>`}
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        const activeDesc = resolvePeerDescriptor(state.activePeerTarget);
+        const filterAliases = Array.from(new Set([state.activePeerTarget, ...activeDesc.aliases].map(normalizeIdentityKey).filter(Boolean)));
+        const list = baseList.filter((m) => {
+          const fields = [m.recipientPhone, m.sender, m.senderId].map(normalizeIdentityKey).filter(Boolean);
+          return fields.some((f) => filterAliases.includes(f));
+        });
+        const peerPresence = getPeerPresenceLabel(state.activePeerTarget);
+        const headerPeerTitle = activeDesc.displayName || state.activePeerTarget;
 
         view.innerHTML = `
           ${incomingBannerHtml}
@@ -3201,40 +3350,16 @@
             <div class="chat-header-wa">
               <div class="chat-peer-meta">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-secondary" style="padding:3px 9px;min-height:30px;font-size:12px;" onclick="backToChatThreadsList()">${escapeHtml(tr("backToThreadsBtn"))}</button>
                   <strong>${escapeHtml(headerPeerTitle)}</strong>
-                  <span class="badge gold">${escapeHtml(tr("activeNumPrefix"))} ${escapeHtml(getActiveSenderCode())}</span>
                 </div>
-                ${peerPresence ? `
-                  <span class="chat-peer-presence ${peerPresence.online ? "" : "offline"}">${escapeHtml(peerPresence.text)}</span>
-                ` : `
-                  <span class="muted">${escapeHtml(tr("friendDirectLabel"))}</span>
-                `}
+                <span class="chat-peer-presence ${peerPresence.online ? "" : "offline"}">${escapeHtml(peerPresence.text)} • <span class="muted">${escapeHtml(state.activePeerTarget)}</span></span>
               </div>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="state.callMode='direct';openSection('calls');startCall('audio');">${PHONE_SVG}</button>
-                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="state.callMode='direct';openSection('calls');startCall('video');">${VIDEO_SVG}</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" style="padding:4px 9px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(headerPeerTitle)}, ${JSON.stringify(state.activePeerTarget)})">.vcf</button>
+                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="startDirectCallToContact(${JSON.stringify(state.activePeerTarget)},'audio');">${PHONE_SVG}</button>
+                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="startDirectCallToContact(${JSON.stringify(state.activePeerTarget)},'video');">${VIDEO_SVG}</button>
               </div>
-            </div>
-
-            <div class="friend-bar">
-              <div class="friend-chips">
-                <button type="button" class="friend-chip ${!state.activePeerTarget ? "active" : ""}" onclick="selectPeerImmediately('', false);">${escapeHtml(tr("allChatsChip"))}</button>
-                ${state.contacts.slice(0, 12).map((c) => {
-                  const chipVal = c.target || c.name;
-                  const isSel = state.activePeerTarget && (
-                    normalizeIdentityKey(state.activePeerTarget) === normalizeIdentityKey(c.target || "") ||
-                    normalizeIdentityKey(state.activePeerTarget) === normalizeIdentityKey(c.name || "")
-                  );
-                  const onNow = isPeerCurrentlyOnline(chipVal);
-                  return `
-                    <button type="button" class="friend-chip ${isSel ? "active" : ""}" onclick="selectPeerImmediately(${JSON.stringify(chipVal)}, true);">
-                      ${onNow ? `<span class="chip-online-dot"></span>` : ""}
-                      <span>${escapeHtml(c.name)}</span>
-                    </button>
-                  `;
-                }).join("")}
-              </div>
-              ${wrapClearableInput(`<input id="friendTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" oninput="const d=resolvePeerDescriptor(this.value);state.activePeerTarget=(d.targetCode||this.value.trim());" placeholder="${escapeHtml(tr("friendDirectPh"))}" />`, "friendTargetInp")}
             </div>
 
             <div class="list-box">${renderMessagesList(list)}</div>
@@ -3338,6 +3463,9 @@
                   <button type="button" class="btn-primary" onclick="startCall(state.callKind)">${escapeHtml(tr("startCallBtn"))}</button>
                   <button type="button" class="btn-danger" onclick="endCall()">${escapeHtml(tr("endCallBtn"))}</button>
                 </div>
+                ${state.activePeerTarget ? `
+                  <button type="button" class="btn-secondary" onclick="const d=resolvePeerDescriptor(state.activePeerTarget);exportContactVcf(d.displayName,d.targetCode);">${escapeHtml(tr("saveToPhoneVcf"))}</button>
+                ` : ""}
               </div>
             ` : ""}
 

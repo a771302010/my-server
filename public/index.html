@@ -130,7 +130,26 @@
     }
     .badge.gold { background: rgba(158, 107, 20, 0.16); color: var(--gold); }
     .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.read { background: rgba(29, 78, 216, 0.16); color: var(--royal); }
     .badge.warn { background: var(--danger-soft); color: var(--danger); }
+
+    .chat-header-wa {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;
+    }
+    .chat-peer-meta { display: flex; flex-direction: column; gap: 2px; }
+    .chat-peer-presence { font-size: 12px; font-weight: 700; color: var(--ok); }
+    .chat-peer-presence.offline { color: var(--muted); font-weight: 600; }
+
+    .reply-quote-box {
+      background: var(--surface); border-inline-start: 3.5px solid var(--accent);
+      border-radius: 10px; padding: 7px 10px; font-size: 12.5px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .reply-draft-bar {
+      background: var(--surface); border: 1px solid var(--border); border-inline-start: 4px solid var(--accent);
+      border-radius: 12px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 9px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
@@ -212,9 +231,10 @@
     .friend-chip {
       flex: 0 0 auto; padding: 6px 11px; min-height: 34px; border-radius: 999px;
       font-size: 12px; font-weight: 800; background: var(--surface); color: var(--text);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 5px;
     }
     .friend-chip.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+    .chip-online-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
 
     .composer-rect {
       background: var(--surface-2); border: 1.5px solid var(--border);
@@ -279,6 +299,11 @@
       background: var(--surface); border: 1.5px solid var(--accent); color: var(--text);
       padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 800;
       box-shadow: var(--shadow); z-index: 50; display: none; max-width: 92vw; text-align: center;
+    }
+
+    .incoming-call-banner {
+      background: var(--ok-soft); border: 1.5px solid var(--ok); border-radius: 16px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
     }
 
     .card-vault {
@@ -491,14 +516,14 @@
         ],
         tabsTitle: "دليل استخدام التبويبات والوحدات",
         tabsGuide: [
-          { tab: "الرسائل", desc: "المراسلة المباشرة بالمعرّف النظامي لسَنَد مع إرفاق الوسائط، التسجيل الصوتي، رسائل العرض لمرة واحدة (1x)، وإجراءات النسخ والتثبيت والحذف." },
+          { tab: "الرسائل", desc: "المراسلة المباشرة بالمعرّف النظامي لسَنَد مع الرد المقتبس، حالة الاتصال والكتابة، إرفاق الوسائط، التسجيل الصوتي، رسائل العرض لمرة واحدة (1x)، وإجراءات النسخ والتثبيت والحذف." },
           { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة داخل الأيقونة مع الاستيراد من الجوال والاتصال والمراسلة المباشرة." },
           { tab: "الغرف", desc: "إدارة الغرف المغلقة، تفعيلها برمز التحقق، ضبط الرد الآلي، متابعة تذاكر الدعم، وبدء البث المباشر للغرفة." },
           { tab: "الأعمال", desc: "سوق المنتجات بالعمولات، قوائم الطلبات المخصصة، وتنظيم طلبات التنقل والتوصيل." },
           { tab: "الإعدادات", desc: "إدارة وتبديل أرقام المستخدم النشطة، تخصيص الشريط السفلي، اختيار الخادم الأسرع، بث راديو سَنَد، ضبط المظهر وحالة الظهور، وفحص الاتصال، والوصول إلى دليل سَنَد." },
           { tab: "الحسابات", desc: "إصدار واعتماد الفواتير وسندات القبض والصرف والعقود وعروض الأسعار، وإدارة المخزون، وتصدير التقارير بصيغتي JSON وPDF." },
           { tab: "المجموعات", desc: "مساحة تواصل جماعي وقنوات لمشاركة التحديثات والملفات ضمن سياق موحّد." },
-          { tab: "الاتصال", desc: "إجراء المكالمات الصوتية والمرئية المباشرة والجماعية عبر معرّف سَنَد وبث الغرف." },
+          { tab: "الاتصال", desc: "إجراء المكالمات الصوتية والمرئية المباشرة والجماعية عبر معرّف سَنَد أو جهة الاتصال المحفوظة وبث الغرف." },
           { tab: "البطائق", desc: "إصدار البطاقات الرقمية والتحقق عبر الرمز وإدارة جهة الاتصال المرافقة للبطاقة مباشرة." },
           { tab: "الاستشارات", desc: "تنظيم صياغة الاستشارات الطبية والقانونية والتجارية والمالية في نقاط واضحة وفق ضوابط الإرشاد المهني." },
           { tab: "التعليم", desc: "تحويل النصوص العربية إلى حروف خط المسند واستعراض جدول الحروف التفاعلي." },
@@ -517,14 +542,14 @@
         ],
         tabsTitle: "Tabs & Modules Guide",
         tabsGuide: [
-          { tab: "Messages", desc: "Direct messaging via SANAD ID with attachments, voice recording, one-time view (1x), copy, pin, and delete actions." },
+          { tab: "Messages", desc: "Direct messaging via SANAD ID with quote reply, live presence & typing indicators, attachments, voice recording, one-time view (1x), copy, pin, and delete actions." },
           { tab: "Contacts", desc: "Unified contact directory stored inside the app icon with phone import and direct call/message actions." },
           { tab: "Rooms", desc: "Closed room governance, verification, auto-reply configuration, room support tickets, and live room broadcast." },
           { tab: "Business", desc: "Commission marketplace, customizable request lists, and travel/delivery coordination." },
           { tab: "Settings", desc: "Manage and switch active user numbers, customize dock tabs, select fastest server, live radio, theme & presence, diagnostics, and SANAD Guide." },
           { tab: "Ledger", desc: "Issue and approve invoices, receipts, payments, contracts, and quotations, manage inventory, and export JSON/PDF reports." },
           { tab: "Groups", desc: "Group messaging and channels for shared updates and attachments." },
-          { tab: "Calls", desc: "Direct and group voice/video calls over SANAD ID as well as live room broadcasts." },
+          { tab: "Calls", desc: "Direct and group voice/video calls over SANAD ID or saved contact as well as live room broadcasts." },
           { tab: "Cards", desc: "Digital card issuance, verification, and immediate contact management beside the issued card." },
           { tab: "Advisory", desc: "Structured drafting for medical, legal, and commercial/financial inquiries with professional notice." },
           { tab: "Education", desc: "Convert Arabic text into Musnad script and browse the interactive Musnad alphabet." },
@@ -559,11 +584,21 @@
         msgPlaceholder: "اكتب رسالتك هنا...", sendBtn: "إرسال",
         voiceRecStart: "جاري التسجيل", voiceRecPaused: "متوقف مؤقتاً", voiceResumeBtn: "مواصلة", voicePauseBtn: "إيقاف مؤقت", voiceStopBtn: "إنهاء التسجيل",
         voiceRecReady: "الصوت جاهز للإرسال السريع", voiceRecErr: "تعذر الوصول للميكروفون",
-        friendDirectLabel: "مراسلة صديق برقم سَنَد:",
-        friendDirectPh: "اختر صديقاً أو اكتب رقم بطاقة سَنَد...",
+        friendDirectLabel: "مراسلة صديق أو جهة اتصال محفوظة:",
+        friendDirectPh: "اختر جهة اتصال أو اكتب الاسم / رقم بطاقة سَنَد...",
         allChatsChip: "الكل",
+        peerOnlineNow: "متصل الآن",
+        peerLastSeenPrefix: "آخر ظهور",
+        peerOfflineText: "غير متصل حالياً",
+        peerTypingText: "يكتب الآن...",
+        replyToPrefix: "رد على",
+        callingStatus: "جاري الاتصال / رنين...",
+        connectedStatus: "متصل",
+        incomingCallTitle: "مكالمة واردة عبر سَنَد",
+        acceptCallBtn: "رد",
+        declineCallBtn: "رفض",
         contactsTitle: "جهات الاتصال (محفوظة داخل الأيقونة)",
-        contactsDesc: "تبقى محفوظة داخل الأيقونة حتى بدون إنترنت؛ راسل أو اتصل مباشرة عبر رقم سَنَد.",
+        contactsDesc: "تبقى محفوظة داخل الأيقونة حتى بدون إنترنت؛ راسل أو اتصل مباشرة عبر الاسم أو رقم سَنَد.",
         cntNamePh: "الاسم", cntTargetPh: "رقم بطاقة سَنَد", cntSaveBtn: "حفظ في الأيقونة", cntImportBtn: "استيراد من الجوال",
         msgActionBtn: "مراسلة", callActionBtn: "اتصال",
 
@@ -645,6 +680,7 @@
         startBroadcastBtn: "بدء البث المباشر", stopBroadcastBtn: "إيقاف البث",
         muteBtn: "كتم الصوت", unmuteBtn: "تشغيل الصوت",
         camOffBtn: "إيقاف الكاميرا", camOnBtn: "تشغيل الكاميرا",
+        flipCamBtn: "تبديل الكاميرا",
 
         roomsTitle: "الغرف المغلقة وتفاصيل الإدارة والتفعيل",
         roomsDesc: "السعة المتوازنة 250 عضواً (وحتى 1000 عضو في الفئات الأعلى) مع تفعيل الغرفة والرد الآلي وتذاكر الدعم.",
@@ -669,7 +705,7 @@
         tierNames: { TIER_1: "فئة البداية", TIER_2: "الفئة القياسية", TIER_2_5: "فئة الأعمال", TIER_5: "الفئة المتقدمة", TIER_10_VIP: "فئة كبار الشخصيات" },
 
         msgMenu: {
-          copy: "نسخ", star: "تمييز بنجمة", unstar: "إزالة النجمة",
+          reply: "رد", copy: "نسخ", star: "تمييز بنجمة", unstar: "إزالة النجمة",
           pin: "تثبيت", unpin: "إلغاء التثبيت", deleteMe: "حذف من عندي", deleteBoth: "حذف من عند الطرفين", close: "إغلاق"
         }
       },
@@ -698,11 +734,21 @@
         msgPlaceholder: "Write your message...", sendBtn: "Send",
         voiceRecStart: "Recording", voiceRecPaused: "Paused", voiceResumeBtn: "Resume", voicePauseBtn: "Pause", voiceStopBtn: "Finish",
         voiceRecReady: "Voice ready for fast send", voiceRecErr: "Microphone unavailable",
-        friendDirectLabel: "Message friend by SANAD number:",
-        friendDirectPh: "Select friend or enter SANAD card number...",
+        friendDirectLabel: "Message saved contact or SANAD number:",
+        friendDirectPh: "Select contact or type name / SANAD card number...",
         allChatsChip: "All",
+        peerOnlineNow: "Online now",
+        peerLastSeenPrefix: "Last seen",
+        peerOfflineText: "Offline",
+        peerTypingText: "Typing...",
+        replyToPrefix: "Reply to",
+        callingStatus: "Calling / Ringing...",
+        connectedStatus: "Connected",
+        incomingCallTitle: "Incoming SANAD Call",
+        acceptCallBtn: "Answer",
+        declineCallBtn: "Decline",
         contactsTitle: "Contacts (Saved Inside App Icon)",
-        contactsDesc: "Kept inside your app icon even offline; message or call directly via SANAD number.",
+        contactsDesc: "Kept inside your app icon even offline; message or call directly via name or SANAD number.",
         cntNamePh: "Name", cntTargetPh: "SANAD Card Number", cntSaveBtn: "Save to Icon", cntImportBtn: "Import from Phone",
         msgActionBtn: "Message", callActionBtn: "Call",
 
@@ -777,6 +823,7 @@
         startBroadcastBtn: "Go Live", stopBroadcastBtn: "Stop Stream",
         muteBtn: "Mute", unmuteBtn: "Unmute",
         camOffBtn: "Camera Off", camOnBtn: "Camera On",
+        flipCamBtn: "Flip Camera",
 
         roomsTitle: "Closed Rooms, Governance & Verification", roomsDesc: "Balanced capacity is 250 members (up to 1000 in higher tiers) with verification, auto-reply, and support.",
         roomNamePh: "Room Name", createRoomBtn: "Create Room", roomEmailPh: "Room verification target", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
@@ -796,7 +843,7 @@
         tierNames: { TIER_1: "Starter Tier", TIER_2: "Standard Tier", TIER_2_5: "Business Tier", TIER_5: "Pro Tier", TIER_10_VIP: "VIP Tier" },
 
         msgMenu: {
-          copy: "Copy", star: "Star", unstar: "Unstar",
+          reply: "Reply", copy: "Copy", star: "Star", unstar: "Unstar",
           pin: "Pin", unpin: "Unpin", deleteMe: "Delete for me", deleteBoth: "Delete for both", close: "Close"
         }
       }
@@ -825,6 +872,9 @@
       activeNumberId: null,
       activeCard: null,
       activePeerTarget: "",
+      replyToMsg: null,
+      peerPresenceMap: {},
+      peerTypingMap: {},
       activeMenuMsgId: null,
       contacts: [],
       messages: [],
@@ -848,10 +898,13 @@
       showMusnadTable: false,
       callMode: "direct",
       callActive: false,
+      callPhase: "idle",
       callKind: "audio",
+      callFacingMode: "user",
       callMuted: false,
       callCamDisabled: false,
       callElapsedSec: 0,
+      incomingCallOffer: null,
       groupCallCode: "",
       groupParticipants: [],
       broadcastActive: false,
@@ -884,6 +937,8 @@
     let wsReconnectAttempt = 0;
     let recTimerInterval = null;
     let callTimerInterval = null;
+    let presenceHeartbeatInterval = null;
+    let typingEmitTimer = null;
     let clientBusChannel = null;
     const clientTabInstanceId = "tab-" + Math.random().toString(36).slice(2, 9);
 
@@ -935,6 +990,123 @@
       box.style.display = "block";
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => { box.style.display = "none"; }, 2800);
+    }
+
+    function normalizeIdentityKey(v) {
+      return String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function findContactMatch(query) {
+      const raw = String(query || "").trim();
+      if (!raw) return null;
+      const norm = normalizeIdentityKey(raw);
+      return state.contacts.find((c) =>
+        normalizeIdentityKey(c.target) === norm ||
+        normalizeIdentityKey(c.name) === norm ||
+        normalizeIdentityKey(c.name).includes(norm) ||
+        normalizeIdentityKey(c.target).includes(norm)
+      ) || null;
+    }
+
+    function resolvePeerDescriptor(query) {
+      const raw = String(query || "").trim();
+      if (!raw) return { displayName: "", targetCode: "", contact: null, aliases: [] };
+      const cnt = findContactMatch(raw);
+      if (cnt) {
+        const aliases = [cnt.name, cnt.target].filter(Boolean);
+        return {
+          displayName: cnt.name || cnt.target,
+          targetCode: cnt.target || cnt.name,
+          contact: cnt,
+          aliases
+        };
+      }
+      return {
+        displayName: raw,
+        targetCode: raw,
+        contact: null,
+        aliases: [raw]
+      };
+    }
+
+    function isPeerCurrentlyOnline(identifier) {
+      const desc = resolvePeerDescriptor(identifier);
+      const keys = Array.from(new Set([identifier, ...desc.aliases].map(normalizeIdentityKey).filter(Boolean)));
+      const now = Date.now();
+      for (const k of keys) {
+        const entry = state.peerPresenceMap[k];
+        if (entry && entry.mode === "online" && (now - (entry.lastSeen || 0)) < 45000) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getPeerPresenceLabel(identifier) {
+      if (!identifier) return "";
+      const desc = resolvePeerDescriptor(identifier);
+      const keys = Array.from(new Set([identifier, ...desc.aliases].map(normalizeIdentityKey).filter(Boolean)));
+      const now = Date.now();
+
+      for (const k of keys) {
+        const typ = state.peerTypingMap[k];
+        if (typ && (now - typ) < 4000) {
+          return { text: tr("peerTypingText"), online: true, typing: true };
+        }
+      }
+
+      for (const k of keys) {
+        const entry = state.peerPresenceMap[k];
+        if (entry) {
+          const age = now - (entry.lastSeen || 0);
+          if (entry.mode === "online" && age < 45000) {
+            return { text: tr("peerOnlineNow"), online: true, typing: false };
+          }
+          if (entry.lastSeen) {
+            const tm = new Date(entry.lastSeen).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            return { text: `${tr("peerLastSeenPrefix")} ${tm}`, online: false, typing: false };
+          }
+        }
+      }
+
+      return { text: tr("peerOfflineText"), online: false, typing: false };
+    }
+
+    function recordPeerActivity(identifier, mode = "online", ts = Date.now()) {
+      const desc = resolvePeerDescriptor(identifier);
+      const keys = Array.from(new Set([identifier, ...desc.aliases].map(normalizeIdentityKey).filter(Boolean)));
+      keys.forEach((k) => {
+        state.peerPresenceMap[k] = {
+          mode: mode === "offline" || mode === "stealth" ? mode : "online",
+          lastSeen: ts
+        };
+      });
+    }
+
+    function emitTypingSignal(toTarget) {
+      if (state.visibilityMode === "offline" || state.visibilityMode === "stealth") return;
+      if (typingEmitTimer) return;
+      typingEmitTimer = setTimeout(() => { typingEmitTimer = null; }, 1400);
+      const desc = resolvePeerDescriptor(toTarget);
+      sendSignalingPacket({
+        type: "typing",
+        to: desc.targetCode || toTarget || null,
+        senderName: getActiveSenderCode()
+      });
+    }
+
+    function emitPresenceHeartbeat() {
+      const senderId = getActiveSenderCode();
+      const payload = {
+        type: "presence_ping",
+        sanadId: senderId,
+        mode: state.visibilityMode,
+        ts: Date.now()
+      };
+      broadcastClientPacket(payload);
+      if (wsInstance && wsInstance.readyState === 1) {
+        try { wsInstance.send(JSON.stringify(payload)); } catch (_) {}
+      }
     }
 
     function getActiveNumberItem() {
@@ -1005,6 +1177,7 @@
       saveContactLocal(target.label, target.code);
       saveState();
       registerClientOnSignaling();
+      emitPresenceHeartbeat();
       applyChrome();
       showToast(`${tr("switchedNumToast")} ${target.code}`);
     }
@@ -1020,6 +1193,7 @@
       saveContactLocal(entry.label, entry.code);
       saveState();
       registerClientOnSignaling();
+      emitPresenceHeartbeat();
       applyChrome();
       showToast(`${tr("switchedNumToast")} ${entry.code}`);
     }
@@ -1035,6 +1209,7 @@
       saveContactLocal(entry.label, entry.code);
       saveState();
       registerClientOnSignaling();
+      emitPresenceHeartbeat();
       applyChrome();
       showToast(`${tr("switchedNumToast")} ${entry.code}`);
     }
@@ -1158,6 +1333,7 @@
           sender: m.sender,
           senderId: m.senderId,
           recipientPhone: m.recipientPhone,
+          replyTo: m.replyTo || null,
           text: m.text,
           attachmentName: m.attachmentName,
           oneTime: Boolean(m.oneTime),
@@ -1212,7 +1388,7 @@
               holderName: p.activeCard.holderName || "سَنَد",
               welcomeMessage: p.activeCard.welcomeMessage || tr("welcomeCardBanner")
             };
-            state.companionContactName = state.activeCard.holderName;
+            state.companionContactName = p.activeCard.holderName;
             if (!state.userNumbers.some((u) => u.code === state.activeCard.protocolCode)) {
               registerUserNumberEntry(state.activeCard.protocolCode, state.activeCard.holderName, state.activeCard.tier, state.countryCode, true);
             }
@@ -1377,6 +1553,7 @@
               data.messages.forEach((m) => {
                 if (m && m.id && !existingIds.has(String(m.id))) {
                   state.messages.push(m);
+                  if (m.senderId || m.sender) recordPeerActivity(m.senderId || m.sender, "online", Date.now());
                   added = true;
                 }
               });
@@ -1513,9 +1690,13 @@
       const cleanName = String(name || "").trim();
       const cleanTarget = String(target || "").trim();
       if (!cleanName || !cleanTarget) return;
-      const existingIdx = state.contacts.findIndex((c) => c.target === cleanTarget);
+      const existingIdx = state.contacts.findIndex((c) =>
+        normalizeIdentityKey(c.target) === normalizeIdentityKey(cleanTarget) ||
+        normalizeIdentityKey(c.name) === normalizeIdentityKey(cleanName)
+      );
       if (existingIdx !== -1) {
         state.contacts[existingIdx].name = cleanName;
+        if (cleanTarget) state.contacts[existingIdx].target = cleanTarget;
       } else {
         state.contacts.unshift({ id: "cnt-" + Date.now() + "-" + Math.floor(Math.random() * 999), name: cleanName, target: cleanTarget });
       }
@@ -1530,13 +1711,16 @@
     }
 
     function startDirectMessageToContact(target) {
-      state.activePeerTarget = String(target || "").trim();
+      const desc = resolvePeerDescriptor(target);
+      state.activePeerTarget = desc.targetCode || String(target || "").trim();
       if (state.activePeerTarget) {
-        saveContactLocal(state.activePeerTarget, state.activePeerTarget);
+        saveContactLocal(desc.displayName || state.activePeerTarget, state.activePeerTarget);
         saveState();
       }
       openSection("messages");
       setTimeout(() => {
+        const fInp = document.getElementById("friendTargetInp");
+        if (fInp) fInp.value = state.activePeerTarget;
         const box = document.getElementById("msgBox");
         if (box) {
           autoGrowTextarea(box);
@@ -1546,8 +1730,10 @@
     }
 
     function startDirectCallToContact(target, kind = "audio") {
-      state.activePeerTarget = String(target || "").trim();
+      const desc = resolvePeerDescriptor(target);
+      state.activePeerTarget = desc.targetCode || String(target || "").trim();
       state.callMode = "direct";
+      state.callKind = kind;
       openSection("calls");
       setTimeout(() => {
         const inp = document.getElementById("callTargetInp");
@@ -1751,12 +1937,10 @@
 
     function resolveFriendTarget(rawText, threadId) {
       const friendInp = document.getElementById("friendTargetInp");
-      const explicitFriend = friendInp ? friendInp.value.trim() : "";
+      const explicitFriend = (friendInp ? friendInp.value.trim() : "") || (threadId === "general" ? state.activePeerTarget : "");
       if (explicitFriend) {
-        return { recipientPhone: explicitFriend, cleanText: String(rawText || "").trim() };
-      }
-      if (state.activePeerTarget && threadId === "general") {
-        return { recipientPhone: state.activePeerTarget, cleanText: String(rawText || "").trim() };
+        const desc = resolvePeerDescriptor(explicitFriend);
+        return { recipientPhone: desc.targetCode || explicitFriend, cleanText: String(rawText || "").trim() };
       }
       const trimmed = String(rawText || "").trim();
       const match = trimmed.match(/^([A-Za-z0-9\-+]{6,22})\s*[:\-–—]?\s*(.*)$/);
@@ -1783,11 +1967,21 @@
       const parsedTarget = resolveFriendTarget(finalText, threadId);
 
       if (parsedTarget.recipientPhone) {
-        saveContactLocal(parsedTarget.recipientPhone, parsedTarget.recipientPhone);
+        const desc = resolvePeerDescriptor(parsedTarget.recipientPhone);
+        saveContactLocal(desc.displayName || parsedTarget.recipientPhone, parsedTarget.recipientPhone);
+        if (threadId === "general" && !state.activePeerTarget) {
+          state.activePeerTarget = parsedTarget.recipientPhone;
+        }
       }
 
       const activeNumItem = getActiveNumberItem();
       const senderId = getActiveSenderCode();
+      const replySnapshot = state.replyToMsg ? {
+        id: state.replyToMsg.id,
+        sender: state.replyToMsg.sender,
+        text: state.replyToMsg.text
+      } : null;
+
       const msg = {
         id: msgId,
         threadId,
@@ -1795,6 +1989,7 @@
         senderId,
         text: parsedTarget.cleanText || finalText,
         recipientPhone: parsedTarget.recipientPhone || undefined,
+        replyTo: replySnapshot,
         audioDataUrl: voiceToSend || undefined,
         attachmentName: attachNameToSend || undefined,
         attachmentDataUrl: attachDataToSend || undefined,
@@ -1815,6 +2010,7 @@
         inp.value = "";
         autoGrowTextarea(inp);
       }
+      state.replyToMsg = null;
       clearPendingVoiceClip();
       state.attachedFileName = null;
       state.attachedFileDataUrl = null;
@@ -1843,6 +2039,7 @@
         senderName: msg.sender,
         countryCode: state.countryCode,
         recipientPhone: parsedTarget.recipientPhone || undefined,
+        replyTo: replySnapshot || undefined,
         text: parsedTarget.cleanText || finalText,
         audioDataUrl: msg.audioDataUrl,
         attachmentName: msg.attachmentName,
@@ -1867,8 +2064,28 @@
       }).catch(() => {});
     }
 
+    function startReplyToMessage(msgId) {
+      const target = state.messages.find((m) => String(m.id) === String(msgId));
+      if (!target) return;
+      state.replyToMsg = {
+        id: target.id,
+        sender: target.sender || target.senderId || "سَنَد",
+        text: target.text || ""
+      };
+      state.activeMenuMsgId = null;
+      renderView();
+      setTimeout(() => {
+        const box = document.getElementById("msgBox") || document.getElementById("roomMsgBox") || document.getElementById("groupBox");
+        if (box) box.focus();
+      }, 30);
+    }
+
     function applyMessageAction(msgId, action) {
       const targetId = String(msgId);
+      if (action === "reply") {
+        startReplyToMessage(targetId);
+        return;
+      }
       const item = state.messages.find((m) => String(m.id) === targetId);
       if (action === "copy") {
         if (item && item.text) copyText(item.text);
@@ -1913,7 +2130,17 @@
 
     function renderComposer(threadId, inputId, placeholder, includeCallActions = false) {
       const safeVoiceUrl = safeMediaUrl(state.recordedAudioUrl);
+      const typingTarget = threadId === "general" ? state.activePeerTarget : "";
       return `
+        ${state.replyToMsg ? `
+          <div class="reply-draft-bar">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12px;font-weight:800;color:var(--accent);">${escapeHtml(tr("replyToPrefix"))} ${escapeHtml(state.replyToMsg.sender)}</div>
+              <div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(state.replyToMsg.text)}</div>
+            </div>
+            <button type="button" class="btn-danger" style="padding:4px 9px;min-height:32px;font-size:12px;" onclick="state.replyToMsg=null;renderView();">✕</button>
+          </div>
+        ` : ""}
         ${state.isRecordingNow ? `
           <div class="item-row selected-msg">
             <div class="row-top">
@@ -1936,7 +2163,7 @@
         ` : ""}
         ${state.attachedFileName ? `<div class="muted">${escapeHtml(state.attachedFileName)}</div>` : ""}
         <div class="composer-rect">
-          <textarea id="${escapeHtml(inputId)}" class="rect-box" oninput="autoGrowTextarea(this)" placeholder="${escapeHtml(placeholder)}"></textarea>
+          <textarea id="${escapeHtml(inputId)}" class="rect-box" oninput="autoGrowTextarea(this);if(${JSON.stringify(typingTarget)})emitTypingSignal(${JSON.stringify(typingTarget)});" placeholder="${escapeHtml(placeholder)}"></textarea>
           <div class="composer-toolbar">
             <div class="toolbar-tools">
               <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('f_${escapeHtml(threadId)}').click()">+</button>
@@ -1959,7 +2186,8 @@
 
     function renderDeliveryBadge(msg) {
       const st = String(msg && msg.deliveryStatus ? msg.deliveryStatus : "").toLowerCase();
-      if (st === "read" || st === "delivered") return `<span class="badge ok">✓✓</span>`;
+      if (st === "read") return `<span class="badge read">✓✓</span>`;
+      if (st === "delivered") return `<span class="badge ok">✓✓</span>`;
       if (st === "sending") return `<span class="badge gold">•••</span>`;
       if (st === "sent") return `<span class="badge">✓</span>`;
       return `<span class="badge ok">✓✓</span>`;
@@ -1969,13 +2197,16 @@
       if (!list.length) return `<div class="muted">${escapeHtml(tr("empty"))}</div>`;
       const ordered = [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
       const menuLabels = (I18N[state.lang] && I18N[state.lang].msgMenu) || I18N.ar.msgMenu;
+      const myCode = getActiveSenderCode();
 
       return ordered.map((m) => {
         const consumed = m.oneTime && state.openedOneTimeIds.includes(m.id);
         const bodyText = consumed ? "[1x]" : m.text;
         const isMenuOpen = String(state.activeMenuMsgId) === String(m.id);
-        const savedPeer = state.contacts.find((c) => c.target === m.sender || c.name === m.sender || c.target === m.recipientPhone || c.target === m.senderId);
-        const displaySender = savedPeer ? savedPeer.name : (m.senderId || m.sender || "سَنَد");
+        const savedPeer = findContactMatch(m.senderId || m.sender || m.recipientPhone || "");
+        const displaySender = savedPeer ? savedPeer.name : (m.sender || m.senderId || "سَنَد");
+        const isOutgoing = m.senderId && m.senderId === myCode;
+        const peerOnline = !isOutgoing && isPeerCurrentlyOnline(m.senderId || m.sender || "");
         const safeAudio = safeMediaUrl(m.audioDataUrl);
         const safeImg = safeMediaUrl(m.attachmentDataUrl);
         return `
@@ -1983,13 +2214,19 @@
             <div class="row-top">
               <div>
                 <strong>${escapeHtml(displaySender)}</strong>
-                ${savedPeer ? `<span class="badge ok">${escapeHtml(tr(state.visibilityMode))}</span>` : ""}
+                ${peerOnline ? `<span class="badge ok">${escapeHtml(tr("peerOnlineNow"))}</span>` : ""}
                 ${m.pinned ? `<span class="badge gold">📌</span>` : ""}
                 ${m.starred ? `<span class="badge gold">★</span>` : ""}
-                ${renderDeliveryBadge(m)}
+                ${isOutgoing ? renderDeliveryBadge(m) : ""}
               </div>
               <span class="muted">${escapeHtml(m.time || "")}</span>
             </div>
+            ${m.replyTo && m.replyTo.text ? `
+              <div class="reply-quote-box">
+                <strong style="font-size:11.5px;color:var(--accent);">${escapeHtml(m.replyTo.sender || "")}</strong>
+                <span class="muted">${escapeHtml(m.replyTo.text)}</span>
+              </div>
+            ` : ""}
             ${m.recipientPhone ? `<div class="muted">→ ${escapeHtml(m.recipientPhone)}</div>` : ""}
             <div class="selectable-text">${escapeHtml(bodyText)}</div>
             ${!consumed && m.oneTime ? `<button type="button" class="btn-crimson" style="padding:4px 10px;min-height:34px;align-self:flex-start;" onclick="state.openedOneTimeIds.push('${escapeHtml(m.id)}');renderView();">1x</button>` : ""}
@@ -1997,6 +2234,7 @@
             ${!consumed && safeImg && safeImg.startsWith("data:image/") ? `<img src="${escapeHtml(safeImg)}" alt="" style="max-width:100%;max-height:200px;border-radius:10px;" />` : ""}
             ${isMenuOpen ? `
               <div class="msg-menu-bar">
+                <button type="button" class="msg-menu-btn" onclick="applyMessageAction('${escapeHtml(m.id)}','reply')">${escapeHtml(menuLabels.reply)}</button>
                 <button type="button" class="msg-menu-btn" onclick="applyMessageAction('${escapeHtml(m.id)}','copy')">${escapeHtml(menuLabels.copy)}</button>
                 <button type="button" class="msg-menu-btn" onclick="applyMessageAction('${escapeHtml(m.id)}','star')">${escapeHtml(m.starred ? menuLabels.unstar : menuLabels.star)}</button>
                 <button type="button" class="msg-menu-btn" onclick="applyMessageAction('${escapeHtml(m.id)}','pin')">${escapeHtml(m.pinned ? menuLabels.unpin : menuLabels.pin)}</button>
@@ -2217,10 +2455,10 @@
     function registerClientOnSignaling() {
       const sanadId = getActiveSenderCode();
       const roomId = state.groupCallCode || "SANAD-MAIN";
-      broadcastClientPacket({ type: "register_sanad", sanadId, roomId });
+      broadcastClientPacket({ type: "register_sanad", sanadId, roomId, mode: state.visibilityMode, ts: Date.now() });
       if (!wsInstance || wsInstance.readyState !== 1) return;
       try {
-        wsInstance.send(JSON.stringify({ type: "register_sanad", sanadId, roomId }));
+        wsInstance.send(JSON.stringify({ type: "register_sanad", sanadId, roomId, mode: state.visibilityMode, ts: Date.now() }));
       } catch (_) {}
     }
 
@@ -2278,6 +2516,7 @@
       };
 
       pc.ontrack = (ev) => {
+        state.callPhase = "connected";
         if (ev.streams && ev.streams[0]) {
           remoteCallStream = ev.streams[0];
         } else {
@@ -2285,6 +2524,7 @@
           remoteCallStream.addTrack(ev.track);
         }
         bindCallMediaElements();
+        renderView();
       };
 
       return pc;
@@ -2328,7 +2568,7 @@
       state.callElapsedSec = 0;
     }
 
-    async function acquireLocalCallMedia(kind) {
+    async function acquireLocalCallMedia(kind, facingMode = state.callFacingMode) {
       if (localCallStream) {
         try { localCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
         localCallStream = null;
@@ -2337,7 +2577,7 @@
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true },
-          video: kind === "video" ? { width: { ideal: 640 }, height: { ideal: 960 }, facingMode: "user" } : false
+          video: kind === "video" ? { width: { ideal: 640 }, height: { ideal: 960 }, facingMode } : false
         });
         localCallStream = stream;
         return stream;
@@ -2346,24 +2586,46 @@
       }
     }
 
+    async function flipCallCamera() {
+      if (state.callKind !== "video" || !state.callActive) return;
+      state.callFacingMode = state.callFacingMode === "user" ? "environment" : "user";
+      await acquireLocalCallMedia("video", state.callFacingMode);
+      if (peerConnRef && localCallStream) {
+        const vTrack = localCallStream.getVideoTracks()[0];
+        const sender = peerConnRef.getSenders().find((s) => s.track && s.track.kind === "video");
+        if (sender && vTrack) {
+          try { await sender.replaceTrack(vTrack); } catch (_) {}
+        }
+      }
+      renderView();
+      bindCallMediaElements();
+    }
+
     async function startCall(kind) {
       state.callKind = kind;
       state.callActive = true;
+      state.callPhase = "ringing";
+      state.incomingCallOffer = null;
       state.callMuted = false;
       state.callCamDisabled = false;
+
       const targetInp = document.getElementById("callTargetInp");
       const grpInp = document.getElementById("groupCallRoomInp");
-      const target = (targetInp && targetInp.value.trim()) || state.activePeerTarget || "سَنَد";
-      if (target && target !== "سَنَد") {
+      const rawTarget = (targetInp && targetInp.value.trim()) || state.activePeerTarget || "";
+      const desc = resolvePeerDescriptor(rawTarget);
+      const target = desc.targetCode || rawTarget || "سَنَد";
+
+      if (rawTarget) {
         state.activePeerTarget = target;
-        saveContactLocal(target, target);
+        saveContactLocal(desc.displayName || target, target);
         saveState();
       }
       if (grpInp && grpInp.value.trim()) state.groupCallCode = grpInp.value.trim();
 
+      const peerLabel = desc.displayName || target;
       state.callStatusMsg = state.callMode === "group"
         ? `${tr("callModes").group} • ${state.groupCallCode || "SANAD-ROOM"}`
-        : `${kind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn")} • ${target}`;
+        : `${kind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn")} • ${peerLabel}`;
 
       if (state.callMode === "group") {
         const me = getActiveSenderCode();
@@ -2373,7 +2635,7 @@
         }
       }
 
-      await acquireLocalCallMedia(kind);
+      await acquireLocalCallMedia(kind, state.callFacingMode);
       startCallTimer();
       renderView();
       bindCallMediaElements();
@@ -2386,6 +2648,45 @@
         roomCode: state.groupCallCode || undefined
       });
       await setupWebRtcPeer(state.callMode === "direct" ? target : null, state.groupCallCode || null);
+    }
+
+    async function acceptIncomingCall() {
+      const inc = state.incomingCallOffer;
+      if (!inc) return;
+      state.incomingCallOffer = null;
+      state.callActive = true;
+      state.callPhase = "connected";
+      state.callKind = inc.callKind || "audio";
+      if (inc.from) state.activePeerTarget = inc.from;
+      state.callStatusMsg = `${inc.action === "broadcast_start" ? "مباشر" : tr("connectedStatus")} • ${inc.from || inc.roomCode || "سَنَد"}`;
+
+      await acquireLocalCallMedia(state.callKind, state.callFacingMode);
+      startCallTimer();
+      openSection("calls");
+      renderView();
+      bindCallMediaElements();
+
+      if (inc.sdp) {
+        const pc = ensurePeerConnection(inc.from, inc.roomId);
+        if (pc) {
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(inc.sdp));
+            await flushPendingIce(pc);
+            const ans = await pc.createAnswer();
+            await pc.setLocalDescription(ans);
+            sendSignalingPacket({ type: "webrtc_answer", to: inc.from, roomId: inc.roomId, sdp: ans });
+          } catch (_) {}
+        }
+      }
+    }
+
+    function declineIncomingCall() {
+      const inc = state.incomingCallOffer;
+      state.incomingCallOffer = null;
+      if (inc) {
+        sendSignalingPacket({ action: "end", to: inc.from || null, roomCode: inc.roomId || null });
+      }
+      renderView();
     }
 
     function toggleMuteCall() {
@@ -2417,6 +2718,9 @@
         state.callKind = "video";
         state.callStatusMsg = `${tr("callModes").broadcast} • ${state.broadcastTitle}`;
         startCall("video");
+        state.callPhase = "connected";
+        renderView();
+        bindCallMediaElements();
         sendSignalingPacket({ action: "broadcast_start", title: state.broadcastTitle });
       } else {
         state.broadcastActive = false;
@@ -2428,6 +2732,8 @@
     function endCall() {
       stopCallTimer();
       state.callActive = false;
+      state.callPhase = "idle";
+      state.incomingCallOffer = null;
       state.broadcastActive = false;
       state.callMuted = false;
       state.callCamDisabled = false;
@@ -2555,7 +2861,35 @@
       const myCode = getActiveSenderCode();
       if (pkt.to && pkt.to !== myCode && pkt.to !== "سَنَد") return;
 
+      if (pkt.type === "presence_ping" || pkt.type === "register_sanad") {
+        const peerId = pkt.sanadId || pkt.from;
+        if (peerId && peerId !== myCode) {
+          recordPeerActivity(peerId, pkt.mode || "online", pkt.ts || Date.now());
+          if (state.activeTab === "messages" || state.activeTab === "calls") {
+            renderView();
+          }
+        }
+        return;
+      }
+
+      if (pkt.type === "typing") {
+        const senderKey = pkt.from || pkt.senderName;
+        if (senderKey && senderKey !== myCode) {
+          recordPeerActivity(senderKey, "online", Date.now());
+          const desc = resolvePeerDescriptor(senderKey);
+          const keys = Array.from(new Set([senderKey, ...desc.aliases].map(normalizeIdentityKey).filter(Boolean)));
+          keys.forEach((k) => { state.peerTypingMap[k] = Date.now(); });
+          if (state.activeTab === "messages") renderView();
+          setTimeout(() => {
+            if (state.activeTab === "messages") renderView();
+          }, 4200);
+        }
+        return;
+      }
+
       if (pkt.type === "call_signal" || pkt.type === "broadcast_state" || pkt.type === "room_peer_joined") {
+        if (pkt.from && pkt.from !== myCode) recordPeerActivity(pkt.from, "online", Date.now());
+
         if (pkt.type === "broadcast_state") {
           state.broadcastActive = Boolean(pkt.active);
           if (pkt.title) state.broadcastTitle = pkt.title;
@@ -2572,33 +2906,30 @@
         }
         if (pkt.action === "start" || pkt.action === "broadcast_start") {
           const incomingKind = pkt.callKind || "audio";
-          state.callActive = true;
-          state.callKind = incomingKind;
           if (pkt.from && pkt.from !== myCode) {
             state.activePeerTarget = pkt.from;
           }
-          state.callStatusMsg = `${pkt.action === "broadcast_start" ? "مباشر" : "اتصال"} • ${pkt.from || pkt.roomCode || "سَنَد"}`;
-          if (!localCallStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-            acquireLocalCallMedia(incomingKind).then(() => {
-              if (peerConnRef && localCallStream) {
-                localCallStream.getTracks().forEach((trTrack) => {
-                  try { peerConnRef.addTrack(trTrack, localCallStream); } catch (_) {}
-                });
-              }
-              bindCallMediaElements();
-            }).catch(() => {});
-          }
-          if (!callTimerInterval) startCallTimer();
+          const callerName = resolvePeerDescriptor(pkt.from || "").displayName || pkt.from || pkt.roomCode || "سَنَد";
+          state.incomingCallOffer = {
+            from: pkt.from || callerName,
+            callerName,
+            roomId: pkt.roomCode || null,
+            callKind: incomingKind,
+            action: pkt.action,
+            sdp: pkt.sdp || null
+          };
+          state.callStatusMsg = `${pkt.action === "broadcast_start" ? "مباشر" : "اتصال"} • ${callerName}`;
           if (state.activeTab !== "calls") state.unreadCounts["calls"] = (state.unreadCounts["calls"] || 0) + 1;
-          triggerSystemNotification("سَنَد", state.callStatusMsg);
+          triggerSystemNotification("سَنَد", `${tr("incomingCallTitle")}: ${callerName}`);
           renderDock();
           renderView();
-          bindCallMediaElements();
           return;
         }
         if (pkt.action === "end" || pkt.action === "broadcast_stop") {
           stopCallTimer();
           state.callActive = false;
+          state.callPhase = "idle";
+          state.incomingCallOffer = null;
           state.broadcastActive = false;
           state.callMuted = false;
           state.callCamDisabled = false;
@@ -2620,20 +2951,26 @@
           return;
         }
         if (pkt.type === "webrtc_offer" && pkt.sdp) {
-          const pc = ensurePeerConnection(pkt.from, pkt.roomId);
-          if (pc) {
-            pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
-              .then(() => flushPendingIce(pc))
-              .then(() => pc.createAnswer())
-              .then((ans) => pc.setLocalDescription(ans).then(() => ans))
-              .then((ans) => sendSignalingPacket({ type: "webrtc_answer", to: pkt.from, roomId: pkt.roomId, sdp: ans }))
-              .catch(() => {});
+          if (state.callActive) {
+            const pc = ensurePeerConnection(pkt.from, pkt.roomId);
+            if (pc) {
+              pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
+                .then(() => flushPendingIce(pc))
+                .then(() => pc.createAnswer())
+                .then((ans) => pc.setLocalDescription(ans).then(() => ans))
+                .then((ans) => sendSignalingPacket({ type: "webrtc_answer", to: pkt.from, roomId: pkt.roomId, sdp: ans }))
+                .catch(() => {});
+            }
+          } else if (state.incomingCallOffer) {
+            state.incomingCallOffer.sdp = pkt.sdp;
           }
           return;
         }
         if (pkt.type === "webrtc_answer" && peerConnRef && pkt.sdp) {
+          state.callPhase = "connected";
           peerConnRef.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
             .then(() => flushPendingIce(peerConnRef))
+            .then(() => renderView())
             .catch(() => {});
           return;
         }
@@ -2682,6 +3019,8 @@
 
       if (incomingMsg && incomingMsg.text) {
         if (incomingMsg.recipientPhone && incomingMsg.recipientPhone !== myCode) return;
+        const senderId = incomingMsg.senderId || incomingMsg.sender || "سَنَد";
+        recordPeerActivity(senderId, "online", Date.now());
         const tid = incomingMsg.threadId || "general";
         const msgKey = String(incomingMsg.id || ("ws-" + Date.now()));
         if (!state.messages.some((x) => String(x.id) === msgKey)) {
@@ -2691,6 +3030,7 @@
             sender: incomingMsg.senderName || incomingMsg.sender || "سَنَد",
             senderId: incomingMsg.senderId || undefined,
             recipientPhone: incomingMsg.recipientPhone,
+            replyTo: incomingMsg.replyTo || null,
             text: incomingMsg.text,
             audioDataUrl: incomingMsg.audioDataUrl,
             attachmentDataUrl: incomingMsg.attachmentDataUrl,
@@ -2731,6 +3071,7 @@
         ws.onopen = () => {
           wsReconnectAttempt = 0;
           registerClientOnSignaling();
+          emitPresenceHeartbeat();
         };
         ws.onclose = () => {
           const delay = Math.min(20000, 1500 * Math.pow(2, wsReconnectAttempt));
@@ -2750,22 +3091,50 @@
       if (!view) return;
       const pack = I18N[state.lang] || I18N.ar;
 
+      const incomingBannerHtml = state.incomingCallOffer ? `
+        <div class="incoming-call-banner">
+          <div class="row-top">
+            <div>
+              <strong>${escapeHtml(tr("incomingCallTitle"))}</strong>
+              <div class="muted">${escapeHtml(state.incomingCallOffer.callerName || state.incomingCallOffer.from || "سَنَد")} • ${escapeHtml(state.incomingCallOffer.callKind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn"))}</div>
+            </div>
+            <div class="row-actions" style="margin-top:0;">
+              <button type="button" class="btn-primary" style="padding:6px 14px;min-height:36px;" onclick="acceptIncomingCall()">${escapeHtml(tr("acceptCallBtn"))}</button>
+              <button type="button" class="btn-danger" style="padding:6px 14px;min-height:36px;" onclick="declineIncomingCall()">${escapeHtml(tr("declineCallBtn"))}</button>
+            </div>
+          </div>
+        </div>
+      ` : "";
+
       if (state.activeTab === "messages") {
         const baseList = state.messages.filter((m) => (m.threadId || "general") === "general");
+        const activeDesc = state.activePeerTarget ? resolvePeerDescriptor(state.activePeerTarget) : null;
+        const filterAliases = activeDesc ? activeDesc.aliases.map(normalizeIdentityKey) : [];
+
         const list = state.activePeerTarget
-          ? baseList.filter((m) => m.recipientPhone === state.activePeerTarget || m.sender === state.activePeerTarget || m.senderId === state.activePeerTarget)
+          ? baseList.filter((m) => {
+              const fields = [m.recipientPhone, m.sender, m.senderId].map(normalizeIdentityKey).filter(Boolean);
+              return fields.some((f) => filterAliases.includes(f) || f === normalizeIdentityKey(state.activePeerTarget));
+            })
           : baseList;
-        const activePeerObj = state.activePeerTarget
-          ? state.contacts.find((c) => c.target === state.activePeerTarget || c.name === state.activePeerTarget)
-          : null;
+
+        const peerPresence = state.activePeerTarget ? getPeerPresenceLabel(state.activePeerTarget) : null;
+        const headerPeerTitle = activeDesc ? (activeDesc.displayName || state.activePeerTarget) : tabLabel("messages");
 
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
-            <div class="card-title">
-              <div>
-                <span>${escapeHtml(tabLabel("messages"))}</span>
-                <span class="badge gold">${escapeHtml(tr("activeNumPrefix"))} ${escapeHtml(getActiveSenderCode())}</span>
-                ${state.activePeerTarget ? `<span class="badge ok">${escapeHtml(activePeerObj ? activePeerObj.name : state.activePeerTarget)}</span>` : ""}
+            <div class="chat-header-wa">
+              <div class="chat-peer-meta">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong>${escapeHtml(headerPeerTitle)}</strong>
+                  <span class="badge gold">${escapeHtml(tr("activeNumPrefix"))} ${escapeHtml(getActiveSenderCode())}</span>
+                </div>
+                ${peerPresence ? `
+                  <span class="chat-peer-presence ${peerPresence.online ? "" : "offline"}">${escapeHtml(peerPresence.text)}</span>
+                ` : `
+                  <span class="muted">${escapeHtml(tr("friendDirectLabel"))}</span>
+                `}
               </div>
               <div style="display:flex;gap:6px;">
                 <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="state.callMode='direct';openSection('calls');startCall('audio');">${PHONE_SVG}</button>
@@ -2774,14 +3143,20 @@
             </div>
 
             <div class="friend-bar">
-              <div class="muted"><strong>${escapeHtml(tr("friendDirectLabel"))}</strong></div>
               <div class="friend-chips">
                 <button type="button" class="friend-chip ${!state.activePeerTarget ? "active" : ""}" onclick="state.activePeerTarget='';renderView();">${escapeHtml(tr("allChatsChip"))}</button>
-                ${state.contacts.slice(0, 12).map((c) => `
-                  <button type="button" class="friend-chip ${state.activePeerTarget === c.target ? "active" : ""}" onclick="state.activePeerTarget=${JSON.stringify(c.target)};renderView();">${escapeHtml(c.name)}</button>
-                `).join("")}
+                ${state.contacts.slice(0, 12).map((c) => {
+                  const isSel = state.activePeerTarget === c.target || state.activePeerTarget === c.name;
+                  const onNow = isPeerCurrentlyOnline(c.target || c.name);
+                  return `
+                    <button type="button" class="friend-chip ${isSel ? "active" : ""}" onclick="const d=resolvePeerDescriptor(${JSON.stringify(c.target || c.name)});state.activePeerTarget=d.targetCode||${JSON.stringify(c.target || c.name)};renderView();">
+                      ${onNow ? `<span class="chip-online-dot"></span>` : ""}
+                      <span>${escapeHtml(c.name)}</span>
+                    </button>
+                  `;
+                }).join("")}
               </div>
-              ${wrapClearableInput(`<input id="friendTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" oninput="state.activePeerTarget=this.value.trim();" placeholder="${escapeHtml(tr("friendDirectPh"))}" />`, "friendTargetInp")}
+              ${wrapClearableInput(`<input id="friendTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" oninput="const d=resolvePeerDescriptor(this.value);state.activePeerTarget=(d.targetCode||this.value.trim());" placeholder="${escapeHtml(tr("friendDirectPh"))}" />`, "friendTargetInp")}
             </div>
 
             <div class="list-box">${renderMessagesList(list)}</div>
@@ -2793,6 +3168,7 @@
 
       if (state.activeTab === "contacts") {
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("contactsTitle"))}</span>
@@ -2809,20 +3185,26 @@
               <input id="vcfFileInput" type="file" accept=".vcf,.csv,.txt" style="display:none;" onchange="handleVcfImport(this)" />
             </div>
             <div class="list-box">
-              ${state.contacts.length ? state.contacts.map((c) => `
-                <div class="item-row">
-                  <div class="row-top">
-                    <strong>${escapeHtml(c.name)}</strong>
-                    <div class="row-actions">
-                      <button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectMessageToContact(${JSON.stringify(c.target)})">${escapeHtml(tr("msgActionBtn"))}</button>
-                      <button type="button" class="btn-crimson" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectCallToContact(${JSON.stringify(c.target)},'audio')">${escapeHtml(tr("callActionBtn"))}</button>
-                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(c.target)})">${escapeHtml(tr("copy"))}</button>
-                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(c.name)}, ${JSON.stringify(c.target)})">.vcf</button>
+              ${state.contacts.length ? state.contacts.map((c) => {
+                const pres = getPeerPresenceLabel(c.target || c.name);
+                return `
+                  <div class="item-row">
+                    <div class="row-top">
+                      <div>
+                        <strong>${escapeHtml(c.name)}</strong>
+                        <span class="badge ${pres.online ? "ok" : ""}">${escapeHtml(pres.text)}</span>
+                      </div>
+                      <div class="row-actions">
+                        <button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectMessageToContact(${JSON.stringify(c.target || c.name)})">${escapeHtml(tr("msgActionBtn"))}</button>
+                        <button type="button" class="btn-crimson" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectCallToContact(${JSON.stringify(c.target || c.name)},'audio')">${escapeHtml(tr("callActionBtn"))}</button>
+                        <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(c.target)})">${escapeHtml(tr("copy"))}</button>
+                        <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(c.name)}, ${JSON.stringify(c.target)})">.vcf</button>
+                      </div>
                     </div>
+                    <div class="muted selectable-text">${escapeHtml(c.target)}</div>
                   </div>
-                  <div class="muted selectable-text">${escapeHtml(c.target)}</div>
-                </div>
-              `).join("") : `<div class="muted">${escapeHtml(tr("empty"))}</div>`}
+                `;
+              }).join("") : `<div class="muted">${escapeHtml(tr("empty"))}</div>`}
             </div>
           </div>
         `;
@@ -2831,7 +3213,9 @@
 
       if (state.activeTab === "calls") {
         const modes = pack.callModes || I18N.ar.callModes;
+        const phaseLabel = state.callPhase === "ringing" ? tr("callingStatus") : tr("connectedStatus");
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <div>
@@ -2847,9 +3231,26 @@
               `).join("")}
             </div>
 
+            ${state.contacts.length ? `
+              <div class="friend-bar">
+                <div class="friend-chips">
+                  ${state.contacts.slice(0, 12).map((c) => {
+                    const isSel = state.activePeerTarget === c.target || state.activePeerTarget === c.name;
+                    const onNow = isPeerCurrentlyOnline(c.target || c.name);
+                    return `
+                      <button type="button" class="friend-chip ${isSel ? "active" : ""}" onclick="const d=resolvePeerDescriptor(${JSON.stringify(c.target || c.name)});state.activePeerTarget=d.targetCode||${JSON.stringify(c.target || c.name)};const inp=document.getElementById('callTargetInp');if(inp)inp.value=state.activePeerTarget;renderView();">
+                        ${onNow ? `<span class="chip-online-dot"></span>` : ""}
+                        <span>${escapeHtml(c.name)}</span>
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              </div>
+            ` : ""}
+
             ${state.callMode === "direct" ? `
               <div class="call-console">
-                ${wrapClearableInput(`<input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("cntTargetPh"))}" />`, "callTargetInp")}
+                ${wrapClearableInput(`<input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" oninput="const d=resolvePeerDescriptor(this.value);state.activePeerTarget=(d.targetCode||this.value.trim());" placeholder="${escapeHtml(tr("friendDirectPh"))}" />`, "callTargetInp")}
                 <div class="grid-2">
                   <button type="button" class="${state.callKind === "audio" ? "btn-crimson" : "btn-secondary"}" onclick="state.callKind='audio';renderView();">${PHONE_SVG} <span>${escapeHtml(tr("voiceCallBtn"))}</span></button>
                   <button type="button" class="${state.callKind === "video" ? "btn-crimson" : "btn-secondary"}" onclick="state.callKind='video';renderView();">${VIDEO_SVG} <span>${escapeHtml(tr("videoCallBtn"))}</span></button>
@@ -2864,7 +3265,7 @@
             ${state.callMode === "group" ? `
               <div class="call-console">
                 ${wrapClearableInput(`<input id="groupCallRoomInp" type="text" value="${escapeHtml(state.groupCallCode)}" placeholder="${escapeHtml(tr("groupCallRoomPh"))}" />`, "groupCallRoomInp")}
-                ${wrapClearableInput(`<input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("cntTargetPh"))}" />`, "callTargetInp")}
+                ${wrapClearableInput(`<input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("friendDirectPh"))}" />`, "callTargetInp")}
                 <div class="grid-2">
                   <button type="button" class="btn-primary" onclick="startCall('audio')">${PHONE_SVG} ${escapeHtml(tr("startCallBtn"))}</button>
                   <button type="button" class="btn-danger" onclick="endCall()">${escapeHtml(tr("endCallBtn"))}</button>
@@ -2896,14 +3297,18 @@
                 <div class="phone-call-hud">
                   <div class="row-top">
                     <span class="badge" id="callClockBadge">${escapeHtml(formatClock(state.callElapsedSec))}</span>
-                    <span class="badge ok">${state.broadcastActive ? "مباشر" : "نشط"}</span>
+                    <span class="badge ok">${escapeHtml(state.broadcastActive ? "مباشر" : phaseLabel)}</span>
                   </div>
                   <div style="text-align:center;">
                     <strong>${escapeHtml(state.callStatusMsg || "")}</strong>
+                    <div style="font-size:12px;opacity:0.9;margin-top:4px;">${escapeHtml(phaseLabel)}</div>
                   </div>
                   <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
                     <button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="toggleMuteCall()">${state.callMuted ? "🔇 " + escapeHtml(tr("unmuteBtn")) : "🎙️ " + escapeHtml(tr("muteBtn"))}</button>
-                    ${state.callKind === "video" ? `<button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="toggleCameraCall()">${state.callCamDisabled ? "📷 " + escapeHtml(tr("camOnBtn")) : "🚫 " + escapeHtml(tr("camOffBtn"))}</button>` : ""}
+                    ${state.callKind === "video" ? `
+                      <button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="toggleCameraCall()">${state.callCamDisabled ? "📷 " + escapeHtml(tr("camOnBtn")) : "🚫 " + escapeHtml(tr("camOffBtn"))}</button>
+                      <button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="flipCallCamera()">🔄 ${escapeHtml(tr("flipCamBtn"))}</button>
+                    ` : ""}
                     <button type="button" class="btn-danger" style="padding:6px 12px;min-height:36px;" onclick="endCall()">${STOP_SVG}</button>
                   </div>
                 </div>
@@ -2919,6 +3324,7 @@
         const dt = pack.docTypes || I18N.ar.docTypes;
         const m = computeLedgerMetrics();
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("docTitle"))}</span>
@@ -2996,6 +3402,7 @@
       if (state.activeTab === "business") {
         const editingItem = state.editingListId ? state.customLists.find((x) => x.id === state.editingListId) : null;
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("mktTitle"))}</span><span class="badge gold">${state.marketplaceProducts.length}</span></div>
             <div class="muted">${escapeHtml(tr("mktDesc"))}</div>
@@ -3076,6 +3483,7 @@
         const companionNameVal = state.companionContactName || (state.activeCard && state.activeCard.holderName) || state.subscriberNameDraft || "";
 
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("cardGateTitle"))}</span>
@@ -3186,6 +3594,7 @@
         const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
         const cap = Math.max(250, tierSpec.roomCap || 250);
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("roomsTitle"))}</span>
@@ -3237,6 +3646,7 @@
       if (state.activeTab === "groups") {
         const gList = state.messages.filter((m) => m.threadId === "groups");
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("groupsTitle"))}</span>
@@ -3253,6 +3663,7 @@
         const tracks = pack.consultTracks || I18N.ar.consultTracks;
         const depts = pack.consultMedDepts || I18N.ar.consultMedDepts;
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("consultTitle"))}</span>
@@ -3287,6 +3698,7 @@
       if (state.activeTab === "education") {
         const converted = toMusnadScript(state.musnadInputText);
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("eduTitle"))}</span>
@@ -3316,6 +3728,7 @@
       if (state.activeTab === "sanad_ai") {
         const aiList = state.messages.filter((m) => m.threadId === "ai");
         view.innerHTML = `
+          ${incomingBannerHtml}
           <div class="card">
             <div class="card-title">
               <span>${escapeHtml(tr("aiTitle"))}</span>
@@ -3344,6 +3757,7 @@
       const activeNumItem = getActiveNumberItem();
 
       view.innerHTML = `
+        ${incomingBannerHtml}
         <div class="card">
           <div class="card-title">
             <span>${escapeHtml(tr("multiNumTitle"))}</span>
@@ -3485,9 +3899,9 @@
         <div class="card">
           <div class="card-title"><span>${escapeHtml(tr("presenceTitle"))}</span></div>
           <div class="grid-3">
-            <button type="button" class="${state.visibilityMode === "online" ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='online';applyChrome();">${escapeHtml(tr("online"))}</button>
-            <button type="button" class="${state.visibilityMode === "stealth" ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='stealth';applyChrome();">${escapeHtml(tr("stealth"))}</button>
-            <button type="button" class="${state.visibilityMode === "offline" ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='offline';applyChrome();">${escapeHtml(tr("offline"))}</button>
+            <button type="button" class="${state.visibilityMode === "online" ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='online';emitPresenceHeartbeat();applyChrome();">${escapeHtml(tr("online"))}</button>
+            <button type="button" class="${state.visibilityMode === "stealth" ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='stealth';emitPresenceHeartbeat();applyChrome();">${escapeHtml(tr("stealth"))}</button>
+            <button type="button" class="${state.visibilityMode === "offline" ? "btn-primary" : "btn-secondary"}" onclick="state.visibilityMode='offline';emitPresenceHeartbeat();applyChrome();">${escapeHtml(tr("offline"))}</button>
           </div>
         </div>
 
@@ -3509,6 +3923,7 @@
     };
 
     window.addEventListener("beforeunload", () => {
+      if (presenceHeartbeatInterval) clearInterval(presenceHeartbeatInterval);
       releaseMicHardware();
       if (peerConnRef) {
         try { peerConnRef.close(); } catch (_) {}
@@ -3530,6 +3945,8 @@
     applyChrome();
     hydrateInitialFromServer();
     initWebSocket();
+    emitPresenceHeartbeat();
+    presenceHeartbeatInterval = setInterval(emitPresenceHeartbeat, 15000);
     pingAllServers().catch(() => {});
   </script>
 </body>

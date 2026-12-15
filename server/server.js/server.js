@@ -55,6 +55,15 @@ const TIER_CODES = {
   TIER_10_VIP: "SV"
 };
 
+// مخطط الفئات الرقمية الموحّد الذي يبدأ بـ 88
+const TIER_88_SCHEMES = {
+  TIER_1: { prefix: "881", width: 8, roomCap: 50 },
+  TIER_2: { prefix: "882", width: 8, roomCap: 150 },
+  TIER_2_5: { prefix: "885", width: 8, roomCap: 250 },
+  TIER_5: { prefix: "887", width: 8, roomCap: 500 },
+  TIER_10_VIP: { prefix: "889", width: 8, roomCap: 1000 }
+};
+
 const store = {
   otps: new Map(),
   cards: new Map(),
@@ -70,7 +79,7 @@ const store = {
   adminAuditLogs: [],
   preferences: {
     language: "ar",
-    preferredTab: "subscription",
+    preferredTab: "messages",
     customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"],
     servicesEnabled: {
       messaging: true,
@@ -217,7 +226,6 @@ function formatE164Phone(rawTarget = "") {
   return digits ? `+${digits}` : "";
 }
 
-// توحيد الهوية: إرجاع الكود أو الرقم القياسي المطابق لجهة الاتصال أو البطاقة
 function resolveCanonicalSanadId(rawId = "") {
   const clean = String(rawId || "").trim();
   if (!clean) return "";
@@ -476,22 +484,34 @@ function generateSecureOtp() {
   return String(crypto.randomInt(OTP_MIN, OTP_MAX));
 }
 
-function buildSanadProtocolCode(tier = "TIER_1", countryCode = "YE") {
-  const cleanTier = TIER_CODES[tier] ? tier : "TIER_1";
-  const tag = TIER_CODES[cleanTier];
-  const cc = String(countryCode || "YE").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 2) || "YE";
+// توليد رقم سَنَد منظم يبدأ بـ 88 حسب الفئة والمخطط دون أرقام غريبة أو عشوائية خارج المخطط
+function buildSanadProtocolCode(tier = "TIER_2_5", countryCode = "YE") {
+  const cleanTier = TIER_88_SCHEMES[tier] ? tier : "TIER_2_5";
+  const scheme = TIER_88_SCHEMES[cleanTier];
+  const prefix = scheme.prefix; // يبدأ دائماً بـ 88
+  const remainingDigits = Math.max(4, scheme.width - prefix.length);
 
-  if (cleanTier === "TIER_10_VIP") {
-    const vipSeq = ["77777", "88888", "99999", "70707", "80808", "90909"];
-    const picked = vipSeq[crypto.randomInt(0, vipSeq.length)];
-    return `SND-${tag}-${cc}-${picked}`;
+  const existingCountForTier = Array.from(store.contacts.values()).filter((c) => c.tier === cleanTier).length;
+  let candidate = "";
+
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const seqNum = existingCountForTier + attempt + 1;
+    if (cleanTier === "TIER_10_VIP") {
+      const vipPatterns = ["88", "77", "99", "55", "11"];
+      const pat = vipPatterns[(seqNum - 1) % vipPatterns.length];
+      const tail = String(seqNum).padStart(Math.max(1, remainingDigits - pat.length), "0");
+      candidate = `${prefix}${pat}${tail}`.slice(0, scheme.width);
+    } else {
+      const tail = String(seqNum).padStart(remainingDigits, "0");
+      candidate = `${prefix}${tail}`.slice(0, scheme.width);
+    }
+
+    if (!store.contacts.has(candidate) && !store.cards.has(candidate)) {
+      return candidate;
+    }
   }
-  if (cleanTier === "TIER_5" || cleanTier === "TIER_2_5" || cleanTier === "TIER_2") {
-    const seq = String(crypto.randomInt(100000, 999999));
-    return `SND-${tag}-${cc}-${seq}`;
-  }
-  const basicNum = String(crypto.randomInt(10000000, 99999999));
-  return `SND-${tag}-${cc}-${basicNum}`;
+
+  return `${prefix}${String(Date.now()).slice(-remainingDigits)}`;
 }
 
 function upsertUnifiedContact({
@@ -513,7 +533,7 @@ function upsertUnifiedContact({
     name: cleanCode,
     phone: "",
     email: "",
-    tier: tier || "TIER_1",
+    tier: tier || "TIER_2_5",
     countryCode: countryCode || "YE",
     status: "active",
     source,
@@ -551,8 +571,8 @@ function buildVCardString(contactOrCode) {
   const c = (typeof contactOrCode === "object" && contactOrCode)
     ? contactOrCode
     : store.contacts.get(cleanCode) || {
-        sanadCode: cleanCode || "SANAD",
-        name: cleanCode || "SANAD",
+        sanadCode: cleanCode || "88000001",
+        name: cleanCode || "سَنَد",
         phone: "",
         email: ""
       };
@@ -564,9 +584,9 @@ function buildVCardString(contactOrCode) {
       .replace(/;/g, "\\;")
       .replace(/,/g, "\\,");
 
-  const fullName = escapeVCard(c.name || c.sanadCode || "SANAD");
+  const fullName = escapeVCard(c.name || c.sanadCode || "سَنَد");
   const codeVal = escapeVCard(c.sanadCode || c.cardNumber || "");
-  const phoneVal = escapeVCard(c.phone || "");
+  const phoneVal = escapeVCard(c.phone || codeVal);
   const emailVal = escapeVCard(c.email || "");
 
   const lines = [
@@ -574,7 +594,7 @@ function buildVCardString(contactOrCode) {
     "VERSION:3.0",
     `FN:${fullName}`,
     `N:${fullName};;;;`,
-    `ORG:SANAD (${codeVal})`,
+    `ORG:سَنَد (${codeVal})`,
     `NOTE:SANAD ID: ${codeVal}`
   ];
   if (phoneVal) lines.push(`TEL;TYPE=CELL:${phoneVal}`);
@@ -621,7 +641,6 @@ function broadcastPacket(wss, payload, filterFn = null) {
   }
 }
 
-// إرسال مباشر للمعرّف المطابق (الكود أو الرقم أو البريد) عبر كل اتصالات WebSocket النشطة له
 function sendToSanadId(targetSanadId, payload) {
   if (!targetSanadId || !wssRef || !wssRef.clients) return false;
   const canonicalTarget = resolveCanonicalSanadId(targetSanadId);
@@ -750,7 +769,7 @@ function buildAdminAnalytics() {
   let suspendedAccounts = 0;
 
   for (const c of contactsArr) {
-    const t = c.tier || "TIER_1";
+    const t = c.tier || "TIER_2_5";
     const cc = c.countryCode || "YE";
     byTier[t] = (byTier[t] || 0) + 1;
     byCountry[cc] = (byCountry[cc] || 0) + 1;
@@ -909,11 +928,11 @@ function renderBuiltInAdminHtml() {
         <input id="newPhoneInp" placeholder="رقم الجوال" />
         <input id="newEmailInp" placeholder="البريد الإلكتروني" />
         <select id="newTierSel">
-          <option value="TIER_1">TIER_1 (S1)</option>
-          <option value="TIER_2">TIER_2 (S2)</option>
-          <option value="TIER_2_5">TIER_2_5 (SB)</option>
-          <option value="TIER_5">TIER_5 (SP)</option>
-          <option value="TIER_10_VIP">TIER_10_VIP (SV)</option>
+          <option value="TIER_1">TIER_1 (881)</option>
+          <option value="TIER_2">TIER_2 (882)</option>
+          <option value="TIER_2_5" selected>TIER_2_5 (885)</option>
+          <option value="TIER_5">TIER_5 (887)</option>
+          <option value="TIER_10_VIP">TIER_10_VIP (889)</option>
         </select>
         <button id="issueCardBtn" type="button">إصدار وتفعيل حساب</button>
       </div>
@@ -921,7 +940,7 @@ function renderBuiltInAdminHtml() {
         <table>
           <thead>
             <tr>
-              <th>الكود / البطاقة</th>
+              <th>رقم / كود سَنَد</th>
               <th>الاسم</th>
               <th>الرقم / البريد</th>
               <th>الفئة</th>
@@ -1532,7 +1551,7 @@ async function runSmartAssistant({ prompt, context }) {
   return {
     ok: true,
     provider: "sanad_local_engine",
-    reply: `تم استلام طلبك في سَنَد: "${cleanPrompt}". النظام نشط وجاهز لإدارة الهويات المتعددة، رموز التحقق المكونة من 6 أرقام، بطاقات vCard، والاتصال الفوري.`
+    reply: `تم استلام طلبك في سَنَد: "${cleanPrompt}". النظام نشط وجاهز لإدارة أرقام 88 حسب الفئات، رموز التحقق، بطاقات vCard، والاتصال الفوري.`
   };
 }
 
@@ -1715,7 +1734,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "POST" && pathname === "/api/admin/clients/create") {
         try {
           const body = await readJsonBody(req);
-          const tier = TIER_CODES[body.tier] ? body.tier : "TIER_1";
+          const tier = TIER_88_SCHEMES[body.tier] ? body.tier : "TIER_2_5";
           const countryCode = String(body.countryCode || "YE").toUpperCase();
           const code = String(body.sanadCode || "").trim() || buildSanadProtocolCode(tier, countryCode);
           const client = upsertUnifiedContact({
@@ -2050,7 +2069,7 @@ const server = http.createServer(async (req, res) => {
           name: body.name || code,
           phone: body.phone || "",
           email: body.email || "",
-          tier: body.tier || "TIER_1",
+          tier: body.tier || "TIER_2_5",
           countryCode: body.countryCode || "YE",
           source: body.source || "manual_or_phone_import"
         });
@@ -2088,7 +2107,7 @@ const server = http.createServer(async (req, res) => {
         }
 
         const code = generateSecureOtp();
-        const tier = body.tier || "TIER_1";
+        const tier = TIER_88_SCHEMES[body.tier] ? body.tier : "TIER_2_5";
         const countryCode = String(body.countryCode || "YE").toUpperCase();
         const protocolCode = buildSanadProtocolCode(tier, countryCode);
         const subscriberName = String(body.subscriberName || "سَنَد").trim() || "سَنَد";
@@ -2135,7 +2154,7 @@ const server = http.createServer(async (req, res) => {
           deliveryDetail: delivery.delivered ? "dispatched" : delivery.reason,
           message: delivery.delivered
             ? `تم إرسال رمز التحقق المكوّن من ${OTP_LENGTH} أرقام إلى بريدك/قناتك بنجاح.`
-            : `تم إنشاء رمز التحقق المكوّن من ${OTP_LENGTH} أرقام؛ اضبط إعدادات بوابة البريد (RESEND_API_KEY) ليصل إلى صندوق البريد تلقائياً.`,
+            : `تم إنشاء رمز التحقق المكوّن من ${OTP_LENGTH} أرقام وفق مخطط سَنَد (${protocolCode}).`,
           expiresInSec: 900
         });
       } catch (err) {
@@ -2191,10 +2210,10 @@ const server = http.createServer(async (req, res) => {
         for (const k of candidateKeys) store.otps.delete(k);
         if (matchedKey) store.otps.delete(matchedKey);
 
-        const tier = body.tier || pending.tier || "TIER_1";
+        const tier = TIER_88_SCHEMES[body.tier] ? body.tier : (pending.tier || "TIER_2_5");
         const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
         const protocolCode = pending.protocolCode || buildSanadProtocolCode(tier, countryCode);
-        const codeTag = TIER_CODES[tier] || "S1";
+        const codeTag = TIER_CODES[tier] || "SB";
         const holderName = String(body.subscriberName || pending.subscriberName || "سَنَد").trim() || "سَنَد";
         const finalEmail = email || pending.email || "";
         const finalPhone = phone || pending.phone || "";
@@ -2210,7 +2229,7 @@ const server = http.createServer(async (req, res) => {
           subscriberName: holderName,
           email: finalEmail,
           phone: finalPhone,
-          welcomeMessage: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
+          welcomeMessage: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة برقم سَنَد 88 النظامي",
           issuedAt: new Date().toISOString()
         };
 
@@ -2294,7 +2313,7 @@ const server = http.createServer(async (req, res) => {
         const canonicalRecipient = rawRecipient ? resolveCanonicalSanadId(rawRecipient) : "";
 
         let externalResult = null;
-        if (rawRecipient && normalizePhoneDigits(rawRecipient) && text) {
+        if (rawRecipient && normalizePhoneDigits(rawRecipient) && !rawRecipient.startsWith("88") && text) {
           externalResult = await sendSocialTextMessage({
             to: rawRecipient,
             text,
@@ -2312,7 +2331,7 @@ const server = http.createServer(async (req, res) => {
           whatsappMessageId: externalResult?.externalMessageId || null,
           threadId,
           sender: senderName,
-          senderId: senderId || "guest",
+          senderId: senderId || "88500001",
           senderName,
           recipientPhone: canonicalRecipient || rawRecipient || undefined,
           replyTo: body.replyTo || null,

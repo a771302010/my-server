@@ -96,13 +96,18 @@ function startVoiceCall(
 
   const calls = ensureCallsStore(stateObj);
   const normalizedType = normalizeCallType(callType);
+  const validCalleeCard = isValidSanadCard(cleanCallee) ? cleanCallee : '';
+  const resolvedTarget =
+    cleanTarget ||
+    (validCalleeCard ? `بطاقة ${validCalleeCard}` : String(calleeCard || '').trim().slice(0, 120));
+
   const call = {
     id: 'CALL-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
     callType: normalizedType,
     callerCard: cleanCaller,
     callerName: String(callerName || '').trim().slice(0, 100) || `بطاقة ${cleanCaller}`,
-    calleeCard: isValidSanadCard(cleanCallee) ? cleanCallee : '',
-    calleeTarget: cleanTarget || (isValidSanadCard(cleanCallee) ? `بطاقة ${cleanCallee}` : cleanCallee),
+    calleeCard: validCalleeCard,
+    calleeTarget: resolvedTarget,
     channel: String(channel || 'web').trim().toLowerCase().slice(0, 32) || 'web',
     status: 'ringing',
     durationSec: 0,
@@ -159,7 +164,7 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
       const answeredMs = Date.parse(call.answeredAt);
       const endedMs = Date.parse(call.endedAt);
       if (Number.isFinite(answeredMs) && Number.isFinite(endedMs)) {
-        call.durationSec = Math.max(0, Math.round((endedMs - answeredMs) / 1000));
+        call.durationSec = Math.max(0, Math.min(86400, Math.round((endedMs - answeredMs) / 1000)));
       }
     }
     call.durationFormatted = formatDuration(call.durationSec);

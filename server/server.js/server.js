@@ -59,8 +59,8 @@ const store = {
   cards: new Map(),
   contacts: new Map(),
   userIdentities: new Map(),
-  peerPresence: new Map(), // normalizedId -> { sanadId, mode, lastSeen, platform }
-  pushTokens: new Map(),   // normalizedId -> { token, platform, updatedAt }
+  peerPresence: new Map(),
+  pushTokens: new Map(),
   messages: [],
   webhookEvents: [],
   callSessions: new Map(),
@@ -69,7 +69,7 @@ const store = {
   adminAuditLogs: [],
   preferences: {
     language: "ar",
-    preferredTab: "messages",
+    preferredTab: "subscription",
     customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"],
     servicesEnabled: {
       messaging: true,
@@ -1568,7 +1568,6 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
 
-    // ===== مسارات الراديو المربوطة بـ public/radio و public/client =====
     if (req.method === "GET" && pathname === "/api/radio/state") {
       return sendJson(res, 200, { ok: true, radio: readRadioCatalog() });
     }
@@ -1599,7 +1598,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ===== تسجيل توكن الإشعارات وحالة الحضور لجميع الأجهزة (iOS / Android / Web) =====
     if (req.method === "POST" && pathname === "/api/push/register") {
       try {
         const body = await readJsonBody(req);
@@ -1642,7 +1640,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ===== مسارات الإدارة المستقلة والمحمية =====
     if (pathname.startsWith("/api/admin/")) {
       if (!isAuthorizedAdmin(req, parsedUrl)) {
         return sendJson(res, 401, { ok: false, error: "unauthorized_admin_access" }, false);
@@ -1757,7 +1754,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { ok: false, error: "admin_route_not_found" }, false);
     }
 
-    // ===== Webhooks والرسائل والحالة =====
     if (req.method === "GET" && pathname === "/api/webhooks/whatsapp") {
       const mode = parsedUrl.searchParams.get("hub.mode");
       const token = parsedUrl.searchParams.get("hub.verify_token");
@@ -1820,6 +1816,7 @@ const server = http.createServer(async (req, res) => {
                 id: m?.id || `in-${Date.now()}`,
                 whatsappMessageId: m?.id || null,
                 threadId: "general",
+                sender: senderLabel,
                 senderName: senderLabel,
                 fromPhone,
                 text: textBody,
@@ -1883,7 +1880,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
     }
 
-    // ===== حالة العميل والراديو والهويات المتعددة والحضور =====
     if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
       const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
       const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
@@ -2203,7 +2199,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ===== المساعد الذكي =====
     if (req.method === "POST" && pathname === "/api/ai/assist") {
       try {
         const body = await readJsonBody(req);
@@ -2217,7 +2212,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ===== تحديث حالة الاستلام والقراءة للرسائل من أجهزة المستخدمين =====
     if (req.method === "POST" && pathname === "/api/messages/status") {
       try {
         const body = await readJsonBody(req);
@@ -2238,7 +2232,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ===== الرسائل والمرفقات وتسجيل الصوت والإشعارات =====
     if (req.method === "POST" && pathname === "/api/messages/send") {
       try {
         const body = await readJsonBody(req);
@@ -2266,6 +2259,7 @@ const server = http.createServer(async (req, res) => {
           id: msgId,
           whatsappMessageId: externalResult?.externalMessageId || null,
           threadId,
+          sender: senderName,
           senderId: body.senderId || "guest",
           senderName,
           recipientPhone: phoneCandidate || undefined,

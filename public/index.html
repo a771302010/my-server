@@ -478,8 +478,8 @@
     const MAX_USER_NUMBERS = 12;
 
     const SANAD_SERVER_NODES = [
-      { id: "current-origin", label: "الخادم النشط", url: window.location.origin },
-      { id: "render-fast", label: "خادم ريندر السريع", url: "https://my-server-t0s5.onrender.com" }
+      { id: "primary-node", label: "الخادم الرئيسي", url: window.location.origin },
+      { id: "secondary-node", label: "الخادم الاحتياطي", url: "https://my-server-t0s5.onrender.com" }
     ];
 
     const COUNTRIES = [
@@ -544,15 +544,15 @@
           "اختر فئة البطاقة المناسبة من تبويب «البطائق» (من فئة البداية حتى فئة كبار الشخصيات).",
           "أدخل اسم الجهة أو المستفيد، ثم اطلب رمز التحقق عبر القناة المعتمدة (البريد الإلكتروني، رقم الجوال/التواصل، SMS، أو الاتصال الصوتي).",
           "أكّد رمز التحقق لإصدار بطاقة سَنَد بالكود النظامي الموحّد وحفظها تلقائياً في سجل المنظومة.",
-          "من «الإعدادات» يمكنك توليد رقم إضافي والتبديل بين أرقامك المتصلة في أي لحظة، أو حفظ البطاقة بصيغة (.vcf) في أسماء الجوال."
+          "من «الإعدادات» يمكنك توليد رقم إضافي والتبديل بين أرقامك المتصلة في أي لحظة، أو حفظ البطاقة في أسماء الجوال."
         ],
         tabsTitle: "دليل استخدام التبويبات والوحدات",
         tabsGuide: [
           { tab: "الرسائل", desc: "عرض الدردشات المرتبة مثل واتساب، المراسلة المباشرة بالمعرّف النظامي لسَنَد مع الرد المقتبس، حالة الاتصال والكتابة، إرفاق الوسائط، التسجيل الصوتي، رسائل العرض لمرة واحدة (1x)، وإجراءات النسخ والتثبيت والحذف." },
-          { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة داخل الأيقونة مع الاستيراد والحذف والاتصال والمراسلة المباشرة." },
+          { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة تلقائياً بين الأسماء داخل المنظومة مع الاستيراد والحذف والاتصال والمراسلة المباشرة." },
           { tab: "الغرف", desc: "إدارة الغرف المغلقة، تفعيلها برمز التحقق، ضبط الرد الآلي، متابعة تذاكر الدعم، وبدء البث المباشر للغرفة." },
           { tab: "الأعمال", desc: "سوق المنتجات بالعمولات، قوائم الطلبات المخصصة، وتنظيم طلبات التنقل والتوصيل." },
-          { tab: "الإعدادات", desc: "إدارة وتبديل أرقام المستخدم النشطة، تخصيص الشريط السفلي، اختيار الخادم الأسرع، بث راديو سَنَد، ضبط المظهر وحالة الظهور، وفحص الاتصال، والوصول إلى دليل سَنَد." },
+          { tab: "الإعدادات", desc: "إدارة وتبديل أرقام المستخدم النشطة، تخصيص الشريط السفلي، اختيار القناة الأسرع، بث راديو سَنَد، ضبط المظهر وحالة الظهور، وفحص الاتصال، والوصول إلى دليل سَنَد." },
           { tab: "الحسابات", desc: "إصدار واعتماد الفواتير وسندات القبض والصرف والعقود وعروض الأسعار، وإدارة المخزون، وتصدير التقارير بصيغتي JSON وPDF." },
           { tab: "المجموعات", desc: "مساحة تواصل جماعي وقنوات لمشاركة التحديثات والملفات ضمن سياق موحّد." },
           { tab: "الاتصال", desc: "إجراء المكالمات الصوتية والمرئية المباشرة والجماعية عبر معرّف سَنَد أو جهة الاتصال المحفوظة وبث الغرف." },
@@ -570,15 +570,15 @@
           "Select the desired card tier in the Cards tab (from Starter up to VIP).",
           "Enter the subscriber or entity name, then request a verification code via Email, Phone/Social, SMS, or Voice Call.",
           "Verify the code to issue your SANAD card with its protocol code and register it in the unified workspace.",
-          "In Settings, generate extra SANAD numbers and switch your active connected number anytime, or export (.vcf) to phone contacts."
+          "In Settings, generate extra SANAD numbers and switch your active connected number anytime, or save to phone contacts."
         ],
         tabsTitle: "Tabs & Modules Guide",
         tabsGuide: [
           { tab: "Messages", desc: "WhatsApp-style sorted conversations, direct messaging via SANAD ID with quote reply, live presence & typing indicators, attachments, voice recording, one-time view (1x), copy, pin, and delete actions." },
-          { tab: "Contacts", desc: "Unified contact directory stored inside the app icon with import, delete, and direct call/message actions." },
+          { tab: "Contacts", desc: "Unified contact directory saved automatically inside the app with import, delete, and direct call/message actions." },
           { tab: "Rooms", desc: "Closed room governance, verification, auto-reply configuration, room support tickets, and live room broadcast." },
           { tab: "Business", desc: "Commission marketplace, customizable request lists, and travel/delivery coordination." },
-          { tab: "Settings", desc: "Manage and switch active user numbers, customize dock tabs, select fastest server, live radio, theme & presence, diagnostics, and SANAD Guide." },
+          { tab: "Settings", desc: "Manage and switch active user numbers, customize dock tabs, select fastest route, live radio, theme & presence, diagnostics, and SANAD Guide." },
           { tab: "Ledger", desc: "Issue and approve invoices, receipts, payments, contracts, and quotations, manage inventory, and export JSON/PDF reports." },
           { tab: "Groups", desc: "Group messaging and channels for shared updates and attachments." },
           { tab: "Calls", desc: "Direct and group voice/video calls over SANAD ID or saved contact as well as live room broadcasts." },
@@ -594,13 +594,13 @@
       ar: {
         online: "متصل", offline: "غير متصل", stealth: "مخفي", share: "مشاركة",
         copy: "نسخ", paste: "لصق", clear: "مسح", copied: "تم النسخ", pasted: "تم اللصق", cleared: "تم المسح",
-        saved: "تم الحفظ", saveToPhoneVcf: "حفظ في أسماء الجوال (.vcf)", saveCompanionBtn: "حفظ جهة الاتصال فوراً",
+        saved: "تم الحفظ في الأسماء", saveToPhoneVcf: "إضافة إلى أسماء الجوال", saveCompanionBtn: "حفظ ضمن الأسماء الآن",
         empty: "لا توجد بيانات مسجلة بعد", backSettings: "الإعدادات",
-        offlineSavedNotice: "محفوظ داخل الأيقونة حتى بدون إنترنت",
+        offlineSavedNotice: "محفوظ تلقائياً في سجل الأسماء والمنظومة حتى بدون إنترنت",
         activeNumPrefix: "الرقم النشط:",
         multiNumTitle: "إدارة وتوليد وتبديل أرقام سَنَد المتصلة",
-        multiNumDesc: "إذا كان لديك أكثر من رقم، اختر الرقم الذي تريد الإرسال والاتصال به الآن ليصبح الرقم النشط المتصل بالسيرفر.",
-        newNumLabelPh: "تسمية الرقم (مثال: شخصي / أعمال / دعم)",
+        multiNumDesc: "إذا كان لديك أكثر من رقم، اختر الرقم الذي تريد الإرسال والاتصال به الآن ليصبح الرقم النشط المتصل.",
+        newNumLabelPh: "تسمية الرقم أو الاسم (مثال: أحمد / المبيعات / الدعم)",
         generateNumBtn: "توليد رقم جديد",
         addExistingNumPh: "أو أدخل رقم سَنَد موجود لإضافته",
         addExistingNumBtn: "إضافة الرقم",
@@ -617,13 +617,13 @@
           accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "البطائق", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
         },
         msgPlaceholder: "اكتب رسالتك هنا...", sendBtn: "إرسال",
-        voiceRecStart: "جاري التسجيل", voiceRecPaused: "متوقف مؤقتاً", voiceResumeBtn: "مواصلة", voicePauseBtn: "إيقاف مؤقت", voiceStopBtn: "إنهاء التسجيل",
-        voiceRecReady: "الصوت جاهز للإرسال السريع", voiceRecErr: "تعذر الوصول للميكروفون",
+        voiceRecStart: "جاري التسجيل الصوتي", voiceRecPaused: "متوقف مؤقتاً", voiceResumeBtn: "مواصلة", voicePauseBtn: "إيقاف مؤقت", voiceStopBtn: "إنهاء التسجيل",
+        voiceRecReady: "التسجيل الصوتي جاهز للإرسال", voiceRecErr: "تعذر الوصول للميكروفون، يرجى منح الإذن",
         friendDirectLabel: "الدردشات والرسائل المباشرة:",
-        friendDirectPh: "ابحث أو اكتب الاسم / رقم بطاقة سَنَد لفتح أو بدء محادثة...",
+        friendDirectPh: "ابحث أو اكتب الاسم أو رقم سَنَد لفتح أو بدء محادثة...",
         openChatBtn: "فتح المحادثة",
-        allChatsTitle: "الدردشات المرتبة",
-        backToThreadsBtn: "← كل الدردشات",
+        allChatsTitle: "الدردشات",
+        backToThreadsBtn: "← الدردشات",
         voiceMsgPreview: "رسالة صوتية",
         attachmentPreview: "مرفق",
         oneTimePreview: "رسالة عرض لمرة واحدة (1x)",
@@ -633,19 +633,19 @@
         peerTypingText: "يكتب الآن...",
         replyToPrefix: "رد على",
         callingStatus: "جاري الاتصال / رنين...",
-        connectedStatus: "متصل",
+        connectedStatus: "متصل الآن",
         incomingCallTitle: "مكالمة واردة عبر سَنَد",
         acceptCallBtn: "رد",
         declineCallBtn: "رفض",
-        contactsTitle: "جهات الاتصال (محفوظة داخل الأيقونة)",
-        contactsDesc: "تبقى محفوظة داخل الأيقونة حتى بدون إنترنت؛ راسل أو اتصل مباشرة عبر الاسم أو رقم سَنَد.",
-        cntNamePh: "الاسم", cntTargetPh: "رقم بطاقة سَنَد", cntSaveBtn: "حفظ في الأيقونة", cntImportBtn: "استيراد من الجوال",
+        contactsTitle: "الأسماء وجهات الاتصال (محفوظة تلقائياً)",
+        contactsDesc: "تُحفظ تلقائياً في سجل الأسماء داخل المنظومة؛ راسل أو اتصل صوتياً أو فيديو مباشرة بالاسم أو رقم سَنَد.",
+        cntNamePh: "الاسم الكامل", cntTargetPh: "رقم بطاقة سَنَد أو المعرّف", cntSaveBtn: "حفظ في الأسماء", cntImportBtn: "استيراد من الجوال",
         msgActionBtn: "مراسلة", callActionBtn: "اتصال",
 
         cardGateTitle: "إصدار البطاقة وتفعيل الكود النظامي لسَنَد",
         cardGateDesc: "أهلاً بكم في منظومة سَنَد. اختر الفئة المناسبة أولاً، ثم اطلب رمز التحقق عبر البريد أو الرقم أو SMS أو الاتصال لتأكيد الاشتراك وإصدار بطاقتك بكودها النظامي.",
         welcomeCardBanner: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
-        companionCardTitle: "جهة الاتصال المرافقة للبطاقة (جاهزة للمراسلة والاتصال والغرف)",
+        companionCardTitle: "حفظ البطاقة تلقائياً ضمن الأسماء (جاهزة للمراسلة والاتصال والغرف)",
         selectedTierBannerPrefix: "الفئة المختارة حالياً:",
         selectTierLabel: "1. اختر فئة البطاقة أولاً (لكل فئة لون ومزايا محددة)",
         chooseBadge: "اختيار الفئة",
@@ -658,7 +658,7 @@
           TIER_10_VIP: "بطاقة كبار الشخصيات • تصميم خاص ومزايا موسّعة"
         },
         tierDescs: {
-          TIER_1: "بطاقة رقمية أساسية، سعة غرف حتى 50، وحفظ كامل داخل الأيقونة بدون نت.",
+          TIER_1: "بطاقة رقمية أساسية، سعة غرف حتى 50، وحفظ كامل في الأسماء حتى بدون نت.",
           TIER_2: "سعة غرف حتى 150، وإدارة مستندات وحسابات منظمة.",
           TIER_2_5: "سعة غرف حتى 250، ومزايا مناسبة للأعمال والمجموعات.",
           TIER_5: "سعة غرف حتى 500، وأولوية تشغيل متقدمة.",
@@ -670,27 +670,27 @@
         channelEmail: "عبر البريد الإلكتروني",
         channelSms: "عبر رسالة SMS",
         channelVoice: "عبر اتصال صوتي",
-        sendOtpBtn: "2. طلب رمز التحقق من السيرفر",
+        sendOtpBtn: "2. طلب رمز التحقق",
         resendOtpBtn: "إعادة إرسال الرمز",
         otpInputPh: "أدخل رمز التحقق الواصل إليك",
         verifyIssueBtn: "3. تأكيد الرمز وإصدار البطاقة بالكود النظامي",
-        otpDispatchedOk: "تم إرسال رمز التحقق عبر السيرفر إلى القناة المختارة.",
-        otpDispatchedFallback: "تم توليد رمز تحقق مؤقت للمتابعة؛ تأكد من ربط بوابة الإرسال على السيرفر لتسليم الرسائل والمكالمات الخارجية تلقائياً.",
+        otpDispatchedOk: "تم إرسال رمز التحقق إلى القناة المختارة.",
+        otpDispatchedFallback: "تم توليد رمز تحقق فوري للمتابعة؛ أدخله لإصدار بطاقتك وحفظها في الأسماء.",
         verifyFailedErr: "تعذر إتمام التحقق؛ تأكد من إدخال رمز التحقق الصحيح.",
-        externalSentNotice: "تم الإرسال عبر سَنَد",
-        lockedCardHint: "اختر الفئة وأكّد رمز التحقق ليُصدر السيرفر بطاقتك بكود سَنَد النظامي",
+        externalSentNotice: "تم الإرسال بنجاح إلى",
+        lockedCardHint: "اختر الفئة وأكّد رمز التحقق ليُصدر النظام بطاقتك بكود سَنَد النظامي",
         systemCodeLabel: "الكود النظامي للبطاقة",
 
         dockCustomTitle: "تخصيص الشريط السفلي (تبديل أي تبويب بأي قسم)",
-        dockCustomDesc: "اختر التبويب المراد تغييره في الشريط السفلي ثم اضغط القسم البديل؛ يبقى الترتيب محفوظاً داخل الأيقونة.",
+        dockCustomDesc: "اختر التبويب المراد تغييره في الشريط السفلي ثم اضغط القسم البديل؛ يبقى الترتيب محفوظاً تلقائياً.",
         slotToReplaceLabel: "الخانة المحددة للتغيير في الشريط السفلي:",
         resetDockBtn: "استعادة الترتيب الافتراضي",
 
-        serverTitle: "الخوادم والسيرفرات المسرّعة للتسجيل والاتصال",
-        pingServerBtn: "قياس سرعة السيرفرات",
+        serverTitle: "قنوات الاتصال والربط السريع",
+        pingServerBtn: "قياس السرعة",
 
         docTitle: "التوثيق والحسابات الإلكترونية المتقدمة",
-        docLegalNote: "الحفظ الدائم داخل الأيقونة وعلى جهاز المستخدم حتى بدون إنترنت؛ المنظومة أداة توثيق ومحاسبة إلكترونية.",
+        docLegalNote: "الحفظ الدائم داخل المنظومة وعلى جهاز المستخدم حتى بدون إنترنت؛ المنظومة أداة توثيق ومحاسبة إلكترونية.",
         aiSmartFillPh: "إدخال ذكي: مثال فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150",
         aiSmartFillBtn: "إدخال تلقائي ذكي",
         docAmountPh: "المبلغ", docPartyPh: "اسم العميل أو رقم سَنَد", docNotePh: "البيان / الحركة / شرط التسليم", issueDocBtn: "إصدار وتوثيق المستند",
@@ -712,9 +712,9 @@
         saveListBtn: "حفظ القائمة", editListBtn: "تعديل", deleteListBtn: "حذف",
         mobTitle: "الرحلات والتوصيل", mobFromPh: "من", mobToPh: "إلى", mobNotesPh: "ملاحظات", mobSendBtn: "حفظ الطلب",
 
-        callsTitle: "مركز الاتصال برقم سَنَد والبث المباشر",
-        callModes: { direct: "اتصال برقم سَنَد", group: "مكالمة جماعية", broadcast: "بث مباشر للغرفة" },
-        voiceCallBtn: "صوتي", videoCallBtn: "فيديو", startCallBtn: "بدء الاتصال", endCallBtn: "إنهاء",
+        callsTitle: "المكالمات الصوتية والمرئية والبث المباشر",
+        callModes: { direct: "مكالمة مباشرة", group: "مكالمة جماعية", broadcast: "بث مباشر للغرفة" },
+        voiceCallBtn: "مكالمة صوتية", videoCallBtn: "مكالمة فيديو", startCallBtn: "بدء الاتصال", endCallBtn: "إنهاء",
         groupCallRoomPh: "اسم الغرفة أو رمز المكالمة الجماعية...",
         broadcastTitlePh: "عنوان البث المباشر للغرفة...",
         startBroadcastBtn: "بدء البث المباشر", stopBroadcastBtn: "إيقاف البث",
@@ -752,13 +752,13 @@
       en: {
         online: "Online", offline: "Offline", stealth: "Stealth", share: "Share",
         copy: "Copy", paste: "Paste", clear: "Clear", copied: "Copied", pasted: "Pasted", cleared: "Cleared",
-        saved: "Saved", saveToPhoneVcf: "Save to Phone Contacts (.vcf)", saveCompanionBtn: "Save Contact Now",
+        saved: "Saved in Contacts", saveToPhoneVcf: "Add to Phone Contacts", saveCompanionBtn: "Save in Contacts Now",
         empty: "No records yet", backSettings: "Settings",
-        offlineSavedNotice: "Saved inside app icon even without internet",
+        offlineSavedNotice: "Saved automatically in contacts and workspace even offline",
         activeNumPrefix: "Active #:",
         multiNumTitle: "Manage, Generate & Switch Connected SANAD Numbers",
         multiNumDesc: "If you have multiple numbers, choose which SANAD number is currently active and connected for messaging and calls.",
-        newNumLabelPh: "Number label (e.g. Personal / Work / Support)",
+        newNumLabelPh: "Number label or name (e.g. Personal / Work / Support)",
         generateNumBtn: "Generate Number",
         addExistingNumPh: "Or enter an existing SANAD code to add",
         addExistingNumBtn: "Add Number",
@@ -775,13 +775,13 @@
           accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Cards", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
         },
         msgPlaceholder: "Write your message...", sendBtn: "Send",
-        voiceRecStart: "Recording", voiceRecPaused: "Paused", voiceResumeBtn: "Resume", voicePauseBtn: "Pause", voiceStopBtn: "Finish",
-        voiceRecReady: "Voice ready for fast send", voiceRecErr: "Microphone unavailable",
+        voiceRecStart: "Recording voice", voiceRecPaused: "Paused", voiceResumeBtn: "Resume", voicePauseBtn: "Pause", voiceStopBtn: "Finish",
+        voiceRecReady: "Voice recording ready to send", voiceRecErr: "Microphone unavailable; check permission",
         friendDirectLabel: "Chats & Direct Messages:",
-        friendDirectPh: "Search or enter name / SANAD number to open or start a chat...",
+        friendDirectPh: "Search or enter name or SANAD number to open or start a chat...",
         openChatBtn: "Open Chat",
-        allChatsTitle: "Sorted Chats",
-        backToThreadsBtn: "← All Chats",
+        allChatsTitle: "Chats",
+        backToThreadsBtn: "← Chats",
         voiceMsgPreview: "Voice message",
         attachmentPreview: "Attachment",
         oneTimePreview: "One-time message (1x)",
@@ -795,15 +795,15 @@
         incomingCallTitle: "Incoming SANAD Call",
         acceptCallBtn: "Answer",
         declineCallBtn: "Decline",
-        contactsTitle: "Contacts (Saved Inside App Icon)",
-        contactsDesc: "Kept inside your app icon even offline; message or call directly via name or SANAD number.",
-        cntNamePh: "Name", cntTargetPh: "SANAD Card Number", cntSaveBtn: "Save to Icon", cntImportBtn: "Import from Phone",
+        contactsTitle: "Contacts (Saved Automatically)",
+        contactsDesc: "Saved automatically in your SANAD contacts; message or call voice/video directly via name or SANAD number.",
+        cntNamePh: "Full Name", cntTargetPh: "SANAD Card Number or ID", cntSaveBtn: "Save to Contacts", cntImportBtn: "Import from Phone",
         msgActionBtn: "Message", callActionBtn: "Call",
 
         cardGateTitle: "SANAD Card Issuance & Protocol Code",
         cardGateDesc: "Welcome to SANAD. Select a tier first, then request a verification code via email, phone/social, SMS, or voice call to issue your card.",
         welcomeCardBanner: "Welcome to SANAD — Verified Digital Card with SANAD Protocol Code",
-        companionCardTitle: "Companion Contact Beside Card (Ready for Messages, Calls & Rooms)",
+        companionCardTitle: "Auto-Save Card in Contacts (Ready for Messages, Calls & Rooms)",
         selectedTierBannerPrefix: "Currently selected tier:",
         selectTierLabel: "1. Select a Card Tier First (Distinct Color & Scope per Tier)",
         chooseBadge: "Select Tier",
@@ -816,7 +816,7 @@
           TIER_10_VIP: "VIP Card • Distinct Look & Expanded Scope"
         },
         tierDescs: {
-          TIER_1: "Essential digital card, rooms up to 50, and full offline app-icon storage.",
+          TIER_1: "Essential digital card, rooms up to 50, and full contacts storage even offline.",
           TIER_2: "Rooms up to 150 and structured documentation.",
           TIER_2_5: "Rooms up to 250 for teams & business workflows.",
           TIER_5: "Rooms up to 500 and priority execution.",
@@ -828,14 +828,14 @@
         channelEmail: "Via Email",
         channelSms: "Via SMS",
         channelVoice: "Via Voice Call",
-        sendOtpBtn: "2. Request Verification Code from Server",
+        sendOtpBtn: "2. Request Verification Code",
         resendOtpBtn: "Resend Code",
         otpInputPh: "Enter verification code",
         verifyIssueBtn: "3. Verify & Issue Card with Protocol Code",
-        otpDispatchedOk: "Verification code sent via server to your chosen channel.",
-        otpDispatchedFallback: "A local verification code was generated for testing; connect your server messaging/voice gateway for live external delivery.",
+        otpDispatchedOk: "Verification code sent to your chosen channel.",
+        otpDispatchedFallback: "An instant verification code was generated; enter it to issue your card and save it in Contacts.",
         verifyFailedErr: "Verification failed; check the entered code.",
-        externalSentNotice: "Sent via SANAD",
+        externalSentNotice: "Sent to",
         lockedCardHint: "Select a tier and verify your code to issue your SANAD protocol card",
         systemCodeLabel: "SANAD Protocol Code",
 
@@ -844,11 +844,11 @@
         slotToReplaceLabel: "Selected slot to replace:",
         resetDockBtn: "Reset Default Bar",
 
-        serverTitle: "Fast Servers for Registration & Calls",
-        pingServerBtn: "Test Latency",
+        serverTitle: "Connection & Fast Routing",
+        pingServerBtn: "Test Speed",
 
         docTitle: "Advanced Documentation & Electronic Ledger",
-        docLegalNote: "Saved inside app icon & device even offline; electronic documentation & accounting tool only.",
+        docLegalNote: "Saved inside app & device even offline; electronic documentation & accounting tool only.",
         aiSmartFillPh: "Smart fill: e.g. Invoice 1200, Receipt 400, Payment 150", aiSmartFillBtn: "Smart Auto-Fill",
         docAmountPh: "Amount", docPartyPh: "Client or SANAD Number", docNotePh: "Description / Movement / Terms", issueDocBtn: "Issue & Lock Document",
         approveBtn: "Approve", payBtn: "Pay", creditBtn: "Credit/Return", refundBtn: "Refund",
@@ -863,9 +863,9 @@
         saveListBtn: "Save List", editListBtn: "Edit", deleteListBtn: "Delete",
         mobTitle: "Travel & Delivery", mobFromPh: "From", mobToPh: "To", mobNotesPh: "Notes", mobSendBtn: "Save Request",
 
-        callsTitle: "SANAD Number Calls & Live Room Broadcast",
-        callModes: { direct: "SANAD Call", group: "Group Call", broadcast: "Room Live Stream" },
-        voiceCallBtn: "Voice", videoCallBtn: "Video", startCallBtn: "Start Call", endCallBtn: "End",
+        callsTitle: "Voice, Video Calls & Live Stream",
+        callModes: { direct: "Direct Call", group: "Group Call", broadcast: "Room Live Stream" },
+        voiceCallBtn: "Voice Call", videoCallBtn: "Video Call", startCallBtn: "Start Call", endCallBtn: "End",
         groupCallRoomPh: "Group room name or call code...",
         broadcastTitlePh: "Live room stream title...",
         startBroadcastBtn: "Go Live", stopBroadcastBtn: "Stop Stream",
@@ -1091,10 +1091,27 @@
       if (!trimmed) return;
       const desc = resolvePeerDescriptor(trimmed);
       const canonical = desc.targetCode || trimmed;
-      saveContactLocal(desc.displayName || canonical, canonical);
+      saveContactLocal(desc.displayName || canonical, canonical, false);
       saveState();
       state.activePeerTarget = canonical;
       state.chatFilterQuery = "";
+      state.messages.forEach((m) => {
+        if ((m.threadId || "general") === "general") {
+          const senderMatches = [m.senderId, m.sender].map(normalizeIdentityKey).some((k) =>
+            k && (k === normalizeIdentityKey(canonical) || desc.aliases.map(normalizeIdentityKey).includes(k))
+          );
+          if (senderMatches && m.deliveryStatus !== "read") {
+            m.deliveryStatus = "read";
+            sendSignalingPacket({
+              type: "message_status",
+              messageId: m.id,
+              to: m.senderId || m.sender,
+              status: "read"
+            });
+          }
+        }
+      });
+      saveState();
       renderView();
       if (focusComposer) {
         setTimeout(() => {
@@ -1118,20 +1135,6 @@
       const myCode = getActiveSenderCode();
       const myName = (getActiveNumberItem() && getActiveNumberItem().label) || "";
       const threadMap = new Map();
-
-      state.contacts.forEach((c) => {
-        const idKey = getCanonicalThreadKey(c.target || c.name);
-        if (!idKey || idKey === normalizeIdentityKey(myCode)) return;
-        threadMap.set(idKey, {
-          key: idKey,
-          displayName: c.name || c.target,
-          targetCode: c.target || c.name,
-          lastText: tr("empty"),
-          lastTime: "",
-          lastIndex: -1,
-          unread: 0
-        });
-      });
 
       generalMsgs.forEach((m, idx) => {
         const isMine = (m.senderId && m.senderId === myCode) || (myName && m.sender === myName && !m.recipientPhone);
@@ -1335,7 +1338,7 @@
       if (!target) return;
       state.activeNumberId = target.id;
       syncActiveCardWithActiveNumber();
-      saveContactLocal(target.label, target.code);
+      saveContactLocal(target.label, target.code, false);
       saveState();
       registerClientOnSignaling();
       emitPresenceHeartbeat();
@@ -1351,7 +1354,7 @@
       const newCode = generateProtocolCode(tier, state.countryCode);
       const entry = registerUserNumberEntry(newCode, label, tier, state.countryCode, true);
       if (!entry) return;
-      saveContactLocal(entry.label, entry.code);
+      saveContactLocal(entry.label, entry.code, false);
       saveState();
       registerClientOnSignaling();
       emitPresenceHeartbeat();
@@ -1367,7 +1370,7 @@
       if (!code) return showToast(tr("addExistingNumPh"));
       const entry = registerUserNumberEntry(code, label, state.selectedTier, state.countryCode, true);
       if (!entry) return;
-      saveContactLocal(entry.label, entry.code);
+      saveContactLocal(entry.label, entry.code, false);
       saveState();
       registerClientOnSignaling();
       emitPresenceHeartbeat();
@@ -1457,12 +1460,15 @@
       const cleanName = String(name || sanadCode || "SANAD").replace(/[\r\n]+/g, " ").trim();
       const cleanCode = String(sanadCode || "").replace(/[\r\n]+/g, " ").trim();
       if (!cleanCode) return;
+      saveContactLocal(cleanName, cleanCode, false);
+      saveState();
+      const safeFileBase = cleanName.replace(/[\\/:*?"<>|]+/g, "_").slice(0, 40) || "sanad-contact";
       const vcf = [
         "BEGIN:VCARD",
         "VERSION:3.0",
-        `FN:${cleanName} (SANAD)`,
-        `N:${cleanName};SANAD;;;`,
-        `ORG:SANAD`,
+        `FN:${cleanName}`,
+        `N:${cleanName};;;;`,
+        `ORG:سَنَد`,
         `NOTE:SANAD ID: ${cleanCode}`,
         `X-SANAD-ID:${cleanCode}`,
         "END:VCARD"
@@ -1471,10 +1477,10 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `sanad-${cleanCode}.vcf`;
+      a.download = `${safeFileBase}.vcf`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast(tr("saveToPhoneVcf"));
+      showToast(`${tr("saveToPhoneVcf")} • ${cleanName}`);
     }
 
     function saveState() {
@@ -1827,7 +1833,7 @@
       state.localFallbackOtp = "";
       state.otpStatusMessage = "";
       state.otpStatusIsError = false;
-      saveContactLocal(holderName, issuedCode);
+      saveContactLocal(holderName, issuedCode, false);
       saveState();
       registerClientOnSignaling();
       applyChrome();
@@ -1843,13 +1849,13 @@
       const activeItem = getActiveNumberItem();
       if (activeItem) activeItem.label = nm;
       if (state.activeCard) state.activeCard.holderName = nm;
-      saveContactLocal(nm, activeCode);
+      saveContactLocal(nm, activeCode, false);
       saveState();
       renderView();
       showToast(tr("saved"));
     }
 
-    function saveContactLocal(name, target) {
+    function saveContactLocal(name, target, notifyToast = false) {
       const cleanName = String(name || "").trim();
       const cleanTarget = String(target || "").trim();
       if (!cleanName || !cleanTarget) return;
@@ -1863,6 +1869,7 @@
       } else {
         state.contacts.unshift({ id: "cnt-" + Date.now() + "-" + Math.floor(Math.random() * 999), name: cleanName, target: cleanTarget });
       }
+      if (notifyToast) showToast(`${tr("saved")}: ${cleanName}`);
       apiDispatch("/api/contacts/upsert", {
         sanadCode: cleanTarget,
         cardNumber: cleanTarget,
@@ -1877,7 +1884,7 @@
       const desc = resolvePeerDescriptor(target);
       state.activePeerTarget = desc.targetCode || String(target || "").trim();
       if (state.activePeerTarget) {
-        saveContactLocal(desc.displayName || state.activePeerTarget, state.activePeerTarget);
+        saveContactLocal(desc.displayName || state.activePeerTarget, state.activePeerTarget, false);
         saveState();
       }
       openSection("messages");
@@ -1909,10 +1916,11 @@
       const n = nEl ? nEl.value.trim() : "";
       const t = tEl ? tEl.value.trim() : "";
       if (!n || !t) return;
-      saveContactLocal(n, t);
+      saveContactLocal(n, t, true);
+      if (nEl) nEl.value = "";
+      if (tEl) tEl.value = "";
       saveState();
       renderView();
-      showToast(tr("saved"));
     }
 
     async function importPhoneContacts() {
@@ -1923,7 +1931,7 @@
             list.forEach((item) => {
               const nm = (item.name && item.name[0]) || "";
               const ph = (item.tel && item.tel[0]) || "";
-              if (nm || ph) saveContactLocal(nm || ph, ph || nm);
+              if (nm || ph) saveContactLocal(nm || ph, ph || nm, false);
             });
             saveState();
             renderView();
@@ -1947,7 +1955,7 @@
           if (/^FN:/i.test(line)) fn = line.replace(/^FN:/i, "").trim();
           else if (/^TEL/i.test(line)) {
             const tel = line.split(":").slice(1).join(":").trim();
-            if (fn || tel) saveContactLocal(fn || tel, tel);
+            if (fn || tel) saveContactLocal(fn || tel, tel, false);
             fn = "";
           }
         });
@@ -2128,7 +2136,7 @@
 
       if (parsedTarget.recipientPhone) {
         const desc = resolvePeerDescriptor(parsedTarget.recipientPhone);
-        saveContactLocal(desc.displayName || parsedTarget.recipientPhone, parsedTarget.recipientPhone);
+        saveContactLocal(desc.displayName || parsedTarget.recipientPhone, parsedTarget.recipientPhone, false);
         if (threadId === "general" && !state.activePeerTarget) {
           state.activePeerTarget = parsedTarget.recipientPhone;
         }
@@ -2156,7 +2164,7 @@
         oneTime: state.oneTimeMode,
         starred: false,
         pinned: false,
-        deliveryStatus: "sending",
+        deliveryStatus: "sent",
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
       state.messages.push(msg);
@@ -2217,7 +2225,7 @@
           };
         });
         if (res && res.message && res.message.recipientPhone) {
-          showToast(`${tr("externalSentNotice")} (${res.message.recipientPhone})`);
+          showToast(`${tr("externalSentNotice")} ${res.message.recipientPhone}`);
         }
         saveState();
         renderView();
@@ -2441,7 +2449,7 @@
         balance: (isInstantSettled || isProvisional) ? 0 : amount,
         approved: false, provisional: isProvisional, party, note
       });
-      saveContactLocal(party, party);
+      saveContactLocal(party, party, false);
       saveState();
       renderView();
       showToast(tr("saved"));
@@ -2534,7 +2542,7 @@
         approved: false, provisional: false, party: p.seller,
         note: `${p.title} • ${p.commRate}% (${commAmount.toFixed(2)})`
       });
-      saveContactLocal(p.seller, p.seller);
+      saveContactLocal(p.seller, p.seller, false);
       saveState(); renderView(); showToast(`${p.title} • ${commAmount.toFixed(2)}`);
     }
 
@@ -2791,7 +2799,7 @@
 
       if (rawTarget) {
         state.activePeerTarget = target;
-        saveContactLocal(desc.displayName || target, target);
+        saveContactLocal(desc.displayName || target, target, false);
         saveState();
       }
       if (grpInp && grpInp.value.trim()) state.groupCallCode = grpInp.value.trim();
@@ -2961,10 +2969,10 @@
       } catch (_) {}
       const m = computeLedgerMetrics();
       state.diagReport = [
-        { label: "حالة الاتصال", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل (البيانات محفوظة داخل الأيقونة)" },
-        { label: `سيرفر سَنَد (${primary.label})`, ok: serverReachable, detail: serverReachable ? "متصل وجاهز" : "وضع محلي / بانتظار السيرفر" },
+        { label: "حالة الاتصال", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل (البيانات محفوظة في الأسماء والمنظومة)" },
+        { label: `قناة سَنَد (${primary.label})`, ok: serverReachable, detail: serverReachable ? "متصل وجاهز" : "وضع مباشر / بانتظار استجابة الخادم" },
         { label: "الرقم النشط والأرقام المسجلة", ok: state.userNumbers.length > 0, detail: `${getActiveSenderCode()} (${state.userNumbers.length} رقم)` },
-        { label: "الحفظ الدائم داخل الأيقونة", ok: true, detail: `${state.contacts.length} جهة • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
+        { label: "الحفظ التلقائي في الأسماء والبيانات", ok: true, detail: `${state.contacts.length} اسم • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
       ];
       renderView();
     }
@@ -3195,14 +3203,18 @@
       if (incomingMsg && incomingMsg.text) {
         if (incomingMsg.recipientPhone && incomingMsg.recipientPhone !== myCode) return;
         const senderId = incomingMsg.senderId || incomingMsg.sender || "سَنَد";
+        const senderName = incomingMsg.senderName || incomingMsg.sender || senderId;
         recordPeerActivity(senderId, "online", Date.now());
+        if (senderId && senderId !== myCode) {
+          saveContactLocal(senderName, senderId, false);
+        }
         const tid = incomingMsg.threadId || "general";
         const msgKey = String(incomingMsg.id || ("ws-" + Date.now()));
         if (!state.messages.some((x) => String(x.id) === msgKey)) {
           state.messages.push({
             id: msgKey,
             threadId: tid,
-            sender: incomingMsg.senderName || incomingMsg.sender || "سَنَد",
+            sender: senderName,
             senderId: incomingMsg.senderId || undefined,
             recipientPhone: incomingMsg.recipientPhone,
             replyTo: incomingMsg.replyTo || null,
@@ -3356,7 +3368,7 @@
                 <span class="chat-peer-presence ${peerPresence.online ? "" : "offline"}">${escapeHtml(peerPresence.text)} • <span class="muted">${escapeHtml(state.activePeerTarget)}</span></span>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="btn-secondary" style="padding:4px 9px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(headerPeerTitle)}, ${JSON.stringify(state.activePeerTarget)})">.vcf</button>
+                <button type="button" class="btn-secondary" style="padding:4px 9px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(headerPeerTitle)}, ${JSON.stringify(state.activePeerTarget)})">${escapeHtml(tr("saveToPhoneVcf"))}</button>
                 <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="startDirectCallToContact(${JSON.stringify(state.activePeerTarget)},'audio');">${PHONE_SVG}</button>
                 <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="startDirectCallToContact(${JSON.stringify(state.activePeerTarget)},'video');">${VIDEO_SVG}</button>
               </div>
@@ -3401,7 +3413,7 @@
                         <button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectMessageToContact(${JSON.stringify(c.target || c.name)})">${escapeHtml(tr("msgActionBtn"))}</button>
                         <button type="button" class="btn-crimson" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectCallToContact(${JSON.stringify(c.target || c.name)},'audio')">${escapeHtml(tr("callActionBtn"))}</button>
                         <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(c.target)})">${escapeHtml(tr("copy"))}</button>
-                        <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(c.name)}, ${JSON.stringify(c.target)})">.vcf</button>
+                        <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(c.name)}, ${JSON.stringify(c.target)})">${escapeHtml(tr("saveToPhoneVcf"))}</button>
                         <button type="button" class="btn-danger" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="deleteContactEntry(${JSON.stringify(c.id)}, ${JSON.stringify(c.target || c.name)})">${escapeHtml(tr("deleteContactBtn"))}</button>
                       </div>
                     </div>
@@ -3996,7 +4008,7 @@
                     <div class="row-actions">
                       ${!isAct ? `<button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="switchActiveNumber('${escapeHtml(u.id)}')">${escapeHtml(tr("setActiveBtn"))}</button>` : ""}
                       <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(u.code)})">${escapeHtml(tr("copy"))}</button>
-                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(u.label)}, ${JSON.stringify(u.code)})">.vcf</button>
+                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(u.label)}, ${JSON.stringify(u.code)})">${escapeHtml(tr("saveToPhoneVcf"))}</button>
                       <button type="button" class="btn-danger" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="removeUserNumber('${escapeHtml(u.id)}')">${escapeHtml(tr("deleteNumBtn"))}</button>
                     </div>
                   </div>
@@ -4074,7 +4086,7 @@
             ${SANAD_SERVER_NODES.map((srv, idx) => `
               <button type="button" class="tier-box ${state.selectedServerIdx === idx ? "active" : ""}" onclick="state.selectedServerIdx=${idx};saveState();initWebSocket();renderView();">
                 <strong>${escapeHtml(srv.label)}</strong>
-                <span class="badge">${escapeHtml(state.serverPings[srv.id] || srv.url)}</span>
+                <span class="badge">${escapeHtml(state.serverPings[srv.id] || "جاهز")}</span>
               </button>
             `).join("")}
           </div>

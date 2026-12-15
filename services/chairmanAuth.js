@@ -6,6 +6,7 @@ const CHAIRMAN_CARD_NUMBER = '88888888';
 const CHAIRMAN_ROLE = 'CHAIRMAN';
 const FAILED_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_ATTEMPTS = 5;
+const CLOCK_SKEW_TOLERANCE_MS = 60 * 1000;
 
 const failedAttemptsMap = new Map();
 
@@ -115,8 +116,11 @@ function verifyChairmanToken(token) {
     if (parsed.cardNumber !== CHAIRMAN_CARD_NUMBER || parsed.role !== CHAIRMAN_ROLE) {
       return null;
     }
-    if (parsed.iat !== undefined && (!Number.isFinite(Number(parsed.iat)) || Number(parsed.iat) <= 0)) {
-      return null;
+    if (parsed.iat !== undefined) {
+      const iatNum = Number(parsed.iat);
+      if (!Number.isFinite(iatNum) || iatNum <= 0 || iatNum > Date.now() + CLOCK_SKEW_TOLERANCE_MS) {
+        return null;
+      }
     }
     return parsed;
   } catch (_) {
@@ -140,7 +144,10 @@ function authenticateChairman({ req, cardNumber, accessKey, activationCode } = {
   }
 
   const expectedKey = getExpectedChairmanKey();
-  const providedKey = String(accessKey || activationCode || '').trim();
+  const rawProvided = String(accessKey || activationCode || '').trim();
+  const providedKey = /^\d{4}$/.test(toAsciiDigits(rawProvided).replace(/\D/g, '')) && !rawProvided.includes(' ')
+    ? toAsciiDigits(rawProvided).trim()
+    : rawProvided;
 
   if (!expectedKey) {
     return {

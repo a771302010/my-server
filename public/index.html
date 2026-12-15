@@ -105,17 +105,6 @@
     .btn-crimson { background: var(--crimson); color: #ffffff; }
     .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(184, 41, 47, 0.35); }
 
-    .field-wrap { position: relative; display: flex; align-items: center; width: 100%; }
-    .field-wrap.has-clear input, .field-wrap.has-clear textarea { padding-inline-end: 36px; }
-    .clear-field-btn {
-      position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%);
-      width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 999px;
-      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
-      font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
-      z-index: 2;
-    }
-    .clear-field-btn:hover { color: var(--danger); border-color: var(--danger); }
-
     .main-view { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
     .card {
       background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
@@ -922,8 +911,8 @@
       showToast(tr("cleared"));
     }
 
-    function wrapClearableInput(inputHtml, inputId) {
-      return `<div class="field-wrap has-clear">${inputHtml}<button type="button" class="clear-field-btn" title="${escapeHtml(tr("clear"))}" onclick="clearFieldById('${escapeHtml(inputId)}')">✕</button></div>`;
+    function wrapClearableInput(inputHtml, _inputId) {
+      return inputHtml;
     }
 
     function autoGrowTextarea(el) {

@@ -89,6 +89,20 @@
     }));
   }
 
+  async function syncServerRadioState(live, activeIndex = 0) {
+    try {
+      if (typeof fetch !== 'function') return;
+      await fetch('/api/radio/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          live: Boolean(live),
+          activeIndex: Math.max(0, Number(activeIndex) || 0)
+        })
+      });
+    } catch (_) {}
+  }
+
   function saveState(state) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -138,7 +152,7 @@
     return `(() => {\n  'use strict';\n\n  window.SANAD_RADIO_DATA = ${JSON.stringify(payload, null, 2)};\n})();\n`;
   }
 
-  function stopAdminPreview(statusEl, audioEl, silent = false) {
+  function stopAdminPreview(statusEl, audioEl, silent = false, syncServer = false) {
     if (audioEl) {
       try {
         audioEl.onerror = null;
@@ -148,14 +162,17 @@
         audioEl.load();
       } catch (_) {}
     }
+    if (syncServer) {
+      syncServerRadioState(false, 0);
+    }
     if (!silent && statusEl) statusEl.textContent = 'تم إيقاف البث الإداري.';
   }
 
-  function playAdminPreview(urls, label, statusEl, audioEl) {
+  function playAdminPreview(urls, label, statusEl, audioEl, idx = 0) {
     const list = sanitizeUrlsList(urls, '/radio/track-01.mp3');
     if (!audioEl) return;
 
-    stopAdminPreview(statusEl, audioEl, true);
+    stopAdminPreview(statusEl, audioEl, true, false);
     let attemptIdx = 0;
 
     const tryPlayAt = () => {
@@ -195,6 +212,7 @@
             .then(() => {
               if (settled) return;
               settled = true;
+              syncServerRadioState(true, idx);
               if (statusEl) {
                 statusEl.textContent = `البث الإداري شغّال الآن: ${label}`;
               }
@@ -256,18 +274,12 @@
       }
 
       const category = inferCategory(chName, partner);
-      const safeUrl = sanitizeStreamUrl(rawStreamUrl) || (
-        category === 'quran'
-          ? '/api/radio/stream?ch=quran-makkah'
-          : '/radio/track-01.mp3'
-      );
+      const safeUrl = sanitizeStreamUrl(rawStreamUrl) || '/radio/track-01.mp3';
 
       const newId = `ch-${Date.now()}`;
-      const urls = category === 'quran'
-        ? sanitizeUrlsList([safeUrl], '/api/radio/stream?ch=quran-makkah')
-        : safeUrl === '/radio/track-01.mp3'
-          ? sanitizeUrlsList(['/radio/track-01.mp3', '/radio/track-02.mp3'])
-          : sanitizeUrlsList([safeUrl, '/radio/track-01.mp3']);
+      const urls = safeUrl === '/radio/track-01.mp3'
+        ? sanitizeUrlsList(['/radio/track-01.mp3', '/radio/track-02.mp3'])
+        : sanitizeUrlsList([safeUrl, '/radio/track-01.mp3']);
 
       state.channels.push({
         id: newId,
@@ -338,7 +350,7 @@
 
           if (act === 'play') {
             const urls = sanitizeUrlsList(target.urls, '/radio/track-01.mp3');
-            playAdminPreview(urls, target.name, statusEl, audioEl);
+            playAdminPreview(urls, target.name, statusEl, audioEl, idx);
           } else if (act === 'first') {
             const [moved] = state.channels.splice(idx, 1);
             if (!moved) return;
@@ -351,6 +363,7 @@
             syncQueueFromPrimaryChannel(state);
             rebuildFrequenciesFromChannels();
             saveState(state);
+            syncServerRadioState(true, 0);
             renderList();
             if (statusEl) {
               statusEl.textContent = `تم تعيين "${moved.name}" كموجة أولى.`;
@@ -365,7 +378,7 @@
                 : `تم تفعيل قناة "${target.name}".`;
             }
           } else if (act === 'delete') {
-            stopAdminPreview(statusEl, audioEl, true);
+            stopAdminPreview(statusEl, audioEl, true, false);
             state.channels.splice(idx, 1);
             syncQueueFromPrimaryChannel(state);
             rebuildFrequenciesFromChannels();
@@ -415,10 +428,10 @@
     }
 
     if (stopBtn) {
-      stopBtn.addEventListener('click', () => stopAdminPreview(statusEl, audioEl, false));
+      stopBtn.addEventListener('click', () => stopAdminPreview(statusEl, audioEl, false, true));
     }
 
-    window.addEventListener('pagehide', () => stopAdminPreview(statusEl, audioEl, true));
+    window.addEventListener('pagehide', () => stopAdminPreview(statusEl, audioEl, true, false));
     renderList();
   }
 

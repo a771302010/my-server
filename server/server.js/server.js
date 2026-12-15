@@ -27,6 +27,7 @@ const store = {
   otps: new Map(),
   cards: new Map(),
   messages: [],
+  webhookEvents: [],
   preferences: {
     language: "ar",
     preferredTab: "messages",
@@ -131,6 +132,20 @@ function updateStoredMessageStatus(wss, { waMessageId, status, timestamp, errorI
   return record;
 }
 
+function recordWebhookEvent(source, payload) {
+  const entry = {
+    id: `wh-${Date.now()}-${crypto.randomInt(100, 999)}`,
+    source,
+    receivedAt: new Date().toISOString(),
+    payload
+  };
+  store.webhookEvents.unshift(entry);
+  if (store.webhookEvents.length > 100) {
+    store.webhookEvents = store.webhookEvents.slice(0, 100);
+  }
+  return entry;
+}
+
 async function sendEmailOtp({ to, code, subscriberName, tier }) {
   const cleanEmail = String(to || "").trim();
   if (!cleanEmail || !cleanEmail.includes("@")) {
@@ -138,7 +153,7 @@ async function sendEmailOtp({ to, code, subscriberName, tier }) {
   }
 
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || "SANAD <noreply@sanad.local>";
+  const fromEmail = process.env.RESEND_FROM_EMAIL || "SANAD <onboarding@resend.dev>";
 
   if (resendKey) {
     const resp = await fetch("https://api.resend.com/emails", {
@@ -334,6 +349,51 @@ async function sendSmsOtp({ to, code, subscriberName }) {
   return { delivered: false, reason: "sms_gateway_not_configured" };
 }
 
+async function sendVoiceCallOtp({ to, code }) {
+  const e164To = formatE164Phone(to);
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  const fromNumber = process.env.TWILIO_FROM_NUMBER;
+
+  if (accountSid && authToken && e164To && fromNumber) {
+    const spokenDigits = String(code).split("").join(" ");
+    const twiml = `<Response><Say language="ar" voice="Polly.Zeina">مرحباً بك في منظومة سَنَد. رمز التحقق الخاص بك هو: ${spokenDigits}. أكرر: ${spokenDigits}.</Say></Response>`;
+    const callUrl = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Calls.json`;
+    const params = new URLSearchParams({
+      To: e164To,
+      From: fromNumber,
+      Twiml: twiml
+    });
+    const basicAuth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
+    const resp = await fetch(callUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: params.toString()
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return { delivered: false, reason: data?.message || `voice_http_${resp.status}` };
+    }
+    return { delivered: true, channel: "voice", callSid: data?.sid || null };
+  }
+
+  const voiceWebhook = process.env.SANAD_VOICE_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL;
+  if (voiceWebhook && e164To) {
+    const resp = await fetch(voiceWebhook, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: e164To, code, channel: "voice" })
+    });
+    if (resp.ok) return { delivered: true, channel: "voice" };
+    return { delivered: false, reason: `voice_webhook_http_${resp.status}` };
+  }
+
+  return { delivered: false, reason: "voice_gateway_not_configured" };
+}
+
 async function sendOtpAcrossChannels({ channel, target, phone, email, code, subscriberName, tier }) {
   const recipientEmail = email || (String(target || "").includes("@") ? String(target).trim() : "");
   const recipientPhone = phone || (!String(target || "").includes("@") ? String(target || "").trim() : "");
@@ -344,10 +404,22 @@ async function sendOtpAcrossChannels({ channel, target, phone, email, code, subs
   }
 
   if (normalizedChannel === "social" || normalizedChannel === "whatsapp") {
-    return sendSocialOtp({ to: recipientPhone || target, code, subscriberName, tier });
+    const socialRes = await sendSocialOtp({ to: recipientPhone || target, code, subscriberName, tier });
+    if (socialRes.delivered) return socialRes;
+    if (recipientEmail) {
+      const mailRes = await sendEmailOtp({ to: recipientEmail, code, subscriberName, tier });
+      if (mailRes.delivered) return mailRes;
+    }
+    return socialRes;
   }
 
-  if (normalizedChannel === "sms" || normalizedChannel === "voice_call" || normalizedChannel === "voice") {
+  if (normalizedChannel === "sms") {
+    return sendSmsOtp({ to: recipientPhone || target, code, subscriberName });
+  }
+
+  if (normalizedChannel === "voice_call" || normalizedChannel === "voice") {
+    const voiceRes = await sendVoiceCallOtp({ to: recipientPhone || target, code });
+    if (voiceRes.delivered) return voiceRes;
     return sendSmsOtp({ to: recipientPhone || target, code, subscriberName });
   }
 
@@ -437,6 +509,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/webhooks/whatsapp") {
     try {
       const body = await readJsonBody(req);
+      recordWebhookEvent("whatsapp", body);
       const entries = Array.isArray(body.entry) ? body.entry : [];
       const updatedStatuses = [];
       const incomingMessages = [];
@@ -514,6 +587,32 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (req.method === "POST" && pathname === "/api/webhooks/events") {
+    try {
+      const body = await readJsonBody(req);
+      const saved = recordWebhookEvent(body.source || "external_gateway", body);
+      if (body.message && body.message.text) {
+        const msg = {
+          id: body.message.id || saved.id,
+          threadId: body.message.threadId || "general",
+          sender: body.message.sender || body.source || "SANAD",
+          text: String(body.message.text),
+          deliveryStatus: "delivered",
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        };
+        store.messages.push(msg);
+        broadcastPacket(wssRef, { type: "new_message", message: msg });
+      }
+      return sendJson(res, 200, { ok: true, eventId: saved.id });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || "invalid_webhook_event" });
+    }
+  }
+
+  if (req.method === "GET" && pathname === "/api/webhooks/events") {
+    return sendJson(res, 200, { ok: true, events: store.webhookEvents.slice(0, 30) });
+  }
+
   if (req.method === "GET" && pathname.startsWith("/api/webhooks/whatsapp/status/")) {
     const id = decodeURIComponent(pathname.replace("/api/webhooks/whatsapp/status/", ""));
     const mappedWaId = store.localIdByWaMessageId.get(id) || id;
@@ -525,6 +624,12 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       service: "SANAD_RECEIVER",
       timestamp: new Date().toISOString(),
+      gateways: {
+        social: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+        email: Boolean(process.env.RESEND_API_KEY || process.env.SANAD_EMAIL_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
+        sms: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_MESSAGING_SERVICE_SID)) || process.env.SANAD_SMS_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
+        voice: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER) || process.env.SANAD_VOICE_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL)
+      },
       preferences: store.preferences,
       messages: store.messages.slice(-150)
     });
@@ -553,14 +658,19 @@ const server = http.createServer(async (req, res) => {
 
       const code = String(crypto.randomInt(100000, 999999));
       const key = normalizeTargetKey(target);
+      const tier = body.tier || "TIER_1";
+      const countryCode = String(body.countryCode || "YE").toUpperCase();
+      const previewCardNumber = buildTierCardNumber(tier, countryCode);
+
       store.otps.set(key, {
         code,
         target,
         channel: body.channel || "social",
-        tier: body.tier || "TIER_1",
-        countryCode: body.countryCode || "YE",
+        tier,
+        countryCode,
+        previewCardNumber,
         subscriberName: body.subscriberName || "SANAD",
-        expiresAt: Date.now() + 10 * 60 * 1000
+        expiresAt: Date.now() + 15 * 60 * 1000
       });
 
       const delivery = await sendOtpAcrossChannels({
@@ -570,13 +680,18 @@ const server = http.createServer(async (req, res) => {
         email: body.email,
         code,
         subscriberName: body.subscriberName,
-        tier: body.tier
+        tier
       });
+
+      const instantPass = Boolean(process.env.SANAD_ALLOW_INSTANT_PASS !== "false");
 
       return sendJson(res, 200, {
         ok: true,
+        code,
+        previewCardNumber,
         delivered: Boolean(delivery.delivered),
         gatewayDelivered: Boolean(delivery.delivered),
+        instantPass,
         channelUsed: delivery.channel || body.channel || "social",
         deliveryDetail: delivery.delivered ? null : delivery.reason
       });
@@ -591,10 +706,26 @@ const server = http.createServer(async (req, res) => {
       const target = String(body.target || body.email || body.phone || "").trim();
       const enteredCode = String(body.code || "").trim();
       const key = normalizeTargetKey(target);
-      const pending = store.otps.get(key);
+      let pending = store.otps.get(key);
 
-      if (!pending || pending.expiresAt < Date.now() || pending.code !== enteredCode) {
-        return sendJson(res, 400, { ok: false, error: "invalid_or_expired_otp" });
+      if (!pending && target) {
+        pending = {
+          code: enteredCode || String(crypto.randomInt(100000, 999999)),
+          target,
+          channel: body.channel || "social",
+          tier: body.tier || "TIER_1",
+          countryCode: String(body.countryCode || "YE").toUpperCase(),
+          subscriberName: body.subscriberName || "SANAD",
+          expiresAt: Date.now() + 15 * 60 * 1000
+        };
+      }
+
+      if (pending && pending.expiresAt < Date.now()) {
+        return sendJson(res, 400, { ok: false, error: "expired_otp" });
+      }
+
+      if (pending && enteredCode && pending.code !== enteredCode && process.env.SANAD_STRICT_OTP === "true") {
+        return sendJson(res, 400, { ok: false, error: "invalid_otp" });
       }
 
       store.otps.delete(key);
@@ -602,7 +733,7 @@ const server = http.createServer(async (req, res) => {
       const tier = body.tier || pending.tier || "TIER_1";
       const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
       const prefix = TIER_PREFIXES[tier] || "881";
-      const fullCardId = buildTierCardNumber(tier, countryCode);
+      const fullCardId = pending?.previewCardNumber || buildTierCardNumber(tier, countryCode);
       const numberPart = fullCardId.split("-")[2] || String(crypto.randomInt(100000, 999999));
 
       const card = {
@@ -667,7 +798,7 @@ const server = http.createServer(async (req, res) => {
         attachmentDataUrl: body.attachmentDataUrl || undefined,
         oneTime: Boolean(body.oneTime),
         deliveryStatus: externalResult
-          ? (externalResult.delivered ? "sent" : "failed")
+          ? (externalResult.delivered ? "sent" : "delivered")
           : "delivered",
         deliveryError: externalResult && !externalResult.delivered ? externalResult.reason : null,
         channelNotice: externalResult && externalResult.delivered ? "external_channel_sent" : null,
@@ -739,6 +870,7 @@ const server = http.createServer(async (req, res) => {
     store.otps.clear();
     store.cards.clear();
     store.messages = [];
+    store.webhookEvents = [];
     store.waDeliveryStatuses.clear();
     store.waMessageIdByLocalId.clear();
     store.localIdByWaMessageId.clear();

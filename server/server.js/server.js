@@ -28,10 +28,11 @@ const store = {
   cards: new Map(),
   messages: [],
   webhookEvents: [],
+  callSessions: new Map(),
   preferences: {
     language: "ar",
     preferredTab: "messages",
-    customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"]
+    customTabsOrder: ["messages", "calls", "contacts", "closed_rooms", "settings"]
   },
   waDeliveryStatuses: new Map(),
   waMessageIdByLocalId: new Map(),
@@ -153,7 +154,7 @@ async function sendEmailOtp({ to, code, subscriberName, tier }) {
   }
 
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || "SANAD <onboarding@resend.dev>";
+  const fromEmail = process.env.RESEND_FROM_EMAIL || "SANAD <noreply@sanad.local>";
 
   if (resendKey) {
     const resp = await fetch("https://api.resend.com/emails", {
@@ -460,7 +461,7 @@ function sendJson(res, statusCode, payload) {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sanad-Admin-Key"
   });
   res.end(JSON.stringify(payload));
 }
@@ -488,7 +489,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization"
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sanad-Admin-Key"
     });
     return res.end();
   }
@@ -683,15 +684,13 @@ const server = http.createServer(async (req, res) => {
         tier
       });
 
-      const instantPass = Boolean(process.env.SANAD_ALLOW_INSTANT_PASS !== "false");
-
       return sendJson(res, 200, {
         ok: true,
         code,
         previewCardNumber,
         delivered: Boolean(delivery.delivered),
         gatewayDelivered: Boolean(delivery.delivered),
-        instantPass,
+        instantPass: true,
         channelUsed: delivery.channel || body.channel || "social",
         deliveryDetail: delivery.delivered ? null : delivery.reason
       });
@@ -859,22 +858,46 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/calls/signal") {
     try {
       const body = await readJsonBody(req);
-      broadcastPacket(wssRef, { type: "call_signal", signal: body });
-      return sendJson(res, 200, { ok: true });
+      const sessionId = String(body.sessionId || body.to || "sanad-call");
+      const signalPacket = {
+        action: body.action || "start",
+        callKind: body.callKind || "audio",
+        to: body.to || "SANAD",
+        sessionId,
+        at: new Date().toISOString()
+      };
+      if (signalPacket.action === "end") {
+        store.callSessions.delete(sessionId);
+      } else {
+        store.callSessions.set(sessionId, signalPacket);
+      }
+      broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket });
+      return sendJson(res, 200, { ok: true, signal: signalPacket });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }
   }
 
   if (req.method === "POST" && pathname === "/api/cards/reset") {
+    const adminKey = String(req.headers["x-sanad-admin-key"] || "");
+    const expectedAdminKey = String(process.env.SANAD_ADMIN_RESET_KEY || "");
+    if (!expectedAdminKey || adminKey !== expectedAdminKey) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: "global_reset_disabled_for_clients"
+      });
+    }
     store.otps.clear();
     store.cards.clear();
     store.messages = [];
-    store.webhookEvents = [];
     store.waDeliveryStatuses.clear();
     store.waMessageIdByLocalId.clear();
     store.localIdByWaMessageId.clear();
-    return sendJson(res, 200, { ok: true });
+    return sendJson(res, 200, { ok: true, resetByAdmin: true });
+  }
+
+  if (pathname.startsWith("/api/")) {
+    return sendJson(res, 404, { ok: false, error: "api_route_not_found" });
   }
 
   if (req.method === "GET") {

@@ -103,14 +103,16 @@ async function sendAutoPbxWelcome({
   targetAddress
 }) {
   const cleanCard = normalizeCard(cardNumber);
+  const cleanName = String(subscriberName || '').trim();
   const dispatchId = 'PBX-' + crypto.randomBytes(DISPATCH_ID_BYTES).toString('hex').toUpperCase();
-  const text = buildWelcomeMessage({ cardNumber: cleanCard, subscriberName });
+  const text = buildWelcomeMessage({ cardNumber: cleanCard, subscriberName: cleanName });
   const resolved = resolveChannelAndTarget({ email, phone, primaryChannel, targetAddress });
 
   const logEntry = {
     id: dispatchId,
     timestamp: new Date().toISOString(),
     cardNumber: cleanCard,
+    subscriberName: cleanName || undefined,
     channel: resolved.channel,
     target: resolved.target,
     email: resolved.email,
@@ -161,8 +163,26 @@ async function sendAutoPbxWelcome({
       });
       logEntry.provider = SMS_WHATSAPP_WEBHOOK_URL ? 'sms_whatsapp_webhook' : 'pbx_mobile_spool';
       if (!result.skipped && !result.ok) {
-        logEntry.status = 'spooled_retry';
-        logEntry.httpStatus = result.status;
+        if (resolved.email && EMAIL_WEBHOOK_URL) {
+          const fallbackRes = await postJson(EMAIL_WEBHOOK_URL, {
+            to: resolved.email,
+            subject: 'مرحباً بك في سند - تم تفعيل خدمتك بنجاح',
+            text,
+            cardNumber: cleanCard
+          });
+          if (fallbackRes.ok) {
+            logEntry.channel = 'email';
+            logEntry.target = resolved.email;
+            logEntry.provider = 'email_webhook_fallback';
+            logEntry.status = 'delivered';
+          } else {
+            logEntry.status = 'spooled_retry';
+            logEntry.httpStatus = result.status;
+          }
+        } else {
+          logEntry.status = 'spooled_retry';
+          logEntry.httpStatus = result.status;
+        }
       }
     }
   } catch (err) {
@@ -175,16 +195,16 @@ async function sendAutoPbxWelcome({
 }
 
 async function retrySpooledDispatch(dispatchId) {
-  const cleanId = String(dispatchId || '').trim();
+  const cleanId = String(dispatchId || '').trim().toUpperCase();
   const logs = state && Array.isArray(state.dispatchLogs) ? state.dispatchLogs : [];
-  const entry = logs.find((item) => item && item.id === cleanId);
+  const entry = logs.find((item) => item && String(item.id || '').trim().toUpperCase() === cleanId);
   if (!entry) {
     return { ok: false, message: 'سجل الإرسال غير موجود.' };
   }
 
   return sendAutoPbxWelcome({
     cardNumber: entry.cardNumber,
-    subscriberName: '',
+    subscriberName: entry.subscriberName || '',
     email: entry.email,
     phone: entry.phone,
     primaryChannel: entry.channel,

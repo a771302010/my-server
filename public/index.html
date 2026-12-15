@@ -6,7 +6,7 @@
   <title>SANAD</title>
   <style>
     :root {
-      --bg: #eef2f7; --surface: #fff; --surface-2: #e4eaf2;
+      --bg: #eef2f7; --surface: #ffffff; --surface-2: #e4eaf2;
       --border: rgba(15,37,68,.15); --text: #0d1b2a; --muted: #4b6077;
       --accent: #143d6b; --accent-soft: rgba(20,61,107,.12);
       --ok: #0e7490; --ok-soft: rgba(14,116,144,.14);
@@ -23,7 +23,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--bg); color: var(--text);
-      font-family: var(--font); font-size: 15px; padding-bottom: 84px;
+      font-family: var(--font); font-size: 15px; padding-bottom: 86px;
     }
     .wrap { max-width: 760px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .top {
@@ -51,20 +51,23 @@
       font-family: var(--font); font-size: 14px; border-radius: 10px; padding: 8px 11px;
     }
     input, select, button { min-height: 40px; }
-    input, select, textarea { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); outline: none; }
+    input, select, textarea {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); outline: none;
+    }
     textarea.msg-box {
-      min-height: 56px; max-height: 160px; resize: vertical; line-height: 1.5;
+      min-height: 60px; max-height: 170px; resize: vertical; line-height: 1.55;
       border-radius: 14px; padding: 10px 13px; font-size: 15px;
     }
     button { border: none; font-weight: 800; cursor: pointer; position: relative; }
-    .pri { background: var(--accent); color: #fff; }
+    .pri { background: var(--accent); color: #ffffff; }
     .sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .err { background: rgba(185,28,28,.14); color: var(--err); }
     .mini { min-height: 32px; padding: 4px 9px; font-size: 12px; border-radius: 8px; }
     .upd-badge {
       position: absolute; top: -5px; inset-inline-end: -5px;
       min-width: 16px; height: 16px; border-radius: 999px;
-      background: var(--green); color: #fff; font-size: 10px; font-weight: 900;
+      background: var(--green); color: #ffffff; font-size: 10px; font-weight: 900;
       display: inline-flex; align-items: center; justify-content: center; padding: 0 4px;
     }
     .muted { color: var(--muted); font-size: 13px; line-height: 1.55; }
@@ -76,15 +79,15 @@
     .tier-card.sel { border-color: var(--accent); background: var(--accent-soft); }
     .sub-toggle {
       width: 100%; display: flex; justify-content: space-between; align-items: center;
-      background: var(--accent); color: #fff; padding: 11px 14px; border-radius: 12px; font-size: 15px;
+      background: var(--accent); color: #ffffff; padding: 11px 14px; border-radius: 12px; font-size: 15px;
     }
     .pinned { border-inline-start: 4px solid var(--accent); }
     .list { display: flex; flex-direction: column; gap: 6px; max-height: 290px; overflow-y: auto; }
-    .led { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; color: #fff; font-weight: 900; }
+    .led { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; color: #ffffff; font-weight: 900; }
     .on-btn { background: var(--green); }
     .off-btn { background: var(--red); }
     audio { width: 100%; height: 34px; margin-top: 4px; }
-    video { width: 100%; max-height: 220px; border-radius: 10px; background: #000; object-fit: cover; }
+    video { width: 100%; max-height: 220px; border-radius: 10px; background: #000000; object-fit: cover; }
     .dock {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
       background: var(--surface); border-top: 1px solid var(--border); padding: 6px 10px;
@@ -94,7 +97,7 @@
       flex: 1; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
       font-size: 12px; padding: 6px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px;
     }
-    .tab.act { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .tab.act { background: var(--accent); color: #ffffff; border-color: var(--accent); }
     .toast {
       position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
       background: var(--surface); border: 1px solid var(--accent); padding: 6px 14px;
@@ -122,7 +125,7 @@
   <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v8_state";
+    const KEY = "sanad_v9_state";
     const SUPPORT_NUMBER = "88888888";
 
     const TABS = [
@@ -222,6 +225,7 @@
 
     let ws = null, wsTimer = null, stream = null, audio = null, recorder = null, recChunks = [], failStreak = 0;
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    const jsStr = (v) => "'" + String(v ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
     const tr = (ar, en) => (S.lang === "en" ? en : ar);
 
     function cleanSanadCode(raw = "") {
@@ -250,6 +254,12 @@
         el.textContent = msg; el.style.display = "block";
         clearTimeout(tip._t); tip._t = setTimeout(() => { el.style.display = "none"; }, 2800);
       } catch (_) {}
+    }
+
+    function normalizeRadio(rd) {
+      const tracks = Array.isArray(rd?.tracks) && rd.tracks.length ? rd.tracks : DEFAULT_RADIO_TRACKS;
+      const idx = Math.max(0, Number(rd?.activeIndex || 0)) % tracks.length;
+      return { live: rd?.live !== undefined ? Boolean(rd.live) : true, activeIndex: idx, tracks };
     }
 
     function save() {
@@ -460,12 +470,6 @@
       save();
       regWs();
       render();
-    }
-
-    function normalizeRadio(rd) {
-      const tracks = Array.isArray(rd?.tracks) && rd.tracks.length ? rd.tracks : DEFAULT_RADIO_TRACKS;
-      const idx = Math.max(0, Number(rd?.activeIndex || 0)) % tracks.length;
-      return { live: rd?.live !== undefined ? Boolean(rd.live) : true, activeIndex: idx, tracks };
     }
 
     async function checkAndInstallUpdate(notifyAlways = false) {
@@ -930,10 +934,10 @@
               ${m.starred ? `<span class="pill">★</span>` : ""}
             </div>
             <div class="row" style="gap:4px;">
-              <button type="button" class="sec mini" onclick="toggleStarMsg('${esc(m.id)}')">★</button>
-              <button type="button" class="sec mini" onclick="togglePinMsg('${esc(m.id)}')">📌</button>
-              <button type="button" class="sec mini" onclick="forwardMsg('${esc(m.id)}')">↪</button>
-              <button type="button" class="err mini" onclick="deleteMsg('${esc(m.id)}')">🗑</button>
+              <button type="button" class="sec mini" onclick="toggleStarMsg(${jsStr(m.id)})">★</button>
+              <button type="button" class="sec mini" onclick="togglePinMsg(${jsStr(m.id)})">📌</button>
+              <button type="button" class="sec mini" onclick="forwardMsg(${jsStr(m.id)})">↪</button>
+              <button type="button" class="err mini" onclick="deleteMsg(${jsStr(m.id)})">🗑</button>
             </div>
           </div>
           <div style="white-space:pre-wrap;margin-top:4px;">${esc(m.text)}</div>
@@ -986,7 +990,7 @@
 
       try {
         dockEl.innerHTML = TABS.map((x) =>
-          `<button type="button" class="tab ${S.tab === x.id ? "act" : ""}" onclick="S.tab='${x.id}';render();">
+          `<button type="button" class="tab ${S.tab === x.id ? "act" : ""}" onclick="S.tab=${jsStr(x.id)};render();">
             <span>${x.icon}</span>
             <span>${esc(tr(x.ar, x.en))}</span>
           </button>`
@@ -1059,7 +1063,7 @@
                 <input id="rmSecInp" type="password" value="${esc(S.roomUnlockCode)}" placeholder="${esc(tr("رمز الدخول", "Passkey"))}" style="flex:1;" />
                 <button type="button" class="pri" onclick="S.roomUnlockCode=document.getElementById('rmSecInp').value;unlockOrCreateClosedRoom(document.getElementById('rmCodeInp').value, document.getElementById('rmSecInp').value);">${esc(tr("دخول / تفعيل", "Unlock / Enter"))}</button>
               </div>
-              <div class="row">${S.closedRooms.map((r) => `<button type="button" class="${r.code===S.activeClosedRoom?"pri":"sec"}" onclick="S.activeClosedRoom=${JSON.stringify(r.code)};save();regWs();render();">${esc(r.code)}</button>`).join("")}</div>
+              <div class="row">${S.closedRooms.map((r) => `<button type="button" class="${r.code===S.activeClosedRoom?"pri":"sec"}" onclick="S.activeClosedRoom=${jsStr(r.code)};save();regWs();render();">${esc(r.code)}</button>`).join("")}</div>
               ${unlocked ? `
                 <div class="list">${renderMsgList(list, tr("لا توجد رسائل في الغرفة المغلقة بعد", "No messages in this closed room yet"))}</div>
                 <div style="display:flex;flex-direction:column;gap:8px;">
@@ -1091,7 +1095,7 @@
               <div class="box" style="display:flex;flex-direction:column;gap:8px;">
                 <div class="list" style="max-height:220px;">
                   ${TIERS.map((t) => `
-                    <div class="tier-card ${S.tier===t.key?"sel":""}" onclick="S.tier='${t.key}';save();render();">
+                    <div class="tier-card ${S.tier===t.key?"sel":""}" onclick="S.tier=${jsStr(t.key)};save();render();">
                       <div>
                         <strong>${esc(tr(t.arName, t.enName))}</strong> <span class="pill">${esc(t.pfx)}</span>
                         <div class="muted">${esc(tr(t.arNote, t.enNote))}</div>
@@ -1126,8 +1130,8 @@
                   <span class="muted">${esc(n.name || "")} ${n.role==="receive_only" ? `(${esc(tr("استقبال فقط","Receive only"))})` : ""}</span>
                 </div>
                 <div class="row">
-                  ${n.code !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber('${esc(n.code)}')">${esc(tr("تشغيل الرقم", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
-                  <button type="button" class="sec mini" onclick="saveToPhoneContacts('${esc(n.code)}')">${esc(tr("حفظ بالجوال", "Save to Phone"))}</button>
+                  ${n.code !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber(${jsStr(n.code)})">${esc(tr("تشغيل الرقم", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
+                  <button type="button" class="sec mini" onclick="saveToPhoneContacts(${jsStr(n.code)})">${esc(tr("حفظ بالجوال", "Save to Phone"))}</button>
                 </div>
               </div>`).join("") || `<div class="muted">${esc(tr("اضغط على «تفعيل الاشتراك» بالأعلى لإصدار رقمك الأول", "Tap 'Activate Subscription' above to issue your number"))}</div>`}</div>`;
         } else if (S.setSection === "telecom") {
@@ -1154,7 +1158,7 @@
             <div class="list">${S.closedRooms.map((r) => `
               <div class="box row" style="justify-content:space-between;">
                 <strong>${esc(r.code)}</strong>
-                <button type="button" class="sec mini" onclick="S.activeClosedRoom=${JSON.stringify(r.code)};S.tab='room';save();render();">${esc(tr("فتح", "Open"))}</button>
+                <button type="button" class="sec mini" onclick="S.activeClosedRoom=${jsStr(r.code)};S.tab='room';save();render();">${esc(tr("فتح", "Open"))}</button>
               </div>`).join("")}</div>`;
         } else if (S.setSection === "groups") {
           sectionHtml = `
@@ -1177,8 +1181,8 @@
               <div class="row" style="justify-content:space-between;">
                 <span class="pill">${SUPPORT_NUMBER}</span>
                 <div class="row">
-                  <button type="button" class="pri mini" onclick="S.peer88='${SUPPORT_NUMBER}';S.tab='msg';save();render();">${esc(tr("مراسلة الدعم", "Message Support"))}</button>
-                  <button type="button" class="sec mini" onclick="S.peer88='${SUPPORT_NUMBER}';S.tab='call';save();render();">${esc(tr("فتح السنترال", "Open PBX"))}</button>
+                  <button type="button" class="pri mini" onclick="S.peer88=${jsStr(SUPPORT_NUMBER)};S.tab='msg';save();render();">${esc(tr("مراسلة الدعم", "Message Support"))}</button>
+                  <button type="button" class="sec mini" onclick="S.peer88=${jsStr(SUPPORT_NUMBER)};S.tab='call';save();render();">${esc(tr("فتح السنترال", "Open PBX"))}</button>
                 </div>
               </div>
               <div class="muted">${esc(tr("الرقم 88888888 مخصص لخدمة العملاء والسنترال داخل منظومة SANAD.", "88888888 is the dedicated customer support and PBX line on SANAD."))}</div>
@@ -1187,10 +1191,10 @@
           sectionHtml = `
             <div class="box" style="display:flex;flex-direction:column;gap:8px;">
               <strong>${esc(tr("النشرة الإرشادية الكاملة — SANAD", "Complete Prescribing & Usage Guide — SANAD"))}</strong>
-              <div class="muted">${esc(tr("1. تفعيل الاشتراك وحفظ الأرقام: افتح قسم «تفعيل الاشتراك» لاختيار فئة البطاقة (من VIP 8888 حتى الفئة الأساسية) واستلام الكود على البريد، ثم احفظ الرقم مباشرة في جهات اتصال الجوال أو استورده بزر «من الأسماء».", "1. Subscription & Phone Contacts: Open 'Activate Subscription' to pick a card tier (VIP 8888 to Standard), receive your email code, save directly to phone contacts, or import via 'Contacts'.")))}</div>
-              <div class="muted">${esc(tr("2. أرقام شركات الاتصالات: تُفعّل كحساب استقبال فقط ليصله رمز التفعيل بالبريد ويستقبل داخل القنوات والمجموعات دون إرسال مباشر أو مكالمات صادرة.", "2. Carrier Numbers: Activated in receive-only mode with email verification for channels and groups without outgoing direct messages or calls."))}</div>
-              <div class="muted">${esc(tr("3. الغرف المغلقة: تعمل بكود غرفة ورمز دخول سري لحماية خصوصية الأعضاء والمحادثات والملفات الصوتية والمرفقات داخل الغرفة.", "3. Closed Rooms: Protected by room code and passkey so only authorized members can unlock and exchange messages, voice notes, and files."))}</div>
-              <div class="muted">${esc(tr("4. راديو سَنَد والدعم والسنترال: يعمل راديو سَنَد — البث المباشر بحلقة متكررة تلقائية مع إبقاء التحديثات محفوظة حتى بدون نت، والرقم 88888888 مخصص للدعم والسنترال.", "4. SANAD Radio, Support & PBX: SANAD Radio streams in a continuous loop with offline-safe local update storage; 88888888 serves customer care and PBX."))}</div>
+              <div class="muted">${esc(tr("1. تفعيل الاشتراك وحفظ الأرقام: افتح قسم «تفعيل الاشتراك» لاختيار فئة البطاقة واستلام الكود على البريد، ثم احفظ الرقم في الجوال أو استورده بزر «من الأسماء».", "1. Subscription & Phone Contacts: Open 'Activate Subscription' to pick a card tier, receive your email code, save to phone contacts, or import via 'Contacts'."))}</div>
+              <div class="muted">${esc(tr("2. أرقام شركات الاتصالات: تُفعّل كحساب استقبال فقط ليصله التفعيل بالبريد ويستقبل داخل القنوات والمجموعات.", "2. Carrier Numbers: Activated in receive-only mode with email verification for channels and groups."))}</div>
+              <div class="muted">${esc(tr("3. الغرف المغلقة: تعمل بكود غرفة ورمز دخول سري لحماية خصوصية الأعضاء والمحادثات.", "3. Closed Rooms: Protected by room code and passkey for members and messages."))}</div>
+              <div class="muted">${esc(tr("4. راديو سَنَد والدعم والسنترال: يعمل راديو سَنَد بحلقة متكررة تلقائية والرقم 88888888 مخصص للدعم والسنترال.", "4. SANAD Radio, Support & PBX: SANAD Radio streams in a continuous loop; 88888888 serves customer care and PBX."))}</div>
             </div>`;
         }
 

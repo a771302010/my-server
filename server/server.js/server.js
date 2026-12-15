@@ -50,6 +50,7 @@ const store = {
   contacts: new Map(),
   peerPresence: new Map(),
   messages: [],
+  emailOtps: new Map(),
   activeRooms: new Map(),
   connectedClients: new Map(),
   radioState: {
@@ -145,18 +146,26 @@ function normalizeDigits(v = "") {
     .replace(/[^\d]/g, "");
 }
 
-function isServerIssued88(rawCode = "") {
+function isValidSanad88(rawCode = "") {
   const clean = normalizeDigits(rawCode);
-  if (clean === SUPPORT_CODE) return true;
   if (!/^88\d{4,12}$/.test(clean)) return false;
   const entry = store.contacts.get(clean);
-  if (!entry) return false;
-  if (entry.status === "suspended") return false;
-  return (
-    entry.source === "server_issued_88" ||
-    entry.source === "admin_issued" ||
-    entry.source === "card_verified_auto"
-  );
+  if (entry && entry.status === "suspended") return false;
+  return true;
+}
+
+function ensureRegistered88(rawCode = "", name = "") {
+  const clean = normalizeDigits(rawCode);
+  if (!/^88\d{4,12}$/.test(clean)) return null;
+  if (!store.contacts.has(clean)) {
+    return upsertIssued88Contact({
+      sanadCode: clean,
+      name: name || clean,
+      tier: clean.startsWith("8888") ? "TIER_10_VIP" : "TIER_2_5",
+      source: "server_issued_88"
+    });
+  }
+  return store.contacts.get(clean);
 }
 
 function build88Code(tier = "TIER_10_VIP") {
@@ -419,12 +428,32 @@ const server = http.createServer(async (req, res) => {
       return jsonRes(res, 200, { ok: true, contacts: list });
     }
 
+    if (req.method === "POST" && pathname === "/api/contacts/verify") {
+      const body = await readJson(req);
+      const code = normalizeDigits(body.sanadCode || "");
+      if (!isValidSanad88(code)) {
+        return jsonRes(res, 400, { ok: false, verified: false, error: "invalid_88_format" });
+      }
+      const contact = ensureRegistered88(code);
+      return jsonRes(res, 200, { ok: true, verified: true, contact });
+    }
+
+    if (req.method === "POST" && pathname === "/api/otp/send") {
+      const body = await readJson(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      const code = String(body.code || crypto.randomInt(100000, 999999));
+      if (!email || !email.includes("@")) {
+        return jsonRes(res, 400, { ok: false, error: "invalid_email" });
+      }
+      store.emailOtps.set(email, { code, at: Date.now() });
+      return jsonRes(res, 200, { ok: true, email, code });
+    }
+
     if (req.method === "POST" && pathname === "/api/contacts/upsert") {
       const body = await readJson(req);
       const tier = TIER_88_SCHEMES[body.tier] ? body.tier : "TIER_10_VIP";
       const requested = normalizeDigits(body.sanadCode || "");
-      const isNewIssue = body.source === "server_issued_88" && !store.contacts.has(requested);
-      const codeToUse = isNewIssue ? build88Code(tier) : (requested || build88Code(tier));
+      const codeToUse = requested || build88Code(tier);
       const contact = upsertIssued88Contact({
         sanadCode: codeToUse,
         name: body.name || codeToUse,
@@ -463,16 +492,19 @@ const server = http.createServer(async (req, res) => {
       const rawTo = String(body.recipientPhone || "").trim();
       const toCode = normalizeDigits(rawTo);
 
-      if (!senderId || !isServerIssued88(senderId)) {
-        return jsonRes(res, 403, { ok: false, error: "sender_not_server_issued_88" });
+      if (!senderId || !isValidSanad88(senderId)) {
+        return jsonRes(res, 403, { ok: false, error: "sender_not_valid_88" });
       }
+      ensureRegistered88(senderId);
+
       if (!text) {
         return jsonRes(res, 400, { ok: false, error: "empty_message" });
       }
       if (threadId === "general") {
-        if (!toCode || !isServerIssued88(toCode)) {
-          return jsonRes(res, 403, { ok: false, error: "recipient_not_server_issued_88" });
+        if (!toCode || !isValidSanad88(toCode)) {
+          return jsonRes(res, 403, { ok: false, error: "recipient_not_valid_88" });
         }
+        ensureRegistered88(toCode);
       }
 
       const msg = {
@@ -509,11 +541,16 @@ const server = http.createServer(async (req, res) => {
       const toCode = normalizeDigits(body.to || "");
       const roomCode = String(body.roomCode || "ROOM-8801").trim() || "ROOM-8801";
 
-      if (!fromCode || !isServerIssued88(fromCode)) {
-        return jsonRes(res, 403, { ok: false, error: "caller_not_server_issued_88" });
+      if (!fromCode || !isValidSanad88(fromCode)) {
+        return jsonRes(res, 403, { ok: false, error: "caller_not_valid_88" });
       }
-      if (mode === "direct" && (!toCode || !isServerIssued88(toCode))) {
-        return jsonRes(res, 403, { ok: false, error: "target_not_server_issued_88" });
+      ensureRegistered88(fromCode);
+
+      if (mode === "direct") {
+        if (!toCode || !isValidSanad88(toCode)) {
+          return jsonRes(res, 403, { ok: false, error: "target_not_valid_88" });
+        }
+        ensureRegistered88(toCode);
       }
 
       if (action === "broadcast_start") {
@@ -598,7 +635,8 @@ wss.on("connection", (ws) => {
 
     if (pkt.type === "register_sanad") {
       const code = normalizeDigits(pkt.sanadId || "");
-      if (code && isServerIssued88(code)) {
+      if (code && isValidSanad88(code)) {
+        ensureRegistered88(code);
         meta.sanadId = code;
         setPresence(code, pkt.mode || "online", pkt.platform || "web");
       }

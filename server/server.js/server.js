@@ -93,7 +93,9 @@ function ensureStorageDirs() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(ADMIN_DIR)) fs.mkdirSync(ADMIN_DIR, { recursive: true });
-  } catch (_) {}
+  } catch (err) {
+    console.error("Failed to create storage directories:", err.message);
+  }
 }
 
 function saveStoreToDisk() {
@@ -112,8 +114,12 @@ function saveStoreToDisk() {
       waMessageIdByLocalId: Array.from(store.waMessageIdByLocalId.entries()),
       localIdByWaMessageId: Array.from(store.localIdByWaMessageId.entries())
     };
-    fs.writeFileSync(DATA_FILE, JSON.stringify(snapshot, null, 2), "utf8");
-  } catch (_) {}
+    const tmpFile = `${DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(snapshot, null, 2), "utf8");
+    fs.renameSync(tmpFile, DATA_FILE);
+  } catch (err) {
+    console.error("Failed to save store snapshot:", err.message);
+  }
 }
 
 function loadStoreFromDisk() {
@@ -147,7 +153,9 @@ function loadStoreFromDisk() {
     if (Array.isArray(raw.waDeliveryStatuses)) store.waDeliveryStatuses = new Map(raw.waDeliveryStatuses);
     if (Array.isArray(raw.waMessageIdByLocalId)) store.waMessageIdByLocalId = new Map(raw.waMessageIdByLocalId);
     if (Array.isArray(raw.localIdByWaMessageId)) store.localIdByWaMessageId = new Map(raw.localIdByWaMessageId);
-  } catch (_) {}
+  } catch (err) {
+    console.error("Failed to load store snapshot:", err.message);
+  }
 }
 
 function readRadioCatalog() {
@@ -210,9 +218,13 @@ function readRadioCatalog() {
       })
     : audioFiles;
 
+  const safeActiveIndex = tracks.length > 0
+    ? Math.max(0, Number(store.radioState.activeIndex || 0)) % tracks.length
+    : 0;
+
   return {
     live: Boolean(store.radioState.live),
-    activeIndex: Math.max(0, Number(store.radioState.activeIndex || 0)),
+    activeIndex: safeActiveIndex,
     updatedAt: store.radioState.updatedAt,
     playlistUrl: fs.existsSync(playlistPath) ? "/radio/playlist.json" : null,
     tracks,
@@ -573,9 +585,9 @@ function renderBuiltInAdminHtml() {
       </div>
       <div class="row">
         <input id="adminKeyInp" type="password" placeholder="مفتاح الإدارة (Admin Key)" />
-        <button id="loginBtn">دخول وتحديث</button>
-        <button class="sec" id="exportJsonBtn">تقرير JSON</button>
-        <button class="sec" id="exportCsvBtn">تقرير CSV</button>
+        <button id="loginBtn" type="button">دخول وتحديث</button>
+        <button class="sec" id="exportJsonBtn" type="button">تقرير JSON</button>
+        <button class="sec" id="exportCsvBtn" type="button">تقرير CSV</button>
       </div>
     </div>
 
@@ -585,9 +597,9 @@ function renderBuiltInAdminHtml() {
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <strong>مراقبة وتشغيل راديو سَنَد من مجلد public/radio</strong>
         <div class="row">
-          <button id="radioStartBtn">بدء بث الراديو</button>
-          <button class="warn" id="radioStopBtn">إيقاف البث</button>
-          <a class="sec" href="/client/sanad-radio-widget.html" target="_blank" style="padding:8px 11px;border-radius:9px;text-decoration:none;color:#f1f5f9">فتح ودجت الراديو</a>
+          <button id="radioStartBtn" type="button">بدء بث الراديو</button>
+          <button class="warn" id="radioStopBtn" type="button">إيقاف البث</button>
+          <a class="sec" href="/client/sanad-radio-widget.html" target="_blank" rel="noopener noreferrer" style="padding:8px 11px;border-radius:9px;text-decoration:none;color:#f1f5f9">فتح ودجت الراديو</a>
         </div>
       </div>
       <div id="radioStatusInfo" style="font-size:12.5px;color:#cbd5e1"></div>
@@ -610,7 +622,7 @@ function renderBuiltInAdminHtml() {
           <option value="TIER_5">TIER_5 (SP)</option>
           <option value="TIER_10_VIP">TIER_10_VIP (SV)</option>
         </select>
-        <button id="issueCardBtn">إصدار وتفعيل حساب</button>
+        <button id="issueCardBtn" type="button">إصدار وتفعيل حساب</button>
       </div>
       <div style="overflow:auto">
         <table>
@@ -633,8 +645,8 @@ function renderBuiltInAdminHtml() {
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
         <strong>المعاينة والدخول التلقائي إلى شاشة العملاء</strong>
         <div class="row">
-          <button class="sec" id="openClientTabBtn">فتح شاشة العميل في تبويب جديد</button>
-          <button class="sec" id="reloadPreviewBtn">تحديث المعاينة</button>
+          <button class="sec" id="openClientTabBtn" type="button">فتح شاشة العميل في تبويب جديد</button>
+          <button class="sec" id="reloadPreviewBtn" type="button">تحديث المعاينة</button>
         </div>
       </div>
       <iframe id="clientPreviewFrame" class="preview-frame" src="/"></iframe>
@@ -651,18 +663,31 @@ function renderBuiltInAdminHtml() {
     keyInp.value = sessionStorage.getItem("sanad_admin_key") || "SANAD-ADMIN-2026";
     let lastData = null;
 
-    function headers() {
-      return { "Content-Type": "application/json", "X-Sanad-Admin-Key": keyInp.value.trim() };
+    function adminHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "X-Sanad-Admin-Key": keyInp.value.trim()
+      };
+    }
+
+    function makeCell(text) {
+      const td = document.createElement("td");
+      td.textContent = text == null ? "" : String(text);
+      return td;
     }
 
     function renderRadioBox(radio) {
       const tracks = (radio && radio.tracks) || [];
-      const idx = Math.max(0, Math.min(Number(radio?.activeIndex || 0), Math.max(0, tracks.length - 1)));
+      const idx = tracks.length
+        ? Math.max(0, Number(radio?.activeIndex || 0)) % tracks.length
+        : 0;
       const current = tracks[idx] || null;
-      document.getElementById("radioStatusInfo").innerHTML =
-        "الحالة: <strong>" + (radio?.live ? "بث مباشر نشط" : "جاهز للبث") + "</strong> | " +
-        "عدد المقاطع في public/radio: <strong>" + tracks.length + "</strong> | " +
-        "المقطع الحالي: <strong>" + (current ? current.title + " (" + current.url + ")" : "لا يوجد مقطع") + "</strong>";
+      const infoEl = document.getElementById("radioStatusInfo");
+      infoEl.textContent =
+        "الحالة: " + (radio?.live ? "بث مباشر نشط" : "جاهز للبث") +
+        " | عدد المقاطع في public/radio: " + tracks.length +
+        " | المقطع الحالي: " + (current ? current.title + " (" + current.url + ")" : "لا يوجد مقطع");
+
       const audioEl = document.getElementById("adminRadioPlayer");
       if (current && current.url && audioEl.getAttribute("src") !== current.url) {
         audioEl.src = current.url;
@@ -674,9 +699,20 @@ function renderBuiltInAdminHtml() {
       }
     }
 
+    async function setRadioLive(live, activeIndex) {
+      const payload = { live: Boolean(live) };
+      if (typeof activeIndex === "number") payload.activeIndex = activeIndex;
+      await fetch("/api/radio/state", {
+        method: "POST",
+        headers: adminHeaders(),
+        body: JSON.stringify(payload)
+      });
+      await loadAdminDashboard();
+    }
+
     async function loadAdminDashboard() {
       sessionStorage.setItem("sanad_admin_key", keyInp.value.trim());
-      const res = await fetch("/api/admin/overview", { headers: headers() });
+      const res = await fetch("/api/admin/overview", { headers: adminHeaders() });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
         alert("تحقق من مفتاح الإدارة");
@@ -686,7 +722,9 @@ function renderBuiltInAdminHtml() {
       renderRadioBox(data.radio);
 
       const s = data.summary || {};
-      document.getElementById("kpiGrid").innerHTML = [
+      const kpiGrid = document.getElementById("kpiGrid");
+      kpiGrid.textContent = "";
+      [
         ["إجمالي العملاء", s.totalClients || 0],
         ["المتواجدون الآن", s.onlineNowCount || 0],
         ["الحسابات النشطة", s.activeClients || 0],
@@ -695,86 +733,114 @@ function renderBuiltInAdminHtml() {
         ["الغرف النشطة", s.activeRoomsCount || 0],
         ["المكالمات الجارية", s.activeCallsCount || 0],
         ["أحداث Webhook", s.webhookEventsCount || 0]
-      ].map(([k, v]) => '<div class="kpi"><div>' + k + '</div><div class="v">' + v + '</div></div>').join("");
+      ].forEach(([k, v]) => {
+        const card = document.createElement("div");
+        card.className = "kpi";
+        const lbl = document.createElement("div");
+        lbl.textContent = k;
+        const val = document.createElement("div");
+        val.className = "v";
+        val.textContent = String(v);
+        card.append(lbl, val);
+        kpiGrid.appendChild(card);
+      });
 
       const q = (document.getElementById("searchClientInp").value || "").trim().toLowerCase();
-      const rows = (data.clients || []).filter(c =>
-        !q || [c.sanadCode, c.name, c.phone, c.email, c.tier].some(x => String(x || "").toLowerCase().includes(q))
+      const rows = (data.clients || []).filter((c) =>
+        !q || [c.sanadCode, c.name, c.phone, c.email, c.tier].some((x) => String(x || "").toLowerCase().includes(q))
       );
 
-      document.getElementById("clientsTbody").innerHTML = rows.map(c => \`
-        <tr>
-          <td><strong>\${c.sanadCode}</strong></td>
-          <td>\${c.name || ""}</td>
-          <td>\${c.phone || ""} \${c.email ? "• " + c.email : ""}</td>
-          <td>\${c.tier || ""}</td>
-          <td>\${c.status || "active"}</td>
-          <td>
-            <button class="sec" onclick="previewClient('\${encodeURIComponent(c.sanadCode)}')">معاينة ودخول</button>
-            <button class="warn" onclick="toggleClientStatus('\${encodeURIComponent(c.sanadCode)}','\${c.status === "suspended" ? "active" : "suspended"}')">\${c.status === "suspended" ? "تفعيل" : "إيقاف"}</button>
-            <button class="err" onclick="deleteClient('\${encodeURIComponent(c.sanadCode)}')">حذف</button>
-          </td>
-        </tr>
-      \`).join("") || '<tr><td colspan="6">لا توجد حسابات مسجلة بعد</td></tr>';
+      const tbody = document.getElementById("clientsTbody");
+      tbody.textContent = "";
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = makeCell("لا توجد حسابات مسجلة بعد");
+        td.colSpan = 6;
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      } else {
+        rows.forEach((c) => {
+          const tr = document.createElement("tr");
+          const codeTd = makeCell(c.sanadCode);
+          codeTd.style.fontWeight = "700";
+          const contactLabel = [c.phone || "", c.email || ""].filter(Boolean).join(" • ");
+          tr.append(
+            codeTd,
+            makeCell(c.name || ""),
+            makeCell(contactLabel),
+            makeCell(c.tier || ""),
+            makeCell(c.status || "active")
+          );
 
-      document.getElementById("liveSummaryBox").innerHTML =
-        "<div><strong>المتواجدون الآن:</strong> " + ((data.onlineClients || []).map(o => (o.name || o.socketId) + " [" + o.role + "]").join(" ، ") || "لا يوجد متصلون حالياً") + "</div>" +
-        "<div style='margin-top:6px'><strong>البوابات:</strong> " + JSON.stringify(data.gateways || {}) + "</div>" +
-        "<div style='margin-top:6px'><strong>آخر العمليات الإدارية:</strong> " + ((data.auditLogs || []).slice(0, 5).map(a => a.action + " (" + new Date(a.at).toLocaleTimeString() + ")").join(" | ") || "لا يوجد") + "</div>";
+          const actTd = document.createElement("td");
+          const previewBtn = document.createElement("button");
+          previewBtn.type = "button";
+          previewBtn.className = "sec";
+          previewBtn.textContent = "معاينة ودخول";
+          previewBtn.onclick = () => {
+            document.getElementById("clientPreviewFrame").src =
+              "/?previewClient=" + encodeURIComponent(c.sanadCode) + "&adminPreview=1";
+          };
+
+          const statusBtn = document.createElement("button");
+          statusBtn.type = "button";
+          statusBtn.className = "warn";
+          const isSuspended = c.status === "suspended";
+          statusBtn.textContent = isSuspended ? "تفعيل" : "إيقاف";
+          statusBtn.onclick = async () => {
+            await fetch("/api/admin/clients/status", {
+              method: "POST",
+              headers: adminHeaders(),
+              body: JSON.stringify({ sanadCode: c.sanadCode, status: isSuspended ? "active" : "suspended" })
+            });
+            await loadAdminDashboard();
+          };
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "err";
+          delBtn.textContent = "حذف";
+          delBtn.onclick = async () => {
+            await fetch("/api/admin/clients/delete", {
+              method: "POST",
+              headers: adminHeaders(),
+              body: JSON.stringify({ sanadCode: c.sanadCode })
+            });
+            await loadAdminDashboard();
+          };
+
+          actTd.append(previewBtn, " ", statusBtn, " ", delBtn);
+          tr.appendChild(actTd);
+          tbody.appendChild(tr);
+        });
+      }
+
+      const summaryBox = document.getElementById("liveSummaryBox");
+      summaryBox.textContent = "";
+      const onlineLine = document.createElement("div");
+      onlineLine.textContent =
+        "المتواجدون الآن: " +
+        ((data.onlineClients || []).map((o) => (o.name || o.socketId) + " [" + o.role + "]").join(" ، ") || "لا يوجد متصلون حالياً");
+      const gwLine = document.createElement("div");
+      gwLine.style.marginTop = "6px";
+      gwLine.textContent = "البوابات: " + JSON.stringify(data.gateways || {});
+      const auditLine = document.createElement("div");
+      auditLine.style.marginTop = "6px";
+      auditLine.textContent =
+        "آخر العمليات الإدارية: " +
+        ((data.auditLogs || []).slice(0, 5).map((a) => a.action + " (" + new Date(a.at).toLocaleTimeString() + ")").join(" | ") || "لا يوجد");
+      summaryBox.append(onlineLine, gwLine, auditLine);
     }
 
-    document.getElementById("radioStartBtn").addEventListener("click", async () => {
-      await fetch("/api/radio/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ live: true })
-      });
-      loadAdminDashboard();
-    });
-
-    document.getElementById("radioStopBtn").addEventListener("click", async () => {
-      await fetch("/api/radio/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ live: false })
-      });
-      loadAdminDashboard();
-    });
+    document.getElementById("radioStartBtn").addEventListener("click", () => setRadioLive(true));
+    document.getElementById("radioStopBtn").addEventListener("click", () => setRadioLive(false));
 
     document.getElementById("adminRadioPlayer").addEventListener("ended", async () => {
       const tracks = lastData?.radio?.tracks || [];
       if (!tracks.length) return;
       const nextIdx = ((Number(lastData?.radio?.activeIndex || 0)) + 1) % tracks.length;
-      await fetch("/api/radio/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ live: Boolean(lastData?.radio?.live), activeIndex: nextIdx })
-      });
-      loadAdminDashboard();
+      await setRadioLive(Boolean(lastData?.radio?.live), nextIdx);
     });
-
-    window.previewClient = function(code) {
-      const url = "/?previewClient=" + code + "&adminPreview=1";
-      document.getElementById("clientPreviewFrame").src = url;
-    };
-
-    window.toggleClientStatus = async function(code, nextStatus) {
-      await fetch("/api/admin/clients/status", {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({ sanadCode: decodeURIComponent(code), status: nextStatus })
-      });
-      loadAdminDashboard();
-    };
-
-    window.deleteClient = async function(code) {
-      await fetch("/api/admin/clients/delete", {
-        method: "POST",
-        headers: headers(),
-        body: JSON.stringify({ sanadCode: decodeURIComponent(code) })
-      });
-      loadAdminDashboard();
-    };
 
     document.getElementById("issueCardBtn").addEventListener("click", async () => {
       const name = document.getElementById("newNameInp").value.trim();
@@ -783,7 +849,7 @@ function renderBuiltInAdminHtml() {
       const tier = document.getElementById("newTierSel").value;
       const res = await fetch("/api/admin/clients/create", {
         method: "POST",
-        headers: headers(),
+        headers: adminHeaders(),
         body: JSON.stringify({ name, phone, email, tier })
       });
       const out = await res.json().catch(() => ({}));
@@ -791,9 +857,10 @@ function renderBuiltInAdminHtml() {
         document.getElementById("newNameInp").value = "";
         document.getElementById("newPhoneInp").value = "";
         document.getElementById("newEmailInp").value = "";
-        window.previewClient(encodeURIComponent(out.client.sanadCode));
+        document.getElementById("clientPreviewFrame").src =
+          "/?previewClient=" + encodeURIComponent(out.client.sanadCode) + "&adminPreview=1";
       }
-      loadAdminDashboard();
+      await loadAdminDashboard();
     });
 
     document.getElementById("loginBtn").addEventListener("click", loadAdminDashboard);
@@ -814,7 +881,7 @@ function renderBuiltInAdminHtml() {
       a.click();
     });
     document.getElementById("exportCsvBtn").addEventListener("click", async () => {
-      const res = await fetch("/api/admin/reports/export?format=csv", { headers: headers() });
+      const res = await fetch("/api/admin/reports/export?format=csv", { headers: adminHeaders() });
       const txt = await res.text();
       const blob = new Blob([txt], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
@@ -1144,13 +1211,16 @@ function readJsonBody(req) {
   });
 }
 
-function sendJson(res, statusCode, payload) {
-  res.writeHead(statusCode, {
+function sendJson(res, statusCode, payload, allowAllOrigins = true) {
+  const headers = {
     "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sanad-Admin-Key"
-  });
+  };
+  if (allowAllOrigins) {
+    headers["Access-Control-Allow-Origin"] = "*";
+  }
+  res.writeHead(statusCode, headers);
   res.end(JSON.stringify(payload));
 }
 
@@ -1167,742 +1237,775 @@ function serveStaticFile(res, filePath) {
   });
 }
 
+function resolveSafePublicPath(requestPathname) {
+  const safePath = requestPathname === "/" ? "/index.html" : requestPathname;
+  const resolved = path.resolve(PUBLIC_DIR, "." + safePath);
+  const rootReal = fs.realpathSync(PUBLIC_DIR);
+  const rootWithSep = rootReal.endsWith(path.sep) ? rootReal : rootReal + path.sep;
+  if (!resolved.startsWith(rootWithSep) && resolved !== rootReal) {
+    return null;
+  }
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+    return null;
+  }
+  const realFile = fs.realpathSync(resolved);
+  if (!realFile.startsWith(rootWithSep) && realFile !== rootReal) {
+    return null;
+  }
+  return realFile;
+}
+
 const server = http.createServer(async (req, res) => {
-  const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const pathname = parsedUrl.pathname;
+  try {
+    const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    const pathname = parsedUrl.pathname;
 
-  if (req.method === "OPTIONS") {
-    res.writeHead(204, {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sanad-Admin-Key"
-    });
-    return res.end();
-  }
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sanad-Admin-Key"
+      });
+      return res.end();
+    }
 
-  // ===== مسارات الراديو المربوطة بـ public/radio و public/client =====
-  if (req.method === "GET" && pathname === "/api/radio/state") {
-    return sendJson(res, 200, { ok: true, radio: readRadioCatalog() });
-  }
+    // ===== مسارات الراديو المربوطة بـ public/radio و public/client =====
+    if (req.method === "GET" && pathname === "/api/radio/state") {
+      return sendJson(res, 200, { ok: true, radio: readRadioCatalog() });
+    }
 
-  if (req.method === "POST" && pathname === "/api/radio/state") {
-    try {
-      const body = await readJsonBody(req);
-      if (typeof body.live === "boolean") store.radioState.live = body.live;
-      if (body.activeIndex !== undefined) {
-        const idxNum = Number(normalizeDigits(body.activeIndex));
-        if (Number.isFinite(idxNum) && idxNum >= 0) {
-          store.radioState.activeIndex = Math.floor(idxNum);
-        }
+    if (req.method === "POST" && pathname === "/api/radio/state") {
+      if (!isAuthorizedAdmin(req, parsedUrl)) {
+        return sendJson(res, 401, { ok: false, error: "unauthorized_admin_access" }, false);
       }
-      store.radioState.updatedAt = new Date().toISOString();
-      saveStoreToDisk();
-      const radio = readRadioCatalog();
-      broadcastPacket(wssRef, { type: "radio_state", radio });
-      return sendJson(res, 200, { ok: true, radio });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "radio_update_failed" });
-    }
-  }
-
-  // ===== مسارات الإدارة المستقلة والمحمية =====
-  if (pathname.startsWith("/api/admin/")) {
-    if (!isAuthorizedAdmin(req, parsedUrl)) {
-      return sendJson(res, 401, { ok: false, error: "unauthorized_admin_access" });
-    }
-
-    if (req.method === "GET" && pathname === "/api/admin/overview") {
-      return sendJson(res, 200, { ok: true, ...buildAdminAnalytics() });
-    }
-
-    if (req.method === "GET" && pathname === "/api/admin/reports/export") {
-      const analytics = buildAdminAnalytics();
-      const fmt = String(parsedUrl.searchParams.get("format") || "json").toLowerCase();
-      if (fmt === "csv") {
-        const csv = buildCsvReport(analytics);
-        res.writeHead(200, {
-          "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": 'attachment; filename="sanad-clients-report.csv"'
-        });
-        return res.end(csv);
-      }
-      return sendJson(res, 200, { ok: true, report: analytics });
-    }
-
-    if (req.method === "POST" && pathname === "/api/admin/clients/create") {
       try {
         const body = await readJsonBody(req);
-        const tier = TIER_CODES[body.tier] ? body.tier : "TIER_1";
-        const countryCode = String(body.countryCode || "YE").toUpperCase();
-        const code = String(body.sanadCode || "").trim() || buildSanadProtocolCode(tier, countryCode);
-        const client = upsertUnifiedContact({
+        if (typeof body.live === "boolean") store.radioState.live = body.live;
+        if (body.activeIndex !== undefined) {
+          const idxNum = Number(normalizeDigits(body.activeIndex));
+          if (Number.isFinite(idxNum) && idxNum >= 0) {
+            store.radioState.activeIndex = Math.floor(idxNum);
+          }
+        }
+        store.radioState.updatedAt = new Date().toISOString();
+        logAdminAction("admin_radio_state", {
+          live: store.radioState.live,
+          activeIndex: store.radioState.activeIndex
+        });
+        const radio = readRadioCatalog();
+        broadcastPacket(wssRef, { type: "radio_state", radio });
+        return sendJson(res, 200, { ok: true, radio }, false);
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "radio_update_failed" }, false);
+      }
+    }
+
+    // ===== مسارات الإدارة المستقلة والمحمية =====
+    if (pathname.startsWith("/api/admin/")) {
+      if (!isAuthorizedAdmin(req, parsedUrl)) {
+        return sendJson(res, 401, { ok: false, error: "unauthorized_admin_access" }, false);
+      }
+
+      if (req.method === "GET" && pathname === "/api/admin/overview") {
+        return sendJson(res, 200, { ok: true, ...buildAdminAnalytics() }, false);
+      }
+
+      if (req.method === "GET" && pathname === "/api/admin/reports/export") {
+        const analytics = buildAdminAnalytics();
+        const fmt = String(parsedUrl.searchParams.get("format") || "json").toLowerCase();
+        if (fmt === "csv") {
+          const csv = buildCsvReport(analytics);
+          res.writeHead(200, {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="sanad-clients-report.csv"'
+          });
+          return res.end(csv);
+        }
+        return sendJson(res, 200, { ok: true, report: analytics }, false);
+      }
+
+      if (req.method === "POST" && pathname === "/api/admin/clients/create") {
+        try {
+          const body = await readJsonBody(req);
+          const tier = TIER_CODES[body.tier] ? body.tier : "TIER_1";
+          const countryCode = String(body.countryCode || "YE").toUpperCase();
+          const code = String(body.sanadCode || "").trim() || buildSanadProtocolCode(tier, countryCode);
+          const client = upsertUnifiedContact({
+            sanadCode: code,
+            name: body.name || code,
+            phone: body.phone || "",
+            email: body.email || "",
+            tier,
+            countryCode,
+            status: "active",
+            source: "admin_issued"
+          });
+          logAdminAction("admin_create_client", { sanadCode: code, tier });
+          broadcastPacket(wssRef, { type: "contact_updated", contact: client });
+          return sendJson(res, 200, { ok: true, client }, false);
+        } catch (err) {
+          return sendJson(res, 400, { ok: false, error: err.message }, false);
+        }
+      }
+
+      if (req.method === "POST" && pathname === "/api/admin/clients/status") {
+        try {
+          const body = await readJsonBody(req);
+          const code = String(body.sanadCode || "").trim();
+          const status = body.status === "suspended" ? "suspended" : "active";
+          const existing = store.contacts.get(code);
+          if (!existing) return sendJson(res, 404, { ok: false, error: "client_not_found" }, false);
+          const updated = upsertUnifiedContact({ ...existing, status });
+          logAdminAction("admin_client_status", { sanadCode: code, status });
+          return sendJson(res, 200, { ok: true, client: updated }, false);
+        } catch (err) {
+          return sendJson(res, 400, { ok: false, error: err.message }, false);
+        }
+      }
+
+      if (req.method === "POST" && pathname === "/api/admin/clients/delete") {
+        try {
+          const body = await readJsonBody(req);
+          const code = String(body.sanadCode || "").trim();
+          store.contacts.delete(code);
+          store.cards.delete(code);
+          saveStoreToDisk();
+          logAdminAction("admin_delete_client", { sanadCode: code });
+          return sendJson(res, 200, { ok: true, deleted: code }, false);
+        } catch (err) {
+          return sendJson(res, 400, { ok: false, error: err.message }, false);
+        }
+      }
+
+      if (req.method === "POST" && pathname === "/api/admin/services/toggle") {
+        try {
+          const body = await readJsonBody(req);
+          if (body.servicesEnabled && typeof body.servicesEnabled === "object") {
+            store.preferences.servicesEnabled = {
+              ...store.preferences.servicesEnabled,
+              ...body.servicesEnabled
+            };
+          }
+          if (body.language) store.preferences.language = String(body.language);
+          saveStoreToDisk();
+          logAdminAction("admin_update_services", { servicesEnabled: store.preferences.servicesEnabled });
+          broadcastPacket(wssRef, { type: "preferences_updated", preferences: store.preferences });
+          return sendJson(res, 200, { ok: true, preferences: store.preferences }, false);
+        } catch (err) {
+          return sendJson(res, 400, { ok: false, error: err.message }, false);
+        }
+      }
+
+      if (req.method === "POST" && pathname === "/api/admin/preview/session") {
+        try {
+          const body = await readJsonBody(req);
+          const code = String(body.sanadCode || "").trim();
+          const client = store.contacts.get(code) || null;
+          logAdminAction("admin_preview_client", { sanadCode: code || "guest" });
+          return sendJson(res, 200, {
+            ok: true,
+            previewUrl: `/?previewClient=${encodeURIComponent(code)}&adminPreview=1`,
+            client
+          }, false);
+        } catch (err) {
+          return sendJson(res, 400, { ok: false, error: err.message }, false);
+        }
+      }
+
+      return sendJson(res, 404, { ok: false, error: "admin_route_not_found" }, false);
+    }
+
+    // ===== Webhooks والرسائل والحالة =====
+    if (req.method === "GET" && pathname === "/api/webhooks/whatsapp") {
+      const mode = parsedUrl.searchParams.get("hub.mode");
+      const token = parsedUrl.searchParams.get("hub.verify_token");
+      const challenge = parsedUrl.searchParams.get("hub.challenge");
+      const expectedToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "sanad_wa_verify_token";
+
+      if (mode === "subscribe" && token === expectedToken && challenge) {
+        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end(String(challenge));
+      }
+      return sendJson(res, 403, { ok: false, error: "invalid_webhook_verify_token" });
+    }
+
+    if (req.method === "POST" && pathname === "/api/webhooks/whatsapp") {
+      try {
+        const body = await readJsonBody(req);
+        recordWebhookEvent("whatsapp", body);
+        const entries = Array.isArray(body.entry) ? body.entry : [];
+        const updatedStatuses = [];
+        const incomingMessages = [];
+
+        for (const entry of entries) {
+          const changes = Array.isArray(entry.changes) ? entry.changes : [];
+          for (const change of changes) {
+            const value = change?.value || {};
+
+            const statuses = Array.isArray(value.statuses) ? value.statuses : [];
+            for (const st of statuses) {
+              const waId = st?.id;
+              const status = st?.status;
+              if (!waId || !status) continue;
+
+              const firstErr = Array.isArray(st.errors) && st.errors[0]
+                ? `${st.errors[0].code || ""}: ${st.errors[0].title || st.errors[0].message || "failed"}`
+                : null;
+
+              const updated = updateStoredMessageStatus(wssRef, {
+                waMessageId: waId,
+                status,
+                timestamp: st.timestamp,
+                errorInfo: firstErr
+              });
+              updatedStatuses.push(updated);
+            }
+
+            const msgs = Array.isArray(value.messages) ? value.messages : [];
+            const contactsList = Array.isArray(value.contacts) ? value.contacts : [];
+            for (const m of msgs) {
+              const fromPhone = m?.from || "";
+              const contactObj = contactsList.find((c) => c?.wa_id === fromPhone);
+              const senderLabel = contactObj?.profile?.name || fromPhone || "SANAD";
+              const textBody =
+                m?.text?.body ||
+                m?.button?.text ||
+                m?.interactive?.button_reply?.title ||
+                m?.interactive?.list_reply?.title ||
+                `[${m?.type || "media"}]`;
+
+              const incoming = {
+                id: m?.id || `in-${Date.now()}`,
+                whatsappMessageId: m?.id || null,
+                threadId: "general",
+                senderName: senderLabel,
+                fromPhone,
+                text: textBody,
+                direction: "inbound",
+                channel: "social",
+                deliveryStatus: "delivered",
+                time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+              };
+
+              if (!store.messages.some((x) => String(x.id) === String(incoming.id))) {
+                store.messages.push(incoming);
+                saveStoreToDisk();
+              }
+
+              incomingMessages.push(incoming);
+              broadcastPacket(wssRef, { type: "new_message", message: incoming });
+            }
+          }
+        }
+
+        return sendJson(res, 200, {
+          ok: true,
+          updatedStatusesCount: updatedStatuses.length,
+          incomingMessagesCount: incomingMessages.length
+        });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "invalid_webhook_payload" });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/webhooks/events") {
+      try {
+        const body = await readJsonBody(req);
+        const saved = recordWebhookEvent(body.source || "external_gateway", body);
+        if (body.message && body.message.text) {
+          const msg = {
+            id: body.message.id || saved.id,
+            threadId: body.message.threadId || "general",
+            sender: body.message.sender || body.source || "SANAD",
+            text: String(body.message.text),
+            deliveryStatus: "delivered",
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          };
+          store.messages.push(msg);
+          saveStoreToDisk();
+          broadcastPacket(wssRef, { type: "new_message", message: msg });
+        }
+        return sendJson(res, 200, { ok: true, eventId: saved.id });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "invalid_webhook_event" });
+      }
+    }
+
+    if (req.method === "GET" && pathname === "/api/webhooks/events") {
+      return sendJson(res, 200, { ok: true, events: store.webhookEvents.slice(0, 30) });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/api/webhooks/whatsapp/status/")) {
+      const id = decodeURIComponent(pathname.replace("/api/webhooks/whatsapp/status/", ""));
+      const mappedWaId = store.localIdByWaMessageId.get(id) || id;
+      return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
+    }
+
+    // ===== حالة العميل والراديو =====
+    if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
+      const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
+      const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
+
+      return sendJson(res, 200, {
+        ok: true,
+        service: "SANAD_UNIFIED_SERVER",
+        timestamp: new Date().toISOString(),
+        connections: store.connectedClients.size,
+        previewClient,
+        radio: readRadioCatalog(),
+        activeRooms: Array.from(store.activeRooms.values()).map((r) => ({
+          roomId: r.roomId,
+          title: r.title,
+          active: r.active,
+          broadcasterSanadId: r.broadcasterSanadId,
+          peerCount: r.peers.size
+        })),
+        preferences: {
+          language: store.preferences.language,
+          preferredTab: store.preferences.preferredTab,
+          customTabsOrder: store.preferences.customTabsOrder,
+          servicesEnabled: store.preferences.servicesEnabled
+        },
+        messages: store.messages.slice(-150)
+      });
+    }
+
+    if (req.method === "GET" && pathname === "/api/contacts") {
+      return sendJson(res, 200, {
+        ok: true,
+        contacts: Array.from(store.contacts.values()).filter((c) => c.status !== "suspended")
+      });
+    }
+
+    if (req.method === "POST" && pathname === "/api/contacts/upsert") {
+      try {
+        const body = await readJsonBody(req);
+        const code = String(body.sanadCode || body.cardNumber || "").trim();
+        if (!code) {
+          return sendJson(res, 400, { ok: false, error: "missing_sanad_code" });
+        }
+        const contact = upsertUnifiedContact({
           sanadCode: code,
           name: body.name || code,
           phone: body.phone || "",
           email: body.email || "",
-          tier,
-          countryCode,
-          status: "active",
-          source: "admin_issued"
+          tier: body.tier || "TIER_1",
+          countryCode: body.countryCode || "YE",
+          source: body.source || "manual_or_phone_import"
         });
-        logAdminAction("admin_create_client", { sanadCode: code, tier });
-        broadcastPacket(wssRef, { type: "contact_updated", contact: client });
-        return sendJson(res, 200, { ok: true, client });
+        broadcastPacket(wssRef, { type: "contact_updated", contact });
+        return sendJson(res, 200, { ok: true, contact });
       } catch (err) {
-        return sendJson(res, 400, { ok: false, error: err.message });
+        return sendJson(res, 400, { ok: false, error: err.message || "contact_save_failed" });
       }
     }
 
-    if (req.method === "POST" && pathname === "/api/admin/clients/status") {
+    if (req.method === "POST" && pathname === "/api/preferences") {
       try {
         const body = await readJsonBody(req);
-        const code = String(body.sanadCode || "").trim();
-        const status = body.status === "suspended" ? "suspended" : "active";
-        const existing = store.contacts.get(code);
-        if (!existing) return sendJson(res, 404, { ok: false, error: "client_not_found" });
-        const updated = upsertUnifiedContact({ ...existing, status });
-        logAdminAction("admin_client_status", { sanadCode: code, status });
-        return sendJson(res, 200, { ok: true, client: updated });
-      } catch (err) {
-        return sendJson(res, 400, { ok: false, error: err.message });
-      }
-    }
-
-    if (req.method === "POST" && pathname === "/api/admin/clients/delete") {
-      try {
-        const body = await readJsonBody(req);
-        const code = String(body.sanadCode || "").trim();
-        store.contacts.delete(code);
-        store.cards.delete(code);
+        const safePatch = {};
+        if (body.language) safePatch.language = String(body.language);
+        if (body.preferredTab) safePatch.preferredTab = String(body.preferredTab);
+        if (Array.isArray(body.customTabsOrder)) safePatch.customTabsOrder = body.customTabsOrder;
+        store.preferences = { ...store.preferences, ...safePatch };
         saveStoreToDisk();
-        logAdminAction("admin_delete_client", { sanadCode: code });
-        return sendJson(res, 200, { ok: true, deleted: code });
-      } catch (err) {
-        return sendJson(res, 400, { ok: false, error: err.message });
-      }
-    }
-
-    if (req.method === "POST" && pathname === "/api/admin/services/toggle") {
-      try {
-        const body = await readJsonBody(req);
-        if (body.servicesEnabled && typeof body.servicesEnabled === "object") {
-          store.preferences.servicesEnabled = {
-            ...store.preferences.servicesEnabled,
-            ...body.servicesEnabled
-          };
-        }
-        if (body.language) store.preferences.language = String(body.language);
-        saveStoreToDisk();
-        logAdminAction("admin_update_services", { servicesEnabled: store.preferences.servicesEnabled });
-        broadcastPacket(wssRef, { type: "preferences_updated", preferences: store.preferences });
         return sendJson(res, 200, { ok: true, preferences: store.preferences });
       } catch (err) {
         return sendJson(res, 400, { ok: false, error: err.message });
       }
     }
 
-    if (req.method === "POST" && pathname === "/api/admin/preview/session") {
+    if (req.method === "POST" && pathname === "/api/auth/request-otp") {
       try {
         const body = await readJsonBody(req);
-        const code = String(body.sanadCode || "").trim();
-        const client = store.contacts.get(code) || null;
-        logAdminAction("admin_preview_client", { sanadCode: code || "guest" });
+        const email = String(body.email || "").trim();
+        const phone = normalizeDigits(body.phone || "");
+        const target = String(body.target || email || phone || "").trim();
+
+        if (!target) {
+          return sendJson(res, 400, { ok: false, error: "missing_target" });
+        }
+
+        const code = generateSecureOtp();
+        const tier = body.tier || "TIER_1";
+        const countryCode = String(body.countryCode || "YE").toUpperCase();
+        const protocolCode = buildSanadProtocolCode(tier, countryCode);
+        const subscriberName = String(body.subscriberName || "سَنَد").trim() || "سَنَد";
+        const requestedChannel = String(body.channel || (email ? "email" : "sms")).trim();
+
+        const otpPayload = {
+          code,
+          target,
+          email,
+          phone,
+          channel: requestedChannel,
+          tier,
+          countryCode,
+          protocolCode,
+          subscriberName,
+          attempts: 0,
+          expiresAt: Date.now() + 15 * 60 * 1000
+        };
+
+        const keys = new Set([normalizeTargetKey(target)]);
+        if (email) keys.add(normalizeTargetKey(email));
+        if (phone) keys.add(normalizeTargetKey(phone));
+        for (const k of keys) {
+          if (k) store.otps.set(k, otpPayload);
+        }
+
+        const delivery = await sendOtpAcrossChannels({
+          channel: requestedChannel,
+          target,
+          phone,
+          email,
+          code,
+          subscriberName,
+          tier
+        });
+
         return sendJson(res, 200, {
           ok: true,
-          previewUrl: `/?previewClient=${encodeURIComponent(code)}&adminPreview=1`,
-          client
+          otpDigits: 4,
+          protocolCode,
+          delivered: Boolean(delivery.delivered),
+          gatewayDelivered: Boolean(delivery.delivered),
+          channelUsed: delivery.channel || requestedChannel,
+          deliveryDetail: delivery.delivered ? "dispatched" : delivery.reason,
+          message: delivery.delivered
+            ? "تم إرسال رمز التحقق الرباعي (4 أرقام) بنجاح."
+            : "تم إنشاء رمز التحقق الرباعي؛ تأكد من إعداد بوابة الإرسال لتسليم الرسائل خارجياً تلقائياً.",
+          expiresInSec: 900
+        });
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: err.message || "otp_dispatch_failed" });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/auth/verify-card") {
+      try {
+        const body = await readJsonBody(req);
+        const email = String(body.email || "").trim();
+        const phone = normalizeDigits(body.phone || "");
+        const target = String(body.target || email || phone || "").trim();
+        const enteredCode = normalizeDigits(body.code || "");
+
+        if (!/^\d{4}$/.test(enteredCode)) {
+          return sendJson(res, 400, { ok: false, error: "invalid_otp_format_4_digits" });
+        }
+
+        const candidateKeys = [
+          normalizeTargetKey(target),
+          normalizeTargetKey(email),
+          normalizeTargetKey(phone)
+        ].filter(Boolean);
+
+        let matchedKey = null;
+        let pending = null;
+        for (const k of candidateKeys) {
+          if (store.otps.has(k)) {
+            matchedKey = k;
+            pending = store.otps.get(k);
+            break;
+          }
+        }
+
+        if (!pending) {
+          return sendJson(res, 400, { ok: false, error: "otp_not_found_or_request_new_code" });
+        }
+        if (pending.expiresAt < Date.now()) {
+          for (const k of candidateKeys) store.otps.delete(k);
+          return sendJson(res, 400, { ok: false, error: "expired_otp" });
+        }
+        if (pending.attempts >= 5) {
+          for (const k of candidateKeys) store.otps.delete(k);
+          return sendJson(res, 429, { ok: false, error: "too_many_attempts" });
+        }
+
+        pending.attempts += 1;
+        if (pending.code !== enteredCode) {
+          return sendJson(res, 401, { ok: false, error: "invalid_otp" });
+        }
+
+        for (const k of candidateKeys) store.otps.delete(k);
+        if (matchedKey) store.otps.delete(matchedKey);
+
+        const tier = body.tier || pending.tier || "TIER_1";
+        const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
+        const protocolCode = pending.protocolCode || buildSanadProtocolCode(tier, countryCode);
+        const codeTag = TIER_CODES[tier] || "S1";
+        const holderName = String(body.subscriberName || pending.subscriberName || "سَنَد").trim() || "سَنَد";
+        const finalEmail = email || pending.email || "";
+        const finalPhone = phone || pending.phone || "";
+
+        const card = {
+          protocolCode,
+          cardNumber: protocolCode,
+          fullCardId: protocolCode,
+          codeTag,
+          tier,
+          countryCode,
+          holderName,
+          subscriberName: holderName,
+          email: finalEmail,
+          phone: finalPhone,
+          welcomeMessage: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
+          issuedAt: new Date().toISOString()
+        };
+
+        for (const k of candidateKeys) store.cards.set(k, card);
+        store.cards.set(protocolCode, card);
+
+        const autoSavedContact = upsertUnifiedContact({
+          sanadCode: protocolCode,
+          name: holderName,
+          phone: finalPhone,
+          email: finalEmail,
+          tier,
+          countryCode,
+          status: "active",
+          source: "card_verified_auto"
+        });
+
+        broadcastPacket(wssRef, { type: "contact_updated", contact: autoSavedContact });
+
+        return sendJson(res, 200, {
+          ok: true,
+          protocolCode,
+          cardNumber: protocolCode,
+          fullCardId: protocolCode,
+          tier,
+          welcomeMessage: card.welcomeMessage,
+          card,
+          contact: autoSavedContact
+        });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "verify_failed" });
+      }
+    }
+
+    // ===== الرسائل والمرفقات وتسجيل الصوت =====
+    if (req.method === "POST" && pathname === "/api/messages/send") {
+      try {
+        const body = await readJsonBody(req);
+        const msgId = String(body.id || body.messageId || `msg-${Date.now()}`);
+        const threadId = String(body.threadId || "general");
+        const senderName = String(body.senderName || "سَنَد");
+        const text = String(body.text || "");
+        const phoneCandidate = String(body.recipientPhone || "").trim();
+
+        let externalResult = null;
+        if (phoneCandidate && normalizePhoneDigits(phoneCandidate) && text) {
+          externalResult = await sendSocialTextMessage({
+            to: phoneCandidate,
+            text,
+            senderName
+          });
+          if (externalResult.delivered && externalResult.externalMessageId) {
+            linkMessageId(msgId, externalResult.externalMessageId);
+          }
+        }
+
+        const msgRecord = {
+          id: msgId,
+          whatsappMessageId: externalResult?.externalMessageId || null,
+          threadId,
+          senderId: body.senderId || "guest",
+          senderName,
+          recipientPhone: phoneCandidate || undefined,
+          text,
+          audioDataUrl: body.audioDataUrl || undefined,
+          attachmentName: body.attachmentName || undefined,
+          attachmentType: body.attachmentType || undefined,
+          attachmentDataUrl: body.attachmentDataUrl || undefined,
+          oneTime: Boolean(body.oneTime),
+          deliveryStatus: externalResult
+            ? (externalResult.delivered ? "sent" : "delivered")
+            : "delivered",
+          deliveryError: externalResult && !externalResult.delivered ? externalResult.reason : null,
+          channelNotice: externalResult && externalResult.delivered ? "external_channel_sent" : null,
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        };
+
+        store.messages.push(msgRecord);
+        if (store.messages.length > 500) {
+          store.messages = store.messages.slice(-500);
+        }
+        saveStoreToDisk();
+
+        if (phoneCandidate) {
+          sendToSanadId(phoneCandidate, { type: "new_message", message: msgRecord });
+          broadcastPacket(wssRef, { type: "new_message", message: msgRecord }, (c) => {
+            if (!body.senderId) return false;
+            return c.sanadId === body.senderId || c.socketId === body.senderId;
+          });
+        } else {
+          broadcastPacket(wssRef, { type: "new_message", message: msgRecord });
+        }
+
+        return sendJson(res, 200, {
+          ok: true,
+          message: msgRecord,
+          external: externalResult
+        });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "message_send_failed" });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/messages/action") {
+      try {
+        const body = await readJsonBody(req);
+        const msgId = String(body.messageId || "");
+        const action = String(body.action || "");
+        if (!msgId || !action) {
+          return sendJson(res, 400, { ok: false, error: "missing_action_or_id" });
+        }
+
+        const idx = store.messages.findIndex((m) => String(m.id) === msgId);
+        if (action === "delete_both") {
+          if (idx !== -1) store.messages.splice(idx, 1);
+        } else if (idx !== -1) {
+          if (action === "star") store.messages[idx].starred = !store.messages[idx].starred;
+          if (action === "pin") store.messages[idx].pinned = !store.messages[idx].pinned;
+        }
+        saveStoreToDisk();
+
+        broadcastPacket(wssRef, {
+          type: "message_action",
+          messageId: msgId,
+          action,
+          starred: idx !== -1 ? Boolean(store.messages[idx].starred) : false,
+          pinned: idx !== -1 ? Boolean(store.messages[idx].pinned) : false
+        });
+
+        return sendJson(res, 200, { ok: true, messageId: msgId, action });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "action_failed" });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/calls/signal") {
+      try {
+        const body = await readJsonBody(req);
+        const action = body.action || "start";
+        const mode = body.mode || "direct";
+        const callKind = body.callKind || "audio";
+        const sessionId = String(body.sessionId || body.roomCode || body.to || "sanad-call");
+        const targetRoom = getOrCreateRoom(body.roomCode || body.to || "SANAD-MAIN");
+
+        if (action === "broadcast_start") {
+          targetRoom.active = true;
+          targetRoom.title = body.title || targetRoom.roomId;
+          targetRoom.broadcasterSanadId = body.from || null;
+          store.radioState.live = true;
+          store.radioState.updatedAt = new Date().toISOString();
+          saveStoreToDisk();
+        } else if (action === "broadcast_stop") {
+          targetRoom.active = false;
+          targetRoom.broadcasterSanadId = null;
+          store.radioState.live = false;
+          store.radioState.updatedAt = new Date().toISOString();
+          saveStoreToDisk();
+        }
+
+        const signalPacket = {
+          action,
+          mode,
+          callKind,
+          from: body.from || null,
+          to: body.to || "SANAD",
+          roomCode: targetRoom.roomId,
+          title: targetRoom.title,
+          broadcastActive: targetRoom.active,
+          sdp: body.sdp || null,
+          candidate: body.candidate || null,
+          sessionId,
+          at: new Date().toISOString()
+        };
+
+        if (action === "end") {
+          store.callSessions.delete(sessionId);
+        } else {
+          store.callSessions.set(sessionId, signalPacket);
+        }
+
+        if (body.to && mode === "direct") {
+          sendToSanadId(body.to, { type: "call_signal", signal: signalPacket, ...signalPacket });
+        } else {
+          broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket, ...signalPacket }, (c) => !body.from || c.sanadId !== body.from);
+        }
+
+        return sendJson(res, 200, {
+          ok: true,
+          signal: signalPacket,
+          room: { roomId: targetRoom.roomId, active: targetRoom.active, title: targetRoom.title }
         });
       } catch (err) {
         return sendJson(res, 400, { ok: false, error: err.message });
       }
     }
 
-    return sendJson(res, 404, { ok: false, error: "admin_route_not_found" });
-  }
-
-  // ===== Webhooks والرسائل والحالة =====
-  if (req.method === "GET" && pathname === "/api/webhooks/whatsapp") {
-    const mode = parsedUrl.searchParams.get("hub.mode");
-    const token = parsedUrl.searchParams.get("hub.verify_token");
-    const challenge = parsedUrl.searchParams.get("hub.challenge");
-    const expectedToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "sanad_wa_verify_token";
-
-    if (mode === "subscribe" && token === expectedToken && challenge) {
-      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-      return res.end(String(challenge));
-    }
-    return sendJson(res, 403, { ok: false, error: "invalid_webhook_verify_token" });
-  }
-
-  if (req.method === "POST" && pathname === "/api/webhooks/whatsapp") {
-    try {
-      const body = await readJsonBody(req);
-      recordWebhookEvent("whatsapp", body);
-      const entries = Array.isArray(body.entry) ? body.entry : [];
-      const updatedStatuses = [];
-      const incomingMessages = [];
-
-      for (const entry of entries) {
-        const changes = Array.isArray(entry.changes) ? entry.changes : [];
-        for (const change of changes) {
-          const value = change?.value || {};
-
-          const statuses = Array.isArray(value.statuses) ? value.statuses : [];
-          for (const st of statuses) {
-            const waId = st?.id;
-            const status = st?.status;
-            if (!waId || !status) continue;
-
-            const firstErr = Array.isArray(st.errors) && st.errors[0]
-              ? `${st.errors[0].code || ""}: ${st.errors[0].title || st.errors[0].message || "failed"}`
-              : null;
-
-            const updated = updateStoredMessageStatus(wssRef, {
-              waMessageId: waId,
-              status,
-              timestamp: st.timestamp,
-              errorInfo: firstErr
-            });
-            updatedStatuses.push(updated);
-          }
-
-          const msgs = Array.isArray(value.messages) ? value.messages : [];
-          const contactsList = Array.isArray(value.contacts) ? value.contacts : [];
-          for (const m of msgs) {
-            const fromPhone = m?.from || "";
-            const contactObj = contactsList.find((c) => c?.wa_id === fromPhone);
-            const senderLabel = contactObj?.profile?.name || fromPhone || "SANAD";
-            const textBody =
-              m?.text?.body ||
-              m?.button?.text ||
-              m?.interactive?.button_reply?.title ||
-              m?.interactive?.list_reply?.title ||
-              `[${m?.type || "media"}]`;
-
-            const incoming = {
-              id: m?.id || `in-${Date.now()}`,
-              whatsappMessageId: m?.id || null,
-              threadId: "general",
-              senderName: senderLabel,
-              fromPhone,
-              text: textBody,
-              direction: "inbound",
-              channel: "social",
-              deliveryStatus: "delivered",
-              time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-            };
-
-            if (!store.messages.some((x) => String(x.id) === String(incoming.id))) {
-              store.messages.push(incoming);
-              saveStoreToDisk();
-            }
-
-            incomingMessages.push(incoming);
-            broadcastPacket(wssRef, { type: "new_message", message: incoming });
-          }
-        }
+    if (req.method === "POST" && pathname === "/api/cards/reset") {
+      if (!isAuthorizedAdmin(req, parsedUrl)) {
+        return sendJson(res, 403, { ok: false, error: "global_reset_disabled_for_clients" }, false);
       }
-
-      return sendJson(res, 200, {
-        ok: true,
-        updatedStatusesCount: updatedStatuses.length,
-        incomingMessagesCount: incomingMessages.length
-      });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "invalid_webhook_payload" });
-    }
-  }
-
-  if (req.method === "POST" && pathname === "/api/webhooks/events") {
-    try {
-      const body = await readJsonBody(req);
-      const saved = recordWebhookEvent(body.source || "external_gateway", body);
-      if (body.message && body.message.text) {
-        const msg = {
-          id: body.message.id || saved.id,
-          threadId: body.message.threadId || "general",
-          sender: body.message.sender || body.source || "SANAD",
-          text: String(body.message.text),
-          deliveryStatus: "delivered",
-          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-        };
-        store.messages.push(msg);
-        saveStoreToDisk();
-        broadcastPacket(wssRef, { type: "new_message", message: msg });
-      }
-      return sendJson(res, 200, { ok: true, eventId: saved.id });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "invalid_webhook_event" });
-    }
-  }
-
-  if (req.method === "GET" && pathname === "/api/webhooks/events") {
-    return sendJson(res, 200, { ok: true, events: store.webhookEvents.slice(0, 30) });
-  }
-
-  if (req.method === "GET" && pathname.startsWith("/api/webhooks/whatsapp/status/")) {
-    const id = decodeURIComponent(pathname.replace("/api/webhooks/whatsapp/status/", ""));
-    const mappedWaId = store.localIdByWaMessageId.get(id) || id;
-    return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
-  }
-
-  // ===== حالة العميل والراديو =====
-  if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
-    const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
-    const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
-
-    return sendJson(res, 200, {
-      ok: true,
-      service: "SANAD_UNIFIED_SERVER",
-      timestamp: new Date().toISOString(),
-      connections: store.connectedClients.size,
-      previewClient,
-      radio: readRadioCatalog(),
-      activeRooms: Array.from(store.activeRooms.values()).map((r) => ({
-        roomId: r.roomId,
-        title: r.title,
-        active: r.active,
-        broadcasterSanadId: r.broadcasterSanadId,
-        peerCount: r.peers.size
-      })),
-      preferences: {
-        language: store.preferences.language,
-        preferredTab: store.preferences.preferredTab,
-        customTabsOrder: store.preferences.customTabsOrder,
-        servicesEnabled: store.preferences.servicesEnabled
-      },
-      messages: store.messages.slice(-150)
-    });
-  }
-
-  if (req.method === "GET" && pathname === "/api/contacts") {
-    return sendJson(res, 200, {
-      ok: true,
-      contacts: Array.from(store.contacts.values()).filter((c) => c.status !== "suspended")
-    });
-  }
-
-  if (req.method === "POST" && pathname === "/api/contacts/upsert") {
-    try {
-      const body = await readJsonBody(req);
-      const code = String(body.sanadCode || body.cardNumber || "").trim();
-      if (!code) {
-        return sendJson(res, 400, { ok: false, error: "missing_sanad_code" });
-      }
-      const contact = upsertUnifiedContact({
-        sanadCode: code,
-        name: body.name || code,
-        phone: body.phone || "",
-        email: body.email || "",
-        tier: body.tier || "TIER_1",
-        countryCode: body.countryCode || "YE",
-        source: body.source || "manual_or_phone_import"
-      });
-      broadcastPacket(wssRef, { type: "contact_updated", contact });
-      return sendJson(res, 200, { ok: true, contact });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "contact_save_failed" });
-    }
-  }
-
-  if (req.method === "POST" && pathname === "/api/preferences") {
-    try {
-      const body = await readJsonBody(req);
-      const safePatch = {};
-      if (body.language) safePatch.language = String(body.language);
-      if (body.preferredTab) safePatch.preferredTab = String(body.preferredTab);
-      if (Array.isArray(body.customTabsOrder)) safePatch.customTabsOrder = body.customTabsOrder;
-      store.preferences = { ...store.preferences, ...safePatch };
-      saveStoreToDisk();
-      return sendJson(res, 200, { ok: true, preferences: store.preferences });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
-    }
-  }
-
-  if (req.method === "POST" && pathname === "/api/auth/request-otp") {
-    try {
-      const body = await readJsonBody(req);
-      const email = String(body.email || "").trim();
-      const phone = normalizeDigits(body.phone || "");
-      const target = String(body.target || email || phone || "").trim();
-
-      if (!target) {
-        return sendJson(res, 400, { ok: false, error: "missing_target" });
-      }
-
-      const code = generateSecureOtp();
-      const tier = body.tier || "TIER_1";
-      const countryCode = String(body.countryCode || "YE").toUpperCase();
-      const protocolCode = buildSanadProtocolCode(tier, countryCode);
-      const subscriberName = String(body.subscriberName || "سَنَد").trim() || "سَنَد";
-      const requestedChannel = String(body.channel || (email ? "email" : "sms")).trim();
-
-      const otpPayload = {
-        code,
-        target,
-        email,
-        phone,
-        channel: requestedChannel,
-        tier,
-        countryCode,
-        protocolCode,
-        subscriberName,
-        attempts: 0,
-        expiresAt: Date.now() + 15 * 60 * 1000
-      };
-
-      const keys = new Set([normalizeTargetKey(target)]);
-      if (email) keys.add(normalizeTargetKey(email));
-      if (phone) keys.add(normalizeTargetKey(phone));
-      for (const k of keys) {
-        if (k) store.otps.set(k, otpPayload);
-      }
-
-      const delivery = await sendOtpAcrossChannels({
-        channel: requestedChannel,
-        target,
-        phone,
-        email,
-        code,
-        subscriberName,
-        tier
-      });
-
-      return sendJson(res, 200, {
-        ok: true,
-        otpDigits: 4,
-        protocolCode,
-        delivered: Boolean(delivery.delivered),
-        gatewayDelivered: Boolean(delivery.delivered),
-        channelUsed: delivery.channel || requestedChannel,
-        deliveryDetail: delivery.delivered ? "dispatched" : delivery.reason,
-        message: delivery.delivered
-          ? "تم إرسال رمز التحقق الرباعي (4 أرقام) بنجاح."
-          : "تم إنشاء رمز التحقق الرباعي؛ تأكد من إعداد بوابة البريد الإلكتروني لتسليم الرسائل خارجياً تلقائياً.",
-        expiresInSec: 900
-      });
-    } catch (err) {
-      return sendJson(res, 500, { ok: false, error: err.message || "otp_dispatch_failed" });
-    }
-  }
-
-  if (req.method === "POST" && pathname === "/api/auth/verify-card") {
-    try {
-      const body = await readJsonBody(req);
-      const email = String(body.email || "").trim();
-      const phone = normalizeDigits(body.phone || "");
-      const target = String(body.target || email || phone || "").trim();
-      const enteredCode = normalizeDigits(body.code || "");
-
-      if (!/^\d{4}$/.test(enteredCode)) {
-        return sendJson(res, 400, { ok: false, error: "invalid_otp_format_4_digits" });
-      }
-
-      const candidateKeys = [
-        normalizeTargetKey(target),
-        normalizeTargetKey(email),
-        normalizeTargetKey(phone)
-      ].filter(Boolean);
-
-      let matchedKey = null;
-      let pending = null;
-      for (const k of candidateKeys) {
-        if (store.otps.has(k)) {
-          matchedKey = k;
-          pending = store.otps.get(k);
-          break;
-        }
-      }
-
-      if (!pending) {
-        return sendJson(res, 400, { ok: false, error: "otp_not_found_or_request_new_code" });
-      }
-      if (pending.expiresAt < Date.now()) {
-        for (const k of candidateKeys) store.otps.delete(k);
-        return sendJson(res, 400, { ok: false, error: "expired_otp" });
-      }
-      if (pending.attempts >= 5) {
-        for (const k of candidateKeys) store.otps.delete(k);
-        return sendJson(res, 429, { ok: false, error: "too_many_attempts" });
-      }
-
-      pending.attempts += 1;
-      if (pending.code !== enteredCode) {
-        return sendJson(res, 401, { ok: false, error: "invalid_otp" });
-      }
-
-      for (const k of candidateKeys) store.otps.delete(k);
-      if (matchedKey) store.otps.delete(matchedKey);
-
-      const tier = body.tier || pending.tier || "TIER_1";
-      const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
-      const protocolCode = pending.protocolCode || buildSanadProtocolCode(tier, countryCode);
-      const codeTag = TIER_CODES[tier] || "S1";
-      const holderName = String(body.subscriberName || pending.subscriberName || "سَنَد").trim() || "سَنَد";
-      const finalEmail = email || pending.email || "";
-      const finalPhone = phone || pending.phone || "";
-
-      const card = {
-        protocolCode,
-        cardNumber: protocolCode,
-        fullCardId: protocolCode,
-        codeTag,
-        tier,
-        countryCode,
-        holderName,
-        subscriberName: holderName,
-        email: finalEmail,
-        phone: finalPhone,
-        welcomeMessage: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
-        issuedAt: new Date().toISOString()
-      };
-
-      for (const k of candidateKeys) store.cards.set(k, card);
-      store.cards.set(protocolCode, card);
-
-      const autoSavedContact = upsertUnifiedContact({
-        sanadCode: protocolCode,
-        name: holderName,
-        phone: finalPhone,
-        email: finalEmail,
-        tier,
-        countryCode,
-        status: "active",
-        source: "card_verified_auto"
-      });
-
-      broadcastPacket(wssRef, { type: "contact_updated", contact: autoSavedContact });
-
-      return sendJson(res, 200, {
-        ok: true,
-        protocolCode,
-        cardNumber: protocolCode,
-        fullCardId: protocolCode,
-        tier,
-        welcomeMessage: card.welcomeMessage,
-        card,
-        contact: autoSavedContact
-      });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "verify_failed" });
-    }
-  }
-
-  // ===== الرسائل والمرفقات وتسجيل الصوت =====
-  if (req.method === "POST" && pathname === "/api/messages/send") {
-    try {
-      const body = await readJsonBody(req);
-      const msgId = String(body.id || body.messageId || `msg-${Date.now()}`);
-      const threadId = String(body.threadId || "general");
-      const senderName = String(body.senderName || "سَنَد");
-      const text = String(body.text || "");
-      const phoneCandidate = String(body.recipientPhone || "").trim();
-
-      let externalResult = null;
-      if (phoneCandidate && normalizePhoneDigits(phoneCandidate) && text) {
-        externalResult = await sendSocialTextMessage({
-          to: phoneCandidate,
-          text,
-          senderName
-        });
-        if (externalResult.delivered && externalResult.externalMessageId) {
-          linkMessageId(msgId, externalResult.externalMessageId);
-        }
-      }
-
-      const msgRecord = {
-        id: msgId,
-        whatsappMessageId: externalResult?.externalMessageId || null,
-        threadId,
-        senderId: body.senderId || "guest",
-        senderName,
-        recipientPhone: phoneCandidate || undefined,
-        text,
-        audioDataUrl: body.audioDataUrl || undefined,
-        attachmentName: body.attachmentName || undefined,
-        attachmentType: body.attachmentType || undefined,
-        attachmentDataUrl: body.attachmentDataUrl || undefined,
-        oneTime: Boolean(body.oneTime),
-        deliveryStatus: externalResult
-          ? (externalResult.delivered ? "sent" : "delivered")
-          : "delivered",
-        deliveryError: externalResult && !externalResult.delivered ? externalResult.reason : null,
-        channelNotice: externalResult && externalResult.delivered ? "external_channel_sent" : null,
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      };
-
-      store.messages.push(msgRecord);
-      if (store.messages.length > 500) {
-        store.messages = store.messages.slice(-500);
-      }
-      saveStoreToDisk();
-
-      if (phoneCandidate) {
-        sendToSanadId(phoneCandidate, { type: "new_message", message: msgRecord });
-        broadcastPacket(wssRef, { type: "new_message", message: msgRecord }, (c) => c.sanadId === body.senderId);
-      } else {
-        broadcastPacket(wssRef, { type: "new_message", message: msgRecord });
-      }
-
-      return sendJson(res, 200, {
-        ok: true,
-        message: msgRecord,
-        external: externalResult
-      });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "message_send_failed" });
-    }
-  }
-
-  if (req.method === "POST" && pathname === "/api/messages/action") {
-    try {
-      const body = await readJsonBody(req);
-      const msgId = String(body.messageId || "");
-      const action = String(body.action || "");
-      if (!msgId || !action) {
-        return sendJson(res, 400, { ok: false, error: "missing_action_or_id" });
-      }
-
-      const idx = store.messages.findIndex((m) => String(m.id) === msgId);
-      if (action === "delete_both") {
-        if (idx !== -1) store.messages.splice(idx, 1);
-      } else if (idx !== -1) {
-        if (action === "star") store.messages[idx].starred = !store.messages[idx].starred;
-        if (action === "pin") store.messages[idx].pinned = !store.messages[idx].pinned;
-      }
-      saveStoreToDisk();
-
-      broadcastPacket(wssRef, {
-        type: "message_action",
-        messageId: msgId,
-        action,
-        starred: idx !== -1 ? Boolean(store.messages[idx].starred) : false,
-        pinned: idx !== -1 ? Boolean(store.messages[idx].pinned) : false
-      });
-
-      return sendJson(res, 200, { ok: true, messageId: msgId, action });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "action_failed" });
-    }
-  }
-
-  if (req.method === "POST" && pathname === "/api/calls/signal") {
-    try {
-      const body = await readJsonBody(req);
-      const action = body.action || "start";
-      const mode = body.mode || "direct";
-      const callKind = body.callKind || "audio";
-      const sessionId = String(body.sessionId || body.roomCode || body.to || "sanad-call");
-      const targetRoom = getOrCreateRoom(body.roomCode || body.to || "SANAD-MAIN");
-
-      if (action === "broadcast_start") {
-        targetRoom.active = true;
-        targetRoom.title = body.title || targetRoom.roomId;
-        targetRoom.broadcasterSanadId = body.from || null;
-        store.radioState.live = true;
-        store.radioState.updatedAt = new Date().toISOString();
-        saveStoreToDisk();
-      } else if (action === "broadcast_stop") {
-        targetRoom.active = false;
-        targetRoom.broadcasterSanadId = null;
-        store.radioState.live = false;
-        store.radioState.updatedAt = new Date().toISOString();
-        saveStoreToDisk();
-      }
-
-      const signalPacket = {
-        action,
-        mode,
-        callKind,
-        from: body.from || null,
-        to: body.to || "SANAD",
-        roomCode: targetRoom.roomId,
-        title: targetRoom.title,
-        broadcastActive: targetRoom.active,
-        sdp: body.sdp || null,
-        candidate: body.candidate || null,
-        sessionId,
-        at: new Date().toISOString()
-      };
-
-      if (action === "end") {
-        store.callSessions.delete(sessionId);
-      } else {
-        store.callSessions.set(sessionId, signalPacket);
-      }
-
-      if (body.to && mode === "direct") {
-        sendToSanadId(body.to, { type: "call_signal", signal: signalPacket, ...signalPacket });
-      } else {
-        broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket, ...signalPacket }, (c) => !body.from || c.sanadId !== body.from);
-      }
-
-      return sendJson(res, 200, {
-        ok: true,
-        signal: signalPacket,
-        room: { roomId: targetRoom.roomId, active: targetRoom.active, title: targetRoom.title }
-      });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
-    }
-  }
-
-  if (req.method === "POST" && pathname === "/api/cards/reset") {
-    if (!isAuthorizedAdmin(req, parsedUrl)) {
-      return sendJson(res, 403, { ok: false, error: "global_reset_disabled_for_clients" });
-    }
-    store.otps.clear();
-    store.cards.clear();
-    store.contacts.clear();
-    store.messages = [];
-    store.waDeliveryStatuses.clear();
-    store.waMessageIdByLocalId.clear();
-    store.localIdByWaMessageId.clear();
-    logAdminAction("admin_global_reset", {});
-    return sendJson(res, 200, { ok: true, resetByAdmin: true });
-  }
-
-  if (pathname.startsWith("/api/")) {
-    return sendJson(res, 404, { ok: false, error: "api_route_not_found" });
-  }
-
-  // ===== تقديم شاشة الإدارة (/admin) الحديثة المدمجة أو المخصصة في admin/admin.html =====
-  if (req.method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
-    const customAdminHtml = path.join(ADMIN_DIR, "admin.html");
-    if (fs.existsSync(customAdminHtml)) {
-      return serveStaticFile(res, customAdminHtml);
-    }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return res.end(renderBuiltInAdminHtml());
-  }
-
-  // ===== مسارات واضحة للصفحات الرئيسية وملفات public (بما فيها الراديو) =====
-  if (req.method === "GET") {
-    if (pathname === "/onboarding" || pathname === "/onboarding/") {
-      const onboardingFile = path.join(PUBLIC_DIR, "onboarding.html");
-      if (fs.existsSync(onboardingFile)) return serveStaticFile(res, onboardingFile);
-    }
-    if (pathname === "/client" || pathname === "/client/") {
-      const clientFile = path.join(PUBLIC_DIR, "client.html");
-      if (fs.existsSync(clientFile)) return serveStaticFile(res, clientFile);
+      store.otps.clear();
+      store.cards.clear();
+      store.contacts.clear();
+      store.messages = [];
+      store.waDeliveryStatuses.clear();
+      store.waMessageIdByLocalId.clear();
+      store.localIdByWaMessageId.clear();
+      logAdminAction("admin_global_reset", {});
+      return sendJson(res, 200, { ok: true, resetByAdmin: true }, false);
     }
 
-    const safePath = pathname === "/" ? "/index.html" : pathname;
-    const resolved = path.resolve(PUBLIC_DIR, "." + safePath);
-    const rootWithSep = PUBLIC_DIR.endsWith(path.sep) ? PUBLIC_DIR : PUBLIC_DIR + path.sep;
-    if ((resolved === PUBLIC_DIR || resolved.startsWith(rootWithSep)) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
-      return serveStaticFile(res, resolved);
+    if (pathname.startsWith("/api/")) {
+      return sendJson(res, 404, { ok: false, error: "api_route_not_found" });
     }
 
-    const fallbackIndex = path.join(PUBLIC_DIR, "index.html");
-    if (fs.existsSync(fallbackIndex)) {
-      return serveStaticFile(res, fallbackIndex);
+    // ===== تقديم شاشة الإدارة (/admin) الحديثة المدمجة أو المخصصة في admin/admin.html =====
+    if (req.method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
+      const customAdminHtml = path.join(ADMIN_DIR, "admin.html");
+      if (fs.existsSync(customAdminHtml)) {
+        return serveStaticFile(res, customAdminHtml);
+      }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(renderBuiltInAdminHtml());
+    }
+
+    // ===== مسارات واضحة للصفحات الرئيسية وملفات public (بما فيها الراديو) =====
+    if (req.method === "GET") {
+      if (pathname === "/onboarding" || pathname === "/onboarding/") {
+        const onboardingFile = resolveSafePublicPath("/onboarding.html");
+        if (onboardingFile) return serveStaticFile(res, onboardingFile);
+      }
+      if (pathname === "/client" || pathname === "/client/") {
+        const clientFile = resolveSafePublicPath("/client.html");
+        if (clientFile) return serveStaticFile(res, clientFile);
+      }
+
+      const resolvedStatic = resolveSafePublicPath(pathname);
+      if (resolvedStatic) {
+        return serveStaticFile(res, resolvedStatic);
+      }
+
+      const fallbackIndex = resolveSafePublicPath("/index.html");
+      if (fallbackIndex) {
+        return serveStaticFile(res, fallbackIndex);
+      }
+    }
+
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Not Found");
+  } catch (err) {
+    console.error("HTTP request error:", err.message);
+    if (!res.headersSent) {
+      res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ ok: false, error: "internal_server_error" }));
     }
   }
-
-  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("Not Found");
 });
 
 const wss = new WebSocketServer({ server });
@@ -2017,6 +2120,14 @@ wss.on("connection", (ws) => {
     }
     store.connectedClients.delete(socketId);
   });
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception:", err);
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled rejection:", reason);
 });
 
 ensureStorageDirs();

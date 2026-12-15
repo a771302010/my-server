@@ -64,7 +64,8 @@ const store = {
       calls: true,
       rooms: true,
       business: true,
-      ai: true
+      ai: true,
+      radio: true
     }
   },
   waDeliveryStatuses: new Map(),
@@ -1259,7 +1260,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
   }
 
-  // ===== حالة العميل =====
+  // ===== حالة العميل والراديو =====
   if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
     const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
     const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
@@ -1673,9 +1674,13 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { ok: false, error: "api_route_not_found" });
   }
 
-  // ===== تقديم شاشة الإدارة المستقلة (/admin) =====
+  // ===== تقديم شاشة الإدارة (/admin) من public/admin.html أو admin/admin.html أو المدمجة =====
   if (req.method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
+    const publicAdminHtml = path.join(PUBLIC_DIR, "admin.html");
     const customAdminHtml = path.join(ADMIN_DIR, "admin.html");
+    if (fs.existsSync(publicAdminHtml)) {
+      return serveStaticFile(res, publicAdminHtml);
+    }
     if (fs.existsSync(customAdminHtml)) {
       return serveStaticFile(res, customAdminHtml);
     }
@@ -1683,7 +1688,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(renderBuiltInAdminHtml());
   }
 
-  // ===== مسارات واضحة للصفحات الرئيسية وملفات public =====
+  // ===== مسارات واضحة للصفحات الرئيسية وملفات public (بما فيها الراديو) =====
   if (req.method === "GET") {
     if (pathname === "/onboarding" || pathname === "/onboarding/") {
       const onboardingFile = path.join(PUBLIC_DIR, "onboarding.html");

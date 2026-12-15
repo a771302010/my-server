@@ -15,8 +15,7 @@
       { step: 1, title: 'راديو سند -- البث المتواصل (المقطع 01)', url: '/radio/track-01.mp3' },
       { step: 2, title: 'راديو سند -- البث المتواصل (المقطع 02)', url: '/radio/track-02.mp3' },
       { step: 3, title: 'راديو سند -- البث المتواصل (المقطع 03)', url: '/radio/track-03.mp3' },
-      { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' },
-      { step: 5, title: 'راديو سند -- البث المباشر 24/7', url: '/api/radio/stream?ch=sanad-main-wave' }
+      { step: 4, title: 'راديو سند -- البث المتواصل (المقطع 04)', url: '/radio/track-04.mp3' }
     ],
 
     channels: [
@@ -34,8 +33,7 @@
           '/radio/track-01.mp3',
           '/radio/track-02.mp3',
           '/radio/track-03.mp3',
-          '/radio/track-04.mp3',
-          '/api/radio/stream?ch=sanad-main-wave'
+          '/radio/track-04.mp3'
         ]
       },
       {
@@ -49,7 +47,8 @@
         enabled: true,
         mode: 'live-stream',
         urls: [
-          '/api/radio/stream?ch=quran-makkah'
+          '/radio/track-01.mp3',
+          '/radio/track-02.mp3'
         ]
       },
       {
@@ -63,7 +62,8 @@
         enabled: true,
         mode: 'live-stream',
         urls: [
-          '/api/radio/stream?ch=quran-cairo'
+          '/radio/track-02.mp3',
+          '/radio/track-03.mp3'
         ]
       },
       {
@@ -77,7 +77,8 @@
         enabled: true,
         mode: 'live-stream',
         urls: [
-          '/api/radio/stream?ch=songs-ar-en-live'
+          '/radio/track-03.mp3',
+          '/radio/track-04.mp3'
         ]
       }
     ],
@@ -151,9 +152,7 @@
     const resolved = SANAD_RADIO_DATA.resolveChannelStream(channelId, streamIndex);
     if (!resolved) return null;
 
-    window.SANAD_RADIO_RUNTIME = window.SANAD_RADIO_RUNTIME || {};
-    window.SANAD_RADIO_RUNTIME.activeChannelId = resolved.channel.id;
-    window.SANAD_RADIO_RUNTIME.sanadProgramQueue = Array.isArray(resolved.channel.urls)
+    const nextQueue = Array.isArray(resolved.channel.urls)
       ? resolved.channel.urls.map((url, idx) => ({
           step: idx + 1,
           title: `${resolved.channel.name} (${idx + 1})`,
@@ -161,8 +160,18 @@
         }))
       : [];
 
+    window.SANAD_RADIO_RUNTIME = window.SANAD_RADIO_RUNTIME || {};
+    window.SANAD_RADIO_RUNTIME.activeChannelId = resolved.channel.id;
+    window.SANAD_RADIO_RUNTIME.sanadProgramQueue = nextQueue;
+
+    if (window.SANAD_RADIO_DATA && typeof window.SANAD_RADIO_DATA === 'object') {
+      try {
+        window.SANAD_RADIO_DATA.sanadProgramQueue = nextQueue;
+      } catch (_) {}
+    }
+
     if (window.SanadRadioClient && typeof window.SanadRadioClient.playChannel === 'function') {
-      window.SanadRadioClient.playChannel(resolved.channel.id, resolved.index);
+      window.SanadRadioClient.playChannel(resolved.channel.id, resolved.index, resolved.url);
     }
 
     try {
@@ -171,7 +180,8 @@
           detail: {
             channelId: resolved.channel.id,
             index: resolved.index,
-            url: resolved.url
+            url: resolved.url,
+            queue: nextQueue
           }
         })
       );

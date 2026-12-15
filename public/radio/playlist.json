@@ -1,14 +1,14 @@
 {
   "tracks": [
     {
-      "id": "sanad-promo-1",
-      "title": "مقدمة منظومة سَنَد",
-      "url": "/radio/promo-1.mp3"
+      "id": "sanad-radio-01",
+      "title": "راديو سَنَد — مقدمة البث",
+      "url": "/radio/track-1.mp3"
     },
     {
-      "id": "sanad-anthem-2",
-      "title": "نشيد الإطلاق",
-      "file": "anthem-2.mp3"
+      "id": "sanad-radio-02",
+      "title": "راديو سَنَد — نشيد المنظومة",
+      "url": "/radio/track-2.mp3"
     }
   ]
 }

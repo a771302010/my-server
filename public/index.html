@@ -111,7 +111,7 @@
     }
     .otp-banner {
       background: var(--accent-soft); border: 1px solid var(--accent);
-      border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+      border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
     }
     .badge {
       display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
@@ -213,11 +213,10 @@
       display: flex; flex-direction: column; gap: 8px;
     }
     .card-digits {
-      font-family: monospace; font-size: 22px; font-weight: 900; letter-spacing: 3px;
+      font-family: monospace; font-size: 20px; font-weight: 900; letter-spacing: 2px;
       direction: ltr; text-align: center; padding: 8px; border-radius: 10px;
       background: rgba(255,255,255,0.12);
     }
-    /* مقاس اتصال عمودي مناسب للهواتف مع مساحة رؤية واضحة للشخص */
     .phone-call-frame {
       position: relative; width: 100%; max-width: 280px; aspect-ratio: 9 / 16;
       max-height: 390px; margin: 0 auto; border-radius: 22px; overflow: hidden;
@@ -293,8 +292,8 @@
     const ROOT_RADIO_TRACKS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
 
     const SANAD_SERVER_NODES = [
-      { id: "render-fast", label: "Render Fast", url: "https://my-server-t0s5.onrender.com" },
-      { id: "current-origin", label: "Local / Origin", url: window.location.origin }
+      { id: "current-origin", label: "Active Server", url: window.location.origin },
+      { id: "render-fast", label: "Render Fast", url: "https://my-server-t0s5.onrender.com" }
     ];
 
     const COUNTRIES = [
@@ -359,20 +358,20 @@
           messages: "الرسائل", contacts: "جهات الاتصال", closed_rooms: "الغرف المغلقة", business: "الأعمال", settings: "الإعدادات",
           accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "إصدار البطاقة", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
         },
-        msgPlaceholder: "اكتب رسالتك...", sendBtn: "إرسال",
+        msgPlaceholder: "اكتب رسالتك (أو ابدأ برقم هاتف للإرسال عبر واتساب)...", sendBtn: "إرسال",
         voiceRecStart: "جاري التسجيل الصوتي...", voiceRecReady: "تم تجهيز المقطع الصوتي", voiceRecErr: "تعذر الوصول للميكروفون",
         contactsTitle: "جهات الاتصال (حفظ محلي على جهاز العميل)",
         contactsDesc: "تُحفظ جهات اتصال كل عميل داخل جواله تلقائياً، مع إمكانية الاستيراد من الهاتف أو الإضافة اليدوية.",
         cntNamePh: "الاسم", cntTargetPh: "رقم الهاتف / البريد / رقم البطاقة", cntSaveBtn: "حفظ في الجوال", cntImportBtn: "استيراد من الجوال",
 
-        cardGateTitle: "إصدار البطاقة الرقمية (8 أرقام بعد التحقق)",
-        cardGateDesc: "يُرسل كود التحقق عبر السيرفر؛ وإذا لم يكن بريد/واتساب السيرفر مفعّلاً بعد، يظهر لك رمز التحقق مباشرة هنا لتتمكن من إكمال التفعيل فوراً.",
-        selectTierLabel: "1. حدد الفئة المطلوبة", subscriberNamePh: "الاسم الكامل أو اسم الجهة", targetChannelPh: "البريد الإلكتروني أو رقم الجوال / التواصل الاجتماعي",
-        channelEmail: "كود عبر البريد الإلكتروني (Email)", channelSms: "كود عبر رسالة نصية (SMS)", channelVoice: "كود عبر اتصال صوتي آلي (Voice Call)", channelSocial: "كود عبر تطبيقات التواصل الاجتماعي / واتساب",
+        cardGateTitle: "تفعيل الخدمة وإصدار البطاقة (واتساب / SMS / إيميل)",
+        cardGateDesc: "يُرسل رمز التحقق عبر السيرفر حسب القناة المختارة (الواتساب، الرسائل SMS، أو البريد الإلكتروني)؛ وإذا لم تكن البوابة الخارجية مفعّلة بعد يظهر رمز التحقق المباشر هنا لتكمل التفعيل فوراً.",
+        selectTierLabel: "1. حدد الفئة المطلوبة", subscriberNamePh: "الاسم الكامل أو اسم الجهة", targetChannelPh: "البريد الإلكتروني أو رقم الجوال (مع رمز الدولة للواتساب/SMS)",
+        channelEmail: "تفعيل عبر البريد الإلكتروني (Email)", channelSms: "تفعيل عبر الرسائل النصية (SMS)", channelVoice: "تفعيل عبر اتصال صوتي آلي (Voice Call)", channelSocial: "تفعيل عبر واتساب / التواصل الاجتماعي (WhatsApp)",
         sendOtpBtn: "2. إرسال كود التحقق", otpInputPh: "أدخل كود التحقق المستلم", verifyIssueBtn: "3. تأكيد الكود وإصدار البطاقة",
-        otpSentServer: "تم إرسال الكود عبر السيرفر إلى",
-        otpFallbackNotice: "السيرفر لم يرسل بريداً/واتساب خارجياً بعد؛ استخدم رمز التحقق المباشر التالي للتفعيل الفوري:",
-        lockedCardHint: "البطاقة مقفلة: أكمل التحقق لإصدار رقمك المكون من 8 أرقام",
+        otpSentServer: "تم إرسال رمز التحقق عبر السيرفر إلى",
+        otpFallbackNotice: "البوابة الخارجية غير مفعّلة على السيرفر بعد؛ استخدم رمز التحقق المباشر التالي للتفعيل الفوري:",
+        lockedCardHint: "البطاقة مقفلة: أكمل التحقق لإصدار رقم بطاقتك من السيرفر",
         resetSystemBtn: "تصفير جميع الأرقام والبيانات", resetDone: "تم تصفير المنظومة بالكامل",
 
         dockCustomTitle: "تخصيص الشريط السفلي حسب الاستخدام (5 تبويبات)",
@@ -437,19 +436,19 @@
           messages: "Messages", contacts: "Contacts", closed_rooms: "Rooms", business: "Business", settings: "Settings",
           accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Card Issue", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
         },
-        msgPlaceholder: "Write your message...", sendBtn: "Send",
+        msgPlaceholder: "Write a message (or start with a phone number for WhatsApp)...", sendBtn: "Send",
         voiceRecStart: "Recording audio...", voiceRecReady: "Audio ready", voiceRecErr: "Microphone unavailable",
         contactsTitle: "Contacts (Local Device Storage)",
         contactsDesc: "Each client's contacts are stored natively on their own device with phone import or manual entry.",
         cntNamePh: "Contact Name", cntTargetPh: "Phone / Email / Card Number", cntSaveBtn: "Save to Device", cntImportBtn: "Import from Phone",
-        cardGateTitle: "Digital Card Issuance (8-Digit OTP Verified)",
-        cardGateDesc: "OTP is requested from the server; if external mail/WhatsApp delivery is not configured yet, a direct verification code is shown for immediate activation.",
-        selectTierLabel: "1. Select Tier", subscriberNamePh: "Full Name or Entity", targetChannelPh: "Email, Mobile, or WhatsApp / Social",
-        channelEmail: "OTP via Email", channelSms: "OTP via SMS", channelVoice: "OTP via Automated Voice Call", channelSocial: "OTP via Social / WhatsApp",
-        sendOtpBtn: "2. Send Verification Code", otpInputPh: "Enter OTP code", verifyIssueBtn: "3. Verify & Issue 8-Digit Card",
+        cardGateTitle: "Service Activation & Card Issue (WhatsApp / SMS / Email)",
+        cardGateDesc: "OTP is dispatched via the server across your selected channel (WhatsApp, SMS, or Email); if external gateway is not enabled yet, a direct verification code appears here.",
+        selectTierLabel: "1. Select Tier", subscriberNamePh: "Full Name or Entity", targetChannelPh: "Email or Mobile Number (with country code for WhatsApp/SMS)",
+        channelEmail: "Activate via Email", channelSms: "Activate via SMS", channelVoice: "Activate via Automated Voice Call", channelSocial: "Activate via WhatsApp / Social",
+        sendOtpBtn: "2. Send Verification Code", otpInputPh: "Enter OTP code", verifyIssueBtn: "3. Verify & Issue Card",
         otpSentServer: "Verification code dispatched via server to",
-        otpFallbackNotice: "External mail/WhatsApp is not active on the server yet; use this direct code to verify now:",
-        lockedCardHint: "Card Locked: Verify OTP to generate your 8-digit number",
+        otpFallbackNotice: "External gateway is not enabled on the server yet; use this direct code to verify now:",
+        lockedCardHint: "Card Locked: Verify OTP to issue your card number from the server",
         resetSystemBtn: "Reset All Numbers & Data", resetDone: "System reset to zero",
         dockCustomTitle: "Customize Bottom Bar (5 Tabs)", dockCustomDesc: "Choose which sections appear in the bottom navigation bar.", resetDockBtn: "Reset Default Bar",
         serverTitle: "Server Nodes & Latency", pingServerBtn: "Test Latency",
@@ -607,6 +606,7 @@
         state.bottomTabs = normalizeBottomTabs(cur);
       }
       saveState();
+      syncPreferencesToServer();
       renderDock();
       renderView();
     }
@@ -649,7 +649,7 @@
         if (typeof p.selectedServerIdx === "number" && SANAD_SERVER_NODES[p.selectedServerIdx]) state.selectedServerIdx = p.selectedServerIdx;
         if (p.countryCode && COUNTRIES.some((c) => c.code === p.countryCode)) state.countryCode = p.countryCode;
         if (p.selectedTier && TIER_SPECS[p.selectedTier]) state.selectedTier = p.selectedTier;
-        if (p.activeCard && p.activeCard.digits8) state.activeCard = p.activeCard;
+        if (p.activeCard && (p.activeCard.cardNumber || p.activeCard.digits8)) state.activeCard = p.activeCard;
         if (Array.isArray(p.contacts)) state.contacts = p.contacts;
         if (Array.isArray(p.messages)) state.messages = p.messages;
         if (Array.isArray(p.ledgerDocs)) state.ledgerDocs = p.ledgerDocs;
@@ -689,6 +689,7 @@
       state.consultationsList = [];
       state.musnadInputText = "";
       localStorage.removeItem("sanad_v3_data");
+      apiDispatch("/api/cards/reset", {}).catch(() => {});
       renderView();
       showToast(tr("resetDone"));
     }
@@ -704,7 +705,7 @@
         try {
           const ctrl = new AbortController();
           const timer = setTimeout(() => ctrl.abort(), 3000);
-          const res = await fetch(node.url.replace(/\/+$/, "") + "/api/state", { cache: "no-store", signal: ctrl.signal });
+          const res = await fetch(node.url.replace(/\/+$/, "") + "/api/health", { cache: "no-store", signal: ctrl.signal });
           clearTimeout(timer);
           const ms = Math.round(performance.now() - t0);
           state.serverPings[node.id] = res && res.ok ? `${ms} ms` : "HTTP ERR";
@@ -719,7 +720,7 @@
       for (const node of getOrderedServers()) {
         try {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 3500);
+          const t = setTimeout(() => ctrl.abort(), 4500);
           const res = await fetch(node.url.replace(/\/+$/, "") + path, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -733,11 +734,41 @@
       return null;
     }
 
+    function syncPreferencesToServer() {
+      apiDispatch("/api/preferences", {
+        language: state.lang,
+        preferredTab: state.activeTab,
+        customTabsOrder: state.bottomTabs
+      }).catch(() => {});
+    }
+
+    async function hydrateInitialFromServer() {
+      for (const node of getOrderedServers()) {
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 3000);
+          const res = await fetch(node.url.replace(/\/+$/, "") + "/api/state", { cache: "no-store", signal: ctrl.signal });
+          clearTimeout(t);
+          if (res && res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.messages) && data.messages.length && !state.messages.length) {
+              state.messages = data.messages.slice(-150);
+              saveState();
+              renderView();
+            }
+            return;
+          }
+        } catch (_) {}
+      }
+    }
+
     async function dispatchVerificationOtp() {
       const targetEl = document.getElementById("otpTargetInput");
       const channelEl = document.getElementById("otpChannelSelect");
+      const nameEl = document.getElementById("subFullNameInput");
       const target = targetEl ? targetEl.value.trim() : "";
       const channel = channelEl ? channelEl.value : "email";
+      const subscriberName = (nameEl && nameEl.value.trim()) || "SANAD";
       if (!target) return showToast(tr("targetChannelPh"));
 
       const generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
@@ -745,15 +776,24 @@
       state.pendingOtpTarget = target;
 
       const serverRes = await apiDispatch("/api/auth/request-otp", {
-        target, channel, countryCode: state.countryCode, tier: state.selectedTier, lang: state.lang
+        target,
+        email: target.includes("@") ? target : "",
+        phone: !target.includes("@") ? target : "",
+        channel,
+        otpCode: generatedOtp,
+        countryCode: state.countryCode,
+        tier: state.selectedTier,
+        subscriberName,
+        lang: state.lang
       });
 
       if (serverRes && serverRes.otpCode) {
         state.pendingOtpCode = String(serverRes.otpCode);
       }
 
-      if (serverRes && (serverRes.delivered === true || serverRes.sent === true)) {
-        state.otpDeliveryNote = `${tr("otpSentServer")} ${target}`;
+      if (serverRes && (serverRes.gatewayDelivered === true || serverRes.delivered === true)) {
+        const chTag = serverRes.channelUsed ? ` [${serverRes.channelUsed}]` : "";
+        state.otpDeliveryNote = `${tr("otpSentServer")} ${target}${chTag}`;
         showToast(`${tr("sendOtpBtn")} ✓`);
       } else {
         state.otpDeliveryNote = `${tr("otpFallbackNotice")} ${state.pendingOtpCode}`;
@@ -773,23 +813,36 @@
 
       const tierSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
       const serverRes = await apiDispatch("/api/auth/verify-card", {
-        target: state.pendingOtpTarget, code: entered, tier: state.selectedTier, countryCode: state.countryCode, subscriberName: holderName
+        target: state.pendingOtpTarget,
+        email: state.pendingOtpTarget.includes("@") ? state.pendingOtpTarget : "",
+        phone: !state.pendingOtpTarget.includes("@") ? state.pendingOtpTarget : "",
+        code: entered,
+        tier: state.selectedTier,
+        countryCode: state.countryCode,
+        subscriberName: holderName
       });
 
-      let digits8 = "";
+      let cardDisplay = "";
       let fullCardId = "";
 
-      if (serverRes && serverRes.ok && serverRes.digits8 && /^\d{8}$/.test(String(serverRes.digits8))) {
-        digits8 = String(serverRes.digits8);
-        fullCardId = String(serverRes.fullCardId || `${tierSpec.prefix}-${state.countryCode}-${digits8}`);
+      if (serverRes && serverRes.ok && (serverRes.cardNumber || serverRes.fullCardId || serverRes.digits8)) {
+        fullCardId = String(serverRes.cardNumber || serverRes.fullCardId || `${tierSpec.prefix}-${state.countryCode}-${serverRes.digits8}`);
+        const match8 = fullCardId.match(/(\d{8})$/);
+        cardDisplay = serverRes.digits8 ? String(serverRes.digits8) : (match8 ? match8[1] : fullCardId);
       } else {
         if (!state.pendingOtpCode || entered !== state.pendingOtpCode) return showToast(tr("otpInputPh"));
-        digits8 = String(Math.floor(10000000 + Math.random() * 89999999));
-        fullCardId = `${tierSpec.prefix}-${state.countryCode}-${digits8}`;
+        cardDisplay = String(Math.floor(10000000 + Math.random() * 89999999));
+        fullCardId = `${tierSpec.prefix}-${state.countryCode}-${cardDisplay}`;
       }
 
       state.activeCard = {
-        digits8, fullCardId, tier: state.selectedTier, countryCode: state.countryCode, holderName, verifiedTarget: state.pendingOtpTarget
+        digits8: cardDisplay,
+        fullCardId,
+        cardNumber: fullCardId,
+        tier: state.selectedTier,
+        countryCode: state.countryCode,
+        holderName,
+        verifiedTarget: state.pendingOtpTarget
       };
       state.pendingOtpCode = "";
       state.otpDeliveryNote = "";
@@ -920,6 +973,19 @@
       }
     }
 
+    function extractPhoneAndMessage(rawText) {
+      const trimmed = String(rawText || "").trim();
+      const match = trimmed.match(/^(\+?\d[\d\s\-()]{6,18})\s*[:\-–—]?\s*(.*)$/);
+      if (!match) return { recipientPhone: "", cleanText: trimmed };
+      const digits = String(match[1] || "").replace(/[^\d]/g, "");
+      if (digits.length < 7) return { recipientPhone: "", cleanText: trimmed };
+      const rest = String(match[2] || "").trim();
+      return {
+        recipientPhone: digits,
+        cleanText: rest || trimmed
+      };
+    }
+
     function sendMessage(threadId = "general", inputId = "msgBox") {
       if (state.isRecordingNow && mediaRecorderRef && mediaRecorderRef.state === "recording") {
         mediaRecorderRef.stop();
@@ -930,15 +996,22 @@
       if (!text && !state.recordedAudioUrl && !state.attachedFileDataUrl) return;
 
       const finalText = text || (state.recordedAudioUrl ? "♪" : (state.attachedFileName || "FILE"));
+      const msgId = "msg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
+      const parsedTarget = threadId === "general"
+        ? extractPhoneAndMessage(finalText)
+        : { recipientPhone: "", cleanText: finalText };
+
       const msg = {
-        id: "m-" + Date.now(),
+        id: msgId,
         threadId,
         sender: state.activeCard ? state.activeCard.holderName : "SANAD",
-        text: finalText,
+        text: parsedTarget.cleanText || finalText,
+        recipientPhone: parsedTarget.recipientPhone || undefined,
         audioDataUrl: state.recordedAudioUrl || undefined,
         attachmentName: state.attachedFileName || undefined,
         attachmentDataUrl: state.attachedFileDataUrl || undefined,
         oneTime: state.oneTimeMode,
+        deliveryStatus: parsedTarget.recipientPhone ? "sent" : "delivered",
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
       state.messages.push(msg);
@@ -950,6 +1023,7 @@
           threadId: "closed_rooms",
           sender: "AUTO",
           text: replyText,
+          deliveryStatus: "delivered",
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         });
       }
@@ -962,14 +1036,33 @@
       renderView();
 
       apiDispatch("/api/messages/send", {
+        id: msgId,
+        messageId: msgId,
         threadId,
-        senderId: state.activeCard ? state.activeCard.fullCardId : "guest",
+        senderId: state.activeCard ? (state.activeCard.cardNumber || state.activeCard.digits8) : "guest",
         senderName: msg.sender,
-        text: finalText,
+        countryCode: state.countryCode,
+        recipientPhone: parsedTarget.recipientPhone || undefined,
+        text: parsedTarget.cleanText || finalText,
         audioDataUrl: msg.audioDataUrl,
         attachmentName: msg.attachmentName,
         attachmentDataUrl: msg.attachmentDataUrl,
         oneTime: msg.oneTime
+      }).then((res) => {
+        if (res && res.message) {
+          state.messages = state.messages.map((item) =>
+            String(item.id) === String(msgId)
+              ? {
+                  ...item,
+                  whatsappMessageId: res.message.whatsappMessageId || item.whatsappMessageId,
+                  deliveryStatus: res.message.deliveryStatus || item.deliveryStatus,
+                  deliveryError: res.message.deliveryError || null
+                }
+              : item
+          );
+          saveState();
+          renderView();
+        }
       }).catch(() => {});
     }
 
@@ -997,6 +1090,24 @@
       `;
     }
 
+    function renderDeliveryBadge(msg) {
+      const st = String(msg && msg.deliveryStatus ? msg.deliveryStatus : "").toLowerCase();
+      if (st === "failed") {
+        const errSuffix = msg.deliveryError ? ` — ${msg.deliveryError}` : "";
+        return `<span class="badge warn">✕ ${escapeHtml(st + errSuffix)}</span>`;
+      }
+      if (st === "read") {
+        return `<span class="badge ok">✓✓ ${escapeHtml(st)}</span>`;
+      }
+      if (st === "delivered") {
+        return `<span class="badge ok">✓✓</span>`;
+      }
+      if (st === "sent") {
+        return `<span class="badge">✓</span>`;
+      }
+      return `<span class="badge ok">✓✓</span>`;
+    }
+
     function renderMessagesList(list) {
       if (!list.length) return `<div class="muted">${escapeHtml(tr("empty"))}</div>`;
       return list.map((m) => {
@@ -1005,9 +1116,10 @@
         return `
           <div class="item-row">
             <div class="row-top">
-              <strong>${escapeHtml(m.sender)} <span class="badge ok">✓✓</span></strong>
+              <strong>${escapeHtml(m.sender || m.senderName || "SANAD")} ${renderDeliveryBadge(m)}</strong>
               <span class="muted">${escapeHtml(m.time || "")}</span>
             </div>
+            ${m.recipientPhone ? `<div class="muted">WA: ${escapeHtml(m.recipientPhone)}</div>` : ""}
             <div class="selectable-text">${escapeHtml(bodyText)}</div>
             ${!consumed && m.oneTime ? `<button type="button" class="btn-blue" style="padding:4px 10px;min-height:34px;align-self:flex-start;" onclick="state.openedOneTimeIds.push('${escapeHtml(m.id)}');renderView();">1x</button>` : ""}
             ${!consumed && m.audioDataUrl ? `<audio controls src="${escapeHtml(m.audioDataUrl)}" style="width:100%;height:34px;"></audio>` : ""}
@@ -1270,13 +1382,13 @@
       const primary = getOrderedServers()[0];
       let serverReachable = false;
       try {
-        const res = await fetch(primary.url.replace(/\/+$/, "") + "/api/state", { cache: "no-store" });
+        const res = await fetch(primary.url.replace(/\/+$/, "") + "/api/health", { cache: "no-store" });
         serverReachable = Boolean(res && res.ok);
       } catch (_) {}
       const m = computeLedgerMetrics();
       state.diagReport = [
         { label: "الشبكة", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل" },
-        { label: `السيرفر (${primary.label})`, ok: serverReachable || state.visibilityMode !== "offline", detail: serverReachable ? "نشط" : "وضع محلي / احتياطي" },
+        { label: `الريسيفر (${primary.label})`, ok: serverReachable, detail: serverReachable ? "متصل وجاهز" : "وضع محلي / احتياطي" },
         { label: "الحفظ المحلي", ok: true, detail: `${state.contacts.length} جهة اتصال • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
       ];
       renderView();
@@ -1285,6 +1397,7 @@
     function openSection(tabId) {
       state.activeTab = tabId;
       state.unreadCounts[tabId] = 0;
+      syncPreferencesToServer();
       renderDock();
       renderView();
     }
@@ -1348,17 +1461,60 @@
         ws.onmessage = (ev) => {
           try {
             const pkt = JSON.parse(ev.data);
-            if (pkt && pkt.type === "message" && pkt.text) {
-              const tid = pkt.threadId || "general";
-              state.messages.push({
-                id: "ws-" + Date.now(), threadId: tid,
-                sender: pkt.senderName || "SANAD", text: pkt.text,
-                time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-              });
-              saveState();
-              if (state.activeTab !== tid) state.unreadCounts[tid] = (state.unreadCounts[tid] || 0) + 1;
-              renderDock();
-              renderView();
+            if (pkt && pkt.type === "message_status") {
+              const targetId = String(pkt.messageId || pkt.whatsappMessageId || pkt.id || "");
+              const waId = pkt.whatsappMessageId ? String(pkt.whatsappMessageId) : "";
+              const nextStatus = String(pkt.status || "").toLowerCase();
+              if (targetId || waId) {
+                let updatedAny = false;
+                state.messages = state.messages.map((item) => {
+                  const matchById = targetId && String(item.id) === targetId;
+                  const matchByWa = waId && (String(item.whatsappMessageId) === waId || String(item.id) === waId);
+                  if (matchById || matchByWa) {
+                    updatedAny = true;
+                    return {
+                      ...item,
+                      whatsappMessageId: item.whatsappMessageId || waId || undefined,
+                      deliveryStatus: nextStatus || item.deliveryStatus,
+                      deliveryError: pkt.error || null,
+                      deliveryUpdatedAt: pkt.updatedAt || new Date().toISOString()
+                    };
+                  }
+                  return item;
+                });
+                if (updatedAny) {
+                  saveState();
+                  renderView();
+                }
+              }
+              return;
+            }
+
+            const incomingMsg = (pkt && pkt.type === "new_message" && pkt.message)
+              ? pkt.message
+              : ((pkt && pkt.type === "message" && pkt.text) ? pkt : null);
+
+            if (incomingMsg && incomingMsg.text) {
+              const tid = incomingMsg.threadId || "general";
+              const msgKey = String(incomingMsg.id || ("ws-" + Date.now()));
+              if (!state.messages.some((x) => String(x.id) === msgKey)) {
+                state.messages.push({
+                  id: msgKey,
+                  whatsappMessageId: incomingMsg.whatsappMessageId || undefined,
+                  threadId: tid,
+                  sender: incomingMsg.senderName || incomingMsg.sender || "SANAD",
+                  text: incomingMsg.text,
+                  audioDataUrl: incomingMsg.audioDataUrl,
+                  attachmentDataUrl: incomingMsg.attachmentDataUrl,
+                  oneTime: incomingMsg.oneTime,
+                  deliveryStatus: incomingMsg.deliveryStatus || "delivered",
+                  time: incomingMsg.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                });
+                saveState();
+                if (state.activeTab !== tid) state.unreadCounts[tid] = (state.unreadCounts[tid] || 0) + 1;
+                renderDock();
+                renderView();
+              }
             }
           } catch (_) {}
         };
@@ -1371,7 +1527,7 @@
       const pack = I18N[state.lang] || I18N.ar;
 
       if (state.activeTab === "messages") {
-        const list = state.messages.filter((m) => m.threadId === "general");
+        const list = state.messages.filter((m) => (m.threadId || "general") === "general");
         view.innerHTML = `
           <div class="card">
             <div class="card-title">
@@ -1574,6 +1730,7 @@
 
       if (state.activeTab === "subscription") {
         const tNames = pack.tierNames || I18N.ar.tierNames;
+        const issuedNum = state.activeCard && (state.activeCard.cardNumber || state.activeCard.fullCardId || state.activeCard.digits8);
         view.innerHTML = `
           <div class="card">
             <div class="card-title">
@@ -1582,16 +1739,16 @@
             </div>
             <div class="muted">${escapeHtml(tr("cardGateDesc"))}</div>
 
-            ${state.activeCard && state.activeCard.digits8 ? `
+            ${issuedNum ? `
               <div class="card-vault">
                 <div class="row-top">
                   <strong>${escapeHtml(state.activeCard.holderName)}</strong>
                   <span class="badge gold">${escapeHtml(tNames[state.activeCard.tier] || state.activeCard.tier)}</span>
                 </div>
-                <div class="card-digits">${escapeHtml(state.activeCard.digits8)}</div>
+                <div class="card-digits">${escapeHtml(issuedNum)}</div>
                 <div class="row-top">
-                  <span style="font-size:12px;">${escapeHtml(state.activeCard.fullCardId)}</span>
-                  <button type="button" class="pill-btn" onclick="copyText(${JSON.stringify(state.activeCard.digits8)})">${escapeHtml(tr("copy"))}</button>
+                  <span style="font-size:12px;">${escapeHtml(state.activeCard.verifiedTarget || "")}</span>
+                  <button type="button" class="pill-btn" onclick="copyText(${JSON.stringify(issuedNum)})">${escapeHtml(tr("copy"))}</button>
                 </div>
               </div>
             ` : `
@@ -1617,9 +1774,9 @@
 
             <div class="grid-2">
               <select id="otpChannelSelect">
-                <option value="email">${escapeHtml(tr("channelEmail"))}</option>
-                <option value="social">${escapeHtml(tr("channelSocial"))}</option>
+                <option value="whatsapp">${escapeHtml(tr("channelSocial"))}</option>
                 <option value="sms">${escapeHtml(tr("channelSms"))}</option>
+                <option value="email">${escapeHtml(tr("channelEmail"))}</option>
                 <option value="voice">${escapeHtml(tr("channelVoice"))}</option>
               </select>
               <input id="otpTargetInput" type="text" value="${escapeHtml(state.pendingOtpTarget)}" placeholder="${escapeHtml(tr("targetChannelPh"))}" />
@@ -1635,7 +1792,7 @@
             ` : ""}
 
             <div class="grid-2">
-              <input id="otpVerifyInput" type="text" maxlength="6" placeholder="${escapeHtml(tr("otpInputPh"))}" />
+              <input id="otpVerifyInput" type="text" maxlength="8" placeholder="${escapeHtml(tr("otpInputPh"))}" />
               <button type="button" class="btn-primary" onclick="verifyOtpAndIssue8DigitCard()">${escapeHtml(tr("verifyIssueBtn"))}</button>
             </div>
           </div>
@@ -1850,7 +2007,7 @@
         <div class="card">
           <div class="card-title">
             <span>${escapeHtml(tr("dockCustomTitle"))}</span>
-            <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="state.bottomTabs=[...DEFAULT_BOTTOM_TABS];saveState();renderDock();renderView();">${escapeHtml(tr("resetDockBtn"))}</button>
+            <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="state.bottomTabs=[...DEFAULT_BOTTOM_TABS];saveState();syncPreferencesToServer();renderDock();renderView();">${escapeHtml(tr("resetDockBtn"))}</button>
           </div>
           <div class="muted">${escapeHtml(tr("dockCustomDesc"))}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1920,11 +2077,13 @@
     document.getElementById("langSelect").onchange = (e) => {
       state.lang = e.target.value;
       saveState();
+      syncPreferencesToServer();
       applyChrome();
     };
 
     loadState();
     applyChrome();
+    hydrateInitialFromServer();
     initWebSocket();
   </script>
 </body>

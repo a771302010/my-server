@@ -1,17 +1,12 @@
 {
-  "name": "sanad-system-v19",
-  "version": "19.10.0",
-  "description": "Sanad System v19.10.0 - Real-time Messaging, Presence, OTP & WebRTC Signaling Backend",
-  "main": "server.js",
-  "engines": {
-    "node": ">=18.0.0"
-  },
+  "name": "sanad-server",
+  "version": "1.0.0",
+  "private": true,
   "scripts": {
-    "start": "node server.js",
-    "check": "node --check server.js"
+    "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.19.2",
-    "ws": "^8.17.1"
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
   }
 }

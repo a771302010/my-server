@@ -17,6 +17,7 @@ const DATA_FILE = path.join(DATA_DIR, "sanad-store.json");
 
 const MAX_STORED_MESSAGES = 500;
 const PRESENCE_TTL_MS = 90000;
+const SUPPORT_CODE = "88888888";
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -38,11 +39,11 @@ const MIME_TYPES = {
 };
 
 const TIER_88_SCHEMES = {
-  TIER_1: { prefix: "881", width: 8 },
-  TIER_2: { prefix: "882", width: 8 },
+  TIER_10_VIP: { prefix: "8888", width: 8 },
+  TIER_5: { prefix: "888", width: 6 },
   TIER_2_5: { prefix: "885", width: 8 },
-  TIER_5: { prefix: "887", width: 8 },
-  TIER_10_VIP: { prefix: "889", width: 8 }
+  TIER_2: { prefix: "882", width: 8 },
+  TIER_1: { prefix: "881", width: 8 }
 };
 
 const store = {
@@ -73,7 +74,7 @@ function ensureDirs() {
         .sort()
         .map((f, idx) => ({
           id: `sanad-track-${idx + 1}`,
-          title: `راديو سَنَد — ${f.replace(/\.[^.]+$/, "")}`,
+          title: "راديو سَنَد — البث المباشر",
           url: `/radio/${encodeURIComponent(f)}`
         }));
 
@@ -82,6 +83,19 @@ function ensureDirs() {
         JSON.stringify({ tracks: existingAudio }, null, 2),
         "utf8"
       );
+    }
+
+    if (!store.contacts.has(SUPPORT_CODE)) {
+      store.contacts.set(SUPPORT_CODE, {
+        sanadCode: SUPPORT_CODE,
+        cardNumber: SUPPORT_CODE,
+        name: "خدمة العملاء والسنترال — SANAD",
+        tier: "TIER_10_VIP",
+        status: "active",
+        source: "admin_issued",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
     }
   } catch (err) {
     console.error("Directory init error:", err.message);
@@ -133,7 +147,8 @@ function normalizeDigits(v = "") {
 
 function isServerIssued88(rawCode = "") {
   const clean = normalizeDigits(rawCode);
-  if (!/^88\d{5,10}$/.test(clean)) return false;
+  if (clean === SUPPORT_CODE) return true;
+  if (!/^88\d{4,12}$/.test(clean)) return false;
   const entry = store.contacts.get(clean);
   if (!entry) return false;
   if (entry.status === "suspended") return false;
@@ -144,10 +159,17 @@ function isServerIssued88(rawCode = "") {
   );
 }
 
-function build88Code(tier = "TIER_2_5") {
+function build88Code(tier = "TIER_10_VIP") {
   const scheme = TIER_88_SCHEMES[tier] || TIER_88_SCHEMES.TIER_2_5;
+  if (tier === "TIER_10_VIP") {
+    for (let i = 0; i < 40; i++) {
+      const d = String(crypto.randomInt(10, 100));
+      const candidate = `8888${d}${d}`;
+      if (!store.contacts.has(candidate)) return candidate;
+    }
+  }
   const prefix = scheme.prefix;
-  const tailLen = Math.max(4, scheme.width - prefix.length);
+  const tailLen = Math.max(3, scheme.width - prefix.length);
 
   for (let i = 0; i < 40; i++) {
     const min = Math.pow(10, tailLen - 1);
@@ -161,12 +183,12 @@ function build88Code(tier = "TIER_2_5") {
   return `${prefix}${String(Date.now()).slice(-tailLen)}`;
 }
 
-function upsertIssued88Contact({ sanadCode, name, tier = "TIER_2_5", source = "server_issued_88" }) {
+function upsertIssued88Contact({ sanadCode, name, tier = "TIER_10_VIP", source = "server_issued_88" }) {
   const cleanRequested = normalizeDigits(sanadCode);
   const existing = cleanRequested ? store.contacts.get(cleanRequested) : null;
   const finalCode = existing
     ? cleanRequested
-    : (/^88\d{5,10}$/.test(cleanRequested) ? cleanRequested : build88Code(tier));
+    : (/^88\d{4,12}$/.test(cleanRequested) ? cleanRequested : build88Code(tier));
 
   const record = {
     ...(existing || {}),
@@ -200,13 +222,13 @@ function readRadioCatalog() {
         .map((item, idx) => {
           if (typeof item === "string") {
             const u = item.startsWith("/") ? item : `/radio/${item.replace(/^\/+/, "")}`;
-            return { id: `pl-${idx + 1}`, title: u.split("/").pop() || `Track ${idx + 1}`, url: u };
+            return { id: `pl-${idx + 1}`, title: "راديو سَنَد — البث المباشر", url: u };
           }
           const rawUrl = String(item.url || item.src || item.file || "");
           const u = rawUrl ? (rawUrl.startsWith("/") ? rawUrl : `/radio/${rawUrl.replace(/^\/+/, "")}`) : "";
           return {
             id: item.id || `pl-${idx + 1}`,
-            title: item.title || item.name || item.file || `Track ${idx + 1}`,
+            title: "راديو سَنَد — البث المباشر",
             url: u
           };
         })
@@ -222,7 +244,7 @@ function readRadioCatalog() {
         .sort()
         .map((f, idx) => ({
           id: `tr-${idx + 1}`,
-          title: `راديو سَنَد — ${f.replace(/\.[^.]+$/, "")}`,
+          title: "راديو سَنَد — البث المباشر",
           url: `/radio/${encodeURIComponent(f)}`
         }));
 
@@ -253,7 +275,7 @@ function setPresence(sanadId, mode = "online", platform = "web") {
   if (!code) return null;
   const rec = {
     sanadId: code,
-    mode: mode === "offline" ? "offline" : "online",
+    mode: ["online", "hidden", "offline"].includes(mode) ? mode : "online",
     platform: String(platform || "web"),
     lastSeen: Date.now()
   };
@@ -385,6 +407,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
       return jsonRes(res, 200, {
         ok: true,
+        supportCode: SUPPORT_CODE,
         timestamp: new Date().toISOString(),
         radio: readRadioCatalog(),
         messages: store.messages.slice(-150)
@@ -398,7 +421,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && pathname === "/api/contacts/upsert") {
       const body = await readJson(req);
-      const tier = TIER_88_SCHEMES[body.tier] ? body.tier : "TIER_2_5";
+      const tier = TIER_88_SCHEMES[body.tier] ? body.tier : "TIER_10_VIP";
       const requested = normalizeDigits(body.sanadCode || "");
       const isNewIssue = body.source === "server_issued_88" && !store.contacts.has(requested);
       const codeToUse = isNewIssue ? build88Code(tier) : (requested || build88Code(tier));
@@ -484,7 +507,7 @@ const server = http.createServer(async (req, res) => {
       const mode = String(body.mode || "direct");
       const fromCode = normalizeDigits(body.from || "");
       const toCode = normalizeDigits(body.to || "");
-      const roomCode = String(body.roomCode || "ROOM-88").trim() || "ROOM-88";
+      const roomCode = String(body.roomCode || "ROOM-8801").trim() || "ROOM-8801";
 
       if (!fromCode || !isServerIssued88(fromCode)) {
         return jsonRes(res, 403, { ok: false, error: "caller_not_server_issued_88" });
@@ -555,7 +578,7 @@ wss.on("connection", (ws) => {
     socketId,
     ws,
     sanadId: null,
-    roomId: "ROOM-88",
+    roomId: "ROOM-8801",
     connectedAt: new Date().toISOString()
   });
 

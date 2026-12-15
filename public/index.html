@@ -935,6 +935,7 @@
     let radioAudioEl = null;
     let wsInstance = null;
     let wsReconnectAttempt = 0;
+    let wsReconnectTimer = null;
     let recTimerInterval = null;
     let callTimerInterval = null;
     let presenceHeartbeatInterval = null;
@@ -3057,12 +3058,16 @@
     }
 
     function initWebSocket() {
+      if (wsReconnectTimer) {
+        clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = null;
+      }
       const base = getOrderedServers()[0].url;
       const wsProto = base.startsWith("https:") ? "wss:" : "ws:";
       const wsHost = base.replace(/^https?:\/\//i, "");
       try {
         if (wsInstance && (wsInstance.readyState === 0 || wsInstance.readyState === 1)) {
-          try { wsInstance.close(); } catch (_) {}
+          try { wsInstance.onclose = null; wsInstance.close(); } catch (_) {}
         }
       } catch (_) {}
       try {
@@ -3076,7 +3081,7 @@
         ws.onclose = () => {
           const delay = Math.min(20000, 1500 * Math.pow(2, wsReconnectAttempt));
           wsReconnectAttempt += 1;
-          setTimeout(initWebSocket, delay);
+          wsReconnectTimer = setTimeout(initWebSocket, delay);
         };
         ws.onmessage = (ev) => {
           try {
@@ -3923,6 +3928,7 @@
     };
 
     window.addEventListener("beforeunload", () => {
+      if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
       if (presenceHeartbeatInterval) clearInterval(presenceHeartbeatInterval);
       releaseMicHardware();
       if (peerConnRef) {

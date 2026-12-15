@@ -23,12 +23,22 @@ const MIME_TYPES = {
   ".ico": "image/x-icon"
 };
 
+const TIER_PREFIXES = {
+  TIER_1: "881",
+  TIER_2: "882",
+  TIER_2_5: "8825",
+  TIER_5: "885",
+  TIER_10_VIP: "888"
+};
+
 const store = {
   otps: new Map(),
   cards: new Map(),
   messages: [],
   webhookEvents: [],
   callSessions: new Map(),
+  activeRooms: new Map(),
+  connectedClients: new Map(),
   preferences: {
     language: "ar",
     preferredTab: "messages",
@@ -37,14 +47,6 @@ const store = {
   waDeliveryStatuses: new Map(),
   waMessageIdByLocalId: new Map(),
   localIdByWaMessageId: new Map()
-};
-
-const TIER_PREFIXES = {
-  TIER_1: "881",
-  TIER_2: "882",
-  TIER_2_5: "8825",
-  TIER_5: "885",
-  TIER_10_VIP: "888"
 };
 
 function normalizeTargetKey(raw = "") {
@@ -61,10 +63,14 @@ function formatE164Phone(rawTarget = "") {
   return digits ? `+${digits}` : "";
 }
 
+function generateSecureOtp() {
+  return String(crypto.randomInt(100000, 999999));
+}
+
 function buildTierCardNumber(tier = "TIER_1", countryCode = "YE") {
   const cleanTier = TIER_PREFIXES[tier] ? tier : "TIER_1";
   const prefix = TIER_PREFIXES[cleanTier];
-  const cc = String(countryCode || "YE").toUpperCase();
+  const cc = String(countryCode || "YE").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 2) || "YE";
 
   if (cleanTier === "TIER_10_VIP") {
     const vipPatterns = ["77777", "88888", "99999", "70707", "80808", "90909"];
@@ -87,17 +93,50 @@ function buildTierCardNumber(tier = "TIER_1", countryCode = "YE") {
   return `${prefix}-${cc}-${basicNum}`;
 }
 
+function getOrCreateRoom(roomId = "SANAD-MAIN") {
+  const cleanId = String(roomId || "SANAD-MAIN").trim();
+  if (!store.activeRooms.has(cleanId)) {
+    store.activeRooms.set(cleanId, {
+      roomId: cleanId,
+      title: cleanId,
+      broadcasterSanadId: null,
+      active: false,
+      peers: new Set()
+    });
+  }
+  return store.activeRooms.get(cleanId);
+}
+
 function linkMessageId(localId, externalId) {
   if (!localId || !externalId) return;
   store.waMessageIdByLocalId.set(String(localId), String(externalId));
   store.localIdByWaMessageId.set(String(externalId), String(localId));
 }
 
-function broadcastPacket(wss, payload) {
-  if (!wss || !wss.clients) return;
+let wssRef = null;
+
+function broadcastPacket(wss, payload, filterFn = null) {
+  const targetWss = wss || wssRef;
+  if (!targetWss || !targetWss.clients) return;
   const raw = JSON.stringify(payload);
-  for (const client of wss.clients) {
+  for (const client of targetWss.clients) {
     if (client.readyState === 1) {
+      const meta = store.connectedClients.get(client._sanadSocketId);
+      if (!filterFn || filterFn(meta || { ws: client })) {
+        try {
+          client.send(raw);
+        } catch (_) {}
+      }
+    }
+  }
+}
+
+function sendToSanadId(targetSanadId, payload) {
+  if (!targetSanadId || !wssRef || !wssRef.clients) return;
+  const raw = JSON.stringify(payload);
+  for (const client of wssRef.clients) {
+    const meta = store.connectedClients.get(client._sanadSocketId);
+    if (client.readyState === 1 && meta && meta.sanadId === String(targetSanadId)) {
       try {
         client.send(raw);
       } catch (_) {}
@@ -154,7 +193,7 @@ async function sendEmailOtp({ to, code, subscriberName, tier }) {
   }
 
   const resendKey = process.env.RESEND_API_KEY;
-  const fromEmail = process.env.RESEND_FROM_EMAIL || "SANAD <noreply@sanad.local>";
+  const fromEmail = process.env.RESEND_FROM_EMAIL || process.env.MAIL_FROM || "SANAD <noreply@sanad.local>";
 
   if (resendKey) {
     const resp = await fetch("https://api.resend.com/emails", {
@@ -300,7 +339,7 @@ async function sendSmsOtp({ to, code, subscriberName }) {
   const e164To = formatE164Phone(to);
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const fromNumber = process.env.TWILIO_FROM_NUMBER;
+  const fromNumber = process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM;
   const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
 
   const messageBody = `رمز التحقق لمنظومة سَنَد الذكية الرقمية: ${code}${subscriberName ? ` - ${subscriberName}` : ""}`;
@@ -354,7 +393,7 @@ async function sendVoiceCallOtp({ to, code }) {
   const e164To = formatE164Phone(to);
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const fromNumber = process.env.TWILIO_FROM_NUMBER;
+  const fromNumber = process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM;
 
   if (accountSid && authToken && e164To && fromNumber) {
     const spokenDigits = String(code).split("").join(" ");
@@ -439,7 +478,7 @@ function readJsonBody(req) {
     let raw = "";
     req.on("data", (chunk) => {
       raw += chunk;
-      if (raw.length > 5 * 1024 * 1024) {
+      if (raw.length > 10 * 1024 * 1024) {
         reject(new Error("payload_too_large"));
         req.destroy();
       }
@@ -478,8 +517,6 @@ function serveStaticFile(res, filePath) {
     res.end(content);
   });
 }
-
-let wssRef = null;
 
 const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
@@ -623,13 +660,21 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
     return sendJson(res, 200, {
       ok: true,
-      service: "SANAD_RECEIVER",
+      service: "SANAD_UNIFIED_SERVER",
       timestamp: new Date().toISOString(),
+      connections: store.connectedClients.size,
+      activeRooms: Array.from(store.activeRooms.values()).map((r) => ({
+        roomId: r.roomId,
+        title: r.title,
+        active: r.active,
+        broadcasterSanadId: r.broadcasterSanadId,
+        peerCount: r.peers.size
+      })),
       gateways: {
         social: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
         email: Boolean(process.env.RESEND_API_KEY || process.env.SANAD_EMAIL_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
-        sms: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_MESSAGING_SERVICE_SID)) || process.env.SANAD_SMS_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
-        voice: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER) || process.env.SANAD_VOICE_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL)
+        sms: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM || process.env.TWILIO_MESSAGING_SERVICE_SID)) || process.env.SANAD_SMS_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
+        voice: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM)) || process.env.SANAD_VOICE_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL)
       },
       preferences: store.preferences,
       messages: store.messages.slice(-150)
@@ -657,7 +702,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: "missing_target" });
       }
 
-      const code = String(crypto.randomInt(100000, 999999));
+      const code = generateSecureOtp();
       const key = normalizeTargetKey(target);
       const tier = body.tier || "TIER_1";
       const countryCode = String(body.countryCode || "YE").toUpperCase();
@@ -671,6 +716,7 @@ const server = http.createServer(async (req, res) => {
         countryCode,
         previewCardNumber,
         subscriberName: body.subscriberName || "SANAD",
+        attempts: 0,
         expiresAt: Date.now() + 15 * 60 * 1000
       });
 
@@ -690,9 +736,9 @@ const server = http.createServer(async (req, res) => {
         previewCardNumber,
         delivered: Boolean(delivery.delivered),
         gatewayDelivered: Boolean(delivery.delivered),
-        instantPass: true,
         channelUsed: delivery.channel || body.channel || "social",
-        deliveryDetail: delivery.delivered ? null : delivery.reason
+        deliveryDetail: delivery.delivered ? "dispatched" : delivery.reason,
+        expiresInSec: 900
       });
     } catch (err) {
       return sendJson(res, 500, { ok: false, error: err.message || "otp_dispatch_failed" });
@@ -705,26 +751,23 @@ const server = http.createServer(async (req, res) => {
       const target = String(body.target || body.email || body.phone || "").trim();
       const enteredCode = String(body.code || "").trim();
       const key = normalizeTargetKey(target);
-      let pending = store.otps.get(key);
+      const pending = store.otps.get(key);
 
-      if (!pending && target) {
-        pending = {
-          code: enteredCode || String(crypto.randomInt(100000, 999999)),
-          target,
-          channel: body.channel || "social",
-          tier: body.tier || "TIER_1",
-          countryCode: String(body.countryCode || "YE").toUpperCase(),
-          subscriberName: body.subscriberName || "SANAD",
-          expiresAt: Date.now() + 15 * 60 * 1000
-        };
+      if (!pending) {
+        return sendJson(res, 400, { ok: false, error: "otp_not_found_or_request_new_code" });
       }
-
-      if (pending && pending.expiresAt < Date.now()) {
+      if (pending.expiresAt < Date.now()) {
+        store.otps.delete(key);
         return sendJson(res, 400, { ok: false, error: "expired_otp" });
       }
+      if (pending.attempts >= 5) {
+        store.otps.delete(key);
+        return sendJson(res, 429, { ok: false, error: "too_many_attempts" });
+      }
 
-      if (pending && enteredCode && pending.code !== enteredCode && process.env.SANAD_STRICT_OTP === "true") {
-        return sendJson(res, 400, { ok: false, error: "invalid_otp" });
+      pending.attempts += 1;
+      if (!enteredCode || pending.code !== enteredCode) {
+        return sendJson(res, 401, { ok: false, error: "invalid_otp" });
       }
 
       store.otps.delete(key);
@@ -732,7 +775,7 @@ const server = http.createServer(async (req, res) => {
       const tier = body.tier || pending.tier || "TIER_1";
       const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
       const prefix = TIER_PREFIXES[tier] || "881";
-      const fullCardId = pending?.previewCardNumber || buildTierCardNumber(tier, countryCode);
+      const fullCardId = pending.previewCardNumber || buildTierCardNumber(tier, countryCode);
       const numberPart = fullCardId.split("-")[2] || String(crypto.randomInt(100000, 999999));
 
       const card = {
@@ -791,6 +834,7 @@ const server = http.createServer(async (req, res) => {
         threadId,
         senderId: body.senderId || "guest",
         senderName,
+        recipientPhone: phoneCandidate || undefined,
         text,
         audioDataUrl: body.audioDataUrl || undefined,
         attachmentName: body.attachmentName || undefined,
@@ -809,10 +853,12 @@ const server = http.createServer(async (req, res) => {
         store.messages = store.messages.slice(-300);
       }
 
-      broadcastPacket(wssRef, {
-        type: "new_message",
-        message: msgRecord
-      });
+      if (phoneCandidate) {
+        sendToSanadId(phoneCandidate, { type: "new_message", message: msgRecord });
+        broadcastPacket(wssRef, { type: "new_message", message: msgRecord }, (c) => c.sanadId === body.senderId);
+      } else {
+        broadcastPacket(wssRef, { type: "new_message", message: msgRecord });
+      }
 
       return sendJson(res, 200, {
         ok: true,
@@ -858,21 +904,53 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/calls/signal") {
     try {
       const body = await readJsonBody(req);
-      const sessionId = String(body.sessionId || body.to || "sanad-call");
+      const action = body.action || "start";
+      const mode = body.mode || "direct";
+      const callKind = body.callKind || "audio";
+      const sessionId = String(body.sessionId || body.roomCode || body.to || "sanad-call");
+      const targetRoom = getOrCreateRoom(body.roomCode || body.to || "SANAD-MAIN");
+
+      if (action === "broadcast_start") {
+        targetRoom.active = true;
+        targetRoom.title = body.title || targetRoom.roomId;
+        targetRoom.broadcasterSanadId = body.from || null;
+      } else if (action === "broadcast_stop") {
+        targetRoom.active = false;
+        targetRoom.broadcasterSanadId = null;
+      }
+
       const signalPacket = {
-        action: body.action || "start",
-        callKind: body.callKind || "audio",
+        action,
+        mode,
+        callKind,
+        from: body.from || null,
         to: body.to || "SANAD",
+        roomCode: targetRoom.roomId,
+        title: targetRoom.title,
+        broadcastActive: targetRoom.active,
+        sdp: body.sdp || null,
+        candidate: body.candidate || null,
         sessionId,
         at: new Date().toISOString()
       };
-      if (signalPacket.action === "end") {
+
+      if (action === "end") {
         store.callSessions.delete(sessionId);
       } else {
         store.callSessions.set(sessionId, signalPacket);
       }
-      broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket });
-      return sendJson(res, 200, { ok: true, signal: signalPacket });
+
+      if (body.to && mode === "direct") {
+        sendToSanadId(body.to, { type: "call_signal", signal: signalPacket, ...signalPacket });
+      } else {
+        broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket, ...signalPacket }, (c) => !body.from || c.sanadId !== body.from);
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        signal: signalPacket,
+        room: { roomId: targetRoom.roomId, active: targetRoom.active, title: targetRoom.title }
+      });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }
@@ -920,9 +998,97 @@ const wss = new WebSocketServer({ server });
 wssRef = wss;
 
 wss.on("connection", (ws) => {
-  ws.send(JSON.stringify({ type: "connected", service: "SANAD_RECEIVER" }));
+  const socketId = "sock-" + crypto.randomBytes(6).toString("hex");
+  ws._sanadSocketId = socketId;
+  store.connectedClients.set(socketId, { ws, sanadId: null, roomId: null, role: "member" });
+  ws.send(JSON.stringify({ type: "connected", service: "SANAD_UNIFIED_SERVER", socketId }));
+
+  ws.on("message", (rawData) => {
+    let pkt = null;
+    try {
+      pkt = JSON.parse(String(rawData || "{}"));
+    } catch (_) {
+      return;
+    }
+    if (!pkt || typeof pkt !== "object") return;
+
+    const client = store.connectedClients.get(socketId);
+    if (!client) return;
+
+    if (pkt.type === "register_sanad") {
+      client.sanadId = pkt.sanadId ? String(pkt.sanadId).trim() : null;
+      if (pkt.roomId) {
+        client.roomId = String(pkt.roomId).trim();
+        const room = getOrCreateRoom(client.roomId);
+        if (client.sanadId) room.peers.add(client.sanadId);
+      }
+      ws.send(JSON.stringify({ type: "registered", socketId, sanadId: client.sanadId }));
+      return;
+    }
+
+    if (pkt.type === "join_room") {
+      const roomId = String(pkt.roomId || "SANAD-MAIN").trim();
+      client.roomId = roomId;
+      const room = getOrCreateRoom(roomId);
+      if (client.sanadId) room.peers.add(client.sanadId);
+      broadcastPacket(wssRef, {
+        type: "room_peer_joined",
+        roomId,
+        sanadId: client.sanadId,
+        peerCount: room.peers.size,
+        broadcastActive: room.active,
+        title: room.title
+      });
+      return;
+    }
+
+    if (pkt.type === "webrtc_offer" || pkt.type === "webrtc_answer" || pkt.type === "ice_candidate") {
+      const forwardPayload = {
+        ...pkt,
+        from: client.sanadId || pkt.from || socketId
+      };
+      if (pkt.to) {
+        sendToSanadId(pkt.to, forwardPayload);
+      } else if (pkt.roomId || client.roomId) {
+        const rid = String(pkt.roomId || client.roomId);
+        broadcastPacket(wssRef, forwardPayload, (c) => c.ws !== ws && (!c.roomId || c.roomId === rid));
+      } else {
+        broadcastPacket(wssRef, forwardPayload, (c) => c.ws !== ws);
+      }
+      return;
+    }
+
+    if (pkt.type === "broadcast_state") {
+      const roomId = String(pkt.roomId || client.roomId || "SANAD-MAIN").trim();
+      const room = getOrCreateRoom(roomId);
+      room.active = Boolean(pkt.active);
+      room.title = pkt.title || room.title;
+      room.broadcasterSanadId = room.active ? (client.sanadId || pkt.from || socketId) : null;
+      broadcastPacket(wssRef, {
+        type: "broadcast_state",
+        roomId,
+        active: room.active,
+        title: room.title,
+        broadcasterSanadId: room.broadcasterSanadId
+      });
+    }
+  });
+
+  ws.on("close", () => {
+    const client = store.connectedClients.get(socketId);
+    if (client && client.roomId && store.activeRooms.has(client.roomId)) {
+      const room = store.activeRooms.get(client.roomId);
+      if (client.sanadId) room.peers.delete(client.sanadId);
+      if (room.broadcasterSanadId && room.broadcasterSanadId === client.sanadId) {
+        room.active = false;
+        room.broadcasterSanadId = null;
+        broadcastPacket(wssRef, { type: "broadcast_state", roomId: room.roomId, active: false, title: room.title });
+      }
+    }
+    store.connectedClients.delete(socketId);
+  });
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Receiver listening on port ${PORT}`);
+  console.log(`SANAD Unified Server listening on port ${PORT}`);
 });

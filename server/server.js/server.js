@@ -5,7 +5,17 @@ const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT || 3000);
-const PUBLIC_DIR = __dirname;
+const ROOT_DIR = __dirname;
+const PUBLIC_DIR = fs.existsSync(path.join(ROOT_DIR, "public"))
+  ? path.join(ROOT_DIR, "public")
+  : ROOT_DIR;
+const ADMIN_DIR = path.join(ROOT_DIR, "admin");
+const DATA_DIR = path.join(ROOT_DIR, "data");
+const DATA_FILE = path.join(DATA_DIR, "sanad-store.json");
+
+const ADMIN_ACCESS_KEY = String(
+  process.env.SANAD_ADMIN_KEY || process.env.SANAD_ADMIN_RESET_KEY || "SANAD-ADMIN-2026"
+);
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -20,6 +30,7 @@ const MIME_TYPES = {
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
+  ".csv": "text/csv; charset=utf-8",
   ".ico": "image/x-icon"
 };
 
@@ -40,15 +51,88 @@ const store = {
   callSessions: new Map(),
   activeRooms: new Map(),
   connectedClients: new Map(),
+  adminAuditLogs: [],
   preferences: {
     language: "ar",
     preferredTab: "messages",
-    customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"]
+    customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"],
+    servicesEnabled: {
+      messaging: true,
+      calls: true,
+      rooms: true,
+      business: true,
+      ai: true
+    }
   },
   waDeliveryStatuses: new Map(),
   waMessageIdByLocalId: new Map(),
   localIdByWaMessageId: new Map()
 };
+
+function ensureStorageDirs() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(ADMIN_DIR)) fs.mkdirSync(ADMIN_DIR, { recursive: true });
+  } catch (_) {}
+}
+
+function saveStoreToDisk() {
+  try {
+    ensureStorageDirs();
+    const snapshot = {
+      savedAt: new Date().toISOString(),
+      cards: Array.from(store.cards.entries()),
+      contacts: Array.from(store.contacts.entries()),
+      messages: store.messages.slice(-500),
+      webhookEvents: store.webhookEvents.slice(-150),
+      adminAuditLogs: store.adminAuditLogs.slice(-200),
+      preferences: store.preferences,
+      waDeliveryStatuses: Array.from(store.waDeliveryStatuses.entries()),
+      waMessageIdByLocalId: Array.from(store.waMessageIdByLocalId.entries()),
+      localIdByWaMessageId: Array.from(store.localIdByWaMessageId.entries())
+    };
+    fs.writeFileSync(DATA_FILE, JSON.stringify(snapshot, null, 2), "utf8");
+  } catch (_) {}
+}
+
+function loadStoreFromDisk() {
+  try {
+    if (!fs.existsSync(DATA_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    if (!raw || typeof raw !== "object") return;
+    if (Array.isArray(raw.cards)) store.cards = new Map(raw.cards);
+    if (Array.isArray(raw.contacts)) store.contacts = new Map(raw.contacts);
+    if (Array.isArray(raw.messages)) store.messages = raw.messages;
+    if (Array.isArray(raw.webhookEvents)) store.webhookEvents = raw.webhookEvents;
+    if (Array.isArray(raw.adminAuditLogs)) store.adminAuditLogs = raw.adminAuditLogs;
+    if (raw.preferences && typeof raw.preferences === "object") {
+      store.preferences = {
+        ...store.preferences,
+        ...raw.preferences,
+        servicesEnabled: {
+          ...store.preferences.servicesEnabled,
+          ...(raw.preferences.servicesEnabled || {})
+        }
+      };
+    }
+    if (Array.isArray(raw.waDeliveryStatuses)) store.waDeliveryStatuses = new Map(raw.waDeliveryStatuses);
+    if (Array.isArray(raw.waMessageIdByLocalId)) store.waMessageIdByLocalId = new Map(raw.waMessageIdByLocalId);
+    if (Array.isArray(raw.localIdByWaMessageId)) store.localIdByWaMessageId = new Map(raw.localIdByWaMessageId);
+  } catch (_) {}
+}
+
+function logAdminAction(action, details = {}) {
+  store.adminAuditLogs.unshift({
+    id: `adm-${Date.now()}-${crypto.randomInt(100, 999)}`,
+    action,
+    details,
+    at: new Date().toISOString()
+  });
+  if (store.adminAuditLogs.length > 200) {
+    store.adminAuditLogs = store.adminAuditLogs.slice(0, 200);
+  }
+  saveStoreToDisk();
+}
 
 function normalizeTargetKey(raw = "") {
   return String(raw || "").trim().toLowerCase();
@@ -86,7 +170,16 @@ function buildSanadProtocolCode(tier = "TIER_1", countryCode = "YE") {
   return `SND-${tag}-${cc}-${basicNum}`;
 }
 
-function upsertUnifiedContact({ sanadCode, name, phone, email, tier, countryCode, source = "card_issued" }) {
+function upsertUnifiedContact({
+  sanadCode,
+  name,
+  phone,
+  email,
+  tier,
+  countryCode,
+  status = "active",
+  source = "card_issued"
+}) {
   const cleanCode = String(sanadCode || "").trim();
   if (!cleanCode) return null;
 
@@ -98,6 +191,7 @@ function upsertUnifiedContact({ sanadCode, name, phone, email, tier, countryCode
     email: "",
     tier: tier || "TIER_1",
     countryCode: countryCode || "YE",
+    status: "active",
     source,
     createdAt: new Date().toISOString()
   };
@@ -107,14 +201,16 @@ function upsertUnifiedContact({ sanadCode, name, phone, email, tier, countryCode
     sanadCode: cleanCode,
     cardNumber: cleanCode,
     name: name ? String(name).trim() : existing.name,
-    phone: phone ? String(phone).trim() : existing.phone,
-    email: email ? String(email).trim() : existing.email,
+    phone: phone !== undefined ? String(phone).trim() : existing.phone,
+    email: email !== undefined ? String(email).trim() : existing.email,
     tier: tier || existing.tier,
     countryCode: countryCode || existing.countryCode,
+    status: status || existing.status || "active",
     updatedAt: new Date().toISOString()
   };
 
   store.contacts.set(cleanCode, updated);
+  saveStoreToDisk();
   return updated;
 }
 
@@ -189,11 +285,8 @@ function updateStoredMessageStatus(wss, { waMessageId, status, timestamp, errorI
     if (errorInfo) targetMsg.deliveryError = errorInfo;
   }
 
-  broadcastPacket(wss, {
-    type: "message_status",
-    ...record
-  });
-
+  saveStoreToDisk();
+  broadcastPacket(wss, { type: "message_status", ...record });
   return record;
 }
 
@@ -205,10 +298,363 @@ function recordWebhookEvent(source, payload) {
     payload
   };
   store.webhookEvents.unshift(entry);
-  if (store.webhookEvents.length > 100) {
-    store.webhookEvents = store.webhookEvents.slice(0, 100);
+  if (store.webhookEvents.length > 150) {
+    store.webhookEvents = store.webhookEvents.slice(0, 150);
   }
+  saveStoreToDisk();
   return entry;
+}
+
+function isAuthorizedAdmin(req, parsedUrl) {
+  const headerKey = String(req.headers["x-sanad-admin-key"] || "").trim();
+  const authHeader = String(req.headers["authorization"] || "").replace(/^Bearer\s+/i, "").trim();
+  const queryKey = String(parsedUrl.searchParams.get("adminKey") || "").trim();
+  const candidate = headerKey || authHeader || queryKey;
+  return Boolean(candidate && ADMIN_ACCESS_KEY && candidate === ADMIN_ACCESS_KEY);
+}
+
+function buildAdminAnalytics() {
+  const contactsArr = Array.from(store.contacts.values());
+  const onlineList = [];
+  const seenOnlineIds = new Set();
+
+  for (const meta of store.connectedClients.values()) {
+    const id = meta.sanadId || meta.socketId;
+    if (!seenOnlineIds.has(id)) {
+      seenOnlineIds.add(id);
+      const contactInfo = meta.sanadId ? store.contacts.get(meta.sanadId) : null;
+      onlineList.push({
+        socketId: meta.socketId,
+        sanadId: meta.sanadId || null,
+        name: contactInfo?.name || meta.sanadId || "زائر غير مسجل",
+        tier: contactInfo?.tier || "GUEST",
+        roomId: meta.roomId || null,
+        role: meta.role || "member",
+        connectedAt: meta.connectedAt
+      });
+    }
+  }
+
+  const byTier = {};
+  const byCountry = {};
+  let activeAccounts = 0;
+  let suspendedAccounts = 0;
+
+  for (const c of contactsArr) {
+    const t = c.tier || "TIER_1";
+    const cc = c.countryCode || "YE";
+    byTier[t] = (byTier[t] || 0) + 1;
+    byCountry[cc] = (byCountry[cc] || 0) + 1;
+    if (c.status === "suspended") suspendedAccounts += 1;
+    else activeAccounts += 1;
+  }
+
+  const deliveryBreakdown = { sent: 0, delivered: 0, read: 0, failed: 0 };
+  for (const m of store.messages) {
+    const st = String(m.deliveryStatus || "delivered").toLowerCase();
+    if (deliveryBreakdown[st] !== undefined) deliveryBreakdown[st] += 1;
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    summary: {
+      totalClients: contactsArr.length,
+      activeClients: activeAccounts,
+      suspendedClients: suspendedAccounts,
+      onlineNowCount: onlineList.length,
+      totalMessages: store.messages.length,
+      activeRoomsCount: Array.from(store.activeRooms.values()).filter((r) => r.active).length,
+      activeCallsCount: store.callSessions.size,
+      webhookEventsCount: store.webhookEvents.length
+    },
+    breakdown: {
+      byTier,
+      byCountry,
+      deliveryBreakdown
+    },
+    onlineClients: onlineList,
+    clients: contactsArr,
+    rooms: Array.from(store.activeRooms.values()).map((r) => ({
+      roomId: r.roomId,
+      title: r.title,
+      active: r.active,
+      broadcasterSanadId: r.broadcasterSanadId,
+      peerCount: r.peers.size
+    })),
+    activeCalls: Array.from(store.callSessions.values()),
+    recentMessages: store.messages.slice(-100),
+    webhookEvents: store.webhookEvents.slice(0, 50),
+    auditLogs: store.adminAuditLogs.slice(0, 50),
+    preferences: store.preferences,
+    gateways: {
+      social: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
+      email: Boolean(process.env.RESEND_API_KEY || process.env.SANAD_EMAIL_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
+      sms: Boolean(
+        (process.env.TWILIO_ACCOUNT_SID &&
+          process.env.TWILIO_AUTH_TOKEN &&
+          (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM || process.env.TWILIO_MESSAGING_SERVICE_SID)) ||
+          process.env.SANAD_SMS_WEBHOOK_URL ||
+          process.env.SANAD_OTP_WEBHOOK_URL
+      ),
+      voice: Boolean(
+        (process.env.TWILIO_ACCOUNT_SID &&
+          process.env.TWILIO_AUTH_TOKEN &&
+          (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM)) ||
+          process.env.SANAD_VOICE_WEBHOOK_URL ||
+          process.env.SANAD_OTP_WEBHOOK_URL
+      )
+    }
+  };
+}
+
+function buildCsvReport(analytics) {
+  const rows = [
+    ["sanadCode", "name", "phone", "email", "tier", "countryCode", "status", "source", "createdAt"]
+  ];
+  for (const c of analytics.clients) {
+    rows.push([
+      c.sanadCode || "",
+      c.name || "",
+      c.phone || "",
+      c.email || "",
+      c.tier || "",
+      c.countryCode || "",
+      c.status || "active",
+      c.source || "",
+      c.createdAt || ""
+    ]);
+  }
+  return rows
+    .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+}
+
+function renderBuiltInAdminHtml() {
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SANAD • لوحة الإدارة والرقابة والتقارير</title>
+  <style>
+    body{margin:0;background:#07121a;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;line-height:1.5}
+    .wrap{max-width:1200px;margin:0 auto;padding:16px}
+    .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;background:#0c1d28;border:1px solid rgba(45,212,191,.25);padding:14px;border-radius:14px;margin-bottom:14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px}
+    .kpi{background:#0c1d28;border:1px solid rgba(148,163,184,.2);border-radius:12px;padding:12px}
+    .kpi .v{font-size:20px;font-weight:800;color:#2dd4bf;margin-top:4px}
+    .card{background:#0c1d28;border:1px solid rgba(148,163,184,.2);border-radius:14px;padding:14px;margin-bottom:14px}
+    input,select,button{font-family:inherit;border-radius:9px;border:1px solid rgba(148,163,184,.3);background:#07121a;color:#f1f5f9;padding:8px 11px;font-size:13px}
+    button{cursor:pointer;background:#0f766e;border-color:#2dd4bf;font-weight:700}
+    button.sec{background:#102634;border-color:rgba(148,163,184,.35)}
+    button.warn{background:#b45309;border-color:#fbbf24}
+    button.err{background:#991b1b;border-color:#f87171}
+    table{width:100%;border-collapse:collapse;font-size:12.5px}
+    th,td{padding:8px;border-bottom:1px solid rgba(148,163,184,.16);text-align:right}
+    .preview-frame{width:100%;height:560px;border:1px solid rgba(45,212,191,.35);border-radius:12px;background:#07121a}
+    .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <strong>منظومة سَنَد • شاشة الإدارة المركزية المستقلة</strong>
+        <div style="font-size:12px;color:#94a3b8">متابعة العملاء والحسابات والخدمات والتقارير والمعاينة الفورية لشاشة العملاء</div>
+      </div>
+      <div class="row">
+        <input id="adminKeyInp" type="password" placeholder="مفتاح الإدارة (Admin Key)" />
+        <button id="loginBtn">دخول وتحديث</button>
+        <button class="sec" id="exportJsonBtn">تقرير JSON</button>
+        <button class="sec" id="exportCsvBtn">تقرير CSV</button>
+      </div>
+    </div>
+
+    <div class="grid" id="kpiGrid"></div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <strong>إدارة الحسابات والبطاقات والعملاء</strong>
+        <input id="searchClientInp" type="search" placeholder="بحث بالاسم أو الكود أو الرقم..." style="max-width:260px" />
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <input id="newNameInp" placeholder="اسم العميل / الحساب" />
+        <input id="newPhoneInp" placeholder="رقم الجوال" />
+        <input id="newEmailInp" placeholder="البريد الإلكتروني" />
+        <select id="newTierSel">
+          <option value="TIER_1">TIER_1 (S1)</option>
+          <option value="TIER_2">TIER_2 (S2)</option>
+          <option value="TIER_2_5">TIER_2_5 (SB)</option>
+          <option value="TIER_5">TIER_5 (SP)</option>
+          <option value="TIER_10_VIP">TIER_10_VIP (SV)</option>
+        </select>
+        <button id="issueCardBtn">إصدار وتفعيل حساب</button>
+      </div>
+      <div style="overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>الكود / البطاقة</th>
+              <th>الاسم</th>
+              <th>الرقم / البريد</th>
+              <th>الفئة</th>
+              <th>الحالة</th>
+              <th>إجراءات ومعاينة</th>
+            </tr>
+          </thead>
+          <tbody id="clientsTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <strong>المعاينة والدخول التلقائي إلى شاشة العملاء</strong>
+        <div class="row">
+          <button class="sec" id="openClientTabBtn">فتح شاشة العميل في تبويب جديد</button>
+          <button class="sec" id="reloadPreviewBtn">تحديث المعاينة</button>
+        </div>
+      </div>
+      <iframe id="clientPreviewFrame" class="preview-frame" src="/"></iframe>
+    </div>
+
+    <div class="card">
+      <strong>المتواجدون حالياً وسجل العمليات والتقارير</strong>
+      <div id="liveSummaryBox" style="font-size:12.5px;color:#cbd5e1;margin-top:8px"></div>
+    </div>
+  </div>
+
+  <script>
+    const keyInp = document.getElementById("adminKeyInp");
+    keyInp.value = sessionStorage.getItem("sanad_admin_key") || "SANAD-ADMIN-2026";
+    let lastData = null;
+
+    function headers() {
+      return { "Content-Type": "application/json", "X-Sanad-Admin-Key": keyInp.value.trim() };
+    }
+
+    async function loadAdminDashboard() {
+      sessionStorage.setItem("sanad_admin_key", keyInp.value.trim());
+      const res = await fetch("/api/admin/overview", { headers: headers() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        alert("تحقق من مفتاح الإدارة");
+        return;
+      }
+      lastData = data;
+      const s = data.summary || {};
+      document.getElementById("kpiGrid").innerHTML = [
+        ["إجمالي العملاء", s.totalClients || 0],
+        ["المتواجدون الآن", s.onlineNowCount || 0],
+        ["الحسابات النشطة", s.activeClients || 0],
+        ["الحسابات الموقوفة", s.suspendedClients || 0],
+        ["إجمالي الرسائل", s.totalMessages || 0],
+        ["الغرف النشطة", s.activeRoomsCount || 0],
+        ["المكالمات الجارية", s.activeCallsCount || 0],
+        ["أحداث Webhook", s.webhookEventsCount || 0]
+      ].map(([k, v]) => '<div class="kpi"><div>' + k + '</div><div class="v">' + v + '</div></div>').join("");
+
+      const q = (document.getElementById("searchClientInp").value || "").trim().toLowerCase();
+      const rows = (data.clients || []).filter(c =>
+        !q || [c.sanadCode, c.name, c.phone, c.email, c.tier].some(x => String(x || "").toLowerCase().includes(q))
+      );
+
+      document.getElementById("clientsTbody").innerHTML = rows.map(c => \`
+        <tr>
+          <td><strong>\${c.sanadCode}</strong></td>
+          <td>\${c.name || ""}</td>
+          <td>\${c.phone || ""} \${c.email ? "• " + c.email : ""}</td>
+          <td>\${c.tier || ""}</td>
+          <td>\${c.status || "active"}</td>
+          <td>
+            <button class="sec" onclick="previewClient('\${encodeURIComponent(c.sanadCode)}')">معاينة ودخول</button>
+            <button class="warn" onclick="toggleClientStatus('\${encodeURIComponent(c.sanadCode)}','\${c.status === "suspended" ? "active" : "suspended"}')">\${c.status === "suspended" ? "تفعيل" : "إيقاف"}</button>
+            <button class="err" onclick="deleteClient('\${encodeURIComponent(c.sanadCode)}')">حذف</button>
+          </td>
+        </tr>
+      \`).join("") || '<tr><td colspan="6">لا توجد حسابات مسجلة بعد</td></tr>';
+
+      document.getElementById("liveSummaryBox").innerHTML =
+        "<div><strong>المتواجدون الآن:</strong> " + ((data.onlineClients || []).map(o => (o.name || o.socketId) + " [" + o.role + "]").join(" ، ") || "لا يوجد متصلون حالياً") + "</div>" +
+        "<div style='margin-top:6px'><strong>البوابات:</strong> " + JSON.stringify(data.gateways || {}) + "</div>" +
+        "<div style='margin-top:6px'><strong>آخر العمليات الإدارية:</strong> " + ((data.auditLogs || []).slice(0, 5).map(a => a.action + " (" + new Date(a.at).toLocaleTimeString() + ")").join(" | ") || "لا يوجد") + "</div>";
+    }
+
+    window.previewClient = function(code) {
+      const url = "/?previewClient=" + code + "&adminPreview=1";
+      document.getElementById("clientPreviewFrame").src = url;
+    };
+
+    window.toggleClientStatus = async function(code, nextStatus) {
+      await fetch("/api/admin/clients/status", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ sanadCode: decodeURIComponent(code), status: nextStatus })
+      });
+      loadAdminDashboard();
+    };
+
+    window.deleteClient = async function(code) {
+      await fetch("/api/admin/clients/delete", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ sanadCode: decodeURIComponent(code) })
+      });
+      loadAdminDashboard();
+    };
+
+    document.getElementById("issueCardBtn").addEventListener("click", async () => {
+      const name = document.getElementById("newNameInp").value.trim();
+      const phone = document.getElementById("newPhoneInp").value.trim();
+      const email = document.getElementById("newEmailInp").value.trim();
+      const tier = document.getElementById("newTierSel").value;
+      const res = await fetch("/api/admin/clients/create", {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ name, phone, email, tier })
+      });
+      const out = await res.json().catch(() => ({}));
+      if (out.ok && out.client) {
+        document.getElementById("newNameInp").value = "";
+        document.getElementById("newPhoneInp").value = "";
+        document.getElementById("newEmailInp").value = "";
+        window.previewClient(encodeURIComponent(out.client.sanadCode));
+      }
+      loadAdminDashboard();
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", loadAdminDashboard);
+    document.getElementById("searchClientInp").addEventListener("input", loadAdminDashboard);
+    document.getElementById("reloadPreviewBtn").addEventListener("click", () => {
+      const f = document.getElementById("clientPreviewFrame");
+      f.src = f.src;
+    });
+    document.getElementById("openClientTabBtn").addEventListener("click", () => {
+      window.open("/", "_blank", "noopener,noreferrer");
+    });
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      if (!lastData) return;
+      const blob = new Blob([JSON.stringify(lastData, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "sanad-admin-report.json";
+      a.click();
+    });
+    document.getElementById("exportCsvBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/admin/reports/export?format=csv", { headers: headers() });
+      const txt = await res.text();
+      const blob = new Blob([txt], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "sanad-clients-report.csv";
+      a.click();
+    });
+
+    loadAdminDashboard();
+    setInterval(loadAdminDashboard, 10000);
+  </script>
+</body>
+</html>`;
 }
 
 async function sendEmailOtp({ to, code, subscriberName, tier }) {
@@ -556,6 +1002,122 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+  // ===== مسارات الإدارة المستقلة والمحمية =====
+  if (pathname.startsWith("/api/admin/")) {
+    if (!isAuthorizedAdmin(req, parsedUrl)) {
+      return sendJson(res, 401, { ok: false, error: "unauthorized_admin_access" });
+    }
+
+    if (req.method === "GET" && pathname === "/api/admin/overview") {
+      return sendJson(res, 200, { ok: true, ...buildAdminAnalytics() });
+    }
+
+    if (req.method === "GET" && pathname === "/api/admin/reports/export") {
+      const analytics = buildAdminAnalytics();
+      const fmt = String(parsedUrl.searchParams.get("format") || "json").toLowerCase();
+      if (fmt === "csv") {
+        const csv = buildCsvReport(analytics);
+        res.writeHead(200, {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="sanad-clients-report.csv"'
+        });
+        return res.end(csv);
+      }
+      return sendJson(res, 200, { ok: true, report: analytics });
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/clients/create") {
+      try {
+        const body = await readJsonBody(req);
+        const tier = TIER_CODES[body.tier] ? body.tier : "TIER_1";
+        const countryCode = String(body.countryCode || "YE").toUpperCase();
+        const code = String(body.sanadCode || "").trim() || buildSanadProtocolCode(tier, countryCode);
+        const client = upsertUnifiedContact({
+          sanadCode: code,
+          name: body.name || code,
+          phone: body.phone || "",
+          email: body.email || "",
+          tier,
+          countryCode,
+          status: "active",
+          source: "admin_issued"
+        });
+        logAdminAction("admin_create_client", { sanadCode: code, tier });
+        broadcastPacket(wssRef, { type: "contact_updated", contact: client });
+        return sendJson(res, 200, { ok: true, client });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/clients/status") {
+      try {
+        const body = await readJsonBody(req);
+        const code = String(body.sanadCode || "").trim();
+        const status = body.status === "suspended" ? "suspended" : "active";
+        const existing = store.contacts.get(code);
+        if (!existing) return sendJson(res, 404, { ok: false, error: "client_not_found" });
+        const updated = upsertUnifiedContact({ ...existing, status });
+        logAdminAction("admin_client_status", { sanadCode: code, status });
+        return sendJson(res, 200, { ok: true, client: updated });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/clients/delete") {
+      try {
+        const body = await readJsonBody(req);
+        const code = String(body.sanadCode || "").trim();
+        store.contacts.delete(code);
+        store.cards.delete(code);
+        saveStoreToDisk();
+        logAdminAction("admin_delete_client", { sanadCode: code });
+        return sendJson(res, 200, { ok: true, deleted: code });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/services/toggle") {
+      try {
+        const body = await readJsonBody(req);
+        if (body.servicesEnabled && typeof body.servicesEnabled === "object") {
+          store.preferences.servicesEnabled = {
+            ...store.preferences.servicesEnabled,
+            ...body.servicesEnabled
+          };
+        }
+        if (body.language) store.preferences.language = String(body.language);
+        saveStoreToDisk();
+        logAdminAction("admin_update_services", { servicesEnabled: store.preferences.servicesEnabled });
+        broadcastPacket(wssRef, { type: "preferences_updated", preferences: store.preferences });
+        return sendJson(res, 200, { ok: true, preferences: store.preferences });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/admin/preview/session") {
+      try {
+        const body = await readJsonBody(req);
+        const code = String(body.sanadCode || "").trim();
+        const client = store.contacts.get(code) || null;
+        logAdminAction("admin_preview_client", { sanadCode: code || "guest" });
+        return sendJson(res, 200, {
+          ok: true,
+          previewUrl: `/?previewClient=${encodeURIComponent(code)}&adminPreview=1`,
+          client
+        });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message });
+      }
+    }
+
+    return sendJson(res, 404, { ok: false, error: "admin_route_not_found" });
+  }
+
+  // ===== Webhooks والرسائل والحالة =====
   if (req.method === "GET" && pathname === "/api/webhooks/whatsapp") {
     const mode = parsedUrl.searchParams.get("hub.mode");
     const token = parsedUrl.searchParams.get("hub.verify_token");
@@ -629,13 +1191,11 @@ const server = http.createServer(async (req, res) => {
 
             if (!store.messages.some((x) => String(x.id) === String(incoming.id))) {
               store.messages.push(incoming);
+              saveStoreToDisk();
             }
 
             incomingMessages.push(incoming);
-            broadcastPacket(wssRef, {
-              type: "new_message",
-              message: incoming
-            });
+            broadcastPacket(wssRef, { type: "new_message", message: incoming });
           }
         }
       }
@@ -664,6 +1224,7 @@ const server = http.createServer(async (req, res) => {
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         };
         store.messages.push(msg);
+        saveStoreToDisk();
         broadcastPacket(wssRef, { type: "new_message", message: msg });
       }
       return sendJson(res, 200, { ok: true, eventId: saved.id });
@@ -682,13 +1243,17 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
   }
 
+  // ===== حالة العميل (بدون كشف بيانات الإدارة أو العملاء الآخرين) =====
   if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
+    const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
+    const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
+
     return sendJson(res, 200, {
       ok: true,
       service: "SANAD_UNIFIED_SERVER",
       timestamp: new Date().toISOString(),
       connections: store.connectedClients.size,
-      contacts: Array.from(store.contacts.values()),
+      previewClient,
       activeRooms: Array.from(store.activeRooms.values()).map((r) => ({
         roomId: r.roomId,
         title: r.title,
@@ -696,13 +1261,12 @@ const server = http.createServer(async (req, res) => {
         broadcasterSanadId: r.broadcasterSanadId,
         peerCount: r.peers.size
       })),
-      gateways: {
-        social: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
-        email: Boolean(process.env.RESEND_API_KEY || process.env.SANAD_EMAIL_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
-        sms: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM || process.env.TWILIO_MESSAGING_SERVICE_SID)) || process.env.SANAD_SMS_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
-        voice: Boolean((process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && (process.env.TWILIO_FROM_NUMBER || process.env.TWILIO_FROM)) || process.env.SANAD_VOICE_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL)
+      preferences: {
+        language: store.preferences.language,
+        preferredTab: store.preferences.preferredTab,
+        customTabsOrder: store.preferences.customTabsOrder,
+        servicesEnabled: store.preferences.servicesEnabled
       },
-      preferences: store.preferences,
       messages: store.messages.slice(-150)
     });
   }
@@ -710,7 +1274,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && pathname === "/api/contacts") {
     return sendJson(res, 200, {
       ok: true,
-      contacts: Array.from(store.contacts.values())
+      contacts: Array.from(store.contacts.values()).filter((c) => c.status !== "suspended")
     });
   }
 
@@ -740,10 +1304,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/preferences") {
     try {
       const body = await readJsonBody(req);
-      store.preferences = {
-        ...store.preferences,
-        ...body
-      };
+      const safePatch = {};
+      if (body.language) safePatch.language = String(body.language);
+      if (body.preferredTab) safePatch.preferredTab = String(body.preferredTab);
+      if (Array.isArray(body.customTabsOrder)) safePatch.customTabsOrder = body.customTabsOrder;
+      store.preferences = { ...store.preferences, ...safePatch };
+      saveStoreToDisk();
       return sendJson(res, 200, { ok: true, preferences: store.preferences });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
@@ -856,6 +1422,7 @@ const server = http.createServer(async (req, res) => {
         email: target.includes("@") ? target : "",
         tier,
         countryCode,
+        status: "active",
         source: "card_verified_auto"
       });
 
@@ -917,9 +1484,10 @@ const server = http.createServer(async (req, res) => {
       };
 
       store.messages.push(msgRecord);
-      if (store.messages.length > 300) {
-        store.messages = store.messages.slice(-300);
+      if (store.messages.length > 500) {
+        store.messages = store.messages.slice(-500);
       }
+      saveStoreToDisk();
 
       if (phoneCandidate) {
         sendToSanadId(phoneCandidate, { type: "new_message", message: msgRecord });
@@ -954,6 +1522,7 @@ const server = http.createServer(async (req, res) => {
         if (action === "star") store.messages[idx].starred = !store.messages[idx].starred;
         if (action === "pin") store.messages[idx].pinned = !store.messages[idx].pinned;
       }
+      saveStoreToDisk();
 
       broadcastPacket(wssRef, {
         type: "message_action",
@@ -1025,13 +1594,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && pathname === "/api/cards/reset") {
-    const adminKey = String(req.headers["x-sanad-admin-key"] || "");
-    const expectedAdminKey = String(process.env.SANAD_ADMIN_RESET_KEY || "");
-    if (!expectedAdminKey || adminKey !== expectedAdminKey) {
-      return sendJson(res, 403, {
-        ok: false,
-        error: "global_reset_disabled_for_clients"
-      });
+    if (!isAuthorizedAdmin(req, parsedUrl)) {
+      return sendJson(res, 403, { ok: false, error: "global_reset_disabled_for_clients" });
     }
     store.otps.clear();
     store.cards.clear();
@@ -1040,6 +1604,7 @@ const server = http.createServer(async (req, res) => {
     store.waDeliveryStatuses.clear();
     store.waMessageIdByLocalId.clear();
     store.localIdByWaMessageId.clear();
+    logAdminAction("admin_global_reset", {});
     return sendJson(res, 200, { ok: true, resetByAdmin: true });
   }
 
@@ -1047,6 +1612,17 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { ok: false, error: "api_route_not_found" });
   }
 
+  // ===== تقديم شاشة الإدارة المستقلة (/admin) =====
+  if (req.method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
+    const customAdminHtml = path.join(ADMIN_DIR, "admin.html");
+    if (fs.existsSync(customAdminHtml)) {
+      return serveStaticFile(res, customAdminHtml);
+    }
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    return res.end(renderBuiltInAdminHtml());
+  }
+
+  // ===== تقديم شاشة العملاء المستقلة (/) =====
   if (req.method === "GET") {
     const safePath = pathname === "/" ? "/index.html" : pathname;
     const resolved = path.resolve(PUBLIC_DIR, "." + safePath);
@@ -1069,7 +1645,14 @@ wssRef = wss;
 wss.on("connection", (ws) => {
   const socketId = "sock-" + crypto.randomBytes(6).toString("hex");
   ws._sanadSocketId = socketId;
-  store.connectedClients.set(socketId, { ws, sanadId: null, roomId: null, role: "member" });
+  store.connectedClients.set(socketId, {
+    socketId,
+    ws,
+    sanadId: null,
+    roomId: null,
+    role: "member",
+    connectedAt: new Date().toISOString()
+  });
   ws.send(JSON.stringify({ type: "connected", service: "SANAD_UNIFIED_SERVER", socketId }));
 
   ws.on("message", (rawData) => {
@@ -1086,12 +1669,15 @@ wss.on("connection", (ws) => {
 
     if (pkt.type === "register_sanad") {
       client.sanadId = pkt.sanadId ? String(pkt.sanadId).trim() : null;
+      if (pkt.role === "admin" && pkt.adminKey && pkt.adminKey === ADMIN_ACCESS_KEY) {
+        client.role = "admin";
+      }
       if (pkt.roomId) {
         client.roomId = String(pkt.roomId).trim();
         const room = getOrCreateRoom(client.roomId);
         if (client.sanadId) room.peers.add(client.sanadId);
       }
-      ws.send(JSON.stringify({ type: "registered", socketId, sanadId: client.sanadId }));
+      ws.send(JSON.stringify({ type: "registered", socketId, sanadId: client.sanadId, role: client.role }));
       return;
     }
 
@@ -1157,6 +1743,9 @@ wss.on("connection", (ws) => {
     store.connectedClients.delete(socketId);
   });
 });
+
+ensureStorageDirs();
+loadStoreFromDisk();
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);

@@ -14,7 +14,11 @@ const BASE_DIR = fs.existsSync(path.join(ROOT_DIR, "public"))
 const PUBLIC_DIR = fs.existsSync(path.join(BASE_DIR, "public"))
   ? path.join(BASE_DIR, "public")
   : BASE_DIR;
-const RADIO_DIR = path.join(PUBLIC_DIR, "radio");
+
+const RADIO_DIR = fs.existsSync(path.join(PUBLIC_DIR, "radio"))
+  ? path.join(PUBLIC_DIR, "radio")
+  : path.join(BASE_DIR, "radio");
+
 const DATA_DIR = path.join(BASE_DIR, "data");
 const DATA_FILE = path.join(DATA_DIR, "sanad-store.json");
 const PRESENCE_TTL_MS = 60000;
@@ -33,6 +37,7 @@ const MIME_TYPES = {
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
   ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
   ".webm": "audio/webm",
   ".ico": "image/x-icon"
 };
@@ -46,11 +51,15 @@ const TIER_88 = {
 };
 
 const store = {
-  otps: new Map(),
   contacts: new Map(),
   presence: new Map(),
   messages: [],
-  radio: { live: false, activeIndex: 0, updatedAt: null },
+  radio: {
+    live: false,
+    loop: true,
+    activeIndex: 0,
+    updatedAt: null
+  },
   clients: new Map()
 };
 
@@ -90,6 +99,7 @@ function loadStore() {
     if (raw.radio && typeof raw.radio === "object") {
       store.radio = {
         live: Boolean(raw.radio.live),
+        loop: raw.radio.loop !== false,
         activeIndex: Math.max(0, Number(raw.radio.activeIndex) || 0),
         updatedAt: raw.radio.updatedAt || null
       };
@@ -117,7 +127,7 @@ function next88Code(tier = "TIER_2_5") {
   return `${prefix}${String(Date.now()).slice(-5)}`;
 }
 
-function upsertContact({ sanadCode, name, phone = "", email = "", tier = "TIER_2_5" }) {
+function upsertContact({ sanadCode, name, tier = "TIER_2_5" }) {
   const code = String(sanadCode || "").trim();
   if (!code) return null;
   const prev = store.contacts.get(code) || {};
@@ -125,8 +135,6 @@ function upsertContact({ sanadCode, name, phone = "", email = "", tier = "TIER_2
     sanadCode: code,
     cardNumber: code,
     name: String(name || prev.name || code).trim(),
-    phone: String(phone || prev.phone || "").trim(),
-    email: String(email || prev.email || "").trim(),
     tier: TIER_88[tier] ? tier : (prev.tier || "TIER_2_5"),
     status: "active",
     updatedAt: new Date().toISOString()
@@ -141,7 +149,7 @@ function setPresence(sanadId, mode = "online", platform = "mobile") {
   if (!id) return null;
   const rec = {
     sanadId: id,
-    mode: mode === "offline" || mode === "stealth" ? mode : "online",
+    mode: mode === "offline" ? "offline" : "online",
     platform,
     lastSeen: Date.now()
   };
@@ -157,38 +165,51 @@ function listPresence() {
       (c) => c.ws?.readyState === 1 && normKey(c.sanadId) === normKey(rec.sanadId)
     );
     const fresh = now - (rec.lastSeen || 0) < PRESENCE_TTL_MS;
-    const mode =
-      rec.mode === "stealth"
-        ? "stealth"
-        : (activeSocket || fresh) && rec.mode === "online"
-          ? "online"
-          : "offline";
+    const mode = (activeSocket || fresh) && rec.mode === "online" ? "online" : "offline";
     out.push({ ...rec, mode });
   }
   return out;
 }
 
-function readRadio() {
-  let tracks = [];
-  if (fs.existsSync(RADIO_DIR)) {
+function listRadioFiles() {
+  const candidates = [
+    RADIO_DIR,
+    path.join(PUBLIC_DIR, "radio"),
+    path.join(BASE_DIR, "radio")
+  ];
+  for (const dir of candidates) {
+    if (!dir || !fs.existsSync(dir)) continue;
     try {
-      tracks = fs
-        .readdirSync(RADIO_DIR)
-        .filter((f) => /\.(mp3|wav|ogg|m4a|webm)$/i.test(f))
-        .sort()
-        .map((f, idx) => ({
-          id: `tr-${idx + 1}`,
-          title: f.replace(/\.[^.]+$/, ""),
+      const files = fs
+        .readdirSync(dir)
+        .filter((f) => /\.(mp3|wav|ogg|m4a|aac|webm)$/i.test(f))
+        .sort();
+      if (files.length) {
+        return files.map((f, idx) => ({
+          index: idx,
+          file: f,
           url: `/radio/${encodeURIComponent(f)}`
         }));
+      }
     } catch (_) {}
   }
-  const activeIndex = tracks.length ? (Number(store.radio.activeIndex) || 0) % tracks.length : 0;
+  return [];
+}
+
+function getRadioStreamPayload() {
+  const items = listRadioFiles();
+  const count = items.length;
+  const idx = count ? (Math.max(0, Number(store.radio.activeIndex) || 0) % count) : 0;
+  const currentUrl = count ? items[idx].url : null;
+
   return {
     live: Boolean(store.radio.live),
-    activeIndex,
-    updatedAt: store.radio.updatedAt,
-    tracks
+    loop: true,
+    activeIndex: idx,
+    totalCount: count,
+    streamUrl: currentUrl,
+    tracks: currentUrl ? [{ url: currentUrl }] : [],
+    updatedAt: store.radio.updatedAt
   };
 }
 
@@ -261,6 +282,28 @@ function safePublicFile(urlPath) {
   return realFile;
 }
 
+function safeRadioFile(urlPath) {
+  const prefix = "/radio/";
+  if (!urlPath.startsWith(prefix)) return null;
+  const encodedName = urlPath.slice(prefix.length);
+  const fileName = decodeURIComponent(encodedName);
+  if (!fileName || fileName.includes("/") || fileName.includes("\\") || fileName.includes("\0")) {
+    return null;
+  }
+  const dirs = [RADIO_DIR, path.join(PUBLIC_DIR, "radio"), path.join(BASE_DIR, "radio")];
+  for (const dir of dirs) {
+    if (!dir || !fs.existsSync(dir)) continue;
+    const realDir = fs.realpathSync(dir);
+    const full = path.resolve(realDir, fileName);
+    const dirSep = realDir.endsWith(path.sep) ? realDir : realDir + path.sep;
+    if (!full.startsWith(dirSep)) continue;
+    if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+      return fs.realpathSync(full);
+    }
+  }
+  return null;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const parsed = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
@@ -281,7 +324,7 @@ const server = http.createServer(async (req, res) => {
         service: "SANAD_CORE_SERVER",
         connections: store.clients.size,
         presence: listPresence(),
-        radio: readRadio(),
+        radio: getRadioStreamPayload(),
         messages: store.messages.slice(-150)
       });
     }
@@ -294,14 +337,10 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const tier = TIER_88[body.tier] ? body.tier : "TIER_2_5";
       const code = String(body.sanadCode || body.cardNumber || "").trim() || next88Code(tier);
-      const contact = upsertContact({
-        sanadCode: code,
-        name: body.name || code,
-        phone: body.phone || "",
-        email: body.email || "",
-        tier
-      });
+      const contact = upsertContact({ sanadCode: code, name: body.name || code, tier });
+      setPresence(code, "online", "mobile");
       broadcast({ type: "contact_updated", contact });
+      broadcast({ type: "presence_ping", sanadId: code, mode: "online", platform: "mobile", ts: Date.now() });
       return sendJson(res, 200, { ok: true, contact });
     }
 
@@ -309,12 +348,13 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const msg = {
         id: String(body.id || `msg-${Date.now()}-${crypto.randomInt(100, 999)}`),
-        threadId: String(body.threadId || "general"),
         sender: String(body.senderName || body.sender || "سَنَد"),
         senderId: String(body.senderId || ""),
-        to: String(body.to || body.recipientPhone || "").trim(),
+        to: String(body.to || "").trim(),
         text: String(body.text || ""),
-        deliveryStatus: "sent",
+        attachmentName: body.attachmentName || undefined,
+        attachmentType: body.attachmentType || undefined,
+        attachmentDataUrl: body.attachmentDataUrl || undefined,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
 
@@ -331,11 +371,6 @@ const server = http.createServer(async (req, res) => {
         delivered = store.clients.size > 0;
       }
 
-      if (delivered) {
-        msg.deliveryStatus = "delivered";
-        saveStore();
-      }
-
       return sendJson(res, 200, { ok: true, deliveredRealtime: delivered, message: msg });
     }
 
@@ -343,12 +378,10 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const packet = {
         action: body.action || "start",
-        callKind: body.callKind || "audio",
+        callMode: body.callMode || "audio",
         from: body.from || null,
         to: body.to || null,
         sessionId: body.sessionId || `call-${Date.now()}`,
-        sdp: body.sdp || null,
-        candidate: body.candidate || null,
         at: new Date().toISOString()
       };
       if (packet.to) {
@@ -360,20 +393,43 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && pathname === "/api/radio/state") {
-      return sendJson(res, 200, { ok: true, radio: readRadio() });
+      return sendJson(res, 200, { ok: true, radio: getRadioStreamPayload() });
     }
 
     if (req.method === "POST" && pathname === "/api/radio/state") {
       const body = await readJson(req);
-      if (typeof body.live === "boolean") store.radio.live = body.live;
-      if (typeof body.activeIndex === "number" && body.activeIndex >= 0) {
-        store.radio.activeIndex = Math.floor(body.activeIndex);
+      const items = listRadioFiles();
+      const count = items.length;
+
+      if (typeof body.live === "boolean") {
+        store.radio.live = body.live;
       }
+      if (body.action === "next" && count > 0) {
+        store.radio.activeIndex = ((Number(store.radio.activeIndex) || 0) + 1) % count;
+      } else if (typeof body.activeIndex === "number" && body.activeIndex >= 0) {
+        store.radio.activeIndex = count > 0 ? Math.floor(body.activeIndex) % count : 0;
+      }
+      store.radio.loop = true;
       store.radio.updatedAt = new Date().toISOString();
       saveStore();
-      const radio = readRadio();
+
+      const radio = getRadioStreamPayload();
       broadcast({ type: "radio_state", radio });
       return sendJson(res, 200, { ok: true, radio });
+    }
+
+    if (req.method === "GET" && pathname.startsWith("/radio/")) {
+      const radioFile = safeRadioFile(pathname);
+      if (radioFile) {
+        const ext = path.extname(radioFile).toLowerCase();
+        const stat = fs.statSync(radioFile);
+        res.writeHead(200, {
+          "Content-Type": MIME_TYPES[ext] || "audio/mpeg",
+          "Content-Length": stat.size,
+          "Cache-Control": "no-store"
+        });
+        return fs.createReadStream(radioFile).pipe(res);
+      }
     }
 
     if (pathname.startsWith("/api/")) {
@@ -414,7 +470,7 @@ wss.on("connection", (ws) => {
     type: "connected",
     sid,
     presence: listPresence(),
-    radio: readRadio()
+    radio: getRadioStreamPayload()
   }));
 
   ws.on("message", (raw) => {
@@ -431,37 +487,14 @@ wss.on("connection", (ws) => {
       return;
     }
 
-    if (pkt.type === "register_sanad") {
-      meta.sanadId = pkt.sanadId ? String(pkt.sanadId).trim() : null;
-      meta.platform = pkt.platform ? String(pkt.platform).trim() : meta.platform;
-      if (meta.sanadId) {
+    if (pkt.type === "register_sanad" || pkt.type === "presence_ping") {
+      const targetId = pkt.sanadId || pkt.from || meta.sanadId;
+      if (targetId) {
+        meta.sanadId = String(targetId).trim();
+        meta.platform = pkt.platform ? String(pkt.platform).trim() : meta.platform;
         const pres = setPresence(meta.sanadId, pkt.mode || "online", meta.platform);
         broadcast({ type: "presence_ping", ...pres }, (c) => c.ws !== ws);
       }
-      ws.send(JSON.stringify({ type: "registered", sid, sanadId: meta.sanadId, presence: listPresence() }));
-      return;
-    }
-
-    if (pkt.type === "presence_ping") {
-      const targetId = pkt.sanadId || pkt.from || meta.sanadId;
-      if (targetId) {
-        if (!meta.sanadId) meta.sanadId = String(targetId).trim();
-        const pres = setPresence(targetId, pkt.mode || "online", pkt.platform || meta.platform);
-        broadcast({ type: "presence_ping", ...pres }, (c) => c.ws !== ws);
-      }
-      return;
-    }
-
-    if (pkt.type === "typing") {
-      const out = {
-        type: "typing",
-        from: meta.sanadId || pkt.from || sid,
-        senderName: pkt.senderName || meta.sanadId || "سَنَد",
-        to: pkt.to || null,
-        ts: Date.now()
-      };
-      if (out.to) sendDirect(out.to, out);
-      else broadcast(out, (c) => c.ws !== ws);
       return;
     }
 

@@ -28,7 +28,6 @@
     .screen { display: none; min-height: calc(100vh - 68px); }
     .screen.active { display: flex; flex-direction: column; }
 
-    /* الهيدر العلوي البسيط مثل الواتساب */
     .top-bar {
       position: sticky;
       top: 0;
@@ -40,11 +39,7 @@
       justify-content: space-between;
       border-bottom: 1px solid var(--line);
     }
-    .screen-title {
-      font-size: 22px;
-      font-weight: 800;
-      margin: 0;
-    }
+    .screen-title { font-size: 22px; font-weight: 800; margin: 0; }
     .top-actions { display: flex; gap: 10px; align-items: center; }
     .icon-btn {
       width: 36px;
@@ -65,7 +60,6 @@
       font-weight: 900;
     }
 
-    /* فلاتر الدردشات */
     .filters {
       display: flex;
       gap: 8px;
@@ -90,7 +84,6 @@
       border-color: rgba(0, 168, 132, 0.35);
     }
 
-    /* قائمة الدردشات */
     .chat-list { display: flex; flex-direction: column; }
     .chat-row {
       display: flex;
@@ -127,7 +120,6 @@
       margin-top: 2px;
     }
 
-    /* شاشة المحادثة المفتوحة */
     .thread-top {
       position: sticky;
       top: 0;
@@ -189,7 +181,6 @@
       height: 4px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.28);
-      position: relative;
       overflow: hidden;
     }
     .wave > i {
@@ -243,7 +234,6 @@
     }
     .mic-btn.rec { background: var(--red); color: #fff; }
 
-    /* المكالمات والراديو والإعدادات */
     .quick-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -308,7 +298,7 @@
     button.act.sec { background: var(--panel-2); color: var(--text); }
     button.act.stop { background: var(--red); color: #fff; }
 
-    /* الشريط السفلي الثابت مثل الواتساب */
+    /* الشريط السفلي الثابت بخمسة تبويبات */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -318,7 +308,7 @@
       background: var(--bg);
       border-top: 1px solid var(--line);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       z-index: 30;
     }
     .nav-tab {
@@ -326,19 +316,20 @@
       background: transparent;
       color: var(--muted);
       font-family: inherit;
-      font-size: 11.5px;
+      font-size: 10.5px;
       font-weight: 700;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       cursor: pointer;
+      padding: 0 2px;
     }
     .nav-tab .ico {
-      padding: 2px 14px;
+      padding: 2px 10px;
       border-radius: 999px;
-      font-size: 17px;
+      font-size: 16px;
       line-height: 1.2;
     }
     .nav-tab.active { color: var(--text); }
@@ -367,23 +358,24 @@
 </head>
 <body>
 
-  <!-- شاشة الدردشات -->
+  <!-- 1. شاشة الدردشات (محادثات + مجموعات + قنوات) -->
   <section id="screen-chats" class="screen active">
     <header class="top-bar">
       <h1 class="screen-title">الدردشات</h1>
       <div class="top-actions">
-        <button type="button" class="icon-btn fab-green" id="newChatBtn" title="دردشة أو رقم جديد">+</button>
+        <button type="button" class="icon-btn fab-green" id="newChatBtn" title="جديد">+</button>
       </div>
     </header>
     <div class="filters">
       <button type="button" class="chip active" data-filter="all">الكل</button>
       <button type="button" class="chip" data-filter="unread">غير مقروءة</button>
       <button type="button" class="chip" data-filter="groups">المجموعات</button>
+      <button type="button" class="chip" data-filter="channels">القنوات</button>
     </div>
     <div id="chatsList" class="chat-list"></div>
   </section>
 
-  <!-- شاشة المحادثة الداخلية (مثل واتساب عند فتح أي محادثة) -->
+  <!-- شاشة المحادثة المفتوحة -->
   <section id="screen-thread" class="screen">
     <header class="thread-top">
       <div class="thread-peer">
@@ -395,7 +387,8 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" class="icon-btn" id="threadCallBtn" title="اتصال">📞</button>
+        <button type="button" class="icon-btn" id="threadVideoBtn" title="مكالمة فيديو">📹</button>
+        <button type="button" class="icon-btn" id="threadCallBtn" title="مكالمة صوتية">📞</button>
       </div>
     </header>
 
@@ -408,73 +401,14 @@
           📎
           <input id="threadFileInput" type="file" style="display:none" />
         </label>
-        <button type="button" class="icon-btn" id="threadCamBtn" style="width:30px;height:30px;font-size:15px" title="كاميرا / فيديو">📷</button>
+        <button type="button" class="icon-btn" id="threadCamBtn" style="width:30px;height:30px;font-size:15px" title="كاميرا">📷</button>
       </div>
       <button type="button" class="mic-btn" id="threadMicBtn" title="تسجيل صوتي">🎤</button>
       <button type="submit" class="act" id="threadSendBtn" style="padding:10px 14px;border-radius:20px">إرسال</button>
     </form>
   </section>
 
-  <!-- شاشة التحديثات / الراديو -->
-  <section id="screen-updates" class="screen">
-    <header class="top-bar">
-      <h1 class="screen-title">التحديثات</h1>
-    </header>
-    <div class="box-card">
-      <div class="row" style="justify-content:space-between">
-        <strong id="radioBadge">البث المباشر: متوقف</strong>
-        <div class="row">
-          <button type="button" class="act" id="radioStartBtn">تشغيل</button>
-          <button type="button" class="act stop" id="radioStopBtn">إيقاف</button>
-        </div>
-      </div>
-      <audio id="radioStreamAudio" preload="none" style="display:none"></audio>
-    </div>
-  </section>
-
-  <!-- شاشة المجتمعات / الإعدادات والأرقام -->
-  <section id="screen-settings" class="screen">
-    <header class="top-bar">
-      <h1 class="screen-title">الإعدادات</h1>
-    </header>
-
-    <div class="box-card">
-      <strong>توليد رقم 88 وتعميمه تلقائياً</strong>
-      <div class="row">
-        <input id="genNameField" class="field grow" placeholder="الاسم" />
-        <select id="genTierField" class="field">
-          <option value="TIER_1">881</option>
-          <option value="TIER_2">882</option>
-          <option value="TIER_2_5" selected>885</option>
-          <option value="TIER_5">887</option>
-          <option value="TIER_10_VIP">889</option>
-        </select>
-        <button type="button" class="act" id="genCodeBtn">توليد وتعميم</button>
-      </div>
-      <div class="row" style="justify-content:space-between">
-        <span class="chat-sub" id="activeNumberText">88500001</span>
-        <div class="row">
-          <button type="button" class="act sec" id="copyNumberBtn">نسخ الرقم</button>
-          <button type="button" class="act sec" id="openNumberChatBtn">مراسلة الرقم</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="box-card">
-      <strong>الاشتراك</strong>
-      <div class="row">
-        <select id="planField" class="field grow">
-          <option value="FREE_BASIC">أساسي</option>
-          <option value="STANDARD_88">قياسي 88</option>
-          <option value="PRO_MEDIA">متقدم</option>
-        </select>
-        <button type="button" class="act sec" id="savePlanBtn">حفظ</button>
-      </div>
-      <div class="chat-sub" id="planStatusText">الحالة: نشط</div>
-    </div>
-  </section>
-
-  <!-- شاشة المكالمات -->
+  <!-- 2. شاشة المكالمات -->
   <section id="screen-calls" class="screen">
     <header class="top-bar">
       <h1 class="screen-title">المكالمات</h1>
@@ -501,23 +435,105 @@
     <div id="recentCallsList" class="chat-list"></div>
   </section>
 
-  <!-- الشريط السفلي الثابت (4 تبويبات مثل الواتساب) -->
+  <!-- 3. شاشة الأدوات (توليد رقم 88 وتعميمه + إنشاء مجموعة أو قناة) -->
+  <section id="screen-tools" class="screen">
+    <header class="top-bar">
+      <h1 class="screen-title">الأدوات</h1>
+    </header>
+    <div class="box-card">
+      <strong>توليد رقم 88 وتعميمه</strong>
+      <div class="row">
+        <input id="genNameField" class="field grow" placeholder="الاسم" />
+        <select id="genTierField" class="field">
+          <option value="TIER_1">881</option>
+          <option value="TIER_2">882</option>
+          <option value="TIER_2_5" selected>885</option>
+          <option value="TIER_5">887</option>
+          <option value="TIER_10_VIP">889</option>
+        </select>
+        <button type="button" class="act" id="genCodeBtn">توليد وتعميم</button>
+      </div>
+      <div class="row" style="justify-content:space-between">
+        <span class="chat-sub" id="activeNumberText">88500001</span>
+        <div class="row">
+          <button type="button" class="act sec" id="copyNumberBtn">نسخ</button>
+          <button type="button" class="act sec" id="openNumberChatBtn">مراسلة</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="box-card">
+      <strong>إضافة مجموعة أو قناة أو رقم</strong>
+      <div class="row">
+        <input id="spaceTitleField" class="field grow" placeholder="الاسم أو الرقم" />
+        <select id="spaceTypeField" class="field">
+          <option value="chat">دردشة</option>
+          <option value="group">مجموعة</option>
+          <option value="channel">قناة</option>
+        </select>
+        <button type="button" class="act" id="addSpaceBtn">إضافة</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. شاشة البث المباشر (الراديو: بث مباشر متواصل مقطع بعد مقطع ويعيد من البداية) -->
+  <section id="screen-live" class="screen">
+    <header class="top-bar">
+      <h1 class="screen-title">البث المباشر</h1>
+    </header>
+    <div class="box-card">
+      <div class="row" style="justify-content:space-between">
+        <strong id="radioBadge">البث المباشر: متوقف</strong>
+        <div class="row">
+          <button type="button" class="act" id="radioStartBtn">تشغيل</button>
+          <button type="button" class="act stop" id="radioStopBtn">إيقاف</button>
+        </div>
+      </div>
+      <audio id="radioStreamAudio" preload="none" style="display:none"></audio>
+    </div>
+  </section>
+
+  <!-- 5. شاشة الإعدادات -->
+  <section id="screen-settings" class="screen">
+    <header class="top-bar">
+      <h1 class="screen-title">الإعدادات</h1>
+    </header>
+    <div class="box-card">
+      <strong>الحساب والباقة</strong>
+      <div class="chat-sub" id="settingsIdText">88500001</div>
+      <div class="row">
+        <select id="planField" class="field grow">
+          <option value="FREE_BASIC">أساسي</option>
+          <option value="STANDARD_88">قياسي 88</option>
+          <option value="PRO_MEDIA">متقدم</option>
+        </select>
+        <button type="button" class="act sec" id="savePlanBtn">حفظ</button>
+      </div>
+      <div class="chat-sub" id="planStatusText">الحالة: نشط</div>
+    </div>
+  </section>
+
+  <!-- الشريط السفلي الثابت (5 تبويبات) -->
   <nav class="bottom-nav">
     <button type="button" class="nav-tab active" data-screen="chats">
       <span class="ico">💬</span>
       <span>الدردشات</span>
     </button>
-    <button type="button" class="nav-tab" data-screen="updates">
+    <button type="button" class="nav-tab" data-screen="calls">
+      <span class="ico">📞</span>
+      <span>المكالمات</span>
+    </button>
+    <button type="button" class="nav-tab" data-screen="tools">
+      <span class="ico">🛠</span>
+      <span>الأدوات</span>
+    </button>
+    <button type="button" class="nav-tab" data-screen="live">
       <span class="ico">📻</span>
-      <span>التحديثات</span>
+      <span>البث المباشر</span>
     </button>
     <button type="button" class="nav-tab" data-screen="settings">
       <span class="ico">⚙</span>
       <span>الإعدادات</span>
-    </button>
-    <button type="button" class="nav-tab" data-screen="calls">
-      <span class="ico">📞</span>
-      <span>المكالمات</span>
     </button>
   </nav>
 
@@ -531,6 +547,7 @@
       filter: "all",
       activePeer: "",
       contacts: [],
+      spaces: JSON.parse(localStorage.getItem("sanad_spaces") || "[]"),
       messages: [],
       recentCalls: JSON.parse(localStorage.getItem("sanad_recent_calls") || "[]"),
       pendingFile: null,
@@ -580,34 +597,49 @@
       localStorage.setItem("sanad_my_id", state.myId);
       localStorage.setItem("sanad_my_name", state.myName);
       $("activeNumberText").textContent = state.myId;
+      $("settingsIdText").textContent = state.myId;
       sendWs({ type: "register_sanad", sanadId: state.myId, mode: "online", platform: "mobile" });
       sendWs({ type: "presence_ping", sanadId: state.myId, mode: "online", platform: "mobile", ts: Date.now() });
     }
 
     function peerName(id) {
+      const sp = state.spaces.find((x) => norm(x.id) === norm(id));
+      if (sp?.title) return sp.title;
       const c = state.contacts.find((x) => norm(x.sanadCode) === norm(id) || norm(x.cardNumber) === norm(id));
       return c && c.name && c.name !== c.sanadCode ? c.name : id;
     }
 
     function buildThreads() {
       const map = new Map();
+      state.spaces.forEach((s) => {
+        map.set(norm(s.id), {
+          id: s.id,
+          title: s.title || s.id,
+          lastText: s.id,
+          lastTime: "",
+          kind: s.kind || "chat"
+        });
+      });
       state.contacts.forEach((c) => {
         const code = c.sanadCode || c.cardNumber;
         if (!code) return;
-        map.set(norm(code), {
-          id: code,
-          title: c.name && c.name !== code ? c.name : code,
-          lastText: code,
-          lastTime: "",
-          isGroup: String(code).startsWith("GRP-")
-        });
+        const key = norm(code);
+        if (!map.has(key)) {
+          map.set(key, {
+            id: code,
+            title: c.name && c.name !== code ? c.name : code,
+            lastText: code,
+            lastTime: "",
+            kind: "chat"
+          });
+        }
       });
       state.messages.forEach((m) => {
         const mine = norm(m.senderId) === norm(state.myId);
         const peer = mine ? (m.to || m.recipientPhone) : (m.senderId || m.to);
         if (!peer) return;
         const key = norm(peer);
-        const prev = map.get(key) || { id: peer, title: peerName(peer), isGroup: String(peer).startsWith("GRP-") };
+        const prev = map.get(key) || { id: peer, title: peerName(peer), kind: "chat" };
         prev.lastText = m.audioDataUrl ? "🎤 رسالة صوتية" : (m.text || m.attachmentName || "");
         prev.lastTime = m.time || "";
         map.set(key, prev);
@@ -619,15 +651,16 @@
       const list = $("chatsList");
       list.textContent = "";
       const threads = buildThreads().filter((t) => {
-        if (state.filter === "groups") return t.isGroup;
+        if (state.filter === "groups") return t.kind === "group";
+        if (state.filter === "channels") return t.kind === "channel";
         return true;
       });
 
       if (!threads.length) {
         const row = document.createElement("div");
         row.className = "chat-row";
-        row.textContent = "اضغط + لتوليد رقم أو فتح محادثة";
-        row.onclick = () => showScreen("settings");
+        row.textContent = "اضغط + لتوليد رقم أو فتح دردشة";
+        row.onclick = () => showScreen("tools");
         list.appendChild(row);
         return;
       }
@@ -639,7 +672,7 @@
 
         const av = document.createElement("div");
         av.className = "avatar";
-        av.textContent = (t.title || "#").trim().slice(0, 1);
+        av.textContent = t.kind === "group" ? "👥" : t.kind === "channel" ? "📢" : (t.title || "#").trim().slice(0, 1);
 
         const main = document.createElement("div");
         main.className = "chat-main";
@@ -695,6 +728,13 @@
       $("callPeerInput").value = state.activePeer;
       showScreen("calls");
       startCall("audio");
+    });
+
+    $("threadVideoBtn").addEventListener("click", () => {
+      if (!state.activePeer) return;
+      $("callPeerInput").value = state.activePeer;
+      showScreen("calls");
+      startCall("video");
     });
 
     function renderThreadMessages() {
@@ -847,11 +887,8 @@
       } catch (_) {}
     });
 
-    $("newChatBtn").addEventListener("click", () => {
-      showScreen("settings");
-    });
+    $("newChatBtn").addEventListener("click", () => showScreen("tools"));
 
-    // توليد رقم 88 وتعميمه
     $("genCodeBtn").addEventListener("click", async () => {
       const name = $("genNameField").value.trim() || state.myName;
       const tier = $("genTierField").value;
@@ -871,6 +908,18 @@
       } catch (_) {}
     });
 
+    $("addSpaceBtn").addEventListener("click", () => {
+      const title = $("spaceTitleField").value.trim();
+      const kind = $("spaceTypeField").value;
+      if (!title) return;
+      const id = /^\d+$/.test(title) ? title : `${kind.toUpperCase()}-${Date.now().toString().slice(-5)}`;
+      state.spaces.unshift({ id, title, kind });
+      localStorage.setItem("sanad_spaces", JSON.stringify(state.spaces));
+      $("spaceTitleField").value = "";
+      renderChatsList();
+      showScreen("chats");
+    });
+
     $("copyNumberBtn").addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(state.myId); } catch (_) {}
       toast(state.myId);
@@ -885,7 +934,7 @@
       toast("تم الحفظ");
     });
 
-    // الراديو: بث مباشر متواصل بزر تشغيل أخضر وزر إيقاف أحمر
+    // البث المباشر (الراديو): مقطع بعد مقطع ويعيد من البداية تلقائياً
     function stopRadio() {
       state.radioLive = false;
       const el = $("radioStreamAudio");
@@ -1143,6 +1192,7 @@
     }, 15000);
 
     $("activeNumberText").textContent = state.myId;
+    $("settingsIdText").textContent = state.myId;
     $("planField").value = state.plan;
     renderRecentCalls();
     renderChatsList();

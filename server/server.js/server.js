@@ -24,17 +24,17 @@ const MIME_TYPES = {
 };
 
 const store = {
-  otps: new Map(), // key -> { code, target, channel, tier, countryCode, subscriberName, expiresAt }
-  cards: new Map(), // targetOrId -> cardObj
+  otps: new Map(),
+  cards: new Map(),
   messages: [],
   preferences: {
     language: "ar",
     preferredTab: "messages",
     customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"]
   },
-  waDeliveryStatuses: new Map(), // whatsappMessageId -> statusRecord
-  waMessageIdByLocalId: new Map(), // localMessageId -> whatsappMessageId
-  localIdByWaMessageId: new Map() // whatsappMessageId -> localMessageId
+  waDeliveryStatuses: new Map(),
+  waMessageIdByLocalId: new Map(),
+  localIdByWaMessageId: new Map()
 };
 
 const TIER_PREFIXES = {
@@ -59,10 +59,10 @@ function formatE164Phone(rawTarget = "") {
   return digits ? `+${digits}` : "";
 }
 
-function linkWhatsAppMessageId(localId, waMessageId) {
-  if (!localId || !waMessageId) return;
-  store.waMessageIdByLocalId.set(String(localId), String(waMessageId));
-  store.localIdByWaMessageId.set(String(waMessageId), String(localId));
+function linkMessageId(localId, externalId) {
+  if (!localId || !externalId) return;
+  store.waMessageIdByLocalId.set(String(localId), String(externalId));
+  store.localIdByWaMessageId.set(String(externalId), String(localId));
 }
 
 function broadcastPacket(wss, payload) {
@@ -132,7 +132,7 @@ async function sendEmailOtp({ to, code, subscriberName, tier }) {
     if (!resp.ok) {
       return { delivered: false, reason: data?.message || `resend_http_${resp.status}` };
     }
-    return { delivered: true, channel: "resend_email", id: data?.id || null };
+    return { delivered: true, channel: "email", id: data?.id || null };
   }
 
   const emailWebhook = process.env.SANAD_EMAIL_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL;
@@ -142,14 +142,14 @@ async function sendEmailOtp({ to, code, subscriberName, tier }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ to: cleanEmail, code, subscriberName, tier })
     });
-    if (resp.ok) return { delivered: true, channel: "email_webhook" };
+    if (resp.ok) return { delivered: true, channel: "email" };
     return { delivered: false, reason: `email_webhook_http_${resp.status}` };
   }
 
-  return { delivered: false, reason: "missing_email_provider" };
+  return { delivered: false, reason: "email_gateway_not_configured" };
 }
 
-async function sendWhatsAppOtp({ to, code, subscriberName, tier }) {
+async function sendSocialOtp({ to, code, subscriberName, tier }) {
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const apiVersion = process.env.WHATSAPP_API_VERSION || "v26.0";
@@ -158,7 +158,7 @@ async function sendWhatsAppOtp({ to, code, subscriberName, tier }) {
   const cleanRecipient = normalizePhoneDigits(to);
 
   if (!token || !phoneNumberId || !cleanRecipient) {
-    return { delivered: false, reason: "missing_whatsapp_config_or_phone" };
+    return { delivered: false, reason: "social_gateway_not_configured" };
   }
 
   const endpoint = `https://graph.facebook.com/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/messages`;
@@ -201,24 +201,24 @@ async function sendWhatsAppOtp({ to, code, subscriberName, tier }) {
 
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    return { delivered: false, reason: data?.error?.message || `whatsapp_http_${resp.status}` };
+    return { delivered: false, reason: data?.error?.message || `social_http_${resp.status}` };
   }
 
   return {
     delivered: true,
-    channel: "whatsapp_cloud_api",
-    whatsappMessageId: data?.messages?.[0]?.id || null
+    channel: "social",
+    externalMessageId: data?.messages?.[0]?.id || null
   };
 }
 
-async function sendWhatsAppTextMessage({ to, text, senderName }) {
+async function sendSocialTextMessage({ to, text, senderName }) {
   const token = process.env.WHATSAPP_ACCESS_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const apiVersion = process.env.WHATSAPP_API_VERSION || "v26.0";
   const cleanRecipient = normalizePhoneDigits(to);
 
   if (!token || !phoneNumberId || !cleanRecipient || !text) {
-    return { delivered: false, reason: "missing_whatsapp_config_phone_or_text" };
+    return { delivered: false, reason: "social_gateway_not_configured" };
   }
 
   const endpoint = `https://graph.facebook.com/${encodeURIComponent(apiVersion)}/${encodeURIComponent(phoneNumberId)}/messages`;
@@ -244,13 +244,13 @@ async function sendWhatsAppTextMessage({ to, text, senderName }) {
 
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    return { delivered: false, reason: data?.error?.message || `whatsapp_http_${resp.status}` };
+    return { delivered: false, reason: data?.error?.message || `social_http_${resp.status}` };
   }
 
   return {
     delivered: true,
-    channel: "whatsapp_cloud_api",
-    whatsappMessageId: data?.messages?.[0]?.id || null
+    channel: "social",
+    externalMessageId: data?.messages?.[0]?.id || null
   };
 }
 
@@ -284,12 +284,12 @@ async function sendSmsOtp({ to, code, subscriberName }) {
 
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      return { delivered: false, reason: data?.message || `twilio_http_${resp.status}` };
+      return { delivered: false, reason: data?.message || `sms_http_${resp.status}` };
     }
 
     return {
       delivered: true,
-      channel: "twilio_sms",
+      channel: "sms",
       sid: data?.sid || null
     };
   }
@@ -301,11 +301,11 @@ async function sendSmsOtp({ to, code, subscriberName }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ to: e164To, code, subscriberName, text: messageBody })
     });
-    if (resp.ok) return { delivered: true, channel: "sms_webhook" };
+    if (resp.ok) return { delivered: true, channel: "sms" };
     return { delivered: false, reason: `sms_webhook_http_${resp.status}` };
   }
 
-  return { delivered: false, reason: "missing_sms_config_or_phone" };
+  return { delivered: false, reason: "sms_gateway_not_configured" };
 }
 
 async function sendOtpAcrossChannels({ channel, target, phone, email, code, subscriberName, tier }) {
@@ -314,42 +314,22 @@ async function sendOtpAcrossChannels({ channel, target, phone, email, code, subs
   const normalizedChannel = String(channel || "").toLowerCase();
 
   if (normalizedChannel === "email") {
-    const emailRes = await sendEmailOtp({ to: recipientEmail, code, subscriberName, tier });
-    if (emailRes.delivered) return emailRes;
-    if (recipientPhone) {
-      return sendWhatsAppOtp({ to: recipientPhone, code, subscriberName, tier });
-    }
-    return emailRes;
+    return sendEmailOtp({ to: recipientEmail, code, subscriberName, tier });
   }
 
-  if (normalizedChannel === "whatsapp" || normalizedChannel === "social") {
-    const waRes = await sendWhatsAppOtp({ to: recipientPhone || target, code, subscriberName, tier });
-    if (waRes.delivered) return waRes;
-    if (recipientPhone) {
-      const smsFallback = await sendSmsOtp({ to: recipientPhone, code, subscriberName });
-      if (smsFallback.delivered) return smsFallback;
-    }
-    return waRes;
+  if (normalizedChannel === "social" || normalizedChannel === "whatsapp") {
+    return sendSocialOtp({ to: recipientPhone || target, code, subscriberName, tier });
   }
 
   if (normalizedChannel === "sms" || normalizedChannel === "voice_call" || normalizedChannel === "voice") {
-    const smsRes = await sendSmsOtp({ to: recipientPhone || target, code, subscriberName });
-    if (smsRes.delivered) return smsRes;
-    if (recipientPhone) {
-      const waFallback = await sendWhatsAppOtp({ to: recipientPhone, code, subscriberName, tier });
-      if (waFallback.delivered) return waFallback;
-    }
-    return smsRes;
+    return sendSmsOtp({ to: recipientPhone || target, code, subscriberName });
   }
 
   if (recipientEmail) {
-    const emailRes = await sendEmailOtp({ to: recipientEmail, code, subscriberName, tier });
-    if (emailRes.delivered) return emailRes;
+    return sendEmailOtp({ to: recipientEmail, code, subscriberName, tier });
   }
   if (recipientPhone) {
-    const waRes = await sendWhatsAppOtp({ to: recipientPhone, code, subscriberName, tier });
-    if (waRes.delivered) return waRes;
-    return sendSmsOtp({ to: recipientPhone, code, subscriberName });
+    return sendSocialOtp({ to: recipientPhone, code, subscriberName, tier });
   }
 
   return { delivered: false, reason: "no_valid_channel_or_target" };
@@ -415,7 +395,6 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  // 1) التحقق من ملكية Webhook لـ WhatsApp Cloud API
   if (req.method === "GET" && pathname === "/api/webhooks/whatsapp") {
     const mode = parsedUrl.searchParams.get("hub.mode");
     const token = parsedUrl.searchParams.get("hub.verify_token");
@@ -429,7 +408,6 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 403, { ok: false, error: "invalid_webhook_verify_token" });
   }
 
-  // 2) استقبال إشعارات الحالة والرسائل الواردة من WhatsApp Cloud API
   if (req.method === "POST" && pathname === "/api/webhooks/whatsapp") {
     try {
       const body = await readJsonBody(req);
@@ -445,7 +423,7 @@ const server = http.createServer(async (req, res) => {
           const statuses = Array.isArray(value.statuses) ? value.statuses : [];
           for (const st of statuses) {
             const waId = st?.id;
-            const status = st?.status; // sent | delivered | read | failed
+            const status = st?.status;
             if (!waId || !status) continue;
 
             const firstErr = Array.isArray(st.errors) && st.errors[0]
@@ -466,7 +444,7 @@ const server = http.createServer(async (req, res) => {
           for (const m of msgs) {
             const fromPhone = m?.from || "";
             const contactObj = contactsList.find((c) => c?.wa_id === fromPhone);
-            const senderLabel = contactObj?.profile?.name || fromPhone || "WhatsApp";
+            const senderLabel = contactObj?.profile?.name || fromPhone || "SANAD";
             const textBody =
               m?.text?.body ||
               m?.button?.text ||
@@ -475,14 +453,14 @@ const server = http.createServer(async (req, res) => {
               `[${m?.type || "media"}]`;
 
             const incoming = {
-              id: m?.id || `wa-in-${Date.now()}`,
+              id: m?.id || `in-${Date.now()}`,
               whatsappMessageId: m?.id || null,
               threadId: "general",
               senderName: senderLabel,
               fromPhone,
               text: textBody,
               direction: "inbound",
-              channel: "whatsapp",
+              channel: "social",
               deliveryStatus: "delivered",
               time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
             };
@@ -510,14 +488,12 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 3) استعلام حالة رسالة واتساب بالمعرف
   if (req.method === "GET" && pathname.startsWith("/api/webhooks/whatsapp/status/")) {
     const id = decodeURIComponent(pathname.replace("/api/webhooks/whatsapp/status/", ""));
     const mappedWaId = store.localIdByWaMessageId.get(id) || id;
     return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
   }
 
-  // 4) حالة السيرفر والرسائل والتفضيلات
   if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
     return sendJson(res, 200, {
       ok: true,
@@ -541,7 +517,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 5) طلب رمز التحقق OTP عبر البريد / واتساب / SMS / صوت
   if (req.method === "POST" && pathname === "/api/auth/request-otp") {
     try {
       const body = await readJsonBody(req);
@@ -550,10 +525,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: "missing_target" });
       }
 
-      const code = body.otpCode && /^\d{4,8}$/.test(String(body.otpCode))
-        ? String(body.otpCode)
-        : String(crypto.randomInt(100000, 999999));
-
+      const code = String(crypto.randomInt(100000, 999999));
       const key = normalizeTargetKey(target);
       store.otps.set(key, {
         code,
@@ -587,7 +559,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 6) تأكيد الكود وإصدار البطاقة الرقمية (8 أرقام + معرف كامل)
   if (req.method === "POST" && pathname === "/api/auth/verify-card") {
     try {
       const body = await readJsonBody(req);
@@ -634,7 +605,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 7) إرسال الرسائل (داخلي + بث WebSocket + إرسال WhatsApp Cloud API عند وجود رقم هاتف)
   if (req.method === "POST" && pathname === "/api/messages/send") {
     try {
       const body = await readJsonBody(req);
@@ -644,21 +614,21 @@ const server = http.createServer(async (req, res) => {
       const text = String(body.text || "");
       const phoneCandidate = String(body.recipientPhone || "").trim();
 
-      let whatsappResult = null;
+      let externalResult = null;
       if (phoneCandidate && normalizePhoneDigits(phoneCandidate) && text) {
-        whatsappResult = await sendWhatsAppTextMessage({
+        externalResult = await sendSocialTextMessage({
           to: phoneCandidate,
           text,
           senderName
         });
-        if (whatsappResult.delivered && whatsappResult.whatsappMessageId) {
-          linkWhatsAppMessageId(msgId, whatsappResult.whatsappMessageId);
+        if (externalResult.delivered && externalResult.externalMessageId) {
+          linkMessageId(msgId, externalResult.externalMessageId);
         }
       }
 
       const msgRecord = {
         id: msgId,
-        whatsappMessageId: whatsappResult?.whatsappMessageId || null,
+        whatsappMessageId: externalResult?.externalMessageId || null,
         threadId,
         senderId: body.senderId || "guest",
         senderName,
@@ -667,10 +637,11 @@ const server = http.createServer(async (req, res) => {
         attachmentName: body.attachmentName || undefined,
         attachmentDataUrl: body.attachmentDataUrl || undefined,
         oneTime: Boolean(body.oneTime),
-        deliveryStatus: whatsappResult
-          ? (whatsappResult.delivered ? "sent" : "failed")
+        deliveryStatus: externalResult
+          ? (externalResult.delivered ? "sent" : "failed")
           : "delivered",
-        deliveryError: whatsappResult && !whatsappResult.delivered ? whatsappResult.reason : null,
+        deliveryError: externalResult && !externalResult.delivered ? externalResult.reason : null,
+        channelNotice: externalResult && externalResult.delivered ? "external_channel_sent" : null,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
 
@@ -687,14 +658,44 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         message: msgRecord,
-        whatsapp: whatsappResult
+        external: externalResult
       });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message || "message_send_failed" });
     }
   }
 
-  // 8) إشارات الاتصال وتصفير البيانات
+  if (req.method === "POST" && pathname === "/api/messages/action") {
+    try {
+      const body = await readJsonBody(req);
+      const msgId = String(body.messageId || "");
+      const action = String(body.action || "");
+      if (!msgId || !action) {
+        return sendJson(res, 400, { ok: false, error: "missing_action_or_id" });
+      }
+
+      const idx = store.messages.findIndex((m) => String(m.id) === msgId);
+      if (action === "delete_both") {
+        if (idx !== -1) store.messages.splice(idx, 1);
+      } else if (idx !== -1) {
+        if (action === "star") store.messages[idx].starred = !store.messages[idx].starred;
+        if (action === "pin") store.messages[idx].pinned = !store.messages[idx].pinned;
+      }
+
+      broadcastPacket(wssRef, {
+        type: "message_action",
+        messageId: msgId,
+        action,
+        starred: idx !== -1 ? Boolean(store.messages[idx].starred) : false,
+        pinned: idx !== -1 ? Boolean(store.messages[idx].pinned) : false
+      });
+
+      return sendJson(res, 200, { ok: true, messageId: msgId, action });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || "action_failed" });
+    }
+  }
+
   if (req.method === "POST" && pathname === "/api/calls/signal") {
     try {
       const body = await readJsonBody(req);
@@ -715,7 +716,6 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true });
   }
 
-  // 9) تقديم الملفات الثابتة و index.html
   if (req.method === "GET") {
     const safePath = pathname === "/" ? "/index.html" : pathname;
     const resolved = path.resolve(PUBLIC_DIR, "." + safePath);

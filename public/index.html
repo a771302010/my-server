@@ -183,9 +183,7 @@
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
       transition: background-color 0.15s ease, border-color 0.15s ease;
     }
-    .item-row.active-num-row {
-      border-color: var(--ok); background: var(--ok-soft);
-    }
+    .item-row.active-num-row { border-color: var(--ok); background: var(--ok-soft); }
     .item-row.selected-msg {
       background: var(--accent-soft); border-color: var(--accent);
       box-shadow: inset 3px 0 0 var(--accent);
@@ -330,14 +328,19 @@
       border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
     }
     .phone-call-frame {
-      position: relative; width: 100%; max-width: 260px; aspect-ratio: 9 / 16;
-      max-height: 340px; margin: 0 auto; border-radius: 20px; overflow: hidden;
+      position: relative; width: 100%; max-width: 280px; aspect-ratio: 9 / 16;
+      max-height: 360px; margin: 0 auto; border-radius: 20px; overflow: hidden;
       background: linear-gradient(165deg, #102a49 0%, #244f82 58%, #09182b 100%);
       border: 2px solid var(--accent); box-shadow: var(--shadow);
       display: flex; flex-direction: column; justify-content: space-between; padding: 12px; color: #ffffff;
     }
-    video.phone-call-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
-    .phone-call-hud { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
+    video.remote-call-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+    video.local-call-pip {
+      position: absolute; bottom: 58px; inset-inline-end: 12px; width: 76px; height: 104px;
+      object-fit: cover; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.75);
+      z-index: 2; background: #09182b;
+    }
+    .phone-call-hud { position: relative; z-index: 3; display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
     .musnad-box {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 12px; padding: 10px 12px; font-size: 20px; letter-spacing: 2px; word-break: break-word;
@@ -397,7 +400,7 @@
       </div>
     </header>
 
-    <div class="toast" id="toastBox"></div>
+    <div class="toast" id="toastBox" role="status" aria-live="polite"></div>
     <main class="main-view" id="mainView"></main>
   </div>
 
@@ -641,6 +644,7 @@
         broadcastTitlePh: "عنوان البث المباشر للغرفة...",
         startBroadcastBtn: "بدء البث المباشر", stopBroadcastBtn: "إيقاف البث",
         muteBtn: "كتم الصوت", unmuteBtn: "تشغيل الصوت",
+        camOffBtn: "إيقاف الكاميرا", camOnBtn: "تشغيل الكاميرا",
 
         roomsTitle: "الغرف المغلقة وتفاصيل الإدارة والتفعيل",
         roomsDesc: "السعة المتوازنة 250 عضواً (وحتى 1000 عضو في الفئات الأعلى) مع تفعيل الغرفة والرد الآلي وتذاكر الدعم.",
@@ -772,6 +776,7 @@
         broadcastTitlePh: "Live room stream title...",
         startBroadcastBtn: "Go Live", stopBroadcastBtn: "Stop Stream",
         muteBtn: "Mute", unmuteBtn: "Unmute",
+        camOffBtn: "Camera Off", camOnBtn: "Camera On",
 
         roomsTitle: "Closed Rooms, Governance & Verification", roomsDesc: "Balanced capacity is 250 members (up to 1000 in higher tiers) with verification, auto-reply, and support.",
         roomNamePh: "Room Name", createRoomBtn: "Create Room", roomEmailPh: "Room verification target", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
@@ -816,8 +821,8 @@
       localFallbackOtp: "",
       otpStatusMessage: "",
       otpStatusIsError: false,
-      userNumbers: [],        // [{ id, label, code, tier, countryCode }]
-      activeNumberId: null,   // الرقم النشط المتصل حالياً
+      userNumbers: [],
+      activeNumberId: null,
       activeCard: null,
       activePeerTarget: "",
       activeMenuMsgId: null,
@@ -845,6 +850,7 @@
       callActive: false,
       callKind: "audio",
       callMuted: false,
+      callCamDisabled: false,
       callElapsedSec: 0,
       groupCallCode: "",
       groupParticipants: [],
@@ -870,6 +876,7 @@
     let activeMicStreamRef = null;
     let audioChunksRef = [];
     let localCallStream = null;
+    let remoteCallStream = null;
     let peerConnRef = null;
     let pendingIceCandidates = [];
     let radioAudioEl = null;
@@ -877,6 +884,8 @@
     let wsReconnectAttempt = 0;
     let recTimerInterval = null;
     let callTimerInterval = null;
+    let clientBusChannel = null;
+    const clientTabInstanceId = "tab-" + Math.random().toString(36).slice(2, 9);
 
     const rtcConfig = {
       iceServers: [
@@ -1278,6 +1287,13 @@
           }
         }).catch(() => {});
       }
+    }
+
+    function broadcastClientPacket(pkt) {
+      if (!clientBusChannel) return;
+      try {
+        clientBusChannel.postMessage({ ...pkt, _originTab: clientTabInstanceId });
+      } catch (_) {}
     }
 
     function getOrderedServers() {
@@ -1790,6 +1806,11 @@
       };
       state.messages.push(msg);
 
+      broadcastClientPacket({
+        type: "new_message",
+        message: { ...msg, deliveryStatus: "delivered" }
+      });
+
       if (inp) {
         inp.value = "";
         autoGrowTextarea(inp);
@@ -1860,6 +1881,7 @@
         state.activeMenuMsgId = null;
         saveState();
         renderView();
+        broadcastClientPacket({ type: "message_action", messageId: targetId, action: "star", starred: Boolean(item && item.starred), pinned: Boolean(item && item.pinned) });
         apiDispatch("/api/messages/action", { messageId: targetId, action: "star" }).catch(() => {});
         return;
       }
@@ -1868,6 +1890,7 @@
         state.activeMenuMsgId = null;
         saveState();
         renderView();
+        broadcastClientPacket({ type: "message_action", messageId: targetId, action: "pin", starred: Boolean(item && item.starred), pinned: Boolean(item && item.pinned) });
         apiDispatch("/api/messages/action", { messageId: targetId, action: "pin" }).catch(() => {});
         return;
       }
@@ -1883,6 +1906,7 @@
         state.activeMenuMsgId = null;
         saveState();
         renderView();
+        broadcastClientPacket({ type: "message_action", messageId: targetId, action: "delete_both" });
         apiDispatch("/api/messages/action", { messageId: targetId, action: "delete_both" }).catch(() => {});
       }
     }
@@ -2191,9 +2215,10 @@
     }
 
     function registerClientOnSignaling() {
-      if (!wsInstance || wsInstance.readyState !== 1) return;
       const sanadId = getActiveSenderCode();
       const roomId = state.groupCallCode || "SANAD-MAIN";
+      broadcastClientPacket({ type: "register_sanad", sanadId, roomId });
+      if (!wsInstance || wsInstance.readyState !== 1) return;
       try {
         wsInstance.send(JSON.stringify({ type: "register_sanad", sanadId, roomId }));
       } catch (_) {}
@@ -2202,6 +2227,7 @@
     function sendSignalingPacket(payload) {
       const fromId = getActiveSenderCode();
       const packet = { ...payload, from: payload.from || fromId };
+      broadcastClientPacket(packet);
       if (wsInstance && wsInstance.readyState === 1) {
         try { wsInstance.send(JSON.stringify(packet)); } catch (_) {}
       }
@@ -2217,6 +2243,17 @@
       }
     }
 
+    function bindCallMediaElements() {
+      const localVid = document.getElementById("localCallVidEl");
+      const remoteVid = document.getElementById("remoteCallVidEl");
+      if (localVid && localCallStream && localVid.srcObject !== localCallStream) {
+        localVid.srcObject = localCallStream;
+      }
+      if (remoteVid && remoteCallStream && remoteVid.srcObject !== remoteCallStream) {
+        remoteVid.srcObject = remoteCallStream;
+      }
+    }
+
     function ensurePeerConnection(targetId, roomId) {
       if (typeof RTCPeerConnection === "undefined") return null;
       if (peerConnRef) return peerConnRef;
@@ -2224,7 +2261,9 @@
       peerConnRef = pc;
 
       if (localCallStream) {
-        localCallStream.getTracks().forEach((track) => pc.addTrack(track, localCallStream));
+        localCallStream.getTracks().forEach((track) => {
+          try { pc.addTrack(track, localCallStream); } catch (_) {}
+        });
       }
 
       pc.onicecandidate = (ev) => {
@@ -2239,11 +2278,15 @@
       };
 
       pc.ontrack = (ev) => {
-        const remoteEl = document.getElementById("callVidEl");
-        if (remoteEl && ev.streams && ev.streams[0] && !remoteEl.srcObject) {
-          remoteEl.srcObject = ev.streams[0];
+        if (ev.streams && ev.streams[0]) {
+          remoteCallStream = ev.streams[0];
+        } else {
+          if (!remoteCallStream) remoteCallStream = new MediaStream();
+          remoteCallStream.addTrack(ev.track);
         }
+        bindCallMediaElements();
       };
+
       return pc;
     }
 
@@ -2285,14 +2328,37 @@
       state.callElapsedSec = 0;
     }
 
+    async function acquireLocalCallMedia(kind) {
+      if (localCallStream) {
+        try { localCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        localCallStream = null;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+          video: kind === "video" ? { width: { ideal: 640 }, height: { ideal: 960 }, facingMode: "user" } : false
+        });
+        localCallStream = stream;
+        return stream;
+      } catch (_) {
+        return null;
+      }
+    }
+
     async function startCall(kind) {
       state.callKind = kind;
       state.callActive = true;
       state.callMuted = false;
+      state.callCamDisabled = false;
       const targetInp = document.getElementById("callTargetInp");
       const grpInp = document.getElementById("groupCallRoomInp");
       const target = (targetInp && targetInp.value.trim()) || state.activePeerTarget || "سَنَد";
-      if (target && target !== "سَنَد") state.activePeerTarget = target;
+      if (target && target !== "سَنَد") {
+        state.activePeerTarget = target;
+        saveContactLocal(target, target);
+        saveState();
+      }
       if (grpInp && grpInp.value.trim()) state.groupCallCode = grpInp.value.trim();
 
       state.callStatusMsg = state.callMode === "group"
@@ -2307,18 +2373,10 @@
         }
       }
 
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try {
-          localCallStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: true, noiseSuppression: true },
-            video: kind === "video" ? { width: { ideal: 540 }, height: { ideal: 960 }, facingMode: "user" } : false
-          });
-        } catch (_) {}
-      }
+      await acquireLocalCallMedia(kind);
       startCallTimer();
       renderView();
-      const vid = document.getElementById("callVidEl");
-      if (vid && localCallStream) vid.srcObject = localCallStream;
+      bindCallMediaElements();
 
       sendSignalingPacket({
         action: "start",
@@ -2336,6 +2394,17 @@
         localCallStream.getAudioTracks().forEach((t) => { t.enabled = !state.callMuted; });
       }
       renderView();
+      bindCallMediaElements();
+    }
+
+    function toggleCameraCall() {
+      if (!localCallStream) return;
+      const videoTracks = localCallStream.getVideoTracks();
+      if (!videoTracks.length) return;
+      state.callCamDisabled = !state.callCamDisabled;
+      videoTracks.forEach((t) => { t.enabled = !state.callCamDisabled; });
+      renderView();
+      bindCallMediaElements();
     }
 
     function toggleRoomBroadcast(goLive) {
@@ -2361,6 +2430,7 @@
       state.callActive = false;
       state.broadcastActive = false;
       state.callMuted = false;
+      state.callCamDisabled = false;
       state.callStatusMsg = "";
       pendingIceCandidates = [];
       if (peerConnRef) {
@@ -2368,8 +2438,12 @@
         peerConnRef = null;
       }
       if (localCallStream) {
-        localCallStream.getTracks().forEach((t) => t.stop());
+        try { localCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
         localCallStream = null;
+      }
+      if (remoteCallStream) {
+        try { remoteCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        remoteCallStream = null;
       }
       sendSignalingPacket({
         action: "end",
@@ -2474,6 +2548,174 @@
       copyText(url);
     }
 
+    function handleIncomingProtocolPacket(pkt) {
+      if (!pkt || typeof pkt !== "object") return;
+      if (pkt._originTab && pkt._originTab === clientTabInstanceId) return;
+
+      const myCode = getActiveSenderCode();
+      if (pkt.to && pkt.to !== myCode && pkt.to !== "سَنَد") return;
+
+      if (pkt.type === "call_signal" || pkt.type === "broadcast_state" || pkt.type === "room_peer_joined") {
+        if (pkt.type === "broadcast_state") {
+          state.broadcastActive = Boolean(pkt.active);
+          if (pkt.title) state.broadcastTitle = pkt.title;
+          renderView();
+          bindCallMediaElements();
+          return;
+        }
+        if (pkt.type === "room_peer_joined") {
+          if (pkt.sanadId && !state.groupParticipants.includes(pkt.sanadId)) {
+            state.groupParticipants.push(pkt.sanadId);
+            renderView();
+          }
+          return;
+        }
+        if (pkt.action === "start" || pkt.action === "broadcast_start") {
+          const incomingKind = pkt.callKind || "audio";
+          state.callActive = true;
+          state.callKind = incomingKind;
+          if (pkt.from && pkt.from !== myCode) {
+            state.activePeerTarget = pkt.from;
+          }
+          state.callStatusMsg = `${pkt.action === "broadcast_start" ? "مباشر" : "اتصال"} • ${pkt.from || pkt.roomCode || "سَنَد"}`;
+          if (!localCallStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            acquireLocalCallMedia(incomingKind).then(() => {
+              if (peerConnRef && localCallStream) {
+                localCallStream.getTracks().forEach((trTrack) => {
+                  try { peerConnRef.addTrack(trTrack, localCallStream); } catch (_) {}
+                });
+              }
+              bindCallMediaElements();
+            }).catch(() => {});
+          }
+          if (!callTimerInterval) startCallTimer();
+          if (state.activeTab !== "calls") state.unreadCounts["calls"] = (state.unreadCounts["calls"] || 0) + 1;
+          triggerSystemNotification("سَنَد", state.callStatusMsg);
+          renderDock();
+          renderView();
+          bindCallMediaElements();
+          return;
+        }
+        if (pkt.action === "end" || pkt.action === "broadcast_stop") {
+          stopCallTimer();
+          state.callActive = false;
+          state.broadcastActive = false;
+          state.callMuted = false;
+          state.callCamDisabled = false;
+          state.callStatusMsg = "";
+          pendingIceCandidates = [];
+          if (peerConnRef) {
+            try { peerConnRef.close(); } catch (_) {}
+            peerConnRef = null;
+          }
+          if (localCallStream) {
+            try { localCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+            localCallStream = null;
+          }
+          if (remoteCallStream) {
+            try { remoteCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+            remoteCallStream = null;
+          }
+          renderView();
+          return;
+        }
+        if (pkt.type === "webrtc_offer" && pkt.sdp) {
+          const pc = ensurePeerConnection(pkt.from, pkt.roomId);
+          if (pc) {
+            pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
+              .then(() => flushPendingIce(pc))
+              .then(() => pc.createAnswer())
+              .then((ans) => pc.setLocalDescription(ans).then(() => ans))
+              .then((ans) => sendSignalingPacket({ type: "webrtc_answer", to: pkt.from, roomId: pkt.roomId, sdp: ans }))
+              .catch(() => {});
+          }
+          return;
+        }
+        if (pkt.type === "webrtc_answer" && peerConnRef && pkt.sdp) {
+          peerConnRef.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
+            .then(() => flushPendingIce(peerConnRef))
+            .catch(() => {});
+          return;
+        }
+        if (pkt.type === "ice_candidate" && pkt.candidate) {
+          if (peerConnRef && peerConnRef.remoteDescription) {
+            peerConnRef.addIceCandidate(new RTCIceCandidate(pkt.candidate)).catch(() => {});
+          } else {
+            pendingIceCandidates.push(pkt.candidate);
+          }
+          return;
+        }
+      }
+
+      if (pkt.type === "message_action") {
+        const targetId = String(pkt.messageId || "");
+        if (pkt.action === "delete_both") {
+          state.messages = state.messages.filter((m) => String(m.id) !== targetId);
+        } else {
+          state.messages = state.messages.map((m) =>
+            String(m.id) === targetId
+              ? { ...m, starred: Boolean(pkt.starred), pinned: Boolean(pkt.pinned) }
+              : m
+          );
+        }
+        saveState();
+        renderView();
+        return;
+      }
+
+      if (pkt.type === "message_status") {
+        const targetId = String(pkt.messageId || pkt.whatsappMessageId || pkt.id || "");
+        const nextStatus = String(pkt.status || "").toLowerCase();
+        if (targetId && nextStatus) {
+          state.messages = state.messages.map((item) =>
+            String(item.id) === targetId ? { ...item, deliveryStatus: nextStatus } : item
+          );
+          saveState();
+          renderView();
+        }
+        return;
+      }
+
+      const incomingMsg = (pkt.type === "new_message" && pkt.message)
+        ? pkt.message
+        : ((pkt.type === "message" && pkt.text) ? pkt : null);
+
+      if (incomingMsg && incomingMsg.text) {
+        if (incomingMsg.recipientPhone && incomingMsg.recipientPhone !== myCode) return;
+        const tid = incomingMsg.threadId || "general";
+        const msgKey = String(incomingMsg.id || ("ws-" + Date.now()));
+        if (!state.messages.some((x) => String(x.id) === msgKey)) {
+          state.messages.push({
+            id: msgKey,
+            threadId: tid,
+            sender: incomingMsg.senderName || incomingMsg.sender || "سَنَد",
+            senderId: incomingMsg.senderId || undefined,
+            recipientPhone: incomingMsg.recipientPhone,
+            text: incomingMsg.text,
+            audioDataUrl: incomingMsg.audioDataUrl,
+            attachmentDataUrl: incomingMsg.attachmentDataUrl,
+            oneTime: incomingMsg.oneTime,
+            deliveryStatus: incomingMsg.deliveryStatus || "delivered",
+            time: incomingMsg.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          });
+          saveState();
+          if (state.activeTab !== tid) state.unreadCounts[tid] = (state.unreadCounts[tid] || 0) + 1;
+          triggerSystemNotification("سَنَد", incomingMsg.text);
+          renderDock();
+          renderView();
+        }
+      }
+    }
+
+    function initClientBroadcastBus() {
+      if (typeof BroadcastChannel === "undefined") return;
+      try {
+        if (clientBusChannel) clientBusChannel.close();
+        clientBusChannel = new BroadcastChannel("sanad_client_bus_v4");
+        clientBusChannel.onmessage = (ev) => handleIncomingProtocolPacket(ev.data);
+      } catch (_) {}
+    }
+
     function initWebSocket() {
       const base = getOrderedServers()[0].url;
       const wsProto = base.startsWith("https:") ? "wss:" : "ws:";
@@ -2497,121 +2739,7 @@
         };
         ws.onmessage = (ev) => {
           try {
-            const pkt = JSON.parse(ev.data);
-            if (!pkt || typeof pkt !== "object") return;
-
-            if (pkt.type === "call_signal" || pkt.type === "broadcast_state" || pkt.type === "room_peer_joined") {
-              if (pkt.type === "broadcast_state") {
-                state.broadcastActive = Boolean(pkt.active);
-                if (pkt.title) state.broadcastTitle = pkt.title;
-                renderView();
-                return;
-              }
-              if (pkt.type === "room_peer_joined") {
-                if (pkt.sanadId && !state.groupParticipants.includes(pkt.sanadId)) {
-                  state.groupParticipants.push(pkt.sanadId);
-                  renderView();
-                }
-                return;
-              }
-              if (pkt.action === "start" || pkt.action === "broadcast_start") {
-                state.callActive = true;
-                state.callKind = pkt.callKind || "audio";
-                state.callStatusMsg = `${pkt.action === "broadcast_start" ? "مباشر" : "اتصال"} • ${pkt.from || pkt.roomCode || "سَنَد"}`;
-                if (state.activeTab !== "calls") state.unreadCounts["calls"] = (state.unreadCounts["calls"] || 0) + 1;
-                triggerSystemNotification("سَنَد", state.callStatusMsg);
-                renderDock();
-                renderView();
-                return;
-              }
-              if (pkt.action === "end" || pkt.action === "broadcast_stop") {
-                endCall();
-                return;
-              }
-              if (pkt.type === "webrtc_offer" && pkt.sdp) {
-                const pc = ensurePeerConnection(pkt.from, pkt.roomId);
-                if (pc) {
-                  pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
-                    .then(() => flushPendingIce(pc))
-                    .then(() => pc.createAnswer())
-                    .then((ans) => pc.setLocalDescription(ans).then(() => ans))
-                    .then((ans) => sendSignalingPacket({ type: "webrtc_answer", to: pkt.from, roomId: pkt.roomId, sdp: ans }))
-                    .catch(() => {});
-                }
-                return;
-              }
-              if (pkt.type === "webrtc_answer" && peerConnRef && pkt.sdp) {
-                peerConnRef.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
-                  .then(() => flushPendingIce(peerConnRef))
-                  .catch(() => {});
-                return;
-              }
-              if (pkt.type === "ice_candidate" && pkt.candidate) {
-                if (peerConnRef && peerConnRef.remoteDescription) {
-                  peerConnRef.addIceCandidate(new RTCIceCandidate(pkt.candidate)).catch(() => {});
-                } else {
-                  pendingIceCandidates.push(pkt.candidate);
-                }
-                return;
-              }
-            }
-
-            if (pkt.type === "message_action") {
-              const targetId = String(pkt.messageId || "");
-              if (pkt.action === "delete_both") {
-                state.messages = state.messages.filter((m) => String(m.id) !== targetId);
-              } else {
-                state.messages = state.messages.map((m) =>
-                  String(m.id) === targetId
-                    ? { ...m, starred: Boolean(pkt.starred), pinned: Boolean(pkt.pinned) }
-                    : m
-                );
-              }
-              saveState();
-              renderView();
-              return;
-            }
-
-            if (pkt.type === "message_status") {
-              const targetId = String(pkt.messageId || pkt.whatsappMessageId || pkt.id || "");
-              const nextStatus = String(pkt.status || "").toLowerCase();
-              if (targetId && nextStatus) {
-                state.messages = state.messages.map((item) =>
-                  String(item.id) === targetId ? { ...item, deliveryStatus: nextStatus } : item
-                );
-                saveState();
-                renderView();
-              }
-              return;
-            }
-
-            const incomingMsg = (pkt.type === "new_message" && pkt.message)
-              ? pkt.message
-              : ((pkt.type === "message" && pkt.text) ? pkt : null);
-
-            if (incomingMsg && incomingMsg.text) {
-              const tid = incomingMsg.threadId || "general";
-              const msgKey = String(incomingMsg.id || ("ws-" + Date.now()));
-              if (!state.messages.some((x) => String(x.id) === msgKey)) {
-                state.messages.push({
-                  id: msgKey,
-                  threadId: tid,
-                  sender: incomingMsg.senderName || incomingMsg.sender || "سَنَد",
-                  senderId: incomingMsg.senderId || undefined,
-                  text: incomingMsg.text,
-                  audioDataUrl: incomingMsg.audioDataUrl,
-                  attachmentDataUrl: incomingMsg.attachmentDataUrl,
-                  oneTime: incomingMsg.oneTime,
-                  deliveryStatus: incomingMsg.deliveryStatus || "delivered",
-                  time: incomingMsg.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-                });
-                saveState();
-                if (state.activeTab !== tid) state.unreadCounts[tid] = (state.unreadCounts[tid] || 0) + 1;
-                triggerSystemNotification("سَنَد", incomingMsg.text);
-                renderDock();
-                renderView();
-              }
-            }
+            handleIncomingProtocolPacket(JSON.parse(ev.data));
           } catch (_) {}
         };
       } catch (_) {}
@@ -2761,7 +2889,10 @@
 
             ${state.callActive ? `
               <div class="phone-call-frame">
-                ${state.callKind === "video" ? `<video id="callVidEl" class="phone-call-video" autoplay playsinline muted></video>` : ""}
+                ${state.callKind === "video" ? `
+                  <video id="remoteCallVidEl" class="remote-call-video" autoplay playsinline></video>
+                  <video id="localCallVidEl" class="local-call-pip" autoplay playsinline muted></video>
+                ` : ""}
                 <div class="phone-call-hud">
                   <div class="row-top">
                     <span class="badge" id="callClockBadge">${escapeHtml(formatClock(state.callElapsedSec))}</span>
@@ -2770,8 +2901,9 @@
                   <div style="text-align:center;">
                     <strong>${escapeHtml(state.callStatusMsg || "")}</strong>
                   </div>
-                  <div style="display:flex;gap:8px;justify-content:center;">
+                  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
                     <button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="toggleMuteCall()">${state.callMuted ? "🔇 " + escapeHtml(tr("unmuteBtn")) : "🎙️ " + escapeHtml(tr("muteBtn"))}</button>
+                    ${state.callKind === "video" ? `<button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="toggleCameraCall()">${state.callCamDisabled ? "📷 " + escapeHtml(tr("camOnBtn")) : "🚫 " + escapeHtml(tr("camOffBtn"))}</button>` : ""}
                     <button type="button" class="btn-danger" style="padding:6px 12px;min-height:36px;" onclick="endCall()">${STOP_SVG}</button>
                   </div>
                 </div>
@@ -2779,6 +2911,7 @@
             ` : ""}
           </div>
         `;
+        bindCallMediaElements();
         return;
       }
 
@@ -3383,10 +3516,17 @@
       if (localCallStream) {
         try { localCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
       }
+      if (remoteCallStream) {
+        try { remoteCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      }
+      if (clientBusChannel) {
+        try { clientBusChannel.close(); } catch (_) {}
+      }
     });
 
     loadState();
     registerOfflineServiceWorker();
+    initClientBroadcastBus();
     applyChrome();
     hydrateInitialFromServer();
     initWebSocket();

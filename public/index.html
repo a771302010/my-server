@@ -23,24 +23,30 @@
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--bg); color: var(--text);
-      font-family: var(--font); font-size: 15px; padding-bottom: 78px;
+      font-family: var(--font); font-size: 15px; padding-bottom: 84px;
     }
-    .wrap { max-width: 720px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .wrap { max-width: 740px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .top {
       position: sticky; top: 0; z-index: 20; background: var(--surface);
       border-bottom: 1px solid var(--border); padding: 10px 14px;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
-    .brand { font-weight: 900; font-size: 18px; letter-spacing: .5px; color: var(--accent); }
-    .pill { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 13px; }
-    .st { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+    .brand-wrap { display: flex; align-items: center; gap: 8px; }
+    .brand { font-weight: 900; font-size: 19px; letter-spacing: .6px; color: var(--accent); }
+    .glow-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 8px var(--accent-soft); opacity: .75;
+    }
+    .glow-dot.live { background: var(--green); box-shadow: 0 0 10px rgba(22,163,74,.45); opacity: 1; }
+    .pill { background: var(--accent-soft); color: var(--accent); padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 12px; }
+    .st { font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
     .st.on { background: var(--ok-soft); color: var(--ok); }
     .card {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
     }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
     input, select, button {
       font-family: var(--font); font-size: 14px; border-radius: 10px; min-height: 40px; padding: 8px 11px;
     }
@@ -49,19 +55,25 @@
     .pri { background: var(--accent); color: #fff; }
     .sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .err { background: rgba(185,28,28,.14); color: var(--err); }
+    .mini { min-height: 30px; padding: 4px 8px; font-size: 12px; border-radius: 8px; }
     .muted { color: var(--muted); font-size: 13px; }
     .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
-    .list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
+    .pinned { border-inline-start: 4px solid var(--accent); }
+    .list { display: flex; flex-direction: column; gap: 6px; max-height: 290px; overflow-y: auto; }
     .led { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; color: #fff; font-weight: 900; }
     .on-btn { background: var(--green); }
     .off-btn { background: var(--red); }
     audio { width: 100%; height: 34px; margin-top: 4px; }
+    video { width: 100%; max-height: 220px; border-radius: 10px; background: #000; object-fit: cover; }
     .dock {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
-      background: var(--surface); border-top: 1px solid var(--border); padding: 6px 8px;
+      background: var(--surface); border-top: 1px solid var(--border); padding: 6px 10px;
     }
-    .dock-in { max-width: 720px; margin: 0 auto; display: flex; gap: 6px; }
-    .tab { flex: 1; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); font-size: 12px; padding: 6px 4px; }
+    .dock-in { max-width: 740px; margin: 0 auto; display: flex; gap: 8px; }
+    .tab {
+      flex: 1; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+      font-size: 12px; padding: 6px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px;
+    }
     .tab.act { background: var(--accent); color: #fff; border-color: var(--accent); }
     .toast {
       position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
@@ -72,29 +84,37 @@
 </head>
 <body>
   <div class="top">
-    <div class="row">
+    <div class="brand-wrap">
       <span class="brand">SANAD</span>
+      <span class="glow-dot" id="brandGlow"></span>
       <span class="pill" id="topNum" style="display:none;"></span>
-      <span class="st" id="topSt">...</span>
+      <span class="st" id="topPresence" style="display:none;"></span>
     </div>
     <div class="row">
-      <button type="button" class="sec" style="min-height:34px;padding:4px 10px;" id="shareBtn">↗</button>
-      <button type="button" class="sec" style="min-height:34px;padding:4px 10px;" id="langBtn">EN</button>
+      <button type="button" class="sec mini" id="shareBtn">↗</button>
+      <button type="button" class="sec mini" id="langBtn">EN</button>
     </div>
   </div>
   <div class="toast" id="toast"></div>
   <div class="wrap" id="view"></div>
   <div class="dock"><div class="dock-in" id="dock"></div></div>
+  <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v2_state";
+    const KEY = "sanad_v3_state";
     const TABS = [
-      { id: "msg", ar: "الرسائل", en: "Messages" },
-      { id: "call", ar: "المكالمات", en: "Calls" },
-      { id: "room", ar: "الغرف", en: "Rooms" },
-      { id: "set", ar: "الإعدادات", en: "Settings" }
+      { id: "msg", icon: "✉", ar: "الرسائل", en: "Messages" },
+      { id: "call", icon: "📞", ar: "المكالمات", en: "Calls" },
+      { id: "room", icon: "👥", ar: "الغرف", en: "Rooms" },
+      { id: "set", icon: "⚙", ar: "الإعدادات", en: "Settings" }
     ];
-    const PFX = { TIER_1: "881", TIER_2: "882", TIER_2_5: "885", TIER_5: "887", TIER_10_VIP: "889" };
+    const TIERS = [
+      { key: "TIER_1", pfx: "881", labelAr: "بطاقة 881 — أساسية", labelEn: "881 — Standard" },
+      { key: "TIER_2", pfx: "882", labelAr: "بطاقة 882 — نشطة", labelEn: "882 — Active" },
+      { key: "TIER_2_5", pfx: "885", labelAr: "بطاقة 885 — أعمال", labelEn: "885 — Business" },
+      { key: "TIER_5", pfx: "887", labelAr: "بطاقة 887 — متقدمة", labelEn: "887 — Plus" },
+      { key: "TIER_10_VIP", pfx: "889", labelAr: "بطاقة 889 — VIP", labelEn: "889 — VIP" }
+    ];
     const FALLBACK_RADIO = [
       { id: "f1", title: "Track 01", url: "/radio/track-01.mp3" },
       { id: "f2", title: "Track 02", url: "/radio/track-02.mp3" },
@@ -110,22 +130,27 @@
 
     const S = {
       lang: "ar",
-      themeMode: "auto", // auto | light | dark
+      themeMode: "auto",
       dark: autoDarkMode(),
       tab: "msg",
+      setSection: "cards", // cards | groups | channels | guide
       tier: "TIER_2_5",
       myNums: [],
       activeNum: "",
+      presenceMode: "online", // online | hidden | offline
       serverVerified88: new Set(),
       peer88: "",
       msgs: [],
       rooms: ["ROOM-88"],
       activeRoom: "ROOM-88",
-      call: { active: false, mode: "direct", target: "", muted: false },
+      groups: ["فريق العمل 88"],
+      channels: ["قناة SANAD الرسمية"],
+      call: { active: false, mode: "direct", kind: "audio", target: "", muted: false },
       radio: { live: true, activeIndex: 0, tracks: FALLBACK_RADIO },
       radioOn: false,
       wsOn: false,
-      recordingCh: null
+      recordingCh: null,
+      attachTargetCh: "dm"
     };
 
     let ws = null, wsTimer = null, stream = null, audio = null, recorder = null, recChunks = [];
@@ -147,10 +172,11 @@
       try {
         localStorage.setItem(KEY, JSON.stringify({
           lang: S.lang, themeMode: S.themeMode, tier: S.tier,
-          myNums: S.myNums, activeNum: S.activeNum,
+          myNums: S.myNums, activeNum: S.activeNum, presenceMode: S.presenceMode,
           verified: Array.from(S.serverVerified88),
-          peer88: S.peer88, msgs: S.msgs.slice(-150),
-          rooms: S.rooms, activeRoom: S.activeRoom
+          peer88: S.peer88, msgs: S.msgs.slice(-200),
+          rooms: S.rooms, activeRoom: S.activeRoom,
+          groups: S.groups, channels: S.channels
         }));
       } catch (_) {}
     }
@@ -161,14 +187,17 @@
         if (d) {
           S.lang = d.lang === "en" ? "en" : "ar";
           if (["auto", "light", "dark"].includes(d.themeMode)) S.themeMode = d.themeMode;
-          if (PFX[d.tier]) S.tier = d.tier;
+          if (TIERS.some((t) => t.key === d.tier)) S.tier = d.tier;
           if (Array.isArray(d.myNums)) S.myNums = d.myNums;
           if (d.activeNum) S.activeNum = String(d.activeNum);
+          if (["online", "hidden", "offline"].includes(d.presenceMode)) S.presenceMode = d.presenceMode;
           if (Array.isArray(d.verified)) S.serverVerified88 = new Set(d.verified);
           if (d.peer88) S.peer88 = String(d.peer88);
           if (Array.isArray(d.msgs)) S.msgs = d.msgs;
           if (Array.isArray(d.rooms) && d.rooms.length) S.rooms = d.rooms;
           if (d.activeRoom) S.activeRoom = String(d.activeRoom);
+          if (Array.isArray(d.groups)) S.groups = d.groups;
+          if (Array.isArray(d.channels)) S.channels = d.channels;
         }
       } catch (_) {}
       applyTheme();
@@ -182,11 +211,15 @@
       } catch (_) { return null; }
     }
 
+    function getTierObj(key) {
+      return TIERS.find((t) => t.key === key) || TIERS[2];
+    }
+
     async function issueAndActivateFromServer(tier = S.tier) {
-      const pfx = PFX[tier] || "885";
-      const code = `${pfx}${String(Math.floor(10000 + Math.random() * 90000))}`;
+      const tObj = getTierObj(tier);
+      const code = `${tObj.pfx}${String(Math.floor(10000 + Math.random() * 90000))}`;
       const res = await post("/api/contacts/upsert", {
-        sanadCode: code, name: code, tier, source: "server_issued_88"
+        sanadCode: code, name: code, tier: tObj.key, source: "server_issued_88"
       });
       const verifiedCode = String(res?.contact?.sanadCode || code).trim();
       if (!/^88\d+$/.test(verifiedCode)) return tip(tr("تعذر التوليد الآن", "Issue failed"));
@@ -194,11 +227,30 @@
       S.serverVerified88.add(verifiedCode);
       if (!S.myNums.includes(verifiedCode)) S.myNums.unshift(verifiedCode);
       S.activeNum = verifiedCode;
+      S.presenceMode = "online";
       if (!S.peer88) S.peer88 = verifiedCode;
       save();
       regWs();
       render();
       tip(tr(`تم تفعيل الرقم ${verifiedCode}`, `Activated ${verifiedCode}`));
+    }
+
+    function selectMyNumber(num) {
+      if (!num) return;
+      S.activeNum = String(num);
+      if (S.presenceMode === "offline") S.presenceMode = "online";
+      save();
+      regWs();
+      render();
+      tip(tr(`تم التبديل إلى الرقم ${S.activeNum}`, `Switched to ${S.activeNum}`));
+    }
+
+    function setPresenceMode(mode) {
+      if (!["online", "hidden", "offline"].includes(mode)) return;
+      S.presenceMode = mode;
+      save();
+      regWs();
+      render();
     }
 
     function isServerActivated88(num) {
@@ -237,6 +289,10 @@
                 to: m.recipientPhone || "",
                 text: m.text || "",
                 audioUrl: m.audioUrl || "",
+                attachName: m.attachName || "",
+                attachUrl: m.attachUrl || "",
+                starred: false,
+                pinned: false,
                 time: m.time || ""
               });
             }
@@ -258,7 +314,7 @@
       try {
         ws.send(JSON.stringify({
           type: "register_sanad", sanadId: S.activeNum, roomId: S.activeRoom,
-          platform: "web", mode: "online", ts: Date.now()
+          platform: "web", mode: S.presenceMode, ts: Date.now()
         }));
       } catch (_) {}
     }
@@ -285,6 +341,10 @@
               to: p.message.recipientPhone || "",
               text: p.message.text || "",
               audioUrl: p.message.audioUrl || "",
+              attachName: p.message.attachName || "",
+              attachUrl: p.message.attachUrl || "",
+              starred: false,
+              pinned: false,
               time: p.message.time || ""
             });
             save(); render();
@@ -337,10 +397,10 @@
       } catch (_) {}
     }
 
-    function pushMessage(ch, text, audioUrl = "") {
+    function pushMessage(ch, text, audioUrl = "", attachName = "", attachUrl = "") {
       if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً من الإعدادات أولاً", "Issue & activate a number in Settings first"));
       const cleanText = String(text || "").trim();
-      if (!cleanText && !audioUrl) return;
+      if (!cleanText && !audioUrl && !attachUrl) return;
 
       if (ch === "dm") {
         const to = String(S.peer88 || "").trim();
@@ -353,8 +413,12 @@
         id: "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
         ch, room: S.activeRoom, from: S.activeNum,
         to: ch === "dm" ? S.peer88 : "",
-        text: cleanText || tr("رسالة صوتية", "Voice note"),
+        text: cleanText || (attachName ? `${tr("مرفق", "Attachment")}: ${attachName}` : tr("رسالة صوتية", "Voice message")),
         audioUrl: audioUrl || "",
+        attachName: attachName || "",
+        attachUrl: attachUrl || "",
+        starred: false,
+        pinned: false,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
       S.msgs.push(msg); save(); render();
@@ -362,7 +426,7 @@
         id: msg.id, threadId: ch === "room" ? "closed_rooms" : "general",
         senderId: S.activeNum, senderName: S.activeNum,
         recipientPhone: ch === "dm" ? S.peer88 : undefined,
-        text: msg.text, audioUrl: msg.audioUrl
+        text: msg.text, audioUrl: msg.audioUrl, attachName: msg.attachName
       });
     }
 
@@ -371,7 +435,44 @@
       const val = inp ? inp.value.trim() : "";
       if (!val) return;
       if (inp) inp.value = "";
-      pushMessage(ch, val, "");
+      pushMessage(ch, val, "", "", "");
+    }
+
+    function triggerAttach(ch) {
+      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً أولاً", "Issue & activate a number first"));
+      if (ch === "dm" && !isServerActivated88(S.peer88)) {
+        return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل معه", "Unactivated number cannot be messaged"));
+      }
+      S.attachTargetCh = ch;
+      const fp = document.getElementById("filePick");
+      if (fp) { fp.value = ""; fp.click(); }
+    }
+
+    function deleteMsg(id) {
+      S.msgs = S.msgs.filter((m) => String(m.id) !== String(id));
+      save(); render();
+    }
+
+    function togglePinMsg(id) {
+      const m = S.msgs.find((x) => String(x.id) === String(id));
+      if (!m) return;
+      m.pinned = !m.pinned;
+      save(); render();
+    }
+
+    function toggleStarMsg(id) {
+      const m = S.msgs.find((x) => String(x.id) === String(id));
+      if (!m) return;
+      m.starred = !m.starred;
+      save(); render();
+    }
+
+    function forwardMsg(id) {
+      const m = S.msgs.find((x) => String(x.id) === String(id));
+      if (!m) return;
+      const targetCh = m.ch === "dm" ? "room" : "dm";
+      pushMessage(targetCh, `${tr("محوّلة", "Fwd")}: ${m.text}`, m.audioUrl || "", m.attachName || "", m.attachUrl || "");
+      tip(tr("تم تحويل الرسالة", "Message forwarded"));
     }
 
     async function toggleVoiceNote(ch) {
@@ -379,7 +480,7 @@
         recorder.stop();
         return;
       }
-      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً من الإعدادات أولاً", "Issue & activate a number in Settings first"));
+      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً أولاً", "Issue & activate a number first"));
       if (ch === "dm" && !isServerActivated88(S.peer88)) {
         return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل معه", "Unactivated number cannot be messaged"));
       }
@@ -399,7 +500,7 @@
           S.recordingCh = null;
           if (blob.size > 0) {
             const reader = new FileReader();
-            reader.onload = () => pushMessage(ch, tr("رسالة صوتية", "Voice message"), String(reader.result || ""));
+            reader.onload = () => pushMessage(ch, tr("رسالة صوتية", "Voice message"), String(reader.result || ""), "", "");
             reader.readAsDataURL(blob);
           } else {
             render();
@@ -414,27 +515,47 @@
       }
     }
 
-    async function startCall(mode) {
+    function attachMediaStream(st, isVideo) {
+      const vid = document.getElementById("callVideoEl");
+      if (vid) {
+        if (isVideo && st) {
+          vid.srcObject = st;
+          vid.play().catch(() => {});
+        } else {
+          vid.srcObject = null;
+        }
+      }
+    }
+
+    async function startCall(mode, kind = "audio") {
       if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً أولاً", "Issue & activate a number first"));
       const target = mode === "direct" ? String(S.peer88 || "").trim() : S.activeRoom;
       if (mode === "direct" && !isServerActivated88(target)) {
         return tip(tr("الرقم غير مفعّل؛ لا يمكن الاتصال به", "Unactivated number cannot be called"));
       }
-      S.call = { active: true, mode, target, muted: false };
+      const isVideo = kind === "video";
+      S.call = { active: true, mode, kind: isVideo ? "video" : "audio", target, muted: false };
       if (navigator.mediaDevices?.getUserMedia) {
-        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (_) {}
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo });
+        } catch (_) {
+          stream = null;
+        }
       }
       post("/api/calls/signal", {
         action: mode === "broadcast" ? "broadcast_start" : "start",
-        mode, callKind: "audio", from: S.activeNum, to: target, roomCode: S.activeRoom
+        mode, callKind: isVideo ? "video" : "audio",
+        from: S.activeNum, to: target, roomCode: S.activeRoom
       });
       render();
+      attachMediaStream(stream, isVideo);
     }
 
     function endCall() {
       const prev = { ...S.call };
+      attachMediaStream(null, false);
       if (stream) { stream.getTracks().forEach((x) => x.stop()); stream = null; }
-      S.call = { active: false, mode: "direct", target: "", muted: false };
+      S.call = { active: false, mode: "direct", kind: "audio", target: "", muted: false };
       post("/api/calls/signal", {
         action: prev.mode === "broadcast" ? "broadcast_stop" : "end",
         mode: prev.mode, from: S.activeNum, to: prev.target, roomCode: S.activeRoom
@@ -454,12 +575,13 @@
       if (S.radioOn && trk?.url) {
         audio.play().catch(() => {
           S.radioOn = false;
-          render();
+          renderTop();
           tip(tr("تعذر تشغيل ملف الصوت؛ تأكد من وجوده في public/radio", "Audio file unavailable in /radio"));
         });
       } else {
         audio.pause();
       }
+      renderTop();
     }
 
     function setRadio(on) {
@@ -473,10 +595,25 @@
 
     function renderMsgList(list, emptyText) {
       if (!list.length) return `<div class="muted">${esc(emptyText)}</div>`;
-      return list.map((m) => `
-        <div class="box">
-          <strong>${esc(m.from)}</strong>${m.to ? ` → ${esc(m.to)}` : ""} <span class="muted">${esc(m.time)}</span>
+      const sorted = [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+      return sorted.map((m) => `
+        <div class="box ${m.pinned ? "pinned" : ""}">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong>${esc(m.from)}</strong>${m.to ? ` → ${esc(m.to)}` : ""}
+              <span class="muted">${esc(m.time)}</span>
+              ${m.pinned ? `<span class="pill">📌</span>` : ""}
+              ${m.starred ? `<span class="pill">★</span>` : ""}
+            </div>
+            <div class="row" style="gap:4px;">
+              <button type="button" class="sec mini" onclick="toggleStarMsg('${esc(m.id)}')">★</button>
+              <button type="button" class="sec mini" onclick="togglePinMsg('${esc(m.id)}')">📌</button>
+              <button type="button" class="sec mini" onclick="forwardMsg('${esc(m.id)}')">↪</button>
+              <button type="button" class="err mini" onclick="deleteMsg('${esc(m.id)}')">🗑</button>
+            </div>
+          </div>
           <div>${esc(m.text)}</div>
+          ${m.attachUrl ? `<div class="row" style="margin-top:4px;"><a href="${esc(m.attachUrl)}" download="${esc(m.attachName || "file")}">${esc(m.attachName || tr("تنزيل المرفق", "Download"))}</a></div>` : ""}
           ${m.audioUrl ? `<audio controls preload="none" src="${esc(m.audioUrl)}"></audio>` : ""}
         </div>`).join("");
     }
@@ -486,26 +623,37 @@
       document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
       applyTheme();
 
+      const glow = document.getElementById("brandGlow");
+      glow.classList.toggle("live", Boolean(S.radioOn || (S.activeNum && S.wsOn && S.presenceMode === "online")));
+
       const numEl = document.getElementById("topNum");
+      const prEl = document.getElementById("topPresence");
       if (S.activeNum) {
         numEl.textContent = S.activeNum;
         numEl.style.display = "inline-block";
+
+        const prLabel = S.presenceMode === "hidden"
+          ? tr("مخفي", "Hidden")
+          : ((S.wsOn && S.presenceMode === "online") ? tr("متصل", "Online") : tr("غير متصل", "Offline"));
+        prEl.textContent = prLabel;
+        prEl.className = `st ${(S.wsOn && S.presenceMode === "online") ? "on" : ""}`;
+        prEl.style.display = "inline-block";
       } else {
         numEl.textContent = "";
         numEl.style.display = "none";
+        prEl.style.display = "none";
       }
 
-      const st = document.getElementById("topSt");
-      const online = Boolean(S.activeNum && S.wsOn);
-      st.textContent = online ? tr("متصل", "Online") : tr("غير متصل", "Offline");
-      st.className = `st ${online ? "on" : ""}`;
       document.getElementById("langBtn").textContent = S.lang === "ar" ? "EN" : "AR";
     }
 
     function render() {
       renderTop();
       document.getElementById("dock").innerHTML = TABS.map((x) =>
-        `<button type="button" class="tab ${S.tab === x.id ? "act" : ""}" onclick="S.tab='${x.id}';render();">${esc(tr(x.ar, x.en))}</button>`
+        `<button type="button" class="tab ${S.tab === x.id ? "act" : ""}" onclick="S.tab='${x.id}';render();">
+          <span>${x.icon}</span>
+          <span>${esc(tr(x.ar, x.en))}</span>
+        </button>`
       ).join("");
 
       const v = document.getElementById("view");
@@ -517,11 +665,14 @@
             <div class="row">
               <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=this.value.trim();save();render();" placeholder="${esc(tr("أدخل رقم 88 المفعّل", "Enter activated 88 number"))}" style="flex:1;" />
               <button type="button" class="sec" onclick="pickAndActivateFromPhoneContacts()">${esc(tr("من الأسماء", "Contacts"))}</button>
+              <button type="button" class="sec" onclick="startCall('direct','audio')" title="${esc(tr("اتصال صوتي", "Voice Call"))}">📞</button>
+              <button type="button" class="sec" onclick="startCall('direct','video')" title="${esc(tr("اتصال فيديو", "Video Call"))}">📹</button>
             </div>
             <div class="muted">${esc(S.peer88 ? (activeOk ? tr("مفعّل من السيرفر", "Server verified") : tr("غير مفعّل في السيرفر", "Not activated")) : tr("أدخل رقماً مفعّلاً للتواصل", "Enter an activated number"))}</div>
             <div class="list">${renderMsgList(list, tr("لا توجد رسائل", "No messages"))}</div>
             <div class="row">
               <input id="dmInp" type="text" placeholder="${esc(tr("اكتب رسالة...", "Type message..."))}" style="flex:1;" />
+              <button type="button" class="sec" onclick="triggerAttach('dm')" title="${esc(tr("إرفاق", "Attach"))}">📎</button>
               <button type="button" class="${S.recordingCh==="dm"?"err":"sec"}" onclick="toggleVoiceNote('dm')">${S.recordingCh==="dm"?"■":"🎤"}</button>
               <button type="button" class="pri" onclick="sendMsg('dm','dmInp')">${esc(tr("إرسال", "Send"))}</button>
             </div>
@@ -530,22 +681,28 @@
       }
 
       if (S.tab === "call") {
+        const showVideo = Boolean(S.call.active && S.call.kind === "video");
         v.innerHTML = `
           <div class="card">
             <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=this.value.trim();save();" placeholder="${esc(tr("رقم 88 المفعّل للاتصال", "Activated 88 target"))}" />
             <div class="grid2">
-              <button type="button" class="pri" onclick="startCall('direct')">${esc(tr("مكالمة صوتية", "Voice Call"))}</button>
-              <button type="button" class="sec" onclick="startCall('group')">${esc(tr("مكالمة جماعية", "Group Call"))}</button>
-              <button type="button" class="sec" onclick="startCall('broadcast')">${esc(tr("بث مباشر", "Live Broadcast"))}</button>
+              <button type="button" class="pri" onclick="startCall('direct','audio')">${esc(tr("مكالمة صوتية", "Voice Call"))}</button>
+              <button type="button" class="sec" onclick="startCall('direct','video')">${esc(tr("مكالمة فيديو", "Video Call"))}</button>
+              <button type="button" class="sec" onclick="startCall('group','audio')">${esc(tr("مكالمة جماعية", "Group Call"))}</button>
+              <button type="button" class="sec" onclick="startCall('broadcast','audio')">${esc(tr("بث مباشر", "Live Broadcast"))}</button>
             </div>
-            ${S.call.active ? `<div class="box row" style="justify-content:space-between;">
-              <strong>${esc(S.call.target)} (${esc(S.call.mode)})</strong>
-              <div class="row">
-                <button type="button" class="sec" onclick="S.call.muted=!S.call.muted;if(stream)stream.getAudioTracks().forEach(t=>t.enabled=!S.call.muted);render();">${esc(S.call.muted ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute"))}</button>
-                <button type="button" class="err" onclick="endCall()">${esc(tr("إنهاء", "End"))}</button>
+            ${S.call.active ? `<div class="box" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="row" style="justify-content:space-between;">
+                <strong>${esc(S.call.target)} (${esc(S.call.mode)} / ${esc(S.call.kind)})</strong>
+                <div class="row">
+                  <button type="button" class="sec mini" onclick="S.call.muted=!S.call.muted;if(stream)stream.getAudioTracks().forEach(t=>t.enabled=!S.call.muted);render();">${esc(S.call.muted ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute"))}</button>
+                  <button type="button" class="err mini" onclick="endCall()">${esc(tr("إنهاء", "End"))}</button>
+                </div>
               </div>
+              ${showVideo ? `<video id="callVideoEl" autoplay playsinline muted></video>` : ""}
             </div>` : ""}
           </div>`;
+        if (showVideo && stream) attachMediaStream(stream, true);
         return;
       }
 
@@ -561,6 +718,7 @@
             <div class="list">${renderMsgList(list, tr("لا توجد رسائل بالغرفة", "No room messages"))}</div>
             <div class="row">
               <input id="rmMsg" type="text" placeholder="${esc(tr("رسالة للغرفة...", "Room message..."))}" style="flex:1;" />
+              <button type="button" class="sec" onclick="triggerAttach('room')" title="${esc(tr("إرفاق", "Attach"))}">📎</button>
               <button type="button" class="${S.recordingCh==="room"?"err":"sec"}" onclick="toggleVoiceNote('room')">${S.recordingCh==="room"?"■":"🎤"}</button>
               <button type="button" class="pri" onclick="sendMsg('room','rmMsg')">${esc(tr("إرسال", "Send"))}</button>
             </div>
@@ -569,26 +727,62 @@
       }
 
       const trk = curTrack();
-      v.innerHTML = `
-        <div class="card">
+      let sectionHtml = "";
+
+      if (S.setSection === "cards") {
+        sectionHtml = `
           <div class="row">
             <select onchange="S.tier=this.value;save();">
-              <option value="TIER_1" ${S.tier==="TIER_1"?"selected":""}>881</option>
-              <option value="TIER_2" ${S.tier==="TIER_2"?"selected":""}>882</option>
-              <option value="TIER_2_5" ${S.tier==="TIER_2_5"?"selected":""}>885</option>
-              <option value="TIER_5" ${S.tier==="TIER_5"?"selected":""}>887</option>
-              <option value="TIER_10_VIP" ${S.tier==="TIER_10_VIP"?"selected":""}>889</option>
+              ${TIERS.map((t) => `<option value="${t.key}" ${S.tier===t.key?"selected":""}>${esc(tr(t.labelAr, t.labelEn))}</option>`).join("")}
             </select>
             <button type="button" class="pri" onclick="issueAndActivateFromServer(S.tier)">${esc(tr("توليد وتفعيل", "Issue & Activate"))}</button>
           </div>
+          ${S.activeNum ? `<div class="grid2">
+            <button type="button" class="${S.presenceMode==="online"?"pri":"sec"}" onclick="setPresenceMode('online')">${esc(tr("متصل", "Online"))}</button>
+            <button type="button" class="${S.presenceMode==="hidden"?"pri":"sec"}" onclick="setPresenceMode('hidden')">${esc(tr("مخفي", "Hidden"))}</button>
+            <button type="button" class="${S.presenceMode==="offline"?"pri":"sec"}" onclick="setPresenceMode('offline')">${esc(tr("غير متصل", "Offline"))}</button>
+          </div>` : ""}
           <div class="list">${S.myNums.map((n) => `
             <div class="box row" style="justify-content:space-between;">
               <strong>${esc(n)}</strong>
               <div class="row">
-                ${n !== S.activeNum ? `<button type="button" class="pri" onclick="S.activeNum='${esc(n)}';save();regWs();render();">${esc(tr("تفعيل", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
-                <button type="button" class="sec" onclick="saveToPhoneContacts('${esc(n)}')">${esc(tr("حفظ بالأسماء", "Save Name"))}</button>
+                ${n !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber('${esc(n)}')">${esc(tr("تشغيل الرقم", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
+                <button type="button" class="sec mini" onclick="saveToPhoneContacts('${esc(n)}')">${esc(tr("حفظ بالأسماء", "Save Name"))}</button>
               </div>
-            </div>`).join("") || `<div class="muted">${esc(tr("اختر فئة واضغط توليد وتفعيل", "Pick a tier and tap Issue & Activate"))}</div>`}</div>
+            </div>`).join("") || `<div class="muted">${esc(tr("اختر فئة البطاقة واضغط توليد وتفعيل", "Pick a card tier and tap Issue & Activate"))}</div>`}</div>`;
+      } else if (S.setSection === "groups") {
+        sectionHtml = `
+          <div class="row">
+            <input id="grpInp" type="text" placeholder="${esc(tr("اسم مجموعة جديدة", "New group name"))}" style="flex:1;" />
+            <button type="button" class="pri" onclick="const g=document.getElementById('grpInp').value.trim();if(g&&!S.groups.includes(g)){S.groups.unshift(g);save();render();}">${esc(tr("إضافة", "Add"))}</button>
+          </div>
+          <div class="list">${S.groups.map((g) => `<div class="box"><strong>${esc(g)}</strong></div>`).join("")}</div>`;
+      } else if (S.setSection === "channels") {
+        sectionHtml = `
+          <div class="row">
+            <input id="chnInp" type="text" placeholder="${esc(tr("اسم قناة جديدة", "New channel name"))}" style="flex:1;" />
+            <button type="button" class="pri" onclick="const c=document.getElementById('chnInp').value.trim();if(c&&!S.channels.includes(c)){S.channels.unshift(c);save();render();}">${esc(tr("إضافة", "Add"))}</button>
+          </div>
+          <div class="list">${S.channels.map((c) => `<div class="box"><strong>${esc(c)}</strong></div>`).join("")}</div>`;
+      } else {
+        sectionHtml = `
+          <div class="box" style="display:flex;flex-direction:column;gap:6px;">
+            <strong>${esc(tr("تعليمات وبروتوكول SANAD", "SANAD Protocol & Guide"))}</strong>
+            <div class="muted">${esc(tr("1. توليد وتفعيل رقم 88 يتم عبر السيرفر، ويمكنك التبديل بين أرقامك وحالة الظهور (متصل / مخفي / غير متصل).", "1. 88 numbers are issued & verified via server; switch numbers and presence (Online / Hidden / Offline)."))}</div>
+            <div class="muted">${esc(tr("2. التواصل والاتصال يتم مع الأرقام المفعّلة فقط مع دعم الرسائل النصية والصوتية والمرفقات.", "2. Messaging and calling work with verified numbers, supporting text, voice notes, and attachments."))}</div>
+            <div class="muted">${esc(tr("3. مكالمات الفيديو تُظهر الكاميرا عند طلب الفيديو، والراديو يعمل بزر التشغيل الأخضر ويتوقف بالأحمر.", "3. Video calls show camera when video is requested; Radio starts on green and stops on red."))}</div>
+          </div>`;
+      }
+
+      v.innerHTML = `
+        <div class="card">
+          <div class="grid2">
+            <button type="button" class="${S.setSection==="cards"?"pri":"sec"}" onclick="S.setSection='cards';render();">${esc(tr("فئات البطاقات والأرقام", "Cards & Numbers"))}</button>
+            <button type="button" class="${S.setSection==="groups"?"pri":"sec"}" onclick="S.setSection='groups';render();">${esc(tr("المجموعات", "Groups"))}</button>
+            <button type="button" class="${S.setSection==="channels"?"pri":"sec"}" onclick="S.setSection='channels';render();">${esc(tr("القنوات", "Channels"))}</button>
+            <button type="button" class="${S.setSection==="guide"?"pri":"sec"}" onclick="S.setSection='guide';render();">${esc(tr("التعليمات", "Guide"))}</button>
+          </div>
+          ${sectionHtml}
         </div>
         <div class="card">
           <div class="row" style="justify-content:space-between;">
@@ -605,6 +799,14 @@
           </div>
         </div>`;
     }
+
+    document.getElementById("filePick").onchange = (ev) => {
+      const f = ev.target?.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => pushMessage(S.attachTargetCh, "", "", f.name, String(reader.result || ""));
+      reader.readAsDataURL(f);
+    };
 
     document.getElementById("langBtn").onclick = () => { S.lang = S.lang === "ar" ? "en" : "ar"; save(); render(); };
     document.getElementById("shareBtn").onclick = () => {

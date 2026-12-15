@@ -21,8 +21,8 @@
       --indigo: #3730a3;
       --danger: #b8292f;
       --danger-soft: rgba(184, 41, 47, 0.12);
-      --ok: #1b4d89;
-      --ok-soft: rgba(27, 77, 137, 0.14);
+      --ok: #15803d;
+      --ok-soft: rgba(21, 128, 61, 0.14);
       --shadow: 0 5px 18px rgba(13, 27, 42, 0.06);
       --font: "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
@@ -42,8 +42,8 @@
       --indigo: #6366f1;
       --danger: #e5535b;
       --danger-soft: rgba(229, 83, 91, 0.18);
-      --ok: #5b97df;
-      --ok-soft: rgba(91, 151, 223, 0.18);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.16);
       --shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -65,12 +65,19 @@
     .brand-group { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
     .brand-title { font-weight: 900; font-size: 18px; color: var(--accent); white-space: nowrap; }
     .signal-pill {
-      display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800;
-      padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
-      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800;
+      padding: 4px 11px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+      white-space: nowrap; transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .signal-pill.is-online {
+      background: var(--ok-soft); border-color: rgba(21, 128, 61, 0.45); color: var(--ok);
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.22);
+    }
+    .signal-pill.is-stealth {
+      background: rgba(158, 107, 20, 0.14); border-color: rgba(158, 107, 20, 0.4); color: var(--gold);
     }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
-    .dot.online { background: var(--ok); box-shadow: 0 0 7px var(--ok); }
+    .dot.online { background: var(--ok); box-shadow: 0 0 9px var(--ok); }
     .dot.stealth { background: var(--gold); box-shadow: 0 0 7px var(--gold); }
     .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .pill-btn {
@@ -97,6 +104,17 @@
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-crimson { background: var(--crimson); color: #ffffff; }
     .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid rgba(184, 41, 47, 0.35); }
+
+    .field-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+    .field-wrap.has-clear input, .field-wrap.has-clear textarea { padding-inline-end: 36px; }
+    .clear-field-btn {
+      position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%);
+      width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 999px;
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center;
+      z-index: 2;
+    }
+    .clear-field-btn:hover { color: var(--danger); border-color: var(--danger); }
 
     .main-view { flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
     .card {
@@ -135,7 +153,6 @@
     }
     .kpi-box strong { font-size: 15px; color: var(--accent); }
 
-    /* تمييز كل فئة بلون مستقل وواضح */
     .tier-box {
       background: var(--surface-2); border: 2px solid var(--border); border-radius: 15px;
       padding: 12px; display: flex; flex-direction: column; gap: 6px; text-align: start;
@@ -274,7 +291,6 @@
       box-shadow: var(--shadow); z-index: 50; display: none; max-width: 92vw; text-align: center;
     }
 
-    /* بطاقة سَنَد بدون عرض أي معلومات شخصية للعميل */
     .card-vault {
       background: linear-gradient(135deg, #102a49 0%, #244f82 100%);
       color: #ffffff; border-radius: 18px; padding: 18px;
@@ -292,8 +308,31 @@
     .card-digits {
       font-family: monospace; font-size: 20px; font-weight: 900; letter-spacing: 2px;
       direction: ltr; text-align: center; padding: 10px; border-radius: 12px;
-      background: rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.14); user-select: text; -webkit-user-select: text;
     }
+    .companion-contact-box {
+      background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 14px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+
+    .guide-accordion {
+      border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2);
+      overflow: hidden;
+    }
+    .guide-trigger {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--surface-2); color: var(--text); padding: 11px 14px; font-weight: 800;
+      text-align: start;
+    }
+    .guide-body {
+      padding: 12px 14px; background: var(--surface); border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .guide-entry {
+      background: var(--surface-2); border-radius: 11px; padding: 9px 11px;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+
     .call-console {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
@@ -325,7 +364,7 @@
       width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block;
     }
     .live-dot.on {
-      background: var(--accent); box-shadow: 0 0 8px var(--accent);
+      background: var(--ok); box-shadow: 0 0 10px var(--ok);
     }
     .radio-ctrl-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .btn-radio-start {
@@ -404,7 +443,6 @@
       { code: "US", name: "الولايات المتحدة", dial: "+1" }
     ];
 
-    /* الفئات بدون إظهار بادئات الأرقام أو آلية التوليد للعميل */
     const TIER_SPECS = {
       TIER_1:      { id: "TIER_1",      price: "$1",      tone: "tone-1", roomCap: 50 },
       TIER_2:      { id: "TIER_2",      price: "$2",      tone: "tone-2", roomCap: 150 },
@@ -443,11 +481,67 @@
       "ة": "𐩠", "و": "𐩥", "ي": "𐩺"
     };
 
+    const SANAD_GUIDE_DATA = {
+      ar: {
+        title: "الدعم والمعلومات — دليل سَنَد المرجعي",
+        subtitle: "تعليمات التفعيل الموثّق وشرح استخدام كل تبويب ووحدة داخل المنظومة",
+        stepsTitle: "خطوات تفعيل الخدمة وإصدار الكود النظامي",
+        steps: [
+          "اختر فئة البطاقة المناسبة من تبويب «البطائق» (من فئة البداية حتى فئة كبار الشخصيات).",
+          "أدخل اسم الجهة أو المستفيد، ثم اطلب رمز التحقق عبر القناة المعتمدة (البريد الإلكتروني، رقم الجوال/التواصل، SMS، أو الاتصال الصوتي).",
+          "أكّد رمز التحقق لإصدار بطاقة سَنَد بالكود النظامي الموحّد وحفظها تلقائياً في سجل المنظومة.",
+          "استخدم زر «حفظ في أسماء الجوال (.vcf)» لتنزيل بطاقة الاتصال وإضافتها إلى دفتر عناوين الهاتف للرجوع إليها في أي وقت."
+        ],
+        tabsTitle: "دليل استخدام التبويبات والوحدات",
+        tabsGuide: [
+          { tab: "الرسائل", desc: "المراسلة المباشرة بالمعرّف النظامي لسَنَد مع إرفاق الوسائط، التسجيل الصوتي، رسائل العرض لمرة واحدة (1x)، وإجراءات النسخ والتثبيت والحذف." },
+          { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة داخل الأيقونة مع الاستيراد من الجوال والاتصال والمراسلة المباشرة." },
+          { tab: "الغرف", desc: "إدارة الغرف المغلقة، تفعيلها برمز التحقق، ضبط الرد الآلي، متابعة تذاكر الدعم، وبدء البث المباشر للغرفة." },
+          { tab: "الأعمال", desc: "سوق المنتجات بالعمولات، قوائم الطلبات المخصصة، وتنظيم طلبات التنقل والتوصيل." },
+          { tab: "الإعدادات", desc: "تخصيص الشريط السفلي، اختيار الخادم الأسرع، بث راديو سَنَد، ضبط المظهر وحالة الظهور، وفحص الاتصال، والوصول إلى دليل سَنَد." },
+          { tab: "الحسابات", desc: "إصدار واعتماد الفواتير وسندات القبض والصرف والعقود وعروض الأسعار، وإدارة المخزون، وتصدير التقارير بصيغتي JSON وPDF." },
+          { tab: "المجموعات", desc: "مساحة تواصل جماعي وقنوات لمشاركة التحديثات والملفات ضمن سياق موحّد." },
+          { tab: "الاتصال", desc: "إجراء المكالمات الصوتية والمرئية المباشرة والجماعية عبر معرّف سَنَد وبث الغرف." },
+          { tab: "البطائق", desc: "إصدار البطاقات الرقمية والتحقق عبر الرمز وإدارة جهة الاتصال المرافقة للبطاقة مباشرة." },
+          { tab: "الاستشارات", desc: "تنظيم صياغة الاستشارات الطبية والقانونية والتجارية والمالية في نقاط واضحة وفق ضوابط الإرشاد المهني." },
+          { tab: "التعليم", desc: "تحويل النصوص العربية إلى حروف خط المسند واستعراض جدول الحروف التفاعلي." },
+          { tab: "سَنَد الذكي", desc: "المساعد الذكي لترتيب النصوص وتحليل الاستفسارات وتلخيص النقاط داخل المنظومة." }
+        ]
+      },
+      en: {
+        title: "Support & Information — SANAD Reference Guide",
+        subtitle: "Service activation steps and functional guide for every tab and module",
+        stepsTitle: "Service Activation & Protocol Code Issuance Steps",
+        steps: [
+          "Select the desired card tier in the Cards tab (from Starter up to VIP).",
+          "Enter the subscriber or entity name, then request a verification code via Email, Phone/Social, SMS, or Voice Call.",
+          "Verify the code to issue your SANAD card with its protocol code and register it in the unified workspace.",
+          "Export the contact card (.vcf) to save it in your phone address book for quick future access."
+        ],
+        tabsTitle: "Tabs & Modules Guide",
+        tabsGuide: [
+          { tab: "Messages", desc: "Direct messaging via SANAD ID with attachments, voice recording, one-time view (1x), copy, pin, and delete actions." },
+          { tab: "Contacts", desc: "Unified contact directory stored inside the app icon with phone import and direct call/message actions." },
+          { tab: "Rooms", desc: "Closed room governance, verification, auto-reply configuration, room support tickets, and live room broadcast." },
+          { tab: "Business", desc: "Commission marketplace, customizable request lists, and travel/delivery coordination." },
+          { tab: "Settings", desc: "Bottom dock customization, fastest server selection, live radio, theme & presence controls, diagnostics, and SANAD Guide." },
+          { tab: "Ledger", desc: "Issue and approve invoices, receipts, payments, contracts, and quotations, manage inventory, and export JSON/PDF reports." },
+          { tab: "Groups", desc: "Group messaging and channels for shared updates and attachments." },
+          { tab: "Calls", desc: "Direct and group voice/video calls over SANAD ID as well as live room broadcasts." },
+          { tab: "Cards", desc: "Digital card issuance, verification, and immediate contact management beside the issued card." },
+          { tab: "Advisory", desc: "Structured drafting for medical, legal, and commercial/financial inquiries with professional notice." },
+          { tab: "Education", desc: "Convert Arabic text into Musnad script and browse the interactive Musnad alphabet." },
+          { tab: "Sanad AI", desc: "AI assistant for structuring text, analyzing queries, and organizing key points." }
+        ]
+      }
+    };
+
     const I18N = {
       ar: {
         online: "متصل", offline: "غير متصل", stealth: "مخفي", share: "مشاركة",
-        copy: "نسخ", copied: "تم النسخ", saved: "تم الحفظ", empty: "لا توجد بيانات مسجلة بعد",
-        backSettings: "الإعدادات",
+        copy: "نسخ", paste: "لصق", clear: "مسح", copied: "تم النسخ", pasted: "تم اللصق", cleared: "تم المسح",
+        saved: "تم الحفظ", saveToPhoneVcf: "حفظ في أسماء الجوال (.vcf)", saveCompanionBtn: "حفظ جهة الاتصال فوراً",
+        empty: "لا توجد بيانات مسجلة بعد", backSettings: "الإعدادات",
         offlineSavedNotice: "محفوظ داخل الأيقونة حتى بدون إنترنت",
         tabs: {
           messages: "الرسائل", contacts: "الجهات", closed_rooms: "الغرف", business: "الأعمال", settings: "الإعدادات",
@@ -467,6 +561,7 @@
         cardGateTitle: "إصدار البطاقة وتفعيل الكود النظامي لسَنَد",
         cardGateDesc: "أهلاً بكم في منظومة سَنَد. اختر الفئة المناسبة أولاً، ثم اطلب رمز التحقق عبر البريد أو الرقم أو SMS أو الاتصال لتأكيد الاشتراك وإصدار بطاقتك بكودها النظامي.",
         welcomeCardBanner: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
+        companionCardTitle: "جهة الاتصال المرافقة للبطاقة (جاهزة للمراسلة والاتصال والغرف)",
         selectedTierBannerPrefix: "الفئة المختارة حالياً:",
         selectTierLabel: "1. اختر فئة البطاقة أولاً (لكل فئة لون ومزايا محددة)",
         chooseBadge: "اختيار الفئة",
@@ -568,8 +663,9 @@
       },
       en: {
         online: "Online", offline: "Offline", stealth: "Stealth", share: "Share",
-        copy: "Copy", copied: "Copied", saved: "Saved", empty: "No records yet",
-        backSettings: "Settings",
+        copy: "Copy", paste: "Paste", clear: "Clear", copied: "Copied", pasted: "Pasted", cleared: "Cleared",
+        saved: "Saved", saveToPhoneVcf: "Save to Phone Contacts (.vcf)", saveCompanionBtn: "Save Contact Now",
+        empty: "No records yet", backSettings: "Settings",
         offlineSavedNotice: "Saved inside app icon even without internet",
         tabs: {
           messages: "Messages", contacts: "Contacts", closed_rooms: "Rooms", business: "Business", settings: "Settings",
@@ -589,6 +685,7 @@
         cardGateTitle: "SANAD Card Issuance & Protocol Code",
         cardGateDesc: "Welcome to SANAD. Select a tier first, then request a verification code via email, phone/social, SMS, or voice call to issue your card.",
         welcomeCardBanner: "Welcome to SANAD — Verified Digital Card with SANAD Protocol Code",
+        companionCardTitle: "Companion Contact Beside Card (Ready for Messages, Calls & Rooms)",
         selectedTierBannerPrefix: "Currently selected tier:",
         selectTierLabel: "1. Select a Card Tier First (Distinct Color & Scope per Tier)",
         chooseBadge: "Select Tier",
@@ -669,6 +766,7 @@
         radioTitle: "SANAD Live Radio", radioLiveTag: "ON AIR", radioStandbyTag: "READY", radioPlay: "Go Live", radioStop: "Stop Live",
         diagTitle: "Connection & Updates Check", runDiagBtn: "Run Check",
         tierNames: { TIER_1: "Starter Tier", TIER_2: "Standard Tier", TIER_2_5: "Business Tier", TIER_5: "Pro Tier", TIER_10_VIP: "VIP Tier" },
+
         msgMenu: {
           copy: "Copy", star: "Star", unstar: "Unstar",
           pin: "Pin", unpin: "Unpin", deleteMe: "Delete for me", deleteBoth: "Delete for both", close: "Close"
@@ -688,6 +786,8 @@
       countryCode: "YE",
       selectedTier: "TIER_2_5",
       subscriberNameDraft: "",
+      companionContactName: "",
+      guideOpen: false,
       pendingOtpTarget: "",
       pendingOtpChannel: "email",
       localFallbackOtp: "",
@@ -809,6 +909,20 @@
       }
     }
 
+    function clearFieldById(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = "";
+      if (el.tagName === "TEXTAREA") autoGrowTextarea(el);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.focus();
+      showToast(tr("cleared"));
+    }
+
+    function wrapClearableInput(inputHtml, inputId) {
+      return `<div class="field-wrap has-clear">${inputHtml}<button type="button" class="clear-field-btn" title="${escapeHtml(tr("clear"))}" onclick="clearFieldById('${escapeHtml(inputId)}')">✕</button></div>`;
+    }
+
     function autoGrowTextarea(el) {
       if (!el) return;
       el.style.height = "auto";
@@ -849,6 +963,30 @@
       renderDock();
       renderView();
       showToast(tr("saved"));
+    }
+
+    function exportContactVcf(name, sanadCode) {
+      const cleanName = String(name || sanadCode || "SANAD").replace(/[\r\n]+/g, " ").trim();
+      const cleanCode = String(sanadCode || "").replace(/[\r\n]+/g, " ").trim();
+      if (!cleanCode) return;
+      const vcf = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `FN:${cleanName} (SANAD)`,
+        `N:${cleanName};SANAD;;;`,
+        `ORG:SANAD`,
+        `NOTE:SANAD ID: ${cleanCode}`,
+        `X-SANAD-ID:${cleanCode}`,
+        "END:VCARD"
+      ].join("\r\n");
+      const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sanad-${cleanCode}.vcf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(tr("saveToPhoneVcf"));
     }
 
     function saveState() {
@@ -903,6 +1041,7 @@
             holderName: p.activeCard.holderName || "سَنَد",
             welcomeMessage: p.activeCard.welcomeMessage || tr("welcomeCardBanner")
           };
+          state.companionContactName = state.activeCard.holderName;
         }
         if (Array.isArray(p.contacts)) state.contacts = p.contacts;
         if (Array.isArray(p.messages)) state.messages = p.messages;
@@ -1157,6 +1296,7 @@
         holderName,
         welcomeMessage: (serverRes && serverRes.welcomeMessage) || tr("welcomeCardBanner")
       };
+      state.companionContactName = holderName;
       state.localFallbackOtp = "";
       state.otpStatusMessage = "";
       state.otpStatusIsError = false;
@@ -1167,13 +1307,36 @@
       showToast(`${tr("welcomeCardBanner")} • ${issuedCode}`);
     }
 
+    function saveCompanionContactBesideCard() {
+      if (!state.activeCard || !state.activeCard.protocolCode) return;
+      const inp = document.getElementById("companionNameInp");
+      const nm = (inp && inp.value.trim()) || state.companionContactName || state.activeCard.holderName || state.activeCard.protocolCode;
+      state.companionContactName = nm;
+      state.activeCard.holderName = nm;
+      saveContactLocal(nm, state.activeCard.protocolCode);
+      saveState();
+      renderView();
+      showToast(tr("saved"));
+    }
+
     function saveContactLocal(name, target) {
       const cleanName = String(name || "").trim();
       const cleanTarget = String(target || "").trim();
       if (!cleanName || !cleanTarget) return;
-      if (!state.contacts.some((c) => c.target === cleanTarget)) {
+      const existingIdx = state.contacts.findIndex((c) => c.target === cleanTarget);
+      if (existingIdx !== -1) {
+        state.contacts[existingIdx].name = cleanName;
+      } else {
         state.contacts.unshift({ id: "cnt-" + Date.now() + "-" + Math.floor(Math.random() * 999), name: cleanName, target: cleanTarget });
       }
+      apiDispatch("/api/contacts/upsert", {
+        sanadCode: cleanTarget,
+        cardNumber: cleanTarget,
+        name: cleanName,
+        tier: state.selectedTier,
+        countryCode: state.countryCode,
+        source: "sanad_client_sync"
+      }).catch(() => {});
     }
 
     function startDirectMessageToContact(target) {
@@ -1587,6 +1750,7 @@
                 <button type="button" class="btn-secondary icon-btn" title="${escapeHtml(tr("videoCallBtn"))}" onclick="state.callMode='direct';openSection('calls');startCall('video');">${VIDEO_SVG}</button>
               ` : ""}
               <button type="button" class="chip-toggle ${state.oneTimeMode ? "active" : ""}" onclick="state.oneTimeMode=!state.oneTimeMode;renderView();">1x ${state.oneTimeMode ? "✓" : ""}</button>
+              <button type="button" class="chip-toggle" onclick="clearFieldById('${escapeHtml(inputId)}')">${escapeHtml(tr("clear"))}</button>
             </div>
             <button type="button" class="btn-primary" onclick="sendMessage('${escapeHtml(threadId)}', '${escapeHtml(inputId)}')">${escapeHtml(tr("sendBtn"))}</button>
           </div>
@@ -2091,9 +2255,13 @@
       if (sel) sel.value = state.lang;
       const shareBtn = document.getElementById("shareTopBtn");
       if (shareBtn) shareBtn.textContent = tr("share");
+      const pill = document.getElementById("signalBadge");
       const dot = document.getElementById("signalDot");
       const txt = document.getElementById("signalText");
       if (dot && txt) {
+        if (pill) {
+          pill.className = "signal-pill " + (state.visibilityMode === "online" ? "is-online" : state.visibilityMode === "stealth" ? "is-stealth" : "");
+        }
         dot.className = "dot " + (state.visibilityMode === "online" ? "online" : state.visibilityMode === "stealth" ? "stealth" : "");
         txt.textContent = tr(state.visibilityMode);
       }
@@ -2277,7 +2445,7 @@
                   <button type="button" class="friend-chip ${state.activePeerTarget === c.target ? "active" : ""}" onclick="state.activePeerTarget=${JSON.stringify(c.target)};renderView();">${escapeHtml(c.name)}</button>
                 `).join("")}
               </div>
-              <input id="friendTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" oninput="state.activePeerTarget=this.value.trim();" placeholder="${escapeHtml(tr("friendDirectPh"))}" />
+              ${wrapClearableInput(`<input id="friendTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" oninput="state.activePeerTarget=this.value.trim();" placeholder="${escapeHtml(tr("friendDirectPh"))}" />`, "friendTargetInp")}
             </div>
 
             <div class="list-box">${renderMessagesList(list)}</div>
@@ -2296,8 +2464,8 @@
             </div>
             <div class="muted">${escapeHtml(tr("contactsDesc"))}</div>
             <div class="grid-2">
-              <input id="cntNameInput" type="text" placeholder="${escapeHtml(tr("cntNamePh"))}" />
-              <input id="cntTargetInput" type="text" placeholder="${escapeHtml(tr("cntTargetPh"))}" />
+              ${wrapClearableInput(`<input id="cntNameInput" type="text" placeholder="${escapeHtml(tr("cntNamePh"))}" />`, "cntNameInput")}
+              ${wrapClearableInput(`<input id="cntTargetInput" type="text" placeholder="${escapeHtml(tr("cntTargetPh"))}" />`, "cntTargetInput")}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn-primary" onclick="handleAddContactManual()">${escapeHtml(tr("cntSaveBtn"))}</button>
@@ -2313,6 +2481,7 @@
                       <button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectMessageToContact(${JSON.stringify(c.target)})">${escapeHtml(tr("msgActionBtn"))}</button>
                       <button type="button" class="btn-crimson" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectCallToContact(${JSON.stringify(c.target)},'audio')">${escapeHtml(tr("callActionBtn"))}</button>
                       <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(c.target)})">${escapeHtml(tr("copy"))}</button>
+                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(c.name)}, ${JSON.stringify(c.target)})">.vcf</button>
                     </div>
                   </div>
                   <div class="muted selectable-text">${escapeHtml(c.target)}</div>
@@ -2341,7 +2510,7 @@
 
             ${state.callMode === "direct" ? `
               <div class="call-console">
-                <input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("cntTargetPh"))}" />
+                ${wrapClearableInput(`<input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("cntTargetPh"))}" />`, "callTargetInp")}
                 <div class="grid-2">
                   <button type="button" class="${state.callKind === "audio" ? "btn-crimson" : "btn-secondary"}" onclick="state.callKind='audio';renderView();">${PHONE_SVG} <span>${escapeHtml(tr("voiceCallBtn"))}</span></button>
                   <button type="button" class="${state.callKind === "video" ? "btn-crimson" : "btn-secondary"}" onclick="state.callKind='video';renderView();">${VIDEO_SVG} <span>${escapeHtml(tr("videoCallBtn"))}</span></button>
@@ -2355,8 +2524,8 @@
 
             ${state.callMode === "group" ? `
               <div class="call-console">
-                <input id="groupCallRoomInp" type="text" value="${escapeHtml(state.groupCallCode)}" placeholder="${escapeHtml(tr("groupCallRoomPh"))}" />
-                <input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("cntTargetPh"))}" />
+                ${wrapClearableInput(`<input id="groupCallRoomInp" type="text" value="${escapeHtml(state.groupCallCode)}" placeholder="${escapeHtml(tr("groupCallRoomPh"))}" />`, "groupCallRoomInp")}
+                ${wrapClearableInput(`<input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("cntTargetPh"))}" />`, "callTargetInp")}
                 <div class="grid-2">
                   <button type="button" class="btn-primary" onclick="startCall('audio')">${PHONE_SVG} ${escapeHtml(tr("startCallBtn"))}</button>
                   <button type="button" class="btn-danger" onclick="endCall()">${escapeHtml(tr("endCallBtn"))}</button>
@@ -2371,7 +2540,7 @@
 
             ${state.callMode === "broadcast" ? `
               <div class="call-console">
-                <input id="broadcastTitleInp" type="text" value="${escapeHtml(state.broadcastTitle)}" placeholder="${escapeHtml(tr("broadcastTitlePh"))}" />
+                ${wrapClearableInput(`<input id="broadcastTitleInp" type="text" value="${escapeHtml(state.broadcastTitle)}" placeholder="${escapeHtml(tr("broadcastTitlePh"))}" />`, "broadcastTitleInp")}
                 <div class="grid-2">
                   <button type="button" class="btn-primary" onclick="toggleRoomBroadcast(true)">${VIDEO_SVG} ${escapeHtml(tr("startBroadcastBtn"))}</button>
                   <button type="button" class="btn-danger" onclick="toggleRoomBroadcast(false)">${escapeHtml(tr("stopBroadcastBtn"))}</button>
@@ -2423,8 +2592,8 @@
               <div class="kpi-box"><span class="muted">${escapeHtml(tr("kpiReceivables"))}</span><strong>${m.receivables.toFixed(2)}</strong></div>
               <div class="kpi-box"><span class="muted">${escapeHtml(tr("kpiStock"))}</span><strong>${m.stockValue.toFixed(2)}</strong></div>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="aiDocPromptInp" type="text" placeholder="${escapeHtml(tr("aiSmartFillPh"))}" style="flex:1;min-width:190px;" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <div style="flex:1;min-width:190px;">${wrapClearableInput(`<input id="aiDocPromptInp" type="text" placeholder="${escapeHtml(tr("aiSmartFillPh"))}" />`, "aiDocPromptInp")}</div>
               <button type="button" class="btn-crimson" onclick="smartAutoFillDoc()">${escapeHtml(tr("aiSmartFillBtn"))}</button>
             </div>
             <div class="grid-2">
@@ -2435,9 +2604,9 @@
                 <option value="CONTRACT">${escapeHtml(dt.CONTRACT)}</option>
                 <option value="QUOTATION">${escapeHtml(dt.QUOTATION)}</option>
               </select>
-              <input id="docAmtInp" type="number" step="0.01" placeholder="${escapeHtml(tr("docAmountPh"))}" />
-              <input id="docPartyInp" type="text" placeholder="${escapeHtml(tr("docPartyPh"))}" />
-              <input id="docNoteInp" type="text" placeholder="${escapeHtml(tr("docNotePh"))}" />
+              ${wrapClearableInput(`<input id="docAmtInp" type="number" step="0.01" placeholder="${escapeHtml(tr("docAmountPh"))}" />`, "docAmtInp")}
+              ${wrapClearableInput(`<input id="docPartyInp" type="text" placeholder="${escapeHtml(tr("docPartyPh"))}" />`, "docPartyInp")}
+              ${wrapClearableInput(`<input id="docNoteInp" type="text" placeholder="${escapeHtml(tr("docNotePh"))}" />`, "docNoteInp")}
             </div>
             <button type="button" class="btn-primary" onclick="createDocument()">${escapeHtml(tr("issueDocBtn"))}</button>
             <div class="list-box">
@@ -2465,9 +2634,9 @@
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("invTitle"))}</span><span class="badge">${m.stockValue.toFixed(2)}</span></div>
             <div class="grid-3">
-              <input id="invNameInp" type="text" placeholder="${escapeHtml(tr("invNamePh"))}" />
-              <input id="invQtyInp" type="number" step="1" placeholder="${escapeHtml(tr("invQtyPh"))}" />
-              <input id="invPriceInp" type="number" step="0.01" placeholder="${escapeHtml(tr("invPricePh"))}" />
+              ${wrapClearableInput(`<input id="invNameInp" type="text" placeholder="${escapeHtml(tr("invNamePh"))}" />`, "invNameInp")}
+              ${wrapClearableInput(`<input id="invQtyInp" type="number" step="1" placeholder="${escapeHtml(tr("invQtyPh"))}" />`, "invQtyInp")}
+              ${wrapClearableInput(`<input id="invPriceInp" type="number" step="0.01" placeholder="${escapeHtml(tr("invPricePh"))}" />`, "invPriceInp")}
             </div>
             <button type="button" class="btn-crimson" onclick="addInventoryItem()">${escapeHtml(tr("addInvBtn"))}</button>
             <div class="list-box">
@@ -2487,10 +2656,10 @@
             <div class="card-title"><span>${escapeHtml(tr("mktTitle"))}</span><span class="badge gold">${state.marketplaceProducts.length}</span></div>
             <div class="muted">${escapeHtml(tr("mktDesc"))}</div>
             <div class="grid-4">
-              <input id="mktSellerInp" type="text" placeholder="${escapeHtml(tr("mktSellerPh"))}" />
-              <input id="mktProdInp" type="text" placeholder="${escapeHtml(tr("mktProdPh"))}" />
-              <input id="mktPriceInp" type="number" step="0.01" placeholder="${escapeHtml(tr("mktPricePh"))}" />
-              <input id="mktCommInp" type="number" step="0.1" placeholder="${escapeHtml(tr("mktCommPh"))}" />
+              ${wrapClearableInput(`<input id="mktSellerInp" type="text" placeholder="${escapeHtml(tr("mktSellerPh"))}" />`, "mktSellerInp")}
+              ${wrapClearableInput(`<input id="mktProdInp" type="text" placeholder="${escapeHtml(tr("mktProdPh"))}" />`, "mktProdInp")}
+              ${wrapClearableInput(`<input id="mktPriceInp" type="number" step="0.01" placeholder="${escapeHtml(tr("mktPricePh"))}" />`, "mktPriceInp")}
+              ${wrapClearableInput(`<input id="mktCommInp" type="number" step="0.1" placeholder="${escapeHtml(tr("mktCommPh"))}" />`, "mktCommInp")}
             </div>
             <button type="button" class="btn-crimson" onclick="publishProduct()">${escapeHtml(tr("mktPublishBtn"))}</button>
             <div class="list-box">
@@ -2515,8 +2684,8 @@
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("bizTitle"))}</span><span class="badge">${state.customLists.length}</span></div>
             <div class="muted">${escapeHtml(tr("customListTitle"))}</div>
-            <input id="customListTitleInp" type="text" value="${escapeHtml(editingItem ? editingItem.title : "")}" placeholder="${escapeHtml(tr("customListNamePh"))}" />
-            <textarea id="customListItemsInp" rows="3" placeholder="${escapeHtml(tr("customListItemsPh"))}">${escapeHtml(editingItem ? editingItem.items : "")}</textarea>
+            ${wrapClearableInput(`<input id="customListTitleInp" type="text" value="${escapeHtml(editingItem ? editingItem.title : "")}" placeholder="${escapeHtml(tr("customListNamePh"))}" />`, "customListTitleInp")}
+            ${wrapClearableInput(`<textarea id="customListItemsInp" rows="3" placeholder="${escapeHtml(tr("customListItemsPh"))}">${escapeHtml(editingItem ? editingItem.items : "")}</textarea>`, "customListItemsInp")}
             <button type="button" class="btn-primary" onclick="saveOrUpdateCustomList()">${escapeHtml(tr("saveListBtn"))}</button>
             <div class="list-box">
               ${state.customLists.length ? state.customLists.map((lst) => `
@@ -2538,10 +2707,10 @@
           <div class="card">
             <div class="card-title"><span>${escapeHtml(tr("mobTitle"))}</span><span class="badge">${state.mobilityBookings.length}</span></div>
             <div class="grid-2">
-              <input id="mobFrom" type="text" placeholder="${escapeHtml(tr("mobFromPh"))}" />
-              <input id="mobTo" type="text" placeholder="${escapeHtml(tr("mobToPh"))}" />
+              ${wrapClearableInput(`<input id="mobFrom" type="text" placeholder="${escapeHtml(tr("mobFromPh"))}" />`, "mobFrom")}
+              ${wrapClearableInput(`<input id="mobTo" type="text" placeholder="${escapeHtml(tr("mobToPh"))}" />`, "mobTo")}
             </div>
-            <input id="mobNotes" type="text" placeholder="${escapeHtml(tr("mobNotesPh"))}" />
+            ${wrapClearableInput(`<input id="mobNotes" type="text" placeholder="${escapeHtml(tr("mobNotesPh"))}" />`, "mobNotes")}
             <button type="button" class="btn-crimson" onclick="saveMobility()">${escapeHtml(tr("mobSendBtn"))}</button>
             <div class="list-box">
               ${state.mobilityBookings.length ? state.mobilityBookings.map((b) => `
@@ -2560,6 +2729,7 @@
         const activeSpec = TIER_SPECS[state.selectedTier] || TIER_SPECS.TIER_1;
         const issuedCode = state.activeCard && state.activeCard.protocolCode;
         const cardToneClass = issuedCode ? `card-tier-${String(state.activeCard.tier || state.selectedTier).toLowerCase()}` : "";
+        const companionNameVal = state.companionContactName || (state.activeCard && state.activeCard.holderName) || state.subscriberNameDraft || "";
 
         view.innerHTML = `
           <div class="card">
@@ -2580,7 +2750,24 @@
                 <div class="card-digits">${escapeHtml(issuedCode)}</div>
                 <div class="row-top">
                   <span style="font-size:12px;">سَنَد</span>
-                  <button type="button" class="pill-btn" style="color:#0d1b2a;" onclick="copyText(${JSON.stringify(issuedCode)})">${escapeHtml(tr("copy"))}</button>
+                  <div class="row-actions" style="margin-top:0;">
+                    <button type="button" class="pill-btn" style="color:#0d1b2a;" onclick="copyText(${JSON.stringify(issuedCode)})">${escapeHtml(tr("copy"))}</button>
+                    <button type="button" class="pill-btn" style="color:#0d1b2a;" onclick="exportContactVcf(${JSON.stringify(companionNameVal || issuedCode)}, ${JSON.stringify(issuedCode)})">${escapeHtml(tr("saveToPhoneVcf"))}</button>
+                  </div>
+                </div>
+
+                <div class="companion-contact-box">
+                  <div style="font-size:12.5px;font-weight:800;">${escapeHtml(tr("companionCardTitle"))}</div>
+                  <div class="grid-2">
+                    ${wrapClearableInput(`<input id="companionNameInp" type="text" value="${escapeHtml(companionNameVal)}" oninput="state.companionContactName=this.value;" placeholder="${escapeHtml(tr("cntNamePh"))}" />`, "companionNameInp")}
+                    <button type="button" class="pill-btn" style="color:#0d1b2a;background:#ffffff;" onclick="saveCompanionContactBesideCard()">${escapeHtml(tr("saveCompanionBtn"))}</button>
+                  </div>
+                  <div class="row-actions" style="margin-top:0;">
+                    <button type="button" class="pill-btn" style="color:#0d1b2a;background:#ffffff;" onclick="startDirectMessageToContact(${JSON.stringify(issuedCode)})">${escapeHtml(tr("msgActionBtn"))}</button>
+                    <button type="button" class="pill-btn" style="color:#0d1b2a;background:#ffffff;" onclick="startDirectCallToContact(${JSON.stringify(issuedCode)},'audio')">${escapeHtml(tr("callActionBtn"))}</button>
+                    <button type="button" class="pill-btn" style="color:#0d1b2a;background:#ffffff;" onclick="openSection('closed_rooms')">${escapeHtml(tabLabel("closed_rooms"))}</button>
+                    <button type="button" class="pill-btn" style="color:#0d1b2a;background:#ffffff;" onclick="openSection('contacts')">${escapeHtml(tabLabel("contacts"))}</button>
+                  </div>
                 </div>
               </div>
             ` : `
@@ -2614,7 +2801,7 @@
             </div>
 
             <div class="grid-2">
-              <input id="subFullNameInput" type="text" value="${escapeHtml(state.subscriberNameDraft)}" oninput="state.subscriberNameDraft=this.value;" placeholder="${escapeHtml(tr("subscriberNamePh"))}" />
+              ${wrapClearableInput(`<input id="subFullNameInput" type="text" value="${escapeHtml(state.subscriberNameDraft)}" oninput="state.subscriberNameDraft=this.value;" placeholder="${escapeHtml(tr("subscriberNamePh"))}" />`, "subFullNameInput")}
               <select id="countrySel" onchange="state.countryCode=this.value;saveState();">
                 ${COUNTRIES.map((c) => `<option value="${c.code}" ${c.code === state.countryCode ? "selected" : ""}>${escapeHtml(c.name)} (${c.dial})</option>`).join("")}
               </select>
@@ -2627,7 +2814,7 @@
                 <option value="sms" ${state.pendingOtpChannel === "sms" ? "selected" : ""}>${escapeHtml(tr("channelSms"))}</option>
                 <option value="voice" ${state.pendingOtpChannel === "voice" ? "selected" : ""}>${escapeHtml(tr("channelVoice"))}</option>
               </select>
-              <input id="otpTargetInput" type="text" value="${escapeHtml(state.pendingOtpTarget)}" placeholder="${escapeHtml(tr("targetChannelPh"))}" />
+              ${wrapClearableInput(`<input id="otpTargetInput" type="text" value="${escapeHtml(state.pendingOtpTarget)}" placeholder="${escapeHtml(tr("targetChannelPh"))}" />`, "otpTargetInput")}
             </div>
 
             <button type="button" class="btn-crimson" onclick="dispatchVerificationOtp()">${escapeHtml(tr("sendOtpBtn"))}</button>
@@ -2639,7 +2826,7 @@
             ` : ""}
 
             <div class="grid-2">
-              <input id="otpVerifyInput" type="text" maxlength="8" placeholder="${escapeHtml(tr("otpInputPh"))}" />
+              ${wrapClearableInput(`<input id="otpVerifyInput" type="text" maxlength="8" placeholder="${escapeHtml(tr("otpInputPh"))}" />`, "otpVerifyInput")}
               <button type="button" class="btn-primary" onclick="verifyOtpAndIssue8DigitCard()">${escapeHtml(tr("verifyIssueBtn"))}</button>
             </div>
           </div>
@@ -2663,11 +2850,11 @@
             <div class="muted">${escapeHtml(tr("roomsDesc"))}</div>
             <div class="item-row">
               <div class="grid-2">
-                <input id="roomEmailInp" type="text" value="${escapeHtml(state.roomEmailInput)}" placeholder="${escapeHtml(tr("roomEmailPh"))}" />
+                ${wrapClearableInput(`<input id="roomEmailInp" type="text" value="${escapeHtml(state.roomEmailInput)}" placeholder="${escapeHtml(tr("roomEmailPh"))}" />`, "roomEmailInp")}
                 <button type="button" class="btn-crimson" onclick="sendRoomVerificationCode()">${escapeHtml(tr("roomSendCodeBtn"))}</button>
               </div>
               <div class="grid-2">
-                <input id="roomOtpInp" type="text" maxlength="6" placeholder="${escapeHtml(tr("roomOtpPh"))}" />
+                ${wrapClearableInput(`<input id="roomOtpInp" type="text" maxlength="6" placeholder="${escapeHtml(tr("roomOtpPh"))}" />`, "roomOtpInp")}
                 <button type="button" class="btn-primary" onclick="verifyRoomCode()">${escapeHtml(tr("roomVerifyBtn"))}</button>
               </div>
             </div>
@@ -2676,11 +2863,11 @@
                 <strong>${escapeHtml(tr("roomAutoReplyTitle"))}</strong>
                 <button type="button" class="power-pill ${state.roomAutoReplyEnabled ? "on" : "off"}" onclick="state.roomAutoReplyEnabled=!state.roomAutoReplyEnabled;saveState();renderView();">${state.roomAutoReplyEnabled ? "مفعّل" : "متوقف"}</button>
               </div>
-              <input id="roomAutoReplyInp" type="text" value="${escapeHtml(state.roomAutoReplyMessage || tr("roomAutoReplyDefault"))}" />
+              ${wrapClearableInput(`<input id="roomAutoReplyInp" type="text" value="${escapeHtml(state.roomAutoReplyMessage || tr("roomAutoReplyDefault"))}" />`, "roomAutoReplyInp")}
               <button type="button" class="btn-secondary" onclick="state.roomAutoReplyMessage=document.getElementById('roomAutoReplyInp').value.trim();saveState();showToast(tr('saved'));">${escapeHtml(tr("saveAutoReplyBtn"))}</button>
             </div>
-            <div style="display:flex;gap:8px;">
-              <input id="roomTitleInp" type="text" placeholder="${escapeHtml(tr("roomNamePh"))}" />
+            <div style="display:flex;gap:8px;align-items:center;">
+              <div style="flex:1;">${wrapClearableInput(`<input id="roomTitleInp" type="text" placeholder="${escapeHtml(tr("roomNamePh"))}" />`, "roomTitleInp")}</div>
               <button type="button" class="btn-primary" onclick="const v=document.getElementById('roomTitleInp').value.trim();if(v){state.closedRooms.unshift({id:'RM-'+Date.now(),title:v,cap});saveState();renderView();}">${escapeHtml(tr("createRoomBtn"))}</button>
             </div>
             <div class="list-box">
@@ -2690,7 +2877,7 @@
             ${renderComposer("closed_rooms", "roomMsgBox", tr("msgPlaceholder"), false)}
             <div class="item-row">
               <div class="row-actions">
-                <input id="roomSupportInp" type="text" placeholder="${escapeHtml(tr("roomSupportPh"))}" style="flex:1;min-width:180px;" />
+                <div style="flex:1;min-width:180px;">${wrapClearableInput(`<input id="roomSupportInp" type="text" placeholder="${escapeHtml(tr("roomSupportPh"))}" />`, "roomSupportInp")}</div>
                 <button type="button" class="btn-crimson" onclick="addRoomSupportTicket()">${escapeHtml(tr("roomSupportBtn"))}</button>
               </div>
               ${state.roomSupportTickets.map((t) => `<div class="muted">• ${escapeHtml(t.text)} (${escapeHtml(t.time)})</div>`).join("")}
@@ -2737,8 +2924,8 @@
                 `).join("")}
               </div>
             ` : ""}
-            <input id="consultSubInp" type="text" placeholder="${escapeHtml(tr("consultSubPh"))}" />
-            <textarea id="consultInp" rows="3" placeholder="${escapeHtml(tr("consultPh"))}"></textarea>
+            ${wrapClearableInput(`<input id="consultSubInp" type="text" placeholder="${escapeHtml(tr("consultSubPh"))}" />`, "consultSubInp")}
+            ${wrapClearableInput(`<textarea id="consultInp" rows="3" placeholder="${escapeHtml(tr("consultPh"))}"></textarea>`, "consultInp")}
             <button type="button" class="btn-crimson" onclick="submitStructuredConsultation()">${escapeHtml(tr("sendConsultBtn"))}</button>
             <div class="list-box">
               ${state.consultationsList.length ? state.consultationsList.map((c) => `
@@ -2758,7 +2945,7 @@
               <span>${escapeHtml(tr("eduTitle"))}</span>
               <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('settings')">← ${escapeHtml(tr("backSettings"))}</button>
             </div>
-            <input type="text" value="${escapeHtml(state.musnadInputText)}" oninput="state.musnadInputText=this.value;saveState();renderView();" placeholder="${escapeHtml(tr("eduPh"))}" />
+            ${wrapClearableInput(`<input id="musnadInp" type="text" value="${escapeHtml(state.musnadInputText)}" oninput="state.musnadInputText=this.value;saveState();renderView();" placeholder="${escapeHtml(tr("eduPh"))}" />`, "musnadInp")}
             <div class="musnad-box selectable-text">${escapeHtml(converted || "—")}</div>
             <div style="display:flex;gap:8px;">
               <button type="button" class="btn-secondary" onclick="copyText(${JSON.stringify(converted)})">${escapeHtml(tr("copy"))}</button>
@@ -2791,7 +2978,10 @@
             <div class="composer-rect">
               <textarea id="aiBox" class="rect-box" oninput="autoGrowTextarea(this)" placeholder="${escapeHtml(tr("aiPh"))}"></textarea>
               <div class="composer-toolbar">
-                <span class="muted">سَنَد</span>
+                <div class="toolbar-tools">
+                  <span class="muted">سَنَد</span>
+                  <button type="button" class="chip-toggle" onclick="clearFieldById('aiBox')">${escapeHtml(tr("clear"))}</button>
+                </div>
                 <button type="button" class="btn-primary" onclick="const inp=document.getElementById('aiBox');const q=inp.value.trim();if(!q)return;const pts=q.split(/[.،؟!\\n]+/).map(s=>s.trim()).filter(Boolean).map((s,i)=>(i+1)+'. '+s).join('\\n');state.messages.push({id:'ai-'+Date.now(),threadId:'ai',sender:tr('aiTitle'),text:pts||q,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});inp.value='';saveState();renderView();">${escapeHtml(tr("sendBtn"))}</button>
               </div>
             </div>
@@ -2802,6 +2992,7 @@
 
       const dockTabs = normalizeBottomTabs(state.bottomTabs);
       const safeSlotIdx = Math.max(0, Math.min(dockTabs.length - 1, Number(state.selectedDockSlotIdx) || 0));
+      const guidePack = SANAD_GUIDE_DATA[state.lang] || SANAD_GUIDE_DATA.ar;
 
       view.innerHTML = `
         <div class="card">
@@ -2813,6 +3004,31 @@
                 ${escapeHtml(tabLabel(modId))}
               </button>
             `).join("")}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="guide-accordion">
+            <button type="button" class="guide-trigger" onclick="state.guideOpen=!state.guideOpen;renderView();">
+              <div>
+                <div>${escapeHtml(guidePack.title)}</div>
+                <div class="muted" style="font-weight:500;">${escapeHtml(guidePack.subtitle)}</div>
+              </div>
+              <span class="badge">${state.guideOpen ? "−" : "+"}</span>
+            </button>
+            ${state.guideOpen ? `
+              <div class="guide-body">
+                <strong>${escapeHtml(guidePack.stepsTitle)}</strong>
+                ${guidePack.steps.map((st, idx) => `<div class="guide-entry"><div class="selectable-text">${idx + 1}. ${escapeHtml(st)}</div></div>`).join("")}
+                <strong style="margin-top:4px;">${escapeHtml(guidePack.tabsTitle)}</strong>
+                ${guidePack.tabsGuide.map((item) => `
+                  <div class="guide-entry">
+                    <strong>${escapeHtml(item.tab)}</strong>
+                    <div class="muted selectable-text">${escapeHtml(item.desc)}</div>
+                  </div>
+                `).join("")}
+              </div>
+            ` : ""}
           </div>
         </div>
 

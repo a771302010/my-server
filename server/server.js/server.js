@@ -68,6 +68,7 @@ let wssRef = null;
 function ensureDirs() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (!fs.existsSync(RADIO_DIR)) fs.mkdirSync(RADIO_DIR, { recursive: true });
   } catch (err) {
     console.error("ensureDirs error:", err.message);
   }
@@ -79,7 +80,7 @@ function saveStore() {
     const snap = {
       savedAt: new Date().toISOString(),
       contacts: Array.from(store.contacts.entries()),
-      messages: store.messages.slice(-300),
+      messages: store.messages.slice(-400),
       radio: store.radio
     };
     const tmp = `${DATA_FILE}.tmp`;
@@ -95,11 +96,11 @@ function loadStore() {
     if (!fs.existsSync(DATA_FILE)) return;
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
     if (Array.isArray(raw.contacts)) store.contacts = new Map(raw.contacts);
-    if (Array.isArray(raw.messages)) store.messages = raw.messages.slice(-300);
+    if (Array.isArray(raw.messages)) store.messages = raw.messages.slice(-400);
     if (raw.radio && typeof raw.radio === "object") {
       store.radio = {
         live: Boolean(raw.radio.live),
-        loop: raw.radio.loop !== false,
+        loop: true,
         activeIndex: Math.max(0, Number(raw.radio.activeIndex) || 0),
         updatedAt: raw.radio.updatedAt || null
       };
@@ -120,7 +121,7 @@ function normKey(v = "") {
 function next88Code(tier = "TIER_2_5") {
   const prefix = TIER_88[tier] || "885";
   const count = Array.from(store.contacts.values()).filter((c) => c.tier === tier).length;
-  for (let i = 1; i <= 50; i++) {
+  for (let i = 1; i <= 100; i++) {
     const code = `${prefix}${String(count + i).padStart(5, "0")}`;
     if (!store.contacts.has(code)) return code;
   }
@@ -187,8 +188,7 @@ function listRadioFiles() {
       if (files.length) {
         return files.map((f, idx) => ({
           index: idx,
-          file: f,
-          url: `/radio/${encodeURIComponent(f)}`
+          file: f
         }));
       }
     } catch (_) {}
@@ -200,15 +200,12 @@ function getRadioStreamPayload() {
   const items = listRadioFiles();
   const count = items.length;
   const idx = count ? (Math.max(0, Number(store.radio.activeIndex) || 0) % count) : 0;
-  const currentUrl = count ? items[idx].url : null;
 
   return {
     live: Boolean(store.radio.live),
     loop: true,
     activeIndex: idx,
     totalCount: count,
-    streamUrl: currentUrl,
-    tracks: currentUrl ? [{ url: currentUrl }] : [],
     updatedAt: store.radio.updatedAt
   };
 }
@@ -247,7 +244,7 @@ function readJson(req) {
     let body = "";
     req.on("data", (chunk) => {
       body += chunk;
-      if (body.length > 10 * 1024 * 1024) {
+      if (body.length > 15 * 1024 * 1024) {
         reject(new Error("payload_too_large"));
         req.destroy();
       }
@@ -282,11 +279,11 @@ function safePublicFile(urlPath) {
   return realFile;
 }
 
-function safeRadioFile(urlPath) {
-  const prefix = "/radio/";
-  if (!urlPath.startsWith(prefix)) return null;
-  const encodedName = urlPath.slice(prefix.length);
-  const fileName = decodeURIComponent(encodedName);
+function resolveRadioSegmentFile(index) {
+  const items = listRadioFiles();
+  if (!items.length) return null;
+  const idx = ((Number(index) || 0) % items.length + items.length) % items.length;
+  const fileName = items[idx].file;
   if (!fileName || fileName.includes("/") || fileName.includes("\\") || fileName.includes("\0")) {
     return null;
   }
@@ -325,7 +322,7 @@ const server = http.createServer(async (req, res) => {
         connections: store.clients.size,
         presence: listPresence(),
         radio: getRadioStreamPayload(),
-        messages: store.messages.slice(-150)
+        messages: store.messages.slice(-200)
       });
     }
 
@@ -348,10 +345,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const msg = {
         id: String(body.id || `msg-${Date.now()}-${crypto.randomInt(100, 999)}`),
-        sender: String(body.senderName || body.sender || "سَنَد"),
+        sender: String(body.senderName || body.sender || "حسابي"),
         senderId: String(body.senderId || ""),
         to: String(body.to || "").trim(),
         text: String(body.text || ""),
+        audioDataUrl: body.audioDataUrl || undefined,
         attachmentName: body.attachmentName || undefined,
         attachmentType: body.attachmentType || undefined,
         attachmentDataUrl: body.attachmentDataUrl || undefined,
@@ -359,7 +357,7 @@ const server = http.createServer(async (req, res) => {
       };
 
       store.messages.push(msg);
-      if (store.messages.length > 300) store.messages = store.messages.slice(-300);
+      if (store.messages.length > 400) store.messages = store.messages.slice(-400);
       saveStore();
 
       let delivered = false;
@@ -418,18 +416,24 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, radio });
     }
 
-    if (req.method === "GET" && pathname.startsWith("/radio/")) {
-      const radioFile = safeRadioFile(pathname);
-      if (radioFile) {
-        const ext = path.extname(radioFile).toLowerCase();
-        const stat = fs.statSync(radioFile);
-        res.writeHead(200, {
-          "Content-Type": MIME_TYPES[ext] || "audio/mpeg",
-          "Content-Length": stat.size,
-          "Cache-Control": "no-store"
-        });
-        return fs.createReadStream(radioFile).pipe(res);
+    if (req.method === "GET" && pathname === "/api/radio/stream-slot") {
+      const idxParam = Number(parsed.searchParams.get("i"));
+      const activeIdx = Number.isFinite(idxParam) && idxParam >= 0
+        ? Math.floor(idxParam)
+        : (Number(store.radio.activeIndex) || 0);
+      const radioFile = resolveRadioSegmentFile(activeIdx);
+      if (!radioFile) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        return res.end("Stream unavailable");
       }
+      const ext = path.extname(radioFile).toLowerCase();
+      const stat = fs.statSync(radioFile);
+      res.writeHead(200, {
+        "Content-Type": MIME_TYPES[ext] || "audio/mpeg",
+        "Content-Length": stat.size,
+        "Cache-Control": "no-store"
+      });
+      return fs.createReadStream(radioFile).pipe(res);
     }
 
     if (pathname.startsWith("/api/")) {

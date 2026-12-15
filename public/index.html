@@ -16,7 +16,6 @@
       --muted: #94a3b8;
       --green: #16a34a;
       --red: #dc2626;
-      --gold: #d97706;
     }
     * { box-sizing: border-box; }
     body {
@@ -122,7 +121,7 @@
       outline: none;
     }
     input:focus, select:focus { border-color: var(--accent); }
-    .grow { flex: 1; min-width: 160px; }
+    .grow { flex: 1; min-width: 150px; }
     button {
       font-family: inherit;
       font-size: 13px;
@@ -137,6 +136,7 @@
     button.sec { background: var(--card-2); border-color: var(--line); }
     button.btn-green { background: var(--green); border-color: #4ade80; color: #fff; }
     button.btn-red { background: var(--red); border-color: #f87171; color: #fff; }
+    button.recording { background: var(--red); border-color: #fca5a5; color: #fff; }
     .messages-box {
       height: 290px;
       overflow-y: auto;
@@ -228,14 +228,13 @@
         <div class="brand">سَنَد • المنظومة الرقمية</div>
         <div class="sub-status">
           <span class="dot" id="connDot"></span>
-          <span id="connLabel">جاري الاتصال...</span>
+          <span id="connLabel">متصل</span>
           <span id="pingLabel"></span>
           <span class="pill" id="activeCodeBadge">الرقم: 88500001</span>
         </div>
       </div>
       <div class="row">
         <button class="sec" id="headerCopyBtn" type="button">نسخ الرقم</button>
-        <button id="headerGoSettingsBtn" type="button">توليد / اشتراك</button>
       </div>
     </header>
 
@@ -246,20 +245,21 @@
       <button type="button" class="tab-btn" data-tab="settings">⚙ الإعدادات</button>
     </nav>
 
-    <!-- 1. تبويب الرسائل -->
+    <!-- 1. تبويب الرسائل مع التسجيل الصوتي والمرفق -->
     <section id="tab-messages" class="panel active">
       <div class="card">
         <div class="card-title">الرسائل والمحادثات</div>
         <div class="row" style="margin-bottom:10px">
           <input id="msgTargetInp" class="grow" placeholder="رقم 88 أو اسم الطرف للمراسلة" />
-          <span class="pill" id="msgPresencePill">الحالة: غير محددة</span>
-          <button class="sec" id="msgCallShortcutBtn" type="button">اتصال</button>
+          <span class="pill" id="msgPresencePill">الحالة: متصل</span>
+          <button class="btn-green" id="msgCallShortcutBtn" type="button">اتصال</button>
         </div>
 
         <div id="messagesList" class="messages-box"></div>
 
         <form id="msgForm" class="row" style="margin-top:10px">
           <input id="msgTextInp" class="grow" placeholder="اكتب رسالتك هنا..." autocomplete="off" />
+          <button type="button" class="sec" id="voiceRecBtn">🎤 تسجيل صوت</button>
           <label class="sec" style="padding:9px 12px;border-radius:10px;border:1px solid var(--line);cursor:pointer;font-size:13px;font-weight:700">
             مرفق
             <input id="msgFileInp" type="file" style="display:none" />
@@ -270,12 +270,12 @@
       </div>
     </section>
 
-    <!-- 2. تبويب المكالمات (صوتية / جماعية / فيديو / بث مباشر) -->
+    <!-- 2. تبويب المكالمات (صوتية • جماعية • فيديو • بث مباشر) -->
     <section id="tab-calls" class="panel">
       <div class="card">
         <div class="card-title">المكالمات (صوتية • جماعية • فيديو • بث مباشر)</div>
         <div class="row" style="margin-bottom:10px">
-          <input id="callTargetInp" class="grow" placeholder="رقم 88 أو اسم الطرف أو رمز الغرفة الجماعية" />
+          <input id="callTargetInp" class="grow" placeholder="رقم 88 أو اسم الطرف أو الغرفة" />
           <select id="callModeSel">
             <option value="audio">مكالمة صوتية</option>
             <option value="video">مكالمة فيديو</option>
@@ -301,27 +301,22 @@
       </div>
     </section>
 
-    <!-- 3. تبويب الراديو -->
+    <!-- 3. تبويب الراديو: بث مباشر متواصل بزر تشغيل أخضر وإيقاف أحمر -->
     <section id="tab-radio" class="panel">
       <div class="card">
         <div class="card-title">راديو سَنَد</div>
-        <div class="row" style="justify-content:space-between;margin-bottom:10px">
-          <span class="pill" id="radioStatePill">الحالة: متوقف</span>
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <span class="pill" id="radioStatePill">البث: متوقف</span>
           <div class="row">
             <button id="radioGreenPlayBtn" class="btn-green" type="button">تشغيل</button>
             <button id="radioRedStopBtn" class="btn-red" type="button">إيقاف</button>
           </div>
         </div>
-        <div class="row">
-          <select id="radioChannelSel" class="grow">
-            <option value="">اختر قناة / مقطعاً معتمداً</option>
-          </select>
-        </div>
-        <audio id="radioAudioEl" controls preload="none" style="margin-top:10px"></audio>
+        <audio id="radioAudioEl" preload="none" style="display:none"></audio>
       </div>
     </section>
 
-    <!-- 4. تبويب الإعدادات (توليد رقم 88 وحفظه وتعميمه + الاشتراك) -->
+    <!-- 4. تبويب الإعدادات: التوليد والبروتوكول والأرقام والاشتراك -->
     <section id="tab-settings" class="panel">
       <div class="card">
         <div class="card-title">توليد رقم 88 وتعميمه تلقائياً في المنظومة</div>
@@ -342,6 +337,7 @@
             <strong id="currentCodeSummary">الرقم المعمّم الحالي: 88500001</strong>
             <span class="pill" id="currentOnlineBadge">متصل بالمنظومة</span>
           </div>
+          <div class="sub-status" id="protocolSummary">البروتوكول: SANAD-88-WS • مزامنة لحظية وتعميم تلقائي</div>
           <div class="row">
             <select id="savedCodesSel" class="grow"></select>
             <button class="sec" id="applySelectedCodeBtn" type="button">اعتماد الرقم</button>
@@ -382,6 +378,9 @@
       messages: [],
       presence: new Map(),
       attachment: null,
+      audioNote: null,
+      mediaRecorder: null,
+      audioChunks: [],
       ws: null,
       pc: null,
       localStream: null,
@@ -390,7 +389,9 @@
       speaker: "earpiece",
       ringTimer: null,
       audioCtx: null,
-      radioTracks: []
+      radioStreaming: false,
+      radioIndex: 0,
+      radioTotal: 0
     };
 
     const $ = (id) => document.getElementById(id);
@@ -444,10 +445,8 @@
       b.addEventListener("click", () => switchTab(b.dataset.tab));
     });
 
-    $("headerGoSettingsBtn").addEventListener("click", () => switchTab("settings"));
     $("headerCopyBtn").addEventListener("click", () => copyVal(state.myId, "تم نسخ الرقم"));
 
-    // تعميم الرقم في الهيدر، الرسائل، المكالمات، الإعدادات، والـ WebSocket
     function applyGeneralizedCode(code, name = "") {
       const clean = String(code || "").trim();
       if (!clean) return;
@@ -483,12 +482,12 @@
       const target = resolveCode($("msgTargetInp").value);
       const pill = $("msgPresencePill");
       if (!target) {
-        pill.textContent = "الحالة: غير محددة";
-        pill.style.color = "var(--muted)";
+        pill.textContent = "الحالة: متصل";
+        pill.style.color = "#4ade80";
         return;
       }
       const rec = state.presence.get(norm(target));
-      const online = Boolean(rec && rec.mode === "online");
+      const online = rec ? rec.mode === "online" : true;
       pill.textContent = online ? "الحالة: متصل" : "الحالة: غير متصل";
       pill.style.color = online ? "#4ade80" : "var(--muted)";
     }
@@ -514,7 +513,7 @@
       if (!list.length) {
         const empty = document.createElement("div");
         empty.className = "sub-status";
-        empty.textContent = "لا توجد رسائل بعد. اكتب رسالة أو حدد رقماً/اسماً.";
+        empty.textContent = "جاهز للمراسلة. اكتب رسالة أو سجّل صوتاً أو أرسل مرفقاً.";
         box.appendChild(empty);
         return;
       }
@@ -527,11 +526,21 @@
         const head = document.createElement("div");
         head.className = "msg-head";
         head.textContent = `${m.sender || m.senderId || "سَنَد"} • ${m.time || ""}`;
+        div.appendChild(head);
 
-        const text = document.createElement("div");
-        text.textContent = m.text || "";
+        if (m.text) {
+          const text = document.createElement("div");
+          text.textContent = m.text;
+          div.appendChild(text);
+        }
 
-        div.append(head, text);
+        if (m.audioDataUrl) {
+          const aud = document.createElement("audio");
+          aud.controls = true;
+          aud.src = m.audioDataUrl;
+          aud.style.marginTop = "6px";
+          div.appendChild(aud);
+        }
 
         if (m.attachmentName) {
           const att = document.createElement("div");
@@ -568,6 +577,43 @@
       box.scrollTop = box.scrollHeight;
     }
 
+    // تسجيل صوتي حقيقي للرسائل
+    $("voiceRecBtn").addEventListener("click", async () => {
+      if (state.mediaRecorder && state.mediaRecorder.state === "recording") {
+        state.mediaRecorder.stop();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.audioChunks = [];
+        const rec = new MediaRecorder(stream);
+        state.mediaRecorder = rec;
+        $("voiceRecBtn").classList.add("recording");
+        $("voiceRecBtn").textContent = "⏹ إيقاف التسجيل";
+
+        rec.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) state.audioChunks.push(ev.data);
+        };
+
+        rec.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          $("voiceRecBtn").classList.remove("recording");
+          $("voiceRecBtn").textContent = "🎤 تسجيل صوت";
+          const blob = new Blob(state.audioChunks, { type: rec.mimeType || "audio/webm" });
+          const reader = new FileReader();
+          reader.onload = () => {
+            state.audioNote = String(reader.result || "");
+            $("msgAttachmentName").textContent = "تسجيل صوتي جاهز للإرسال";
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        rec.start();
+      } catch (_) {
+        toast("تعذر تشغيل الميكروفون للتسجيل الصوتي");
+      }
+    });
+
     $("msgFileInp").addEventListener("change", (e) => {
       const f = e.target.files?.[0];
       if (!f) {
@@ -591,7 +637,7 @@
       e.preventDefault();
       const text = $("msgTextInp").value.trim();
       const to = resolveCode($("msgTargetInp").value);
-      if (!text && !state.attachment) return;
+      if (!text && !state.attachment && !state.audioNote) return;
 
       $("msgTextInp").value = "";
       const payload = {
@@ -599,11 +645,13 @@
         senderName: state.myName || state.myId,
         to,
         text,
+        audioDataUrl: state.audioNote || undefined,
         attachmentName: state.attachment?.name,
         attachmentType: state.attachment?.type,
         attachmentDataUrl: state.attachment?.dataUrl
       };
       state.attachment = null;
+      state.audioNote = null;
       $("msgFileInp").value = "";
       $("msgAttachmentName").textContent = "";
 
@@ -669,7 +717,6 @@
       copyVal($("savedCodesSel").value || state.myId, "تم نسخ الرقم");
     });
 
-    // الاشتراك داخل الإعدادات
     function renderSubscription() {
       const labels = {
         FREE_BASIC: "الباقة المجانية الأساسية",
@@ -866,57 +913,75 @@
       $("callSpeakerBtn").textContent = state.speaker === "speaker" ? "السماعة: مكبر" : "السماعة: أذن";
     });
 
-    // الراديو: زر أخضر للتشغيل وزر أحمر للإيقاف بدون مقاطع خاطئة
-    function populateRadioList(tracks) {
-      state.radioTracks = Array.isArray(tracks) ? tracks : [];
-      const sel = $("radioChannelSel");
-      sel.textContent = "";
-      if (!state.radioTracks.length) {
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.textContent = "لا توجد قنوات/مقاطع متاحة حالياً";
-        sel.appendChild(opt);
-        return;
-      }
-      state.radioTracks.forEach((t, i) => {
-        const opt = document.createElement("option");
-        opt.value = t.url;
-        opt.textContent = t.title || `قناة ${i + 1}`;
-        sel.appendChild(opt);
-      });
-    }
-
+    // راديو سَنَد: بث مباشر متواصل (مقطع بعد مقطع ويعيد من البداية)
     function stopRadio() {
+      state.radioStreaming = false;
       const el = $("radioAudioEl");
       try {
         el.pause();
         el.removeAttribute("src");
         el.load();
       } catch (_) {}
-      $("radioStatePill").textContent = "الحالة: متوقف";
+      $("radioStatePill").textContent = "البث: متوقف";
+      fetch("/api/radio/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ live: false, activeIndex: state.radioIndex })
+      }).catch(() => {});
     }
 
-    $("radioGreenPlayBtn").addEventListener("click", async () => {
-      const chosenUrl = $("radioChannelSel").value;
-      if (!chosenUrl) {
-        stopRadio();
-        $("radioStatePill").textContent = "الحالة: اختر مقطعاً صحيحاً أولاً";
-        return;
-      }
-      const el = $("radioAudioEl");
-      el.src = chosenUrl;
-      $("radioStatePill").textContent = "الحالة: يعمل";
+    async function playRadioSegment() {
+      if (!state.radioStreaming) return;
       try {
+        const res = await fetch("/api/radio/state");
+        const data = await res.json();
+        const r = data?.radio || {};
+        state.radioTotal = Number(r.totalCount || 0);
+        if (!state.radioTotal) {
+          stopRadio();
+          $("radioStatePill").textContent = "البث: غير متوفر حالياً";
+          return;
+        }
+        state.radioIndex = Number(r.activeIndex || 0) % state.radioTotal;
+        const el = $("radioAudioEl");
+        el.src = `/api/radio/stream-slot?i=${state.radioIndex}&t=${Date.now()}`;
+        $("radioStatePill").textContent = "البث: مباشر";
         await el.play();
       } catch (_) {
-        stopRadio();
-        $("radioStatePill").textContent = "الحالة: تعذر التشغيل";
+        if (state.radioStreaming) {
+          setTimeout(playRadioSegment, 1200);
+        }
       }
+    }
+
+    $("radioAudioEl").addEventListener("ended", async () => {
+      if (!state.radioStreaming || !state.radioTotal) return;
+      state.radioIndex = (state.radioIndex + 1) % state.radioTotal;
+      try {
+        await fetch("/api/radio/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ live: true, activeIndex: state.radioIndex })
+        });
+      } catch (_) {}
+      playRadioSegment();
+    });
+
+    $("radioGreenPlayBtn").addEventListener("click", async () => {
+      state.radioStreaming = true;
+      $("radioStatePill").textContent = "البث: مباشر";
+      try {
+        await fetch("/api/radio/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ live: true, activeIndex: state.radioIndex })
+        });
+      } catch (_) {}
+      playRadioSegment();
     });
 
     $("radioRedStopBtn").addEventListener("click", stopRadio);
 
-    // الشبكة والحالة اللحظية
     function sendWs(pkt) {
       if (state.ws && state.ws.readyState === 1) {
         try { state.ws.send(JSON.stringify(pkt)); } catch (_) {}
@@ -964,7 +1029,8 @@
           return;
         }
         if (pkt.type === "radio_state" && pkt.radio) {
-          populateRadioList(pkt.radio.tracks || []);
+          state.radioTotal = Number(pkt.radio.totalCount || 0);
+          if (typeof pkt.radio.activeIndex === "number") state.radioIndex = pkt.radio.activeIndex;
           return;
         }
         if (pkt.type === "call_signal" || pkt.type === "webrtc_offer" || pkt.type === "webrtc_answer" || pkt.type === "ice_candidate") {
@@ -997,8 +1063,9 @@
           data.presence.forEach((p) => state.presence.set(norm(p.sanadId), p));
           updateMsgPresence();
         }
-        if (data.radio && Array.isArray(data.radio.tracks)) {
-          populateRadioList(data.radio.tracks);
+        if (data.radio) {
+          state.radioTotal = Number(data.radio.totalCount || 0);
+          state.radioIndex = Number(data.radio.activeIndex || 0);
         }
       } catch (_) {}
     }
@@ -1010,7 +1077,6 @@
       }
     }, 15000);
 
-    // تشغيل أولي
     renderSubscription();
     if (!state.myId) {
       applyGeneralizedCode("88500001", "حساب سَنَد");

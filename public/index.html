@@ -50,7 +50,7 @@
     }
     .app-shell {
       width: 100%; max-width: 820px; margin: 0 auto; min-height: 100dvh;
-      display: flex; flex-direction: column; padding-bottom: 94px;
+      display: flex; flex-direction: column; padding-bottom: 98px;
     }
     .topbar {
       position: sticky; top: 0; z-index: 20; background: var(--surface);
@@ -104,12 +104,12 @@
       align-items: center; gap: 8px; flex-wrap: wrap;
     }
     .muted { color: var(--muted); font-size: 13px; }
-    .selectable-text { user-select: text; -webkit-user-select: text; }
+    .selectable-text { user-select: text; -webkit-user-select: text; word-break: break-word; }
     .legal-note {
       font-size: 12px; color: var(--muted); background: var(--surface-2);
       border-inline-start: 3px solid var(--accent); padding: 8px 11px; border-radius: 10px;
     }
-    .otp-banner {
+    .status-banner {
       background: var(--accent-soft); border: 1px solid var(--accent);
       border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
     }
@@ -122,7 +122,7 @@
     .badge.warn { background: var(--danger-soft); color: var(--danger); }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
     .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
     .kpi-box {
@@ -132,26 +132,40 @@
     .kpi-box strong { font-size: 15px; color: var(--accent); }
     .tier-box {
       background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 14px;
-      padding: 11px; display: flex; flex-direction: column; gap: 4px; text-align: start;
+      padding: 11px; display: flex; flex-direction: column; gap: 5px; text-align: start;
     }
     .tier-box.active { border-color: var(--accent); background: var(--accent-soft); }
+    .tier-caption { font-size: 11.5px; color: var(--gold); font-weight: 800; }
+    .tier-desc { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
 
-    .list-box { display: flex; flex-direction: column; gap: 9px; max-height: 360px; overflow-y: auto; }
+    .list-box { display: flex; flex-direction: column; gap: 9px; max-height: 410px; overflow-y: auto; }
     .item-row {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
     }
+    .item-row.pinned-msg { border-color: var(--gold); }
     .row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
 
+    .msg-menu-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; margin-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+    .msg-menu-btn {
+      padding: 5px 10px; min-height: 32px; border-radius: 9px; font-size: 12px; font-weight: 800;
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    }
+    .msg-menu-btn.danger { color: var(--danger); border-color: rgba(198, 40, 40, 0.35); background: var(--danger-soft); }
+
     .composer-rect {
       background: var(--surface-2); border: 1.5px solid var(--border);
-      border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+      border-radius: 16px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px;
+      width: 100%;
     }
     .composer-rect:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
     textarea.rect-box {
-      width: 100%; min-height: 52px; max-height: 170px; background: transparent;
-      border: none; padding: 2px; resize: none;
+      width: 100%; min-height: 56px; max-height: 220px; background: transparent;
+      border: none; padding: 2px; resize: none; overflow-y: auto; line-height: 1.6;
     }
     textarea.rect-box:focus { border: none; }
     .composer-toolbar {
@@ -177,14 +191,14 @@
     }
     .touch-dock {
       max-width: 820px; margin: 0 auto;
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+      display: flex; align-items: stretch; justify-content: space-between; gap: 6px;
     }
     .tab-btn {
-      position: relative; padding: 8px 4px; border-radius: 12px;
+      position: relative; flex: 1 1 0; min-width: 0; padding: 8px 4px; border-radius: 12px;
       background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
       font-size: 12px; font-weight: 800; text-align: center;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      min-height: 44px; display: flex; align-items: center; justify-content: center;
+      min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
     }
     .tab-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
     .notif-badge {
@@ -205,7 +219,7 @@
       position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
       background: var(--surface); border: 1.5px solid var(--accent); color: var(--text);
       padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 800;
-      box-shadow: var(--shadow); z-index: 50; display: none;
+      box-shadow: var(--shadow); z-index: 50; display: none; max-width: 92vw; text-align: center;
     }
     .card-vault {
       background: linear-gradient(135deg, #0b3948 0%, #116472 100%);
@@ -358,24 +372,50 @@
           messages: "الرسائل", contacts: "جهات الاتصال", closed_rooms: "الغرف المغلقة", business: "الأعمال", settings: "الإعدادات",
           accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "إصدار البطاقة", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
         },
-        msgPlaceholder: "اكتب رسالتك (أو ابدأ برقم هاتف للإرسال عبر واتساب)...", sendBtn: "إرسال",
+        msgPlaceholder: "اكتب رسالتك هنا (تتمدد تلقائياً مع النص)...", sendBtn: "إرسال",
         voiceRecStart: "جاري التسجيل الصوتي...", voiceRecReady: "تم تجهيز المقطع الصوتي", voiceRecErr: "تعذر الوصول للميكروفون",
-        contactsTitle: "جهات الاتصال (حفظ محلي على جهاز العميل)",
-        contactsDesc: "تُحفظ جهات اتصال كل عميل داخل جواله تلقائياً، مع إمكانية الاستيراد من الهاتف أو الإضافة اليدوية.",
+        contactsTitle: "جهات الاتصال (محلياً على جهازك)",
+        contactsDesc: "الأسماء والجهات تبقى محفوظة على جهازك فقط؛ يمكنك بدء مراسلة أو اتصال مباشر منها دون تخزين دفتر أسماء عام في السيرفر.",
         cntNamePh: "الاسم", cntTargetPh: "رقم الهاتف / البريد / رقم البطاقة", cntSaveBtn: "حفظ في الجوال", cntImportBtn: "استيراد من الجوال",
+        msgActionBtn: "مراسلة", callActionBtn: "اتصال",
 
-        cardGateTitle: "تفعيل الخدمة وإصدار البطاقة (واتساب / SMS / إيميل)",
-        cardGateDesc: "يُرسل رمز التحقق عبر السيرفر حسب القناة المختارة (الواتساب، الرسائل SMS، أو البريد الإلكتروني)؛ وإذا لم تكن البوابة الخارجية مفعّلة بعد يظهر رمز التحقق المباشر هنا لتكمل التفعيل فوراً.",
-        selectTierLabel: "1. حدد الفئة المطلوبة", subscriberNamePh: "الاسم الكامل أو اسم الجهة", targetChannelPh: "البريد الإلكتروني أو رقم الجوال (مع رمز الدولة للواتساب/SMS)",
-        channelEmail: "تفعيل عبر البريد الإلكتروني (Email)", channelSms: "تفعيل عبر الرسائل النصية (SMS)", channelVoice: "تفعيل عبر اتصال صوتي آلي (Voice Call)", channelSocial: "تفعيل عبر واتساب / التواصل الاجتماعي (WhatsApp)",
-        sendOtpBtn: "2. إرسال كود التحقق", otpInputPh: "أدخل كود التحقق المستلم", verifyIssueBtn: "3. تأكيد الكود وإصدار البطاقة",
-        otpSentServer: "تم إرسال رمز التحقق عبر السيرفر إلى",
-        otpFallbackNotice: "البوابة الخارجية غير مفعّلة على السيرفر بعد؛ استخدم رمز التحقق المباشر التالي للتفعيل الفوري:",
-        lockedCardHint: "البطاقة مقفلة: أكمل التحقق لإصدار رقم بطاقتك من السيرفر",
+        cardGateTitle: "إصدار البطاقة وتفعيل التحقق عبر السيرفر",
+        cardGateDesc: "يتم طلب توليد رمز التحقق من السيرفر حسب القناة المختارة (البريد الإلكتروني أو التواصل الاجتماعي أو الرسائل أو الاتصال الصوتي) دون توليد محلي داخل الصفحة.",
+        selectTierLabel: "1. اختر الفئة واطّلع على مزايا كل شريحة قبل التفعيل",
+        tierCaptions: {
+          TIER_1: "بداية سريعة للأفراد والمراسلة الأساسية",
+          TIER_2: "توسيع للغرف والمجموعات والمستندات",
+          TIER_2_5: "مناسب للأعمال والفرق وسعة 250 عضواً",
+          TIER_5: "سعة موسّعة حتى 500 عضو وأولوية تشغيل",
+          TIER_10_VIP: "خدمة VIP متكاملة: أعلى سعة (1000) وأولوية قصوى ومزايا كاملة"
+        },
+        tierDescs: {
+          TIER_1: "بطاقة أساسية للتراسل والملف الشخصي (سعة الغرف حتى 50).",
+          TIER_2: "إدارة أوسع للرسائل والمستندات وسعة غرف حتى 150.",
+          TIER_2_5: "توازن عملي للأعمال والفرق وسعة غرف حتى 250.",
+          TIER_5: "إمكانات متقدمة وسعة غرف حتى 500.",
+          TIER_10_VIP: "شريحة كبار الشخصيات (VIP): سعة حتى 1000، وصول كامل للأدوات، وأولوية دعم."
+        },
+        subscriberNamePh: "الاسم الكامل أو اسم الجهة",
+        targetChannelPh: "البريد الإلكتروني أو رقم الجوال مع رمز الدولة",
+        channelEmail: "عبر البريد الإلكتروني",
+        channelSocial: "عبر التواصل الاجتماعي",
+        channelSms: "عبر الرسائل النصية",
+        channelVoice: "عبر الاتصال الصوتي",
+        sendOtpBtn: "2. طلب إرسال رمز التحقق من السيرفر",
+        otpInputPh: "أدخل رمز التحقق الواصل إليك",
+        verifyIssueBtn: "3. تأكيد الرمز وإصدار البطاقة من السيرفر",
+        otpDispatchedOk: "تم إرسال طلب التحقق عبر السيرفر بنجاح إلى",
+        otpDispatchedWarn: "تم تسجيل طلب التحقق على السيرفر، وبوابة الإرسال الخارجية غير مفعّلة حالياً على السيرفر (",
+        otpFailedErr: "تعذر إرسال طلب التحقق من السيرفر؛ تحقق من الاتصال أو إعدادات السيرفر.",
+        verifyFailedErr: "تعذر تأكيد الرمز أو إصدار البطاقة من السيرفر؛ تأكد من صحة الرمز وصلاحيته.",
+        externalSentNotice: "تم الإرسال عبر قناة التواصل المرتبطة",
+        lockedCardHint: "البطاقة مقفلة: اطلب رمز التحقق وأكّده ليُصدر السيرفر رقم بطاقتك",
         resetSystemBtn: "تصفير جميع الأرقام والبيانات", resetDone: "تم تصفير المنظومة بالكامل",
 
-        dockCustomTitle: "تخصيص الشريط السفلي حسب الاستخدام (5 تبويبات)",
-        dockCustomDesc: "اختر الأقسام التي تريد تثبيتها في الشريط السفلي مباشرة (مع إبقاء الإعدادات لتسهيل الوصول لكل المنظومة).",
+        dockCustomTitle: "تخصيص الشريط السفلي (تبديل أي تبويب بأي قسم)",
+        dockCustomDesc: "اختر التبويب المراد تغييره في الشريط السفلي ثم اضغط القسم البديل؛ يبقى الإعداد في الشريط ما لم تستبدله أو تستعيد الافتراضي.",
+        slotToReplaceLabel: "الخانة المحددة للتغيير في الشريط السفلي:",
         resetDockBtn: "استعادة الترتيب الافتراضي",
 
         serverTitle: "اختيار وسرعة الخوادم والسيرفرات",
@@ -426,7 +466,18 @@
         aiTitle: "سَنَد الذكي", aiPh: "اسأل سَنَد الذكي أو الصق نصاً للتحليل والترتيب...",
         settingsModulesTitle: "أقسام ووحدات المنظومة", themeTitle: "المظهر", themeAuto: "تلقائي", themeLight: "نهاري", themeDark: "ليلي", presenceTitle: "حالة الظهور",
         radioTitle: "راديو سند (اختياري)", radioPlay: "تشغيل الراديو", radioStop: "إيقاف الراديو", radioNext: "المسار التالي", diagTitle: "فحص الاتصال والمنظومة", runDiagBtn: "فحص الآن",
-        tierNames: { TIER_1: "الفئة الأساسية ($1)", TIER_2: "الفئة القياسية ($2)", TIER_2_5: "فئة الأعمال ($2.5)", TIER_5: "الفئة المتقدمة ($5)", TIER_10_VIP: "فئة كبار الشخصيات ($10 VIP)" }
+        tierNames: { TIER_1: "الفئة الأساسية ($1)", TIER_2: "الفئة القياسية ($2)", TIER_2_5: "فئة الأعمال ($2.5)", TIER_5: "الفئة المتقدمة ($5)", TIER_10_VIP: "فئة كبار الشخصيات ($10 VIP)" },
+
+        msgMenu: {
+          copy: "نسخ",
+          star: "تمييز بنجمة",
+          unstar: "إزالة النجمة",
+          pin: "تثبيت",
+          unpin: "إلغاء التثبيت",
+          deleteMe: "حذف من عندي",
+          deleteBoth: "حذف من عند الطرفين",
+          close: "إغلاق"
+        }
       },
       en: {
         online: "Online", offline: "Offline", stealth: "Stealth", share: "Share",
@@ -436,21 +487,52 @@
           messages: "Messages", contacts: "Contacts", closed_rooms: "Rooms", business: "Business", settings: "Settings",
           accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Card Issue", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
         },
-        msgPlaceholder: "Write a message (or start with a phone number for WhatsApp)...", sendBtn: "Send",
+        msgPlaceholder: "Write your message (expands automatically)...", sendBtn: "Send",
         voiceRecStart: "Recording audio...", voiceRecReady: "Audio ready", voiceRecErr: "Microphone unavailable",
         contactsTitle: "Contacts (Local Device Storage)",
-        contactsDesc: "Each client's contacts are stored natively on their own device with phone import or manual entry.",
+        contactsDesc: "Contacts stay on your device only; start a message or call directly without storing a central directory on the server.",
         cntNamePh: "Contact Name", cntTargetPh: "Phone / Email / Card Number", cntSaveBtn: "Save to Device", cntImportBtn: "Import from Phone",
-        cardGateTitle: "Service Activation & Card Issue (WhatsApp / SMS / Email)",
-        cardGateDesc: "OTP is dispatched via the server across your selected channel (WhatsApp, SMS, or Email); if external gateway is not enabled yet, a direct verification code appears here.",
-        selectTierLabel: "1. Select Tier", subscriberNamePh: "Full Name or Entity", targetChannelPh: "Email or Mobile Number (with country code for WhatsApp/SMS)",
-        channelEmail: "Activate via Email", channelSms: "Activate via SMS", channelVoice: "Activate via Automated Voice Call", channelSocial: "Activate via WhatsApp / Social",
-        sendOtpBtn: "2. Send Verification Code", otpInputPh: "Enter OTP code", verifyIssueBtn: "3. Verify & Issue Card",
-        otpSentServer: "Verification code dispatched via server to",
-        otpFallbackNotice: "External gateway is not enabled on the server yet; use this direct code to verify now:",
-        lockedCardHint: "Card Locked: Verify OTP to issue your card number from the server",
+        msgActionBtn: "Message", callActionBtn: "Call",
+
+        cardGateTitle: "Card Issue & Server Verification",
+        cardGateDesc: "Verification requests are sent to the server via your selected channel without generating local fallback codes in the browser.",
+        selectTierLabel: "1. Choose Tier & Review Benefits Before Activation",
+        tierCaptions: {
+          TIER_1: "Starter tier for personal messaging",
+          TIER_2: "Expanded tier for rooms & records",
+          TIER_2_5: "Balanced business tier up to 250 members",
+          TIER_5: "Higher capacity up to 500 members",
+          TIER_10_VIP: "VIP Tier: up to 1000 capacity, full suite & priority"
+        },
+        tierDescs: {
+          TIER_1: "Essential card for messaging & profile (rooms up to 50).",
+          TIER_2: "Broader messaging, records & rooms up to 150.",
+          TIER_2_5: "Practical business tier with rooms up to 250.",
+          TIER_5: "Expanded capabilities with rooms up to 500.",
+          TIER_10_VIP: "VIP tier: up to 1000 capacity, full modules & priority support."
+        },
+        subscriberNamePh: "Full Name or Entity",
+        targetChannelPh: "Email or Mobile Number with country code",
+        channelEmail: "Via Email",
+        channelSocial: "Via Social Channel",
+        channelSms: "Via SMS",
+        channelVoice: "Via Voice Call",
+        sendOtpBtn: "2. Request Verification Code from Server",
+        otpInputPh: "Enter received verification code",
+        verifyIssueBtn: "3. Verify Code & Issue Card from Server",
+        otpDispatchedOk: "Verification request dispatched by server to",
+        otpDispatchedWarn: "Verification request logged on server; external gateway is not enabled on server (",
+        otpFailedErr: "Could not send verification request via server.",
+        verifyFailedErr: "Code verification or server card issuance failed.",
+        externalSentNotice: "Dispatched via linked channel",
+        lockedCardHint: "Card Locked: Request & verify OTP for server card issuance",
         resetSystemBtn: "Reset All Numbers & Data", resetDone: "System reset to zero",
-        dockCustomTitle: "Customize Bottom Bar (5 Tabs)", dockCustomDesc: "Choose which sections appear in the bottom navigation bar.", resetDockBtn: "Reset Default Bar",
+
+        dockCustomTitle: "Customize Bottom Bar (Replace Any Slot)",
+        dockCustomDesc: "Select which dock slot to replace, then pick any module.",
+        slotToReplaceLabel: "Selected slot to replace:",
+        resetDockBtn: "Reset Default Bar",
+
         serverTitle: "Server Nodes & Latency", pingServerBtn: "Test Latency",
         docTitle: "Advanced Documentation & Electronic Ledger", docLegalNote: "Default local storage; electronic documentation & accounting tool only.",
         aiSmartFillPh: "Smart fill: e.g. Invoice 1200, Receipt 400, Payment 150", aiSmartFillBtn: "Smart Auto-Fill",
@@ -480,13 +562,24 @@
         aiTitle: "Sanad AI", aiPh: "Ask Sanad AI or paste text to analyze...",
         settingsModulesTitle: "Platform Modules", themeTitle: "Theme", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark", presenceTitle: "Visibility",
         radioTitle: "Sanad Radio (Optional)", radioPlay: "Start Radio", radioStop: "Stop Radio", radioNext: "Next Track", diagTitle: "System Diagnostics", runDiagBtn: "Run Check",
-        tierNames: { TIER_1: "Basic Tier ($1)", TIER_2: "Standard Tier ($2)", TIER_2_5: "Business Tier ($2.5)", TIER_5: "Pro Tier ($5)", TIER_10_VIP: "VIP Tier ($10 VIP)" }
+        tierNames: { TIER_1: "Basic Tier ($1)", TIER_2: "Standard Tier ($2)", TIER_2_5: "Business Tier ($2.5)", TIER_5: "Pro Tier ($5)", TIER_10_VIP: "VIP Tier ($10 VIP)" },
+        msgMenu: {
+          copy: "Copy",
+          star: "Star",
+          unstar: "Unstar",
+          pin: "Pin",
+          unpin: "Unpin",
+          deleteMe: "Delete for me",
+          deleteBoth: "Delete for both",
+          close: "Close"
+        }
       }
     };
 
     const state = {
       activeTab: "messages",
       bottomTabs: [...DEFAULT_BOTTOM_TABS],
+      selectedDockSlotIdx: 1,
       selectedServerIdx: 0,
       serverPings: {},
       lang: localStorage.getItem("sanad_v3_lang") || "ar",
@@ -494,10 +587,13 @@
       visibilityMode: "online",
       countryCode: "YE",
       selectedTier: "TIER_1",
-      pendingOtpCode: "",
       pendingOtpTarget: "",
-      otpDeliveryNote: "",
+      pendingOtpChannel: "social",
+      otpStatusMessage: "",
+      otpStatusIsError: false,
       activeCard: null,
+      activePeerTarget: "",
+      activeMenuMsgId: null,
       contacts: [],
       messages: [],
       ledgerDocs: [],
@@ -563,7 +659,7 @@
       box.textContent = msg;
       box.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2600);
+      showToast._t = setTimeout(() => { box.style.display = "none"; }, 2800);
     }
 
     function copyText(text) {
@@ -571,6 +667,12 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(() => showToast(tr("copied"))).catch(() => {});
       }
+    }
+
+    function autoGrowTextarea(el) {
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = Math.min(220, Math.max(56, el.scrollHeight)) + "px";
     }
 
     function toMusnadScript(text) {
@@ -587,28 +689,26 @@
     function normalizeBottomTabs(arr) {
       const valid = Array.isArray(arr) ? arr.filter((id) => ALL_MODULES.includes(id)) : [];
       const unique = Array.from(new Set(valid)).slice(0, 5);
-      if (!unique.includes("settings")) {
-        if (unique.length < 5) unique.push("settings");
-        else unique[4] = "settings";
-      }
-      return unique.length === 5 ? unique : [...DEFAULT_BOTTOM_TABS];
+      return unique.length >= 2 ? unique : [...DEFAULT_BOTTOM_TABS];
     }
 
-    function toggleBottomTab(modId) {
-      if (modId === "settings") return;
-      const cur = [...state.bottomTabs];
-      if (cur.includes(modId)) {
-        if (cur.length <= 2) return;
-        state.bottomTabs = normalizeBottomTabs(cur.filter((x) => x !== modId));
+    function assignModuleToDockSlot(modId) {
+      const cur = [...normalizeBottomTabs(state.bottomTabs)];
+      const slotIdx = Math.max(0, Math.min(cur.length - 1, Number(state.selectedDockSlotIdx) || 0));
+      const existingIdx = cur.indexOf(modId);
+      if (existingIdx !== -1 && existingIdx !== slotIdx) {
+        const tmp = cur[slotIdx];
+        cur[slotIdx] = cur[existingIdx];
+        cur[existingIdx] = tmp;
       } else {
-        const idx = cur.findIndex((x) => x !== "settings");
-        if (idx >= 0) cur[idx] = modId;
-        state.bottomTabs = normalizeBottomTabs(cur);
+        cur[slotIdx] = modId;
       }
+      state.bottomTabs = normalizeBottomTabs(cur);
       saveState();
       syncPreferencesToServer();
       renderDock();
       renderView();
+      showToast(tr("saved"));
     }
 
     function saveState() {
@@ -669,10 +769,12 @@
     }
 
     function resetAllNumbersAndData() {
-      state.pendingOtpCode = "";
       state.pendingOtpTarget = "";
-      state.otpDeliveryNote = "";
+      state.otpStatusMessage = "";
+      state.otpStatusIsError = false;
       state.activeCard = null;
+      state.activePeerTarget = "";
+      state.activeMenuMsgId = null;
       state.contacts = [];
       state.messages = [];
       state.ledgerDocs = [];
@@ -720,7 +822,7 @@
       for (const node of getOrderedServers()) {
         try {
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 4500);
+          const t = setTimeout(() => ctrl.abort(), 5000);
           const res = await fetch(node.url.replace(/\/+$/, "") + path, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -767,37 +869,41 @@
       const channelEl = document.getElementById("otpChannelSelect");
       const nameEl = document.getElementById("subFullNameInput");
       const target = targetEl ? targetEl.value.trim() : "";
-      const channel = channelEl ? channelEl.value : "email";
+      const channel = channelEl ? channelEl.value : "social";
       const subscriberName = (nameEl && nameEl.value.trim()) || "SANAD";
       if (!target) return showToast(tr("targetChannelPh"));
 
-      const generatedOtp = String(Math.floor(100000 + Math.random() * 900000));
-      state.pendingOtpCode = generatedOtp;
       state.pendingOtpTarget = target;
+      state.pendingOtpChannel = channel;
 
       const serverRes = await apiDispatch("/api/auth/request-otp", {
         target,
         email: target.includes("@") ? target : "",
         phone: !target.includes("@") ? target : "",
         channel,
-        otpCode: generatedOtp,
         countryCode: state.countryCode,
         tier: state.selectedTier,
         subscriberName,
         lang: state.lang
       });
 
-      if (serverRes && serverRes.otpCode) {
-        state.pendingOtpCode = String(serverRes.otpCode);
+      if (!serverRes || serverRes.ok !== true) {
+        state.otpStatusMessage = tr("otpFailedErr");
+        state.otpStatusIsError = true;
+        renderView();
+        showToast(tr("otpFailedErr"));
+        return;
       }
 
-      if (serverRes && (serverRes.gatewayDelivered === true || serverRes.delivered === true)) {
-        const chTag = serverRes.channelUsed ? ` [${serverRes.channelUsed}]` : "";
-        state.otpDeliveryNote = `${tr("otpSentServer")} ${target}${chTag}`;
+      if (serverRes.gatewayDelivered === true || serverRes.delivered === true) {
+        state.otpStatusMessage = `${tr("otpDispatchedOk")} ${target}`;
+        state.otpStatusIsError = false;
         showToast(`${tr("sendOtpBtn")} ✓`);
       } else {
-        state.otpDeliveryNote = `${tr("otpFallbackNotice")} ${state.pendingOtpCode}`;
-        showToast(`${state.pendingOtpCode}`);
+        const reason = serverRes.deliveryDetail || "gateway_pending";
+        state.otpStatusMessage = `${tr("otpDispatchedWarn")}${reason})`;
+        state.otpStatusIsError = true;
+        showToast(state.otpStatusMessage);
       }
 
       renderView();
@@ -822,18 +928,17 @@
         subscriberName: holderName
       });
 
-      let cardDisplay = "";
-      let fullCardId = "";
-
-      if (serverRes && serverRes.ok && (serverRes.cardNumber || serverRes.fullCardId || serverRes.digits8)) {
-        fullCardId = String(serverRes.cardNumber || serverRes.fullCardId || `${tierSpec.prefix}-${state.countryCode}-${serverRes.digits8}`);
-        const match8 = fullCardId.match(/(\d{8})$/);
-        cardDisplay = serverRes.digits8 ? String(serverRes.digits8) : (match8 ? match8[1] : fullCardId);
-      } else {
-        if (!state.pendingOtpCode || entered !== state.pendingOtpCode) return showToast(tr("otpInputPh"));
-        cardDisplay = String(Math.floor(10000000 + Math.random() * 89999999));
-        fullCardId = `${tierSpec.prefix}-${state.countryCode}-${cardDisplay}`;
+      if (!serverRes || serverRes.ok !== true || !(serverRes.cardNumber || serverRes.fullCardId || serverRes.digits8)) {
+        state.otpStatusMessage = tr("verifyFailedErr");
+        state.otpStatusIsError = true;
+        renderView();
+        showToast(tr("verifyFailedErr"));
+        return;
       }
+
+      const fullCardId = String(serverRes.cardNumber || serverRes.fullCardId || `${tierSpec.prefix}-${state.countryCode}-${serverRes.digits8}`);
+      const match8 = fullCardId.match(/(\d{8})$/);
+      const cardDisplay = serverRes.digits8 ? String(serverRes.digits8) : (match8 ? match8[1] : fullCardId);
 
       state.activeCard = {
         digits8: cardDisplay,
@@ -844,8 +949,8 @@
         holderName,
         verifiedTarget: state.pendingOtpTarget
       };
-      state.pendingOtpCode = "";
-      state.otpDeliveryNote = "";
+      state.otpStatusMessage = "";
+      state.otpStatusIsError = false;
       saveContactLocal(holderName, fullCardId);
       saveState();
       renderView();
@@ -859,6 +964,29 @@
       if (!state.contacts.some((c) => c.target === cleanTarget)) {
         state.contacts.unshift({ id: "cnt-" + Date.now() + "-" + Math.floor(Math.random() * 999), name: cleanName, target: cleanTarget });
       }
+    }
+
+    function startDirectMessageToContact(target) {
+      state.activePeerTarget = String(target || "").trim();
+      openSection("messages");
+      setTimeout(() => {
+        const box = document.getElementById("msgBox");
+        if (box && state.activePeerTarget) {
+          if (!box.value.trim()) box.value = `${state.activePeerTarget}: `;
+          autoGrowTextarea(box);
+          box.focus();
+        }
+      }, 40);
+    }
+
+    function startDirectCallToContact(target, kind = "audio") {
+      state.activePeerTarget = String(target || "").trim();
+      openSection("calls");
+      setTimeout(() => {
+        const inp = document.getElementById("callTargetInp");
+        if (inp && state.activePeerTarget) inp.value = state.activePeerTarget;
+        startCall(kind);
+      }, 40);
     }
 
     function handleAddContactManual() {
@@ -1011,6 +1139,8 @@
         attachmentName: state.attachedFileName || undefined,
         attachmentDataUrl: state.attachedFileDataUrl || undefined,
         oneTime: state.oneTimeMode,
+        starred: false,
+        pinned: false,
         deliveryStatus: parsedTarget.recipientPhone ? "sent" : "delivered",
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
@@ -1032,6 +1162,7 @@
       state.attachedFileName = null;
       state.attachedFileDataUrl = null;
       state.voiceStatusMsg = "";
+      state.activeMenuMsgId = null;
       saveState();
       renderView();
 
@@ -1056,21 +1187,66 @@
                   ...item,
                   whatsappMessageId: res.message.whatsappMessageId || item.whatsappMessageId,
                   deliveryStatus: res.message.deliveryStatus || item.deliveryStatus,
-                  deliveryError: res.message.deliveryError || null
+                  deliveryError: res.message.deliveryError || null,
+                  channelNotice: res.message.channelNotice || null
                 }
               : item
           );
+          if (res.message.channelNotice === "external_channel_sent" && res.message.recipientPhone) {
+            showToast(`${tr("externalSentNotice")} (${res.message.recipientPhone})`);
+          }
           saveState();
           renderView();
         }
       }).catch(() => {});
     }
 
+    function applyMessageAction(msgId, action) {
+      const targetId = String(msgId);
+      const item = state.messages.find((m) => String(m.id) === targetId);
+      if (action === "copy") {
+        if (item && item.text) copyText(item.text);
+        state.activeMenuMsgId = null;
+        renderView();
+        return;
+      }
+      if (action === "star") {
+        if (item) item.starred = !item.starred;
+        state.activeMenuMsgId = null;
+        saveState();
+        renderView();
+        apiDispatch("/api/messages/action", { messageId: targetId, action: "star" }).catch(() => {});
+        return;
+      }
+      if (action === "pin") {
+        if (item) item.pinned = !item.pinned;
+        state.activeMenuMsgId = null;
+        saveState();
+        renderView();
+        apiDispatch("/api/messages/action", { messageId: targetId, action: "pin" }).catch(() => {});
+        return;
+      }
+      if (action === "delete_me") {
+        state.messages = state.messages.filter((m) => String(m.id) !== targetId);
+        state.activeMenuMsgId = null;
+        saveState();
+        renderView();
+        return;
+      }
+      if (action === "delete_both") {
+        state.messages = state.messages.filter((m) => String(m.id) !== targetId);
+        state.activeMenuMsgId = null;
+        saveState();
+        renderView();
+        apiDispatch("/api/messages/action", { messageId: targetId, action: "delete_both" }).catch(() => {});
+      }
+    }
+
     function renderComposer(threadId, inputId, placeholder, includeCallActions = false) {
       return `
         ${state.voiceStatusMsg || state.attachedFileName ? `<div class="muted">${escapeHtml(state.voiceStatusMsg || state.attachedFileName)}</div>` : ""}
         <div class="composer-rect">
-          <textarea id="${escapeHtml(inputId)}" class="rect-box" placeholder="${escapeHtml(placeholder)}"></textarea>
+          <textarea id="${escapeHtml(inputId)}" class="rect-box" oninput="autoGrowTextarea(this)" placeholder="${escapeHtml(placeholder)}"></textarea>
           <div class="composer-toolbar">
             <div class="toolbar-tools">
               <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('f_${escapeHtml(threadId)}').click()">+</button>
@@ -1110,20 +1286,39 @@
 
     function renderMessagesList(list) {
       if (!list.length) return `<div class="muted">${escapeHtml(tr("empty"))}</div>`;
-      return list.map((m) => {
+      const ordered = [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+      const menuLabels = (I18N[state.lang] && I18N[state.lang].msgMenu) || I18N.ar.msgMenu;
+
+      return ordered.map((m) => {
         const consumed = m.oneTime && state.openedOneTimeIds.includes(m.id);
         const bodyText = consumed ? "[1x]" : m.text;
+        const isMenuOpen = String(state.activeMenuMsgId) === String(m.id);
         return `
-          <div class="item-row">
+          <div class="item-row ${m.pinned ? "pinned-msg" : ""}" onclick="if(event.target.closest('button,audio,img,a'))return;state.activeMenuMsgId=(String(state.activeMenuMsgId)===${JSON.stringify(String(m.id))}?null:${JSON.stringify(String(m.id))});renderView();">
             <div class="row-top">
-              <strong>${escapeHtml(m.sender || m.senderName || "SANAD")} ${renderDeliveryBadge(m)}</strong>
+              <div>
+                <strong>${escapeHtml(m.sender || m.senderName || "SANAD")}</strong>
+                ${m.pinned ? `<span class="badge gold">📌</span>` : ""}
+                ${m.starred ? `<span class="badge gold">★</span>` : ""}
+                ${renderDeliveryBadge(m)}
+              </div>
               <span class="muted">${escapeHtml(m.time || "")}</span>
             </div>
-            ${m.recipientPhone ? `<div class="muted">WA: ${escapeHtml(m.recipientPhone)}</div>` : ""}
+            ${m.recipientPhone ? `<div class="muted">→ ${escapeHtml(m.recipientPhone)}${m.channelNotice === "external_channel_sent" ? " • " + escapeHtml(tr("externalSentNotice")) : ""}</div>` : ""}
             <div class="selectable-text">${escapeHtml(bodyText)}</div>
             ${!consumed && m.oneTime ? `<button type="button" class="btn-blue" style="padding:4px 10px;min-height:34px;align-self:flex-start;" onclick="state.openedOneTimeIds.push('${escapeHtml(m.id)}');renderView();">1x</button>` : ""}
             ${!consumed && m.audioDataUrl ? `<audio controls src="${escapeHtml(m.audioDataUrl)}" style="width:100%;height:34px;"></audio>` : ""}
             ${!consumed && m.attachmentDataUrl && String(m.attachmentDataUrl).startsWith("data:image/") ? `<img src="${escapeHtml(m.attachmentDataUrl)}" alt="" style="max-width:100%;max-height:200px;border-radius:10px;" />` : ""}
+            ${isMenuOpen ? `
+              <div class="msg-menu-bar">
+                <button type="button" class="msg-menu-btn" onclick="applyMessageAction('${escapeHtml(m.id)}','copy')">${escapeHtml(menuLabels.copy)}</button>
+                <button type="button" class="msg-menu-btn" onclick="applyMessageAction('${escapeHtml(m.id)}','star')">${escapeHtml(m.starred ? menuLabels.unstar : menuLabels.star)}</button>
+                <button type="button" class="msg-menu-btn" onclick="applyMessageAction('${escapeHtml(m.id)}','pin')">${escapeHtml(m.pinned ? menuLabels.unpin : menuLabels.pin)}</button>
+                <button type="button" class="msg-menu-btn danger" onclick="applyMessageAction('${escapeHtml(m.id)}','delete_me')">${escapeHtml(menuLabels.deleteMe)}</button>
+                <button type="button" class="msg-menu-btn danger" onclick="applyMessageAction('${escapeHtml(m.id)}','delete_both')">${escapeHtml(menuLabels.deleteBoth)}</button>
+                <button type="button" class="msg-menu-btn" onclick="state.activeMenuMsgId=null;renderView();">${escapeHtml(menuLabels.close)}</button>
+              </div>
+            ` : ""}
           </div>
         `;
       }).join("");
@@ -1334,7 +1529,7 @@
     async function startCall(kind) {
       state.callKind = kind;
       state.callActive = true;
-      const target = (document.getElementById("callTargetInp") && document.getElementById("callTargetInp").value.trim()) || "SANAD";
+      const target = (document.getElementById("callTargetInp") && document.getElementById("callTargetInp").value.trim()) || state.activePeerTarget || "SANAD";
       state.callStatusMsg = `${kind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn")} • ${target}`;
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
@@ -1407,7 +1602,7 @@
       if (!dock) return;
       const tabs = normalizeBottomTabs(state.bottomTabs);
       dock.innerHTML = tabs.map((id) => {
-        const isActive = state.activeTab === id || (id === "settings" && !tabs.includes(state.activeTab));
+        const isActive = state.activeTab === id;
         const badge = state.unreadCounts[id] || 0;
         return `
           <button type="button" class="tab-btn ${isActive ? "active" : ""}" onclick="openSection('${id}')">
@@ -1461,6 +1656,22 @@
         ws.onmessage = (ev) => {
           try {
             const pkt = JSON.parse(ev.data);
+            if (pkt && pkt.type === "message_action") {
+              const targetId = String(pkt.messageId || "");
+              if (pkt.action === "delete_both") {
+                state.messages = state.messages.filter((m) => String(m.id) !== targetId);
+              } else {
+                state.messages = state.messages.map((m) =>
+                  String(m.id) === targetId
+                    ? { ...m, starred: Boolean(pkt.starred), pinned: Boolean(pkt.pinned) }
+                    : m
+                );
+              }
+              saveState();
+              renderView();
+              return;
+            }
+
             if (pkt && pkt.type === "message_status") {
               const targetId = String(pkt.messageId || pkt.whatsappMessageId || pkt.id || "");
               const waId = pkt.whatsappMessageId ? String(pkt.whatsappMessageId) : "";
@@ -1566,7 +1777,11 @@
                 <div class="item-row">
                   <div class="row-top">
                     <strong>${escapeHtml(c.name)}</strong>
-                    <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="copyText(${JSON.stringify(c.target)})">${escapeHtml(tr("copy"))}</button>
+                    <div class="row-actions">
+                      <button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectMessageToContact(${JSON.stringify(c.target)})">${escapeHtml(tr("msgActionBtn"))}</button>
+                      <button type="button" class="btn-blue" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectCallToContact(${JSON.stringify(c.target)},'audio')">${escapeHtml(tr("callActionBtn"))}</button>
+                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(c.target)})">${escapeHtml(tr("copy"))}</button>
+                    </div>
                   </div>
                   <div class="muted selectable-text">${escapeHtml(c.target)}</div>
                 </div>
@@ -1730,6 +1945,8 @@
 
       if (state.activeTab === "subscription") {
         const tNames = pack.tierNames || I18N.ar.tierNames;
+        const tCaps = pack.tierCaptions || I18N.ar.tierCaptions;
+        const tDescs = pack.tierDescs || I18N.ar.tierDescs;
         const issuedNum = state.activeCard && (state.activeCard.cardNumber || state.activeCard.fullCardId || state.activeCard.digits8);
         view.innerHTML = `
           <div class="card">
@@ -1756,11 +1973,15 @@
             `}
 
             <strong>${escapeHtml(tr("selectTierLabel"))}</strong>
-            <div class="grid-3">
+            <div class="grid-2">
               ${Object.values(TIER_SPECS).map((t) => `
                 <button type="button" class="tier-box ${state.selectedTier === t.id ? "active" : ""}" onclick="state.selectedTier='${t.id}';renderView();">
-                  <strong>${escapeHtml(tNames[t.id] || t.id)}</strong>
-                  <span class="badge">${escapeHtml(t.price)}</span>
+                  <div class="tier-caption">${escapeHtml(tCaps[t.id] || "")}</div>
+                  <div class="row-top">
+                    <strong>${escapeHtml(tNames[t.id] || t.id)}</strong>
+                    <span class="badge">${escapeHtml(t.price)}</span>
+                  </div>
+                  <div class="tier-desc">${escapeHtml(tDescs[t.id] || "")}</div>
                 </button>
               `).join("")}
             </div>
@@ -1773,21 +1994,20 @@
             </div>
 
             <div class="grid-2">
-              <select id="otpChannelSelect">
-                <option value="whatsapp">${escapeHtml(tr("channelSocial"))}</option>
-                <option value="sms">${escapeHtml(tr("channelSms"))}</option>
-                <option value="email">${escapeHtml(tr("channelEmail"))}</option>
-                <option value="voice">${escapeHtml(tr("channelVoice"))}</option>
+              <select id="otpChannelSelect" onchange="state.pendingOtpChannel=this.value;">
+                <option value="social" ${state.pendingOtpChannel === "social" ? "selected" : ""}>${escapeHtml(tr("channelSocial"))}</option>
+                <option value="email" ${state.pendingOtpChannel === "email" ? "selected" : ""}>${escapeHtml(tr("channelEmail"))}</option>
+                <option value="sms" ${state.pendingOtpChannel === "sms" ? "selected" : ""}>${escapeHtml(tr("channelSms"))}</option>
+                <option value="voice" ${state.pendingOtpChannel === "voice" ? "selected" : ""}>${escapeHtml(tr("channelVoice"))}</option>
               </select>
               <input id="otpTargetInput" type="text" value="${escapeHtml(state.pendingOtpTarget)}" placeholder="${escapeHtml(tr("targetChannelPh"))}" />
             </div>
 
             <button type="button" class="btn-blue" onclick="dispatchVerificationOtp()">${escapeHtml(tr("sendOtpBtn"))}</button>
 
-            ${state.otpDeliveryNote ? `
-              <div class="otp-banner">
-                <span class="muted" style="color:var(--text);font-weight:700;">${escapeHtml(state.otpDeliveryNote)}</span>
-                ${state.pendingOtpCode ? `<button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;align-self:flex-start;" onclick="document.getElementById('otpVerifyInput').value='${escapeHtml(state.pendingOtpCode)}';">${escapeHtml(state.pendingOtpCode)}</button>` : ""}
+            ${state.otpStatusMessage ? `
+              <div class="status-banner" style="${state.otpStatusIsError ? "border-color:var(--danger);background:var(--danger-soft);" : ""}">
+                <span class="muted" style="color:var(--text);font-weight:700;">${escapeHtml(state.otpStatusMessage)}</span>
               </div>
             ` : ""}
 
@@ -1811,7 +2031,7 @@
               <button type="button" class="${state.callKind === "audio" ? "btn-primary" : "btn-secondary"}" onclick="state.callKind='audio';renderView();">${PHONE_SVG} <span>${escapeHtml(tr("voiceCallBtn"))}</span></button>
               <button type="button" class="${state.callKind === "video" ? "btn-primary" : "btn-secondary"}" onclick="state.callKind='video';renderView();">${VIDEO_SVG} <span>${escapeHtml(tr("videoCallBtn"))}</span></button>
             </div>
-            <input id="callTargetInp" type="text" placeholder="${escapeHtml(tr("cntTargetPh"))}" />
+            <input id="callTargetInp" type="text" value="${escapeHtml(state.activePeerTarget)}" placeholder="${escapeHtml(tr("cntTargetPh"))}" />
             <div style="display:flex;gap:8px;">
               <button type="button" class="btn-primary" onclick="startCall(state.callKind)">${escapeHtml(tr("startCallBtn"))}</button>
               <button type="button" class="btn-danger" onclick="endCall()">${escapeHtml(tr("endCallBtn"))}</button>
@@ -1978,7 +2198,7 @@
             </div>
             <div class="list-box">${renderMessagesList(aiList)}</div>
             <div class="composer-rect">
-              <textarea id="aiBox" class="rect-box" placeholder="${escapeHtml(tr("aiPh"))}"></textarea>
+              <textarea id="aiBox" class="rect-box" oninput="autoGrowTextarea(this)" placeholder="${escapeHtml(tr("aiPh"))}"></textarea>
               <div class="composer-toolbar">
                 <span class="muted">AI</span>
                 <button type="button" class="btn-primary" onclick="const inp=document.getElementById('aiBox');const q=inp.value.trim();if(!q)return;const pts=q.split(/[.،؟!\\n]+/).map(s=>s.trim()).filter(Boolean).map((s,i)=>(i+1)+'. '+s).join('\\n');state.messages.push({id:'ai-'+Date.now(),threadId:'ai',sender:tr('aiTitle'),text:pts||q,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});inp.value='';saveState();renderView();">${escapeHtml(tr("sendBtn"))}</button>
@@ -1989,14 +2209,14 @@
         return;
       }
 
-      const dockSet = normalizeBottomTabs(state.bottomTabs);
-      const secondaryMods = ALL_MODULES.filter((id) => id !== "settings");
+      const dockTabs = normalizeBottomTabs(state.bottomTabs);
+      const safeSlotIdx = Math.max(0, Math.min(dockTabs.length - 1, Number(state.selectedDockSlotIdx) || 0));
 
       view.innerHTML = `
         <div class="card">
-          <div class="card-title"><span>${escapeHtml(tr("settingsModulesTitle"))}</span><span class="badge gold">${secondaryMods.length}</span></div>
+          <div class="card-title"><span>${escapeHtml(tr("settingsModulesTitle"))}</span><span class="badge gold">${ALL_MODULES.length}</span></div>
           <div class="module-grid">
-            ${secondaryMods.map((modId) => `
+            ${ALL_MODULES.map((modId) => `
               <button type="button" class="module-tile ${state.activeTab === modId ? "active" : ""}" onclick="openSection('${modId}')">
                 ${escapeHtml(tabLabel(modId))}
               </button>
@@ -2007,13 +2227,21 @@
         <div class="card">
           <div class="card-title">
             <span>${escapeHtml(tr("dockCustomTitle"))}</span>
-            <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="state.bottomTabs=[...DEFAULT_BOTTOM_TABS];saveState();syncPreferencesToServer();renderDock();renderView();">${escapeHtml(tr("resetDockBtn"))}</button>
+            <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="state.bottomTabs=[...DEFAULT_BOTTOM_TABS];state.selectedDockSlotIdx=1;saveState();syncPreferencesToServer();renderDock();renderView();">${escapeHtml(tr("resetDockBtn"))}</button>
           </div>
           <div class="muted">${escapeHtml(tr("dockCustomDesc"))}</div>
+          <div class="muted"><strong>${escapeHtml(tr("slotToReplaceLabel"))}</strong></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${secondaryMods.map((modId) => {
-              const pinned = dockSet.includes(modId);
-              return `<button type="button" class="chip-toggle ${pinned ? "active" : ""}" onclick="toggleBottomTab('${modId}')">${escapeHtml(tabLabel(modId))} ${pinned ? "↓" : ""}</button>`;
+            ${dockTabs.map((slotMod, idx) => `
+              <button type="button" class="chip-toggle ${safeSlotIdx === idx ? "active" : ""}" onclick="state.selectedDockSlotIdx=${idx};renderView();">
+                #${idx + 1}: ${escapeHtml(tabLabel(slotMod))}
+              </button>
+            `).join("")}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${ALL_MODULES.map((modId) => {
+              const isCurrentInSlot = dockTabs[safeSlotIdx] === modId;
+              return `<button type="button" class="chip-toggle ${isCurrentInSlot ? "active" : ""}" onclick="assignModuleToDockSlot('${modId}')">${escapeHtml(tabLabel(modId))}</button>`;
             }).join("")}
           </div>
         </div>

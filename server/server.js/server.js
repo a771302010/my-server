@@ -38,11 +38,11 @@ const store = {
 };
 
 const TIER_PREFIXES = {
-  TIER_1: "SN1",
-  TIER_2: "SN2",
-  TIER_2_5: "SN25",
-  TIER_5: "SN50",
-  TIER_10_VIP: "SNVIP"
+  TIER_1: "881",
+  TIER_2: "882",
+  TIER_2_5: "8825",
+  TIER_5: "885",
+  TIER_10_VIP: "888"
 };
 
 function normalizeTargetKey(raw = "") {
@@ -57,6 +57,32 @@ function normalizePhoneDigits(rawTarget = "") {
 function formatE164Phone(rawTarget = "") {
   const digits = normalizePhoneDigits(rawTarget);
   return digits ? `+${digits}` : "";
+}
+
+function buildTierCardNumber(tier = "TIER_1", countryCode = "YE") {
+  const cleanTier = TIER_PREFIXES[tier] ? tier : "TIER_1";
+  const prefix = TIER_PREFIXES[cleanTier];
+  const cc = String(countryCode || "YE").toUpperCase();
+
+  if (cleanTier === "TIER_10_VIP") {
+    const vipPatterns = ["77777", "88888", "99999", "70707", "80808", "90909"];
+    const picked = vipPatterns[crypto.randomInt(0, vipPatterns.length)];
+    return `${prefix}-${cc}-${picked}`;
+  }
+  if (cleanTier === "TIER_5") {
+    const mid = String(crypto.randomInt(1000, 9999));
+    return `${prefix}-${cc}-${mid}`;
+  }
+  if (cleanTier === "TIER_2_5") {
+    const seq = String(crypto.randomInt(1000, 9999));
+    return `${prefix}-${cc}-${seq}`;
+  }
+  if (cleanTier === "TIER_2") {
+    const seq = String(crypto.randomInt(10000, 99999));
+    return `${prefix}-${cc}-${seq}`;
+  }
+  const basicNum = String(crypto.randomInt(100000, 999999));
+  return `${prefix}-${cc}-${basicNum}`;
 }
 
 function linkMessageId(localId, externalId) {
@@ -125,7 +151,7 @@ async function sendEmailOtp({ to, code, subscriberName, tier }) {
         from: fromEmail,
         to: [cleanEmail],
         subject: `رمز التحقق لمنظومة سَنَد (SANAD): ${code}`,
-        html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.7"><h3>منظومة سَنَد (SANAD)</h3><p>رمز التحقق الخاص بك هو: <strong style="font-size:20px">${code}</strong></p>${subscriberName ? `<p>المستفيد: ${subscriberName}</p>` : ""}${tier ? `<p>الفئة: ${tier}</p>` : ""}</div>`
+        html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.7"><h3>منظومة سَنَد الذكية الرقمية</h3><p>رمز التحقق الخاص بك هو: <strong style="font-size:20px">${code}</strong></p>${subscriberName ? `<p>المستفيد: ${subscriberName}</p>` : ""}${tier ? `<p>الفئة: ${tier}</p>` : ""}</div>`
       })
     });
     const data = await resp.json().catch(() => ({}));
@@ -186,7 +212,7 @@ async function sendSocialOtp({ to, code, subscriberName, tier }) {
         type: "text",
         text: {
           preview_url: false,
-          body: `رمز التحقق الخاص بمنظومة سَنَد (SANAD): ${code}${subscriberName ? ` | المستفيد: ${subscriberName}` : ""}${tier ? ` | الفئة: ${tier}` : ""}`
+          body: `رمز التحقق الخاص بمنظومة سَنَد الذكية الرقمية: ${code}${subscriberName ? ` | المستفيد: ${subscriberName}` : ""}${tier ? ` | الفئة: ${tier}` : ""}`
         }
       };
 
@@ -261,7 +287,7 @@ async function sendSmsOtp({ to, code, subscriberName }) {
   const fromNumber = process.env.TWILIO_FROM_NUMBER;
   const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
 
-  const messageBody = `رمز التحقق لمنظومة سَنَد (SANAD): ${code}${subscriberName ? ` - ${subscriberName}` : ""}`;
+  const messageBody = `رمز التحقق لمنظومة سَنَد الذكية الرقمية: ${code}${subscriberName ? ` - ${subscriberName}` : ""}`;
 
   if (accountSid && authToken && e164To && (fromNumber || messagingServiceSid)) {
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`;
@@ -530,7 +556,7 @@ const server = http.createServer(async (req, res) => {
       store.otps.set(key, {
         code,
         target,
-        channel: body.channel || "email",
+        channel: body.channel || "social",
         tier: body.tier || "TIER_1",
         countryCode: body.countryCode || "YE",
         subscriberName: body.subscriberName || "SANAD",
@@ -551,7 +577,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         delivered: Boolean(delivery.delivered),
         gatewayDelivered: Boolean(delivery.delivered),
-        channelUsed: delivery.channel || body.channel || "otp",
+        channelUsed: delivery.channel || body.channel || "social",
         deliveryDetail: delivery.delivered ? null : delivery.reason
       });
     } catch (err) {
@@ -575,18 +601,20 @@ const server = http.createServer(async (req, res) => {
 
       const tier = body.tier || pending.tier || "TIER_1";
       const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
-      const prefix = TIER_PREFIXES[tier] || "SN1";
-      const digits8 = String(crypto.randomInt(10000000, 99999999));
-      const fullCardId = `${prefix}-${countryCode}-${digits8}`;
+      const prefix = TIER_PREFIXES[tier] || "881";
+      const fullCardId = buildTierCardNumber(tier, countryCode);
+      const numberPart = fullCardId.split("-")[2] || String(crypto.randomInt(100000, 999999));
 
       const card = {
-        digits8,
+        digits8: numberPart,
         fullCardId,
         cardNumber: fullCardId,
+        prefix,
         tier,
         countryCode,
         holderName: body.subscriberName || pending.subscriberName || "SANAD",
         verifiedTarget: target,
+        welcomeMessage: "سَنَد — منظومة سَنَد الذكية الرقمية — نشكركم لانضمامكم",
         issuedAt: new Date().toISOString()
       };
 
@@ -595,9 +623,10 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, {
         ok: true,
-        digits8,
+        digits8: numberPart,
         fullCardId,
         cardNumber: fullCardId,
+        welcomeMessage: card.welcomeMessage,
         card
       });
     } catch (err) {

@@ -72,6 +72,11 @@
     }
     .muted { color: var(--muted); font-size: 13px; line-height: 1.55; }
     .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .warn-box {
+      background: rgba(185,28,28,.08); border: 1px solid rgba(185,28,28,.28);
+      border-radius: 10px; padding: 9px 11px; display: flex; justify-content: space-between;
+      align-items: center; gap: 8px; flex-wrap: wrap;
+    }
     .tier-card {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
       padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -346,6 +351,26 @@
       const obj = getActiveNumObj();
       if (!S.activeNum || !obj) return false;
       return obj.role !== "receive_only";
+    }
+
+    function goActivateCard() {
+      S.tab = "set";
+      S.setSection = "cards";
+      S.subOpen = true;
+      save();
+      render();
+    }
+
+    function renderActivationNotice() {
+      if (canSendOrCall()) return "";
+      const text = !S.activeNum
+        ? tr("لم يتم تفعيل بطاقة SANAD بعد؛ فعّل بطاقتك لتفعيل الإرسال والمكالمات.", "No active SANAD card yet; activate one to send messages and call.")
+        : tr("الرقم الحالي مخصص للاستقبال فقط؛ فعّل بطاقة SANAD للإرسال والمكالمات.", "Current line is receive-only; activate a SANAD card to send and call.");
+      return `
+        <div class="warn-box">
+          <span class="muted" style="color:var(--err);font-weight:700;">${esc(text)}</span>
+          <button type="button" class="pri mini" onclick="goActivateCard()">${esc(tr("تفعيل البطاقة", "Activate Card"))}</button>
+        </div>`;
     }
 
     async function sendEmailActivationCode() {
@@ -656,9 +681,9 @@
     }
 
     async function pushMessage(ch, text, audioUrl = "", attachName = "", attachUrl = "") {
-      if (!S.activeNum) return tip(tr("فعّل اشتراكك أولاً من الإعدادات", "Activate your subscription in Settings first"));
-      if (!canSendOrCall()) {
-        return tip(tr("أرقام شركات الاتصالات مخصصة للاستقبال فقط (قنوات ومجموعات)", "Carrier numbers are receive-only (channels & groups)"));
+      if (!S.activeNum || !canSendOrCall()) {
+        goActivateCard();
+        return tip(tr("فعّل بطاقة SANAD أولاً لإرسال الرسائل والمكالمات", "Activate a SANAD card first to send and call"));
       }
       const cleanText = String(text || "").trim();
       if (!cleanText && !audioUrl && !attachUrl) return;
@@ -710,7 +735,8 @@
 
     function triggerAttach(ch) {
       if (!canSendOrCall()) {
-        return tip(tr("أرقام شركات الاتصالات مخصصة للاستقبال فقط", "Carrier numbers are receive-only"));
+        goActivateCard();
+        return tip(tr("فعّل بطاقة SANAD أولاً لإرسال المرفقات", "Activate a SANAD card first to attach files"));
       }
       if (ch === "dm" && !isValid88Format(S.peer88)) {
         return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Enter a valid 88 SANAD number"));
@@ -753,7 +779,8 @@
         return;
       }
       if (!canSendOrCall()) {
-        return tip(tr("أرقام شركات الاتصالات مخصصة للاستقبال فقط", "Carrier numbers are receive-only"));
+        goActivateCard();
+        return tip(tr("فعّل بطاقة SANAD أولاً لتسجيل الرسائل الصوتية", "Activate a SANAD card first for voice notes"));
       }
       if (ch === "dm" && !isValid88Format(S.peer88)) {
         return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Enter a valid 88 SANAD number"));
@@ -803,6 +830,7 @@
 
     async function startCall(mode, kind = "audio", customTarget = "") {
       if (!canSendOrCall()) {
+        goActivateCard();
         return tip(tr("فعّل بطاقة SANAD أولاً لإجراء المكالمات", "Activate a SANAD card first to call"));
       }
       const rawTarget = customTarget || (mode === "direct" ? String(S.peer88 || "").trim() : S.activeClosedRoom);
@@ -1002,6 +1030,7 @@
           const activeOk = isValid88Format(cleanPeer);
           v.innerHTML = `
             <div class="card">
+              ${renderActivationNotice()}
               <div class="row">
                 <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=cleanSanadCode(this.value);save();renderTop();" onblur="if(isValid88Format(S.peer88)){verifyOrRegisterPeer88(S.peer88).then(()=>render());}" placeholder="${esc(tr("أدخل رقم 88 المفعّل", "Enter 88 SANAD number"))}" style="flex:1;" />
                 <button type="button" class="sec" onclick="pickAndActivateFromPhoneContacts()">${esc(tr("من الأسماء", "Contacts"))}</button>
@@ -1028,6 +1057,7 @@
           const showVideo = Boolean(S.call.active && S.call.kind === "video");
           v.innerHTML = `
             <div class="card">
+              ${renderActivationNotice()}
               <div class="row">
                 <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=cleanSanadCode(this.value);save();" placeholder="${esc(tr("رقم 88 للاتصال", "88 target number"))}" style="flex:1;" />
                 <button type="button" class="sec" onclick="pickAndActivateFromPhoneContacts()">${esc(tr("من الأسماء", "Contacts"))}</button>
@@ -1058,6 +1088,7 @@
           const list = unlocked ? S.msgs.filter((m) => m.ch === "room" && m.room === S.activeClosedRoom) : [];
           v.innerHTML = `
             <div class="card">
+              ${renderActivationNotice()}
               <div class="row">
                 <input id="rmCodeInp" type="text" value="${esc(S.activeClosedRoom)}" placeholder="${esc(tr("كود الغرفة المغلقة", "Closed room code"))}" style="flex:1;" />
                 <input id="rmSecInp" type="password" value="${esc(S.roomUnlockCode)}" placeholder="${esc(tr("رمز الدخول", "Passkey"))}" style="flex:1;" />

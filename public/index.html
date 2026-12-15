@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SANAD — المنظومة الرقمية الذكية الموحدة</title>
+  <title>SANAD — منظومة سَنَد الذكية الرقمية</title>
   <style>
     :root {
       --bg: #eef4f7;
@@ -187,23 +187,23 @@
     .touch-dock-wrap {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
       background: var(--surface); border-top: 1px solid var(--border);
-      padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+      padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
     }
     .touch-dock {
       max-width: 820px; margin: 0 auto;
-      display: flex; align-items: stretch; justify-content: space-between; gap: 6px;
+      display: flex; align-items: stretch; justify-content: space-between; gap: 4px;
     }
     .tab-btn {
-      position: relative; flex: 1 1 0; min-width: 0; padding: 8px 4px; border-radius: 12px;
+      position: relative; flex: 1 1 0; min-width: 0; padding: 7px 3px; border-radius: 11px;
       background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-      font-size: 12px; font-weight: 800; text-align: center;
+      font-size: 11px; font-weight: 800; text-align: center;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
     }
     .tab-btn.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
     .notif-badge {
-      position: absolute; top: -4px; inset-inline-end: 4px;
-      min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+      position: absolute; top: -4px; inset-inline-end: 3px;
+      min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
       background: var(--danger); color: #ffffff; font-size: 10px; font-weight: 800;
       display: inline-flex; align-items: center; justify-content: center;
     }
@@ -225,6 +225,10 @@
       background: linear-gradient(135deg, #0b3948 0%, #116472 100%);
       color: #ffffff; border-radius: 16px; padding: 16px;
       display: flex; flex-direction: column; gap: 8px;
+    }
+    .card-vault.vip-vault {
+      background: linear-gradient(135deg, #2b1d07 0%, #6b4910 55%, #193746 100%);
+      border: 1.5px solid var(--gold);
     }
     .card-digits {
       font-family: monospace; font-size: 20px; font-weight: 900; letter-spacing: 2px;
@@ -326,11 +330,11 @@
     ];
 
     const TIER_SPECS = {
-      TIER_1:      { id: "TIER_1",      price: "$1",      prefix: "SN1",   roomCap: 50 },
-      TIER_2:      { id: "TIER_2",      price: "$2",      prefix: "SN2",   roomCap: 150 },
-      TIER_2_5:    { id: "TIER_2_5",    price: "$2.5",    prefix: "SN25",  roomCap: 250 },
-      TIER_5:      { id: "TIER_5",      price: "$5",      prefix: "SN50",  roomCap: 500 },
-      TIER_10_VIP: { id: "TIER_10_VIP", price: "$10 VIP", prefix: "SNVIP", roomCap: 1000 }
+      TIER_1:      { id: "TIER_1",      price: "$1",      prefix: "881",  roomCap: 50 },
+      TIER_2:      { id: "TIER_2",      price: "$2",      prefix: "882",  roomCap: 150 },
+      TIER_2_5:    { id: "TIER_2_5",    price: "$2.5",    prefix: "8825", roomCap: 250 },
+      TIER_5:      { id: "TIER_5",      price: "$5",      prefix: "885",  roomCap: 500 },
+      TIER_10_VIP: { id: "TIER_10_VIP", price: "$10 VIP", prefix: "888",  roomCap: 1000 }
     };
 
     const ALL_MODULES = [
@@ -369,48 +373,49 @@
         copy: "نسخ", copied: "تم النسخ", saved: "تم الحفظ", empty: "لا توجد بيانات مسجلة بعد",
         backSettings: "الإعدادات",
         tabs: {
-          messages: "الرسائل", contacts: "جهات الاتصال", closed_rooms: "الغرف المغلقة", business: "الأعمال", settings: "الإعدادات",
-          accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "إصدار البطاقة", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
+          messages: "الرسائل", contacts: "الجهات", closed_rooms: "الغرف", business: "الأعمال", settings: "الإعدادات",
+          accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "البطائق", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
         },
         msgPlaceholder: "اكتب رسالتك هنا (تتمدد تلقائياً مع النص)...", sendBtn: "إرسال",
         voiceRecStart: "جاري التسجيل الصوتي...", voiceRecReady: "تم تجهيز المقطع الصوتي", voiceRecErr: "تعذر الوصول للميكروفون",
-        contactsTitle: "جهات الاتصال (محلياً على جهازك)",
-        contactsDesc: "الأسماء والجهات تبقى محفوظة على جهازك فقط؛ يمكنك بدء مراسلة أو اتصال مباشر منها دون تخزين دفتر أسماء عام في السيرفر.",
+        contactsTitle: "جهات الاتصال (محلياً على الجوال)",
+        contactsDesc: "الحفظ الافتراضي في جوالك؛ يمكنك النسخ أو الحفظ أو بدء المراسلة والاتصال مباشرة. (التخزين السحابي اختياري برسوم مستقلة).",
         cntNamePh: "الاسم", cntTargetPh: "رقم الهاتف / البريد / رقم البطاقة", cntSaveBtn: "حفظ في الجوال", cntImportBtn: "استيراد من الجوال",
         msgActionBtn: "مراسلة", callActionBtn: "اتصال",
 
-        cardGateTitle: "إصدار البطاقة وتفعيل التحقق عبر السيرفر",
-        cardGateDesc: "يتم طلب توليد رمز التحقق من السيرفر حسب القناة المختارة (البريد الإلكتروني أو التواصل الاجتماعي أو الرسائل أو الاتصال الصوتي) دون توليد محلي داخل الصفحة.",
-        selectTierLabel: "1. اختر الفئة واطّلع على مزايا كل شريحة قبل التفعيل",
+        cardGateTitle: "إصدار البطائق الرقمية وتفعيل التحقق عبر السيرفر",
+        cardGateDesc: "يُطلب توليد الرمز من السيرفر عبر التواصل الاجتماعي أو البريد الإلكتروني أو SMS أو الاتصال الصوتي، ثم تُصدر بطاقة منظومة سَنَد الذكية الرقمية الرسمية.",
+        welcomeCardBanner: "سَنَد — منظومة سَنَد الذكية الرقمية — نشكركم لانضمامكم",
+        selectTierLabel: "1. اختر الفئة واطّلع على الأرقام المميزة والمزايا قبل التفعيل",
         tierCaptions: {
-          TIER_1: "بداية سريعة للأفراد والمراسلة الأساسية",
-          TIER_2: "توسيع للغرف والمجموعات والمستندات",
-          TIER_2_5: "مناسب للأعمال والفرق وسعة 250 عضواً",
-          TIER_5: "سعة موسّعة حتى 500 عضو وأولوية تشغيل",
-          TIER_10_VIP: "خدمة VIP متكاملة: أعلى سعة (1000) وأولوية قصوى ومزايا كاملة"
+          TIER_1: "الأساسية ($1) • رقم بداية 881",
+          TIER_2: "القياسية ($2) • رقم بداية 882",
+          TIER_2_5: "الأعمال ($2.5) • رقم بداية 8825",
+          TIER_5: "المتقدمة ($5) • رقم مميز بداية 885",
+          TIER_10_VIP: "كبار الشخصيات ($10 VIP) • أرقام ذهبية/فضية بداية 888"
         },
         tierDescs: {
-          TIER_1: "بطاقة أساسية للتراسل والملف الشخصي (سعة الغرف حتى 50).",
-          TIER_2: "إدارة أوسع للرسائل والمستندات وسعة غرف حتى 150.",
-          TIER_2_5: "توازن عملي للأعمال والفرق وسعة غرف حتى 250.",
-          TIER_5: "إمكانات متقدمة وسعة غرف حتى 500.",
-          TIER_10_VIP: "شريحة كبار الشخصيات (VIP): سعة حتى 1000، وصول كامل للأدوات، وأولوية دعم."
+          TIER_1: "بطاقة رقمية أساسية وسعة غرف حتى 50 وحفظ محلي على الجوال.",
+          TIER_2: "رقم بداية 882 وسعة غرف حتى 150 وإدارة مستندات أوسع.",
+          TIER_2_5: "رقم بداية 8825 وسعة غرف حتى 250 مناسب للفرق والأعمال.",
+          TIER_5: "رقم مميز بداية 885 وسعة غرف حتى 500 وأولوية تشغيل.",
+          TIER_10_VIP: "أرقام VIP ذهبية/فضية بداية 888، سعة حتى 1000، وصول كامل ومزايا خاصة."
         },
         subscriberNamePh: "الاسم الكامل أو اسم الجهة",
         targetChannelPh: "البريد الإلكتروني أو رقم الجوال مع رمز الدولة",
-        channelEmail: "عبر البريد الإلكتروني",
         channelSocial: "عبر التواصل الاجتماعي",
-        channelSms: "عبر الرسائل النصية",
+        channelEmail: "عبر البريد الإلكتروني",
+        channelSms: "عبر الرسائل النصية (SMS)",
         channelVoice: "عبر الاتصال الصوتي",
         sendOtpBtn: "2. طلب إرسال رمز التحقق من السيرفر",
         otpInputPh: "أدخل رمز التحقق الواصل إليك",
         verifyIssueBtn: "3. تأكيد الرمز وإصدار البطاقة من السيرفر",
-        otpDispatchedOk: "تم إرسال طلب التحقق عبر السيرفر بنجاح إلى",
-        otpDispatchedWarn: "تم تسجيل طلب التحقق على السيرفر، وبوابة الإرسال الخارجية غير مفعّلة حالياً على السيرفر (",
-        otpFailedErr: "تعذر إرسال طلب التحقق من السيرفر؛ تحقق من الاتصال أو إعدادات السيرفر.",
-        verifyFailedErr: "تعذر تأكيد الرمز أو إصدار البطاقة من السيرفر؛ تأكد من صحة الرمز وصلاحيته.",
+        otpDispatchedOk: "تم إرسال رمز التحقق عبر السيرفر بنجاح إلى",
+        otpDispatchedWarn: "تم تسجيل الطلب على السيرفر، وبوابة الإرسال الخارجية تحتاج إلى ضبط/تفعيل على السيرفر (",
+        otpFailedErr: "تعذر الوصول إلى السيرفر لإرسال طلب التحقق؛ تأكد من اتصال السيرفر.",
+        verifyFailedErr: "تعذر تأكيد الرمز أو إصدار البطاقة من السيرفر؛ تأكد من الرمز المدخل وصلاحيته.",
         externalSentNotice: "تم الإرسال عبر قناة التواصل المرتبطة",
-        lockedCardHint: "البطاقة مقفلة: اطلب رمز التحقق وأكّده ليُصدر السيرفر رقم بطاقتك",
+        lockedCardHint: "البطاقة مقفلة: اطلب رمز التحقق وأكّده ليُصدر السيرفر بطاقة سَنَد الرقمية",
         resetSystemBtn: "تصفير جميع الأرقام والبيانات", resetDone: "تم تصفير المنظومة بالكامل",
 
         dockCustomTitle: "تخصيص الشريط السفلي (تبديل أي تبويب بأي قسم)",
@@ -422,7 +427,7 @@
         pingServerBtn: "قياس سرعة السيرفرات",
 
         docTitle: "التوثيق والحسابات الإلكترونية المتقدمة",
-        docLegalNote: "الحفظ الافتراضي داخل جهاز المستخدم؛ المنظومة أداة توثيق ومحاسبة إلكترونية وليست وسيطاً مالياً يحتجز الأموال.",
+        docLegalNote: "الحفظ الافتراضي داخل جهاز المستخدم (والخزن السحابي اختياري برسوم مستقلة)؛ المنظومة أداة توثيق ومحاسبة إلكترونية.",
         aiSmartFillPh: "إدخال ذكي: مثال فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150",
         aiSmartFillBtn: "إدخال تلقائي ذكي",
         docAmountPh: "المبلغ", docPartyPh: "اسم العميل أو الجهة", docNotePh: "البيان / الحركة / شرط التسليم", issueDocBtn: "إصدار وتوثيق المستند",
@@ -485,44 +490,45 @@
         backSettings: "Settings",
         tabs: {
           messages: "Messages", contacts: "Contacts", closed_rooms: "Rooms", business: "Business", settings: "Settings",
-          accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Card Issue", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
+          accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Cards", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
         },
         msgPlaceholder: "Write your message (expands automatically)...", sendBtn: "Send",
         voiceRecStart: "Recording audio...", voiceRecReady: "Audio ready", voiceRecErr: "Microphone unavailable",
-        contactsTitle: "Contacts (Local Device Storage)",
-        contactsDesc: "Contacts stay on your device only; start a message or call directly without storing a central directory on the server.",
-        cntNamePh: "Contact Name", cntTargetPh: "Phone / Email / Card Number", cntSaveBtn: "Save to Device", cntImportBtn: "Import from Phone",
+        contactsTitle: "Contacts (Local Phone Storage)",
+        contactsDesc: "Stored on your phone by default; copy, save, or start a message or call directly. (Cloud storage is an optional paid add-on).",
+        cntNamePh: "Contact Name", cntTargetPh: "Phone / Email / Card Number", cntSaveBtn: "Save to Phone", cntImportBtn: "Import from Phone",
         msgActionBtn: "Message", callActionBtn: "Call",
 
-        cardGateTitle: "Card Issue & Server Verification",
-        cardGateDesc: "Verification requests are sent to the server via your selected channel without generating local fallback codes in the browser.",
-        selectTierLabel: "1. Choose Tier & Review Benefits Before Activation",
+        cardGateTitle: "Digital Cards & Server Verification",
+        cardGateDesc: "Request verification via social channel, email, SMS, or voice call, then receive your official SANAD digital card.",
+        welcomeCardBanner: "SANAD — Sanad Smart Digital System — Thank you for joining us",
+        selectTierLabel: "1. Choose Tier & Review Special Number Prefix Before Activation",
         tierCaptions: {
-          TIER_1: "Starter tier for personal messaging",
-          TIER_2: "Expanded tier for rooms & records",
-          TIER_2_5: "Balanced business tier up to 250 members",
-          TIER_5: "Higher capacity up to 500 members",
-          TIER_10_VIP: "VIP Tier: up to 1000 capacity, full suite & priority"
+          TIER_1: "Basic ($1) • Prefix 881",
+          TIER_2: "Standard ($2) • Prefix 882",
+          TIER_2_5: "Business ($2.5) • Prefix 8825",
+          TIER_5: "Pro ($5) • Special Prefix 885",
+          TIER_10_VIP: "VIP ($10 VIP) • Gold/Silver Prefix 888"
         },
         tierDescs: {
-          TIER_1: "Essential card for messaging & profile (rooms up to 50).",
-          TIER_2: "Broader messaging, records & rooms up to 150.",
-          TIER_2_5: "Practical business tier with rooms up to 250.",
-          TIER_5: "Expanded capabilities with rooms up to 500.",
-          TIER_10_VIP: "VIP tier: up to 1000 capacity, full modules & priority support."
+          TIER_1: "Essential card with rooms up to 50 and local phone storage.",
+          TIER_2: "Prefix 882 with rooms up to 150 and broader records.",
+          TIER_2_5: "Prefix 8825 with rooms up to 250 for teams & business.",
+          TIER_5: "Special prefix 885 with rooms up to 500 and priority.",
+          TIER_10_VIP: "VIP gold/silver prefix 888, up to 1000 capacity, full suite & priority."
         },
         subscriberNamePh: "Full Name or Entity",
         targetChannelPh: "Email or Mobile Number with country code",
-        channelEmail: "Via Email",
         channelSocial: "Via Social Channel",
+        channelEmail: "Via Email",
         channelSms: "Via SMS",
         channelVoice: "Via Voice Call",
         sendOtpBtn: "2. Request Verification Code from Server",
         otpInputPh: "Enter received verification code",
         verifyIssueBtn: "3. Verify Code & Issue Card from Server",
         otpDispatchedOk: "Verification request dispatched by server to",
-        otpDispatchedWarn: "Verification request logged on server; external gateway is not enabled on server (",
-        otpFailedErr: "Could not send verification request via server.",
+        otpDispatchedWarn: "Request logged on server; external gateway needs configuration on server (",
+        otpFailedErr: "Could not reach server to dispatch verification request.",
         verifyFailedErr: "Code verification or server card issuance failed.",
         externalSentNotice: "Dispatched via linked channel",
         lockedCardHint: "Card Locked: Request & verify OTP for server card issuance",
@@ -534,7 +540,7 @@
         resetDockBtn: "Reset Default Bar",
 
         serverTitle: "Server Nodes & Latency", pingServerBtn: "Test Latency",
-        docTitle: "Advanced Documentation & Electronic Ledger", docLegalNote: "Default local storage; electronic documentation & accounting tool only.",
+        docTitle: "Advanced Documentation & Electronic Ledger", docLegalNote: "Default local phone storage (optional paid cloud storage); electronic documentation & accounting tool only.",
         aiSmartFillPh: "Smart fill: e.g. Invoice 1200, Receipt 400, Payment 150", aiSmartFillBtn: "Smart Auto-Fill",
         docAmountPh: "Amount", docPartyPh: "Client or Counterparty", docNotePh: "Description / Movement / Terms", issueDocBtn: "Issue & Lock Document",
         approveBtn: "Approve", payBtn: "Pay", creditBtn: "Credit/Return", refundBtn: "Refund",
@@ -936,25 +942,25 @@
         return;
       }
 
-      const fullCardId = String(serverRes.cardNumber || serverRes.fullCardId || `${tierSpec.prefix}-${state.countryCode}-${serverRes.digits8}`);
-      const match8 = fullCardId.match(/(\d{8})$/);
-      const cardDisplay = serverRes.digits8 ? String(serverRes.digits8) : (match8 ? match8[1] : fullCardId);
+      const fullCardId = String(serverRes.cardNumber || serverRes.fullCardId || `${tierSpec.prefix}-${state.countryCode}-${serverRes.digits8 || ""}`);
+      const cardDisplay = fullCardId;
 
       state.activeCard = {
-        digits8: cardDisplay,
+        digits8: serverRes.digits8 || fullCardId,
         fullCardId,
         cardNumber: fullCardId,
         tier: state.selectedTier,
         countryCode: state.countryCode,
         holderName,
-        verifiedTarget: state.pendingOtpTarget
+        verifiedTarget: state.pendingOtpTarget,
+        welcomeMessage: serverRes.welcomeMessage || tr("welcomeCardBanner")
       };
       state.otpStatusMessage = "";
       state.otpStatusIsError = false;
       saveContactLocal(holderName, fullCardId);
       saveState();
       renderView();
-      showToast(fullCardId);
+      showToast(`${tr("welcomeCardBanner")} • ${cardDisplay}`);
     }
 
     function saveContactLocal(name, target) {
@@ -1293,11 +1299,13 @@
         const consumed = m.oneTime && state.openedOneTimeIds.includes(m.id);
         const bodyText = consumed ? "[1x]" : m.text;
         const isMenuOpen = String(state.activeMenuMsgId) === String(m.id);
+        const savedPeer = state.contacts.find((c) => c.target === m.sender || c.name === m.sender || c.target === m.recipientPhone);
         return `
           <div class="item-row ${m.pinned ? "pinned-msg" : ""}" onclick="if(event.target.closest('button,audio,img,a'))return;state.activeMenuMsgId=(String(state.activeMenuMsgId)===${JSON.stringify(String(m.id))}?null:${JSON.stringify(String(m.id))});renderView();">
             <div class="row-top">
               <div>
-                <strong>${escapeHtml(m.sender || m.senderName || "SANAD")}</strong>
+                <strong>${escapeHtml(savedPeer ? savedPeer.name : (m.sender || m.senderName || "SANAD"))}</strong>
+                ${savedPeer ? `<span class="badge ok">${escapeHtml(tr(state.visibilityMode))}</span>` : ""}
                 ${m.pinned ? `<span class="badge gold">📌</span>` : ""}
                 ${m.starred ? `<span class="badge gold">★</span>` : ""}
                 ${renderDeliveryBadge(m)}
@@ -1584,7 +1592,7 @@
       state.diagReport = [
         { label: "الشبكة", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل" },
         { label: `الريسيفر (${primary.label})`, ok: serverReachable, detail: serverReachable ? "متصل وجاهز" : "وضع محلي / احتياطي" },
-        { label: "الحفظ المحلي", ok: true, detail: `${state.contacts.length} جهة اتصال • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
+        { label: "الحفظ على الجوال", ok: true, detail: `${state.contacts.length} جهة اتصال • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
       ];
       renderView();
     }
@@ -1739,10 +1747,16 @@
 
       if (state.activeTab === "messages") {
         const list = state.messages.filter((m) => (m.threadId || "general") === "general");
+        const activePeerObj = state.activePeerTarget
+          ? state.contacts.find((c) => c.target === state.activePeerTarget || c.name === state.activePeerTarget)
+          : null;
         view.innerHTML = `
           <div class="card">
             <div class="card-title">
-              <span>${escapeHtml(tabLabel("messages"))}</span>
+              <div>
+                <span>${escapeHtml(tabLabel("messages"))}</span>
+                ${state.activePeerTarget ? `<span class="badge">${escapeHtml(activePeerObj ? activePeerObj.name : state.activePeerTarget)} • ${escapeHtml(tr(state.visibilityMode))}</span>` : ""}
+              </div>
               <div style="display:flex;gap:6px;">
                 <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('calls');startCall('audio');">${PHONE_SVG}</button>
                 <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('calls');startCall('video');">${VIDEO_SVG}</button>
@@ -1948,6 +1962,7 @@
         const tCaps = pack.tierCaptions || I18N.ar.tierCaptions;
         const tDescs = pack.tierDescs || I18N.ar.tierDescs;
         const issuedNum = state.activeCard && (state.activeCard.cardNumber || state.activeCard.fullCardId || state.activeCard.digits8);
+        const isVipCard = state.activeCard && state.activeCard.tier === "TIER_10_VIP";
         view.innerHTML = `
           <div class="card">
             <div class="card-title">
@@ -1957,15 +1972,16 @@
             <div class="muted">${escapeHtml(tr("cardGateDesc"))}</div>
 
             ${issuedNum ? `
-              <div class="card-vault">
+              <div class="card-vault ${isVipCard ? "vip-vault" : ""}">
                 <div class="row-top">
                   <strong>${escapeHtml(state.activeCard.holderName)}</strong>
                   <span class="badge gold">${escapeHtml(tNames[state.activeCard.tier] || state.activeCard.tier)}</span>
                 </div>
+                <div style="font-size:13.5px;font-weight:800;">${escapeHtml(state.activeCard.welcomeMessage || tr("welcomeCardBanner"))}</div>
                 <div class="card-digits">${escapeHtml(issuedNum)}</div>
                 <div class="row-top">
                   <span style="font-size:12px;">${escapeHtml(state.activeCard.verifiedTarget || "")}</span>
-                  <button type="button" class="pill-btn" onclick="copyText(${JSON.stringify(issuedNum)})">${escapeHtml(tr("copy"))}</button>
+                  <button type="button" class="pill-btn" onclick="copyText(${JSON.stringify(state.activeCard.welcomeMessage + " — " + issuedNum)})">${escapeHtml(tr("copy"))}</button>
                 </div>
               </div>
             ` : `

@@ -64,6 +64,10 @@ function ensureDirs() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     if (!fs.existsSync(RADIO_DIR)) fs.mkdirSync(RADIO_DIR, { recursive: true });
+    const playlistPath = path.join(RADIO_DIR, "playlist.json");
+    if (!fs.existsSync(playlistPath)) {
+      fs.writeFileSync(playlistPath, JSON.stringify({ tracks: [] }, null, 2), "utf8");
+    }
   } catch (err) {
     console.error("Directory init error:", err.message);
   }
@@ -187,9 +191,9 @@ function readRadioCatalog() {
     } catch (_) {}
   }
 
-  if (!tracks.length && fs.existsSync(RADIO_DIR)) {
+  if (fs.existsSync(RADIO_DIR)) {
     try {
-      tracks = fs
+      const diskTracks = fs
         .readdirSync(RADIO_DIR)
         .filter((f) => /\.(mp3|wav|ogg|m4a|webm)$/i.test(f))
         .sort()
@@ -198,6 +202,13 @@ function readRadioCatalog() {
           title: f.replace(/\.[^.]+$/, ""),
           url: `/radio/${encodeURIComponent(f)}`
         }));
+      const seenUrls = new Set(tracks.map((x) => x.url));
+      for (const dt of diskTracks) {
+        if (!seenUrls.has(dt.url)) {
+          tracks.push(dt);
+          seenUrls.add(dt.url);
+        }
+      }
     } catch (_) {}
   }
 
@@ -379,6 +390,22 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && pathname === "/api/radio/state") {
       return jsonRes(res, 200, { ok: true, radio: readRadioCatalog() });
+    }
+
+    if (req.method === "POST" && pathname === "/api/radio/state") {
+      const body = await readJson(req);
+      if (typeof body.live === "boolean") store.radioState.live = body.live;
+      if (body.activeIndex !== undefined) {
+        const idx = Number(body.activeIndex);
+        if (Number.isFinite(idx) && idx >= 0) {
+          store.radioState.activeIndex = Math.floor(idx);
+        }
+      }
+      store.radioState.updatedAt = new Date().toISOString();
+      saveStore();
+      const radio = readRadioCatalog();
+      broadcastAll({ type: "radio_state", radio });
+      return jsonRes(res, 200, { ok: true, radio });
     }
 
     if (req.method === "POST" && pathname === "/api/messages/send") {

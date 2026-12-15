@@ -23,12 +23,12 @@ const MIME_TYPES = {
   ".ico": "image/x-icon"
 };
 
-const TIER_PREFIXES = {
-  TIER_1: "881",
-  TIER_2: "882",
-  TIER_2_5: "8825",
-  TIER_5: "885",
-  TIER_10_VIP: "888"
+const TIER_CODES = {
+  TIER_1: "S1",
+  TIER_2: "S2",
+  TIER_2_5: "SB",
+  TIER_5: "SP",
+  TIER_10_VIP: "SV"
 };
 
 const store = {
@@ -42,7 +42,7 @@ const store = {
   preferences: {
     language: "ar",
     preferredTab: "messages",
-    customTabsOrder: ["messages", "calls", "contacts", "closed_rooms", "settings"]
+    customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"]
   },
   waDeliveryStatuses: new Map(),
   waMessageIdByLocalId: new Map(),
@@ -67,30 +67,30 @@ function generateSecureOtp() {
   return String(crypto.randomInt(100000, 999999));
 }
 
-function buildTierCardNumber(tier = "TIER_1", countryCode = "YE") {
-  const cleanTier = TIER_PREFIXES[tier] ? tier : "TIER_1";
-  const prefix = TIER_PREFIXES[cleanTier];
+function buildSanadProtocolCode(tier = "TIER_1", countryCode = "YE") {
+  const cleanTier = TIER_CODES[tier] ? tier : "TIER_1";
+  const tag = TIER_CODES[cleanTier];
   const cc = String(countryCode || "YE").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 2) || "YE";
 
   if (cleanTier === "TIER_10_VIP") {
-    const vipPatterns = ["77777", "88888", "99999", "70707", "80808", "90909"];
-    const picked = vipPatterns[crypto.randomInt(0, vipPatterns.length)];
-    return `${prefix}-${cc}-${picked}`;
+    const vipSeq = ["77777", "88888", "99999", "70707", "80808", "90909"];
+    const picked = vipSeq[crypto.randomInt(0, vipSeq.length)];
+    return `SND-${tag}-${cc}-${picked}`;
   }
   if (cleanTier === "TIER_5") {
-    const mid = String(crypto.randomInt(1000, 9999));
-    return `${prefix}-${cc}-${mid}`;
+    const mid = String(crypto.randomInt(100000, 999999));
+    return `SND-${tag}-${cc}-${mid}`;
   }
   if (cleanTier === "TIER_2_5") {
-    const seq = String(crypto.randomInt(1000, 9999));
-    return `${prefix}-${cc}-${seq}`;
+    const seq = String(crypto.randomInt(100000, 999999));
+    return `SND-${tag}-${cc}-${seq}`;
   }
   if (cleanTier === "TIER_2") {
-    const seq = String(crypto.randomInt(10000, 99999));
-    return `${prefix}-${cc}-${seq}`;
+    const seq = String(crypto.randomInt(100000, 999999));
+    return `SND-${tag}-${cc}-${seq}`;
   }
-  const basicNum = String(crypto.randomInt(100000, 999999));
-  return `${prefix}-${cc}-${basicNum}`;
+  const basicNum = String(crypto.randomInt(10000000, 99999999));
+  return `SND-${tag}-${cc}-${basicNum}`;
 }
 
 function getOrCreateRoom(roomId = "SANAD-MAIN") {
@@ -706,16 +706,16 @@ const server = http.createServer(async (req, res) => {
       const key = normalizeTargetKey(target);
       const tier = body.tier || "TIER_1";
       const countryCode = String(body.countryCode || "YE").toUpperCase();
-      const previewCardNumber = buildTierCardNumber(tier, countryCode);
+      const protocolCode = buildSanadProtocolCode(tier, countryCode);
 
       store.otps.set(key, {
         code,
         target,
-        channel: body.channel || "social",
+        channel: body.channel || "email",
         tier,
         countryCode,
-        previewCardNumber,
-        subscriberName: body.subscriberName || "SANAD",
+        protocolCode,
+        subscriberName: body.subscriberName || "سَنَد",
         attempts: 0,
         expiresAt: Date.now() + 15 * 60 * 1000
       });
@@ -732,11 +732,11 @@ const server = http.createServer(async (req, res) => {
 
       return sendJson(res, 200, {
         ok: true,
-        code,
-        previewCardNumber,
+        code: delivery.delivered ? undefined : code,
+        protocolCode,
         delivered: Boolean(delivery.delivered),
         gatewayDelivered: Boolean(delivery.delivered),
-        channelUsed: delivery.channel || body.channel || "social",
+        channelUsed: delivery.channel || body.channel || "email",
         deliveryDetail: delivery.delivered ? "dispatched" : delivery.reason,
         expiresInSec: 900
       });
@@ -774,31 +774,29 @@ const server = http.createServer(async (req, res) => {
 
       const tier = body.tier || pending.tier || "TIER_1";
       const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
-      const prefix = TIER_PREFIXES[tier] || "881";
-      const fullCardId = pending.previewCardNumber || buildTierCardNumber(tier, countryCode);
-      const numberPart = fullCardId.split("-")[2] || String(crypto.randomInt(100000, 999999));
+      const protocolCode = pending.protocolCode || buildSanadProtocolCode(tier, countryCode);
+      const codeTag = TIER_CODES[tier] || "S1";
 
       const card = {
-        digits8: numberPart,
-        fullCardId,
-        cardNumber: fullCardId,
-        prefix,
+        protocolCode,
+        cardNumber: protocolCode,
+        fullCardId: protocolCode,
+        codeTag,
         tier,
         countryCode,
-        holderName: body.subscriberName || pending.subscriberName || "SANAD",
-        verifiedTarget: target,
-        welcomeMessage: "سَنَد — منظومة سَنَد الذكية الرقمية — نشكركم لانضمامكم",
+        holderName: body.subscriberName || pending.subscriberName || "سَنَد",
+        welcomeMessage: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
         issuedAt: new Date().toISOString()
       };
 
       store.cards.set(key, card);
-      store.cards.set(fullCardId, card);
+      store.cards.set(protocolCode, card);
 
       return sendJson(res, 200, {
         ok: true,
-        digits8: numberPart,
-        fullCardId,
-        cardNumber: fullCardId,
+        protocolCode,
+        cardNumber: protocolCode,
+        fullCardId: protocolCode,
         welcomeMessage: card.welcomeMessage,
         card
       });
@@ -812,7 +810,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const msgId = String(body.id || body.messageId || `msg-${Date.now()}`);
       const threadId = String(body.threadId || "general");
-      const senderName = String(body.senderName || "SANAD");
+      const senderName = String(body.senderName || "سَنَد");
       const text = String(body.text || "");
       const phoneCandidate = String(body.recipientPhone || "").trim();
 

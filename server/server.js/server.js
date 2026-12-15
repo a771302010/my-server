@@ -1,3 +1,5 @@
+'use strict';
+
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -17,7 +19,7 @@ const DATA_FILE = path.join(DATA_DIR, "sanad-store.json");
 
 const ADMIN_ACCESS_KEY = String(
   process.env.SANAD_ADMIN_KEY || process.env.SANAD_ADMIN_RESET_KEY || "SANAD-ADMIN-2026"
-);
+).trim();
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -80,6 +82,13 @@ const store = {
   localIdByWaMessageId: new Map()
 };
 
+function timingSafeEqualStr(a, b) {
+  const bufA = Buffer.from(String(a || ""), "utf8");
+  const bufB = Buffer.from(String(b || ""), "utf8");
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function ensureStorageDirs() {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -118,7 +127,12 @@ function loadStoreFromDisk() {
     if (Array.isArray(raw.webhookEvents)) store.webhookEvents = raw.webhookEvents;
     if (Array.isArray(raw.adminAuditLogs)) store.adminAuditLogs = raw.adminAuditLogs;
     if (raw.radioState && typeof raw.radioState === "object") {
-      store.radioState = { ...store.radioState, ...raw.radioState };
+      store.radioState = {
+        ...store.radioState,
+        live: Boolean(raw.radioState.live),
+        activeIndex: Math.max(0, Number(raw.radioState.activeIndex) || 0),
+        updatedAt: raw.radioState.updatedAt || null
+      };
     }
     if (raw.preferences && typeof raw.preferences === "object") {
       store.preferences = {
@@ -198,7 +212,7 @@ function readRadioCatalog() {
 
   return {
     live: Boolean(store.radioState.live),
-    activeIndex: Number(store.radioState.activeIndex || 0),
+    activeIndex: Math.max(0, Number(store.radioState.activeIndex || 0)),
     updatedAt: store.radioState.updatedAt,
     playlistUrl: fs.existsSync(playlistPath) ? "/radio/playlist.json" : null,
     tracks,
@@ -223,6 +237,7 @@ function logAdminAction(action, details = {}) {
 function normalizeDigits(raw = "") {
   return String(raw || "")
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
     .trim();
 }
 
@@ -240,7 +255,6 @@ function formatE164Phone(rawTarget = "") {
   return digits ? `+${digits}` : "";
 }
 
-// رمز تحقق رباعي (4 أرقام) لمرة واحدة
 function generateSecureOtp() {
   return String(crypto.randomInt(1000, 10000));
 }
@@ -308,7 +322,7 @@ function upsertUnifiedContact({
 }
 
 function getOrCreateRoom(roomId = "SANAD-MAIN") {
-  const cleanId = String(roomId || "SANAD-MAIN").trim();
+  const cleanId = String(roomId || "SANAD-MAIN").trim() || "SANAD-MAIN";
   if (!store.activeRooms.has(cleanId)) {
     store.activeRooms.set(cleanId, {
       roomId: cleanId,
@@ -403,7 +417,7 @@ function isAuthorizedAdmin(req, parsedUrl) {
   const authHeader = String(req.headers["authorization"] || "").replace(/^Bearer\s+/i, "").trim();
   const queryKey = String(parsedUrl.searchParams.get("adminKey") || "").trim();
   const candidate = headerKey || authHeader || queryKey;
-  return Boolean(candidate && ADMIN_ACCESS_KEY && candidate === ADMIN_ACCESS_KEY);
+  return Boolean(candidate && ADMIN_ACCESS_KEY && timingSafeEqualStr(candidate, ADMIN_ACCESS_KEY));
 }
 
 function buildAdminAnalytics() {
@@ -1064,7 +1078,6 @@ async function sendVoiceCallOtp({ to, code }) {
   return { delivered: false, reason: "voice_gateway_not_configured" };
 }
 
-// أولوية البريد الإلكتروني لضمان وصول الرمز للمشترك بوضوح وموثوقية
 async function sendOtpAcrossChannels({ channel, target, phone, email, code, subscriberName, tier }) {
   const recipientEmail = String(email || (String(target || "").includes("@") ? String(target).trim() : "")).trim();
   const recipientPhone = String(phone || (!String(target || "").includes("@") ? String(target || "").trim() : "")).trim();
@@ -1176,7 +1189,12 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       if (typeof body.live === "boolean") store.radioState.live = body.live;
-      if (typeof body.activeIndex === "number") store.radioState.activeIndex = Math.max(0, body.activeIndex);
+      if (body.activeIndex !== undefined) {
+        const idxNum = Number(normalizeDigits(body.activeIndex));
+        if (Number.isFinite(idxNum) && idxNum >= 0) {
+          store.radioState.activeIndex = Math.floor(idxNum);
+        }
+      }
       store.radioState.updatedAt = new Date().toISOString();
       saveStoreToDisk();
       const radio = readRadioCatalog();
@@ -1922,7 +1940,7 @@ wss.on("connection", (ws) => {
 
     if (pkt.type === "register_sanad") {
       client.sanadId = pkt.sanadId ? String(pkt.sanadId).trim() : null;
-      if (pkt.role === "admin" && pkt.adminKey && pkt.adminKey === ADMIN_ACCESS_KEY) {
+      if (pkt.role === "admin" && pkt.adminKey && timingSafeEqualStr(pkt.adminKey, ADMIN_ACCESS_KEY)) {
         client.role = "admin";
       }
       if (pkt.roomId) {

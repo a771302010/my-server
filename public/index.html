@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>سَنَد — 88</title>
+  <title>SANAD</title>
   <style>
     :root {
       --bg: #eef2f7; --surface: #fff; --surface-2: #e4eaf2;
@@ -23,7 +23,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--bg); color: var(--text);
-      font-family: var(--font); font-size: 15px; padding-bottom: 76px;
+      font-family: var(--font); font-size: 15px; padding-bottom: 78px;
     }
     .wrap { max-width: 720px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .top {
@@ -31,7 +31,8 @@
       border-bottom: 1px solid var(--border); padding: 10px 14px;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
-    .pill { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-weight: 900; }
+    .brand { font-weight: 900; font-size: 18px; letter-spacing: .5px; color: var(--accent); }
+    .pill { background: var(--accent-soft); color: var(--accent); padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 13px; }
     .st { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
     .st.on { background: var(--ok-soft); color: var(--ok); }
     .card {
@@ -39,7 +40,7 @@
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
     }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
     input, select, button {
       font-family: var(--font); font-size: 14px; border-radius: 10px; min-height: 40px; padding: 8px 11px;
     }
@@ -50,10 +51,11 @@
     .err { background: rgba(185,28,28,.14); color: var(--err); }
     .muted { color: var(--muted); font-size: 13px; }
     .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
-    .list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+    .list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
     .led { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; color: #fff; font-weight: 900; }
     .on-btn { background: var(--green); }
     .off-btn { background: var(--red); }
+    audio { width: 100%; height: 34px; margin-top: 4px; }
     .dock {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
       background: var(--surface); border-top: 1px solid var(--border); padding: 6px 8px;
@@ -71,7 +73,8 @@
 <body>
   <div class="top">
     <div class="row">
-      <span class="pill" id="topNum">-</span>
+      <span class="brand">SANAD</span>
+      <span class="pill" id="topNum" style="display:none;"></span>
       <span class="st" id="topSt">...</span>
     </div>
     <div class="row">
@@ -84,7 +87,7 @@
   <div class="dock"><div class="dock-in" id="dock"></div></div>
 
   <script>
-    const KEY = "sanad_88_verified_v1";
+    const KEY = "sanad_v2_state";
     const TABS = [
       { id: "msg", ar: "الرسائل", en: "Messages" },
       { id: "call", ar: "المكالمات", en: "Calls" },
@@ -92,18 +95,47 @@
       { id: "set", ar: "الإعدادات", en: "Settings" }
     ];
     const PFX = { TIER_1: "881", TIER_2: "882", TIER_2_5: "885", TIER_5: "887", TIER_10_VIP: "889" };
+    const FALLBACK_RADIO = [
+      { id: "f1", title: "Track 01", url: "/radio/track-01.mp3" },
+      { id: "f2", title: "Track 02", url: "/radio/track-02.mp3" },
+      { id: "f3", title: "Track 03", url: "/radio/track-03.mp3" },
+      { id: "f4", title: "Track 04", url: "/radio/track-04.mp3" }
+    ];
+
+    function autoDarkMode() {
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) return true;
+      const h = new Date().getHours();
+      return h >= 18 || h < 6;
+    }
 
     const S = {
-      lang: "ar", dark: false, tab: "msg", tier: "TIER_2_5",
-      myNums: [], activeNum: "", serverVerified88: new Set(),
-      peer88: "", msgs: [], rooms: ["ROOM-88"], activeRoom: "ROOM-88",
+      lang: "ar",
+      themeMode: "auto", // auto | light | dark
+      dark: autoDarkMode(),
+      tab: "msg",
+      tier: "TIER_2_5",
+      myNums: [],
+      activeNum: "",
+      serverVerified88: new Set(),
+      peer88: "",
+      msgs: [],
+      rooms: ["ROOM-88"],
+      activeRoom: "ROOM-88",
       call: { active: false, mode: "direct", target: "", muted: false },
-      radio: { live: false, activeIndex: 0, tracks: [] }, radioOn: false, wsOn: false
+      radio: { live: true, activeIndex: 0, tracks: FALLBACK_RADIO },
+      radioOn: false,
+      wsOn: false,
+      recordingCh: null
     };
 
-    let ws = null, wsTimer = null, stream = null, audio = null;
+    let ws = null, wsTimer = null, stream = null, audio = null, recorder = null, recChunks = [];
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
     const tr = (ar, en) => (S.lang === "en" ? en : ar);
+
+    function applyTheme() {
+      S.dark = S.themeMode === "auto" ? autoDarkMode() : (S.themeMode === "dark");
+      document.body.classList.toggle("dark", S.dark);
+    }
 
     function tip(msg) {
       const el = document.getElementById("toast");
@@ -114,9 +146,11 @@
     function save() {
       try {
         localStorage.setItem(KEY, JSON.stringify({
-          lang: S.lang, dark: S.dark, tier: S.tier, myNums: S.myNums,
-          activeNum: S.activeNum, verified: Array.from(S.serverVerified88),
-          peer88: S.peer88, msgs: S.msgs.slice(-200), rooms: S.rooms, activeRoom: S.activeRoom
+          lang: S.lang, themeMode: S.themeMode, tier: S.tier,
+          myNums: S.myNums, activeNum: S.activeNum,
+          verified: Array.from(S.serverVerified88),
+          peer88: S.peer88, msgs: S.msgs.slice(-150),
+          rooms: S.rooms, activeRoom: S.activeRoom
         }));
       } catch (_) {}
     }
@@ -126,7 +160,7 @@
         const d = JSON.parse(localStorage.getItem(KEY) || "null");
         if (d) {
           S.lang = d.lang === "en" ? "en" : "ar";
-          S.dark = Boolean(d.dark);
+          if (["auto", "light", "dark"].includes(d.themeMode)) S.themeMode = d.themeMode;
           if (PFX[d.tier]) S.tier = d.tier;
           if (Array.isArray(d.myNums)) S.myNums = d.myNums;
           if (d.activeNum) S.activeNum = String(d.activeNum);
@@ -137,6 +171,7 @@
           if (d.activeRoom) S.activeRoom = String(d.activeRoom);
         }
       } catch (_) {}
+      applyTheme();
     }
 
     async function post(url, body) {
@@ -147,7 +182,6 @@
       } catch (_) { return null; }
     }
 
-    // توليد وتفعيل رقم 88 عبر السيرفر حصراً
     async function issueAndActivateFromServer(tier = S.tier) {
       const pfx = PFX[tier] || "885";
       const code = `${pfx}${String(Math.floor(10000 + Math.random() * 90000))}`;
@@ -155,7 +189,7 @@
         sanadCode: code, name: code, tier, source: "server_issued_88"
       });
       const verifiedCode = String(res?.contact?.sanadCode || code).trim();
-      if (!/^88\d+$/.test(verifiedCode)) return tip(tr("فشل التوليد من السيرفر", "Server issue failed"));
+      if (!/^88\d+$/.test(verifiedCode)) return tip(tr("تعذر التوليد الآن", "Issue failed"));
 
       S.serverVerified88.add(verifiedCode);
       if (!S.myNums.includes(verifiedCode)) S.myNums.unshift(verifiedCode);
@@ -164,13 +198,18 @@
       save();
       regWs();
       render();
-      tip(tr(`تم توليد وتفعيل ${verifiedCode} عبر السيرفر`, `${verifiedCode} issued & active`));
+      tip(tr(`تم تفعيل الرقم ${verifiedCode}`, `Activated ${verifiedCode}`));
     }
 
-    // التحقق أن الرقم مولد ومفعّل من السيرفر قبل التواصل
     function isServerActivated88(num) {
       const clean = String(num || "").trim();
       return /^88\d+$/.test(clean) && S.serverVerified88.has(clean);
+    }
+
+    function normalizeRadio(rd) {
+      const tracks = Array.isArray(rd?.tracks) && rd.tracks.length ? rd.tracks : FALLBACK_RADIO;
+      const idx = Math.max(0, Number(rd?.activeIndex || 0)) % tracks.length;
+      return { live: rd?.live !== undefined ? Boolean(rd.live) : true, activeIndex: idx, tracks };
     }
 
     async function syncFromServer() {
@@ -197,15 +236,16 @@
                 from: m.senderId || m.sender || "88",
                 to: m.recipientPhone || "",
                 text: m.text || "",
+                audioUrl: m.audioUrl || "",
                 time: m.time || ""
               });
             }
           });
-          if (st.radio) S.radio = st.radio;
+          if (st.radio) S.radio = normalizeRadio(st.radio);
         }
         if (rdR.ok) {
           const rd = await rdR.json();
-          if (rd.radio) S.radio = rd.radio;
+          if (rd.radio) S.radio = normalizeRadio(rd.radio);
         }
         save();
         syncRadio();
@@ -244,17 +284,17 @@
               from: p.message.senderId || p.message.sender || "88",
               to: p.message.recipientPhone || "",
               text: p.message.text || "",
+              audioUrl: p.message.audioUrl || "",
               time: p.message.time || ""
             });
             save(); render();
           } else if (p?.type === "radio_state" && p.radio) {
-            S.radio = p.radio; syncRadio(); render();
+            S.radio = normalizeRadio(p.radio); syncRadio(); render();
           }
         };
       } catch (_) {}
     }
 
-    // حفظ مباشر بين الأسماء (Contact Picker / Management) مع بديل vCard
     async function saveToPhoneContacts(num) {
       const clean = String(num || S.activeNum || "").trim();
       if (!clean) return;
@@ -266,7 +306,7 @@
           });
           if (typeof entry.save === "function") {
             await entry.save();
-            return tip(tr(`تم حفظ ${clean} في أسماء الجوال`, `${clean} saved to phone contacts`));
+            return tip(tr(`تم حفظ ${clean} في الأسماء`, `${clean} saved to contacts`));
           }
         }
       } catch (_) {}
@@ -277,37 +317,35 @@
       const a = document.createElement("a");
       a.href = url; a.download = `${clean}.vcf`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      tip(tr(`تم تجهيز بطاقة الاسم ${clean}`, `Contact card ready for ${clean}`));
+      tip(tr(`تم تجهيز بطاقة ${clean}`, `Contact card ready for ${clean}`));
     }
 
-    // رفع رقم من أسماء الجوال وتفعيله فقط إذا كان مفعّلاً من السيرفر
     async function pickAndActivateFromPhoneContacts() {
       try {
         if (!navigator.contacts || typeof navigator.contacts.select !== "function") {
-          return tip(tr("أدخل الرقم المفعّل من السيرفر مباشرة", "Enter a server-activated 88 number"));
+          return tip(tr("أدخل الرقم المفعّل من السيرفر", "Enter a server-activated 88 number"));
         }
         const picked = await navigator.contacts.select(["tel", "name"], { multiple: false });
         const rawTel = picked?.[0]?.tel?.[0] || "";
         const clean = String(rawTel).replace(/[^\d]/g, "");
         if (!isServerActivated88(clean)) {
-          return tip(tr("هذا الرقم غير مفعّل من سيرفر سَنَد", "Number is not server-activated"));
+          return tip(tr("الرقم غير مفعّل من السيرفر", "Number is not server-activated"));
         }
         S.peer88 = clean;
         save(); render();
-        tip(tr(`تم ربط الرقم المفعّل ${clean}`, `Activated 88 number ${clean} ready`));
+        tip(tr(`تم اختيار ${clean}`, `Selected ${clean}`));
       } catch (_) {}
     }
 
-    function sendMsg(ch, inputId) {
-      if (!S.activeNum) return tip(tr("فعّل رقم 88 أولاً من الإعدادات", "Activate an 88 number in Settings first"));
-      const inp = document.getElementById(inputId);
-      const text = inp ? inp.value.trim() : "";
-      if (!text) return;
+    function pushMessage(ch, text, audioUrl = "") {
+      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً من الإعدادات أولاً", "Issue & activate a number in Settings first"));
+      const cleanText = String(text || "").trim();
+      if (!cleanText && !audioUrl) return;
 
       if (ch === "dm") {
         const to = String(S.peer88 || "").trim();
         if (!isServerActivated88(to)) {
-          return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل مع رقم غير مفعّل", "Unactivated number cannot be messaged"));
+          return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل معه", "Unactivated number cannot be messaged"));
         }
       }
 
@@ -315,18 +353,69 @@
         id: "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
         ch, room: S.activeRoom, from: S.activeNum,
         to: ch === "dm" ? S.peer88 : "",
-        text, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        text: cleanText || tr("رسالة صوتية", "Voice note"),
+        audioUrl: audioUrl || "",
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
-      S.msgs.push(msg); inp.value = ""; save(); render();
+      S.msgs.push(msg); save(); render();
       post("/api/messages/send", {
         id: msg.id, threadId: ch === "room" ? "closed_rooms" : "general",
         senderId: S.activeNum, senderName: S.activeNum,
-        recipientPhone: ch === "dm" ? S.peer88 : undefined, text
+        recipientPhone: ch === "dm" ? S.peer88 : undefined,
+        text: msg.text, audioUrl: msg.audioUrl
       });
     }
 
+    function sendMsg(ch, inputId) {
+      const inp = document.getElementById(inputId);
+      const val = inp ? inp.value.trim() : "";
+      if (!val) return;
+      if (inp) inp.value = "";
+      pushMessage(ch, val, "");
+    }
+
+    async function toggleVoiceNote(ch) {
+      if (S.recordingCh === ch && recorder && recorder.state === "recording") {
+        recorder.stop();
+        return;
+      }
+      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً من الإعدادات أولاً", "Issue & activate a number in Settings first"));
+      if (ch === "dm" && !isServerActivated88(S.peer88)) {
+        return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل معه", "Unactivated number cannot be messaged"));
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        return tip(tr("التسجيل الصوتي غير مدعوم في هذا المتصفح", "Voice recording not supported"));
+      }
+      try {
+        const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        recorder = new MediaRecorder(mic);
+        S.recordingCh = ch;
+        render();
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+        recorder.onstop = () => {
+          mic.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
+          S.recordingCh = null;
+          if (blob.size > 0) {
+            const reader = new FileReader();
+            reader.onload = () => pushMessage(ch, tr("رسالة صوتية", "Voice message"), String(reader.result || ""));
+            reader.readAsDataURL(blob);
+          } else {
+            render();
+          }
+        };
+        recorder.start();
+        tip(tr("جاري التسجيل... اضغط 🎤 مرة أخرى للإرسال", "Recording... tap 🎤 again to send"));
+      } catch (_) {
+        S.recordingCh = null;
+        render();
+        tip(tr("تعذر الوصول للميكروفون", "Microphone permission denied"));
+      }
+    }
+
     async function startCall(mode) {
-      if (!S.activeNum) return tip(tr("فعّل رقم 88 أولاً", "Activate an 88 number first"));
+      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً أولاً", "Issue & activate a number first"));
       const target = mode === "direct" ? String(S.peer88 || "").trim() : S.activeRoom;
       if (mode === "direct" && !isServerActivated88(target)) {
         return tip(tr("الرقم غير مفعّل؛ لا يمكن الاتصال به", "Unactivated number cannot be called"));
@@ -354,8 +443,7 @@
     }
 
     function curTrack() {
-      const list = Array.isArray(S.radio?.tracks) ? S.radio.tracks : [];
-      if (!list.length) return null;
+      const list = Array.isArray(S.radio?.tracks) && S.radio.tracks.length ? S.radio.tracks : FALLBACK_RADIO;
       return list[Math.max(0, Number(S.radio?.activeIndex || 0)) % list.length] || null;
     }
 
@@ -363,23 +451,54 @@
       const trk = curTrack();
       if (!audio) audio = new Audio();
       if (trk?.url && audio.getAttribute("src") !== trk.url) audio.src = trk.url;
-      if (S.radioOn && trk?.url) audio.play().catch(() => { S.radioOn = false; render(); });
-      else audio.pause();
+      if (S.radioOn && trk?.url) {
+        audio.play().catch(() => {
+          S.radioOn = false;
+          render();
+          tip(tr("تعذر تشغيل ملف الصوت؛ تأكد من وجوده في public/radio", "Audio file unavailable in /radio"));
+        });
+      } else {
+        audio.pause();
+      }
     }
 
     function setRadio(on) {
-      if (on && !curTrack()?.url) return tip(tr("لا توجد مقاطع راديو", "No radio tracks"));
-      S.radioOn = on; syncRadio(); render();
+      const trk = curTrack();
+      if (on && !trk?.url) return tip(tr("لا توجد مقاطع راديو", "No radio tracks"));
+      S.radioOn = on;
+      post("/api/radio/state", { live: on, activeIndex: S.radio.activeIndex || 0 });
+      syncRadio();
+      render();
+    }
+
+    function renderMsgList(list, emptyText) {
+      if (!list.length) return `<div class="muted">${esc(emptyText)}</div>`;
+      return list.map((m) => `
+        <div class="box">
+          <strong>${esc(m.from)}</strong>${m.to ? ` → ${esc(m.to)}` : ""} <span class="muted">${esc(m.time)}</span>
+          <div>${esc(m.text)}</div>
+          ${m.audioUrl ? `<audio controls preload="none" src="${esc(m.audioUrl)}"></audio>` : ""}
+        </div>`).join("");
     }
 
     function renderTop() {
       document.documentElement.lang = S.lang;
       document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
-      document.body.classList.toggle("dark", S.dark);
-      document.getElementById("topNum").textContent = S.activeNum || tr("بدون رقم 88", "No 88");
+      applyTheme();
+
+      const numEl = document.getElementById("topNum");
+      if (S.activeNum) {
+        numEl.textContent = S.activeNum;
+        numEl.style.display = "inline-block";
+      } else {
+        numEl.textContent = "";
+        numEl.style.display = "none";
+      }
+
       const st = document.getElementById("topSt");
-      st.textContent = S.wsOn ? tr("متصل", "Online") : tr("غير متصل", "Offline");
-      st.className = `st ${S.wsOn ? "on" : ""}`;
+      const online = Boolean(S.activeNum && S.wsOn);
+      st.textContent = online ? tr("متصل", "Online") : tr("غير متصل", "Offline");
+      st.className = `st ${online ? "on" : ""}`;
       document.getElementById("langBtn").textContent = S.lang === "ar" ? "EN" : "AR";
     }
 
@@ -400,9 +519,10 @@
               <button type="button" class="sec" onclick="pickAndActivateFromPhoneContacts()">${esc(tr("من الأسماء", "Contacts"))}</button>
             </div>
             <div class="muted">${esc(S.peer88 ? (activeOk ? tr("مفعّل من السيرفر", "Server verified") : tr("غير مفعّل في السيرفر", "Not activated")) : tr("أدخل رقماً مفعّلاً للتواصل", "Enter an activated number"))}</div>
-            <div class="list">${list.map((m) => `<div class="box"><strong>${esc(m.from)}</strong> → ${esc(m.to)} <span class="muted">${esc(m.time)}</span><div>${esc(m.text)}</div></div>`).join("") || `<div class="muted">${esc(tr("لا توجد رسائل", "No messages"))}</div>`}</div>
+            <div class="list">${renderMsgList(list, tr("لا توجد رسائل", "No messages"))}</div>
             <div class="row">
               <input id="dmInp" type="text" placeholder="${esc(tr("اكتب رسالة...", "Type message..."))}" style="flex:1;" />
+              <button type="button" class="${S.recordingCh==="dm"?"err":"sec"}" onclick="toggleVoiceNote('dm')">${S.recordingCh==="dm"?"■":"🎤"}</button>
               <button type="button" class="pri" onclick="sendMsg('dm','dmInp')">${esc(tr("إرسال", "Send"))}</button>
             </div>
           </div>`;
@@ -438,15 +558,17 @@
               <button type="button" class="pri" onclick="const r=document.getElementById('rmInp').value.trim();if(r){if(!S.rooms.includes(r))S.rooms.unshift(r);S.activeRoom=r;save();regWs();render();}">${esc(tr("دخول", "Join"))}</button>
             </div>
             <div class="row">${S.rooms.map((r) => `<button type="button" class="${r===S.activeRoom?"pri":"sec"}" onclick="S.activeRoom=${JSON.stringify(r)};save();regWs();render();">${esc(r)}</button>`).join("")}</div>
-            <div class="list">${list.map((m) => `<div class="box"><strong>${esc(m.from)}</strong> <span class="muted">${esc(m.time)}</span><div>${esc(m.text)}</div></div>`).join("") || `<div class="muted">${esc(tr("لا توجد رسائل بالغرفة", "No room messages"))}</div>`}</div>
+            <div class="list">${renderMsgList(list, tr("لا توجد رسائل بالغرفة", "No room messages"))}</div>
             <div class="row">
               <input id="rmMsg" type="text" placeholder="${esc(tr("رسالة للغرفة...", "Room message..."))}" style="flex:1;" />
+              <button type="button" class="${S.recordingCh==="room"?"err":"sec"}" onclick="toggleVoiceNote('room')">${S.recordingCh==="room"?"■":"🎤"}</button>
               <button type="button" class="pri" onclick="sendMsg('room','rmMsg')">${esc(tr("إرسال", "Send"))}</button>
             </div>
           </div>`;
         return;
       }
 
+      const trk = curTrack();
       v.innerHTML = `
         <div class="card">
           <div class="row">
@@ -457,7 +579,7 @@
               <option value="TIER_5" ${S.tier==="TIER_5"?"selected":""}>887</option>
               <option value="TIER_10_VIP" ${S.tier==="TIER_10_VIP"?"selected":""}>889</option>
             </select>
-            <button type="button" class="pri" onclick="issueAndActivateFromServer(S.tier)">${esc(tr("توليد وتفعيل 88", "Issue & Activate 88"))}</button>
+            <button type="button" class="pri" onclick="issueAndActivateFromServer(S.tier)">${esc(tr("توليد وتفعيل", "Issue & Activate"))}</button>
           </div>
           <div class="list">${S.myNums.map((n) => `
             <div class="box row" style="justify-content:space-between;">
@@ -466,29 +588,36 @@
                 ${n !== S.activeNum ? `<button type="button" class="pri" onclick="S.activeNum='${esc(n)}';save();regWs();render();">${esc(tr("تفعيل", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
                 <button type="button" class="sec" onclick="saveToPhoneContacts('${esc(n)}')">${esc(tr("حفظ بالأسماء", "Save Name"))}</button>
               </div>
-            </div>`).join("") || `<div class="muted">${esc(tr("لا توجد أرقام مفعّلة بعد", "No numbers yet"))}</div>`}</div>
+            </div>`).join("") || `<div class="muted">${esc(tr("اختر فئة واضغط توليد وتفعيل", "Pick a tier and tap Issue & Activate"))}</div>`}</div>
         </div>
         <div class="card">
           <div class="row" style="justify-content:space-between;">
-            <span>${esc(tr("الراديو", "Radio"))}</span>
+            <span>${esc(tr("الراديو", "Radio"))} ${trk ? `— ${esc(trk.title)}` : ""}</span>
             <div class="row">
               <button type="button" class="led on-btn" onclick="setRadio(true)">▶</button>
               <button type="button" class="led off-btn" onclick="setRadio(false)">■</button>
             </div>
           </div>
           <div class="grid2">
-            <button type="button" class="${!S.dark?"pri":"sec"}" onclick="S.dark=false;save();render();">${esc(tr("نهاري", "Light"))}</button>
-            <button type="button" class="${S.dark?"pri":"sec"}" onclick="S.dark=true;save();render();">${esc(tr("ليلي", "Dark"))}</button>
+            <button type="button" class="${S.themeMode==="auto"?"pri":"sec"}" onclick="S.themeMode='auto';save();render();">${esc(tr("تلقائي", "Auto"))}</button>
+            <button type="button" class="${S.themeMode==="light"?"pri":"sec"}" onclick="S.themeMode='light';save();render();">${esc(tr("نهاري", "Light"))}</button>
+            <button type="button" class="${S.themeMode==="dark"?"pri":"sec"}" onclick="S.themeMode='dark';save();render();">${esc(tr("ليلي", "Dark"))}</button>
           </div>
         </div>`;
     }
 
     document.getElementById("langBtn").onclick = () => { S.lang = S.lang === "ar" ? "en" : "ar"; save(); render(); };
     document.getElementById("shareBtn").onclick = () => {
-      if (!S.activeNum) return tip(tr("فعّل رقماً أولاً", "Activate a number first"));
+      if (!S.activeNum) return tip(tr("ولّد رقماً أولاً", "Issue a number first"));
       navigator.clipboard?.writeText(`${location.origin}/?num=${encodeURIComponent(S.activeNum)}`).catch(() => {});
       tip(tr("تم نسخ الرابط", "Link copied"));
     };
+
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+        if (S.themeMode === "auto") renderTop();
+      });
+    }
 
     load();
     render();

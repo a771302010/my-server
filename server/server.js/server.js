@@ -58,7 +58,9 @@ const store = {
   otps: new Map(),
   cards: new Map(),
   contacts: new Map(),
-  userIdentities: new Map(), // accountKey -> { activeCode, codes: [] }
+  userIdentities: new Map(),
+  peerPresence: new Map(), // normalizedId -> { sanadId, mode, lastSeen, platform }
+  pushTokens: new Map(),   // normalizedId -> { token, platform, updatedAt }
   messages: [],
   webhookEvents: [],
   callSessions: new Map(),
@@ -135,6 +137,7 @@ function saveStoreToDisk() {
       cards: Array.from(store.cards.entries()),
       contacts: Array.from(store.contacts.entries()),
       userIdentities: serializeIdentitiesMap(),
+      pushTokens: Array.from(store.pushTokens.entries()),
       messages: store.messages.slice(-500),
       webhookEvents: store.webhookEvents.slice(-150),
       adminAuditLogs: store.adminAuditLogs.slice(-200),
@@ -162,6 +165,7 @@ function loadStoreFromDisk() {
     if (Array.isArray(raw.userIdentities)) {
       store.userIdentities = deserializeIdentitiesMap(raw.userIdentities);
     }
+    if (Array.isArray(raw.pushTokens)) store.pushTokens = new Map(raw.pushTokens);
     if (Array.isArray(raw.messages)) store.messages = raw.messages;
     if (Array.isArray(raw.webhookEvents)) store.webhookEvents = raw.webhookEvents;
     if (Array.isArray(raw.adminAuditLogs)) store.adminAuditLogs = raw.adminAuditLogs;
@@ -199,7 +203,7 @@ function normalizeDigits(raw = "") {
 }
 
 function normalizeTargetKey(raw = "") {
-  return normalizeDigits(raw).toLowerCase();
+  return normalizeDigits(raw).toLowerCase().replace(/\s+/g, " ");
 }
 
 function normalizePhoneDigits(rawTarget = "") {
@@ -210,6 +214,111 @@ function normalizePhoneDigits(rawTarget = "") {
 function formatE164Phone(rawTarget = "") {
   const digits = normalizePhoneDigits(rawTarget);
   return digits ? `+${digits}` : "";
+}
+
+function setPeerPresenceRecord({ sanadId, mode = "online", platform = "mobile", ts = Date.now() }) {
+  const cleanId = String(sanadId || "").trim();
+  if (!cleanId) return null;
+  const key = normalizeTargetKey(cleanId);
+  const validMode = mode === "offline" || mode === "stealth" ? mode : "online";
+  const record = {
+    sanadId: cleanId,
+    mode: validMode,
+    platform: String(platform || "mobile"),
+    lastSeen: Number(ts) || Date.now(),
+    updatedAt: new Date(Number(ts) || Date.now()).toISOString()
+  };
+  store.peerPresence.set(key, record);
+  return record;
+}
+
+function getPresenceSnapshotList() {
+  const now = Date.now();
+  const list = [];
+  for (const rec of store.peerPresence.values()) {
+    const activeBySocket = Array.from(store.connectedClients.values()).some(
+      (c) => c.sanadId && normalizeTargetKey(c.sanadId) === normalizeTargetKey(rec.sanadId)
+    );
+    const effectiveMode =
+      rec.mode === "stealth"
+        ? "stealth"
+        : (activeBySocket && rec.mode === "online" && now - (rec.lastSeen || 0) < 60000)
+          ? "online"
+          : "offline";
+    list.push({
+      sanadId: rec.sanadId,
+      mode: effectiveMode,
+      platform: rec.platform,
+      lastSeen: rec.lastSeen,
+      updatedAt: rec.updatedAt
+    });
+  }
+  return list;
+}
+
+function isPeerOnlineNow(sanadId) {
+  if (!sanadId) return false;
+  const key = normalizeTargetKey(sanadId);
+  const rec = store.peerPresence.get(key);
+  if (!rec || rec.mode !== "online") return false;
+  const activeSocket = Array.from(store.connectedClients.values()).some(
+    (c) => c.sanadId && normalizeTargetKey(c.sanadId) === key
+  );
+  return activeSocket && Date.now() - (rec.lastSeen || 0) < 60000;
+}
+
+async function dispatchMobilePushNotification({ toSanadId, title, body, data = {} }) {
+  const cleanTarget = normalizeTargetKey(toSanadId || "");
+  const tokenEntry = cleanTarget ? store.pushTokens.get(cleanTarget) : null;
+
+  const payload = {
+    toSanadId: toSanadId || null,
+    pushToken: tokenEntry?.token || null,
+    platform: tokenEntry?.platform || "mobile",
+    notification: {
+      title: String(title || "سَنَد"),
+      body: String(body || ""),
+      sound: "default"
+    },
+    data: {
+      ...data,
+      toSanadId: toSanadId || ""
+    }
+  };
+
+  let delivered = false;
+
+  if (process.env.SANAD_PUSH_WEBHOOK_URL) {
+    try {
+      const resp = await fetch(process.env.SANAD_PUSH_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (resp.ok) delivered = true;
+    } catch (_) {}
+  }
+
+  if (!delivered && process.env.FCM_SERVER_KEY && tokenEntry?.token) {
+    try {
+      const resp = await fetch("https://fcm.googleapis.com/fcm/send", {
+        method: "POST",
+        headers: {
+          Authorization: `key=${process.env.FCM_SERVER_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          to: tokenEntry.token,
+          priority: "high",
+          notification: payload.notification,
+          data: payload.data
+        })
+      });
+      if (resp.ok) delivered = true;
+    } catch (_) {}
+  }
+
+  return { delivered, hasToken: Boolean(tokenEntry?.token) };
 }
 
 function registerIdentityForAccount({ accountKey, sanadCode, setActive = true }) {
@@ -470,35 +579,68 @@ function broadcastPacket(wss, payload, filterFn = null) {
 }
 
 function sendToSanadId(targetSanadId, payload) {
-  if (!targetSanadId || !wssRef || !wssRef.clients) return;
+  if (!targetSanadId || !wssRef || !wssRef.clients) return false;
+  const targetNorm = normalizeTargetKey(targetSanadId);
+  const contactObj = store.contacts.get(String(targetSanadId).trim());
+  const aliases = new Set([
+    targetNorm,
+    contactObj?.sanadCode ? normalizeTargetKey(contactObj.sanadCode) : "",
+    contactObj?.name ? normalizeTargetKey(contactObj.name) : "",
+    contactObj?.phone ? normalizeTargetKey(contactObj.phone) : "",
+    contactObj?.email ? normalizeTargetKey(contactObj.email) : ""
+  ].filter(Boolean));
+
   const raw = JSON.stringify(payload);
+  let deliveredCount = 0;
   for (const client of wssRef.clients) {
     const meta = store.connectedClients.get(client._sanadSocketId);
-    if (client.readyState === 1 && meta && meta.sanadId === String(targetSanadId)) {
+    const clientNorm = meta?.sanadId ? normalizeTargetKey(meta.sanadId) : "";
+    if (client.readyState === 1 && clientNorm && aliases.has(clientNorm)) {
       try {
         client.send(raw);
+        deliveredCount += 1;
       } catch (_) {}
     }
   }
+  return deliveredCount > 0;
 }
 
-function updateStoredMessageStatus(wss, { waMessageId, status, timestamp, errorInfo }) {
-  const mappedLocalId = store.localIdByWaMessageId.get(waMessageId) || waMessageId;
+function updateStoredMessageStatus(wss, { messageId, waMessageId, status, timestamp, errorInfo }) {
+  const rawKey = String(messageId || waMessageId || "").trim();
+  const mappedLocalId =
+    store.localIdByWaMessageId.get(rawKey) ||
+    (store.waMessageIdByLocalId.has(rawKey) ? rawKey : rawKey);
+
+  const validStatuses = new Set(["sending", "sent", "delivered", "read", "failed"]);
+  const cleanStatus = validStatuses.has(String(status || "").toLowerCase())
+    ? String(status).toLowerCase()
+    : "delivered";
+
+  const updatedAt = timestamp
+    ? new Date(Number(timestamp) * 1000).toISOString()
+    : new Date().toISOString();
+
   const record = {
-    whatsappMessageId: waMessageId,
+    whatsappMessageId: waMessageId || store.waMessageIdByLocalId.get(mappedLocalId) || null,
     messageId: mappedLocalId,
-    status,
-    updatedAt: timestamp ? new Date(Number(timestamp) * 1000).toISOString() : new Date().toISOString(),
+    status: cleanStatus,
+    updatedAt,
     error: errorInfo || null
   };
-  store.waDeliveryStatuses.set(waMessageId, record);
+
+  if (record.whatsappMessageId) {
+    store.waDeliveryStatuses.set(record.whatsappMessageId, record);
+  }
+  store.waDeliveryStatuses.set(mappedLocalId, record);
 
   const targetMsg = store.messages.find(
-    (m) => String(m.id) === String(mappedLocalId) || String(m.whatsappMessageId) === String(waMessageId)
+    (m) =>
+      String(m.id) === String(mappedLocalId) ||
+      (record.whatsappMessageId && String(m.whatsappMessageId) === String(record.whatsappMessageId))
   );
   if (targetMsg) {
-    targetMsg.deliveryStatus = status;
-    targetMsg.deliveryUpdatedAt = record.updatedAt;
+    targetMsg.deliveryStatus = cleanStatus;
+    targetMsg.deliveryUpdatedAt = updatedAt;
     if (errorInfo) targetMsg.deliveryError = errorInfo;
   }
 
@@ -545,6 +687,7 @@ function buildAdminAnalytics() {
         sanadId: meta.sanadId || null,
         name: contactInfo?.name || meta.sanadId || "زائر غير مسجل",
         tier: contactInfo?.tier || "GUEST",
+        platform: meta.platform || "mobile",
         roomId: meta.roomId || null,
         role: meta.role || "member",
         connectedAt: meta.connectedAt
@@ -591,6 +734,7 @@ function buildAdminAnalytics() {
     },
     radio: readRadioCatalog(),
     onlineClients: onlineList,
+    presence: getPresenceSnapshotList(),
     clients: contactsArr,
     rooms: Array.from(store.activeRooms.values()).map((r) => ({
       roomId: r.roomId,
@@ -621,6 +765,7 @@ function buildAdminAnalytics() {
           process.env.SANAD_VOICE_WEBHOOK_URL ||
           process.env.SANAD_OTP_WEBHOOK_URL
       ),
+      push: Boolean(process.env.SANAD_PUSH_WEBHOOK_URL || process.env.FCM_SERVER_KEY),
       ai: Boolean(process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.SANAD_AI_WEBHOOK_URL)
     }
   };
@@ -1454,6 +1599,49 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // ===== تسجيل توكن الإشعارات وحالة الحضور لجميع الأجهزة (iOS / Android / Web) =====
+    if (req.method === "POST" && pathname === "/api/push/register") {
+      try {
+        const body = await readJsonBody(req);
+        const sanadId = String(body.sanadId || "").trim();
+        const token = String(body.token || body.pushToken || "").trim();
+        const platform = String(body.platform || "mobile").trim();
+        if (!sanadId || !token) {
+          return sendJson(res, 400, { ok: false, error: "missing_sanadId_or_token" });
+        }
+        store.pushTokens.set(normalizeTargetKey(sanadId), {
+          sanadId,
+          token,
+          platform,
+          updatedAt: new Date().toISOString()
+        });
+        saveStoreToDisk();
+        return sendJson(res, 200, { ok: true, sanadId, platform });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "push_register_failed" });
+      }
+    }
+
+    if (req.method === "POST" && pathname === "/api/presence/update") {
+      try {
+        const body = await readJsonBody(req);
+        const sanadId = String(body.sanadId || "").trim();
+        if (!sanadId) {
+          return sendJson(res, 400, { ok: false, error: "missing_sanadId" });
+        }
+        const rec = setPeerPresenceRecord({
+          sanadId,
+          mode: body.mode || "online",
+          platform: body.platform || "mobile",
+          ts: Date.now()
+        });
+        broadcastPacket(wssRef, { type: "presence_ping", ...rec });
+        return sendJson(res, 200, { ok: true, presence: rec });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "presence_update_failed" });
+      }
+    }
+
     // ===== مسارات الإدارة المستقلة والمحمية =====
     if (pathname.startsWith("/api/admin/")) {
       if (!isAuthorizedAdmin(req, parsedUrl)) {
@@ -1695,7 +1883,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
     }
 
-    // ===== حالة العميل والراديو والهويات المتعددة =====
+    // ===== حالة العميل والراديو والهويات المتعددة والحضور =====
     if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
       const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
       const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
@@ -1710,6 +1898,7 @@ const server = http.createServer(async (req, res) => {
         connections: store.connectedClients.size,
         previewClient,
         identities: identityState,
+        presence: getPresenceSnapshotList(),
         radio: readRadioCatalog(),
         activeRooms: Array.from(store.activeRooms.values()).map((r) => ({
           roomId: r.roomId,
@@ -2028,7 +2217,28 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ===== الرسائل والمرفقات وتسجيل الصوت =====
+    // ===== تحديث حالة الاستلام والقراءة للرسائل من أجهزة المستخدمين =====
+    if (req.method === "POST" && pathname === "/api/messages/status") {
+      try {
+        const body = await readJsonBody(req);
+        const messageId = String(body.messageId || body.id || "").trim();
+        const status = String(body.status || "delivered").trim().toLowerCase();
+        if (!messageId) {
+          return sendJson(res, 400, { ok: false, error: "missing_messageId" });
+        }
+        const updated = updateStoredMessageStatus(wssRef, {
+          messageId,
+          waMessageId: body.whatsappMessageId || null,
+          status,
+          timestamp: body.timestamp || Math.floor(Date.now() / 1000)
+        });
+        return sendJson(res, 200, { ok: true, status: updated });
+      } catch (err) {
+        return sendJson(res, 400, { ok: false, error: err.message || "message_status_failed" });
+      }
+    }
+
+    // ===== الرسائل والمرفقات وتسجيل الصوت والإشعارات =====
     if (req.method === "POST" && pathname === "/api/messages/send") {
       try {
         const body = await readJsonBody(req);
@@ -2050,6 +2260,8 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
+        const recipientOnlineNow = phoneCandidate ? isPeerOnlineNow(phoneCandidate) : false;
+
         const msgRecord = {
           id: msgId,
           whatsappMessageId: externalResult?.externalMessageId || null,
@@ -2057,6 +2269,7 @@ const server = http.createServer(async (req, res) => {
           senderId: body.senderId || "guest",
           senderName,
           recipientPhone: phoneCandidate || undefined,
+          replyTo: body.replyTo || null,
           text,
           audioDataUrl: body.audioDataUrl || undefined,
           attachmentName: body.attachmentName || undefined,
@@ -2065,7 +2278,7 @@ const server = http.createServer(async (req, res) => {
           oneTime: Boolean(body.oneTime),
           deliveryStatus: externalResult
             ? (externalResult.delivered ? "sent" : "delivered")
-            : "delivered",
+            : (recipientOnlineNow ? "delivered" : "sent"),
           deliveryError: externalResult && !externalResult.delivered ? externalResult.reason : null,
           channelNotice: externalResult && externalResult.delivered ? "external_channel_sent" : null,
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -2077,8 +2290,12 @@ const server = http.createServer(async (req, res) => {
         }
         saveStoreToDisk();
 
+        let deliveredDirectly = false;
         if (phoneCandidate) {
-          sendToSanadId(phoneCandidate, { type: "new_message", message: msgRecord });
+          deliveredDirectly = sendToSanadId(phoneCandidate, { type: "new_message", message: msgRecord });
+          if (deliveredDirectly && msgRecord.deliveryStatus === "sent") {
+            msgRecord.deliveryStatus = "delivered";
+          }
           broadcastPacket(wssRef, { type: "new_message", message: msgRecord }, (c) => {
             if (!body.senderId) return false;
             return c.sanadId === body.senderId || c.socketId === body.senderId;
@@ -2087,10 +2304,21 @@ const server = http.createServer(async (req, res) => {
           broadcastPacket(wssRef, { type: "new_message", message: msgRecord });
         }
 
+        let pushInfo = { delivered: false, hasToken: false };
+        if (phoneCandidate && !deliveredDirectly) {
+          pushInfo = await dispatchMobilePushNotification({
+            toSanadId: phoneCandidate,
+            title: `رسالة جديدة من ${senderName}`,
+            body: text || "مرفق جديد في سَنَد",
+            data: { kind: "message", messageId: msgId, from: body.senderId || "" }
+          });
+        }
+
         return sendJson(res, 200, {
           ok: true,
           message: msgRecord,
-          external: externalResult
+          external: externalResult,
+          push: pushInfo
         });
       } catch (err) {
         return sendJson(res, 400, { ok: false, error: err.message || "message_send_failed" });
@@ -2174,15 +2402,27 @@ const server = http.createServer(async (req, res) => {
           store.callSessions.set(sessionId, signalPacket);
         }
 
+        let directSent = false;
         if (body.to && mode === "direct") {
-          sendToSanadId(body.to, { type: "call_signal", signal: signalPacket, ...signalPacket });
+          directSent = sendToSanadId(body.to, { type: "call_signal", signal: signalPacket, ...signalPacket });
         } else {
           broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket, ...signalPacket }, (c) => !body.from || c.sanadId !== body.from);
+        }
+
+        let pushInfo = { delivered: false, hasToken: false };
+        if (action === "start" && body.to && mode === "direct" && !directSent) {
+          pushInfo = await dispatchMobilePushNotification({
+            toSanadId: body.to,
+            title: callKind === "video" ? "مكالمة فيديو واردة عبر سَنَد" : "مكالمة صوتية واردة عبر سَنَد",
+            body: `من ${body.from || "سَنَد"}`,
+            data: { kind: "incoming_call", callKind, from: body.from || "", sessionId }
+          });
         }
 
         return sendJson(res, 200, {
           ok: true,
           signal: signalPacket,
+          push: pushInfo,
           room: { roomId: targetRoom.roomId, active: targetRoom.active, title: targetRoom.title }
         });
       } catch (err) {
@@ -2198,6 +2438,7 @@ const server = http.createServer(async (req, res) => {
       store.cards.clear();
       store.contacts.clear();
       store.userIdentities.clear();
+      store.peerPresence.clear();
       store.messages = [];
       store.waDeliveryStatuses.clear();
       store.waMessageIdByLocalId.clear();
@@ -2210,7 +2451,6 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { ok: false, error: "api_route_not_found" });
     }
 
-    // ===== تقديم شاشة الإدارة (/admin) الحديثة المدمجة أو المخصصة في admin/admin.html =====
     if (req.method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
       const customAdminHtml = path.join(ADMIN_DIR, "admin.html");
       if (fs.existsSync(customAdminHtml)) {
@@ -2220,7 +2460,6 @@ const server = http.createServer(async (req, res) => {
       return res.end(renderBuiltInAdminHtml());
     }
 
-    // ===== مسارات واضحة للصفحات الرئيسية وملفات public (بما فيها الراديو) =====
     if (req.method === "GET") {
       if (pathname === "/onboarding" || pathname === "/onboarding/") {
         const onboardingFile = resolveSafePublicPath("/onboarding.html");
@@ -2263,6 +2502,7 @@ wss.on("connection", (ws) => {
     socketId,
     ws,
     sanadId: null,
+    platform: "mobile",
     roomId: null,
     role: "member",
     connectedAt: new Date().toISOString()
@@ -2271,6 +2511,7 @@ wss.on("connection", (ws) => {
     type: "connected",
     service: "SANAD_UNIFIED_SERVER",
     socketId,
+    presence: getPresenceSnapshotList(),
     radio: readRadioCatalog()
   }));
 
@@ -2286,8 +2527,14 @@ wss.on("connection", (ws) => {
     const client = store.connectedClients.get(socketId);
     if (!client) return;
 
+    if (pkt.type === "ping") {
+      try { ws.send(JSON.stringify({ type: "pong", ts: Date.now() })); } catch (_) {}
+      return;
+    }
+
     if (pkt.type === "register_sanad") {
       client.sanadId = pkt.sanadId ? String(pkt.sanadId).trim() : null;
+      client.platform = pkt.platform ? String(pkt.platform).trim() : client.platform;
       if (pkt.role === "admin" && pkt.adminKey && timingSafeEqualStr(pkt.adminKey, ADMIN_ACCESS_KEY)) {
         client.role = "admin";
       }
@@ -2296,7 +2543,66 @@ wss.on("connection", (ws) => {
         const room = getOrCreateRoom(client.roomId);
         if (client.sanadId) room.peers.add(client.sanadId);
       }
-      ws.send(JSON.stringify({ type: "registered", socketId, sanadId: client.sanadId, role: client.role }));
+      if (client.sanadId) {
+        const pres = setPeerPresenceRecord({
+          sanadId: client.sanadId,
+          mode: pkt.mode || "online",
+          platform: client.platform,
+          ts: Date.now()
+        });
+        broadcastPacket(wssRef, { type: "presence_ping", ...pres }, (c) => c.ws !== ws);
+      }
+      ws.send(JSON.stringify({
+        type: "registered",
+        socketId,
+        sanadId: client.sanadId,
+        role: client.role,
+        presence: getPresenceSnapshotList()
+      }));
+      return;
+    }
+
+    if (pkt.type === "presence_ping") {
+      const targetId = pkt.sanadId || pkt.from || client.sanadId;
+      if (targetId) {
+        if (!client.sanadId) client.sanadId = String(targetId).trim();
+        const pres = setPeerPresenceRecord({
+          sanadId: targetId,
+          mode: pkt.mode || "online",
+          platform: pkt.platform || client.platform || "mobile",
+          ts: pkt.ts || Date.now()
+        });
+        broadcastPacket(wssRef, { type: "presence_ping", ...pres }, (c) => c.ws !== ws);
+      }
+      return;
+    }
+
+    if (pkt.type === "typing") {
+      const forwardTyping = {
+        type: "typing",
+        from: client.sanadId || pkt.from || socketId,
+        senderName: pkt.senderName || client.sanadId || "سَنَد",
+        to: pkt.to || null,
+        ts: Date.now()
+      };
+      if (pkt.to) {
+        sendToSanadId(pkt.to, forwardTyping);
+      } else {
+        broadcastPacket(wssRef, forwardTyping, (c) => c.ws !== ws);
+      }
+      return;
+    }
+
+    if (pkt.type === "message_ack") {
+      const messageId = String(pkt.messageId || pkt.id || "").trim();
+      const status = String(pkt.status || "delivered").trim().toLowerCase();
+      if (messageId) {
+        updateStoredMessageStatus(wssRef, {
+          messageId,
+          status,
+          timestamp: Math.floor(Date.now() / 1000)
+        });
+      }
       return;
     }
 
@@ -2308,6 +2614,15 @@ wss.on("connection", (ws) => {
         if (accKey && nextCode) {
           registerIdentityForAccount({ accountKey: accKey, sanadCode: nextCode, setActive: true });
         }
+      }
+      if (nextCode) {
+        const pres = setPeerPresenceRecord({
+          sanadId: nextCode,
+          mode: "online",
+          platform: client.platform,
+          ts: Date.now()
+        });
+        broadcastPacket(wssRef, { type: "presence_ping", ...pres }, (c) => c.ws !== ws);
       }
       ws.send(JSON.stringify({ type: "identity_switched", socketId, sanadId: client.sanadId }));
       return;
@@ -2367,13 +2682,29 @@ wss.on("connection", (ws) => {
 
   ws.on("close", () => {
     const client = store.connectedClients.get(socketId);
-    if (client && client.roomId && store.activeRooms.has(client.roomId)) {
-      const room = store.activeRooms.get(client.roomId);
-      if (client.sanadId) room.peers.delete(client.sanadId);
-      if (room.broadcasterSanadId && room.broadcasterSanadId === client.sanadId) {
-        room.active = false;
-        room.broadcasterSanadId = null;
-        broadcastPacket(wssRef, { type: "broadcast_state", roomId: room.roomId, active: false, title: room.title });
+    if (client) {
+      if (client.sanadId) {
+        const stillHasSocket = Array.from(store.connectedClients.values()).some(
+          (other) => other.socketId !== socketId && other.sanadId === client.sanadId
+        );
+        if (!stillHasSocket) {
+          const pres = setPeerPresenceRecord({
+            sanadId: client.sanadId,
+            mode: "offline",
+            platform: client.platform,
+            ts: Date.now()
+          });
+          broadcastPacket(wssRef, { type: "presence_ping", ...pres });
+        }
+      }
+      if (client.roomId && store.activeRooms.has(client.roomId)) {
+        const room = store.activeRooms.get(client.roomId);
+        if (client.sanadId) room.peers.delete(client.sanadId);
+        if (room.broadcasterSanadId && room.broadcasterSanadId === client.sanadId) {
+          room.active = false;
+          room.broadcasterSanadId = null;
+          broadcastPacket(wssRef, { type: "broadcast_state", roomId: room.roomId, active: false, title: room.title });
+        }
       }
     }
     store.connectedClients.delete(socketId);

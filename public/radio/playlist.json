@@ -1,7 +1,7 @@
 {
   "module": "sanad-radio-playlist",
   "scope": "client-isolated",
-  "version": "1.2",
+  "version": "1.3",
   "basePath": "/radio/",
   "continuousLoop": true,
   "liveSimulation": true,
@@ -13,35 +13,51 @@
   "items": [
     {
       "id": "live-feed-a",
+      "index": 0,
       "title": "راديو سند -- البث المباشر المستمر",
       "label": "بث مباشر 24/7",
       "type": "audio",
+      "codec": "audio/mpeg",
       "live": true,
-      "src": "/radio/track-01.mp3"
+      "fileName": "track-01.mp3",
+      "src": "/radio/track-01.mp3",
+      "url": "/radio/track-01.mp3"
     },
     {
       "id": "live-feed-b",
+      "index": 1,
       "title": "راديو سند -- البث المباشر المستمر",
       "label": "بث مباشر 24/7",
       "type": "audio",
+      "codec": "audio/mpeg",
       "live": true,
-      "src": "/radio/track-02.mp3"
+      "fileName": "track-02.mp3",
+      "src": "/radio/track-02.mp3",
+      "url": "/radio/track-02.mp3"
     },
     {
       "id": "live-feed-c",
+      "index": 2,
       "title": "راديو سند -- البث المباشر المستمر",
       "label": "بث مباشر 24/7",
       "type": "audio",
+      "codec": "audio/mpeg",
       "live": true,
-      "src": "/radio/track-03.mp3"
+      "fileName": "track-03.mp3",
+      "src": "/radio/track-03.mp3",
+      "url": "/radio/track-03.mp3"
     },
     {
       "id": "live-feed-d",
+      "index": 3,
       "title": "راديو سند -- البث المباشر المستمر",
       "label": "بث مباشر 24/7",
       "type": "audio",
+      "codec": "audio/mpeg",
       "live": true,
-      "src": "/radio/track-04.mp3"
+      "fileName": "track-04.mp3",
+      "src": "/radio/track-04.mp3",
+      "url": "/radio/track-04.mp3"
     }
   ]
 }

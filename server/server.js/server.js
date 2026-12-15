@@ -20,6 +20,7 @@ const DATA_FILE = path.join(DATA_DIR, "sanad-store.json");
 const OTP_LENGTH = 6;
 const OTP_MIN = 100000;
 const OTP_MAX = 1000000;
+const PRESENCE_TTL_MS = 90000;
 
 const ADMIN_ACCESS_KEY = String(
   process.env.SANAD_ADMIN_KEY || process.env.SANAD_ADMIN_RESET_KEY || "SANAD-ADMIN-2026"
@@ -216,13 +217,55 @@ function formatE164Phone(rawTarget = "") {
   return digits ? `+${digits}` : "";
 }
 
+// توحيد الهوية: إرجاع الكود أو الرقم القياسي المطابق لجهة الاتصال أو البطاقة
+function resolveCanonicalSanadId(rawId = "") {
+  const clean = String(rawId || "").trim();
+  if (!clean) return "";
+  const norm = normalizeTargetKey(clean);
+
+  if (store.contacts.has(clean)) {
+    return store.contacts.get(clean).sanadCode || clean;
+  }
+
+  for (const c of store.contacts.values()) {
+    const cCodeNorm = normalizeTargetKey(c.sanadCode || "");
+    const cPhoneNorm = normalizeTargetKey(c.phone || "");
+    const cEmailNorm = normalizeTargetKey(c.email || "");
+    if (norm && (norm === cCodeNorm || (cPhoneNorm && norm === cPhoneNorm) || (cEmailNorm && norm === cEmailNorm))) {
+      return c.sanadCode || clean;
+    }
+  }
+
+  return clean;
+}
+
+function hasActiveWebSocketForId(rawId) {
+  const canonical = resolveCanonicalSanadId(rawId);
+  const normCanonical = normalizeTargetKey(canonical);
+  const normRaw = normalizeTargetKey(rawId);
+
+  for (const meta of store.connectedClients.values()) {
+    if (!meta || meta.ws?.readyState !== 1 || !meta.sanadId) continue;
+    const metaCanonical = resolveCanonicalSanadId(meta.sanadId);
+    const metaNorm = normalizeTargetKey(meta.sanadId);
+    const metaCanonNorm = normalizeTargetKey(metaCanonical);
+    if (
+      (normCanonical && (metaCanonNorm === normCanonical || metaNorm === normCanonical)) ||
+      (normRaw && (metaNorm === normRaw || metaCanonNorm === normRaw))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function setPeerPresenceRecord({ sanadId, mode = "online", platform = "mobile", ts = Date.now() }) {
-  const cleanId = String(sanadId || "").trim();
-  if (!cleanId) return null;
-  const key = normalizeTargetKey(cleanId);
+  const canonicalId = resolveCanonicalSanadId(sanadId);
+  if (!canonicalId) return null;
+  const key = normalizeTargetKey(canonicalId);
   const validMode = mode === "offline" || mode === "stealth" ? mode : "online";
   const record = {
-    sanadId: cleanId,
+    sanadId: canonicalId,
     mode: validMode,
     platform: String(platform || "mobile"),
     lastSeen: Number(ts) || Date.now(),
@@ -236,13 +279,12 @@ function getPresenceSnapshotList() {
   const now = Date.now();
   const list = [];
   for (const rec of store.peerPresence.values()) {
-    const activeBySocket = Array.from(store.connectedClients.values()).some(
-      (c) => c.sanadId && normalizeTargetKey(c.sanadId) === normalizeTargetKey(rec.sanadId)
-    );
+    const activeBySocket = hasActiveWebSocketForId(rec.sanadId);
+    const freshPing = now - (rec.lastSeen || 0) < PRESENCE_TTL_MS;
     const effectiveMode =
       rec.mode === "stealth"
         ? "stealth"
-        : (activeBySocket && rec.mode === "online" && now - (rec.lastSeen || 0) < 60000)
+        : (activeBySocket || freshPing) && rec.mode === "online"
           ? "online"
           : "offline";
     list.push({
@@ -258,21 +300,22 @@ function getPresenceSnapshotList() {
 
 function isPeerOnlineNow(sanadId) {
   if (!sanadId) return false;
-  const key = normalizeTargetKey(sanadId);
+  const canonical = resolveCanonicalSanadId(sanadId);
+  const key = normalizeTargetKey(canonical);
   const rec = store.peerPresence.get(key);
-  if (!rec || rec.mode !== "online") return false;
-  const activeSocket = Array.from(store.connectedClients.values()).some(
-    (c) => c.sanadId && normalizeTargetKey(c.sanadId) === key
-  );
-  return activeSocket && Date.now() - (rec.lastSeen || 0) < 60000;
+  if (rec && rec.mode === "stealth") return false;
+  const activeSocket = hasActiveWebSocketForId(canonical);
+  const freshPing = rec && rec.mode === "online" && (Date.now() - (rec.lastSeen || 0) < PRESENCE_TTL_MS);
+  return Boolean(activeSocket || freshPing);
 }
 
 async function dispatchMobilePushNotification({ toSanadId, title, body, data = {} }) {
-  const cleanTarget = normalizeTargetKey(toSanadId || "");
+  const canonical = resolveCanonicalSanadId(toSanadId || "");
+  const cleanTarget = normalizeTargetKey(canonical);
   const tokenEntry = cleanTarget ? store.pushTokens.get(cleanTarget) : null;
 
   const payload = {
-    toSanadId: toSanadId || null,
+    toSanadId: canonical || null,
     pushToken: tokenEntry?.token || null,
     platform: tokenEntry?.platform || "mobile",
     notification: {
@@ -282,7 +325,7 @@ async function dispatchMobilePushNotification({ toSanadId, title, body, data = {
     },
     data: {
       ...data,
-      toSanadId: toSanadId || ""
+      toSanadId: canonical || ""
     }
   };
 
@@ -578,14 +621,18 @@ function broadcastPacket(wss, payload, filterFn = null) {
   }
 }
 
+// إرسال مباشر للمعرّف المطابق (الكود أو الرقم أو البريد) عبر كل اتصالات WebSocket النشطة له
 function sendToSanadId(targetSanadId, payload) {
   if (!targetSanadId || !wssRef || !wssRef.clients) return false;
+  const canonicalTarget = resolveCanonicalSanadId(targetSanadId);
   const targetNorm = normalizeTargetKey(targetSanadId);
-  const contactObj = store.contacts.get(String(targetSanadId).trim());
-  const aliases = new Set([
+  const canonNorm = normalizeTargetKey(canonicalTarget);
+
+  const contactObj = store.contacts.get(canonicalTarget) || store.contacts.get(String(targetSanadId).trim());
+  const matchKeys = new Set([
     targetNorm,
+    canonNorm,
     contactObj?.sanadCode ? normalizeTargetKey(contactObj.sanadCode) : "",
-    contactObj?.name ? normalizeTargetKey(contactObj.name) : "",
     contactObj?.phone ? normalizeTargetKey(contactObj.phone) : "",
     contactObj?.email ? normalizeTargetKey(contactObj.email) : ""
   ].filter(Boolean));
@@ -594,8 +641,10 @@ function sendToSanadId(targetSanadId, payload) {
   let deliveredCount = 0;
   for (const client of wssRef.clients) {
     const meta = store.connectedClients.get(client._sanadSocketId);
-    const clientNorm = meta?.sanadId ? normalizeTargetKey(meta.sanadId) : "";
-    if (client.readyState === 1 && clientNorm && aliases.has(clientNorm)) {
+    if (client.readyState !== 1 || !meta?.sanadId) continue;
+    const clientNorm = normalizeTargetKey(meta.sanadId);
+    const clientCanonNorm = normalizeTargetKey(resolveCanonicalSanadId(meta.sanadId));
+    if (matchKeys.has(clientNorm) || matchKeys.has(clientCanonNorm)) {
       try {
         client.send(raw);
         deliveredCount += 1;
@@ -681,7 +730,7 @@ function buildAdminAnalytics() {
     const id = meta.sanadId || meta.socketId;
     if (!seenOnlineIds.has(id)) {
       seenOnlineIds.add(id);
-      const contactInfo = meta.sanadId ? store.contacts.get(meta.sanadId) : null;
+      const contactInfo = meta.sanadId ? store.contacts.get(resolveCanonicalSanadId(meta.sanadId)) : null;
       onlineList.push({
         socketId: meta.socketId,
         sanadId: meta.sanadId || null,
@@ -1601,7 +1650,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && pathname === "/api/push/register") {
       try {
         const body = await readJsonBody(req);
-        const sanadId = String(body.sanadId || "").trim();
+        const sanadId = resolveCanonicalSanadId(body.sanadId || "");
         const token = String(body.token || body.pushToken || "").trim();
         const platform = String(body.platform || "mobile").trim();
         if (!sanadId || !token) {
@@ -1882,7 +1931,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
       const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
-      const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
+      const previewClient = previewCode ? store.contacts.get(resolveCanonicalSanadId(previewCode)) || null : null;
       const accountKey = normalizeTargetKey(parsedUrl.searchParams.get("account") || "");
       const identityState = accountKey ? store.userIdentities.get(accountKey) || null : null;
 
@@ -1974,7 +2023,8 @@ const server = http.createServer(async (req, res) => {
       if (!rawCode) {
         return sendJson(res, 400, { ok: false, error: "missing_contact_code" });
       }
-      const contact = store.contacts.get(rawCode) || {
+      const canonicalCode = resolveCanonicalSanadId(rawCode);
+      const contact = store.contacts.get(canonicalCode) || store.contacts.get(rawCode) || {
         sanadCode: rawCode,
         name: parsedUrl.searchParams.get("name") || rawCode,
         phone: parsedUrl.searchParams.get("phone") || "",
@@ -2238,13 +2288,15 @@ const server = http.createServer(async (req, res) => {
         const msgId = String(body.id || body.messageId || `msg-${Date.now()}`);
         const threadId = String(body.threadId || "general");
         const senderName = String(body.senderName || "سَنَد");
+        const senderId = String(body.senderId || "").trim();
         const text = String(body.text || "");
-        const phoneCandidate = String(body.recipientPhone || "").trim();
+        const rawRecipient = String(body.recipientPhone || body.to || "").trim();
+        const canonicalRecipient = rawRecipient ? resolveCanonicalSanadId(rawRecipient) : "";
 
         let externalResult = null;
-        if (phoneCandidate && normalizePhoneDigits(phoneCandidate) && text) {
+        if (rawRecipient && normalizePhoneDigits(rawRecipient) && text) {
           externalResult = await sendSocialTextMessage({
-            to: phoneCandidate,
+            to: rawRecipient,
             text,
             senderName
           });
@@ -2253,16 +2305,16 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
-        const recipientOnlineNow = phoneCandidate ? isPeerOnlineNow(phoneCandidate) : false;
+        const recipientOnlineNow = canonicalRecipient ? isPeerOnlineNow(canonicalRecipient) : false;
 
         const msgRecord = {
           id: msgId,
           whatsappMessageId: externalResult?.externalMessageId || null,
           threadId,
           sender: senderName,
-          senderId: body.senderId || "guest",
+          senderId: senderId || "guest",
           senderName,
-          recipientPhone: phoneCandidate || undefined,
+          recipientPhone: canonicalRecipient || rawRecipient || undefined,
           replyTo: body.replyTo || null,
           text,
           audioDataUrl: body.audioDataUrl || undefined,
@@ -2284,32 +2336,34 @@ const server = http.createServer(async (req, res) => {
         }
         saveStoreToDisk();
 
-        let deliveredDirectly = false;
-        if (phoneCandidate) {
-          deliveredDirectly = sendToSanadId(phoneCandidate, { type: "new_message", message: msgRecord });
-          if (deliveredDirectly && msgRecord.deliveryStatus === "sent") {
+        let deliveredRealtime = false;
+        if (canonicalRecipient) {
+          deliveredRealtime = sendToSanadId(canonicalRecipient, { type: "new_message", message: msgRecord });
+          if (deliveredRealtime && msgRecord.deliveryStatus === "sent") {
             msgRecord.deliveryStatus = "delivered";
           }
-          broadcastPacket(wssRef, { type: "new_message", message: msgRecord }, (c) => {
-            if (!body.senderId) return false;
-            return c.sanadId === body.senderId || c.socketId === body.senderId;
-          });
+          if (senderId) {
+            sendToSanadId(senderId, { type: "new_message", message: msgRecord });
+          }
         } else {
           broadcastPacket(wssRef, { type: "new_message", message: msgRecord });
+          deliveredRealtime = store.connectedClients.size > 0;
         }
 
         let pushInfo = { delivered: false, hasToken: false };
-        if (phoneCandidate && !deliveredDirectly) {
+        if (canonicalRecipient && !deliveredRealtime) {
           pushInfo = await dispatchMobilePushNotification({
-            toSanadId: phoneCandidate,
+            toSanadId: canonicalRecipient,
             title: `رسالة جديدة من ${senderName}`,
             body: text || "مرفق جديد في سَنَد",
-            data: { kind: "message", messageId: msgId, from: body.senderId || "" }
+            data: { kind: "message", messageId: msgId, from: senderId }
           });
         }
 
         return sendJson(res, 200, {
           ok: true,
+          deliveredRealtime,
+          recipientOnline: recipientOnlineNow,
           message: msgRecord,
           external: externalResult,
           push: pushInfo
@@ -2357,13 +2411,15 @@ const server = http.createServer(async (req, res) => {
         const action = body.action || "start";
         const mode = body.mode || "direct";
         const callKind = body.callKind || "audio";
-        const sessionId = String(body.sessionId || body.roomCode || body.to || "sanad-call");
-        const targetRoom = getOrCreateRoom(body.roomCode || body.to || "SANAD-MAIN");
+        const fromId = body.from ? resolveCanonicalSanadId(body.from) : null;
+        const toId = body.to ? resolveCanonicalSanadId(body.to) : "SANAD";
+        const sessionId = String(body.sessionId || body.roomCode || toId || "sanad-call");
+        const targetRoom = getOrCreateRoom(body.roomCode || toId || "SANAD-MAIN");
 
         if (action === "broadcast_start") {
           targetRoom.active = true;
           targetRoom.title = body.title || targetRoom.roomId;
-          targetRoom.broadcasterSanadId = body.from || null;
+          targetRoom.broadcasterSanadId = fromId || null;
           store.radioState.live = true;
           store.radioState.updatedAt = new Date().toISOString();
           saveStoreToDisk();
@@ -2379,8 +2435,8 @@ const server = http.createServer(async (req, res) => {
           action,
           mode,
           callKind,
-          from: body.from || null,
-          to: body.to || "SANAD",
+          from: fromId,
+          to: toId,
           roomCode: targetRoom.roomId,
           title: targetRoom.title,
           broadcastActive: targetRoom.active,
@@ -2397,24 +2453,28 @@ const server = http.createServer(async (req, res) => {
         }
 
         let directSent = false;
-        if (body.to && mode === "direct") {
-          directSent = sendToSanadId(body.to, { type: "call_signal", signal: signalPacket, ...signalPacket });
+        const targetOnline = toId && toId !== "SANAD" ? isPeerOnlineNow(toId) : false;
+
+        if (toId && mode === "direct") {
+          directSent = sendToSanadId(toId, { type: "call_signal", signal: signalPacket, ...signalPacket });
         } else {
-          broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket, ...signalPacket }, (c) => !body.from || c.sanadId !== body.from);
+          broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket, ...signalPacket }, (c) => !fromId || resolveCanonicalSanadId(c.sanadId) !== fromId);
         }
 
         let pushInfo = { delivered: false, hasToken: false };
-        if (action === "start" && body.to && mode === "direct" && !directSent) {
+        if (action === "start" && toId && mode === "direct" && !directSent) {
           pushInfo = await dispatchMobilePushNotification({
-            toSanadId: body.to,
+            toSanadId: toId,
             title: callKind === "video" ? "مكالمة فيديو واردة عبر سَنَد" : "مكالمة صوتية واردة عبر سَنَد",
-            body: `من ${body.from || "سَنَد"}`,
-            data: { kind: "incoming_call", callKind, from: body.from || "", sessionId }
+            body: `من ${fromId || "سَنَد"}`,
+            data: { kind: "incoming_call", callKind, from: fromId || "", sessionId }
           });
         }
 
         return sendJson(res, 200, {
           ok: true,
+          deliveredRealtime: directSent,
+          recipientOnline: targetOnline,
           signal: signalPacket,
           push: pushInfo,
           room: { roomId: targetRoom.roomId, active: targetRoom.active, title: targetRoom.title }
@@ -2522,12 +2582,21 @@ wss.on("connection", (ws) => {
     if (!client) return;
 
     if (pkt.type === "ping") {
+      if (client.sanadId) {
+        setPeerPresenceRecord({
+          sanadId: client.sanadId,
+          mode: "online",
+          platform: client.platform,
+          ts: Date.now()
+        });
+      }
       try { ws.send(JSON.stringify({ type: "pong", ts: Date.now() })); } catch (_) {}
       return;
     }
 
     if (pkt.type === "register_sanad") {
-      client.sanadId = pkt.sanadId ? String(pkt.sanadId).trim() : null;
+      const canonicalId = pkt.sanadId ? resolveCanonicalSanadId(pkt.sanadId) : null;
+      client.sanadId = canonicalId || null;
       client.platform = pkt.platform ? String(pkt.platform).trim() : client.platform;
       if (pkt.role === "admin" && pkt.adminKey && timingSafeEqualStr(pkt.adminKey, ADMIN_ACCESS_KEY)) {
         client.role = "admin";
@@ -2559,9 +2628,10 @@ wss.on("connection", (ws) => {
     if (pkt.type === "presence_ping") {
       const targetId = pkt.sanadId || pkt.from || client.sanadId;
       if (targetId) {
-        if (!client.sanadId) client.sanadId = String(targetId).trim();
+        const canonicalId = resolveCanonicalSanadId(targetId);
+        if (!client.sanadId) client.sanadId = canonicalId;
         const pres = setPeerPresenceRecord({
-          sanadId: targetId,
+          sanadId: canonicalId,
           mode: pkt.mode || "online",
           platform: pkt.platform || client.platform || "mobile",
           ts: pkt.ts || Date.now()
@@ -2574,13 +2644,13 @@ wss.on("connection", (ws) => {
     if (pkt.type === "typing") {
       const forwardTyping = {
         type: "typing",
-        from: client.sanadId || pkt.from || socketId,
+        from: client.sanadId || resolveCanonicalSanadId(pkt.from) || socketId,
         senderName: pkt.senderName || client.sanadId || "سَنَد",
-        to: pkt.to || null,
+        to: pkt.to ? resolveCanonicalSanadId(pkt.to) : null,
         ts: Date.now()
       };
-      if (pkt.to) {
-        sendToSanadId(pkt.to, forwardTyping);
+      if (forwardTyping.to) {
+        sendToSanadId(forwardTyping.to, forwardTyping);
       } else {
         broadcastPacket(wssRef, forwardTyping, (c) => c.ws !== ws);
       }
@@ -2601,7 +2671,7 @@ wss.on("connection", (ws) => {
     }
 
     if (pkt.type === "switch_identity") {
-      const nextCode = pkt.sanadCode ? String(pkt.sanadCode).trim() : null;
+      const nextCode = pkt.sanadCode ? resolveCanonicalSanadId(pkt.sanadCode) : null;
       client.sanadId = nextCode;
       if (pkt.account) {
         const accKey = normalizeTargetKey(pkt.account);
@@ -2641,10 +2711,11 @@ wss.on("connection", (ws) => {
     if (pkt.type === "webrtc_offer" || pkt.type === "webrtc_answer" || pkt.type === "ice_candidate") {
       const forwardPayload = {
         ...pkt,
-        from: client.sanadId || pkt.from || socketId
+        from: client.sanadId || resolveCanonicalSanadId(pkt.from) || socketId,
+        to: pkt.to ? resolveCanonicalSanadId(pkt.to) : null
       };
-      if (pkt.to) {
-        sendToSanadId(pkt.to, forwardPayload);
+      if (forwardPayload.to) {
+        sendToSanadId(forwardPayload.to, forwardPayload);
       } else if (pkt.roomId || client.roomId) {
         const rid = String(pkt.roomId || client.roomId);
         broadcastPacket(wssRef, forwardPayload, (c) => c.ws !== ws && (!c.roomId || c.roomId === rid));
@@ -2678,9 +2749,7 @@ wss.on("connection", (ws) => {
     const client = store.connectedClients.get(socketId);
     if (client) {
       if (client.sanadId) {
-        const stillHasSocket = Array.from(store.connectedClients.values()).some(
-          (other) => other.socketId !== socketId && other.sanadId === client.sanadId
-        );
+        const stillHasSocket = hasActiveWebSocketForId(client.sanadId);
         if (!stillHasSocket) {
           const pres = setPeerPresenceRecord({
             sanadId: client.sanadId,

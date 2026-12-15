@@ -1,7 +1,7 @@
 {
   "name": "sanad-system-v19",
-  "version": "19.9.1",
-  "description": "Sanad System v19.9.1",
+  "version": "19.10.0",
+  "description": "Sanad System v19.10.0 - Real-time Messaging, Presence, OTP & WebRTC Signaling Backend",
   "main": "server.js",
   "engines": {
     "node": ">=18.0.0"

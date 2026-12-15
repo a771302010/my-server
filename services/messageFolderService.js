@@ -70,13 +70,24 @@ function classifyMessage(item) {
   return 'inbox';
 }
 
+function extractSuggestedFolder(suggested) {
+  if (!suggested) return '';
+  if (typeof suggested === 'string' || typeof suggested === 'number') {
+    const clean = String(suggested).trim().toLowerCase();
+    return DEFAULT_FOLDERS.includes(clean) ? clean : '';
+  }
+  if (typeof suggested === 'object' && suggested.folder) {
+    const clean = String(suggested.folder).trim().toLowerCase();
+    return DEFAULT_FOLDERS.includes(clean) ? clean : '';
+  }
+  return '';
+}
+
 function suggestFolderWithAI(item, aiClassifier = null) {
   if (typeof aiClassifier === 'function') {
     try {
-      const suggested = aiClassifier(item);
-      if (suggested && typeof suggested !== 'object' && DEFAULT_FOLDERS.includes(String(suggested).trim().toLowerCase())) {
-        return normalizeFolder(suggested);
-      }
+      const suggested = extractSuggestedFolder(aiClassifier(item));
+      if (suggested) return normalizeFolder(suggested);
     } catch (_) {
       // الرجوع للتصنيف القواعدي الآمن عند فشل المساعد الاختياري
     }
@@ -87,10 +98,8 @@ function suggestFolderWithAI(item, aiClassifier = null) {
 async function suggestFolderWithAIAsync(item, aiClassifier = null) {
   if (typeof aiClassifier === 'function') {
     try {
-      const suggested = await aiClassifier(item);
-      if (suggested && DEFAULT_FOLDERS.includes(String(suggested).trim().toLowerCase())) {
-        return normalizeFolder(suggested);
-      }
+      const suggested = extractSuggestedFolder(await aiClassifier(item));
+      if (suggested) return normalizeFolder(suggested);
     } catch (_) {
       // الرجوع للتصنيف القواعدي الآمن عند فشل المساعد الاختياري
     }
@@ -113,11 +122,15 @@ function searchMessagesInFolder(messages = [], folder = 'inbox', query = '') {
   if (!term) return items;
 
   return items.filter((msg) => {
+    const subject = toAsciiDigits(msg.subject || '').toLowerCase();
+    const title = toAsciiDigits(msg.title || '').toLowerCase();
     const text = toAsciiDigits(msg.text || '').toLowerCase();
     const sender = toAsciiDigits(msg.sender || '').toLowerCase();
     const fileName = toAsciiDigits(msg.fileName || '').toLowerCase();
     const type = toAsciiDigits(msg.type || '').toLowerCase();
     return (
+      subject.includes(term) ||
+      title.includes(term) ||
       text.includes(term) ||
       sender.includes(term) ||
       fileName.includes(term) ||

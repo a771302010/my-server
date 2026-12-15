@@ -9,6 +9,8 @@ const ROOT_DIR = __dirname;
 const PUBLIC_DIR = fs.existsSync(path.join(ROOT_DIR, "public"))
   ? path.join(ROOT_DIR, "public")
   : ROOT_DIR;
+const RADIO_DIR = path.join(PUBLIC_DIR, "radio");
+const RADIO_CLIENT_DIR = path.join(PUBLIC_DIR, "client");
 const ADMIN_DIR = path.join(ROOT_DIR, "admin");
 const DATA_DIR = path.join(ROOT_DIR, "data");
 const DATA_FILE = path.join(DATA_DIR, "sanad-store.json");
@@ -68,6 +70,11 @@ const store = {
       radio: true
     }
   },
+  radioState: {
+    live: false,
+    activeIndex: 0,
+    updatedAt: null
+  },
   waDeliveryStatuses: new Map(),
   waMessageIdByLocalId: new Map(),
   localIdByWaMessageId: new Map()
@@ -91,6 +98,7 @@ function saveStoreToDisk() {
       webhookEvents: store.webhookEvents.slice(-150),
       adminAuditLogs: store.adminAuditLogs.slice(-200),
       preferences: store.preferences,
+      radioState: store.radioState,
       waDeliveryStatuses: Array.from(store.waDeliveryStatuses.entries()),
       waMessageIdByLocalId: Array.from(store.waMessageIdByLocalId.entries()),
       localIdByWaMessageId: Array.from(store.localIdByWaMessageId.entries())
@@ -109,6 +117,9 @@ function loadStoreFromDisk() {
     if (Array.isArray(raw.messages)) store.messages = raw.messages;
     if (Array.isArray(raw.webhookEvents)) store.webhookEvents = raw.webhookEvents;
     if (Array.isArray(raw.adminAuditLogs)) store.adminAuditLogs = raw.adminAuditLogs;
+    if (raw.radioState && typeof raw.radioState === "object") {
+      store.radioState = { ...store.radioState, ...raw.radioState };
+    }
     if (raw.preferences && typeof raw.preferences === "object") {
       store.preferences = {
         ...store.preferences,
@@ -123,6 +134,77 @@ function loadStoreFromDisk() {
     if (Array.isArray(raw.waMessageIdByLocalId)) store.waMessageIdByLocalId = new Map(raw.waMessageIdByLocalId);
     if (Array.isArray(raw.localIdByWaMessageId)) store.localIdByWaMessageId = new Map(raw.localIdByWaMessageId);
   } catch (_) {}
+}
+
+function readRadioCatalog() {
+  let playlist = [];
+  const playlistPath = path.join(RADIO_DIR, "playlist.json");
+  if (fs.existsSync(playlistPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(playlistPath, "utf8"));
+      if (Array.isArray(parsed)) playlist = parsed;
+      else if (Array.isArray(parsed?.tracks)) playlist = parsed.tracks;
+      else if (Array.isArray(parsed?.items)) playlist = parsed.items;
+    } catch (_) {}
+  }
+
+  let audioFiles = [];
+  if (fs.existsSync(RADIO_DIR)) {
+    try {
+      audioFiles = fs
+        .readdirSync(RADIO_DIR)
+        .filter((f) => /\.(mp3|wav|ogg|m4a|webm)$/i.test(f))
+        .sort()
+        .map((f, idx) => ({
+          id: `track-${idx + 1}`,
+          title: f.replace(/\.[^.]+$/, ""),
+          fileName: f,
+          url: `/radio/${encodeURIComponent(f)}`
+        }));
+    } catch (_) {}
+  }
+
+  let clientFiles = [];
+  if (fs.existsSync(RADIO_CLIENT_DIR)) {
+    try {
+      clientFiles = fs
+        .readdirSync(RADIO_CLIENT_DIR)
+        .filter((f) => /radio/i.test(f))
+        .map((f) => `/client/${encodeURIComponent(f)}`);
+    } catch (_) {}
+  }
+
+  const tracks = playlist.length > 0
+    ? playlist.map((item, idx) => {
+        if (typeof item === "string") {
+          const cleanUrl = item.startsWith("/") ? item : `/radio/${item.replace(/^\/+/, "")}`;
+          return {
+            id: `pl-${idx + 1}`,
+            title: cleanUrl.split("/").pop() || `مقطع ${idx + 1}`,
+            url: cleanUrl
+          };
+        }
+        const rawUrl = String(item.url || item.src || item.file || "");
+        const resolvedUrl = rawUrl
+          ? (rawUrl.startsWith("/") ? rawUrl : `/radio/${rawUrl.replace(/^\/+/, "")}`)
+          : (audioFiles[idx]?.url || "");
+        return {
+          id: item.id || `pl-${idx + 1}`,
+          title: item.title || item.name || item.file || `مقطع ${idx + 1}`,
+          url: resolvedUrl
+        };
+      })
+    : audioFiles;
+
+  return {
+    live: Boolean(store.radioState.live),
+    activeIndex: Number(store.radioState.activeIndex || 0),
+    updatedAt: store.radioState.updatedAt,
+    playlistUrl: fs.existsSync(playlistPath) ? "/radio/playlist.json" : null,
+    tracks,
+    audioFiles,
+    clientFiles
+  };
 }
 
 function logAdminAction(action, details = {}) {
@@ -383,6 +465,7 @@ function buildAdminAnalytics() {
       byCountry,
       deliveryBreakdown
     },
+    radio: readRadioCatalog(),
     onlineClients: onlineList,
     clients: contactsArr,
     rooms: Array.from(store.activeRooms.values()).map((r) => ({
@@ -446,7 +529,7 @@ function renderBuiltInAdminHtml() {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>SANAD • لوحة الإدارة والرقابة والتقارير</title>
+  <title>SANAD • لوحة الإدارة والرقابة والراديو</title>
   <style>
     body{margin:0;background:#07121a;color:#f1f5f9;font-family:system-ui,-apple-system,sans-serif;line-height:1.5}
     .wrap{max-width:1200px;margin:0 auto;padding:16px}
@@ -464,6 +547,7 @@ function renderBuiltInAdminHtml() {
     th,td{padding:8px;border-bottom:1px solid rgba(148,163,184,.16);text-align:right}
     .preview-frame{width:100%;height:560px;border:1px solid rgba(45,212,191,.35);border-radius:12px;background:#07121a}
     .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    audio{width:100%;margin-top:10px}
   </style>
 </head>
 <body>
@@ -471,7 +555,7 @@ function renderBuiltInAdminHtml() {
     <div class="top">
       <div>
         <strong>منظومة سَنَد • شاشة الإدارة المركزية المستقلة</strong>
-        <div style="font-size:12px;color:#94a3b8">متابعة العملاء والحسابات والخدمات والتقارير والمعاينة الفورية لشاشة العملاء</div>
+        <div style="font-size:12px;color:#94a3b8">إدارة الحسابات والعملاء والراديو والتقارير والمعاينة الفورية لشاشة العملاء</div>
       </div>
       <div class="row">
         <input id="adminKeyInp" type="password" placeholder="مفتاح الإدارة (Admin Key)" />
@@ -482,6 +566,19 @@ function renderBuiltInAdminHtml() {
     </div>
 
     <div class="grid" id="kpiGrid"></div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <strong>مراقبة وتشغيل راديو سَنَد من مجلد public/radio</strong>
+        <div class="row">
+          <button id="radioStartBtn">بدء بث الراديو</button>
+          <button class="warn" id="radioStopBtn">إيقاف البث</button>
+          <a class="sec" href="/client/sanad-radio-widget.html" target="_blank" style="padding:8px 11px;border-radius:9px;text-decoration:none;color:#f1f5f9">فتح ودجت الراديو</a>
+        </div>
+      </div>
+      <div id="radioStatusInfo" style="font-size:12.5px;color:#cbd5e1"></div>
+      <audio id="adminRadioPlayer" controls preload="metadata"></audio>
+    </div>
 
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
@@ -544,6 +641,25 @@ function renderBuiltInAdminHtml() {
       return { "Content-Type": "application/json", "X-Sanad-Admin-Key": keyInp.value.trim() };
     }
 
+    function renderRadioBox(radio) {
+      const tracks = (radio && radio.tracks) || [];
+      const idx = Math.max(0, Math.min(Number(radio?.activeIndex || 0), Math.max(0, tracks.length - 1)));
+      const current = tracks[idx] || null;
+      document.getElementById("radioStatusInfo").innerHTML =
+        "الحالة: <strong>" + (radio?.live ? "بث مباشر نشط" : "جاهز للبث") + "</strong> | " +
+        "عدد المقاطع في public/radio: <strong>" + tracks.length + "</strong> | " +
+        "المقطع الحالي: <strong>" + (current ? current.title + " (" + current.url + ")" : "لا يوجد مقطع") + "</strong>";
+      const audioEl = document.getElementById("adminRadioPlayer");
+      if (current && current.url && audioEl.getAttribute("src") !== current.url) {
+        audioEl.src = current.url;
+      }
+      if (radio?.live && current?.url) {
+        audioEl.play().catch(() => {});
+      } else if (!radio?.live) {
+        audioEl.pause();
+      }
+    }
+
     async function loadAdminDashboard() {
       sessionStorage.setItem("sanad_admin_key", keyInp.value.trim());
       const res = await fetch("/api/admin/overview", { headers: headers() });
@@ -553,6 +669,8 @@ function renderBuiltInAdminHtml() {
         return;
       }
       lastData = data;
+      renderRadioBox(data.radio);
+
       const s = data.summary || {};
       document.getElementById("kpiGrid").innerHTML = [
         ["إجمالي العملاء", s.totalClients || 0],
@@ -590,6 +708,36 @@ function renderBuiltInAdminHtml() {
         "<div style='margin-top:6px'><strong>البوابات:</strong> " + JSON.stringify(data.gateways || {}) + "</div>" +
         "<div style='margin-top:6px'><strong>آخر العمليات الإدارية:</strong> " + ((data.auditLogs || []).slice(0, 5).map(a => a.action + " (" + new Date(a.at).toLocaleTimeString() + ")").join(" | ") || "لا يوجد") + "</div>";
     }
+
+    document.getElementById("radioStartBtn").addEventListener("click", async () => {
+      await fetch("/api/radio/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ live: true })
+      });
+      loadAdminDashboard();
+    });
+
+    document.getElementById("radioStopBtn").addEventListener("click", async () => {
+      await fetch("/api/radio/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ live: false })
+      });
+      loadAdminDashboard();
+    });
+
+    document.getElementById("adminRadioPlayer").addEventListener("ended", async () => {
+      const tracks = lastData?.radio?.tracks || [];
+      if (!tracks.length) return;
+      const nextIdx = ((Number(lastData?.radio?.activeIndex || 0)) + 1) % tracks.length;
+      await fetch("/api/radio/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ live: Boolean(lastData?.radio?.live), activeIndex: nextIdx })
+      });
+      loadAdminDashboard();
+    });
 
     window.previewClient = function(code) {
       const url = "/?previewClient=" + code + "&adminPreview=1";
@@ -1019,6 +1167,26 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+  // ===== مسارات الراديو المربوطة بـ public/radio و public/client =====
+  if (req.method === "GET" && pathname === "/api/radio/state") {
+    return sendJson(res, 200, { ok: true, radio: readRadioCatalog() });
+  }
+
+  if (req.method === "POST" && pathname === "/api/radio/state") {
+    try {
+      const body = await readJsonBody(req);
+      if (typeof body.live === "boolean") store.radioState.live = body.live;
+      if (typeof body.activeIndex === "number") store.radioState.activeIndex = Math.max(0, body.activeIndex);
+      store.radioState.updatedAt = new Date().toISOString();
+      saveStoreToDisk();
+      const radio = readRadioCatalog();
+      broadcastPacket(wssRef, { type: "radio_state", radio });
+      return sendJson(res, 200, { ok: true, radio });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || "radio_update_failed" });
+    }
+  }
+
   // ===== مسارات الإدارة المستقلة والمحمية =====
   if (pathname.startsWith("/api/admin/")) {
     if (!isAuthorizedAdmin(req, parsedUrl)) {
@@ -1271,6 +1439,7 @@ const server = http.createServer(async (req, res) => {
       timestamp: new Date().toISOString(),
       connections: store.connectedClients.size,
       previewClient,
+      radio: readRadioCatalog(),
       activeRooms: Array.from(store.activeRooms.values()).map((r) => ({
         roomId: r.roomId,
         title: r.title,
@@ -1613,9 +1782,15 @@ const server = http.createServer(async (req, res) => {
         targetRoom.active = true;
         targetRoom.title = body.title || targetRoom.roomId;
         targetRoom.broadcasterSanadId = body.from || null;
+        store.radioState.live = true;
+        store.radioState.updatedAt = new Date().toISOString();
+        saveStoreToDisk();
       } else if (action === "broadcast_stop") {
         targetRoom.active = false;
         targetRoom.broadcasterSanadId = null;
+        store.radioState.live = false;
+        store.radioState.updatedAt = new Date().toISOString();
+        saveStoreToDisk();
       }
 
       const signalPacket = {
@@ -1674,13 +1849,9 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 404, { ok: false, error: "api_route_not_found" });
   }
 
-  // ===== تقديم شاشة الإدارة (/admin) من public/admin.html أو admin/admin.html أو المدمجة =====
+  // ===== تقديم شاشة الإدارة (/admin) الحديثة المدمجة أو المخصصة في admin/admin.html =====
   if (req.method === "GET" && (pathname === "/admin" || pathname === "/admin/")) {
-    const publicAdminHtml = path.join(PUBLIC_DIR, "admin.html");
     const customAdminHtml = path.join(ADMIN_DIR, "admin.html");
-    if (fs.existsSync(publicAdminHtml)) {
-      return serveStaticFile(res, publicAdminHtml);
-    }
     if (fs.existsSync(customAdminHtml)) {
       return serveStaticFile(res, customAdminHtml);
     }
@@ -1730,7 +1901,12 @@ wss.on("connection", (ws) => {
     role: "member",
     connectedAt: new Date().toISOString()
   });
-  ws.send(JSON.stringify({ type: "connected", service: "SANAD_UNIFIED_SERVER", socketId }));
+  ws.send(JSON.stringify({
+    type: "connected",
+    service: "SANAD_UNIFIED_SERVER",
+    socketId,
+    radio: readRadioCatalog()
+  }));
 
   ws.on("message", (rawData) => {
     let pkt = null;
@@ -1796,12 +1972,16 @@ wss.on("connection", (ws) => {
       room.active = Boolean(pkt.active);
       room.title = pkt.title || room.title;
       room.broadcasterSanadId = room.active ? (client.sanadId || pkt.from || socketId) : null;
+      store.radioState.live = room.active;
+      store.radioState.updatedAt = new Date().toISOString();
+      saveStoreToDisk();
       broadcastPacket(wssRef, {
         type: "broadcast_state",
         roomId,
         active: room.active,
         title: room.title,
-        broadcasterSanadId: room.broadcasterSanadId
+        broadcasterSanadId: room.broadcasterSanadId,
+        radio: readRadioCatalog()
       });
     }
   });

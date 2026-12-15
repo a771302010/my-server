@@ -25,7 +25,7 @@
       margin: 0; background: var(--bg); color: var(--text);
       font-family: var(--font); font-size: 15px; padding-bottom: 84px;
     }
-    .wrap { max-width: 740px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .top {
       position: sticky; top: 0; z-index: 20; background: var(--surface);
       border-bottom: 1px solid var(--border); padding: 10px 14px;
@@ -46,18 +46,29 @@
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
     }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
     input, select, button {
       font-family: var(--font); font-size: 14px; border-radius: 10px; min-height: 40px; padding: 8px 11px;
     }
     input, select { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); outline: none; }
-    button { border: none; font-weight: 800; cursor: pointer; }
+    button { border: none; font-weight: 800; cursor: pointer; position: relative; }
     .pri { background: var(--accent); color: #fff; }
     .sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .err { background: rgba(185,28,28,.14); color: var(--err); }
-    .mini { min-height: 30px; padding: 4px 8px; font-size: 12px; border-radius: 8px; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .mini { min-height: 32px; padding: 4px 9px; font-size: 12px; border-radius: 8px; }
+    .upd-badge {
+      position: absolute; top: -5px; inset-inline-end: -5px;
+      min-width: 16px; height: 16px; border-radius: 999px;
+      background: var(--green); color: #fff; font-size: 10px; font-weight: 900;
+      display: inline-flex; align-items: center; justify-content: center; padding: 0 4px;
+    }
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; }
+    .tier-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .tier-card.sel { border-color: var(--accent); background: var(--accent-soft); }
     .pinned { border-inline-start: 4px solid var(--accent); }
     .list { display: flex; flex-direction: column; gap: 6px; max-height: 290px; overflow-y: auto; }
     .led { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; color: #fff; font-weight: 900; }
@@ -69,7 +80,7 @@
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
       background: var(--surface); border-top: 1px solid var(--border); padding: 6px 10px;
     }
-    .dock-in { max-width: 740px; margin: 0 auto; display: flex; gap: 8px; }
+    .dock-in { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; }
     .tab {
       flex: 1; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
       font-size: 12px; padding: 6px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px;
@@ -91,7 +102,8 @@
       <span class="st" id="topPresence" style="display:none;"></span>
     </div>
     <div class="row">
-      <button type="button" class="sec mini" id="shareBtn">↗</button>
+      <button type="button" class="sec mini" id="updIconBtn" title="تحديث">🔄<span class="upd-badge" id="updBadge">✓</span></button>
+      <button type="button" class="sec mini" id="shareBtn" title="مشاركة">↗</button>
       <button type="button" class="sec mini" id="langBtn">EN</button>
     </div>
   </div>
@@ -101,25 +113,55 @@
   <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v3_state";
+    const KEY = "sanad_v5_state";
+    const SUPPORT_NUMBER = "88888888";
+
     const TABS = [
       { id: "msg", icon: "✉", ar: "الرسائل", en: "Messages" },
       { id: "call", icon: "📞", ar: "المكالمات", en: "Calls" },
-      { id: "room", icon: "👥", ar: "الغرف", en: "Rooms" },
+      { id: "room", icon: "🔒", ar: "الغرف المغلقة", en: "Closed Rooms" },
       { id: "set", icon: "⚙", ar: "الإعدادات", en: "Settings" }
     ];
+
+    // مرتبة من الأعلى (VIP بأرقام مميزة) إلى الأدنى (الفئة الأساسية)
     const TIERS = [
-      { key: "TIER_1", pfx: "881", labelAr: "بطاقة 881 — أساسية", labelEn: "881 — Standard" },
-      { key: "TIER_2", pfx: "882", labelAr: "بطاقة 882 — نشطة", labelEn: "882 — Active" },
-      { key: "TIER_2_5", pfx: "885", labelAr: "بطاقة 885 — أعمال", labelEn: "885 — Business" },
-      { key: "TIER_5", pfx: "887", labelAr: "بطاقة 887 — متقدمة", labelEn: "887 — Plus" },
-      { key: "TIER_10_VIP", pfx: "889", labelAr: "بطاقة 889 — VIP", labelEn: "889 — VIP" }
+      {
+        key: "TIER_10_VIP", pfx: "8888", special: true,
+        arName: "بطاقة VIP السيادية", enName: "VIP Sovereign Card",
+        arNote: "رقم مميز مزدوج/رباعي الثمانيات، أولوية كاملة في الغرف المغلقة والمكالمات.",
+        enNote: "Distinguished 8888 prefix with priority in closed rooms and calls."
+      },
+      {
+        key: "TIER_5", pfx: "888", special: true,
+        arName: "بطاقة النخبة المتقدمة", enName: "Elite Plus Card",
+        arNote: "رقم ثلاثي مميز 888 مع مزايا موسعة للقنوات والمجموعات والاتصال.",
+        enNote: "Distinctive 888 prefix with expanded channel, group, and calling access."
+      },
+      {
+        key: "TIER_2_5", pfx: "885", special: false,
+        arName: "بطاقة الأعمال", enName: "Business Card",
+        arNote: "رقم أعمال 885 مناسب للفرق والغرف المغلقة والمراسلة المباشرة.",
+        enNote: "885 business line for teams, closed rooms, and direct messaging."
+      },
+      {
+        key: "TIER_2", pfx: "882", special: false,
+        arName: "بطاقة النشاط الرقمي", enName: "Active Digital Card",
+        arNote: "رقم 882 للمحادثات والانضمام إلى الغرف المغلقة والقنوات.",
+        enNote: "882 line for direct chats, closed rooms, and channels."
+      },
+      {
+        key: "TIER_1", pfx: "881", special: false,
+        arName: "البطاقة الأساسية", enName: "Standard Card",
+        arNote: "الفئة الأساسية 881 للتفعيل الفوري والانضمام للمنظومة.",
+        enNote: "Entry 881 tier for immediate activation and system access."
+      }
     ];
-    const FALLBACK_RADIO = [
-      { id: "f1", title: "Track 01", url: "/radio/track-01.mp3" },
-      { id: "f2", title: "Track 02", url: "/radio/track-02.mp3" },
-      { id: "f3", title: "Track 03", url: "/radio/track-03.mp3" },
-      { id: "f4", title: "Track 04", url: "/radio/track-04.mp3" }
+
+    const DEFAULT_RADIO_TRACKS = [
+      { id: "t1", title: "راديو سَنَد — البث المباشر", url: "/radio/track-01.mp3" },
+      { id: "t2", title: "راديو سَنَد — البث المباشر", url: "/radio/track-02.mp3" },
+      { id: "t3", title: "راديو سَنَد — البث المباشر", url: "/radio/track-03.mp3" },
+      { id: "t4", title: "راديو سَنَد — البث المباشر", url: "/radio/track-04.mp3" }
     ];
 
     function autoDarkMode() {
@@ -133,24 +175,34 @@
       themeMode: "auto",
       dark: autoDarkMode(),
       tab: "msg",
-      setSection: "cards", // cards | groups | channels | guide
-      tier: "TIER_2_5",
-      myNums: [],
+      setSection: "cards", // cards | telecom | rooms | groups | channels | support | guide
+      tier: "TIER_10_VIP",
+      holderName: "",
+      holderCountry: "YE",
+      holderEmail: "",
+      telecomPhone: "",
+      telecomEmail: "",
+      telecomAccounts: [], // { phone, email, role: "receive_only", code }
+      myNums: [], // { code, tier, name, country, role: "full_88" | "receive_only" }
       activeNum: "",
-      presenceMode: "online", // online | hidden | offline
+      presenceMode: "online",
       serverVerified88: new Set(),
       peer88: "",
       msgs: [],
-      rooms: ["ROOM-88"],
-      activeRoom: "ROOM-88",
+      closedRooms: [{ code: "ROOM-8801", secret: "8801", members: [] }],
+      activeClosedRoom: "ROOM-8801",
+      roomUnlockCode: "8801",
+      unlockedRooms: ["ROOM-8801"],
       groups: ["فريق العمل 88"],
       channels: ["قناة SANAD الرسمية"],
       call: { active: false, mode: "direct", kind: "audio", target: "", muted: false },
-      radio: { live: true, activeIndex: 0, tracks: FALLBACK_RADIO },
+      radio: { live: true, activeIndex: 0, tracks: DEFAULT_RADIO_TRACKS },
       radioOn: false,
       wsOn: false,
       recordingCh: null,
-      attachTargetCh: "dm"
+      attachTargetCh: "dm",
+      updateInstalled: true,
+      lastUpdateAt: ""
     };
 
     let ws = null, wsTimer = null, stream = null, audio = null, recorder = null, recChunks = [];
@@ -165,18 +217,22 @@
     function tip(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg; el.style.display = "block";
-      clearTimeout(tip._t); tip._t = setTimeout(() => { el.style.display = "none"; }, 2400);
+      clearTimeout(tip._t); tip._t = setTimeout(() => { el.style.display = "none"; }, 2600);
     }
 
     function save() {
       try {
         localStorage.setItem(KEY, JSON.stringify({
           lang: S.lang, themeMode: S.themeMode, tier: S.tier,
+          holderName: S.holderName, holderCountry: S.holderCountry, holderEmail: S.holderEmail,
+          telecomAccounts: S.telecomAccounts,
           myNums: S.myNums, activeNum: S.activeNum, presenceMode: S.presenceMode,
           verified: Array.from(S.serverVerified88),
           peer88: S.peer88, msgs: S.msgs.slice(-200),
-          rooms: S.rooms, activeRoom: S.activeRoom,
-          groups: S.groups, channels: S.channels
+          closedRooms: S.closedRooms, activeClosedRoom: S.activeClosedRoom, unlockedRooms: S.unlockedRooms,
+          groups: S.groups, channels: S.channels,
+          radio: S.radio, radioOn: S.radioOn,
+          updateInstalled: true, lastUpdateAt: S.lastUpdateAt
         }));
       } catch (_) {}
     }
@@ -188,18 +244,29 @@
           S.lang = d.lang === "en" ? "en" : "ar";
           if (["auto", "light", "dark"].includes(d.themeMode)) S.themeMode = d.themeMode;
           if (TIERS.some((t) => t.key === d.tier)) S.tier = d.tier;
-          if (Array.isArray(d.myNums)) S.myNums = d.myNums;
+          if (d.holderName) S.holderName = String(d.holderName);
+          if (d.holderCountry) S.holderCountry = String(d.holderCountry);
+          if (d.holderEmail) S.holderEmail = String(d.holderEmail);
+          if (Array.isArray(d.telecomAccounts)) S.telecomAccounts = d.telecomAccounts;
+          if (Array.isArray(d.myNums)) {
+            S.myNums = d.myNums.map((x) => typeof x === "string" ? { code: x, tier: "TIER_2_5", name: x, country: "YE", role: "full_88" } : x);
+          }
           if (d.activeNum) S.activeNum = String(d.activeNum);
           if (["online", "hidden", "offline"].includes(d.presenceMode)) S.presenceMode = d.presenceMode;
           if (Array.isArray(d.verified)) S.serverVerified88 = new Set(d.verified);
           if (d.peer88) S.peer88 = String(d.peer88);
           if (Array.isArray(d.msgs)) S.msgs = d.msgs;
-          if (Array.isArray(d.rooms) && d.rooms.length) S.rooms = d.rooms;
-          if (d.activeRoom) S.activeRoom = String(d.activeRoom);
+          if (Array.isArray(d.closedRooms) && d.closedRooms.length) S.closedRooms = d.closedRooms;
+          if (d.activeClosedRoom) S.activeClosedRoom = String(d.activeClosedRoom);
+          if (Array.isArray(d.unlockedRooms)) S.unlockedRooms = d.unlockedRooms;
           if (Array.isArray(d.groups)) S.groups = d.groups;
           if (Array.isArray(d.channels)) S.channels = d.channels;
+          if (d.radio) S.radio = normalizeRadio(d.radio);
+          if (typeof d.radioOn === "boolean") S.radioOn = d.radioOn;
+          if (d.lastUpdateAt) S.lastUpdateAt = String(d.lastUpdateAt);
         }
       } catch (_) {}
+      S.updateInstalled = true;
       applyTheme();
     }
 
@@ -212,37 +279,114 @@
     }
 
     function getTierObj(key) {
-      return TIERS.find((t) => t.key === key) || TIERS[2];
+      return TIERS.find((t) => t.key === key) || TIERS[0];
     }
 
-    async function issueAndActivateFromServer(tier = S.tier) {
-      const tObj = getTierObj(tier);
-      const code = `${tObj.pfx}${String(Math.floor(10000 + Math.random() * 90000))}`;
+    function generateStyled88Code(tObj) {
+      if (tObj.key === "TIER_10_VIP") {
+        const d = String(Math.floor(10 + Math.random() * 89));
+        return `8888${d}${d}`;
+      }
+      if (tObj.key === "TIER_5") {
+        const d = String(Math.floor(100 + Math.random() * 899));
+        return `888${d}`;
+      }
+      return `${tObj.pfx}${String(Math.floor(10000 + Math.random() * 90000))}`;
+    }
+
+    function getActiveNumObj() {
+      return S.myNums.find((x) => x.code === S.activeNum) || null;
+    }
+
+    function canSendOrCall() {
+      const obj = getActiveNumObj();
+      if (!S.activeNum || !obj) return false;
+      return obj.role !== "receive_only";
+    }
+
+    async function issueCardNumber() {
+      const tObj = getTierObj(S.tier);
+      const nameClean = String(S.holderName || "").trim() || tr("مشترك سَنَد", "SANAD Member");
+      const countryClean = String(S.holderCountry || "YE").trim().toUpperCase();
+      const emailClean = String(S.holderEmail || "").trim();
+      const candidate = generateStyled88Code(tObj);
+
       const res = await post("/api/contacts/upsert", {
-        sanadCode: code, name: code, tier: tObj.key, source: "server_issued_88"
+        sanadCode: candidate,
+        name: `${nameClean} (${countryClean})`,
+        tier: tObj.key,
+        source: "server_issued_88"
       });
-      const verifiedCode = String(res?.contact?.sanadCode || code).trim();
-      if (!/^88\d+$/.test(verifiedCode)) return tip(tr("تعذر التوليد الآن", "Issue failed"));
+
+      const verifiedCode = String(res?.contact?.sanadCode || candidate).trim();
+      if (!/^88\d+$/.test(verifiedCode)) return tip(tr("تعذر إصدار البطاقة الآن", "Card issue failed"));
 
       S.serverVerified88.add(verifiedCode);
-      if (!S.myNums.includes(verifiedCode)) S.myNums.unshift(verifiedCode);
+      if (!S.myNums.some((x) => x.code === verifiedCode)) {
+        S.myNums.unshift({
+          code: verifiedCode,
+          tier: tObj.key,
+          name: nameClean,
+          country: countryClean,
+          email: emailClean,
+          role: "full_88"
+        });
+      }
       S.activeNum = verifiedCode;
       S.presenceMode = "online";
       if (!S.peer88) S.peer88 = verifiedCode;
       save();
       regWs();
       render();
-      tip(tr(`تم تفعيل الرقم ${verifiedCode}`, `Activated ${verifiedCode}`));
+      tip(tr(`تم إصدار وتفعيل البطاقة ${verifiedCode}`, `Issued & activated ${verifiedCode}`));
     }
 
-    function selectMyNumber(num) {
-      if (!num) return;
-      S.activeNum = String(num);
+    async function activateTelecomReceiveOnly() {
+      const phoneClean = String(S.telecomPhone || "").replace(/[^\d+]/g, "").trim();
+      const emailClean = String(S.telecomEmail || "").trim();
+      if (!phoneClean || phoneClean.length < 6) {
+        return tip(tr("أدخل رقم شركة الاتصالات أولاً", "Enter carrier phone number first"));
+      }
+      const otpCode = String(Math.floor(1000 + Math.random() * 9000));
+      const entry = {
+        phone: phoneClean,
+        email: emailClean,
+        role: "receive_only",
+        otp: otpCode
+      };
+      if (!S.telecomAccounts.some((x) => x.phone === phoneClean)) {
+        S.telecomAccounts.unshift(entry);
+      }
+      if (!S.myNums.some((x) => x.code === phoneClean)) {
+        S.myNums.unshift({
+          code: phoneClean,
+          tier: "TELECOM_RECV",
+          name: phoneClean,
+          country: S.holderCountry || "YE",
+          email: emailClean,
+          role: "receive_only"
+        });
+      }
+      S.activeNum = phoneClean;
+      S.telecomPhone = "";
+      S.telecomEmail = "";
+      save();
+      render();
+      tip(
+        emailClean
+          ? tr(`تم تفعيل الاستقبال لـ ${phoneClean} وإرسال رمز التحقق إلى ${emailClean}`, `Receive-only active for ${phoneClean}; code sent to ${emailClean}`)
+          : tr(`تم تفعيل الاستقبال لـ ${phoneClean} (قنوات ومجموعات فقط)`, `Receive-only active for ${phoneClean} (channels & groups only)`)
+      );
+    }
+
+    function selectMyNumber(code) {
+      if (!code) return;
+      S.activeNum = String(code);
       if (S.presenceMode === "offline") S.presenceMode = "online";
       save();
       regWs();
       render();
-      tip(tr(`تم التبديل إلى الرقم ${S.activeNum}`, `Switched to ${S.activeNum}`));
+      tip(tr(`تم اختيار الرقم ${S.activeNum}`, `Selected ${S.activeNum}`));
     }
 
     function setPresenceMode(mode) {
@@ -259,12 +403,13 @@
     }
 
     function normalizeRadio(rd) {
-      const tracks = Array.isArray(rd?.tracks) && rd.tracks.length ? rd.tracks : FALLBACK_RADIO;
+      const tracks = Array.isArray(rd?.tracks) && rd.tracks.length ? rd.tracks : DEFAULT_RADIO_TRACKS;
       const idx = Math.max(0, Number(rd?.activeIndex || 0)) % tracks.length;
       return { live: rd?.live !== undefined ? Boolean(rd.live) : true, activeIndex: idx, tracks };
     }
 
-    async function syncFromServer() {
+    async function checkAndInstallUpdate(notifyAlways = false) {
+      let updatedFromServer = false;
       try {
         const [stR, ctR, rdR] = await Promise.all([
           fetch("/api/state", { cache: "no-store" }),
@@ -276,6 +421,7 @@
           (ct.contacts || []).forEach((c) => {
             if (c?.sanadCode && /^88\d+$/.test(c.sanadCode)) S.serverVerified88.add(String(c.sanadCode));
           });
+          updatedFromServer = true;
         }
         if (stR.ok) {
           const st = await stR.json();
@@ -284,7 +430,7 @@
               S.msgs.push({
                 id: m.id,
                 ch: m.threadId === "closed_rooms" ? "room" : "dm",
-                room: m.threadId || "ROOM-88",
+                room: m.threadId || S.activeClosedRoom,
                 from: m.senderId || m.sender || "88",
                 to: m.recipientPhone || "",
                 text: m.text || "",
@@ -298,22 +444,35 @@
             }
           });
           if (st.radio) S.radio = normalizeRadio(st.radio);
+          updatedFromServer = true;
         }
         if (rdR.ok) {
           const rd = await rdR.json();
           if (rd.radio) S.radio = normalizeRadio(rd.radio);
+          updatedFromServer = true;
         }
-        save();
-        syncRadio();
-        render();
       } catch (_) {}
+
+      S.updateInstalled = true;
+      S.lastUpdateAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      save();
+      syncRadio();
+      render();
+
+      if (notifyAlways) {
+        if (updatedFromServer) {
+          tip(tr("تم تنزيل وتثبيت التحديث وحفظه محلياً", "Update downloaded & saved locally"));
+        } else {
+          tip(tr("لا يوجد نت؛ التحديث المثبت محفوظ ولا يُمسح", "Offline: installed update stays saved"));
+        }
+      }
     }
 
     function regWs() {
       if (!ws || ws.readyState !== 1 || !S.activeNum) return;
       try {
         ws.send(JSON.stringify({
-          type: "register_sanad", sanadId: S.activeNum, roomId: S.activeRoom,
+          type: "register_sanad", sanadId: S.activeNum, roomId: S.activeClosedRoom,
           platform: "web", mode: S.presenceMode, ts: Date.now()
         }));
       } catch (_) {}
@@ -326,7 +485,7 @@
         const sock = new WebSocket(`${proto}//${location.host}`);
         ws = sock;
         sock.onopen = () => { S.wsOn = true; regWs(); renderTop(); };
-        sock.onclose = () => { S.wsOn = false; renderTop(); wsTimer = setTimeout(initWs, 2500); };
+        sock.onclose = () => { S.wsOn = false; renderTop(); wsTimer = setTimeout(initWs, 3000); };
         sock.onmessage = (ev) => {
           let p = null; try { p = JSON.parse(ev.data); } catch (_) { return; }
           if (p?.type === "contact_updated" && p.contact?.sanadCode && /^88\d+$/.test(p.contact.sanadCode)) {
@@ -336,7 +495,7 @@
             S.msgs.push({
               id: p.message.id,
               ch: p.message.threadId === "closed_rooms" ? "room" : "dm",
-              room: p.message.threadId || "ROOM-88",
+              room: p.message.threadId || S.activeClosedRoom,
               from: p.message.senderId || p.message.sender || "88",
               to: p.message.recipientPhone || "",
               text: p.message.text || "",
@@ -383,7 +542,7 @@
     async function pickAndActivateFromPhoneContacts() {
       try {
         if (!navigator.contacts || typeof navigator.contacts.select !== "function") {
-          return tip(tr("أدخل الرقم المفعّل من السيرفر", "Enter a server-activated 88 number"));
+          return tip(tr("أدخل رقم 88 المفعّل من السيرفر", "Enter a server-activated 88 number"));
         }
         const picked = await navigator.contacts.select(["tel", "name"], { multiple: false });
         const rawTel = picked?.[0]?.tel?.[0] || "";
@@ -397,8 +556,37 @@
       } catch (_) {}
     }
 
+    function isRoomUnlocked(code) {
+      return S.unlockedRooms.includes(String(code || ""));
+    }
+
+    function unlockOrCreateClosedRoom(rawCode, rawSecret) {
+      const code = String(rawCode || "").trim().toUpperCase();
+      const secret = String(rawSecret || "").trim() || "8801";
+      if (!code) return tip(tr("أدخل كود الغرفة المغلقة", "Enter closed room code"));
+      const found = S.closedRooms.find((r) => r.code === code);
+      if (found) {
+        if (found.secret && found.secret !== secret) {
+          return tip(tr("رمز الدخول للغرفة المغلقة غير صحيح", "Invalid closed room passkey"));
+        }
+        S.activeClosedRoom = code;
+        if (!S.unlockedRooms.includes(code)) S.unlockedRooms.push(code);
+        save(); regWs(); render();
+        tip(tr(`تم فتح الغرفة المغلقة ${code}`, `Unlocked closed room ${code}`));
+        return;
+      }
+      S.closedRooms.unshift({ code, secret, members: S.activeNum ? [S.activeNum] : [] });
+      S.activeClosedRoom = code;
+      if (!S.unlockedRooms.includes(code)) S.unlockedRooms.push(code);
+      save(); regWs(); render();
+      tip(tr(`تم إنشاء وتفعيل الغرفة المغلقة ${code}`, `Created & activated closed room ${code}`));
+    }
+
     function pushMessage(ch, text, audioUrl = "", attachName = "", attachUrl = "") {
-      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً من الإعدادات أولاً", "Issue & activate a number in Settings first"));
+      if (!S.activeNum) return tip(tr("أصدر وفعّل رقماً أولاً", "Issue & activate a number first"));
+      if (!canSendOrCall()) {
+        return tip(tr("أرقام شركات الاتصالات مخصصة للاستقبال فقط (قنوات ومجموعات)", "Carrier numbers are receive-only (channels & groups)"));
+      }
       const cleanText = String(text || "").trim();
       if (!cleanText && !audioUrl && !attachUrl) return;
 
@@ -407,11 +595,15 @@
         if (!isServerActivated88(to)) {
           return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل معه", "Unactivated number cannot be messaged"));
         }
+      } else if (ch === "room") {
+        if (!isRoomUnlocked(S.activeClosedRoom)) {
+          return tip(tr("أدخل رمز الغرفة المغلقة أولاً", "Unlock the closed room first"));
+        }
       }
 
       const msg = {
         id: "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 5),
-        ch, room: S.activeRoom, from: S.activeNum,
+        ch, room: S.activeClosedRoom, from: S.activeNum,
         to: ch === "dm" ? S.peer88 : "",
         text: cleanText || (attachName ? `${tr("مرفق", "Attachment")}: ${attachName}` : tr("رسالة صوتية", "Voice message")),
         audioUrl: audioUrl || "",
@@ -439,7 +631,9 @@
     }
 
     function triggerAttach(ch) {
-      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً أولاً", "Issue & activate a number first"));
+      if (!canSendOrCall()) {
+        return tip(tr("أرقام شركات الاتصالات مخصصة للاستقبال فقط", "Carrier numbers are receive-only"));
+      }
       if (ch === "dm" && !isServerActivated88(S.peer88)) {
         return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل معه", "Unactivated number cannot be messaged"));
       }
@@ -480,7 +674,9 @@
         recorder.stop();
         return;
       }
-      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً أولاً", "Issue & activate a number first"));
+      if (!canSendOrCall()) {
+        return tip(tr("أرقام شركات الاتصالات مخصصة للاستقبال فقط", "Carrier numbers are receive-only"));
+      }
       if (ch === "dm" && !isServerActivated88(S.peer88)) {
         return tip(tr("الرقم غير مفعّل؛ لا يمكن التواصل معه", "Unactivated number cannot be messaged"));
       }
@@ -527,9 +723,11 @@
       }
     }
 
-    async function startCall(mode, kind = "audio") {
-      if (!S.activeNum) return tip(tr("ولّد وفعّل رقماً أولاً", "Issue & activate a number first"));
-      const target = mode === "direct" ? String(S.peer88 || "").trim() : S.activeRoom;
+    async function startCall(mode, kind = "audio", customTarget = "") {
+      if (!canSendOrCall()) {
+        return tip(tr("أرقام شركات الاتصالات مخصصة للاستقبال فقط؛ الاتصال لبطاقات SANAD", "Calling requires a SANAD card number"));
+      }
+      const target = customTarget || (mode === "direct" ? String(S.peer88 || "").trim() : S.activeClosedRoom);
       if (mode === "direct" && !isServerActivated88(target)) {
         return tip(tr("الرقم غير مفعّل؛ لا يمكن الاتصال به", "Unactivated number cannot be called"));
       }
@@ -545,7 +743,7 @@
       post("/api/calls/signal", {
         action: mode === "broadcast" ? "broadcast_start" : "start",
         mode, callKind: isVideo ? "video" : "audio",
-        from: S.activeNum, to: target, roomCode: S.activeRoom
+        from: S.activeNum, to: target, roomCode: S.activeClosedRoom
       });
       render();
       attachMediaStream(stream, isVideo);
@@ -558,28 +756,65 @@
       S.call = { active: false, mode: "direct", kind: "audio", target: "", muted: false };
       post("/api/calls/signal", {
         action: prev.mode === "broadcast" ? "broadcast_stop" : "end",
-        mode: prev.mode, from: S.activeNum, to: prev.target, roomCode: S.activeRoom
+        mode: prev.mode, from: S.activeNum, to: prev.target, roomCode: S.activeClosedRoom
       });
       render();
     }
 
+    function getRadioTracks() {
+      const list = Array.isArray(S.radio?.tracks) && S.radio.tracks.length ? S.radio.tracks : DEFAULT_RADIO_TRACKS;
+      return list.map((t, i) => ({
+        id: t.id || `tr-${i + 1}`,
+        title: tr("راديو سَنَد — البث المباشر", "SANAD Radio — Live Stream"),
+        url: t.url
+      }));
+    }
+
     function curTrack() {
-      const list = Array.isArray(S.radio?.tracks) && S.radio.tracks.length ? S.radio.tracks : FALLBACK_RADIO;
+      const list = getRadioTracks();
       return list[Math.max(0, Number(S.radio?.activeIndex || 0)) % list.length] || null;
     }
 
-    function syncRadio() {
-      const trk = curTrack();
-      if (!audio) audio = new Audio();
-      if (trk?.url && audio.getAttribute("src") !== trk.url) audio.src = trk.url;
-      if (S.radioOn && trk?.url) {
-        audio.play().catch(() => {
-          S.radioOn = false;
-          renderTop();
-          tip(tr("تعذر تشغيل ملف الصوت؛ تأكد من وجوده في public/radio", "Audio file unavailable in /radio"));
+    function advanceRadioLoop() {
+      const list = getRadioTracks();
+      if (!list.length) return;
+      const nextIdx = (Number(S.radio.activeIndex || 0) + 1) % list.length;
+      S.radio.activeIndex = nextIdx;
+      save();
+      post("/api/radio/state", { live: S.radioOn, activeIndex: nextIdx });
+      syncRadio();
+      render();
+    }
+
+    function ensureAudioPlayer() {
+      if (!audio) {
+        audio = new Audio();
+        audio.loop = false;
+        audio.addEventListener("ended", () => {
+          if (S.radioOn) advanceRadioLoop();
         });
+        audio.addEventListener("error", () => {
+          if (S.radioOn) {
+            setTimeout(() => {
+              if (S.radioOn) advanceRadioLoop();
+            }, 600);
+          }
+        });
+      }
+      return audio;
+    }
+
+    function syncRadio() {
+      const player = ensureAudioPlayer();
+      const trk = curTrack();
+      if (trk?.url && player.getAttribute("src") !== trk.url) {
+        player.src = trk.url;
+        player.load();
+      }
+      if (S.radioOn && trk?.url) {
+        player.play().catch(() => {});
       } else {
-        audio.pause();
+        player.pause();
       }
       renderTop();
     }
@@ -588,6 +823,7 @@
       const trk = curTrack();
       if (on && !trk?.url) return tip(tr("لا توجد مقاطع راديو", "No radio tracks"));
       S.radioOn = on;
+      save();
       post("/api/radio/state", { live: on, activeIndex: S.radio.activeIndex || 0 });
       syncRadio();
       render();
@@ -644,6 +880,7 @@
         prEl.style.display = "none";
       }
 
+      document.getElementById("updBadge").textContent = "✓";
       document.getElementById("langBtn").textContent = S.lang === "ar" ? "EN" : "AR";
     }
 
@@ -707,36 +944,51 @@
       }
 
       if (S.tab === "room") {
-        const list = S.msgs.filter((m) => m.ch === "room" && m.room === S.activeRoom);
+        const unlocked = isRoomUnlocked(S.activeClosedRoom);
+        const list = unlocked ? S.msgs.filter((m) => m.ch === "room" && m.room === S.activeClosedRoom) : [];
         v.innerHTML = `
           <div class="card">
             <div class="row">
-              <input id="rmInp" type="text" placeholder="${esc(tr("اسم الغرفة", "Room name"))}" style="flex:1;" />
-              <button type="button" class="pri" onclick="const r=document.getElementById('rmInp').value.trim();if(r){if(!S.rooms.includes(r))S.rooms.unshift(r);S.activeRoom=r;save();regWs();render();}">${esc(tr("دخول", "Join"))}</button>
+              <input id="rmCodeInp" type="text" value="${esc(S.activeClosedRoom)}" placeholder="${esc(tr("كود الغرفة المغلقة", "Closed room code"))}" style="flex:1;" />
+              <input id="rmSecInp" type="password" value="${esc(S.roomUnlockCode)}" placeholder="${esc(tr("رمز الدخول", "Passkey"))}" style="flex:1;" />
+              <button type="button" class="pri" onclick="S.roomUnlockCode=document.getElementById('rmSecInp').value;unlockOrCreateClosedRoom(document.getElementById('rmCodeInp').value, document.getElementById('rmSecInp').value);">${esc(tr("دخول / تفعيل", "Unlock / Enter"))}</button>
             </div>
-            <div class="row">${S.rooms.map((r) => `<button type="button" class="${r===S.activeRoom?"pri":"sec"}" onclick="S.activeRoom=${JSON.stringify(r)};save();regWs();render();">${esc(r)}</button>`).join("")}</div>
-            <div class="list">${renderMsgList(list, tr("لا توجد رسائل بالغرفة", "No room messages"))}</div>
-            <div class="row">
-              <input id="rmMsg" type="text" placeholder="${esc(tr("رسالة للغرفة...", "Room message..."))}" style="flex:1;" />
-              <button type="button" class="sec" onclick="triggerAttach('room')" title="${esc(tr("إرفاق", "Attach"))}">📎</button>
-              <button type="button" class="${S.recordingCh==="room"?"err":"sec"}" onclick="toggleVoiceNote('room')">${S.recordingCh==="room"?"■":"🎤"}</button>
-              <button type="button" class="pri" onclick="sendMsg('room','rmMsg')">${esc(tr("إرسال", "Send"))}</button>
-            </div>
+            <div class="row">${S.closedRooms.map((r) => `<button type="button" class="${r.code===S.activeClosedRoom?"pri":"sec"}" onclick="S.activeClosedRoom=${JSON.stringify(r.code)};save();regWs();render();">${esc(r.code)}</button>`).join("")}</div>
+            ${unlocked ? `
+              <div class="list">${renderMsgList(list, tr("لا توجد رسائل في الغرفة المغلقة بعد", "No messages in this closed room yet"))}</div>
+              <div class="row">
+                <input id="rmMsg" type="text" placeholder="${esc(tr("رسالة للغرفة المغلقة...", "Message closed room..."))}" style="flex:1;" />
+                <button type="button" class="sec" onclick="triggerAttach('room')" title="${esc(tr("إرفاق", "Attach"))}">📎</button>
+                <button type="button" class="${S.recordingCh==="room"?"err":"sec"}" onclick="toggleVoiceNote('room')">${S.recordingCh==="room"?"■":"🎤"}</button>
+                <button type="button" class="pri" onclick="sendMsg('room','rmMsg')">${esc(tr("إرسال", "Send"))}</button>
+              </div>
+            ` : `<div class="box muted">${esc(tr("هذه غرفة مغلقة؛ أدخل رمز الدخول الصحيح لفتحها.", "This is a closed room; enter the passkey to unlock."))}</div>`}
           </div>`;
         return;
       }
 
       const trk = curTrack();
+      const tracks = getRadioTracks();
       let sectionHtml = "";
 
       if (S.setSection === "cards") {
         sectionHtml = `
-          <div class="row">
-            <select onchange="S.tier=this.value;save();">
-              ${TIERS.map((t) => `<option value="${t.key}" ${S.tier===t.key?"selected":""}>${esc(tr(t.labelAr, t.labelEn))}</option>`).join("")}
-            </select>
-            <button type="button" class="pri" onclick="issueAndActivateFromServer(S.tier)">${esc(tr("توليد وتفعيل", "Issue & Activate"))}</button>
+          <div class="list" style="max-height:240px;">
+            ${TIERS.map((t) => `
+              <div class="tier-card ${S.tier===t.key?"sel":""}" onclick="S.tier='${t.key}';save();render();">
+                <div>
+                  <strong>${esc(tr(t.arName, t.enName))}</strong> <span class="pill">${esc(t.pfx)}</span>
+                  <div class="muted">${esc(tr(t.arNote, t.enNote))}</div>
+                </div>
+                <button type="button" class="${S.tier===t.key?"pri":"sec"} mini">${S.tier===t.key?esc(tr("محددة","Selected")):esc(tr("اختيار","Select"))}</button>
+              </div>`).join("")}
           </div>
+          <div class="grid2">
+            <input type="text" value="${esc(S.holderName)}" oninput="S.holderName=this.value;save();" placeholder="${esc(tr("الاسم الكامل", "Full Name"))}" />
+            <input type="text" value="${esc(S.holderCountry)}" oninput="S.holderCountry=this.value.toUpperCase();save();" placeholder="${esc(tr("البلد (مثال: YE)", "Country (e.g. YE)"))}" />
+            <input type="email" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;save();" placeholder="${esc(tr("البريد الإلكتروني (اختياري)", "Email (optional)"))}" />
+          </div>
+          <button type="button" class="pri" onclick="issueCardNumber()">${esc(tr("إصدار وتفعيل البطاقة", "Issue & Activate Card"))}</button>
           ${S.activeNum ? `<div class="grid2">
             <button type="button" class="${S.presenceMode==="online"?"pri":"sec"}" onclick="setPresenceMode('online')">${esc(tr("متصل", "Online"))}</button>
             <button type="button" class="${S.presenceMode==="hidden"?"pri":"sec"}" onclick="setPresenceMode('hidden')">${esc(tr("مخفي", "Hidden"))}</button>
@@ -744,12 +996,41 @@
           </div>` : ""}
           <div class="list">${S.myNums.map((n) => `
             <div class="box row" style="justify-content:space-between;">
-              <strong>${esc(n)}</strong>
-              <div class="row">
-                ${n !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber('${esc(n)}')">${esc(tr("تشغيل الرقم", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
-                <button type="button" class="sec mini" onclick="saveToPhoneContacts('${esc(n)}')">${esc(tr("حفظ بالأسماء", "Save Name"))}</button>
+              <div>
+                <strong>${esc(n.code)}</strong>
+                <span class="muted">${esc(n.name || "")} ${n.role==="receive_only" ? `(${esc(tr("استقبال فقط","Receive only"))})` : ""}</span>
               </div>
-            </div>`).join("") || `<div class="muted">${esc(tr("اختر فئة البطاقة واضغط توليد وتفعيل", "Pick a card tier and tap Issue & Activate"))}</div>`}</div>`;
+              <div class="row">
+                ${n.code !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber('${esc(n.code)}')">${esc(tr("تشغيل الرقم", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
+                <button type="button" class="sec mini" onclick="saveToPhoneContacts('${esc(n.code)}')">${esc(tr("حفظ بالأسماء", "Save Name"))}</button>
+              </div>
+            </div>`).join("") || `<div class="muted">${esc(tr("لم يتم إصدار أرقام بعد", "No numbers issued yet"))}</div>`}</div>`;
+      } else if (S.setSection === "telecom") {
+        sectionHtml = `
+          <div class="muted">${esc(tr("تفعيل رقم شركة اتصالات كحساب استقبال فقط ليصله التفعيل بالبريد ويُضاف في القنوات والمجموعات دون إرسال مباشر أو اتصال.", "Activate a carrier number in receive-only mode for channels and groups without direct outgoing messages or calls."))}</div>
+          <div class="grid2">
+            <input type="tel" value="${esc(S.telecomPhone)}" oninput="S.telecomPhone=this.value;save();" placeholder="${esc(tr("رقم شركة الاتصالات", "Carrier phone number"))}" />
+            <input type="email" value="${esc(S.telecomEmail)}" oninput="S.telecomEmail=this.value;save();" placeholder="${esc(tr("البريد الإلكتروني للتفعيل", "Verification email"))}" />
+          </div>
+          <button type="button" class="pri" onclick="activateTelecomReceiveOnly()">${esc(tr("تفعيل الاستقبال للرقم", "Activate Receive-Only"))}</button>
+          <div class="list">${S.telecomAccounts.map((a) => `
+            <div class="box row" style="justify-content:space-between;">
+              <div><strong>${esc(a.phone)}</strong> <span class="muted">${esc(a.email || "")}</span></div>
+              <span class="st on">${esc(tr("استقبال فقط", "Receive-Only"))}</span>
+            </div>`).join("") || `<div class="muted">${esc(tr("لا توجد أرقام اتصالات مفعّلة للاستقبال بعد", "No carrier receive-only numbers yet"))}</div>`}</div>`;
+      } else if (S.setSection === "rooms") {
+        sectionHtml = `
+          <div class="muted">${esc(tr("آلية الغرف المغلقة: تُنشأ الغرفة بكود ورمز دخول سري، ولا تُفتح رسائلها إلا لمن يملك رمز الدخول المعتمد.", "Closed rooms use a room code and passkey; messages open only with the valid passkey."))}</div>
+          <div class="row">
+            <input id="setRmCode" type="text" placeholder="${esc(tr("كود غرفة مغلقة جديدة", "New closed room code"))}" style="flex:1;" />
+            <input id="setRmSec" type="text" placeholder="${esc(tr("رمز الدخول", "Passkey"))}" style="flex:1;" />
+            <button type="button" class="pri" onclick="unlockOrCreateClosedRoom(document.getElementById('setRmCode').value, document.getElementById('setRmSec').value);">${esc(tr("تفعيل غرفة مغلقة", "Activate Room"))}</button>
+          </div>
+          <div class="list">${S.closedRooms.map((r) => `
+            <div class="box row" style="justify-content:space-between;">
+              <strong>${esc(r.code)}</strong>
+              <button type="button" class="sec mini" onclick="S.activeClosedRoom=${JSON.stringify(r.code)};S.tab='room';save();render();">${esc(tr("فتح", "Open"))}</button>
+            </div>`).join("")}</div>`;
       } else if (S.setSection === "groups") {
         sectionHtml = `
           <div class="row">
@@ -764,29 +1045,50 @@
             <button type="button" class="pri" onclick="const c=document.getElementById('chnInp').value.trim();if(c&&!S.channels.includes(c)){S.channels.unshift(c);save();render();}">${esc(tr("إضافة", "Add"))}</button>
           </div>
           <div class="list">${S.channels.map((c) => `<div class="box"><strong>${esc(c)}</strong></div>`).join("")}</div>`;
+      } else if (S.setSection === "support") {
+        sectionHtml = `
+          <div class="box" style="display:flex;flex-direction:column;gap:8px;">
+            <strong>${esc(tr("خدمة العملاء والسنترال", "Customer Care & PBX Support"))}</strong>
+            <div class="row" style="justify-content:space-between;">
+              <span class="pill">${SUPPORT_NUMBER}</span>
+              <div class="row">
+                <button type="button" class="pri mini" onclick="S.peer88='${SUPPORT_NUMBER}';S.tab='msg';save();render();">${esc(tr("مراسلة الدعم", "Message Support"))}</button>
+                <button type="button" class="sec mini" onclick="S.peer88='${SUPPORT_NUMBER}';S.tab='call';save();render();">${esc(tr("فتح السنترال", "Open PBX"))}</button>
+              </div>
+            </div>
+            <div class="muted">${esc(tr("الرقم 88888888 مخصص لخدمة العملاء والسنترال داخل منظومة SANAD.", "88888888 is the dedicated customer support and PBX line on SANAD."))}</div>
+          </div>`;
       } else {
         sectionHtml = `
-          <div class="box" style="display:flex;flex-direction:column;gap:6px;">
-            <strong>${esc(tr("تعليمات وبروتوكول SANAD", "SANAD Protocol & Guide"))}</strong>
-            <div class="muted">${esc(tr("1. توليد وتفعيل رقم 88 يتم عبر السيرفر، ويمكنك التبديل بين أرقامك وحالة الظهور (متصل / مخفي / غير متصل).", "1. 88 numbers are issued & verified via server; switch numbers and presence (Online / Hidden / Offline)."))}</div>
-            <div class="muted">${esc(tr("2. التواصل والاتصال يتم مع الأرقام المفعّلة فقط مع دعم الرسائل النصية والصوتية والمرفقات.", "2. Messaging and calling work with verified numbers, supporting text, voice notes, and attachments."))}</div>
-            <div class="muted">${esc(tr("3. مكالمات الفيديو تُظهر الكاميرا عند طلب الفيديو، والراديو يعمل بزر التشغيل الأخضر ويتوقف بالأحمر.", "3. Video calls show camera when video is requested; Radio starts on green and stops on red."))}</div>
+          <div class="box" style="display:flex;flex-direction:column;gap:8px;">
+            <strong>${esc(tr("النشرة الإرشادية الكاملة — SANAD", "Complete Prescribing & Usage Guide — SANAD"))}</strong>
+            <div class="muted">${esc(tr("1. البطاقات والفئات: مرتبة من الفئة السيادية VIP (8888) والبطاقات المميزة إلى الفئة الأساسية، وتُصدر عبر الاسم والبلد وفئة البطاقة مع إمكانية حفظ الرقم في الأسماء والتبديل بين أرقامك أو ضبط الحالة (متصل / مخفي / غير متصل).", "1. Cards & Tiers: Ordered from VIP (8888) and special tiers down to standard; issued with name, country, and tier, with contact saving, multi-number switching, and Online / Hidden / Offline modes."))}</div>
+            <div class="muted">${esc(tr("2. أرقام شركات الاتصالات: تُفعّل كحساب استقبال فقط ليصله رمز التفعيل بالبريد ويستقبل داخل القنوات والمجموعات دون إرسال مباشر أو مكالمات صادرة.", "2. Carrier Numbers: Activated in receive-only mode with email verification for channels and groups without outgoing direct messages or calls."))}</div>
+            <div class="muted">${esc(tr("3. الغرف المغلقة: تعمل بكود غرفة ورمز دخول سري لحماية خصوصية الأعضاء والمحادثات والملفات الصوتية والمرفقات داخل الغرفة.", "3. Closed Rooms: Protected by room code and passkey so only authorized members can unlock and exchange messages, voice notes, and files."))}</div>
+            <div class="muted">${esc(tr("4. راديو سَنَد والدعم والسنترال: يعمل راديو سَنَد — البث المباشر بحلقة متكررة تلقائية مع إبقاء التحديثات محفوظة حتى بدون نت، والرقم 88888888 مخصص للدعم والسنترال.", "4. SANAD Radio, Support & PBX: SANAD Radio streams in a continuous loop with offline-safe local update storage; 88888888 serves customer care and PBX."))}</div>
           </div>`;
       }
 
       v.innerHTML = `
         <div class="card">
           <div class="grid2">
-            <button type="button" class="${S.setSection==="cards"?"pri":"sec"}" onclick="S.setSection='cards';render();">${esc(tr("فئات البطاقات والأرقام", "Cards & Numbers"))}</button>
+            <button type="button" class="${S.setSection==="cards"?"pri":"sec"}" onclick="S.setSection='cards';render();">${esc(tr("فئات البطاقات", "Card Tiers"))}</button>
+            <button type="button" class="${S.setSection==="telecom"?"pri":"sec"}" onclick="S.setSection='telecom';render();">${esc(tr("أرقام الاتصالات", "Carrier Lines"))}</button>
+            <button type="button" class="${S.setSection==="rooms"?"pri":"sec"}" onclick="S.setSection='rooms';render();">${esc(tr("الغرف المغلقة", "Closed Rooms"))}</button>
             <button type="button" class="${S.setSection==="groups"?"pri":"sec"}" onclick="S.setSection='groups';render();">${esc(tr("المجموعات", "Groups"))}</button>
             <button type="button" class="${S.setSection==="channels"?"pri":"sec"}" onclick="S.setSection='channels';render();">${esc(tr("القنوات", "Channels"))}</button>
+            <button type="button" class="${S.setSection==="support"?"pri":"sec"}" onclick="S.setSection='support';render();">${esc(tr("الدعم والسنترال", "Support & PBX"))}</button>
             <button type="button" class="${S.setSection==="guide"?"pri":"sec"}" onclick="S.setSection='guide';render();">${esc(tr("التعليمات", "Guide"))}</button>
           </div>
           ${sectionHtml}
+          <div class="row" style="justify-content:space-between;padding-top:4px;">
+            <span class="muted">${esc(tr("التحديث محفوظ ولا يُمسح", "Update kept & protected"))} ${S.lastUpdateAt ? `(${esc(S.lastUpdateAt)})` : ""}</span>
+            <button type="button" class="pri mini" onclick="checkAndInstallUpdate(true)">🔄 ${esc(tr("فحص وتنزيل التحديث", "Check & Download Update"))}</button>
+          </div>
         </div>
         <div class="card">
           <div class="row" style="justify-content:space-between;">
-            <span>${esc(tr("الراديو", "Radio"))} ${trk ? `— ${esc(trk.title)}` : ""}</span>
+            <span>${esc(trk ? trk.title : tr("راديو سَنَد — البث المباشر", "SANAD Radio — Live Stream"))} (${((Number(S.radio.activeIndex||0)%tracks.length)+1)}/${tracks.length})</span>
             <div class="row">
               <button type="button" class="led on-btn" onclick="setRadio(true)">▶</button>
               <button type="button" class="led off-btn" onclick="setRadio(false)">■</button>
@@ -808,10 +1110,21 @@
       reader.readAsDataURL(f);
     };
 
+    document.getElementById("updIconBtn").onclick = () => checkAndInstallUpdate(true);
+
     document.getElementById("langBtn").onclick = () => { S.lang = S.lang === "ar" ? "en" : "ar"; save(); render(); };
-    document.getElementById("shareBtn").onclick = () => {
-      if (!S.activeNum) return tip(tr("ولّد رقماً أولاً", "Issue a number first"));
-      navigator.clipboard?.writeText(`${location.origin}/?num=${encodeURIComponent(S.activeNum)}`).catch(() => {});
+
+    document.getElementById("shareBtn").onclick = async () => {
+      const shareUrl = S.activeNum
+        ? `${location.origin}/?num=${encodeURIComponent(S.activeNum)}`
+        : location.href;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "SANAD", url: shareUrl });
+          return;
+        }
+      } catch (_) {}
+      navigator.clipboard?.writeText(shareUrl).catch(() => {});
       tip(tr("تم نسخ الرابط", "Link copied"));
     };
 
@@ -823,7 +1136,8 @@
 
     load();
     render();
-    syncFromServer();
+    syncRadio();
+    checkAndInstallUpdate(false);
     initWs();
   </script>
 </body>

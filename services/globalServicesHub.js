@@ -143,10 +143,10 @@ function buildGlobalMarketSnapshot(items = []) {
         const trend = formatMarketChange(rawPct);
         const parsedPrice = parseFiniteNumberOrNull(entry.price, 0);
         return {
-          symbol: String(entry.symbol || '').trim().toUpperCase(),
-          name: String(entry.name || '').trim(),
+          symbol: String(entry.symbol || '').trim().toUpperCase().slice(0, 24),
+          name: String(entry.name || '').trim().slice(0, 120),
           price: parsedPrice !== null ? parsedPrice : (entry.price ?? null),
-          currency: String(entry.currency || 'USD').trim().toUpperCase() || 'USD',
+          currency: String(entry.currency || 'USD').trim().toUpperCase().slice(0, 12) || 'USD',
           direction: trend.direction,
           indicator: trend.symbol,
           changeLabel: trend.label

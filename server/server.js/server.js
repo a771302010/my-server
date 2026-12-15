@@ -34,6 +34,7 @@ const TIER_CODES = {
 const store = {
   otps: new Map(),
   cards: new Map(),
+  contacts: new Map(),
   messages: [],
   webhookEvents: [],
   callSessions: new Map(),
@@ -77,20 +78,44 @@ function buildSanadProtocolCode(tier = "TIER_1", countryCode = "YE") {
     const picked = vipSeq[crypto.randomInt(0, vipSeq.length)];
     return `SND-${tag}-${cc}-${picked}`;
   }
-  if (cleanTier === "TIER_5") {
-    const mid = String(crypto.randomInt(100000, 999999));
-    return `SND-${tag}-${cc}-${mid}`;
-  }
-  if (cleanTier === "TIER_2_5") {
-    const seq = String(crypto.randomInt(100000, 999999));
-    return `SND-${tag}-${cc}-${seq}`;
-  }
-  if (cleanTier === "TIER_2") {
+  if (cleanTier === "TIER_5" || cleanTier === "TIER_2_5" || cleanTier === "TIER_2") {
     const seq = String(crypto.randomInt(100000, 999999));
     return `SND-${tag}-${cc}-${seq}`;
   }
   const basicNum = String(crypto.randomInt(10000000, 99999999));
   return `SND-${tag}-${cc}-${basicNum}`;
+}
+
+function upsertUnifiedContact({ sanadCode, name, phone, email, tier, countryCode, source = "card_issued" }) {
+  const cleanCode = String(sanadCode || "").trim();
+  if (!cleanCode) return null;
+
+  const existing = store.contacts.get(cleanCode) || {
+    sanadCode: cleanCode,
+    cardNumber: cleanCode,
+    name: cleanCode,
+    phone: "",
+    email: "",
+    tier: tier || "TIER_1",
+    countryCode: countryCode || "YE",
+    source,
+    createdAt: new Date().toISOString()
+  };
+
+  const updated = {
+    ...existing,
+    sanadCode: cleanCode,
+    cardNumber: cleanCode,
+    name: name ? String(name).trim() : existing.name,
+    phone: phone ? String(phone).trim() : existing.phone,
+    email: email ? String(email).trim() : existing.email,
+    tier: tier || existing.tier,
+    countryCode: countryCode || existing.countryCode,
+    updatedAt: new Date().toISOString()
+  };
+
+  store.contacts.set(cleanCode, updated);
+  return updated;
 }
 
 function getOrCreateRoom(roomId = "SANAD-MAIN") {
@@ -663,6 +688,7 @@ const server = http.createServer(async (req, res) => {
       service: "SANAD_UNIFIED_SERVER",
       timestamp: new Date().toISOString(),
       connections: store.connectedClients.size,
+      contacts: Array.from(store.contacts.values()),
       activeRooms: Array.from(store.activeRooms.values()).map((r) => ({
         roomId: r.roomId,
         title: r.title,
@@ -679,6 +705,36 @@ const server = http.createServer(async (req, res) => {
       preferences: store.preferences,
       messages: store.messages.slice(-150)
     });
+  }
+
+  if (req.method === "GET" && pathname === "/api/contacts") {
+    return sendJson(res, 200, {
+      ok: true,
+      contacts: Array.from(store.contacts.values())
+    });
+  }
+
+  if (req.method === "POST" && pathname === "/api/contacts/upsert") {
+    try {
+      const body = await readJsonBody(req);
+      const code = String(body.sanadCode || body.cardNumber || "").trim();
+      if (!code) {
+        return sendJson(res, 400, { ok: false, error: "missing_sanad_code" });
+      }
+      const contact = upsertUnifiedContact({
+        sanadCode: code,
+        name: body.name || code,
+        phone: body.phone || "",
+        email: body.email || "",
+        tier: body.tier || "TIER_1",
+        countryCode: body.countryCode || "YE",
+        source: body.source || "manual_or_phone_import"
+      });
+      broadcastPacket(wssRef, { type: "contact_updated", contact });
+      return sendJson(res, 200, { ok: true, contact });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || "contact_save_failed" });
+    }
   }
 
   if (req.method === "POST" && pathname === "/api/preferences") {
@@ -776,6 +832,7 @@ const server = http.createServer(async (req, res) => {
       const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
       const protocolCode = pending.protocolCode || buildSanadProtocolCode(tier, countryCode);
       const codeTag = TIER_CODES[tier] || "S1";
+      const holderName = body.subscriberName || pending.subscriberName || "سَنَد";
 
       const card = {
         protocolCode,
@@ -784,7 +841,7 @@ const server = http.createServer(async (req, res) => {
         codeTag,
         tier,
         countryCode,
-        holderName: body.subscriberName || pending.subscriberName || "سَنَد",
+        holderName,
         welcomeMessage: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
         issuedAt: new Date().toISOString()
       };
@@ -792,13 +849,26 @@ const server = http.createServer(async (req, res) => {
       store.cards.set(key, card);
       store.cards.set(protocolCode, card);
 
+      const autoSavedContact = upsertUnifiedContact({
+        sanadCode: protocolCode,
+        name: holderName,
+        phone: !target.includes("@") ? target : "",
+        email: target.includes("@") ? target : "",
+        tier,
+        countryCode,
+        source: "card_verified_auto"
+      });
+
+      broadcastPacket(wssRef, { type: "contact_updated", contact: autoSavedContact });
+
       return sendJson(res, 200, {
         ok: true,
         protocolCode,
         cardNumber: protocolCode,
         fullCardId: protocolCode,
         welcomeMessage: card.welcomeMessage,
-        card
+        card,
+        contact: autoSavedContact
       });
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message || "verify_failed" });
@@ -965,6 +1035,7 @@ const server = http.createServer(async (req, res) => {
     }
     store.otps.clear();
     store.cards.clear();
+    store.contacts.clear();
     store.messages = [];
     store.waDeliveryStatuses.clear();
     store.waMessageIdByLocalId.clear();

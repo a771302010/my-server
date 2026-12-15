@@ -30,6 +30,9 @@ const MIME_TYPES = {
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".webm": "audio/webm",
+  ".pdf": "application/pdf",
   ".csv": "text/csv; charset=utf-8",
   ".ico": "image/x-icon"
 };
@@ -134,12 +137,18 @@ function logAdminAction(action, details = {}) {
   saveStoreToDisk();
 }
 
+function normalizeDigits(raw = "") {
+  return String(raw || "")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .trim();
+}
+
 function normalizeTargetKey(raw = "") {
-  return String(raw || "").trim().toLowerCase();
+  return normalizeDigits(raw).toLowerCase();
 }
 
 function normalizePhoneDigits(rawTarget = "") {
-  const digits = String(rawTarget || "").replace(/[^\d]/g, "");
+  const digits = normalizeDigits(rawTarget).replace(/[^\d]/g, "");
   return digits.length >= 7 ? digits : "";
 }
 
@@ -148,8 +157,9 @@ function formatE164Phone(rawTarget = "") {
   return digits ? `+${digits}` : "";
 }
 
+// رمز تحقق رباعي (4 أرقام) لمرة واحدة
 function generateSecureOtp() {
-  return String(crypto.randomInt(100000, 999999));
+  return String(crypto.randomInt(1000, 10000));
 }
 
 function buildSanadProtocolCode(tier = "TIER_1", countryCode = "YE") {
@@ -387,8 +397,8 @@ function buildAdminAnalytics() {
     auditLogs: store.adminAuditLogs.slice(0, 50),
     preferences: store.preferences,
     gateways: {
-      social: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
       email: Boolean(process.env.RESEND_API_KEY || process.env.SANAD_EMAIL_WEBHOOK_URL || process.env.SANAD_OTP_WEBHOOK_URL),
+      social: Boolean(process.env.WHATSAPP_ACCESS_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
       sms: Boolean(
         (process.env.TWILIO_ACCOUNT_SID &&
           process.env.TWILIO_AUTH_TOKEN &&
@@ -677,7 +687,7 @@ async function sendEmailOtp({ to, code, subscriberName, tier }) {
         from: fromEmail,
         to: [cleanEmail],
         subject: `رمز التحقق لمنظومة سَنَد (SANAD): ${code}`,
-        html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.7"><h3>منظومة سَنَد الذكية الرقمية</h3><p>رمز التحقق الخاص بك هو: <strong style="font-size:20px">${code}</strong></p>${subscriberName ? `<p>المستفيد: ${subscriberName}</p>` : ""}${tier ? `<p>الفئة: ${tier}</p>` : ""}</div>`
+        html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.7"><h3>منظومة سَنَد الذكية الرقمية</h3><p>رمز التحقق الخاص بك (لمرة واحدة) هو: <strong style="font-size:22px;letter-spacing:3px">${code}</strong></p>${subscriberName ? `<p>المستفيد: ${subscriberName}</p>` : ""}${tier ? `<p>الفئة: ${tier}</p>` : ""}</div>`
       })
     });
     const data = await resp.json().catch(() => ({}));
@@ -905,13 +915,19 @@ async function sendVoiceCallOtp({ to, code }) {
   return { delivered: false, reason: "voice_gateway_not_configured" };
 }
 
+// أولوية البريد الإلكتروني لضمان وصول الرمز للمشترك بوضوح وموثوقية
 async function sendOtpAcrossChannels({ channel, target, phone, email, code, subscriberName, tier }) {
-  const recipientEmail = email || (String(target || "").includes("@") ? String(target).trim() : "");
-  const recipientPhone = phone || (!String(target || "").includes("@") ? String(target || "").trim() : "");
+  const recipientEmail = String(email || (String(target || "").includes("@") ? String(target).trim() : "")).trim();
+  const recipientPhone = String(phone || (!String(target || "").includes("@") ? String(target || "").trim() : "")).trim();
   const normalizedChannel = String(channel || "").toLowerCase();
 
-  if (normalizedChannel === "email") {
+  if (normalizedChannel === "email" || (!normalizedChannel && recipientEmail)) {
     return sendEmailOtp({ to: recipientEmail, code, subscriberName, tier });
+  }
+
+  if (recipientEmail && (normalizedChannel === "sms" || normalizedChannel === "voice_call" || normalizedChannel === "voice")) {
+    const mailPrimary = await sendEmailOtp({ to: recipientEmail, code, subscriberName, tier });
+    if (mailPrimary.delivered) return mailPrimary;
   }
 
   if (normalizedChannel === "social" || normalizedChannel === "whatsapp") {
@@ -949,7 +965,7 @@ function readJsonBody(req) {
     let raw = "";
     req.on("data", (chunk) => {
       raw += chunk;
-      if (raw.length > 10 * 1024 * 1024) {
+      if (raw.length > 25 * 1024 * 1024) {
         reject(new Error("payload_too_large"));
         req.destroy();
       }
@@ -1243,7 +1259,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, status: store.waDeliveryStatuses.get(mappedWaId) || null });
   }
 
-  // ===== حالة العميل (بدون كشف بيانات الإدارة أو العملاء الآخرين) =====
+  // ===== حالة العميل =====
   if (req.method === "GET" && (pathname === "/api/state" || pathname === "/api/health")) {
     const previewCode = String(parsedUrl.searchParams.get("previewClient") || "").trim();
     const previewClient = previewCode ? store.contacts.get(previewCode) || null : null;
@@ -1319,47 +1335,63 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/auth/request-otp") {
     try {
       const body = await readJsonBody(req);
-      const target = String(body.target || body.email || body.phone || "").trim();
+      const email = String(body.email || "").trim();
+      const phone = normalizeDigits(body.phone || "");
+      const target = String(body.target || email || phone || "").trim();
+
       if (!target) {
         return sendJson(res, 400, { ok: false, error: "missing_target" });
       }
 
       const code = generateSecureOtp();
-      const key = normalizeTargetKey(target);
       const tier = body.tier || "TIER_1";
       const countryCode = String(body.countryCode || "YE").toUpperCase();
       const protocolCode = buildSanadProtocolCode(tier, countryCode);
+      const subscriberName = String(body.subscriberName || "سَنَد").trim() || "سَنَد";
+      const requestedChannel = String(body.channel || (email ? "email" : "sms")).trim();
 
-      store.otps.set(key, {
+      const otpPayload = {
         code,
         target,
-        channel: body.channel || "email",
+        email,
+        phone,
+        channel: requestedChannel,
         tier,
         countryCode,
         protocolCode,
-        subscriberName: body.subscriberName || "سَنَد",
+        subscriberName,
         attempts: 0,
         expiresAt: Date.now() + 15 * 60 * 1000
-      });
+      };
+
+      const keys = new Set([normalizeTargetKey(target)]);
+      if (email) keys.add(normalizeTargetKey(email));
+      if (phone) keys.add(normalizeTargetKey(phone));
+      for (const k of keys) {
+        if (k) store.otps.set(k, otpPayload);
+      }
 
       const delivery = await sendOtpAcrossChannels({
-        channel: body.channel,
+        channel: requestedChannel,
         target,
-        phone: body.phone,
-        email: body.email,
+        phone,
+        email,
         code,
-        subscriberName: body.subscriberName,
+        subscriberName,
         tier
       });
 
       return sendJson(res, 200, {
         ok: true,
-        code: delivery.delivered ? undefined : code,
+        otpDigits: 4,
         protocolCode,
         delivered: Boolean(delivery.delivered),
         gatewayDelivered: Boolean(delivery.delivered),
-        channelUsed: delivery.channel || body.channel || "email",
+        channelUsed: delivery.channel || requestedChannel,
         deliveryDetail: delivery.delivered ? "dispatched" : delivery.reason,
+        message: delivery.delivered
+          ? "تم إرسال رمز التحقق الرباعي (4 أرقام) بنجاح."
+          : "تم إنشاء رمز التحقق الرباعي؛ تأكد من إعداد بوابة البريد الإلكتروني لتسليم الرسائل خارجياً تلقائياً.",
         expiresInSec: 900
       });
     } catch (err) {
@@ -1370,35 +1402,58 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/api/auth/verify-card") {
     try {
       const body = await readJsonBody(req);
-      const target = String(body.target || body.email || body.phone || "").trim();
-      const enteredCode = String(body.code || "").trim();
-      const key = normalizeTargetKey(target);
-      const pending = store.otps.get(key);
+      const email = String(body.email || "").trim();
+      const phone = normalizeDigits(body.phone || "");
+      const target = String(body.target || email || phone || "").trim();
+      const enteredCode = normalizeDigits(body.code || "");
+
+      if (!/^\d{4}$/.test(enteredCode)) {
+        return sendJson(res, 400, { ok: false, error: "invalid_otp_format_4_digits" });
+      }
+
+      const candidateKeys = [
+        normalizeTargetKey(target),
+        normalizeTargetKey(email),
+        normalizeTargetKey(phone)
+      ].filter(Boolean);
+
+      let matchedKey = null;
+      let pending = null;
+      for (const k of candidateKeys) {
+        if (store.otps.has(k)) {
+          matchedKey = k;
+          pending = store.otps.get(k);
+          break;
+        }
+      }
 
       if (!pending) {
         return sendJson(res, 400, { ok: false, error: "otp_not_found_or_request_new_code" });
       }
       if (pending.expiresAt < Date.now()) {
-        store.otps.delete(key);
+        for (const k of candidateKeys) store.otps.delete(k);
         return sendJson(res, 400, { ok: false, error: "expired_otp" });
       }
       if (pending.attempts >= 5) {
-        store.otps.delete(key);
+        for (const k of candidateKeys) store.otps.delete(k);
         return sendJson(res, 429, { ok: false, error: "too_many_attempts" });
       }
 
       pending.attempts += 1;
-      if (!enteredCode || pending.code !== enteredCode) {
+      if (pending.code !== enteredCode) {
         return sendJson(res, 401, { ok: false, error: "invalid_otp" });
       }
 
-      store.otps.delete(key);
+      for (const k of candidateKeys) store.otps.delete(k);
+      if (matchedKey) store.otps.delete(matchedKey);
 
       const tier = body.tier || pending.tier || "TIER_1";
       const countryCode = String(body.countryCode || pending.countryCode || "YE").toUpperCase();
       const protocolCode = pending.protocolCode || buildSanadProtocolCode(tier, countryCode);
       const codeTag = TIER_CODES[tier] || "S1";
-      const holderName = body.subscriberName || pending.subscriberName || "سَنَد";
+      const holderName = String(body.subscriberName || pending.subscriberName || "سَنَد").trim() || "سَنَد";
+      const finalEmail = email || pending.email || "";
+      const finalPhone = phone || pending.phone || "";
 
       const card = {
         protocolCode,
@@ -1408,18 +1463,21 @@ const server = http.createServer(async (req, res) => {
         tier,
         countryCode,
         holderName,
+        subscriberName: holderName,
+        email: finalEmail,
+        phone: finalPhone,
         welcomeMessage: "مرحباً بكم في سَنَد — بطاقة رقمية موثّقة بكود سَنَد النظامي",
         issuedAt: new Date().toISOString()
       };
 
-      store.cards.set(key, card);
+      for (const k of candidateKeys) store.cards.set(k, card);
       store.cards.set(protocolCode, card);
 
       const autoSavedContact = upsertUnifiedContact({
         sanadCode: protocolCode,
         name: holderName,
-        phone: !target.includes("@") ? target : "",
-        email: target.includes("@") ? target : "",
+        phone: finalPhone,
+        email: finalEmail,
         tier,
         countryCode,
         status: "active",
@@ -1433,6 +1491,7 @@ const server = http.createServer(async (req, res) => {
         protocolCode,
         cardNumber: protocolCode,
         fullCardId: protocolCode,
+        tier,
         welcomeMessage: card.welcomeMessage,
         card,
         contact: autoSavedContact
@@ -1442,6 +1501,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ===== الرسائل والمرفقات وتسجيل الصوت =====
   if (req.method === "POST" && pathname === "/api/messages/send") {
     try {
       const body = await readJsonBody(req);
@@ -1473,6 +1533,7 @@ const server = http.createServer(async (req, res) => {
         text,
         audioDataUrl: body.audioDataUrl || undefined,
         attachmentName: body.attachmentName || undefined,
+        attachmentType: body.attachmentType || undefined,
         attachmentDataUrl: body.attachmentDataUrl || undefined,
         oneTime: Boolean(body.oneTime),
         deliveryStatus: externalResult
@@ -1622,13 +1683,24 @@ const server = http.createServer(async (req, res) => {
     return res.end(renderBuiltInAdminHtml());
   }
 
-  // ===== تقديم شاشة العملاء المستقلة (/) =====
+  // ===== مسارات واضحة للصفحات الرئيسية وملفات public =====
   if (req.method === "GET") {
+    if (pathname === "/onboarding" || pathname === "/onboarding/") {
+      const onboardingFile = path.join(PUBLIC_DIR, "onboarding.html");
+      if (fs.existsSync(onboardingFile)) return serveStaticFile(res, onboardingFile);
+    }
+    if (pathname === "/client" || pathname === "/client/") {
+      const clientFile = path.join(PUBLIC_DIR, "client.html");
+      if (fs.existsSync(clientFile)) return serveStaticFile(res, clientFile);
+    }
+
     const safePath = pathname === "/" ? "/index.html" : pathname;
     const resolved = path.resolve(PUBLIC_DIR, "." + safePath);
-    if (resolved.startsWith(PUBLIC_DIR) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+    const rootWithSep = PUBLIC_DIR.endsWith(path.sep) ? PUBLIC_DIR : PUBLIC_DIR + path.sep;
+    if ((resolved === PUBLIC_DIR || resolved.startsWith(rootWithSep)) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
       return serveStaticFile(res, resolved);
     }
+
     const fallbackIndex = path.join(PUBLIC_DIR, "index.html");
     if (fs.existsSync(fallbackIndex)) {
       return serveStaticFile(res, fallbackIndex);

@@ -21,6 +21,9 @@ const OTP_LENGTH = 6;
 const OTP_MIN = 100000;
 const OTP_MAX = 1000000;
 const PRESENCE_TTL_MS = 90000;
+const MAX_STORED_MESSAGES = 500;
+const MAX_WEBHOOK_EVENTS = 150;
+const MAX_AUDIT_LOGS = 200;
 
 const ADMIN_ACCESS_KEY = String(
   process.env.SANAD_ADMIN_KEY || process.env.SANAD_ADMIN_RESET_KEY || "SANAD-ADMIN-2026"
@@ -120,8 +123,8 @@ function serializeIdentitiesMap() {
   return Array.from(store.userIdentities.entries()).map(([k, v]) => [
     k,
     {
-      activeCode: v.activeCode || null,
-      codes: Array.isArray(v.codes) ? v.codes : []
+      activeCode: v?.activeCode || null,
+      codes: Array.isArray(v?.codes) ? v.codes : []
     }
   ]);
 }
@@ -148,9 +151,9 @@ function saveStoreToDisk() {
       contacts: Array.from(store.contacts.entries()),
       userIdentities: serializeIdentitiesMap(),
       pushTokens: Array.from(store.pushTokens.entries()),
-      messages: store.messages.slice(-500),
-      webhookEvents: store.webhookEvents.slice(-150),
-      adminAuditLogs: store.adminAuditLogs.slice(-200),
+      messages: store.messages.slice(-MAX_STORED_MESSAGES),
+      webhookEvents: store.webhookEvents.slice(-MAX_WEBHOOK_EVENTS),
+      adminAuditLogs: store.adminAuditLogs.slice(-MAX_AUDIT_LOGS),
       preferences: store.preferences,
       radioState: store.radioState,
       waDeliveryStatuses: Array.from(store.waDeliveryStatuses.entries()),
@@ -176,9 +179,9 @@ function loadStoreFromDisk() {
       store.userIdentities = deserializeIdentitiesMap(raw.userIdentities);
     }
     if (Array.isArray(raw.pushTokens)) store.pushTokens = new Map(raw.pushTokens);
-    if (Array.isArray(raw.messages)) store.messages = raw.messages;
-    if (Array.isArray(raw.webhookEvents)) store.webhookEvents = raw.webhookEvents;
-    if (Array.isArray(raw.adminAuditLogs)) store.adminAuditLogs = raw.adminAuditLogs;
+    if (Array.isArray(raw.messages)) store.messages = raw.messages.slice(-MAX_STORED_MESSAGES);
+    if (Array.isArray(raw.webhookEvents)) store.webhookEvents = raw.webhookEvents.slice(-MAX_WEBHOOK_EVENTS);
+    if (Array.isArray(raw.adminAuditLogs)) store.adminAuditLogs = raw.adminAuditLogs.slice(-MAX_AUDIT_LOGS);
     if (raw.radioState && typeof raw.radioState === "object") {
       store.radioState = {
         ...store.radioState,
@@ -239,7 +242,12 @@ function resolveCanonicalSanadId(rawId = "") {
     const cCodeNorm = normalizeTargetKey(c.sanadCode || "");
     const cPhoneNorm = normalizeTargetKey(c.phone || "");
     const cEmailNorm = normalizeTargetKey(c.email || "");
-    if (norm && (norm === cCodeNorm || (cPhoneNorm && norm === cPhoneNorm) || (cEmailNorm && norm === cEmailNorm))) {
+    if (
+      norm &&
+      (norm === cCodeNorm ||
+        (cPhoneNorm && norm === cPhoneNorm) ||
+        (cEmailNorm && norm === cEmailNorm))
+    ) {
       return c.sanadCode || clean;
     }
   }
@@ -272,12 +280,13 @@ function setPeerPresenceRecord({ sanadId, mode = "online", platform = "mobile", 
   if (!canonicalId) return null;
   const key = normalizeTargetKey(canonicalId);
   const validMode = mode === "offline" || mode === "stealth" ? mode : "online";
+  const tsNum = Number(ts) || Date.now();
   const record = {
     sanadId: canonicalId,
     mode: validMode,
     platform: String(platform || "mobile"),
-    lastSeen: Number(ts) || Date.now(),
-    updatedAt: new Date(Number(ts) || Date.now()).toISOString()
+    lastSeen: tsNum,
+    updatedAt: new Date(tsNum).toISOString()
   };
   store.peerPresence.set(key, record);
   return record;
@@ -474,8 +483,8 @@ function logAdminAction(action, details = {}) {
     details,
     at: new Date().toISOString()
   });
-  if (store.adminAuditLogs.length > 200) {
-    store.adminAuditLogs = store.adminAuditLogs.slice(0, 200);
+  if (store.adminAuditLogs.length > MAX_AUDIT_LOGS) {
+    store.adminAuditLogs = store.adminAuditLogs.slice(0, MAX_AUDIT_LOGS);
   }
   saveStoreToDisk();
 }
@@ -484,11 +493,11 @@ function generateSecureOtp() {
   return String(crypto.randomInt(OTP_MIN, OTP_MAX));
 }
 
-// توليد رقم سَنَد منظم يبدأ بـ 88 حسب الفئة والمخطط دون أرقام غريبة أو عشوائية خارج المخطط
+// توليد رقم سَنَد منظم يبدأ بـ 88 حسب الفئة والمخطط الموحّد
 function buildSanadProtocolCode(tier = "TIER_2_5", countryCode = "YE") {
   const cleanTier = TIER_88_SCHEMES[tier] ? tier : "TIER_2_5";
   const scheme = TIER_88_SCHEMES[cleanTier];
-  const prefix = scheme.prefix; // يبدأ دائماً بـ 88
+  const prefix = scheme.prefix;
   const remainingDigits = Math.max(4, scheme.width - prefix.length);
 
   const existingCountForTier = Array.from(store.contacts.values()).filter((c) => c.tier === cleanTier).length;
@@ -673,6 +682,22 @@ function sendToSanadId(targetSanadId, payload) {
   return deliveredCount > 0;
 }
 
+function appendMessageRecord(msgRecord) {
+  if (!msgRecord || !msgRecord.id) return;
+  const exists = store.messages.some(
+    (m) =>
+      String(m.id) === String(msgRecord.id) ||
+      (msgRecord.whatsappMessageId && String(m.whatsappMessageId) === String(msgRecord.whatsappMessageId))
+  );
+  if (!exists) {
+    store.messages.push(msgRecord);
+    if (store.messages.length > MAX_STORED_MESSAGES) {
+      store.messages = store.messages.slice(-MAX_STORED_MESSAGES);
+    }
+    saveStoreToDisk();
+  }
+}
+
 function updateStoredMessageStatus(wss, { messageId, waMessageId, status, timestamp, errorInfo }) {
   const rawKey = String(messageId || waMessageId || "").trim();
   const mappedLocalId =
@@ -725,8 +750,8 @@ function recordWebhookEvent(source, payload) {
     payload
   };
   store.webhookEvents.unshift(entry);
-  if (store.webhookEvents.length > 150) {
-    store.webhookEvents = store.webhookEvents.slice(0, 150);
+  if (store.webhookEvents.length > MAX_WEBHOOK_EVENTS) {
+    store.webhookEvents = store.webhookEvents.slice(0, MAX_WEBHOOK_EVENTS);
   }
   saveStoreToDisk();
   return entry;
@@ -1577,27 +1602,33 @@ function readJsonBody(req) {
   });
 }
 
-function sendJson(res, statusCode, payload, allowAllOrigins = true) {
-  const headers = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sanad-Admin-Key"
-  };
+function applyBaseHeaders(res, allowAllOrigins = true) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Sanad-Admin-Key");
   if (allowAllOrigins) {
-    headers["Access-Control-Allow-Origin"] = "*";
+    res.setHeader("Access-Control-Allow-Origin", "*");
   }
-  res.writeHead(statusCode, headers);
+}
+
+function sendJson(res, statusCode, payload, allowAllOrigins = true) {
+  applyBaseHeaders(res, allowAllOrigins);
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.writeHead(statusCode);
   res.end(JSON.stringify(payload));
 }
 
 function serveStaticFile(res, filePath) {
   fs.readFile(filePath, (err, content) => {
     if (err) {
+      applyBaseHeaders(res, true);
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("Not Found");
       return;
     }
     const ext = path.extname(filePath).toLowerCase();
+    applyBaseHeaders(res, true);
     res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
     res.end(content);
   });
@@ -1628,11 +1659,8 @@ const server = http.createServer(async (req, res) => {
     const pathname = parsedUrl.pathname;
 
     if (req.method === "OPTIONS") {
-      res.writeHead(204, {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sanad-Admin-Key"
-      });
+      applyBaseHeaders(res, true);
+      res.writeHead(204);
       return res.end();
     }
 
@@ -1722,6 +1750,7 @@ const server = http.createServer(async (req, res) => {
         const fmt = String(parsedUrl.searchParams.get("format") || "json").toLowerCase();
         if (fmt === "csv") {
           const csv = buildCsvReport(analytics);
+          applyBaseHeaders(res, false);
           res.writeHead(200, {
             "Content-Type": "text/csv; charset=utf-8",
             "Content-Disposition": 'attachment; filename="sanad-clients-report.csv"'
@@ -1829,6 +1858,7 @@ const server = http.createServer(async (req, res) => {
       const expectedToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "sanad_wa_verify_token";
 
       if (mode === "subscribe" && token === expectedToken && challenge) {
+        applyBaseHeaders(res, true);
         res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
         return res.end(String(challenge));
       }
@@ -1881,7 +1911,7 @@ const server = http.createServer(async (req, res) => {
                 `[${m?.type || "media"}]`;
 
               const incoming = {
-                id: m?.id || `in-${Date.now()}`,
+                id: m?.id || `in-${Date.now()}-${crypto.randomInt(100, 999)}`,
                 whatsappMessageId: m?.id || null,
                 threadId: "general",
                 sender: senderLabel,
@@ -1894,11 +1924,7 @@ const server = http.createServer(async (req, res) => {
                 time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
               };
 
-              if (!store.messages.some((x) => String(x.id) === String(incoming.id))) {
-                store.messages.push(incoming);
-                saveStoreToDisk();
-              }
-
+              appendMessageRecord(incoming);
               incomingMessages.push(incoming);
               broadcastPacket(wssRef, { type: "new_message", message: incoming });
             }
@@ -1928,8 +1954,7 @@ const server = http.createServer(async (req, res) => {
             deliveryStatus: "delivered",
             time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
           };
-          store.messages.push(msg);
-          saveStoreToDisk();
+          appendMessageRecord(msg);
           broadcastPacket(wssRef, { type: "new_message", message: msg });
         }
         return sendJson(res, 200, { ok: true, eventId: saved.id });
@@ -2009,20 +2034,17 @@ const server = http.createServer(async (req, res) => {
         if (!accountKey || !targetCode) {
           return sendJson(res, 400, { ok: false, error: "missing_account_or_code" });
         }
-        const entry = store.userIdentities.get(accountKey) || { activeCode: null, codes: [] };
-        if (!entry.codes.includes(targetCode)) {
-          entry.codes.push(targetCode);
-        }
-        entry.activeCode = targetCode;
-        store.userIdentities.set(accountKey, entry);
-        saveStoreToDisk();
-
+        const updatedEntry = registerIdentityForAccount({
+          accountKey,
+          sanadCode: targetCode,
+          setActive: true
+        });
         const activeContact = store.contacts.get(targetCode) || null;
         return sendJson(res, 200, {
           ok: true,
           account: accountKey,
-          activeCode: entry.activeCode,
-          codes: entry.codes,
+          activeCode: updatedEntry?.activeCode || targetCode,
+          codes: updatedEntry?.codes || [targetCode],
           contact: activeContact
         });
       } catch (err) {
@@ -2050,6 +2072,7 @@ const server = http.createServer(async (req, res) => {
         email: parsedUrl.searchParams.get("email") || ""
       };
       const vcardBody = buildVCardString(contact);
+      applyBaseHeaders(res, true);
       res.writeHead(200, {
         "Content-Type": "text/vcard; charset=utf-8",
         "Content-Disposition": `inline; filename="${encodeURIComponent(rawCode)}.vcf"`
@@ -2304,7 +2327,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && pathname === "/api/messages/send") {
       try {
         const body = await readJsonBody(req);
-        const msgId = String(body.id || body.messageId || `msg-${Date.now()}`);
+        const msgId = String(body.id || body.messageId || `msg-${Date.now()}-${crypto.randomInt(100, 999)}`);
         const threadId = String(body.threadId || "general");
         const senderName = String(body.senderName || "سَنَد");
         const senderId = String(body.senderId || "").trim();
@@ -2349,17 +2372,14 @@ const server = http.createServer(async (req, res) => {
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         };
 
-        store.messages.push(msgRecord);
-        if (store.messages.length > 500) {
-          store.messages = store.messages.slice(-500);
-        }
-        saveStoreToDisk();
+        appendMessageRecord(msgRecord);
 
         let deliveredRealtime = false;
         if (canonicalRecipient) {
           deliveredRealtime = sendToSanadId(canonicalRecipient, { type: "new_message", message: msgRecord });
           if (deliveredRealtime && msgRecord.deliveryStatus === "sent") {
             msgRecord.deliveryStatus = "delivered";
+            saveStoreToDisk();
           }
           if (senderId) {
             sendToSanadId(senderId, { type: "new_message", message: msgRecord });
@@ -2477,7 +2497,11 @@ const server = http.createServer(async (req, res) => {
         if (toId && mode === "direct") {
           directSent = sendToSanadId(toId, { type: "call_signal", signal: signalPacket, ...signalPacket });
         } else {
-          broadcastPacket(wssRef, { type: "call_signal", signal: signalPacket, ...signalPacket }, (c) => !fromId || resolveCanonicalSanadId(c.sanadId) !== fromId);
+          broadcastPacket(
+            wssRef,
+            { type: "call_signal", signal: signalPacket, ...signalPacket },
+            (c) => !fromId || resolveCanonicalSanadId(c.sanadId) !== fromId
+          );
         }
 
         let pushInfo = { delivered: false, hasToken: false };
@@ -2516,6 +2540,7 @@ const server = http.createServer(async (req, res) => {
       store.waDeliveryStatuses.clear();
       store.waMessageIdByLocalId.clear();
       store.localIdByWaMessageId.clear();
+      saveStoreToDisk();
       logAdminAction("admin_global_reset", {});
       return sendJson(res, 200, { ok: true, resetByAdmin: true }, false);
     }
@@ -2529,6 +2554,7 @@ const server = http.createServer(async (req, res) => {
       if (fs.existsSync(customAdminHtml)) {
         return serveStaticFile(res, customAdminHtml);
       }
+      applyBaseHeaders(res, true);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       return res.end(renderBuiltInAdminHtml());
     }
@@ -2554,13 +2580,13 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    applyBaseHeaders(res, true);
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Not Found");
   } catch (err) {
     console.error("HTTP request error:", err.message);
     if (!res.headersSent) {
-      res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ ok: false, error: "internal_server_error" }));
+      sendJson(res, 500, { ok: false, error: "internal_server_error" });
     }
   }
 });

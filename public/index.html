@@ -60,9 +60,9 @@
       position: sticky; top: 0; z-index: 20; background: var(--surface);
       border-bottom: 1px solid var(--border); box-shadow: var(--shadow);
       padding: 10px 12px; display: flex; align-items: center; justify-content: space-between;
-      gap: 8px; width: 100%;
+      gap: 8px; width: 100%; flex-wrap: wrap;
     }
-    .brand-group { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+    .brand-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .brand-title { font-weight: 900; font-size: 18px; color: var(--accent); white-space: nowrap; }
     .signal-pill {
       display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 800;
@@ -182,6 +182,9 @@
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
       transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .item-row.active-num-row {
+      border-color: var(--ok); background: var(--ok-soft);
     }
     .item-row.selected-msg {
       background: var(--accent-soft); border-color: var(--accent);
@@ -383,6 +386,7 @@
           <span class="dot" id="signalDot"></span>
           <span id="signalText"></span>
         </span>
+        <span class="badge gold" id="activeNumberTopBadge"></span>
       </div>
       <div class="top-actions">
         <button type="button" class="pill-btn" id="shareTopBtn" onclick="sharePlatform()"></button>
@@ -411,6 +415,7 @@
     const PLAY_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 
     const SANAD_LIVE_FEEDS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
+    const MAX_USER_NUMBERS = 12;
 
     const SANAD_SERVER_NODES = [
       { id: "current-origin", label: "الخادم النشط", url: window.location.origin },
@@ -479,7 +484,7 @@
           "اختر فئة البطاقة المناسبة من تبويب «البطائق» (من فئة البداية حتى فئة كبار الشخصيات).",
           "أدخل اسم الجهة أو المستفيد، ثم اطلب رمز التحقق عبر القناة المعتمدة (البريد الإلكتروني، رقم الجوال/التواصل، SMS، أو الاتصال الصوتي).",
           "أكّد رمز التحقق لإصدار بطاقة سَنَد بالكود النظامي الموحّد وحفظها تلقائياً في سجل المنظومة.",
-          "استخدم زر «حفظ في أسماء الجوال (.vcf)» لتنزيل بطاقة الاتصال وإضافتها إلى دفتر عناوين الهاتف للرجوع إليها في أي وقت."
+          "من «الإعدادات» يمكنك توليد رقم إضافي والتبديل بين أرقامك المتصلة في أي لحظة، أو حفظ البطاقة بصيغة (.vcf) في أسماء الجوال."
         ],
         tabsTitle: "دليل استخدام التبويبات والوحدات",
         tabsGuide: [
@@ -487,7 +492,7 @@
           { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة داخل الأيقونة مع الاستيراد من الجوال والاتصال والمراسلة المباشرة." },
           { tab: "الغرف", desc: "إدارة الغرف المغلقة، تفعيلها برمز التحقق، ضبط الرد الآلي، متابعة تذاكر الدعم، وبدء البث المباشر للغرفة." },
           { tab: "الأعمال", desc: "سوق المنتجات بالعمولات، قوائم الطلبات المخصصة، وتنظيم طلبات التنقل والتوصيل." },
-          { tab: "الإعدادات", desc: "تخصيص الشريط السفلي، اختيار الخادم الأسرع، بث راديو سَنَد، ضبط المظهر وحالة الظهور، وفحص الاتصال، والوصول إلى دليل سَنَد." },
+          { tab: "الإعدادات", desc: "إدارة وتبديل أرقام المستخدم النشطة، تخصيص الشريط السفلي، اختيار الخادم الأسرع، بث راديو سَنَد، ضبط المظهر وحالة الظهور، وفحص الاتصال، والوصول إلى دليل سَنَد." },
           { tab: "الحسابات", desc: "إصدار واعتماد الفواتير وسندات القبض والصرف والعقود وعروض الأسعار، وإدارة المخزون، وتصدير التقارير بصيغتي JSON وPDF." },
           { tab: "المجموعات", desc: "مساحة تواصل جماعي وقنوات لمشاركة التحديثات والملفات ضمن سياق موحّد." },
           { tab: "الاتصال", desc: "إجراء المكالمات الصوتية والمرئية المباشرة والجماعية عبر معرّف سَنَد وبث الغرف." },
@@ -505,7 +510,7 @@
           "Select the desired card tier in the Cards tab (from Starter up to VIP).",
           "Enter the subscriber or entity name, then request a verification code via Email, Phone/Social, SMS, or Voice Call.",
           "Verify the code to issue your SANAD card with its protocol code and register it in the unified workspace.",
-          "Export the contact card (.vcf) to save it in your phone address book for quick future access."
+          "In Settings, generate extra SANAD numbers and switch your active connected number anytime, or export (.vcf) to phone contacts."
         ],
         tabsTitle: "Tabs & Modules Guide",
         tabsGuide: [
@@ -513,7 +518,7 @@
           { tab: "Contacts", desc: "Unified contact directory stored inside the app icon with phone import and direct call/message actions." },
           { tab: "Rooms", desc: "Closed room governance, verification, auto-reply configuration, room support tickets, and live room broadcast." },
           { tab: "Business", desc: "Commission marketplace, customizable request lists, and travel/delivery coordination." },
-          { tab: "Settings", desc: "Bottom dock customization, fastest server selection, live radio, theme & presence controls, diagnostics, and SANAD Guide." },
+          { tab: "Settings", desc: "Manage and switch active user numbers, customize dock tabs, select fastest server, live radio, theme & presence, diagnostics, and SANAD Guide." },
           { tab: "Ledger", desc: "Issue and approve invoices, receipts, payments, contracts, and quotations, manage inventory, and export JSON/PDF reports." },
           { tab: "Groups", desc: "Group messaging and channels for shared updates and attachments." },
           { tab: "Calls", desc: "Direct and group voice/video calls over SANAD ID as well as live room broadcasts." },
@@ -532,6 +537,18 @@
         saved: "تم الحفظ", saveToPhoneVcf: "حفظ في أسماء الجوال (.vcf)", saveCompanionBtn: "حفظ جهة الاتصال فوراً",
         empty: "لا توجد بيانات مسجلة بعد", backSettings: "الإعدادات",
         offlineSavedNotice: "محفوظ داخل الأيقونة حتى بدون إنترنت",
+        activeNumPrefix: "الرقم النشط:",
+        multiNumTitle: "إدارة وتوليد وتبديل أرقام سَنَد المتصلة",
+        multiNumDesc: "إذا كان لديك أكثر من رقم، اختر الرقم الذي تريد الإرسال والاتصال به الآن ليصبح الرقم النشط المتصل بالسيرفر.",
+        newNumLabelPh: "تسمية الرقم (مثال: شخصي / أعمال / دعم)",
+        generateNumBtn: "توليد رقم جديد",
+        addExistingNumPh: "أو أدخل رقم سَنَد موجود لإضافته",
+        addExistingNumBtn: "إضافة الرقم",
+        setActiveBtn: "تفعيل كرقم متصل",
+        activeNowBadge: "متصل الآن ✓",
+        deleteNumBtn: "حذف",
+        minOneNumErr: "يجب الإبقاء على رقم واحد متصل على الأقل",
+        switchedNumToast: "تم التبديل إلى الرقم النشط:",
         tabs: {
           messages: "الرسائل", contacts: "الجهات", closed_rooms: "الغرف", business: "الأعمال", settings: "الإعدادات",
           accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "البطائق", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
@@ -623,6 +640,7 @@
         groupCallRoomPh: "اسم الغرفة أو رمز المكالمة الجماعية...",
         broadcastTitlePh: "عنوان البث المباشر للغرفة...",
         startBroadcastBtn: "بدء البث المباشر", stopBroadcastBtn: "إيقاف البث",
+        muteBtn: "كتم الصوت", unmuteBtn: "تشغيل الصوت",
 
         roomsTitle: "الغرف المغلقة وتفاصيل الإدارة والتفعيل",
         roomsDesc: "السعة المتوازنة 250 عضواً (وحتى 1000 عضو في الفئات الأعلى) مع تفعيل الغرفة والرد الآلي وتذاكر الدعم.",
@@ -657,6 +675,18 @@
         saved: "Saved", saveToPhoneVcf: "Save to Phone Contacts (.vcf)", saveCompanionBtn: "Save Contact Now",
         empty: "No records yet", backSettings: "Settings",
         offlineSavedNotice: "Saved inside app icon even without internet",
+        activeNumPrefix: "Active #:",
+        multiNumTitle: "Manage, Generate & Switch Connected SANAD Numbers",
+        multiNumDesc: "If you have multiple numbers, choose which SANAD number is currently active and connected for messaging and calls.",
+        newNumLabelPh: "Number label (e.g. Personal / Work / Support)",
+        generateNumBtn: "Generate Number",
+        addExistingNumPh: "Or enter an existing SANAD code to add",
+        addExistingNumBtn: "Add Number",
+        setActiveBtn: "Set Active",
+        activeNowBadge: "Active Now ✓",
+        deleteNumBtn: "Delete",
+        minOneNumErr: "At least one active SANAD number must remain",
+        switchedNumToast: "Switched active number to:",
         tabs: {
           messages: "Messages", contacts: "Contacts", closed_rooms: "Rooms", business: "Business", settings: "Settings",
           accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Cards", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
@@ -741,6 +771,7 @@
         groupCallRoomPh: "Group room name or call code...",
         broadcastTitlePh: "Live room stream title...",
         startBroadcastBtn: "Go Live", stopBroadcastBtn: "Stop Stream",
+        muteBtn: "Mute", unmuteBtn: "Unmute",
 
         roomsTitle: "Closed Rooms, Governance & Verification", roomsDesc: "Balanced capacity is 250 members (up to 1000 in higher tiers) with verification, auto-reply, and support.",
         roomNamePh: "Room Name", createRoomBtn: "Create Room", roomEmailPh: "Room verification target", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
@@ -785,6 +816,8 @@
       localFallbackOtp: "",
       otpStatusMessage: "",
       otpStatusIsError: false,
+      userNumbers: [],        // [{ id, label, code, tier, countryCode }]
+      activeNumberId: null,   // الرقم النشط المتصل حالياً
       activeCard: null,
       activePeerTarget: "",
       activeMenuMsgId: null,
@@ -838,6 +871,7 @@
     let audioChunksRef = [];
     let localCallStream = null;
     let peerConnRef = null;
+    let pendingIceCandidates = [];
     let radioAudioEl = null;
     let wsInstance = null;
     let wsReconnectAttempt = 0;
@@ -892,6 +926,123 @@
       box.style.display = "block";
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => { box.style.display = "none"; }, 2800);
+    }
+
+    function getActiveNumberItem() {
+      if (Array.isArray(state.userNumbers) && state.userNumbers.length) {
+        return state.userNumbers.find((u) => u.id === state.activeNumberId) || state.userNumbers[0];
+      }
+      return null;
+    }
+
+    function getActiveSenderCode() {
+      const item = getActiveNumberItem();
+      if (item && item.code) return item.code;
+      if (state.activeCard && state.activeCard.protocolCode) return state.activeCard.protocolCode;
+      return "سَنَد";
+    }
+
+    function syncActiveCardWithActiveNumber() {
+      const item = getActiveNumberItem();
+      if (!item) return;
+      state.activeNumberId = item.id;
+      if (item.tier && TIER_SPECS[item.tier]) state.selectedTier = item.tier;
+      state.activeCard = {
+        protocolCode: item.code,
+        tier: item.tier || state.selectedTier,
+        holderName: item.label || state.subscriberNameDraft || "سَنَد",
+        welcomeMessage: (state.activeCard && state.activeCard.welcomeMessage) || tr("welcomeCardBanner")
+      };
+      state.companionContactName = item.label || state.companionContactName || "سَنَد";
+    }
+
+    function registerUserNumberEntry(code, label, tierId = state.selectedTier, countryCode = state.countryCode, makeActive = true) {
+      const cleanCode = String(code || "").trim();
+      if (!cleanCode) return null;
+      const existing = state.userNumbers.find((u) => u.code === cleanCode);
+      if (existing) {
+        if (label) existing.label = String(label).trim();
+        if (tierId && TIER_SPECS[tierId]) existing.tier = tierId;
+        if (makeActive) {
+          state.activeNumberId = existing.id;
+          syncActiveCardWithActiveNumber();
+        }
+        return existing;
+      }
+      if (state.userNumbers.length >= MAX_USER_NUMBERS) {
+        showToast(`${MAX_USER_NUMBERS}`);
+        return null;
+      }
+      const entry = {
+        id: "num-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        code: cleanCode,
+        label: String(label || (state.lang === "ar" ? `رقم سَنَد ${state.userNumbers.length + 1}` : `SANAD #${state.userNumbers.length + 1}`)).trim(),
+        tier: TIER_SPECS[tierId] ? tierId : "TIER_2_5",
+        countryCode: countryCode || state.countryCode
+      };
+      state.userNumbers.push(entry);
+      if (makeActive || !state.activeNumberId) {
+        state.activeNumberId = entry.id;
+        syncActiveCardWithActiveNumber();
+      }
+      return entry;
+    }
+
+    function switchActiveNumber(numId) {
+      const target = state.userNumbers.find((u) => u.id === numId);
+      if (!target) return;
+      state.activeNumberId = target.id;
+      syncActiveCardWithActiveNumber();
+      saveContactLocal(target.label, target.code);
+      saveState();
+      registerClientOnSignaling();
+      applyChrome();
+      showToast(`${tr("switchedNumToast")} ${target.code}`);
+    }
+
+    function createNewNumberFromSettings() {
+      const lblEl = document.getElementById("newNumLabelInp");
+      const tierEl = document.getElementById("newNumTierSel");
+      const label = lblEl ? lblEl.value.trim() : "";
+      const tier = (tierEl && TIER_SPECS[tierEl.value]) ? tierEl.value : state.selectedTier;
+      const newCode = generateProtocolCode(tier, state.countryCode);
+      const entry = registerUserNumberEntry(newCode, label, tier, state.countryCode, true);
+      if (!entry) return;
+      saveContactLocal(entry.label, entry.code);
+      saveState();
+      registerClientOnSignaling();
+      applyChrome();
+      showToast(`${tr("switchedNumToast")} ${entry.code}`);
+    }
+
+    function addExistingNumberFromSettings() {
+      const codeEl = document.getElementById("existingNumCodeInp");
+      const lblEl = document.getElementById("newNumLabelInp");
+      const code = codeEl ? codeEl.value.trim() : "";
+      const label = lblEl ? lblEl.value.trim() : "";
+      if (!code) return showToast(tr("addExistingNumPh"));
+      const entry = registerUserNumberEntry(code, label, state.selectedTier, state.countryCode, true);
+      if (!entry) return;
+      saveContactLocal(entry.label, entry.code);
+      saveState();
+      registerClientOnSignaling();
+      applyChrome();
+      showToast(`${tr("switchedNumToast")} ${entry.code}`);
+    }
+
+    function removeUserNumber(numId) {
+      if (state.userNumbers.length <= 1) {
+        return showToast(tr("minOneNumErr"));
+      }
+      state.userNumbers = state.userNumbers.filter((u) => u.id !== numId);
+      if (!state.userNumbers.some((u) => u.id === state.activeNumberId)) {
+        state.activeNumberId = state.userNumbers[0].id;
+      }
+      syncActiveCardWithActiveNumber();
+      saveState();
+      registerClientOnSignaling();
+      applyChrome();
+      showToast(tr("saved"));
     }
 
     function copyText(text) {
@@ -1012,6 +1163,8 @@
           selectedServerIdx: state.selectedServerIdx,
           countryCode: state.countryCode,
           selectedTier: state.selectedTier,
+          userNumbers: state.userNumbers,
+          activeNumberId: state.activeNumberId,
           activeCard: safeCard,
           contacts: state.contacts.slice(-200),
           messages: safeMessages,
@@ -1035,43 +1188,57 @@
     function loadState() {
       try {
         const raw = localStorage.getItem("sanad_v4_data") || localStorage.getItem("sanad_v3_data") || localStorage.getItem("sanad_unified_data_v2");
-        if (!raw) return;
-        const p = JSON.parse(raw);
-        if (Array.isArray(p.bottomTabs)) state.bottomTabs = normalizeBottomTabs(p.bottomTabs);
-        if (typeof p.selectedServerIdx === "number" && SANAD_SERVER_NODES[p.selectedServerIdx]) state.selectedServerIdx = p.selectedServerIdx;
-        if (p.countryCode && COUNTRIES.some((c) => c.code === p.countryCode)) state.countryCode = p.countryCode;
-        if (p.selectedTier && TIER_SPECS[p.selectedTier]) state.selectedTier = p.selectedTier;
-        if (p.activeCard && (p.activeCard.protocolCode || p.activeCard.cardNumber || p.activeCard.digits8)) {
-          state.activeCard = {
-            protocolCode: p.activeCard.protocolCode || p.activeCard.cardNumber || p.activeCard.digits8,
-            tier: TIER_SPECS[p.activeCard.tier] ? p.activeCard.tier : state.selectedTier,
-            holderName: p.activeCard.holderName || "سَنَد",
-            welcomeMessage: p.activeCard.welcomeMessage || tr("welcomeCardBanner")
-          };
-          state.companionContactName = state.activeCard.holderName;
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (Array.isArray(p.bottomTabs)) state.bottomTabs = normalizeBottomTabs(p.bottomTabs);
+          if (typeof p.selectedServerIdx === "number" && SANAD_SERVER_NODES[p.selectedServerIdx]) state.selectedServerIdx = p.selectedServerIdx;
+          if (p.countryCode && COUNTRIES.some((c) => c.code === p.countryCode)) state.countryCode = p.countryCode;
+          if (p.selectedTier && TIER_SPECS[p.selectedTier]) state.selectedTier = p.selectedTier;
+          if (Array.isArray(p.userNumbers)) state.userNumbers = p.userNumbers;
+          if (typeof p.activeNumberId === "string") state.activeNumberId = p.activeNumberId;
+          if (p.activeCard && (p.activeCard.protocolCode || p.activeCard.cardNumber || p.activeCard.digits8)) {
+            state.activeCard = {
+              protocolCode: p.activeCard.protocolCode || p.activeCard.cardNumber || p.activeCard.digits8,
+              tier: TIER_SPECS[p.activeCard.tier] ? p.activeCard.tier : state.selectedTier,
+              holderName: p.activeCard.holderName || "سَنَد",
+              welcomeMessage: p.activeCard.welcomeMessage || tr("welcomeCardBanner")
+            };
+            state.companionContactName = state.activeCard.holderName;
+            if (!state.userNumbers.some((u) => u.code === state.activeCard.protocolCode)) {
+              registerUserNumberEntry(state.activeCard.protocolCode, state.activeCard.holderName, state.activeCard.tier, state.countryCode, true);
+            }
+          }
+          if (Array.isArray(p.contacts)) state.contacts = p.contacts;
+          if (Array.isArray(p.messages)) state.messages = p.messages;
+          if (Array.isArray(p.ledgerDocs)) state.ledgerDocs = p.ledgerDocs;
+          if (Array.isArray(p.inventoryItems)) state.inventoryItems = p.inventoryItems;
+          if (Array.isArray(p.marketplaceProducts)) state.marketplaceProducts = p.marketplaceProducts;
+          if (Array.isArray(p.customLists)) state.customLists = p.customLists;
+          if (Array.isArray(p.mobilityBookings)) state.mobilityBookings = p.mobilityBookings;
+          if (Array.isArray(p.closedRooms)) state.closedRooms = p.closedRooms;
+          if (typeof p.roomEmailInput === "string") state.roomEmailInput = p.roomEmailInput;
+          if (typeof p.roomEmailVerified === "boolean") state.roomEmailVerified = p.roomEmailVerified;
+          if (typeof p.roomAutoReplyEnabled === "boolean") state.roomAutoReplyEnabled = p.roomAutoReplyEnabled;
+          if (typeof p.roomAutoReplyMessage === "string") state.roomAutoReplyMessage = p.roomAutoReplyMessage;
+          if (Array.isArray(p.roomSupportTickets)) state.roomSupportTickets = p.roomSupportTickets;
+          if (Array.isArray(p.consultationsList)) state.consultationsList = p.consultationsList;
+          if (typeof p.musnadInputText === "string") state.musnadInputText = p.musnadInputText;
         }
-        if (Array.isArray(p.contacts)) state.contacts = p.contacts;
-        if (Array.isArray(p.messages)) state.messages = p.messages;
-        if (Array.isArray(p.ledgerDocs)) state.ledgerDocs = p.ledgerDocs;
-        if (Array.isArray(p.inventoryItems)) state.inventoryItems = p.inventoryItems;
-        if (Array.isArray(p.marketplaceProducts)) state.marketplaceProducts = p.marketplaceProducts;
-        if (Array.isArray(p.customLists)) state.customLists = p.customLists;
-        if (Array.isArray(p.mobilityBookings)) state.mobilityBookings = p.mobilityBookings;
-        if (Array.isArray(p.closedRooms)) state.closedRooms = p.closedRooms;
-        if (typeof p.roomEmailInput === "string") state.roomEmailInput = p.roomEmailInput;
-        if (typeof p.roomEmailVerified === "boolean") state.roomEmailVerified = p.roomEmailVerified;
-        if (typeof p.roomAutoReplyEnabled === "boolean") state.roomAutoReplyEnabled = p.roomAutoReplyEnabled;
-        if (typeof p.roomAutoReplyMessage === "string") state.roomAutoReplyMessage = p.roomAutoReplyMessage;
-        if (Array.isArray(p.roomSupportTickets)) state.roomSupportTickets = p.roomSupportTickets;
-        if (Array.isArray(p.consultationsList)) state.consultationsList = p.consultationsList;
-        if (typeof p.musnadInputText === "string") state.musnadInputText = p.musnadInputText;
       } catch (_) {}
+
+      if (!state.userNumbers.length) {
+        const initialCode = generateProtocolCode(state.selectedTier, state.countryCode);
+        registerUserNumberEntry(initialCode, state.lang === "ar" ? "الرقم الأساسي" : "Primary SANAD", state.selectedTier, state.countryCode, true);
+        saveState();
+      } else {
+        syncActiveCardWithActiveNumber();
+      }
     }
 
     function registerOfflineServiceWorker() {
       if (!("serviceWorker" in navigator)) return;
       const swCode = `
-        const CACHE_NAME = 'sanad-icon-cache-v3';
+        const CACHE_NAME = 'sanad-icon-cache-v4';
         self.addEventListener('install', (event) => {
           event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -1149,7 +1316,7 @@
         state.selectedServerIdx = fastestIdx;
         saveState();
       }
-      renderView();
+      if (state.activeTab === "settings") renderView();
     }
 
     async function apiDispatch(path, payload) {
@@ -1174,7 +1341,8 @@
       apiDispatch("/api/preferences", {
         language: state.lang,
         preferredTab: state.activeTab,
-        customTabsOrder: state.bottomTabs
+        customTabsOrder: state.bottomTabs,
+        activeNumber: getActiveSenderCode()
       }).catch(() => {});
     }
 
@@ -1296,30 +1464,30 @@
         return;
       }
 
-      state.activeCard = {
-        protocolCode: issuedCode,
-        tier: state.selectedTier,
-        holderName,
-        welcomeMessage: (serverRes && serverRes.welcomeMessage) || tr("welcomeCardBanner")
-      };
-      state.companionContactName = holderName;
+      registerUserNumberEntry(issuedCode, holderName, state.selectedTier, state.countryCode, true);
+      if (state.activeCard && serverRes && serverRes.welcomeMessage) {
+        state.activeCard.welcomeMessage = serverRes.welcomeMessage;
+      }
       state.localFallbackOtp = "";
       state.otpStatusMessage = "";
       state.otpStatusIsError = false;
       saveContactLocal(holderName, issuedCode);
       saveState();
       registerClientOnSignaling();
-      renderView();
+      applyChrome();
       showToast(`${tr("welcomeCardBanner")} • ${issuedCode}`);
     }
 
     function saveCompanionContactBesideCard() {
-      if (!state.activeCard || !state.activeCard.protocolCode) return;
+      const activeCode = getActiveSenderCode();
+      if (!activeCode) return;
       const inp = document.getElementById("companionNameInp");
-      const nm = (inp && inp.value.trim()) || state.companionContactName || state.activeCard.holderName || state.activeCard.protocolCode;
+      const nm = (inp && inp.value.trim()) || state.companionContactName || (state.activeCard && state.activeCard.holderName) || activeCode;
       state.companionContactName = nm;
-      state.activeCard.holderName = nm;
-      saveContactLocal(nm, state.activeCard.protocolCode);
+      const activeItem = getActiveNumberItem();
+      if (activeItem) activeItem.label = nm;
+      if (state.activeCard) state.activeCard.holderName = nm;
+      saveContactLocal(nm, activeCode);
       saveState();
       renderView();
       showToast(tr("saved"));
@@ -1602,11 +1770,12 @@
         saveContactLocal(parsedTarget.recipientPhone, parsedTarget.recipientPhone);
       }
 
-      const senderId = state.activeCard ? state.activeCard.protocolCode : "سَنَد";
+      const activeNumItem = getActiveNumberItem();
+      const senderId = getActiveSenderCode();
       const msg = {
         id: msgId,
         threadId,
-        sender: state.activeCard ? state.activeCard.holderName : senderId,
+        sender: (activeNumItem && activeNumItem.label) || (state.activeCard && state.activeCard.holderName) || senderId,
         senderId,
         text: parsedTarget.cleanText || finalText,
         recipientPhone: parsedTarget.recipientPhone || undefined,
@@ -1923,7 +2092,7 @@
     }
 
     function publishProduct() {
-      const seller = document.getElementById("mktSellerInp").value.trim() || (state.activeCard ? state.activeCard.holderName : "سَنَد");
+      const seller = document.getElementById("mktSellerInp").value.trim() || getActiveSenderCode();
       const title = document.getElementById("mktProdInp").value.trim();
       const price = sanitizeNum(document.getElementById("mktPriceInp").value, 0);
       const commRate = Math.min(100, sanitizeNum(document.getElementById("mktCommInp").value, 5));
@@ -1983,7 +2152,7 @@
         target: em,
         channel: "sanad_room",
         tier: state.selectedTier,
-        subscriberName: state.activeCard ? state.activeCard.holderName : "سَنَد"
+        subscriberName: getActiveSenderCode()
       }).catch(() => {});
       showToast(`${tr("roomSendCodeBtn")} (${state.roomOtpSent})`);
     }
@@ -2023,7 +2192,7 @@
 
     function registerClientOnSignaling() {
       if (!wsInstance || wsInstance.readyState !== 1) return;
-      const sanadId = state.activeCard ? state.activeCard.protocolCode : null;
+      const sanadId = getActiveSenderCode();
       const roomId = state.groupCallCode || "SANAD-MAIN";
       try {
         wsInstance.send(JSON.stringify({ type: "register_sanad", sanadId, roomId }));
@@ -2031,12 +2200,21 @@
     }
 
     function sendSignalingPacket(payload) {
-      const fromId = state.activeCard ? state.activeCard.protocolCode : "سَنَد";
+      const fromId = getActiveSenderCode();
       const packet = { ...payload, from: payload.from || fromId };
       if (wsInstance && wsInstance.readyState === 1) {
         try { wsInstance.send(JSON.stringify(packet)); } catch (_) {}
       }
       apiDispatch("/api/calls/signal", packet).catch(() => {});
+    }
+
+    async function flushPendingIce(pc) {
+      if (!pc || !pc.remoteDescription || !pendingIceCandidates.length) return;
+      const queue = [...pendingIceCandidates];
+      pendingIceCandidates = [];
+      for (const cand of queue) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
+      }
     }
 
     function ensurePeerConnection(targetId, roomId) {
@@ -2074,6 +2252,7 @@
         try { peerConnRef.close(); } catch (_) {}
         peerConnRef = null;
       }
+      pendingIceCandidates = [];
       const pc = ensurePeerConnection(targetId, roomId);
       if (!pc) return;
       try {
@@ -2113,6 +2292,7 @@
       const targetInp = document.getElementById("callTargetInp");
       const grpInp = document.getElementById("groupCallRoomInp");
       const target = (targetInp && targetInp.value.trim()) || state.activePeerTarget || "سَنَد";
+      if (target && target !== "سَنَد") state.activePeerTarget = target;
       if (grpInp && grpInp.value.trim()) state.groupCallCode = grpInp.value.trim();
 
       state.callStatusMsg = state.callMode === "group"
@@ -2120,7 +2300,7 @@
         : `${kind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn")} • ${target}`;
 
       if (state.callMode === "group") {
-        const me = state.activeCard ? (state.activeCard.protocolCode || state.activeCard.holderName) : "سَنَد";
+        const me = getActiveSenderCode();
         state.groupParticipants = [me, target].filter((v, i, a) => v && a.indexOf(v) === i);
         if (wsInstance && wsInstance.readyState === 1) {
           try { wsInstance.send(JSON.stringify({ type: "join_room", roomId: state.groupCallCode || "SANAD-ROOM" })); } catch (_) {}
@@ -2130,7 +2310,7 @@
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
           localCallStream = await navigator.mediaDevices.getUserMedia({
-            audio: true,
+            audio: { echoCancellation: true, noiseSuppression: true },
             video: kind === "video" ? { width: { ideal: 540 }, height: { ideal: 960 }, facingMode: "user" } : false
           });
         } catch (_) {}
@@ -2182,6 +2362,7 @@
       state.broadcastActive = false;
       state.callMuted = false;
       state.callStatusMsg = "";
+      pendingIceCandidates = [];
       if (peerConnRef) {
         try { peerConnRef.close(); } catch (_) {}
         peerConnRef = null;
@@ -2230,6 +2411,7 @@
       state.diagReport = [
         { label: "حالة الاتصال", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل (البيانات محفوظة داخل الأيقونة)" },
         { label: `سيرفر سَنَد (${primary.label})`, ok: serverReachable, detail: serverReachable ? "متصل وجاهز" : "وضع محلي / بانتظار السيرفر" },
+        { label: "الرقم النشط والأرقام المسجلة", ok: state.userNumbers.length > 0, detail: `${getActiveSenderCode()} (${state.userNumbers.length} رقم)` },
         { label: "الحفظ الدائم داخل الأيقونة", ok: true, detail: `${state.contacts.length} جهة • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
       ];
       renderView();
@@ -2266,6 +2448,8 @@
       if (sel) sel.value = state.lang;
       const shareBtn = document.getElementById("shareTopBtn");
       if (shareBtn) shareBtn.textContent = tr("share");
+      const activeTopBadge = document.getElementById("activeNumberTopBadge");
+      if (activeTopBadge) activeTopBadge.textContent = `${tr("activeNumPrefix")} ${getActiveSenderCode()}`;
       const pill = document.getElementById("signalBadge");
       const dot = document.getElementById("signalDot");
       const txt = document.getElementById("signalText");
@@ -2294,6 +2478,11 @@
       const base = getOrderedServers()[0].url;
       const wsProto = base.startsWith("https:") ? "wss:" : "ws:";
       const wsHost = base.replace(/^https?:\/\//i, "");
+      try {
+        if (wsInstance && (wsInstance.readyState === 0 || wsInstance.readyState === 1)) {
+          try { wsInstance.close(); } catch (_) {}
+        }
+      } catch (_) {}
       try {
         const ws = new WebSocket(wsProto + "//" + wsHost);
         wsInstance = ws;
@@ -2336,16 +2525,14 @@
                 return;
               }
               if (pkt.action === "end" || pkt.action === "broadcast_stop") {
-                state.callActive = false;
-                state.broadcastActive = false;
-                state.callStatusMsg = "";
-                renderView();
+                endCall();
                 return;
               }
               if (pkt.type === "webrtc_offer" && pkt.sdp) {
                 const pc = ensurePeerConnection(pkt.from, pkt.roomId);
                 if (pc) {
                   pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
+                    .then(() => flushPendingIce(pc))
                     .then(() => pc.createAnswer())
                     .then((ans) => pc.setLocalDescription(ans).then(() => ans))
                     .then((ans) => sendSignalingPacket({ type: "webrtc_answer", to: pkt.from, roomId: pkt.roomId, sdp: ans }))
@@ -2354,11 +2541,17 @@
                 return;
               }
               if (pkt.type === "webrtc_answer" && peerConnRef && pkt.sdp) {
-                peerConnRef.setRemoteDescription(new RTCSessionDescription(pkt.sdp)).catch(() => {});
+                peerConnRef.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
+                  .then(() => flushPendingIce(peerConnRef))
+                  .catch(() => {});
                 return;
               }
-              if (pkt.type === "ice_candidate" && peerConnRef && pkt.candidate) {
-                peerConnRef.addIceCandidate(new RTCIceCandidate(pkt.candidate)).catch(() => {});
+              if (pkt.type === "ice_candidate" && pkt.candidate) {
+                if (peerConnRef && peerConnRef.remoteDescription) {
+                  peerConnRef.addIceCandidate(new RTCIceCandidate(pkt.candidate)).catch(() => {});
+                } else {
+                  pendingIceCandidates.push(pkt.candidate);
+                }
                 return;
               }
             }
@@ -2443,6 +2636,7 @@
             <div class="card-title">
               <div>
                 <span>${escapeHtml(tabLabel("messages"))}</span>
+                <span class="badge gold">${escapeHtml(tr("activeNumPrefix"))} ${escapeHtml(getActiveSenderCode())}</span>
                 ${state.activePeerTarget ? `<span class="badge ok">${escapeHtml(activePeerObj ? activePeerObj.name : state.activePeerTarget)}</span>` : ""}
               </div>
               <div style="display:flex;gap:6px;">
@@ -2512,7 +2706,10 @@
         view.innerHTML = `
           <div class="card">
             <div class="card-title">
-              <span>${escapeHtml(tr("callsTitle"))}</span>
+              <div>
+                <span>${escapeHtml(tr("callsTitle"))}</span>
+                <span class="badge gold">${escapeHtml(tr("activeNumPrefix"))} ${escapeHtml(getActiveSenderCode())}</span>
+              </div>
               <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;" onclick="openSection('settings')">← ${escapeHtml(tr("backSettings"))}</button>
             </div>
 
@@ -2574,7 +2771,7 @@
                     <strong>${escapeHtml(state.callStatusMsg || "")}</strong>
                   </div>
                   <div style="display:flex;gap:8px;justify-content:center;">
-                    <button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="toggleMuteCall()">${state.callMuted ? "🔇" : "🎙️"}</button>
+                    <button type="button" class="btn-secondary" style="padding:6px 12px;min-height:36px;" onclick="toggleMuteCall()">${state.callMuted ? "🔇 " + escapeHtml(tr("unmuteBtn")) : "🎙️ " + escapeHtml(tr("muteBtn"))}</button>
                     <button type="button" class="btn-danger" style="padding:6px 12px;min-height:36px;" onclick="endCall()">${STOP_SVG}</button>
                   </div>
                 </div>
@@ -3010,8 +3207,51 @@
       const dockTabs = normalizeBottomTabs(state.bottomTabs);
       const safeSlotIdx = Math.max(0, Math.min(dockTabs.length - 1, Number(state.selectedDockSlotIdx) || 0));
       const guidePack = SANAD_GUIDE_DATA[state.lang] || SANAD_GUIDE_DATA.ar;
+      const tNames = pack.tierNames || I18N.ar.tierNames;
+      const activeNumItem = getActiveNumberItem();
 
       view.innerHTML = `
+        <div class="card">
+          <div class="card-title">
+            <span>${escapeHtml(tr("multiNumTitle"))}</span>
+            <span class="badge gold">${state.userNumbers.length} / ${MAX_USER_NUMBERS}</span>
+          </div>
+          <div class="muted">${escapeHtml(tr("multiNumDesc"))}</div>
+          <div class="grid-3">
+            ${wrapClearableInput(`<input id="newNumLabelInp" type="text" placeholder="${escapeHtml(tr("newNumLabelPh"))}" />`, "newNumLabelInp")}
+            <select id="newNumTierSel">
+              ${Object.values(TIER_SPECS).map((t) => `<option value="${t.id}" ${t.id === state.selectedTier ? "selected" : ""}>${escapeHtml(tNames[t.id] || t.id)} (${escapeHtml(t.price)})</option>`).join("")}
+            </select>
+            <button type="button" class="btn-primary" onclick="createNewNumberFromSettings()">${escapeHtml(tr("generateNumBtn"))}</button>
+          </div>
+          <div class="grid-2">
+            ${wrapClearableInput(`<input id="existingNumCodeInp" type="text" placeholder="${escapeHtml(tr("addExistingNumPh"))}" />`, "existingNumCodeInp")}
+            <button type="button" class="btn-secondary" onclick="addExistingNumberFromSettings()">${escapeHtml(tr("addExistingNumBtn"))}</button>
+          </div>
+          <div class="list-box">
+            ${state.userNumbers.map((u) => {
+              const isAct = activeNumItem && u.id === activeNumItem.id;
+              return `
+                <div class="item-row ${isAct ? "active-num-row" : ""}">
+                  <div class="row-top">
+                    <div>
+                      <strong class="selectable-text">${escapeHtml(u.code)}</strong> — <span>${escapeHtml(u.label)}</span>
+                      <span class="badge">${escapeHtml(tNames[u.tier] || u.tier || "")}</span>
+                      ${isAct ? `<span class="badge ok">${escapeHtml(tr("activeNowBadge"))}</span>` : ""}
+                    </div>
+                    <div class="row-actions">
+                      ${!isAct ? `<button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="switchActiveNumber('${escapeHtml(u.id)}')">${escapeHtml(tr("setActiveBtn"))}</button>` : ""}
+                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(u.code)})">${escapeHtml(tr("copy"))}</button>
+                      <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(u.label)}, ${JSON.stringify(u.code)})">.vcf</button>
+                      <button type="button" class="btn-danger" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="removeUserNumber('${escapeHtml(u.id)}')">${escapeHtml(tr("deleteNumBtn"))}</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-title"><span>${escapeHtml(tr("settingsModulesTitle"))}</span><span class="badge gold">${ALL_MODULES.length}</span></div>
           <div class="muted">${escapeHtml(tr("offlineSavedNotice"))}</div>

@@ -1,39 +1,36 @@
 'use strict';
+
 const crypto = require('crypto');
 
 const MAX_GROUPS = 200;
-const MAX
-_GROUP_MESSAGES = 300;
+const MAX_GROUP_MESSAGES = 300;
 const MAX_AUDIO_DATA_CHARS = 2600000;
-igits(value) {
-  return String(value === uconst MAX_ATTACHMENT_DATA_CHARS = 3600000;
+const MAX_ATTACHMENT_DATA_CHARS = 3600000;
 
-function toAscii
-Dndefined || value === null ? '' : value)
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
- String(rawId || '').trim().toUpperCase();
-}
-
-function normali    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
 }
 
 function normalizeId(rawId) {
-  retur
-nzeCard(rawCard) {
+  return String(rawId || '').trim().toUpperCase();
+}
+
+function normalizeCard(rawCard) {
   return toAsciiDigits(rawCard).replace(/\D/g, '').trim();
 }
 
 function sanitizeFileName(rawName) {
   const clean = String(rawName || '').replace(/[^\w\u0600-\u06FF.\- ()]/g, '_').trim();
-a:audio\/[a-zA-Z0-9.+-]+;base  return clean.slice(0, 120);
+  return clean.slice(0, 120);
 }
 
 function sanitizeAudioData(rawAudio) {
   const str = String(rawAudio || '').trim();
   if (!str) return '';
   if (str.length > MAX_AUDIO_DATA_CHARS) return null;
-  if (!/^da
-t64,[A-Za-z0-9+/=]+$/i.test(str)) {
+  if (!/^data:audio\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
     return '';
   }
   return str;
@@ -43,9 +40,7 @@ function sanitizeAttachmentData(rawData) {
   const str = String(rawData || '').trim();
   if (!str) return '';
   if (str.length > MAX_ATTACHMENT_DATA_CHARS) return null;
-turn '';
-  if (/^https?:\/\/[^\s"'<>]+$/i.test(clean)) return clean;
-  if ((clean.sta  if (!/^data:[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
+  if (!/^data:[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(str)) {
     return '';
   }
   return str;
@@ -53,8 +48,9 @@ turn '';
 
 function sanitizeAudioUrl(rawUrl) {
   const clean = String(rawUrl || '').trim();
-  if (!clean || clean.length > 500) r
-ertsWith('/') || clean.startsWith('./')) && !clean.startsWith('//') && !clean.includes('..')) {
+  if (!clean || clean.length > 500) return '';
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(clean)) return clean;
+  if ((clean.startsWith('/') || clean.startsWith('./')) && !clean.startsWith('//') && !clean.includes('..')) {
     return clean;
   }
   return '';
@@ -66,15 +62,14 @@ function ensureGroupsStore(stateObj) {
     target.groups = [];
   }
   return target.groups;
-.}
+}
 
 function isGroupMember(group, memberCard = '') {
   const cleanCard = normalizeCard(memberCard);
   if (!group || typeof group !== 'object' || !cleanCard) return false;
   if (normalizeCard(group.ownerCard) === cleanCard) return true;
   const members = Array.isArray(group.members) ? group.members : [];
-  return members.map(normalizeCard
-)includes(cleanCard);
+  return members.map(normalizeCard).includes(cleanCard);
 }
 
 function createGroup(
@@ -87,8 +82,7 @@ function createGroup(
   }
 
   const groups = ensureGroupsStore(stateObj);
-0),
-    description: String(description || '').tri  const cleanOwnerCard = normalizeCard(ownerCard);
+  const cleanOwnerCard = normalizeCard(ownerCard);
   const memberSet = new Set(
     [cleanOwnerCard, ...(Array.isArray(members) ? members.map(normalizeCard) : [])].filter(Boolean)
   );
@@ -96,8 +90,8 @@ function createGroup(
   const nowIso = new Date().toISOString();
   const group = {
     id: 'GRP-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
-    name: cleanName.slice(0, 1
-0m().slice(0, 300),
+    name: cleanName.slice(0, 100),
+    description: String(description || '').trim().slice(0, 300),
     ownerCard: cleanOwnerCard,
     ownerName: String(ownerName || '').trim().slice(0, 100),
     members: Array.from(memberSet),
@@ -115,8 +109,7 @@ function createGroup(
 }
 
 function listGroupsForMember(stateObj, memberCard = '') {
-ownerName,
-      membersCount: Array.isArray(  const groups = ensureGroupsStore(stateObj);
+  const groups = ensureGroupsStore(stateObj);
   const cleanCard = normalizeCard(memberCard);
 
   return groups
@@ -130,8 +123,8 @@ ownerName,
       name: g.name,
       description: g.description,
       ownerCard: g.ownerCard,
-      ownerName: g
-.g.members) ? g.members.length : 0,
+      ownerName: g.ownerName,
+      membersCount: Array.isArray(g.members) ? g.members.length : 0,
       messagesCount: Array.isArray(g.messages) ? g.messages.length : 0,
       createdAt: g.createdAt,
       updatedAt: g.updatedAt
@@ -146,8 +139,7 @@ function findGroup(stateObj, groupId) {
 
 function addMemberToGroup(stateObj, { groupId, memberCard } = {}) {
   const group = findGroup(stateObj, groupId);
-tMembers;
-    g  if (!group) {
+  if (!group) {
     return { ok: false, code: 'GROUP_NOT_FOUND', message: 'المجموعة غير موجودة.' };
   }
 
@@ -162,8 +154,8 @@ tMembers;
 
   if (!currentMembers.includes(cleanCard)) {
     currentMembers.push(cleanCard);
-    group.members = curre
-nroup.updatedAt = new Date().toISOString();
+    group.members = currentMembers;
+    group.updatedAt = new Date().toISOString();
   } else {
     group.members = currentMembers;
   }
@@ -180,7 +172,7 @@ function removeMemberFromGroup(stateObj, { groupId, memberCard } = {}) {
   const cleanCard = normalizeCard(memberCard);
   if (!cleanCard) {
     return { ok: false, code: 'INVALID_MEMBER_CARD', message: 'رقم بطاقة العضو غير صحيح.' };
-aud  }
+  }
 
   if (normalizeCard(group.ownerCard) === cleanCard) {
     return { ok: false, code: 'CANNOT_REMOVE_OWNER', message: 'لا يمكن إزالة مالك المجموعة.' };
@@ -202,8 +194,7 @@ function postGroupMessage(
     senderName = '',
     text = '',
     audioData = '',
-   
- ioUrl = '',
+    audioUrl = '',
     durationSec = 0,
     attachmentData = '',
     fileName = '',
@@ -222,7 +213,7 @@ function postGroupMessage(
   }
 
   const cleanAttachment = sanitizeAttachmentData(attachmentData);
-  return { ok: false, code: 'EMPT  if (cleanAttachment === null) {
+  if (cleanAttachment === null) {
     return { ok: false, code: 'ATTACHMENT_TOO_LARGE', message: 'حجم المرفق أكبر من الحد المسموح.' };
   }
 
@@ -235,11 +226,15 @@ function postGroupMessage(
   const cleanText = rawText || (hasAttachment ? `📎 ${cleanFileName}` : '');
 
   if (!cleanText && !hasAudio && !hasAttachment) {
- 
- Y_MESSAGE', message: 'نص الرسالة أو مرفق أو مقطع صوتي مطلوب.' };
+    return { ok: false, code: 'EMPTY_MESSAGE', message: 'نص الرسالة أو مرفق أو مقطع صوتي مطلوب.' };
   }
 
   const cleanSenderCard = normalizeCard(senderCard);
+  const rawDuration = Number(toAsciiDigits(durationSec));
+  const safeDuration = Number.isFinite(rawDuration)
+    ? Math.max(0, Math.min(3600, rawDuration))
+    : 0;
+
   const msg = {
     id: 'GMSG-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
     groupId: group.id,
@@ -251,8 +246,8 @@ function postGroupMessage(
     audioUrl: cleanUrl || '',
     attachmentData: cleanAttachment || '',
     fileName: cleanFileName || '',
-st safeLimit = Math.max(1, Math.mi    mimeType: cleanMimeType || '',
-    durationSec: Math.max(0, Math.min(3600, Number(durationSec || 0) || 0)),
+    mimeType: cleanMimeType || '',
+    durationSec: safeDuration,
     createdAt: new Date().toISOString()
   };
 
@@ -269,8 +264,8 @@ st safeLimit = Math.max(1, Math.mi    mimeType: cleanMimeType || '',
 function getGroupMessages(stateObj, groupId, limit = 50) {
   const group = findGroup(stateObj, groupId);
   if (!group) return [];
-  co
-nn(200, Number(limit || 50) || 50));
+  const parsedLimit = Number(toAsciiDigits(limit || 50));
+  const safeLimit = Math.max(1, Math.min(200, Number.isFinite(parsedLimit) ? parsedLimit : 50));
   const list = Array.isArray(group.messages) ? group.messages : [];
   return list.slice(-safeLimit);
 }

@@ -6,22 +6,22 @@
   <title>SANAD — منظومة سَنَد الذكية الرقمية</title>
   <style>
     :root {
-      --bg: #eef4f7;
+      --bg: #edf3f6;
       --surface: #ffffff;
-      --surface-2: #e3eef4;
-      --border: rgba(12, 66, 84, 0.16);
-      --text: #091d28;
-      --muted: #3c5b6b;
+      --surface-2: #e2edf3;
+      --border: rgba(11, 64, 82, 0.16);
+      --text: #081c26;
+      --muted: #3b5a6a;
       --accent: #0b7a85;
-      --accent-hover: #086069;
+      --accent-hover: #085f68;
       --accent-soft: rgba(11, 122, 133, 0.13);
-      --accent-2: #176699;
-      --gold: #a66b0e;
+      --accent-2: #166598;
+      --gold: #a4690c;
       --danger: #c62828;
       --danger-soft: rgba(198, 40, 40, 0.13);
       --ok: #138a5a;
       --ok-soft: rgba(19, 138, 90, 0.14);
-      --shadow: 0 5px 18px rgba(9, 29, 40, 0.06);
+      --shadow: 0 5px 18px rgba(8, 28, 38, 0.06);
       --font: "Cairo", "Tajawal", "Noto Sans Arabic", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     body.theme-dark {
@@ -117,7 +117,7 @@
       display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
       background: var(--accent-soft); color: var(--accent); white-space: nowrap;
     }
-    .badge.gold { background: rgba(166, 107, 14, 0.16); color: var(--gold); }
+    .badge.gold { background: rgba(164, 105, 12, 0.16); color: var(--gold); }
     .badge.ok { background: var(--ok-soft); color: var(--ok); }
     .badge.warn { background: var(--danger-soft); color: var(--danger); }
 
@@ -142,8 +142,17 @@
     .item-row {
       background: var(--surface-2); border: 1px solid var(--border);
       border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
-    .item-row.pinned-msg { border-color: var(--gold); }
+    .item-row.selected-msg {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .item-row.pinned-msg {
+      border-color: var(--gold);
+      background: rgba(164, 105, 12, 0.08);
+    }
     .row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
 
@@ -270,6 +279,16 @@
       padding: 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; cursor: pointer;
     }
     .musnad-glyph { font-size: 18px; font-weight: 800; color: var(--accent); }
+    .live-radio-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+    }
+    .live-dot {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--muted); display: inline-block;
+    }
+    .live-dot.on {
+      background: var(--ok); box-shadow: 0 0 8px var(--ok);
+    }
     .radio-ctrl-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .btn-radio-start {
       display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px;
@@ -322,8 +341,10 @@
     const PHONE_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
     const VIDEO_SVG = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`;
     const STOP_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
+    const PAUSE_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
+    const PLAY_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 
-    const ROOT_RADIO_TRACKS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
+    const SANAD_LIVE_FEEDS = ["./radio-1.mp3", "./radio-2.mp3", "./radio.mp3", "./sanad-radio.mp3"];
 
     const SANAD_SERVER_NODES = [
       { id: "current-origin", label: "Active Server", url: window.location.origin },
@@ -388,68 +409,69 @@
         online: "متصل", offline: "غير متصل", stealth: "مخفي", share: "مشاركة",
         copy: "نسخ", copied: "تم النسخ", saved: "تم الحفظ", empty: "لا توجد بيانات مسجلة بعد",
         backSettings: "الإعدادات",
+        offlineSavedNotice: "محفوظ داخل الأيقونة حتى بدون إنترنت",
         tabs: {
           messages: "الرسائل", contacts: "الجهات", closed_rooms: "الغرف", business: "الأعمال", settings: "الإعدادات",
           accounting_docs: "الحسابات", groups: "المجموعات", calls: "الاتصال", subscription: "البطائق", consultations: "الاستشارات", education: "التعليم", sanad_ai: "سَنَد الذكي"
         },
         msgPlaceholder: "اكتب رسالتك هنا...", sendBtn: "إرسال",
-        voiceRecStart: "جاري التسجيل...", voiceRecReady: "مقطع صوتي جاهز للإرسال السريع", voiceRecErr: "تعذر الوصول للميكروفون",
-        friendDirectLabel: "مراسلة صديق مباشرة (بطاقة سَنَد / رقم / بريد):",
-        friendDirectPh: "اختر صديقاً أو اكتب رقم بطاقة / رقم هاتف الصديق...",
+        voiceRecStart: "جاري التسجيل", voiceRecPaused: "متوقف مؤقتاً", voiceResumeBtn: "مواصلة", voicePauseBtn: "إيقاف مؤقت", voiceStopBtn: "إنهاء التسجيل",
+        voiceRecReady: "الصوت جاهز للإرسال السريع", voiceRecErr: "تعذر الوصول للميكروفون",
+        friendDirectLabel: "مراسلة صديق برقم سَنَد:",
+        friendDirectPh: "اختر صديقاً أو اكتب رقم بطاقة سَنَد...",
         allChatsChip: "الكل",
-        contactsTitle: "جهات الاتصال (محلياً على الجوال)",
-        contactsDesc: "الحفظ الافتراضي في جوالك؛ يمكنك النسخ أو الحفظ أو بدء المراسلة والاتصال مباشرة. (التخزين السحابي اختياري برسوم مستقلة).",
-        cntNamePh: "الاسم", cntTargetPh: "رقم الهاتف / البريد / رقم البطاقة", cntSaveBtn: "حفظ في الجوال", cntImportBtn: "استيراد من الجوال",
+        contactsTitle: "جهات الاتصال (محفوظة داخل الأيقونة)",
+        contactsDesc: "تبقى محفوظة داخل الأيقونة حتى بدون إنترنت؛ راسل أو اتصل مباشرة عبر رقم سَنَد.",
+        cntNamePh: "الاسم", cntTargetPh: "رقم بطاقة سَنَد", cntSaveBtn: "حفظ في الأيقونة", cntImportBtn: "استيراد من الجوال",
         msgActionBtn: "مراسلة", callActionBtn: "اتصال",
 
-        cardGateTitle: "إصدار البطائق الرقمية وتفعيل التحقق عبر السيرفر",
-        cardGateDesc: "يُطلب توليد الرمز من السيرفر عبر التواصل الاجتماعي أو البريد الإلكتروني أو SMS أو الاتصال الصوتي، ثم تُصدر بطاقة منظومة سَنَد الذكية الرقمية الرسمية.",
+        cardGateTitle: "إصدار البطاقة وتفعيل رقم سَنَد",
+        cardGateDesc: "يُرسل السيرفر رمز التحقق عبر القناة المختارة (إيميل، تواصل اجتماعي، SMS، أو اتصال من السيرفر) لتأكيد رقم سَنَد وإصدار البطاقة.",
         welcomeCardBanner: "سَنَد — منظومة سَنَد الذكية الرقمية — نشكركم لانضمامكم",
-        selectTierLabel: "1. اختر الفئة واطّلع على الأرقام المميزة والمزايا قبل التفعيل",
+        selectTierLabel: "1. اختر الفئة واطّلع على أرقام سَنَد والمزايا قبل التفعيل",
         tierCaptions: {
-          TIER_1: "الأساسية ($1) • رقم بداية 881",
-          TIER_2: "القياسية ($2) • رقم بداية 882",
-          TIER_2_5: "الأعمال ($2.5) • رقم بداية 8825",
-          TIER_5: "المتقدمة ($5) • رقم مميز بداية 885",
-          TIER_10_VIP: "كبار الشخصيات ($10 VIP) • أرقام ذهبية/فضية بداية 888"
+          TIER_1: "الأساسية ($1) • رقم سَنَد بداية 881",
+          TIER_2: "القياسية ($2) • رقم سَنَد بداية 882",
+          TIER_2_5: "الأعمال ($2.5) • رقم سَنَد بداية 8825",
+          TIER_5: "المتقدمة ($5) • رقم سَنَد مميز بداية 885",
+          TIER_10_VIP: "كبار الشخصيات ($10 VIP) • أرقام سَنَد ذهبية/فضية بداية 888"
         },
         tierDescs: {
-          TIER_1: "بطاقة رقمية أساسية وسعة غرف حتى 50 وحفظ محلي على الجوال.",
-          TIER_2: "رقم بداية 882 وسعة غرف حتى 150 وإدارة مستندات أوسع.",
-          TIER_2_5: "رقم بداية 8825 وسعة غرف حتى 250 مناسب للفرق والأعمال.",
-          TIER_5: "رقم مميز بداية 885 وسعة غرف حتى 500 وأولوية تشغيل.",
-          TIER_10_VIP: "أرقام VIP ذهبية/فضية بداية 888، سعة حتى 1000، وصول كامل ومزايا خاصة."
+          TIER_1: "بطاقة رقمية أساسية، سعة غرف حتى 50، وحفظ كامل داخل الأيقونة بدون نت.",
+          TIER_2: "رقم سَنَد بداية 882، سعة غرف حتى 150، وإدارة مستندات أوسع.",
+          TIER_2_5: "رقم سَنَد بداية 8825، سعة غرف حتى 250، مناسب للفرق والأعمال.",
+          TIER_5: "رقم سَنَد مميز بداية 885، سعة غرف حتى 500، وأولوية تشغيل.",
+          TIER_10_VIP: "أرقام سَنَد VIP ذهبية/فضية بداية 888، سعة حتى 1000، وصول كامل ومزايا خاصة."
         },
         subscriberNamePh: "الاسم الكامل أو اسم الجهة",
-        targetChannelPh: "البريد الإلكتروني أو رقم الجوال مع رمز الدولة",
-        channelSocial: "عبر التواصل الاجتماعي",
-        channelEmail: "عبر البريد الإلكتروني",
-        channelSms: "عبر الرسائل النصية (SMS)",
-        channelVoice: "عبر الاتصال الصوتي",
-        sendOtpBtn: "2. طلب إرسال رمز التحقق من السيرفر",
+        targetChannelPh: "الإيميل أو رقم التواصل الاجتماعي / SMS / الاتصال المرتبط",
+        channelSocial: "عبر رقم متصل بالتواصل الاجتماعي",
+        channelEmail: "عبر الإيميل",
+        channelSms: "عبر SMS",
+        channelVoice: "عبر اتصال من السيرفر",
+        sendOtpBtn: "2. إرسال رمز التحقق من السيرفر",
         otpInputPh: "أدخل رمز التحقق الواصل إليك",
-        verifyIssueBtn: "3. تأكيد الرمز وإصدار البطاقة من السيرفر",
-        otpDispatchedOk: "تم إرسال رمز التحقق عبر السيرفر بنجاح إلى",
-        otpDispatchedWarn: "تم تسجيل الطلب على السيرفر، وبوابة الإرسال الخارجية تحتاج إلى ضبط/تفعيل على السيرفر (",
-        otpFailedErr: "تعذر الوصول إلى السيرفر لإرسال طلب التحقق؛ تأكد من اتصال السيرفر.",
-        verifyFailedErr: "تعذر تأكيد الرمز أو إصدار البطاقة من السيرفر؛ تأكد من الرمز المدخل وصلاحيته.",
-        externalSentNotice: "تم الإرسال عبر قناة التواصل المرتبطة",
-        lockedCardHint: "البطاقة مقفلة: اطلب رمز التحقق وأكّده ليُصدر السيرفر بطاقة سَنَد الرقمية",
-        resetSystemBtn: "تصفير جميع الأرقام والبيانات", resetDone: "تم تصفير المنظومة بالكامل",
+        verifyIssueBtn: "3. تأكيد الرمز وتفعيل رقم سَنَد",
+        otpDispatchedOk: "تم إرسال رمز التحقق من السيرفر بنجاح إلى",
+        otpDispatchedWarn: "تعذر إتمام الإرسال الخارجي للرمز؛ تحقق من إعداد بوابة الإرسال على السيرفر (",
+        otpFailedErr: "تعذر الاتصال بالسيرفر لإرسال رمز التحقق؛ يجب توفر السيرفر لإيصال الكود.",
+        verifyFailedErr: "تعذر تأكيد الرمز أو إصدار البطاقة من السيرفر؛ تأكد من الرمز المدخل.",
+        externalSentNotice: "تم الإرسال عبر رقم سَنَد",
+        lockedCardHint: "رقم سَنَد بانتظار التفعيل: اطلب رمز التحقق وأكّده ليُصدر السيرفر بطاقة سَنَد",
 
         dockCustomTitle: "تخصيص الشريط السفلي (تبديل أي تبويب بأي قسم)",
-        dockCustomDesc: "اختر التبويب المراد تغييره في الشريط السفلي ثم اضغط القسم البديل؛ يبقى الإعداد في الشريط ما لم تستبدله أو تستعيد الافتراضي.",
+        dockCustomDesc: "اختر التبويب المراد تغييره في الشريط السفلي ثم اضغط القسم البديل؛ يبقى الترتيب محفوظاً داخل الأيقونة.",
         slotToReplaceLabel: "الخانة المحددة للتغيير في الشريط السفلي:",
         resetDockBtn: "استعادة الترتيب الافتراضي",
 
-        serverTitle: "اختيار وسرعة الخوادم والسيرفرات",
+        serverTitle: "الخوادم والسيرفرات المسرّعة للتسجيل والاتصال",
         pingServerBtn: "قياس سرعة السيرفرات",
 
         docTitle: "التوثيق والحسابات الإلكترونية المتقدمة",
-        docLegalNote: "الحفظ الافتراضي داخل جهاز المستخدم (والخزن السحابي اختياري برسوم مستقلة)؛ المنظومة أداة توثيق ومحاسبة إلكترونية.",
+        docLegalNote: "الحفظ الدائم داخل الأيقونة وعلى جهاز المستخدم حتى بدون إنترنت؛ المنظومة أداة توثيق ومحاسبة إلكترونية.",
         aiSmartFillPh: "إدخال ذكي: مثال فاتورة بيع 1200 أو سند قبض 400 أو سند صرف 150",
         aiSmartFillBtn: "إدخال تلقائي ذكي",
-        docAmountPh: "المبلغ", docPartyPh: "اسم العميل أو الجهة", docNotePh: "البيان / الحركة / شرط التسليم", issueDocBtn: "إصدار وتوثيق المستند",
+        docAmountPh: "المبلغ", docPartyPh: "اسم العميل أو رقم سَنَد", docNotePh: "البيان / الحركة / شرط التسليم", issueDocBtn: "إصدار وتوثيق المستند",
         approveBtn: "اعتماد", payBtn: "سداد", creditBtn: "خصم/مرتجع", refundBtn: "استرداد",
         exportJsonBtn: "تصدير JSON", exportPdfBtn: "تقرير PDF",
         kpiSales: "المبيعات الصافية", kpiReceipts: "المقبوضات", kpiPayments: "المصروفات", kpiReceivables: "الذمم المتبقية", kpiStock: "قيمة المخزون",
@@ -460,7 +482,7 @@
 
         mktTitle: "سوق المنتجات بالعمولات والبيع والطلب",
         mktDesc: "انشر منتجاً مع تحديد سعره ونسبة العمولة، وعند إرسال طلب شراء يتم توثيقه محاسبياً تلقائياً مع احتساب العمولة.",
-        mktSellerPh: "اسم التاجر أو المتجر", mktProdPh: "اسم المنتج", mktPricePh: "السعر", mktCommPh: "نسبة العمولة %",
+        mktSellerPh: "اسم التاجر أو رقم سَنَد", mktProdPh: "اسم المنتج", mktPricePh: "السعر", mktCommPh: "نسبة العمولة %",
         mktPublishBtn: "نشر المنتج", mktOrderBtn: "إرسال طلب شراء",
 
         bizTitle: "الأعمال والطلبات المرنة", customListTitle: "قائمة طلبات مخصصة (قابلة للتسمية والتعديل)",
@@ -468,8 +490,8 @@
         saveListBtn: "حفظ القائمة", editListBtn: "تعديل", deleteListBtn: "حذف",
         mobTitle: "الرحلات والتوصيل", mobFromPh: "من", mobToPh: "إلى", mobNotesPh: "ملاحظات", mobSendBtn: "حفظ الطلب",
 
-        callsTitle: "مركز الاتصال والبث المباشر",
-        callModes: { direct: "اتصال ثنائي", group: "مكالمة جماعية", broadcast: "بث مباشر للغرفة" },
+        callsTitle: "مركز الاتصال برقم سَنَد والبث المباشر",
+        callModes: { direct: "اتصال برقم سَنَد", group: "مكالمة جماعية", broadcast: "بث مباشر للغرفة" },
         voiceCallBtn: "صوتي", videoCallBtn: "فيديو", startCallBtn: "بدء", endCallBtn: "إنهاء",
         groupCallRoomPh: "اسم الغرفة أو رمز المكالمة الجماعية...",
         broadcastTitlePh: "عنوان البث المباشر للغرفة...",
@@ -478,7 +500,7 @@
         roomsTitle: "الغرف المغلقة وتفاصيل الإدارة والتفعيل",
         roomsDesc: "السعة المتوازنة 250 عضواً (وحتى 1000 عضو في الفئات الأعلى) مع تفعيل الغرفة والرد الآلي وتذاكر الدعم.",
         roomNamePh: "اسم الغرفة", createRoomBtn: "إنشاء غرفة",
-        roomEmailPh: "البريد الإلكتروني لتفعيل الغرفة", roomSendCodeBtn: "إرسال رمز التحقق", roomOtpPh: "رمز التحقق", roomVerifyBtn: "تفعيل الغرفة",
+        roomEmailPh: "قناة أو معرف تفعيل الغرفة", roomSendCodeBtn: "إرسال رمز التحقق", roomOtpPh: "رمز التحقق", roomVerifyBtn: "تفعيل الغرفة",
         roomAutoReplyTitle: "الرد الآلي داخل الغرفة المغلقة", roomAutoReplyDefault: "شكراً لتواصلكم داخل الغرفة المغلقة؛ تم استلام رسالتكم وجارٍ المتابعة.", saveAutoReplyBtn: "حفظ الرد الآلي",
         roomSupportPh: "اكتب بلاغ أو طلب دعم خاص بالغرفة...", roomSupportBtn: "إرسال للدعم",
 
@@ -493,7 +515,8 @@
         eduTitle: "التعليم وخط المسند", eduPh: "اكتب نصاً عربياً لتحويله إلى حروف المسند...", musnadTableBtn: "جدول حروف المسند",
         aiTitle: "سَنَد الذكي", aiPh: "اسأل سَنَد الذكي أو الصق نصاً للتحليل والترتيب...",
         settingsModulesTitle: "أقسام ووحدات المنظومة", themeTitle: "المظهر", themeAuto: "تلقائي", themeLight: "نهاري", themeDark: "ليلي", presenceTitle: "حالة الظهور",
-        radioTitle: "راديو سند (اختياري)", radioPlay: "تشغيل الراديو", radioStop: "إيقاف الراديو", radioNext: "المسار التالي", diagTitle: "فحص الاتصال والمنظومة", runDiagBtn: "فحص الآن",
+        radioTitle: "بث راديو سَنَد المباشر", radioLiveTag: "بث مباشر", radioStandbyTag: "جاهز للبث", radioPlay: "بدء البث", radioStop: "إيقاف البث",
+        diagTitle: "فحص الاتصال والتحديثات", runDiagBtn: "فحص الآن",
         tierNames: { TIER_1: "الفئة الأساسية ($1)", TIER_2: "الفئة القياسية ($2)", TIER_2_5: "فئة الأعمال ($2.5)", TIER_5: "الفئة المتقدمة ($5)", TIER_10_VIP: "فئة كبار الشخصيات ($10 VIP)" },
 
         msgMenu: {
@@ -505,85 +528,89 @@
         online: "Online", offline: "Offline", stealth: "Stealth", share: "Share",
         copy: "Copy", copied: "Copied", saved: "Saved", empty: "No records yet",
         backSettings: "Settings",
+        offlineSavedNotice: "Saved inside app icon even without internet",
         tabs: {
           messages: "Messages", contacts: "Contacts", closed_rooms: "Rooms", business: "Business", settings: "Settings",
           accounting_docs: "Ledger", groups: "Groups", calls: "Calls", subscription: "Cards", consultations: "Advisory", education: "Education", sanad_ai: "Sanad AI"
         },
         msgPlaceholder: "Write your message...", sendBtn: "Send",
-        voiceRecStart: "Recording...", voiceRecReady: "Voice clip ready for fast send", voiceRecErr: "Microphone unavailable",
-        friendDirectLabel: "Direct message to a friend (SANAD card / phone / email):",
-        friendDirectPh: "Pick a friend or enter friend's card / phone / email...",
+        voiceRecStart: "Recording", voiceRecPaused: "Paused", voiceResumeBtn: "Resume", voicePauseBtn: "Pause", voiceStopBtn: "Finish",
+        voiceRecReady: "Voice ready for fast send", voiceRecErr: "Microphone unavailable",
+        friendDirectLabel: "Message friend by SANAD number:",
+        friendDirectPh: "Select friend or enter SANAD card number...",
         allChatsChip: "All",
-        contactsTitle: "Contacts (Local Phone Storage)",
-        contactsDesc: "Stored on your phone by default; copy, save, or start a message or call directly. (Cloud storage is an optional paid add-on).",
-        cntNamePh: "Contact Name", cntTargetPh: "Phone / Email / Card Number", cntSaveBtn: "Save to Phone", cntImportBtn: "Import from Phone",
+        contactsTitle: "Contacts (Saved Inside App Icon)",
+        contactsDesc: "Kept inside your app icon even offline; message or call directly via SANAD number.",
+        cntNamePh: "Name", cntTargetPh: "SANAD Card Number", cntSaveBtn: "Save to Icon", cntImportBtn: "Import from Phone",
         msgActionBtn: "Message", callActionBtn: "Call",
 
-        cardGateTitle: "Digital Cards & Server Verification",
-        cardGateDesc: "Request verification via social channel, email, SMS, or voice call, then receive your official SANAD digital card.",
+        cardGateTitle: "SANAD Card Issuance & Number Verification",
+        cardGateDesc: "Request verification via your chosen channel (email, social, SMS, or server call) to verify and issue your SANAD card.",
         welcomeCardBanner: "SANAD — Sanad Smart Digital System — Thank you for joining us",
-        selectTierLabel: "1. Choose Tier & Review Special Number Prefix Before Activation",
+        selectTierLabel: "1. Choose Tier & Review SANAD Number Prefix Before Activation",
         tierCaptions: {
-          TIER_1: "Basic ($1) • Prefix 881",
-          TIER_2: "Standard ($2) • Prefix 882",
-          TIER_2_5: "Business ($2.5) • Prefix 8825",
-          TIER_5: "Pro ($5) • Special Prefix 885",
-          TIER_10_VIP: "VIP ($10 VIP) • Gold/Silver Prefix 888"
+          TIER_1: "Basic ($1) • SANAD Prefix 881",
+          TIER_2: "Standard ($2) • SANAD Prefix 882",
+          TIER_2_5: "Business ($2.5) • SANAD Prefix 8825",
+          TIER_5: "Pro ($5) • SANAD Prefix 885",
+          TIER_10_VIP: "VIP ($10 VIP) • SANAD Gold/Silver Prefix 888"
         },
         tierDescs: {
-          TIER_1: "Essential card with rooms up to 50 and local phone storage.",
-          TIER_2: "Prefix 882 with rooms up to 150 and broader records.",
-          TIER_2_5: "Prefix 8825 with rooms up to 250 for teams & business.",
-          TIER_5: "Special prefix 885 with rooms up to 500 and priority.",
-          TIER_10_VIP: "VIP gold/silver prefix 888, up to 1000 capacity, full suite & priority."
+          TIER_1: "Essential digital card, rooms up to 50, and full offline app-icon storage.",
+          TIER_2: "SANAD prefix 882, rooms up to 150, and broader records.",
+          TIER_2_5: "SANAD prefix 8825, rooms up to 250, for teams & business.",
+          TIER_5: "SANAD prefix 885, rooms up to 500, and priority execution.",
+          TIER_10_VIP: "SANAD VIP gold/silver prefix 888, up to 1000 capacity, full suite & perks."
         },
         subscriberNamePh: "Full Name or Entity",
-        targetChannelPh: "Email or Mobile Number with country code",
-        channelSocial: "Via Social Channel",
+        targetChannelPh: "Email or connected social / SMS / server-call target",
+        channelSocial: "Via Connected Social Number",
         channelEmail: "Via Email",
         channelSms: "Via SMS",
-        channelVoice: "Via Voice Call",
-        sendOtpBtn: "2. Request Verification Code from Server",
+        channelVoice: "Via Server Call",
+        sendOtpBtn: "2. Send Verification Code from Server",
         otpInputPh: "Enter received verification code",
-        verifyIssueBtn: "3. Verify Code & Issue Card from Server",
-        otpDispatchedOk: "Verification request dispatched by server to",
-        otpDispatchedWarn: "Request logged on server; external gateway needs configuration on server (",
-        otpFailedErr: "Could not reach server to dispatch verification request.",
-        verifyFailedErr: "Code verification or server card issuance failed.",
-        externalSentNotice: "Dispatched via linked channel",
-        lockedCardHint: "Card Locked: Request & verify OTP for server card issuance",
-        resetSystemBtn: "Reset All Numbers & Data", resetDone: "System reset to zero",
+        verifyIssueBtn: "3. Verify Code & Activate SANAD Number",
+        otpDispatchedOk: "Verification code dispatched by server to",
+        otpDispatchedWarn: "External delivery pending; check server gateway configuration (",
+        otpFailedErr: "Could not reach server to send verification code.",
+        verifyFailedErr: "Verification code check or card issuance failed.",
+        externalSentNotice: "Sent via SANAD number",
+        lockedCardHint: "SANAD number pending activation: request & verify code from server",
 
         dockCustomTitle: "Customize Bottom Bar (Replace Any Slot)",
         dockCustomDesc: "Select which dock slot to replace, then pick any module.",
         slotToReplaceLabel: "Selected slot to replace:",
         resetDockBtn: "Reset Default Bar",
 
-        serverTitle: "Server Nodes & Latency", pingServerBtn: "Test Latency",
-        docTitle: "Advanced Documentation & Electronic Ledger", docLegalNote: "Default local phone storage (optional paid cloud storage); electronic documentation & accounting tool only.",
+        serverTitle: "Fast Servers for Recording & Calls",
+        pingServerBtn: "Test Latency",
+
+        docTitle: "Advanced Documentation & Electronic Ledger",
+        docLegalNote: "Saved inside app icon & device even offline; electronic documentation & accounting tool only.",
         aiSmartFillPh: "Smart fill: e.g. Invoice 1200, Receipt 400, Payment 150", aiSmartFillBtn: "Smart Auto-Fill",
-        docAmountPh: "Amount", docPartyPh: "Client or Counterparty", docNotePh: "Description / Movement / Terms", issueDocBtn: "Issue & Lock Document",
+        docAmountPh: "Amount", docPartyPh: "Client or SANAD Number", docNotePh: "Description / Movement / Terms", issueDocBtn: "Issue & Lock Document",
         approveBtn: "Approve", payBtn: "Pay", creditBtn: "Credit/Return", refundBtn: "Refund",
         exportJsonBtn: "Export JSON", exportPdfBtn: "PDF Report",
         kpiSales: "Net Sales", kpiReceipts: "Receipts", kpiPayments: "Payments", kpiReceivables: "Receivables", kpiStock: "Stock Value",
         docTypes: { INVOICE: "Invoice", RECEIPT: "Receipt Voucher", PAYMENT: "Payment Voucher", CONTRACT: "Contract", QUOTATION: "Quotation (Provisional)" },
         invTitle: "Inventory & Store Items", invNamePh: "Item Name", invQtyPh: "Quantity", invPricePh: "Unit Price", addInvBtn: "Add to Inventory",
         mktTitle: "Commission Marketplace, Sales & Orders", mktDesc: "Publish products with price and commission %; placing an order creates a ledger entry.",
-        mktSellerPh: "Merchant / Store", mktProdPh: "Product Title", mktPricePh: "Price", mktCommPh: "Commission %",
+        mktSellerPh: "Merchant / SANAD Number", mktProdPh: "Product Title", mktPricePh: "Price", mktCommPh: "Commission %",
         mktPublishBtn: "Publish Product", mktOrderBtn: "Submit Order",
         bizTitle: "Business & Flexible Lists", customListTitle: "Custom Request List", customListNamePh: "List Title", customListItemsPh: "Write items freely...",
         saveListBtn: "Save List", editListBtn: "Edit", deleteListBtn: "Delete",
         mobTitle: "Travel & Delivery", mobFromPh: "From", mobToPh: "To", mobNotesPh: "Notes", mobSendBtn: "Save Request",
 
-        callsTitle: "Calls & Live Room Broadcast",
-        callModes: { direct: "1-to-1 Call", group: "Group Call", broadcast: "Room Live Stream" },
+        callsTitle: "SANAD Number Calls & Live Room Broadcast",
+        callModes: { direct: "SANAD Call", group: "Group Call", broadcast: "Room Live Stream" },
         voiceCallBtn: "Voice", videoCallBtn: "Video", startCallBtn: "Start", endCallBtn: "End",
         groupCallRoomPh: "Group room name or call code...",
         broadcastTitlePh: "Live room stream title...",
         startBroadcastBtn: "Go Live", stopBroadcastBtn: "Stop Stream",
 
         roomsTitle: "Closed Rooms, Governance & Verification", roomsDesc: "Balanced capacity is 250 members (up to 1000 in higher tiers) with verification, auto-reply, and support.",
-        roomNamePh: "Room Name", createRoomBtn: "Create Room", roomEmailPh: "Email for room verification", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
+        roomNamePh: "Room Name", createRoomBtn: "Create Room", roomEmailPh: "Room verification target", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
         roomAutoReplyTitle: "Closed Room Auto-Reply", roomAutoReplyDefault: "Thank you for contacting the closed room; your message has been received.", saveAutoReplyBtn: "Save Auto-Reply",
         roomSupportPh: "Write a room support note or issue...", roomSupportBtn: "Send to Support",
         groupsTitle: "Groups & Channels", groupPh: "Write to group...",
@@ -594,7 +621,8 @@
         eduTitle: "Education & Musnad", eduPh: "Type Arabic text to convert to Musnad...", musnadTableBtn: "Musnad Alphabet Table",
         aiTitle: "Sanad AI", aiPh: "Ask Sanad AI or paste text to analyze...",
         settingsModulesTitle: "Platform Modules", themeTitle: "Theme", themeAuto: "Auto", themeLight: "Light", themeDark: "Dark", presenceTitle: "Visibility",
-        radioTitle: "Sanad Radio (Optional)", radioPlay: "Start Radio", radioStop: "Stop Radio", radioNext: "Next Track", diagTitle: "System Diagnostics", runDiagBtn: "Run Check",
+        radioTitle: "SANAD Live Radio", radioLiveTag: "ON AIR", radioStandbyTag: "READY", radioPlay: "Go Live", radioStop: "Stop Live",
+        diagTitle: "Connection & Updates Check", runDiagBtn: "Run Check",
         tierNames: { TIER_1: "Basic Tier ($1)", TIER_2: "Standard Tier ($2)", TIER_2_5: "Business Tier ($2.5)", TIER_5: "Pro Tier ($5)", TIER_10_VIP: "VIP Tier ($10 VIP)" },
         msgMenu: {
           copy: "Copy", star: "Star", unstar: "Unstar",
@@ -615,7 +643,7 @@
       countryCode: "YE",
       selectedTier: "TIER_1",
       pendingOtpTarget: "",
-      pendingOtpChannel: "social",
+      pendingOtpChannel: "email",
       otpStatusMessage: "",
       otpStatusIsError: false,
       activeCard: null,
@@ -658,14 +686,16 @@
       recordedAudioUrl: null,
       voiceStatusMsg: "",
       isRecordingNow: false,
+      isRecordingPaused: false,
       recordingSec: 0,
       radioPlaying: false,
-      radioTrackIndex: 0,
+      radioFeedIndex: 0,
       diagReport: [],
       unreadCounts: {}
     };
 
     let mediaRecorderRef = null;
+    let activeMicStreamRef = null;
     let audioChunksRef = [];
     let localCallStream = null;
     let radioAudioEl = null;
@@ -766,7 +796,7 @@
           selectedTier: state.selectedTier,
           activeCard: state.activeCard,
           contacts: state.contacts,
-          messages: state.messages.slice(-150),
+          messages: state.messages.slice(-200),
           ledgerDocs: state.ledgerDocs,
           inventoryItems: state.inventoryItems,
           marketplaceProducts: state.marketplaceProducts,
@@ -812,32 +842,49 @@
       } catch (_) {}
     }
 
-    function resetAllNumbersAndData() {
-      state.pendingOtpTarget = "";
-      state.otpStatusMessage = "";
-      state.otpStatusIsError = false;
-      state.activeCard = null;
-      state.activePeerTarget = "";
-      state.activeMenuMsgId = null;
-      state.contacts = [];
-      state.messages = [];
-      state.ledgerDocs = [];
-      state.inventoryItems = [];
-      state.marketplaceProducts = [];
-      state.customLists = [];
-      state.editingListId = null;
-      state.mobilityBookings = [];
-      state.closedRooms = [];
-      state.roomEmailInput = "";
-      state.roomOtpSent = "";
-      state.roomEmailVerified = false;
-      state.roomSupportTickets = [];
-      state.consultationsList = [];
-      state.musnadInputText = "";
-      localStorage.removeItem("sanad_v3_data");
-      apiDispatch("/api/cards/reset", {}).catch(() => {});
-      renderView();
-      showToast(tr("resetDone"));
+    function registerOfflineServiceWorker() {
+      if (!("serviceWorker" in navigator)) return;
+      const swCode = `
+        const CACHE_NAME = 'sanad-icon-cache-v1';
+        self.addEventListener('install', (event) => {
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {})));
+          self.skipWaiting();
+        });
+        self.addEventListener('activate', (event) => {
+          event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))));
+          self.clients.claim();
+        });
+        self.addEventListener('fetch', (event) => {
+          if (event.request.method !== 'GET') return;
+          event.respondWith(
+            fetch(event.request).then((res) => {
+              if (res && res.ok) {
+                const clone = res.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone).catch(() => {}));
+              }
+              return res;
+            }).catch(() => caches.match(event.request).then((cached) => cached || caches.match('./')))
+          );
+        });
+      `;
+      try {
+        const blob = new Blob([swCode], { type: "application/javascript" });
+        const url = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(url, { scope: "./" }).then(() => URL.revokeObjectURL(url)).catch(() => {});
+      } catch (_) {}
+    }
+
+    function triggerSystemNotification(title, body) {
+      if (!("Notification" in window)) return;
+      if (Notification.permission === "granted") {
+        try { new Notification(title, { body }); } catch (_) {}
+      } else if (Notification.permission !== "denied") {
+        Notification.requestPermission().then((perm) => {
+          if (perm === "granted") {
+            try { new Notification(title, { body }); } catch (_) {}
+          }
+        }).catch(() => {});
+      }
     }
 
     function getOrderedServers() {
@@ -859,17 +906,17 @@
         const t0 = performance.now();
         try {
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 2500);
+          const timer = setTimeout(() => ctrl.abort(), 2200);
           const res = await fetch(node.url.replace(/\/+$/, "") + "/api/health", { cache: "no-store", signal: ctrl.signal });
           clearTimeout(timer);
           const ms = Math.round(performance.now() - t0);
-          state.serverPings[node.id] = res && res.ok ? `${ms} ms` : "HTTP ERR";
+          state.serverPings[node.id] = res && res.ok ? `${ms} ms` : "STANDBY";
           if (res && res.ok && ms < bestMs) {
             bestMs = ms;
             fastestIdx = i;
           }
         } catch (_) {
-          state.serverPings[node.id] = "LOCAL";
+          state.serverPings[node.id] = "STANDBY";
         }
       }
       if (fastestIdx !== state.selectedServerIdx && Number.isFinite(bestMs)) {
@@ -914,10 +961,19 @@
           clearTimeout(t);
           if (res && res.ok) {
             const data = await res.json();
-            if (Array.isArray(data.messages) && data.messages.length && !state.messages.length) {
-              state.messages = data.messages.slice(-150);
-              saveState();
-              renderView();
+            if (Array.isArray(data.messages) && data.messages.length) {
+              const existingIds = new Set(state.messages.map((m) => String(m.id)));
+              let added = false;
+              data.messages.forEach((m) => {
+                if (m && m.id && !existingIds.has(String(m.id))) {
+                  state.messages.push(m);
+                  added = true;
+                }
+              });
+              if (added) {
+                saveState();
+                renderView();
+              }
             }
             return;
           }
@@ -930,7 +986,7 @@
       const channelEl = document.getElementById("otpChannelSelect");
       const nameEl = document.getElementById("subFullNameInput");
       const target = targetEl ? targetEl.value.trim() : "";
-      const channel = channelEl ? channelEl.value : "social";
+      const channel = channelEl ? channelEl.value : "email";
       const subscriberName = (nameEl && nameEl.value.trim()) || "SANAD";
       if (!target) return showToast(tr("targetChannelPh"));
 
@@ -961,7 +1017,7 @@
         state.otpStatusIsError = false;
         showToast(`${tr("sendOtpBtn")} ✓`);
       } else {
-        const reason = serverRes.deliveryDetail || "gateway_pending";
+        const reason = serverRes.deliveryDetail || "gateway_check_required";
         state.otpStatusMessage = `${tr("otpDispatchedWarn")}${reason})`;
         state.otpStatusIsError = true;
         showToast(state.otpStatusMessage);
@@ -1128,19 +1184,45 @@
       return "";
     }
 
-    function clearRecordingTimer() {
+    function stopRecTimerOnly() {
       if (recTimerInterval) {
         clearInterval(recTimerInterval);
         recTimerInterval = null;
       }
+    }
+
+    function releaseMicHardware() {
+      stopRecTimerOnly();
+      if (activeMicStreamRef) {
+        try { activeMicStreamRef.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        activeMicStreamRef = null;
+      }
+      mediaRecorderRef = null;
+      state.isRecordingNow = false;
+      state.isRecordingPaused = false;
       state.recordingSec = 0;
     }
 
-    async function toggleVoiceRecording() {
-      if (state.isRecordingNow && mediaRecorderRef && mediaRecorderRef.state === "recording") {
-        mediaRecorderRef.stop();
-        return;
-      }
+    function clearPendingVoiceClip() {
+      state.recordedAudioUrl = null;
+      state.voiceStatusMsg = "";
+      audioChunksRef = [];
+    }
+
+    function startRecTimer() {
+      stopRecTimerOnly();
+      recTimerInterval = setInterval(() => {
+        if (!state.isRecordingNow || state.isRecordingPaused) return;
+        state.recordingSec += 1;
+        state.voiceStatusMsg = `${tr("voiceRecStart")} (${formatClock(state.recordingSec)})`;
+        const stEl = document.getElementById("voiceStatusLine");
+        if (stEl) stEl.textContent = state.voiceStatusMsg;
+      }, 1000);
+    }
+
+    async function startVoiceRecording() {
+      if (state.isRecordingNow) return;
+      clearPendingVoiceClip();
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         state.voiceStatusMsg = tr("voiceRecErr");
         renderView();
@@ -1150,34 +1232,30 @@
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }
         });
+        activeMicStreamRef = stream;
         audioChunksRef = [];
         const mimeType = pickSupportedAudioMime();
-        const recorder = mimeType ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 48000 }) : new MediaRecorder(stream);
+        const recorder = mimeType ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 }) : new MediaRecorder(stream);
         mediaRecorderRef = recorder;
 
-        clearRecordingTimer();
         state.isRecordingNow = true;
+        state.isRecordingPaused = false;
+        state.recordingSec = 0;
         state.voiceStatusMsg = `${tr("voiceRecStart")} (00:00)`;
         renderView();
-
-        recTimerInterval = setInterval(() => {
-          state.recordingSec += 1;
-          state.voiceStatusMsg = `${tr("voiceRecStart")} (${formatClock(state.recordingSec)})`;
-          const stEl = document.getElementById("voiceStatusLine");
-          if (stEl) stEl.textContent = state.voiceStatusMsg;
-        }, 1000);
+        startRecTimer();
 
         recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) audioChunksRef.push(e.data); };
         recorder.onstop = () => {
-          clearRecordingTimer();
-          stream.getTracks().forEach((tr) => tr.stop());
-          state.isRecordingNow = false;
-          if (!audioChunksRef.length) {
+          const capturedChunks = [...audioChunksRef];
+          const mime = recorder.mimeType || "audio/webm";
+          releaseMicHardware();
+          if (!capturedChunks.length) {
             state.voiceStatusMsg = tr("voiceRecErr");
             renderView();
             return;
           }
-          const blob = new Blob(audioChunksRef, { type: recorder.mimeType || "audio/webm" });
+          const blob = new Blob(capturedChunks, { type: mime });
           const reader = new FileReader();
           reader.onloadend = () => {
             state.recordedAudioUrl = reader.result;
@@ -1185,14 +1263,40 @@
             renderView();
           };
           reader.readAsDataURL(blob);
-          mediaRecorderRef = null;
         };
 
-        recorder.start(150);
+        recorder.start(120);
       } catch (_) {
-        clearRecordingTimer();
-        state.isRecordingNow = false;
+        releaseMicHardware();
         state.voiceStatusMsg = tr("voiceRecErr");
+        renderView();
+      }
+    }
+
+    function pauseOrResumeVoiceRecording() {
+      if (!mediaRecorderRef || !state.isRecordingNow) return;
+      try {
+        if (!state.isRecordingPaused && typeof mediaRecorderRef.pause === "function") {
+          mediaRecorderRef.pause();
+          state.isRecordingPaused = true;
+          stopRecTimerOnly();
+          state.voiceStatusMsg = `${tr("voiceRecPaused")} (${formatClock(state.recordingSec)})`;
+          renderView();
+        } else if (state.isRecordingPaused && typeof mediaRecorderRef.resume === "function") {
+          mediaRecorderRef.resume();
+          state.isRecordingPaused = false;
+          state.voiceStatusMsg = `${tr("voiceRecStart")} (${formatClock(state.recordingSec)})`;
+          renderView();
+          startRecTimer();
+        }
+      } catch (_) {}
+    }
+
+    function finishVoiceRecording() {
+      if (mediaRecorderRef && state.isRecordingNow) {
+        try { mediaRecorderRef.stop(); } catch (_) { releaseMicHardware(); renderView(); }
+      } else {
+        releaseMicHardware();
         renderView();
       }
     }
@@ -1207,24 +1311,26 @@
         return { recipientPhone: state.activePeerTarget, cleanText: String(rawText || "").trim() };
       }
       const trimmed = String(rawText || "").trim();
-      const match = trimmed.match(/^(\+?\d[\d\s\-()]{6,18})\s*[:\-–—]?\s*(.*)$/);
+      const match = trimmed.match(/^([A-Za-z0-9\-+]{6,22})\s*[:\-–—]?\s*(.*)$/);
       if (!match) return { recipientPhone: "", cleanText: trimmed };
-      const digits = String(match[1] || "").replace(/[^\d]/g, "");
-      if (digits.length < 7) return { recipientPhone: "", cleanText: trimmed };
+      const code = String(match[1] || "").trim();
       const rest = String(match[2] || "").trim();
-      return { recipientPhone: digits, cleanText: rest || trimmed };
+      return { recipientPhone: code, cleanText: rest || trimmed };
     }
 
     function sendMessage(threadId = "general", inputId = "msgBox") {
-      if (state.isRecordingNow && mediaRecorderRef && mediaRecorderRef.state === "recording") {
-        mediaRecorderRef.stop();
-        return;
+      if (state.isRecordingNow && mediaRecorderRef) {
+        try { mediaRecorderRef.stop(); } catch (_) {}
       }
       const inp = document.getElementById(inputId);
       const text = inp ? inp.value.trim() : "";
-      if (!text && !state.recordedAudioUrl && !state.attachedFileDataUrl) return;
+      const voiceToSend = state.recordedAudioUrl;
+      const attachNameToSend = state.attachedFileName;
+      const attachDataToSend = state.attachedFileDataUrl;
 
-      const finalText = text || (state.recordedAudioUrl ? "🎤" : (state.attachedFileName || "FILE"));
+      if (!text && !voiceToSend && !attachDataToSend) return;
+
+      const finalText = text || (voiceToSend ? "🎤" : (attachNameToSend || "FILE"));
       const msgId = "msg-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6);
       const parsedTarget = resolveFriendTarget(finalText, threadId);
 
@@ -1232,15 +1338,17 @@
         saveContactLocal(parsedTarget.recipientPhone, parsedTarget.recipientPhone);
       }
 
+      const senderId = state.activeCard ? (state.activeCard.cardNumber || state.activeCard.digits8) : "SANAD-GUEST";
       const msg = {
         id: msgId,
         threadId,
-        sender: state.activeCard ? state.activeCard.holderName : "SANAD",
+        sender: state.activeCard ? state.activeCard.holderName : senderId,
+        senderId,
         text: parsedTarget.cleanText || finalText,
         recipientPhone: parsedTarget.recipientPhone || undefined,
-        audioDataUrl: state.recordedAudioUrl || undefined,
-        attachmentName: state.attachedFileName || undefined,
-        attachmentDataUrl: state.attachedFileDataUrl || undefined,
+        audioDataUrl: voiceToSend || undefined,
+        attachmentName: attachNameToSend || undefined,
+        attachmentDataUrl: attachDataToSend || undefined,
         oneTime: state.oneTimeMode,
         starred: false,
         pinned: false,
@@ -1249,23 +1357,27 @@
       };
       state.messages.push(msg);
 
+      if (inp) {
+        inp.value = "";
+        autoGrowTextarea(inp);
+      }
+      clearPendingVoiceClip();
+      state.attachedFileName = null;
+      state.attachedFileDataUrl = null;
+      state.activeMenuMsgId = null;
+
       if (threadId === "closed_rooms" && state.roomAutoReplyEnabled) {
         const replyText = (state.roomAutoReplyMessage && state.roomAutoReplyMessage.trim()) || tr("roomAutoReplyDefault");
         state.messages.push({
           id: "m-auto-" + (Date.now() + 1),
           threadId: "closed_rooms",
-          sender: "AUTO",
+          sender: "SANAD",
           text: replyText,
           deliveryStatus: "delivered",
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         });
       }
 
-      state.recordedAudioUrl = null;
-      state.attachedFileName = null;
-      state.attachedFileDataUrl = null;
-      state.voiceStatusMsg = "";
-      state.activeMenuMsgId = null;
       saveState();
       renderView();
 
@@ -1273,7 +1385,7 @@
         id: msgId,
         messageId: msgId,
         threadId,
-        senderId: state.activeCard ? (state.activeCard.cardNumber || state.activeCard.digits8) : "guest",
+        senderId,
         senderName: msg.sender,
         countryCode: state.countryCode,
         recipientPhone: parsedTarget.recipientPhone || undefined,
@@ -1296,7 +1408,7 @@
             channelNotice: res.message.channelNotice || null
           };
         });
-        if (res && res.message && res.message.channelNotice === "external_channel_sent" && res.message.recipientPhone) {
+        if (res && res.message && res.message.recipientPhone) {
           showToast(`${tr("externalSentNotice")} (${res.message.recipientPhone})`);
         }
         saveState();
@@ -1347,16 +1459,27 @@
 
     function renderComposer(threadId, inputId, placeholder, includeCallActions = false) {
       return `
-        ${state.recordedAudioUrl ? `
-          <div class="item-row">
-            <audio controls src="${escapeHtml(state.recordedAudioUrl)}" style="width:100%;height:34px;"></audio>
-            <div class="row-actions">
-              <button type="button" class="btn-primary" style="padding:4px 12px;min-height:34px;font-size:12px;" onclick="sendMessage('${escapeHtml(threadId)}', '${escapeHtml(inputId)}')">${escapeHtml(tr("sendBtn"))} 🎤</button>
-              <button type="button" class="btn-danger" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="state.recordedAudioUrl=null;state.voiceStatusMsg='';renderView();">✕</button>
+        ${state.isRecordingNow ? `
+          <div class="item-row selected-msg">
+            <div class="row-top">
+              <strong id="voiceStatusLine">${escapeHtml(state.voiceStatusMsg || tr("voiceRecStart"))}</strong>
+              <div class="row-actions">
+                <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="pauseOrResumeVoiceRecording()">${state.isRecordingPaused ? PLAY_SVG + " " + escapeHtml(tr("voiceResumeBtn")) : PAUSE_SVG + " " + escapeHtml(tr("voicePauseBtn"))}</button>
+                <button type="button" class="btn-primary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="finishVoiceRecording()">${STOP_SVG} ${escapeHtml(tr("voiceStopBtn"))}</button>
+              </div>
             </div>
           </div>
         ` : ""}
-        ${(state.voiceStatusMsg || state.attachedFileName) && !state.recordedAudioUrl ? `<div id="voiceStatusLine" class="muted">${escapeHtml(state.voiceStatusMsg || state.attachedFileName)}</div>` : ""}
+        ${state.recordedAudioUrl && !state.isRecordingNow ? `
+          <div class="item-row selected-msg">
+            <audio controls src="${escapeHtml(state.recordedAudioUrl)}" style="width:100%;height:34px;"></audio>
+            <div class="row-actions">
+              <button type="button" class="btn-primary" style="padding:4px 12px;min-height:34px;font-size:12px;" onclick="sendMessage('${escapeHtml(threadId)}', '${escapeHtml(inputId)}')">${escapeHtml(tr("sendBtn"))} 🎤</button>
+              <button type="button" class="btn-danger" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="clearPendingVoiceClip();renderView();">✕</button>
+            </div>
+          </div>
+        ` : ""}
+        ${state.attachedFileName ? `<div class="muted">${escapeHtml(state.attachedFileName)}</div>` : ""}
         <div class="composer-rect">
           <textarea id="${escapeHtml(inputId)}" class="rect-box" oninput="autoGrowTextarea(this)" placeholder="${escapeHtml(placeholder)}"></textarea>
           <div class="composer-toolbar">
@@ -1365,7 +1488,7 @@
               <input id="f_${escapeHtml(threadId)}" type="file" style="display:none;" onchange="handleAttachmentChosen(this)" />
               <input id="c_${escapeHtml(threadId)}" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleAttachmentChosen(this)" />
               <button type="button" class="btn-secondary icon-btn" onclick="document.getElementById('c_${escapeHtml(threadId)}').click()">${CAM_SVG}</button>
-              <button type="button" class="btn-secondary icon-btn ${state.isRecordingNow ? "recording" : ""}" onclick="toggleVoiceRecording()">${state.isRecordingNow ? STOP_SVG : MIC_SVG}</button>
+              <button type="button" class="btn-secondary icon-btn ${state.isRecordingNow ? "recording" : ""}" onclick="${state.isRecordingNow ? "finishVoiceRecording()" : "startVoiceRecording()"}">${state.isRecordingNow ? STOP_SVG : MIC_SVG}</button>
               ${includeCallActions ? `
                 <button type="button" class="btn-secondary icon-btn" title="${escapeHtml(tr("voiceCallBtn"))}" onclick="state.callMode='direct';openSection('calls');startCall('audio');">${PHONE_SVG}</button>
                 <button type="button" class="btn-secondary icon-btn" title="${escapeHtml(tr("videoCallBtn"))}" onclick="state.callMode='direct';openSection('calls');startCall('video');">${VIDEO_SVG}</button>
@@ -1400,12 +1523,13 @@
         const consumed = m.oneTime && state.openedOneTimeIds.includes(m.id);
         const bodyText = consumed ? "[1x]" : m.text;
         const isMenuOpen = String(state.activeMenuMsgId) === String(m.id);
-        const savedPeer = state.contacts.find((c) => c.target === m.sender || c.name === m.sender || c.target === m.recipientPhone);
+        const savedPeer = state.contacts.find((c) => c.target === m.sender || c.name === m.sender || c.target === m.recipientPhone || c.target === m.senderId);
+        const displaySender = savedPeer ? savedPeer.name : (m.senderId || m.sender || "SANAD");
         return `
-          <div class="item-row ${m.pinned ? "pinned-msg" : ""}" onclick="if(event.target.closest('button,audio,img,a'))return;state.activeMenuMsgId=(String(state.activeMenuMsgId)===${JSON.stringify(String(m.id))}?null:${JSON.stringify(String(m.id))});renderView();">
+          <div class="item-row ${isMenuOpen ? "selected-msg" : ""} ${m.pinned ? "pinned-msg" : ""}" onclick="if(event.target.closest('button,audio,img,a'))return;state.activeMenuMsgId=(String(state.activeMenuMsgId)===${JSON.stringify(String(m.id))}?null:${JSON.stringify(String(m.id))});renderView();">
             <div class="row-top">
               <div>
-                <strong>${escapeHtml(savedPeer ? savedPeer.name : (m.sender || m.senderName || "SANAD"))}</strong>
+                <strong>${escapeHtml(displaySender)}</strong>
                 ${savedPeer ? `<span class="badge ok">${escapeHtml(tr(state.visibilityMode))}</span>` : ""}
                 ${m.pinned ? `<span class="badge gold">📌</span>` : ""}
                 ${m.starred ? `<span class="badge gold">★</span>` : ""}
@@ -1413,7 +1537,7 @@
               </div>
               <span class="muted">${escapeHtml(m.time || "")}</span>
             </div>
-            ${m.recipientPhone ? `<div class="muted">→ ${escapeHtml(m.recipientPhone)}${m.channelNotice === "external_channel_sent" ? " • " + escapeHtml(tr("externalSentNotice")) : ""}</div>` : ""}
+            ${m.recipientPhone ? `<div class="muted">→ ${escapeHtml(m.recipientPhone)}</div>` : ""}
             <div class="selectable-text">${escapeHtml(bodyText)}</div>
             ${!consumed && m.oneTime ? `<button type="button" class="btn-blue" style="padding:4px 10px;min-height:34px;align-self:flex-start;" onclick="state.openedOneTimeIds.push('${escapeHtml(m.id)}');renderView();">1x</button>` : ""}
             ${!consumed && m.audioDataUrl ? `<audio controls src="${escapeHtml(m.audioDataUrl)}" style="width:100%;height:34px;"></audio>` : ""}
@@ -1590,12 +1714,18 @@
 
     function sendRoomVerificationCode() {
       const em = (document.getElementById("roomEmailInp") && document.getElementById("roomEmailInp").value.trim()) || "";
-      if (!em || !em.includes("@")) return showToast(tr("roomEmailPh"));
+      if (!em) return showToast(tr("roomEmailPh"));
       state.roomEmailInput = em;
       state.roomOtpSent = String(Math.floor(100000 + Math.random() * 900000));
       state.roomEmailVerified = false;
       saveState(); renderView();
-      showToast(`${tr("roomSendCodeBtn")}: ${state.roomOtpSent}`);
+      apiDispatch("/api/auth/request-otp", {
+        target: em,
+        channel: "sanad_room",
+        tier: state.selectedTier,
+        subscriberName: state.activeCard ? state.activeCard.holderName : "SANAD"
+      }).catch(() => {});
+      showToast(`${tr("roomSendCodeBtn")} ✓`);
     }
 
     function verifyRoomCode() {
@@ -1663,7 +1793,7 @@
         : `${kind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn")} • ${target}`;
 
       if (state.callMode === "group") {
-        const me = state.activeCard ? state.activeCard.holderName : "SANAD";
+        const me = state.activeCard ? (state.activeCard.cardNumber || state.activeCard.holderName) : "SANAD";
         state.groupParticipants = [me, target].filter((v, i, a) => v && a.indexOf(v) === i);
       }
 
@@ -1726,16 +1856,19 @@
       renderView();
     }
 
-    function toggleRadio(play) {
-      state.radioPlaying = play;
-      if (radioAudioEl) { try { radioAudioEl.pause(); } catch (_) {} radioAudioEl = null; }
+    function toggleLiveRadio(play) {
+      state.radioPlaying = Boolean(play);
+      if (radioAudioEl) {
+        try { radioAudioEl.pause(); radioAudioEl.src = ""; } catch (_) {}
+        radioAudioEl = null;
+      }
       if (play) {
-        const src = ROOT_RADIO_TRACKS[state.radioTrackIndex % ROOT_RADIO_TRACKS.length];
+        const src = SANAD_LIVE_FEEDS[state.radioFeedIndex % SANAD_LIVE_FEEDS.length];
         radioAudioEl = new Audio(src);
         radioAudioEl.onended = () => {
           if (state.radioPlaying) {
-            state.radioTrackIndex = (state.radioTrackIndex + 1) % ROOT_RADIO_TRACKS.length;
-            toggleRadio(true);
+            state.radioFeedIndex = (state.radioFeedIndex + 1) % SANAD_LIVE_FEEDS.length;
+            toggleLiveRadio(true);
           }
         };
         radioAudioEl.play().catch(() => {});
@@ -1753,9 +1886,9 @@
       } catch (_) {}
       const m = computeLedgerMetrics();
       state.diagReport = [
-        { label: "الشبكة", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل" },
-        { label: `الريسيفر (${primary.label})`, ok: serverReachable, detail: serverReachable ? "متصل وجاهز" : "وضع محلي / احتياطي" },
-        { label: "الحفظ على الجوال", ok: true, detail: `${state.contacts.length} جهة اتصال • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
+        { label: "حالة الاتصال", ok: navigator.onLine, detail: navigator.onLine ? "متصل" : "غير متصل (البيانات محفوظة داخل الأيقونة)" },
+        { label: `سيرفر سَنَد (${primary.label})`, ok: serverReachable, detail: serverReachable ? "متصل وجاهز للإشعارات والرموز" : "وضع محلي / بانتظار السيرفر" },
+        { label: "الحفظ الدائم داخل الأيقونة", ok: true, detail: `${state.contacts.length} جهة • ${state.ledgerDocs.length} مستند • مخزون ${m.stockValue.toFixed(2)}` }
       ];
       renderView();
     }
@@ -1885,6 +2018,7 @@
                   whatsappMessageId: incomingMsg.whatsappMessageId || undefined,
                   threadId: tid,
                   sender: incomingMsg.senderName || incomingMsg.sender || "SANAD",
+                  senderId: incomingMsg.senderId || undefined,
                   text: incomingMsg.text,
                   audioDataUrl: incomingMsg.audioDataUrl,
                   attachmentDataUrl: incomingMsg.attachmentDataUrl,
@@ -1894,6 +2028,7 @@
                 });
                 saveState();
                 if (state.activeTab !== tid) state.unreadCounts[tid] = (state.unreadCounts[tid] || 0) + 1;
+                triggerSystemNotification("SANAD", incomingMsg.text);
                 renderDock();
                 renderView();
               }
@@ -1911,7 +2046,7 @@
       if (state.activeTab === "messages") {
         const baseList = state.messages.filter((m) => (m.threadId || "general") === "general");
         const list = state.activePeerTarget
-          ? baseList.filter((m) => m.recipientPhone === state.activePeerTarget || m.sender === state.activePeerTarget)
+          ? baseList.filter((m) => m.recipientPhone === state.activePeerTarget || m.sender === state.activePeerTarget || m.senderId === state.activePeerTarget)
           : baseList;
         const activePeerObj = state.activePeerTarget
           ? state.contacts.find((c) => c.target === state.activePeerTarget || c.name === state.activePeerTarget)
@@ -2268,8 +2403,8 @@
 
             <div class="grid-2">
               <select id="otpChannelSelect" onchange="state.pendingOtpChannel=this.value;">
-                <option value="social" ${state.pendingOtpChannel === "social" ? "selected" : ""}>${escapeHtml(tr("channelSocial"))}</option>
                 <option value="email" ${state.pendingOtpChannel === "email" ? "selected" : ""}>${escapeHtml(tr("channelEmail"))}</option>
+                <option value="social" ${state.pendingOtpChannel === "social" ? "selected" : ""}>${escapeHtml(tr("channelSocial"))}</option>
                 <option value="sms" ${state.pendingOtpChannel === "sms" ? "selected" : ""}>${escapeHtml(tr("channelSms"))}</option>
                 <option value="voice" ${state.pendingOtpChannel === "voice" ? "selected" : ""}>${escapeHtml(tr("channelVoice"))}</option>
               </select>
@@ -2309,7 +2444,7 @@
             <div class="muted">${escapeHtml(tr("roomsDesc"))}</div>
             <div class="item-row">
               <div class="grid-2">
-                <input id="roomEmailInp" type="email" value="${escapeHtml(state.roomEmailInput)}" placeholder="${escapeHtml(tr("roomEmailPh"))}" />
+                <input id="roomEmailInp" type="text" value="${escapeHtml(state.roomEmailInput)}" placeholder="${escapeHtml(tr("roomEmailPh"))}" />
                 <button type="button" class="btn-blue" onclick="sendRoomVerificationCode()">${escapeHtml(tr("roomSendCodeBtn"))}</button>
               </div>
               <div class="grid-2">
@@ -2452,6 +2587,7 @@
       view.innerHTML = `
         <div class="card">
           <div class="card-title"><span>${escapeHtml(tr("settingsModulesTitle"))}</span><span class="badge gold">${ALL_MODULES.length}</span></div>
+          <div class="muted">${escapeHtml(tr("offlineSavedNotice"))}</div>
           <div class="module-grid">
             ${ALL_MODULES.map((modId) => `
               <button type="button" class="module-tile ${state.activeTab === modId ? "active" : ""}" onclick="openSection('${modId}')">
@@ -2500,10 +2636,15 @@
 
         <div class="card">
           <div class="card-title"><span>${escapeHtml(tr("radioTitle"))}</span></div>
-          <div class="radio-ctrl-row">
-            <button type="button" class="btn-radio-start ${state.radioPlaying ? "" : "inactive"}" onclick="toggleRadio(true)">${escapeHtml(tr("radioPlay"))}</button>
-            <button type="button" class="btn-radio-stop ${!state.radioPlaying ? "" : "inactive"}" onclick="toggleRadio(false)">${escapeHtml(tr("radioStop"))}</button>
-            <button type="button" class="btn-blue" onclick="state.radioTrackIndex=(state.radioTrackIndex+1)%ROOT_RADIO_TRACKS.length;toggleRadio(true);">${escapeHtml(tr("radioNext"))}</button>
+          <div class="live-radio-banner">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="live-dot ${state.radioPlaying ? "on" : ""}"></span>
+              <strong>${escapeHtml(state.radioPlaying ? tr("radioLiveTag") : tr("radioStandbyTag"))}</strong>
+            </div>
+            <div class="radio-ctrl-row">
+              <button type="button" class="btn-radio-start ${state.radioPlaying ? "" : "inactive"}" onclick="toggleLiveRadio(true)">${escapeHtml(tr("radioPlay"))}</button>
+              <button type="button" class="btn-radio-stop ${!state.radioPlaying ? "" : "inactive"}" onclick="toggleLiveRadio(false)">${escapeHtml(tr("radioStop"))}</button>
+            </div>
           </div>
         </div>
 
@@ -2532,10 +2673,6 @@
           </div>
           ${state.diagReport.map((d) => `<div class="item-row"><div class="row-top"><strong>${escapeHtml(d.label)}</strong><span class="badge ${d.ok ? "ok" : "warn"}">${d.ok ? "✓" : "!"}</span></div><div class="muted">${escapeHtml(d.detail)}</div></div>`).join("") || `<div class="muted">${escapeHtml(tr("empty"))}</div>`}
         </div>
-
-        <div class="card">
-          <button type="button" class="btn-danger" onclick="resetAllNumbersAndData()">${escapeHtml(tr("resetSystemBtn"))}</button>
-        </div>
       `;
     }
 
@@ -2546,7 +2683,15 @@
       applyChrome();
     };
 
+    window.addEventListener("beforeunload", () => {
+      releaseMicHardware();
+      if (localCallStream) {
+        try { localCallStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      }
+    });
+
     loadState();
+    registerOfflineServiceWorker();
     applyChrome();
     hydrateInitialFromServer();
     initWebSocket();

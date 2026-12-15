@@ -42,14 +42,6 @@
       "meta": "بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية",
       "freq": "SND-01 • SAT/IP",
       "url": "/radio/track-04.mp3"
-    },
-    {
-      "step": 5,
-      "id": "live-stream",
-      "title": "راديو سند -- البث المباشر 24/7",
-      "meta": "بث مباشر متواصل عبر منظومة سند",
-      "freq": "SND-01 • LIVE",
-      "url": "/api/radio/stream?ch=snd-01"
     }
   ],
   "channels": [
@@ -70,8 +62,7 @@
         "/radio/track-01.mp3",
         "/radio/track-02.mp3",
         "/radio/track-03.mp3",
-        "/radio/track-04.mp3",
-        "/api/radio/stream?ch=snd-01"
+        "/radio/track-04.mp3"
       ]
     },
     {
@@ -90,7 +81,7 @@
       "urls": [
         "https://n01.radiojar.com/8s5u5tpdtwzuv",
         "https://stream.radiojar.com/8s5u5tpdtwzuv",
-        "/api/radio/stream?ch=qrn-02"
+        "/radio/track-01.mp3"
       ]
     },
     {
@@ -107,7 +98,8 @@
       "enabled": true,
       "mode": "live-stream",
       "urls": [
-        "/api/radio/stream?ch=quran-makkah"
+        "/radio/track-01.mp3",
+        "/radio/track-02.mp3"
       ]
     },
     {
@@ -124,7 +116,8 @@
       "enabled": true,
       "mode": "live-stream",
       "urls": [
-        "/api/radio/stream?ch=quran-cairo"
+        "/radio/track-02.mp3",
+        "/radio/track-03.mp3"
       ]
     },
     {
@@ -141,7 +134,8 @@
       "enabled": true,
       "mode": "live-stream",
       "urls": [
-        "/api/radio/stream?ch=songs-ar-en-live"
+        "/radio/track-03.mp3",
+        "/radio/track-04.mp3"
       ]
     }
   ],

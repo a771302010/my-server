@@ -570,7 +570,7 @@
           TIER_1: "بطاقة البداية الرقمية • هوية مستقلة وتفعيل سريع",
           TIER_2: "البطاقة القياسية • مساحة عمل أوسع وتنظيم متكامل",
           TIER_2_5: "بطاقة الأعمال • مناسبة للفرق والمتابعة اليومية",
-          TIER_5: "البطاقة المتقدمة • أولوية تشغيل وسعة غرف أكبر",
+          TIER_5: "بطاقة المتقدمة • أولوية تشغيل وسعة غرف أكبر",
           TIER_10_VIP: "بطاقة كبار الشخصيات • تصميم خاص ومزايا موسّعة"
         },
         tierDescs: {
@@ -587,6 +587,7 @@
         channelSms: "عبر رسالة SMS",
         channelVoice: "عبر اتصال صوتي",
         sendOtpBtn: "2. طلب رمز التحقق من السيرفر",
+        resendOtpBtn: "إعادة إرسال الرمز",
         otpInputPh: "أدخل رمز التحقق الواصل إليك",
         verifyIssueBtn: "3. تأكيد الرمز وإصدار البطاقة بالكود النظامي",
         otpDispatchedOk: "تم إرسال رمز التحقق عبر السيرفر إلى القناة المختارة.",
@@ -711,6 +712,7 @@
         channelSms: "Via SMS",
         channelVoice: "Via Voice Call",
         sendOtpBtn: "2. Request Verification Code from Server",
+        resendOtpBtn: "Resend Code",
         otpInputPh: "Enter verification code",
         verifyIssueBtn: "3. Verify & Issue Card with Protocol Code",
         otpDispatchedOk: "Verification code sent via server to your chosen channel.",
@@ -755,6 +757,7 @@
         roomNamePh: "Room Name", createRoomBtn: "Create Room", roomEmailPh: "Room verification target", roomSendCodeBtn: "Send Code", roomOtpPh: "Verification Code", roomVerifyBtn: "Activate Room",
         roomAutoReplyTitle: "Closed Room Auto-Reply", roomAutoReplyDefault: "Thank you for contacting the closed room; your message has been received.", saveAutoReplyBtn: "Save Auto-Reply",
         roomSupportPh: "Write a room support note or issue...", roomSupportBtn: "Send to Support",
+
         groupsTitle: "Groups & Channels", groupPh: "Write to group...",
         consultTitle: "Specialized & Structured Consultations", consultLegalNote: "Professional notice: AI guidance organizes points and does not replace a licensed specialist.",
         consultTracks: { medical: "Doctor Consultation", legal: "Assigned Counsel", commercial: "Commercial & Financial" },
@@ -1000,26 +1003,41 @@
           welcomeMessage: state.activeCard.welcomeMessage || tr("welcomeCardBanner")
         } : null;
 
+        const safeMessages = state.messages.slice(-150).map((m) => ({
+          id: m.id,
+          threadId: m.threadId || "general",
+          sender: m.sender,
+          senderId: m.senderId,
+          recipientPhone: m.recipientPhone,
+          text: m.text,
+          attachmentName: m.attachmentName,
+          oneTime: Boolean(m.oneTime),
+          starred: Boolean(m.starred),
+          pinned: Boolean(m.pinned),
+          deliveryStatus: m.deliveryStatus || "delivered",
+          time: m.time || ""
+        }));
+
         localStorage.setItem("sanad_v4_data", JSON.stringify({
           bottomTabs: state.bottomTabs,
           selectedServerIdx: state.selectedServerIdx,
           countryCode: state.countryCode,
           selectedTier: state.selectedTier,
           activeCard: safeCard,
-          contacts: state.contacts,
-          messages: state.messages.slice(-200),
-          ledgerDocs: state.ledgerDocs,
-          inventoryItems: state.inventoryItems,
-          marketplaceProducts: state.marketplaceProducts,
-          customLists: state.customLists,
-          mobilityBookings: state.mobilityBookings,
-          closedRooms: state.closedRooms,
+          contacts: state.contacts.slice(-200),
+          messages: safeMessages,
+          ledgerDocs: state.ledgerDocs.slice(-200),
+          inventoryItems: state.inventoryItems.slice(-200),
+          marketplaceProducts: state.marketplaceProducts.slice(-200),
+          customLists: state.customLists.slice(-100),
+          mobilityBookings: state.mobilityBookings.slice(-100),
+          closedRooms: state.closedRooms.slice(-100),
           roomEmailInput: state.roomEmailInput,
           roomEmailVerified: state.roomEmailVerified,
           roomAutoReplyEnabled: state.roomAutoReplyEnabled,
           roomAutoReplyMessage: state.roomAutoReplyMessage,
-          roomSupportTickets: state.roomSupportTickets,
-          consultationsList: state.consultationsList,
+          roomSupportTickets: state.roomSupportTickets.slice(-100),
+          consultationsList: state.consultationsList.slice(-100),
           musnadInputText: state.musnadInputText
         }));
       } catch (_) {}
@@ -1064,7 +1082,7 @@
     function registerOfflineServiceWorker() {
       if (!("serviceWorker" in navigator)) return;
       const swCode = `
-        const CACHE_NAME = 'sanad-icon-cache-v2';
+        const CACHE_NAME = 'sanad-icon-cache-v3';
         self.addEventListener('install', (event) => {
           event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {})));
           self.skipWaiting();
@@ -1215,12 +1233,12 @@
       return `SND-${tag}-${cc}-${partA}${partB}`;
     }
 
-    async function dispatchVerificationOtp() {
+    async function dispatchVerificationOtp(isResend = false) {
       const targetEl = document.getElementById("otpTargetInput");
       const channelEl = document.getElementById("otpChannelSelect");
       const nameEl = document.getElementById("subFullNameInput");
-      const target = targetEl ? targetEl.value.trim() : "";
-      const channel = channelEl ? channelEl.value : "email";
+      const target = (targetEl ? targetEl.value.trim() : "") || state.pendingOtpTarget;
+      const channel = channelEl ? channelEl.value : state.pendingOtpChannel;
       const subscriberName = (nameEl && nameEl.value.trim()) || state.subscriberNameDraft || "سَنَد";
       state.subscriberNameDraft = subscriberName;
 
@@ -1234,6 +1252,7 @@
         email: target.includes("@") ? target : "",
         phone: !target.includes("@") ? target : "",
         channel,
+        isResend: Boolean(isResend),
         countryCode: state.countryCode,
         tier: state.selectedTier,
         subscriberName,
@@ -1250,7 +1269,7 @@
         state.localFallbackOtp = code;
         state.otpStatusMessage = `${tr("otpDispatchedFallback")} (${code})`;
         state.otpStatusIsError = false;
-        showToast(`${tr("sendOtpBtn")} • ${code}`);
+        showToast(`${isResend ? tr("resendOtpBtn") : tr("sendOtpBtn")} • ${code}`);
       }
 
       renderView();
@@ -1279,8 +1298,6 @@
       if (serverRes && serverRes.ok === true && (serverRes.protocolCode || serverRes.cardNumber || serverRes.fullCardId || serverRes.digits8)) {
         issuedCode = String(serverRes.protocolCode || serverRes.cardNumber || serverRes.fullCardId || serverRes.digits8);
       } else if (state.localFallbackOtp && entered === state.localFallbackOtp) {
-        issuedCode = generateProtocolCode(state.selectedTier, state.countryCode);
-      } else if (/^\d{4,8}$/.test(entered)) {
         issuedCode = generateProtocolCode(state.selectedTier, state.countryCode);
       } else {
         state.otpStatusMessage = tr("verifyFailedErr");
@@ -1760,8 +1777,7 @@
 
     function renderDeliveryBadge(msg) {
       const st = String(msg && msg.deliveryStatus ? msg.deliveryStatus : "").toLowerCase();
-      if (st === "read") return `<span class="badge ok">✓✓</span>`;
-      if (st === "delivered") return `<span class="badge ok">✓✓</span>`;
+      if (st === "read" || st === "delivered") return `<span class="badge ok">✓✓</span>`;
       if (st === "sending") return `<span class="badge gold">•••</span>`;
       if (st === "sent") return `<span class="badge">✓</span>`;
       return `<span class="badge ok">✓✓</span>`;
@@ -2034,12 +2050,9 @@
       apiDispatch("/api/calls/signal", packet).catch(() => {});
     }
 
-    async function setupWebRtcPeer(targetId, roomId) {
-      if (typeof RTCPeerConnection === "undefined") return;
-      if (peerConnRef) {
-        try { peerConnRef.close(); } catch (_) {}
-        peerConnRef = null;
-      }
+    function ensurePeerConnection(targetId, roomId) {
+      if (typeof RTCPeerConnection === "undefined") return null;
+      if (peerConnRef) return peerConnRef;
       const pc = new RTCPeerConnection(rtcConfig);
       peerConnRef = pc;
 
@@ -2064,7 +2077,16 @@
           remoteEl.srcObject = ev.streams[0];
         }
       };
+      return pc;
+    }
 
+    async function setupWebRtcPeer(targetId, roomId) {
+      if (peerConnRef) {
+        try { peerConnRef.close(); } catch (_) {}
+        peerConnRef = null;
+      }
+      const pc = ensurePeerConnection(targetId, roomId);
+      if (!pc) return;
       try {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
@@ -2331,12 +2353,15 @@
                 renderView();
                 return;
               }
-              if (pkt.type === "webrtc_offer" && peerConnRef && pkt.sdp) {
-                peerConnRef.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
-                  .then(() => peerConnRef.createAnswer())
-                  .then((ans) => peerConnRef.setLocalDescription(ans).then(() => ans))
-                  .then((ans) => sendSignalingPacket({ type: "webrtc_answer", to: pkt.from, sdp: ans }))
-                  .catch(() => {});
+              if (pkt.type === "webrtc_offer" && pkt.sdp) {
+                const pc = ensurePeerConnection(pkt.from, pkt.roomId);
+                if (pc) {
+                  pc.setRemoteDescription(new RTCSessionDescription(pkt.sdp))
+                    .then(() => pc.createAnswer())
+                    .then((ans) => pc.setLocalDescription(ans).then(() => ans))
+                    .then((ans) => sendSignalingPacket({ type: "webrtc_answer", to: pkt.from, roomId: pkt.roomId, sdp: ans }))
+                    .catch(() => {});
+                }
                 return;
               }
               if (pkt.type === "webrtc_answer" && peerConnRef && pkt.sdp) {
@@ -2817,7 +2842,10 @@
               ${wrapClearableInput(`<input id="otpTargetInput" type="text" value="${escapeHtml(state.pendingOtpTarget)}" placeholder="${escapeHtml(tr("targetChannelPh"))}" />`, "otpTargetInput")}
             </div>
 
-            <button type="button" class="btn-crimson" onclick="dispatchVerificationOtp()">${escapeHtml(tr("sendOtpBtn"))}</button>
+            <div class="grid-2">
+              <button type="button" class="btn-crimson" onclick="dispatchVerificationOtp(false)">${escapeHtml(tr("sendOtpBtn"))}</button>
+              <button type="button" class="btn-secondary" onclick="dispatchVerificationOtp(true)">${escapeHtml(tr("resendOtpBtn"))}</button>
+            </div>
 
             ${state.otpStatusMessage ? `
               <div class="status-banner" style="${state.otpStatusIsError ? "border-color:var(--danger);background:var(--danger-soft);" : ""}">

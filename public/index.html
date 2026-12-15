@@ -359,6 +359,12 @@
       border: 2px solid var(--accent); box-shadow: var(--shadow);
       display: flex; flex-direction: column; justify-content: space-between; padding: 12px; color: #ffffff;
     }
+    .phone-call-frame.audio-only-frame {
+      max-height: 220px;
+      aspect-ratio: auto;
+      min-height: 190px;
+      background: linear-gradient(165deg, #0f2942 0%, #143d6b 100%);
+    }
     video.remote-call-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
     video.local-call-pip {
       position: absolute; bottom: 58px; inset-inline-end: 12px; width: 76px; height: 104px;
@@ -517,7 +523,7 @@
         tabsTitle: "دليل استخدام التبويبات والوحدات",
         tabsGuide: [
           { tab: "الرسائل", desc: "المراسلة المباشرة بالمعرّف النظامي لسَنَد مع الرد المقتبس، حالة الاتصال والكتابة، إرفاق الوسائط، التسجيل الصوتي، رسائل العرض لمرة واحدة (1x)، وإجراءات النسخ والتثبيت والحذف." },
-          { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة داخل الأيقونة مع الاستيراد من الجوال والاتصال والمراسلة المباشرة." },
+          { tab: "الجهات", desc: "السجل الموحّد لجهات الاتصال المحفوظة داخل الأيقونة مع الاستيراد والحذف والاتصال والمراسلة المباشرة." },
           { tab: "الغرف", desc: "إدارة الغرف المغلقة، تفعيلها برمز التحقق، ضبط الرد الآلي، متابعة تذاكر الدعم، وبدء البث المباشر للغرفة." },
           { tab: "الأعمال", desc: "سوق المنتجات بالعمولات، قوائم الطلبات المخصصة، وتنظيم طلبات التنقل والتوصيل." },
           { tab: "الإعدادات", desc: "إدارة وتبديل أرقام المستخدم النشطة، تخصيص الشريط السفلي، اختيار الخادم الأسرع، بث راديو سَنَد، ضبط المظهر وحالة الظهور، وفحص الاتصال، والوصول إلى دليل سَنَد." },
@@ -543,7 +549,7 @@
         tabsTitle: "Tabs & Modules Guide",
         tabsGuide: [
           { tab: "Messages", desc: "Direct messaging via SANAD ID with quote reply, live presence & typing indicators, attachments, voice recording, one-time view (1x), copy, pin, and delete actions." },
-          { tab: "Contacts", desc: "Unified contact directory stored inside the app icon with phone import and direct call/message actions." },
+          { tab: "Contacts", desc: "Unified contact directory stored inside the app icon with import, delete, and direct call/message actions." },
           { tab: "Rooms", desc: "Closed room governance, verification, auto-reply configuration, room support tickets, and live room broadcast." },
           { tab: "Business", desc: "Commission marketplace, customizable request lists, and travel/delivery coordination." },
           { tab: "Settings", desc: "Manage and switch active user numbers, customize dock tabs, select fastest server, live radio, theme & presence, diagnostics, and SANAD Guide." },
@@ -575,6 +581,9 @@
         setActiveBtn: "تفعيل كرقم متصل",
         activeNowBadge: "متصل الآن ✓",
         deleteNumBtn: "حذف",
+        deleteContactBtn: "حذف جهة الاتصال",
+        confirmDeleteContact: "هل أنت متأكد من حذف جهة الاتصال هذه؟",
+        contactDeletedToast: "تم حذف جهة الاتصال",
         minOneNumErr: "يجب الإبقاء على رقم واحد متصل على الأقل",
         switchedNumToast: "تم التبديل إلى الرقم النشط:",
         tabs: {
@@ -725,6 +734,9 @@
         setActiveBtn: "Set Active",
         activeNowBadge: "Active Now ✓",
         deleteNumBtn: "Delete",
+        deleteContactBtn: "Delete Contact",
+        confirmDeleteContact: "Are you sure you want to delete this contact?",
+        contactDeletedToast: "Contact deleted",
         minOneNumErr: "At least one active SANAD number must remain",
         switchedNumToast: "Switched active number to:",
         tabs: {
@@ -848,6 +860,8 @@
         }
       }
     };
+
+    const STATUS_RANK = { sending: 1, sent: 2, delivered: 3, read: 4 };
 
     const state = {
       activeTab: "subscription",
@@ -1028,6 +1042,42 @@
         contact: null,
         aliases: [raw]
       };
+    }
+
+    function selectPeerImmediately(rawValue, focusComposer = false) {
+      const trimmed = String(rawValue || "").trim();
+      if (!trimmed) {
+        state.activePeerTarget = "";
+        renderView();
+        return;
+      }
+      const desc = resolvePeerDescriptor(trimmed);
+      state.activePeerTarget = desc.targetCode || trimmed;
+      const fInp = document.getElementById("friendTargetInp");
+      if (fInp) fInp.value = state.activePeerTarget;
+      renderView();
+      if (focusComposer) {
+        setTimeout(() => {
+          const box = document.getElementById("msgBox");
+          if (box) {
+            autoGrowTextarea(box);
+            box.focus();
+          }
+        }, 30);
+      }
+    }
+
+    function deleteContactEntry(contactId, targetCode) {
+      if (typeof window.confirm === "function") {
+        if (!window.confirm(tr("confirmDeleteContact"))) return;
+      }
+      state.contacts = state.contacts.filter((c) => c.id !== contactId);
+      if (targetCode && normalizeIdentityKey(state.activePeerTarget) === normalizeIdentityKey(targetCode)) {
+        state.activePeerTarget = "";
+      }
+      saveState();
+      renderView();
+      showToast(tr("contactDeletedToast"));
     }
 
     function isPeerCurrentlyOnline(identifier) {
@@ -1336,7 +1386,9 @@
           recipientPhone: m.recipientPhone,
           replyTo: m.replyTo || null,
           text: m.text,
+          audioDataUrl: safeMediaUrl(m.audioDataUrl) || undefined,
           attachmentName: m.attachmentName,
+          attachmentDataUrl: safeMediaUrl(m.attachmentDataUrl) || undefined,
           oneTime: Boolean(m.oneTime),
           starred: Boolean(m.starred),
           pinned: Boolean(m.pinned),
@@ -1734,12 +1786,12 @@
       const desc = resolvePeerDescriptor(target);
       state.activePeerTarget = desc.targetCode || String(target || "").trim();
       state.callMode = "direct";
-      state.callKind = kind;
+      state.callKind = kind === "video" ? "video" : "audio";
       openSection("calls");
       setTimeout(() => {
         const inp = document.getElementById("callTargetInp");
         if (inp && state.activePeerTarget) inp.value = state.activePeerTarget;
-        startCall(kind);
+        startCall(state.callKind);
       }, 40);
     }
 
@@ -1804,7 +1856,7 @@
       state.attachedFileName = file.name;
       const reader = new FileReader();
       reader.onloadend = () => {
-        state.attachedFileDataUrl = reader.result;
+        state.attachedFileDataUrl = safeMediaUrl(reader.result);
         renderView();
       };
       reader.readAsDataURL(file);
@@ -1893,7 +1945,7 @@
           const blob = new Blob(capturedChunks, { type: mime });
           const reader = new FileReader();
           reader.onloadend = () => {
-            state.recordedAudioUrl = reader.result;
+            state.recordedAudioUrl = safeMediaUrl(reader.result);
             state.voiceStatusMsg = tr("voiceRecReady");
             renderView();
           };
@@ -1957,9 +2009,9 @@
       }
       const inp = document.getElementById(inputId);
       const text = inp ? inp.value.trim() : "";
-      const voiceToSend = state.recordedAudioUrl;
+      const voiceToSend = safeMediaUrl(state.recordedAudioUrl);
       const attachNameToSend = state.attachedFileName;
-      const attachDataToSend = state.attachedFileDataUrl;
+      const attachDataToSend = safeMediaUrl(state.attachedFileDataUrl);
 
       if (!text && !voiceToSend && !attachDataToSend) return;
 
@@ -2049,12 +2101,12 @@
       }).then((res) => {
         state.messages = state.messages.map((item) => {
           if (String(item.id) !== String(msgId)) return item;
-          if (!res || !res.message) {
-            return { ...item, deliveryStatus: "delivered" };
-          }
+          const serverStatus = res && res.message && res.message.deliveryStatus ? String(res.message.deliveryStatus).toLowerCase() : "delivered";
+          const curRank = STATUS_RANK[String(item.deliveryStatus || "").toLowerCase()] || 0;
+          const srvRank = STATUS_RANK[serverStatus] || 0;
           return {
             ...item,
-            deliveryStatus: res.message.deliveryStatus || "delivered"
+            deliveryStatus: srvRank >= curRank ? serverStatus : item.deliveryStatus
           };
         });
         if (res && res.message && res.message.recipientPhone) {
@@ -2485,6 +2537,11 @@
     function bindCallMediaElements() {
       const localVid = document.getElementById("localCallVidEl");
       const remoteVid = document.getElementById("remoteCallVidEl");
+      if (state.callKind !== "video") {
+        if (localVid) localVid.srcObject = null;
+        if (remoteVid) remoteVid.srcObject = null;
+        return;
+      }
       if (localVid && localCallStream && localVid.srcObject !== localCallStream) {
         localVid.srcObject = localCallStream;
       }
@@ -2501,6 +2558,7 @@
 
       if (localCallStream) {
         localCallStream.getTracks().forEach((track) => {
+          if (state.callKind === "audio" && track.kind === "video") return;
           try { pc.addTrack(track, localCallStream); } catch (_) {}
         });
       }
@@ -2575,11 +2633,18 @@
         localCallStream = null;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+      const wantVideo = kind === "video";
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true },
-          video: kind === "video" ? { width: { ideal: 640 }, height: { ideal: 960 }, facingMode } : false
+          video: wantVideo ? { width: { ideal: 640 }, height: { ideal: 960 }, facingMode } : false
         });
+        if (!wantVideo) {
+          stream.getVideoTracks().forEach((vt) => {
+            vt.stop();
+            stream.removeTrack(vt);
+          });
+        }
         localCallStream = stream;
         return stream;
       } catch (_) {
@@ -2603,7 +2668,8 @@
     }
 
     async function startCall(kind) {
-      state.callKind = kind;
+      const normalizedKind = kind === "video" ? "video" : "audio";
+      state.callKind = normalizedKind;
       state.callActive = true;
       state.callPhase = "ringing";
       state.incomingCallOffer = null;
@@ -2626,7 +2692,7 @@
       const peerLabel = desc.displayName || target;
       state.callStatusMsg = state.callMode === "group"
         ? `${tr("callModes").group} • ${state.groupCallCode || "SANAD-ROOM"}`
-        : `${kind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn")} • ${peerLabel}`;
+        : `${normalizedKind === "video" ? tr("videoCallBtn") : tr("voiceCallBtn")} • ${peerLabel}`;
 
       if (state.callMode === "group") {
         const me = getActiveSenderCode();
@@ -2636,7 +2702,7 @@
         }
       }
 
-      await acquireLocalCallMedia(kind, state.callFacingMode);
+      await acquireLocalCallMedia(normalizedKind, state.callFacingMode);
       startCallTimer();
       renderView();
       bindCallMediaElements();
@@ -2644,7 +2710,7 @@
       sendSignalingPacket({
         action: "start",
         mode: state.callMode,
-        callKind: kind,
+        callKind: normalizedKind,
         to: target,
         roomCode: state.groupCallCode || undefined
       });
@@ -2657,7 +2723,7 @@
       state.incomingCallOffer = null;
       state.callActive = true;
       state.callPhase = "connected";
-      state.callKind = inc.callKind || "audio";
+      state.callKind = inc.callKind === "video" ? "video" : "audio";
       if (inc.from) state.activePeerTarget = inc.from;
       state.callStatusMsg = `${inc.action === "broadcast_start" ? "مباشر" : tr("connectedStatus")} • ${inc.from || inc.roomCode || "سَنَد"}`;
 
@@ -2700,7 +2766,7 @@
     }
 
     function toggleCameraCall() {
-      if (!localCallStream) return;
+      if (state.callKind !== "video" || !localCallStream) return;
       const videoTracks = localCallStream.getVideoTracks();
       if (!videoTracks.length) return;
       state.callCamDisabled = !state.callCamDisabled;
@@ -2709,16 +2775,14 @@
       bindCallMediaElements();
     }
 
-    function toggleRoomBroadcast(goLive) {
+    async function toggleRoomBroadcast(goLive) {
       const titleInp = document.getElementById("broadcastTitleInp");
       if (goLive) {
         state.broadcastTitle = (titleInp && titleInp.value.trim()) || tr("roomsTitle");
         state.broadcastActive = true;
         state.callMode = "broadcast";
-        state.callActive = true;
-        state.callKind = "video";
         state.callStatusMsg = `${tr("callModes").broadcast} • ${state.broadcastTitle}`;
-        startCall("video");
+        await startCall("video");
         state.callPhase = "connected";
         renderView();
         bindCallMediaElements();
@@ -2906,7 +2970,7 @@
           return;
         }
         if (pkt.action === "start" || pkt.action === "broadcast_start") {
-          const incomingKind = pkt.callKind || "audio";
+          const incomingKind = pkt.callKind === "video" ? "video" : "audio";
           if (pkt.from && pkt.from !== myCode) {
             state.activePeerTarget = pkt.from;
           }
@@ -3005,9 +3069,12 @@
         const targetId = String(pkt.messageId || pkt.whatsappMessageId || pkt.id || "");
         const nextStatus = String(pkt.status || "").toLowerCase();
         if (targetId && nextStatus) {
-          state.messages = state.messages.map((item) =>
-            String(item.id) === targetId ? { ...item, deliveryStatus: nextStatus } : item
-          );
+          state.messages = state.messages.map((item) => {
+            if (String(item.id) !== targetId) return item;
+            const curRank = STATUS_RANK[String(item.deliveryStatus || "").toLowerCase()] || 0;
+            const nxtRank = STATUS_RANK[nextStatus] || 0;
+            return { ...item, deliveryStatus: nxtRank >= curRank ? nextStatus : item.deliveryStatus };
+          });
           saveState();
           renderView();
         }
@@ -3033,8 +3100,8 @@
             recipientPhone: incomingMsg.recipientPhone,
             replyTo: incomingMsg.replyTo || null,
             text: incomingMsg.text,
-            audioDataUrl: incomingMsg.audioDataUrl,
-            attachmentDataUrl: incomingMsg.attachmentDataUrl,
+            audioDataUrl: safeMediaUrl(incomingMsg.audioDataUrl) || undefined,
+            attachmentDataUrl: safeMediaUrl(incomingMsg.attachmentDataUrl) || undefined,
             oneTime: incomingMsg.oneTime,
             deliveryStatus: incomingMsg.deliveryStatus || "delivered",
             time: incomingMsg.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -3114,12 +3181,14 @@
       if (state.activeTab === "messages") {
         const baseList = state.messages.filter((m) => (m.threadId || "general") === "general");
         const activeDesc = state.activePeerTarget ? resolvePeerDescriptor(state.activePeerTarget) : null;
-        const filterAliases = activeDesc ? activeDesc.aliases.map(normalizeIdentityKey) : [];
+        const filterAliases = activeDesc
+          ? Array.from(new Set([state.activePeerTarget, ...activeDesc.aliases].map(normalizeIdentityKey).filter(Boolean)))
+          : [];
 
         const list = state.activePeerTarget
           ? baseList.filter((m) => {
               const fields = [m.recipientPhone, m.sender, m.senderId].map(normalizeIdentityKey).filter(Boolean);
-              return fields.some((f) => filterAliases.includes(f) || f === normalizeIdentityKey(state.activePeerTarget));
+              return fields.some((f) => filterAliases.includes(f));
             })
           : baseList;
 
@@ -3149,12 +3218,16 @@
 
             <div class="friend-bar">
               <div class="friend-chips">
-                <button type="button" class="friend-chip ${!state.activePeerTarget ? "active" : ""}" onclick="state.activePeerTarget='';renderView();">${escapeHtml(tr("allChatsChip"))}</button>
+                <button type="button" class="friend-chip ${!state.activePeerTarget ? "active" : ""}" onclick="selectPeerImmediately('', false);">${escapeHtml(tr("allChatsChip"))}</button>
                 ${state.contacts.slice(0, 12).map((c) => {
-                  const isSel = state.activePeerTarget === c.target || state.activePeerTarget === c.name;
-                  const onNow = isPeerCurrentlyOnline(c.target || c.name);
+                  const chipVal = c.target || c.name;
+                  const isSel = state.activePeerTarget && (
+                    normalizeIdentityKey(state.activePeerTarget) === normalizeIdentityKey(c.target || "") ||
+                    normalizeIdentityKey(state.activePeerTarget) === normalizeIdentityKey(c.name || "")
+                  );
+                  const onNow = isPeerCurrentlyOnline(chipVal);
                   return `
-                    <button type="button" class="friend-chip ${isSel ? "active" : ""}" onclick="const d=resolvePeerDescriptor(${JSON.stringify(c.target || c.name)});state.activePeerTarget=d.targetCode||${JSON.stringify(c.target || c.name)};renderView();">
+                    <button type="button" class="friend-chip ${isSel ? "active" : ""}" onclick="selectPeerImmediately(${JSON.stringify(chipVal)}, true);">
                       ${onNow ? `<span class="chip-online-dot"></span>` : ""}
                       <span>${escapeHtml(c.name)}</span>
                     </button>
@@ -3204,6 +3277,7 @@
                         <button type="button" class="btn-crimson" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="startDirectCallToContact(${JSON.stringify(c.target || c.name)},'audio')">${escapeHtml(tr("callActionBtn"))}</button>
                         <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="copyText(${JSON.stringify(c.target)})">${escapeHtml(tr("copy"))}</button>
                         <button type="button" class="btn-secondary" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="exportContactVcf(${JSON.stringify(c.name)}, ${JSON.stringify(c.target)})">.vcf</button>
+                        <button type="button" class="btn-danger" style="padding:4px 10px;min-height:34px;font-size:12px;" onclick="deleteContactEntry(${JSON.stringify(c.id)}, ${JSON.stringify(c.target || c.name)})">${escapeHtml(tr("deleteContactBtn"))}</button>
                       </div>
                     </div>
                     <div class="muted selectable-text">${escapeHtml(c.target)}</div>
@@ -3294,7 +3368,7 @@
             ` : ""}
 
             ${state.callActive ? `
-              <div class="phone-call-frame">
+              <div class="phone-call-frame ${state.callKind === "audio" ? "audio-only-frame" : ""}">
                 ${state.callKind === "video" ? `
                   <video id="remoteCallVidEl" class="remote-call-video" autoplay playsinline></video>
                   <video id="localCallVidEl" class="local-call-pip" autoplay playsinline muted></video>

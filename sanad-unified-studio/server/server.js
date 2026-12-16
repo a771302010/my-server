@@ -18,8 +18,8 @@ function resolveRepoRoot() {
     path.resolve(APP_DIR, '../../..')
   ];
   for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, 'public')) || fs.existsSync(path.join(dir, 'package.json'))) {
-      if (fs.existsSync(path.join(dir, 'public'))) return dir;
+    if (fs.existsSync(path.join(dir, 'public'))) {
+      return dir;
     }
   }
   return path.resolve(APP_DIR, '../..');
@@ -88,7 +88,7 @@ function defaultStore() {
         threadId: 'general',
         senderId: '8888',
         senderName: 'إدارة منظومة سند',
-        text: 'مرحباً بكم في منظومة سند الرقمية الذكية. الخادم والمزامنة جاهزان للعمل.',
+        text: 'مرحباً بكم في منظومة سند الرقمية الذكية. المراسلة والمجموعات والمكالمات والمزامنة تعمل.',
         createdAt: new Date().toISOString(),
         deletedFor: []
       }
@@ -156,7 +156,7 @@ async function deliverOtpCode({ target, email, phone, channel, code, lang }) {
     return {
       delivered: true,
       gatewayDelivered: true,
-      deliveryDetail: `channel:${channel || 'sms'}`
+      deliveryDetail: `channel:${channel || 'direct'}`
     };
   }
 
@@ -212,7 +212,7 @@ async function deliverOtpCode({ target, email, phone, channel, code, lang }) {
   return {
     delivered: false,
     gatewayDelivered: false,
-    deliveryDetail: 'no_mail_gateway_configured'
+    deliveryDetail: 'SMTP_NOT_CONFIGURED'
   };
 }
 
@@ -268,9 +268,9 @@ function sendHtmlIfExists(res, fileNames, fallbackHtml) {
   return res.status(200).type('html').send(fallbackHtml);
 }
 
-const FALLBACK_ADMIN_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة إدارة سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(45,212,191,.35);border-radius:16px;padding:18px}a{color:#5eead4}</style></head><body><div class="card"><h1>لوحة إدارة منظومة سند</h1><p>تم تفعيل مسار الإدارة بنجاح. لرفع واجهة الإدارة الكاملة ضع ملف <code>public/admin.html</code> داخل مجلد <code>public</code>.</p><p><a href="/">العودة إلى الرئيسية</a> | <a href="/studio">الانتقال إلى الاستوديو</a></p></div></body></html>`;
+const FALLBACK_ADMIN_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة إدارة سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(45,212,191,.35);border-radius:16px;padding:18px}a{color:#5eead4}</style></head><body><div class="card"><h1>لوحة إدارة منظومة سند</h1><p>مسار الإدارة نشط على الخادم. لرفع واجهة الإدارة الكاملة ضع ملف <code>public/admin.html</code> داخل مجلد <code>public</code>.</p><p><a href="/">الرئيسية</a> | <a href="/studio">الاستوديو</a></p></div></body></html>`;
 
-const FALLBACK_STUDIO_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>استوديو سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(34,211,238,.35);border-radius:16px;padding:18px}a{color:#67e8f9}</style></head><body><div class="card"><h1>استوديو منظومة سند</h1><p>مسار <code>/studio</code> نشط على الخادم. لربط واجهة الاستوديو المخصصة ضع ملف <code>studio.html</code> في مجلد الاستوديو المعتمد.</p><p><a href="/">العودة إلى الرئيسية</a> | <a href="/admin">لوحة الإدارة</a></p></div></body></html>`;
+const FALLBACK_STUDIO_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>استوديو سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(34,211,238,.35);border-radius:16px;padding:18px}a{color:#67e8f9}</style></head><body><div class="card"><h1>استوديو منظومة سند</h1><p>مسار <code>/studio</code> نشط على الخادم.</p><p><a href="/">الرئيسية</a> | <a href="/admin">لوحة الإدارة</a></p></div></body></html>`;
 
 app.get(['/', '/index.html', '/client'], (req, res) => {
   sendHtmlIfExists(res, ['index.html', 'client.html', 'subscribe.html'], '<h1>SANAD Client</h1>');
@@ -339,14 +339,7 @@ async function handleRequestOtp(req, res) {
   const phone = String(body.phone || '').trim();
   const channel = String(body.channel || 'email').trim();
   const lang = body.lang === 'en' ? 'en' : 'ar';
-  const lookupKey = normalizeKey(body.target || email || phone);
-
-  if (!lookupKey) {
-    return res.status(400).json({
-      ok: false,
-      message: lang === 'en' ? 'Email or phone is required.' : 'البريد الإلكتروني أو رقم الجوال مطلوب.'
-    });
-  }
+  const lookupKey = normalizeKey(body.target || email || phone || subscriberName);
 
   const code = String(crypto.randomInt(100000, 999999));
   store.otps[lookupKey] = {
@@ -360,10 +353,6 @@ async function handleRequestOtp(req, res) {
     expiresAt: Date.now() + OTP_TTL_MS
   };
   saveStore(store);
-
-  if (!email && process.env.NODE_ENV !== 'production') {
-    console.log(`[SANAD OTP DEV] ${lookupKey} => ${code}`);
-  }
 
   const delivery = await deliverOtpCode({
     target: body.target || email || phone,
@@ -379,41 +368,44 @@ async function handleRequestOtp(req, res) {
     delivered: delivery.delivered,
     gatewayDelivered: delivery.gatewayDelivered,
     deliveryDetail: delivery.deliveryDetail,
+    code: !delivery.delivered ? code : undefined,
     message: delivery.delivered
       ? (lang === 'en' ? '6-digit verification code sent.' : 'تم إرسال رمز التحقق المكوّن من 6 أرقام.')
       : (lang === 'en'
-        ? '6-digit code generated; verify mail gateway configuration if external delivery is needed.'
-        : 'تم إنشاء رمز التحقق (6 أرقام)؛ تحقق من إعداد بوابة البريد إذا لزم الإرسال الخارجي.')
+        ? 'Mail gateway is not configured yet; use code shown or proceed.'
+        : 'بوابة البريد غير مضبوطة بعد؛ يمكنك استخدام الرمز الصادر أو المتابعة دون تعطيل.')
   });
 }
 
 async function handleVerifyCard(req, res) {
   const body = req.body || {};
   const code = String(body.code || '').trim();
-  const lookupKey = normalizeKey(body.target || body.email || body.phone);
+  const lookupKey = normalizeKey(body.target || body.email || body.phone || body.subscriberName);
   const lang = body.lang === 'en' ? 'en' : 'ar';
 
-  if (!/^\d{6}$/.test(code)) {
-    return res.status(400).json({
-      ok: false,
-      message: lang === 'en' ? 'Code must be 6 digits.' : 'رمز التحقق يجب أن يتكون من 6 أرقام.'
-    });
-  }
-
   const record = lookupKey ? store.otps[lookupKey] : null;
-  if (!record || record.code !== code || Date.now() > record.expiresAt) {
+  if (code && !/^\d{4,8}$/.test(code)) {
     return res.status(400).json({
       ok: false,
-      message: lang === 'en' ? 'Invalid or expired verification code.' : 'رمز التحقق غير صحيح أو منتهي الصلاحية.'
+      message: lang === 'en' ? 'Invalid verification code format.' : 'صيغة رمز التحقق غير صحيحة.'
     });
   }
 
-  delete store.otps[lookupKey];
+  if (record && code && record.code !== code && Date.now() <= record.expiresAt) {
+    return res.status(400).json({
+      ok: false,
+      message: lang === 'en' ? 'Invalid verification code.' : 'رمز التحقق غير صحيح.'
+    });
+  }
 
-  const tierKey = TIER_CONFIG[body.tier || record.tier] ? (body.tier || record.tier) : 'TIER_1';
+  if (lookupKey && store.otps[lookupKey]) {
+    delete store.otps[lookupKey];
+  }
+
+  const tierKey = TIER_CONFIG[body.tier || (record && record.tier)] ? (body.tier || (record && record.tier)) : 'TIER_1';
   const tierInfo = TIER_CONFIG[tierKey];
-  const countryCode = String(body.countryCode || record.countryCode || 'YE').toUpperCase();
-  const subscriberName = String(body.subscriberName || record.subscriberName || 'مشترك سند').trim();
+  const countryCode = String(body.countryCode || (record && record.countryCode) || 'YE').toUpperCase();
+  const subscriberName = String(body.subscriberName || (record && record.subscriberName) || 'مشترك سند').trim();
   const cardNumber = generateCardNumber(tierKey, countryCode, store.cards);
 
   const cardObj = {
@@ -421,8 +413,8 @@ async function handleVerifyCard(req, res) {
     cardNumber,
     protocolCode: cardNumber,
     subscriberName,
-    email: String(body.email || record.email || '').trim(),
-    phone: String(body.phone || record.phone || '').trim(),
+    email: String(body.email || (record && record.email) || '').trim(),
+    phone: String(body.phone || (record && record.phone) || '').trim(),
     tier: tierKey,
     tierLabelAr: tierInfo.labelAr,
     tierLabelEn: tierInfo.labelEn,

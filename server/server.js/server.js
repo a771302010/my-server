@@ -7,9 +7,67 @@ const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 
-const PORT = Number(process.env.PORT || 3000);
-const PUBLIC_DIR = path.join(__dirname, 'public');
-const STORE_PATH = path.join(__dirname, 'sanad-store.json');
+const PORT = Number(process.env.PORT || 10000);
+const APP_DIR = __dirname;
+
+function resolveRepoRoot() {
+  const candidates = [
+    APP_DIR,
+    path.resolve(APP_DIR, '..'),
+    path.resolve(APP_DIR, '../..'),
+    path.resolve(APP_DIR, '../../..')
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'public')) || fs.existsSync(path.join(dir, 'package.json'))) {
+      if (fs.existsSync(path.join(dir, 'public'))) return dir;
+    }
+  }
+  return path.resolve(APP_DIR, '../..');
+}
+
+const REPO_ROOT = resolveRepoRoot();
+const PUBLIC_DIR = path.join(REPO_ROOT, 'public');
+
+function resolveStudioDir() {
+  const candidates = [
+    path.join(REPO_ROOT, 'sanad-unified-studio', 'studio-web'),
+    path.join(REPO_ROOT, 'sanad-unified-studio', 'public'),
+    path.join(REPO_ROOT, 'sanad-unified-studio'),
+    path.join(REPO_ROOT, 'studio-web'),
+    path.join(APP_DIR, '../studio-web'),
+    path.join(PUBLIC_DIR, 'studio')
+  ];
+  return candidates.find((d) => fs.existsSync(d)) || '';
+}
+
+function resolveStudioHtml(studioDir) {
+  const searchDirs = [
+    studioDir,
+    path.join(REPO_ROOT, 'sanad-unified-studio'),
+    PUBLIC_DIR
+  ].filter(Boolean);
+
+  const fileNames = [
+    'studio.html',
+    'studio-v28-index.html',
+    'sanad-studio.html',
+    'index.html'
+  ];
+
+  for (const dir of searchDirs) {
+    for (const fname of fileNames) {
+      const full = path.join(dir, fname);
+      if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+        return full;
+      }
+    }
+  }
+  return '';
+}
+
+const STUDIO_DIR = resolveStudioDir();
+const STORE_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : APP_DIR;
+const STORE_PATH = path.join(STORE_DIR, 'sanad-store.json');
 const ADMIN_RESET_KEY = String(process.env.ADMIN_RESET_KEY || '').trim();
 const OTP_TTL_MS = 10 * 60 * 1000;
 
@@ -30,7 +88,7 @@ function defaultStore() {
         threadId: 'general',
         senderId: '8888',
         senderName: 'إدارة منظومة سند',
-        text: 'مرحباً بكم في منظومة سند الرقمية الذكية. الخادم وجسر المزامنة جاهزان للعمل.',
+        text: 'مرحباً بكم في منظومة سند الرقمية الذكية. الخادم والمزامنة جاهزان للعمل.',
         createdAt: new Date().toISOString(),
         deletedFor: []
       }
@@ -42,6 +100,7 @@ function defaultStore() {
 
 function loadStore() {
   try {
+    fs.mkdirSync(STORE_DIR, { recursive: true });
     if (!fs.existsSync(STORE_PATH)) {
       const initial = defaultStore();
       saveStore(initial);
@@ -62,6 +121,7 @@ function loadStore() {
 
 function saveStore(state) {
   try {
+    fs.mkdirSync(STORE_DIR, { recursive: true });
     const tmp = `${STORE_PATH}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
     fs.renameSync(tmp, STORE_PATH);
@@ -160,8 +220,20 @@ const app = express();
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Reset-Key');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
+if (STUDIO_DIR && fs.existsSync(STUDIO_DIR)) {
+  app.use('/studio', express.static(STUDIO_DIR, { index: false }));
+}
+
 if (fs.existsSync(PUBLIC_DIR)) {
-  app.use(express.static(PUBLIC_DIR));
+  app.use(express.static(PUBLIC_DIR, { index: false }));
 }
 
 const server = http.createServer(app);
@@ -186,31 +258,40 @@ wss.on('connection', (ws) => {
   } catch (_) {}
 });
 
-function sendHtmlIfExists(res, fileNames, fallbackText) {
+function sendHtmlIfExists(res, fileNames, fallbackHtml) {
   for (const name of fileNames) {
     const full = path.join(PUBLIC_DIR, name);
-    if (fs.existsSync(full)) {
+    if (fs.existsSync(full) && fs.statSync(full).isFile()) {
       return res.sendFile(full);
     }
   }
-  return res.status(200).type('html').send(fallbackText);
+  return res.status(200).type('html').send(fallbackHtml);
 }
 
-// مسارات الصفحات
-app.get('/onboarding', (req, res) => {
-  sendHtmlIfExists(res, ['subscribe.html', 'onboarding.html', 'index.html'], '<h1>SANAD Onboarding</h1>');
-});
-app.get('/client', (req, res) => {
-  sendHtmlIfExists(res, ['index.html'], '<h1>SANAD Client</h1>');
-});
-app.get('/admin', (req, res) => {
-  sendHtmlIfExists(res, ['admin.html'], '<h1>SANAD Admin</h1>');
-});
-app.get('/studio', (req, res) => {
-  sendHtmlIfExists(res, ['studio.html', 'admin.html', 'index.html'], '<h1>SANAD Studio</h1>');
+const FALLBACK_ADMIN_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة إدارة سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(45,212,191,.35);border-radius:16px;padding:18px}a{color:#5eead4}</style></head><body><div class="card"><h1>لوحة إدارة منظومة سند</h1><p>تم تفعيل مسار الإدارة بنجاح. لرفع واجهة الإدارة الكاملة ضع ملف <code>public/admin.html</code> داخل مجلد <code>public</code>.</p><p><a href="/">العودة إلى الرئيسية</a> | <a href="/studio">الانتقال إلى الاستوديو</a></p></div></body></html>`;
+
+const FALLBACK_STUDIO_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>استوديو سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(34,211,238,.35);border-radius:16px;padding:18px}a{color:#67e8f9}</style></head><body><div class="card"><h1>استوديو منظومة سند</h1><p>مسار <code>/studio</code> نشط على الخادم. لربط واجهة الاستوديو المخصصة ضع ملف <code>studio.html</code> في مجلد الاستوديو المعتمد.</p><p><a href="/">العودة إلى الرئيسية</a> | <a href="/admin">لوحة الإدارة</a></p></div></body></html>`;
+
+app.get(['/', '/index.html', '/client'], (req, res) => {
+  sendHtmlIfExists(res, ['index.html', 'client.html', 'subscribe.html'], '<h1>SANAD Client</h1>');
 });
 
-// فحص الصحة والحالة والعُقد
+app.get(['/onboarding', '/subscribe'], (req, res) => {
+  sendHtmlIfExists(res, ['subscribe.html', 'onboarding.html', 'index.html'], '<h1>SANAD Onboarding</h1>');
+});
+
+app.get('/admin', (req, res) => {
+  sendHtmlIfExists(res, ['admin.html'], FALLBACK_ADMIN_HTML);
+});
+
+app.get(['/studio', '/studio/'], (req, res) => {
+  const studioHtml = resolveStudioHtml(STUDIO_DIR);
+  if (studioHtml) {
+    return res.sendFile(studioHtml);
+  }
+  return res.status(200).type('html').send(FALLBACK_STUDIO_HTML);
+});
+
 app.get('/api/health', (req, res) => {
   res.json({
     ok: true,
@@ -249,7 +330,6 @@ app.get('/api/state', (req, res) => {
   });
 });
 
-// طلب وتأكيد رمز التحقق (6 أرقام) وإصدار البطاقة
 async function handleRequestOtp(req, res) {
   const body = req.body || {};
   const tierKey = TIER_CONFIG[body.tier] ? body.tier : 'TIER_1';
@@ -366,6 +446,7 @@ async function handleVerifyCard(req, res) {
 }
 
 app.post('/api/auth/request-otp', handleRequestOtp);
+app.post('/api/onboarding/activate', handleRequestOtp);
 app.post('/api/otp/request', handleRequestOtp);
 app.post('/api/auth/verify-card', handleVerifyCard);
 app.post('/api/otp/verify', handleVerifyCard);
@@ -398,15 +479,13 @@ app.post('/api/cards/reset', (req, res) => {
   return res.json({ ok: true, message: 'تم تصفير البطاقات والرسائل بنجاح.' });
 });
 
-// الرسائل والإجراءات والحذف
-app.post('/api/messages/send', (req, res) => {
-  const body = req.body || {};
+function createAndBroadcastMessage(body = {}) {
   const text = String(body.text || '').trim();
   const audioDataUrl = typeof body.audioDataUrl === 'string' ? body.audioDataUrl : '';
   const attachmentDataUrl = typeof body.attachmentDataUrl === 'string' ? body.attachmentDataUrl : '';
 
   if (!text && !audioDataUrl && !attachmentDataUrl) {
-    return res.status(400).json({ ok: false, message: 'محتوى الرسالة فارغ.' });
+    return null;
   }
 
   const msg = {
@@ -428,7 +507,14 @@ app.post('/api/messages/send', (req, res) => {
   }
   saveStore(store);
   broadcastWs({ type: 'new_message', message: msg });
+  return msg;
+}
 
+app.post('/api/messages/send', (req, res) => {
+  const msg = createAndBroadcastMessage(req.body || {});
+  if (!msg) {
+    return res.status(400).json({ ok: false, message: 'محتوى الرسالة فارغ.' });
+  }
   return res.json({ ok: true, messageId: msg.id, message: msg });
 });
 
@@ -472,12 +558,15 @@ app.post('/api/messages/action', (req, res) => {
     return handleDeleteMessage(req, res);
   }
   if (action === 'send') {
-    return app._router.handle(Object.assign(req, { url: '/api/messages/send' }), res, () => {});
+    const msg = createAndBroadcastMessage(body);
+    if (!msg) {
+      return res.status(400).json({ ok: false, message: 'محتوى الرسالة فارغ.' });
+    }
+    return res.json({ ok: true, messageId: msg.id, message: msg });
   }
   return res.status(400).json({ ok: false, message: 'إجراء غير مدعوم.' });
 });
 
-// إشارات المكالمات والمساعد التقني
 app.post('/api/calls/signal', (req, res) => {
   const body = req.body || {};
   const callId = String(body.callId || `call_${Date.now()}`).trim();
@@ -511,6 +600,10 @@ function handleAiAssist(req, res) {
 app.post('/api/ai/assist', handleAiAssist);
 app.post('/api/ai/support', handleAiAssist);
 app.post('/api/ai/chat', handleAiAssist);
+
+app.use((req, res) => {
+  res.status(404).json({ ok: false, error: 'Not found', path: req.path });
+});
 
 server.listen(PORT, () => {
   console.log(`[SANAD UNIFIED SERVER] Listening on port ${PORT}`);

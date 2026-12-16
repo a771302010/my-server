@@ -25,7 +25,7 @@ const DEFAULT_TRACKS = [
 
 const state = {
   contacts: [
-    { sanadCode: "88888888", name: "الدعم والسنترال SANAD", tier: "TIER_10_VIP", source: "system" }
+    { sanadCode: "88888888", name: "الدعم والسنترال SANAD", tier: "TIER_10_VIP", source: "system", presence: "online" }
   ],
   messages: [],
   radio: {
@@ -34,14 +34,35 @@ const state = {
     tracks: DEFAULT_TRACKS
   },
   calls: [],
+  activeCalls: {},
   otps: []
 };
+
+// ربط كل عميل WebSocket برقم SANAD وحالة الحضور
+const clientMeta = new Map();
+
+function cleanSanadCode(raw = "") {
+  return String(raw || "")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[^\d]/g, "");
+}
+
+function isValid88(num) {
+  return /^88\d{4,12}$/.test(cleanSanadCode(num));
+}
 
 function loadStore() {
   try {
     if (!fs.existsSync(DATA_FILE)) return;
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-    if (Array.isArray(raw.contacts) && raw.contacts.length) state.contacts = raw.contacts;
+    if (Array.isArray(raw.contacts) && raw.contacts.length) {
+      state.contacts = raw.contacts.map((c) => ({
+        ...c,
+        sanadCode: cleanSanadCode(c.sanadCode),
+        presence: c.presence || "online"
+      }));
+    }
     if (Array.isArray(raw.messages)) state.messages = raw.messages.slice(-500);
     if (raw.radio && typeof raw.radio === "object") {
       const tracks = Array.isArray(raw.radio.tracks) && raw.radio.tracks.length
@@ -75,17 +96,6 @@ function saveStore() {
   } catch (_) {}
 }
 
-function cleanSanadCode(raw = "") {
-  return String(raw || "")
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
-    .replace(/[^\d]/g, "");
-}
-
-function isValid88(num) {
-  return /^88\d{4,12}$/.test(cleanSanadCode(num));
-}
-
 function buildFallbackWav(freqHz = 440, durationSec = 4) {
   const sampleRate = 22050;
   const numSamples = Math.floor(sampleRate * durationSec);
@@ -97,8 +107,8 @@ function buildFallbackWav(freqHz = 440, durationSec = 4) {
   buffer.write("WAVE", 8);
   buffer.write("fmt ", 12);
   buffer.writeUInt32LE(16, 16);
-  buffer.writeUInt16LE(1, 20); // PCM
-  buffer.writeUInt16LE(1, 22); // Mono
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
   buffer.writeUInt32LE(sampleRate, 24);
   buffer.writeUInt32LE(sampleRate * 2, 28);
   buffer.writeUInt16LE(2, 32);
@@ -119,18 +129,80 @@ function buildFallbackWav(freqHz = 440, durationSec = 4) {
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
-function broadcastWs(payload) {
-  const msg = JSON.stringify(payload);
+function safeSend(client, payload) {
+  if (!client || client.readyState !== WebSocket.OPEN) return;
+  try {
+    client.send(JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function broadcastAll(payload) {
+  wss.clients.forEach((client) => safeSend(client, payload));
+}
+
+// توجيه الرسائل المباشرة (DM) للمرسل والمستهدف فقط، والغرف/البث للمشتركين
+function routeMessageWs(message) {
+  const isDirect = message.threadId === "direct" && isValid88(message.recipientPhone);
+  if (!isDirect) {
+    return broadcastAll({ type: "new_message", message });
+  }
+  const sender = cleanSanadCode(message.senderId);
+  const recipient = cleanSanadCode(message.recipientPhone);
   wss.clients.forEach((client) => {
-    if (client.readyState === WebSocket.OPEN) {
-      try {
-        client.send(msg);
-      } catch (_) {}
+    const meta = clientMeta.get(client);
+    const code = cleanSanadCode(meta?.sanadId || "");
+    if (code === sender || code === recipient) {
+      safeSend(client, { type: "new_message", message });
     }
   });
 }
 
+// توجيه إشارات المكالمات (شخصي / جماعي / غرفة / بث مباشر)
+function routeCallSignalWs(signal) {
+  const mode = String(signal.mode || "direct");
+  if (mode === "broadcast") {
+    return broadcastAll({ type: "call_signal", signal });
+  }
+  if (mode === "group" || mode === "room") {
+    wss.clients.forEach((client) => {
+      const meta = clientMeta.get(client);
+      if (!signal.roomCode || meta?.roomId === signal.roomCode || cleanSanadCode(meta?.sanadId) === cleanSanadCode(signal.from)) {
+        safeSend(client, { type: "call_signal", signal });
+      }
+    });
+    return;
+  }
+  // مكالمة مباشرة شخص إلى شخص (صوت أو فيديو)
+  const fromCode = cleanSanadCode(signal.from);
+  const toCode = cleanSanadCode(signal.to);
+  wss.clients.forEach((client) => {
+    const meta = clientMeta.get(client);
+    const code = cleanSanadCode(meta?.sanadId || "");
+    if (code === fromCode || (toCode && code === toCode)) {
+      safeSend(client, { type: "call_signal", signal });
+    }
+  });
+}
+
+function getPresenceMap() {
+  const map = {};
+  for (const c of state.contacts) {
+    if (isValid88(c.sanadCode)) {
+      map[cleanSanadCode(c.sanadCode)] = c.presence || "offline";
+    }
+  }
+  clientMeta.forEach((meta) => {
+    const code = cleanSanadCode(meta?.sanadId || "");
+    if (isValid88(code)) {
+      map[code] = meta.mode === "hidden" ? "hidden" : "online";
+    }
+  });
+  return map;
+}
+
 wss.on("connection", (ws) => {
+  clientMeta.set(ws, { sanadId: "", roomId: "ROOM-8801", mode: "online" });
+
   ws.on("message", (raw) => {
     let data = null;
     try {
@@ -138,22 +210,66 @@ wss.on("connection", (ws) => {
     } catch (_) {
       return;
     }
-    if (data?.type === "register_sanad" && data.sanadId) {
-      const code = cleanSanadCode(data.sanadId);
-      if (isValid88(code) && !state.contacts.some((c) => c.sanadCode === code)) {
-        state.contacts.unshift({
-          sanadCode: code,
-          name: code,
-          tier: "TIER_2_5",
-          source: "ws_register"
-        });
+
+    if (data?.type === "register_sanad") {
+      const code = cleanSanadCode(data.sanadId || "");
+      const mode = ["online", "hidden", "offline"].includes(data.mode) ? data.mode : "online";
+      const roomId = String(data.roomId || "ROOM-8801").trim();
+      clientMeta.set(ws, { sanadId: code, roomId, mode });
+
+      if (isValid88(code)) {
+        const idx = state.contacts.findIndex((c) => cleanSanadCode(c.sanadCode) === code);
+        if (idx >= 0) {
+          state.contacts[idx].presence = mode;
+        } else {
+          state.contacts.unshift({
+            sanadCode: code,
+            name: code,
+            tier: "TIER_2_5",
+            source: "ws_register",
+            presence: mode
+          });
+        }
         saveStore();
+        broadcastAll({ type: "presence_update", sanadCode: code, presence: mode, presences: getPresenceMap() });
+      }
+      return;
+    }
+
+    // تمرير رسائل WebRTC المباشرة (Offer / Answer / ICE) للطرف الآخر بدقة
+    if (["webrtc_offer", "webrtc_answer", "webrtc_ice"].includes(data?.type)) {
+      const target = cleanSanadCode(data.to || "");
+      const from = cleanSanadCode(data.from || clientMeta.get(ws)?.sanadId || "");
+      if (!target) return;
+      wss.clients.forEach((client) => {
+        if (client === ws) return;
+        const meta = clientMeta.get(client);
+        if (cleanSanadCode(meta?.sanadId || "") === target) {
+          safeSend(client, { ...data, from });
+        }
+      });
+    }
+  });
+
+  ws.on("close", () => {
+    const prev = clientMeta.get(ws);
+    clientMeta.delete(ws);
+    const code = cleanSanadCode(prev?.sanadId || "");
+    if (isValid88(code)) {
+      const stillConnected = Array.from(clientMeta.values()).some((m) => cleanSanadCode(m.sanadId) === code);
+      if (!stillConnected) {
+        const idx = state.contacts.findIndex((c) => cleanSanadCode(c.sanadCode) === code);
+        if (idx >= 0 && state.contacts[idx].presence !== "hidden") {
+          state.contacts[idx].presence = "offline";
+          saveStore();
+        }
+        broadcastAll({ type: "presence_update", sanadCode: code, presence: "offline", presences: getPresenceMap() });
       }
     }
   });
 });
 
-// خدمة مقاطع الراديو من مجلد radio إن وجدت أو توليد مقطع WAV متوافق كبديل مباشر
+// خدمة مقاطع الراديو من مجلد radio أو توليد مقطع WAV متوافق كبديل فوري
 app.get("/radio/:file", (req, res) => {
   const safeName = path.basename(String(req.params.file || ""));
   const candidatePaths = [
@@ -177,20 +293,38 @@ app.get("/radio/:file", (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, service: "SANAD", time: new Date().toISOString() });
+  res.json({
+    ok: true,
+    service: "SANAD",
+    time: new Date().toISOString(),
+    onlineClients: wss.clients.size
+  });
 });
 
 app.get("/api/state", (req, res) => {
+  const viewer = cleanSanadCode(req.query?.sanadId || "");
+  const visibleMessages = state.messages.slice(-250).filter((m) => {
+    if (m.threadId !== "direct" || !isValid88(m.recipientPhone)) return true;
+    if (!viewer) return false;
+    return cleanSanadCode(m.senderId) === viewer || cleanSanadCode(m.recipientPhone) === viewer;
+  });
+
   res.json({
     ok: true,
     contacts: state.contacts,
-    messages: state.messages.slice(-200),
+    presences: getPresenceMap(),
+    messages: visibleMessages,
+    activeCalls: state.activeCalls,
     radio: state.radio
   });
 });
 
 app.get("/api/contacts", (req, res) => {
-  res.json({ ok: true, contacts: state.contacts });
+  res.json({
+    ok: true,
+    contacts: state.contacts,
+    presences: getPresenceMap()
+  });
 });
 
 app.post("/api/contacts/upsert", (req, res) => {
@@ -202,16 +336,17 @@ app.post("/api/contacts/upsert", (req, res) => {
     sanadCode: code,
     name: String(req.body?.name || code).trim(),
     tier: String(req.body?.tier || "TIER_2_5").trim(),
-    source: String(req.body?.source || "api").trim()
+    source: String(req.body?.source || "api").trim(),
+    presence: String(req.body?.presence || "online")
   };
-  const existingIdx = state.contacts.findIndex((c) => c.sanadCode === code);
+  const existingIdx = state.contacts.findIndex((c) => cleanSanadCode(c.sanadCode) === code);
   if (existingIdx >= 0) {
     state.contacts[existingIdx] = { ...state.contacts[existingIdx], ...contact };
   } else {
     state.contacts.unshift(contact);
   }
   saveStore();
-  broadcastWs({ type: "contact_updated", contact });
+  broadcastAll({ type: "contact_updated", contact, presences: getPresenceMap() });
   return res.json({ ok: true, contact });
 });
 
@@ -220,8 +355,13 @@ app.post("/api/contacts/verify", (req, res) => {
   if (!isValid88(code)) {
     return res.json({ ok: false, verified: false });
   }
-  const verified = state.contacts.some((c) => c.sanadCode === code);
-  return res.json({ ok: true, verified, sanadCode: code });
+  const found = state.contacts.find((c) => cleanSanadCode(c.sanadCode) === code);
+  return res.json({
+    ok: true,
+    verified: Boolean(found),
+    sanadCode: code,
+    presence: found?.presence || "online"
+  });
 });
 
 app.post("/api/otp/send", (req, res) => {
@@ -240,10 +380,16 @@ app.post("/api/messages/send", (req, res) => {
   if (!isValid88(senderId)) {
     return res.status(400).json({ ok: false, error: "Active 88 sender required" });
   }
+  const threadId = String(req.body?.threadId || "direct");
   const recipientPhone = req.body?.recipientPhone ? cleanSanadCode(req.body.recipientPhone) : "";
+
+  if (threadId === "direct" && !isValid88(recipientPhone)) {
+    return res.status(400).json({ ok: false, error: "Valid 88 recipient required for direct message" });
+  }
+
   const message = {
     id: String(req.body?.id || `m-${Date.now()}`),
-    threadId: String(req.body?.threadId || "general"),
+    threadId,
     senderId,
     senderName: String(req.body?.senderName || senderId),
     recipientPhone,
@@ -252,10 +398,11 @@ app.post("/api/messages/send", (req, res) => {
     attachName: String(req.body?.attachName || ""),
     time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   };
+
   state.messages.push(message);
   state.messages = state.messages.slice(-500);
   saveStore();
-  broadcastWs({ type: "new_message", message });
+  routeMessageWs(message);
   return res.json({ ok: true, message });
 });
 
@@ -264,19 +411,96 @@ app.post("/api/calls/signal", (req, res) => {
   if (!isValid88(from)) {
     return res.status(400).json({ ok: false, error: "Active 88 caller required" });
   }
+
+  const action = String(req.body?.action || "start");
+  const mode = String(req.body?.mode || "direct");
+  const callKind = String(req.body?.callKind || "audio");
+  const to = mode === "direct" ? cleanSanadCode(req.body?.to || "") : String(req.body?.to || "");
+  const roomCode = String(req.body?.roomCode || "ROOM-8801").trim();
+
   const signal = {
-    action: String(req.body?.action || "start"),
-    mode: String(req.body?.mode || "direct"),
-    callKind: String(req.body?.callKind || "audio"),
+    id: `call-${Date.now()}`,
+    action,
+    mode,
+    callKind,
     from,
-    to: String(req.body?.to || ""),
-    roomCode: String(req.body?.roomCode || ""),
+    to,
+    roomCode,
     at: new Date().toISOString()
   };
+
+  const callKey = mode === "direct" ? `${from}->${to}` : `${mode}:${roomCode || from}`;
+  if (action === "end" || action === "broadcast_stop") {
+    delete state.activeCalls[callKey];
+  } else {
+    state.activeCalls[callKey] = signal;
+  }
+
   state.calls.unshift(signal);
-  state.calls = state.calls.slice(0, 100);
-  broadcastWs({ type: "call_signal", signal });
-  return res.json({ ok: true, signal });
+  state.calls = state.calls.slice(0, 150);
+  routeCallSignalWs(signal);
+  return res.json({ ok: true, signal, activeCalls: state.activeCalls });
+});
+
+// مساعد ذكاء اصطناعي سريع لتسريع الصياغة، التلخيص، واقتراحات الاتصال/الغرف
+app.post("/api/ai/assist", async (req, res) => {
+  const prompt = String(req.body?.prompt || "").trim();
+  const task = String(req.body?.task || "polish").trim();
+  const contextText = String(req.body?.context || "").trim();
+
+  if (!prompt && !contextText) {
+    return res.status(400).json({ ok: false, error: "Prompt or context required" });
+  }
+
+  // إذا تم ضبط مفتاح خارجي يمكن استدعاؤه، وإلا يعمل المساعد الفوري المدمج دون تأخير
+  if (process.env.OPENAI_API_KEY && typeof fetch === "function") {
+    try {
+      const resp = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: "أنت مساعد ذكي داخل منظومة SANAD للرسائل والمكالمات والغرف المغلقة. أجب بإيجاز ووضوح باللغة العربية."
+            },
+            {
+              role: "user",
+              content: `المهمة: ${task}\nالنص: ${prompt || contextText}`
+            }
+          ],
+          max_tokens: 260,
+          temperature: 0.4
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const text = data?.choices?.[0]?.message?.content?.trim();
+        if (text) {
+          return res.json({ ok: true, engine: "cloud_ai", result: text });
+        }
+      }
+    } catch (_) {}
+  }
+
+  let result = prompt || contextText;
+  if (task === "summarize") {
+    const lines = contextText.split(/\n+/).filter(Boolean);
+    result = lines.length > 2
+      ? `ملخص سريع (${lines.length} نقاط): ${lines.slice(-2).join(" — ")}`
+      : `ملخص: ${contextText.slice(0, 180)}`;
+  } else if (task === "room_code") {
+    const rnd = Math.floor(1000 + Math.random() * 8999);
+    result = `ROOM-${rnd}`;
+  } else {
+    result = prompt.replace(/\s+/g, " ").trim();
+  }
+
+  return res.json({ ok: true, engine: "sanad_fast_ai", result });
 });
 
 app.get("/api/radio/state", (req, res) => {
@@ -286,7 +510,7 @@ app.get("/api/radio/state", (req, res) => {
 app.post("/api/radio/state", (req, res) => {
   const tracks = Array.isArray(state.radio.tracks) && state.radio.tracks.length
     ? state.radio.tracks
-    : DEFAULT_RADIO_TRACKS;
+    : DEFAULT_TRACKS;
   const rawIdx = Number(req.body?.activeIndex ?? state.radio.activeIndex ?? 0);
   const activeIndex = Number.isFinite(rawIdx)
     ? ((rawIdx % tracks.length) + tracks.length) % tracks.length
@@ -295,7 +519,7 @@ app.post("/api/radio/state", (req, res) => {
 
   state.radio = { live, activeIndex, tracks };
   saveStore();
-  broadcastWs({ type: "radio_state", radio: state.radio });
+  broadcastAll({ type: "radio_state", radio: state.radio });
   return res.json({ ok: true, radio: state.radio });
 });
 

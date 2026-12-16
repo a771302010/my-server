@@ -31,7 +31,7 @@
       border-bottom: 1px solid var(--border); padding: 10px 14px;
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
-    .brand-wrap { display: flex; align-items: center; gap: 8px; }
+    .brand-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .brand { font-weight: 900; font-size: 19px; letter-spacing: .6px; color: var(--accent); }
     .glow-dot {
       width: 9px; height: 9px; border-radius: 50%;
@@ -56,7 +56,7 @@
       border: 1px solid var(--border); outline: none;
     }
     textarea.msg-box {
-      min-height: 60px; max-height: 170px; resize: vertical; line-height: 1.55;
+      min-height: 58px; max-height: 165px; resize: vertical; line-height: 1.55;
       border-radius: 14px; padding: 10px 13px; font-size: 15px;
     }
     button { border: none; font-weight: 800; cursor: pointer; position: relative; }
@@ -92,7 +92,24 @@
     .on-btn { background: var(--green); }
     .off-btn { background: var(--red); }
     audio { width: 100%; height: 34px; margin-top: 4px; }
-    video { width: 100%; max-height: 220px; border-radius: 10px; background: #000000; object-fit: cover; }
+    .video-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      background: #05080f;
+      border-radius: 12px;
+      padding: 6px;
+    }
+    video.call-9x16 {
+      width: auto;
+      max-width: 100%;
+      aspect-ratio: 9 / 16;
+      height: min(62vh, 520px);
+      max-height: min(62vh, 520px);
+      border-radius: 10px;
+      background: #000000;
+      object-fit: cover;
+    }
     .dock {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
       background: var(--surface); border-top: 1px solid var(--border); padding: 6px 10px;
@@ -119,6 +136,7 @@
       <span class="st" id="topPresence" style="display:none;"></span>
     </div>
     <div class="row">
+      <button type="button" class="sec mini" id="acctBtn" title="حسابي">👤 <span id="acctLabel">حسابي</span></button>
       <button type="button" class="sec mini" id="updIconBtn" title="تحديث">🔄<span class="upd-badge" id="updBadge">✓</span></button>
       <button type="button" class="sec mini" id="shareBtn" title="مشاركة">↗</button>
       <button type="button" class="sec mini" id="langBtn">EN</button>
@@ -130,7 +148,7 @@
   <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v9_state";
+    const KEY = "sanad_v10_state";
     const SUPPORT_NUMBER = "88888888";
 
     const TABS = [
@@ -208,6 +226,9 @@
       activeNum: "",
       presenceMode: "online",
       serverVerified88: new Set([SUPPORT_NUMBER]),
+      savedContacts: [{ code: SUPPORT_NUMBER, name: "الدعم والسنترال SANAD", online: true }],
+      newContactCode: "",
+      newContactName: "",
       peer88: "",
       dmDraft: "",
       rmDraft: "",
@@ -275,6 +296,7 @@
           telecomAccounts: S.telecomAccounts,
           myNums: S.myNums, activeNum: S.activeNum, presenceMode: S.presenceMode,
           verified: Array.from(S.serverVerified88),
+          savedContacts: S.savedContacts,
           peer88: S.peer88, msgs: S.msgs.slice(-200),
           closedRooms: S.closedRooms, activeClosedRoom: S.activeClosedRoom, unlockedRooms: S.unlockedRooms,
           groups: S.groups, channels: S.channels,
@@ -300,6 +322,7 @@
           }
           if (d.activeNum) S.activeNum = cleanSanadCode(d.activeNum) || String(d.activeNum);
           if (Array.isArray(d.verified)) S.serverVerified88 = new Set([SUPPORT_NUMBER, ...d.verified.map(cleanSanadCode)]);
+          if (Array.isArray(d.savedContacts) && d.savedContacts.length) S.savedContacts = d.savedContacts;
           if (d.peer88) S.peer88 = cleanSanadCode(d.peer88);
           if (Array.isArray(d.msgs)) S.msgs = d.msgs;
           if (Array.isArray(d.closedRooms) && d.closedRooms.length) S.closedRooms = d.closedRooms;
@@ -351,6 +374,13 @@
       const obj = getActiveNumObj();
       if (!S.activeNum || !obj) return false;
       return obj.role !== "receive_only";
+    }
+
+    function openAccountManager() {
+      S.tab = "set";
+      S.setSection = "cards";
+      save();
+      render();
     }
 
     function goActivateCard() {
@@ -451,6 +481,34 @@
       return true;
     }
 
+    async function saveContactInSanad(rawCode, rawName) {
+      const clean = cleanSanadCode(rawCode || S.newContactCode);
+      if (!isValid88Format(clean)) {
+        return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88 لحفظه في المنظومة", "Enter a valid 88 SANAD number to save"));
+      }
+      const nameClean = String(rawName || S.newContactName || "").trim() || clean;
+      await verifyOrRegisterPeer88(clean);
+      const idx = S.savedContacts.findIndex((c) => cleanSanadCode(c.code) === clean);
+      const entry = { code: clean, name: nameClean, online: true };
+      if (idx >= 0) S.savedContacts[idx] = { ...S.savedContacts[idx], ...entry };
+      else S.savedContacts.unshift(entry);
+      S.peer88 = clean;
+      S.newContactCode = "";
+      S.newContactName = "";
+      save();
+      render();
+      tip(tr(`تم حفظ ${clean} في دفتر المنظومة`, `Saved ${clean} in SANAD directory`));
+    }
+
+    function selectSavedPeer(code, goTab = "") {
+      const clean = cleanSanadCode(code);
+      if (!isValid88Format(clean)) return;
+      S.peer88 = clean;
+      if (goTab) S.tab = goTab;
+      save();
+      render();
+    }
+
     async function activateTelecomReceiveOnly() {
       const phoneClean = String(S.telecomPhone || "").replace(/[^\d+]/g, "").trim();
       const emailClean = String(S.telecomEmail || "").trim();
@@ -509,7 +567,12 @@
           const ct = await ctR.json();
           (ct.contacts || []).forEach((c) => {
             const code = cleanSanadCode(c?.sanadCode);
-            if (isValid88Format(code)) S.serverVerified88.add(code);
+            if (isValid88Format(code)) {
+              S.serverVerified88.add(code);
+              if (!S.savedContacts.some((x) => cleanSanadCode(x.code) === code)) {
+                S.savedContacts.push({ code, name: c.name || code, online: true });
+              }
+            }
           });
           updatedFromServer = true;
         }
@@ -581,7 +644,12 @@
           let p = null; try { p = JSON.parse(ev.data); } catch (_) { return; }
           if (p?.type === "contact_updated" && p.contact?.sanadCode) {
             const c = cleanSanadCode(p.contact.sanadCode);
-            if (isValid88Format(c)) S.serverVerified88.add(c);
+            if (isValid88Format(c)) {
+              S.serverVerified88.add(c);
+              if (!S.savedContacts.some((x) => cleanSanadCode(x.code) === c)) {
+                S.savedContacts.push({ code: c, name: p.contact.name || c, online: true });
+              }
+            }
             save(); render();
           } else if (p?.type === "new_message" && p.message?.id && !S.msgs.some((m) => String(m.id) === String(p.message.id))) {
             S.msgs.push({
@@ -627,30 +695,54 @@
         }
       } catch (_) {}
 
-      const vcf = `BEGIN:VCARD\r\nVERSION:3.0\r\nN:SANAD;${clean};;;\r\nFN:SANAD ${clean}\r\nTEL;TYPE=CELL,VOICE:${clean}\r\nNOTE:SANAD 88 Network\r\nEND:VCARD`;
+      const vcf = [
+        "BEGIN:VCARD",
+        "VERSION:3.0",
+        `N:SANAD;${clean};;;`,
+        `FN:SANAD ${clean}`,
+        `TEL;TYPE=CELL,VOICE:${clean}`,
+        "NOTE:SANAD 88 Network",
+        "END:VCARD"
+      ].join("\r\n");
+
       const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
+      const fileName = `SANAD_${clean}.vcf`;
+
+      try {
+        if (typeof File !== "undefined" && navigator.canShare) {
+          const vcfFile = new File([blob], fileName, { type: "text/vcard" });
+          if (navigator.canShare({ files: [vcfFile] })) {
+            await navigator.share({ files: [vcfFile], title: `SANAD ${clean}` });
+            return tip(tr(`تم إرسال بطاقة الاسم ${fileName} لجهات الاتصال`, `Shared contact card ${fileName}`));
+          }
+        }
+      } catch (_) {}
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = `SANAD_${clean}.vcf`; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1200);
-      tip(tr(`تم تنزيل بطاقة الأسماء SANAD_${clean}.vcf لحفظها مباشرة في الجوال`, `Downloaded SANAD_${clean}.vcf for phone contacts`));
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      tip(tr(`تم تجهيز بطاقة الاسم ${fileName}؛ افتحها لإضافتها إلى الأسماء`, `Saved ${fileName}; open it to add to Contacts`));
     }
 
     async function pickAndActivateFromPhoneContacts() {
       try {
         if (!navigator.contacts || typeof navigator.contacts.select !== "function") {
-          return tip(tr("اكتب رقم 88 في الخانة وسيتم تفعيله والتحقق منه تلقائياً", "Type the 88 number above and it will auto-verify"));
+          return tip(tr("اكتب رقم 88 أو اختره من قائمة الأسماء المحفوظة في المنظومة", "Type an 88 number or pick from SANAD contacts"));
         }
         const picked = await navigator.contacts.select(["tel", "name"], { multiple: false });
+        const rawName = picked?.[0]?.name?.[0] || "";
         const rawTel = picked?.[0]?.tel?.[0] || "";
         const clean = cleanSanadCode(rawTel);
         if (!isValid88Format(clean)) {
           return tip(tr("الرقم المختار من الأسماء ليس رقم SANAD يبدأ بـ 88", "Selected contact is not an 88 SANAD number"));
         }
-        S.peer88 = clean;
-        await verifyOrRegisterPeer88(clean);
-        save(); render();
-        tip(tr(`تم استيراد وتفعيل الرقم ${clean} من أسماء الجوال`, `Imported & verified ${clean} from phone contacts`));
+        await saveContactInSanad(clean, rawName || clean);
+        tip(tr(`تم استيراد وحفظ الرقم ${clean} في المنظومة`, `Imported & saved ${clean} in SANAD`));
       } catch (_) {}
     }
 
@@ -680,6 +772,19 @@
       tip(tr(`تم إنشاء وتفعيل الغرفة المغلقة ${code}`, `Created & activated closed room ${code}`));
     }
 
+    function isDirectMessageForMe(m, peerFilter) {
+      if (m.ch !== "dm") return false;
+      const me = cleanSanadCode(S.activeNum);
+      const from = cleanSanadCode(m.from);
+      const to = cleanSanadCode(m.to);
+      if (!me) return false;
+      const involvesMe = (from === me || to === me);
+      if (!involvesMe) return false;
+      if (!peerFilter) return true;
+      const other = from === me ? to : from;
+      return other === peerFilter;
+    }
+
     async function pushMessage(ch, text, audioUrl = "", attachName = "", attachUrl = "") {
       if (!S.activeNum || !canSendOrCall()) {
         goActivateCard();
@@ -692,9 +797,12 @@
       if (ch === "dm") {
         toClean = cleanSanadCode(S.peer88);
         if (!isValid88Format(toClean)) {
-          return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Enter a valid 88 SANAD number"));
+          return tip(tr("اختر أو أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Select or enter a valid 88 SANAD number"));
         }
         await verifyOrRegisterPeer88(toClean);
+        if (!S.savedContacts.some((c) => cleanSanadCode(c.code) === toClean)) {
+          S.savedContacts.unshift({ code: toClean, name: toClean, online: true });
+        }
         S.peer88 = toClean;
       } else if (ch === "room") {
         if (!isRoomUnlocked(S.activeClosedRoom)) {
@@ -716,7 +824,7 @@
       };
       S.msgs.push(msg); save(); render();
       post("/api/messages/send", {
-        id: msg.id, threadId: ch === "room" ? "closed_rooms" : "general",
+        id: msg.id, threadId: ch === "room" ? "closed_rooms" : "direct",
         senderId: S.activeNum, senderName: S.activeNum,
         recipientPhone: ch === "dm" ? toClean : undefined,
         text: msg.text, audioUrl: msg.audioUrl, attachName: msg.attachName
@@ -739,7 +847,7 @@
         return tip(tr("فعّل بطاقة SANAD أولاً لإرسال المرفقات", "Activate a SANAD card first to attach files"));
       }
       if (ch === "dm" && !isValid88Format(S.peer88)) {
-        return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Enter a valid 88 SANAD number"));
+        return tip(tr("اختر أو أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Select or enter a valid 88 SANAD number"));
       }
       S.attachTargetCh = ch;
       const fp = document.getElementById("filePick");
@@ -783,7 +891,7 @@
         return tip(tr("فعّل بطاقة SANAD أولاً لتسجيل الرسائل الصوتية", "Activate a SANAD card first for voice notes"));
       }
       if (ch === "dm" && !isValid88Format(S.peer88)) {
-        return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Enter a valid 88 SANAD number"));
+        return tip(tr("اختر أو أدخل رقم SANAD صحيحاً يبدأ بـ 88", "Select or enter a valid 88 SANAD number"));
       }
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
         return tip(tr("التسجيل الصوتي غير مدعوم في هذا المتصفح", "Voice recording not supported"));
@@ -837,7 +945,7 @@
       const target = mode === "direct" ? cleanSanadCode(rawTarget) : rawTarget;
       if (mode === "direct") {
         if (!isValid88Format(target)) {
-          return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88 للاتصال", "Enter a valid 88 SANAD number to call"));
+          return tip(tr("اختر أو أدخل رقم SANAD صحيحاً يبدأ بـ 88 للاتصال", "Select or enter a valid 88 SANAD number to call"));
         }
         await verifyOrRegisterPeer88(target);
         S.peer88 = target;
@@ -949,6 +1057,26 @@
       advanceRadioLoop();
     }
 
+    function renderSavedContactsBar(goTab) {
+      return `
+        <div class="box" style="display:flex;flex-direction:column;gap:6px;">
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted" style="font-weight:700;">${esc(tr("دفتر أرقام المنظومة (احفظ الرقم مرة واحدة وراسل أو اتصل مباشرة):", "SANAD Saved Numbers (save once, message or call directly):"))}</span>
+          </div>
+          <div class="row">
+            <input type="text" value="${esc(S.newContactCode)}" oninput="S.newContactCode=cleanSanadCode(this.value);" placeholder="${esc(tr("رقم 88 جديد", "New 88 number"))}" style="flex:1;" />
+            <input type="text" value="${esc(S.newContactName)}" oninput="S.newContactName=this.value;" placeholder="${esc(tr("الاسم (اختياري)", "Name (optional)"))}" style="flex:1;" />
+            <button type="button" class="pri mini" onclick="saveContactInSanad(S.newContactCode, S.newContactName)">${esc(tr("حفظ بالمنظومة", "Save"))}</button>
+          </div>
+          <div class="row">${S.savedContacts.map((c) => {
+            const clean = cleanSanadCode(c.code);
+            const active = cleanSanadCode(S.peer88) === clean;
+            const statusDot = S.serverVerified88.has(clean) ? "🟢" : "⚪";
+            return `<button type="button" class="${active ? "pri" : "sec"} mini" onclick="selectSavedPeer(${jsStr(clean)}, ${jsStr(goTab)})">${statusDot} ${esc(c.name && c.name !== clean ? `${c.name} (${clean})` : clean)}</button>`;
+          }).join("")}</div>
+        </div>`;
+    }
+
     function renderMsgList(list, emptyText) {
       if (!list.length) return `<div class="muted">${esc(emptyText)}</div>`;
       const sorted = [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
@@ -982,6 +1110,9 @@
 
         const glow = document.getElementById("brandGlow");
         if (glow) glow.classList.toggle("live", Boolean(S.radioOn || (S.activeNum && S.wsOn && S.presenceMode === "online")));
+
+        const acctLabel = document.getElementById("acctLabel");
+        if (acctLabel) acctLabel.textContent = tr("حسابي", "My Account");
 
         const numEl = document.getElementById("topNum");
         const prEl = document.getElementById("topPresence");
@@ -1026,21 +1157,22 @@
 
         if (S.tab === "msg") {
           const cleanPeer = cleanSanadCode(S.peer88);
-          const list = S.msgs.filter((m) => m.ch === "dm" && (!cleanPeer || cleanSanadCode(m.to) === cleanPeer || cleanSanadCode(m.from) === cleanPeer));
-          const activeOk = isValid88Format(cleanPeer);
+          const list = S.msgs.filter((m) => isDirectMessageForMe(m, cleanPeer));
+          const peerOnline = cleanPeer && S.serverVerified88.has(cleanPeer);
           v.innerHTML = `
             <div class="card">
               ${renderActivationNotice()}
+              ${renderSavedContactsBar("msg")}
               <div class="row">
-                <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=cleanSanadCode(this.value);save();renderTop();" onblur="if(isValid88Format(S.peer88)){verifyOrRegisterPeer88(S.peer88).then(()=>render());}" placeholder="${esc(tr("أدخل رقم 88 المفعّل", "Enter 88 SANAD number"))}" style="flex:1;" />
+                <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=cleanSanadCode(this.value);save();renderTop();" onblur="if(isValid88Format(S.peer88)){verifyOrRegisterPeer88(S.peer88).then(()=>render());}" placeholder="${esc(tr("أدخل أو اختر رقم 88 للمراسلة الخاصة", "Enter or select 88 number for direct chat"))}" style="flex:1;" />
                 <button type="button" class="sec" onclick="pickAndActivateFromPhoneContacts()">${esc(tr("من الأسماء", "Contacts"))}</button>
                 <button type="button" class="sec" onclick="startCall('direct','audio')" title="${esc(tr("اتصال صوتي", "Voice Call"))}">📞</button>
                 <button type="button" class="sec" onclick="startCall('direct','video')" title="${esc(tr("اتصال فيديو", "Video Call"))}">📹</button>
               </div>
-              <div class="muted">${esc(cleanPeer ? (activeOk ? tr("رقم SANAD جاهز ومفعّل للمراسلة والاتصال", "SANAD number verified & ready") : tr("أدخل رقماً يبدأ بـ 88", "Number must start with 88")) : tr("أدخل رقم 88 أو اختره من أسماء الجوال", "Enter 88 number or pick from phone contacts"))}</div>
-              <div class="list">${renderMsgList(list, tr("لا توجد رسائل", "No messages"))}</div>
+              <div class="muted">${esc(cleanPeer ? (isValid88Format(cleanPeer) ? (peerOnline ? tr(`محادثة خاصة مع ${cleanPeer} (مفعّل في المنظومة)`, `Direct chat with ${cleanPeer} (verified)`) : tr(`محادثة خاصة مع ${cleanPeer}`, `Direct chat with ${cleanPeer}`)) : tr("أدخل رقماً يبدأ بـ 88", "Number must start with 88")) : tr("اختر رقماً محفوظاً أو أدخل رقم 88 لبدء مراسلة خاصة بينكما فقط", "Select a saved number or enter 88 for a private 1-to-1 chat"))}</div>
+              <div class="list">${renderMsgList(list, tr("لا توجد رسائل خاصة في هذا السجل بعد", "No direct messages in this chat yet"))}</div>
               <div style="display:flex;flex-direction:column;gap:8px;">
-                <textarea id="dmInp" class="msg-box" oninput="S.dmDraft=this.value;" placeholder="${esc(tr("اكتب رسالتك هنا وراجعها بحرية...", "Write and review your message here..."))}">${esc(S.dmDraft)}</textarea>
+                <textarea id="dmInp" class="msg-box" oninput="S.dmDraft=this.value;" placeholder="${esc(tr("اكتب رسالتك الخاصة هنا وراجعها قبل الإرسال...", "Write and review your private message here..."))}">${esc(S.dmDraft)}</textarea>
                 <div class="row" style="justify-content:space-between;">
                   <div class="row">
                     <button type="button" class="sec" onclick="triggerAttach('dm')" title="${esc(tr("إرفاق", "Attach"))}">📎</button>
@@ -1058,6 +1190,7 @@
           v.innerHTML = `
             <div class="card">
               ${renderActivationNotice()}
+              ${renderSavedContactsBar("call")}
               <div class="row">
                 <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=cleanSanadCode(this.value);save();" placeholder="${esc(tr("رقم 88 للاتصال", "88 target number"))}" style="flex:1;" />
                 <button type="button" class="sec" onclick="pickAndActivateFromPhoneContacts()">${esc(tr("من الأسماء", "Contacts"))}</button>
@@ -1076,7 +1209,7 @@
                     <button type="button" class="err mini" onclick="endCall()">${esc(tr("إنهاء", "End"))}</button>
                   </div>
                 </div>
-                ${showVideo ? `<video id="callVideoEl" autoplay playsinline muted></video>` : ""}
+                ${showVideo ? `<div class="video-stage"><video id="callVideoEl" class="call-9x16" autoplay playsinline muted></video></div>` : ""}
               </div>` : ""}
             </div>`;
           if (showVideo && stream) attachMediaStream(stream, true);
@@ -1118,6 +1251,10 @@
 
         if (S.setSection === "cards") {
           sectionHtml = `
+            <div class="box" style="display:flex;flex-direction:column;gap:6px;">
+              <strong>${esc(tr("إدارة الحساب والأرقام (حسابي)", "Account & Line Management (My Account)"))}</strong>
+              <div class="muted">${esc(tr("اختر أي رقم من أرقامك لتشغيله فوراً أو التبديل بينها، وتحكم بحالة ظهورك (متصل / مخفي / غير متصل).", "Switch between your lines or toggle your online/hidden/offline presence anytime."))}</div>
+            </div>
             <button type="button" class="sub-toggle" onclick="S.subOpen=!S.subOpen;render();">
               <span>${esc(tr("تفعيل الاشتراك وإصدار البطاقة", "Activate Subscription & Issue Card"))}</span>
               <span>${S.subOpen ? "▲" : "▼"}</span>
@@ -1222,9 +1359,9 @@
           sectionHtml = `
             <div class="box" style="display:flex;flex-direction:column;gap:8px;">
               <strong>${esc(tr("النشرة الإرشادية الكاملة — SANAD", "Complete Prescribing & Usage Guide — SANAD"))}</strong>
-              <div class="muted">${esc(tr("1. تفعيل الاشتراك وحفظ الأرقام: افتح قسم «تفعيل الاشتراك» لاختيار فئة البطاقة واستلام الكود على البريد، ثم احفظ الرقم في الجوال أو استورده بزر «من الأسماء».", "1. Subscription & Phone Contacts: Open 'Activate Subscription' to pick a card tier, receive your email code, save to phone contacts, or import via 'Contacts'."))}</div>
-              <div class="muted">${esc(tr("2. أرقام شركات الاتصالات: تُفعّل كحساب استقبال فقط ليصله التفعيل بالبريد ويستقبل داخل القنوات والمجموعات.", "2. Carrier Numbers: Activated in receive-only mode with email verification for channels and groups."))}</div>
-              <div class="muted">${esc(tr("3. الغرف المغلقة: تعمل بكود غرفة ورمز دخول سري لحماية خصوصية الأعضاء والمحادثات.", "3. Closed Rooms: Protected by room code and passkey for members and messages."))}</div>
+              <div class="muted">${esc(tr("1. المراسلة والاتصال: تُحفظ الأرقام داخل المنظومة للوصول السريع، وتصل الرسائل المباشرة بين المرسل والمستهدف فقط، بينما تُخصّص الغرف المغلقة للأعضاء برمز دخول.", "1. Messaging & Calls: Save numbers inside SANAD for quick access; direct messages stay strictly between sender and recipient, while closed rooms use a passkey."))}</div>
+              <div class="muted">${esc(tr("2. حفظ الأسماء في الجوال: يُصدّر الرقم بصيغة بطاقة الاسم (.vcf) المتوافقة مع أندرويد وآيفون ليُضاف مباشرة في الأسماء.", "2. Phone Contacts: Exports a standard (.vcf) contact card compatible with Android and iPhone."))}</div>
+              <div class="muted">${esc(tr("3. إدارة الحسابات والأرقام: عبر زر «حسابي» أو تبويب «الأرقام والاشتراك» للتبديل بين أرقامك وتحديد حالة الاتصال.", "3. Account Management: Use 'My Account' or 'Numbers & Plan' to switch lines and set presence."))}</div>
               <div class="muted">${esc(tr("4. راديو سَنَد والدعم والسنترال: يعمل راديو سَنَد بحلقة متكررة تلقائية والرقم 88888888 مخصص للدعم والسنترال.", "4. SANAD Radio, Support & PBX: SANAD Radio streams in a continuous loop; 88888888 serves customer care and PBX."))}</div>
             </div>`;
         }
@@ -1232,7 +1369,7 @@
         v.innerHTML = `
           <div class="card">
             <div class="grid2">
-              <button type="button" class="${S.setSection==="cards"?"pri":"sec"}" onclick="S.setSection='cards';render();">${esc(tr("الأرقام والاشتراك", "Numbers & Plan"))}</button>
+              <button type="button" class="${S.setSection==="cards"?"pri":"sec"}" onclick="S.setSection='cards';render();">${esc(tr("حسابي والأرقام", "My Account & Lines"))}</button>
               <button type="button" class="${S.setSection==="telecom"?"pri":"sec"}" onclick="S.setSection='telecom';render();">${esc(tr("أرقام الاتصالات", "Carrier Lines"))}</button>
               <button type="button" class="${S.setSection==="rooms"?"pri":"sec"}" onclick="S.setSection='rooms';render();">${esc(tr("الغرف المغلقة", "Closed Rooms"))}</button>
               <button type="button" class="${S.setSection==="groups"?"pri":"sec"}" onclick="S.setSection='groups';render();">${esc(tr("المجموعات", "Groups"))}</button>
@@ -1265,6 +1402,8 @@
         v.innerHTML = `<div class="card"><div class="muted">${esc(tr("جاري إعادة تهيئة الواجهة...", "Reinitializing UI..."))}</div><button type="button" class="pri" onclick="localStorage.removeItem(KEY);location.reload();">${esc(tr("إعادة تحميل نظيفة", "Clean Reload"))}</button></div>`;
       }
     }
+
+    document.getElementById("acctBtn").onclick = () => openAccountManager();
 
     document.getElementById("filePick").onchange = (ev) => {
       const f = ev.target?.files?.[0];

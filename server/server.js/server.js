@@ -1,6 +1,8 @@
 /**
- * SANAD Server — منظومة سَنَد (Node.js + Express + WebSocket)
- * متوافق بالكامل مع index.html (sanad_v13_state)
+ * SANAD Server — منظومة سَنَد (خادم منضبط ومفصول المسارات)
+ * - واجهة العملاء: / و /client (معزولة عن واجهة الاستوديو)
+ * - استوديو سَنَد: /studio (مفصول مسارياً)
+ * - إرسال OTP حقيقي عبر SMTP + مزامنة فورية عبر WebSocket
  */
 
 const fs = require("fs");
@@ -18,7 +20,10 @@ try {
 }
 
 const PORT = Number(process.env.PORT || 3000);
-const DATA_FILE = path.join(__dirname, "sanad-store.json");
+const APP_DIR = __dirname;
+const STUDIO_WEB_DIR = path.resolve(APP_DIR, "../studio-web");
+const STORE_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : APP_DIR;
+const DATA_FILE = path.join(STORE_DIR, "sanad-store.json");
 const SUPPORT_NUMBER = "88888888";
 
 const DEFAULT_RADIO = {
@@ -56,6 +61,7 @@ function createInitialStore() {
 function loadStore() {
   const init = createInitialStore();
   try {
+    fs.mkdirSync(STORE_DIR, { recursive: true });
     if (!fs.existsSync(DATA_FILE)) {
       saveStore(init);
       return init;
@@ -86,13 +92,16 @@ function loadStore() {
 
 function saveStore(store) {
   try {
+    fs.mkdirSync(STORE_DIR, { recursive: true });
     const safeCopy = {
       contacts: Array.isArray(store.contacts) ? store.contacts.slice(-500) : [],
       messages: Array.isArray(store.messages) ? store.messages.slice(-1000) : [],
       radio: store.radio || createInitialStore().radio,
       otpChallenges: store.otpChallenges || {}
     };
-    fs.writeFileSync(DATA_FILE, JSON.stringify(safeCopy, null, 2), "utf8");
+    const tmpFile = `${DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(safeCopy, null, 2), "utf8");
+    fs.renameSync(tmpFile, DATA_FILE);
   } catch (err) {
     console.error("Failed to save store:", err.message);
   }
@@ -115,9 +124,9 @@ function hashCode(code, salt) {
 
 function getMailTransport() {
   if (!nodemailer) return null;
-  const host = process.env.SMTP_HOST;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const host = String(process.env.SMTP_HOST || "").trim();
+  const user = String(process.env.SMTP_USER || "").trim();
+  const pass = String(process.env.SMTP_PASS || "").trim();
   const port = Number(process.env.SMTP_PORT || 587);
   if (!host || !user || !pass) return null;
   return nodemailer.createTransport({
@@ -130,9 +139,9 @@ function getMailTransport() {
 
 async function dispatchOtpEmail(toEmail, code, name) {
   const transport = getMailTransport();
-  const fromAddr = process.env.SMTP_FROM || process.env.SMTP_USER || "no-reply@sanad.local";
+  const fromAddr = String(process.env.SMTP_FROM || process.env.SMTP_USER || "").trim();
 
-  if (!transport) {
+  if (!transport || !fromAddr) {
     return { sent: false, reason: "SMTP_NOT_CONFIGURED" };
   }
 
@@ -153,6 +162,26 @@ async function dispatchOtpEmail(toEmail, code, name) {
   return { sent: true };
 }
 
+function resolveClientHtml() {
+  const candidates = [
+    path.join(APP_DIR, "index.html"),
+    path.join(APP_DIR, "client.html"),
+    path.join(process.cwd(), "index.html"),
+    path.join(process.cwd(), "client.html")
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || "";
+}
+
+function resolveStudioHtml() {
+  const candidates = [
+    path.join(STUDIO_WEB_DIR, "studio.html"),
+    path.join(STUDIO_WEB_DIR, "studio-v28-index.html"),
+    path.join(STUDIO_WEB_DIR, "index.html"),
+    path.join(APP_DIR, "studio.html")
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || "";
+}
+
 const store = loadStore();
 const app = express();
 app.use(express.json({ limit: "10mb" }));
@@ -165,11 +194,22 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(__dirname));
-app.get("/", (req, res) => {
-  const indexPath = path.join(__dirname, "index.html");
-  if (fs.existsSync(indexPath)) return res.sendFile(indexPath);
-  res.status(200).send("SANAD Server is running.");
+// عزل استوديو سَنَد في مسار مستقل /studio
+if (fs.existsSync(STUDIO_WEB_DIR)) {
+  app.use("/studio", express.static(STUDIO_WEB_DIR, { index: false }));
+}
+app.get(["/studio", "/studio/"], (req, res) => {
+  const studioHtml = resolveStudioHtml();
+  if (studioHtml) return res.sendFile(studioHtml);
+  res.status(404).send("SANAD Studio interface not found.");
+});
+
+// خدمة ملفات واجهة العملاء الثابتة بدون استبدال المسار الجذري بملفات الاستوديو
+app.use(express.static(APP_DIR, { index: false }));
+app.get(["/", "/client", "/client.html", "/index.html"], (req, res) => {
+  const htmlPath = resolveClientHtml();
+  if (htmlPath) return res.sendFile(htmlPath);
+  res.status(200).send("SANAD Client Server is running.");
 });
 
 const server = http.createServer(app);

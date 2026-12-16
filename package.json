@@ -1,12 +1,18 @@
 {
-  "name": "sanad-server",
-  "version": "1.0.0",
-  "private": true,
+  "name": "sanad-platform",
+  "version": "13.0.0",
+  "description": "SANAD Unified Communications Platform & Studio Server",
+  "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
+    "express": "^4.21.1",
+    "nodemailer": "^6.9.16",
     "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }

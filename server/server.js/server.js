@@ -1,6 +1,6 @@
 /**
  * SANAD Server — منظومة سَنَد (Node.js + Express + WebSocket)
- * متوافق مع index.html (SANAD — منظومة سَنَد)
+ * متوافق بالكامل مع index.html (sanad_v13_state)
  */
 
 const fs = require("fs");
@@ -25,10 +25,10 @@ const DEFAULT_RADIO = {
   live: true,
   activeIndex: 0,
   tracks: [
-    { id: "t1", title: "راديو سَنَد — البث المباشر", url: "/radio/track-01.mp3" },
-    { id: "t2", title: "راديو سَنَد — البث المباشر", url: "/radio/track-02.mp3" },
-    { id: "t3", title: "راديو سَنَد — البث المباشر", url: "/radio/track-03.mp3" },
-    { id: "t4", title: "راديو سَنَد — البث المباشر", url: "/radio/track-04.mp3" }
+    { id: "t1", title: "راديو سَنَد — البث المباشر", url: "/radio/track-01.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-01.mp3" },
+    { id: "t2", title: "راديو سَنَد — البث المباشر", url: "/radio/track-02.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-02.mp3" },
+    { id: "t3", title: "راديو سَنَد — البث المباشر", url: "/radio/track-03.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-03.mp3" },
+    { id: "t4", title: "راديو سَنَد — البث المباشر", url: "/radio/track-04.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-04.mp3" }
   ]
 };
 
@@ -72,7 +72,8 @@ function loadStore() {
               tracks: raw.radio.tracks.map((t, i) => ({
                 id: String(t.id || `t${i + 1}`),
                 title: String(t.title || "راديو سَنَد — البث المباشر"),
-                url: String(t.url || DEFAULT_RADIO.tracks[i % DEFAULT_RADIO.tracks.length].url)
+                url: String(t.url || DEFAULT_RADIO.tracks[i % DEFAULT_RADIO.tracks.length].url),
+                fallbackUrl: String(t.fallbackUrl || DEFAULT_RADIO.tracks[i % DEFAULT_RADIO.tracks.length].fallbackUrl || "")
               }))
             }
           : init.radio,
@@ -231,7 +232,6 @@ app.post("/api/otp/request", async (req, res) => {
   const salt = crypto.randomBytes(8).toString("hex");
   const expiresAt = Date.now() + 10 * 60 * 1000;
 
-  // تنظيف التحديات المنتهية لتخفيف حجم الملف
   Object.keys(store.otpChallenges).forEach((k) => {
     if (Number(store.otpChallenges[k]?.expiresAt || 0) < Date.now()) {
       delete store.otpChallenges[k];

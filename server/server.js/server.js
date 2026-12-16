@@ -1,6 +1,6 @@
 /**
  * SANAD Server — منظومة سَنَد (Node.js + Express + WebSocket)
- * يدعم: التحقق بالبريد (OTP)، البطاقات والأرقام (88...)، الرسائل والغرف، إشارات المكالمات، الراديو، والذكاء الاصطناعي.
+ * متوافق مع index.html (SANAD — منظومة سَنَد)
  */
 
 const fs = require("fs");
@@ -44,28 +44,42 @@ function createInitialStore() {
       }
     ],
     messages: [],
-    radio: { ...DEFAULT_RADIO },
+    radio: {
+      live: DEFAULT_RADIO.live,
+      activeIndex: DEFAULT_RADIO.activeIndex,
+      tracks: DEFAULT_RADIO.tracks.map((t) => ({ ...t }))
+    },
     otpChallenges: {}
   };
 }
 
 function loadStore() {
+  const init = createInitialStore();
   try {
     if (!fs.existsSync(DATA_FILE)) {
-      const init = createInitialStore();
       saveStore(init);
       return init;
     }
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
-    const init = createInitialStore();
     return {
       contacts: Array.isArray(raw?.contacts) && raw.contacts.length ? raw.contacts : init.contacts,
       messages: Array.isArray(raw?.messages) ? raw.messages : [],
-      radio: raw?.radio && Array.isArray(raw.radio.tracks) && raw.radio.tracks.length ? raw.radio : init.radio,
+      radio:
+        raw?.radio && Array.isArray(raw.radio.tracks) && raw.radio.tracks.length
+          ? {
+              live: typeof raw.radio.live === "boolean" ? raw.radio.live : true,
+              activeIndex: Number.isFinite(Number(raw.radio.activeIndex)) ? Number(raw.radio.activeIndex) : 0,
+              tracks: raw.radio.tracks.map((t, i) => ({
+                id: String(t.id || `t${i + 1}`),
+                title: String(t.title || "راديو سَنَد — البث المباشر"),
+                url: String(t.url || DEFAULT_RADIO.tracks[i % DEFAULT_RADIO.tracks.length].url)
+              }))
+            }
+          : init.radio,
       otpChallenges: raw?.otpChallenges && typeof raw.otpChallenges === "object" ? raw.otpChallenges : {}
     };
   } catch (_) {
-    return createInitialStore();
+    return init;
   }
 }
 
@@ -74,7 +88,7 @@ function saveStore(store) {
     const safeCopy = {
       contacts: Array.isArray(store.contacts) ? store.contacts.slice(-500) : [],
       messages: Array.isArray(store.messages) ? store.messages.slice(-1000) : [],
-      radio: store.radio || DEFAULT_RADIO,
+      radio: store.radio || createInitialStore().radio,
       otpChallenges: store.otpChallenges || {}
     };
     fs.writeFileSync(DATA_FILE, JSON.stringify(safeCopy, null, 2), "utf8");
@@ -118,12 +132,7 @@ async function dispatchOtpEmail(toEmail, code, name) {
   const fromAddr = process.env.SMTP_FROM || process.env.SMTP_USER || "no-reply@sanad.local";
 
   if (!transport) {
-    // في حال عدم ضبط متغيرات SMTP على الخادم بعد: نُرجع إشعاراً واضحاً دون ادعاء إرسال بريد حقيقي
-    return {
-      sent: false,
-      reason: "SMTP_NOT_CONFIGURED",
-      devHint: process.env.ALLOW_DEV_OTP_LOG === "true" ? code : undefined
-    };
+    return { sent: false, reason: "SMTP_NOT_CONFIGURED" };
   }
 
   await transport.sendMail({
@@ -145,9 +154,8 @@ async function dispatchOtpEmail(toEmail, code, name) {
 
 const store = loadStore();
 const app = express();
-app.use(express.json({ limit: "8mb" }));
+app.use(express.json({ limit: "10mb" }));
 
-// السماح بـ CORS عند استخدام خادم احتياطي خارجي
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
@@ -156,7 +164,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// خدمة الملفات الثابتة (مثل index.html ومقاطع /radio/*.mp3)
 app.use(express.static(__dirname));
 app.get("/", (req, res) => {
   const indexPath = path.join(__dirname, "index.html");
@@ -178,6 +185,8 @@ function broadcastWs(payload) {
 
 wss.on("connection", (ws) => {
   ws.sanadId = "";
+  ws.presenceMode = "online";
+
   ws.on("message", (buf) => {
     let msg = null;
     try { msg = JSON.parse(String(buf)); } catch (_) { return; }
@@ -190,6 +199,7 @@ wss.on("connection", (ws) => {
 
     if (msg.type === "register_sanad") {
       ws.sanadId = cleanSanadCode(msg.sanadId || "");
+      ws.presenceMode = ["online", "hidden", "offline"].includes(msg.mode) ? msg.mode : "online";
       return;
     }
 
@@ -206,10 +216,12 @@ wss.on("connection", (ws) => {
   });
 });
 
-// 1) طلب إرسال كود تحقق إلى البريد الإلكتروني
+// 1) طلب إرسال كود تحقق عبر البريد الإلكتروني
 app.post("/api/otp/request", async (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const name = String(req.body?.name || "").trim();
+  const tier = String(req.body?.tier || "TIER_10_VIP").trim();
+
   if (!email || !email.includes("@") || !email.includes(".")) {
     return res.status(400).json({ ok: false, error: "INVALID_EMAIL" });
   }
@@ -219,8 +231,17 @@ app.post("/api/otp/request", async (req, res) => {
   const salt = crypto.randomBytes(8).toString("hex");
   const expiresAt = Date.now() + 10 * 60 * 1000;
 
+  // تنظيف التحديات المنتهية لتخفيف حجم الملف
+  Object.keys(store.otpChallenges).forEach((k) => {
+    if (Number(store.otpChallenges[k]?.expiresAt || 0) < Date.now()) {
+      delete store.otpChallenges[k];
+    }
+  });
+
   store.otpChallenges[challengeId] = {
     email,
+    name,
+    tier,
     salt,
     hash: hashCode(code, salt),
     expiresAt,
@@ -234,33 +255,33 @@ app.post("/api/otp/request", async (req, res) => {
       return res.status(503).json({
         ok: false,
         error: mailResult.reason,
-        message: "خدمة البريد الإلكتروني غير مفعّلة على الخادم بعد (SMTP_HOST / SMTP_USER / SMTP_PASS)."
+        message: "SMTP mail service is not configured on the server."
       });
     }
     return res.json({ ok: true, challengeId, expiresAt });
   } catch (err) {
-    console.error("OTP send error:", err.message);
+    console.error("OTP dispatch error:", err.message);
     return res.status(500).json({ ok: false, error: "MAIL_DISPATCH_FAILED" });
   }
 });
 
-// 2) التحقق من الكود الذي أدخله المستخدم من بريده
+// 2) تأكيد كود التحقق المرسل للبريد
 app.post("/api/otp/verify", (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const code = String(req.body?.code || "").trim();
   const challengeId = String(req.body?.challengeId || "").trim();
 
-  if (!email || !code) {
+  if (!email || !code || !challengeId) {
     return res.status(400).json({ ok: false, verified: false, error: "MISSING_FIELDS" });
   }
 
-  const entry = challengeId ? store.otpChallenges[challengeId] : null;
+  const entry = store.otpChallenges[challengeId];
   if (!entry || entry.email !== email || Date.now() > Number(entry.expiresAt || 0)) {
     return res.status(400).json({ ok: false, verified: false, error: "INVALID_OR_EXPIRED_OTP" });
   }
 
-  const valid = hashCode(code, entry.salt) === entry.hash;
-  if (!valid) {
+  const verified = hashCode(code, entry.salt) === entry.hash;
+  if (!verified) {
     return res.status(400).json({ ok: false, verified: false, error: "WRONG_CODE" });
   }
 
@@ -269,7 +290,7 @@ app.post("/api/otp/verify", (req, res) => {
   return res.json({ ok: true, verified: true });
 });
 
-// 3) جهات الاتصال والبطاقات الموثّقة (88...)
+// 3) البطاقات وجهات الاتصال (88...)
 app.get("/api/contacts", (req, res) => {
   res.json({ ok: true, contacts: store.contacts });
 });
@@ -290,13 +311,17 @@ app.post("/api/contacts/upsert", (req, res) => {
   }
 
   const name = String(req.body?.name || code).trim();
+  const country = String(req.body?.country || "").trim();
+  const email = String(req.body?.email || "").trim().toLowerCase();
   const tier = String(req.body?.tier || "TIER_2_5").trim();
-  const source = String(req.body?.source || "sanad_88").trim();
+  const source = String(req.body?.source || "sanad_card_88").trim();
 
   const idx = store.contacts.findIndex((c) => cleanSanadCode(c.sanadCode) === code);
   const contactObj = {
     sanadCode: code,
     name,
+    country,
+    email,
     tier,
     source,
     updatedAt: new Date().toISOString()
@@ -320,6 +345,7 @@ app.get("/api/state", (req, res) => {
     }
     return true;
   });
+
   res.json({
     ok: true,
     messages: visibleMessages.slice(-250),
@@ -330,7 +356,7 @@ app.get("/api/state", (req, res) => {
 app.post("/api/messages/send", (req, res) => {
   const b = req.body || {};
   const msg = {
-    id: String(b.id || ("m-" + Date.now())),
+    id: String(b.id || ("m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6))),
     threadId: String(b.threadId || "direct"),
     roomCode: String(b.roomCode || ""),
     senderId: cleanSanadCode(b.senderId || ""),
@@ -348,7 +374,7 @@ app.post("/api/messages/send", (req, res) => {
   res.json({ ok: true, message: msg });
 });
 
-// 5) إشارات المكالمات
+// 5) إشارات المكالمات والبث المباشر
 app.post("/api/calls/signal", (req, res) => {
   const signal = req.body || {};
   broadcastWs({ type: "call_signal", signal });
@@ -376,9 +402,11 @@ app.post("/api/radio/state", (req, res) => {
   res.json({ ok: true, radio: store.radio });
 });
 
-// 7) مساعد الذكاء الاصطناعي (عبر Gemini API عند ضبط GEMINI_API_KEY)
+// 7) مساعد الذكاء الاصطناعي
 app.post("/api/ai/chat", async (req, res) => {
   const prompt = String(req.body?.prompt || "").trim();
+  const lang = req.body?.lang === "en" ? "en" : "ar";
+
   if (!prompt) {
     return res.status(400).json({ ok: false, error: "EMPTY_PROMPT" });
   }
@@ -387,7 +415,10 @@ app.post("/api/ai/chat", async (req, res) => {
   if (!apiKey || typeof fetch !== "function") {
     return res.json({
       ok: true,
-      reply: "تم استلام سؤالك. لضبط الردود الفورية من الذكاء الاصطناعي، أضف المتغير GEMINI_API_KEY في إعدادات بيئة الخادم."
+      reply:
+        lang === "en"
+          ? "Request received. Set GEMINI_API_KEY on the server environment to enable live AI replies."
+          : "تم استلام سؤالك. لضبط الردود الفورية من الذكاء الاصطناعي، أضف المتغير GEMINI_API_KEY في إعدادات بيئة الخادم."
     });
   }
 
@@ -401,7 +432,14 @@ app.post("/api/ai/chat", async (req, res) => {
         contents: [
           {
             role: "user",
-            parts: [{ text: `أنت مساعد منظومة سَنَد (SANAD). أجب بوضوح ودقة وباللغة نفسها للسؤال:\n${prompt}` }]
+            parts: [
+              {
+                text:
+                  lang === "en"
+                    ? `You are the SANAD (منظومة سَنَد) assistant. Reply clearly and concisely:\n${prompt}`
+                    : `أنت مساعد منظومة سَنَد (SANAD). أجب بوضوح ودقة:\n${prompt}`
+              }
+            ]
           }
         ]
       })
@@ -410,14 +448,19 @@ app.post("/api/ai/chat", async (req, res) => {
     const data = await r.json().catch(() => null);
     const replyText =
       data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
-      "تعذر استخراج رد نصي من نموذج الذكاء الاصطناعي حالياً.";
+      (lang === "en"
+        ? "Could not extract a response from the AI model right now."
+        : "تعذر استخراج رد نصي من نموذج الذكاء الاصطناعي حالياً.");
 
     return res.json({ ok: true, reply: replyText });
   } catch (err) {
     console.error("AI chat error:", err.message);
     return res.json({
       ok: true,
-      reply: "حدث تعثر مؤقت أثناء الاتصال بخدمة الذكاء الاصطناعي؛ يرجى المحاولة مرة أخرى."
+      reply:
+        lang === "en"
+          ? "Temporary error connecting to the AI service; please try again."
+          : "حدث تعثر مؤقت أثناء الاتصال بخدمة الذكاء الاصطناعي؛ يرجى المحاولة مرة أخرى."
     });
   }
 });

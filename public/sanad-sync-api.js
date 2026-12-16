@@ -1,12 +1,16 @@
 function attachSanadSyncApi() {
   'use strict';
 
-  if (window.SanadSyncApi) return window.SanadSyncApi;
+  if (typeof window !== 'undefined' && window.SanadSyncApi) {
+    return window.SanadSyncApi;
+  }
 
   const SESSION_STORAGE_KEY = 'sanad_client_session_v199';
   const ACTIVE_SESSION_FALLBACK_KEY = 'sanad_active_session';
   const LEGACY_ACC_KEY = 'sanad_v20_acc';
+  const V15_STATE_KEY = 'sanad_v15_state';
   const DEFAULT_TIMEOUT_MS = 8000;
+  const DEFAULT_API_BASES = ['', 'https://my-server-t0s5.onrender.com'];
 
   function toAsciiDigits(input) {
     return String(input || '')
@@ -15,7 +19,7 @@ function attachSanadSyncApi() {
   }
 
   function normalizeCode(code) {
-    return toAsciiDigits(code).replace(/\D/g, '').slice(0, 8).trim();
+    return toAsciiDigits(code).replace(/\D/g, '').slice(0, 14).trim();
   }
 
   function normalizeCardDigits(cardNumber) {
@@ -24,6 +28,10 @@ function attachSanadSyncApi() {
 
   function sanitizeCardDisplay(cardNumber) {
     return toAsciiDigits(cardNumber).trim().toUpperCase();
+  }
+
+  function isValid88Code(value) {
+    return /^88\d{4,12}$/.test(normalizeCardDigits(value));
   }
 
   function safeParseJson(raw) {
@@ -36,12 +44,20 @@ function attachSanadSyncApi() {
     }
   }
 
+  function getStorage() {
+    try {
+      if (typeof localStorage !== 'undefined') return localStorage;
+    } catch (_) {}
+    return null;
+  }
+
   function buildBaseSession() {
     return {
       activated: false,
       subscriberName: 'مشترك سند',
       cardNumber: '',
       cardDigits: '',
+      sanadCode: '',
       protocolCode: '',
       code: '',
       tier: 'TIER_1',
@@ -56,26 +72,23 @@ function attachSanadSyncApi() {
   }
 
   function loadSession() {
+    const store = getStorage();
     const base = buildBaseSession();
     let primary = null;
     let secondary = null;
     let legacy = null;
+    let v15 = null;
 
-    try {
-      primary = safeParseJson(localStorage.getItem(SESSION_STORAGE_KEY));
-    } catch (_) {}
+    if (store) {
+      primary = safeParseJson(store.getItem(SESSION_STORAGE_KEY));
+      secondary = safeParseJson(store.getItem(ACTIVE_SESSION_FALLBACK_KEY));
 
-    try {
-      secondary = safeParseJson(localStorage.getItem(ACTIVE_SESSION_FALLBACK_KEY));
-    } catch (_) {}
-
-    try {
-      const legacyRaw = safeParseJson(localStorage.getItem(LEGACY_ACC_KEY));
+      const legacyRaw = safeParseJson(store.getItem(LEGACY_ACC_KEY));
       if (legacyRaw) {
         legacy = {
-          activated: Boolean(legacyRaw.activated || legacyRaw.cardNumber || legacyRaw.number),
+          activated: Boolean(legacyRaw.activated || legacyRaw.cardNumber || legacyRaw.number || legacyRaw.sanadCode),
           subscriberName: legacyRaw.subscriberName || legacyRaw.name || base.subscriberName,
-          cardNumber: sanitizeCardDisplay(legacyRaw.cardNumber || legacyRaw.number || ''),
+          cardNumber: sanitizeCardDisplay(legacyRaw.cardNumber || legacyRaw.number || legacyRaw.sanadCode || ''),
           code: normalizeCode(legacyRaw.code || ''),
           tier: legacyRaw.tier || base.tier,
           segment: legacyRaw.segment || '',
@@ -83,60 +96,116 @@ function attachSanadSyncApi() {
           lang: legacyRaw.lang || 'ar'
         };
       }
-    } catch (_) {}
 
-    const merged = Object.assign({}, base, legacy || {}, secondary || {}, primary || {});
-    merged.cardNumber = sanitizeCardDisplay(merged.cardNumber || merged.protocolCode || '');
-    merged.cardDigits = normalizeCardDigits(merged.cardNumber);
-    merged.protocolCode = sanitizeCardDisplay(merged.protocolCode || merged.cardNumber);
+      const v15Raw = safeParseJson(store.getItem(V15_STATE_KEY));
+      if (v15Raw) {
+        const active88 = normalizeCardDigits(v15Raw.activeNum || '');
+        v15 = {
+          activated: Boolean(active88),
+          subscriberName: v15Raw.holderName || base.subscriberName,
+          cardNumber: active88,
+          sanadCode: active88,
+          email: v15Raw.holderEmail || '',
+          phone: v15Raw.holderPhone || '',
+          countryCode: v15Raw.holderCountry || 'YE',
+          tier: v15Raw.tier || base.tier,
+          lang: v15Raw.lang || 'ar'
+        };
+      }
+    }
+
+    const merged = Object.assign({}, base, v15 || {}, legacy || {}, secondary || {}, primary || {});
+    const cleanCard = sanitizeCardDisplay(
+      merged.cardNumber || merged.sanadCode || merged.protocolCode || ''
+    );
+    const cleanDigits = normalizeCardDigits(cleanCard);
+
+    merged.cardNumber = cleanCard;
+    merged.cardDigits = cleanDigits;
+    merged.sanadCode = cleanDigits || cleanCard;
+    merged.protocolCode = sanitizeCardDisplay(merged.protocolCode || cleanCard);
     merged.code = normalizeCode(merged.code);
     merged.subscriberName = String(merged.subscriberName || base.subscriberName).trim() || base.subscriberName;
-    merged.activated = Boolean(merged.activated || merged.cardNumber);
+    merged.activated = Boolean(merged.activated || cleanDigits);
     return merged;
   }
 
   function saveSession(sessionData) {
+    const store = getStorage();
     const prev = loadSession();
     const incoming = sessionData && typeof sessionData === 'object' ? sessionData : {};
     const next = Object.assign({}, prev, incoming);
 
     const rawCard = incoming.cardNumber !== undefined
       ? incoming.cardNumber
-      : (incoming.protocolCode !== undefined ? incoming.protocolCode : next.cardNumber);
+      : (incoming.sanadCode !== undefined
+          ? incoming.sanadCode
+          : (incoming.protocolCode !== undefined ? incoming.protocolCode : next.cardNumber));
 
-    next.cardNumber = sanitizeCardDisplay(rawCard);
-    next.cardDigits = normalizeCardDigits(next.cardNumber);
-    next.protocolCode = sanitizeCardDisplay(incoming.protocolCode || next.cardNumber);
+    const cleanDisplay = sanitizeCardDisplay(rawCard);
+    const cleanDigits = normalizeCardDigits(cleanDisplay);
+
+    next.cardNumber = cleanDisplay;
+    next.cardDigits = cleanDigits;
+    next.sanadCode = cleanDigits || cleanDisplay;
+    next.protocolCode = sanitizeCardDisplay(incoming.protocolCode || cleanDisplay);
 
     if (incoming.code !== undefined) {
       next.code = normalizeCode(incoming.code);
     }
 
     next.subscriberName = String(next.subscriberName || 'مشترك سند').trim() || 'مشترك سند';
-    next.activated = Boolean(incoming.activated !== undefined ? incoming.activated : (next.activated || next.cardNumber));
+    next.activated = Boolean(
+      incoming.activated !== undefined ? incoming.activated : (next.activated || cleanDigits)
+    );
     next.updatedAt = Date.now();
 
-    try {
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
-      localStorage.setItem(ACTIVE_SESSION_FALLBACK_KEY, JSON.stringify(next));
-    } catch (_) {}
+    if (store) {
+      try {
+        const serialized = JSON.stringify(next);
+        store.setItem(SESSION_STORAGE_KEY, serialized);
+        store.setItem(ACTIVE_SESSION_FALLBACK_KEY, serialized);
+
+        const existingV15 = safeParseJson(store.getItem(V15_STATE_KEY));
+        if (existingV15 && isValid88Code(cleanDigits)) {
+          existingV15.activeNum = cleanDigits;
+          if (incoming.subscriberName) existingV15.holderName = next.subscriberName;
+          if (incoming.lang) existingV15.lang = next.lang;
+          store.setItem(V15_STATE_KEY, JSON.stringify(existingV15));
+        }
+      } catch (_) {}
+    }
 
     return next;
   }
 
   function clearSession() {
+    const store = getStorage();
+    if (!store) return;
     try {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-      localStorage.removeItem(ACTIVE_SESSION_FALLBACK_KEY);
+      store.removeItem(SESSION_STORAGE_KEY);
+      store.removeItem(ACTIVE_SESSION_FALLBACK_KEY);
     } catch (_) {}
   }
 
-  async function apiRequest(urlPath, options) {
-    const opts = options && typeof options === 'object' ? options : {};
+  function resolveCandidateUrls(urlPath, customBaseUrl) {
+    const cleanPath = String(urlPath || '').startsWith('/') ? String(urlPath) : `/${String(urlPath || '')}`;
+    const bases = [];
+    if (typeof customBaseUrl === 'string' && customBaseUrl.trim()) {
+      bases.push(customBaseUrl.trim().replace(/\/+$/, ''));
+    }
+    for (const b of DEFAULT_API_BASES) {
+      const normalized = b.replace(/\/+$/, '');
+      if (!bases.includes(normalized)) bases.push(normalized);
+    }
+    return bases.map((base) => `${base}${cleanPath}`);
+  }
+
+  async function singleFetch(fullUrl, opts) {
     const method = String(opts.method || (opts.body !== undefined ? 'POST' : 'GET')).toUpperCase();
     const timeoutMs = typeof opts.timeoutMs === 'number' && opts.timeoutMs > 0 ? opts.timeoutMs : DEFAULT_TIMEOUT_MS;
-
     const isFormData = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+
     const headers = Object.assign(
       { Accept: 'application/json' },
       opts.body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {},
@@ -148,21 +217,11 @@ function attachSanadSyncApi() {
 
     let bodyToSend = opts.body;
     if (bodyToSend !== undefined && bodyToSend !== null && typeof bodyToSend === 'object' && !isFormData) {
-      try {
-        bodyToSend = JSON.stringify(bodyToSend);
-      } catch (err) {
-        if (timer) clearTimeout(timer);
-        return {
-          ok: false,
-          status: 400,
-          error: 'INVALID_JSON_BODY',
-          message: err && err.message ? err.message : 'Invalid JSON payload'
-        };
-      }
+      bodyToSend = JSON.stringify(bodyToSend);
     }
 
     try {
-      const response = await fetch(urlPath, {
+      const response = await fetch(fullUrl, {
         method,
         headers,
         body: method === 'GET' || method === 'HEAD' ? undefined : bodyToSend,
@@ -177,16 +236,10 @@ function attachSanadSyncApi() {
       let payload = null;
 
       if (contentType.includes('application/json')) {
-        try {
-          payload = await response.json();
-        } catch (_) {
-          payload = null;
-        }
+        payload = await response.json().catch(() => null);
       } else {
         const text = await response.text().catch(() => '');
-        if (text) {
-          payload = safeParseJson(text) || { rawText: text };
-        }
+        if (text) payload = safeParseJson(text) || { rawText: text };
       }
 
       if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
@@ -216,62 +269,88 @@ function attachSanadSyncApi() {
     }
   }
 
+  async function apiRequest(urlPath, options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const urls = resolveCandidateUrls(urlPath, opts.baseUrl);
+    let lastResult = null;
+
+    for (let i = 0; i < urls.length; i += 1) {
+      let res;
+      try {
+        res = await singleFetch(urls[i], opts);
+      } catch (err) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'INVALID_REQUEST_PAYLOAD',
+          message: err && err.message ? err.message : 'Invalid request payload'
+        };
+      }
+      lastResult = res;
+      if (res && (res.ok || (res.status && res.status !== 404 && !res.offline))) {
+        return res;
+      }
+    }
+
+    return lastResult || {
+      ok: false,
+      offline: true,
+      error: 'NETWORK_UNAVAILABLE'
+    };
+  }
+
   async function verifyCard(cardNumber, code) {
     const cleanDisplay = sanitizeCardDisplay(cardNumber);
     const cleanDigits = normalizeCardDigits(cardNumber);
     const cleanCode = normalizeCode(code);
 
     const payload = {
+      sanadCode: cleanDigits || cleanDisplay,
       cardNumber: cleanDisplay || cleanDigits,
       cardDigits: cleanDigits,
       code: cleanCode
     };
 
-    const primaryRes = await apiRequest('/api/auth/verify-card', {
-      method: 'POST',
-      body: payload
-    });
+    const routes = ['/api/auth/verify-card', '/api/cards/verify', '/api/contacts/verify'];
+    let lastRes = null;
 
-    if (primaryRes && (primaryRes.ok || primaryRes.status !== 404)) {
-      return primaryRes;
+    for (const route of routes) {
+      const res = await apiRequest(route, { method: 'POST', body: payload });
+      lastRes = res;
+      if (res && res.ok) return res;
+      if (res && res.status && res.status !== 404) return res;
     }
 
-    return apiRequest('/api/cards/verify', {
-      method: 'POST',
-      body: payload
-    });
+    return lastRes || { ok: false, error: 'VERIFY_ENDPOINT_UNAVAILABLE' };
   }
 
   async function sendMessage(msgPayload) {
     const p = msgPayload && typeof msgPayload === 'object' ? msgPayload : {};
     const sess = loadSession();
+    const senderId = String(p.senderId || sess.cardDigits || sess.cardNumber || 'guest').trim();
+    const senderName = String(p.senderName || sess.subscriberName || 'مشترك سند').trim();
 
     const body = {
-      threadId: String(p.threadId || 'general').trim() || 'general',
-      senderId: String(p.senderId || sess.cardNumber || sess.cardDigits || 'guest').trim(),
-      senderName: String(p.senderName || sess.subscriberName || 'مشترك سند').trim(),
+      id: String(p.id || `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
+      threadId: String(p.threadId || 'direct').trim() || 'direct',
+      roomCode: String(p.roomCode || '').trim().toUpperCase(),
+      senderId,
+      senderName,
+      recipientPhone: normalizeCardDigits(p.recipientPhone || p.to || ''),
       text: String(p.text || ''),
-      audioDataUrl: String(p.audioDataUrl || ''),
-      attachmentUrl: String(p.attachmentUrl || ''),
-      attachmentDataUrl: String(p.attachmentDataUrl || ''),
-      attachmentName: String(p.attachmentName || ''),
+      audioUrl: String(p.audioUrl || p.audioDataUrl || ''),
+      attachName: String(p.attachName || p.attachmentName || ''),
+      attachmentUrl: String(p.attachmentUrl || p.attachmentDataUrl || ''),
       attachmentType: String(p.attachmentType || ''),
       createdAt: p.createdAt || new Date().toISOString()
     };
 
-    const primaryRes = await apiRequest('/api/messages/send', {
-      method: 'POST',
-      body
-    });
-
+    const primaryRes = await apiRequest('/api/messages/send', { method: 'POST', body });
     if (primaryRes && (primaryRes.ok || primaryRes.status !== 404)) {
       return primaryRes;
     }
 
-    return apiRequest('/api/messages', {
-      method: 'POST',
-      body
-    });
+    return apiRequest('/api/messages', { method: 'POST', body });
   }
 
   function createSanadSyncClient(options) {
@@ -285,6 +364,7 @@ function attachSanadSyncApi() {
     let sinceCursor = String(opts.since || '');
     let backoffMultiplier = 1;
     let onlineHandlerBound = false;
+    const seenMessageIds = new Set();
 
     function clearTimer() {
       if (pollTimer) {
@@ -313,20 +393,26 @@ function attachSanadSyncApi() {
 
       if (Array.isArray(data.messages)) {
         data.messages.forEach((m) => {
-          if (m && typeof m === 'object') {
-            onEvent({
-              type: 'new_message',
-              message: m
-            });
+          if (!m || typeof m !== 'object') return;
+          const msgId = m.id !== undefined && m.id !== null ? String(m.id) : '';
+          if (msgId) {
+            if (seenMessageIds.has(msgId)) return;
+            seenMessageIds.add(msgId);
+            if (seenMessageIds.size > 1000) {
+              const first = seenMessageIds.values().next().value;
+              seenMessageIds.delete(first);
+            }
           }
+          onEvent({ type: 'new_message', message: m });
         });
       }
 
+      if (data.radio && typeof data.radio === 'object') {
+        onEvent({ type: 'radio_state', radio: data.radio });
+      }
+
       if (data.poll && typeof data.poll === 'object') {
-        onEvent({
-          type: 'poll_updated',
-          poll: data.poll
-        });
+        onEvent({ type: 'poll_updated', poll: data.poll });
       }
 
       if (data.callSignal && typeof data.callSignal === 'object') {
@@ -335,20 +421,29 @@ function attachSanadSyncApi() {
     }
 
     async function fetchSyncPayload(sess) {
+      const idParam = sess.cardDigits || sess.cardNumber || '';
       const params = new URLSearchParams();
       if (sinceCursor) params.set('since', sinceCursor);
-      if (sess.cardNumber) params.set('cardNumber', sess.cardNumber);
+      if (idParam) {
+        params.set('cardNumber', idParam);
+        params.set('sanadId', idParam);
+      }
 
       const queryStr = params.toString();
-      const primaryUrl = queryStr ? `/api/sync/events?${queryStr}` : '/api/sync/events';
-      const primaryRes = await apiRequest(primaryUrl, { method: 'GET', timeoutMs: DEFAULT_TIMEOUT_MS });
+      const syncRes = await apiRequest(queryStr ? `/api/sync/events?${queryStr}` : '/api/sync/events', {
+        method: 'GET',
+        timeoutMs: DEFAULT_TIMEOUT_MS
+      });
 
-      if (primaryRes && (primaryRes.ok || primaryRes.status !== 404)) {
-        return primaryRes;
+      if (syncRes && (syncRes.ok || syncRes.status !== 404)) {
+        return syncRes;
       }
 
       const stateParams = new URLSearchParams();
-      if (sess.cardNumber) stateParams.set('viewerId', sess.cardNumber);
+      if (idParam) {
+        stateParams.set('viewerId', idParam);
+        stateParams.set('sanadId', idParam);
+      }
       const stateQuery = stateParams.toString();
       return apiRequest(stateQuery ? `/api/state?${stateQuery}` : '/api/state', {
         method: 'GET',
@@ -372,13 +467,7 @@ function attachSanadSyncApi() {
 
         if (res && res.ok) {
           backoffMultiplier = 1;
-          if (res.cursor) {
-            sinceCursor = String(res.cursor);
-          } else if (res.nextSince) {
-            sinceCursor = String(res.nextSince);
-          } else if (res.ts) {
-            sinceCursor = String(res.ts);
-          }
+          sinceCursor = String(res.cursor || res.nextSince || res.ts || res.time || sinceCursor || '');
           emitEvents(res);
           scheduleNext(baseIntervalMs);
         } else {
@@ -433,10 +522,12 @@ function attachSanadSyncApi() {
 
   const api = {
     SESSION_STORAGE_KEY,
+    V15_STATE_KEY,
     normalizeCode,
     normalizeCardNumber: normalizeCardDigits,
     normalizeCardDigits,
     sanitizeCardDisplay,
+    isValid88Code,
     loadSession,
     saveSession,
     clearSession,
@@ -446,8 +537,12 @@ function attachSanadSyncApi() {
     createSanadSyncClient
   };
 
-  window.SanadSyncApi = api;
+  if (typeof window !== 'undefined') {
+    window.SanadSyncApi = api;
+  }
   return api;
 }
 
-attachSanadSyncApi();
+if (typeof window !== 'undefined') {
+  attachSanadSyncApi();
+}

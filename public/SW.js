@@ -1,7 +1,7 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v20.1.0';
-const NETWORK_TIMEOUT_MS = 6000;
+const CACHE_NAME = 'sanad-ai-v20.3.0';
+const NETWORK_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
   './',
@@ -27,33 +27,52 @@ const CORE_ASSETS = [
 ];
 
 const MEDIA_OR_STREAM_EXT_RE = /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u|m3u8|ts)$/i;
+const MANIFEST_OR_ICON_RE = /(manifest[^/]*\.json|manifest\.webmanifest|icon\.svg|icons\/.+\.(svg|png))$/i;
 
 function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
   if (typeof AbortController === 'undefined') {
     return fetch(request);
   }
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => {
+    try {
+      controller.abort();
+    } catch (_) {}
+  }, timeoutMs);
 
-  let reqToFetch = request;
-  try {
-    reqToFetch = new Request(request, { signal: controller.signal });
-  } catch (_) {
-    reqToFetch = request;
-  }
+  const target = typeof request === 'string' ? request : request.url;
+  const fetchInit =
+    typeof request === 'string'
+      ? { signal: controller.signal }
+      : {
+          method: request.method || 'GET',
+          headers: request.headers,
+          mode: request.mode === 'navigate' ? 'same-origin' : request.mode,
+          credentials: request.credentials || 'same-origin',
+          cache: 'no-cache',
+          redirect: request.redirect || 'follow',
+          signal: controller.signal
+        };
 
-  return fetch(reqToFetch).finally(() => {
+  return fetch(target, fetchInit).finally(() => {
     clearTimeout(timer);
   });
 }
 
 function isCacheableResponse(res) {
-  return Boolean(
-    res &&
-    res.status === 200 &&
-    (res.type === 'basic' || res.type === 'default') &&
-    res.headers.get('content-type')
-  );
+  if (!res || res.status !== 200) return false;
+  if (res.type !== 'basic' && res.type !== 'default') return false;
+  const contentType = String(res.headers.get('content-type') || '').trim();
+  return Boolean(contentType);
+}
+
+async function cachePutSafe(requestOrUrl, res) {
+  if (!isCacheableResponse(res)) return;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(requestOrUrl, res.clone());
+  } catch (_) {}
 }
 
 async function precacheCoreAssets(cache) {
@@ -66,7 +85,7 @@ async function precacheCoreAssets(cache) {
           await cache.put(asset, res);
         }
       } catch (_) {
-        // تجاهل الملف غير المتاح مؤقتاً حتى لا يتعطل التثبيت الكامل
+        // تجاهل الملف غير المتاح مؤقتاً حتى لا يتعطل التثبيت
       }
     })
   );
@@ -81,9 +100,25 @@ async function cleanupOldCaches(keepName = CACHE_NAME) {
   );
 }
 
+async function notifyClientsUpdated() {
+  try {
+    const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientList) {
+      if (client && typeof client.postMessage === 'function') {
+        client.postMessage({
+          type: 'SANAD_SW_UPDATED',
+          cacheName: CACHE_NAME,
+          ts: Date.now()
+        });
+      }
+    }
+  } catch (_) {}
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
+    caches
+      .open(CACHE_NAME)
       .then((cache) => precacheCoreAssets(cache))
       .then(() => self.skipWaiting())
   );
@@ -93,6 +128,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     cleanupOldCaches(CACHE_NAME)
       .then(() => self.clients.claim())
+      .then(() => notifyClientsUpdated())
   );
 });
 
@@ -102,6 +138,13 @@ self.addEventListener('message', (event) => {
 
   if (type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+
+  if (type === 'CHECK_FOR_UPDATE') {
+    event.waitUntil(
+      self.registration.update().catch(() => null)
+    );
     return;
   }
 
@@ -118,6 +161,14 @@ self.addEventListener('message', (event) => {
     event.waitUntil(cleanupOldCaches(CACHE_NAME));
   }
 });
+
+async function matchCachedAsset(req, url) {
+  return (
+    (await caches.match(req)) ||
+    (await caches.match(req, { ignoreSearch: true })) ||
+    (await caches.match(url.pathname))
+  );
+}
 
 async function matchFallbackPage(pathname) {
   const pathStr = String(pathname || '').toLowerCase();
@@ -154,6 +205,25 @@ async function matchFallbackPage(pathname) {
   );
 }
 
+function offlineFallbackResponse(isNavigation) {
+  if (isNavigation) {
+    return new Response(
+      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px;text-align:center}.box{max-width:420px;background:#0c1526;border:1px solid rgba(45,212,191,.35);border-radius:16px;padding:24px}h1{margin:0 0 10px;font-size:18px;color:#5eead4}p{margin:0 0 16px;font-size:14px;color:#cbd5e1;line-height:1.7}button{padding:10px 18px;border-radius:10px;border:0;background:#0d9488;color:#fff;font-weight:700;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، وبياناتك المحلية محفوظة على جهازك. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
+      {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/html; charset=utf-8' }
+      }
+    );
+  }
+
+  return new Response('Offline / غير متصل بالشبكة', {
+    status: 503,
+    statusText: 'Service Unavailable',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (!req || req.method !== 'GET') return;
@@ -170,6 +240,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/radio/') ||
+    url.pathname.startsWith('/ws') ||
     url.pathname === '/health' ||
     url.pathname === '/healthz'
   ) {
@@ -181,24 +252,37 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isNavigation = req.mode === 'navigate';
+  const isManifestOrIcon = MANIFEST_OR_ICON_RE.test(url.pathname);
+
+  if (isManifestOrIcon) {
+    event.respondWith(
+      matchCachedAsset(req, url).then((cached) => {
+        const networkRefresh = fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
+          .then((res) => {
+            cachePutSafe(req, res);
+            return res;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkRefresh);
+          return cached;
+        }
+
+        return networkRefresh.then((res) => res || offlineFallbackResponse(false));
+      })
+    );
+    return;
+  }
 
   event.respondWith(
-    fetchWithTimeout(req)
+    fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
       .then((res) => {
-        if (isCacheableResponse(res)) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME)
-            .then((cache) => cache.put(req, clone))
-            .catch(() => null);
-        }
+        cachePutSafe(req, res);
         return res;
       })
       .catch(async () => {
-        const cached =
-          (await caches.match(req)) ||
-          (await caches.match(req, { ignoreSearch: true })) ||
-          (await caches.match(url.pathname));
-
+        const cached = await matchCachedAsset(req, url);
         if (cached) return cached;
 
         if (isNavigation) {
@@ -206,11 +290,7 @@ self.addEventListener('fetch', (event) => {
           if (fallbackPage) return fallbackPage;
         }
 
-        return new Response('Offline / غير متصل بالشبكة', {
-          status: 503,
-          statusText: 'Service Unavailable',
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-        });
+        return offlineFallbackResponse(isNavigation);
       })
   );
 });

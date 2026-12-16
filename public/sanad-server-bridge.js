@@ -1,7 +1,7 @@
-(function attachSanadServerBridge() {
+function attachSanadServerBridge() {
   'use strict';
 
-  if (!window.SanadSyncApi || window.SanadBridge) return;
+  if (!window.SanadSyncApi || window.SanadBridge) return window.SanadBridge || null;
 
   const Sync = window.SanadSyncApi;
   let syncClient = null;
@@ -19,9 +19,9 @@
   function safeSaveSession(nextPatch) {
     try {
       const current = safeLoadSession() || {};
-      const merged = Object.assign({}, current, nextPatch || {});
+      const merged = Object.assign({}, current, nextPatch && typeof nextPatch === 'object' ? nextPatch : {});
       if (typeof Sync.saveSession === 'function') {
-        Sync.saveSession(merged);
+        return Sync.saveSession(merged);
       }
       return merged;
     } catch (_) {
@@ -35,7 +35,10 @@
         return Sync.normalizeCode(code);
       }
     } catch (_) {}
-    return String(code || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632)).trim();
+    return String(code || '')
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+      .trim();
   }
 
   function syncUiFromSession() {
@@ -44,7 +47,7 @@
 
     const subscriberName = sess.subscriberName || sess.name || 'مشترك سند';
     const cardNumber = String(sess.cardNumber || '');
-    const tier = sess.tier || 'POP';
+    const tier = sess.tier || 'TIER_1';
     const activated = Boolean(sess.activated || cardNumber);
 
     try {
@@ -62,7 +65,9 @@
     } catch (_) {}
 
     try {
-      window.dispatchEvent(new CustomEvent('sanad:session-synced', { detail: sess }));
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('sanad:session-synced', { detail: sess }));
+      }
     } catch (_) {}
 
     return sess;
@@ -71,10 +76,17 @@
   async function activateOnServer(payload) {
     const safePayload = payload && typeof payload === 'object' ? payload : {};
     try {
-      const res = await Sync.apiRequest('/api/onboarding/activate', {
+      const primaryRes = await Sync.apiRequest('/api/onboarding/activate', {
         method: 'POST',
         body: safePayload
       });
+
+      const res = (primaryRes && (primaryRes.ok || primaryRes.status !== 404))
+        ? primaryRes
+        : await Sync.apiRequest('/api/auth/request-otp', {
+            method: 'POST',
+            body: safePayload
+          });
 
       if (res && res.ok && res.card) {
         safeSaveSession({
@@ -82,9 +94,9 @@
           subscriberName: res.card.subscriberName || safePayload.subscriberName || 'مشترك سند',
           cardNumber: res.card.cardNumber || '',
           code: res.card.code || '',
-          tier: res.card.tier || safePayload.tier || 'POP',
+          tier: res.card.tier || safePayload.tier || 'TIER_1',
           segment: res.card.segment || safePayload.segment || '',
-          contact: res.card.contact || safePayload.contact || ''
+          contact: res.card.contact || safePayload.contact || res.card.email || safePayload.email || ''
         });
         syncUiFromSession();
       }
@@ -107,7 +119,7 @@
           subscriberName: res.card.subscriberName || 'مشترك سند',
           cardNumber: res.card.cardNumber || cleanCard,
           code: cleanCode,
-          tier: res.card.tier || 'POP',
+          tier: res.card.tier || 'TIER_1',
           segment: res.card.segment || ''
         });
         syncUiFromSession();
@@ -125,10 +137,12 @@
     try {
       return await Sync.sendMessage({
         threadId: msg.threadId || 'general',
-        senderId: msg.senderId || sess.cardNumber || 'guest',
+        senderId: msg.senderId || sess.cardNumber || sess.cardDigits || 'guest',
         senderName: msg.senderName || sess.subscriberName || 'مشترك سند',
         text: msg.text || '',
+        audioDataUrl: msg.audioDataUrl || '',
         attachmentUrl: msg.attachmentUrl || '',
+        attachmentDataUrl: msg.attachmentDataUrl || '',
         attachmentName: msg.attachmentName || '',
         attachmentType: msg.attachmentType || ''
       });
@@ -147,10 +161,12 @@
   }
 
   function dispatchBridgeEvent(ev) {
-    if (!ev || !ev.type) return;
+    if (!ev || typeof ev !== 'object' || !ev.type) return;
 
     try {
-      window.dispatchEvent(new CustomEvent('sanad:bridge-event', { detail: ev }));
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('sanad:bridge-event', { detail: ev }));
+      }
     } catch (_) {}
 
     if (ev.type === 'new_message' || ev.type === 'chat_message') {
@@ -164,6 +180,10 @@
     } else if (ev.type === 'call_signal') {
       if (typeof globalThis.handleServerCallSignal === 'function') {
         globalThis.handleServerCallSignal(ev);
+      }
+    } else if (ev.type === 'message_deleted' && ev.messageId) {
+      if (typeof globalThis.handleServerMessageDeleted === 'function') {
+        globalThis.handleServerMessageDeleted(ev);
       }
     }
   }
@@ -185,19 +205,22 @@
       syncClient.start();
     }
 
-    if (!lifecycleBound) {
+    if (!lifecycleBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       lifecycleBound = true;
       window.addEventListener('online', () => {
         if (syncClient && typeof syncClient.start === 'function') {
           try { syncClient.start(); } catch (_) {}
         }
       });
+      window.addEventListener('pagehide', () => {
+        stopRealtimeBridge();
+      });
     }
 
     return syncClient;
   }
 
-  window.SanadBridge = {
+  const bridge = {
     syncUiFromSession,
     activateOnServer,
     verifyCardOnServer,
@@ -207,9 +230,17 @@
     client: () => syncClient
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', startRealtimeBridge, { once: true });
-  } else {
-    startRealtimeBridge();
+  window.SanadBridge = bridge;
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', startRealtimeBridge, { once: true });
+    } else {
+      startRealtimeBridge();
+    }
   }
-})();
+
+  return bridge;
+}
+
+attachSanadServerBridge();

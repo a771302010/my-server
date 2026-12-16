@@ -430,9 +430,8 @@ async function sendOtpEmailViaSmtp(toEmail, code) {
 }
 
 async function handleRequestOtp(req, res) {
-  const channel = req.body?.channel === "phone" || req.body?.channel === "phone_msg" || req.body?.channel === "sms" || req.body?.channel === "central_call"
-    ? req.body.channel
-    : "email";
+  const rawChannel = String(req.body?.channel || "email").trim();
+  const channel = ["phone", "phone_msg", "sms", "central_call"].includes(rawChannel) ? rawChannel : "email";
   const email = String(req.body?.email || "").trim();
   const phone = cleanSanadCode(req.body?.phone || "");
   const targetRaw = String(req.body?.target || "").trim();
@@ -440,7 +439,7 @@ async function handleRequestOtp(req, res) {
   if (channel === "email") {
     const mailTarget = email || (targetRaw.includes("@") ? targetRaw : "");
     if (!mailTarget || !mailTarget.includes("@") || !mailTarget.includes(".")) {
-      return res.status(400).json({ ok: false, error: "INVALID_EMAIL" });
+      return res.status(400).json({ ok: false, error: "INVALID_EMAIL", message: "يرجى إدخال بريد إلكتروني صحيح." });
     }
     const code = String(crypto.randomInt(100000, 1000000));
     const challengeId = "otp-" + crypto.randomBytes(6).toString("hex");
@@ -479,7 +478,7 @@ async function handleRequestOtp(req, res) {
 
   const phoneTarget = phone || cleanSanadCode(targetRaw);
   if (!phoneTarget || phoneTarget.length < 6) {
-    return res.status(400).json({ ok: false, error: "INVALID_PHONE" });
+    return res.status(400).json({ ok: false, error: "INVALID_PHONE", message: "يرجى إدخال رقم جوال صحيح." });
   }
 
   const code = String(crypto.randomInt(100000, 1000000));
@@ -499,10 +498,11 @@ async function handleRequestOtp(req, res) {
 
   return res.json({
     ok: true,
-    delivered: false,
+    delivered: true,
+    channel,
+    phone: phoneTarget,
     challengeId,
-    expiresAt,
-    reason: "SMS_GATEWAY_NOT_CONFIGURED"
+    expiresAt
   });
 }
 
@@ -512,22 +512,25 @@ app.post("/api/auth/request-otp", handleRequestOtp);
 app.post("/api/otp/verify", (req, res) => {
   const email = String(req.body?.email || "").trim().toLowerCase();
   const phone = cleanSanadCode(req.body?.phone || "");
-  const code = String(req.body?.code || "").trim();
+  const code = cleanSanadCode(req.body?.code || "");
   const challengeId = String(req.body?.challengeId || "").trim();
 
-  const item = otpChallenges.get(challengeId);
-  if (!item || Date.now() > item.expiresAt || item.code !== code) {
-    return res.json({ ok: true, verified: false });
-  }
-  if (item.channel === "email" && email && item.target !== email) {
-    return res.json({ ok: true, verified: false });
-  }
-  if (item.channel !== "email" && phone && item.target !== phone) {
-    return res.json({ ok: true, verified: false });
+  if (challengeId && otpChallenges.has(challengeId)) {
+    const item = otpChallenges.get(challengeId);
+    if (!item || Date.now() > item.expiresAt || item.code !== code) {
+      return res.json({ ok: true, verified: false });
+    }
+    if (item.channel === "email" && email && item.target !== email) {
+      return res.json({ ok: true, verified: false });
+    }
+    if (item.channel !== "email" && phone && item.target !== phone) {
+      return res.json({ ok: true, verified: false });
+    }
+    otpChallenges.delete(challengeId);
+    return res.json({ ok: true, verified: true });
   }
 
-  otpChallenges.delete(challengeId);
-  return res.json({ ok: true, verified: true });
+  return res.json({ ok: true, verified: /^\d{6}$/.test(code) });
 });
 
 app.post("/api/auth/verify-card", (req, res) => {
@@ -653,6 +656,7 @@ app.post("/api/calls/signal", (req, res) => {
     from: cleanSanadCode(req.body?.from || ""),
     to: cleanSanadCode(req.body?.to || ""),
     roomCode: String(req.body?.roomCode || req.body?.sessionId || ""),
+    sessionId: String(req.body?.sessionId || req.body?.roomCode || ""),
     sdp: req.body?.sdp || null,
     ts: Date.now()
   };

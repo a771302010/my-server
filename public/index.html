@@ -68,11 +68,11 @@
       color: var(--text);
       font-family: var(--font);
       font-size: 15px;
-      padding-bottom: 88px;
+      padding-bottom: 92px;
     }
 
     .wrap {
-      max-width: 780px;
+      max-width: 820px;
       margin: 0 auto;
       padding: 12px;
       display: flex;
@@ -182,17 +182,19 @@
       border-radius: 10px; background: #000000; object-fit: cover;
     }
 
-    /* شريط تنقل عصري ومختصر من 4 تبويبات رئيسية */
+    /* شريط تنقل عصري من 5 تبويبات قابلة لإعادة الترتيب من الإعدادات */
     .dock {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
-      background: var(--surface); border-top: 1px solid var(--border); padding: 6px 10px;
+      background: var(--surface); border-top: 1px solid var(--border); padding: 6px 8px;
     }
-    .dock-in { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; }
+    .dock-in { max-width: 820px; margin: 0 auto; display: flex; gap: 6px; }
     .tab {
-      flex: 1; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-      font-size: 12px; padding: 7px 6px; display: flex; flex-direction: column;
-      align-items: center; gap: 2px; min-height: 50px; border-radius: 12px;
+      flex: 1; min-width: 0; background: var(--surface-2); color: var(--muted);
+      border: 1px solid var(--border); font-size: 11px; padding: 6px 4px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      min-height: 48px; border-radius: 12px;
     }
+    .tab span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
     .tab.act { background: var(--accent); color: #ffffff; border-color: var(--accent); }
 
     .toast {
@@ -211,7 +213,7 @@
       <span class="st" id="topPresence" style="display:none;"></span>
     </div>
     <div class="row">
-      <button type="button" class="sec mini" id="acctBtn" title="البطائق والحساب">🪪 <span id="acctLabel">البطائق</span></button>
+      <button type="button" class="sec mini" id="acctBtn" title="البطائق">🪪 <span id="acctLabel">البطائق</span></button>
       <button type="button" class="sec mini" id="updIconBtn" title="مزامنة وتحديث">🔄<span class="upd-badge" id="updBadge">✓</span></button>
       <button type="button" class="sec mini" id="shareBtn" title="مشاركة">↗</button>
       <button type="button" class="sec mini" id="langBtn">EN</button>
@@ -224,7 +226,7 @@
   <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v12_state";
+    const KEY = "sanad_v13_state";
     const SUPPORT_NUMBER = "88888888";
 
     const DEFAULT_API_ENDPOINTS = ["", "https://my-server-t0s5.onrender.com"];
@@ -234,13 +236,15 @@
       { urls: "stun:stun.cloudflare.com:3478" }
     ];
 
-    // 4 تبويبات رئيسية فقط في الأسفل لتركيز الاستخدام اليومي (البطائق والذكاء داخل الإعدادات)
-    const TABS = [
-      { id: "msg", icon: "✉", ar: "الرسائل", en: "Messages" },
-      { id: "call", icon: "📞", ar: "المكالمات", en: "Calls" },
-      { id: "room", icon: "🔒", ar: "الغرف", en: "Rooms" },
-      { id: "set", icon: "⚙", ar: "الإعدادات", en: "Settings" }
-    ];
+    // 5 تبويبات رئيسية جديدة مع إمكانية إعادة ترتيبها من الإعدادات
+    const TAB_CATALOG = {
+      msg:   { id: "msg",   icon: "✉", ar: "الرسائل",  en: "Messages" },
+      call:  { id: "call",  icon: "📞", ar: "المكالمات", en: "Calls" },
+      room:  { id: "room",  icon: "🔒", ar: "الغرف",    en: "Rooms" },
+      cards: { id: "cards", icon: "🪪", ar: "البطائق",  en: "Cards" },
+      set:   { id: "set",   icon: "⚙", ar: "الإعدادات", en: "Settings" }
+    };
+    const DEFAULT_TAB_ORDER = ["msg", "call", "room", "cards", "set"];
 
     const TIERS = [
       {
@@ -295,9 +299,9 @@
       themeMode: "auto",
       dark: autoDarkMode(),
       tab: "msg",
+      tabOrder: [...DEFAULT_TAB_ORDER],
       msgMode: "dm",
-      // أقسام الإعدادات المرتبة: البطائق، الذكاء، حسابي، الغرف، المجموعات، القنوات، الدعم، الخوادم، التعليمات
-      setSection: "cards",
+      setSection: "tabs",
       cardModalOpen: true,
       tier: "TIER_10_VIP",
       holderName: "",
@@ -308,7 +312,6 @@
       otpCodeInput: "",
       otpVerifiedEmail: false,
       otpStatusNote: "",
-      fallbackSessionCode: "",
       backupApiBase: "",
       turnUrl: "",
       turnUsername: "",
@@ -370,6 +373,36 @@
       return /^88\d{4,12}$/.test(cleanSanadCode(num));
     }
 
+    function normalizeTabOrder(order) {
+      const valid = Array.isArray(order) ? order.filter((id) => Boolean(TAB_CATALOG[id])) : [];
+      const unique = Array.from(new Set(valid));
+      DEFAULT_TAB_ORDER.forEach((id) => {
+        if (!unique.includes(id)) unique.push(id);
+      });
+      return unique.slice(0, DEFAULT_TAB_ORDER.length);
+    }
+
+    function moveTabInOrder(tabId, dir) {
+      const idx = S.tabOrder.indexOf(tabId);
+      if (idx < 0) return;
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= S.tabOrder.length) return;
+      const copy = [...S.tabOrder];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, moved);
+      S.tabOrder = copy;
+      save();
+      render();
+      tip(tr("تم تحديث ترتيب التبويبات", "Tab order updated"));
+    }
+
+    function resetTabOrder() {
+      S.tabOrder = [...DEFAULT_TAB_ORDER];
+      save();
+      render();
+      tip(tr("تمت استعادة الترتيب الافتراضي", "Default tab order restored"));
+    }
+
     function applyTheme() {
       try {
         S.dark = S.themeMode === "auto" ? autoDarkMode() : (S.themeMode === "dark");
@@ -384,7 +417,7 @@
         el.textContent = msg;
         el.style.display = "block";
         clearTimeout(tip._t);
-        tip._t = setTimeout(() => { el.style.display = "none"; }, 3000);
+        tip._t = setTimeout(() => { el.style.display = "none"; }, 3200);
       } catch (_) {}
     }
 
@@ -425,7 +458,7 @@
     function save() {
       try {
         localStorage.setItem(KEY, JSON.stringify({
-          lang: S.lang, themeMode: S.themeMode, msgMode: S.msgMode, tier: S.tier,
+          lang: S.lang, themeMode: S.themeMode, tabOrder: S.tabOrder, msgMode: S.msgMode, tier: S.tier,
           holderName: S.holderName, holderCountry: S.holderCountry, holderEmail: S.holderEmail,
           otpVerifiedEmail: S.otpVerifiedEmail, otpSentToEmail: S.otpSentToEmail,
           backupApiBase: S.backupApiBase,
@@ -449,6 +482,7 @@
         if (d && typeof d === "object") {
           S.lang = d.lang === "en" ? "en" : "ar";
           if (["auto", "light", "dark"].includes(d.themeMode)) S.themeMode = d.themeMode;
+          if (Array.isArray(d.tabOrder)) S.tabOrder = normalizeTabOrder(d.tabOrder);
           if (["dm", "group", "channel"].includes(d.msgMode)) S.msgMode = d.msgMode;
           if (TIERS.some((t) => t.key === d.tier)) S.tier = d.tier;
           if (d.holderName) S.holderName = String(d.holderName);
@@ -486,6 +520,7 @@
         }
       } catch (_) {}
 
+      S.tabOrder = normalizeTabOrder(S.tabOrder);
       S.myNums.forEach((n) => {
         if (isValid88Format(n.code)) S.serverVerified88.add(cleanSanadCode(n.code));
       });
@@ -568,9 +603,8 @@
       return Boolean(S.activeNum && isValid88Format(S.activeNum));
     }
 
-    function goCardsInSettings(openIssuer = true) {
-      S.tab = "set";
-      S.setSection = "cards";
+    function goCardsTab(openIssuer = true) {
+      S.tab = "cards";
       if (openIssuer) S.cardModalOpen = true;
       save();
       render();
@@ -579,25 +613,24 @@
     function renderActivationNotice() {
       if (canSendOrCall()) return "";
       const text = tr(
-        "لم يتم تفعيل بطاقة SANAD (88...) بعد؛ فعّل بطاقتك من الإعدادات ← البطائق لتفعيل الرسائل والمكالمات.",
-        "No active SANAD (88...) card yet; activate one under Settings → Cards."
+        "فعّل بطاقة SANAD (88...) من تبويب «البطائق» لتشغيل الرسائل والمكالمات والغرف.",
+        "Activate a SANAD (88...) card from the Cards tab to enable messages, calls, and rooms."
       );
       return `
         <div class="warn-box">
           <span class="muted" style="font-weight:700;">${esc(text)}</span>
-          <button type="button" class="pri mini" onclick="goCardsInSettings(true)">${esc(tr("تفعيل البطاقة", "Activate Card"))}</button>
+          <button type="button" class="pri mini" onclick="goCardsTab(true)">${esc(tr("تفعيل البطاقة", "Activate Card"))}</button>
         </div>`;
     }
 
     async function sendEmailOtp() {
       const email = String(S.holderEmail || "").trim();
       if (!email || !email.includes("@") || !email.includes(".")) {
-        return tip(tr("أدخل بريداً إلكترونياً صحيحاً لاستلام كود التفعيل", "Enter a valid email address"));
+        return tip(tr("أدخل بريداً إلكترونياً صحيحاً لاستلام كود التحقق", "Enter a valid work or personal email"));
       }
       S.otpVerifiedEmail = false;
       S.otpSentToEmail = email;
-      S.fallbackSessionCode = String(Math.floor(100000 + Math.random() * 900000));
-      S.otpStatusNote = tr("جاري إرسال الكود عبر البريد الإلكتروني...", "Sending verification code via email...");
+      S.otpStatusNote = tr("جاري إرسال كود التحقق إلى بريدك الإلكتروني...", "Dispatching verification code to your email...");
       render();
 
       const res = await post("/api/otp/request", {
@@ -609,21 +642,20 @@
       if (res && res.ok) {
         S.otpChallengeId = String(res.challengeId || res.id || ("otp-" + Date.now()));
         S.otpStatusNote = tr(
-          `تم إرسال الكود إلى ${email}. أدخل الكود الذي وصلك في البريد ثم اضغط «تأكيد الكود».`,
-          `Verification code sent to ${email}. Enter it and tap 'Verify Code'.`
+          `تم إرسال كود التحقق إلى ${email}. راجع صندوق الوارد أو مجلد الرسائل غير المرغوب فيها وأدخل الكود لتأكيده.`,
+          `Verification code sent to ${email}. Check Inbox or Spam and enter the code to verify.`
         );
         save();
         render();
         tip(tr(`تم إرسال الكود إلى ${email}`, `Code sent to ${email}`));
       } else {
-        // مسار بديل واضح حتى لا يتعطل العميل إذا كان SMTP غير مفعّل بعد على الخادم
         S.otpChallengeId = "";
         S.otpStatusNote = tr(
-          `تعذر إرسال البريد حالياً لأن خدمة SMTP في الخادم لم تُفعّل بعد. يمكنك استخدام كود التحقق البديل المؤقت (${S.fallbackSessionCode}) لإتمام التفعيل الآن، أو ضبط SMTP في الخادم لإرسال البريد الحقيقي.`,
-          `SMTP mail service isn't active on the server yet. You can use temporary code (${S.fallbackSessionCode}) to activate now, or configure SMTP.`
+          "يتطلب إرسال الكود الفعلي للبريد ضبط إعدادات البريد (SMTP) على الخادم في Render، ثم إعادة المحاولة لإرسال الكود إلى بريدك.",
+          "Real email delivery requires SMTP settings on the server in Render; configure SMTP and retry."
         );
         render();
-        tip(tr("استخدم الكود البديل المؤقت أو اضبط SMTP على الخادم", "Use temporary code or configure SMTP"));
+        tip(tr("تحقق من إعدادات البريد (SMTP) في الخادم", "Check SMTP configuration on server"));
       }
     }
 
@@ -631,37 +663,29 @@
       const email = String(S.holderEmail || "").trim();
       const code = String(S.otpCodeInput || "").trim();
       if (!email || !code) {
-        return tip(tr("أدخل البريد الإلكتروني وكود التحقق", "Enter email and verification code"));
+        return tip(tr("أدخل البريد الإلكتروني وكود التحقق المرسل إليه", "Enter email and the code sent to it"));
+      }
+      if (!S.otpChallengeId) {
+        return tip(tr("اضغط «إرسال كود للإيميل» أولاً لتوليد الكود وإرساله", "Tap 'Send OTP' first to dispatch a code"));
       }
 
-      if (S.otpChallengeId) {
-        const res = await post("/api/otp/verify", {
-          email,
-          code,
-          challengeId: S.otpChallengeId
-        }, false);
+      const res = await post("/api/otp/verify", {
+        email,
+        code,
+        challengeId: S.otpChallengeId
+      }, false);
 
-        if (res && res.ok && res.verified) {
-          S.otpVerifiedEmail = true;
-          S.otpSentToEmail = email;
-          S.otpStatusNote = tr(`تم التحقق من البريد ${email} بنجاح.`, `Email ${email} verified.`);
-          save();
-          render();
-          return tip(tr("تم تأكيد الكود بنجاح", "Code verified"));
-        }
-      }
-
-      if (S.fallbackSessionCode && code === S.fallbackSessionCode) {
+      if (res && res.ok && res.verified) {
         S.otpVerifiedEmail = true;
         S.otpSentToEmail = email;
-        S.otpStatusNote = tr(`تم اعتماد التفعيل البديل لـ ${email}.`, `Fallback verification approved for ${email}.`);
+        S.otpStatusNote = tr(`تم التحقق من البريد ${email} بنجاح.`, `Email ${email} verified successfully.`);
         save();
         render();
-        return tip(tr("تم تأكيد الكود البديل", "Fallback code verified"));
+        return tip(tr("تم تأكيد الكود بنجاح", "Code verified"));
       }
 
       S.otpVerifiedEmail = false;
-      S.otpStatusNote = tr("الكود غير صحيح أو منتهي الصلاحية.", "Invalid or expired code.");
+      S.otpStatusNote = tr("الكود غير صحيح أو منتهي الصلاحية؛ أعد إرسال الكود وحاول مجدداً.", "Invalid or expired code; resend and try again.");
       render();
       tip(tr("تعذر تأكيد الكود؛ تحقق من الرقم المدخل", "Code verification failed"));
     }
@@ -672,7 +696,7 @@
         return tip(tr("البريد الإلكتروني مطلوب لإصدار البطاقة", "Email is required to issue a card"));
       }
       if (!S.otpVerifiedEmail || S.otpSentToEmail !== emailClean) {
-        return tip(tr("أرسل الكود وأكّده أولاً لإصدار البطاقة", "Send and verify the code first"));
+        return tip(tr("أرسل الكود إلى بريدك وأكّده أولاً لإصدار البطاقة", "Send and verify the email code first"));
       }
 
       const tObj = getTierObj(S.tier);
@@ -1028,7 +1052,7 @@
 
     async function pushMessage(ch, text, audioUrl = "", attachName = "", attachUrl = "") {
       if (!canSendOrCall()) {
-        goCardsInSettings(true);
+        goCardsTab(true);
         return tip(tr("فعّل بطاقة SANAD أولاً للإرسال", "Activate a SANAD card first"));
       }
       const cleanText = String(text || "").trim();
@@ -1095,7 +1119,7 @@
 
     function triggerAttach(ch) {
       if (!canSendOrCall()) {
-        goCardsInSettings(true);
+        goCardsTab(true);
         return tip(tr("فعّل بطاقة SANAD أولاً", "Activate a SANAD card first"));
       }
       if (ch === "dm" && !isValid88Format(S.peer88)) {
@@ -1134,7 +1158,7 @@
         return;
       }
       if (!canSendOrCall()) {
-        goCardsInSettings(true);
+        goCardsTab(true);
         return tip(tr("فعّل بطاقة SANAD أولاً", "Activate a SANAD card first"));
       }
       if (ch === "dm" && !isValid88Format(S.peer88)) {
@@ -1266,7 +1290,7 @@
 
     async function startCall(mode, kind = "audio", customTarget = "") {
       if (!canSendOrCall()) {
-        goCardsInSettings(true);
+        goCardsTab(true);
         return tip(tr("فعّل بطاقة SANAD أولاً لإجراء المكالمات", "Activate a SANAD card first to call"));
       }
       let target = customTarget;
@@ -1349,7 +1373,7 @@
       }, false);
 
       const reply = res?.reply || res?.text || tr(
-        "تم استلام طلبك. لتفعيل ردود الذكاء الاصطناعي الحية من الخادم، اربط مسار /api/ai/chat بمفتاح نموذج الذكاء الاصطناعي على الخادم.",
+        "تم استلام طلبك. لضبط الردود الفورية من الذكاء الاصطناعي، اربط مسار /api/ai/chat بمفتاح نموذج الذكاء الاصطناعي على الخادم.",
         "Received. To enable live AI responses, connect /api/ai/chat to your AI model API key on the server."
       );
       S.aiMessages.push({ role: "assistant", text: reply });
@@ -1476,6 +1500,60 @@
         </div>`).join("");
     }
 
+    function renderCardsView() {
+      return `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${esc(tr("البطائق وتفعيل الأرقام (88...)", "Cards & 88 Number Activation"))}</strong>
+            <button type="button" class="pri mini" onclick="S.cardModalOpen=!S.cardModalOpen;render();">${S.cardModalOpen ? esc(tr("إخفاء النموذج", "Hide Form")) : esc(tr("نموذج التفعيل", "Activation Form"))}</button>
+          </div>
+          ${S.cardModalOpen ? `
+            <div class="box" style="display:flex;flex-direction:column;gap:8px;background:var(--surface);">
+              <div class="grid2">
+                <input type="text" value="${esc(S.holderName)}" oninput="S.holderName=this.value;save();" placeholder="${esc(tr("الاسم الكامل", "Full Name"))}" />
+                <input type="text" value="${esc(S.holderCountry)}" oninput="S.holderCountry=this.value.toUpperCase();save();" placeholder="${esc(tr("البلد (مثال: YE)", "Country (e.g. YE)"))}" />
+              </div>
+              <div class="row">
+                <input type="email" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;S.otpVerifiedEmail=(S.otpSentToEmail===this.value.trim() && S.otpVerifiedEmail);save();" placeholder="${esc(tr("بريد العمل أو البريد الإلكتروني لاستلام الكود", "Work or personal email for verification code"))}" style="flex:1;" />
+                <button type="button" class="sec" onclick="sendEmailOtp()">${esc(tr("إرسال كود للإيميل", "Send OTP"))}</button>
+              </div>
+              <div class="row">
+                <input type="text" value="${esc(S.otpCodeInput)}" oninput="S.otpCodeInput=this.value.trim();" placeholder="${esc(tr("أدخل كود التفعيل المرسل لبريدك", "Enter OTP code from email"))}" style="flex:1;" />
+                <button type="button" class="sec" onclick="verifyEmailOtp()">${S.otpVerifiedEmail ? "✓ " + esc(tr("مؤكّد", "Verified")) : esc(tr("تأكيد الكود", "Verify"))}</button>
+              </div>
+              ${S.otpStatusNote ? `<div class="muted">${esc(S.otpStatusNote)}</div>` : ""}
+              <button type="button" class="pri" onclick="issueCardNumber()">${esc(tr("إصدار وتفعيل البطاقة (88...)", "Issue & Activate Card"))}</button>
+            </div>
+          ` : ""}
+          <div class="list" style="max-height:none;">
+            ${TIERS.map((t) => {
+              const sel = S.tier === t.key;
+              return `
+                <div class="tier-card ${t.themeClass} ${sel ? "sel" : ""}" onclick="S.tier=${jsStr(t.key)};save();render();">
+                  <div style="flex:1;">
+                    <strong>${esc(tr(t.arName, t.enName))}</strong>
+                    <span class="pill">${esc(t.pfx)}</span>
+                    <div class="muted">${esc(tr(t.arNote, t.enNote))}</div>
+                  </div>
+                  <button type="button" class="${sel ? "pri" : "sec"} mini" onclick="event.stopPropagation();S.tier=${jsStr(t.key)};S.cardModalOpen=true;save();render();">${sel ? esc(tr("محددة · تفعيل", "Selected")) : esc(tr("اختيار", "Select"))}</button>
+                </div>`;
+            }).join("")}
+          </div>
+          ${S.myNums.length ? `
+            <div class="box" style="display:flex;flex-direction:column;gap:6px;background:var(--surface);">
+              <strong>${esc(tr("بطائقي المفعّلة", "My Activated Cards"))}</strong>
+              ${S.myNums.map((n) => `
+                <div class="row" style="justify-content:space-between;">
+                  <div><strong>${esc(n.code)}</strong> <span class="muted">${esc(n.name || "")}</span></div>
+                  <div class="row">
+                    ${n.code !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber(${jsStr(n.code)})">${esc(tr("تشغيل", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
+                    <button type="button" class="sec mini" onclick="saveToPhoneContacts(${jsStr(n.code)})">${esc(tr("حفظ بالجوال", "VCF"))}</button>
+                  </div>
+                </div>`).join("")}
+            </div>` : ""}
+        </div>`;
+    }
+
     function renderTop() {
       try {
         document.documentElement.lang = S.lang;
@@ -1522,7 +1600,8 @@
       if (!dockEl || !v) return;
 
       try {
-        dockEl.innerHTML = TABS.map((x) =>
+        const orderedTabs = normalizeTabOrder(S.tabOrder).map((id) => TAB_CATALOG[id]);
+        dockEl.innerHTML = orderedTabs.map((x) =>
           `<button type="button" class="tab ${S.tab === x.id ? "act" : ""}" onclick="S.tab=${jsStr(x.id)};render();">
             <span>${x.icon}</span>
             <span>${esc(tr(x.ar, x.en))}</span>
@@ -1656,62 +1735,38 @@
           return;
         }
 
-        // 4) الإعدادات المنظمة (تضم البطائق، الذكاء الاصطناعي، الحساب، الغرف، المجموعات، القنوات، الدعم، الخوادم، التعليمات)
+        // 4) البطائق (تبويب مستقل)
+        if (S.tab === "cards") {
+          v.innerHTML = renderCardsView();
+          return;
+        }
+
+        // 5) الإعدادات (تخصيص ترتيب التبويبات + الذكاء الاصطناعي + الحساب + الغرف + المجموعات + القنوات + الدعم + الخوادم)
         const trk = curTrack();
         const tracks = getRadioTracks();
         let sectionHtml = "";
 
-        if (S.setSection === "cards") {
+        if (S.setSection === "tabs") {
+          const currentOrder = normalizeTabOrder(S.tabOrder);
           sectionHtml = `
             <div class="box" style="display:flex;flex-direction:column;gap:8px;">
               <div class="row" style="justify-content:space-between;">
-                <strong>${esc(tr("البطائق وتفعيل الأرقام (88...)", "Cards & 88 Number Activation"))}</strong>
-                <button type="button" class="pri mini" onclick="S.cardModalOpen=!S.cardModalOpen;render();">${S.cardModalOpen ? esc(tr("إخفاء النموذج", "Hide Form")) : esc(tr("نموذج التفعيل", "Activation Form"))}</button>
+                <strong>${esc(tr("ترتيب التبويبات بحسب استخدامك", "Customize Bottom Tab Order"))}</strong>
+                <button type="button" class="sec mini" onclick="resetTabOrder()">${esc(tr("استعادة الافتراضي", "Reset Default"))}</button>
               </div>
-              ${S.cardModalOpen ? `
-                <div class="box" style="display:flex;flex-direction:column;gap:8px;background:var(--surface);">
-                  <div class="grid2">
-                    <input type="text" value="${esc(S.holderName)}" oninput="S.holderName=this.value;save();" placeholder="${esc(tr("الاسم الكامل", "Full Name"))}" />
-                    <input type="text" value="${esc(S.holderCountry)}" oninput="S.holderCountry=this.value.toUpperCase();save();" placeholder="${esc(tr("البلد (مثال: YE)", "Country (e.g. YE)"))}" />
-                  </div>
-                  <div class="row">
-                    <input type="email" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;S.otpVerifiedEmail=(S.otpSentToEmail===this.value.trim() && S.otpVerifiedEmail);save();" placeholder="${esc(tr("البريد الإلكتروني لاستلام الكود", "Email for verification code"))}" style="flex:1;" />
-                    <button type="button" class="sec" onclick="sendEmailOtp()">${esc(tr("إرسال كود للإيميل", "Send OTP"))}</button>
-                  </div>
-                  <div class="row">
-                    <input type="text" value="${esc(S.otpCodeInput)}" oninput="S.otpCodeInput=this.value.trim();" placeholder="${esc(tr("أدخل كود التفعيل", "Enter OTP code"))}" style="flex:1;" />
-                    <button type="button" class="sec" onclick="verifyEmailOtp()">${S.otpVerifiedEmail ? "✓ " + esc(tr("مؤكّد", "Verified")) : esc(tr("تأكيد الكود", "Verify"))}</button>
-                  </div>
-                  ${S.otpStatusNote ? `<div class="muted">${esc(S.otpStatusNote)}</div>` : ""}
-                  <button type="button" class="pri" onclick="issueCardNumber()">${esc(tr("إصدار وتفعيل البطاقة (88...)", "Issue & Activate Card"))}</button>
-                </div>
-              ` : ""}
               <div class="list" style="max-height:none;">
-                ${TIERS.map((t) => {
-                  const sel = S.tier === t.key;
+                ${currentOrder.map((id, idx) => {
+                  const meta = TAB_CATALOG[id];
                   return `
-                    <div class="tier-card ${t.themeClass} ${sel ? "sel" : ""}" onclick="S.tier=${jsStr(t.key)};save();render();">
-                      <div style="flex:1;">
-                        <strong>${esc(tr(t.arName, t.enName))}</strong>
-                        <span class="pill">${esc(t.pfx)}</span>
-                        <div class="muted">${esc(tr(t.arNote, t.enNote))}</div>
+                    <div class="box row" style="justify-content:space-between;background:var(--surface);">
+                      <div><strong>${idx + 1}. ${meta.icon} ${esc(tr(meta.ar, meta.en))}</strong></div>
+                      <div class="row" style="gap:4px;">
+                        <button type="button" class="sec mini" ${idx === 0 ? "disabled" : ""} onclick="moveTabInOrder(${jsStr(id)}, -1)" title="${esc(tr("تحريك للأعلى / اليمين", "Move up"))}">▲</button>
+                        <button type="button" class="sec mini" ${idx === currentOrder.length - 1 ? "disabled" : ""} onclick="moveTabInOrder(${jsStr(id)}, 1)" title="${esc(tr("تحريك للأسفل / اليسار", "Move down"))}">▼</button>
                       </div>
-                      <button type="button" class="${sel ? "pri" : "sec"} mini" onclick="event.stopPropagation();S.tier=${jsStr(t.key)};S.cardModalOpen=true;save();render();">${sel ? esc(tr("محددة · تفعيل", "Selected")) : esc(tr("اختيار", "Select"))}</button>
                     </div>`;
                 }).join("")}
               </div>
-              ${S.myNums.length ? `
-                <div class="box" style="display:flex;flex-direction:column;gap:6px;background:var(--surface);">
-                  <strong>${esc(tr("بطائقي المفعّلة", "My Activated Cards"))}</strong>
-                  ${S.myNums.map((n) => `
-                    <div class="row" style="justify-content:space-between;">
-                      <div><strong>${esc(n.code)}</strong> <span class="muted">${esc(n.name || "")}</span></div>
-                      <div class="row">
-                        ${n.code !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber(${jsStr(n.code)})">${esc(tr("تشغيل", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
-                        <button type="button" class="sec mini" onclick="saveToPhoneContacts(${jsStr(n.code)})">${esc(tr("حفظ بالجوال", "VCF"))}</button>
-                      </div>
-                    </div>`).join("")}
-                </div>` : ""}
             </div>`;
         } else if (S.setSection === "ai") {
           sectionHtml = `
@@ -1736,7 +1791,7 @@
                   <button type="button" class="${S.presenceMode==="online"?"pri":"sec"}" onclick="setPresenceMode('online')">${esc(tr("متصل", "Online"))}</button>
                   <button type="button" class="${S.presenceMode==="hidden"?"pri":"sec"}" onclick="setPresenceMode('hidden')">${esc(tr("مخفي", "Hidden"))}</button>
                   <button type="button" class="${S.presenceMode==="offline"?"pri":"sec"}" onclick="setPresenceMode('offline')">${esc(tr("غير متصل", "Offline"))}</button>
-                </div>` : `<button type="button" class="pri" onclick="goCardsInSettings(true)">${esc(tr("الانتقال إلى البطائق والتفعيل", "Go to Cards & Activation"))}</button>`}
+                </div>` : `<button type="button" class="pri" onclick="goCardsTab(true)">${esc(tr("الانتقال إلى البطائق والتفعيل", "Go to Cards & Activation"))}</button>`}
             </div>`;
         } else if (S.setSection === "rooms") {
           sectionHtml = `
@@ -1784,7 +1839,7 @@
                 </div>
               </div>
             </div>`;
-        } else if (S.setSection === "servers") {
+        } else {
           sectionHtml = `
             <div class="box" style="display:flex;flex-direction:column;gap:8px;">
               <strong>${esc(tr("الخوادم الاحتياطية وعبور المكالمات (Failover & TURN)", "Backup Servers & Call Relay (Failover & TURN)"))}</strong>
@@ -1795,19 +1850,12 @@
                 <input type="password" value="${esc(S.turnCredential)}" oninput="S.turnCredential=this.value;save();" placeholder="${esc(tr("كلمة مرور TURN", "TURN credential"))}" />
               </div>
             </div>`;
-        } else {
-          sectionHtml = `
-            <div class="box" style="display:flex;flex-direction:column;gap:6px;">
-              <strong>${esc(tr("الدليل الهندسي لمنظومة سَنَد", "SANAD System Guide"))}</strong>
-              <div class="muted">${esc(tr("• الشريط السفلي يركز على الرسائل والمكالمات والغرف والإعدادات، بينما تضم الإعدادات البطائق والذكاء الاصطناعي وباقي الأقسام.", "• Bottom bar focuses on Messages, Calls, Rooms, and Settings, with Cards and AI neatly organized inside Settings."))}</div>
-              <div class="muted">${esc(tr("• الراديو يعمل عبر مشغّل مستقل لا يتوقف أثناء التنقل مع دعم مسارات احتياطية.", "• Radio runs on a standalone audio engine that stays uninterrupted across tabs."))}</div>
-            </div>`;
         }
 
         v.innerHTML = `
           <div class="card">
             <div class="grid2">
-              <button type="button" class="${S.setSection==="cards"?"pri":"sec"}" onclick="S.setSection='cards';render();">${esc(tr("البطائق والتفعيل", "Cards & Activation"))}</button>
+              <button type="button" class="${S.setSection==="tabs"?"pri":"sec"}" onclick="S.setSection='tabs';render();">${esc(tr("ترتيب التبويبات", "Tab Order"))}</button>
               <button type="button" class="${S.setSection==="ai"?"pri":"sec"}" onclick="S.setSection='ai';render();">${esc(tr("الذكاء الاصطناعي", "AI Assistant"))}</button>
               <button type="button" class="${S.setSection==="account"?"pri":"sec"}" onclick="S.setSection='account';render();">${esc(tr("حسابي", "Account"))}</button>
               <button type="button" class="${S.setSection==="rooms"?"pri":"sec"}" onclick="S.setSection='rooms';render();">${esc(tr("الغرف المغلقة", "Closed Rooms"))}</button>
@@ -1815,7 +1863,6 @@
               <button type="button" class="${S.setSection==="channels"?"pri":"sec"}" onclick="S.setSection='channels';render();">${esc(tr("القنوات", "Channels"))}</button>
               <button type="button" class="${S.setSection==="support"?"pri":"sec"}" onclick="S.setSection='support';render();">${esc(tr("الدعم والسنترال", "Support & PBX"))}</button>
               <button type="button" class="${S.setSection==="servers"?"pri":"sec"}" onclick="S.setSection='servers';render();">${esc(tr("الخوادم الاحتياطية", "Failover Servers"))}</button>
-              <button type="button" class="${S.setSection==="guide"?"pri":"sec"}" onclick="S.setSection='guide';render();">${esc(tr("التعليمات", "Guide"))}</button>
             </div>
             ${sectionHtml}
             <div class="row" style="justify-content:space-between;padding-top:4px;">
@@ -1845,7 +1892,7 @@
     }
 
     document.getElementById("acctBtn").onclick = () => {
-      goCardsInSettings(true);
+      goCardsTab(true);
     };
 
     document.getElementById("filePick").onchange = (ev) => {

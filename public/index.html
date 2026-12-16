@@ -1,505 +1,1900 @@
-<!doctype html>
-<html lang="ar" dir="rtl" id="htmlRoot">
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#070c16" />
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-  <title>منظومة سَنَد — بوابة العملاء</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SANAD — منظومة سَنَد</title>
   <style>
     :root {
-      --bg: #060b14;
-      --panel: #0c1526;
-      --card: #111e36;
-      --border: rgba(148, 163, 184, 0.22);
-      --teal: #0d9488;
-      --gold: #d97706;
-      --sky: #0284c7;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --surface-2: #e4eaf2;
+      --border: rgba(15, 37, 68, 0.14);
+      --text: #0d1b2a;
+      --muted: #4b6077;
+      --accent: #143d6b;
+      --accent-soft: rgba(20, 61, 107, 0.11);
+      --ok: #0e7490;
+      --ok-soft: rgba(14, 116, 144, 0.14);
+      --err: #b91c1c;
+      --green: #16a34a;
+      --red: #dc2626;
+
+      --c-vip: #7c2d12;
+      --c-vip-bg: rgba(180, 83, 9, 0.12);
+      --c-elite: #4c1d95;
+      --c-elite-bg: rgba(109, 40, 217, 0.12);
+      --c-biz: #0f4c81;
+      --c-biz-bg: rgba(15, 76, 129, 0.12);
+      --c-dig: #9d174d;
+      --c-dig-bg: rgba(190, 24, 93, 0.12);
+      --c-std: #334155;
+      --c-std-bg: rgba(71, 85, 105, 0.12);
+
+      --font: "Cairo", "Tajawal", system-ui, sans-serif;
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-      min-width: 0;
+    body.dark {
+      --bg: #090e16;
+      --surface: #111927;
+      --surface-2: #182336;
+      --border: rgba(158, 176, 199, 0.2);
+      --text: #f3f6fa;
+      --muted: #9eb0c7;
+      --accent: #3b78c2;
+      --accent-soft: rgba(59, 120, 194, 0.18);
+      --ok: #38bdf8;
+      --ok-soft: rgba(56, 189, 248, 0.14);
+      --err: #f87171;
+      --green: #22c55e;
+      --red: #ef4444;
+
+      --c-vip: #fbbf24;
+      --c-vip-bg: rgba(245, 158, 11, 0.16);
+      --c-elite: #c084fc;
+      --c-elite-bg: rgba(168, 85, 247, 0.16);
+      --c-biz: #60a5fa;
+      --c-biz-bg: rgba(59, 130, 246, 0.16);
+      --c-dig: #f472b6;
+      --c-dig-bg: rgba(236, 72, 153, 0.16);
+      --c-std: #cbd5e1;
+      --c-std-bg: rgba(148, 163, 184, 0.16);
     }
 
-    html, body {
+    * { box-sizing: border-box; }
+    body {
       margin: 0;
-      padding: 0;
-      width: 100%;
-      max-width: 100vw;
-      min-height: 100%;
-      background: radial-gradient(circle at top center, #0e1c36 0%, var(--bg) 62%);
+      background: var(--bg);
       color: var(--text);
-      font-family: 'IBM Plex Sans Arabic', "Segoe UI", Tahoma, Arial, sans-serif;
-      overflow-x: hidden;
-    }
-
-    .ltr {
-      direction: ltr;
-      unicode-bidi: isolate;
-      display: inline-block;
-      max-width: 100%;
-      overflow-wrap: anywhere;
-    }
-
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 10px 14px;
-      background: rgba(6, 11, 20, 0.95);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand-logo {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #0d9488, #0284c7, #d97706);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      color: #fff;
-      overflow: hidden;
-      flex-shrink: 0;
-    }
-
-    .brand-logo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .brand-title {
-      margin: 0;
+      font-family: var(--font);
       font-size: 15px;
-      font-weight: 900;
-    }
-
-    .brand-sub {
-      font-size: 11.5px;
-      color: #5eead4;
-      margin-top: 2px;
-    }
-
-    .top-actions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .pill {
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 800;
-      background: rgba(13, 148, 136, 0.18);
-      border: 1px solid rgba(45, 212, 191, 0.45);
-      color: #99f6e4;
-    }
-
-    .pill.offline {
-      background: rgba(180, 83, 9, 0.22);
-      border-color: rgba(245, 158, 11, 0.55);
-      color: #fde68a;
-    }
-
-    .btn-link {
-      padding: 6px 11px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      text-decoration: none;
-      color: #e2e8f0;
-      background: #111e36;
-      border: 1px solid var(--border);
+      padding-bottom: 88px;
     }
 
     .wrap {
-      width: 100%;
-      max-width: 980px;
+      max-width: 780px;
       margin: 0 auto;
-      padding: 14px 12px 72px;
-    }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .sec-title {
-      margin: 0 0 8px;
-      font-size: 14.5px;
-      font-weight: 800;
-      color: #99f6e4;
-    }
-
-    .meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 12.5px;
-      color: #cbd5e1;
-      margin-top: 6px;
-    }
-
-    .messages-box {
-      max-height: 340px;
-      overflow-y: auto;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      margin-top: 10px;
-      padding: 10px;
-      border-radius: 12px;
-      background: #060b14;
-      border: 1px solid rgba(148, 163, 184, 0.18);
+      gap: 10px;
     }
 
-    .msg-item {
-      background: var(--card);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 12.5px;
-      line-height: 1.6;
-    }
-
-    .msg-head {
+    .top {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
       display: flex;
       justify-content: space-between;
+      align-items: center;
       gap: 8px;
-      font-size: 11px;
-      color: #5eead4;
-      margin-bottom: 4px;
-    }
-
-    .compose-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
       flex-wrap: wrap;
     }
 
-    input[type="text"] {
-      flex: 1;
-      min-width: 180px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: #060b14;
-      color: var(--text);
-      font-family: inherit;
-      font-size: 13.5px;
+    .brand-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { font-weight: 900; font-size: 19px; letter-spacing: 0.6px; color: var(--accent); }
+    .glow-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); opacity: 0.7; }
+    .glow-dot.live { background: var(--green); box-shadow: 0 0 10px rgba(22, 163, 74, 0.5); opacity: 1; }
+
+    .pill {
+      background: var(--accent-soft); color: var(--accent);
+      padding: 3px 10px; border-radius: 999px; font-weight: 800; font-size: 12px;
+    }
+    .st {
+      font-size: 12px; font-weight: 800; padding: 3px 10px;
+      border-radius: 999px; background: var(--surface-2); color: var(--muted);
+    }
+    .st.on { background: var(--ok-soft); color: var(--ok); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 13px; display: flex; flex-direction: column; gap: 9px;
     }
 
-    button {
-      padding: 10px 15px;
-      border-radius: 10px;
-      border: 0;
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 800;
-      cursor: pointer;
-      color: #fff;
-      background: var(--teal);
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
+
+    input, select, textarea, button {
+      font-family: var(--font); font-size: 14px; border-radius: 11px; padding: 8px 11px;
+    }
+    input, select, button { min-height: 40px; }
+    input, select, textarea {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); outline: none;
+    }
+    textarea.msg-box {
+      min-height: 60px; max-height: 170px; resize: vertical;
+      line-height: 1.55; border-radius: 14px; padding: 10px 13px; font-size: 15px;
     }
 
-    button.sec {
-      background: #1e293b;
-      border: 1px solid var(--border);
-      color: #e2e8f0;
+    button { border: none; font-weight: 800; cursor: pointer; position: relative; }
+    button:active { transform: scale(0.99); }
+    .pri { background: var(--accent); color: #ffffff; }
+    .sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .err { background: rgba(185, 28, 28, 0.14); color: var(--err); }
+    .mini { min-height: 32px; padding: 4px 9px; font-size: 12px; border-radius: 8px; }
+
+    .upd-badge {
+      position: absolute; top: -5px; inset-inline-end: -5px;
+      min-width: 16px; height: 16px; border-radius: 999px;
+      background: var(--accent); color: #ffffff; font-size: 10px; font-weight: 900;
+      display: inline-flex; align-items: center; justify-content: center; padding: 0 4px;
+    }
+
+    .muted { color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+
+    .warn-box {
+      background: rgba(20, 61, 107, 0.08); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between;
+      align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+
+    .tier-card {
+      background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 13px;
+      padding: 11px 12px; display: flex; justify-content: space-between;
+      align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .tier-card.theme-vip { border-color: var(--c-vip); background: var(--c-vip-bg); }
+    .tier-card.theme-elite { border-color: var(--c-elite); background: var(--c-elite-bg); }
+    .tier-card.theme-biz { border-color: var(--c-biz); background: var(--c-biz-bg); }
+    .tier-card.theme-dig { border-color: var(--c-dig); background: var(--c-dig-bg); }
+    .tier-card.theme-std { border-color: var(--c-std); background: var(--c-std-bg); }
+    .tier-card.sel { box-shadow: 0 0 0 2px var(--accent); }
+
+    .pinned { border-inline-start: 4px solid var(--accent); }
+    .list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+
+    .led { width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 50%; color: #ffffff; font-weight: 900; }
+    .on-btn { background: var(--green); }
+    .off-btn { background: var(--red); }
+
+    .video-stage {
+      width: 100%; display: flex; justify-content: center; gap: 8px;
+      flex-wrap: wrap; background: #05080f; border-radius: 12px; padding: 6px;
+    }
+    video.call-9x16 {
+      width: auto; max-width: 100%; aspect-ratio: 9 / 16;
+      height: min(62vh, 520px); max-height: min(62vh, 520px);
+      border-radius: 10px; background: #000000; object-fit: cover;
+    }
+
+    .dock {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
+      background: var(--surface); border-top: 1px solid var(--border); padding: 6px 10px;
+    }
+    .dock-in { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; }
+    .tab {
+      flex: 1; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+      font-size: 12px; padding: 7px 6px; display: flex; flex-direction: column;
+      align-items: center; gap: 2px; min-height: 50px; border-radius: 12px;
+    }
+    .tab.act { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+
+    .toast {
+      position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+      background: var(--surface); border: 1px solid var(--accent); padding: 7px 15px;
+      border-radius: 999px; font-size: 13px; font-weight: 800; z-index: 40; display: none;
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-logo">
-        <img src="/icon.svg" alt="سند" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-        <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;">S</span>
-      </div>
-      <div>
-        <h1 class="brand-title">منظومة سَنَد</h1>
-        <div class="brand-sub" id="sessionSummary">حساب المشترك محفوظ محلياً</div>
-      </div>
+  <div class="top">
+    <div class="brand-wrap">
+      <span class="brand">SANAD</span>
+      <span class="glow-dot" id="brandGlow"></span>
+      <span class="pill" id="topNum" style="display:none;"></span>
+      <span class="st" id="topPresence" style="display:none;"></span>
     </div>
-    <div class="top-actions">
-      <a href="/onboarding" class="btn-link">إصدار بطاقة / اشتراك</a>
-      <span class="pill" id="netBadge">متصل</span>
+    <div class="row">
+      <button type="button" class="sec mini" id="acctBtn" title="البطائق والحساب">🪪 <span id="acctLabel">البطائق</span></button>
+      <button type="button" class="sec mini" id="updIconBtn" title="مزامنة وتحديث">🔄<span class="upd-badge" id="updBadge">✓</span></button>
+      <button type="button" class="sec mini" id="shareBtn" title="مشاركة">↗</button>
+      <button type="button" class="sec mini" id="langBtn">EN</button>
     </div>
-  </header>
+  </div>
 
-  <main class="wrap">
-    <section class="card">
-      <h2 class="sec-title">بطاقة المشترك والحالة المحلية</h2>
-      <div class="meta-row">
-        <div>الاسم: <strong id="userNameEl">مشترك سند</strong></div>
-        <div>الرقم / البطاقة: <strong class="ltr" id="userCardEl">---</strong></div>
-        <div>الوضع: <strong id="modeEl">مزامنة + حفظ محلي</strong></div>
-      </div>
-    </section>
+  <div class="toast" id="toast"></div>
+  <div class="wrap" id="view"></div>
+  <div class="dock"><div class="dock-in" id="dock"></div></div>
+  <input id="filePick" type="file" style="display:none;" />
 
-    <section class="card">
-      <h2 class="sec-title">المراسلة والمحادثات</h2>
-      <div class="messages-box" id="messagesBox"></div>
-      <div class="compose-row">
-        <input id="msgInput" type="text" placeholder="اكتب رسالتك هنا (تُحفظ محلياً وتُزامن عند الاتصال)..." />
-        <button type="button" id="sendBtn">إرسال</button>
-        <button type="button" class="sec" id="refreshBtn">تحديث</button>
-      </div>
-    </section>
-  </main>
-
-  <script src="/sanad-sync-api.js"></script>
-  <script src="/sanad-server-bridge.js"></script>
   <script>
-    (() => {
-      'use strict';
+    const KEY = "sanad_v13_state";
+    const SUPPORT_NUMBER = "88888888";
 
-      const LOCAL_MSGS_KEY = 'sanad_client_messages_v1';
-      let messages = [];
-      let ws = null;
+    const DEFAULT_API_ENDPOINTS = ["", "https://my-server-t0s5.onrender.com"];
+    const DEFAULT_ICE_SERVERS = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" }
+    ];
 
-      function loadLocalMessages() {
-        try {
-          const raw = localStorage.getItem(LOCAL_MSGS_KEY);
-          const parsed = raw ? JSON.parse(raw) : [];
-          return Array.isArray(parsed) ? parsed : [];
-        } catch (_) {
-          return [];
-        }
+    const TABS = [
+      { id: "msg", icon: "✉", ar: "الرسائل", en: "Messages" },
+      { id: "call", icon: "📞", ar: "المكالمات", en: "Calls" },
+      { id: "room", icon: "🔒", ar: "الغرف", en: "Rooms" },
+      { id: "set", icon: "⚙", ar: "الإعدادات", en: "Settings" }
+    ];
+
+    const TIERS = [
+      {
+        key: "TIER_10_VIP", pfx: "8888", themeClass: "theme-vip",
+        arName: "بطاقة VIP السيادية", enName: "VIP Sovereign Card",
+        arNote: "رقم مميز رباعي الثمانيات 8888، أولوية في الغرف المغلقة والمكالمات.",
+        enNote: "Distinguished 8888 prefix with priority in closed rooms and calls."
+      },
+      {
+        key: "TIER_5", pfx: "888", themeClass: "theme-elite",
+        arName: "بطاقة النخبة المتقدمة", enName: "Elite Plus Card",
+        arNote: "رقم ثلاثي مميز 888 مع صلاحيات موسعة للقنوات والمجموعات والاتصال.",
+        enNote: "Distinctive 888 prefix with expanded channel, group, and calling access."
+      },
+      {
+        key: "TIER_2_5", pfx: "885", themeClass: "theme-biz",
+        arName: "بطاقة الأعمال", enName: "Business Card",
+        arNote: "رقم أعمال 885 مناسب للفرق والغرف المغلقة والمراسلة المباشرة.",
+        enNote: "885 business line for teams, closed rooms, and direct messaging."
+      },
+      {
+        key: "TIER_2", pfx: "882", themeClass: "theme-dig",
+        arName: "بطاقة النشاط الرقمي", enName: "Active Digital Card",
+        arNote: "رقم 882 للمحادثات والانضمام إلى الغرف المغلقة والقنوات.",
+        enNote: "882 line for direct chats, closed rooms, and channels."
+      },
+      {
+        key: "TIER_1", pfx: "881", themeClass: "theme-std",
+        arName: "البطاقة الأساسية", enName: "Standard Card",
+        arNote: "الفئة الأساسية 881 للتفعيل الفوري والانضمام للمنظومة.",
+        enNote: "Entry 881 tier for immediate activation and system access."
       }
+    ];
 
-      function saveLocalMessages(list) {
+    const DEFAULT_RADIO_TRACKS = [
+      { id: "t1", title: "راديو سَنَد — البث المباشر", url: "/radio/track-01.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-01.mp3" },
+      { id: "t2", title: "راديو سَنَد — البث المباشر", url: "/radio/track-02.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-02.mp3" },
+      { id: "t3", title: "راديو سَنَد — البث المباشر", url: "/radio/track-03.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-03.mp3" },
+      { id: "t4", title: "راديو سَنَد — البث المباشر", url: "/radio/track-04.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-04.mp3" }
+    ];
+
+    function autoDarkMode() {
+      try {
+        if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) return true;
+      } catch (_) {}
+      const h = new Date().getHours();
+      return h >= 18 || h < 6;
+    }
+
+    const S = {
+      lang: "ar",
+      themeMode: "auto",
+      dark: autoDarkMode(),
+      tab: "msg",
+      msgMode: "dm",
+      setSection: "cards",
+      cardModalOpen: true,
+      tier: "TIER_10_VIP",
+      holderName: "",
+      holderCountry: "YE",
+      holderEmail: "",
+      otpChallengeId: "",
+      otpSentToEmail: "",
+      otpCodeInput: "",
+      otpVerifiedEmail: false,
+      otpStatusNote: "",
+      fallbackSessionCode: "",
+      backupApiBase: "",
+      turnUrl: "",
+      turnUsername: "",
+      turnCredential: "",
+      myNums: [],
+      activeNum: "",
+      presenceMode: "online",
+      serverVerified88: new Set([SUPPORT_NUMBER]),
+      savedContacts: [{ code: SUPPORT_NUMBER, name: "الدعم والسنترال SANAD", online: true }],
+      newContactCode: "",
+      newContactName: "",
+      peer88: "",
+      dmDraft: "",
+      rmDraft: "",
+      aiDraft: "",
+      aiMessages: [
+        { role: "assistant", text: "مرحباً بك في مساعد سَنَد الذكي. كيف يمكنني خدمتك اليوم؟" }
+      ],
+      msgs: [],
+      pendingQueue: [],
+      closedRooms: [{ code: "ROOM-8801", secret: "8801", members: [] }],
+      activeClosedRoom: "ROOM-8801",
+      roomUnlockCode: "8801",
+      unlockedRooms: ["ROOM-8801"],
+      groups: ["فريق العمل 88"],
+      activeGroup: "فريق العمل 88",
+      channels: ["قناة SANAD الرسمية"],
+      activeChannel: "قناة SANAD الرسمية",
+      call: { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "" },
+      radio: { live: true, activeIndex: 0, tracks: DEFAULT_RADIO_TRACKS },
+      radioOn: false,
+      wsOn: false,
+      recordingCh: null,
+      attachTargetCh: "dm",
+      lastUpdateAt: ""
+    };
+
+    let ws = null, wsTimer = null, pingTimer = null, reconnectDelay = 1500, wsPathIndex = 0;
+    let stream = null, remoteStream = null, pc = null, recorder = null, recChunks = [], failStreak = 0;
+
+    const radioAudio = new Audio();
+    radioAudio.loop = false;
+    radioAudio.preload = "auto";
+
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+    const jsStr = (v) => "'" + String(v ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+    const tr = (ar, en) => (S.lang === "en" ? en : ar);
+
+    function cleanSanadCode(raw = "") {
+      return String(raw || "")
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+        .replace(/[^\d]/g, "");
+    }
+
+    function isValid88Format(num) {
+      return /^88\d{4,12}$/.test(cleanSanadCode(num));
+    }
+
+    function applyTheme() {
+      try {
+        S.dark = S.themeMode === "auto" ? autoDarkMode() : (S.themeMode === "dark");
+        document.body.classList.toggle("dark", S.dark);
+      } catch (_) {}
+    }
+
+    function tip(msg) {
+      try {
+        const el = document.getElementById("toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.display = "block";
+        clearTimeout(tip._t);
+        tip._t = setTimeout(() => { el.style.display = "none"; }, 3000);
+      } catch (_) {}
+    }
+
+    function normalizeRadio(rd) {
+      const tracks = Array.isArray(rd?.tracks) && rd.tracks.length
+        ? rd.tracks.map((t, i) => ({
+            id: t.id || `t${i + 1}`,
+            title: t.title || "راديو سَنَد — البث المباشر",
+            url: t.url || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].url,
+            fallbackUrl: t.fallbackUrl || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].fallbackUrl || ""
+          }))
+        : DEFAULT_RADIO_TRACKS;
+      const idx = Math.max(0, Number(rd?.activeIndex || 0)) % tracks.length;
+      return { live: rd?.live !== undefined ? Boolean(rd.live) : true, activeIndex: idx, tracks };
+    }
+
+    function getApiBases() {
+      const bases = [];
+      if (S.backupApiBase) bases.push(S.backupApiBase.replace(/\/+$/, ""));
+      DEFAULT_API_ENDPOINTS.forEach((b) => {
+        const clean = String(b || "").replace(/\/+$/, "");
+        if (!bases.includes(clean)) bases.push(clean);
+      });
+      return bases;
+    }
+
+    function getRtcConfig() {
+      const iceServers = [...DEFAULT_ICE_SERVERS];
+      if (S.turnUrl) {
+        const entry = { urls: S.turnUrl.trim() };
+        if (S.turnUsername) entry.username = S.turnUsername.trim();
+        if (S.turnCredential) entry.credential = S.turnCredential.trim();
+        iceServers.push(entry);
+      }
+      return { iceServers };
+    }
+
+    function save() {
+      try {
+        localStorage.setItem(KEY, JSON.stringify({
+          lang: S.lang, themeMode: S.themeMode, msgMode: S.msgMode, tier: S.tier,
+          holderName: S.holderName, holderCountry: S.holderCountry, holderEmail: S.holderEmail,
+          otpVerifiedEmail: S.otpVerifiedEmail, otpSentToEmail: S.otpSentToEmail,
+          backupApiBase: S.backupApiBase,
+          turnUrl: S.turnUrl, turnUsername: S.turnUsername, turnCredential: S.turnCredential,
+          myNums: S.myNums, activeNum: S.activeNum, presenceMode: S.presenceMode,
+          verified: Array.from(S.serverVerified88),
+          savedContacts: S.savedContacts,
+          peer88: S.peer88, msgs: S.msgs.slice(-250), pendingQueue: S.pendingQueue.slice(-100),
+          aiMessages: S.aiMessages.slice(-60),
+          closedRooms: S.closedRooms, activeClosedRoom: S.activeClosedRoom, unlockedRooms: S.unlockedRooms,
+          groups: S.groups, activeGroup: S.activeGroup,
+          channels: S.channels, activeChannel: S.activeChannel,
+          radio: S.radio, radioOn: S.radioOn, lastUpdateAt: S.lastUpdateAt
+        }));
+      } catch (_) {}
+    }
+
+    function load() {
+      try {
+        let d = JSON.parse(localStorage.getItem(KEY) || "null");
+        if (!d) {
+          const legacy = JSON.parse(localStorage.getItem("sanad_v12_state") || "null");
+          if (legacy && typeof legacy === "object") d = legacy;
+        }
+        if (d && typeof d === "object") {
+          S.lang = d.lang === "en" ? "en" : "ar";
+          if (["auto", "light", "dark"].includes(d.themeMode)) S.themeMode = d.themeMode;
+          if (["dm", "group", "channel"].includes(d.msgMode)) S.msgMode = d.msgMode;
+          if (TIERS.some((t) => t.key === d.tier)) S.tier = d.tier;
+          if (d.holderName) S.holderName = String(d.holderName);
+          if (d.holderCountry) S.holderCountry = String(d.holderCountry);
+          if (d.holderEmail) S.holderEmail = String(d.holderEmail);
+          if (typeof d.otpVerifiedEmail === "boolean") S.otpVerifiedEmail = d.otpVerifiedEmail;
+          if (d.otpSentToEmail) S.otpSentToEmail = String(d.otpSentToEmail);
+          if (d.backupApiBase) S.backupApiBase = String(d.backupApiBase);
+          if (d.turnUrl) S.turnUrl = String(d.turnUrl);
+          if (d.turnUsername) S.turnUsername = String(d.turnUsername);
+          if (d.turnCredential) S.turnCredential = String(d.turnCredential);
+          if (Array.isArray(d.myNums)) {
+            S.myNums = d.myNums.filter((x) => x && x.role !== "receive_only");
+          }
+          if (d.activeNum) {
+            const cleanAct = cleanSanadCode(d.activeNum);
+            if (isValid88Format(cleanAct)) S.activeNum = cleanAct;
+          }
+          if (Array.isArray(d.verified)) S.serverVerified88 = new Set([SUPPORT_NUMBER, ...d.verified.map(cleanSanadCode).filter(isValid88Format)]);
+          if (Array.isArray(d.savedContacts) && d.savedContacts.length) S.savedContacts = d.savedContacts;
+          if (d.peer88) S.peer88 = cleanSanadCode(d.peer88);
+          if (Array.isArray(d.msgs)) S.msgs = d.msgs;
+          if (Array.isArray(d.pendingQueue)) S.pendingQueue = d.pendingQueue;
+          if (Array.isArray(d.aiMessages) && d.aiMessages.length) S.aiMessages = d.aiMessages;
+          if (Array.isArray(d.closedRooms) && d.closedRooms.length) S.closedRooms = d.closedRooms;
+          if (d.activeClosedRoom) S.activeClosedRoom = String(d.activeClosedRoom);
+          if (Array.isArray(d.unlockedRooms)) S.unlockedRooms = d.unlockedRooms;
+          if (Array.isArray(d.groups) && d.groups.length) S.groups = d.groups;
+          if (d.activeGroup) S.activeGroup = String(d.activeGroup);
+          if (Array.isArray(d.channels) && d.channels.length) S.channels = d.channels;
+          if (d.activeChannel) S.activeChannel = String(d.activeChannel);
+          if (d.radio) S.radio = normalizeRadio(d.radio);
+          if (typeof d.radioOn === "boolean") S.radioOn = d.radioOn;
+          if (d.lastUpdateAt) S.lastUpdateAt = String(d.lastUpdateAt);
+        }
+      } catch (_) {}
+
+      S.myNums.forEach((n) => {
+        if (isValid88Format(n.code)) S.serverVerified88.add(cleanSanadCode(n.code));
+      });
+      if (!S.activeNum && S.myNums.length && isValid88Format(S.myNums[0].code)) {
+        S.activeNum = cleanSanadCode(S.myNums[0].code);
+      }
+      if (!S.groups.includes(S.activeGroup)) S.activeGroup = S.groups[0] || "فريق العمل 88";
+      if (!S.channels.includes(S.activeChannel)) S.activeChannel = S.channels[0] || "قناة SANAD الرسمية";
+      applyTheme();
+    }
+
+    async function requestWithFailover(path, options = {}, queueOnFail = false) {
+      const bases = getApiBases();
+      for (const base of bases) {
+        const url = `${base}${path}`;
         try {
-          localStorage.setItem(LOCAL_MSGS_KEY, JSON.stringify(list.slice(-300)));
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 8000);
+          const res = await fetch(url, {
+            ...options,
+            headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+            signal: ctrl.signal
+          });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const json = await res.json().catch(() => null);
+          if (json !== null) return json;
         } catch (_) {}
       }
 
-      function mergeMessages(incomingList) {
-        if (!Array.isArray(incomingList)) return;
-        const map = new Map();
-        messages.forEach((m) => {
-          if (m && m.id) map.set(String(m.id), m);
+      if (queueOnFail && (options.method || "GET").toUpperCase() === "POST") {
+        let parsedBody = null;
+        try { parsedBody = JSON.parse(options.body || "null"); } catch (_) {}
+        if (parsedBody) {
+          S.pendingQueue.push({ path, body: parsedBody, at: Date.now() });
+          S.pendingQueue = S.pendingQueue.slice(-100);
+          save();
+        }
+      }
+      return null;
+    }
+
+    async function post(path, body, queueOnFail = false) {
+      return requestWithFailover(path, { method: "POST", body: JSON.stringify(body) }, queueOnFail);
+    }
+
+    async function getJson(path) {
+      return requestWithFailover(path, { method: "GET", cache: "no-store" }, false);
+    }
+
+    async function flushPendingQueue() {
+      if (!Array.isArray(S.pendingQueue) || !S.pendingQueue.length) return;
+      const batch = [...S.pendingQueue];
+      const remaining = [];
+      for (const item of batch) {
+        const res = await post(item.path, item.body, false);
+        if (!res) remaining.push(item);
+      }
+      S.pendingQueue = remaining;
+      save();
+    }
+
+    function getTierObj(key) {
+      return TIERS.find((t) => t.key === key) || TIERS[0];
+    }
+
+    function generateStyled88Code(tObj) {
+      if (tObj.key === "TIER_10_VIP") {
+        const d = String(Math.floor(10 + Math.random() * 89));
+        return `8888${d}${d}`;
+      }
+      if (tObj.key === "TIER_5") {
+        const d = String(Math.floor(100 + Math.random() * 899));
+        return `888${d}`;
+      }
+      return `${tObj.pfx}${String(Math.floor(10000 + Math.random() * 90000))}`;
+    }
+
+    function canSendOrCall() {
+      return Boolean(S.activeNum && isValid88Format(S.activeNum));
+    }
+
+    function goCardsInSettings(openIssuer = true) {
+      S.tab = "set";
+      S.setSection = "cards";
+      if (openIssuer) S.cardModalOpen = true;
+      save();
+      render();
+    }
+
+    function renderActivationNotice() {
+      if (canSendOrCall()) return "";
+      const text = tr(
+        "لم يتم تفعيل بطاقة SANAD (88...) بعد؛ فعّل بطاقتك من الإعدادات ← البطائق لتفعيل الرسائل والمكالمات.",
+        "No active SANAD (88...) card yet; activate one under Settings → Cards."
+      );
+      return `
+        <div class="warn-box">
+          <span class="muted" style="font-weight:700;">${esc(text)}</span>
+          <button type="button" class="pri mini" onclick="goCardsInSettings(true)">${esc(tr("تفعيل البطاقة", "Activate Card"))}</button>
+        </div>`;
+    }
+
+    async function sendEmailOtp() {
+      const email = String(S.holderEmail || "").trim();
+      if (!email || !email.includes("@") || !email.includes(".")) {
+        return tip(tr("أدخل بريداً إلكترونياً صحيحاً لاستلام كود التفعيل", "Enter a valid email address"));
+      }
+      S.otpVerifiedEmail = false;
+      S.otpSentToEmail = email;
+      S.fallbackSessionCode = String(Math.floor(100000 + Math.random() * 900000));
+      S.otpStatusNote = tr("جاري إرسال الكود عبر البريد الإلكتروني...", "Sending verification code via email...");
+      render();
+
+      const res = await post("/api/otp/request", {
+        email,
+        name: String(S.holderName || "").trim() || "SANAD Member",
+        tier: S.tier
+      }, false);
+
+      if (res && res.ok && res.delivered !== false) {
+        S.otpChallengeId = String(res.challengeId || res.id || ("otp-" + Date.now()));
+        S.otpStatusNote = tr(
+          `تم إرسال الكود إلى ${email}. أدخل الكود الذي وصلك في البريد ثم اضغط «تأكيد الكود».`,
+          `Verification code sent to ${email}. Enter it and tap 'Verify Code'.`
+        );
+        save();
+        render();
+        tip(tr(`تم إرسال الكود إلى ${email}`, `Code sent to ${email}`));
+      } else {
+        S.otpChallengeId = "";
+        S.otpStatusNote = tr(
+          `خدمة البريد غير مضبوطة حالياً؛ يمكنك استخدام كود التحقق البديل المؤقت (${S.fallbackSessionCode}) للمتابعة فوراً.`,
+          `Mail gateway isn't configured yet; use temporary code (${S.fallbackSessionCode}) to proceed immediately.`
+        );
+        render();
+        tip(tr("استخدم الكود البديل المؤقت للمتابعة", "Use temporary code to proceed"));
+      }
+    }
+
+    async function verifyEmailOtp() {
+      const email = String(S.holderEmail || "").trim();
+      const code = String(S.otpCodeInput || "").trim();
+      if (!email || !code) {
+        return tip(tr("أدخل البريد الإلكتروني وكود التحقق", "Enter email and verification code"));
+      }
+
+      if (S.otpChallengeId) {
+        const res = await post("/api/otp/verify", {
+          email,
+          code,
+          challengeId: S.otpChallengeId
+        }, false);
+
+        if (res && res.ok && res.verified) {
+          S.otpVerifiedEmail = true;
+          S.otpSentToEmail = email;
+          S.otpStatusNote = tr(`تم التحقق من البريد ${email} بنجاح.`, `Email ${email} verified.`);
+          save();
+          render();
+          return tip(tr("تم تأكيد الكود بنجاح", "Code verified"));
+        }
+      }
+
+      if (S.fallbackSessionCode && code === S.fallbackSessionCode) {
+        S.otpVerifiedEmail = true;
+        S.otpSentToEmail = email;
+        S.otpStatusNote = tr(`تم اعتماد التفعيل البديل لـ ${email}.`, `Fallback verification approved for ${email}.`);
+        save();
+        render();
+        return tip(tr("تم تأكيد الكود البديل", "Fallback code verified"));
+      }
+
+      S.otpVerifiedEmail = false;
+      S.otpStatusNote = tr("الكود غير صحيح أو منتهي الصلاحية.", "Invalid or expired code.");
+      render();
+      tip(tr("تعذر تأكيد الكود؛ تحقق من الرقم المدخل", "Code verification failed"));
+    }
+
+    async function issueCardNumber() {
+      const emailClean = String(S.holderEmail || "").trim();
+      if (!emailClean || !emailClean.includes("@")) {
+        return tip(tr("البريد الإلكتروني مطلوب لإصدار البطاقة", "Email is required to issue a card"));
+      }
+      if (!S.otpVerifiedEmail || S.otpSentToEmail !== emailClean) {
+        return tip(tr("أرسل الكود وأكّده أولاً لإصدار البطاقة", "Send and verify the code first"));
+      }
+
+      const tObj = getTierObj(S.tier);
+      const nameClean = String(S.holderName || "").trim() || tr("مشترك سَنَد", "SANAD Member");
+      const countryClean = String(S.holderCountry || "YE").trim().toUpperCase();
+      const candidate = generateStyled88Code(tObj);
+
+      const res = await post("/api/contacts/upsert", {
+        sanadCode: candidate,
+        name: nameClean,
+        country: countryClean,
+        email: emailClean,
+        tier: tObj.key,
+        source: "sanad_card_88"
+      }, true);
+
+      const verifiedCode = cleanSanadCode(res?.contact?.sanadCode || candidate);
+      if (!isValid88Format(verifiedCode)) {
+        return tip(tr("تعذر إصدار رقم 88 حالياً", "Could not issue 88 number"));
+      }
+
+      S.serverVerified88.add(verifiedCode);
+      if (!S.myNums.some((x) => cleanSanadCode(x.code) === verifiedCode)) {
+        S.myNums.unshift({
+          code: verifiedCode,
+          tier: tObj.key,
+          name: nameClean,
+          country: countryClean,
+          email: emailClean,
+          verifiedAt: new Date().toISOString().slice(0, 10)
         });
-        incomingList.forEach((m) => {
-          if (m && m.id) {
-            const existing = map.get(String(m.id));
-            map.set(String(m.id), Object.assign({}, existing || {}, m));
-          }
-        });
-        messages = Array.from(map.values()).slice(-300);
-        saveLocalMessages(messages);
-        renderMessages();
       }
+      S.activeNum = verifiedCode;
+      S.presenceMode = "online";
+      if (!S.peer88) S.peer88 = verifiedCode;
+      S.cardModalOpen = false;
+      save();
+      regWs();
+      render();
+      tip(tr(`تم إصدار وتفعيل بطاقتك بالرقم ${verifiedCode}`, `Card issued and activated: ${verifiedCode}`));
+    }
 
-      function removeMessageById(msgId) {
-        if (!msgId) return;
-        messages = messages.filter((m) => String(m.id) !== String(msgId));
-        saveLocalMessages(messages);
-        renderMessages();
+    async function verifyOrRegisterPeer88(rawCode) {
+      const clean = cleanSanadCode(rawCode);
+      if (!isValid88Format(clean)) return false;
+      if (S.serverVerified88.has(clean)) return true;
+
+      const res = await post("/api/contacts/verify", { sanadCode: clean }, false);
+      if (res?.ok && res?.verified) {
+        S.serverVerified88.add(clean);
+        save();
+        return true;
       }
+      await post("/api/contacts/upsert", {
+        sanadCode: clean,
+        name: clean,
+        tier: "TIER_2_5",
+        source: "sanad_88"
+      }, true);
+      S.serverVerified88.add(clean);
+      save();
+      return true;
+    }
 
-      function renderMessages() {
-        const box = document.getElementById('messagesBox');
-        if (!box) return;
-        if (!messages.length) {
-          box.innerHTML = '<div class="msg-item">لا توجد رسائل محفوظة بعد.</div>';
-          return;
+    async function saveContactInSanad(rawCode, rawName) {
+      const clean = cleanSanadCode(rawCode || S.newContactCode);
+      if (!isValid88Format(clean)) {
+        return tip(tr("أدخل رقم SANAD صحيحاً يبدأ بـ 88 لحفظه", "Enter a valid 88 SANAD number"));
+      }
+      const nameClean = String(rawName || S.newContactName || "").trim() || clean;
+      await verifyOrRegisterPeer88(clean);
+      const idx = S.savedContacts.findIndex((c) => cleanSanadCode(c.code) === clean);
+      const entry = { code: clean, name: nameClean, online: true };
+      if (idx >= 0) S.savedContacts[idx] = { ...S.savedContacts[idx], ...entry };
+      else S.savedContacts.unshift(entry);
+      S.peer88 = clean;
+      S.newContactCode = "";
+      S.newContactName = "";
+      save();
+      render();
+      tip(tr(`تم حفظ ${clean} في دفتر المنظومة`, `Saved ${clean}`));
+    }
+
+    function selectSavedPeer(code, goTab = "") {
+      const clean = cleanSanadCode(code);
+      if (!isValid88Format(clean)) return;
+      S.peer88 = clean;
+      S.msgMode = "dm";
+      if (goTab) S.tab = goTab;
+      save();
+      render();
+    }
+
+    function selectMyNumber(code) {
+      const clean = cleanSanadCode(code);
+      if (!isValid88Format(clean)) return;
+      S.activeNum = clean;
+      S.serverVerified88.add(clean);
+      if (S.presenceMode === "offline") S.presenceMode = "online";
+      save();
+      regWs();
+      render();
+      tip(tr(`تم تشغيل البطاقة والرقم ${clean}`, `Switched to ${clean}`));
+    }
+
+    function setPresenceMode(mode) {
+      if (!["online", "hidden", "offline"].includes(mode)) return;
+      S.presenceMode = mode;
+      save();
+      regWs();
+      render();
+    }
+
+    function mapServerMsg(m) {
+      const threadId = String(m.threadId || "direct");
+      let ch = "dm", group = "", channel = "", room = "";
+      if (threadId === "closed_rooms") {
+        ch = "room";
+        room = String(m.roomCode || S.activeClosedRoom || "ROOM-8801");
+      } else if (threadId.startsWith("group:")) {
+        ch = "group";
+        group = threadId.slice(6);
+      } else if (threadId.startsWith("channel:")) {
+        ch = "channel";
+        channel = threadId.slice(8);
+      }
+      return {
+        id: m.id, ch, group, channel, room,
+        from: m.senderId || m.sender || "88",
+        to: m.recipientPhone || "",
+        text: m.text || "",
+        audioUrl: m.audioUrl || "",
+        attachName: m.attachName || "",
+        attachUrl: m.attachUrl || "",
+        starred: false, pinned: false,
+        time: m.time || (m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "")
+      };
+    }
+
+    async function checkAndInstallUpdate(notifyAlways = false) {
+      let updatedFromServer = false;
+      try {
+        await flushPendingQueue();
+        const viewerParam = S.activeNum ? `?sanadId=${encodeURIComponent(S.activeNum)}` : "";
+        const [st, ct, rd] = await Promise.all([
+          getJson(`/api/state${viewerParam}`),
+          getJson("/api/contacts"),
+          getJson("/api/radio/state")
+        ]);
+        if (ct?.contacts) {
+          ct.contacts.forEach((c) => {
+            const code = cleanSanadCode(c?.sanadCode);
+            if (isValid88Format(code)) {
+              S.serverVerified88.add(code);
+              if (!S.savedContacts.some((x) => cleanSanadCode(x.code) === code)) {
+                S.savedContacts.push({ code, name: c.name || code, online: true });
+              }
+            }
+          });
+          updatedFromServer = true;
         }
-        box.innerHTML = messages.map((m) => {
-          const sender = String(m.senderName || m.senderId || 'مشترك سند');
-          const txt = String(m.text || '');
-          const tm = String(m.time || (m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''));
-          const div = document.createElement('div');
-          div.className = 'msg-item';
-          const head = document.createElement('div');
-          head.className = 'msg-head';
-          const sEl = document.createElement('strong');
-          sEl.textContent = sender;
-          const tEl = document.createElement('span');
-          tEl.textContent = tm;
-          head.appendChild(sEl);
-          head.appendChild(tEl);
-
-          const body = document.createElement('div');
-          body.textContent = txt;
-
-          div.appendChild(head);
-          div.appendChild(body);
-          return div.outerHTML;
-        }).join('');
-        box.scrollTop = box.scrollHeight;
-      }
-
-      function updateNetworkBadge() {
-        const badge = document.getElementById('netBadge');
-        const modeEl = document.getElementById('modeEl');
-        const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-        if (badge) {
-          badge.textContent = online ? 'متصل' : 'وضع محلي (بدون نت)';
-          badge.classList.toggle('offline', !online);
+        if (st) {
+          (st.messages || []).forEach((m) => {
+            if (m?.id && !S.msgs.some((x) => String(x.id) === String(m.id))) {
+              S.msgs.push(mapServerMsg(m));
+            }
+          });
+          if (st.radio) S.radio = normalizeRadio(st.radio);
+          updatedFromServer = true;
         }
-        if (modeEl) {
-          modeEl.textContent = online ? 'مزامنة حية + حفظ محلي' : 'حفظ محلي محفوظ دون حذف';
+        if (rd?.radio) {
+          S.radio = normalizeRadio(rd.radio);
+          updatedFromServer = true;
         }
+      } catch (_) {}
+
+      S.lastUpdateAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      save();
+      syncRadio();
+      render();
+
+      if (notifyAlways) {
+        tip(updatedFromServer
+          ? tr("تمت المزامنة وحفظ التحديث محلياً", "Synced & saved locally")
+          : tr("لا يوجد اتصال بالخادم؛ البيانات المحلية محفوظة", "Server unreachable; local state preserved"));
       }
+    }
 
-      function renderSession() {
-        let sess = null;
-        try {
-          if (window.SanadSyncApi && typeof window.SanadSyncApi.loadSession === 'function') {
-            sess = window.SanadSyncApi.loadSession();
-          }
-        } catch (_) {}
+    function regWs() {
+      if (!ws || ws.readyState !== 1) return;
+      try {
+        ws.send(JSON.stringify({
+          type: "register_sanad",
+          sanadId: S.activeNum || "",
+          roomId: S.activeClosedRoom,
+          groupId: S.activeGroup,
+          channelId: S.activeChannel,
+          platform: "web",
+          mode: S.presenceMode,
+          ts: Date.now()
+        }));
+      } catch (_) {}
+    }
 
-        if (!sess) {
-          try {
-            const raw = localStorage.getItem('sanad_active_session');
-            sess = raw ? JSON.parse(raw) : null;
-          } catch (_) {}
-        }
-
-        const name = (sess && (sess.subscriberName || sess.name)) || 'مشترك سند';
-        const card = (sess && (sess.cardNumber || sess.protocolCode)) || '---';
-
-        const nameEl = document.getElementById('userNameEl');
-        const cardEl = document.getElementById('userCardEl');
-        const sumEl = document.getElementById('sessionSummary');
-
-        if (nameEl) nameEl.textContent = name;
-        if (cardEl) cardEl.textContent = card || '---';
-        if (sumEl) sumEl.textContent = card ? `البطاقة: ${card}` : 'بياناتك محفوظة محلياً';
+    function sendWs(payload) {
+      if (!ws || ws.readyState !== 1) return false;
+      try {
+        ws.send(JSON.stringify(payload));
+        return true;
+      } catch (_) {
+        return false;
       }
+    }
 
-      async function fetchRemoteState() {
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-        try {
-          const res = await fetch('/api/state', { cache: 'no-store' });
-          if (!res.ok) return;
-          const data = await res.json();
-          if (data && data.ok && Array.isArray(data.messages)) {
-            mergeMessages(data.messages);
-          }
-        } catch (_) {}
-      }
+    function initWs() {
+      try {
+        if (wsTimer) clearTimeout(wsTimer);
+        if (pingTimer) clearInterval(pingTimer);
+        if (typeof WebSocket === "undefined") return;
+        const paths = ["/ws", ""];
+        const chosenPath = paths[wsPathIndex % paths.length];
+        wsPathIndex += 1;
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const sock = new WebSocket(`${proto}//${location.host}${chosenPath}`);
+        ws = sock;
 
-      async function sendCurrentMessage() {
-        const inp = document.getElementById('msgInput');
-        const text = (inp && inp.value ? inp.value : '').trim();
-        if (!text) return;
-
-        let sess = null;
-        try {
-          if (window.SanadSyncApi && typeof window.SanadSyncApi.loadSession === 'function') {
-            sess = window.SanadSyncApi.loadSession();
-          }
-        } catch (_) {}
-
-        const senderId = (sess && (sess.cardNumber || sess.cardDigits)) || 'guest';
-        const senderName = (sess && sess.subscriberName) || 'مشترك سند';
-
-        const localMsg = {
-          id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          threadId: 'general',
-          senderId,
-          senderName,
-          text,
-          createdAt: new Date().toISOString()
+        sock.onopen = () => {
+          S.wsOn = true;
+          reconnectDelay = 1500;
+          regWs();
+          flushPendingQueue();
+          renderTop();
+          pingTimer = setInterval(() => {
+            if (sock.readyState === 1) {
+              try { sock.send(JSON.stringify({ type: "ping", ts: Date.now() })); } catch (_) {}
+            }
+          }, 25000);
         };
 
-        mergeMessages([localMsg]);
-        if (inp) inp.value = '';
+        sock.onclose = () => {
+          S.wsOn = false;
+          if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+          renderTop();
+          wsTimer = setTimeout(initWs, reconnectDelay);
+          reconnectDelay = Math.min(12000, Math.round(reconnectDelay * 1.4));
+        };
 
-        try {
-          if (window.SanadBridge && typeof window.SanadBridge.pushMessageToServer === 'function') {
-            await window.SanadBridge.pushMessageToServer(localMsg);
-          } else {
-            await fetch('/api/messages/send', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(localMsg)
-            });
-          }
-        } catch (_) {}
-      }
+        sock.onerror = () => { try { sock.close(); } catch (_) {} };
 
-      function connectWs() {
-        if (typeof WebSocket === 'undefined') return;
-        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${proto}//${location.host}/ws`;
-        try {
-          ws = new WebSocket(wsUrl);
-          ws.onmessage = (ev) => {
-            try {
-              const data = JSON.parse(String(ev.data || ''));
-              if (!data || !data.type) return;
-              if (data.type === 'new_message' && data.message) {
-                mergeMessages([data.message]);
-              } else if (data.type === 'message_deleted' && data.messageId) {
-                removeMessageById(data.messageId);
+        sock.onmessage = async (ev) => {
+          let p = null;
+          try { p = JSON.parse(ev.data); } catch (_) { return; }
+          if (!p || p.type === "pong") return;
+
+          if (p.type === "contact_updated" && p.contact?.sanadCode) {
+            const c = cleanSanadCode(p.contact.sanadCode);
+            if (isValid88Format(c)) {
+              S.serverVerified88.add(c);
+              if (!S.savedContacts.some((x) => cleanSanadCode(x.code) === c)) {
+                S.savedContacts.push({ code: c, name: p.contact.name || c, online: true });
               }
-            } catch (_) {}
-          };
-          ws.onclose = () => {
-            setTimeout(connectWs, 4000);
-          };
-        } catch (_) {}
-      }
+            }
+            save(); render();
+          } else if (p.type === "new_message" && p.message?.id && !S.msgs.some((m) => String(m.id) === String(p.message.id))) {
+            S.msgs.push(mapServerMsg(p.message));
+            save(); render();
+          } else if (p.type === "message_deleted" && p.messageId) {
+            S.msgs = S.msgs.filter((m) => String(m.id) !== String(p.messageId));
+            save(); render();
+          } else if (p.type === "call_signal" && p.signal) {
+            handleIncomingSignal(p.signal);
+          } else if (p.type === "webrtc_offer" && p.offer) {
+            await handleRtcOffer(p);
+          } else if (p.type === "webrtc_answer" && p.answer) {
+            await handleRtcAnswer(p);
+          } else if (p.type === "webrtc_ice" && p.candidate) {
+            await handleRtcIce(p);
+          } else if (p.type === "radio_state" && p.radio) {
+            const norm = normalizeRadio(p.radio);
+            S.radio = { ...norm, activeIndex: S.radioOn ? S.radio.activeIndex : norm.activeIndex };
+            syncRadio(); render();
+          }
+        };
+      } catch (_) {}
+    }
 
-      window.handleIncomingServerMessage = (msg) => mergeMessages([msg]);
-      window.handleServerMessageDeleted = (ev) => removeMessageById(ev && ev.messageId);
-      window.addEventListener('sanad:session-synced', renderSession);
-      window.addEventListener('online', () => {
-        updateNetworkBadge();
-        fetchRemoteState();
-        connectWs();
-      });
-      window.addEventListener('offline', updateNetworkBadge);
-
-      document.getElementById('sendBtn')?.addEventListener('click', sendCurrentMessage);
-      document.getElementById('refreshBtn')?.addEventListener('click', fetchRemoteState);
-      document.getElementById('msgInput')?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          sendCurrentMessage();
+    async function saveToPhoneContacts(num) {
+      const clean = cleanSanadCode(num || S.activeNum);
+      if (!clean) return;
+      const vcf = [
+        "BEGIN:VCARD", "VERSION:3.0",
+        `N:SANAD;${clean};;;`, `FN:SANAD ${clean}`,
+        `TEL;TYPE=CELL,VOICE:${clean}`, "NOTE:SANAD 88 Network",
+        "END:VCARD"
+      ].join("\r\n");
+      const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
+      const fileName = `SANAD_${clean}.vcf`;
+      try {
+        if (typeof File !== "undefined" && navigator.canShare) {
+          const vcfFile = new File([blob], fileName, { type: "text/vcard" });
+          if (navigator.canShare({ files: [vcfFile] })) {
+            await navigator.share({ files: [vcfFile], title: `SANAD ${clean}` });
+            return tip(tr(`تم إرسال بطاقة الاسم ${fileName}`, `Shared ${fileName}`));
+          }
         }
-      });
+      } catch (_) {}
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      tip(tr(`تم تجهيز ${fileName}`, `Prepared ${fileName}`));
+    }
 
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/sw.js').catch(() => null);
+    function isRoomUnlocked(code) {
+      return S.unlockedRooms.includes(String(code || ""));
+    }
+
+    function unlockOrCreateClosedRoom(rawCode, rawSecret) {
+      const code = String(rawCode || "").trim().toUpperCase();
+      const secret = String(rawSecret || "").trim() || "8801";
+      if (!code) return tip(tr("أدخل كود الغرفة المغلقة", "Enter closed room code"));
+      const found = S.closedRooms.find((r) => r.code === code);
+      if (found) {
+        if (found.secret && found.secret !== secret) {
+          return tip(tr("رمز الدخول غير صحيح", "Invalid passkey"));
+        }
+        S.activeClosedRoom = code;
+        if (!S.unlockedRooms.includes(code)) S.unlockedRooms.push(code);
+        save(); regWs(); render();
+        return tip(tr(`تم فتح الغرفة ${code}`, `Unlocked ${code}`));
+      }
+      S.closedRooms.unshift({ code, secret, members: S.activeNum ? [S.activeNum] : [] });
+      S.activeClosedRoom = code;
+      if (!S.unlockedRooms.includes(code)) S.unlockedRooms.push(code);
+      save(); regWs(); render();
+      tip(tr(`تم إنشاء الغرفة ${code}`, `Created ${code}`));
+    }
+
+    function isDirectMessageForMe(m, peerFilter) {
+      if (m.ch !== "dm") return false;
+      const me = cleanSanadCode(S.activeNum);
+      const from = cleanSanadCode(m.from);
+      const to = cleanSanadCode(m.to);
+      if (!me || (from !== me && to !== me)) return false;
+      if (!peerFilter) return true;
+      return (from === me ? to : from) === peerFilter;
+    }
+
+    function getCurrentThreadMessages() {
+      if (S.msgMode === "group") {
+        return S.msgs.filter((m) => m.ch === "group" && (!S.activeGroup || m.group === S.activeGroup));
+      }
+      if (S.msgMode === "channel") {
+        return S.msgs.filter((m) => m.ch === "channel" && (!S.activeChannel || m.channel === S.activeChannel));
+      }
+      return S.msgs.filter((m) => isDirectMessageForMe(m, cleanSanadCode(S.peer88)));
+    }
+
+    async function pushMessage(ch, text, audioUrl = "", attachName = "", attachUrl = "") {
+      if (!canSendOrCall()) {
+        goCardsInSettings(true);
+        return tip(tr("فعّل بطاقة SANAD أولاً للإرسال", "Activate a SANAD card first"));
+      }
+      const cleanText = String(text || "").trim();
+      if (!cleanText && !audioUrl && !attachUrl) return;
+
+      let toClean = "", threadId = "direct";
+      if (ch === "dm") {
+        toClean = cleanSanadCode(S.peer88);
+        if (!isValid88Format(toClean)) {
+          return tip(tr("أدخل رقم 88 صحيحاً للمراسلة", "Enter a valid 88 number"));
+        }
+        await verifyOrRegisterPeer88(toClean);
+        if (!S.savedContacts.some((c) => cleanSanadCode(c.code) === toClean)) {
+          S.savedContacts.unshift({ code: toClean, name: toClean, online: true });
+        }
+        S.peer88 = toClean;
+      } else if (ch === "group") {
+        threadId = `group:${S.activeGroup || "فريق العمل 88"}`;
+      } else if (ch === "channel") {
+        threadId = `channel:${S.activeChannel || "قناة SANAD الرسمية"}`;
+      } else if (ch === "room") {
+        if (!isRoomUnlocked(S.activeClosedRoom)) {
+          return tip(tr("افتح الغرفة المغلقة برمز الدخول أولاً", "Unlock the closed room first"));
+        }
+        threadId = "closed_rooms";
       }
 
-      messages = loadLocalMessages();
-      renderMessages();
-      renderSession();
-      updateNetworkBadge();
-      fetchRemoteState();
-      connectWs();
-    })();
+      const msg = {
+        id: "m-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        ch,
+        group: ch === "group" ? S.activeGroup : "",
+        channel: ch === "channel" ? S.activeChannel : "",
+        room: ch === "room" ? S.activeClosedRoom : "",
+        from: S.activeNum,
+        to: ch === "dm" ? toClean : "",
+        text: cleanText || (attachName ? `${tr("مرفق", "Attachment")}: ${attachName}` : tr("رسالة صوتية", "Voice message")),
+        audioUrl, attachName, attachUrl,
+        starred: false, pinned: false,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      };
+
+      S.msgs.push(msg);
+      save();
+      render();
+
+      await post("/api/messages/send", {
+        id: msg.id, threadId,
+        roomCode: ch === "room" ? S.activeClosedRoom : "",
+        senderId: S.activeNum, senderName: S.activeNum,
+        recipientPhone: ch === "dm" ? toClean : undefined,
+        text: msg.text, audioUrl: msg.audioUrl, attachName: msg.attachName
+      }, true);
+    }
+
+    function sendMsg(ch, inputId) {
+      const inp = document.getElementById(inputId);
+      const val = inp ? inp.value.trim() : "";
+      if (!val) return;
+      if (inp) inp.value = "";
+      if (ch === "room") S.rmDraft = "";
+      else S.dmDraft = "";
+      pushMessage(ch, val, "", "", "");
+    }
+
+    function triggerAttach(ch) {
+      if (!canSendOrCall()) {
+        goCardsInSettings(true);
+        return tip(tr("فعّل بطاقة SANAD أولاً", "Activate a SANAD card first"));
+      }
+      if (ch === "dm" && !isValid88Format(S.peer88)) {
+        return tip(tr("أدخل رقم 88 صحيحاً أولاً", "Enter a valid 88 number first"));
+      }
+      S.attachTargetCh = ch;
+      const fp = document.getElementById("filePick");
+      if (fp) { fp.value = ""; fp.click(); }
+    }
+
+    function deleteMsg(id) {
+      S.msgs = S.msgs.filter((m) => String(m.id) !== String(id));
+      save(); render();
+      post("/api/messages/delete", { messageId: String(id), scope: "both", userId: S.activeNum || "" }, true);
+    }
+
+    function togglePinMsg(id) {
+      const m = S.msgs.find((x) => String(x.id) === String(id));
+      if (m) { m.pinned = !m.pinned; save(); render(); }
+    }
+
+    function toggleStarMsg(id) {
+      const m = S.msgs.find((x) => String(x.id) === String(id));
+      if (m) { m.starred = !m.starred; save(); render(); }
+    }
+
+    function forwardMsg(id) {
+      const m = S.msgs.find((x) => String(x.id) === String(id));
+      if (!m) return;
+      pushMessage(m.ch === "dm" ? "group" : "dm", `${tr("محوّلة", "Fwd")}: ${m.text}`, m.audioUrl || "", m.attachName || "", m.attachUrl || "");
+      tip(tr("تم تحويل الرسالة", "Forwarded"));
+    }
+
+    async function toggleVoiceNote(ch) {
+      if (S.recordingCh === ch && recorder && recorder.state === "recording") {
+        recorder.stop();
+        return;
+      }
+      if (!canSendOrCall()) {
+        goCardsInSettings(true);
+        return tip(tr("فعّل بطاقة SANAD أولاً", "Activate a SANAD card first"));
+      }
+      if (ch === "dm" && !isValid88Format(S.peer88)) {
+        return tip(tr("أدخل رقم 88 صحيحاً أولاً", "Enter a valid 88 number first"));
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        return tip(tr("التسجيل الصوتي غير مدعوم هنا", "Voice recording unsupported"));
+      }
+      try {
+        const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recChunks = [];
+        recorder = new MediaRecorder(mic);
+        S.recordingCh = ch;
+        render();
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+        recorder.onstop = () => {
+          mic.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
+          S.recordingCh = null;
+          if (blob.size > 0) {
+            const reader = new FileReader();
+            reader.onload = () => pushMessage(ch, tr("رسالة صوتية", "Voice message"), String(reader.result || ""), "", "");
+            reader.readAsDataURL(blob);
+          } else {
+            render();
+          }
+        };
+        recorder.start();
+      } catch (_) {
+        S.recordingCh = null;
+        render();
+        tip(tr("تعذر الوصول للميكروفون", "Microphone unavailable"));
+      }
+    }
+
+    function attachMediaStream(localSt, remoteSt, isVideo) {
+      const localVid = document.getElementById("callVideoEl");
+      const remoteVid = document.getElementById("remoteVideoEl");
+      if (localVid) {
+        if (isVideo && localSt) { localVid.srcObject = localSt; localVid.play().catch(() => {}); }
+        else localVid.srcObject = null;
+      }
+      if (remoteVid && remoteSt) {
+        remoteVid.srcObject = remoteSt;
+        remoteVid.play().catch(() => {});
+      }
+    }
+
+    function setupPeerConnection(targetPeer, isVideo) {
+      cleanupPeerConnection();
+      if (typeof RTCPeerConnection === "undefined" || !targetPeer) return null;
+      const conn = new RTCPeerConnection(getRtcConfig());
+      remoteStream = new MediaStream();
+      if (stream) {
+        stream.getTracks().forEach((track) => {
+          try { conn.addTrack(track, stream); } catch (_) {}
+        });
+      }
+      conn.ontrack = (ev) => {
+        if (ev.streams && ev.streams[0]) remoteStream = ev.streams[0];
+        else if (ev.track) remoteStream.addTrack(ev.track);
+        attachMediaStream(stream, remoteStream, isVideo);
+      };
+      conn.onicecandidate = (ev) => {
+        if (ev.candidate && targetPeer) {
+          sendWs({ type: "webrtc_ice", from: S.activeNum, to: targetPeer, candidate: ev.candidate });
+        }
+      };
+      pc = conn;
+      return conn;
+    }
+
+    function cleanupPeerConnection() {
+      if (pc) {
+        try { pc.onicecandidate = null; pc.ontrack = null; pc.close(); } catch (_) {}
+        pc = null;
+      }
+      remoteStream = null;
+    }
+
+    async function handleRtcOffer(msg) {
+      const fromPeer = cleanSanadCode(msg.from || "");
+      if (!fromPeer) return;
+      const isVideo = Boolean(msg.offer?.sdp && msg.offer.sdp.includes("m=video"));
+      if (!stream && navigator.mediaDevices?.getUserMedia) {
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo }); } catch (_) {}
+      }
+      const conn = setupPeerConnection(fromPeer, isVideo);
+      if (!conn) return;
+      try {
+        await conn.setRemoteDescription(new RTCSessionDescription(msg.offer));
+        const answer = await conn.createAnswer();
+        await conn.setLocalDescription(answer);
+        sendWs({ type: "webrtc_answer", from: S.activeNum, to: fromPeer, answer });
+        S.call = { active: true, mode: "direct", kind: isVideo ? "video" : "audio", target: fromPeer, muted: false, incomingFrom: "" };
+        render();
+        attachMediaStream(stream, remoteStream, isVideo);
+      } catch (_) {}
+    }
+
+    async function handleRtcAnswer(msg) {
+      if (!pc || !msg.answer) return;
+      try { await pc.setRemoteDescription(new RTCSessionDescription(msg.answer)); } catch (_) {}
+    }
+
+    async function handleRtcIce(msg) {
+      if (!pc || !msg.candidate) return;
+      try { await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)); } catch (_) {}
+    }
+
+    function handleIncomingSignal(sig) {
+      const me = cleanSanadCode(S.activeNum);
+      const from = cleanSanadCode(sig.from);
+      const to = cleanSanadCode(sig.to);
+      if (!me || from === me) return;
+      if (sig.mode === "direct" && to === me) {
+        if (sig.action === "end") {
+          if (S.call.active && cleanSanadCode(S.call.target) === from) endCall(false);
+          else if (S.call.incomingFrom === from) { S.call.incomingFrom = ""; render(); }
+          return;
+        }
+        if (sig.action === "start" && !S.call.active) {
+          S.call.incomingFrom = from;
+          S.call.kind = sig.callKind === "video" ? "video" : "audio";
+          render();
+        }
+      }
+    }
+
+    async function startCall(mode, kind = "audio", customTarget = "") {
+      if (!canSendOrCall()) {
+        goCardsInSettings(true);
+        return tip(tr("فعّل بطاقة SANAD أولاً لإجراء المكالمات", "Activate a SANAD card first to call"));
+      }
+      let target = customTarget;
+      if (!target) {
+        if (mode === "direct") target = String(S.peer88 || "").trim();
+        else if (mode === "group") target = S.activeGroup || "فريق العمل 88";
+        else if (mode === "broadcast") target = S.activeChannel || S.activeClosedRoom;
+        else target = S.activeClosedRoom;
+      }
+      if (mode === "direct") {
+        target = cleanSanadCode(target);
+        if (!isValid88Format(target)) {
+          return tip(tr("أدخل رقم 88 صحيحاً للاتصال", "Enter a valid 88 number to call"));
+        }
+        await verifyOrRegisterPeer88(target);
+        S.peer88 = target;
+      }
+
+      const isVideo = kind === "video";
+      if (stream) { try { stream.getTracks().forEach((t) => t.stop()); } catch (_) {} stream = null; }
+      if (navigator.mediaDevices?.getUserMedia) {
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVideo }); }
+        catch (_) {
+          if (isVideo) {
+            try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (_) {}
+          }
+        }
+      }
+
+      S.call = { active: true, mode, kind: isVideo ? "video" : "audio", target, muted: false, incomingFrom: "" };
+
+      if (mode === "direct" && isValid88Format(target)) {
+        const conn = setupPeerConnection(target, isVideo);
+        if (conn) {
+          try {
+            const offer = await conn.createOffer();
+            await conn.setLocalDescription(offer);
+            sendWs({ type: "webrtc_offer", from: S.activeNum, to: target, offer });
+          } catch (_) {}
+        }
+      }
+
+      await post("/api/calls/signal", {
+        action: mode === "broadcast" ? "broadcast_start" : "start",
+        mode, callKind: isVideo ? "video" : "audio",
+        from: S.activeNum, to: target, roomCode: S.activeClosedRoom
+      }, true);
+
+      render();
+      attachMediaStream(stream, remoteStream, isVideo);
+    }
+
+    function endCall(notifyServer = true) {
+      const prev = { ...S.call };
+      cleanupPeerConnection();
+      attachMediaStream(null, null, false);
+      if (stream) { stream.getTracks().forEach((x) => x.stop()); stream = null; }
+      S.call = { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "" };
+      if (notifyServer && prev.active) {
+        post("/api/calls/signal", {
+          action: prev.mode === "broadcast" ? "broadcast_stop" : "end",
+          mode: prev.mode, from: S.activeNum, to: prev.target, roomCode: S.activeClosedRoom
+        }, true);
+      }
+      render();
+    }
+
+    async function sendAiPrompt() {
+      const prompt = String(S.aiDraft || "").trim();
+      if (!prompt) return;
+      S.aiMessages.push({ role: "user", text: prompt });
+      S.aiDraft = "";
+      render();
+
+      const res = await post("/api/ai/chat", {
+        prompt,
+        question: prompt,
+        sanadId: S.activeNum || "",
+        lang: S.lang,
+        history: S.aiMessages.slice(-8)
+      }, false);
+
+      const reply = res?.reply || res?.text || tr(
+        "تم استلام سؤالك ضمن منظومة سَنَد؛ تأكد من اتصال الخادم أو ضبط مفتاح الذكاء الاصطناعي للحصول على رد مباشر.",
+        "Your request was received in SANAD; verify server connection or AI configuration for live replies."
+      );
+      S.aiMessages.push({ role: "assistant", text: reply });
+      save();
+      render();
+    }
+
+    function getRadioTracks() {
+      const list = Array.isArray(S.radio?.tracks) && S.radio.tracks.length ? S.radio.tracks : DEFAULT_RADIO_TRACKS;
+      return list.map((t, i) => ({
+        id: t.id || `tr-${i + 1}`,
+        title: tr("راديو سَنَد — البث المباشر", "SANAD Radio — Live Stream"),
+        url: t.url || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].url,
+        fallbackUrl: t.fallbackUrl || ""
+      }));
+    }
+
+    function curTrack() {
+      const list = getRadioTracks();
+      return list[Math.max(0, Number(S.radio?.activeIndex || 0)) % list.length] || null;
+    }
+
+    function advanceRadioLoop() {
+      const list = getRadioTracks();
+      if (!list.length) return;
+      const nextIdx = (Number(S.radio.activeIndex || 0) + 1) % list.length;
+      S.radio.activeIndex = nextIdx;
+      save();
+      post("/api/radio/state", { live: S.radioOn, activeIndex: nextIdx }, true);
+      syncRadio();
+      render();
+    }
+
+    radioAudio.addEventListener("playing", () => { failStreak = 0; });
+    radioAudio.addEventListener("ended", () => { if (S.radioOn) advanceRadioLoop(); });
+    radioAudio.addEventListener("error", () => {
+      if (!S.radioOn) return;
+      const trk = curTrack();
+      if (trk?.fallbackUrl && radioAudio.src !== trk.fallbackUrl && !radioAudio.src.endsWith(trk.fallbackUrl)) {
+        radioAudio.src = trk.fallbackUrl;
+        radioAudio.load();
+        radioAudio.play().catch(() => {});
+        return;
+      }
+      failStreak += 1;
+      if (failStreak <= getRadioTracks().length * 2) {
+        setTimeout(() => { if (S.radioOn) advanceRadioLoop(); }, 350);
+      }
+    });
+
+    function syncRadio() {
+      try {
+        const trk = curTrack();
+        if (trk?.url && radioAudio.getAttribute("data-track-id") !== trk.id) {
+          radioAudio.setAttribute("data-track-id", trk.id);
+          radioAudio.src = trk.url;
+          radioAudio.load();
+        }
+        if (S.radioOn && trk?.url) {
+          radioAudio.play().catch(() => {});
+        } else {
+          radioAudio.pause();
+        }
+        renderTop();
+      } catch (_) {}
+    }
+
+    function setRadio(on) {
+      const trk = curTrack();
+      if (on && !trk?.url) return tip(tr("لا توجد مقاطع راديو", "No radio tracks"));
+      failStreak = 0;
+      S.radioOn = on;
+      save();
+      post("/api/radio/state", { live: on, activeIndex: S.radio.activeIndex || 0 }, true);
+      syncRadio();
+      render();
+    }
+
+    function nextRadioTrackManual() {
+      if (!S.radioOn) S.radioOn = true;
+      failStreak = 0;
+      advanceRadioLoop();
+    }
+
+    function renderSavedContactsBar(goTab) {
+      return `
+        <div class="box" style="display:flex;flex-direction:column;gap:6px;">
+          <span class="muted" style="font-weight:700;">${esc(tr("دفتر أرقام سَنَد (88...):", "SANAD Saved Numbers (88...):"))}</span>
+          <div class="row">
+            <input type="text" value="${esc(S.newContactCode)}" oninput="S.newContactCode=cleanSanadCode(this.value);" placeholder="${esc(tr("رقم 88 جديد", "New 88 number"))}" style="flex:1;" />
+            <input type="text" value="${esc(S.newContactName)}" oninput="S.newContactName=this.value;" placeholder="${esc(tr("الاسم (اختياري)", "Name (optional)"))}" style="flex:1;" />
+            <button type="button" class="pri mini" onclick="saveContactInSanad(S.newContactCode, S.newContactName)">${esc(tr("حفظ", "Save"))}</button>
+          </div>
+          <div class="row">${S.savedContacts.map((c) => {
+            const clean = cleanSanadCode(c.code);
+            const active = cleanSanadCode(S.peer88) === clean;
+            return `<button type="button" class="${active ? "pri" : "sec"} mini" onclick="selectSavedPeer(${jsStr(clean)}, ${jsStr(goTab)})">${esc(c.name && c.name !== clean ? `${c.name} (${clean})` : clean)}</button>`;
+          }).join("")}</div>
+        </div>`;
+    }
+
+    function renderMsgList(list, emptyText) {
+      if (!list.length) return `<div class="muted">${esc(emptyText)}</div>`;
+      const sorted = [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
+      return sorted.map((m) => `
+        <div class="box ${m.pinned ? "pinned" : ""}">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong>${esc(m.from)}</strong>${m.to ? ` → ${esc(m.to)}` : (m.group ? ` · ${esc(m.group)}` : (m.channel ? ` · ${esc(m.channel)}` : ""))}
+              <span class="muted">${esc(m.time)}</span>
+              ${m.pinned ? `<span class="pill">📌</span>` : ""}
+              ${m.starred ? `<span class="pill">★</span>` : ""}
+            </div>
+            <div class="row" style="gap:4px;">
+              <button type="button" class="sec mini" onclick="toggleStarMsg(${jsStr(m.id)})">★</button>
+              <button type="button" class="sec mini" onclick="togglePinMsg(${jsStr(m.id)})">📌</button>
+              <button type="button" class="sec mini" onclick="forwardMsg(${jsStr(m.id)})">↪</button>
+              <button type="button" class="err mini" onclick="deleteMsg(${jsStr(m.id)})">🗑</button>
+            </div>
+          </div>
+          <div style="white-space:pre-wrap;margin-top:4px;">${esc(m.text)}</div>
+          ${m.attachUrl ? `<div class="row" style="margin-top:4px;"><a href="${esc(m.attachUrl)}" download="${esc(m.attachName || "file")}">${esc(m.attachName || tr("تنزيل المرفق", "Download"))}</a></div>` : ""}
+          ${m.audioUrl ? `<audio controls preload="none" src="${esc(m.audioUrl)}" style="width:100%;height:34px;margin-top:4px;"></audio>` : ""}
+        </div>`).join("");
+    }
+
+    function renderTop() {
+      try {
+        document.documentElement.lang = S.lang;
+        document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
+        applyTheme();
+
+        const glow = document.getElementById("brandGlow");
+        if (glow) glow.classList.toggle("live", Boolean(S.radioOn || (S.activeNum && S.wsOn && S.presenceMode === "online")));
+
+        const acctLabel = document.getElementById("acctLabel");
+        if (acctLabel) acctLabel.textContent = tr("البطائق", "Cards");
+
+        const numEl = document.getElementById("topNum");
+        const prEl = document.getElementById("topPresence");
+        if (numEl && prEl) {
+          if (S.activeNum) {
+            numEl.textContent = S.activeNum;
+            numEl.style.display = "inline-block";
+            const prLabel = S.presenceMode === "hidden"
+              ? tr("مخفي", "Hidden")
+              : ((S.wsOn && S.presenceMode === "online") ? tr("متصل", "Online") : tr("غير متصل", "Offline"));
+            prEl.textContent = prLabel;
+            prEl.className = `st ${(S.wsOn && S.presenceMode === "online") ? "on" : ""}`;
+            prEl.style.display = "inline-block";
+          } else {
+            numEl.textContent = "";
+            numEl.style.display = "none";
+            prEl.style.display = "none";
+          }
+        }
+
+        const badge = document.getElementById("updBadge");
+        if (badge) badge.textContent = S.pendingQueue.length ? String(S.pendingQueue.length) : "✓";
+
+        const langBtn = document.getElementById("langBtn");
+        if (langBtn) langBtn.textContent = S.lang === "ar" ? "EN" : "AR";
+      } catch (_) {}
+    }
+
+    function render() {
+      renderTop();
+      const dockEl = document.getElementById("dock");
+      const v = document.getElementById("view");
+      if (!dockEl || !v) return;
+
+      try {
+        dockEl.innerHTML = TABS.map((x) =>
+          `<button type="button" class="tab ${S.tab === x.id ? "act" : ""}" onclick="S.tab=${jsStr(x.id)};render();">
+            <span>${x.icon}</span>
+            <span>${esc(tr(x.ar, x.en))}</span>
+          </button>`
+        ).join("");
+
+        if (S.tab === "msg") {
+          const list = getCurrentThreadMessages();
+          let modeHeaderHtml = "";
+
+          if (S.msgMode === "dm") {
+            modeHeaderHtml = `
+              ${renderSavedContactsBar("msg")}
+              <div class="row">
+                <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=cleanSanadCode(this.value);save();renderTop();" onblur="if(isValid88Format(S.peer88)){verifyOrRegisterPeer88(S.peer88).then(()=>render());}" placeholder="${esc(tr("أدخل أو اختر رقم 88 للمراسلة الخاصة", "Enter or select 88 number"))}" style="flex:1;" />
+                <button type="button" class="sec" onclick="startCall('direct','audio')" title="${esc(tr("اتصال صوتي", "Voice Call"))}">📞</button>
+                <button type="button" class="sec" onclick="startCall('direct','video')" title="${esc(tr("اتصال فيديو", "Video Call"))}">📹</button>
+              </div>`;
+          } else if (S.msgMode === "group") {
+            modeHeaderHtml = `
+              <div class="row">
+                ${S.groups.map((g) => `<button type="button" class="${g===S.activeGroup?"pri":"sec"} mini" onclick="S.activeGroup=${jsStr(g)};save();regWs();render();">${esc(g)}</button>`).join("")}
+                <button type="button" class="sec mini" onclick="startCall('group','audio', S.activeGroup)">📞 ${esc(tr("مكالمة جماعية", "Group Call"))}</button>
+              </div>`;
+          } else {
+            modeHeaderHtml = `
+              <div class="row">
+                ${S.channels.map((c) => `<button type="button" class="${c===S.activeChannel?"pri":"sec"} mini" onclick="S.activeChannel=${jsStr(c)};save();regWs();render();">${esc(c)}</button>`).join("")}
+                <button type="button" class="sec mini" onclick="startCall('broadcast','audio', S.activeChannel)">📡 ${esc(tr("بث مباشر", "Live Stream"))}</button>
+              </div>`;
+          }
+
+          v.innerHTML = `
+            <div class="card">
+              ${renderActivationNotice()}
+              <div class="grid2">
+                <button type="button" class="${S.msgMode==="dm"?"pri":"sec"}" onclick="S.msgMode='dm';save();render();">${esc(tr("رسائل خاصة", "Direct"))}</button>
+                <button type="button" class="${S.msgMode==="group"?"pri":"sec"}" onclick="S.msgMode='group';save();render();">${esc(tr("المجموعات", "Groups"))}</button>
+                <button type="button" class="${S.msgMode==="channel"?"pri":"sec"}" onclick="S.msgMode='channel';save();render();">${esc(tr("القنوات", "Channels"))}</button>
+              </div>
+              ${modeHeaderHtml}
+              <div class="list">${renderMsgList(list, tr("لا توجد رسائل في هذا السجل بعد", "No messages in this thread yet"))}</div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <textarea id="dmInp" class="msg-box" oninput="S.dmDraft=this.value;" placeholder="${esc(tr("اكتب رسالتك هنا...", "Write your message here..."))}">${esc(S.dmDraft)}</textarea>
+                <div class="row" style="justify-content:space-between;">
+                  <div class="row">
+                    <button type="button" class="sec" onclick="triggerAttach(S.msgMode)">📎</button>
+                    <button type="button" class="${S.recordingCh===S.msgMode?"err":"sec"}" onclick="toggleVoiceNote(S.msgMode)">${S.recordingCh===S.msgMode?"■":"🎤"}</button>
+                  </div>
+                  <button type="button" class="pri" style="min-width:110px;" onclick="sendMsg(S.msgMode,'dmInp')">${esc(tr("إرسال", "Send"))}</button>
+                </div>
+              </div>
+            </div>`;
+          return;
+        }
+
+        if (S.tab === "call") {
+          const showVideo = Boolean(S.call.active && S.call.kind === "video");
+          const incomingBanner = S.call.incomingFrom && !S.call.active ? `
+            <div class="box row" style="justify-content:space-between;">
+              <strong>${esc(tr(`مكالمة واردة من ${S.call.incomingFrom}`, `Incoming call from ${S.call.incomingFrom}`))}</strong>
+              <div class="row">
+                <button type="button" class="pri mini" onclick="startCall('direct', S.call.kind, S.call.incomingFrom)">${esc(tr("رد", "Answer"))}</button>
+                <button type="button" class="err mini" onclick="S.call.incomingFrom='';render();">${esc(tr("رفض", "Decline"))}</button>
+              </div>
+            </div>` : "";
+
+          v.innerHTML = `
+            <div class="card">
+              ${renderActivationNotice()}
+              ${incomingBanner}
+              ${renderSavedContactsBar("call")}
+              <div class="row">
+                <input type="text" value="${esc(S.peer88)}" oninput="S.peer88=cleanSanadCode(this.value);save();" placeholder="${esc(tr("رقم 88 للاتصال الشخصي", "88 number for direct call"))}" style="flex:1;" />
+              </div>
+              <div class="grid2">
+                <button type="button" class="pri" onclick="startCall('direct','audio')">${esc(tr("مكالمة صوتية شخصية", "Personal Voice Call"))}</button>
+                <button type="button" class="sec" onclick="startCall('direct','video')">${esc(tr("مكالمة فيديو شخصية", "Personal Video Call"))}</button>
+                <button type="button" class="sec" onclick="startCall('group','audio', S.activeGroup)">${esc(tr("مكالمة صوتية جماعية", "Group Voice Call"))}</button>
+                <button type="button" class="sec" onclick="startCall('group','video', S.activeGroup)">${esc(tr("مكالمة فيديو جماعية", "Group Video Call"))}</button>
+                <button type="button" class="sec" onclick="startCall('broadcast','audio')">${esc(tr("بث صوتي مباشر", "Live Audio Broadcast"))}</button>
+                <button type="button" class="sec" onclick="startCall('broadcast','video')">${esc(tr("بث مرئي مباشر", "Live Video Broadcast"))}</button>
+              </div>
+              ${S.call.active ? `<div class="box" style="display:flex;flex-direction:column;gap:8px;">
+                <div class="row" style="justify-content:space-between;">
+                  <strong>${esc(S.call.target)} (${esc(S.call.mode)} / ${esc(S.call.kind)})</strong>
+                  <div class="row">
+                    <button type="button" class="sec mini" onclick="S.call.muted=!S.call.muted;if(stream)stream.getAudioTracks().forEach(t=>t.enabled=!S.call.muted);render();">${esc(S.call.muted ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute"))}</button>
+                    <button type="button" class="err mini" onclick="endCall(true)">${esc(tr("إنهاء", "End"))}</button>
+                  </div>
+                </div>
+                ${showVideo ? `<div class="video-stage">
+                  <video id="callVideoEl" class="call-9x16" autoplay playsinline muted></video>
+                  <video id="remoteVideoEl" class="call-9x16" autoplay playsinline></video>
+                </div>` : ""}
+              </div>` : ""}
+            </div>`;
+          if (showVideo && (stream || remoteStream)) attachMediaStream(stream, remoteStream, true);
+          return;
+        }
+
+        if (S.tab === "room") {
+          const unlocked = isRoomUnlocked(S.activeClosedRoom);
+          const list = unlocked ? S.msgs.filter((m) => m.ch === "room" && m.room === S.activeClosedRoom) : [];
+          v.innerHTML = `
+            <div class="card">
+              ${renderActivationNotice()}
+              <div class="row">
+                <input id="rmCodeInp" type="text" value="${esc(S.activeClosedRoom)}" placeholder="${esc(tr("كود الغرفة المغلقة", "Closed room code"))}" style="flex:1;" />
+                <input id="rmSecInp" type="password" value="${esc(S.roomUnlockCode)}" placeholder="${esc(tr("رمز الدخول", "Passkey"))}" style="flex:1;" />
+                <button type="button" class="pri" onclick="S.roomUnlockCode=document.getElementById('rmSecInp').value;unlockOrCreateClosedRoom(document.getElementById('rmCodeInp').value, document.getElementById('rmSecInp').value);">${esc(tr("دخول / إنشاء", "Unlock / Create"))}</button>
+              </div>
+              <div class="row">${S.closedRooms.map((r) => `<button type="button" class="${r.code===S.activeClosedRoom?"pri":"sec"}" onclick="S.activeClosedRoom=${jsStr(r.code)};save();regWs();render();">${esc(r.code)}</button>`).join("")}</div>
+              ${unlocked ? `
+                <div class="list">${renderMsgList(list, tr("لا توجد رسائل في الغرفة المغلقة بعد", "No messages in this closed room yet"))}</div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <textarea id="rmMsg" class="msg-box" oninput="S.rmDraft=this.value;" placeholder="${esc(tr("اكتب رسالة للغرفة المغلقة...", "Write a closed room message..."))}">${esc(S.rmDraft)}</textarea>
+                  <div class="row" style="justify-content:space-between;">
+                    <div class="row">
+                      <button type="button" class="sec" onclick="triggerAttach('room')">📎</button>
+                      <button type="button" class="${S.recordingCh==="room"?"err":"sec"}" onclick="toggleVoiceNote('room')">${S.recordingCh==="room"?"■":"🎤"}</button>
+                    </div>
+                    <button type="button" class="pri" style="min-width:110px;" onclick="sendMsg('room','rmMsg')">${esc(tr("إرسال", "Send"))}</button>
+                  </div>
+                </div>
+              ` : `<div class="box muted">${esc(tr("أدخل رمز الدخول الصحيح لفتح الغرفة المغلقة.", "Enter the valid passkey to unlock."))}</div>`}
+            </div>`;
+          return;
+        }
+
+        const trk = curTrack();
+        const tracks = getRadioTracks();
+        let sectionHtml = "";
+
+        if (S.setSection === "cards") {
+          sectionHtml = `
+            <div class="box" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="row" style="justify-content:space-between;">
+                <strong>${esc(tr("البطائق وتفعيل الأرقام (88...)", "Cards & 88 Number Activation"))}</strong>
+                <button type="button" class="pri mini" onclick="S.cardModalOpen=!S.cardModalOpen;render();">${S.cardModalOpen ? esc(tr("إخفاء النموذج", "Hide Form")) : esc(tr("نموذج التفعيل", "Activation Form"))}</button>
+              </div>
+              ${S.cardModalOpen ? `
+                <div class="box" style="display:flex;flex-direction:column;gap:8px;background:var(--surface);">
+                  <div class="grid2">
+                    <input type="text" value="${esc(S.holderName)}" oninput="S.holderName=this.value;save();" placeholder="${esc(tr("الاسم الكامل", "Full Name"))}" />
+                    <input type="text" value="${esc(S.holderCountry)}" oninput="S.holderCountry=this.value.toUpperCase();save();" placeholder="${esc(tr("البلد (مثال: YE)", "Country (e.g. YE)"))}" />
+                  </div>
+                  <div class="row">
+                    <input type="email" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;S.otpVerifiedEmail=(S.otpSentToEmail===this.value.trim() && S.otpVerifiedEmail);save();" placeholder="${esc(tr("البريد الإلكتروني لاستلام الكود", "Email for verification code"))}" style="flex:1;" />
+                    <button type="button" class="sec" onclick="sendEmailOtp()">${esc(tr("إرسال كود للإيميل", "Send OTP"))}</button>
+                  </div>
+                  <div class="row">
+                    <input type="text" value="${esc(S.otpCodeInput)}" oninput="S.otpCodeInput=this.value.trim();" placeholder="${esc(tr("أدخل كود التفعيل", "Enter OTP code"))}" style="flex:1;" />
+                    <button type="button" class="sec" onclick="verifyEmailOtp()">${S.otpVerifiedEmail ? "✓ " + esc(tr("مؤكّد", "Verified")) : esc(tr("تأكيد الكود", "Verify"))}</button>
+                  </div>
+                  ${S.otpStatusNote ? `<div class="muted">${esc(S.otpStatusNote)}</div>` : ""}
+                  <button type="button" class="pri" onclick="issueCardNumber()">${esc(tr("إصدار وتفعيل البطاقة (88...)", "Issue & Activate Card"))}</button>
+                </div>
+              ` : ""}
+              <div class="list" style="max-height:none;">
+                ${TIERS.map((t) => {
+                  const sel = S.tier === t.key;
+                  return `
+                    <div class="tier-card ${t.themeClass} ${sel ? "sel" : ""}" onclick="S.tier=${jsStr(t.key)};save();render();">
+                      <div style="flex:1;">
+                        <strong>${esc(tr(t.arName, t.enName))}</strong>
+                        <span class="pill">${esc(t.pfx)}</span>
+                        <div class="muted">${esc(tr(t.arNote, t.enNote))}</div>
+                      </div>
+                      <button type="button" class="${sel ? "pri" : "sec"} mini" onclick="event.stopPropagation();S.tier=${jsStr(t.key)};S.cardModalOpen=true;save();render();">${sel ? esc(tr("محددة · تفعيل", "Selected")) : esc(tr("اختيار", "Select"))}</button>
+                    </div>`;
+                }).join("")}
+              </div>
+              ${S.myNums.length ? `
+                <div class="box" style="display:flex;flex-direction:column;gap:6px;background:var(--surface);">
+                  <strong>${esc(tr("بطائقي المفعّلة", "My Activated Cards"))}</strong>
+                  ${S.myNums.map((n) => `
+                    <div class="row" style="justify-content:space-between;">
+                      <div><strong>${esc(n.code)}</strong> <span class="muted">${esc(n.name || "")}</span></div>
+                      <div class="row">
+                        ${n.code !== S.activeNum ? `<button type="button" class="pri mini" onclick="selectMyNumber(${jsStr(n.code)})">${esc(tr("تشغيل", "Use"))}</button>` : `<span class="st on">${esc(tr("نشط", "Active"))}</span>`}
+                        <button type="button" class="sec mini" onclick="saveToPhoneContacts(${jsStr(n.code)})">${esc(tr("حفظ بالجوال", "VCF"))}</button>
+                      </div>
+                    </div>`).join("")}
+                </div>` : ""}
+            </div>`;
+        } else if (S.setSection === "ai") {
+          sectionHtml = `
+            <div class="box" style="display:flex;flex-direction:column;gap:8px;">
+              <strong>${esc(tr("مساعد سَنَد الذكي", "SANAD AI Assistant"))}</strong>
+              <div class="list">
+                ${S.aiMessages.map((m) => `
+                  <div class="box" style="background:var(--surface);">
+                    <strong>${esc(m.role === "user" ? (S.activeNum || tr("أنت", "You")) : tr("مساعد سَنَد", "SANAD AI"))}</strong>
+                    <div style="white-space:pre-wrap;margin-top:4px;">${esc(m.text)}</div>
+                  </div>`).join("")}
+              </div>
+              <textarea class="msg-box" oninput="S.aiDraft=this.value;" placeholder="${esc(tr("اسأل مساعد سَنَد الذكي...", "Ask SANAD AI..."))}">${esc(S.aiDraft)}</textarea>
+              <button type="button" class="pri" onclick="sendAiPrompt()">${esc(tr("إرسال للسؤال الذكي", "Ask AI"))}</button>
+            </div>`;
+        } else if (S.setSection === "account") {
+          sectionHtml = `
+            <div class="box" style="display:flex;flex-direction:column;gap:8px;">
+              <strong>${esc(tr("الحساب وحالة الظهور", "Account & Presence"))}</strong>
+              ${S.activeNum ? `
+                <div class="grid2">
+                  <button type="button" class="${S.presenceMode==="online"?"pri":"sec"}" onclick="setPresenceMode('online')">${esc(tr("متصل", "Online"))}</button>
+                  <button type="button" class="${S.presenceMode==="hidden"?"pri":"sec"}" onclick="setPresenceMode('hidden')">${esc(tr("مخفي", "Hidden"))}</button>
+                  <button type="button" class="${S.presenceMode==="offline"?"pri":"sec"}" onclick="setPresenceMode('offline')">${esc(tr("غير متصل", "Offline"))}</button>
+                </div>` : `<button type="button" class="pri" onclick="goCardsInSettings(true)">${esc(tr("الانتقال إلى البطائق والتفعيل", "Go to Cards & Activation"))}</button>`}
+            </div>`;
+        } else if (S.setSection === "rooms") {
+          sectionHtml = `
+            <div class="row">
+              <input id="setRmCode" type="text" placeholder="${esc(tr("كود غرفة مغلقة جديدة", "New closed room code"))}" style="flex:1;" />
+              <input id="setRmSec" type="text" placeholder="${esc(tr("رمز الدخول", "Passkey"))}" style="flex:1;" />
+              <button type="button" class="pri" onclick="unlockOrCreateClosedRoom(document.getElementById('setRmCode').value, document.getElementById('setRmSec').value);">${esc(tr("تفعيل غرفة", "Activate Room"))}</button>
+            </div>
+            <div class="list">${S.closedRooms.map((r) => `
+              <div class="box row" style="justify-content:space-between;">
+                <strong>${esc(r.code)}</strong>
+                <button type="button" class="sec mini" onclick="S.activeClosedRoom=${jsStr(r.code)};S.tab='room';save();render();">${esc(tr("فتح", "Open"))}</button>
+              </div>`).join("")}</div>`;
+        } else if (S.setSection === "groups") {
+          sectionHtml = `
+            <div class="row">
+              <input id="grpInp" type="text" placeholder="${esc(tr("اسم مجموعة جديدة", "New group name"))}" style="flex:1;" />
+              <button type="button" class="pri" onclick="const g=document.getElementById('grpInp').value.trim();if(g&&!S.groups.includes(g)){S.groups.unshift(g);S.activeGroup=g;save();render();}">${esc(tr("إضافة", "Add"))}</button>
+            </div>
+            <div class="list">${S.groups.map((g) => `
+              <div class="box row" style="justify-content:space-between;">
+                <strong>${esc(g)}</strong>
+                <button type="button" class="sec mini" onclick="S.activeGroup=${jsStr(g)};S.msgMode='group';S.tab='msg';save();render();">${esc(tr("مراسلة", "Chat"))}</button>
+              </div>`).join("")}</div>`;
+        } else if (S.setSection === "channels") {
+          sectionHtml = `
+            <div class="row">
+              <input id="chnInp" type="text" placeholder="${esc(tr("اسم قناة جديدة", "New channel name"))}" style="flex:1;" />
+              <button type="button" class="pri" onclick="const c=document.getElementById('chnInp').value.trim();if(c&&!S.channels.includes(c)){S.channels.unshift(c);S.activeChannel=c;save();render();}">${esc(tr("إضافة", "Add"))}</button>
+            </div>
+            <div class="list">${S.channels.map((c) => `
+              <div class="box row" style="justify-content:space-between;">
+                <strong>${esc(c)}</strong>
+                <button type="button" class="sec mini" onclick="S.activeChannel=${jsStr(c)};S.msgMode='channel';S.tab='msg';save();render();">${esc(tr("فتح", "Open"))}</button>
+              </div>`).join("")}</div>`;
+        } else if (S.setSection === "support") {
+          sectionHtml = `
+            <div class="box" style="display:flex;flex-direction:column;gap:8px;">
+              <strong>${esc(tr("خدمة العملاء والسنترال", "Customer Care & PBX Support"))}</strong>
+              <div class="row" style="justify-content:space-between;">
+                <span class="pill">${SUPPORT_NUMBER}</span>
+                <div class="row">
+                  <button type="button" class="pri mini" onclick="S.peer88=${jsStr(SUPPORT_NUMBER)};S.msgMode='dm';S.tab='msg';save();render();">${esc(tr("مراسلة الدعم", "Message Support"))}</button>
+                  <button type="button" class="sec mini" onclick="S.peer88=${jsStr(SUPPORT_NUMBER)};S.tab='call';save();render();">${esc(tr("فتح السنترال", "Open PBX"))}</button>
+                </div>
+              </div>
+            </div>`;
+        } else if (S.setSection === "servers") {
+          sectionHtml = `
+            <div class="box" style="display:flex;flex-direction:column;gap:8px;">
+              <strong>${esc(tr("الخوادم الاحتياطية وعبور المكالمات (Failover & TURN)", "Backup Servers & Call Relay (Failover & TURN)"))}</strong>
+              <input type="url" value="${esc(S.backupApiBase)}" oninput="S.backupApiBase=this.value.trim();save();" placeholder="${esc(tr("رابط خادم API احتياطي (اختياري، مثل https://...)", "Optional backup API base URL"))}" />
+              <input type="text" value="${esc(S.turnUrl)}" oninput="S.turnUrl=this.value.trim();save();" placeholder="${esc(tr("خادم TURN احتياطي للمكالمات (turn:...)", "Backup TURN server URL (turn:...)"))}" />
+              <div class="grid2">
+                <input type="text" value="${esc(S.turnUsername)}" oninput="S.turnUsername=this.value.trim();save();" placeholder="${esc(tr("اسم مستخدم TURN", "TURN username"))}" />
+                <input type="password" value="${esc(S.turnCredential)}" oninput="S.turnCredential=this.value;save();" placeholder="${esc(tr("كلمة مرور TURN", "TURN credential"))}" />
+              </div>
+            </div>`;
+        } else {
+          sectionHtml = `
+            <div class="box" style="display:flex;flex-direction:column;gap:6px;">
+              <strong>${esc(tr("الدليل الهندسي لمنظومة سَنَد", "SANAD System Guide"))}</strong>
+              <div class="muted">${esc(tr("• الشريط السفلي يركز على الرسائل والمكالمات والغرف والإعدادات، بينما تضم الإعدادات البطائق والذكاء الاصطناعي وباقي الأقسام.", "• Bottom bar focuses on Messages, Calls, Rooms, and Settings, with Cards and AI neatly organized inside Settings."))}</div>
+              <div class="muted">${esc(tr("• الراديو يعمل عبر مشغّل مستقل لا يتوقف أثناء التنقل مع دعم مسارات احتياطية.", "• Radio runs on a standalone audio engine that stays uninterrupted across tabs."))}</div>
+            </div>`;
+        }
+
+        v.innerHTML = `
+          <div class="card">
+            <div class="grid2">
+              <button type="button" class="${S.setSection==="cards"?"pri":"sec"}" onclick="S.setSection='cards';render();">${esc(tr("البطائق والتفعيل", "Cards & Activation"))}</button>
+              <button type="button" class="${S.setSection==="ai"?"pri":"sec"}" onclick="S.setSection='ai';render();">${esc(tr("الذكاء الاصطناعي", "AI Assistant"))}</button>
+              <button type="button" class="${S.setSection==="account"?"pri":"sec"}" onclick="S.setSection='account';render();">${esc(tr("حسابي", "Account"))}</button>
+              <button type="button" class="${S.setSection==="rooms"?"pri":"sec"}" onclick="S.setSection='rooms';render();">${esc(tr("الغرف المغلقة", "Closed Rooms"))}</button>
+              <button type="button" class="${S.setSection==="groups"?"pri":"sec"}" onclick="S.setSection='groups';render();">${esc(tr("المجموعات", "Groups"))}</button>
+              <button type="button" class="${S.setSection==="channels"?"pri":"sec"}" onclick="S.setSection='channels';render();">${esc(tr("القنوات", "Channels"))}</button>
+              <button type="button" class="${S.setSection==="support"?"pri":"sec"}" onclick="S.setSection='support';render();">${esc(tr("الدعم والسنترال", "Support & PBX"))}</button>
+              <button type="button" class="${S.setSection==="servers"?"pri":"sec"}" onclick="S.setSection='servers';render();">${esc(tr("الخوادم الاحتياطية", "Failover Servers"))}</button>
+              <button type="button" class="${S.setSection==="guide"?"pri":"sec"}" onclick="S.setSection='guide';render();">${esc(tr("التعليمات", "Guide"))}</button>
+            </div>
+            ${sectionHtml}
+            <div class="row" style="justify-content:space-between;padding-top:4px;">
+              <span class="muted">${esc(tr("آخر مزامنة", "Last sync"))}: ${esc(S.lastUpdateAt || "—")}</span>
+              <button type="button" class="pri mini" onclick="checkAndInstallUpdate(true)">🔄 ${esc(tr("مزامنة الآن", "Sync Now"))}</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <span>${esc(trk ? trk.title : tr("راديو سَنَد — البث المباشر", "SANAD Radio — Live Stream"))} (${((Number(S.radio.activeIndex||0)%tracks.length)+1)}/${tracks.length})</span>
+              <div class="row">
+                <button type="button" class="led on-btn" onclick="setRadio(true)" title="تشغيل">▶</button>
+                <button type="button" class="led off-btn" onclick="setRadio(false)" title="إيقاف">■</button>
+                <button type="button" class="sec mini" onclick="nextRadioTrackManual()" title="التالي">⏭</button>
+              </div>
+            </div>
+            <div class="grid2">
+              <button type="button" class="${S.themeMode==="auto"?"pri":"sec"}" onclick="S.themeMode='auto';save();render();">${esc(tr("تلقائي", "Auto"))}</button>
+              <button type="button" class="${S.themeMode==="light"?"pri":"sec"}" onclick="S.themeMode='light';save();render();">${esc(tr("نهاري", "Light"))}</button>
+              <button type="button" class="${S.themeMode==="dark"?"pri":"sec"}" onclick="S.themeMode='dark';save();render();">${esc(tr("ليلي", "Dark"))}</button>
+            </div>
+          </div>`;
+      } catch (_) {
+        v.innerHTML = `<div class="card"><div class="muted">${esc(tr("جاري إعادة تهيئة الواجهة...", "Reinitializing UI..."))}</div><button type="button" class="pri" onclick="localStorage.removeItem(KEY);location.reload();">${esc(tr("إعادة تحميل نظيفة", "Clean Reload"))}</button></div>`;
+      }
+    }
+
+    document.getElementById("acctBtn").onclick = () => {
+      goCardsInSettings(true);
+    };
+
+    document.getElementById("filePick").onchange = (ev) => {
+      const f = ev.target?.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => pushMessage(S.attachTargetCh, "", "", f.name, String(reader.result || ""));
+      reader.readAsDataURL(f);
+    };
+
+    document.getElementById("updIconBtn").onclick = () => checkAndInstallUpdate(true);
+    document.getElementById("langBtn").onclick = () => { S.lang = S.lang === "ar" ? "en" : "ar"; save(); render(); };
+
+    document.getElementById("shareBtn").onclick = async () => {
+      const shareUrl = S.activeNum
+        ? `${location.origin}/?num=${encodeURIComponent(S.activeNum)}`
+        : location.href;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: "SANAD", url: shareUrl });
+          return;
+        }
+      } catch (_) {}
+      navigator.clipboard?.writeText(shareUrl).catch(() => {});
+      tip(tr("تم نسخ الرابط", "Link copied"));
+    };
+
+    window.addEventListener("online", () => {
+      flushPendingQueue();
+      if (!S.wsOn) initWs();
+    });
+
+    if (window.matchMedia) {
+      try {
+        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+          if (S.themeMode === "auto") renderTop();
+        });
+      } catch (_) {}
+    }
+
+    load();
+    render();
+    syncRadio();
+    checkAndInstallUpdate(false);
+    initWs();
   </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"> 
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
@@ -550,8 +550,8 @@
         <button type="button" class="btn gold" id="instantEnterSystemBtn" data-i18n="btnDirectEnter">دخول مباشر</button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3" id="tiersGrid">
-        <div class="tier-card selected" data-tier="POP" data-price="$1" data-prefix="881">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mb-3" id="tiersGrid">
+        <div class="tier-card selected" data-tier="T1" data-price="$1" data-prefix="881">
           <div class="flex items-center justify-between">
             <strong class="text-sm text-teal-300" data-i18n="tierDollar">فئة الدولار ($1)</strong>
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-teal-500/15 text-teal-200">881XXXXX</span>
@@ -562,24 +562,35 @@
           </div>
         </div>
 
-        <div class="tier-card" data-tier="BET" data-price="$2.5" data-prefix="882">
+        <div class="tier-card" data-tier="T2" data-price="$2" data-prefix="882">
           <div class="flex items-center justify-between">
-            <strong class="text-sm text-cyan-300" data-i18n="tierSecond">الفئة الثانية ($2.5)</strong>
+            <strong class="text-sm text-cyan-300" data-i18n="tierTwo">الفئة الثانية ($2)</strong>
             <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-200">882XXXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
             <div>• <span class="ltr">882</span> (88...)</div>
-            <div data-i18n="tierSecondDesc">• مكالمات + بورصة + SANAD AI</div>
+            <div data-i18n="tierTwoDesc">• مكالمات + حفظ سحابي وغرف حتى 150 عضو</div>
           </div>
         </div>
 
-        <div class="tier-card" data-tier="T3" data-price="$5" data-prefix="888">
+        <div class="tier-card" data-tier="T3" data-price="$3" data-prefix="883">
           <div class="flex items-center justify-between">
-            <strong class="text-sm text-amber-300" data-i18n="tierFive">فئة الخمسة ($5)</strong>
-            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-200">888XXXXX</span>
+            <strong class="text-sm text-sky-300" data-i18n="tierThree">الفئة الثالثة ($3)</strong>
+            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-sky-500/15 text-sky-200">883XXXXX</span>
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
-            <div>• <span class="ltr">888</span> (88...)</div>
+            <div>• <span class="ltr">883</span> (88...)</div>
+            <div data-i18n="tierThreeDesc">• سعة 250 عضواً + بورصة + SANAD AI</div>
+          </div>
+        </div>
+
+        <div class="tier-card" data-tier="T5" data-price="$5" data-prefix="8885">
+          <div class="flex items-center justify-between">
+            <strong class="text-sm text-amber-300" data-i18n="tierFive">فئة الخمسة ($5)</strong>
+            <span class="ltr text-xs font-extrabold px-2 py-0.5 rounded bg-amber-500/15 text-amber-200">8885XXXX</span>
+          </div>
+          <div class="text-[12px] text-slate-300 mt-2 space-y-1">
+            <div>• <span class="ltr">8885</span> (88...)</div>
             <div data-i18n="tierFiveDesc">• أعمال وتنسيق + حجز سفر وطيران</div>
           </div>
         </div>
@@ -591,7 +602,7 @@
           </div>
           <div class="text-[12px] text-slate-300 mt-2 space-y-1">
             <div>• <span class="ltr">8888</span> (88...)</div>
-            <div data-i18n="tierVoipDesc">• فويب VOIP + حتى 10 حسابات</div>
+            <div data-i18n="tierVoipDesc">• أرقام VIP مميزة + VOIP + حتى 10 حسابات</div>
           </div>
         </div>
       </div>
@@ -842,8 +853,9 @@
           <div id="upgradeCadenceContent" class="text-xs text-slate-200 mt-1.5"></div>
           <div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-800">
             <span class="text-[11px] text-slate-400" data-i18n="lblUpgradeVote">تصويت الترقية المستهدفة:</span>
-            <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="BET">$2.5 (<span id="voteCountBET">0</span>)</button>
-            <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="T3">$5 (<span id="voteCountT3">0</span>)</button>
+            <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="T2">$2 (<span id="voteCountT2">0</span>)</button>
+            <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="T3">$3 (<span id="voteCountT3">0</span>)</button>
+            <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="T5">$5 (<span id="voteCountT5">0</span>)</button>
             <button type="button" class="chip text-[11px] py-1 px-2.5" data-vote-tier="VIP">$10 VIP (<span id="voteCountVIP">0</span>)</button>
           </div>
         </div>
@@ -950,9 +962,10 @@
             <input id="addAccNameInp" type="text" data-i18n-ph="phAccName" placeholder="اسم الحساب أو البطاقة" />
             <input id="addAccNumInp" class="ltr" type="text" inputmode="numeric" maxlength="8" placeholder="88..." />
             <select id="addAccTierSel">
-              <option value="POP" data-i18n="optTierPop">$1 (881...)</option>
-              <option value="BET" data-i18n="optTierBet">$2.5 (882...)</option>
-              <option value="T3" data-i18n="optTierT3">$5 (888...)</option>
+              <option value="T1" data-i18n="optTierT1">$1 (881...)</option>
+              <option value="T2" data-i18n="optTierT2">$2 (882...)</option>
+              <option value="T3" data-i18n="optTierT3">$3 (883...)</option>
+              <option value="T5" data-i18n="optTierT5">$5 (8885...)</option>
               <option value="VIP" data-i18n="optTierVip">$10 VIP (8888...)</option>
             </select>
           </div>
@@ -1002,8 +1015,8 @@
           </div>
           <div class="flex flex-wrap gap-2 mt-2" id="radioStationsBar">
             <button type="button" class="chip active" data-station="sanad-main-wave" data-i18n="stSanad">راديو سند</button>
-            <button type="button" class="chip" data-station="sanad-quran-makkah" data-i18n="stMakkah">القرآن -- مكة</button>
-            <button type="button" class="chip" data-station="sanad-quran-cairo" data-i18n="stCairo">القرآن -- القاهرة</button>
+            <button type="button" class="chip" data-station="sanad-quran-makkah" data-i18n="stMakkah">القرآن — مكة</button>
+            <button type="button" class="chip" data-station="sanad-quran-cairo" data-i18n="stCairo">القرآن — القاهرة</button>
           </div>
           <div class="text-xs text-teal-300 mt-2" id="radioStateText"></div>
           <audio id="sanadRadioAudio" controls preload="none" class="voice-player mt-2 max-w-full"></audio>
@@ -1054,8 +1067,8 @@
       const MAX_ACCOUNTS = 10;
       const OTP_TTL_SEC = 5 * 60;
       const CADENCE_INTERVAL_MS = 30 * 60 * 1000;
-      const STORAGE_KEY = 'sanad_unified_system_v28_petrol_pro';
-      const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v1';
+      const STORAGE_KEY = 'sanad_unified_system_v29_petrol_pro';
+      const RESERVED_NUMBERS_KEY = 'sanad_reserved_88_registry_v2';
 
       const BASE_AR = {
         dir: 'rtl',
@@ -1072,13 +1085,15 @@
         onboardHeading: 'تسجيل العضوية، رمز التحقق، وإصدار البطاقة (88...)',
         onboardSub: 'أدخل بياناتك واختر النطاق والفئة، ثم اطلب رمز التحقق (5 دقائق) وأكّده ليصدر رقم بطاقتك المكون من 8 خانات ببدء 88.',
         tierDollar: 'فئة الدولار ($1)',
-        tierDollarDesc: '• مراسلات وغرف تخصصية + راديو وطقس ومواقيت',
-        tierSecond: 'الفئة الثانية ($2.5)',
-        tierSecondDesc: '• مكالمات + بورصة + SANAD AI',
+        tierDollarDesc: '• مراسلات وغرف تخصصية + راديو وطقس ومواقيت (881)',
+        tierTwo: 'الفئة الثانية ($2)',
+        tierTwoDesc: '• مكالمات + حفظ سحابي وغرف حتى 150 عضو (882)',
+        tierThree: 'الفئة الثالثة ($3)',
+        tierThreeDesc: '• سعة 250 عضواً + بورصة + SANAD AI (883)',
         tierFive: 'فئة الخمسة ($5)',
-        tierFiveDesc: '• أعمال وتنسيق + حجز سفر وطيران',
+        tierFiveDesc: '• أعمال وتنسيق + حجز سفر وطيران (8885)',
         tierVoip: 'فئة الفويب / VIP ($10)',
-        tierVoipDesc: '• فويب VOIP + حتى 10 حسابات',
+        tierVoipDesc: '• أرقام VIP مميزة + VOIP + حتى 10 حسابات (8888)',
         lblFirstName: 'الاسم',
         lblFatherName: 'الأب',
         lblGrandName: 'الجد',
@@ -1165,12 +1180,12 @@
         callHistoryEmpty: 'سجل المكالمات سيظهر هنا.',
         upgradeCadenceNote: 'موجّه ترقية مرحلي • دورة كل 30 دقيقة',
         lblUpgradeVote: 'تصويت الترقية المستهدفة:',
-        step1Title: 'تهيئة الترقية من فئة $1 إلى $2.5 (نطاق 882XXXXX)',
-        step1Body: 'توسيع الصلاحيات لتشمل المكالمات، متابعة البورصة، ومساعد SANAD AI مع الحفاظ على سجل بطاقتك.',
-        step2Title: 'تهيئة الترقية إلى فئة $5 (نطاق 888XXXXX)',
-        step2Body: 'إضافة أدوات الأعمال والتنسيق المؤسسي وخدمات حجز السفر والطيران.',
-        step3Title: 'تهيئة الترقية إلى فئة $10 VIP / VOIP (نطاق 8888XXXX)',
-        step3Body: 'أولوية قنوات VOIP وإدارة حتى 10 حسابات وبطاقات ضمن منظومة واحدة.',
+        step1Title: 'تهيئة الترقية إلى الفئة الثانية ($2 — نطاق 882XXXXX)',
+        step1Body: 'توسيع الصلاحيات لتشمل المكالمات، الحفظ السحابي، والغرف حتى 150 عضواً مع الحفاظ على سجل بطاقتك.',
+        step2Title: 'تهيئة الترقية إلى الفئة الثالثة ($3 — نطاق 883XXXXX)',
+        step2Body: 'سعة 250 عضواً ومتابعة البورصة ومساعد SANAD AI ورقم واضح ومباشر.',
+        step3Title: 'تهيئة الترقية إلى فئة $5 (8885XXXX) وفئة $10 VIP / VOIP (8888XXXX)',
+        step3Body: 'خدمات الأعمال وحجز الطيران، وأولوية قنوات VOIP وأرقام VIP المميزة وإدارة حتى 10 حسابات.',
         bizSuiteTitle: 'جناح الأعمال والخدمات',
         bizSuiteSub: 'متابعة الحسابات والفئات والعمليات والخدمات',
         btnBizSummary: 'ملخص الخدمات',
@@ -1201,9 +1216,10 @@
         lblLinkedAccounts: 'الحسابات والبطاقات',
         btnNewRegistration: 'تسجيل اشتراك جديد',
         phAccName: 'اسم الحساب أو البطاقة',
-        optTierPop: '$1 (881...)',
-        optTierBet: '$2.5 (882...)',
-        optTierT3: '$5 (888...)',
+        optTierT1: '$1 (881...)',
+        optTierT2: '$2 (882...)',
+        optTierT3: '$3 (883...)',
+        optTierT5: '$5 (8885...)',
         optTierVip: '$10 VIP (8888...)',
         btnAddCard: 'إضافة وتفعيل بطاقة',
         btnDeleteCard: 'حذف الحساب المحدد',
@@ -1214,8 +1230,8 @@
         shareCopiedToast: 'تم تجهيز رابط دعوة SANAD',
         updateReadyNote: 'الإصدار الحالي جاهز • رابط المشاركة والهوية مفعّلان.',
         stSanad: 'راديو SANAD • بث مباشر',
-        stMakkah: 'القرآن -- مكة • بث مباشر',
-        stCairo: 'القرآن -- القاهرة • بث مباشر',
+        stMakkah: 'القرآن — مكة • بث مباشر',
+        stCairo: 'القرآن — القاهرة • بث مباشر',
         radioPlay: 'تشغيل البث المباشر',
         radioStop: 'إيقاف البث',
         radioStopped: 'البث متوقف حالياً',
@@ -1238,7 +1254,7 @@
         peerVerifiedBizSub: 'نشرة تخصصية موثّقة • منظومة سند',
         peerGeneralTitle: 'المجموعة العامة لـ SANAD',
         peerGeneralSub: 'قناة مشفّرة (E2E)',
-        peerVipTitle: 'مشترك VIP • 88881234',
+        peerVipTitle: 'مشترك VIP • 88887777',
         peerVipSub: 'محادثة مباشرة مشفّرة (E2E)',
         welcomeMsg: 'أهلاً بك في منظومة SANAD للاتصالات الذكية والأقمار الصناعية. جميع المحادثات مؤمّنة بتشفير طرف لطرف (E2E).',
         medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات SANAD AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
@@ -1262,13 +1278,15 @@
         onboardHeading: 'Membership Registration, Verification & 88 Card Issuance',
         onboardSub: 'Enter your details, select global zone and tier, request your 5-minute verification code, and verify to issue your 8-digit 88 card.',
         tierDollar: '$1 Tier',
-        tierDollarDesc: '• Messaging, verified rooms, live radio, weather & prayer',
-        tierSecond: '$2.5 Tier',
-        tierSecondDesc: '• Calls, bourse & SANAD AI',
+        tierDollarDesc: '• Messaging, verified rooms, live radio, weather & prayer (881)',
+        tierTwo: '$2 Tier',
+        tierTwoDesc: '• Calls, cloud sync & rooms up to 150 members (882)',
+        tierThree: '$3 Tier',
+        tierThreeDesc: '• 250-member capacity, bourse & SANAD AI (883)',
         tierFive: '$5 Tier',
-        tierFiveDesc: '• Business coordination & flight booking',
+        tierFiveDesc: '• Business coordination & flight booking (8885)',
         tierVoip: 'VOIP / VIP ($10)',
-        tierVoipDesc: '• VOIP + up to 10 accounts',
+        tierVoipDesc: '• Signature VIP numbers + VOIP + up to 10 accounts (8888)',
         lblFirstName: 'First Name',
         lblFatherName: 'Father Name',
         lblGrandName: 'Grandfather',
@@ -1355,12 +1373,12 @@
         callHistoryEmpty: 'Call log will appear here.',
         upgradeCadenceNote: 'Staged Upgrade Guide • 30-Minute Cycle',
         lblUpgradeVote: 'Target upgrade vote:',
-        step1Title: 'Upgrade Readiness from $1 to $2.5 (882XXXXX Range)',
-        step1Body: 'Expand access to calls, bourse tracking, and SANAD AI while preserving your card history.',
-        step2Title: 'Upgrade Readiness to $5 Tier (888XXXXX Range)',
-        step2Body: 'Add business coordination tools and flight and travel booking services.',
-        step3Title: 'Upgrade Readiness to $10 VIP / VOIP (8888XXXX Range)',
-        step3Body: 'Priority VOIP channels and management of up to 10 accounts and cards under one system.',
+        step1Title: 'Upgrade Readiness to Tier 2 ($2 — 882XXXXX Range)',
+        step1Body: 'Expand access to calls, cloud backup, and rooms up to 150 members while preserving your card history.',
+        step2Title: 'Upgrade Readiness to Tier 3 ($3 — 883XXXXX Range)',
+        step2Body: '250-member capacity, bourse tracking, SANAD AI, and a clear direct prefix.',
+        step3Title: 'Upgrade Readiness to Tier 5 (8885XXXX) & $10 VIP / VOIP (8888XXXX)',
+        step3Body: 'Business tools, flight booking, priority VOIP channels, signature VIP numbers, and up to 10 accounts.',
         bizSuiteTitle: 'Business & Services Suite',
         bizSuiteSub: 'Accounts, tiers, operations & services',
         btnBizSummary: 'Services Summary',
@@ -1391,9 +1409,10 @@
         lblLinkedAccounts: 'Linked Accounts & Cards',
         btnNewRegistration: 'New Registration',
         phAccName: 'Account or card name',
-        optTierPop: '$1 (881...)',
-        optTierBet: '$2.5 (882...)',
-        optTierT3: '$5 (888...)',
+        optTierT1: '$1 (881...)',
+        optTierT2: '$2 (882...)',
+        optTierT3: '$3 (883...)',
+        optTierT5: '$5 (8885...)',
         optTierVip: '$10 VIP (8888...)',
         btnAddCard: 'Add & Activate Card',
         btnDeleteCard: 'Remove Account',
@@ -1404,8 +1423,8 @@
         shareCopiedToast: 'SANAD invite link prepared',
         updateReadyNote: 'Current version ready • Share link and brand identity active.',
         stSanad: 'SANAD Radio • Live Stream',
-        stMakkah: 'Quran -- Makkah • Live Stream',
-        stCairo: 'Quran -- Cairo • Live Stream',
+        stMakkah: 'Quran — Makkah • Live Stream',
+        stCairo: 'Quran — Cairo • Live Stream',
         radioPlay: 'Start Live Stream',
         radioStop: 'Stop Stream',
         radioStopped: 'Live stream standby',
@@ -1428,7 +1447,7 @@
         peerVerifiedBizSub: 'Verified Room • SANAD System',
         peerGeneralTitle: 'SANAD General Group',
         peerGeneralSub: 'E2E encrypted channel',
-        peerVipTitle: 'VIP Member • 88881234',
+        peerVipTitle: 'VIP Member • 88887777',
         peerVipSub: 'E2E direct chat',
         welcomeMsg: 'Welcome to SANAD Satellite & AI Communications System. All conversations use end-to-end encryption (E2E).',
         medBriefMsg: 'Verified Briefing: Physicians and patients can use SANAD AI tracks to structure notes, translate terms, and organize care questions.',
@@ -1467,9 +1486,10 @@
       };
 
       const TIER_META = {
-        POP: { price: '$1', prefix: '881', key: 'tierDollar' },
-        BET: { price: '$2.5', prefix: '882', key: 'tierSecond' },
-        T3:  { price: '$5', prefix: '888', key: 'tierFive' },
+        T1:  { price: '$1', prefix: '881', key: 'tierDollar' },
+        T2:  { price: '$2', prefix: '882', key: 'tierTwo' },
+        T3:  { price: '$3', prefix: '883', key: 'tierThree' },
+        T5:  { price: '$5', prefix: '8885', key: 'tierFive' },
         VIP: { price: '$10 VIP', prefix: '8888', key: 'tierVoip' }
       };
 
@@ -1503,21 +1523,21 @@
         lang: 'ar',
         showOnboarding: false,
         activeSettingsTab: 'stab-accounts',
-        selectedTier: 'POP',
+        selectedTier: 'T1',
         presence: 'online',
         lowBandwidthAi: false,
         upgradeStepIdx: 0,
-        upgradeVotes: { BET: 0, T3: 0, VIP: 0 },
+        upgradeVotes: { T2: 0, T3: 0, T5: 0, VIP: 0 },
         profile: { first: '', father: '', grand: '', last: '', email: '', phone: '', country: 'GLOBAL' },
         otp: { requested: false, code: '', channelKey: 'email', expiresAtMs: 0 },
         issuedCardNumber: '',
         activeAccountIdx: 0,
-        accounts: [{ name: '', number: '88142910', tier: 'POP' }],
+        accounts: [{ name: '', number: '88142910', tier: 'T1' }],
         peers: [
           { id: 'verified-med', titleKey: 'peerVerifiedMedTitle', subKey: 'peerVerifiedMedSub', verified: true },
           { id: 'verified-biz', titleKey: 'peerVerifiedBizTitle', subKey: 'peerVerifiedBizSub', verified: true },
           { id: 'general', titleKey: 'peerGeneralTitle', subKey: 'peerGeneralSub', verified: false },
-          { id: '88881234', titleKey: 'peerVipTitle', subKey: 'peerVipSub', verified: false }
+          { id: '88887777', titleKey: 'peerVipTitle', subKey: 'peerVipSub', verified: false }
         ],
         activePeerId: 'verified-med',
         region: 'global-utc',
@@ -1593,9 +1613,10 @@
       }
 
       function loadReservedNumbers() {
-        const set = new Set(['88142910', '88881234']);
+        const set = new Set(['88142910', '88887777']);
         state.accounts.forEach((a) => {
-          if (/^88\d{6}$/.test(String(a.number || ''))) set.add(String(a.number));
+          const numStr = String(a.number || '').trim();
+          if (/^88\d{4,10}$/.test(numStr)) set.add(numStr);
         });
         try {
           const raw = localStorage.getItem(RESERVED_NUMBERS_KEY);
@@ -1603,7 +1624,8 @@
             const arr = JSON.parse(raw);
             if (Array.isArray(arr)) {
               arr.forEach((n) => {
-                if (/^88\d{6}$/.test(String(n))) set.add(String(n));
+                const nStr = String(n || '').trim();
+                if (/^88\d{4,10}$/.test(nStr)) set.add(nStr);
               });
             }
           }
@@ -1620,10 +1642,22 @@
       }
 
       function generate88CardNumber(tier) {
-        const meta = TIER_META[tier] || TIER_META.POP;
+        const meta = TIER_META[tier] || TIER_META.T1;
         const prefix = meta.prefix;
-        const needed = Math.max(1, 8 - prefix.length);
+        const totalLen = prefix.length >= 4 ? 8 : 8;
+        const needed = Math.max(1, totalLen - prefix.length);
         const reserved = loadReservedNumbers();
+
+        if (tier === 'VIP') {
+          const vipTails = ['1001', '2002', '5005', '7777', '8080', '9009', '1234', '7000'];
+          for (const tail of vipTails) {
+            const cand = `${prefix}${tail}`.slice(0, 8);
+            if (!reserved.has(cand)) {
+              persistReservedNumber(cand);
+              return cand;
+            }
+          }
+        }
 
         for (let attempt = 0; attempt < 250; attempt += 1) {
           let suffix = '';
@@ -1631,7 +1665,7 @@
             suffix += String(Math.floor(Math.random() * 10));
           }
           const candidate = `${prefix}${suffix}`.slice(0, 8);
-          if (/^88\d{6}$/.test(candidate) && !reserved.has(candidate)) {
+          if (/^88\d{4,10}$/.test(candidate) && !reserved.has(candidate)) {
             persistReservedNumber(candidate);
             return candidate;
           }
@@ -1645,10 +1679,10 @@
         return String(Math.floor(100000 + Math.random() * 900000));
       }
 
-      function normalize88Number(raw, fallbackTier = 'POP') {
+      function normalize88Number(raw, fallbackTier = 'T1') {
         const digits = toAsciiDigits(raw).replace(/\D/g, '');
         const reserved = loadReservedNumbers();
-        if (/^88\d{6}$/.test(digits)) {
+        if (/^88\d{4,10}$/.test(digits)) {
           if (!reserved.has(digits)) {
             persistReservedNumber(digits);
             return { number: digits, replacedDuplicate: false };
@@ -1779,7 +1813,7 @@
             state.upgradeStepIdx = ((saved.upgradeStepIdx % UPGRADE_STEPS.length) + UPGRADE_STEPS.length) % UPGRADE_STEPS.length;
           }
           if (saved.upgradeVotes && typeof saved.upgradeVotes === 'object') {
-            state.upgradeVotes = Object.assign({ BET: 0, T3: 0, VIP: 0 }, saved.upgradeVotes);
+            state.upgradeVotes = Object.assign({ T2: 0, T3: 0, T5: 0, VIP: 0 }, saved.upgradeVotes);
           }
           if (saved.profile && typeof saved.profile === 'object') {
             state.profile = Object.assign({}, state.profile, saved.profile);
@@ -1856,7 +1890,7 @@
         const banner = document.getElementById('otpDispatchBanner');
         const cardDisp = document.getElementById('issuedCardDisplay');
         const tierTxt = document.getElementById('issuedCardTierTxt');
-        const tm = TIER_META[state.selectedTier] || TIER_META.POP;
+        const tm = TIER_META[state.selectedTier] || TIER_META.T1;
 
         if (state.otp.requested && state.otp.code) {
           banner.textContent = getOtpDispatchNotice(state.otp.channelKey || 'email');
@@ -1971,6 +2005,7 @@
           return;
         }
 
+        const tm = TIER_META[state.selectedTier] || TIER_META.T1;
         let issuedNumber = '';
         const apiRes = await apiFetchJson('/api/auth/verify-card', {
           method: 'POST',
@@ -1985,10 +2020,11 @@
           })
         });
 
-        if (apiRes.ok && apiRes.data && (apiRes.data.cardNumber || apiRes.data.protocolCode)) {
-          issuedNumber = String(apiRes.data.cardNumber || apiRes.data.protocolCode);
+        const serverCard = String((apiRes.data && (apiRes.data.cardNumber || apiRes.data.protocolCode)) || '').trim();
+        if (apiRes.ok && serverCard && serverCard.startsWith(tm.prefix)) {
+          issuedNumber = serverCard;
           persistReservedNumber(issuedNumber);
-        } else if (!apiRes.networkError && apiRes.data && (apiRes.data.message || apiRes.data.error)) {
+        } else if (!apiRes.networkError && apiRes.data && (apiRes.data.message || apiRes.data.error) && !serverCard) {
           showToast(apiRes.data.message || apiRes.data.error);
           return;
         } else {
@@ -2039,19 +2075,19 @@
         const line = document.getElementById('headerStatusLine');
         const pres = getPresenceLabel();
         if (state.showOnboarding) {
-          const tm = TIER_META[state.selectedTier] || TIER_META.POP;
-          line.textContent = `${buildMemberName()} • ${tm.price} • ${pres}`;
+          const tm = TIER_META[state.selectedTier] || TIER_META.T1;
+          line.textContent = `${buildMemberName()} • ${tm.price} (${tm.prefix}...) • ${pres}`;
           return;
         }
         const acc = getActiveAccount();
-        const tm = TIER_META[acc.tier] || TIER_META.POP;
+        const tm = TIER_META[acc.tier] || TIER_META.T1;
         line.textContent = `${getAccountDisplayName(acc)} (${acc.number}) • ${tm.price} • ${pres}`;
       }
 
       function renderAccountsSwitcher() {
         updateHeaderLine();
         const acc = getActiveAccount();
-        const tm = TIER_META[acc.tier] || TIER_META.POP;
+        const tm = TIER_META[acc.tier] || TIER_META.T1;
         const badgeNum = document.getElementById('activeCardNumberBadge');
         const badgeMeta = document.getElementById('activeCardMetaBadge');
         if (badgeNum) badgeNum.textContent = acc.number;
@@ -2060,7 +2096,7 @@
         document.getElementById('accountsCountLabel').textContent = `${state.accounts.length} / ${MAX_ACCOUNTS}`;
         const bar = document.getElementById('accountsSwitcherBar');
         bar.innerHTML = state.accounts.map((a, idx) => {
-          const m = TIER_META[a.tier] || TIER_META.POP;
+          const m = TIER_META[a.tier] || TIER_META.T1;
           return `
             <button type="button" class="chip ${idx === state.activeAccountIdx ? 'active' : ''}" data-acc-idx="${idx}">
               <span>${esc(getAccountDisplayName(a))}</span>
@@ -2209,7 +2245,7 @@
       }
 
       function triggerCallFromChat(kindCode) {
-        const rawTarget = /^88\d{6}$/.test(state.activePeerId) ? state.activePeerId : '88881234';
+        const rawTarget = /^88\d{4,10}$/.test(state.activePeerId) ? state.activePeerId : '88887777';
         document.getElementById('callTargetInp').value = rawTarget;
         document.getElementById('callTypeSel').value = kindCode;
         switchView('view-calls');
@@ -2275,11 +2311,13 @@
             <div class="text-slate-300 mt-0.5">${esc(t(step.bodyKey))}</div>
           `;
         }
-        const vBet = document.getElementById('voteCountBET');
+        const vT2 = document.getElementById('voteCountT2');
         const vT3 = document.getElementById('voteCountT3');
+        const vT5 = document.getElementById('voteCountT5');
         const vVip = document.getElementById('voteCountVIP');
-        if (vBet) vBet.textContent = String(state.upgradeVotes.BET || 0);
+        if (vT2) vT2.textContent = String(state.upgradeVotes.T2 || 0);
         if (vT3) vT3.textContent = String(state.upgradeVotes.T3 || 0);
+        if (vT5) vT5.textContent = String(state.upgradeVotes.T5 || 0);
         if (vVip) vVip.textContent = String(state.upgradeVotes.VIP || 0);
       }
 
@@ -2551,7 +2589,7 @@
 
       async function startCallSession() {
         const rawInp = (document.getElementById('callTargetInp').value || '').trim();
-        const target = rawInp || '88881234';
+        const target = rawInp || '88887777';
         const kindCode = document.getElementById('callTypeSel').value;
         const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
 
@@ -2774,7 +2812,7 @@
 
       document.querySelectorAll('#tiersGrid .tier-card').forEach((card) => {
         card.addEventListener('click', () => {
-          state.selectedTier = card.getAttribute('data-tier') || 'POP';
+          state.selectedTier = card.getAttribute('data-tier') || 'T1';
           renderTierCards();
           renderOtpAndCardPreview();
           saveState();
@@ -3186,9 +3224,9 @@
 
       document.getElementById('generateBizReportBtn').addEventListener('click', () => {
         const acc = getActiveAccount();
-        const tm = TIER_META[acc.tier] || TIER_META.POP;
+        const tm = TIER_META[acc.tier] || TIER_META.T1;
         document.getElementById('bizExecutiveBox').innerHTML = `
-          <div>• <strong>${esc(getAccountDisplayName(acc))}</strong> (<span class="ltr font-bold text-cyan-300">${esc(acc.number)}</span> -- ${esc(t(tm.key))})</div>
+          <div>• <strong>${esc(getAccountDisplayName(acc))}</strong> (<span class="ltr font-bold text-cyan-300">${esc(acc.number)}</span> — ${esc(t(tm.key))})</div>
           <div>• ${esc(t('lblLinkedAccounts'))}: <strong>${state.accounts.length} / ${MAX_ACCOUNTS}</strong> • ${esc(t('tabChats'))}: <strong>${state.messages.length}</strong></div>
         `;
       });
@@ -3288,7 +3326,7 @@
           return;
         }
         const name = (document.getElementById('addAccNameInp').value || '').trim() || `${t('defaultMemberName')} ${state.accounts.length + 1}`;
-        const tier = document.getElementById('addAccTierSel').value || 'POP';
+        const tier = document.getElementById('addAccTierSel').value || 'T1';
         const res = normalize88Number(document.getElementById('addAccNumInp').value, tier);
         const number = res.number;
 

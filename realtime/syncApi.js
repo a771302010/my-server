@@ -13,7 +13,8 @@ function loadSyncDb() {
   }
 }
 
-const { db } = loadSyncDb();
+const syncModule = loadSyncDb();
+const db = (syncModule && syncModule.db) || syncModule || {};
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
@@ -23,6 +24,22 @@ function toAsciiDigits(value) {
 
 function cleanId(raw) {
   return toAsciiDigits(raw).trim();
+}
+
+function clampLimit(raw, fallback = 200) {
+  const n = Number(toAsciiDigits(raw));
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return Math.min(500, Math.floor(n));
+}
+
+function notifyRealtime(payload) {
+  try {
+    if (typeof syncModule.broadcast === 'function') {
+      syncModule.broadcast(payload);
+    } else if (typeof db.broadcast === 'function') {
+      db.broadcast(payload);
+    }
+  } catch (_) {}
 }
 
 function sendJson(res, statusCode, payload) {
@@ -73,12 +90,35 @@ function readBody(req) {
   });
 }
 
+function querySafeMessages({ peerId, groupId, since, limit }) {
+  if (typeof db.queryMessages === 'function') {
+    return db.queryMessages({ peerId, groupId, since, limit }) || [];
+  }
+  const all = Array.isArray(db.state && db.state.messages) ? db.state.messages : [];
+  return all
+    .filter((m) => {
+      if (!m) return false;
+      const ts = Number(m.timestamp || 0);
+      if (since && ts && ts <= since) return false;
+      if (groupId && String(m.groupId || '') !== groupId) return false;
+      if (peerId && String(m.from || '') !== peerId && String(m.to || '') !== peerId) return false;
+      return true;
+    })
+    .slice(-limit);
+}
+
 async function handleSyncApi(req, res) {
   const parsed = url.parse(req.url || '/', true);
   const pathname = (parsed.pathname || '').replace(/\/+$/, '') || '/';
   const query = parsed.query || {};
 
-  if (!pathname.startsWith('/api/sync')) {
+  const isSyncPath = pathname.startsWith('/api/sync');
+  const isAliasPath =
+    pathname === '/api/messages/send' ||
+    pathname === '/api/messages/action' ||
+    pathname === '/api/calls/signal';
+
+  if (!isSyncPath && !isAliasPath) {
     return false;
   }
 
@@ -92,10 +132,10 @@ async function handleSyncApi(req, res) {
       const peerId = cleanId(query.peerId || query.userId || '');
       const groupId = cleanId(query.groupId || '');
       const since = Number(toAsciiDigits(query.since || 0)) || 0;
-      const limit = Number(toAsciiDigits(query.limit || 200)) || 200;
+      const limit = clampLimit(query.limit, 200);
 
-      const messages = db.queryMessages({ peerId, groupId, since, limit });
-      const presence = db.getPresenceMap();
+      const messages = querySafeMessages({ peerId, groupId, since, limit });
+      const presence = typeof db.getPresenceMap === 'function' ? db.getPresenceMap() : {};
       const groups = Object.values((db.state && db.state.groups) || {});
       const users = Object.values((db.state && db.state.users) || {});
 
@@ -114,9 +154,9 @@ async function handleSyncApi(req, res) {
       const peerId = cleanId(query.peerId || query.userId || '');
       const groupId = cleanId(query.groupId || '');
       const since = Number(toAsciiDigits(query.since || 0)) || 0;
-      const limit = Number(toAsciiDigits(query.limit || 200)) || 200;
+      const limit = clampLimit(query.limit, 200);
 
-      const messages = db.queryMessages({ peerId, groupId, since, limit });
+      const messages = querySafeMessages({ peerId, groupId, since, limit });
       sendJson(res, 200, {
         ok: true,
         serverTime: Date.now(),
@@ -125,53 +165,97 @@ async function handleSyncApi(req, res) {
       return true;
     }
 
-    if (req.method === 'POST' && pathname === '/api/sync/message') {
+    if (req.method === 'POST' && (pathname === '/api/sync/message' || pathname === '/api/messages/send')) {
       const body = await readBody(req);
       const msg = body && typeof body === 'object' ? body.message || body : null;
       const textVal = msg && msg.text !== undefined && msg.text !== null ? String(msg.text).trim() : '';
-      const mediaVal = msg && msg.mediaUrl ? String(msg.mediaUrl).trim() : '';
-      const kindVal = msg && msg.kind ? String(msg.kind).trim() : '';
+      const mediaVal = msg && (msg.mediaUrl || msg.audioDataUrl || msg.attachmentDataUrl)
+        ? String(msg.mediaUrl || msg.audioDataUrl || msg.attachmentDataUrl).trim()
+        : '';
+      const kindVal = msg && (msg.kind || msg.attachmentName || msg.attachName)
+        ? String(msg.kind || msg.attachmentName || msg.attachName).trim()
+        : '';
 
       if (!msg || (!textVal && !mediaVal && !kindVal)) {
         sendJson(res, 400, { ok: false, error: 'Message content is required' });
         return true;
       }
 
+      const threadId = String(msg.threadId || msg.groupId || 'general').trim();
       const normalizedMsg = {
         ...msg,
         id: cleanId(msg.id) || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         clientMsgId: cleanId(msg.clientMsgId || msg.id) || undefined,
-        from: cleanId(msg.from || ''),
-        to: cleanId(msg.to || ''),
-        groupId: cleanId(msg.groupId || ''),
+        from: cleanId(msg.from || msg.senderId || ''),
+        to: cleanId(msg.to || msg.recipientPhone || ''),
+        groupId: cleanId(msg.groupId || (threadId !== 'direct' ? threadId : '')),
+        threadId,
         timestamp: Number(toAsciiDigits(msg.timestamp || Date.now())) || Date.now()
       };
 
-      const saved = db.saveMessage(normalizedMsg);
+      const saved = typeof db.saveMessage === 'function' ? db.saveMessage(normalizedMsg) : normalizedMsg;
+      notifyRealtime({ type: 'new_message', message: saved });
       sendJson(res, 200, { ok: true, message: saved });
       return true;
     }
 
     if (req.method === 'POST' && pathname === '/api/sync/message/status') {
       const body = await readBody(req);
-      const msgId = cleanId(body && (body.msgId || body.id));
+      const msgId = cleanId(body && (body.msgId || body.id || body.messageId));
       const status = String((body && body.status) || '').trim();
       if (!msgId || !status) {
         sendJson(res, 400, { ok: false, error: 'msgId and status are required' });
         return true;
       }
-      const updated = db.updateMessageStatus(msgId, status);
+      const updated = typeof db.updateMessageStatus === 'function'
+        ? db.updateMessageStatus(msgId, status)
+        : { id: msgId, status };
       sendJson(res, 200, { ok: Boolean(updated), message: updated });
       return true;
     }
 
-    if (req.method === 'POST' && pathname === '/api/sync/message/action') {
+    if (req.method === 'POST' && (pathname === '/api/sync/message/action' || pathname === '/api/messages/action')) {
       const body = await readBody(req);
       const safeBody = body && typeof body === 'object' ? { ...body } : {};
       if (safeBody.msgId) safeBody.msgId = cleanId(safeBody.msgId);
       if (safeBody.id) safeBody.id = cleanId(safeBody.id);
-      const updated = db.editOrDeleteMessage(safeBody);
-      sendJson(res, 200, { ok: Boolean(updated), message: updated });
+      if (safeBody.messageId) safeBody.messageId = cleanId(safeBody.messageId);
+
+      const targetId = safeBody.messageId || safeBody.msgId || safeBody.id || '';
+      const action = String(safeBody.action || safeBody.scope || 'delete_both').trim();
+
+      const updated = typeof db.editOrDeleteMessage === 'function'
+        ? db.editOrDeleteMessage(safeBody)
+        : (targetId ? { id: targetId, action } : null);
+
+      if (targetId) {
+        notifyRealtime({
+          type: 'message_action',
+          messageId: targetId,
+          action,
+          scope: action === 'delete_me' ? 'me' : 'both'
+        });
+      }
+
+      sendJson(res, 200, { ok: Boolean(updated || targetId), message: updated || null });
+      return true;
+    }
+
+    if (req.method === 'POST' && (pathname === '/api/calls/signal' || pathname === '/api/sync/call')) {
+      const body = await readBody(req);
+      const signal = {
+        action: String((body && body.action) || 'start'),
+        mode: String((body && body.mode) || 'direct'),
+        callKind: String((body && body.callKind) || 'audio'),
+        from: cleanId(body && body.from),
+        to: cleanId(body && body.to),
+        roomCode: String((body && (body.roomCode || body.sessionId)) || ''),
+        sessionId: String((body && (body.sessionId || body.roomCode)) || ''),
+        sdp: (body && body.sdp) || null,
+        ts: Date.now()
+      };
+      notifyRealtime({ type: 'call_signal', signal });
+      sendJson(res, 200, { ok: true, signal });
       return true;
     }
 
@@ -184,8 +268,11 @@ async function handleSyncApi(req, res) {
       }
       const online = body && body.online !== undefined ? Boolean(body.online) : true;
       const name = String((body && body.name) || '').trim();
-      const entry = db.updatePresence(peerId, online, name);
-      sendJson(res, 200, { ok: true, presence: entry, allPresence: db.getPresenceMap() });
+      const entry = typeof db.updatePresence === 'function'
+        ? db.updatePresence(peerId, online, name)
+        : { peerId, online, name, updatedAt: Date.now() };
+      const allPresence = typeof db.getPresenceMap === 'function' ? db.getPresenceMap() : { [peerId]: entry };
+      sendJson(res, 200, { ok: true, presence: entry, allPresence });
       return true;
     }
 
@@ -196,7 +283,9 @@ async function handleSyncApi(req, res) {
         rawUser && typeof rawUser === 'object'
           ? { ...rawUser, id: cleanId(rawUser.id) }
           : null;
-      const user = db.upsertUser(normalizedUser);
+      const user = typeof db.upsertUser === 'function'
+        ? db.upsertUser(normalizedUser)
+        : (normalizedUser && normalizedUser.id ? normalizedUser : null);
       if (!user) {
         sendJson(res, 400, { ok: false, error: 'User id is required' });
         return true;
@@ -218,7 +307,9 @@ async function handleSyncApi(req, res) {
                 : rawGroup.members
             }
           : null;
-      const group = db.upsertGroup(normalizedGroup);
+      const group = typeof db.upsertGroup === 'function'
+        ? db.upsertGroup(normalizedGroup)
+        : (normalizedGroup && normalizedGroup.id ? normalizedGroup : null);
       if (!group) {
         sendJson(res, 400, { ok: false, error: 'Group id is required' });
         return true;
@@ -229,7 +320,9 @@ async function handleSyncApi(req, res) {
 
     if (req.method === 'POST' && pathname === '/api/sync/push-subscription') {
       const body = await readBody(req);
-      db.addPushSubscription((body && body.subscription) || body);
+      if (typeof db.addPushSubscription === 'function') {
+        db.addPushSubscription((body && body.subscription) || body);
+      }
       sendJson(res, 200, { ok: true });
       return true;
     }

@@ -228,7 +228,6 @@ app.post("/api/contacts/upsert", (req, res) => {
   res.json({ ok: true, contact });
 });
 
-// OTP عبر البريد الإلكتروني أو الجوال
 const otpChallenges = new Map();
 
 async function sendOtpEmailViaSmtp(toEmail, code) {
@@ -546,7 +545,17 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "register_sanad") {
-      ws.sanadId = cleanSanadCode(msg.sanadId || "");
+      const prevId = ws.sanadId;
+      const nextId = isValid88Format(msg.sanadId) ? cleanSanadCode(msg.sanadId) : "";
+      const isOnline = nextId && msg.mode === "online";
+
+      if (prevId && prevId !== nextId) {
+        broadcastWs({ type: "peer_presence", sanadId: prevId, online: false });
+      }
+      ws.sanadId = isOnline ? nextId : "";
+      if (nextId) {
+        broadcastWs({ type: "peer_presence", sanadId: nextId, online: Boolean(isOnline) });
+      }
       return;
     }
 
@@ -564,7 +573,14 @@ wss.on("connection", (ws) => {
   });
 
   ws.on("close", () => {
+    const leftId = ws.sanadId;
     clients.delete(ws);
+    if (leftId) {
+      const stillConnected = Array.from(clients).some((c) => c.readyState === 1 && c.sanadId === leftId);
+      if (!stillConnected) {
+        broadcastWs({ type: "peer_presence", sanadId: leftId, online: false });
+      }
+    }
   });
 
   ws.on("error", () => {

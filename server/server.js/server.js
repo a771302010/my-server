@@ -197,6 +197,7 @@ app.post("/api/contacts/upsert", (req, res) => {
   const name = String(req.body?.name || sanadCode).trim() || sanadCode;
   const country = String(req.body?.country || "YE").trim().toUpperCase();
   const email = String(req.body?.email || "").trim();
+  const phone = cleanSanadCode(req.body?.phone || "");
   const tier = String(req.body?.tier || "TIER_2_5").trim();
   const source = String(req.body?.source || "sanad_card_88").trim();
 
@@ -206,6 +207,7 @@ app.post("/api/contacts/upsert", (req, res) => {
     name,
     country,
     email,
+    phone,
     tier,
     source,
     updatedAt: new Date().toISOString()
@@ -226,7 +228,7 @@ app.post("/api/contacts/upsert", (req, res) => {
   res.json({ ok: true, contact });
 });
 
-// OTP عبر البريد الإلكتروني (مع دعم SMTP عند توفر إعداداته)
+// OTP عبر البريد الإلكتروني أو الجوال
 const otpChallenges = new Map();
 
 async function sendOtpEmailViaSmtp(toEmail, code) {
@@ -266,18 +268,36 @@ async function sendOtpEmailViaSmtp(toEmail, code) {
 }
 
 app.post("/api/otp/request", async (req, res) => {
+  const channel = req.body?.channel === "phone" ? "phone" : "email";
   const email = String(req.body?.email || "").trim();
-  if (!email || !email.includes("@") || !email.includes(".")) {
-    return res.status(400).json({ ok: false, error: "INVALID_EMAIL" });
+  const phone = cleanSanadCode(req.body?.phone || "");
+
+  if (channel === "email") {
+    if (!email || !email.includes("@") || !email.includes(".")) {
+      return res.status(400).json({ ok: false, error: "INVALID_EMAIL" });
+    }
+  } else if (!phone || phone.length < 7) {
+    return res.status(400).json({ ok: false, error: "INVALID_PHONE" });
   }
 
+  const targetKey = channel === "email" ? email.toLowerCase() : phone;
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const challengeId = "otp-" + crypto.randomBytes(6).toString("hex");
   otpChallenges.set(challengeId, {
-    email: email.toLowerCase(),
+    channel,
+    target: targetKey,
     code,
     expiresAt: Date.now() + 10 * 60 * 1000
   });
+
+  if (channel === "phone") {
+    return res.json({
+      ok: true,
+      delivered: false,
+      challengeId,
+      reason: "SMS_GATEWAY_NOT_CONFIGURED"
+    });
+  }
 
   try {
     const mailResult = await sendOtpEmailViaSmtp(email, code);
@@ -305,12 +325,15 @@ app.post("/api/otp/request", async (req, res) => {
 });
 
 app.post("/api/otp/verify", (req, res) => {
+  const channel = req.body?.channel === "phone" ? "phone" : "email";
   const email = String(req.body?.email || "").trim().toLowerCase();
+  const phone = cleanSanadCode(req.body?.phone || "");
+  const targetKey = channel === "email" ? email : phone;
   const code = String(req.body?.code || "").trim();
   const challengeId = String(req.body?.challengeId || "").trim();
 
   const item = otpChallenges.get(challengeId);
-  if (!item || Date.now() > item.expiresAt || item.email !== email || item.code !== code) {
+  if (!item || Date.now() > item.expiresAt || item.target !== targetKey || item.code !== code) {
     return res.json({ ok: true, verified: false });
   }
 

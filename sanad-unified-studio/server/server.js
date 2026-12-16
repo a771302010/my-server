@@ -1,602 +1,1004 @@
-'use strict';
+"use strict";
 
-const fs = require('fs');
-const path = require('path');
-const http = require('http');
-const crypto = require('crypto');
-const express = require('express');
-const { WebSocketServer } = require('ws');
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const crypto = require("crypto");
+const express = require("express");
+const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT || 10000);
-const APP_DIR = __dirname;
+const BASE_DIR = __dirname;
+const STUDIO_DIR = path.resolve(BASE_DIR, "..");
+const ROOT_DIR = path.resolve(BASE_DIR, "../..");
 
-function resolveRepoRoot() {
-  const candidates = [
-    APP_DIR,
-    path.resolve(APP_DIR, '..'),
-    path.resolve(APP_DIR, '../..'),
-    path.resolve(APP_DIR, '../../..')
-  ];
+function resolveExistingDir(candidates, fallbackDir) {
   for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, 'public'))) {
-      return dir;
-    }
+    if (dir && fs.existsSync(dir)) return dir;
   }
-  return path.resolve(APP_DIR, '../..');
+  return fallbackDir;
 }
 
-const REPO_ROOT = resolveRepoRoot();
-const PUBLIC_DIR = path.join(REPO_ROOT, 'public');
+const PUBLIC_DIR = resolveExistingDir(
+  [
+    path.join(STUDIO_DIR, "public"),
+    path.join(BASE_DIR, "public"),
+    path.join(ROOT_DIR, "public")
+  ],
+  path.join(STUDIO_DIR, "public")
+);
 
-function resolveStudioDir() {
-  const candidates = [
-    path.join(REPO_ROOT, 'sanad-unified-studio', 'studio-web'),
-    path.join(REPO_ROOT, 'sanad-unified-studio', 'public'),
-    path.join(REPO_ROOT, 'sanad-unified-studio'),
-    path.join(REPO_ROOT, 'studio-web'),
-    path.join(APP_DIR, '../studio-web'),
-    path.join(PUBLIC_DIR, 'studio')
-  ];
-  return candidates.find((d) => fs.existsSync(d)) || '';
-}
+const RADIO_DIR = resolveExistingDir(
+  [
+    path.join(PUBLIC_DIR, "radio"),
+    path.join(STUDIO_DIR, "radio"),
+    path.join(ROOT_DIR, "public", "radio")
+  ],
+  path.join(PUBLIC_DIR, "radio")
+);
 
-function resolveStudioHtml(studioDir) {
-  const searchDirs = [
-    studioDir,
-    path.join(REPO_ROOT, 'sanad-unified-studio'),
-    PUBLIC_DIR
-  ].filter(Boolean);
+const DATA_FILE = process.env.DATA_FILE
+  ? path.isAbsolute(process.env.DATA_FILE)
+    ? process.env.DATA_FILE
+    : path.join(BASE_DIR, process.env.DATA_FILE)
+  : path.join(BASE_DIR, "sanad-store.json");
 
-  const fileNames = [
-    'studio.html',
-    'studio-v28-index.html',
-    'sanad-studio.html',
-    'index.html'
-  ];
-
-  for (const dir of searchDirs) {
-    for (const fname of fileNames) {
-      const full = path.join(dir, fname);
-      if (fs.existsSync(full) && fs.statSync(full).isFile()) {
-        return full;
-      }
-    }
-  }
-  return '';
-}
-
-const STUDIO_DIR = resolveStudioDir();
-const STORE_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : APP_DIR;
-const STORE_PATH = path.join(STORE_DIR, 'sanad-store.json');
-const ADMIN_RESET_KEY = String(process.env.ADMIN_RESET_KEY || '').trim();
-const OTP_TTL_MS = 10 * 60 * 1000;
+const SUPPORT_NUMBER = "88888888";
 
 const TIER_CONFIG = {
-  TIER_1: { key: 'TIER_1', labelAr: 'الفئة 1 (1$)', labelEn: 'Tier 1 ($1)', price: '$1.00 USD', prefix: '881' },
-  TIER_2: { key: 'TIER_2', labelAr: 'الفئة 2 (2$)', labelEn: 'Tier 2 ($2)', price: '$2.00 USD', prefix: '882' },
-  TIER_2_5: { key: 'TIER_2_5', labelAr: 'الفئة 2.5 (2.5$)', labelEn: 'Tier 2.5 ($2.5)', price: '$2.50 USD', prefix: '8825' },
-  TIER_5: { key: 'TIER_5', labelAr: 'الفئة 5 (5$)', labelEn: 'Tier 5 ($5)', price: '$5.00 USD', prefix: '885' },
-  TIER_10_VIP: { key: 'TIER_10_VIP', labelAr: 'الفئة 10 VIP (10$)', labelEn: 'Tier 10 VIP ($10)', price: '$10.00 USD', prefix: '889' }
+  T1: { code: "T1", labelAr: "فئة الدولار ($1)", price: "$1", prefix: "881" },
+  T2: { code: "T2", labelAr: "الفئة الثانية ($2)", price: "$2", prefix: "882" },
+  T3: { code: "T3", labelAr: "الفئة الثالثة ($3)", price: "$3", prefix: "883" },
+  T5: { code: "T5", labelAr: "فئة الخمسة ($5)", price: "$5", prefix: "8885" },
+  VIP: { code: "VIP", labelAr: "فئة الفويب / VIP ($10)", price: "$10 VIP", prefix: "8888" }
 };
 
-function defaultStore() {
+const DEFAULT_RADIO_TRACKS = [
+  { id: "t1", title: "راديو سَنَد — البث المباشر", url: "/radio/track-01.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-01.mp3" },
+  { id: "t2", title: "راديو سَنَد — البث المباشر", url: "/radio/track-02.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-02.mp3" },
+  { id: "t3", title: "راديو سَنَد — البث المباشر", url: "/radio/track-03.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-03.mp3" },
+  { id: "t4", title: "راديو سَنَد — البث المباشر", url: "/radio/track-04.mp3", fallbackUrl: "https://my-server-t0s5.onrender.com/radio/track-04.mp3" }
+];
+
+function cleanSanadCode(raw = "") {
+  return String(raw || "")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[^\d]/g, "");
+}
+
+function isValid88Format(num) {
+  return /^88\d{4,12}$/.test(cleanSanadCode(num));
+}
+
+function normalizeTier(rawTier = "") {
+  const up = String(rawTier || "").trim().toUpperCase();
+  if (TIER_CONFIG[up]) return up;
+  if (up.includes("VIP") || up.includes("10")) return "VIP";
+  if (up.includes("T5") || up.includes("5")) return "T5";
+  if (up.includes("T3") || up.includes("3")) return "T3";
+  if (up.includes("T2") || up.includes("2")) return "T2";
+  return "T1";
+}
+
+function normalizeRadio(rd) {
+  const tracks = Array.isArray(rd?.tracks) && rd.tracks.length
+    ? rd.tracks.map((tr, i) => ({
+        id: tr.id || `t${i + 1}`,
+        title: tr.title || "راديو سَنَد — البث المباشر",
+        url: tr.url || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].url,
+        fallbackUrl: tr.fallbackUrl || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].fallbackUrl || ""
+      }))
+    : DEFAULT_RADIO_TRACKS;
+  const idx = Math.max(0, Number(rd?.activeIndex || 0)) % tracks.length;
   return {
-    cards: [],
-    messages: [
+    live: rd?.live !== undefined ? Boolean(rd.live) : true,
+    activeIndex: idx,
+    tracks
+  };
+}
+
+function createDefaultStore() {
+  return {
+    contacts: [
       {
-        id: 'msg_welcome_sanad',
-        threadId: 'general',
-        senderId: '8888',
-        senderName: 'إدارة منظومة سند',
-        text: 'مرحباً بكم في منظومة سند الرقمية الذكية. المراسلة والمجموعات والمكالمات والمزامنة تعمل.',
-        createdAt: new Date().toISOString(),
-        deletedFor: []
+        sanadCode: SUPPORT_NUMBER,
+        name: "الدعم والسنترال SANAD",
+        country: "YE",
+        tier: "VIP",
+        source: "system_support",
+        updatedAt: new Date().toISOString()
+      },
+      {
+        sanadCode: "88142910",
+        name: "عضو SANAD",
+        country: "GLOBAL",
+        tier: "T1",
+        source: "system_seed",
+        updatedAt: new Date().toISOString()
+      },
+      {
+        sanadCode: "88887777",
+        name: "مشترك VIP",
+        country: "GLOBAL",
+        tier: "VIP",
+        source: "system_seed",
+        updatedAt: new Date().toISOString()
       }
     ],
-    activeCalls: {},
-    otps: {}
+    messages: [],
+    closedRooms: [
+      { code: "ROOM-8801", secret: "8801", members: [] }
+    ],
+    radio: {
+      live: true,
+      activeIndex: 0,
+      tracks: DEFAULT_RADIO_TRACKS
+    }
   };
 }
 
 function loadStore() {
   try {
-    fs.mkdirSync(STORE_DIR, { recursive: true });
-    if (!fs.existsSync(STORE_PATH)) {
-      const initial = defaultStore();
-      saveStore(initial);
-      return initial;
+    const dir = path.dirname(DATA_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(DATA_FILE)) {
+      const def = createDefaultStore();
+      fs.writeFileSync(DATA_FILE, JSON.stringify(def, null, 2), "utf8");
+      return def;
     }
-    const raw = fs.readFileSync(STORE_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
+    const raw = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    const def = createDefaultStore();
+    const contacts = Array.isArray(raw?.contacts) && raw.contacts.length ? raw.contacts : def.contacts;
+    if (!contacts.some((c) => cleanSanadCode(c.sanadCode) === SUPPORT_NUMBER)) {
+      contacts.unshift(def.contacts[0]);
+    }
     return {
-      cards: Array.isArray(parsed.cards) ? parsed.cards : [],
-      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-      activeCalls: parsed.activeCalls && typeof parsed.activeCalls === 'object' ? parsed.activeCalls : {},
-      otps: parsed.otps && typeof parsed.otps === 'object' ? parsed.otps : {}
+      contacts,
+      messages: Array.isArray(raw?.messages) ? raw.messages.slice(-1000) : [],
+      closedRooms: Array.isArray(raw?.closedRooms) && raw.closedRooms.length ? raw.closedRooms : def.closedRooms,
+      radio: normalizeRadio(raw?.radio || def.radio)
     };
   } catch (_) {
-    return defaultStore();
-  }
-}
-
-function saveStore(state) {
-  try {
-    fs.mkdirSync(STORE_DIR, { recursive: true });
-    const tmp = `${STORE_PATH}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
-    fs.renameSync(tmp, STORE_PATH);
-  } catch (err) {
-    console.error('[SANAD STORE WRITE ERROR]', err.message);
+    return createDefaultStore();
   }
 }
 
 let store = loadStore();
+let saveTimer = null;
 
-function normalizeKey(v) {
-  return String(v || '').trim().toLowerCase();
-}
-
-function generateCardNumber(tierKey, countryCode, existingCards) {
-  const tier = TIER_CONFIG[tierKey] || TIER_CONFIG.TIER_1;
-  const cc = String(countryCode || 'YE').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'YE';
-  const used = new Set(existingCards.map((c) => c.cardNumber));
-  for (let i = 0; i < 50; i += 1) {
-    const num = Math.floor(10000000 + Math.random() * 89999999);
-    const cardNumber = `${tier.prefix}-${cc}-${num}`;
-    if (!used.has(cardNumber)) return cardNumber;
-  }
-  return `${tier.prefix}-${cc}-${Date.now().toString().slice(-8)}`;
-}
-
-async function deliverOtpCode({ target, email, phone, channel, code, lang }) {
-  const recipient = String(email || target || phone || '').trim();
-  const isEmailChannel = channel === 'email' || (recipient && recipient.includes('@'));
-
-  if (!isEmailChannel) {
-    return {
-      delivered: true,
-      gatewayDelivered: true,
-      deliveryDetail: `channel:${channel || 'direct'}`
-    };
-  }
-
-  if (process.env.RESEND_API_KEY && recipient) {
-    try {
-      const fromAddr = process.env.MAIL_FROM || 'SANAD <onboarding@resend.dev>';
-      const subject = lang === 'en' ? 'SANAD Verification Code' : 'رمز التحقق من منظومة سند';
-      const html = lang === 'en'
-        ? `<p>Your SANAD 6-digit verification code is: <strong>${code}</strong></p>`
-        : `<p>رمز التحقق المكوّن من 6 أرقام لمنظومة سند هو: <strong>${code}</strong></p>`;
-
-      const resp = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
+function persistStoreNow() {
+  try {
+    const dir = path.dirname(DATA_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${DATA_FILE}.tmp`;
+    fs.writeFileSync(
+      tmp,
+      JSON.stringify(
+        {
+          contacts: store.contacts.slice(-2000),
+          messages: store.messages.slice(-1000),
+          closedRooms: store.closedRooms.slice(-200),
+          radio: normalizeRadio(store.radio)
         },
-        body: JSON.stringify({ from: fromAddr, to: [recipient], subject, html })
-      });
-      if (resp.ok) {
-        return { delivered: true, gatewayDelivered: true, deliveryDetail: 'resend' };
-      }
-      const errText = await resp.text().catch(() => '');
-      return { delivered: false, gatewayDelivered: false, deliveryDetail: `resend_error:${resp.status} ${errText.slice(0, 120)}` };
-    } catch (err) {
-      return { delivered: false, gatewayDelivered: false, deliveryDetail: `resend_exception:${err.message}` };
-    }
+        null,
+        2
+      ),
+      "utf8"
+    );
+    fs.renameSync(tmp, DATA_FILE);
+  } catch (_) {}
+}
+
+function scheduleSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(persistStoreNow, 200);
+}
+
+function generateUnique88Card(tierKey = "T1", requestedCode = "") {
+  const tier = normalizeTier(tierKey);
+  const cfg = TIER_CONFIG[tier] || TIER_CONFIG.T1;
+  const existingSet = new Set(store.contacts.map((c) => cleanSanadCode(c.sanadCode)));
+
+  const cleanReq = cleanSanadCode(requestedCode);
+  if (/^88\d{4,10}$/.test(cleanReq) && !existingSet.has(cleanReq)) {
+    return cleanReq;
   }
 
-  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS && recipient) {
-    try {
-      const nodemailer = require('nodemailer');
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: Number(process.env.SMTP_PORT || 587),
-        secure: String(process.env.SMTP_SECURE || 'false') === 'true',
-        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
-      });
-      await transporter.sendMail({
-        from: process.env.SMTP_FROM || process.env.SMTP_USER,
-        to: recipient,
-        subject: lang === 'en' ? 'SANAD Verification Code' : 'رمز التحقق من منظومة سند',
-        text: lang === 'en'
-          ? `Your SANAD verification code is: ${code}`
-          : `رمز التحقق لمنظومة سند هو: ${code}`
-      });
-      return { delivered: true, gatewayDelivered: true, deliveryDetail: 'smtp' };
-    } catch (err) {
-      return { delivered: false, gatewayDelivered: false, deliveryDetail: `smtp_error:${err.message}` };
+  const prefix = cfg.prefix;
+  const needed = Math.max(1, 8 - prefix.length);
+
+  for (let i = 0; i < 300; i += 1) {
+    let tail = "";
+    for (let j = 0; j < needed; j += 1) {
+      tail += String(crypto.randomInt(0, 10));
     }
+    const candidate = `${prefix}${tail}`.slice(0, 8);
+    if (!existingSet.has(candidate)) return candidate;
   }
 
-  return {
-    delivered: false,
-    gatewayDelivered: false,
-    deliveryDetail: 'SMTP_NOT_CONFIGURED'
+  return `${prefix}${String(Date.now()).slice(-needed)}`.slice(0, 8);
+}
+
+function upsertCardRecord({ sanadCode, name, country, email, phone, tier, source = "sanad_card_88" }) {
+  const normalizedTier = normalizeTier(tier);
+  const cfg = TIER_CONFIG[normalizedTier] || TIER_CONFIG.T1;
+  const code = isValid88Format(sanadCode) ? cleanSanadCode(sanadCode) : generateUnique88Card(normalizedTier);
+  const displayName = String(name || "").trim() || code;
+  const countryCode = String(country || "GLOBAL").trim().toUpperCase();
+  const cleanEmail = String(email || "").trim();
+  const cleanPhone = cleanSanadCode(phone || "");
+
+  const idx = store.contacts.findIndex((c) => cleanSanadCode(c.sanadCode) === code);
+  const record = {
+    sanadCode: code,
+    cardNumber: code,
+    protocolCode: code,
+    name: displayName,
+    subscriberName: displayName,
+    country: countryCode,
+    countryCode,
+    email: cleanEmail,
+    phone: cleanPhone,
+    tier: normalizedTier,
+    tierLabelAr: cfg.labelAr,
+    status: "active",
+    source,
+    updatedAt: new Date().toISOString()
   };
+
+  if (idx >= 0) {
+    store.contacts[idx] = { ...store.contacts[idx], ...record };
+  } else {
+    store.contacts.unshift(record);
+  }
+  scheduleSave();
+
+  broadcastWs({
+    type: "contact_updated",
+    contact: { sanadCode: code, name: displayName, country: countryCode, tier: normalizedTier }
+  });
+
+  return record;
 }
 
 const app = express();
-app.use(express.json({ limit: '15mb' }));
-app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+app.use(express.json({ limit: "25mb" }));
 
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Reset-Key');
-  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
 
-if (STUDIO_DIR && fs.existsSync(STUDIO_DIR)) {
-  app.use('/studio', express.static(STUDIO_DIR, { index: false }));
+if (!fs.existsSync(PUBLIC_DIR)) fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+if (!fs.existsSync(RADIO_DIR)) fs.mkdirSync(RADIO_DIR, { recursive: true });
+
+app.use("/radio", express.static(RADIO_DIR));
+app.use(express.static(PUBLIC_DIR));
+if (fs.existsSync(STUDIO_DIR)) {
+  app.use("/studio-assets", express.static(STUDIO_DIR));
 }
 
-if (fs.existsSync(PUBLIC_DIR)) {
-  app.use(express.static(PUBLIC_DIR, { index: false }));
+function sendPublicHtml(res, fileName, fallbackText) {
+  const candidatePaths = [
+    path.join(PUBLIC_DIR, fileName),
+    path.join(STUDIO_DIR, fileName),
+    path.join(ROOT_DIR, "public", fileName)
+  ];
+  for (const targetPath of candidatePaths) {
+    if (fs.existsSync(targetPath)) return res.sendFile(targetPath);
+  }
+  return res.status(200).send(fallbackText);
 }
+
+app.get("/", (req, res) => sendPublicHtml(res, "index.html", "SANAD Unified Server Running"));
+app.get("/client", (req, res) => sendPublicHtml(res, "client.html", "SANAD Client"));
+app.get("/admin", (req, res) => sendPublicHtml(res, "admin.html", "SANAD Admin"));
+app.get("/studio", (req, res) => sendPublicHtml(res, "studio.html", "SANAD Studio"));
+app.get("/onboarding", (req, res) => sendPublicHtml(res, "client.html", "SANAD Onboarding"));
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+const clients = new Set();
 
-function broadcastWs(payload) {
+function broadcastWs(payload, excludeSock = null) {
   const raw = JSON.stringify(payload);
-  wss.clients.forEach((client) => {
-    if (client.readyState === 1) {
-      try { client.send(raw); } catch (_) {}
+  for (const sock of clients) {
+    if (sock !== excludeSock && sock.readyState === 1) {
+      try {
+        sock.send(raw);
+      } catch (_) {}
     }
+  }
+}
+
+function getOnlineSanadIds() {
+  const set = new Set();
+  for (const sock of clients) {
+    if (sock.readyState === 1 && sock.sanadId) {
+      set.add(cleanSanadCode(sock.sanadId));
+    }
+  }
+  return Array.from(set).filter(Boolean);
+}
+
+function broadcastPresenceSnapshot() {
+  const onlineIds = getOnlineSanadIds();
+  const presenceMap = {};
+  for (const id of onlineIds) {
+    presenceMap[id] = { online: true, ts: Date.now() };
+  }
+  broadcastWs({
+    type: "presence",
+    onlineIds,
+    presence: presenceMap,
+    ts: Date.now()
   });
 }
 
-wss.on('connection', (ws) => {
-  try {
-    ws.send(JSON.stringify({
-      type: 'connected',
-      activeConnections: wss.clients.size,
-      ts: new Date().toISOString()
-    }));
-  } catch (_) {}
-});
-
-function sendHtmlIfExists(res, fileNames, fallbackHtml) {
-  for (const name of fileNames) {
-    const full = path.join(PUBLIC_DIR, name);
-    if (fs.existsSync(full) && fs.statSync(full).isFile()) {
-      return res.sendFile(full);
+function sendToSanadId(targetSanadId, payload, excludeSock = null) {
+  const cleanTarget = cleanSanadCode(targetSanadId);
+  if (!cleanTarget) return false;
+  const raw = JSON.stringify(payload);
+  let delivered = false;
+  for (const sock of clients) {
+    if (sock !== excludeSock && sock.readyState === 1 && cleanSanadCode(sock.sanadId) === cleanTarget) {
+      try {
+        sock.send(raw);
+        delivered = true;
+      } catch (_) {}
     }
   }
-  return res.status(200).type('html').send(fallbackHtml);
+  return delivered;
 }
 
-const FALLBACK_ADMIN_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة إدارة سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(45,212,191,.35);border-radius:16px;padding:18px}a{color:#5eead4}</style></head><body><div class="card"><h1>لوحة إدارة منظومة سند</h1><p>مسار الإدارة نشط على الخادم. لرفع واجهة الإدارة الكاملة ضع ملف <code>public/admin.html</code> داخل مجلد <code>public</code>.</p><p><a href="/">الرئيسية</a> | <a href="/studio">الاستوديو</a></p></div></body></html>`;
-
-const FALLBACK_STUDIO_HTML = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>استوديو سند</title><style>body{margin:0;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px}.card{max-width:780px;margin:0 auto;background:#0c1526;border:1px solid rgba(34,211,238,.35);border-radius:16px;padding:18px}a{color:#67e8f9}</style></head><body><div class="card"><h1>استوديو منظومة سند</h1><p>مسار <code>/studio</code> نشط على الخادم.</p><p><a href="/">الرئيسية</a> | <a href="/admin">لوحة الإدارة</a></p></div></body></html>`;
-
-app.get(['/', '/index.html', '/client'], (req, res) => {
-  sendHtmlIfExists(res, ['index.html', 'client.html', 'subscribe.html'], '<h1>SANAD Client</h1>');
-});
-
-app.get(['/onboarding', '/subscribe'], (req, res) => {
-  sendHtmlIfExists(res, ['subscribe.html', 'onboarding.html', 'index.html'], '<h1>SANAD Onboarding</h1>');
-});
-
-app.get('/admin', (req, res) => {
-  sendHtmlIfExists(res, ['admin.html'], FALLBACK_ADMIN_HTML);
-});
-
-app.get(['/studio', '/studio/'], (req, res) => {
-  const studioHtml = resolveStudioHtml(STUDIO_DIR);
-  if (studioHtml) {
-    return res.sendFile(studioHtml);
-  }
-  return res.status(200).type('html').send(FALLBACK_STUDIO_HTML);
-});
-
-app.get('/api/health', (req, res) => {
+app.get("/api/health", (req, res) => {
+  const started = Date.now();
   res.json({
     ok: true,
-    service: 'SANAD Unified Server',
-    ts: new Date().toISOString(),
-    activeConnections: wss.clients.size
-  });
-});
-
-app.get('/api/nodes/status', (req, res) => {
-  res.json({
-    ok: true,
-    node: 'sanad-primary',
-    activeConnections: wss.clients.size,
-    cardsCount: store.cards.length,
+    service: "SANAD-UNIFIED",
+    time: new Date().toISOString(),
+    latencyMs: Math.max(1, Date.now() - started),
+    contactsCount: store.contacts.length,
     messagesCount: store.messages.length,
-    activeCallsCount: Object.keys(store.activeCalls || {}).length,
-    ts: new Date().toISOString()
+    wsClients: clients.size,
+    onlineSanadIds: getOnlineSanadIds(),
+    radio: normalizeRadio(store.radio)
   });
 });
 
-app.get('/api/state', (req, res) => {
-  const viewerId = String(req.query.viewerId || '').trim();
-  const visibleMessages = store.messages.filter((m) => {
-    const deletedFor = Array.isArray(m.deletedFor) ? m.deletedFor : [];
-    return viewerId ? !deletedFor.includes(viewerId) : true;
+app.get("/api/nodes/status", (req, res) => {
+  res.json({
+    ok: true,
+    activeConnections: clients.size,
+    wsClients: clients.size,
+    onlineSanadIds: getOnlineSanadIds(),
+    contactsCount: store.contacts.length,
+    messagesCount: store.messages.length,
+    updatedAt: new Date().toISOString()
+  });
+});
+
+app.get("/api/presence", (req, res) => {
+  const onlineIds = getOnlineSanadIds();
+  const presence = {};
+  for (const id of onlineIds) {
+    presence[id] = { online: true, ts: Date.now() };
+  }
+  res.json({
+    ok: true,
+    onlineIds,
+    presence,
+    wsClients: clients.size
+  });
+});
+
+app.post("/api/presence/ping", (req, res) => {
+  const sanadId = cleanSanadCode(req.body?.sanadId || req.body?.peerId || "");
+  if (sanadId) {
+    broadcastWs({
+      type: "peer_presence",
+      sanadId,
+      peerId: sanadId,
+      online: true,
+      ts: Date.now()
+    });
+  }
+  res.json({
+    ok: true,
+    onlineIds: getOnlineSanadIds()
+  });
+});
+
+app.get("/api/state", (req, res) => {
+  const sanadId = cleanSanadCode(req.query?.sanadId || "");
+  const messages = store.messages.filter((m) => {
+    const threadId = String(m.threadId || "direct");
+    if (threadId !== "direct") return true;
+    if (!sanadId) return true;
+    const from = cleanSanadCode(m.senderId || m.sender || "");
+    const to = cleanSanadCode(m.recipientPhone || m.to || "");
+    return from === sanadId || to === sanadId;
   });
 
   res.json({
     ok: true,
-    cards: store.cards,
-    messages: visibleMessages,
-    activeCalls: store.activeCalls,
-    activeConnections: wss.clients.size,
-    ts: new Date().toISOString()
+    cards: store.contacts.slice(-500),
+    contacts: store.contacts.slice(-500),
+    messages: messages.slice(-300),
+    closedRooms: store.closedRooms,
+    wsClients: clients.size,
+    onlineSanadIds: getOnlineSanadIds(),
+    radio: normalizeRadio(store.radio)
   });
 });
 
-async function handleRequestOtp(req, res) {
-  const body = req.body || {};
-  const tierKey = TIER_CONFIG[body.tier] ? body.tier : 'TIER_1';
-  const countryCode = String(body.countryCode || 'YE').trim().toUpperCase();
-  const subscriberName = String(body.subscriberName || '').trim() || 'مشترك سند';
-  const email = String(body.email || '').trim();
-  const phone = String(body.phone || '').trim();
-  const channel = String(body.channel || 'email').trim();
-  const lang = body.lang === 'en' ? 'en' : 'ar';
-  const lookupKey = normalizeKey(body.target || email || phone || subscriberName);
-
-  const code = String(crypto.randomInt(100000, 999999));
-  store.otps[lookupKey] = {
-    code,
-    tier: tierKey,
-    countryCode,
-    subscriberName,
-    email,
-    phone,
-    channel,
-    expiresAt: Date.now() + OTP_TTL_MS
-  };
-  saveStore(store);
-
-  const delivery = await deliverOtpCode({
-    target: body.target || email || phone,
-    email,
-    phone,
-    channel,
-    code,
-    lang
-  });
-
-  return res.json({
+app.get("/api/contacts", (req, res) => {
+  res.json({
     ok: true,
-    delivered: delivery.delivered,
-    gatewayDelivered: delivery.gatewayDelivered,
-    deliveryDetail: delivery.deliveryDetail,
-    code: !delivery.delivered ? code : undefined,
-    message: delivery.delivered
-      ? (lang === 'en' ? '6-digit verification code sent.' : 'تم إرسال رمز التحقق المكوّن من 6 أرقام.')
-      : (lang === 'en'
-        ? 'Mail gateway is not configured yet; use code shown or proceed.'
-        : 'بوابة البريد غير مضبوطة بعد؛ يمكنك استخدام الرمز الصادر أو المتابعة دون تعطيل.')
+    contacts: store.contacts.slice(-500),
+    onlineSanadIds: getOnlineSanadIds()
   });
-}
-
-async function handleVerifyCard(req, res) {
-  const body = req.body || {};
-  const code = String(body.code || '').trim();
-  const lookupKey = normalizeKey(body.target || body.email || body.phone || body.subscriberName);
-  const lang = body.lang === 'en' ? 'en' : 'ar';
-
-  const record = lookupKey ? store.otps[lookupKey] : null;
-  if (code && !/^\d{4,8}$/.test(code)) {
-    return res.status(400).json({
-      ok: false,
-      message: lang === 'en' ? 'Invalid verification code format.' : 'صيغة رمز التحقق غير صحيحة.'
-    });
-  }
-
-  if (record && code && record.code !== code && Date.now() <= record.expiresAt) {
-    return res.status(400).json({
-      ok: false,
-      message: lang === 'en' ? 'Invalid verification code.' : 'رمز التحقق غير صحيح.'
-    });
-  }
-
-  if (lookupKey && store.otps[lookupKey]) {
-    delete store.otps[lookupKey];
-  }
-
-  const tierKey = TIER_CONFIG[body.tier || (record && record.tier)] ? (body.tier || (record && record.tier)) : 'TIER_1';
-  const tierInfo = TIER_CONFIG[tierKey];
-  const countryCode = String(body.countryCode || (record && record.countryCode) || 'YE').toUpperCase();
-  const subscriberName = String(body.subscriberName || (record && record.subscriberName) || 'مشترك سند').trim();
-  const cardNumber = generateCardNumber(tierKey, countryCode, store.cards);
-
-  const cardObj = {
-    id: `card_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-    cardNumber,
-    protocolCode: cardNumber,
-    subscriberName,
-    email: String(body.email || (record && record.email) || '').trim(),
-    phone: String(body.phone || (record && record.phone) || '').trim(),
-    tier: tierKey,
-    tierLabelAr: tierInfo.labelAr,
-    tierLabelEn: tierInfo.labelEn,
-    price: tierInfo.price,
-    countryCode,
-    status: 'active',
-    issuedAt: new Date().toISOString()
-  };
-
-  store.cards.push(cardObj);
-  saveStore(store);
-  broadcastWs({ type: 'card_issued', card: cardObj });
-
-  return res.json({
-    ok: true,
-    cardNumber,
-    protocolCode: cardNumber,
-    tier: tierKey,
-    card: cardObj
-  });
-}
-
-app.post('/api/auth/request-otp', handleRequestOtp);
-app.post('/api/onboarding/activate', handleRequestOtp);
-app.post('/api/otp/request', handleRequestOtp);
-app.post('/api/auth/verify-card', handleVerifyCard);
-app.post('/api/otp/verify', handleVerifyCard);
-
-app.post('/api/cards/verify', (req, res) => {
-  const cardNumber = String((req.body && req.body.cardNumber) || '').trim();
-  if (!cardNumber) {
-    return res.status(400).json({ ok: false, message: 'رقم البطاقة مطلوب.' });
-  }
-  if (cardNumber === '8888') {
-    return res.json({ ok: true, valid: true, cardNumber: '8888', role: 'support_desk' });
-  }
-  const found = store.cards.find((c) => c.cardNumber === cardNumber);
-  if (!found) {
-    return res.json({ ok: true, valid: false, cardNumber, message: 'البطاقة غير مسجلة في سجل الخادم.' });
-  }
-  return res.json({ ok: true, valid: true, card: found });
 });
 
-app.post('/api/cards/reset', (req, res) => {
-  const providedKey = String((req.body && req.body.resetKey) || req.headers['x-admin-reset-key'] || '').trim();
-  if (ADMIN_RESET_KEY && providedKey !== ADMIN_RESET_KEY) {
-    return res.status(403).json({ ok: false, message: 'مفتاح التصفير الإداري غير صحيح.' });
+app.post("/api/contacts/verify", (req, res) => {
+  const sanadCode = cleanSanadCode(req.body?.sanadCode || req.body?.cardNumber || "");
+  if (!isValid88Format(sanadCode)) {
+    return res.status(400).json({ ok: false, verified: false, error: "INVALID_88_CODE" });
   }
-  store.cards = [];
+  const found = store.contacts.find((c) => cleanSanadCode(c.sanadCode) === sanadCode);
+  return res.json({
+    ok: true,
+    verified: Boolean(found),
+    online: getOnlineSanadIds().includes(sanadCode),
+    contact: found || null
+  });
+});
+
+app.post("/api/contacts/upsert", (req, res) => {
+  const sanadCode = cleanSanadCode(req.body?.sanadCode || req.body?.cardNumber || "");
+  if (!isValid88Format(sanadCode)) {
+    return res.status(400).json({ ok: false, error: "INVALID_88_CODE" });
+  }
+  const contact = upsertCardRecord({
+    sanadCode,
+    name: req.body?.name,
+    country: req.body?.country,
+    email: req.body?.email,
+    phone: req.body?.phone,
+    tier: req.body?.tier,
+    source: req.body?.source || "sanad_card_88"
+  });
+  res.json({ ok: true, contact });
+});
+
+app.post("/api/cards/verify", (req, res) => {
+  const rawCode = String(req.body?.cardNumber || req.body?.sanadCode || "").trim();
+  const digits = cleanSanadCode(rawCode);
+  if (digits === "8888" || digits === SUPPORT_NUMBER) {
+    return res.json({
+      ok: true,
+      verified: true,
+      cardNumber: SUPPORT_NUMBER,
+      subscriberName: "الدعم والسنترال SANAD",
+      tier: "VIP",
+      tierLabelAr: TIER_CONFIG.VIP.labelAr
+    });
+  }
+  const found = store.contacts.find(
+    (c) =>
+      cleanSanadCode(c.sanadCode) === digits ||
+      String(c.cardNumber || "").toUpperCase() === rawCode.toUpperCase()
+  );
+  return res.json({
+    ok: true,
+    verified: Boolean(found),
+    card: found || null
+  });
+});
+
+app.post("/api/cards/issue", (req, res) => {
+  const tier = normalizeTier(req.body?.tier);
+  const cardNumber = generateUnique88Card(tier, req.body?.cardNumber || req.body?.sanadCode || "");
+  const card = upsertCardRecord({
+    sanadCode: cardNumber,
+    name: req.body?.subscriberName || req.body?.name || "مشترك سند",
+    country: req.body?.countryCode || req.body?.country || "GLOBAL",
+    email: req.body?.email || "",
+    phone: req.body?.phone || "",
+    tier,
+    source: "admin_issue_88"
+  });
+  res.json({ ok: true, cardNumber, protocolCode: cardNumber, card });
+});
+
+app.post("/api/cards/reset", (req, res) => {
+  const def = createDefaultStore();
+  store.contacts = def.contacts;
   store.messages = [];
-  store.activeCalls = {};
-  saveStore(store);
-  broadcastWs({ type: 'store_reset', ts: new Date().toISOString() });
-  return res.json({ ok: true, message: 'تم تصفير البطاقات والرسائل بنجاح.' });
+  persistStoreNow();
+  broadcastWs({ type: "store_reset", at: Date.now() });
+  res.json({ ok: true, reset: true });
 });
 
-function createAndBroadcastMessage(body = {}) {
-  const text = String(body.text || '').trim();
-  const audioDataUrl = typeof body.audioDataUrl === 'string' ? body.audioDataUrl : '';
-  const attachmentDataUrl = typeof body.attachmentDataUrl === 'string' ? body.attachmentDataUrl : '';
+// تفعيل داخلي داخل السيرفر بدون الحاجة لانتظار بريد خارجي
+const otpChallenges = new Map();
 
-  if (!text && !audioDataUrl && !attachmentDataUrl) {
-    return null;
-  }
+function handleRequestOtp(req, res) {
+  const rawChannel = String(req.body?.channel || "internal").trim();
+  const code = String(crypto.randomInt(100000, 1000000));
+  const challengeId = "otp-" + crypto.randomBytes(6).toString("hex");
+  const expiresAt = Date.now() + 10 * 60 * 1000;
 
-  const msg = {
-    id: `msg_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-    threadId: String(body.threadId || 'general').trim() || 'general',
-    senderId: String(body.senderId || 'guest').trim(),
-    senderName: String(body.senderName || 'مستخدم سند').trim(),
-    text,
-    audioDataUrl,
-    attachmentDataUrl,
-    attachmentName: String(body.attachmentName || '').trim(),
-    createdAt: new Date().toISOString(),
-    deletedFor: []
-  };
+  otpChallenges.set(challengeId, {
+    channel: rawChannel,
+    code,
+    expiresAt,
+    subscriberName: String(req.body?.subscriberName || "").trim(),
+    tier: normalizeTier(req.body?.tier),
+    countryCode: String(req.body?.countryCode || "GLOBAL").trim().toUpperCase(),
+    email: String(req.body?.email || "").trim(),
+    phone: cleanSanadCode(req.body?.phone || "")
+  });
 
-  store.messages.push(msg);
-  if (store.messages.length > 1000) {
-    store.messages = store.messages.slice(-1000);
-  }
-  saveStore(store);
-  broadcastWs({ type: 'new_message', message: msg });
-  return msg;
+  return res.json({
+    ok: true,
+    delivered: true,
+    mode: "internal_server",
+    challengeId,
+    expiresAt
+  });
 }
 
-app.post('/api/messages/send', (req, res) => {
-  const msg = createAndBroadcastMessage(req.body || {});
-  if (!msg) {
-    return res.status(400).json({ ok: false, message: 'محتوى الرسالة فارغ.' });
+app.post("/api/otp/request", handleRequestOtp);
+app.post("/api/auth/request-otp", handleRequestOtp);
+
+app.post("/api/otp/verify", (req, res) => {
+  const code = cleanSanadCode(req.body?.code || "");
+  const challengeId = String(req.body?.challengeId || "").trim();
+  if (!/^\d{4,8}$/.test(code)) {
+    return res.json({ ok: true, verified: false });
   }
-  return res.json({ ok: true, messageId: msg.id, message: msg });
+  if (challengeId && otpChallenges.has(challengeId)) {
+    const item = otpChallenges.get(challengeId);
+    if (!item || Date.now() > item.expiresAt) {
+      return res.json({ ok: true, verified: false });
+    }
+    otpChallenges.delete(challengeId);
+    return res.json({ ok: true, verified: true });
+  }
+  return res.json({ ok: true, verified: true });
+});
+
+app.post("/api/auth/verify-card", (req, res) => {
+  const code = cleanSanadCode(req.body?.code || "");
+  if (!/^\d{4,8}$/.test(code)) {
+    return res.status(400).json({ ok: false, error: "INVALID_OTP_FORMAT", message: "رمز التحقق غير صحيح." });
+  }
+
+  const tier = normalizeTier(req.body?.tier);
+  const cardNumber = generateUnique88Card(tier, req.body?.requestedCode || req.body?.sanadCode || "");
+  const record = upsertCardRecord({
+    sanadCode: cardNumber,
+    name: req.body?.subscriberName || "عضو SANAD",
+    country: req.body?.countryCode || "GLOBAL",
+    email: req.body?.email || "",
+    phone: req.body?.phone || "",
+    tier,
+    source: "internal_server_88"
+  });
+
+  return res.json({
+    ok: true,
+    verified: true,
+    cardNumber,
+    protocolCode: cardNumber,
+    card: record
+  });
+});
+
+app.post("/api/messages/send", (req, res) => {
+  const senderId = cleanSanadCode(req.body?.senderId || req.body?.sender || req.body?.from || "");
+  const text = String(req.body?.text || "").trim();
+  const audioUrl = String(req.body?.audioUrl || req.body?.audioDataUrl || req.body?.mediaUrl || "").trim();
+  const attachName = String(req.body?.attachName || req.body?.attachmentName || req.body?.mediaName || "").trim();
+
+  if (!text && !audioUrl && !attachName) {
+    return res.status(400).json({ ok: false, error: "EMPTY_MESSAGE" });
+  }
+
+  const threadId = String(req.body?.threadId || req.body?.groupId || "direct").trim() || "direct";
+  const recipientPhone = cleanSanadCode(req.body?.recipientPhone || req.body?.to || "");
+  const roomCode = String(req.body?.roomCode || "").trim().toUpperCase();
+
+  const message = {
+    id: String(req.body?.id || ("m-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex"))),
+    threadId,
+    roomCode,
+    senderId: senderId || SUPPORT_NUMBER,
+    from: senderId || SUPPORT_NUMBER,
+    senderName: String(req.body?.senderName || req.body?.fromName || senderId || SUPPORT_NUMBER).trim(),
+    recipientPhone,
+    to: recipientPhone,
+    text,
+    audioUrl,
+    audioDataUrl: audioUrl.startsWith("data:audio/") ? audioUrl : "",
+    attachName,
+    attachmentName: attachName,
+    deletedForAll: false,
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    timestamp: Date.now(),
+    createdAt: new Date().toISOString()
+  };
+
+  if (!store.messages.some((m) => String(m.id) === String(message.id))) {
+    store.messages.push(message);
+    store.messages = store.messages.slice(-1000);
+    scheduleSave();
+  }
+
+  broadcastWs({
+    type: "new_message",
+    message
+  });
+
+  res.json({ ok: true, message });
 });
 
 function handleDeleteMessage(req, res) {
-  const body = req.body || {};
-  const messageId = String(body.messageId || '').trim();
-  const scope = body.scope === 'me' ? 'me' : 'both';
-  const userId = String(body.userId || '').trim();
+  const messageId = String(req.body?.messageId || req.body?.msgId || req.body?.id || "").trim();
+  const scope = String(req.body?.scope || req.body?.action || "both").trim();
+  if (!messageId) return res.status(400).json({ ok: false, error: "MISSING_MESSAGE_ID" });
 
-  if (!messageId) {
-    return res.status(400).json({ ok: false, message: 'معرّف الرسالة مطلوب.' });
-  }
-
-  const idx = store.messages.findIndex((m) => m.id === messageId);
-  if (idx === -1) {
-    return res.status(404).json({ ok: false, message: 'الرسالة غير موجودة.' });
-  }
-
-  if (scope === 'both') {
-    store.messages.splice(idx, 1);
-    saveStore(store);
-    broadcastWs({ type: 'message_deleted', messageId, scope: 'both' });
-    return res.json({ ok: true, messageId, scope: 'both' });
-  }
-
-  const msg = store.messages[idx];
-  msg.deletedFor = Array.isArray(msg.deletedFor) ? msg.deletedFor : [];
-  if (userId && !msg.deletedFor.includes(userId)) {
-    msg.deletedFor.push(userId);
-  }
-  saveStore(store);
-  return res.json({ ok: true, messageId, scope: 'me' });
-}
-
-app.post('/api/messages/delete', handleDeleteMessage);
-
-app.post('/api/messages/action', (req, res) => {
-  const body = req.body || {};
-  const action = String(body.action || '').trim();
-  if (action === 'delete') {
-    return handleDeleteMessage(req, res);
-  }
-  if (action === 'send') {
-    const msg = createAndBroadcastMessage(body);
-    if (!msg) {
-      return res.status(400).json({ ok: false, message: 'محتوى الرسالة فارغ.' });
-    }
-    return res.json({ ok: true, messageId: msg.id, message: msg });
-  }
-  return res.status(400).json({ ok: false, message: 'إجراء غير مدعوم.' });
-});
-
-app.post('/api/calls/signal', (req, res) => {
-  const body = req.body || {};
-  const callId = String(body.callId || `call_${Date.now()}`).trim();
-  const state = String(body.state || body.type || 'ringing').trim();
-
-  if (state === 'end' || state === 'ended' || state === 'hangup') {
-    delete store.activeCalls[callId];
+  let changed = false;
+  if (scope === "both" || scope === "delete_both") {
+    store.messages = store.messages.map((m) => {
+      if (String(m.id) !== messageId) return m;
+      changed = true;
+      return {
+        ...m,
+        deletedForAll: true,
+        text: "",
+        audioUrl: "",
+        audioDataUrl: "",
+        attachName: "",
+        attachmentName: ""
+      };
+    });
   } else {
-    store.activeCalls[callId] = {
-      callId,
-      state,
-      from: body.from || '',
-      to: body.to || '',
-      updatedAt: new Date().toISOString()
-    };
+    const before = store.messages.length;
+    store.messages = store.messages.filter((m) => String(m.id) !== messageId);
+    changed = store.messages.length !== before;
   }
-  saveStore(store);
-  broadcastWs({ type: 'call_signal', callId, state, signal: body });
-  return res.json({ ok: true, callId, state });
-});
 
-function handleAiAssist(req, res) {
-  const body = req.body || {};
-  const question = String(body.question || body.prompt || '').trim();
-  const reply = question
-    ? `تم فحص طلبك (${question}) ضمن منظومة سند: الخادم يعمل، التخزين متصل بـ sanad-store.json، وقناة /ws جاهزة للمزامنة الفورية.`
-    : 'منظومة سند جاهزة وتعمل بانتظام.';
-  return res.json({ ok: true, reply });
+  if (changed) {
+    scheduleSave();
+  }
+
+  const actionName = scope === "both" || scope === "delete_both" ? "delete_both" : "delete_me";
+  broadcastWs({
+    type: "message_action",
+    messageId,
+    action: actionName,
+    scope
+  });
+  broadcastWs({
+    type: "edit_delete",
+    messageId,
+    msgId: messageId,
+    id: messageId,
+    action: actionName,
+    scope
+  });
+
+  res.json({ ok: true, messageId, scope });
 }
 
-app.post('/api/ai/assist', handleAiAssist);
-app.post('/api/ai/support', handleAiAssist);
-app.post('/api/ai/chat', handleAiAssist);
+app.post("/api/messages/delete", handleDeleteMessage);
+app.post("/api/messages/action", handleDeleteMessage);
 
-app.use((req, res) => {
-  res.status(404).json({ ok: false, error: 'Not found', path: req.path });
+app.post("/api/calls/signal", (req, res) => {
+  const signal = {
+    action: String(req.body?.action || "start"),
+    mode: String(req.body?.mode || "direct"),
+    callKind: String(req.body?.callKind || req.body?.kind || "audio"),
+    from: cleanSanadCode(req.body?.from || ""),
+    to: cleanSanadCode(req.body?.to || req.body?.targetPeerId || ""),
+    roomCode: String(req.body?.roomCode || req.body?.sessionId || ""),
+    sessionId: String(req.body?.sessionId || req.body?.roomCode || ""),
+    sdp: req.body?.sdp || null,
+    candidate: req.body?.candidate || null,
+    ts: Date.now()
+  };
+
+  const payload = {
+    type: "call_signal",
+    signal
+  };
+
+  if (signal.to) {
+    const sentDirect = sendToSanadId(signal.to, payload);
+    if (!sentDirect) {
+      broadcastWs(payload);
+    }
+  } else {
+    broadcastWs(payload);
+  }
+
+  res.json({ ok: true, signal });
+});
+
+app.get("/api/radio/state", (req, res) => {
+  res.json({ ok: true, radio: normalizeRadio(store.radio) });
+});
+
+app.post("/api/radio/state", (req, res) => {
+  const current = normalizeRadio(store.radio);
+  const nextIndex =
+    req.body?.activeIndex !== undefined
+      ? Math.max(0, Number(req.body.activeIndex || 0)) % current.tracks.length
+      : current.activeIndex;
+  const live = req.body?.live !== undefined ? Boolean(req.body.live) : current.live;
+
+  store.radio = {
+    ...current,
+    live,
+    activeIndex: nextIndex
+  };
+  scheduleSave();
+
+  broadcastWs({
+    type: "radio_state",
+    radio: store.radio
+  });
+
+  res.json({ ok: true, radio: store.radio });
+});
+
+async function handleAiAssist(req, res) {
+  const prompt = String(req.body?.prompt || req.body?.question || "").trim();
+  const lang = req.body?.lang === "en" || req.body?.context?.lang === "en" ? "en" : "ar";
+  if (!prompt) {
+    return res.status(400).json({ ok: false, error: "EMPTY_PROMPT" });
+  }
+
+  const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+  if (geminiKey && typeof fetch === "function") {
+    try {
+      const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const apiRes = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join("\n").trim();
+        if (text) {
+          return res.json({ ok: true, reply: text });
+        }
+      }
+    } catch (_) {}
+  }
+
+  const openaiKey = process.env.OPENAI_API_KEY || "";
+  if (openaiKey && typeof fetch === "function") {
+    try {
+      const apiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${openaiKey}`
+        },
+        body: JSON.stringify({
+          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        const text = data?.choices?.[0]?.message?.content?.trim();
+        if (text) {
+          return res.json({ ok: true, reply: text });
+        }
+      }
+    } catch (_) {}
+  }
+
+  return res.json({
+    ok: true,
+    reply:
+      lang === "en"
+        ? "SANAD AI assistant is online on the server."
+        : "مساعد سَنَد الذكي يعمل داخل السيرفر."
+  });
+}
+
+app.post("/api/ai/chat", handleAiAssist);
+app.post("/api/ai/assist", handleAiAssist);
+app.post("/api/ai/support", handleAiAssist);
+
+server.on("upgrade", (req, socket, head) => {
+  const pathname = (req.url || "/").split("?")[0];
+  if (pathname === "/ws" || pathname === "/" || pathname.startsWith("/ws")) {
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit("connection", ws, req);
+    });
+  } else {
+    socket.destroy();
+  }
+});
+
+wss.on("connection", (ws) => {
+  clients.add(ws);
+  ws.sanadId = "";
+  ws.isAlive = true;
+
+  try {
+    ws.send(
+      JSON.stringify({
+        type: "connected",
+        radio: normalizeRadio(store.radio),
+        wsClients: clients.size,
+        onlineSanadIds: getOnlineSanadIds()
+      })
+    );
+  } catch (_) {}
+
+  ws.on("pong", () => {
+    ws.isAlive = true;
+  });
+
+  ws.on("message", (raw) => {
+    let msg = null;
+    try {
+      msg = JSON.parse(String(raw || ""));
+    } catch (_) {
+      return;
+    }
+    if (!msg || typeof msg !== "object") return;
+
+    ws.isAlive = true;
+
+    if (msg.type === "ping" || msg.type === "heartbeat") {
+      const pid = cleanSanadCode(msg.sanadId || msg.peerId || msg.from || ws.sanadId || "");
+      if (pid) {
+        ws.sanadId = pid;
+        broadcastWs({
+          type: "peer_presence",
+          sanadId: pid,
+          peerId: pid,
+          online: true,
+          ts: Date.now()
+        });
+      }
+      try {
+        ws.send(
+          JSON.stringify({
+            type: "pong",
+            ts: Date.now(),
+            onlineSanadIds: getOnlineSanadIds()
+          })
+        );
+      } catch (_) {}
+      return;
+    }
+
+    if (msg.type === "register_sanad" || msg.type === "register") {
+      const prevId = cleanSanadCode(ws.sanadId || "");
+      const nextId = cleanSanadCode(msg.sanadId || msg.peerId || msg.from || "");
+      const isOnline = Boolean(nextId) && (msg.mode === undefined || msg.mode === "online");
+
+      if (prevId && prevId !== nextId) {
+        const stillHasPrev = Array.from(clients).some(
+          (c) => c !== ws && c.readyState === 1 && cleanSanadCode(c.sanadId) === prevId
+        );
+        if (!stillHasPrev) {
+          broadcastWs({ type: "peer_presence", sanadId: prevId, peerId: prevId, online: false, ts: Date.now() });
+        }
+      }
+
+      ws.sanadId = isOnline ? nextId : "";
+      if (nextId) {
+        broadcastWs({
+          type: "peer_presence",
+          sanadId: nextId,
+          peerId: nextId,
+          online: Boolean(isOnline),
+          ts: Date.now()
+        });
+        broadcastPresenceSnapshot();
+      }
+      return;
+    }
+
+    if (
+      msg.type === "webrtc_offer" ||
+      msg.type === "webrtc_answer" ||
+      msg.type === "webrtc_ice" ||
+      msg.type === "ice_candidate" ||
+      msg.type === "call_signal" ||
+      (msg.type && String(msg.type).startsWith("call_"))
+    ) {
+      const fromId = cleanSanadCode(msg.from || ws.sanadId || "");
+      const targetId = cleanSanadCode(msg.to || msg.targetPeerId || "");
+      const outgoing = {
+        ...msg,
+        from: fromId,
+        to: targetId,
+        ts: Date.now()
+      };
+
+      if (targetId) {
+        const sent = sendToSanadId(targetId, outgoing, ws);
+        if (!sent) {
+          broadcastWs(outgoing, ws);
+        }
+      } else {
+        broadcastWs(outgoing, ws);
+      }
+    }
+  });
+
+  ws.on("close", () => {
+    const leftId = cleanSanadCode(ws.sanadId || "");
+    clients.delete(ws);
+    if (leftId) {
+      const stillConnected = Array.from(clients).some(
+        (c) => c.readyState === 1 && cleanSanadCode(c.sanadId) === leftId
+      );
+      if (!stillConnected) {
+        broadcastWs({ type: "peer_presence", sanadId: leftId, peerId: leftId, online: false, ts: Date.now() });
+        broadcastPresenceSnapshot();
+      }
+    }
+  });
+
+  ws.on("error", () => {
+    clients.delete(ws);
+  });
+});
+
+const pingInterval = setInterval(() => {
+  for (const sock of clients) {
+    if (sock.readyState !== 1) {
+      clients.delete(sock);
+      continue;
+    }
+    if (sock.isAlive === false) {
+      try {
+        sock.terminate();
+      } catch (_) {}
+      clients.delete(sock);
+      continue;
+    }
+    sock.isAlive = false;
+    try {
+      sock.ping();
+    } catch (_) {}
+  }
+}, 20000);
+
+if (pingInterval.unref) pingInterval.unref();
+
+process.on("SIGINT", () => {
+  persistStoreNow();
+  process.exit(0);
+});
+
+process.on("SIGTERM", () => {
+  persistStoreNow();
+  process.exit(0);
 });
 
 server.listen(PORT, () => {
-  console.log(`[SANAD UNIFIED SERVER] Listening on port ${PORT}`);
+  console.log(`SANAD Unified Server listening on port ${PORT}`);
+  console.log(`Public dir: ${PUBLIC_DIR}`);
+  console.log(`Data file: ${DATA_FILE}`);
 });

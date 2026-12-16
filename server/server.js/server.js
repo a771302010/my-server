@@ -1,7 +1,8 @@
 /**
  * SANAD Server — منظومة سَنَد (خادم منضبط ومفصول المسارات)
- * - واجهة العملاء: / و /client (معزولة عن واجهة الاستوديو)
+ * - واجهة العملاء: / و /client (معزولة عن واجهة الاستوديو والإدارة)
  * - استوديو سَنَد: /studio (مفصول مسارياً)
+ * - الإدارة: /admin (مسار مستقل)
  * - إرسال OTP حقيقي عبر SMTP + مزامنة فورية عبر WebSocket
  */
 
@@ -21,7 +22,19 @@ try {
 
 const PORT = Number(process.env.PORT || 3000);
 const APP_DIR = __dirname;
-const STUDIO_WEB_DIR = path.resolve(APP_DIR, "../studio-web");
+
+// تحديد جذر المستودع بدقة سواء كان السيرفر داخل /server أو /sanad-unified-studio/server
+const REPO_ROOT = fs.existsSync(path.join(APP_DIR, "public"))
+  ? APP_DIR
+  : fs.existsSync(path.join(APP_DIR, "../public"))
+  ? path.resolve(APP_DIR, "..")
+  : path.resolve(APP_DIR, "../..");
+
+const CLIENT_PUBLIC_DIR = path.join(REPO_ROOT, "public");
+const STUDIO_WEB_DIR = fs.existsSync(path.join(REPO_ROOT, "sanad-unified-studio", "studio-web"))
+  ? path.join(REPO_ROOT, "sanad-unified-studio", "studio-web")
+  : path.resolve(APP_DIR, "../studio-web");
+
 const STORE_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : APP_DIR;
 const DATA_FILE = path.join(STORE_DIR, "sanad-store.json");
 const SUPPORT_NUMBER = "88888888";
@@ -164,10 +177,12 @@ async function dispatchOtpEmail(toEmail, code, name) {
 
 function resolveClientHtml() {
   const candidates = [
+    path.join(CLIENT_PUBLIC_DIR, "index.html"),
+    path.join(CLIENT_PUBLIC_DIR, "client.html"),
     path.join(APP_DIR, "index.html"),
     path.join(APP_DIR, "client.html"),
-    path.join(process.cwd(), "index.html"),
-    path.join(process.cwd(), "client.html")
+    path.join(REPO_ROOT, "index.html"),
+    path.join(REPO_ROOT, "client.html")
   ];
   return candidates.find((p) => fs.existsSync(p)) || "";
 }
@@ -191,10 +206,15 @@ app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
   if (req.method === "OPTIONS") return res.sendStatus(204);
+
+  const p = req.path.toLowerCase();
+  if ((p.includes("admin.html") || p.includes("sanad-studio.html") || p.includes("studio-v28")) && !p.startsWith("/studio")) {
+    return res.status(403).json({ ok: false, error: "FORBIDDEN_PATH" });
+  }
   next();
 });
 
-// عزل استوديو سَنَد في مسار مستقل /studio
+// 1) مسار استوديو سَنَد المعزول (/studio)
 if (fs.existsSync(STUDIO_WEB_DIR)) {
   app.use("/studio", express.static(STUDIO_WEB_DIR, { index: false }));
 }
@@ -204,8 +224,26 @@ app.get(["/studio", "/studio/"], (req, res) => {
   res.status(404).send("SANAD Studio interface not found.");
 });
 
-// خدمة ملفات واجهة العملاء الثابتة بدون استبدال المسار الجذري بملفات الاستوديو
+// 2) مسار الإدارة المستقل (/admin)
+app.get(["/admin", "/admin.html"], (req, res) => {
+  const adminFile = path.join(CLIENT_PUBLIC_DIR, "admin.html");
+  if (!fs.existsSync(adminFile)) return res.status(404).send("Admin page not found.");
+  return res.sendFile(adminFile);
+});
+
+// 3) ملفات العملاء والراديو فقط
+if (fs.existsSync(path.join(CLIENT_PUBLIC_DIR, "radio"))) {
+  app.use("/radio", express.static(path.join(CLIENT_PUBLIC_DIR, "radio")));
+}
+if (fs.existsSync(path.join(CLIENT_PUBLIC_DIR, "client"))) {
+  app.use("/client-assets", express.static(path.join(CLIENT_PUBLIC_DIR, "client")));
+}
+if (fs.existsSync(CLIENT_PUBLIC_DIR)) {
+  app.use(express.static(CLIENT_PUBLIC_DIR, { index: false }));
+}
 app.use(express.static(APP_DIR, { index: false }));
+
+// 4) واجهة العملاء الرئيسية (/ و /client)
 app.get(["/", "/client", "/client.html", "/index.html"], (req, res) => {
   const htmlPath = resolveClientHtml();
   if (htmlPath) return res.sendFile(htmlPath);

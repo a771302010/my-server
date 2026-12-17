@@ -1,6 +1,6 @@
 {
   "name": "sanad-platform",
-  "version": "15.0.0",
+  "version": "15.1.0",
   "description": "SANAD Unified Communications Platform & Studio Server",
   "main": "server.js",
   "private": true,

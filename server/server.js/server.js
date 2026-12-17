@@ -22,13 +22,25 @@ const LLM_API_KEY = String(process.env.LLM_API_KEY || process.env.OPENAI_API_KEY
 const LLM_MODEL = String(process.env.LLM_MODEL || "gpt-4o-mini").trim();
 const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 15000);
 
-// إعدادات البريد الإلكتروني (SMTP) لإرسال رمز التفعيل فعلياً
+// إعدادات Resend للبريد الإلكتروني (الموصى به)
+const RESEND_API_KEY = String(process.env.RESEND_API_KEY || "").trim();
+const MAIL_FROM = String(
+  process.env.MAIL_FROM || process.env.SMTP_FROM || "SANAD <onboarding@resend.dev>"
+).trim();
+
+// إعدادات احتياطية لبريد SMTP
 const SMTP_HOST = String(process.env.SMTP_HOST || "").trim();
 const SMTP_PORT = Number(process.env.SMTP_PORT || 587);
 const SMTP_SECURE = String(process.env.SMTP_SECURE || "false") === "true";
 const SMTP_USER = String(process.env.SMTP_USER || "").trim();
 const SMTP_PASS = String(process.env.SMTP_PASS || "").trim();
-const SMTP_FROM = String(process.env.SMTP_FROM || SMTP_USER || "SANAD <no-reply@sanad.local>").trim();
+
+// إعدادات اختيارية لإرسال واتساب أو رسالة نصية أو اتصال صوتي من السيرفر
+const WHATSAPP_TOKEN = String(process.env.WHATSAPP_TOKEN || "").trim();
+const WHATSAPP_PHONE_NUMBER_ID = String(process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
+const TWILIO_ACCOUNT_SID = String(process.env.TWILIO_ACCOUNT_SID || "").trim();
+const TWILIO_AUTH_TOKEN = String(process.env.TWILIO_AUTH_TOKEN || "").trim();
+const TWILIO_FROM_NUMBER = String(process.env.TWILIO_FROM_NUMBER || "").trim();
 
 app.use(express.json({ limit: "15mb" }));
 app.use((req, res, next) => {
@@ -107,6 +119,13 @@ function inferTierFromNumber(num = "") {
 }
 
 function clean88(raw = "") {
+  return String(raw || "")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[^\d]/g, "");
+}
+
+function cleanPhoneDigits(raw = "") {
   return String(raw || "")
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
@@ -223,52 +242,221 @@ function issueSanadNumber(preferredCode, tierInput = "TIER_5_1") {
   return { code: candidate, tier, cfg };
 }
 
+function buildOtpBody(code, sanadId = "") {
+  const idPart = sanadId ? `\nرقم سَنَد: ${sanadId}` : "";
+  return `المشترك الكريم،\n\nرمز التحقق الخاص بتفعيل حسابك في منظومة سَنَد الرقمية (SANAD) هو: ${code}${idPart}\nصالح لمدة 10 دقائق.`;
+}
+
 async function sendEmailOtp({ toEmail, code, sanadId }) {
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    return {
-      sent: false,
-      reason: "smtp_not_configured",
-      message: "إعدادات البريد الصادر (SMTP) غير مهيأة على الخادم بعد. تم توليد رمز التحقق للمعاينة فقط."
-    };
+  const subject = "رمز تفعيل رقم سَنَد (SANAD)";
+  const text = buildOtpBody(code, sanadId);
+
+  if (RESEND_API_KEY) {
+    try {
+      const resp = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${RESEND_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: MAIL_FROM,
+          to: [toEmail],
+          subject,
+          text
+        }),
+        signal: AbortSignal.timeout(15000)
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const errMsg = data?.message || data?.error || `Resend HTTP ${resp.status}`;
+        console.error("Resend send error:", errMsg);
+        return {
+          sent: false,
+          provider: "resend",
+          reason: "resend_error",
+          message: `تعذر إرسال البريد عبر Resend: ${errMsg}`
+        };
+      }
+
+      return {
+        sent: true,
+        provider: "resend",
+        reason: "resend_delivered",
+        messageId: data?.id || "",
+        message: "تم إرسال رمز التفعيل إلى البريد الإلكتروني عبر Resend بنجاح."
+      };
+    } catch (err) {
+      console.error("Resend network error:", err.message);
+      return {
+        sent: false,
+        provider: "resend",
+        reason: "resend_network_error",
+        message: `تعذر الاتصال بخدمة Resend: ${err.message}`
+      };
+    }
   }
 
-  if (!nodemailer) {
+  if (SMTP_HOST && SMTP_USER && SMTP_PASS && nodemailer) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: SMTP_HOST,
+        port: SMTP_PORT,
+        secure: SMTP_SECURE,
+        auth: {
+          user: SMTP_USER,
+          pass: SMTP_PASS
+        }
+      });
+
+      await transporter.sendMail({
+        from: MAIL_FROM,
+        to: toEmail,
+        subject,
+        text
+      });
+
+      return {
+        sent: true,
+        provider: "smtp",
+        reason: "smtp_delivered",
+        message: "تم إرسال رمز التفعيل إلى البريد الإلكتروني عبر SMTP بنجاح."
+      };
+    } catch (err) {
+      console.error("SMTP send error:", err.message);
+      return {
+        sent: false,
+        provider: "smtp",
+        reason: "smtp_error",
+        message: `تعذر إرسال البريد الإلكتروني عبر SMTP: ${err.message}`
+      };
+    }
+  }
+
+  return {
+    sent: false,
+    provider: "none",
+    reason: "email_provider_not_configured",
+    message: "خدمة البريد الصادر (RESEND_API_KEY) غير مهيأة على الخادم بعد. تم توليد رمز التحقق للمعاينة فقط."
+  };
+}
+
+async function sendWhatsappOtp({ toPhone, code, sanadId }) {
+  const cleanTo = cleanPhoneDigits(toPhone);
+  if (!WHATSAPP_TOKEN || !WHATSAPP_PHONE_NUMBER_ID) {
     return {
       sent: false,
-      reason: "nodemailer_missing",
-      message: "حزمة nodemailer غير مثبتة على الخادم لإرسال رسائل البريد الإلكتروني."
+      provider: "whatsapp",
+      reason: "whatsapp_not_configured",
+      message: "إعدادات واتساب (WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID) غير مهيأة على الخادم بعد."
+    };
+  }
+  if (!cleanTo) {
+    return {
+      sent: false,
+      provider: "whatsapp",
+      reason: "invalid_phone",
+      message: "رقم الجوال للواتساب غير صالح."
     };
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      host: SMTP_HOST,
-      port: SMTP_PORT,
-      secure: SMTP_SECURE,
-      auth: {
-        user: SMTP_USER,
-        pass: SMTP_PASS
-      }
+    const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(WHATSAPP_PHONE_NUMBER_ID)}/messages`;
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${WHATSAPP_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: cleanTo,
+        type: "text",
+        text: { body: buildOtpBody(code, sanadId) }
+      }),
+      signal: AbortSignal.timeout(15000)
     });
 
-    const subject = "رمز تفعيل رقم سَنَد (SANAD)";
-    const text = `المشترك الكريم،\n\nرمز التحقق الخاص بتفعيل حسابك ورقم سَنَد الخاص بك هو: ${code}\nصالح لمدة 10 دقائق.\n\nمنظومة سَنَد الرقمية (SANAD)`;
-
-    await transporter.sendMail({
-      from: SMTP_FROM,
-      to: toEmail,
-      subject,
-      text
-    });
-
-    return { sent: true, reason: "smtp_delivered", message: "تم إرسال رمز التفعيل إلى البريد الإلكتروني بنجاح." };
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const errMsg = data?.error?.message || `WhatsApp HTTP ${resp.status}`;
+      return { sent: false, provider: "whatsapp", reason: "whatsapp_error", message: errMsg };
+    }
+    return {
+      sent: true,
+      provider: "whatsapp",
+      reason: "whatsapp_delivered",
+      messageId: data?.messages?.[0]?.id || "",
+      message: "تم إرسال رمز التحقق عبر واتساب بنجاح."
+    };
   } catch (err) {
-    console.error("SMTP send error:", err.message);
+    return { sent: false, provider: "whatsapp", reason: "whatsapp_network_error", message: err.message };
+  }
+}
+
+async function sendSmsOrVoiceOtp({ channel, toPhone, code, sanadId }) {
+  const cleanTo = cleanPhoneDigits(toPhone);
+  if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_FROM_NUMBER) {
     return {
       sent: false,
-      reason: "smtp_error",
-      message: `تعذر إرسال البريد الإلكتروني عبر الخادم: ${err.message}`
+      provider: "twilio",
+      reason: `${channel}_not_configured`,
+      message: channel === "voice"
+        ? "إعدادات الاتصال الصوتي (Twilio) غير مهيأة على الخادم بعد."
+        : "إعدادات الرسائل النصية SMS (Twilio) غير مهيأة على الخادم بعد."
     };
+  }
+  if (!cleanTo) {
+    return { sent: false, provider: "twilio", reason: "invalid_phone", message: "رقم الجوال غير صالح." };
+  }
+
+  try {
+    const authHeader = "Basic " + Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString("base64");
+    const params = new URLSearchParams();
+    params.set("To", `+${cleanTo}`);
+    params.set("From", TWILIO_FROM_NUMBER);
+
+    let endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(TWILIO_ACCOUNT_SID)}/Messages.json`;
+    if (channel === "voice") {
+      endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(TWILIO_ACCOUNT_SID)}/Calls.json`;
+      const spokenCode = String(code).split("").join(" ");
+      params.set("Twiml", `<Response><Say language="ar-SA">رمز التحقق الخاص بك في منظومة سند هو ${spokenCode}.</Say></Response>`);
+    } else {
+      params.set("Body", buildOtpBody(code, sanadId));
+    }
+
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Authorization": authHeader,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: params.toString(),
+      signal: AbortSignal.timeout(15000)
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return {
+        sent: false,
+        provider: "twilio",
+        reason: `${channel}_error`,
+        message: data?.message || `Twilio HTTP ${resp.status}`
+      };
+    }
+
+    return {
+      sent: true,
+      provider: "twilio",
+      reason: `${channel}_delivered`,
+      sid: data?.sid || "",
+      message: channel === "voice"
+        ? "تم إطلاق الاتصال الصوتي لرمز التحقق بنجاح."
+        : "تم إرسال رمز التحقق عبر الرسائل النصية بنجاح."
+    };
+  } catch (err) {
+    return { sent: false, provider: "twilio", reason: `${channel}_network_error`, message: err.message };
   }
 }
 
@@ -450,7 +638,11 @@ app.get("/health", (req, res) => {
     ok: true,
     service: "SANAD",
     aiConfigured: Boolean(LLM_API_KEY && LLM_API_URL),
+    resendConfigured: Boolean(RESEND_API_KEY),
     smtpConfigured: Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS),
+    mailProvider: RESEND_API_KEY ? "resend" : (SMTP_HOST && SMTP_USER && SMTP_PASS ? "smtp" : "none"),
+    whatsappConfigured: Boolean(WHATSAPP_TOKEN && WHATSAPP_PHONE_NUMBER_ID),
+    twilioConfigured: Boolean(TWILIO_ACCOUNT_SID && TWILIO_AUTH_TOKEN && TWILIO_FROM_NUMBER),
     tiers: TIER_CONFIG,
     time: new Date().toISOString()
   });
@@ -542,10 +734,15 @@ app.post("/api/contacts/upsert", (req, res) => {
 
 app.post("/api/otp/request", async (req, res) => {
   const body = req.body || {};
-  const channel = body.channel === "phone" ? "phone" : "email";
-  const target = channel === "phone"
-    ? clean88(body.phone || "")
-    : String(body.email || "").trim().toLowerCase();
+  const rawChannel = String(body.channel || "").trim().toLowerCase();
+  const channel = ["email", "phone", "sms", "whatsapp", "voice"].includes(rawChannel)
+    ? rawChannel
+    : (body.email ? "email" : "phone");
+
+  const phoneInput = body.phone || body.recipientPhone || body.target || "";
+  const target = channel === "email"
+    ? String(body.email || body.target || "").trim().toLowerCase()
+    : cleanPhoneDigits(phoneInput);
 
   if (!target) {
     return res.status(400).json({ ok: false, error: "يرجى إدخال البريد الإلكتروني أو رقم الجوال" });
@@ -553,6 +750,8 @@ app.post("/api/otp/request", async (req, res) => {
 
   const challengeId = "otp_" + crypto.randomBytes(6).toString("hex");
   const code = String(Math.floor(100000 + Math.random() * 900000));
+  const sanadId = clean88(body.sanadId || "");
+
   store.challenges[challengeId] = {
     channel,
     target,
@@ -561,20 +760,28 @@ app.post("/api/otp/request", async (req, res) => {
   };
   saveStore();
 
-  let emailDelivery = null;
+  let deliveryStatus = null;
   if (channel === "email") {
-    emailDelivery = await sendEmailOtp({
-      toEmail: target,
-      code,
-      sanadId: clean88(body.sanadId || "")
-    });
+    deliveryStatus = await sendEmailOtp({ toEmail: target, code, sanadId });
+  } else if (channel === "whatsapp") {
+    deliveryStatus = await sendWhatsappOtp({ toPhone: target, code, sanadId });
+  } else if (channel === "sms" || channel === "voice") {
+    deliveryStatus = await sendSmsOrVoiceOtp({ channel, toPhone: target, code, sanadId });
+  } else {
+    deliveryStatus = {
+      sent: false,
+      provider: "none",
+      reason: "channel_not_configured",
+      message: "قناة الإرسال عبر الجوال غير مهيأة على الخادم بعد. تم توليد رمز التحقق للمعاينة فقط."
+    };
   }
 
   const exposeDevCode = process.env.EXPOSE_DEV_OTP !== "false";
   res.json({
     ok: true,
-    delivered: channel === "email" ? Boolean(emailDelivery?.sent) : true,
-    emailStatus: emailDelivery,
+    delivered: Boolean(deliveryStatus?.sent),
+    emailStatus: channel === "email" ? deliveryStatus : null,
+    deliveryStatus,
     challengeId,
     ...(exposeDevCode ? { devCode: code } : {})
   });
@@ -584,10 +791,11 @@ app.post("/api/otp/verify", (req, res) => {
   const body = req.body || {};
   const challengeId = String(body.challengeId || "");
   const code = String(body.code || "").trim();
-  const channel = body.channel === "phone" ? "phone" : "email";
-  const target = channel === "phone"
-    ? clean88(body.phone || "")
-    : String(body.email || "").trim().toLowerCase();
+  const rawChannel = String(body.channel || "").trim().toLowerCase();
+  const channel = rawChannel === "email" ? "email" : "phone";
+  const target = channel === "email"
+    ? String(body.email || body.target || "").trim().toLowerCase()
+    : cleanPhoneDigits(body.phone || body.target || "");
 
   const ch = store.challenges[challengeId];
   if (!ch || Date.now() > ch.expiresAt) {

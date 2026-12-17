@@ -287,7 +287,7 @@
   <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v22_state";
+    const KEY = "sanad_v23_state";
     const SUPPORT_NUMBER = "88888888";
     const E2EE_PREFIX = "ENC:v1:";
 
@@ -311,9 +311,9 @@
 
     const OTP_CHANNELS = [
       { id: "email", priority: 1, ar: "1. البريد الإلكتروني", en: "1. Email" },
-      { id: "whatsapp", priority: 2, ar: "2. واتساب", en: "2. WhatsApp" },
+      { id: "social", priority: 2, ar: "2. تواصل اجتماعي", en: "2. Social Channel" },
       { id: "sms", priority: 3, ar: "3. رسالة SMS", en: "3. SMS" },
-      { id: "voice", priority: 4, ar: "4. اتصال من السيرفر", en: "4. Server Voice Call" }
+      { id: "smart", priority: 4, ar: "4. طريقة ذكية", en: "4. Smart Method" }
     ];
 
     const TIERS = [
@@ -432,8 +432,8 @@
       activeGroup: "فريق العمل 88",
       channels: ["قناة SANAD الرسمية"],
       activeChannel: "قناة SANAD الرسمية",
-      call: { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "" },
-      radio: { live: true, activeIndex: 0, tracks: DEFAULT_RADIO_TRACKS },
+      call: { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "", statusText: "" },
+      radio: { live: false, activeIndex: 0, tracks: DEFAULT_RADIO_TRACKS },
       radioOn: false,
       wsOn: false,
       recordingCh: null,
@@ -630,7 +630,7 @@
     }
 
     function isPhoneOtpChannel(ch = S.otpChannel) {
-      return ch === "whatsapp" || ch === "sms" || ch === "voice";
+      return ch === "social" || ch === "sms" || ch === "smart";
     }
 
     function getActiveOtpContact() {
@@ -749,13 +749,13 @@
       const tracks = Array.isArray(rd?.tracks) && rd.tracks.length
         ? rd.tracks.map((t, i) => ({
             id: t.id || `t${i + 1}`,
-            title: t.title || "راديو سَنَد — البث المباشر",
+            title: "راديو سَنَد — البث المباشر",
             url: t.url || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].url,
             fallbackUrl: t.fallbackUrl || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].fallbackUrl || ""
           }))
         : DEFAULT_RADIO_TRACKS;
       const idx = Math.max(0, Number(rd?.activeIndex || 0)) % tracks.length;
-      return { live: rd?.live !== undefined ? Boolean(rd.live) : true, activeIndex: idx, tracks };
+      return { live: Boolean(rd?.live), activeIndex: idx, tracks };
     }
 
     function getApiBases() {
@@ -811,13 +811,7 @@
 
     function load() {
       try {
-        let d = JSON.parse(localStorage.getItem(KEY) || "null");
-        if (!d) {
-          for (const oldKey of ["sanad_v21_state", "sanad_v20_state", "sanad_v19_state"]) {
-            const legacy = JSON.parse(localStorage.getItem(oldKey) || "null");
-            if (legacy && typeof legacy === "object") { d = legacy; break; }
-          }
-        }
+        const d = JSON.parse(localStorage.getItem(KEY) || "null");
         if (d && typeof d === "object") {
           S.lang = d.lang === "en" ? "en" : "ar";
           if (["auto", "light", "dark"].includes(d.themeMode)) S.themeMode = d.themeMode;
@@ -987,8 +981,8 @@
           return tip(tr("أدخل بريداً إلكترونياً صحيحاً لاستلام رمز التحقق", "Enter a valid email address"));
         }
       } else {
-        if (!contact || contact.length < 7) {
-          return tip(tr("أدخل رقم جوال صحيحاً مع رمز الدولة لاستلام رمز التحقق", "Enter a valid mobile number with country code"));
+        if (!contact || contact.length < 6) {
+          return tip(tr("أدخل بيانات صحيحة لاستلام رمز التحقق", "Enter valid details for verification"));
         }
       }
 
@@ -1025,15 +1019,15 @@
 
         if (delivered) {
           S.otpNoteKind = "ok";
-          S.otpStatusNote = stObj?.message || tr(
+          S.otpStatusNote = tr(
             `تم إرسال رمز التحقق بنجاح إلى ${contact}. أدخل الرمز ثم اضغط «تأكيد الرمز».`,
             `Verification code sent to ${contact}. Enter it and tap Verify.`
           );
         } else {
           S.otpNoteKind = "warn";
-          S.otpStatusNote = stObj?.message || tr(
-            `لم يؤكّد مزوّد الإرسال وصول الرسالة إلى ${contact} من السيرفر حالياً؛ يمكنك استخدام الرمز المعروض أو المتابعة.`,
-            `Provider delivery to ${contact} was not confirmed by the server yet; use the shown code to continue.`
+          S.otpStatusNote = stObj?.error || stObj?.message || tr(
+            `لم يؤكّد مزوّد البريد وصول الرسالة إلى ${contact} من السيرفر حالياً (تحقق من إعداد نطاق الإرسال الموثّق في مزوّد البريد). يمكنك استخدام الرمز المعروض أدناه لإتمام التفعيل.`,
+            `Mail provider did not confirm delivery to ${contact} yet; use the code shown below to continue.`
           );
         }
         save();
@@ -1045,8 +1039,8 @@
         S.otpCodeInput = localCode;
         S.otpNoteKind = "warn";
         S.otpStatusNote = tr(
-          "تم توليد رمز فوري للمتابعة السلسة.",
-          "Generated an instant code to continue smoothly."
+          "يتعذر التحقق من مزوّد الإرسال الخارجي حالياً؛ تم توليد رمز فوري لتأكيد التفعيل.",
+          "External delivery provider unavailable right now; generated an instant code to continue."
         );
         save();
         render();
@@ -1058,10 +1052,10 @@
       const contact = getActiveOtpContact();
       const code = String(S.otpCodeInput || "").trim();
       if (!contact || !code) {
-        return tip(tr("أدخل وسيلة التواصل ورمز التحقق", "Enter contact and verification code"));
+        return tip(tr("أدخل العنوان ورمز التحقق", "Enter contact and verification code"));
       }
       if (!S.otpChallengeId) {
-        return tip(tr("اضغط «إرسال رمز التحقق» أولاً", "Tap Send OTP first"));
+        return tip(tr("اضغط «إرسال الرمز» أولاً", "Tap Send OTP first"));
       }
 
       const res = await post("/api/otp/verify", {
@@ -1094,7 +1088,7 @@
       const isPhone = isPhoneOtpChannel(S.otpChannel);
       const contact = getActiveOtpContact();
       if (!contact) {
-        return tip(tr("أدخل البريد الإلكتروني أو رقم الجوال أولاً", "Enter email or mobile number first"));
+        return tip(tr("أدخل البريد الإلكتروني أو الرقم أولاً", "Enter email or number first"));
       }
       if (!S.otpVerifiedTarget || S.otpSentToTarget !== contact) {
         return tip(tr("أرسل رمز التحقق وأكّده أولاً لإصدار رقم سَنَد", "Send and verify OTP first to issue number"));
@@ -1186,6 +1180,7 @@
     function removeSavedContact(rawCode) {
       const clean = cleanSanadCode(rawCode);
       S.savedContacts = S.savedContacts.filter((c) => cleanSanadCode(c.code) !== clean);
+      if (cleanSanadCode(S.peer88) === clean) S.peer88 = "";
       save();
       render();
       tip(tr("تم حذف الرقم من القائمة المحلية", "Removed from local contacts"));
@@ -1693,13 +1688,26 @@
       }
       conn.ontrack = (ev) => {
         stopRingTone();
+        S.call.statusText = tr("متصل صوتياً/مرئياً", "Connected");
         if (ev.streams && ev.streams[0]) remoteStream = ev.streams[0];
         else if (ev.track) remoteStream.addTrack(ev.track);
         attachMediaStream(stream, remoteStream, isVideo);
+        render();
       };
       conn.onicecandidate = (ev) => {
         if (ev.candidate && targetPeer) {
           sendWs({ type: "webrtc_ice", from: S.activeNum, to: targetPeer, candidate: ev.candidate });
+        }
+      };
+      conn.onconnectionstatechange = () => {
+        if (!S.call.active) return;
+        if (conn.connectionState === "connected") {
+          stopRingTone();
+          S.call.statusText = tr("جاري الاتصال المباشر", "Live call connected");
+          render();
+        } else if (conn.connectionState === "failed" || conn.connectionState === "disconnected") {
+          S.call.statusText = tr("انقطع اتصال الوسائط؛ تحقق من الشبكة أو اضغط إنهاء", "Media connection interrupted; check network or end call");
+          render();
         }
       };
       pc = conn;
@@ -1737,7 +1745,7 @@
         await conn.setLocalDescription(answer);
         sendWs({ type: "webrtc_answer", from: S.activeNum, to: fromPeer, answer });
         stopRingTone();
-        S.call = { active: true, mode: "direct", kind: isVideo ? "video" : "audio", target: fromPeer, muted: false, incomingFrom: "" };
+        S.call = { active: true, mode: "direct", kind: isVideo ? "video" : "audio", target: fromPeer, muted: false, incomingFrom: "", statusText: tr("تم الرد — جاري فتح الصوت", "Answered — connecting media") };
         pendingOffer = null;
         render();
         attachMediaStream(stream, remoteStream, isVideo);
@@ -1770,6 +1778,8 @@
       try {
         await pc.setRemoteDescription(new RTCSessionDescription(msg.answer));
         stopRingTone();
+        S.call.statusText = tr("تم قبول الاتصال — جاري نقل الصوت", "Call accepted — streaming audio");
+        render();
       } catch (_) {}
     }
 
@@ -1787,7 +1797,7 @@
         if (sig.action === "end") {
           releaseAllMedia();
           if (S.call.active && cleanSanadCode(S.call.target) === from) {
-            S.call = { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "" };
+            S.call = { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "", statusText: "" };
           } else if (S.call.incomingFrom === from) {
             S.call.incomingFrom = "";
           }
@@ -1828,20 +1838,29 @@
 
       releaseAllMedia();
       const isVideo = kind === "video";
+      let mediaOk = false;
       if (navigator.mediaDevices?.getUserMedia) {
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             audio: true,
             video: isVideo ? { aspectRatio: { ideal: 9 / 16 }, facingMode: "user" } : false
           });
+          mediaOk = true;
         } catch (_) {
           if (isVideo) {
-            try { stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); } catch (_) {}
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+              mediaOk = true;
+            } catch (_) {}
           }
         }
       }
 
-      S.call = { active: true, mode, kind: isVideo ? "video" : "audio", target, muted: false, incomingFrom: "" };
+      const statusText = mediaOk
+        ? tr("جاري الطلب وانتظار رد الطرف الآخر...", "Ringing and waiting for peer...")
+        : tr("تعذر تشغيل الميكروفون؛ تأكد من صلاحية المتصفح", "Microphone unavailable; check browser permission");
+
+      S.call = { active: true, mode, kind: isVideo ? "video" : "audio", target, muted: false, incomingFrom: "", statusText };
       playRingTone();
 
       const signalPayload = {
@@ -1871,7 +1890,7 @@
     function endCall(notifyServer = true) {
       const prev = { ...S.call };
       releaseAllMedia();
-      S.call = { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "" };
+      S.call = { active: false, mode: "direct", kind: "audio", target: "", muted: false, incomingFrom: "", statusText: "" };
       if (notifyServer && prev.active) {
         const endPayload = {
           action: prev.mode === "broadcast" ? "broadcast_stop" : "end",
@@ -1948,7 +1967,7 @@
       const list = Array.isArray(S.radio?.tracks) && S.radio.tracks.length ? S.radio.tracks : DEFAULT_RADIO_TRACKS;
       return list.map((t, i) => ({
         id: t.id || `tr-${i + 1}`,
-        title: tr("راديو سَنَد — البث المباشر", "SANAD Radio — Live Stream"),
+        title: "راديو سَنَد — البث المباشر",
         url: t.url || DEFAULT_RADIO_TRACKS[i % DEFAULT_RADIO_TRACKS.length].url,
         fallbackUrl: t.fallbackUrl || ""
       }));
@@ -1965,7 +1984,6 @@
       const nextIdx = (Number(S.radio.activeIndex || 0) + 1) % list.length;
       S.radio.activeIndex = nextIdx;
       save();
-      post("/api/radio/state", { live: S.radioOn, activeIndex: nextIdx }, true);
       syncRadio();
       render();
     }
@@ -2007,15 +2025,18 @@
       const trk = curTrack();
       if (on && !trk?.url) return tip(tr("لا توجد مقاطع راديو", "No radio tracks"));
       failStreak = 0;
-      S.radioOn = on;
+      S.radioOn = Boolean(on);
+      S.radio.live = Boolean(on);
       save();
-      post("/api/radio/state", { live: on, activeIndex: S.radio.activeIndex || 0 }, true);
       syncRadio();
       render();
     }
 
     function nextRadioTrackManual() {
-      if (!S.radioOn) S.radioOn = true;
+      if (!S.radioOn) {
+        S.radioOn = true;
+        S.radio.live = true;
+      }
       failStreak = 0;
       advanceRadioLoop();
     }
@@ -2156,7 +2177,7 @@
               <div class="row">
                 ${!isPhone
                   ? `<input type="email" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;S.otpVerifiedTarget=(S.otpSentToTarget===this.value.trim().toLowerCase() && S.otpVerifiedTarget);" placeholder="${esc(tr("البريد الإلكتروني", "Email address"))}" style="flex:1;" />`
-                  : `<input type="tel" value="${esc(S.holderPhone)}" oninput="S.holderPhone=cleanSanadCode(this.value);S.otpVerifiedTarget=(S.otpSentToTarget===cleanSanadCode(this.value) && S.otpVerifiedTarget);" placeholder="${esc(tr("رقم الجوال مع رمز الدولة", "Mobile with country code"))}" style="flex:1;" />`
+                  : `<input type="tel" value="${esc(S.holderPhone)}" oninput="S.holderPhone=cleanSanadCode(this.value);S.otpVerifiedTarget=(S.otpSentToTarget===cleanSanadCode(this.value) && S.otpVerifiedTarget);" placeholder="${esc(tr("أدخل الرقم أو المعرّف", "Enter number or identifier"))}" style="flex:1;" />`
                 }
                 <button type="button" class="sec" onclick="sendVerificationOtp()">${esc(tr("إرسال الرمز", "Send OTP"))}</button>
               </div>
@@ -2422,7 +2443,10 @@
               </div>
               ${S.call.active ? `<div class="box" style="display:flex;flex-direction:column;gap:8px;">
                 <div class="row" style="justify-content:space-between;">
-                  <strong>🔔 ${esc(getLocalDisplayName(S.call.target))} (${esc(S.call.mode)} / ${esc(S.call.kind)})</strong>
+                  <div>
+                    <strong>🔔 ${esc(getLocalDisplayName(S.call.target))} (${esc(S.call.mode)} / ${esc(S.call.kind)})</strong>
+                    ${S.call.statusText ? `<div class="muted">${esc(S.call.statusText)}</div>` : ""}
+                  </div>
                   <div class="row">
                     <button type="button" class="sec mini" onclick="S.call.muted=!S.call.muted;if(stream)stream.getAudioTracks().forEach(t=>t.enabled=!S.call.muted);render();">${esc(S.call.muted ? tr("إلغاء الكتم", "Unmute") : tr("كتم", "Mute"))}</button>
                     <button type="button" class="err mini" onclick="endCall(true)">${esc(tr("إنهاء", "End"))}</button>
@@ -2470,7 +2494,6 @@
         }
 
         const trk = curTrack();
-        const tracks = getRadioTracks();
         let sectionHtml = "";
 
         if (S.setSection === "account") {
@@ -2567,11 +2590,11 @@
 
           <div class="card">
             <div class="row" style="justify-content:space-between;">
-              <span>${esc(trk ? trk.title : tr("راديو سَنَد — البث المباشر", "SANAD Radio — Live Stream"))} (${((Number(S.radio.activeIndex||0)%tracks.length)+1)}/${tracks.length})</span>
+              <span>${esc(trk ? trk.title : "راديو سَنَد — البث المباشر")}</span>
               <div class="row">
                 <button type="button" class="led on-btn" onclick="setRadio(true)" title="تشغيل">▶</button>
                 <button type="button" class="led off-btn" onclick="setRadio(false)" title="إيقاف">■</button>
-                <button type="button" class="sec mini" onclick="nextRadioTrackManual()" title="التالي">⏭</button>
+                <button type="button" class="sec mini" onclick="nextRadioTrackManual()" title="تبديل">⏭</button>
               </div>
             </div>
             <div class="grid2">

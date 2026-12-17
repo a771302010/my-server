@@ -176,6 +176,7 @@
   <div class="wrap" id="view"></div>
   <div class="dock"><div class="dock-in" id="dock"></div></div>
 
+  <script src="/sanad-sync-api.js"></script>
   <script>
     const SUPPORT_NUMBER = "88888888";
     const DEFAULT_API_BASES = ["", "https://my-server-t0s5.onrender.com"];
@@ -216,7 +217,7 @@
       wsOn: false
     };
 
-    let ws = null, wsPathIndex = 0, reconnectDelay = 1500;
+    let ws = null, wsPathIndex = 0, reconnectDelay = 1500, wsReconnectTimer = null;
 
     const tr = (ar, en) => (C.lang === "en" ? en : ar);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({
@@ -238,6 +239,24 @@
       tip._t = setTimeout(() => { el.style.display = "none"; }, 3000);
     }
 
+    function syncSharedSession() {
+      try {
+        if (window.SanadSyncApi && typeof window.SanadSyncApi.saveSession === "function" && valid88(C.activeNum)) {
+          window.SanadSyncApi.saveSession({
+            activated: true,
+            subscriberName: C.name.trim() || tr("مشترك سَنَد", "SANAD Member"),
+            cardNumber: C.activeNum,
+            sanadCode: C.activeNum,
+            protocolCode: C.activeNum,
+            email: C.email.trim(),
+            phone: clean88(C.phone),
+            tier: C.tier,
+            lang: C.lang
+          });
+        }
+      } catch (_) {}
+    }
+
     function saveClient() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -248,6 +267,7 @@
           msgs: C.msgs.slice(-120), aiMode: C.aiMode, aiInput: C.aiInput, aiReply: C.aiReply
         }));
       } catch (_) {}
+      syncSharedSession();
     }
 
     function loadClient() {
@@ -270,6 +290,15 @@
           if (raw.aiMode) C.aiMode = String(raw.aiMode);
           if (raw.aiInput) C.aiInput = String(raw.aiInput);
           if (raw.aiReply) C.aiReply = String(raw.aiReply);
+        }
+
+        if (!C.activeNum && window.SanadSyncApi && typeof window.SanadSyncApi.loadSession === "function") {
+          const sess = window.SanadSyncApi.loadSession();
+          const sessCard = clean88(sess?.cardNumber || sess?.sanadCode || "");
+          if (valid88(sessCard)) {
+            C.activeNum = sessCard;
+            if (!C.name && sess.subscriberName) C.name = String(sess.subscriberName);
+          }
         }
       } catch (_) {}
       document.body.classList.toggle("dark", C.dark);
@@ -442,7 +471,7 @@
       if (!text) return;
 
       const msg = {
-        id: "c-" + Date.now(),
+        id: "c-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
         from: C.activeNum,
         to,
         text,
@@ -457,7 +486,7 @@
         id: msg.id,
         threadId: "direct",
         senderId: C.activeNum,
-        senderName: C.activeNum,
+        senderName: C.name.trim() || C.activeNum,
         recipientPhone: to,
         text
       });
@@ -486,8 +515,16 @@
     }
 
     function connectWs() {
+      if (wsReconnectTimer) {
+        clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = null;
+      }
       try {
-        if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+        if (ws) {
+          ws.onclose = null;
+          try { ws.close(); } catch (_) {}
+          ws = null;
+        }
         const paths = ["/ws", ""];
         const chosen = paths[wsPathIndex % paths.length];
         wsPathIndex += 1;
@@ -497,19 +534,25 @@
           C.wsOn = true;
           reconnectDelay = 1500;
           renderTopBar();
-          ws.send(JSON.stringify({
-            type: "register_sanad",
-            sanadId: C.activeNum || "",
-            platform: "client_html",
-            mode: "online",
-            ts: Date.now()
-          }));
+          try {
+            ws.send(JSON.stringify({
+              type: "register_sanad",
+              sanadId: C.activeNum || "",
+              platform: "client_html",
+              mode: "online",
+              ts: Date.now()
+            }));
+          } catch (_) {}
         };
         ws.onclose = () => {
           C.wsOn = false;
           renderTopBar();
-          setTimeout(connectWs, reconnectDelay);
+          wsReconnectTimer = setTimeout(connectWs, reconnectDelay);
           reconnectDelay = Math.min(12000, Math.round(reconnectDelay * 1.4));
+        };
+        ws.onerror = () => {
+          C.wsOn = false;
+          renderTopBar();
         };
         ws.onmessage = (ev) => {
           let p = null;
@@ -518,14 +561,18 @@
             const to = clean88(p.message.recipientPhone || "");
             const from = clean88(p.message.senderId || "");
             const me = clean88(C.activeNum);
-            if (me && (to === me || from === me) && !C.msgs.some((m) => m.id === p.message.id)) {
+            const msgId = String(p.message.id || "");
+            if (me && (to === me || from === me) && (!msgId || !C.msgs.some((m) => String(m.id) === msgId))) {
               C.msgs.push({
-                id: p.message.id,
-                from: p.message.senderId || "88",
-                to,
-                text: p.message.text,
+                id: msgId || ("ws-" + Date.now()),
+                from: from || "88",
+                to: to || me,
+                text: String(p.message.text),
                 time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
               });
+              if (from && from !== me && (!C.peer88 || C.peer88 === SUPPORT_NUMBER)) {
+                C.peer88 = from;
+              }
               saveClient();
               render();
             }
@@ -624,7 +671,8 @@
       }
 
       if (C.tab === "chat") {
-        const thread = C.msgs.filter((m) => !clean88(C.peer88) || clean88(m.to) === clean88(C.peer88) || clean88(m.from) === clean88(C.peer88));
+        const peer = clean88(C.peer88);
+        const thread = C.msgs.filter((m) => !peer || clean88(m.to) === peer || clean88(m.from) === peer);
         v.innerHTML = `
           <div class="card">
             <div class="row">

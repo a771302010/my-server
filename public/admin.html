@@ -256,6 +256,7 @@
       color: #fff;
       background: var(--teal);
     }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.sky { background: var(--sky); }
     button.gold { background: var(--gold); }
     button.danger { background: var(--danger); }
@@ -356,7 +357,7 @@
 
     <section class="stats-grid">
       <div class="stat-box">
-        <div class="stat-label">البطاقات الصادرة</div>
+        <div class="stat-label">البطاقات / الجهات المسجلة</div>
         <div class="stat-val" id="statCards">0</div>
       </div>
       <div class="stat-box">
@@ -364,34 +365,35 @@
         <div class="stat-val" id="statMessages">0</div>
       </div>
       <div class="stat-box">
-        <div class="stat-label">الاتصالات النشطة (WS)</div>
+        <div class="stat-label">المتصلون النشطون (88)</div>
         <div class="stat-val" id="statWs">0</div>
       </div>
       <div class="stat-box">
-        <div class="stat-label">المكالمات الجارية</div>
-        <div class="stat-val" id="statCalls">0</div>
+        <div class="stat-label">حالة البث المباشر</div>
+        <div class="stat-val" id="statCalls">--</div>
       </div>
     </section>
 
     <div class="grid-2">
       <section class="card">
         <h2 class="card-title">إدارة البطاقات الرقمية (88...) والتحقق</h2>
-        <label for="verifyCardInp">فحص رقم بطاقة أو رقم الدعم (8888)</label>
-        <input id="verifyCardInp" class="ltr" type="text" placeholder="88142910 أو 88887777 أو 8888" />
+        <label for="verifyCardInp">فحص رقم بطاقة أو رقم الدعم (88888888)</label>
+        <input id="verifyCardInp" class="ltr" type="text" placeholder="88142910 أو 88887777 أو 88888888" />
         <div class="row">
           <button type="button" class="sky" id="verifyCardBtn">تحقق من البطاقة</button>
-          <button type="button" class="danger" id="resetCardsBtn">تصفير البطاقات والإرسالات</button>
+          <button type="button" class="danger" id="resetCardsBtn">تصفير البيانات والإرسالات</button>
         </div>
 
         <label for="issueCardNameInp">إصدار بطاقة جديدة (اختياري: اسم المشترك أو رقم 88 مخصص)</label>
         <div class="row" style="margin-top:5px;">
           <input id="issueCardNameInp" type="text" placeholder="اسم المشترك / الجهة" style="flex:1;margin-top:0;" />
+          <input id="issueCardCustom88Inp" class="ltr" type="text" placeholder="رقم 88 (اختياري)" style="width:140px;margin-top:0;" />
           <select id="issueCardTierSel" style="width:auto;margin-top:0;">
-            <option value="T1">$1 (881...)</option>
-            <option value="T2">$2 (882...)</option>
-            <option value="T3">$3 (883...)</option>
-            <option value="T5">$5 (8885...)</option>
-            <option value="VIP">$10 VIP (8888...)</option>
+            <option value="TIER_5_1">$1 (881...)</option>
+            <option value="TIER_4_2">$2 (882...)</option>
+            <option value="TIER_3_3">$3 (883...)</option>
+            <option value="TIER_2_5">$5 (885...)</option>
+            <option value="TIER_1_VIP_10">$10 VIP (8888...)</option>
           </select>
           <button type="button" class="gold" id="issueCardBtn">إصدار بطاقة</button>
         </div>
@@ -401,7 +403,7 @@
 
       <section class="card">
         <h2 class="card-title">النشر الإداري والرقابة على الرسائل</h2>
-        <label for="adminMsgInp">إرسال رسالة أو تنبيه رسمي إلى المحادثة العامة</label>
+        <label for="adminMsgInp">إرسال رسالة أو تنبيه رسمي إلى القناة / المجموعة</label>
         <textarea id="adminMsgInp" placeholder="اكتب إشعاراً أو رسالة إدارية للمشتركين..."></textarea>
         <div class="row">
           <button type="button" id="sendAdminMsgBtn">إرسال رسالة إدارية</button>
@@ -429,12 +431,15 @@
       'use strict';
 
       const TIER_PREFIX = {
-        T1: '881',
-        T2: '882',
-        T3: '883',
-        T5: '8885',
-        VIP: '8888'
+        TIER_1_VIP_10: '8888',
+        TIER_2_5: '885',
+        TIER_3_3: '883',
+        TIER_4_2: '882',
+        TIER_5_1: '881'
       };
+
+      let pollTimeoutId = null;
+      let isProbing = false;
 
       const setLed = (el, stateClass, labelText) => {
         if (!el) return;
@@ -457,38 +462,54 @@
         .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
         .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
 
-      const generate88Number = (tier = 'T1') => {
+      const clean88 = (val) => toAsciiDigits(val).replace(/[^\d]/g, '');
+
+      const generate88Number = (tier = 'TIER_5_1', customRaw = '') => {
+        const cleanedCustom = clean88(customRaw);
+        if (/^88\d{4,12}$/.test(cleanedCustom)) return cleanedCustom;
         const prefix = TIER_PREFIX[tier] || '881';
-        const needed = Math.max(1, 8 - prefix.length);
+        const tailLen = prefix === '8888' ? 4 : 5;
         let tail = '';
-        for (let i = 0; i < needed; i += 1) {
+        for (let i = 0; i < tailLen; i += 1) {
           tail += String(Math.floor(Math.random() * 10));
         }
-        return `${prefix}${tail}`.slice(0, 8);
+        return `${prefix}${tail}`;
+      };
+
+      const scheduleNextProbe = (delayMs = 15000) => {
+        if (pollTimeoutId) {
+          clearTimeout(pollTimeoutId);
+          pollTimeoutId = null;
+        }
+        pollTimeoutId = setTimeout(() => {
+          pollTimeoutId = null;
+          probeServer();
+        }, delayMs);
       };
 
       const probeServer = async () => {
+        if (isProbing) return;
+        isProbing = true;
+
         const serverEl = document.getElementById('led-server-status');
         const syncEl = document.getElementById('led-sync-status');
         const latEl = document.getElementById('led-latency-status');
         const startedAt = performance.now();
 
         try {
-          const [healthRes, stateRes, nodesRes] = await Promise.all([
-            fetch('/api/health', { cache: 'no-store' }).catch(() => null),
-            fetch('/api/state?viewerId=admin', { cache: 'no-store' }),
-            fetch('/api/nodes/status', { cache: 'no-store' }).catch(() => null)
+          const [healthRes, stateRes, contactsRes] = await Promise.all([
+            fetch('/health', { cache: 'no-store' }).catch(() => null),
+            fetch('/api/state', { cache: 'no-store' }),
+            fetch('/api/contacts', { cache: 'no-store' }).catch(() => null)
           ]);
           if (!stateRes.ok) throw new Error('bad status');
 
           const healthData = healthRes && healthRes.ok ? await healthRes.json().catch(() => ({})) : {};
           const stateData = await stateRes.json();
-          const nodesData = nodesRes && nodesRes.ok ? await nodesRes.json().catch(() => ({})) : {};
-          const elapsedMs = typeof healthData.latencyMs === 'number'
-            ? healthData.latencyMs
-            : Math.max(1, Math.round(performance.now() - startedAt));
+          const contactsData = contactsRes && contactsRes.ok ? await contactsRes.json().catch(() => ({})) : {};
+          const elapsedMs = Math.max(1, Math.round(performance.now() - startedAt));
 
-          setLed(serverEl, 'green', 'خادم سند نشط');
+          setLed(serverEl, 'green', healthData.ok === false ? 'خادم سند محدود' : 'خادم سند نشط');
           setLed(
             syncEl,
             stateData && stateData.ok ? 'green' : 'amber',
@@ -496,23 +517,26 @@
           );
           setLed(latEl, elapsedMs < 900 ? 'green' : 'amber', `${elapsedMs} ms`);
 
-          const cards = Array.isArray(stateData.cards) ? stateData.cards : [];
+          const cards = Array.isArray(contactsData.contacts) ? contactsData.contacts : [];
           const messages = Array.isArray(stateData.messages) ? stateData.messages : [];
-          const activeCalls = stateData.activeCalls && typeof stateData.activeCalls === 'object'
-            ? Object.keys(stateData.activeCalls).length
-            : 0;
+          const onlineCount = Array.isArray(stateData.onlineIds) ? stateData.onlineIds.length : 0;
+          const radioLive = Boolean(stateData.radio && stateData.radio.live);
 
           document.getElementById('statCards').textContent = String(cards.length);
           document.getElementById('statMessages').textContent = String(messages.length);
-          document.getElementById('statWs').textContent = String(nodesData.activeConnections ?? stateData.wsClients ?? 0);
-          document.getElementById('statCalls').textContent = String(activeCalls);
+          document.getElementById('statWs').textContent = String(onlineCount);
+          document.getElementById('statCalls').textContent = radioLive ? 'مباشر' : 'متوقف';
 
           renderCards(cards);
           renderMessages(messages);
+          scheduleNextProbe(15000);
         } catch (_) {
           setLed(serverEl, 'red', 'السيرفر غير متاح');
           setLed(syncEl, 'amber', 'بانتظار السيرفر');
           setLed(latEl, 'red', 'offline');
+          scheduleNextProbe(20000);
+        } finally {
+          isProbing = false;
         }
       };
 
@@ -520,18 +544,18 @@
         const box = document.getElementById('cardsListBox');
         if (!box) return;
         if (!cards.length) {
-          box.innerHTML = '<div class="item-row">لا توجد بطاقات صادرة حالياً.</div>';
+          box.innerHTML = '<div class="item-row">لا توجد بطاقات أو جهات مسجلة حالياً.</div>';
           return;
         }
-        box.innerHTML = cards.slice(-20).reverse().map((c) => {
-          const num = c.cardNumber || c.protocolCode || '';
+        box.innerHTML = cards.slice(0, 25).map((c) => {
+          const num = c.sanadCode || c.cardNumber || c.protocolCode || '';
           return `
             <div class="item-row">
               <div>
-                <strong class="ltr">${esc(num)}</strong> • <span>${esc(c.subscriberName || '')}</span>
-                <div style="color:#94a3b8;font-size:11px;">${esc(c.tierLabelAr || c.tier || '')} (${esc(c.countryCode || 'GLOBAL')})</div>
+                <strong class="ltr">${esc(num)}</strong> • <span>${esc(c.name || c.subscriberName || '')}</span>
+                <div style="color:#94a3b8;font-size:11px;">${esc(c.tier || '')} (${esc(c.country || c.countryCode || 'GLOBAL')})</div>
               </div>
-              <span style="color:#5eead4;font-weight:700;">${esc(c.status || 'active')}</span>
+              <span style="color:#5eead4;font-weight:700;">${c.permanent ? 'دائم' : 'نشط'}</span>
             </div>
           `;
         }).join('');
@@ -543,14 +567,14 @@
           const res = await fetch('/api/messages/delete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messageId: msgId, scope: 'both', userId: 'admin' })
+            body: JSON.stringify({ messageId: msgId })
           });
           const data = await res.json();
           if (res.ok && data && data.ok) {
-            setLog(`تم حذف الرسالة (${msgId}) من الطرفين بنجاح.`);
+            setLog(`تم حذف الرسالة (${msgId}) بنجاح.`);
             await probeServer();
           } else {
-            setLog((data && data.message) || 'تعذر حذف الرسالة.');
+            setLog((data && (data.message || data.error)) || 'تعذر حذف الرسالة.');
           }
         } catch (_) {
           setLog('تعذر الاتصال بالخادم أثناء حذف الرسالة.');
@@ -568,10 +592,10 @@
         box.innerHTML = visibleMsgs.slice(-25).reverse().map((m) => `
           <div class="item-row">
             <div style="min-width:0;flex:1;">
-              <strong>${esc(m.senderName || m.senderId || 'مستخدم')}</strong>:
-              <span>${esc(m.text || (m.audioDataUrl ? '[رسالة صوتية]' : '[مرفق]'))}</span>
+              <strong>${esc(m.senderId || m.senderName || 'مستخدم')}</strong>:
+              <span>${esc(m.text || ((m.audioUrl || m.audioDataUrl) ? '[رسالة صوتية]' : (m.attachName ? `[مرفق: ${m.attachName}]` : '[مرفق]')))}</span>
             </div>
-            <button type="button" class="danger" data-del-msg="${esc(m.id)}" style="padding:5px 10px;font-size:11px;">حذف من الطرفين</button>
+            <button type="button" class="danger" data-del-msg="${esc(m.id)}" style="padding:5px 10px;font-size:11px;">حذف</button>
           </div>
         `).join('');
 
@@ -585,13 +609,13 @@
 
       document.getElementById('verifyCardBtn')?.addEventListener('click', async () => {
         const raw = (document.getElementById('verifyCardInp')?.value || '').trim();
-        const cardNumber = toAsciiDigits(raw).replace(/\s+/g, '');
-        if (!cardNumber) return;
+        const sanadCode = clean88(raw);
+        if (!sanadCode) return;
         try {
-          const res = await fetch('/api/cards/verify', {
+          const res = await fetch('/api/contacts/verify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cardNumber })
+            body: JSON.stringify({ sanadCode })
           });
           const data = await res.json();
           setLog(JSON.stringify(data, null, 2));
@@ -602,21 +626,23 @@
 
       document.getElementById('issueCardBtn')?.addEventListener('click', async () => {
         const nameInp = document.getElementById('issueCardNameInp');
+        const customInp = document.getElementById('issueCardCustom88Inp');
         const tierSel = document.getElementById('issueCardTierSel');
-        const subscriberName = (nameInp && nameInp.value ? nameInp.value : '').trim() || 'مشترك سند';
-        const tier = (tierSel && tierSel.value) || 'T1';
-        const cardNumber = generate88Number(tier);
+        const name = (nameInp && nameInp.value ? nameInp.value : '').trim() || 'مشترك سند';
+        const tier = (tierSel && tierSel.value) || 'TIER_5_1';
+        const sanadCode = generate88Number(tier, customInp ? customInp.value : '');
 
         try {
-          const res = await fetch('/api/cards/issue', {
+          const res = await fetch('/api/contacts/upsert', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ cardNumber, subscriberName, tier, countryCode: 'GLOBAL' })
+            body: JSON.stringify({ sanadCode, name, tier, country: 'YE', source: 'admin_portal' })
           });
           const data = await res.json();
           if (res.ok && data && data.ok !== false) {
             if (nameInp) nameInp.value = '';
-            setLog(`تم إصدار البطاقة: ${cardNumber}\n` + JSON.stringify(data, null, 2));
+            if (customInp) customInp.value = '';
+            setLog(`تم إصدار / تحديث البطاقة: ${data.contact?.sanadCode || sanadCode}\n` + JSON.stringify(data, null, 2));
             await probeServer();
           } else {
             setLog((data && (data.message || data.error)) || 'تعذر إصدار البطاقة.');
@@ -627,14 +653,14 @@
       });
 
       document.getElementById('resetCardsBtn')?.addEventListener('click', async () => {
-        if (!window.confirm('تأكيد تصفير البطاقات والإرسالات المسجلة على الخادم؟')) return;
+        if (!window.confirm('تأكيد تصفير البيانات والإرسالات المسجلة على الخادم؟')) return;
         try {
-          const res = await fetch('/api/cards/reset', { method: 'POST' });
+          const res = await fetch('/api/system/reset', { method: 'POST' });
           const data = await res.json();
           setLog(JSON.stringify(data, null, 2));
           await probeServer();
         } catch (_) {
-          setLog('تعذر تصفير البطاقات.');
+          setLog('تعذر تصفير البيانات.');
         }
       });
 
@@ -647,9 +673,8 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              threadId: 'general',
-              senderId: '88887777',
-              senderName: 'إدارة منظومة سند',
+              threadId: 'channel:admin',
+              senderId: '88888888',
               text
             })
           });
@@ -667,16 +692,16 @@
       });
 
       document.getElementById('runAiSupportBtn')?.addEventListener('click', async () => {
-        const question = (document.getElementById('aiPromptInp')?.value || '').trim() ||
+        const prompt = (document.getElementById('aiPromptInp')?.value || '').trim() ||
           'فحص الجاهزية الكاملة لصفحة الإدارة والبروتوكول';
         try {
-          const res = await fetch('/api/ai/support', {
+          const res = await fetch('/api/ai/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question, section: 'admin', networkMode: 'full_access' })
+            body: JSON.stringify({ prompt, mode: 'chat', lang: 'ar', sanadId: '88888888' })
           });
           const data = await res.json();
-          setLog(data && data.reply ? data.reply : JSON.stringify(data, null, 2));
+          setLog(data && (data.reply || data.text) ? (data.reply || data.text) : JSON.stringify(data, null, 2));
         } catch (_) {
           setLog('تعذر تشغيل الفحص التقني.');
         }
@@ -731,7 +756,6 @@
       }
 
       probeServer();
-      setInterval(probeServer, 15000);
     })();
   </script>
 </body>

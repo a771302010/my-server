@@ -361,14 +361,14 @@
           <select id="channelSel">
             <option value="email">OTP • Email</option>
             <option value="sms">OTP • SMS</option>
-            <option value="voice_call">OTP • Voice</option>
-            <option value="client_channel">OTP • Channel</option>
+            <option value="voice">OTP • Voice</option>
+            <option value="whatsapp">OTP • WhatsApp</option>
           </select>
         </div>
       </div>
 
       <div class="summary-bar">
-        <div><span id="summaryTierPrefixEl">الفئة المختارة:</span> <strong id="selectedTierLabel">الفئة 1 ($1)</strong> • <span class="ltr" id="previewPrefixBadge">881</span></div>
+        <div><span id="summaryTierPrefixEl">الفئة المختارة:</span> <strong id="selectedTierLabel">الدرجة الخامسة — باقة 1$</strong> • <span class="ltr" id="previewPrefixBadge">881</span></div>
         <div><span id="summaryFeePrefixEl">الرسوم:</span> <strong class="ltr" id="computedPriceLabel" style="color:#fde68a;">$1.00 USD</strong></div>
       </div>
 
@@ -400,45 +400,45 @@
 
       const TIERS = [
         {
-          key: 'TIER_1',
-          nameAr: 'الفئة 1 (1$)',
-          nameEn: 'Tier 1 ($1)',
+          key: 'TIER_5_1',
+          nameAr: 'الدرجة الخامسة — باقة 1$',
+          nameEn: 'Tier 5 — $1 Plan',
           price: '$1.00 USD',
           prefix: '881',
           specsAr: 'مراسلة واتصال أساسي + راديو سند والطقس والمواقيت (تبدأ بـ 881).',
           specsEn: 'Core messaging & calls + SANAD radio, weather & prayer times (starts with 881).'
         },
         {
-          key: 'TIER_2',
-          nameAr: 'الفئة 2 (2$)',
-          nameEn: 'Tier 2 ($2)',
+          key: 'TIER_4_2',
+          nameAr: 'الدرجة الرابعة — باقة 2$',
+          nameEn: 'Tier 4 — $2 Plan',
           price: '$2.00 USD',
           prefix: '882',
           specsAr: 'حفظ محلي + نسخة سحابية + غرف حتى 150 عضو (تبدأ بـ 882).',
           specsEn: 'Local storage + cloud backup + rooms up to 150 members (starts with 882).'
         },
         {
-          key: 'TIER_3',
-          nameAr: 'الفئة 3 (3$)',
-          nameEn: 'Tier 3 ($3)',
+          key: 'TIER_3_3',
+          nameAr: 'الدرجة الثالثة — باقة 3$',
+          nameEn: 'Tier 3 — $3 Plan',
           price: '$3.00 USD',
           prefix: '883',
           specsAr: 'سعة متوازنة 250 عضواً ومزايا سحابية ورقم واضح (تبدأ بـ 883).',
           specsEn: 'Balanced 250-member capacity, cloud sync & clear prefix (starts with 883).'
         },
         {
-          key: 'TIER_5',
-          nameAr: 'الفئة 5 (5$)',
-          nameEn: 'Tier 5 ($5)',
+          key: 'TIER_2_5',
+          nameAr: 'الدرجة الثانية — باقة 5$',
+          nameEn: 'Tier 2 — $5 Plan',
           price: '$5.00 USD',
-          prefix: '8885',
-          specsAr: 'غرف حتى 500 عضو وأدوات أعمال وتقارير متقدمة (تبدأ بـ 8885).',
-          specsEn: 'Rooms up to 500 members + business tools & ledger reports (starts with 8885).'
+          prefix: '885',
+          specsAr: 'غرف حتى 500 عضو وأدوات أعمال وتقارير متقدمة (تبدأ بـ 885).',
+          specsEn: 'Rooms up to 500 members + business tools & ledger reports (starts with 885).'
         },
         {
-          key: 'TIER_10_VIP',
-          nameAr: 'الفئة 10 VIP (10$)',
-          nameEn: 'Tier 10 VIP ($10)',
+          key: 'TIER_1_VIP_10',
+          nameAr: 'الدرجة الأولى — VIP (10$)',
+          nameEn: 'Tier 1 — VIP ($10)',
           price: '$10.00 USD',
           prefix: '8888',
           specsAr: 'أرقام VIP مميزة سهلة الحفظ (8888...) وغرف حتى 1000 عضو وأولوية قصوى.',
@@ -454,7 +454,7 @@
           clientLink: 'بوابة العملاء',
           readyPill: 'جاهز للتفعيل',
           heroTitle: 'بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية',
-          heroDesc: '1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP • Email / SMS / Voice / Channel). 3) أدخل رمز التحقق لإصدار بطاقة سند الرقمية وتفعيل الجلسة.',
+          heroDesc: '1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP • Email / SMS / Voice / WhatsApp). 3) أدخل رمز التحقق لإصدار بطاقة سند الرقمية وتفعيل الجلسة.',
           sec1Title: '1. اختر فئة الاشتراك',
           sec1Sub: 'اضغط على أي فئة لتحديدها ثم أكمل البيانات لإرسال رمز التحقق.',
           sec2Title: '2. بيانات المشترك وقناة التحقق',
@@ -476,7 +476,7 @@
           sendingOtpPill: 'جاري إرسال الرمز...',
           waitingOtpPill: 'بانتظار رمز التحقق',
           otpSentOk: 'تم إرسال رمز التحقق؛ راجع بريدك أو قناتك ثم أدخل الرمز.',
-          otpGatewayWarn: 'تم إنشاء طلب التحقق على الخادم؛ إذا لم يصلك إشعار خارجي فتأكد من إعدادات البريد (SMTP_HOST / SMTP_USER / SMTP_PASS) أو أدخل الرمز المعتمد.',
+          otpGatewayWarn: 'تم إنشاء طلب التحقق على الخادم؛ إذا لم يصلك إشعار خارجي فتأكد من إعدادات المزوّد على الخادم أو استخدم رمز المعاينة إن ظهر.',
           otpSentErr: 'تعذر إرسال رمز التحقق.',
           networkErr: 'تعذر الاتصال بالخادم.',
           invalidOtpFormatErr: 'أدخل رمز التحقق المكوّن من 4 إلى 6 أرقام.',
@@ -490,7 +490,7 @@
           clientLink: 'Client Portal',
           readyPill: 'Ready to Activate',
           heroTitle: 'Tier Selection & Digital Card Activation Protocol',
-          heroDesc: '1) Pick a tier below to highlight your selection. 2) Enter your email or phone and choose a channel (OTP • Email / SMS / Voice / Channel). 3) Enter the verification code to issue your SANAD card and activate the session.',
+          heroDesc: '1) Pick a tier below to highlight your selection. 2) Enter your email or phone and choose a channel (OTP • Email / SMS / Voice / WhatsApp). 3) Enter the verification code to issue your SANAD card and activate the session.',
           sec1Title: '1. Select Subscription Tier',
           sec1Sub: 'Tap any tier to select it, then complete your details to request an OTP.',
           sec2Title: '2. Subscriber Details & Verification Channel',
@@ -512,7 +512,7 @@
           sendingOtpPill: 'Sending OTP...',
           waitingOtpPill: 'Awaiting OTP Code',
           otpSentOk: 'Verification code sent; check your inbox/channel and enter the code.',
-          otpGatewayWarn: 'Verification request created on server; if external delivery did not arrive, check SMTP settings or enter your verification code.',
+          otpGatewayWarn: 'Verification request created on server; if external delivery did not arrive, check provider settings or use dev preview code if shown.',
           otpSentErr: 'Failed to send verification code.',
           networkErr: 'Unable to reach the server.',
           invalidOtpFormatErr: 'Please enter a valid 4 to 6-digit verification code.',
@@ -522,7 +522,7 @@
       };
 
       let currentLang = 'ar';
-      let selectedKey = 'TIER_1';
+      let selectedKey = 'TIER_5_1';
       let pendingData = null;
 
       function t() {
@@ -540,7 +540,7 @@
         const prefix = (tierObj && tierObj.prefix) || '881';
         const cleanPhone = normalizeDigits(phoneDigits).replace(/\D/g, '');
 
-        if (tierObj && tierObj.key === 'TIER_10_VIP') {
+        if (tierObj && tierObj.key === 'TIER_1_VIP_10') {
           const vipPatterns = ['1001', '2002', '5005', '7777', '8080', '9009', '1234', '7000'];
           if (cleanPhone.length >= 4) {
             const last4 = cleanPhone.slice(-4);
@@ -553,16 +553,12 @@
         }
 
         if (cleanPhone.length >= 4) {
-          const tailLen = prefix.length >= 4 ? 4 : 5;
-          const tail = cleanPhone.slice(-tailLen);
+          const tail = cleanPhone.slice(-5);
           const candidate = `${prefix}${tail}`;
           if (/^88\d{4,12}$/.test(candidate)) return candidate;
         }
 
-        const randLen = prefix.length >= 4 ? 4 : 5;
-        const min = Math.pow(10, randLen - 1);
-        const span = 9 * min;
-        const rand = String(Math.floor(min + Math.random() * span));
+        const rand = String(Math.floor(10000 + Math.random() * 89999));
         return `${prefix}${rand}`;
       }
 
@@ -678,11 +674,11 @@
       }
 
       function selectTier(key) {
-        selectedKey = TIERS.some((item) => item.key === key) ? key : 'TIER_1';
+        selectedKey = TIERS.some((item) => item.key === key) ? key : 'TIER_5_1';
         const tierObj = TIERS.find((item) => item.key === selectedKey) || TIERS[0];
         const hero = document.getElementById('heroCard');
         if (hero) {
-          hero.classList.toggle('vip-hero', selectedKey === 'TIER_10_VIP');
+          hero.classList.toggle('vip-hero', selectedKey === 'TIER_1_VIP_10');
         }
         document.querySelectorAll('.tier-card').forEach((el) => {
           el.classList.toggle('selected', el.getAttribute('data-key') === tierObj.key);
@@ -726,9 +722,13 @@
         const email = (document.getElementById('subEmailInp').value || '').trim();
         const phone = normalizeDigits(document.getElementById('subPhoneInp').value || '');
         const rawChannel = document.getElementById('channelSel').value || 'email';
-        const apiChannel = rawChannel === 'email' ? 'email' : 'phone';
+        const apiChannel = ['email', 'sms', 'voice', 'whatsapp'].includes(rawChannel) ? rawChannel : 'email';
 
-        if (!email && !phone) {
+        if (apiChannel === 'email' && !email && !phone) {
+          setStatus(dict.missingContactErr, 'err');
+          return;
+        }
+        if (apiChannel !== 'email' && !phone && !email) {
           setStatus(dict.missingContactErr, 'err');
           return;
         }
@@ -744,7 +744,7 @@
         document.getElementById('liveStatusPill').textContent = dict.sendingOtpPill;
 
         try {
-          const target = email || phone;
+          const target = apiChannel === 'email' ? (email || phone) : (phone || email);
           const result = await postJsonWithFallback(['/api/otp/request', '/api/auth/request-otp'], {
             channel: apiChannel,
             deliveryChannel: rawChannel,
@@ -781,12 +781,12 @@
             document.getElementById('liveStatusPill').textContent = dict.waitingOtpPill;
 
             const isDelivered = Boolean(data.delivered || data.gatewayDelivered);
+            const devNote = data.devCode ? `\nرمز الاختبار (Dev): ${data.devCode}` : '';
             if (isDelivered) {
-              setStatus(data.message || dict.otpSentOk, 'ok');
+              setStatus(`${data.message || dict.otpSentOk}${devNote}`, 'ok');
             } else {
-              const reason = data.reason || data.deliveryDetail || '';
-              const detail = reason ? ` (${reason})` : '';
-              setStatus(`${data.message || dict.otpGatewayWarn}${detail}`, 'warn');
+              const reason = (data.deliveryStatus && data.deliveryStatus.message) || data.message || dict.otpGatewayWarn;
+              setStatus(`${reason}${devNote}`, 'warn');
             }
           } else {
             document.getElementById('liveStatusPill').textContent = dict.readyPill;
@@ -882,7 +882,7 @@
         }
       }
 
-      document.getElementById('quickVipBtn').addEventListener('click', () => selectTier('TIER_10_VIP'));
+      document.getElementById('quickVipBtn').addEventListener('click', () => selectTier('TIER_1_VIP_10'));
       document.getElementById('activateSubBtn').addEventListener('click', () => requestOtp(false));
       document.getElementById('resendOtpBtn').addEventListener('click', () => requestOtp(true));
       document.getElementById('confirmOtpBtn').addEventListener('click', confirmOtp);

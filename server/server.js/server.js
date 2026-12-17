@@ -5,15 +5,30 @@ const crypto = require("crypto");
 const express = require("express");
 const { WebSocketServer } = require("ws");
 
+let nodemailer = null;
+try {
+  nodemailer = require("nodemailer");
+} catch (_) {
+  nodemailer = null;
+}
+
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, "sanad-store.json");
 
-// إعدادات الذكاء الاصطناعي (قابلة للضبط عبر متغيرات البيئة)
+// إعدادات الذكاء الاصطناعي
 const LLM_API_URL = String(process.env.LLM_API_URL || "https://api.openai.com/v1/chat/completions").trim();
 const LLM_API_KEY = String(process.env.LLM_API_KEY || process.env.OPENAI_API_KEY || "").trim();
 const LLM_MODEL = String(process.env.LLM_MODEL || "gpt-4o-mini").trim();
 const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS || 15000);
+
+// إعدادات البريد الإلكتروني (SMTP) لإرسال رمز التفعيل فعلياً
+const SMTP_HOST = String(process.env.SMTP_HOST || "").trim();
+const SMTP_PORT = Number(process.env.SMTP_PORT || 587);
+const SMTP_SECURE = String(process.env.SMTP_SECURE || "false") === "true";
+const SMTP_USER = String(process.env.SMTP_USER || "").trim();
+const SMTP_PASS = String(process.env.SMTP_PASS || "").trim();
+const SMTP_FROM = String(process.env.SMTP_FROM || SMTP_USER || "SANAD <no-reply@sanad.local>").trim();
 
 app.use(express.json({ limit: "15mb" }));
 app.use((req, res, next) => {
@@ -25,6 +40,71 @@ app.use((req, res, next) => {
 });
 
 const SUPPORT_NUMBER = "88888888";
+
+// تعريف الدرجات الخمس المعتمدة لمنظومة سَنَد
+const TIER_CONFIG = {
+  TIER_1_VIP_10: {
+    rank: 1,
+    priceUsd: 10,
+    prefix: "8888",
+    labelAr: "الدرجة الأولى — VIP (10$)",
+    labelEn: "Tier 1 — VIP ($10)",
+    permanent: true
+  },
+  TIER_2_5: {
+    rank: 2,
+    priceUsd: 5,
+    prefix: "885",
+    labelAr: "الدرجة الثانية — باقة 5$",
+    labelEn: "Tier 2 — $5 Plan",
+    permanent: true
+  },
+  TIER_3_3: {
+    rank: 3,
+    priceUsd: 3,
+    prefix: "883",
+    labelAr: "الدرجة الثالثة — باقة 3$",
+    labelEn: "Tier 3 — $3 Plan",
+    permanent: true
+  },
+  TIER_4_2: {
+    rank: 4,
+    priceUsd: 2,
+    prefix: "882",
+    labelAr: "الدرجة الرابعة — باقة 2$",
+    labelEn: "Tier 4 — $2 Plan",
+    permanent: true
+  },
+  TIER_5_1: {
+    rank: 5,
+    priceUsd: 1,
+    prefix: "881",
+    labelAr: "الدرجة الخامسة — باقة 1$",
+    labelEn: "Tier 5 — $1 Plan",
+    permanent: true
+  }
+};
+
+function normalizeTier(rawTier = "") {
+  const t = String(rawTier || "").trim().toUpperCase();
+  if (TIER_CONFIG[t]) return t;
+  if (t === "TIER_10_VIP" || t === "VIP" || t === "10" || t === "TIER_1") return "TIER_1_VIP_10";
+  if (t === "5" || t === "TIER_2") return "TIER_2_5";
+  if (t === "3" || t === "TIER_3") return "TIER_3_3";
+  if (t === "2" || t === "TIER_4") return "TIER_4_2";
+  if (t === "1" || t === "TIER_5") return "TIER_5_1";
+  return "TIER_5_1";
+}
+
+function inferTierFromNumber(num = "") {
+  const n = clean88(num);
+  if (n.startsWith("8888")) return "TIER_1_VIP_10";
+  if (n.startsWith("885")) return "TIER_2_5";
+  if (n.startsWith("883")) return "TIER_3_3";
+  if (n.startsWith("882")) return "TIER_4_2";
+  if (n.startsWith("881")) return "TIER_5_1";
+  return "TIER_5_1";
+}
 
 function clean88(raw = "") {
   return String(raw || "")
@@ -40,7 +120,15 @@ function isValid88(raw = "") {
 function defaultStore() {
   return {
     contacts: [
-      { sanadCode: SUPPORT_NUMBER, name: "الدعم والسنترال SANAD", tier: "TIER_10_VIP", source: "system" }
+      {
+        sanadCode: SUPPORT_NUMBER,
+        name: "مركز الدعم والسنترال SANAD",
+        roleTitle: "المشترك المعتمد",
+        tier: "TIER_1_VIP_10",
+        rank: 1,
+        permanent: true,
+        source: "system_official"
+      }
     ],
     messages: [],
     challenges: {},
@@ -65,15 +153,30 @@ function loadStore() {
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
       if (parsed && typeof parsed === "object") {
+        const base = defaultStore();
+        const rawContacts = Array.isArray(parsed.contacts) && parsed.contacts.length
+          ? parsed.contacts
+          : base.contacts;
+
         store = {
-          ...defaultStore(),
+          ...base,
           ...parsed,
-          contacts: Array.isArray(parsed.contacts) && parsed.contacts.length
-            ? parsed.contacts
-            : defaultStore().contacts,
+          contacts: rawContacts.map((c) => {
+            const code = clean88(c.sanadCode || "");
+            const tier = normalizeTier(c.tier || inferTierFromNumber(code));
+            const cfg = TIER_CONFIG[tier];
+            return {
+              ...c,
+              sanadCode: code || SUPPORT_NUMBER,
+              tier,
+              rank: cfg.rank,
+              permanent: true
+            };
+          }),
           messages: Array.isArray(parsed.messages) ? parsed.messages.slice(-500) : [],
           challenges: parsed.challenges && typeof parsed.challenges === "object" ? parsed.challenges : {},
-          aiHistories: parsed.aiHistories && typeof parsed.aiHistories === "object" ? parsed.aiHistories : {}
+          aiHistories: parsed.aiHistories && typeof parsed.aiHistories === "object" ? parsed.aiHistories : {},
+          radio: parsed.radio && typeof parsed.radio === "object" ? { ...base.radio, ...parsed.radio } : base.radio
         };
       }
     }
@@ -91,49 +194,104 @@ function saveStore() {
   }
 }
 
-function ensureUnique88(preferredCode, tier = "TIER_2_5") {
+function issueSanadNumber(preferredCode, tierInput = "TIER_5_1") {
+  const tier = normalizeTier(tierInput);
+  const cfg = TIER_CONFIG[tier];
   const used = new Set(store.contacts.map((c) => clean88(c.sanadCode)));
   used.add(SUPPORT_NUMBER);
 
   let candidate = clean88(preferredCode);
-  if (isValid88(candidate) && !used.has(candidate)) {
-    return candidate;
+  if (isValid88(candidate) && candidate.startsWith(cfg.prefix) && !used.has(candidate)) {
+    return { code: candidate, tier, cfg };
   }
 
-  for (let i = 0; i < 50; i += 1) {
-    if (tier === "TIER_10_VIP") {
-      const d = String(Math.floor(10 + Math.random() * 89));
-      candidate = `8888${d}${d}`;
-    } else if (tier === "TIER_5") {
-      candidate = `888${String(Math.floor(100 + Math.random() * 899))}`;
+  for (let i = 0; i < 80; i += 1) {
+    if (tier === "TIER_1_VIP_10") {
+      const rnd = String(Math.floor(1000 + Math.random() * 8999));
+      candidate = `8888${rnd}`;
     } else {
-      candidate = `88${String(Math.floor(100000 + Math.random() * 899999))}`;
+      const rnd = String(Math.floor(10000 + Math.random() * 89999));
+      candidate = `${cfg.prefix}${rnd}`;
     }
-    if (isValid88(candidate) && !used.has(candidate)) return candidate;
+    if (isValid88(candidate) && !used.has(candidate)) {
+      return { code: candidate, tier, cfg };
+    }
   }
-  return `88${Date.now().toString().slice(-8)}`;
+
+  const fallbackTail = Date.now().toString().slice(-6);
+  candidate = `${cfg.prefix}${fallbackTail}`;
+  return { code: candidate, tier, cfg };
 }
 
-// دوال الذكاء الاصطناعي (AI Engine)
+async function sendEmailOtp({ toEmail, code, sanadId }) {
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+    return {
+      sent: false,
+      reason: "smtp_not_configured",
+      message: "إعدادات البريد الصادر (SMTP) غير مهيأة على الخادم بعد. تم توليد رمز التحقق للمعاينة فقط."
+    };
+  }
+
+  if (!nodemailer) {
+    return {
+      sent: false,
+      reason: "nodemailer_missing",
+      message: "حزمة nodemailer غير مثبتة على الخادم لإرسال رسائل البريد الإلكتروني."
+    };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: SMTP_HOST,
+      port: SMTP_PORT,
+      secure: SMTP_SECURE,
+      auth: {
+        user: SMTP_USER,
+        pass: SMTP_PASS
+      }
+    });
+
+    const subject = "رمز تفعيل رقم سَنَد (SANAD)";
+    const text = `المشترك الكريم،\n\nرمز التحقق الخاص بتفعيل حسابك ورقم سَنَد الخاص بك هو: ${code}\nصالح لمدة 10 دقائق.\n\nمنظومة سَنَد الرقمية (SANAD)`;
+
+    await transporter.sendMail({
+      from: SMTP_FROM,
+      to: toEmail,
+      subject,
+      text
+    });
+
+    return { sent: true, reason: "smtp_delivered", message: "تم إرسال رمز التفعيل إلى البريد الإلكتروني بنجاح." };
+  } catch (err) {
+    console.error("SMTP send error:", err.message);
+    return {
+      sent: false,
+      reason: "smtp_error",
+      message: `تعذر إرسال البريد الإلكتروني عبر الخادم: ${err.message}`
+    };
+  }
+}
+
+// دوال الذكاء الاصطناعي
 function buildSystemPrompt(mode = "chat", lang = "ar", sanadId = "") {
   const langRule = lang === "en"
-    ? "Reply clearly in English unless the user writes in Arabic."
-    : "أجب بلغة عربية واضحة ومباشرة ومهنية، واحتفظ بالمصطلحات التقنية بدقة.";
+    ? "Reply clearly in English using formal commercial terminology for SANAD subscribers."
+    : "أجب بلغة عربية فصحى واضحة ومهنية بصيغة تجارية رسمية للمشترك، واحتفظ بالمصطلحات التقنية بدقة.";
 
   const identityNote = sanadId
-    ? `المستخدم الحالي يحمل رقم سَنَد: ${sanadId}.`
-    : "المستخدم يتصفح منظومة سَنَد.";
+    ? `رقم سَنَد الخاص بالمشترك الحالي: ${sanadId}.`
+    : "المشترك يستخدم بوابة سَنَد الرقمية.";
 
   if (mode === "summarize") {
-    return `أنت مساعد ذكي داخل منظومة سَنَد الرقمية (SANAD). مهمتك تلخيص النصوص أو المحادثات بدقة وبنقاط مختصرة وواضحة دون إضافة معلومات غير موجودة. ${identityNote} ${langRule}`;
+    return `أنت مساعد ذكي رسمي داخل منظومة سَنَد الرقمية (SANAD). لخّص المحتوى بدقة وبنقاط مختصرة واضحة. ${identityNote} ${langRule}`;
   }
   if (mode === "draft") {
-    return `أنت مساعد صياغة ذكي داخل منظومة سَنَد الرقمية (SANAD). مهمتك صياغة رسائل وإعلانات وردود منظمة وواضحة بحسب المطلوب. ${identityNote} ${langRule}`;
+    return `أنت مساعد صياغة تجارية رسمية داخل منظومة سَنَد الرقمية (SANAD). صِغ رسائل وإعلانات بصيغة رسمية واضحة للمشتركين. ${identityNote} ${langRule}`;
   }
   if (mode === "smart_reply") {
-    return `أنت مساعد ردود ذكية داخل منظومة سَنَد الرقمية (SANAD). اقترح ردوداً عملية ومناسبة للرسالة أو السياق المعطى. ${identityNote} ${langRule}`;
+    return `أنت مساعد ردود ذكية داخل منظومة سَنَد الرقمية (SANAD). اقترح ردوداً مهنية ومناسبة. ${identityNote} ${langRule}`;
   }
-  return `أنت المساعد الذكي الرسمي لمنظومة سَنَد الرقمية (SANAD) — منصة التواصل والبطاقات الرقمية 88، الغرف المغلقة، والمكالمات الصوتية والمرئية. ساعد المستخدم بإجابات دقيقة وعملية. ${identityNote} ${langRule}`;
+  return `أنت المساعد الذكي الرسمي لمنظومة سَنَد الرقمية (SANAD) لإصدار أرقام سَنَد (الدرجة 1 VIP 8888، الدرجة 2 885، الدرجة 3 883، الدرجة 4 882، الدرجة 5 881) وإدارة خدمات المشتركين. ${identityNote} ${langRule}`;
 }
 
 function buildLocalFallbackReply(prompt, mode = "chat", lang = "ar") {
@@ -141,31 +299,24 @@ function buildLocalFallbackReply(prompt, mode = "chat", lang = "ar") {
   const lines = clean.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
   if (mode === "summarize") {
-    const keyPoints = lines.slice(0, 5).map((l, idx) => `${idx + 1}. ${l.slice(0, 140)}`);
-    if (lang === "en") {
-      return `Summary (local mode):\n${keyPoints.join("\n") || clean.slice(0, 240)}`;
-    }
-    return `ملخص سريع (الوضع المحلي — فعّل LLM_API_KEY للتحليل العميق):\n${keyPoints.join("\n") || clean.slice(0, 240)}`;
+    const pts = lines.slice(0, 5).map((l, i) => `${i + 1}. ${l.slice(0, 140)}`);
+    return lang === "en"
+      ? `Summary:\n${pts.join("\n") || clean.slice(0, 240)}`
+      : `ملخص النقاط:\n${pts.join("\n") || clean.slice(0, 240)}`;
   }
-
   if (mode === "draft") {
-    if (lang === "en") {
-      return `Draft message:\n${clean}\n\n— Sent via SANAD`;
-    }
-    return `مسودة مقترحة:\n${clean}\n\n— منظومة سَنَد (SANAD)`;
+    return lang === "en"
+      ? `Formal Draft:\n${clean}\n\nSANAD Digital System`
+      : `مسودة رسمية للمشترك:\n${clean}\n\nمنظومة سَنَد الرقمية (SANAD)`;
   }
-
   if (mode === "smart_reply") {
-    if (lang === "en") {
-      return `Suggested replies:\n1) Got it, thank you.\n2) Let's review this and follow up shortly.\n3) Please share more details.`;
-    }
-    return `ردود مقترحة:\n1) تم الاستلام، يعطيك العافية.\n2) واضح، سنراجع التفاصيل ونتابع معك قريباً.\n3) يرجى تزويدي بتفاصيل إضافية لإتمام اللازم.`;
+    return lang === "en"
+      ? `Suggested Replies:\n1) Confirmed, thank you.\n2) We are reviewing your request.\n3) Please provide additional details.`
+      : `ردود مقترحة:\n1) تم الاستلام والتأكيد، نشكركم.\n2) جاري مراجعة الطلب ومتابعته معكم.\n3) نأمل تزويدنا بالتفاصيل الإضافية لإتمام الإجراء.`;
   }
-
-  if (lang === "en") {
-    return `SANAD AI received: "${clean.slice(0, 240)}". Connect LLM_API_URL and LLM_API_KEY on the server for full cloud AI responses.`;
-  }
-  return `مساعد سَنَد الذكي استلم طلبك: "${clean.slice(0, 240)}".\nللحصول على ردود نموذج ذكاء اصطناعي سحابي متكامل، اضبط متغيري البيئة LLM_API_URL وLLM_API_KEY في إعدادات الخادم.`;
+  return lang === "en"
+    ? `SANAD AI received: "${clean.slice(0, 220)}". Configure LLM_API_URL and LLM_API_KEY for full cloud AI.`
+    : `مساعد سَنَد الذكي استلم طلبك: "${clean.slice(0, 220)}". لربط نموذج ذكاء اصطناعي خارجي كامل، اضبط LLM_API_URL وLLM_API_KEY على الخادم.`;
 }
 
 async function callExternalLlm({ prompt, mode, lang, sanadId, history }) {
@@ -184,18 +335,10 @@ async function callExternalLlm({ prompt, mode, lang, sanadId, history }) {
         }))
     : [];
 
-  const userContent = mode === "summarize"
-    ? `لخّص النص التالي بدقة:\n\n${prompt}`
-    : mode === "draft"
-      ? `صِغ رسالة واضحة بناءً على هذا الطلب:\n\n${prompt}`
-      : mode === "smart_reply"
-        ? `اقترح 3 ردود مناسبة ومختصرة لهذا المحتوى:\n\n${prompt}`
-        : prompt;
-
   const messages = [
     { role: "system", content: systemPrompt },
     ...safeHistory,
-    { role: "user", content: String(userContent).slice(0, 4000) }
+    { role: "user", content: String(prompt).slice(0, 4000) }
   ];
 
   try {
@@ -208,15 +351,13 @@ async function callExternalLlm({ prompt, mode, lang, sanadId, history }) {
       body: JSON.stringify({
         model: LLM_MODEL,
         messages,
-        temperature: 0.4,
+        temperature: 0.35,
         max_tokens: 900
       }),
       signal: AbortSignal.timeout(LLM_TIMEOUT_MS)
     });
 
     if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      console.error("LLM API HTTP error:", res.status, errBody.slice(0, 200));
       return { text: buildLocalFallbackReply(prompt, mode, lang), provider: "local_fallback" };
     }
 
@@ -226,8 +367,7 @@ async function callExternalLlm({ prompt, mode, lang, sanadId, history }) {
       return { text: content.trim(), provider: LLM_MODEL };
     }
     return { text: buildLocalFallbackReply(prompt, mode, lang), provider: "local_fallback" };
-  } catch (err) {
-    console.error("LLM request failed:", err.message);
+  } catch (_) {
     return { text: buildLocalFallbackReply(prompt, mode, lang), provider: "local_fallback" };
   }
 }
@@ -310,8 +450,22 @@ app.get("/health", (req, res) => {
     ok: true,
     service: "SANAD",
     aiConfigured: Boolean(LLM_API_KEY && LLM_API_URL),
+    smtpConfigured: Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS),
+    tiers: TIER_CONFIG,
     time: new Date().toISOString()
   });
+});
+
+app.get("/api/tiers", (req, res) => {
+  res.json({ ok: true, tiers: TIER_CONFIG });
+});
+
+// تصفير نظيف ومضبوط للمنظومة عند الطلب
+app.post("/api/system/reset", (req, res) => {
+  store = defaultStore();
+  saveStore();
+  broadcastWs({ type: "system_reset" });
+  res.json({ ok: true, message: "تمت إعادة تهيئة بيانات منظومة سَنَد بنجاح." });
 });
 
 app.get("/api/state", (req, res) => {
@@ -331,33 +485,48 @@ app.get("/api/state", (req, res) => {
 });
 
 app.get("/api/contacts", (req, res) => {
-  res.json({ ok: true, contacts: store.contacts });
+  const ownerId = clean88(req.query.ownerId || req.query.sanadId || "");
+  const list = ownerId
+    ? store.contacts.filter((c) => {
+        const code = clean88(c.sanadCode);
+        return code === SUPPORT_NUMBER || code === ownerId || clean88(c.ownerId) === ownerId;
+      })
+    : store.contacts;
+
+  res.json({ ok: true, contacts: list });
 });
 
 app.post("/api/contacts/verify", (req, res) => {
   const code = clean88(req.body?.sanadCode || "");
   if (!isValid88(code)) {
-    return res.status(400).json({ ok: false, verified: false, error: "Invalid 88 number" });
+    return res.status(400).json({ ok: false, verified: false, error: "رقم سَنَد غير صالح" });
   }
   const found = store.contacts.find((c) => clean88(c.sanadCode) === code);
   res.json({ ok: true, verified: Boolean(found), contact: found || null });
 });
 
+// إصدار وتخصيص رقم سَنَد وفق الدرجة وحفظه بشكل دائم
 app.post("/api/contacts/upsert", (req, res) => {
   const body = req.body || {};
-  const tier = String(body.tier || "TIER_2_5");
-  const code = ensureUnique88(body.sanadCode, tier);
-  const name = String(body.name || code).trim() || code;
+  const { code, tier, cfg } = issueSanadNumber(body.sanadCode, body.tier);
+  const name = String(body.name || "").trim() || `المشترك (${code})`;
 
   const existingIdx = store.contacts.findIndex((c) => clean88(c.sanadCode) === code);
   const contactObj = {
     sanadCode: code,
     name,
+    roleTitle: "المشترك",
     country: String(body.country || "YE").trim().toUpperCase(),
     email: String(body.email || "").trim(),
     phone: clean88(body.phone || ""),
+    ownerId: clean88(body.ownerId || code),
     tier,
-    source: String(body.source || "sanad_88"),
+    rank: cfg.rank,
+    priceUsd: cfg.priceUsd,
+    prefix: cfg.prefix,
+    permanent: true,
+    verified: Boolean(body.verified),
+    source: String(body.source || "sanad_official_issue"),
     updatedAt: new Date().toISOString()
   };
 
@@ -368,18 +537,18 @@ app.post("/api/contacts/upsert", (req, res) => {
   }
   saveStore();
   broadcastWs({ type: "contact_updated", contact: contactObj });
-  res.json({ ok: true, contact: contactObj });
+  res.json({ ok: true, contact: contactObj, tierInfo: cfg });
 });
 
-app.post("/api/otp/request", (req, res) => {
+app.post("/api/otp/request", async (req, res) => {
   const body = req.body || {};
   const channel = body.channel === "phone" ? "phone" : "email";
   const target = channel === "phone"
     ? clean88(body.phone || "")
-    : String(body.email || "").trim();
+    : String(body.email || "").trim().toLowerCase();
 
   if (!target) {
-    return res.status(400).json({ ok: false, error: "Missing OTP target" });
+    return res.status(400).json({ ok: false, error: "يرجى إدخال البريد الإلكتروني أو رقم الجوال" });
   }
 
   const challengeId = "otp_" + crypto.randomBytes(6).toString("hex");
@@ -392,10 +561,20 @@ app.post("/api/otp/request", (req, res) => {
   };
   saveStore();
 
+  let emailDelivery = null;
+  if (channel === "email") {
+    emailDelivery = await sendEmailOtp({
+      toEmail: target,
+      code,
+      sanadId: clean88(body.sanadId || "")
+    });
+  }
+
   const exposeDevCode = process.env.EXPOSE_DEV_OTP !== "false";
   res.json({
     ok: true,
-    delivered: true,
+    delivered: channel === "email" ? Boolean(emailDelivery?.sent) : true,
+    emailStatus: emailDelivery,
     challengeId,
     ...(exposeDevCode ? { devCode: code } : {})
   });
@@ -408,15 +587,15 @@ app.post("/api/otp/verify", (req, res) => {
   const channel = body.channel === "phone" ? "phone" : "email";
   const target = channel === "phone"
     ? clean88(body.phone || "")
-    : String(body.email || "").trim();
+    : String(body.email || "").trim().toLowerCase();
 
   const ch = store.challenges[challengeId];
   if (!ch || Date.now() > ch.expiresAt) {
-    return res.status(400).json({ ok: false, verified: false, error: "OTP expired or not found" });
+    return res.status(400).json({ ok: false, verified: false, error: "رمز التحقق منتهي الصلاحية أو غير موجود" });
   }
   const targetMatches = !target || ch.target === target;
   if (ch.code !== code || !targetMatches) {
-    return res.status(400).json({ ok: false, verified: false, error: "Invalid OTP code" });
+    return res.status(400).json({ ok: false, verified: false, error: "رمز التحقق غير صحيح" });
   }
 
   delete store.challenges[challengeId];
@@ -433,7 +612,7 @@ app.post("/api/messages/send", (req, res) => {
   const attachName = String(body.attachName || "");
 
   if (!text && !audioUrl && !attachName) {
-    return res.status(400).json({ ok: false, error: "Empty message" });
+    return res.status(400).json({ ok: false, error: "الرسالة فارغة" });
   }
 
   const record = {
@@ -466,7 +645,7 @@ app.post("/api/messages/send", (req, res) => {
 
 app.post("/api/messages/delete", (req, res) => {
   const messageId = String(req.body?.messageId || "");
-  if (!messageId) return res.status(400).json({ ok: false, error: "Missing messageId" });
+  if (!messageId) return res.status(400).json({ ok: false, error: "معرف الرسالة مفقود" });
   store.messages = store.messages.filter((m) => String(m.id) !== messageId);
   saveStore();
   broadcastWs({ type: "message_deleted", messageId });
@@ -499,19 +678,23 @@ app.post("/api/ai/chat", async (req, res) => {
   const body = req.body || {};
   const prompt = String(body.prompt || body.question || "").trim();
   if (!prompt) {
-    return res.status(400).json({ ok: false, error: "Empty prompt" });
+    return res.status(400).json({ ok: false, error: "النص المطلوب فارغ" });
   }
 
   const mode = ["chat", "summarize", "draft", "smart_reply"].includes(body.mode)
     ? body.mode
     : "chat";
   const lang = body.lang === "en" ? "en" : "ar";
-  const sanadId = clean88(body.sanadId || "") || "guest";
+  const sanadId = clean88(body.sanadId || "") || "subscriber_guest";
 
   if (body.clearHistory) {
     delete store.aiHistories[sanadId];
     saveStore();
-    return res.json({ ok: true, cleared: true, reply: lang === "en" ? "AI history cleared." : "تم مسح سجل المحادثة الذكية." });
+    return res.json({
+      ok: true,
+      cleared: true,
+      reply: lang === "en" ? "AI conversation history cleared." : "تم مسح سجل المحادثة الذكية للمشترك."
+    });
   }
 
   const prevStored = Array.isArray(store.aiHistories[sanadId]) ? store.aiHistories[sanadId] : [];
@@ -545,7 +728,7 @@ app.post("/api/ai/chat", async (req, res) => {
 });
 
 app.post("/api/ai/reset", (req, res) => {
-  const sanadId = clean88(req.body?.sanadId || "") || "guest";
+  const sanadId = clean88(req.body?.sanadId || "") || "subscriber_guest";
   delete store.aiHistories[sanadId];
   saveStore();
   res.json({ ok: true, sanadId });

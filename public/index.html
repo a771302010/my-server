@@ -157,6 +157,10 @@
       border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between;
       align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700;
     }
+    .ok-box {
+      background: var(--ok-soft); border: 1px solid var(--border); color: var(--ok);
+      border-radius: 12px; padding: 10px 12px; font-size: 12.5px; font-weight: 700; line-height: 1.5;
+    }
 
     .tier-card {
       background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 13px;
@@ -246,7 +250,7 @@
   <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v17_state";
+    const KEY = "sanad_v18_state";
     const SUPPORT_NUMBER = "88888888";
 
     const DEFAULT_API_ENDPOINTS = ["", "https://my-server-t0s5.onrender.com"];
@@ -266,31 +270,31 @@
 
     const TIERS = [
       {
-        key: "TIER_1_VIP_10", pfx: "8888", themeClass: "theme-vip",
+        key: "TIER_1_VIP_10", rank: 1, pfx: "8888", themeClass: "theme-vip",
         arName: "الدرجة الأولى — VIP (10$)", enName: "Tier 1 — VIP ($10)",
         arNote: "رقم مميز يبدأ بـ 8888 مع حفظ دائم وأولوية في الغرف والمكالمات.",
         enNote: "Distinguished 8888 prefix with permanent registry and call/room priority."
       },
       {
-        key: "TIER_2_5", pfx: "885", themeClass: "theme-t2",
+        key: "TIER_2_5", rank: 2, pfx: "885", themeClass: "theme-t2",
         arName: "الدرجة الثانية — باقة 5$", enName: "Tier 2 — $5 Plan",
         arNote: "رقم يبدأ بـ 885 مع حفظ دائم ضمن سجل المشترك.",
         enNote: "885 prefix with permanent subscriber registry."
       },
       {
-        key: "TIER_3_3", pfx: "883", themeClass: "theme-t3",
+        key: "TIER_3_3", rank: 3, pfx: "883", themeClass: "theme-t3",
         arName: "الدرجة الثالثة — باقة 3$", enName: "Tier 3 — $3 Plan",
         arNote: "رقم يبدأ بـ 883 للمحادثات والانضمام إلى الغرف والقنوات.",
         enNote: "883 prefix for chats, rooms, and channels."
       },
       {
-        key: "TIER_4_2", pfx: "882", themeClass: "theme-t4",
+        key: "TIER_4_2", rank: 4, pfx: "882", themeClass: "theme-t4",
         arName: "الدرجة الرابعة — باقة 2$", enName: "Tier 4 — $2 Plan",
         arNote: "رقم يبدأ بـ 882 للمراسلة والاتصال ضمن منظومة سَنَد.",
         enNote: "882 prefix for messaging and calling in SANAD."
       },
       {
-        key: "TIER_5_1", pfx: "881", themeClass: "theme-t5",
+        key: "TIER_5_1", rank: 5, pfx: "881", themeClass: "theme-t5",
         arName: "الدرجة الخامسة — باقة 1$", enName: "Tier 5 — $1 Plan",
         arNote: "رقم يبدأ بـ 881 للتفعيل الفوري والانضمام للمنظومة.",
         enNote: "881 prefix for immediate activation and system access."
@@ -331,6 +335,7 @@
       holderName: "",
       holderCountry: "YE",
       otpChannel: "email",
+      mobileSubChannel: "whatsapp",
       holderEmail: "",
       holderPhone: "",
       otpChallengeId: "",
@@ -338,8 +343,7 @@
       otpCodeInput: "",
       otpVerifiedTarget: false,
       otpStatusNote: "",
-      smtpWarningActive: false,
-      fallbackSessionCode: "",
+      otpNoteKind: "muted", // "muted" | "ok" | "warn"
       backupApiBase: "",
       turnUrl: "",
       turnUsername: "",
@@ -407,7 +411,11 @@
 
     function getActiveOtpContact() {
       if (S.otpChannel === "phone") return cleanSanadCode(S.holderPhone);
-      return String(S.holderEmail || "").trim();
+      return String(S.holderEmail || "").trim().toLowerCase();
+    }
+
+    function effectiveOtpChannel() {
+      return S.otpChannel === "phone" ? S.mobileSubChannel : "email";
     }
 
     function applyTheme() {
@@ -499,7 +507,8 @@
         localStorage.setItem(KEY, JSON.stringify({
           lang: S.lang, themeMode: S.themeMode, msgMode: S.msgMode, tier: S.tier,
           holderName: S.holderName, holderCountry: S.holderCountry,
-          otpChannel: S.otpChannel, holderEmail: S.holderEmail, holderPhone: S.holderPhone,
+          otpChannel: S.otpChannel, mobileSubChannel: S.mobileSubChannel,
+          holderEmail: S.holderEmail, holderPhone: S.holderPhone,
           otpVerifiedTarget: S.otpVerifiedTarget, otpSentToTarget: S.otpSentToTarget,
           backupApiBase: S.backupApiBase,
           turnUrl: S.turnUrl, turnUsername: S.turnUsername, turnCredential: S.turnCredential,
@@ -520,7 +529,7 @@
       try {
         let d = JSON.parse(localStorage.getItem(KEY) || "null");
         if (!d) {
-          for (const oldKey of ["sanad_v16_state", "sanad_v15_state", "sanad_v14_state"]) {
+          for (const oldKey of ["sanad_v17_state", "sanad_v16_state", "sanad_v15_state", "sanad_v14_state"]) {
             const legacy = JSON.parse(localStorage.getItem(oldKey) || "null");
             if (legacy && typeof legacy === "object") { d = legacy; break; }
           }
@@ -533,6 +542,7 @@
           if (d.holderName) S.holderName = String(d.holderName);
           if (d.holderCountry) S.holderCountry = String(d.holderCountry);
           if (d.otpChannel === "phone" || d.otpChannel === "email") S.otpChannel = d.otpChannel;
+          if (["whatsapp", "sms", "voice"].includes(d.mobileSubChannel)) S.mobileSubChannel = d.mobileSubChannel;
           if (d.holderEmail) S.holderEmail = String(d.holderEmail);
           if (d.holderPhone) S.holderPhone = String(d.holderPhone);
           if (typeof d.otpVerifiedTarget === "boolean") S.otpVerifiedTarget = d.otpVerifiedTarget;
@@ -588,7 +598,7 @@
         const url = `${base}${path}`;
         try {
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 8000);
+          const timer = setTimeout(() => ctrl.abort(), 9000);
           const res = await fetch(url, {
             ...options,
             headers: { "Content-Type": "application/json", ...(options.headers || {}) },
@@ -670,6 +680,12 @@
         </div>`;
     }
 
+    function otpNoteClass() {
+      if (S.otpNoteKind === "ok") return "ok-box";
+      if (S.otpNoteKind === "warn") return "warn-box";
+      return "muted";
+    }
+
     async function sendVerificationOtp() {
       const contact = getActiveOtpContact();
       if (S.otpChannel === "email") {
@@ -682,10 +698,11 @@
         }
       }
 
+      const reqChannel = effectiveOtpChannel();
       S.otpVerifiedTarget = false;
       S.otpSentToTarget = contact;
-      S.smtpWarningActive = false;
-      S.fallbackSessionCode = String(Math.floor(100000 + Math.random() * 900000));
+      S.otpChallengeId = "";
+      S.otpNoteKind = "muted";
       S.otpStatusNote = tr(
         `جاري إرسال رمز التحقق إلى ${contact}...`,
         `Sending verification code to ${contact}...`
@@ -693,41 +710,39 @@
       render();
 
       const res = await post("/api/otp/request", {
-        channel: S.otpChannel,
+        channel: reqChannel,
         email: S.otpChannel === "email" ? contact : "",
         phone: S.otpChannel === "phone" ? contact : "",
+        sanadId: S.activeNum || "",
         name: String(S.holderName || "").trim() || "SANAD Subscriber",
         tier: S.tier
       }, false);
 
       if (res && res.ok) {
-        S.otpChallengeId = String(res.challengeId || res.id || ("otp-" + Date.now()));
-        const emailSent = res.emailStatus ? Boolean(res.emailStatus.sent) : (S.otpChannel !== "email");
-        if (res.devCode) {
-          S.otpCodeInput = String(res.devCode);
-        }
-        if (S.otpChannel === "email" && !emailSent) {
-          S.smtpWarningActive = true;
-          S.otpStatusNote = tr(
-            `تنبيه: البريد الصادر (SMTP) غير مهيأ حالياً على الخادم، فلم يتم إرسال رسالة بريدية حقيقية إلى ${contact}${res.devCode ? ` (رمز التحقق المؤقت: ${res.devCode})` : ""}.`,
-            `Notice: Outgoing SMTP is not configured on the server, so no real email was sent to ${contact}${res.devCode ? ` (temp code: ${res.devCode})` : ""}.`
+        S.otpChallengeId = String(res.challengeId || res.id || "");
+        const stObj = res.deliveryStatus || res.emailStatus || null;
+        const delivered = Boolean(res.delivered || stObj?.sent);
+
+        if (delivered) {
+          S.otpNoteKind = "ok";
+          S.otpStatusNote = stObj?.message || tr(
+            `تم إرسال رمز التحقق بنجاح إلى ${contact}. أدخل الرمز ثم اضغط «تأكيد الرمز».`,
+            `Verification code sent to ${contact}. Enter it and tap Verify.`
           );
         } else {
-          S.smtpWarningActive = false;
-          S.otpStatusNote = tr(
-            `تم إرسال رمز التحقق إلى ${contact}. أدخل الرمز ثم اضغط «تأكيد الرمز».`,
-            `Verification code sent to ${contact}. Enter it and tap Verify.`
+          S.otpNoteKind = "warn";
+          S.otpStatusNote = stObj?.message || tr(
+            `تنبيه: خدمة الإرسال المباشر غير مهيأة بالكامل على الخادم حالياً لـ ${contact}.`,
+            `Notice: Direct delivery provider is not fully configured on the server for ${contact}.`
           );
         }
         save();
         render();
       } else {
-        S.otpChallengeId = "";
-        S.smtpWarningActive = true;
-        S.otpCodeInput = S.fallbackSessionCode;
+        S.otpNoteKind = "warn";
         S.otpStatusNote = tr(
-          `تنبيه: تعذر الوصول لبوابة الإرسال (أو SMTP غير مهيأ)؛ تم تجهيز رمز محلي مؤقت (${S.fallbackSessionCode}) لتأكيده.`,
-          `Notice: Mail/OTP gateway unreachable or SMTP unconfigured; temporary code (${S.fallbackSessionCode}) prepared.`
+          "تنبيه: تعذر الوصول إلى الخادم لإرسال رمز التحقق حالياً؛ تحقق من الاتصال وأعد المحاولة.",
+          "Notice: Unable to reach the server to send the verification code; check connection and retry."
         );
         render();
       }
@@ -739,37 +754,31 @@
       if (!contact || !code) {
         return tip(tr("أدخل وسيلة التواصل ورمز التحقق", "Enter contact and verification code"));
       }
-
-      if (S.otpChallengeId) {
-        const res = await post("/api/otp/verify", {
-          channel: S.otpChannel,
-          email: S.otpChannel === "email" ? contact : "",
-          phone: S.otpChannel === "phone" ? contact : "",
-          code,
-          challengeId: S.otpChallengeId
-        }, false);
-
-        if (res && res.ok && res.verified) {
-          S.otpVerifiedTarget = true;
-          S.otpSentToTarget = contact;
-          S.otpStatusNote = tr(`تم تأكيد رمز التحقق لـ ${contact} بنجاح.`, `Verified ${contact} successfully.`);
-          save();
-          render();
-          return tip(tr("تم تأكيد الرمز بنجاح", "Code verified"));
-        }
+      if (!S.otpChallengeId) {
+        return tip(tr("اضغط «إرسال رمز التحقق» أولاً", "Tap Send OTP first"));
       }
 
-      if (S.fallbackSessionCode && code === S.fallbackSessionCode) {
+      const res = await post("/api/otp/verify", {
+        challengeId: S.otpChallengeId,
+        channel: S.otpChannel,
+        email: S.otpChannel === "email" ? contact : "",
+        phone: S.otpChannel === "phone" ? contact : "",
+        code
+      }, false);
+
+      if (res && res.ok && res.verified) {
         S.otpVerifiedTarget = true;
         S.otpSentToTarget = contact;
-        S.otpStatusNote = tr(`تم اعتماد التحقق لـ ${contact}.`, `Verification approved for ${contact}.`);
+        S.otpNoteKind = "ok";
+        S.otpStatusNote = tr(`تم تأكيد رمز التحقق لـ ${contact} بنجاح.`, `Verified ${contact} successfully.`);
         save();
         render();
         return tip(tr("تم تأكيد الرمز بنجاح", "Code verified"));
       }
 
       S.otpVerifiedTarget = false;
-      S.otpStatusNote = tr("رمز التحقق غير صحيح أو منتهي الصلاحية.", "Invalid or expired code.");
+      S.otpNoteKind = "warn";
+      S.otpStatusNote = tr(res?.error || "رمز التحقق غير صحيح أو منتهي الصلاحية.", res?.error || "Invalid or expired code.");
       render();
       tip(tr("تعذر تأكيد الرمز", "Code verification failed"));
     }
@@ -808,6 +817,7 @@
         S.myNums.unshift({
           code: verifiedCode,
           tier: tObj.key,
+          rank: tObj.rank,
           tierName: tr(tObj.arName, tObj.enName),
           name: nameClean,
           country: countryClean,
@@ -1761,6 +1771,8 @@
 
     function renderAccountAndCardsBlock() {
       const isPhoneChan = S.otpChannel === "phone";
+      const orderedTiers = [...TIERS].sort((a, b) => a.rank - b.rank);
+
       return `
         <div class="box" style="display:flex;flex-direction:column;gap:8px;">
           <div class="row" style="justify-content:space-between;">
@@ -1789,7 +1801,7 @@
 
         <div class="box" style="display:flex;flex-direction:column;gap:8px;">
           <div class="row" style="justify-content:space-between;">
-            <strong>${esc(tr("إصدار رقم سَنَد جديد (88...)", "Issue New SANAD Number (88...)"))}</strong>
+            <strong>${esc(tr("ترتيب الدرجات والبطاقات وإصدار رقم سَنَد (88...)", "Ordered Tiers, Cards & SANAD Number Issuance (88...)"))}</strong>
             <button type="button" class="pri mini" onclick="S.cardModalOpen=!S.cardModalOpen;render();">${S.cardModalOpen ? esc(tr("إخفاء النموذج", "Hide Form")) : esc(tr("فتح النموذج", "Open Form"))}</button>
           </div>
           ${S.cardModalOpen ? `
@@ -1802,27 +1814,35 @@
                 <button type="button" class="${!isPhoneChan?"pri":"sec"} mini" onclick="S.otpChannel='email';S.otpVerifiedTarget=false;save();render();">${esc(tr("تحقق عبر البريد الإلكتروني", "Verify via Email"))}</button>
                 <button type="button" class="${isPhoneChan?"pri":"sec"} mini" onclick="S.otpChannel='phone';S.otpVerifiedTarget=false;save();render();">${esc(tr("تحقق عبر رقم الجوال", "Verify via Mobile"))}</button>
               </div>
-              <div class="row">
-                ${isPhoneChan
-                  ? `<input type="tel" value="${esc(S.holderPhone)}" oninput="S.holderPhone=cleanSanadCode(this.value);S.otpVerifiedTarget=(S.otpSentToTarget===cleanSanadCode(this.value) && S.otpVerifiedTarget);save();" placeholder="${esc(tr("رقم الجوال لاستلام رمز التحقق", "Mobile number for OTP"))}" style="flex:1;" />`
-                  : `<input type="email" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;S.otpVerifiedTarget=(S.otpSentToTarget===this.value.trim() && S.otpVerifiedTarget);save();" placeholder="${esc(tr("البريد الإلكتروني لاستلام رمز التحقق", "Email for verification code"))}" style="flex:1;" />`
-                }
-                <button type="button" class="sec" onclick="sendVerificationOtp()">${esc(tr("إرسال رمز التحقق", "Send OTP"))}</button>
-              </div>
+              ${isPhoneChan ? `
+                <div class="row">
+                  <select onchange="S.mobileSubChannel=this.value;save();" style="max-width:190px;">
+                    <option value="whatsapp" ${S.mobileSubChannel === "whatsapp" ? "selected" : ""}>${esc(tr("واتساب (WhatsApp)", "WhatsApp"))}</option>
+                    <option value="sms" ${S.mobileSubChannel === "sms" ? "selected" : ""}>${esc(tr("رسالة نصية (SMS)", "SMS"))}</option>
+                    <option value="voice" ${S.mobileSubChannel === "voice" ? "selected" : ""}>${esc(tr("اتصال صوتي (Voice)", "Voice Call"))}</option>
+                  </select>
+                  <input type="tel" value="${esc(S.holderPhone)}" oninput="S.holderPhone=cleanSanadCode(this.value);S.otpVerifiedTarget=(S.otpSentToTarget===cleanSanadCode(this.value) && S.otpVerifiedTarget);save();" placeholder="${esc(tr("رقم الجوال مع رمز الدولة", "Mobile with country code"))}" style="flex:1;" />
+                  <button type="button" class="sec" onclick="sendVerificationOtp()">${esc(tr("إرسال رمز التحقق", "Send OTP"))}</button>
+                </div>` : `
+                <div class="row">
+                  <input type="email" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;S.otpVerifiedTarget=(S.otpSentToTarget===this.value.trim().toLowerCase() && S.otpVerifiedTarget);save();" placeholder="${esc(tr("البريد الإلكتروني لاستلام رمز التحقق", "Email for verification code"))}" style="flex:1;" />
+                  <button type="button" class="sec" onclick="sendVerificationOtp()">${esc(tr("إرسال رمز التحقق", "Send OTP"))}</button>
+                </div>`}
               <div class="row">
                 <input type="text" value="${esc(S.otpCodeInput)}" oninput="S.otpCodeInput=this.value.trim();" placeholder="${esc(tr("أدخل رمز التحقق", "Enter OTP code"))}" style="flex:1;" />
                 <button type="button" class="sec" onclick="verifyOtpCode()">${S.otpVerifiedTarget ? "✓ " + esc(tr("مؤكّد", "Verified")) : esc(tr("تأكيد الرمز", "Verify"))}</button>
               </div>
-              ${S.otpStatusNote ? `<div class="${S.smtpWarningActive ? "warn-box" : "muted"}">${esc(S.otpStatusNote)}</div>` : ""}
+              ${S.otpStatusNote ? `<div class="${otpNoteClass()}">${esc(S.otpStatusNote)}</div>` : ""}
               <button type="button" class="pri" onclick="issueCardNumber()">${esc(tr("إصدار وحفظ رقم سَنَد للمشترك", "Issue & Save SANAD Number"))}</button>
             </div>
           ` : ""}
           <div class="list" style="max-height:none;">
-            ${TIERS.map((t) => {
+            ${orderedTiers.map((t) => {
               const sel = S.tier === t.key;
               return `
                 <div class="tier-card ${t.themeClass} ${sel ? "sel" : ""}" onclick="S.tier=${jsStr(t.key)};save();render();">
                   <div style="flex:1;">
+                    <span class="pill">#${t.rank}</span>
                     <strong>${esc(tr(t.arName, t.enName))}</strong>
                     <span class="pill">${esc(t.pfx)}</span>
                     <div class="muted">${esc(tr(t.arNote, t.enNote))}</div>

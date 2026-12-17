@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v20.3.0';
+const CACHE_NAME = 'sanad-ai-v20.4.0';
 const NETWORK_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './onboarding.html',
   './client.html',
   './admin.html',
+  './sanad-studio.html',
   './manifest.webmanifest',
   './manifest.json',
   './manifest-client.json',
@@ -84,9 +85,7 @@ async function precacheCoreAssets(cache) {
         if (isCacheableResponse(res)) {
           await cache.put(asset, res);
         }
-      } catch (_) {
-        // تجاهل الملف غير المتاح مؤقتاً حتى لا يتعطل التثبيت
-      }
+      } catch (_) {}
     })
   );
 }

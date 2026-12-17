@@ -213,6 +213,7 @@
     <div class="row">
       <button type="button" class="sec mini" id="acctBtn" title="حسابي وبطائقي">🪪 <span id="acctLabel">حسابي</span></button>
       <button type="button" class="sec mini" id="updIconBtn" title="مزامنة وتحديث">🔄<span class="upd-badge" id="updBadge">✓</span></button>
+      <a class="sec mini" href="/client.html" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--text);">📱 عميل SANAD</a>
       <button type="button" class="sec mini" id="shareBtn" title="مشاركة">↗</button>
       <button type="button" class="sec mini" id="langBtn">EN</button>
     </div>
@@ -224,7 +225,7 @@
   <input id="filePick" type="file" style="display:none;" />
 
   <script>
-    const KEY = "sanad_v15_state";
+    const KEY = "sanad_v16_state";
     const SUPPORT_NUMBER = "88888888";
 
     const DEFAULT_API_ENDPOINTS = ["", "https://my-server-t0s5.onrender.com"];
@@ -353,7 +354,7 @@
 
     const radioAudio = new Audio();
     radioAudio.loop = false;
-    radioAudio.preload = "auto";
+    radioAudio.preload = "none";
 
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -487,7 +488,7 @@
       try {
         let d = JSON.parse(localStorage.getItem(KEY) || "null");
         if (!d) {
-          for (const oldKey of ["sanad_v14_state", "sanad_v13_state", "sanad_v12_state"]) {
+          for (const oldKey of ["sanad_v15_state", "sanad_v14_state", "sanad_v13_state", "sanad_v12_state"]) {
             const legacy = JSON.parse(localStorage.getItem(oldKey) || "null");
             if (legacy && typeof legacy === "object") { d = legacy; break; }
           }
@@ -533,6 +534,9 @@
           if (d.lastUpdateAt) S.lastUpdateAt = String(d.lastUpdateAt);
         }
       } catch (_) {}
+
+      const qNum = cleanSanadCode(new URLSearchParams(location.search).get("num") || "");
+      if (isValid88Format(qNum) && !S.peer88) S.peer88 = qNum;
 
       S.myNums.forEach((n) => {
         if (isValid88Format(n.code)) S.serverVerified88.add(cleanSanadCode(n.code));
@@ -666,23 +670,32 @@
         tier: S.tier
       }, false);
 
-      if (res && res.ok && res.delivered !== false) {
+      if (res && res.ok) {
         S.otpChallengeId = String(res.challengeId || res.id || ("otp-" + Date.now()));
-        S.otpStatusNote = tr(
-          `تم إرسال الكود إلى ${contact}. أدخل الكود ثم اضغط «تأكيد الكود».`,
-          `Verification code sent to ${contact}. Enter it and tap 'Verify'.`
-        );
+        if (res.devCode) {
+          S.otpCodeInput = String(res.devCode);
+          S.otpStatusNote = tr(
+            `تم توليد كود التحقق (${res.devCode}) لـ ${contact}. اضغط «تأكيد الكود» للمتابعة.`,
+            `Verification code (${res.devCode}) issued for ${contact}. Tap Verify.`
+          );
+        } else {
+          S.otpStatusNote = tr(
+            `تم إرسال الكود إلى ${contact}. أدخل الكود ثم اضغط «تأكيد الكود».`,
+            `Verification code sent to ${contact}. Enter it and tap Verify.`
+          );
+        }
         save();
         render();
-        tip(tr(`تم إرسال الكود إلى ${contact}`, `Code sent to ${contact}`));
+        tip(tr(`تم تجهيز كود التحقق لـ ${contact}`, `OTP ready for ${contact}`));
       } else {
         S.otpChallengeId = "";
+        S.otpCodeInput = S.fallbackSessionCode;
         S.otpStatusNote = tr(
-          `خدمة البريد/الرسائل المباشرة غير مضبوطة على الخادم حالياً؛ استخدم كود التحقق (${S.fallbackSessionCode}) للمتابعة فوراً.`,
-          `Direct mail/SMS is not configured on server yet; use code (${S.fallbackSessionCode}) to proceed.`
+          `تعذر الوصول لبوابة الإرسال؛ تم تجهيز كود محلي (${S.fallbackSessionCode}) لتأكيده فوراً.`,
+          `Gateway unreachable; local code (${S.fallbackSessionCode}) prepared.`
         );
         render();
-        tip(tr("استخدم الكود الظاهر للمتابعة", "Use the displayed code to proceed"));
+        tip(tr("استخدم الكود الظاهر للمتابعة", "Use displayed code to continue"));
       }
     }
 
@@ -908,6 +921,9 @@
               S.msgs.push(mapServerMsg(m));
             }
           });
+          if (Array.isArray(st.onlineIds)) {
+            S.onlinePeers88 = new Set([SUPPORT_NUMBER, ...st.onlineIds.map(cleanSanadCode).filter(isValid88Format)]);
+          }
           if (st.radio) S.radio = normalizeRadio(st.radio);
           updatedFromServer = true;
         }
@@ -938,7 +954,7 @@
           roomId: S.activeClosedRoom,
           groupId: S.activeGroup,
           channelId: S.activeChannel,
-          platform: "web",
+          platform: "web_index",
           mode: S.presenceMode,
           ts: Date.now()
         }));
@@ -1513,7 +1529,6 @@
         if (trk?.url && radioAudio.getAttribute("data-track-id") !== trk.id) {
           radioAudio.setAttribute("data-track-id", trk.id);
           radioAudio.src = trk.url;
-          radioAudio.load();
         }
         if (S.radioOn && trk?.url) {
           radioAudio.play().catch(() => {});

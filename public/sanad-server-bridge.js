@@ -7,6 +7,13 @@ function attachSanadServerBridge() {
   let syncClient = null;
   let lifecycleBound = false;
 
+  function clean88Local(raw) {
+    return String(raw || '')
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+      .replace(/[^\d]/g, '');
+  }
+
   function safeLoadSession() {
     try {
       if (typeof Sync.loadSession === 'function') {
@@ -41,13 +48,25 @@ function attachSanadServerBridge() {
       .trim();
   }
 
+  function getActiveSanadId() {
+    const sess = safeLoadSession() || {};
+    const fromSess = clean88Local(sess.cardNumber || sess.cardDigits || sess.sanadCode || sess.sanadId || '');
+    if (fromSess) return fromSess;
+    try {
+      const stUser = globalThis.state && globalThis.state.user ? globalThis.state.user : null;
+      const fromState = clean88Local(stUser && (stUser.cardNumber || stUser.sanadCode || stUser.sanadId) || '');
+      if (fromState) return fromState;
+    } catch (_) {}
+    return '';
+  }
+
   function syncUiFromSession() {
     const sess = safeLoadSession();
     if (!sess) return null;
 
     const subscriberName = sess.subscriberName || sess.name || 'مشترك سند';
-    const cardNumber = String(sess.cardNumber || '');
-    const tier = sess.tier || 'TIER_1';
+    const cardNumber = clean88Local(sess.cardNumber || sess.sanadCode || '');
+    const tier = sess.tier || 'TIER_1_VIP_10';
     const activated = Boolean(sess.activated || cardNumber);
 
     try {
@@ -55,6 +74,7 @@ function attachSanadServerBridge() {
         globalThis.state.user = Object.assign({}, globalThis.state.user || {}, {
           name: subscriberName,
           cardNumber,
+          sanadCode: cardNumber,
           tier,
           activated
         });
@@ -76,17 +96,20 @@ function attachSanadServerBridge() {
   async function activateOnServer(payload) {
     const safePayload = payload && typeof payload === 'object' ? payload : {};
     try {
-      const primaryRes = await Sync.apiRequest('/api/onboarding/activate', {
-        method: 'POST',
-        body: safePayload
-      });
+      let res = null;
+      if (typeof Sync.apiRequest === 'function') {
+        const primaryRes = await Sync.apiRequest('/api/onboarding/activate', {
+          method: 'POST',
+          body: safePayload
+        });
 
-      const res = (primaryRes && (primaryRes.ok || primaryRes.status !== 404))
-        ? primaryRes
-        : await Sync.apiRequest('/api/auth/request-otp', {
-            method: 'POST',
-            body: safePayload
-          });
+        res = (primaryRes && (primaryRes.ok || primaryRes.status !== 404))
+          ? primaryRes
+          : await Sync.apiRequest('/api/otp/request', {
+              method: 'POST',
+              body: safePayload
+            });
+      }
 
       if (res && res.ok && res.card) {
         safeSaveSession({
@@ -94,32 +117,35 @@ function attachSanadServerBridge() {
           subscriberName: res.card.subscriberName || safePayload.subscriberName || 'مشترك سند',
           cardNumber: res.card.cardNumber || '',
           code: res.card.code || '',
-          tier: res.card.tier || safePayload.tier || 'TIER_1',
+          tier: res.card.tier || safePayload.tier || 'TIER_1_VIP_10',
           segment: res.card.segment || safePayload.segment || '',
           contact: res.card.contact || safePayload.contact || res.card.email || safePayload.email || ''
         });
         syncUiFromSession();
       }
 
-      return res;
+      return res || { ok: false, error: 'SYNC_API_UNAVAILABLE' };
     } catch (_) {
       return { ok: false, offline: true, error: 'NETWORK_UNAVAILABLE' };
     }
   }
 
   async function verifyCardOnServer(cardNumber, code) {
-    const cleanCard = String(cardNumber || '').trim();
+    const cleanCard = clean88Local(cardNumber);
     const cleanCode = normalizeOtpCode(code);
 
     try {
-      const res = await Sync.verifyCard(cleanCard, cleanCode);
+      const res = typeof Sync.verifyCard === 'function'
+        ? await Sync.verifyCard(cleanCard, cleanCode)
+        : { ok: false, error: 'VERIFY_UNAVAILABLE' };
+
       if (res && res.ok && res.card) {
         safeSaveSession({
           activated: true,
           subscriberName: res.card.subscriberName || 'مشترك سند',
           cardNumber: res.card.cardNumber || cleanCard,
           code: cleanCode,
-          tier: res.card.tier || 'TIER_1',
+          tier: res.card.tier || 'TIER_1_VIP_10',
           segment: res.card.segment || ''
         });
         syncUiFromSession();
@@ -133,19 +159,52 @@ function attachSanadServerBridge() {
   async function pushMessageToServer(msgObj) {
     const msg = msgObj && typeof msgObj === 'object' ? msgObj : {};
     const sess = safeLoadSession() || {};
+    const senderId = clean88Local(msg.senderId || sess.cardNumber || sess.cardDigits || '') || 'guest';
+    const recipientPhone = clean88Local(msg.recipientPhone || msg.to || msg.peer88 || '');
+    const audioUrl = msg.audioUrl || msg.audioDataUrl || '';
+    const attachName = msg.attachName || msg.attachmentName || '';
+    const attachmentDataUrl = msg.attachmentDataUrl || msg.attachmentUrl || '';
 
     try {
-      return await Sync.sendMessage({
-        threadId: msg.threadId || 'general',
-        senderId: msg.senderId || sess.cardNumber || sess.cardDigits || 'guest',
-        senderName: msg.senderName || sess.subscriberName || 'مشترك سند',
-        text: msg.text || '',
-        audioDataUrl: msg.audioDataUrl || '',
-        attachmentUrl: msg.attachmentUrl || '',
-        attachmentDataUrl: msg.attachmentDataUrl || '',
-        attachmentName: msg.attachmentName || '',
-        attachmentType: msg.attachmentType || ''
-      });
+      if (typeof Sync.sendMessage === 'function') {
+        return await Sync.sendMessage({
+          id: msg.id || '',
+          threadId: msg.threadId || 'direct',
+          roomCode: msg.roomCode || '',
+          senderId,
+          senderName: msg.senderName || sess.subscriberName || 'مشترك سند',
+          recipientPhone,
+          text: msg.text || '',
+          audioUrl,
+          audioDataUrl: audioUrl,
+          attachName,
+          attachmentName: attachName,
+          attachmentUrl: attachmentDataUrl,
+          attachmentDataUrl,
+          attachmentType: msg.attachmentType || ''
+        });
+      }
+
+      if (typeof Sync.apiRequest === 'function') {
+        return await Sync.apiRequest('/api/messages/send', {
+          method: 'POST',
+          body: {
+            id: msg.id || '',
+            threadId: msg.threadId || 'direct',
+            roomCode: msg.roomCode || '',
+            senderId,
+            senderName: msg.senderName || sess.subscriberName || 'مشترك سند',
+            recipientPhone,
+            text: msg.text || '',
+            audioUrl,
+            attachName,
+            attachmentDataUrl,
+            attachmentType: msg.attachmentType || ''
+          }
+        });
+      }
+
+      return { ok: false, error: 'SEND_API_UNAVAILABLE' };
     } catch (_) {
       return { ok: false, offline: true, error: 'NETWORK_UNAVAILABLE' };
     }
@@ -185,6 +244,14 @@ function attachSanadServerBridge() {
       if (typeof globalThis.handleServerMessageDeleted === 'function') {
         globalThis.handleServerMessageDeleted(ev);
       }
+    } else if (ev.type === 'contact_updated' && ev.contact) {
+      if (typeof globalThis.handleServerContactUpdated === 'function') {
+        globalThis.handleServerContactUpdated(ev.contact);
+      }
+    } else if (ev.type === 'radio_state' && ev.radio) {
+      if (typeof globalThis.handleServerRadioState === 'function') {
+        globalThis.handleServerRadioState(ev.radio);
+      }
     }
   }
 
@@ -196,8 +263,10 @@ function attachSanadServerBridge() {
       return null;
     }
 
+    const activeSanadId = getActiveSanadId();
     syncClient = Sync.createSanadSyncClient({
-      pollIntervalMs: 15000,
+      sanadId: activeSanadId,
+      pollIntervalMs: 10000,
       onEvent: dispatchBridgeEvent
     });
 
@@ -208,8 +277,15 @@ function attachSanadServerBridge() {
     if (!lifecycleBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       lifecycleBound = true;
       window.addEventListener('online', () => {
+        syncUiFromSession();
         if (syncClient && typeof syncClient.start === 'function') {
           try { syncClient.start(); } catch (_) {}
+        }
+      });
+      window.addEventListener('sanad:session-synced', () => {
+        const nextId = getActiveSanadId();
+        if (syncClient && typeof syncClient.setSanadId === 'function' && nextId) {
+          try { syncClient.setSanadId(nextId); } catch (_) {}
         }
       });
       window.addEventListener('pagehide', () => {
@@ -227,6 +303,7 @@ function attachSanadServerBridge() {
     pushMessageToServer,
     startRealtimeBridge,
     stopRealtimeBridge,
+    getActiveSanadId,
     client: () => syncClient
   };
 

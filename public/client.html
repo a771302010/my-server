@@ -429,7 +429,7 @@
 
     .media-frame {
       width: 100%;
-      max-height: 220px;
+      max-height: 240px;
       border-radius: 12px;
       background: #04090e;
       border: 1px solid rgba(45, 212, 191, 0.28);
@@ -700,6 +700,7 @@
           <span class="text-slate-400" data-i18n="activeCardBadgeLabel">البطاقة النشطة:</span>
           <strong id="activeCardNumberBadge" class="ltr text-teal-300 font-extrabold">88142910</strong>
           <span id="activeCardMetaBadge" class="text-cyan-300"></span>
+          <span id="onlinePeersBadge" class="text-[11px] text-emerald-300 ltr"></span>
         </div>
         <div class="flex items-center gap-1.5 flex-wrap">
           <button type="button" class="composer-quick-btn" id="copyActiveCardBtn" data-i18n="btnCopyCard">نسخ البطاقة</button>
@@ -1260,7 +1261,10 @@
         medBriefMsg: 'نشرة تخصصية موثّقة: يمكن للأطباء والمرضى استخدام مسارات SANAD AI لتنظيم الملاحظات الطبية وترجمتها وتبسيط التعليمات.',
         bizBriefMsg: 'نشرة الأسواق الموثّقة: متابعة دورية لمؤشرات الذهب والطاقة والعملات مع إشارات الصعود والهبوط دون إرهاق الخادم.',
         aiWelcome: 'أهلاً بك في SANAD AI: اختر مسار الأطباء أو المرضى أو الأعمال، أو اكتب أي نص لصياغته وترجمته.',
-        nowLabel: 'الآن'
+        nowLabel: 'الآن',
+        incomingCallPrefix: 'مكالمة واردة من',
+        callConnectedToast: 'تم ربط قناة المكالمة عبر السيرفر',
+        callEndedByPeerToast: 'تم إنهاء المكالمة من الطرف الآخر'
       };
 
       const BASE_EN = {
@@ -1453,7 +1457,10 @@
         medBriefMsg: 'Verified Briefing: Physicians and patients can use SANAD AI tracks to structure notes, translate terms, and organize care questions.',
         bizBriefMsg: 'Verified Markets Briefing: Periodic tracking for gold, energy, and currencies with directional indicators.',
         aiWelcome: 'Welcome to SANAD AI: select Physicians, Patients, or Executive track, or enter text to compose and translate.',
-        nowLabel: 'Now'
+        nowLabel: 'Now',
+        incomingCallPrefix: 'Incoming call from',
+        callConnectedToast: 'Call channel linked through SANAD server',
+        callEndedByPeerToast: 'Call ended by remote peer'
       };
 
       const I18N = {
@@ -1554,6 +1561,7 @@
       };
 
       let hubOnline = false;
+      let onlineSanadIds = [];
       let serverRadioTracks = [];
       let serverRadioActiveIndex = 0;
       let pendingAttachment = null;
@@ -1566,6 +1574,7 @@
       let callSec = 0;
       let wsSocket = null;
       let wsReconnectTimer = null;
+      let wsHeartbeatTimer = null;
       let radioSessionId = 0;
 
       let localMediaStream = null;
@@ -1573,6 +1582,7 @@
       let activeCallSessionId = '';
       let activeCallTarget = '';
       let activeCallKind = 'audio';
+      const pendingIceQueue = [];
 
       function pack() {
         return I18N[state.lang] || I18N.ar;
@@ -1612,6 +1622,17 @@
           .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
       }
 
+      function cleanDigitsId(raw) {
+        return toAsciiDigits(raw || '').replace(/\D/g, '').trim();
+      }
+
+      function renderOnlinePeersBadge() {
+        const el = document.getElementById('onlinePeersBadge');
+        if (!el) return;
+        const list = Array.isArray(onlineSanadIds) ? onlineSanadIds.filter(Boolean) : [];
+        el.textContent = list.length ? `ONLINE: ${list.join(', ')}` : '';
+      }
+
       function loadReservedNumbers() {
         const set = new Set(['88142910', '88887777']);
         state.accounts.forEach((a) => {
@@ -1644,7 +1665,7 @@
       function generate88CardNumber(tier) {
         const meta = TIER_META[tier] || TIER_META.T1;
         const prefix = meta.prefix;
-        const totalLen = prefix.length >= 4 ? 8 : 8;
+        const totalLen = 8;
         const needed = Math.max(1, totalLen - prefix.length);
         const reserved = loadReservedNumbers();
 
@@ -1680,7 +1701,7 @@
       }
 
       function normalize88Number(raw, fallbackTier = 'T1') {
-        const digits = toAsciiDigits(raw).replace(/\D/g, '');
+        const digits = cleanDigitsId(raw);
         const reserved = loadReservedNumbers();
         if (/^88\d{4,10}$/.test(digits)) {
           if (!reserved.has(digits)) {
@@ -1722,7 +1743,7 @@
 
       async function apiFetchJson(url, options = {}) {
         const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timeoutId = controller ? setTimeout(() => controller.abort(), 4500) : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 5000) : null;
         try {
           const res = await fetch(url, Object.assign({}, options, {
             signal: controller ? controller.signal : undefined,
@@ -1731,6 +1752,10 @@
           if (timeoutId) clearTimeout(timeoutId);
           const data = await res.json().catch(() => null);
           setHubStatus(true, typeof data?.latencyMs === 'number' ? data.latencyMs : null);
+          if (Array.isArray(data?.onlineSanadIds)) {
+            onlineSanadIds = data.onlineSanadIds.map(cleanDigitsId).filter(Boolean);
+            renderOnlinePeersBadge();
+          }
           return { ok: res.ok, status: res.status, data };
         } catch (_) {
           if (timeoutId) clearTimeout(timeoutId);
@@ -1749,15 +1774,56 @@
         }
       }
 
-      async function probeHubHealth() {
-        const res = await apiFetchJson('/api/health', { method: 'GET', headers: {} });
-        if (!res.ok) {
-          setHubStatus(false);
+      async function syncServerStateAndHealth() {
+        const acc = getActiveAccount();
+        const myId = cleanDigitsId(acc?.number || '');
+        const res = await apiFetchJson(`/api/state?sanadId=${encodeURIComponent(myId)}`, { method: 'GET', headers: {} });
+        if (!res.ok || !res.data) {
+          await apiFetchJson('/api/health', { method: 'GET', headers: {} });
           return;
         }
-        if (res.data && res.data.radio) {
+        if (res.data.radio) {
           applyServerRadioCatalog(res.data.radio);
           renderRadioAddon();
+        }
+        if (Array.isArray(res.data.messages) && res.data.messages.length) {
+          let added = false;
+          for (const m of res.data.messages) {
+            if (!m || !m.id) continue;
+            const idStr = String(m.id);
+            const senderClean = cleanDigitsId(m.senderId || m.from || '');
+            const isMine = Boolean(myId && senderClean && senderClean === myId);
+            const existing = state.messages.find((x) => String(x.id) === idStr);
+            if (existing) {
+              if (m.deletedForAll && !existing.deletedForAll) {
+                existing.deletedForAll = true;
+                existing.text = t('deletedAllPlaceholder');
+                existing.attachmentName = '';
+                existing.voiceDuration = '';
+                existing.voiceUrl = '';
+                added = true;
+              }
+            } else {
+              state.messages.push({
+                id: idStr,
+                peerId: isMine ? String(m.threadId || m.to || 'general') : (String(m.threadId || 'direct') === 'direct' ? (senderClean || 'general') : String(m.threadId || 'general')),
+                sender: String(m.senderName || senderClean || 'SANAD-HUB'),
+                mine: isMine,
+                verified: senderClean === '88888888' || senderClean === '8888',
+                delivery: isMine ? 'read' : 'read',
+                deletedForAll: Boolean(m.deletedForAll),
+                text: m.deletedForAll ? t('deletedAllPlaceholder') : String(m.text || ''),
+                attachmentName: m.deletedForAll ? '' : String(m.attachmentName || ''),
+                voiceUrl: m.deletedForAll ? '' : safeMediaUrl(m.audioDataUrl || m.audioUrl || ''),
+                time: m.time || new Date(m.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              });
+              added = true;
+            }
+          }
+          if (added) {
+            saveState();
+            renderMessages();
+          }
         }
       }
 
@@ -1819,7 +1885,7 @@
             state.profile = Object.assign({}, state.profile, saved.profile);
           }
           if (saved.otp && typeof saved.otp === 'object') {
-            state.otp = Object.assign({}, state.otp, saved.otp);
+            state.otp = Object.assign({}, saved.otp, saved.otp);
           }
           if (saved.issuedCardNumber) state.issuedCardNumber = String(saved.issuedCardNumber);
           if (Array.isArray(saved.accounts) && saved.accounts.length) {
@@ -1991,7 +2057,7 @@
 
       async function verifyAndIssueCard() {
         syncProfileFromInputs();
-        const enteredCode = toAsciiDigits(document.getElementById('verifyOtpCodeInp').value).replace(/\D/g, '');
+        const enteredCode = cleanDigitsId(document.getElementById('verifyOtpCodeInp').value);
         if (!state.otp.requested || !state.otp.code) {
           showToast(t('btnRequestOtp'));
           return;
@@ -2086,6 +2152,7 @@
 
       function renderAccountsSwitcher() {
         updateHeaderLine();
+        renderOnlinePeersBadge();
         const acc = getActiveAccount();
         const tm = TIER_META[acc.tier] || TIER_META.T1;
         const badgeNum = document.getElementById('activeCardNumberBadge');
@@ -2097,11 +2164,12 @@
         const bar = document.getElementById('accountsSwitcherBar');
         bar.innerHTML = state.accounts.map((a, idx) => {
           const m = TIER_META[a.tier] || TIER_META.T1;
+          const isOnlineNow = onlineSanadIds.includes(cleanDigitsId(a.number));
           return `
             <button type="button" class="chip ${idx === state.activeAccountIdx ? 'active' : ''}" data-acc-idx="${idx}">
               <span>${esc(getAccountDisplayName(a))}</span>
               <span class="ltr">(${esc(a.number)})</span>
-              <span class="text-[10.5px] opacity-80">${esc(m.price)}</span>
+              <span class="text-[10.5px] opacity-80">${esc(m.price)}${isOnlineNow ? ' • ●' : ''}</span>
             </button>
           `;
         }).join('');
@@ -2113,6 +2181,7 @@
             renderAccountsSwitcher();
             renderMessages();
             registerSocketIdentity();
+            syncServerStateAndHealth();
           });
         });
       }
@@ -2122,7 +2191,12 @@
       }
 
       function getPeerSub(p) {
-        return p.subKey ? t(p.subKey) : (p.sub || '');
+        const base = p.subKey ? t(p.subKey) : (p.sub || '');
+        const cleanId = cleanDigitsId(p.id);
+        if (cleanId && onlineSanadIds.includes(cleanId)) {
+          return `${base} • ${t('presOnline')}`;
+        }
+        return base;
       }
 
       function renderPeers() {
@@ -2245,7 +2319,8 @@
       }
 
       function triggerCallFromChat(kindCode) {
-        const rawTarget = /^88\d{4,10}$/.test(state.activePeerId) ? state.activePeerId : '88887777';
+        const cleanPeer = cleanDigitsId(state.activePeerId);
+        const rawTarget = /^88\d{4,10}$/.test(cleanPeer) ? cleanPeer : '88887777';
         document.getElementById('callTargetInp').value = rawTarget;
         document.getElementById('callTypeSel').value = kindCode;
         switchView('view-calls');
@@ -2430,7 +2505,7 @@
         let streamUrl = resolveActiveRadioUrl();
 
         if (!streamUrl) {
-          await probeHubHealth();
+          await syncServerStateAndHealth();
           if (!state.radioPlaying || currentSession !== radioSessionId) return;
           streamUrl = resolveActiveRadioUrl();
         }
@@ -2506,6 +2581,7 @@
           } catch (_) {}
           peerConnectionRef = null;
         }
+        pendingIceQueue.length = 0;
         const stage = document.getElementById('webrtcMediaStage');
         const localVid = document.getElementById('localCallVideo');
         const remoteVid = document.getElementById('remoteCallVideo');
@@ -2514,34 +2590,83 @@
         if (stage) stage.classList.add('hidden');
       }
 
+      async function flushPendingIceCandidates(pc) {
+        if (!pc || !pc.remoteDescription) return;
+        while (pendingIceQueue.length) {
+          const cand = pendingIceQueue.shift();
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(cand));
+          } catch (_) {}
+        }
+      }
+
+      function sendSignalingPayload(payload) {
+        const acc = getActiveAccount();
+        const enriched = Object.assign({
+          from: cleanDigitsId(acc?.number || 'guest'),
+          roomId: activeCallSessionId || 'SANAD-MAIN',
+          sessionId: activeCallSessionId || 'SANAD-MAIN'
+        }, payload);
+
+        if (wsSocket && wsSocket.readyState === WebSocket.OPEN) {
+          try {
+            wsSocket.send(JSON.stringify(enriched));
+            return true;
+          } catch (_) {}
+        }
+
+        apiFetchJson('/api/calls/signal', {
+          method: 'POST',
+          body: JSON.stringify(enriched)
+        });
+        return false;
+      }
+
       async function setupPeerConnection(sessionId, target, kindCode, isCaller) {
         if (typeof RTCPeerConnection === 'undefined') return null;
+
+        if (peerConnectionRef) {
+          try { peerConnectionRef.close(); } catch (_) {}
+          peerConnectionRef = null;
+        }
+
         const pc = new RTCPeerConnection({
-          iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
         });
         peerConnectionRef = pc;
 
         const remoteVid = document.getElementById('remoteCallVideo');
+        const stage = document.getElementById('webrtcMediaStage');
+
         pc.ontrack = (ev) => {
+          if (stage) stage.classList.remove('hidden');
           if (remoteVid && ev.streams && ev.streams[0]) {
             remoteVid.srcObject = ev.streams[0];
+            remoteVid.play().catch(() => {});
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          const st = pc.connectionState;
+          if (st === 'connected') {
+            document.getElementById('callStatusBox').textContent = `${t('callConnectedToast')} • ${target}`;
           }
         };
 
         pc.onicecandidate = (ev) => {
           if (!ev.candidate) return;
-          const acc = getActiveAccount();
-          if (wsSocket && wsSocket.readyState === WebSocket.OPEN) {
-            wsSocket.send(JSON.stringify({
-              type: 'ice_candidate',
-              from: acc ? acc.number : 'guest',
-              to: target,
-              roomId: sessionId,
-              candidate: ev.candidate
-            }));
-          }
+          sendSignalingPayload({
+            type: 'ice_candidate',
+            to: cleanDigitsId(target || ''),
+            roomId: sessionId,
+            candidate: ev.candidate
+          });
         };
 
+        let gotStream = false;
         if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
           try {
             const stream = await navigator.mediaDevices.getUserMedia({
@@ -2549,11 +2674,33 @@
               video: kindCode === 'video'
             });
             localMediaStream = stream;
-            const stage = document.getElementById('webrtcMediaStage');
+            gotStream = true;
             const localVid = document.getElementById('localCallVideo');
             if (stage) stage.classList.remove('hidden');
-            if (localVid) localVid.srcObject = stream;
+            if (localVid) {
+              localVid.srcObject = stream;
+              localVid.play().catch(() => {});
+            }
             stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+          } catch (_) {
+            if (kindCode === 'video') {
+              try {
+                const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                localMediaStream = audioOnly;
+                gotStream = true;
+                if (stage) stage.classList.remove('hidden');
+                audioOnly.getTracks().forEach((track) => pc.addTrack(track, audioOnly));
+              } catch (_) {}
+            }
+          }
+        }
+
+        if (!gotStream) {
+          try {
+            pc.addTransceiver('audio', { direction: 'recvonly' });
+            if (kindCode === 'video') {
+              pc.addTransceiver('video', { direction: 'recvonly' });
+            }
           } catch (_) {}
         }
 
@@ -2562,14 +2709,22 @@
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
             const acc = getActiveAccount();
+            const cleanTarget = cleanDigitsId(target || '');
+            sendSignalingPayload({
+              type: 'webrtc_offer',
+              to: cleanTarget,
+              roomId: sessionId,
+              callKind: kindCode,
+              sdp: pc.localDescription
+            });
             await apiFetchJson('/api/calls/signal', {
               method: 'POST',
               body: JSON.stringify({
                 action: 'start',
                 mode: 'direct',
                 callKind: kindCode,
-                from: acc ? acc.number : 'guest',
-                to: target,
+                from: cleanDigitsId(acc?.number || 'guest'),
+                to: cleanTarget,
                 sessionId,
                 sdp: pc.localDescription
               })
@@ -2587,8 +2742,18 @@
         document.getElementById('callTimerBadge').textContent = '00:00';
       }
 
+      function startCallTimerIfStopped() {
+        if (callTimerId) return;
+        callTimerId = setInterval(() => {
+          callSec += 1;
+          const m = String(Math.floor(callSec / 60)).padStart(2, '0');
+          const s = String(callSec % 60).padStart(2, '0');
+          document.getElementById('callTimerBadge').textContent = `${m}:${s}`;
+        }, 1000);
+      }
+
       async function startCallSession() {
-        const rawInp = (document.getElementById('callTargetInp').value || '').trim();
+        const rawInp = cleanDigitsId(document.getElementById('callTargetInp').value || '');
         const target = rawInp || '88887777';
         const kindCode = document.getElementById('callTypeSel').value;
         const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
@@ -2599,12 +2764,7 @@
         activeCallKind = kindCode;
         activeCallSessionId = `call-${Date.now()}`;
 
-        callTimerId = setInterval(() => {
-          callSec += 1;
-          const m = String(Math.floor(callSec / 60)).padStart(2, '0');
-          const s = String(callSec % 60).padStart(2, '0');
-          document.getElementById('callTimerBadge').textContent = `${m}:${s}`;
-        }, 1000);
+        startCallTimerIfStopped();
 
         state.calls.unshift(`${kindLabel} -> ${target} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`);
         saveState();
@@ -2612,6 +2772,75 @@
         renderCallsHistory();
 
         await setupPeerConnection(activeCallSessionId, target, kindCode, true);
+      }
+
+      async function handleIncomingCallSignal(payload) {
+        const sig = payload.signal && typeof payload.signal === 'object' ? payload.signal : payload;
+        const myNum = cleanDigitsId(getActiveAccount()?.number || '');
+        const senderNum = cleanDigitsId(sig.from || payload.from || '');
+        const targetNum = cleanDigitsId(sig.to || payload.to || '');
+
+        if (senderNum && myNum && senderNum === myNum) return;
+        if (targetNum && myNum && targetNum !== myNum) return;
+
+        const action = String(sig.action || '').toLowerCase();
+        const type = String(payload.type || '').toLowerCase();
+
+        if (action === 'end' || type === 'call_end' || type === 'call_reject') {
+          resetCallTimer();
+          cleanupMediaCall();
+          activeCallSessionId = '';
+          activeCallTarget = '';
+          document.getElementById('callStatusBox').textContent = t('callReady');
+          showToast(t('callEndedByPeerToast'));
+          return;
+        }
+
+        const kindCode = sig.callKind || activeCallKind || 'audio';
+        const sessionId = sig.sessionId || payload.roomId || activeCallSessionId || `call-${Date.now()}`;
+
+        if (!activeCallSessionId) {
+          activeCallSessionId = sessionId;
+          activeCallTarget = senderNum || '88887777';
+          activeCallKind = kindCode;
+          document.getElementById('callTargetInp').value = activeCallTarget;
+          document.getElementById('callTypeSel').value = kindCode;
+          startCallTimerIfStopped();
+          const kindLabel = kindCode === 'video' ? t('callOptVideo') : (kindCode === 'voip' ? t('callOptVoip') : t('callOptAudio'));
+          document.getElementById('callStatusBox').textContent = `${t('incomingCallPrefix')} ${activeCallTarget} • ${kindLabel}`;
+          showToast(`${t('incomingCallPrefix')} ${activeCallTarget}`);
+        }
+
+        const remoteSdp = sig.sdp || payload.sdp;
+        if (type === 'webrtc_offer' || (remoteSdp && remoteSdp.type === 'offer')) {
+          const pc = peerConnectionRef || await setupPeerConnection(sessionId, senderNum, kindCode, false);
+          if (pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(remoteSdp));
+            await flushPendingIceCandidates(pc);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendSignalingPayload({
+              type: 'webrtc_answer',
+              to: senderNum,
+              roomId: sessionId,
+              sdp: pc.localDescription
+            });
+          }
+        } else if (type === 'webrtc_answer' || (remoteSdp && remoteSdp.type === 'answer')) {
+          if (peerConnectionRef) {
+            await peerConnectionRef.setRemoteDescription(new RTCSessionDescription(remoteSdp));
+            await flushPendingIceCandidates(peerConnectionRef);
+          }
+        } else if (type === 'ice_candidate' || type === 'webrtc_ice' || sig.candidate || payload.candidate) {
+          const cand = sig.candidate || payload.candidate;
+          if (cand) {
+            if (peerConnectionRef && peerConnectionRef.remoteDescription) {
+              await peerConnectionRef.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+            } else {
+              pendingIceQueue.push(cand);
+            }
+          }
+        }
       }
 
       async function endCallSession() {
@@ -2626,13 +2855,18 @@
         document.getElementById('callStatusBox').textContent = t('callReady');
 
         if (prevSession) {
+          sendSignalingPayload({
+            type: 'call_end',
+            to: cleanDigitsId(prevTarget || ''),
+            roomId: prevSession
+          });
           await apiFetchJson('/api/calls/signal', {
             method: 'POST',
             body: JSON.stringify({
               action: 'end',
               mode: 'direct',
-              from: acc ? acc.number : 'guest',
-              to: prevTarget || 'SANAD',
+              from: cleanDigitsId(acc?.number || 'guest'),
+              to: cleanDigitsId(prevTarget || 'SANAD'),
               sessionId: prevSession
             })
           });
@@ -2867,6 +3101,7 @@
           state.presence = val;
           updateHeaderLine();
           saveState();
+          registerSocketIdentity();
           showToast(getPresenceLabel());
         }
       });
@@ -2897,7 +3132,8 @@
         const name = (document.getElementById('newGroupNameInp').value || '').trim();
         const mem = (document.getElementById('newGroupMembersInp').value || '').trim();
         if (!name) return;
-        const id = 'grp-' + Date.now();
+        const cleanMem = cleanDigitsId(mem);
+        const id = /^88\d{4,10}$/.test(cleanMem) ? cleanMem : ('grp-' + Date.now());
         state.peers.push({ id, title: name, sub: mem || '88...', verified: false });
         state.activePeerId = id;
         document.getElementById('newGroupNameInp').value = '';
@@ -3049,6 +3285,8 @@
         if (!text && !pendingAttachment && !pendingVoiceDuration) return;
         const acc = getActiveAccount();
         const targetPeer = state.activePeerId;
+        const cleanPeerDigits = cleanDigitsId(targetPeer);
+        const isDirectPeer = /^88\d{4,10}$/.test(cleanPeerDigits);
         const msgId = String(Date.now());
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const finalText = text || (pendingVoiceDuration ? t('voiceClipLabel') : pendingAttachment.name);
@@ -3086,7 +3324,8 @@
           method: 'POST',
           body: JSON.stringify({
             id: msgId,
-            threadId: targetPeer,
+            threadId: isDirectPeer ? 'direct' : targetPeer,
+            recipientPhone: isDirectPeer ? cleanPeerDigits : '',
             senderId: acc.number,
             senderName: `${getAccountDisplayName(acc)} (${acc.number})`,
             text: finalText,
@@ -3115,25 +3354,6 @@
             renderMessages();
           }
         }, 700);
-
-        setTimeout(() => {
-          const item = state.messages.find((m) => m.id === msgId);
-          if (item && !item.deletedForAll) {
-            item.delivery = 'read';
-            state.messages.push({
-              id: `${msgId}-sys`,
-              peerId: targetPeer,
-              senderKey: 'appTitle',
-              mine: false,
-              verified: true,
-              delivery: 'read',
-              text: `${t('systemAckPrefix')} [${acc.number}]`,
-              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            });
-            saveState();
-            renderMessages();
-          }
-        }, 1700);
       }
 
       chatComposerEl.addEventListener('input', () => autoResizeComposer(chatComposerEl));
@@ -3341,6 +3561,7 @@
         renderAccountsSwitcher();
         renderMessages();
         registerSocketIdentity();
+        syncServerStateAndHealth();
       });
 
       document.getElementById('removeCurrentAccBtn').addEventListener('click', () => {
@@ -3359,7 +3580,7 @@
       });
 
       document.getElementById('checkUpdateBtn').addEventListener('click', async () => {
-        await probeHubHealth();
+        await syncServerStateAndHealth();
         document.getElementById('updateShareStatus').textContent =
           `${t('updateReadyNote')} (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
         showToast(t('btnCheckUpdate'));
@@ -3395,10 +3616,12 @@
       function registerSocketIdentity() {
         if (!wsSocket || wsSocket.readyState !== WebSocket.OPEN) return;
         const acc = getActiveAccount();
+        const modeToSend = state.presence === 'online' ? 'online' : 'offline';
         try {
           wsSocket.send(JSON.stringify({
             type: 'register_sanad',
-            sanadId: acc ? acc.number : null,
+            sanadId: acc ? cleanDigitsId(acc.number) : null,
+            mode: modeToSend,
             roomId: state.activePeerId || 'SANAD-MAIN'
           }));
         } catch (_) {}
@@ -3409,7 +3632,23 @@
         wsReconnectTimer = setTimeout(() => {
           wsReconnectTimer = null;
           connectSanadWs();
-        }, 5000);
+        }, 3000);
+      }
+
+      function startWsHeartbeat() {
+        if (wsHeartbeatTimer) clearInterval(wsHeartbeatTimer);
+        wsHeartbeatTimer = setInterval(() => {
+          if (wsSocket && wsSocket.readyState === WebSocket.OPEN) {
+            const acc = getActiveAccount();
+            try {
+              wsSocket.send(JSON.stringify({
+                type: 'ping',
+                sanadId: state.presence === 'online' && acc ? cleanDigitsId(acc.number) : null
+              }));
+            } catch (_) {}
+          }
+        }, 15000);
+        if (wsHeartbeatTimer.unref) wsHeartbeatTimer.unref();
       }
 
       function connectSanadWs() {
@@ -3423,11 +3662,30 @@
           wsSocket.onopen = () => {
             setHubStatus(true);
             registerSocketIdentity();
+            startWsHeartbeat();
+            syncServerStateAndHealth();
           };
           wsSocket.onmessage = async (ev) => {
             try {
               const payload = JSON.parse(ev.data || '{}');
               if (!payload || typeof payload !== 'object') return;
+
+              if (Array.isArray(payload.onlineSanadIds)) {
+                onlineSanadIds = payload.onlineSanadIds.map(cleanDigitsId).filter(Boolean);
+                renderAccountsSwitcher();
+                renderPeers();
+              } else if (payload.type === 'peer_presence') {
+                const pid = cleanDigitsId(payload.sanadId || payload.peerId || '');
+                if (pid) {
+                  if (payload.online) {
+                    if (!onlineSanadIds.includes(pid)) onlineSanadIds.push(pid);
+                  } else {
+                    onlineSanadIds = onlineSanadIds.filter((x) => x !== pid);
+                  }
+                  renderAccountsSwitcher();
+                  renderPeers();
+                }
+              }
 
               if (payload.type === 'connected' && payload.radio) {
                 applyServerRadioCatalog(payload.radio);
@@ -3441,29 +3699,45 @@
                 renderRadioAddon();
               } else if (payload.type === 'new_message' && payload.message) {
                 const m = payload.message;
-                const myNum = (getActiveAccount() || {}).number;
-                if (m.senderId && m.senderId === myNum) return;
-                const exists = state.messages.some((x) => x.id === String(m.id));
+                const myNum = cleanDigitsId((getActiveAccount() || {}).number || '');
+                const senderClean = cleanDigitsId(m.senderId || m.from || '');
+                const toClean = cleanDigitsId(m.recipientPhone || m.to || '');
+                const threadClean = String(m.threadId || 'direct').trim() || 'direct';
+
+                if (senderClean && myNum && senderClean === myNum) return;
+                if (threadClean === 'direct' && toClean && myNum && toClean !== myNum) return;
+
+                const exists = state.messages.some((x) => String(x.id) === String(m.id));
                 if (!exists) {
+                  const targetPeerId = threadClean === 'direct' ? (senderClean || 'general') : threadClean;
+                  if (!state.peers.some((p) => p.id === targetPeerId)) {
+                    state.peers.push({
+                      id: targetPeerId,
+                      title: String(m.senderName || senderClean || targetPeerId),
+                      sub: `${targetPeerId} • E2E`,
+                      verified: false
+                    });
+                    renderPeers();
+                  }
                   state.messages.push({
                     id: String(m.id),
-                    peerId: String(m.threadId || 'general'),
-                    sender: String(m.senderName || m.senderId || 'SANAD-HUB'),
+                    peerId: targetPeerId,
+                    sender: String(m.senderName || senderClean || 'SANAD-HUB'),
                     mine: false,
-                    verified: m.senderId === 'SANAD-HUB' || m.senderId === '8888',
+                    verified: senderClean === '88888888' || senderClean === '8888',
                     delivery: 'read',
                     text: String(m.text || ''),
                     attachmentName: String(m.attachmentName || ''),
-                    voiceUrl: safeMediaUrl(m.audioDataUrl || ''),
-                    time: new Date(m.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    voiceUrl: safeMediaUrl(m.audioDataUrl || m.audioUrl || ''),
+                    time: m.time || new Date(m.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                   });
                   saveState();
                   renderMessages();
                 }
-              } else if ((payload.type === 'message_action' || payload.type === 'delete_message') && payload.messageId) {
+              } else if ((payload.type === 'message_action' || payload.type === 'delete_message' || payload.type === 'edit_delete') && payload.messageId) {
                 const targetId = String(payload.messageId);
                 if (payload.action === 'delete_both' || payload.scope === 'both') {
-                  const target = state.messages.find((m) => m.id === targetId);
+                  const target = state.messages.find((m) => String(m.id) === targetId);
                   if (target) {
                     target.deletedForAll = true;
                     target.text = t('deletedAllPlaceholder');
@@ -3475,21 +3749,16 @@
                     renderMessages();
                   }
                 }
-              } else if (payload.type === 'webrtc_offer' && payload.sdp && peerConnectionRef) {
-                await peerConnectionRef.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-                const answer = await peerConnectionRef.createAnswer();
-                await peerConnectionRef.setLocalDescription(answer);
-                wsSocket.send(JSON.stringify({
-                  type: 'webrtc_answer',
-                  from: (getActiveAccount() || {}).number || 'guest',
-                  to: payload.from || null,
-                  roomId: payload.roomId || activeCallSessionId,
-                  sdp: peerConnectionRef.localDescription
-                }));
-              } else if (payload.type === 'webrtc_answer' && payload.sdp && peerConnectionRef) {
-                await peerConnectionRef.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-              } else if (payload.type === 'ice_candidate' && payload.candidate && peerConnectionRef) {
-                await peerConnectionRef.addIceCandidate(new RTCIceCandidate(payload.candidate)).catch(() => {});
+              } else if (
+                payload.type === 'call_signal' ||
+                payload.type === 'webrtc_offer' ||
+                payload.type === 'webrtc_answer' ||
+                payload.type === 'ice_candidate' ||
+                payload.type === 'webrtc_ice' ||
+                payload.type === 'call_end' ||
+                payload.type === 'call_reject'
+              ) {
+                await handleIncomingCallSignal(payload);
               }
             } catch (_) {}
           };
@@ -3505,7 +3774,7 @@
       }
 
       window.addEventListener('online', () => {
-        probeHubHealth();
+        syncServerStateAndHealth();
         if (!wsSocket || wsSocket.readyState > 1) connectSanadWs();
         if (state.radioPlaying) syncRadioAudioElement();
       });
@@ -3525,13 +3794,16 @@
       renderTierCards();
       autoResizeComposer(chatComposerEl);
       autoResizeComposer(aiComposerEl);
-      probeHubHealth();
+      syncServerStateAndHealth();
       connectSanadWs();
       if (state.radioPlaying) {
         syncRadioAudioElement();
       }
 
       setInterval(updateOtpCountdown, 1000);
+      setInterval(() => {
+        syncServerStateAndHealth();
+      }, 15000);
       setInterval(() => {
         state.upgradeStepIdx = (state.upgradeStepIdx + 1) % UPGRADE_STEPS.length;
         saveState();

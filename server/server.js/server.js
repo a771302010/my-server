@@ -42,6 +42,9 @@ const TWILIO_ACCOUNT_SID = String(process.env.TWILIO_ACCOUNT_SID || "").trim();
 const TWILIO_AUTH_TOKEN = String(process.env.TWILIO_AUTH_TOKEN || "").trim();
 const TWILIO_FROM_NUMBER = String(process.env.TWILIO_FROM_NUMBER || "").trim();
 
+// إظهار الرمز في الاستجابة أثناء الاختبار فقط (يُفضّل تعطيله في الإنتاج بـ EXPOSE_DEV_OTP=false)
+const EXPOSE_DEV_OTP = String(process.env.EXPOSE_DEV_OTP || "true") !== "false";
+
 app.use(express.json({ limit: "15mb" }));
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -108,16 +111,6 @@ function normalizeTier(rawTier = "") {
   return "TIER_5_1";
 }
 
-function inferTierFromNumber(num = "") {
-  const n = clean88(num);
-  if (n.startsWith("8888")) return "TIER_1_VIP_10";
-  if (n.startsWith("885")) return "TIER_2_5";
-  if (n.startsWith("883")) return "TIER_3_3";
-  if (n.startsWith("882")) return "TIER_4_2";
-  if (n.startsWith("881")) return "TIER_5_1";
-  return "TIER_5_1";
-}
-
 function clean88(raw = "") {
   return String(raw || "")
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
@@ -132,8 +125,32 @@ function cleanPhoneDigits(raw = "") {
     .replace(/[^\d]/g, "");
 }
 
+function inferTierFromNumber(num = "") {
+  const n = clean88(num);
+  if (n.startsWith("8888")) return "TIER_1_VIP_10";
+  if (n.startsWith("885")) return "TIER_2_5";
+  if (n.startsWith("883")) return "TIER_3_3";
+  if (n.startsWith("882")) return "TIER_4_2";
+  if (n.startsWith("881")) return "TIER_5_1";
+  return "TIER_5_1";
+}
+
 function isValid88(raw = "") {
   return /^88\d{4,12}$/.test(clean88(raw));
+}
+
+function isValidEmail(email = "") {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || "").trim());
+}
+
+function escapeHtml(str = "") {
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[m]));
 }
 
 function defaultStore() {
@@ -167,6 +184,18 @@ function defaultStore() {
 
 let store = defaultStore();
 
+function cleanupExpiredChallenges() {
+  const now = Date.now();
+  let changed = false;
+  for (const [id, ch] of Object.entries(store.challenges || {})) {
+    if (!ch || now > Number(ch.expiresAt || 0) || Number(ch.attempts || 0) >= 6) {
+      delete store.challenges[id];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function loadStore() {
   try {
     if (fs.existsSync(DATA_FILE)) {
@@ -197,6 +226,7 @@ function loadStore() {
           aiHistories: parsed.aiHistories && typeof parsed.aiHistories === "object" ? parsed.aiHistories : {},
           radio: parsed.radio && typeof parsed.radio === "object" ? { ...base.radio, ...parsed.radio } : base.radio
         };
+        if (cleanupExpiredChallenges()) saveStore();
       }
     }
   } catch (err) {
@@ -206,8 +236,11 @@ function loadStore() {
 
 function saveStore() {
   try {
-    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-    fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2), "utf8");
+    const dir = path.dirname(DATA_FILE);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmpFile = `${DATA_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(store, null, 2), "utf8");
+    fs.renameSync(tmpFile, DATA_FILE);
   } catch (err) {
     console.error("Failed to save store:", err.message);
   }
@@ -244,12 +277,28 @@ function issueSanadNumber(preferredCode, tierInput = "TIER_5_1") {
 
 function buildOtpBody(code, sanadId = "") {
   const idPart = sanadId ? `\nرقم سَنَد: ${sanadId}` : "";
-  return `المشترك الكريم،\n\nرمز التحقق الخاص بتفعيل حسابك في منظومة سَنَد الرقمية (SANAD) هو: ${code}${idPart}\nصالح لمدة 10 دقائق.`;
+  return `المشترك الكريم،\n\nرمز التحقق الخاص بتفعيل حسابك في منظومة سَنَد الرقمية (SANAD) هو: ${code}${idPart}\nصالح لمدة 10 دقائق.\n\nإذا لم تطلب هذا الرمز، يمكنك تجاهل هذه الرسالة بأمان.`;
+}
+
+function buildOtpHtml(code, sanadId = "") {
+  const idRow = sanadId
+    ? `<p style="margin:0 0 12px;color:#334155;">رقم سَنَد المرتبط: <strong>${escapeHtml(sanadId)}</strong></p>`
+    : "";
+  return `
+    <div dir="rtl" style="font-family:Cairo,Tajawal,Arial,sans-serif;max-width:520px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:14px;background:#ffffff;color:#0f172a;">
+      <h2 style="margin:0 0 10px;color:#143d6b;">منظومة سَنَد الرقمية (SANAD)</h2>
+      <p style="margin:0 0 12px;line-height:1.7;">رمز التحقق الخاص بتفعيل حسابك وإصدار رقم سَنَد:</p>
+      ${idRow}
+      <div style="font-size:28px;font-weight:800;letter-spacing:6px;text-align:center;padding:14px;margin:14px 0;background:#eef2f7;border-radius:10px;color:#143d6b;">${escapeHtml(code)}</div>
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6;">صالح لمدة 10 دقائق. لا تشارك هذا الرمز مع أي جهة أخرى.</p>
+    </div>
+  `.trim();
 }
 
 async function sendEmailOtp({ toEmail, code, sanadId }) {
   const subject = "رمز تفعيل رقم سَنَد (SANAD)";
   const text = buildOtpBody(code, sanadId);
+  const html = buildOtpHtml(code, sanadId);
 
   if (RESEND_API_KEY) {
     try {
@@ -263,7 +312,8 @@ async function sendEmailOtp({ toEmail, code, sanadId }) {
           from: MAIL_FROM,
           to: [toEmail],
           subject,
-          text
+          text,
+          html
         }),
         signal: AbortSignal.timeout(15000)
       });
@@ -314,7 +364,8 @@ async function sendEmailOtp({ toEmail, code, sanadId }) {
         from: MAIL_FROM,
         to: toEmail,
         subject,
-        text
+        text,
+        html
       });
 
       return {
@@ -352,7 +403,7 @@ async function sendWhatsappOtp({ toPhone, code, sanadId }) {
       message: "إعدادات واتساب (WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID) غير مهيأة على الخادم بعد."
     };
   }
-  if (!cleanTo) {
+  if (!cleanTo || cleanTo.length < 7) {
     return {
       sent: false,
       provider: "whatsapp",
@@ -407,7 +458,7 @@ async function sendSmsOrVoiceOtp({ channel, toPhone, code, sanadId }) {
         : "إعدادات الرسائل النصية SMS (Twilio) غير مهيأة على الخادم بعد."
     };
   }
-  if (!cleanTo) {
+  if (!cleanTo || cleanTo.length < 7) {
     return { sent: false, provider: "twilio", reason: "invalid_phone", message: "رقم الجوال غير صالح." };
   }
 
@@ -421,7 +472,7 @@ async function sendSmsOrVoiceOtp({ channel, toPhone, code, sanadId }) {
     if (channel === "voice") {
       endpoint = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(TWILIO_ACCOUNT_SID)}/Calls.json`;
       const spokenCode = String(code).split("").join(" ");
-      params.set("Twiml", `<Response><Say language="ar-SA">رمز التحقق الخاص بك في منظومة سند هو ${spokenCode}.</Say></Response>`);
+      params.set("Twiml", `<Response><Say language="ar-SA">رمز التحقق الخاص بك في منظومة سند هو ${escapeHtml(spokenCode)}.</Say></Response>`);
     } else {
       params.set("Body", buildOtpBody(code, sanadId));
     }
@@ -709,8 +760,8 @@ app.post("/api/contacts/upsert", (req, res) => {
     name,
     roleTitle: "المشترك",
     country: String(body.country || "YE").trim().toUpperCase(),
-    email: String(body.email || "").trim(),
-    phone: clean88(body.phone || ""),
+    email: String(body.email || "").trim().toLowerCase(),
+    phone: cleanPhoneDigits(body.phone || ""),
     ownerId: clean88(body.ownerId || code),
     tier,
     rank: cfg.rank,
@@ -733,6 +784,7 @@ app.post("/api/contacts/upsert", (req, res) => {
 });
 
 app.post("/api/otp/request", async (req, res) => {
+  cleanupExpiredChallenges();
   const body = req.body || {};
   const rawChannel = String(body.channel || "").trim().toLowerCase();
   const channel = ["email", "phone", "sms", "whatsapp", "voice"].includes(rawChannel)
@@ -747,6 +799,9 @@ app.post("/api/otp/request", async (req, res) => {
   if (!target) {
     return res.status(400).json({ ok: false, error: "يرجى إدخال البريد الإلكتروني أو رقم الجوال" });
   }
+  if (channel === "email" && !isValidEmail(target)) {
+    return res.status(400).json({ ok: false, error: "صيغة البريد الإلكتروني غير صحيحة" });
+  }
 
   const challengeId = "otp_" + crypto.randomBytes(6).toString("hex");
   const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -756,6 +811,7 @@ app.post("/api/otp/request", async (req, res) => {
     channel,
     target,
     code,
+    attempts: 0,
     expiresAt: Date.now() + 10 * 60 * 1000
   };
   saveStore();
@@ -776,33 +832,43 @@ app.post("/api/otp/request", async (req, res) => {
     };
   }
 
-  const exposeDevCode = process.env.EXPOSE_DEV_OTP !== "false";
   res.json({
     ok: true,
     delivered: Boolean(deliveryStatus?.sent),
     emailStatus: channel === "email" ? deliveryStatus : null,
     deliveryStatus,
     challengeId,
-    ...(exposeDevCode ? { devCode: code } : {})
+    ...(EXPOSE_DEV_OTP ? { devCode: code } : {})
   });
 });
 
 app.post("/api/otp/verify", (req, res) => {
+  cleanupExpiredChallenges();
   const body = req.body || {};
-  const challengeId = String(body.challengeId || "");
+  const challengeId = String(body.challengeId || "").trim();
   const code = String(body.code || "").trim();
   const rawChannel = String(body.channel || "").trim().toLowerCase();
-  const channel = rawChannel === "email" ? "email" : "phone";
-  const target = channel === "email"
+  const isEmailChannel = rawChannel === "email" || (!rawChannel && String(body.email || "").includes("@"));
+
+  const target = isEmailChannel
     ? String(body.email || body.target || "").trim().toLowerCase()
     : cleanPhoneDigits(body.phone || body.target || "");
 
   const ch = store.challenges[challengeId];
-  if (!ch || Date.now() > ch.expiresAt) {
+  if (!ch || Date.now() > Number(ch.expiresAt || 0)) {
     return res.status(400).json({ ok: false, verified: false, error: "رمز التحقق منتهي الصلاحية أو غير موجود" });
   }
+
+  ch.attempts = Number(ch.attempts || 0) + 1;
+  if (ch.attempts > 6) {
+    delete store.challenges[challengeId];
+    saveStore();
+    return res.status(429).json({ ok: false, verified: false, error: "تم تجاوز الحد المسموح لمحاولات التحقق" });
+  }
+
   const targetMatches = !target || ch.target === target;
   if (ch.code !== code || !targetMatches) {
+    saveStore();
     return res.status(400).json({ ok: false, verified: false, error: "رمز التحقق غير صحيح" });
   }
 

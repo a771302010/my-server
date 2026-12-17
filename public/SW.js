@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v20.4.0';
+const CACHE_NAME = 'sanad-ai-v20.5.0';
 const NETWORK_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [

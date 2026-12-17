@@ -1,3 +1,5 @@
+"use strict";
+
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -10,6 +12,16 @@ try {
   nodemailer = require("nodemailer");
 } catch (_) {
   nodemailer = null;
+}
+
+let handleSyncApi = null;
+try {
+  const syncApiMod = require("./realtime/syncApi");
+  if (syncApiMod && typeof syncApiMod.handleSyncApi === "function") {
+    handleSyncApi = syncApiMod.handleSyncApi;
+  }
+} catch (_) {
+  handleSyncApi = null;
 }
 
 const app = express();
@@ -45,6 +57,7 @@ const TWILIO_FROM_NUMBER = String(process.env.TWILIO_FROM_NUMBER || "").trim();
 // إظهار الرمز في الاستجابة أثناء الاختبار فقط (يُفضّل تعطيله في الإنتاج بـ EXPOSE_DEV_OTP=false)
 const EXPOSE_DEV_OTP = String(process.env.EXPOSE_DEV_OTP || "true") !== "false";
 
+app.disable("x-powered-by");
 app.use(express.json({ limit: "15mb" }));
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -199,7 +212,9 @@ function cleanupExpiredChallenges() {
 function loadStore() {
   try {
     if (fs.existsSync(DATA_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+      const rawText = fs.readFileSync(DATA_FILE, "utf8");
+      if (!rawText || !rawText.trim()) return;
+      const parsed = JSON.parse(rawText);
       if (parsed && typeof parsed === "object") {
         const base = defaultStore();
         const rawContacts = Array.isArray(parsed.contacts) && parsed.contacts.length
@@ -235,6 +250,7 @@ function loadStore() {
 }
 
 function saveStore() {
+  if (!store || typeof store !== "object") return;
   try {
     const dir = path.dirname(DATA_FILE);
     fs.mkdirSync(dir, { recursive: true });
@@ -640,7 +656,7 @@ function getOnlineSanadIds() {
 }
 
 wss.on("connection", (ws) => {
-  socketMeta.set(ws, { sanadId: "", mode: "online" });
+  socketMeta.set(ws, { sanadId: "", mode: "online", connectedAt: Date.now() });
 
   ws.on("message", (rawData) => {
     let msg = null;
@@ -653,9 +669,10 @@ wss.on("connection", (ws) => {
     }
 
     if (msg.type === "register_sanad") {
+      const prev = socketMeta.get(ws) || { connectedAt: Date.now() };
       const sid = clean88(msg.sanadId || "");
       const mode = ["online", "hidden", "offline"].includes(msg.mode) ? msg.mode : "online";
-      socketMeta.set(ws, { sanadId: sid, mode });
+      socketMeta.set(ws, { ...prev, sanadId: sid, mode });
       if (isValid88(sid)) {
         broadcastWs({
           type: "peer_presence",
@@ -683,6 +700,17 @@ wss.on("connection", (ws) => {
     }
   });
 });
+
+if (handleSyncApi) {
+  app.use(async (req, res, next) => {
+    try {
+      const handled = await handleSyncApi(req, res);
+      if (!handled) return next();
+    } catch (err) {
+      return next(err);
+    }
+  });
+}
 
 app.get("/health", (req, res) => {
   res.json({
@@ -912,9 +940,9 @@ app.post("/api/messages/send", (req, res) => {
   saveStore();
 
   broadcastWs({ type: "new_message", message: record }, (meta) => {
-    if (record.threadId === "direct") {
+    if (record.threadId === "direct" && (senderId || recipientPhone)) {
       const sid = clean88(meta.sanadId);
-      return !sid || sid === senderId || sid === recipientPhone;
+      return Boolean(sid && (sid === senderId || sid === recipientPhone));
     }
     return true;
   });

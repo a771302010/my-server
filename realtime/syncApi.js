@@ -1,20 +1,125 @@
 'use strict';
 
-const url = require('url');
+function createFallbackStore() {
+  const state = {
+    messages: [],
+    users: {},
+    groups: {},
+    presence: {},
+    pushSubscriptions: []
+  };
+
+  return {
+    state,
+    queryMessages({ peerId, groupId, since, limit } = {}) {
+      const maxRows = Math.max(1, Math.min(500, Number(limit) || 200));
+      const sinceTs = Number(since) || 0;
+      return state.messages
+        .filter((m) => {
+          if (!m) return false;
+          const ts = Number(m.timestamp || 0);
+          if (sinceTs && ts && ts <= sinceTs) return false;
+          if (groupId && String(m.groupId || '') !== String(groupId)) return false;
+          if (peerId && String(m.from || '') !== String(peerId) && String(m.to || '') !== String(peerId)) {
+            return false;
+          }
+          return true;
+        })
+        .slice(-maxRows);
+    },
+    saveMessage(msg) {
+      const idx = state.messages.findIndex((x) => x && String(x.id) === String(msg.id));
+      if (idx >= 0) {
+        state.messages[idx] = Object.assign({}, state.messages[idx], msg);
+        return state.messages[idx];
+      }
+      state.messages.push(msg);
+      if (state.messages.length > 1000) {
+        state.messages = state.messages.slice(-1000);
+      }
+      return msg;
+    },
+    updateMessageStatus(msgId, status) {
+      const target = state.messages.find((m) => m && String(m.id) === String(msgId));
+      if (!target) return null;
+      target.status = status;
+      target.statusUpdatedAt = Date.now();
+      return target;
+    },
+    editOrDeleteMessage(payload = {}) {
+      const id = String(payload.messageId || payload.msgId || payload.id || '');
+      const action = String(payload.action || payload.scope || '').trim();
+      const target = state.messages.find((m) => m && String(m.id) === id);
+      if (!target) return null;
+      if (action === 'delete_both' || action === 'both' || action === 'delete') {
+        target.deletedForAll = true;
+        target.deletedAt = Date.now();
+      } else if (action === 'delete_me' || action === 'me') {
+        target.deletedForMe = true;
+      } else if (payload.text !== undefined) {
+        target.text = String(payload.text);
+        target.editedAt = Date.now();
+      }
+      return target;
+    },
+    updatePresence(peerId, online, name) {
+      const entry = {
+        peerId: String(peerId),
+        online: Boolean(online),
+        name: String(name || '').trim(),
+        updatedAt: Date.now()
+      };
+      state.presence[String(peerId)] = entry;
+      return entry;
+    },
+    getPresenceMap() {
+      return Object.assign({}, state.presence);
+    },
+    upsertUser(user) {
+      if (!user || !user.id) return null;
+      const key = String(user.id);
+      const next = Object.assign({}, state.users[key] || {}, user, { id: key, updatedAt: Date.now() });
+      state.users[key] = next;
+      return next;
+    },
+    upsertGroup(group) {
+      if (!group || !group.id) return null;
+      const key = String(group.id);
+      const next = Object.assign({}, state.groups[key] || {}, group, { id: key, updatedAt: Date.now() });
+      state.groups[key] = next;
+      return next;
+    },
+    addPushSubscription(sub) {
+      if (!sub) return;
+      state.pushSubscriptions.push({ sub, createdAt: Date.now() });
+      if (state.pushSubscriptions.length > 500) {
+        state.pushSubscriptions = state.pushSubscriptions.slice(-500);
+      }
+    }
+  };
+}
 
 function loadSyncDb() {
-  try {
-    return require('../storage/db');
-  } catch (err) {
-    if (!err || err.code !== 'MODULE_NOT_FOUND') {
-      throw err;
+  const candidates = ['../storage/db', '../core/store'];
+  for (const modPath of candidates) {
+    try {
+      const loaded = require(modPath);
+      if (loaded) return loaded;
+    } catch (err) {
+      const isMissingTarget =
+        err &&
+        err.code === 'MODULE_NOT_FOUND' &&
+        String(err.message || '').includes(modPath.split('/').pop());
+      if (!isMissingTarget && (!err || err.code !== 'MODULE_NOT_FOUND')) {
+        throw err;
+      }
     }
-    return require('../core/store');
   }
+  return createFallbackStore();
 }
 
 const syncModule = loadSyncDb();
-const db = (syncModule && syncModule.db) || syncModule || {};
+const db = (syncModule && syncModule.db) || syncModule || createFallbackStore();
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
@@ -59,6 +164,7 @@ function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
     let settled = false;
+    const maxBytes = 8 * 1024 * 1024;
 
     const fail = (err) => {
       if (settled) return;
@@ -68,8 +174,9 @@ function readBody(req) {
 
     req.on('data', (chunk) => {
       if (settled) return;
-      raw += chunk.toString('utf8');
-      if (Buffer.byteLength(raw, 'utf8') > 2 * 1024 * 1024) {
+      const chunkStr = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk || '');
+      raw += chunkStr;
+      if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
         req.destroy();
         fail(new Error('Payload too large'));
       }
@@ -78,7 +185,7 @@ function readBody(req) {
     req.on('end', () => {
       if (settled) return;
       settled = true;
-      if (!raw) return resolve({});
+      if (!raw || !raw.trim()) return resolve({});
       try {
         resolve(JSON.parse(raw));
       } catch (_) {
@@ -107,10 +214,23 @@ function querySafeMessages({ peerId, groupId, since, limit }) {
     .slice(-limit);
 }
 
+function parseRequestUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl || '/', 'http://localhost');
+    const query = {};
+    for (const [k, v] of u.searchParams.entries()) {
+      query[k] = v;
+    }
+    const pathname = (u.pathname || '/').replace(/\/+$/, '') || '/';
+    return { pathname, query };
+  } catch (_) {
+    const clean = String(rawUrl || '/').split('?')[0].replace(/\/+$/, '') || '/';
+    return { pathname: clean, query: {} };
+  }
+}
+
 async function handleSyncApi(req, res) {
-  const parsed = url.parse(req.url || '/', true);
-  const pathname = (parsed.pathname || '').replace(/\/+$/, '') || '/';
-  const query = parsed.query || {};
+  const { pathname, query } = parseRequestUrl(req.url);
 
   const isSyncPath = pathname.startsWith('/api/sync');
   const isAliasPath =
@@ -182,8 +302,7 @@ async function handleSyncApi(req, res) {
       }
 
       const threadId = String(msg.threadId || msg.groupId || 'general').trim();
-      const normalizedMsg = {
-        ...msg,
+      const normalizedMsg = Object.assign({}, msg, {
         id: cleanId(msg.id) || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         clientMsgId: cleanId(msg.clientMsgId || msg.id) || undefined,
         from: cleanId(msg.from || msg.senderId || ''),
@@ -191,7 +310,7 @@ async function handleSyncApi(req, res) {
         groupId: cleanId(msg.groupId || (threadId !== 'direct' ? threadId : '')),
         threadId,
         timestamp: Number(toAsciiDigits(msg.timestamp || Date.now())) || Date.now()
-      };
+      });
 
       const saved = typeof db.saveMessage === 'function' ? db.saveMessage(normalizedMsg) : normalizedMsg;
       notifyRealtime({ type: 'new_message', message: saved });
@@ -216,7 +335,7 @@ async function handleSyncApi(req, res) {
 
     if (req.method === 'POST' && (pathname === '/api/sync/message/action' || pathname === '/api/messages/action')) {
       const body = await readBody(req);
-      const safeBody = body && typeof body === 'object' ? { ...body } : {};
+      const safeBody = body && typeof body === 'object' ? Object.assign({}, body) : {};
       if (safeBody.msgId) safeBody.msgId = cleanId(safeBody.msgId);
       if (safeBody.id) safeBody.id = cleanId(safeBody.id);
       if (safeBody.messageId) safeBody.messageId = cleanId(safeBody.messageId);
@@ -272,6 +391,7 @@ async function handleSyncApi(req, res) {
         ? db.updatePresence(peerId, online, name)
         : { peerId, online, name, updatedAt: Date.now() };
       const allPresence = typeof db.getPresenceMap === 'function' ? db.getPresenceMap() : { [peerId]: entry };
+      notifyRealtime({ type: 'presence_updated', presence: entry });
       sendJson(res, 200, { ok: true, presence: entry, allPresence });
       return true;
     }
@@ -281,7 +401,7 @@ async function handleSyncApi(req, res) {
       const rawUser = body && typeof body === 'object' ? body.user || body : null;
       const normalizedUser =
         rawUser && typeof rawUser === 'object'
-          ? { ...rawUser, id: cleanId(rawUser.id) }
+          ? Object.assign({}, rawUser, { id: cleanId(rawUser.id) })
           : null;
       const user = typeof db.upsertUser === 'function'
         ? db.upsertUser(normalizedUser)
@@ -299,13 +419,12 @@ async function handleSyncApi(req, res) {
       const rawGroup = body && typeof body === 'object' ? body.group || body : null;
       const normalizedGroup =
         rawGroup && typeof rawGroup === 'object'
-          ? {
-              ...rawGroup,
+          ? Object.assign({}, rawGroup, {
               id: cleanId(rawGroup.id),
               members: Array.isArray(rawGroup.members)
                 ? rawGroup.members.map((m) => cleanId(m)).filter(Boolean)
                 : rawGroup.members
-            }
+            })
           : null;
       const group = typeof db.upsertGroup === 'function'
         ? db.upsertGroup(normalizedGroup)

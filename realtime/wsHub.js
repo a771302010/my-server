@@ -5,22 +5,101 @@ const WebSocket = require('ws');
 let config = { version: '1.0.0', heartbeatIntervalMs: 25000 };
 try {
   const envMod = require('../config/env');
-  if (envMod && envMod.config) config = { ...config, ...envMod.config };
+  if (envMod && envMod.config) config = Object.assign({}, config, envMod.config);
 } catch (_) {}
 
-function loadHubDb() {
-  try {
-    return require('../storage/db');
-  } catch (err) {
-    if (!err || err.code !== 'MODULE_NOT_FOUND') {
-      throw err;
+function createFallbackHubDb() {
+  const state = {
+    messages: [],
+    groups: {},
+    presence: {}
+  };
+
+  return {
+    state,
+    saveMessage(msg) {
+      const id = String(msg && msg.id ? msg.id : `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+      const record = Object.assign({}, msg, { id });
+      const idx = state.messages.findIndex((m) => m && String(m.id) === id);
+      if (idx >= 0) {
+        state.messages[idx] = Object.assign({}, state.messages[idx], record);
+        return state.messages[idx];
+      }
+      state.messages.push(record);
+      if (state.messages.length > 1000) {
+        state.messages = state.messages.slice(-1000);
+      }
+      return record;
+    },
+    updateMessageStatus(msgId, status) {
+      const m = state.messages.find((item) => item && String(item.id) === String(msgId));
+      if (!m) return null;
+      m.status = status;
+      m.statusUpdatedAt = Date.now();
+      return m;
+    },
+    editOrDeleteMessage(payload = {}) {
+      const targetId = String(payload.messageId || payload.msgId || payload.id || '');
+      const m = state.messages.find((item) => item && String(item.id) === targetId);
+      if (!m) return null;
+      const act = String(payload.action || payload.scope || '').trim();
+      if (act === 'delete_both' || act === 'both' || act === 'delete') {
+        m.deletedForAll = true;
+        m.deletedAt = Date.now();
+      } else if (act === 'delete_me' || act === 'me') {
+        m.deletedForMe = true;
+      } else if (payload.text !== undefined) {
+        m.text = String(payload.text);
+        m.editedAt = Date.now();
+      }
+      return m;
+    },
+    updatePresence(peerId, online, name = '') {
+      const key = String(peerId || '').trim();
+      if (!key) return null;
+      const entry = {
+        peerId: key,
+        online: Boolean(online),
+        name: String(name || '').trim(),
+        updatedAt: Date.now()
+      };
+      state.presence[key] = entry;
+      return entry;
+    },
+    getPresenceMap() {
+      return Object.assign({}, state.presence);
+    },
+    upsertGroup(group) {
+      if (!group || !group.id) return null;
+      const key = String(group.id).trim();
+      const next = Object.assign({}, state.groups[key] || {}, group, { id: key, updatedAt: Date.now() });
+      state.groups[key] = next;
+      return next;
     }
-    return require('../core/store');
+  };
+}
+
+function loadHubDb() {
+  const candidates = ['../storage/db', '../core/store'];
+  for (const modPath of candidates) {
+    try {
+      const loaded = require(modPath);
+      if (loaded) return loaded;
+    } catch (err) {
+      const isTargetMissing =
+        err &&
+        err.code === 'MODULE_NOT_FOUND' &&
+        String(err.message || '').includes(modPath.split('/').pop());
+      if (!isTargetMissing && (!err || err.code !== 'MODULE_NOT_FOUND')) {
+        throw err;
+      }
+    }
   }
+  return createFallbackHubDb();
 }
 
 const hubModule = loadHubDb();
-const db = (hubModule && hubModule.db) || hubModule || {};
+const db = (hubModule && hubModule.db) || hubModule || createFallbackHubDb();
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
@@ -33,8 +112,7 @@ function normPeerId(raw) {
   const s = toAsciiDigits(raw).trim();
   if (!s) return '';
   if (s.startsWith('+')) {
-    const digits = s.slice(1).replace(/[^0-9]/g, '');
-    return digits;
+    return s.slice(1).replace(/[^0-9]/g, '');
   }
   const digits = s.replace(/[^0-9]/g, '');
   if (digits.length >= 4) return digits;
@@ -49,7 +127,7 @@ class WsHub {
   constructor() {
     this.wss = null;
     this.clients = new Set();
-    this.peerSockets = new Map(); // peerId -> Set<WebSocket>
+    this.peerSockets = new Map();
     this.heartbeatTimer = null;
   }
 
@@ -116,7 +194,7 @@ class WsHub {
     }
     this.heartbeatTimer = setInterval(() => {
       for (const ws of this.clients) {
-        if (!ws._meta?.isAlive) {
+        if (!ws._meta || ws._meta.isAlive === false) {
           this.removeSocket(ws);
           try {
             ws.terminate();
@@ -155,6 +233,8 @@ class WsHub {
       } catch (_) {}
       this.wss = null;
     }
+    this.clients.clear();
+    this.peerSockets.clear();
   }
 
   bindPeer(ws, peerId, name = '') {
@@ -181,20 +261,19 @@ class WsHub {
     if (typeof db.updatePresence === 'function') {
       db.updatePresence(cleanId, true, ws._meta.name);
     }
-    this.broadcastPresence();
     return cleanId;
   }
 
   removeSocket(ws) {
     this.clients.delete(ws);
-    const pid = ws?._meta?.peerId;
+    const pid = ws && ws._meta ? ws._meta.peerId : '';
     if (pid && this.peerSockets.has(pid)) {
       const set = this.peerSockets.get(pid);
       set.delete(ws);
       if (!set.size) {
         this.peerSockets.delete(pid);
         if (typeof db.updatePresence === 'function') {
-          db.updatePresence(pid, false, ws._meta.name);
+          db.updatePresence(pid, false, ws._meta ? ws._meta.name : '');
         }
         this.broadcastPresence();
       }
@@ -261,21 +340,25 @@ class WsHub {
     }
     if (!msg || typeof msg !== 'object') return;
 
+    if (ws && ws._meta) {
+      ws._meta.isAlive = true;
+    }
+
     if (msg.type === 'ping') {
       this.sendJson(ws, { type: 'pong', ts: Date.now() });
       return;
     }
 
-    const fromId = normPeerId(msg.from || msg.peerId || msg.sanadId || ws?._meta?.peerId);
+    const fromId = normPeerId(msg.from || msg.peerId || msg.sanadId || (ws && ws._meta ? ws._meta.peerId : ''));
     if (fromId && (msg.mode === undefined || msg.mode === 'online')) {
-      this.bindPeer(ws, fromId, msg.fromName || msg.name || ws?._meta?.name || '');
+      this.bindPeer(ws, fromId, msg.fromName || msg.name || (ws && ws._meta ? ws._meta.name : '') || '');
     }
 
     if (msg.type === 'register' || msg.type === 'register_sanad' || msg.type === 'heartbeat') {
       if (fromId) {
         const online = msg.mode === undefined ? true : msg.mode === 'online';
         if (typeof db.updatePresence === 'function') {
-          db.updatePresence(fromId, online, msg.fromName || msg.name || ws?._meta?.name || '');
+          db.updatePresence(fromId, online, msg.fromName || msg.name || (ws && ws._meta ? ws._meta.name : '') || '');
         }
         this.broadcastAll({
           type: 'peer_presence',
@@ -294,31 +377,27 @@ class WsHub {
 
     if (msg.type === 'chat' || msg.type === 'message' || msg.type === 'new_message') {
       const incomingMsg = msg.message && typeof msg.message === 'object' ? msg.message : msg;
+      if (!incomingMsg || typeof incomingMsg !== 'object') return;
+
       const toId = normPeerId(incomingMsg.to || incomingMsg.recipientPhone);
-      const groupId = normGroupId(incomingMsg.groupId || (incomingMsg.threadId && incomingMsg.threadId !== 'direct' ? incomingMsg.threadId : ''));
+      const groupId = normGroupId(
+        incomingMsg.groupId || (incomingMsg.threadId && incomingMsg.threadId !== 'direct' ? incomingMsg.threadId : '')
+      );
       const senderId = normPeerId(incomingMsg.from || incomingMsg.senderId || fromId);
 
-      const saved = typeof db.saveMessage === 'function'
-        ? db.saveMessage({
-            ...incomingMsg,
-            from: senderId,
-            to: toId,
-            groupId,
-            status: 'sent',
-            timestamp: Number(toAsciiDigits(incomingMsg.timestamp || Date.now())) || Date.now()
-          })
-        : {
-            ...incomingMsg,
-            id: incomingMsg.id || `msg_${Date.now()}`,
-            from: senderId,
-            to: toId,
-            groupId,
-            status: 'sent',
-            timestamp: Number(toAsciiDigits(incomingMsg.timestamp || Date.now())) || Date.now()
-          };
+      const payloadToSave = Object.assign({}, incomingMsg, {
+        from: senderId,
+        to: toId,
+        groupId,
+        status: 'sent',
+        timestamp: Number(toAsciiDigits(incomingMsg.timestamp || Date.now())) || Date.now()
+      });
 
-      const outgoing = {
-        ...incomingMsg,
+      const saved = typeof db.saveMessage === 'function'
+        ? db.saveMessage(payloadToSave)
+        : Object.assign({}, payloadToSave, { id: payloadToSave.id || `msg_${Date.now()}` });
+
+      const outgoing = Object.assign({}, incomingMsg, {
         type: 'chat',
         id: saved.id,
         clientMsgId: saved.clientMsgId,
@@ -336,7 +415,7 @@ class WsHub {
         replyTo: saved.replyTo,
         status: 'sent',
         timestamp: saved.timestamp
-      };
+      });
 
       if (groupId) {
         if (!this.sendToGroupMembers(groupId, outgoing, ws)) {
@@ -344,7 +423,9 @@ class WsHub {
         }
       } else if (toId) {
         this.sendToPeer(toId, outgoing, ws);
-        this.sendToPeer(senderId, outgoing, ws);
+        if (senderId && senderId !== toId) {
+          this.sendToPeer(senderId, outgoing, ws);
+        }
       } else {
         this.broadcastAll(outgoing, ws);
       }
@@ -365,7 +446,7 @@ class WsHub {
       const updated = typeof db.updateMessageStatus === 'function'
         ? db.updateMessageStatus(targetMsgId, status)
         : null;
-      const recipientId = normPeerId(msg.to || updated?.from);
+      const recipientId = normPeerId(msg.to || (updated ? updated.from : ''));
       const payload = {
         type: 'receipt',
         msgId: targetMsgId,
@@ -382,25 +463,23 @@ class WsHub {
     }
 
     if (msg.type === 'edit_delete' || msg.type === 'message_action') {
-      const cleanMsg = {
-        ...msg,
+      const cleanMsg = Object.assign({}, msg, {
         msgId: msg.msgId ? toAsciiDigits(msg.msgId).trim() : msg.msgId,
         id: msg.id ? toAsciiDigits(msg.id).trim() : msg.id,
         messageId: msg.messageId ? toAsciiDigits(msg.messageId).trim() : msg.messageId,
         groupId: normGroupId(msg.groupId)
-      };
+      });
       const updated = typeof db.editOrDeleteMessage === 'function'
         ? db.editOrDeleteMessage(cleanMsg)
         : null;
 
       const targetId = cleanMsg.messageId || cleanMsg.msgId || cleanMsg.id || '';
-      const payload = {
-        ...cleanMsg,
+      const payload = Object.assign({}, cleanMsg, {
         type: 'edit_delete',
         messageId: targetId,
         updated,
         ts: Date.now()
-      };
+      });
 
       const actionPayload = {
         type: 'message_action',
@@ -432,7 +511,7 @@ class WsHub {
       const payload = {
         type: 'typing',
         from: fromId,
-        fromName: msg.fromName || ws?._meta?.name || fromId,
+        fromName: msg.fromName || (ws && ws._meta ? ws._meta.name : '') || fromId,
         to: toId,
         groupId,
         isTyping: Boolean(msg.isTyping),
@@ -452,13 +531,12 @@ class WsHub {
 
     if (msg.type === 'group_sync') {
       if (msg.group && msg.group.id && typeof db.upsertGroup === 'function') {
-        const savedGrp = db.upsertGroup({
-          ...msg.group,
+        const savedGrp = db.upsertGroup(Object.assign({}, msg.group, {
           id: normGroupId(msg.group.id),
           members: Array.isArray(msg.group.members)
             ? msg.group.members.map((m) => normPeerId(m)).filter(Boolean)
             : msg.group.members
-        });
+        }));
         if (savedGrp) {
           const payload = { type: 'group_sync', group: savedGrp, ts: Date.now() };
           for (const memberId of savedGrp.members || []) {
@@ -469,7 +547,6 @@ class WsHub {
       return;
     }
 
-    // WebRTC & Call signaling
     if (
       (msg.type && String(msg.type).startsWith('call_')) ||
       msg.type === 'group_call_state' ||
@@ -481,13 +558,12 @@ class WsHub {
     ) {
       const targetId = normPeerId(msg.to || msg.targetPeerId);
       const groupId = normGroupId(msg.groupId);
-      const payload = {
-        ...msg,
+      const payload = Object.assign({}, msg, {
         from: fromId,
         to: targetId,
         groupId,
         ts: Date.now()
-      };
+      });
       if (targetId) {
         this.sendToPeer(targetId, payload, ws);
       } else if (groupId) {

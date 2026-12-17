@@ -355,12 +355,13 @@ function attachSanadSyncApi() {
 
   function createSanadSyncClient(options) {
     const opts = options && typeof options === 'object' ? options : {};
-    const baseIntervalMs = Math.max(3000, Number(opts.pollIntervalMs || 15000));
+    const baseIntervalMs = Math.max(3000, Number(opts.pollIntervalMs || 10000));
     const onEvent = typeof opts.onEvent === 'function' ? opts.onEvent : null;
 
     let running = false;
     let pollTimer = null;
     let inFlight = false;
+    let overrideSanadId = normalizeCardDigits(opts.sanadId || '');
     let sinceCursor = String(opts.since || '');
     let backoffMultiplier = 1;
     let onlineHandlerBound = false;
@@ -421,7 +422,7 @@ function attachSanadSyncApi() {
     }
 
     async function fetchSyncPayload(sess) {
-      const idParam = sess.cardDigits || sess.cardNumber || '';
+      const idParam = overrideSanadId || sess.cardDigits || sess.cardNumber || '';
       const params = new URLSearchParams();
       if (sinceCursor) params.set('since', sinceCursor);
       if (idParam) {
@@ -488,6 +489,13 @@ function attachSanadSyncApi() {
       pollOnce();
     }
 
+    function setSanadId(nextId) {
+      overrideSanadId = normalizeCardDigits(nextId || '');
+      if (running) {
+        pollOnce();
+      }
+    }
+
     function start() {
       if (typeof window !== 'undefined' && !onlineHandlerBound && typeof window.addEventListener === 'function') {
         window.addEventListener('online', handleWindowOnline);
@@ -515,6 +523,7 @@ function attachSanadSyncApi() {
     return {
       start,
       stop,
+      setSanadId,
       pollNow: pollOnce,
       isRunning: () => running
     };

@@ -902,7 +902,12 @@ app.post("/api/messages/send", (req, res) => {
     time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   };
 
-  store.messages.push(record);
+  const dupIdx = store.messages.findIndex((m) => String(m.id) === record.id);
+  if (dupIdx >= 0) {
+    store.messages[dupIdx] = { ...store.messages[dupIdx], ...record };
+  } else {
+    store.messages.push(record);
+  }
   store.messages = store.messages.slice(-500);
   saveStore();
 

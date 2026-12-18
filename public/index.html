@@ -100,12 +100,12 @@
     .btn.danger { background: rgba(217,107,107,0.16); color: #ff9c9c; border: 1px solid rgba(217,107,107,0.35); }
     .btn.mini { padding: 6px 10px; font-size: 12px; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; }
     .plan-card {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px; display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+      padding: 12px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: .15s;
     }
-    .plan-card.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .plan-card.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
     .switch { position: relative; width: 46px; height: 26px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border); cursor: pointer; flex-shrink: 0; }
@@ -266,17 +266,51 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v76";
-      const LEGACY_KEYS = ["sanad_global_unified_v75", "sanad_global_unified_v7", "sanad_global_unified_v6"];
+      const STORE_KEY = "sanad_global_unified_v77";
+      const LEGACY_KEYS = ["sanad_global_unified_v76", "sanad_global_unified_v75", "sanad_global_unified_v7"];
       const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
       const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+      const MAX_NUMBERS = 10;
+
+      const LANGUAGES = [
+        { code: "ar", name: "العربية", dir: "rtl" },
+        { code: "en", name: "English", dir: "ltr" },
+        { code: "fr", name: "Français", dir: "ltr" },
+        { code: "es", name: "Español", dir: "ltr" },
+        { code: "de", name: "Deutsch", dir: "ltr" },
+        { code: "tr", name: "Türkçe", dir: "ltr" },
+        { code: "ru", name: "Русский", dir: "ltr" },
+        { code: "zh", name: "中文", dir: "ltr" },
+        { code: "hi", name: "हिन्दी", dir: "ltr" },
+        { code: "ur", name: "اردو", dir: "rtl" },
+        { code: "fa", name: "فارسی", dir: "rtl" },
+        { code: "id", name: "Bahasa Indonesia", dir: "ltr" },
+        { code: "ms", name: "Bahasa Melayu", dir: "ltr" },
+        { code: "sw", name: "Kiswahili", dir: "ltr" },
+        { code: "pt", name: "Português", dir: "ltr" },
+        { code: "it", name: "Italiano", dir: "ltr" },
+        { code: "ja", name: "日本語", dir: "ltr" }
+      ];
+
+      const I18N = {
+        ar: {
+          chats: "الدردشات", contacts: "الجهات", calls: "المكالمات", radio: "الراديو", ai: "سند AI", settings: "الإعدادات",
+          accountBtn: "حسابي", notActive: "غير مفعّل — اضغط حسابي", plansTitle: "باقات وشرائح الاشتراك الرسمية",
+          issueAfterOtp: "إصدار الرقم بعد تأكيد الكود", speakAi: "تحدث مع سند AI", listenAi: "استماع للرد"
+        },
+        en: {
+          chats: "Chats", contacts: "Contacts", calls: "Calls", radio: "Radio", ai: "Sanad AI", settings: "Settings",
+          accountBtn: "Account", notActive: "Inactive — Tap Account", plansTitle: "Official Sanad Membership Tiers",
+          issueAfterOtp: "Issue Number After Code Verification", speakAi: "Dictate to AI", listenAi: "Listen"
+        }
+      };
 
       const PLANS = [
-        { id: "vip10", price: "$10", prefix: "8888", label: "VIP 10$", desc: "أولوية قصوى + غرف مشفرة" },
-        { id: "pro5",  price: "$5",  prefix: "8850", label: "Pro 5$",  desc: "مكالمات جماعية + وسائط عالية" },
-        { id: "plus3", price: "$3",  prefix: "8830", label: "Plus 3$", desc: "أرقام إضافية + سجل موسّع" },
-        { id: "lite2", price: "$2",  prefix: "8820", label: "Lite 2$", desc: "مراسلة فورية + صوت أساسي" },
-        { id: "base1", price: "$1",  prefix: "8810", label: "Base 1$", desc: "تفعيل أساسي للرقم الرقمي" }
+        { id: "vip10", price: "$10", prefix: "8888", title: "باقة VIP السيادية", badge: "الأكثر تميزاً", desc: "أولوية قصوى، غرف مشفرة، ومزايا قيادية متكاملة." },
+        { id: "pro5",  price: "$5",  prefix: "8850", title: "باقة الأعمال المتقدمة", badge: "موصى به", desc: "مكالمات جماعية، مشاركة وسائط عالية، وإدارة أرقام." },
+        { id: "plus3", price: "$3",  prefix: "8830", title: "باقة التواصل الموثّق", badge: "متوازن", desc: "تعدد أرقام إضافية وسجل محادثات موسّع." },
+        { id: "lite2", price: "$2",  prefix: "8820", title: "باقة الاتصال الذكي", badge: "عملي", desc: "مراسلة فورية مستقرة وصوت واضح للشبكات." },
+        { id: "base1", price: "$1",  prefix: "8810", title: "الباقة التأسيسية", badge: "بداية سريعة", desc: "تفعيل رقم سند الأساسي والدخول للمنظومة." }
       ];
 
       const TTL_OPTIONS = [
@@ -288,7 +322,7 @@
 
       const S = {
         tab: "chats",
-        setBranch: "root", // root | account | plans | chats | privacy | notifications | storage | appearance | lowbw | tree
+        setBranch: "root",
         chatView: "list",
         chatFilter: "all",
         search: "",
@@ -298,26 +332,29 @@
         callDrawer: false,
         wsOn: false,
         myNum: "",
-        myNumbers: [],
+        myNumbers: [], // حتى 10 أرقام { code, planId, label, price }
         plan: "غير مفعّل",
-        planId: "",
+        selectedPlanId: "vip10",
+        otpVerifiedForIssue: false,
         viewOnceNext: false,
         silentDispatch: false,
         recording: false,
         recSec: 0,
+        aiListening: false,
         pinCode: "",
         theme: "dark",
         fontSize: 15,
         language: "ar",
         profile: {
-          fullName: "", country: "اليمن", email: "", phone: "",
+          fullName: "", country: "اليمن", email: "", phone: "", socialHandle: "",
           channel: "email", otpSent: "", otpInput: "", verified: false,
           securityMode: "general"
         },
-        priv: { hidePresence: true, noCopy: true, blurLeave: true, strictContacts: true, readReceipts: true, typingIndicator: true },
+        presenceMode: "online", // online | stealth | invisible
+        priv: { hidePresence: false, noCopy: true, blurLeave: true, strictContacts: true, readReceipts: true, typingIndicator: true },
         notif: { chats: true, groups: true, sound: true, vibrate: true },
         lowBw: { mobile: false, wifi: false },
-        disappearByPeer: {}, // peer -> seconds (0 | 86400 | 604800 | 7776000)
+        disappearByPeer: {},
         contacts: [],
         groups: [
           { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: ["88885059"] },
@@ -327,26 +364,27 @@
         messages: [],
         callLogs: [],
         pendingQueue: [],
-        aiMsgs: [{ role: "assistant", text: "مساعد سند جاهز: صياغة طبية، إدارية، أو قيادية." }],
+        aiMsgs: [{ role: "assistant", text: "مساعد سند جاهز: يمكنك الكتابة أو التحدث صوتياً لصياغة الرسائل الطبية والإدارية والقيادية." }],
         aiDraft: "",
         call: { active: false, kind: "audio", scope: "personal", target: "", muted: false, sec: 0 },
         radio: {
-          // ضع مقاطعك داخل مجلد /radio/tracks/ ليعمل كسلسلة بث متصلة بلا فواصل ظاهرة
           tracks: [
-            { id: "tr-1", title: "موجة سند — بث 01", freq: "FM 98.4", url: "/radio/tracks/01.mp3" },
-            { id: "tr-2", title: "موجة سند — بث 02", freq: "FM 98.4", url: "/radio/tracks/02.mp3" },
-            { id: "tr-3", title: "موجة سند — بث 03", freq: "FM 98.4", url: "/radio/tracks/03.mp3" }
+            { id: "tr-1", title: "موجة سند — بث مباشر", freq: "FM 98.4", url: "/radio/tracks/01.mp3" },
+            { id: "tr-2", title: "موجة سند — بث مباشر", freq: "FM 98.4", url: "/radio/tracks/02.mp3" },
+            { id: "tr-3", title: "موجة سند — بث مباشر", freq: "FM 98.4", url: "/radio/tracks/03.mp3" }
           ],
+          fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3",
           activeId: "tr-1",
           playing: false,
           status: "بث مباشر",
-          liveAnchor: Date.now() - 37 * 60 * 1000
+          liveAnchor: Date.now() - 42 * 60 * 1000
         }
       };
 
-      let ws = null, reconnectDelay = 1500, toastTimer = null, rec = null, recChunks = [], recTimer = null, callTick = null;
+      let ws = null, reconnectDelay = 1500, toastTimer = null, rec = null, recChunks = [], recTimer = null, callTick = null, speechRec = null;
       let pc = null, localStream = null, remoteStream = null;
 
+      const tStr = (k) => (I18N[S.language] || I18N.ar)[k] || I18N.ar[k] || k;
       const clean = (v) => String(v || "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[^\d]/g, "");
       const valid88 = (v) => /^88\d{4,12}$/.test(clean(v));
       const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
@@ -355,7 +393,13 @@
       function toast(msg) {
         const el = document.getElementById("toast");
         el.textContent = msg; el.style.display = "block";
-        clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = "none"; }, 2500);
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = "none"; }, 2600);
+      }
+
+      function applyLang() {
+        const meta = LANGUAGES.find(x => x.code === S.language) || LANGUAGES[0];
+        document.documentElement.lang = meta.code;
+        document.documentElement.dir = meta.dir;
       }
 
       function pruneExpiredMessages() {
@@ -368,7 +412,8 @@
       function save() {
         try {
           localStorage.setItem(STORE_KEY, JSON.stringify({
-            myNum: S.myNum, myNumbers: S.myNumbers, plan: S.plan, planId: S.planId,
+            myNum: S.myNum, myNumbers: S.myNumbers, plan: S.plan, selectedPlanId: S.selectedPlanId,
+            otpVerifiedForIssue: S.otpVerifiedForIssue, presenceMode: S.presenceMode,
             pinCode: S.pinCode, theme: S.theme, fontSize: S.fontSize, language: S.language,
             profile: S.profile, priv: S.priv, notif: S.notif, lowBw: S.lowBw,
             disappearByPeer: S.disappearByPeer, contacts: S.contacts, groups: S.groups, rooms: S.rooms,
@@ -393,7 +438,11 @@
             if (d.radio) S.radio = { ...S.radio, ...d.radio, playing: false, status: "بث مباشر" };
           }
         } catch (_) {}
+        if (S.myNum && !S.myNumbers.length) {
+          S.myNumbers.push({ code: S.myNum, planId: S.selectedPlanId || "vip10", label: S.plan || "باقة VIP السيادية", price: "$10" });
+        }
         if (S.myNum && !S.profile.verified) S.profile.verified = true;
+        applyLang();
         document.body.classList.toggle("light", S.theme === "light");
         document.body.classList.toggle("no-copy", !!S.priv.noCopy);
         document.documentElement.style.setProperty("--fs", (S.fontSize || 15) + "px");
@@ -419,7 +468,10 @@
           const proto = location.protocol === "https:" ? "wss:" : "ws:";
           const url = location.hostname ? `${proto}//${location.host}/ws` : "wss://my-server-t0s5.onrender.com/ws";
           ws = new WebSocket(url);
-          ws.onopen = () => { S.wsOn = true; reconnectDelay = 1500; renderHdr(); sendWs({ type: "register_sanad", sanadId: clean(S.myNum) }); };
+          ws.onopen = () => {
+            S.wsOn = true; reconnectDelay = 1500; renderHdr();
+            sendWs({ type: "register_sanad", sanadId: clean(S.myNum), presence: S.presenceMode });
+          };
           ws.onclose = () => { S.wsOn = false; renderHdr(); setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(12000, reconnectDelay * 1.4); };
           ws.onmessage = (ev) => {
             const p = JSON.parse(ev.data || "null");
@@ -441,38 +493,64 @@
       }
 
       async function requestServerCode() {
-        const target = (S.profile.channel === "email" ? S.profile.email : S.profile.phone).trim();
-        if (!target) return toast("أدخل البريد الإلكتروني أو رقم التواصل أولاً");
-        const res = await apiPost("/api/auth/request-otp", { channel: S.profile.channel, target, email: S.profile.email, phone: S.profile.phone });
+        const ch = S.profile.channel;
+        const target = (ch === "email" ? S.profile.email : ch === "social" ? S.profile.socialHandle : S.profile.phone).trim();
+        if (!target) return toast("أدخل بيانات القناة المختارة أولاً لطلب الكود");
+        const res = await apiPost("/api/auth/request-otp", { channel: ch, target, email: S.profile.email, phone: S.profile.phone, socialHandle: S.profile.socialHandle });
         const code = res?.devOtp ? String(res.devOtp) : String(Math.floor(100000 + Math.random() * 900000));
         S.profile.otpSent = code; save(); render();
-        toast(res?.devOtp ? `كود من السيرفر: ${code}` : `تعذر السيرفر — كود محلي: ${code}`);
+        toast(res?.devOtp ? `تم إرسال الكود من السيرفر: ${code}` : `كود تحقق مؤقت: ${code}`);
       }
 
       function verifyCodeAndActivate() {
         const entered = String(S.profile.otpInput || "").trim();
-        if (!entered || entered !== String(S.profile.otpSent || "").trim()) return toast("الكود غير مطابق");
-        if (!S.profile.fullName.trim()) return toast("أدخل الاسم الرباعي لإكمال التفعيل");
+        if (!entered || entered !== String(S.profile.otpSent || "").trim()) return toast("أدخل كود التحقق الصحيح أولاً");
+        if (!S.profile.fullName.trim()) return toast("أدخل الاسم الرباعي الكامل لإكمال التفعيل");
         S.profile.verified = true;
-        if (!S.myNum) S.myNum = "8888" + Math.floor(1000 + Math.random() * 8999);
-        apiPost("/api/profile/upsert", { ...S.profile, sanadCode: S.myNum, plan: S.plan }, true);
-        save(); render(); toast(`تم تفعيل الحساب: ${S.myNum}`);
+        S.otpVerifiedForIssue = true;
+        if (!S.myNum) {
+          const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0];
+          const code = pl.prefix + String(Math.floor(1000 + Math.random() * 9000));
+          S.myNum = code; S.plan = pl.title;
+          S.myNumbers.unshift({ code, planId: pl.id, label: pl.title, price: pl.price });
+        }
+        apiPost("/api/profile/upsert", { ...S.profile, sanadCode: S.myNum, plan: S.plan, presence: S.presenceMode }, true);
+        save(); render();
+        toast(`تم التحقق وتفعيل الحساب (${S.myNum}) — يمكنك الآن إصدار أرقام إضافية`);
       }
 
-      async function subscribePlan(planId) {
-        const pl = PLANS.find(x => x.id === planId);
-        if (!pl) return;
-        const code = pl.prefix + String(Math.floor(1000 + Math.random() * 9000));
-        S.myNum = code; S.plan = pl.label; S.planId = pl.id; S.profile.verified = true;
-        if (!S.myNumbers.some(x => x.code === code)) S.myNumbers.unshift({ code, label: pl.label });
+      async function issueSelectedPlanNumber() {
+        if (!S.otpVerifiedForIssue && !S.profile.verified) {
+          return toast("اطلب كود التحقق وأكّد الحساب أولاً قبل إصدار الرقم");
+        }
+        if (S.myNumbers.length >= MAX_NUMBERS) {
+          return toast(`الحد الأقصى ${MAX_NUMBERS} أرقام على الحساب`);
+        }
+        const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0];
+        let code = pl.prefix + String(Math.floor(1000 + Math.random() * 9000));
+        while (S.myNumbers.some(x => x.code === code)) code = pl.prefix + String(Math.floor(1000 + Math.random() * 9000));
+        S.myNum = code; S.plan = pl.title;
+        S.myNumbers.unshift({ code, planId: pl.id, label: pl.title, price: pl.price });
         save();
-        sendWs({ type: "register_sanad", sanadId: code });
+        sendWs({ type: "register_sanad", sanadId: code, presence: S.presenceMode });
         await apiPost("/api/contacts/upsert", {
           sanadCode: code, name: S.profile.fullName || code,
-          email: S.profile.email, plan: pl.label, planPrice: pl.price
+          email: S.profile.email, plan: pl.title, planPrice: pl.price
         }, true);
         render();
-        toast(`تم تفعيل باقة ${pl.label} · الرقم ${code}`);
+        toast(`تم إصدار ${code} ضمن ${pl.title}`);
+      }
+
+      function switchActiveNumber(code) {
+        const item = S.myNumbers.find(x => x.code === code);
+        if (!item) return;
+        S.myNum = item.code;
+        S.plan = item.label;
+        S.selectedPlanId = item.planId || S.selectedPlanId;
+        save();
+        sendWs({ type: "register_sanad", sanadId: clean(S.myNum), presence: S.presenceMode });
+        render();
+        toast(`تم التبديل إلى الرقم ${S.myNum}`);
       }
 
       async function sendPayload({ text = "", audioUrl = "", mediaName = "", mediaUrl = "", mediaType = "" }) {
@@ -508,6 +586,34 @@
           };
           rec.start();
         } catch (_) { S.recording = false; render(); toast("تعذر الوصول للميكروفون"); }
+      }
+
+      function toggleAiSpeechInput() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return toast("الإملاء الصوتي غير مدعوم في هذا المتصفح، استخدم التسجيل الصوتي");
+        if (speechRec && S.aiListening) { speechRec.stop(); S.aiListening = false; render(); return; }
+        speechRec = new SR();
+        speechRec.lang = S.language === "ar" ? "ar-SA" : S.language;
+        speechRec.interimResults = false;
+        S.aiListening = true; render();
+        speechRec.onresult = (ev) => {
+          const txt = ev.results?.[0]?.[0]?.transcript || "";
+          S.aiDraft = (S.aiDraft ? S.aiDraft + " " : "") + txt;
+          S.aiListening = false; render();
+        };
+        speechRec.onerror = () => { S.aiListening = false; render(); toast("تعذر التقاط الصوت"); };
+        speechRec.onend = () => { S.aiListening = false; render(); };
+        speechRec.start();
+      }
+
+      function speakLastAiReply() {
+        if (!("speechSynthesis" in window)) return toast("القراءة الصوتية غير متاحة");
+        const last = [...S.aiMsgs].reverse().find(m => m.role === "assistant");
+        if (!last) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(last.text);
+        u.lang = S.language === "ar" ? "ar-SA" : S.language;
+        window.speechSynthesis.speak(u);
       }
 
       async function startCall(kind, target, scope = S.callScope) {
@@ -562,28 +668,43 @@
         render();
       }
 
-      function playTrack(trackId, advanceOnEnd = true) {
+      function playTrack(trackId, advanceOnEnd = true, useFallback = false) {
         const list = S.radio.tracks || [];
         if (!list.length) return;
         const idx = Math.max(0, list.findIndex(x => x.id === (trackId || S.radio.activeId)));
         const tr = list[idx];
         S.radio.activeId = tr.id;
         const a = document.getElementById("radioAudio");
-        a.onended = advanceOnEnd ? () => playTrack(list[(idx + 1) % list.length].id, true) : null;
+        a.onended = advanceOnEnd ? () => playTrack(list[(idx + 1) % list.length].id, true, false) : null;
         a.onerror = () => {
-          const next = list[(idx + 1) % list.length];
-          if (next && next.id !== tr.id && S.radio.playing) playTrack(next.id, true);
+          if (!useFallback && S.radio.fallbackUrl) {
+            a.src = S.radio.fallbackUrl;
+            a.play().then(() => { S.radio.playing = true; S.radio.status = "بث مباشر"; save(); render(); }).catch(() => {
+              const next = list[(idx + 1) % list.length];
+              if (next && next.id !== tr.id && S.radio.playing) playTrack(next.id, true, false);
+            });
+          } else {
+            S.radio.playing = false; S.radio.status = "بانتظار المقاطع"; render();
+          }
         };
-        a.pause(); a.src = tr.url;
+        a.pause();
+        a.src = useFallback ? S.radio.fallbackUrl : tr.url;
         a.play().then(() => {
           S.radio.playing = true; S.radio.status = "بث مباشر"; save(); render();
         }).catch(() => {
-          S.radio.playing = false; S.radio.status = "تعذر البث"; save(); render();
+          if (!useFallback && S.radio.fallbackUrl) playTrack(tr.id, advanceOnEnd, true);
+          else { S.radio.playing = false; S.radio.status = "تعذر البث"; render(); }
         });
       }
 
+      function presenceLabel() {
+        if (S.presenceMode === "invisible") return "غير ظاهر";
+        if (S.presenceMode === "stealth") return "متخفٍ";
+        return "متصل";
+      }
+
       function renderHdr() {
-        document.getElementById("wsDot").classList.toggle("on", S.wsOn);
+        document.getElementById("wsDot").classList.toggle("on", S.wsOn && S.presenceMode === "online");
         const hr = document.getElementById("hdrRight");
         if (S.tab === "chats" && S.chatView === "thread") {
           const ttl = Number(S.disappearByPeer[S.peerNum] || 0);
@@ -593,57 +714,73 @@
           hr.innerHTML = `<button type="button" class="btn sec mini" data-action="cycle-ttl">⏳ ${ttlLabel}</button><div class="wa-pill"><button type="button" data-action="call-audio">📞</button><button type="button" data-action="call-video">📹</button></div><button type="button" class="btn sec mini" data-action="back-chats">‹</button>`;
         } else {
           document.getElementById("hdrTitle").textContent = "Sanad";
-          document.getElementById("hdrSub").textContent = S.myNum ? `${S.myNum} · ${S.plan}` : "غير مفعّل — اضغط حسابي";
-          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-drive">🚗</button><button type="button" class="btn sec mini" data-action="lock-now">🔒</button><button type="button" class="btn sec mini" data-action="toggle-theme">${S.theme === "dark" ? "☀" : "🌙"}</button><button type="button" class="btn pri mini" data-action="go-account">حسابي</button>`;
+          document.getElementById("hdrSub").textContent = S.myNum ? `${S.myNum} · ${presenceLabel()}` : tStr("notActive");
+          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-drive">🚗</button><button type="button" class="btn sec mini" data-action="lock-now">🔒</button><button type="button" class="btn sec mini" data-action="toggle-theme">${S.theme === "dark" ? "☀" : "🌙"}</button><button type="button" class="btn pri mini" data-action="go-account">${tStr("accountBtn")}</button>`;
         }
       }
 
       function renderDock() {
-        const tabs = [["chats","💬","الدردشات"],["contacts","👥","الجهات"],["calls","📞","المكالمات"],["radio","📻","الراديو"],["ai","✨","سند AI"],["settings","⚙","الإعدادات"]];
+        const tabs = [
+          ["chats","💬",tStr("chats")],["contacts","👥",tStr("contacts")],["calls","📞",tStr("calls")],
+          ["radio","📻",tStr("radio")],["ai","✨",tStr("ai")],["settings","⚙",tStr("settings")]
+        ];
         document.getElementById("dock").innerHTML = tabs.map(([id, ic, lb]) =>
           `<button type="button" class="tab-btn ${S.tab === id ? "active" : ""}" data-tab="${id}"><span>${ic}</span><span>${lb}</span></button>`
         ).join("");
       }
 
-      function renderPlansCard() {
+      function renderWalletCard() {
+        if (!S.myNumbers.length) return "";
         return `<div class="card"><div class="pad">
-          <div class="row" style="justify-content:space-between;"><strong>باقات وشرائح الاشتراك (1$ – 10$)</strong><span class="pill">${esc(S.plan)}</span></div>
+          <div class="row" style="justify-content:space-between;"><strong>محفظة أرقام سند (${S.myNumbers.length}/${MAX_NUMBERS})</strong><span class="pill ok">تبديل فوري</span></div>
+          <div class="row">${S.myNumbers.map(n => `
+            <button type="button" class="btn ${n.code === S.myNum ? "pri" : "sec"} mini ltr" data-switch-num="${esc(n.code)}">${esc(n.code)} · ${esc(n.price || "")}</button>
+          `).join("")}</div>
+        </div></div>`;
+      }
+
+      function renderPlansCard() {
+        const selected = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0];
+        return `<div class="card"><div class="pad">
+          <div class="row" style="justify-content:space-between;"><strong>${tStr("plansTitle")}</strong><span class="pill">${esc(selected.title)} (${selected.price})</span></div>
           <div class="plan-grid">${PLANS.map(pl => `
-            <div class="plan-card ${S.planId === pl.id ? "active" : ""}" data-plan="${pl.id}">
-              <div class="row" style="justify-content:space-between;"><strong>${pl.label}</strong><span class="pill">${pl.price}</span></div>
-              <div class="muted">${pl.desc}</div>
-              <div class="muted ltr">Prefix: ${pl.prefix}xxxx</div>
+            <div class="plan-card ${S.selectedPlanId === pl.id ? "selected" : ""}" data-select-plan="${pl.id}">
+              <div class="row" style="justify-content:space-between;"><strong>${pl.title}</strong><span class="pill">${pl.price}</span></div>
+              <div class="muted">${pl.badge} — ${pl.desc}</div>
             </div>
           `).join("")}</div>
+          <button type="button" class="btn pri" data-action="issue-plan-num">${S.otpVerifiedForIssue || S.profile.verified ? `إصدار رقم ضمن ${selected.title}` : tStr("issueAfterOtp")}</button>
         </div></div>`;
       }
 
       function renderAccount() {
         const p = S.profile;
         return `
+          ${renderWalletCard()}
           <div class="card"><div class="pad">
-            <div class="row" style="justify-content:space-between;"><strong>حسابي والتفعيل الرسمي</strong><span class="pill ${p.verified ? "ok" : ""}">${p.verified ? "مفعّل" : "بانتظار التفعيل"}</span></div>
+            <div class="row" style="justify-content:space-between;"><strong>حسابي والتفعيل الرسمي</strong><span class="pill ${p.verified ? "ok" : ""}">${p.verified ? "مفعّل" : "بانتظار الكود"}</span></div>
             <input class="inp" data-bind="profile.fullName" placeholder="الاسم الرباعي الكامل" value="${esc(p.fullName)}" />
             <div class="grid2">
               <input class="inp" data-bind="profile.country" placeholder="البلد" value="${esc(p.country)}" />
               <select data-bind="profile.channel">
-                <option value="email" ${p.channel==="email"?"selected":""}>كود عبر البريد (Server)</option>
-                <option value="sms" ${p.channel==="sms"?"selected":""}>كود عبر SMS (Server)</option>
-                <option value="call" ${p.channel==="call"?"selected":""}>كود عبر اتصال (Server)</option>
+                <option value="email" ${p.channel==="email"?"selected":""}>كود عبر البريد الإلكتروني (Server)</option>
+                <option value="sms" ${p.channel==="sms"?"selected":""}>كود عبر رسالة SMS (Server)</option>
+                <option value="call" ${p.channel==="call"?"selected":""}>كود عبر مكالمة من السيرفر</option>
+                <option value="social" ${p.channel==="social"?"selected":""}>كود عبر قناة التواصل الاجتماعي</option>
               </select>
             </div>
             <div class="grid2">
               <input class="inp ltr" data-bind="profile.email" placeholder="البريد الإلكتروني" value="${esc(p.email)}" />
-              <input class="inp ltr" data-bind="profile.phone" placeholder="رقم التواصل" value="${esc(p.phone)}" />
+              <input class="inp ltr" data-bind="profile.phone" placeholder="رقم التواصل (SMS / مكالمة)" value="${esc(p.phone)}" />
             </div>
+            <input class="inp ltr" data-bind="profile.socialHandle" placeholder="حساب التواصل الاجتماعي (@handle أو رابط)" value="${esc(p.socialHandle)}" />
             <div class="row">
-              <button type="button" class="btn pri" style="flex:1;" data-action="req-otp">طلب كود من السيرفر</button>
-              <button type="button" class="btn sec" data-action="gen-otp">توليد كود فوري</button>
+              <button type="button" class="btn pri" style="flex:1;" data-action="req-otp">طلب كود التفعيل</button>
             </div>
-            <div class="muted">الكود الحالي: <span class="ltr pill">${esc(p.otpSent || "—")}</span></div>
+            <div class="muted">الكود المرسل: <span class="ltr pill">${esc(p.otpSent || "اطلب الكود أولاً")}</span></div>
             <div class="row">
               <input class="inp ltr" data-bind="profile.otpInput" placeholder="أدخل كود التحقق" value="${esc(p.otpInput)}" style="flex:1;" />
-              <button type="button" class="btn pri" data-action="verify-otp">تفعيل الحساب</button>
+              <button type="button" class="btn pri" data-action="verify-otp">تأكيد وتفعيل الحساب</button>
             </div>
           </div></div>
           ${renderPlansCard()}`;
@@ -654,6 +791,12 @@
         const row = (k, t, d) => `<div class="row-item" data-toggle="${k}"><div><strong>${t}</strong><div class="muted">${d}</div></div><div class="switch ${pr[k] ? "on" : ""}"></div></div>`;
         return `
           <div class="card"><div class="pad">
+            <strong>حالة الظهور والتخفي</strong>
+            <div class="row">
+              <button type="button" class="btn ${S.presenceMode==="online"?"pri":"sec"} mini" data-presence="online">متصل</button>
+              <button type="button" class="btn ${S.presenceMode==="stealth"?"pri":"sec"} mini" data-presence="stealth">متخفٍ</button>
+              <button type="button" class="btn ${S.presenceMode==="invisible"?"pri":"sec"} mini" data-presence="invisible">غير ظاهر</button>
+            </div>
             <strong>الخصوصية والأمان (عام، قيادي، وعسكري)</strong>
             <select data-bind="profile.securityMode">
               <option value="general" ${S.profile.securityMode==="general"?"selected":""}>الوضع العام (أفراد وعائلات)</option>
@@ -665,7 +808,6 @@
               <button type="button" class="btn sec" data-action="save-pin">حفظ PIN</button>
             </div>
           </div>
-          ${row("hidePresence", "إخفاء آخر ظهور ومؤشرات النشاط", "يمنع تتبع أوقات الدخول.")}
           ${row("typingIndicator", "إظهار حالة «أكتب الآن»", "يتحكم في إشعار الكتابة للطرف الآخر.")}
           ${row("readReceipts", "إشعارات القراءة", "التحكم في تأكيد مشاهدة الرسائل.")}
           ${row("noCopy", "منع نسخ النصوص الحساسة", "يحد من النسخ العشوائي للمراسلات.")}
@@ -677,9 +819,9 @@
       function renderSettingsTree() {
         const branch = S.setBranch;
         const chips = [
-          ["root","الرئيسية"],["account","حسابي"],["plans","الباقات ($1–$10)"],
-          ["chats","الرسائل والمؤقت"],["privacy","الخصوصية"],["notifications","الإشعارات"],
-          ["storage","البيانات"],["appearance","المظهر والخط"],["lowbw","نطاق منخفض"],["tree","التعليمات"]
+          ["root","الرئيسية"],["account","حسابي"],["plans","الباقات"],["chats","المؤقت"],
+          ["privacy","الخصوصية"],["notifications","الإشعارات"],["storage","البيانات"],
+          ["appearance","المظهر واللغات (17)"],["lowbw","نطاق منخفض"],["tree","التعليمات"]
         ];
         const bar = `<div class="row">${chips.map(([id, lb]) => `<button type="button" class="btn ${branch===id?"pri":"sec"} mini" data-branch="${id}">${lb}</button>`).join("")}</div>`;
 
@@ -702,23 +844,35 @@
           return bar + `<div class="card"><div class="pad"><strong>إدارة التخزين والانتظار</strong><div class="muted">الرسائل المحفوظة: ${S.messages.length} · طابور المزامنة: ${S.pendingQueue.length}</div><div class="row"><button type="button" class="btn sec" data-action="prune-now">تنظيف المنتهية الآن</button><button type="button" class="btn danger" data-action="sos-reset">مسح الكاش المحلي</button></div></div></div>`;
         }
         if (branch === "appearance") {
-          return bar + `<div class="card"><div class="pad"><strong>المظهر وحجم النص</strong><button type="button" class="btn sec" data-action="toggle-theme">تبديل (ليلي / نهاري)</button><label class="muted">حجم الخط: ${S.fontSize}px</label><input type="range" min="13" max="20" value="${S.fontSize}" data-bind="fontSize" /></div></div>`;
+          return bar + `<div class="card"><div class="pad">
+            <strong>المظهر واللغة (17 لغة) وحجم النص</strong>
+            <select data-bind="language">${LANGUAGES.map(l => `<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select>
+            <button type="button" class="btn sec" data-action="toggle-theme">تبديل (ليلي / نهاري)</button>
+            <label class="muted">حجم الخط: ${S.fontSize}px</label>
+            <input type="range" min="13" max="20" value="${S.fontSize}" data-bind="fontSize" />
+          </div></div>`;
         }
         if (branch === "lowbw") {
           return bar + `<div class="card"><div class="row-item" data-lowbw="mobile"><strong>توفير بيانات الجوال</strong><div class="switch ${S.lowBw.mobile?"on":""}"></div></div><div class="row-item" data-lowbw="wifi"><strong>توفير بيانات Wi-Fi</strong><div class="switch ${S.lowBw.wifi?"on":""}"></div></div></div>`;
         }
         if (branch === "tree") {
-          return bar + `<div class="card"><div class="pad"><strong>شجرة المنظومة والتعليمات</strong><div class="muted">• الباقات: 5 فئات ($1, $2, $3, $5, $10) لإصدار أرقام سند.</div><div class="muted">• الراديو: تشغيل متواصل للمقاطع كسلسلة بث مباشر مع استئناف تلقائي.</div><div class="muted">• الرسائل المؤقتة: حذف تلقائي خلال 24 ساعة أو 7 أيام أو 90 يوماً لكل دردشة.</div></div></div>`;
+          return bar + `<div class="card"><div class="pad">
+            <strong>شجرة المنظومة والتعليمات</strong>
+            <div class="muted">• التفعيل وإصدار الأرقام: اختر الباقة، اطلب الكود وأكّده، ثم أصدر حتى 10 أرقام وبدّل بينها.</div>
+            <div class="muted">• راديو سند: يدمج المقاطع في سلسلة بث متواصل مع مسار احتياطي مباشر.</div>
+            <div class="muted">• الرسائل المؤقتة: حذف تلقائي خلال 24 ساعة أو 7 أيام أو 90 يوماً لكل دردشة.</div>
+            <div class="muted">• اللغات: دعم 17 لغة مع تبديل اتجاه الواجهة تلقائياً.</div>
+          </div></div>`;
         }
 
         const menu = [
-          ["account","حسابي والتفعيل", S.profile.fullName || "إدارة الهوية والرقم"],
-          ["plans","الباقات والاشتراكات", `${S.plan} · 5 شرائح ($1–$10)`],
+          ["account","حسابي والتفعيل", `${S.myNumbers.length}/${MAX_NUMBERS} أرقام · ${S.profile.fullName || "أكمل الهوية"}`],
+          ["plans","الباقات والاشتراكات", `${S.plan} · 5 فئات رسمية`],
           ["chats","الرسائل الشخصية والمؤقت", "حذف تلقائي 24س / 7أيام / 90يوم"],
-          ["privacy","الخصوصية والأمان", "عام، قيادي، عسكري + PIN"],
+          ["privacy","الخصوصية والظهور", `${presenceLabel()} · عام، قيادي، عسكري + PIN`],
           ["notifications","الإشعارات والأصوات", "الدردشات، المجموعات، الاهتزاز"],
           ["storage","مخزن البيانات", `${S.messages.length} رسالة محفوظة`],
-          ["appearance","المظهر وحجم النص", S.theme === "dark" ? "الوضع الليلي" : "الوضع النهاري"],
+          ["appearance","المظهر واللغات (17 لغة)", `${LANGUAGES.find(x=>x.code===S.language)?.name || "العربية"} · ${S.theme==="dark"?"ليلي":"نهاري"}`],
           ["lowbw","النطاق الترددي المنخفض", "تحسين الاتصال الضعيف"],
           ["tree","الشجرة والتعليمات", "دليل الاستخدام"]
         ];
@@ -819,16 +973,24 @@
           view.innerHTML = `<div class="card"><div class="pad">
             <div class="row" style="justify-content:space-between;"><strong>راديو سند</strong><span class="pill live">● ${esc(S.radio.status)} · ${liveMin} د</span></div>
             <div class="row"><button type="button" class="btn pri" data-action="radio-toggle">${S.radio.playing ? "❚❚ إيقاف مؤقت" : "▶ بث مباشر"}</button><button type="button" class="btn sec" data-action="radio-stop">■ إيقاف</button></div>
-            ${S.radio.tracks.map(tr => `<div class="row-item" data-track="${esc(tr.id)}"><div><strong>${esc(tr.title)}</strong><div class="muted">${esc(tr.freq)}</div></div><span class="pill ${tr.id===S.radio.activeId && S.radio.playing ? "live" : ""}">${tr.id===S.radio.activeId && S.radio.playing ? "مباشر" : "موجة"}</span></div>`).join("")}
+            ${S.radio.tracks.map(tr => `<div class="row-item" data-track="${esc(tr.id)}"><div><strong>${esc(tr.title)}</strong><div class="muted">${esc(tr.freq)}</div></div><span class="pill ${tr.id===S.radio.activeId && S.radio.playing ? "live" : ""}">${tr.id===S.radio.activeId && S.radio.playing ? "مباشر" : "تشغيل"}</span></div>`).join("")}
           </div></div>`;
           return;
         }
 
-        view.innerHTML = `<div class="card"><div class="pad"><strong>مساعد سند AI</strong><div class="chat-box" style="min-height:200px;">${S.aiMsgs.map(m => `<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble">${esc(m.text)}</div></div>`).join("")}</div><div class="row"><input class="inp" data-bind="aiDraft" placeholder="اكتب سؤالك..." value="${esc(S.aiDraft)}" style="flex:1;" /><button type="button" class="btn pri" data-action="ai-send">إرسال</button></div></div></div>`;
+        view.innerHTML = `<div class="card"><div class="pad">
+          <div class="row" style="justify-content:space-between;"><strong>مساعد سند AI</strong><button type="button" class="btn sec mini" data-action="ai-speak-out">🔊 ${tStr("listenAi")}</button></div>
+          <div class="chat-box" style="min-height:200px;">${S.aiMsgs.map(m => `<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble">${esc(m.text)}</div></div>`).join("")}</div>
+          <div class="row">
+            <button type="button" class="btn sec" data-action="ai-voice-in">${S.aiListening ? "⏹" : "🎙"}</button>
+            <input class="inp" data-bind="aiDraft" placeholder="اكتب أو تحدث..." value="${esc(S.aiDraft)}" style="flex:1;" />
+            <button type="button" class="btn pri" data-action="ai-send">إرسال</button>
+          </div>
+        </div></div>`;
       }
 
       document.addEventListener("click", (e) => {
-        const t = e.target.closest("[data-tab],[data-branch],[data-filter],[data-open-chat],[data-toggle],[data-notif],[data-lowbw],[data-flag],[data-action],[data-scope],[data-key],[data-track],[data-plan],[data-pick],[data-call-peer]");
+        const t = e.target.closest("[data-tab],[data-branch],[data-filter],[data-open-chat],[data-toggle],[data-notif],[data-lowbw],[data-flag],[data-action],[data-scope],[data-key],[data-track],[data-select-plan],[data-switch-num],[data-presence],[data-pick],[data-call-peer]");
         if (!t) return;
         if (t.dataset.tab) { S.tab = t.dataset.tab; if (S.tab === "settings") S.setBranch = "root"; if (S.tab === "chats") S.chatView = "list"; document.getElementById("attachSheet").classList.remove("open"); render(); return; }
         if (t.dataset.branch) { S.tab = "settings"; S.setBranch = t.dataset.branch; render(); return; }
@@ -837,6 +999,12 @@
         if (t.dataset.toggle) { const k = t.dataset.toggle; S.priv[k] = !S.priv[k]; document.body.classList.toggle("no-copy", !!S.priv.noCopy); save(); render(); return; }
         if (t.dataset.notif) { const k = t.dataset.notif; S.notif[k] = !S.notif[k]; save(); render(); return; }
         if (t.dataset.lowbw) { const k = t.dataset.lowbw; S.lowBw[k] = !S.lowBw[k]; save(); render(); return; }
+        if (t.dataset.presence) {
+          S.presenceMode = t.dataset.presence;
+          S.priv.hidePresence = S.presenceMode !== "online";
+          save(); sendWs({ type: "presence_update", sanadId: clean(S.myNum), presence: S.presenceMode });
+          render(); toast(`تم ضبط الحالة: ${presenceLabel()}`); return;
+        }
         if (t.dataset.flag) {
           const k = t.dataset.flag; S[k] = !S[k];
           document.getElementById("voSw")?.classList.toggle("on", !!S.viewOnceNext);
@@ -845,8 +1013,9 @@
         }
         if (t.dataset.scope) { S.callScope = t.dataset.scope; render(); return; }
         if (t.dataset.key) { S.dial = (S.dial + t.dataset.key).slice(0, 14); render(); return; }
-        if (t.dataset.track) { playTrack(t.dataset.track, true); return; }
-        if (t.dataset.plan) { subscribePlan(t.dataset.plan); return; }
+        if (t.dataset.track) { playTrack(t.dataset.track, true, false); return; }
+        if (t.dataset.selectPlan) { S.selectedPlanId = t.dataset.selectPlan; save(); render(); return; }
+        if (t.dataset.switchNum) { switchActiveNumber(t.dataset.switchNum); return; }
         if (t.dataset.callPeer) { e.stopPropagation(); startCall("audio", t.dataset.callPeer, "personal"); return; }
         if (t.dataset.pick) {
           document.getElementById("attachSheet").classList.remove("open");
@@ -872,8 +1041,8 @@
         else if (act === "prune-now") { pruneExpiredMessages(); render(); toast("تم تنظيف الرسائل المنتهية"); }
         else if (act === "sos-reset") { if (confirm("مسح البيانات المحلية؟")) { localStorage.removeItem(STORE_KEY); location.reload(); } }
         else if (act === "req-otp") requestServerCode();
-        else if (act === "gen-otp") { S.profile.otpSent = String(Math.floor(100000 + Math.random() * 900000)); save(); render(); toast("كود محلي: " + S.profile.otpSent); }
         else if (act === "verify-otp") verifyCodeAndActivate();
+        else if (act === "issue-plan-num") issueSelectedPlanNumber();
         else if (act === "back-chats") { S.chatView = "list"; document.getElementById("attachSheet").classList.remove("open"); render(); }
         else if (act === "cycle-ttl") {
           const peer = S.peerNum;
@@ -909,6 +1078,8 @@
         else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: "📍 إحداثيات الموقع الحالية" }); }
         else if (act === "send-card") { document.getElementById("attachSheet").classList.remove("open"); if (S.peerNum) sendPayload({ text: `👤 بطاقة رقم سند: ${contactName(S.peerNum)} (${S.peerNum})` }); }
         else if (act === "toggle-voice") toggleVoice();
+        else if (act === "ai-voice-in") toggleAiSpeechInput();
+        else if (act === "ai-speak-out") speakLastAiReply();
         else if (act === "ai-send") {
           const q = (S.aiDraft || "").trim(); if (!q) return;
           S.aiMsgs.push({ role: "user", text: q }, { role: "assistant", text: `تمت الصياغة:\n• ${q}` });
@@ -919,7 +1090,7 @@
         }
         else if (act === "radio-toggle") {
           const a = document.getElementById("radioAudio");
-          if (S.radio.playing) { a.pause(); S.radio.playing = false; S.radio.status = "متوقف"; render(); } else playTrack(S.radio.activeId, true);
+          if (S.radio.playing) { a.pause(); S.radio.playing = false; S.radio.status = "متوقف"; render(); } else playTrack(S.radio.activeId, true, false);
         }
         else if (act === "radio-stop") {
           const a = document.getElementById("radioAudio"); a.pause(); a.removeAttribute("src");
@@ -938,6 +1109,7 @@
       document.addEventListener("input", (e) => {
         const bind = e.target?.dataset?.bind;
         if (!bind) return;
+        if (bind === "language") { S.language = e.target.value; applyLang(); save(); render(); return; }
         if (bind === "fontSize") {
           S.fontSize = Number(e.target.value || 15);
           document.documentElement.style.setProperty("--fs", S.fontSize + "px");

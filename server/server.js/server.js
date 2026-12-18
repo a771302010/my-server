@@ -193,10 +193,7 @@ function defaultStore() {
       live: false,
       activeIndex: 0,
       tracks: [
-        { id: "t1", title: "راديو سَنَد — البث المباشر", url: "/radio/track-01.mp3" },
-        { id: "t2", title: "راديو سَنَد — البث المباشر", url: "/radio/track-02.mp3" },
-        { id: "t3", title: "راديو سَنَد — البث المباشر", url: "/radio/track-03.mp3" },
-        { id: "t4", title: "راديو سَنَد — البث المباشر", url: "/radio/track-04.mp3" }
+        { id: "t1", title: "راديو سَنَد — البث المباشر", url: "/radio/track-01.mp3" }
       ]
     }
   };
@@ -344,7 +341,6 @@ async function sendEmailOtp({ toEmail, code, sanadId }) {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data?.id) {
         const errMsg = data?.message || data?.error || `Resend HTTP ${resp.status}`;
-        console.error("Resend send error:", errMsg);
         return {
           sent: false,
           provider: "resend",
@@ -361,7 +357,6 @@ async function sendEmailOtp({ toEmail, code, sanadId }) {
         message: "تم إرسال رمز التفعيل إلى البريد الإلكتروني عبر Resend بنجاح."
       };
     } catch (err) {
-      console.error("Resend network error:", err.message);
       return {
         sent: false,
         provider: "resend",
@@ -398,7 +393,6 @@ async function sendEmailOtp({ toEmail, code, sanadId }) {
         message: "تم إرسال رمز التفعيل إلى البريد الإلكتروني عبر SMTP بنجاح."
       };
     } catch (err) {
-      console.error("SMTP send error:", err.message);
       return {
         sent: false,
         provider: "smtp",
@@ -412,7 +406,7 @@ async function sendEmailOtp({ toEmail, code, sanadId }) {
     sent: false,
     provider: "none",
     reason: "email_provider_not_configured",
-    message: "خدمة البريد الصادر (RESEND_API_KEY) غير مهيأة على الخادم بعد. يمكنك استخدام الرمز المعروض مباشرة."
+    message: "خدمة البريد الصادر غير مهيأة على الخادم بعد؛ يمكنك استخدام الرمز المعروض مباشرة."
   };
 }
 
@@ -427,12 +421,7 @@ async function sendSocialOtp({ toPhone, code, sanadId }) {
     };
   }
   if (!cleanTo || cleanTo.length < 6) {
-    return {
-      sent: false,
-      provider: "social",
-      reason: "invalid_target",
-      message: "البيانات المدخلة لقناة التواصل الاجتماعي غير صالحة."
-    };
+    return { sent: false, provider: "social", reason: "invalid_target", message: "البيانات المدخلة غير صالحة." };
   }
 
   try {
@@ -454,15 +443,14 @@ async function sendSocialOtp({ toPhone, code, sanadId }) {
 
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const errMsg = data?.error?.message || `Social HTTP ${resp.status}`;
-      return { sent: false, provider: "social", reason: "social_error", message: errMsg };
+      return { sent: false, provider: "social", reason: "social_error", message: data?.error?.message || `Social HTTP ${resp.status}` };
     }
     return {
       sent: true,
       provider: "social",
       reason: "social_delivered",
       messageId: data?.messages?.[0]?.id || "",
-      message: "تم إرسال رمز التحقق عبر قناة التواصل الاجتماعي بنجاح."
+      message: "تم إرسال رمز التحقق بنجاح."
     };
   } catch (err) {
     return { sent: false, provider: "social", reason: "social_network_error", message: err.message };
@@ -476,9 +464,7 @@ async function sendSmsOrSmartOtp({ channel, toPhone, code, sanadId }) {
       sent: false,
       provider: "smart_gateway",
       reason: `${channel}_not_configured`,
-      message: channel === "smart" || channel === "voice"
-        ? "بوابة الطريقة الذكية غير مهيأة على الخادم؛ يمكنك استخدام الرمز المعروض لإتمام التفعيل."
-        : "بوابة الرسائل النصية SMS غير مهيأة على الخادم؛ يمكنك استخدام الرمز المعروض لإتمام التفعيل."
+      message: "البوابة غير مهيأة على الخادم؛ يمكنك استخدام الرمز المعروض لإتمام التفعيل."
     };
   }
   if (!cleanTo || cleanTo.length < 6) {
@@ -512,12 +498,7 @@ async function sendSmsOrSmartOtp({ channel, toPhone, code, sanadId }) {
 
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      return {
-        sent: false,
-        provider: "smart_gateway",
-        reason: `${channel}_error`,
-        message: data?.message || `Gateway HTTP ${resp.status}`
-      };
+      return { sent: false, provider: "smart_gateway", reason: `${channel}_error`, message: data?.message || `Gateway HTTP ${resp.status}` };
     }
 
     return {
@@ -525,9 +506,7 @@ async function sendSmsOrSmartOtp({ channel, toPhone, code, sanadId }) {
       provider: "smart_gateway",
       reason: `${channel}_delivered`,
       sid: data?.sid || "",
-      message: channel === "smart" || channel === "voice"
-        ? "تم إطلاق رمز التحقق عبر الطريقة الذكية بنجاح."
-        : "تم إرسال رمز التحقق عبر الرسائل النصية بنجاح."
+      message: "تم إرسال رمز التحقق بنجاح."
     };
   } catch (err) {
     return { sent: false, provider: "smart_gateway", reason: `${channel}_network_error`, message: err.message };
@@ -552,7 +531,7 @@ function buildSystemPrompt(mode = "chat", lang = "ar", sanadId = "") {
   if (mode === "smart_reply") {
     return `أنت مساعد ردود ذكية داخل منظومة سَنَد الرقمية (SANAD). اقترح ردوداً مهنية ومناسبة. ${identityNote} ${langRule}`;
   }
-  return `أنت المساعد الذكي الرسمي لمنظومة سَنَد الرقمية (SANAD) لإصدار أرقام سَنَد (الدرجة 1 VIP 8888، الدرجة 2 885، الدرجة 3 883، الدرجة 4 882، الدرجة 5 881) وإدارة خدمات المشتركين. ${identityNote} ${langRule}`;
+  return `أنت المساعد الذكي الرسمي لمنظومة سَنَد الرقمية (SANAD). ${identityNote} ${langRule}`;
 }
 
 function buildLocalFallbackReply(prompt, mode = "chat", lang = "ar") {
@@ -576,8 +555,8 @@ function buildLocalFallbackReply(prompt, mode = "chat", lang = "ar") {
       : `ردود مقترحة:\n1) تم الاستلام والتأكيد، نشكركم.\n2) جاري مراجعة الطلب ومتابعته معكم.\n3) نأمل تزويدنا بالتفاصيل الإضافية لإتمام الإجراء.`;
   }
   return lang === "en"
-    ? `SANAD AI received: "${clean.slice(0, 220)}". Configure LLM_API_URL and LLM_API_KEY for full cloud AI.`
-    : `مساعد سَنَد الذكي استلم طلبك: "${clean.slice(0, 220)}". لربط نموذج ذكاء اصطناعي خارجي كامل، اضبط LLM_API_URL وLLM_API_KEY على الخادم.`;
+    ? `SANAD AI received: "${clean.slice(0, 220)}".`
+    : `مساعد سَنَد الذكي استلم طلبك: "${clean.slice(0, 220)}".`;
 }
 
 async function callExternalLlm({ prompt, mode, lang, sanadId, history }) {
@@ -678,7 +657,14 @@ wss.on("connection", (ws) => {
       const prev = socketMeta.get(ws) || { connectedAt: Date.now() };
       const sid = clean88(msg.sanadId || "");
       const mode = ["online", "hidden", "offline"].includes(msg.mode) ? msg.mode : "online";
-      socketMeta.set(ws, { ...prev, sanadId: sid, mode });
+      socketMeta.set(ws, {
+        ...prev,
+        sanadId: sid,
+        mode,
+        roomId: String(msg.roomId || ""),
+        groupId: String(msg.groupId || ""),
+        channelId: String(msg.channelId || "")
+      });
       if (isValid88(sid)) {
         broadcastWs({
           type: "peer_presence",
@@ -686,6 +672,45 @@ wss.on("connection", (ws) => {
           online: mode === "online"
         });
       }
+      return;
+    }
+
+    if (msg.type === "new_message" && msg.message) {
+      const incoming = msg.message;
+      const senderId = clean88(incoming.senderId || msg.senderId || "");
+      const recipientPhone = clean88(incoming.recipientPhone || incoming.to || msg.recipientPhone || msg.to || "");
+      const record = {
+        id: String(incoming.id || ("m-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex"))),
+        threadId: String(incoming.threadId || msg.threadId || "direct"),
+        roomCode: String(incoming.roomCode || msg.roomCode || ""),
+        senderId,
+        recipientPhone,
+        text: String(incoming.text || msg.text || ""),
+        audioUrl: String(incoming.audioUrl || msg.audioUrl || ""),
+        attachName: String(incoming.attachName || msg.attachName || ""),
+        createdAt: new Date().toISOString(),
+        time: String(incoming.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
+      };
+      if (!store.messages.some((m) => String(m.id) === record.id)) {
+        store.messages.push(record);
+        store.messages = store.messages.slice(-500);
+        saveStore();
+      }
+      broadcastWs({ type: "new_message", message: record }, (meta) => {
+        if (record.threadId === "direct" && (senderId || recipientPhone)) {
+          const sid = clean88(meta.sanadId);
+          return Boolean(sid && (sid === senderId || sid === recipientPhone));
+        }
+        return true;
+      });
+      return;
+    }
+
+    if (msg.type === "message_deleted" && msg.messageId) {
+      const mid = String(msg.messageId);
+      store.messages = store.messages.filter((m) => String(m.id) !== mid);
+      saveStore();
+      broadcastWs({ type: "message_deleted", messageId: mid });
       return;
     }
 
@@ -722,7 +747,7 @@ app.get("/health", (req, res) => {
   res.json({
     ok: true,
     service: "SANAD",
-    protocolVersion: "sanad_v23_unified",
+    protocolVersion: "sanad_v25_unified",
     aiConfigured: Boolean(LLM_API_KEY && LLM_API_URL),
     resendConfigured: Boolean(RESEND_API_KEY),
     smtpConfigured: Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS),
@@ -755,7 +780,7 @@ app.get("/api/state", (req, res) => {
   });
   res.json({
     ok: true,
-    messages: visibleMessages.slice(-200),
+    messages: visibleMessages.slice(-250),
     onlineIds: getOnlineSanadIds(),
     radio: store.radio
   });
@@ -929,7 +954,7 @@ app.post("/api/messages/send", (req, res) => {
     audioUrl,
     attachName,
     createdAt: new Date().toISOString(),
-    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    time: String(body.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
   };
 
   const dupIdx = store.messages.findIndex((m) => String(m.id) === record.id);

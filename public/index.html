@@ -56,7 +56,7 @@
       font-variant-numeric: tabular-nums; overflow-x: hidden;
       -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
     }
-    body { padding-bottom: 148px; }
+    body { padding-bottom: 156px; }
 
     .hdr {
       position: sticky; top: 0; z-index: 30;
@@ -141,10 +141,6 @@
     .story-ring { width: 54px; height: 54px; border-radius: 50%; padding: 2px; border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; }
     .story-ring.mine { border-style: dashed; border-color: var(--ok); }
     .story-in { width: 100%; height: 100%; border-radius: 50%; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-weight: 700; }
-
-    .seg { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; overflow-x: auto; }
-    .seg-btn { flex: 1; border: none; background: transparent; color: var(--muted); white-space: nowrap; padding: 8px 10px; border-radius: 10px; font-weight: 700; font-size: 12.5px; cursor: pointer; font-family: var(--font); }
-    .seg-btn.act { background: var(--accent-soft); color: var(--ok); }
 
     .chat-area { background: var(--wall), var(--bg); border: 1px solid var(--border); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 330px; max-height: 58vh; overflow-y: auto; }
     .e2ee-card { align-self: center; max-width: 94%; text-align: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; font-size: 12.5px; color: var(--muted); }
@@ -335,8 +331,8 @@
   <input id="importInp" type="file" accept="application/json" style="display:none;" />
 
   <script>
-    const KEY = "sanad_global_v7_5";
-    const VERSION = "Sanad 7.5.0";
+    const KEY = "sanad_global_v7_6";
+    const VERSION = "Sanad 7.6.0";
     const E2EE_PREFIX = "ENC:v1:";
     const API_BASES = ["https://my-server-t0s5.onrender.com", ""];
     const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -344,11 +340,9 @@
     radioAudio.loop = true;
 
     const AUDIO_CATALOG = [
-      { id: "trk-1", title: "رسالة منظومة سند — الإنسانية والوصل", file: "video_1.mp4", duration: "00:21", tag: "رسمي" },
-      { id: "trk-2", title: "إرشادات السفر والدعم الدولي", file: "video_2.mov", duration: "00:59", tag: "دولي" },
-      { id: "trk-3", title: "تنسيق الورش واللقاءات الميدانية", file: "video_3.mov", duration: "01:22", tag: "تنسيق" },
-      { id: "trk-4", title: "الانتماء والاتصال الإنساني", file: "video_4.mov", duration: "01:27", tag: "ثقافي" },
-      { id: "trk-5", title: "إرشادات الأسرة والصحة الأولية", file: "video_5.mp4", duration: "00:32", tag: "مجتمعي" }
+      { id: "trk-1", title: "رسالة منظومة سند — الإنسانية والوصل", file: "video_1.mov", duration: "00:59", tag: "رسمي" },
+      { id: "trk-2", title: "تنسيق الورش واللقاءات الميدانية", file: "video_2.mov", duration: "01:22", tag: "تنسيق" },
+      { id: "trk-3", title: "إرشادات البث والمجتمع الرقمي", file: "video_3.mp4", duration: "00:23", tag: "مجتمعي" }
     ];
 
     const COUNTRIES = [
@@ -385,17 +379,29 @@
       tab: "settings", setPage: "root", selectedTierId: "vip",
       otpChannel: "email", otpVerified: false, otpSent: false, otpContact: "", otpInput: "", _localOtpCode: "",
       chatView: "list", chatFilter: "all", callFilter: "all", search: "", langSearch: "",
-      myNum: "", myNumbers: [], country: "YE", holderName: "", holderEmail: "", plan: "غير مشترك",
-      wsOn: false, peerNum: "", peerTyping: false, dial: "88", addOpen: false, newName: "", newNum: "",
+      myNum: "880001",
+      myNumbers: [{ code: "880001", label: "حساب مجاني — Sanad", country: "YE", countryName: "اليمن", status: "نشط" }],
+      country: "YE", holderName: "المهندس دكتور عبد الله عسيدو", holderEmail: "", plan: "حساب مجاني",
+      wsOn: false, peerNum: "880002", peerTyping: false, dial: "88", addOpen: false, newName: "", newNum: "",
       sendOriginalSize: true, viewOnceNext: false, silentDispatch: false, openedOnceIds: [],
-      qrMode: "masked", qrTtl: "24h", qrNonce: "SANAD-QR-8800", previewRole: "visitor", socialShield: true,
-      radioOn: false, activeTrackId: "trk-1", contacts: [],
+      qrMode: "masked", qrTtl: "24h", qrNonce: "SANAD-QR-880001", previewRole: "visitor", socialShield: true,
+      radioOn: false, activeTrackId: "trk-1",
+      contacts: [
+        { code: "880002", name: "المكتب التنفيذي — Sanad", note: "معتمد" },
+        { code: "880003", name: "دعم الشبكات الفضائية", note: "فني" }
+      ],
       groups: [
         { id: "grp-8801", name: "مجموعة Sanad الرئيسية", members: 18, kind: "group", last: "قناة تواصل جماعي مشفرة" },
         { id: "chn-8802", name: "قناة إعلانات Sanad الرسمية", members: 340, kind: "channel", last: "تحديثات المنظومة والإطلاق الرسمي" }
       ],
       statuses: [{ id: "st-1", owner: "Sanad", text: "نفق التشفير E2EE نشط — منظومة Sanad جاهزة", time: "الآن" }],
-      messages: [], callLogs: [], pendingQueue: [],
+      messages: [
+        { id: "m_init_1", from: "880002", to: "880001", text: "مرحباً بك في منظومة سند الرقمية الذكية.", plainText: "مرحباً بك في منظومة سند الرقمية الذكية.", seal: "SND-INIT", time: "الآن", synced: true }
+      ],
+      callLogs: [
+        { id: "c_init_1", peer: "880002", kind: "audio", dir: "out", missed: false, time: "اليوم" }
+      ],
+      pendingQueue: [],
       rooms: [{ code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801" }], activeRoom: "ROOM-8801",
       aiDraft: "", aiBusy: false,
       aiMsgs: [{ role: "assistant", text: "مساعد Sanad الذكي جاهز لصياغة المذكرات الرسمية، اقتراح الردود الدبلوماسية، وتنظيم الخصوصية القيادية والنسائية." }],
@@ -453,11 +459,22 @@
       } catch (_) {}
     }
 
+    function deepMerge(target, source) {
+      if (!source || typeof source !== "object") return;
+      for (const k of Object.keys(source)) {
+        if (source[k] && typeof source[k] === "object" && !Array.isArray(source[k]) && target[k] && typeof target[k] === "object") {
+          deepMerge(target[k], source[k]);
+        } else if (source[k] !== undefined) {
+          target[k] = source[k];
+        }
+      }
+    }
+
     function load() {
       try {
-        const raw = localStorage.getItem(KEY) || localStorage.getItem("sanad_global_v7_4") || localStorage.getItem("sanad_global_v7_3");
+        const raw = localStorage.getItem(KEY) || localStorage.getItem("sanad_global_v7_5");
         const d = JSON.parse(raw || "null");
-        if (d) Object.assign(S, d);
+        if (d) deepMerge(S, d);
       } catch (_) {}
       S.radioOn = false;
       applyAppearance();
@@ -583,8 +600,8 @@
     }
 
     function rotateQr() {
-      const seed = `${S.myNum || "8800"}|${S.qrMode}|${Date.now()}`;
-      S.qrNonce = `SANAD-${S.qrMode.toUpperCase()}-${computeSeal(S.myNum || "8800", seed).replace("SND-", "")}`;
+      const seed = `${S.myNum || "880001"}|${S.qrMode}|${Date.now()}`;
+      S.qrNonce = `SANAD-${S.qrMode.toUpperCase()}-${computeSeal(S.myNum || "880001", seed).replace("SND-", "")}`;
       save(); render();
       toast("تم توليد رمز QR جديد وإبطال السابق");
     }
@@ -681,7 +698,7 @@
     async function sendPayload({ text = "", audioUrl = "", mediaName = "", mediaUrl = "", mediaType = "" }) {
       const to = String(S.peerNum || ""); if (!to) return toast("اختر محادثة أولاً");
       if (S.priv.blocked.includes(clean(to))) return toast("هذا الرقم محظور");
-      const sender = clean(S.myNum) || "880000";
+      const sender = clean(S.myNum) || "880001";
       const seed = ["dm", sender, to].sort().join(":");
       const wire = text ? await encryptText(text, seed) : "";
       const msg = {
@@ -740,16 +757,16 @@
       pc = new RTCPeerConnection({ iceServers: ICE });
       remoteStream = new MediaStream();
       pc.ontrack = (ev) => { ev.streams[0]?.getTracks().forEach(t => remoteStream.addTrack(t)); bindCallMedia(); };
-      pc.onicecandidate = (ev) => { if (ev.candidate) sendWs({ type: "call_signal", signal: { action: "ice", from: clean(S.myNum) || "880000", to: peer, candidate: ev.candidate } }); };
+      pc.onicecandidate = (ev) => { if (ev.candidate) sendWs({ type: "call_signal", signal: { action: "ice", from: clean(S.myNum) || "880001", to: peer, candidate: ev.candidate } }); };
       try {
         localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVid ? { facingMode: "user" } : false });
         localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
       } catch (_) {}
       if (!isAnswer) {
-        sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, from: clean(S.myNum) || "880000", to: peer } });
+        sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, from: clean(S.myNum) || "880001", to: peer } });
         try {
           const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
-          sendWs({ type: "call_signal", signal: { action: "offer", from: clean(S.myNum) || "880000", to: peer, sdp: offer } });
+          sendWs({ type: "call_signal", signal: { action: "offer", from: clean(S.myNum) || "880001", to: peer, sdp: offer } });
         } catch (_) {}
       }
       render(); bindCallMedia();
@@ -771,7 +788,7 @@
       localStream = null; remoteStream = null;
       const t = S.call.target;
       S.call = { active: false, kind: "audio", target: "", muted: false, pipSwapped: false, incoming: "", status: "" };
-      if (t) sendWs({ type: "call_signal", signal: { action: "end", mode: "direct", from: clean(S.myNum) || "880000", to: t } });
+      if (t) sendWs({ type: "call_signal", signal: { action: "end", mode: "direct", from: clean(S.myNum) || "880001", to: t } });
       render();
     }
 
@@ -1005,7 +1022,7 @@
           </div></div>
           <div class="group-box"><div class="group-pad">
             <strong>أرقامي المفعّلة</strong>
-            ${S.myNumbers.length ? S.myNumbers.map(n => `
+            ${S.myNumbers.map(n => `
               <div class="num-chip ${n.code===S.myNum?"active":""}">
                 <div><strong>${esc(n.code)}</strong><div class="muted">${esc(n.label||"Sanad")} · ${esc(n.countryName||countryLabel(n.country))}</div></div>
                 <div class="row">
@@ -1013,7 +1030,7 @@
                   <button type="button" class="btn sec mini" onclick="navigator.clipboard?.writeText('${esc(n.code)}');toast('تم نسخ الرقم');">نسخ</button>
                 </div>
               </div>
-            `).join("") : `<div class="muted">لا توجد أرقام مفعّلة بعد. افتح «الاشتراكات والبطاقات» لإصدار رقمك.</div>`}
+            `).join("")}
           </div></div>
         `;
       }
@@ -1073,7 +1090,7 @@
             <div class="qr-box">
               ${renderQrMatrix(S.qrNonce)}
               <div class="qr-badge">${esc(S.qrNonce)}</div>
-              <div class="muted">الرقم: <strong>${esc(S.qrMode==="masked" ? "مخفي (بطاقة محدودة)" : (S.myNum || "880000"))}</strong> · الصلاحية: <strong>${esc(S.qrTtl)}</strong></div>
+              <div class="muted">الرقم: <strong>${esc(S.qrMode==="masked" ? "مخفي (بطاقة محدودة)" : (S.myNum || "880001"))}</strong> · الصلاحية: <strong>${esc(S.qrTtl)}</strong></div>
             </div>
             <div class="grid2">
               <select class="inp" onchange="S.qrMode=this.value;save();render();">
@@ -1161,7 +1178,7 @@
       }
 
       if (S.tab === "chats" && S.chatView === "thread") {
-        const peer = String(S.peerNum || ""), me = clean(S.myNum) || "880000";
+        const peer = String(S.peerNum || ""), me = clean(S.myNum) || "880001";
         const list = S.messages.filter(m => (clean(m.from)===me && String(m.to)===peer) || (clean(m.from)===clean(peer) && clean(m.to)===me) || String(m.to)===peer);
         view.innerHTML = `
           <div class="chat-area" id="chatArea">
@@ -1220,7 +1237,7 @@
       const f = ev.target?.files?.[0]; if (!f) return;
       const fr = new FileReader();
       fr.onload = () => {
-        try { Object.assign(S, JSON.parse(String(fr.result || "{}"))); save(); applyAppearance(); render(); toast("تم الاستيراد"); }
+        try { deepMerge(S, JSON.parse(String(fr.result || "{}"))); save(); applyAppearance(); render(); toast("تم الاستيراد"); }
         catch (_) { toast("ملف JSON غير صالح"); }
       };
       fr.readAsText(f);

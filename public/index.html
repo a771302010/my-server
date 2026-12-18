@@ -230,10 +230,16 @@
       border: 2px solid rgba(255, 255, 255, 0.85); z-index: 3;
     }
 
+    .lock-screen {
+      position: fixed; inset: 0; z-index: 60; background: var(--bg);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .lock-screen.open { display: flex; }
+
     .toast {
       position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
       background: var(--surface-3); color: var(--text); border: 1px solid var(--accent);
-      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 800; z-index: 50; display: none;
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 800; z-index: 70; display: none;
     }
   </style>
 </head>
@@ -248,6 +254,17 @@
 
   <div class="toast" id="toast"></div>
   <main class="wrap" id="view"></main>
+
+  <div class="lock-screen" id="lockScreen">
+    <div class="group-box" style="width:100%;max-width:360px;">
+      <div class="group-pad" style="align-items:center;text-align:center;">
+        <strong>🔐 قفل Sanad</strong>
+        <div class="muted">أدخل رمز المرور المكون من 4 أرقام للمتابعة</div>
+        <input id="lockPinInp" class="inp" type="password" inputmode="numeric" maxlength="6" placeholder="****" style="text-align:center;font-size:20px;letter-spacing:6px;" />
+        <button type="button" class="btn pri" style="width:100%;" onclick="unlockApp()">فتح المنظومة</button>
+      </div>
+    </div>
+  </div>
 
   <div class="sheet" id="attachSheet">
     <div class="row" style="justify-content:space-between;">
@@ -288,7 +305,7 @@
 
   <script>
     const KEY = "sanad_suite_v2";
-    const VERSION = "Sanad 2.4.0";
+    const VERSION = "Sanad 2.5.0";
     const E2EE_PREFIX = "ENC:v1:";
     const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
     const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -329,6 +346,7 @@
       otpCode: "",
       otpSent: false,
       wsOn: false,
+      unlocked: true,
       peerNum: "",
       dial: "",
       addOpen: false,
@@ -354,7 +372,7 @@
       recording: false,
       recSec: 0,
       radioOn: false,
-      priv: { online: true, typing: true, seen: true, groupsInvite: "everyone", passcode: false, hideChats: false, blocked: [] },
+      priv: { online: true, typing: true, seen: true, groupsInvite: "everyone", passcode: false, passcodePin: "8888", hideChats: false, blocked: [] },
       notif: { chats: true, groups: true, sounds: true, receipts: true, msgSound: true, msgVib: true, msgBanner: true, grpSound: true, grpVib: true, grpBanner: true, callSound: true, callVib: true, callBanner: true, ringtone: "Sanad الافتراضي" },
       data: { mobileAuto: "off", wifiAuto: "off", retention: "للأبد", storageUsed: "12.4 MB" },
       textSize: 15,
@@ -365,7 +383,7 @@
     };
 
     let ws = null, reconnectDelay = 1500, rec = null, recChunks = [], recTimer = null;
-    let localStream = null, remoteStream = null;
+    let localStream = null, remoteStream = null, pc = null;
     const radioAudio = new Audio("/radio/track-01.mp3");
     radioAudio.loop = true;
 
@@ -401,7 +419,19 @@
         const d = JSON.parse(localStorage.getItem(KEY) || "null");
         if (d) Object.assign(S, d);
       } catch (_) {}
+      S.unlocked = !S.priv.passcode;
       applyAppearance();
+    }
+
+    function unlockApp() {
+      const pin = (document.getElementById("lockPinInp")?.value || "").trim();
+      if (pin === String(S.priv.passcodePin || "8888")) {
+        S.unlocked = true;
+        document.getElementById("lockScreen").classList.remove("open");
+        toast("تم فتح Sanad");
+      } else {
+        toast("رمز المرور غير صحيح");
+      }
     }
 
     function applyAppearance() {
@@ -612,18 +642,43 @@
       } catch (_) { S.recording = false; render(); toast("تعذر الوصول للميكروفون"); }
     }
 
-    async function startCall(kind, target) {
+    async function ensurePeerConnection(target, kind) {
+      if (pc) return pc;
+      pc = new RTCPeerConnection({ iceServers: ICE });
+      remoteStream = new MediaStream();
+      pc.ontrack = (ev) => {
+        ev.streams[0]?.getTracks().forEach(tr => remoteStream.addTrack(tr));
+        bindCallMedia();
+      };
+      pc.onicecandidate = (ev) => {
+        if (ev.candidate) sendWs({ type: "call_signal", signal: { action: "ice", from: S.myNum, to: target, candidate: ev.candidate } });
+      };
+      const isVid = kind === "video";
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVid ? { facingMode: "user" } : false });
+        localStream.getTracks().forEach(tr => pc.addTrack(tr, localStream));
+      } catch (_) {}
+      return pc;
+    }
+
+    async function startCall(kind, target, isAnswer = false) {
       const peer = clean(target || S.peerNum || S.dial);
       if (!valid88(peer)) return toast("أدخل رقم 88 صحيحاً");
       if (!S.myNum) return toast("فعّل رقم Sanad أولاً");
       S.peerNum = peer;
-      const isVid = kind === "video";
-      try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: isVid ? { facingMode: "user" } : false }); } catch (_) {}
-      S.call = { active: true, kind, target: peer, muted: false, pipSwapped: false, incoming: "", status: "جاري الاتصال..." };
-      S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, dir: "out", missed: false, time: nowTime() });
+      S.call = { active: true, kind, target: peer, muted: false, pipSwapped: false, incoming: "", status: isAnswer ? "متصل" : "جاري الاتصال..." };
+      if (!isAnswer) S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, dir: "out", missed: false, time: nowTime() });
       S.tab = "calls";
       save();
-      sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, from: S.myNum, to: peer } });
+      const conn = await ensurePeerConnection(peer, kind);
+      if (!isAnswer) {
+        sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, from: S.myNum, to: peer } });
+        try {
+          const offer = await conn.createOffer();
+          await conn.setLocalDescription(offer);
+          sendWs({ type: "call_signal", signal: { action: "offer", from: S.myNum, to: peer, sdp: offer } });
+        } catch (_) {}
+      }
       render(); bindCallMedia();
     }
 
@@ -638,6 +693,7 @@
     }
 
     function endCall() {
+      if (pc) { try { pc.close(); } catch (_) {} pc = null; }
       if (localStream) localStream.getTracks().forEach(t => t.stop());
       localStream = null; remoteStream = null;
       const t = S.call.target;
@@ -679,7 +735,8 @@
     function initWs() {
       try {
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
-        ws = new WebSocket(`${proto}//${location.host}/ws`);
+        const host = location.host || "my-server-t0s5.onrender.com";
+        ws = new WebSocket(`${proto}//${host}/ws`);
         ws.onopen = () => { S.wsOn = true; reconnectDelay = 1500; regWs(); flushQueue(); renderHdr(); };
         ws.onclose = () => { S.wsOn = false; renderHdr(); setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(12000, reconnectDelay * 1.4); };
         ws.onmessage = async (ev) => {
@@ -692,11 +749,25 @@
               p.message.plainText = await decryptText(p.message.text, seed);
               S.messages.push(p.message); save(); render();
             }
-          } else if (p.type === "call_signal" && p.signal?.action === "start" && clean(p.signal.to) === clean(S.myNum)) {
-            S.call.incoming = clean(p.signal.from); S.call.kind = p.signal.callKind || "audio";
-            S.callLogs.unshift({ id: "c_" + Date.now(), peer: S.call.incoming, kind: S.call.kind, dir: "in", missed: true, time: nowTime() });
-            save(); render();
-          } else if (p.type === "call_signal" && p.signal?.action === "end") { endCall(); }
+          } else if (p.type === "call_signal" && clean(p.signal?.to) === clean(S.myNum)) {
+            const sig = p.signal;
+            if (sig.action === "start") {
+              S.call.incoming = clean(sig.from); S.call.kind = sig.callKind || "audio";
+              S.callLogs.unshift({ id: "c_" + Date.now(), peer: S.call.incoming, kind: S.call.kind, dir: "in", missed: true, time: nowTime() });
+              save(); render();
+            } else if (sig.action === "offer" && sig.sdp) {
+              const conn = await ensurePeerConnection(clean(sig.from), S.call.kind || "audio");
+              await conn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+              const ans = await conn.createAnswer();
+              await conn.setLocalDescription(ans);
+              sendWs({ type: "call_signal", signal: { action: "answer", from: S.myNum, to: clean(sig.from), sdp: ans } });
+            } else if (sig.action === "answer" && sig.sdp && pc) {
+              await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+              S.call.status = "متصل"; render();
+            } else if (sig.action === "ice" && sig.candidate && pc) {
+              try { await pc.addIceCandidate(new RTIceCandidate(sig.candidate)); } catch (_) {}
+            } else if (sig.action === "end") { endCall(); }
+          }
         };
       } catch (_) {}
     }
@@ -862,6 +933,7 @@
             ${rowHtml("🙈", "إخفاء المحادثات", "", toggleHtml(S.priv.hideChats, "sw(S.priv,'hideChats')"), "")}
           </div>
           <div class="group-box"><div class="group-pad">
+            <input class="inp" type="password" inputmode="numeric" maxlength="6" placeholder="تعيين رمز المرور (مثال: 8888)" value="${esc(S.priv.passcodePin || '8888')}" oninput="S.priv.passcodePin=this.value;save();" />
             <strong>المحظورون (${S.priv.blocked.length})</strong>
             <div class="row"><input id="blkInp" class="inp" placeholder="رقم 88 للحظر" style="flex:1;" /><button type="button" class="btn danger" onclick="const b=clean(document.getElementById('blkInp').value);if(b&&!S.priv.blocked.includes(b)){S.priv.blocked.push(b);save();render();}">حظر</button></div>
             ${S.priv.blocked.map(b => `<div class="row" style="justify-content:space-between;"><span>${esc(b)}</span><button type="button" class="btn sec mini" onclick="S.priv.blocked=S.priv.blocked.filter(x=>x!==${js(b)});save();render();">فك الحظر</button></div>`).join("")}
@@ -958,6 +1030,7 @@
 
     function render() {
       renderHdr(); renderDock();
+      document.getElementById("lockScreen").classList.toggle("open", Boolean(S.priv.passcode && !S.unlocked));
       const view = document.getElementById("view");
       const comp = document.getElementById("composer");
       const sbar = document.getElementById("searchBar");
@@ -968,7 +1041,7 @@
       const q = (S.search || "").trim().toLowerCase();
 
       if (S.call.incoming && !S.call.active) {
-        view.innerHTML = `<div class="group-box"><div class="group-pad"><div class="row" style="justify-content:space-between;"><strong>🔔 مكالمة واردة من ${esc(contactName(S.call.incoming))}</strong><div class="row"><button type="button" class="btn pri mini" onclick="startCall(S.call.kind,S.call.incoming)">رد</button><button type="button" class="btn danger mini" onclick="S.call.incoming='';render();">رفض</button></div></div></div></div>`;
+        view.innerHTML = `<div class="group-box"><div class="group-pad"><div class="row" style="justify-content:space-between;"><strong>🔔 مكالمة واردة من ${esc(contactName(S.call.incoming))}</strong><div class="row"><button type="button" class="btn pri mini" onclick="startCall(S.call.kind,S.call.incoming,true)">رد</button><button type="button" class="btn danger mini" onclick="S.call.incoming='';render();">رفض</button></div></div></div></div>`;
         return;
       }
 

@@ -173,6 +173,13 @@ function escapeHtml(str = "") {
   }[m]));
 }
 
+function sanitizeMediaData(val = "", maxLen = 4_500_000) {
+  const str = String(val || "");
+  if (!str) return "";
+  if (str.length > maxLen) return "";
+  return str;
+}
+
 function defaultStore() {
   return {
     contacts: [
@@ -183,6 +190,7 @@ function defaultStore() {
         tier: "TIER_1_VIP_10",
         rank: 1,
         permanent: true,
+        verified: true,
         source: "system_official"
       }
     ],
@@ -225,21 +233,28 @@ function loadStore() {
           ? parsed.contacts
           : base.contacts;
 
+        const contactsMap = new Map();
+        for (const c of rawContacts) {
+          const code = clean88(c.sanadCode || "");
+          if (!isValid88(code)) continue;
+          const tier = normalizeTier(c.tier || inferTierFromNumber(code));
+          const cfg = TIER_CONFIG[tier];
+          contactsMap.set(code, {
+            ...c,
+            sanadCode: code,
+            tier,
+            rank: cfg.rank,
+            permanent: true
+          });
+        }
+        if (!contactsMap.has(SUPPORT_NUMBER)) {
+          contactsMap.set(SUPPORT_NUMBER, base.contacts[0]);
+        }
+
         store = {
           ...base,
           ...parsed,
-          contacts: rawContacts.map((c) => {
-            const code = clean88(c.sanadCode || "");
-            const tier = normalizeTier(c.tier || inferTierFromNumber(code));
-            const cfg = TIER_CONFIG[tier];
-            return {
-              ...c,
-              sanadCode: code || SUPPORT_NUMBER,
-              tier,
-              rank: cfg.rank,
-              permanent: true
-            };
-          }),
+          contacts: Array.from(contactsMap.values()),
           messages: Array.isArray(parsed.messages) ? parsed.messages.slice(-500) : [],
           challenges: parsed.challenges && typeof parsed.challenges === "object" ? parsed.challenges : {},
           aiHistories: parsed.aiHistories && typeof parsed.aiHistories === "object" ? parsed.aiHistories : {},
@@ -612,6 +627,30 @@ async function callExternalLlm({ prompt, mode, lang, sanadId, history }) {
   }
 }
 
+function buildMessageRecord(raw = {}) {
+  const senderId = clean88(raw.senderId || raw.senderName || "");
+  const recipientPhone = clean88(raw.recipientPhone || raw.to || "");
+  return {
+    id: String(raw.id || ("m-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex"))),
+    threadId: String(raw.threadId || "direct"),
+    roomCode: String(raw.roomCode || ""),
+    senderId,
+    recipientPhone,
+    text: String(raw.text || "").trim(),
+    audioUrl: sanitizeMediaData(raw.audioUrl || "", 3_500_000),
+    attachName: String(raw.attachName || "").slice(0, 180),
+    attachUrl: sanitizeMediaData(raw.attachUrl || "", 4_500_000),
+    createdAt: new Date().toISOString(),
+    time: String(raw.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
+  };
+}
+
+function canReceiveDirect(meta, senderId, recipientPhone) {
+  const sid = clean88(meta?.sanadId || "");
+  if (!sid) return false;
+  return sid === senderId || sid === recipientPhone;
+}
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 const socketMeta = new Map();
@@ -675,31 +714,19 @@ wss.on("connection", (ws) => {
       return;
     }
 
-    if (msg.type === "new_message" && msg.message) {
-      const incoming = msg.message;
-      const senderId = clean88(incoming.senderId || msg.senderId || "");
-      const recipientPhone = clean88(incoming.recipientPhone || incoming.to || msg.recipientPhone || msg.to || "");
-      const record = {
-        id: String(incoming.id || ("m-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex"))),
-        threadId: String(incoming.threadId || msg.threadId || "direct"),
-        roomCode: String(incoming.roomCode || msg.roomCode || ""),
-        senderId,
-        recipientPhone,
-        text: String(incoming.text || msg.text || ""),
-        audioUrl: String(incoming.audioUrl || msg.audioUrl || ""),
-        attachName: String(incoming.attachName || msg.attachName || ""),
-        createdAt: new Date().toISOString(),
-        time: String(incoming.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
-      };
+    if (msg.type === "new_message") {
+      const incoming = msg.message && typeof msg.message === "object" ? msg.message : msg;
+      const record = buildMessageRecord(incoming);
+      if (!record.text && !record.audioUrl && !record.attachName && !record.attachUrl) return;
+
       if (!store.messages.some((m) => String(m.id) === record.id)) {
         store.messages.push(record);
         store.messages = store.messages.slice(-500);
         saveStore();
       }
       broadcastWs({ type: "new_message", message: record }, (meta) => {
-        if (record.threadId === "direct" && (senderId || recipientPhone)) {
-          const sid = clean88(meta.sanadId);
-          return Boolean(sid && (sid === senderId || sid === recipientPhone));
+        if (record.threadId === "direct" && (record.senderId || record.recipientPhone)) {
+          return canReceiveDirect(meta, record.senderId, record.recipientPhone);
         }
         return true;
       });
@@ -747,7 +774,7 @@ app.get("/health", (req, res) => {
   res.json({
     ok: true,
     service: "SANAD",
-    protocolVersion: "sanad_v25_unified",
+    protocolVersion: "sanad_v26_unified",
     aiConfigured: Boolean(LLM_API_KEY && LLM_API_URL),
     resendConfigured: Boolean(RESEND_API_KEY),
     smtpConfigured: Boolean(SMTP_HOST && SMTP_USER && SMTP_PASS),
@@ -839,6 +866,16 @@ app.post("/api/contacts/upsert", (req, res) => {
   saveStore();
   broadcastWs({ type: "contact_updated", contact: contactObj });
   res.json({ ok: true, contact: contactObj, tierInfo: cfg });
+});
+
+app.post("/api/contacts/delete", (req, res) => {
+  const code = clean88(req.body?.sanadCode || "");
+  if (!code || code === SUPPORT_NUMBER) {
+    return res.status(400).json({ ok: false, error: "تعذر حذف هذا الرقم" });
+  }
+  store.contacts = store.contacts.filter((c) => clean88(c.sanadCode) !== code);
+  saveStore();
+  res.json({ ok: true, deletedCode: code });
 });
 
 app.post("/api/otp/request", async (req, res) => {
@@ -933,29 +970,10 @@ app.post("/api/otp/verify", (req, res) => {
 });
 
 app.post("/api/messages/send", (req, res) => {
-  const body = req.body || {};
-  const senderId = clean88(body.senderId || body.senderName || "");
-  const recipientPhone = clean88(body.recipientPhone || body.to || "");
-  const text = String(body.text || "").trim();
-  const audioUrl = String(body.audioUrl || "");
-  const attachName = String(body.attachName || "");
-
-  if (!text && !audioUrl && !attachName) {
+  const record = buildMessageRecord(req.body || {});
+  if (!record.text && !record.audioUrl && !record.attachName && !record.attachUrl) {
     return res.status(400).json({ ok: false, error: "الرسالة فارغة" });
   }
-
-  const record = {
-    id: String(body.id || ("m-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex"))),
-    threadId: String(body.threadId || "direct"),
-    roomCode: String(body.roomCode || ""),
-    senderId,
-    recipientPhone,
-    text,
-    audioUrl,
-    attachName,
-    createdAt: new Date().toISOString(),
-    time: String(body.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))
-  };
 
   const dupIdx = store.messages.findIndex((m) => String(m.id) === record.id);
   if (dupIdx >= 0) {
@@ -967,9 +985,8 @@ app.post("/api/messages/send", (req, res) => {
   saveStore();
 
   broadcastWs({ type: "new_message", message: record }, (meta) => {
-    if (record.threadId === "direct" && (senderId || recipientPhone)) {
-      const sid = clean88(meta.sanadId);
-      return Boolean(sid && (sid === senderId || sid === recipientPhone));
+    if (record.threadId === "direct" && (record.senderId || record.recipientPhone)) {
+      return canReceiveDirect(meta, record.senderId, record.recipientPhone);
     }
     return true;
   });
@@ -1011,7 +1028,7 @@ app.post("/api/radio/state", (req, res) => {
 app.post("/api/ai/chat", async (req, res) => {
   const body = req.body || {};
   const prompt = String(body.prompt || body.question || "").trim();
-  if (!prompt) {
+  if (!prompt && !body.clearHistory) {
     return res.status(400).json({ ok: false, error: "النص المطلوب فارغ" });
   }
 

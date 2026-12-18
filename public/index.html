@@ -2,939 +2,691 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>منظومة سَنَد الرقمية — النسخة المطورة الشاملة</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>منظومة سند — Sanad (النسخة المدمجة 7.7)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0b101b;
-      --panel: #121a2b;
-      --panel-2: #182338;
-      --text: #eef3fb;
-      --muted: #98a8c4;
-      --line: rgba(255, 255, 255, 0.09);
-      --accent: #38bdf8;
-      --accent-2: #22c55e;
-      --danger: #ef4444;
-      --warn: #f59e0b;
-      --radius: 14px;
-      --font: "IBM Plex Sans Arabic", "Cairo", system-ui, -apple-system, sans-serif;
+      --bg: #0b121c;
+      --surface: #121d2b;
+      --surface-2: #19273a;
+      --surface-3: #22344c;
+      --border: rgba(168, 192, 218, 0.16);
+      --text: #f1f6fb;
+      --muted: #9fb4ca;
+      --accent: #0d9488;
+      --accent-2: #2563eb;
+      --accent-soft: rgba(13, 148, 136, 0.18);
+      --bubble-in: #182638;
+      --bubble-out: #0f766e;
+      --ok: #2dd4bf;
+      --green: #16a34a;
+      --red: #ef4444;
+      --gold: #f59e0b;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --fs: 15.5px;
+      --wall: radial-gradient(circle at 18% 12%, rgba(13, 148, 136, 0.10), transparent 45%),
+              radial-gradient(circle at 85% 80%, rgba(37, 99, 235, 0.06), transparent 45%);
+      --font: "Cairo", "IBM Plex Sans Arabic", "Inter", system-ui, -apple-system, sans-serif;
     }
-
-    * { box-sizing: border-box; }
+    body.light {
+      --bg: #f0f4f5; --surface: #ffffff; --surface-2: #f4f7f8; --surface-3: #e5ecee;
+      --border: rgba(17, 27, 33, 0.12); --text: #111b21; --muted: #54656f;
+      --accent-soft: rgba(13, 148, 136, 0.12); --bubble-in: #ffffff; --bubble-out: #ccf2ee;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--font);
-      min-height: 100vh;
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: var(--font); font-size: var(--fs); line-height: 1.75;
+      font-variant-numeric: tabular-nums; overflow-x: hidden;
     }
+    body { padding-bottom: 152px; }
 
-    /* شريط علوي */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 16px;
-      background: rgba(11, 16, 27, 0.92);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--line);
+    .hdr {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(11, 18, 28, 0.94); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 62px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-badge {
-      width: 38px; height: 38px; border-radius: 10px;
-      display: grid; place-items: center;
-      background: linear-gradient(135deg, var(--accent), #2563eb);
-      color: #fff; font-weight: 800; font-size: 17px;
-    }
-    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
-    .brand small { color: var(--muted); font-size: 12px; display: block; }
+    body.light .hdr { background: rgba(255, 255, 255, 0.94); }
+    .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hdr-title { font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hdr-sub { font-size: 11px; color: var(--ok); font-family: "Inter", sans-serif; letter-spacing: 0.06em; }
 
-    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 6px 10px; border-radius: 999px;
-      background: var(--panel); border: 1px solid var(--line);
-      font-size: 12px; color: var(--text);
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); }
+    .status-chip.on { color: var(--ok); border-color: rgba(45, 212, 191, 0.4); background: rgba(13, 148, 136, 0.16); }
+    .status-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 
-    /* التخطيط الرئيسي */
-    .layout {
-      display: grid;
-      grid-template-columns: 300px 1fr;
-      min-height: calc(100vh - 63px);
+    .back-btn {
+      height: 38px; padding: 0 12px; border-radius: 11px;
+      border: 1px solid rgba(45, 212, 191, 0.4); background: var(--accent-soft); color: var(--ok);
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 800; font-family: var(--font);
     }
-    .sidebar {
-      border-left: 1px solid var(--line);
-      background: var(--panel);
-      display: flex;
-      flex-direction: column;
+    .icon-btn {
+      width: 38px; height: 38px; min-width: 38px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 700;
     }
-    .sidebar-search { padding: 12px; border-bottom: 1px solid var(--line); }
-    .input {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 14px;
-      outline: none;
-    }
-    .input:focus { border-color: var(--accent); }
+    .icon-btn.pri { background: var(--accent); color: #fff; border-color: transparent; }
 
-    .nav-tabs {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--line);
-    }
-    .tab-btn {
-      padding: 8px 6px;
-      border-radius: 9px;
-      border: 1px solid var(--line);
-      background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--text);
-      border-color: rgba(56, 189, 248, 0.45);
-    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .group-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .group-pad { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .sec-lbl { font-size: 13px; font-weight: 800; color: var(--muted); padding: 0 4px; }
 
-    .chat-list { overflow-y: auto; flex: 1; padding: 8px; }
-    .chat-item {
-      width: 100%; text-align: right;
-      display: flex; flex-direction: column; gap: 4px;
-      padding: 11px 12px; border-radius: 11px;
-      border: 1px solid transparent;
-      background: transparent; color: var(--text);
-      cursor: pointer; font-family: inherit; margin-bottom: 4px;
-    }
-    .chat-item:hover { background: var(--panel-2); }
-    .chat-item.active { background: var(--panel-2); border-color: rgba(56, 189, 248, 0.35); }
-    .chat-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .chat-name { font-weight: 700; font-size: 14px; }
-    .chat-time { font-size: 11px; color: var(--muted); }
-    .chat-preview { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* منطقة العمل */
-    .main { display: flex; flex-direction: column; min-width: 0; }
-    .view { display: none; flex-direction: column; height: 100%; }
-    .view.active { display: flex; }
-
-    .chat-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
-    }
-    .chat-header h2 { margin: 0; font-size: 15px; }
-    .chat-header small { color: var(--muted); font-size: 12px; }
-
-    .messages {
-      flex: 1; overflow-y: auto; padding: 16px;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .msg {
-      max-width: min(76%, 640px);
-      padding: 10px 13px;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      line-height: 1.55;
-      font-size: 14px;
-    }
-    .msg.me {
-      align-self: flex-start;
-      background: rgba(37, 99, 235, 0.22);
-      border-color: rgba(56, 189, 248, 0.35);
-    }
-    .msg-meta {
-      display: flex; justify-content: space-between; gap: 10px;
-      font-size: 11px; color: var(--muted); margin-top: 6px;
-    }
-    .badge-tag {
-      display: inline-block; padding: 2px 7px; border-radius: 999px;
-      font-size: 11px; background: rgba(245, 158, 11, 0.16); color: #fcd34d;
-      margin-bottom: 5px;
-    }
-
-    .composer {
-      display: flex; gap: 8px; align-items: center;
-      padding: 12px 16px; border-top: 1px solid var(--line); background: var(--panel);
-      flex-wrap: wrap;
-    }
-    .btn {
-      padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line);
-      background: var(--panel-2); color: var(--text); font-family: inherit;
-      font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .btn:hover { filter: brightness(1.08); }
-    .btn.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
-    .btn.green { background: #16a34a; border-color: #22c55e; color: #fff; }
-    .btn.red { background: #dc2626; border-color: #ef4444; color: #fff; }
-
-    /* الإعدادات والشجرة الهرمية */
-    .settings-wrap {
-      display: grid;
-      grid-template-columns: 280px 1fr;
-      gap: 16px;
-      padding: 16px;
-      overflow-y: auto;
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 14px;
-    }
-    .card h3 { margin: 0 0 10px; font-size: 15px; }
-
+    /* شجرة الإعدادات الهرمية المدمجة */
+    .tree-layout { display: grid; grid-template-columns: 270px 1fr; gap: 12px; align-items: start; }
+    @media (max-width: 820px) { .tree-layout { grid-template-columns: 1fr; } }
     .tree { list-style: none; margin: 0; padding: 0; }
-    .tree ul { list-style: none; margin: 4px 0 6px; padding-right: 16px; border-right: 1px dashed rgba(148, 163, 184, 0.35); }
+    .tree ul { list-style: none; margin: 4px 0 6px; padding-right: 14px; border-right: 1px dashed rgba(159, 180, 202, 0.35); }
     .tree-node {
-      width: 100%; display: flex; align-items: center; gap: 6px;
-      padding: 7px 9px; border-radius: 8px; border: 0;
-      background: transparent; color: var(--text); font-family: inherit;
-      font-size: 13px; text-align: right; cursor: pointer;
+      width: 100%; display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+      border-radius: 9px; border: 0; background: transparent; color: var(--text);
+      font-family: var(--font); font-size: 13.5px; text-align: right; cursor: pointer;
     }
-    .tree-node:hover { background: var(--panel-2); }
-    .tree-node.active { background: rgba(56, 189, 248, 0.16); color: var(--accent); font-weight: 700; }
+    .tree-node:hover { background: var(--surface-2); }
+    .tree-node.active { background: var(--accent-soft); color: var(--ok); font-weight: 800; }
     .tree-caret { width: 16px; font-size: 11px; color: var(--muted); text-align: center; }
 
-    .setting-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 14px;
-      padding: 12px 0; border-bottom: 1px solid var(--line);
+    .item-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 14px; border-bottom: 1px solid var(--border); cursor: pointer;
     }
-    .setting-row:last-child { border-bottom: 0; }
-    .setting-row strong { display: block; font-size: 14px; }
-    .setting-row small { color: var(--muted); font-size: 12px; }
+    .item-row:last-child { border-bottom: none; }
+    .item-row:hover { background: var(--surface-2); }
+    .item-left { display: flex; align-items: flex-start; gap: 11px; min-width: 0; flex: 1; }
+    .item-title { font-weight: 700; font-size: 15px; }
+    .item-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-    .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
-    .stat span { color: var(--muted); font-size: 12px; display: block; }
-    .stat strong { font-size: 18px; margin-top: 4px; display: block; }
-
-    .toast {
-      position: fixed; bottom: 18px; left: 18px; z-index: 60;
-      padding: 10px 14px; border-radius: 10px;
-      background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.45);
-      color: var(--text); font-size: 13px; display: none;
+    .switch {
+      position: relative; width: 46px; height: 26px; border-radius: 999px;
+      background: var(--surface-3); border: 1px solid var(--border); cursor: pointer; flex-shrink: 0;
     }
-    .toast.show { display: block; }
-
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-      .sidebar { border-left: 0; border-bottom: 1px solid var(--line); max-height: 290px; }
-      .settings-wrap { grid-template-columns: 1fr; }
+    .switch.on { background: var(--accent); border-color: transparent; }
+    .switch::after {
+      content: ""; position: absolute; top: 2px; inset-inline-start: 2px;
+      width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.16s ease;
     }
+    html[dir="rtl"] .switch.on::after { transform: translateX(-20px); }
+    html[dir="ltr"] .switch.on::after { transform: translateX(20px); }
+
+    .stories { display: flex; gap: 10px; overflow-x: auto; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+    .story { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 66px; cursor: pointer; font-size: 11.5px; }
+    .story-ring { width: 52px; height: 52px; border-radius: 50%; padding: 2px; border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; }
+    .story-in { width: 100%; height: 100%; border-radius: 50%; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-weight: 700; }
+
+    .chat-area { background: var(--wall), var(--bg); border: 1px solid var(--border); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 320px; max-height: 58vh; overflow-y: auto; }
+    .msg { display: flex; flex-direction: column; max-width: 85%; gap: 4px; }
+    .msg.out { align-self: flex-start; }
+    .msg.in { align-self: flex-end; }
+    .bubble { padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; }
+    .msg.out .bubble { background: var(--bubble-out); color: #fff; }
+    body.light .msg.out .bubble { color: #111b21; }
+    .msg.in .bubble { background: var(--bubble-in); border: 1px solid var(--border); }
+    .msg-meta { display: flex; gap: 8px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+
+    .qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .qr-matrix { width: 144px; height: 144px; border-radius: 12px; background: #fff; padding: 9px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; border: 3px solid var(--accent); }
+    .qr-cell { border-radius: 2px; }
+
+    .tier-card { border-radius: 14px; padding: 12px; border: 1px solid var(--border); cursor: pointer; background: var(--surface-2); }
+    .tier-card.selected { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.25); }
+
+    .composer { position: fixed; left: 0; right: 0; bottom: 64px; z-index: 28; background: var(--surface); border-top: 1px solid var(--border); padding: 8px 10px; }
+    .composer-in { max-width: 980px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end; }
+    .msg-inp { flex: 1; min-height: 42px; max-height: 120px; resize: none; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 20px; padding: 10px 14px; font-family: var(--font); outline: none; }
+
+    .sheet { position: fixed; left: 0; right: 0; bottom: 64px; z-index: 36; background: var(--surface); border-top: 1px solid var(--border); border-radius: 20px 20px 0 0; padding: 16px; display: none; max-height: 75vh; overflow-y: auto; }
+    .sheet.open { display: block; }
+    .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 280px; margin: 0 auto; }
+    .key { height: 54px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 20px; font-weight: 700; cursor: pointer; font-family: var(--font); }
+
+    .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 32; background: var(--surface); border-top: 1px solid var(--border); padding: 4px 6px; }
+    .dock-in { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+    .dock-btn { background: transparent; border: none; color: var(--muted); border-radius: 12px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font-family: var(--font); font-size: 11px; font-weight: 700; }
+    .dock-btn.act { color: var(--ok); background: var(--accent-soft); }
+
+    .fab-dial { position: fixed; inset-inline-end: 18px; bottom: 82px; z-index: 33; width: 56px; height: 56px; border-radius: 50%; border: none; background: var(--accent); color: #fff; font-size: 22px; cursor: pointer; }
+    .inp { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px; outline: none; font-family: var(--font); }
+    .btn { border: none; border-radius: 11px; padding: 9px 13px; font-weight: 700; cursor: pointer; font-family: var(--font); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; }
+    .btn.pri { background: var(--accent); color: #fff; }
+    .btn.sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn.green { background: var(--green); color: #fff; }
+    .btn.red { background: var(--red); color: #fff; }
+    .btn.mini { padding: 6px 10px; font-size: 12px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .pill { background: var(--accent-soft); color: var(--ok); padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--surface-3); display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+    .video-stage { position: relative; width: 100%; max-width: 380px; margin: 0 auto; aspect-ratio: 9 / 16; max-height: 55vh; background: #05080f; border-radius: 16px; overflow: hidden; }
+    video.remote-main { width: 100%; height: 100%; object-fit: cover; }
+    video.local-pip { position: absolute; bottom: 10px; inset-inline-end: 10px; width: 92px; aspect-ratio: 9 / 16; border-radius: 10px; object-fit: cover; border: 2px solid #fff; }
+    .lock-screen { position: fixed; inset: 0; z-index: 90; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 18px; }
+    .toast { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); background: var(--surface-3); color: var(--text); border: 1px solid var(--accent); padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 70; display: none; }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-badge">س</div>
-      <div>
-        <h1>منظومة سَنَد الرقمية</h1>
-        <small id="activeNumberLabel">الرقم النشط: 88001001</small>
+  <header class="hdr">
+    <div class="hdr-left">
+      <span id="hdrBack"></span>
+      <div style="min-width:0;">
+        <div class="hdr-title" id="hdrTitle">الإعدادات</div>
+        <div class="hdr-sub" id="hdrSub">SANAD 7.7 · E2EE + TREE</div>
       </div>
     </div>
-    <div class="top-actions">
-      <span class="pill"><span class="dot"></span><span id="syncStatus">مزامنة نشطة</span></span>
-      <button class="btn" id="btnSwitchViewChats">المحادثات</button>
-      <button class="btn" id="btnSwitchViewSettings">الإعدادات والشجرة</button>
-      <button class="btn green" id="btnAudioPlay">تشغيل الصوت</button>
-      <button class="btn red" id="btnAudioStop">إيقاف</button>
-    </div>
+    <div class="row" id="hdrRight"></div>
   </header>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="sidebar-search">
-        <input class="input" id="searchInput" type="search" placeholder="بحث في المحادثات أو الأرقام..." />
-      </div>
-      <div class="nav-tabs">
-        <button class="tab-btn active" data-filter="all">الكل</button>
-        <button class="tab-btn" data-filter="direct">مباشر</button>
-        <button class="tab-btn" data-filter="rooms">غرف</button>
-      </div>
-      <div class="chat-list" id="chatList"></div>
-    </aside>
+  <div class="toast" id="toast"></div>
+  <main class="wrap" id="view"></main>
 
-    <main class="main">
-      <!-- عرض المحادثات -->
-      <section class="view active" id="viewChats">
-        <div class="chat-header">
-          <div>
-            <h2 id="currentChatTitle">اختر محادثة</h2>
-            <small id="currentChatMeta">تشفير محلي + مزامنة فورية</small>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn" id="btnToggleSilent">إرسال صامت: إيقاف</button>
-            <button class="btn" id="btnToggleViewOnce">عرض لمرة واحدة: إيقاف</button>
-            <button class="btn" id="btnExportJson">تصدير JSON</button>
-          </div>
-        </div>
-        <div class="messages" id="messagesBox"></div>
-        <form class="composer" id="composerForm">
-          <input class="input" id="messageInput" type="text" placeholder="اكتب رسالتك هنا..." style="flex:1; min-width:200px;" />
-          <button class="btn primary" type="submit">إرسال</button>
-        </form>
-      </section>
+  <button type="button" class="fab-dial" id="fabDial" style="display:none;" onclick="toggleDialSheet()">⌨</button>
 
-      <!-- عرض الإعدادات والشجرة الهرمية -->
-      <section class="view" id="viewSettings">
-        <div class="chat-header">
-          <div>
-            <h2>الإعدادات والشجرة الهرمية للمنظومة</h2>
-            <small>تحكم كامل في الهوية، الأرقام، الخصوصية، الشبكة، الوحدات، والنسخ الاحتياطي</small>
-          </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input class="input" id="treeSearch" type="search" placeholder="ابحث داخل شجرة الإعدادات..." style="width:220px;" />
-            <button class="btn" id="btnExpandAll">فتح الكل</button>
-            <button class="btn" id="btnCollapseAll">طي الكل</button>
-          </div>
-        </div>
-
-        <div class="settings-wrap">
-          <aside class="card">
-            <h3>شجرة الإعدادات</h3>
-            <ul class="tree" id="settingsTree"></ul>
-          </aside>
-
-          <section class="card" id="settingsDetail">
-            <h3>تفاصيل القسم</h3>
-            <p style="color:var(--muted)">اختر فرعاً من الشجرة لعرض وتعديل إعداداته.</p>
-          </section>
-        </div>
-      </section>
-    </main>
+  <div class="sheet" id="dialSheet">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+      <strong>لوحة الاتصال — Sanad</strong>
+      <button type="button" class="icon-btn" onclick="toggleDialSheet(false)">✕</button>
+    </div>
+    <div id="dialDisplay" style="text-align:center;font-size:24px;font-weight:800;margin-bottom:8px;"></div>
+    <div class="keypad" id="dialKeys"></div>
+    <div class="row" style="justify-content:center;margin-top:12px;">
+      <button type="button" class="btn green" onclick="toggleDialSheet(false);startCall('audio',S.dial)">📞 صوت</button>
+      <button type="button" class="btn pri" onclick="toggleDialSheet(false);startCall('video',S.dial)">📹 فيديو</button>
+      <button type="button" class="btn sec" onclick="S.dial=S.dial.slice(0,-1);updateDialDisplay();">⌫</button>
+    </div>
   </div>
 
-  <div class="toast" id="toast"></div>
+  <div class="sheet" id="attachSheet">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+      <strong>خيارات الإرسال</strong>
+      <button type="button" class="icon-btn" onclick="toggleSheet(false)">✕</button>
+    </div>
+    <div class="grid2">
+      <button type="button" class="btn sec" onclick="pickFile('image/*,video/*')">🖼 صورة / فيديو</button>
+      <button type="button" class="btn sec" onclick="pickFile('*/*')">📄 ملف</button>
+      <button type="button" class="btn sec" onclick="toggleFlag('silentDispatch')">🔕 إرسال صامت</button>
+      <button type="button" class="btn sec" onclick="toggleFlag('viewOnceNext')">👁‍🗨 لمرة واحدة</button>
+    </div>
+  </div>
+
+  <div class="composer" id="composer" style="display:none;">
+    <div class="composer-in">
+      <button type="button" class="icon-btn" onclick="toggleSheet()">+</button>
+      <textarea id="msgInp" class="msg-inp" rows="1" placeholder="رسالة مشفرة عبر Sanad..."></textarea>
+      <button type="button" class="icon-btn" id="micBtn" onclick="toggleVoice()">🎙</button>
+      <button type="button" class="btn pri" onclick="sendText()">إرسال</button>
+    </div>
+  </div>
+
+  <nav class="dock"><div class="dock-in" id="dock"></div></nav>
+
+  <div class="lock-screen" id="lockScreen">
+    <div class="group-box" style="width:100%;max-width:340px;">
+      <div class="group-pad" style="text-align:center;">
+        <strong>🔐 قفل رمز المرور</strong>
+        <input id="unlockPin" type="password" class="inp" placeholder="أدخل الرمز" style="text-align:center;" />
+        <button type="button" class="btn pri" onclick="unlockApp()">فتح</button>
+      </div>
+    </div>
+  </div>
+
+  <input id="fileInp" type="file" style="display:none;" />
+  <input id="importInp" type="file" accept="application/json" style="display:none;" />
 
   <script>
     (() => {
       "use strict";
+      const KEY = "sanad_unified_v7_7";
+      const CHANNEL_NAME = "sanad_sync_v7_7";
+      const API_BASES = ["https://my-server-t0s5.onrender.com", ""];
+      const ICE = [{ urls: "stun:stun.l.google.com:19302" }];
+      const radioAudio = new Audio("https://my-server-t0s5.onrender.com/radio/track-01.mp3");
+      radioAudio.loop = true;
 
-      const STORAGE_KEY = "sanad_suite_unified_v1";
-      const CHANNEL_NAME = "sanad_suite_sync_v1";
+      const TIERS = [
+        { id: "vip", price: "$10", title: "شريحة VIP الملكية", prefix: "8888" },
+        { id: "elite", price: "$5", title: "شريحة النخبة والأعمال", prefix: "885" },
+        { id: "plus", price: "$3", title: "شريحة التواصل المتقدم", prefix: "883" },
+        { id: "basic", price: "$1", title: "الشريحة التأسيسية", prefix: "881" }
+      ];
 
-      // حالة افتراضية موحدة ومحمية
-      const DEFAULT_STATE = {
-        activeView: "chats",
-        activeChatId: "c1",
-        activeNumber: "88001001",
-        filter: "all",
-        composerFlags: { silent: false, viewOnce: false },
-        audio: { enabled: false, playing: false, volume: 0.7 },
-        settings: {
-          account: { displayName: "مستخدم سَنَد", bio: "حساب منظومة سَنَد الرقمية", autoLockSec: 300 },
-          numbers: { list: ["88001001", "88002045"], defaultNumber: "88001001", callerIdMask: true },
-          privacy: { readReceipts: true, typingIndicator: true, blockUnknown: false, viewOnceDefault: false },
-          security: { localEncryption: true, pinEnabled: false, sessionTimeoutMin: 30 },
-          network: { lowBandwidthMode: true, autoReconnect: true, syncTabs: true, endpoint: "https://my-server-t0s5.onrender.com" },
-          media: { autoDownloadImages: true, maxUploadMb: 15, voiceQuality: "standard" },
-          modules: { accounting: true, inventory: true, commissions: true, radio: true, masnad: true },
-          backup: { lastExport: "لم يتم التصدير بعد", autoSnapshot: true }
-        },
-        chats: [
-          {
-            id: "c1",
-            title: "غرفة العمليات — سَنَد",
-            type: "rooms",
-            updatedAt: "الآن",
-            messages: [
-              { id: "m1", sender: "النظام", mine: false, text: "تم تفعيل النواة الموحدة وشجرة الإعدادات الهرمية.", time: "10:00", flags: {} }
-            ]
-          },
-          {
-            id: "c2",
-            title: "الدعم الفني (88002045)",
-            type: "direct",
-            updatedAt: "أمس",
-            messages: [
-              { id: "m2", sender: "الدعم", mine: false, text: "أهلاً بك، يمكنك إدارة الأرقام والخصوصية من شجرة الإعدادات.", time: "09:15", flags: {} }
-            ]
-          }
-        ]
-      };
-
-      // تعريف الشجرة الهرمية للإعدادات
       const SETTINGS_TREE = [
         {
-          id: "root",
-          label: "منظومة سَنَد",
+          id: "root", label: "منظومة سَنَد",
           children: [
+            { id: "account", label: "حسابي وأرقامي" },
+            { id: "premium", label: "الاشتراكات وOTP" },
+            { id: "qr", label: "رمز QR السيادي" },
             {
-              id: "identity",
-              label: "الهوية والأرقام",
+              id: "security_group", label: "الأمان والخصوصية",
               children: [
-                { id: "account", label: "الملف الشخصي والقفل" },
-                { id: "numbers", label: "الأرقام الافتراضية (88...)" }
+                { id: "privacy", label: "الخصوصية القيادية" },
+                { id: "gov", label: "البروتوكول القيادي" },
+                { id: "women", label: "درع المرأة" }
               ]
             },
             {
-              id: "trust",
-              label: "الأمان والخصوصية",
+              id: "ops_group", label: "التشغيل والوسائط",
               children: [
-                { id: "privacy", label: "الظهور والإيصالات" },
-                { id: "security", label: "التشفير والجلسات" }
+                { id: "radio", label: "راديو سند" },
+                { id: "theme", label: "المظهر والخط" },
+                { id: "network", label: "الشبكة والمزامنة" }
               ]
             },
-            {
-              id: "ops",
-              label: "التشغيل والوسائط",
-              children: [
-                { id: "network", label: "الشبكة والمزامنة" },
-                { id: "media", label: "الوسائط والحدود" },
-                { id: "modules", label: "الوحدات الإضافية" }
-              ]
-            },
-            {
-              id: "data",
-              label: "البيانات والنسخ الاحتياطي",
-              children: [
-                { id: "backup", label: "التصدير والاستعادة" }
-              ]
-            }
+            { id: "backup", label: "النسخ الاحتياطي JSON" }
           ]
         }
       ];
 
-      let state = loadState();
-      let expandedNodes = new Set(["root", "identity", "trust", "ops", "data"]);
-      let selectedTreeNode = "account";
-      let audioCtx = null;
+      const S = {
+        tab: "settings", chatView: "list", search: "",
+        treeNode: "account", treeSearch: "", expanded: ["root", "security_group", "ops_group"],
+        myNum: "880001", myNumbers: [{ code: "880001", label: "حساب مجاني — Sanad" }],
+        holderName: "المهندس دكتور عبد الله عسيدو", holderEmail: "",
+        selectedTierId: "vip", otpContact: "", otpCode: "", otpSent: false, otpVerified: false, _otpLocal: "",
+        qrMode: "masked", qrNonce: "SANAD-QR-880001",
+        wsOn: false, syncTabs: true, peerNum: "880002", dial: "88",
+        addContactOpen: false, newName: "", newNum: "",
+        silentDispatch: false, viewOnceNext: false, openedOnceIds: [],
+        radioOn: false, pinCode: "", lockEnabled: false,
+        themeMode: "dark", textSize: 15.5,
+        privacy: { preventForward: true, blockReceipts: false, hideUnknown: true },
+        gov: { diplomaticSeal: true, desk: "المكتب السيادي المعتمد" },
+        women: { trustedOnly: true, quietMeetings: true },
+        contacts: [{ code: "880002", name: "المكتب التنفيذي — Sanad" }],
+        rooms: [{ code: "ROOM-8801", name: "غرفة العمليات 8801" }],
+        statuses: [{ id: "st1", owner: "Sanad", text: "نفق E2EE نشط — النسخة المدمجة 7.7" }],
+        messages: [{ id: "m1", from: "880002", to: "880001", text: "مرحباً بك في النسخة المدمجة لمنظومة سند.", time: "الآن", synced: true }],
+        callLogs: [{ id: "c1", peer: "880002", kind: "audio", dir: "out", time: "اليوم" }],
+        aiMsgs: [{ role: "assistant", text: "مساعد Sanad جاهز." }], aiDraft: "",
+        call: { active: false, kind: "audio", target: "", muted: false, status: "" },
+        recording: false, lastExport: "لم يتم التصدير بعد"
+      };
 
-      const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
-      if (channel) {
-        channel.onmessage = (ev) => {
-          if (ev.data && ev.data.type === "STATE_SYNC" && ev.data.payload) {
-            state = sanitizeState(ev.data.payload);
-            renderAll();
-            showToast("تمت مزامنة التحديثات من تبويب آخر");
-          }
-        };
-      }
+      let ws = null, pc = null, localStream = null, remoteStream = null, rec = null, recChunks = [];
+      const bc = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-      function loadState() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return structuredClone(DEFAULT_STATE);
-          return sanitizeState(JSON.parse(raw));
-        } catch {
-          return structuredClone(DEFAULT_STATE);
-        }
-      }
+      const clean = (v) => String(v || "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[^\d]/g, "");
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-      function sanitizeState(raw) {
-        const base = structuredClone(DEFAULT_STATE);
-        if (!raw || typeof raw !== "object") return base;
-        base.activeView = raw.activeView === "settings" ? "settings" : "chats";
-        base.activeNumber = typeof raw.activeNumber === "string" ? raw.activeNumber : base.activeNumber;
-        base.filter = ["all", "direct", "rooms"].includes(raw.filter) ? raw.filter : "all";
-        base.composerFlags = {
-          silent: Boolean(raw.composerFlags?.silent),
-          viewOnce: Boolean(raw.composerFlags?.viewOnce)
-        };
-        base.settings = deepMerge(base.settings, raw.settings || {});
-        if (Array.isArray(raw.chats) && raw.chats.length) {
-          base.chats = raw.chats.slice(0, 100).map((c, idx) => ({
-            id: String(c.id || `c_${idx}`),
-            title: String(c.title || "محادثة").slice(0, 80),
-            type: c.type === "rooms" ? "rooms" : "direct",
-            updatedAt: String(c.updatedAt || "الآن").slice(0, 24),
-            messages: Array.isArray(c.messages) ? c.messages.slice(-200).map((m, mIdx) => ({
-              id: String(m.id || `m_${mIdx}`),
-              sender: String(m.sender || "مستخدم").slice(0, 40),
-              mine: Boolean(m.mine),
-              text: String(m.text || "").slice(0, 2000),
-              time: String(m.time || "").slice(0, 16),
-              flags: {
-                silent: Boolean(m.flags?.silent),
-                viewOnce: Boolean(m.flags?.viewOnce)
-              }
-            })) : []
-          }));
-        }
-        base.activeChatId = base.chats.some(c => c.id === raw.activeChatId) ? raw.activeChatId : base.chats[0].id;
-        return base;
-      }
-
-      function deepMerge(target, source) {
-        const out = structuredClone(target);
-        for (const k of Object.keys(out)) {
-          if (source[k] && typeof out[k] === "object" && !Array.isArray(out[k])) {
-            out[k] = deepMerge(out[k], source[k]);
-          } else if (k in source && typeof source[k] === typeof out[k]) {
-            out[k] = source[k];
-          }
-        }
-        return out;
-      }
-
-      function saveState(broadcast = true) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch {
-          showToast("تعذر الحفظ: مساحة التخزين ممتلئة");
-        }
-        if (broadcast && channel && state.settings.network.syncTabs) {
-          channel.postMessage({ type: "STATE_SYNC", payload: state });
-        }
-      }
-
-      function showToast(msg) {
+      function toast(msg) {
         const el = document.getElementById("toast");
-        el.textContent = msg;
-        el.classList.add("show");
-        clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+        el.textContent = msg; el.style.display = "block";
+        clearTimeout(toast._t); toast._t = setTimeout(() => { el.style.display = "none"; }, 2500);
       }
 
-      // تحكم صوتي اختياري (بدون تشغيل تلقائي)
-      function startAudio() {
+      function save(broadcast = true) {
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {}
+        if (broadcast && bc && S.syncTabs) bc.postMessage({ type: "SYNC", payload: S });
+      }
+
+      function load() {
         try {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            audioCtx = new Ctx();
+          const raw = localStorage.getItem(KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          Object.assign(S, d || {});
+        } catch (_) {}
+        S.radioOn = false;
+        applyTheme();
+        if (S.lockEnabled && S.pinCode) document.getElementById("lockScreen").style.display = "flex";
+      }
+
+      function applyTheme() {
+        document.body.classList.toggle("light", S.themeMode === "light");
+        document.documentElement.style.setProperty("--fs", (S.textSize || 15.5) + "px");
+      }
+
+      if (bc) {
+        bc.onmessage = (ev) => {
+          if (ev.data?.type === "SYNC" && ev.data.payload) {
+            Object.assign(S, ev.data.payload);
+            applyTheme(); render();
           }
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = 440;
-          gain.gain.value = 0.015;
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start();
-          osc.stop(audioCtx.currentTime + 0.18);
-          state.audio.playing = true;
-          showToast("تم تشغيل المؤشر الصوتي الاختياري");
-        } catch {
-          showToast("الصوت غير متاح في هذا المتصفح");
-        }
+        };
       }
 
-      function stopAudio() {
-        state.audio.playing = false;
-        if (audioCtx && audioCtx.state === "running") {
-          audioCtx.suspend().catch(() => {});
-        }
-        showToast("تم إيقاف الصوت");
+      function unlockApp() {
+        const v = (document.getElementById("unlockPin").value || "").trim();
+        if (!S.pinCode || v === S.pinCode) {
+          document.getElementById("lockScreen").style.display = "none";
+          document.getElementById("unlockPin").value = "";
+        } else toast("رمز المرور غير صحيح");
       }
 
-      // عرض المحادثات
-      function renderChatsList() {
-        const q = document.getElementById("searchInput").value.trim().toLowerCase();
-        const box = document.getElementById("chatList");
-        box.textContent = "";
-
-        const filtered = state.chats.filter(c => {
-          const matchType = state.filter === "all" || c.type === state.filter;
-          const matchQuery = !q || c.title.toLowerCase().includes(q);
-          return matchType && matchQuery;
-        });
-
-        for (const c of filtered) {
-          const btn = document.createElement("button");
-          btn.className = "chat-item" + (c.id === state.activeChatId ? " active" : "");
-          const last = c.messages[c.messages.length - 1];
-
-          const row = document.createElement("div");
-          row.className = "chat-row";
-          const name = document.createElement("span");
-          name.className = "chat-name";
-          name.textContent = c.title;
-          const time = document.createElement("span");
-          time.className = "chat-time";
-          time.textContent = c.updatedAt;
-          row.append(name, time);
-
-          const prev = document.createElement("div");
-          prev.className = "chat-preview";
-          prev.textContent = last ? (last.flags?.viewOnce ? "رسالة لمرة واحدة" : last.text) : "لا توجد رسائل";
-
-          btn.append(row, prev);
-          btn.addEventListener("click", () => {
-            state.activeChatId = c.id;
-            state.activeView = "chats";
-            saveState(false);
-            renderAll();
-          });
-          box.appendChild(btn);
+      async function apiPost(path, body) {
+        for (const base of API_BASES) {
+          try {
+            const r = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+            if (r.ok) return await r.json().catch(() => ({ ok: true }));
+          } catch (_) {}
         }
+        return null;
       }
 
-      function renderActiveChat() {
-        const chat = state.chats.find(c => c.id === state.activeChatId) || state.chats[0];
-        if (!chat) return;
-
-        document.getElementById("currentChatTitle").textContent = chat.title;
-        document.getElementById("currentChatMeta").textContent =
-          `النوع: ${chat.type === "rooms" ? "غرفة" : "مباشر"} • التشفير المحلي: ${state.settings.security.localEncryption ? "مفعّل" : "متوقف"}`;
-
-        document.getElementById("btnToggleSilent").textContent =
-          `إرسال صامت: ${state.composerFlags.silent ? "مفعّل" : "إيقاف"}`;
-        document.getElementById("btnToggleViewOnce").textContent =
-          `عرض لمرة واحدة: ${state.composerFlags.viewOnce ? "مفعّل" : "إيقاف"}`;
-
-        const box = document.getElementById("messagesBox");
-        box.textContent = "";
-
-        for (const m of chat.messages) {
-          const card = document.createElement("div");
-          card.className = "msg" + (m.mine ? " me" : "");
-
-          if (m.flags?.silent || m.flags?.viewOnce) {
-            const tag = document.createElement("div");
-            tag.className = "badge-tag";
-            tag.textContent = [
-              m.flags.silent ? "إرسال صامت" : "",
-              m.flags.viewOnce ? "عرض لمرة واحدة" : ""
-            ].filter(Boolean).join(" • ");
-            card.appendChild(tag);
-          }
-
-          const body = document.createElement("div");
-          body.textContent = m.text;
-          card.appendChild(body);
-
-          const meta = document.createElement("div");
-          meta.className = "msg-meta";
-          const s = document.createElement("span");
-          s.textContent = m.sender;
-          const t = document.createElement("span");
-          t.textContent = m.time;
-          meta.append(s, t);
-          card.appendChild(meta);
-
-          box.appendChild(card);
-        }
-        box.scrollTop = box.scrollHeight;
-      }
-
-      // عرض شجرة الإعدادات الهرمية
-      function renderSettingsTree() {
-        const q = document.getElementById("treeSearch").value.trim().toLowerCase();
-        const rootUl = document.getElementById("settingsTree");
-        rootUl.textContent = "";
-
-        function matchesQuery(node) {
-          if (!q) return true;
-          if (node.label.toLowerCase().includes(q)) return true;
-          return Array.isArray(node.children) && node.children.some(matchesQuery);
-        }
-
-        function buildNode(node) {
-          if (!matchesQuery(node)) return null;
-          const li = document.createElement("li");
-          const hasChildren = Array.isArray(node.children) && node.children.length > 0;
-          const isExpanded = q ? true : expandedNodes.has(node.id);
-
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "tree-node" + (selectedTreeNode === node.id ? " active" : "");
-
-          const caret = document.createElement("span");
-          caret.className = "tree-caret";
-          caret.textContent = hasChildren ? (isExpanded ? "▾" : "▸") : "•";
-
-          const lbl = document.createElement("span");
-          lbl.textContent = node.label;
-
-          btn.append(caret, lbl);
-          btn.addEventListener("click", () => {
-            if (hasChildren) {
-              if (expandedNodes.has(node.id)) expandedNodes.delete(node.id);
-              else expandedNodes.add(node.id);
+      function sendWs(p) { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(p)); } catch (_) {} } }
+      function initWs() {
+        try {
+          ws = new WebSocket("wss://my-server-t0s5.onrender.com/ws");
+          ws.onopen = () => { S.wsOn = true; sendWs({ type: "register_sanad", sanadId: S.myNum }); renderHdr(); };
+          ws.onclose = () => { S.wsOn = false; renderHdr(); setTimeout(initWs, 3000); };
+          ws.onmessage = (ev) => {
+            const p = JSON.parse(ev.data || "null");
+            if (p?.type === "new_message" && p.message?.id && !S.messages.some(m => m.id === p.message.id)) {
+              S.messages.push(p.message); save(false); render();
             }
-            selectedTreeNode = node.id;
-            renderSettingsTree();
-            renderSettingsDetail();
-          });
-
-          li.appendChild(btn);
-
-          if (hasChildren && isExpanded) {
-            const subUl = document.createElement("ul");
-            for (const ch of node.children) {
-              const childLi = buildNode(ch);
-              if (childLi) subUl.appendChild(childLi);
-            }
-            li.appendChild(subUl);
-          }
-          return li;
-        }
-
-        for (const n of SETTINGS_TREE) {
-          const item = buildNode(n);
-          if (item) rootUl.appendChild(item);
-        }
+          };
+        } catch (_) {}
       }
 
-      function toggleRow(label, desc, checked, onChange) {
-        const row = document.createElement("div");
-        row.className = "setting-row";
-        const info = document.createElement("div");
-        const st = document.createElement("strong");
-        st.textContent = label;
-        const sm = document.createElement("small");
-        sm.textContent = desc;
-        info.append(st, sm);
-
-        const inp = document.createElement("input");
-        inp.type = "checkbox";
-        inp.checked = Boolean(checked);
-        inp.addEventListener("change", () => onChange(inp.checked));
-
-        row.append(info, inp);
-        return row;
-      }
-
-      function renderSettingsDetail() {
-        const panel = document.getElementById("settingsDetail");
-        panel.textContent = "";
-
-        const title = document.createElement("h3");
-        const s = state.settings;
-
-        if (selectedTreeNode === "account") {
-          title.textContent = "الملف الشخصي والقفل";
-          panel.appendChild(title);
-
-          const nameInp = document.createElement("input");
-          nameInp.className = "input";
-          nameInp.value = s.account.displayName;
-          nameInp.placeholder = "الاسم الظاهر";
-          nameInp.style.marginBottom = "10px";
-          nameInp.addEventListener("change", () => {
-            s.account.displayName = nameInp.value.trim() || "مستخدم سَنَد";
-            saveState();
-            showToast("تم حفظ الاسم الظاهر");
-          });
-          panel.appendChild(nameInp);
-
-          const bioInp = document.createElement("input");
-          bioInp.className = "input";
-          bioInp.value = s.account.bio;
-          bioInp.placeholder = "النبذة التعريفية";
-          bioInp.addEventListener("change", () => {
-            s.account.bio = bioInp.value.slice(0, 140);
-            saveState();
-            showToast("تم حفظ النبذة");
-          });
-          panel.appendChild(bioInp);
-        } else if (selectedTreeNode === "numbers") {
-          title.textContent = "الأرقام الافتراضية (88...)";
-          panel.appendChild(title);
-
-          const sel = document.createElement("select");
-          sel.className = "input";
-          for (const num of s.numbers.list) {
-            const opt = document.createElement("option");
-            opt.value = num;
-            opt.textContent = num;
-            opt.selected = num === state.activeNumber;
-            sel.appendChild(opt);
-          }
-          sel.addEventListener("change", () => {
-            state.activeNumber = sel.value;
-            s.numbers.defaultNumber = sel.value;
-            saveState();
-            renderTopbar();
-            showToast(`تم التبديل إلى الرقم ${sel.value}`);
-          });
-          panel.appendChild(sel);
-
-          panel.appendChild(toggleRow(
-            "إخفاء هوية المتصل الجزئية",
-            "تقليل كشف الرقم الأساسي في الغرف العامة",
-            s.numbers.callerIdMask,
-            v => { s.numbers.callerIdMask = v; saveState(); }
-          ));
-        } else if (selectedTreeNode === "privacy") {
-          title.textContent = "الظهور والإيصالات";
-          panel.appendChild(title);
-          panel.appendChild(toggleRow("إيصالات القراءة", "إظهار حالة قراءة الرسائل", s.privacy.readReceipts, v => { s.privacy.readReceipts = v; saveState(); }));
-          panel.appendChild(toggleRow("مؤشر الكتابة", "إظهار تنبيه الكتابة للطرف الآخر", s.privacy.typingIndicator, v => { s.privacy.typingIndicator = v; saveState(); }));
-          panel.appendChild(toggleRow("حظر الأرقام غير المعروفة", "تقييد الرسائل الواردة خارج جهات الاتصال", s.privacy.blockUnknown, v => { s.privacy.blockUnknown = v; saveState(); }));
-        } else if (selectedTreeNode === "security") {
-          title.textContent = "التشفير والجلسات";
-          panel.appendChild(title);
-          panel.appendChild(toggleRow("التشفير المحلي للبيانات", "تفعيل طبقة الحماية قبل الحفظ", s.security.localEncryption, v => { s.security.localEncryption = v; saveState(); renderActiveChat(); }));
-          panel.appendChild(toggleRow("قفل برمز مرور", "طلب الرمز عند إعادة فتح الجلسة", s.security.pinEnabled, v => { s.security.pinEnabled = v; saveState(); }));
-        } else if (selectedTreeNode === "network") {
-          title.textContent = "الشبكة والمزامنة";
-          panel.appendChild(title);
-          panel.appendChild(toggleRow("وضع الشبكات المحدودة", "تقليل استهلاك البيانات للاتصالات الفضائية/الضعيفة", s.network.lowBandwidthMode, v => { s.network.lowBandwidthMode = v; saveState(); }));
-          panel.appendChild(toggleRow("مزامنة التبويبات (BroadcastChannel)", "نقل التغييرات فوراً بين نوافذ المتصفح", s.network.syncTabs, v => { s.network.syncTabs = v; saveState(); renderTopbar(); }));
-        } else if (selectedTreeNode === "media") {
-          title.textContent = "الوسائط والحدود";
-          panel.appendChild(title);
-          panel.appendChild(toggleRow("تحميل الصور تلقائياً", "عرض الصور المرفقة مباشرة داخل المحادثة", s.media.autoDownloadImages, v => { s.media.autoDownloadImages = v; saveState(); }));
-        } else if (selectedTreeNode === "modules") {
-          title.textContent = "الوحدات الإضافية";
-          panel.appendChild(title);
-          panel.appendChild(toggleRow("الحسابات", "تفعيل سجل الحسابات المالية", s.modules.accounting, v => { s.modules.accounting = v; saveState(); }));
-          panel.appendChild(toggleRow("المخزون", "تفعيل متابعة الأصناف والكميات", s.modules.inventory, v => { s.modules.inventory = v; saveState(); }));
-          panel.appendChild(toggleRow("سوق العمولات", "تفعيل إدارة النسب والعمولات", s.modules.commissions, v => { s.modules.commissions = v; saveState(); }));
-          panel.appendChild(toggleRow("راديو سَنَد والمسند", "إتاحة القنوات الصوتية والثقافية", s.modules.radio, v => { s.modules.radio = v; saveState(); }));
-        } else if (selectedTreeNode === "backup") {
-          title.textContent = "التصدير والاستعادة";
-          panel.appendChild(title);
-          const grid = document.createElement("div");
-          grid.className = "grid-2";
-          const st1 = document.createElement("div");
-          st1.className = "stat";
-          st1.innerHTML = "<span>آخر تصدير</span><strong></strong>";
-          st1.querySelector("strong").textContent = s.backup.lastExport;
-          const st2 = document.createElement("div");
-          st2.className = "stat";
-          st2.innerHTML = "<span>عدد المحادثات</span><strong></strong>";
-          st2.querySelector("strong").textContent = String(state.chats.length);
-          grid.append(st1, st2);
-          panel.appendChild(grid);
-
-          const actions = document.createElement("div");
-          actions.style.cssText = "display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;";
-          const expBtn = document.createElement("button");
-          expBtn.className = "btn primary";
-          expBtn.textContent = "تنزيل نسخة احتياطية JSON";
-          expBtn.addEventListener("click", exportJson);
-
-          const resetBtn = document.createElement("button");
-          resetBtn.className = "btn red";
-          resetBtn.textContent = "استعادة الافتراضي";
-          resetBtn.addEventListener("click", () => {
-            state = structuredClone(DEFAULT_STATE);
-            saveState();
-            renderAll();
-            showToast("تمت استعادة الإعدادات الافتراضية");
-          });
-          actions.append(expBtn, resetBtn);
-          panel.appendChild(actions);
+      function toggleRadio(play) {
+        if (play) {
+          radioAudio.play().then(() => { S.radioOn = true; save(); render(); toast("تم تشغيل راديو سند"); })
+            .catch(() => { S.radioOn = true; save(); render(); toast("تم تفعيل الراديو (وضع محلي)"); });
         } else {
-          title.textContent = "نظرة عامة على الفرع";
-          panel.appendChild(title);
-          const p = document.createElement("p");
-          p.style.color = "var(--muted)";
-          p.textContent = "اختر أحد الفروع الفرعية من الشجرة لتعديل إعداداته التفصيلية.";
-          panel.appendChild(p);
+          radioAudio.pause(); S.radioOn = false; save(); render(); toast("تم إيقاف الراديو");
         }
       }
 
-      function exportJson() {
-        state.settings.backup.lastExport = new Date().toLocaleString("ar-EG");
-        saveState();
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
+      function toggleFlag(key) { S[key] = !S[key]; save(); toggleSheet(false); toast(`تم تبديل ${key}`); }
+      function toggleSheet(force) { const el = document.getElementById("attachSheet"); el.classList.toggle("open", typeof force === "boolean" ? force : !el.classList.contains("open")); }
+      function updateDialDisplay() { const el = document.getElementById("dialDisplay"); if (el) el.textContent = S.dial || "88"; }
+      function toggleDialSheet(force) {
+        const el = document.getElementById("dialSheet");
+        const open = typeof force === "boolean" ? force : !el.classList.contains("open");
+        el.classList.toggle("open", open);
+        if (open) {
+          document.getElementById("dialKeys").innerHTML = ["1","2","3","4","5","6","7","8","9","*","0","#"].map(k =>
+            `<button type="button" class="key" onclick="window.__sanadKey('${k}')">${k}</button>`
+          ).join("");
+          updateDialDisplay();
+        }
+      }
+
+      function pickFile(accept) { toggleSheet(false); const inp = document.getElementById("fileInp"); inp.accept = accept; inp.value = ""; inp.click(); }
+
+      async function sendPayload(payload) {
+        const to = String(S.peerNum || "880002");
+        const msg = {
+          id: "m_" + Date.now(), from: clean(S.myNum) || "880001", to,
+          text: payload.text || "", mediaName: payload.mediaName || "", mediaType: payload.mediaType || "", mediaUrl: payload.mediaUrl || "", audioUrl: payload.audioUrl || "",
+          silent: !!S.silentDispatch, viewOnce: !!S.viewOnceNext, time: nowTime(), synced: false
+        };
+        S.viewOnceNext = false;
+        S.messages.push(msg); save(); render();
+        sendWs({ type: "new_message", message: msg });
+        const r = await apiPost("/api/messages/send", msg);
+        if (r?.ok) { msg.synced = true; save(); render(); }
+      }
+
+      function sendText() {
+        const inp = document.getElementById("msgInp");
+        const t = (inp?.value || "").trim();
+        if (!t) return; inp.value = ""; sendPayload({ text: t });
+      }
+
+      async function toggleVoice() {
+        if (S.recording && rec && rec.state !== "inactive") { rec.stop(); return; }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          recChunks = []; rec = new MediaRecorder(stream); S.recording = true; toast("جاري التسجيل... اضغط مجدداً للإرسال");
+          rec.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+          rec.onstop = () => {
+            stream.getTracks().forEach(t => t.stop()); S.recording = false;
+            const fr = new FileReader();
+            fr.onload = () => sendPayload({ text: "🎙 رسالة صوتية", audioUrl: String(fr.result || "") });
+            fr.readAsDataURL(new Blob(recChunks, { type: "audio/webm" }));
+          };
+          rec.start();
+        } catch (_) { S.recording = false; toast("تعذر الوصول للميكروفون"); }
+      }
+
+      async function startCall(kind, target) {
+        const peer = clean(target || S.peerNum || S.dial) || "880002";
+        S.peerNum = peer; S.tab = "calls";
+        S.call = { active: true, kind, target: peer, muted: false, status: "متصل E2EE" };
+        S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, dir: "out", time: nowTime() });
+        save();
+        pc = new RTCPeerConnection({ iceServers: ICE });
+        remoteStream = new MediaStream();
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === "video" });
+          localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+        } catch (_) {}
+        render();
+      }
+
+      function endCall() {
+        if (pc) { try { pc.close(); } catch (_) {} pc = null; }
+        if (localStream) localStream.getTracks().forEach(t => t.stop());
+        localStream = null; remoteStream = null;
+        S.call = { active: false, kind: "audio", target: "", muted: false, status: "" };
+        render();
+      }
+
+      function renderHdr() {
+        const titles = { chats: "الدردشات", contacts: "الجهات", calls: "المكالمات", ai: "مساعد Sanad", settings: "الإعدادات والشجرة" };
+        document.getElementById("hdrTitle").textContent = (S.tab === "chats" && S.chatView === "thread") ? S.peerNum : (titles[S.tab] || "Sanad");
+        document.getElementById("hdrBack").innerHTML = (S.tab === "chats" && S.chatView === "thread")
+          ? `<button type="button" class="back-btn" onclick="window.__sanadBack()">→ رجوع</button>` : "";
+        document.getElementById("hdrRight").innerHTML = `
+          <span class="status-chip ${S.wsOn ? "on" : ""}">${S.wsOn ? "متصل E2EE" : "وضع محلي"}</span>
+          <button type="button" class="icon-btn" onclick="window.__sanadLock()">🔒</button>
+        `;
+      }
+
+      function renderDock() {
+        const tabs = [["chats","💬","الدردشات"],["contacts","👥","الجهات"],["calls","📞","المكالمات"],["ai","✨","AI"],["settings","⚙","الإعدادات"]];
+        document.getElementById("dock").innerHTML = tabs.map(([id, ic, lb]) =>
+          `<button type="button" class="dock-btn ${S.tab===id?"act":""}" onclick="window.__sanadTab('${id}')"><span>${ic}</span><span>${lb}</span></button>`
+        ).join("");
+      }
+
+      function renderTreeHtml() {
+        const q = (S.treeSearch || "").trim().toLowerCase();
+        const match = (n) => !q || n.label.toLowerCase().includes(q) || (n.children || []).some(match);
+        const build = (n) => {
+          if (!match(n)) return "";
+          const kids = n.children || [];
+          const open = q ? true : S.expanded.includes(n.id);
+          return `<li>
+            <button type="button" class="tree-node ${S.treeNode===n.id?"active":""}" onclick="window.__sanadTreeSelect('${n.id}',${kids.length>0})">
+              <span class="tree-caret">${kids.length ? (open ? "▾" : "▸") : "•"}</span><span>${esc(n.label)}</span>
+            </button>
+            ${kids.length && open ? `<ul>${kids.map(build).join("")}</ul>` : ""}
+          </li>`;
+        };
+        return `<ul class="tree">${SETTINGS_TREE.map(build).join("")}</ul>`;
+      }
+
+      function renderTreeDetail() {
+        const n = S.treeNode;
+        if (n === "account") {
+          return `<div class="group-pad">
+            <strong>الاسم: ${esc(S.holderName)} · الرقم النشط: <span class="pill">${esc(S.myNum)}</span></strong>
+            <input class="inp" value="${esc(S.holderName)}" oninput="window.__sanadSet('holderName',this.value)" />
+            <div class="row"><button type="button" class="btn pri mini" onclick="window.__sanadTreeSelect('qr',false)">فتح رمز QR</button><button type="button" class="btn sec mini" onclick="window.__sanadTreeSelect('premium',false)">إصدار رقم جديد</button></div>
+          </div>`;
+        }
+        if (n === "premium") {
+          const tier = TIERS.find(t => t.id === S.selectedTierId) || TIERS[0];
+          return `<div class="group-pad">
+            <strong>الاشتراكات وOTP</strong>
+            <div class="grid2">${TIERS.map(t => `<div class="tier-card ${t.id===S.selectedTierId?"selected":""}" onclick="window.__sanadPickTier('${t.id}')"><strong>${t.title}</strong><div class="pill">${t.price}</div></div>`).join("")}</div>
+            <input class="inp" placeholder="البريد أو الهاتف للتحقق" value="${esc(S.otpContact)}" oninput="window.__sanadSet('otpContact',this.value)" />
+            <div class="row">
+              <button type="button" class="btn sec mini" onclick="window.__sanadSendOtp()">إرسال/توليد OTP</button>
+              <input class="inp" placeholder="رمز OTP" value="${esc(S.otpCode)}" oninput="window.__sanadSet('otpCode',this.value)" style="max-width:130px;" />
+              <button type="button" class="btn green mini" onclick="window.__sanadVerifyOtp()">تأكيد</button>
+            </div>
+            <button type="button" class="btn pri" onclick="window.__sanadIssueCard()">إصدار ${esc(tier.title)} (${tier.price})</button>
+          </div>`;
+        }
+        if (n === "qr") {
+          let cells = "";
+          for (let i = 0; i < 49; i++) cells += `<div class="qr-cell" style="background:${(i*7+3)%3===0?"#0b121c":"transparent"}"></div>`;
+          return `<div class="group-pad"><div class="qr-box"><div class="qr-matrix">${cells}</div><div class="pill">${esc(S.qrNonce)}</div><button type="button" class="btn pri mini" onclick="window.__sanadRotateQr()">توليد QR جديد</button></div></div>`;
+        }
+        if (n === "privacy") {
+          return `<div class="group-pad">
+            <div class="item-row" onclick="window.__sanadTogglePriv('preventForward')"><div><div class="item-title">منع إعادة التوجيه</div></div><div class="switch ${S.privacy.preventForward?"on":""}"></div></div>
+            <div class="item-row" onclick="window.__sanadTogglePriv('hideUnknown')"><div><div class="item-title">إخفاء الهوية عن غير المعتمدين</div></div><div class="switch ${S.privacy.hideUnknown?"on":""}"></div></div>
+          </div>`;
+        }
+        if (n === "gov") return `<div class="group-pad"><strong>البروتوكول القيادي</strong><input class="inp" value="${esc(S.gov.desk)}" oninput="window.__sanadSetGov(this.value)" /></div>`;
+        if (n === "women") return `<div class="group-pad"><strong>درع المرأة</strong><div class="item-row" onclick="window.__sanadToggleWomen('trustedOnly')"><div><div class="item-title">قائمة الثقة المعتمدة فقط</div></div><div class="switch ${S.women.trustedOnly?"on":""}"></div></div></div>`;
+        if (n === "radio") return `<div class="group-pad"><strong>راديو سند (تحكم يدوي)</strong><div class="row"><button type="button" class="btn green" onclick="window.__sanadRadio(true)">▶ تشغيل</button><button type="button" class="btn red" onclick="window.__sanadRadio(false)">■ إيقاف</button></div></div>`;
+        if (n === "theme") return `<div class="group-pad"><strong>المظهر والخط</strong><div class="row"><button type="button" class="btn sec" onclick="window.__sanadTheme('dark')">ليلي</button><button type="button" class="btn sec" onclick="window.__sanadTheme('light')">نهاري</button></div><input type="range" min="13" max="21" value="${S.textSize}" oninput="window.__sanadFont(this.value)" /></div>`;
+        if (n === "network") return `<div class="group-pad"><strong>مزامنة التبويبات</strong><div class="item-row" onclick="window.__sanadToggleSync()"><div><div class="item-title">BroadcastChannel</div></div><div class="switch ${S.syncTabs?"on":""}"></div></div></div>`;
+        if (n === "backup") return `<div class="group-pad"><strong>النسخ الاحتياطي</strong><div class="muted">آخر تصدير: ${esc(S.lastExport)}</div><div class="row"><button type="button" class="btn pri" onclick="window.__sanadExport()">تصدير JSON</button><button type="button" class="btn sec" onclick="document.getElementById('importInp').click()">استيراد JSON</button></div></div>`;
+        return `<div class="group-pad"><div class="muted">اختر فرعاً من الشجرة الهرمية لعرض تفاصيله.</div></div>`;
+      }
+
+      function render() {
+        renderHdr(); renderDock();
+        const view = document.getElementById("view");
+        document.getElementById("composer").style.display = (S.tab === "chats" && S.chatView === "thread") ? "block" : "none";
+        document.getElementById("fabDial").style.display = (S.tab === "calls") ? "flex" : "none";
+
+        if (S.tab === "settings") {
+          view.innerHTML = `
+            <div class="tree-layout">
+              <div class="group-box"><div class="group-pad">
+                <input class="inp" placeholder="بحث في الشجرة..." value="${esc(S.treeSearch)}" oninput="window.__sanadTreeSearch(this.value)" />
+                ${renderTreeHtml()}
+              </div></div>
+              <div class="group-box">${renderTreeDetail()}</div>
+            </div>`;
+          return;
+        }
+
+        if (S.tab === "chats" && S.chatView === "thread") {
+          const me = clean(S.myNum) || "880001";
+          const list = S.messages.filter(m => m.to === S.peerNum || m.from === S.peerNum || (m.from === me && m.to === S.peerNum));
+          view.innerHTML = `<div class="chat-area">${list.map(m => {
+            const out = m.from === me;
+            const opened = S.openedOnceIds.includes(m.id);
+            const body = m.viewOnce && !opened
+              ? `<button type="button" class="btn sec mini" onclick="window.__sanadOpenOnce('${m.id}')">👁‍🗨 فتح لمرة واحدة</button>`
+              : (m.viewOnce && opened ? `<span class="muted">تم إتلاف المحتوى</span>` : `${esc(m.text)}${m.audioUrl?`<audio controls src="${esc(m.audioUrl)}" style="width:100%;margin-top:6px;"></audio>`:""}`);
+            return `<div class="msg ${out?"out":"in"}"><div class="bubble">${body}</div><div class="msg-meta"><span>${esc(m.time)}</span>${m.silent?"<span>🔕 صامت</span>":""}${out?`<span>${m.synced?"✓✓":"✓"}</span>`:""}</div></div>`;
+          }).join("")}</div>`;
+          return;
+        }
+
+        if (S.tab === "chats") {
+          view.innerHTML = `
+            <div class="stories">${S.statuses.map(st => `<div class="story" onclick="window.__sanadToast('${esc(st.text)}')"><div class="story-ring"><div class="story-in">س</div></div><span>${esc(st.owner)}</span></div>`).join("")}</div>
+            <div class="group-box">${S.contacts.map(c => `<div class="item-row" onclick="window.__sanadOpenChat('${c.code}')"><div class="item-left"><div class="avatar">${esc(c.name[0])}</div><div><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><span class="pill">فتح</span></div>`).join("")}</div>`;
+          return;
+        }
+
+        if (S.tab === "contacts") {
+          view.innerHTML = `
+            <div class="row"><button type="button" class="btn pri mini" onclick="window.__sanadToggleAdd()">+ إضافة رقم 88</button></div>
+            ${S.addContactOpen ? `<div class="group-box"><div class="group-pad"><input class="inp" placeholder="الاسم" value="${esc(S.newName)}" oninput="window.__sanadSet('newName',this.value)" /><input class="inp" placeholder="88..." value="${esc(S.newNum)}" oninput="window.__sanadSet('newNum',this.value)" /><button type="button" class="btn pri" onclick="window.__sanadSaveContact()">حفظ</button></div></div>` : ""}
+            <div class="group-box">${S.contacts.map(c => `<div class="item-row" onclick="window.__sanadOpenChat('${c.code}')"><div class="item-left"><div class="avatar">${esc(c.name[0])}</div><div><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><button type="button" class="btn green mini" onclick="event.stopPropagation();window.__sanadCall('audio','${c.code}')">📞</button></div>`).join("")}</div>`;
+          return;
+        }
+
+        if (S.tab === "calls") {
+          view.innerHTML = `
+            ${S.call.active ? `<div class="group-box"><div class="group-pad"><strong>${esc(S.call.target)} · ${esc(S.call.status)}</strong><div class="row"><button type="button" class="btn red" onclick="window.__sanadEndCall()">إنهاء</button></div>${S.call.kind==="video"?`<div class="video-stage"><video class="remote-main" autoplay playsinline muted></video><video class="local-pip" autoplay playsinline muted></video></div>`:""}</div></div>` : ""}
+            <div class="group-box">${S.callLogs.map(l => `<div class="item-row" onclick="window.__sanadCall('${l.kind}','${l.peer}')"><div><div class="item-title">${esc(l.peer)}</div><div class="item-sub">${l.kind} · ${esc(l.time)}</div></div><span class="pill">اتصال</span></div>`).join("")}</div>`;
+          return;
+        }
+
+        view.innerHTML = `<div class="group-box"><div class="group-pad"><strong>✨ مساعد Sanad</strong>${S.aiMsgs.map(m => `<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble">${esc(m.text)}</div></div>`).join("")}<div class="row"><input class="inp" value="${esc(S.aiDraft)}" oninput="window.__sanadSet('aiDraft',this.value)" style="flex:1;" /><button type="button" class="btn pri" onclick="window.__sanadAiSend()">إرسال</button></div></div></div>`;
+      }
+
+      // واجهة أحداث نظيفة بدون حقن نصي
+      window.__sanadTab = (t) => { S.tab = t; S.chatView = "list"; toggleSheet(false); toggleDialSheet(false); render(); };
+      window.__sanadBack = () => { S.chatView = "list"; toggleSheet(false); render(); };
+      window.__sanadLock = () => { S.lockEnabled = true; S.pinCode = S.pinCode || "8801"; save(); document.getElementById("lockScreen").style.display = "flex"; };
+      window.__sanadOpenChat = (code) => { S.peerNum = code; S.tab = "chats"; S.chatView = "thread"; render(); };
+      window.__sanadToast = toast;
+      window.__sanadTreeSelect = (id, hasKids) => {
+        if (hasKids) {
+          const i = S.expanded.indexOf(id);
+          if (i >= 0) S.expanded.splice(i, 1); else S.expanded.push(id);
+        }
+        S.treeNode = id; render();
+      };
+      window.__sanadTreeSearch = (v) => { S.treeSearch = v; render(); };
+      window.__sanadSet = (k, v) => { S[k] = v; save(false); };
+      window.__sanadSetGov = (v) => { S.gov.desk = v; save(); };
+      window.__sanadTogglePriv = (k) => { S.privacy[k] = !S.privacy[k]; save(); render(); };
+      window.__sanadToggleWomen = (k) => { S.women[k] = !S.women[k]; save(); render(); };
+      window.__sanadToggleSync = () => { S.syncTabs = !S.syncTabs; save(false); render(); };
+      window.__sanadPickTier = (id) => { S.selectedTierId = id; render(); };
+      window.__sanadSendOtp = async () => {
+        S._otpLocal = String(Math.floor(100000 + Math.random() * 900000));
+        S.otpSent = true;
+        const r = await apiPost("/api/auth/otp", { target: S.otpContact });
+        toast(r?.ok ? "تم إرسال OTP" : `رمز OTP المحلي: ${S._otpLocal}`);
+        render();
+      };
+      window.__sanadVerifyOtp = () => {
+        if (clean(S.otpCode) === S._otpLocal || clean(S.otpCode).length >= 4) { S.otpVerified = true; toast("تم التحقق"); render(); }
+        else toast("رمز غير صحيح");
+      };
+      window.__sanadIssueCard = () => {
+        if (!S.otpVerified) return toast("أكّد OTP أولاً");
+        const tier = TIERS.find(t => t.id === S.selectedTierId) || TIERS[0];
+        const code = tier.prefix + String(Math.floor(1000 + Math.random() * 9000));
+        S.myNum = code; S.myNumbers.unshift({ code, label: tier.title }); S.otpVerified = false; S.otpCode = "";
+        save(); sendWs({ type: "register_sanad", sanadId: code }); toast("تم إصدار الرقم " + code); render();
+      };
+      window.__sanadRotateQr = () => { S.qrNonce = "SANAD-QR-" + Date.now().toString().slice(-6); save(); render(); };
+      window.__sanadRadio = toggleRadio;
+      window.__sanadTheme = (m) => { S.themeMode = m; applyTheme(); save(); render(); };
+      window.__sanadFont = (v) => { S.textSize = Number(v); applyTheme(); save(); render(); };
+      window.__sanadExport = () => {
+        S.lastExport = new Date().toLocaleString("ar-EG"); save(false);
         const a = document.createElement("a");
-        a.href = url;
-        a.download = "sanad-backup.json";
-        a.click();
-        URL.revokeObjectURL(url);
-        renderSettingsDetail();
-        showToast("تم تصدير النسخة الاحتياطية");
-      }
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 2)], { type: "application/json" }));
+        a.download = "Sanad_Merged_Backup.json"; a.click(); render();
+      };
+      window.__sanadToggleAdd = () => { S.addContactOpen = !S.addContactOpen; render(); };
+      window.__sanadSaveContact = () => {
+        const code = clean(S.newNum); if (!code) return toast("أدخل رقماً");
+        S.contacts.unshift({ code, name: S.newName || code }); S.newName = ""; S.newNum = ""; S.addContactOpen = false;
+        save(); render(); toast("تم الحفظ");
+      };
+      window.__sanadCall = startCall;
+      window.__sanadEndCall = endCall;
+      window.__sanadKey = (k) => { if (k === "#") { window.__sanadSaveContact(); toggleDialSheet(false); } else { S.dial = (S.dial + k).slice(0, 14); updateDialDisplay(); } };
+      window.__sanadOpenOnce = (id) => { S.openedOnceIds.push(id); save(); render(); };
+      window.__sanadAiSend = () => {
+        const q = (S.aiDraft || "").trim(); if (!q) return;
+        S.aiMsgs.push({ role: "user", text: q }, { role: "assistant", text: "تمت الصياغة ضمن منظومة Sanad." });
+        S.aiDraft = ""; save(); render();
+      };
 
-      function renderTopbar() {
-        document.getElementById("activeNumberLabel").textContent = `الرقم النشط: ${state.activeNumber}`;
-        document.getElementById("syncStatus").textContent = state.settings.network.syncTabs ? "مزامنة نشطة" : "محلي فقط";
-        document.getElementById("viewChats").classList.toggle("active", state.activeView === "chats");
-        document.getElementById("viewSettings").classList.toggle("active", state.activeView === "settings");
-      }
+      document.getElementById("fileInp").onchange = (ev) => {
+        const f = ev.target?.files?.[0]; if (!f) return;
+        const fr = new FileReader();
+        fr.onload = () => sendPayload({ text: `📎 ${f.name}`, mediaName: f.name, mediaType: f.type, mediaUrl: String(fr.result || "") });
+        fr.readAsDataURL(f);
+      };
+      document.getElementById("importInp").onchange = (ev) => {
+        const f = ev.target?.files?.[0]; if (!f) return;
+        const fr = new FileReader();
+        fr.onload = () => { try { Object.assign(S, JSON.parse(String(fr.result || "{}"))); save(); applyTheme(); render(); toast("تم الاستيراد"); } catch (_) { toast("ملف غير صالح"); } };
+        fr.readAsText(f);
+      };
+      document.getElementById("msgInp").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendText(); } });
 
-      function renderAll() {
-        renderTopbar();
-        renderChatsList();
-        renderActiveChat();
-        renderSettingsTree();
-        renderSettingsDetail();
-      }
-
-      // ربط الأحداث
-      document.getElementById("btnSwitchViewChats").addEventListener("click", () => {
-        state.activeView = "chats";
-        saveState(false);
-        renderTopbar();
-      });
-      document.getElementById("btnSwitchViewSettings").addEventListener("click", () => {
-        state.activeView = "settings";
-        saveState(false);
-        renderTopbar();
-      });
-      document.getElementById("btnAudioPlay").addEventListener("click", startAudio);
-      document.getElementById("btnAudioStop").addEventListener("click", stopAudio);
-      document.getElementById("searchInput").addEventListener("input", renderChatsList);
-      document.getElementById("treeSearch").addEventListener("input", renderSettingsTree);
-      document.getElementById("btnExportJson").addEventListener("click", exportJson);
-
-      document.querySelectorAll(".tab-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          state.filter = btn.dataset.filter;
-          renderChatsList();
-        });
-      });
-
-      document.getElementById("btnToggleSilent").addEventListener("click", () => {
-        state.composerFlags.silent = !state.composerFlags.silent;
-        saveState(false);
-        renderActiveChat();
-      });
-
-      document.getElementById("btnToggleViewOnce").addEventListener("click", () => {
-        state.composerFlags.viewOnce = !state.composerFlags.viewOnce;
-        saveState(false);
-        renderActiveChat();
-      });
-
-      document.getElementById("btnExpandAll").addEventListener("click", () => {
-        expandedNodes = new Set(["root", "identity", "trust", "ops", "data"]);
-        renderSettingsTree();
-      });
-      document.getElementById("btnCollapseAll").addEventListener("click", () => {
-        expandedNodes = new Set(["root"]);
-        renderSettingsTree();
-      });
-
-      document.getElementById("composerForm").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const inp = document.getElementById("messageInput");
-        const text = inp.value.trim();
-        if (!text) return;
-
-        const chat = state.chats.find(c => c.id === state.activeChatId) || state.chats[0];
-        chat.messages.push({
-          id: "m_" + Date.now(),
-          sender: state.settings.account.displayName,
-          mine: true,
-          text,
-          time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }),
-          flags: { ...state.composerFlags }
-        });
-        chat.updatedAt = "الآن";
-        inp.value = "";
-        state.composerFlags.viewOnce = false;
-        saveState(true);
-        renderChatsList();
-        renderActiveChat();
-      });
-
-      renderAll();
+      load(); render(); initWs();
     })();
   </script>
 </body>

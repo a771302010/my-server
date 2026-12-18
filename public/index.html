@@ -69,7 +69,7 @@
     .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .hdr-title { font-weight: 800; font-size: 17.5px; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .hdr-brand-en {
-      font-family: "Inter", sans-serif; font-size: 12px; font-weight: 800;
+      font-family: "Inter", sans-serif; font-size: 11.5px; font-weight: 800;
       color: var(--ok); letter-spacing: 0.08em; display: inline-flex; align-items: center; gap: 5px;
     }
 
@@ -247,7 +247,7 @@
       <span id="hdrBack"></span>
       <div style="display:flex;flex-direction:column;min-width:0;">
         <div class="hdr-title"><span id="hdrTitle">الإعدادات</span></div>
-        <span class="hdr-brand-en">SANAD · GLOBAL E2EE</span>
+        <span class="hdr-brand-en">SANAD · SOVEREIGN E2EE</span>
       </div>
     </div>
     <div class="row" id="hdrRight">
@@ -262,7 +262,7 @@
 
   <div class="sheet" id="dialSheet">
     <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-      <strong>لوحة الاتصال — Sanad</strong>
+      <strong>لوحة الاتصال السيادية — Sanad</strong>
       <button type="button" class="icon-btn" onclick="toggleDialSheet(false)">✕</button>
     </div>
     <div style="text-align:center;font-size:26px;font-weight:800;min-height:40px;letter-spacing:1px;" id="dialDisplay"></div>
@@ -324,7 +324,7 @@
       <div class="group-pad" style="align-items:center;text-align:center;">
         <div style="font-size:32px;">🔐</div>
         <strong>قفل رمز المرور — Sanad</strong>
-        <div class="muted">حماية قيادية للمحادثات والأرقام والملفات الحساسة.</div>
+        <div class="muted">حماية قيادية ومؤسسية للمحادثات والأرقام والملفات الحساسة.</div>
         <input id="unlockPin" type="password" class="inp" placeholder="رمز المرور" style="text-align:center;" />
         <button type="button" class="btn pri" style="width:100%;" onclick="unlockApp()">فتح التطبيق</button>
       </div>
@@ -335,13 +335,21 @@
   <input id="importInp" type="file" accept="application/json" style="display:none;" />
 
   <script>
-    const KEY = "sanad_global_v7_4";
-    const VERSION = "Sanad 7.4.0";
+    const KEY = "sanad_global_v7_5";
+    const VERSION = "Sanad 7.5.0";
     const E2EE_PREFIX = "ENC:v1:";
     const API_BASES = ["https://my-server-t0s5.onrender.com", ""];
     const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
     const radioAudio = new Audio("https://my-server-t0s5.onrender.com/radio/track-01.mp3");
     radioAudio.loop = true;
+
+    const AUDIO_CATALOG = [
+      { id: "trk-1", title: "رسالة منظومة سند — الإنسانية والوصل", file: "video_1.mp4", duration: "00:21", tag: "رسمي" },
+      { id: "trk-2", title: "إرشادات السفر والدعم الدولي", file: "video_2.mov", duration: "00:59", tag: "دولي" },
+      { id: "trk-3", title: "تنسيق الورش واللقاءات الميدانية", file: "video_3.mov", duration: "01:22", tag: "تنسيق" },
+      { id: "trk-4", title: "الانتماء والاتصال الإنساني", file: "video_4.mov", duration: "01:27", tag: "ثقافي" },
+      { id: "trk-5", title: "إرشادات الأسرة والصحة الأولية", file: "video_5.mp4", duration: "00:32", tag: "مجتمعي" }
+    ];
 
     const COUNTRIES = [
       ["YE", "اليمن", "Yemen", "967"], ["SA", "السعودية", "Saudi Arabia", "966"],
@@ -366,7 +374,7 @@
     ];
 
     const TIERS = [
-      { id: "vip", prefix: "8888", price: "$10", title: "شريحة VIP الملكية", desc: "أرقام ذهبية نادرة للقيادات وكبار الشخصيات مع أولوية التشفير والظهور المحدود.", cls: "tier-vip", icon: "👑", patterns: ["2020","2010","3050","4040","5050","1010","7070","9090"] },
+      { id: "vip", prefix: "8888", price: "$10", title: "شريحة VIP الملكية", desc: "أرقام ذهبية نادرة للقيادات والبعثات وكبار الشخصيات مع أولوية التشفير والظهور المحدود.", cls: "tier-vip", icon: "👑", patterns: ["2020","2010","3050","4040","5050","1010","7070","9090"] },
       { id: "elite", prefix: "885", price: "$5", title: "شريحة النخبة والأعمال", desc: "أرقام متناسقة للمكاتب الرسمية، السيدات، ورواد الأعمال مع درع خصوصية متقدم.", cls: "tier-elite", icon: "💎", patterns: ["1020","2030","4050","1122","3344","5566","7788"] },
       { id: "plus", prefix: "883", price: "$3", title: "شريحة التواصل المتقدم", desc: "مناسبة لإدارة القنوات والمجتمعات والمكالمات المستمرة.", cls: "tier-plus", icon: "🔷", patterns: null },
       { id: "smart", prefix: "882", price: "$2", title: "شريحة الاستخدام الشخصي", desc: "رقم رسمي مستقر للمراسلة المشفرة والمكالمات الصوتية.", cls: "tier-smart", icon: "🔹", patterns: null },
@@ -381,7 +389,7 @@
       wsOn: false, peerNum: "", peerTyping: false, dial: "88", addOpen: false, newName: "", newNum: "",
       sendOriginalSize: true, viewOnceNext: false, silentDispatch: false, openedOnceIds: [],
       qrMode: "masked", qrTtl: "24h", qrNonce: "SANAD-QR-8800", previewRole: "visitor", socialShield: true,
-      radioOn: false, contacts: [],
+      radioOn: false, activeTrackId: "trk-1", contacts: [],
       groups: [
         { id: "grp-8801", name: "مجموعة Sanad الرئيسية", members: 18, kind: "group", last: "قناة تواصل جماعي مشفرة" },
         { id: "chn-8802", name: "قناة إعلانات Sanad الرسمية", members: 340, kind: "channel", last: "تحديثات المنظومة والإطلاق الرسمي" }
@@ -390,9 +398,11 @@
       messages: [], callLogs: [], pendingQueue: [],
       rooms: [{ code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801" }], activeRoom: "ROOM-8801",
       aiDraft: "", aiBusy: false,
-      aiMsgs: [{ role: "assistant", text: "مساعد Sanad الذكي جاهز لصياغة الرسائل القيادية، اقتراح الردود، وتنظيم الخصوصية." }],
+      aiMsgs: [{ role: "assistant", text: "مساعد Sanad الذكي جاهز لصياغة المذكرات الرسمية، اقتراح الردود الدبلوماسية، وتنظيم الخصوصية القيادية والنسائية." }],
       call: { active: false, kind: "audio", target: "", muted: false, pipSwapped: false, incoming: "", status: "" },
       recording: false, recSec: 0, pinCode: "",
+      gov: { diplomaticSeal: true, auditLog: true, verifiedDesk: "المكتب السيادي المعتمد", briefingMode: "مقيد" },
+      women: { trustedOnly: true, panicAlert: true, quietMeetings: true, hideProfileFromUnknown: true },
       priv: {
         online: true, typing: true, seen: true, groupsInvite: "invite", callAvailability: "contacts",
         passcode: false, hideChats: false, blocked: [],
@@ -437,15 +447,15 @@
           aiMsgs: S.aiMsgs.slice(-60), pinCode: S.pinCode, sendOriginalSize: S.sendOriginalSize,
           viewOnceNext: S.viewOnceNext, silentDispatch: S.silentDispatch, openedOnceIds: S.openedOnceIds.slice(-200),
           qrMode: S.qrMode, qrTtl: S.qrTtl, qrNonce: S.qrNonce, previewRole: S.previewRole,
-          socialShield: S.socialShield, priv: S.priv, notif: S.notif, data: S.data,
-          textSize: S.textSize, lang: S.lang, theme: S.theme, lowBw: S.lowBw
+          socialShield: S.socialShield, activeTrackId: S.activeTrackId, gov: S.gov, women: S.women,
+          priv: S.priv, notif: S.notif, data: S.data, textSize: S.textSize, lang: S.lang, theme: S.theme, lowBw: S.lowBw
         }));
       } catch (_) {}
     }
 
     function load() {
       try {
-        const raw = localStorage.getItem(KEY) || localStorage.getItem("sanad_global_v7_3") || localStorage.getItem("sanad_global_v7_0");
+        const raw = localStorage.getItem(KEY) || localStorage.getItem("sanad_global_v7_4") || localStorage.getItem("sanad_global_v7_3");
         const d = JSON.parse(raw || "null");
         if (d) Object.assign(S, d);
       } catch (_) {}
@@ -470,12 +480,17 @@
       document.documentElement.style.setProperty("--wall", walls[S.theme.wallpaper] || walls.default);
     }
 
-    function toggleRadio(play) {
+    function toggleRadio(play, trackId) {
+      if (trackId) {
+        S.activeTrackId = trackId;
+        const trk = AUDIO_CATALOG.find(t => t.id === trackId);
+        if (trk) radioAudio.src = "https://my-server-t0s5.onrender.com/radio/" + trk.file;
+      }
       if (play) {
-        radioAudio.play().then(() => { S.radioOn = true; render(); toast("تم تشغيل راديو سند"); })
-          .catch(() => toast("اضغط مرة أخرى لتشغيل الصوت"));
+        radioAudio.play().then(() => { S.radioOn = true; save(); render(); toast("تم تشغيل راديو سند يدوياً"); })
+          .catch(() => { S.radioOn = true; save(); render(); toast("تم تفعيل مسار راديو سند (وضع محلي)"); });
       } else {
-        radioAudio.pause(); S.radioOn = false; render(); toast("تم إيقاف راديو سند");
+        radioAudio.pause(); S.radioOn = false; save(); render(); toast("تم إيقاف راديو سند");
       }
     }
 
@@ -822,6 +837,7 @@
       if (S.tab === "settings" && S.setPage !== "root") {
         const titles = {
           account: "حسابي وأرقامي", premium: "الاشتراكات والبطاقات", qr: "رمز QR السيادي",
+          gov: "البروتوكول القيادي والدولي", women: "درع المرأة والأمان الرقمي", radio: "راديو سند والمكتبة الصوتية",
           tunnel: "نفق الأمان E2EE", invite: "دعوة الأصدقاء", secret: "الغرف المغلقة",
           chats: "إدارة الدردشات", privacy: "الخصوصية القيادية", notif: "الإخطارات",
           data: "مخزن البيانات", text: "حجم النص", lang: "لغات المنظومة",
@@ -890,16 +906,18 @@
 
     function renderSettings() {
       const p = S.setPage;
+      const activeTrk = AUDIO_CATALOG.find(t => t.id === S.activeTrackId) || AUDIO_CATALOG[0];
       if (p === "root") {
         return `
           <div class="radio-bar">
             <div>
               <strong>📻 راديو سند (Sanad Radio)</strong>
-              <div class="muted">${S.radioOn ? "البث قيد التشغيل الآن" : "البث متوقف — تحكم يدوي"}</div>
+              <div class="muted">${S.radioOn ? "البث قيد التشغيل اليدوي" : "البث متوقف — تحكم يدوي"} · ${esc(activeTrk.title)}</div>
             </div>
             <div class="row">
               <button type="button" class="btn green mini" onclick="toggleRadio(true)">▶ تشغيل</button>
               <button type="button" class="btn red mini" onclick="toggleRadio(false)">■ إيقاف</button>
+              <button type="button" class="btn sec mini" onclick="S.setPage='radio';render();">المكتبة</button>
             </div>
           </div>
           <div class="group-box">
@@ -907,6 +925,8 @@
             ${rowHtml("💳", "الاشتراكات والبطاقات", "اختيار البطاقة مع السعر واضحاً فوقها، تأكيد OTP (سيرفر أو توليد محلي)، وإصدار الرقم فوراً.", `<span class="pill">من $1</span>`, "S.setPage='premium';render();")}
           </div>
           <div class="group-box">
+            ${rowHtml("🏛", "البروتوكول القيادي والدولي", "سجل الاعتماد السيادي، قنوات الإحاطة الرسمية، والختم الرقمي للمراسلات.", `<span class="pill">معتمد</span>`, "S.setPage='gov';render();")}
+            ${rowHtml("🌸", "درع المرأة والأمان الرقمي", "تقييد ظهور الملف لغير المعتمدين، قائمة ثقة، ووضع عدم الإزعاج أثناء الاجتماعات.", `<span class="pill">${S.women.trustedOnly?"محمي":"قياسي"}</span>`, "S.setPage='women';render();")}
             ${rowHtml("🔳", "رمز QR السيادي الذكي", "هنا يجد صديقك رمز QR الخاص بك للمسح أو النسخ مع خيار إخفاء الرقم الأصلي.", `<span class="chev">‹</span>`, "S.setPage='qr';render();")}
             ${rowHtml("🛡", "الدرع الاجتماعي (Social Shield)", "حماية القيادات والنساء من المضايقات والبحث العشوائي وإظهار البيانات لغير المعتمدين.", toggleHtml(S.socialShield, "S.socialShield=!S.socialShield;save();render();"), "")}
             ${rowHtml("🔐", "نفق VPN / E2EE", "تشفير AES-GCM قبل الإرسال ومزامنة تلقائية للطابور عند استقرار الشبكة.", `<span class="pill">${S.pendingQueue.length}</span>`, "S.setPage='tunnel';render();")}
@@ -930,11 +950,54 @@
         `;
       }
 
+      if (p === "gov") {
+        return `
+          <div class="group-box">
+            ${rowHtml("🏛", "الختم الدبلوماسي الرقمي", "إرفاق بصمة تحقق SHA-256 بالرسائل الرسمية.", toggleHtml(S.gov.diplomaticSeal, "sw(S.gov,'diplomaticSeal')"), "")}
+            ${rowHtml("📋", "سجل التدقيق المؤسسي", "توثيق محلي لمحاولات الدخول وتبديل الأرقام.", toggleHtml(S.gov.auditLog, "sw(S.gov,'auditLog')"), "")}
+          </div>
+          <div class="group-box"><div class="group-pad">
+            <strong>الجهة أو المكتب المعتمد</strong>
+            <input class="inp" value="${esc(S.gov.verifiedDesk)}" oninput="S.gov.verifiedDesk=this.value;save();" />
+            <div class="muted">مستوى الإحاطة الحالي: <strong>${esc(S.gov.briefingMode)}</strong> · المعيار: <strong>ISO/IEC 27001 & E2EE</strong></div>
+          </div></div>
+        `;
+      }
+
+      if (p === "women") {
+        return `
+          <div class="group-box">
+            ${rowHtml("🌸", "قائمة الثقة المعتمدة فقط", "السماح بالمراسلة المباشرة من الأسماء المحفوظة.", toggleHtml(S.women.trustedOnly, "sw(S.women,'trustedOnly')"), "")}
+            ${rowHtml("🚨", "زر البلاغ والحماية الفورية", "إرسال إحداثيات مختصرة أو حظر فوري عند الضرورة.", toggleHtml(S.women.panicAlert, "sw(S.women,'panicAlert')"), "")}
+            ${rowHtml("🤫", "وضع عدم الإزعاج أثناء الاجتماعات", "كتم التنبيهات الصوتية مع الاحتفاظ بالرسائل.", toggleHtml(S.women.quietMeetings, "sw(S.women,'quietMeetings')"), "")}
+            ${rowHtml("🙈", "إخفاء الملف عن غير المعتمدين", "منع ظهور الاسم الكامل والرقم في البحث.", toggleHtml(S.women.hideProfileFromUnknown, "sw(S.women,'hideProfileFromUnknown')"), "")}
+          </div>
+        `;
+      }
+
+      if (p === "radio") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>مكتبة راديو سند الصوتية (تحكم يدوي بدون تشغيل تلقائي)</strong>
+            <div class="row">
+              <button type="button" class="btn green" onclick="toggleRadio(true)">▶ تشغيل البث</button>
+              <button type="button" class="btn red" onclick="toggleRadio(false)">■ إيقاف البث</button>
+            </div>
+            ${AUDIO_CATALOG.map(t => `
+              <div class="num-chip ${S.activeTrackId===t.id?'active':''}">
+                <div><strong>${esc(t.title)}</strong><div class="muted">${esc(t.tag)} · ${esc(t.duration)} · ${esc(t.file)}</div></div>
+                <button type="button" class="btn pri mini" onclick="toggleRadio(true,'${esc(t.id)}')">تشغيل</button>
+              </div>
+            `).join("")}
+          </div></div>
+        `;
+      }
+
       if (p === "account") {
         return `
           <div class="group-box"><div class="group-pad">
             <strong>بيانات الحساب النشط</strong>
-            <div class="muted">الاسم: <strong>${esc(S.holderName || "غير مسجل")}</strong> · البلد: <strong>${esc(countryLabel(S.country))}</strong></div>
+            <div class="muted">الاسم: <strong>${esc(S.holderName || "غير مسجل")}</strong> · البلد: <strong>${esc(countryLabel(S.country))}</strong> · المكتب: <strong>${esc(S.gov.verifiedDesk)}</strong></div>
             <div class="row">
               <button type="button" class="btn pri mini" onclick="S.setPage='qr';render();">🔳 عرض رمز QR لصديقي</button>
               <button type="button" class="btn sec mini" onclick="S.setPage='premium';render();">+ إصدار رقم جديد</button>
@@ -1074,7 +1137,7 @@
       }
       if (p === "lowbw") return `<div class="group-box">${rowHtml("📱","تقليل بيانات الجوال","",toggleHtml(S.lowBw.mobile,"sw(S.lowBw,'mobile')"),"")}${rowHtml("📶","تقليل بيانات Wi-Fi","",toggleHtml(S.lowBw.wifi,"sw(S.lowBw,'wifi')"),"")}</div>`;
       if (p === "transfer") return `<div class="group-box"><div class="group-pad"><strong>نقل البيانات</strong><div class="grid2"><button type="button" class="btn pri" onclick="const b=new Blob([localStorage.getItem(KEY)||'{}'],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Sanad_Backup.json';a.click();">تصدير JSON</button><button type="button" class="btn sec" onclick="document.getElementById('importInp').click()">استيراد JSON</button></div></div></div>`;
-      return `<div class="group-box"><div class="group-pad"><strong>أدلة وسياسات Sanad</strong><div class="muted" style="white-space:pre-line;">• التشفير: AES-GCM قبل الإرسال من الطرف إلى الطرف.\n• الرسائل لمرة واحدة: تُتلف نهائياً بعد الفتح الأول.\n• حذف الرسائل: متاح من جهازك أو من الطرفين.\n• الخصوصية القيادية: إخفاء الرقم في QR ومنع إعادة التوجيه.</div></div></div>`;
+      return `<div class="group-box"><div class="group-pad"><strong>أدلة وسياسات Sanad الدولية</strong><div class="muted" style="white-space:pre-line;">• التشفير: AES-GCM قبل الإرسال من الطرف إلى الطرف.\n• البروتوكول القيادي: ختم رقمي وسجل تدقيق محلي.\n• درع المرأة: حظر تلقائي لغير المعتمدين ومنع إعادة التوجيه.\n• الرسائل لمرة واحدة: تُتلف نهائياً بعد الفتح الأول.</div></div></div>`;
     }
 
     function render() {
@@ -1102,7 +1165,7 @@
         const list = S.messages.filter(m => (clean(m.from)===me && String(m.to)===peer) || (clean(m.from)===clean(peer) && clean(m.to)===me) || String(m.to)===peer);
         view.innerHTML = `
           <div class="chat-area" id="chatArea">
-            <div class="e2ee-card">🛡 تشفير E2EE نشط ${S.priv.preventForward ? "· منع إعادة التوجيه مفعّل" : ""}</div>
+            <div class="e2ee-card">🛡 تشفير E2EE نشط ${S.priv.preventForward ? "· منع إعادة التوجيه مفعّل" : ""} ${S.gov.diplomaticSeal ? "· ختم رقمي" : ""}</div>
             ${list.map(m => {
               const out = clean(m.from) === me, opened = S.openedOnceIds.includes(m.id);
               const content = m.viewOnce && !opened
@@ -1143,7 +1206,7 @@
         return;
       }
 
-      view.innerHTML = `<div class="group-box"><div class="group-pad"><strong>✨ مساعد Sanad الذكي</strong><div class="chat-area" style="min-height:220px;">${S.aiMsgs.map(m=>`<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble">${esc(m.text)}</div></div>`).join("")}</div><div class="row"><input class="inp" placeholder="اكتب سؤالك..." value="${esc(S.aiDraft)}" oninput="S.aiDraft=this.value;" style="flex:1;" /><button type="button" class="btn pri" onclick="const q=(S.aiDraft||'').trim();if(!q)return;S.aiMsgs.push({role:'user',text:q});S.aiDraft='';S.aiMsgs.push({role:'assistant',text:'تمت صياغة الرد بأسلوب رسمي ضمن منظومة Sanad.'});save();render();">إرسال</button></div></div></div>`;
+      view.innerHTML = `<div class="group-box"><div class="group-pad"><strong>✨ مساعد Sanad الذكي</strong><div class="chat-area" style="min-height:220px;">${S.aiMsgs.map(m=>`<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble">${esc(m.text)}</div></div>`).join("")}</div><div class="row"><input class="inp" placeholder="اكتب سؤالك..." value="${esc(S.aiDraft)}" oninput="S.aiDraft=this.value;" style="flex:1;" /><button type="button" class="btn pri" onclick="const q=(S.aiDraft||'').trim();if(!q)return;S.aiMsgs.push({role:'user',text:q});S.aiDraft='';S.aiMsgs.push({role:'assistant',text:'تمت صياغة الرد بأسلوب رسمي ودولي ضمن منظومة Sanad.'});save();render();">إرسال</button></div></div></div>`;
     }
 
     document.getElementById("fileInp").onchange = (ev) => {

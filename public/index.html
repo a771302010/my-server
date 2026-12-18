@@ -3,142 +3,118 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>منظومة سند الرقمية — Sanad</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <title>منظومة سند العالمي — Sanad Global</title>
   <style>
     :root {
-      --bg: #0c141f;
-      --surface: #142030;
-      --surface-2: #1b2b40;
-      --surface-3: #243852;
-      --border: rgba(164, 188, 214, 0.14);
-      --text: #f2f7fc;
-      --muted: #8ea5bf;
-      --accent: #2563eb;
-      --accent-soft: rgba(37, 99, 235, 0.2);
-      --bubble-in: #1b2c42;
-      --bubble-out: #1d4ed8;
-      --ok: #38bdf8;
-      --green: #22c55e;
+      --bg: #0b121c;
+      --surface: #121d2b;
+      --surface-2: #19273a;
+      --surface-3: #22344c;
+      --border: rgba(168, 192, 218, 0.14);
+      --text: #eef4fa;
+      --muted: #93a8c0;
+      --accent: #008069;
+      --accent-2: #2563eb;
+      --accent-soft: rgba(0, 128, 105, 0.16);
+      --bubble-in: #182638;
+      --bubble-out: #005c4b;
+      --ok: #34d399;
+      --green: #16a34a;
       --red: #ef4444;
       --gold: #f59e0b;
-      --fs: 15px;
-      --wall: radial-gradient(circle at 20% 15%, rgba(59,130,246,.08), transparent 45%);
-      --font: "IBM Plex Sans Arabic", "Cairo", -apple-system, BlinkMacSystemFont, "SF Pro Text", Tahoma, Arial, sans-serif;
+      --purple: #a855f7;
+      --cyan: #06b6d4;
+      --fs: 15.5px;
+      --wall: radial-gradient(circle at 18% 12%, rgba(0, 128, 105, 0.08), transparent 45%),
+              radial-gradient(circle at 85% 80%, rgba(37, 99, 235, 0.06), transparent 45%);
+      --font: "Inter", "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     body.light {
-      --bg: #eef3f8;
+      --bg: #f0f2f5;
       --surface: #ffffff;
-      --surface-2: #e7eef6;
-      --surface-3: #dce6f2;
-      --border: rgba(15, 37, 68, 0.13);
-      --text: #0f1c2e;
-      --muted: #586e86;
-      --accent: #1d4ed8;
-      --accent-soft: rgba(29, 78, 216, 0.14);
-      --bubble-in: #f1f5f9;
-      --bubble-out: #1d4ed8;
+      --surface-2: #f5f7f9;
+      --surface-3: #e8edf2;
+      --border: rgba(17, 27, 33, 0.12);
+      --text: #111b21;
+      --muted: #54656f;
+      --accent: #008069;
+      --accent-2: #1d4ed8;
+      --accent-soft: rgba(0, 128, 105, 0.12);
+      --bubble-in: #ffffff;
+      --bubble-out: #d9fdd3;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; background: var(--bg); color: var(--text);
-      font-family: var(--font); font-size: var(--fs); line-height: 1.6; overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
+      font-family: var(--font); font-size: var(--fs); line-height: 1.62;
+      letter-spacing: -0.005em; font-variant-numeric: tabular-nums;
+      overflow-x: hidden; -webkit-font-smoothing: antialiased;
     }
-    body { padding-bottom: 162px; }
+    body { padding-bottom: 142px; }
 
     .hdr {
       position: sticky; top: 0; z-index: 30;
-      background: rgba(12, 20, 31, 0.94); backdrop-filter: blur(12px);
+      background: rgba(11, 18, 28, 0.94); backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
       padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    body.light .hdr { background: rgba(255, 255, 255, 0.94); }
-    .hdr-title { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
-    .hdr-sub { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .brand-tag {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
-      padding: 2px 9px; border-radius: 999px;
-      background: var(--accent-soft); color: var(--ok); border: 1px solid rgba(56,189,248,.32);
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; flex-shrink: 0; }
-    .dot.on { background: var(--green); opacity: 1; box-shadow: 0 0 8px var(--green); }
+    body.light .hdr { background: rgba(255, 255, 255, 0.95); }
+    .hdr-title { font-weight: 700; font-size: 17.5px; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
+    .dot.on { background: var(--ok); opacity: 1; box-shadow: 0 0 8px var(--ok); }
 
     .icon-btn {
-      width: 38px; height: 38px; min-width: 38px; padding: 0; border-radius: 50%;
+      width: 36px; height: 36px; min-width: 36px; padding: 0; border-radius: 50%;
       border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
       display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-weight: 700;
     }
     .icon-btn.pri { background: var(--accent); color: #fff; border-color: transparent; }
-    .icon-btn.call-go { background: rgba(34, 197, 94, 0.16); color: var(--green); border-color: rgba(34, 197, 94, 0.35); }
 
-    .wrap { max-width: 820px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 11px; }
+    .wrap { max-width: 840px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 
     .group-box {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
       overflow: hidden; display: flex; flex-direction: column;
     }
-    .group-pad { padding: 15px; display: flex; flex-direction: column; gap: 11px; }
-    .sec-lbl { font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 2px 4px; }
+    .group-pad { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .sec-lbl { font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 2px 6px; }
 
     .item-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 13px 15px; border-bottom: 1px solid var(--border); cursor: pointer;
+      padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer;
       transition: background 0.15s ease;
     }
     .item-row:last-child { border-bottom: none; }
     .item-row:hover { background: var(--surface-2); }
     .item-left { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
-    .item-icon { width: 25px; text-align: center; font-size: 18px; flex-shrink: 0; }
-    .item-title { font-weight: 700; font-size: 14.8px; }
-    .item-sub { font-size: 12.2px; color: var(--muted); margin-top: 2px; }
-    .item-right { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; flex-shrink: 0; }
-
-    .peer-hero {
-      display: flex; flex-direction: column; align-items: center; text-align: center;
-      padding: 18px 14px 12px; gap: 6px; border-bottom: 1px solid var(--border);
-    }
-    .peer-avatar-lg {
-      width: 74px; height: 74px; border-radius: 50%; background: var(--surface-3);
-      border: 2px solid rgba(56,189,248,.35); display: flex; align-items: center; justify-content: center;
-      font-size: 28px; font-weight: 800;
-    }
-    .peer-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
-    .peer-act-btn {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 10px 8px; color: var(--text); font-family: var(--font); font-size: 12px; font-weight: 700;
-      display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
-    }
+    .item-icon { width: 24px; text-align: center; font-size: 17px; flex-shrink: 0; }
+    .item-title { font-weight: 600; font-size: 15px; }
+    .item-sub { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+    .item-right { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; flex-shrink: 0; }
 
     .tree-panel {
-      background: rgba(12, 20, 31, 0.45);
+      background: rgba(11, 18, 28, 0.42);
       border-top: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
-      padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+      padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
     }
-    body.light .tree-panel { background: rgba(231, 238, 246, 0.65); }
+    body.light .tree-panel { background: rgba(240, 242, 245, 0.85); }
+    .tree-meta {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px;
+      font-size: 12px;
+    }
     .num-chip {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 9px 12px;
+      padding: 10px 12px;
     }
     .num-chip.active { border-color: var(--ok); background: var(--accent-soft); }
 
-    .chev {
-      width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
-      color: var(--muted); transition: transform 0.2s ease, color 0.2s ease; flex-shrink: 0;
-    }
-    .chev svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-    .chev.open { transform: rotate(-90deg); color: var(--ok); }
-    html[dir="ltr"] .chev.tree { transform: rotate(180deg); }
-    html[dir="ltr"] .chev.open { transform: rotate(90deg); }
-
     .switch {
-      position: relative; width: 48px; height: 28px; border-radius: 999px;
+      position: relative; width: 46px; height: 28px; border-radius: 999px;
       background: var(--surface-3); border: 1px solid var(--border); cursor: pointer; flex-shrink: 0;
     }
     .switch.on { background: var(--accent); border-color: transparent; }
@@ -146,45 +122,59 @@
       content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 22px; height: 22px;
       border-radius: 50%; background: #fff; transition: transform 0.18s ease;
     }
-    .switch.on::after { transform: translateX(20px); }
-    html[dir="rtl"] .switch.on::after { transform: translateX(-20px); }
+    .switch.on::after { transform: translateX(18px); }
+    html[dir="rtl"] .switch.on::after { transform: translateX(-18px); }
 
     .avatar {
       width: 44px; height: 44px; border-radius: 50%; background: var(--surface-3);
-      color: var(--text); font-weight: 800; display: flex; align-items: center; justify-content: center;
+      color: var(--text); font-weight: 700; display: flex; align-items: center; justify-content: center;
       border: 1px solid var(--border); flex-shrink: 0;
     }
 
     .stories {
-      display: flex; gap: 10px; overflow-x: auto; padding: 11px 12px;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      display: flex; gap: 10px; overflow-x: auto; padding: 10px 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
     }
-    .story { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 66px; cursor: pointer; font-size: 11.5px; }
-    .story-ring { width: 54px; height: 54px; border-radius: 50%; padding: 2px; border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; }
+    .story {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      min-width: 66px; cursor: pointer; font-size: 11.5px;
+    }
+    .story-ring {
+      width: 54px; height: 54px; border-radius: 50%; padding: 2px;
+      border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center;
+    }
     .story-ring.mine { border-style: dashed; border-color: var(--ok); }
-    .story-in { width: 100%; height: 100%; border-radius: 50%; background: var(--surface-2); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+    .story-in {
+      width: 100%; height: 100%; border-radius: 50%; background: var(--surface-2);
+      display: flex; align-items: center; justify-content: center; font-weight: 700;
+    }
 
     .seg { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px; overflow-x: auto; }
-    .seg-btn { flex: 1; border: none; background: transparent; color: var(--muted); white-space: nowrap; padding: 8px 9px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .seg-btn {
+      flex: 1; border: none; background: transparent; color: var(--muted); white-space: nowrap;
+      padding: 7px 8px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
     .seg-btn.act { background: var(--accent-soft); color: var(--ok); }
 
     .chat-area {
       background: var(--wall), var(--bg);
       border: 1px solid var(--border); border-radius: 18px;
-      padding: 13px; display: flex; flex-direction: column; gap: 10px;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
       min-height: 360px; max-height: 58vh; overflow-y: auto;
     }
-    .ai-area { min-height: calc(100vh - 285px); max-height: none; }
-    .e2ee-card { align-self: center; max-width: 94%; text-align: center; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; font-size: 12px; color: var(--muted); }
-    .msg { display: flex; flex-direction: column; max-width: 85%; gap: 3px; }
+    .e2ee-card {
+      align-self: center; max-width: 92%; text-align: center;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px; font-size: 12px; color: var(--muted);
+    }
+    .msg { display: flex; flex-direction: column; max-width: 84%; gap: 3px; }
     .msg.out { align-self: flex-start; }
     .msg.in { align-self: flex-end; }
-    .bubble { padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; word-break: break-word; line-height: 1.65; }
-    .msg.out .bubble { background: var(--bubble-out); color: #fff; border-bottom-start-radius: 5px; }
-    .msg.in .bubble { background: var(--bubble-in); border: 1px solid var(--border); border-bottom-end-radius: 5px; }
+    .bubble { padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.62; }
+    .msg.out .bubble { background: var(--bubble-out); color: #fff; border-bottom-start-radius: 4px; }
+    body.light .msg.out .bubble { color: #111b21; }
+    .msg.in .bubble { background: var(--bubble-in); border: 1px solid var(--border); border-bottom-end-radius: 4px; }
     .msg-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); padding: 0 4px; flex-wrap: wrap; }
-    .msg-act { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 11px; padding: 0 3px; }
-    .msg-act:hover { color: var(--ok); }
     .media-img { max-width: 100%; max-height: 240px; border-radius: 12px; margin-top: 6px; display: block; object-fit: cover; }
     .media-vid { max-width: 100%; max-height: 250px; border-radius: 12px; margin-top: 6px; display: block; background: #000; }
 
@@ -192,36 +182,19 @@
       display: flex; flex-direction: column; align-items: center; gap: 8px;
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
     }
-    .qr-badge { font-family: monospace; font-size: 12px; background: var(--surface-3); padding: 4px 10px; border-radius: 8px; color: var(--ok); }
+    .qr-badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--surface-3); padding: 5px 12px; border-radius: 8px; color: var(--ok); }
 
     .composer {
       position: fixed; left: 0; right: 0; bottom: 64px; z-index: 28;
       background: var(--surface); border-top: 1px solid var(--border);
       padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
     }
-    .composer-in { max-width: 820px; margin: 0 auto; display: flex; align-items: flex-end; gap: 7px; }
+    .composer-in { max-width: 840px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; }
     .msg-inp {
       flex: 1; min-height: 42px; max-height: 128px; resize: none;
       background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 20px; padding: 10px 14px; font-family: var(--font); font-size: var(--fs); outline: none;
     }
-
-    .call-dock {
-      position: fixed; left: 0; right: 0; bottom: 64px; z-index: 27;
-      background: rgba(20, 32, 48, 0.96); backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
-      padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-    }
-    body.light .call-dock { background: rgba(255, 255, 255, 0.96); }
-    .call-dock-in { max-width: 820px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-    .call-act {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 8px 4px; color: var(--text); font-family: var(--font); font-size: 11px; font-weight: 700;
-      display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
-    }
-    .call-act.go { background: var(--green); color: #fff; border-color: transparent; }
-    .call-act.vid { background: var(--accent); color: #fff; border-color: transparent; }
-    .call-act.live { background: rgba(239, 68, 68, 0.18); color: var(--red); border-color: rgba(239, 68, 68, 0.45); }
 
     .sheet {
       position: fixed; left: 0; right: 0; bottom: 64px; z-index: 36;
@@ -236,30 +209,50 @@
       color: var(--text); font-weight: 700; font-size: 11px; cursor: pointer;
     }
 
-    .search-bar { position: fixed; left: 0; right: 0; bottom: 64px; z-index: 25; background: var(--bg); border-top: 1px solid var(--border); padding: 6px 12px; }
-    .search-in { max-width: 820px; margin: 0 auto; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 0 12px; }
+    .search-bar {
+      position: fixed; left: 0; right: 0; bottom: 64px; z-index: 25;
+      background: var(--bg); border-top: 1px solid var(--border); padding: 6px 12px;
+    }
+    .search-in {
+      max-width: 840px; margin: 0 auto; display: flex; align-items: center; gap: 8px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 0 12px;
+    }
     .search-in input { flex: 1; background: transparent; border: none; color: var(--text); padding: 9px 4px; outline: none; font-family: var(--font); }
 
-    .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 32; background: var(--surface); border-top: 1px solid var(--border); padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); }
-    .dock-in { max-width: 820px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
-    .dock-btn { background: transparent; border: none; color: var(--muted); border-radius: 12px; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; font-family: var(--font); font-size: 11px; font-weight: 700; }
-    .dock-btn.act { color: var(--ok); background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(56,189,248,.28); }
+    .dock {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 32;
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px));
+    }
+    .dock-in { max-width: 840px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+    .dock-btn {
+      background: transparent; border: none; color: var(--muted); border-radius: 12px;
+      padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      cursor: pointer; font-family: var(--font); font-size: 11px; font-weight: 700;
+    }
+    .dock-btn.act { color: var(--ok); background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.28); }
 
     .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 310px; margin: 0 auto; }
-    .key { height: 60px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 22px; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .key {
+      height: 60px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 22px; font-weight: 700; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
     .key span { font-size: 10px; color: var(--muted); }
 
-    .tier-card { border-radius: 14px; padding: 12px 14px; border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
-    .tier-card.selected { outline: 2px solid var(--ok); }
-    .tier-vip { background: linear-gradient(135deg, rgba(245,158,11,.24), rgba(168,85,247,.16)); border-color: rgba(245,158,11,.6); }
-    .tier-885 { background: linear-gradient(135deg, rgba(168,85,247,.22), rgba(59,130,246,.14)); border-color: rgba(168,85,247,.55); }
-    .tier-883 { background: linear-gradient(135deg, rgba(6,182,212,.22), rgba(59,130,246,.14)); border-color: rgba(6,182,212,.55); }
-    .tier-882 { background: linear-gradient(135deg, rgba(59,130,246,.22), rgba(99,102,241,.14)); border-color: rgba(59,130,246,.55); }
-    .tier-881 { background: linear-gradient(135deg, rgba(148,163,184,.2), rgba(59,130,246,.12)); border-color: rgba(148,163,184,.5); }
+    .tier-card {
+      border-radius: 14px; padding: 12px 14px; border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
+    }
+    .tier-vip { background: linear-gradient(135deg, rgba(245,158,11,.22), rgba(168,85,247,.14)); border-color: rgba(245,158,11,.55); }
+    .tier-885 { background: linear-gradient(135deg, rgba(168,85,247,.2), rgba(59,130,246,.12)); border-color: rgba(168,85,247,.5); }
+    .tier-883 { background: linear-gradient(135deg, rgba(6,182,212,.2), rgba(59,130,246,.12)); border-color: rgba(6,182,212,.5); }
+    .tier-882 { background: linear-gradient(135deg, rgba(59,130,246,.2), rgba(99,102,241,.12)); border-color: rgba(59,130,246,.5); }
+    .tier-881 { background: linear-gradient(135deg, rgba(148,163,184,.18), rgba(59,130,246,.1)); border-color: rgba(148,163,184,.45); }
 
-    .inp { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none; font-family: var(--font); }
+    .inp { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none; font-family: var(--font); font-size: 14.5px; }
     .code-box { background: var(--surface-3); border: 1px dashed var(--ok); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .btn { border: none; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-family: var(--font); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn { border: none; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-family: var(--font); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; }
     .btn.pri { background: var(--accent); color: #fff; }
     .btn.sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn.green { background: var(--green); color: #fff; }
@@ -270,22 +263,30 @@
     .muted { color: var(--muted); font-size: 12.5px; }
     .pill { background: var(--accent-soft); color: var(--ok); padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 
-    .video-stage { position: relative; width: 100%; max-width: 390px; margin: 0 auto; aspect-ratio: 9 / 16; max-height: 54vh; background: #05080f; border-radius: 18px; overflow: hidden; border: 1px solid var(--border); }
+    .video-stage {
+      position: relative; width: 100%; max-width: 390px; margin: 0 auto;
+      aspect-ratio: 9 / 16; max-height: 58vh; background: #05080f;
+      border-radius: 18px; overflow: hidden; border: 1px solid var(--border);
+    }
     video.remote-main { width: 100%; height: 100%; object-fit: cover; display: block; }
-    video.local-pip { position: absolute; bottom: 12px; inset-inline-end: 12px; width: 98px; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.85); z-index: 3; }
+    video.local-pip {
+      position: absolute; bottom: 12px; inset-inline-end: 12px;
+      width: 98px; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover;
+      border: 2px solid rgba(255, 255, 255, 0.85); z-index: 3;
+    }
 
     .lock-screen { position: fixed; inset: 0; z-index: 90; background: var(--bg); display: none; align-items: center; justify-content: center; padding: 18px; }
-    .toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); background: var(--surface-3); color: var(--text); border: 1px solid var(--accent); padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 50; display: none; }
+    .toast {
+      position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+      background: var(--surface-3); color: var(--text); border: 1px solid var(--accent);
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 50; display: none;
+    }
   </style>
 </head>
 <body>
   <header class="hdr">
-    <div class="hdr-title" onclick="if(S.tab==='chats'&&S.chatView==='thread'){S.chatView='peer_info';render();}">
-      <span class="brand-tag">Sanad</span>
-      <div>
-        <div id="hdrTitle">الإعدادات</div>
-        <div class="hdr-sub" id="hdrSub" style="display:none;"></div>
-      </div>
+    <div class="hdr-title">
+      <span id="hdrTitle">الإعدادات</span>
       <span class="dot" id="connDot" title="حالة الخادم"></span>
     </div>
     <div class="row" id="hdrRight"></div>
@@ -296,7 +297,7 @@
 
   <div class="sheet" id="attachSheet">
     <div class="row" style="justify-content:space-between;">
-      <strong>إرفاق ومزايا — Sanad</strong>
+      <strong>اختر إجراء — سند العالمي</strong>
       <button type="button" class="icon-btn" onclick="toggleSheet(false)">✕</button>
     </div>
     <div class="sheet-grid">
@@ -304,46 +305,36 @@
       <button type="button" class="sheet-btn" onclick="pickFile('gallery')">🖼<span>معرض</span></button>
       <button type="button" class="sheet-btn" onclick="sendLocation()">📍<span>إحداثيات</span></button>
       <button type="button" class="sheet-btn" onclick="pickFile('file')">📄<span>ملف</span></button>
-      <button type="button" class="sheet-btn" onclick="sendContactCard()">👤<span>جهة اتصال</span></button>
+      <button type="button" class="sheet-btn" onclick="sendContactCard()">👤<span>جهات الاتصال</span></button>
     </div>
-    <div class="item-row" style="margin-top:10px;border:1px solid var(--border);border-radius:12px;" onclick="S.viewOnceNext=!S.viewOnceNext;save();render();">
+    <div class="item-row" style="margin-top:10px;border:1px solid var(--border);border-radius:12px;" onclick="S.viewOnceNext=!S.viewOnceNext;save();renderSheetSwitches();">
       <div class="item-left"><span class="item-icon">👁‍🗨</span><div class="item-title">إرسال لمرة واحدة (View Once)</div></div>
-      <div class="switch ${S.viewOnceNext ? 'on' : ''}" id="voSw"></div>
+      <div class="switch" id="voSw"></div>
     </div>
-    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.silentDispatch=!S.silentDispatch;save();render();">
+    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.silentDispatch=!S.silentDispatch;save();renderSheetSwitches();">
       <div class="item-left"><span class="item-icon">🔕</span><div class="item-title">إرسال صامت (Silent Dispatch)</div></div>
-      <div class="switch ${S.silentDispatch ? 'on' : ''}" id="silSw"></div>
+      <div class="switch" id="silSw"></div>
     </div>
-    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.sendOriginalSize=!S.sendOriginalSize;save();render();">
+    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.sendOriginalSize=!S.sendOriginalSize;save();renderSheetSwitches();">
       <div class="item-left"><span class="item-icon">📦</span><div class="item-title">إرسال بالحجم الأصلي</div></div>
-      <div class="switch ${S.sendOriginalSize ? 'on' : ''}" id="origSw"></div>
+      <div class="switch" id="origSw"></div>
     </div>
   </div>
 
   <div class="composer" id="composer" style="display:none;">
     <div class="composer-in">
       <button type="button" class="icon-btn" onclick="toggleSheet()">+</button>
-      <textarea id="msgInp" class="msg-inp" rows="1" placeholder="رسالة مشفرة عبر Sanad..."></textarea>
-      <button type="button" class="icon-btn" id="voBtn" title="إرسال لمرة واحدة" onclick="S.viewOnceNext=!S.viewOnceNext;render();toast(S.viewOnceNext?'وضع المشاهدة لمرة واحدة مفعّل':'تم إلغاء المشاهدة لمرة واحدة');">1×</button>
+      <textarea id="msgInp" class="msg-inp" rows="1" placeholder="رسالة مشفرة عبر منظومة سند العالمي..."></textarea>
+      <button type="button" class="icon-btn" title="ملصقات و GIF" onclick="sendQuickSticker('⚡')">☺</button>
       <button type="button" class="icon-btn" id="micBtn" onclick="toggleVoice()">🎙</button>
       <button type="button" class="icon-btn pri" onclick="sendText()">➤</button>
-    </div>
-  </div>
-
-  <div class="call-dock" id="callDock" style="display:none;">
-    <div class="call-dock-in">
-      <button type="button" class="call-act go" onclick="startCall('audio', S.dial)">📞<span>صوتي</span></button>
-      <button type="button" class="call-act vid" onclick="startCall('video', S.dial)">📹<span>فيديو</span></button>
-      <button type="button" class="call-act" onclick="startGroupCall('group')">👥<span>جماعي</span></button>
-      <button type="button" class="call-act" onclick="startGroupCall('room')">🔐<span>غرفة</span></button>
-      <button type="button" class="call-act live" onclick="toggleLiveBroadcast()">📡<span id="liveLbl">بث مباشر</span></button>
     </div>
   </div>
 
   <div class="search-bar" id="searchBar" style="display:none;">
     <div class="search-in">
       <span>🔍</span>
-      <input id="searchInp" type="search" placeholder="بحث في Sanad..." oninput="S.search=this.value;render();" />
+      <input id="searchInp" type="search" placeholder="بحث في منظومة سند العالمي..." oninput="S.search=this.value;render();" />
     </div>
   </div>
 
@@ -353,8 +344,8 @@
     <div class="group-box" style="width:100%;max-width:360px;">
       <div class="group-pad" style="align-items:center;text-align:center;">
         <div style="font-size:32px;">🔐</div>
-        <strong>قفل رمز المرور — Sanad</strong>
-        <div class="muted">أدخل رمز المرور الخاص بك للوصول إلى المحادثات والإعدادات المحمية.</div>
+        <strong>قفل رمز المرور — سند العالمي</strong>
+        <div class="muted">أدخل رمز المرور للوصول إلى المحادثات والإعدادات المحمية.</div>
         <input id="unlockPin" type="password" class="inp" placeholder="رمز المرور" style="text-align:center;" />
         <button type="button" class="btn pri" style="width:100%;" onclick="unlockApp()">فتح التطبيق</button>
       </div>
@@ -365,53 +356,61 @@
   <input id="importInp" type="file" accept="application/json" style="display:none;" />
 
   <script>
-    const KEY = "sanad_suite_v5_3";
-    const VERSION = "Sanad 5.3.0";
+    const KEY = "sanad_global_v5_5";
+    const VERSION = "Sanad Global 5.5.0";
     const E2EE_PREFIX = "ENC:v1:";
     const API_BASES = ["https://my-server-t0s5.onrender.com", ""];
     const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
 
-    const CHEV_SVG = `<span class="chev tree"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span>`;
-    const CHEV_OPEN_SVG = `<span class="chev open"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span>`;
-
     const LANGUAGES = [
-      ["ar","العربية","AR"],["en","English","EN"],["fr","Français","FR"],["tr","Türkçe","TR"],
-      ["fa","فارسی","FA"],["ur","اردو","UR"],["es","Español","ES"],["de","Deutsch","DE"],
-      ["ru","Русский","RU"],["zh","中文","ZH"],["ja","日本語","JA"],["ko","한국어","KO"]
+      ["ar","العربية","AR",true],["en","English","EN",false],["is","Íslenska","IS",false],
+      ["hy","Հայերեն","HY",false],["es","Español","ES",false],["et","Eesti","ET",false],
+      ["sq","Shqip","SQ",false],["id","Indonesia","ID",false],["uk","Українська","UK",false],
+      ["ga","Gaeilge","GA",false],["it","Italiano","IT",false],["eu","Euskara","EU",false],
+      ["pt-br","Português (Brasil)","PT",false],["pt-pt","Português (Portugal)","PT",false],
+      ["bs","Bosanski","BS",false],["mt","Malti","MT",false],["de","Deutsch","DE",false],
+      ["mk","Македонски","MK",false],["ms","Bahasa Melayu","MS",false],["nb","Norsk Bokmål","NB",false],
+      ["hi","हिन्दी","HI",false],["hu","Magyar","HU",false],["cy","Cymraeg","CY",false],
+      ["ja","日本語","JA",false],["bg","Български","BG",false],["tr","Türkçe","TR",false],
+      ["ro","Română","RO",false],["el","Ελληνικά","EL",false],["nl","Nederlands","NL",false],
+      ["fr","Français","FR",false],["ru","Русский","RU",false],["zh","中文","ZH",false],
+      ["ko","한국어","KO",false],["fa","فارسی","FA",false],["ur","اردو","UR",false],
+      ["sv","Svenska","SV",false],["da","Dansk","DA",false],["fi","Suomi","FI",false],
+      ["pl","Polski","PL",false],["cs","Čeština","CS",false],["sk","Slovenčina","SK",false],
+      ["sr","Српски","SR",false],["hr","Hrvatski","HR",false],["th","ไทย","TH",false],
+      ["vi","Tiếng Việt","VI",false],["sw","Kiswahili","SW",false],["am","አማርኛ","AM",false]
     ];
 
     const TIERS = [
-      { prefix: "8888", title: "الفئة السيادية VIP — 8888", annual: "$29/سنة", desc: "تعدد أرقام + أولوية بث + غرف مغلقة موسعة", cls: "tier-vip", icon: "👑" },
-      { prefix: "885",  title: "فئة النخبة — 885", annual: "$12/سنة", desc: "هوية مؤسسية + سجل ممتد + تخزين سحابي اختياري", cls: "tier-885", icon: "💎" },
-      { prefix: "883",  title: "فئة الأعمال — 883", annual: "$5/سنة", desc: "قنوات ومجموعات (حتى 1024) + ختم Sanad Seal", cls: "tier-883", icon: "🔷" },
-      { prefix: "882",  title: "الفئة المتقدمة — 882", annual: "$1.99/سنة", desc: "رقم إضافي + إشعارات فورية + نسخ محلي مجاني", cls: "tier-882", icon: "🔹" },
-      { prefix: "881",  title: "الفئة التأسيسية — 881", annual: "مجاني (محلي)", desc: "تخزين مجاني على هاتفك + تشفير محلي E2EE", cls: "tier-881", icon: "✦" }
+      { prefix: "8888", title: "الفئة الأولى — 8888 VIP", desc: "أرقام ملكية مميزة للقيادات والمشاريع الكبرى", cls: "tier-vip", icon: "👑" },
+      { prefix: "885",  title: "الفئة الثانية — 885 الأعمال والنخبة", desc: "مخصصة للمؤسسات، رواد الأعمال والفرق الرسمية", cls: "tier-885", icon: "💎" },
+      { prefix: "883",  title: "الفئة الثالثة — 883 التواصل المتقدم", desc: "مناسبة للقنوات، المجتمعات والمشرفين", cls: "tier-883", icon: "🔷" },
+      { prefix: "882",  title: "الفئة الرابعة — 882 الشخصي المميز", desc: "أرقام رقمية أنيقة للاستخدام اليومي الدائم", cls: "tier-882", icon: "🔹" },
+      { prefix: "881",  title: "الفئة الخامسة — 881 التأسيسية", desc: "التفعيل السريع والمباشر لحسابات سند العالمي", cls: "tier-881", icon: "✦" }
     ];
 
     const S = {
       tab: "chats",
       setPage: "root",
       accountTreeOpen: true,
+      treeSearch: "",
       chatView: "list",
       chatFilter: "all",
       callFilter: "all",
       search: "",
+      langSearch: "",
       myNum: "",
-      previewCode: "",
       myNumbers: [],
-      holderName: "",
-      holderCountry: "اليمن",
+      holderName: "سند العالمي · Sanad Global",
       holderEmail: "",
-      holderBio: "منظومة سند الرقمية — Sanad",
-      verifyChannel: "email",
-      selectedTier: "881",
-      plan: "الفئة التأسيسية — 881",
+      holderBio: "منظومة سند العالمي الرقمية للتواصل المشفر",
+      plan: "غير مشترك",
+      billingCycle: "yearly",
       otpCode: "",
       otpSent: false,
       wsOn: false,
       peerNum: "",
       dial: "",
-      callReason: "",
       addOpen: false,
       newName: "",
       newNum: "",
@@ -419,39 +418,38 @@
       viewOnceNext: false,
       silentDispatch: false,
       openedOnceIds: [],
-      liveBroadcast: false,
       qrMode: "direct",
       qrTtl: "24h",
-      qrNonce: "QR-8800",
+      qrNonce: "SANAD-GLOBAL-8800",
       previewRole: "visitor",
-      peerMeta: {},
+      socialShield: true,
       contacts: [],
       groups: [
-        { id: "grp-8801", name: "مجموعة سند الرئيسية", members: 18, maxMembers: 1024, kind: "group", last: "قناة تواصل جماعي مشفرة" },
-        { id: "chn-8802", name: "قناة إعلانات سند الرسمية", members: 340, maxMembers: 100000, kind: "channel", last: "تحديثات المنظومة والإطلاق الرسمي" }
+        { id: "grp-8801", name: "مجموعة سند العالمي الرئيسية", members: 18, kind: "group", last: "قناة تواصل جماعي مشفرة" },
+        { id: "chn-8802", name: "قناة إعلانات سند العالمي الرسمية", members: 340, kind: "channel", last: "تحديثات المنظومة والإطلاق الرسمي" }
       ],
-      statuses: [{ id: "st-1", owner: "Sanad", text: "نفق التشفير المحلي E2EE نشط", time: "الآن" }],
+      statuses: [
+        { id: "st-1", owner: "سند العالمي", text: "نفق التشفير E2EE نشط — منظومة سند العالمي جاهزة", time: "الآن" }
+      ],
       messages: [],
       callLogs: [],
       pendingQueue: [],
-      rooms: [{ code: "ROOM-8801", secret: "8801", unlocked: true, maxMembers: 64, name: "غرفة العمليات المغلقة 8801" }],
+      rooms: [
+        { code: "ROOM-8801", secret: "8801", unlocked: true, name: "غرفة العمليات المغلقة 8801" }
+      ],
       activeRoom: "ROOM-8801",
       aiDraft: "",
       aiBusy: false,
-      aiMsgs: [{ role: "assistant", text: "مساعد Sanad الذكي جاهز لصياغة الرسائل الرسمية وتلخيص النصوص." }],
+      aiMsgs: [{ role: "assistant", text: "مساعد سند العالمي الذكي جاهز لصياغة الرسائل الرسمية، تلخيص النصوص، واقتراح الردود." }],
       call: { active: false, kind: "audio", target: "", muted: false, pipSwapped: false, incoming: "", status: "" },
       recording: false,
       recSec: 0,
       radioOn: false,
       pinCode: "",
-      vaultPin: "",
-      ghostMode: false,
-      socialShield: true,
-      cloudBackupPaid: false,
-      priv: { online: true, typing: true, seen: true, groupsInvite: "invite", callAvailability: "contacts", passcode: false, blocked: [] },
-      notif: { chats: true, groups: true, sounds: true, receipts: true },
-      data: { storageMode: "محلي مجاني على الهاتف", storageUsed: "12.4 MB" },
-      textSize: 15,
+      priv: { online: true, typing: true, seen: true, groupsInvite: "invite", callAvailability: "contacts", passcode: false, hideChats: false, blocked: [] },
+      notif: { chats: true, groups: true, sounds: true, receipts: true, msgSound: true, msgVib: true, msgBanner: true, grpSound: true, grpVib: true, grpBanner: true, callSound: true, callVib: true, callBanner: true, ringtone: "نغمة سند الافتراضية" },
+      data: { mobileAuto: "إيقاف", wifiAuto: "إيقاف", retention: "للأبد", storageUsed: "12.4 MB" },
+      textSize: 15.5,
       lang: "ar",
       theme: { mode: "dark", followSystem: false, wallpaper: "default" },
       lowBw: { mobile: false, wifi: false },
@@ -469,10 +467,15 @@
     const js = (v) => "'" + String(v ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
     const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-    function getPeerMeta(id) {
-      const k = String(id || "");
-      if (!S.peerMeta[k]) S.peerMeta[k] = { note: "", disappearing: "off", savePhotos: "default", locked: false };
-      return S.peerMeta[k];
+    function sanitizeGlobalIdentity() {
+      const legacy = /عسيدو|عبد\s*الله|مهندس|د\./i;
+      if (legacy.test(S.holderName || "")) S.holderName = "سند العالمي · Sanad Global";
+      if (Array.isArray(S.statuses)) {
+        S.statuses = S.statuses.map(st => ({
+          ...st,
+          owner: legacy.test(st.owner || "") ? "سند العالمي" : st.owner
+        }));
+      }
     }
 
     function toast(msg) {
@@ -484,16 +487,13 @@
     function save() {
       try {
         localStorage.setItem(KEY, JSON.stringify({
-          myNum: S.myNum, previewCode: S.previewCode, myNumbers: S.myNumbers, holderName: S.holderName,
-          holderCountry: S.holderCountry, holderEmail: S.holderEmail, holderBio: S.holderBio,
-          verifyChannel: S.verifyChannel, selectedTier: S.selectedTier, plan: S.plan,
-          contacts: S.contacts, groups: S.groups, statuses: S.statuses.slice(-20),
-          messages: S.messages.slice(-300), callLogs: S.callLogs.slice(-80), pendingQueue: S.pendingQueue.slice(-100),
-          rooms: S.rooms, activeRoom: S.activeRoom, aiMsgs: S.aiMsgs.slice(-60), radioOn: S.radioOn,
-          pinCode: S.pinCode, vaultPin: S.vaultPin, ghostMode: S.ghostMode, socialShield: S.socialShield,
-          cloudBackupPaid: S.cloudBackupPaid, qrMode: S.qrMode, qrTtl: S.qrTtl, qrNonce: S.qrNonce,
-          previewRole: S.previewRole, sendOriginalSize: S.sendOriginalSize, viewOnceNext: S.viewOnceNext,
-          silentDispatch: S.silentDispatch, openedOnceIds: S.openedOnceIds.slice(-150), peerMeta: S.peerMeta,
+          myNum: S.myNum, myNumbers: S.myNumbers, holderName: S.holderName, holderEmail: S.holderEmail, holderBio: S.holderBio,
+          plan: S.plan, billingCycle: S.billingCycle, contacts: S.contacts, groups: S.groups,
+          statuses: S.statuses.slice(-20), messages: S.messages.slice(-300), callLogs: S.callLogs.slice(-80),
+          pendingQueue: S.pendingQueue.slice(-100), rooms: S.rooms, activeRoom: S.activeRoom,
+          aiMsgs: S.aiMsgs.slice(-60), radioOn: S.radioOn, pinCode: S.pinCode, sendOriginalSize: S.sendOriginalSize,
+          viewOnceNext: S.viewOnceNext, silentDispatch: S.silentDispatch, openedOnceIds: S.openedOnceIds.slice(-150),
+          qrMode: S.qrMode, qrTtl: S.qrTtl, qrNonce: S.qrNonce, previewRole: S.previewRole, socialShield: S.socialShield,
           priv: S.priv, notif: S.notif, data: S.data, textSize: S.textSize, lang: S.lang, theme: S.theme, lowBw: S.lowBw
         }));
       } catch (_) {}
@@ -501,11 +501,14 @@
 
     function load() {
       try {
-        const d = JSON.parse(localStorage.getItem(KEY) || "null");
+        const raw = localStorage.getItem(KEY) || localStorage.getItem("sanad_suite_v5_4") || localStorage.getItem("sanad_suite_v3");
+        const d = JSON.parse(raw || "null");
         if (d) Object.assign(S, d);
+        sanitizeGlobalIdentity();
         if (S.myNum && !S.myNumbers.some(x => x.code === S.myNum)) {
-          S.myNumbers.unshift({ code: S.myNum, tier: S.selectedTier || "881", label: S.plan || "Sanad", country: S.holderCountry });
+          S.myNumbers.unshift({ code: S.myNum, label: S.plan || "Sanad Global" });
         }
+        save();
       } catch (_) {}
       applyAppearance();
       if (S.pinCode) document.getElementById("lockScreen").style.display = "flex";
@@ -516,7 +519,7 @@
       if (!S.pinCode || val === S.pinCode) {
         document.getElementById("lockScreen").style.display = "none";
         document.getElementById("unlockPin").value = "";
-        toast("تم فتح Sanad");
+        toast("تم فتح منظومة سند العالمي");
       } else {
         toast("رمز المرور غير صحيح");
       }
@@ -527,11 +530,13 @@
       document.documentElement.lang = S.lang;
       document.documentElement.dir = isRtl ? "rtl" : "ltr";
       let isDark = S.theme.mode === "dark";
-      if (S.theme.followSystem && window.matchMedia) isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (S.theme.followSystem && window.matchMedia) {
+        isDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
       document.body.classList.toggle("light", !isDark);
-      document.documentElement.style.setProperty("--fs", (S.textSize || 15) + "px");
+      document.documentElement.style.setProperty("--fs", (S.textSize || 15.5) + "px");
       const walls = {
-        default: "radial-gradient(circle at 20% 15%, rgba(59,130,246,.08), transparent 45%)",
+        default: "radial-gradient(circle at 18% 12%, rgba(0, 128, 105, 0.08), transparent 45%), radial-gradient(circle at 85% 80%, rgba(37, 99, 235, 0.06), transparent 45%)",
         grid: "linear-gradient(rgba(148,163,184,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.06) 1px, transparent 1px)",
         ocean: "radial-gradient(circle at 75% 20%, rgba(56,189,248,.16), transparent 55%)"
       };
@@ -541,10 +546,12 @@
     function contactName(code) {
       const c = String(code || "");
       const cl = clean(c);
-      if (!c) return "Sanad";
-      if (cl && S.myNumbers.some(x => clean(x.code) === cl)) return "رقمي · " + cl;
-      const g = S.groups.find(x => x.id === c); if (g) return g.name;
-      const r = S.rooms.find(x => x.code === c); if (r) return r.name || r.code;
+      if (!c) return "سند العالمي";
+      if (cl && S.myNumbers.some(x => clean(x.code) === cl)) return "رقم سند · " + cl;
+      const g = S.groups.find(x => x.id === c);
+      if (g) return g.name;
+      const r = S.rooms.find(x => x.code === c);
+      if (r) return r.name || r.code;
       const hit = S.contacts.find(x => clean(x.code) === cl);
       return hit ? hit.name : c;
     }
@@ -552,7 +559,11 @@
     async function apiPost(path, body, queue = false) {
       for (const base of API_BASES) {
         try {
-          const r = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+          const r = await fetch(base + path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          });
           if (r.ok) return await r.json().catch(() => ({ ok: true }));
         } catch (_) {}
       }
@@ -562,7 +573,8 @@
 
     async function flushQueue() {
       if (!S.pendingQueue.length) return;
-      const batch = [...S.pendingQueue]; S.pendingQueue = [];
+      const batch = [...S.pendingQueue];
+      S.pendingQueue = [];
       for (const it of batch) {
         const r = await apiPost(it.path, it.body, false);
         if (!r) S.pendingQueue.push(it);
@@ -600,7 +612,7 @@
     }
 
     function computeSeal(code, text) {
-      const raw = `${code}|${text}|Sanad`;
+      const raw = `${code}|${text}|SanadGlobal`;
       let h = 2166136261;
       for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
       return "SND-" + (h >>> 0).toString(16).toUpperCase().slice(0, 6);
@@ -608,65 +620,52 @@
 
     function rotateQr() {
       const rnd = String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000 + 1000);
-      S.qrNonce = `SANAD-${S.qrMode.toUpperCase()}-${rnd}`;
+      S.qrNonce = `SANAD-GLOBAL-${S.qrMode.toUpperCase()}-${rnd}`;
       save(); render();
       toast("تم إصدار رمز QR جديد وإبطال السابق");
     }
 
-    function generatePreviewCode() {
-      const name = (S.holderName || "").trim();
-      if (!name) return toast("أدخل الاسم الرباعي واللقب في الخانة الأولى");
-      const tier = TIERS.find(t => t.prefix === S.selectedTier) || TIERS[4];
-      const rnd = String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000 + 1000);
-      S.previewCode = tier.prefix + rnd;
-      save(); render();
-      toast("تم توليد الكود داخل الخانة: " + S.previewCode);
-    }
-
     async function sendOtp() {
-      const ch = S.verifyChannel || "email";
-      const target = (S.holderEmail || "").trim();
-      if (ch === "email" && (!target || !target.includes("@"))) return toast("أدخل بريداً إلكترونياً صحيحاً أو غيّر قناة التحقق");
+      const email = (S.holderEmail || "").trim();
+      if (!email || !email.includes("@")) return toast("أدخل بريداً إلكترونياً صحيحاً لإرسال رمز التحقق");
       const code = String(Math.floor(1000 + Math.random() * 9000));
       S.otpCode = code; S.otpSent = true;
-      await apiPost("/api/auth/otp", { email: target || "sanad-verify@local", channel: ch, country: S.holderCountry, code, platform: "Sanad" }, false);
+      await apiPost("/api/auth/otp", { email, code, platform: "Sanad Global" }, false);
       render();
-      toast(`رمز التحقق (${ch.toUpperCase()}): ${code}`);
+      toast("تم إرسال رمز التحقق (OTP): " + code);
     }
 
-    async function activatePreviewNumber(otpInput) {
-      const name = (S.holderName || "").trim();
-      if (!name) return toast("أدخل الاسم الرباعي واللقب في الخانة الأولى");
-      if (!S.previewCode) generatePreviewCode();
-      if (S.otpSent && S.otpCode && String(otpInput || "").trim() !== S.otpCode) return toast("رمز التحقق (4 أرقام) غير مطابق");
-      const tier = TIERS.find(t => t.prefix === S.selectedTier) || TIERS[4];
-      const code = S.previewCode;
-      S.myNum = code; S.plan = tier.title; S.otpSent = false;
-      if (!S.myNumbers.some(x => x.code === code)) {
-        S.myNumbers.unshift({ code, tier: tier.prefix, label: tier.title, country: S.holderCountry });
+    async function issueNumber(prefix, label, otpInput) {
+      if (S.otpSent && S.otpCode && String(otpInput || "").trim() !== S.otpCode) {
+        return toast("رمز التحقق (4 أرقام) غير مطابق");
       }
-      await apiPost("/api/contacts/upsert", { sanadCode: code, name, country: S.holderCountry, email: S.holderEmail, channel: S.verifyChannel, plan: tier.title, source: "sanad_v5_3" }, true);
+      const code = prefix + String(Math.floor(1000 + Math.random() * 9000));
+      S.myNum = code; S.plan = label; S.otpSent = false;
+      if (!S.myNumbers.some(x => x.code === code)) {
+        S.myNumbers.unshift({ code, label, createdAt: nowTime(), status: "نشط" });
+      }
+      await apiPost("/api/contacts/upsert", { sanadCode: code, name: S.holderName || "سند العالمي", email: S.holderEmail, plan: label, source: "sanad_global_gen" }, true);
       save(); regWs(); render();
-      toast("تم تفعيل الرقم: " + code);
+      toast("تم إصدار وتفعيل رقم سند العالمي: " + code);
     }
 
     function switchActiveNumber(code) {
       const item = S.myNumbers.find(x => x.code === code);
       if (!item) return;
-      S.myNum = item.code; S.plan = item.label || S.plan; S.selectedTier = item.tier || S.selectedTier;
+      S.myNum = item.code; S.plan = item.label || S.plan;
       save(); regWs(); render();
       toast("تم التبديل إلى الرقم: " + code);
     }
 
     async function saveContact(nameVal, numVal) {
       const code = clean(numVal);
-      if (!valid88(code)) return toast("أدخل رقم Sanad صحيحاً يبدأ بـ 88");
+      if (!valid88(code)) return toast("أدخل رقم سند صحيحاً يبدأ بـ 88");
       const name = String(nameVal || "").trim() || code;
       const idx = S.contacts.findIndex(c => clean(c.code) === code);
       const item = { code, name, note: "محفوظ" };
       if (idx >= 0) S.contacts[idx] = item; else S.contacts.unshift(item);
       S.peerNum = code; S.addOpen = false; S.newName = ""; S.newNum = "";
-      await apiPost("/api/contacts/upsert", { sanadCode: code, name, source: "sanad_contacts" }, true);
+      await apiPost("/api/contacts/upsert", { sanadCode: code, name, source: "sanad_global_contacts" }, true);
       save(); render();
       toast("تم حفظ " + name);
     }
@@ -675,7 +674,7 @@
       const name = (document.getElementById("gcName")?.value || "").trim();
       if (!name) return toast("أدخل اسماً للمجموعة أو القناة");
       const id = (kind === "channel" ? "chn-" : "grp-") + Math.floor(1000 + Math.random() * 9000);
-      S.groups.unshift({ id, name, members: 1, maxMembers: kind === "channel" ? 100000 : 1024, kind, last: kind === "channel" ? "قناة رسمية جديدة" : "مجموعة مشفرة جديدة" });
+      S.groups.unshift({ id, name, members: 1, kind, last: kind === "channel" ? "قناة رسمية جديدة" : "مجموعة مشفرة جديدة" });
       S.peerNum = id; S.tab = "chats"; S.chatView = "thread";
       save(); render();
       toast("تم إنشاء " + name);
@@ -684,7 +683,9 @@
     function createClosedRoom() {
       const code = (document.getElementById("rmCode")?.value || "").trim().toUpperCase();
       if (!code) return toast("أدخل رمز الغرفة المغلقة");
-      if (!S.rooms.some(r => r.code === code)) S.rooms.unshift({ code, secret: "8801", unlocked: true, maxMembers: 64, name: "غرفة مغلقة · " + code });
+      if (!S.rooms.some(r => r.code === code)) {
+        S.rooms.unshift({ code, secret: "8801", unlocked: true, name: "غرفة مغلقة · " + code });
+      }
       S.activeRoom = code; S.peerNum = code; S.tab = "chats"; S.chatView = "thread";
       save(); render();
       toast("تم فتح الغرفة المغلقة " + code);
@@ -692,47 +693,38 @@
 
     function exportVcf(code) {
       const c = clean(code || S.myNum);
-      if (!c) return toast("فعّل رقم Sanad أولاً");
-      const vcf = ["BEGIN:VCARD","VERSION:3.0",`FN:${S.holderName || contactName(c)}`,`TEL;TYPE=CELL:${c}`,"END:VCARD"].join("\r\n");
+      if (!c) return toast("فعّل رقم سند أولاً");
+      const vcf = ["BEGIN:VCARD","VERSION:3.0",`FN:${contactName(c)}`,`ORG:Sanad Global`,`TEL;TYPE=CELL:${c}`,"END:VCARD"].join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([vcf], { type: "text/vcard" }));
-      a.download = `Sanad_${c}.vcf`; a.click();
-      toast("تم تصدير بطاقة VCF");
-    }
-
-    function exportThreadJson(peer) {
-      const list = S.messages.filter(m => String(m.to) === String(peer) || clean(m.from) === clean(peer));
-      const blob = new Blob([JSON.stringify(list, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `Sanad_Chat_${peer}.json`; a.click();
-      toast("تم تصدير الدردشة");
+      a.download = `Sanad_Global_${c}.vcf`; a.click();
+      toast("تم تصدير بطاقة الاتصال VCF");
     }
 
     function exportBackupJson() {
       const blob = new Blob([localStorage.getItem(KEY) || "{}"], { type: "application/json" });
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = `Sanad_Backup_${Date.now()}.json`; a.click();
-      toast("تم تصدير النسخة الاحتياطية");
+      a.href = URL.createObjectURL(blob); a.download = `Sanad_Global_Backup_${Date.now()}.json`; a.click();
+      toast("تم تصدير نسخة سند العالمي الاحتياطية");
     }
 
     function openChat(targetId) {
-      const meta = getPeerMeta(targetId);
-      if (meta.locked || S.vaultPin) {
-        const expected = meta.locked ? (S.vaultPin || "8888") : S.vaultPin;
-        const entered = prompt("أدخل رمز قفل المحادثة (Vault PIN):");
-        if (entered !== expected) return toast("رمز قفل المحادثة غير صحيح");
-      }
-      S.peerNum = String(targetId); S.tab = "chats"; S.chatView = "thread";
+      S.peerNum = String(targetId);
+      S.tab = "chats"; S.chatView = "thread";
       save(); render();
+    }
+
+    function renderSheetSwitches() {
+      const o = document.getElementById("origSw"); if (o) o.classList.toggle("on", !!S.sendOriginalSize);
+      const v = document.getElementById("voSw"); if (v) v.classList.toggle("on", !!S.viewOnceNext);
+      const sl = document.getElementById("silSw"); if (sl) sl.classList.toggle("on", !!S.silentDispatch);
     }
 
     function toggleSheet(force) {
       const el = document.getElementById("attachSheet");
-      if (typeof force === "boolean") el.classList.toggle("open", force); else el.classList.toggle("open");
-      const o = document.getElementById("origSw"); if (o) o.classList.toggle("on", !!S.sendOriginalSize);
-      const v = document.getElementById("voSw"); if (v) v.classList.toggle("on", !!S.viewOnceNext);
-      const sl = document.getElementById("silSw"); if (sl) sl.classList.toggle("on", !!S.silentDispatch);
+      if (typeof force === "boolean") el.classList.toggle("open", force);
+      else el.classList.toggle("open");
+      renderSheetSwitches();
     }
 
     function pickFile(kind) {
@@ -741,12 +733,12 @@
       inp.removeAttribute("capture");
       if (kind === "camera") { inp.accept = "image/*,video/*"; inp.setAttribute("capture", "environment"); }
       else if (kind === "gallery") { inp.accept = "image/*,video/*"; }
-      else inp.accept = "*/*";
+      else { inp.accept = "*/*"; }
       inp.value = ""; inp.click();
     }
 
     async function sendPayload({ text = "", audioUrl = "", mediaName = "", mediaUrl = "", mediaType = "" }) {
-      if (!S.myNum) { S.tab = "settings"; S.setPage = "premium"; render(); return toast("فعّل رقم Sanad أولاً"); }
+      if (!S.myNum) { S.tab = "settings"; S.setPage = "premium"; render(); return toast("فعّل رقم سند أولاً"); }
       const to = String(S.peerNum || "");
       if (!to) return toast("اختر محادثة أو مجموعة أو غرفة أولاً");
       if (S.priv.blocked.includes(clean(to))) return toast("هذا الرقم محظور");
@@ -754,27 +746,13 @@
       const wire = text ? await encryptText(text, seed) : "";
       const viewOnce = !!S.viewOnceNext;
       const silent = !!S.silentDispatch;
-      const meta = getPeerMeta(to);
-      const ttlMap = { off: 0, "24h": 86400e3, "7d": 604800e3, "90d": 7776e6 };
-      const expiresAt = ttlMap[meta.disappearing] ? Date.now() + ttlMap[meta.disappearing] : 0;
       const seal = computeSeal(clean(S.myNum), text || mediaName || audioUrl);
-      const msg = { id: "m_" + Date.now(), from: clean(S.myNum), to, text: wire, plainText: text, audioUrl, mediaName, mediaUrl, mediaType, orig: S.sendOriginalSize, viewOnce, silent, expiresAt, seal, time: nowTime(), synced: false };
+      const msg = { id: "m_" + Date.now(), from: clean(S.myNum), to, text: wire, plainText: text, audioUrl, mediaName, mediaUrl, mediaType, orig: S.sendOriginalSize, viewOnce, silent, seal, time: nowTime(), synced: false };
       S.viewOnceNext = false;
       S.messages.push(msg); save(); render();
       sendWs({ type: "new_message", message: msg, silent });
       const r = await apiPost("/api/messages/send", { id: msg.id, threadId: to, senderId: msg.from, recipientPhone: msg.to, text: msg.text, audioUrl, attachName: mediaName, silent }, true);
       if (r?.ok) { msg.synced = true; save(); render(); }
-    }
-
-    function deleteMessage(id, forEveryone) {
-      S.messages = S.messages.filter(m => m.id !== id);
-      if (forEveryone) sendWs({ type: "delete_message", id, from: clean(S.myNum), to: S.peerNum });
-      save(); render();
-      toast(forEveryone ? "تم الحذف من الجميع" : "تم الحذف من جهازك");
-    }
-
-    function openViewOnce(id) {
-      if (!S.openedOnceIds.includes(id)) { S.openedOnceIds.push(id); save(); render(); }
     }
 
     function sendText() {
@@ -792,10 +770,13 @@
           pos => sendPayload({ text: `📍 إحداثياتي: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}` }),
           () => sendPayload({ text: "📍 إحداثيات الموقع الحالية" })
         );
-      } else sendPayload({ text: "📍 إحداثيات الموقع الحالية" });
+      } else {
+        sendPayload({ text: "📍 إحداثيات الموقع الحالية" });
+      }
     }
 
-    function sendContactCard() { toggleSheet(false); if (S.peerNum) sendPayload({ text: `👤 بطاقة Sanad: ${contactName(S.peerNum)} (${S.peerNum})` }); }
+    function sendQuickSticker(st) { toggleSheet(false); sendPayload({ text: st }); }
+    function sendContactCard() { toggleSheet(false); if (S.peerNum) sendPayload({ text: `👤 بطاقة جهة اتصال سند: ${contactName(S.peerNum)} (${S.peerNum})` }); }
 
     async function toggleVoice() {
       if (S.recording && rec && rec.state !== "inactive") { rec.stop(); return; }
@@ -818,11 +799,11 @@
     async function startCall(kind, target, isAnswer = false) {
       const peer = clean(target || S.peerNum || S.dial);
       if (!valid88(peer)) return toast("أدخل رقم 88 صحيحاً");
-      if (!S.myNum) return toast("فعّل رقم Sanad أولاً");
+      if (!S.myNum) return toast("فعّل رقم سند أولاً");
       S.peerNum = peer;
       const isVid = kind === "video";
       S.call = { active: true, kind, target: peer, muted: false, pipSwapped: false, incoming: "", status: isAnswer ? "متصل" : "جاري الاتصال..." };
-      if (!isAnswer) S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, dir: "out", missed: false, reason: S.callReason || "مباشر", time: nowTime() });
+      if (!isAnswer) S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, dir: "out", missed: false, time: nowTime() });
       S.tab = "calls"; save();
       pc = new RTCPeerConnection({ iceServers: ICE });
       remoteStream = new MediaStream();
@@ -833,25 +814,14 @@
         localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
       } catch (_) {}
       if (!isAnswer) {
-        sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, reason: S.callReason || "", from: clean(S.myNum), to: peer } });
+        sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, from: clean(S.myNum), to: peer } });
         try {
-          const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
           sendWs({ type: "call_signal", signal: { action: "offer", from: clean(S.myNum), to: peer, sdp: offer } });
         } catch (_) {}
       }
       render(); bindCallMedia();
-    }
-
-    function startGroupCall(mode) {
-      const label = mode === "room" ? (S.activeRoom || "ROOM-8801") : (S.groups[0]?.id || "grp-8801");
-      S.callLogs.unshift({ id: "c_" + Date.now(), peer: label, kind: "video", dir: "out", missed: false, reason: mode, time: nowTime() });
-      save(); render();
-      toast(mode === "room" ? "اتصال غرفة مغلقة: " + label : "مكالمة جماعية: " + label);
-    }
-
-    function toggleLiveBroadcast() {
-      S.liveBroadcast = !S.liveBroadcast; render();
-      toast(S.liveBroadcast ? "البث المباشر عبر Sanad نشط" : "تم إيقاف البث المباشر");
     }
 
     function bindCallMedia() {
@@ -880,23 +850,28 @@
       S.aiMsgs.push({ role: "user", text: q }); S.aiDraft = ""; S.aiBusy = true; render();
       const r = await apiPost("/api/ai/chat", { prompt: q, sanadId: S.myNum }, false);
       S.aiBusy = false;
-      S.aiMsgs.push({ role: "assistant", text: r?.reply || "تمت الصياغة ضمن مساعد Sanad الذكي." });
+      S.aiMsgs.push({ role: "assistant", text: r?.reply || "تمت الصياغة ضمن مساعد سند العالمي الذكي. يمكنك نسخ الرد أو إرساله مباشرة." });
       save(); render();
     }
 
     async function checkUpdates() {
-      S.updateStatus = "جاري فحص التحديثات..."; render();
+      S.updateStatus = "جاري فحص التحديثات...";
+      render();
       for (const base of API_BASES) {
         try {
           const r = await fetch(base + "/api/health");
-          if (r.ok) { S.updateStatus = `Sanad متصلة ومحدّثة (${VERSION})`; render(); return toast("Sanad محدّثة بالكامل"); }
+          if (r.ok) {
+            S.updateStatus = `المنظومة متصلة ومحدّثة (${VERSION})`;
+            render(); return toast("منظومة سند العالمي محدّثة بالكامل");
+          }
         } catch (_) {}
       }
-      S.updateStatus = `النسخة المحلية جاهزة (${VERSION})`; render(); toast("لا توجد تحديثات معلقة");
+      S.updateStatus = `النسخة المحلية جاهزة (${VERSION})`;
+      render(); toast("لا توجد تحديثات معلقة");
     }
 
     function sendWs(p) { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(p)); } catch (_) {} } }
-    function regWs() { sendWs({ type: "register_sanad", sanadId: S.myNum || "", ghost: S.ghostMode, platform: "sanad_suite" }); }
+    function regWs() { sendWs({ type: "register_sanad", sanadId: S.myNum || "", platform: "sanad_global" }); }
 
     function initWs() {
       try {
@@ -906,7 +881,6 @@
         ws.onmessage = async (ev) => {
           const p = JSON.parse(ev.data || "null");
           if (!p) return;
-          if (p.type === "delete_message" && p.id) { S.messages = S.messages.filter(m => m.id !== p.id); save(); render(); return; }
           if (p.type === "new_message" && p.message?.id) {
             if (S.priv.blocked.includes(clean(p.message.from))) return;
             if (!S.messages.some(m => m.id === p.message.id)) {
@@ -918,7 +892,7 @@
             const sig = p.signal;
             if (sig.action === "start") {
               S.call.incoming = clean(sig.from); S.call.kind = sig.callKind || "audio";
-              S.callLogs.unshift({ id: "c_" + Date.now(), peer: S.call.incoming, kind: S.call.kind, dir: "in", missed: true, reason: sig.reason || "", time: nowTime() });
+              S.callLogs.unshift({ id: "c_" + Date.now(), peer: S.call.incoming, kind: S.call.kind, dir: "in", missed: true, time: nowTime() });
               save(); render();
             } else if (sig.action === "offer" && pc) {
               await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp)).catch(() => {});
@@ -929,112 +903,92 @@
               S.call.status = "متصل"; render();
             } else if (sig.action === "ice" && pc && sig.candidate) {
               pc.addIceCandidate(new RTCIceCandidate(sig.candidate)).catch(() => {});
-            } else if (sig.action === "end") endCall();
+            } else if (sig.action === "end") { endCall(); }
           }
         };
       } catch (_) {}
     }
 
+    function sw(obj, key) { obj[key] = !obj[key]; save(); render(); }
     function rowHtml(icon, title, sub, right, fn) {
       return `<div class="item-row" onclick="${fn}"><div class="item-left"><span class="item-icon">${icon}</span><div style="min-width:0;"><div class="item-title">${esc(title)}</div>${sub ? `<div class="item-sub">${esc(sub)}</div>` : ""}</div></div><div class="item-right">${right}</div></div>`;
     }
-    function toggleHtml(on, fn) { return `<div class="switch ${on ? "on" : ""}" onclick="event.stopPropagation();${fn}"></div>`; }
+    function toggleHtml(on, fn) {
+      return `<div class="switch ${on ? "on" : ""}" onclick="event.stopPropagation();${fn}"></div>`;
+    }
+
+    function renderAccountTree() {
+      const tq = (S.treeSearch || "").trim().toLowerCase();
+      const filteredNums = S.myNumbers.filter(n => !tq || String(n.code).toLowerCase().includes(tq) || String(n.label || "").toLowerCase().includes(tq));
+      const numsHtml = filteredNums.length
+        ? filteredNums.map(n => {
+            const active = n.code === S.myNum;
+            return `<div class="num-chip ${active?"active":""}"><div><strong>${esc(n.code)}</strong><div class="muted">${esc(n.label||"Sanad Global")} · ${esc(n.status||"نشط")}</div></div><div class="row">${active?`<span class="pill">النشط</span>`:`<button type="button" class="btn pri mini" onclick="switchActiveNumber('${esc(n.code)}')">تبديل</button>`}<button type="button" class="btn sec mini" onclick="navigator.clipboard?.writeText('${esc(n.code)}');toast('تم نسخ الرقم');">نسخ</button><button type="button" class="btn sec mini" onclick="exportVcf('${esc(n.code)}')">VCF</button></div></div>`;
+          }).join("")
+        : `<div class="muted">لا توجد أرقام مفعلة بعد. افتح «سند بريميوم والفئات الخمس».</div>`;
+
+      const treeDetails = `
+        <div class="tree-panel">
+          <div class="tree-meta">
+            <div><span class="muted">الكيان</span><div><strong>${esc(S.holderName || "سند العالمي")}</strong></div></div>
+            <div><span class="muted">الفئة</span><div><strong>${esc(S.plan)}</strong></div></div>
+            <div><span class="muted">الأمان</span><div><strong>E2EE · ${S.wsOn ? "متصل" : "محلي"}</strong></div></div>
+          </div>
+          <input class="inp" placeholder="تصفية الأرقام في الشجرة..." value="${esc(S.treeSearch)}" oninput="S.treeSearch=this.value;render();" />
+          ${numsHtml}
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted">إجمالي الأرقام: ${S.myNumbers.length} · الغرف: ${S.rooms.length} · المجموعات: ${S.groups.length}</span>
+            <button type="button" class="btn sec mini" onclick="S.setPage='premium';render();">+ إصدار رقم</button>
+          </div>
+        </div>
+      `;
+
+      return `<div class="group-box">${rowHtml("🌳","شجرة حسابي وأرقام سند العالمي",`${S.holderName||"سند العالمي"} · ${S.myNum||"غير مفعّل"} · ${S.plan}`,S.accountTreeOpen?"▾":"›","S.accountTreeOpen=!S.accountTreeOpen;save();render();")}${S.accountTreeOpen?treeDetails:""}</div>`;
+    }
 
     function renderHdr() {
-      document.getElementById("connDot").classList.toggle("on", S.wsOn && !S.ghostMode);
+      document.getElementById("connDot").classList.toggle("on", S.wsOn);
       const t = document.getElementById("hdrTitle");
-      const sub = document.getElementById("hdrSub");
       const r = document.getElementById("hdrRight");
-      sub.style.display = "none";
-
       if (S.tab === "settings" && S.setPage !== "root") {
         const titles = {
-          premium: "توليد الأرقام والباقات السنوية", qr: "رمز QR السيادي الذكي",
-          tunnel: "نفق الأمان E2EE / WebRTC", secret: "الغرف المغلقة وقفل المحادثات",
-          chats: "المجموعات (1024) والقنوات", privacy: "الخصوصية والدرع الاجتماعي",
-          storage: "التخزين المحلي والسحابي", text: "حجم النص", lang: "اللغات",
-          theme: "المظهر", edge: "ابتكارات Sanad", transfer: "نقل البيانات"
+          premium: "سند بريميوم والفئات الخمس", qr: "رمز QR السيادي الذكي", tunnel: "نفق الأمان E2EE / VPN",
+          invite: "دعوة الأصدقاء", secret: "الرسائل الشخصية والغرف المغلقة", chats: "إدارة الدردشات والمجموعات",
+          privacy: "الخصوصية والدرع الاجتماعي", notif: "الإخطارات والأصداء", data: "مخزن البيانات والتخزين",
+          text: "حجم النص", lang: "لغات منظومة سند", theme: "المظهر", lowbw: "عرض النطاق الترددي المنخفض",
+          faq: "الأسئلة الشائعة", policy: "سياسة الخصوصية", terms: "شروط الاستخدام",
+          guide: "كيف تستخدم منظومة سند", proGuide: "كيفية استخدام الميزات المميزة", transfer: "نقل البيانات إلى جهاز جديد"
         };
         t.textContent = titles[S.setPage] || "الإعدادات";
-        r.innerHTML = `<button type="button" class="icon-btn" onclick="S.setPage='root';render();">${CHEV_OPEN_SVG}</button>`;
+        r.innerHTML = `<button type="button" class="icon-btn" onclick="S.setPage='root';render();">‹</button>`;
       } else if (S.tab === "chats" && S.chatView === "thread") {
-        const meta = getPeerMeta(S.peerNum);
         t.textContent = contactName(S.peerNum);
-        sub.textContent = `Sanad Seal · ${meta.disappearing === "off" ? "E2EE" : "مؤقت " + meta.disappearing}`;
-        sub.style.display = "block";
-        r.innerHTML = `
-          <button type="button" class="icon-btn call-go" title="مكالمة فيديو" onclick="startCall('video',S.peerNum)">📹</button>
-          <button type="button" class="icon-btn call-go" title="مكالمة صوتية" onclick="startCall('audio',S.peerNum)">📞</button>
-          <button type="button" class="icon-btn" title="رجوع" onclick="S.chatView='list';toggleSheet(false);render();">${CHEV_OPEN_SVG}</button>`;
-      } else if (S.tab === "chats" && S.chatView === "peer_info") {
-        t.textContent = "معلومات الشخص";
-        r.innerHTML = `<button type="button" class="icon-btn" onclick="S.chatView='thread';render();">${CHEV_OPEN_SVG}</button>`;
+        r.innerHTML = `<button type="button" class="icon-btn" onclick="startCall('video',S.peerNum)">📹</button><button type="button" class="icon-btn" onclick="startCall('audio',S.peerNum)">📞</button><button type="button" class="icon-btn" onclick="S.chatView='list';toggleSheet(false);render();">‹</button>`;
       } else if (S.tab === "chats" && S.chatView === "new_chat") {
         t.textContent = "دردشة جديدة";
         r.innerHTML = `<button type="button" class="icon-btn" onclick="S.chatView='list';render();">✕</button>`;
       } else {
-        const map = { chats: "الدردشات", contacts: "جهات الاتصال", calls: "المكالمات", ai: "Sanad AI", settings: "الإعدادات" };
-        t.textContent = map[S.tab] || "Sanad";
-        r.innerHTML = S.tab === "chats"
-          ? `<button type="button" class="icon-btn" onclick="document.getElementById('lockScreen').style.display='flex';">🔒</button><button type="button" class="icon-btn pri" onclick="S.chatView='new_chat';render();">+</button>`
-          : `<button type="button" class="icon-btn pri" onclick="S.addOpen=!S.addOpen;S.tab='contacts';render();">+</button>`;
+        const map = { chats: "الدردشات", contacts: "جهات الاتصال", calls: "المكالمات", ai: "مساعد سند", settings: "الإعدادات" };
+        t.textContent = map[S.tab] || "سند العالمي";
+        if (S.tab === "chats") {
+          r.innerHTML = `<button type="button" class="icon-btn" title="قفل التطبيق" onclick="document.getElementById('lockScreen').style.display='flex';">🔒</button><button type="button" class="icon-btn pri" onclick="S.chatView='new_chat';render();">+</button>`;
+        } else {
+          r.innerHTML = `<button type="button" class="icon-btn pri" onclick="S.addOpen=!S.addOpen;S.tab='contacts';render();">+</button>`;
+        }
       }
     }
 
     function renderDock() {
-      const tabs = [["chats","💬","الدردشات"],["contacts","👥","جهات الاتصال"],["calls","📞","المكالمات"],["ai","✨","Sanad AI"],["settings","⚙","الإعدادات"]];
+      const tabs = [
+        ["chats", "💬", "الدردشات"],
+        ["contacts", "👥", "جهات الاتصال"],
+        ["calls", "📞", "المكالمات"],
+        ["ai", "✨", "سند AI"],
+        ["settings", "⚙", "الإعدادات"]
+      ];
       document.getElementById("dock").innerHTML = tabs.map(([id, ic, lb]) =>
-        `<button type="button" class="dock-btn ${S.tab===id?"act":""}" onclick="S.tab='${id}';if('${id}'==='settings')S.setPage='root';if('${id}'==='chats')S.chatView='list';toggleSheet(false);render();"><span>${ic}</span><span>${lb}</span></button>`
+        `<button type="button" class="dock-btn ${S.tab === id ? "act" : ""}" onclick="S.tab='${id}';if('${id}'==='settings')S.setPage='root';if('${id}'==='chats')S.chatView='list';toggleSheet(false);render();"><span>${ic}</span><span>${lb}</span></button>`
       ).join("");
-    }
-
-    function renderPeerInfo() {
-      const peer = String(S.peerNum || "");
-      const meta = getPeerMeta(peer);
-      const isBlocked = S.priv.blocked.includes(clean(peer));
-      const mediaCount = S.messages.filter(m => (String(m.to) === peer || clean(m.from) === clean(peer)) && (m.mediaUrl || m.audioUrl)).length;
-      return `
-        <div class="group-box">
-          <div class="peer-hero">
-            <div class="peer-avatar-lg">${esc((contactName(peer)[0] || "S"))}</div>
-            <div style="font-size:19px;font-weight:800;">${esc(contactName(peer))}</div>
-            <div class="muted">${esc(peer)} · <span class="pill">Sanad Trust Pulse</span></div>
-          </div>
-          <div class="peer-actions">
-            <button type="button" class="peer-act-btn" onclick="startCall('audio',S.peerNum)">📞<span>مكالمة صوتية</span></button>
-            <button type="button" class="peer-act-btn" onclick="startCall('video',S.peerNum)">📹<span>مكالمة فيديو</span></button>
-            <button type="button" class="peer-act-btn" onclick="S.chatView='thread';render();toast('افتح شريط البحث بالأسفل');">🔍<span>بحث</span></button>
-          </div>
-          <div class="group-pad">
-            <div class="sec-lbl">إضافة ملاحظات خاصة عن هذا الشخص</div>
-            <input class="inp" value="${esc(meta.note||"")}" placeholder="ملاحظة خاصة بك..." oninput="getPeerMeta(S.peerNum).note=this.value;save();" />
-          </div>
-        </div>
-
-        <div class="group-box">
-          ${rowHtml("🗂","الوسائط والملفات المشتركة","",`${mediaCount} >`,"S.chatView='thread';render();")}
-          ${rowHtml("⏳","الرسائل ذاتية الاختفاء",meta.disappearing,"تبديل",`const m=getPeerMeta(S.peerNum);const o=['off','24h','7d','90d'];m.disappearing=o[(o.indexOf(m.disappearing)+1)%o.length];save();render();`)}
-          ${rowHtml("🔐","قفل هذه الدردشة","إخفاؤها برمز Vault PIN",toggleHtml(!!meta.locked,"const m=getPeerMeta(S.peerNum);m.locked=!m.locked;save();render();"),"")}
-          ${rowHtml("🖼","حفظ الوسائط في الجهاز",meta.savePhotos,"تبديل",`const m=getPeerMeta(S.peerNum);const o=['default','always','never'];m.savePhotos=o[(o.indexOf(m.savePhotos)+1)%o.length];save();render();`)}
-          ${rowHtml("🛡","التشفير وبصمة Sanad Seal","AES-GCM + تحقق رقمي نشط","","")}
-        </div>
-
-        <div class="group-box">
-          ${rowHtml("📤","تصدير الدردشة (JSON)","","",`exportThreadJson('${esc(peer)}')`)}
-          ${rowHtml("🗑","مسح محتوى الدردشة","","",`S.messages=S.messages.filter(m=>String(m.to)!=='${esc(peer)}'&&clean(m.from)!=='${esc(clean(peer))}');save();S.chatView='thread';render();toast('تم مسح الدردشة');`)}
-          ${rowHtml("🚫",isBlocked?"إلغاء حظر الشخص":"حظر الشخص","","",`const cl=clean(S.peerNum);if(cl){if(S.priv.blocked.includes(cl))S.priv.blocked=S.priv.blocked.filter(x=>x!==cl);else S.priv.blocked.push(cl);save();render();toast(isBlocked?'تم إلغاء الحظر':'تم الحظر');}`)}
-        </div>
-      `;
-    }
-
-    function renderAccountTree() {
-      const numsHtml = S.myNumbers.length
-        ? S.myNumbers.map(n => {
-            const active = n.code === S.myNum;
-            return `<div class="num-chip ${active?"active":""}"><div><strong>${esc(n.code)}</strong><div class="muted">${esc(n.label||"")} ${n.country?"· "+esc(n.country):""}</div></div><div class="row">${active?`<span class="pill">النشط</span>`:`<button type="button" class="btn pri mini" onclick="switchActiveNumber('${esc(n.code)}')">تبديل</button>`}<button type="button" class="btn sec mini" onclick="exportVcf('${esc(n.code)}')">VCF</button></div></div>`;
-          }).join("")
-        : `<div class="muted">لا توجد أرقام مفعلة بعد. افتح «توليد الأرقام والباقات السنوية».</div>`;
-      return `<div class="group-box">${rowHtml("🌳","حسابي (شجرة الأرقام والهوية)",`${S.holderName||"Sanad"} · ${S.holderCountry}`,S.accountTreeOpen?CHEV_OPEN_SVG:CHEV_SVG,"S.accountTreeOpen=!S.accountTreeOpen;save();render();")}${S.accountTreeOpen?`<div class="tree-panel"><div class="row" style="justify-content:space-between;"><span class="muted">أرقامك (${S.myNumbers.length})</span><button type="button" class="btn pri mini" onclick="S.setPage='premium';render();">+ رقم جديد</button></div>${numsHtml}</div>`:""}</div>`;
     }
 
     function renderSettings() {
@@ -1043,27 +997,45 @@
         return `
           ${renderAccountTree()}
           <div class="group-box">
-            ${rowHtml("⭐","توليد الأرقام والباقات السنوية",`${S.plan} · ${S.myNum||"غير مفعّل"}`,CHEV_SVG,"S.setPage='premium';render();")}
-            ${rowHtml("🔳","رمز QR السيادي الذكي",`${S.qrMode} · ${S.qrTtl}`,CHEV_SVG,"S.setPage='qr';render();")}
-            ${rowHtml("🛡","الدرع الاجتماعي (Social Shield)",S.socialShield?"مفعّل للخصوصية والقيادات":"متوقف",toggleHtml(S.socialShield,"S.socialShield=!S.socialShield;save();render();"),"")}
-            ${rowHtml("👻","وضع التخفي الصامت (Ghost)",S.ghostMode?"مفعّل (مراقبة بدون إشعار)":"إيقاف",toggleHtml(S.ghostMode,"S.ghostMode=!S.ghostMode;regWs();save();render();"),"")}
-            ${rowHtml("💾","التخزين المحلي والسحابي",S.cloudBackupPaid?"سحابي نشط":"مجاني على الهاتف",CHEV_SVG,"S.setPage='storage';render();")}
-            ${rowHtml("🚀","ابتكارات Sanad","Seal · Shield · Vault",CHEV_SVG,"S.setPage='edge';render();")}
+            ${rowHtml("📞", "رقمك الخاص في سند العالمي", S.myNum || "غير مفعّل بعد", `<button type="button" class="icon-btn" onclick="event.stopPropagation();navigator.clipboard?.writeText(S.myNum||'');toast('تم نسخ الرقم');">⧉</button><button type="button" class="icon-btn" onclick="event.stopPropagation();exportVcf(S.myNum)">↗</button>`, "S.setPage='premium';render();")}
+            ${rowHtml("🌐", S.holderName || "سند العالمي · Sanad Global", S.holderBio, `<span class="pill">${esc(S.plan)}</span>`, "S.setPage='premium';render();")}
           </div>
           <div class="group-box">
-            ${rowHtml("✉","الغرف المغلقة وقفل المحادثات","حد 64 عضو + PIN فرعي",CHEV_SVG,"S.setPage='secret';render();")}
-            ${rowHtml("💬","المجموعات (1024) والقنوات","إدارة وتأسيس",CHEV_SVG,"S.setPage='chats';render();")}
-            ${rowHtml("🔒","الخصوصية وتوافر المكالمات",`توافر: ${S.priv.callAvailability}`,CHEV_SVG,"S.setPage='privacy';render();")}
-            ${rowHtml("🛡","نفق الأمان E2EE / WebRTC","تشفير رسائل + إشارات فورية",CHEV_SVG,"S.setPage='tunnel';render();")}
-            ${rowHtml("Aa","حجم النص",S.textSize+" px",CHEV_SVG,"S.setPage='text';render();")}
-            ${rowHtml("🌐","اللغات",LANGUAGES.find(l=>l[0]===S.lang)?.[1]||"العربية",CHEV_SVG,"S.setPage='lang';render();")}
-            ${rowHtml("🎨","المظهر",S.theme.mode==="dark"?"الوضع الليلي":"كلاسيكي",CHEV_SVG,"S.setPage='theme';render();")}
+            ${rowHtml("⭐", "سند بريميوم والفئات الخمس", S.plan, "›", "S.setPage='premium';render();")}
+            ${rowHtml("🔳", "رمز QR السيادي الذكي", `${S.qrMode} · ${S.qrTtl}`, "›", "S.setPage='qr';render();")}
+            ${rowHtml("🛡", "الدرع الاجتماعي (Social Shield)", S.socialShield ? "مفعّل لحماية الهوية" : "متوقف", toggleHtml(S.socialShield, "S.socialShield=!S.socialShield;save();render();"), "")}
+            ${rowHtml("🛡", "نفق VPN / E2EE", "توجيه مشفر ومزامنة سحابية", "›", "S.setPage='tunnel';render();")}
           </div>
           <div class="group-box">
-            ${rowHtml("🔄","نقل البيانات","تصدير / استيراد JSON",CHEV_SVG,"S.setPage='transfer';render();")}
-            ${rowHtml("⚡","تحديث النظام",S.updateStatus,`<button type="button" class="btn pri mini" onclick="event.stopPropagation();checkUpdates();">فحص</button>`,"checkUpdates()")}
+            ${rowHtml("👥", "دعوة الأصدقاء", "مشاركة رابط الانضمام أو بطاقة VCF", "›", "S.setPage='invite';render();")}
+            ${rowHtml("✉", "رسائل شخصية", "المراسلات الذاتية والغرف المغلقة", "›", "S.setPage='secret';render();")}
+            ${rowHtml("💬", "الدردشات", "المجموعات، القنوات، والحالات", "›", "S.setPage='chats';render();")}
+            ${rowHtml("🔒", "الخصوصية", `توافر المكالمات: ${S.priv.callAvailability}`, "›", "S.setPage='privacy';render();")}
+            ${rowHtml("🔔", "الإخطارات", "الدردشات، المجموعات، وأصداء التنبيه", "›", "S.setPage='notif';render();")}
+            ${rowHtml("🗄", "مخزن البيانات", S.data.storageUsed, "›", "S.setPage='data';render();")}
+            ${rowHtml("Aa", "حجم النص", S.textSize + " px", "›", "S.setPage='text';render();")}
+            ${rowHtml("🌐", "لغات منظومة سند", (LANGUAGES.find(l=>l[0]===S.lang)?.[1] || "العربية") + ` (${LANGUAGES.length})`, "›", "S.setPage='lang';render();")}
+            ${rowHtml("🎨", "المظهر", S.theme.mode === "dark" ? "الوضع الليلي" : "كلاسيكي", "›", "S.setPage='theme';render();")}
+            ${rowHtml("📶", "عرض النطاق الترددي المنخفض", S.lowBw.mobile || S.lowBw.wifi ? "مفعّل" : "إيقاف", "›", "S.setPage='lowbw';render();")}
           </div>
-          <div class="group-box"><div class="group-pad"><div class="row" style="justify-content:space-between;"><strong>Sanad Radio (اختياري)</strong><div class="row"><button type="button" class="btn green mini" onclick="S.radioOn=true;radioAudio.play().catch(()=>{});save();render();">▶ تشغيل</button><button type="button" class="btn danger mini" onclick="S.radioOn=false;radioAudio.pause();save();render();">■ إيقاف</button></div></div></div></div>
+          <div class="group-box">
+            ${rowHtml("❓", "الأسئلة الشائعة", "إجابات رسمية حول منظومة سند العالمي", "›", "S.setPage='faq';render();")}
+            ${rowHtml("📜", "سياسة الخصوصية", "حماية البيانات والتشفير من الطرف إلى الطرف", "›", "S.setPage='policy';render();")}
+            ${rowHtml("📄", "شروط الاستخدام", "الضوابط واللوائح الرسمية لاستخدام سند العالمي", "›", "S.setPage='terms';render();")}
+            ${rowHtml("ℹ", "كيف تستخدم منظومة سند", "دليل التفعيل، المراسلة، والمكالمات", "›", "S.setPage='guide';render();")}
+            ${rowHtml("★", "كيفية استخدام الميزات المميزة", "الفئات الخمس، الملفات بالحجم الأصلي، المؤتمرات", "›", "S.setPage='proGuide';render();")}
+            ${rowHtml("🔄", "نقل البيانات إلى جهاز جديد", "تصدير / استيراد ملف JSON كامل", "›", "S.setPage='transfer';render();")}
+            ${rowHtml("⚡", "تحديث النظام", S.updateStatus, `<button type="button" class="btn pri mini" onclick="event.stopPropagation();checkUpdates();">فحص</button>`, "checkUpdates()")}
+          </div>
+          <div class="group-box"><div class="group-pad">
+            <div class="row" style="justify-content:space-between;">
+              <strong>راديو سند (اختياري)</strong>
+              <div class="row">
+                <button type="button" class="btn green mini" onclick="S.radioOn=true;radioAudio.play().catch(()=>{});save();render();">▶ تشغيل</button>
+                <button type="button" class="btn danger mini" onclick="S.radioOn=false;radioAudio.pause();save();render();">■ إيقاف</button>
+              </div>
+            </div>
+          </div></div>
         `;
       }
 
@@ -1099,52 +1071,101 @@
       if (p === "premium") {
         return `
           <div class="group-box"><div class="group-pad">
-            <strong>توليد رقم Sanad — اشتراك سنوي هرمي</strong>
-            <div class="sec-lbl">الخانة الأولى: الاسم + الأب + الجد + اللقب</div>
-            <input class="inp" value="${esc(S.holderName)}" placeholder="الاسم الرباعي واللقب" oninput="S.holderName=this.value;save();" />
-            <div class="sec-lbl">الخانة الثانية: البلد ووسيلة التحقق</div>
+            <strong>تفعيل وتوليد أرقام منظومة سند العالمي (5 فئات رسمية)</strong>
+            <div class="muted">احصل على رقمك الرقمي الخاص والمربوط بالبريد الإلكتروني مع تحقق OTP من 4 أرقام. جميع الأرقام تعمل مباشرة للمراسلة المشفرة ومكالمات الصوت والفيديو.</div>
             <div class="grid2">
-              <select class="inp" onchange="S.holderCountry=this.value;save();">
-                ${["اليمن","السعودية","الإمارات","مصر","عُمان","قطر","الأردن","دولي"].map(c=>`<option ${S.holderCountry===c?"selected":""}>${c}</option>`).join("")}
-              </select>
-              <select class="inp" onchange="S.verifyChannel=this.value;save();">
-                <option value="email" ${S.verifyChannel==="email"?"selected":""}>إيميل + OTP</option>
-                <option value="sms" ${S.verifyChannel==="sms"?"selected":""}>رسالة SMS من السيرفر</option>
-                <option value="call" ${S.verifyChannel==="call"?"selected":""}>اتصال تحقق</option>
-                <option value="social" ${S.verifyChannel==="social"?"selected":""}>تواصل اجتماعي</option>
-              </select>
+              <button type="button" class="btn ${S.billingCycle==='yearly'?'pri':'sec'}" onclick="S.billingCycle='yearly';render();">سنوي (توفير 30%)</button>
+              <button type="button" class="btn ${S.billingCycle==='monthly'?'pri':'sec'}" onclick="S.billingCycle='monthly';render();">شهري</button>
             </div>
-            <input class="inp" type="email" placeholder="البريد الإلكتروني أو وسيلة التحقق" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;save();" />
+            <input class="inp" value="${esc(S.holderName)}" placeholder="اسم الكيان أو الحساب الرسمي" oninput="S.holderName=this.value;save();" />
+            <input class="inp" value="${esc(S.holderBio)}" placeholder="النبذة التعريفية" oninput="S.holderBio=this.value;save();" />
+            <input class="inp" type="email" placeholder="البريد الإلكتروني لإرسال رمز التحقق OTP" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;save();" />
             <div class="row">
-              <button type="button" class="btn sec" onclick="sendOtp()">إرسال رمز التحقق</button>
-              <input id="otpInp" class="inp" placeholder="4 Digits" style="max-width:130px;" />
+              <button type="button" class="btn sec" onclick="sendOtp()">إرسال رمز تحقق (4 أرقام)</button>
+              <input id="otpInp" class="inp" placeholder="أدخل OTP" style="max-width:130px;" />
             </div>
-            <div class="sec-lbl">الفئة المحددة (اشتراك سنوي واضح)</div>
             ${TIERS.map(t => `
-              <div class="tier-card ${t.cls} ${S.selectedTier===t.prefix?"selected":""}" onclick="S.selectedTier='${t.prefix}';render();">
-                <div><strong>${t.icon} ${t.title} · <span class="pill">${t.annual}</span></strong><div class="muted" style="color:inherit;opacity:.88;">${t.desc}</div></div>
-                <span class="pill">${S.selectedTier===t.prefix?"محددة":"اختيار"}</span>
+              <div class="tier-card ${t.cls}" onclick="issueNumber('${t.prefix}','${t.title}',document.getElementById('otpInp')?.value)">
+                <div>
+                  <strong>${t.icon} ${t.title}</strong>
+                  <div class="muted" style="color:inherit;opacity:.85;">${t.desc}</div>
+                </div>
+                <span class="pill">توليد</span>
               </div>
             `).join("")}
-            <div class="code-box">
-              <div><div class="muted">الكود المولّد (ثابت داخل الخانة)</div><strong id="genPreview" style="font-size:18px;letter-spacing:1px;">${esc(S.previewCode || "اضغط توليد الكود")}</strong></div>
-              <div class="row"><button type="button" class="btn sec mini" onclick="generatePreviewCode()">توليد الكود</button><button type="button" class="btn sec mini" onclick="navigator.clipboard?.writeText(S.previewCode||'');toast('تم النسخ');">نسخ</button></div>
-            </div>
-            <button type="button" class="btn pri" onclick="activatePreviewNumber(document.getElementById('otpInp')?.value)">تفعيل الرقم في حسابي</button>
           </div></div>
         `;
       }
 
-      if (p === "storage") return `<div class="group-box"><div class="group-pad"><strong>سياسة التخزين في Sanad</strong><div class="muted">• التخزين المحلي على هاتفك: <strong>مجاني بالكامل</strong> (${esc(S.data.storageUsed)}).</div><div class="muted">• النسخ الاحتياطي السحابي: <strong>مدفوع</strong> (باقة سنوية اختيارية).</div><button type="button" class="btn ${S.cloudBackupPaid?"sec":"pri"}" onclick="S.cloudBackupPaid=!S.cloudBackupPaid;save();render();toast(S.cloudBackupPaid?'تم تفعيل باقة التخزين السحابي':'العودة للتخزين المحلي المجاني');">${S.cloudBackupPaid?"إدارة السحابي (نشط)":"تفعيل التخزين السحابي"}</button></div></div>`;
-      if (p === "edge") return `<div class="group-box"><div class="group-pad"><strong>ابتكارات Sanad</strong><div class="muted">1. <strong>Sanad Seal:</strong> ختم تحقق لكل رسالة يربطها بالرقم المرسل.</div><div class="muted">2. <strong>Social Shield:</strong> حماية الهوية والروابط للنساء والقيادات.</div><div class="muted">3. <strong>Silent Dispatch:</strong> إرسال صامت لا يزعج المستلم.</div><div class="muted">4. <strong>Smart QR:</strong> رمز دخول مؤقت متعدد الأدوار.</div></div></div>`;
-      if (p === "tunnel") return `<div class="group-box"><div class="group-pad"><strong>نفق الأمان E2EE / WebRTC</strong><div class="muted">الرسائل النصية مشفرة محلياً بـ AES-GCM قبل الإرسال، والمكالمات تستخدم WebRTC عبر /ws. الطابور المعلق: ${S.pendingQueue.length}.</div><button type="button" class="btn pri" onclick="flushQueue();toast('تمت المزامنة');">مزامنة الآن</button></div></div>`;
-      if (p === "secret") return `<div class="group-box"><div class="group-pad"><strong>الغرف المغلقة (حد 64 عضو)</strong><div class="row"><input id="rmCode" class="inp" value="${esc(S.activeRoom)}" placeholder="ROOM-8801" style="flex:1;" /><button type="button" class="btn pri" onclick="createClosedRoom()">فتح / إنشاء</button></div><strong>رمز قفل المحادثات (Vault PIN)</strong><div class="row"><input id="vaultInp" class="inp" type="password" value="${esc(S.vaultPin)}" placeholder="اختياري" style="flex:1;" /><button type="button" class="btn sec" onclick="S.vaultPin=document.getElementById('vaultInp').value.trim();save();toast('تم حفظ Vault PIN');">حفظ</button></div></div></div>`;
-      if (p === "chats") return `<div class="group-box"><div class="group-pad"><strong>إدارة المجموعات (1024) والقنوات</strong><div class="row"><input id="gcName" class="inp" placeholder="اسم المجموعة أو القناة" style="flex:1;" /><button type="button" class="btn sec" onclick="createGroupOrChannel('group')">+ مجموعة</button><button type="button" class="btn sec" onclick="createGroupOrChannel('channel')">+ قناة</button></div></div></div>`;
+      if (p === "tunnel") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>نفق الأمان E2EE / VPN — سند العالمي</strong>
+            <div class="muted">يعتمد نفق الأمان في منظومة سند العالمي على تشفير AES-GCM محلياً قبل مغادرة الرسالة لجهازك، مع مزامنة آمنة عبر الخادم. الطابور الحالي: (${S.pendingQueue.length}) رسالة بالانتظار.</div>
+            <div class="muted"><strong>• تقنية فريدة:</strong> تشفير طرف-إلى-طرف للمحادثات والغرف المغلقة دون تخزين المفاتيح لدى أي طرف ثالث.</div>
+            <div class="muted"><strong>• كفاءة الاتصال:</strong> إعادة محاولة تلقائية للمزامنة عند تقطع الإنترنت أو استخدام الأقمار الصناعية.</div>
+            <button type="button" class="btn pri" onclick="flushQueue();toast('تمت مزامنة الطابور');">مزامنة الآن</button>
+          </div></div>
+        `;
+      }
+
+      if (p === "invite") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>دعوة الأصدقاء إلى منظومة سند العالمي</strong>
+            <div class="muted">شارك رقمك الخاص في سند العالمي (${esc(S.myNum || "غير مفعّل")}) عبر بطاقة جهة اتصال VCF أو رابط دعوة مباشر لتفعيل المراسلة والمكالمات المشفرة معهم.</div>
+            <button type="button" class="btn pri" onclick="exportVcf(S.myNum)">مشاركة بطاقة VCF</button>
+            <button type="button" class="btn sec" onclick="navigator.clipboard?.writeText(location.origin+'/?sanad='+encodeURIComponent(S.myNum||''));toast('تم نسخ رابط الدعوة');">نسخ رابط الدعوة الرسمي</button>
+          </div></div>
+        `;
+      }
+
+      if (p === "secret") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>الغرف المغلقة والرسائل الشخصية</strong>
+            <div class="muted">أنشئ أو افتح غرفة مغلقة مشفرة برمز خاص لمناقشة الملفات والرسائل الحساسة خارج القنوات العامة.</div>
+            <div class="row">
+              <input id="rmCode" class="inp" value="${esc(S.activeRoom)}" placeholder="مثال: ROOM-8801" style="flex:1;" />
+              <button type="button" class="btn pri" onclick="createClosedRoom()">فتح / إنشاء</button>
+            </div>
+            ${S.rooms.map(r => rowHtml("🔐", r.name || r.code, "رمز الغرفة: " + r.code, r.code===S.activeRoom?"نشطة":"دخول", `openChat('${esc(r.code)}')`)).join("")}
+          </div></div>
+        `;
+      }
+
+      if (p === "chats") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>إدارة الدردشات، المجموعات، القنوات والحالات</strong>
+            <div class="muted">يمكنك نشر حالة جديدة في شريط القصص، أو إنشاء مجموعة أو قناة رسمية جديدة ضمن منظومة سند العالمي.</div>
+            <div class="row">
+              <input id="stInp" class="inp" placeholder="اكتب حالة جديدة..." style="flex:1;" />
+              <button type="button" class="btn pri" onclick="const v=document.getElementById('stInp').value.trim();if(v){S.statuses.unshift({id:'st_'+Date.now(),owner:S.holderName||'سند العالمي',text:v,time:nowTime()});document.getElementById('stInp').value='';save();render();toast('تم نشر الحالة');}">نشر حالة</button>
+            </div>
+            <div class="row">
+              <input id="gcName" class="inp" placeholder="اسم المجموعة أو القناة الجديدة" style="flex:1;" />
+              <button type="button" class="btn sec" onclick="createGroupOrChannel('group')">+ مجموعة</button>
+              <button type="button" class="btn sec" onclick="createGroupOrChannel('channel')">+ قناة</button>
+            </div>
+            <button type="button" class="btn danger" onclick="S.messages=[];save();render();toast('تم مسح سجل المحادثات');">مسح سجل الدردشات المحلي</button>
+          </div></div>
+        `;
+      }
+
       if (p === "privacy") {
         const simText = S.previewRole === "visitor"
-          ? `الاسم: ${S.socialShield ? "مقيد (درع اجتماعي)" : (S.holderName || "Sanad")} · الرقم: ${S.qrMode === "masked" ? "مخفي" : (S.myNum || "88...")}`
-          : `الاسم: ${S.holderName || "Sanad"} · الرقم: ${S.myNum || "88..."} · التوافر: ${S.priv.callAvailability}`;
+          ? `الاسم: ${S.socialShield ? "مقيد (درع اجتماعي)" : (S.holderName || "سند العالمي")} · الرقم: ${S.qrMode === "masked" ? "مخفي" : (S.myNum || "88...")}`
+          : `الاسم: ${S.holderName || "سند العالمي"} · الرقم: ${S.myNum || "88..."} · التوافر: ${S.priv.callAvailability}`;
         return `
+          <div class="group-box">
+            ${rowHtml("🟢", "إظهار حالتي أنني متصل", "السماح للآخرين بمعرفة توفرك على الشبكة", toggleHtml(S.priv.online, "sw(S.priv,'online')"), "")}
+            ${rowHtml("✍", "إظهار حالة «أنا أكتب»", "إظهار مؤشر الكتابة أثناء إعداد الرسالة", toggleHtml(S.priv.typing, "sw(S.priv,'typing')"), "")}
+            ${rowHtml("👁", "إظهار حالة «تمت مشاهدتها»", "إيقاف هذا الخيار سيمنعك من رؤية إشعار قراءة رسائلك أيضاً", toggleHtml(S.priv.seen, "sw(S.priv,'seen')"), "")}
+            ${rowHtml("👥", "المجموعات", S.priv.groupsInvite === "invite" ? "بدعوة فقط" : "الجميع", "›", "S.priv.groupsInvite=S.priv.groupsInvite==='invite'?'everyone':'invite';save();render();")}
+            ${rowHtml("🔐", "قفل رمز المرور ومعرف الوجه", S.pinCode ? "مفعّل" : "غير مفعّل", toggleHtml(S.priv.passcode, "sw(S.priv,'passcode')"), "")}
+            ${rowHtml("🙈", "إخفاء المحادثة", "إخفاء المحادثات الحساسة عن الشاشة الرئيسية", toggleHtml(S.priv.hideChats, "sw(S.priv,'hideChats')"), "")}
+          </div>
           <div class="group-box"><div class="group-pad">
             <strong>توافر المكالمات الذكي</strong>
             <select class="inp" onchange="S.priv.callAvailability=this.value;save();render();">
@@ -1159,28 +1180,137 @@
               <button type="button" class="btn ${S.previewRole==="trusted"?"pri":"sec"} mini" onclick="S.previewRole='trusted';render();">معتمد</button>
             </div>
             <div class="code-box"><span class="muted">${esc(simText)}</span></div>
-            <strong>رمز قفل التطبيق والطوارئ</strong>
-            <div class="row"><input id="pinSet" class="inp" type="password" value="${esc(S.pinCode)}" placeholder="رمز قفل التطبيق" style="flex:1;" /><button type="button" class="btn pri" onclick="S.pinCode=document.getElementById('pinSet').value.trim();save();toast('تم الحفظ');">حفظ</button></div>
-            <button type="button" class="btn danger" onclick="S.messages=[];S.callLogs=[];save();render();toast('تم تنفيذ المسح السريع للجلسة');">مفتاح طوارئ (مسح الرسائل والمكالمات)</button>
+          </div></div>
+          <div class="group-box"><div class="group-pad">
+            <strong>تعيين رمز مرور التطبيق</strong>
+            <div class="row">
+              <input id="pinSet" class="inp" type="password" value="${esc(S.pinCode)}" placeholder="أدخل رمز مرور (مثال: 1234)" style="flex:1;" />
+              <button type="button" class="btn pri" onclick="S.pinCode=document.getElementById('pinSet').value.trim();S.priv.passcode=!!S.pinCode;save();toast('تم حفظ رمز المرور');">حفظ</button>
+            </div>
+            <div class="muted">ملاحظة: إذا نسيت رمز المرور الخاص بك، ستحتاج إلى إعادة تهيئة التطبيق محلياً.</div>
+          </div></div>
+          <div class="group-box"><div class="group-pad">
+            <strong>قائمة المحظورين (${S.priv.blocked.length})</strong>
+            <div class="muted">لن يتمكن الأرقام المدرجة هنا من الاتصال بك أو إرسال رسائل إليك.</div>
+            <div class="row"><input id="blkInp" class="inp" placeholder="أدخل رقم 88 للحظر" style="flex:1;" /><button type="button" class="btn danger" onclick="const b=clean(document.getElementById('blkInp').value);if(b&&!S.priv.blocked.includes(b)){S.priv.blocked.push(b);save();render();}">حظر</button></div>
+            ${S.priv.blocked.map(b => `<div class="row" style="justify-content:space-between;"><span>${esc(b)}</span><button type="button" class="btn sec mini" onclick="S.priv.blocked=S.priv.blocked.filter(x=>x!==${js(b)});save();render();">فك الحظر</button></div>`).join("")}
+            <button type="button" class="btn danger" onclick="localStorage.removeItem(KEY);localStorage.removeItem('sanad_suite_v5_4');localStorage.removeItem('sanad_suite_v3');location.reload();">إلغاء الحساب وحذف كافة البيانات المحلية</button>
           </div></div>
         `;
       }
-      if (p === "text") return `<div class="group-box"><div class="group-pad"><strong>حجم النص: ${S.textSize} px</strong><input type="range" min="13" max="21" value="${S.textSize}" oninput="S.textSize=Number(this.value);applyAppearance();save();render();" /></div></div>`;
-      if (p === "lang") return `<div class="group-box">${LANGUAGES.map(([code,name,tag])=>rowHtml("🌐",name,tag,S.lang===code?"✓":"",`S.lang='${code}';applyAppearance();save();render();`)).join("")}</div>`;
-      if (p === "theme") return `<div class="group-box">${rowHtml("☀","كلاسيكي (نهاري)","",S.theme.mode==="light"?"✓":"","#1d4ed8"&&"S.theme.mode='light';applyAppearance();save();render();")}${rowHtml("🌙","الوضع الليلي","",S.theme.mode==="dark"?"✓":"","#1d4ed8"&&"S.theme.mode='dark';applyAppearance();save();render();")}</div>`;
-      if (p === "transfer") return `<div class="group-box"><div class="group-pad"><strong>نقل البيانات</strong><div class="grid2"><button type="button" class="btn pri" onclick="exportBackupJson()">تصدير JSON</button><button type="button" class="btn sec" onclick="document.getElementById('importInp').click()">استيراد JSON</button></div></div></div>`;
-      return `<div class="group-box"><div class="group-pad"><strong>Sanad</strong></div></div>`;
+
+      if (p === "notif") {
+        return `
+          <div class="sec-lbl">الإخطارات</div>
+          <div class="group-box">
+            ${rowHtml("💬", "الدردشات", "", toggleHtml(S.notif.chats, "sw(S.notif,'chats')"), "")}
+            ${rowHtml("👥", "المجموعات", "", toggleHtml(S.notif.groups, "sw(S.notif,'groups')"), "")}
+            ${rowHtml("🔊", "أصوات الدردشة", "", toggleHtml(S.notif.sounds, "sw(S.notif,'sounds')"), "")}
+            ${rowHtml("✔", "إظهار المشاهدات", "إظهار الرسائل الواردة في الإشعارات", toggleHtml(S.notif.receipts, "sw(S.notif,'receipts')"), "")}
+          </div>
+          <div class="sec-lbl">أصداء الرسائل</div>
+          <div class="group-box">
+            ${rowHtml("🔔", "أصوات التطبيق", "", toggleHtml(S.notif.msgSound, "sw(S.notif,'msgSound')"), "")}
+            ${rowHtml("📳", "الاهتزاز في التطبيق", "", toggleHtml(S.notif.msgVib, "sw(S.notif,'msgVib')"), "")}
+            ${rowHtml("🪧", "شعارات التطبيق", "", toggleHtml(S.notif.msgBanner, "sw(S.notif,'msgBanner')"), "")}
+            ${rowHtml("🎵", "الصوت", S.notif.ringtone, "›", "")}
+          </div>
+          <div class="sec-lbl">أصداء المجموعات</div>
+          <div class="group-box">
+            ${rowHtml("🔔", "أصوات التطبيق", "", toggleHtml(S.notif.grpSound, "sw(S.notif,'grpSound')"), "")}
+            ${rowHtml("📳", "الاهتزاز في التطبيق", "", toggleHtml(S.notif.grpVib, "sw(S.notif,'grpVib')"), "")}
+            ${rowHtml("🪧", "شعارات التطبيق", "", toggleHtml(S.notif.grpBanner, "sw(S.notif,'grpBanner')"), "")}
+          </div>
+          <div class="group-box"><div class="group-pad">
+            <button type="button" class="btn danger" onclick="S.notif={chats:true,groups:true,sounds:true,receipts:true,msgSound:true,msgVib:true,msgBanner:true,grpSound:true,grpVib:true,grpBanner:true,callSound:true,callVib:true,callBanner:true,ringtone:'نغمة سند الافتراضية'};save();render();toast('تمت إعادة ضبط الإخطارات');">إعادة ضبط الإخطارات</button>
+          </div></div>
+        `;
+      }
+
+      if (p === "data") {
+        return `
+          <div class="group-box">
+            ${rowHtml("📱", "عبر بيانات الجوال", S.data.mobileAuto, "›", `S.data.mobileAuto=S.data.mobileAuto==='إيقاف'?'صور فقط':'إيقاف';save();render();`)}
+            ${rowHtml("📶", "عبر Wi-Fi", S.data.wifiAuto, "›", `S.data.wifiAuto=S.data.wifiAuto==='إيقاف'?'الكل':'إيقاف';save();render();`)}
+            ${rowHtml("🗂", "الاحتفاظ بالبيانات", S.data.retention, "›", "")}
+            ${rowHtml("💾", "استخدام التخزين", S.data.storageUsed, "›", "")}
+          </div>
+          <div class="group-box"><div class="group-pad">
+            <div class="muted">يتم تخزين رسائلك وإعداداتك محلياً على جهازك مع مزامنة آمنة عبر الخادم عند الاتصال.</div>
+            <button type="button" class="btn danger" onclick="S.data.mobileAuto='إيقاف';S.data.wifiAuto='إيقاف';save();render();toast('تمت إعادة التعيين');">إعادة تعيين إعدادات التنزيل التلقائي</button>
+          </div></div>
+        `;
+      }
+
+      if (p === "text") {
+        return `<div class="group-box"><div class="group-pad"><strong>حجم الخط: ${S.textSize} px</strong><div class="muted">اسحب المؤشر لتعديل حجم النصوص في جميع المحادثات والقوائم.</div><input type="range" min="13" max="21" value="${S.textSize}" oninput="S.textSize=Number(this.value);applyAppearance();save();render();" /><div class="bubble" style="background:var(--surface-2);">معاينة رسمية لنص الرسائل في منظومة سند العالمي الرقمية.</div></div></div>`;
+      }
+
+      if (p === "lang") {
+        const q = (S.langSearch || "").trim().toLowerCase();
+        const filtered = LANGUAGES.filter(([code, name, tag]) => !q || name.toLowerCase().includes(q) || code.includes(q) || tag.toLowerCase().includes(q));
+        return `
+          <div class="group-box"><div class="group-pad"><input class="inp" placeholder="بحث عن لغة..." value="${esc(S.langSearch)}" oninput="S.langSearch=this.value;render();" /></div>
+            ${filtered.map(([code, name, tag]) =>
+              rowHtml("🌐", name, tag, S.lang===code ? "✓" : "", `S.lang='${code}';applyAppearance();save();render();toast('تم تغيير اللغة إلى ${name}');`)
+            ).join("")}
+          </div>
+        `;
+      }
+
+      if (p === "theme") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <div class="muted">معاينة</div>
+            <div class="bubble" style="background:var(--bubble-out);color:var(--text);align-self:flex-start;">أين نحن؟</div>
+            <div class="bubble" style="background:var(--bubble-in);align-self:flex-end;">هنا منظومة سند العالمي الرقمية</div>
+          </div></div>
+          <div class="group-box">
+            ${rowHtml("🖼", "ورق الجدران", S.theme.wallpaper, "›", `const w=['default','grid','ocean'];S.theme.wallpaper=w[(w.indexOf(S.theme.wallpaper)+1)%w.length];applyAppearance();save();render();`)}
+            ${rowHtml("⚙", "استخدام لون النظام", "تبديل المظهر تلقائياً مع ثيم جهازك", toggleHtml(S.theme.followSystem, "S.theme.followSystem=!S.theme.followSystem;applyAppearance();save();render();"), "")}
+            ${rowHtml("☀", "كلاسيكي (نهاري)", "", S.theme.mode==="light"?"✓":"", "S.theme.mode='light';S.theme.followSystem=false;applyAppearance();save();render();")}
+            ${rowHtml("🌙", "الوضع الليلي", "", S.theme.mode==="dark"?"✓":"", "S.theme.mode='dark';S.theme.followSystem=false;applyAppearance();save();render();")}
+          </div>
+        `;
+      }
+
+      if (p === "lowbw") {
+        return `
+          <div class="group-box"><div class="group-pad muted">إذا كان الإنترنت لديك بطيئاً أو تعمل عبر الأقمار الصناعية، قم بتمكين وضع استهلاك البيانات المنخفض للحفاظ على جودة المكالمات الصوتية والمرئية.</div></div>
+          <div class="group-box">
+            ${rowHtml("📱", "بيانات الجوال", "تقليل استهلاك البيانات تلقائياً", toggleHtml(S.lowBw.mobile, "sw(S.lowBw,'mobile')"), "")}
+            ${rowHtml("📶", "Wi-Fi", "تقليل استهلاك البيانات على الشبكات الضعيفة", toggleHtml(S.lowBw.wifi, "sw(S.lowBw,'wifi')"), "")}
+          </div>
+          <div class="group-box"><div class="group-pad">
+            <div class="muted"><strong>• المكالمات الصوتية:</strong> مع 1 ميغابايت يمكنك التحدث لمدة تصل إلى 7 دقائق تقريباً.</div>
+            <div class="muted"><strong>• مكالمات الفيديو:</strong> مع 1 ميغابايت يمكنك التحدث لمدة تصل إلى دقيقتين تقريباً.</div>
+            <div class="muted">• لن يتم تنزيل الملفات المستلمة تلقائياً أثناء تفعيل هذا الوضع.</div>
+          </div></div>
+        `;
+      }
+
+      if (p === "transfer") {
+        return `<div class="group-box"><div class="group-pad"><strong>نقل البيانات إلى جهاز جديد</strong><div class="muted">قم بتصدير ملف النسخة الاحتياطية (JSON) من جهازك الحالي واستيراده على الجهاز الجديد لاستعادة أرقامك، محادثاتك، جهات اتصالك وإعداداتك بالكامل.</div><div class="grid2"><button type="button" class="btn pri" onclick="exportBackupJson()">تصدير JSON</button><button type="button" class="btn sec" onclick="document.getElementById('importInp').click()">استيراد JSON</button></div></div></div>`;
+      }
+
+      const docs = {
+        faq: ["الأسئلة الشائعة — سند العالمي", "1. كيف أُفعّل رقمي في سند العالمي؟\nمن قسم «سند بريميوم والفئات الخمس» اختر الفئة المناسبة (8888 / 885 / 883 / 882 / 881) وأكّد بريدك برمز OTP.\n\n2. هل رسائلي مشفرة؟\nنعم، تُشفّر جميع الرسائل محلياً بتقنية AES-GCM قبل الإرسال."],
+        policy: ["سياسة الخصوصية — سند العالمي", "تلتزم منظومة سند العالمي بحماية خصوصية المستخدمين. يتم تشفير المحتوى من الطرف إلى الطرف، ولا يتم مشاركة أرقامكم أو جهات اتصالكم مع أي جهة خارجية."],
+        terms: ["شروط الاستخدام — سند العالمي", "يُستخدم تطبيق سند العالمي للتواصل الرسمي والشخصي الآمن، إدارة المجموعات، القنوات، والغرف المغلقة وفق القواعد المنظمة للمنصة."],
+        guide: ["كيف تستخدم منظومة سند العالمي", "الخطوة 1: فعّل رقم سند الخاص بك من الإعدادات.\nالخطوة 2: أضف جهات الاتصال بالاسم والرقم (88...).\nالخطوة 3: ابدأ المراسلة الشخصية أو أنشئ مجموعة أو قناة أو غرفة مغلقة.\nالخطوة 4: استخدم تبويب المكالمات لإجراء اتصالات صوت وفيديو."],
+        proGuide: ["كيفية استخدام الميزات المميزة في سند العالمي", "تشمل الميزات المميزة إصدار أرقام الفئات الخمس، إرسال الملفات والوسائط بالحجم الأصلي، إدارة الغرف المغلقة، والمؤتمرات الصوتية والمرئية."]
+      };
+      const [h, b] = docs[p] || docs.guide;
+      return `<div class="group-box"><div class="group-pad"><strong>${h}</strong><div class="muted" style="white-space:pre-line;line-height:1.8;">${b}</div></div></div>`;
     }
 
     function render() {
-      renderHdr(); renderDock();
+      renderHdr(); renderDock(); renderSheetSwitches();
       const view = document.getElementById("view");
       const comp = document.getElementById("composer");
-      const callDock = document.getElementById("callDock");
       const sbar = document.getElementById("searchBar");
 
       comp.style.display = (S.tab === "chats" && S.chatView === "thread") ? "block" : "none";
-      callDock.style.display = (S.tab === "calls") ? "block" : "none";
       sbar.style.display = ((S.tab === "chats" && S.chatView === "list") || S.tab === "contacts") ? "block" : "none";
 
       const q = (S.search || "").trim().toLowerCase();
@@ -1191,63 +1321,108 @@
       }
 
       if (S.tab === "settings") { view.innerHTML = renderSettings(); return; }
-      if (S.tab === "chats" && S.chatView === "peer_info") { view.innerHTML = renderPeerInfo(); return; }
 
       if (S.tab === "chats" && S.chatView === "new_chat") {
-        view.innerHTML = `<div class="group-box">${rowHtml("👥","إنشاء مجموعة","الحد العلمي 1024 عضو",CHEV_SVG,"S.tab='settings';S.setPage='chats';render();")}${rowHtml("📢","إنشاء قناة رسمية","بث الإعلانات",CHEV_SVG,"S.tab='settings';S.setPage='chats';render();")}${rowHtml("🔐","إنشاء غرفة مغلقة","الحد العلمي 64 عضو",CHEV_SVG,"S.tab='settings';S.setPage='secret';render();")}</div>`;
+        view.innerHTML = `
+          <div class="group-box">
+            ${rowHtml("📞", "مكالمة جماعية جديدة", "ابدأ اتصالاً جماعياً عبر سند العالمي", "›", "S.tab='calls';render();")}
+            ${rowHtml("👥", "قم بإنشاء مجموعة", "تواصل جماعي مشفر", "›", "S.tab='settings';S.setPage='chats';render();")}
+            ${rowHtml("📢", "إنشاء قناة رسمية", "بث الإعلانات والتحديثات", "›", "S.tab='settings';S.setPage='chats';render();")}
+            ${rowHtml("🔐", "إنشاء غرفة مغلقة", "غرفة برمز سري مستقل", "›", "S.tab='settings';S.setPage='secret';render();")}
+            ${rowHtml("➕", "إضافة جهة اتصال", "حفظ رقم 88 جديد", "›", "S.tab='contacts';S.addOpen=true;render();")}
+          </div>
+          <div class="sec-lbl">جهات اتصال سند العالمي</div>
+          <div class="group-box">${S.contacts.length ? S.contacts.map(c => rowHtml(`<span class="avatar">${esc(c.name[0]||"س")}</span>`, c.name, c.code, "›", `openChat('${esc(c.code)}')`)).join("") : `<div class="group-pad muted">لا توجد جهات اتصال بعد.</div>`}</div>
+        `;
         return;
       }
 
       if (S.tab === "chats" && S.chatView === "thread") {
         const peer = String(S.peerNum || ""), me = clean(S.myNum);
-        const now = Date.now();
-        S.messages = S.messages.filter(m => !m.expiresAt || m.expiresAt > now);
         const list = S.messages.filter(m => (clean(m.from)===me && String(m.to)===peer) || (clean(m.from)===clean(peer) && clean(m.to)===me) || (!me && String(m.to)===peer));
-        view.innerHTML = `<div class="chat-area" id="chatArea"><div class="e2ee-card">🛡 تشفير محلي AES-GCM + ختم Sanad Seal نشط</div>${list.map(m => {
+        view.innerHTML = `<div class="chat-area" id="chatArea"><div class="e2ee-card">🛡 الرسائل في هذه الدردشة مشفرة من الطرف إلى الطرف عبر منظومة سند العالمي (E2EE) ولا يتم تخزينها على أي خوادم غير مصرح لها.</div>${list.map(m => {
           const out = clean(m.from) === me;
           const opened = S.openedOnceIds.includes(m.id);
           const bodyHtml = m.viewOnce && !opened
-            ? `<button type="button" class="btn sec mini" onclick="openViewOnce('${esc(m.id)}')">👁‍🗨 فتح رسالة لمرة واحدة</button>`
+            ? `<button type="button" class="btn sec mini" onclick="if(!S.openedOnceIds.includes('${esc(m.id)}')){S.openedOnceIds.push('${esc(m.id)}');save();render();}">👁‍🗨 فتح رسالة لمرة واحدة</button>`
             : (m.viewOnce && opened ? `<span class="muted">تم إتلاف المحتوى بعد الفتح</span>` : `${m.plainText||m.text?`<div>${esc(m.plainText||m.text)}</div>`:""}${m.mediaUrl&&m.mediaType.startsWith("image/")?`<img class="media-img" src="${esc(m.mediaUrl)}"/>`:""}${m.mediaUrl&&m.mediaType.startsWith("video/")?`<video class="media-vid" controls src="${esc(m.mediaUrl)}"></video>`:""}${m.audioUrl?`<audio controls preload="none" src="${esc(m.audioUrl)}" style="width:100%;height:34px;margin-top:6px;"></audio>`:""}`);
-          return `<div class="msg ${out?"out":"in"}"><div class="bubble">${bodyHtml}</div><div class="msg-meta"><span>${esc(m.time||"")}</span><span>${esc(m.seal||"")}</span>${m.silent?`<span>🔕</span>`:""}${out?`<span style="color:var(--ok);">${m.synced?"✓✓":"✓"}</span>`:""}<button type="button" class="msg-act" onclick="deleteMessage('${esc(m.id)}',false)">حذف من عندي</button>${out?`<button type="button" class="msg-act" onclick="deleteMessage('${esc(m.id)}',true)">حذف للجميع</button>`:""}</div></div>`;
+          return `<div class="msg ${out?"out":"in"}"><div class="bubble">${bodyHtml}</div><div class="msg-meta"><span>${esc(m.time||"")}</span>${m.seal?`<span>${esc(m.seal)}</span>`:""}${m.silent?`<span>🔕</span>`:""}${out?`<span style="color:var(--ok);">${m.synced?"✓✓":"✓"}</span>`:""}</div></div>`;
         }).join("")}</div>`;
         const ca = document.getElementById("chatArea"); if (ca) ca.scrollTop = ca.scrollHeight;
         return;
       }
 
       if (S.tab === "chats") {
-        const storiesHtml = `<div class="stories"><div class="story" onclick="S.tab='settings';S.setPage='chats';render();"><div class="story-ring mine"><div class="story-in">+</div></div><span>حالتي</span></div>${S.statuses.map(st=>`<div class="story" onclick="toast(${js(st.owner+': '+st.text)})"><div class="story-ring"><div class="story-in">${esc(st.owner[0]||"S")}</div></div><span>${esc(st.owner)}</span></div>`).join("")}</div>`;
-        const segHtml = `<div class="seg"><button type="button" class="seg-btn ${S.chatFilter==='all'?'act':''}" onclick="S.chatFilter='all';render();">الكل</button><button type="button" class="seg-btn ${S.chatFilter==='personal'?'act':''}" onclick="S.chatFilter='personal';render();">الشخصية</button><button type="button" class="seg-btn ${S.chatFilter==='groups'?'act':''}" onclick="S.chatFilter='groups';render();">المجموعات</button><button type="button" class="seg-btn ${S.chatFilter==='channels'?'act':''}" onclick="S.chatFilter='channels';render();">القنوات</button><button type="button" class="seg-btn ${S.chatFilter==='rooms'?'act':''}" onclick="S.chatFilter='rooms';render();">الغرف</button></div>`;
+        const storiesHtml = `
+          <div class="stories">
+            <div class="story" onclick="S.tab='settings';S.setPage='chats';render();"><div class="story-ring mine"><div class="story-in">+</div></div><span>حالتي</span></div>
+            ${S.statuses.map(st => `<div class="story" onclick="toast(${js(st.owner + ': ' + st.text)})"><div class="story-ring"><div class="story-in">${esc(st.owner[0]||"س")}</div></div><span>${esc(st.owner)}</span></div>`).join("")}
+          </div>
+        `;
+        const segHtml = `
+          <div class="seg">
+            <button type="button" class="seg-btn ${S.chatFilter==='all'?'act':''}" onclick="S.chatFilter='all';render();">الكل</button>
+            <button type="button" class="seg-btn ${S.chatFilter==='personal'?'act':''}" onclick="S.chatFilter='personal';render();">الشخصية</button>
+            <button type="button" class="seg-btn ${S.chatFilter==='groups'?'act':''}" onclick="S.chatFilter='groups';render();">المجموعات</button>
+            <button type="button" class="seg-btn ${S.chatFilter==='channels'?'act':''}" onclick="S.chatFilter='channels';render();">القنوات</button>
+            <button type="button" class="seg-btn ${S.chatFilter==='rooms'?'act':''}" onclick="S.chatFilter='rooms';render();">الغرف المغلقة</button>
+          </div>
+        `;
         let rows = "";
-        if (S.chatFilter==="all"||S.chatFilter==="personal") rows += S.contacts.filter(c=>!q||c.name.toLowerCase().includes(q)||c.code.includes(q)).map(c=>rowHtml(`<span class="avatar">${esc(c.name[0]||"8")}</span>`,c.name,c.code,CHEV_SVG,`openChat('${esc(c.code)}')`)).join("");
-        if (S.chatFilter==="all"||S.chatFilter==="groups"||S.chatFilter==="channels") rows += S.groups.filter(g=>(S.chatFilter==='groups'?g.kind==='group':S.chatFilter==='channels'?g.kind==='channel':true)&&(!q||g.name.toLowerCase().includes(q))).map(g=>rowHtml(`<span class="avatar">${g.kind==='channel'?'📢':'👥'}</span>`,g.name,`${g.members}/${g.maxMembers||1024} · ${g.last}`,CHEV_SVG,`openChat('${esc(g.id)}')`)).join("");
-        if (S.chatFilter==="all"||S.chatFilter==="rooms") rows += S.rooms.filter(r=>!q||(r.name||r.code).toLowerCase().includes(q)).map(r=>rowHtml(`<span class="avatar">🔐</span>`,r.name||r.code,`غرفة مغلقة (64) · ${r.code}`,CHEV_SVG,`openChat('${esc(r.code)}')`)).join("");
-        view.innerHTML = storiesHtml + segHtml + `<div class="group-box">${rows||`<div class="group-pad muted">لا توجد محادثات بعد.</div>`}</div>`;
+        if (S.chatFilter === "all" || S.chatFilter === "personal") {
+          rows += S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q)).map(c => {
+            const last = [...S.messages].reverse().find(m => clean(m.from)===clean(c.code) || clean(m.to)===clean(c.code));
+            return rowHtml(`<span class="avatar">${esc(c.name[0]||"8")}</span>`, c.name, last?.plainText || last?.text || c.code, esc(last?.time||""), `openChat('${esc(c.code)}')`);
+          }).join("");
+        }
+        if (S.chatFilter === "all" || S.chatFilter === "groups" || S.chatFilter === "channels") {
+          rows += S.groups.filter(g => (S.chatFilter==='groups'?g.kind==='group':S.chatFilter==='channels'?g.kind==='channel':true) && (!q || g.name.toLowerCase().includes(q)))
+            .map(g => rowHtml(`<span class="avatar">${g.kind==='channel'?'📢':'👥'}</span>`, g.name, `${g.members} عضو · ${g.last}`, "", `openChat('${esc(g.id)}')`)).join("");
+        }
+        if (S.chatFilter === "all" || S.chatFilter === "rooms") {
+          rows += S.rooms.filter(r => !q || (r.name||r.code).toLowerCase().includes(q))
+            .map(r => rowHtml(`<span class="avatar">🔐</span>`, r.name || r.code, "غرفة مغلقة · " + r.code, "", `openChat('${esc(r.code)}')`)).join("");
+        }
+        view.innerHTML = storiesHtml + segHtml + `<div class="group-box">${rows || `<div class="group-pad muted">لا توجد محادثات في هذا القسم بعد.</div>`}</div><div class="muted" style="text-align:center;">يتم تخزين رسائلك على جهازك فقط · مزامنة مشفرة عند الاتصال</div>`;
         return;
       }
 
       if (S.tab === "contacts") {
-        const list = S.contacts.filter(c=>!q||c.name.toLowerCase().includes(q)||c.code.includes(q));
-        view.innerHTML = `${S.addOpen?`<div class="group-box"><div class="group-pad"><input class="inp" placeholder="اسم جهة الاتصال" value="${esc(S.newName)}" oninput="S.newName=this.value;" /><div class="row"><input class="inp" type="tel" placeholder="رقم Sanad 88..." value="${esc(S.newNum)}" oninput="S.newNum=clean(this.value);this.value=S.newNum;" style="flex:1;" /><button type="button" class="btn pri" onclick="saveContact(S.newName,S.newNum)">حفظ</button></div></div></div>`:""}<div class="group-box">${list.length?list.map(c=>rowHtml(`<span class="avatar">${esc(c.name[0]||"8")}</span>`,c.name,c.code,`<button type="button" class="icon-btn call-go" onclick="event.stopPropagation();startCall('audio','${esc(c.code)}')">📞</button><button type="button" class="icon-btn call-go" onclick="event.stopPropagation();startCall('video','${esc(c.code)}')">📹</button>`,`openChat('${esc(c.code)}')`)).join(""):`<div class="group-pad muted">لا توجد جهات اتصال محفوظة.</div>`}</div>`;
+        const list = S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q));
+        view.innerHTML = `
+          ${S.addOpen ? `<div class="group-box"><div class="group-pad"><input class="inp" placeholder="اسم جهة الاتصال" value="${esc(S.newName)}" oninput="S.newName=this.value;" /><div class="row"><input class="inp" type="tel" placeholder="رقم سند 88..." value="${esc(S.newNum)}" oninput="S.newNum=clean(this.value);this.value=S.newNum;" style="flex:1;" /><button type="button" class="btn pri" onclick="saveContact(S.newName,S.newNum)">حفظ</button></div></div></div>` : ""}
+          <div class="group-box">${list.length ? list.map(c => rowHtml(`<span class="avatar">${esc(c.name[0]||"8")}</span>`, c.name, c.code, `<button type="button" class="icon-btn" onclick="event.stopPropagation();startCall('audio','${esc(c.code)}')">📞</button><button type="button" class="icon-btn" onclick="event.stopPropagation();startCall('video','${esc(c.code)}')">📹</button>`, `openChat('${esc(c.code)}')`)).join("") : `<div class="group-pad muted">لا توجد جهات اتصال محفوظة. اضغط + لإضافة رقم 88.</div>`}</div>
+        `;
         return;
       }
 
       if (S.tab === "calls") {
         const keys = [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#","حفظ"]];
         const logs = S.callLogs.filter(l => S.callFilter === "all" || l.missed);
-        const quickNums = S.contacts.slice(0, 6);
         view.innerHTML = `
-          <div class="seg"><button type="button" class="seg-btn ${S.callFilter==='all'?'act':''}" onclick="S.callFilter='all';render();">الكل</button><button type="button" class="seg-btn ${S.callFilter==='missed'?'act':''}" onclick="S.callFilter='missed';render();">فائتة</button></div>
-          ${quickNums.length?`<div class="group-box"><div class="group-pad"><div class="sec-lbl">قائمة اتصال سريعة (Sanad)</div><div class="row">${quickNums.map(c=>`<button type="button" class="btn sec mini" onclick="S.dial='${esc(c.code)}';render();">${esc(c.name)} · ${esc(c.code)}</button>`).join("")}</div></div></div>`:""}
-          ${S.call.active?`<div class="group-box"><div class="group-pad"><div class="row" style="justify-content:space-between;"><strong>${esc(contactName(S.call.target))} · ${esc(S.call.status)}</strong><div class="row"><button type="button" class="btn sec mini" onclick="S.call.muted=!S.call.muted;if(localStream)localStream.getAudioTracks().forEach(t=>t.enabled=!S.call.muted);render();">${S.call.muted?"إلغاء الكتم":"كتم"}</button>${S.call.kind==="video"?`<button type="button" class="btn sec mini" onclick="S.call.pipSwapped=!S.call.pipSwapped;render();bindCallMedia();">⇄ تبديل</button>`:""}<button type="button" class="btn danger mini" onclick="endCall()">إنهاء</button></div></div><audio id="remAud" autoplay playsinline></audio>${S.call.kind==="video"?`<div class="video-stage"><video id="remVid" class="remote-main" autoplay playsinline muted></video><video id="locVid" class="local-pip" autoplay playsinline muted></video></div>`:""}</div></div>`:""}
-          <div class="group-box"><div class="group-pad" style="align-items:center;"><div style="font-size:24px;font-weight:800;min-height:36px;">${esc(S.dial||"أدخل رقم Sanad 88")}</div><input class="inp" placeholder="بطاقة سبب الاتصال (اختياري)..." value="${esc(S.callReason)}" oninput="S.callReason=this.value;" style="max-width:310px;" /><div class="keypad">${keys.map(([k,s])=>`<button type="button" class="key" onclick="if('${k}'==='#'){saveContact('رقم '+S.dial,S.dial);}else{S.dial=(S.dial+'${k}').slice(0,14);render();}">${k}<span>${s}</span></button>`).join("")}</div><button type="button" class="btn sec mini" onclick="S.dial=S.dial.slice(0,-1);render();">⌫ مسح</button></div></div>
-          ${logs.length?`<div class="group-box">${logs.map(l=>rowHtml(l.kind==='video'?'📹':'📞',contactName(l.peer),`${l.dir==='out'?'صادر':'وارد'} · ${l.reason||"مباشر"} · ${l.time}`,`<button type="button" class="icon-btn" onclick="event.stopPropagation();startCall('${l.kind}','${esc(l.peer)}')">↺</button>`,"")).join("")}</div>`:""}
+          <div class="seg">
+            <button type="button" class="seg-btn ${S.callFilter==='all'?'act':''}" onclick="S.callFilter='all';render();">الكل</button>
+            <button type="button" class="seg-btn ${S.callFilter==='missed'?'act':''}" onclick="S.callFilter='missed';render();">فائتة</button>
+          </div>
+          ${S.call.active ? `<div class="group-box"><div class="group-pad"><div class="row" style="justify-content:space-between;"><strong>${esc(contactName(S.call.target))} · ${esc(S.call.status)}</strong><div class="row"><button type="button" class="btn sec mini" onclick="S.call.muted=!S.call.muted;if(localStream)localStream.getAudioTracks().forEach(t=>t.enabled=!S.call.muted);render();">${S.call.muted?"إلغاء الكتم":"كتم"}</button>${S.call.kind==="video"?`<button type="button" class="btn sec mini" onclick="S.call.pipSwapped=!S.call.pipSwapped;render();bindCallMedia();">⇄ تبديل</button>`:""}<button type="button" class="btn danger mini" onclick="endCall()">إنهاء</button></div></div><audio id="remAud" autoplay playsinline></audio>${S.call.kind==="video"?`<div class="video-stage"><video id="remVid" class="remote-main" autoplay playsinline muted></video><video id="locVid" class="local-pip" autoplay playsinline muted></video></div>`:""}</div></div>` : ""}
+          <div class="group-box"><div class="group-pad" style="align-items:center;">
+            <div style="font-size:24px;font-weight:700;min-height:36px;">${esc(S.dial || "أدخل رقم سند 88")}</div>
+            <div class="keypad">${keys.map(([k,s]) => `<button type="button" class="key" onclick="if('${k}'==='#'){saveContact('رقم '+S.dial,S.dial);}else{S.dial=(S.dial+'${k}').slice(0,14);render();}">${k}<span>${s}</span></button>`).join("")}</div>
+            <div class="row"><button type="button" class="icon-btn pri" style="width:54px;height:54px;background:var(--green);" onclick="startCall('audio',S.dial)">📞</button><button type="button" class="icon-btn pri" style="width:54px;height:54px;" onclick="startCall('video',S.dial)">📹</button><button type="button" class="icon-btn" style="width:54px;height:54px;" onclick="S.dial=S.dial.slice(0,-1);render();">⌫</button></div>
+          </div></div>
+          ${logs.length ? `<div class="group-box">${logs.map(l => rowHtml(l.kind==='video'?'📹':'📞', contactName(l.peer), `${l.dir==='out'?'صادر':'وارد'} · ${l.time}`, `<button type="button" class="icon-btn" onclick="event.stopPropagation();startCall('${l.kind}','${esc(l.peer)}')">↺</button>`, "")).join("")}</div>` : ""}
         `;
         if (S.call.active) bindCallMedia();
         return;
       }
 
-      view.innerHTML = `<div class="group-box"><div class="group-pad"><strong>✨ Sanad AI</strong><div class="chat-area ai-area">${S.aiMsgs.map(m=>`<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble">${esc(m.text)}</div></div>`).join("")}${S.aiBusy?`<div class="muted">جاري الصياغة...</div>`:""}</div><div class="row"><input class="inp" placeholder="اكتب سؤالك أو نصك..." value="${esc(S.aiDraft)}" oninput="S.aiDraft=this.value;" style="flex:1;" /><button type="button" class="btn pri" onclick="sendAi()">إرسال</button></div></div></div>`;
+      view.innerHTML = `
+        <div class="group-box"><div class="group-pad">
+          <strong>✨ مساعد سند العالمي الذكي</strong>
+          <div class="chat-area" style="min-height:240px;">${S.aiMsgs.map(m => `<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble">${esc(m.text)}</div></div>`).join("")}${S.aiBusy?`<div class="muted">جاري الصياغة...</div>`:""}</div>
+          <div class="row"><input class="inp" placeholder="اكتب سؤالك أو نصك..." value="${esc(S.aiDraft)}" oninput="S.aiDraft=this.value;" style="flex:1;" /><button type="button" class="btn pri" onclick="sendAi()">إرسال</button></div>
+        </div></div>
+      `;
     }
 
     document.getElementById("fileInp").onchange = (ev) => {
@@ -1261,8 +1436,11 @@
       const f = ev.target?.files?.[0]; if (!f) return;
       const fr = new FileReader();
       fr.onload = () => {
-        try { const d = JSON.parse(String(fr.result || "{}")); Object.assign(S, d); save(); applyAppearance(); render(); toast("تم الاستيراد"); }
-        catch (_) { toast("ملف JSON غير صالح"); }
+        try {
+          const d = JSON.parse(String(fr.result || "{}"));
+          Object.assign(S, d); sanitizeGlobalIdentity(); save(); applyAppearance(); render();
+          toast("تم استيراد نسخة سند العالمي بنجاح");
+        } catch (_) { toast("ملف JSON غير صالح"); }
       };
       fr.readAsText(f);
     };

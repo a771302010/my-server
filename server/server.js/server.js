@@ -10,7 +10,7 @@ const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT || 10000);
 const MAX_NUMBERS = 10;
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MB للملف أو المجلد المضغوط
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
@@ -43,11 +43,11 @@ const TABS_CONFIG = [
 ];
 
 const defaultStore = {
-  users: {},          // code -> profile + numbers + presence
-  contacts: {},       // code -> contact
-  cards: {},          // voucherCode -> card
+  users: {},
+  contacts: {},
+  cards: {},
   messages: [],
-  offlineInbox: {},   // sanadId -> message[]
+  offlineInbox: {},
   groups: [
     { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: ["88885059"] },
     { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", members: [] }
@@ -57,16 +57,15 @@ const defaultStore = {
   ],
   calls: [],
   stations: [
-    { id: "tr-1", name: "موجة سند — بث مباشر", freq: "FM 98.4", cat: "رسمي", url: "/radio/tracks/01.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
-    { id: "tr-2", name: "موجة سند — بث مباشر", freq: "FM 98.4", cat: "إذاعة", url: "/radio/tracks/02.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
-    { id: "tr-3", name: "موجة سند — بث مباشر", freq: "FM 98.4", cat: "مختارات", url: "/radio/tracks/03.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" }
+    { id: "tr-1", name: "راديو سند — مقطع 1", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/01.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
+    { id: "tr-2", name: "راديو سند — مقطع 2", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/02.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
+    { id: "tr-3", name: "راديو سند — مقطع 3", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/03.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
+    { id: "tr-4", name: "راديو سند — مقطع 4", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/04.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" }
   ],
   otps: {}
 };
 
-function cloneData(obj) {
-  return JSON.parse(JSON.stringify(obj));
-}
+function cloneData(obj) { return JSON.parse(JSON.stringify(obj)); }
 
 function loadStore() {
   try {
@@ -87,7 +86,7 @@ function loadStore() {
       messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
       groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
       rooms: Array.isArray(parsed?.rooms) && parsed.rooms.length ? parsed.rooms : base.rooms,
-      stations: Array.isArray(parsed?.stations) && parsed.stations.length ? parsed.stations : base.stations,
+      stations: Array.isArray(parsed?.stations) && parsed.stations.length >= 4 ? parsed.stations : base.stations,
       otps: parsed?.otps || {}
     };
   } catch (_) {
@@ -101,9 +100,7 @@ let saveTimer = null;
 function persistStore() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try {
-      fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
-    } catch (_) {}
+    try { fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8"); } catch (_) {}
   }, 100);
 }
 
@@ -175,6 +172,21 @@ function generateDeterministicNumber(planId) {
   return { code: `${plan.prefix}${crypto.randomInt(1000, 9999)}`, plan };
 }
 
+function listLocalRadioTracks() {
+  if (!fs.existsSync(RADIO_TRACKS_DIR)) return [];
+  const files = fs.readdirSync(RADIO_TRACKS_DIR)
+    .filter(f => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  return files.map((f, i) => ({
+    id: `local-${i + 1}`,
+    name: `راديو سند — مقطع ${i + 1}`,
+    freq: "FM 98.4",
+    cat: "بث متواصل",
+    url: `/radio/tracks/${encodeURIComponent(f)}`,
+    fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3"
+  }));
+}
+
 const app = express();
 app.disable("x-powered-by");
 app.use(cors());
@@ -200,15 +212,8 @@ app.use("/uploads", express.static(UPLOADS_DIR, {
   }
 }));
 
-app.get("/api/radio/tracks-status", (_req, res) => {
-  const files = fs.existsSync(RADIO_TRACKS_DIR)
-    ? fs.readdirSync(RADIO_TRACKS_DIR).filter(f => /\.(mp3|ogg|aac|m3u8)$/i.test(f))
-    : [];
-  res.json({ ok: true, dir: RADIO_TRACKS_DIR, files });
-});
-
-const onlineClients = new Map(); // sanadId -> Set<{ ws, presence }>
-const pendingCallSignals = new Map(); // toId -> signal[]
+const onlineClients = new Map();
+const pendingCallSignals = new Map();
 
 function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
@@ -220,8 +225,7 @@ function getClientPresence(sanadId) {
   const norm = normalizePeerId(sanadId);
   const set = onlineClients.get(norm);
   if (!set || !set.size) return "invisible";
-  const first = set.values().next().value;
-  return normalizePresence(first?.presence);
+  return normalizePresence(set.values().next().value?.presence);
 }
 
 function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
@@ -237,10 +241,7 @@ function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
     for (const entry of set) {
       if (skipInvisible && entry.presence === "invisible") continue;
       if (entry.ws.readyState === 1) {
-        try {
-          entry.ws.send(raw);
-          deliveredCount++;
-        } catch (_) {}
+        try { entry.ws.send(raw); deliveredCount++; } catch (_) {}
       }
     }
   }
@@ -304,9 +305,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   persistStore();
 
   if (senderWs && senderWs.readyState === 1) {
-    try {
-      senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, delivered }));
-    } catch (_) {}
+    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, delivered })); } catch (_) {}
   }
 
   return { message: msg, deduped: false, delivered };
@@ -331,11 +330,11 @@ app.get("/api/tabs/config", (_req, res) => {
   res.json({ ok: true, tabs: TABS_CONFIG, plans: PLANS, maxNumbers: MAX_NUMBERS });
 });
 
-/* Uploads: ملف، مستند، صورة، مقطع صوتي، أو مجلد */
+/* Uploads */
 app.post("/api/uploads", (req, res) => {
   try {
     const body = req.body || {};
-    const kind = String(body.kind || "file").toLowerCase(); // file | document | image | audio | folder
+    const kind = String(body.kind || "file").toLowerCase();
     const originalName = String(body.name || (kind === "audio" ? "voice.m4a" : kind === "folder" ? "folder.zip" : "attachment.bin"));
     const rawData = String(body.dataUrl || body.base64 || "");
     if (!rawData) return res.status(400).json({ ok: false, error: "file_data_required" });
@@ -352,19 +351,15 @@ app.post("/api/uploads", (req, res) => {
 
     const fallbackExt = kind === "audio" ? ".m4a" : kind === "image" ? ".jpg" : kind === "folder" ? ".zip" : ".bin";
     const storedName = safeFileName(originalName, fallbackExt);
-    const fullPath = path.join(UPLOADS_DIR, storedName);
-    fs.writeFileSync(fullPath, buffer);
-
-    const mimeType = detectMime(originalName, kind, explicitMime);
-    const url = `/uploads/${encodeURIComponent(storedName)}`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, storedName), buffer);
 
     res.json({
       ok: true,
       kind,
       name: originalName,
       storedName,
-      url,
-      mimeType,
+      url: `/uploads/${encodeURIComponent(storedName)}`,
+      mimeType: detectMime(originalName, kind, explicitMime),
       size: buffer.length,
       folderEntries: Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : []
     });
@@ -380,19 +375,10 @@ function handleOtp(req, res) {
   if (!target) return res.status(400).json({ ok: false, error: "target_required" });
 
   const code = String(req.body?.code || crypto.randomInt(100000, 1000000));
-  const key = target.toLowerCase();
-  store.otps[key] = { code, channel, expiresAt: Date.now() + 10 * 60 * 1000 };
+  store.otps[target.toLowerCase()] = { code, channel, expiresAt: Date.now() + 10 * 60 * 1000 };
   persistStore();
 
-  res.json({
-    ok: true,
-    channel,
-    deliveredVia:
-      channel === "call" ? "server-voice-queue" :
-      channel === "sms" ? "server-sms-queue" :
-      channel === "social" ? "server-social-queue" : "server-mail-queue",
-    devOtp: code
-  });
+  res.json({ ok: true, channel, devOtp: code });
 }
 app.post("/api/auth/otp", handleOtp);
 app.post("/api/auth/request-otp", handleOtp);
@@ -408,14 +394,23 @@ app.post("/api/auth/verify-otp", (req, res) => {
   res.json({ ok: true, verified: true });
 });
 
-/* Cards & Numbers (منفصلة عن هوية الحساب الأساسية) */
+/* Cards & Numbers (مع بيانات الشخص: الاسم الرباعي + البلد + الإيميل/الجوال) */
 app.get("/api/cards", (_req, res) => {
   res.json({ ok: true, cards: Object.values(store.cards).slice(-100) });
 });
 
 app.post("/api/cards/issue", (req, res) => {
-  const ownerCode = normalizePeerId(req.body?.ownerCode || req.body?.sanadCode || "account");
-  const planId = String(req.body?.planId || "vip10");
+  const body = req.body || {};
+  const ownerCode = normalizePeerId(body.ownerCode || body.sanadCode || "account");
+  const planId = String(body.planId || "vip10");
+  const fullName = String(body.fullName || "").trim();
+  const country = String(body.country || "").trim();
+  const contact = String(body.contact || body.email || body.phone || "").trim();
+
+  if (!fullName || !country || !contact) {
+    return res.status(400).json({ ok: false, error: "holder_details_required" });
+  }
+
   const { code, plan } = generateDeterministicNumber(planId);
   const voucherCode = `SND-${plan.prefix}-${crypto.randomInt(1000, 9999)}`;
 
@@ -425,21 +420,46 @@ app.post("/api/cards/issue", (req, res) => {
     planId: plan.id,
     planTitle: plan.title,
     price: plan.price,
+    holderName: fullName,
+    country,
+    contact,
     ownerCode,
     issuedAt: new Date().toISOString(),
     redeemed: false
   };
   store.cards[voucherCode] = card;
 
-  const user = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
-  user.numbers = Array.isArray(user.numbers) ? user.numbers : [];
-  if (user.numbers.length < MAX_NUMBERS) {
-    user.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode });
+  // تسجيل الرقم مباشرة كملف مستخدم مستقل بالاسم الرباعي
+  store.users[code] = {
+    sanadCode: code,
+    activeCode: code,
+    fullName,
+    country,
+    email: contact.includes("@") ? contact : "",
+    phone: contact.includes("@") ? "" : contact,
+    plan: plan.title,
+    numbers: [{ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode }]
+  };
+
+  store.contacts[code] = {
+    code,
+    name: fullName,
+    email: contact.includes("@") ? contact : "",
+    phone: contact.includes("@") ? "" : contact,
+    plan: plan.title,
+    planPrice: plan.price,
+    updatedAt: new Date().toISOString()
+  };
+
+  const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
+  owner.numbers = Array.isArray(owner.numbers) ? owner.numbers : [];
+  if (owner.numbers.length < MAX_NUMBERS) {
+    owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
   }
-  store.users[ownerCode] = user;
+  store.users[ownerCode] = owner;
   persistStore();
 
-  res.json({ ok: true, card, numbers: user.numbers });
+  res.json({ ok: true, card, numbers: owner.numbers });
 });
 
 app.post("/api/cards/redeem", (req, res) => {
@@ -460,7 +480,8 @@ app.post("/api/cards/redeem", (req, res) => {
       planId: card.planId,
       label: card.planTitle,
       price: card.price,
-      voucherCode
+      voucherCode,
+      holderName: card.holderName || ""
     });
   }
   user.activeCode = card.sanadNumber;
@@ -468,25 +489,6 @@ app.post("/api/cards/redeem", (req, res) => {
   persistStore();
 
   res.json({ ok: true, card, activeCode: card.sanadNumber, numbers: user.numbers });
-});
-
-app.post("/api/numbers/issue", (req, res) => {
-  const ownerCode = normalizePeerId(req.body?.ownerCode || req.body?.sanadCode || "account");
-  const planId = String(req.body?.planId || "vip10");
-  const user = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
-  user.numbers = Array.isArray(user.numbers) ? user.numbers : [];
-  if (user.numbers.length >= MAX_NUMBERS) {
-    return res.status(400).json({ ok: false, error: "max_numbers_reached", max: MAX_NUMBERS });
-  }
-  const { code, plan } = generateDeterministicNumber(planId);
-  const entry = { code, planId: plan.id, label: plan.title, price: plan.price, createdAt: new Date().toISOString() };
-  user.numbers.unshift(entry);
-  user.activeCode = code;
-  user.plan = plan.title;
-  store.users[ownerCode] = user;
-  store.users[code] = { ...user, sanadCode: code };
-  persistStore();
-  res.json({ ok: true, number: entry, numbers: user.numbers });
 });
 
 /* Profile & Contacts */
@@ -578,21 +580,14 @@ app.post("/api/calls/log", (req, res) => {
 });
 
 /* Radio */
-app.get("/api/radio/stations", (_req, res) => res.json({ ok: true, stations: store.stations }));
-app.post("/api/radio/stations", (req, res) => {
-  const { name, url, freq, cat, fallbackUrl } = req.body || {};
-  if (!name || !url) return res.status(400).json({ ok: false, error: "name and url required" });
-  const st = {
-    id: "st-" + Date.now(),
-    name: String(name),
-    url: String(url),
-    fallbackUrl: String(fallbackUrl || "https://ice1.somafm.com/groovesalad-128-mp3"),
-    freq: String(freq || "FM"),
-    cat: String(cat || "مخصص")
-  };
-  store.stations.unshift(st);
-  persistStore();
-  res.json({ ok: true, station: st });
+app.get("/api/radio/tracks-status", (_req, res) => {
+  const local = listLocalRadioTracks();
+  res.json({ ok: true, dir: RADIO_TRACKS_DIR, count: local.length, tracks: local });
+});
+
+app.get("/api/radio/stations", (_req, res) => {
+  const local = listLocalRadioTracks();
+  res.json({ ok: true, stations: local.length ? local : store.stations });
 });
 
 /* AI Assist */
@@ -600,7 +595,6 @@ async function handleAi(req, res) {
   const prompt = String(req.body?.prompt || "").trim();
   const mode = String(req.body?.mode || "general");
   if (!prompt) return res.json({ ok: true, reply: "مساعد سند جاهز." });
-
   const prefix =
     mode === "doctors" ? "ملخص طبي منظم" :
     mode === "patients" ? "توضيح مبسّط" :
@@ -625,7 +619,6 @@ async function handleAi(req, res) {
       }
     } catch (_) {}
   }
-
   res.json({ ok: true, reply: `${prefix}:\n• ${prompt}`, provider: "local-assist" });
 }
 app.post("/api/ai/chat", handleAi);
@@ -757,5 +750,6 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);
   console.log(`Public dir: ${PUBLIC_DIR}`);
   console.log(`Uploads dir: ${UPLOADS_DIR}`);
+  console.log(`Radio tracks dir: ${RADIO_TRACKS_DIR}`);
   console.log(`Data file: ${STORE_FILE}`);
 });

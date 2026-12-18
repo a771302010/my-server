@@ -188,6 +188,12 @@
     .media-img { max-width: 100%; max-height: 240px; border-radius: 12px; margin-top: 6px; display: block; object-fit: cover; }
     .media-vid { max-width: 100%; max-height: 250px; border-radius: 12px; margin-top: 6px; display: block; background: #000; }
 
+    .qr-box {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+    }
+    .qr-badge { font-family: monospace; font-size: 12px; background: var(--surface-3); padding: 4px 10px; border-radius: 8px; color: var(--ok); }
+
     .composer {
       position: fixed; left: 0; right: 0; bottom: 64px; z-index: 28;
       background: var(--surface); border-top: 1px solid var(--border);
@@ -300,15 +306,15 @@
       <button type="button" class="sheet-btn" onclick="pickFile('file')">📄<span>ملف</span></button>
       <button type="button" class="sheet-btn" onclick="sendContactCard()">👤<span>جهة اتصال</span></button>
     </div>
-    <div class="item-row" style="margin-top:10px;border:1px solid var(--border);border-radius:12px;" onclick="S.viewOnceNext=!S.viewOnceNext;save();render();toggleSheet(true);">
+    <div class="item-row" style="margin-top:10px;border:1px solid var(--border);border-radius:12px;" onclick="S.viewOnceNext=!S.viewOnceNext;save();render();">
       <div class="item-left"><span class="item-icon">👁‍🗨</span><div class="item-title">إرسال لمرة واحدة (View Once)</div></div>
       <div class="switch ${S.viewOnceNext ? 'on' : ''}" id="voSw"></div>
     </div>
-    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.silentDispatch=!S.silentDispatch;save();render();toggleSheet(true);">
+    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.silentDispatch=!S.silentDispatch;save();render();">
       <div class="item-left"><span class="item-icon">🔕</span><div class="item-title">إرسال صامت (Silent Dispatch)</div></div>
       <div class="switch ${S.silentDispatch ? 'on' : ''}" id="silSw"></div>
     </div>
-    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.sendOriginalSize=!S.sendOriginalSize;save();render();toggleSheet(true);">
+    <div class="item-row" style="margin-top:8px;border:1px solid var(--border);border-radius:12px;" onclick="S.sendOriginalSize=!S.sendOriginalSize;save();render();">
       <div class="item-left"><span class="item-icon">📦</span><div class="item-title">إرسال بالحجم الأصلي</div></div>
       <div class="switch ${S.sendOriginalSize ? 'on' : ''}" id="origSw"></div>
     </div>
@@ -359,8 +365,8 @@
   <input id="importInp" type="file" accept="application/json" style="display:none;" />
 
   <script>
-    const KEY = "sanad_suite_v5";
-    const VERSION = "Sanad 5.2.0";
+    const KEY = "sanad_suite_v5_3";
+    const VERSION = "Sanad 5.3.0";
     const E2EE_PREFIX = "ENC:v1:";
     const API_BASES = ["https://my-server-t0s5.onrender.com", ""];
     const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -405,6 +411,7 @@
       wsOn: false,
       peerNum: "",
       dial: "",
+      callReason: "",
       addOpen: false,
       newName: "",
       newNum: "",
@@ -413,7 +420,11 @@
       silentDispatch: false,
       openedOnceIds: [],
       liveBroadcast: false,
-      peerMeta: {}, // { [peerId]: { note, disappearing, savePhotos, locked } }
+      qrMode: "direct",
+      qrTtl: "24h",
+      qrNonce: "QR-8800",
+      previewRole: "visitor",
+      peerMeta: {},
       contacts: [],
       groups: [
         { id: "grp-8801", name: "مجموعة سند الرئيسية", members: 18, maxMembers: 1024, kind: "group", last: "قناة تواصل جماعي مشفرة" },
@@ -435,8 +446,9 @@
       pinCode: "",
       vaultPin: "",
       ghostMode: false,
+      socialShield: true,
       cloudBackupPaid: false,
-      priv: { online: true, typing: true, seen: true, groupsInvite: "invite", passcode: false, blocked: [] },
+      priv: { online: true, typing: true, seen: true, groupsInvite: "invite", callAvailability: "contacts", passcode: false, blocked: [] },
       notif: { chats: true, groups: true, sounds: true, receipts: true },
       data: { storageMode: "محلي مجاني على الهاتف", storageUsed: "12.4 MB" },
       textSize: 15,
@@ -478,9 +490,10 @@
           contacts: S.contacts, groups: S.groups, statuses: S.statuses.slice(-20),
           messages: S.messages.slice(-300), callLogs: S.callLogs.slice(-80), pendingQueue: S.pendingQueue.slice(-100),
           rooms: S.rooms, activeRoom: S.activeRoom, aiMsgs: S.aiMsgs.slice(-60), radioOn: S.radioOn,
-          pinCode: S.pinCode, vaultPin: S.vaultPin, ghostMode: S.ghostMode, cloudBackupPaid: S.cloudBackupPaid,
-          sendOriginalSize: S.sendOriginalSize, viewOnceNext: S.viewOnceNext, silentDispatch: S.silentDispatch,
-          openedOnceIds: S.openedOnceIds.slice(-150), peerMeta: S.peerMeta,
+          pinCode: S.pinCode, vaultPin: S.vaultPin, ghostMode: S.ghostMode, socialShield: S.socialShield,
+          cloudBackupPaid: S.cloudBackupPaid, qrMode: S.qrMode, qrTtl: S.qrTtl, qrNonce: S.qrNonce,
+          previewRole: S.previewRole, sendOriginalSize: S.sendOriginalSize, viewOnceNext: S.viewOnceNext,
+          silentDispatch: S.silentDispatch, openedOnceIds: S.openedOnceIds.slice(-150), peerMeta: S.peerMeta,
           priv: S.priv, notif: S.notif, data: S.data, textSize: S.textSize, lang: S.lang, theme: S.theme, lowBw: S.lowBw
         }));
       } catch (_) {}
@@ -593,6 +606,13 @@
       return "SND-" + (h >>> 0).toString(16).toUpperCase().slice(0, 6);
     }
 
+    function rotateQr() {
+      const rnd = String(crypto.getRandomValues(new Uint32Array(1))[0] % 9000 + 1000);
+      S.qrNonce = `SANAD-${S.qrMode.toUpperCase()}-${rnd}`;
+      save(); render();
+      toast("تم إصدار رمز QR جديد وإبطال السابق");
+    }
+
     function generatePreviewCode() {
       const name = (S.holderName || "").trim();
       if (!name) return toast("أدخل الاسم الرباعي واللقب في الخانة الأولى");
@@ -625,7 +645,7 @@
       if (!S.myNumbers.some(x => x.code === code)) {
         S.myNumbers.unshift({ code, tier: tier.prefix, label: tier.title, country: S.holderCountry });
       }
-      await apiPost("/api/contacts/upsert", { sanadCode: code, name, country: S.holderCountry, email: S.holderEmail, channel: S.verifyChannel, plan: tier.title, source: "sanad_v5" }, true);
+      await apiPost("/api/contacts/upsert", { sanadCode: code, name, country: S.holderCountry, email: S.holderEmail, channel: S.verifyChannel, plan: tier.title, source: "sanad_v5_3" }, true);
       save(); regWs(); render();
       toast("تم تفعيل الرقم: " + code);
     }
@@ -802,7 +822,7 @@
       S.peerNum = peer;
       const isVid = kind === "video";
       S.call = { active: true, kind, target: peer, muted: false, pipSwapped: false, incoming: "", status: isAnswer ? "متصل" : "جاري الاتصال..." };
-      if (!isAnswer) S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, dir: "out", missed: false, time: nowTime() });
+      if (!isAnswer) S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, dir: "out", missed: false, reason: S.callReason || "مباشر", time: nowTime() });
       S.tab = "calls"; save();
       pc = new RTCPeerConnection({ iceServers: ICE });
       remoteStream = new MediaStream();
@@ -813,7 +833,7 @@
         localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
       } catch (_) {}
       if (!isAnswer) {
-        sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, from: clean(S.myNum), to: peer } });
+        sendWs({ type: "call_signal", signal: { action: "start", mode: "direct", callKind: kind, reason: S.callReason || "", from: clean(S.myNum), to: peer } });
         try {
           const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
           sendWs({ type: "call_signal", signal: { action: "offer", from: clean(S.myNum), to: peer, sdp: offer } });
@@ -824,7 +844,7 @@
 
     function startGroupCall(mode) {
       const label = mode === "room" ? (S.activeRoom || "ROOM-8801") : (S.groups[0]?.id || "grp-8801");
-      S.callLogs.unshift({ id: "c_" + Date.now(), peer: label, kind: "video", dir: "out", missed: false, time: nowTime() });
+      S.callLogs.unshift({ id: "c_" + Date.now(), peer: label, kind: "video", dir: "out", missed: false, reason: mode, time: nowTime() });
       save(); render();
       toast(mode === "room" ? "اتصال غرفة مغلقة: " + label : "مكالمة جماعية: " + label);
     }
@@ -898,7 +918,7 @@
             const sig = p.signal;
             if (sig.action === "start") {
               S.call.incoming = clean(sig.from); S.call.kind = sig.callKind || "audio";
-              S.callLogs.unshift({ id: "c_" + Date.now(), peer: S.call.incoming, kind: S.call.kind, dir: "in", missed: true, time: nowTime() });
+              S.callLogs.unshift({ id: "c_" + Date.now(), peer: S.call.incoming, kind: S.call.kind, dir: "in", missed: true, reason: sig.reason || "", time: nowTime() });
               save(); render();
             } else if (sig.action === "offer" && pc) {
               await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp)).catch(() => {});
@@ -929,11 +949,11 @@
 
       if (S.tab === "settings" && S.setPage !== "root") {
         const titles = {
-          premium: "توليد الأرقام والباقات السنوية", tunnel: "نفق الأمان E2EE / WebRTC",
-          secret: "الغرف المغلقة وقفل المحادثات", chats: "المجموعات (1024) والقنوات",
-          privacy: "الخصوصية والتخفي الصامت", storage: "التخزين المحلي والسحابي",
-          text: "حجم النص", lang: "اللغات", theme: "المظهر",
-          edge: "ابتكارات Sanad", transfer: "نقل البيانات"
+          premium: "توليد الأرقام والباقات السنوية", qr: "رمز QR السيادي الذكي",
+          tunnel: "نفق الأمان E2EE / WebRTC", secret: "الغرف المغلقة وقفل المحادثات",
+          chats: "المجموعات (1024) والقنوات", privacy: "الخصوصية والدرع الاجتماعي",
+          storage: "التخزين المحلي والسحابي", text: "حجم النص", lang: "اللغات",
+          theme: "المظهر", edge: "ابتكارات Sanad", transfer: "نقل البيانات"
         };
         t.textContent = titles[S.setPage] || "الإعدادات";
         r.innerHTML = `<button type="button" class="icon-btn" onclick="S.setPage='root';render();">${CHEV_OPEN_SVG}</button>`;
@@ -1024,15 +1044,17 @@
           ${renderAccountTree()}
           <div class="group-box">
             ${rowHtml("⭐","توليد الأرقام والباقات السنوية",`${S.plan} · ${S.myNum||"غير مفعّل"}`,CHEV_SVG,"S.setPage='premium';render();")}
+            ${rowHtml("🔳","رمز QR السيادي الذكي",`${S.qrMode} · ${S.qrTtl}`,CHEV_SVG,"S.setPage='qr';render();")}
+            ${rowHtml("🛡","الدرع الاجتماعي (Social Shield)",S.socialShield?"مفعّل للخصوصية والقيادات":"متوقف",toggleHtml(S.socialShield,"S.socialShield=!S.socialShield;save();render();"),"")}
             ${rowHtml("👻","وضع التخفي الصامت (Ghost)",S.ghostMode?"مفعّل (مراقبة بدون إشعار)":"إيقاف",toggleHtml(S.ghostMode,"S.ghostMode=!S.ghostMode;regWs();save();render();"),"")}
             ${rowHtml("💾","التخزين المحلي والسحابي",S.cloudBackupPaid?"سحابي نشط":"مجاني على الهاتف",CHEV_SVG,"S.setPage='storage';render();")}
-            ${rowHtml("🛡","نفق الأمان E2EE / WebRTC","تشفير رسائل + إشارات فورية",CHEV_SVG,"S.setPage='tunnel';render();")}
-            ${rowHtml("🚀","ابتكارات Sanad","Seal · Silent · Vault",CHEV_SVG,"S.setPage='edge';render();")}
+            ${rowHtml("🚀","ابتكارات Sanad","Seal · Shield · Vault",CHEV_SVG,"S.setPage='edge';render();")}
           </div>
           <div class="group-box">
             ${rowHtml("✉","الغرف المغلقة وقفل المحادثات","حد 64 عضو + PIN فرعي",CHEV_SVG,"S.setPage='secret';render();")}
             ${rowHtml("💬","المجموعات (1024) والقنوات","إدارة وتأسيس",CHEV_SVG,"S.setPage='chats';render();")}
-            ${rowHtml("🔒","الخصوصية والأمان","الحظر، القفل، مفتاح الطوارئ",CHEV_SVG,"S.setPage='privacy';render();")}
+            ${rowHtml("🔒","الخصوصية وتوافر المكالمات",`توافر: ${S.priv.callAvailability}`,CHEV_SVG,"S.setPage='privacy';render();")}
+            ${rowHtml("🛡","نفق الأمان E2EE / WebRTC","تشفير رسائل + إشارات فورية",CHEV_SVG,"S.setPage='tunnel';render();")}
             ${rowHtml("Aa","حجم النص",S.textSize+" px",CHEV_SVG,"S.setPage='text';render();")}
             ${rowHtml("🌐","اللغات",LANGUAGES.find(l=>l[0]===S.lang)?.[1]||"العربية",CHEV_SVG,"S.setPage='lang';render();")}
             ${rowHtml("🎨","المظهر",S.theme.mode==="dark"?"الوضع الليلي":"كلاسيكي",CHEV_SVG,"S.setPage='theme';render();")}
@@ -1042,6 +1064,35 @@
             ${rowHtml("⚡","تحديث النظام",S.updateStatus,`<button type="button" class="btn pri mini" onclick="event.stopPropagation();checkUpdates();">فحص</button>`,"checkUpdates()")}
           </div>
           <div class="group-box"><div class="group-pad"><div class="row" style="justify-content:space-between;"><strong>Sanad Radio (اختياري)</strong><div class="row"><button type="button" class="btn green mini" onclick="S.radioOn=true;radioAudio.play().catch(()=>{});save();render();">▶ تشغيل</button><button type="button" class="btn danger mini" onclick="S.radioOn=false;radioAudio.pause();save();render();">■ إيقاف</button></div></div></div></div>
+        `;
+      }
+
+      if (p === "qr") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>رمز QR السيادي متعدد الأدوار</strong>
+            <div class="qr-box">
+              <div class="qr-badge">${esc(S.qrNonce)}</div>
+              <div class="muted">الرقم المربوط: <strong>${esc(S.myNum || "880000")}</strong> · الصلاحية: <strong>${esc(S.qrTtl)}</strong></div>
+            </div>
+            <div class="grid2">
+              <select class="inp" onchange="S.qrMode=this.value;save();render();">
+                <option value="direct" ${S.qrMode==="direct"?"selected":""}>إضافة مباشرة</option>
+                <option value="channel" ${S.qrMode==="channel"?"selected":""}>قناة رسمية</option>
+                <option value="room" ${S.qrMode==="room"?"selected":""}>طلب دخول غرفة مغلقة</option>
+                <option value="masked" ${S.qrMode==="masked"?"selected":""}>بطاقة محدودة (إخفاء الرقم)</option>
+              </select>
+              <select class="inp" onchange="S.qrTtl=this.value;save();render();">
+                <option value="1h" ${S.qrTtl==="1h"?"selected":""}>صالح لساعة</option>
+                <option value="24h" ${S.qrTtl==="24h"?"selected":""}>صالح 24 ساعة</option>
+                <option value="permanent" ${S.qrTtl==="permanent"?"selected":""}>دائم</option>
+              </select>
+            </div>
+            <div class="row">
+              <button type="button" class="btn pri" style="flex:1;" onclick="rotateQr()">إعادة تعيين الرمز (Rotate)</button>
+              <button type="button" class="btn sec" onclick="navigator.clipboard?.writeText(S.qrNonce);toast('تم نسخ بصمة QR');">نسخ</button>
+            </div>
+          </div></div>
         `;
       }
 
@@ -1085,11 +1136,35 @@
       }
 
       if (p === "storage") return `<div class="group-box"><div class="group-pad"><strong>سياسة التخزين في Sanad</strong><div class="muted">• التخزين المحلي على هاتفك: <strong>مجاني بالكامل</strong> (${esc(S.data.storageUsed)}).</div><div class="muted">• النسخ الاحتياطي السحابي: <strong>مدفوع</strong> (باقة سنوية اختيارية).</div><button type="button" class="btn ${S.cloudBackupPaid?"sec":"pri"}" onclick="S.cloudBackupPaid=!S.cloudBackupPaid;save();render();toast(S.cloudBackupPaid?'تم تفعيل باقة التخزين السحابي':'العودة للتخزين المحلي المجاني');">${S.cloudBackupPaid?"إدارة السحابي (نشط)":"تفعيل التخزين السحابي"}</button></div></div>`;
-      if (p === "edge") return `<div class="group-box"><div class="group-pad"><strong>ابتكارات Sanad</strong><div class="muted">1. <strong>Sanad Seal:</strong> ختم تحقق لكل رسالة يربطها بالرقم المرسل.</div><div class="muted">2. <strong>Ghost Presence:</strong> تواجد ومراقبة دون إشعار الآخرين.</div><div class="muted">3. <strong>Silent Dispatch:</strong> إرسال صامت لا يزعج المستلم.</div><div class="muted">4. <strong>Peer Vault:</strong> ملاحظات وقفل خاص لكل شخص.</div></div></div>`;
+      if (p === "edge") return `<div class="group-box"><div class="group-pad"><strong>ابتكارات Sanad</strong><div class="muted">1. <strong>Sanad Seal:</strong> ختم تحقق لكل رسالة يربطها بالرقم المرسل.</div><div class="muted">2. <strong>Social Shield:</strong> حماية الهوية والروابط للنساء والقيادات.</div><div class="muted">3. <strong>Silent Dispatch:</strong> إرسال صامت لا يزعج المستلم.</div><div class="muted">4. <strong>Smart QR:</strong> رمز دخول مؤقت متعدد الأدوار.</div></div></div>`;
       if (p === "tunnel") return `<div class="group-box"><div class="group-pad"><strong>نفق الأمان E2EE / WebRTC</strong><div class="muted">الرسائل النصية مشفرة محلياً بـ AES-GCM قبل الإرسال، والمكالمات تستخدم WebRTC عبر /ws. الطابور المعلق: ${S.pendingQueue.length}.</div><button type="button" class="btn pri" onclick="flushQueue();toast('تمت المزامنة');">مزامنة الآن</button></div></div>`;
       if (p === "secret") return `<div class="group-box"><div class="group-pad"><strong>الغرف المغلقة (حد 64 عضو)</strong><div class="row"><input id="rmCode" class="inp" value="${esc(S.activeRoom)}" placeholder="ROOM-8801" style="flex:1;" /><button type="button" class="btn pri" onclick="createClosedRoom()">فتح / إنشاء</button></div><strong>رمز قفل المحادثات (Vault PIN)</strong><div class="row"><input id="vaultInp" class="inp" type="password" value="${esc(S.vaultPin)}" placeholder="اختياري" style="flex:1;" /><button type="button" class="btn sec" onclick="S.vaultPin=document.getElementById('vaultInp').value.trim();save();toast('تم حفظ Vault PIN');">حفظ</button></div></div></div>`;
       if (p === "chats") return `<div class="group-box"><div class="group-pad"><strong>إدارة المجموعات (1024) والقنوات</strong><div class="row"><input id="gcName" class="inp" placeholder="اسم المجموعة أو القناة" style="flex:1;" /><button type="button" class="btn sec" onclick="createGroupOrChannel('group')">+ مجموعة</button><button type="button" class="btn sec" onclick="createGroupOrChannel('channel')">+ قناة</button></div></div></div>`;
-      if (p === "privacy") return `<div class="group-box"><div class="group-pad"><strong>الخصوصية والطوارئ</strong><div class="row"><input id="pinSet" class="inp" type="password" value="${esc(S.pinCode)}" placeholder="رمز قفل التطبيق" style="flex:1;" /><button type="button" class="btn pri" onclick="S.pinCode=document.getElementById('pinSet').value.trim();save();toast('تم الحفظ');">حفظ</button></div><button type="button" class="btn danger" onclick="S.messages=[];S.callLogs=[];save();render();toast('تم تنفيذ المسح السريع للجلسة');">مفتاح طوارئ (مسح الرسائل والمكالمات)</button></div></div>`;
+      if (p === "privacy") {
+        const simText = S.previewRole === "visitor"
+          ? `الاسم: ${S.socialShield ? "مقيد (درع اجتماعي)" : (S.holderName || "Sanad")} · الرقم: ${S.qrMode === "masked" ? "مخفي" : (S.myNum || "88...")}`
+          : `الاسم: ${S.holderName || "Sanad"} · الرقم: ${S.myNum || "88..."} · التوافر: ${S.priv.callAvailability}`;
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>توافر المكالمات الذكي</strong>
+            <select class="inp" onchange="S.priv.callAvailability=this.value;save();render();">
+              <option value="everyone" ${S.priv.callAvailability==="everyone"?"selected":""}>الجميع</option>
+              <option value="contacts" ${S.priv.callAvailability==="contacts"?"selected":""}>جهات الاتصال المعتمدة</option>
+              <option value="vip" ${S.priv.callAvailability==="vip"?"selected":""}>النخبة / VIP فقط</option>
+              <option value="busy" ${S.priv.callAvailability==="busy"?"selected":""}>أوقات عمل (عدم إزعاج)</option>
+            </select>
+            <strong>محاكي «ماذا يرى الآخرون؟»</strong>
+            <div class="row">
+              <button type="button" class="btn ${S.previewRole==="visitor"?"pri":"sec"} mini" onclick="S.previewRole='visitor';render();">زائر عبر QR</button>
+              <button type="button" class="btn ${S.previewRole==="trusted"?"pri":"sec"} mini" onclick="S.previewRole='trusted';render();">معتمد</button>
+            </div>
+            <div class="code-box"><span class="muted">${esc(simText)}</span></div>
+            <strong>رمز قفل التطبيق والطوارئ</strong>
+            <div class="row"><input id="pinSet" class="inp" type="password" value="${esc(S.pinCode)}" placeholder="رمز قفل التطبيق" style="flex:1;" /><button type="button" class="btn pri" onclick="S.pinCode=document.getElementById('pinSet').value.trim();save();toast('تم الحفظ');">حفظ</button></div>
+            <button type="button" class="btn danger" onclick="S.messages=[];S.callLogs=[];save();render();toast('تم تنفيذ المسح السريع للجلسة');">مفتاح طوارئ (مسح الرسائل والمكالمات)</button>
+          </div></div>
+        `;
+      }
       if (p === "text") return `<div class="group-box"><div class="group-pad"><strong>حجم النص: ${S.textSize} px</strong><input type="range" min="13" max="21" value="${S.textSize}" oninput="S.textSize=Number(this.value);applyAppearance();save();render();" /></div></div>`;
       if (p === "lang") return `<div class="group-box">${LANGUAGES.map(([code,name,tag])=>rowHtml("🌐",name,tag,S.lang===code?"✓":"",`S.lang='${code}';applyAppearance();save();render();`)).join("")}</div>`;
       if (p === "theme") return `<div class="group-box">${rowHtml("☀","كلاسيكي (نهاري)","",S.theme.mode==="light"?"✓":"","#1d4ed8"&&"S.theme.mode='light';applyAppearance();save();render();")}${rowHtml("🌙","الوضع الليلي","",S.theme.mode==="dark"?"✓":"","#1d4ed8"&&"S.theme.mode='dark';applyAppearance();save();render();")}</div>`;
@@ -1165,8 +1240,8 @@
           <div class="seg"><button type="button" class="seg-btn ${S.callFilter==='all'?'act':''}" onclick="S.callFilter='all';render();">الكل</button><button type="button" class="seg-btn ${S.callFilter==='missed'?'act':''}" onclick="S.callFilter='missed';render();">فائتة</button></div>
           ${quickNums.length?`<div class="group-box"><div class="group-pad"><div class="sec-lbl">قائمة اتصال سريعة (Sanad)</div><div class="row">${quickNums.map(c=>`<button type="button" class="btn sec mini" onclick="S.dial='${esc(c.code)}';render();">${esc(c.name)} · ${esc(c.code)}</button>`).join("")}</div></div></div>`:""}
           ${S.call.active?`<div class="group-box"><div class="group-pad"><div class="row" style="justify-content:space-between;"><strong>${esc(contactName(S.call.target))} · ${esc(S.call.status)}</strong><div class="row"><button type="button" class="btn sec mini" onclick="S.call.muted=!S.call.muted;if(localStream)localStream.getAudioTracks().forEach(t=>t.enabled=!S.call.muted);render();">${S.call.muted?"إلغاء الكتم":"كتم"}</button>${S.call.kind==="video"?`<button type="button" class="btn sec mini" onclick="S.call.pipSwapped=!S.call.pipSwapped;render();bindCallMedia();">⇄ تبديل</button>`:""}<button type="button" class="btn danger mini" onclick="endCall()">إنهاء</button></div></div><audio id="remAud" autoplay playsinline></audio>${S.call.kind==="video"?`<div class="video-stage"><video id="remVid" class="remote-main" autoplay playsinline muted></video><video id="locVid" class="local-pip" autoplay playsinline muted></video></div>`:""}</div></div>`:""}
-          <div class="group-box"><div class="group-pad" style="align-items:center;"><div style="font-size:24px;font-weight:800;min-height:36px;">${esc(S.dial||"أدخل رقم Sanad 88")}</div><div class="keypad">${keys.map(([k,s])=>`<button type="button" class="key" onclick="if('${k}'==='#'){saveContact('رقم '+S.dial,S.dial);}else{S.dial=(S.dial+'${k}').slice(0,14);render();}">${k}<span>${s}</span></button>`).join("")}</div><button type="button" class="btn sec mini" onclick="S.dial=S.dial.slice(0,-1);render();">⌫ مسح</button></div></div>
-          ${logs.length?`<div class="group-box">${logs.map(l=>rowHtml(l.kind==='video'?'📹':'📞',contactName(l.peer),`${l.dir==='out'?'صادر':'وارد'} · ${l.time}`,`<button type="button" class="icon-btn" onclick="event.stopPropagation();startCall('${l.kind}','${esc(l.peer)}')">↺</button>`,"")).join("")}</div>`:""}
+          <div class="group-box"><div class="group-pad" style="align-items:center;"><div style="font-size:24px;font-weight:800;min-height:36px;">${esc(S.dial||"أدخل رقم Sanad 88")}</div><input class="inp" placeholder="بطاقة سبب الاتصال (اختياري)..." value="${esc(S.callReason)}" oninput="S.callReason=this.value;" style="max-width:310px;" /><div class="keypad">${keys.map(([k,s])=>`<button type="button" class="key" onclick="if('${k}'==='#'){saveContact('رقم '+S.dial,S.dial);}else{S.dial=(S.dial+'${k}').slice(0,14);render();}">${k}<span>${s}</span></button>`).join("")}</div><button type="button" class="btn sec mini" onclick="S.dial=S.dial.slice(0,-1);render();">⌫ مسح</button></div></div>
+          ${logs.length?`<div class="group-box">${logs.map(l=>rowHtml(l.kind==='video'?'📹':'📞',contactName(l.peer),`${l.dir==='out'?'صادر':'وارد'} · ${l.reason||"مباشر"} · ${l.time}`,`<button type="button" class="icon-btn" onclick="event.stopPropagation();startCall('${l.kind}','${esc(l.peer)}')">↺</button>`,"")).join("")}</div>`:""}
         `;
         if (S.call.active) bindCallMedia();
         return;

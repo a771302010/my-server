@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v20.5.0';
+const CACHE_NAME = 'sanad-ai-v21.0.0';
 const NETWORK_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
@@ -99,16 +99,12 @@ async function cleanupOldCaches(keepName = CACHE_NAME) {
   );
 }
 
-async function notifyClientsUpdated() {
+async function notifyClients(payload) {
   try {
     const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clientList) {
       if (client && typeof client.postMessage === 'function') {
-        client.postMessage({
-          type: 'SANAD_SW_UPDATED',
-          cacheName: CACHE_NAME,
-          ts: Date.now()
-        });
+        client.postMessage(Object.assign({ ts: Date.now() }, payload));
       }
     }
   } catch (_) {}
@@ -127,7 +123,12 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     cleanupOldCaches(CACHE_NAME)
       .then(() => self.clients.claim())
-      .then(() => notifyClientsUpdated())
+      .then(() =>
+        notifyClients({
+          type: 'SANAD_SW_UPDATED',
+          cacheName: CACHE_NAME
+        })
+      )
   );
 });
 
@@ -141,9 +142,7 @@ self.addEventListener('message', (event) => {
   }
 
   if (type === 'CHECK_FOR_UPDATE') {
-    event.waitUntil(
-      self.registration.update().catch(() => null)
-    );
+    event.waitUntil(self.registration.update().catch(() => null));
     return;
   }
 
@@ -158,6 +157,12 @@ self.addEventListener('message', (event) => {
 
   if (type === 'CLEAR_OLD_CACHES') {
     event.waitUntil(cleanupOldCaches(CACHE_NAME));
+  }
+});
+
+self.addEventListener('sync', (event) => {
+  if (event && event.tag === 'sanad-flush-queue') {
+    event.waitUntil(notifyClients({ type: 'SANAD_FLUSH_QUEUE' }));
   }
 });
 
@@ -207,7 +212,7 @@ async function matchFallbackPage(pathname) {
 function offlineFallbackResponse(isNavigation) {
   if (isNavigation) {
     return new Response(
-      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060b14;color:#f8fafc;font-family:sans-serif;padding:20px;text-align:center}.box{max-width:420px;background:#0c1526;border:1px solid rgba(45,212,191,.35);border-radius:16px;padding:24px}h1{margin:0 0 10px;font-size:18px;color:#5eead4}p{margin:0 0 16px;font-size:14px;color:#cbd5e1;line-height:1.7}button{padding:10px 18px;border-radius:10px;border:0;background:#0d9488;color:#fff;font-weight:700;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، وبياناتك المحلية محفوظة على جهازك. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
+      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:system-ui,-apple-system,sans-serif;padding:20px;text-align:center}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}h1{margin:0 0 10px;font-size:19px;color:#d6ae7a}p{margin:0 0 16px;font-size:14px;color:#9aa5b1;line-height:1.7}button{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-weight:800;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك متاحة. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
       {
         status: 503,
         statusText: 'Service Unavailable',

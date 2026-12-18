@@ -1,10 +1,15 @@
 {
   "name": "sanad-server",
-  "version": "7.0.0",
-  "description": "Backend server for Sanad E2EE Messenger",
+  "version": "7.5.0",
+  "description": "Backend server for Sanad E2EE Messenger, WebRTC signaling, groups, and radio API",
   "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node -c server.js",
+    "health": "node -e \"fetch('http://127.0.0.1:' + (process.env.PORT || 10000) + '/health').then(r => r.text()).then(console.log)\""
   },
   "dependencies": {
     "cors": "^2.8.5",

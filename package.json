@@ -3,6 +3,7 @@
   "version": "7.5.0",
   "description": "Backend server for Sanad E2EE Messenger, WebRTC signaling, groups, and radio API",
   "main": "server.js",
+  "license": "MIT",
   "engines": {
     "node": ">=18.0.0"
   },

@@ -42,7 +42,13 @@ function loadStore() {
       return structuredClone(defaultStore);
     }
     const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
-    return { ...structuredClone(defaultStore), ...parsed };
+    return {
+      ...structuredClone(defaultStore),
+      ...parsed,
+      groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : defaultStore.groups,
+      rooms: Array.isArray(parsed?.rooms) && parsed.rooms.length ? parsed.rooms : defaultStore.rooms,
+      stations: Array.isArray(parsed?.stations) && parsed.stations.length ? parsed.stations : defaultStore.stations
+    };
   } catch (_) {
     return structuredClone(defaultStore);
   }
@@ -67,7 +73,11 @@ if (fs.existsSync(PUBLIC_DIR)) {
   app.use(express.static(PUBLIC_DIR));
 }
 
-const onlineClients = new Map();
+const onlineClients = new Map(); // sanadId -> Set<ws>
+
+function cleanDigits(val) {
+  return String(val || "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/\D/g, "");
+}
 
 function broadcast(payload, targetIds = null) {
   const raw = JSON.stringify(payload);
@@ -80,7 +90,8 @@ function broadcast(payload, targetIds = null) {
     return;
   }
   for (const id of targetIds) {
-    const set = onlineClients.get(String(id));
+    const cleanId = cleanDigits(id) || String(id);
+    const set = onlineClients.get(cleanId);
     if (!set) continue;
     for (const ws of set) {
       if (ws.readyState === 1) ws.send(raw);
@@ -89,7 +100,14 @@ function broadcast(payload, targetIds = null) {
 }
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "SANAD Unified Server", onlineUsers: onlineClients.size, messages: store.messages.length });
+  res.json({
+    ok: true,
+    service: "SANAD Unified Server",
+    onlineUsers: onlineClients.size,
+    messages: store.messages.length,
+    calls: store.calls.length,
+    profiles: Object.keys(store.users).length
+  });
 });
 
 /* OTP / SMS / Voice Code Dispatch */
@@ -97,13 +115,25 @@ function handleOtp(req, res) {
   const channel = String(req.body?.channel || "email").toLowerCase();
   const target = String(req.body?.target || req.body?.phone || req.body?.email || "").trim();
   if (!target) return res.status(400).json({ ok: false, error: "target required" });
-  const code = String(req.body?.code || Math.floor(100000 + Math.random() * 900000));
-  store.otps[target.toLowerCase()] = { code, channel, expiresAt: Date.now() + 10 * 60 * 1000 };
+
+  const code = String(req.body?.code || crypto.randomInt(100000, 1000000));
+  const key = target.toLowerCase();
+  store.otps[key] = {
+    code,
+    channel,
+    expiresAt: Date.now() + 10 * 60 * 1000
+  };
   persistStore();
+
   res.json({
     ok: true,
     channel,
-    deliveredVia: channel === "call" ? "server-voice-queue" : channel === "sms" ? "server-sms-queue" : "server-mail-queue",
+    deliveredVia:
+      channel === "call"
+        ? "server-voice-queue"
+        : channel === "sms"
+          ? "server-sms-queue"
+          : "server-mail-queue",
     devOtp: code
   });
 }
@@ -111,24 +141,39 @@ app.post("/api/auth/otp", handleOtp);
 app.post("/api/auth/request-otp", handleOtp);
 
 app.post("/api/auth/verify-otp", (req, res) => {
-  const target = String(req.body?.target || "").trim().toLowerCase();
+  const target = String(req.body?.target || req.body?.email || req.body?.phone || "").trim().toLowerCase();
   const code = String(req.body?.code || "").trim();
   const rec = store.otps[target];
-  if (!rec || Date.now() > rec.expiresAt) return res.status(400).json({ ok: false, error: "expired_or_missing" });
-  if (rec.code !== code) return res.status(400).json({ ok: false, error: "invalid_code" });
+  if (!rec || Date.now() > rec.expiresAt) {
+    return res.status(400).json({ ok: false, error: "expired_or_missing" });
+  }
+  if (rec.code !== code) {
+    return res.status(400).json({ ok: false, error: "invalid_code" });
+  }
+  delete store.otps[target];
+  persistStore();
   res.json({ ok: true, verified: true });
 });
 
 /* Profile & Contacts */
+app.get("/api/profile/:code", (req, res) => {
+  const code = cleanDigits(req.params.code) || "pending";
+  const profile = store.users[code];
+  if (!profile) return res.status(404).json({ ok: false, error: "not_found" });
+  res.json({ ok: true, profile });
+});
+
 app.post("/api/profile/upsert", (req, res) => {
-  const code = String(req.body?.sanadCode || "").replace(/\D/g, "") || "pending";
+  const code = cleanDigits(req.body?.sanadCode) || "pending";
+  const prev = store.users[code] || {};
   store.users[code] = {
+    ...prev,
     sanadCode: code,
-    fullName: String(req.body?.fullName || "").trim(),
-    country: String(req.body?.country || "").trim(),
-    email: String(req.body?.email || "").trim(),
-    phone: String(req.body?.phone || "").trim(),
-    securityMode: String(req.body?.securityMode || "general"),
+    fullName: String(req.body?.fullName ?? prev.fullName ?? "").trim(),
+    country: String(req.body?.country ?? prev.country ?? "").trim(),
+    email: String(req.body?.email ?? prev.email ?? "").trim(),
+    phone: String(req.body?.phone ?? prev.phone ?? "").trim(),
+    securityMode: String(req.body?.securityMode ?? prev.securityMode ?? "general"),
     updatedAt: new Date().toISOString()
   };
   persistStore();
@@ -137,7 +182,7 @@ app.post("/api/profile/upsert", (req, res) => {
 
 app.get("/api/contacts", (_req, res) => res.json({ ok: true, contacts: Object.values(store.contacts) }));
 app.post("/api/contacts/upsert", (req, res) => {
-  const code = String(req.body?.sanadCode || "").replace(/\D/g, "");
+  const code = cleanDigits(req.body?.sanadCode);
   if (!code) return res.status(400).json({ ok: false, error: "sanadCode required" });
   store.contacts[code] = {
     code,
@@ -164,7 +209,7 @@ app.post("/api/messages/send", (req, res) => {
   const msg = {
     id: String(body.id || "m_" + crypto.randomUUID()),
     threadId: String(body.threadId || body.toNumber || body.recipientPhone || ""),
-    from: String(body.senderId || body.from || ""),
+    from: cleanDigits(body.senderId || body.from || ""),
     to: String(body.toNumber || body.recipientPhone || body.threadId || ""),
     text: String(body.text || ""),
     audioUrl: String(body.audioUrl || ""),
@@ -199,6 +244,7 @@ app.post("/api/groups/create", (req, res) => {
 });
 
 /* Calls */
+app.get("/api/calls", (_req, res) => res.json({ ok: true, calls: store.calls.slice(-100) }));
 app.post("/api/calls/log", (req, res) => {
   const entry = { id: "c_" + Date.now(), ...req.body, at: new Date().toISOString() };
   store.calls.unshift(entry);
@@ -212,7 +258,13 @@ app.get("/api/radio/stations", (_req, res) => res.json({ ok: true, stations: sto
 app.post("/api/radio/stations", (req, res) => {
   const { name, url, freq, cat } = req.body || {};
   if (!name || !url) return res.status(400).json({ ok: false, error: "name and url required" });
-  const st = { id: "st-" + Date.now(), name: String(name), url: String(url), freq: String(freq || "FM"), cat: String(cat || "مخصص") };
+  const st = {
+    id: "st-" + Date.now(),
+    name: String(name),
+    url: String(url),
+    freq: String(freq || "FM"),
+    cat: String(cat || "مخصص")
+  };
   store.stations.unshift(st);
   persistStore();
   res.json({ ok: true, station: st });
@@ -222,7 +274,16 @@ app.post("/api/radio/stations", (req, res) => {
 function handleAi(req, res) {
   const prompt = String(req.body?.prompt || "").trim();
   const mode = String(req.body?.mode || "general");
-  const prefix = mode === "doctors" ? "ملخص طبي منظم" : mode === "patients" ? "توضيح مبسّط" : mode === "leadership" ? "إفادة تنفيذية" : "مساعد سند";
+  const prefix =
+    mode === "doctors"
+      ? "ملخص طبي منظم"
+      : mode === "patients"
+        ? "توضيح مبسّط"
+        : mode === "leadership"
+          ? "إفادة تنفيذية"
+          : mode === "military"
+            ? "تقرير عملياتي مختصر"
+            : "مساعد سند";
   res.json({ ok: true, reply: `${prefix}:\n• ${prompt || "جاهز للمساعدة"}` });
 }
 app.post("/api/ai/chat", handleAi);
@@ -240,7 +301,7 @@ wss.on("connection", (ws) => {
 
     if (data.type === "register_sanad") {
       if (boundId && onlineClients.has(boundId)) onlineClients.get(boundId).delete(ws);
-      boundId = String(data.sanadId || "").replace(/\D/g, "");
+      boundId = cleanDigits(data.sanadId);
       if (boundId) {
         if (!onlineClients.has(boundId)) onlineClients.set(boundId, new Set());
         onlineClients.get(boundId).add(ws);
@@ -250,8 +311,13 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "new_message" && data.message) {
-      const msg = data.message;
+      const msg = {
+        ...data.message,
+        from: cleanDigits(data.message.from),
+        time: data.message.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      };
       store.messages.push(msg);
+      if (store.messages.length > 2000) store.messages = store.messages.slice(-2000);
       persistStore();
       broadcast({ type: "new_message", message: msg }, [msg.to, msg.from]);
       return;
@@ -264,7 +330,7 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "call_signal" && data.signal) {
-      const to = String(data.signal.to || "").replace(/\D/g, "");
+      const to = cleanDigits(data.signal.to);
       broadcast({ type: "call_signal", signal: data.signal }, to ? [to] : null);
     }
   });

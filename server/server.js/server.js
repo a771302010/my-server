@@ -67,7 +67,7 @@ if (fs.existsSync(PUBLIC_DIR)) {
   app.use(express.static(PUBLIC_DIR));
 }
 
-const onlineClients = new Map(); // sanadId -> Set<ws>
+const onlineClients = new Map();
 
 function broadcast(payload, targetIds = null) {
   const raw = JSON.stringify(payload);
@@ -92,19 +92,49 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "SANAD Unified Server", onlineUsers: onlineClients.size, messages: store.messages.length });
 });
 
-/* OTP */
+/* OTP / SMS / Voice Code Dispatch */
 function handleOtp(req, res) {
-  const target = String(req.body?.email || req.body?.target || "").trim().toLowerCase();
+  const channel = String(req.body?.channel || "email").toLowerCase();
+  const target = String(req.body?.target || req.body?.phone || req.body?.email || "").trim();
   if (!target) return res.status(400).json({ ok: false, error: "target required" });
-  const code = String(req.body?.code || Math.floor(1000 + Math.random() * 9000));
-  store.otps[target] = { code, expiresAt: Date.now() + 10 * 60 * 1000 };
+  const code = String(req.body?.code || Math.floor(100000 + Math.random() * 900000));
+  store.otps[target.toLowerCase()] = { code, channel, expiresAt: Date.now() + 10 * 60 * 1000 };
   persistStore();
-  res.json({ ok: true, devOtp: code });
+  res.json({
+    ok: true,
+    channel,
+    deliveredVia: channel === "call" ? "server-voice-queue" : channel === "sms" ? "server-sms-queue" : "server-mail-queue",
+    devOtp: code
+  });
 }
 app.post("/api/auth/otp", handleOtp);
 app.post("/api/auth/request-otp", handleOtp);
 
-/* Contacts & Numbers */
+app.post("/api/auth/verify-otp", (req, res) => {
+  const target = String(req.body?.target || "").trim().toLowerCase();
+  const code = String(req.body?.code || "").trim();
+  const rec = store.otps[target];
+  if (!rec || Date.now() > rec.expiresAt) return res.status(400).json({ ok: false, error: "expired_or_missing" });
+  if (rec.code !== code) return res.status(400).json({ ok: false, error: "invalid_code" });
+  res.json({ ok: true, verified: true });
+});
+
+/* Profile & Contacts */
+app.post("/api/profile/upsert", (req, res) => {
+  const code = String(req.body?.sanadCode || "").replace(/\D/g, "") || "pending";
+  store.users[code] = {
+    sanadCode: code,
+    fullName: String(req.body?.fullName || "").trim(),
+    country: String(req.body?.country || "").trim(),
+    email: String(req.body?.email || "").trim(),
+    phone: String(req.body?.phone || "").trim(),
+    securityMode: String(req.body?.securityMode || "general"),
+    updatedAt: new Date().toISOString()
+  };
+  persistStore();
+  res.json({ ok: true, profile: store.users[code] });
+});
+
 app.get("/api/contacts", (_req, res) => res.json({ ok: true, contacts: Object.values(store.contacts) }));
 app.post("/api/contacts/upsert", (req, res) => {
   const code = String(req.body?.sanadCode || "").replace(/\D/g, "");

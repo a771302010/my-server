@@ -54,8 +54,13 @@
       padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     body.light .hdr { background: rgba(255, 255, 255, 0.94); }
-    .hdr-title { font-weight: 900; font-size: 18px; display: flex; align-items: center; gap: 8px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; }
+    .hdr-title { font-weight: 900; font-size: 17px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand-tag {
+      font-size: 11px; font-weight: 900; letter-spacing: 0.04em;
+      padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--ok); border: 1px solid rgba(56,189,248,.3);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.5; flex-shrink: 0; }
     .dot.on { background: var(--green); opacity: 1; box-shadow: 0 0 8px var(--green); }
 
     .icon-btn {
@@ -86,6 +91,20 @@
     .item-title { font-weight: 800; font-size: 15px; }
     .item-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
     .item-right { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; flex-shrink: 0; }
+
+    .tree-panel {
+      background: rgba(12, 20, 31, 0.45);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    body.light .tree-panel { background: rgba(231, 238, 246, 0.65); }
+    .num-chip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 9px 12px;
+    }
+    .num-chip.active { border-color: var(--ok); background: var(--accent-soft); }
 
     .chev {
       width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
@@ -241,6 +260,7 @@
       border-radius: 14px; padding: 12px 14px; border: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer;
     }
+    .tier-card.selected { outline: 2px solid var(--ok); }
     .tier-vip { background: linear-gradient(135deg, rgba(245,158,11,.24), rgba(168,85,247,.16)); border-color: rgba(245,158,11,.6); }
     .tier-885 { background: linear-gradient(135deg, rgba(168,85,247,.22), rgba(59,130,246,.14)); border-color: rgba(168,85,247,.55); }
     .tier-883 { background: linear-gradient(135deg, rgba(6,182,212,.22), rgba(59,130,246,.14)); border-color: rgba(6,182,212,.55); }
@@ -282,6 +302,7 @@
 <body>
   <header class="hdr">
     <div class="hdr-title">
+      <span class="brand-tag">Sanad</span>
       <span id="hdrTitle">الإعدادات</span>
       <span class="dot" id="connDot" title="حالة الخادم"></span>
     </div>
@@ -304,7 +325,7 @@
       <button type="button" class="sheet-btn" onclick="sendContactCard()">👤<span>جهات الاتصال</span></button>
     </div>
     <div class="item-row" style="margin-top:10px;border:1px solid var(--border);border-radius:12px;" onclick="S.sendOriginalSize=!S.sendOriginalSize;save();render();toggleSheet(true);">
-      <div class="item-left"><span class="item-icon">📦</span><div class="item-title">رسل بالحجم الأصلي</div></div>
+      <div class="item-left"><span class="item-icon">📦</span><div class="item-title">إرسال بالحجم الأصلي</div></div>
       <div class="switch ${S.sendOriginalSize ? 'on' : ''}" id="origSw"></div>
     </div>
   </div>
@@ -354,8 +375,8 @@
   <input id="importInp" type="file" accept="application/json" style="display:none;" />
 
   <script>
-    const KEY = "sanad_suite_v3";
-    const VERSION = "Sanad 3.0.0";
+    const KEY = "sanad_suite_v4";
+    const VERSION = "Sanad 4.0.0";
     const E2EE_PREFIX = "ENC:v1:";
     const API_BASES = ["https://my-server-t0s5.onrender.com", ""];
     const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -364,45 +385,37 @@
     const CHEV_OPEN_SVG = `<span class="chev open"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></span>`;
 
     const LANGUAGES = [
-      ["ar","العربية","AR",true],["en","English","EN",false],["is","Íslenska","IS",false],
-      ["hy","Հայերեն","HY",false],["es","Español","ES",false],["et","Eesti","ET",false],
-      ["sq","Shqip","SQ",false],["id","Indonesia","ID",false],["uk","Українська","UK",false],
-      ["ga","Gaeilge","GA",false],["it","Italiano","IT",false],["eu","Euskara","EU",false],
-      ["pt-br","Português (Brasil)","PT",false],["pt-pt","Português (Portugal)","PT",false],
-      ["bs","Bosanski","BS",false],["mt","Malti","MT",false],["de","Deutsch","DE",false],
-      ["mk","Македонски","MK",false],["ms","Bahasa Melayu","MS",false],["nb","Norsk Bokmål","NB",false],
-      ["hi","हिन्दी","HI",false],["hu","Magyar","HU",false],["cy","Cymraeg","CY",false],
-      ["ja","日本語","JA",false],["bg","Български","BG",false],["tr","Türkçe","TR",false],
-      ["ro","Română","RO",false],["el","Ελληνικά","EL",false],["nl","Nederlands","NL",false],
-      ["fr","Français","FR",false],["ru","Русский","RU",false],["zh","中文","ZH",false],
-      ["ko","한국어","KO",false],["fa","فارسی","FA",false],["ur","اردو","UR",false],
-      ["sv","Svenska","SV",false],["da","Dansk","DA",false],["fi","Suomi","FI",false],
-      ["pl","Polski","PL",false],["cs","Čeština","CS",false],["sk","Slovenčina","SK",false],
-      ["sr","Српски","SR",false],["hr","Hrvatski","HR",false],["th","ไทย","TH",false],
-      ["vi","Tiếng Việt","VI",false],["sw","Kiswahili","SW",false],["am","አማርኛ","AM",false]
+      ["ar","العربية","AR"],["en","English","EN"],["fr","Français","FR"],["tr","Türkçe","TR"],
+      ["fa","فارسی","FA"],["ur","اردو","UR"],["es","Español","ES"],["de","Deutsch","DE"],
+      ["ru","Русский","RU"],["zh","中文","ZH"],["ja","日本語","JA"],["ko","한국어","KO"]
     ];
 
     const TIERS = [
-      { prefix: "8888", title: "الفئة الأولى — 8888 VIP", desc: "أرقام ملكية مميزة للقيادات والمشاريع الكبرى", cls: "tier-vip", icon: "👑" },
-      { prefix: "885",  title: "الفئة الثانية — 885 الأعمال والنخبة", desc: "مخصصة للمؤسسات، رواد الأعمال والفرق الرسمية", cls: "tier-885", icon: "💎" },
-      { prefix: "883",  title: "الفئة الثالثة — 883 التواصل المتقدم", desc: "مناسبة للقنوات، المجتمعات والمشرفين", cls: "tier-883", icon: "🔷" },
-      { prefix: "882",  title: "الفئة الرابعة — 882 الشخصي المميز", desc: "أرقام رقمية أنيقة للاستخدام اليومي الدائم", cls: "tier-882", icon: "🔹" },
-      { prefix: "881",  title: "الفئة الخامسة — 881 التأسيسية", desc: "التفعيل السريع والمباشر لحسابات Sanad", cls: "tier-881", icon: "✦" }
+      { prefix: "8888", codeName: "VIP-8888", title: "الفئة السيادية VIP — 8888", price: "$29/سنة", desc: "أرقام نادرة للقيادات والمشاريع الكبرى + تعدد أرقام", cls: "tier-vip", icon: "👑" },
+      { prefix: "885",  codeName: "ELITE-885", title: "فئة النخبة — 885", price: "$12/سنة", desc: "مخصصة للمؤسسات، الغرف الموسعة والهوية الرسمية", cls: "tier-885", icon: "💎" },
+      { prefix: "883",  codeName: "BIZ-883", title: "فئة الأعمال — 883", price: "$5/سنة", desc: "مناسبة للقنوات، المجتمعات والفرق التجارية", cls: "tier-883", icon: "🔷" },
+      { prefix: "882",  codeName: "PLUS-882", title: "الفئة المتقدمة — 882", price: "$1.99/سنة", desc: "أرقام يومية أنيقة مع نسخ احتياطي وأولوية إشعار", cls: "tier-882", icon: "🔹" },
+      { prefix: "881",  codeName: "BASE-881", title: "الفئة التأسيسية — 881", price: "مجاني", desc: "تفعيل سريع ومباشر لحسابات Sanad الأساسية", cls: "tier-881", icon: "✦" }
     ];
 
     const S = {
       tab: "chats",
       setPage: "root",
+      accountTreeOpen: true,
       chatView: "list",
       chatFilter: "all",
       callFilter: "all",
       search: "",
       langSearch: "",
       myNum: "",
-      holderName: "Sanad Account",
+      myNumbers: [], // [{ code, tier, label }]
+      holderName: "الاسم + الأب + الجد + اللقب",
+      holderCountry: "اليمن",
       holderEmail: "",
       holderBio: "منظومة سند الرقمية — Sanad",
-      plan: "غير مشترك",
+      verifyChannel: "email", // email | social | call | sms
+      selectedTier: "881",
+      plan: "الفئة التأسيسية — 881",
       billingCycle: "yearly",
       otpCode: "",
       otpSent: false,
@@ -416,8 +429,8 @@
       liveBroadcast: false,
       contacts: [],
       groups: [
-        { id: "grp-8801", name: "مجموعة سند الرئيسية", members: 18, kind: "group", last: "قناة تواصل جماعي مشفرة" },
-        { id: "chn-8802", name: "قناة إعلانات سند الرسمية", members: 340, kind: "channel", last: "تحديثات المنظومة والإطلاق الرسمي" }
+        { id: "grp-8801", name: "مجموعة سند الرئيسية", members: 18, maxMembers: 1024, kind: "group", last: "قناة تواصل جماعي مشفرة" },
+        { id: "chn-8802", name: "قناة إعلانات سند الرسمية", members: 340, maxMembers: 100000, kind: "channel", last: "تحديثات المنظومة والإطلاق الرسمي" }
       ],
       statuses: [
         { id: "st-1", owner: "Sanad", text: "نفق التشفير E2EE نشط — Sanad جاهزة", time: "الآن" }
@@ -426,7 +439,7 @@
       callLogs: [],
       pendingQueue: [],
       rooms: [
-        { code: "ROOM-8801", secret: "8801", unlocked: true, name: "غرفة العمليات المغلقة 8801" }
+        { code: "ROOM-8801", secret: "8801", unlocked: true, maxMembers: 64, name: "غرفة العمليات المغلقة 8801" }
       ],
       activeRoom: "ROOM-8801",
       aiDraft: "",
@@ -438,7 +451,7 @@
       radioOn: false,
       pinCode: "",
       priv: { online: true, typing: true, seen: true, groupsInvite: "invite", passcode: false, hideChats: false, blocked: [] },
-      notif: { chats: true, groups: true, sounds: true, receipts: true, msgSound: true, msgVib: true, msgBanner: true, grpSound: true, grpVib: true, grpBanner: true, callSound: true, callVib: true, callBanner: true, ringtone: "نغمة سند الافتراضية" },
+      notif: { chats: true, groups: true, sounds: true, receipts: true, msgSound: true, msgVib: true, msgBanner: true },
       data: { mobileAuto: "إيقاف", wifiAuto: "إيقاف", retention: "للأبد", storageUsed: "12.4 MB" },
       textSize: 15,
       lang: "ar",
@@ -452,7 +465,7 @@
     const radioAudio = new Audio("https://my-server-t0s5.onrender.com/radio/track-01.mp3");
     radioAudio.loop = true;
 
-    const clean = (v) => String(v || "").replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[^\d]/g, "");
+    const clean = (v) => String(v || "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[^\d]/g, "");
     const valid88 = (v) => /^88\d{4,12}$/.test(clean(v));
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const js = (v) => "'" + String(v ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
@@ -467,7 +480,8 @@
     function save() {
       try {
         localStorage.setItem(KEY, JSON.stringify({
-          myNum: S.myNum, holderName: S.holderName, holderEmail: S.holderEmail, holderBio: S.holderBio,
+          myNum: S.myNum, myNumbers: S.myNumbers, holderName: S.holderName, holderCountry: S.holderCountry,
+          holderEmail: S.holderEmail, holderBio: S.holderBio, verifyChannel: S.verifyChannel, selectedTier: S.selectedTier,
           plan: S.plan, billingCycle: S.billingCycle, contacts: S.contacts, groups: S.groups,
           statuses: S.statuses.slice(-20), messages: S.messages.slice(-300), callLogs: S.callLogs.slice(-80),
           pendingQueue: S.pendingQueue.slice(-100), rooms: S.rooms, activeRoom: S.activeRoom,
@@ -480,9 +494,9 @@
     function load() {
       try {
         const d = JSON.parse(localStorage.getItem(KEY) || "null");
-        if (d) {
-          Object.assign(S, d);
-          if (!S.holderName || /عسيد|عبد الله/i.test(S.holderName)) S.holderName = "Sanad Account";
+        if (d) Object.assign(S, d);
+        if (S.myNum && !S.myNumbers.some(x => x.code === S.myNum)) {
+          S.myNumbers.unshift({ code: S.myNum, tier: S.selectedTier || "881", label: S.plan || "Sanad" });
         }
       } catch (_) {}
       applyAppearance();
@@ -522,7 +536,7 @@
       const c = String(code || "");
       const cl = clean(c);
       if (!c) return "Sanad";
-      if (cl && cl === clean(S.myNum)) return "رقمي · " + cl;
+      if (cl && S.myNumbers.some(x => clean(x.code) === cl)) return "رقمي · " + cl;
       const g = S.groups.find(x => x.id === c);
       if (g) return g.name;
       const r = S.rooms.find(x => x.code === c);
@@ -587,24 +601,50 @@
     }
 
     async function sendOtp() {
-      const email = (S.holderEmail || "").trim();
-      if (!email || !email.includes("@")) return toast("أدخل بريداً إلكترونياً صحيحاً لإرسال رمز التحقق");
+      const channel = S.verifyChannel || "email";
+      const target = (S.holderEmail || "").trim();
+      if (channel === "email" && (!target || !target.includes("@"))) {
+        return toast("أدخل بريداً إلكترونياً صحيحاً أو غيّر قناة التحقق");
+      }
       const code = String(Math.floor(1000 + Math.random() * 9000));
       S.otpCode = code; S.otpSent = true;
-      await apiPost("/api/auth/otp", { email, code, platform: "Sanad" }, false);
+      await apiPost("/api/auth/otp", { email: target || "sanad-verify@local", channel, country: S.holderCountry, code, platform: "Sanad" }, false);
       render();
-      toast("تم إرسال رمز التحقق (OTP): " + code);
+      toast(`تم إرسال رمز التحقق (${channel.toUpperCase()}): ${code}`);
     }
 
     async function issueNumber(prefix, label, otpInput) {
+      const name = (S.holderName || "").trim();
+      if (!name || name === "الاسم + الأب + الجد + اللقب") {
+        return toast("أدخل الاسم الرباعي واللقب في الخانة الأولى");
+      }
       if (S.otpSent && S.otpCode && String(otpInput || "").trim() !== S.otpCode) {
         return toast("رمز التحقق (4 أرقام) غير مطابق");
       }
       const code = prefix + String(Math.floor(1000 + Math.random() * 9000));
-      S.myNum = code; S.plan = label; S.otpSent = false;
-      await apiPost("/api/contacts/upsert", { sanadCode: code, name: S.holderName || "Sanad Account", email: S.holderEmail, plan: label, source: "sanad_card_gen" }, true);
+      S.selectedTier = prefix;
+      S.myNum = code;
+      S.plan = label;
+      S.otpSent = false;
+      if (!S.myNumbers.some(x => x.code === code)) {
+        S.myNumbers.unshift({ code, tier: prefix, label, country: S.holderCountry });
+      }
+      await apiPost("/api/contacts/upsert", {
+        sanadCode: code, name, country: S.holderCountry, email: S.holderEmail,
+        channel: S.verifyChannel, plan: label, source: "sanad_tree_gen"
+      }, true);
       save(); regWs(); render();
       toast("تم إصدار وتفعيل رقم Sanad: " + code);
+    }
+
+    function switchActiveNumber(code) {
+      const item = S.myNumbers.find(x => x.code === code);
+      if (!item) return;
+      S.myNum = item.code;
+      S.plan = item.label || S.plan;
+      S.selectedTier = item.tier || S.selectedTier;
+      save(); regWs(); render();
+      toast("تم التبديل إلى الرقم: " + code);
     }
 
     async function saveContact(nameVal, numVal) {
@@ -624,7 +664,11 @@
       const name = (document.getElementById("gcName")?.value || "").trim();
       if (!name) return toast("أدخل اسماً للمجموعة أو القناة");
       const id = (kind === "channel" ? "chn-" : "grp-") + Math.floor(1000 + Math.random() * 9000);
-      S.groups.unshift({ id, name, members: 1, kind, last: kind === "channel" ? "قناة رسمية جديدة" : "مجموعة مشفرة جديدة" });
+      S.groups.unshift({
+        id, name, members: 1,
+        maxMembers: kind === "channel" ? 100000 : 1024,
+        kind, last: kind === "channel" ? "قناة رسمية جديدة" : "مجموعة مشفرة جديدة"
+      });
       S.peerNum = id; S.tab = "chats"; S.chatView = "thread";
       save(); render();
       toast("تم إنشاء " + name);
@@ -634,7 +678,7 @@
       const code = (document.getElementById("rmCode")?.value || "").trim().toUpperCase();
       if (!code) return toast("أدخل رمز الغرفة المغلقة");
       if (!S.rooms.some(r => r.code === code)) {
-        S.rooms.unshift({ code, secret: "8801", unlocked: true, name: "غرفة مغلقة · " + code });
+        S.rooms.unshift({ code, secret: "8801", unlocked: true, maxMembers: 64, name: "غرفة مغلقة · " + code });
       }
       S.activeRoom = code; S.peerNum = code; S.tab = "chats"; S.chatView = "thread";
       save(); render();
@@ -644,7 +688,7 @@
     function exportVcf(code) {
       const c = clean(code || S.myNum);
       if (!c) return toast("فعّل رقم Sanad أولاً");
-      const vcf = ["BEGIN:VCARD","VERSION:3.0",`FN:${contactName(c)}`,`TEL;TYPE=CELL:${c}`,"END:VCARD"].join("\r\n");
+      const vcf = ["BEGIN:VCARD","VERSION:3.0",`FN:${S.holderName || contactName(c)}`,`TEL;TYPE=CELL:${c}`,"END:VCARD"].join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([vcf], { type: "text/vcard" }));
       a.download = `Sanad_${c}.vcf`; a.click();
@@ -877,12 +921,11 @@
       const r = document.getElementById("hdrRight");
       if (S.tab === "settings" && S.setPage !== "root") {
         const titles = {
-          premium: "Sanad Tiers والفئات الخمس", tunnel: "نفق الأمان E2EE / VPN", invite: "دعوة الأصدقاء",
+          premium: "توليد الأرقام والفئات", tunnel: "نفق الأمان E2EE / VPN", invite: "دعوة الأصدقاء",
           secret: "الرسائل الشخصية والغرف المغلقة", chats: "إدارة الدردشات والمجموعات", privacy: "الخصوصية والأمان",
           notif: "الإخطارات والأصداء", data: "مخزن البيانات والتخزين", text: "حجم النص",
           lang: "لغات Sanad", theme: "المظهر", lowbw: "عرض النطاق الترددي المنخفض",
-          faq: "الأسئلة الشائعة", policy: "سياسة الخصوصية", terms: "شروط الاستخدام",
-          guide: "دليل استخدام Sanad", proGuide: "الميزات المتقدمة", transfer: "نقل البيانات إلى جهاز جديد"
+          edge: "تميز Sanad مقارنة بالمنافسين", transfer: "نقل البيانات إلى جهاز جديد"
         };
         t.textContent = titles[S.setPage] || "الإعدادات";
         r.innerHTML = `<button type="button" class="icon-btn" onclick="S.setPage='root';render();">${CHEV_OPEN_SVG}</button>`;
@@ -914,36 +957,60 @@
       ).join("");
     }
 
+    function renderAccountTree() {
+      const numsHtml = S.myNumbers.length
+        ? S.myNumbers.map(n => {
+            const active = n.code === S.myNum;
+            return `<div class="num-chip ${active ? "active" : ""}">
+              <div>
+                <strong>${esc(n.code)}</strong>
+                <div class="muted">${esc(n.label || "")} ${n.country ? "· " + esc(n.country) : ""}</div>
+              </div>
+              <div class="row">
+                ${active ? `<span class="pill">النشط</span>` : `<button type="button" class="btn pri mini" onclick="switchActiveNumber('${esc(n.code)}')">تبديل</button>`}
+                <button type="button" class="btn sec mini" onclick="exportVcf('${esc(n.code)}')">VCF</button>
+              </div>
+            </div>`;
+          }).join("")
+        : `<div class="muted">لا توجد أرقام مفعلة بعد. افتح «توليد الأرقام والفئات» لإصدار أول رقم.</div>`;
+
+      return `
+        <div class="group-box">
+          ${rowHtml("🌳", "حسابي (شجرة الأرقام والهوية)", `${S.holderName} · ${S.holderCountry}`, S.accountTreeOpen ? CHEV_OPEN_SVG : CHEV_SVG, "S.accountTreeOpen=!S.accountTreeOpen;save();render();")}
+          ${S.accountTreeOpen ? `<div class="tree-panel">
+            <div class="row" style="justify-content:space-between;">
+              <span class="muted">أرقامك المسجلة (${S.myNumbers.length}) — بدّل بحرية</span>
+              <button type="button" class="btn pri mini" onclick="S.setPage='premium';render();">+ رقم جديد</button>
+            </div>
+            ${numsHtml}
+          </div>` : ""}
+        </div>
+      `;
+    }
+
     function renderSettings() {
       const p = S.setPage;
       if (p === "root") {
         return `
+          ${renderAccountTree()}
           <div class="group-box">
-            ${rowHtml("📞", "رقمك الخاص في Sanad", S.myNum || "غير مفعّل بعد", `<button type="button" class="icon-btn" onclick="event.stopPropagation();navigator.clipboard?.writeText(S.myNum||'');toast('تم نسخ الرقم');">⧉</button><button type="button" class="icon-btn" onclick="event.stopPropagation();exportVcf(S.myNum)">↗</button>`, "S.setPage='premium';render();")}
-            ${rowHtml("👤", S.holderName || "Sanad Account", S.holderBio, `<span class="pill">${esc(S.plan)}</span>`, "S.setPage='premium';render();")}
-          </div>
-          <div class="group-box">
-            ${rowHtml("⭐", "فئات أرقام Sanad (5 Tiers)", S.plan, CHEV_SVG, "S.setPage='premium';render();")}
+            ${rowHtml("⭐", "توليد الأرقام والفئات (5 Tiers)", `${S.plan} · ${S.myNum || "غير مفعّل"}`, CHEV_SVG, "S.setPage='premium';render();")}
             ${rowHtml("🛡", "نفق VPN / E2EE", "توجيه مشفر ومزامنة فورية", CHEV_SVG, "S.setPage='tunnel';render();")}
+            ${rowHtml("🚀", "تميز Sanad مقارنة بالمنافسين", "شجرة تحكم، تعدد أرقام، غرف مغلقة", CHEV_SVG, "S.setPage='edge';render();")}
           </div>
           <div class="group-box">
             ${rowHtml("👥", "دعوة الأصدقاء", "مشاركة رابط الانضمام أو بطاقة VCF", CHEV_SVG, "S.setPage='invite';render();")}
-            ${rowHtml("✉", "رسائل شخصية والغرف المغلقة", "المراسلات الذاتية والغرف المشفرة", CHEV_SVG, "S.setPage='secret';render();")}
-            ${rowHtml("💬", "الدردشات", "المجموعات، القنوات، والحالات", CHEV_SVG, "S.setPage='chats';render();")}
-            ${rowHtml("🔒", "الخصوصية", "الحالة، المجموعات، الحظر، القفل، إلغاء الحساب", CHEV_SVG, "S.setPage='privacy';render();")}
+            ${rowHtml("✉", "رسائل شخصية والغرف المغلقة", "الحد العلمي 16–64 عضو للغرفة", CHEV_SVG, "S.setPage='secret';render();")}
+            ${rowHtml("💬", "الدردشات", "مجموعات (حتى 1024) وقنوات وبث", CHEV_SVG, "S.setPage='chats';render();")}
+            ${rowHtml("🔒", "الخصوصية", "الحالة، المجموعات، الحظر، القفل", CHEV_SVG, "S.setPage='privacy';render();")}
             ${rowHtml("🔔", "الإخطارات", "الدردشات، المجموعات، وأصداء التنبيه", CHEV_SVG, "S.setPage='notif';render();")}
             ${rowHtml("🗄", "مخزن البيانات", S.data.storageUsed, CHEV_SVG, "S.setPage='data';render();")}
             ${rowHtml("Aa", "حجم النص", S.textSize + " px", CHEV_SVG, "S.setPage='text';render();")}
-            ${rowHtml("🌐", "لغات Sanad", (LANGUAGES.find(l=>l[0]===S.lang)?.[1] || "العربية") + ` (${LANGUAGES.length})`, CHEV_SVG, "S.setPage='lang';render();")}
+            ${rowHtml("🌐", "لغات Sanad", (LANGUAGES.find(l=>l[0]===S.lang)?.[1] || "العربية"), CHEV_SVG, "S.setPage='lang';render();")}
             ${rowHtml("🎨", "المظهر", S.theme.mode === "dark" ? "الوضع الليلي" : "كلاسيكي", CHEV_SVG, "S.setPage='theme';render();")}
             ${rowHtml("📶", "عرض النطاق الترددي المنخفض", S.lowBw.mobile || S.lowBw.wifi ? "مفعّل" : "إيقاف", CHEV_SVG, "S.setPage='lowbw';render();")}
           </div>
           <div class="group-box">
-            ${rowHtml("❓", "الأسئلة الشائعة", "إجابات رسمية حول Sanad", CHEV_SVG, "S.setPage='faq';render();")}
-            ${rowHtml("📜", "سياسة الخصوصية", "حماية البيانات والتشفير من الطرف إلى الطرف", CHEV_SVG, "S.setPage='policy';render();")}
-            ${rowHtml("📄", "شروط الاستخدام", "الضوابط واللوائح الرسمية لاستخدام Sanad", CHEV_SVG, "S.setPage='terms';render();")}
-            ${rowHtml("ℹ", "دليل استخدام Sanad", "التفعيل، المراسلة، والمكالمات", CHEV_SVG, "S.setPage='guide';render();")}
-            ${rowHtml("★", "الميزات المتقدمة", "الفئات الخمس، الملفات بالحجم الأصلي، البث", CHEV_SVG, "S.setPage='proGuide';render();")}
             ${rowHtml("🔄", "نقل البيانات إلى جهاز جديد", "تصدير / استيراد ملف JSON كامل", CHEV_SVG, "S.setPage='transfer';render();")}
             ${rowHtml("⚡", "تحديث النظام", S.updateStatus, `<button type="button" class="btn pri mini" onclick="event.stopPropagation();checkUpdates();">فحص</button>`, "checkUpdates()")}
           </div>
@@ -960,27 +1027,57 @@
       }
 
       if (p === "premium") {
+        const chosen = TIERS.find(t => t.prefix === S.selectedTier) || TIERS[4];
         return `
           <div class="group-box"><div class="group-pad">
-            <strong>تفعيل وتوليد أرقام Sanad (5 فئات رسمية)</strong>
-            <div class="muted">احصل على رقمك الرقمي الخاص والمربوط بالبريد الإلكتروني مع تحقق OTP من 4 أرقام.</div>
+            <strong>توليد رقم Sanad — الفئة المحددة: ${esc(chosen.title)}</strong>
+            <div class="sec-lbl">الخانة الأولى: الاسم الرباعي واللقب</div>
+            <input class="inp" value="${esc(S.holderName)}" placeholder="الاسم + الأب + الجد + اللقب" oninput="S.holderName=this.value;save();" />
+
+            <div class="sec-lbl">الخانة الثانية: البلد ووسيلة التحقق</div>
             <div class="grid2">
-              <button type="button" class="btn ${S.billingCycle==='yearly'?'pri':'sec'}" onclick="S.billingCycle='yearly';render();">سنوي (توفير 30%)</button>
-              <button type="button" class="btn ${S.billingCycle==='monthly'?'pri':'sec'}" onclick="S.billingCycle='monthly';render();">شهري</button>
+              <select class="inp" onchange="S.holderCountry=this.value;save();">
+                ${["اليمن","السعودية","الإمارات","مصر","عُمان","قطر","الأردن","دولي"].map(c => `<option ${S.holderCountry===c?"selected":""}>${c}</option>`).join("")}
+              </select>
+              <select class="inp" onchange="S.verifyChannel=this.value;save();">
+                <option value="email" ${S.verifyChannel==="email"?"selected":""}>إيميل + OTP</option>
+                <option value="sms" ${S.verifyChannel==="sms"?"selected":""}>رسالة SMS من السيرفر</option>
+                <option value="call" ${S.verifyChannel==="call"?"selected":""}>اتصال تحقق</option>
+                <option value="social" ${S.verifyChannel==="social"?"selected":""}>تواصل اجتماعي</option>
+              </select>
             </div>
-            <input class="inp" value="${esc(S.holderName)}" placeholder="الاسم الظاهر في البطاقة" oninput="S.holderName=this.value;save();" />
-            <input class="inp" value="${esc(S.holderBio)}" placeholder="النبذة التعريفية" oninput="S.holderBio=this.value;save();" />
-            <input class="inp" type="email" placeholder="البريد الإلكتروني لإرسال رمز التحقق OTP" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;save();" />
+            <input class="inp" type="email" placeholder="البريد الإلكتروني أو معرّف التحقق" value="${esc(S.holderEmail)}" oninput="S.holderEmail=this.value;save();" />
             <div class="row">
-              <button type="button" class="btn sec" onclick="sendOtp()">إرسال OTP</button>
+              <button type="button" class="btn sec" onclick="sendOtp()">إرسال رمز التحقق</button>
               <input id="otpInp" class="inp" placeholder="4 Digits" style="max-width:130px;" />
             </div>
+
+            <div class="sec-lbl">اختر الفئة التجارية المطلوبة (محددة بوضوح)</div>
             ${TIERS.map(t => `
-              <div class="tier-card ${t.cls}" onclick="issueNumber('${t.prefix}','${t.title}',document.getElementById('otpInp')?.value)">
-                <div><strong>${t.icon} ${t.title}</strong><div class="muted" style="color:inherit;opacity:.85;">${t.desc}</div></div>
-                <span class="pill">توليد</span>
+              <div class="tier-card ${t.cls} ${S.selectedTier===t.prefix?"selected":""}" onclick="S.selectedTier='${t.prefix}';render();">
+                <div>
+                  <strong>${t.icon} ${t.title} · <span class="pill">${t.price}</span></strong>
+                  <div class="muted" style="color:inherit;opacity:.88;">${t.desc}</div>
+                </div>
+                <span class="pill">${S.selectedTier===t.prefix?"محددة":"اختيار"}</span>
               </div>
             `).join("")}
+
+            <button type="button" class="btn pri" onclick="issueNumber('${chosen.prefix}','${chosen.title}',document.getElementById('otpInp')?.value)">
+              توليد وتفعيل رقم ${chosen.prefix} الآن
+            </button>
+          </div></div>
+        `;
+      }
+
+      if (p === "edge") {
+        return `
+          <div class="group-box"><div class="group-pad">
+            <strong>لماذا تتميز منظومة Sanad عن المنافسين؟</strong>
+            <div class="muted">1. شجرة حساب متعددة الأرقام: تبديل فوري بين أرقامك دون فقدان السجل.</div>
+            <div class="muted">2. تسعير هرمي واقعي: تدرّج واضح بين التأسيسية والمؤسسية والسيادية.</div>
+            <div class="muted">3. حدود علمية للفئات: مجموعات 1024، قنوات بث واسعة، وغرف مغلقة 64 عضو.</div>
+            <div class="muted">4. تشفير محلي E2EE + طابور مزامنة تلقائي لبيئات الشبكات المتذبذبة.</div>
           </div></div>
         `;
       }
@@ -988,93 +1085,40 @@
       if (p === "tunnel") {
         return `<div class="group-box"><div class="group-pad"><strong>نفق الأمان E2EE / VPN — Sanad</strong><div class="muted">تشفير AES-GCM محلياً قبل الإرسال مع مزامنة آمنة للطابور (${S.pendingQueue.length}) رسالة.</div><button type="button" class="btn pri" onclick="flushQueue();toast('تمت مزامنة الطابور');">مزامنة الآن</button></div></div>`;
       }
-
       if (p === "invite") {
         return `<div class="group-box"><div class="group-pad"><strong>دعوة الأصدقاء إلى Sanad</strong><div class="muted">شارك رقمك (${esc(S.myNum || "غير مفعّل")}) عبر بطاقة VCF أو رابط الدعوة.</div><button type="button" class="btn pri" onclick="exportVcf(S.myNum)">مشاركة بطاقة VCF</button><button type="button" class="btn sec" onclick="navigator.clipboard?.writeText(location.origin+'/?sanad='+encodeURIComponent(S.myNum||''));toast('تم نسخ رابط الدعوة');">نسخ رابط الدعوة</button></div></div>`;
       }
-
       if (p === "secret") {
-        return `<div class="group-box"><div class="group-pad"><strong>الغرف المغلقة والرسائل الشخصية</strong><div class="row"><input id="rmCode" class="inp" value="${esc(S.activeRoom)}" placeholder="ROOM-8801" style="flex:1;" /><button type="button" class="btn pri" onclick="createClosedRoom()">فتح / إنشاء</button></div>${S.rooms.map(r => rowHtml("🔐", r.name || r.code, "رمز الغرفة: " + r.code, r.code===S.activeRoom?"نشطة":"دخول", `openChat('${esc(r.code)}')`)).join("")}</div></div>`;
+        return `<div class="group-box"><div class="group-pad"><strong>الغرف المغلقة (الحد العلمي: 64 عضو)</strong><div class="row"><input id="rmCode" class="inp" value="${esc(S.activeRoom)}" placeholder="ROOM-8801" style="flex:1;" /><button type="button" class="btn pri" onclick="createClosedRoom()">فتح / إنشاء</button></div>${S.rooms.map(r => rowHtml("🔐", r.name || r.code, "رمز الغرفة: " + r.code, r.code===S.activeRoom?"نشطة":"دخول", `openChat('${esc(r.code)}')`)).join("")}</div></div>`;
       }
-
       if (p === "chats") {
-        return `<div class="group-box"><div class="group-pad"><strong>إدارة الدردشات، المجموعات، القنوات والحالات</strong><div class="row"><input id="stInp" class="inp" placeholder="اكتب حالة جديدة..." style="flex:1;" /><button type="button" class="btn pri" onclick="const v=document.getElementById('stInp').value.trim();if(v){S.statuses.unshift({id:'st_'+Date.now(),owner:S.holderName||'Sanad',text:v,time:nowTime()});document.getElementById('stInp').value='';save();render();toast('تم نشر الحالة');}">نشر حالة</button></div><div class="row"><input id="gcName" class="inp" placeholder="اسم المجموعة أو القناة" style="flex:1;" /><button type="button" class="btn sec" onclick="createGroupOrChannel('group')">+ مجموعة</button><button type="button" class="btn sec" onclick="createGroupOrChannel('channel')">+ قناة</button></div><button type="button" class="btn danger" onclick="S.messages=[];save();render();toast('تم مسح سجل المحادثات');">مسح سجل الدردشات المحلي</button></div></div>`;
+        return `<div class="group-box"><div class="group-pad"><strong>إدارة الدردشات، المجموعات (1024)، القنوات والحالات</strong><div class="row"><input id="stInp" class="inp" placeholder="اكتب حالة جديدة..." style="flex:1;" /><button type="button" class="btn pri" onclick="const v=document.getElementById('stInp').value.trim();if(v){S.statuses.unshift({id:'st_'+Date.now(),owner:S.holderName||'Sanad',text:v,time:nowTime()});document.getElementById('stInp').value='';save();render();toast('تم نشر الحالة');}">نشر حالة</button></div><div class="row"><input id="gcName" class="inp" placeholder="اسم المجموعة أو القناة" style="flex:1;" /><button type="button" class="btn sec" onclick="createGroupOrChannel('group')">+ مجموعة</button><button type="button" class="btn sec" onclick="createGroupOrChannel('channel')">+ قناة</button></div><button type="button" class="btn danger" onclick="S.messages=[];save();render();toast('تم مسح سجل الدردشات المحلي');">مسح سجل الدردشات المحلي</button></div></div>`;
       }
-
       if (p === "privacy") {
-        return `
-          <div class="group-box">
-            ${rowHtml("🟢", "إظهار حالتي أنني متصل", "السماح للآخرين بمعرفة توفرك", toggleHtml(S.priv.online, "sw(S.priv,'online')"), "")}
-            ${rowHtml("✍", "إظهار حالة «أنا أكتب»", "مؤشر الكتابة أثناء الإرسال", toggleHtml(S.priv.typing, "sw(S.priv,'typing')"), "")}
-            ${rowHtml("👁", "إظهار حالة «تمت مشاهدتها»", "إشعار قراءة الرسائل", toggleHtml(S.priv.seen, "sw(S.priv,'seen')"), "")}
-            ${rowHtml("👥", "المجموعات", S.priv.groupsInvite === "invite" ? "بدعوة فقط" : "الجميع", CHEV_SVG, "S.priv.groupsInvite=S.priv.groupsInvite==='invite'?'everyone':'invite';save();render();")}
-            ${rowHtml("🔐", "قفل رمز المرور", S.pinCode ? "مفعّل" : "غير مفعّل", toggleHtml(S.priv.passcode, "sw(S.priv,'passcode')"), "")}
-            ${rowHtml("🙈", "إخفاء المحادثة", "إخفاء المحادثات الحساسة", toggleHtml(S.priv.hideChats, "sw(S.priv,'hideChats')"), "")}
-          </div>
-          <div class="group-box"><div class="group-pad">
-            <strong>تعيين رمز مرور التطبيق</strong>
-            <div class="row"><input id="pinSet" class="inp" type="password" value="${esc(S.pinCode)}" placeholder="Passcode" style="flex:1;" /><button type="button" class="btn pri" onclick="S.pinCode=document.getElementById('pinSet').value.trim();S.priv.passcode=!!S.pinCode;save();toast('تم حفظ رمز المرور');">حفظ</button></div>
-            <strong>قائمة المحظورين (${S.priv.blocked.length})</strong>
-            <div class="row"><input id="blkInp" class="inp" placeholder="أدخل رقم 88 للحظر" style="flex:1;" /><button type="button" class="btn danger" onclick="const b=clean(document.getElementById('blkInp').value);if(b&&!S.priv.blocked.includes(b)){S.priv.blocked.push(b);save();render();}">حظر</button></div>
-            ${S.priv.blocked.map(b => `<div class="row" style="justify-content:space-between;"><span>${esc(b)}</span><button type="button" class="btn sec mini" onclick="S.priv.blocked=S.priv.blocked.filter(x=>x!==${js(b)});save();render();">فك الحظر</button></div>`).join("")}
-            <button type="button" class="btn danger" onclick="localStorage.removeItem(KEY);location.reload();">إلغاء الحساب وحذف البيانات المحلية</button>
-          </div></div>
-        `;
+        return `<div class="group-box">${rowHtml("🟢", "إظهار حالتي أنني متصل", "", toggleHtml(S.priv.online, "sw(S.priv,'online')"), "")}${rowHtml("✍", "إظهار حالة «أنا أكتب»", "", toggleHtml(S.priv.typing, "sw(S.priv,'typing')"), "")}${rowHtml("👁", "إظهار حالة «تمت مشاهدتها»", "", toggleHtml(S.priv.seen, "sw(S.priv,'seen')"), "")}${rowHtml("🔐", "قفل رمز المرور", S.pinCode ? "مفعّل" : "غير مفعّل", toggleHtml(S.priv.passcode, "sw(S.priv,'passcode')"), "")}</div>`;
       }
-
       if (p === "notif") {
-        return `
-          <div class="sec-lbl">الإخطارات</div>
-          <div class="group-box">
-            ${rowHtml("💬", "الدردشات", "", toggleHtml(S.notif.chats, "sw(S.notif,'chats')"), "")}
-            ${rowHtml("👥", "المجموعات", "", toggleHtml(S.notif.groups, "sw(S.notif,'groups')"), "")}
-            ${rowHtml("🔊", "أصوات الدردشة", "", toggleHtml(S.notif.sounds, "sw(S.notif,'sounds')"), "")}
-            ${rowHtml("✔", "إظهار المشاهدات", "", toggleHtml(S.notif.receipts, "sw(S.notif,'receipts')"), "")}
-          </div>
-          <div class="sec-lbl">أصداء الرسائل والمجموعات</div>
-          <div class="group-box">
-            ${rowHtml("🔔", "أصوات التطبيق", "", toggleHtml(S.notif.msgSound, "sw(S.notif,'msgSound')"), "")}
-            ${rowHtml("📳", "الاهتزاز في التطبيق", "", toggleHtml(S.notif.msgVib, "sw(S.notif,'msgVib')"), "")}
-            ${rowHtml("🪧", "شعارات التطبيق", "", toggleHtml(S.notif.msgBanner, "sw(S.notif,'msgBanner')"), "")}
-          </div>
-        `;
+        return `<div class="group-box">${rowHtml("💬", "الدردشات", "", toggleHtml(S.notif.chats, "sw(S.notif,'chats')"), "")}${rowHtml("👥", "المجموعات", "", toggleHtml(S.notif.groups, "sw(S.notif,'groups')"), "")}${rowHtml("🔊", "أصوات الدردشة", "", toggleHtml(S.notif.sounds, "sw(S.notif,'sounds')"), "")}</div>`;
       }
-
       if (p === "data") {
-        return `<div class="group-box">${rowHtml("📱", "عبر بيانات الجوال", S.data.mobileAuto, CHEV_SVG, `S.data.mobileAuto=S.data.mobileAuto==='إيقاف'?'صور فقط':'إيقاف';save();render();`)}${rowHtml("📶", "عبر Wi-Fi", S.data.wifiAuto, CHEV_SVG, `S.data.wifiAuto=S.data.wifiAuto==='إيقاف'?'الكل':'إيقاف';save();render();`)}${rowHtml("💾", "استخدام التخزين", S.data.storageUsed, "", "")}</div>`;
+        return `<div class="group-box">${rowHtml("📱", "عبر بيانات الجوال", S.data.mobileAuto, CHEV_SVG, `S.data.mobileAuto=S.data.mobileAuto==='إيقاف'?'صور فقط':'إيقاف';save();render();`)}${rowHtml("💾", "استخدام التخزين", S.data.storageUsed, "", "")}</div>`;
       }
-
       if (p === "text") {
-        return `<div class="group-box"><div class="group-pad"><strong>حجم الخط: ${S.textSize} px</strong><input type="range" min="13" max="21" value="${S.textSize}" oninput="S.textSize=Number(this.value);applyAppearance();save();render();" /><div class="bubble" style="background:var(--surface-2);">معاينة رسمية لنص الرسائل في Sanad.</div></div></div>`;
+        return `<div class="group-box"><div class="group-pad"><strong>حجم الخط: ${S.textSize} px</strong><input type="range" min="13" max="21" value="${S.textSize}" oninput="S.textSize=Number(this.value);applyAppearance();save();render();" /></div></div>`;
       }
-
       if (p === "lang") {
-        const q = (S.langSearch || "").trim().toLowerCase();
-        const filtered = LANGUAGES.filter(([code, name, tag]) => !q || name.toLowerCase().includes(q) || code.includes(q) || tag.toLowerCase().includes(q));
-        return `<div class="group-box"><div class="group-pad"><input class="inp" placeholder="بحث عن لغة..." value="${esc(S.langSearch)}" oninput="S.langSearch=this.value;render();" /></div>${filtered.map(([code, name, tag]) => rowHtml("🌐", name, tag, S.lang===code?"✓":"", `S.lang='${code}';applyAppearance();save();render();toast('تم تغيير اللغة إلى ${name}');`)).join("")}</div>`;
+        return `<div class="group-box">${LANGUAGES.map(([code, name, tag]) => rowHtml("🌐", name, tag, S.lang===code?"✓":"", `S.lang='${code}';applyAppearance();save();render();`)).join("")}</div>`;
       }
-
       if (p === "theme") {
-        return `<div class="group-box">${rowHtml("🖼", "ورق الجدران", S.theme.wallpaper, CHEV_SVG, `const w=['default','grid','ocean'];S.theme.wallpaper=w[(w.indexOf(S.theme.wallpaper)+1)%w.length];applyAppearance();save();render();`)}${rowHtml("⚙", "استخدام لون النظام", "", toggleHtml(S.theme.followSystem, "S.theme.followSystem=!S.theme.followSystem;applyAppearance();save();render();"), "")}${rowHtml("☀", "كلاسيكي (نهاري)", "", S.theme.mode==="light"?"✓":"", "S.theme.mode='light';S.theme.followSystem=false;applyAppearance();save();render();")}${rowHtml("🌙", "الوضع الليلي", "", S.theme.mode==="dark"?"✓":"", "S.theme.mode='dark';S.theme.followSystem=false;applyAppearance();save();render();")}</div>`;
+        return `<div class="group-box">${rowHtml("☀", "كلاسيكي (نهاري)", "", S.theme.mode==="light"?"✓":"", "S.theme.mode='light';S.theme.followSystem=false;applyAppearance();save();render();")}${rowHtml("🌙", "الوضع الليلي", "", S.theme.mode==="dark"?"✓":"", "S.theme.mode='dark';S.theme.followSystem=false;applyAppearance();save();render();")}</div>`;
       }
-
       if (p === "lowbw") {
         return `<div class="group-box">${rowHtml("📱", "بيانات الجوال", "تقليل الاستهلاك", toggleHtml(S.lowBw.mobile, "sw(S.lowBw,'mobile')"), "")}${rowHtml("📶", "Wi-Fi", "تقليل الاستهلاك", toggleHtml(S.lowBw.wifi, "sw(S.lowBw,'wifi')"), "")}</div>`;
       }
-
       if (p === "transfer") {
         return `<div class="group-box"><div class="group-pad"><strong>نقل البيانات إلى جهاز جديد</strong><div class="grid2"><button type="button" class="btn pri" onclick="exportBackupJson()">تصدير JSON</button><button type="button" class="btn sec" onclick="document.getElementById('importInp').click()">استيراد JSON</button></div></div></div>`;
       }
-
-      const docs = {
-        faq: ["الأسئلة الشائعة — Sanad", "1. التفعيل: اختر فئة الرقم وأكّد بريدك برمز OTP.\n2. الأمان: تشفير محلي AES-GCM من الطرف إلى الطرف."],
-        policy: ["سياسة الخصوصية — Sanad", "لا تشارك Sanad بيانات المستخدمين أو قوائم الاتصال مع أطراف خارجية."],
-        terms: ["شروط الاستخدام — Sanad", "يُستخدم تطبيق Sanad للتواصل الرقمي الآمن وإدارة المجموعات والقنوات والغرف المغلقة."],
-        guide: ["دليل استخدام Sanad", "فعّل رقمك، أضف جهات الاتصال، وابدأ المراسلة أو المكالمات."],
-        proGuide: ["الميزات المتقدمة", "تشمل الفئات الخمس، الملفات بالحجم الأصلي، الغرف المغلقة، والمكالمات الجماعية."]
-      };
-      const [h, b] = docs[p] || docs.guide;
-      return `<div class="group-box"><div class="group-pad"><strong>${h}</strong><div class="muted" style="white-space:pre-line;line-height:1.85;">${b}</div></div></div>`;
+      return `<div class="group-box"><div class="group-pad"><strong>Sanad</strong></div></div>`;
     }
 
     function render() {
@@ -1101,12 +1145,10 @@
         view.innerHTML = `
           <div class="group-box">
             ${rowHtml("📞", "مكالمة جماعية جديدة", "ابدأ اتصالاً جماعياً", CHEV_SVG, "S.tab='calls';render();")}
-            ${rowHtml("👥", "إنشاء مجموعة", "تواصل جماعي مشفر", CHEV_SVG, "S.tab='settings';S.setPage='chats';render();")}
+            ${rowHtml("👥", "إنشاء مجموعة", "الحد العلمي 1024 عضو", CHEV_SVG, "S.tab='settings';S.setPage='chats';render();")}
             ${rowHtml("📢", "إنشاء قناة رسمية", "بث الإعلانات والتحديثات", CHEV_SVG, "S.tab='settings';S.setPage='chats';render();")}
-            ${rowHtml("🔐", "إنشاء غرفة مغلقة", "غرفة برمز سري مستقل", CHEV_SVG, "S.tab='settings';S.setPage='secret';render();")}
-            ${rowHtml("➕", "إضافة جهة اتصال", "حفظ رقم 88 جديد", CHEV_SVG, "S.tab='contacts';S.addOpen=true;render();")}
+            ${rowHtml("🔐", "إنشاء غرفة مغلقة", "الحد العلمي 64 عضو", CHEV_SVG, "S.tab='settings';S.setPage='secret';render();")}
           </div>
-          <div class="sec-lbl">جهات اتصال Sanad</div>
           <div class="group-box">${S.contacts.length ? S.contacts.map(c => rowHtml(`<span class="avatar">${esc(c.name[0]||"S")}</span>`, c.name, c.code, CHEV_SVG, `openChat('${esc(c.code)}')`)).join("") : `<div class="group-pad muted">لا توجد جهات اتصال بعد.</div>`}</div>
         `;
         return;
@@ -1135,11 +1177,11 @@
         }
         if (S.chatFilter === "all" || S.chatFilter === "groups" || S.chatFilter === "channels") {
           rows += S.groups.filter(g => (S.chatFilter==='groups'?g.kind==='group':S.chatFilter==='channels'?g.kind==='channel':true) && (!q || g.name.toLowerCase().includes(q)))
-            .map(g => rowHtml(`<span class="avatar">${g.kind==='channel'?'📢':'👥'}</span>`, g.name, `${g.members} عضو · ${g.last}`, CHEV_SVG, `openChat('${esc(g.id)}')`)).join("");
+            .map(g => rowHtml(`<span class="avatar">${g.kind==='channel'?'📢':'👥'}</span>`, g.name, `${g.members}/${g.maxMembers||1024} · ${g.last}`, CHEV_SVG, `openChat('${esc(g.id)}')`)).join("");
         }
         if (S.chatFilter === "all" || S.chatFilter === "rooms") {
           rows += S.rooms.filter(r => !q || (r.name||r.code).toLowerCase().includes(q))
-            .map(r => rowHtml(`<span class="avatar">🔐</span>`, r.name || r.code, "غرفة مغلقة · " + r.code, CHEV_SVG, `openChat('${esc(r.code)}')`)).join("");
+            .map(r => rowHtml(`<span class="avatar">🔐</span>`, r.name || r.code, `غرفة مغلقة (حد ${r.maxMembers||64}) · ${r.code}`, CHEV_SVG, `openChat('${esc(r.code)}')`)).join("");
         }
         view.innerHTML = storiesHtml + segHtml + `<div class="group-box">${rows || `<div class="group-pad muted">لا توجد محادثات بعد.</div>`}</div>`;
         return;

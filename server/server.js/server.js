@@ -1,341 +1,226 @@
 const http = require("http");
-const fs = require("fs");
 const path = require("path");
-const crypto = require("crypto");
+const fs = require("fs");
 const express = require("express");
 const cors = require("cors");
 const { WebSocketServer } = require("ws");
 
 const PORT = process.env.PORT || 3000;
-const DB_FILE = path.join(__dirname, "sanad-db.json");
-const PUBLIC_DIR = path.join(__dirname, "public");
-
 const app = express();
-app.use(cors({ origin: "*", methods: ["GET", "POST", "OPTIONS"] }));
-app.use(express.json({ limit: "25mb" }));
 
-// تقديم ملفات الواجهة (ضع index.html داخل مجلد public)
-if (fs.existsSync(PUBLIC_DIR)) {
-  app.use(express.static(PUBLIC_DIR));
+// الإعدادات الأساسية
+app.use(cors());
+app.use(express.json({ limit: "25mb" })); // لدعم الصور والرسائل الصوتية بصيغة Base64
+
+// تخزين مؤقت في الذاكرة (يمكن استبداله لاحقاً بقاعدة بيانات مثل MongoDB أو PostgreSQL)
+const otpStore = new Map();      // { target => { code, channel, expiresAt } }
+const contacts = new Map();      // { sanadCode => contactObj }
+const messages = [];             // سجل الرسائل
+const clients = new Map();       // { sanadId => Set<WebSocket> }
+
+const clean = (v) => String(v || "").replace(/[^\d]/g, "");
+
+// تقديم ملفات الواجهة الأمامية (index.html)
+const publicDir = path.join(__dirname, "public");
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
 }
+app.use(express.static(__dirname));
 
-// قاعدة بيانات محلية خفيفة مع حفظ آمن
-const defaultDb = {
-  contacts: {},
-  messages: [],
-  otps: {},
-  callLogs: []
-};
-
-function loadDb() {
-  try {
-    if (!fs.existsSync(DB_FILE)) {
-      fs.writeFileSync(DB_FILE, JSON.stringify(defaultDb, null, 2), "utf8");
-      return structuredClone(defaultDb);
-    }
-    const parsed = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
-    return { ...structuredClone(defaultDb), ...parsed };
-  } catch {
-    return structuredClone(defaultDb);
-  }
-}
-
-let db = loadDb();
-let saveTimer = null;
-
-function persistDb() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
-    } catch (err) {
-      console.error("DB write error:", err.message);
-    }
-  }, 150);
-}
-
-const cleanCode = (v) => String(v || "").replace(/[^\d]/g, "");
-
-// تتبع الاتصالات النشطة حسب رقم سند
-// Map<sanadId, Set<WebSocket>>
-const clientsBySanad = new Map();
-
-function registerClient(ws, sanadId) {
-  const id = cleanCode(sanadId);
-  if (ws.sanadId && clientsBySanad.has(ws.sanadId)) {
-    clientsBySanad.get(ws.sanadId).delete(ws);
-  }
-  ws.sanadId = id || null;
-  if (id) {
-    if (!clientsBySanad.has(id)) clientsBySanad.set(id, new Set());
-    clientsBySanad.get(id).add(ws);
-  }
-}
-
-function sendToSanad(sanadId, payload) {
-  const id = cleanCode(sanadId);
-  const set = clientsBySanad.get(id);
-  if (!set || !set.size) return false;
-  const raw = JSON.stringify(payload);
-  let delivered = false;
-  for (const client of set) {
-    if (client.readyState === 1) {
-      client.send(raw);
-      delivered = true;
-    }
-  }
-  return delivered;
-}
-
-function broadcastAll(payload, excludeWs = null) {
-  const raw = JSON.stringify(payload);
-  wss.clients.forEach((client) => {
-    if (client !== excludeWs && client.readyState === 1) {
-      client.send(raw);
-    }
-  });
-}
-
-// 1) فحص الصحة والتحديث
-app.get("/api/health", (_req, res) => {
+// --------------------------------------------------
+// 1. فحص حالة السيرفر (تستخدمه دالة checkUpdates)
+// --------------------------------------------------
+app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
-    platform: "Sanad Global",
-    version: "5.5.0",
-    onlineClients: clientsBySanad.size,
+    version: "Sanad 7.0.0",
+    onlineUsers: clients.size,
     timestamp: new Date().toISOString()
   });
 });
 
-// مسار احتياطي لراديو سند لتجنب 404 إذا لم يوجد ملف صوتي
-app.get("/radio/track-01.mp3", (_req, res) => {
-  const localTrack = path.join(PUBLIC_DIR, "radio", "track-01.mp3");
-  if (fs.existsSync(localTrack)) return res.sendFile(localTrack);
+// --------------------------------------------------
+// 2. إرسال رمز التحقق (OTP)
+// --------------------------------------------------
+app.post("/api/auth/otp", (req, res) => {
+  const { channel, target, name, country } = req.body || {};
+  if (!target) {
+    return res.status(400).json({ ok: false, error: "target is required" });
+  }
+
+  // توليد رمز من 6 أرقام
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const expiresAt = Date.now() + 5 * 60 * 1000; // صالح لمدة 5 دقائق
+
+  otpStore.set(String(target).trim(), { code, channel, name, country, expiresAt });
+
+  // يظهر الرمز في سجل السيرفر (Logs) للتجربة، ويمكنك هنا ربط مزود SMS أو البريد الإلكتروني
+  console.log(`[OTP] Channel: ${channel} | Target: ${target} | Code: ${code}`);
+
+  res.json({ ok: true, message: "OTP sent" });
+});
+
+// --------------------------------------------------
+// 3. التحقق من رمز (OTP)
+// --------------------------------------------------
+app.post("/api/auth/otp/verify", (req, res) => {
+  const { target, code } = req.body || {};
+  const record = otpStore.get(String(target || "").trim());
+
+  if (!record) {
+    return res.status(400).json({ ok: false, error: "No OTP requested for this target" });
+  }
+  if (Date.now() > record.expiresAt) {
+    otpStore.delete(String(target).trim());
+    return res.status(400).json({ ok: false, error: "OTP expired" });
+  }
+  if (String(record.code) !== String(code || "").trim()) {
+    return res.status(400).json({ ok: false, error: "Invalid OTP" });
+  }
+
+  otpStore.delete(String(target).trim());
+  res.json({ ok: true, verified: true });
+});
+
+// --------------------------------------------------
+// 4. حفظ / تحديث جهة اتصال أو إصدار بطاقة رقم
+// --------------------------------------------------
+app.post("/api/contacts/upsert", (req, res) => {
+  const body = req.body || {};
+  const code = clean(body.sanadCode);
+  if (!code) {
+    return res.status(400).json({ ok: false, error: "Invalid sanadCode" });
+  }
+
+  const existing = contacts.get(code) || {};
+  const updated = { ...existing, ...body, sanadCode: code, updatedAt: new Date().toISOString() };
+  contacts.set(code, updated);
+
+  res.json({ ok: true, contact: updated });
+});
+
+// --------------------------------------------------
+// 5. إرسال رسالة عبر REST API مع تمريرها عبر WebSocket
+// --------------------------------------------------
+app.post("/api/messages/send", (req, res) => {
+  const msg = req.body || {};
+  if (!msg.id) msg.id = "m_" + Date.now();
+  messages.push(msg);
+  if (messages.length > 2000) messages.shift();
+
+  // إرسال الرسالة فوراً للمستلم إذا كان متصلاً عبر WebSocket
+  const to = clean(msg.recipientPhone || msg.threadId);
+  if (to) {
+    sendToUser(to, {
+      type: "new_message",
+      message: {
+        id: msg.id,
+        from: clean(msg.senderId),
+        to: msg.recipientPhone || msg.threadId,
+        text: msg.text,
+        audioUrl: msg.audioUrl || "",
+        mediaName: msg.attachName || "",
+        silent: !!msg.silent,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      }
+    });
+  }
+
+  res.json({ ok: true, id: msg.id });
+});
+
+// --------------------------------------------------
+// 6. مساعد Sanad الذكي
+// --------------------------------------------------
+app.post("/api/ai/chat", (req, res) => {
+  const { prompt } = req.body || {};
+  const text = String(prompt || "").trim();
+
+  // رد افتراضي ذكي (يمكنك ربطه لاحقاً بـ Gemini API)
+  const reply = text
+    ? `تم استلام طلبك بنجاح ضمن مساعد Sanad الذكي:\n\n"${text}"\n\nيمكنك ربط هذا المسار بمفتاح Gemini API لتوليد ردود وصياغات متقدمة.`
+    : "أهلاً بك في مساعد Sanad الذكي. كيف يمكنني مساعدتك اليوم؟";
+
+  res.json({ ok: true, reply });
+});
+
+// مسار افتراضي للراديو إذا لم يتوفر ملف صوتي
+app.get("/radio/track-01.mp3", (req, res) => {
   res.status(204).end();
 });
 
-// 2) إرسال / التحقق من رمز OTP
-app.post("/api/auth/otp", (req, res) => {
-  const email = String(req.body?.email || "").trim().toLowerCase();
-  const code = String(req.body?.code || "").trim();
-  if (!email || !email.includes("@")) {
-    return res.status(400).json({ ok: false, error: "Invalid email" });
-  }
-
-  const finalCode = code || String(Math.floor(1000 + Math.random() * 9000));
-  db.otps[email] = {
-    code: finalCode,
-    expiresAt: Date.now() + 10 * 60 * 1000
-  };
-  persistDb();
-
-  // في الإنتاج: اربط مزود بريد (SMTP / Resend) هنا
-  return res.json({
-    ok: true,
-    sent: true,
-    expiresInSeconds: 600
-  });
-});
-
-// 3) حفظ / تحديث جهة اتصال أو رقم سند
-app.post("/api/contacts/upsert", (req, res) => {
-  const sanadCode = cleanCode(req.body?.sanadCode);
-  if (!sanadCode) {
-    return res.status(400).json({ ok: false, error: "sanadCode is required" });
-  }
-
-  const prev = db.contacts[sanadCode] || {};
-  db.contacts[sanadCode] = {
-    ...prev,
-    sanadCode,
-    name: String(req.body?.name || prev.name || sanadCode).trim(),
-    email: String(req.body?.email || prev.email || "").trim(),
-    plan: String(req.body?.plan || prev.plan || "Sanad Global").trim(),
-    source: String(req.body?.source || prev.source || "api").trim(),
-    updatedAt: new Date().toISOString()
-  };
-  persistDb();
-
-  return res.json({ ok: true, contact: db.contacts[sanadCode] });
-});
-
-// جلب سجل رسائل طرف (اختياري للمزامنة)
-app.get("/api/messages/:sanadId", (req, res) => {
-  const id = cleanCode(req.params.sanadId);
-  const items = db.messages.filter(
-    (m) => cleanCode(m.senderId) === id || cleanCode(m.recipientPhone) === id || m.threadId === req.params.sanadId
-  );
-  res.json({ ok: true, messages: items.slice(-200) });
-});
-
-// 4) إرسال رسالة ومزامنتها عبر WebSocket
-app.post("/api/messages/send", (req, res) => {
-  const body = req.body || {};
-  const id = String(body.id || "m_" + crypto.randomUUID());
-  const senderId = cleanCode(body.senderId);
-  const recipientPhone = String(body.recipientPhone || "").trim();
-  const threadId = String(body.threadId || recipientPhone || "").trim();
-
-  if (!senderId || !recipientPhone) {
-    return res.status(400).json({ ok: false, error: "senderId and recipientPhone are required" });
-  }
-
-  const record = {
-    id,
-    threadId,
-    senderId,
-    recipientPhone,
-    text: String(body.text || ""),
-    audioUrl: String(body.audioUrl || ""),
-    attachName: String(body.attachName || ""),
-    silent: Boolean(body.silent),
-    createdAt: new Date().toISOString()
-  };
-
-  if (!db.messages.some((m) => m.id === id)) {
-    db.messages.push(record);
-    if (db.messages.length > 5000) db.messages = db.messages.slice(-5000);
-    persistDb();
-  }
-
-  const wsPayload = {
-    type: "new_message",
-    silent: record.silent,
-    message: {
-      id: record.id,
-      from: record.senderId,
-      to: record.recipientPhone,
-      text: record.text,
-      audioUrl: record.audioUrl,
-      mediaName: record.attachName,
-      silent: record.silent,
-      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      synced: true
-    }
-  };
-
-  const targetClean = cleanCode(recipientPhone);
-  const delivered = targetClean ? sendToSanad(targetClean, wsPayload) : false;
-  if (!delivered && (recipientPhone.startsWith("grp-") || recipientPhone.startsWith("chn-") || recipientPhone.startsWith("ROOM-"))) {
-    broadcastAll(wsPayload);
-  }
-
-  return res.json({ ok: true, id: record.id, delivered });
-});
-
-// 5) مساعد سند العالمي الذكي
-app.post("/api/ai/chat", async (req, res) => {
-  const prompt = String(req.body?.prompt || "").trim();
-  if (!prompt) {
-    return res.status(400).json({ ok: false, error: "Prompt is required" });
-  }
-
-  // ربط اختياري بواجهة OpenAI إذا تم ضبط المفتاح في البيئة
-  if (process.env.OPENAI_API_KEY && typeof fetch === "function") {
-    try {
-      const r = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-          messages: [
-            { role: "system", content: "أنت مساعد منظومة سند العالمي (Sanad Global). أجب بوضوح واحترافية بنفس لغة المستخدم." },
-            { role: "user", content: prompt }
-          ]
-        })
-      });
-      if (r.ok) {
-        const data = await r.json();
-        const reply = data?.choices?.[0]?.message?.content?.trim();
-        if (reply) return res.json({ ok: true, reply });
-      }
-    } catch (err) {
-      console.error("AI provider error:", err.message);
-    }
-  }
-
-  return res.json({
-    ok: true,
-    reply: `تم استلام طلبك في مساعد سند العالمي: «${prompt}». يمكنك صياغة الرد أو نسخه مباشرة إلى المحادثة المشفرة.`
-  });
-});
-
-// إنشاء خادم HTTP + WebSocket على /ws
+// --------------------------------------------------
+// تشغيل خادم HTTP + WebSocket على المسار /ws
+// --------------------------------------------------
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
+function sendToUser(sanadId, payload) {
+  const targetSockets = clients.get(clean(sanadId));
+  if (!targetSockets) return;
+  const data = JSON.stringify(payload);
+  for (const ws of targetSockets) {
+    if (ws.readyState === 1) {
+      ws.send(data);
+    }
+  }
+}
+
 wss.on("connection", (ws) => {
-  ws.isAlive = true;
-  ws.on("pong", () => { ws.isAlive = true; });
+  let registeredId = "";
 
   ws.on("message", (raw) => {
-    let data = null;
+    let data;
     try {
       data = JSON.parse(raw.toString());
-    } catch {
+    } catch (_) {
       return;
     }
-    if (!data || typeof data !== "object") return;
 
+    // تسجيل رقم المستخدم في الخادم
     if (data.type === "register_sanad") {
-      registerClient(ws, data.sanadId);
-      ws.send(JSON.stringify({ type: "registered", sanadId: ws.sanadId, ok: true }));
+      const id = clean(data.sanadId);
+      if (registeredId && clients.has(registeredId)) {
+        clients.get(registeredId).delete(ws);
+        if (clients.get(registeredId).size === 0) clients.delete(registeredId);
+      }
+      if (id) {
+        registeredId = id;
+        if (!clients.has(id)) clients.set(id, new Set());
+        clients.get(id).add(ws);
+        console.log(`[WS] Connected: ${id}`);
+      }
       return;
     }
 
+    // توجيه الرسائل الفورية
     if (data.type === "new_message" && data.message) {
-      const to = String(data.message.to || "");
-      const cleanTo = cleanCode(to);
-      const outgoing = {
-        type: "new_message",
-        silent: Boolean(data.silent || data.message.silent),
-        message: { ...data.message, synced: true }
-      };
-      const delivered = cleanTo ? sendToSanad(cleanTo, outgoing) : false;
-      if (!delivered) {
-        broadcastAll(outgoing, ws);
+      const to = clean(data.message.to);
+      if (to) {
+        sendToUser(to, data);
       }
       return;
     }
 
+    // توجيه إشارات المكالمات (WebRTC Signaling: start / offer / answer / ice / end)
     if (data.type === "call_signal" && data.signal) {
-      const sig = data.signal;
-      const to = cleanCode(sig.to);
-      if (sig.action === "start") {
-        db.callLogs.unshift({
-          from: cleanCode(sig.from),
-          to,
-          kind: sig.callKind || "audio",
-          at: new Date().toISOString()
-        });
-        db.callLogs = db.callLogs.slice(0, 500);
-        persistDb();
+      const to = clean(data.signal.to);
+      if (to) {
+        sendToUser(to, data);
       }
-      sendToSanad(to, { type: "call_signal", signal: sig });
+      return;
     }
   });
 
   ws.on("close", () => {
-    if (ws.sanadId && clientsBySanad.has(ws.sanadId)) {
-      clientsBySanad.get(ws.sanadId).delete(ws);
+    if (registeredId && clients.has(registeredId)) {
+      clients.get(registeredId).delete(ws);
+      if (clients.get(registeredId).size === 0) clients.delete(registeredId);
+      console.log(`[WS] Disconnected: ${registeredId}`);
     }
   });
 });
 
-// نبض حياة لحماية اتصالات WebSocket على Render وغيرها
-const heartbeat = setInterval(() => {
-  wss.clients.forEach((ws) => {
-    if (!ws.isAlive) return ws.terminate();
-    ws.isAlive = false;
-    ws.ping();
-  });
-}, 25000);
-
-server.on("close", () => clearInterval(heartbeat));
-
 server.listen(PORT, () => {
-  console.log(`Sanad Global server running on http://localhost:${PORT} (WS: /ws)`);
+  console.log(`Sanad Server running on port ${PORT}`);
 });

@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v21.0.0';
+const CACHE_NAME = 'sanad-ai-v22.0.0-bg';
 const NETWORK_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
@@ -43,15 +43,16 @@ function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
   }, timeoutMs);
 
   const target = typeof request === 'string' ? request : request.url;
+  const isNav = typeof request !== 'string' && request.mode === 'navigate';
   const fetchInit =
     typeof request === 'string'
-      ? { signal: controller.signal }
+      ? { cache: 'no-store', signal: controller.signal }
       : {
           method: request.method || 'GET',
           headers: request.headers,
-          mode: request.mode === 'navigate' ? 'same-origin' : request.mode,
+          mode: isNav ? 'same-origin' : request.mode,
           credentials: request.credentials || 'same-origin',
-          cache: 'no-cache',
+          cache: isNav ? 'no-store' : 'no-cache',
           redirect: request.redirect || 'follow',
           signal: controller.signal
         };
@@ -115,6 +116,7 @@ self.addEventListener('install', (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => precacheCoreAssets(cache))
+      .catch(() => null)
       .then(() => self.skipWaiting())
   );
 });
@@ -157,6 +159,22 @@ self.addEventListener('message', (event) => {
 
   if (type === 'CLEAR_OLD_CACHES') {
     event.waitUntil(cleanupOldCaches(CACHE_NAME));
+    return;
+  }
+
+  if (type === 'SANAD_PUSH_NOTIFICATION' && data.title) {
+    event.waitUntil(
+      self.registration.showNotification(String(data.title), {
+        body: String(data.body || 'وصلك تحديث جديد في منظومة سند'),
+        icon: './icons/icon-192.png',
+        badge: './icons/icon-192.png',
+        dir: 'rtl',
+        lang: 'ar',
+        tag: String(data.tag || 'sanad-local'),
+        renotify: true,
+        data: { url: sanitizeNotificationUrl(data.url || './') }
+      }).catch(() => null)
+    );
   }
 });
 
@@ -329,7 +347,7 @@ self.addEventListener('push', (event) => {
       lang: 'ar',
       tag: data.tag || 'sanad-push',
       renotify: true,
-      data: { url: data.url || './' }
+      data: { url: sanitizeNotificationUrl(data.url || './') }
     })
   );
 });

@@ -112,6 +112,7 @@ const defaultStore = {
   cards: {},
   messages: [],
   offlineInbox: {},
+  offlineNotifications: {},
   supportTickets: [],
   groups: [
     { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: [SUPPORT_LINE] },
@@ -149,6 +150,7 @@ function loadStore() {
       contacts: mergedContacts,
       cards: parsed?.cards || {},
       offlineInbox: parsed?.offlineInbox || {},
+      offlineNotifications: parsed?.offlineNotifications || {},
       supportTickets: Array.isArray(parsed?.supportTickets) ? parsed.supportTickets : [],
       messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
       groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
@@ -167,6 +169,7 @@ let saveTimer = null;
 let isPersisting = false;
 let pendingPersist = false;
 const reservedCodes = new Set();
+let issuanceLock = Promise.resolve();
 
 function writeStoreAtomic() {
   if (isPersisting) {
@@ -198,6 +201,12 @@ function flushStoreSync() {
   clearTimeout(saveTimer);
   pendingPersist = false;
   writeStoreAtomic();
+}
+
+function runExclusiveIssuance(fn) {
+  const next = issuanceLock.then(fn, fn);
+  issuanceLock = next.catch(() => {});
+  return next;
 }
 
 const rateBuckets = new Map();
@@ -237,6 +246,7 @@ function requireAdminToken(req, res, next) {
 function cleanDigits(val) {
   return String(val || "")
     .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
     .replace(/\D/g, "");
 }
 
@@ -312,14 +322,16 @@ function pruneExpiredMessages() {
 }
 
 function isCodeUsed(code) {
-  if (reservedCodes.has(code)) return true;
-  if (code === SUPPORT_LINE || code === LEGACY_SUPPORT_LINE) return true;
-  if (store.users[code] || store.contacts[code]) return true;
-  for (const u of Object.values(store.users)) {
-    if (Array.isArray(u.numbers) && u.numbers.some(n => n.code === code)) return true;
+  const norm = normalizePeerId(code);
+  if (!norm) return true;
+  if (reservedCodes.has(norm)) return true;
+  if (norm === SUPPORT_LINE || norm === LEGACY_SUPPORT_LINE) return true;
+  if (store.users[norm] || store.contacts[norm]) return true;
+  for (const u of Object.values(store.users || {})) {
+    if (Array.isArray(u?.numbers) && u.numbers.some(n => normalizePeerId(n?.code) === norm)) return true;
   }
-  for (const c of Object.values(store.cards)) {
-    if (c && c.sanadNumber === code) return true;
+  for (const c of Object.values(store.cards || {})) {
+    if (c && normalizePeerId(c.sanadNumber) === norm) return true;
   }
   return false;
 }
@@ -340,7 +352,7 @@ function buildTieredSuffix(planId) {
 function generateUniqueNumber(planId) {
   const plan = PLANS.find(p => p.id === planId) || PLANS[4];
   let guard = 0;
-  while (guard < 800) {
+  while (guard < 1200) {
     const { prefix, suffix } = buildTieredSuffix(plan.id);
     const code = `${prefix}${suffix}`.slice(0, 8);
     if (/^88\d{6}$/.test(code) && !isCodeUsed(code)) {
@@ -389,6 +401,14 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
   }
 
   return contact;
+}
+
+function isSavedInContacts(peerId) {
+  const norm = normalizePeerId(peerId);
+  if (!norm) return false;
+  if (norm === SUPPORT_LINE) return true;
+  const c = store.contacts[norm];
+  return Boolean(c && c.savedInPhonebook !== false);
 }
 
 function buildVCard(contact) {
@@ -551,7 +571,7 @@ app.use((req, res, next) => {
   next();
 });
 
-/* PWA Manifest to hide browser address bar when installed */
+/* PWA Manifest */
 app.get("/manifest.json", (_req, res) => {
   const customManifest = path.join(PUBLIC_DIR, "manifest.json");
   if (fs.existsSync(customManifest)) {
@@ -594,6 +614,7 @@ app.use("/uploads", express.static(UPLOADS_DIR, {
 
 const onlineClients = new Map();
 const pendingCallSignals = new Map();
+const recentSpamTracker = new Map();
 
 function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
@@ -647,6 +668,50 @@ function queueOfflineMessage(targetId, msg) {
   }
 }
 
+function buildAppNotification({ kind, from, to, threadId, title, body, callKind = "", ring = false, msgId = "" }) {
+  const fromNorm = normalizePeerId(from);
+  const toNorm = normalizePeerId(to);
+  const senderContact = store.contacts[fromNorm];
+  const inContacts = isSavedInContacts(fromNorm);
+  return {
+    id: "notif_" + crypto.randomUUID(),
+    kind, // "message" | "call"
+    callKind: kind === "call" ? (callKind || "audio") : "",
+    ring: Boolean(ring),
+    from: fromNorm,
+    fromName: senderContact?.name || fromNorm,
+    inContacts,
+    to: toNorm,
+    threadId: threadId || fromNorm,
+    msgId,
+    title: title || (kind === "call" ? `مكالمة ${callKind === "video" ? "مرئية" : "صوتية"}` : "رسالة جديدة"),
+    body: body || (inContacts ? `من جهة محفوظة: ${senderContact?.name || fromNorm}` : `من رقم: ${fromNorm}`),
+    ts: Date.now()
+  };
+}
+
+function deliverNotificationToPeer(targetId, notif) {
+  const norm = normalizePeerId(targetId);
+  if (!norm || isGroupOrRoomId(norm)) return false;
+  const delivered = broadcast({ type: "app_notification", notification: notif }, [norm]) > 0;
+  if (!delivered) {
+    if (!Array.isArray(store.offlineNotifications[norm])) store.offlineNotifications[norm] = [];
+    store.offlineNotifications[norm].push(notif);
+    store.offlineNotifications[norm] = store.offlineNotifications[norm].slice(-100);
+    persistStore();
+  }
+  return delivered;
+}
+
+function isSpamBurst(from, to) {
+  const key = `${from}->${to}`;
+  const now = Date.now();
+  const list = (recentSpamTracker.get(key) || []).filter(t => now - t < 5000);
+  list.push(now);
+  recentSpamTracker.set(key, list);
+  return list.length > 12;
+}
+
 function storeAndDeliverMessage(rawBody, senderWs = null) {
   pruneExpiredMessages();
   const body = rawBody || {};
@@ -658,16 +723,38 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const to = normalizePeerId(body.to || body.toNumber || body.threadId || "");
   if (!from || !to) return { ok: false, error: "invalid_parties" };
 
-  const threadId = isGroupOrRoomId(to) ? to : normalizePeerId(body.threadId || to);
+  if (isSpamBurst(from, to)) {
+    return { ok: false, error: "anti_spam_throttled" };
+  }
+
+  const hasContent = Boolean(
+    String(body.text || "").trim() ||
+    String(body.audioUrl || "").trim() ||
+    String(body.mediaUrl || "").trim() ||
+    (body.enc && typeof body.enc === "object")
+  );
+  if (!hasContent) return { ok: false, error: "empty_message" };
+
+  const isGroup = isGroupOrRoomId(to);
+  if (isGroup) {
+    const members = getGroupOrRoomMembers(to);
+    if (!members.includes(from) && from !== SUPPORT_LINE) {
+      return { ok: false, error: "not_group_member" };
+    }
+  }
+
+  const threadId = isGroup ? to : normalizePeerId(body.threadId || to);
   const ttlSec = Math.max(0, Math.min(Number(body.ttlSec || 0), 90 * 24 * 3600));
   const ts = Number(body.ts || Date.now());
   const senderContact = store.contacts[from];
+  const inContacts = isSavedInContacts(from);
 
   const msg = {
     id: msgId,
     threadId,
     from,
     fromName: senderContact?.name || from,
+    inContacts,
     to,
     kind: String(body.kind || (body.audioUrl ? "audio" : body.mediaUrl ? "media" : "text")),
     text: String(body.text || "").slice(0, 8000),
@@ -701,13 +788,39 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   if (store.messages.length > 3000) store.messages = store.messages.slice(-3000);
 
   let delivered = false;
-  if (isGroupOrRoomId(to)) {
+  if (isGroup) {
     const members = getGroupOrRoomMembers(to);
     const recipients = members.filter(m => m !== from);
     delivered = broadcast({ type: "new_message", message: msg }, recipients) > 0;
+    if (!msg.silent) {
+      for (const r of recipients) {
+        const notif = buildAppNotification({
+          kind: "message",
+          from,
+          to: r,
+          threadId: to,
+          title: senderContact?.name || from,
+          body: msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
+          msgId: msg.id
+        });
+        deliverNotificationToPeer(r, notif);
+      }
+    }
   } else {
     delivered = broadcast({ type: "new_message", message: msg }, [to]) > 0;
     if (!delivered) queueOfflineMessage(to, msg);
+    if (!msg.silent) {
+      const notif = buildAppNotification({
+        kind: "message",
+        from,
+        to,
+        threadId: from,
+        title: inContacts ? (senderContact?.name || from) : `رقم ${from}`,
+        body: msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
+        msgId: msg.id
+      });
+      deliverNotificationToPeer(to, notif);
+    }
   }
   persistStore();
 
@@ -724,6 +837,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
+    version: "8.7.0",
     supportLine: SUPPORT_LINE,
     onlineUsers: onlineClients.size,
     contacts: Object.keys(store.contacts).length,
@@ -899,7 +1013,7 @@ app.post("/api/auth/verify-otp", rateLimit({ windowMs: 60_000, max: 20, keyPrefi
   res.json({ ok: true, verified: true });
 });
 
-/* Cards & Numbers */
+/* Cards & Numbers — strictly unique & locked */
 app.get("/api/cards", requireAdminToken, (_req, res) => {
   res.json({ ok: true, cards: Object.values(store.cards).slice(-100) });
 });
@@ -916,74 +1030,84 @@ app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "
     return res.status(400).json({ ok: false, error: "holder_details_required" });
   }
 
-  let issued;
   try {
-    issued = generateUniqueNumber(planId);
+    const issuedPayload = await runExclusiveIssuance(async () => {
+      const ownerExisting = store.users[ownerCode];
+      if (ownerExisting && Array.isArray(ownerExisting.numbers) && ownerExisting.numbers.length >= MAX_NUMBERS) {
+        return { conflict: true, error: "max_numbers_reached" };
+      }
+
+      const { code, plan } = generateUniqueNumber(planId);
+      let voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
+      while (store.cards[voucherCode]) voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
+
+      const card = {
+        voucherCode,
+        sanadNumber: code,
+        planId: plan.id,
+        planTitle: plan.title,
+        price: plan.price,
+        holderName: fullName,
+        country,
+        contact,
+        ownerCode,
+        issuedAt: new Date().toISOString(),
+        redeemed: false
+      };
+      store.cards[voucherCode] = card;
+
+      store.users[code] = {
+        sanadCode: code,
+        activeCode: code,
+        fullName,
+        country,
+        email: contact.includes("@") ? contact : "",
+        phone: contact.includes("@") ? "" : contact,
+        plan: plan.title,
+        numbers: [{ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode }]
+      };
+
+      syncContactEverywhere({
+        code,
+        name: fullName,
+        email: contact.includes("@") ? contact : "",
+        phone: contact.includes("@") ? "" : contact,
+        plan: plan.title,
+        planPrice: plan.price
+      });
+
+      const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
+      owner.numbers = Array.isArray(owner.numbers) ? owner.numbers : [];
+      if (!owner.numbers.some(n => n.code === code) && owner.numbers.length < MAX_NUMBERS) {
+        owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
+      }
+      store.users[ownerCode] = owner;
+      flushStoreSync();
+
+      return { card, voucherCode, code, owner };
+    });
+
+    if (issuedPayload.conflict) {
+      return res.status(409).json({ ok: false, error: issuedPayload.error });
+    }
+
+    const mailResult = await trySendEmailBestEffort({
+      to: contact,
+      subject: "بطاقة رقم سَنَد | Sanad Card",
+      text: `الرقم: ${issuedPayload.code}\nكود التفعيل: ${issuedPayload.voucherCode}`
+    });
+
+    res.json({
+      ok: true,
+      card: issuedPayload.card,
+      autoFillCode: issuedPayload.voucherCode,
+      activeNumber: issuedPayload.code,
+      mailDelivered: mailResult.sent,
+      numbers: issuedPayload.owner.numbers
+    });
   } catch (err) {
     return res.status(409).json({ ok: false, error: err?.message || "number_pool_exhausted" });
   }
-  const { code, plan } = issued;
-
-  let voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
-  while (store.cards[voucherCode]) voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
-
-  const card = {
-    voucherCode,
-    sanadNumber: code,
-    planId: plan.id,
-    planTitle: plan.title,
-    price: plan.price,
-    holderName: fullName,
-    country,
-    contact,
-    ownerCode,
-    issuedAt: new Date().toISOString(),
-    redeemed: false
-  };
-  store.cards[voucherCode] = card;
-
-  store.users[code] = {
-    sanadCode: code,
-    activeCode: code,
-    fullName,
-    country,
-    email: contact.includes("@") ? contact : "",
-    phone: contact.includes("@") ? "" : contact,
-    plan: plan.title,
-    numbers: [{ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode }]
-  };
-
-  syncContactEverywhere({
-    code,
-    name: fullName,
-    email: contact.includes("@") ? contact : "",
-    phone: contact.includes("@") ? "" : contact,
-    plan: plan.title,
-    planPrice: plan.price
-  });
-
-  const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
-  owner.numbers = Array.isArray(owner.numbers) ? owner.numbers : [];
-  if (owner.numbers.length < MAX_NUMBERS) {
-    owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
-  }
-  store.users[ownerCode] = owner;
-  flushStoreSync();
-
-  const mailResult = await trySendEmailBestEffort({
-    to: contact,
-    subject: "بطاقة رقم سَنَد | Sanad Card",
-    text: `الرقم: ${code}\nكود التفعيل: ${voucherCode}`
-  });
-
-  res.json({
-    ok: true,
-    card,
-    autoFillCode: voucherCode,
-    activeNumber: code,
-    mailDelivered: mailResult.sent,
-    numbers: owner.numbers
-  });
 });
 
 app.post("/api/cards/redeem", (req, res) => {
@@ -1099,15 +1223,13 @@ app.get("/api/messages", (req, res) => {
   pruneExpiredMessages();
   const threadId = normalizePeerId(req.query?.threadId || "");
   const viewer = normalizePeerId(req.query?.sanadId || "");
-  if (!threadId) return res.json({ ok: true, messages: [] });
+  if (!threadId || !viewer) return res.json({ ok: true, messages: [] });
 
   const list = store.messages.filter(m => {
     if (isGroupOrRoomId(threadId)) {
       if (m.to !== threadId && m.threadId !== threadId) return false;
-      if (!viewer) return false;
       return getGroupOrRoomMembers(threadId).includes(viewer) || m.from === viewer;
     }
-    if (!viewer) return false;
     return (m.from === viewer && m.to === threadId) || (m.from === threadId && m.to === viewer);
   });
   res.json({ ok: true, messages: list.slice(-200) });
@@ -1143,9 +1265,11 @@ app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix
 app.post("/api/messages/edit", (req, res) => {
   const id = String(req.body?.id || "").trim();
   const text = String(req.body?.text || "").trim().slice(0, 8000);
+  const actor = normalizePeerId(req.body?.actor || req.body?.from || "");
   if (!id || !text) return res.status(400).json({ ok: false, error: "invalid_edit" });
   const msg = store.messages.find(m => m.id === id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
+  if (actor && msg.from !== actor) return res.status(403).json({ ok: false, error: "forbidden" });
   msg.text = text;
   msg.edited = true;
   persistStore();
@@ -1156,9 +1280,11 @@ app.post("/api/messages/edit", (req, res) => {
 
 app.post("/api/messages/delete", (req, res) => {
   const id = String(req.body?.id || "").trim();
+  const actor = normalizePeerId(req.body?.actor || req.body?.from || "");
   if (!id) return res.status(400).json({ ok: false, error: "id_required" });
   const msg = store.messages.find(m => m.id === id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
+  if (actor && msg.from !== actor) return res.status(403).json({ ok: false, error: "forbidden" });
   store.messages = store.messages.filter(m => m.id !== id);
   persistStore();
   const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
@@ -1215,6 +1341,7 @@ app.post("/api/calls/log", (req, res) => {
     durationSec: Math.max(0, Number(req.body?.durationSec || 0)),
     peer,
     peerName: contact?.name || peer,
+    inContacts: isSavedInContacts(by),
     at: new Date().toISOString()
   };
   store.calls.unshift(entry);
@@ -1451,12 +1578,21 @@ wss.on("connection", (ws) => {
         if (!onlineClients.has(boundId)) onlineClients.set(boundId, new Set());
         onlineClients.get(boundId).add(clientEntry);
         if (store.users[boundId]) { store.users[boundId].presence = presence; persistStore(); }
+
         const pending = store.offlineInbox[boundId];
         if (Array.isArray(pending) && pending.length) {
           for (const msg of pending) { try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {} }
           delete store.offlineInbox[boundId];
           persistStore();
         }
+
+        const pendingNotifs = store.offlineNotifications[boundId];
+        if (Array.isArray(pendingNotifs) && pendingNotifs.length) {
+          for (const notif of pendingNotifs) { try { ws.send(JSON.stringify({ type: "app_notification", notification: notif })); } catch (_) {} }
+          delete store.offlineNotifications[boundId];
+          persistStore();
+        }
+
         const queuedSig = pendingCallSignals.get(boundId);
         if (Array.isArray(queuedSig) && queuedSig.length) {
           for (const sig of queuedSig) { try { ws.send(JSON.stringify({ type: "call_signal", signal: sig })); } catch (_) {} }
@@ -1517,6 +1653,7 @@ wss.on("connection", (ws) => {
       const id = String(data.id || "").trim();
       if (!id) return;
       const msg = store.messages.find(m => m.id === id);
+      if (msg && boundId && msg.from !== boundId) return;
       store.messages = store.messages.filter(m => m.id !== id);
       persistStore();
       const targets = msg ? (isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]) : null;
@@ -1534,20 +1671,42 @@ wss.on("connection", (ws) => {
       const members = roomOrGroupId ? getGroupOrRoomMembers(roomOrGroupId) : [];
       if (!members.length) return;
       const sender = boundId || normalizePeerId(data.signal.from);
+      if (!members.includes(sender) && sender !== SUPPORT_LINE) return;
       const recipients = members.filter(m => m !== sender);
       broadcast({ type: "group_call_signal", signal: { ...data.signal, from: sender } }, recipients);
+      for (const r of recipients) {
+        deliverNotificationToPeer(r, buildAppNotification({
+          kind: "call",
+          from: sender,
+          to: r,
+          threadId: roomOrGroupId,
+          callKind: data.signal.callKind || "audio",
+          ring: data.signal.action === "offer"
+        }));
+      }
       return;
     }
 
     if (data.type === "call_signal" && data.signal) {
       const to = normalizePeerId(data.signal.to);
       const from = normalizePeerId(boundId || data.signal.from);
-      const sig = { ...data.signal, from, to };
-      if (!to || isGroupOrRoomId(to)) return;
+      const sig = { ...data.signal, from, to, inContacts: isSavedInContacts(from) };
+      if (!to || !from || isGroupOrRoomId(to)) return;
 
       if (sig.action === "accept" || sig.action === "reject" || sig.action === "end") {
         pendingCallSignals.delete(from);
         pendingCallSignals.delete(to);
+      }
+
+      if (sig.action === "offer") {
+        deliverNotificationToPeer(to, buildAppNotification({
+          kind: "call",
+          from,
+          to,
+          threadId: from,
+          callKind: sig.callKind || "audio",
+          ring: true
+        }));
       }
 
       if (!isPeerOnline(to) && sig.action === "offer") {

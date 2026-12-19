@@ -1,5 +1,30 @@
 'use strict';
 
+function isGroupOrRoomId(raw) {
+  return /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,32}$/.test(String(raw || '').trim());
+}
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+}
+
+function cleanId(raw) {
+  const s = toAsciiDigits(raw).trim();
+  if (!s) return '';
+  if (isGroupOrRoomId(s)) return s.slice(0, 36);
+  return s.replace(/\D/g, '').slice(0, 20);
+}
+
+function getGroupMembers(state, groupId) {
+  const key = String(groupId || '').trim();
+  if (!key || !state || !state.groups) return [];
+  const grp = state.groups[key];
+  if (!grp || !Array.isArray(grp.members)) return [];
+  return grp.members.map(cleanId).filter(Boolean);
+}
+
 function createFallbackStore() {
   const state = {
     messages: [],
@@ -9,19 +34,45 @@ function createFallbackStore() {
     pushSubscriptions: []
   };
 
+  function isMessageVisibleToViewer(m, viewerId) {
+    if (!m) return false;
+    const v = cleanId(viewerId);
+    const gid = cleanId(m.groupId || (isGroupOrRoomId(m.to) ? m.to : ''));
+    if (gid) {
+      if (!v) return false;
+      const members = getGroupMembers(state, gid);
+      return members.includes(v) || cleanId(m.from) === v;
+    }
+    if (!v) return false;
+    return cleanId(m.from) === v || cleanId(m.to) === v;
+  }
+
   return {
     state,
-    queryMessages({ peerId, groupId, since, limit } = {}) {
+    queryMessages({ peerId, viewerId, groupId, since, limit } = {}) {
       const maxRows = Math.max(1, Math.min(500, Number(limit) || 200));
       const sinceTs = Number(since) || 0;
+      const peer = cleanId(peerId);
+      const viewer = cleanId(viewerId || peerId);
+      const gid = cleanId(groupId);
+
       return state.messages
         .filter((m) => {
-          if (!m) return false;
+          if (!m || m.deletedForAll) return false;
           const ts = Number(m.timestamp || 0);
           if (sinceTs && ts && ts <= sinceTs) return false;
-          if (groupId && String(m.groupId || '') !== String(groupId)) return false;
-          if (peerId && String(m.from || '') !== String(peerId) && String(m.to || '') !== String(peerId)) {
-            return false;
+
+          if (gid) {
+            const members = getGroupMembers(state, gid);
+            if (!viewer || (!members.includes(viewer) && cleanId(m.from) !== viewer)) return false;
+            return cleanId(m.groupId || m.threadId || m.to) === gid;
+          }
+
+          if (!isMessageVisibleToViewer(m, viewer)) return false;
+          if (peer && peer !== viewer) {
+            const f = cleanId(m.from);
+            const t = cleanId(m.to);
+            return (f === viewer && t === peer) || (f === peer && t === viewer);
           }
           return true;
         })
@@ -63,13 +114,14 @@ function createFallbackStore() {
       return target;
     },
     updatePresence(peerId, online, name) {
+      const key = cleanId(peerId);
       const entry = {
-        peerId: String(peerId),
+        peerId: key,
         online: Boolean(online),
         name: String(name || '').trim(),
         updatedAt: Date.now()
       };
-      state.presence[String(peerId)] = entry;
+      state.presence[key] = entry;
       return entry;
     },
     getPresenceMap() {
@@ -77,15 +129,20 @@ function createFallbackStore() {
     },
     upsertUser(user) {
       if (!user || !user.id) return null;
-      const key = String(user.id);
+      const key = cleanId(user.id);
+      if (!key) return null;
       const next = Object.assign({}, state.users[key] || {}, user, { id: key, updatedAt: Date.now() });
       state.users[key] = next;
       return next;
     },
     upsertGroup(group) {
       if (!group || !group.id) return null;
-      const key = String(group.id);
-      const next = Object.assign({}, state.groups[key] || {}, group, { id: key, updatedAt: Date.now() });
+      const key = cleanId(group.id);
+      if (!key) return null;
+      const members = Array.isArray(group.members)
+        ? [...new Set(group.members.map(cleanId).filter(Boolean))]
+        : (state.groups[key] && state.groups[key].members) || [];
+      const next = Object.assign({}, state.groups[key] || {}, group, { id: key, members, updatedAt: Date.now() });
       state.groups[key] = next;
       return next;
     },
@@ -121,28 +178,18 @@ function loadSyncDb() {
 const syncModule = loadSyncDb();
 const db = (syncModule && syncModule.db) || syncModule || createFallbackStore();
 
-function toAsciiDigits(value) {
-  return String(value === undefined || value === null ? '' : value)
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
-}
-
-function cleanId(raw) {
-  return toAsciiDigits(raw).trim();
-}
-
 function clampLimit(raw, fallback = 200) {
   const n = Number(toAsciiDigits(raw));
   if (!Number.isFinite(n) || n <= 0) return fallback;
   return Math.min(500, Math.floor(n));
 }
 
-function notifyRealtime(payload) {
+function notifyRealtime(payload, targets = null) {
   try {
     if (typeof syncModule.broadcast === 'function') {
-      syncModule.broadcast(payload);
+      syncModule.broadcast(payload, targets);
     } else if (typeof db.broadcast === 'function') {
-      db.broadcast(payload);
+      db.broadcast(payload, targets);
     }
   } catch (_) {}
 }
@@ -197,19 +244,37 @@ function readBody(req) {
   });
 }
 
-function querySafeMessages({ peerId, groupId, since, limit }) {
+function querySafeMessages({ peerId, viewerId, groupId, since, limit }) {
   if (typeof db.queryMessages === 'function') {
-    return db.queryMessages({ peerId, groupId, since, limit }) || [];
+    return db.queryMessages({ peerId, viewerId, groupId, since, limit }) || [];
   }
-  const all = Array.isArray(db.state && db.state.messages) ? db.state.messages : [];
+  const state = (db && db.state) || {};
+  const all = Array.isArray(state.messages) ? state.messages : [];
+  const viewer = cleanId(viewerId || peerId);
+  const peer = cleanId(peerId);
+  const gid = cleanId(groupId);
+
   return all
     .filter((m) => {
-      if (!m) return false;
+      if (!m || m.deletedForAll) return false;
       const ts = Number(m.timestamp || 0);
       if (since && ts && ts <= since) return false;
-      if (groupId && String(m.groupId || '') !== groupId) return false;
-      if (peerId && String(m.from || '') !== peerId && String(m.to || '') !== peerId) return false;
-      return true;
+      if (gid) {
+        const members = getGroupMembers(state, gid);
+        if (!viewer || (!members.includes(viewer) && cleanId(m.from) !== viewer)) return false;
+        return cleanId(m.groupId || m.threadId || m.to) === gid;
+      }
+      if (!viewer) return false;
+      const f = cleanId(m.from);
+      const t = cleanId(m.to);
+      if (isGroupOrRoomId(t)) {
+        const members = getGroupMembers(state, t);
+        return members.includes(viewer) || f === viewer;
+      }
+      if (peer && peer !== viewer) {
+        return (f === viewer && t === peer) || (f === peer && t === viewer);
+      }
+      return f === viewer || t === viewer;
     })
     .slice(-limit);
 }
@@ -249,15 +314,19 @@ async function handleSyncApi(req, res) {
 
   try {
     if (req.method === 'GET' && (pathname === '/api/sync' || pathname === '/api/sync/state')) {
-      const peerId = cleanId(query.peerId || query.userId || '');
+      const viewerId = cleanId(query.viewerId || query.peerId || query.userId || '');
+      const peerId = cleanId(query.peerId || '');
       const groupId = cleanId(query.groupId || '');
       const since = Number(toAsciiDigits(query.since || 0)) || 0;
       const limit = clampLimit(query.limit, 200);
 
-      const messages = querySafeMessages({ peerId, groupId, since, limit });
+      const messages = querySafeMessages({ peerId, viewerId, groupId, since, limit });
       const presence = typeof db.getPresenceMap === 'function' ? db.getPresenceMap() : {};
-      const groups = Object.values((db.state && db.state.groups) || {});
-      const users = Object.values((db.state && db.state.users) || {});
+      const state = (db && db.state) || {};
+      const groups = Object.values(state.groups || {}).filter(
+        (g) => !viewerId || (Array.isArray(g.members) && g.members.includes(viewerId))
+      );
+      const users = Object.values(state.users || {});
 
       sendJson(res, 200, {
         ok: true,
@@ -271,12 +340,13 @@ async function handleSyncApi(req, res) {
     }
 
     if (req.method === 'GET' && pathname === '/api/sync/messages') {
-      const peerId = cleanId(query.peerId || query.userId || '');
+      const viewerId = cleanId(query.viewerId || query.peerId || query.userId || '');
+      const peerId = cleanId(query.peerId || '');
       const groupId = cleanId(query.groupId || '');
       const since = Number(toAsciiDigits(query.since || 0)) || 0;
       const limit = clampLimit(query.limit, 200);
 
-      const messages = querySafeMessages({ peerId, groupId, since, limit });
+      const messages = querySafeMessages({ peerId, viewerId, groupId, since, limit });
       sendJson(res, 200, {
         ok: true,
         serverTime: Date.now(),
@@ -301,19 +371,33 @@ async function handleSyncApi(req, res) {
         return true;
       }
 
-      const threadId = String(msg.threadId || msg.groupId || 'general').trim();
+      const fromId = cleanId(msg.from || msg.senderId || '');
+      const toId = cleanId(msg.to || msg.recipientPhone || '');
+      const gid = cleanId(msg.groupId || (isGroupOrRoomId(toId) ? toId : ''));
+      const threadId = gid || toId || 'direct';
+
+      if (!fromId || (!toId && !gid)) {
+        sendJson(res, 400, { ok: false, error: 'from and recipient are required' });
+        return true;
+      }
+
       const normalizedMsg = Object.assign({}, msg, {
         id: cleanId(msg.id) || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         clientMsgId: cleanId(msg.clientMsgId || msg.id) || undefined,
-        from: cleanId(msg.from || msg.senderId || ''),
-        to: cleanId(msg.to || msg.recipientPhone || ''),
-        groupId: cleanId(msg.groupId || (threadId !== 'direct' ? threadId : '')),
+        from: fromId,
+        to: toId || gid,
+        groupId: gid,
         threadId,
         timestamp: Number(toAsciiDigits(msg.timestamp || Date.now())) || Date.now()
       });
 
       const saved = typeof db.saveMessage === 'function' ? db.saveMessage(normalizedMsg) : normalizedMsg;
-      notifyRealtime({ type: 'new_message', message: saved });
+      const state = (db && db.state) || {};
+      const targets = gid
+        ? getGroupMembers(state, gid).filter((m) => m !== fromId)
+        : [toId];
+
+      notifyRealtime({ type: 'new_message', message: saved }, targets);
       sendJson(res, 200, { ok: true, message: saved });
       return true;
     }
@@ -348,12 +432,20 @@ async function handleSyncApi(req, res) {
         : (targetId ? { id: targetId, action } : null);
 
       if (targetId) {
+        const state = (db && db.state) || {};
+        const existing = Array.isArray(state.messages) ? state.messages.find((m) => m && String(m.id) === targetId) : null;
+        const targets = existing
+          ? (isGroupOrRoomId(existing.groupId || existing.to)
+              ? getGroupMembers(state, existing.groupId || existing.to)
+              : [cleanId(existing.from), cleanId(existing.to)].filter(Boolean))
+          : null;
+
         notifyRealtime({
           type: 'message_action',
           messageId: targetId,
           action,
           scope: action === 'delete_me' ? 'me' : 'both'
-        });
+        }, targets);
       }
 
       sendJson(res, 200, { ok: Boolean(updated || targetId), message: updated || null });
@@ -362,18 +454,34 @@ async function handleSyncApi(req, res) {
 
     if (req.method === 'POST' && (pathname === '/api/calls/signal' || pathname === '/api/sync/call')) {
       const body = await readBody(req);
+      const mode = String((body && body.mode) || 'direct');
+      const fromId = cleanId(body && body.from);
+      const toId = cleanId(body && body.to);
+      const roomCode = String((body && (body.roomCode || body.sessionId)) || '').trim();
+
       const signal = {
         action: String((body && body.action) || 'start'),
-        mode: String((body && body.mode) || 'direct'),
+        mode,
         callKind: String((body && body.callKind) || 'audio'),
-        from: cleanId(body && body.from),
-        to: cleanId(body && body.to),
-        roomCode: String((body && (body.roomCode || body.sessionId)) || ''),
+        from: fromId,
+        to: toId,
+        roomCode,
         sessionId: String((body && (body.sessionId || body.roomCode)) || ''),
         sdp: (body && body.sdp) || null,
         ts: Date.now()
       };
-      notifyRealtime({ type: 'call_signal', signal });
+
+      const state = (db && db.state) || {};
+      const targets = mode === 'group' && isGroupOrRoomId(roomCode || toId)
+        ? getGroupMembers(state, roomCode || toId).filter((m) => m !== fromId)
+        : (toId && !isGroupOrRoomId(toId) ? [toId] : []);
+
+      if (!targets.length) {
+        sendJson(res, 400, { ok: false, error: 'Valid call target is required' });
+        return true;
+      }
+
+      notifyRealtime({ type: 'call_signal', signal }, targets);
       sendJson(res, 200, { ok: true, signal });
       return true;
     }
@@ -422,7 +530,7 @@ async function handleSyncApi(req, res) {
           ? Object.assign({}, rawGroup, {
               id: cleanId(rawGroup.id),
               members: Array.isArray(rawGroup.members)
-                ? rawGroup.members.map((m) => cleanId(m)).filter(Boolean)
+                ? [...new Set(rawGroup.members.map(cleanId).filter(Boolean))]
                 : rawGroup.members
             })
           : null;

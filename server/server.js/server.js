@@ -20,9 +20,12 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const STORE_FILE = path.join(DATA_DIR, "sanad-store.json");
 
-const PUBLIC_DIR = fs.existsSync(path.join(__dirname, "src/public"))
-  ? path.join(__dirname, "src/public")
-  : path.join(__dirname, "public");
+const PUBLIC_CANDIDATES = [
+  path.join(__dirname, "src/public"),
+  path.join(__dirname, "public"),
+  path.join(__dirname, "../public")
+];
+const PUBLIC_DIR = PUBLIC_CANDIDATES.find(p => fs.existsSync(p)) || path.join(__dirname, "public");
 
 const RADIO_DIR = path.join(PUBLIC_DIR, "radio");
 const RADIO_TRACKS_DIR = path.join(RADIO_DIR, "tracks");
@@ -521,6 +524,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const to = normalizePeerId(body.to || body.toNumber || body.threadId || "");
   const threadId = normalizePeerId(body.threadId || to || from);
   const ttlSec = Math.max(0, Number(body.ttlSec || 0));
+  const ts = Number(body.ts || Date.now());
 
   const senderContact = store.contacts[from];
   const msg = {
@@ -533,6 +537,8 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     text: String(body.text || "").slice(0, 8000),
     enc: body.enc && typeof body.enc === "object" ? body.enc : null,
     encrypted: Boolean(body.encrypted || body.enc),
+    edited: Boolean(body.edited),
+    reactions: body.reactions && typeof body.reactions === "object" ? body.reactions : {},
     replyTo: body.replyTo && typeof body.replyTo === "object" ? {
       id: String(body.replyTo.id || ""),
       text: String(body.replyTo.text || "").slice(0, 300),
@@ -550,8 +556,9 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     silent: Boolean(body.silent),
     status: String(body.status || "✓"),
     ttlSec,
-    expiresAt: ttlSec > 0 ? Number(body.expiresAt || Date.now() + ttlSec * 1000) : 0,
-    time: body.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    expiresAt: ttlSec > 0 ? Number(body.expiresAt || ts + ttlSec * 1000) : 0,
+    ts,
+    time: body.time || new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   };
 
   store.messages.push(msg);
@@ -959,9 +966,34 @@ app.get("/api/messages", (req, res) => {
   res.json({ ok: true, messages: list });
 });
 
+app.get("/api/messages/sync", (req, res) => {
+  pruneExpiredMessages();
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  const since = Number(req.query?.since || 0);
+  const list = store.messages.filter(m => {
+    if (since && Number(m.ts || 0) <= since) return false;
+    if (!sanadId) return true;
+    return m.from === sanadId || m.to === sanadId || m.threadId === sanadId || String(m.to || "").startsWith("grp-") || String(m.to || "").startsWith("chn-") || String(m.to || "").startsWith("ROOM-");
+  }).slice(-300);
+  res.json({ ok: true, messages: list });
+});
+
 app.post("/api/messages/send", (req, res) => {
   const result = storeAndDeliverMessage(req.body || {}, null);
   res.json({ ok: true, ...result });
+});
+
+app.post("/api/messages/edit", (req, res) => {
+  const id = String(req.body?.id || "").trim();
+  const text = String(req.body?.text || "").trim().slice(0, 8000);
+  if (!id || !text) return res.status(400).json({ ok: false, error: "invalid_edit" });
+  const msg = store.messages.find(m => m.id === id);
+  if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
+  msg.text = text;
+  msg.edited = true;
+  persistStore();
+  broadcast({ type: "message_edited", id, text, edited: true });
+  res.json({ ok: true, message: msg });
 });
 
 /* Groups & Rooms */
@@ -1002,7 +1034,7 @@ app.post("/api/calls/log", (req, res) => {
   res.json({ ok: true, call: entry });
 });
 
-/* Radio — Live Broadcast Engine */
+/* Radio — Live Broadcast Engine with Redirects & Fallback */
 app.get("/api/radio/stations", (_req, res) => {
   const localTracks = getLocalRadioTrackPaths();
   res.json({
@@ -1025,6 +1057,43 @@ app.get("/api/radio/status", (_req, res) => {
   });
 });
 
+function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, redirectsLeft = 4) {
+  if (!isValidHttpUrl(rawUrl) || redirectsLeft <= 0) {
+    if (!res.headersSent) res.status(503).end();
+    else if (!res.writableEnded) res.end();
+    return;
+  }
+  const client = rawUrl.startsWith("https:") ? https : http;
+  const req = client.get(rawUrl, {
+    headers: { "User-Agent": "SanadRadio/1.0", "Icy-MetaData": "0" }
+  }, (upRes) => {
+    cleanupRef.active = upRes;
+    if ([301, 302, 303, 307, 308].includes(upRes.statusCode) && upRes.headers.location) {
+      upRes.destroy();
+      const nextUrl = new URL(upRes.headers.location, rawUrl).toString();
+      return pipeUpstreamWithRedirects(nextUrl, res, cleanupRef, redirectsLeft - 1);
+    }
+    if (upRes.statusCode && upRes.statusCode >= 400) {
+      upRes.destroy();
+      if (!res.headersSent) res.status(503).end();
+      else if (!res.writableEnded) res.end();
+      return;
+    }
+    upRes.pipe(res);
+    upRes.on("error", () => { if (!res.writableEnded) res.end(); });
+  });
+  req.setTimeout(10000, () => {
+    try { req.destroy(); } catch (_) {}
+    if (!res.headersSent) res.status(504).end();
+    else if (!res.writableEnded) res.end();
+  });
+  cleanupRef.active = req;
+  req.on("error", () => {
+    if (!res.headersSent) res.status(503).end();
+    else if (!res.writableEnded) res.end();
+  });
+}
+
 function handleRadioStream(stationKey, req, res) {
   const key = stationKey === "quran" ? "quran" : "sanad";
   const meta = RADIO_LIVE_META[key];
@@ -1043,7 +1112,7 @@ function handleRadioStream(stationKey, req, res) {
   res.setHeader("icy-pub", "1");
 
   const broadcastSources = getLocalRadioTrackPaths();
-  let activeStream = null;
+  const cleanupRef = { active: null };
   let closed = false;
   let idx = broadcastSources.length
     ? Math.floor(Date.now() / 60000) % broadcastSources.length
@@ -1051,10 +1120,10 @@ function handleRadioStream(stationKey, req, res) {
 
   const cleanup = () => {
     closed = true;
-    if (activeStream) {
+    if (cleanupRef.active) {
       try {
-        if (typeof activeStream.destroy === "function") activeStream.destroy();
-        if (typeof activeStream.abort === "function") activeStream.abort();
+        if (typeof cleanupRef.active.destroy === "function") cleanupRef.active.destroy();
+        if (typeof cleanupRef.active.abort === "function") cleanupRef.active.abort();
       } catch (_) {}
     }
   };
@@ -1066,10 +1135,11 @@ function handleRadioStream(stationKey, req, res) {
       if (closed || res.writableEnded) return;
       const sourcePath = broadcastSources[idx % broadcastSources.length];
       idx++;
-      activeStream = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
-      activeStream.pipe(res, { end: false });
-      activeStream.on("end", () => { if (!closed && !res.writableEnded) setImmediate(pumpLive); });
-      activeStream.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLive, 300); });
+      const rs = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
+      cleanupRef.active = rs;
+      rs.pipe(res, { end: false });
+      rs.on("end", () => { if (!closed && !res.writableEnded) setImmediate(pumpLive); });
+      rs.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLive, 300); });
     };
     pumpLive();
     return;
@@ -1079,27 +1149,7 @@ function handleRadioStream(stationKey, req, res) {
     ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3")
     : (process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3");
 
-  if (!isValidHttpUrl(candidateUpstream)) {
-    if (!res.headersSent) res.status(503).end();
-    else if (!res.writableEnded) res.end();
-    return;
-  }
-
-  const client = candidateUpstream.startsWith("https:") ? https : http;
-  const upstreamReq = client.get(candidateUpstream, (upRes) => {
-    activeStream = upRes;
-    if (closed || res.writableEnded) {
-      try { upRes.destroy(); } catch (_) {}
-      return;
-    }
-    upRes.pipe(res);
-    upRes.on("error", () => { if (!res.writableEnded) res.end(); });
-  });
-  activeStream = upstreamReq;
-  upstreamReq.on("error", () => {
-    if (!res.headersSent) res.status(503).end();
-    else if (!res.writableEnded) res.end();
-  });
+  pipeUpstreamWithRedirects(candidateUpstream, res, cleanupRef);
 }
 
 app.get("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));

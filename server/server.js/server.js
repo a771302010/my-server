@@ -13,6 +13,7 @@ const PORT = Number(process.env.PORT || 10000);
 const MAX_NUMBERS = 10;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_WS_BYTES = 512 * 1024;
+const SUPPORT_LINE = "88888888";
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
@@ -29,11 +30,11 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const PLANS = [
-  { id: "vip10", price: "$10", prefix: "8888", title: "VIP Sovereign" },
-  { id: "pro5",  price: "$5",  prefix: "8850", title: "Business Pro" },
-  { id: "plus3", price: "$3",  prefix: "8830", title: "Verified Plus" },
-  { id: "lite2", price: "$2",  prefix: "8820", title: "Smart Line" },
-  { id: "base1", price: "$1",  prefix: "8810", title: "Starter Line" }
+  { id: "vip10", price: "$10", prefix: "8888", title: "VIP Sovereign", digits: 8 },
+  { id: "pro5",  price: "$5",  prefix: "8885", title: "Business Pro",  digits: 8 },
+  { id: "plus3", price: "$3",  prefix: "883",  title: "Verified Plus", digits: 8 },
+  { id: "lite2", price: "$2",  prefix: "882",  title: "Smart Line",    digits: 8 },
+  { id: "base1", price: "$1",  prefix: "881",  title: "Starter Line",  digits: 8 }
 ];
 
 const TABS_CONFIG = [
@@ -46,15 +47,15 @@ const TABS_CONFIG = [
 ];
 
 const SETTINGS_INDEX = [
-  { id: "account",       label: "حسابي",            meta: "الأرقام والتوثيق" },
-  { id: "cards",         label: "البطائق والتوليد",  meta: "$1–$10" },
-  { id: "chats",         label: "المؤقت",            meta: "24h / 7d / 90d" },
-  { id: "privacy",       label: "درع الخصوصية",      meta: "PIN وE2EE" },
-  { id: "notifications", label: "الإشعارات",         meta: "صوت وتنبيه" },
-  { id: "storage",       label: "البيانات",          meta: "مزامنة وتحديث" },
-  { id: "appearance",    label: "اللغات (17)",       meta: "المظهر والخط" },
-  { id: "lowbw",         label: "نطاق منخفض",       meta: "توفير البيانات" },
-  { id: "support",       label: "الدعم وسنترال سند", meta: "88885059" },
+  { id: "account",       label: "حسابي",               meta: "الأرقام والتوثيق" },
+  { id: "cards",         label: "البطائق والتوليد",     meta: "$1–$10" },
+  { id: "chats",         label: "المؤقت",               meta: "24h / 7d / 90d" },
+  { id: "privacy",       label: "درع الخصوصية",         meta: "PIN وE2EE" },
+  { id: "notifications", label: "الإشعارات",            meta: "صوت وتنبيه" },
+  { id: "storage",       label: "البيانات",             meta: "مزامنة وتحديث" },
+  { id: "appearance",    label: "اللغات (17)",          meta: "المظهر والخط" },
+  { id: "lowbw",         label: "نطاق منخفض",          meta: "توفير البيانات" },
+  { id: "support",       label: "الدعم وسنترال سند",    meta: SUPPORT_LINE },
   { id: "faq",           label: "دليل العميل والأسئلة", meta: "3" }
 ];
 
@@ -62,7 +63,9 @@ const LAYOUT_SAFE_CONFIG = {
   dockClearancePx: 96,
   composerAboveDock: true,
   hideDockOnKeyboard: true,
-  radioMode: "LIVE_BROADCAST_ONLY"
+  radioMode: "LIVE_BROADCAST_ONLY",
+  contactSingleSource: true,
+  aiPresentation: "cards_stream"
 };
 
 const RADIO_LIVE_META = {
@@ -86,17 +89,27 @@ const RADIO_LIVE_META = {
 
 const defaultStore = {
   users: {},
-  contacts: {},
+  contacts: {
+    [SUPPORT_LINE]: {
+      code: SUPPORT_LINE,
+      name: "سنترال الدعم الرسمي",
+      role: "support",
+      plan: "Official",
+      planPrice: "Free",
+      savedInPhonebook: true,
+      updatedAt: new Date().toISOString()
+    }
+  },
   cards: {},
   messages: [],
   offlineInbox: {},
   supportTickets: [],
   groups: [
-    { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: ["88885059"] },
-    { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", members: [] }
+    { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: [SUPPORT_LINE] },
+    { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", members: [SUPPORT_LINE] }
   ],
   rooms: [
-    { code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801", host: "88885059" }
+    { code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801", host: SUPPORT_LINE, members: [SUPPORT_LINE] }
   ],
   calls: [],
   stations: Object.values(RADIO_LIVE_META),
@@ -118,7 +131,7 @@ function loadStore() {
       ...base,
       ...(parsed && typeof parsed === "object" ? parsed : {}),
       users: parsed?.users || {},
-      contacts: parsed?.contacts || {},
+      contacts: { ...base.contacts, ...(parsed?.contacts || {}) },
       cards: parsed?.cards || {},
       offlineInbox: parsed?.offlineInbox || {},
       supportTickets: Array.isArray(parsed?.supportTickets) ? parsed.supportTickets : [],
@@ -175,10 +188,7 @@ function detectMime(fileName, kind, explicitMime) {
     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif",
     ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg", ".aac": "audio/aac", ".webm": "audio/webm",
     ".mp4": "video/mp4", ".mov": "video/quicktime",
-    ".pdf": "application/pdf", ".doc": "application/msword",
-    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ".xls": "application/vnd.ms-excel",
-    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pdf": "application/pdf", ".vcf": "text/vcard; charset=utf-8",
     ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8",
     ".zip": "application/zip", ".json": "application/json"
   };
@@ -198,7 +208,8 @@ function pruneExpiredMessages() {
 }
 
 function isCodeUsed(code) {
-  if (store.users[code] || store.contacts[code]) return true;
+  if (code === SUPPORT_LINE) return true;
+  if (store.users[code]) return true;
   for (const u of Object.values(store.users)) {
     if (Array.isArray(u.numbers) && u.numbers.some(n => n.code === code)) return true;
   }
@@ -209,36 +220,75 @@ function isCodeUsed(code) {
 }
 
 function buildTieredSuffix(planId) {
-  const r2 = () => String(crypto.randomInt(10, 99));
-  const d = () => String(crypto.randomInt(1, 9));
+  const plan = PLANS.find(p => p.id === planId) || PLANS[4];
+  const need = Math.max(1, (plan.digits || 8) - plan.prefix.length);
   if (planId === "vip10") {
-    const a = d();
-    const b = String((Number(a) % 8) + 1);
-    const patterns = [
-      `${a}${a}${a}${a}${a}${a}`,
-      `${a}${b}${a}${b}${a}${b}`,
-      `${a}${a}${b}${b}${a}${a}`,
-      `${a}${b}${b}${b}${b}${a}`,
-      `${a}00${a}00`
-    ];
-    return patterns[crypto.randomInt(0, patterns.length)];
+    const vipPool = ["2010", "2020", "2026", "1000", "7777", "8080", "9090", "5050"];
+    return vipPool[crypto.randomInt(0, vipPool.length)].slice(0, need);
   }
-  if (planId === "pro5") return `${r2()}${r2()}${r2()}`;
-  if (planId === "plus3") return `${d()}${d()}${r2()}${d()}${d()}`;
-  if (planId === "lite2") return `${r2()}${r2()}${r2()}`;
-  return String(crypto.randomInt(100000, 999999));
+  const max = 10 ** need;
+  const min = 10 ** (need - 1);
+  return String(crypto.randomInt(min, max));
 }
 
 function generateUniqueNumber(planId) {
-  const plan = PLANS.find(p => p.id === planId) || PLANS[0];
+  const plan = PLANS.find(p => p.id === planId) || PLANS[4];
   let guard = 0;
   while (guard < 400) {
-    const code = `${plan.prefix}${buildTieredSuffix(plan.id)}`;
-    if (!isCodeUsed(code)) return { code, plan };
+    const code = `${plan.prefix}${buildTieredSuffix(plan.id)}`.slice(0, 8);
+    if (code.length === 8 && !isCodeUsed(code)) return { code, plan };
     guard++;
   }
-  const fallback = `${plan.prefix}${String(Date.now()).slice(-6)}`;
+  const fallback = `${plan.prefix}${String(Date.now()).slice(-8)}`.slice(0, 8);
   return { code: fallback, plan };
+}
+
+/* Sync Contact Everywhere (Single Source of Truth) */
+function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomCode = "" } = {}) {
+  const code = normalizePeerId(rawContact.code || rawContact.sanadCode);
+  if (!code) return null;
+
+  const prev = store.contacts[code] || {};
+  const contact = {
+    code,
+    name: String(rawContact.name || prev.name || code).trim(),
+    email: String(rawContact.email ?? prev.email ?? "").trim(),
+    phone: String(rawContact.phone ?? prev.phone ?? "").trim(),
+    plan: String(rawContact.plan ?? prev.plan ?? "Sanad"),
+    planPrice: String(rawContact.planPrice ?? prev.planPrice ?? ""),
+    savedInPhonebook: rawContact.savedInPhonebook !== undefined ? Boolean(rawContact.savedInPhonebook) : true,
+    updatedAt: new Date().toISOString()
+  };
+  store.contacts[code] = contact;
+
+  if (attachToGroupId) {
+    const grp = store.groups.find(g => g.id === attachToGroupId);
+    if (grp && !grp.members.includes(code)) grp.members.push(code);
+  }
+  if (attachToRoomCode) {
+    const room = store.rooms.find(r => r.code === attachToRoomCode);
+    if (room) {
+      room.members = Array.isArray(room.members) ? room.members : [];
+      if (!room.members.includes(code)) room.members.push(code);
+    }
+  }
+
+  return contact;
+}
+
+function buildVCard(contact) {
+  const safeName = String(contact.name || contact.code).replace(/\r?\n/g, " ");
+  const lines = [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    `FN:${safeName}`,
+    `ORG:Sanad Digital Network`,
+    `TEL;TYPE=CELL,VOICE:${contact.code}`,
+    contact.email ? `EMAIL;TYPE=INTERNET:${contact.email}` : "",
+    `NOTE:Sanad ID ${contact.code} (${contact.plan || "Sanad"})`,
+    "END:VCARD"
+  ].filter(Boolean);
+  return lines.join("\r\n");
 }
 
 function getLocalRadioTrackPaths() {
@@ -286,7 +336,6 @@ async function trySendEmailBestEffort({ to, subject, text }) {
   }
 }
 
-/* Multipart parser for FormData uploads (zero external dependencies) */
 function parseMultipartSingleFile(req) {
   return new Promise((resolve, reject) => {
     const ct = String(req.headers["content-type"] || "");
@@ -367,7 +416,7 @@ app.use("/uploads", express.static(UPLOADS_DIR, {
   etag: true,
   setHeaders(res, filePath) {
     const ext = path.extname(filePath).toLowerCase();
-    if (![".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".m4a", ".wav", ".ogg", ".aac", ".webm", ".mp4", ".pdf"].includes(ext)) {
+    if (![".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".m4a", ".wav", ".ogg", ".aac", ".webm", ".mp4", ".pdf", ".vcf"].includes(ext)) {
       res.setHeader("Content-Disposition", `attachment; filename="${path.basename(filePath)}"`);
     }
   }
@@ -432,10 +481,12 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const threadId = normalizePeerId(body.threadId || to || from);
   const ttlSec = Math.max(0, Number(body.ttlSec || 0));
 
+  const senderContact = store.contacts[from];
   const msg = {
     id: msgId,
     threadId,
     from,
+    fromName: senderContact?.name || from,
     to,
     kind: String(body.kind || (body.audioUrl ? "audio" : body.mediaUrl ? "media" : "text")),
     text: String(body.text || "").slice(0, 8000),
@@ -480,7 +531,9 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
+    supportLine: SUPPORT_LINE,
     onlineUsers: onlineClients.size,
+    contacts: Object.keys(store.contacts).length,
     messages: store.messages.length,
     cards: Object.keys(store.cards).length,
     calls: store.calls.length,
@@ -495,12 +548,39 @@ app.get("/health", (_req, res) => {
 app.get("/api/tabs/config", (_req, res) => {
   res.json({
     ok: true,
+    supportLine: SUPPORT_LINE,
     tabs: TABS_CONFIG,
     settingsIndex: SETTINGS_INDEX,
     layout: LAYOUT_SAFE_CONFIG,
     plans: PLANS,
     maxNumbers: MAX_NUMBERS
   });
+});
+
+/* Share Link & Contact vCard */
+app.get("/api/share/link", (req, res) => {
+  const code = normalizePeerId(req.query?.code || SUPPORT_LINE) || SUPPORT_LINE;
+  const contact = store.contacts[code] || { code, name: `Sanad ${code}` };
+  const origin = `${req.protocol}://${req.get("host")}`;
+  const shareUrl = `${origin}/?sanad=${encodeURIComponent(code)}`;
+  const shareText = `تواصل معي عبر منظومة سند (${contact.name}) على الرقم ${code}: ${shareUrl}`;
+  res.json({
+    ok: true,
+    code,
+    name: contact.name,
+    shareUrl,
+    shareText,
+    vcardUrl: `/api/contacts/${encodeURIComponent(code)}/vcard`
+  });
+});
+
+app.get("/api/contacts/:code/vcard", (req, res) => {
+  const code = normalizePeerId(req.params.code);
+  const contact = store.contacts[code] || { code, name: `Sanad ${code}` };
+  const vcf = buildVCard(contact);
+  res.setHeader("Content-Type", "text/vcard; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="sanad-${code}.vcf"`);
+  res.send(vcf);
 });
 
 /* Support Tickets */
@@ -525,11 +605,10 @@ app.post("/api/support/ticket", (req, res) => {
   store.supportTickets.unshift(ticket);
   store.supportTickets = store.supportTickets.slice(-500);
   persistStore();
-
   res.json({ ok: true, ticket });
 });
 
-/* Uploads (supports multipart FormData and JSON base64/dataUrl) */
+/* Uploads */
 app.post("/api/uploads", async (req, res) => {
   try {
     const ct = String(req.headers["content-type"] || "");
@@ -669,15 +748,14 @@ app.post("/api/cards/issue", async (req, res) => {
     numbers: [{ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode }]
   };
 
-  store.contacts[code] = {
+  syncContactEverywhere({
     code,
     name: fullName,
     email: contact.includes("@") ? contact : "",
     phone: contact.includes("@") ? "" : contact,
     plan: plan.title,
-    planPrice: plan.price,
-    updatedAt: new Date().toISOString()
-  };
+    planPrice: plan.price
+  });
 
   const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
   owner.numbers = Array.isArray(owner.numbers) ? owner.numbers : [];
@@ -735,7 +813,7 @@ app.post("/api/cards/redeem", (req, res) => {
   res.json({ ok: true, card, activeCode: card.sanadNumber, numbers: user.numbers });
 });
 
-/* Profile & Contacts */
+/* Profile & Contacts (Unified Directory) */
 app.get("/api/profile/:code", (req, res) => {
   const code = normalizePeerId(req.params.code) || "pending";
   const profile = store.users[code];
@@ -762,24 +840,56 @@ app.post("/api/profile/upsert", (req, res) => {
     numbers,
     updatedAt: new Date().toISOString()
   };
+  if (code && store.users[code].fullName) {
+    syncContactEverywhere({
+      code,
+      name: store.users[code].fullName,
+      email: store.users[code].email,
+      phone: store.users[code].phone,
+      plan: store.users[code].plan
+    });
+  }
   persistStore();
   res.json({ ok: true, profile: store.users[code] });
 });
 
 app.get("/api/contacts", (_req, res) => res.json({ ok: true, contacts: Object.values(store.contacts) }));
+
+app.get("/api/contacts/directory", (_req, res) => {
+  const contacts = Object.values(store.contacts).map(c => ({
+    ...c,
+    online: isPeerOnline(c.code),
+    presence: getClientPresence(c.code),
+    vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
+  }));
+  res.json({
+    ok: true,
+    contacts,
+    groups: store.groups,
+    rooms: store.rooms
+  });
+});
+
 app.post("/api/contacts/upsert", (req, res) => {
-  const code = normalizePeerId(req.body?.sanadCode);
+  const code = normalizePeerId(req.body?.sanadCode || req.body?.code);
   if (!code) return res.status(400).json({ ok: false, error: "sanadCode required" });
-  store.contacts[code] = {
-    code,
-    name: String(req.body?.name || code),
-    email: String(req.body?.email || ""),
-    plan: String(req.body?.plan || "Sanad"),
-    planPrice: String(req.body?.planPrice || ""),
-    updatedAt: new Date().toISOString()
-  };
+  const contact = syncContactEverywhere(
+    {
+      code,
+      name: String(req.body?.name || code),
+      email: String(req.body?.email || ""),
+      phone: String(req.body?.phone || ""),
+      plan: String(req.body?.plan || "Sanad"),
+      planPrice: String(req.body?.planPrice || "")
+    },
+    {
+      attachToGroupId: String(req.body?.groupId || ""),
+      attachToRoomCode: String(req.body?.roomCode || "")
+    }
+  );
   persistStore();
-  res.json({ ok: true, contact: store.contacts[code] });
+  broadcast({ type: "contact_synced", contact });
+  res.json({ ok: true, contact, vcardUrl: `/api/contacts/${encodeURIComponent(code)}/vcard` });
 });
 
 /* Messages */
@@ -799,14 +909,18 @@ app.post("/api/messages/send", (req, res) => {
 
 /* Groups & Rooms */
 app.get("/api/groups", (_req, res) => res.json({ ok: true, groups: store.groups, rooms: store.rooms }));
+
 app.post("/api/groups/create", (req, res) => {
   const name = String(req.body?.name || "").trim();
   if (!name) return res.status(400).json({ ok: false, error: "name required" });
+  const members = Array.isArray(req.body?.members)
+    ? req.body.members.map(normalizePeerId).filter(Boolean)
+    : Object.keys(store.contacts);
   const grp = {
     id: "grp-" + Date.now().toString().slice(-6),
     name,
     kind: req.body?.kind === "channel" ? "channel" : "group",
-    members: Array.isArray(req.body?.members) ? req.body.members.map(normalizePeerId).filter(Boolean) : []
+    members
   };
   store.groups.unshift(grp);
   persistStore();
@@ -816,7 +930,15 @@ app.post("/api/groups/create", (req, res) => {
 /* Calls */
 app.get("/api/calls", (_req, res) => res.json({ ok: true, calls: store.calls.slice(-100) }));
 app.post("/api/calls/log", (req, res) => {
-  const entry = { id: "c_" + Date.now(), ...req.body, at: new Date().toISOString() };
+  const peer = normalizePeerId(req.body?.peer || req.body?.to || "");
+  const contact = store.contacts[peer];
+  const entry = {
+    id: "c_" + Date.now(),
+    ...req.body,
+    peer,
+    peerName: contact?.name || peer,
+    at: new Date().toISOString()
+  };
   store.calls.unshift(entry);
   store.calls = store.calls.slice(-300);
   persistStore();
@@ -851,8 +973,6 @@ function handleRadioStream(stationKey, req, res) {
   const broadcastSources = getLocalRadioTrackPaths();
   let activeStream = null;
   let closed = false;
-
-  // بدء متزامن مع الوقت الحقيقي ليبدو البث حياً لجميع المستمعين
   let idx = broadcastSources.length
     ? Math.floor(Date.now() / 60000) % broadcastSources.length
     : 0;
@@ -899,11 +1019,17 @@ function handleRadioStream(stationKey, req, res) {
 app.get("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
 app.get("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
 
-/* AI Assist */
+/* AI Assist (Structured Cards Payload) */
 async function handleAi(req, res) {
   const prompt = String(req.body?.prompt || "").trim();
   const mode = String(req.body?.mode || "general");
-  if (!prompt) return res.json({ ok: true, reply: "مساعد سند جاهز." });
+  if (!prompt) {
+    return res.json({
+      ok: true,
+      reply: "مساعد سند جاهز.",
+      cards: [{ title: "سند AI", body: "اكتب سؤالك أو اطلب تلخيصاً أو صياغة رسالة." }]
+    });
+  }
   const prefix = mode === "sovereign" ? "إفادة سيادية" : mode === "family_safe" ? "إرشاد آمن" : "مساعد سند";
 
   const geminiKey = process.env.GEMINI_API_KEY;
@@ -920,11 +1046,25 @@ async function handleAi(req, res) {
       if (r.ok) {
         const data = await r.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) return res.json({ ok: true, reply: text.trim(), provider: "gemini" });
+        if (text) {
+          return res.json({
+            ok: true,
+            reply: text.trim(),
+            cards: [{ title: prefix, body: text.trim() }],
+            provider: "gemini"
+          });
+        }
       }
     } catch (_) {}
   }
-  res.json({ ok: true, reply: `${prefix}:\n• ${prompt}`, provider: "local-assist" });
+
+  const fallbackReply = `${prefix}:\n• ${prompt}`;
+  res.json({
+    ok: true,
+    reply: fallbackReply,
+    cards: [{ title: prefix, body: prompt }],
+    provider: "local-assist"
+  });
 }
 app.post("/api/ai/chat", handleAi);
 app.post("/api/ai/assist", handleAi);
@@ -1048,6 +1188,7 @@ setInterval(pruneExpiredMessages, 60000);
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);
+  console.log(`Support line: ${SUPPORT_LINE}`);
   console.log(`Public dir: ${PUBLIC_DIR}`);
   console.log(`Uploads dir: ${UPLOADS_DIR}`);
   console.log(`Radio dir: ${RADIO_DIR}`);

@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v22.0.0-bg';
+const CACHE_NAME = 'sanad-ai-v23.0.0-bg';
 const NETWORK_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
@@ -128,7 +128,8 @@ self.addEventListener('activate', (event) => {
       .then(() =>
         notifyClients({
           type: 'SANAD_SW_UPDATED',
-          cacheName: CACHE_NAME
+          cacheName: CACHE_NAME,
+          fontStack: 'Cairo, IBM Plex Sans Arabic, Noto Sans Arabic'
         })
       )
   );
@@ -230,7 +231,7 @@ async function matchFallbackPage(pathname) {
 function offlineFallbackResponse(isNavigation) {
   if (isNavigation) {
     return new Response(
-      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:system-ui,-apple-system,sans-serif;padding:20px;text-align:center}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}h1{margin:0 0 10px;font-size:19px;color:#d6ae7a}p{margin:0 0 16px;font-size:14px;color:#9aa5b1;line-height:1.7}button{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-weight:800;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك متاحة. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
+      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:"Cairo","IBM Plex Sans Arabic","Noto Sans Arabic",system-ui,-apple-system,"SF Pro Arabic",sans-serif;padding:20px;text-align:center;-webkit-font-smoothing:antialiased}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}h1{margin:0 0 10px;font-size:19px;font-weight:800;color:#d6ae7a}p{margin:0 0 16px;font-size:14.5px;color:#98a4b3;line-height:1.75}button{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-family:inherit;font-weight:800;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك متاحة. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
       {
         status: 503,
         statusText: 'Service Unavailable',
@@ -246,6 +247,14 @@ function offlineFallbackResponse(isNavigation) {
   });
 }
 
+function isFontRequest(url) {
+  return (
+    url.hostname === 'fonts.googleapis.com' ||
+    url.hostname === 'fonts.gstatic.com' ||
+    /\.(woff2?|ttf|otf)(\?|$)/i.test(url.pathname)
+  );
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (!req || req.method !== 'GET') return;
@@ -254,6 +263,23 @@ self.addEventListener('fetch', (event) => {
   try {
     url = new URL(req.url);
   } catch (_) {
+    return;
+  }
+
+  if (isFontRequest(url)) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            if (res && res.status === 200) {
+              caches.open(CACHE_NAME).then((c) => c.put(req, res.clone())).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => null);
+        return cached || net || offlineFallbackResponse(false);
+      })
+    );
     return;
   }
 

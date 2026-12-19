@@ -26,7 +26,7 @@
       --wa-in: #202c33;
       --bubble-meta: rgba(236, 231, 223, 0.68);
       --font: "Cairo", system-ui, -apple-system, sans-serif;
-      --dock-h: 82px;
+      --dock-h: 78px;
       --kb-offset: 0px;
     }
     body.light {
@@ -50,8 +50,8 @@
       font-family: var(--font); font-size: var(--fs, 15px); line-height: 1.48; overflow-x: hidden;
     }
     body { padding-bottom: calc(var(--dock-h) + 56px + env(safe-area-inset-bottom, 0px)); }
-    body.has-bar { padding-bottom: calc(var(--dock-h) + 128px + env(safe-area-inset-bottom, 0px)); }
-    body.has-both { padding-bottom: calc(var(--dock-h) + 178px + env(safe-area-inset-bottom, 0px)); }
+    body.has-bar { padding-bottom: calc(var(--dock-h) + 118px + env(safe-area-inset-bottom, 0px)); }
+    body.has-both { padding-bottom: calc(var(--dock-h) + 168px + env(safe-area-inset-bottom, 0px)); }
     body.privacy-blur .wrap, body.privacy-blur .hdr, body.privacy-blur .radio-bar, body.privacy-blur .composer {
       filter: blur(16px) brightness(0.65);
     }
@@ -61,30 +61,32 @@
     .hdr {
       position: sticky; top: 0; z-index: 40;
       background: var(--surface); border-bottom: 1px solid var(--border);
-      padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand > div { min-width: 0; }
+    .brand strong, .brand .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
     .mark {
-      width: 38px; height: 38px; border-radius: 13px;
+      width: 36px; height: 36px; border-radius: 12px;
       background: linear-gradient(145deg, #e5c69b, #9b6c38);
-      color: #16130e; font-weight: 900; font-size: 18px; display: grid; place-items: center;
-      box-shadow: 0 0 18px var(--accent-glow); flex-shrink: 0;
+      color: #16130e; font-weight: 900; font-size: 17px; display: grid; place-items: center;
+      box-shadow: 0 0 16px var(--accent-glow); flex-shrink: 0;
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
     .dot.on { background: var(--ok); }
 
     .update-banner {
-      display: none; position: sticky; top: 60px; z-index: 42;
+      display: none; position: sticky; top: 56px; z-index: 42;
       background: linear-gradient(145deg, #27b376, #157347); color: #fff;
       padding: 8px 14px; align-items: center; justify-content: space-between; gap: 10px;
       font-size: 13px; font-weight: 800;
     }
     .update-banner.show { display: flex; }
 
-    .wrap { max-width: 900px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
     .pad { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .section-title { font-size: 12px; font-weight: 800; color: var(--accent); padding: 4px 6px 0; letter-spacing: 0.2px; }
+    .section-title { font-size: 12px; font-weight: 800; color: var(--accent); padding: 4px 6px 0; }
     .row-item {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 12px 14px; border-bottom: 1px solid rgba(214, 174, 122, 0.12); cursor: pointer;
@@ -121,15 +123,15 @@
       font-family: var(--font); font-size: 14px; outline: none;
     }
     .btn {
-      border: none; border-radius: 12px; padding: 10px 14px; font-weight: 800;
-      font-family: var(--font); font-size: 13.5px; cursor: pointer; touch-action: manipulation;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 12px; padding: 9px 13px; font-weight: 800;
+      font-family: var(--font); font-size: 13px; cursor: pointer; touch-action: manipulation;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
     }
-    .btn.pri { background: linear-gradient(145deg, #e5c69b, #b68349); color: #16130e; box-shadow: 0 0 16px var(--accent-glow); }
+    .btn.pri { background: linear-gradient(145deg, #e5c69b, #b68349); color: #16130e; box-shadow: 0 0 14px var(--accent-glow); }
     .btn.sec { background: var(--surface-2); color: var(--accent); border: 1px solid var(--border); }
     .btn.ok { background: linear-gradient(145deg, #34d38b, #198754); color: #08150f; }
     .btn.danger { background: linear-gradient(145deg, #e45c5c, #b32b2b); color: #fff; }
-    .btn.mini { padding: 6px 10px; font-size: 12px; }
+    .btn.mini { padding: 5px 9px; font-size: 11.5px; border-radius: 10px; }
     .btn.compact-dial { padding: 5px 9px; font-size: 11.5px; border-radius: 10px; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     @media (max-width: 520px) { .grid2.stack-sm { grid-template-columns: 1fr; } }
@@ -139,7 +141,7 @@
       padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; cursor: pointer;
     }
     .plan-card.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
     .step-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; width: fit-content; }
     details.opt-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
@@ -149,7 +151,7 @@
     .voucher-code { font-size: 19px; font-weight: 900; color: var(--accent); letter-spacing: 1px; }
     .otp-box { background: linear-gradient(145deg, rgba(214,174,122,0.16), rgba(22,29,38,0.95)); border: 1.5px solid var(--accent); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
     .otp-code-big { font-size: 24px; font-weight: 900; letter-spacing: 4px; color: var(--accent); text-align: center; background: var(--bg); border: 1px dashed var(--accent); border-radius: 10px; padding: 8px 12px; }
-    .auth-banner { background: rgba(217,75,75,0.12); border: 1px solid rgba(217,75,75,0.38); color: #ffb4b4; border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; }
+    .auth-banner { background: rgba(217,75,75,0.12); border: 1px solid rgba(217,75,75,0.38); color: #ffb4b4; border-radius: 12px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .faq-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
     .faq-item strong { display: block; color: var(--accent); font-size: 13px; margin-bottom: 3px; }
     .num-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
@@ -169,20 +171,20 @@
     }
     .wa-call-pill button {
       border: none; background: transparent; color: var(--text);
-      padding: 6px 11px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      padding: 5px 9px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
     .wa-call-pill button + button { border-inline-start: 1px solid var(--border); }
 
     .thread-toolbar {
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 8px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 6px 10px;
     }
-    .reply-quote { background: var(--surface-2); border-inline-start: 3px solid var(--accent); border-radius: 8px; padding: 5px 8px; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
+    .reply-quote { background: rgba(0,0,0,0.18); border-inline-start: 3px solid var(--accent); border-radius: 7px; padding: 4px 8px; margin-bottom: 3px; font-size: 11.5px; opacity: 0.9; }
     .reply-banner { max-width: 900px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface-2); border-inline-start: 3px solid var(--accent); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; }
 
     .chat-box {
       background: var(--bg); border: 1px solid var(--border); border-radius: 16px;
-      padding: 10px 10px 14px; min-height: 260px; max-height: 60vh; overflow-y: auto;
+      padding: 10px 10px 14px; min-height: 280px; max-height: 62vh; overflow-y: auto;
       display: flex; flex-direction: column; gap: 6px;
     }
     .msg { width: fit-content; max-width: 84%; display: flex; flex-direction: column; }
@@ -190,37 +192,45 @@
     .msg.in { align-self: flex-end; }
     .bubble {
       position: relative; display: inline-flex; flex-direction: column; gap: 3px;
-      min-width: 80px; max-width: 100%; padding: 7px 10px 6px;
+      min-width: 82px; max-width: 100%; padding: 7px 11px 6px;
       border-radius: 13px; font-size: 14px; line-height: 1.44;
       white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+      cursor: pointer;
     }
     .msg.out .bubble { background: var(--wa-out); color: #e9edef; border-start-start-radius: 4px; }
     body.light .msg.out .bubble { color: #111b21; }
     .msg.in .bubble { background: var(--wa-in); color: var(--text); border: 1px solid rgba(255,255,255,0.06); border-start-end-radius: 4px; }
 
-    .vn-box { display: flex; align-items: center; gap: 8px; min-width: 210px; max-width: 280px; }
+    .msg-sheet {
+      position: fixed; left: 12px; right: 12px;
+      bottom: calc(var(--dock-h) + 64px + env(safe-area-inset-bottom, 0px) + var(--kb-offset));
+      z-index: 94; max-width: 420px; margin: 0 auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 8px; display: none; flex-direction: column; gap: 4px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    .msg-sheet.open { display: flex; }
+
+    .vn-box { display: flex; align-items: center; gap: 8px; min-width: 200px; max-width: 270px; }
     .vn-play { width: 32px; height: 32px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0; background: rgba(255,255,255,0.18); color: #fff; font-weight: 900; display: grid; place-items: center; }
     body.light .vn-play { background: rgba(17,27,33,0.12); color: #111b21; }
     .vn-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 20px; }
     .vn-bars span { flex: 1; border-radius: 999px; background: currentColor; opacity: 0.45; }
     .vn-bars span.on { opacity: 1; }
-    .vn-avatar-wrap { position: relative; width: 36px; height: 36px; flex-shrink: 0; }
-    .vn-avatar { width: 36px; height: 36px; border-radius: 50%; background: #1d6fa5; color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 13px; }
+    .vn-avatar-wrap { position: relative; width: 34px; height: 34px; flex-shrink: 0; }
+    .vn-avatar { width: 34px; height: 34px; border-radius: 50%; background: #1d6fa5; color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 13px; }
     .vn-mic-badge {
-      position: absolute; bottom: -2px; inset-inline-start: -2px; width: 18px; height: 18px; border-radius: 50%;
+      position: absolute; bottom: -2px; inset-inline-start: -2px; width: 17px; height: 17px; border-radius: 50%;
       background: var(--ok); color: #fff; display: grid; place-items: center; border: 2px solid var(--wa-in);
     }
     .msg.out .vn-mic-badge { border-color: var(--wa-out); }
 
-    .call-card { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
+    .call-card { display: flex; flex-direction: column; gap: 6px; min-width: 195px; }
     .call-card-top { display: flex; align-items: center; gap: 8px; }
     .call-card-ico { width: 32px; height: 32px; border-radius: 50%; background: rgba(217,75,75,0.2); color: #ff9c9c; display: grid; place-items: center; }
     .call-card-btn { width: 100%; border: 1px solid var(--border); border-radius: 999px; background: rgba(255,255,255,0.07); color: var(--text); padding: 5px 10px; font-family: var(--font); font-size: 12px; font-weight: 800; cursor: pointer; }
 
-    .msg-meta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; line-height: 1; color: var(--bubble-meta); margin-top: 2px; align-self: flex-end; }
-    .msg-act { background: transparent; border: none; color: var(--bubble-meta); cursor: pointer; font-size: 10.5px; padding: 0 2px; }
-    .msg-act:hover { color: var(--accent); }
-    .msg-del:hover { color: var(--danger); }
+    .msg-meta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; line-height: 1; color: var(--bubble-meta); margin-top: 1px; align-self: flex-end; }
     .tick-ok { color: #53bdeb; font-weight: 900; }
     .media-img { max-width: 230px; max-height: 230px; border-radius: 8px; margin-top: 2px; display: block; }
     .media-vid { max-width: 250px; max-height: 230px; border-radius: 8px; margin-top: 2px; display: block; background: #000; }
@@ -254,27 +264,27 @@
     body.kb-open .composer { bottom: calc(var(--kb-offset) + 6px); z-index: 95; }
     .composer-in { max-width: 900px; margin: 0 auto; display: flex; align-items: flex-end; gap: 7px; }
     .wa-plus-btn {
-      width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+      width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
       background: transparent; color: var(--text); display: grid; place-items: center;
     }
     .wa-plus-btn:hover { background: var(--surface-2); }
     .wa-pill {
       flex: 1; display: flex; align-items: flex-end; gap: 6px;
       background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 22px; padding: 5px 10px 5px 12px; min-height: 42px;
+      border-radius: 22px; padding: 5px 10px 5px 12px; min-height: 40px;
     }
     .msg-inp {
       flex: 1; background: transparent; border: none; color: var(--text);
       font-family: var(--font); font-size: 14.5px; line-height: 1.42;
-      resize: none; min-height: 28px; max-height: 130px; overflow-y: auto; padding: 3px 0; outline: none;
+      resize: none; min-height: 26px; max-height: 120px; overflow-y: auto; padding: 3px 0; outline: none;
     }
     .wa-pill-ico {
-      width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+      width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
       background: transparent; color: var(--muted); display: grid; place-items: center;
     }
     .wa-pill-ico:hover { color: var(--text); }
     .wa-action-fab {
-      width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+      width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
       background: var(--ok); color: #fff; display: grid; place-items: center;
       box-shadow: 0 2px 10px rgba(39, 179, 118, 0.35);
     }
@@ -320,7 +330,7 @@
     .dock-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
     .tab-btn {
       position: relative; border: none; background: transparent; color: var(--muted); border-radius: 16px;
-      padding: 8px 2px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 7px 2px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
       font-family: var(--font); font-size: 10.5px; font-weight: 700;
     }
     .tab-btn.active { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(214, 174, 122, 0.35); }
@@ -354,7 +364,7 @@
     .overlay-screen.active { display: flex; }
     .confirm-modal { position: fixed; inset: 0; z-index: 110; background: rgba(0,0,0,0.68); display: none; align-items: center; justify-content: center; padding: 18px; }
     .confirm-modal.open { display: flex; }
-    .toast { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); background: var(--surface-3); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 8px 18px; font-size: 13px; font-weight: 700; z-index: 120; display: none; }
+    .toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: var(--surface-3); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 8px 18px; font-size: 13px; font-weight: 700; z-index: 120; display: none; }
   </style>
 </head>
 <body>
@@ -363,7 +373,7 @@
       <div class="mark">س</div>
       <div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <strong id="hdrTitle" style="color:var(--accent);font-size:17px;">Sanad</strong>
+          <strong id="hdrTitle" style="color:var(--accent);font-size:16px;">Sanad</strong>
           <span class="dot" id="wsDot"></span>
         </div>
         <div class="muted" id="hdrSub">منظومة الاتصالات والذكاء</div>
@@ -379,6 +389,12 @@
 
   <div class="toast" id="toast"></div>
   <main class="wrap" id="view"></main>
+
+  <div class="msg-sheet" id="msgSheet">
+    <button type="button" class="btn sec mini" data-action="msg-sheet-reply">↩ رد على الرسالة</button>
+    <button type="button" class="btn sec mini" data-action="msg-sheet-copy">📋 نسخ النص</button>
+    <button type="button" class="btn danger mini" data-action="msg-sheet-delete">🗑 حذف الرسالة</button>
+  </div>
 
   <div class="search-bar" id="searchBar">
     <div class="search-in">
@@ -437,15 +453,14 @@
     </div>
   </div>
 
-  <!-- WhatsApp-style Composer -->
   <div class="composer" id="composer">
     <div id="replyBannerHost"></div>
     <div class="composer-in">
       <button type="button" class="wa-plus-btn" data-action="toggle-sheet" title="إرفاق" id="waPlusBtn"></button>
       <div class="wa-pill">
         <span class="rec-pill" id="recPill" style="display:none;"><span class="rec-dot"></span><span id="recClock" class="ltr">00:00</span></span>
-        <textarea id="msgInp" class="msg-inp" rows="1" placeholder="اكتب رسالة…"></textarea>
-        <button type="button" class="wa-pill-ico" data-action="toggle-sheet" title="ملصق / خيارات" id="waStickerBtn"></button>
+        <textarea id="msgInp" class="msg-inp" rows="1" placeholder="رسالة"></textarea>
+        <button type="button" class="wa-pill-ico" data-action="toggle-sheet" title="خيارات" id="waStickerBtn"></button>
         <button type="button" class="wa-pill-ico" data-pick="camera" title="الكاميرا" id="waCamBtn"></button>
       </div>
       <button type="button" class="wa-action-fab" id="micBtn" data-action="composer-primary" title="تسجيل صوتي / إرسال"></button>
@@ -520,10 +535,10 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v93_wa";
+      const STORE_KEY = "sanad_global_unified_v94_8digit";
       const LEGACY_KEYS = [
-        "sanad_global_unified_v92_complete","sanad_global_unified_v91_full","sanad_global_unified_v91",
-        "sanad_global_unified_v90","sanad_global_unified_v89","sanad_global_unified_v88"
+        "sanad_global_unified_v93_wa","sanad_global_unified_v92_complete",
+        "sanad_global_unified_v91_full","sanad_global_unified_v91","sanad_global_unified_v90"
       ];
       const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
       const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -531,11 +546,11 @@
       const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
       const SUPPORT_CODE = "88885059";
 
-      const SVG_PHONE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
-      const SVG_VIDEO = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`;
-      const SVG_MIC = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>`;
+      const SVG_PHONE = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
+      const SVG_VIDEO = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`;
+      const SVG_MIC = `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>`;
       const SVG_MIC_SM = `<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>`;
-      const SVG_SEND = `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`;
+      const SVG_SEND = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`;
       const SVG_STOP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
       const SVG_PLUS = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
       const SVG_CAM = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
@@ -573,8 +588,7 @@
           account: "حسابي", cards: "البطائق والاشتراكات", ttl: "رسائل المؤقت", privacy: "الخصوصية والأمان",
           notifications: "الإشعارات", storage: "البيانات والتخزين", appearance: "اللغات والمظهر", lowbw: "النطاق المنخفض",
           support: "الدعم وسنترال سند", faq: "دليل العميل والأسئلة", lab: "مختبر الاختبار (VN / مكالمة / إشعار)",
-          myNumbers: "أرقامي المسجّلة", accountData: "تفعيل وتوثيق الحساب",
-          step1: "الخطوة 1: بيانات الهوية وطلب الرمز", step2: "الخطوة 2: تأكيد رمز التحقق (OTP)",
+          myNumbers: "أرقامي المسجّلة", step1: "الخطوة 1: بيانات الهوية وطلب الرمز",
           optDetails: "بيانات إضافية (اختياري)", verified: "موثّق", pendingOtp: "بانتظار التفعيل",
           fullNamePh: "الاسم الرباعي الكامل", countryPh: "الدولة", contactPh: "البريد الإلكتروني أو رقم الجوال",
           emailPh: "البريد الإلكتروني", phonePh: "رقم الجوال", handlePh: "@المعرّف",
@@ -622,8 +636,7 @@
           account: "My Account", cards: "Cards & Subscriptions", ttl: "Disappearing Messages", privacy: "Privacy & Security",
           notifications: "Notifications", storage: "Storage & Data", appearance: "Languages & Theme", lowbw: "Low Bandwidth",
           support: "Support & Central", faq: "Customer Guide & FAQ", lab: "Test Lab (VN / Call / Notify)",
-          myNumbers: "Registered Numbers", accountData: "Account Verification",
-          step1: "Step 1: Identity & Request OTP", step2: "Step 2: Verify OTP Code",
+          myNumbers: "Registered Numbers", step1: "Step 1: Identity & Request OTP",
           optDetails: "Additional details (optional)", verified: "Verified", pendingOtp: "Pending",
           fullNamePh: "Full four-part name", countryPh: "Country", contactPh: "Email or mobile number",
           emailPh: "Email", phonePh: "Mobile phone", handlePh: "@handle",
@@ -682,7 +695,7 @@
 
       const S = {
         tab: "chats", setBranch: "root", chatView: "list", chatFilter: "all",
-        search: "", peerNum: "", replyTo: null, dial: "88", callScope: "personal", dialPopOpen: false,
+        search: "", peerNum: "", replyTo: null, selectedMsgId: "", dial: "88", callScope: "personal", dialPopOpen: false,
         wsOn: false, myNum: "", myNumbers: [], issuedRegistry: [], plan: "", selectedPlanId: "vip10",
         cardForm: { fullName: "", country: "اليمن", contact: "" },
         lastIssuedCard: null, redeemInput: "", ticketDraft: "",
@@ -720,7 +733,15 @@
 
       const clean = (v) => String(v || "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)).replace(/[^\d]/g, "");
       const normPeer = (v) => { const s = String(v || "").trim(); return (s.startsWith("grp-") || s.startsWith("chn-") || s.startsWith("ROOM-")) ? s : clean(s); };
-      const valid88 = (v) => /^88\d{4,12}$/.test(clean(v));
+      /* بروتوكول رقم سند: 8 أرقام بالضبط تبدأ بـ 88 */
+      const valid88 = (v) => /^88\d{6}$/.test(clean(v));
+      const normalize88 = (v) => {
+        const d = clean(v);
+        if (!d) return "";
+        if (d.length === 8 && d.startsWith("88")) return d;
+        const base = d.startsWith("88") ? d : ("88" + d);
+        return base.slice(0, 8).padEnd(8, "0");
+      };
       const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
       const safeUrl = (u) => { const s = String(u || "").trim(); return (!s || (!s.startsWith("data:image/") && !s.startsWith("data:audio/") && !s.startsWith("data:video/") && !s.startsWith("blob:") && !s.startsWith("/") && !/^https?:\/\//i.test(s))) ? "" : s; };
       const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -737,7 +758,7 @@
       function autoResizeTextarea(el) {
         if (!el) return;
         el.style.height = "auto";
-        el.style.height = Math.min(130, Math.max(28, el.scrollHeight)) + "px";
+        el.style.height = Math.min(120, Math.max(26, el.scrollHeight)) + "px";
       }
       function syncComposerActionBtn() {
         const inp = document.getElementById("msgInp");
@@ -755,6 +776,7 @@
         el.textContent = msg; el.style.display = "block";
         clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = "none"; }, 2400);
       }
+      function closeMsgSheet() { S.selectedMsgId = ""; document.getElementById("msgSheet")?.classList.remove("open"); }
       function askConfirm(title, body, cb) {
         confirmCb = cb;
         document.getElementById("confirmTitle").textContent = title;
@@ -872,13 +894,28 @@
             S.priv = { ...S.priv, ...(d.priv || {}) };
             S.notif = { ...S.notif, ...(d.notif || {}) };
             S.lowBw = { ...S.lowBw, ...(d.lowBw || {}) };
-            S.unlockedPeers = {}; S.typingByPeer = {}; S.replyTo = null;
+            S.unlockedPeers = {}; S.typingByPeer = {}; S.replyTo = null; S.selectedMsgId = "";
             if (d.radio) S.radio = { ...S.radio, ...d.radio, playing: false, status: "READY" };
           }
         } catch (_) {}
+
+        /* تطبيع الأرقام إلى 8 أرقام بالضبط */
+        if (S.myNum) S.myNum = normalize88(S.myNum);
+        S.myNumbers = (Array.isArray(S.myNumbers) ? S.myNumbers : [])
+          .map(n => ({ ...n, code: normalize88(n.code) }))
+          .filter(n => valid88(n.code));
+        S.issuedRegistry = (Array.isArray(S.issuedRegistry) ? S.issuedRegistry : [])
+          .map(normalize88)
+          .filter(valid88);
+        S.contacts = (Array.isArray(S.contacts) ? S.contacts : []).map(c => ({
+          ...c, code: valid88(c.code) ? c.code : (c.code === SUPPORT_CODE ? SUPPORT_CODE : normalize88(c.code))
+        }));
+        if (!S.contacts.some(c => c.code === SUPPORT_CODE)) {
+          S.contacts.unshift({ code: SUPPORT_CODE, name: "دعم سند المباشر", tier: "vip", muted: false, blocked: false, fav: true });
+        }
         if (S.myNum && !S.myNumbers.length) S.myNumbers.push({ code: S.myNum, planId: S.selectedPlanId || "vip10", label: planText(S.selectedPlanId || "vip10").title, price: "$10" });
         if (S.myNum && !S.profile.verified) S.profile.verified = true;
-        if (!S.dial) S.dial = "88";
+        if (!S.dial || !S.dial.startsWith("88")) S.dial = "88";
         applyLang(); syncAppBadge();
         document.body.classList.toggle("light", S.theme === "light");
         document.body.classList.toggle("no-copy", !!S.priv.noCopy);
@@ -887,12 +924,14 @@
         pruneExpiredMessages();
       }
 
+      /* توليد رقم سند فريد من 8 أرقام (بادئة 2 رقم + 6 أرقام = 8 أرقام) */
       function issueUnique88(planId = "vip10") {
         const pl = PLANS.find(x => x.id === planId) || PLANS[0];
+        const prefix2 = String(pl.prefix || "88").slice(0, 2);
         const used = new Set(S.issuedRegistry || []);
         let code = "", guard = 0;
-        do { code = pl.prefix + String(Math.floor(100000 + Math.random() * 899999)); guard++; } while (used.has(code) && guard < 200);
-        if (used.has(code)) code = pl.prefix + String(Date.now()).slice(-6);
+        do { code = prefix2 + String(Math.floor(100000 + Math.random() * 899999)); guard++; } while (used.has(code) && guard < 200);
+        if (used.has(code)) code = prefix2 + String(Date.now()).slice(-6);
         S.issuedRegistry.push(code);
         return code;
       }
@@ -1054,7 +1093,7 @@
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; render(); return toast(tr("pendingOtp")); }
         const isGroup = scope === "group" || String(target || "").startsWith("grp-") || String(target || "").startsWith("ROOM-");
         const peer = isGroup ? String(target || "grp-8801") : clean(target || S.dial || S.peerNum);
-        if (!isGroup && !valid88(peer)) return toast("88...");
+        if (!isGroup && !valid88(peer)) return toast("أدخل رقم سند من 8 أرقام (88XXXXXX)");
         if (!isGroup && getContact(peer)?.blocked) return toast(tr("blockedPeer"));
         S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open");
         S.call = { active: true, minimized: false, kind, scope: isGroup ? "group" : "personal", target: peer, statusText: "جاري الاتصال...", muted: false, speaker: true, sec: 0 };
@@ -1278,7 +1317,7 @@
           }).join("")}</div>
           <button type="button" class="btn pri" data-action="issue-card">${tr("genCard")} (${selected.price})</button>
           ${c ? `<div class="voucher-box"><div class="row" style="justify-content:space-between;"><strong>${esc(c.holderName || "")}</strong><button type="button" class="btn sec mini" data-action="copy-voucher">${tr("copyCode")}</button></div><div class="voucher-code ltr">${esc(c.voucherCode)}</div><div class="muted ltr">${esc(c.sanadNumber)}</div></div>` : ""}
-          <div class="row"><input class="inp ltr" data-bind="redeemInput" placeholder="SND-8888-XXXX" value="${esc(S.redeemInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="redeem-card">${tr("redeemCard")}</button></div>
+          <div class="row"><input class="inp ltr" data-bind="redeemInput" placeholder="SND-88-XXXX" value="${esc(S.redeemInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="redeem-card">${tr("redeemCard")}</button></div>
         </div></div>`;
       }
 
@@ -1328,7 +1367,7 @@
           </div></div>`;
           if (b === "support") return back + `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("supportTitle")}</strong><span class="pill ${S.wsOn?"ok":"live"}">${tr("serverStatus")}: ${S.wsOn?"●":"○"}</span></div><div class="muted">${tr("supportDesc")}</div><div class="grid2 stack-sm"><button type="button" class="btn pri" data-open-chat="${SUPPORT_CODE}">💬 ${tr("chatSupport")}</button><button type="button" class="btn ok" data-call-peer="${SUPPORT_CODE}">${SVG_PHONE} ${tr("callCentral")}</button></div><textarea class="inp" rows="2" data-bind="ticketDraft" placeholder="${esc(tr("ticketPh"))}">${esc(S.ticketDraft)}</textarea><button type="button" class="btn sec" data-action="send-ticket">${tr("sendTicket")}</button></div></div>`;
           if (b === "faq") return back + `<div class="card"><div class="pad"><div class="faq-item"><strong>${tr("faq1q")}</strong><div class="muted">${tr("faq1a")}</div></div><div class="faq-item"><strong>${tr("faq2q")}</strong><div class="muted">${tr("faq2a")}</div></div><div class="faq-item"><strong>${tr("faq3q")}</strong><div class="muted">${tr("faq3a")}</div></div></div></div>`;
-          if (b === "chats") return back + `<div class="card">${S.contacts.map(c => `<div class="row-item"><div><strong>${esc(c.name)}</strong><div class="muted">${esc(c.code)}</div></div><select data-ttl-peer="${esc(c.code)}" style="max-width:120px;">${TTL_OPTIONS.map(o => `<option value="${o.sec}" ${Number(S.disappearByPeer[c.code]||0)===o.sec?"selected":""}>${o.label}</option>`).join("")}</select></div>`).join("")}</div>`;
+          if (b === "chats") return back + `<div class="card">${S.contacts.map(c => `<div class="row-item"><div><strong>${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div><select data-ttl-peer="${esc(c.code)}" style="max-width:120px;">${TTL_OPTIONS.map(o => `<option value="${o.sec}" ${Number(S.disappearByPeer[c.code]||0)===o.sec?"selected":""}>${o.label}</option>`).join("")}</select></div>`).join("")}</div>`;
           if (b === "notifications") { const nf = S.notif, r = (k,t) => `<div class="row-item" data-notif="${k}"><strong>${t}</strong><div class="switch ${nf[k]?"on":""}"></div></div>`; return back + `<div class="card"><div class="pad"><button type="button" class="btn pri" data-action="enable-notif">🔔 ${tr("notifications")}</button></div>${r("chats",tr("chats"))}${r("groups",tr("groups"))}${r("sound","🔊")}${r("vibrate","📳")}</div>`; }
           if (b === "appearance") return back + `<div class="card"><div class="pad"><select data-bind="language">${LANGUAGES.map(l => `<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select><button type="button" class="btn sec" data-action="toggle-theme">☀ / 🌙</button><input type="range" min="13" max="20" value="${S.fontSize}" data-bind="fontSize" /></div></div>`;
           if (b === "lowbw") return back + `<div class="card"><div class="row-item" data-lowbw="mobile"><strong>Mobile Data</strong><div class="switch ${S.lowBw.mobile?"on":""}"></div></div><div class="row-item" data-lowbw="wifi"><strong>Wi-Fi</strong><div class="switch ${S.lowBw.wifi?"on":""}"></div></div></div>`;
@@ -1351,7 +1390,7 @@
         else if (m.viewOnce && !isOut && !m.openedOnce) bodyHtml = `<button type="button" class="btn pri mini" data-open-vo="${esc(m.id)}">👁 1x</button>`;
         else if (m.viewOnce && isOut) bodyHtml = `<div class="vo-locked-card">🔒 1x</div>`;
         else if (m.kind === "call_event") {
-          bodyHtml = `<div class="call-card"><div class="call-card-top"><div class="call-card-ico">${m.callKind==="video"?SVG_VIDEO:SVG_PHONE}</div><div><strong style="font-size:13.5px;">${esc(m.text||"مكالمة صوتية")}</strong><div class="muted">${esc(m.time||"")}</div></div></div><button type="button" class="call-card-btn" data-action="toggle-voice">${tr("recordVoiceNote")}</button></div>`;
+          bodyHtml = `<div class="call-card"><div class="call-card-top"><div class="call-card-ico">${m.callKind==="video"?SVG_VIDEO:SVG_PHONE}</div><div><strong style="font-size:13.5px;">${esc(m.text||"مكالمة صوتية")}</strong><div class="muted ltr">${esc(m.time||"")}</div></div></div><button type="button" class="call-card-btn" data-action="toggle-voice">${tr("recordVoiceNote")}</button></div>`;
         } else if (audSrc) {
           const playing = activeAudioId === m.id;
           const bars = [45,70,35,85,55,95,40,75,60,90,45,65,80,50,70,40,85,60,45,75];
@@ -1368,7 +1407,7 @@
           bodyHtml = `${replyHtml}${textHtml}${imgHtml}${vidHtml}${fileHtml}${folderHtml}`;
         }
         const statusClass = (m.status === "👁" || m.status === "✓✓") ? "tick-ok" : "";
-        return `<div class="msg ${isOut?"out":"in"}"><div class="bubble">${bodyHtml}<span class="msg-meta"><span>${esc(m.time||"")}</span>${m.viewOnce?`<span>·1x</span>`:""}${isOut?`<span class="${statusClass}">${esc(m.status||"")}</span>`:""}<button type="button" class="msg-act" data-reply-msg="${esc(m.id)}">↩</button><button type="button" class="msg-act msg-del" data-del-msg="${esc(m.id)}">✕</button></span></div></div>`;
+        return `<div class="msg ${isOut?"out":"in"}"><div class="bubble" data-msg-menu="${esc(m.id)}">${bodyHtml}<span class="msg-meta"><span class="ltr">${esc(m.time||"")}</span>${m.viewOnce?`<span>·1x</span>`:""}${isOut?`<span class="${statusClass}">${esc(m.status||"")}</span>`:""}</span></div></div>`;
       }
 
       function renderHdr() {
@@ -1378,9 +1417,10 @@
           const ttl = Number(S.disappearByPeer[S.peerNum] || 0);
           const ttlLabel = TTL_OPTIONS.find(x => x.sec === ttl)?.label || "OFF";
           const isLocked = !!S.lockedPeers[S.peerNum];
+          const cMeta = !S.peerNum.startsWith("grp-") && !S.peerNum.startsWith("chn-") && !S.peerNum.startsWith("ROOM-") ? getContact(S.peerNum) : null;
           document.getElementById("hdrTitle").textContent = contactName(S.peerNum);
           document.getElementById("hdrSub").textContent = `${S.peerNum} · ${ttlLabel}${S.priv.e2eMessages?" · E2EE":""}`;
-          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-peer-lock">${isLocked?"🔒":"🔓"}</button><button type="button" class="btn sec mini" data-action="cycle-ttl">⏳ ${ttlLabel}</button><div class="wa-call-pill"><button type="button" data-action="call-audio" title="اتصال صوتي">${SVG_PHONE}</button><button type="button" data-action="call-video" title="مكالمة فيديو">${SVG_VIDEO}</button></div><button type="button" class="btn sec mini" data-action="back-chats">‹</button>`;
+          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-peer-lock" title="قفل">${isLocked?"🔒":"🔓"}</button><button type="button" class="btn sec mini" data-action="cycle-ttl" title="مؤقت">⏳ ${ttlLabel}</button>${cMeta?`<button type="button" class="btn sec mini" data-action="toggle-mute" title="كتم">${cMeta.muted?"🔕":"🔔"}</button>`:""}<div class="wa-call-pill"><button type="button" data-action="call-audio" title="اتصال صوتي">${SVG_PHONE}</button><button type="button" data-action="call-video" title="مكالمة فيديو">${SVG_VIDEO}</button></div><button type="button" class="btn sec mini" data-action="back-chats" title="رجوع">‹</button>`;
         } else {
           document.getElementById("hdrTitle").textContent = "Sanad";
           document.getElementById("hdrSub").textContent = S.myNum ? `${S.myNum} · ${tr(S.presenceMode)}` : tr("notActive");
@@ -1420,9 +1460,9 @@
           if (peerLocked) { view.innerHTML = `<div class="card"><div class="pad" style="text-align:center;"><strong style="color:var(--accent);">🔒</strong><input id="peerPinInp" type="password" class="inp ltr" style="text-align:center;max-width:220px;margin:0 auto;" /><button type="button" class="btn pri" data-action="unlock-peer">OK</button></div></div>`; return; }
           const me = clean(S.myNum), isGroup = peer.startsWith("grp-") || peer.startsWith("chn-") || peer.startsWith("ROOM-");
           const cMeta = !isGroup ? getContact(peer) : null;
-          const toolbar = !isGroup ? `<div class="thread-toolbar"><span class="muted ltr">${esc(peer)} ${cMeta?.fav?"· ★":""}</span><div class="row"><button type="button" class="btn sec mini" data-action="toggle-mute">${cMeta?.muted?"🔔":"🔕"}</button><button type="button" class="btn sec mini" data-action="toggle-fav">${cMeta?.fav?"★":"☆"}</button><button type="button" class="btn ${cMeta?.blocked?"pri":"danger"} mini" data-action="toggle-block">${cMeta?.blocked?"✓":"🚫"}</button></div></div>` : "";
+          const toolbar = !isGroup ? `<div class="thread-toolbar"><span class="muted ltr">${esc(peer)} ${cMeta?.fav?"· ★":""}</span><div class="row"><button type="button" class="btn sec mini" data-action="toggle-fav">${cMeta?.fav?"★":"☆"}</button><button type="button" class="btn ${cMeta?.blocked?"pri":"danger"} mini" data-action="toggle-block">${cMeta?.blocked?"✓":"🚫"}</button></div></div>` : "";
           const list = S.messages.filter(m => isGroup ? (m.to === peer || m.threadId === peer) : ((clean(m.from) === me && clean(m.to) === peer) || (clean(m.from) === peer && clean(m.to) === me)));
-          const authNotice = !S.myNum ? `<div class="auth-banner">⚠️ ${tr("pendingOtp")} <button type="button" class="btn sec mini" data-action="go-account">${tr("accountBtn")}</button></div>` : "";
+          const authNotice = !S.myNum ? `<div class="auth-banner"><span>⚠️ ${tr("pendingOtp")}</span><button type="button" class="btn sec mini" data-action="go-account">${tr("accountBtn")}</button></div>` : "";
           const blockNotice = cMeta?.blocked ? `<div class="auth-banner">🚫 ${tr("blockedPeer")}</div>` : "";
           view.innerHTML = `${authNotice}${blockNotice}${toolbar}<div class="chat-box" id="chatBox">${list.map(renderMessageBubble).join("") || `<div class="muted" style="text-align:center;margin:auto;">${tr("noChats")}</div>`}</div><div class="typing-bar" id="typingBar"></div>`;
           const box = document.getElementById("chatBox"); if (box) box.scrollTop = box.scrollHeight;
@@ -1439,12 +1479,12 @@
         }
         if (S.tab === "contacts") {
           const list = S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q));
-          view.innerHTML = `<div class="card"><div class="pad"><input id="cName" class="inp" placeholder="${esc(tr("fullNamePh"))}" /><div class="row"><input id="cNum" class="inp ltr" placeholder="88..." style="flex:1;" /><button type="button" class="btn pri" data-action="add-contact">+</button></div></div></div><div class="card">${list.map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc(c.name[0]||"S")}</span><div><strong>${c.fav?"★ ":""}${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><div class="wa-call-pill"><button type="button" data-call-peer="${esc(c.code)}">${SVG_PHONE}</button></div></div>`).join("")}</div>`;
+          view.innerHTML = `<div class="card"><div class="pad"><input id="cName" class="inp" placeholder="${esc(tr("fullNamePh"))}" /><div class="row"><input id="cNum" class="inp ltr" placeholder="88XXXXXX" maxlength="8" style="flex:1;" /><button type="button" class="btn pri" data-action="add-contact">+</button></div></div></div><div class="card">${list.map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc(c.name[0]||"S")}</span><div><strong>${c.fav?"★ ":""}${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><div class="wa-call-pill"><button type="button" data-call-peer="${esc(c.code)}">${SVG_PHONE}</button></div></div>`).join("")}</div>`;
           return;
         }
         if (S.tab === "calls") {
           const grpOptions = S.groups.filter(g => g.kind === "group").map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("");
-          view.innerHTML = `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><div class="row"><button type="button" class="btn ${S.callScope==="personal"?"pri":"sec"} mini" data-scope="personal">${tr("personal")}</button><button type="button" class="btn ${S.callScope==="group"?"pri":"sec"} mini" data-scope="group">${tr("groups")}</button></div><button type="button" class="btn pri compact-dial" data-action="toggle-dial-pop">⌨</button></div>${S.callScope==="group"?`<select id="grpCallSel">${grpOptions}</select>`:`<div class="row"><input class="inp ltr" data-bind="dial" placeholder="88..." value="${esc(S.dial)}" style="flex:1;" /><button type="button" class="btn sec" data-action="dial-back">⌫</button></div>`}<div class="grid2"><button type="button" class="btn ok" data-action="call-audio">${SVG_PHONE} ${tr("audioCall")}</button><button type="button" class="btn pri" data-action="call-video">${SVG_VIDEO} ${tr("videoCall")}</button></div></div></div><div class="card"><div class="pad">${S.callLogs.slice(0,8).map(c => `<div class="row-item" data-call-peer="${esc(c.peer)}"><strong>${esc(contactName(c.peer))}</strong><span class="muted">${esc(c.time)}</span></div>`).join("") || `<div class="muted">—</div>`}</div></div>`;
+          view.innerHTML = `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><div class="row"><button type="button" class="btn ${S.callScope==="personal"?"pri":"sec"} mini" data-scope="personal">${tr("personal")}</button><button type="button" class="btn ${S.callScope==="group"?"pri":"sec"} mini" data-scope="group">${tr("groups")}</button></div><button type="button" class="btn pri compact-dial" data-action="toggle-dial-pop">⌨</button></div>${S.callScope==="group"?`<select id="grpCallSel">${grpOptions}</select>`:`<div class="row"><input class="inp ltr" data-bind="dial" placeholder="88XXXXXX" maxlength="8" value="${esc(S.dial)}" style="flex:1;" /><button type="button" class="btn sec" data-action="dial-back">⌫</button></div>`}<div class="grid2"><button type="button" class="btn ok" data-action="call-audio">${SVG_PHONE} ${tr("audioCall")}</button><button type="button" class="btn pri" data-action="call-video">${SVG_VIDEO} ${tr("videoCall")}</button></div></div></div><div class="card"><div class="pad">${S.callLogs.slice(0,8).map(c => `<div class="row-item" data-call-peer="${esc(c.peer)}"><strong>${esc(contactName(c.peer))}</strong><span class="muted ltr">${esc(c.time)}</span></div>`).join("") || `<div class="muted">—</div>`}</div></div>`;
           return;
         }
         if (S.tab === "radio") {
@@ -1458,8 +1498,21 @@
       document.addEventListener("contextmenu", (e) => { if (S.priv.noCopy && e.target.closest(".bubble, .chat-box")) e.preventDefault(); });
 
       document.addEventListener("click", (e) => {
+        if (!e.target.closest("#msgSheet, [data-msg-menu]")) closeMsgSheet();
+
+        const msgMenu = e.target.closest("[data-msg-menu]");
+        if (msgMenu && !e.target.closest("[data-play-vn],[data-open-vo],a,video")) {
+          const mid = msgMenu.dataset.msgMenu;
+          const m = S.messages.find(x => x.id === mid);
+          if (m) {
+            S.selectedMsgId = mid;
+            document.getElementById("msgSheet")?.classList.add("open");
+          }
+          return;
+        }
+
         const keyBtn = e.target.closest("[data-dial-key]");
-        if (keyBtn) { S.dial = (clean(S.dial || "88") + keyBtn.dataset.dialKey).slice(0, 14); renderKeypad(); return; }
+        if (keyBtn) { S.dial = (clean(S.dial || "88") + keyBtn.dataset.dialKey).slice(0, 8); renderKeypad(); return; }
         const privEl = e.target.closest("[data-priv]");
         if (privEl) { const k = privEl.dataset.priv; S.priv[k] = !S.priv[k]; document.body.classList.toggle("no-copy", !!S.priv.noCopy); save(); render(); return; }
         const notifEl = e.target.closest("[data-notif]");
@@ -1467,7 +1520,7 @@
         const lowEl = e.target.closest("[data-lowbw]");
         if (lowEl) { const k = lowEl.dataset.lowbw; S.lowBw[k] = !S.lowBw[k]; save(); render(); return; }
 
-        const t = e.target.closest("[data-tab],[data-branch],[data-filter],[data-open-chat],[data-action],[data-call-peer],[data-play-vn],[data-reply-msg],[data-del-msg],[data-open-vo],[data-pick],[data-select-plan],[data-switch-num],[data-presence],[data-scope],[data-flag]");
+        const t = e.target.closest("[data-tab],[data-branch],[data-filter],[data-open-chat],[data-action],[data-call-peer],[data-play-vn],[data-open-vo],[data-pick],[data-select-plan],[data-switch-num],[data-presence],[data-scope],[data-flag]");
         if (!t) return;
         if (t.dataset.tab) { S.tab = t.dataset.tab; S.chatView = "list"; S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open"); document.getElementById("attachSheet").classList.remove("open"); render(); return; }
         if (t.dataset.branch) { S.tab = "settings"; S.setBranch = t.dataset.branch; render(); return; }
@@ -1482,8 +1535,6 @@
         }
         if (t.dataset.playVn) { e.stopPropagation(); toggleVoicePlayback(t.dataset.playVn, t.dataset.vnUrl); return; }
         if (t.dataset.callPeer) { e.stopPropagation(); startCall("audio", t.dataset.callPeer, "personal"); return; }
-        if (t.dataset.replyMsg) { const m = S.messages.find(x => x.id === t.dataset.replyMsg); if (m) { S.replyTo = { id: m.id, text: m.text || m.mediaName || "رسالة صوتية", from: m.from }; render(); } return; }
-        if (t.dataset.delMsg) { S.messages = S.messages.filter(m => m.id !== t.dataset.delMsg); save(); render(); return; }
         if (t.dataset.openVo) {
           const m = S.messages.find(x => x.id === t.dataset.openVo);
           if (m && !m.openedOnce) { m.openedOnce = true; save(); render(); setTimeout(() => { S.messages = S.messages.filter(x => x.id !== m.id); save(); render(); }, 6000); }
@@ -1492,7 +1543,7 @@
         if (t.dataset.presence) { S.presenceMode = t.dataset.presence; S.priv.hidePresence = S.presenceMode !== "online"; save(); sendWs({ type: "presence_update", sanadId: clean(S.myNum), presence: S.presenceMode }); render(); return; }
         if (t.dataset.scope) { S.callScope = t.dataset.scope; render(); return; }
         if (t.dataset.selectPlan) { S.selectedPlanId = t.dataset.selectPlan; save(); render(); return; }
-        if (t.dataset.switchNum) { S.myNum = t.dataset.switchNum; save(); render(); toast(S.myNum); return; }
+        if (t.dataset.switchNum) { S.myNum = normalize88(t.dataset.switchNum); save(); render(); toast(S.myNum); return; }
         if (t.dataset.flag) { const k = t.dataset.flag; S[k] = !S[k]; document.getElementById("e2eSw")?.classList.toggle("on", !!S.e2eNext); document.getElementById("voSw")?.classList.toggle("on", !!S.viewOnceNext); document.getElementById("silSw")?.classList.toggle("on", !!S.silentDispatch); save(); return; }
         if (t.dataset.pick) {
           document.getElementById("attachSheet").classList.remove("open");
@@ -1505,15 +1556,28 @@
         }
 
         const act = t.dataset.action;
-        if (act === "apply-update") { if (swRegistration?.waiting) swRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); document.getElementById("updateBanner")?.classList.remove("show"); location.reload(); }
+        if (act === "msg-sheet-reply") {
+          const m = S.messages.find(x => x.id === S.selectedMsgId);
+          if (m) S.replyTo = { id: m.id, text: m.text || m.mediaName || "رسالة صوتية", from: m.from };
+          closeMsgSheet(); render();
+        } else if (act === "msg-sheet-copy") {
+          const m = S.messages.find(x => x.id === S.selectedMsgId);
+          if (m?.text && navigator.clipboard) navigator.clipboard.writeText(m.text).then(() => toast("تم النسخ"));
+          closeMsgSheet();
+        } else if (act === "msg-sheet-delete") {
+          const mid = S.selectedMsgId;
+          S.messages = S.messages.filter(m => m.id !== mid);
+          closeMsgSheet(); save(); render();
+        }
+        else if (act === "apply-update") { if (swRegistration?.waiting) swRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); document.getElementById("updateBanner")?.classList.remove("show"); location.reload(); }
         else if (act === "check-update") { if (swRegistration) swRegistration.update().then(() => toast("OK")).catch(() => {}); else location.reload(); }
         else if (act === "enable-notif") { if ("Notification" in window) Notification.requestPermission().then(p => toast(p === "granted" ? "تم تفعيل الإشعارات" : "تم الرفض")); }
-        else if (act === "back-chats") { S.chatView = "list"; S.replyTo = null; render(); }
+        else if (act === "back-chats") { S.chatView = "list"; S.replyTo = null; closeMsgSheet(); render(); }
         else if (act === "clear-reply") { S.replyTo = null; render(); }
         else if (act === "go-account") { S.tab = "settings"; S.setBranch = "account"; render(); }
         else if (act === "toggle-theme") { S.theme = S.theme === "dark" ? "light" : "dark"; document.body.classList.toggle("light", S.theme === "light"); save(); render(); }
         else if (act === "toggle-drive") document.getElementById("driveScreen").classList.toggle("active");
-        else if (act === "lock-now") { S.unlockedPeers = {}; document.getElementById("attachSheet").classList.remove("open"); S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open"); document.getElementById("lockScreen").classList.add("active"); }
+        else if (act === "lock-now") { S.unlockedPeers = {}; closeMsgSheet(); document.getElementById("attachSheet").classList.remove("open"); S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open"); document.getElementById("lockScreen").classList.add("active"); }
         else if (act === "unlock-pin") { const v = (document.getElementById("unlockPin")?.value||"").trim(); if (!S.pinCode || v === S.pinCode) document.getElementById("lockScreen").classList.remove("active"); else toast("PIN"); }
         else if (act === "toggle-peer-lock") { if (!S.pinCode) return toast("PIN"); const p = S.peerNum; S.lockedPeers[p] = !S.lockedPeers[p]; if (!S.lockedPeers[p]) delete S.unlockedPeers[p]; save(); render(); }
         else if (act === "unlock-peer") { const v = (document.getElementById("peerPinInp")?.value||"").trim(); if (v === S.pinCode) { S.unlockedPeers[S.peerNum] = true; render(); } else toast("PIN"); }
@@ -1526,7 +1590,7 @@
         else if (act === "toggle-sheet") document.getElementById("attachSheet").classList.toggle("open");
         else if (act === "close-sheet") document.getElementById("attachSheet").classList.remove("open");
         else if (act === "toggle-dial-pop") { S.dialPopOpen = !S.dialPopOpen; document.getElementById("dialPopover").classList.toggle("open", S.dialPopOpen); if (S.dialPopOpen) renderKeypad(); }
-        else if (act === "dial-back") { S.dial = (S.dial || "").slice(0, -1); renderKeypad(); }
+        else if (act === "dial-back") { S.dial = (S.dial || "").slice(0, -1) || "88"; renderKeypad(); render(); }
         else if (act === "dial-clear") { S.dial = "88"; renderKeypad(); }
         else if (act === "call-audio" || act === "call-video") { const target = S.callScope === "group" ? (document.getElementById("grpCallSel")?.value || "grp-8801") : (S.dial || S.peerNum); startCall(act === "call-video" ? "video" : "audio", target, S.callScope); }
         else if (act === "accept-call") acceptIncomingCall();
@@ -1537,7 +1601,7 @@
         else if (act === "toggle-call-video") { S.call.kind = S.call.kind === "video" ? "audio" : "video"; renderCallOverlay(); }
         else if (act === "mute-call") { S.call.muted = !S.call.muted; localStream?.getAudioTracks().forEach(tr => { tr.enabled = !S.call.muted; }); renderCallOverlay(); render(); }
         else if (act === "flip-camera") toast("تبديل الكاميرا");
-        else if (act === "add-contact") { const name = (document.getElementById("cName")?.value||"").trim(), code = clean(document.getElementById("cNum")?.value||""); if (!valid88(code) || getContact(code)) return toast("88..."); S.contacts.unshift({ name: name||code, code, muted: false, blocked: false, fav: false }); save(); render(); }
+        else if (act === "add-contact") { const name = (document.getElementById("cName")?.value||"").trim(), code = clean(document.getElementById("cNum")?.value||""); if (!valid88(code) || getContact(code)) return toast("يجب أن يكون الرقم 8 أرقام (88XXXXXX)"); S.contacts.unshift({ name: name||code, code, muted: false, blocked: false, fav: false }); save(); render(); }
         else if (act === "toggle-voice") toggleVoice();
         else if (act === "composer-primary") {
           if (S.recording) { stopVoiceRecorder(); return; }
@@ -1553,8 +1617,8 @@
         else if (act === "send-card") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: `👤 بطاقة رقم سند: ${S.myNum || SUPPORT_CODE}` }); }
         else if (act === "req-otp") { const otp = String(Math.floor(100000 + Math.random() * 900000)); S.profile.otpSent = otp; S.profile.otpInput = otp; save(); render(); toast(otp); }
         else if (act === "verify-otp") { if (!S.myNum) S.myNum = issueUnique88(S.selectedPlanId); S.profile.verified = true; save(); render(); toast(S.myNum); }
-        else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0]; const code = issueUnique88(pl.id); const voucherCode = `SND-${pl.prefix}-${Math.floor(1000 + Math.random() * 8999)}`; S.lastIssuedCard = { voucherCode, sanadNumber: code, holderName: S.cardForm.fullName || "Sanad" }; S.redeemInput = voucherCode; save(); render(); toast(voucherCode); }
-        else if (act === "redeem-card") { const code = S.lastIssuedCard?.sanadNumber || issueUnique88(S.selectedPlanId); S.myNum = code; if (!S.myNumbers.some(x => x.code === code)) S.myNumbers.unshift({ code, planId: S.selectedPlanId, label: planText(S.selectedPlanId).title, price: "$10" }); save(); render(); toast(code); }
+        else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0]; const code = issueUnique88(pl.id); const voucherCode = `SND-${String(pl.prefix).slice(0,2)}-${Math.floor(1000 + Math.random() * 8999)}`; S.lastIssuedCard = { voucherCode, sanadNumber: code, holderName: S.cardForm.fullName || "Sanad" }; S.redeemInput = voucherCode; save(); render(); toast(voucherCode); }
+        else if (act === "redeem-card") { const code = valid88(S.lastIssuedCard?.sanadNumber) ? S.lastIssuedCard.sanadNumber : issueUnique88(S.selectedPlanId); S.myNum = code; if (!S.myNumbers.some(x => x.code === code)) S.myNumbers.unshift({ code, planId: S.selectedPlanId, label: planText(S.selectedPlanId).title, price: "$10" }); save(); render(); toast(code); }
         else if (act === "copy-voucher") { const vc = S.lastIssuedCard?.voucherCode; if (vc && navigator.clipboard) navigator.clipboard.writeText(vc).then(() => toast(vc)); }
         else if (act === "copy-otp") { const oc = S.profile.otpSent || S.profile.otpInput; if (oc && navigator.clipboard) navigator.clipboard.writeText(oc).then(() => toast(oc)); }
         else if (act === "send-ticket") { const msg = (S.ticketDraft||"").trim(); if (!msg) return toast(tr("ticketPh")); apiPost("/api/support/ticket", { from: S.myNum || "guest", message: msg }, true); S.ticketDraft = ""; save(); render(); toast("✓"); }
@@ -1633,6 +1697,7 @@
         if (document.visibilityState !== "visible") {
           if (S.priv.blurLeave) document.body.classList.add("privacy-blur");
           document.getElementById("attachSheet").classList.remove("open");
+          closeMsgSheet();
           S.dialPopOpen = false;
           if (S.pinCode || S.priv.autoLockLeave) S.unlockedPeers = {};
           if (S.priv.autoLockLeave && S.pinCode) document.getElementById("lockScreen").classList.add("active");

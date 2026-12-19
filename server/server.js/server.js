@@ -15,6 +15,7 @@ const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024
 const MAX_WS_BYTES = 512 * 1024;
 const SUPPORT_LINE = "88885059";
 const LEGACY_SUPPORT_LINE = "88888888";
+const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
@@ -154,23 +155,80 @@ function loadStore() {
       stations: Object.values(RADIO_LIVE_META),
       otps: parsed?.otps || {}
     };
-  } catch (_) {
+  } catch (err) {
+    console.error("Failed to load store, falling back to default:", err?.message || err);
     return cloneData(defaultStore);
   }
 }
 
 let store = loadStore();
 let saveTimer = null;
+let isPersisting = false;
+let pendingPersist = false;
+
+function writeStoreAtomic() {
+  if (isPersisting) {
+    pendingPersist = true;
+    return;
+  }
+  isPersisting = true;
+  try {
+    const tmp = `${STORE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
+    fs.renameSync(tmp, STORE_FILE);
+  } catch (err) {
+    console.error("Persist store error:", err?.message || err);
+  } finally {
+    isPersisting = false;
+    if (pendingPersist) {
+      pendingPersist = false;
+      setImmediate(writeStoreAtomic);
+    }
+  }
+}
 
 function persistStore() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      const tmp = `${STORE_FILE}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
-      fs.renameSync(tmp, STORE_FILE);
-    } catch (_) {}
-  }, 120);
+  saveTimer = setTimeout(writeStoreAtomic, 120);
+}
+
+function flushStoreSync() {
+  clearTimeout(saveTimer);
+  pendingPersist = false;
+  writeStoreAtomic();
+}
+
+/* Simple in-memory rate limiter */
+const rateBuckets = new Map();
+function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
+  return (req, res, next) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
+      .split(",")[0]
+      .trim();
+    const key = `${keyPrefix}:${ip}`;
+    const now = Date.now();
+    let bucket = rateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, bucket);
+    }
+    bucket.count++;
+    if (bucket.count > max) {
+      const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retryAfter));
+      return res.status(429).json({ ok: false, error: "rate_limited", retryAfter });
+    }
+    next();
+  };
+}
+
+function requireAdminToken(req, res, next) {
+  if (!API_TOKEN) return next();
+  const provided = String(req.headers["x-sanad-token"] || req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+  if (!provided || provided !== API_TOKEN) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  next();
 }
 
 function cleanDigits(val) {
@@ -182,7 +240,7 @@ function cleanDigits(val) {
 function normalizePeerId(val) {
   const s = String(val || "").trim();
   if (!s) return "";
-  if (s.startsWith("grp-") || s.startsWith("chn-") || s.startsWith("ROOM-")) return s;
+  if (s.startsWith("grp-") || s.startsWith("chn-") || s.startsWith("ROOM-")) return s.slice(0, 32);
   const d = cleanDigits(s);
   if (!d) return "";
   if (d === SUPPORT_LINE || d === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
@@ -233,6 +291,15 @@ function pruneExpiredMessages() {
   const before = store.messages.length;
   store.messages = store.messages.filter(m => !m.expiresAt || Number(m.expiresAt) > now);
   if (store.messages.length !== before) persistStore();
+
+  let otpChanged = false;
+  for (const [k, v] of Object.entries(store.otps || {})) {
+    if (!v || Number(v.expiresAt || 0) <= now) {
+      delete store.otps[k];
+      otpChanged = true;
+    }
+  }
+  if (otpChanged) persistStore();
 }
 
 function isCodeUsed(code) {
@@ -280,11 +347,11 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
   const prev = store.contacts[code] || {};
   const contact = {
     code,
-    name: String(rawContact.name || prev.name || code).trim(),
-    email: String(rawContact.email ?? prev.email ?? "").trim(),
-    phone: String(rawContact.phone ?? prev.phone ?? "").trim(),
-    plan: String(rawContact.plan ?? prev.plan ?? "Sanad"),
-    planPrice: String(rawContact.planPrice ?? prev.planPrice ?? ""),
+    name: String(rawContact.name || prev.name || code).trim().slice(0, 120),
+    email: String(rawContact.email ?? prev.email ?? "").trim().slice(0, 160),
+    phone: String(rawContact.phone ?? prev.phone ?? "").trim().slice(0, 40),
+    plan: String(rawContact.plan ?? prev.plan ?? "Sanad").slice(0, 60),
+    planPrice: String(rawContact.planPrice ?? prev.planPrice ?? "").slice(0, 20),
     savedInPhonebook: rawContact.savedInPhonebook !== undefined ? Boolean(rawContact.savedInPhonebook) : true,
     updatedAt: new Date().toISOString()
   };
@@ -306,7 +373,7 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
 }
 
 function buildVCard(contact) {
-  const safeName = String(contact.name || contact.code).replace(/\r?\n/g, " ");
+  const safeName = String(contact.name || contact.code).replace(/[\r\n;]/g, " ");
   const lines = [
     "BEGIN:VCARD",
     "VERSION:3.0",
@@ -438,7 +505,17 @@ function parseMultipartSingleFile(req) {
 
 const app = express();
 app.disable("x-powered-by");
-app.use(cors());
+
+const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "")
+  .split(",")
+  .map(s => s.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: allowedOrigins.length
+    ? (origin, cb) => (!origin || allowedOrigins.includes(origin) ? cb(null, true) : cb(new Error("cors_blocked")))
+    : true
+}));
 app.use(express.json({ limit: "35mb" }));
 
 app.use((req, res, next) => {
@@ -523,7 +600,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const from = normalizePeerId(body.from || body.senderId || "");
   const to = normalizePeerId(body.to || body.toNumber || body.threadId || "");
   const threadId = normalizePeerId(body.threadId || to || from);
-  const ttlSec = Math.max(0, Number(body.ttlSec || 0));
+  const ttlSec = Math.max(0, Math.min(Number(body.ttlSec || 0), 90 * 24 * 3600));
   const ts = Number(body.ts || Date.now());
 
   const senderContact = store.contacts[from];
@@ -641,11 +718,11 @@ app.get("/api/contacts/:code/vcard", (req, res) => {
 });
 
 /* Support Tickets */
-app.get("/api/support/tickets", (_req, res) => {
+app.get("/api/support/tickets", requireAdminToken, (_req, res) => {
   res.json({ ok: true, tickets: store.supportTickets.slice(-100) });
 });
 
-app.post("/api/support/ticket", (req, res) => {
+app.post("/api/support/ticket", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "ticket" }), (req, res) => {
   const body = req.body || {};
   const message = String(body.message || "").trim().slice(0, 4000);
   if (!message) return res.status(400).json({ ok: false, error: "message_required" });
@@ -666,7 +743,7 @@ app.post("/api/support/ticket", (req, res) => {
 });
 
 /* Uploads */
-app.post("/api/uploads", async (req, res) => {
+app.post("/api/uploads", rateLimit({ windowMs: 60_000, max: 25, keyPrefix: "upload" }), async (req, res) => {
   try {
     const ct = String(req.headers["content-type"] || "");
     let kind = "file";
@@ -720,7 +797,7 @@ app.post("/api/uploads", async (req, res) => {
       folderEntries
     });
   } catch (err) {
-    const code = err?.message === "file_too_large" ? 413 : 500;
+    const code = err?.message === "file_too_large" ? 413 : 400;
     res.status(code).json({ ok: false, error: err?.message || "upload_failed" });
   }
 });
@@ -742,16 +819,16 @@ async function handleOtp(req, res) {
   res.json({
     ok: true,
     channel,
-    devOtp: code,
-    autoFillCode: code,
+    devOtp: process.env.NODE_ENV === "production" ? undefined : code,
+    autoFillCode: process.env.NODE_ENV === "production" ? undefined : code,
     mailDelivered: mailResult.sent,
-    delivery: mailResult.sent ? `تم الإرسال إلى ${target}` : "تم توليد الكود وتعبئته تلقائياً"
+    delivery: mailResult.sent ? `تم الإرسال إلى ${target}` : "تم توليد الكود"
   });
 }
-app.post("/api/auth/otp", handleOtp);
-app.post("/api/auth/request-otp", handleOtp);
+app.post("/api/auth/otp", rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "otp" }), handleOtp);
+app.post("/api/auth/request-otp", rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "otp" }), handleOtp);
 
-app.post("/api/auth/verify-otp", (req, res) => {
+app.post("/api/auth/verify-otp", rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "otp_verify" }), (req, res) => {
   const target = String(req.body?.target || req.body?.email || req.body?.phone || req.body?.socialHandle || "").trim().toLowerCase();
   const code = String(req.body?.code || "").trim();
   const rec = store.otps[target];
@@ -763,11 +840,11 @@ app.post("/api/auth/verify-otp", (req, res) => {
 });
 
 /* Cards & Numbers */
-app.get("/api/cards", (_req, res) => {
+app.get("/api/cards", requireAdminToken, (_req, res) => {
   res.json({ ok: true, cards: Object.values(store.cards).slice(-100) });
 });
 
-app.post("/api/cards/issue", async (req, res) => {
+app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "cards_issue" }), async (req, res) => {
   const body = req.body || {};
   const ownerCode = normalizePeerId(body.ownerCode || body.sanadCode || "account");
   const planId = String(body.planId || "vip10");
@@ -890,17 +967,17 @@ app.post("/api/profile/upsert", (req, res) => {
     ...prev,
     sanadCode: code,
     activeCode: normalizePeerId(req.body?.activeCode || code) || code,
-    fullName: String(req.body?.fullName ?? prev.fullName ?? "").trim(),
-    country: String(req.body?.country ?? prev.country ?? "").trim(),
-    email: String(req.body?.email ?? prev.email ?? "").trim(),
-    phone: String(req.body?.phone ?? prev.phone ?? "").trim(),
-    socialHandle: String(req.body?.socialHandle ?? prev.socialHandle ?? "").trim(),
-    plan: String(req.body?.plan ?? prev.plan ?? "VIP Sovereign"),
-    securityMode: String(req.body?.securityMode ?? prev.securityMode ?? "general"),
+    fullName: String(req.body?.fullName ?? prev.fullName ?? "").trim().slice(0, 120),
+    country: String(req.body?.country ?? prev.country ?? "").trim().slice(0, 80),
+    email: String(req.body?.email ?? prev.email ?? "").trim().slice(0, 160),
+    phone: String(req.body?.phone ?? prev.phone ?? "").trim().slice(0, 40),
+    socialHandle: String(req.body?.socialHandle ?? prev.socialHandle ?? "").trim().slice(0, 80),
+    plan: String(req.body?.plan ?? prev.plan ?? "VIP Sovereign").slice(0, 60),
+    securityMode: String(req.body?.securityMode ?? prev.securityMode ?? "general").slice(0, 40),
     presence: normalizePresence(req.body?.presence ?? prev.presence ?? "online"),
     themeMode: normalizeThemeMode(req.body?.themeMode ?? prev.themeMode ?? "auto"),
     chatBgPattern: normalizeChatBgPattern(req.body?.chatBgPattern ?? prev.chatBgPattern ?? "arabesque"),
-    language: String(req.body?.language ?? prev.language ?? "ar").trim() || "ar",
+    language: String(req.body?.language ?? prev.language ?? "ar").trim().slice(0, 10) || "ar",
     numbers,
     updatedAt: new Date().toISOString()
   };
@@ -973,12 +1050,19 @@ app.get("/api/messages/sync", (req, res) => {
   const list = store.messages.filter(m => {
     if (since && Number(m.ts || 0) <= since) return false;
     if (!sanadId) return true;
-    return m.from === sanadId || m.to === sanadId || m.threadId === sanadId || String(m.to || "").startsWith("grp-") || String(m.to || "").startsWith("chn-") || String(m.to || "").startsWith("ROOM-");
+    return (
+      m.from === sanadId ||
+      m.to === sanadId ||
+      m.threadId === sanadId ||
+      String(m.to || "").startsWith("grp-") ||
+      String(m.to || "").startsWith("chn-") ||
+      String(m.to || "").startsWith("ROOM-")
+    );
   }).slice(-300);
   res.json({ ok: true, messages: list });
 });
 
-app.post("/api/messages/send", (req, res) => {
+app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "msg_send" }), (req, res) => {
   const result = storeAndDeliverMessage(req.body || {}, null);
   res.json({ ok: true, ...result });
 });
@@ -1000,10 +1084,10 @@ app.post("/api/messages/edit", (req, res) => {
 app.get("/api/groups", (_req, res) => res.json({ ok: true, groups: store.groups, rooms: store.rooms }));
 
 app.post("/api/groups/create", (req, res) => {
-  const name = String(req.body?.name || "").trim();
+  const name = String(req.body?.name || "").trim().slice(0, 120);
   if (!name) return res.status(400).json({ ok: false, error: "name required" });
   const members = Array.isArray(req.body?.members)
-    ? req.body.members.map(normalizePeerId).filter(Boolean)
+    ? [...new Set(req.body.members.map(normalizePeerId).filter(Boolean))]
     : Object.keys(store.contacts);
   const grp = {
     id: "grp-" + Date.now().toString().slice(-6),
@@ -1023,7 +1107,9 @@ app.post("/api/calls/log", (req, res) => {
   const contact = store.contacts[peer];
   const entry = {
     id: "c_" + Date.now(),
-    ...req.body,
+    direction: String(req.body?.direction || "outgoing").slice(0, 20),
+    kind: String(req.body?.kind || "audio").slice(0, 20),
+    durationSec: Math.max(0, Number(req.body?.durationSec || 0)),
     peer,
     peerName: contact?.name || peer,
     at: new Date().toISOString()
@@ -1179,7 +1265,10 @@ async function handleAi(req, res) {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: `[${prefix}] ${prompt}` }] }] }),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: `أنت مساعد منظومة سند. أسلوبك: ${prefix}. أجب بوضوح ودقة.` }] },
+            contents: [{ parts: [{ text: prompt }] }]
+          }),
           signal: controller.signal
         }
       );
@@ -1207,8 +1296,8 @@ async function handleAi(req, res) {
     provider: "local-assist"
   });
 }
-app.post("/api/ai/chat", handleAi);
-app.post("/api/ai/assist", handleAi);
+app.post("/api/ai/chat", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
+app.post("/api/ai/assist", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
 
 /* SPA Fallback */
 app.get("*", (req, res, next) => {
@@ -1312,6 +1401,7 @@ wss.on("connection", (ws) => {
 
       if (sig.action === "accept" || sig.action === "reject" || sig.action === "end") {
         pendingCallSignals.delete(from);
+        pendingCallSignals.delete(to);
       }
 
       if (!isPeerOnline(to) && sig.action === "offer") {
@@ -1346,10 +1436,28 @@ const wsHeartbeat = setInterval(() => {
 }, 30000);
 wsHeartbeat.unref?.();
 
-process.on("unhandledRejection", () => {});
-process.on("uncaughtException", () => {});
+const pruneTimer = setInterval(pruneExpiredMessages, 60000);
+pruneTimer.unref?.();
 
-setInterval(pruneExpiredMessages, 60000);
+process.on("unhandledRejection", (err) => {
+  console.error("Unhandled Rejection:", err);
+});
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
+});
+
+function shutdown(signal) {
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  clearInterval(wsHeartbeat);
+  clearInterval(pruneTimer);
+  flushStoreSync();
+  wss.close(() => {});
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref?.();
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);

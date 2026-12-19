@@ -198,11 +198,11 @@ function flushStoreSync() {
   writeStoreAtomic();
 }
 
-/* Simple in-memory rate limiter */
+/* Rate limiter with periodic cleanup */
 const rateBuckets = new Map();
 function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
   return (req, res, next) => {
-    const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
+    const ip = String(req.ip || req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
       .split(",")[0]
       .trim();
     const key = `${keyPrefix}:${ip}`;
@@ -224,7 +224,9 @@ function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
 
 function requireAdminToken(req, res, next) {
   if (!API_TOKEN) return next();
-  const provided = String(req.headers["x-sanad-token"] || req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+  const provided = String(req.headers["x-sanad-token"] || req.headers.authorization || "")
+    .replace(/^Bearer\s+/i, "")
+    .trim();
   if (!provided || provided !== API_TOKEN) {
     return res.status(401).json({ ok: false, error: "unauthorized" });
   }
@@ -240,7 +242,7 @@ function cleanDigits(val) {
 function normalizePeerId(val) {
   const s = String(val || "").trim();
   if (!s) return "";
-  if (s.startsWith("grp-") || s.startsWith("chn-") || s.startsWith("ROOM-")) return s.slice(0, 32);
+  if (/^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(s)) return s.slice(0, 32);
   const d = cleanDigits(s);
   if (!d) return "";
   if (d === SUPPORT_LINE || d === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
@@ -263,7 +265,7 @@ function normalizeChatBgPattern(val) {
 function safeFileName(name, fallbackExt = ".bin") {
   const base = path.basename(String(name || "attachment")).replace(/[^a-zA-Z0-9._\-\u0600-\u06FF]/g, "_");
   const rawExt = path.extname(base).toLowerCase();
-  const ext = /^[a-z0-9.]{1,10}$/.test(rawExt) ? rawExt : fallbackExt;
+  const ext = /^\.[a-z0-9]{1,10}$/.test(rawExt) ? rawExt : fallbackExt;
   return `${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
 }
 
@@ -290,16 +292,18 @@ function pruneExpiredMessages() {
   const now = Date.now();
   const before = store.messages.length;
   store.messages = store.messages.filter(m => !m.expiresAt || Number(m.expiresAt) > now);
-  if (store.messages.length !== before) persistStore();
+  let changed = store.messages.length !== before;
 
-  let otpChanged = false;
   for (const [k, v] of Object.entries(store.otps || {})) {
     if (!v || Number(v.expiresAt || 0) <= now) {
       delete store.otps[k];
-      otpChanged = true;
+      changed = true;
     }
   }
-  if (otpChanged) persistStore();
+  for (const [k, bucket] of rateBuckets.entries()) {
+    if (!bucket || now > bucket.resetAt + 60_000) rateBuckets.delete(k);
+  }
+  if (changed) persistStore();
 }
 
 function isCodeUsed(code) {
@@ -454,17 +458,21 @@ function parseMultipartSingleFile(req) {
     const boundary = Buffer.from(`--${m[1] || m[2]}`);
     const chunks = [];
     let total = 0;
+    let aborted = false;
 
     req.on("data", (chunk) => {
+      if (aborted) return;
       total += chunk.length;
       if (total > MAX_UPLOAD_BYTES + 1024 * 1024) {
+        aborted = true;
         req.destroy();
         return reject(new Error("file_too_large"));
       }
       chunks.push(chunk);
     });
-    req.on("error", reject);
+    req.on("error", (e) => { if (!aborted) reject(e); });
     req.on("end", () => {
+      if (aborted) return;
       const buf = Buffer.concat(chunks);
       const fields = {};
       let file = null;
@@ -505,6 +513,7 @@ function parseMultipartSingleFile(req) {
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 
 const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "")
   .split(",")
@@ -951,7 +960,7 @@ app.post("/api/cards/redeem", (req, res) => {
   res.json({ ok: true, card, activeCode: card.sanadNumber, numbers: user.numbers });
 });
 
-/* Profile & Contacts (Unified Directory) */
+/* Profile & Contacts */
 app.get("/api/profile/:code", (req, res) => {
   const code = normalizePeerId(req.params.code) || "pending";
   const profile = store.users[code];
@@ -1003,12 +1012,7 @@ app.get("/api/contacts/directory", (_req, res) => {
     presence: getClientPresence(c.code),
     vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
   }));
-  res.json({
-    ok: true,
-    contacts,
-    groups: store.groups,
-    rooms: store.rooms
-  });
+  res.json({ ok: true, contacts, groups: store.groups, rooms: store.rooms });
 });
 
 app.post("/api/contacts/upsert", (req, res) => {
@@ -1080,6 +1084,17 @@ app.post("/api/messages/edit", (req, res) => {
   res.json({ ok: true, message: msg });
 });
 
+app.post("/api/messages/delete", (req, res) => {
+  const id = String(req.body?.id || "").trim();
+  if (!id) return res.status(400).json({ ok: false, error: "id_required" });
+  const before = store.messages.length;
+  store.messages = store.messages.filter(m => m.id !== id);
+  if (store.messages.length === before) return res.status(404).json({ ok: false, error: "not_found" });
+  persistStore();
+  broadcast({ type: "message_deleted", id });
+  res.json({ ok: true, deletedId: id });
+});
+
 /* Groups & Rooms */
 app.get("/api/groups", (_req, res) => res.json({ ok: true, groups: store.groups, rooms: store.rooms }));
 
@@ -1120,7 +1135,7 @@ app.post("/api/calls/log", (req, res) => {
   res.json({ ok: true, call: entry });
 });
 
-/* Radio — Live Broadcast Engine with Redirects & Fallback */
+/* Radio */
 app.get("/api/radio/stations", (_req, res) => {
   const localTracks = getLocalRadioTrackPaths();
   res.json({
@@ -1197,6 +1212,8 @@ function handleRadioStream(stationKey, req, res) {
   res.setHeader("icy-genre", "Live Broadcast");
   res.setHeader("icy-pub", "1");
 
+  if (req.method === "HEAD") return res.status(200).end();
+
   const broadcastSources = getLocalRadioTrackPaths();
   const cleanupRef = { active: null };
   let closed = false;
@@ -1238,11 +1255,11 @@ function handleRadioStream(stationKey, req, res) {
   pipeUpstreamWithRedirects(candidateUpstream, res, cleanupRef);
 }
 
-app.get("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
-app.get("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
-app.get(["/radio/live.m3u8", "/radio/stream.mp3", "/radio/broadcast.mp4"], (req, res) => handleRadioStream("sanad", req, res));
+app.all("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
+app.all("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
+app.all(["/radio/live.m3u8", "/radio/stream.mp3", "/radio/broadcast.mp4"], (req, res) => handleRadioStream("sanad", req, res));
 
-/* AI Assist (Structured Cards Payload) */
+/* AI Assist */
 async function handleAi(req, res) {
   const prompt = String(req.body?.prompt || "").trim();
   const mode = String(req.body?.mode || "general");
@@ -1312,7 +1329,18 @@ const server = http.createServer(app);
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
-const wss = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_WS_BYTES });
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_BYTES });
+
+server.on("upgrade", (req, socket, head) => {
+  const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  if (reqUrl.pathname !== "/ws") {
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.emit("connection", ws, req);
+  });
+});
 
 wss.on("connection", (ws) => {
   let boundId = "";
@@ -1379,6 +1407,29 @@ wss.on("connection", (ws) => {
         if (storedMsg) { storedMsg.status = "👁"; persistStore(); }
       }
       if (to) broadcast({ type: "read_receipt", from: boundId || normalizePeerId(data.from), to, id: msgId, messageId: msgId }, [to]);
+      return;
+    }
+
+    if (data.type === "message_reaction") {
+      const id = String(data.id || "").trim();
+      const emoji = String(data.emoji || "").slice(0, 16);
+      const from = normalizePeerId(boundId || data.from || "");
+      const msg = store.messages.find(m => m.id === id);
+      if (msg && emoji) {
+        msg.reactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
+        msg.reactions[from || "peer"] = emoji;
+        persistStore();
+        broadcast({ type: "message_reaction", id, emoji, from, reactions: msg.reactions });
+      }
+      return;
+    }
+
+    if (data.type === "delete_message") {
+      const id = String(data.id || "").trim();
+      if (!id) return;
+      store.messages = store.messages.filter(m => m.id !== id);
+      persistStore();
+      broadcast({ type: "message_deleted", id });
       return;
     }
 

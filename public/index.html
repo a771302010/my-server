@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f141a" />
   <title>Sanad | سَنَد العالمي</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,7 +41,7 @@
     .hdr { position: sticky; top: 0; z-index: 40; background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px; }
     .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
     .brand-info { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; }
-    .brand-info.clickable { cursor: pointer; padding: 2px 4px; border-radius: 10px; }
+    .brand-info.clickable { cursor: pointer; padding: 2px 4px; border-radius: 10px; transition: background .15s; }
     .brand-info.clickable:active { background: var(--surface-2); }
     .brand strong, .brand .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
     .mark { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(145deg, #e5c69b, #9b6c38); color: #16130e; font-weight: 900; font-size: 17px; display: grid; place-items: center; box-shadow: 0 0 10px var(--accent-glow); flex-shrink: 0; }
@@ -79,6 +79,7 @@
     .btn.ok { background: linear-gradient(145deg, #34d38b, #198754); color: #08150f; }
     .btn.danger { background: linear-gradient(145deg, #e45c5c, #b32b2b); color: #fff; }
     .btn.mini { padding: 6px 11px; font-size: 12px; border-radius: 10px; }
+    .btn.compact-dial { padding: 5px 9px; font-size: 11.5px; border-radius: 10px; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     @media (max-width: 520px) { .grid2.stack-sm { grid-template-columns: 1fr; } }
     .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -119,10 +120,11 @@
 
     .chat-box { position: relative; background: var(--chat-bg); padding: 12px 4px 16px; min-height: calc(100dvh - 150px); display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
     .chat-box::before { content: ""; position: fixed; inset: 58px 0 64px 0; pointer-events: none; z-index: 0; opacity: 0; transition: opacity .22s ease; }
-    body.in-thread.bg-arabesque .chat-box::before { opacity: 1; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='rgba(214,174,122,0.085)' stroke-width='1.1'%3E%3Cpath d='M48 8 L60 36 L88 48 L60 60 L48 88 L36 60 L8 48 L36 36 Z'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3C/g%3E%3C/svg%3E"); background-size: 96px 96px; }
+    body.in-thread.bg-arabesque .chat-box::before { opacity: 1; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='rgba(214,174,122,0.085)' stroke-width='1.1'%3E%3Cpath d='M48 8 L60 36 L88 48 L60 60 L48 88 L36 60 L8 48 L36 36 Z'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Ccircle cx='0' cy='0' r='8'/%3E%3Ccircle cx='96' cy='0' r='8'/%3E%3Ccircle cx='0' cy='96' r='8'/%3E%3Ccircle cx='96' cy='96' r='8'/%3E%3C/g%3E%3C/svg%3E"); background-size: 96px 96px; }
+    body.light.in-thread.bg-arabesque .chat-box::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='rgba(122,88,48,0.095)' stroke-width='1.1'%3E%3Cpath d='M48 8 L60 36 L88 48 L60 60 L48 88 L36 60 L8 48 L36 36 Z'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Ccircle cx='0' cy='0' r='8'/%3E%3Ccircle cx='96' cy='0' r='8'/%3E%3Ccircle cx='0' cy='96' r='8'/%3E%3Ccircle cx='96' cy='96' r='8'/%3E%3C/g%3E%3C/svg%3E"); }
     body.in-thread.bg-dots .chat-box::before { opacity: 1; background-image: radial-gradient(var(--pattern-dot) 1.25px, transparent 1.25px); background-size: 20px 20px; }
     .chat-box > * { position: relative; z-index: 1; }
-    .date-chip { align-self: center; margin: 8px 0 6px; padding: 3px 12px; border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 11.5px; font-weight: 700; }
+    .date-chip { align-self: center; margin: 8px 0 6px; padding: 3px 12px; border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 11.5px; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
     .msg { width: fit-content; max-width: 84%; display: flex; flex-direction: column; }
     .msg.out { align-self: flex-start; }
     .msg.in { align-self: flex-end; }
@@ -130,7 +132,7 @@
     .msg.out .bubble { background: var(--wa-out); border: 1px solid var(--wa-out-border); border-start-start-radius: 5px; }
     .msg.in .bubble { background: var(--wa-in); border: 1px solid var(--wa-in-border); border-start-end-radius: 5px; }
     .profile-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 16px 16px; text-align: center; }
-    .profile-avatar-xl { width: 92px; height: 92px; border-radius: 50%; background: linear-gradient(145deg, #e5c69b, #9b6c38); color: #16130e; font-size: 38px; font-weight: 900; display: grid; place-items: center; }
+    .profile-avatar-xl { width: 92px; height: 92px; border-radius: 50%; background: linear-gradient(145deg, #e5c69b, #9b6c38); color: #16130e; font-size: 38px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0,0,0,0.22); }
     .profile-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 12px 14px; }
     .profile-act-btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 11px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--accent); font-family: var(--font); font-size: 11.5px; font-weight: 800; cursor: pointer; }
     .reply-quote { background: rgba(0,0,0,0.08); border-inline-start: 3px solid var(--accent); border-radius: 7px; padding: 4px 8px; margin-bottom: 3px; font-size: 11.5px; opacity: 0.9; }
@@ -140,9 +142,14 @@
 
     .vn-box { display: flex; align-items: center; gap: 9px; min-width: 210px; max-width: 270px; }
     .vn-play { width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0; background: var(--surface-3); color: var(--text); font-weight: 900; display: grid; place-items: center; }
+    .vn-bars { flex: 1; display: flex; align-items: center; gap: 2px; height: 22px; }
+    .vn-bars span { flex: 1; border-radius: 999px; background: currentColor; opacity: 0.35; }
+    .vn-bars span.on { opacity: 0.95; }
     .vn-avatar-wrap { position: relative; width: 34px; height: 34px; flex-shrink: 0; }
     .vn-avatar { width: 34px; height: 34px; border-radius: 50%; background: #2d5a7b; color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 13px; }
     .vn-mic-badge { position: absolute; bottom: -2px; inset-inline-start: -2px; width: 17px; height: 17px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; border: 2px solid var(--wa-in); }
+    .msg.out .vn-mic-badge { border-color: var(--wa-out); }
+
     .call-card { display: flex; flex-direction: column; gap: 6px; min-width: 195px; }
     .call-card-top { display: flex; align-items: center; gap: 8px; }
     .call-card-ico { width: 32px; height: 32px; border-radius: 50%; background: rgba(217,75,75,0.18); color: #e06666; display: grid; place-items: center; }
@@ -167,10 +174,10 @@
     .composer { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--kb-offset)); z-index: 75; background: var(--chat-bg); padding: 8px 10px 10px; display: none; }
     .composer.active { display: block; }
     .composer-in { max-width: 900px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; }
-    .wa-rect { flex: 1; display: flex; align-items: flex-end; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: 6px 10px; min-height: 46px; }
+    .wa-rect { flex: 1; display: flex; align-items: flex-end; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: 6px 10px; min-height: 46px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
     .wa-plus-btn, .wa-pill-ico { width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
     .msg-inp { flex: 1; background: transparent; border: none; color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.45; resize: none; min-height: 28px; max-height: 130px; overflow-y: auto; padding: 4px; outline: none; }
-    .wa-action-fab { width: 46px; height: 46px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0; background: var(--ok); color: #fff; display: grid; place-items: center; }
+    .wa-action-fab { width: 46px; height: 46px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0; background: var(--ok); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(39, 179, 118, 0.28); }
     .wa-action-fab.send-mode { background: linear-gradient(145deg, #e5c69b, #b68349); color: #16130e; }
     .wa-action-fab.rec { background: var(--danger); animation: pulse 1s infinite; }
     .voice-bar { max-width: 900px; margin: 0 auto; display: none; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: 6px 10px; min-height: 46px; }
@@ -187,16 +194,16 @@
     .radio-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .radio-btn-live { padding: 14px; border-radius: 15px; font-size: 15px; font-weight: 900; }
 
-    .sheet { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); z-index: 106; background: var(--surface); border-top: 1px solid var(--border); border-radius: 20px 20px 0 0; padding: 14px; display: none; }
+    .sheet { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); z-index: 106; background: var(--surface); border-top: 1px solid var(--border); border-radius: 20px 20px 0 0; padding: 14px; display: none; box-shadow: 0 -8px 28px rgba(0,0,0,0.3); }
     .sheet.open { display: block; }
     .sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
     .sheet-btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--accent); font-weight: 700; font-size: 11.5px; cursor: pointer; }
-    .dial-popover { position: fixed; inset-inline-end: 12px; bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); z-index: 92; width: min(315px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--accent); border-radius: 22px; padding: 12px; display: none; flex-direction: column; gap: 9px; box-shadow: 0 14px 42px rgba(0,0,0,0.62); }
+    .dial-popover { position: fixed; inset-inline-end: 12px; bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); z-index: 92; width: min(315px, calc(100vw - 24px)); background: radial-gradient(circle at top, rgba(229, 198, 155, 0.14), var(--surface) 62%); border: 1px solid var(--accent); border-radius: 22px; padding: 12px; display: none; flex-direction: column; gap: 9px; box-shadow: 0 14px 42px rgba(0,0,0,0.62); }
     .dial-popover.open { display: flex; }
     .dial-readout { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .dial-digits { font-size: 20px; font-weight: 900; color: var(--accent); }
     .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-    .key { height: 46px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 19px; font-weight: 900; cursor: pointer; }
+    .key { height: 46px; border-radius: 14px; border: 1px solid rgba(229, 198, 155, 0.35); background: radial-gradient(circle at 50% 25%, rgba(229, 198, 155, 0.2), var(--surface-2)); color: var(--text); font-size: 19px; font-weight: 900; cursor: pointer; }
 
     .dock { position: fixed; left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 80; max-width: 900px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 5px; box-shadow: 0 6px 22px rgba(0,0,0,0.18); }
     .dock.hidden { display: none; }
@@ -303,7 +310,6 @@
 
   <div class="dial-popover" id="dialPopover">
     <div class="dial-readout">
-      <span class="muted">لوحة اختيارية</span>
       <span class="dial-digits ltr" id="dialPopDigits">88</span>
       <div class="row">
         <button type="button" class="btn sec mini" data-action="dial-back">⌫</button>
@@ -312,6 +318,10 @@
       </div>
     </div>
     <div class="keypad" id="dialPopKeys"></div>
+    <div class="grid2">
+      <button type="button" class="btn ok mini" data-action="call-audio" id="popCallAudio">📞 اتصال</button>
+      <button type="button" class="btn sec mini" data-action="call-video" id="popCallVideo">📹 فيديو</button>
+    </div>
     <button type="button" class="btn pri" data-action="save-dial-contact">حفظ واختيار للاتصال</button>
   </div>
 
@@ -406,10 +416,11 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v101_clean";
+      const STORE_KEY = "sanad_global_unified_v102_master";
       const LEGACY_KEYS = [
-        "sanad_global_unified_v100_merged", "sanad_global_unified_v99_merged",
-        "sanad_global_unified_v98_smart_contacts_calls", "sanad_global_unified_v97_bg_pattern"
+        "sanad_global_unified_v101_clean", "sanad_global_unified_v100_merged",
+        "sanad_global_unified_v99_merged", "sanad_global_unified_v98_smart_contacts_calls",
+        "sanad_global_unified_v97_bg_pattern", "sanad_global_unified_v96_wa_clean"
       ];
       const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
       const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -602,6 +613,7 @@
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", isLight ? "#fcfbf8" : "#0f141a");
       }
+      if (sysThemeMq?.addEventListener) sysThemeMq.addEventListener("change", () => { if (S.themeMode === "auto") { applyTheme(); renderHdr(); } });
       function applyChatBgPattern() {
         document.body.classList.remove("bg-arabesque", "bg-dots", "bg-none");
         document.body.classList.add("bg-" + (["arabesque", "dots", "none"].includes(S.chatBgPattern) ? S.chatBgPattern : "arabesque"));
@@ -691,6 +703,8 @@
         document.getElementById("pickLoc").textContent = tr("location"); document.getElementById("pickCard").textContent = tr("cardShare");
         document.getElementById("lblE2e").textContent = tr("e2e"); document.getElementById("lblVo").textContent = tr("viewOnce"); document.getElementById("lblSil").textContent = tr("silent");
         document.getElementById("dialClearBtn").textContent = tr("clear");
+        document.getElementById("popCallAudio").innerHTML = `${SVG_PHONE} ${tr("audioCall")}`;
+        document.getElementById("popCallVideo").innerHTML = `${SVG_VIDEO} ${tr("videoCall")}`;
         document.getElementById("ringAcceptBtn").textContent = tr("accept"); document.getElementById("ringRejectBtn").textContent = tr("reject");
         document.getElementById("updateBannerTxt").textContent = tr("updateAvail"); document.getElementById("updateBannerBtn").textContent = tr("updateNow");
         document.getElementById("waPlusBtn").innerHTML = SVG_PLUS; document.getElementById("waCamBtn").innerHTML = SVG_CAM;
@@ -709,12 +723,19 @@
             Object.assign(S, d);
             S.profile = { ...S.profile, ...(d.profile || {}) }; S.cardForm = { ...S.cardForm, ...(d.cardForm || {}) };
             S.priv = { ...S.priv, ...(d.priv || {}) }; S.notif = { ...S.notif, ...(d.notif || {}) }; S.lowBw = { ...S.lowBw, ...(d.lowBw || {}) };
-            S.unlockedPeers = {}; S.typingByPeer = {}; S.replyTo = null; S.selectedMsgId = ""; S.recording = false; S.recPreviewUrl = "";
+            if (!d.themeMode && d.theme) S.themeMode = d.theme;
+            S.unlockedPeers = {}; S.typingByPeer = {}; S.replyTo = null; S.selectedMsgId = ""; S.recording = false; S.recPreviewUrl = ""; S.recPreviewPlaying = false;
             if (d.radio) S.radio = { ...S.radio, ...d.radio, playing: false, status: "READY" };
           }
         } catch (_) {}
+        if (S.myNum) S.myNum = normalize88(S.myNum);
+        S.myNumbers = (Array.isArray(S.myNumbers) ? S.myNumbers : []).map(n => ({ ...n, code: normalize88(n.code) })).filter(n => valid88(n.code));
+        S.issuedRegistry = (Array.isArray(S.issuedRegistry) ? S.issuedRegistry : []).map(normalize88).filter(valid88);
         if (!S.contacts.some(c => c.code === SUPPORT_CODE)) S.contacts.unshift({ code: SUPPORT_CODE, name: "دعم سند المباشر", role: "الدعم الفني", tier: "vip", muted: false, blocked: false, fav: true });
+        if (S.myNum && !S.myNumbers.some(n => n.code === S.myNum)) S.myNumbers.push({ code: S.myNum, planId: S.selectedPlanId || "vip10", label: planText(S.selectedPlanId || "vip10").title, price: "$10" });
+        if (S.myNum && !S.profile.verified) S.profile.verified = true;
         if (!S.callTarget || !getContact(S.callTarget)) S.callTarget = S.contacts[0]?.code || SUPPORT_CODE;
+        if (!S.dial || !S.dial.startsWith("88")) S.dial = "88";
         applyLang(); applyTheme(); applyChatBgPattern(); syncAppBadge();
         document.body.classList.toggle("no-copy", !!S.priv.noCopy);
         document.documentElement.style.setProperty("--fs", (S.fontSize || 15) + "px");
@@ -723,9 +744,28 @@
       }
       function issueUnique88(planId = "vip10") {
         const pl = PLANS.find(x => x.id === planId) || PLANS[0], prefix2 = String(pl.prefix || "88").slice(0, 2);
-        const used = new Set(S.issuedRegistry || []); let code = "", guard = 0;
-        do { code = prefix2 + String(Math.floor(100000 + Math.random() * 899999)); guard++; } while (used.has(code) && guard < 200);
-        S.issuedRegistry.push(code); return code;
+        const used = new Set([
+          ...(S.issuedRegistry || []).map(normalize88),
+          ...(S.myNumbers || []).map(n => normalize88(n.code)),
+          ...(S.contacts || []).map(c => normalize88(c.code)),
+          SUPPORT_CODE
+        ]);
+        let code = "", guard = 0;
+        do { code = prefix2 + String(Math.floor(100000 + Math.random() * 899999)); guard++; } while (used.has(code) && guard < 500);
+        if (used.has(code)) code = prefix2 + String(Date.now()).slice(-6);
+        S.issuedRegistry.push(code);
+        return code;
+      }
+      function registerOwnedNumber(code, planId = S.selectedPlanId) {
+        const norm = normalize88(code);
+        if (!valid88(norm)) return "";
+        S.myNum = norm;
+        if (!S.issuedRegistry.includes(norm)) S.issuedRegistry.push(norm);
+        if (!S.myNumbers.some(x => x.code === norm) && S.myNumbers.length < MAX_NUMBERS) {
+          const pl = PLANS.find(x => x.id === planId) || PLANS[0];
+          S.myNumbers.unshift({ code: norm, planId: pl.id, label: planText(pl.id).title, price: pl.price });
+        }
+        return norm;
       }
       async function apiGet(path) { for (const b of API_BASES) { try { const r = await fetch(b + path); if (r.ok) return await r.json(); } catch (_) {} } return null; }
       async function apiPost(p, body, queue = false) {
@@ -736,7 +776,13 @@
       async function flushPendingQueue() {
         if (!S.pendingQueue.length || !S.wsOn) return;
         const copy = [...S.pendingQueue]; S.pendingQueue = [];
-        for (const item of copy) { const res = await apiPost(item.path, item.body, false); if (!res) S.pendingQueue.push(item); }
+        for (const item of copy) {
+          const res = await apiPost(item.path, item.body, false);
+          if (!res) S.pendingQueue.push(item);
+          else if (item.path === "/api/messages/send" && item.body?.id) {
+            const m = S.messages.find(x => x.id === item.body.id); if (m) m.status = "✓";
+          }
+        }
         save(); render();
       }
       async function syncFromServer() {
@@ -746,7 +792,7 @@
           apiGet("/api/calls")
         ]);
         if (dir?.contacts?.length) {
-          for (const sc of dir.contacts) { const c = clean(sc.code); if (!c) continue; const ex = getContact(c); if (ex) { if (sc.name && (!ex.name || ex.name === ex.code)) ex.name = sc.name; } else S.contacts.push({ code: c, name: sc.name || c, role: sc.plan || "", tier: "verified", muted: false, blocked: false, fav: c === SUPPORT_CODE }); }
+          for (const sc of dir.contacts) { const c = clean(sc.code); if (!c) continue; if (!S.issuedRegistry.includes(c)) S.issuedRegistry.push(c); const ex = getContact(c); if (ex) { if (sc.name && (!ex.name || ex.name === ex.code)) ex.name = sc.name; } else S.contacts.push({ code: c, name: sc.name || c, role: sc.plan || "", tier: "verified", muted: false, blocked: false, fav: c === SUPPORT_CODE }); }
         }
         if (msgs?.messages?.length) { const seen = new Set(S.messages.map(m => m.id)); for (const m of msgs.messages) if (m?.id && !seen.has(m.id)) S.messages.push(m); }
         if (calls?.calls?.length) { const seenC = new Set(S.callLogs.map(x => x.id)); for (const c of calls.calls) if (c?.id && !seenC.has(c.id)) S.callLogs.push(c); }
@@ -791,7 +837,9 @@
         try { new Notification(title, { body: S.priv.hideNotifPreview ? "•••" : body, tag: "sanad-alert" }); } catch (_) {}
       }
       function showIncomingRing(sig) {
-        const caller = normPeer(sig.from); if (getContact(caller)?.blocked) return;
+        const caller = normPeer(sig.from);
+        if (getContact(caller)?.blocked) return;
+        if (S.priv.strictContacts && !getContact(caller)) return;
         S.incomingOffer = sig; document.getElementById("ringIcon").textContent = sig.kind === "video" ? "📹" : "📞";
         document.getElementById("ringCallerName").textContent = contactName(caller); document.getElementById("ringCallerNum").textContent = caller;
         document.getElementById("incomingRing").classList.add("active"); startRinging(true);
@@ -846,7 +894,7 @@
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; render(); return toast(tr("pendingOtp")); }
         const isGroup = scope === "group" || String(target || "").startsWith("grp-") || String(target || "").startsWith("ROOM-");
         const peer = isGroup ? String(target || "grp-8801") : normPeer(target || S.callTarget || S.peerNum || SUPPORT_CODE);
-        if (!isGroup && !valid88(peer)) return toast("اختر جهة اتصال صالحة");
+        if (!isGroup && !valid88(peer)) return toast("اختر جهة اتصال صالحة (88XXXXXX)");
         if (!isGroup && getContact(peer)?.blocked) return toast(tr("blockedPeer"));
         S.callTarget = peer; S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open");
         S.call = { active: true, minimized: false, kind, scope: isGroup ? "group" : "personal", target: peer, statusText: "جاري الاتصال...", muted: false, speaker: true, sec: 0 };
@@ -891,9 +939,7 @@
           a.onended = () => { idx = 0; tryNext(); };
           a.onerror = tryNext;
           a.pause(); a.src = url;
-          a.play().then(() => {
-            S.radio.playing = true; S.radio.status = "LIVE"; save(); render();
-          }).catch(tryNext);
+          a.play().then(() => { S.radio.playing = true; S.radio.status = "LIVE"; save(); render(); }).catch(tryNext);
         };
         tryNext();
       }
@@ -947,8 +993,9 @@
       async function sendPayload({ text = "", audioUrl = "", audioDur = "", mediaName = "", mediaUrl = "", mediaType = "", kind = "text", folderEntries = [] }) {
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; render(); return toast(tr("pendingOtp")); }
         const to = normPeer(S.peerNum || SUPPORT_CODE); if (!to || getContact(to)?.blocked) return toast(tr("blockedPeer"));
+        const isDirect = !to.startsWith("grp-") && !to.startsWith("chn-") && !to.startsWith("ROOM-");
         let enc = null;
-        if (S.priv.e2eMessages && S.e2eNext && text) { const pubKey = await exportPublicJwk(); if (pubKey) sendWs({ type: "key_exchange", from: clean(S.myNum), to, pubKey }); enc = await encryptTextForPeer(to, text); }
+        if (S.priv.e2eMessages && S.e2eNext && isDirect && text) { const pubKey = await exportPublicJwk(); if (pubKey) sendWs({ type: "key_exchange", from: clean(S.myNum), to, pubKey }); enc = await encryptTextForPeer(to, text); }
         const ttl = Number(S.disappearByPeer[to] || 0);
         const replySnap = S.replyTo ? { id: S.replyTo.id, text: S.replyTo.text, from: S.replyTo.from } : null; S.replyTo = null;
         const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
@@ -957,6 +1004,23 @@
         sendWs({ type: "new_message", message: wireMsg });
         const res = await apiPost("/api/messages/send", wireMsg, true);
         if (res?.ok) { const m = S.messages.find(x => x.id === msgId); if (m) m.status = res.delivered ? "✓✓" : "✓"; save(); render(); }
+      }
+
+      function generateTestWavDataUrl(durationSec = 2.2) {
+        const sr = 8000, samples = Math.floor(sr * durationSec), buf = new ArrayBuffer(44 + samples * 2), view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); writeStr(8, "WAVE"); writeStr(12, "fmt ");
+        view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+        view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        writeStr(36, "data"); view.setUint32(40, samples * 2, true);
+        for (let i = 0; i < samples; i++) {
+          const t = i / sr, env = Math.min(1, t * 8) * Math.min(1, (durationSec - t) * 6);
+          const freq = t < 0.7 ? 523.25 : (t < 1.4 ? 659.25 : 783.99);
+          view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, Math.sin(2 * Math.PI * freq * t) * 0.35 * env)) * 32767, true);
+        }
+        let bin = ""; const bytes = new Uint8Array(buf);
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return "data:audio/wav;base64," + btoa(bin);
       }
 
       function syncComposerActionBtn() {
@@ -984,13 +1048,13 @@
           rec.onstop = () => {
             recStream?.getTracks().forEach(t => t.stop()); recStream = null; S.recording = false;
             const dur = fmtSec(Math.max(1, S.recSec)); if (recCancelFlag || !recChunks.length) { syncComposerActionBtn(); return; }
-            const fr = new FileReader(); fr.onload = async () => { const dataUrl = String(fr.result || ""); if (recStopToPreview) { S.recPreviewUrl = dataUrl; S.recPreviewDur = dur; syncComposerActionBtn(); } else sendPayload({ kind: "audio", audioUrl: dataUrl, audioDur: dur }); };
+            const fr = new FileReader(); fr.onload = async () => { const dataUrl = String(fr.result || ""); if (recStopToPreview) { S.recPreviewUrl = dataUrl; S.recPreviewDur = dur; syncComposerActionBtn(); } else { const up = await apiPost("/api/uploads", { kind: "audio", name: `voice_${Date.now()}.webm`, dataUrl, mimeType: "audio/webm" }); sendPayload({ kind: "audio", audioUrl: up?.url || dataUrl, audioDur: dur }); } };
             fr.readAsDataURL(new Blob(recChunks, { type: rec.mimeType || "audio/webm" }));
           };
           rec.start();
         } catch (_) { S.recording = false; syncComposerActionBtn(); toast("الميكروفون غير متاح"); }
       }
-      async function sendRecordedPreview() { if (S.recording) { stopVoiceRecorder("send"); return; } if (!S.recPreviewUrl) return; const url = S.recPreviewUrl, dur = S.recPreviewDur || "0:01"; clearVoicePreview(); sendPayload({ kind: "audio", audioUrl: url, audioDur: dur }); }
+      async function sendRecordedPreview() { if (S.recording) { stopVoiceRecorder("send"); return; } if (!S.recPreviewUrl) return; const url = S.recPreviewUrl, dur = S.recPreviewDur || "0:01"; clearVoicePreview(); const up = await apiPost("/api/uploads", { kind: "audio", name: `voice_${Date.now()}.webm`, dataUrl: url, mimeType: "audio/webm" }); sendPayload({ kind: "audio", audioUrl: up?.url || url, audioDur: dur }); }
       function toggleVoicePreviewPlay() { if (!S.recPreviewUrl) return; if (previewAudio && S.recPreviewPlaying) { previewAudio.pause(); S.recPreviewPlaying = false; syncComposerActionBtn(); return; } previewAudio = new Audio(S.recPreviewUrl); previewAudio.onended = () => { S.recPreviewPlaying = false; syncComposerActionBtn(); }; previewAudio.play().then(() => { S.recPreviewPlaying = true; syncComposerActionBtn(); }).catch(() => {}); }
       function toggleVoicePlayback(msgId, url) {
         const src = safeUrl(url); if (!src) return;
@@ -1005,6 +1069,9 @@
         const ttl = Number(S.disappearByPeer[peer] || 0);
         const ttlLabel = TTL_OPTIONS.find(x => x.sec === ttl)?.label || "إيقاف";
         const isLocked = !!S.lockedPeers[peer];
+        const me = clean(S.myNum);
+        const msgList = S.messages.filter(m => isGroup ? (m.to === peer || m.threadId === peer) : ((clean(m.from)===me&&clean(m.to)===peer)||(clean(m.from)===peer&&clean(m.to)===me)));
+        const mediaCount = msgList.filter(m => !!m.mediaUrl || !!m.audioUrl).length;
         return `
           <div class="card">
             <div class="profile-hero">
@@ -1032,6 +1099,8 @@
                 <button type="button" class="btn ${S.chatBgPattern==="none"?"pri":"sec"} mini" data-bg-pattern="none">${tr("bgNone")}</button>
               </div>
             </div>
+            <div class="row-item" style="border-top:1px solid rgba(214,174,122,0.1);"><strong>🛡 التشفير التام (E2EE)</strong><span class="pill ok">${S.priv.e2eMessages ? "مفعّل" : "معطّل"}</span></div>
+            <div class="row-item"><strong>🖼 الوسائط والملفات الصوتية</strong><span class="chev-badge"><span>${mediaCount}</span></span></div>
           </div>
           <div class="card">
             ${!isGroup ? `<div class="row-item" data-action="toggle-block" style="color:${cMeta?.blocked ? "var(--ok)" : "#e06666"};"><strong>${cMeta?.blocked ? "✓ إلغاء حظر الرقم" : "🚫 حظر " + esc(contactName(peer))}</strong></div>` : ""}
@@ -1042,15 +1111,15 @@
 
       function renderCardsGenerator() {
         const selected = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0], c = S.lastIssuedCard, cf = S.cardForm;
-        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("genCard")}</strong><span class="pill">${esc(selected.price)}</span></div><input class="inp" data-bind="cardForm.fullName" placeholder="${esc(tr("fullNamePh"))}" value="${esc(cf.fullName)}" /><div class="grid2 stack-sm"><input class="inp" data-bind="cardForm.country" placeholder="${esc(tr("countryPh"))}" value="${esc(cf.country)}" /><input class="inp" data-bind="cardForm.contact" placeholder="${esc(tr("contactPh"))}" value="${esc(cf.contact)}" /></div><div class="plan-grid">${PLANS.map(pl => `<div class="plan-card ${S.selectedPlanId === pl.id ? "selected" : ""}" data-select-plan="${pl.id}"><strong>${esc(planText(pl.id).title)}</strong><span class="pill">${pl.price}</span></div>`).join("")}</div><button type="button" class="btn pri" data-action="issue-card">${tr("genCard")} (${selected.price})</button>${c ? `<div class="voucher-box"><div class="voucher-code ltr">${esc(c.voucherCode)}</div><div class="muted ltr">${esc(c.sanadNumber)}</div></div>` : ""}<div class="row"><input class="inp ltr" data-bind="redeemInput" placeholder="SND-88-XXXX" value="${esc(S.redeemInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="redeem-card">${tr("redeemCard")}</button></div></div></div>`;
+        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("genCard")}</strong><span class="pill">${esc(selected.price)}</span></div><input class="inp" data-bind="cardForm.fullName" placeholder="${esc(tr("fullNamePh"))}" value="${esc(cf.fullName)}" /><div class="grid2 stack-sm"><input class="inp" data-bind="cardForm.country" placeholder="${esc(tr("countryPh"))}" value="${esc(cf.country)}" /><input class="inp" data-bind="cardForm.contact" placeholder="${esc(tr("contactPh"))}" value="${esc(cf.contact)}" /></div><div class="plan-grid">${PLANS.map(pl => { const pt = planText(pl.id); return `<div class="plan-card ${S.selectedPlanId === pl.id ? "selected" : ""}" data-select-plan="${pl.id}"><div class="row" style="justify-content:space-between;"><strong>${esc(pt.title)}</strong><span class="pill">${pl.price}</span></div><div class="muted">${esc(pt.desc)}</div></div>`; }).join("")}</div><button type="button" class="btn pri" data-action="issue-card">${tr("genCard")} (${selected.price})</button>${c ? `<div class="voucher-box"><div class="row" style="justify-content:space-between;"><strong>${esc(c.holderName || "Sanad")}</strong><button type="button" class="btn sec mini" data-action="copy-voucher">${tr("copyCode")}</button></div><div class="voucher-code ltr">${esc(c.voucherCode)}</div><div class="muted ltr">${esc(c.sanadNumber)}</div></div>` : ""}<div class="row"><input class="inp ltr" data-bind="redeemInput" placeholder="SND-88-XXXX" value="${esc(S.redeemInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="redeem-card">${tr("redeemCard")}</button></div></div></div>`;
       }
       function renderAccount() {
         const p = S.profile;
-        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("myNumbers")} (${S.myNumbers.length}/${MAX_NUMBERS})</strong><span class="pill ${p.verified?"ok":""}">${p.verified?tr("verified"):tr("pendingOtp")}</span></div>${S.myNumbers.length ? `<div class="num-strip">${S.myNumbers.map(n => `<button type="button" class="num-chip ltr ${n.code===S.myNum?"active":""}" data-switch-num="${esc(n.code)}">${esc(n.code)}</button>`).join("")}</div>` : ""}<input class="inp" data-bind="profile.fullName" placeholder="${esc(tr("fullNamePh"))}" value="${esc(p.fullName)}" /><div class="grid2 stack-sm"><input class="inp" data-bind="profile.country" placeholder="${esc(tr("countryPh"))}" value="${esc(p.country)}" /><input class="inp ltr" data-bind="profile.email" placeholder="${esc(tr("emailPh"))}" value="${esc(p.email)}" /></div><details class="opt-box"><summary>${tr("optDetails")}</summary><div class="grid2 stack-sm"><input class="inp ltr" data-bind="profile.phone" placeholder="${esc(tr("phonePh"))}" value="${esc(p.phone)}" /><input class="inp ltr" data-bind="profile.socialHandle" placeholder="${esc(tr("handlePh"))}" value="${esc(p.socialHandle)}" /></div></details><button type="button" class="btn pri" data-action="req-otp">${tr("reqOtp")}</button>${p.otpSent ? `<div class="otp-box"><div class="otp-code-big ltr">${esc(p.otpSent)}</div></div>` : ""}<div class="row"><input class="inp ltr" data-bind="profile.otpInput" placeholder="OTP" value="${esc(p.otpInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="verify-otp">${tr("confirmOtp")}</button></div></div></div>`;
+        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("myNumbers")} (${S.myNumbers.length}/${MAX_NUMBERS})</strong><span class="pill ${p.verified?"ok":""}">${p.verified?tr("verified"):tr("pendingOtp")}</span></div>${S.myNumbers.length ? `<div class="num-strip">${S.myNumbers.map(n => `<button type="button" class="num-chip ltr ${n.code===S.myNum?"active":""}" data-switch-num="${esc(n.code)}">${esc(n.code)}</button>`).join("")}</div>` : ""}<span class="step-badge">${tr("step1")}</span><input class="inp" data-bind="profile.fullName" placeholder="${esc(tr("fullNamePh"))}" value="${esc(p.fullName)}" /><div class="grid2 stack-sm"><input class="inp" data-bind="profile.country" placeholder="${esc(tr("countryPh"))}" value="${esc(p.country)}" /><input class="inp ltr" data-bind="profile.email" placeholder="${esc(tr("emailPh"))}" value="${esc(p.email)}" /></div><details class="opt-box"><summary>${tr("optDetails")}</summary><div class="grid2 stack-sm"><input class="inp ltr" data-bind="profile.phone" placeholder="${esc(tr("phonePh"))}" value="${esc(p.phone)}" /><input class="inp ltr" data-bind="profile.socialHandle" placeholder="${esc(tr("handlePh"))}" value="${esc(p.socialHandle)}" /></div></details><button type="button" class="btn pri" data-action="req-otp">${tr("reqOtp")}</button>${p.otpSent ? `<div class="otp-box"><div class="row" style="justify-content:space-between;"><strong style="color:var(--accent);font-size:12.5px;">${tr("otpAutoFilled")}</strong><button type="button" class="btn sec mini" data-action="copy-otp">${tr("copyCode")}</button></div><div class="otp-code-big ltr">${esc(p.otpSent)}</div></div>` : ""}<div class="row"><input class="inp ltr" data-bind="profile.otpInput" placeholder="OTP" value="${esc(p.otpInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="verify-otp">${tr("confirmOtp")}</button></div></div></div>`;
       }
       function renderPrivacy() {
         const pr = S.priv, row = (k, t) => `<div class="row-item" data-priv="${k}"><strong>${t}</strong><div class="switch ${pr[k]?"on":""}"></div></div>`;
-        return `<div class="card"><div class="pad"><div class="row"><button type="button" class="btn ${S.presenceMode==="online"?"pri":"sec"} mini" data-presence="online">${tr("online")}</button><button type="button" class="btn ${S.presenceMode==="stealth"?"pri":"sec"} mini" data-presence="stealth">${tr("stealth")}</button><button type="button" class="btn ${S.presenceMode==="invisible"?"pri":"sec"} mini" data-presence="invisible">${tr("invisible")}</button></div><div class="row"><input id="newPinInp" type="password" class="inp ltr" placeholder="PIN" value="${esc(S.pinCode)}" style="flex:1;" /><button type="button" class="btn sec" data-action="save-pin">PIN</button></div></div>${row("e2eMessages",tr("e2e"))}${row("typingIndicator",tr("typing"))}${row("readReceipts",tr("receipts"))}${row("noCopy",tr("noCopy"))}${row("blurLeave",tr("blurLeave"))}${row("hideNotifPreview",tr("hideNotifPreview"))}${row("autoLockLeave",tr("autoLockLeave"))}</div>`;
+        return `<div class="card"><div class="pad"><div class="row"><button type="button" class="btn ${S.presenceMode==="online"?"pri":"sec"} mini" data-presence="online">${tr("online")}</button><button type="button" class="btn ${S.presenceMode==="stealth"?"pri":"sec"} mini" data-presence="stealth">${tr("stealth")}</button><button type="button" class="btn ${S.presenceMode==="invisible"?"pri":"sec"} mini" data-presence="invisible">${tr("invisible")}</button></div><div class="row"><input id="newPinInp" type="password" class="inp ltr" placeholder="PIN" value="${esc(S.pinCode)}" style="flex:1;" /><button type="button" class="btn sec" data-action="save-pin">PIN</button></div></div>${row("e2eMessages",tr("e2e"))}${row("typingIndicator",tr("typing"))}${row("readReceipts",tr("receipts"))}${row("noCopy",tr("noCopy"))}${row("blurLeave",tr("blurLeave"))}${row("hideNotifPreview",tr("hideNotifPreview"))}${row("autoLockLeave",tr("autoLockLeave"))}${row("strictContacts",tr("strictContacts"))}</div>`;
       }
       function renderSettingsTree() {
         const b = S.setBranch;
@@ -1060,17 +1129,17 @@
           if (b === "cards") return back + renderCardsGenerator();
           if (b === "privacy") return back + renderPrivacy();
           if (b === "lab") return back + `<div class="card"><div class="pad"><button type="button" class="btn pri" data-action="gen-test-vn">${tr("genTestVn")}</button><button type="button" class="btn sec" data-action="sim-incoming-call">${tr("simIncomingCall")}</button><button type="button" class="btn ok" data-action="sim-test-notif">${tr("simTestNotif")}</button></div></div>`;
-          if (b === "support") return back + `<div class="card"><div class="pad"><strong>${tr("supportTitle")}</strong><div class="muted">${tr("supportDesc")}</div><button type="button" class="btn pri" data-open-chat="${SUPPORT_CODE}">${tr("chatSupport")}</button><textarea class="inp" rows="2" data-bind="ticketDraft" placeholder="${esc(tr("ticketPh"))}">${esc(S.ticketDraft)}</textarea><button type="button" class="btn sec" data-action="send-ticket">${tr("sendTicket")}</button></div></div>`;
+          if (b === "support") return back + `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("supportTitle")}</strong><span class="pill ${S.wsOn?"ok":"live"}">${tr("serverStatus")}: ${S.wsOn?"●":"○"}</span></div><div class="muted">${tr("supportDesc")}</div><div class="grid2 stack-sm"><button type="button" class="btn pri" data-open-chat="${SUPPORT_CODE}">💬 ${tr("chatSupport")}</button><button type="button" class="btn ok" data-call-peer="${SUPPORT_CODE}">${SVG_PHONE} ${tr("callCentral")}</button></div><textarea class="inp" rows="2" data-bind="ticketDraft" placeholder="${esc(tr("ticketPh"))}">${esc(S.ticketDraft)}</textarea><button type="button" class="btn sec" data-action="send-ticket">${tr("sendTicket")}</button></div></div>`;
           if (b === "faq") return back + `<div class="card"><div class="pad"><div class="faq-item"><strong>${tr("faq1q")}</strong><div class="muted">${tr("faq1a")}</div></div><div class="faq-item"><strong>${tr("faq2q")}</strong><div class="muted">${tr("faq2a")}</div></div><div class="faq-item"><strong>${tr("faq3q")}</strong><div class="muted">${tr("faq3a")}</div></div></div></div>`;
           if (b === "ttl") return back + `<div class="card">${S.contacts.map(c => `<div class="row-item"><div><strong>${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div><select data-ttl-peer="${esc(c.code)}" style="max-width:120px;">${TTL_OPTIONS.map(o => `<option value="${o.sec}" ${Number(S.disappearByPeer[c.code]||0)===o.sec?"selected":""}>${o.label}</option>`).join("")}</select></div>`).join("")}</div>`;
           if (b === "notifications") { const nf = S.notif, r = (k,t) => `<div class="row-item" data-notif="${k}"><strong>${t}</strong><div class="switch ${nf[k]?"on":""}"></div></div>`; return back + `<div class="card"><div class="pad"><button type="button" class="btn pri" data-action="enable-notif">🔔 ${tr("notifications")}</button></div>${r("chats",tr("chats"))}${r("groups",tr("groups"))}${r("sound","🔊")}${r("vibrate","📳")}</div>`; }
           if (b === "lowbw") return back + `<div class="card"><div class="row-item" data-lowbw="mobile"><strong>Mobile Data</strong><div class="switch ${S.lowBw.mobile?"on":""}"></div></div><div class="row-item" data-lowbw="wifi"><strong>Wi-Fi</strong><div class="switch ${S.lowBw.wifi?"on":""}"></div></div></div>`;
-          if (b === "appearance") return back + `<div class="card"><div class="pad"><div class="row"><button type="button" class="btn ${S.themeMode==="auto"?"pri":"sec"} mini" data-theme-mode="auto">${tr("themeAuto")}</button><button type="button" class="btn ${S.themeMode==="dark"?"pri":"sec"} mini" data-theme-mode="dark">${tr("themeDark")}</button><button type="button" class="btn ${S.themeMode==="light"?"pri":"sec"} mini" data-theme-mode="light">${tr("themeLight")}</button></div><select data-bind="language">${LANGUAGES.map(l => `<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select><input type="range" min="13" max="20" value="${S.fontSize}" data-bind="fontSize" /></div></div>`;
-          return back + `<div class="card"><div class="pad"><div class="muted">الرسائل: ${S.messages.length} · المكالمات: ${S.callLogs.length}</div><button type="button" class="btn danger" data-action="ask-reset">إعادة ضبط المصنع</button></div></div>`;
+          if (b === "appearance") return back + `<div class="card"><div class="pad"><div class="row"><button type="button" class="btn ${S.themeMode==="auto"?"pri":"sec"} mini" data-theme-mode="auto">${tr("themeAuto")}</button><button type="button" class="btn ${S.themeMode==="dark"?"pri":"sec"} mini" data-theme-mode="dark">${tr("themeDark")}</button><button type="button" class="btn ${S.themeMode==="light"?"pri":"sec"} mini" data-theme-mode="light">${tr("themeLight")}</button></div><label class="muted">خلفية شاشة الدردشة</label><div class="row"><button type="button" class="btn ${S.chatBgPattern==="arabesque"?"pri":"sec"} mini" data-bg-pattern="arabesque">${tr("bgArabesque")}</button><button type="button" class="btn ${S.chatBgPattern==="dots"?"pri":"sec"} mini" data-bg-pattern="dots">${tr("bgDots")}</button><button type="button" class="btn ${S.chatBgPattern==="none"?"pri":"sec"} mini" data-bg-pattern="none">${tr("bgNone")}</button></div><select data-bind="language">${LANGUAGES.map(l => `<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select><input type="range" min="13" max="20" value="${S.fontSize}" data-bind="fontSize" /></div></div>`;
+          return back + `<div class="card"><div class="pad"><div class="muted">الرسائل: ${S.messages.length} · المكالمات: ${S.callLogs.length} · المعلّقة: ${S.pendingQueue.length}</div><div class="row"><button type="button" class="btn sec" data-action="prune-now">TTL</button><button type="button" class="btn pri" data-action="check-update">${tr("updateNow")}</button><button type="button" class="btn danger" data-action="ask-reset">إعادة ضبط المصنع</button></div></div></div>`;
         }
         const groups = [
           { title: tr("grpIdentity"), items: [["account", tr("account"), `${S.myNumbers.length}/${MAX_NUMBERS}`],["cards", tr("cards"), "$1–$10"]] },
-          { title: tr("grpSecurity"), items: [["privacy", tr("privacy"), tr(S.presenceMode)],["notifications", tr("notifications"), S.notif.sound?"●":"○"],["ttl", tr("ttl"), "24h / 7d"]] },
+          { title: tr("grpSecurity"), items: [["privacy", tr("privacy"), S.pinCode?`PIN · ${tr(S.presenceMode)}`:tr(S.presenceMode)],["notifications", tr("notifications"), S.notif.sound?"●":"○"],["ttl", tr("ttl"), "24h / 7d / 90d"]] },
           { title: tr("grpSystem"), items: [["appearance", tr("appearance"), tr(S.theme)],["storage", tr("storage"), `${S.messages.length}`],["lowbw", tr("lowbw"), (S.lowBw.mobile||S.lowBw.wifi)?"●":"○"]] },
           { title: tr("grpSupport"), items: [["lab", tr("lab"), "VN / CALL"],["support", tr("support"), SUPPORT_CODE],["faq", tr("faq"), "3"]] }
         ];
@@ -1082,35 +1151,39 @@
         let bodyHtml = "";
         if (m.viewOnce && !isOut && m.openedOnce) bodyHtml = `<div class="vo-locked-card">🔒 1x</div>`;
         else if (m.viewOnce && !isOut && !m.openedOnce) bodyHtml = `<button type="button" class="btn pri mini" data-open-vo="${esc(m.id)}">👁 1x</button>`;
+        else if (m.viewOnce && isOut) bodyHtml = `<div class="vo-locked-card">🔒 1x</div>`;
         else if (m.kind === "call_event") bodyHtml = `<div class="call-card"><div class="call-card-top"><div class="call-card-ico">${m.callKind==="video"?SVG_VIDEO:SVG_PHONE}</div><strong>${esc(m.text||"مكالمة")}</strong></div><button type="button" class="call-card-btn" data-action="toggle-voice">${tr("recordVoiceNote")}</button></div>`;
         else if (audSrc) {
           const playing = activeAudioId === m.id;
-          bodyHtml = `<div class="vn-box"><button type="button" class="vn-play" data-play-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${playing?"❚❚":"▶"}</button><span class="muted ltr">${esc(m.audioDur||"0:04")}</span><div class="vn-avatar-wrap"><div class="vn-avatar">${esc((contactName(m.from)[0]||"س"))}</div><span class="vn-mic-badge">${SVG_MIC_SM}</span></div></div>`;
+          const bars = [45,70,35,85,55,95,40,75,60,90,45,65,80,50,70,40,85,60,45,75];
+          bodyHtml = `<div class="vn-box"><button type="button" class="vn-play" data-play-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${playing?"❚❚":"▶"}</button><div style="flex:1;display:flex;flex-direction:column;gap:4px;"><div class="vn-bars">${bars.map((h,i)=>`<span class="${playing&&i<10?"on":""}" style="height:${Math.max(5,Math.round(h*0.2))}px;"></span>`).join("")}</div><span class="muted ltr" style="font-size:11px;">${esc(m.audioDur||"0:04")}</span></div><div class="vn-avatar-wrap"><div class="vn-avatar">${esc((contactName(m.from)[0]||"س"))}</div><span class="vn-mic-badge">${SVG_MIC_SM}</span></div></div>`;
         } else {
           const isImg = src && String(m.mediaType||"").startsWith("image/");
           const isVid = src && (String(m.mediaType||"").startsWith("video/") || /\.(mp4|webm|mov)(\?|$)/i.test(src));
-          bodyHtml = `${m.replyTo?`<div class="reply-quote">${esc(m.replyTo.text||"")}</div>`:""}${m.text?`<span>${m.encrypted?"🔒 ":""}${esc(m.text)}</span>`:""}${isImg?`<img class="media-img" src="${esc(src)}" alt="" />`:""}${isVid?`<video class="media-vid" src="${esc(src)}" controls playsinline></video>`:""}${(src&&!isImg&&!isVid)?`<a class="file-link" href="${esc(src)}" download="${esc(m.mediaName||"file")}">📎 ${esc(m.mediaName||"file")}</a>`:""}`;
+          bodyHtml = `${m.replyTo?`<div class="reply-quote">${esc(m.replyTo.text||"")}</div>`:""}${m.text?`<span>${m.encrypted?"🔒 ":""}${esc(m.text)}</span>`:""}${isImg?`<img class="media-img" src="${esc(src)}" alt="" loading="lazy" />`:""}${isVid?`<video class="media-vid" src="${esc(src)}" controls playsinline></video>`:""}${Array.isArray(m.folderEntries)&&m.folderEntries.length?`<div class="muted" style="margin-top:3px;">📁 ${m.folderEntries.length}</div>`:""}${(src&&!isImg&&!isVid)?`<a class="file-link" href="${esc(src)}" download="${esc(m.mediaName||"file")}">📎 ${esc(m.mediaName||"file")}</a>`:""}`;
         }
-        return `<div class="msg ${isOut?"out":"in"}"><div class="bubble" data-msg-menu="${esc(m.id)}">${bodyHtml}<span class="msg-meta"><span class="ltr">${esc(m.time||"")}</span>${isOut?`<span class="tick-ok">${esc(m.status||"")}</span>`:""}</span></div></div>`;
+        return `<div class="msg ${isOut?"out":"in"}"><div class="bubble" data-msg-menu="${esc(m.id)}">${bodyHtml}<span class="msg-meta"><span class="ltr">${esc(m.time||"")}</span>${m.viewOnce?`<span>·1x</span>`:""}${isOut?`<span class="tick-ok">${esc(m.status||"")}</span>`:""}</span></div></div>`;
       }
 
       function renderHdr() {
         document.getElementById("wsDot").classList.toggle("on", S.wsOn && S.presenceMode === "online");
-        const backHost = document.getElementById("hdrBackHost"), hr = document.getElementById("hdrRight"), hdrInfo = document.getElementById("hdrInfo");
-        hdrInfo.classList.remove("clickable"); hdrInfo.removeAttribute("data-action");
+        const backHost = document.getElementById("hdrBackHost"), hr = document.getElementById("hdrRight"), hdrInfo = document.getElementById("hdrInfo"), hdrAvatar = document.getElementById("hdrAvatar");
+        hdrInfo.classList.remove("clickable"); hdrInfo.removeAttribute("data-action"); hdrAvatar.removeAttribute("data-action"); hdrAvatar.style.cursor = "default";
         if (S.tab === "chats" && S.chatView === "thread") {
           backHost.innerHTML = `<button type="button" class="wa-nav-btn back" data-action="back-chats">${SVG_CHEV_RIGHT}</button>`;
+          hdrAvatar.textContent = (contactName(S.peerNum)[0] || "س"); hdrAvatar.setAttribute("data-action", "open-peer-profile"); hdrAvatar.style.cursor = "pointer";
           hdrInfo.classList.add("clickable"); hdrInfo.setAttribute("data-action", "open-peer-profile");
           document.getElementById("hdrTitle").textContent = contactName(S.peerNum);
           document.getElementById("hdrSub").textContent = S.typingByPeer[S.peerNum] ? "يكتب الآن..." : S.peerNum;
           hr.innerHTML = `<div class="wa-call-pill"><button type="button" data-action="call-audio">${SVG_PHONE}</button><button type="button" data-action="call-video">${SVG_VIDEO}</button></div>`;
         } else if (S.tab === "chats" && S.chatView === "profile") {
           backHost.innerHTML = `<button type="button" class="wa-nav-btn back" data-action="back-thread">${SVG_CHEV_RIGHT}</button>`;
+          hdrAvatar.textContent = (contactName(S.peerNum)[0] || "س");
           document.getElementById("hdrTitle").textContent = "معلومات جهة الاتصال";
           document.getElementById("hdrSub").textContent = contactName(S.peerNum);
           hr.innerHTML = "";
         } else {
-          backHost.innerHTML = "";
+          backHost.innerHTML = ""; hdrAvatar.textContent = "س";
           document.getElementById("hdrTitle").textContent = "Sanad";
           document.getElementById("hdrSub").textContent = S.myNum ? `${S.myNum} · ${tr(S.presenceMode)}` : tr("notActive");
           hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-drive">🚗</button><button type="button" class="btn sec mini" data-action="lock-now">🔒</button><button type="button" class="btn sec mini" data-action="toggle-theme">${S.theme==="dark"?"☀":"🌙"}</button><button type="button" class="btn pri mini" data-action="go-account">${tr("accountBtn")}</button>`;
@@ -1125,7 +1198,8 @@
         const dockNav = document.getElementById("dockNav");
         dockNav.classList.toggle("hidden", inThread || inProfile);
         if (!inThread && !inProfile) updateDockHeight();
-        const peerLocked = !!(S.pinCode && S.lockedPeers[normPeer(S.peerNum)] && !S.unlockedPeers[normPeer(S.peerNum)]);
+        const peer = normPeer(S.peerNum || "");
+        const peerLocked = !!(S.pinCode && S.lockedPeers[peer] && !S.unlockedPeers[peer]);
         document.getElementById("composer").classList.toggle("active", inThread && !peerLocked);
         const showSearch = (S.tab === "chats" && S.chatView === "list") || S.tab === "contacts";
         const showRadioBar = !inThread && !inProfile && S.tab !== "radio" && S.radio.playing;
@@ -1142,19 +1216,25 @@
 
         const view = document.getElementById("view"), q = (S.search || "").trim().toLowerCase();
         if (S.tab === "settings") { view.innerHTML = renderSettingsTree(); return; }
-        if (inProfile) { view.innerHTML = renderPeerProfile(normPeer(S.peerNum)); return; }
+        if (inProfile) { view.innerHTML = renderPeerProfile(peer); return; }
         if (inThread) {
-          const peer = normPeer(S.peerNum);
           if (peerLocked) { view.innerHTML = `<div class="card" style="margin-top:20px;"><div class="pad" style="text-align:center;"><strong>🔒 المحادثة مقفلة برمز PIN</strong><input id="peerPinInp" type="password" class="inp ltr" style="text-align:center;max-width:220px;margin:0 auto;" /><button type="button" class="btn pri" data-action="unlock-peer">فتح المحادثة</button></div></div>`; return; }
           const me = clean(S.myNum), isGroup = peer.startsWith("grp-") || peer.startsWith("chn-") || peer.startsWith("ROOM-");
+          const cMeta = !isGroup ? getContact(peer) : null;
+          const authNotice = !S.myNum ? `<div class="auth-banner"><span>⚠️ ${tr("pendingOtp")}</span><button type="button" class="btn sec mini" data-action="go-account">${tr("accountBtn")}</button></div>` : "";
+          const blockNotice = cMeta?.blocked ? `<div class="auth-banner">🚫 ${tr("blockedPeer")}</div>` : "";
           const list = S.messages.filter(m => isGroup ? (m.to === peer || m.threadId === peer) : ((clean(m.from)===me&&clean(m.to)===peer)||(clean(m.from)===peer&&clean(m.to)===me)));
-          view.innerHTML = `<div class="chat-box"><span class="date-chip">اليوم</span>${list.map(renderMessageBubble).join("") || `<div class="muted" style="text-align:center;margin:auto;">${tr("noChats")}</div>`}</div><div class="typing-bar" id="typingBar"></div>`;
+          view.innerHTML = `${authNotice}${blockNotice}<div class="chat-box"><span class="date-chip">اليوم</span>${list.map(renderMessageBubble).join("") || `<div class="muted" style="text-align:center;margin:auto;">${tr("noChats")}</div>`}</div><div class="typing-bar" id="typingBar"></div>`;
           if (scrollToBottom) window.scrollTo(0, document.body.scrollHeight);
           return;
         }
         if (S.tab === "chats") {
-          const rows = S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q)).map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc((c.name||"س")[0])}</span><div><strong>${c.fav?"★ ":""}${S.lockedPeers[c.code]?"🔒 ":""}${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><div class="row">${Number(S.unreadByPeer[c.code]||0)>0?`<span class="pill live">${S.unreadByPeer[c.code]}</span>`:""}${navArrowHtml()}</div></div>`).join("");
-          view.innerHTML = `<div class="card">${rows}</div>`; return;
+          const filterBar = `<div class="row"><button type="button" class="btn ${S.chatFilter==="all"?"pri":"sec"} mini" data-filter="all">${tr("all")}</button><button type="button" class="btn ${S.chatFilter==="personal"?"pri":"sec"} mini" data-filter="personal">${tr("personal")}</button><button type="button" class="btn ${S.chatFilter==="groups"?"pri":"sec"} mini" data-filter="groups">${tr("groups")}</button><button type="button" class="btn ${S.chatFilter==="rooms"?"pri":"sec"} mini" data-filter="rooms">${tr("rooms")}</button></div>`;
+          let rows = "";
+          if (S.chatFilter !== "groups" && S.chatFilter !== "rooms") rows += S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q)).map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc((c.name||"س")[0])}</span><div><strong>${c.fav?"★ ":""}${S.lockedPeers[c.code]?"🔒 ":""}${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><div class="row">${Number(S.unreadByPeer[c.code]||0)>0?`<span class="pill live">${S.unreadByPeer[c.code]}</span>`:""}${navArrowHtml()}</div></div>`).join("");
+          if (S.chatFilter !== "personal" && S.chatFilter !== "rooms") rows += S.groups.filter(g => !q || g.name.toLowerCase().includes(q)).map(g => `<div class="row-item" data-open-chat="${esc(g.id)}"><div class="row"><span class="avatar">${g.kind==="channel"?"📢":"👥"}</span><div><strong>${esc(g.name)}</strong></div></div>${navArrowHtml()}</div>`).join("");
+          if (S.chatFilter !== "personal" && S.chatFilter !== "groups") rows += S.rooms.filter(r => !q || r.name.toLowerCase().includes(q)).map(r => `<div class="row-item" data-open-chat="${esc(r.code)}"><div class="row"><span class="avatar">🔐</span><div><strong>${esc(r.name)}</strong></div></div>${navArrowHtml()}</div>`).join("");
+          view.innerHTML = filterBar + `<div class="card">${rows || `<div class="pad muted">${tr("noChats")}</div>`}</div>`; return;
         }
         if (S.tab === "contacts") {
           const list = S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q) || (c.role||"").toLowerCase().includes(q));
@@ -1190,11 +1270,19 @@
         const notifEl = e.target.closest("[data-notif]"); if (notifEl) { const k = notifEl.dataset.notif; S.notif[k] = !S.notif[k]; save(); render(); return; }
         const lowEl = e.target.closest("[data-lowbw]"); if (lowEl) { const k = lowEl.dataset.lowbw; S.lowBw[k] = !S.lowBw[k]; save(); render(); return; }
 
-        const t = e.target.closest("[data-tab],[data-branch],[data-open-chat],[data-action],[data-call-peer],[data-play-vn],[data-open-vo],[data-pick],[data-select-plan],[data-switch-num],[data-presence],[data-scope],[data-flag]");
+        const t = e.target.closest("[data-tab],[data-branch],[data-filter],[data-open-chat],[data-action],[data-call-peer],[data-play-vn],[data-open-vo],[data-pick],[data-select-plan],[data-switch-num],[data-presence],[data-scope],[data-flag]");
         if (!t) return;
         if (t.dataset.tab) { S.tab = t.dataset.tab; S.chatView = "list"; render(); return; }
         if (t.dataset.branch) { S.tab = "settings"; S.setBranch = t.dataset.branch; render(); return; }
-        if (t.dataset.openChat) { S.peerNum = t.dataset.openChat; S.replyTo = null; S.tab = "chats"; S.chatView = "thread"; delete S.unreadByPeer[S.peerNum]; syncAppBadge(); save(); render(true); return; }
+        if (t.dataset.filter) { S.chatFilter = t.dataset.filter; render(); return; }
+        if (t.dataset.openChat) {
+          S.peerNum = t.dataset.openChat; S.replyTo = null; S.tab = "chats"; S.chatView = "thread";
+          delete S.unreadByPeer[S.peerNum]; syncAppBadge(); save(); render(true);
+          if (S.priv.readReceipts && !S.peerNum.startsWith("grp-") && !S.peerNum.startsWith("chn-") && !S.peerNum.startsWith("ROOM-")) {
+            S.messages.filter(m => clean(m.from) === clean(S.peerNum) && !m.viewOnce && m.status !== "👁").forEach(m => sendWs({ type: "read_receipt", id: m.id, to: clean(S.peerNum), from: clean(S.myNum) }));
+          }
+          return;
+        }
         if (t.dataset.playVn) { e.stopPropagation(); toggleVoicePlayback(t.dataset.playVn, t.dataset.vnUrl); return; }
         if (t.dataset.callPeer) { e.stopPropagation(); startCall("audio", t.dataset.callPeer, "personal"); return; }
         if (t.dataset.openVo) {
@@ -1206,15 +1294,19 @@
           }
           return;
         }
-        if (t.dataset.presence) { S.presenceMode = t.dataset.presence; save(); sendWs({ type: "presence_update", sanadId: clean(S.myNum), presence: S.presenceMode }); render(); return; }
+        if (t.dataset.presence) { S.presenceMode = t.dataset.presence; S.priv.hidePresence = S.presenceMode !== "online"; save(); sendWs({ type: "presence_update", sanadId: clean(S.myNum), presence: S.presenceMode }); render(); return; }
         if (t.dataset.scope) { S.callScope = t.dataset.scope; render(); return; }
         if (t.dataset.selectPlan) { S.selectedPlanId = t.dataset.selectPlan; save(); render(); return; }
-        if (t.dataset.switchNum) { S.myNum = normalize88(t.dataset.switchNum); save(); render(); return; }
+        if (t.dataset.switchNum) { S.myNum = normalize88(t.dataset.switchNum); save(); render(); toast(S.myNum); return; }
         if (t.dataset.flag) { const k = t.dataset.flag; S[k] = !S[k]; document.getElementById("e2eSw")?.classList.toggle("on", !!S.e2eNext); document.getElementById("voSw")?.classList.toggle("on", !!S.viewOnceNext); document.getElementById("silSw")?.classList.toggle("on", !!S.silentDispatch); save(); return; }
         if (t.dataset.pick) {
           document.getElementById("attachSheet").classList.remove("open");
           if (t.dataset.pick === "folder") { const fi = document.getElementById("folderInp"); fi.value = ""; fi.click(); return; }
-          const inp = document.getElementById("fileInp"); inp.accept = t.dataset.pick === "camera" ? "image/*,video/*" : "*/*"; inp.value = ""; inp.click(); return;
+          const inp = document.getElementById("fileInp"); inp.removeAttribute("capture");
+          if (t.dataset.pick === "camera") { inp.accept = "image/*,video/*"; inp.setAttribute("capture", "environment"); }
+          else if (t.dataset.pick === "gallery") inp.accept = "image/*,video/*,audio/*";
+          else inp.accept = "*/*";
+          inp.value = ""; inp.click(); return;
         }
         const act = t.dataset.action;
         if (act === "open-peer-profile") { S.chatView = "profile"; closeMsgSheet(); render(); }
@@ -1236,6 +1328,8 @@
         else if (act === "lock-now") { S.unlockedPeers = {}; document.getElementById("lockScreen").classList.add("active"); }
         else if (act === "unlock-pin") { const v = (document.getElementById("unlockPin")?.value||"").trim(); if (!S.pinCode || v === S.pinCode) document.getElementById("lockScreen").classList.remove("active"); else toast("PIN"); }
         else if (act === "save-pin") { S.pinCode = (document.getElementById("newPinInp")?.value||"").trim(); save(); toast("PIN ✓"); }
+        else if (act === "prune-now") { pruneExpiredMessages(); render(); toast("TTL ✓"); }
+        else if (act === "check-update") { if (swRegistration) swRegistration.update().then(() => toast("OK")).catch(() => {}); else location.reload(); }
         else if (act === "enable-notif") { if ("Notification" in window) Notification.requestPermission().then(p => toast(p === "granted" ? "تم تفعيل الإشعارات" : "تم الرفض")); }
         else if (act === "toggle-sheet") document.getElementById("attachSheet").classList.toggle("open");
         else if (act === "close-sheet") document.getElementById("attachSheet").classList.remove("open");
@@ -1243,7 +1337,7 @@
         else if (act === "dial-back") { S.dial = (clean(S.dial||"88")).slice(0, -1) || "88"; document.getElementById("dialPopDigits").textContent = S.dial; }
         else if (act === "dial-clear") { S.dial = "88"; document.getElementById("dialPopDigits").textContent = S.dial; }
         else if (act === "save-dial-contact") { const code = normalize88(S.dial); const res = upsertContactSystematic({ code, name: `جهة ${code}` }); if (!res.ok) return toast("رقم غير صالح"); S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open"); render(); toast("تم اختيار " + code); }
-        else if (act === "call-audio" || act === "call-video") { const target = S.callScope === "group" ? (document.getElementById("grpCallSel")?.value || "grp-8801") : (S.tab === "chats" ? S.peerNum : S.callTarget); startCall(act === "call-video" ? "video" : "audio", target, S.callScope); }
+        else if (act === "call-audio" || act === "call-video") { const target = S.callScope === "group" ? (document.getElementById("grpCallSel")?.value || "grp-8801") : (S.tab === "chats" ? S.peerNum : (S.dialPopOpen ? normalize88(S.dial) : S.callTarget)); startCall(act === "call-video" ? "video" : "audio", target, S.callScope); }
         else if (act === "accept-call") acceptIncomingCall();
         else if (act === "reject-call") rejectIncomingCall();
         else if (act === "end-call") endCall(true);
@@ -1259,16 +1353,18 @@
         else if (act === "voice-preview-toggle") toggleVoicePreviewPlay();
         else if (act === "voice-send-now") sendRecordedPreview();
         else if (act === "composer-primary") { const inp = document.getElementById("msgInp"); const t = (inp?.value||"").trim(); if (t) { inp.value = ""; autoResizeTextarea(inp); syncComposerActionBtn(); sendPayload({ text: t }); } else startOrStopVoice(); }
-        else if (act === "gen-test-vn") { S.messages.push({ id: "m_vn_"+Date.now(), threadId: SUPPORT_CODE, from: SUPPORT_CODE, to: clean(S.myNum||SUPPORT_CODE), kind: "audio", audioDur: "0:03", time: nowTime(), status: "✓✓" }); S.peerNum = SUPPORT_CODE; S.tab = "chats"; S.chatView = "thread"; save(); render(true); }
+        else if (act === "gen-test-vn") { if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId)); S.messages.push({ id: "m_vn_"+Date.now(), threadId: SUPPORT_CODE, from: SUPPORT_CODE, to: clean(S.myNum), kind: "audio", audioUrl: generateTestWavDataUrl(2.2), audioDur: "0:02", time: nowTime(), status: "✓✓" }); S.peerNum = SUPPORT_CODE; S.tab = "chats"; S.chatView = "thread"; save(); render(true); }
         else if (act === "sim-incoming-call") showIncomingRing({ from: SUPPORT_CODE, kind: "audio", simulated: true });
-        else if (act === "sim-test-notif") { playTone(784, 0.25); toast("🔔 إشعار اختباري"); }
-        else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: "📍 موقعي الحالي" }); }
+        else if (act === "sim-test-notif") { playTone(784, 0.25); toast("🔔 إشعار اختباري"); if ("Notification" in window && Notification.permission === "granted") { try { new Notification("Sanad | سَنَد", { body: "إشعار اختباري للمنظومة" }); } catch (_) {} } }
+        else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: "📍 موقعي الحالي (مشاركة آمنة)" }); }
         else if (act === "send-card") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: `👤 بطاقة رقم سند: ${S.myNum || SUPPORT_CODE}` }); }
-        else if (act === "req-otp") { const otp = String(Math.floor(100000 + Math.random() * 900000)); S.profile.otpSent = otp; S.profile.otpInput = otp; save(); render(); }
-        else if (act === "verify-otp") { if (!S.myNum) S.myNum = issueUnique88(S.selectedPlanId); S.profile.verified = true; save(); render(); toast(S.myNum); }
-        else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0]; const code = issueUnique88(pl.id); const voucherCode = `SND-${String(pl.prefix).slice(0,2)}-${Math.floor(1000+Math.random()*8999)}`; S.lastIssuedCard = { voucherCode, sanadNumber: code }; S.redeemInput = voucherCode; save(); render(); }
-        else if (act === "redeem-card") { const code = valid88(S.lastIssuedCard?.sanadNumber) ? S.lastIssuedCard.sanadNumber : issueUnique88(S.selectedPlanId); S.myNum = code; if (!S.myNumbers.some(x => x.code === code)) S.myNumbers.unshift({ code, planId: S.selectedPlanId }); save(); render(); toast(code); }
-        else if (act === "send-ticket") { const msg = (S.ticketDraft||"").trim(); if (!msg) return; apiPost("/api/support/ticket", { from: S.myNum || "guest", message: msg }, true); S.ticketDraft = ""; save(); render(); toast("✓"); }
+        else if (act === "req-otp") { const otp = String(Math.floor(100000 + Math.random() * 900000)); S.profile.otpSent = otp; S.profile.otpInput = otp; save(); render(); toast(otp); }
+        else if (act === "verify-otp") { if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId)); S.profile.verified = true; save(); render(); toast(S.myNum); }
+        else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0]; const code = issueUnique88(pl.id); const voucherCode = `SND-${String(pl.prefix).slice(0,2)}-${Math.floor(1000+Math.random()*8999)}`; S.lastIssuedCard = { voucherCode, sanadNumber: code, holderName: S.cardForm.fullName || "Sanad" }; S.redeemInput = voucherCode; save(); render(); toast(voucherCode); }
+        else if (act === "redeem-card") { const code = valid88(S.lastIssuedCard?.sanadNumber) ? S.lastIssuedCard.sanadNumber : issueUnique88(S.selectedPlanId); registerOwnedNumber(code, S.selectedPlanId); save(); render(); toast(code); }
+        else if (act === "copy-voucher") { const vc = S.lastIssuedCard?.voucherCode; if (vc && navigator.clipboard) navigator.clipboard.writeText(vc).then(() => toast(vc)); }
+        else if (act === "copy-otp") { const oc = S.profile.otpSent || S.profile.otpInput; if (oc && navigator.clipboard) navigator.clipboard.writeText(oc).then(() => toast(oc)); }
+        else if (act === "send-ticket") { const msg = (S.ticketDraft||"").trim(); if (!msg) return toast(tr("ticketPh")); apiPost("/api/support/ticket", { from: S.myNum || "guest", message: msg }, true); S.ticketDraft = ""; save(); render(); toast("✓"); }
         else if (act === "ask-reset") askConfirm("إعادة ضبط المصنع", "سيتم حذف البيانات المحلية.", () => { localStorage.removeItem(STORE_KEY); location.reload(); });
         else if (act === "confirm-cancel") closeConfirm(false);
         else if (act === "confirm-ok") closeConfirm(true);
@@ -1279,13 +1375,13 @@
           speechRec.onresult = (ev) => { S.aiDraft = (S.aiDraft ? S.aiDraft + " " : "") + (ev.results?.[0]?.[0]?.transcript || ""); S.aiListening = false; render(); };
           speechRec.onerror = speechRec.onend = () => { S.aiListening = false; render(); }; speechRec.start();
         }
-        else if (act === "ai-speak-out") { const last = [...S.aiMsgs].reverse().find(m => m.role === "assistant"); if (last && "speechSynthesis" in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(last.text)); }
-        else if (act === "ai-send") { const q = (S.aiDraft||"").trim(); if (!q) return; S.aiMsgs.push({ role: "user", text: q }, { role: "assistant", text: `• ${q}` }); S.aiDraft = ""; save(); render(); apiPost("/api/ai/chat", { prompt: q }).then(r => { if (r?.reply) { S.aiMsgs[S.aiMsgs.length-1].text = r.reply; save(); render(); } }); }
+        else if (act === "ai-speak-out") { const last = [...S.aiMsgs].reverse().find(m => m.role === "assistant"); if (last && "speechSynthesis" in window) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(last.text); u.lang = S.language === "ar" ? "ar-SA" : S.language; window.speechSynthesis.speak(u); } }
+        else if (act === "ai-send") { const q = (S.aiDraft||"").trim(); if (!q) return; S.aiMsgs.push({ role: "user", text: q }, { role: "assistant", text: `• ${q}` }); S.aiDraft = ""; save(); render(); apiPost("/api/ai/chat", { prompt: q, mode: S.profile.securityMode }).then(r => { if (r?.reply) { S.aiMsgs[S.aiMsgs.length-1].text = r.reply; save(); render(); } }); }
         else if (act === "radio-play") startRadioLive();
         else if (act === "radio-stop") stopRadioLive();
         else if (act === "apply-update") { if (swRegistration?.waiting) swRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); document.getElementById("updateBanner")?.classList.remove("show"); location.reload(); }
-        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) S.replyTo = { id: m.id, text: m.text || "مرفق", from: m.from }; closeMsgSheet(); render(); }
-        else if (act === "msg-sheet-copy") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m?.text && navigator.clipboard) navigator.clipboard.writeText(m.text); closeMsgSheet(); }
+        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) S.replyTo = { id: m.id, text: m.text || m.mediaName || "مرفق", from: m.from }; closeMsgSheet(); render(); }
+        else if (act === "msg-sheet-copy") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m?.text && navigator.clipboard) navigator.clipboard.writeText(m.text).then(() => toast("تم النسخ")); closeMsgSheet(); }
         else if (act === "msg-sheet-delete") { S.messages = S.messages.filter(m => m.id !== S.selectedMsgId); closeMsgSheet(); save(); render(); }
       });
 
@@ -1339,7 +1435,11 @@
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState !== "visible") {
           if (S.priv.blurLeave) document.body.classList.add("privacy-blur");
-          if (S.priv.autoLockLeave && S.pinCode) { S.unlockedPeers = {}; document.getElementById("lockScreen").classList.add("active"); }
+          document.getElementById("attachSheet").classList.remove("open");
+          closeMsgSheet();
+          S.dialPopOpen = false;
+          if (S.pinCode || S.priv.autoLockLeave) S.unlockedPeers = {};
+          if (S.priv.autoLockLeave && S.pinCode) document.getElementById("lockScreen").classList.add("active");
           save();
         } else document.body.classList.remove("privacy-blur");
       });

@@ -21,9 +21,9 @@
       --accent-glow: rgba(229, 198, 155, 0.34);
       --accent-soft: rgba(214, 174, 122, 0.15);
       --ok: #27b376;
+      --danger: #d94b4b;
       --wa-out: #005c4b;
       --wa-in: #202c33;
-      --danger: #d94b4b;
       --bubble-meta: rgba(236, 231, 223, 0.68);
       --font: "Cairo", system-ui, -apple-system, sans-serif;
       --dock-h: 82px;
@@ -238,7 +238,6 @@
     .search-in { max-width: 900px; margin: 0 auto; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 0 12px; }
     .search-in input { flex: 1; background: transparent; border: none; color: var(--text); padding: 8px 4px; outline: none; font-family: var(--font); }
 
-    /* مستطيل الكتابة الممتد للأعلى مثل الذكاء الصناعي */
     .composer {
       position: fixed; left: 0; right: 0;
       bottom: calc(var(--dock-h) + 10px + env(safe-area-inset-bottom, 0px) + var(--kb-offset));
@@ -511,8 +510,8 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v91";
-      const LEGACY_KEYS = ["sanad_global_unified_v90","sanad_global_unified_v89","sanad_global_unified_v88","sanad_global_unified_v86"];
+      const STORE_KEY = "sanad_global_unified_v91_full";
+      const LEGACY_KEYS = ["sanad_global_unified_v91","sanad_global_unified_v90","sanad_global_unified_v89","sanad_global_unified_v88","sanad_global_unified_v86"];
       const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
       const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
       const MAX_NUMBERS = 10;
@@ -686,7 +685,6 @@
         el.style.height = "auto";
         el.style.height = Math.min(180, Math.max(36, el.scrollHeight)) + "px";
       }
-
       function toast(msg) {
         const el = document.getElementById("toast");
         el.textContent = msg; el.style.display = "block";
@@ -700,29 +698,81 @@
       function syncAppBadge() {
         const total = getTotalUnread();
         document.title = total > 0 ? `(${total}) Sanad` : "Sanad | سَنَد العالمي";
+        if (navigator.setAppBadge) {
+          if (total > 0) navigator.setAppBadge(total).catch(() => {});
+          else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {});
+        }
       }
 
-      function save() {
-        try { localStorage.setItem(STORE_KEY, JSON.stringify({
+      function openIdb() {
+        return new Promise((resolve) => {
+          if (!("indexedDB" in window)) return resolve(null);
+          try {
+            const req = indexedDB.open("sanad_vault_db", 1);
+            req.onupgradeneeded = () => { req.result.createObjectStore("state"); };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+      }
+      async function saveIdbSnapshot(payload) {
+        const db = await openIdb(); if (!db) return;
+        try { db.transaction("state", "readwrite").objectStore("state").put(payload, "snapshot"); } catch (_) {}
+      }
+      async function loadIdbSnapshot() {
+        const db = await openIdb(); if (!db) return null;
+        return new Promise((resolve) => {
+          try {
+            const req = db.transaction("state", "readonly").objectStore("state").get("snapshot");
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+      }
+
+      function buildSnapshot() {
+        return {
           myNum: S.myNum, myNumbers: S.myNumbers, issuedRegistry: S.issuedRegistry, plan: S.plan, selectedPlanId: S.selectedPlanId,
           cardForm: S.cardForm, lastIssuedCard: S.lastIssuedCard, presenceMode: S.presenceMode, pinCode: S.pinCode,
           lockedPeers: S.lockedPeers, theme: S.theme, fontSize: S.fontSize, language: S.language, profile: S.profile,
           priv: S.priv, notif: S.notif, lowBw: S.lowBw, disappearByPeer: S.disappearByPeer, unreadByPeer: S.unreadByPeer,
           contacts: S.contacts, groups: S.groups, rooms: S.rooms, messages: S.messages.slice(-300), callLogs: S.callLogs.slice(-80),
           pendingQueue: S.pendingQueue.slice(-100), aiMsgs: S.aiMsgs.slice(-50)
-        })); } catch (_) {}
+        };
       }
-      function load() {
+      function save() {
+        const snap = buildSnapshot();
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(snap)); } catch (_) {}
+        saveIdbSnapshot(snap);
+      }
+      async function load() {
         try {
           let raw = localStorage.getItem(STORE_KEY);
           if (!raw) for (const k of LEGACY_KEYS) { const v = localStorage.getItem(k); if (v) { raw = v; break; } }
-          if (raw) { const d = JSON.parse(raw); Object.assign(S, d); }
+          let d = raw ? JSON.parse(raw) : null;
+          if (!d) d = await loadIdbSnapshot();
+          if (d) Object.assign(S, d);
         } catch (_) {}
+        if (S.myNum && !S.myNumbers.length) S.myNumbers.push({ code: S.myNum, planId: S.selectedPlanId || "vip10", label: planText(S.selectedPlanId || "vip10").title, price: "$10" });
         if (!S.dial) S.dial = "88";
         document.body.classList.toggle("light", S.theme === "light");
         document.body.classList.toggle("no-copy", !!S.priv.noCopy);
         document.documentElement.style.setProperty("--fs", (S.fontSize || 15) + "px");
         if (S.pinCode) document.getElementById("lockScreen").classList.add("active");
+        syncAppBadge();
+      }
+
+      function issueUnique88(planId = "vip10") {
+        const pl = PLANS.find(x => x.id === planId) || PLANS[0];
+        const used = new Set(S.issuedRegistry || []);
+        let code = "", guard = 0;
+        do {
+          code = pl.prefix + String(Math.floor(100000 + Math.random() * 899999));
+          guard++;
+        } while (used.has(code) && guard < 200);
+        if (used.has(code)) code = pl.prefix + String(Date.now()).slice(-6);
+        S.issuedRegistry.push(code);
+        return code;
       }
 
       async function apiGet(p) { for (const b of API_BASES) { try { const r = await fetch(b + p); if (r.ok) return await r.json(); } catch (_) {} } return null; }
@@ -733,18 +783,67 @@
       }
       function sendWs(p) { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(p)); } catch (_) {} } }
 
+      async function ensureEcdhKeys() {
+        if (ecdhKeyPair || !window.crypto?.subtle) return ecdhKeyPair;
+        try { ecdhKeyPair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]); } catch (_) { ecdhKeyPair = null; }
+        return ecdhKeyPair;
+      }
+      async function exportPublicJwk() {
+        const kp = await ensureEcdhKeys();
+        if (!kp) return null;
+        try { return await crypto.subtle.exportKey("jwk", kp.publicKey); } catch (_) { return null; }
+      }
+      async function deriveAesKey(peer, peerJwk) {
+        const kp = await ensureEcdhKeys();
+        if (!kp || !peerJwk || !window.crypto?.subtle) return null;
+        try {
+          const pub = await crypto.subtle.importKey("jwk", peerJwk, { name: "ECDH", namedCurve: "P-256" }, false, []);
+          const aes = await crypto.subtle.deriveKey({ name: "ECDH", public: pub }, kp.privateKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+          peerSharedKeys.set(peer, aes);
+          return aes;
+        } catch (_) { return null; }
+      }
+      async function encryptTextForPeer(peer, plainText) {
+        const key = peerSharedKeys.get(peer);
+        if (!key || !plainText || !window.crypto?.subtle) return null;
+        try {
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const buf = new TextEncoder().encode(plainText);
+          const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, buf);
+          return { iv: Array.from(iv).map(b => b.toString(16).padStart(2, "0")).join(""), ct: btoa(String.fromCharCode(...new Uint8Array(ct))) };
+        } catch (_) { return null; }
+      }
+      async function decryptCipherForPeer(peer, enc) {
+        const key = peerSharedKeys.get(peer);
+        if (!key || !enc?.iv || !enc?.ct || !window.crypto?.subtle) return null;
+        try {
+          const iv = new Uint8Array(enc.iv.match(/.{1,2}/g).map(h => parseInt(h, 16)));
+          const bin = atob(enc.ct);
+          const buf = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+          const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, buf);
+          return new TextDecoder().decode(pt);
+        } catch (_) { return null; }
+      }
+
       function initWs() {
         try {
           const proto = location.protocol === "https:" ? "wss:" : "ws:";
           const url = location.hostname ? `${proto}//${location.host}/ws` : "wss://my-server-t0s5.onrender.com/ws";
           ws = new WebSocket(url);
-          ws.onopen = () => { S.wsOn = true; reconnectDelay = 1500; renderHdr(); sendWs({ type: "register_sanad", sanadId: clean(S.myNum), presence: S.presenceMode }); };
+          ws.onopen = async () => {
+            S.wsOn = true; reconnectDelay = 1500; renderHdr();
+            const pubKey = await exportPublicJwk();
+            sendWs({ type: "register_sanad", sanadId: clean(S.myNum), presence: S.presenceMode, pubKey });
+          };
           ws.onclose = () => { S.wsOn = false; renderHdr(); setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(12000, reconnectDelay * 1.4); };
-          ws.onmessage = (ev) => {
+          ws.onmessage = async (ev) => {
             const p = JSON.parse(ev.data || "null"); if (!p) return;
-            if (p.type === "new_message" && p.message?.id && !S.messages.some(m => m.id === p.message.id)) {
+            if (p.type === "key_exchange" && p.from && p.pubKey) await deriveAesKey(normPeer(p.from), p.pubKey);
+            else if (p.type === "new_message" && p.message?.id && !S.messages.some(m => m.id === p.message.id)) {
               const m = p.message, sender = normPeer(m.from);
               if (getContact(sender)?.blocked) return;
+              if (m.enc && peerSharedKeys.has(sender)) { const dec = await decryptCipherForPeer(sender, m.enc); if (dec !== null) { m.text = dec; m.encrypted = true; } }
               S.messages.push(m);
               if (!(S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === sender)) {
                 S.unreadByPeer[sender] = Number(S.unreadByPeer[sender] || 0) + 1;
@@ -872,21 +971,29 @@
       async function sendPayload({ text = "", audioUrl = "", audioDur = "", mediaName = "", mediaUrl = "", mediaType = "", kind = "text", folderEntries = [] }) {
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; render(); return toast(tr("pendingOtp")); }
         const to = normPeer(S.peerNum || ""); if (!to) return;
+        const isDirect = !to.startsWith("grp-") && !to.startsWith("chn-") && !to.startsWith("ROOM-");
+        let enc = null;
+        if (S.priv.e2eMessages && S.e2eNext && isDirect && text) {
+          const pubKey = await exportPublicJwk();
+          if (pubKey) sendWs({ type: "key_exchange", from: clean(S.myNum), to, pubKey });
+          enc = await encryptTextForPeer(to, text);
+        }
         const ttl = Number(S.disappearByPeer[to] || 0);
         const replySnap = S.replyTo ? { id: S.replyTo.id, text: S.replyTo.text, from: S.replyTo.from } : null;
         S.replyTo = null;
         const msg = {
           id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-          threadId: to, from: clean(S.myNum), to, kind, text, replyTo: replySnap,
+          threadId: to, from: clean(S.myNum), to, kind,
+          text: enc ? "" : text, enc, encrypted: !!enc, replyTo: replySnap,
           audioUrl, audioDur, mediaName, mediaUrl, mediaType, folderEntries,
           viewOnce: !!S.viewOnceNext, openedOnce: false, silent: !!S.silentDispatch, status: "⏳",
           ttlSec: ttl, expiresAt: ttl > 0 ? Date.now() + ttl * 1000 : 0, time: nowTime()
         };
         S.viewOnceNext = false;
-        S.messages.push(msg); save(); render();
+        S.messages.push({ ...msg, text }); save(); render();
         sendWs({ type: "new_message", message: msg });
         const res = await apiPost("/api/messages/send", msg, true);
-        if (res?.ok) { msg.status = res.delivered ? "✓✓" : "✓"; save(); render(); }
+        if (res?.ok) { const m = S.messages.find(x => x.id === msg.id); if (m) m.status = res.delivered ? "✓✓" : "✓"; save(); render(); }
       }
 
       function stopVoiceRecorder() { clearInterval(recTimer); if (vadFrame) cancelAnimationFrame(vadFrame); if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (_) {} } }
@@ -929,10 +1036,66 @@
         a.play().then(() => render()).catch(() => { activeAudioPlayer = null; activeAudioId = ""; render(); });
       }
 
+      function renderCardsGenerator() {
+        const selected = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0];
+        const c = S.lastIssuedCard, cf = S.cardForm;
+        return `<div class="card"><div class="pad">
+          <div class="row" style="justify-content:space-between;"><strong>${tr("genCard")}</strong><span class="pill">${esc(selected.price)}</span></div>
+          <input class="inp" data-bind="cardForm.fullName" placeholder="${esc(tr("fullNamePh"))}" value="${esc(cf.fullName)}" />
+          <div class="grid2 stack-sm">
+            <input class="inp" data-bind="cardForm.country" placeholder="${esc(tr("countryPh"))}" value="${esc(cf.country)}" />
+            <input class="inp" data-bind="cardForm.contact" placeholder="${esc(tr("contactPh"))}" value="${esc(cf.contact)}" />
+          </div>
+          <div class="plan-grid">${PLANS.map(pl => {
+            const pt = planText(pl.id);
+            return `<div class="plan-card ${S.selectedPlanId === pl.id ? "selected" : ""}" data-select-plan="${pl.id}"><div class="row" style="justify-content:space-between;"><strong>${esc(pt.title)}</strong><span class="pill">${pl.price}</span></div><div class="muted">${esc(pt.desc)}</div></div>`;
+          }).join("")}</div>
+          <button type="button" class="btn pri" data-action="issue-card">${tr("genCard")} (${selected.price})</button>
+          ${c ? `<div class="voucher-box"><div class="row" style="justify-content:space-between;"><strong>${esc(c.holderName || "")}</strong><button type="button" class="btn sec mini" data-action="copy-voucher">${tr("copyCode")}</button></div><div class="voucher-code ltr">${esc(c.voucherCode)}</div><div class="muted ltr">${esc(c.sanadNumber)}</div></div>` : ""}
+          <div class="row"><input class="inp ltr" data-bind="redeemInput" placeholder="SND-8888-XXXX" value="${esc(S.redeemInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="redeem-card">${tr("redeemCard")}</button></div>
+        </div></div>`;
+      }
+
+      function renderAccount() {
+        const p = S.profile;
+        return `<div class="card"><div class="pad">
+          <div class="row" style="justify-content:space-between;"><strong>${tr("myNumbers")} (${S.myNumbers.length}/${MAX_NUMBERS})</strong><span class="pill ${p.verified?"ok":""}">${p.verified?tr("verified"):tr("pendingOtp")}</span></div>
+          ${S.myNumbers.length ? `<div class="num-strip">${S.myNumbers.map(n => `<button type="button" class="num-chip ltr ${n.code===S.myNum?"active":""}" data-switch-num="${esc(n.code)}">${esc(n.code)}</button>`).join("")}</div>` : `<div class="muted">—</div>`}
+          <span class="step-badge">${tr("step1")}</span>
+          <input class="inp" data-bind="profile.fullName" placeholder="${esc(tr("fullNamePh"))}" value="${esc(p.fullName)}" />
+          <div class="grid2 stack-sm">
+            <input class="inp" data-bind="profile.country" placeholder="${esc(tr("countryPh"))}" value="${esc(p.country)}" />
+            <input class="inp ltr" data-bind="profile.email" placeholder="${esc(tr("emailPh"))}" value="${esc(p.email)}" />
+          </div>
+          <button type="button" class="btn pri" data-action="req-otp">${tr("reqOtp")}</button>
+          ${p.otpSent ? `<div class="otp-box"><div class="otp-code-big ltr">${esc(p.otpSent)}</div></div>` : ""}
+          <div class="row"><input class="inp ltr" data-bind="profile.otpInput" placeholder="OTP" value="${esc(p.otpInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="verify-otp">${tr("confirmOtp")}</button></div>
+        </div></div>`;
+      }
+
+      function renderSettingsTree() {
+        const b = S.setBranch;
+        if (b !== "root") {
+          const back = `<div class="row"><button type="button" class="btn sec mini" data-branch="root">${tr("backIndex")}</button></div>`;
+          if (b === "account") return back + renderAccount();
+          if (b === "cards") return back + renderCardsGenerator();
+          if (b === "support") return back + `<div class="card"><div class="pad"><strong>${tr("supportTitle")}</strong><button type="button" class="btn pri" data-open-chat="${SUPPORT_CODE}">${tr("chatSupport")}</button></div></div>`;
+          if (b === "faq") return back + `<div class="card"><div class="pad"><div class="faq-item"><strong>${tr("faq1q")}</strong><div class="muted">${tr("faq1a")}</div></div><div class="faq-item"><strong>${tr("faq2q")}</strong><div class="muted">${tr("faq2a")}</div></div><div class="faq-item"><strong>${tr("faq3q")}</strong><div class="muted">${tr("faq3a")}</div></div></div></div>`;
+          if (b === "appearance") return back + `<div class="card"><div class="pad"><select data-bind="language">${LANGUAGES.map(l => `<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select><button type="button" class="btn sec" data-action="toggle-theme">☀ / 🌙</button></div></div>`;
+          return back + `<div class="card"><div class="pad"><button type="button" class="btn danger" data-action="ask-reset">Reset</button></div></div>`;
+        }
+        const groups = [
+          { title: tr("grpIdentity"), items: [["account", tr("account"), `${S.myNumbers.length}/${MAX_NUMBERS}`],["cards", tr("cards"), "$1–$10"]] },
+          { title: tr("grpSecurity"), items: [["privacy", tr("privacy"), S.priv.e2eMessages?"E2EE":"OFF"],["notifications", tr("notifications"), S.notif.sound?"●":"○"],["chats", tr("ttl"), "TTL"]] },
+          { title: tr("grpSystem"), items: [["appearance", tr("appearance"), S.language.toUpperCase()],["storage", tr("storage"), `${S.messages.length}`]] },
+          { title: tr("grpSupport"), items: [["support", tr("support"), SUPPORT_CODE],["faq", tr("faq"), "3"]] }
+        ];
+        return groups.map(g => `<div class="section-title">${g.title}</div><div class="card">${g.items.map(([id,t,s]) => `<div class="row-item" data-branch="${id}"><strong>${t}</strong><span class="chev-badge"><span>${s}</span><span class="chev-dot">‹</span></span></div>`).join("")}</div>`).join("");
+      }
+
       function renderMessageBubble(m) {
         const isOut = clean(m.from) === clean(S.myNum);
-        const src = safeUrl(m.mediaUrl);
-        const audSrc = safeUrl(m.audioUrl);
+        const src = safeUrl(m.mediaUrl), audSrc = safeUrl(m.audioUrl);
         let bodyHtml = "";
         if (m.kind === "call_event") {
           bodyHtml = `<div class="call-card"><div class="call-card-top"><div class="call-card-ico">${m.callKind==="video"?"📹":"📞"}</div><div><strong style="font-size:13.5px;">${esc(m.text||"مكالمة صوتية")}</strong><div class="muted">${esc(m.time||"")}</div></div></div><button type="button" class="call-card-btn" data-action="toggle-voice">${tr("recordVoiceNote")}</button></div>`;
@@ -944,7 +1107,7 @@
           const isImg = src && String(m.mediaType||"").startsWith("image/");
           const isVid = src && String(m.mediaType||"").startsWith("video/");
           const replyHtml = m.replyTo ? `<div class="reply-quote">${esc(m.replyTo.text||"")}</div>` : "";
-          const textHtml = m.text ? `<span class="bubble-text">${esc(m.text)}</span>` : "";
+          const textHtml = m.text ? `<span class="bubble-text">${m.encrypted?"🔒 ":""}${esc(m.text)}</span>` : "";
           const imgHtml = isImg ? `<img class="media-img" src="${esc(src)}" alt="" loading="lazy" />` : "";
           const vidHtml = isVid ? `<video class="media-vid" src="${esc(src)}" controls playsinline></video>` : "";
           const fileHtml = (src && !isImg && !isVid) ? `<a class="file-link" href="${esc(src)}" download="${esc(m.mediaName||"file")}">📎 ${esc(m.mediaName||"file")}</a>` : "";
@@ -958,7 +1121,7 @@
         const hr = document.getElementById("hdrRight");
         if (S.tab === "chats" && S.chatView === "thread") {
           document.getElementById("hdrTitle").textContent = contactName(S.peerNum);
-          document.getElementById("hdrSub").textContent = `${S.peerNum} · E2EE`;
+          document.getElementById("hdrSub").textContent = `${S.peerNum} · ${S.priv.e2eMessages?"E2EE":""}`;
           hr.innerHTML = `<div class="wa-call-pill"><button type="button" data-action="call-audio">${SVG_PHONE}</button><button type="button" data-action="call-video">${SVG_VIDEO}</button></div><button type="button" class="btn sec mini" data-action="back-chats">‹</button>`;
         } else {
           document.getElementById("hdrTitle").textContent = "Sanad";
@@ -975,7 +1138,7 @@
       }
 
       function render() {
-        renderHdr(); renderDock();
+        renderHdr(); renderDock(); syncRecUi();
         const peer = normPeer(S.peerNum || "");
         const showComposer = (S.tab === "chats" && S.chatView === "thread");
         const showSearch = ((S.tab === "chats" && S.chatView === "list") || S.tab === "contacts");
@@ -988,17 +1151,7 @@
         const view = document.getElementById("view");
         const q = (S.search || "").trim().toLowerCase();
 
-        if (S.tab === "settings") {
-          view.innerHTML = `<div class="card"><div class="pad">
-            <strong>${tr("accountData")}</strong>
-            <div class="muted">${S.myNum ? `الرقم النشط: ${S.myNum}` : tr("pendingOtp")}</div>
-            <input class="inp" data-bind="profile.fullName" placeholder="${esc(tr("fullNamePh"))}" value="${esc(S.profile.fullName)}" />
-            <input class="inp ltr" data-bind="profile.email" placeholder="${esc(tr("emailPh"))}" value="${esc(S.profile.email)}" />
-            <button type="button" class="btn pri" data-action="quick-activate">${tr("confirmOtp")}</button>
-          </div></div>`;
-          return;
-        }
-
+        if (S.tab === "settings") { view.innerHTML = renderSettingsTree(); return; }
         if (S.tab === "chats" && S.chatView === "thread") {
           const me = clean(S.myNum), isGroup = peer.startsWith("grp-") || peer.startsWith("chn-") || peer.startsWith("ROOM-");
           const list = S.messages.filter(m => isGroup ? (m.to === peer || m.threadId === peer) : ((clean(m.from) === me && clean(m.to) === peer) || (clean(m.from) === peer && clean(m.to) === me)));
@@ -1007,48 +1160,44 @@
           const box = document.getElementById("chatBox"); if (box) box.scrollTop = box.scrollHeight;
           return;
         }
-
         if (S.tab === "chats") {
           const rows = S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q))
             .map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc(c.name[0]||"S")}</span><div><strong>${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><div class="row">${Number(S.unreadByPeer[c.code]||0)>0?`<span class="pill live">${S.unreadByPeer[c.code]}</span>`:""}<span class="chev-dot">‹</span></div></div>`).join("");
           view.innerHTML = `<div class="card">${rows}</div>`;
           return;
         }
-
         if (S.tab === "contacts") {
           view.innerHTML = `<div class="card">${S.contacts.map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc(c.name[0]||"S")}</span><div><strong>${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><div class="wa-call-pill"><button type="button" data-call-peer="${esc(c.code)}">${SVG_PHONE}</button></div></div>`).join("")}</div>`;
           return;
         }
-
         if (S.tab === "calls") {
-          view.innerHTML = `<div class="card"><div class="pad">
-            <div class="row"><input class="inp ltr" data-bind="dial" placeholder="88..." value="${esc(S.dial)}" style="flex:1;" /><button type="button" class="btn sec" data-action="toggle-dial-pop">⌨</button></div>
-            <div class="grid2"><button type="button" class="btn ok" data-action="call-audio">${SVG_PHONE} اتصال صوتي</button><button type="button" class="btn pri" data-action="call-video">${SVG_VIDEO} مكالمة فيديو</button></div>
-          </div></div>`;
+          view.innerHTML = `<div class="card"><div class="pad"><div class="row"><input class="inp ltr" data-bind="dial" placeholder="88..." value="${esc(S.dial)}" style="flex:1;" /><button type="button" class="btn sec" data-action="toggle-dial-pop">⌨</button></div><div class="grid2"><button type="button" class="btn ok" data-action="call-audio">${SVG_PHONE} اتصال صوتي</button><button type="button" class="btn pri" data-action="call-video">${SVG_VIDEO} مكالمة فيديو</button></div></div></div>`;
           return;
         }
-
         if (S.tab === "radio") {
           view.innerHTML = `<div class="radio-live-box"><div class="row" style="justify-content:space-between;"><strong>${tr("radioTitle")}</strong><span class="pill ${S.radio.playing?"live":"ok"}">${S.radio.playing?"● LIVE":"READY"}</span></div><div class="radio-controls"><button type="button" class="btn ok radio-btn-live" data-action="radio-play">${tr("playLive")}</button><button type="button" class="btn danger radio-btn-live" data-action="radio-stop">${tr("stopLive")}</button></div></div>`;
           return;
         }
-
         view.innerHTML = `<div class="card"><div class="pad"><strong>${tr("ai")}</strong><div class="chat-box" style="min-height:180px;">${S.aiMsgs.map(m => `<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble"><span class="bubble-text">${esc(m.text)}</span></div></div>`).join("")}</div><div class="row"><input class="inp" data-bind="aiDraft" placeholder="..." value="${esc(S.aiDraft)}" style="flex:1;" /><button type="button" class="btn pri" data-action="ai-send">${tr("send")}</button></div></div></div>`;
       }
 
       document.addEventListener("click", (e) => {
-        const t = e.target.closest("[data-tab],[data-open-chat],[data-action],[data-call-peer],[data-play-vn],[data-reply-msg],[data-del-msg],[data-pick]");
+        const t = e.target.closest("[data-tab],[data-branch],[data-open-chat],[data-action],[data-call-peer],[data-play-vn],[data-reply-msg],[data-del-msg],[data-pick],[data-select-plan],[data-switch-num],[data-flag]");
         if (!t) return;
         if (t.dataset.tab) { S.tab = t.dataset.tab; S.chatView = "list"; render(); return; }
+        if (t.dataset.branch) { S.tab = "settings"; S.setBranch = t.dataset.branch; render(); return; }
         if (t.dataset.openChat) { S.peerNum = t.dataset.openChat; S.tab = "chats"; S.chatView = "thread"; delete S.unreadByPeer[S.peerNum]; syncAppBadge(); save(); render(); return; }
         if (t.dataset.playVn) { e.stopPropagation(); toggleVoicePlayback(t.dataset.playVn, t.dataset.vnUrl); return; }
         if (t.dataset.callPeer) { e.stopPropagation(); startCall("audio", t.dataset.callPeer, "personal"); return; }
         if (t.dataset.replyMsg) { const m = S.messages.find(x => x.id === t.dataset.replyMsg); if (m) { S.replyTo = { id: m.id, text: m.text || "رسالة صوتية", from: m.from }; render(); } return; }
         if (t.dataset.delMsg) { S.messages = S.messages.filter(m => m.id !== t.dataset.delMsg); save(); render(); return; }
+        if (t.dataset.selectPlan) { S.selectedPlanId = t.dataset.selectPlan; save(); render(); return; }
+        if (t.dataset.switchNum) { S.myNum = t.dataset.switchNum; save(); render(); return; }
+        if (t.dataset.flag) { const k = t.dataset.flag; S[k] = !S[k]; document.getElementById("e2eSw")?.classList.toggle("on", !!S.e2eNext); document.getElementById("voSw")?.classList.toggle("on", !!S.viewOnceNext); document.getElementById("silSw")?.classList.toggle("on", !!S.silentDispatch); save(); return; }
         if (t.dataset.pick) { document.getElementById("attachSheet").classList.remove("open"); const inp = document.getElementById("fileInp"); inp.value = ""; inp.click(); return; }
         const act = t.dataset.action;
         if (act === "back-chats") { S.chatView = "list"; render(); }
-        else if (act === "go-account") { S.tab = "settings"; render(); }
+        else if (act === "go-account") { S.tab = "settings"; S.setBranch = "account"; render(); }
         else if (act === "toggle-theme") { S.theme = S.theme === "dark" ? "light" : "dark"; document.body.classList.toggle("light", S.theme === "light"); save(); render(); }
         else if (act === "toggle-drive") document.getElementById("driveScreen").classList.toggle("active");
         else if (act === "lock-now") document.getElementById("lockScreen").classList.add("active");
@@ -1067,7 +1216,12 @@
         else if (act === "flip-camera") toast("تبديل الكاميرا");
         else if (act === "toggle-voice") toggleVoice();
         else if (act === "send-msg") { const inp = document.getElementById("msgInp"); const text = (inp?.value||"").trim(); if (!text) return; inp.value = ""; autoResizeTextarea(inp); sendPayload({ text }); }
-        else if (act === "quick-activate") { if (!S.myNum) S.myNum = "88882026"; S.profile.verified = true; save(); render(); toast(`تم تفعيل ${S.myNum}`); }
+        else if (act === "req-otp") { const otp = String(Math.floor(100000 + Math.random() * 900000)); S.profile.otpSent = otp; S.profile.otpInput = otp; save(); render(); toast(otp); }
+        else if (act === "verify-otp") { if (!S.myNum) S.myNum = issueUnique88(S.selectedPlanId); S.profile.verified = true; save(); render(); toast(S.myNum); }
+        else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0]; const code = issueUnique88(pl.id); const voucherCode = `SND-${pl.prefix}-${Math.floor(1000 + Math.random() * 8999)}`; S.lastIssuedCard = { voucherCode, sanadNumber: code, holderName: S.cardForm.fullName || "Sanad" }; S.redeemInput = voucherCode; save(); render(); toast(voucherCode); }
+        else if (act === "redeem-card") { const code = S.lastIssuedCard?.sanadNumber || issueUnique88(S.selectedPlanId); S.myNum = code; if (!S.myNumbers.some(x => x.code === code)) S.myNumbers.unshift({ code, planId: S.selectedPlanId, label: planText(S.selectedPlanId).title, price: "$10" }); save(); render(); toast(code); }
+        else if (act === "copy-voucher") { const vc = S.lastIssuedCard?.voucherCode; if (vc && navigator.clipboard) navigator.clipboard.writeText(vc).then(() => toast(vc)); }
+        else if (act === "ask-reset") { localStorage.removeItem(STORE_KEY); location.reload(); }
         else if (act === "ai-send") { const q = (S.aiDraft||"").trim(); if (!q) return; S.aiMsgs.push({ role: "user", text: q }, { role: "assistant", text: `• ${q}` }); S.aiDraft = ""; save(); render(); }
         else if (act === "radio-play") { const a = document.getElementById("radioAudio"); a.src = "/api/radio/stream/sanad"; a.play().then(() => { S.radio.playing = true; render(); }).catch(() => toast("تعذر تشغيل البث")); }
         else if (act === "radio-stop") { const a = document.getElementById("radioAudio"); a.pause(); S.radio.playing = false; render(); }
@@ -1076,7 +1230,9 @@
       document.addEventListener("input", (e) => {
         if (e.target?.id === "msgInp") autoResizeTextarea(e.target);
         const b = e.target?.dataset?.bind; if (!b) return;
+        if (b === "language") { S.language = e.target.value; document.documentElement.dir = LANGUAGES.find(x => x.code === S.language)?.dir || "rtl"; save(); render(); return; }
         if (b.startsWith("profile.")) S.profile[b.split(".")[1]] = e.target.value;
+        else if (b.startsWith("cardForm.")) S.cardForm[b.split(".")[1]] = e.target.value;
         else S[b] = e.target.value;
         save();
         if (b === "search") render();
@@ -1101,7 +1257,7 @@
         fr.readAsDataURL(f);
       };
 
-      load(); render(); initWs();
+      load().then(() => { render(); initWs(); });
     })();
   </script>
 </body>

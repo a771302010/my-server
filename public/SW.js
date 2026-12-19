@@ -1,6 +1,8 @@
 'use strict';
 
-const CACHE_NAME = 'sanad-ai-v23.0.0-bg';
+const CACHE_VERSION = 'v24.0.0';
+const CACHE_NAME = `sanad-ai-${CACHE_VERSION}-bg`;
+const FONT_CACHE_NAME = `sanad-fonts-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4500;
 
 const CORE_ASSETS = [
@@ -18,6 +20,7 @@ const CORE_ASSETS = [
   './icons/sanad-icon.svg',
   './icons/icon-32.png',
   './icons/icon-192.png',
+  './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './sanad-sync-api.js',
   './sanad-server-bridge.js',
@@ -29,6 +32,16 @@ const CORE_ASSETS = [
 
 const MEDIA_OR_STREAM_EXT_RE = /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u|m3u8|ts)$/i;
 const MANIFEST_OR_ICON_RE = /(manifest[^/]*\.json|manifest\.webmanifest|icon\.svg|icons\/.+\.(svg|png))$/i;
+
+function sanitizeNotificationUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return './';
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return './';
+  if (trimmed.startsWith('./') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+    return trimmed;
+  }
+  return './';
+}
 
 function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
   if (typeof AbortController === 'undefined') {
@@ -69,10 +82,10 @@ function isCacheableResponse(res) {
   return Boolean(contentType);
 }
 
-async function cachePutSafe(requestOrUrl, res) {
+async function cachePutSafe(requestOrUrl, res, cacheName = CACHE_NAME) {
   if (!isCacheableResponse(res)) return;
   try {
-    const cache = await caches.open(CACHE_NAME);
+    const cache = await caches.open(cacheName);
     await cache.put(requestOrUrl, res.clone());
   } catch (_) {}
 }
@@ -91,11 +104,12 @@ async function precacheCoreAssets(cache) {
   );
 }
 
-async function cleanupOldCaches(keepName = CACHE_NAME) {
+async function cleanupOldCaches() {
+  const keepSet = new Set([CACHE_NAME, FONT_CACHE_NAME]);
   const keys = await caches.keys();
   await Promise.all(
     keys
-      .filter((key) => key !== keepName)
+      .filter((key) => !keepSet.has(key))
       .map((key) => caches.delete(key))
   );
 }
@@ -111,6 +125,58 @@ async function notifyClients(payload) {
   } catch (_) {}
 }
 
+function buildNotificationOptions(payload = {}) {
+  const isCall = payload.kind === 'call';
+  const callKindLabel = payload.callKind === 'video' ? 'مكالمة فيديو' : 'مكالمة صوتية';
+  const senderLabel = payload.fromName || payload.from || 'منظومة سند';
+
+  const title = String(
+    payload.title ||
+      (isCall ? `${callKindLabel} — ${senderLabel}` : senderLabel)
+  );
+
+  const body = String(
+    payload.body ||
+      (isCall
+        ? payload.ring
+          ? 'رنين وارد... افتح التطبيق للرد'
+          : `${callKindLabel} من ${senderLabel}`
+        : 'وصلك تحديث جديد في منظومة سند')
+  );
+
+  const defaultUrl = payload.threadId
+    ? `./?thread=${encodeURIComponent(String(payload.threadId))}`
+    : './';
+
+  const options = {
+    body,
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: String(payload.tag || (isCall ? `sanad-call-${payload.from || 'peer'}` : `sanad-msg-${payload.threadId || 'peer'}`)),
+    renotify: true,
+    requireInteraction: Boolean(isCall && payload.ring),
+    data: {
+      url: sanitizeNotificationUrl(payload.url || defaultUrl),
+      kind: payload.kind || 'message',
+      callKind: payload.callKind || '',
+      callId: payload.callId || '',
+      from: payload.from || '',
+      threadId: payload.threadId || ''
+    }
+  };
+
+  if (isCall && payload.ring) {
+    options.actions = [
+      { action: 'accept', title: 'رد' },
+      { action: 'reject', title: 'رفض' }
+    ];
+  }
+
+  return options;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -123,12 +189,13 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    cleanupOldCaches(CACHE_NAME)
+    cleanupOldCaches()
       .then(() => self.clients.claim())
       .then(() =>
         notifyClients({
           type: 'SANAD_SW_UPDATED',
           cacheName: CACHE_NAME,
+          preserveClientData: true,
           fontStack: 'Cairo, IBM Plex Sans Arabic, Noto Sans Arabic'
         })
       )
@@ -153,28 +220,26 @@ self.addEventListener('message', (event) => {
     event.ports[0].postMessage({
       ok: true,
       cacheName: CACHE_NAME,
+      fontCacheName: FONT_CACHE_NAME,
+      preserveClientData: true,
       assetsCount: CORE_ASSETS.length
     });
     return;
   }
 
   if (type === 'CLEAR_OLD_CACHES') {
-    event.waitUntil(cleanupOldCaches(CACHE_NAME));
+    event.waitUntil(cleanupOldCaches());
     return;
   }
 
-  if (type === 'SANAD_PUSH_NOTIFICATION' && data.title) {
+  if (type === 'SANAD_PUSH_NOTIFICATION' && (data.title || data.body || data.from)) {
     event.waitUntil(
-      self.registration.showNotification(String(data.title), {
-        body: String(data.body || 'وصلك تحديث جديد في منظومة سند'),
-        icon: './icons/icon-192.png',
-        badge: './icons/icon-192.png',
-        dir: 'rtl',
-        lang: 'ar',
-        tag: String(data.tag || 'sanad-local'),
-        renotify: true,
-        data: { url: sanitizeNotificationUrl(data.url || './') }
-      }).catch(() => null)
+      self.registration
+        .showNotification(
+          String(data.title || data.fromName || data.from || 'منظومة سند'),
+          buildNotificationOptions(data)
+        )
+        .catch(() => null)
     );
   }
 });
@@ -231,7 +296,7 @@ async function matchFallbackPage(pathname) {
 function offlineFallbackResponse(isNavigation) {
   if (isNavigation) {
     return new Response(
-      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:"Cairo","IBM Plex Sans Arabic","Noto Sans Arabic",system-ui,-apple-system,"SF Pro Arabic",sans-serif;padding:20px;text-align:center;-webkit-font-smoothing:antialiased}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}h1{margin:0 0 10px;font-size:19px;font-weight:800;color:#d6ae7a}p{margin:0 0 16px;font-size:14.5px;color:#98a4b3;line-height:1.75}button{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-family:inherit;font-weight:800;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك متاحة. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
+      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:"Cairo","IBM Plex Sans Arabic","Noto Sans Arabic",system-ui,-apple-system,"SF Pro Arabic",sans-serif;padding:20px;text-align:center;-webkit-font-smoothing:antialiased}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}h1{margin:0 0 10px;font-size:19px;font-weight:800;color:#d6ae7a}p{margin:0 0 16px;font-size:14.5px;color:#98a4b3;line-height:1.75}button{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-family:inherit;font-weight:800;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك محفوظة ولم تتأثر. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
       {
         status: 503,
         statusText: 'Service Unavailable',
@@ -268,11 +333,11 @@ self.addEventListener('fetch', (event) => {
 
   if (isFontRequest(url)) {
     event.respondWith(
-      caches.match(req).then((cached) => {
+      caches.match(req, { cacheName: FONT_CACHE_NAME }).then((cached) => {
         const net = fetch(req)
           .then((res) => {
             if (res && res.status === 200) {
-              caches.open(CACHE_NAME).then((c) => c.put(req, res.clone())).catch(() => {});
+              caches.open(FONT_CACHE_NAME).then((c) => c.put(req, res.clone())).catch(() => {});
             }
             return res;
           })
@@ -287,6 +352,7 @@ self.addEventListener('fetch', (event) => {
 
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/uploads/') ||
     url.pathname.startsWith('/radio/') ||
     url.pathname.startsWith('/ws') ||
     url.pathname === '/health' ||
@@ -307,7 +373,7 @@ self.addEventListener('fetch', (event) => {
       matchCachedAsset(req, url).then((cached) => {
         const networkRefresh = fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
           .then((res) => {
-            cachePutSafe(req, res);
+            cachePutSafe(req, res, CACHE_NAME);
             return res;
           })
           .catch(() => null);
@@ -326,7 +392,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
       .then((res) => {
-        cachePutSafe(req, res);
+        cachePutSafe(req, res, CACHE_NAME);
         return res;
       })
       .catch(async () => {
@@ -344,7 +410,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  let data = {
+  let payload = {
     title: 'منظومة سند',
     body: 'وصلك تحديث جديد في منظومة سند',
     url: './'
@@ -354,48 +420,44 @@ self.addEventListener('push', (event) => {
     if (event.data) {
       const parsed = event.data.json();
       if (parsed && typeof parsed === 'object') {
-        data = Object.assign({}, data, parsed);
+        payload = Object.assign({}, payload, parsed);
       }
     }
   } catch (_) {
     try {
       const txt = event.data && typeof event.data.text === 'function' ? event.data.text() : '';
-      if (txt) data.body = txt;
+      if (txt) payload.body = txt;
     } catch (_) {}
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title || 'منظومة سند', {
-      body: data.body || 'وصلك تحديث جديد في منظومة سند',
-      icon: './icons/icon-192.png',
-      badge: './icons/icon-192.png',
-      dir: 'rtl',
-      lang: 'ar',
-      tag: data.tag || 'sanad-push',
-      renotify: true,
-      data: { url: sanitizeNotificationUrl(data.url || './') }
-    })
+    self.registration.showNotification(
+      String(payload.title || payload.fromName || payload.from || 'منظومة سند'),
+      buildNotificationOptions(payload)
+    )
   );
 });
 
-function sanitizeNotificationUrl(rawUrl) {
-  if (typeof rawUrl !== 'string') return './';
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return './';
-  if (trimmed.startsWith('./') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
-    return trimmed;
-  }
-  return './';
-}
-
 self.addEventListener('notificationclick', (event) => {
+  const action = event.action || '';
+  const notifData = (event.notification && event.notification.data) || {};
   event.notification.close();
-  const safeUrl = sanitizeNotificationUrl(
-    event && event.notification && event.notification.data && event.notification.data.url
-  );
+
+  const safeUrl = sanitizeNotificationUrl(notifData.url || './');
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
+    (async () => {
+      if (notifData.kind === 'call' && (action === 'accept' || action === 'reject')) {
+        await notifyClients({
+          type: 'SANAD_CALL_ACTION',
+          action,
+          callId: notifData.callId || '',
+          from: notifData.from || '',
+          callKind: notifData.callKind || 'audio'
+        });
+      }
+
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of clientList) {
         if (!client) continue;
         if ('focus' in client) {
@@ -410,6 +472,6 @@ self.addEventListener('notificationclick', (event) => {
         return self.clients.openWindow(safeUrl);
       }
       return null;
-    })
+    })()
   );
 });

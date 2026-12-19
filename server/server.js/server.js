@@ -14,6 +14,7 @@ const MAX_NUMBERS = 10;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024);
 const MAX_WS_BYTES = 512 * 1024;
 const MAX_STORED_MESSAGES = Number(process.env.MAX_STORED_MESSAGES || 5000);
+const CALL_RING_TIMEOUT_MS = Number(process.env.CALL_RING_TIMEOUT_MS || 35_000);
 const SUPPORT_LINE = "88885059";
 const LEGACY_SUPPORT_LINE = "88888888";
 const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
@@ -75,7 +76,8 @@ const LAYOUT_SAFE_CONFIG = {
   chatBackgroundPatterns: ["arabesque", "dots", "none"],
   radioMode: "LIVE_BROADCAST_ONLY",
   contactSingleSource: true,
-  aiPresentation: "cards_stream"
+  aiPresentation: "cards_stream",
+  preserveClientDataOnUpdate: true
 };
 
 const RADIO_LIVE_META = {
@@ -156,6 +158,7 @@ function loadStore() {
       messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
       groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
       rooms: Array.isArray(parsed?.rooms) && parsed.rooms.length ? parsed.rooms : base.rooms,
+      calls: Array.isArray(parsed?.calls) ? parsed.calls : [],
       stations: Object.values(RADIO_LIVE_META),
       otps: parsed?.otps || {}
     };
@@ -325,6 +328,7 @@ function detectMime(fileName, kind, explicitMime, buf = null) {
 
 const recentSpamTracker = new Map();
 const pendingCallSignals = new Map();
+const activeCalls = new Map(); // callId -> { callId, from, to, callKind, state, startedAt, ringTimer, missedLogged }
 
 function pruneExpiredMessages() {
   const now = Date.now();
@@ -431,10 +435,23 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
   return contact;
 }
 
-function isSavedInContacts(peerId) {
+function resolveDisplayName(peerId, ownerCode = "") {
+  const norm = normalizePeerId(peerId);
+  if (!norm) return "";
+  if (norm === SUPPORT_LINE) return "دعم سند المباشر";
+  const ownerBook = ownerCode ? store.users[normalizePeerId(ownerCode)]?.addressBook : null;
+  if (ownerBook && ownerBook[norm]?.name) return ownerBook[norm].name;
+  const c = store.contacts[norm];
+  if (c && c.savedInPhonebook !== false && c.name) return c.name;
+  return norm;
+}
+
+function isSavedInContacts(peerId, ownerCode = "") {
   const norm = normalizePeerId(peerId);
   if (!norm) return false;
   if (norm === SUPPORT_LINE) return true;
+  const ownerBook = ownerCode ? store.users[normalizePeerId(ownerCode)]?.addressBook : null;
+  if (ownerBook && ownerBook[norm]) return true;
   const c = store.contacts[norm];
   return Boolean(c && c.savedInPhonebook !== false);
 }
@@ -701,24 +718,28 @@ function queueOfflineMessage(targetId, msg) {
   }
 }
 
-function buildAppNotification({ kind, from, to, threadId, title, body, callKind = "", ring = false, msgId = "" }) {
+function buildAppNotification({ kind, from, to, threadId, title, body, callKind = "", callId = "", ring = false, msgId = "" }) {
   const fromNorm = normalizePeerId(from);
   const toNorm = normalizePeerId(to);
-  const senderContact = store.contacts[fromNorm];
-  const inContacts = isSavedInContacts(fromNorm);
+  const inContacts = isSavedInContacts(fromNorm, toNorm);
+  const displayFromName = resolveDisplayName(fromNorm, toNorm);
+  const callLabel = callKind === "video" ? "مكالمة فيديو" : "مكالمة صوتية";
+
   return {
     id: "notif_" + crypto.randomUUID(),
-    kind,
+    source: "peer",
+    kind, // "message" | "call"
     callKind: kind === "call" ? (callKind || "audio") : "",
+    callId: kind === "call" ? callId : "",
     ring: Boolean(ring),
     from: fromNorm,
-    fromName: senderContact?.name || fromNorm,
+    fromName: displayFromName,
     inContacts,
     to: toNorm,
     threadId: threadId || fromNorm,
     msgId,
-    title: title || (kind === "call" ? `مكالمة ${callKind === "video" ? "مرئية" : "صوتية"}` : "رسالة جديدة"),
-    body: body || (inContacts ? `من جهة محفوظة: ${senderContact?.name || fromNorm}` : `من رقم: ${fromNorm}`),
+    title: title || (kind === "call" ? `${callLabel} — ${displayFromName}` : displayFromName),
+    body: body || (kind === "call" ? (ring ? "رنين وارد..." : callLabel) : "رسالة جديدة"),
     ts: Date.now()
   };
 }
@@ -734,6 +755,36 @@ function deliverNotificationToPeer(targetId, notif) {
     persistStore();
   }
   return delivered;
+}
+
+function appendCallLog({ callId = "", from, to, direction = "outgoing", kind = "audio", status = "completed", durationSec = 0 }) {
+  const fromNorm = normalizePeerId(from);
+  const toNorm = normalizePeerId(to);
+  const entry = {
+    id: callId || ("c_" + Date.now() + "_" + crypto.randomBytes(2).toString("hex")),
+    by: fromNorm,
+    from: fromNorm,
+    to: toNorm,
+    peer: direction === "incoming" ? fromNorm : toNorm,
+    peerName: resolveDisplayName(direction === "incoming" ? fromNorm : toNorm, direction === "incoming" ? toNorm : fromNorm),
+    direction,
+    kind: kind === "video" ? "video" : "audio",
+    status, // "ringing" | "answered" | "missed" | "rejected" | "ended" | "offline"
+    durationSec: Math.max(0, Number(durationSec || 0)),
+    inContacts: isSavedInContacts(fromNorm, toNorm),
+    at: new Date().toISOString()
+  };
+  store.calls.unshift(entry);
+  store.calls = store.calls.slice(-400);
+  persistStore();
+  return entry;
+}
+
+function clearCallSession(callId) {
+  const session = activeCalls.get(callId);
+  if (!session) return;
+  if (session.ringTimer) clearTimeout(session.ringTimer);
+  activeCalls.delete(callId);
 }
 
 function isSpamBurst(from, to) {
@@ -780,13 +831,14 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const ttlSec = Math.max(0, Math.min(Number(body.ttlSec || 0), 90 * 24 * 3600));
   const ts = Number(body.ts || Date.now());
   const senderContact = store.contacts[from];
-  const inContacts = isSavedInContacts(from);
+  const inContacts = isSavedInContacts(from, to);
 
   const msg = {
     id: msgId,
     threadId,
     from,
-    fromName: senderContact?.name || from,
+    senderId: from,
+    fromName: resolveDisplayName(from, to),
     inContacts,
     to,
     kind: String(body.kind || (body.audioUrl ? "audio" : body.mediaUrl ? "media" : "text")),
@@ -834,7 +886,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
           from,
           to: r,
           threadId: to,
-          title: senderContact?.name || from,
+          title: `${resolveDisplayName(from, r)} (${senderContact?.name || to})`,
           body: msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
           msgId: msg.id
         });
@@ -850,7 +902,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
         from,
         to,
         threadId: from,
-        title: inContacts ? (senderContact?.name || from) : `رقم ${from}`,
+        title: resolveDisplayName(from, to),
         body: msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
         msgId: msg.id
       });
@@ -861,7 +913,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   persistStore();
 
   if (senderWs && senderWs.readyState === 1) {
-    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, delivered })); } catch (_) {}
+    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, delivered, status: msg.status })); } catch (_) {}
   }
 
   return { message: msg, deduped: false, delivered };
@@ -873,10 +925,11 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.0.0",
+    version: "9.1.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     onlineUsers: onlineClients.size,
+    activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length,
     messages: store.messages.length,
     cards: Object.keys(store.cards).length,
@@ -895,6 +948,7 @@ app.get("/api/metrics", requireAdminToken, (_req, res) => {
     ok: true,
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     onlineUsers: onlineClients.size,
+    activeCalls: activeCalls.size,
     pendingCallQueues: pendingCallSignals.size,
     spamKeys: recentSpamTracker.size,
     memoryMB: {
@@ -915,6 +969,63 @@ app.get("/api/tabs/config", (_req, res) => {
     maxNumbers: MAX_NUMBERS,
     maxUploadBytes: MAX_UPLOAD_BYTES
   });
+});
+
+/* Backup & Restore (Keep client data across app/icon updates) */
+app.get("/api/backup/export", requireAdminToken, (req, res) => {
+  const owner = normalizePeerId(req.query?.sanadCode || "");
+  if (!owner) {
+    return res.json({
+      ok: true,
+      exportedAt: new Date().toISOString(),
+      store
+    });
+  }
+  const userProfile = store.users[owner] || null;
+  const userMessages = store.messages.filter(m => m.from === owner || m.to === owner);
+  const userCalls = store.calls.filter(c => c.from === owner || c.to === owner || c.peer === owner || c.by === owner);
+  res.json({
+    ok: true,
+    exportedAt: new Date().toISOString(),
+    sanadCode: owner,
+    profile: userProfile,
+    contacts: store.contacts,
+    messages: userMessages,
+    calls: userCalls
+  });
+});
+
+app.post("/api/backup/restore", requireAdminToken, (req, res) => {
+  const data = req.body || {};
+  if (data.profile && data.profile.sanadCode) {
+    const code = normalizePeerId(data.profile.sanadCode);
+    store.users[code] = { ...store.users[code], ...data.profile, sanadCode: code };
+  }
+  if (data.contacts && typeof data.contacts === "object") {
+    store.contacts = { ...store.contacts, ...data.contacts };
+  }
+  if (Array.isArray(data.messages)) {
+    const existingIds = new Set(store.messages.map(m => m.id));
+    for (const m of data.messages) {
+      if (m && m.id && !existingIds.has(m.id)) {
+        store.messages.push(m);
+        existingIds.add(m.id);
+      }
+    }
+    store.messages = store.messages.slice(-MAX_STORED_MESSAGES);
+  }
+  if (Array.isArray(data.calls)) {
+    const existingIds = new Set(store.calls.map(c => c.id));
+    for (const c of data.calls) {
+      if (c && c.id && !existingIds.has(c.id)) {
+        store.calls.unshift(c);
+        existingIds.add(c.id);
+      }
+    }
+    store.calls = store.calls.slice(-400);
+  }
+  flushStoreSync();
+  res.json({ ok: true, restoredAt: new Date().toISOString() });
 });
 
 /* Share Link & Contact vCard */
@@ -1116,6 +1227,7 @@ app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "
         email: contact.includes("@") ? contact : "",
         phone: contact.includes("@") ? "" : contact,
         plan: plan.title,
+        addressBook: {},
         numbers: [{ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode }]
       };
 
@@ -1221,6 +1333,7 @@ app.post("/api/profile/upsert", (req, res) => {
     themeMode: normalizeThemeMode(req.body?.themeMode ?? prev.themeMode ?? "auto"),
     chatBgPattern: normalizeChatBgPattern(req.body?.chatBgPattern ?? prev.chatBgPattern ?? "arabesque"),
     language: String(req.body?.language ?? prev.language ?? "ar").trim().slice(0, 10) || "ar",
+    addressBook: prev.addressBook && typeof prev.addressBook === "object" ? prev.addressBook : {},
     numbers,
     updatedAt: new Date().toISOString()
   };
@@ -1239,27 +1352,54 @@ app.post("/api/profile/upsert", (req, res) => {
 
 app.get("/api/contacts", (_req, res) => res.json({ ok: true, contacts: Object.values(store.contacts) }));
 
-app.get("/api/contacts/directory", (_req, res) => {
-  const contacts = Object.values(store.contacts).map(c => ({
-    ...c,
-    online: isPeerOnline(c.code),
-    presence: getClientPresence(c.code),
-    vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
-  }));
+app.get("/api/contacts/search", (req, res) => {
+  const q = String(req.query?.q || "").trim().toLowerCase();
+  const list = Object.values(store.contacts).filter(c => {
+    if (!q) return true;
+    return String(c.code || "").toLowerCase().includes(q) ||
+      String(c.name || "").toLowerCase().includes(q) ||
+      String(c.phone || "").toLowerCase().includes(q);
+  });
+  res.json({ ok: true, contacts: list.slice(0, 100) });
+});
+
+app.get("/api/contacts/directory", (req, res) => {
+  const owner = normalizePeerId(req.query?.sanadId || "");
+  const ownerBook = owner ? (store.users[owner]?.addressBook || {}) : {};
+  const contacts = Object.values(store.contacts).map(c => {
+    const custom = ownerBook[c.code];
+    return {
+      ...c,
+      name: custom?.name || c.name,
+      online: isPeerOnline(c.code),
+      presence: getClientPresence(c.code),
+      vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
+    };
+  });
   res.json({ ok: true, contacts, groups: store.groups, rooms: store.rooms });
 });
 
 app.post("/api/contacts/upsert", (req, res) => {
   const code = normalizePeerId(req.body?.sanadCode || req.body?.code);
+  const owner = normalizePeerId(req.body?.ownerCode || req.body?.sanadId || "");
   if (!code || isGroupOrRoomId(code)) return res.status(400).json({ ok: false, error: "sanadCode required" });
+  const name = String(req.body?.name || code).trim().slice(0, 120);
+
+  if (owner) {
+    store.users[owner] = store.users[owner] || { sanadCode: owner, addressBook: {}, numbers: [] };
+    store.users[owner].addressBook = store.users[owner].addressBook || {};
+    store.users[owner].addressBook[code] = { code, name, updatedAt: new Date().toISOString() };
+  }
+
   const contact = syncContactEverywhere(
     {
       code,
-      name: String(req.body?.name || code),
+      name,
       email: String(req.body?.email || ""),
       phone: String(req.body?.phone || ""),
       plan: String(req.body?.plan || "Sanad"),
-      planPrice: String(req.body?.planPrice || "")
+      planPrice: String(req.body?.planPrice || ""),
+      savedInPhonebook: true
     },
     {
       attachToGroupId: String(req.body?.groupId || ""),
@@ -1268,6 +1408,29 @@ app.post("/api/contacts/upsert", (req, res) => {
   );
   persistStore();
   res.json({ ok: true, contact, vcardUrl: `/api/contacts/${encodeURIComponent(code)}/vcard` });
+});
+
+app.post("/api/contacts/delete", (req, res) => {
+  const code = normalizePeerId(req.body?.sanadCode || req.body?.code);
+  const owner = normalizePeerId(req.body?.ownerCode || req.body?.sanadId || "");
+  if (!code || code === SUPPORT_LINE) {
+    return res.status(400).json({ ok: false, error: "cannot_delete_contact" });
+  }
+  if (owner && store.users[owner]?.addressBook) {
+    delete store.users[owner].addressBook[code];
+  }
+  if (store.contacts[code]) {
+    store.contacts[code].savedInPhonebook = false;
+    delete store.contacts[code];
+  }
+  for (const grp of store.groups) {
+    if (Array.isArray(grp.members)) grp.members = grp.members.filter(m => m !== code);
+  }
+  for (const room of store.rooms) {
+    if (Array.isArray(room.members)) room.members = room.members.filter(m => m !== code);
+  }
+  persistStore();
+  res.json({ ok: true, deletedCode: code });
 });
 
 /* Messages */
@@ -1283,7 +1446,11 @@ app.get("/api/messages", (req, res) => {
       return getGroupOrRoomMembers(threadId).includes(viewer) || m.from === viewer;
     }
     return (m.from === viewer && m.to === threadId) || (m.from === threadId && m.to === viewer);
-  });
+  }).map(m => ({
+    ...m,
+    fromName: resolveDisplayName(m.from, viewer),
+    inContacts: isSavedInContacts(m.from, viewer)
+  }));
   res.json({ ok: true, messages: list.slice(-200) });
 });
 
@@ -1304,7 +1471,11 @@ app.get("/api/messages/sync", (req, res) => {
       return memberGroupIds.has(m.to) || m.from === sanadId;
     }
     return m.from === sanadId || m.to === sanadId;
-  }).slice(-300);
+  }).slice(-300).map(m => ({
+    ...m,
+    fromName: resolveDisplayName(m.from, sanadId),
+    inContacts: isSavedInContacts(m.from, sanadId)
+  }));
   res.json({ ok: true, messages: list });
 });
 
@@ -1312,6 +1483,19 @@ app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix
   const result = storeAndDeliverMessage(req.body || {}, null);
   if (result.error) return res.status(400).json({ ok: false, error: result.error });
   res.json({ ok: true, ...result });
+});
+
+app.post("/api/messages/read", (req, res) => {
+  const id = String(req.body?.id || "").trim();
+  const reader = normalizePeerId(req.body?.reader || req.body?.sanadId || "");
+  if (!id) return res.status(400).json({ ok: false, error: "id_required" });
+  const msg = store.messages.find(m => m.id === id);
+  if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
+  msg.status = "👁";
+  msg.readAt = Date.now();
+  persistStore();
+  broadcast({ type: "read_receipt", from: reader || msg.to, to: msg.from, id, messageId: id }, [msg.from]);
+  res.json({ ok: true, message: msg });
 });
 
 app.post("/api/messages/edit", (req, res) => {
@@ -1391,28 +1575,37 @@ app.post("/api/groups/members", (req, res) => {
 /* Calls */
 app.get("/api/calls", (req, res) => {
   const peer = normalizePeerId(req.query?.sanadId || "");
-  const list = peer ? store.calls.filter(c => c.peer === peer || c.by === peer) : store.calls;
+  const list = peer ? store.calls.filter(c => c.peer === peer || c.by === peer || c.from === peer || c.to === peer) : store.calls;
   res.json({ ok: true, calls: list.slice(-100) });
+});
+
+app.get("/api/calls/search", (req, res) => {
+  const q = String(req.query?.q || "").trim().toLowerCase();
+  const viewer = normalizePeerId(req.query?.sanadId || "");
+  const kind = String(req.query?.kind || "").trim().toLowerCase();
+  const list = store.calls.filter(c => {
+    if (viewer && c.from !== viewer && c.to !== viewer && c.peer !== viewer && c.by !== viewer) return false;
+    if (kind && c.kind !== kind) return false;
+    if (!q) return true;
+    return String(c.peer || "").toLowerCase().includes(q) ||
+      String(c.peerName || "").toLowerCase().includes(q) ||
+      String(c.status || "").toLowerCase().includes(q);
+  });
+  res.json({ ok: true, calls: list.slice(0, 100) });
 });
 
 app.post("/api/calls/log", (req, res) => {
   const peer = normalizePeerId(req.body?.peer || req.body?.to || "");
   const by = normalizePeerId(req.body?.from || req.body?.by || "");
-  const contact = store.contacts[peer];
-  const entry = {
-    id: "c_" + Date.now(),
-    by,
-    direction: String(req.body?.direction || "outgoing").slice(0, 20),
-    kind: String(req.body?.kind || "audio").slice(0, 20),
-    durationSec: Math.max(0, Number(req.body?.durationSec || 0)),
-    peer,
-    peerName: contact?.name || peer,
-    inContacts: isSavedInContacts(by),
-    at: new Date().toISOString()
-  };
-  store.calls.unshift(entry);
-  store.calls = store.calls.slice(-300);
-  persistStore();
+  const direction = String(req.body?.direction || "outgoing").slice(0, 20);
+  const entry = appendCallLog({
+    from: direction === "incoming" ? peer : by,
+    to: direction === "incoming" ? by : peer,
+    direction,
+    kind: req.body?.kind || "audio",
+    status: String(req.body?.status || "completed").slice(0, 24),
+    durationSec: Math.max(0, Number(req.body?.durationSec || 0))
+  });
   res.json({ ok: true, call: entry });
 });
 
@@ -1761,38 +1954,117 @@ wss.on("connection", (ws) => {
     if (data.type === "call_signal" && data.signal) {
       const to = normalizePeerId(data.signal.to);
       const from = normalizePeerId(boundId || data.signal.from);
-      const sig = { ...data.signal, from, to, inContacts: isSavedInContacts(from) };
+      const callKind = data.signal.callKind === "video" ? "video" : "audio";
+      const callId = String(data.signal.callId || ("call_" + from + "_" + to));
       if (!to || !from || isGroupOrRoomId(to)) return;
 
-      if (sig.action === "accept" || sig.action === "reject" || sig.action === "end") {
-        pendingCallSignals.delete(from);
-        pendingCallSignals.delete(to);
-      }
+      const sig = {
+        ...data.signal,
+        callId,
+        callKind,
+        from,
+        to,
+        fromName: resolveDisplayName(from, to),
+        toName: resolveDisplayName(to, from),
+        inContacts: isSavedInContacts(from, to)
+      };
 
       if (sig.action === "offer") {
+        clearCallSession(callId);
+        const ringTimer = setTimeout(() => {
+          const cur = activeCalls.get(callId);
+          if (!cur || cur.state !== "ringing") return;
+          activeCalls.delete(callId);
+          appendCallLog({ callId, from, to, direction: "outgoing", kind: callKind, status: "missed" });
+          broadcast({ type: "call_signal", signal: { action: "timeout", callId, callKind, from: to, to: from, status: "missed" } }, [from]);
+          broadcast({ type: "call_signal", signal: { action: "missed", callId, callKind, from, to, status: "missed" } }, [to]);
+        }, CALL_RING_TIMEOUT_MS);
+        activeCalls.set(callId, { callId, from, to, callKind, state: "ringing", startedAt: Date.now(), ringTimer });
+
         deliverNotificationToPeer(to, buildAppNotification({
           kind: "call",
           from,
           to,
           threadId: from,
-          callKind: sig.callKind || "audio",
+          callKind,
+          callId,
           ring: true
         }));
-      }
 
-      if (!isPeerOnline(to) && sig.action === "offer") {
-        const list = pendingCallSignals.get(to) || [];
-        list.push(sig);
-        pendingCallSignals.set(to, list.slice(-5));
-        setTimeout(() => {
-          const cur = pendingCallSignals.get(to) || [];
-          const next = cur.filter(x => x !== sig);
-          if (next.length) pendingCallSignals.set(to, next);
-          else pendingCallSignals.delete(to);
-        }, 25000);
-        try { ws.send(JSON.stringify({ type: "call_signal", signal: { action: "peer_offline", from: to, to } })); } catch (_) {}
+        if (!isPeerOnline(to)) {
+          const list = pendingCallSignals.get(to) || [];
+          list.push(sig);
+          pendingCallSignals.set(to, list.slice(-5));
+          setTimeout(() => {
+            const cur = pendingCallSignals.get(to) || [];
+            const next = cur.filter(x => x !== sig);
+            if (next.length) pendingCallSignals.set(to, next);
+            else pendingCallSignals.delete(to);
+          }, 25000);
+          clearCallSession(callId);
+          appendCallLog({ callId, from, to, direction: "outgoing", kind: callKind, status: "offline" });
+          try {
+            ws.send(JSON.stringify({
+              type: "call_signal",
+              signal: { action: "peer_offline", callId, callKind, from: to, to: from, status: "offline" }
+            }));
+          } catch (_) {}
+          return;
+        }
+
+        try {
+          ws.send(JSON.stringify({
+            type: "call_signal",
+            signal: { action: "ringing", callId, callKind, from: to, to: from, toName: resolveDisplayName(to, from) }
+          }));
+        } catch (_) {}
+        broadcast({ type: "call_signal", signal: sig }, [to]);
         return;
       }
+
+      if (sig.action === "accept") {
+        const session = activeCalls.get(callId);
+        if (session) {
+          if (session.ringTimer) clearTimeout(session.ringTimer);
+          session.state = "connected";
+          session.answeredAt = Date.now();
+        }
+        pendingCallSignals.delete(from);
+        pendingCallSignals.delete(to);
+        broadcast({ type: "call_signal", signal: sig }, [to]);
+        return;
+      }
+
+      if (sig.action === "reject") {
+        const session = activeCalls.get(callId);
+        clearCallSession(callId);
+        appendCallLog({ callId, from: session?.from || to, to: session?.to || from, direction: "outgoing", kind: callKind, status: "rejected" });
+        pendingCallSignals.delete(from);
+        pendingCallSignals.delete(to);
+        broadcast({ type: "call_signal", signal: sig }, [to]);
+        return;
+      }
+
+      if (sig.action === "end") {
+        const session = activeCalls.get(callId);
+        const durationSec = session?.answeredAt ? Math.max(1, Math.floor((Date.now() - session.answeredAt) / 1000)) : 0;
+        const status = session?.state === "ringing" ? "missed" : "ended";
+        clearCallSession(callId);
+        appendCallLog({
+          callId,
+          from: session?.from || from,
+          to: session?.to || to,
+          direction: "outgoing",
+          kind: callKind,
+          status,
+          durationSec
+        });
+        pendingCallSignals.delete(from);
+        pendingCallSignals.delete(to);
+        broadcast({ type: "call_signal", signal: { ...sig, status, durationSec } }, [to]);
+        return;
+      }
+
       broadcast({ type: "call_signal", signal: sig }, [to]);
     }
   });
@@ -1828,6 +2100,10 @@ function shutdown(signal) {
   console.log(`Received ${signal}, shutting down gracefully...`);
   clearInterval(wsHeartbeat);
   clearInterval(pruneTimer);
+  for (const session of activeCalls.values()) {
+    if (session.ringTimer) clearTimeout(session.ringTimer);
+  }
+  activeCalls.clear();
   flushStoreSync();
   wss.close(() => {});
   server.close(() => process.exit(0));

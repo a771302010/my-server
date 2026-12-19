@@ -118,6 +118,8 @@
     .msg.out .bubble { background: var(--bubble-out); color: #fff; border-bottom-start-radius: 5px; }
     .msg.in .bubble { background: var(--bubble-in); border: 1px solid var(--border); border-bottom-end-radius: 5px; }
     .msg-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); padding: 0 4px; }
+    .msg-actions { display: flex; gap: 6px; font-size: 11px; opacity: 0.8; }
+    .msg-actions button { background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 2px; }
     .typing-bar { font-size: 12px; color: var(--ok); padding: 0 6px; min-height: 18px; }
 
     .composer {
@@ -268,6 +270,11 @@
       call: { active: false, kind: "audio", target: "", muted: false, status: "" }
     };
 
+    const PERSIST_KEYS = [
+      "myNum", "holderName", "holderCountry", "holderEmail", "plan",
+      "voucherCode", "contacts", "messages", "pendingQueue", "stationId", "theme"
+    ];
+
     let ws = null, reconnectDelay = 1500, pc = null, localStream = null, remoteStream = null, typingTimer = null;
     const radioAudio = new Audio();
     radioAudio.preload = "none";
@@ -287,19 +294,22 @@
 
     function save() {
       try {
-        localStorage.setItem(KEY, JSON.stringify({
-          myNum: S.myNum, holderName: S.holderName, holderCountry: S.holderCountry,
-          holderEmail: S.holderEmail, plan: S.plan, voucherCode: S.voucherCode,
-          contacts: S.contacts, messages: S.messages.slice(-300),
-          pendingQueue: S.pendingQueue.slice(-100), stationId: S.stationId, theme: S.theme
-        }));
+        const snap = {};
+        for (const k of PERSIST_KEYS) snap[k] = S[k];
+        snap.messages = (S.messages || []).slice(-300);
+        snap.pendingQueue = (S.pendingQueue || []).slice(-100);
+        localStorage.setItem(KEY, JSON.stringify(snap));
       } catch (_) {}
     }
 
     function load() {
       try {
         const d = JSON.parse(localStorage.getItem(KEY) || "null");
-        if (d) Object.assign(S, d);
+        if (d && typeof d === "object") {
+          for (const k of PERSIST_KEYS) {
+            if (d[k] !== undefined) S[k] = d[k];
+          }
+        }
       } catch (_) {}
       document.body.classList.toggle("light", S.theme === "light");
     }
@@ -347,13 +357,40 @@
       save();
     }
 
+    async function syncDirectoryAndMessages() {
+      const dir = await apiGet("/api/contacts/directory");
+      if (Array.isArray(dir?.contacts) && dir.contacts.length) {
+        const map = new Map(S.contacts.map(c => [clean(c.code), c]));
+        for (const c of dir.contacts) {
+          const code = clean(c.code);
+          if (code) map.set(code, { code, name: c.name || code });
+        }
+        S.contacts = Array.from(map.values());
+      }
+      if (S.myNum) {
+        const sync = await apiGet(`/api/messages/sync?sanadId=${encodeURIComponent(clean(S.myNum))}`);
+        if (Array.isArray(sync?.messages) && sync.messages.length) {
+          const seen = new Set(S.messages.map(m => m.id));
+          for (const m of sync.messages) {
+            if (!m?.id || seen.has(m.id)) continue;
+            const seed = ["dm", clean(m.from), clean(m.to)].sort().join(":");
+            m.plainText = await decryptText(m.text, seed);
+            S.messages.push(m);
+            seen.add(m.id);
+          }
+        }
+      }
+      save();
+      render();
+    }
+
     /* Live Radio Engine */
     function resolveStreamUrl(stationId) {
       const st = S.stations.find(x => x.id === stationId) || S.stations[0];
-      const base = API_BASES.find(b => b) || "";
       const path = st?.url || `/api/radio/stream/${encodeURIComponent(stationId || "sanad")}`;
       const sep = path.includes("?") ? "&" : "?";
-      return `${location.origin ? "" : base}${path}${sep}live=${Date.now()}`;
+      const base = path.startsWith("http") ? "" : (location.origin ? "" : (API_BASES.find(b => b) || ""));
+      return `${base}${path}${sep}live=${Date.now()}`;
     }
 
     function startRadio(stationId = S.stationId) {
@@ -497,7 +534,7 @@
       const msg = {
         id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         threadId: to, from: clean(S.myNum), to,
-        text: wire, plainText: text, time: nowTime(), synced: false, read: false
+        text: wire, plainText: text, time: nowTime(), synced: false, read: false, reactions: {}
       };
       S.messages.push(msg); save(); render();
       sendWs({ type: "new_message", message: msg });
@@ -505,6 +542,17 @@
         id: msg.id, threadId: to, from: msg.from, to, text: msg.text, encrypted: true
       }, true);
       if (r?.ok) { msg.synced = true; save(); render(); }
+    }
+
+    function sendReaction(id, emoji) {
+      sendWs({ type: "message_reaction", id, emoji, from: S.myNum });
+    }
+
+    async function deleteMsg(id) {
+      S.messages = S.messages.filter(m => m.id !== id);
+      save(); render();
+      sendWs({ type: "delete_message", id });
+      await apiPost("/api/messages/delete", { id }, false);
     }
 
     function notifyTyping() {
@@ -622,7 +670,7 @@
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
         const host = location.host || "my-server-t0s5.onrender.com";
         ws = new WebSocket(`${proto}//${host}/ws`);
-        ws.onopen = () => { S.wsOn = true; reconnectDelay = 1500; regWs(); flushQueue(); renderHdr(); };
+        ws.onopen = () => { S.wsOn = true; reconnectDelay = 1500; regWs(); flushQueue(); syncDirectoryAndMessages(); renderHdr(); };
         ws.onclose = () => { S.wsOn = false; renderHdr(); setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(12000, reconnectDelay * 1.4); };
         ws.onmessage = async (ev) => {
           const p = JSON.parse(ev.data || "null");
@@ -640,6 +688,12 @@
           } else if (p.type === "read_receipt") {
             const hit = S.messages.find(m => m.id === (p.messageId || p.id));
             if (hit) { hit.read = true; save(); render(); }
+          } else if (p.type === "message_reaction") {
+            const hit = S.messages.find(m => m.id === p.id);
+            if (hit) { hit.reactions = p.reactions || {}; save(); render(); }
+          } else if (p.type === "message_deleted") {
+            S.messages = S.messages.filter(m => m.id !== p.id);
+            save(); render();
           } else if (p.type === "typing" && clean(p.from) === clean(S.peerNum)) {
             S.peerTyping = Boolean(p.active);
             const el = document.getElementById("typingBar");
@@ -702,7 +756,20 @@
           <div class="chat-area" id="chatArea">${list.map(m => {
             const out = clean(m.from) === me;
             const mark = out ? (m.read ? "✓✓" : m.synced ? "✓" : "…") : "";
-            return `<div class="msg ${out ? "out" : "in"}"><div class="bubble">${esc(m.plainText || m.text)}</div><div class="msg-meta"><span>${esc(m.time || "")}</span><span>${mark}</span></div></div>`;
+            const rx = m.reactions ? Object.values(m.reactions).join(" ") : "";
+            return `
+              <div class="msg ${out ? "out" : "in"}">
+                <div class="bubble">${esc(m.plainText || m.text)}</div>
+                <div class="msg-meta">
+                  <span>${esc(m.time || "")}</span>
+                  <span>${mark}</span>
+                  ${rx ? `<span>${esc(rx)}</span>` : ""}
+                  <span class="msg-actions">
+                    <button type="button" onclick="sendReaction('${esc(m.id)}','👍')">👍</button>
+                    ${out ? `<button type="button" onclick="deleteMsg('${esc(m.id)}')">🗑</button>` : ""}
+                  </span>
+                </div>
+              </div>`;
           }).join("")}</div>
           <div class="typing-bar" id="typingBar">${S.peerTyping ? "يكتب الآن..." : ""}</div>
         `;
@@ -839,6 +906,7 @@
     apiGet("/api/radio/stations").then(d => {
       if (Array.isArray(d?.stations) && d.stations.length) { S.stations = d.stations; render(); }
     });
+    syncDirectoryAndMessages();
     render();
     initWs();
   </script>

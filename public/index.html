@@ -206,7 +206,10 @@
     .vn-bars span.on { opacity: 1; }
     .vn-avatar-wrap { position: relative; width: 36px; height: 36px; flex-shrink: 0; }
     .vn-avatar { width: 36px; height: 36px; border-radius: 50%; background: #1d6fa5; color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 13px; }
-    .vn-mic-badge { position: absolute; bottom: -2px; inset-inline-start: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: #fff; font-size: 9px; display: grid; place-items: center; border: 2px solid var(--wa-in); }
+    .vn-mic-badge {
+      position: absolute; bottom: -2px; inset-inline-start: -2px; width: 18px; height: 18px; border-radius: 50%;
+      background: var(--ok); color: #fff; display: grid; place-items: center; border: 2px solid var(--wa-in);
+    }
     .msg.out .vn-mic-badge { border-color: var(--wa-out); }
 
     .call-card { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
@@ -224,7 +227,7 @@
     .file-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; padding: 6px 9px; border-radius: 8px; background: rgba(255,255,255,0.1); color: inherit; text-decoration: none; font-size: 12.5px; font-weight: 700; }
     .vo-locked-card { display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 12.5px; font-weight: 800; color: var(--accent); }
     .typing-bar { font-size: 12px; color: var(--accent); padding: 0 4px; min-height: 18px; }
-    .rec-pill { display: inline-flex; align-items: center; gap: 6px; color: #ff8e8e; font-size: 12.5px; font-weight: 800; padding: 0 8px; white-space: nowrap; }
+    .rec-pill { display: inline-flex; align-items: center; gap: 6px; color: #ff8e8e; font-size: 12.5px; font-weight: 800; padding: 0 6px; white-space: nowrap; }
     .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: pulse 1s infinite; }
 
     .search-bar {
@@ -238,33 +241,45 @@
     .search-in { max-width: 900px; margin: 0 auto; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 0 12px; }
     .search-in input { flex: 1; background: transparent; border: none; color: var(--text); padding: 8px 4px; outline: none; font-family: var(--font); }
 
+    /* WhatsApp-style Composer */
     .composer {
       position: fixed; left: 0; right: 0;
-      bottom: calc(var(--dock-h) + 10px + env(safe-area-inset-bottom, 0px) + var(--kb-offset));
-      z-index: 70; background: var(--surface); border-top: 1px solid var(--border); padding: 8px 10px; display: none;
+      bottom: calc(var(--dock-h) + 8px + env(safe-area-inset-bottom, 0px) + var(--kb-offset));
+      z-index: 70; background: var(--bg); border-top: 1px solid rgba(214, 174, 122, 0.14);
+      padding: 6px 10px; display: none;
     }
     .composer.active { display: block; }
-    body.has-both .composer { bottom: calc(var(--dock-h) + 56px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); }
+    body.has-both .composer { bottom: calc(var(--dock-h) + 54px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); }
     body.kb-open .dock { display: none; }
     body.kb-open .composer { bottom: calc(var(--kb-offset) + 6px); z-index: 95; }
-    .composer-in { max-width: 900px; margin: 0 auto; display: flex; align-items: flex-end; gap: 6px; }
-    .ai-box-shell {
-      flex: 1; display: flex; flex-direction: column; gap: 4px;
+    .composer-in { max-width: 900px; margin: 0 auto; display: flex; align-items: flex-end; gap: 7px; }
+    .wa-plus-btn {
+      width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+      background: transparent; color: var(--text); display: grid; place-items: center;
+    }
+    .wa-plus-btn:hover { background: var(--surface-2); }
+    .wa-pill {
+      flex: 1; display: flex; align-items: flex-end; gap: 6px;
       background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 20px; padding: 8px 12px;
+      border-radius: 22px; padding: 5px 10px 5px 12px; min-height: 42px;
     }
     .msg-inp {
-      width: 100%; background: transparent; border: none; color: var(--text);
-      font-family: var(--font); font-size: 14.5px; line-height: 1.48;
-      resize: none; min-height: 36px; max-height: 180px; overflow-y: auto; padding: 2px 0; outline: none;
+      flex: 1; background: transparent; border: none; color: var(--text);
+      font-family: var(--font); font-size: 14.5px; line-height: 1.42;
+      resize: none; min-height: 28px; max-height: 130px; overflow-y: auto; padding: 3px 0; outline: none;
     }
-    .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .mic-fab {
-      width: 40px; height: 40px; border-radius: 14px; border: none; cursor: pointer; flex-shrink: 0;
-      background: linear-gradient(145deg, #27b376, #198754); color: #fff; font-size: 17px;
-      display: grid; place-items: center;
+    .wa-pill-ico {
+      width: 30px; height: 30px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+      background: transparent; color: var(--muted); display: grid; place-items: center;
     }
-    .mic-fab.rec { background: var(--danger); animation: pulse 1s infinite; }
+    .wa-pill-ico:hover { color: var(--text); }
+    .wa-action-fab {
+      width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+      background: var(--ok); color: #fff; display: grid; place-items: center;
+      box-shadow: 0 2px 10px rgba(39, 179, 118, 0.35);
+    }
+    .wa-action-fab.send-mode { background: linear-gradient(145deg, #e5c69b, #b68349); color: #16130e; box-shadow: 0 0 14px var(--accent-glow); }
+    .wa-action-fab.rec { background: var(--danger); animation: pulse 1s infinite; }
 
     .radio-bar {
       position: fixed; left: 0; right: 0;
@@ -326,7 +341,7 @@
     .call-tile { border: none; border-radius: 16px; background: rgba(255,255,255,0.08); color: #fff; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--font); font-size: 11.5px; font-weight: 700; cursor: pointer; }
     .call-tile.on { background: #fff; color: #0b141a; }
     .call-hangup-row { display: flex; justify-content: center; }
-    .call-hangup-btn { width: 64px; height: 64px; border-radius: 50%; border: none; cursor: pointer; background: var(--danger); color: #fff; font-size: 24px; }
+    .call-hangup-btn { width: 64px; height: 64px; border-radius: 50%; border: none; cursor: pointer; background: var(--danger); color: #fff; display: grid; place-items: center; }
     .video-stage-full { position: relative; width: 100%; flex: 1; margin: 12px 0; border-radius: 22px; overflow: hidden; background: #05080f; border: 1px solid var(--border); }
     video.remote-main { width: 100%; height: 100%; object-fit: cover; display: block; }
     video.local-pip { position: absolute; bottom: 14px; inset-inline-end: 14px; width: 104px; aspect-ratio: 9 / 16; border-radius: 14px; object-fit: cover; border: 2px solid var(--accent); }
@@ -422,23 +437,18 @@
     </div>
   </div>
 
+  <!-- WhatsApp-style Composer -->
   <div class="composer" id="composer">
     <div id="replyBannerHost"></div>
     <div class="composer-in">
-      <div class="ai-box-shell">
+      <button type="button" class="wa-plus-btn" data-action="toggle-sheet" title="إرفاق" id="waPlusBtn"></button>
+      <div class="wa-pill">
         <span class="rec-pill" id="recPill" style="display:none;"><span class="rec-dot"></span><span id="recClock" class="ltr">00:00</span></span>
         <textarea id="msgInp" class="msg-inp" rows="1" placeholder="اكتب رسالة…"></textarea>
-        <div class="composer-foot">
-          <div class="row" style="gap:4px;">
-            <button type="button" class="btn sec mini" data-action="toggle-sheet">＋</button>
-            <button type="button" class="btn mini" style="background:transparent;color:var(--muted);" data-action="toggle-sheet">📎</button>
-            <button type="button" class="btn mini" style="background:transparent;color:var(--muted);" data-pick="camera">📷</button>
-          </div>
-          <span class="muted">Enter للإرسال · Shift+Enter لسطر جديد</span>
-        </div>
+        <button type="button" class="wa-pill-ico" data-action="toggle-sheet" title="ملصق / خيارات" id="waStickerBtn"></button>
+        <button type="button" class="wa-pill-ico" data-pick="camera" title="الكاميرا" id="waCamBtn"></button>
       </div>
-      <button type="button" class="mic-fab" id="micBtn" data-action="toggle-voice" title="تسجيل رسالة صوتية">🎙</button>
-      <button type="button" class="btn pri mini" data-action="send-msg" style="height:40px;padding:0 14px;border-radius:14px;">➤</button>
+      <button type="button" class="wa-action-fab" id="micBtn" data-action="composer-primary" title="تسجيل صوتي / إرسال"></button>
     </div>
   </div>
 
@@ -456,13 +466,13 @@
     <div id="callStageHost" style="flex:1;display:flex;flex-direction:column;justify-content:center;"></div>
     <div class="call-controls-panel">
       <div class="call-grid-4">
-        <button type="button" class="call-tile" id="tileSpeaker" data-action="toggle-speaker"><span>🔊</span><span>السماعة</span></button>
-        <button type="button" class="call-tile" id="tileVideo" data-action="toggle-call-video"><span>📹</span><span>فيديو</span></button>
-        <button type="button" class="call-tile" id="tileMute" data-action="mute-call"><span>🎙</span><span>كتم</span></button>
+        <button type="button" class="call-tile" id="tileSpeaker" data-action="toggle-speaker"><span id="icoSpeaker"></span><span>السماعة</span></button>
+        <button type="button" class="call-tile" id="tileVideo" data-action="toggle-call-video"><span id="icoCallVid"></span><span>فيديو</span></button>
+        <button type="button" class="call-tile" id="tileMute" data-action="mute-call"><span id="icoCallMic"></span><span>كتم</span></button>
         <button type="button" class="call-tile" data-action="toggle-sheet"><span>•••</span><span>المزيد</span></button>
       </div>
       <div class="call-hangup-row">
-        <button type="button" class="call-hangup-btn" data-action="end-call">📞</button>
+        <button type="button" class="call-hangup-btn" data-action="end-call" id="hangupBtn"></button>
       </div>
     </div>
   </div>
@@ -510,10 +520,10 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v92_complete";
+      const STORE_KEY = "sanad_global_unified_v93_wa";
       const LEGACY_KEYS = [
-        "sanad_global_unified_v91_full","sanad_global_unified_v91","sanad_global_unified_v90",
-        "sanad_global_unified_v89","sanad_global_unified_v88","sanad_global_unified_v86"
+        "sanad_global_unified_v92_complete","sanad_global_unified_v91_full","sanad_global_unified_v91",
+        "sanad_global_unified_v90","sanad_global_unified_v89","sanad_global_unified_v88"
       ];
       const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
       const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -523,6 +533,14 @@
 
       const SVG_PHONE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`;
       const SVG_VIDEO = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`;
+      const SVG_MIC = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>`;
+      const SVG_MIC_SM = `<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>`;
+      const SVG_SEND = `<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`;
+      const SVG_STOP = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
+      const SVG_PLUS = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+      const SVG_CAM = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
+      const SVG_STICKER = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-9l-6-6z"/><path d="M15 3v6h6"/></svg>`;
+      const SVG_SPEAKER = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
 
       const LANGUAGES = [
         { code: "ar", name: "العربية", dir: "rtl" },
@@ -549,7 +567,7 @@
           sub: "منظومة الاتصالات والذكاء", notActive: "غير مفعّل", accountBtn: "حسابي",
           chats: "الدردشات", contacts: "الجهات", calls: "المكالمات", radio: "الراديو", ai: "سند AI", settings: "الإعدادات",
           all: "الكل", personal: "شخصية", groups: "مجموعات", rooms: "غرف", noChats: "لا توجد محادثات",
-          writeMsg: "اكتب رسالة…", searchPh: "بحث في المحادثات أو أرقام سند...",
+          writeMsg: "رسالة", searchPh: "بحث في المحادثات أو أرقام سند...",
           root: "الفهرس", backIndex: "‹ رجوع للفهرس",
           grpIdentity: "الهوية والأرقام", grpSecurity: "الأمان والمحادثات", grpSystem: "النظام والاتصال", grpSupport: "خدمة العملاء ومختبر الاختبار",
           account: "حسابي", cards: "البطائق والاشتراكات", ttl: "رسائل المؤقت", privacy: "الخصوصية والأمان",
@@ -584,7 +602,7 @@
           faq2a: "أدخل اسمك الرباعي والدولة وبريدك أو جوالك، اضغط «طلب كود التوثيق»، ثم «تأكيد وتفعيل الحساب».",
           faq3q: "كيف أحمي محادثاتي؟",
           faq3a: "فعّل التشفير (E2EE)، عيّن رمز PIN من «الخصوصية والأمان»، وفعّل التمويه عند الخروج.",
-          audioCall: "📞 اتصال", videoCall: "📹 فيديو", clear: "مسح", accept: "قبول", reject: "رفض",
+          audioCall: "اتصال", videoCall: "فيديو", clear: "مسح", accept: "قبول", reject: "رفض",
           updateAvail: "يتوفر تحديث جديد لتطبيق سَنَد", updateNow: "تحديث الآن",
           plans: {
             vip10: { title: "الباقة السيادية", desc: "أولوية في التوجيه وغرف محادثة مشفّرة." },
@@ -598,7 +616,7 @@
           sub: "Communications & AI Suite", notActive: "Inactive", accountBtn: "Account",
           chats: "Chats", contacts: "Contacts", calls: "Calls", radio: "Radio", ai: "Sanad AI", settings: "Settings",
           all: "All", personal: "Direct", groups: "Groups", rooms: "Rooms", noChats: "No conversations yet",
-          writeMsg: "Write a message…", searchPh: "Search chats or Sanad numbers...",
+          writeMsg: "Message", searchPh: "Search chats or Sanad numbers...",
           root: "Index", backIndex: "‹ Back to Index",
           grpIdentity: "Identity & Numbers", grpSecurity: "Security & Chats", grpSystem: "System & Network", grpSupport: "Customer Care & Lab",
           account: "My Account", cards: "Cards & Subscriptions", ttl: "Disappearing Messages", privacy: "Privacy & Security",
@@ -633,7 +651,7 @@
           faq2a: "Enter your name, country, and email/phone, tap Request OTP, then tap Verify & Activate.",
           faq3q: "How do I secure my chats?",
           faq3a: "Enable E2EE, set a PIN in Privacy & Security, and keep Blur on Leave enabled.",
-          audioCall: "📞 Call", videoCall: "📹 Video", clear: "Clear", accept: "Accept", reject: "Reject",
+          audioCall: "Call", videoCall: "Video", clear: "Clear", accept: "Accept", reject: "Reject",
           updateAvail: "A new Sanad update is available", updateNow: "Update Now",
           plans: {
             vip10: { title: "VIP Sovereign", desc: "Priority routing & encrypted rooms." },
@@ -719,7 +737,18 @@
       function autoResizeTextarea(el) {
         if (!el) return;
         el.style.height = "auto";
-        el.style.height = Math.min(180, Math.max(36, el.scrollHeight)) + "px";
+        el.style.height = Math.min(130, Math.max(28, el.scrollHeight)) + "px";
+      }
+      function syncComposerActionBtn() {
+        const inp = document.getElementById("msgInp");
+        const btn = document.getElementById("micBtn");
+        if (!btn) return;
+        const hasText = !!(inp && inp.value.trim().length > 0);
+        btn.classList.toggle("rec", !!S.recording);
+        btn.classList.toggle("send-mode", !S.recording && hasText);
+        if (S.recording) btn.innerHTML = SVG_STOP;
+        else if (hasText) btn.innerHTML = SVG_SEND;
+        else btn.innerHTML = SVG_MIC;
       }
       function toast(msg) {
         const el = document.getElementById("toast");
@@ -815,12 +844,20 @@
         document.getElementById("lblVo").textContent = tr("viewOnce");
         document.getElementById("lblSil").textContent = tr("silent");
         document.getElementById("dialClearBtn").textContent = tr("clear");
-        document.getElementById("popCallAudio").textContent = tr("audioCall");
-        document.getElementById("popCallVideo").textContent = tr("videoCall");
+        document.getElementById("popCallAudio").innerHTML = `${SVG_PHONE} ${tr("audioCall")}`;
+        document.getElementById("popCallVideo").innerHTML = `${SVG_VIDEO} ${tr("videoCall")}`;
         document.getElementById("ringAcceptBtn").textContent = tr("accept");
         document.getElementById("ringRejectBtn").textContent = tr("reject");
         document.getElementById("updateBannerTxt").textContent = tr("updateAvail");
         document.getElementById("updateBannerBtn").textContent = tr("updateNow");
+        document.getElementById("waPlusBtn").innerHTML = SVG_PLUS;
+        document.getElementById("waStickerBtn").innerHTML = SVG_STICKER;
+        document.getElementById("waCamBtn").innerHTML = SVG_CAM;
+        document.getElementById("icoSpeaker").innerHTML = SVG_SPEAKER;
+        document.getElementById("icoCallVid").innerHTML = SVG_VIDEO;
+        document.getElementById("icoCallMic").innerHTML = SVG_MIC;
+        document.getElementById("hangupBtn").innerHTML = SVG_PHONE;
+        syncComposerActionBtn();
       }
       async function load() {
         try {
@@ -1151,11 +1188,11 @@
 
       function stopVoiceRecorder() { clearInterval(recTimer); if (vadFrame) { cancelAnimationFrame(vadFrame); vadFrame = null; } if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (_) {} } }
       function syncRecUi() {
-        const pill = document.getElementById("recPill"), inp = document.getElementById("msgInp"), clk = document.getElementById("recClock"), btn = document.getElementById("micBtn");
+        const pill = document.getElementById("recPill"), inp = document.getElementById("msgInp"), clk = document.getElementById("recClock");
         if (pill) pill.style.display = S.recording ? "inline-flex" : "none";
         if (inp) inp.style.display = S.recording ? "none" : "block";
         if (clk) clk.textContent = fmtSec(S.recSec);
-        if (btn) { btn.textContent = S.recording ? "⏹" : "🎙"; btn.classList.toggle("rec", !!S.recording); }
+        syncComposerActionBtn();
       }
       async function toggleVoice() {
         if (S.recording) { stopVoiceRecorder(); return; }
@@ -1289,7 +1326,7 @@
             <button type="button" class="btn sec" data-action="sim-incoming-call">${tr("simIncomingCall")}</button>
             <button type="button" class="btn ok" data-action="sim-test-notif">${tr("simTestNotif")}</button>
           </div></div>`;
-          if (b === "support") return back + `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("supportTitle")}</strong><span class="pill ${S.wsOn?"ok":"live"}">${tr("serverStatus")}: ${S.wsOn?"●":"○"}</span></div><div class="muted">${tr("supportDesc")}</div><div class="grid2 stack-sm"><button type="button" class="btn pri" data-open-chat="${SUPPORT_CODE}">💬 ${tr("chatSupport")}</button><button type="button" class="btn ok" data-call-peer="${SUPPORT_CODE}">📞 ${tr("callCentral")}</button></div><textarea class="inp" rows="2" data-bind="ticketDraft" placeholder="${esc(tr("ticketPh"))}">${esc(S.ticketDraft)}</textarea><button type="button" class="btn sec" data-action="send-ticket">${tr("sendTicket")}</button></div></div>`;
+          if (b === "support") return back + `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("supportTitle")}</strong><span class="pill ${S.wsOn?"ok":"live"}">${tr("serverStatus")}: ${S.wsOn?"●":"○"}</span></div><div class="muted">${tr("supportDesc")}</div><div class="grid2 stack-sm"><button type="button" class="btn pri" data-open-chat="${SUPPORT_CODE}">💬 ${tr("chatSupport")}</button><button type="button" class="btn ok" data-call-peer="${SUPPORT_CODE}">${SVG_PHONE} ${tr("callCentral")}</button></div><textarea class="inp" rows="2" data-bind="ticketDraft" placeholder="${esc(tr("ticketPh"))}">${esc(S.ticketDraft)}</textarea><button type="button" class="btn sec" data-action="send-ticket">${tr("sendTicket")}</button></div></div>`;
           if (b === "faq") return back + `<div class="card"><div class="pad"><div class="faq-item"><strong>${tr("faq1q")}</strong><div class="muted">${tr("faq1a")}</div></div><div class="faq-item"><strong>${tr("faq2q")}</strong><div class="muted">${tr("faq2a")}</div></div><div class="faq-item"><strong>${tr("faq3q")}</strong><div class="muted">${tr("faq3a")}</div></div></div></div>`;
           if (b === "chats") return back + `<div class="card">${S.contacts.map(c => `<div class="row-item"><div><strong>${esc(c.name)}</strong><div class="muted">${esc(c.code)}</div></div><select data-ttl-peer="${esc(c.code)}" style="max-width:120px;">${TTL_OPTIONS.map(o => `<option value="${o.sec}" ${Number(S.disappearByPeer[c.code]||0)===o.sec?"selected":""}>${o.label}</option>`).join("")}</select></div>`).join("")}</div>`;
           if (b === "notifications") { const nf = S.notif, r = (k,t) => `<div class="row-item" data-notif="${k}"><strong>${t}</strong><div class="switch ${nf[k]?"on":""}"></div></div>`; return back + `<div class="card"><div class="pad"><button type="button" class="btn pri" data-action="enable-notif">🔔 ${tr("notifications")}</button></div>${r("chats",tr("chats"))}${r("groups",tr("groups"))}${r("sound","🔊")}${r("vibrate","📳")}</div>`; }
@@ -1314,11 +1351,11 @@
         else if (m.viewOnce && !isOut && !m.openedOnce) bodyHtml = `<button type="button" class="btn pri mini" data-open-vo="${esc(m.id)}">👁 1x</button>`;
         else if (m.viewOnce && isOut) bodyHtml = `<div class="vo-locked-card">🔒 1x</div>`;
         else if (m.kind === "call_event") {
-          bodyHtml = `<div class="call-card"><div class="call-card-top"><div class="call-card-ico">${m.callKind==="video"?"📹":"📞"}</div><div><strong style="font-size:13.5px;">${esc(m.text||"مكالمة صوتية")}</strong><div class="muted">${esc(m.time||"")}</div></div></div><button type="button" class="call-card-btn" data-action="toggle-voice">${tr("recordVoiceNote")}</button></div>`;
+          bodyHtml = `<div class="call-card"><div class="call-card-top"><div class="call-card-ico">${m.callKind==="video"?SVG_VIDEO:SVG_PHONE}</div><div><strong style="font-size:13.5px;">${esc(m.text||"مكالمة صوتية")}</strong><div class="muted">${esc(m.time||"")}</div></div></div><button type="button" class="call-card-btn" data-action="toggle-voice">${tr("recordVoiceNote")}</button></div>`;
         } else if (audSrc) {
           const playing = activeAudioId === m.id;
           const bars = [45,70,35,85,55,95,40,75,60,90,45,65,80,50,70,40,85,60,45,75];
-          bodyHtml = `<div class="vn-box"><button type="button" class="vn-play" data-play-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${playing?"❚❚":"▶"}</button><div style="flex:1;display:flex;flex-direction:column;gap:4px;"><div class="vn-bars">${bars.map((h,i)=>`<span class="${playing&&i<10?"on":""}" style="height:${Math.max(5,Math.round(h*0.2))}px;"></span>`).join("")}</div><span class="muted ltr" style="font-size:11px;">${esc(m.audioDur||"0:06")}</span></div><div class="vn-avatar-wrap"><div class="vn-avatar">${esc((contactName(m.from)[0]||"س"))}</div><span class="vn-mic-badge">🎙</span></div></div>`;
+          bodyHtml = `<div class="vn-box"><button type="button" class="vn-play" data-play-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${playing?"❚❚":"▶"}</button><div style="flex:1;display:flex;flex-direction:column;gap:4px;"><div class="vn-bars">${bars.map((h,i)=>`<span class="${playing&&i<10?"on":""}" style="height:${Math.max(5,Math.round(h*0.2))}px;"></span>`).join("")}</div><span class="muted ltr" style="font-size:11px;">${esc(m.audioDur||"0:06")}</span></div><div class="vn-avatar-wrap"><div class="vn-avatar">${esc((contactName(m.from)[0]||"س"))}</div><span class="vn-mic-badge">${SVG_MIC_SM}</span></div></div>`;
         } else {
           const isImg = src && String(m.mediaType||"").startsWith("image/");
           const isVid = src && (String(m.mediaType||"").startsWith("video/") || /\.(mp4|webm|mov)(\?|$)/i.test(src));
@@ -1343,7 +1380,7 @@
           const isLocked = !!S.lockedPeers[S.peerNum];
           document.getElementById("hdrTitle").textContent = contactName(S.peerNum);
           document.getElementById("hdrSub").textContent = `${S.peerNum} · ${ttlLabel}${S.priv.e2eMessages?" · E2EE":""}`;
-          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-peer-lock">${isLocked?"🔒":"🔓"}</button><button type="button" class="btn sec mini" data-action="cycle-ttl">⏳ ${ttlLabel}</button><div class="wa-call-pill"><button type="button" data-action="call-audio">${SVG_PHONE}</button><button type="button" data-action="call-video">${SVG_VIDEO}</button></div><button type="button" class="btn sec mini" data-action="back-chats">‹</button>`;
+          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-peer-lock">${isLocked?"🔒":"🔓"}</button><button type="button" class="btn sec mini" data-action="cycle-ttl">⏳ ${ttlLabel}</button><div class="wa-call-pill"><button type="button" data-action="call-audio" title="اتصال صوتي">${SVG_PHONE}</button><button type="button" data-action="call-video" title="مكالمة فيديو">${SVG_VIDEO}</button></div><button type="button" class="btn sec mini" data-action="back-chats">‹</button>`;
         } else {
           document.getElementById("hdrTitle").textContent = "Sanad";
           document.getElementById("hdrSub").textContent = S.myNum ? `${S.myNum} · ${tr(S.presenceMode)}` : tr("notActive");
@@ -1415,7 +1452,7 @@
           view.innerHTML = `<div class="radio-live-box"><div class="row" style="justify-content:space-between;"><div><strong>${tr("radioTitle")}</strong><div class="muted">${tr("radioSub")}</div></div><span class="pill ${S.radio.playing?"live":"ok"}">${S.radio.playing?"● LIVE":"READY"} · ${liveMin}m</span></div><select id="stationSel"><option value="sanad" ${S.radio.station==="sanad"?"selected":""}>راديو سند</option><option value="quran" ${S.radio.station==="quran"?"selected":""}>إذاعة القرآن الكريم</option></select><div class="radio-controls"><button type="button" class="btn ok radio-btn-live" data-action="radio-play">${tr("playLive")}</button><button type="button" class="btn danger radio-btn-live" data-action="radio-stop">${tr("stopLive")}</button></div></div>`;
           return;
         }
-        view.innerHTML = `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("ai")}</strong><button type="button" class="btn sec mini" data-action="ai-speak-out">🔊 ${tr("listenAi")}</button></div><div class="chat-box" style="min-height:180px;">${S.aiMsgs.map(m => `<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble"><span class="bubble-text">${esc(m.text)}</span></div></div>`).join("")}</div><div class="row"><button type="button" class="btn sec" data-action="ai-voice-in">${S.aiListening?"⏹":"🎙"}</button><input class="inp" data-bind="aiDraft" placeholder="..." value="${esc(S.aiDraft)}" style="flex:1;" /><button type="button" class="btn pri" data-action="ai-send">${tr("send")}</button></div></div></div>`;
+        view.innerHTML = `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>${tr("ai")}</strong><button type="button" class="btn sec mini" data-action="ai-speak-out">${SVG_SPEAKER} ${tr("listenAi")}</button></div><div class="chat-box" style="min-height:180px;">${S.aiMsgs.map(m => `<div class="msg ${m.role==="user"?"out":"in"}"><div class="bubble"><span class="bubble-text">${esc(m.text)}</span></div></div>`).join("")}</div><div class="row"><button type="button" class="btn sec" data-action="ai-voice-in">${S.aiListening?SVG_STOP:SVG_MIC}</button><input class="inp" data-bind="aiDraft" placeholder="..." value="${esc(S.aiDraft)}" style="flex:1;" /><button type="button" class="btn pri" data-action="ai-send">${SVG_SEND} ${tr("send")}</button></div></div></div>`;
       }
 
       document.addEventListener("contextmenu", (e) => { if (S.priv.noCopy && e.target.closest(".bubble, .chat-box")) e.preventDefault(); });
@@ -1502,12 +1539,18 @@
         else if (act === "flip-camera") toast("تبديل الكاميرا");
         else if (act === "add-contact") { const name = (document.getElementById("cName")?.value||"").trim(), code = clean(document.getElementById("cNum")?.value||""); if (!valid88(code) || getContact(code)) return toast("88..."); S.contacts.unshift({ name: name||code, code, muted: false, blocked: false, fav: false }); save(); render(); }
         else if (act === "toggle-voice") toggleVoice();
+        else if (act === "composer-primary") {
+          if (S.recording) { stopVoiceRecorder(); return; }
+          const inp = document.getElementById("msgInp");
+          const text = (inp?.value || "").trim();
+          if (text) { inp.value = ""; autoResizeTextarea(inp); syncComposerActionBtn(); sendPayload({ text }); }
+          else toggleVoice();
+        }
         else if (act === "gen-test-vn") injectTestVoiceNote();
         else if (act === "sim-incoming-call") simulateIncomingCallTest();
         else if (act === "sim-test-notif") triggerTestNotification();
         else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: "📍 موقعي الحالي (مشاركة آمنة)" }); }
         else if (act === "send-card") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: `👤 بطاقة رقم سند: ${S.myNum || SUPPORT_CODE}` }); }
-        else if (act === "send-msg") { const inp = document.getElementById("msgInp"); const text = (inp?.value||"").trim(); if (!text) return; inp.value = ""; autoResizeTextarea(inp); sendPayload({ text }); }
         else if (act === "req-otp") { const otp = String(Math.floor(100000 + Math.random() * 900000)); S.profile.otpSent = otp; S.profile.otpInput = otp; save(); render(); toast(otp); }
         else if (act === "verify-otp") { if (!S.myNum) S.myNum = issueUnique88(S.selectedPlanId); S.profile.verified = true; save(); render(); toast(S.myNum); }
         else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0]; const code = issueUnique88(pl.id); const voucherCode = `SND-${pl.prefix}-${Math.floor(1000 + Math.random() * 8999)}`; S.lastIssuedCard = { voucherCode, sanadNumber: code, holderName: S.cardForm.fullName || "Sanad" }; S.redeemInput = voucherCode; save(); render(); toast(voucherCode); }
@@ -1534,6 +1577,7 @@
       document.addEventListener("input", (e) => {
         if (e.target?.id === "msgInp") {
           autoResizeTextarea(e.target);
+          syncComposerActionBtn();
           if (S.priv.typingIndicator && S.peerNum && S.myNum) {
             sendWs({ type: "typing", from: clean(S.myNum), to: normPeer(S.peerNum), active: true });
             clearTimeout(typingTimer);
@@ -1554,7 +1598,7 @@
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           const t = (e.target.value || "").trim();
-          if (t) { e.target.value = ""; autoResizeTextarea(e.target); sendPayload({ text: t }); }
+          if (t) { e.target.value = ""; autoResizeTextarea(e.target); syncComposerActionBtn(); sendPayload({ text: t }); }
         }
       });
 

@@ -33,6 +33,7 @@ const RADIO_TRACKS_DIR = path.join(RADIO_DIR, "tracks");
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+fs.mkdirSync(RADIO_TRACKS_DIR, { recursive: true });
 
 const PLANS = [
   { id: "vip10", price: "$10", prefix: "8888", title: "VIP Sovereign", digits: 8 },
@@ -165,6 +166,7 @@ let store = loadStore();
 let saveTimer = null;
 let isPersisting = false;
 let pendingPersist = false;
+const reservedCodes = new Set();
 
 function writeStoreAtomic() {
   if (isPersisting) {
@@ -198,7 +200,6 @@ function flushStoreSync() {
   writeStoreAtomic();
 }
 
-/* Rate limiter with periodic cleanup */
 const rateBuckets = new Map();
 function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
   return (req, res, next) => {
@@ -239,10 +240,14 @@ function cleanDigits(val) {
     .replace(/\D/g, "");
 }
 
+function isGroupOrRoomId(val) {
+  return /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(String(val || "").trim());
+}
+
 function normalizePeerId(val) {
   const s = String(val || "").trim();
   if (!s) return "";
-  if (/^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(s)) return s.slice(0, 32);
+  if (isGroupOrRoomId(s)) return s.slice(0, 32);
   const d = cleanDigits(s);
   if (!d) return "";
   if (d === SUPPORT_LINE || d === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
@@ -307,8 +312,9 @@ function pruneExpiredMessages() {
 }
 
 function isCodeUsed(code) {
+  if (reservedCodes.has(code)) return true;
   if (code === SUPPORT_LINE || code === LEGACY_SUPPORT_LINE) return true;
-  if (store.users[code]) return true;
+  if (store.users[code] || store.contacts[code]) return true;
   for (const u of Object.values(store.users)) {
     if (Array.isArray(u.numbers) && u.numbers.some(n => n.code === code)) return true;
   }
@@ -334,19 +340,28 @@ function buildTieredSuffix(planId) {
 function generateUniqueNumber(planId) {
   const plan = PLANS.find(p => p.id === planId) || PLANS[4];
   let guard = 0;
-  while (guard < 400) {
+  while (guard < 800) {
     const { prefix, suffix } = buildTieredSuffix(plan.id);
     const code = `${prefix}${suffix}`.slice(0, 8);
-    if (/^88\d{6}$/.test(code) && !isCodeUsed(code)) return { code, plan };
+    if (/^88\d{6}$/.test(code) && !isCodeUsed(code)) {
+      reservedCodes.add(code);
+      return { code, plan };
+    }
     guard++;
   }
-  const fallback = `88${String(Date.now()).slice(-6)}`;
-  return { code: fallback, plan };
+  for (let n = 100000; n <= 999999; n++) {
+    const code = `88${n}`;
+    if (!isCodeUsed(code)) {
+      reservedCodes.add(code);
+      return { code, plan };
+    }
+  }
+  throw new Error("number_pool_exhausted");
 }
 
 function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomCode = "" } = {}) {
   const code = normalizePeerId(rawContact.code || rawContact.sanadCode);
-  if (!code) return null;
+  if (!code || isGroupOrRoomId(code)) return null;
 
   const prev = store.contacts[code] || {};
   const contact = {
@@ -378,7 +393,7 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
 
 function buildVCard(contact) {
   const safeName = String(contact.name || contact.code).replace(/[\r\n;]/g, " ");
-  const lines = [
+  return [
     "BEGIN:VCARD",
     "VERSION:3.0",
     `FN:${safeName}`,
@@ -387,8 +402,7 @@ function buildVCard(contact) {
     contact.email ? `EMAIL;TYPE=INTERNET:${contact.email}` : "",
     `NOTE:Sanad ID ${contact.code} (${contact.plan || "Sanad"})`,
     "END:VCARD"
-  ].filter(Boolean);
-  return lines.join("\r\n");
+  ].filter(Boolean).join("\r\n");
 }
 
 function getLocalRadioTrackPaths() {
@@ -531,10 +545,36 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
-  if (req.path === "/sw.js" || req.path === "/index.html") {
+  if (req.path === "/sw.js") {
     res.setHeader("Cache-Control", "no-store, must-revalidate");
   }
   next();
+});
+
+/* PWA Manifest to hide browser address bar when installed */
+app.get("/manifest.json", (_req, res) => {
+  const customManifest = path.join(PUBLIC_DIR, "manifest.json");
+  if (fs.existsSync(customManifest)) {
+    return res.type("application/manifest+json").sendFile(customManifest);
+  }
+  res.type("application/manifest+json").json({
+    name: "Sanad — منظومة الاتصال الرقمية",
+    short_name: "Sanad",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    display_override: ["standalone", "fullscreen"],
+    orientation: "portrait",
+    background_color: "#0b131f",
+    theme_color: "#0b131f",
+    lang: "ar",
+    dir: "rtl",
+    icons: [
+      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }
+    ]
+  });
 });
 
 if (fs.existsSync(PUBLIC_DIR)) {
@@ -588,9 +628,17 @@ function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
   return deliveredCount;
 }
 
+function getGroupOrRoomMembers(targetId) {
+  const grp = store.groups.find(g => g.id === targetId);
+  if (grp && Array.isArray(grp.members)) return grp.members;
+  const room = store.rooms.find(r => r.code === targetId);
+  if (room && Array.isArray(room.members)) return room.members;
+  return [];
+}
+
 function queueOfflineMessage(targetId, msg) {
   const norm = normalizePeerId(targetId);
-  if (!norm || norm.startsWith("grp-") || norm.startsWith("chn-") || norm.startsWith("ROOM-")) return;
+  if (!norm || isGroupOrRoomId(norm)) return;
   if (!Array.isArray(store.offlineInbox[norm])) store.offlineInbox[norm] = [];
   if (!store.offlineInbox[norm].some(m => m.id === msg.id)) {
     store.offlineInbox[norm].push(msg);
@@ -608,11 +656,13 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
   const from = normalizePeerId(body.from || body.senderId || "");
   const to = normalizePeerId(body.to || body.toNumber || body.threadId || "");
-  const threadId = normalizePeerId(body.threadId || to || from);
+  if (!from || !to) return { ok: false, error: "invalid_parties" };
+
+  const threadId = isGroupOrRoomId(to) ? to : normalizePeerId(body.threadId || to);
   const ttlSec = Math.max(0, Math.min(Number(body.ttlSec || 0), 90 * 24 * 3600));
   const ts = Number(body.ts || Date.now());
-
   const senderContact = store.contacts[from];
+
   const msg = {
     id: msgId,
     threadId,
@@ -650,13 +700,14 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   store.messages.push(msg);
   if (store.messages.length > 3000) store.messages = store.messages.slice(-3000);
 
-  const targets = [to];
-  const grp = store.groups.find(g => g.id === to);
-  if (grp && Array.isArray(grp.members)) targets.push(...grp.members);
-
-  const delivered = broadcast({ type: "new_message", message: msg }, targets) > 0;
-  if (!delivered && to && !to.startsWith("grp-") && !to.startsWith("chn-") && !to.startsWith("ROOM-")) {
-    queueOfflineMessage(to, msg);
+  let delivered = false;
+  if (isGroupOrRoomId(to)) {
+    const members = getGroupOrRoomMembers(to);
+    const recipients = members.filter(m => m !== from);
+    delivered = broadcast({ type: "new_message", message: msg }, recipients) > 0;
+  } else {
+    delivered = broadcast({ type: "new_message", message: msg }, [to]) > 0;
+    if (!delivered) queueOfflineMessage(to, msg);
   }
   persistStore();
 
@@ -865,7 +916,14 @@ app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "
     return res.status(400).json({ ok: false, error: "holder_details_required" });
   }
 
-  const { code, plan } = generateUniqueNumber(planId);
+  let issued;
+  try {
+    issued = generateUniqueNumber(planId);
+  } catch (err) {
+    return res.status(409).json({ ok: false, error: err?.message || "number_pool_exhausted" });
+  }
+  const { code, plan } = issued;
+
   let voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
   while (store.cards[voucherCode]) voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
 
@@ -910,7 +968,7 @@ app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "
     owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
   }
   store.users[ownerCode] = owner;
-  persistStore();
+  flushStoreSync();
 
   const mailResult = await trySendEmailBestEffort({
     to: contact,
@@ -1017,7 +1075,7 @@ app.get("/api/contacts/directory", (_req, res) => {
 
 app.post("/api/contacts/upsert", (req, res) => {
   const code = normalizePeerId(req.body?.sanadCode || req.body?.code);
-  if (!code) return res.status(400).json({ ok: false, error: "sanadCode required" });
+  if (!code || isGroupOrRoomId(code)) return res.status(400).json({ ok: false, error: "sanadCode required" });
   const contact = syncContactEverywhere(
     {
       code,
@@ -1033,41 +1091,52 @@ app.post("/api/contacts/upsert", (req, res) => {
     }
   );
   persistStore();
-  broadcast({ type: "contact_synced", contact });
   res.json({ ok: true, contact, vcardUrl: `/api/contacts/${encodeURIComponent(code)}/vcard` });
 });
 
-/* Messages */
+/* Messages — strictly isolated per DM or group membership */
 app.get("/api/messages", (req, res) => {
   pruneExpiredMessages();
   const threadId = normalizePeerId(req.query?.threadId || "");
-  const list = threadId
-    ? store.messages.filter(m => m.threadId === threadId || m.to === threadId || m.from === threadId)
-    : store.messages.slice(-200);
-  res.json({ ok: true, messages: list });
+  const viewer = normalizePeerId(req.query?.sanadId || "");
+  if (!threadId) return res.json({ ok: true, messages: [] });
+
+  const list = store.messages.filter(m => {
+    if (isGroupOrRoomId(threadId)) {
+      if (m.to !== threadId && m.threadId !== threadId) return false;
+      if (!viewer) return false;
+      return getGroupOrRoomMembers(threadId).includes(viewer) || m.from === viewer;
+    }
+    if (!viewer) return false;
+    return (m.from === viewer && m.to === threadId) || (m.from === threadId && m.to === viewer);
+  });
+  res.json({ ok: true, messages: list.slice(-200) });
 });
 
 app.get("/api/messages/sync", (req, res) => {
   pruneExpiredMessages();
   const sanadId = normalizePeerId(req.query?.sanadId || "");
+  if (!sanadId) return res.json({ ok: true, messages: [] });
   const since = Number(req.query?.since || 0);
+
+  const memberGroupIds = new Set([
+    ...store.groups.filter(g => Array.isArray(g.members) && g.members.includes(sanadId)).map(g => g.id),
+    ...store.rooms.filter(r => Array.isArray(r.members) && r.members.includes(sanadId)).map(r => r.code)
+  ]);
+
   const list = store.messages.filter(m => {
     if (since && Number(m.ts || 0) <= since) return false;
-    if (!sanadId) return true;
-    return (
-      m.from === sanadId ||
-      m.to === sanadId ||
-      m.threadId === sanadId ||
-      String(m.to || "").startsWith("grp-") ||
-      String(m.to || "").startsWith("chn-") ||
-      String(m.to || "").startsWith("ROOM-")
-    );
+    if (isGroupOrRoomId(m.to)) {
+      return memberGroupIds.has(m.to) || m.from === sanadId;
+    }
+    return m.from === sanadId || m.to === sanadId;
   }).slice(-300);
   res.json({ ok: true, messages: list });
 });
 
 app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "msg_send" }), (req, res) => {
   const result = storeAndDeliverMessage(req.body || {}, null);
+  if (result.error) return res.status(400).json({ ok: false, error: result.error });
   res.json({ ok: true, ...result });
 });
 
@@ -1080,30 +1149,42 @@ app.post("/api/messages/edit", (req, res) => {
   msg.text = text;
   msg.edited = true;
   persistStore();
-  broadcast({ type: "message_edited", id, text, edited: true });
+  const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
+  broadcast({ type: "message_edited", id, text, edited: true }, targets);
   res.json({ ok: true, message: msg });
 });
 
 app.post("/api/messages/delete", (req, res) => {
   const id = String(req.body?.id || "").trim();
   if (!id) return res.status(400).json({ ok: false, error: "id_required" });
-  const before = store.messages.length;
+  const msg = store.messages.find(m => m.id === id);
+  if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   store.messages = store.messages.filter(m => m.id !== id);
-  if (store.messages.length === before) return res.status(404).json({ ok: false, error: "not_found" });
   persistStore();
-  broadcast({ type: "message_deleted", id });
+  const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
+  broadcast({ type: "message_deleted", id }, targets);
   res.json({ ok: true, deletedId: id });
 });
 
 /* Groups & Rooms */
-app.get("/api/groups", (_req, res) => res.json({ ok: true, groups: store.groups, rooms: store.rooms }));
+app.get("/api/groups", (req, res) => {
+  const member = normalizePeerId(req.query?.sanadId || "");
+  const groups = member
+    ? store.groups.filter(g => Array.isArray(g.members) && g.members.includes(member))
+    : store.groups;
+  const rooms = member
+    ? store.rooms.filter(r => Array.isArray(r.members) && r.members.includes(member))
+    : store.rooms;
+  res.json({ ok: true, groups, rooms });
+});
 
 app.post("/api/groups/create", (req, res) => {
   const name = String(req.body?.name || "").trim().slice(0, 120);
   if (!name) return res.status(400).json({ ok: false, error: "name required" });
-  const members = Array.isArray(req.body?.members)
-    ? [...new Set(req.body.members.map(normalizePeerId).filter(Boolean))]
-    : Object.keys(store.contacts);
+  const creator = normalizePeerId(req.body?.creator || "");
+  const rawMembers = Array.isArray(req.body?.members) ? req.body.members : [];
+  const members = [...new Set([creator, ...rawMembers].map(normalizePeerId).filter(Boolean))];
+  if (!members.length) return res.status(400).json({ ok: false, error: "members required" });
   const grp = {
     id: "grp-" + Date.now().toString().slice(-6),
     name,
@@ -1116,12 +1197,19 @@ app.post("/api/groups/create", (req, res) => {
 });
 
 /* Calls */
-app.get("/api/calls", (_req, res) => res.json({ ok: true, calls: store.calls.slice(-100) }));
+app.get("/api/calls", (req, res) => {
+  const peer = normalizePeerId(req.query?.sanadId || "");
+  const list = peer ? store.calls.filter(c => c.peer === peer || c.by === peer) : store.calls;
+  res.json({ ok: true, calls: list.slice(-100) });
+});
+
 app.post("/api/calls/log", (req, res) => {
   const peer = normalizePeerId(req.body?.peer || req.body?.to || "");
+  const by = normalizePeerId(req.body?.from || req.body?.by || "");
   const contact = store.contacts[peer];
   const entry = {
     id: "c_" + Date.now(),
+    by,
     direction: String(req.body?.direction || "outgoing").slice(0, 20),
     kind: String(req.body?.kind || "audio").slice(0, 20),
     durationSec: Math.max(0, Number(req.body?.durationSec || 0)),
@@ -1419,7 +1507,8 @@ wss.on("connection", (ws) => {
         msg.reactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
         msg.reactions[from || "peer"] = emoji;
         persistStore();
-        broadcast({ type: "message_reaction", id, emoji, from, reactions: msg.reactions });
+        const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
+        broadcast({ type: "message_reaction", id, emoji, from, reactions: msg.reactions }, targets);
       }
       return;
     }
@@ -1427,9 +1516,11 @@ wss.on("connection", (ws) => {
     if (data.type === "delete_message") {
       const id = String(data.id || "").trim();
       if (!id) return;
+      const msg = store.messages.find(m => m.id === id);
       store.messages = store.messages.filter(m => m.id !== id);
       persistStore();
-      broadcast({ type: "message_deleted", id });
+      const targets = msg ? (isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]) : null;
+      broadcast({ type: "message_deleted", id }, targets);
       return;
     }
 
@@ -1439,8 +1530,12 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "group_call_signal" && data.signal) {
-      const members = Array.isArray(data.signal.members) ? data.signal.members.map(normalizePeerId).filter(Boolean) : [];
-      broadcast({ type: "group_call_signal", signal: { ...data.signal, from: boundId || normalizePeerId(data.signal.from) } }, members.length ? members : null);
+      const roomOrGroupId = normalizePeerId(data.signal.roomId || data.signal.groupId || "");
+      const members = roomOrGroupId ? getGroupOrRoomMembers(roomOrGroupId) : [];
+      if (!members.length) return;
+      const sender = boundId || normalizePeerId(data.signal.from);
+      const recipients = members.filter(m => m !== sender);
+      broadcast({ type: "group_call_signal", signal: { ...data.signal, from: sender } }, recipients);
       return;
     }
 
@@ -1448,7 +1543,7 @@ wss.on("connection", (ws) => {
       const to = normalizePeerId(data.signal.to);
       const from = normalizePeerId(boundId || data.signal.from);
       const sig = { ...data.signal, from, to };
-      if (!to) return;
+      if (!to || isGroupOrRoomId(to)) return;
 
       if (sig.action === "accept" || sig.action === "reject" || sig.action === "end") {
         pendingCallSignals.delete(from);

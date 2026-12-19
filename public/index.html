@@ -29,6 +29,8 @@
       --wa-in-border: rgba(255, 255, 255, 0.05);
       --bubble-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
       --bubble-meta: rgba(236, 231, 223, 0.56);
+      --pattern-stroke: rgba(214, 174, 122, 0.075);
+      --pattern-dot: rgba(214, 174, 122, 0.09);
       --nav-bg: rgba(255, 255, 255, 0.94);
       --nav-fg: #111b21;
       --nav-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
@@ -54,6 +56,8 @@
       --wa-in-border: rgba(17, 27, 33, 0.06);
       --bubble-shadow: 0 1px 2px rgba(17, 27, 33, 0.08);
       --bubble-meta: rgba(27, 36, 42, 0.52);
+      --pattern-stroke: rgba(122, 88, 48, 0.085);
+      --pattern-dot: rgba(122, 88, 48, 0.11);
       --nav-bg: #ffffff;
       --nav-fg: #111b21;
       --nav-shadow: 0 1px 5px rgba(0, 0, 0, 0.14);
@@ -67,7 +71,6 @@
     body.has-bar { padding-bottom: calc(var(--dock-h) + 74px + env(safe-area-inset-bottom, 0px)); }
     body.has-both { padding-bottom: calc(var(--dock-h) + 124px + env(safe-area-inset-bottom, 0px)); }
 
-    /* وضع المحادثة: إخفاء التبويبات وتوسيع الشاشة بالكامل بدون إطارات */
     body.in-thread {
       background: var(--chat-bg);
       padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
@@ -82,7 +85,6 @@
     body.no-copy .bubble, body.no-copy .chat-box { user-select: none; -webkit-user-select: none; }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
-    /* الهيدر */
     .hdr {
       position: sticky; top: 0; z-index: 40;
       background: var(--surface); border-bottom: 1px solid var(--border);
@@ -217,12 +219,38 @@
     }
     .wa-call-pill button + button { border-inline-start: 1px solid var(--border); }
 
-    /* مساحة الرسائل بدون أي إطار (مطابقة لواتساب) */
+    /* مساحة الرسائل مع خلفية زخرفية اختيارية متوافقة مع الهوية */
     .chat-box {
-      background: transparent; border: none; border-radius: 0;
+      position: relative;
+      background: var(--chat-bg); border: none; border-radius: 0;
       padding: 12px 4px 16px; min-height: calc(100dvh - 150px);
       display: flex; flex-direction: column; gap: 7px;
+      overflow: hidden;
     }
+    .chat-box::before {
+      content: "";
+      position: fixed;
+      inset: 58px 0 64px 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      transition: opacity .22s ease;
+    }
+    body.in-thread.bg-arabesque .chat-box::before {
+      opacity: 1;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='rgba(214,174,122,0.085)' stroke-width='1.1'%3E%3Cpath d='M48 8 L60 36 L88 48 L60 60 L48 88 L36 60 L8 48 L36 36 Z'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Ccircle cx='0' cy='0' r='8'/%3E%3Ccircle cx='96' cy='0' r='8'/%3E%3Ccircle cx='0' cy='96' r='8'/%3E%3Ccircle cx='96' cy='96' r='8'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 96px 96px;
+    }
+    body.light.in-thread.bg-arabesque .chat-box::before {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='rgba(122,88,48,0.095)' stroke-width='1.1'%3E%3Cpath d='M48 8 L60 36 L88 48 L60 60 L48 88 L36 60 L8 48 L36 36 Z'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Ccircle cx='0' cy='0' r='8'/%3E%3Ccircle cx='96' cy='0' r='8'/%3E%3Ccircle cx='0' cy='96' r='8'/%3E%3Ccircle cx='96' cy='96' r='8'/%3E%3C/g%3E%3C/svg%3E");
+    }
+    body.in-thread.bg-dots .chat-box::before {
+      opacity: 1;
+      background-image: radial-gradient(var(--pattern-dot) 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+    }
+    .chat-box > * { position: relative; z-index: 1; }
+
     .date-chip {
       align-self: center; margin: 8px 0 6px; padding: 3px 12px;
       border-radius: 10px; background: var(--surface); color: var(--muted);
@@ -249,7 +277,6 @@
       border-start-end-radius: 5px;
     }
 
-    /* صفحة معلومات العميل / الفهرس التفاعلي */
     .profile-hero {
       display: flex; flex-direction: column; align-items: center; gap: 8px;
       padding: 20px 16px 16px; text-align: center;
@@ -310,7 +337,7 @@
     .media-vid { max-width: 250px; max-height: 230px; border-radius: 10px; margin-top: 2px; display: block; background: #000; }
     .file-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; padding: 6px 9px; border-radius: 8px; background: rgba(127,127,127,0.12); color: inherit; text-decoration: none; font-size: 12.5px; font-weight: 700; }
     .vo-locked-card { display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 12.5px; font-weight: 800; color: var(--accent); }
-    .typing-bar { font-size: 12px; color: var(--accent); padding: 0 6px; min-height: 16px; }
+    .typing-bar { font-size: 12px; color: var(--accent); padding: 0 6px; min-height: 16px; position: relative; z-index: 1; }
     .rec-pill { display: inline-flex; align-items: center; gap: 6px; color: #e06666; font-size: 13px; font-weight: 800; padding: 0 4px; white-space: nowrap; }
     .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: pulse 1s infinite; }
 
@@ -325,7 +352,6 @@
     .search-in { max-width: 900px; margin: 0 auto; display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 0 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
     .search-in input { flex: 1; background: transparent; border: none; color: var(--text); padding: 9px 4px; outline: none; font-family: var(--font); }
 
-    /* شريط الكتابة المريح بنمط واتساب وملاصق لأسفل الشاشة داخل المحادثة */
     .composer {
       position: fixed; left: 0; right: 0;
       bottom: calc(env(safe-area-inset-bottom, 0px) + var(--kb-offset));
@@ -412,7 +438,6 @@
     .key { height: 48px; border-radius: 14px; border: 1px solid rgba(229, 198, 155, 0.35); background: radial-gradient(circle at 50% 25%, rgba(229, 198, 155, 0.2), var(--surface-2)); color: #fff; font-size: 20px; font-weight: 900; cursor: pointer; }
     body.light .key { color: var(--text); }
 
-    /* التبويبات السفلية: ناعمة وتختفي تلقائياً داخل المحادثات وصفحة العميل */
     .dock {
       position: fixed; left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
       z-index: 80; max-width: 900px; margin: 0 auto;
@@ -641,10 +666,10 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v96_wa_clean";
+      const STORE_KEY = "sanad_global_unified_v97_bg_pattern";
       const LEGACY_KEYS = [
-        "sanad_global_unified_v95_comfort","sanad_global_unified_v94_8digit","sanad_global_unified_v93_wa",
-        "sanad_global_unified_v92_complete","sanad_global_unified_v91_full","sanad_global_unified_v91"
+        "sanad_global_unified_v96_wa_clean","sanad_global_unified_v95_comfort",
+        "sanad_global_unified_v94_8digit","sanad_global_unified_v93_wa"
       ];
       const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
       const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -716,6 +741,7 @@
           audioCall: "اتصال", videoCall: "فيديو", clear: "مسح", accept: "قبول", reject: "رفض",
           updateAvail: "يتوفر تحديث جديد لتطبيق سَنَد", updateNow: "تحديث الآن",
           themeAuto: "تلقائي (حسب النظام)", themeDark: "ليلي", themeLight: "نهاري",
+          bgArabesque: "زخرفة سند", bgDots: "نقاط ناعمة", bgNone: "سادة",
           plans: {
             vip10: { title: "الباقة السيادية", desc: "أولوية في التوجيه وغرف محادثة مشفّرة." },
             pro5:  { title: "الأعمال المتقدمة", desc: "مكالمات جماعية وإدارة عدة أرقام." },
@@ -763,6 +789,7 @@
           audioCall: "Call", videoCall: "Video", clear: "Clear", accept: "Accept", reject: "Reject",
           updateAvail: "A new Sanad update is available", updateNow: "Update Now",
           themeAuto: "Auto (System)", themeDark: "Dark", themeLight: "Light",
+          bgArabesque: "Arabesque", bgDots: "Soft Dots", bgNone: "Plain",
           plans: {
             vip10: { title: "VIP Sovereign", desc: "Priority routing & encrypted rooms." },
             pro5:  { title: "Business Pro", desc: "Group calls & multi-number control." },
@@ -798,7 +825,7 @@
         recording: false, recSec: 0, recPreviewUrl: "", recPreviewDur: "", recPreviewPlaying: false,
         aiListening: false,
         pinCode: "", lockedPeers: {}, unlockedPeers: {},
-        themeMode: "auto", theme: "dark", fontSize: 15, language: "ar",
+        themeMode: "auto", theme: "dark", chatBgPattern: "arabesque", fontSize: 15, language: "ar",
         profile: { fullName: "", country: "اليمن", email: "", phone: "", socialHandle: "", channel: "email", otpSent: "", otpInput: "", otpDelivery: "", verified: false, securityMode: "general" },
         presenceMode: "online",
         priv: { hidePresence: false, noCopy: true, blurLeave: true, strictContacts: true, readReceipts: true, typingIndicator: true, e2eMessages: true, hideNotifPreview: false, autoLockLeave: false },
@@ -835,6 +862,12 @@
         document.body.classList.toggle("light", isLight);
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", isLight ? "#fcfbf8" : "#0f141a");
+      }
+      function applyChatBgPattern() {
+        const pat = ["arabesque", "dots", "none"].includes(S.chatBgPattern) ? S.chatBgPattern : "arabesque";
+        S.chatBgPattern = pat;
+        document.body.classList.remove("bg-arabesque", "bg-dots", "bg-none");
+        document.body.classList.add("bg-" + pat);
       }
       if (sysThemeMq?.addEventListener) {
         sysThemeMq.addEventListener("change", () => { if (S.themeMode === "auto") { applyTheme(); renderHdr(); } });
@@ -964,7 +997,7 @@
         return {
           myNum: S.myNum, myNumbers: S.myNumbers, issuedRegistry: S.issuedRegistry, plan: S.plan, selectedPlanId: S.selectedPlanId,
           cardForm: S.cardForm, lastIssuedCard: S.lastIssuedCard, presenceMode: S.presenceMode, pinCode: S.pinCode,
-          lockedPeers: S.lockedPeers, themeMode: S.themeMode, theme: S.theme, fontSize: S.fontSize, language: S.language, profile: S.profile,
+          lockedPeers: S.lockedPeers, themeMode: S.themeMode, theme: S.theme, chatBgPattern: S.chatBgPattern, fontSize: S.fontSize, language: S.language, profile: S.profile,
           priv: S.priv, notif: S.notif, lowBw: S.lowBw, disappearByPeer: S.disappearByPeer, unreadByPeer: S.unreadByPeer,
           contacts: S.contacts, groups: S.groups, rooms: S.rooms, messages: S.messages.slice(-300), callLogs: S.callLogs.slice(-80),
           pendingQueue: S.pendingQueue.slice(-100), aiMsgs: S.aiMsgs.slice(-50),
@@ -1036,7 +1069,7 @@
         if (S.myNum && !S.myNumbers.length) S.myNumbers.push({ code: S.myNum, planId: S.selectedPlanId || "vip10", label: planText(S.selectedPlanId || "vip10").title, price: "$10" });
         if (S.myNum && !S.profile.verified) S.profile.verified = true;
         if (!S.dial || !S.dial.startsWith("88")) S.dial = "88";
-        applyLang(); applyTheme(); syncAppBadge();
+        applyLang(); applyTheme(); applyChatBgPattern(); syncAppBadge();
         document.body.classList.toggle("no-copy", !!S.priv.noCopy);
         document.documentElement.style.setProperty("--fs", (S.fontSize || 15) + "px");
         if (S.pinCode) document.getElementById("lockScreen").classList.add("active");
@@ -1248,7 +1281,9 @@
           };
           ws.onclose = () => { S.wsOn = false; renderHdr(); setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(12000, reconnectDelay * 1.4); };
           ws.onmessage = async (ev) => {
-            const p = JSON.parse(ev.data || "null"); if (!p) return;
+            let p = null;
+            try { p = JSON.parse(ev.data || "null"); } catch (_) { return; }
+            if (!p) return;
             if (p.type === "key_exchange" && p.from && p.pubKey) await deriveAesKey(normPeer(p.from), p.pubKey);
             else if (p.type === "typing" && p.from && S.priv.typingIndicator) {
               const sender = normPeer(p.from); if (getContact(sender)?.blocked) return;
@@ -1291,19 +1326,20 @@
         const ttl = Number(S.disappearByPeer[to] || 0);
         const replySnap = S.replyTo ? { id: S.replyTo.id, text: S.replyTo.text, from: S.replyTo.from } : null;
         S.replyTo = null;
-        const msg = {
-          id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-          threadId: to, from: clean(S.myNum), to, kind,
+        const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const wireMsg = {
+          id: msgId, threadId: to, from: clean(S.myNum), to, kind,
           text: enc ? "" : text, enc, encrypted: !!enc, replyTo: replySnap,
           audioUrl, audioDur, mediaName, mediaUrl, mediaType, folderEntries,
           viewOnce: !!S.viewOnceNext, openedOnce: false, silent: !!S.silentDispatch, status: "⏳",
           ttlSec: ttl, expiresAt: ttl > 0 ? Date.now() + ttl * 1000 : 0, time: nowTime()
         };
+        const localMsg = { ...wireMsg, text };
         S.viewOnceNext = false;
-        S.messages.push({ ...msg, text }); save(); render();
-        sendWs({ type: "new_message", message: msg });
-        const res = await apiPost("/api/messages/send", msg, true);
-        if (res?.ok) { const m = S.messages.find(x => x.id === msg.id); if (m) m.status = res.delivered ? "✓✓" : "✓"; save(); render(); }
+        S.messages.push(localMsg); save(); render();
+        sendWs({ type: "new_message", message: wireMsg });
+        const res = await apiPost("/api/messages/send", wireMsg, true);
+        if (res?.ok) { const m = S.messages.find(x => x.id === msgId); if (m) m.status = res.delivered ? "✓✓" : "✓"; save(); render(); }
       }
 
       function generateTestWavDataUrl(durationSec = 2.2) {
@@ -1442,7 +1478,6 @@
         document.getElementById("dialPopDigits").textContent = S.dial || "88";
       }
 
-      /* صفحة معلومات العميل / الفهرس التفاعلي (تفتح من الضغط على الاسم في الهيدر) */
       function renderPeerProfile(peer) {
         const isGroup = peer.startsWith("grp-") || peer.startsWith("chn-") || peer.startsWith("ROOM-");
         const cMeta = !isGroup ? ensureContactMeta(peer, contactName(peer)) : null;
@@ -1486,7 +1521,15 @@
               <strong>⏳ الرسائل المؤقتة</strong>
               <span class="chev-badge"><span>${ttlLabel}</span>${navArrowHtml()}</span>
             </div>
-            <div class="row-item">
+            <div class="pad" style="border-top:1px solid rgba(214,174,122,0.1);">
+              <strong style="font-size:13px;">🎨 خلفية شاشة الدردشة</strong>
+              <div class="row">
+                <button type="button" class="btn ${S.chatBgPattern==="arabesque"?"pri":"sec"} mini" data-bg-pattern="arabesque">${tr("bgArabesque")}</button>
+                <button type="button" class="btn ${S.chatBgPattern==="dots"?"pri":"sec"} mini" data-bg-pattern="dots">${tr("bgDots")}</button>
+                <button type="button" class="btn ${S.chatBgPattern==="none"?"pri":"sec"} mini" data-bg-pattern="none">${tr("bgNone")}</button>
+              </div>
+            </div>
+            <div class="row-item" style="border-top:1px solid rgba(214,174,122,0.1);">
               <strong>🛡 التشفير التام (E2EE)</strong>
               <span class="pill ok">${S.priv.e2eMessages ? "مفعّل" : "معطّل"}</span>
             </div>
@@ -1576,6 +1619,12 @@
               <button type="button" class="btn ${S.themeMode==="auto"?"pri":"sec"} mini" data-theme-mode="auto">${tr("themeAuto")}</button>
               <button type="button" class="btn ${S.themeMode==="dark"?"pri":"sec"} mini" data-theme-mode="dark">🌙 ${tr("themeDark")}</button>
               <button type="button" class="btn ${S.themeMode==="light"?"pri":"sec"} mini" data-theme-mode="light">☀ ${tr("themeLight")}</button>
+            </div>
+            <label class="muted">خلفية شاشة الدردشة</label>
+            <div class="row">
+              <button type="button" class="btn ${S.chatBgPattern==="arabesque"?"pri":"sec"} mini" data-bg-pattern="arabesque">${tr("bgArabesque")}</button>
+              <button type="button" class="btn ${S.chatBgPattern==="dots"?"pri":"sec"} mini" data-bg-pattern="dots">${tr("bgDots")}</button>
+              <button type="button" class="btn ${S.chatBgPattern==="none"?"pri":"sec"} mini" data-bg-pattern="none">${tr("bgNone")}</button>
             </div>
             <label class="muted">اللغة</label>
             <select data-bind="language">${LANGUAGES.map(l => `<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select>
@@ -1680,6 +1729,7 @@
 
       function render() {
         pruneExpiredMessages();
+        applyChatBgPattern();
         const inThread = (S.tab === "chats" && S.chatView === "thread");
         const inProfile = (S.tab === "chats" && S.chatView === "profile");
         document.body.classList.toggle("in-thread", inThread);
@@ -1757,6 +1807,8 @@
         }
         const tm = e.target.closest("[data-theme-mode]");
         if (tm) { S.themeMode = tm.dataset.themeMode; applyTheme(); save(); render(); return; }
+        const bgPat = e.target.closest("[data-bg-pattern]");
+        if (bgPat) { S.chatBgPattern = bgPat.dataset.bgPattern; applyChatBgPattern(); save(); render(); toast("تم تحديث خلفية الدردشة"); return; }
         const keyBtn = e.target.closest("[data-dial-key]");
         if (keyBtn) { S.dial = (clean(S.dial || "88") + keyBtn.dataset.dialKey).slice(0, 8); renderKeypad(); return; }
         const privEl = e.target.closest("[data-priv]");
@@ -1824,7 +1876,7 @@
         else if (act === "go-account") { S.tab = "settings"; S.setBranch = "account"; render(); }
         else if (act === "toggle-theme") { S.themeMode = S.theme === "dark" ? "light" : "dark"; applyTheme(); save(); render(); }
         else if (act === "toggle-drive") document.getElementById("driveScreen").classList.toggle("active");
-        else if (act === "lock-now") { S.unlockedPeers = {}; closeMsgSheet(); document.getElementById("attachSheet").classList.remove("open"); S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open"); document.getElementById("lockScreen").classList.add("active"); }
+        else if (act === "lock-now") { S.unlockedPeers = {}; closeMsgSheet(); document.getElementById("attachSheet").classList.remove("open"); S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open"); document.getElementById("incomingRing").classList.remove("active"); document.getElementById("lockScreen").classList.add("active"); }
         else if (act === "unlock-pin") { const v = (document.getElementById("unlockPin")?.value||"").trim(); if (!S.pinCode || v === S.pinCode) document.getElementById("lockScreen").classList.remove("active"); else toast("PIN"); }
         else if (act === "toggle-peer-lock") { if (!S.pinCode) return toast("عيّن رمز PIN أولاً من الخصوصية والأمان"); const p = S.peerNum; S.lockedPeers[p] = !S.lockedPeers[p]; if (!S.lockedPeers[p]) delete S.unlockedPeers[p]; save(); render(); }
         else if (act === "unlock-peer") { const v = (document.getElementById("peerPinInp")?.value||"").trim(); if (v === S.pinCode) { S.unlockedPeers[S.peerNum] = true; render(); } else toast("رمز PIN غير صحيح"); }

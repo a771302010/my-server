@@ -11,9 +11,10 @@ const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT || 10000);
 const MAX_NUMBERS = 10;
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024);
 const MAX_WS_BYTES = 512 * 1024;
-const SUPPORT_LINE = "88888888";
+const SUPPORT_LINE = "88885059";
+const LEGACY_SUPPORT_LINE = "88888888";
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
@@ -31,10 +32,10 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const PLANS = [
   { id: "vip10", price: "$10", prefix: "8888", title: "VIP Sovereign", digits: 8 },
-  { id: "pro5",  price: "$5",  prefix: "8885", title: "Business Pro",  digits: 8 },
-  { id: "plus3", price: "$3",  prefix: "883",  title: "Verified Plus", digits: 8 },
-  { id: "lite2", price: "$2",  prefix: "882",  title: "Smart Line",    digits: 8 },
-  { id: "base1", price: "$1",  prefix: "881",  title: "Starter Line",  digits: 8 }
+  { id: "pro5",  price: "$5",  prefix: "8850", title: "Business Pro",  digits: 8 },
+  { id: "plus3", price: "$3",  prefix: "8830", title: "Verified Plus", digits: 8 },
+  { id: "lite2", price: "$2",  prefix: "8820", title: "Smart Line",    digits: 8 },
+  { id: "base1", price: "$1",  prefix: "8810", title: "Starter Line",  digits: 8 }
 ];
 
 const TABS_CONFIG = [
@@ -48,21 +49,24 @@ const TABS_CONFIG = [
 
 const SETTINGS_INDEX = [
   { id: "account",       label: "حسابي",               meta: "الأرقام والتوثيق" },
-  { id: "cards",         label: "البطائق والتوليد",     meta: "$1–$10" },
-  { id: "chats",         label: "المؤقت",               meta: "24h / 7d / 90d" },
-  { id: "privacy",       label: "درع الخصوصية",         meta: "PIN وE2EE" },
+  { id: "cards",         label: "البطائق والاشتراكات", meta: "$1–$10" },
+  { id: "chats",         label: "رسائل المؤقت",         meta: "24h / 7d / 90d" },
+  { id: "privacy",       label: "الخصوصية والأمان",     meta: "PIN وE2EE" },
   { id: "notifications", label: "الإشعارات",            meta: "صوت وتنبيه" },
-  { id: "storage",       label: "البيانات",             meta: "مزامنة وتحديث" },
-  { id: "appearance",    label: "اللغات (17)",          meta: "المظهر والخط" },
-  { id: "lowbw",         label: "نطاق منخفض",          meta: "توفير البيانات" },
+  { id: "storage",       label: "البيانات والتخزين",     meta: "مزامنة وتحديث" },
+  { id: "appearance",    label: "اللغات والمظهر",        meta: "17 لغة وخلفية" },
+  { id: "lowbw",         label: "النطاق المنخفض",      meta: "توفير البيانات" },
   { id: "support",       label: "الدعم وسنترال سند",    meta: SUPPORT_LINE },
-  { id: "faq",           label: "دليل العميل والأسئلة", meta: "3" }
+  { id: "faq",           label: "دليل العميل والأسئلة", meta: "3" },
+  { id: "lab",           label: "مختبر الاختبار",        meta: "VN / CALL" }
 ];
 
 const LAYOUT_SAFE_CONFIG = {
   dockClearancePx: 96,
   composerAboveDock: true,
   hideDockOnKeyboard: true,
+  hideDockInThreadAndProfile: true,
+  chatBackgroundPatterns: ["arabesque", "dots", "none"],
   radioMode: "LIVE_BROADCAST_ONLY",
   contactSingleSource: true,
   aiPresentation: "cards_stream"
@@ -92,9 +96,9 @@ const defaultStore = {
   contacts: {
     [SUPPORT_LINE]: {
       code: SUPPORT_LINE,
-      name: "سنترال الدعم الرسمي",
+      name: "دعم سند المباشر",
       role: "support",
-      plan: "Official",
+      plan: "VIP Sovereign",
       planPrice: "Free",
       savedInPhonebook: true,
       updatedAt: new Date().toISOString()
@@ -129,11 +133,15 @@ function loadStore() {
     }
     const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
     const base = cloneData(defaultStore);
+    const mergedContacts = { ...base.contacts, ...(parsed?.contacts || {}) };
+    if (mergedContacts[LEGACY_SUPPORT_LINE] && !parsed?.contacts?.[SUPPORT_LINE]) {
+      mergedContacts[SUPPORT_LINE] = { ...mergedContacts[LEGACY_SUPPORT_LINE], code: SUPPORT_LINE };
+    }
     return {
       ...base,
       ...(parsed && typeof parsed === "object" ? parsed : {}),
       users: parsed?.users || {},
-      contacts: { ...base.contacts, ...(parsed?.contacts || {}) },
+      contacts: mergedContacts,
       cards: parsed?.cards || {},
       offlineInbox: parsed?.offlineInbox || {},
       supportTickets: Array.isArray(parsed?.supportTickets) ? parsed.supportTickets : [],
@@ -174,13 +182,21 @@ function normalizePeerId(val) {
   if (s.startsWith("grp-") || s.startsWith("chn-") || s.startsWith("ROOM-")) return s;
   const d = cleanDigits(s);
   if (!d) return "";
-  if (d === SUPPORT_LINE) return SUPPORT_LINE;
+  if (d === SUPPORT_LINE || d === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
   if (d.length === 8 && d.startsWith("88")) return d;
   return d.slice(0, 8);
 }
 
 function normalizePresence(val) {
   return ["online", "stealth", "invisible"].includes(val) ? val : "online";
+}
+
+function normalizeThemeMode(val) {
+  return ["auto", "dark", "light"].includes(val) ? val : "auto";
+}
+
+function normalizeChatBgPattern(val) {
+  return ["arabesque", "dots", "none"].includes(val) ? val : "arabesque";
 }
 
 function safeFileName(name, fallbackExt = ".bin") {
@@ -203,7 +219,7 @@ function detectMime(fileName, kind, explicitMime) {
   };
   if (map[ext]) return map[ext];
   if (kind === "image") return "image/jpeg";
-  if (kind === "audio") return "audio/mpeg";
+  if (kind === "audio") return "audio/webm";
   if (kind === "video") return "video/mp4";
   if (kind === "folder") return "application/zip";
   return "application/octet-stream";
@@ -217,7 +233,7 @@ function pruneExpiredMessages() {
 }
 
 function isCodeUsed(code) {
-  if (code === SUPPORT_LINE) return true;
+  if (code === SUPPORT_LINE || code === LEGACY_SUPPORT_LINE) return true;
   if (store.users[code]) return true;
   for (const u of Object.values(store.users)) {
     if (Array.isArray(u.numbers) && u.numbers.some(n => n.code === code)) return true;
@@ -254,7 +270,6 @@ function generateUniqueNumber(planId) {
   return { code: fallback, plan };
 }
 
-/* Sync Contact Everywhere (Single Source of Truth) */
 function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomCode = "" } = {}) {
   const code = normalizePeerId(rawContact.code || rawContact.sanadCode);
   if (!code) return null;
@@ -518,14 +533,22 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     text: String(body.text || "").slice(0, 8000),
     enc: body.enc && typeof body.enc === "object" ? body.enc : null,
     encrypted: Boolean(body.encrypted || body.enc),
+    replyTo: body.replyTo && typeof body.replyTo === "object" ? {
+      id: String(body.replyTo.id || ""),
+      text: String(body.replyTo.text || "").slice(0, 300),
+      from: normalizePeerId(body.replyTo.from || "")
+    } : null,
     audioUrl: String(body.audioUrl || ""),
+    audioDur: String(body.audioDur || ""),
     mediaName: String(body.mediaName || "").slice(0, 260),
     mediaUrl: String(body.mediaUrl || ""),
     mediaType: String(body.mediaType || ""),
     mediaSize: Number(body.mediaSize || 0),
     folderEntries: Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [],
     viewOnce: Boolean(body.viewOnce),
+    openedOnce: Boolean(body.openedOnce),
     silent: Boolean(body.silent),
+    status: String(body.status || "✓"),
     ttlSec,
     expiresAt: ttlSec > 0 ? Number(body.expiresAt || Date.now() + ttlSec * 1000) : 0,
     time: body.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -579,7 +602,8 @@ app.get("/api/tabs/config", (_req, res) => {
     settingsIndex: SETTINGS_INDEX,
     layout: LAYOUT_SAFE_CONFIG,
     plans: PLANS,
-    maxNumbers: MAX_NUMBERS
+    maxNumbers: MAX_NUMBERS,
+    maxUploadBytes: MAX_UPLOAD_BYTES
   });
 });
 
@@ -656,7 +680,7 @@ app.post("/api/uploads", async (req, res) => {
     } else {
       const body = req.body || {};
       kind = String(body.kind || "file").toLowerCase();
-      originalName = String(body.name || (kind === "audio" ? "voice.m4a" : kind === "folder" ? "folder.zip" : "attachment.bin"));
+      originalName = String(body.name || (kind === "audio" ? "voice.webm" : kind === "folder" ? "folder.zip" : "attachment.bin"));
       const rawData = String(body.dataUrl || body.base64 || "");
       if (!rawData) return res.status(400).json({ ok: false, error: "file_data_required" });
       const match = rawData.match(/^data:([^;]+);base64,(.+)$/);
@@ -867,6 +891,9 @@ app.post("/api/profile/upsert", (req, res) => {
     plan: String(req.body?.plan ?? prev.plan ?? "VIP Sovereign"),
     securityMode: String(req.body?.securityMode ?? prev.securityMode ?? "general"),
     presence: normalizePresence(req.body?.presence ?? prev.presence ?? "online"),
+    themeMode: normalizeThemeMode(req.body?.themeMode ?? prev.themeMode ?? "auto"),
+    chatBgPattern: normalizeChatBgPattern(req.body?.chatBgPattern ?? prev.chatBgPattern ?? "arabesque"),
+    language: String(req.body?.language ?? prev.language ?? "ar").trim() || "ar",
     numbers,
     updatedAt: new Date().toISOString()
   };
@@ -1077,6 +1104,7 @@ function handleRadioStream(stationKey, req, res) {
 
 app.get("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
 app.get("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
+app.get(["/radio/live.m3u8", "/radio/stream.mp3", "/radio/broadcast.mp4"], (req, res) => handleRadioStream("sanad", req, res));
 
 /* AI Assist (Structured Cards Payload) */
 async function handleAi(req, res) {
@@ -1150,6 +1178,8 @@ const wss = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_WS_BYTES 
 wss.on("connection", (ws) => {
   let boundId = "";
   let clientEntry = null;
+  ws.isAlive = true;
+  ws.on("pong", () => { ws.isAlive = true; });
 
   ws.on("message", (raw) => {
     let data = null;
@@ -1204,7 +1234,12 @@ wss.on("connection", (ws) => {
 
     if (data.type === "read_receipt") {
       const to = normalizePeerId(data.to);
-      if (to) broadcast({ type: "read_receipt", from: boundId || normalizePeerId(data.from), to, id: data.id || data.messageId, messageId: data.messageId || data.id }, [to]);
+      const msgId = String(data.id || data.messageId || "");
+      if (msgId) {
+        const storedMsg = store.messages.find(m => m.id === msgId);
+        if (storedMsg) { storedMsg.status = "👁"; persistStore(); }
+      }
+      if (to) broadcast({ type: "read_receipt", from: boundId || normalizePeerId(data.from), to, id: msgId, messageId: msgId }, [to]);
       return;
     }
 
@@ -1251,6 +1286,15 @@ wss.on("connection", (ws) => {
     }
   });
 });
+
+const wsHeartbeat = setInterval(() => {
+  wss.clients.forEach((client) => {
+    if (client.isAlive === false) return client.terminate();
+    client.isAlive = false;
+    try { client.ping(); } catch (_) {}
+  });
+}, 30000);
+wsHeartbeat.unref?.();
 
 process.on("unhandledRejection", () => {});
 process.on("uncaughtException", () => {});

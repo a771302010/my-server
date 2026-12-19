@@ -17,16 +17,12 @@
       --accent: #d6ae7a;
       --accent-soft: rgba(214, 174, 122, 0.14);
       --ok: #3fb984;
-      --gold: #d97706;
       --text: #ece7df;
       --muted: #9aa5b1;
       --font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-      min-width: 0;
-    }
+    *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 
     html, body {
       margin: 0;
@@ -174,10 +170,7 @@
       gap: 8px;
       transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .tier-card:hover {
-      transform: translateY(-2px);
-      border-color: rgba(214, 174, 122, 0.65);
-    }
+    .tier-card:hover { transform: translateY(-2px); border-color: rgba(214, 174, 122, 0.65); }
     .tier-card.selected {
       border-color: var(--accent);
       background: linear-gradient(155deg, rgba(214, 174, 122, 0.18), #121a24);
@@ -215,10 +208,7 @@
       font-size: 14px;
       margin-top: 6px;
     }
-    input:focus, select:focus {
-      outline: 2px solid rgba(214, 174, 122, 0.45);
-      border-color: var(--accent);
-    }
+    input:focus, select:focus { outline: 2px solid rgba(214, 174, 122, 0.45); border-color: var(--accent); }
 
     .summary-bar {
       background: var(--bg);
@@ -264,6 +254,19 @@
       letter-spacing: 6px;
       font-weight: 900;
       font-size: 17px !important;
+    }
+
+    .voucher-card {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px dashed var(--accent);
+      background: var(--bg);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
 
     .status-box {
@@ -322,7 +325,7 @@
     <section class="hero-card" id="heroCard">
       <h2 class="hero-title" id="heroTitleEl">بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية</h2>
       <p class="hero-desc" id="heroDescEl">
-        1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP • Email / SMS / Voice / WhatsApp). 3) أدخل رمز التحقق لإصدار بطاقة سند الرقمية (88...) وتفعيل الجلسة.
+        1) اختر الفئة المناسبة من القائمة أدناه. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP). 3) أكّد الرمز لإصدار بطاقة سند الرقمية (88...) وحفظها في حسابك الموحّد.
       </p>
     </section>
 
@@ -334,8 +337,8 @@
       <h2 class="sec-title" id="sec2TitleEl" style="margin-top:14px;">2. بيانات المشترك وقناة التحقق</h2>
       <div class="grid-2">
         <div>
-          <label for="subFullNameInp" id="nameLblEl">الاسم (اختياري)</label>
-          <input id="subFullNameInp" type="text" autocomplete="name" placeholder="الاسم الكامل (اختياري)" />
+          <label for="subFullNameInp" id="nameLblEl">الاسم الكامل</label>
+          <input id="subFullNameInp" type="text" autocomplete="name" placeholder="الاسم الكامل" />
         </div>
         <div>
           <label for="subCountrySel" id="countryLblEl">الدولة</label>
@@ -367,8 +370,8 @@
       </div>
 
       <div class="summary-bar">
-        <div><span id="summaryTierPrefixEl">الفئة المختارة:</span> <strong id="selectedTierLabel">الدرجة الخامسة — باقة 1$</strong> • <span class="ltr" id="previewPrefixBadge">881</span></div>
-        <div><span id="summaryFeePrefixEl">الرسوم:</span> <strong class="ltr" id="computedPriceLabel" style="color:var(--accent);">$1.00 USD</strong></div>
+        <div><span id="summaryTierPrefixEl">الفئة المختارة:</span> <strong id="selectedTierLabel">VIP Sovereign</strong> • <span class="ltr" id="previewPrefixBadge">8888</span></div>
+        <div><span id="summaryFeePrefixEl">الرسوم:</span> <strong class="ltr" id="computedPriceLabel" style="color:var(--accent);">$10</strong></div>
       </div>
 
       <div class="row">
@@ -385,26 +388,36 @@
         </div>
       </div>
 
+      <div id="voucherBox" class="voucher-card hidden">
+        <div>
+          <div style="font-size:12px;color:var(--muted);">قسيمة التفعيل الصادرة</div>
+          <strong class="ltr" id="voucherCodeText" style="font-size:16px;color:var(--accent);"></strong>
+        </div>
+        <div class="row" style="margin-top:0;">
+          <button type="button" class="sec" id="copyVoucherBtn">نسخ الكود</button>
+          <button type="button" id="openAppBtn">دخول التطبيق</button>
+        </div>
+      </div>
+
       <div id="activationBox" class="status-box" aria-live="polite">اختر الفئة ثم أدخل البريد أو الجوال واضغط "طلب رمز التحقق (OTP)".</div>
     </section>
   </main>
 
-  <script src="/sanad-sync-api.js"></script>
   <script>
     (() => {
       'use strict';
 
       const OTP_REGEX = /^\d{4,6}$/;
       const API_BASES = ['', 'https://my-server-t0s5.onrender.com'];
-      const UNIFIED_KEY = 'sanad_global_unified_v76';
-      const V76_STATE_KEY = 'sanad_v76_state';
+      const UNIFIED_KEY = 'sanad_global_unified_v87';
+      const LEGACY_UNIFIED_KEY = 'sanad_global_unified_v76';
 
       const TIERS = [
-        { key: 'TIER_5_1', nameAr: 'الدرجة الخامسة — باقة 1$', nameEn: 'Tier 5 — $1 Plan', price: '$1.00 USD', prefix: '881', specsAr: 'مراسلة واتصال أساسي + راديو سند والطقس والمواقيت (تبدأ بـ 881).', specsEn: 'Core messaging & calls + SANAD radio, weather & prayer times (starts with 881).' },
-        { key: 'TIER_4_2', nameAr: 'الدرجة الرابعة — باقة 2$', nameEn: 'Tier 4 — $2 Plan', price: '$2.00 USD', prefix: '882', specsAr: 'حفظ محلي + نسخة سحابية + غرف حتى 150 عضو (تبدأ بـ 882).', specsEn: 'Local storage + cloud backup + rooms up to 150 members (starts with 882).' },
-        { key: 'TIER_3_3', nameAr: 'الدرجة الثالثة — باقة 3$', nameEn: 'Tier 3 — $3 Plan', price: '$3.00 USD', prefix: '883', specsAr: 'سعة متوازنة 250 عضواً ومزايا سحابية ورقم واضح (تبدأ بـ 883).', specsEn: 'Balanced 250-member capacity, cloud sync & clear prefix (starts with 883).' },
-        { key: 'TIER_2_5', nameAr: 'الدرجة الثانية — باقة 5$', nameEn: 'Tier 2 — $5 Plan', price: '$5.00 USD', prefix: '885', specsAr: 'غرف حتى 500 عضو وأدوات أعمال وتقارير متقدمة (تبدأ بـ 885).', specsEn: 'Rooms up to 500 members + business tools & ledger reports (starts with 885).' },
-        { key: 'TIER_1_VIP_10', nameAr: 'الدرجة الأولى — VIP (10$)', nameEn: 'Tier 1 — VIP ($10)', price: '$10.00 USD', prefix: '8888', specsAr: 'أرقام VIP مميزة سهلة الحفظ (8888...) وغرف حتى 1000 عضو وأولوية قصوى.', specsEn: 'Signature easy-to-remember VIP numbers (8888...), rooms up to 1000 & top priority.' }
+        { key: 'vip10', planId: 'vip10', nameAr: 'VIP Sovereign — باقة 10$', nameEn: 'VIP Sovereign ($10)', price: '$10', prefix: '8888', specsAr: 'أسهل الأرقام المتناظرة/المتكررة (8888...) + أولوية ومسارات مشفرة.', specsEn: 'Signature easy VIP numbers (8888...) + priority & encrypted routes.' },
+        { key: 'pro5',  planId: 'pro5',  nameAr: 'Business Pro — باقة 5$',  nameEn: 'Business Pro ($5)',  price: '$5',  prefix: '8850', specsAr: 'أرقام ثنائية مرتبة (8850...) + غرف أعمال وتحكم متعدد.', specsEn: 'Ordered dual prefixes (8850...) + business rooms & controls.' },
+        { key: 'plus3', planId: 'plus3', nameAr: 'Verified Plus — باقة 3$', nameEn: 'Verified Plus ($3)', price: '$3',  prefix: '8830', specsAr: 'أرقام متناسقة (8830...) + سجل موسّع وملفات أكبر.', specsEn: 'Balanced prefixes (8830...) + extended history & uploads.' },
+        { key: 'lite2', planId: 'lite2', nameAr: 'Smart Line — باقة 2$',    nameEn: 'Smart Line ($2)',    price: '$2',  prefix: '8820', specsAr: 'أرقام متوازنة (8820...) + مراسلة مستقرة وصوت واضح.', specsEn: 'Balanced line (8820...) + stable messaging & clear voice.' },
+        { key: 'base1', planId: 'base1', nameAr: 'Starter Line — باقة 1$',  nameEn: 'Starter Line ($1)',  price: '$1',  prefix: '8810', specsAr: 'رقم تأسيسي (8810...) + تفعيل أساسي لسند.', specsEn: 'Starter line (8810...) + core Sanad activation.' }
       ];
 
       const UI_TEXT = {
@@ -413,17 +426,16 @@
           brandSub: 'اختيار الفئة ← إرسال رمز التحقق ← تأكيد الرمز وإصدار البطاقة',
           homeLink: 'الرئيسية', clientLink: 'بوابة العملاء', readyPill: 'جاهز للتفعيل',
           heroTitle: 'بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية',
-          heroDesc: '1) اختر الفئة المناسبة من القائمة أدناه مع ظهور مؤشر الاختيار الضوئي. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP • Email / SMS / Voice / WhatsApp). 3) أدخل رمز التحقق لإصدار بطاقة سند الرقمية وتفعيل الجلسة.',
+          heroDesc: '1) اختر الفئة المناسبة. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP). 3) أكّد الرمز لإصدار بطاقة سند الرقمية (88...) وحفظها في حسابك الموحّد.',
           sec1Title: '1. اختر فئة الاشتراك', sec1Sub: 'اضغط على أي فئة لتحديدها ثم أكمل البيانات لإرسال رمز التحقق.',
-          sec2Title: '2. بيانات المشترك وقناة التحقق', nameLbl: 'الاسم (اختياري)', namePh: 'الاسم الكامل (اختياري)',
+          sec2Title: '2. بيانات المشترك وقناة التحقق', nameLbl: 'الاسم الكامل', namePh: 'الاسم الكامل',
           countryLbl: 'الدولة', emailLbl: 'البريد الإلكتروني', phoneLbl: 'رقم الجوال', channelLbl: 'قناة إرسال الرمز',
           summaryTierPrefix: 'الفئة المختارة:', summaryFeePrefix: 'الرسوم:', activateBtn: 'طلب رمز التحقق (OTP)',
           otpLbl: 'أدخل رمز التحقق (4 إلى 6 أرقام):', confirmOtpBtn: '✓ تأكيد وإصدار البطاقة', resendOtpBtn: 'إعادة إرسال الرمز',
           initialStatus: 'اختر الفئة ثم أدخل البريد أو الجوال واضغط "طلب رمز التحقق (OTP)".',
           missingContactErr: 'أدخل البريد الإلكتروني أو رقم الجوال أولاً.', invalidEmailErr: 'صيغة البريد الإلكتروني غير صحيحة.',
           sendingOtpPill: 'جاري إرسال الرمز...', waitingOtpPill: 'بانتظار رمز التحقق',
-          otpSentOk: 'تم إرسال رمز التحقق؛ راجع بريدك أو قناتك ثم أدخل الرمز.',
-          otpGatewayWarn: 'تم إنشاء طلب التحقق على الخادم؛ استخدم رمز المعاينة إن ظهر أو تحقق من إعدادات المزوّد.',
+          otpGatewayWarn: 'تم إنشاء طلب التحقق؛ تم تعبئة رمز المعاينة إن وُجد.',
           otpSentErr: 'تعذر إرسال رمز التحقق.', networkErr: 'تعذر الاتصال بالخادم.',
           invalidOtpFormatErr: 'أدخل رمز التحقق المكوّن من 4 إلى 6 أرقام.', verifyFailedErr: 'رمز التحقق غير صحيح.',
           issuedOkPrefix: '✓ تم إصدار وتفعيل بطاقة سند بنجاح:'
@@ -433,17 +445,16 @@
           brandSub: 'Select Tier ← Send OTP ← Verify Code & Issue Card',
           homeLink: 'Home', clientLink: 'Client Portal', readyPill: 'Ready to Activate',
           heroTitle: 'Tier Selection & Digital Card Activation Protocol',
-          heroDesc: '1) Pick a tier below to highlight your selection. 2) Enter your email or phone and choose a channel. 3) Enter the verification code to issue your SANAD card and activate the session.',
+          heroDesc: '1) Pick a tier. 2) Enter your email or phone and choose an OTP channel. 3) Verify to issue your SANAD card (88...) and sync your session.',
           sec1Title: '1. Select Subscription Tier', sec1Sub: 'Tap any tier to select it, then complete your details to request an OTP.',
-          sec2Title: '2. Subscriber Details & Verification Channel', nameLbl: 'Name (Optional)', namePh: 'Full Name (Optional)',
+          sec2Title: '2. Subscriber Details & Verification Channel', nameLbl: 'Full Name', namePh: 'Full Name',
           countryLbl: 'Country', emailLbl: 'Email Address', phoneLbl: 'Mobile Number', channelLbl: 'OTP Delivery Channel',
           summaryTierPrefix: 'Selected Tier:', summaryFeePrefix: 'Fee:', activateBtn: 'Request OTP Code',
           otpLbl: 'Enter Verification Code (4 to 6 digits):', confirmOtpBtn: '✓ Verify & Issue Card', resendOtpBtn: 'Resend Code',
           initialStatus: 'Select a tier, enter your email or phone, and click "Request OTP Code".',
           missingContactErr: 'Please enter an email address or mobile number first.', invalidEmailErr: 'Please enter a valid email address.',
           sendingOtpPill: 'Sending OTP...', waitingOtpPill: 'Awaiting OTP Code',
-          otpSentOk: 'Verification code sent; check your inbox/channel and enter the code.',
-          otpGatewayWarn: 'Verification request created on server; use dev code if shown or check provider settings.',
+          otpGatewayWarn: 'OTP requested; preview code auto-filled when available.',
           otpSentErr: 'Failed to send verification code.', networkErr: 'Unable to reach the server.',
           invalidOtpFormatErr: 'Please enter a valid 4 to 6-digit verification code.', verifyFailedErr: 'Invalid verification code.',
           issuedOkPrefix: '✓ SANAD card issued and activated:'
@@ -451,34 +462,15 @@
       };
 
       let currentLang = 'ar';
-      let selectedKey = 'TIER_5_1';
+      let selectedKey = 'vip10';
       let pendingData = null;
+      let lastVoucherCode = '';
 
       const t = () => UI_TEXT[currentLang] || UI_TEXT.ar;
       const normalizeDigits = (val) => String(val || '')
         .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
         .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
         .trim();
-
-      function generateSanad88Number(tierObj, phoneDigits) {
-        const prefix = (tierObj && tierObj.prefix) || '881';
-        const cleanPhone = normalizeDigits(phoneDigits).replace(/\D/g, '');
-        if (tierObj && tierObj.key === 'TIER_1_VIP_10') {
-          const vipPatterns = ['1001', '2002', '5005', '7777', '8080', '9009', '1234', '7000'];
-          if (cleanPhone.length >= 4) {
-            const last4 = cleanPhone.slice(-4);
-            const mirrored = last4[0] + last4[1] + last4[1] + last4[0];
-            const cand = `${prefix}${mirrored}`;
-            if (/^88\d{4,12}$/.test(cand)) return cand;
-          }
-          return `${prefix}${vipPatterns[Math.floor(Math.random() * vipPatterns.length)]}`;
-        }
-        if (cleanPhone.length >= 4) {
-          const cand = `${prefix}${cleanPhone.slice(-5)}`;
-          if (/^88\d{4,12}$/.test(cand)) return cand;
-        }
-        return `${prefix}${Math.floor(10000 + Math.random() * 89999)}`;
-      }
 
       async function postJsonWithFallback(paths, payload) {
         let lastErr = null;
@@ -513,41 +505,66 @@
         else if (mode === 'warn') box.classList.add('warn');
       }
 
+      function saveVaultSnapshot(snap) {
+        try {
+          localStorage.setItem(UNIFIED_KEY, JSON.stringify(snap));
+          localStorage.setItem(LEGACY_UNIFIED_KEY, JSON.stringify(snap));
+        } catch (_) {}
+        if ('indexedDB' in window) {
+          try {
+            const req = indexedDB.open('sanad_vault_db', 1);
+            req.onupgradeneeded = () => { req.result.createObjectStore('state'); };
+            req.onsuccess = () => {
+              const tx = req.result.transaction('state', 'readwrite');
+              tx.objectStore('state').put(snap, 'snapshot');
+            };
+          } catch (_) {}
+        }
+      }
+
       function persistUnifiedSession(payload) {
         try {
           const card88 = normalizeDigits(payload.cardNumber || payload.sanadCode || '');
-          localStorage.setItem('sanad_active_session', JSON.stringify({
-            ...payload, cardNumber: card88, sanadCode: card88, savedAt: new Date().toISOString()
-          }));
+          const sessionObj = { ...payload, cardNumber: card88, sanadCode: card88, savedAt: new Date().toISOString() };
+          localStorage.setItem('sanad_active_session', JSON.stringify(sessionObj));
 
-          if (card88) {
-            const rawUnified = localStorage.getItem(UNIFIED_KEY);
-            const unified = rawUnified ? JSON.parse(rawUnified) : {};
-            unified.myNum = card88;
-            unified.plan = payload.tier || 'Sanad';
-            unified.profile = {
-              ...(unified.profile || {}),
-              fullName: payload.subscriberName || '',
-              country: payload.countryCode || 'YE',
-              email: payload.email || '',
-              phone: payload.phone || '',
-              verified: true
-            };
-            localStorage.setItem(UNIFIED_KEY, JSON.stringify(unified));
-
-            const rawV76 = localStorage.getItem(V76_STATE_KEY);
-            const v76 = rawV76 ? JSON.parse(rawV76) : {};
-            v76.myNum = card88;
-            v76.profile = {
-              ...(v76.profile || {}),
-              fullName: payload.subscriberName || '',
-              country: payload.countryCode || 'YE',
-              email: payload.email || '',
-              phone: payload.phone || '',
-              verified: true
-            };
-            localStorage.setItem(V76_STATE_KEY, JSON.stringify(v76));
+          const raw = localStorage.getItem(UNIFIED_KEY) || localStorage.getItem(LEGACY_UNIFIED_KEY);
+          const unified = raw ? JSON.parse(raw) : {};
+          const numbers = Array.isArray(unified.myNumbers) ? unified.myNumbers : [];
+          if (card88 && !numbers.some((n) => n.code === card88)) {
+            numbers.unshift({
+              code: card88,
+              planId: payload.planId || 'vip10',
+              label: payload.tierTitle || 'VIP Sovereign',
+              price: payload.price || '$10',
+              voucherCode: payload.voucherCode || ''
+            });
           }
+          unified.myNum = card88 || unified.myNum || '';
+          unified.myNumbers = numbers.slice(0, 10);
+          unified.selectedPlanId = payload.planId || unified.selectedPlanId || 'vip10';
+          unified.plan = payload.tierTitle || unified.plan || 'VIP Sovereign';
+          if (payload.voucherCode) {
+            unified.lastIssuedCard = {
+              voucherCode: payload.voucherCode,
+              sanadNumber: card88,
+              planId: payload.planId || 'vip10',
+              planTitle: payload.tierTitle || 'VIP Sovereign',
+              price: payload.price || '$10',
+              holderName: payload.subscriberName || '',
+              country: payload.countryCode || 'YE',
+              contact: payload.email || payload.phone || ''
+            };
+          }
+          unified.profile = {
+            ...(unified.profile || {}),
+            fullName: payload.subscriberName || '',
+            country: payload.countryCode || 'YE',
+            email: payload.email || '',
+            phone: payload.phone || '',
+            verified: true
+          };
+          saveVaultSnapshot(unified);
         } catch (_) {}
       }
 
@@ -586,9 +603,9 @@
       }
 
       function selectTier(key) {
-        selectedKey = TIERS.some((item) => item.key === key) ? key : 'TIER_5_1';
+        selectedKey = TIERS.some((item) => item.key === key) ? key : 'vip10';
         const tierObj = TIERS.find((item) => item.key === selectedKey) || TIERS[0];
-        document.getElementById('heroCard')?.classList.toggle('vip-hero', selectedKey === 'TIER_1_VIP_10');
+        document.getElementById('heroCard')?.classList.toggle('vip-hero', selectedKey === 'vip10');
         document.querySelectorAll('.tier-card').forEach((el) => {
           el.classList.toggle('selected', el.getAttribute('data-key') === tierObj.key);
         });
@@ -634,7 +651,7 @@
 
         try {
           const target = apiChannel === 'email' ? (email || phone) : (phone || email);
-          const result = await postJsonWithFallback(['/api/auth/request-otp', '/api/otp/request'], {
+          const result = await postJsonWithFallback(['/api/auth/request-otp', '/api/auth/otp', '/api/otp/request'], {
             channel: apiChannel, deliveryChannel: rawChannel, tier: selectedKey,
             countryCode, subscriberName: name, target, email, phone, isResend: Boolean(isResend), lang: currentLang
           });
@@ -642,15 +659,18 @@
           const data = result && result.data;
 
           if (res && res.ok && data && data.ok !== false) {
+            const devCode = String(data.autoFillCode || data.devOtp || data.devCode || '');
             pendingData = { name, countryCode, email, phone, target, channel: rawChannel, apiChannel, tier: selectedKey, challengeId: data.challengeId || '' };
             document.getElementById('verifyPanel').classList.remove('hidden');
-            document.getElementById('otpCodeInp').focus();
+            const otpInp = document.getElementById('otpCodeInp');
+            if (devCode) otpInp.value = devCode;
+            otpInp.focus();
             document.getElementById('verifyMetaText').textContent = currentLang === 'en'
               ? `Verification code requested via (${rawChannel}) for (${selectedKey}).`
               : `تم طلب رمز التحقق عبر (${rawChannel}) للفئة (${selectedKey}).`;
             document.getElementById('liveStatusPill').textContent = dict.waitingOtpPill;
-            const devNote = (data.devCode || data.devOtp) ? `\nرمز الاختبار (Dev): ${data.devCode || data.devOtp}` : '';
-            setStatus(`${data.message || dict.otpGatewayWarn}${devNote}`, (data.delivered || data.gatewayDelivered) ? 'ok' : 'warn');
+            const devNote = devCode ? `\nرمز التحقق: ${devCode}` : '';
+            setStatus(`${data.message || data.delivery || dict.otpGatewayWarn}${devNote}`, 'ok');
           } else {
             document.getElementById('liveStatusPill').textContent = dict.readyPill;
             setStatus((data && (data.message || data.error)) || dict.otpSentErr, 'err');
@@ -673,45 +693,66 @@
         confirmBtn.disabled = true;
 
         try {
-          const otpResult = await postJsonWithFallback(['/api/auth/verify-otp', '/api/otp/verify', '/api/auth/verify-card'], {
-            channel: pendingData.apiChannel || 'email', challengeId: pendingData.challengeId || '',
+          const otpResult = await postJsonWithFallback(['/api/auth/verify-otp', '/api/otp/verify'], {
+            channel: pendingData.apiChannel || 'email',
+            challengeId: pendingData.challengeId || '',
             target: pendingData.target || pendingData.email || pendingData.phone,
-            email: pendingData.email, phone: pendingData.phone, code: rawCode,
-            tier: pendingData.tier, countryCode: pendingData.countryCode, subscriberName: pendingData.name
+            email: pendingData.email,
+            phone: pendingData.phone,
+            code: rawCode
           });
           const res = otpResult && otpResult.res;
           const data = otpResult && otpResult.data;
 
-          if (res && res.ok && data && data.ok !== false && data.verified !== false) {
-            const tierObj = TIERS.find((item) => item.key === pendingData.tier) || TIERS[0];
-            const serverCard = normalizeDigits(data.cardNumber || data.sanadCode || (data.card && data.card.sanadCode) || '');
-            const issuedCard88 = serverCard.startsWith(tierObj.prefix) ? serverCard : generateSanad88Number(tierObj, pendingData.phone);
-
-            await postJsonWithFallback(['/api/profile/upsert'], {
-              sanadCode: issuedCard88, fullName: pendingData.name, country: pendingData.countryCode,
-              email: pendingData.email, phone: pendingData.phone, securityMode: 'general'
-            });
-            await postJsonWithFallback(['/api/contacts/upsert'], {
-              sanadCode: issuedCard88, name: pendingData.name, country: pendingData.countryCode,
-              email: pendingData.email, phone: pendingData.phone, tier: pendingData.tier, source: 'sanad_subscribe_portal'
-            });
-
-            const sessionPayload = {
-              activated: true, subscriberName: pendingData.name, cardNumber: issuedCard88,
-              sanadCode: issuedCard88, protocolCode: issuedCard88, email: pendingData.email,
-              phone: pendingData.phone, code: rawCode, tier: pendingData.tier,
-              countryCode: pendingData.countryCode, lang: currentLang
-            };
-            if (window.SanadSyncApi && typeof window.SanadSyncApi.saveSession === 'function') {
-              window.SanadSyncApi.saveSession(sessionPayload);
-            }
-            persistUnifiedSession(sessionPayload);
-
-            setStatus(`${dict.issuedOkPrefix} ${issuedCard88}`, 'ok');
-            setTimeout(() => { location.href = '/'; }, 650);
-          } else {
-            setStatus((data && (data.message || data.error)) || dict.verifyFailedErr, 'err');
+          if (!res || !res.ok || data?.verified === false) {
+            return setStatus((data && (data.message || data.error)) || dict.verifyFailedErr, 'err');
           }
+
+          const tierObj = TIERS.find((item) => item.key === pendingData.tier) || TIERS[0];
+          const contact = pendingData.email || pendingData.phone || pendingData.target;
+
+          const cardRes = await postJsonWithFallback(['/api/cards/issue'], {
+            ownerCode: 'account',
+            planId: tierObj.planId,
+            fullName: pendingData.name,
+            country: pendingData.countryCode,
+            contact
+          });
+
+          const issuedCard = cardRes?.data?.card || null;
+          const issuedCard88 = normalizeDigits(issuedCard?.sanadNumber || cardRes?.data?.activeNumber || '');
+          const voucherCode = String(issuedCard?.voucherCode || cardRes?.data?.autoFillCode || '').trim();
+
+          if (!issuedCard88) {
+            return setStatus('تعذر إصدار رقم فريد من الخادم.', 'err');
+          }
+
+          lastVoucherCode = voucherCode;
+          if (voucherCode) {
+            document.getElementById('voucherCodeText').textContent = voucherCode;
+            document.getElementById('voucherBox').classList.remove('hidden');
+          }
+
+          const sessionPayload = {
+            activated: true,
+            subscriberName: pendingData.name,
+            cardNumber: issuedCard88,
+            sanadCode: issuedCard88,
+            protocolCode: issuedCard88,
+            voucherCode,
+            planId: tierObj.planId,
+            tierTitle: tierObj.nameAr,
+            price: tierObj.price,
+            email: pendingData.email,
+            phone: pendingData.phone,
+            tier: tierObj.key,
+            countryCode: pendingData.countryCode,
+            lang: currentLang
+          };
+          persistUnifiedSession(sessionPayload);
+
+          setStatus(`${dict.issuedOkPrefix} ${issuedCard88}${voucherCode ? ` (${voucherCode})` : ''}`, 'ok');
+          setTimeout(() => { location.href = '/'; }, 1400);
         } catch (_) {
           setStatus(dict.networkErr, 'err');
         } finally {
@@ -719,10 +760,16 @@
         }
       }
 
-      document.getElementById('quickVipBtn').addEventListener('click', () => selectTier('TIER_1_VIP_10'));
+      document.getElementById('quickVipBtn').addEventListener('click', () => selectTier('vip10'));
       document.getElementById('activateSubBtn').addEventListener('click', () => requestOtp(false));
       document.getElementById('resendOtpBtn').addEventListener('click', () => requestOtp(true));
       document.getElementById('confirmOtpBtn').addEventListener('click', confirmOtp);
+      document.getElementById('copyVoucherBtn').addEventListener('click', () => {
+        if (lastVoucherCode && navigator.clipboard) {
+          navigator.clipboard.writeText(lastVoucherCode).then(() => setStatus(`تم نسخ القسيمة: ${lastVoucherCode}`, 'ok'));
+        }
+      });
+      document.getElementById('openAppBtn').addEventListener('click', () => { location.href = '/'; });
       document.getElementById('otpCodeInp').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); confirmOtp(); }
       });

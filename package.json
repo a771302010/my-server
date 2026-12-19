@@ -1,7 +1,7 @@
 {
   "name": "sanad-server",
-  "version": "7.5.0",
-  "description": "Backend server for Sanad E2EE Messenger, WebRTC signaling, groups, and radio API",
+  "version": "8.7.0",
+  "description": "Backend server for Sanad E2EE Messenger, WebRTC signaling, groups, multipart uploads, and live radio API",
   "main": "server.js",
   "license": "MIT",
   "engines": {

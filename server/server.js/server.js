@@ -13,6 +13,7 @@ const PORT = Number(process.env.PORT || 10000);
 const MAX_NUMBERS = 10;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024);
 const MAX_WS_BYTES = 512 * 1024;
+const MAX_STORED_MESSAGES = Number(process.env.MAX_STORED_MESSAGES || 5000);
 const SUPPORT_LINE = "88885059";
 const LEGACY_SUPPORT_LINE = "88888888";
 const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
@@ -170,6 +171,7 @@ let isPersisting = false;
 let pendingPersist = false;
 const reservedCodes = new Set();
 let issuanceLock = Promise.resolve();
+const startedAt = Date.now();
 
 function writeStoreAtomic() {
   if (isPersisting) {
@@ -237,7 +239,11 @@ function requireAdminToken(req, res, next) {
   const provided = String(req.headers["x-sanad-token"] || req.headers.authorization || "")
     .replace(/^Bearer\s+/i, "")
     .trim();
-  if (!provided || provided !== API_TOKEN) {
+  if (!provided) return res.status(401).json({ ok: false, error: "unauthorized" });
+
+  const a = Buffer.from(provided);
+  const b = Buffer.from(API_TOKEN);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return res.status(401).json({ ok: false, error: "unauthorized" });
   }
   next();
@@ -284,7 +290,21 @@ function safeFileName(name, fallbackExt = ".bin") {
   return `${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
 }
 
-function detectMime(fileName, kind, explicitMime) {
+function sniffBufferMime(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 4) return "";
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return "image/png";
+  if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return "image/jpeg";
+  if (buf.slice(0, 6).toString("ascii") === "GIF87a" || buf.slice(0, 6).toString("ascii") === "GIF89a") return "image/gif";
+  if (buf.slice(0, 4).toString("ascii") === "RIFF" && buf.slice(8, 12).toString("ascii") === "WEBP") return "image/webp";
+  if (buf.slice(0, 4).toString("ascii") === "%PDF") return "application/pdf";
+  if (buf[0] === 0x50 && buf[1] === 0x4B && (buf[2] === 0x03 || buf[2] === 0x05)) return "application/zip";
+  if (buf.slice(0, 3).toString("ascii") === "ID3" || (buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0)) return "audio/mpeg";
+  return "";
+}
+
+function detectMime(fileName, kind, explicitMime, buf = null) {
+  const sniffed = sniffBufferMime(buf);
+  if (sniffed) return sniffed;
   if (explicitMime && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(explicitMime)) return explicitMime;
   const ext = path.extname(String(fileName || "")).toLowerCase();
   const map = {
@@ -303,6 +323,9 @@ function detectMime(fileName, kind, explicitMime) {
   return "application/octet-stream";
 }
 
+const recentSpamTracker = new Map();
+const pendingCallSignals = new Map();
+
 function pruneExpiredMessages() {
   const now = Date.now();
   const before = store.messages.length;
@@ -317,6 +340,11 @@ function pruneExpiredMessages() {
   }
   for (const [k, bucket] of rateBuckets.entries()) {
     if (!bucket || now > bucket.resetAt + 60_000) rateBuckets.delete(k);
+  }
+  for (const [k, arr] of recentSpamTracker.entries()) {
+    const filtered = (arr || []).filter(t => now - t < 15_000);
+    if (!filtered.length) recentSpamTracker.delete(k);
+    else recentSpamTracker.set(k, filtered);
   }
   if (changed) persistStore();
 }
@@ -554,14 +582,21 @@ const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "")
   .map(s => s.trim())
   .filter(Boolean);
 
+function isOriginAllowed(origin) {
+  if (!origin) return true;
+  if (!allowedOrigins.length) return true;
+  return allowedOrigins.includes(origin);
+}
+
 app.use(cors({
-  origin: allowedOrigins.length
-    ? (origin, cb) => (!origin || allowedOrigins.includes(origin) ? cb(null, true) : cb(new Error("cors_blocked")))
-    : true
+  origin: (origin, cb) => (isOriginAllowed(origin) ? cb(null, true) : cb(new Error("cors_blocked")))
 }));
 app.use(express.json({ limit: "35mb" }));
 
 app.use((req, res, next) => {
+  const reqId = crypto.randomBytes(6).toString("hex");
+  req.requestId = reqId;
+  res.setHeader("X-Request-Id", reqId);
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
@@ -613,8 +648,6 @@ app.use("/uploads", express.static(UPLOADS_DIR, {
 }));
 
 const onlineClients = new Map();
-const pendingCallSignals = new Map();
-const recentSpamTracker = new Map();
 
 function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
@@ -675,7 +708,7 @@ function buildAppNotification({ kind, from, to, threadId, title, body, callKind 
   const inContacts = isSavedInContacts(fromNorm);
   return {
     id: "notif_" + crypto.randomUUID(),
-    kind, // "message" | "call"
+    kind,
     callKind: kind === "call" ? (callKind || "audio") : "",
     ring: Boolean(ring),
     from: fromNorm,
@@ -785,7 +818,9 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   };
 
   store.messages.push(msg);
-  if (store.messages.length > 3000) store.messages = store.messages.slice(-3000);
+  if (store.messages.length > MAX_STORED_MESSAGES) {
+    store.messages = store.messages.slice(-MAX_STORED_MESSAGES);
+  }
 
   let delivered = false;
   if (isGroup) {
@@ -822,6 +857,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
       deliverNotificationToPeer(to, notif);
     }
   }
+  if (delivered && msg.status === "✓") msg.status = "✓✓";
   persistStore();
 
   if (senderWs && senderWs.readyState === 1) {
@@ -831,13 +867,14 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   return { message: msg, deduped: false, delivered };
 }
 
-/* Health & Config */
+/* Health & Metrics */
 app.get("/health", (_req, res) => {
   pruneExpiredMessages();
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "8.7.0",
+    version: "9.0.0",
+    uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     onlineUsers: onlineClients.size,
     contacts: Object.keys(store.contacts).length,
@@ -849,6 +886,21 @@ app.get("/health", (_req, res) => {
     tabs: TABS_CONFIG,
     settingsIndex: SETTINGS_INDEX,
     layout: LAYOUT_SAFE_CONFIG
+  });
+});
+
+app.get("/api/metrics", requireAdminToken, (_req, res) => {
+  const mem = process.memoryUsage();
+  res.json({
+    ok: true,
+    uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    onlineUsers: onlineClients.size,
+    pendingCallQueues: pendingCallSignals.size,
+    spamKeys: recentSpamTracker.size,
+    memoryMB: {
+      rss: Math.round(mem.rss / 1024 / 1024),
+      heapUsed: Math.round(mem.heapUsed / 1024 / 1024)
+    }
   });
 });
 
@@ -966,7 +1018,7 @@ app.post("/api/uploads", rateLimit({ windowMs: 60_000, max: 25, keyPrefix: "uplo
       name: originalName,
       storedName,
       url: `/uploads/${encodeURIComponent(storedName)}`,
-      mimeType: detectMime(originalName, kind, explicitMime),
+      mimeType: detectMime(originalName, kind, explicitMime, buffer),
       size: buffer.length,
       folderEntries
     });
@@ -1013,7 +1065,7 @@ app.post("/api/auth/verify-otp", rateLimit({ windowMs: 60_000, max: 20, keyPrefi
   res.json({ ok: true, verified: true });
 });
 
-/* Cards & Numbers — strictly unique & locked */
+/* Cards & Numbers */
 app.get("/api/cards", requireAdminToken, (_req, res) => {
   res.json({ ok: true, cards: Object.values(store.cards).slice(-100) });
 });
@@ -1218,7 +1270,7 @@ app.post("/api/contacts/upsert", (req, res) => {
   res.json({ ok: true, contact, vcardUrl: `/api/contacts/${encodeURIComponent(code)}/vcard` });
 });
 
-/* Messages — strictly isolated per DM or group membership */
+/* Messages */
 app.get("/api/messages", (req, res) => {
   pruneExpiredMessages();
   const threadId = normalizePeerId(req.query?.threadId || "");
@@ -1322,6 +1374,20 @@ app.post("/api/groups/create", (req, res) => {
   res.json({ ok: true, group: grp });
 });
 
+app.post("/api/groups/members", (req, res) => {
+  const groupId = String(req.body?.groupId || "").trim();
+  const member = normalizePeerId(req.body?.member || "");
+  const action = req.body?.action === "remove" ? "remove" : "add";
+  if (!groupId || !member) return res.status(400).json({ ok: false, error: "groupId_and_member_required" });
+  const grp = store.groups.find(g => g.id === groupId);
+  if (!grp) return res.status(404).json({ ok: false, error: "group_not_found" });
+  grp.members = Array.isArray(grp.members) ? grp.members : [];
+  if (action === "add" && !grp.members.includes(member)) grp.members.push(member);
+  if (action === "remove") grp.members = grp.members.filter(m => m !== member);
+  persistStore();
+  res.json({ ok: true, group: grp });
+});
+
 /* Calls */
 app.get("/api/calls", (req, res) => {
   const peer = normalizePeerId(req.query?.sanadId || "");
@@ -1381,7 +1447,7 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, redirectsLeft = 4) {
   }
   const client = rawUrl.startsWith("https:") ? https : http;
   const req = client.get(rawUrl, {
-    headers: { "User-Agent": "SanadRadio/1.0", "Icy-MetaData": "0" }
+    headers: { "User-Agent": "SanadRadio/2.0", "Icy-MetaData": "0" }
   }, (upRes) => {
     cleanupRef.active = upRes;
     if ([301, 302, 303, 307, 308].includes(upRes.statusCode) && upRes.headers.location) {
@@ -1457,7 +1523,7 @@ function handleRadioStream(stationKey, req, res) {
       cleanupRef.active = rs;
       rs.pipe(res, { end: false });
       rs.on("end", () => { if (!closed && !res.writableEnded) setImmediate(pumpLive); });
-      rs.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLive, 300); });
+      rs.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLive, 500); });
     };
     pumpLive();
     return;
@@ -1547,6 +1613,11 @@ server.headersTimeout = 66000;
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_BYTES });
 
 server.on("upgrade", (req, socket, head) => {
+  const origin = String(req.headers.origin || "");
+  if (!isOriginAllowed(origin)) {
+    socket.destroy();
+    return;
+  }
   const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   if (reqUrl.pathname !== "/ws") {
     socket.destroy();
@@ -1715,7 +1786,9 @@ wss.on("connection", (ws) => {
         pendingCallSignals.set(to, list.slice(-5));
         setTimeout(() => {
           const cur = pendingCallSignals.get(to) || [];
-          pendingCallSignals.set(to, cur.filter(x => x !== sig));
+          const next = cur.filter(x => x !== sig);
+          if (next.length) pendingCallSignals.set(to, next);
+          else pendingCallSignals.delete(to);
         }, 25000);
         try { ws.send(JSON.stringify({ type: "call_signal", signal: { action: "peer_offline", from: to, to } })); } catch (_) {}
         return;
